@@ -3,10 +3,13 @@
 
 local Players = game:GetService("Players")
 
+local Ambience = require(script.Parent.Ambience)
 local CoreGlow = require(script.Parent.CoreGlow)
 local Cues = require("../play/Cues")
 local Effects = require(script.Parent.Parent.factory.Effects)
 local FactoryView = require(script.Parent.Parent.factory.FactoryView)
+local MachineSound = require(script.Parent.MachineSound)
+local Music = require(script.Parent.Music)
 local Shake = require(script.Parent.Shake)
 local SoundPlayer = require(script.Parent.SoundPlayer)
 local Theme = require("../ui/Theme")
@@ -65,6 +68,9 @@ end
 function Juice.start()
 	Shake.start()
 	SoundPlayer.start()
+	MachineSound.start()
+	Ambience.start()
+	Music.start()
 	CoreGlow.start()
 	Cues.played:Connect(hear)
 	FactoryView.cue:Connect(hear)

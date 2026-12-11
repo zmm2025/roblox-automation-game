@@ -116,6 +116,14 @@ function Input.start()
 		Store.toggleScreen(Store.lastScreen() :: any)
 	end)
 
+	Input.onPressed("OpenSettings", function()
+		if Store.screen() == nil then
+			Store.openScreen("settings")
+		elseif Store.screen() == "settings" and Store.inputMode() ~= "gamepad" then
+			Store.closeScreen()
+		end
+	end)
+
 	Input.onPressed("CloseMenu", Store.closeScreen)
 	-- Escape opens Roblox's own menu, so ours gets out of its way.
 	GuiService.MenuOpened:Connect(Store.closeScreen)

@@ -1,15 +1,21 @@
 --!strict
--- What to play for each cue. All of these are placeholders that come with Roblox, until each cue gets a sound of its own.
--- A cue that isn't here is silent.
+-- What to play for each cue. Every layer names a sound in SoundAssets, which says where it comes from, so changing a
+-- sound is one line. A cue that isn't here is silent.
+--
+-- Loudness, from quietest to loudest: the money ticks, the machines, mining and building, the little fanfares (Bought,
+-- then QuestComplete, then Unlock), and the breakthrough. Nothing is louder than Breakthrough except Finale.
+
+local SoundAssets = require("./SoundAssets")
 
 export type Layer = {
-	id: string,
+	-- A key of SoundAssets.
+	asset: string,
 	volume: number,
 	-- How fast it plays, which is how high it sounds.
 	speed: number,
 	-- Seconds after the cue.
 	delay: number?,
-	-- Stops it this long after it starts.
+	-- Fades it out and stops it this long after it starts.
 	length: number?,
 }
 
@@ -24,77 +30,135 @@ export type Sound = {
 	steady: boolean?,
 }
 
-local TICK = "rbxasset://sounds/volume_slider.ogg"
-local BOOM = "rbxasset://sounds/impact_explosion_03.mp3"
-local THUD = "rbxasset://sounds/action_jump_land.mp3"
-local HOP = "rbxasset://sounds/action_jump.mp3"
-local SWOOSH = "rbxasset://sounds/action_get_up.mp3"
-local SPLASH = "rbxasset://sounds/impact_water.mp3"
-local WIND = "rbxasset://sounds/action_falling.ogg"
-
-local function layer(id: string, volume: number, speed: number, delay: number?, length: number?): Layer
-	return { id = id, volume = volume, speed = speed, delay = delay, length = length }
+local function layer(asset: string, volume: number, speed: number, delay: number?, length: number?): Layer
+	assert(SoundAssets[asset], `No sound called "{asset}" in SoundAssets`)
+	return { asset = asset, volume = volume, speed = speed, delay = delay, length = length }
 end
 
--- A run of ticks, each higher than the last.
-local function arpeggio(volume: number, gap: number, speeds: { number }): { Layer }
-	local layers: { Layer } = {}
-	for index, speed in speeds do
-		table.insert(layers, layer(TICK, volume, speed, (index - 1) * gap))
+local function sound(group: "Effects" | "Machines", layers: { Layer }, more: { [string]: any }?): Sound
+	local made: any = { group = group, layers = layers }
+	for key, value in (more or {}) :: { [string]: any } do
+		made[key] = value
 	end
-	return layers
+	return made
 end
 
 local function effect(layers: { Layer }, more: { [string]: any }?): Sound
-	local sound: any = { group = "Effects", layers = layers }
-	for key, value in (more or {}) :: { [string]: any } do
-		sound[key] = value
-	end
-	return sound
+	return sound("Effects", layers, more)
 end
 
--- A major chord going up.
-local DO, MI, SOL, HIGH_DO, HIGH_MI = 1, 1.26, 1.5, 2, 2.52
+local STEADY = { steady = true }
 
 local Sounds: { [string]: Sound } = {
 	-- Mining and selling.
-	Swing = effect({ layer(HOP, 0.12, 1.7) }),
-	Hit = effect({ layer(THUD, 0.55, 1.5), layer(TICK, 0.35, 0.7) }),
-	Crack = effect({ layer(THUD, 0.7, 1.1), layer(TICK, 0.4, 0.5) }),
-	Gem = effect(arpeggio(0.5, 0.07, { DO, SOL, HIGH_DO, HIGH_MI })),
-	BagFull = effect({ layer(TICK, 0.5, 0.6), layer(TICK, 0.5, 0.45, 0.12) }, { gap = 1, steady = true }),
-	SellBag = effect({ layer(SPLASH, 0.18, 1.8), layer(TICK, 0.5, HIGH_DO), layer(TICK, 0.5, HIGH_MI, 0.08) }),
-	Sale = effect({ layer(TICK, 0.32, 1) }, { climbs = true, gap = 0.08, steady = true }),
-	Coin = effect({ layer(TICK, 0.22, 1.6) }, { climbs = true, gap = 0.04, steady = true }),
+	Swing = effect({ layer("swingWhoosh", 0.16, 1.15, nil, 0.4) }),
+	Hit = effect({ layer("pickDig", 0.45, 1.05, nil, 0.6), layer("rockHit", 0.3, 1.1, nil, 0.6) }),
+	Crack = effect({ layer("rockCrack", 0.55, 1, nil, 0.9), layer("pickDig", 0.35, 0.9, nil, 0.5) }),
+	Gem = effect({
+		layer("rockBreak", 0.45, 1.1, nil, 0.8),
+		layer("sparklePin", 0.4, 1, 0.05),
+		layer("chimeCluster", 0.3, 1.1, 0.1),
+	}),
+	BagFull = effect({ layer("bonk", 0.3, 0.85, nil, 0.5) }, { gap = 1, steady = true }),
+	SellBag = effect({
+		layer("cashRegister", 0.5, 1.05),
+		layer("coinsJingle", 0.35, 1.1, 0.05),
+		layer("sparkleBurst", 0.3, 1, 0.12),
+	}),
+	Sale = effect(
+		{ layer("brightClick", 0.2, 1), layer("bellDingSoft", 0.07, 1, nil, 0.35) },
+		{ climbs = true, gap = 0.08, steady = true }
+	),
+	Coin = effect({ layer("bellDing", 0.09, 1.2, nil, 0.3) }, { climbs = true, gap = 0.04, steady = true }),
 
 	-- Building.
-	Place = effect({ layer(THUD, 0.5, 0.9), layer(TICK, 0.35, SOL, 0.05) }, { gap = 0.05 }),
-	Remove = effect({ layer(HOP, 0.3, 0.8), layer(TICK, 0.25, 0.7) }, { gap = 0.05 }),
-	Upgrade = effect({ layer(SWOOSH, 0.4, 1.3), table.unpack(arpeggio(0.45, 0.06, { MI, SOL, HIGH_DO })) }),
-	Refused = effect({ layer(TICK, 0.5, 0.5), layer(TICK, 0.5, 0.4, 0.1) }, { gap = 0.2, steady = true }),
+	Place = effect({
+		layer("thunk", 0.4, 1.2, nil, 0.5),
+		layer("toggleSwitch", 0.3, 1),
+		layer("bellDingSoft", 0.1, 1.5, 0.05, 0.4),
+	}, { gap = 0.05 }),
+	Remove = effect({ layer("uiWhoosh", 0.3, 1.1), layer("suctionPop", 0.25, 1.2, nil, 0.5) }, { gap = 0.05 }),
+	Upgrade = effect({ layer("powerUpSweetener", 0.4, 1), layer("anvil", 0.35, 1.1, 0.06, 0.9) }),
+	Refused = effect({ layer("dullPop", 0.22, 0.8), layer("dullPop", 0.18, 0.65, 0.09) }, { gap = 0.2, steady = true }),
+	BlueprintBuild = effect({
+		layer("pistonSlide", 0.3, 1.1, nil, 1.2),
+		layer("toggleSwitch", 0.25, 1, 0.15),
+		layer("bellDingSoft", 0.12, 1.26, 0.2, 0.4),
+	}, { gap = 0.1 }),
 
-	-- Getting on.
-	Step = effect({ layer(TICK, 0.25, SOL), layer(TICK, 0.25, HIGH_DO, 0.09) }, { steady = true }),
-	QuestComplete = effect(arpeggio(0.6, 0.09, { DO, MI, SOL, HIGH_DO, SOL, HIGH_DO }), { steady = true }),
-	Unlock = effect(
-		{ layer(SWOOSH, 0.5, 0.9), table.unpack(arpeggio(0.55, 0.07, { SOL, HIGH_DO, HIGH_MI })) },
-		{ steady = true }
-	),
-	Bought = effect(
-		{ layer(SPLASH, 0.15, 1.6), table.unpack(arpeggio(0.5, 0.06, { DO, SOL, HIGH_DO })) },
-		{ steady = true }
-	),
-	Discovery = effect(arpeggio(0.3, 0.08, { MI, HIGH_MI }), { steady = true }),
-	Variant = effect(arpeggio(0.55, 0.06, { HIGH_DO, HIGH_MI, 3, 4, 3, 4 }), { steady = true }),
+	-- Getting on, smallest to biggest.
+	Step = effect({ layer("guiSelect", 0.3, 1) }, STEADY),
+	Discovery = effect({ layer("tonalStinger", 0.4, 1), layer("thunk", 0.2, 1.5, nil, 0.4) }, STEADY),
+	Bought = effect({ layer("guiPurchase", 0.45, 1), layer("coinsJingleShort", 0.3, 1.1, 0.04) }, STEADY),
+	QuestComplete = effect({
+		layer("cartoonFanfare", 0.45, 1),
+		layer("chimeCluster", 0.3, 1, 0.1),
+		layer("coinsJingle", 0.25, 1, 0.2),
+	}, STEADY),
+	Unlock = effect({
+		layer("risingWhoosh", 0.35, 1),
+		layer("topPrize", 0.55, 1, 0.25),
+		layer("sparkleBurst", 0.35, 1, 0.25),
+	}, STEADY),
+	Variant = effect({
+		layer("sparkleBurst", 0.45, 1),
+		layer("harpSting", 0.5, 1, 0.05),
+		layer("sparklePass", 0.35, 1, 0.1),
+	}, STEADY),
 
-	-- The breakthrough.
-	Rumble = effect({ layer(BOOM, 0.35, 0.35), layer(BOOM, 0.4, 0.3, 0.6) }, { steady = true }),
-	Breakthrough = effect({ layer(BOOM, 1, 0.6), layer(BOOM, 0.7, 0.4, 0.15) }, { steady = true }),
-	Ride = effect({ layer(WIND, 0.35, 0.9, 0, 3.2) }, { steady = true }),
-	Arrive = effect(
-		{ layer(BOOM, 0.6, 0.9), table.unpack(arpeggio(0.6, 0.1, { DO, MI, SOL, HIGH_DO, HIGH_MI })) },
-		{ steady = true }
+	-- The Offline Vault.
+	VaultOpen = effect({ layer("unlockDoor", 0.45, 1), layer("uiWhoosh", 0.3, 0.9, 0.1) }, STEADY),
+	VaultFull = effect({ layer("bellDing", 0.3, 1.26, nil, 0.6) }, STEADY),
+	VaultClaim = effect({
+		layer("cashRegisterTwo", 0.5, 1),
+		layer("coinsJingle", 0.45, 1, 0.08),
+		layer("sparkleBurst", 0.3, 1, 0.15),
+	}, STEADY),
+
+	-- The breakthrough, the loudest thing until the Finale.
+	Rumble = effect({ layer("quakeCrack", 0.6, 0.9), layer("cloudRumble", 0.5, 0.8) }, STEADY),
+	Breakthrough = effect({
+		layer("quakeBlast", 1, 1),
+		layer("warpBoom", 0.8, 0.9, 0.05),
+		layer("quakeDebris", 0.6, 1, 0.3),
+	}, STEADY),
+	Ride = effect({ layer("windRide", 0.45, 1, 0, 3.2) }, STEADY),
+	Arrive = effect({
+		layer("sonicLand", 0.6, 1),
+		layer("winner", 0.5, 1, 0.15),
+		layer("coinsJingle", 0.3, 1, 0.3),
+	}, STEADY),
+
+	-- Layers 4 to 6.
+	TubeLaunch = effect({ layer("tubeWhoosh", 0.3, 1.1) }, { gap = 0.1 }),
+	TubeCatch = effect({ layer("tubePop", 0.3, 1.1) }, { gap = 0.1 }),
+	SorterClick = effect({ layer("relayClick", 0.2, 1) }, { gap = 0.06 }),
+	PowerUp = effect(
+		{ layer("synthRise", 0.3, 1, nil, 1.2), layer("bellDingSoft", 0.15, 1, 0.2, 0.4) },
+		{ climbs = true, steady = true }
 	),
+	PowerSurge = effect({
+		layer("servoPowerUp", 0.5, 1),
+		layer("poweredChimes", 0.55, 1, 0.3),
+		layer("sparkleBurst", 0.4, 1, 0.5),
+	}, STEADY),
+	RecoreCharge = effect({ layer("chargeUp", 0.45, 1) }, { climbs = true, steady = true }),
+	Recore = effect({
+		layer("windSuck", 0.6, 1),
+		layer("searingBoom", 0.95, 0.9, 3.5),
+		layer("quakeDebris", 0.5, 1.1, 3.6),
+		layer("sparklePass", 0.45, 1, 4.4),
+	}, STEADY),
+	Finale = effect({
+		layer("warpBoomTwo", 1, 0.95),
+		layer("kineticVictory", 0.7, 1, 0.2),
+		layer("fireworks", 0.6, 1, 0.4),
+		layer("sparklePass", 0.5, 1, 0.8),
+		layer("coinsJingle", 0.4, 1, 1),
+	}, STEADY),
+
+	-- A machine near the camera finished something. MachineSound plays it; the gap keeps a busy factory from rattling.
+	MachineDone = sound("Machines", { layer("doneTick", 0.12, 1.3) }, { gap = 0.09 }),
 }
 
 return Sounds

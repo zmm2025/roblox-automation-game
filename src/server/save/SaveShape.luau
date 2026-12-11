@@ -9,6 +9,7 @@ local SavedLayout = require(ReplicatedStorage.Shared.rules.SavedLayout)
 local Tracks = require(ReplicatedStorage.Shared.content.Upgrades)
 local Upgrades = require(ReplicatedStorage.Shared.rules.Upgrades)
 local Vault = require(ReplicatedStorage.Shared.rules.Vault)
+local Volumes = require(ReplicatedStorage.Shared.rules.Volumes)
 local Wallet = require(ReplicatedStorage.Shared.rules.Wallet)
 
 -- Plain data: only strings, numbers, booleans, and tables that are either lists or have string keys.
@@ -22,6 +23,7 @@ export type Data = {
 	factory: SavedLayout.Floors,
 	-- The floors from before a Recore, packed the same way.
 	blueprints: SavedLayout.Floors,
+	-- Sound volumes (rules/Volumes) and anything else a player chooses for themselves.
 	settings: { [string]: any },
 	-- How fast the factory was earning when its owner was last here, in cash per second, and when that was, by the
 	-- server's clock. 0 for a new player.
@@ -60,7 +62,7 @@ function SaveShape.blank(): Data
 		codex = Codex.new(),
 		factory = {},
 		blueprints = {},
-		settings = {},
+		settings = Volumes.new() :: any,
 		offlineRate = 0,
 		seenAt = 0,
 		vault = Vault.new(),
