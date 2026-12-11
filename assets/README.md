@@ -51,20 +51,23 @@ Name each object by what it does:
 | Object | What it is | In the manifest |
 | --- | --- | --- |
 | `Body` | The part that doesn't move. | |
-| `Glow` | The glowing part. Paint it white. Its colour is set in the manifest. | The model's `glow_tint` |
+| `Tint` | A part the game colours, such as rock. Paint it in greys. | |
+| `Glow` | The glowing part. Paint it white, or in colours with a white `glow_tint`. | The model's `glow_tint` |
 | `Spin` | A part that rotates about its own origin. | `origin_studs`, `spin_axis_local` |
 | `Bob` | A part that slides back and forth. | `origin_studs`, `bob_axis_local`, `bob_offset_range_studs` |
 
 A model with several of one kind can number them, such as `Spin1` and `Spin2`. Models whose names start with `item_` are
 treated as items: they cast no shadow and use simpler detail.
 
-The manifest can also say where belts meet a model. These are optional:
+The manifest can also say where other things meet a model. These are optional:
 
 | Field | What it is | Attribute on the model |
 | --- | --- | --- |
 | `output_cells_x_studs` | The middle of each cell along the front that items come out of. | `OutputCellsX` |
 | `tray_deck_z_studs` | The height of the output tray, which belts line up with. | `TrayDeckY` |
 | `upper_belt_base_offset_studs` | How far a bridge's upper belt is above the ground. | `UpperBeltY` |
+| `tile_studs` | How far apart copies go to join up, along each axis. 0 for an axis it doesn't tile along. | `TileSize` |
+| `stack_height_studs` | How far up the next model goes to join on top. | `StackHeight` |
 
 ## In the game
 
@@ -83,6 +86,9 @@ end
 
 Neon looks brighter than its colour, so a `Glow` part's colour is its `glow_tint` at 60% brightness. Do the same when
 game code gives one a different colour.
+
+A `Tint` part comes out white. Its painted greys multiply the colour it's given, so give it one a little brighter than
+it should look. [`Kit`](../src/shared/Kit.luau) places a model with its colours, sizes and collisions set.
 
 A `Spin` part's pivot is its spindle, and its `SpinAxis` is the axis to turn about:
 

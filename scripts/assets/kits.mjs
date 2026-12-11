@@ -19,10 +19,11 @@ function readKit(kit) {
 	if (!existsSync(manifestFile)) throw new ScriptError(`${relative(manifestFile)} is missing.`);
 	const { assets } = JSON.parse(readFileSync(manifestFile, "utf8"));
 
+	const exported = path.join(dir, "export");
 	const unlisted = new Set(
-		readdirSync(dir, { recursive: true })
+		readdirSync(exported, { recursive: true })
 			.filter((file) => /\.fbx$/i.test(file))
-			.map((file) => path.join(dir, file)),
+			.map((file) => path.join(exported, file)),
 	);
 	const sources = assets.map((manifest) => {
 		if (!NAME.test(manifest.id)) throw new ScriptError(`${relative(manifestFile)}: "${manifest.id}" isn't a valid id.`);

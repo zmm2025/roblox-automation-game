@@ -37,35 +37,11 @@ function Shapes.block(parent: Instance, cframe: CFrame, size: Vector3, look: Loo
 	return part
 end
 
--- Slopes up towards +z.
-function Shapes.wedge(parent: Instance, cframe: CFrame, size: Vector3, look: Look): WedgePart
-	local part = Instance.new("WedgePart")
-	finish(part, parent, cframe, size, look)
-	return part
-end
-
-function Shapes.ball(parent: Instance, position: Vector3, diameter: number, look: Look): Part
-	local part = Instance.new("Part")
-	part.Shape = Enum.PartType.Ball
-	finish(part, parent, CFrame.new(position), Vector3.one * diameter, look)
-	return part
-end
-
 -- A cylinder whose axis is the CFrame's y axis.
 function Shapes.cylinder(parent: Instance, cframe: CFrame, diameter: number, height: number, look: Look): Part
 	local part = Instance.new("Part")
 	part.Shape = Enum.PartType.Cylinder
 	finish(part, parent, cframe * CFrame.Angles(0, 0, math.pi / 2), Vector3.new(height, diameter, diameter), look)
-	return part
-end
-
--- A squashed sphere.
-function Shapes.dome(parent: Instance, cframe: CFrame, size: Vector3, look: Look): Part
-	local part = Instance.new("Part")
-	local mesh = Instance.new("SpecialMesh")
-	mesh.MeshType = Enum.MeshType.Sphere
-	mesh.Parent = part
-	finish(part, parent, cframe, size, look)
 	return part
 end
 
