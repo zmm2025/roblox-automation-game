@@ -184,9 +184,12 @@ local function run()
 	end
 	local cost = Upgrades.price(state(a).data.upgrades, "pickaxe_power")
 	if cost and cost.currency == "cash" then
-		client(a, "upgrade", "pickaxe_power")
-		task.wait(1)
-		check(state(a).data.upgrades.pickaxe_power == 1, "an upgrade they can't afford isn't sold either")
+		-- Unless the factory has earned enough for it already.
+		if cashOf(a) < cost.amount - 20 then
+			client(a, "upgrade", "pickaxe_power")
+			task.wait(1)
+			check(state(a).data.upgrades.pickaxe_power == 1, "an upgrade they can't afford isn't sold either")
+		end
 		playDebug:Invoke("cash", a, cost.amount)
 		local had = cashOf(a)
 		client(a, "upgrade", "pickaxe_power")
