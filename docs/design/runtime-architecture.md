@@ -94,6 +94,7 @@ Generated network code is not committed; it is produced by the build, test, and 
 | `Unlocks` | reliable | `buildings[], tiers[], upgrades[], tracks[], codexLuck, codexFound, codexTotal` | On join and on change, to the owner |
 | `Backpack` | reliable | `count, capacity` | On change, to the owner |
 | `Reward` | reliable | One of `Quest { layer, quest, sparks }`, `Breakthrough { layer, cash }`, `Variant { variant }`, `Discovery { item, variant }`, `Claimed { sparks }` | To the owner, just before the `Progress` and `Unlocks` that go with it: drives fanfare |
+| `Codex` | reliable | `items[]` of `{ item, found, claimed }`, with one bit per variant (`none` first) | On joining and whenever an entry is found or claimed, to the owner, at most once per server step. The HUD's unclaimed count comes from it |
 | `MineResult` | reliable | `floor, node, hit` (`Ore`, `Crack`, `Gem`, or `BagFull`) | Answer to a `MineHit` that landed |
 | `BagSold` | reliable | `cash, items[], floor, x, z` | When the backpack sells, with the seller's first cell |
 | `UpgradeResult` | reliable | `id, ok, reason` | Answer to `BuyUpgrade` |
@@ -114,6 +115,7 @@ Generated network code is not committed; it is produced by the build, test, and 
 | `MineHit` | `{ floor, node }`; `node` is its place in the floor's list. Dropped unless it's in reach and the pickaxe has cooled down |
 | `LiftRide` | Later milestone |
 | `ClaimReward` | `{ item, variant }`: a Codex entry |
+| `ClaimAllRewards` | Claims every found, unclaimed Codex entry for one rate-limit token, answered with a single `Reward Claimed` |
 | `BuyUpgrade` | `{ id }`: the next level of an upgrade track |
 | `ClaimVault` | Collects what the Offline Vault holds |
 | `SetVolumes` | `{ music, effects, machines, muted }`: cleaned by `rules/Volumes` and saved in `settings`. The client sends it once the player stops changing them |

@@ -14,6 +14,7 @@ Design mobile-first: every action must work with one thumb. Use Roblox's Input A
 | Swing pickaxe / interact | Left click on target, or **E** | Tap target | X |
 | Toggle build mode | **B** | Build (hammer) button beside jump | D-pad Up |
 | Menus | Left rail buttons; **M** opens the last one | Left rail | Select |
+| Codex | **C** opens and closes it (Esc also closes) | Codex button on the rail | Y opens and closes it (B also closes) |
 | **In build mode** | | | |
 | Choose part | **1-7** (pinned slots), click hotbar | Tap hotbar | L1 / R1 |
 | Open build menu | **8** or click slot 8 (**More**) | Tap **More** (slot 8) | Select slot 8 (**More**) |
