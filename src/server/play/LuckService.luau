@@ -1,7 +1,6 @@
 --!strict
 -- Puts rare variants on what players' drills dig up.
 
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -98,7 +97,7 @@ function LuckService.init()
 			table.insert(fortune.waiting, variant)
 		end
 	end)
-	Players.PlayerRemoving:Connect(function(player)
+	PlayerData.released:Connect(function(player)
 		fortunes[player] = nil
 	end)
 end

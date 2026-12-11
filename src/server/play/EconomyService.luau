@@ -1,7 +1,6 @@
 --!strict
 -- Everyone's cash, Sparks and Core Shards. Pays for what plots and players sell, and charges for buildings and upgrades.
 
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -249,16 +248,22 @@ end
 function EconomyService.init()
 	BuildPolicy.set(policy)
 	SimService.statsDrained:Connect(payForSales)
-	PlayerData.loaded:Connect(function(player)
+	PlayerData.loaded:Connect(function(player, data)
 		local now = os.clock()
 		accounts[player] = {
-			rate = Wallet.newRate(now),
+			rate = Wallet.newRate(now, data.offlineRate),
 			buying = TokenBucket.new(SyncConfig.BUY_LIMIT, now),
 			sent = nil,
 			raising = 0,
 		}
 	end)
-	Players.PlayerRemoving:Connect(function(player)
+	PlayerData.saving:Connect(function(player, data)
+		local account = accounts[player]
+		if account then
+			data.offlineRate = Wallet.offlineRate(account.rate, os.clock())
+		end
+	end)
+	PlayerData.released:Connect(function(player)
 		accounts[player] = nil
 	end)
 end

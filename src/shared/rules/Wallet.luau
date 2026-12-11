@@ -121,15 +121,26 @@ end
 
 -- Rates -----------------------------------------------------------------------------------------------------------
 
--- `now` is in seconds, from any clock that only goes up.
-function Wallet.newRate(now: number): Rate
-	return {
+-- `now` is in seconds, from any clock that only goes up. `before` is the offline rate from the last visit. It counts as
+-- the ten minutes before this one, so that a short visit doesn't undo it.
+function Wallet.newRate(now: number, before: number?): Rate
+	local rate: Rate = {
 		startedAt = now,
 		second = math.floor(now),
 		seconds = table.create(SECONDS, 0),
 		tens = table.create(TENS, 0),
 		counted = table.create(TENS, 0),
 	}
+	if before and before > 0 then
+		local slot = rate.second // 10 % TENS + 1
+		for other = 1, TENS do
+			if other ~= slot then
+				rate.tens[other] = before * 10
+				rate.counted[other] = 10
+			end
+		end
+	end
+	return rate
 end
 
 -- Moves on to the second `now` is in, emptying the buckets it passes.

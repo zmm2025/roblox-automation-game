@@ -2,7 +2,6 @@
 -- The pickaxe and the backpack. Each client swings its own pickaxe and says what it hit, and this decides what comes of
 -- it. Walking up to something that sells empties the backpack.
 
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -179,7 +178,7 @@ function MiningService.init()
 		tellBackpack(player)
 	end)
 	EconomyService.upgraded:Connect(tellBackpack)
-	Players.PlayerRemoving:Connect(function(player)
+	PlayerData.released:Connect(function(player)
 		miners[player] = nil
 	end)
 end

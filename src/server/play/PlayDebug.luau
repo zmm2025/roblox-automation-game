@@ -6,10 +6,12 @@
 --   /sparks 50        gives Sparks
 --   /quest            finishes the current quest
 --   /layer 2          finishes quests until that layer opens
+--   /away 60          leaves and comes back, as if that many minutes had passed
 --   /factory starter  asks for a factory from DebugLayouts, which has to be unlocked and paid for as usual
 --
 -- A Studio test can invoke ServerStorage.PlayDebug with one of these names, a player, and what follows it. It also has
--- "ore", an item and a count, to fill a backpack, and "state", for what the server knows about a player.
+-- "ore", an item and a count, to fill a backpack; "place", buildings, to put a factory on their plot; and "state", for
+-- what the server knows about a player.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -24,6 +26,7 @@ local PlayerData = require(script.Parent.PlayerData)
 local PlotService = require(script.Parent.Parent.world.PlotService)
 local ProgressService = require(script.Parent.ProgressService)
 local SimDebug = require(script.Parent.Parent.sim.SimDebug)
+local SimService = require(script.Parent.Parent.sim.SimService)
 
 local PlayDebug = {}
 
@@ -53,6 +56,13 @@ local commands: { [string]: (player: Player, ...any) -> any } = {
 		end
 		return true
 	end,
+	away = function(player, minutes)
+		PlayerData.release(player)
+		PlayerData.skipTime(whole(minutes, 60) * 60)
+		PlotService.assign(player)
+		task.spawn(PlayerData.load, player)
+		return true
+	end,
 	factory = function(player, name)
 		SimDebug.build(player, name or "starter")
 		return true
@@ -61,19 +71,23 @@ local commands: { [string]: (player: Player, ...any) -> any } = {
 		MiningService.fill(player, item, count)
 		return true
 	end,
+	place = function(player, buildings)
+		return #SimService.place(PlotService.getPlot(player) or 0, buildings)
+	end,
 	state = function(player)
 		local plotIndex = PlotService.getPlot(player)
 		return {
 			data = PlayerData.get(player),
 			bag = MiningService.bag(player),
 			plot = plotIndex,
+			layout = if plotIndex then SimService.layout(plotIndex) else nil,
 			floors = if plotIndex then PlotService.getUnlocked(plotIndex) else nil,
 		}
 	end,
 }
 
 -- The ones that make sense in the chat.
-local CHAT = { "cash", "sparks", "quest", "layer", "factory" }
+local CHAT = { "cash", "sparks", "quest", "layer", "away", "factory" }
 
 function PlayDebug.init() end
 

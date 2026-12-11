@@ -144,3 +144,20 @@ describe("time", function()
 		cases(NumberFormat.time, { { -5, "0:00" }, { 0 / 0, "0:00" }, { math.huge, "∞" } })
 	end)
 end)
+
+describe("duration", function()
+	it("shows the two biggest units", function()
+		cases(NumberFormat.duration, {
+			{ 0, "0m" },
+			{ -5, "0m" },
+			{ 59, "0m" },
+			{ 60, "1m" },
+			{ 2700, "45m" },
+			{ 3600, "1h" },
+			{ 12000, "3h 20m" },
+			{ 86400, "1d" },
+			{ 190800, "2d 5h" },
+			{ 87000, "1d" },
+		})
+	end)
+end)

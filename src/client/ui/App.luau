@@ -11,12 +11,14 @@ local GuideView = require("./hud/GuideView")
 local Hud = require("./hud/Hud")
 local Input = require("../input/Input")
 local JumpButton = require("./JumpButton")
+local LoadingNote = require("./hud/LoadingNote")
 local MomentCard = require("./hud/MomentCard")
 local ScalingRoot = require("./components/ScalingRoot")
 local Screens = require("./screens/Screens")
 local Theme = require("./Theme")
 local ToastStack = require("./hud/ToastStack")
 local Tooltip = require("./components/Tooltip")
+local VaultScreen = require("./screens/VaultScreen")
 local Vide = require(ReplicatedStorage.Packages.Vide)
 local configureCoreGui = require("./CoreGui")
 
@@ -30,10 +32,11 @@ function App.start()
 		JumpButton(hud)
 		return {
 			hud,
-			ScalingRoot({ name = "Screens", zIndex = Theme.zIndex.modal, Screens() }),
+			ScalingRoot({ name = "Screens", zIndex = Theme.zIndex.modal, Screens(), VaultScreen() }),
 			ScalingRoot({
 				name = "Overlay",
 				zIndex = Theme.zIndex.overlay,
+				LoadingNote(),
 				BreakthroughView(),
 				MomentCard(),
 				GuideView(),

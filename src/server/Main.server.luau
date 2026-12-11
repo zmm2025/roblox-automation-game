@@ -3,8 +3,10 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local EconomyService = require(script.Parent.play.EconomyService)
+local FactoryService = require(script.Parent.play.FactoryService)
 local LuckService = require(script.Parent.play.LuckService)
 local MiningService = require(script.Parent.play.MiningService)
+local OfflineService = require(script.Parent.play.OfflineService)
 local PlayDebug = require(script.Parent.play.PlayDebug)
 local PlayerData = require(script.Parent.play.PlayerData)
 local ProgressService = require(script.Parent.play.ProgressService)
@@ -17,7 +19,9 @@ local World = require(script.Parent.world.World)
 -- things.
 local services: { { init: () -> (), start: () -> () } } = {
 	SimService :: any,
+	FactoryService,
 	EconomyService,
+	OfflineService,
 	ProgressService,
 	MiningService,
 	LuckService,

@@ -1,98 +1,159 @@
 --!strict
--- What is kept about each player. Nothing else may hold on to it: ask for it each time, as it can go at any moment.
---
--- For now it's only in memory, so a player starts again each time they join. To save it, change `fetch` and `store` to
--- start and end a session of their profile, whose Data is a Data. Both may yield.
+-- What is kept about each player, from one visit to the next. Nothing else may hold on to it: ask for it each time, as
+-- it can go at any moment.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Codex = require(ReplicatedStorage.Shared.rules.Codex)
-local Progress = require(ReplicatedStorage.Shared.rules.Progress)
+local SaveShape = require(script.Parent.Parent.save.SaveShape)
+local SaveTypes = require(script.Parent.Parent.save.SaveTypes)
+local Saves = require(script.Parent.Parent.save.Saves)
 local Signal = require(ReplicatedStorage.Packages.Signal)
-local Upgrades = require(ReplicatedStorage.Shared.rules.Upgrades)
-local Wallet = require(ReplicatedStorage.Shared.rules.Wallet)
+local Strings = require(ReplicatedStorage.Shared.content.Strings)
 
--- Plain data, so that it can be saved as it is.
-export type Data = {
-	-- Goes up when the shape of this changes.
-	version: number,
-	wallet: Wallet.State,
-	progress: Progress.State,
-	upgrades: Upgrades.Levels,
-	codex: Codex.State,
-}
+export type Data = SaveShape.Data
 
 type Event<T...> = {
 	Fire: (self: any, T...) -> (),
 	Connect: (self: any, handler: (T...) -> ()) -> { Disconnect: (self: any) -> () },
 }
 
-local VERSION = 1
-
 local PlayerData = {}
+
+-- None of what listens to these may yield.
 
 -- Fires with (player, data) once a player's data is here. They may not have a plot yet.
 PlayerData.loaded = (Signal.new() :: any) :: Event<Player, Data>
--- Fires with (player, data) just before it goes: the last chance to write to it.
-PlayerData.releasing = (Signal.new() :: any) :: Event<Player, Data>
+-- Fires with (player, data) each time it's about to be saved, which is the time to bring it up to date.
+PlayerData.saving = (Signal.new() :: any) :: Event<Player, Data>
+-- Fires with (player) once their data has been let go of, or they leave without ever getting it. May fire twice.
+PlayerData.released = (Signal.new() :: any) :: Event<Player>
 
-local held: { [Player]: Data } = {}
+local keeper: SaveTypes.Keeper? = nil
+local sessions: { [Player]: SaveTypes.Session } = {}
+-- Players whose data is on its way.
+local loading: { [Player]: true } = {}
+-- Players who are leaving.
+local leaving: { [Player]: true } = {}
+-- How far ahead the clock is, for testing.
+local skipped = 0
 
-local function blank(): Data
-	return {
-		version = VERSION,
-		wallet = Wallet.new(),
-		progress = Progress.new(),
-		upgrades = Upgrades.new(),
-		codex = Codex.new(),
-	}
+-- The time, in seconds, by a clock that carries on between servers.
+function PlayerData.now(): number
+	return os.time() + skipped
 end
 
--- A player's data from their last visit, or a new player's.
-local function fetch(_player: Player): Data
-	return blank()
+-- For testing. Pretends that some time has passed.
+function PlayerData.skipTime(seconds: number)
+	skipped += seconds
 end
 
-local function store(_player: Player, _data: Data) end
+local function saving(player: Player)
+	local session = sessions[player]
+	if session then
+		PlayerData.saving:Fire(player, session.data)
+		session.data.seenAt = PlayerData.now()
+	end
+end
 
-local function load(player: Player)
-	if held[player] then
+-- Their save isn't this server's any more.
+local function ended(player: Player)
+	if sessions[player] == nil then
 		return
 	end
-	local data = fetch(player)
-	-- They may have left while it was on its way.
-	if player.Parent then
-		held[player] = data
-		PlayerData.loaded:Fire(player, data)
-	else
-		store(player, data)
+	sessions[player] = nil
+	PlayerData.released:Fire(player)
+	-- Another server has it, so nothing they do here would be kept.
+	if not leaving[player] then
+		player:Kick(Strings.save.ended)
 	end
 end
 
-local function release(player: Player)
-	local data = held[player]
-	if data then
-		PlayerData.releasing:Fire(player, data)
-		held[player] = nil
-		store(player, data)
+-- Gets a player's data. Yields. Without it they can't play, so they have to leave if it can't be had.
+function PlayerData.load(player: Player)
+	local from = keeper
+	if from == nil or sessions[player] or loading[player] then
+		return
+	end
+	loading[player] = true
+	local session = from.open(player.UserId, {
+		saving = function()
+			saving(player)
+		end,
+		ended = function()
+			ended(player)
+		end,
+	}, function()
+		return loading[player] ~= nil
+	end)
+	if loading[player] == nil then
+		-- They left while it was on its way. Nothing has been changed.
+		if session then
+			session.finish()
+		end
+		return
+	end
+	loading[player] = nil
+	if session == nil then
+		player:Kick(Strings.save.loadFailed)
+		return
+	end
+	local data, reason = SaveShape.read(session.data)
+	if data == nil then
+		warn(`[Deepbelt] {player.UserId}'s save can't be used: {reason}`)
+		session.finish()
+		player:Kick(if reason == SaveShape.Reason.TooNew then Strings.save.tooNew else Strings.save.loadFailed)
+		return
+	end
+	session.data = data
+	sessions[player] = session
+	PlayerData.loaded:Fire(player, data)
+end
+
+-- Saves a player's data and lets go of it, as they leave.
+function PlayerData.release(player: Player)
+	loading[player] = nil
+	local session = sessions[player]
+	if session then
+		leaving[player] = true
+		session.finish()
+		leaving[player] = nil
+	else
+		PlayerData.released:Fire(player)
 	end
 end
 
 -- A player's data, or nil before it's loaded and after they leave.
 function PlayerData.get(player: Player): Data?
-	return held[player]
+	local session = sessions[player]
+	return if session then session.data else nil
 end
 
-function PlayerData.init() end
+-- Saves a player's data soon. It's saved every few minutes and when they leave without this, so only for what they
+-- would hate to lose.
+function PlayerData.save(player: Player)
+	local session = sessions[player]
+	if session then
+		session.save()
+	end
+end
+
+function PlayerData.init()
+	-- This early, so that nobody can leave unnoticed.
+	Players.PlayerRemoving:Connect(PlayerData.release)
+end
 
 -- Call once everything is listening to the signals above.
 function PlayerData.start()
-	Players.PlayerAdded:Connect(load)
-	Players.PlayerRemoving:Connect(release)
-	for _, player in Players:GetPlayers() do
-		task.spawn(load, player)
-	end
+	task.spawn(function()
+		local chosen = Saves.choose()
+		keeper = chosen
+		print(`[Deepbelt] saves are kept in {chosen.name}`)
+		Players.PlayerAdded:Connect(PlayerData.load)
+		for _, player in Players:GetPlayers() do
+			task.spawn(PlayerData.load, player)
+		end
+	end)
 end
 
 return PlayerData

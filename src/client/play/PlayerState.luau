@@ -9,6 +9,7 @@ local Breakthrough = require(script.Parent.Parent.juice.Breakthrough)
 local Content = require(ReplicatedStorage.Shared.content.Content)
 local Cues = require("./Cues")
 local Net = require(ReplicatedStorage.Net)
+local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
 local Spotlight = require(script.Parent.Parent.guide.Spotlight)
 local Store = require("../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
@@ -28,6 +29,8 @@ local NOTE_SECONDS = 0.2
 -- The unlocks to show a card for. The server says when a layer opens.
 local HAS_CARD = { building = true, tier = true, upgrade = true, track = true, codexLuck = true }
 local FLOOR_SECONDS = 0.25
+-- How long a returning player sees their factory before the Offline Vault comes up.
+local VAULT_SECONDS = 1.2
 
 local progress: Progress? = nil
 -- Until when a finished quest is staying up.
@@ -174,6 +177,20 @@ local function hearUpgradeResult(message: any)
 	Store.toast(reason, "warning", "cross")
 end
 
+local function hearVault(message: any)
+	task.delay(VAULT_SECONDS, function()
+		Store.closeScreen()
+		Store.setVault({ cash = message.cash, seconds = message.seconds, cap = message.capHours * 3600 })
+	end)
+end
+
+local function hearRefund(message: any)
+	local words = Strings.save.refunded
+	local template = if message.count == 1 then words.one else words.many
+	local cash = NumberFormat.cash(message.cash)
+	Store.toast(Text.fill(template, { count = message.count, cash = cash }), "info", "coin")
+end
+
 local function followFloor()
 	while true do
 		local character = Players.LocalPlayer.Character
@@ -191,9 +208,11 @@ end
 function PlayerState.start()
 	-- The HUD's demo has values of its own.
 	if RunService:IsStudio() and workspace:GetAttribute("UiDemo") ~= nil then
+		Store.setLoaded()
 		return
 	end
 	Net.Wallet.on(function(message)
+		Store.setLoaded()
 		Store.setCash(message.cash)
 		Store.setCashPerSecond(message.cashPerSecond)
 		Store.setCurrencies(message.sparks, message.shards)
@@ -205,6 +224,8 @@ function PlayerState.start()
 	Net.Unlocks.on(hearUnlocks)
 	Net.Reward.on(hearReward)
 	Net.UpgradeResult.on(hearUpgradeResult)
+	Net.OfflineVault.on(hearVault)
+	Net.FactoryRefund.on(hearRefund)
 	task.spawn(followFloor)
 end
 
