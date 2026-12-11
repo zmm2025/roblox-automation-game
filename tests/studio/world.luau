@@ -1,6 +1,6 @@
 --!strict
--- Checks that nothing in the world stands where players build, and that it stays within its budget of parts with every
--- floor of every plot open. In a playtest:
+-- Checks that nothing in the world stands where players build, and that it stays within its budgets of parts and of
+-- instances with every floor of every plot open. In a playtest:
 --
 --   node tools/studio/cli.mjs exec --dm Server --code 'for _, plot in workspace.World.Plots:GetChildren() do plot:SetAttribute("DebugUnlock", 6) end'
 --   node tools/studio/cli.mjs exec --dm Client --file tests/studio/world.luau
@@ -14,6 +14,7 @@ local RunService = game:GetService("RunService")
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
 
 local PART_BUDGET = 1400
+local INSTANCE_BUDGET = 1500
 -- Over the floor's own thickness, and under anything hanging from the ceiling.
 local LOW, HIGH = 0.2, 24
 -- Parts may touch the grid's edge.
@@ -82,8 +83,13 @@ local function parts(root: Instance?): { BasePart }
 	return list
 end
 
+local function count(root: Instance?): number
+	return if root then #root:GetDescendants() else 0
+end
+
 local checked = 0
 local most, typical = 0, ""
+local mostInstances, typicalInstances = 0, ""
 local original = camera.CameraType
 camera.CameraType = Enum.CameraType.Scriptable
 for floor = 1, WorldConfig.LAYER_COUNT do
@@ -100,6 +106,11 @@ for floor = 1, WorldConfig.LAYER_COUNT do
 		most = #props + #built
 		typical = `{#built} built by the server and {#props} props, from floor {floor}`
 	end
+	local instances = count(workspace:FindFirstChild("CaveProps")) + count(world)
+	if instances > mostInstances then
+		mostInstances = instances
+		typicalInstances = `from floor {floor}`
+	end
 	for plotIndex = 1, WorldConfig.PLOT_COUNT do
 		for _, list in { props, built } do
 			for _, part in list do
@@ -114,5 +125,10 @@ camera.CameraType = original
 if most > PART_BUDGET then
 	table.insert(failures, `{most} parts is over the budget of {PART_BUDGET}`)
 end
+if mostInstances >= INSTANCE_BUDGET then
+	table.insert(failures, `{mostInstances} instances is over the budget of {INSTANCE_BUDGET}`)
+end
 local shown = { table.unpack(failures, 1, 12) }
-return `{#failures} failures, {checked} checks. At most {most} parts: {typical}.\n` .. table.concat(shown, "\n")
+return `{#failures} failures, {checked} checks. At most {most} parts: {typical}. At most {mostInstances} instances, `
+	.. `{typicalInstances}.\n`
+	.. table.concat(shown, "\n")

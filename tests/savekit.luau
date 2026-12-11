@@ -78,7 +78,7 @@ function savekit.build(session: any, player: any, buildings: { any })
 	session:run(0.5)
 end
 
--- Gives a player three floors, with a big factory on them.
+-- Gives a player the showcase's floors, with a big factory on them.
 function savekit.buildShowcase(session: any, player: any)
 	savekit.reach(session, player, Showcase.floors)
 	savekit.build(session, player, Showcase.layout())

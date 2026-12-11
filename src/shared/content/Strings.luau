@@ -442,8 +442,12 @@ return {
 			anyRare = "Any Rare",
 			clear = "Clear",
 			nothing = "Nothing",
-			-- With how many other tubes share its colour.
-			channelTitle = "Tube color · {count} linked",
+			-- With how many other tubes share its channel.
+			channelTitle = "Channel {number} · {count} linked",
+			-- A channel's number, on its swatch and over every tube in build mode.
+			channelNumber = "{number}",
+			-- A swatch's tooltip: its number and colour.
+			channelName = "Channel {number} · {color}",
 		},
 		-- Building a floor again from its blueprint.
 		rebuild = {

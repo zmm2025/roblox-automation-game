@@ -174,6 +174,7 @@ local function draw(self: PlotView, info: Types.BuildingInfo, change: Change)
 	local key = keyOf(info)
 	local look = Layout.look(self.layout, info)
 	local isLift = Kinds.of[info.typeId] == "lift"
+	-- A sorter's lens and a tube's ring show what they're set to.
 	local setting = if isLift then info.config % 2 elseif Settings.isConfigurable(info.typeId) then info.config else 0
 	local signature = `{info.typeId} {info.rot} {info.tier} {look.key} {setting}`
 	local before = self.buildings[key]

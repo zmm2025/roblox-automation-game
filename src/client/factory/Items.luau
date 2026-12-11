@@ -94,11 +94,11 @@ type Plot = {
 
 local Items = {}
 
--- Called when an item goes into a Tube Launcher on the floor the player is looking at, with where and the tube's
--- channel config. FactoryView sets it.
-Items.whoosh = function(_position: Vector3, _config: number) end
--- Called when an item drops out of a Tube Catcher on the floor the player is looking at, with where.
-Items.caught = function(_position: Vector3) end
+-- Called when an item goes into a Tube Launcher on the floor the player is looking at, with the middle of the tube's
+-- cell on the floor and its channel config. FactoryView sets it.
+Items.whoosh = function(_cell: Vector3, _config: number) end
+-- Called when an item drops out of a Tube Catcher on the floor the player is looking at, in the same way.
+Items.caught = function(_cell: Vector3, _config: number) end
 
 local PLAIN = "none"
 local HIDDEN = CFrame.new(0, 10_000, 0)
@@ -108,8 +108,6 @@ local JUMP_STUDS = 6
 local START_UNITS = 130
 local END_UNITS = 100
 local LEAVING_TICKS = 2
--- How high over the floor items go into a tube.
-local TUBE_MOUTH = 3
 -- How much of a slide is left after each tick.
 local SLIDE = 0.5
 local CHANGE_SECONDS = 3
@@ -167,7 +165,13 @@ local function kindOf(itemId: string): Kind
 	local pieces = Pieces.of(art.model)
 	local colors = {}
 	for i, piece in pieces do
-		colors[i] = if art.tint and piece.role == "Glow" then Colors.glow(art.tint) else piece.part.Color
+		local color = piece.part.Color
+		if piece.role == "Glow" and art.tint then
+			color = Colors.glow(art.tint)
+		elseif piece.role == "Glow" and art.glow then
+			color = Colors.scale(color, art.glow / Visuals.glowBrightness)
+		end
+		colors[i] = color
 	end
 	local made: Kind = { art = art, pieces = pieces, colors = colors, spare = {} }
 	kinds[itemId] = made
@@ -179,6 +183,15 @@ local function newPart(kind: Kind, index: number): BasePart
 	part.Name = kind.art.model
 	part.Color = kind.colors[index]
 	part.CFrame = HIDDEN
+	local range = kind.art.light
+	if range and kind.pieces[index].role == "Glow" then
+		local light = Instance.new("PointLight")
+		light.Color = Colors.of(kind.art.color)
+		light.Range = range
+		light.Brightness = 1.2
+		light.Shadows = false
+		light.Parent = part
+	end
 	part.Parent = host
 	partsMade += 1
 	return part
@@ -349,6 +362,8 @@ local function newLane(plot: Plot, ref: Types.LaneRef): Lane
 	}
 	if lane.tube then
 		lane.intoMachine = false
+	end
+	if lane.tube or lane.catches then
 		local building = plot.layout.at(ref.floor, ref.x, ref.z)
 		lane.channel = if building then building.config else 0
 	end
@@ -461,7 +476,7 @@ function Items.tick(plotIndex: number, world: Sim.World)
 			local known = records[uid]
 			if known then
 				if known.lane == lane and band <= SCALING_BAND then
-					Items.whoosh(lane.cell.Position + Vector3.yAxis * TUBE_MOUTH, lane.channel)
+					Items.whoosh(lane.cell.Position, lane.channel)
 				end
 				drop(known)
 			end
@@ -484,10 +499,11 @@ function Items.tick(plotIndex: number, world: Sim.World)
 			local record = take(plot, lane, world:itemId(item), world:variantId(variant), uid, at)
 			if record then
 				if settled and pos <= START_UNITS and band <= SCALING_BAND and lane.outOfMachine[side] then
-					record.before = at * CFrame.new(0, 0, 1.6)
+					-- Out of the back of a machine, or down out of a tube, where the lane itself drops.
+					record.before = if lane.catches then at else at * CFrame.new(0, 0, 1.6)
 					startScaling(record)
 					if lane.catches then
-						Items.caught(at.Position)
+						Items.caught(lane.cell.Position, lane.channel)
 					end
 				end
 				record.seen = tick

@@ -7,8 +7,14 @@ local place = require("../../place")
 
 local describe, it, expect = harness.describe, harness.it, harness.expect
 
+local Atlas = place.load("src/shared/Icons")
 local Icons = place.load("src/client/ui/Icons")
 local Wording = place.load("src/client/ui/Wording")
+
+-- An icon from the art, or one drawn from shapes.
+local function pictured(icon: string)
+	expect(Atlas.has(icon) or Icons.exists(icon)).toBe(true)
+end
 
 local function named(name: string)
 	expect(type(name)).toBe("string")
@@ -22,7 +28,7 @@ describe("Wording", function()
 				for _, unlock in quest.unlocks do
 					local name, icon = Wording.reward(Wording.rewardKey(unlock))
 					named(name)
-					expect(Icons.exists(icon)).toBe(true)
+					pictured(icon)
 				end
 			end
 		end
@@ -53,11 +59,11 @@ describe("Wording", function()
 	it("names and pictures every item and building", function()
 		for _, item in Content.items do
 			named(Wording.item(item.id))
-			expect(Icons.exists(item.id)).toBe(true)
+			pictured(item.id)
 		end
 		for _, building in Content.buildings do
 			named(Wording.building(building.id))
-			expect(Icons.exists(building.id)).toBe(true)
+			pictured(building.id)
 			for tier in building.tiers do
 				named(Wording.tier(building.id, tier))
 			end
@@ -68,7 +74,7 @@ describe("Wording", function()
 		for id, levels in Content.upgrades do
 			local name, icon = Wording.upgrade(id)
 			named(name)
-			expect(Icons.exists(icon)).toBe(true)
+			pictured(icon)
 			for level in levels do
 				named(Wording.upgradeLevel(id, level))
 			end

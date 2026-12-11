@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Button = require("../components/Button")
 local Cues = require("../../play/Cues")
+local Icon = require("../components/Icon")
 local Content = require(ReplicatedStorage.Shared.content.Content)
 local Label = require("../components/Label")
 local Net = require(ReplicatedStorage.Net)
@@ -171,16 +172,38 @@ return function(): any
 			column(Strings.recore.keepsTitle, Strings.recore.keeps, Theme.fills.panelDeep, 1),
 			column(Strings.recore.resetsTitle, Strings.recore.resets, Theme.fills.panelDeep, 2),
 		}),
-		Label({
+		-- With the Star Beacon beside it, when that is what grows.
+		New("Frame")({
 			Name = "Extra",
 			Visible = function()
 				return ready() and extra() ~= ""
 			end,
-			Text = extra,
-			size = layout.text,
-			color = Theme.colors.gold,
+			BackgroundTransparency = 1,
 			LayoutOrder = 7,
-			Size = UDim2.new(0.9, 0, 0, layout.text + 4),
+			Size = UDim2.new(0.9, 0, 0, layout.text + 8),
+			New("UIListLayout")({
+				FillDirection = Enum.FillDirection.Horizontal,
+				HorizontalAlignment = Enum.HorizontalAlignment.Center,
+				VerticalAlignment = Enum.VerticalAlignment.Center,
+				SortOrder = Enum.SortOrder.LayoutOrder,
+				Padding = UDim.new(0, layout.gap),
+			}),
+			Icon({
+				name = "star_beacon",
+				size = layout.text + 8,
+				Visible = function()
+					return Store.recore().beacon > 0
+				end,
+				LayoutOrder = 1,
+			}),
+			Label({
+				Text = extra,
+				size = layout.text,
+				color = Theme.colors.gold,
+				LayoutOrder = 2,
+				AutomaticSize = Enum.AutomaticSize.X,
+				Size = UDim2.fromOffset(0, layout.text + 4),
+			}),
 		}),
 
 		New("Frame")({

@@ -1,5 +1,5 @@
 --!strict
--- A factory on three floors that uses everything there is to draw, for DemoSource. No Roblox APIs, so the tests run it
+-- A factory on six floors that uses everything there is to draw, for DemoSource. No Roblox APIs, so the tests run it
 -- under Lune.
 
 local N, E, S, W = 0, 1, 2, 3
@@ -8,7 +8,8 @@ local UP = 1
 -- Cells along each side of a floor.
 local SIZE = 24
 -- The width and depth of each building that isn't a single cell.
-local WIDTHS: { [string]: number } = { drill = 2, forge = 2, cracker = 2, cash_portal = 2, assembler = 3 }
+local WIDTHS: { [string]: number } =
+	{ drill = 2, forge = 2, cracker = 2, cash_portal = 2, assembler = 3, generator = 2 }
 
 type Point = { number }
 
@@ -25,7 +26,7 @@ type Building = {
 }
 
 local Showcase = {
-	floors = 3,
+	floors = 6,
 }
 
 local function sign(number: number): number
@@ -34,7 +35,16 @@ end
 
 -- Puts buildings in a list. The floors are the same on both sides, so anything on the left can also go on the right.
 local function builder(list: { Building }, taken: { [string]: boolean }, flipped: boolean)
-	local function put(typeId: string, floor: number, x: number, z: number, rot: number, tier: number?, config: number?)
+	local function put(
+		typeId: string,
+		floor: number,
+		x: number,
+		z: number,
+		rot: number,
+		tier: number?,
+		config: number?,
+		filter: string?
+	)
 		local width = WIDTHS[typeId] or 1
 		local atX = if flipped then SIZE - width - x else x
 		for cellX = atX, atX + width - 1 do
@@ -50,6 +60,7 @@ local function builder(list: { Building }, taken: { [string]: boolean }, flipped
 			rot = if flipped and rot % 2 == 1 then 4 - rot else rot,
 			tier = tier or 1,
 			config = config or 0,
+			filter = filter,
 		})
 	end
 
@@ -229,6 +240,38 @@ function Showcase.layout(): { Building }
 	belts(3, 2, E, { { 14, 2 }, { 16, 2 } })
 	put("lift", 3, 17, 2, E, 2, UP)
 	put("drill", 3, 11, 16, S, 3)
+
+	-- Floor 4: Emberstone to bars, and to Magma Cells that fuel a Generator.
+	put("drill", 4, 11, 14, S, 2)
+	belts(4, 2, S, { { 11, 16 } })
+	belts(4, 2, S, { { 12, 16 } })
+	put("forge", 4, 11, 17, S, 2)
+	belts(4, 2, S, { { 11, 19 }, { 11, 21 } })
+	belts(4, 2, S, { { 12, 19 }, { 12, 21 } })
+	put("drill", 4, 5, 14, S, 2)
+	belts(4, 1, S, { { 5, 16 } })
+	belts(4, 1, S, { { 6, 16 } })
+	put("assembler", 4, 5, 17, S, 2)
+	belts(4, 1, E, { { 5, 20 } })
+	belts(4, 1, S, { { 6, 20 } })
+	belts(4, 1, S, { { 7, 20 } })
+	put("generator", 4, 6, 21, S, 2)
+
+	-- Floor 5: a Sorter picks the Bolt Crystals out of a Storm Vault vein's Voltite.
+	put("drill", 5, 11, 15, S, 2)
+	belts(5, 2, S, { { 11, 17 } })
+	put("sorter", 5, 11, 18, S, 2, nil, "bolt_crystal")
+	belts(5, 2, S, { { 11, 19 }, { 11, 21 } })
+	belts(5, 2, S, { { 12, 17 }, { 12, 21 } })
+	belts(5, 2, S, { { 10, 18 }, { 10, 21 } })
+
+	-- Floor 6: Stardust the long way round, and the short way by cargo tube.
+	put("drill", 6, 3, 12, S, 2)
+	belts(6, 1, S, { { 3, 14 } })
+	put("tube_in", 6, 3, 15, S, 1, 3)
+	put("tube_out", 6, 10, 19, S, 1, 3)
+	belts(6, 1, S, { { 10, 20 }, { 10, 21 } })
+	belts(6, 1, S, { { 4, 14 }, { 4, 18 }, { 12, 18 }, { 12, 21 } })
 
 	buildSide(list, taken, false)
 	buildSide(list, taken, true)

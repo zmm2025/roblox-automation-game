@@ -1,6 +1,7 @@
 --!strict
--- Turns everything tagged WorldSpin. A part's SpinSpeed attribute is in radians per second, and it turns about its pivot,
--- along its SpinAxis. The server never moves them, so this is only for show.
+-- Turns everything tagged WorldSpin, and floats everything tagged WorldBob up and down. A part's SpinSpeed attribute is in
+-- radians per second, and it turns about its pivot, along its SpinAxis. A bobbing part slides along its BobAxis, between
+-- BobMin and BobMax studs from where it was built. Nobody else moves them, so this is only for show.
 
 local CollectionService = game:GetService("CollectionService")
 local RunService = game:GetService("RunService")
@@ -8,8 +9,20 @@ local RunService = game:GetService("RunService")
 local Spinners = {}
 
 local TAG = "WorldSpin"
+local BOB_TAG = "WorldBob"
+-- Up and down this often, in radians per second.
+local BOB_SPEED = 1.3
 -- Further from the camera than this, they stand still.
 local REACH = 420
+
+type Bobber = {
+	rest: CFrame,
+	axis: Vector3,
+	low: number,
+	high: number,
+	-- So that they don't all go up and down together.
+	phase: number,
+}
 
 type Spinner = {
 	speed: number,
@@ -42,6 +55,30 @@ function Spinners.start()
 		spinners[instance :: BasePart] = nil
 	end)
 
+	local bobbers: { [BasePart]: Bobber } = {}
+	local function addBobber(instance: Instance)
+		if instance:IsA("BasePart") then
+			local axis: any = instance:GetAttribute("BobAxis")
+			local low: any = instance:GetAttribute("BobMin")
+			local high: any = instance:GetAttribute("BobMax")
+			local rest = instance.CFrame
+			bobbers[instance] = {
+				rest = rest,
+				axis = if typeof(axis) == "Vector3" then axis else Vector3.yAxis,
+				low = if type(low) == "number" then low else 0,
+				high = if type(high) == "number" then high else 0,
+				phase = (rest.X + rest.Z) * 0.1,
+			}
+		end
+	end
+	for _, instance in CollectionService:GetTagged(BOB_TAG) do
+		addBobber(instance)
+	end
+	CollectionService:GetInstanceAddedSignal(BOB_TAG):Connect(addBobber)
+	CollectionService:GetInstanceRemovedSignal(BOB_TAG):Connect(function(instance)
+		bobbers[instance :: BasePart] = nil
+	end)
+
 	local parts: { BasePart } = {}
 	local cframes: { CFrame } = {}
 	RunService.PreRender:Connect(function()
@@ -58,6 +95,16 @@ function Spinners.start()
 				local angle = now * spinner.speed % (2 * math.pi)
 				table.insert(parts, part)
 				table.insert(cframes, spinner.pivot * CFrame.fromAxisAngle(spinner.axis, angle) * spinner.offset)
+			end
+		end
+		for part, bobber in bobbers do
+			if (bobber.rest.Position - eye).Magnitude < REACH then
+				local through = 0.5 + 0.5 * math.sin(now * BOB_SPEED + bobber.phase)
+				table.insert(parts, part)
+				table.insert(
+					cframes,
+					bobber.rest * CFrame.new(bobber.axis * (bobber.low + (bobber.high - bobber.low) * through))
+				)
 			end
 		end
 		workspace:BulkMoveTo(parts, cframes, Enum.BulkMoveMode.FireCFrameChanged)

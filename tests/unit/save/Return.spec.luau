@@ -38,8 +38,8 @@ describe("coming back", function()
 		local again, heard = join(session, 1)
 		expect(savekit.sorted(layoutOf(session, again))).toEqual(before)
 		local plotIndex = session.plots.getPlot(again)
-		expect(session.plots.getUnlocked(plotIndex)).toBe(3)
-		expect(savekit.simOf(session).world():floors(plotIndex)).toBe(3)
+		expect(session.plots.getUnlocked(plotIndex)).toBe(Showcase.floors)
+		expect(savekit.simOf(session).world():floors(plotIndex)).toBe(Showcase.floors)
 		expect(heard.refunds).toEqual({})
 
 		-- It earns, and what their client shows is the same.

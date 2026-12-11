@@ -43,8 +43,6 @@ local SHAKE_RADIANS = 0.16
 local WHITE = Color3.new(1, 1, 1)
 -- What the Core flashes to when it sells something, no brighter than other glowing parts.
 local FLASH = Color3.new():Lerp(WHITE, Visuals.glowBrightness)
--- How far a node's colour goes towards its tint.
-local TINT = 0.7
 
 local FloorProps = {}
 
@@ -65,40 +63,6 @@ local function place(parent: Instance, name: string, at: CFrame): ({ Glow }, { B
 	return glows, parts
 end
 
--- The rarest thing that a mixed vein gives: the one that comes up least.
-local function rarestOf(cycle: { string }): string
-	local counts: { [string]: number } = {}
-	for _, item in cycle do
-		counts[item] = (counts[item] or 0) + 1
-	end
-	local rarest = cycle[1]
-	for item, count in counts do
-		if count < counts[rarest] then
-			rarest = item
-		end
-	end
-	return rarest
-end
-
--- Colours a node that borrows another layer's model, and a mixed vein's glow.
-local function tint(node: any, glows: { Glow }, parts: { BasePart })
-	local tintHex = Visuals.nodeTints[node.item]
-	if tintHex then
-		local color = Color3.fromHex(tintHex)
-		for _, part in parts do
-			part.Color = part.Color:Lerp(color, TINT)
-		end
-	end
-	local rare = node.cycle and Visuals.items[rarestOf(node.cycle)]
-	local glowColor = if rare then Color3.fromHex(rare.color) elseif tintHex then Color3.fromHex(tintHex) else nil
-	if glowColor then
-		for _, glow in glows do
-			glow.part.Color = glowColor
-			glow.color = glowColor
-		end
-	end
-end
-
 function FloorProps.new(plotIndex: number, floor: number, parent: Instance): FloorProps
 	local model = Instance.new("Model")
 	model.Name = "Props"
@@ -114,7 +78,6 @@ function FloorProps.new(plotIndex: number, floor: number, parent: Instance): Flo
 		if name then
 			local at = middle(node.x, node.z, size, size)
 			local glows, parts = place(model, name, at)
-			tint(node, glows, parts)
 			local homes = {}
 			for _, part in parts do
 				table.insert(homes, { part = part, frame = part.CFrame })
@@ -143,7 +106,7 @@ function FloorProps.findCore(self: FloorProps)
 		return
 	end
 	local at: Instance? = workspace
-	for _, name in { "World", "Plots", `Plot{self.plotIndex}`, `Floor{self.floor}`, "Cave", "Core", "IntakeGlow" } do
+	for _, name in { "World", "Plots", `Plot{self.plotIndex}`, `Floor{self.floor}`, "IntakeGlow" } do
 		at = at and at:FindFirstChild(name)
 	end
 	if at and at:IsA("BasePart") then

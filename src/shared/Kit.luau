@@ -55,7 +55,8 @@ function Kit.rock(layer: number, shade: number): Color3
 	return colors.rock:Lerp(colors.wall, shade)
 end
 
--- Adds a model's parts to `parent` and returns them by name: "Body", "Tint", "Glow" or "Spin", after options.name.
+-- Adds a model's parts to `parent` and returns them by name, such as "Body", "Tint", "Glow", "Spin" or "Bob", after
+-- options.name.
 function Kit.place(parent: Instance, model: string, at: CFrame, options: Options?): { [string]: BasePart }
 	local settings: Options = options or {}
 	local scale = settings.scale or Vector3.one
@@ -80,6 +81,15 @@ function Kit.place(parent: Instance, model: string, at: CFrame, options: Options
 				local level = Visuals.glowBrightness
 				local glow = settings.glow
 				part.Color = Color3.new(glow.R * level, glow.G * level, glow.B * level)
+			end
+			if role == "Bob" then
+				-- How far it slides grows with it.
+				for _, name in { "BobMin", "BobMax" } do
+					local studs: any = part:GetAttribute(name)
+					if type(studs) == "number" then
+						part:SetAttribute(name, studs * scale.Y)
+					end
+				end
 			end
 			if settings.solid and (role == "Body" or role == "Tint") then
 				part.CanCollide = true

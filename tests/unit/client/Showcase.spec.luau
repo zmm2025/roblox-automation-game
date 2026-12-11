@@ -3,7 +3,6 @@
 local Content = require("../../../src/shared/content/Content")
 local Showcase = require("../../../src/client/factory/Showcase")
 local Sim = require("../../../src/shared/sim/Sim")
-local Visuals = require("../../../src/shared/content/Visuals")
 local harness = require("../../harness")
 
 local describe, it, expect = harness.describe, harness.it, harness.expect
@@ -28,20 +27,37 @@ describe("the showcase factory", function()
 		expect(count).toBe(#Showcase.layout())
 	end)
 
-	it("has some of every kind of building there is a model for", function()
+	it("has some of every kind of building", function()
 		local found: { [string]: boolean } = {}
 		world:forEachBuilding(1, function(building)
 			found[building.typeId] = true
 		end)
 		for _, def in Content.buildings do
-			expect(found[def.id] == true).toBe(not Visuals.buildings[def.id].placeholder)
+			expect(`{def.id} {found[def.id] == true}`).toBe(`{def.id} true`)
 		end
 	end)
 
 	it("makes and sells things from every layer", function()
-		for _, item in { "sunstone_ore", "sunstone_bar", "glowglass", "prism_lens", "sun_prism", "gem_common" } do
-			expect(stats.soldCount[item] ~= nil).toBe(true)
+		local items = { "sunstone_ore", "sunstone_bar", "glowglass", "prism_lens", "sun_prism", "gem_common" }
+		for _, item in { "ember_ingot", "voltite_ore", "bolt_crystal", "stardust" } do
+			table.insert(items, item)
 		end
+		for _, item in items do
+			expect(`{item} {stats.soldCount[item] ~= nil}`).toBe(`{item} true`)
+		end
+	end)
+
+	it("keeps its Generator fuelled and sends Stardust through its tubes", function()
+		local power = world:power(1)
+		expect(power > 0).toBe(true)
+		-- Only the tube's catcher puts anything on the belt in front of it.
+		local caught = 0
+		world:forEachItem(1, 6, function(lane)
+			if lane.x == 10 and lane.z == 20 then
+				caught += 1
+			end
+		end)
+		expect(caught > 0).toBe(true)
 	end)
 
 	it("fills floors 1 to 3 with enough items for the highest quality", function()

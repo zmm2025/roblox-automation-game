@@ -3,13 +3,7 @@
 -- with colours as "#rrggbb".
 
 export type Building = {
-	-- Nothing to show for it yet: a box in this colour stands in.
-	model: string?,
-	box: string?,
-	-- It borrows another's model, or a box, until it has its own.
-	placeholder: boolean?,
-	-- Multiplies the model's own colours.
-	tint: string?,
+	model: string,
 	-- How fast its moving part turns, in radians per second.
 	spin: number?,
 	-- Belts that turn: to the left or right as seen going along the belt.
@@ -22,14 +16,16 @@ export type Building = {
 
 export type Item = {
 	model: string,
-	-- It borrows another's model until it has its own.
-	placeholder: boolean?,
 	-- The colour of its sparks.
 	color: string,
 	-- For a model that comes in many colours.
 	tint: string?,
 	-- Fades between `tint` and this.
 	tint2: string?,
+	-- How bright its glowing parts are, out of 1. Left out, glowBrightness, as the models have them.
+	glow: number?,
+	-- A light it gives off, this many studs across.
+	light: number?,
 }
 
 export type Variant = {
@@ -73,37 +69,37 @@ local Visuals = {
 		assembler = { model = "crafter", spin = 2.6 },
 		cash_portal = { model = "cash_portal", spin = 1.4 },
 		lift = { model = "lift_base", segment = "lift_segment", top = "lift_top" },
-		sorter = { model = "splitter", tint = "#ffa6f4", placeholder = true },
-		generator = { box = "#ff5a3c", placeholder = true },
-		tube_in = { model = "bridge", tint = "#7ee8ff", placeholder = true },
-		tube_out = { model = "bridge", tint = "#ffd27e", placeholder = true },
+		-- Its lens takes the colour of the item it picks out. See sorterNone and sorterAnyVariant.
+		sorter = { model = "sorter" },
+		-- Its flywheel turns and its core glows while it has fuel.
+		generator = { model = "generator", spin = 5 },
+		-- Their rings take the colour of their channel. See channels.
+		tube_in = { model = "tube_in" },
+		tube_out = { model = "tube_out" },
 	} :: { [string]: Building },
+
+	-- A sorter's lens: dim when it picks out nothing, and a clear white light, this see-through, when it picks out
+	-- anything rare. It glows in an item's colour when it picks out that item.
+	sorterNone = "#3a3550",
+	sorterAnyVariant = "#f4fbff",
+	sorterClear = 0.15,
+	-- The cargo tubes' channels, numbered from 1, in the order of Strings.channels.
+	channels = { "#ff3b4e", "#ff8a1f", "#ffe14d", "#43e56b", "#4de8ff", "#3d6bff", "#a259ff", "#ff4df0" },
 
 	core = "core_intake",
 	liftPad = "player_pad",
 
-	-- By the ore that comes out. Layers 4 to 6 borrow from the layers above until they have their own.
+	-- By the ore that comes out. The Storm Vault's veins give Bolt Crystals too, and show both.
 	nodes = {
 		sunstone_ore = "node_sunstone",
 		sporeglass_ore = "node_glowspore",
 		geode = "node_geode",
 		prism_ore = "node_prism",
-		ember_ore = "node_sunstone",
-		voltite_ore = "node_prism",
-		stardust = "node_prism",
-	} :: { [string]: string },
-	-- Placeholders: colours over the borrowed node models until layers 4 to 6 have their own. A mixed vein's glowing
-	-- parts take the colour of the rarest thing in its cycle.
-	nodeTints = {
-		ember_ore = "#ff5a1f",
-		voltite_ore = "#ffe14d",
-		stardust = "#ff6ef0",
+		ember_ore = "node_emberstone",
+		voltite_ore = "node_storm_vein",
+		stardust = "node_stardust",
 	} :: { [string]: string },
 
-	-- Cargo Tubes: the colour of each channel, from 1. A Launcher's ring and a Catcher's ring take their channel's.
-	channels = { "#ff4757", "#ff8a1f", "#ffd23d", "#43e56b", "#4de8ff", "#3d8bff", "#a259ff", "#ff5fb8" },
-	-- A Generator's glow while it burns fuel, and while it has none.
-	generator = { fuelled = "#ffb020", empty = "#4a3a5e" },
 	-- The ring that runs across a floor when its power reaches the most.
 	surge = "#ffe14d",
 	-- Hyper Veins, and the floors they overcharge.
@@ -130,17 +126,18 @@ local Visuals = {
 		prism_lens = { model = "item_prism_lens", color = "#4de8ff" },
 		sun_prism = { model = "item_solar_crown", color = "#ffd23d" },
 		glow_lantern = { model = "item_prism_lantern", color = "#4de8ff" },
-		ember_ore = { model = "item_sunstone_ore", tint = "#ff7a4d", color = "#ff5a1f", placeholder = true },
-		ember_ingot = { model = "item_sunstone_bar", tint = "#ff6a4d", color = "#ff4a1f", placeholder = true },
-		magma_cell = { model = "item_gem_round", tint = "#ff8a1f", color = "#ff8a1f", placeholder = true },
-		heat_engine = { model = "item_solar_crown", tint = "#ff7a5c", color = "#ff5a3c", placeholder = true },
-		voltite_ore = { model = "item_prism_ore", tint = "#fff04d", color = "#ffe14d", placeholder = true },
-		bolt_crystal = { model = "item_gem_emerald", tint = "#6a7dff", color = "#8f9dff", placeholder = true },
-		volt_coil = { model = "item_prism_lens", tint = "#fff04d", color = "#ffe14d", placeholder = true },
-		storm_battery = { model = "item_prism_lantern", tint = "#b08aff", color = "#b08aff", placeholder = true },
-		stardust = { model = "item_prism_ore", tint = "#e9a6ff", color = "#e9a6ff", placeholder = true },
-		starsteel = { model = "item_sunstone_bar", tint = "#b8fff0", color = "#8dffe6", placeholder = true },
-		pocket_star = { model = "item_solar_crown", tint = "#ff8af4", color = "#ff6ef0", placeholder = true },
+		ember_ore = { model = "item_ember_ore", color = "#ff5a1f" },
+		ember_ingot = { model = "item_ember_ingot", color = "#ff4a1f" },
+		magma_cell = { model = "item_magma_cell", color = "#ff8a1f" },
+		heat_engine = { model = "item_heat_engine", color = "#ff5a3c" },
+		voltite_ore = { model = "item_voltite_ore", color = "#ffe14d" },
+		bolt_crystal = { model = "item_bolt_crystal", color = "#8f9dff" },
+		volt_coil = { model = "item_volt_coil", color = "#ffe14d" },
+		storm_battery = { model = "item_storm_battery", color = "#b08aff" },
+		stardust = { model = "item_stardust", color = "#e9a6ff" },
+		starsteel = { model = "item_starsteel", color = "#8dffe6" },
+		-- The finale's item, so it shines brightest of all.
+		pocket_star = { model = "item_pocket_star", color = "#ff6ef0", glow = 0.75, light = 10 },
 		gem_common = { model = "item_gem_round", tint = "#e9f1ff", color = "#e9f1ff" },
 		gem_uncommon = { model = "item_gem_emerald", tint = "#3ddc84", color = "#3ddc84" },
 		gem_rare = { model = "item_gem_round", tint = "#3d8bff", color = "#3d8bff" },

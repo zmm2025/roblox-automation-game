@@ -59,6 +59,9 @@ Name each object by what it does:
 A model with several of one kind can number them, such as `Spin1` and `Spin2`. Models whose names start with `item_` are
 treated as items: they cast no shadow and use simpler detail.
 
+Every object is opaque unless its entry in the manifest's `objects` has a `transparency`, from 0 to under 1, which
+becomes the part's `Transparency`. Glass is usually a `Body2` with a `transparency` of 0.8.
+
 The manifest can also say where other things meet a model. These are optional:
 
 | Field | What it is | Attribute on the model |
