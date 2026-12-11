@@ -8,11 +8,12 @@ local UserInputService = game:GetService("UserInputService")
 
 local Grid = require(ReplicatedStorage.Shared.sim.Grid)
 local SimClient = require(script.Parent.Parent.sim.SimClient)
-local Store = require("../state/Store")
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
 
 -- Further than this from the player, they're looking at the horizon rather than the floor.
 local REACH_STUDS = 260
+-- In the names of Roblox's thumbsticks.
+local STICK = "Thumbstick"
 
 local Aim = {}
 
@@ -46,15 +47,26 @@ function Aim.touch(input: InputObject): Vector2
 	return Vector2.new(input.Position.X, input.Position.Y) + GuiService:GetGuiInset()
 end
 
+local function objectsAt(point: Vector2): { GuiObject }
+	local gui = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
+	local at = point - GuiService:GetGuiInset()
+	return if gui then gui:GetGuiObjectsAtPosition(at.X, at.Y) :: any else {}
+end
+
 -- Whether a button or a panel is under a point.
 function Aim.isOverUi(point: Vector2): boolean
-	local gui = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
-	if gui == nil then
-		return false
+	for _, object in objectsAt(point) do
+		if object.Active and not string.find(object.Name, STICK) then
+			return true
+		end
 	end
-	local at = point - GuiService:GetGuiInset()
-	for _, object in gui:GetGuiObjectsAtPosition(at.X, at.Y) do
-		if object.Active and (Store.inputMode() ~= "touch" or object.Name ~= "DynamicThumbstickFrame") then
+	return false
+end
+
+-- Whether a point is where a touch moves the character.
+function Aim.isOverStick(point: Vector2): boolean
+	for _, object in objectsAt(point) do
+		if string.find(object.Name, STICK) then
 			return true
 		end
 	end

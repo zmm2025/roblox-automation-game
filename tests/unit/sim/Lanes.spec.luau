@@ -419,10 +419,17 @@ describe("bridges", function()
 		expect(core > 20 and portal > 20).toBe(true)
 	end)
 
-	local function crossingDir(layout: any): number
+	local function crossingDir(layout: any): number?
 		local world = simkit.world(simkit.content(), layout)
-		return world.plots[1].byId[simkit.id(world, 12, 12)].lanes[2].dir
+		return world:crossing(1, simkit.id(world, 12, 12))
 	end
+
+	it("says which buildings have no crossing lane", function()
+		local world = simkit.world(simkit.content(), { put("belt", 5, 5, E), put("bridge", 12, 12, S) })
+		expect(world:crossing(1, simkit.id(world, 12, 12))).toBe(W)
+		expect(world:crossing(1, simkit.id(world, 5, 5))).toBe(nil)
+		expect(world:crossing(1, -5000)).toBe(nil)
+	end)
 
 	it("sends the crossing lane away from what feeds it", function()
 		local bridge = put("bridge", 12, 12, S)

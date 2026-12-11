@@ -4,7 +4,7 @@ local GridRay = require("../../../src/client/factory/GridRay")
 local WorldConfig = require("../../../src/shared/WorldConfig")
 local harness = require("../../harness")
 
-local it, expect = harness.it, harness.expect
+local describe, it, expect = harness.describe, harness.it, harness.expect
 
 local function floors(count: number): (number) -> number
 	return function()
@@ -44,4 +44,26 @@ end)
 it("misses when it points up, or at nothing", function()
 	expect(cast(6, { 0, 0, 150 }, { 0, 10, 150 })).toEqual({})
 	expect(cast(6, { 0, 10, 0 }, { 0, 0, 1 })).toEqual({})
+end)
+
+describe("box", function()
+	local function hit(from: { number }, along: { number }): number?
+		return GridRay.box(
+			{ X = from[1], Y = from[2], Z = from[3] },
+			{ X = along[1], Y = along[2], Z = along[3] },
+			{ X = 4, Y = 2, Z = 8 }
+		)
+	end
+
+	it("says how far along a ray gets into it", function()
+		expect(hit({ 2, 10, 4 }, { 0, -1, 0 })).toBe(8)
+		expect(hit({ -6, 1, 4 }, { 2, 0, 0 })).toBe(3)
+		expect(hit({ 2, 1, 4 }, { 0, 0, 1 })).toBe(0)
+	end)
+
+	it("misses past its sides, and behind", function()
+		expect(hit({ 5, 10, 4 }, { 0, -1, 0 })).toBe(nil)
+		expect(hit({ 2, 10, 4 }, { 0, 1, 0 })).toBe(nil)
+		expect(hit({ -6, 1, 4 }, { 1, 0, 2 })).toBe(nil)
+	end)
 end)

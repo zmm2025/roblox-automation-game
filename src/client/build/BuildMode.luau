@@ -547,7 +547,7 @@ local function touchBegan(input: InputObject, isTaken: boolean)
 		return
 	end
 	touches[input] = { at = os.clock(), from = point }
-	if dragTouch or moveTouch then
+	if dragTouch or moveTouch or Aim.isOverStick(point) then
 		return
 	end
 	local ray = Aim.ray(point)
