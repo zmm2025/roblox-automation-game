@@ -34,11 +34,12 @@ world:step()
 | `hash(plotId)` | 32-bit hash of the plot's state. |
 | `snapshot(plotId)`, `restore(plotId, snapshot)` | The plot as a buffer, and back. Only for the same version of the game. Commands still queued aren't included. |
 | `layout(plotId)` | The plot's buildings as a list to save. `LoadLayout` and `measureRate` take it. |
-| `drainStats(plotId)` | `{ soldCount, soldValue, produced, events }` since the last call. |
+| `drainStats(plotId)` | `{ soldCount, soldValue, produced, passed, events }` since the last call. |
 | `building(plotId, id)`, `buildingAt(plotId, floor, x, z)` | A building, or nil. Don't change it. |
 | `forEachBuilding(plotId, visit)` | Calls `visit(building)` for each building, in no particular order. |
 | `view(plotId, id)` | `status, progress, inputs, outputs`: progress is out of 1,000, and the rest are item counts. |
 | `inputCount(plotId, id, itemId)` | How many of an item a machine has waiting. |
+| `passedCount(plotId, id)` | How many items a machine has passed through. For drawing: it goes back to 0 when a snapshot is restored. |
 | `forEachItem(plotId, floor?, visit)` | Calls `visit(lane, pos, item, variant, uid, side)` for each item on a lane. |
 | `itemId(item)`, `variantId(variant)` | The ids of the numbers `forEachItem` gives. |
 | `placement(plotId)` | What `Placement.canPlace` needs. |
@@ -47,12 +48,22 @@ The Core counts as a building on each floor, with the id `-floor`. `layout` and 
 
 `status` can be wrong for a single tick between crafts, so wait a moment before showing it.
 
+### Passing through
+
+When a machine or generator can't use an item right now, it puts it in its output buffer as it is, to leave by its front.
+It only refuses one when that is full, and then the belt waits. With `passThrough = false` in its content, it always
+refuses, and its `status` is `WrongItem` while something it has no use for is waiting. A generator then has no front.
+
+- `stats.passed` counts these by item and variant, once for each machine an item passes through.
+- An item is passed through if `passedCount` has gone up since you last looked.
+
 ### Items
 
 - `lane` is the same table for as long as the lane is unchanged, so it can be a key for a cached path.
 - `pos` runs from 0 to `lane.length`.
 - `side` is the side of the cell the item came in from, for drawing corners and merges.
-- `uid` stays with an item from lane to lane. A machine gives what it makes a new one, and so does restoring a snapshot.
+- `uid` stays with an item from lane to lane, and through a machine it only passes through. A machine gives what it
+  makes a new one, and so does restoring a snapshot.
 - A lift's items are listed on the floor they came from.
 
 ## Commands
@@ -81,7 +92,8 @@ with a reason from `Placement.Reason`. The others leave `Placed`, `Changed` or `
 | Call | Result |
 | --- | --- |
 | `canPlace(view, typeId, floor, x, z, rot, config?, ignoreId?)` | `ok, reason`. `ignoreId` is a building to look through when moving it. |
-| `outputs(def, x, z, rot)` | The cells items come out of: a drill's or machine's front edge. |
+| `outputs(def, x, z, rot)` | The cells items come out of: the front edge of a drill, machine or generator. |
+| `hasFront(def)` | Whether a building has any of those. Nothing goes in through them. |
 | `liftFloor(floor, config?)` | The other floor of a lift. |
 | `at(view, floor, x, z)` | The building on a cell, or nil. |
 

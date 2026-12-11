@@ -67,6 +67,8 @@ Variants are rolled by the server on a per-plot clock (exponential waiting times
 
 **Output edge:** A Drill or machine pushes its output along its whole front edge: the target in front of any front-row cell is a valid output (two cells for a 2 x 2 building, three for a 3 x 3). When several front targets exist, the building serves them round-robin with a persistent pointer, skipping targets that refuse this tick. Models show this as a tray along the front edge with one chevron per front cell. A centred chute on an even-width building cannot line up with a cell, and letting any front cell work is more forgiving for new players.
 
+**Pass-through:** A machine passes along whatever it cannot use right now, out of its front edge. The content flag `passThrough` controls this per building type. It is on by default, so it applies to every machine in v1: Forge, Geode Cracker, Crafter, and Generator. Setting it to `false` makes a machine refuse the item instead.
+
 **Refunds:** removing any building refunds: for a type with scaling price (Drills), the current price of the last unit owned (price at `owned - 1`), so remove-then-rebuy is always free; for flat-priced types, the flat price; plus every Mk upgrade price paid on that building. No per-building price paid is stored. Downgrades do not exist; upgrades are refunded only by removing the building.
 
 ## 4. Floors
