@@ -63,7 +63,9 @@ local function listProps(plotIndex: number?, floor: number?)
 	local factory = factories and factories:FindFirstChild(`Plot{plotIndex}`)
 	local level = factory and factory:FindFirstChild(`Floor{floor}`)
 	roots[2] = level and level:FindFirstChild("Props")
-	for _, root in roots :: { Instance } do
+	local dressing = workspace:FindFirstChild("CaveProps")
+	roots[3] = dressing and dressing:FindFirstChild(`Plot{plotIndex}Floor{floor}`)
+	for _, root in roots :: { [number]: Instance } do
 		for _, part in root:GetDescendants() do
 			if
 				part:IsA("BasePart")
