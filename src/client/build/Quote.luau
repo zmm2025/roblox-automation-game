@@ -8,6 +8,7 @@ local Kinds = require(script.Parent.Parent.factory.Kinds)
 local Prices = require(ReplicatedStorage.Shared.rules.Prices)
 local Preview = require(script.Parent.Preview)
 local Types = require(ReplicatedStorage.Shared.sim.Types)
+local Upgrades = require(ReplicatedStorage.Shared.rules.Upgrades)
 
 local Quote = {}
 
@@ -28,10 +29,15 @@ function Quote.place(typeId: string, floor: number, owned: Prices.Owned): number
 	return Prices.place(typeId, floor, Prices.owned(owned, typeId, floor))
 end
 
--- What upgrading a building by one Mk costs, or nil when it's at its last.
+-- What upgrading a building by one Mk costs, or nil when it's at its last. Belts are upgraded in the shop.
 function Quote.upgrade(building: { typeId: string, floor: number, tier: number }): number?
 	local def = Kinds.def[building.typeId]
-	if def == nil or building.tier >= #def.tiers or not Quote.isSold(building.typeId, building.floor) then
+	if
+		def == nil
+		or building.tier >= #def.tiers
+		or Upgrades.isLane(building.typeId)
+		or not Quote.isSold(building.typeId, building.floor)
+	then
 		return nil
 	end
 	return Prices.upgrade(building.typeId, building.floor, building.tier + 1)
@@ -83,8 +89,13 @@ end
 
 -- Unlocking ------------------------------------------------------------------------------------------------------------
 
--- The buildings that are unlocked, and the highest Mk of each that has had one unlocked.
-export type Unlocks = { buildings: { [string]: boolean }, tiers: { [string]: number } }
+-- The buildings that are unlocked, the highest Mk of each that has had one unlocked, and the level of each upgrade in
+-- the shop.
+export type Unlocks = {
+	buildings: { [string]: boolean },
+	tiers: { [string]: number },
+	levels: Upgrades.Levels,
+}
 
 -- Whether a Mk of a building is unlocked. Some buildings share another's Mks.
 function Quote.isUnlocked(unlocks: Unlocks, typeId: string, tier: number): boolean
@@ -95,19 +106,9 @@ function Quote.isUnlocked(unlocks: Unlocks, typeId: string, tier: number): boole
 	return tier <= (unlocks.tiers[def and def.tiersWith or typeId] or 1)
 end
 
--- The Mk to place: the best one that is unlocked and costs no more than the first.
-function Quote.tierFor(unlocks: Unlocks, typeId: string, floor: number): number
-	local tier = 1
-	if Quote.isSold(typeId, floor) then
-		while
-			tier < #Kinds.def[typeId].tiers
-			and Quote.isUnlocked(unlocks, typeId, tier + 1)
-			and Prices.upgrades(typeId, floor, tier + 1) == 0
-		do
-			tier += 1
-		end
-	end
-	return tier
+-- The Mk to place. Belt Speed sets it for belts and what goes with them.
+function Quote.tierFor(unlocks: Unlocks, typeId: string): number
+	return Upgrades.placeTier(unlocks.levels, typeId)
 end
 
 -- Parts ----------------------------------------------------------------------------------------------------------------

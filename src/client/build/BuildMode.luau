@@ -89,7 +89,7 @@ local function refuse(reason: string)
 end
 
 local function unlocks(): Quote.Unlocks
-	return { buildings = Store.unlocks(), tiers = Store.tiers() }
+	return { buildings = Store.unlocks(), tiers = Store.tiers(), levels = Store.upgrades() }
 end
 
 local function spendable(): number

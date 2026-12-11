@@ -372,6 +372,7 @@ return {
 			onNode = "Only Drills fit on ore",
 			outputSide = "Items come out of this side",
 			floorFull = "This floor is full",
+			beltSpeed = "Get Belt Speed in the Shop",
 			gone = "That's already gone",
 		},
 	},

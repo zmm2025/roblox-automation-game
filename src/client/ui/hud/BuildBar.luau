@@ -18,6 +18,7 @@ local Props = require("../Props")
 local Store = require("../../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Theme = require("../Theme")
+local Upgrades = require(ReplicatedStorage.Shared.rules.Upgrades)
 local Wording = require("../Wording")
 
 export type Props = {
@@ -92,7 +93,10 @@ end
 -- What a tool's button says when a building has been picked.
 local function targetLabel(action: string, target: Store.BuildTarget): string?
 	if action == "Upgrade" then
-		return if target.upgrade then NumberFormat.cash(target.upgrade) else Strings.selection.maxTier
+		if target.upgrade then
+			return NumberFormat.cash(target.upgrade)
+		end
+		return if Upgrades.isLane(target.typeId) then nil else Strings.selection.maxTier
 	elseif action == "Remove" and target.refund > 0 then
 		return `+{NumberFormat.cash(target.refund)}`
 	elseif action == "Rotate" then

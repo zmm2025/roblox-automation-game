@@ -16,6 +16,7 @@ local Preview = require(script.Parent.Preview)
 local Quote = require(script.Parent.Quote)
 local Spot = require(script.Parent.Spot)
 local Types = require(ReplicatedStorage.Shared.sim.Types)
+local Upgrades = require(ReplicatedStorage.Shared.rules.Upgrades)
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
 
 export type Intent = {
@@ -55,6 +56,8 @@ local Reason = Placement.Reason
 local CANNOT_AFFORD = "CannotAfford"
 local NOT_UNLOCKED = "NotUnlocked"
 local BAD_TIER = "BadTier"
+-- Belts are only upgraded in the shop.
+local BELT_SPEED = "BeltSpeed"
 
 -- How far over a building its price goes.
 local TIP_STUDS = 5
@@ -171,7 +174,7 @@ function Intent.place(preview: Preview.Preview, hand: Hand, typeId: string): Int
 		rot = Orient.best(preview, typeId, floor, x, z, rot)
 		x, z = Spot.under(preview, typeId, floor, hand.x, hand.z, rot)
 	end
-	local tier = Quote.tierFor(hand.unlocks, typeId, floor)
+	local tier = Quote.tierFor(hand.unlocks, typeId)
 	local config = if Kinds.of[typeId] == "lift" then hand.config else nil
 	local _, reason, replaced = Spot.check(preview, typeId, floor, x, z, rot, config)
 	intent.reason = reason
@@ -232,7 +235,7 @@ function Intent.belts(preview: Preview.Preview, hand: Hand, drag: Drag?): Intent
 	if hand.auto and drag == nil then
 		rot = Orient.best(preview, "belt", floor, to.x, to.z, rot)
 	end
-	local tier = Quote.tierFor(hand.unlocks, "belt", floor)
+	local tier = Quote.tierFor(hand.unlocks, "belt")
 	local plan = BeltPlan.drag(preview, {
 		floor = floor,
 		from = if drag then { x = drag.x, z = drag.z } else to,
@@ -362,7 +365,7 @@ function Intent.upgrade(preview: Preview.Preview, hand: Hand, drag: Drag?, point
 	for _, building in buildings do
 		local cost = Quote.upgrade(building)
 		if cost == nil then
-			intent.reason = BAD_TIER
+			intent.reason = if Upgrades.isLane(building.typeId) then BELT_SPEED else BAD_TIER
 		elseif not Quote.isUnlocked(hand.unlocks, building.typeId, building.tier + 1) then
 			intent.reason = NOT_UNLOCKED
 		elseif cost > 0 and total + cost > hand.cash then

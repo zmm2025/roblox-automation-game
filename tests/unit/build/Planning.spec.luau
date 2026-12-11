@@ -219,7 +219,7 @@ describe("Quote", function()
 	end)
 
 	it("fills the hotbar with what is unlocked, then what is next", function()
-		local pins = Quote.pins({ buildings = { drill = true, belt = true }, tiers = {} })
+		local pins = Quote.pins({ buildings = { drill = true, belt = true }, tiers = {}, levels = {} })
 		expect(#pins).toBe(Quote.PINS)
 		expect(pins[1]).toBe("drill")
 		expect(pins[3]).toBe("forge")
@@ -227,23 +227,36 @@ describe("Quote", function()
 		for _, id in Quote.parts do
 			all[id] = true
 		end
-		local full = Quote.pins({ buildings = all, tiers = {} })
+		local full = Quote.pins({ buildings = all, tiers = {}, levels = {} })
 		expect(#full).toBe(Quote.PINS)
 		expect(table.find(full, "bridge")).toBe(nil)
 		expect(table.find(full, "cash_portal")).toBe(nil)
 		expect(table.find(full, "assembler") ~= nil).toBe(true)
 	end)
 
+	it("places belts, and what goes with them, at the Mk that Belt Speed gives", function()
+		local unlocks = { buildings = {}, tiers = {}, levels = { belt_speed = 2 } }
+		expect(Quote.tierFor(unlocks, "belt")).toBe(2)
+		expect(Quote.tierFor(unlocks, "lift")).toBe(2)
+		expect(Quote.tierFor(unlocks, "forge")).toBe(1)
+		unlocks.levels = {}
+		expect(Quote.tierFor(unlocks, "belt")).toBe(1)
+	end)
+
+	it("only upgrades belts in the shop", function()
+		expect(Quote.upgrade({ typeId = "belt", floor = 1, tier = 1 })).toBe(nil)
+		expect(Quote.upgrade({ typeId = "drill", floor = 1, tier = 1 })).toBe(Prices.upgrade("drill", 1, 2))
+		expect(Quote.upgrade({ typeId = "drill", floor = 1, tier = 3 })).toBe(nil)
+	end)
+
 	it("goes by the belt's Mks for what shares them", function()
-		local unlocks = { buildings = { belt = true, splitter = true, forge = true }, tiers = { belt = 2 } }
+		local unlocks =
+			{ buildings = { belt = true, splitter = true, forge = true }, tiers = { belt = 2 }, levels = {} }
 		expect(Quote.isUnlocked(unlocks, "belt", 2)).toBe(true)
 		expect(Quote.isUnlocked(unlocks, "splitter", 2)).toBe(true)
 		expect(Quote.isUnlocked(unlocks, "splitter", 3)).toBe(false)
 		expect(Quote.isUnlocked(unlocks, "bridge", 1)).toBe(false)
 		expect(Quote.isUnlocked(unlocks, "forge", 2)).toBe(false)
-		expect(Quote.tierFor(unlocks, "forge", 1)).toBe(1)
-		local free = Prices.upgrades("belt", 1, 2) == 0
-		expect(Quote.tierFor(unlocks, "belt", 1)).toBe(if free then 2 else 1)
 	end)
 end)
 
@@ -262,6 +275,7 @@ describe("Reasons", function()
 				"CannotAfford",
 				"BridgeLocked",
 				"OutputSide",
+				"BeltSpeed",
 				"UnknownBuilding",
 				"RateLimited",
 			}

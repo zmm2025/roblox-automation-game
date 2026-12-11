@@ -22,6 +22,7 @@ local TEXT: { [string]: string } = {
 	BridgeLocked = reasons.bridgeLocked,
 	OutputSide = reasons.outputSide,
 	UnknownBuilding = reasons.gone,
+	BeltSpeed = reasons.beltSpeed,
 	BadTier = Strings.selection.maxTier,
 	RateLimited = Strings.errors.tooFast,
 }

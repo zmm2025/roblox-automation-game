@@ -11,7 +11,9 @@ local Preview = require(script.Parent.Preview)
 local Quote = require(script.Parent.Quote)
 local Signal = require(ReplicatedStorage.Packages.Signal)
 local SimClient = require(script.Parent.Parent.sim.SimClient)
+local Store = require("../state/Store")
 local Types = require(ReplicatedStorage.Shared.sim.Types)
+local Upgrades = require(ReplicatedStorage.Shared.rules.Upgrades)
 
 -- A change that isn't in the player's copy of their factory yet.
 type Pending = {
@@ -149,6 +151,12 @@ function undoNext()
 			return
 		end
 		local commands = History.undo(step, preview)
+		for _, command in commands do
+			if command.kind == "Place" and Upgrades.isLane(command.typeId) then
+				-- Belt Speed may have been bought since.
+				command.tier = Upgrades.placeTier(Store.upgrades(), command.typeId)
+			end
+		end
 		if #commands > 0 then
 			send(commands, step)
 			return

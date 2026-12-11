@@ -3,7 +3,6 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Content = require(ReplicatedStorage.Shared.content.Content)
 local Grid = require(ReplicatedStorage.Shared.sim.Grid)
 local Kinds = require(script.Parent.Parent.factory.Kinds)
 local Placement = require(ReplicatedStorage.Shared.sim.Placement)
@@ -52,7 +51,7 @@ end
 -- The nodes on a floor, as the cells of their north-west corners, with whether each is free.
 function Spot.nodes(preview: Preview.Preview, floor: number): { { x: number, z: number, free: boolean } }
 	local list = {}
-	local def = Content.floors[floor]
+	local def = preview.placement.catalog.content.floors[floor]
 	if def then
 		for _, node in def.nodes do
 			table.insert(list, { x = node.x, z = node.z, free = preview:at(floor, node.x, node.z) == nil })
@@ -76,7 +75,7 @@ function Spot.under(
 		local best: { x: number, z: number }? = nil
 		local bestDistance = math.huge
 		for _, node in Spot.nodes(preview, floor) do
-			local middle = Content.nodeSize / 2
+			local middle = preview.placement.catalog.content.nodeSize / 2
 			local distance = math.max(math.abs(x - node.x - middle), math.abs(z - node.z - middle))
 			local there = preview:at(floor, node.x, node.z)
 			local free = node.free or (there ~= nil and there.id == ignoreId)

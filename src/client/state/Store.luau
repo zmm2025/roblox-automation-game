@@ -83,6 +83,8 @@ local Store = {
 	unlocks = source({} :: { [string]: boolean }),
 	-- The highest tier unlocked of each building that has had one. The rest are at 1.
 	tiers = source({} :: { [string]: number }),
+	-- The level of each upgrade, by its id in content/Upgrades.
+	upgrades = source({} :: { [string]: number }),
 	-- Left rail buttons with something new behind them.
 	dots = source({} :: { [string]: boolean }),
 	codex = source({ found = 0, total = 0 }),
@@ -245,10 +247,11 @@ local function withFlag(flags: { [string]: boolean }, name: string, on: boolean)
 	return updated
 end
 
--- Everything the player has unlocked, with the tiers.
-function Store.setUnlocks(unlocks: { [string]: boolean }, tiers: { [string]: number })
+-- Everything the player has unlocked, with the tiers and the levels.
+function Store.setUnlocks(unlocks: { [string]: boolean }, tiers: { [string]: number }, upgrades: { [string]: number })
 	Store.unlocks(table.freeze(unlocks))
 	Store.tiers(table.freeze(tiers))
+	Store.upgrades(table.freeze(upgrades))
 end
 
 function Store.setUnlocked(id: string, unlocked: boolean)
