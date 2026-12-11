@@ -10,6 +10,7 @@
 --   "QuestComplete", "Unlock", "Breakthrough", "Discovery", "Variant"
 --   "Bought"         an upgrade
 --   "Refused"        something that can't be bought
+--   "VaultOpen", "VaultFull", "VaultClaim"   the Offline Vault: its door, the end of the count, and the cash
 --
 -- FactoryView.cue has the ones for buildings.
 

@@ -32,6 +32,8 @@ type Plot = {
 	-- For the next tick, as the simulation and as the network take them.
 	commands: { Types.Command },
 	wired: { Wire.Command },
+	-- Subscribers get a snapshot instead of these commands.
+	isQuiet: boolean,
 	-- Made when a request needs it, and good until the next commands run.
 	draft: Draft.Draft?,
 	subscribers: { [Player]: true },
@@ -158,6 +160,7 @@ local function addPlot(plotIndex: number, owner: Player)
 		owner = owner,
 		commands = {},
 		wired = {},
+		isQuiet = false,
 		draft = nil,
 		subscribers = {},
 		layoutChanged = false,
@@ -211,7 +214,7 @@ local function applyCommands(plot: Plot)
 		world:apply(plot.index, command)
 	end
 	local list = subscribersOf(plot)
-	if #list > 0 then
+	if #list > 0 and not plot.isQuiet then
 		Net.PlotCommands.fireList(list, { plot = plot.index, tick = tick, commands = plot.wired })
 	end
 	plot.commands = {}
@@ -246,6 +249,12 @@ local function runTick()
 	world:step()
 	for _, plot in plots do
 		drain(plot)
+		if plot.isQuiet then
+			plot.isQuiet = false
+			for player in plot.subscribers do
+				sendSnapshot(player, plot.index)
+			end
+		end
 	end
 	for _, plot in plots do
 		-- On different ticks for each plot, because it isn't quick.
@@ -429,8 +438,8 @@ function SimService.unlockFloor(plotIndex: number, floor: number)
 	PlotService.unlockFloor(plotIndex, floor)
 end
 
--- Places buildings on a plot on the next tick, in order, without checking whether the plot's owner may. Returns the
--- ones that don't fit.
+-- Places buildings on a plot on the next tick, in order, without checking whether the plot's owner may. Players just see
+-- them there, rather than being built. Returns the ones that don't fit.
 function SimService.place(plotIndex: number, buildings: { Types.LayoutBuilding }): { Types.LayoutBuilding }
 	local plot = plots[plotIndex]
 	local left: { Types.LayoutBuilding } = {}
@@ -441,6 +450,7 @@ function SimService.place(plotIndex: number, buildings: { Types.LayoutBuilding }
 		local same = if wired then wire:unpack(wired) else nil
 		if plot and wired and same and draftOf(plot):try(same) then
 			queue(plot, same, wired)
+			plot.isQuiet = true
 		else
 			table.insert(left, building)
 		end

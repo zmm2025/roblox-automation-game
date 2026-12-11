@@ -29,7 +29,7 @@ local function refund(
 	local owned = Prices.count(layout)
 	local total = 0
 	for _, building in buildings do
-		local ok, price = pcall(Prices.refundAll, { building }, owned)
+		local ok, price = pcall(Prices.refundAll, { building :: Prices.Building }, owned)
 		if ok then
 			total += price
 			Prices.adjust(owned, building, -1)

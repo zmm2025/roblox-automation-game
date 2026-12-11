@@ -59,6 +59,9 @@ export type Moment = {
 	layer: number?,
 }
 
+-- What the Offline Vault holds, and how long it has been filling in seconds. `cap` is the most it can fill for.
+export type Vault = { cash: number, seconds: number, cap: number }
+
 -- Coins flying to the cash, from a point on the screen in pixels.
 export type Coins = { from: Vector2, count: number }
 
@@ -114,6 +117,11 @@ local Store = {
 	toasts = source({} :: { [number]: Toast }),
 	moment = source(nil :: Moment?),
 	coins = source(nil :: Coins?),
+
+	-- Waiting to be collected.
+	vault = source(nil :: Vault?),
+	-- The player's own things have arrived from the server.
+	loaded = source(false),
 
 	screen = source(nil :: Screen?),
 	-- What the menu key opens.
@@ -307,6 +315,14 @@ end
 -- Throws coins from a point on the screen to the cash.
 function Store.throwCoins(from: Vector2, count: number)
 	Store.coins(table.freeze({ from = from, count = count }))
+end
+
+function Store.setVault(vault: Vault?)
+	Store.vault(if vault then table.freeze(vault) else nil)
+end
+
+function Store.setLoaded()
+	Store.loaded(true)
 end
 
 local lastMoment = 0

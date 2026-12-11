@@ -21,6 +21,11 @@ local function saved(floors: any): any
 	return serde.decode("json", serde.encode("json", floors))
 end
 
+-- A saved building. The type checker wants a list's items to be alike.
+local function built(...: any): { any }
+	return { ... }
+end
+
 describe("SavedLayout", function()
 	it("gives back what it was given", function()
 		local layout = {
@@ -73,25 +78,26 @@ describe("SavedLayout", function()
 	it("leaves out what makes no sense", function()
 		local floors: any = {
 			{
-				{ "belt", 1, 2, 3, 1 },
+				built("belt", 1, 2, 3, 1),
 				{},
 				{ 5, 1, 2, 3, 1 },
-				{ "belt", "1", 2, 3, 1 },
-				{ "belt", 1.5, 2, 3, 1 },
-				{ "belt", 1, -2, 3, 1 },
-				{ "belt", 1, 2, 3 },
+				built("belt", "1", 2, 3, 1),
+				built("belt", 1.5, 2, 3, 1),
+				built("belt", 1, -2, 3, 1),
+				built("belt", 1, 2, 3),
 			},
 		}
 		expect(#SavedLayout.unpack(floors)).toBe(1)
 	end)
 
 	it("goes back to a Mk and a filter that there are", function()
-		local layout = SavedLayout.unpack({ { { "drill", 1, 2, 3, 99 }, { "sorter", 1, 2, 3, 1, "kryptonite" } } })
+		local layout =
+			SavedLayout.unpack({ { built("drill", 1, 2, 3, 99), built("sorter", 1, 2, 3, 1, "kryptonite") } })
 		expect(layout[1].tier).toBe(3)
 		expect(layout[2].filter).toBe(nil)
 	end)
 
 	it("keeps what has left the game", function()
-		expect(SavedLayout.unpack({ { { "catapult", 1, 2, 3, 1 } } })[1].typeId).toBe("catapult")
+		expect(SavedLayout.unpack({ { built("catapult", 1, 2, 3, 1) } })[1].typeId).toBe("catapult")
 	end)
 end)

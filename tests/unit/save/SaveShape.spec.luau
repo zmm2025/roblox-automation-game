@@ -15,6 +15,11 @@ local function trip(value: any): any
 	return serde.decode("json", serde.encode("json", value))
 end
 
+-- A saved building. The type checker wants a list's items to be alike.
+local function built(...: any): { any }
+	return { ... }
+end
+
 describe("SaveShape", function()
 	it("starts a new player off", function()
 		local data, reason = SaveShape.read({})
@@ -31,7 +36,7 @@ describe("SaveShape", function()
 		data.progress.layers[2] = { quest = 4, sold = 12 }
 		data.progress.layers[3] = { quest = 1, sold = 7, part = 2 }
 		data.codex.sunstone_ore = { none = true, shiny = false }
-		data.factory = { { { "belt", 1, 2, 3, 1 } } }
+		data.factory = { { built("belt", 1, 2, 3, 1) } }
 		data.settings.music = 0.5
 		data.vault = { cash = 10, seconds = 100 }
 		expect((SaveShape.read(trip(data)))).toEqual(data)

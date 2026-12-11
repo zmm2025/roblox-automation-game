@@ -2,6 +2,7 @@
 -- Formats numbers for players. Everything rounds down, so a price never looks affordable when it isn't.
 
 local Strings = require("../content/Strings")
+local Text = require("./Text")
 
 local NumberFormat = {}
 
@@ -107,6 +108,25 @@ function NumberFormat.time(seconds: number): string
 		return string.format("%d:%02d", whole // 60, whole % 60)
 	end
 	return string.format("%d:%02d", whole // 3600, whole % 3600 // 60)
+end
+
+-- A length of time in words, to its two biggest units: "2d 5h", "3h 20m", "45m".
+function NumberFormat.duration(seconds: number): string
+	local minutes = math.max(seconds, 0) // 60
+	local hours = minutes // 60
+	local days = hours // 24
+	local words = Strings.numbers
+	local big, small, left = words.minutes, words.minutes, 0
+	local count = minutes
+	if days > 0 then
+		big, count = words.days, days
+		small, left = words.hours, hours % 24
+	elseif hours > 0 then
+		big, count = words.hours, hours
+		left = minutes % 60
+	end
+	local text = Text.fill(big, { count = count })
+	return if left > 0 then `{text} {Text.fill(small, { count = left })}` else text
 end
 
 return table.freeze(NumberFormat)

@@ -137,7 +137,9 @@ describe("a save in memory", function()
 
 	it("turns away what a data store would", function()
 		local saves = place.load("src/server/save/MemorySaves").new()
-		local bad: { any } = { { x = 0 / 0 }, { x = print }, { [1] = 1, [3] = 3 }, { 1, x = 2 } :: any }
+		local mixed: any = { 1 }
+		mixed.x = 2
+		local bad: { any } = { { x = 0 / 0 }, { x = print }, { [1] = 1, [3] = 3 }, mixed }
 		for index, data in bad do
 			local session = saves.open(index, { saving = function() end, ended = function() end }, function()
 				return true

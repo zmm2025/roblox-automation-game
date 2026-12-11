@@ -92,7 +92,8 @@ function Cloud.services(self: Cloud, session: any): { [string]: any }
 			end,
 			PublishAsync = function(_, topic: string, data: any)
 				request(self, session)
-				for _, listener in self.topics[topic] or {} do
+				local listeners: { Listener } = self.topics[topic] or {}
+				for _, listener in listeners do
 					listener.session.task.delay(0, listener.hear, { Data = data })
 				end
 			end,

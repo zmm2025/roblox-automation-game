@@ -100,14 +100,13 @@ function MemorySaves.new(options: Options?): SaveTypes.Keeper
 				return
 			end
 			isOpen = false
-			local ok, problem = pcall(write)
+			xpcall(write, function(problem)
+				warn(`[Deepbelt] couldn't save: {problem}`)
+			end)
 			if entry.owner == owner then
 				entry.owner = nil
 			end
 			hooks.ended()
-			if not ok then
-				warn(`[Deepbelt] couldn't save: {problem}`)
-			end
 		end
 
 		session = {

@@ -19,6 +19,11 @@ local function pass(session: any, seconds: number)
 	savekit.playerData(session).skipTime(seconds)
 end
 
+-- A saved building. The type checker wants a list's items to be alike.
+local function built(...: any): { any }
+	return { ... }
+end
+
 describe("coming back", function()
 	it("brings back the whole factory, running", function()
 		local session = start()
@@ -105,7 +110,7 @@ describe("coming back", function()
 		data.upgrades.offline_vault = 2
 		data.codex = { sunstone_ore = { none = true, shiny = false } }
 		data.settings = { music = 0.25 }
-		data.blueprints = { {}, { { "belt", 1, 2, 3, 1 } } }
+		data.blueprints = { {}, { built("belt", 1, 2, 3, 1) } }
 		local kept = session.server("src/server/save/SaveShape").copy(data)
 		session:leave(player)
 		session:run(3)
@@ -187,17 +192,17 @@ describe("coming back", function()
 		data.wallet.cash = 100
 		data.factory = {
 			{
-				{ "drill", NODE.x, NODE.z, 2, 1 },
-				{ "belt", 2, 12, 1, 1 },
+				built("drill", NODE.x, NODE.z, 2, 1),
+				built("belt", 2, 12, 1, 1),
 				-- On top of another, off the plot, and half on the ore.
-				{ "belt", 2, 12, 1, 1 },
-				{ "forge", 40, 2, 0, 2 },
-				{ "drill", NODE.x + 1, NODE.z, 2, 2 },
+				built("belt", 2, 12, 1, 1),
+				built("forge", 40, 2, 0, 2),
+				built("drill", NODE.x + 1, NODE.z, 2, 2),
 				-- Nobody knows what this cost.
-				{ "catapult", 5, 5, 0, 1 },
+				built("catapult", 5, 5, 0, 1),
 			},
 			-- Not open.
-			{ { "belt", 2, 12, 1, 1 } },
+			{ built("belt", 2, 12, 1, 1) },
 		}
 		local again, heard = join(session, 1)
 		expect(#layoutOf(session, again)).toBe(2)

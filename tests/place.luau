@@ -414,7 +414,7 @@ function place.start(options: Options?): Session
 
 	local owners: { [number]: Player } = {}
 	local unlocked: { [number]: number } = {}
-	local plotService
+	local plotService: any
 	plotService = {
 		ownerChanged = newSignal(),
 		floorUnlocked = newSignal(),

@@ -43,11 +43,7 @@ function ProfileSaves.new(profileStore: any, name: string): SaveTypes.Keeper
 			end,
 		}
 		profile.OnSave:Connect(function()
-			-- What is saved must not depend on this working.
-			local saved, problem = pcall(hooks.saving)
-			if not saved then
-				warn(`[Deepbelt] couldn't bring a save up to date: {problem}`)
-			end
+			hooks.saving()
 			-- A copy, as it takes a moment, and everything in a save must be from the same time.
 			profile.Data = SaveShape.copy(session.data)
 		end)

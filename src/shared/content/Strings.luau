@@ -537,12 +537,13 @@ return {
 
 	offline = {
 		title = "Welcome Back!",
-		body = "Your factory earned {cash} while you were away for {time}.",
+		earned = "Your factory earned",
+		away = "while you were away for {time}",
 		claim = "Claim",
 		upgradeHint = "Upgrade your Vault to store even more offline cash.",
 		-- How long the Vault took to fill, and the most it can hold: "3h 20m / 8h".
 		stored = "{time} / {cap}",
-		full = "Vault full!",
+		full = "Vault full! {cap} / {cap}",
 	},
 
 	save = {
@@ -623,6 +624,7 @@ return {
 	numbers = {
 		suffixes = { "K", "M", "B", "T", "Qa", "Qi" },
 		-- A length of time.
+		days = "{count}d",
 		hours = "{count}h",
 		minutes = "{count}m",
 	},
