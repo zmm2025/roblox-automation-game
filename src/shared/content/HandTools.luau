@@ -4,6 +4,8 @@
 local HandTools = {
 	pickaxe = {
 		cooldownSeconds = 0.4,
+		-- How early a hit may arrive, as the network doesn't deliver them evenly.
+		toleranceSeconds = 0.05,
 	},
 	backpack = {
 		-- How close to the Core's intake or a Cash Portal sells what is inside.
@@ -13,7 +15,7 @@ local HandTools = {
 		minIntervalSeconds = 240,
 		maxIntervalSeconds = 360,
 		durationSeconds = 60,
-		orePerHit = 5,
+		orePerHit = 10,
 		hitsToOvercharge = 5,
 		-- For every drill on the same floor.
 		overchargePermille = 3_000,

@@ -4,7 +4,20 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-import { BUILD, ROOT, ScriptError, buildPlace, installPackages, main, run, toolVersion } from "./lib.mjs";
+import {
+	BUILD,
+	ROOT,
+	ScriptError,
+	buildPlace,
+	generateNet,
+	installPackages,
+	main,
+	run,
+	toolVersion,
+} from "./lib.mjs";
+
+/** Where the Luau that gets checked is. */
+const LUAU = ["src", "tests", "tools/balance", "tools/sim"];
 
 /** Downloads the Roblox API types that match the pinned luau-lsp. */
 async function robloxTypes() {
@@ -30,10 +43,11 @@ function luneTypes() {
 
 const steps = {
 	packages: installPackages,
-	format: () => run("stylua", ["--check", "src", "tests", "tools/sim"]),
-	lint: () => run("selene", ["src", "tests", "tools/sim"]),
+	format: () => run("stylua", ["--check", ...LUAU]),
+	lint: () => run("selene", LUAU),
 	types: async () => {
 		installPackages();
+		generateNet();
 		luneTypes();
 		const definitions = await robloxTypes();
 		run("rojo", ["sourcemap", "-o", "sourcemap.json"]);
@@ -42,12 +56,15 @@ const steps = {
 			"--platform=roblox",
 			"--sourcemap=sourcemap.json",
 			`--definitions:@roblox=${definitions}`,
-			"src",
-			"tests",
-			"tools/sim",
+			...LUAU,
 		]);
 	},
-	unit: () => run("lune", ["run", "tests/run"]),
+	unit: () => {
+		installPackages();
+		generateNet();
+		run("lune", ["run", "tests/run"]);
+	},
+	balance: () => run("node", ["scripts/balance.mjs", "check"]),
 	build: buildPlace,
 };
 

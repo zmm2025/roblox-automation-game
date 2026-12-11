@@ -1,0 +1,201 @@
+--!strict
+
+local Content = require("../../../src/shared/content/Content")
+local Upgrades = require("../../../src/shared/rules/Upgrades")
+local Wallet = require("../../../src/shared/rules/Wallet")
+local harness = require("../../harness")
+
+local describe, it, expect = harness.describe, harness.it, harness.expect
+
+-- Records `amount` a second for a while, ten times a second.
+local function run(rate: Wallet.Rate, from: number, seconds: number, amount: number, boosted: boolean?): number
+	for tick = 1, seconds * 10 do
+		Wallet.record(rate, from + (tick - 1) / 10, amount / 10, 0.1, boosted)
+	end
+	return from + seconds
+end
+
+describe("value", function()
+	it("multiplies by the variant", function()
+		local full, plain = Wallet.value({
+			sunstone_ore = { none = 3, shiny = 1 },
+			glowglass = { golden = 2 },
+		})
+		expect(full).toBe(3 * 2 + 2 * 10 + 32 * 50 * 2)
+		expect(plain).toBe(4 * 2 + 2 * 32)
+	end)
+
+	it("is nothing for nothing", function()
+		local full, plain = Wallet.value({})
+		expect(full).toBe(0)
+		expect(plain).toBe(0)
+	end)
+end)
+
+describe("earn", function()
+	it("pays for sales", function()
+		local wallet = Wallet.new()
+		expect(wallet.cash).toBe(Content.tuning.startingCash)
+		local paid, steady = Wallet.earn(wallet, { sunstone_ore = { none = 5 } })
+		expect(paid).toBe(10)
+		expect(steady).toBe(10)
+		expect(wallet.cash).toBe(10)
+		expect(wallet.lifetime).toBe(10)
+	end)
+
+	it("multiplies shards, friends and events together", function()
+		local wallet = Wallet.new()
+		wallet.shards = 10
+		local sold = { sunstone_bar = { none = 100, shiny = 10 } }
+		local paid, steady = Wallet.earn(wallet, sold, { friends = 2, eventPermille = 2_000 })
+		expect(paid).toBe(1_600 * 1.5 * 1.2 * 2)
+		-- Only the shards count towards the rate.
+		expect(steady).toBe(880 * 1.5)
+	end)
+
+	it("stops adding friends at the most there is", function()
+		expect(Wallet.passingPermille({ friends = 3 })).toBe(1_300)
+		expect(Wallet.passingPermille({ friends = 5 })).toBe(1_300)
+		expect(Wallet.passingPermille({})).toBe(1_000)
+	end)
+
+	it("loses nothing to rounding over a million small sales", function()
+		local wallet = Wallet.new()
+		wallet.shards = 1
+		local sale = { sunstone_ore = { none = 1 } }
+		local paid = 0
+		for _ = 1, 1_000_000 do
+			paid += (Wallet.earn(wallet, sale, { friends = 1 }))
+		end
+		-- 2 x 1.05 x 1.1 each.
+		expect(wallet.cash).toBe(2_310_000)
+		expect(wallet.carry).toBe(0)
+		expect(paid).toBe(2_310_000)
+	end)
+
+	it("always pays whole cash, and carries the rest", function()
+		local wallet = Wallet.new()
+		wallet.shards = 1
+		for sale = 1, 50 do
+			Wallet.earn(wallet, { sunstone_ore = { none = 1 } })
+			expect(wallet.cash % 1).toBe(0)
+			expect(wallet.cash * 1000 + wallet.carry).toBe(sale * 2_100)
+		end
+	end)
+end)
+
+describe("spend", function()
+	it("takes the price, if there is enough", function()
+		local wallet = Wallet.new()
+		wallet.cash, wallet.sparks = 60, 50
+		expect(Wallet.spend(wallet, { currency = "cash", amount = 61 })).toBe(false)
+		expect(Wallet.spend(wallet, { currency = "cash", amount = 60 })).toBe(true)
+		expect(Wallet.spend(wallet, { currency = "sparks", amount = 51 })).toBe(false)
+		expect(Wallet.spend(wallet, { currency = "sparks", amount = 50 })).toBe(true)
+		expect(wallet.cash).toBe(0)
+		expect(wallet.sparks).toBe(0)
+	end)
+
+	it("doesn't count cash given back as earned", function()
+		local wallet = Wallet.new()
+		Wallet.add(wallet, 100)
+		Wallet.spend(wallet, { currency = "cash", amount = 60 })
+		Wallet.giveBack(wallet, 60)
+		expect(wallet.cash).toBe(100)
+		expect(wallet.lifetime).toBe(100)
+	end)
+end)
+
+describe("liveRate", function()
+	it("is the mean of the last ten seconds", function()
+		local rate = Wallet.newRate(0)
+		local now = run(rate, 0, 30, 5)
+		expect(Wallet.liveRate(rate, now)).toBeCloseTo(5)
+		now = run(rate, now, 5, 15)
+		expect(Wallet.liveRate(rate, now)).toBeCloseTo(10)
+		now = run(rate, now, 5, 15)
+		expect(Wallet.liveRate(rate, now)).toBeCloseTo(15)
+	end)
+
+	it("is the mean so far at first, leaving out the second under way", function()
+		local rate = Wallet.newRate(100)
+		expect(Wallet.liveRate(rate, 100)).toBe(0)
+		Wallet.record(rate, 100.5, 8, 0.1)
+		expect(Wallet.liveRate(rate, 100.9)).toBe(0)
+		expect(Wallet.liveRate(rate, 102)).toBeCloseTo(4)
+	end)
+
+	it("falls to nothing when sales stop, however long the gap", function()
+		for _, gap in { 11, 61, 600, 601, 100_000 } do
+			local rate = Wallet.newRate(0)
+			local now = run(rate, 0, 700, 5)
+			expect(Wallet.liveRate(rate, now + gap)).toBe(0)
+		end
+	end)
+end)
+
+describe("offlineRate", function()
+	it("is the two minute mean when that is more", function()
+		local rate = Wallet.newRate(0)
+		local now = run(rate, 0, 480, 1)
+		now = run(rate, now, 120, 11)
+		expect(Wallet.offlineRate(rate, now)).toBeCloseTo(11, 0.1)
+	end)
+
+	it("is the ten minute mean when that is more", function()
+		local rate = Wallet.newRate(0)
+		local now = run(rate, 0, 480, 10)
+		now = run(rate, now, 120, 0)
+		expect(Wallet.offlineRate(rate, now)).toBeCloseTo(8, 0.1)
+	end)
+
+	it("forgets what is more than ten minutes old", function()
+		local rate = Wallet.newRate(0)
+		local now = run(rate, 0, 600, 100)
+		now = run(rate, now, 610, 3)
+		expect(Wallet.offlineRate(rate, now)).toBeCloseTo(3, 0.01)
+		expect(Wallet.offlineRate(rate, now + 5_000)).toBe(0)
+	end)
+
+	it("leaves out time when the drills were overcharged", function()
+		local rate = Wallet.newRate(0)
+		local now = run(rate, 0, 120, 10)
+		now = run(rate, now, 40, 30, true)
+		expect(Wallet.offlineRate(rate, now)).toBeCloseTo(10)
+		expect(Wallet.liveRate(rate, now)).toBeCloseTo(30)
+	end)
+
+	it("doesn't take one early sale for a fortune", function()
+		local rate = Wallet.newRate(0)
+		Wallet.record(rate, 0, 1_000, 0.1)
+		expect(Wallet.offlineRate(rate, 0.1)).toBeCloseTo(100)
+	end)
+
+	it("is nothing for a plot that sold nothing", function()
+		expect(Wallet.offlineRate(Wallet.newRate(5), 5)).toBe(0)
+	end)
+end)
+
+describe("offlinePay", function()
+	local levels = Upgrades.new()
+
+	it("pays half the rate for the time away", function()
+		expect(Wallet.offlinePay(10, 3_600, levels)).toBe(18_000)
+	end)
+
+	it("stops at the cap", function()
+		expect(Wallet.offlinePay(10, 8 * 3_600, levels)).toBe(144_000)
+		expect(Wallet.offlinePay(10, 8 * 3_600 + 1, levels)).toBe(144_000)
+		expect(Wallet.offlinePay(10, 1e9, levels)).toBe(144_000)
+	end)
+
+	it("pays more with a better vault", function()
+		expect(Wallet.offlinePay(10, 1e9, { offline_vault = 2 })).toBe(10 * 10 * 3_600 * 0.6)
+		expect(Wallet.offlinePay(10, 1e9, { offline_vault = 3 })).toBe(10 * 12 * 3_600 * 0.75)
+	end)
+
+	it("pays whole cash, and nothing for a clock that went back", function()
+		expect(Wallet.offlinePay(0.333, 100, levels)).toBe(16)
+		expect(Wallet.offlinePay(10, -50, levels)).toBe(0)
+	end)
+end)

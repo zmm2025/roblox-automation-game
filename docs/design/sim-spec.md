@@ -56,7 +56,7 @@ The **target** of a lane is whatever occupies the cell its exit faces: another l
 | --- | --- | --- |
 | **Belt** (`belt`) | 1 x 1 | One lane, `L = 240`, exit faces `rot`. Accepts entries from the three other sides (back and both sides; side-loading is how belts merge). Speed by tier: Mk 1 (formerly Mk1) `24`, Mk 2 `48`, Mk 3 `96` units/tick. |
 | **Splitter** (`splitter`) | 1 x 1 | One lane, `L = 240`, entry at the back. At the exit it chooses among front, left, and right outputs that have a valid target, round-robin, skipping targets that refuse this tick. If none accepts, the item waits. Shares belt tiers and speeds. |
-| **Sorter** (`sorter`) | 1 x 1 | A splitter with a filter: an item id (or `any_variant`), which saved layouts also store as an id. Without one, it works as a Splitter. Matching items go front; others go left and right round-robin. If a required side has no target, the item waits. Shares belt tiers and speeds. |
+| **Sorter** (`sorter`) | 1 x 1 | A splitter with a filter: an item id (or `any_variant`), stored as an id in saved layouts. Without one, it works as a Splitter. Matching items go front; others go left and right round-robin. If a required side has no target, the item waits. Shares belt tiers and speeds. |
 | **Bridge** (`bridge`) | 1 x 1 | Two independent crossing lanes: lane A runs along `rot` and lane B runs perpendicular. Lane B's direction is inferred at layout time from which perpendicular neighbour feeds it (default `rot + 1` if ambiguous). Shares belt tiers and speeds. |
 | **Item Lift** (`lift`, formerly Lift) | 1 x 1 on floor `f` and the same cell on floor `f + dir` (`config` bit 0: `0` = down, `1` = up); both cells must be free | One lane, `L = 1200`, entry at the back on the source floor, exit at the front on the destination floor. Shares belt tiers and speeds. The `1200`-unit length across a 48-stud floor gap is intentional: lifts read as fast elevators (items move about 2.4x belt speed on screen). |
 | **Drill** (`drill`) | 2 x 2, on a node | Every `period` ticks produces one `oreItem` into a 1-item output buffer, then pushes it to a target along its front edge (see Ports). Behind a full buffer it keeps working until one more item is ready, then waits without loss. `period` by tier: Mk 1 `20`, Mk 2 `10`, Mk 3 `5`; a rich node halves `period` (round up). |
@@ -75,6 +75,7 @@ Content data defines recipes with the shape `{machineType, inputs = {{item, n}, 
 - **Input buffers:** per item type, capacity `2 x` the amount the recipe needs (minimum `2`).
 - **Accepting an item:** a machine takes an incoming item into its input buffers if some recipe for this machine type contains that item together with every item type already in its buffers, and that item's buffer is not full.
 - **Passing an item through:** a machine that cannot take an item into its input buffers right now moves it, unchanged, into its output buffer instead, and it leaves along the front edge like a product. Only when the output buffer has no room either does the machine refuse, and the feeder waits. A line of machines therefore never jams on what it carries: each machine uses what it can and passes the rest on. The per-type content flag `passThrough` (on by default) turns this off for a machine that should refuse instead.
+- **Stale input flush (not yet in the code):** Planned: a machine that has sat idle for 50 ticks holding inputs that cannot complete a recipe, while passing other items through, sends those held inputs out of its output too, so a stray leftover never stops it from switching recipes.
 - **Starting a craft:** when idle and its output buffer has room, the machine starts the first recipe (in content order, preferring the recipe it ran last) whose inputs are all present. Inputs are consumed at the start.
 - **Progress:** each tick adds the plot's current speed in per-mille (see [Plot modifiers](#5-plot-modifiers)) to the work counter; a craft completes at `ticks x 1000`. Leftover work carries into the next craft if it starts right away. The building's tier scales its speed, whatever the recipe: Mk 1 x1, Mk 2 x2, Mk 3 x4.
 - **Output buffer:** capacity `2` items, shared by products and passed items, first in first out; pushed to the output target one per tick when accepted. The craft under way keeps its place, so passed items never hold up a product.
@@ -131,7 +132,7 @@ The [simulation README](../../src/shared/sim/README.md) is the reference for eve
 - `Sim.new(content)` makes a world that holds plots. `apply` queues a command for a plot, and `step` runs one tick.
 - `drainStats` returns the counters from [Selling and counters](#4-selling-and-counters).
 - `forEachItem` and `view` give clients what they draw.
-- `snapshot` and `restore` copy a plot's whole state, and `hash` tells whether two copies match. Hashes leave out building ids, which depend on the order things were placed in, except a Geode Cracker's, because its rolls use it.
+- `snapshot` and `restore` copy a plot's whole state, and `hash` tells whether two copies match. Hashes leave out building ids (which depend on placement order), except for Geode Crackers, whose rolls depend on the id.
 - `Placement.canPlace` is the shared placement check.
 - `Sim.measureRate` measures what a layout earns.
 
@@ -140,7 +141,7 @@ The [simulation README](../../src/shared/sim/README.md) is the reference for eve
 ## 8. Budgets
 
 - **Tick time:** 500 buildings and 3,000 items on one plot must run in under 1 ms per tick on a desktop CPU under Lune (measure and report).
-- **Snapshot size:** state for a full plot snapshot must stay under 32 KB.
+- **Snapshot size:** a snapshot of one full floor (500 buildings, 3,000 items) must stay under 20 KB; a full three-floor plot is about 35 KB.
 - **Implementation guidance:** use struct-of-arrays and `--!native` where it helps. Start with the plain per-cell lane model; merge straight belt runs into longer lines only if the budget is missed.
 
 ## 9. Required tests

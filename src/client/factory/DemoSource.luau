@@ -163,9 +163,10 @@ local function run(plotIndex: number)
 	control.Parent = workspace
 end
 
-function DemoSource.start()
+-- Returns whether it's on.
+function DemoSource.start(): boolean
 	if not RunService:IsStudio() or workspace:GetAttribute(ATTRIBUTE) == nil then
-		return
+		return false
 	end
 	task.spawn(function()
 		local player = Players.LocalPlayer
@@ -174,6 +175,7 @@ function DemoSource.start()
 		end
 		run(player:GetAttribute("PlotIndex") :: number)
 	end)
+	return true
 end
 
 return DemoSource

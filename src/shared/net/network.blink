@@ -1,0 +1,143 @@
+-- Every message between the server and the clients. Building the place turns this into code: see README.md.
+
+option Casing = Camel
+option ServerOutput = "../../../build/net/Server.luau"
+option ClientOutput = "../../../build/net/Client.luau"
+
+-- Factories -----------------------------------------------------------------------------------------------------------
+
+-- Wire.luau turns these into the simulation's commands and back. Kinds of building, items and variants are numbered by
+-- their place in the content tables. `config` carries a sorter's filter.
+struct Building {
+	typeIndex: u16,
+	floor: u8,
+	x: u8,
+	z: u8,
+	rot: u8,
+	tier: u8,
+	config: u16
+}
+
+enum Command = "kind" {
+	Place { ..Building },
+	Remove { id: u32 },
+	Move { id: u32, floor: u8, x: u8, z: u8, rot: u8 },
+	SetTier { id: u32, tier: u8 },
+	Configure { id: u32, config: u16 },
+	UnlockFloor { floor: u8 },
+	SetSpeed { permille: u32 },
+	Boost { buildingIds: u32[], permille: u32, untilTick: u32 },
+	SetNextVariant { drillId: u32, variant: u8 },
+	ClearItems {},
+	LoadLayout { buildings: Building[] }
+}
+
+-- The commands a player may ask for.
+enum BuildAction = "kind" {
+	Place { ..Building },
+	Remove { id: u32 },
+	Move { id: u32, floor: u8, x: u8, z: u8, rot: u8 },
+	SetTier { id: u32, tier: u8 },
+	Configure { id: u32, config: u16 }
+}
+
+-- Who has a plot. To everyone, when they join and when it changes.
+event PlotState {
+	From: Server,
+	Type: Reliable,
+	Call: SingleAsync,
+	Data: struct {
+		plot: u8,
+		-- Missing when the plot is free.
+		ownerUserId: f64?,
+		unlockedFloors: u8,
+		-- What is built there, from Wire.packLayout. Only for players who aren't subscribed.
+		layout: buffer?
+	}
+}
+
+-- A plot's whole state at the end of a tick. The answer to Subscribe and RequestResync.
+event PlotSnapshot {
+	From: Server,
+	Type: Reliable,
+	Call: SingleAsync,
+	Data: struct { plot: u8, tick: u32, snapshot: buffer(..1048576) }
+}
+
+-- What was applied at the start of a tick. To a plot's subscribers.
+event PlotCommands {
+	From: Server,
+	Type: Reliable,
+	Call: SingleAsync,
+	Data: struct { plot: u8, tick: u32, commands: Command[] }
+}
+
+-- The hash of a plot at the end of a tick. To its subscribers.
+event PlotHash {
+	From: Server,
+	Type: Unreliable,
+	Call: SingleAsync,
+	Data: struct { plot: u8, tick: u32, hash: u32 }
+}
+
+-- The tick that ended at a time on workspace:GetServerTimeNow().
+event Clock {
+	From: Server,
+	Type: Unreliable,
+	Call: SingleAsync,
+	Data: struct { tick: u32, serverTime: f64 }
+}
+
+-- The answer to BuildRequest. `tick` is the one it was applied on.
+event BuildResult {
+	From: Server,
+	Type: Reliable,
+	Call: SingleAsync,
+	Data: struct { requestId: u32, ok: boolean, reason: string(..32), tick: u32 }
+}
+
+event Subscribe {
+	From: Client,
+	Type: Reliable,
+	Call: SingleAsync,
+	Data: struct { plot: u8 }
+}
+
+event Unsubscribe {
+	From: Client,
+	Type: Reliable,
+	Call: SingleAsync,
+	Data: struct { plot: u8 }
+}
+
+event RequestResync {
+	From: Client,
+	Type: Reliable,
+	Call: SingleAsync,
+	Data: struct { plot: u8 }
+}
+
+-- Does all of the actions, in order, or none of them.
+event BuildRequest {
+	From: Client,
+	Type: Reliable,
+	Call: SingleAsync,
+	Data: struct { requestId: u32, plot: u8, actions: BuildAction[1..500] }
+}
+
+-- Player ----------------------------------------------------------------------------------------------------------------
+
+-- Nothing sends these two yet.
+event Wallet {
+	From: Server,
+	Type: Reliable,
+	Call: SingleAsync,
+	Data: struct { cash: f64, cashPerSecond: f64, sparks: f64, shards: f64 }
+}
+
+event Backpack {
+	From: Server,
+	Type: Reliable,
+	Call: SingleAsync,
+	Data: struct { count: u16, capacity: u16 }
+}
