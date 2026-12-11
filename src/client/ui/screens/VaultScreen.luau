@@ -62,8 +62,8 @@ local COMPACT = {
 	cash = { x = 110, y = -46, size = 58 },
 	away = { x = 110, y = -8, size = 20 },
 	bar = { x = 110, y = 20, width = 300, height = 24, size = 16 },
-	claim = { x = 110, y = 74, width = 260, height = 62, size = 34 },
-	hint = { x = 110, y = 126, size = 16 },
+	claim = { x = 110, y = 78, width = 260, height = 62, size = 34 },
+	hint = { x = 110, y = 130, size = 16 },
 }
 
 -- Where the coins in the vault are, as shares of its size.
@@ -120,7 +120,7 @@ local function handle(): any
 		BackgroundTransparency = 1,
 		ZIndex = 3,
 		spokes,
-		disc(0.42, Theme.fills.gold, {}),
+		disc(0.42, Theme.fills.gold, { ZIndex = 2 }),
 	})
 end
 
