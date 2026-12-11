@@ -9,6 +9,8 @@ end
 local App = require("./ui/App")
 local BuildClient = require("./sim/BuildClient")
 local Demo = require("./ui/Demo")
+local FactoryDemo = require("./factory/DemoSource")
+local FactoryView = require("./factory/FactoryView")
 local SimClient = require("./sim/SimClient")
 local SimDebugClient = require("./sim/SimDebugClient")
 local Version = require(ReplicatedStorage.Shared.sim.Version)
@@ -24,6 +26,9 @@ end
 App.start()
 Demo.start()
 World.start()
+if not FactoryDemo.start() then
+	FactoryView.start(SimClient :: any)
+end
 for _, service in services do
 	service.start()
 end

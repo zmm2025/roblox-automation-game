@@ -1,0 +1,134 @@
+--!strict
+
+local fs = require("@lune/fs")
+local serde = require("@lune/serde")
+
+local Content = require("../../../src/shared/content/Content")
+local Grid = require("../../../src/shared/sim/Grid")
+local Placement = require("../../../src/shared/sim/Placement")
+local Sim = require("../../../src/shared/sim/Sim")
+local Visuals = require("../../../src/shared/content/Visuals")
+local harness = require("../../harness")
+
+local describe, it, expect = harness.describe, harness.it, harness.expect
+
+local lock = serde.decode("json", fs.readFile("assets/assets.lock.json"))
+
+local function isColor(value: string?): boolean
+	return value ~= nil and string.match(value, "^#%x%x%x%x%x%x$") ~= nil
+end
+
+-- The names that aren't models that have been uploaded.
+local missing: { string } = {}
+local function checkModel(name: string?)
+	if name and lock[name] == nil then
+		table.insert(missing, name)
+	end
+end
+
+describe("the visuals", function()
+	it("cover every building", function()
+		for _, def in Content.buildings do
+			local art = Visuals.buildings[def.id]
+			expect(art and (art.model ~= nil or isColor(art.box))).toBe(true)
+			if def.kind == "belt" then
+				expect(art.left ~= nil and art.right ~= nil).toBe(true)
+			elseif def.kind == "lift" then
+				expect(art.segment ~= nil and art.top ~= nil).toBe(true)
+			end
+		end
+	end)
+
+	it("cover every item", function()
+		for _, item in Content.items do
+			local art = Visuals.items[item.id]
+			expect(art ~= nil and isColor(art.color)).toBe(true)
+			expect(art.tint == nil or isColor(art.tint)).toBe(true)
+			expect(art.tint2 == nil or isColor(art.tint2)).toBe(true)
+		end
+	end)
+
+	it("cover every variant but the plain one", function()
+		for _, variant in Content.variants do
+			local art = Visuals.variants[variant.id]
+			expect(art ~= nil).toBe(variant.id ~= "none")
+			if art then
+				expect(isColor(art.color)).toBe(true)
+				expect((art.body == nil) == (art.glow == nil)).toBe(true)
+			end
+		end
+	end)
+
+	it("cover every ore node", function()
+		for _, floor in Content.floors do
+			for _, node in floor.nodes do
+				expect(Visuals.nodes[node.item] ~= nil).toBe(true)
+			end
+		end
+	end)
+
+	it("have a colour for every Mk", function()
+		for _, def in Content.buildings do
+			expect(#def.tiers <= #Visuals.tierColors).toBe(true)
+		end
+	end)
+
+	it("only name things that exist", function()
+		for _, art in Visuals.buildings do
+			checkModel(art.model)
+			checkModel(art.left)
+			checkModel(art.right)
+			checkModel(art.segment)
+			checkModel(art.top)
+		end
+		for _, art in Visuals.items do
+			checkModel(art.model)
+		end
+		for _, name in Visuals.nodes do
+			checkModel(name)
+		end
+		checkModel(Visuals.core)
+		checkModel(Visuals.liftPad)
+		expect(missing).toEqual({})
+	end)
+
+	it("dim what glows as much as the models do", function()
+		local source = fs.readFile("scripts/assets/generate.mjs")
+		expect(tonumber(string.match(source, "GLOW_BRIGHTNESS = ([%d.]+)"))).toBe(Visuals.glowBrightness)
+	end)
+end)
+
+describe("a building's model", function()
+	-- Checks the trays of everything that has one, turned each way.
+	it("has its trays where things come out", function()
+		local catalog = Sim.new(Content).catalog
+		local checked = 0
+		for _, info in catalog.byId do
+			local art = Visuals.buildings[info.id]
+			local path = `assets/models/{art.model}.model.json`
+			local model = if art.model then serde.decode("json", fs.readFile(path)) else nil
+			local offsets: string? = model and model.attributes.OutputCellsX
+			if offsets and Placement.hasFront(info) then
+				checked += 1
+				for rot = 0, 3 do
+					-- The model's middle is the footprint's, its front is north, and it turns clockwise.
+					local width, depth = Grid.size(info.width, info.depth, rot)
+					local angle = rot * math.pi / 2
+					local cells = {}
+					for offset in string.gmatch(offsets, "[^,]+") do
+						local x = tonumber(offset) :: number / Grid.CELL_STUDS
+						local z = -(info.depth - 1) / 2
+						local turnedX = x * math.cos(angle) - z * math.sin(angle)
+						local turnedZ = x * math.sin(angle) + z * math.cos(angle)
+						table.insert(cells, {
+							x = math.round(turnedX + (width - 1) / 2),
+							z = math.round(turnedZ + (depth - 1) / 2),
+						})
+					end
+					expect(cells).toEqual(Placement.outputs(info, 0, 0, rot))
+				end
+			end
+		end
+		expect(checked >= 4).toBe(true)
+	end)
+end)

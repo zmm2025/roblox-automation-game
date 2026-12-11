@@ -1,0 +1,156 @@
+--!strict
+-- What the factory looks like: which model stands for each id in the content, and the colours added in code. Plain data,
+-- with colours as "#rrggbb".
+
+export type Building = {
+	-- Nothing to show for it yet: a box in this colour stands in.
+	model: string?,
+	box: string?,
+	-- Multiplies the model's own colours.
+	tint: string?,
+	-- How fast its moving part turns, in radians per second.
+	spin: number?,
+	-- Belts that turn: to the left or right as seen going along the belt.
+	left: string?,
+	right: string?,
+	-- Lifts: the pieces between the two ends, and the end that items come up out of.
+	segment: string?,
+	top: string?,
+}
+
+export type Item = {
+	model: string,
+	-- The colour of its sparks.
+	color: string,
+	-- For a model that comes in many colours.
+	tint: string?,
+	-- Fades between `tint` and this.
+	tint2: string?,
+}
+
+export type Variant = {
+	color: string,
+	-- Colours for the item's parts. Left out, they keep their own.
+	body: string?,
+	glow: string?,
+	-- Cycles through every hue instead.
+	rainbow: boolean?,
+	-- The bubble around the item, and the beam of light over it, in studs.
+	bubble: number,
+	beam: number,
+	sparkles: number,
+	light: number?,
+	trail: boolean?,
+	-- Sparks when it sells.
+	burst: number,
+}
+
+export type Quality = {
+	-- The most items drawn at once.
+	items: number,
+	-- The most belts that run. The rest stand still.
+	belts: number,
+	-- Bursts of sparks per second.
+	bursts: number,
+}
+
+local Visuals = {
+	-- Neon looks brighter than its colour. The same as GLOW_BRIGHTNESS in scripts/assets/generate.mjs.
+	glowBrightness = 0.6,
+
+	buildings = {
+		-- belt_corner_left is the one that turns right. Its name is the side of the cell that isn't in use.
+		belt = { model = "belt_straight", left = "belt_corner", right = "belt_corner_left" },
+		bridge = { model = "bridge" },
+		splitter = { model = "splitter" },
+		drill = { model = "drill", spin = 7 },
+		forge = { model = "forge", spin = 9 },
+		cracker = { model = "cracker" },
+		assembler = { model = "crafter", spin = 2.6 },
+		cash_portal = { model = "cash_portal", spin = 1.4 },
+		lift = { model = "lift_base", segment = "lift_segment", top = "lift_top" },
+		-- These two have no models of their own yet.
+		sorter = { model = "splitter", tint = "#ffa6f4" },
+		generator = { box = "#ff5a3c" },
+	} :: { [string]: Building },
+
+	core = "core_intake",
+	liftPad = "player_pad",
+
+	-- By the ore that comes out.
+	nodes = {
+		sunstone_ore = "node_sunstone",
+		sporeglass_ore = "node_glowspore",
+		geode = "node_geode",
+		prism_ore = "node_prism",
+	} :: { [string]: string },
+
+	items = {
+		sunstone_ore = { model = "item_sunstone_ore", color = "#ffb02e" },
+		sunstone_bar = { model = "item_sunstone_bar", color = "#ffd23d" },
+		sporeglass_ore = { model = "item_glowspore_ore", color = "#24dc8d" },
+		glowglass = { model = "item_glowglass", color = "#5bffb0" },
+		geode = { model = "item_geode", color = "#5bffb0" },
+		prism_ore = { model = "item_prism_ore", color = "#4de8ff" },
+		prism_lens = { model = "item_prism_lens", color = "#4de8ff" },
+		sun_prism = { model = "item_solar_crown", color = "#ffd23d" },
+		glow_lantern = { model = "item_prism_lantern", color = "#4de8ff" },
+		gem_common = { model = "item_gem_round", tint = "#e9f1ff", color = "#e9f1ff" },
+		gem_uncommon = { model = "item_gem_emerald", tint = "#3ddc84", color = "#3ddc84" },
+		gem_rare = { model = "item_gem_round", tint = "#3d8bff", color = "#3d8bff" },
+		gem_epic = { model = "item_gem_emerald", tint = "#a259ff", color = "#a259ff" },
+		gem_legendary = { model = "item_gem_round", tint = "#ffd23d", color = "#ffd23d" },
+		gem_mythic = { model = "item_gem_emerald", tint = "#ff3b4e", color = "#ff3b4e" },
+		gem_secret = { model = "item_gem_heart", tint = "#ff4df0", tint2 = "#3de0ff", color = "#ff4df0" },
+	} :: { [string]: Item },
+
+	-- Every variant but the plain one.
+	variants = {
+		shiny = { color = "#ffffff", bubble = 2.4, beam = 5, sparkles = 10, burst = 14 },
+		golden = {
+			color = "#ffc93d",
+			body = "#ffb300",
+			glow = "#ffd23d",
+			bubble = 2.6,
+			beam = 8,
+			sparkles = 16,
+			light = 9,
+			burst = 26,
+		},
+		prismatic = {
+			color = "#ff4df0",
+			rainbow = true,
+			bubble = 2.8,
+			beam = 12,
+			sparkles = 20,
+			trail = true,
+			burst = 40,
+		},
+		voidheart = {
+			color = "#ff1fb4",
+			body = "#1c0838",
+			glow = "#3a0a6e",
+			bubble = 3.2,
+			beam = 16,
+			sparkles = 26,
+			trail = true,
+			burst = 60,
+		},
+	} :: { [string]: Variant },
+
+	-- The arrows that run along a belt, by its Mk, and the trim on anything better than Mk 1.
+	tierColors = { "#ffd23d", "#3de0ff", "#ff4df0" },
+	-- The belt surface, where the running arrows cover the modelled one.
+	beltDeck = "#3a3358",
+	-- What floats over a machine that can't put down what it made.
+	blocked = "#ffb020",
+
+	-- From the lowest to the highest.
+	quality = {
+		{ items = 150, belts = 60, bursts = 4 },
+		{ items = 400, belts = 130, bursts = 8 },
+		{ items = 900, belts = 260, bursts = 14 },
+	} :: { Quality },
+}
+
+return Visuals
