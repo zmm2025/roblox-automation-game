@@ -28,6 +28,9 @@ export type State = {
 	-- Ore from the drills, and bars from the forges.
 	ore: Line,
 	bars: Line,
+	-- How many drills have nowhere to send their ore, and how many send it to the Core as it is.
+	loose: number,
+	raw: number,
 	-- An upgrade they can pay for, if they've never bought one.
 	offer: string?,
 	-- Whether a drill can go up a Mk for what they have.
@@ -55,7 +58,7 @@ local Steps = {}
 -- The layer that all of this is for.
 Steps.LAYER = 1
 -- More drills than this are up to them.
-local ENOUGH_DRILLS = 3
+local ENOUGH_DRILLS = 5
 -- The quests that unlock things.
 local FIRST_DRILL, FIRST_FORGE, FIRST_OFFER = 2, 3, 4
 
@@ -123,6 +126,11 @@ function Steps.next(state: State): Step?
 		return shop
 	elseif state.canUpgradeDrill then
 		return step("upgrade_drill", "drill", true)
+	elseif state.loose > 0 then
+		return build(state, "draw_belt", "belt", "beltPath", true)
+	elseif state.quest >= FIRST_FORGE and state.raw > 0 and forgePrice and state.cash >= forgePrice then
+		-- One forge is only enough for one drill.
+		return build(state, "second_forge", "forge", "forgeSpot", true)
 	elseif drillPrice and state.drills < ENOUGH_DRILLS and state.cash >= drillPrice then
 		return build(state, "second_drill", "drill", "drillSpot", true)
 	elseif state.quest < FIRST_FORGE then

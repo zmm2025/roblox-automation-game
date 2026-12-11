@@ -62,8 +62,8 @@ local function hearProgress(state: Progress)
 	showOrder()
 end
 
--- What a quest unlocks, all in one go.
-local function showUnlocks(unlocks: { any })
+-- What a quest unlocks, all in one go, with what else it paid.
+local function showUnlocks(unlocks: { any }, note: string)
 	local names: { string }, icons: { string } = {}, {}
 	for _, unlock in unlocks do
 		-- The server says when a layer opens.
@@ -82,8 +82,10 @@ local function showUnlocks(unlocks: { any })
 	if #names > 0 then
 		local words = Strings.orders.unlockCard
 		local name = if names[2] then Text.fill(words.both, { first = names[1], second = names[2] }) else names[1]
-		Store.celebrate(words.title, name, icons)
+		Store.celebrate(words.title, name, icons, note)
 		Cues.play("Unlock")
+	else
+		Store.toast(note, "success", "sparkle")
 	end
 end
 
@@ -94,13 +96,13 @@ local function finishQuest(layer: number, number: number, sparks: number)
 		Store.setOrderProgress(order.goal)
 	end
 	Store.completeOrder()
-	Store.toast(Text.fill(Strings.orders.sparkReward, { count = sparks }), "success", "sparkle")
 	Cues.play("QuestComplete")
 	task.delay(FINISHED_SECONDS + 0.05, showOrder)
 
 	local quests = Content.quests[layer]
 	local quest = quests and quests[number]
-	task.delay(UNLOCK_SECONDS, showUnlocks, if quest then quest.unlocks else {})
+	local note = Text.fill(Strings.orders.sparkReward, { count = sparks })
+	task.delay(UNLOCK_SECONDS, showUnlocks, if quest then quest.unlocks else {}, note)
 end
 
 local function hearReward(reward: any)

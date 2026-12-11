@@ -19,6 +19,8 @@ local function state(changes: { [string]: any }): Steps.State
 		drills = 0,
 		ore = "none",
 		bars = "none",
+		loose = 0,
+		raw = 0,
 		canUpgradeDrill = false,
 	}
 	for key, value in changes do
@@ -137,6 +139,24 @@ describe("a player who does things their own way", function()
 		going.drillPrice = nil
 		expect(idOf(going)).toBe(nil)
 	end)
+end)
+
+it("hints at more drills and forges to a player who has stopped", function()
+	local rich = { quest = 4, cash = 500, bars = "whole", forgePrice = 80 }
+	local function after(changes: { [string]: any }): Steps.Step
+		local made = running(rich)
+		for key, value in changes do
+			made[key] = value
+		end
+		return Steps.next(state(made)) :: Steps.Step
+	end
+	expect(after({}).id).toBe("second_drill")
+	expect(after({ loose = 1 }).id).toBe("draw_belt")
+	expect(after({ raw = 1 }).id).toBe("second_forge")
+	expect(after({ raw = 1, cash = 70 }).id).toBe("second_drill")
+	for _, changes in { {}, { loose = 1 }, { raw = 1 } } do
+		expect(after(changes).patient).toBe(true)
+	end
 end)
 
 it("says nothing to a player who has been deeper", function()

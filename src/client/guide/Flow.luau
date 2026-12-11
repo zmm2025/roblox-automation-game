@@ -24,6 +24,10 @@ export type Survey = {
 	forges: { Preview.Building },
 	ore: Steps.Line,
 	bars: Steps.Line,
+	-- How many drills have ore that goes nowhere, that gets to the Core as it is, and that gets there as bars.
+	loose: number,
+	raw: number,
+	forged: number,
 	-- Where something comes out and goes nowhere.
 	gaps: { Start },
 }
@@ -88,7 +92,8 @@ end
 
 -- How a floor's drills and forges are joined up.
 function Flow.survey(preview: Preview.Preview, floor: number): Survey
-	local survey: Survey = { drills = {}, forges = {}, ore = "none", bars = "none", gaps = {} }
+	local survey: Survey =
+		{ drills = {}, forges = {}, ore = "none", bars = "none", loose = 0, raw = 0, forged = 0, gaps = {} }
 	preview:each(function(building)
 		if building.floor == floor then
 			if Kinds.of[building.typeId] == "drill" then
@@ -105,8 +110,18 @@ function Flow.survey(preview: Preview.Preview, floor: number): Survey
 		if survey.ore ~= "whole" then
 			survey.ore = if hasCore(seen) then "whole" else "broken"
 		end
+		local isForged = false
 		for _, forge in survey.forges do
-			fed[forge] = fed[forge] or seen[forge]
+			if seen[forge] then
+				fed[forge], isForged = true, true
+			end
+		end
+		if not hasCore(seen) then
+			survey.loose += 1
+		elseif isForged then
+			survey.forged += 1
+		else
+			survey.raw += 1
 		end
 		table.move(gaps, 1, #gaps, #drillGaps + 1, drillGaps)
 	end
@@ -186,11 +201,13 @@ local function copy(preview: Preview.Preview): Preview.Preview
 	return Preview.new(preview.world, preview.plotIndex)
 end
 
--- The best place for a forge: on a belt that carries ore, so that the ore comes in and the bars go on to the Core.
+-- The best place for a forge: on a belt that carries ore, so that the ore comes in and the bars go on to the Core. One
+-- that already goes through a forge doesn't need another.
 -- Returns the cell of its north-west corner.
 function Flow.forgeSpot(preview: Preview.Preview, floor: number): Cell?
 	local width, depth = Kinds.size(FORGE, SOUTH)
 	local tried: { [number]: boolean } = {}
+	local before = Flow.survey(preview, floor)
 	local best: Cell?, bestScore = nil, 0
 	preview:each(function(building)
 		if building.floor ~= floor or Kinds.of[building.typeId] ~= "belt" or building.id < 0 then
@@ -213,7 +230,10 @@ function Flow.forgeSpot(preview: Preview.Preview, floor: number): Cell?
 				end
 				trial:run({ kind = "Place", typeId = FORGE, floor = floor, x = x, z = z, rot = rot, tier = 1 } :: any)
 				local after = Flow.survey(trial, floor)
-				local score = if after.bars == "whole" then 2 elseif after.bars == "broken" then 1 else 0
+				local score = if after.forged > before.forged
+					then 2
+					elseif before.bars == "none" and after.bars == "broken" then 1
+					else 0
 				-- The position breaks ties, as buildings come in no particular order.
 				score -= (x + z * Grid.SIZE) * 1e-5
 				if score > bestScore then

@@ -45,6 +45,11 @@ return function(): any
 		end
 	end
 
+	local function note(): string?
+		local moment = shown()
+		return if moment then moment.note else nil
+	end
+
 	local rays: { any } = {}
 	for index = 1, RAYS do
 		table.insert(
@@ -141,6 +146,39 @@ return function(): any
 				Position = UDim2.fromOffset(16, 58),
 				Size = UDim2.new(1, -32, 0, 50),
 				ZIndex = 3,
+			}),
+			-- Over the bottom edge.
+			New("Frame")({
+				Name = "Note",
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.new(0.5, 0, 1, 8),
+				AutomaticSize = Enum.AutomaticSize.X,
+				Size = UDim2.fromOffset(0, 40),
+				BackgroundColor3 = Theme.colors.white,
+				ZIndex = 4,
+				Visible = function()
+					return note() ~= nil
+				end,
+				Shape.corner(Theme.radius.round),
+				Shape.fill(Theme.fills.green),
+				Shape.outline(Theme.stroke.thick),
+				New("UIPadding")({ PaddingLeft = UDim.new(0, 14), PaddingRight = UDim.new(0, 18) }),
+				New("UIListLayout")({
+					FillDirection = Enum.FillDirection.Horizontal,
+					VerticalAlignment = Enum.VerticalAlignment.Center,
+					Padding = UDim.new(0, 6),
+				}),
+				Icon({ name = "sparkle", size = 28, LayoutOrder = 1 }),
+				Label({
+					Name = "Words",
+					Text = function()
+						return note() or ""
+					end,
+					size = 24,
+					AutomaticSize = Enum.AutomaticSize.X,
+					Size = UDim2.fromScale(0, 1),
+					LayoutOrder = 2,
+				}),
 			}),
 		}),
 		New("Frame")({

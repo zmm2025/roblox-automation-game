@@ -55,6 +55,8 @@ export type Moment = {
 	name: string,
 	-- Icon names, for each thing that's new.
 	icons: { string },
+	-- What else came with it.
+	note: string?,
 }
 
 -- What the guide says: a line of text, with "{key}" where the button for `action` goes.
@@ -353,9 +355,10 @@ function showNextMoment()
 end
 
 -- Shows something new, once everything before it has had its turn.
-function Store.celebrate(title: string, name: string, icons: { string })
+function Store.celebrate(title: string, name: string, icons: { string }, note: string?)
 	lastMoment += 1
-	table.insert(moments, table.freeze({ id = lastMoment, title = title, name = name, icons = table.freeze(icons) }))
+	local moment: Moment = { id = lastMoment, title = title, name = name, icons = table.freeze(icons), note = note }
+	table.insert(moments, table.freeze(moment))
 	if #moments == 1 then
 		showNextMoment()
 	end

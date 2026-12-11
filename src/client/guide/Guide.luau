@@ -106,6 +106,8 @@ local function standing(preview: Preview.Preview, survey: Flow.Survey): Steps.St
 		drills = #survey.drills,
 		ore = survey.ore,
 		bars = survey.bars,
+		loose = survey.loose,
+		raw = survey.raw,
 		offer = offer(),
 		canUpgradeDrill = canUpgradeDrill,
 	}

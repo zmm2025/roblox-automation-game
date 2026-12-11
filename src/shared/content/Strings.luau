@@ -299,7 +299,10 @@ return {
 			gamepad = "Hold {key} and drag Belt to Core",
 		},
 		second_drill = {
-			prompt = "Place another Drill feeding the same Belt",
+			prompt = "Place another Drill for more ore",
+		},
+		second_forge = {
+			prompt = "Add a Forge to this Belt too",
 		},
 		place_forge = {
 			prompt = "Build a Forge for 4x Sun Bars",

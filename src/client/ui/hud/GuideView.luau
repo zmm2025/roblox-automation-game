@@ -7,6 +7,7 @@ local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Actions = require("../../input/Actions")
 local Anchors = require("../Anchors")
 local Icon = require("../components/Icon")
 local KeyHint = require("../components/KeyHint")
@@ -41,7 +42,8 @@ local function Banner(layout: typeof(REGULAR)): any
 		end
 	end)
 	local function present(): boolean
-		return Store.guide() ~= nil and Store.screen() == nil and Store.cinematic() == nil
+		-- One thing at a time.
+		return Store.guide() ~= nil and Store.screen() == nil and Store.moment() == nil and Store.cinematic() == nil
 	end
 	local scale: UIScale = New("UIScale")({
 		Motion.animate({
@@ -59,33 +61,45 @@ local function Banner(layout: typeof(REGULAR)): any
 		end
 	end)
 
-	-- The words, with the button where it goes.
-	local function words(): any
+	-- The words before the button, and after it.
+	local function words(): (string, string)
 		local guide = shown()
 		if guide == nil then
-			return nil
-		end
-		local function piece(text: string, order: number): any
-			if text == "" then
-				return nil
-			end
-			return Label({
-				Text = text,
-				size = layout.text,
-				AutomaticSize = Enum.AutomaticSize.X,
-				Size = UDim2.fromScale(0, 1),
-				LayoutOrder = order,
-			})
+			return "", ""
 		end
 		local from, to = string.find(guide.text, KEY, 1, true)
-		if from == nil or to == nil or guide.action == nil then
-			return piece(guide.text, 1)
+		if from == nil or to == nil then
+			return guide.text, ""
 		end
-		return {
-			piece(string.gsub(string.sub(guide.text, 1, from - 1), "%s+$", ""), 1),
-			KeyHint({ action = guide.action, size = layout.text * 1.15, LayoutOrder = 2 }),
-			piece(string.gsub(string.sub(guide.text, to + 1), "^%s+", ""), 3),
-		}
+		return (string.gsub(string.sub(guide.text, 1, from - 1), "%s+$", "")),
+			(string.gsub(string.sub(guide.text, to + 1), "^%s+", ""))
+	end
+	local function part(index: number): any
+		local function text(): string
+			return (select(index, words()))
+		end
+		return Label({
+			Text = text,
+			size = layout.text,
+			AutomaticSize = Enum.AutomaticSize.X,
+			Size = UDim2.fromScale(0, 1),
+			LayoutOrder = index * 2,
+			Visible = function()
+				return text() ~= ""
+			end,
+		})
+	end
+	local hints: { [string]: () -> any } = {}
+	for _, context in Actions.contexts do
+		for _, action in context.actions do
+			hints[action.name] = function()
+				return KeyHint({ action = action.name, size = layout.text * 1.15, LayoutOrder = 3 })
+			end
+		end
+	end
+	local function action(): string?
+		local guide = shown()
+		return if guide and string.find(guide.text, KEY, 1, true) then guide.action else nil
 	end
 
 	return New("Frame")({
@@ -112,7 +126,9 @@ local function Banner(layout: typeof(REGULAR)): any
 			VerticalAlignment = Enum.VerticalAlignment.Center,
 			Padding = UDim.new(0, layout.text * 0.4),
 		}),
-		words,
+		part(1),
+		Vide.switch(action :: any)(hints :: any),
+		part(2),
 	})
 end
 
