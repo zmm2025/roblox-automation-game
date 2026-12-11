@@ -34,10 +34,37 @@
 				"sporeglass_ore",
 				"sun_prism",
 				"sunstone_bar",
-				"sunstone_ore"
+				"sunstone_ore",
+				"belt_speed",
+				"bolt_crystal",
+				"cargo_channel_dot",
+				"core_boost",
+				"ember_ingot"
 			],
-			"sha256": "dc5e5e1bf1f0ba7dbd293f34232bb57803a83aec4d676fab3f5571e4d68df494",
-			"assetId": "116648147038151"
+			"sha256": "f3d8540244439f4f776475e3df45700abe4534e2e3ebcceb3cb3c7ce8b4c28ff",
+			"assetId": "127289742028292"
+		},
+		{
+			"icons": [
+				"ember_ore",
+				"generator",
+				"heat_engine",
+				"magma_cell",
+				"pocket_star",
+				"power",
+				"recore",
+				"sorter",
+				"star_beacon",
+				"stardust",
+				"starsteel",
+				"storm_battery",
+				"tube_in",
+				"tube_out",
+				"volt_coil",
+				"voltite_ore"
+			],
+			"sha256": "000bb67cce69f370471dafd13459aa5e5ffe3f602246be7705ee4bbf21f40951",
+			"assetId": "134279875333444"
 		}
 	]
 }

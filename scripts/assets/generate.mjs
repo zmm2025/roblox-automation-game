@@ -97,6 +97,13 @@ function partInstance(name, manifest, part) {
 		RenderFidelity: isItem ? "Performance" : "Automatic",
 		Size: part.size,
 	};
+	if (object.transparency !== undefined) {
+		const { transparency } = object;
+		if (typeof transparency !== "number" || !(transparency >= 0 && transparency < 1)) {
+			throw new ScriptError(`${name}.${part.name} has a transparency of ${transparency}. It has to be from 0 to under 1.`);
+		}
+		if (transparency > 0) properties.Transparency = transparency;
+	}
 	if (role === "Glow") {
 		if (!manifest.glow_tint) throw new ScriptError(`${name} has a Glow object, but no glow_tint in its manifest.`);
 		properties.Color = color(manifest.glow_tint, GLOW_BRIGHTNESS);

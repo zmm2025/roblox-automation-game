@@ -109,9 +109,9 @@ function Finale.play(sparks: number, beacon: number)
 		visit(star)
 	end
 	local note = Text.fill(Strings.finale.sparkReward, { count = sparks })
-	Store.celebrate(Strings.finale.title, Strings.finale.body, { "star" }, note)
+	Store.celebrate(Strings.finale.title, Strings.finale.body, { "star_beacon" }, note)
 	if beacon > 1 then
-		Store.toast(Text.fill(Strings.finale.beaconRaised, { level = beacon }), "rare", "star")
+		Store.toast(Text.fill(Strings.finale.beaconRaised, { level = beacon }), "rare", "star_beacon")
 	end
 	task.delay(STAY_SECONDS, function()
 		Store.toast(Strings.finale.recoreOffer, "info", "recore")
@@ -138,7 +138,7 @@ function Finale.recored(shards: number, recores: number)
 	task.delay(2, function()
 		local beacon = Store.recore().beacon
 		if beaconBefore > 0 and beacon > beaconBefore then
-			Store.toast(Text.fill(Strings.finale.beaconRaised, { level = beacon }), "rare", "star")
+			Store.toast(Text.fill(Strings.finale.beaconRaised, { level = beacon }), "rare", "star_beacon")
 		end
 	end)
 end

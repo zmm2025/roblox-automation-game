@@ -13,12 +13,12 @@
 		}
 	},
 	"attributes": {
-		"Kit": "kit3",
+		"Kit": "kit4",
 		"FootprintX": 6,
-		"FootprintZ": 1,
-		"SourceHash": "d3de75861a43d2ffd6492ddd8f844b8c91c9233a957224b3eb0b0e020cbfb33a",
+		"FootprintZ": 0.75,
+		"SourceHash": "01ce69346c6986bd2917a5ac09e0e757e54679917fdb25ae3e2d3171cea805e0",
 		"TileSize": {
-			"Vector3": [24, 21, 0]
+			"Vector3": [24, 42, 0]
 		}
 	},
 	"children": [
@@ -27,18 +27,18 @@
 			"className": "MeshPart",
 			"properties": {
 				"Anchored": true,
-				"CFrame": [0, 10.5, -1.59901, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+				"CFrame": [0, 21, -1.3561, 1, 0, 0, 0, 1, 0, 0, 0, 1],
 				"CanCollide": false,
 				"CanQuery": false,
 				"CanTouch": false,
 				"CastShadow": true,
 				"CollisionFidelity": "Box",
-				"InitialSize": [24, 21, 3.19803],
+				"InitialSize": [24, 42, 2.71221],
 				"Color": [1, 1, 1],
 				"Material": "SmoothPlastic",
-				"MeshId": "rbxassetid://99763655765574",
+				"MeshId": "rbxassetid://81375304052644",
 				"RenderFidelity": "Automatic",
-				"Size": [24, 21, 3.19803]
+				"Size": [24, 42, 2.71221]
 			},
 			"attributes": {
 				"Role": "Tint"

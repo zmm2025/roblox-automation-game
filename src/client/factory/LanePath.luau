@@ -38,8 +38,10 @@ local LanePath = {
 	-- How far through a belt the slope down from a bridge ends. The slope up to one is the same from the other end.
 	SLOPE = 0.65,
 	FLOOR_HEIGHT = 48,
-	-- Where items go into a tube, and come out of one.
+	-- Where items go into a tube, and come out of one: the mouth under a Launcher's hood and a Catcher's funnel.
 	TUBE_TOP = 2.7,
+	-- The top of a tube's glass, under its glowing cap.
+	TUBE_CAP = 6.9,
 }
 
 local HALF_CELL = 2

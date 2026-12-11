@@ -9,6 +9,7 @@ local UserInputService = game:GetService("UserInputService")
 local Actions = require("../input/Actions")
 local Aim = require(script.Parent.Aim)
 local BuildTip = require("../ui/hud/BuildTip")
+local ChannelTags = require(script.Parent.ChannelTags)
 local Cues = require("../play/Cues")
 local FactoryView = require(script.Parent.Parent.factory.FactoryView)
 local Ghosts = require(script.Parent.Ghosts)
@@ -38,6 +39,8 @@ local BuildMode = {}
 local AWAY_SECONDS = 2
 -- How often the prices are worked out again, while building and otherwise.
 local REFRESH_SECONDS = 0.2
+-- How often the channel numbers over tubes are looked at again.
+local TAGS_SECONDS = 0.25
 local IDLE_REFRESH_SECONDS = 1
 -- How often what is lined up is worked out again when nothing has moved, in case the factory or the cash has changed.
 local RECHECK_SECONDS = 0.2
@@ -88,6 +91,8 @@ local lastParts = ""
 local wasActive = false
 local awayAt: number? = nil
 local refreshAt = 0
+-- When to look at the channel numbers again: at once after a tube is picked or set.
+local tagsAt = 0
 
 local function refuse(reason: string)
 	Ghosts.shake()
@@ -302,9 +307,11 @@ local function pick(id: number?)
 	if preview == nil or building == nil then
 		Store.buildTarget(nil)
 		Links.hide()
+		tagsAt = 0
 		return
 	end
 	local linked = Links.show(preview, building)
+	tagsAt = 0
 	local target = {
 		id = building.id,
 		typeId = building.typeId,
@@ -856,6 +863,19 @@ local function checkAway(now: number)
 	end
 end
 
+-- Numbers every tube's channel, and makes the picked tube's channel stand out.
+local function showTags()
+	local preview = Orders.preview()
+	if preview == nil then
+		ChannelTags.hide()
+		return
+	end
+	local target = Store.buildTarget()
+	local kind = target and Kinds.of[target.typeId]
+	local picked = if target and (kind == "tube_in" or kind == "tube_out") then Settings.channel(target.config) else nil
+	ChannelTags.show(preview, picked)
+end
+
 local function frame(dt: number)
 	local now = os.clock()
 	local isActive = Store.buildActive()
@@ -869,10 +889,15 @@ local function frame(dt: number)
 		if not isActive then
 			tidy()
 			Links.hide()
+			ChannelTags.hide()
 		end
 	end
 	if not isActive then
 		return
+	end
+	if now >= tagsAt then
+		tagsAt = now + TAGS_SECONDS
+		showTags()
 	end
 
 	checkAway(now)

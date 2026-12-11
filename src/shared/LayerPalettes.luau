@@ -17,7 +17,7 @@ export type Lighting = {
 }
 
 export type Palette = {
-	-- Surfaces, dark to light.
+	-- Surfaces. Rock is shaded between `rock` and `wall`, the ledges are `wall`, and the ground is `floor`.
 	rock: string,
 	wall: string,
 	floor: string,
@@ -97,19 +97,19 @@ local LayerPalettes: { Palette } = {
 	},
 	-- Magma Falls
 	{
-		rock = "#b42c48",
-		wall = "#e0404c",
-		floor = "#a83a50",
-		glow = "#ff4a08",
-		accent = "#ffb400",
-		accent2 = "#ff2050",
+		rock = "#884b76",
+		wall = "#613855",
+		floor = "#a06379",
+		glow = "#ff7328",
+		accent = "#ffd452",
+		accent2 = "#ff5036",
 		lighting = {
-			ambient = "#a86a6a",
-			outdoorAmbient = "#b87468",
+			ambient = "#a8708e",
+			outdoorAmbient = "#b47a8e",
 			brightness = 1.6,
 			exposure = 0.05,
-			haze = "#d8301c",
-			hazeDecay = "#8c1230",
+			haze = "#b0406a",
+			hazeDecay = "#5a1840",
 			hazeDensity = 0.3,
 			tint = "#fff0e4",
 			saturation = 0.2,
@@ -119,19 +119,19 @@ local LayerPalettes: { Palette } = {
 	},
 	-- Storm Vault
 	{
-		rock = "#1c4a2c",
-		wall = "#2f6b34",
-		floor = "#35683c",
-		glow = "#ffe000",
-		accent = "#e8ff5a",
-		accent2 = "#f4ffe8",
+		rock = "#39766c",
+		wall = "#294f4d",
+		floor = "#56877c",
+		glow = "#ffe846",
+		accent = "#f2fff8",
+		accent2 = "#899aff",
 		lighting = {
-			ambient = "#88a87c",
-			outdoorAmbient = "#92b284",
-			brightness = 1.5,
+			ambient = "#84aca4",
+			outdoorAmbient = "#90b6ae",
+			brightness = 1.6,
 			exposure = 0.05,
-			haze = "#2c5c14",
-			hazeDecay = "#123412",
+			haze = "#1e6e68",
+			hazeDecay = "#0c3a40",
 			hazeDensity = 0.3,
 			tint = "#fbffe8",
 			saturation = 0.22,
@@ -141,12 +141,12 @@ local LayerPalettes: { Palette } = {
 	},
 	-- Star Core
 	{
-		rock = "#261a5a",
-		wall = "#3a2884",
-		floor = "#4a3a98",
-		glow = "#ffc870",
-		accent = "#ff30d0",
-		accent2 = "#20c8ff",
+		rock = "#695da6",
+		wall = "#403c72",
+		floor = "#8277ab",
+		glow = "#ff5acb",
+		accent = "#b8ffeb",
+		accent2 = "#af8cff",
 		lighting = {
 			ambient = "#5a4f8c",
 			outdoorAmbient = "#62569a",

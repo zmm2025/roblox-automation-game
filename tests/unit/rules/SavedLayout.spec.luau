@@ -43,7 +43,10 @@ describe("SavedLayout", function()
 		local layout = Showcase.layout()
 		local result = SavedLayout.unpack(saved(SavedLayout.pack(layout)))
 		expect(#result).toBe(#layout)
-		local floors: { { any } } = { {}, {}, {} }
+		local floors: { { any } } = {}
+		for floor = 1, Showcase.floors do
+			floors[floor] = {}
+		end
 		for _, entry in layout do
 			table.insert(floors[entry.floor], entry)
 		end

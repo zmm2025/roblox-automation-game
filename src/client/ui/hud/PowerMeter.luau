@@ -45,7 +45,7 @@ return function(props: Props): any
 		New("UIScale")({ Motion.popWhen(Store.surges, 1.3) }),
 
 		Icon({
-			name = "bolt",
+			name = "power",
 			size = layout.icon,
 			AnchorPoint = Vector2.new(0, 0.5),
 			Position = UDim2.fromScale(0, 0.5),

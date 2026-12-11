@@ -51,7 +51,7 @@ type Options = {
 	origin: CFrame,
 	-- Floors down, for a lift.
 	drop: number?,
-	-- A Sorter's filter or a tube's channel.
+	-- What it's set to: a sorter's item or a tube's channel, as the simulation has it.
 	config: number?,
 }
 
@@ -74,16 +74,45 @@ local function add(self: BuildingModel, part: BasePart, offset: CFrame)
 	table.insert(self.sizes, part.Size)
 end
 
--- Adds a model's parts.
-local function addModel(self: BuildingModel, name: string, at: CFrame, tint: string?)
+export type Tint = { color: Color3, material: Enum.Material?, transparency: number? }
+
+-- How a sorter's lens or a tube's ring looks, from what it's set to: a tube's ring in its channel's colour; a sorter's
+-- lens lit in its item's colour, a clear white light for any rare, and dim when it picks out nothing.
+function BuildingModel.tint(kind: string, config: number?): Tint?
+	if kind == "tube_in" or kind == "tube_out" then
+		return { color = Colors.of(Visuals.channels[Settings.channel(config or 0)]) }
+	elseif kind == "sorter" then
+		local id = Settings.filterId(config or Settings.NO_FILTER)
+		if id == nil then
+			return { color = Colors.of(Visuals.sorterNone) }
+		elseif config == Settings.ANY_VARIANT then
+			return {
+				color = Colors.glow(Visuals.sorterAnyVariant),
+				material = Enum.Material.Neon,
+				transparency = Visuals.sorterClear,
+			}
+		end
+		local art = Visuals.items[id]
+		return {
+			color = Colors.glow(if art then art.color else Visuals.sorterAnyVariant),
+			material = Enum.Material.Neon,
+		}
+	end
+	return nil
+end
+
+-- Adds a model's parts. `tint` colours its Tint parts.
+local function addModel(self: BuildingModel, name: string, at: CFrame, tint: Tint?)
 	for _, piece in Pieces.of(name) do
 		local part = piece.part:Clone()
 		local offset = at * piece.offset
 		add(self, part, offset)
 		if piece.role == "Glow" then
 			table.insert(self.glows, { part = part, color = part.Color })
-		elseif tint then
-			part.Color = Colors.of(tint)
+		elseif piece.role == "Tint" and tint then
+			part.Color = tint.color
+			part.Material = tint.material or part.Material
+			part.Transparency = tint.transparency or part.Transparency
 		end
 		if piece.role == "Spin" then
 			table.insert(self.spinners, {
@@ -177,46 +206,6 @@ local function addTrim(self: BuildingModel, kind: string, look: Layout.Look, wid
 	end
 end
 
--- Placeholders until these have models of their own -------------------------------------------------------------------
-
--- A ring in the tube's channel colour around its top, so that a pair can be told apart from the others.
-local function addChannelRing(self: BuildingModel, config: number)
-	local color = Colors.glow(Visuals.channels[Settings.channel(config)])
-	local reach, thick = 1.9, 0.36
-	for side = 0, 3 do
-		local turn = BuildingModel.turn(side)
-		local bar = Pieces.block(Vector3.new(reach * 2 + thick, 0.5, thick), color, Enum.Material.Neon)
-		add(self, bar, turn * CFrame.new(0, 2.7, -reach))
-	end
-	local core = Pieces.block(Vector3.new(1.6, 0.3, 1.6), color, Enum.Material.Neon)
-	add(self, core, CFrame.new(0, 2.6, 0))
-end
-
--- A gem of the colour of what a Sorter sends straight ahead, floating over it. White for any rare.
-local function addFilterPip(self: BuildingModel, config: number)
-	local id = Settings.filterId(config)
-	if id == nil then
-		return
-	end
-	local item = Visuals.items[id]
-	local color = if item and config ~= Settings.ANY_VARIANT then Colors.glow(item.color) else Color3.new(1, 1, 1)
-	local pip = Pieces.block(Vector3.new(1.2, 1.2, 1.2), color, Enum.Material.Neon)
-	add(self, pip, CFrame.new(0, 3.4, 0) * CFrame.Angles(math.rad(45), 0, math.rad(35.26)))
-end
-
--- The glowing stripes on a Generator, which are bright while it burns fuel and dim without.
-local function addGeneratorGlow(self: BuildingModel, width: number, depth: number)
-	local color = Colors.glow(Visuals.generator.fuelled)
-	for _, x in { -0.3, 0.3 } do
-		local stripe: BasePart = Pieces.block(Vector3.new(0.5, 3.2, depth * CELL - 0.4), color, Enum.Material.Neon)
-		add(self, stripe, CFrame.new(x * width * CELL, 2, 0))
-		table.insert(self.glows, { part = stripe, color = color })
-	end
-	local flame: BasePart = Pieces.block(Vector3.new(1.6, 1.6, 1.6), color, Enum.Material.Neon)
-	add(self, flame, CFrame.new(0, 4.8, 0) * CFrame.Angles(0, math.rad(45), 0))
-	table.insert(self.glows, { part = flame, color = color })
-end
-
 -- The middle of a footprint on a plot's floor, facing north.
 function BuildingModel.origin(
 	plotIndex: number,
@@ -233,7 +222,7 @@ end
 -- Has no parent yet.
 function BuildingModel.new(options: Options): BuildingModel
 	local typeId, look = options.typeId, options.look
-	local art: Visuals.Building = Visuals.buildings[typeId] or { box = "#ff00ff" }
+	local art: Visuals.Building = Visuals.buildings[typeId]
 	local def = Kinds.def[typeId]
 	local model = Instance.new("Model")
 	model.Name = typeId
@@ -250,21 +239,13 @@ function BuildingModel.new(options: Options): BuildingModel
 		destroyed = false,
 	}
 	local turn = BuildingModel.turn(look.turn)
-	local width, depth = if def then def.width else 1, if def then def.depth else 1
+	local width, depth = def.width, def.depth
 
-	if art.box then
-		local size = Vector3.new(width * CELL - 0.6, 4, depth * CELL - 0.6)
-		add(self, Pieces.block(size, Colors.of(art.box)), turn * CFrame.new(0, 2, 0))
-		add(
-			self,
-			Pieces.block(Vector3.new(size.X - 1, 0.3, 1), Colors.glow(Visuals.blocked), Enum.Material.Neon),
-			turn * CFrame.new(0, 4, 1 - size.Z / 2)
-		)
-	elseif def.kind == "lift" then
+	if def.kind == "lift" then
 		addLift(self, art, look.turn, options.drop or 1)
 	else
 		local name = if look.bend == "left" then art.left elseif look.bend == "right" then art.right else art.model
-		addModel(self, name :: string, turn, art.tint)
+		addModel(self, name :: string, turn, BuildingModel.tint(def.kind, options.config))
 	end
 
 	if look.up and #look.downFrom > 0 then
@@ -281,14 +262,6 @@ function BuildingModel.new(options: Options): BuildingModel
 	end
 	if options.tier > 1 then
 		addTrim(self, def.kind, look, width, depth, options.tier)
-	end
-	local kind = def and def.kind
-	if kind == "tube_in" or kind == "tube_out" then
-		addChannelRing(self, options.config or 0)
-	elseif kind == "sorter" then
-		addFilterPip(self, options.config or 0)
-	elseif kind == "generator" then
-		addGeneratorGlow(self, width, depth)
 	end
 	for i, offset in self.offsets do
 		self.height = math.max(self.height, math.min(offset.Y + self.sizes[i].Y / 2, WorldConfig.FLOOR_HEIGHT / 2))

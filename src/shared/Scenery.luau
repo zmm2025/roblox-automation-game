@@ -54,12 +54,12 @@ local WALL_END = 90
 -- How far out from the walls the rock sticks, about.
 local RELIEF = 3.5
 -- The size of rock_wall_a and rock_wall_b.
-local TILE_WIDTH, TILE_HEIGHT = 24, 21
+local TILE_WIDTH, TILE_HEIGHT = 24, 42
 local WALL_DEPTH = 1.7
 -- Where the rock over a sealed floor is.
 local SEAL_Z = 89
 
--- The layers with props of their own. The others get rocks.
+-- The props of each layer.
 local HEROES: { Heroes } = {
 	{
 		large = "sunstone_cluster_l",
@@ -87,6 +87,33 @@ local HEROES: { Heroes } = {
 		largeFront = 4.1,
 		mediumReach = 4.1,
 		smallReach = 2,
+	},
+	{
+		large = "magma_falls_l",
+		medium = "magma_falls_m",
+		small = "magma_falls_s",
+		largeScale = 1.25,
+		largeFront = 7.2,
+		mediumReach = 5.1,
+		smallReach = 2.8,
+	},
+	{
+		large = "storm_rod_l",
+		medium = "storm_rod_m",
+		small = "storm_rod_s",
+		largeScale = 1.25,
+		largeFront = 4,
+		mediumReach = 3.8,
+		smallReach = 2,
+	},
+	{
+		large = "star_shards_l",
+		medium = "star_shards_m",
+		small = "star_shards_s",
+		largeScale = 1.2,
+		largeFront = 4.6,
+		mediumReach = 4.9,
+		smallReach = 2.7,
 	},
 }
 
@@ -206,31 +233,22 @@ function Scenery.props(plotIndex: number, floor: number): { Piece }
 
 	-- The props, biggest first.
 	local heroes = HEROES[floor]
-	if heroes then
-		local function largeOut(scale: number): number
-			return heroes.largeFront * scale + 0.5
-		end
-		local function out(reach: number, scale: number): number
-			return reach * scale + 0.5
-		end
-		local spin = random(-0.5, 0.5)
-		local scale = heroes.largeScale
-		local large = onBack(heroes.large, random(17, 22), largeOut(scale), 0, 0, scale)
-		large.light, large.range = "glow", 48
-		onBack(heroes.medium, random(72, 80), out(heroes.mediumReach, 1.5), 0, spin, 1.5)
-		onWest(heroes.medium, random(20, 30), out(heroes.mediumReach, 1.4), 0, -spin, 1.4).near = true
-		onEast(heroes.medium, random(34, 46), out(heroes.mediumReach, 1.6), 0, spin, 1.6).near = true
-		onBack(heroes.small, 36, out(heroes.smallReach, 1.6), 0, spin * 2, 1.6).near = true
-		onEast(heroes.small, random(60, 68), out(heroes.smallReach, 2), 0, -spin * 2, 2).near = true
-		onWest(heroes.small, random(58, 66), out(heroes.smallReach, 1.8), 0, spin * 2, 1.8).near = true
-	else
-		onBack("boulder_c", random(17, 22), 12.5, 0, random(0, 6), 1.9)
-		onBack("boulder_c", random(70, 78), 10, 0, random(0, 6), 1.5)
-		onWest("boulder_b", random(20, 30), 8.8, 0, random(0, 6), 2).near = true
-		local column = onEast("rock_pillar", random(34, 46), 8.5, 0, random(0, 6), 1)
-		column.scaleX, column.scaleZ = 1.4, 1.4
-		column.near = true
+	local function largeOut(scale: number): number
+		return heroes.largeFront * scale + 0.5
 	end
+	local function out(reach: number, scale: number): number
+		return reach * scale + 0.5
+	end
+	local spin = random(-0.5, 0.5)
+	local scale = heroes.largeScale
+	local large = onBack(heroes.large, random(17, 22), largeOut(scale), 0, 0, scale)
+	large.light, large.range = "glow", 48
+	onBack(heroes.medium, random(72, 80), out(heroes.mediumReach, 1.5), 0, spin, 1.5).near = true
+	onWest(heroes.medium, random(20, 30), out(heroes.mediumReach, 1.4), 0, -spin, 1.4).near = true
+	onEast(heroes.medium, random(34, 46), out(heroes.mediumReach, 1.6), 0, spin, 1.6).near = true
+	onBack(heroes.small, 36, out(heroes.smallReach, 1.6), 0, spin * 2, 1.6).near = true
+	onEast(heroes.small, random(60, 68), out(heroes.smallReach, 2), 0, -spin * 2, 2).near = true
+	onWest(heroes.small, random(58, 66), out(heroes.smallReach, 1.8), 0, spin * 2, 1.8).near = true
 	if floor == 2 then
 		-- Shelves climbing the back wall.
 		for i, at in { { 44, 15 }, { 52, 20 }, { 58, 13 } } do
@@ -261,8 +279,8 @@ function Scenery.props(plotIndex: number, floor: number): { Piece }
 		onWest("shaft_lantern", 46, hook, 20, 0, 1.9),
 		onEast("shaft_lantern", 22, hook, 22, 0, 1.9),
 	}
-	for i, lantern in lanterns do
-		lantern.near = i > 1
+	for _, lantern in lanterns do
+		lantern.near = true
 		lantern.light, lantern.range = "lantern", 34
 	end
 
@@ -282,10 +300,7 @@ function Scenery.corner(layer: number, index: number): { Piece }
 	local random = randomOf(9000 + index * 10 + layer)
 	local side = if (index + layer) % 2 == 0 then 1 else -1
 	local list = { piece("boulder_c", side * 5, 14, -1, random(0, 6), 1.5) }
-	local heroes = HEROES[layer]
-	if heroes then
-		table.insert(list, piece(heroes.medium, side * 5, 19.7, -3, NORTH + random(-0.4, 0.4), 1.5))
-	end
+	table.insert(list, piece(HEROES[layer].medium, side * 5, 19.7, -3, NORTH + random(-0.4, 0.4), 1.5))
 	return list
 end
 

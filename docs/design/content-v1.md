@@ -299,11 +299,8 @@ Do not invent values for these items; ask for a design pass first:
 
 ## 12. Placeholder art
 
-Buildings, items, and nodes with no models of their own yet. `Visuals.luau` marks the buildings and items with `placeholder`.
+Everything in the factory, the caves and the menus has its own model or icon. The layers 4 to 6 buildings show their settings with their own parts: the Generator's flywheel and core while it has fuel, the Sorter's lens in its filter's colour (a clear white light for Any Rare, dim for none), and each tube's ring in its channel's colour, with the channel's number over it in build mode. The eight channel colours are in `Visuals.channels`.
 
-- **Buildings:** Sorter, Generator, Tube Launcher, and Tube Catcher.
-- **Items:** all eleven from layers 4 to 6. They borrow the models of earlier items, in other colours.
-- **Nodes:** Emberstone borrows the Sunstone node, and the mixed veins and Stardust borrow the Prism Ore node.
-- **Colours:** the node tints for Emberstone, Voltite and Stardust, and the eight tube colours, are placeholders in `Visuals.luau`.
-- **Building marks:** the Generator's fuel stripes and flame, the Sorter's filter pip, and the tube's colour ring are plain parts drawn over the borrowed models.
+One thing is still built from plain parts:
+
 - **Star Beacon:** built from plain parts (base, ring, column, star, halo and beam) by `BeaconService`.

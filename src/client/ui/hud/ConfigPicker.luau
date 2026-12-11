@@ -77,11 +77,6 @@ return function(props: Props): any
 		})
 	end
 
-	local function swatch(hex: string): Theme.Fill
-		local color = Color3.fromHex(hex)
-		return { top = color:Lerp(Color3.new(1, 1, 1), 0.2), bottom = color, lip = color:Lerp(Color3.new(), 0.45) }
-	end
-
 	local function sorterChoices(): { any }
 		local list: { any } = {}
 		list[1] = choice(
@@ -130,10 +125,32 @@ return function(props: Props): any
 		return list
 	end
 
+	-- A channel's swatch: its number on a dot of its colour.
+	local function channelFace(channel: number, hex: string): any
+		return Icon({
+			name = "cargo_channel_dot",
+			size = layout.button * 0.82,
+			imageColor = Color3.fromHex(hex),
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Label({
+				Name = "Number",
+				Text = Text.fill(Strings.build.config.channelNumber, { number = channel }),
+				size = layout.button * 0.5,
+				ZIndex = 3,
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(0.5, 0.5),
+				Size = UDim2.fromScale(1, 1),
+			}),
+		})
+	end
+
 	local function tubeChoices(): { any }
 		local list: { any } = {}
 		for channel, hex in Visuals.channels do
-			table.insert(list, choice(channel, channel, swatch(hex), nil))
+			local tooltip =
+				Text.fill(Strings.build.config.channelName, { number = channel, color = Strings.channels[channel] })
+			table.insert(list, choice(channel, channel, Theme.fills.panelDeep, channelFace(channel, hex), tooltip))
 		end
 		return list
 	end
@@ -149,7 +166,10 @@ return function(props: Props): any
 			return Text.fill(Strings.build.config.filterTitle, { item = name })
 		end
 		local target = Store.buildTarget()
-		return Text.fill(Strings.build.config.channelTitle, { count = if target then target.linked else 0 })
+		return Text.fill(
+			Strings.build.config.channelTitle,
+			{ number = Settings.channel(current()), count = if target then target.linked else 0 }
+		)
 	end
 
 	local rowWidth = layout.most * layout.button + (layout.most - 1) * layout.gap

@@ -28,7 +28,7 @@ local RIM_COLOR = Color3.fromHex("#ffb020")
 -- How much bigger the ledges' trim is than modelled, before it's stretched along them.
 local TRIM_SCALE = Vector3.new(1, 2, 1.6)
 -- The size of rock_wall_a and rock_wall_b.
-local TILE = Vector2.new(24, 21)
+local TILE = Vector2.new(24, 42)
 local CORNER_WIDTH = 34
 
 -- The side of a hexagon from its apothem.
