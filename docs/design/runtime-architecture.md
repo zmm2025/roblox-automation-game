@@ -56,22 +56,23 @@ Batches (a belt drag, a blueprint paste, or an undo) are validated all-or-nothin
 
 - Each tick, per plot: `SimService` calls `world:drainStats(plot)` and fires `SimService.statsDrained`. Cash earned equals the sum over sold items of `baseValue x variantMultiplier x count`, multiplied by the player's global multipliers (Core Shards (`shards`), Friend Boost, and active server events), rounded down and accumulated with a fractional carry so nothing is lost to rounding.
 - The Cash wallet is a Luau number (`float64`). The simulation never sees it.
-- `ProgressService` adds sold counts to the active Core Quest. On completion it grants the quest's unlocks, fires the reward (including the Sparks (`sparks`) reward), and for a layer's final quest calls `SimService.unlockFloor` to issue `UnlockFloor` and open the floor in `PlotService`.
+- `ProgressService` adds sold counts to the active Core Quest. On completion it grants the quest's unlocks, fires the reward (including the Sparks (`sparks`) reward), and for a layer's final quest pays the breakthrough's Cash and calls `SimService.unlockFloor` to issue `UnlockFloor` and open the floor in `PlotService`.
+- **Upgrade tracks:** `Upgrades.canBuy` checks the price, and that quests have put the level on sale. Core Boost is passed to `Wallet.earn` with the plot's levels. After buying Belt Speed, the server issues the `SetTier` commands from `Upgrades.beltCommands`; a new belt, bridge, splitter, sorter, or lift is placed at `Upgrades.placeTier`.
 - **Live and offline rates:** `EconomyService` maintains a ring of `60` one-second buckets per plot of *base* Cash (excluding variant multipliers and timed boosts above x1) plus a 10-minute average. `cashPerSecond` shown on the HUD is the mean of the last `10` seconds. The **offline rate** saved on leave is `max(mean of last 2 minutes, mean of last 10 minutes)`. `Sim.measureRate` is kept for balance tooling only; it is too slow to run when a player leaves.
 
 ### 2.4 Hand mining
 
 - `MineHit { nodeRef }`: the server checks the hit cooldown (`0.4 s`, with a small tolerance), confirms the node is on a floor the player has unlocked, and checks that the character is within reach (`10` studs of the node's bounding box).
-  - On an ore node, the backpack gains ore (`1`, or the Pickaxe Power upgrade amount; `5` on a Hyper Vein).
-  - On a Geode (`geode`) node, every third hit cracks a geode on the spot and puts a random gem (using the same weights as the Geode Cracker (`cracker`)) straight into the backpack with the full rarity reveal. Hand-mined geodes never enter the backpack as geodes, and there is no geode cracking at the Core Drill (`core`).
+  - On an ore node, the backpack gains ore (`1`, or the Pickaxe Power upgrade amount; three times that on a Hyper Vein).
+  - On a Geode (`geode`) node, every sixth hit cracks a geode on the spot and puts a random gem (using the same weights as the Geode Cracker (`cracker`)) straight into the backpack with the full rarity reveal. Hand-mined geodes never enter the backpack as geodes, and there is no geode cracking at the Core Drill (`core`).
 - Every `0.25 s`, the server checks players with a non-empty backpack against their plot's sellers (Core Drill (`core`) intakes and Cash Portals (`cash_portal`)): being within `12` studs sells the entire backpack. Hand sales pay through `EconomyService` and count toward Core Quests exactly like belt sales.
-- **Hyper Vein:** a per-plot timer (`240` to `360 s`, running only while the owner is in the server and has a floor with nodes) marks one node for `60 s`. The fifth hit issues a sim `Boost` through `SimService.issue` on every Drill (`drill`) on that floor (`x3`, `400` ticks). A `Boost`'s `untilTick` counts the plot's own ticks.
+- **Hyper Vein:** a per-plot timer (`240` to `360 s`, running only while the owner is in the server and has a floor with nodes) marks one node for `60 s`. The fifth hit issues a sim `Boost` through `SimService.issue` on every Drill (`drill`) and machine on that floor (`x3`, `400` ticks). A `Boost`'s `untilTick` counts the plot's own ticks.
 
 ### 2.5 Variants
 
 - `LuckService` keeps, per plot and per variant, a countdown drawn from an exponential distribution using the content mean divided by the player's luck (combining Codex luck at `+1%` per `10` claimed Codex entries once unlocked, Friend Boost or other luck sources, and server events).
 - When a countdown fires and the plot has an active Drill (`drill`) (one that produced an item in the last `5` seconds), `LuckService` issues `SetNextVariant` through `SimService.issue` on a random active Drill. If no Drill is active, the roll is held until one is. Rolls never run for offline players.
-- During layer-1 onboarding, the guaranteed first Shiny (`shiny`) is forced onto the next ore when layer-1 Core Quest 3 reaches `5` of `20` Sun Bars (`sunstone_bar`).
+- During layer-1 onboarding, the guaranteed first Shiny (`shiny`) is forced onto the next ore when layer-1 Core Quest 3 reaches `5` of `30` Sun Bars (`sunstone_bar`).
 
 ## 3. Network contract (`src/shared/net`, generated with Blink)
 
@@ -144,7 +145,7 @@ Everything the HUD displays flows through `src/client/state/Store`. Network hand
 ## 5. Saving (`PlayerData`)
 
 - One ProfileStore profile per player, session-locked, with a schema version field and ordered migrations from day one. New profiles start with `0` Cash (`cash`).
-- **Saved:** `cash`, lifetime cash, `sparks`, `shards`, deepest floor, Core Quest index and progress per layer, unlock set, per-floor layouts (arrays of `{typeId, x, z, rot, tier, config}` using string type ids so content order can change), Codex, upgrades, settings, `lastSeen`, `offlineRate`, and tutorial step.
+- **Saved:** `cash`, lifetime cash, `sparks`, `shards`, deepest floor, Core Quest index and progress per layer, unlock set, per-floor layouts (arrays of `{typeId, x, z, rot, tier, config}` using string type ids so content order can change), Codex, upgrades and which of them quests have put on sale, settings, `lastSeen`, `offlineRate`, and tutorial step.
 - **Not saved:** items on belts, machine buffers, and timed boosts. A returning factory starts empty and refills within seconds.
 - **Join:** load profile -> assign plot -> issue `LoadLayout` for each unlocked floor -> pay offline earnings (`offlineRate x vaultRate x min(away, vaultCap)`, starting at `50%` and `8 h` and upgrading up to `75%` and `12 h` via the Offline Vault) through a `Reward`.
 - **Leave or shutdown:** write layouts and `offlineRate`, then release the profile. `BindToClose` waits for all profiles to finish saving.
@@ -164,4 +165,4 @@ Everything the HUD displays flows through `src/client/state/Store`. Network hand
 - **Studio, one client:** build a starter line using scripted `BuildRequest`s; assert Cash rises at the expected rate and Core Quest completion unlocks the next building.
 - **Studio, two or more clients (`test-multiplayer`):** client A builds while client B stands in A's plot; after `60` seconds both mirrors report the same hash as the server at the same tick; force a resync and verify recovery; verify A's plot clears for B when A leaves.
 - **Soak:** a scripted load harness fills a floor (`500` buildings) and runs for `10` minutes; record server tick time, client frame time, resync count, and memory.
-- **Balance simulator (Lune):** plays the content data through the real simulation with a simple greedy policy; reports time to each Core Quest and layer; fails if the first five minutes drift outside the targets in [Game design](game-design.md#5-first-five-minutes).
+- **Balance simulator (Lune):** plays the content data through the real simulation as three kinds of player; reports time to each Core Quest and layer, and how often there is something to buy; fails CI if the pacing drifts outside the targets in [Game design](game-design.md#5-first-five-minutes).

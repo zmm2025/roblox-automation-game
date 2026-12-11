@@ -30,10 +30,10 @@ local function basePrice(typeId: string, floor: number): number
 	return def.cost
 end
 
--- Placing one, with this many already on that floor. Only buildings priced by layer get dearer.
+-- Placing one, with this many already on that floor. Only drills get dearer.
 function Prices.place(typeId: string, floor: number, owned: number): number
 	local base = basePrice(typeId, floor)
-	if defOf(typeId).costByLayer then
+	if defOf(typeId).kind == "drill" then
 		-- The sliver stops a price that comes to a whole number, such as 2,645, from being cut to the one below.
 		return math.floor(base * Content.tuning.drillCostGrowth ^ owned + 1e-6)
 	end
@@ -44,7 +44,7 @@ end
 function Prices.upgrade(typeId: string, floor: number, tier: number): number
 	local tiers = #defOf(typeId).tiers
 	assert(tier >= 2 and tier <= tiers, `{typeId} can't be upgraded to tier {tier}`)
-	return basePrice(typeId, floor) * Content.tuning.tierCostMultiplier
+	return basePrice(typeId, floor) * Content.tuning.tierCostMultipliers[tier]
 end
 
 -- Every upgrade on a building of this tier.

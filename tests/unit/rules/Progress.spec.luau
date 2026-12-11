@@ -1,6 +1,7 @@
 --!strict
 
 local Content = require("../../../src/shared/content/Content")
+local Prices = require("../../../src/shared/rules/Prices")
 local Progress = require("../../../src/shared/rules/Progress")
 local harness = require("../../harness")
 
@@ -95,13 +96,18 @@ describe("applySales", function()
 	end)
 
 	it("breaks through at the end of a layer", function()
-		local state = reach(1, 4)
+		local state = reach(1, 7)
 		local events = sell(state, 10_000)
 		expect(kinds(events)).toEqual({ "QuestProgress", "QuestComplete", "Breakthrough" })
 		expect((events[2] :: any).sparks).toBe(10)
-		expect((events[3] :: any).layer).toBe(2)
+		expect(events[3]).toEqual({ kind = "Breakthrough", layer = 2, cash = Content.tuning.breakthroughCash[2] })
 		expect(state.deepest).toBe(2)
 		expect(assert(Progress.active(state)).number).toBe(1)
+	end)
+
+	it("pays nothing for a layer there is nothing to buy on", function()
+		local events = sell(reach(3, 7), 10_000)
+		expect(events[3]).toEqual({ kind = "Breakthrough", layer = 4, cash = 0 })
 	end)
 
 	it("only counts towards the deepest layer", function()
@@ -149,7 +155,7 @@ end)
 
 describe("isUnlocked", function()
 	it("needs the building and the tier", function()
-		local state = reach(2, 3)
+		local state = reach(1, 6)
 		expect(Progress.isUnlocked(state, "drill", 1)).toBe(true)
 		expect(Progress.isUnlocked(state, "drill", 2)).toBe(false)
 		sell(state, 1_000)
@@ -159,6 +165,7 @@ describe("isUnlocked", function()
 
 	it("gives everything that goes with belts their tier", function()
 		local state = reach(99, 1)
+		state.tiers.belt = 2
 		for _, id in { "belt", "bridge", "splitter", "lift" } do
 			expect(Progress.isUnlocked(state, id, 2)).toBe(true)
 			expect(Progress.isUnlocked(state, id, 3)).toBe(false)
@@ -170,6 +177,36 @@ describe("isUnlocked", function()
 		local state = Progress.new()
 		state.tiers.belt = 2
 		expect(Progress.isUnlocked(state, "belt", 2)).toBe(false)
+	end)
+end)
+
+describe("isOnSale", function()
+	it("goes by what quests have put on sale", function()
+		local state = reach(2, 5)
+		expect(Progress.isOnSale(state, "core_boost", 2)).toBe(true)
+		expect(Progress.isOnSale(state, "core_boost", 16)).toBe(true)
+		expect(Progress.isOnSale(state, "belt_speed", 2)).toBe(false)
+		sell(state, 10_000)
+		expect(Progress.isOnSale(state, "belt_speed", 2)).toBe(true)
+		expect(Progress.isOnSale(state, "belt_speed", 3)).toBe(false)
+	end)
+
+	it("is true for what no quest puts on sale", function()
+		expect(Progress.isOnSale(Progress.new(), "offline_vault", 2)).toBe(true)
+		expect(Progress.isOnSale(Progress.new(), "bigger_bag", 3)).toBe(true)
+	end)
+end)
+
+describe("breakthrough cash", function()
+	it("buys two drills and a forge on the new layer", function()
+		for layer = 2, #Content.floors do
+			local kit: { Prices.Building } = {
+				{ typeId = "drill", floor = layer },
+				{ typeId = "drill", floor = layer },
+				{ typeId = "forge", floor = layer },
+			}
+			expect((Content.tuning.breakthroughCash :: any)[layer] >= Prices.placeAll(kit, {})).toBe(true)
+		end
 	end)
 end)
 

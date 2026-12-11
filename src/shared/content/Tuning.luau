@@ -10,8 +10,10 @@ local Tuning = {
 	eventIntervalSeconds = 600,
 	-- Each drill already owned on a layer multiplies the price of its next one by this.
 	drillCostGrowth = 1.15,
-	-- What a building's next Mk costs, times its base price.
-	tierCostMultiplier = 8,
+	-- What going up to each Mk costs, times the building's base price.
+	tierCostMultipliers = { [2] = 3, [3] = 12 },
+	-- Cash for opening each layer. Enough for its first two drills and a forge.
+	breakthroughCash = { [2] = 9_100, [3] = 53_000 },
 	-- The most that power can add to a factory's speed.
 	powerBoostMaxPermille = 500,
 	-- What each Core Shard adds to sales.
