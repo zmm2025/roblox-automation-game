@@ -15,11 +15,19 @@ local Input = {}
 
 local contexts: { [string]: InputContext } = {}
 local listeners: { [string]: { () -> () } } = {}
+local releaseListeners: { [string]: { () -> () } } = {}
 
 -- Calls back when an action's key is pressed, or a button on screen does the same thing.
 function Input.onPressed(name: string, callback: () -> ())
 	local list = listeners[Actions.find(name).name] or {}
 	listeners[name] = list
+	table.insert(list, callback)
+end
+
+-- Calls back when an action's key is let go.
+function Input.onReleased(name: string, callback: () -> ())
+	local list = releaseListeners[Actions.find(name).name] or {}
+	releaseListeners[name] = list
 	table.insert(list, callback)
 end
 
@@ -61,6 +69,11 @@ local function createContexts(parent: Instance)
 				-- Not while typing.
 				if UserInputService:GetFocusedTextBox() == nil then
 					Input.press(action.name)
+				end
+			end)
+			inputAction.Released:Connect(function()
+				for _, callback in releaseListeners[action.name] or {} :: { () -> () } do
+					task.spawn(callback)
 				end
 			end)
 			inputAction.Parent = instance

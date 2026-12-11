@@ -11,6 +11,7 @@ local BuildClient = require("./sim/BuildClient")
 local Demo = require("./ui/Demo")
 local FactoryDemo = require("./factory/DemoSource")
 local FactoryView = require("./factory/FactoryView")
+local Play = require("./play/Play")
 local SimClient = require("./sim/SimClient")
 local SimDebugClient = require("./sim/SimDebugClient")
 local Version = require(ReplicatedStorage.Shared.sim.Version)
@@ -18,7 +19,7 @@ local World = require("./world/World")
 
 -- In an order where each only needs the ones before it. `init` is for listening to the others; `start` is for doing
 -- things.
-local services: { { init: () -> (), start: () -> () } } = { SimClient :: any, BuildClient, SimDebugClient }
+local services: { { init: () -> (), start: () -> () } } = { SimClient :: any, BuildClient, SimDebugClient, Play }
 
 for _, service in services do
 	service.init()

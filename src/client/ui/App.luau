@@ -9,6 +9,7 @@ local CoinBurst = require("./hud/CoinBurst")
 local Hud = require("./hud/Hud")
 local Input = require("../input/Input")
 local JumpButton = require("./JumpButton")
+local MomentCard = require("./hud/MomentCard")
 local ScalingRoot = require("./components/ScalingRoot")
 local Screens = require("./screens/Screens")
 local Theme = require("./Theme")
@@ -27,7 +28,7 @@ function App.start()
 		return {
 			hud,
 			ScalingRoot({ name = "Screens", zIndex = Theme.zIndex.modal, Screens() }),
-			ScalingRoot({ name = "Overlay", zIndex = Theme.zIndex.overlay, CoinBurst(), Tooltip.View() }),
+			ScalingRoot({ name = "Overlay", zIndex = Theme.zIndex.overlay, MomentCard(), CoinBurst(), Tooltip.View() }),
 		}
 	end, Players.LocalPlayer:WaitForChild("PlayerGui"))
 end

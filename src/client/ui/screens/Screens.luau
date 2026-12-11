@@ -1,6 +1,6 @@
 --!strict
 --# selene: allow(mixed_table)
--- The screens the menu opens. Each is an empty window for now.
+-- The screens the menu opens. All but the shop are empty windows for now.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -9,7 +9,7 @@ local Icon = require("../components/Icon")
 local Label = require("../components/Label")
 local Modal = require("../components/Modal")
 local New = require("../New")
-local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
+local Shop = require("./Shop")
 local Store = require("../../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Text = require(ReplicatedStorage.Shared.util.Text)
@@ -21,7 +21,9 @@ type Screen = {
 	title: string,
 	icon: string,
 	fill: Theme.Fill,
-	-- A line of placeholder text.
+	-- What is in it.
+	view: (() -> any)?,
+	-- Or a line of placeholder text.
 	body: (() -> string)?,
 	-- Buttons to other screens.
 	links: { Store.Screen }?,
@@ -32,9 +34,7 @@ local SCREENS: { [Store.Screen]: Screen } = {
 		title = Strings.shop.title,
 		icon = "shop",
 		fill = Theme.fills.gold,
-		body = function()
-			return NumberFormat.cash(Store.cash())
-		end,
+		view = Shop,
 	},
 	codex = {
 		title = Strings.codex.title,
@@ -133,7 +133,7 @@ return function(): any
 				fill = screen.fill,
 				present = present,
 				onClose = Store.closeScreen,
-				body(screen),
+				if screen.view then screen.view() else body(screen),
 			})
 			return window, Modal.CLOSE_SECONDS
 		end

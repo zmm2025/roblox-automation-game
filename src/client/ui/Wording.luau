@@ -3,11 +3,18 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Quests = require(ReplicatedStorage.Shared.content.Quests)
 local Store = require("../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Text = require(ReplicatedStorage.Shared.util.Text)
 
 local Wording = {}
+
+local UPGRADES: { [string]: { name: string, icon: string, levels: { string } } } = {
+	pickaxe_power = { name = Strings.shop.pickaxe, icon = "pickaxe", levels = Strings.shop.tracks.pickaxe },
+	bigger_bag = { name = Strings.shop.backpack, icon = "backpack", levels = Strings.shop.tracks.backpack },
+	offline_vault = { name = Strings.shop.offlineVault, icon = "clock", levels = Strings.shop.tracks.offlineVault },
+}
 
 local function lookUp(section: any, id: string): any
 	return section[id] or error(`Strings has no entry for "{id}"`)
@@ -28,6 +35,31 @@ function Wording.orderTitle(order: Store.Order): string
 	return Text.fill(Strings.orders.sell, { count = order.goal, item = lookUp(Strings.items, order.itemId).name })
 end
 
+-- What an upgrade is called, and its icon.
+function Wording.upgrade(id: string): (string, string)
+	local upgrade = UPGRADES[id] or error(`Wording has no upgrade called "{id}"`)
+	return upgrade.name, upgrade.icon
+end
+
+-- What a level of an upgrade gives.
+function Wording.upgradeLevel(id: string, level: number): string
+	local upgrade = UPGRADES[id]
+	return upgrade and upgrade.levels[level] or ""
+end
+
+-- The key of something a quest unlocks, for Wording.reward.
+function Wording.rewardKey(unlock: Quests.Unlock): string
+	local entry: any = unlock
+	if entry.kind == "breakthrough" then
+		return `layer_{entry.layer}`
+	elseif entry.kind == "codexLuck" then
+		return "codex"
+	elseif entry.kind == "tier" then
+		return `{entry.id}_mk{entry.tier}`
+	end
+	return entry.id
+end
+
 -- What a reward is called, and its icon.
 function Wording.reward(key: string): (string, string)
 	local layer = string.match(key, "^layer_(%d+)$")
@@ -38,8 +70,10 @@ function Wording.reward(key: string): (string, string)
 	if building and tier then
 		return `{Wording.building(building)} {lookUp(Strings.tiers, tonumber(tier) :: any)}`, building
 	end
-	if key == "backpack" then
-		return Strings.shop.backpack, "backpack"
+	if key == "codex" then
+		return Strings.codex.title, "codex"
+	elseif UPGRADES[key] then
+		return Wording.upgrade(key)
 	end
 	return Wording.building(key), key
 end

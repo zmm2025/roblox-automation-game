@@ -27,4 +27,51 @@ function Reach.toNode(plotIndex: number, floor: number, node: Types.NodeDef, pos
 	return Reach.toRect(plotIndex, floor, { x = node.x, z = node.z, width = size, depth = size }, position)
 end
 
+-- The node of a floor that is nearest to a position and at most so many studs from it.
+function Reach.nearestNode(plotIndex: number, floor: number, position: WorldConfig.Position, within: number): number?
+	local nearest: number?, least = nil, within
+	for index, node in Content.floors[floor].nodes do
+		local studs = Reach.toNode(plotIndex, floor, node, position)
+		if studs <= least then
+			nearest, least = index, studs
+		end
+	end
+	return nearest
+end
+
+-- The first node of a floor that a ray meets. `along` is a second point on the ray.
+function Reach.nodeAlong(
+	plotIndex: number,
+	floor: number,
+	from: WorldConfig.Position,
+	along: WorldConfig.Position
+): number?
+	local x, y, z = WorldConfig.worldToPlotXYZ(plotIndex, from)
+	local toX, toY, toZ = WorldConfig.worldToPlotXYZ(plotIndex, along)
+	local size = Content.nodeSize * WorldConfig.CELL
+	local base = -(floor - 1) * WorldConfig.FLOOR_HEIGHT
+
+	-- Where the ray is between two planes: narrows the stretch of it that is inside the box.
+	local function clip(enter: number, leave: number, at: number, step: number, low: number, high: number)
+		if math.abs(step) < 1e-9 then
+			return enter, if at >= low and at <= high then leave else -1
+		end
+		local a, b = (low - at) / step, (high - at) / step
+		return math.max(enter, math.min(a, b)), math.min(leave, math.max(a, b))
+	end
+
+	local first: number?, soonest = nil, math.huge
+	for index, node in Content.floors[floor].nodes do
+		local left, back = node.x * WorldConfig.CELL, node.z * WorldConfig.CELL
+		local enter, leave = 0, math.huge
+		enter, leave = clip(enter, leave, x, toX - x, left, left + size)
+		enter, leave = clip(enter, leave, y, toY - y, base, base + Reach.HEIGHT)
+		enter, leave = clip(enter, leave, z, toZ - z, back, back + size)
+		if enter <= leave and enter < soonest then
+			first, soonest = index, enter
+		end
+	end
+	return first
+end
+
 return Reach

@@ -285,6 +285,27 @@ function FactoryView.stats(): Stats
 	}
 end
 
+-- For mining ----------------------------------------------------------------------------------------------------------
+
+-- Shakes an ore node as if it was hit from somewhere, and returns where the hit lands. `index` is its place in the
+-- content.
+function FactoryView.hitNode(plotIndex: number, floor: number, index: number, from: Vector3): Vector3?
+	local view = views[plotIndex]
+	local props = view and view.floors[floor]
+	if props == nil then
+		return nil
+	end
+	FloorProps.hit(props, index, from)
+	return FloorProps.nodeTop(props, index)
+end
+
+-- Where a floor's Core takes things in.
+function FactoryView.coreMouth(plotIndex: number, floor: number): Vector3?
+	local view = views[plotIndex]
+	local props = view and view.floors[floor]
+	return props and props.mouth
+end
+
 -- For build mode ------------------------------------------------------------------------------------------------------
 
 -- The plot, floor, x and z of the cell that a ray points at, or nil. Only finds floors that are open.

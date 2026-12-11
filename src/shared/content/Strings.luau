@@ -425,6 +425,7 @@ return {
 	pickaxe = {
 		backpackFull = "Bag full. Walk to Core to sell",
 		sold = "Sold bag for +{cash}",
+		hit = "+{count} {item}",
 		richVein = {
 			spawn = "Hyper Vein on your plot!",
 			hit = "+{count} {item}",
