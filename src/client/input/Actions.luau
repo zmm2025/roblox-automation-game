@@ -45,29 +45,27 @@ local build = {
 	action("Remove", on(Key.X), on(Key.ButtonR2, Key.ButtonL2)),
 	action("Upgrade", on(Key.F), on(Key.ButtonY)),
 	action("Move", on(Key.G), on(Key.DPadRight)),
-	action("Copy", on(Key.C), on(Key.DPadDown)),
+	action("Copy", { { key = Key.C }, { key = Key.MouseMiddleButton } }, on(Key.DPadDown)),
 	action("Undo", {
 		{ key = Key.Z, modifier = Key.LeftControl },
 		{ key = Key.Z, modifier = Key.RightControl },
 	}, on(Key.DPadLeft)),
 }
+
+local play = {
+	action("ToggleBuild", on(Key.B), on(Key.DPadUp)),
+	action("OpenMenu", on(Key.M), on(Key.ButtonSelect)),
+}
+-- Picking a part starts build mode.
 for index, key in SLOT_KEYS do
-	table.insert(build, action(`Slot{index}`, on(key)))
+	table.insert(play, action(`Slot{index}`, on(key)))
 end
 
 local Actions = {}
 
 Actions.contexts = {
 	-- Always on.
-	{
-		name = "Play",
-		priority = 1000,
-		sink = false,
-		actions = {
-			action("ToggleBuild", on(Key.B), on(Key.DPadUp)),
-			action("OpenMenu", on(Key.M), on(Key.ButtonSelect)),
-		},
-	},
+	{ name = "Play", priority = 1000, sink = false, actions = play },
 	-- On in build mode.
 	{ name = "Build", priority = 2000, sink = true, actions = build },
 	-- On while a screen is open.

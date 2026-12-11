@@ -21,7 +21,7 @@ Design mobile-first: every action must work with one thumb. Use Roblox's Input A
 | Draw belts | Hold and drag | Drag from the ghost | Hold R2 and move |
 | Rotate | **R** | Rotate button | X |
 | Cancel / deselect | **Q** or right-click tap | Cross button | B |
-| Remove | **X** toggles Remove Mode; click or drag over buildings | Bin button, then tap or drag | Hold L2 + R2 |
+| Remove | **X** toggles Remove Mode; click a building, or drag a box | Bin button, then tap or drag | Hold L2 + R2 |
 | Upgrade | **F** on hovered building (hold to repeat) | Tap building, then Upgrade | Y |
 | Move building | **G** on hovered building | Tap building, then Move | D-pad Right |
 | Copy building type | **C** or middle click | Tap building, then Copy | D-pad Down |
@@ -41,12 +41,15 @@ Input rules:
 
 - **Ghost:** snapped to the grid, green when valid, red with a short reason when not (occupied: "Spot is taken"; not on a node: "Needs an ore node"; locked: "Unlock this first"; cannot afford: "Not enough cash"). Shows flow arrows for inputs and outputs before paying.
 - **Belt drag:** press on a cell and drag. The path follows the cursor with automatic corners (shortest L-shaped path, re-planned as the cursor moves) and places a **Bridge** (`bridge`) automatically where it crosses an existing straight belt once Bridge is unlocked. Before Bridge is unlocked, a belt drag cannot cross an existing belt; the ghost turns red at the crossing cell with the normal blocked feedback ("Unlock Bridge to cross belts"). Release to place the whole run. Ending a drag on a machine, the Core Drill (`core`, also called the Core), or another belt connects to it.
-- **Auto-orient:** a machine placed next to a belt end turns its output away from that belt. A Drill (`drill`) placed on a node faces the nearest belt or the Core Drill.
-- **Remove Mode:** hovered building gets a red outline; drag to paint-remove. A refund popup flies to the cash counter.
+- **Auto-orient:** a machine placed next to a belt end turns its output away from that belt. A Drill (`drill`) placed on a node faces the nearest belt or the Core Drill. Stops once the player rotates the part, until they choose another.
+- **Placing over belts:** a machine or other part placed on top of belts replaces them, in one step. Drills and belts don't.
+- **Remove Mode:** hovered building gets a red outline; drag a box to remove everything in it. A popup shows the refund.
 - **Move:** pick a building up with its tier and settings (items inside are lost) and place it like a new one.
-- **Upgrade in place:** upgrade directly on the placed building, including dragging across belts to upgrade a run.
+- **Upgrade in place:** upgrade directly on the placed building, including dragging a box over belts to upgrade a run. Upgrades what there is cash for.
 - **Status icons:** float over machines only when something is wrong: **Needs input** (formerly no input) or **Output jammed** (formerly output blocked). As a gentle, non-error hint, when a machine has passed items through in the last few seconds, a small "passing through" marker shows on its tray so players can see that adding another machine down the line would process more. Belts tint slightly by fullness.
 - **Selection panel (tap a building):** shows building name, what it is doing, rate in items/min, recipe pictures, and buttons for Upgrade, Move, Copy, and Remove.
+- **Sorter filter picker:** tapping a placed **Sorter** (`sorter`) opens a filter picker of item icons (plus "Any Variant" and "Clear") so one thumb chooses which item goes straight ahead.
+- **Cargo Tube channel picker:** tapping a placed **Tube Launcher** (`tube_in`) or **Tube Catcher** (`tube_out`) opens a picker with eight colour channels (**Red**, **Orange**, **Yellow**, **Green**, **Cyan**, **Blue**, **Purple**, **Pink**). The ring on the tube model takes the chosen channel colour so matching ends read across floors at a glance. Cargo Tubes look like launch and catch with no pipe drawn between them: the Tube Launcher sucks an item up its glass tube with a whoosh, and it drops out of a matching Tube Catcher's tube `1 s` later.
 - **Recipes (formerly Recipe book):** picture cards showing inputs, machine, output, and value. Tap an ingredient to see how to make it. Unknown recipes appear as silhouettes.
 - **Undo:** reverts the last placement, removal, move, or upgrade batch (at least 20 steps).
 
@@ -68,6 +71,7 @@ Input rules:
 - **Cash:** the largest text on screen; income per second sits directly under it.
 - **Depth gauge (right edge):** the signature HUD element, drawn as a glowing vertical shaft with a marker per layer, your current position, and the Core Drill's Core Charge toward the next breakthrough.
 - **Core Quest card (formerly order card):** shows the current Core Quest (formerly Core Order) with item picture, progress bar, and reward; tapping it points a world arrow at the bottleneck.
+- **Power meter:** once the Generator (`generator`) is unlocked on layer 4, shows the current plot power boost against the cap (e.g. `+0%` to `+50%`). Building more of the factory never lowers it.
 - **Build hotbar and menu:** slots 1 to 7 hold pinned buildings; slot 8 is always **More**, which opens the full build menu (a grid grouped as **Logistics**, **Production**, and **Special**). Default pins fill in unlock order; once more than seven buildings are unlocked, Bridge leaves the default pins first (belt drags place bridges automatically), then Cash Portal. Pins can be rearranged by dragging in the build menu.
 - **Build mode transition:** the hotbar and build buttons appear only in build mode; the left rail and Core Quest card slide away while building.
 - **Screen-size limits:** phones show at most four rail buttons. Toasts stack to two and merge repeats.
@@ -104,13 +108,16 @@ Effect size is inverse to frequency: tiny effects for things that happen constan
 5. **Buttons and panels:** button press `0.08 s` to `0.92` scale, release `0.25 s` with overshoot; panels animate in `0.28 s` with overshoot and out in `0.15 s`.
 6. **Living factory:** belts scroll, machines pulse on their work beat, each machine has one glowing "face" that blinks, and drills spin and spit chips.
 7. **Variant item:** Shiny plays a rarity-coloured beam and aura travelling with the item plus a sting (local only, no banner). Golden adds a brief soft flash and a short skippable camera push-in for the owner, plus one line in a small server ticker for everyone else (no banner). Prismatic and Voidheart trigger a full server banner.
-8. **Layer breakthrough:** the full sequence described in [Game design](game-design.md#7-progression-inside-a-layer). This is the biggest effect in the game.
+8. **Layer breakthrough:** the full sequence described in [Game design](game-design.md#7-progression-inside-a-layer). This is each layer's headline spectacle.
 9. **Core Quest complete:** a dozen coin icons arc to the counter, the Core Charge leaps, and the unlock card flips in.
 10. **Geode crack:** shake, crack lines, burst, rarity beam, and the gem pops up and rotates.
 11. **Remove:** quick shrink, and a refund popup flies to the counter.
 12. **Offline earnings:** the Offline Vault door opens, the number counts up with acceleration, and tapping Claim explodes into coins.
 13. **Codex discovery:** silhouette fills with colour, card flips, and a stamp sound plays.
 14. **Recore:** machines lift off in a spiral into the Core Drill, followed by an implosion, a beat of silence, a white fade, and the bigger Core Drill rising.
+15. **Power surge (capped boost):** Generators visibly rev up (flywheel spin speed and glow follow how close the plot boost is to the cap). When the power meter hits the cap (`+50%`), a one-off surge effect sweeps the floor and every Drill and machine's glow steps up.
+16. **Cargo Tubes:** a Tube Launcher sucks an item up its glass tube with a whoosh; `1 s` later it drops out of a matching Tube Catcher's tube with a soft pop. Nothing is drawn between them.
+17. **Finale (Star Beacon):** completing layer 6's last quest lights the player's personal **Star Beacon** monument on the Top Rim (visible to everyone in the server), plays the biggest effect in the game, awards a large Sparks sum, and offers Recore 2. Each Recore after the finale raises the Star Beacon a tier (taller, brighter, new colour) for the whole server to see, alongside the bigger Core Drill.
 
 **Comfort rules:** never show more than one full-screen flash per second, never flash red, and never strobe. Honour Roblox's reduced-motion setting. The `Reduced` Visual FX level removes screen shake, flashes, and freezes, and halves particles.
 

@@ -281,10 +281,10 @@ end
 function Scenery.corner(layer: number, index: number): { Piece }
 	local random = randomOf(9000 + index * 10 + layer)
 	local side = if (index + layer) % 2 == 0 then 1 else -1
-	local list = { piece("boulder_c", side * 7, 14, -1, random(0, 6), 1.7) }
+	local list = { piece("boulder_c", side * 5, 14, -1, random(0, 6), 1.5) }
 	local heroes = HEROES[layer]
 	if heroes then
-		table.insert(list, piece(heroes.medium, side * 7, 20.5, -3, NORTH + random(-0.4, 0.4), 1.7))
+		table.insert(list, piece(heroes.medium, side * 5, 19.7, -3, NORTH + random(-0.4, 0.4), 1.5))
 	end
 	return list
 end

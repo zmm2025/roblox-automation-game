@@ -111,11 +111,12 @@ local function buildLayer(parent: Instance, layer: number)
 			if (index + layer) % 2 == 0 then "rock_wall_a" else "rock_wall_b",
 			Kit.rock(layer, 0.6)
 		)
-		-- A vein of light running down the whole shaft, changing colour with the layers.
+		-- A vein of light running down the whole shaft, changing colour with the layers. It ends at the lowest floor.
+		local ends = if layer == WorldConfig.FLOORS then WorldConfig.SLAB_THICKNESS else 0
 		Shapes.block(
 			parent,
-			face * CFrame.new(0, height / 2, -4.5),
-			Vector3.new(2.4, height, 4),
+			face * CFrame.new(0, (height + ends) / 2, -4.5),
+			Vector3.new(2.4, height - ends, 4),
 			{ name = "Vein", color = colors.glow, material = NEON }
 		)
 	end

@@ -13,6 +13,7 @@ local Eye = require(script.Parent.Eye)
 local FloorProps = require(script.Parent.FloorProps)
 local GridRay = require(script.Parent.GridRay)
 local Items = require(script.Parent.Items)
+local Layout = require(script.Parent.Layout)
 local Machines = require(script.Parent.Machines)
 local PlotView = require(script.Parent.PlotView)
 local Pops = require(script.Parent.Pops)
@@ -44,6 +45,9 @@ export type Stats = {
 	auto: boolean,
 }
 
+-- A building that is about to be placed.
+export type Foreseen = { info: Types.BuildingInfo, look: Layout.Look, upgraded: boolean }
+
 local FactoryView = {}
 
 -- Fires with (plotIndex, itemId, variantId, value, worldPosition) for each item sold on a simulated plot.
@@ -59,7 +63,10 @@ local NEAR_SECONDS = 0.25
 local CORE_SECONDS = 1
 local PULSE_STUDS = 160
 local PLAIN = "none"
-local GHOST_TRANSPARENCY = 0.5
+local GHOST_TRANSPARENCY = 0.35
+-- Between one building and the next, when several are placed at once, and for all of them at the most.
+local WAVE_STEP_SECONDS = 0.018
+local WAVE_SECONDS = 0.22
 
 local source: Source.Source? = nil
 local folder: Folder? = nil
@@ -316,13 +323,15 @@ function FactoryView.ghostFrame(
 end
 
 -- A see-through copy of a building that nothing can touch. Has no parent: the caller puts it somewhere and destroys it.
--- It comes already turned, so pivot it to ghostFrame.
-function FactoryView.ghost(typeId: string, rot: number, tier: number): Model
+-- It comes already turned, so pivot it to ghostFrame. `look` is for a belt or a bridge, and `drop` for a lift: 1 when it
+-- goes down a floor, and -1 when it goes up.
+function FactoryView.ghost(typeId: string, rot: number, tier: number, look: Layout.Look?, drop: number?): Model
 	local drawn = BuildingModel.new({
 		typeId = typeId,
 		tier = tier,
-		look = { bend = "straight", turn = rot, downFrom = {}, up = false, key = "" },
+		look = look or { bend = "straight", turn = rot, downFrom = {}, up = false, key = "" },
 		origin = CFrame.identity,
+		drop = drop,
 	})
 	for _, part in drawn.parts do
 		part.Transparency = GHOST_TRANSPARENCY
@@ -333,6 +342,59 @@ function FactoryView.ghost(typeId: string, rot: number, tier: number): Model
 	end
 	drawn.model.WorldPivot = CFrame.identity
 	return drawn.model
+end
+
+-- The building on a simulated plot's floor that a ray meets first, and how far along in lengths of its direction.
+function FactoryView.buildingFromRay(plotIndex: number, floor: number, ray: Ray): (number?, number)
+	local view = views[plotIndex]
+	if view == nil or not view.live then
+		return nil, math.huge
+	end
+	local building, along = PlotView.hit(view, floor, ray)
+	return if building then building.id else nil, along
+end
+
+-- Draws a change to a simulated plot before it has happened: `removed` are the ids of buildings that go, and `placed`
+-- the ones that come. Returns a function to call once it has happened, or won't.
+function FactoryView.foresee(plotIndex: number, removed: { number }, placed: { Foreseen }): () -> ()
+	local view = views[plotIndex]
+	if view == nil or not view.live then
+		return function() end
+	end
+	local covered: { [number]: boolean } = {}
+	for _, building in placed do
+		covered[PlotView.key(building.info.floor, building.info.x, building.info.z)] = true
+	end
+	for _, id in removed do
+		local building = PlotView.find(view, id)
+		PlotView.vanish(view, id, building ~= nil and covered[building.key] == true)
+	end
+	local over = false
+	for i, building in placed do
+		local function appear()
+			if not over and views[plotIndex] == view then
+				PlotView.foresee(view, building.info, building.look, building.upgraded)
+			end
+		end
+		if i == 1 then
+			appear()
+		else
+			-- One after another along a line.
+			task.delay(math.min((i - 1) * WAVE_STEP_SECONDS, WAVE_SECONDS * (i - 1) / (#placed - 1)), appear)
+		end
+	end
+	return function()
+		over = true
+		if views[plotIndex] ~= view then
+			return
+		end
+		for _, building in placed do
+			PlotView.forget(view, PlotView.key(building.info.floor, building.info.x, building.info.z))
+		end
+		for _, id in removed do
+			PlotView.unvanish(view, id)
+		end
+	end
 end
 
 -- Starting and stopping ------------------------------------------------------------------------------------------------

@@ -17,6 +17,11 @@ function Wording.building(id: string): string
 	return lookUp(Strings.buildings, id).name
 end
 
+-- A building with its Mk: "Drill Mk 2".
+function Wording.tier(id: string, tier: number): string
+	return `{Wording.building(id)} {lookUp(Strings.tiers, tier :: any)}`
+end
+
 function Wording.layer(number: number): string
 	return Text.fill(Strings.hud.depthGauge.label, { layer = number })
 end

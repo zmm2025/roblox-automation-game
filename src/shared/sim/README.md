@@ -37,6 +37,7 @@ world:step()
 | `drainStats(plotId)` | `{ soldCount, soldValue, produced, passed, events }` since the last call. |
 | `building(plotId, id)`, `buildingAt(plotId, floor, x, z)` | A building, or nil. Don't change it. |
 | `forEachBuilding(plotId, visit)` | Calls `visit(building)` for each building, in no particular order. |
+| `crossing(plotId, id)` | The way a bridge's second lane goes, or nil for anything else. |
 | `view(plotId, id)` | `status, progress, inputs, outputs`: progress is out of 1,000, and the rest are item counts. |
 | `inputCount(plotId, id, itemId)` | How many of an item a machine has waiting. |
 | `passedCount(plotId, id)` | How many items a machine has passed through. For drawing: it goes back to 0 when a snapshot is restored. |
