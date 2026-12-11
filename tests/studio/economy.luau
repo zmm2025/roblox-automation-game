@@ -101,7 +101,11 @@ local function run()
 
 	-- Mining. The other player is holding the key down too, but with no node in reach.
 	stand(a, node.x, node.z - 2)
-	stand(b, 3, 3)
+	stand(b, 11, 11)
+	for _, entry in Content.floors[1].nodes do
+		local gap = math.max(math.abs(entry.x + 0.5 - 11), math.abs(entry.z + 0.5 - 11)) - 1
+		check(gap * WorldConfig.CELL > 14, `{entry.x}, {entry.z} is out of {b.Name}'s reach`)
+	end
 	task.wait(1)
 	client(a, "mine", true)
 	client(b, "mine", true)
