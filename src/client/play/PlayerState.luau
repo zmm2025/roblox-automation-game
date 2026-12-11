@@ -24,11 +24,14 @@ local PlayerState = {}
 -- How long a finished quest stays up before the next one, and what it unlocks waits to be shown.
 local FINISHED_SECONDS = 1.7
 local UNLOCK_SECONDS = 0.7
+local NOTE_SECONDS = 0.2
 local FLOOR_SECONDS = 0.25
 
 local progress: Progress? = nil
 -- Until when a finished quest is staying up.
 local finishedUntil = 0
+-- The first since they joined says what it is.
+local hasSeenShiny = false
 
 -- Quests --------------------------------------------------------------------------------------------------------------
 
@@ -85,7 +88,10 @@ local function showUnlocks(unlocks: { any }, note: string)
 		Store.celebrate(words.title, name, icons, note)
 		Cues.play("Unlock")
 	else
-		Store.toast(note, "success", "sparkle")
+		-- If it opened a layer, that goes first.
+		task.delay(NOTE_SECONDS, function()
+			Store.toast(note, "success", "sparkle")
+		end)
 	end
 end
 
@@ -112,7 +118,9 @@ local function hearReward(reward: any)
 		task.delay(UNLOCK_SECONDS, Breakthrough.play, reward.layer, reward.cash)
 	elseif reward.kind == "Variant" then
 		local variant = (Strings.variants :: any)[reward.variant]
-		Store.toast(variant.banner, "rare", "sparkle")
+		local isFirst = reward.variant == "shiny" and not hasSeenShiny
+		hasSeenShiny = hasSeenShiny or isFirst
+		Store.toast(if isFirst then Strings.tutorial.first_shiny.prompt else variant.banner, "rare", "sparkle")
 		Cues.play("Variant")
 	elseif reward.kind == "Discovery" then
 		Store.setDot("codex", true)

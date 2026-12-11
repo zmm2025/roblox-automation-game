@@ -14,9 +14,11 @@ local Text = require(ReplicatedStorage.Shared.util.Text)
 local Theme = require("../Theme")
 local Vide = require(ReplicatedStorage.Packages.Vide)
 
-local BAR = 0.1 -- of the screen's height
+local BAR = 0.06 -- of the screen's height
+-- More than there is past any edge of the safe area.
+local INSET = 160
 local SLIDE = TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-local FLASH = TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+local FLASH = TweenInfo.new(0.55, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 local SLAM = TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 local LEAVE = TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 
@@ -57,7 +59,7 @@ return function(): any
 			-- A plain fade, in and out.
 			flash.BackgroundTransparency = if now == "ride" then 0 else 1
 		elseif now == "ride" then
-			flash.BackgroundTransparency = 0.05
+			flash.BackgroundTransparency = 0.15
 			Motion.tween(flash, FLASH, { BackgroundTransparency = 1 })
 		elseif now == "arrive" then
 			-- Softer, as it isn't long since the last.
@@ -75,8 +77,9 @@ return function(): any
 			ZIndex = 2,
 			Motion.animate({
 				Position = function()
-					local out = if stage() then 0 else BAR * 2.5
-					return UDim2.fromScale(0.5, if atBottom then 1 + out else -out)
+					local out = if stage() then 0 else 1
+					local side = if atBottom then 1 else -1
+					return UDim2.new(0.5, 0, (if atBottom then 1 else 0) + side * out * BAR, side * out * INSET)
 				end,
 			}, SLIDE),
 			-- Past the edges of the safe area too.
@@ -99,7 +102,7 @@ return function(): any
 		return New("Frame")({
 			Name = when,
 			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5, 0.4),
+			Position = UDim2.fromScale(0.5, 0.26),
 			Size = UDim2.fromScale(1, 0.4),
 			BackgroundTransparency = 1,
 			ZIndex = 3,

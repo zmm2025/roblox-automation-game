@@ -382,12 +382,25 @@ function Store.setGuide(guide: Guide?, anchor: string?)
 	Store.guideAnchor(anchor)
 end
 
+-- Toasts for when the cinematic is over.
+local heldToasts: { { text: string, tone: ToastTone?, icon: string? } } = {}
+
 function Store.setCinematic(cinematic: Cinematic?)
 	if cinematic then
+		if Store.cinematic() == nil then
+			Store.toasts({})
+		end
 		Store.setBuildActive(false)
 		Store.screen(nil)
 	end
 	Store.cinematic(if cinematic then table.freeze(cinematic) else nil)
+	if cinematic == nil then
+		local waiting = heldToasts
+		heldToasts = {}
+		for _, toast in waiting do
+			Store.toast(toast.text, toast.tone, toast.icon)
+		end
+	end
 end
 
 function Store.landCoin()
@@ -447,6 +460,10 @@ end
 
 -- Shows a toast for a few seconds. Repeating one that's still showing counts up instead of adding another.
 function Store.toast(text: string, tone: ToastTone?, icon: string?)
+	if Store.cinematic() then
+		table.insert(heldToasts, { text = text, tone = tone, icon = icon })
+		return
+	end
 	local toasts = table.clone(Store.toasts())
 	local oldest, count = math.huge, 0
 	for id, toast in toasts do

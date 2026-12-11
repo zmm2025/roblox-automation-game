@@ -27,8 +27,6 @@ local Guide = {}
 local STEP_SECONDS = 0.15
 -- How long a player does nothing before they get a hint.
 local PATIENCE_SECONDS = 8
--- How long something said in passing stays up.
-local ASIDE_SECONDS = 5
 
 -- How often where to point is worked out again.
 local LOOK_SECONDS = 0.5
@@ -50,9 +48,6 @@ local ACTIONS: { [string]: string } = {
 -- What the player has done lately, to tell when they've stopped.
 local lastActs = ""
 local actedAt = 0
--- Something said in passing: an entry in Strings.tutorial.
-local aside: string? = nil
-local asideUntil = 0
 local lastId: string? = nil
 
 local spotFor: string? = nil
@@ -127,14 +122,22 @@ end
 
 -- Where to point ------------------------------------------------------------------------------------------------------
 
--- The node to mine: the first one, until there's a drill on it.
+-- The node to mine: the first one to begin with, as it's by the Core, and then whichever is nearest.
 local function oreSpot(plotIndex: number, preview: Preview.Preview): Pointer.Spot?
-	local node = Content.floors[FLOOR].nodes[1]
-	local at: Flow.Cell = Flow.freeNodes(preview, FLOOR)[1] or node
-	if Store.quest() == 1 then
-		at = node
-	end
+	local at: Flow.Cell = Content.floors[FLOOR].nodes[1]
 	local size = Content.nodeSize
+	local character = Players.LocalPlayer.Character
+	local root = character and character.PrimaryPart
+	if root and (Store.quest() > 1 or Store.backpack().count > 0) then
+		local nearest = math.huge
+		for _, node in Flow.freeNodes(preview, FLOOR) do
+			local middle = WorldConfig.cellToWorld(plotIndex, FLOOR, node.x, node.z).Position
+			local distance = (middle - root.Position).Magnitude
+			if distance < nearest then
+				at, nearest = node, distance
+			end
+		end
+	end
 	return Pointer.cells(plotIndex, FLOOR, at.x, at.z, size, size)
 end
 
@@ -236,8 +239,7 @@ local function showSpotlight()
 		Spotlight.stop()
 		anchor = nil
 	end
-	local said = aside
-	Store.setGuide(if said and os.clock() < asideUntil then lineFor(said) else nil, anchor)
+	Store.setGuide(nil, anchor)
 end
 
 local function show(step: Steps.Step, plotIndex: number, preview: Preview.Preview, survey: Flow.Survey)
@@ -296,7 +298,7 @@ local function refresh()
 	watch(state, now)
 	local step = Steps.next(state)
 	local isLate = step ~= nil and step.patient and now - actedAt < PATIENCE_SECONDS
-	if step == nil or isLate or (aside and now < asideUntil and step.patient) then
+	if step == nil or isLate then
 		lastId = nil
 		showSpotlight()
 	elseif screen ~= nil and screen ~= "shop" and screen ~= "build" then
@@ -306,18 +308,8 @@ local function refresh()
 	end
 end
 
--- Says something in passing.
-local function say(id: string)
-	aside, asideUntil = id, os.clock() + ASIDE_SECONDS
-end
-
 function Guide.start()
 	Pointer.start()
-	Cues.played:Connect(function(name: string)
-		if name == "Variant" and Store.deepestFloor() == Steps.LAYER then
-			say("first_shiny")
-		end
-	end)
 	task.spawn(function()
 		while true do
 			refresh()

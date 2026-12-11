@@ -58,13 +58,24 @@ local LOCKED: Theme.Fill =
 -- The most room for the marks that show the level.
 local PIPS_WIDTH = 220
 
+-- The order they're in, roughly as quests put them on sale. Any others come after.
+local FIRST = { "pickaxe_power", "bigger_bag", "core_boost", "belt_speed", "offline_vault" }
+
 -- Every upgrade there is, always in the same order.
 local function ids(): { string }
 	local list = {}
 	for id in Upgrades.new() do
 		table.insert(list, id)
 	end
-	table.sort(list)
+	local function rank(id: string): number
+		return table.find(FIRST, id) or #FIRST + 1
+	end
+	table.sort(list, function(a: string, b: string)
+		if rank(a) ~= rank(b) then
+			return rank(a) < rank(b)
+		end
+		return a < b
+	end)
 	return list
 end
 

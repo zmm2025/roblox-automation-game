@@ -21,8 +21,10 @@ local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
 
 local Breakthrough = {}
 
-local RUMBLE_SECONDS = 1.5
-local SPLIT_SECONDS = 0.9
+-- The first of the rumble is where the player already is.
+local SHUDDER_SECONDS = 0.6
+local RUMBLE_SECONDS = 1.2
+local SPLIT_SECONDS = 0.8
 local RIDE_SECONDS = 3
 local ARRIVE_SECONDS = 1.7
 local HANDOVER_SECONDS = 0.7
@@ -35,11 +37,23 @@ local COINS = 14
 local MIDDLE_X = WorldConfig.FLOOR_SIZE / 2
 local PLATFORM_Z = 122
 local PLATFORM_STUDS = 14
-local DOORS_Y = -9
-local DOOR_STUDS = 34
-local CAMERA = Vector3.new(MIDDLE_X + 15, 15, 163)
-local CAMERA_LOW = Vector3.new(MIDDLE_X - 10, 7, 152)
-local RIDE_FIELD_OF_VIEW = 84
+local DOORS_Y = -5
+-- How wide each door is, and how long.
+local DOOR_STUDS = 30
+local DOOR_LENGTH = 44
+-- Where the camera is and what it looks at, from the middle of the platform: before the ride, on the way down, and at
+-- the end of it.
+type Shot = { eye: Vector3, at: Vector3 }
+local HIGH: Shot = { eye = Vector3.new(9, 17, 21), at = Vector3.new(0, -3, 0) }
+local CLOSE: Shot = { eye = Vector3.new(7, 9, 15), at = Vector3.new(0, 1, 0) }
+local LOW: Shot = { eye = Vector3.new(-6, 4.5, 14), at = Vector3.new(1, 6, -8) }
+local RIDE_FIELD_OF_VIEW = 92
+-- The streaks of light that they fall past.
+local STREAKS = 26
+local STREAK_STUDS = 9
+local STREAK_SPEED = 85
+-- How far above and below the platform they go.
+local STREAK_REACH = 34
 -- Where the player ends up, in cells: in front of the Core, facing in.
 local LANDING = { x = 11.5, z = 20 }
 -- Behind them, and looking over their head.
@@ -69,9 +83,10 @@ type Set = {
 	folder: Folder,
 	platform: { { part: BasePart, offset: CFrame } },
 	doors: { BasePart },
-	light: BasePart,
+	-- The light of the layer below.
+	pool: BasePart,
 	glow: PointLight,
-	streaks: ParticleEmitter,
+	streaks: { { part: BasePart, x: number, z: number, start: number } },
 	shards: ParticleEmitter,
 }
 
@@ -118,32 +133,34 @@ local function buildSet(layer: number): Set
 	for _ = 1, 2 do
 		table.insert(
 			doors,
-			part(Vector3.new(DOOR_STUDS, 3, DOOR_STUDS * 2), Color3.fromHex("#4a2f7d"), Enum.Material.Slate)
+			part(Vector3.new(DOOR_STUDS, 3, DOOR_LENGTH), Color3.fromHex("#4a2f7d"), Enum.Material.Slate)
 		)
-		table.insert(doors, part(Vector3.new(1.4, 3.2, DOOR_STUDS * 2), glowColor, Enum.Material.Neon))
+		table.insert(doors, part(Vector3.new(1, 3.2, DOOR_LENGTH), glowColor, Enum.Material.Neon))
 	end
 
 	-- What floods up when they open.
-	local light = part(Vector3.new(70, 26, 26), glowColor, Enum.Material.Neon)
-	light.Shape = Enum.PartType.Cylinder
-	light.Transparency = 1
+	local pool = part(Vector3.new(1, 44, 44), glowColor, Enum.Material.Neon)
+	pool.Shape = Enum.PartType.Cylinder
 	local glow = Instance.new("PointLight")
 	glow.Color = glowColor
 	glow.Range = 60
 	glow.Brightness = 0
 	glow.Parent = platform[1].part
 
-	local streaks = particles(platform[1].part, accent)
-	streaks.Lifetime = NumberRange.new(0.5, 0.9)
-	streaks.Rate = 160
-	streaks.Speed = NumberRange.new(45, 80)
-	-- The platform's cylinder is on its side, so its right is up.
-	streaks.EmissionDirection = Enum.NormalId.Right
-	streaks.SpreadAngle = Vector2.new(8, 8)
-	streaks.Squash = NumberSequence.new(3)
-	streaks.Orientation = Enum.ParticleOrientation.VelocityParallel
-	streaks.Size = NumberSequence.new(0.5, 0)
-	streaks.Shape = Enum.ParticleEmitterShape.Cylinder
+	local streaks = {}
+	local random = Random.new(layer)
+	local colors = { glowColor, accent, Color3.new(1, 1, 1) }
+	for index = 1, STREAKS do
+		local made = part(Vector3.new(0.22, STREAK_STUDS, 0.22), colors[index % #colors + 1], Enum.Material.Neon)
+		made.Transparency = 1
+		local angle, reach = random:NextNumber(0, 2 * math.pi), random:NextNumber(PLATFORM_STUDS * 0.6, 24)
+		table.insert(streaks, {
+			part = made :: BasePart,
+			x = math.cos(angle) * reach,
+			z = math.sin(angle) * reach,
+			start = random:NextNumber(0, STREAK_REACH * 2),
+		})
+	end
 
 	local shards = particles(platform[1].part, glowColor)
 	shards.Lifetime = NumberRange.new(0.8, 1.6)
@@ -158,7 +175,7 @@ local function buildSet(layer: number): Set
 		folder = folder,
 		platform = platform,
 		doors = doors,
-		light = light,
+		pool = pool,
 		glow = glow,
 		streaks = streaks,
 		shards = shards,
@@ -179,6 +196,16 @@ local function placePlatform(set: Set, plot: CFrame, y: number)
 	local at = plot * CFrame.new(MIDDLE_X, y, PLATFORM_Z)
 	for _, piece in set.platform do
 		piece.part.CFrame = at * piece.offset
+	end
+end
+
+-- `level` is how bright they are, from 0 to 1.
+local function placeStreaks(set: Set, plot: CFrame, y: number, level: number)
+	local climbed = os.clock() * STREAK_SPEED
+	for _, streak in set.streaks do
+		local up = (streak.start + climbed) % (STREAK_REACH * 2) - STREAK_REACH
+		streak.part.CFrame = plot * CFrame.new(MIDDLE_X + streak.x, y + up, PLATFORM_Z + streak.z)
+		streak.part.Transparency = 1 - 0.75 * level
 	end
 end
 
@@ -222,7 +249,7 @@ end
 local function fade(plotIndex: number, layer: number, cash: number)
 	Store.setCinematic({ layer = layer, stage = "rumble" })
 	Cues.play("Rumble")
-	task.wait(RUMBLE_SECONDS)
+	task.wait(SHUDDER_SECONDS + RUMBLE_SECONDS)
 	Store.setCinematic({ layer = layer, stage = "ride" })
 	task.wait(FADE_SECONDS)
 	land(plotIndex, layer)
@@ -242,13 +269,13 @@ local function ride(plotIndex: number, layer: number, cash: number)
 	local floorAbove, floorBelow = -(layer - 2) * WorldConfig.FLOOR_HEIGHT, -(layer - 1) * WorldConfig.FLOOR_HEIGHT
 	local set = buildSet(layer)
 	local typeBefore, fieldBefore = camera.CameraType, camera.FieldOfView
-	camera.CameraType = Enum.CameraType.Scriptable
-
-	-- The camera goes by how far down the platform is.
-	local function view(y: number, low: number): CFrame
-		local from = CAMERA:Lerp(CAMERA_LOW, low) + Vector3.yAxis * y
-		local to = Vector3.new(MIDDLE_X, y + 3, PLATFORM_Z - 26 * low)
-		return CFrame.lookAt(plot * from, plot * to)
+	-- The camera moves with the platform.
+	local function view(shot: Shot, y: number): CFrame
+		local middle = Vector3.new(MIDDLE_X, y, PLATFORM_Z)
+		return CFrame.lookAt(plot * (middle + shot.eye), plot * (middle + shot.at))
+	end
+	local function between(from: Shot, to: Shot, t: number): Shot
+		return { eye = from.eye:Lerp(to.eye, t), at = from.at:Lerp(to.at, t) }
 	end
 	local function carry(y: number)
 		placePlatform(set, plot, y)
@@ -261,20 +288,32 @@ local function ride(plotIndex: number, layer: number, cash: number)
 				* CFrame.Angles(0, math.pi + 0.3, 0)
 		end
 	end
+	local function placePool(y: number, level: number)
+		set.pool.CFrame = plot * CFrame.new(MIDDLE_X, y, PLATFORM_Z) * CFrame.Angles(0, 0, math.pi / 2)
+		set.pool.Transparency = 1 - 0.8 * level
+	end
 
 	local function run()
-		-- The floor rumbles as the camera pulls out.
+		local top, bottom = floorAbove + 1, floorBelow + 1
+		local doorsY = floorAbove + DOORS_Y
+		placeDoors(set, plot, doorsY, 0)
+		placePlatform(set, plot, top)
+		placePool(doorsY - 6, 1)
+
+		-- The floor rumbles under them, then as seen from over the doors.
 		Store.setCinematic({ layer = layer, stage = "rumble" })
 		Cues.play("Rumble")
-		placeDoors(set, plot, floorAbove + DOORS_Y, 0)
-		placePlatform(set, plot, floorAbove - 20)
-		local from = camera.CFrame
-		local middle = plot * Vector3.new(MIDDLE_X, floorAbove + 4, 70)
+		over(SHUDDER_SECONDS, function(t)
+			Shake.setRumble(0.3 + 0.3 * t)
+		end)
+		camera.CameraType = Enum.CameraType.Scriptable
 		over(RUMBLE_SECONDS, function(t)
-			Shake.setRumble(0.35 + 0.45 * t)
-			local eye = from.Position:Lerp(view(floorAbove, 0).Position, smooth(t))
-			camera.CFrame = from:Lerp(CFrame.lookAt(eye, middle), smooth(t * 1.6)).Rotation + eye
-			set.glow.Brightness = 2 * t
+			Shake.setRumble(0.55 + 0.35 * t)
+			carry(top)
+			-- A crack of light.
+			placeDoors(set, plot, doorsY, 0.02 * t)
+			set.glow.Brightness = 3 * t
+			camera.CFrame = view(between(HIGH, CLOSE, 0.25 * smooth(t)), top)
 		end)
 
 		-- The doors split, and the light floods up.
@@ -283,51 +322,47 @@ local function ride(plotIndex: number, layer: number, cash: number)
 		Shake.setRumble(0)
 		Shake.add(1)
 		set.shards:Emit(70)
-		local turned = camera.CFrame
-		local doorsY = floorAbove + DOORS_Y
 		over(SPLIT_SECONDS, function(t)
-			carry(floorAbove + 1)
-			placeDoors(set, plot, doorsY, smooth(t))
-			set.light.CFrame = plot * CFrame.new(MIDDLE_X, doorsY - 34, PLATFORM_Z) * CFrame.Angles(0, 0, math.pi / 2)
-			set.light.Transparency = 1 - 0.45 * smooth(t)
-			camera.CFrame = turned:Lerp(view(floorAbove + 1, 0), smooth(t))
+			carry(top)
+			placeDoors(set, plot, doorsY, 0.02 + 0.98 * smooth(t))
+			placeStreaks(set, plot, top, t)
+			camera.CFrame = view(between(HIGH, CLOSE, 0.25 + 0.75 * smooth(t)), top)
+			camera.FieldOfView = fieldBefore + (RIDE_FIELD_OF_VIEW - fieldBefore) * 0.5 * smooth(t)
 		end)
 
 		-- Down.
 		Cues.play("Ride")
-		set.streaks.Enabled = true
 		over(RIDE_SECONDS, function(t)
 			local way = smooth(t)
-			local y = floorAbove + 1 + (floorBelow - floorAbove) * way
+			local y = top + (bottom - top) * way
 			carry(y)
-			camera.CFrame = view(y, way)
-			camera.FieldOfView = fieldBefore + (RIDE_FIELD_OF_VIEW - fieldBefore) * math.sin(math.pi * t)
-			Shake.setRumble(0.35 * math.sin(math.pi * t))
-			set.light.Transparency = 0.55 + 0.45 * way
+			placeStreaks(set, plot, y, math.min(1, 4 * (1 - t)))
+			placePool(math.min(doorsY - 6, y - 24), 1 - way)
+			camera.CFrame = view(between(CLOSE, LOW, smooth(2 * t - 0.9)), y)
+			local wide = if t < 0.5 then 0.5 + t else 2 * (1 - t)
+			camera.FieldOfView = fieldBefore + (RIDE_FIELD_OF_VIEW - fieldBefore) * wide
+			Shake.setRumble(0.4 * math.sin(math.pi * t))
 		end)
 
 		-- There.
 		Shake.setRumble(0)
 		Shake.add(0.7)
-		set.streaks.Enabled = false
 		set.shards:Emit(90)
 		camera.FieldOfView = fieldBefore
 		Store.setCinematic({ layer = layer, stage = "arrive" })
 		celebrate(cash)
 		over(ARRIVE_SECONDS, function(t)
-			local y = floorBelow + 1
-			carry(y)
-			camera.CFrame = view(y, 1) * CFrame.new(0, 0, -5 * smooth(t))
+			carry(bottom)
+			camera.CFrame = view(LOW, bottom) * CFrame.new(0, 0, 3 * smooth(t))
 		end)
 
 		-- Over to the player, seen from behind.
 		local standing = land(plotIndex, layer)
-		local last = camera.CFrame
 		local behind = standing * CFrame.new(BEHIND)
-		local goal = CFrame.lookAt(behind.Position, standing.Position + Vector3.yAxis * 2)
-		over(HANDOVER_SECONDS, function(t)
-			camera.CFrame = last:Lerp(goal, smooth(t))
-		end)
+		camera.CFrame = CFrame.lookAt(behind.Position, standing.Position + Vector3.yAxis * 2)
+		camera.CameraType = Enum.CameraType.Custom
+		-- The title stays up a little longer.
+		task.wait(HANDOVER_SECONDS)
 	end
 
 	-- Whatever goes wrong, they get their character and their camera back.

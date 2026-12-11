@@ -58,7 +58,7 @@ local Steps = {}
 -- The layer that all of this is for.
 Steps.LAYER = 1
 -- More drills than this are up to them.
-local ENOUGH_DRILLS = 5
+local ENOUGH_DRILLS = 8
 -- The quests that unlock things.
 local FIRST_DRILL, FIRST_FORGE, FIRST_OFFER = 2, 3, 4
 

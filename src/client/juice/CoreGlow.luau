@@ -111,8 +111,8 @@ local function frame(dt: number)
 		light.Brightness = 0
 		return
 	end
-	column.Transparency = 1 - 0.28 * heat
-	light.Brightness = 3 * heat
+	column.Transparency = 1 - 0.2 * heat
+	light.Brightness = 1.8 * heat
 	if not GuiService.ReducedMotionEnabled then
 		local width = COLUMN_WIDTH * (0.85 + 0.3 * heat)
 		column.Size = Vector3.new(COLUMN_STUDS, width, width)

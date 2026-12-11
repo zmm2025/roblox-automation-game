@@ -21,15 +21,17 @@ local Theme = require("../Theme")
 local Vide = require(ReplicatedStorage.Packages.Vide)
 local Viewport = require("../Viewport")
 
-local REGULAR = { height = 58, text = 30, top = 76, shift = 0, buildTop = 22 }
+local REGULAR = { height = 58, text = 30, top = 76, shift = 0, buildTop = 22, buildShift = 0 }
 -- Below what is in the corners, which nearly meet.
-local COMPACT = { height = 34, text = 18, top = 80, shift = -34, buildTop = 34 }
+local COMPACT = { height = 34, text = 18, top = 80, shift = -34, buildTop = 34, buildShift = 40 }
 
 local ARROW = 64
 local BOB = 12
 local BOB_SECONDS = 0.45
 -- How far from the edges of the screen it stays, for something out of view.
 local EDGE = 90
+-- And from the sides while building by touch, which has buttons there.
+local BUTTONS_EDGE = 250
 
 local KEY = "{key}"
 
@@ -106,8 +108,9 @@ local function Banner(layout: typeof(REGULAR)): any
 		Name = "Banner",
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = function()
-			local top = if Store.buildActive() then layout.buildTop else layout.top
-			return UDim2.new(0.5, layout.shift, 0, top)
+			local isBuilding = Store.buildActive()
+			local shift = if isBuilding then layout.buildShift else layout.shift
+			return UDim2.new(0.5, shift, 0, if isBuilding then layout.buildTop else layout.top)
 		end,
 		AutomaticSize = Enum.AutomaticSize.X,
 		Size = UDim2.fromOffset(0, layout.height),
@@ -231,7 +234,8 @@ local function Finger(): any
 		end
 		way = if way.Magnitude > 0.001 then way.Unit else Vector2.new(0, 1)
 		local middle = size / 2
-		local room = middle - Vector2.one * EDGE * Viewport.scale()
+		local isCrowded = Vide.untrack(Store.buildActive) and Vide.untrack(Store.inputMode) == "touch"
+		local room = middle - Vector2.new(if isCrowded then BUTTONS_EDGE else EDGE, EDGE) * Viewport.scale()
 		local reach = math.min(room.X / math.max(math.abs(way.X), 1e-3), room.Y / math.max(math.abs(way.Y), 1e-3))
 		local at = middle + way * reach
 		aim(at.X, at.Y, math.deg(math.atan2(way.Y, way.X)) - 90, beat)
