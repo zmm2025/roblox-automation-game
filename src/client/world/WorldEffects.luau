@@ -9,6 +9,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local LayerPalettes = require(ReplicatedStorage.Shared.LayerPalettes)
+local Visuals = require(ReplicatedStorage.Shared.content.Visuals)
 
 local WorldEffects = {}
 
@@ -17,6 +18,8 @@ local PULSE_SECONDS = 1.6
 -- How much of a pulse there is between two heights, so it reads as energy running up.
 local PULSE_STUDS = 60
 local PULSE_STEP = 1 / 20
+-- What a pulse brightens towards. Full white would bloom too much.
+local BRIGHT = Color3.new():Lerp(Color3.new(1, 1, 1), Visuals.glowBrightness)
 
 local function startPulses()
 	-- The colour each part was built with.
@@ -45,7 +48,7 @@ local function startPulses()
 		for part, color in colors do
 			local wave = math.sin((clock - part.Position.Y / PULSE_STUDS) * 2 * math.pi)
 			if wave >= 0 then
-				part.Color = color:Lerp(Color3.new(1, 1, 1), wave * 0.75)
+				part.Color = color:Lerp(BRIGHT, wave * 0.6)
 			else
 				part.Color = color:Lerp(Color3.new(), -wave * 0.3)
 			end

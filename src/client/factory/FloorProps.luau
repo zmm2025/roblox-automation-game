@@ -28,6 +28,8 @@ export type FloorProps = {
 local PULSE_SECONDS = 2.2
 local PULSE_DEPTH = 0.3
 local WHITE = Color3.new(1, 1, 1)
+-- What the Core flashes to when it sells something, no brighter than other glowing parts.
+local FLASH = Color3.new():Lerp(WHITE, Visuals.glowBrightness)
 
 local FloorProps = {}
 
@@ -108,7 +110,7 @@ function FloorProps.pulse(self: FloorProps, now: number, dt: number)
 	if self.flash > 0 then
 		self.flash = math.max(self.flash - dt * 5, 0)
 		if self.core then
-			self.core.Color = self.coreColor:Lerp(WHITE, self.flash)
+			self.core.Color = self.coreColor:Lerp(FLASH, self.flash)
 		end
 	end
 end
