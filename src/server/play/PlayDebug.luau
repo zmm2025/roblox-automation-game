@@ -6,6 +6,7 @@
 --   /sparks 50        gives Sparks
 --   /quest            finishes the current quest
 --   /layer 2          finishes quests until that layer opens
+--   /away 60          leaves and comes back, as if that many minutes had passed
 --   /factory starter  asks for a factory from DebugLayouts, which has to be unlocked and paid for as usual
 --
 -- A Studio test can invoke ServerStorage.PlayDebug with one of these names, a player, and what follows it. It also has
@@ -53,6 +54,13 @@ local commands: { [string]: (player: Player, ...any) -> any } = {
 		end
 		return true
 	end,
+	away = function(player, minutes)
+		PlayerData.release(player)
+		PlayerData.skipTime(whole(minutes, 60) * 60)
+		PlotService.assign(player)
+		task.spawn(PlayerData.load, player)
+		return true
+	end,
 	factory = function(player, name)
 		SimDebug.build(player, name or "starter")
 		return true
@@ -73,7 +81,7 @@ local commands: { [string]: (player: Player, ...any) -> any } = {
 }
 
 -- The ones that make sense in the chat.
-local CHAT = { "cash", "sparks", "quest", "layer", "factory" }
+local CHAT = { "cash", "sparks", "quest", "layer", "away", "factory" }
 
 function PlayDebug.init() end
 

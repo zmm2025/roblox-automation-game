@@ -1,7 +1,6 @@
 --!strict
 -- Takes players through the Core Quests and the Codex, and gives them what those unlock.
 
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -34,15 +33,6 @@ local ProgressService = {}
 ProgressService.variantForced = (Signal.new() :: any) :: Event<Player, string>
 
 local news: { [Player]: News } = {}
-
--- Opens the floors a player has reached.
-local function openFloors(player: Player)
-	local data = PlayerData.get(player)
-	local plotIndex = PlotService.getPlot(player)
-	if data and plotIndex and data.progress.deepest > PlotService.getUnlocked(plotIndex) then
-		SimService.unlockFloor(plotIndex, data.progress.deepest)
-	end
-end
 
 -- Adds items to a player's Codex.
 function ProgressService.discover(player: Player, counts: Types.Counts)
@@ -84,7 +74,11 @@ local function countSales(player: Player, counts: Types.Counts)
 		elseif event.kind == "Breakthrough" then
 			EconomyService.giveCash(player, event.cash)
 			Net.Reward.fire(player, { kind = "Breakthrough", layer = event.layer, cash = event.cash })
-			openFloors(player)
+			local plotIndex = PlotService.getPlot(player)
+			if plotIndex then
+				SimService.unlockFloor(plotIndex, data.progress.deepest)
+			end
+			PlayerData.save(player)
 		end
 	end
 end
@@ -198,14 +192,8 @@ function ProgressService.init()
 			unlocks = true,
 			claiming = TokenBucket.new(SyncConfig.CLAIM_LIMIT, os.clock()),
 		}
-		openFloors(player)
 	end)
-	PlotService.ownerChanged:Connect(function(_, player)
-		if player then
-			openFloors(player)
-		end
-	end)
-	Players.PlayerRemoving:Connect(function(player)
+	PlayerData.released:Connect(function(player)
 		news[player] = nil
 	end)
 end

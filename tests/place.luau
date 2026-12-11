@@ -2,6 +2,8 @@
 -- Runs the game's server and clients under Lune, joined by a pretend network, so tests can check that they keep in
 -- step. Only what the simulation's scripts use of Roblox is here: there's no 3D world.
 --
+-- Time in it only passes in session:run, for the game's own waits too.
+--
 --	local session = place.start({ latency = 0.1 })
 --	local player = session:join()
 --	session:run(5)
@@ -12,6 +14,8 @@ local luau = require("@lune/luau")
 local task = require("@lune/task")
 
 local FRAME_SECONDS = 1 / 60
+-- What os.time says when a session's clock is at 0.
+local EPOCH = 1_800_000_000
 
 local place = {}
 
@@ -38,9 +42,17 @@ function Signal.Connect(self: Signal, handler: (...any) -> ())
 	}
 end
 
+-- Runs something until it's done or it waits.
+local function resume(thread: thread, ...: any)
+	local ok, problem = coroutine.resume(thread, ...)
+	if not ok then
+		error(debug.traceback(thread, problem), 0)
+	end
+end
+
 function Signal.Fire(self: Signal, ...: any)
 	for _, handler in table.clone(self.handlers) do
-		handler(...)
+		resume(coroutine.create(handler), ...)
 	end
 end
 
@@ -53,6 +65,7 @@ local FOLDERS: { [string]: { [string]: string } } = {
 		Packages = "Packages",
 	},
 	ServerScriptService = { Server = "src/server" },
+	ServerStorage = { ServerPackages = "ServerPackages" },
 }
 
 -- Every file and folder that can be required: true for a file. Found up front, because looking for one can yield, which
@@ -71,7 +84,7 @@ local function scan(folder: string)
 	end
 end
 
-for _, folder in { "src", "Packages", "build/net" } do
+for _, folder in { "src", "Packages", "ServerPackages", "build/net" } do
 	scan(folder)
 end
 
@@ -101,7 +114,7 @@ local function newNode(path: string, parent: any?): any
 end
 
 local function fileOf(path: string): string
-	for _, ending in { "", ".luau", ".lua", "/init.luau" } do
+	for _, ending in { "", ".luau", ".lua", "/init.luau", "/ProfileStore.luau" } do
 		if paths[path .. ending] then
 			return path .. ending
 		end
@@ -163,8 +176,48 @@ local function loader(globals: { [string]: any }, stubs: { [string]: any }?): (p
 	return load
 end
 
+-- The task library, for a game whose time is `now`. `sleep` resumes a thread at a time.
+local function taskFor(now: () -> number, sleep: (thread: thread, at: number) -> ()): any
+	local function threadOf(target: any): thread
+		return if type(target) == "thread" then target else coroutine.create(target)
+	end
+	local virtual = {}
+	function virtual.spawn(target: any, ...: any): thread
+		local thread = threadOf(target)
+		resume(thread, ...)
+		return thread
+	end
+	function virtual.wait(seconds: number?): number
+		local start = now()
+		sleep(coroutine.running(), start + (seconds or 0))
+		coroutine.yield()
+		return now() - start
+	end
+	function virtual.delay(seconds: number, target: any, ...: any): thread
+		local arguments = table.pack(...)
+		local thread = threadOf(target)
+		local starter = coroutine.create(function()
+			if coroutine.status(thread) == "suspended" then
+				resume(thread, table.unpack(arguments, 1, arguments.n))
+			end
+		end)
+		sleep(starter, now() + seconds)
+		return thread
+	end
+	function virtual.defer(target: any, ...: any): thread
+		return virtual.delay(0, target, ...)
+	end
+	virtual.cancel = task.cancel
+	return virtual
+end
+
 -- The globals for one side of the game. `services` are the ones it uses, and what is in them.
-local function globalsFor(services: { [string]: any }, workspace: any, now: () -> number): { [string]: any }
+local function globalsFor(
+	services: { [string]: any },
+	workspace: any,
+	now: () -> number,
+	virtualTask: any?
+): { [string]: any }
 	for service, folders in FOLDERS do
 		local found = services[service] or {}
 		services[service] = found
@@ -183,8 +236,13 @@ local function globalsFor(services: { [string]: any }, workspace: any, now: () -
 			end,
 		},
 		workspace = workspace,
-		os = setmetatable({ clock = now }, { __index = os :: any }),
-		task = task,
+		os = setmetatable({
+			clock = now,
+			time = function()
+				return EPOCH + now() // 1
+			end,
+		}, { __index = os :: any }),
+		task = virtualTask or task,
 		_G = {},
 		warn = function(...)
 			print("warning:", ...)
@@ -206,6 +264,25 @@ export type Options = {
 	play: boolean?,
 	-- Everyone is friends with everyone.
 	friends: boolean?,
+	-- The time to start at, in seconds.
+	now: number?,
+	-- What the saves in memory are kept in, for servers that share them. See MemorySaves.
+	disk: any?,
+	-- Keeps saves in these data stores instead, with ProfileStore. See tests/cloud.
+	cloud: any?,
+	-- Leaves out the server's warnings.
+	quiet: boolean?,
+}
+
+-- The services to run, in the same order as Main.server.
+local SERVICES = {
+	"FactoryService",
+	"EconomyService",
+	"OfflineService",
+	"ProgressService",
+	"MiningService",
+	"LuckService",
+	"PlayerData",
 }
 
 type Message = { at: number, deliver: () -> () }
@@ -222,6 +299,9 @@ export type Player = {
 	Parent: any,
 	SetAttribute: any,
 	IsFriendsWithAsync: any,
+	Kick: any,
+	-- What they were told when they were made to leave.
+	kicked: string?,
 	heartbeat: any,
 	reliableFrom: number,
 	reliableTo: number,
@@ -235,6 +315,11 @@ export type Session = typeof(setmetatable(
 		now: number,
 		options: Options,
 		messages: { Message },
+		-- Threads that are waiting.
+		sleepers: { { at: number, thread: thread } },
+		task: any,
+		-- What to call when the server shuts down.
+		closers: { () -> () },
 		players: { Player },
 		-- Requires a script on the server.
 		server: (path: string) -> any,
@@ -264,9 +349,12 @@ end
 function place.start(options: Options?): Session
 	local seed = 7
 	local session: Session = setmetatable({
-		now = 0,
+		now = (options and options.now) or 0,
 		options = options or {} :: Options,
 		messages = {},
+		sleepers = {},
+		task = nil :: any,
+		closers = {},
 		players = {},
 		server = nil :: any,
 		plots = nil :: any,
@@ -344,7 +432,7 @@ function place.start(options: Options?): Session
 			end
 			return nil
 		end,
-		unlockFloor = function(index: number, floor: number)
+		unlockFloor = function(index: number, floor: number, _quiet: boolean?)
 			for opened = (unlocked[index] or 1) + 1, floor do
 				unlocked[index] = opened
 				plotService.floorUnlocked:Fire(index, opened)
@@ -355,16 +443,38 @@ function place.start(options: Options?): Session
 			unlocked[index] = nil :: any
 			plotService.ownerChanged:Fire(index, player)
 		end,
+		assign = function(player: Player)
+			if plotService.getPlot(player) == nil then
+				local index = 1
+				while owners[index] do
+					index += 1
+				end
+				plotService.setOwner(index, player)
+			end
+		end,
+		release = function(player: Player)
+			local index = plotService.getPlot(player)
+			if index then
+				plotService.setOwner(index, nil)
+			end
+		end,
 	}
 	session.plots = plotService
 
 	local function now(): number
 		return session.now
 	end
-	local globals = globalsFor({
+	session.task = taskFor(now, function(thread, at)
+		table.insert(session.sleepers, { at = at, thread = thread })
+	end)
+	local cloud = session.options.cloud
+	local services = {
 		Players = players,
 		RunService = {
 			Heartbeat = session.heartbeat,
+			IsStudio = function()
+				return cloud == nil
+			end,
 			IsRunning = function()
 				return true
 			end,
@@ -377,36 +487,67 @@ function place.start(options: Options?): Session
 			BLINK_UNRELIABLE_REMOTE = remote(false),
 		},
 		ServerScriptService = { Net = { Path = "build/net/Server.luau" } },
-	}, {
-		GetServerTimeNow = now,
-	}, now)
-	session.server = loader(globals, { ["src/server/world/PlotService.luau"] = plotService })
+	} :: { [string]: any }
+	local stubs: { [string]: any } = { ["src/server/world/PlotService.luau"] = plotService }
+	if cloud then
+		for name, service in cloud:services(session) do
+			services[name] = service
+		end
+	else
+		stubs["src/server/save/Saves.luau"] = {
+			choose = function()
+				return session.server("src/server/save/MemorySaves").new({ disk = session.options.disk })
+			end,
+		}
+	end
+	local globals = globalsFor(services, { GetServerTimeNow = now }, now, session.task)
+	globals.print = function() end
+	if session.options.quiet then
+		globals.warn = globals.print
+	end
+	globals.game.GameId = if cloud then 1 else 0
+	globals.game.PlaceId = 1
+	globals.game.JobId = tostring(session)
+	globals.game.BindToClose = function(_, closer)
+		table.insert(session.closers, closer)
+	end
+	-- For ProfileStore's DataStoreOptions.
+	globals.Instance = {
+		new = function()
+			return { SetExperimentalFeatures = function() end }
+		end,
+	}
+	session.server = loader(globals, stubs)
 
-	local simService = session.server("src/server/sim/SimService")
-	local services = { simService }
+	local scripts = { session.server("src/server/sim/SimService") }
 	if session.options.play then
-		for _, name in { "EconomyService", "ProgressService", "MiningService", "LuckService", "PlayerData" } do
-			table.insert(services, session.server(`src/server/play/{name}`))
+		for _, name in SERVICES do
+			table.insert(scripts, session.server(`src/server/play/{name}`))
 		end
 	end
-	for _, service in services do
+	for _, service in scripts do
 		service.init()
 	end
-	for _, service in services do
+	for _, service in scripts do
 		service.start()
 	end
 	return session
 end
 
--- Adds a player, who gets the first free plot, and starts their client.
-function Session.join(self: Session): Player
-	local id = 0
-	for _, other in self.players do
-		id = math.max(id, other.UserId)
+-- Adds a player, who gets the first free plot, and starts their client. They come back if it's with the UserId of one who
+-- left.
+function Session.join(self: Session, userId: number?): Player
+	local id = userId or 0
+	if userId == nil then
+		for _, other in self.players do
+			id = math.max(id, other.UserId)
+		end
+		id += 1
 	end
-	local player: Player = {
-		UserId = id + 1,
-		Name = `Player{id + 1}`,
+	local player: Player
+	player = {
+		UserId = id,
+		Name = `Player{id}`,
 		client = nil :: any,
 		camera = { X = 0, Y = 0, Z = 0 },
 		Character = nil,
@@ -415,6 +556,13 @@ function Session.join(self: Session): Player
 		IsFriendsWithAsync = function()
 			return self.options.friends == true
 		end,
+		Kick = function(_, message: string)
+			player.kicked = message
+			self.task.defer(function()
+				self:leave(player)
+			end)
+		end,
+		kicked = nil,
 		heartbeat = newSignal(),
 		reliableFrom = 0,
 		reliableTo = 0,
@@ -465,7 +613,7 @@ function Session.join(self: Session): Player
 				return { Position = player.camera }
 			end,
 		}),
-	}, now)
+	}, now, self.task)
 	player.client = loader(globals)
 
 	local simClient = player.client("src/client/sim/SimClient")
@@ -477,21 +625,48 @@ function Session.join(self: Session): Player
 
 	table.insert(self.players, player)
 	self.playersService.PlayerAdded:Fire(player)
-	local index = 1
-	while self.server("src/server/sim/SimService").world().plots[index] do
-		index += 1
-	end
-	self.plots.setOwner(index, player)
+	self.plots.assign(player)
 	return player
 end
 
--- Takes a player out of the game.
+-- Takes a player out of the game, if they're in it.
 function Session.leave(self: Session, player: Player)
+	local at = table.find(self.players, player)
+	if at == nil then
+		return
+	end
+	table.remove(self.players, at)
 	self.playersService.PlayerRemoving:Fire(player)
-	local index = self.plots.getPlot(player)
-	self.plots.setOwner(index, nil)
-	table.remove(self.players, table.find(self.players, player) :: number)
+	-- The services that do this may not be running.
+	self.plots.release(player)
+	player.Parent = nil
 	self.toClient[player] = nil
+end
+
+-- Shuts the server down, taking up to this many seconds.
+function Session.close(self: Session, seconds: number)
+	for _, closer in self.closers do
+		self.task.spawn(closer)
+	end
+	for _, player in table.clone(self.players) do
+		self:leave(player)
+	end
+	self:run(seconds)
+end
+
+local function wake(self: Session)
+	local due = {}
+	for i = #self.sleepers, 1, -1 do
+		if self.sleepers[i].at <= self.now then
+			table.insert(due, 1, table.remove(self.sleepers, i) :: any)
+		end
+	end
+	for _, sleeper in due do
+		-- It may have been cancelled.
+		if coroutine.status(sleeper.thread) == "suspended" then
+			resume(sleeper.thread)
+		end
+	end
 end
 
 -- Runs the game for some seconds. `everyFrame` is called after each frame.
@@ -511,6 +686,7 @@ function Session.run(self: Session, seconds: number, everyFrame: (() -> ())?)
 		for _, message in due do
 			message.deliver()
 		end
+		wake(self)
 		self.heartbeat:Fire(FRAME_SECONDS)
 		for _, player in self.players do
 			player.heartbeat:Fire(FRAME_SECONDS)

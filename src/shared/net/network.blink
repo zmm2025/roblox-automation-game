@@ -214,6 +214,29 @@ event UpgradeResult {
 	Data: struct { id: string(..32), ok: boolean, reason: string(..32) }
 }
 
+-- What the Offline Vault holds when the player arrives, and how long it took. `permille` and `capHours` are its level's.
+event OfflineVault {
+	From: Server,
+	Type: Reliable,
+	Call: SingleAsync,
+	Data: struct { cash: f64, seconds: f64, permille: u16, capHours: u16 }
+}
+
+-- Collects what the Offline Vault holds.
+event ClaimVault {
+	From: Client,
+	Type: Reliable,
+	Call: SingleAsync
+}
+
+-- Some of the player's buildings no longer fit, so they were paid back when they arrived.
+event FactoryRefund {
+	From: Server,
+	Type: Reliable,
+	Call: SingleAsync,
+	Data: struct { count: u16, cash: f64 }
+}
+
 -- The player's pickaxe reached a node on their own plot: one of Content.floors[floor].nodes.
 event MineHit {
 	From: Client,

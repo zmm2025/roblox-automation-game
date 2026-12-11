@@ -63,6 +63,8 @@ local SimService = {}
 
 -- Fires with (plotIndex, stats) for every plot, every tick.
 SimService.statsDrained = (Signal.new() :: any) :: Event<number, Types.Stats>
+-- Fires with (plotIndex, owner) when a plot can be built on.
+SimService.plotAdded = (Signal.new() :: any) :: Event<number, Player>
 
 local world = Sim.new(Content)
 local wire = Wire.new(Content)
@@ -168,13 +170,12 @@ local function addPlot(plotIndex: number, owner: Player)
 		SimService.issue(plotIndex, { kind = "UnlockFloor", floor = math.min(floors, #Content.floors) })
 	end
 	Net.PlotState.fireList(allViewers(), stateOf(plotIndex, false))
+	SimService.plotAdded:Fire(plotIndex, owner)
 end
 
 local function removePlot(plot: Plot)
 	plots[plot.index] = nil
 	world:removePlot(plot.index)
-	-- They only leave by leaving the game, and nothing can be sent to them any more.
-	viewers[plot.owner] = nil
 	Net.PlotState.fireList(allViewers(), stateOf(plot.index, false))
 end
 
@@ -428,9 +429,45 @@ function SimService.unlockFloor(plotIndex: number, floor: number)
 	PlotService.unlockFloor(plotIndex, floor)
 end
 
--- What is built on a plot, as the LoadLayout command takes it.
+-- Places buildings on a plot on the next tick, in order, without checking whether the plot's owner may. Returns the
+-- ones that don't fit.
+function SimService.place(plotIndex: number, buildings: { Types.LayoutBuilding }): { Types.LayoutBuilding }
+	local plot = plots[plotIndex]
+	local left: { Types.LayoutBuilding } = {}
+	for _, building in buildings do
+		local command = table.clone(building) :: any
+		command.kind = "Place"
+		local wired = wire:pack(command)
+		local same = if wired then wire:unpack(wired) else nil
+		if plot and wired and same and draftOf(plot):try(same) then
+			queue(plot, same, wired)
+		else
+			table.insert(left, building)
+		end
+	end
+	return left
+end
+
+function SimService.hasPlot(plotIndex: number): boolean
+	return plots[plotIndex] ~= nil
+end
+
+-- What is built on a plot, as the LoadLayout command takes it. What is about to be built has been paid for already, so
+-- that counts too.
 function SimService.layout(plotIndex: number): { Types.LayoutBuilding }
-	return world:layout(plotIndex)
+	local plot = plots[plotIndex]
+	if plot == nil or #plot.commands == 0 then
+		return world:layout(plotIndex)
+	end
+	-- A copy of the plot, one tick ahead.
+	local ahead = Sim.new(Content)
+	ahead:addPlot(plotIndex, 0)
+	ahead:restore(plotIndex, world:snapshot(plotIndex))
+	for _, command in plot.commands do
+		ahead:apply(plotIndex, command)
+	end
+	ahead:stepPlot(plotIndex)
+	return ahead:layout(plotIndex)
 end
 
 -- The simulation, to look at but not to change.

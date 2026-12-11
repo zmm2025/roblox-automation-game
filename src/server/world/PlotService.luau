@@ -161,7 +161,8 @@ local function freePlot(): Plot?
 	return nil
 end
 
-local function assign(player: Player)
+-- Gives a player a plot, if they have none.
+function PlotService.assign(player: Player)
 	if plotOf(player) then
 		return
 	end
@@ -181,7 +182,8 @@ local function assign(player: Player)
 	PlotService.ownerChanged:Fire(plot.index, player)
 end
 
-local function release(player: Player)
+-- Takes back a player's plot. Players don't lose it by leaving: FactoryService calls this once it's saved.
+function PlotService.release(player: Player)
 	local plot = plotOf(player)
 	if not plot then
 		return
@@ -209,9 +211,9 @@ function PlotService.getUnlocked(plotIndex: number): number
 	return plots[plotIndex].unlocked
 end
 
--- Opens a floor, along with any still sealed above it.
-function PlotService.unlockFloor(plotIndex: number, floor: number)
-	openTo(plots[plotIndex], floor, false)
+-- Opens a floor, along with any still sealed above it. `quiet` leaves out the explosion.
+function PlotService.unlockFloor(plotIndex: number, floor: number, quiet: boolean?)
+	openTo(plots[plotIndex], floor, quiet == true)
 end
 
 -- Puts a player's character back on their own floor 1.
@@ -242,10 +244,9 @@ function PlotService.start(plotModels: Instance)
 		end
 	end
 
-	Players.PlayerAdded:Connect(assign)
-	Players.PlayerRemoving:Connect(release)
+	Players.PlayerAdded:Connect(PlotService.assign)
 	for _, player in Players:GetPlayers() do
-		assign(player)
+		PlotService.assign(player)
 	end
 end
 

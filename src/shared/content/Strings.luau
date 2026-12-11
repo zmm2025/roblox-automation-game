@@ -540,6 +540,21 @@ return {
 		body = "Your factory earned {cash} while you were away for {time}.",
 		claim = "Claim",
 		upgradeHint = "Upgrade your Vault to store even more offline cash.",
+		-- How long the Vault took to fill, and the most it can hold: "3h 20m / 8h".
+		stored = "{time} / {cap}",
+		full = "Vault full!",
+	},
+
+	save = {
+		loading = "Loading your factory...",
+		-- Shown as the player has to leave.
+		loadFailed = "We couldn't load your save, so nothing was changed. Please rejoin.",
+		tooNew = "Your save is from a newer version of the game. Please rejoin.",
+		ended = "Your game was saved. Please rejoin to keep playing.",
+		refunded = {
+			one = "1 machine didn't fit. You got {cash} back!",
+			many = "{count} machines didn't fit. You got {cash} back!",
+		},
 	},
 
 	codex = {
@@ -607,11 +622,13 @@ return {
 
 	numbers = {
 		suffixes = { "K", "M", "B", "T", "Qa", "Qi" },
+		-- A length of time.
+		hours = "{count}h",
+		minutes = "{count}m",
 	},
 
 	errors = {
 		generic = "Something went wrong. Please try again.",
-		dataLoadFailed = "Could not load your save. Please rejoin.",
 		tooFast = "Whoa, slow down a second.",
 	},
 }

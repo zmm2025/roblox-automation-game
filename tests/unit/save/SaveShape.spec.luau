@@ -1,0 +1,112 @@
+--!strict
+
+local harness = require("../../harness")
+local place = require("../../place")
+local serde = require("@lune/serde")
+
+local describe, it, expect = harness.describe, harness.it, harness.expect
+
+local SaveShape = place.load("src/server/save/SaveShape")
+
+type Table = { [string]: any }
+
+-- As it would be after a trip to a data store.
+local function trip(value: any): any
+	return serde.decode("json", serde.encode("json", value))
+end
+
+describe("SaveShape", function()
+	it("starts a new player off", function()
+		local data, reason = SaveShape.read({})
+		expect(reason).toBe(nil)
+		expect(data).toEqual(SaveShape.blank())
+		expect(data.version).toBe(SaveShape.VERSION)
+	end)
+
+	it("reads what it wrote", function()
+		local data = SaveShape.blank()
+		data.wallet.cash = 1_234_567_890_123
+		data.wallet.carry = 999
+		data.progress.deepest = 3
+		data.progress.layers[2] = { quest = 4, sold = 12 }
+		data.progress.layers[3] = { quest = 1, sold = 7, part = 2 }
+		data.codex.sunstone_ore = { none = true, shiny = false }
+		data.factory = { { { "belt", 1, 2, 3, 1 } } }
+		data.settings.music = 0.5
+		data.vault = { cash = 10, seconds = 100 }
+		expect((SaveShape.read(trip(data)))).toEqual(data)
+	end)
+
+	it("fills in what is new, at every depth", function()
+		local saved: Table = { version = 1, wallet = { cash = 55 }, progress = { deepest = 2, layers = { {}, {} } } }
+		local data = SaveShape.read(saved)
+		expect(data.wallet.cash).toBe(55)
+		expect(data.wallet.sparks).toBe(0)
+		expect(data.progress.deepest).toBe(2)
+		expect(data.progress.buildings).toEqual({})
+		-- A list isn't filled in.
+		expect(data.progress.layers).toEqual({ {}, {} })
+		expect(data.vault).toEqual({ cash = 0, seconds = 0 })
+	end)
+
+	it("doesn't change what it reads", function()
+		local saved: Table = { version = 1, wallet = { cash = 55 } }
+		local data = SaveShape.read(saved)
+		data.wallet.cash = 1
+		expect(saved).toEqual({ version = 1, wallet = { cash = 55 } })
+	end)
+
+	it("runs each migration that a save has missed, in order", function()
+		local migrations = {
+			function(data: any)
+				data.wallet.cash = data.money
+				data.money = nil
+			end,
+			function(data: any)
+				data.wallet.cash *= 2
+			end,
+		}
+		local old = { version = 1, money = 10, wallet = {} }
+		local data = SaveShape.read(old, 3, migrations)
+		expect(data.version).toBe(3)
+		expect(data.wallet.cash).toBe(20)
+		expect(data.money).toBe(nil)
+		expect(old).toEqual({ version = 1, money = 10, wallet = {} })
+		expect(SaveShape.read({ version = 2, wallet = { cash = 4 } }, 3, migrations).wallet.cash).toBe(8)
+		expect(SaveShape.read({ version = 3, wallet = { cash = 4 } }, 3, migrations).wallet.cash).toBe(4)
+	end)
+
+	it("has a migration for every version there has been", function()
+		local data, reason = SaveShape.read({ version = 1 })
+		expect(reason).toBe(nil)
+		expect(data.version).toBe(SaveShape.VERSION)
+	end)
+
+	it("refuses what it can't understand", function()
+		local function reasonFor(saved: any): string?
+			local data, reason = SaveShape.read(saved)
+			expect(data).toBe(nil)
+			return reason
+		end
+		expect(reasonFor({ version = SaveShape.VERSION + 1 })).toBe("TooNew")
+		expect(reasonFor({ wallet = {} })).toBe("Broken")
+		expect(reasonFor({ version = "1" })).toBe("Broken")
+		expect(reasonFor({ version = 0 })).toBe("Broken")
+		expect(reasonFor({ version = 1, wallet = 5 })).toBe("Broken")
+		local data, reason = SaveShape.read({ version = 1 }, 2, {
+			function()
+				error("no")
+			end,
+		})
+		expect(data).toBe(nil)
+		expect(reason).toBe("Broken")
+	end)
+
+	it("copes with upgrades that have changed", function()
+		local data = SaveShape.read({ version = 1, upgrades = { pickaxe_power = 99, belt_speed = 2, jetpack = 3 } })
+		expect(data.upgrades.pickaxe_power).toBe(8)
+		expect(data.upgrades.belt_speed).toBe(2)
+		expect(data.upgrades.jetpack).toBe(nil)
+		expect(data.upgrades.offline_vault).toBe(1)
+	end)
+end)

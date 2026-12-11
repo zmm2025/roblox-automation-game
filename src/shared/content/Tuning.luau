@@ -20,6 +20,8 @@ local Tuning = {
 	powerBoostMaxPermille = 500,
 	-- What generators burn, and for how many ticks.
 	fuels = { magma_cell = 200, bolt_crystal = 400 },
+	-- Away for less than this, the Offline Vault stays empty.
+	vault = { leastSeconds = 60 },
 	-- What each Core Shard adds to sales.
 	shardBonusPermille = 50,
 	recore = {
