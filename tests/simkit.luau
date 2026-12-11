@@ -207,6 +207,15 @@ function simkit.total(counts: Types.Counts, item: string): number
 	return sum
 end
 
+-- Every item added up, from a Stats table.
+function simkit.sum(counts: Types.Counts): number
+	local sum = 0
+	for item in counts do
+		sum += simkit.total(counts, item)
+	end
+	return sum
+end
+
 -- How many of an item are riding lanes.
 function simkit.riding(world: Sim.World, item: string?): number
 	local count = 0
@@ -292,6 +301,9 @@ function simkit.broken(world: Sim.World): string?
 			local kind = building.def.kind
 			if station.outN > (if kind == "drill" then 1 else 2) then
 				problem = `building {id} has {station.outN} items leaving`
+			end
+			if station.recipe and station.outN + station.recipe.outputCount > 2 then
+				problem = `building {id} has no room for what it is making`
 			end
 			local total = 0
 			for item, count in station.inCount do

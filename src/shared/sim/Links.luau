@@ -54,7 +54,7 @@ local function receiver(plot: Plot, floor: number, x: number, z: number, dir: nu
 				return lane, side + 1
 			end
 		end
-	elseif kind ~= "drill" and not (kind == "machine" and side == rot) then
+	elseif kind ~= "drill" and not (side == rot and Placement.hasFront(building.def)) then
 		local row = math.max(building.def.width, building.def.depth)
 		return building.station, ((toZ - building.z) * row + toX - building.x) * 4 + side + 1
 	end
@@ -86,7 +86,7 @@ local function sends(
 	elseif kind == "bridge" then
 		return dir == rot or dir == known[building]
 	end
-	return dir == rot and (kind == "drill" or kind == "machine")
+	return dir == rot and Placement.hasFront(building.def)
 end
 
 -- A bridge's crossing lane goes away from whatever feeds it. When nothing does, or both ends are fed, it goes to the

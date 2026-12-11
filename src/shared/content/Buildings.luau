@@ -6,7 +6,8 @@ local LANE_TIERS: { Types.TierDef } = { { speed = 24 }, { speed = 48 }, { speed 
 local DRILL_TIERS: { Types.TierDef } = { { period = 20 }, { period = 10 }, { period = 5 } }
 local MACHINE_TIERS: { Types.TierDef } = { { speed = 1 }, { speed = 2 }, { speed = 4 } }
 
--- Quests.luau says what unlocks each one. A cost of 0 is free.
+-- Quests.luau says what unlocks each one. A cost of 0 is free. Machines and generators pass through what they can't use,
+-- unless `passThrough` is false.
 local Buildings: { Types.BuildingDef } = {
 	{ id = "belt", kind = "belt", width = 1, depth = 1, tiers = LANE_TIERS, cost = 0 },
 	{

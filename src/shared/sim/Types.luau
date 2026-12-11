@@ -50,6 +50,8 @@ export type BuildingDef = {
 	power: number?,
 	-- Generators: item id to burn time in ticks.
 	fuels: { [string]: number }?,
+	-- Machines and generators: false makes one refuse what it can't use, instead of passing it through to its front.
+	passThrough: boolean?,
 
 	-- Not used by the simulation.
 	-- The building whose tier unlocks also cover this one.
@@ -155,6 +157,8 @@ export type Stats = {
 	soldCount: Counts,
 	soldValue: number,
 	produced: Counts,
+	-- Items that machines passed through. One that passes through two machines counts twice.
+	passed: Counts,
 	events: { Event },
 }
 
@@ -163,6 +167,7 @@ export type Rate = {
 	soldPerTick: { [string]: number },
 }
 
+-- Only a building that doesn't pass things through can have the wrong item.
 export type Status = "None" | "Working" | "IdleNoInput" | "BlockedOutput" | "WrongItem"
 
 -- A placed building. Read only.

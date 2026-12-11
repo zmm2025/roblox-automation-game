@@ -178,9 +178,8 @@ function State.load(catalog: Catalog.Catalog, data: buffer): Plot
 				table.insert(station.boosts, { permille = take(4), untilTick = take(4) })
 			end
 			station.work = take(4)
-			station.outN = take(1)
-			for i = 1, station.outN do
-				station.out[i] = take(2)
+			for _ = 1, take(1) do
+				Model.addOutput(station, take(2), 0)
 			end
 			if station.op ~= Model.DRILL then
 				station.last = take(1)

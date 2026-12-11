@@ -34,6 +34,8 @@ export type Building = {
 	-- Any recipe is rolled.
 	rolled: boolean,
 	fuels: { [number]: number },
+	-- Whether it sends on what it can't use. Only machines and generators can.
+	passThrough: boolean,
 	power: number,
 	powerDraw: number,
 }
@@ -138,6 +140,7 @@ local function compileBuilding(def: Types.BuildingDef, index: number, itemIndex:
 		recipes = {},
 		rolled = false,
 		fuels = fuels,
+		passThrough = (def.kind == "machine" or def.kind == "generator") and def.passThrough ~= false,
 		power = def.power or 0,
 		powerDraw = def.powerDraw or 0,
 	}

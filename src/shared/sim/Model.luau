@@ -75,9 +75,10 @@ export type Station = Node & {
 	mult: number,
 	boosts: { Boost },
 
-	-- The items waiting to leave.
+	-- The items waiting to leave. One made here gets its number, kept in `outUid`, once it leaves. Until then it has 0.
 	outN: number,
 	out: { number },
+	outUid: { number },
 
 	-- Drills.
 	item: number,
@@ -96,6 +97,8 @@ export type Station = Node & {
 	crafts: number,
 	-- Something that fits no recipe is waiting to get in.
 	wrong: boolean,
+	-- Not part of the state: the items passed through so far.
+	passed: number,
 
 	-- Generators.
 	burnLeft: number,
@@ -135,6 +138,7 @@ export type Plot = {
 	sold: { [number]: number },
 	soldValue: number,
 	produced: { [number]: number },
+	passed: { [number]: number },
 	events: { Types.Event },
 
 	-- Not part of the state: the last number given to an item.
@@ -223,6 +227,7 @@ local function newStation(plot: Plot, building: Building, op: number): Station
 		boosts = {},
 		outN = 0,
 		out = {},
+		outUid = {},
 		item = if op == Model.DRILL and node then node.item else 0,
 		nextVariant = 1,
 		inN = 0,
@@ -234,6 +239,7 @@ local function newStation(plot: Plot, building: Building, op: number): Station
 		variant = 1,
 		crafts = 0,
 		wrong = false,
+		passed = 0,
 		burnLeft = 0,
 		burnTotal = 0,
 	} :: any
@@ -352,6 +358,7 @@ function Model.newPlot(catalog: Catalog.Catalog, seed: number): Plot
 		sold = {},
 		soldValue = 0,
 		produced = {},
+		passed = {},
 		events = {},
 		lastUid = 0,
 	}
@@ -394,6 +401,14 @@ function Model.addInput(station: Station, kind: number)
 	station.inCount[item] = had + 1
 	station.inN += 1
 	station.inputs[station.inN] = kind
+end
+
+-- Adds an item to what a station has waiting to leave.
+function Model.addOutput(station: Station, kind: number, uid: number)
+	local n = station.outN + 1
+	station.outN = n
+	station.out[n] = kind
+	station.outUid[n] = uid
 end
 
 -- Adds an item behind a lane's others. Used when restoring a snapshot.

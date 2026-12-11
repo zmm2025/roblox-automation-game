@@ -94,6 +94,13 @@ local function checkBuilding(
 			end
 		end
 	end
+	if def.passThrough ~= nil then
+		if type(def.passThrough) ~= "boolean" then
+			report(`{def.id}: passThrough isn't true or false`)
+		elseif def.kind ~= "machine" and def.kind ~= "generator" then
+			report(`{def.id}: only a machine or generator can pass things through`)
+		end
+	end
 	if def.tiersWith then
 		local other = buildings[def.tiersWith]
 		if other == nil or #other.tiers ~= #def.tiers then
