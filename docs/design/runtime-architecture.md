@@ -25,7 +25,9 @@ Factory rules live in [Simulation spec](sim-spec.md); item, building, quest, and
 | `MiningService` | Pickaxe hits, backpack, auto-sell near sellers, Hyper Vein | Not part of the sim |
 | `LuckService` | Per-plot variant clock, `SetNextVariant` commands | Luck multipliers from Codex, Friend Boost, and server events |
 | `EventService` | Server-wide event schedule and effects | Later milestone |
-| `PlayerData` | ProfileStore session, schema, migrations, offline earnings | In memory for now: every join starts afresh. Saving replaces its `fetch` and `store` |
+| `PlayerData` | Each player's data: loading, saving, letting go | Fires `loaded`, `saving` and `released`. `src/server/save` decides where saves are kept |
+| `FactoryService` | Puts a returning player's factory back, and keeps it in their data | Pays back buildings that no longer fit |
+| `OfflineService` | The Offline Vault | |
 
 Services are plain modules exposing `init()` then `start()`, wired in `Main.server.luau` in dependency order. Cross-service calls go through each module's public functions and signals; no service reaches into another service's tables.
 
@@ -96,6 +98,8 @@ Generated network code is not committed; it is produced by the build, test, and 
 | `BagSold` | reliable | `cash, items[], floor, x, z` | When the backpack sells, with the seller's first cell |
 | `UpgradeResult` | reliable | `id, ok, reason` | Answer to `BuyUpgrade` |
 | `BuildResult` | reliable | `requestId, ok, reason, tick` | Answer to `BuildRequest` |
+| `OfflineVault` | reliable | `cash, seconds, permille, capHours` | On joining with cash in the Offline Vault |
+| `FactoryRefund` | reliable | `count, cash` | On joining, when some buildings no longer fit |
 | `WorldEvent` | reliable | Later milestone (payload not final: `kind, plot, data`) | Hyper Vein start/end, server events, rare-find ticker (Golden) and server banner (Prismatic and Voidheart) |
 
 ### Client to server
@@ -110,6 +114,7 @@ Generated network code is not committed; it is produced by the build, test, and 
 | `LiftRide` | Later milestone |
 | `ClaimReward` | `{ item, variant }`: a Codex entry |
 | `BuyUpgrade` | `{ id }`: the next level of an upgrade track |
+| `ClaimVault` | Collects what the Offline Vault holds |
 | `SetSetting` | Later milestone |
 
 ### Validation and encoding
@@ -149,14 +154,35 @@ Everything the HUD displays flows through `src/client/state/Store`. Network hand
 
 `src/client/play` holds the client's side of mining, selling and quests: `PlayerState` writes the server's messages to the store, `Pickaxe` swings and reports hits, `Sales` shows what sells, and `Cues.played` fires for everything that should make a sound.
 
-## 5. Saving (`PlayerData`)
+## 5. Saving
 
-- One ProfileStore profile per player, session-locked, with a schema version field and ordered migrations from day one. New profiles start with `0` Cash (`cash`).
-- **Saved:** `cash`, lifetime cash, `sparks`, `shards`, deepest floor, Core Quest index and progress per layer, unlock set, per-floor layouts (arrays of `{typeId, x, z, rot, tier, config}` using string type ids so content order can change), Codex, upgrades and which of them quests have put on sale, settings, `lastSeen`, `offlineRate`, and tutorial step.
-- **Not saved:** items on belts, machine buffers, and timed boosts. A returning factory starts empty and refills within seconds.
-- **Join:** load profile -> assign plot -> issue `LoadLayout` for each unlocked floor -> pay offline earnings (`offlineRate x vaultRate x min(away, vaultCap)`, starting at `50%` and `8 h` and upgrading up to `75%` and `12 h` via the Offline Vault) through a `Reward`.
-- **Leave or shutdown:** write layouts and `offlineRate`, then release the profile. `BindToClose` waits for all profiles to finish saving.
-- Until the private cloud place exists, `PlayerData` runs on ProfileStore's mock mode in Studio behind the exact same interface.
+### 5.1 Where saves are kept
+
+`src/server/save` hides this behind `SaveTypes.Keeper`, which opens one player's save in one server at a time. `Saves.choose` picks the keeper when the server starts:
+
+| Where the server runs | Keeper | Data store |
+| --- | --- | --- |
+| The live game | `ProfileSaves`: ProfileStore on data stores. Never falls back to memory, as everything done would be lost | `Players` |
+| Studio, published, with API access enabled | `ProfileSaves` | `StudioPlayers`, so testing can't touch players' saves |
+| Studio otherwise, including an unpublished place | `MemorySaves`: kept until the playtest stops | none |
+
+- **When it saves:** every 5 minutes, at a Breakthrough, when the player leaves, and when the server shuts down.
+- **One server at a time:** a server that wants a save asks the one that has it to let go, and takes it after about 45 seconds without an answer. The player is made to leave the server that lost it, and nothing that server does can reach the save any more.
+- **A save that won't open:** it's tried again for 2 minutes, while the player can't build or earn. Then they're told and made to leave. A save that can't be read, or that a newer version of the game wrote, makes them leave at once. None of these change the save.
+
+### 5.2 What is saved
+
+`SaveShape` has the shape, its version number, and the migrations that bring old saves up to date, in order. Anything missing from a save is filled in from a new player's, so adding something doesn't need a migration.
+
+- **Saved:** `wallet`, `progress`, `upgrades`, `codex`, `settings`, the `factory`, `blueprints` (the floors kept across a Recore, packed like the factory), the Offline Vault's contents, `offlineRate`, and `seenAt`, when the save was last written.
+- **The factory:** a list of buildings for each floor, in the order they were placed, as `{ typeId, x, z, rot, tier, setting }`. The setting is a Sorter's filter or another building's `config`, and left out when it's 0. Ids are strings, so the content tables can change order. 500 buildings take about 10 KB.
+- **Not saved:** items on belts, machine buffers, timed boosts, the backpack's contents, and the variant clock. A returning factory starts empty and refills within seconds.
+
+### 5.3 Coming and going
+
+- **Join:** open the save, open the floors reached without the explosion, unlock the boosted recipes, then place each building with an ordinary `Place` command. Subscribers get a snapshot on that tick instead of the commands, so the factory is simply there. Buildings that don't fit any more are paid back at their price. To take a building out of the game, write a migration that removes it and pays for it, as its price goes with it.
+- **Offline earnings:** `offlineRate x vaultRate x min(away, vaultCap)`, added to the Offline Vault, which keeps it until the player collects it. Less than a minute away pays nothing. The saved rate counts as the ten minutes before the next visit, so a short visit doesn't undo it.
+- **Leave:** bring the data up to date (`PlayerData.saving`), save it, then let go of it (`PlayerData.released`), which frees the plot. A factory that was never put back is never saved over. Commands waiting for the next tick count as done, because they've been paid for.
 
 ## 6. Security checklist
 
