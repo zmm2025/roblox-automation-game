@@ -3,6 +3,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Content = require(ReplicatedStorage.Shared.content.Content)
 local Quests = require(ReplicatedStorage.Shared.content.Quests)
 local Store = require("../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
@@ -10,9 +11,19 @@ local Text = require(ReplicatedStorage.Shared.util.Text)
 
 local Wording = {}
 
-local UPGRADES: { [string]: { name: string, icon: string, levels: { string } } } = {
+-- `levels` has what each level gives, or works it out.
+type Upgrade = { name: string, icon: string, levels: { string } | (level: number) -> string }
+
+local function coreBoost(level: number): string
+	local permille = Content.upgrades.core_boost[level].salePermille or 1000
+	return Text.fill(Strings.shop.tracks.coreBoost, { percent = permille // 10 - 100 })
+end
+
+local UPGRADES: { [string]: Upgrade } = {
 	pickaxe_power = { name = Strings.shop.pickaxe, icon = "pickaxe", levels = Strings.shop.tracks.pickaxe },
 	bigger_bag = { name = Strings.shop.backpack, icon = "backpack", levels = Strings.shop.tracks.backpack },
+	belt_speed = { name = Strings.shop.beltSpeed, icon = "belt", levels = Strings.shop.tracks.beltSpeed },
+	core_boost = { name = Strings.shop.coreBoost, icon = "core", levels = coreBoost },
 	offline_vault = { name = Strings.shop.offlineVault, icon = "clock", levels = Strings.shop.tracks.offlineVault },
 }
 
@@ -44,7 +55,11 @@ end
 -- What a level of an upgrade gives.
 function Wording.upgradeLevel(id: string, level: number): string
 	local upgrade = UPGRADES[id]
-	return upgrade and upgrade.levels[level] or ""
+	local levels = upgrade and upgrade.levels
+	if type(levels) == "function" then
+		return levels(level)
+	end
+	return levels and levels[level] or ""
 end
 
 -- The key of something a quest unlocks, for Wording.reward.

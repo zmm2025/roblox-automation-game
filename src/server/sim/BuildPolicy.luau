@@ -19,6 +19,9 @@ export type Change = {
 export type Policy = {
 	-- Whether a player may place a building of this type and tier, or upgrade one to it.
 	isUnlocked: (player: Player, typeId: string, tier: number) -> boolean,
+	-- The tier that buildings of this type are always placed at, whatever was asked for. They can't be upgraded one by
+	-- one. Nil for the rest.
+	fixedTier: (player: Player, typeId: string) -> number?,
 	-- What a whole request costs, or pays back when it's below zero.
 	price: (player: Player, changes: { Change }) -> number,
 	-- Takes cash. False when they can't afford it, which refuses the request.
@@ -31,6 +34,9 @@ export type Policy = {
 local policy: Policy = {
 	isUnlocked = function()
 		return true
+	end,
+	fixedTier = function()
+		return nil
 	end,
 	price = function()
 		return 0

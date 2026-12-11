@@ -53,6 +53,30 @@ describe("earn", function()
 		expect(steady).toBe(880 * 1.5)
 	end)
 
+	it("multiplies Core Boost with everything else, and counts it in the rate", function()
+		local wallet = Wallet.new()
+		wallet.shards = 10
+		local levels = Upgrades.new()
+		levels.core_boost = 4
+		local sold = { sunstone_bar = { none = 100, shiny = 10 } }
+		local paid, steady = Wallet.earn(wallet, sold, { friends = 2, eventPermille = 2_000, levels = levels })
+		expect(paid).toBe(1_600 * 1.5 * 1.3 * 1.2 * 2)
+		expect(steady).toBe(880 * 1.5 * 1.3)
+	end)
+
+	it("pays whole cash at every level of Core Boost", function()
+		local levels = Upgrades.new()
+		local wallet = Wallet.new()
+		local thousandths = 0
+		for bought = 1, 15 do
+			levels.core_boost = bought + 1
+			Wallet.earn(wallet, { sunstone_ore = { none = 1 } }, { levels = levels })
+			thousandths += 2 * (1_000 + 100 * bought)
+			expect(wallet.cash % 1).toBe(0)
+			expect(wallet.cash * 1000 + wallet.carry).toBe(thousandths)
+		end
+	end)
+
 	it("stops adding friends at the most there is", function()
 		expect(Wallet.passingPermille({ friends = 3 })).toBe(1_300)
 		expect(Wallet.passingPermille({ friends = 5 })).toBe(1_300)
@@ -157,7 +181,7 @@ describe("offlineRate", function()
 		expect(Wallet.offlineRate(rate, now + 5_000)).toBe(0)
 	end)
 
-	it("leaves out time when the drills were overcharged", function()
+	it("leaves out time when a floor was overcharged", function()
 		local rate = Wallet.newRate(0)
 		local now = run(rate, 0, 120, 10)
 		now = run(rate, now, 40, 30, true)

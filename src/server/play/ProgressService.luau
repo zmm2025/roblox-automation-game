@@ -82,7 +82,8 @@ local function countSales(player: Player, counts: Types.Counts)
 			pending.unlocks = true
 			finishQuest(player, data, event)
 		elseif event.kind == "Breakthrough" then
-			Net.Reward.fire(player, { kind = "Breakthrough", layer = event.layer })
+			EconomyService.giveCash(player, event.cash)
+			Net.Reward.fire(player, { kind = "Breakthrough", layer = event.layer, cash = event.cash })
 			openFloors(player)
 		end
 	end
@@ -130,7 +131,7 @@ local function tellProgress(player: Player, data: PlayerData.Data)
 end
 
 local function tellUnlocks(player: Player, data: PlayerData.Data)
-	local buildings, tiers, upgrades = {}, {}, {}
+	local buildings, tiers, upgrades, tracks = {}, {}, {}, {}
 	for id, isUnlocked in data.progress.buildings do
 		if isUnlocked then
 			table.insert(buildings, id)
@@ -142,10 +143,14 @@ local function tellUnlocks(player: Player, data: PlayerData.Data)
 	for id, level in data.upgrades do
 		table.insert(upgrades, { id = id, level = level })
 	end
+	for id, level in data.progress.tracks do
+		table.insert(tracks, { id = id, level = level })
+	end
 	Net.Unlocks.fire(player, {
 		buildings = buildings,
 		tiers = tiers,
 		upgrades = upgrades,
+		tracks = tracks,
 		codexLuck = data.progress.codexLuck,
 		codexFound = (Codex.count(data.codex)),
 		codexTotal = Codex.TOTAL,

@@ -38,7 +38,7 @@ describe("the game's content", function()
 				table.insert(layout, simkit.put("drill", node.x, node.z, 0, { floor = floor }))
 			end
 		end
-		expect(#simkit.world(Content, layout):layout(1)).toBe(22)
+		expect(#simkit.world(Content, layout):layout(1)).toBe(31)
 	end)
 
 	it("gives the Cracker's gems weights out of 10,000", function()
@@ -110,8 +110,14 @@ describe("validate", function()
 	finds("lift: its tiers don't match those of belt", function(content)
 		content.buildings[1].tiers = { { speed = 24 } }
 	end)
-	finds("layer 1 quest 3: bigger_bag has no level 9", function(content)
-		content.quests[1][3].unlocks[2].level = 9
+	finds("layer 1 quest 5: bigger_bag has no level 9", function(content)
+		content.quests[1][5].unlocks[2].level = 9
+	end)
+	finds("layer 1 quest 4: no upgrade is called core_bost", function(content)
+		content.quests[1][4].unlocks[1].id = "core_bost"
+	end)
+	finds("layer 2 quest 5: belt_speed has no level 4", function(content)
+		content.quests[2][5].unlocks[2].level = 4
 	end)
 	finds("belt: a lane must be one cell", function(content)
 		content.buildings[1].width = 2
@@ -164,11 +170,11 @@ describe("validate", function()
 	finds("layer 1 quest 2: no building is called fordge", function(content)
 		content.quests[1][2].unlocks[1].id = "fordge"
 	end)
-	finds("layer 2 quest 3: drill has no tier 4", function(content)
+	finds("layer 2 quest 3: forge has no tier 4", function(content)
 		content.quests[2][3].unlocks[1].tier = 4
 	end)
-	finds("layer 1 quest 4: it opens layer 3", function(content)
-		content.quests[1][4].unlocks[1].layer = 3
+	finds("layer 1 quest 7: it opens layer 3", function(content)
+		content.quests[1][7].unlocks[1].layer = 3
 	end)
 
 	it("accepts content without quests", function()

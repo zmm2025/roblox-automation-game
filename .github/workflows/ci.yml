@@ -43,5 +43,8 @@ jobs:
       - name: Unit tests
         run: node scripts/check.mjs unit
 
+      - name: Check the pacing
+        run: node scripts/check.mjs balance
+
       - name: Build the place
         run: node scripts/check.mjs build

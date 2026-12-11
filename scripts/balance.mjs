@@ -3,22 +3,29 @@
 //   node scripts/balance.mjs [--seed 1]
 //   node scripts/balance.mjs check [--seeds 5]
 //   node scripts/balance.mjs layouts [--seed 1]
+//   node scripts/balance.mjs compare --with <folder> [--seeds 5]
 //
 // The first prints when everything happened for each persona, and puts reports and charts in build/balance. `check`
 // fails if the pacing misses a target in tools/balance/targets.mjs. `layouts` draws the factories that the player
-// ends up with. The plans it follows are in tools/balance/plans.luau.
+// ends up with. `compare` draws this version next to the reports in a folder, such as a copy of an earlier version's
+// build/balance. The plans it follows are in tools/balance/plans.luau.
+//
+// The simulated player can't do Rush Quests or events, visit anyone, or buy with Sparks, so a real one earns a little
+// more than it does.
 
+import { existsSync } from "node:fs";
 import path from "node:path";
 
 import { chart, tables } from "../tools/balance/charts.mjs";
+import { cashChart, gapChart, questChart } from "../tools/balance/compare.mjs";
 import { table } from "../tools/balance/format.mjs";
 import { rasterise, save } from "../tools/balance/image.mjs";
 import * as report from "../tools/balance/report.mjs";
-import { FOLDER, PERSONAS, playAll } from "../tools/balance/run.mjs";
-import { judge } from "../tools/balance/targets.mjs";
+import { FOLDER, PERSONAS, load, playAll } from "../tools/balance/run.mjs";
+import { GAP_LIMITS, judge } from "../tools/balance/targets.mjs";
 import { ScriptError, main } from "./lib.mjs";
 
-const USAGE = "usage: node scripts/balance.mjs [check | layouts] [--seed N] [--seeds N]";
+const USAGE = "usage: node scripts/balance.mjs [check | layouts | compare --with FOLDER] [--seed N] [--seeds N]";
 const SEEDS = 5;
 
 function print({ title, heads, rows }) {
@@ -32,33 +39,60 @@ function mustBeClean(reports) {
 	if (errors.length > 0) throw new ScriptError(`The plans have mistakes:\n${errors.join("\n")}`);
 }
 
-/** Plays both personas that the targets are about, on each seed. */
+/** Plays every persona on each seed. */
 async function measure(seeds) {
 	const numbers = Array.from({ length: seeds }, (_, i) => i + 1);
-	const reports = await playAll(numbers.flatMap((seed) => [["active", seed], ["idle", seed]]));
+	const reports = await playAll(numbers.flatMap((seed) => PERSONAS.map((persona) => [persona, seed])));
 	mustBeClean(reports);
-	return judge(numbers.map((_, i) => [reports[2 * i], reports[2 * i + 1]]));
+	const games = numbers.map((seed) =>
+		Object.fromEntries(reports.filter((each) => each.seed === seed).map((each) => [each.persona, each])),
+	);
+	return { judged: judge(games), games };
 }
 
 async function show(seed) {
 	const reports = await playAll(PERSONAS.map((persona) => [persona, seed]));
-	const judged = await measure(SEEDS);
+	const { judged } = await measure(SEEDS);
 	const timeline = report.timeline(reports);
 	const layers = report.layers(reports);
+	const pace = report.pace(reports);
 	const results = report.results(judged);
-	for (const each of [timeline, layers, ...reports.map(report.waits), results]) print(each);
+	for (const each of [timeline, layers, pace, ...reports.map(report.waits), results]) print(each);
 	console.log("");
 	for (const each of reports) await save(path.join(FOLDER, `${each.persona}.svg`), chart(each));
-	await save(path.join(FOLDER, "tables.svg"), tables([timeline, layers, results]));
+	await save(path.join(FOLDER, "tables.svg"), tables([timeline, layers, pace, results]));
 	mustBeClean(reports);
+}
+
+/** The reports of an earlier version, for as many of the seeds as it has. */
+function saved(folder, persona, seeds) {
+	const files = Array.from({ length: seeds }, (_, i) => path.join(folder, `${persona}-${i + 1}.json`)).filter(existsSync);
+	if (files.length === 0) throw new ScriptError(`There are no reports for ${persona} in ${folder}`);
+	return files.map(load);
+}
+
+async function compare(folder, seeds) {
+	const { games } = await measure(seeds);
+	const versions = [
+		{ name: "Before", reports: saved(folder, "active", seeds), idle: saved(folder, "idle", seeds) },
+		{ name: "After", reports: games.map(({ active }) => active), idle: games.map(({ idle }) => idle) },
+	];
+	await save(path.join(FOLDER, "gaps.svg"), gapChart(versions, GAP_LIMITS));
+	await save(path.join(FOLDER, "cash.svg"), cashChart(versions));
+	await save(path.join(FOLDER, "quests.svg"), questChart(versions));
 }
 
 await main(async () => {
 	const args = process.argv.slice(2);
 	const command = args[0]?.startsWith("--") ? undefined : args.shift();
 	const options = { seed: 1, seeds: SEEDS };
+	let folder;
 	for (let i = 0; i < args.length; i += 2) {
 		const name = args[i].replace(/^--/, "");
+		if (name === "with" && args[i + 1]) {
+			folder = args[i + 1];
+			continue;
+		}
 		if (!Object.hasOwn(options, name) || !/^[1-9]\d*$/.test(args[i + 1] ?? "")) throw new ScriptError(USAGE);
 		options[name] = Number(args[i + 1]);
 	}
@@ -66,7 +100,7 @@ await main(async () => {
 	if (command === undefined) {
 		await show(options.seed);
 	} else if (command === "check") {
-		const judged = await measure(options.seeds);
+		const { judged } = await measure(options.seeds);
 		print(report.results(judged));
 		const missed = judged.filter(({ met }) => !met).map(({ name }) => name);
 		if (missed.length > 0) throw new ScriptError(`Missed: ${missed.join(", ")}`);
@@ -75,6 +109,8 @@ await main(async () => {
 		for (const floor of [1, 2, 3]) {
 			console.log(`Wrote ${await rasterise(path.join(FOLDER, `active-${options.seed}-floor${floor}.svg`))}`);
 		}
+	} else if (command === "compare" && folder) {
+		await compare(folder, options.seeds);
 	} else {
 		throw new ScriptError(USAGE);
 	}

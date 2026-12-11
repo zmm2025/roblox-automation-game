@@ -10,6 +10,7 @@ local Label = require("../components/Label")
 local Net = require(ReplicatedStorage.Net)
 local New = require("../New")
 local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
+local Progress = require(ReplicatedStorage.Shared.rules.Progress)
 local Shape = require("../components/Shape")
 local Store = require("../../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
@@ -33,6 +34,11 @@ local function ids(): { string }
 	return list
 end
 
+-- What rules/Upgrades asks of a player's progress.
+local function progress(): Progress.State
+	return { tracks = Store.tracks() } :: any
+end
+
 local function Row(id: string, order: number, layout: typeof(REGULAR)): any
 	local name, icon = Wording.upgrade(id)
 
@@ -45,8 +51,12 @@ local function Row(id: string, order: number, layout: typeof(REGULAR)): any
 	local function maxed(): boolean
 		return Upgrades.next(Store.upgrades(), id) == nil
 	end
+	local function onSale(): boolean
+		return Upgrades.isOnSale(Store.upgrades(), id, progress())
+	end
 	local function affordable(): boolean
-		return Upgrades.canBuy(Store.upgrades(), id, { cash = Store.cash(), sparks = Store.sparks() })
+		local funds = { cash = Store.cash(), sparks = Store.sparks() }
+		return Upgrades.canBuy(Store.upgrades(), id, funds, progress())
 	end
 
 	return New("Frame")({
@@ -91,7 +101,7 @@ local function Row(id: string, order: number, layout: typeof(REGULAR)): any
 				local cost = price()
 				if maxed() then
 					return Strings.shop.maxed
-				elseif cost == nil then
+				elseif cost == nil or not onSale() then
 					return Strings.travel.lockedFloor
 				elseif cost.currency == "cash" then
 					return NumberFormat.cash(cost.amount)
@@ -99,7 +109,7 @@ local function Row(id: string, order: number, layout: typeof(REGULAR)): any
 				return `{NumberFormat.commas(cost.amount)} {Strings.currencies.sparks}`
 			end,
 			disabled = function()
-				return price() == nil
+				return not onSale()
 			end,
 			breathe = affordable,
 			AnchorPoint = Vector2.new(1, 0.5),

@@ -156,7 +156,7 @@ local function run()
 	)
 	client(a, "upgrade", "pickaxe_power")
 	task.wait(1)
-	check(state(a).data.upgrades.pickaxe_power == 1, "an upgrade they can't afford isn't sold")
+	check(state(a).data.upgrades.pickaxe_power == 1, "an upgrade that isn't on sale yet isn't sold")
 
 	-- The factory.
 	checkReason(
@@ -178,9 +178,15 @@ local function run()
 	check(cashOf(b) == 0 and shown(b).cash == 0, `{b.Name} still has $0`)
 	check(state(b).data.progress.layers[1].quest == 1, `{b.Name} is still on the first quest`)
 
-	-- An upgrade.
+	-- An upgrade, once a quest puts it on sale.
+	while state(a).data.progress.tracks.pickaxe_power == nil do
+		playDebug:Invoke("quest", a)
+	end
 	local cost = Upgrades.price(state(a).data.upgrades, "pickaxe_power")
 	if cost and cost.currency == "cash" then
+		client(a, "upgrade", "pickaxe_power")
+		task.wait(1)
+		check(state(a).data.upgrades.pickaxe_power == 1, "an upgrade they can't afford isn't sold either")
 		playDebug:Invoke("cash", a, cost.amount)
 		local had = cashOf(a)
 		client(a, "upgrade", "pickaxe_power")
@@ -195,6 +201,7 @@ local function run()
 		playDebug:Invoke("quest", a)
 	end
 	check(state(a).floors == 1, "floor 2 is still closed")
+	local beforeLast = cashOf(a)
 	local last: any = Quests[1][#Quests[1]].goal
 	local item = last.item
 	if item then
@@ -208,6 +215,8 @@ local function run()
 	check(opened, `selling {last.count} {item} opened floor 2`)
 	task.wait(1)
 	check(shown(a).deepestFloor == 2, "the HUD shows it")
+	local bonus = Content.tuning.breakthroughCash[2]
+	check(cashOf(a) >= beforeLast + bonus, `it paid a bonus of ${bonus}`)
 	checkReason(a, { place("belt", 4, 4, 2, 2) }, "Ok", "a belt can go on floor 2")
 	check(state(b).floors == 1, `{b.Name}'s floor 2 is still closed`)
 	check(cashOf(b) == 0, `{b.Name} still has $0`)

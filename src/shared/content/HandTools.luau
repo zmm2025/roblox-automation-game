@@ -18,15 +18,16 @@ local HandTools = {
 		minIntervalSeconds = 240,
 		maxIntervalSeconds = 360,
 		durationSeconds = 60,
-		orePerHit = 10,
+		-- Multiplies the ore from each hit.
+		oreMultiplier = 3,
 		hitsToOvercharge = 5,
-		-- For every drill on the same floor.
+		-- For every drill and machine on the same floor.
 		overchargePermille = 3_000,
 		overchargeSeconds = 40,
 	},
 	geode = {
 		-- Every this many hits on a geode node put one of this recipe's gems in the backpack.
-		hitsToCrack = 3,
+		hitsToCrack = 6,
 		recipe = "crack_geode",
 	},
 }

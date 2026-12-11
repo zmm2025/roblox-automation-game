@@ -272,6 +272,7 @@ describe("a factory", function()
 		local counts = kinds(heard.rewards)
 		expect(counts.Quest).toBe(#Content.quests[1])
 		expect(counts.Breakthrough).toBe(1)
+		expect(heard.Wallet.cash >= Content.tuning.breakthroughCash[2]).toBe(true)
 	end)
 
 	it("makes the first Shiny on time", function()
@@ -313,6 +314,9 @@ describe("upgrades", function()
 		local price = Content.upgrades.pickaxe_power[2].price :: any
 		net.BuyUpgrade.fire({ id = "pickaxe_power" })
 		session:run(0.5)
+		dataOf(session, player).progress.tracks.pickaxe_power = 5
+		net.BuyUpgrade.fire({ id = "pickaxe_power" })
+		session:run(0.5)
 		economy(session).giveCash(player, price.amount)
 		net.BuyUpgrade.fire({ id = "pickaxe_power" })
 		session:run(1)
@@ -320,6 +324,7 @@ describe("upgrades", function()
 		net.BuyUpgrade.fire({ id = "nonsense" })
 		session:run(1)
 		expect(heard.upgrades).toEqual({
+			{ id = "pickaxe_power", ok = false, reason = "NotUnlocked" },
 			{ id = "pickaxe_power", ok = false, reason = "CannotAfford" },
 			{ id = "pickaxe_power", ok = true, reason = "Ok" },
 			{ id = "bigger_bag", ok = false, reason = "NotUnlocked" },
@@ -329,6 +334,58 @@ describe("upgrades", function()
 		stand(session, player, NODE.x, NODE.z)
 		mine(session, player, 1)
 		expect(heard.Backpack.count).toBe(Content.upgrades.pickaxe_power[2].orePerHit)
+	end)
+
+	it("of Belt Speed raise every lane, and can't be sold back", function()
+		local session = start()
+		local player, heard = join(session)
+		local data = dataOf(session, player)
+		local net = player.client("build/net/Client")
+		data.progress.buildings.belt = true
+		data.progress.buildings.lift = true
+		data.progress.tracks.belt_speed = 3
+		session.plots.unlockFloor(session.plots.getPlot(player), 2)
+		economy(session).giveCash(player, 1_000_000)
+		session:run(0.3)
+		local function belt(x: number, tier: number?): any
+			return { kind = "Place", typeId = "belt", floor = 1, x = x, z = 3, rot = 1, tier = tier }
+		end
+		local lift = { kind = "Place", typeId = "lift", floor = 1, x = 8, z = 20, rot = 1, config = 0 }
+		expect(build(session, player, { belt(2), belt(3, 3) })).toBe("Ok")
+		expect(build(session, player, { { kind = "SetTier", id = 1, tier = 2 } })).toBe("NotUnlocked")
+		local afterBelts = heard.Wallet.cash
+		expect(build(session, player, { lift })).toBe("Ok")
+		expect(heard.Wallet.cash).toBe(afterBelts - Prices.place("lift", 1, 0))
+
+		local request = player.client("src/client/sim/BuildClient").batch({ belt(4) })
+		net.BuyUpgrade.fire({ id = "belt_speed" })
+		session:run(1.5)
+		expect(request.reason).toBe("Ok")
+		expect(build(session, player, { belt(5) })).toBe("Ok")
+		local plotIndex = session.plots.getPlot(player)
+		local lanes = 0
+		session.server("src/server/sim/SimService").world():forEachBuilding(plotIndex, function(building: any)
+			if building.typeId == "belt" or building.typeId == "lift" then
+				lanes += 1
+				expect(building.tier).toBe(2)
+			end
+		end)
+		expect(lanes).toBe(5)
+
+		local before = heard.Wallet.cash
+		for id = 1, 5 do
+			build(session, player, { { kind = "Remove", id = id } })
+		end
+		expect(heard.Wallet.cash).toBe(before + Prices.place("lift", 1, 0))
+	end)
+
+	it("of Core Boost make everything sell for more", function()
+		local session = start()
+		local player, heard = join(session)
+		dataOf(session, player).upgrades.core_boost = 3
+		economy(session).sellByHand(player, { sunstone_ore = { none = 100 } })
+		session:run(0.5)
+		expect(heard.Wallet.cash).toBe(200 * (Content.upgrades.core_boost[3].salePermille :: number) / 1000)
 	end)
 
 	it("can't be flooded", function()

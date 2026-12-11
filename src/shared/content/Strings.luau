@@ -392,6 +392,8 @@ return {
 		title = "Shop",
 		pickaxe = "Pickaxe Power",
 		backpack = "Bigger Bag",
+		beltSpeed = "Belt Speed",
+		coreBoost = "Core Boost",
 		offlineVault = "Offline Vault",
 		buy = "Buy",
 		maxed = "Maxed",
@@ -400,14 +402,25 @@ return {
 			pickaxe = {
 				[1] = "1 ore per hit",
 				[2] = "2 ore per hit",
-				[3] = "3 ore per hit",
+				[3] = "4 ore per hit",
+				[4] = "8 ore per hit",
+				[5] = "16 ore per hit",
 			},
 			backpack = {
 				[1] = "Holds 10 items",
 				[2] = "Holds 20 items",
 				[3] = "Holds 40 items",
 				[4] = "Holds 80 items",
+				[5] = "Holds 160 items",
+				[6] = "Holds 320 items",
 			},
+			beltSpeed = {
+				[1] = "All your belts are Mk 1",
+				[2] = "All your belts are Mk 2",
+				[3] = "All your belts are Mk 3",
+			},
+			-- Every level: 0% to start with.
+			coreBoost = "Everything sells for {percent}% more",
 			offlineVault = {
 				[1] = "50% offline rate, 8h cap",
 				[2] = "60% offline rate, 10h cap",
@@ -430,13 +443,13 @@ return {
 		richVein = {
 			spawn = "Hyper Vein on your plot!",
 			hit = "+{count} {item}",
-			overcharge = "All drills on this floor 3x for {time}!",
+			overcharge = "This whole floor runs 3x faster for {time}!",
 			neighborHelp = "Helped {player}! Bonus ore!",
 		},
 	},
 
 	geode = {
-		crackPrompt = "Hit 3 times to crack a Geode",
+		crackPrompt = "Hit 6 times to crack a Geode",
 		result = "{rarity} {item}!",
 		hitsLeft = "{count} more hits",
 		oneHitLeft = "1 more hit",
@@ -514,6 +527,7 @@ return {
 	breakthrough = {
 		rumble = "The floor is cracking!",
 		title = "Layer {layer} Unlocked!",
+		reward = "Breakthrough bonus: +{cash}",
 	},
 
 	settings = {

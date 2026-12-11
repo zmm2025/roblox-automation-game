@@ -8,6 +8,7 @@ local RunService = game:GetService("RunService")
 local Content = require(ReplicatedStorage.Shared.content.Content)
 local Cues = require("./Cues")
 local Net = require(ReplicatedStorage.Net)
+local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
 local Store = require("../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Text = require(ReplicatedStorage.Shared.util.Text)
@@ -84,10 +85,11 @@ local function finishQuest(layer: number, number: number, sparks: number)
 	end)
 end
 
-local function breakThrough(layer: number)
+local function breakThrough(layer: number, cash: number)
 	task.delay(UNLOCK_SECONDS, function()
 		local title = Text.fill(Strings.breakthrough.title, { layer = layer })
 		Store.celebrate(title, Strings.layers[layer].name, "core", layer)
+		Store.toast(Text.fill(Strings.breakthrough.reward, { cash = NumberFormat.cash(cash) }), "success", "coin")
 		Cues.play("Breakthrough")
 	end)
 end
@@ -96,7 +98,7 @@ local function hearReward(reward: any)
 	if reward.kind == "Quest" then
 		finishQuest(reward.layer, reward.quest, reward.sparks)
 	elseif reward.kind == "Breakthrough" then
-		breakThrough(reward.layer)
+		breakThrough(reward.layer, reward.cash)
 	elseif reward.kind == "Variant" then
 		local variant = (Strings.variants :: any)[reward.variant]
 		Store.toast(variant.banner, "rare", "sparkle")
@@ -112,7 +114,7 @@ end
 -- The rest ------------------------------------------------------------------------------------------------------------
 
 local function hearUnlocks(message: any)
-	local unlocks, tiers, upgrades = {}, {}, {}
+	local unlocks, tiers, upgrades, tracks = {}, {}, {}, {}
 	for _, id in message.buildings do
 		unlocks[id] = true
 	end
@@ -122,8 +124,11 @@ local function hearUnlocks(message: any)
 	for _, entry in message.upgrades do
 		upgrades[entry.id] = entry.level
 	end
+	for _, entry in message.tracks do
+		tracks[entry.id] = entry.level
+	end
 	unlocks.codexLuck = message.codexLuck
-	Store.setUnlocks(unlocks, tiers, upgrades)
+	Store.setUnlocks(unlocks, tiers, upgrades, tracks)
 	Store.setCodex(message.codexFound, message.codexTotal)
 end
 

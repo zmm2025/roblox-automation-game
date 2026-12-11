@@ -93,6 +93,8 @@ local Store = {
 	tiers = source({} :: { [string]: number }),
 	-- The level of each upgrade, by its id in content/Upgrades.
 	upgrades = source({} :: { [string]: number }),
+	-- The highest level on sale of each upgrade that a quest has put on sale.
+	tracks = source({} :: { [string]: number }),
 	-- Left rail buttons with something new behind them.
 	dots = source({} :: { [string]: boolean }),
 	codex = source({ found = 0, total = 0 }),
@@ -232,10 +234,16 @@ function Store.setUnlocked(id: string, unlocked: boolean)
 end
 
 -- Everything the player has unlocked, with the tiers and the levels.
-function Store.setUnlocks(unlocks: { [string]: boolean }, tiers: { [string]: number }, upgrades: { [string]: number })
+function Store.setUnlocks(
+	unlocks: { [string]: boolean },
+	tiers: { [string]: number },
+	upgrades: { [string]: number },
+	tracks: { [string]: number }
+)
 	Store.unlocks(table.freeze(unlocks))
 	Store.tiers(table.freeze(tiers))
 	Store.upgrades(table.freeze(upgrades))
+	Store.tracks(table.freeze(tracks))
 end
 
 function Store.setDot(name: string, shown: boolean)

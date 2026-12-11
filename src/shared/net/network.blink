@@ -164,6 +164,8 @@ event Unlocks {
 		buildings: string(..32)[..64],
 		tiers: BuildingTier[..64],
 		upgrades: UpgradeLevel[..64],
+		-- The highest level on sale of each upgrade that a quest has put on sale.
+		tracks: UpgradeLevel[..64],
 		codexLuck: boolean,
 		codexFound: u16,
 		codexTotal: u16
@@ -173,7 +175,7 @@ event Unlocks {
 -- Something to celebrate.
 enum RewardKind = "kind" {
 	Quest { layer: u8, quest: u8, sparks: u32 },
-	Breakthrough { layer: u8 },
+	Breakthrough { layer: u8, cash: f64 },
 	-- A rare variant is on its way from one of the player's drills.
 	Variant { variant: string(..32) },
 	-- The first of an item, or of a variant of it. ClaimReward collects what it pays.

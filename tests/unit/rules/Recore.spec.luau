@@ -46,8 +46,10 @@ describe("apply", function()
 		progress.deepest = 5
 		progress.buildings = { drill = true, forge = true }
 		progress.tiers = { drill = 2 }
+		progress.tracks = { core_boost = 16 }
 		progress.codexLuck, progress.firstShiny = true, true
 		levels.pickaxe_power, levels.bigger_bag, levels.offline_vault = 3, 4, 2
+		levels.core_boost, levels.belt_speed = 9, 3
 		return wallet, progress, levels
 	end
 
@@ -73,6 +75,8 @@ describe("apply", function()
 		expect(progress.layers).toEqual({ { quest = 1, sold = 0 } })
 		expect(levels.pickaxe_power).toBe(1)
 		expect(levels.bigger_bag).toBe(1)
+		expect(levels.core_boost).toBe(1)
+		expect(levels.belt_speed).toBe(1)
 	end)
 
 	it("keeps Sparks, what they bought, unlocks and lifetime cash", function()
@@ -84,6 +88,7 @@ describe("apply", function()
 		expect(levels.offline_vault).toBe(2)
 		expect(Progress.isUnlocked(progress, "drill", 2)).toBe(true)
 		expect(Progress.isUnlocked(progress, "forge")).toBe(true)
+		expect(Progress.isOnSale(progress, "core_boost", 2)).toBe(true)
 		expect(progress.codexLuck).toBe(true)
 		expect(progress.firstShiny).toBe(true)
 	end)

@@ -34,9 +34,13 @@ type Account = {
 	buying: TokenBucket.TokenBucket,
 	-- What the player was last told.
 	sent: Message?,
+	-- How many more times to raise their lanes.
+	raising: number,
 }
 
 local TICK_SECONDS = 1 / Grid.TICKS_PER_SECOND
+-- How many more times to raise lanes after buying an upgrade, SyncConfig.PLAYER_SECONDS apart.
+local RAISES = 2
 
 local EconomyService = {}
 
@@ -45,7 +49,7 @@ EconomyService.Reason = table.freeze({
 	Ok = "Ok",
 	RateLimited = "RateLimited",
 	CannotAfford = "CannotAfford",
-	-- It comes from a quest.
+	-- It comes from a quest, or goes on sale after one.
 	NotUnlocked = "NotUnlocked",
 	MaxedOut = "MaxedOut",
 })
@@ -59,8 +63,8 @@ local accounts: { [Player]: Account } = {}
 
 -- Selling -------------------------------------------------------------------------------------------------------------
 
-local function boosts(player: Player): Wallet.Boosts
-	return { friends = Friends.count(player) }
+local function boosts(player: Player, data: PlayerData.Data): Wallet.Boosts
+	return { friends = Friends.count(player), levels = data.upgrades }
 end
 
 local function payForSales(plotIndex: number, stats: Types.Stats)
@@ -70,7 +74,7 @@ local function payForSales(plotIndex: number, stats: Types.Stats)
 	if player == nil or account == nil or data == nil then
 		return
 	end
-	local _, steady = Wallet.earn(data.wallet, stats.soldCount, boosts(player))
+	local _, steady = Wallet.earn(data.wallet, stats.soldCount, boosts(player, data))
 	Wallet.record(account.rate, os.clock(), steady, TICK_SECONDS)
 	if next(stats.soldCount) then
 		EconomyService.sold:Fire(player, stats.soldCount)
@@ -83,7 +87,7 @@ function EconomyService.sellByHand(player: Player, counts: Types.Counts): number
 	if data == nil then
 		return 0
 	end
-	local paid = Wallet.earn(data.wallet, counts, boosts(player))
+	local paid = Wallet.earn(data.wallet, counts, boosts(player, data))
 	EconomyService.sold:Fire(player, counts)
 	return paid
 end
@@ -111,7 +115,9 @@ end
 local function priceOf(_player: Player, changes: { BuildPolicy.Change }): number
 	local total = 0
 	for _, change in changes do
-		local typeId, floor, tier = change.typeId, change.floor, change.tier
+		local typeId, floor = change.typeId, change.floor
+		-- Belt Speed pays for all of the lanes' tiers at once, so removing one mustn't pay any of it back.
+		local tier = if Upgrades.isLane(typeId) then 1 else change.tier
 		if change.kind == "Place" then
 			total += Prices.place(typeId, floor, change.owned) + Prices.upgrades(typeId, floor, tier)
 		elseif change.kind == "Remove" then
@@ -126,7 +132,13 @@ end
 local policy: BuildPolicy.Policy = {
 	isUnlocked = function(player, typeId, tier)
 		local data = PlayerData.get(player)
-		return data ~= nil and Progress.isUnlocked(data.progress, typeId, tier)
+		-- Belt Speed unlocks the lanes' tiers.
+		local needed = if Upgrades.isLane(typeId) then 1 else tier
+		return data ~= nil and Progress.isUnlocked(data.progress, typeId, needed)
+	end,
+	fixedTier = function(player, typeId)
+		local data = PlayerData.get(player)
+		return if data and Upgrades.isLane(typeId) then Upgrades.placeTier(data.upgrades, typeId) else nil
 	end,
 	price = priceOf,
 	charge = function(player, amount)
@@ -141,22 +153,42 @@ local policy: BuildPolicy.Policy = {
 	end,
 }
 
+-- Brings a player's lanes up to their Belt Speed.
+local function raiseLanes(player: Player)
+	local data, plotIndex = PlayerData.get(player), PlotService.getPlot(player)
+	if data == nil or plotIndex == nil then
+		return
+	end
+	local buildings: { Types.BuildingInfo } = {}
+	SimService.world():forEachBuilding(plotIndex, function(building)
+		if Upgrades.isLane(building.typeId) then
+			table.insert(buildings, building)
+		end
+	end)
+	for _, command in Upgrades.beltCommands(data.upgrades, buildings) do
+		SimService.issue(plotIndex, command)
+	end
+end
+
 -- Buys the next level of an upgrade. Returns a Reason.
 function EconomyService.buyUpgrade(player: Player, id: string): string
 	local Reason = EconomyService.Reason
-	local data = PlayerData.get(player)
-	if data == nil or data.upgrades[id] == nil then
+	local data, account = PlayerData.get(player), accounts[player]
+	if data == nil or account == nil or data.upgrades[id] == nil then
 		return Reason.NotUnlocked
 	elseif Upgrades.next(data.upgrades, id) == nil then
 		return Reason.MaxedOut
 	end
 	local price = Upgrades.price(data.upgrades, id)
-	if price == nil then
+	if price == nil or not Upgrades.isOnSale(data.upgrades, id, data.progress) then
 		return Reason.NotUnlocked
 	elseif not Wallet.spend(data.wallet, price) then
 		return Reason.CannotAfford
 	end
 	Upgrades.raise(data.upgrades, id)
+	raiseLanes(player)
+	-- Again in a moment, for any that were about to be placed.
+	account.raising = RAISES
 	EconomyService.upgraded:Fire(player, id)
 	return Reason.Ok
 end
@@ -209,6 +241,10 @@ local function step(dt: number)
 		if data then
 			tell(player, account, data)
 		end
+		if account.raising > 0 then
+			account.raising -= 1
+			raiseLanes(player)
+		end
 	end
 end
 
@@ -221,6 +257,7 @@ function EconomyService.init()
 			rate = Wallet.newRate(now),
 			buying = TokenBucket.new(SyncConfig.BUY_LIMIT, now),
 			sent = nil,
+			raising = 0,
 		}
 	end)
 	Players.PlayerRemoving:Connect(function(player)

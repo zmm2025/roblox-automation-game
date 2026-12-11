@@ -107,7 +107,7 @@ function Mining.hit(state: State, now: number, item: string, levels: Upgrades.Le
 
 	local ore = Upgrades.orePerHit(levels)
 	if isHyperVein then
-		ore = math.max(ore, tools.hyperVein.orePerHit)
+		ore *= tools.hyperVein.oreMultiplier
 	end
 	local count = math.min(ore, room)
 	state.bag[item] = (state.bag[item] or 0) + count
@@ -178,19 +178,26 @@ function Mining.stepVeins(veins: Veins, now: number, floors: { number }): VeinEv
 	return { kind = "VeinStarted", vein = vein }
 end
 
--- Counts a hit on a vein. Returns whether it is the one that overcharges the floor's drills. Count it even when the
+-- Counts a hit on a vein. Returns whether it is the one that overcharges the vein's floor. Count it even when the
 -- backpack is full.
 function Mining.hitVein(vein: Vein): boolean
 	vein.hits += 1
 	return vein.hits == Content.handTools.hyperVein.hitsToOvercharge
 end
 
--- The command that overcharges these drills. `tick` is the plot's.
-function Mining.overcharge(drillIds: { number }, tick: number): Types.Command
+-- The command that overcharges a floor: every drill and machine on it, out of a plot's buildings. `tick` is the plot's.
+function Mining.overcharge(buildings: { Types.BuildingInfo }, floor: number, tick: number): Types.Command
 	local tuning = Content.handTools.hyperVein
+	local ids: { number } = {}
+	for _, building in buildings do
+		local kind = Lookup.buildings[building.typeId].kind
+		if building.floor == floor and (kind == "drill" or kind == "machine") then
+			table.insert(ids, building.id)
+		end
+	end
 	return {
 		kind = "Boost",
-		buildingIds = drillIds,
+		buildingIds = ids,
 		permille = tuning.overchargePermille,
 		untilTick = tick + tuning.overchargeSeconds * Grid.TICKS_PER_SECOND,
 	}

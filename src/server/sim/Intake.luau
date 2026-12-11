@@ -78,6 +78,8 @@ function Intake.accept(player: Player, draft: Draft.Draft, commands: { Types.Com
 			local known = draft.view.catalog.byId[change.typeId]
 			if known and change.kind ~= "Remove" and not policy.isUnlocked(player, change.typeId, change.tier) then
 				return refuse(Intake.Reason.NotUnlocked)
+			elseif change.kind == "SetTier" and policy.fixedTier(player, change.typeId) then
+				return refuse(Intake.Reason.NotUnlocked)
 			end
 		end
 		local ok, reason = draft:try(command)
