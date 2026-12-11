@@ -4,6 +4,7 @@
 
 local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
 
 local Label = require("../components/Label")
 local Motion = require("../Motion")
@@ -19,6 +20,7 @@ local BAR = 0.06 -- of the screen's height
 local INSET = 160
 local SLIDE = TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 local FLASH = TweenInfo.new(0.55, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+local FADE = TweenInfo.new(0.4, Enum.EasingStyle.Linear)
 local SLAM = TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 local LEAVE = TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 
@@ -56,8 +58,9 @@ return function(): any
 		last = now
 		flash.BackgroundColor3 = Vide.untrack(palette).glow
 		if GuiService.ReducedMotionEnabled then
-			-- A plain fade, in and out.
-			flash.BackgroundTransparency = if now == "ride" then 0 else 1
+			-- A plain fade to dark and back, with nothing bright.
+			flash.BackgroundColor3 = Theme.colors.ink
+			TweenService:Create(flash, FADE, { BackgroundTransparency = if now == "ride" then 0 else 1 }):Play()
 		elseif now == "ride" then
 			flash.BackgroundTransparency = 0.15
 			Motion.tween(flash, FLASH, { BackgroundTransparency = 1 })
