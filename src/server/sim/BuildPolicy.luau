@@ -1,9 +1,8 @@
 --!strict
--- What a player may build, and what it costs.
---
--- PLACEHOLDER: until the economy replaces this with BuildPolicy.set, everything is unlocked and free.
+-- What a player may build, and what it costs. EconomyService sets it: until then, everything is unlocked and free.
 
--- One thing a request does. Moving and configuring are always free, so they aren't listed.
+-- One thing a request does. Configuring, and moving within a floor, are always free, so they aren't listed. Moving to
+-- another floor is a Remove and a Place.
 export type Change = {
 	kind: "Place" | "Remove" | "SetTier",
 	typeId: string,

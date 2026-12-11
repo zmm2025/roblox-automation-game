@@ -140,7 +140,7 @@ local function draftOf(plot: Plot): Draft.Draft
 	if known then
 		return known
 	end
-	local draft = Draft.new(world, plot.index, SyncConfig.BUILDINGS_PER_FLOOR)
+	local draft = Draft.new(world, plot.index, Content.tuning.buildingsPerFloor)
 	plot.draft = draft
 	for _, command in plot.commands do
 		draft:try(command)

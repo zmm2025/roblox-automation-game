@@ -202,6 +202,10 @@ export type Options = {
 	latency: number?,
 	-- The most extra time one can take.
 	jitter: number?,
+	-- Runs the rest of the game's rules too: cash, quests, the pickaxe and so on.
+	play: boolean?,
+	-- Everyone is friends with everyone.
+	friends: boolean?,
 }
 
 type Message = { at: number, deliver: () -> () }
@@ -213,6 +217,11 @@ export type Player = {
 	client: (path: string) -> any,
 	-- Where the client's camera is, as a Position.
 	camera: any,
+	-- Where they stand: Character.PrimaryPart.Position is a Position.
+	Character: any,
+	Parent: any,
+	SetAttribute: any,
+	IsFriendsWithAsync: any,
 	heartbeat: any,
 	reliableFrom: number,
 	reliableTo: number,
@@ -324,6 +333,9 @@ function place.start(options: Options?): Session
 		getUnlocked = function(index: number)
 			return unlocked[index] or 1
 		end,
+		getOwner = function(index: number): Player?
+			return owners[index]
+		end,
 		getPlot = function(player: Player): number?
 			for index, owner in owners do
 				if owner == player then
@@ -371,8 +383,18 @@ function place.start(options: Options?): Session
 	session.server = loader(globals, { ["src/server/world/PlotService.luau"] = plotService })
 
 	local simService = session.server("src/server/sim/SimService")
-	simService.init()
-	simService.start()
+	local services = { simService }
+	if session.options.play then
+		for _, name in { "EconomyService", "ProgressService", "MiningService", "LuckService", "PlayerData" } do
+			table.insert(services, session.server(`src/server/play/{name}`))
+		end
+	end
+	for _, service in services do
+		service.init()
+	end
+	for _, service in services do
+		service.start()
+	end
 	return session
 end
 
@@ -387,6 +409,12 @@ function Session.join(self: Session): Player
 		Name = `Player{id + 1}`,
 		client = nil :: any,
 		camera = { X = 0, Y = 0, Z = 0 },
+		Character = nil,
+		Parent = self.playersService,
+		SetAttribute = function() end,
+		IsFriendsWithAsync = function()
+			return self.options.friends == true
+		end,
 		heartbeat = newSignal(),
 		reliableFrom = 0,
 		reliableTo = 0,

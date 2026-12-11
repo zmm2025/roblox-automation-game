@@ -1,0 +1,239 @@
+--!strict
+-- Everyone's cash, Sparks and Core Shards. Pays for what plots and players sell, and charges for buildings and upgrades.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local ServerScriptService = game:GetService("ServerScriptService")
+
+local BuildPolicy = require(script.Parent.Parent.sim.BuildPolicy)
+local Friends = require(script.Parent.Friends)
+local Grid = require(ReplicatedStorage.Shared.sim.Grid)
+local Net = require(ServerScriptService.Net)
+local PlayerData = require(script.Parent.PlayerData)
+local PlotService = require(script.Parent.Parent.world.PlotService)
+local Prices = require(ReplicatedStorage.Shared.rules.Prices)
+local Progress = require(ReplicatedStorage.Shared.rules.Progress)
+local Signal = require(ReplicatedStorage.Packages.Signal)
+local SimService = require(script.Parent.Parent.sim.SimService)
+local SyncConfig = require(ReplicatedStorage.Shared.net.SyncConfig)
+local TokenBucket = require(script.Parent.Parent.sim.TokenBucket)
+local Types = require(ReplicatedStorage.Shared.sim.Types)
+local Upgrades = require(ReplicatedStorage.Shared.rules.Upgrades)
+local Wallet = require(ReplicatedStorage.Shared.rules.Wallet)
+
+type Event<T...> = {
+	Fire: (self: any, T...) -> (),
+	Connect: (self: any, handler: (T...) -> ()) -> { Disconnect: (self: any) -> () },
+}
+
+type Message = { cash: number, cashPerSecond: number, sparks: number, shards: number }
+
+type Account = {
+	rate: Wallet.Rate,
+	buying: TokenBucket.TokenBucket,
+	-- What the player was last told.
+	sent: Message?,
+}
+
+local TICK_SECONDS = 1 / Grid.TICKS_PER_SECOND
+
+local EconomyService = {}
+
+-- Why an upgrade can't be bought.
+EconomyService.Reason = table.freeze({
+	Ok = "Ok",
+	RateLimited = "RateLimited",
+	CannotAfford = "CannotAfford",
+	-- It comes from a quest.
+	NotUnlocked = "NotUnlocked",
+	MaxedOut = "MaxedOut",
+})
+
+-- Fires with (player, counts) when their factory or they themselves have sold something, after it's paid for.
+EconomyService.sold = (Signal.new() :: any) :: Event<Player, Types.Counts>
+-- Fires with (player, id) when they get a level of an upgrade.
+EconomyService.upgraded = (Signal.new() :: any) :: Event<Player, string>
+
+local accounts: { [Player]: Account } = {}
+
+-- Selling -------------------------------------------------------------------------------------------------------------
+
+local function boosts(player: Player): Wallet.Boosts
+	return { friends = Friends.count(player) }
+end
+
+local function payForSales(plotIndex: number, stats: Types.Stats)
+	local player = PlotService.getOwner(plotIndex)
+	local account = player and accounts[player]
+	local data = player and PlayerData.get(player)
+	if player == nil or account == nil or data == nil then
+		return
+	end
+	local _, steady = Wallet.earn(data.wallet, stats.soldCount, boosts(player))
+	Wallet.record(account.rate, os.clock(), steady, TICK_SECONDS)
+	if next(stats.soldCount) then
+		EconomyService.sold:Fire(player, stats.soldCount)
+	end
+end
+
+-- Pays for what a player carried to a seller. Returns the cash paid.
+function EconomyService.sellByHand(player: Player, counts: Types.Counts): number
+	local data = PlayerData.get(player)
+	if data == nil then
+		return 0
+	end
+	local paid = Wallet.earn(data.wallet, counts, boosts(player))
+	EconomyService.sold:Fire(player, counts)
+	return paid
+end
+
+-- Rewards -------------------------------------------------------------------------------------------------------------
+
+-- Both must be whole.
+function EconomyService.giveCash(player: Player, amount: number)
+	local data = PlayerData.get(player)
+	if data then
+		Wallet.add(data.wallet, amount)
+	end
+end
+
+function EconomyService.giveSparks(player: Player, amount: number)
+	local data = PlayerData.get(player)
+	if data then
+		data.wallet.sparks += amount
+	end
+end
+
+-- Spending ------------------------------------------------------------------------------------------------------------
+
+-- What a build request costs. Below zero pays back.
+local function priceOf(_player: Player, changes: { BuildPolicy.Change }): number
+	local total = 0
+	for _, change in changes do
+		local typeId, floor, tier = change.typeId, change.floor, change.tier
+		if change.kind == "Place" then
+			total += Prices.place(typeId, floor, change.owned) + Prices.upgrades(typeId, floor, tier)
+		elseif change.kind == "Remove" then
+			total -= Prices.refund(typeId, floor, change.owned, tier)
+		else
+			total += Prices.upgrades(typeId, floor, tier) - Prices.upgrades(typeId, floor, change.fromTier or 1)
+		end
+	end
+	return total
+end
+
+local policy: BuildPolicy.Policy = {
+	isUnlocked = function(player, typeId, tier)
+		local data = PlayerData.get(player)
+		return data ~= nil and Progress.isUnlocked(data.progress, typeId, tier)
+	end,
+	price = priceOf,
+	charge = function(player, amount)
+		local data = PlayerData.get(player)
+		return data ~= nil and Wallet.spend(data.wallet, { currency = "cash", amount = amount })
+	end,
+	refund = function(player, amount)
+		local data = PlayerData.get(player)
+		if data then
+			Wallet.giveBack(data.wallet, amount)
+		end
+	end,
+}
+
+-- Buys the next level of an upgrade. Returns a Reason.
+function EconomyService.buyUpgrade(player: Player, id: string): string
+	local Reason = EconomyService.Reason
+	local data = PlayerData.get(player)
+	if data == nil or data.upgrades[id] == nil then
+		return Reason.NotUnlocked
+	elseif Upgrades.next(data.upgrades, id) == nil then
+		return Reason.MaxedOut
+	end
+	local price = Upgrades.price(data.upgrades, id)
+	if price == nil then
+		return Reason.NotUnlocked
+	elseif not Wallet.spend(data.wallet, price) then
+		return Reason.CannotAfford
+	end
+	Upgrades.raise(data.upgrades, id)
+	EconomyService.upgraded:Fire(player, id)
+	return Reason.Ok
+end
+
+local function answerBuy(player: Player, id: string)
+	local account = accounts[player]
+	if account == nil then
+		return
+	end
+	local reason: string = EconomyService.Reason.RateLimited
+	if account.buying:take(os.clock()) then
+		reason = EconomyService.buyUpgrade(player, id)
+	end
+	Net.UpgradeResult.fire(player, { id = id, ok = reason == EconomyService.Reason.Ok, reason = reason })
+end
+
+-- Telling players -------------------------------------------------------------------------------------------------------
+
+local function tell(player: Player, account: Account, data: PlayerData.Data)
+	local wallet = data.wallet
+	local message: Message = {
+		cash = wallet.cash,
+		cashPerSecond = Wallet.liveRate(account.rate, os.clock()),
+		sparks = wallet.sparks,
+		shards = wallet.shards,
+	}
+	local sent = account.sent
+	if
+		sent == nil
+		or sent.cash ~= message.cash
+		or sent.cashPerSecond ~= message.cashPerSecond
+		or sent.sparks ~= message.sparks
+		or sent.shards ~= message.shards
+	then
+		account.sent = message
+		Net.Wallet.fire(player, message)
+	end
+end
+
+local sinceTold = 0
+
+local function step(dt: number)
+	sinceTold += dt
+	if sinceTold < SyncConfig.PLAYER_SECONDS then
+		return
+	end
+	sinceTold = 0
+	for player, account in accounts do
+		local data = PlayerData.get(player)
+		if data then
+			tell(player, account, data)
+		end
+	end
+end
+
+function EconomyService.init()
+	BuildPolicy.set(policy)
+	SimService.statsDrained:Connect(payForSales)
+	PlayerData.loaded:Connect(function(player)
+		local now = os.clock()
+		accounts[player] = {
+			rate = Wallet.newRate(now),
+			buying = TokenBucket.new(SyncConfig.BUY_LIMIT, now),
+			sent = nil,
+		}
+	end)
+	Players.PlayerRemoving:Connect(function(player)
+		accounts[player] = nil
+	end)
+end
+
+function EconomyService.start()
+	Friends.start()
+	Net.BuyUpgrade.on(function(player, message)
+		answerBuy(player, message.id)
+	end)
+	RunService.Heartbeat:Connect(step)
+end
+
+return EconomyService

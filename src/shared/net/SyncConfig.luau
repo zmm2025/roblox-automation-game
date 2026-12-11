@@ -10,12 +10,17 @@ local SyncConfig = {
 	CLOCK_TICKS = 10,
 	-- The least time between two layouts of one plot.
 	LAYOUT_SECONDS = 2,
-	BUILDINGS_PER_FLOOR = 500,
 
 	-- How many messages of each kind a player may send at once, and how fast they get more.
 	BUILD_LIMIT = { burst = 20, perSecond = 10 },
 	SUBSCRIBE_LIMIT = { burst = 12, perSecond = 2 },
 	RESYNC_LIMIT = { burst = 4, perSecond = 0.5 },
+	-- A little faster than a pickaxe swings.
+	MINE_LIMIT = { burst = 4, perSecond = 4 },
+	BUY_LIMIT = { burst = 5, perSecond = 3 },
+	CLAIM_LIMIT = { burst = 20, perSecond = 5 },
+	-- The least time between two messages about a player's cash or their progress.
+	PLAYER_SECONDS = 0.2,
 	-- The most things one build request can do. The same as in network.blink.
 	ACTIONS_PER_REQUEST = 500,
 

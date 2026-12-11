@@ -1,0 +1,415 @@
+--!strict
+-- The game's rules running on the server, with players who mine, sell, build and finish quests.
+
+local Content = require("../../../src/shared/content/Content")
+local Prices = require("../../../src/shared/rules/Prices")
+local WorldConfig = require("../../../src/shared/WorldConfig")
+local harness = require("../../harness")
+local place = require("../../place")
+
+local describe, it, expect = harness.describe, harness.it, harness.expect
+
+local NODE = Content.floors[1].nodes[1]
+local DRILL = { kind = "Place", typeId = "drill", floor = 1, x = NODE.x, z = NODE.z, rot = 2 }
+
+type Table = { [string]: any }
+
+local function start(options: place.Options?): any
+	local settings: any = table.clone(options or {} :: any)
+	settings.play = true
+	return place.start(settings)
+end
+
+-- Puts a player somewhere on their floor 1, in cells.
+local function stand(session: any, player: any, x: number, z: number)
+	local plotIndex = session.plots.getPlot(player)
+	local worldX, worldY, worldZ = WorldConfig.plotToWorldXYZ(plotIndex, x * 4, 3, z * 4)
+	player.Character = { PrimaryPart = { Position = { X = worldX, Y = worldY, Z = worldZ } } }
+end
+
+-- Joins, and keeps what the server tells the player.
+local function join(session: any): (any, Table)
+	local player = session:join()
+	local heard: Table = { rewards = {}, hits = {}, sold = {}, upgrades = {} }
+	local net = player.client("build/net/Client")
+	for _, name in { "Wallet", "Backpack", "Progress", "Unlocks" } do
+		net[name].on(function(message: any)
+			heard[name] = message
+		end)
+	end
+	local lists =
+		{ Reward = heard.rewards, MineResult = heard.hits, BagSold = heard.sold, UpgradeResult = heard.upgrades }
+	for name, list in lists :: Table do
+		net[name].on(function(message: any)
+			table.insert(list, message)
+		end)
+	end
+	stand(session, player, 2, 2)
+	session:run(0.5)
+	return player, heard
+end
+
+local function dataOf(session: any, player: any): any
+	return session.server("src/server/play/PlayerData").get(player)
+end
+
+local function economy(session: any): any
+	return session.server("src/server/play/EconomyService")
+end
+
+-- Swings a pickaxe at a node of floor 1 this many times.
+local function mine(session: any, player: any, count: number, node: number?, floor: number?)
+	local net = player.client("build/net/Client")
+	for _ = 1, count do
+		net.MineHit.fire({ floor = floor or 1, node = node or 1 })
+		session:run(0.42)
+	end
+end
+
+local function build(session: any, player: any, commands: { any }): string
+	local request = player.client("src/client/sim/BuildClient").batch(commands)
+	session:run(0.5)
+	return request.reason
+end
+
+-- Mines and sells until the first quest is done, which leaves exactly the price of a drill.
+local function firstQuest(session: any, player: any)
+	stand(session, player, NODE.x - 1, NODE.z + 1)
+	mine(session, player, Content.quests[1][1].goal.count)
+	stand(session, player, 12, 21)
+	session:run(0.6)
+end
+
+local function kinds(rewards: { any }): { [string]: number }
+	local counts = {}
+	for _, reward in rewards do
+		counts[reward.kind] = (counts[reward.kind] or 0) + 1
+	end
+	return counts
+end
+
+describe("a new player", function()
+	it("starts with nothing", function()
+		local session = start()
+		local _, heard = join(session)
+		expect(heard.Wallet).toEqual({ cash = 0, cashPerSecond = 0, sparks = 0, shards = 0 })
+		expect(heard.Backpack).toEqual({ count = 0, capacity = 10 })
+		expect(heard.Progress.layer).toBe(1)
+		expect(heard.Progress.quest).toBe(1)
+		expect(heard.Progress.sold).toBe(0)
+		expect(heard.Unlocks.buildings).toEqual({})
+	end)
+
+	it("mines, sells and finishes the first quest", function()
+		local session = start()
+		local player, heard = join(session)
+		local goal = Content.quests[1][1].goal.count
+		stand(session, player, NODE.x - 1, NODE.z + 1)
+		mine(session, player, goal)
+		expect(#heard.hits).toBe(goal)
+		expect(heard.hits[1]).toEqual({ floor = 1, node = 1, hit = { kind = "Ore", item = "sunstone_ore", count = 1 } })
+		expect(heard.Backpack.count).toBe(goal)
+		expect(heard.Wallet.cash).toBe(0)
+
+		stand(session, player, 12, 21)
+		session:run(0.6)
+		local price = Prices.place("drill", 1, 0)
+		expect(heard.Wallet.cash).toBe(price)
+		expect(heard.Backpack.count).toBe(0)
+		expect(#heard.sold).toBe(1)
+		expect(heard.sold[1].cash).toBe(price)
+		expect(heard.sold[1].items).toEqual({ { item = "sunstone_ore", count = goal } })
+		expect(kinds(heard.rewards)).toEqual({ Discovery = 1, Quest = 1 })
+		expect(heard.Progress.quest).toBe(2)
+		expect(heard.Wallet.sparks).toBe(Content.tuning.sparks.quest)
+		table.sort(heard.Unlocks.buildings)
+		expect(heard.Unlocks.buildings).toEqual({ "belt", "drill" })
+	end)
+end)
+
+describe("the pickaxe", function()
+	it("can't hit what it can't reach", function()
+		local session = start()
+		local player, heard = join(session)
+		mine(session, player, 2)
+		player.Character = nil
+		mine(session, player, 2)
+		stand(session, player, NODE.x, NODE.z)
+		mine(session, player, 1, 99)
+		mine(session, player, 1, 1, 2)
+		mine(session, player, 1, 1, 99)
+		mine(session, player, 1, 0, 0)
+		expect(#heard.hits).toBe(0)
+		mine(session, player, 1)
+		expect(#heard.hits).toBe(1)
+	end)
+
+	it("can't hit another plot's nodes", function()
+		local session = start()
+		local a, heardA = join(session)
+		local b, heardB = join(session)
+		stand(session, a, NODE.x, NODE.z)
+		b.Character = a.Character
+		mine(session, b, 2)
+		expect(#heardA.hits + #heardB.hits).toBe(0)
+	end)
+
+	it("swings no faster than it should", function()
+		local session = start()
+		local player, heard = join(session)
+		stand(session, player, NODE.x, NODE.z)
+		local net = player.client("build/net/Client")
+		local startedAt = session.now
+		for _ = 1, 100 do
+			net.MineHit.fire({ floor = 1, node = 1 })
+			session:run(0.02)
+		end
+		session:run(0.2)
+		expect(#heard.hits <= (session.now - startedAt) / 0.35 + 1).toBe(true)
+		expect(#heard.hits >= 3).toBe(true)
+	end)
+
+	it("says when the backpack is full", function()
+		local session = start()
+		local player, heard = join(session)
+		stand(session, player, NODE.x, NODE.z)
+		mine(session, player, 12)
+		expect(heard.Backpack).toEqual({ count = 10, capacity = 10 })
+		expect(heard.hits[#heard.hits].hit.kind).toBe("BagFull")
+	end)
+end)
+
+describe("building", function()
+	it("costs what it should, and pays back", function()
+		local session = start()
+		local player, heard = join(session)
+		expect(build(session, player, { DRILL })).toBe("NotUnlocked")
+		firstQuest(session, player)
+		expect(build(session, player, { DRILL })).toBe("Ok")
+		expect(heard.Wallet.cash).toBe(0)
+
+		local second = table.clone(DRILL)
+		second.x, second.z = Content.floors[1].nodes[2].x, Content.floors[1].nodes[2].z
+		economy(session).giveCash(player, Prices.place("drill", 1, 1) - 1)
+		expect(build(session, player, { second })).toBe("CannotAfford")
+		expect(heard.Wallet.cash).toBe(0 + Prices.place("drill", 1, 1) - 1)
+		economy(session).giveCash(player, 1)
+		expect(build(session, player, { second })).toBe("Ok")
+		expect(heard.Wallet.cash).toBe(0)
+
+		expect(build(session, player, { { kind = "Remove", id = 1 } })).toBe("Ok")
+		expect(heard.Wallet.cash).toBe(Prices.place("drill", 1, 1))
+		expect(dataOf(session, player).wallet.lifetime).toBe(Prices.place("drill", 1, 0) + Prices.place("drill", 1, 1))
+	end)
+
+	it("charges for upgrades", function()
+		local session = start()
+		local player, heard = join(session)
+		firstQuest(session, player)
+		build(session, player, { DRILL })
+		local upgrade = Prices.upgrade("drill", 1, 2)
+		economy(session).giveCash(player, upgrade + 5)
+		expect(build(session, player, { { kind = "SetTier", id = 1, tier = 2 } })).toBe("NotUnlocked")
+		dataOf(session, player).progress.tiers.drill = 2
+		expect(build(session, player, { { kind = "SetTier", id = 1, tier = 2 } })).toBe("Ok")
+		expect(heard.Wallet.cash).toBe(5)
+		build(session, player, { { kind = "Remove", id = 1 } })
+		expect(heard.Wallet.cash).toBe(5 + upgrade + Prices.place("drill", 1, 0))
+	end)
+
+	it("charges for moving to a dearer floor", function()
+		local session = start()
+		local player, heard = join(session)
+		firstQuest(session, player)
+		build(session, player, { DRILL })
+		session.plots.unlockFloor(session.plots.getPlot(player), 2)
+		session:run(0.3)
+		local node = Content.floors[2].nodes[1]
+		local move = { kind = "Move", id = 1, floor = 2, x = node.x, z = node.z, rot = 2 }
+		expect(build(session, player, { move })).toBe("CannotAfford")
+		local price = Prices.place("drill", 2, 0) - Prices.place("drill", 1, 0)
+		economy(session).giveCash(player, price)
+		expect(build(session, player, { move })).toBe("Ok")
+		expect(heard.Wallet.cash).toBe(0)
+		local within = table.clone(move)
+		within.x, within.z = Content.floors[2].nodes[2].x, Content.floors[2].nodes[2].z
+		expect(build(session, player, { within })).toBe("Ok")
+		expect(heard.Wallet.cash).toBe(0)
+	end)
+end)
+
+describe("a factory", function()
+	it("earns by itself and counts towards quests", function()
+		local session = start()
+		local player, heard = join(session)
+		firstQuest(session, player)
+		build(session, player, { DRILL })
+		build(session, player, {
+			{ kind = "Place", typeId = "belt", floor = 1, x = NODE.x + 1, z = 19, rot = 2 },
+			{ kind = "Place", typeId = "belt", floor = 1, x = NODE.x + 1, z = 20, rot = 2 },
+			{ kind = "Place", typeId = "belt", floor = 1, x = NODE.x + 1, z = 21, rot = 2 },
+		})
+		stand(session, player, 2, 2)
+		session:run(30)
+		expect(heard.Wallet.cash > 20).toBe(true)
+		expect(heard.Progress.sold * 2).toBe(heard.Wallet.cash)
+		expect(heard.Wallet.cashPerSecond).toBeCloseTo(1, 0.25)
+	end)
+
+	it("opens the next floor after a layer's last quest", function()
+		local session = start()
+		local player, heard = join(session)
+		local progress = session.server("src/server/play/ProgressService")
+		for _ = 1, #Content.quests[1] do
+			expect(progress.completeQuest(player)).toBe(true)
+		end
+		session:run(0.5)
+		local plotIndex = session.plots.getPlot(player)
+		expect(session.plots.getUnlocked(plotIndex)).toBe(2)
+		expect(session.server("src/server/sim/SimService").world():floors(plotIndex)).toBe(2)
+		expect(heard.Progress.layer).toBe(2)
+		expect(heard.Progress.quest).toBe(1)
+		local counts = kinds(heard.rewards)
+		expect(counts.Quest).toBe(#Content.quests[1])
+		expect(counts.Breakthrough).toBe(1)
+	end)
+
+	it("makes the first Shiny on time", function()
+		local session = start()
+		local player, heard = join(session)
+		local first = Content.tuning.firstShiny
+		local progress = session.server("src/server/play/ProgressService")
+		for _ = 1, first.quest - 1 do
+			progress.completeQuest(player)
+		end
+		economy(session).giveCash(player, 1000)
+		session:run(0.3)
+		expect(build(session, player, {
+			DRILL,
+			{ kind = "Place", typeId = "belt", floor = 1, x = NODE.x + 1, z = 19, rot = 2 },
+			{ kind = "Place", typeId = "belt", floor = 1, x = NODE.x + 1, z = 20, rot = 2 },
+			{ kind = "Place", typeId = "belt", floor = 1, x = NODE.x + 1, z = 21, rot = 2 },
+		})).toBe("Ok")
+		session:run(4)
+		expect(kinds(heard.rewards).Variant).toBe(nil)
+		economy(session).sellByHand(player, { sunstone_bar = { none = first.sold } })
+		session:run(12)
+		local variants = {}
+		for _, reward in heard.rewards do
+			if reward.kind == "Variant" then
+				table.insert(variants, reward.variant)
+			end
+		end
+		expect(variants[1]).toBe(first.variant)
+		expect(dataOf(session, player).codex.sunstone_ore[first.variant]).toBe(false)
+	end)
+end)
+
+describe("upgrades", function()
+	it("are bought with cash", function()
+		local session = start()
+		local player, heard = join(session)
+		local net = player.client("build/net/Client")
+		local price = Content.upgrades.pickaxe_power[2].price :: any
+		net.BuyUpgrade.fire({ id = "pickaxe_power" })
+		session:run(0.5)
+		economy(session).giveCash(player, price.amount)
+		net.BuyUpgrade.fire({ id = "pickaxe_power" })
+		session:run(1)
+		net.BuyUpgrade.fire({ id = "bigger_bag" })
+		net.BuyUpgrade.fire({ id = "nonsense" })
+		session:run(1)
+		expect(heard.upgrades).toEqual({
+			{ id = "pickaxe_power", ok = false, reason = "CannotAfford" },
+			{ id = "pickaxe_power", ok = true, reason = "Ok" },
+			{ id = "bigger_bag", ok = false, reason = "NotUnlocked" },
+			{ id = "nonsense", ok = false, reason = "NotUnlocked" },
+		})
+		expect(heard.Wallet.cash).toBe(0)
+		stand(session, player, NODE.x, NODE.z)
+		mine(session, player, 1)
+		expect(heard.Backpack.count).toBe(Content.upgrades.pickaxe_power[2].orePerHit)
+	end)
+
+	it("can't be flooded", function()
+		local session = start()
+		local player, heard = join(session)
+		local net = player.client("build/net/Client")
+		for _ = 1, 30 do
+			net.BuyUpgrade.fire({ id = "pickaxe_power" })
+		end
+		session:run(0.5)
+		local limited = 0
+		for _, result in heard.upgrades do
+			if result.reason == "RateLimited" then
+				limited += 1
+			end
+		end
+		expect(limited >= 20).toBe(true)
+	end)
+
+	it("from quests make the backpack bigger", function()
+		local session = start()
+		local player, heard = join(session)
+		local progress = session.server("src/server/play/ProgressService")
+		while dataOf(session, player).upgrades.bigger_bag == 1 do
+			expect(progress.completeQuest(player)).toBe(true)
+		end
+		session:run(0.5)
+		expect(heard.Backpack.capacity).toBe(Content.upgrades.bigger_bag[2].slots)
+	end)
+end)
+
+describe("the Codex", function()
+	it("pays Sparks once for each find", function()
+		local session = start()
+		local player, heard = join(session)
+		stand(session, player, NODE.x, NODE.z)
+		mine(session, player, 2)
+		local net = player.client("build/net/Client")
+		for _ = 1, 3 do
+			net.ClaimReward.fire({ item = "sunstone_ore", variant = "none" })
+		end
+		net.ClaimReward.fire({ item = "sunstone_ore", variant = "voidheart" })
+		session:run(0.5)
+		expect(heard.Wallet.sparks).toBe(Content.tuning.sparks.firstOfItem)
+		expect(kinds(heard.rewards)).toEqual({ Discovery = 1, Claimed = 1 })
+		expect(heard.Unlocks.codexFound).toBe(1)
+	end)
+end)
+
+describe("several players", function()
+	it("keep their money apart", function()
+		local session = start()
+		local a, heardA = join(session)
+		local b, heardB = join(session)
+		firstQuest(session, a)
+		expect(heardA.Wallet.cash).toBe(Prices.place("drill", 1, 0))
+		expect(heardB.Wallet.cash).toBe(0)
+		expect(heardB.Progress.sold).toBe(0)
+		expect(build(session, b, { DRILL })).toBe("NotUnlocked")
+		expect(build(session, a, { DRILL })).toBe("Ok")
+		expect(heardA.Wallet.cash).toBe(0)
+		economy(session).giveCash(b, 70)
+		session:run(0.5)
+		expect(heardA.Wallet.cash).toBe(0)
+		expect(heardB.Wallet.cash).toBe(70)
+
+		session:leave(a)
+		session:run(1)
+		expect(dataOf(session, a)).toBe(nil)
+		expect(heardB.Wallet.cash).toBe(70)
+		local c, heardC = join(session)
+		expect(heardC.Wallet.cash).toBe(0)
+		expect(session.plots.getPlot(c)).toBe(1)
+	end)
+
+	it("earn more with friends", function()
+		local session = start({ friends = true })
+		local a, heard = join(session)
+		join(session)
+		economy(session).sellByHand(a, { sunstone_ore = { none = 100 } })
+		session:run(0.5)
+		expect(heard.Wallet.cash).toBe(200 * (1000 + Content.tuning.friendBoostPermille) / 1000)
+	end)
+end)

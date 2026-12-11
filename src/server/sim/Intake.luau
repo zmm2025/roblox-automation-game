@@ -22,29 +22,43 @@ Intake.Reason = table.freeze({
 })
 
 -- What the player must have unlocked for a command, and what it's charged as. Only for commands that pass the draft.
-local function describe(draft: Draft.Draft, command: Types.Command): BuildPolicy.Change?
+local function describe(draft: Draft.Draft, command: Types.Command): { BuildPolicy.Change }
 	if command.kind == "Place" then
 		return {
-			kind = "Place",
-			typeId = command.typeId,
-			floor = command.floor,
-			tier = command.tier or 1,
-			owned = draft:count(command.typeId, command.floor),
+			{
+				kind = "Place",
+				typeId = command.typeId,
+				floor = command.floor,
+				tier = command.tier or 1,
+				owned = draft:count(command.typeId, command.floor),
+			},
 		}
+	elseif command.kind == "Move" then
+		local building = draft:building(command.id)
+		-- Prices differ from floor to floor.
+		if building and building.floor ~= command.floor then
+			local function change(kind: "Place" | "Remove", floor: number): BuildPolicy.Change
+				local typeId, tier = building.typeId, building.tier
+				return { kind = kind, typeId = typeId, floor = floor, tier = tier, owned = draft:count(typeId, floor) }
+			end
+			return { change("Remove", building.floor), change("Place", command.floor) }
+		end
 	elseif command.kind == "Remove" or command.kind == "SetTier" then
 		local building = draft:building(command.id)
 		if building then
 			return {
-				kind = command.kind,
-				typeId = building.typeId,
-				floor = building.floor,
-				tier = if command.kind == "SetTier" then command.tier else building.tier,
-				fromTier = if command.kind == "SetTier" then building.tier else nil,
-				owned = draft:count(building.typeId, building.floor),
-			} :: BuildPolicy.Change
+				{
+					kind = command.kind,
+					typeId = building.typeId,
+					floor = building.floor,
+					tier = if command.kind == "SetTier" then command.tier else building.tier,
+					fromTier = if command.kind == "SetTier" then building.tier else nil,
+					owned = draft:count(building.typeId, building.floor),
+				} :: BuildPolicy.Change,
+			}
 		end
 	end
-	return nil
+	return {}
 end
 
 -- Runs all of a request's commands on the draft and settles the price, or changes nothing. Returns a reason.
@@ -59,10 +73,10 @@ function Intake.accept(player: Player, draft: Draft.Draft, commands: { Types.Com
 	end
 
 	for _, command in commands do
-		local change = describe(draft, command)
-		local known = change and draft.view.catalog.byId[change.typeId]
-		if change and known and change.kind ~= "Remove" then
-			if not policy.isUnlocked(player, change.typeId, change.tier) then
+		local described = describe(draft, command)
+		for _, change in described do
+			local known = draft.view.catalog.byId[change.typeId]
+			if known and change.kind ~= "Remove" and not policy.isUnlocked(player, change.typeId, change.tier) then
 				return refuse(Intake.Reason.NotUnlocked)
 			end
 		end
@@ -70,9 +84,7 @@ function Intake.accept(player: Player, draft: Draft.Draft, commands: { Types.Com
 		if not ok then
 			return refuse(reason)
 		end
-		if change then
-			table.insert(changes, change)
-		end
+		table.move(described, 1, #described, #changes + 1, changes)
 	end
 
 	if #changes > 0 then

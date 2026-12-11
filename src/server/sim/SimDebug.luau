@@ -36,7 +36,8 @@ local function countSold(plotIndex: number, stats: Types.Stats)
 	end
 end
 
-local function build(player: Player, name: string)
+-- Asks for a DebugLayouts factory as if a player had.
+function SimDebug.build(player: Player, name: string)
 	local wire = Wire.new(Content)
 	local actions = {}
 	for _, building in DebugLayouts[name] do
@@ -95,7 +96,7 @@ function SimDebug.start()
 	remote.Parent = ReplicatedStorage
 
 	local commands: { [string]: (...any) -> any } = {
-		build = build,
+		build = SimDebug.build,
 		state = state,
 		client = function(player: Player, ...)
 			return remote:InvokeClient(player, ...)
