@@ -220,10 +220,10 @@ function World.view(self: World, plotId: PlotId, id: number): (Types.Status, num
 	return status, progress, station.inN, station.outN
 end
 
-function World.inputCount(self: World, plotId: PlotId, id: number, item: number): number
+function World.inputCount(self: World, plotId: PlotId, id: number, itemId: string): number
 	local building = plotOf(self, plotId).byId[id]
 	local station = building and building.station
-	return if station then station.inCount[item] or 0 else 0
+	return if station then station.inCount[self.catalog.itemIndex[itemId]] or 0 else 0
 end
 
 type ItemVisit = (lane: Types.LaneRef, pos: number, item: number, variant: number, uid: number, side: number) -> ()

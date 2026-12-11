@@ -21,6 +21,11 @@ function Grid.cell(x: number, z: number): number
 	return z * Grid.SIZE + x + 1
 end
 
+-- The x and z of a cell key.
+function Grid.at(cell: number): (number, number)
+	return (cell - 1) % Grid.SIZE, (cell - 1) // Grid.SIZE
+end
+
 function Grid.inBounds(x: number, z: number): boolean
 	return x >= 0 and z >= 0 and x < Grid.SIZE and z < Grid.SIZE
 end

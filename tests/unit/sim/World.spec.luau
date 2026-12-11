@@ -659,7 +659,7 @@ describe("fuzz", function()
 		for seed = 1, 2 do
 			local world = simkit.world(simkit.content(NODES), FACTORY)
 			local rng = simkit.rng(seed * 77)
-			for tick = 1, 5000 do
+			for tick = 1, 10000 do
 				if tick % 4 == 0 then
 					world:apply(1, randomCommand(world, rng))
 				end

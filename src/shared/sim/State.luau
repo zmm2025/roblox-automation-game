@@ -4,6 +4,7 @@
 -- Hashes a plot's state, and saves and restores it.
 
 local Catalog = require("./Catalog")
+local Grid = require("./Grid")
 local Hash = require("./Hash")
 local Links = require("./Links")
 local Model = require("./Model")
@@ -14,6 +15,9 @@ type Station = Model.Station
 type Plot = Model.Plot
 
 local SIDE = Catalog.SIDE
+
+-- Added to a building's cell when its config follows.
+local CONFIGURED = 1024
 
 local State = {}
 
@@ -33,9 +37,11 @@ local function write(plot: Plot, forHash: boolean, put: (value: number, bytes: n
 		local def = building.def
 		put(def.index, 1)
 		put(building.floor * 16 + building.rot * 4 + building.tier - 1, 1)
-		put(building.x, 1)
-		put(building.z, 1)
-		put(building.config, 2)
+		local configured = building.config ~= 0
+		put(building.cell + (if configured then CONFIGURED else 0), 2)
+		if configured then
+			put(building.config, 2)
+		end
 		-- Ids are handed out in the order things were placed. Only rolls depend on them.
 		if not forHash or def.rolled then
 			put(building.id, 4)
@@ -138,7 +144,10 @@ function State.load(catalog: Catalog.Catalog, data: buffer): Plot
 	for _ = 1, take(2) do
 		local def = catalog.buildings[take(1)]
 		local packed = take(1)
-		local x, z, config, id = take(1), take(1), take(2), take(4)
+		local cell = take(2)
+		local config = if cell > CONFIGURED then take(2) else 0
+		local x, z = Grid.at(cell % CONFIGURED)
+		local id = take(4)
 		local building = Model.add(plot, id, def, packed // 16, x, z, packed // 4 % 4, packed % 4 + 1, config)
 		for slot, lane in building.lanes do
 			local pointers = take(1)

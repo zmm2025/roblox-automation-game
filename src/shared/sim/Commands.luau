@@ -181,7 +181,7 @@ local function reject(plot: Plot, command: Types.Command, reason: string)
 	table.insert(plot.events, { kind = "Rejected", command = command, reason = reason } :: any)
 end
 
--- The order a layout is placed in, which is also the order `Model` keeps buildings in.
+-- The order a layout is placed in, and so the order its ids are given out in.
 local function comesBefore(a: Types.LayoutBuilding, b: Types.LayoutBuilding): boolean
 	for _, field in SORT_FIELDS do
 		local left, right = (a :: any)[field], (b :: any)[field]
