@@ -10,12 +10,13 @@ local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
 local Store = require("../../state/Store")
 local Theme = require("../Theme")
 local Viewport = require("../Viewport")
+local WorldGui = require("../components/WorldGui")
 
 local WIDTH = 420
 local HEIGHT = 84
 
--- `part` is where it floats.
-return function(part: BasePart): any
+-- `at` says where in the world it floats.
+return function(at: () -> Vector3): any
 	local function price(): number
 		local tip = Store.buildTip()
 		return if tip then tip.price or 0 else 0
@@ -25,20 +26,15 @@ return function(part: BasePart): any
 		return if tip then tip.text or "" else ""
 	end
 
-	return New("BillboardGui")({
-		Name = "BuildTip",
-		Adornee = part,
-		AlwaysOnTop = true,
-		LightInfluence = 0,
-		ResetOnSpawn = false,
+	return WorldGui({
+		name = "BuildTip",
+		at = at,
 		Enabled = function()
 			return Store.buildTip() ~= nil
 		end,
-		Size = function()
-			return UDim2.fromOffset(WIDTH * Viewport.scale(), HEIGHT * Viewport.scale())
-		end,
 
 		New("Frame")({
+			AnchorPoint = Vector2.new(0.5, 1),
 			BackgroundTransparency = 1,
 			Size = UDim2.fromOffset(WIDTH, HEIGHT),
 			New("UIScale")({

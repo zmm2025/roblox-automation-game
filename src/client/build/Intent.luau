@@ -142,10 +142,10 @@ local function drawBuilding(
 	intent.rot = rot
 end
 
--- Where a drill could go.
-local function drawNodes(intent: Intent, preview: Preview.Preview, floor: number)
+-- Where a drill could go, other than where it is.
+local function drawNodes(intent: Intent, preview: Preview.Preview, floor: number, x: number, z: number)
 	for _, node in Spot.nodes(preview, floor) do
-		if node.free then
+		if node.free and (node.x ~= x or node.z ~= z) then
 			table.insert(intent.scene.plates, {
 				floor = floor,
 				x = node.x,
@@ -194,7 +194,7 @@ function Intent.place(preview: Preview.Preview, hand: Hand, typeId: string): Int
 		intent.reason = NOT_UNLOCKED
 	end
 	if Kinds.of[typeId] == "drill" then
-		drawNodes(intent, preview, floor)
+		drawNodes(intent, preview, floor, x, z)
 	end
 	drawBuilding(intent, hand, { typeId = typeId, tier = tier, config = config, x = x, z = z, rot = rot })
 	return intent
@@ -214,7 +214,7 @@ function Intent.move(preview: Preview.Preview, hand: Hand, building: Preview.Bui
 		settle(intent, hand)
 	end
 	if Kinds.of[typeId] == "drill" then
-		drawNodes(intent, preview, floor)
+		drawNodes(intent, preview, floor, x, z)
 	end
 	drawBuilding(
 		intent,

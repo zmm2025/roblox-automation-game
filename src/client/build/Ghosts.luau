@@ -54,6 +54,9 @@ type ArrowParts = { left: Part, right: Part }
 
 type Shown = { model: Model, looks: string, at: CFrame, goal: CFrame, ok: boolean, settled: boolean }
 
+-- A part of a ghost, and the colour it has when it isn't one.
+type Tinted = { part: BasePart, color: Color3 }
+
 local Ghosts = {}
 
 Ghosts.GOOD = Colors.of("#4dff8a")
@@ -71,10 +74,13 @@ local SHAKE_STUDS = 0.55
 -- Models that aren't in use are kept for the next time, as belts come and go a lot.
 local MOST_SPARE = 60
 local PLATE_HEIGHT = 0.12
+-- How much of the colour for good or bad a ghost takes on.
+local GOOD_TINT = 0.45
+local BAD_TINT = 0.9
 local ARROW_SPEED = 7
 
 local folder: Folder? = nil
-local groups: { [boolean]: Model } = {}
+local tinted: { [Model]: { Tinted } } = {}
 local focus: Highlight? = nil
 local shown: { [string]: Shown } = {}
 local spare: { [string]: { Model } } = {}
@@ -84,39 +90,17 @@ local arrows: { ArrowParts } = {}
 local scene: Scene? = nil
 local shakenAt = -math.huge
 
--- Where the tip that goes with the ghost is pinned.
-Ghosts.tipPart = Pieces.block(Vector3.one * 0.1, Color3.new(1, 1, 1))
-Ghosts.tipPart.Name = "Tip"
-Ghosts.tipPart.Transparency = 1
-
-local function newGroup(name: string, color: Color3): Model
-	local group = Instance.new("Model")
-	group.Name = name
-	local highlight = Instance.new("Highlight")
-	highlight.FillColor = color
-	highlight.FillTransparency = 0.62
-	highlight.OutlineColor = color
-	highlight.OutlineTransparency = 0.1
-	highlight.DepthMode = Enum.HighlightDepthMode.Occluded
-	highlight.Parent = group
-	group.Parent = folder
-	return group
-end
-
 function Ghosts.start()
 	local made = Instance.new("Folder")
 	made.Name = "Ghosts"
 	made.Parent = workspace
 	folder = made
-	groups[true] = newGroup("Good", Ghosts.GOOD)
-	groups[false] = newGroup("Bad", Ghosts.BAD)
 	local outline = Instance.new("Highlight")
 	outline.FillTransparency = 0.7
 	outline.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
 	outline.Enabled = false
 	outline.Parent = made
 	focus = outline
-	Ghosts.tipPart.Parent = made
 end
 
 -- Models --------------------------------------------------------------------------------------------------------------
@@ -134,11 +118,28 @@ local function take(ghost: Ghost, looks: string): Model
 		spareCount -= 1
 		return model
 	end
-	return FactoryView.ghost(ghost.typeId, 0, ghost.tier, ghost.look, ghost.drop)
+	local made = FactoryView.ghost(ghost.typeId, 0, ghost.tier, ghost.look, ghost.drop)
+	local parts: { Tinted } = {}
+	for _, part in made:GetDescendants() do
+		if part:IsA("BasePart") then
+			table.insert(parts, { part = part, color = part.Color })
+		end
+	end
+	tinted[made] = parts
+	return made
+end
+
+-- Colours a ghost for whether it can go where it is.
+local function tint(model: Model, ok: boolean)
+	local color = if ok then Ghosts.GOOD else Ghosts.BAD
+	for _, entry in tinted[model] do
+		entry.part.Color = entry.color:Lerp(color, if ok then GOOD_TINT else BAD_TINT)
+	end
 end
 
 local function release(looks: string, model: Model)
 	if spareCount >= MOST_SPARE then
+		tinted[model] = nil
 		model:Destroy()
 		return
 	end
@@ -179,12 +180,13 @@ local function showGhosts(plotIndex: number, list: { Ghost })
 			end
 			if before.ok ~= ghost.ok then
 				before.ok = ghost.ok
-				before.model.Parent = groups[ghost.ok]
+				tint(before.model, ghost.ok)
 			end
 		else
 			local model = take(ghost, looks)
 			model:PivotTo(goal)
-			model.Parent = groups[ghost.ok]
+			tint(model, ghost.ok)
+			model.Parent = folder
 			shown[ghost.key] = { model = model, looks = looks, at = goal, goal = goal, ok = ghost.ok, settled = true }
 		end
 	end
@@ -210,9 +212,10 @@ local function showPlates(plotIndex: number, list: { Plate })
 		plates[i] = part
 		local x, z = plate.x + (plate.width - 1) / 2, plate.z + (plate.depth - 1) / 2
 		part.Size = Vector3.new(plate.width * CELL - 0.2, PLATE_HEIGHT, plate.depth * CELL - 0.2)
-		part.CFrame = WorldConfig.cellToWorld(plotIndex, plate.floor, x, z) * CFrame.new(0, PLATE_HEIGHT / 2 + 0.05, 0)
+		part.CFrame = WorldConfig.cellToWorld(plotIndex, plate.floor, x, z)
+			* CFrame.new(0, PLATE_HEIGHT / 2 + 0.05 + i * 0.002, 0)
 		part.Color = plate.color
-		part.Transparency = 0.85 - 0.5 * plate.strength
+		part.Transparency = 0.85 - 0.55 * plate.strength
 		part.Parent = folder
 	end
 	for i = #list + 1, #plates do

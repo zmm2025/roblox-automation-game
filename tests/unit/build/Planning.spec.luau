@@ -235,7 +235,7 @@ describe("Quote", function()
 	end)
 
 	it("places belts, and what goes with them, at the Mk that Belt Speed gives", function()
-		local unlocks = { buildings = {}, tiers = {}, levels = { belt_speed = 2 } }
+		local unlocks: any = { buildings = {}, tiers = {}, levels = { belt_speed = 2 } }
 		expect(Quote.tierFor(unlocks, "belt")).toBe(2)
 		expect(Quote.tierFor(unlocks, "lift")).toBe(2)
 		expect(Quote.tierFor(unlocks, "forge")).toBe(1)

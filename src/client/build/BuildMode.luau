@@ -77,6 +77,7 @@ local isSweeping = false
 local swept: number? = nil
 
 local drawn: Intent.Intent? = nil
+local tipAt = Vector3.zero
 local lastPart: string? = nil
 local lastParts = ""
 local wasActive = false
@@ -763,7 +764,7 @@ local function draw()
 	Ghosts.show(if wanted then wanted.scene else nil)
 	local tip: Store.BuildTip? = nil
 	if wanted and wanted.at then
-		Ghosts.tipPart.CFrame = CFrame.new(wanted.at)
+		tipAt = wanted.at
 		tip = tipFor(wanted)
 	end
 	if not isSameTip(tip, Store.buildTip()) then
@@ -852,7 +853,9 @@ end
 function BuildMode.start()
 	Ghosts.start()
 	Vide.mount(function()
-		return BuildTip(Ghosts.tipPart)
+		return BuildTip(function()
+			return tipAt
+		end)
 	end, Players.LocalPlayer:WaitForChild("PlayerGui"))
 	listen()
 	RunService.PreRender:Connect(frame)
