@@ -3,6 +3,7 @@
 
 local Content = require("../content/Content")
 local Lookup = require("./Lookup")
+local Upgrades = require("./Upgrades")
 
 -- How many of each building are on each floor: owned.drill[2] is the drills on floor 2. Missing means none.
 export type Owned = { [string]: { [number]: number } }
@@ -47,9 +48,12 @@ function Prices.upgrade(typeId: string, floor: number, tier: number): number
 	return basePrice(typeId, floor) * Content.tuning.tierCostMultipliers[tier]
 end
 
--- Every upgrade on a building of this tier.
+-- Every upgrade on a building of this tier. Nothing for lanes, as Belt Speed pays for all of theirs at once.
 function Prices.upgrades(typeId: string, floor: number, tier: number): number
 	local total = 0
+	if Upgrades.isLane(typeId) then
+		return total
+	end
 	for reached = 2, tier do
 		total += Prices.upgrade(typeId, floor, reached)
 	end

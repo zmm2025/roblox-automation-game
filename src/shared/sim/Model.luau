@@ -16,9 +16,16 @@ local Model = {
 	MACHINE = 4,
 	GENERATOR = 5,
 	SELLER = 6,
-	-- What a machine's output buffer holds.
-	OUTPUT_CAPACITY = 2,
+	-- The one turn that a tube channel's launchers share.
+	CHANNEL = 7,
 	GENERATOR_CAPACITY = 2,
+	-- How many channels tubes have.
+	CHANNELS = 8,
+	-- How long an item is inside a tube, in ticks.
+	TUBE_TICKS = 10,
+	-- How long a machine keeps what it can't finish a craft with, in ticks, once it has passed on something else it
+	-- could use.
+	STALE_TICKS = 50,
 }
 
 -- Something that feeds a lane or station, and the entry it feeds it through.
@@ -27,9 +34,10 @@ export type Feeder = { port: number, node: Node }
 -- One of the ways out of a splitter or station.
 export type Exit = { target: Node, port: number }
 
--- What lanes and stations have in common. `op` says which it is.
+-- What lanes, stations and tube channels have in common. `op` says which it is.
 export type Node = {
 	op: number,
+	-- A channel has none.
 	building: Building,
 
 	-- As a target. Entries are numbered: a lane's by the side of the cell (1 to 4), a station's by cell and side.
@@ -80,8 +88,10 @@ export type Station = Node & {
 	out: { number },
 	outUid: { number },
 
-	-- Drills.
+	-- Drills. On a mixed vein, `step` is the place in the cycle of the next item.
 	item: number,
+	cycle: { number }?,
+	step: number,
 	nextVariant: number,
 
 	-- Machines and generators: the items waiting, in the order they came, and how many there are of each.
@@ -90,19 +100,33 @@ export type Station = Node & {
 	inCount: { [number]: number },
 	-- How many different items are waiting.
 	inTypes: number,
+	-- The recipes it may use, boosted ones first. Shared by every machine of its type on the plot.
+	recipes: { Catalog.Recipe },
 	recipe: Catalog.Recipe?,
 	lastRecipe: Catalog.Recipe?,
 	-- The variant of the craft under way.
 	variant: number,
 	crafts: number,
+	-- How long it has been holding on to inputs since it passed on something it could have used instead, or 0.
+	stale: number,
 	-- Something that fits no recipe is waiting to get in.
 	wrong: boolean,
 	-- Not part of the state: the items passed through so far.
 	passed: number,
 
-	-- Generators.
+	-- Generators. `boost` is what one adds to the plot's speed.
 	burnLeft: number,
 	burnTotal: number,
+	boost: number,
+}
+
+-- Every tube on one channel. Launchers and catchers both take turns, starting after the one whose key (see
+-- Model.laneKey) is here, or 0.
+export type Channel = Node & {
+	launchers: { Lane },
+	catchers: { Lane },
+	lastLauncher: number,
+	lastCatcher: number,
 }
 
 export type Building = Types.BuildingInfo & {
@@ -120,6 +144,11 @@ export type Plot = {
 	floors: number,
 	speed: number,
 	nextId: number,
+	-- The boosted recipes in use, by their position in the content.
+	unlocked: { [number]: boolean },
+	-- The recipes each type of machine may use, by its position in the content. See Station.recipes.
+	recipes: { [number]: { Catalog.Recipe } },
+	channels: { Channel },
 	-- By floor, then cell key: the building there, or false.
 	grid: { { any } },
 	byId: { [number]: Building },
@@ -132,7 +161,9 @@ export type Plot = {
 	order: { Node },
 	lanesByFloor: { { Lane } },
 	generators: { Station },
-	demand: number,
+
+	-- Not part of the state: what generators added to the speed on the last tick.
+	power: number,
 
 	-- Counted since the last drain.
 	sold: { [number]: number },
@@ -162,6 +193,13 @@ end
 function Model.newLane(building: Building, slot: number, dir: number): Lane
 	local kind = building.def.kind
 	local isLift = kind == "lift"
+	local speed = building.def.tiers[building.tier].speed or 0
+	local length = Grid.CELL_UNITS
+	if isLift then
+		length = Grid.LIFT_UNITS
+	elseif kind == "tube_in" then
+		length += speed * Model.TUBE_TICKS
+	end
 	local isSplitter = kind == "splitter" or kind == "sorter"
 	return {
 		op = if isSplitter then Model.SPLITTER else Model.LANE,
@@ -185,9 +223,9 @@ function Model.newLane(building: Building, slot: number, dir: number): Lane
 		z = building.z,
 		dir = dir,
 		exitFloor = if isLift then Placement.liftFloor(building.floor, building.config) else building.floor,
-		length = if isLift then Grid.LIFT_UNITS else Grid.CELL_UNITS,
+		length = length,
 
-		speed = building.def.tiers[building.tier].speed or 0,
+		speed = speed,
 		n = 0,
 		pos = {},
 		dat = {},
@@ -229,27 +267,101 @@ local function newStation(plot: Plot, building: Building, op: number): Station
 		out = {},
 		outUid = {},
 		item = if op == Model.DRILL and node then node.item else 0,
+		cycle = if op == Model.DRILL and node then node.cycle else nil,
+		step = 1,
 		nextVariant = 1,
 		inN = 0,
 		inputs = {},
 		inCount = {},
 		inTypes = 0,
+		recipes = plot.recipes[def.index] or {},
 		recipe = nil,
 		lastRecipe = nil,
 		variant = 1,
 		crafts = 0,
+		stale = 0,
 		wrong = false,
 		passed = 0,
 		burnLeft = 0,
 		burnTotal = 0,
+		boost = 0,
 	} :: any
+end
+
+local function newChannel(): Channel
+	return {
+		op = Model.CHANNEL,
+		feeders = {},
+		contested = false,
+		last = 0,
+		target = nil,
+		port = 0,
+		exits = {},
+		exitCount = 0,
+		exitLast = 0,
+		turn = 0,
+		waiting = 0,
+
+		launchers = {},
+		catchers = {},
+		lastLauncher = 0,
+		lastCatcher = 0,
+	} :: any
+end
+
+-- Where a lane is, as one number. Rises by floor, then z, then x.
+function Model.laneKey(lane: Lane): number
+	return lane.floor * Grid.CELLS + lane.building.cell
+end
+
+-- Works out which recipes each machine may use.
+local function listRecipes(plot: Plot)
+	for index, def in plot.catalog.buildings do
+		local list = plot.recipes[index]
+		if list == nil then
+			list = {}
+			plot.recipes[index] = list
+		end
+		table.clear(list)
+		for _, boosted in { true, false } do
+			for _, recipe in def.recipes do
+				if recipe.boosted == boosted and (not boosted or plot.unlocked[recipe.index]) then
+					table.insert(list, recipe)
+				end
+			end
+		end
+	end
+end
+
+-- Lets machines use a boosted recipe.
+function Model.unlockRecipe(plot: Plot, recipe: Catalog.Recipe)
+	plot.unlocked[recipe.index] = true
+	listRecipes(plot)
+end
+
+-- A Tube Launcher's lane at its building's tier, which sets its length, with the items it had.
+local function retiered(building: Building, lane: Lane): Lane
+	local fresh = Model.newLane(building, lane.slot, lane.dir)
+	fresh.last = lane.last
+	fresh.exitLast = lane.exitLast
+	fresh.n = lane.n
+	fresh.pos = lane.pos
+	fresh.dat = lane.dat
+	fresh.uid = lane.uid
+	return fresh
 end
 
 -- Sets what depends on a building's tier.
 function Model.applyTier(plot: Plot, building: Building)
 	local tier = building.def.tiers[building.tier]
-	for _, lane in building.lanes do
-		lane.speed = tier.speed or 0
+	for slot, lane in building.lanes do
+		local speed = tier.speed or 0
+		if building.def.kind == "tube_in" and lane.speed ~= speed then
+			building.lanes[slot] = retiered(building, lane)
+			plot.dirty = true
+		else
+			lane.speed = speed
+		end
 	end
 	local station = building.station
 	if station == nil then
@@ -263,6 +375,7 @@ function Model.applyTier(plot: Plot, building: Building)
 		station.goal = period * 1000
 	else
 		station.mult = tier.speed or 1
+		station.boost = tier.boostPermille or 0
 	end
 end
 
@@ -346,6 +459,9 @@ function Model.newPlot(catalog: Catalog.Catalog, seed: number): Plot
 		floors = 0,
 		speed = 1000,
 		nextId = 1,
+		unlocked = {},
+		recipes = {},
+		channels = {},
 		grid = {},
 		byId = {},
 		queue = {},
@@ -354,7 +470,7 @@ function Model.newPlot(catalog: Catalog.Catalog, seed: number): Plot
 		order = {},
 		lanesByFloor = {},
 		generators = {},
-		demand = 0,
+		power = 0,
 		sold = {},
 		soldValue = 0,
 		produced = {},
@@ -362,13 +478,21 @@ function Model.newPlot(catalog: Catalog.Catalog, seed: number): Plot
 		events = {},
 		lastUid = 0,
 	}
+	for index = 1, Model.CHANNELS do
+		plot.channels[index] = newChannel()
+	end
+	listRecipes(plot)
 	Model.openFloors(plot, 1)
 	return plot
 end
 
--- Empties every lane and buffer and stops all work. Keeps what each drill rolls next and how far each machine's rolls
--- have got, so clearing can't replay them.
+-- Empties every lane and buffer and stops all work. Keeps what each drill rolls next, where it is in a mixed vein's
+-- cycle and how far each machine's rolls have got, so clearing can't replay them.
 function Model.clearItems(plot: Plot)
+	for _, channel in plot.channels do
+		channel.lastLauncher = 0
+		channel.lastCatcher = 0
+	end
 	for _, building in plot.byId do
 		for _, lane in building.lanes do
 			lane.n = 0
@@ -386,6 +510,7 @@ function Model.clearItems(plot: Plot)
 			station.inTypes = 0
 			station.recipe = nil
 			station.lastRecipe = nil
+			station.stale = 0
 			station.burnLeft = 0
 		end
 	end

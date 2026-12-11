@@ -21,6 +21,17 @@ local Items: { Types.ItemDef } = {
 	{ id = "prism_lens", layer = 3, kind = "part", value = 64 },
 	{ id = "sun_prism", layer = 3, kind = "product", value = 180 },
 	{ id = "glow_lantern", layer = 3, kind = "product", value = 260 },
+	{ id = "ember_ore", layer = 4, kind = "ore", value = 80 },
+	{ id = "ember_ingot", layer = 4, kind = "part", value = 200 },
+	{ id = "magma_cell", layer = 4, kind = "fuel", value = 320 },
+	{ id = "heat_engine", layer = 4, kind = "product", value = 1_500 },
+	{ id = "voltite_ore", layer = 5, kind = "ore", value = 250 },
+	{ id = "bolt_crystal", layer = 5, kind = "fuel", value = 350 },
+	{ id = "volt_coil", layer = 5, kind = "part", value = 600 },
+	{ id = "storm_battery", layer = 5, kind = "product", value = 6_000 },
+	{ id = "stardust", layer = 6, kind = "ore", value = 800 },
+	{ id = "starsteel", layer = 6, kind = "part", value = 2_000 },
+	{ id = "pocket_star", layer = 6, kind = "product", value = 25_000 },
 }
 
 return Items

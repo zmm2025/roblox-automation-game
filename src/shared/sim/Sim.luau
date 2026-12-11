@@ -89,6 +89,17 @@ end
 
 -- Saving ----------------------------------------------------------------------------------------------------------
 
+-- Whether machines on a plot may use a recipe.
+function World.hasRecipe(self: World, plotId: PlotId, recipeId: string): boolean
+	local recipe = self.catalog.recipeById[recipeId]
+	return recipe ~= nil and (not recipe.boosted or plotOf(self, plotId).unlocked[recipe.index] == true)
+end
+
+-- What generators added to a plot's speed on the last tick, and the most they could, in permille.
+function World.power(self: World, plotId: PlotId): (number, number)
+	return plotOf(self, plotId).power, self.catalog.content.powerBoostMaxPermille
+end
+
 function World.hash(self: World, plotId: PlotId): number
 	return State.hash(plotOf(self, plotId))
 end
@@ -224,7 +235,7 @@ function World.view(self: World, plotId: PlotId, id: number): (Types.Status, num
 	elseif recipe then
 		status = "Working"
 		progress = station.work * 1000 // recipe.goal
-	elseif station.outN >= Model.OUTPUT_CAPACITY then
+	elseif station.outN >= Catalog.OUTPUT_CAPACITY then
 		-- Less than that can be an item on its way through.
 		status = "BlockedOutput"
 	elseif station.wrong then

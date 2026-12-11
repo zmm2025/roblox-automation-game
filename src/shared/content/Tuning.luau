@@ -13,18 +13,22 @@ local Tuning = {
 	-- What going up to each Mk costs, times the building's base price.
 	tierCostMultipliers = { [2] = 3, [3] = 12 },
 	-- Cash for opening each layer. Enough for its first two drills and a forge.
-	breakthroughCash = { [2] = 9_100, [3] = 53_000 },
+	breakthroughCash = { [2] = 9_100, [3] = 53_000, [4] = 310_000, [5] = 1_600_000, [6] = 7_700_000 },
 	-- The most that power can add to a factory's speed.
 	powerBoostMaxPermille = 500,
+	-- What generators burn, and for how many ticks.
+	fuels = { magma_cell = 200, bolt_crystal = 400 },
 	-- What each Core Shard adds to sales.
 	shardBonusPermille = 50,
 	recore = {
 		-- It opens once this layer's quests are done.
 		layer = 4,
+		-- The Recores it takes to open each layer. The others take none.
+		needed = { [5] = 1, [6] = 1 } :: { [number]: number },
 		-- Core Shards are `shards` times the cube root of all the cash ever earned over `cash`. `cash` is set so the first
 		-- Recore pays about 15.
 		shards = 10,
-		cash = 2_500_000,
+		cash = 15_000_000,
 	},
 	-- A plot's first Shiny comes when this many of a quest's items are sold.
 	firstShiny = { layer = 1, quest = 3, sold = 5, variant = "shiny" },
@@ -37,6 +41,10 @@ local Tuning = {
 		firstOfVariant = { shiny = 5, golden = 15, prismatic = 50, voidheart = 250 },
 		quest = 3,
 		lastQuestOfLayer = 10,
+		-- Every goal but the last of a quest that has several.
+		goal = 1,
+		-- The first time only.
+		finale = 500,
 		rushQuest = 3,
 		serverEvent = 5,
 	},

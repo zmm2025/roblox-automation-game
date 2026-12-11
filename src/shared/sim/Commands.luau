@@ -41,6 +41,23 @@ local function readConfig(catalog: Catalog.Catalog, config: number?, filter: str
 	return if isWhole(config, 0, MAX_U16) then config else nil
 end
 
+-- The config for a tube, which is its channel: the first unless it says otherwise.
+local function readChannel(config: number?, filter: string?): number?
+	if filter ~= nil then
+		return nil
+	elseif config == nil or config == 0 then
+		return 1
+	end
+	return if isWhole(config, 1, Model.CHANNELS) then config else nil
+end
+
+local function configFor(catalog: Catalog.Catalog, def: Catalog.Building, config: number?, filter: string?): number?
+	if def.kind == "tube_in" or def.kind == "tube_out" then
+		return readChannel(config, filter)
+	end
+	return readConfig(catalog, config, filter)
+end
+
 local function note(plot: Plot, kind: "Placed" | "Changed" | "Removed", id: number)
 	table.insert(plot.events, { kind = kind, id = id } :: any)
 end
@@ -49,7 +66,10 @@ local function place(plot: Plot, from: Types.LayoutBuilding): string
 	local catalog = plot.catalog
 	local def = catalog.byId[from.typeId]
 	local tier = from.tier or 1
-	local config = readConfig(catalog, from.config, from.filter)
+	if def == nil then
+		return Reason.UnknownType
+	end
+	local config = configFor(catalog, def, from.config, from.filter)
 	if config == nil then
 		return Reason.BadConfig
 	end
@@ -129,11 +149,12 @@ local function configure(plot: Plot, id: number, rawConfig: number?, filter: str
 	if building == nil then
 		return Reason.UnknownBuilding
 	end
-	local config = readConfig(plot.catalog, rawConfig, filter)
+	local kind = building.def.kind
+	local config = configFor(plot.catalog, building.def, rawConfig, filter)
 	if config == nil then
 		return Reason.BadConfig
 	end
-	if building.def.kind == "lift" and config % 2 ~= building.config % 2 then
+	if kind == "lift" and config % 2 ~= building.config % 2 then
 		local ok, reason =
 			Placement.canPlace(plot, building.typeId, building.floor, building.x, building.z, building.rot, config, id)
 		if not ok then
@@ -143,6 +164,9 @@ local function configure(plot: Plot, id: number, rawConfig: number?, filter: str
 		building.config = config
 		resettle(plot, building)
 		return OK
+	end
+	if (kind == "tube_in" or kind == "tube_out") and building.config ~= config then
+		plot.dirty = true
 	end
 	building.config = config
 	note(plot, "Changed", id)
@@ -244,6 +268,17 @@ local function unlockFloor(plot: Plot, floor: number): string
 	return OK
 end
 
+local function unlockRecipe(plot: Plot, id: string): string
+	local recipe = plot.catalog.recipeById[id]
+	if recipe == nil then
+		return Reason.UnknownRecipe
+	elseif not recipe.boosted or plot.unlocked[recipe.index] then
+		return Reason.RecipeUnlocked
+	end
+	Model.unlockRecipe(plot, recipe)
+	return OK
+end
+
 local function run(plot: Plot, command: Types.Command): string
 	if command.kind == "Place" then
 		return place(plot, command)
@@ -257,6 +292,8 @@ local function run(plot: Plot, command: Types.Command): string
 		return configure(plot, command.id, command.config, command.filter)
 	elseif command.kind == "UnlockFloor" then
 		return unlockFloor(plot, command.floor)
+	elseif command.kind == "UnlockRecipe" then
+		return unlockRecipe(plot, command.recipeId)
 	elseif command.kind == "SetSpeed" then
 		if not isWhole(command.permille, 0, MAX_PERMILLE) then
 			return Reason.BadCommand
