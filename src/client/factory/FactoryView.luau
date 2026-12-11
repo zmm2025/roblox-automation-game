@@ -63,7 +63,7 @@ local NEAR_SECONDS = 0.25
 local ORIGINAL_SECONDS = 1
 local PULSE_STUDS = 160
 local PLAIN = "none"
-local GHOST_TRANSPARENCY = 0.5
+local GHOST_TRANSPARENCY = 0.35
 -- Between one building and the next, when several are placed at once, and for all of them at the most.
 local WAVE_STEP_SECONDS = 0.018
 local WAVE_SECONDS = 0.22

@@ -47,7 +47,7 @@ export type Scene = {
 	ghosts: { Ghost },
 	plates: { Plate },
 	arrows: { Arrow },
-	outline: Outline?,
+	outlines: { Outline },
 }
 
 type ArrowParts = { left: Part, right: Part }
@@ -73,6 +73,8 @@ local SHAKE_SECONDS = 0.28
 local SHAKE_STUDS = 0.55
 -- Models that aren't in use are kept for the next time, as belts come and go a lot.
 local MOST_SPARE = 60
+-- Roblox only draws so many at once.
+local MOST_OUTLINES = 24
 local PLATE_HEIGHT = 0.12
 -- How much of the colour for good or bad a ghost takes on.
 local GOOD_TINT = 0.45
@@ -81,7 +83,7 @@ local ARROW_SPEED = 7
 
 local folder: Folder? = nil
 local tinted: { [Model]: { Tinted } } = {}
-local focus: Highlight? = nil
+local outlines: { Highlight } = {}
 local shown: { [string]: Shown } = {}
 local spare: { [string]: { Model } } = {}
 local spareCount = 0
@@ -95,12 +97,6 @@ function Ghosts.start()
 	made.Name = "Ghosts"
 	made.Parent = workspace
 	folder = made
-	local outline = Instance.new("Highlight")
-	outline.FillTransparency = 0.7
-	outline.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-	outline.Enabled = false
-	outline.Parent = made
-	focus = outline
 end
 
 -- Models --------------------------------------------------------------------------------------------------------------
@@ -266,6 +262,31 @@ local function showArrows(list: { Arrow })
 	end
 end
 
+-- Outlines ------------------------------------------------------------------------------------------------------------
+
+local function newOutline(): Highlight
+	local highlight = Instance.new("Highlight")
+	highlight.FillTransparency = 0.6
+	highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+	highlight.Parent = folder
+	return highlight
+end
+
+local function showOutlines(plotIndex: number, list: { Outline })
+	for i = 1, math.max(#outlines, math.min(#list, MOST_OUTLINES)) do
+		local outline = list[i]
+		local highlight: Highlight = outlines[i] or newOutline()
+		outlines[i] = highlight
+		local model = if outline then FactoryView.buildingModel(plotIndex, outline.id) else nil
+		highlight.Adornee = model
+		highlight.Enabled = model ~= nil
+		if outline then
+			highlight.FillColor = outline.color
+			highlight.OutlineColor = outline.color
+		end
+	end
+end
+
 -- Scenes --------------------------------------------------------------------------------------------------------------
 
 -- Draws a scene, or nothing. Cheap when little has changed.
@@ -275,9 +296,7 @@ function Ghosts.show(wanted: Scene?)
 	showGhosts(plotIndex, if wanted then wanted.ghosts else {})
 	showPlates(plotIndex, if wanted then wanted.plates else {})
 	showArrows(if wanted then wanted.arrows else {})
-	if wanted == nil and focus then
-		focus.Enabled = false
-	end
+	showOutlines(plotIndex, if wanted then wanted.outlines else {})
 end
 
 -- Shakes the ghosts, for something that can't be done.
@@ -311,15 +330,8 @@ function Ghosts.frame(now: number, dt: number)
 	end
 	moveArrows(now)
 
-	local outline = current.outline
-	local highlight = focus :: Highlight
-	local model = if outline then FactoryView.buildingModel(current.plotIndex, outline.id) else nil
-	highlight.Adornee = model
-	highlight.Enabled = model ~= nil
-	if outline then
-		highlight.FillColor = outline.color
-		highlight.OutlineColor = outline.color
-	end
+	-- A building's model changes when the building does.
+	showOutlines(current.plotIndex, current.outlines)
 end
 
 -- The cells that a building covers.

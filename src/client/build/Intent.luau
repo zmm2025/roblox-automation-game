@@ -69,7 +69,7 @@ local function newIntent(hand: Hand): Intent
 		commands = {},
 		reason = Reason.Ok,
 		price = 0,
-		scene = { plotIndex = hand.plotIndex, ghosts = {}, plates = {}, arrows = {}, outline = nil },
+		scene = { plotIndex = hand.plotIndex, ghosts = {}, plates = {}, arrows = {}, outlines = {} },
 		at = nil,
 		rot = nil,
 	}
@@ -222,7 +222,7 @@ function Intent.move(preview: Preview.Preview, hand: Hand, building: Preview.Bui
 		{ typeId = typeId, tier = building.tier, config = building.config, x = x, z = z, rot = rot }
 	)
 	if building.floor == floor then
-		intent.scene.outline = { id = building.id, color = Ghosts.BLUE }
+		table.insert(intent.scene.outlines, { id = building.id, color = Ghosts.BLUE })
 	end
 	return intent
 end
@@ -337,13 +337,11 @@ local function drawChosen(intent: Intent, hand: Hand, drag: Drag?, buildings: { 
 			intent.scene.plates,
 			Ghosts.footprint(building.typeId, building.floor, building.x, building.z, building.rot, color, 1)
 		)
+		table.insert(intent.scene.outlines, { id = building.id, color = color })
 	end
 	local first = buildings[1]
 	if first then
 		intent.at = over(hand, first.typeId, first.x, first.z, first.rot)
-		if #buildings == 1 then
-			intent.scene.outline = { id = first.id, color = color }
-		end
 	end
 end
 
@@ -390,7 +388,7 @@ function Intent.point(preview: Preview.Preview, hand: Hand, pointed: number?, co
 	local intent = newIntent(hand)
 	local building = if pointed then preview:building(pointed) else nil
 	if building then
-		intent.scene.outline = { id = building.id, color = color }
+		table.insert(intent.scene.outlines, { id = building.id, color = color })
 	end
 	return intent
 end

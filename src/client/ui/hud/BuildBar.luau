@@ -289,7 +289,21 @@ return function(props: Props): any
 					size = layout.key - 2,
 					Position = UDim2.fromOffset(-6, -8),
 					ZIndex = 6,
+					Visible = function()
+						return tool.action ~= "Rotate" or Store.buildTarget() == nil
+					end,
 				}),
+				if tool.action == "Rotate"
+					then KeyHint({
+						action = "Copy",
+						size = layout.key - 2,
+						Position = UDim2.fromOffset(-6, -8),
+						ZIndex = 6,
+						Visible = function()
+							return Store.buildTarget() ~= nil
+						end,
+					})
+					else nil,
 			})
 		)
 	end

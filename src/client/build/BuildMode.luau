@@ -692,7 +692,11 @@ local function listen()
 	end)
 	Input.onPressed("Undo", Orders.undo)
 
-	Orders.refused:Connect(refuse)
+	Orders.refused:Connect(function(reason)
+		-- The ghost comes back, so that there's something to shake.
+		placedKey = nil
+		refuse(reason)
+	end)
 	Orders.nothingToUndo:Connect(function()
 		Store.toast(Strings.build.nothingToUndo, "info", "undo")
 	end)
