@@ -8,6 +8,7 @@ end
 
 local App = require("./ui/App")
 local BuildClient = require("./sim/BuildClient")
+local BuildMode = require("./build/BuildMode")
 local Demo = require("./ui/Demo")
 local FactoryDemo = require("./factory/DemoSource")
 local FactoryView = require("./factory/FactoryView")
@@ -29,6 +30,7 @@ World.start()
 if not FactoryDemo.start() then
 	FactoryView.start(SimClient :: any)
 end
+BuildMode.start()
 for _, service in services do
 	service.start()
 end

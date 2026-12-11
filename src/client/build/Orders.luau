@@ -1,0 +1,168 @@
+--!strict
+-- The changes a player asks for. Sends them to the server, shows them without waiting for it, and undoes them.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local BuildClient = require(script.Parent.Parent.sim.BuildClient)
+local FactoryView = require(script.Parent.Parent.factory.FactoryView)
+local History = require(script.Parent.History)
+local Layout = require(script.Parent.Parent.factory.Layout)
+local Preview = require(script.Parent.Preview)
+local Quote = require(script.Parent.Quote)
+local Signal = require(ReplicatedStorage.Packages.Signal)
+local SimClient = require(script.Parent.Parent.sim.SimClient)
+local Types = require(ReplicatedStorage.Shared.sim.Types)
+
+-- A change that isn't in the player's copy of their factory yet.
+type Pending = {
+	commands: { Types.Command },
+	-- What it costs, until the server has agreed to it.
+	cost: number,
+}
+
+local UNDO_STEPS = 30
+
+local Orders = {}
+
+-- Fires with (reason) when the server says no.
+Orders.refused = Signal.new() :: any
+-- Fires with nothing when there is nothing left to undo.
+Orders.nothingToUndo = Signal.new() :: any
+
+-- Goes up when what is on its way changes.
+Orders.version = 0
+
+local pending: { Pending } = {}
+local history = History.new(UNDO_STEPS)
+-- Undos that wait for what is on its way.
+local undosWaiting = 0
+
+-- The player's plot with what is on its way. A new one each time, so that it can be changed. Nil when they have none.
+function Orders.preview(): Preview.Preview?
+	local plotIndex = SimClient.localPlot()
+	if plotIndex == nil or not SimClient.isSubscribed(plotIndex) then
+		return nil
+	end
+	local preview = Preview.new(SimClient.world(), plotIndex)
+	for _, change in pending do
+		for _, command in change.commands do
+			preview:run(command)
+		end
+	end
+	return preview
+end
+
+-- The cost of what the server hasn't agreed to yet.
+function Orders.owed(): number
+	local total = 0
+	for _, change in pending do
+		total += change.cost
+	end
+	return total
+end
+
+local function drop(change: Pending)
+	local at = table.find(pending, change)
+	if at then
+		table.remove(pending, at)
+		Orders.version += 1
+	end
+end
+
+-- Draws what a step does.
+local function show(preview: Preview.Preview, step: History.Step): () -> ()
+	local removed: { number } = {}
+	local placed: { FactoryView.Foreseen } = {}
+	for _, done in step do
+		local before, after = done.before, done.after
+		if before and before.id > 0 then
+			table.insert(removed, before.id)
+		end
+		if after then
+			table.insert(placed, {
+				info = after :: any,
+				look = Layout.look(preview.layout, after :: any),
+				upgraded = done.kind == "SetTier",
+			})
+		end
+	end
+	return FactoryView.foresee(preview.plotIndex, removed, placed)
+end
+
+local undoNext: () -> ()
+
+-- Sends some commands. `undone` is the step that they undo, if that's what they're for.
+local function send(commands: { Types.Command }, undone: History.Step?)
+	local preview, scratch = Orders.preview(), Orders.preview()
+	if preview == nil or scratch == nil or #commands == 0 then
+		return
+	end
+	local change: Pending = { commands = commands, cost = Quote.run(scratch, commands) }
+	local step = History.run(preview, commands)
+	local over = show(preview, step)
+	table.insert(pending, change)
+	Orders.version += 1
+
+	local request = BuildClient.batch(commands)
+	request:onAnswer(function(ok, reason)
+		if ok then
+			change.cost = 0
+			return
+		end
+		drop(change)
+		over()
+		if undone then
+			history:push(undone)
+		end
+		undosWaiting = 0
+		Orders.refused:Fire(reason)
+	end)
+	request:onApplied(function()
+		drop(change)
+		if undone == nil then
+			history:push(step)
+		end
+		-- Once the real thing has been drawn.
+		task.defer(over)
+		if #pending == 0 and undosWaiting > 0 then
+			undosWaiting -= 1
+			task.defer(undoNext)
+		end
+	end)
+end
+
+-- Asks for some changes. The server does all of them or none.
+function Orders.send(commands: { Types.Command })
+	send(commands)
+end
+
+function undoNext()
+	local preview = Orders.preview()
+	if preview == nil then
+		return
+	end
+	while true do
+		local step = history:pop()
+		if step == nil then
+			undosWaiting = 0
+			Orders.nothingToUndo:Fire()
+			return
+		end
+		local commands = History.undo(step, preview)
+		if #commands > 0 then
+			send(commands, step)
+			return
+		end
+	end
+end
+
+-- Undoes the last thing that was done.
+function Orders.undo()
+	if #pending > 0 then
+		undosWaiting += 1
+	else
+		undoNext()
+	end
+end
+
+return Orders

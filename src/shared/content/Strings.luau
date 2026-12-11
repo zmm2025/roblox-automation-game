@@ -352,6 +352,8 @@ return {
 		goToPlot = "Go to your mine to build",
 		nothingToUndo = "Nothing to undo",
 		beltDragHint = "Drag to lay belts",
+		liftUp = "Goes up a floor",
+		liftDown = "Goes down a floor",
 		moreSlot = "More",
 		menu = {
 			title = "Build Menu",

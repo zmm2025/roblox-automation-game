@@ -219,7 +219,7 @@ describe("Quote", function()
 	end)
 
 	it("fills the hotbar with what is unlocked, then what is next", function()
-		local pins = Quote.pins({ drill = true, belt = true })
+		local pins = Quote.pins({ buildings = { drill = true, belt = true }, tiers = {} })
 		expect(#pins).toBe(Quote.PINS)
 		expect(pins[1]).toBe("drill")
 		expect(pins[3]).toBe("forge")
@@ -227,7 +227,7 @@ describe("Quote", function()
 		for _, id in Quote.parts do
 			all[id] = true
 		end
-		local full = Quote.pins(all)
+		local full = Quote.pins({ buildings = all, tiers = {} })
 		expect(#full).toBe(Quote.PINS)
 		expect(table.find(full, "bridge")).toBe(nil)
 		expect(table.find(full, "cash_portal")).toBe(nil)
@@ -235,7 +235,7 @@ describe("Quote", function()
 	end)
 
 	it("goes by the belt's Mks for what shares them", function()
-		local unlocks = { belt = true, splitter = true, forge = true, belt_mk2 = true }
+		local unlocks = { buildings = { belt = true, splitter = true, forge = true }, tiers = { belt = 2 } }
 		expect(Quote.isUnlocked(unlocks, "belt", 2)).toBe(true)
 		expect(Quote.isUnlocked(unlocks, "splitter", 2)).toBe(true)
 		expect(Quote.isUnlocked(unlocks, "splitter", 3)).toBe(false)

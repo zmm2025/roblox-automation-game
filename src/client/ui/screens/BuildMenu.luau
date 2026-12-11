@@ -1,0 +1,154 @@
+--!strict
+--# selene: allow(mixed_table)
+-- Everything there is to build, in groups.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Icon = require("../components/Icon")
+local Label = require("../components/Label")
+local New = require("../New")
+local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
+local Pressable = require("../components/Pressable")
+local Quote = require(script.Parent.Parent.Parent.build.Quote)
+local Store = require("../../state/Store")
+local Strings = require(ReplicatedStorage.Shared.content.Strings)
+local Theme = require("../Theme")
+local Vide = require(ReplicatedStorage.Packages.Vide)
+local Viewport = require("../Viewport")
+local Wording = require("../Wording")
+
+local GROUPS = { "production", "logistics", "special" }
+
+local REGULAR = { width = 132, height = 150, gap = 14, icon = 70, name = 18, cost = 22, heading = 26, padding = 22 }
+local COMPACT = { width = 92, height = 100, gap = 8, icon = 44, name = 12, cost = 15, heading = 17, padding = 12 }
+
+return function(): any
+	local layout = if Vide.untrack(Viewport.compact) then COMPACT else REGULAR
+
+	local function tile(id: string, order: number): any
+		local function part(): Store.HotbarSlot?
+			for _, entry in Store.parts() do
+				if entry.buildingId == id then
+					return entry
+				end
+			end
+			return nil
+		end
+		local function isLocked(): boolean
+			local entry = part()
+			return entry == nil or not entry.unlocked
+		end
+		return Pressable({
+			Name = id,
+			Size = UDim2.fromOffset(layout.width, layout.height),
+			LayoutOrder = order,
+			radius = layout.width * 0.16,
+			disabled = isLocked,
+			fill = function()
+				return if Store.buildPart() == id then Theme.fills.gold else Theme.fills.purple
+			end,
+			onActivated = function()
+				Store.holdPart(id)
+			end,
+			modifier = nil,
+
+			Icon({
+				name = function()
+					return if isLocked() then "lock" else id
+				end,
+				size = layout.icon,
+				AnchorPoint = Vector2.new(0.5, 0),
+				Position = UDim2.new(0.5, 0, 0, 6),
+			}),
+			Label({
+				Text = Wording.building(id),
+				size = layout.name,
+				AnchorPoint = Vector2.new(0.5, 1),
+				Position = UDim2.new(0.5, 0, 1, -layout.cost - 6),
+				Size = UDim2.new(1, -4, 0, layout.name + 2),
+			}),
+			Label({
+				Text = function()
+					local entry = part()
+					if entry == nil or not entry.unlocked then
+						return ""
+					end
+					return if entry.cost > 0 then NumberFormat.cash(entry.cost) else Strings.build.free
+				end,
+				color = function()
+					local entry = part()
+					return if entry and entry.cost > Store.cash() then Theme.colors.danger else Theme.colors.mint
+				end,
+				size = layout.cost,
+				AnchorPoint = Vector2.new(0.5, 1),
+				Position = UDim2.new(0.5, 0, 1, -2),
+				Size = UDim2.new(1, 0, 0, layout.cost + 2),
+			}),
+		})
+	end
+
+	local groups = {}
+	for groupIndex, group in GROUPS do
+		local tiles = {}
+		for order, id in Quote.parts do
+			if Quote.group(id) == group then
+				table.insert(tiles, tile(id, order))
+			end
+		end
+		table.insert(
+			groups,
+			New("Frame")({
+				Name = group,
+				BackgroundTransparency = 1,
+				AutomaticSize = Enum.AutomaticSize.Y,
+				Size = UDim2.fromScale(1, 0),
+				LayoutOrder = groupIndex,
+				New("UIListLayout")({ SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 6) }),
+				Label({
+					Text = (Strings.build.menu :: any)[group],
+					size = layout.heading,
+					color = Theme.colors.gold,
+					Size = UDim2.new(1, 0, 0, layout.heading + 4),
+					TextXAlignment = Enum.TextXAlignment.Left,
+					LayoutOrder = 1,
+				}),
+				New("Frame")({
+					Name = "Tiles",
+					BackgroundTransparency = 1,
+					AutomaticSize = Enum.AutomaticSize.Y,
+					Size = UDim2.fromScale(1, 0),
+					LayoutOrder = 2,
+					New("UIGridLayout")({
+						CellSize = UDim2.fromOffset(layout.width, layout.height),
+						CellPadding = UDim2.fromOffset(layout.gap, layout.gap),
+						SortOrder = Enum.SortOrder.LayoutOrder,
+					}),
+					tiles,
+				}),
+			})
+		)
+	end
+
+	return New("ScrollingFrame")({
+		Name = "BuildMenu",
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		Size = UDim2.fromScale(1, 1),
+		CanvasSize = UDim2.new(),
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		ScrollingDirection = Enum.ScrollingDirection.Y,
+		ScrollBarThickness = 8,
+		ScrollBarImageColor3 = Theme.colors.gold,
+		New("UIPadding")({
+			PaddingTop = UDim.new(0, layout.padding),
+			PaddingBottom = UDim.new(0, layout.padding),
+			PaddingLeft = UDim.new(0, layout.padding),
+			PaddingRight = UDim.new(0, layout.padding),
+		}),
+		New("UIListLayout")({
+			SortOrder = Enum.SortOrder.LayoutOrder,
+			Padding = UDim.new(0, layout.gap),
+		}),
+		groups,
+	})
+end

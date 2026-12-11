@@ -83,16 +83,16 @@ end
 
 -- Unlocking ------------------------------------------------------------------------------------------------------------
 
-type Unlocks = { [string]: boolean }
+-- The buildings that are unlocked, and the highest Mk of each that has had one unlocked.
+export type Unlocks = { buildings: { [string]: boolean }, tiers: { [string]: number } }
 
--- Whether a Mk of a building is unlocked. Mk 1 goes by the building's id and the others by one like "drill_mk2". Some
--- share another building's.
+-- Whether a Mk of a building is unlocked. Some buildings share another's Mks.
 function Quote.isUnlocked(unlocks: Unlocks, typeId: string, tier: number): boolean
-	if unlocks[typeId] ~= true then
+	if unlocks.buildings[typeId] ~= true then
 		return false
 	end
 	local def = Kinds.def[typeId]
-	return tier <= 1 or unlocks[`{def and def.tiersWith or typeId}_mk{tier}`] == true
+	return tier <= (unlocks.tiers[def and def.tiersWith or typeId] or 1)
 end
 
 -- The Mk to place: the best one that is unlocked and costs no more than the first.
@@ -145,7 +145,7 @@ end)()
 function Quote.pins(unlocks: Unlocks): { string }
 	local pins: { string } = {}
 	for _, id in Quote.parts do
-		if unlocks[id] then
+		if unlocks.buildings[id] then
 			table.insert(pins, id)
 		end
 	end
@@ -156,7 +156,7 @@ function Quote.pins(unlocks: Unlocks): { string }
 		end
 	end
 	for _, id in Quote.parts do
-		if #pins < Quote.PINS and not unlocks[id] then
+		if #pins < Quote.PINS and not unlocks.buildings[id] then
 			table.insert(pins, id)
 		end
 	end
