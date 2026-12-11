@@ -1,0 +1,699 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1044" height="2258" font-family="Segoe UI, Arial, sans-serif" font-size="13">
+<rect width="100%" height="100%" fill="#1c0e47"/>
+<text x="12" y="28" fill="#fff" font-size="20" font-weight="700">Deepbelt sounds: every cue layer, machine loop, cave bed and track</text>
+<text x="12" y="50" fill="#cfc2f2">98 rows, 75 assets. All loaded in a Studio playtest; creator checked against product info. Lengths measured (TimeLength).</text>
+<rect x="6" y="64" width="1032" height="22" fill="#5a35c8"/>
+<text x="12" y="80" fill="#fff" font-weight="700">Cue / loop</text>
+<text x="202" y="80" fill="#fff" font-weight="700">Asset id</text>
+<text x="352" y="80" fill="#fff" font-weight="700">Name</text>
+<text x="782" y="80" fill="#fff" font-weight="700">Creator</text>
+<text x="912" y="80" fill="#fff" font-weight="700">Length</text>
+<text x="982" y="80" fill="#fff" font-weight="700">Vol</text>
+<line x1="6" x2="1038" y1="86" y2="86" stroke="#5a35c8"/>
+<text x="12" y="102" fill="#ffd64a">Swing</text>
+<text x="202" y="102" fill="#ffffff">9120972321</text>
+<text x="352" y="102" fill="#ffffff">Wood Whoosh Slicing Air Quick Swings 4 (SFX)</text>
+<text x="782" y="102" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="102" fill="#ffffff">0.56 s</text>
+<text x="982" y="102" fill="#ffffff">0.16</text>
+<line x1="6" x2="1038" y1="108" y2="108" stroke="#5a35c8"/>
+<rect x="6" y="108" width="1032" height="22" fill="#24135a"/>
+<text x="12" y="124" fill="#ffd64a">Hit</text>
+<text x="202" y="124" fill="#ffffff">9114084427</text>
+<text x="352" y="124" fill="#ffffff">Dirt Digging With Pick 15 (SFX)</text>
+<text x="782" y="124" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="124" fill="#ffffff">0.99 s</text>
+<text x="982" y="124" fill="#ffffff">0.45</text>
+<text x="12" y="146" fill="#ffd64a"></text>
+<text x="202" y="146" fill="#ffffff">9125869504</text>
+<text x="352" y="146" fill="#ffffff">Rock Cracks Rock Hitting Rock Impact Debris  (SFX)</text>
+<text x="782" y="146" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="146" fill="#ffffff">1.33 s</text>
+<text x="982" y="146" fill="#ffffff">0.3</text>
+<line x1="6" x2="1038" y1="152" y2="152" stroke="#5a35c8"/>
+<rect x="6" y="152" width="1032" height="22" fill="#24135a"/>
+<text x="12" y="168" fill="#ffd64a">Crack</text>
+<text x="202" y="168" fill="#ffffff">9119050283</text>
+<text x="352" y="168" fill="#ffffff">Shale Break Low End Crackling Rock 1 (SFX)</text>
+<text x="782" y="168" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="168" fill="#ffffff">1.38 s</text>
+<text x="982" y="168" fill="#ffffff">0.55</text>
+<text x="12" y="190" fill="#ffd64a"></text>
+<text x="202" y="190" fill="#ffffff">9114084427</text>
+<text x="352" y="190" fill="#ffffff">Dirt Digging With Pick 15 (SFX)</text>
+<text x="782" y="190" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="190" fill="#ffffff">0.99 s</text>
+<text x="982" y="190" fill="#ffffff">0.35</text>
+<line x1="6" x2="1038" y1="196" y2="196" stroke="#5a35c8"/>
+<rect x="6" y="196" width="1032" height="22" fill="#24135a"/>
+<text x="12" y="212" fill="#ffd64a">Gem</text>
+<text x="202" y="212" fill="#ffffff">9118587494</text>
+<text x="352" y="212" fill="#ffffff">Rock Drop On Concrete Drops Breaks 2 (SFX)</text>
+<text x="782" y="212" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="212" fill="#ffffff">1.39 s</text>
+<text x="982" y="212" fill="#ffffff">0.45</text>
+<text x="12" y="234" fill="#ffd64a"></text>
+<text x="202" y="234" fill="#ffffff">9126076030</text>
+<text x="352" y="234" fill="#ffffff">Synth Sparkle Tone High Pitch Tone Burst Pin (SFX)</text>
+<text x="782" y="234" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="234" fill="#ffffff">0.88 s</text>
+<text x="982" y="234" fill="#ffffff">0.4</text>
+<rect x="6" y="240" width="1032" height="22" fill="#24135a"/>
+<text x="12" y="256" fill="#ffd64a"></text>
+<text x="202" y="256" fill="#ffffff">9116394545</text>
+<text x="352" y="256" fill="#ffffff">Magic Glows Soft Clusters Of Chiming Hits 1 (SFX)</text>
+<text x="782" y="256" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="256" fill="#ffffff">1.43 s</text>
+<text x="982" y="256" fill="#ffffff">0.3</text>
+<line x1="6" x2="1038" y1="262" y2="262" stroke="#5a35c8"/>
+<text x="12" y="278" fill="#ffd64a">BagFull</text>
+<text x="202" y="278" fill="#ffffff">9125745977</text>
+<text x="352" y="278" fill="#ffffff">Plastic Bump Bonking Impacts On B- 17 Turret (SFX)</text>
+<text x="782" y="278" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="278" fill="#ffffff">1.44 s</text>
+<text x="982" y="278" fill="#ffffff">0.3</text>
+<line x1="6" x2="1038" y1="284" y2="284" stroke="#5a35c8"/>
+<rect x="6" y="284" width="1032" height="22" fill="#24135a"/>
+<text x="12" y="300" fill="#ffd64a">SellBag</text>
+<text x="202" y="300" fill="#ffffff">9113728042</text>
+<text x="352" y="300" fill="#ffffff">Cash Register 1 (SFX)</text>
+<text x="782" y="300" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="300" fill="#ffffff">2.11 s</text>
+<text x="982" y="300" fill="#ffffff">0.5</text>
+<text x="12" y="322" fill="#ffd64a"></text>
+<text x="202" y="322" fill="#ffffff">9113849445</text>
+<text x="352" y="322" fill="#ffffff">Coins Or Keys Jingle 5 (SFX)</text>
+<text x="782" y="322" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="322" fill="#ffffff">1.80 s</text>
+<text x="982" y="322" fill="#ffffff">0.35</text>
+<rect x="6" y="328" width="1032" height="22" fill="#24135a"/>
+<text x="12" y="344" fill="#ffd64a"></text>
+<text x="202" y="344" fill="#ffffff">9126072453</text>
+<text x="352" y="344" fill="#ffffff">Synth Sparkle Tone High Pitch Bell Tone Burs (SFX)</text>
+<text x="782" y="344" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="344" fill="#ffffff">1.37 s</text>
+<text x="982" y="344" fill="#ffffff">0.3</text>
+<line x1="6" x2="1038" y1="350" y2="350" stroke="#5a35c8"/>
+<text x="12" y="366" fill="#ffd64a">Sale</text>
+<text x="202" y="366" fill="#ffffff">15675059323</text>
+<text x="352" y="366" fill="#ffffff">Roblox_UI_Bright_Click</text>
+<text x="782" y="366" fill="#ffd64a">Roblox</text>
+<text x="912" y="366" fill="#ffffff">0.37 s</text>
+<text x="982" y="366" fill="#ffffff">0.2</text>
+<rect x="6" y="372" width="1032" height="22" fill="#24135a"/>
+<text x="12" y="388" fill="#ffd64a"></text>
+<text x="202" y="388" fill="#ffffff">9126073026</text>
+<text x="352" y="388" fill="#ffffff">Synth Sparkle Tone High Pitch Bell Tone Ding (SFX)</text>
+<text x="782" y="388" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="388" fill="#ffffff">1.16 s</text>
+<text x="982" y="388" fill="#ffffff">0.07</text>
+<line x1="6" x2="1038" y1="394" y2="394" stroke="#5a35c8"/>
+<text x="12" y="410" fill="#ffd64a">Coin</text>
+<text x="202" y="410" fill="#ffffff">9126073001</text>
+<text x="352" y="410" fill="#ffffff">Synth Sparkle Tone High Pitch Bell Tone Ding (SFX)</text>
+<text x="782" y="410" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="410" fill="#ffffff">1.16 s</text>
+<text x="982" y="410" fill="#ffffff">0.09</text>
+<line x1="6" x2="1038" y1="416" y2="416" stroke="#5a35c8"/>
+<rect x="6" y="416" width="1032" height="22" fill="#24135a"/>
+<text x="12" y="432" fill="#ffd64a">Place</text>
+<text x="202" y="432" fill="#ffffff">9113225986</text>
+<text x="352" y="432" fill="#ffffff">Axe Impact Giant Thuddy Hits On Wood Floor 5 (SFX)</text>
+<text x="782" y="432" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="432" fill="#ffffff">0.86 s</text>
+<text x="982" y="432" fill="#ffffff">0.4</text>
+<text x="12" y="454" fill="#ffd64a"></text>
+<text x="202" y="454" fill="#ffffff">9120094547</text>
+<text x="352" y="454" fill="#ffffff">Toggle Switch Metal Industrial Equipment 14 (SFX)</text>
+<text x="782" y="454" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="454" fill="#ffffff">0.44 s</text>
+<text x="982" y="454" fill="#ffffff">0.3</text>
+<rect x="6" y="460" width="1032" height="22" fill="#24135a"/>
+<text x="12" y="476" fill="#ffd64a"></text>
+<text x="202" y="476" fill="#ffffff">9126073026</text>
+<text x="352" y="476" fill="#ffffff">Synth Sparkle Tone High Pitch Bell Tone Ding (SFX)</text>
+<text x="782" y="476" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="476" fill="#ffffff">1.16 s</text>
+<text x="982" y="476" fill="#ffffff">0.1</text>
+<line x1="6" x2="1038" y1="482" y2="482" stroke="#5a35c8"/>
+<text x="12" y="498" fill="#ffd64a">Remove</text>
+<text x="202" y="498" fill="#ffffff">15675012262</text>
+<text x="352" y="498" fill="#ffffff">Roblox_UI_Whoosh_04</text>
+<text x="782" y="498" fill="#ffd64a">Roblox</text>
+<text x="912" y="498" fill="#ffffff">0.35 s</text>
+<text x="982" y="498" fill="#ffffff">0.3</text>
+<rect x="6" y="504" width="1032" height="22" fill="#24135a"/>
+<text x="12" y="520" fill="#ffd64a"></text>
+<text x="202" y="520" fill="#ffffff">9119669074</text>
+<text x="352" y="520" fill="#ffffff">Suction Pop 5 (SFX)</text>
+<text x="782" y="520" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="520" fill="#ffffff">0.91 s</text>
+<text x="982" y="520" fill="#ffffff">0.25</text>
+<line x1="6" x2="1038" y1="526" y2="526" stroke="#5a35c8"/>
+<text x="12" y="542" fill="#ffd64a">Upgrade</text>
+<text x="202" y="542" fill="#ffffff">9117886786</text>
+<text x="352" y="542" fill="#ffffff">Power Up Sweeteners 17 (SFX)</text>
+<text x="782" y="542" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="542" fill="#ffffff">1.94 s</text>
+<text x="982" y="542" fill="#ffffff">0.4</text>
+<rect x="6" y="548" width="1032" height="22" fill="#24135a"/>
+<text x="12" y="564" fill="#ffd64a"></text>
+<text x="202" y="564" fill="#ffffff">9113133597</text>
+<text x="352" y="564" fill="#ffffff">Anvil Hits Ringing Metal Clinks Blacksmith 6 (SFX)</text>
+<text x="782" y="564" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="564" fill="#ffffff">0.75 s</text>
+<text x="982" y="564" fill="#ffffff">0.35</text>
+<line x1="6" x2="1038" y1="570" y2="570" stroke="#5a35c8"/>
+<text x="12" y="586" fill="#ffd64a">Refused</text>
+<text x="202" y="586" fill="#ffffff">9119717950</text>
+<text x="352" y="586" fill="#ffffff">Switch Clicks Metallic Dull Pops 7 (SFX)</text>
+<text x="782" y="586" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="586" fill="#ffffff">0.29 s</text>
+<text x="982" y="586" fill="#ffffff">0.22</text>
+<rect x="6" y="592" width="1032" height="22" fill="#24135a"/>
+<text x="12" y="608" fill="#ffd64a"></text>
+<text x="202" y="608" fill="#ffffff">9119717950</text>
+<text x="352" y="608" fill="#ffffff">Switch Clicks Metallic Dull Pops 7 (SFX)</text>
+<text x="782" y="608" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="608" fill="#ffffff">0.29 s</text>
+<text x="982" y="608" fill="#ffffff">0.18</text>
+<line x1="6" x2="1038" y1="614" y2="614" stroke="#5a35c8"/>
+<text x="12" y="630" fill="#ffd64a">Step</text>
+<text x="202" y="630" fill="#ffffff">17208396156</text>
+<text x="352" y="630" fill="#ffffff">Roblox GUI - Select</text>
+<text x="782" y="630" fill="#ffd64a">Roblox</text>
+<text x="912" y="630" fill="#ffffff">0.53 s</text>
+<text x="982" y="630" fill="#ffffff">0.3</text>
+<line x1="6" x2="1038" y1="636" y2="636" stroke="#5a35c8"/>
+<rect x="6" y="636" width="1032" height="22" fill="#24135a"/>
+<text x="12" y="652" fill="#ffd64a">QuestComplete</text>
+<text x="202" y="652" fill="#ffffff">1842335078</text>
+<text x="352" y="652" fill="#ffffff">Cartoon Fanfare (c)</text>
+<text x="782" y="652" fill="#cf96ff">APMOfficial</text>
+<text x="912" y="652" fill="#ffffff">3.15 s</text>
+<text x="982" y="652" fill="#ffffff">0.45</text>
+<text x="12" y="674" fill="#ffd64a"></text>
+<text x="202" y="674" fill="#ffffff">9116394545</text>
+<text x="352" y="674" fill="#ffffff">Magic Glows Soft Clusters Of Chiming Hits 1 (SFX)</text>
+<text x="782" y="674" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="674" fill="#ffffff">1.43 s</text>
+<text x="982" y="674" fill="#ffffff">0.3</text>
+<rect x="6" y="680" width="1032" height="22" fill="#24135a"/>
+<text x="12" y="696" fill="#ffd64a"></text>
+<text x="202" y="696" fill="#ffffff">9113849445</text>
+<text x="352" y="696" fill="#ffffff">Coins Or Keys Jingle 5 (SFX)</text>
+<text x="782" y="696" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="696" fill="#ffffff">1.80 s</text>
+<text x="982" y="696" fill="#ffffff">0.25</text>
+<line x1="6" x2="1038" y1="702" y2="702" stroke="#5a35c8"/>
+<text x="12" y="718" fill="#ffd64a">Unlock</text>
+<text x="202" y="718" fill="#ffffff">9125805579</text>
+<text x="352" y="718" fill="#ffffff">Rising Whoosh Hissing Build Up Ascending Swo (SFX)</text>
+<text x="782" y="718" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="718" fill="#ffffff">1.14 s</text>
+<text x="982" y="718" fill="#ffffff">0.35</text>
+<rect x="6" y="724" width="1032" height="22" fill="#24135a"/>
+<text x="12" y="740" fill="#ffd64a"></text>
+<text x="202" y="740" fill="#ffffff">1845411858</text>
+<text x="352" y="740" fill="#ffffff">Top Prize</text>
+<text x="782" y="740" fill="#cf96ff">APMOfficial</text>
+<text x="912" y="740" fill="#ffffff">4.81 s</text>
+<text x="982" y="740" fill="#ffffff">0.55</text>
+<text x="12" y="762" fill="#ffd64a"></text>
+<text x="202" y="762" fill="#ffffff">9126072453</text>
+<text x="352" y="762" fill="#ffffff">Synth Sparkle Tone High Pitch Bell Tone Burs (SFX)</text>
+<text x="782" y="762" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="762" fill="#ffffff">1.37 s</text>
+<text x="982" y="762" fill="#ffffff">0.35</text>
+<line x1="6" x2="1038" y1="768" y2="768" stroke="#5a35c8"/>
+<rect x="6" y="768" width="1032" height="22" fill="#24135a"/>
+<text x="12" y="784" fill="#ffd64a">Bought</text>
+<text x="202" y="784" fill="#ffffff">17208380755</text>
+<text x="352" y="784" fill="#ffffff">Roblox GUI - Purchase</text>
+<text x="782" y="784" fill="#ffd64a">Roblox</text>
+<text x="912" y="784" fill="#ffffff">0.87 s</text>
+<text x="982" y="784" fill="#ffffff">0.45</text>
+<text x="12" y="806" fill="#ffd64a"></text>
+<text x="202" y="806" fill="#ffffff">9113849492</text>
+<text x="352" y="806" fill="#ffffff">Coins Or Keys Jingle 6 (SFX)</text>
+<text x="782" y="806" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="806" fill="#ffffff">1.24 s</text>
+<text x="982" y="806" fill="#ffffff">0.3</text>
+<line x1="6" x2="1038" y1="812" y2="812" stroke="#5a35c8"/>
+<rect x="6" y="812" width="1032" height="22" fill="#24135a"/>
+<text x="12" y="828" fill="#ffd64a">Discovery</text>
+<text x="202" y="828" fill="#ffffff">15675043410</text>
+<text x="352" y="828" fill="#ffffff">Roblox_UI_Tonal_Stinger</text>
+<text x="782" y="828" fill="#ffd64a">Roblox</text>
+<text x="912" y="828" fill="#ffffff">1.47 s</text>
+<text x="982" y="828" fill="#ffffff">0.4</text>
+<text x="12" y="850" fill="#ffd64a"></text>
+<text x="202" y="850" fill="#ffffff">9113225986</text>
+<text x="352" y="850" fill="#ffffff">Axe Impact Giant Thuddy Hits On Wood Floor 5 (SFX)</text>
+<text x="782" y="850" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="850" fill="#ffffff">0.86 s</text>
+<text x="982" y="850" fill="#ffffff">0.2</text>
+<line x1="6" x2="1038" y1="856" y2="856" stroke="#5a35c8"/>
+<rect x="6" y="856" width="1032" height="22" fill="#24135a"/>
+<text x="12" y="872" fill="#ffd64a">Variant</text>
+<text x="202" y="872" fill="#ffffff">9126072453</text>
+<text x="352" y="872" fill="#ffffff">Synth Sparkle Tone High Pitch Bell Tone Burs (SFX)</text>
+<text x="782" y="872" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="872" fill="#ffffff">1.37 s</text>
+<text x="982" y="872" fill="#ffffff">0.45</text>
+<text x="12" y="894" fill="#ffd64a"></text>
+<text x="202" y="894" fill="#ffffff">125706237686412</text>
+<text x="352" y="894" fill="#ffffff">Glistening Harp - Sting</text>
+<text x="782" y="894" fill="#cf96ff">APMOfficial</text>
+<text x="912" y="894" fill="#ffffff">3.89 s</text>
+<text x="982" y="894" fill="#ffffff">0.5</text>
+<rect x="6" y="900" width="1032" height="22" fill="#24135a"/>
+<text x="12" y="916" fill="#ffd64a"></text>
+<text x="202" y="916" fill="#ffffff">9125635426</text>
+<text x="352" y="916" fill="#ffffff">Magical Exit Sparkling Pass Bys Clinking Chi (SFX)</text>
+<text x="782" y="916" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="916" fill="#ffffff">3.86 s</text>
+<text x="982" y="916" fill="#ffffff">0.35</text>
+<line x1="6" x2="1038" y1="922" y2="922" stroke="#5a35c8"/>
+<text x="12" y="938" fill="#ffd64a">Rumble</text>
+<text x="202" y="938" fill="#ffffff">9114219688</text>
+<text x="352" y="938" fill="#ffffff">Earthquake Cracking 2 (SFX)</text>
+<text x="782" y="938" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="938" fill="#ffffff">6.93 s</text>
+<text x="982" y="938" fill="#ffffff">0.6</text>
+<rect x="6" y="944" width="1032" height="22" fill="#24135a"/>
+<text x="12" y="960" fill="#ffd64a"></text>
+<text x="202" y="960" fill="#ffffff">9113200353</text>
+<text x="352" y="960" fill="#ffffff">Atmosphere Cloud Rumble Bys Low Pitch Airy 2 (SFX)</text>
+<text x="782" y="960" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="960" fill="#ffffff">5.97 s</text>
+<text x="982" y="960" fill="#ffffff">0.5</text>
+<line x1="6" x2="1038" y1="966" y2="966" stroke="#5a35c8"/>
+<text x="12" y="982" fill="#ffd64a">Breakthrough</text>
+<text x="202" y="982" fill="#ffffff">9114224354</text>
+<text x="352" y="982" fill="#ffffff">Earthquake Explosion 1 (SFX)</text>
+<text x="782" y="982" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="982" fill="#ffffff">7.39 s</text>
+<text x="982" y="982" fill="#ffffff">1</text>
+<rect x="6" y="988" width="1032" height="22" fill="#24135a"/>
+<text x="12" y="1004" fill="#ffd64a"></text>
+<text x="202" y="1004" fill="#ffffff">9126102254</text>
+<text x="352" y="1004" fill="#ffffff">Time Warp Big Explosion Blast Boom Tonal Tai (SFX)</text>
+<text x="782" y="1004" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="1004" fill="#ffffff">5.72 s</text>
+<text x="982" y="1004" fill="#ffffff">0.8</text>
+<text x="12" y="1026" fill="#ffd64a"></text>
+<text x="202" y="1026" fill="#ffffff">9114221862</text>
+<text x="352" y="1026" fill="#ffffff">Earthquake Debris Rock Bursts Scattering 1 (SFX)</text>
+<text x="782" y="1026" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="1026" fill="#ffffff">5.35 s</text>
+<text x="982" y="1026" fill="#ffffff">0.6</text>
+<line x1="6" x2="1038" y1="1032" y2="1032" stroke="#5a35c8"/>
+<rect x="6" y="1032" width="1032" height="22" fill="#24135a"/>
+<text x="12" y="1048" fill="#ffd64a">Ride</text>
+<text x="202" y="1048" fill="#ffffff">9120697823</text>
+<text x="352" y="1048" fill="#ffffff">Whoosh By Howling Wind Light Rumbling 1 (SFX)</text>
+<text x="782" y="1048" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="1048" fill="#ffffff">6.58 s</text>
+<text x="982" y="1048" fill="#ffffff">0.45</text>
+<line x1="6" x2="1038" y1="1054" y2="1054" stroke="#5a35c8"/>
+<text x="12" y="1070" fill="#ffd64a">Arrive</text>
+<text x="202" y="1070" fill="#ffffff">9120769331</text>
+<text x="352" y="1070" fill="#ffffff">Wind Whoosh Sonic Boom Low End Impact 1 (SFX)</text>
+<text x="782" y="1070" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="1070" fill="#ffffff">5.83 s</text>
+<text x="982" y="1070" fill="#ffffff">0.6</text>
+<rect x="6" y="1076" width="1032" height="22" fill="#24135a"/>
+<text x="12" y="1092" fill="#ffd64a"></text>
+<text x="202" y="1092" fill="#ffffff">1844584698</text>
+<text x="352" y="1092" fill="#ffffff">Winner</text>
+<text x="782" y="1092" fill="#cf96ff">APMOfficial</text>
+<text x="912" y="1092" fill="#ffffff">4.62 s</text>
+<text x="982" y="1092" fill="#ffffff">0.5</text>
+<text x="12" y="1114" fill="#ffd64a"></text>
+<text x="202" y="1114" fill="#ffffff">9113849445</text>
+<text x="352" y="1114" fill="#ffffff">Coins Or Keys Jingle 5 (SFX)</text>
+<text x="782" y="1114" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="1114" fill="#ffffff">1.80 s</text>
+<text x="982" y="1114" fill="#ffffff">0.3</text>
+<line x1="6" x2="1038" y1="1120" y2="1120" stroke="#5a35c8"/>
+<rect x="6" y="1120" width="1032" height="22" fill="#24135a"/>
+<text x="12" y="1136" fill="#ffd64a">VaultOpen</text>
+<text x="202" y="1136" fill="#ffffff">9116324156</text>
+<text x="352" y="1136" fill="#ffffff">Lock Unlock Door 10 (SFX)</text>
+<text x="782" y="1136" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="1136" fill="#ffffff">1.91 s</text>
+<text x="982" y="1136" fill="#ffffff">0.45</text>
+<text x="12" y="1158" fill="#ffd64a"></text>
+<text x="202" y="1158" fill="#ffffff">15675012262</text>
+<text x="352" y="1158" fill="#ffffff">Roblox_UI_Whoosh_04</text>
+<text x="782" y="1158" fill="#ffd64a">Roblox</text>
+<text x="912" y="1158" fill="#ffffff">0.35 s</text>
+<text x="982" y="1158" fill="#ffffff">0.3</text>
+<line x1="6" x2="1038" y1="1164" y2="1164" stroke="#5a35c8"/>
+<rect x="6" y="1164" width="1032" height="22" fill="#24135a"/>
+<text x="12" y="1180" fill="#ffd64a">VaultFull</text>
+<text x="202" y="1180" fill="#ffffff">9126073001</text>
+<text x="352" y="1180" fill="#ffffff">Synth Sparkle Tone High Pitch Bell Tone Ding (SFX)</text>
+<text x="782" y="1180" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="1180" fill="#ffffff">1.16 s</text>
+<text x="982" y="1180" fill="#ffffff">0.3</text>
+<line x1="6" x2="1038" y1="1186" y2="1186" stroke="#5a35c8"/>
+<text x="12" y="1202" fill="#ffd64a">VaultClaim</text>
+<text x="202" y="1202" fill="#ffffff">9113728049</text>
+<text x="352" y="1202" fill="#ffffff">Cash Register 2 (SFX)</text>
+<text x="782" y="1202" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="1202" fill="#ffffff">1.72 s</text>
+<text x="982" y="1202" fill="#ffffff">0.5</text>
+<rect x="6" y="1208" width="1032" height="22" fill="#24135a"/>
+<text x="12" y="1224" fill="#ffd64a"></text>
+<text x="202" y="1224" fill="#ffffff">9113849445</text>
+<text x="352" y="1224" fill="#ffffff">Coins Or Keys Jingle 5 (SFX)</text>
+<text x="782" y="1224" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="1224" fill="#ffffff">1.80 s</text>
+<text x="982" y="1224" fill="#ffffff">0.45</text>
+<text x="12" y="1246" fill="#ffd64a"></text>
+<text x="202" y="1246" fill="#ffffff">9126072453</text>
+<text x="352" y="1246" fill="#ffffff">Synth Sparkle Tone High Pitch Bell Tone Burs (SFX)</text>
+<text x="782" y="1246" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="1246" fill="#ffffff">1.37 s</text>
+<text x="982" y="1246" fill="#ffffff">0.3</text>
+<line x1="6" x2="1038" y1="1252" y2="1252" stroke="#5a35c8"/>
+<rect x="6" y="1252" width="1032" height="22" fill="#24135a"/>
+<text x="12" y="1268" fill="#ffd64a">TubeLaunch</text>
+<text x="202" y="1268" fill="#ffffff">9125648149</text>
+<text x="352" y="1268" fill="#ffffff">Magic Zoom Up Sharp Tubular Whoosh Fast Hiss (SFX)</text>
+<text x="782" y="1268" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="1268" fill="#ffffff">0.72 s</text>
+<text x="982" y="1268" fill="#ffffff">0.3</text>
+<line x1="6" x2="1038" y1="1274" y2="1274" stroke="#5a35c8"/>
+<text x="12" y="1290" fill="#ffd64a">TubeCatch</text>
+<text x="202" y="1290" fill="#ffffff">9113537815</text>
+<text x="352" y="1290" fill="#ffffff">Boink Wet Suction Pop Blip Hollow 3 (SFX)</text>
+<text x="782" y="1290" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="1290" fill="#ffffff">1.01 s</text>
+<text x="982" y="1290" fill="#ffffff">0.3</text>
+<line x1="6" x2="1038" y1="1296" y2="1296" stroke="#5a35c8"/>
+<rect x="6" y="1296" width="1032" height="22" fill="#24135a"/>
+<text x="12" y="1312" fill="#ffd64a">PowerUp</text>
+<text x="202" y="1312" fill="#ffffff">9119816710</text>
+<text x="352" y="1312" fill="#ffffff">Synth Power Up Multi Tone Wind Ups Rise 2 (SFX)</text>
+<text x="782" y="1312" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="1312" fill="#ffffff">2.92 s</text>
+<text x="982" y="1312" fill="#ffffff">0.3</text>
+<text x="12" y="1334" fill="#ffd64a"></text>
+<text x="202" y="1334" fill="#ffffff">9126073026</text>
+<text x="352" y="1334" fill="#ffffff">Synth Sparkle Tone High Pitch Bell Tone Ding (SFX)</text>
+<text x="782" y="1334" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="1334" fill="#ffffff">1.16 s</text>
+<text x="982" y="1334" fill="#ffffff">0.15</text>
+<line x1="6" x2="1038" y1="1340" y2="1340" stroke="#5a35c8"/>
+<rect x="6" y="1340" width="1032" height="22" fill="#24135a"/>
+<text x="12" y="1356" fill="#ffd64a">PowerSurge</text>
+<text x="202" y="1356" fill="#ffffff">9114583503</text>
+<text x="352" y="1356" fill="#ffffff">Giant Servo Motor Powering Up 2 (SFX)</text>
+<text x="782" y="1356" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="1356" fill="#ffffff">4.90 s</text>
+<text x="982" y="1356" fill="#ffffff">0.5</text>
+<text x="12" y="1378" fill="#ffd64a"></text>
+<text x="202" y="1378" fill="#ffffff">1839901345</text>
+<text x="352" y="1378" fill="#ffffff">Powered Up Chimes</text>
+<text x="782" y="1378" fill="#cf96ff">APMOfficial</text>
+<text x="912" y="1378" fill="#ffffff">5.04 s</text>
+<text x="982" y="1378" fill="#ffffff">0.55</text>
+<rect x="6" y="1384" width="1032" height="22" fill="#24135a"/>
+<text x="12" y="1400" fill="#ffd64a"></text>
+<text x="202" y="1400" fill="#ffffff">9126072453</text>
+<text x="352" y="1400" fill="#ffffff">Synth Sparkle Tone High Pitch Bell Tone Burs (SFX)</text>
+<text x="782" y="1400" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="1400" fill="#ffffff">1.37 s</text>
+<text x="982" y="1400" fill="#ffffff">0.4</text>
+<line x1="6" x2="1038" y1="1406" y2="1406" stroke="#5a35c8"/>
+<text x="12" y="1422" fill="#ffd64a">SorterClick</text>
+<text x="202" y="1422" fill="#ffffff">9118138693</text>
+<text x="352" y="1422" fill="#ffffff">Relay Clicks 15 (SFX)</text>
+<text x="782" y="1422" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="1422" fill="#ffffff">0.44 s</text>
+<text x="982" y="1422" fill="#ffffff">0.2</text>
+<line x1="6" x2="1038" y1="1428" y2="1428" stroke="#5a35c8"/>
+<rect x="6" y="1428" width="1032" height="22" fill="#24135a"/>
+<text x="12" y="1444" fill="#ffd64a">RecoreCharge</text>
+<text x="202" y="1444" fill="#ffffff">9125980459</text>
+<text x="352" y="1444" fill="#ffffff">Spaceship Pre Blast Electric Charge Up Buzzy (SFX)</text>
+<text x="782" y="1444" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="1444" fill="#ffffff">1.77 s</text>
+<text x="982" y="1444" fill="#ffffff">0.45</text>
+<line x1="6" x2="1038" y1="1450" y2="1450" stroke="#5a35c8"/>
+<text x="12" y="1466" fill="#ffd64a">Recore</text>
+<text x="202" y="1466" fill="#ffffff">9126236071</text>
+<text x="352" y="1466" fill="#ffffff">Wind Suck Slow Backwards Swooshing Build Up  (SFX)</text>
+<text x="782" y="1466" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="1466" fill="#ffffff">4.29 s</text>
+<text x="982" y="1466" fill="#ffffff">0.6</text>
+<rect x="6" y="1472" width="1032" height="22" fill="#24135a"/>
+<text x="12" y="1488" fill="#ffd64a"></text>
+<text x="202" y="1488" fill="#ffffff">9117876319</text>
+<text x="352" y="1488" fill="#ffffff">Power Explosions Big Heavy Searing Boom 1 (SFX)</text>
+<text x="782" y="1488" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="1488" fill="#ffffff">5.13 s</text>
+<text x="982" y="1488" fill="#ffffff">0.95</text>
+<text x="12" y="1510" fill="#ffd64a"></text>
+<text x="202" y="1510" fill="#ffffff">9114221862</text>
+<text x="352" y="1510" fill="#ffffff">Earthquake Debris Rock Bursts Scattering 1 (SFX)</text>
+<text x="782" y="1510" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="1510" fill="#ffffff">5.35 s</text>
+<text x="982" y="1510" fill="#ffffff">0.5</text>
+<rect x="6" y="1516" width="1032" height="22" fill="#24135a"/>
+<text x="12" y="1532" fill="#ffd64a"></text>
+<text x="202" y="1532" fill="#ffffff">9125635426</text>
+<text x="352" y="1532" fill="#ffffff">Magical Exit Sparkling Pass Bys Clinking Chi (SFX)</text>
+<text x="782" y="1532" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="1532" fill="#ffffff">3.86 s</text>
+<text x="982" y="1532" fill="#ffffff">0.45</text>
+<line x1="6" x2="1038" y1="1538" y2="1538" stroke="#5a35c8"/>
+<text x="12" y="1554" fill="#ffd64a">Finale</text>
+<text x="202" y="1554" fill="#ffffff">9126102402</text>
+<text x="352" y="1554" fill="#ffffff">Time Warp Big Explosion Blast Boom Tonal Tai (SFX)</text>
+<text x="782" y="1554" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="1554" fill="#ffffff">5.72 s</text>
+<text x="982" y="1554" fill="#ffffff">1</text>
+<rect x="6" y="1560" width="1032" height="22" fill="#24135a"/>
+<text x="12" y="1576" fill="#ffd64a"></text>
+<text x="202" y="1576" fill="#ffffff">133000497392138</text>
+<text x="352" y="1576" fill="#ffffff">Kinetic Victory (Sting)</text>
+<text x="782" y="1576" fill="#cf96ff">APMOfficial</text>
+<text x="912" y="1576" fill="#ffffff">5.02 s</text>
+<text x="982" y="1576" fill="#ffffff">0.7</text>
+<text x="12" y="1598" fill="#ffd64a"></text>
+<text x="202" y="1598" fill="#ffffff">9114447505</text>
+<text x="352" y="1598" fill="#ffffff">Fireworks Sparks 3 (SFX)</text>
+<text x="782" y="1598" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="1598" fill="#ffffff">7.74 s</text>
+<text x="982" y="1598" fill="#ffffff">0.6</text>
+<rect x="6" y="1604" width="1032" height="22" fill="#24135a"/>
+<text x="12" y="1620" fill="#ffd64a"></text>
+<text x="202" y="1620" fill="#ffffff">9125635426</text>
+<text x="352" y="1620" fill="#ffffff">Magical Exit Sparkling Pass Bys Clinking Chi (SFX)</text>
+<text x="782" y="1620" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="1620" fill="#ffffff">3.86 s</text>
+<text x="982" y="1620" fill="#ffffff">0.5</text>
+<text x="12" y="1642" fill="#ffd64a"></text>
+<text x="202" y="1642" fill="#ffffff">9113849445</text>
+<text x="352" y="1642" fill="#ffffff">Coins Or Keys Jingle 5 (SFX)</text>
+<text x="782" y="1642" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="1642" fill="#ffffff">1.80 s</text>
+<text x="982" y="1642" fill="#ffffff">0.4</text>
+<line x1="6" x2="1038" y1="1648" y2="1648" stroke="#5a35c8"/>
+<rect x="6" y="1648" width="1032" height="22" fill="#24135a"/>
+<text x="12" y="1664" fill="#ffd64a">BlueprintBuild</text>
+<text x="202" y="1664" fill="#ffffff">9118297953</text>
+<text x="352" y="1664" fill="#ffffff">Robot Pneumatics Sweeping Piston Slides 6 (SFX)</text>
+<text x="782" y="1664" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="1664" fill="#ffffff">2.63 s</text>
+<text x="982" y="1664" fill="#ffffff">0.3</text>
+<text x="12" y="1686" fill="#ffd64a"></text>
+<text x="202" y="1686" fill="#ffffff">9120094547</text>
+<text x="352" y="1686" fill="#ffffff">Toggle Switch Metal Industrial Equipment 14 (SFX)</text>
+<text x="782" y="1686" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="1686" fill="#ffffff">0.44 s</text>
+<text x="982" y="1686" fill="#ffffff">0.25</text>
+<rect x="6" y="1692" width="1032" height="22" fill="#24135a"/>
+<text x="12" y="1708" fill="#ffd64a"></text>
+<text x="202" y="1708" fill="#ffffff">9126073026</text>
+<text x="352" y="1708" fill="#ffffff">Synth Sparkle Tone High Pitch Bell Tone Ding (SFX)</text>
+<text x="782" y="1708" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="1708" fill="#ffffff">1.16 s</text>
+<text x="982" y="1708" fill="#ffffff">0.12</text>
+<line x1="6" x2="1038" y1="1714" y2="1714" stroke="#5a35c8"/>
+<text x="12" y="1730" fill="#ffd64a">MachineDone</text>
+<text x="202" y="1730" fill="#ffffff">9119717529</text>
+<text x="352" y="1730" fill="#ffffff">Switch Click On Or Off Toggle Button 1 (SFX)</text>
+<text x="782" y="1730" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="1730" fill="#ffffff">0.23 s</text>
+<text x="982" y="1730" fill="#ffffff">0.12</text>
+<line x1="6" x2="1038" y1="1736" y2="1736" stroke="#5a35c8"/>
+<rect x="6" y="1736" width="1032" height="22" fill="#24135a"/>
+<text x="12" y="1752" fill="#ffd64a">Machine: drill</text>
+<text x="202" y="1752" fill="#ffffff">9116950137</text>
+<text x="352" y="1752" fill="#ffffff">Mole Drilling Machine 5 (SFX)</text>
+<text x="782" y="1752" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="1752" fill="#ffffff">6.44 s</text>
+<text x="982" y="1752" fill="#ffffff">0.22</text>
+<line x1="6" x2="1038" y1="1758" y2="1758" stroke="#5a35c8"/>
+<text x="12" y="1774" fill="#ffd64a">Machine: forge</text>
+<text x="202" y="1774" fill="#ffffff">9125446278</text>
+<text x="352" y="1774" fill="#ffffff">Command Room Tone Deep Air Conditioning Hum  (SFX)</text>
+<text x="782" y="1774" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="1774" fill="#ffffff">9.79 s</text>
+<text x="982" y="1774" fill="#ffffff">0.3</text>
+<line x1="6" x2="1038" y1="1780" y2="1780" stroke="#5a35c8"/>
+<rect x="6" y="1780" width="1032" height="22" fill="#24135a"/>
+<text x="12" y="1796" fill="#ffd64a">Machine: cracker</text>
+<text x="202" y="1796" fill="#ffffff">9119613466</text>
+<text x="352" y="1796" fill="#ffffff">Steam Engine Chug 11 (SFX)</text>
+<text x="782" y="1796" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="1796" fill="#ffffff">5.57 s</text>
+<text x="982" y="1796" fill="#ffffff">0.2</text>
+<line x1="6" x2="1038" y1="1802" y2="1802" stroke="#5a35c8"/>
+<text x="12" y="1818" fill="#ffd64a">Machine: assembler</text>
+<text x="202" y="1818" fill="#ffffff">9126093771</text>
+<text x="352" y="1818" fill="#ffffff">Tape Machine Flutter Moviola Spinning Rotati (SFX)</text>
+<text x="782" y="1818" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="1818" fill="#ffffff">6.70 s</text>
+<text x="982" y="1818" fill="#ffffff">0.18</text>
+<line x1="6" x2="1038" y1="1824" y2="1824" stroke="#5a35c8"/>
+<rect x="6" y="1824" width="1032" height="22" fill="#24135a"/>
+<text x="12" y="1840" fill="#ffd64a">Machine: generator</text>
+<text x="202" y="1840" fill="#ffffff">9114245570</text>
+<text x="352" y="1840" fill="#ffffff">Electric Hum 7 (SFX)</text>
+<text x="782" y="1840" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="1840" fill="#ffffff">7.19 s</text>
+<text x="982" y="1840" fill="#ffffff">0.18</text>
+<line x1="6" x2="1038" y1="1846" y2="1846" stroke="#5a35c8"/>
+<text x="12" y="1862" fill="#ffd64a">Machine: belts</text>
+<text x="202" y="1862" fill="#ffffff">9113910422</text>
+<text x="352" y="1862" fill="#ffffff">Conveyor Belt 2 (SFX)</text>
+<text x="782" y="1862" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="1862" fill="#ffffff">9.96 s</text>
+<text x="982" y="1862" fill="#ffffff">0.14</text>
+<line x1="6" x2="1038" y1="1868" y2="1868" stroke="#5a35c8"/>
+<rect x="6" y="1868" width="1032" height="22" fill="#24135a"/>
+<text x="12" y="1884" fill="#ffd64a">Ambience L1 warm cave</text>
+<text x="202" y="1884" fill="#ffffff">9120607665</text>
+<text x="352" y="1884" fill="#ffffff">Water Trickle Constant Dripping In Tunnel 3 (SFX)</text>
+<text x="782" y="1884" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="1884" fill="#ffffff">8.99 s</text>
+<text x="982" y="1884" fill="#ffffff">0.3</text>
+<text x="12" y="1906" fill="#ffd64a"></text>
+<text x="202" y="1906" fill="#ffffff">9113731775</text>
+<text x="352" y="1906" fill="#ffffff">Cave Presence Constant Eerie Musical Hum 1 (SFX)</text>
+<text x="782" y="1906" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="1906" fill="#ffffff">8.98 s</text>
+<text x="982" y="1906" fill="#ffffff">0.08</text>
+<line x1="6" x2="1038" y1="1912" y2="1912" stroke="#5a35c8"/>
+<rect x="6" y="1912" width="1032" height="22" fill="#24135a"/>
+<text x="12" y="1928" fill="#ffd64a">Ambience L2 crystal cave</text>
+<text x="202" y="1928" fill="#ffffff">9120749869</text>
+<text x="352" y="1928" fill="#ffffff">Wind Chimes 1 (SFX)</text>
+<text x="782" y="1928" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="1928" fill="#ffffff">7.50 s</text>
+<text x="982" y="1928" fill="#ffffff">0.14</text>
+<text x="12" y="1950" fill="#ffd64a"></text>
+<text x="202" y="1950" fill="#ffffff">9119803633</text>
+<text x="352" y="1950" fill="#ffffff">Synth Cicada Fuzzy Shimmer Rizzy Swell 2 (SFX)</text>
+<text x="782" y="1950" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="1950" fill="#ffffff">6.89 s</text>
+<text x="982" y="1950" fill="#ffffff">0.06</text>
+<rect x="6" y="1956" width="1032" height="22" fill="#24135a"/>
+<text x="12" y="1972" fill="#ffd64a"></text>
+<text x="202" y="1972" fill="#ffffff">9120505057</text>
+<text x="352" y="1972" fill="#ffffff">Water Cave Trickle Thin Into Small Puddles 3 (SFX)</text>
+<text x="782" y="1972" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="1972" fill="#ffffff">6.17 s</text>
+<text x="982" y="1972" fill="#ffffff">0.12</text>
+<line x1="6" x2="1038" y1="1978" y2="1978" stroke="#5a35c8"/>
+<text x="12" y="1994" fill="#ffd64a">Ambience L3 fungal glow</text>
+<text x="202" y="1994" fill="#ffffff">9119388600</text>
+<text x="352" y="1994" fill="#ffffff">Space Cricket 2 (SFX)</text>
+<text x="782" y="1994" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="1994" fill="#ffffff">5.55 s</text>
+<text x="982" y="1994" fill="#ffffff">0.1</text>
+<rect x="6" y="2000" width="1032" height="22" fill="#24135a"/>
+<text x="12" y="2016" fill="#ffd64a"></text>
+<text x="202" y="2016" fill="#ffffff">9120505057</text>
+<text x="352" y="2016" fill="#ffffff">Water Cave Trickle Thin Into Small Puddles 3 (SFX)</text>
+<text x="782" y="2016" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="2016" fill="#ffffff">6.17 s</text>
+<text x="982" y="2016" fill="#ffffff">0.18</text>
+<text x="12" y="2038" fill="#ffd64a"></text>
+<text x="202" y="2038" fill="#ffffff">9113731775</text>
+<text x="352" y="2038" fill="#ffffff">Cave Presence Constant Eerie Musical Hum 1 (SFX)</text>
+<text x="782" y="2038" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="2038" fill="#ffffff">8.98 s</text>
+<text x="982" y="2038" fill="#ffffff">0.06</text>
+<line x1="6" x2="1038" y1="2044" y2="2044" stroke="#5a35c8"/>
+<rect x="6" y="2044" width="1032" height="22" fill="#24135a"/>
+<text x="12" y="2060" fill="#ffd64a">Ambience L4 magma</text>
+<text x="202" y="2060" fill="#ffffff">9125959246</text>
+<text x="352" y="2060" fill="#ffffff">Slowed Bubbles Bursts Of Thick Liquid Moveme (SFX)</text>
+<text x="782" y="2060" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="2060" fill="#ffffff">5.75 s</text>
+<text x="982" y="2060" fill="#ffffff">0.22</text>
+<text x="12" y="2082" fill="#ffd64a"></text>
+<text x="202" y="2082" fill="#ffffff">9125446267</text>
+<text x="352" y="2082" fill="#ffffff">Command Room Tone Deep Air Conditioning Hum  (SFX)</text>
+<text x="782" y="2082" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="2082" fill="#ffffff">9.15 s</text>
+<text x="982" y="2082" fill="#ffffff">0.2</text>
+<line x1="6" x2="1038" y1="2088" y2="2088" stroke="#5a35c8"/>
+<rect x="6" y="2088" width="1032" height="22" fill="#24135a"/>
+<text x="12" y="2104" fill="#ffd64a">Ambience L5 storm</text>
+<text x="202" y="2104" fill="#ffffff">9114229142</text>
+<text x="352" y="2104" fill="#ffffff">Eerie Wind Distant Airy Swells 1 (SFX)</text>
+<text x="782" y="2104" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="2104" fill="#ffffff">6.45 s</text>
+<text x="982" y="2104" fill="#ffffff">0.2</text>
+<text x="12" y="2126" fill="#ffd64a"></text>
+<text x="202" y="2126" fill="#ffffff">9113201020</text>
+<text x="352" y="2126" fill="#ffffff">Atmosphere Cloud Rumble Bys Low Pitch Airy 5 (SFX)</text>
+<text x="782" y="2126" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="2126" fill="#ffffff">7.95 s</text>
+<text x="982" y="2126" fill="#ffffff">0.22</text>
+<line x1="6" x2="1038" y1="2132" y2="2132" stroke="#5a35c8"/>
+<rect x="6" y="2132" width="1032" height="22" fill="#24135a"/>
+<text x="12" y="2148" fill="#ffd64a">Ambience L6 starry deep</text>
+<text x="202" y="2148" fill="#ffffff">9114315926</text>
+<text x="352" y="2148" fill="#ffffff">Energy By Deep Synth Drone 2 (SFX)</text>
+<text x="782" y="2148" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="2148" fill="#ffffff">9.24 s</text>
+<text x="982" y="2148" fill="#ffffff">0.12</text>
+<text x="12" y="2170" fill="#ffd64a"></text>
+<text x="202" y="2170" fill="#ffffff">9114791485</text>
+<text x="352" y="2170" fill="#ffffff">Heavenly Presence 6 (SFX)</text>
+<text x="782" y="2170" fill="#7dffb2">ProSoundEffects</text>
+<text x="912" y="2170" fill="#ffffff">9.16 s</text>
+<text x="982" y="2170" fill="#ffffff">0.1</text>
+<line x1="6" x2="1038" y1="2176" y2="2176" stroke="#5a35c8"/>
+<rect x="6" y="2176" width="1032" height="22" fill="#24135a"/>
+<text x="12" y="2192" fill="#ffd64a">Music</text>
+<text x="202" y="2192" fill="#ffffff">1845489456</text>
+<text x="352" y="2192" fill="#ffffff">Joys Of Mining</text>
+<text x="782" y="2192" fill="#cf96ff">APMOfficial</text>
+<text x="912" y="2192" fill="#ffffff">189.02 s</text>
+<text x="982" y="2192" fill="#ffffff">0.32</text>
+<line x1="6" x2="1038" y1="2198" y2="2198" stroke="#5a35c8"/>
+<text x="12" y="2214" fill="#ffd64a">Music</text>
+<text x="202" y="2214" fill="#ffffff">1840607730</text>
+<text x="352" y="2214" fill="#ffffff">Crystal Caves</text>
+<text x="782" y="2214" fill="#cf96ff">APMOfficial</text>
+<text x="912" y="2214" fill="#ffffff">144.67 s</text>
+<text x="982" y="2214" fill="#ffffff">0.32</text>
+<line x1="6" x2="1038" y1="2220" y2="2220" stroke="#5a35c8"/>
+<rect x="6" y="2220" width="1032" height="22" fill="#24135a"/>
+<text x="12" y="2236" fill="#ffd64a">Music</text>
+<text x="202" y="2236" fill="#ffffff">9038209092</text>
+<text x="352" y="2236" fill="#ffffff">Playful And Curious</text>
+<text x="782" y="2236" fill="#cf96ff">APMOfficial</text>
+<text x="912" y="2236" fill="#ffffff">136.72 s</text>
+<text x="982" y="2236" fill="#ffffff">0.32</text>
+</svg>
