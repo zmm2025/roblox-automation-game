@@ -102,17 +102,17 @@ function Mirror.hearSnapshot(self: Mirror, tick: number, data: buffer)
 	end
 end
 
--- Takes the commands for a tick. False when it's too late to run them.
-function Mirror.hearCommands(self: Mirror, tick: number, commands: { Types.Command }): boolean
+-- Takes the commands for a tick.
+function Mirror.hearCommands(self: Mirror, tick: number, commands: { Types.Command })
 	if self.tick == nil then
 		-- They are from before this plot was subscribed to: the snapshot has them.
-		return true
+		return
 	elseif tick <= self.tick then
+		-- Too late to run them.
 		self.outOfStep = true
-		return false
+	else
+		self.commands[tick] = commands
 	end
-	self.commands[tick] = commands
-	return true
 end
 
 -- Takes the server's hash at the end of a tick.

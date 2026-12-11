@@ -46,6 +46,8 @@ type Plot = PlotInfo & {
 local RANGE_CHECK_SECONDS = 0.5
 -- How long to wait for a first snapshot before asking again.
 local SNAPSHOT_SECONDS = 5
+-- How long after joining not to judge how quick messages are. They wait for the game to load.
+local SETTLE_SECONDS = 5
 
 local localPlayer = Players.LocalPlayer
 
@@ -66,11 +68,12 @@ SimClient.layoutChanged = (Signal.new() :: any) :: Event<number>
 local world = Sim.new(Content)
 local wire = Wire.new(Content)
 local clock = ServerClock.new()
-local delay = DelayControl.new(SyncConfig.DELAY, SyncConfig.RESYNCS_PER_MINUTE)
+local delay = DelayControl.new(SyncConfig.DELAY, SyncConfig.RESYNCS_PER_MINUTE, os.clock())
 local plots: { [number]: Plot } = {}
 
 -- The tick being shown, with a fraction for the way to the next.
 local playhead: number? = nil
+local startedAt = 0
 local rangeCheckedAt = 0
 local resyncs = 0
 
@@ -81,7 +84,7 @@ end
 -- How late the server's news of a tick is, in ticks.
 local function noteAge(tick: number)
 	local estimate = clock:estimate(workspace:GetServerTimeNow())
-	if estimate then
+	if estimate and os.clock() >= startedAt + SETTLE_SECONDS then
 		delay:observe(estimate - tick)
 	end
 end
@@ -236,9 +239,7 @@ local function hearCommands(plotIndex: number, tick: number, wired: { Wire.Comma
 			table.insert(commands, unpacked)
 		end
 	end
-	if not mirror:hearCommands(tick, commands) then
-		delay:late()
-	end
+	mirror:hearCommands(tick, commands)
 end
 
 -- For other modules -----------------------------------------------------------------------------------------------------
@@ -347,6 +348,7 @@ function SimClient.init() end
 
 -- Call once everything is listening to the signals above.
 function SimClient.start()
+	startedAt = os.clock()
 	Net.Clock.on(function(message)
 		clock:observe(message.tick, message.serverTime)
 		noteAge(message.tick)

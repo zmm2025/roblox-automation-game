@@ -97,38 +97,38 @@ describe("DelayControl", function()
 	end
 
 	it("comes down slowly while messages are quick", function()
-		local delay = DelayControl.new(LIMITS, 3)
-		listen(delay, 0, 10, 0.8)
+		local delay = DelayControl.new(LIMITS, 3, 0)
+		listen(delay, 0, 9, 0.8)
 		expect(delay.ticks).toBe(4)
-		listen(delay, 10, 10, 0.8)
+		listen(delay, 9, 1, 0.8)
 		expect(delay.ticks).toBe(3)
-		listen(delay, 20, 100, 0.8)
-		expect(delay.ticks).toBe(3)
-	end)
-
-	it("goes up at once for a slow one, and back down once it's calm", function()
-		local delay = DelayControl.new(LIMITS, 3)
-		delay:update(0)
-		delay:observe(5.2)
-		expect(delay.ticks).toBe(7)
-		delay:observe(50)
-		expect(delay.ticks).toBe(8)
-		listen(delay, 0, 200, 1.5)
+		listen(delay, 10, 100, 0.8)
 		expect(delay.ticks).toBe(3)
 	end)
 
-	it("goes up by one when a command is late", function()
-		local delay = DelayControl.new(LIMITS, 3)
-		delay:late()
+	it("goes up until messages come in time", function()
+		local delay = DelayControl.new(LIMITS, 3, 0)
+		listen(delay, 0, 1, 5.2)
 		expect(delay.ticks).toBe(5)
-		for _ = 1, 9 do
-			delay:late()
-		end
+		listen(delay, 1, 8, 5.2)
+		expect(delay.ticks).toBe(7)
+		listen(delay, 9, 8, 50)
 		expect(delay.ticks).toBe(8)
+		listen(delay, 17, 100, 1.5)
+		expect(delay.ticks).toBe(3)
+	end)
+
+	it("hardly moves for one slow moment", function()
+		local delay = DelayControl.new(LIMITS, 3, 0)
+		for _ = 1, 20 do
+			delay:observe(30)
+		end
+		listen(delay, 0, 8, 0.8)
+		expect(delay.ticks).toBe(5)
 	end)
 
 	it("goes to the most after too many resyncs", function()
-		local delay = DelayControl.new(LIMITS, 3)
+		local delay = DelayControl.new(LIMITS, 3, 0)
 		for second = 1, 3 do
 			delay:resynced(second)
 		end
@@ -142,7 +142,7 @@ describe("DelayControl", function()
 	end)
 
 	it("doesn't mind resyncs that are far apart", function()
-		local delay = DelayControl.new(LIMITS, 3)
+		local delay = DelayControl.new(LIMITS, 3, 0)
 		for i = 1, 20 do
 			delay:resynced(i * 30)
 		end

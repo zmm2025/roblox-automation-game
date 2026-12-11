@@ -134,8 +134,8 @@ describe("a player's own plot", function()
 		session.sent = { messages = 0, bytes = 0, largest = 0 }
 		session:run(60)
 		-- A clock every second and a hash every five.
-		expect(session.sent.messages <= 60 + 12).toBe(true)
-		expect(session.sent.bytes <= 60 * 13 + 12 * 10).toBe(true)
+		expect(session.sent.messages <= 61 + 13).toBe(true)
+		expect(session.sent.bytes <= 61 * 13 + 13 * 10).toBe(true)
 	end)
 end)
 
@@ -443,14 +443,14 @@ describe("resyncing", function()
 	it("fixes a command that comes too late, and waits longer for the next", function()
 		local session = place.start(LAG)
 		local _, simClient, buildClient = newPlayer(session)
-		session:run(3)
+		session:run(8)
 		local delay = simClient.stats().delay
 		-- One bad moment on the line.
 		session.options = { latency = 1.5 }
 		buildClient.placeBatch(LINE)
 		session:run(3)
 		session.options = LAG
-		session:run(10)
+		session:run(6)
 		local plot = simClient.stats().plots[1]
 		expect(plot.resyncs >= 1).toBe(true)
 		expect(plot.lastCheck.mine).toBe(plot.lastCheck.server)

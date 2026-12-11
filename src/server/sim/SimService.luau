@@ -69,8 +69,8 @@ local plots: { [number]: Plot } = {}
 local viewers: { [Player]: Viewer } = {}
 
 local tick = 0
--- Seconds since the last tick was due.
-local behind = 0
+-- Seconds since the last tick was due, or nil before the first frame.
+local behind: number? = nil
 local skipped = 0
 local refused: { [string]: number } = {}
 local tickSeconds = 0
@@ -105,7 +105,7 @@ local function stateOf(plotIndex: number, withLayout: boolean): any
 end
 
 local function sendClock(list: { Player })
-	Net.Clock.fireList(list, { tick = tick, serverTime = workspace:GetServerTimeNow() - behind })
+	Net.Clock.fireList(list, { tick = tick, serverTime = workspace:GetServerTimeNow() - (behind or 0) })
 end
 
 local function sendSnapshot(player: Player, plotIndex: number)
@@ -257,9 +257,10 @@ local function runTick()
 end
 
 local function step(dt: number)
-	behind += dt
-	local due = behind // TICK_SECONDS
-	behind -= due * TICK_SECONDS
+	-- The first frame comes after the wait for the server to start.
+	local passed = if behind then behind + dt else 0
+	local due = passed // TICK_SECONDS
+	behind = passed - due * TICK_SECONDS
 	if due > SyncConfig.MAX_TICKS_PER_FRAME then
 		skipped += due - SyncConfig.MAX_TICKS_PER_FRAME
 		warn(`[Deepbelt] the server fell behind and skipped {due - SyncConfig.MAX_TICKS_PER_FRAME} ticks`)

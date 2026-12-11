@@ -5,8 +5,10 @@
 local DelayControl = {}
 DelayControl.__index = DelayControl
 
--- How long messages must come quickly for before the delay goes down by a tick.
-local CALM_SECONDS = 15
+-- How often the delay may go up, and how long messages must come quickly for before it goes down. A tick each time, so
+-- that one bad moment doesn't make it long.
+local RAISE_SECONDS = 1
+local CALM_SECONDS = 10
 -- Ticks to spare between a command arriving and it being needed.
 local MARGIN = 1
 
@@ -17,40 +19,34 @@ export type DelayControl = typeof(setmetatable(
 		ticks: number,
 		limits: Limits,
 		resyncsPerMinute: number,
-		-- The slowest message since `since`, in ticks.
+		-- The slowest messages since it could last go up, and go down, in ticks.
+		recent: number,
 		worst: number,
-		since: number?,
+		raisedAt: number,
+		calmAt: number,
 		-- When each recent resync was.
 		resyncs: { number },
 	},
 	DelayControl
 ))
 
-function DelayControl.new(limits: Limits, resyncsPerMinute: number): DelayControl
+function DelayControl.new(limits: Limits, resyncsPerMinute: number, now: number): DelayControl
 	return setmetatable({
 		ticks = limits.start,
 		limits = limits,
 		resyncsPerMinute = resyncsPerMinute,
+		recent = 0,
 		worst = 0,
-		since = nil :: number?,
+		raisedAt = now,
+		calmAt = now,
 		resyncs = {},
 	}, DelayControl)
 end
 
-local function raise(self: DelayControl, ticks: number)
-	self.ticks = math.clamp(math.max(ticks, self.ticks), self.limits.least, self.limits.most)
-end
-
--- A message took `age` ticks to arrive.
+-- A message took `age` ticks to arrive. A command that takes as long as the delay comes too late to run.
 function DelayControl.observe(self: DelayControl, age: number)
+	self.recent = math.max(self.recent, age)
 	self.worst = math.max(self.worst, age)
-	raise(self, math.ceil(age + MARGIN))
-end
-
--- A command arrived too late to run.
-function DelayControl.late(self: DelayControl)
-	self.worst = math.max(self.worst, self.ticks)
-	raise(self, self.ticks + 1)
 end
 
 -- A plot had to be fetched again.
@@ -60,26 +56,28 @@ function DelayControl.resynced(self: DelayControl, now: number)
 		table.remove(self.resyncs, 1)
 	end
 	if #self.resyncs > self.resyncsPerMinute then
-		raise(self, self.limits.most)
+		self.ticks = self.limits.most
 	end
 end
 
--- Call every so often, so the delay can come down.
+-- Call every frame.
 function DelayControl.update(self: DelayControl, now: number)
-	local since = self.since
-	if since == nil then
-		self.since = now
-		return
-	elseif now - since < CALM_SECONDS then
-		return
+	if now - self.raisedAt >= RAISE_SECONDS then
+		if math.ceil(self.recent + MARGIN) > self.ticks then
+			self.ticks = math.min(self.ticks + 1, self.limits.most)
+		end
+		self.recent = 0
+		self.raisedAt = now
 	end
-	local last = self.resyncs[#self.resyncs]
-	local unsettled = #self.resyncs > self.resyncsPerMinute and last and last > now - 60
-	if not unsettled and math.ceil(self.worst + MARGIN) < self.ticks then
-		self.ticks = math.max(self.ticks - 1, self.limits.least)
+	if now - self.calmAt >= CALM_SECONDS then
+		local last = self.resyncs[#self.resyncs]
+		local unsettled = #self.resyncs > self.resyncsPerMinute and last and last > now - 60
+		if not unsettled and math.ceil(self.worst + MARGIN) < self.ticks then
+			self.ticks = math.max(self.ticks - 1, self.limits.least)
+		end
+		self.worst = 0
+		self.calmAt = now
 	end
-	self.worst = 0
-	self.since = now
 end
 
 return DelayControl
