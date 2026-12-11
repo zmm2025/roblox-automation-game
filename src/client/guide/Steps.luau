@@ -96,7 +96,8 @@ function Steps.next(state: State): Step?
 	elseif not state.isHome then
 		return step("go_home", "core")
 	elseif state.quest < FIRST_DRILL then
-		return mine(state, "mine_ore")
+		-- With nothing left to sell, the next quest is on its way.
+		return if state.left > 0 then mine(state, "mine_ore") else nil
 	end
 
 	local drillPrice, forgePrice = state.drillPrice, state.forgePrice

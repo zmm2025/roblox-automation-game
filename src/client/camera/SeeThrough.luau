@@ -18,7 +18,7 @@ local LOOK_SECONDS = 0.08
 local FADE_SECONDS = 0.15
 local FADED = 0.82
 -- How often the decorations are listed again, as the world's floors come and go.
-local LIST_SECONDS = 4
+local LIST_SECONDS = 1.5
 -- Anything lower than this can't hide much, and nothing that's built is taller.
 local LOW_STUDS = 2.2
 local TALL_STUDS = 16
@@ -64,7 +64,13 @@ local function listProps(plotIndex: number?, floor: number?)
 	local level = factory and factory:FindFirstChild(`Floor{floor}`)
 	roots[2] = level and level:FindFirstChild("Props")
 	local dressing = workspace:FindFirstChild("CaveProps")
-	roots[3] = dressing and dressing:FindFirstChild(`Plot{plotIndex}Floor{floor}`)
+	if dressing then
+		-- And the corners of the shaft on either side.
+		local before = (plotIndex - 2) % WorldConfig.PLOT_COUNT + 1
+		roots[3] = dressing:FindFirstChild(`Plot{plotIndex}Floor{floor}`)
+		roots[4] = dressing:FindFirstChild(`Corner{plotIndex}Layer{floor}`)
+		roots[5] = dressing:FindFirstChild(`Corner{before}Layer{floor}`)
+	end
 	for _, root in roots :: { [number]: Instance } do
 		for _, part in root:GetDescendants() do
 			if

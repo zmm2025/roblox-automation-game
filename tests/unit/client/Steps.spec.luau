@@ -57,6 +57,10 @@ describe("the opening", function()
 		expect(idOf({ left = 2, bag = 2 })).toBe("first_sale")
 	end)
 
+	it("waits for the next quest with nothing left to sell", function()
+		expect(idOf({ left = 0 })).toBe(nil)
+	end)
+
 	it("goes to the Core with a full backpack", function()
 		expect(idOf({ left = 50, bag = 10 })).toBe("first_sale")
 	end)
