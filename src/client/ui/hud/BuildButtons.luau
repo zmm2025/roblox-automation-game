@@ -12,7 +12,6 @@ local Motion = require("../Motion")
 local New = require("../New")
 local Store = require("../../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
-local StringsPending = require(ReplicatedStorage.Shared.content.StringsPending)
 local Theme = require("../Theme")
 local Viewport = require("../Viewport")
 
@@ -87,7 +86,7 @@ function BuildButtons.View(props: Props): any
 			size = size,
 			icon = "hammer",
 			label = function()
-				return if Store.buildActive() then StringsPending.build.done else Strings.hud.buildButton
+				return if Store.buildActive() then Strings.build.done else Strings.hud.buildButton
 			end,
 			labelSize = if props.compact then 17 else 23,
 			fill = function()

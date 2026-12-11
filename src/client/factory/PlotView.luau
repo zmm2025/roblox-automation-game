@@ -87,6 +87,9 @@ function PlotView.new(plotIndex: number, parent: Instance, world: Sim.World, hoo
 				return self.world:buildingAt(plotIndex, floor, x, z)
 			end,
 			kinds = Kinds.of,
+			crossing = function(bridge)
+				return self.world:crossing(plotIndex, bridge.id)
+			end,
 		},
 		world = world,
 		live = false,

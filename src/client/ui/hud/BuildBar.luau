@@ -17,7 +17,6 @@ local Pressable = require("../components/Pressable")
 local Props = require("../Props")
 local Store = require("../../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
-local StringsPending = require(ReplicatedStorage.Shared.content.StringsPending)
 local Theme = require("../Theme")
 local Wording = require("../Wording")
 
@@ -66,7 +65,7 @@ local TOOLS: { ToolButton } = {
 	{ action = "Upgrade", icon = "upgrade", label = Strings.build.upgrade, fill = Theme.fills.pink, tool = "upgrade" },
 	{ action = "Remove", icon = "trash", label = Strings.build.remove, fill = Theme.fills.red, tool = "remove" },
 	{ action = "Undo", icon = "undo", label = Strings.build.undo, fill = Theme.fills.purple },
-	{ action = "ToggleBuild", icon = "check", label = StringsPending.build.done, fill = Theme.fills.green },
+	{ action = "ToggleBuild", icon = "check", label = Strings.build.done, fill = Theme.fills.green },
 }
 
 -- What the line above the tools says.
