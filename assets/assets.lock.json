@@ -1,0 +1,42 @@
+{
+	"belt_corner": {
+		"kit": "kit1",
+		"sha256": "3fe5a5eaa6ac98b5b6d3616b43a52698cc2a415a058905b1cd8c1602608fd53e",
+		"assetId": "135033224075030"
+	},
+	"belt_straight": {
+		"kit": "kit1",
+		"sha256": "c3911d2f6695f156d5545668ed49805802585dd51ef3d004219897802f377a92",
+		"assetId": "79979019963958"
+	},
+	"core_intake": {
+		"kit": "kit1",
+		"sha256": "1dbf26e3bc42cf65f66707c2a2c3b05cc67680b3eed235763b50df7c9ece6b2f",
+		"assetId": "128127743542059"
+	},
+	"drill": {
+		"kit": "kit1",
+		"sha256": "901155910a317dd025698da38a862e82edd0b74ea2c19ebf55595dc00b27d489",
+		"assetId": "136004178009828"
+	},
+	"forge": {
+		"kit": "kit1",
+		"sha256": "be1295231f2a09bec1efbff39fd064f96117938cac782b8b8658dc16072e704a",
+		"assetId": "119260727328110"
+	},
+	"item_sunstone_bar": {
+		"kit": "kit1",
+		"sha256": "af431cd1d3af0841365090ebce555d90db05451c0e191fb226b399e2997f986f",
+		"assetId": "84351771862313"
+	},
+	"item_sunstone_ore": {
+		"kit": "kit1",
+		"sha256": "61adef316f366b22f7a27b61d6cc149faf2633dd2041ea48aae20dd61e2b64e0",
+		"assetId": "98848710242901"
+	},
+	"node_sunstone": {
+		"kit": "kit1",
+		"sha256": "985508c7b92330b1dad54688c3e29a14411a94dc3a09c23b17c289146cdd86af",
+		"assetId": "116085469755921"
+	}
+}
