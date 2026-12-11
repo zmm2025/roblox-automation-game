@@ -41,6 +41,8 @@ function Recore.apply(wallet: Wallet.State, progress: Progress.State, levels: Up
 	wallet.shards += gain
 	wallet.cash = Content.tuning.startingCash
 	wallet.carry = 0
+	local finished = if Progress.isLayerDone(progress, progress.deepest) then progress.deepest else progress.deepest - 1
+	progress.cleared = math.max(progress.cleared, finished)
 	progress.deepest = 1
 	progress.layers = { { quest = 1, sold = 0 } }
 	progress.recores += 1

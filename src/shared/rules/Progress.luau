@@ -31,8 +31,9 @@ export type State = {
 	firstShiny: boolean,
 	-- How many times as often as usual Hyper Veins come.
 	veinRate: number,
-	-- How many Recores there have been.
+	-- How many Recores there have been, and the deepest layer whose quests had all been done before one.
 	recores: number,
+	cleared: number,
 	-- The Star Beacon's tier. 0 before the finale.
 	beacon: number,
 }
@@ -75,6 +76,7 @@ function Progress.new(): State
 		firstShiny = false,
 		veinRate = 1,
 		recores = 0,
+		cleared = 0,
 		beacon = 0,
 	}
 end
@@ -83,11 +85,19 @@ local function questsOf(layer: number): { Quest }
 	return Content.quests[layer] or {}
 end
 
--- A quest's goals, in the order they are done.
-function Progress.goals(quest: Quest): { Quests.Goal }
+-- A quest's goals, in the order they are done. They are smaller on a layer that was cleared before a Recore.
+function Progress.goals(state: State, layer: number, number: number): { Quests.Goal }
+	local quest = questsOf(layer)[number]
 	local goals = { quest.goal }
 	for _, goal in quest.more or {} :: { Quests.Goal } do
 		table.insert(goals, goal)
+	end
+	if layer <= state.cleared then
+		for index, goal in goals do
+			local smaller = table.clone(goal)
+			smaller.count = math.ceil(goal.count * Content.tuning.recore.questPermille / 1000)
+			goals[index] = smaller
+		end
 	end
 	return goals
 end
@@ -128,7 +138,7 @@ function Progress.active(state: State): Active?
 	if quest == nil then
 		return nil
 	end
-	local goals = Progress.goals(quest)
+	local goals = Progress.goals(state, state.deepest, layer.quest)
 	local part = math.min(layer.part or 1, #goals)
 	return {
 		layer = state.deepest,

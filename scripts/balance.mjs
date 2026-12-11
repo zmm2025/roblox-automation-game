@@ -106,7 +106,7 @@ await main(async () => {
 		if (missed.length > 0) throw new ScriptError(`Missed: ${missed.join(", ")}`);
 	} else if (command === "layouts") {
 		await playAll([["active", options.seed, { layouts: true }]]);
-		for (const floor of [1, 2, 3]) {
+		for (const floor of [1, 2, 3, 4, 5, 6]) {
 			console.log(`Wrote ${await rasterise(path.join(FOLDER, `active-${options.seed}-floor${floor}.svg`))}`);
 		}
 	} else if (command === "compare" && folder) {

@@ -12,7 +12,7 @@ local N, E, S, W = 0, 1, 2, 3
 
 -- One thing the player does.
 export type Op =
-	{ kind: "place", typeId: string, floor: number, x: number, z: number, rot: number }
+	{ kind: "place", typeId: string, floor: number, x: number, z: number, rot: number, filter: string? }
 	-- Draws a line of belts.
 	| { kind: "belt", floor: number, cells: { { x: number, z: number, rot: number } } }
 	-- Removes everything touching these cells.
@@ -25,13 +25,16 @@ export type Step = {
 	about: string,
 	-- A Core Quest that must be done first, as layer and number.
 	after: { number }?,
+	-- Only after a Recore, or only just before one.
+	recore: ("after" | "before")?,
 	-- Steps that must be done first.
 	needs: { string }?,
 	ops: { Op },
 }
 
-local function place(typeId: string, floor: number, x: number, z: number, rot: number): Op
-	return { kind = "place", typeId = typeId, floor = floor, x = x, z = z, rot = rot }
+-- `filter` is what a Sorter sends straight on.
+local function place(typeId: string, floor: number, x: number, z: number, rot: number, filter: string?): Op
+	return { kind = "place", typeId = typeId, floor = floor, x = x, z = z, rot = rot, filter = filter }
 end
 
 -- A belt through corners, given as x, z, x, z and so on. The last cell sends items the way `last` says.
@@ -59,6 +62,12 @@ local function tier(floor: number, x: number, z: number, level: number): Op
 	return { kind = "tier", floor = floor, x = x, z = z, tier = level }
 end
 
+local function splice(list: { Step }, more: { Step })
+	for _, step in more do
+		table.insert(list, step)
+	end
+end
+
 -- A step that upgrades one building.
 local function mk(level: number, id: string, what: string, floor: number, x: number, z: number, ...: string): Step
 	return {
@@ -66,6 +75,99 @@ local function mk(level: number, id: string, what: string, floor: number, x: num
 		about = `Mk {level} for the {what}`,
 		needs = { ... },
 		ops = { tier(floor, x, z, level) },
+	}
+end
+
+-- A drill, the belt that takes its ore away and the forges along that, for the deeper layers.
+type Line = {
+	id: string,
+	what: string,
+	-- x, z and which way it faces.
+	drill: { number },
+	belt: { number },
+	last: number,
+	forges: { { number } }?,
+	needs: { string }?,
+}
+
+local FORGE_NAMES = { "Forge", "second Forge" }
+
+-- The step that places a line's drill and belt.
+local function drillStep(floor: number, from: Line): Step
+	return {
+		id = `{floor}-{from.id}`,
+		about = `Drill on the {from.what} node on layer {floor}`,
+		needs = from.needs,
+		ops = {
+			place("drill", floor, from.drill[1], from.drill[2], from.drill[3]),
+			belt(floor, from.belt, from.last),
+		},
+	}
+end
+
+-- The step that puts a forge in the way of a line's belt.
+local function forgeStep(floor: number, from: Line, index: number, after: { number }?): Step
+	local at = (from.forges :: { { number } })[index]
+	local x, z, rot = at[1], at[2], at[3]
+	return {
+		id = `{floor}-{from.id}-forge{index}`,
+		about = `{FORGE_NAMES[index]} for the {from.what} node on layer {floor}`,
+		after = after,
+		needs = { if index > 1 then `{floor}-{from.id}-forge{index - 1}` else `{floor}-{from.id}` },
+		ops = { clear(floor, x, z, x + 1, z + 1), place("forge", floor, x, z, rot) },
+	}
+end
+
+-- The steps that upgrade a line's drill and forges.
+local function lineTier(floor: number, from: Line, level: number): { Step }
+	local function earlier(id: string): string
+		return if level == 2 then id else `{id}-mk{level - 1}`
+	end
+	local id = `{floor}-{from.id}`
+	local list = {
+		{
+			id = `{id}-mk{level}`,
+			about = `Mk {level} for the {from.what} Drill on layer {floor}`,
+			needs = { earlier(id) },
+			ops = { tier(floor, from.drill[1], from.drill[2], level) },
+		},
+	}
+	for index, at in from.forges or {} :: { { number } } do
+		local forge = `{id}-forge{index}`
+		local what = `{from.what} {FORGE_NAMES[index]} on layer {floor}`
+		table.insert(list, mk(level, forge, what, floor, at[1], at[2], earlier(forge)))
+	end
+	return list
+end
+
+-- A geode node with a cracker and a portal of its own, in a row: where each goes, and which way they all face.
+local function geodeSteps(floor: number, id: string, rot: number, spots: { { number } }): { Step }
+	local drill, cracker, portal = spots[1], spots[2], spots[3]
+	local base = `{floor}-{id}`
+	return {
+		{
+			id = base,
+			about = `Drill, Geode Cracker and Cash Portal on a geode node on layer {floor}`,
+			ops = {
+				place("cash_portal", floor, portal[1], portal[2], rot),
+				place("cracker", floor, cracker[1], cracker[2], rot),
+				place("drill", floor, drill[1], drill[2], rot),
+			},
+		},
+	}
+end
+
+-- The steps that upgrade those.
+local function geodeTier(floor: number, id: string, spots: { { number } }, level: number): { Step }
+	local drill, cracker = spots[1], spots[2]
+	local base = `{floor}-{id}`
+	local function earlier(what: string): string
+		return if level == 2 then base else `{base}-{what}-mk{level - 1}`
+	end
+	local crackerId, drillId = `{base}-cracker`, `{base}-drill`
+	return {
+		mk(level, crackerId, `Geode Cracker on layer {floor}`, floor, cracker[1], cracker[2], earlier("cracker")),
+		mk(level, drillId, `geode Drill on layer {floor}`, floor, drill[1], drill[2], earlier("drill")),
 	}
 end
 
@@ -502,8 +604,38 @@ local Plans: { { Step } } = {
 				place("splitter", 2, 17, 20, S),
 				belt(2, { 16, 20, 15, 20, 15, 19 }, N),
 				place("lift", 2, 15, 18, N),
-				clear(3, 14, 20),
-				place("assembler", 3, 14, 20, W),
+				clear(3, 15, 19),
+				belt(3, { 15, 17, 14, 17, 14, 19 }, S),
+			},
+		},
+		{
+			id = "3-crown-again",
+			about = "Switch a lantern Crafter back to crowns, as the quests will ask for them again",
+			recore = "before",
+			needs = { "3-crown-lanterns" },
+			ops = {
+				clear(2, 15, 18, 15, 20),
+				place("lift", 2, 15, 18, S),
+				clear(1, 13, 16, 13, 21),
+				belt(1, { 13, 16, 15, 16 }, S),
+				place("lift", 1, 15, 17, S),
+				clear(3, 14, 17, 14, 19),
+				clear(3, 15, 17),
+				belt(3, { 15, 19 }, S),
+			},
+		},
+		{
+			id = "3-lanterns-again",
+			about = "Switch the crown Crafter to lanterns again",
+			after = { 3, 5 },
+			recore = "after",
+			needs = { "3-crown-again" },
+			ops = {
+				clear(1, 13, 16, 15, 17),
+				belt(1, { 13, 16, 13, 21 }, S),
+				clear(2, 15, 18),
+				belt(2, { 15, 20, 15, 19 }, N),
+				place("lift", 2, 15, 18, N),
 				clear(3, 15, 19),
 				belt(3, { 15, 17, 14, 17, 14, 19 }, S),
 			},
@@ -642,5 +774,553 @@ local Plans: { { Step } } = {
 		mk(3, "2-edge-right-forge", "edge right Forge on layer 2", 2, 21, 16, "2-edge-right-forge-mk2"),
 	},
 }
+
+-- Magma Falls -----------------------------------------------------------------------------------------------------
+
+local FOUR: { [string]: Line } = {
+	middle = {
+		id = "middle",
+		what = "middle",
+		drill = { 11, 14, S },
+		belt = { 12, 16, 12, 21 },
+		last = S,
+		forges = { { 11, 16, S } },
+	},
+	rich = {
+		id = "rich",
+		what = "rich",
+		drill = { 11, 8, W },
+		belt = { 10, 8, 10, 21 },
+		last = S,
+		forges = { { 10, 10, S }, { 10, 12, S } },
+	},
+	left = {
+		id = "left",
+		what = "left",
+		drill = { 5, 14, S },
+		belt = { 6, 16, 6, 18, 7, 18, 7, 22, 9, 22 },
+		last = E,
+		forges = { { 5, 16, S } },
+	},
+	right = {
+		id = "right",
+		what = "right",
+		drill = { 17, 14, S },
+		belt = { 17, 16, 17, 18, 16, 18, 16, 22, 14, 22 },
+		last = W,
+		forges = { { 17, 16, S } },
+	},
+	backLeft = {
+		id = "back-left",
+		what = "back left",
+		drill = { 6, 6, S },
+		belt = { 7, 8, 7, 17 },
+		last = S,
+		forges = { { 6, 8, S } },
+		needs = { "4-left" },
+	},
+	backRight = {
+		id = "back-right",
+		what = "back right",
+		drill = { 16, 6, S },
+		belt = { 16, 8, 16, 17 },
+		last = S,
+		forges = { { 16, 8, S } },
+		needs = { "4-right" },
+	},
+	edgeLeft = {
+		id = "edge-left",
+		what = "left edge",
+		drill = { 1, 16, S },
+		belt = { 2, 18, 2, 23, 9, 23 },
+		last = E,
+		forges = { { 1, 18, S } },
+	},
+	edgeRight = {
+		id = "edge-right",
+		what = "right edge",
+		drill = { 21, 16, S },
+		belt = { 21, 18, 21, 23, 14, 23 },
+		last = W,
+		forges = { { 21, 18, S } },
+	},
+	cornerRight = {
+		id = "corner-right",
+		what = "right corner",
+		drill = { 20, 5, S },
+		belt = { 20, 7, 20, 11, 17, 11 },
+		last = W,
+		forges = { { 20, 7, S } },
+		needs = { "4-back-right" },
+	},
+}
+local FOUR_LINES = {
+	FOUR.rich,
+	FOUR.middle,
+	FOUR.left,
+	FOUR.right,
+	FOUR.backLeft,
+	FOUR.backRight,
+	FOUR.edgeLeft,
+	FOUR.edgeRight,
+	FOUR.cornerRight,
+}
+
+-- Generators in a row along the back, fed by the one before.
+local function generatorStep(index: number): Step
+	return {
+		id = `4-generator-{index}`,
+		about = `Generator {index}`,
+		needs = { if index == 2 then "4-power" else `4-generator-{index - 1}` },
+		ops = { place("generator", 4, 3 + 2 * index, 0, E) },
+	}
+end
+
+local FOUR_GEODES = {
+	{ id = "geode-left", rot = E, spots = { { 1, 12 }, { 3, 12 }, { 5, 12 } } },
+	{ id = "geode-right", rot = W, spots = { { 21, 12 }, { 19, 12 }, { 17, 12 } } },
+}
+
+local four: { Step } = {
+	drillStep(4, FOUR.middle),
+	drillStep(4, FOUR.rich),
+	forgeStep(4, FOUR.rich, 1),
+	forgeStep(4, FOUR.middle, 1, { 4, 1 }),
+	forgeStep(4, FOUR.rich, 2),
+	{
+		id = "4-power",
+		about = "Generator, with a Drill and Crafter of its own making Magma Cells",
+		after = { 4, 1 },
+		ops = {
+			place("drill", 4, 2, 5, N),
+			place("assembler", 4, 2, 2, N),
+			belt(4, { 2, 1, 4, 1 }, E),
+			place("generator", 4, 5, 0, E),
+		},
+	},
+	drillStep(4, FOUR.left),
+	forgeStep(4, FOUR.left, 1),
+	drillStep(4, FOUR.right),
+	forgeStep(4, FOUR.right, 1),
+	generatorStep(2),
+	{
+		id = "4-engine",
+		about = "Crafter making Blaze Engines, with Prism Lanterns down a lift from layer 3",
+		after = { 4, 1 },
+		needs = { "4-middle-forge1", "4-rich-forge1", "3-lantern-3" },
+		ops = {
+			clear(3, 13, 16),
+			place("lift", 3, 13, 16, S),
+			belt(4, { 13, 17, 13, 19 }, W),
+			clear(4, 10, 18, 12, 20),
+			place("assembler", 4, 10, 18, S),
+			belt(4, { 11, 21 }, S),
+		},
+	},
+	drillStep(4, FOUR.backLeft),
+	forgeStep(4, FOUR.backLeft, 1),
+	drillStep(4, FOUR.backRight),
+	forgeStep(4, FOUR.backRight, 1),
+	mk(2, "4-engine", "engine Crafter", 4, 10, 18, "4-engine"),
+	generatorStep(3),
+	drillStep(4, FOUR.edgeLeft),
+	forgeStep(4, FOUR.edgeLeft, 1),
+	drillStep(4, FOUR.edgeRight),
+	forgeStep(4, FOUR.edgeRight, 1),
+	drillStep(4, FOUR.cornerRight),
+	forgeStep(4, FOUR.cornerRight, 1),
+	generatorStep(4),
+	mk(3, "3-lantern-2", "second lantern Crafter", 3, 11, 10, "3-lantern-2-mk2"),
+	mk(3, "3-lantern-3", "third lantern Crafter", 3, 11, 13, "3-lantern-3-mk2"),
+	{
+		id = "4-engine-2",
+		about = "Second engine Crafter, with ingots from the right",
+		needs = { "4-engine-mk2", "4-right-forge1", "4-back-right-forge1" },
+		ops = {
+			clear(4, 13, 17, 13, 19),
+			place("assembler", 4, 13, 17, S),
+			belt(4, { 14, 20, 13, 20 }, W),
+			clear(4, 16, 19),
+			place("splitter", 4, 16, 19, S),
+		},
+	},
+	mk(2, "4-engine-2", "second engine Crafter", 4, 13, 17, "4-engine-2"),
+	generatorStep(5),
+}
+for _, geode in FOUR_GEODES do
+	splice(four, geodeSteps(4, geode.id, geode.rot, geode.spots))
+end
+
+for level = 2, 3 do
+	for _, from in FOUR_LINES do
+		splice(four, lineTier(4, from, level))
+	end
+	for _, geode in FOUR_GEODES do
+		splice(four, geodeTier(4, geode.id, geode.spots, level))
+	end
+	if level == 2 then
+		splice(four, {
+			mk(3, "4-engine", "engine Crafter", 4, 10, 18, "4-engine-mk2"),
+			mk(3, "4-engine-2", "second engine Crafter", 4, 13, 17, "4-engine-2-mk2"),
+		})
+	end
+end
+for index = 1, 5 do
+	local id = if index == 1 then "4-power" else `4-generator-{index}`
+	table.insert(four, mk(2, `{id}-power`, `Generator {index}`, 4, 3 + 2 * index, 0, id))
+end
+Plans[4] = four
+
+-- Storm Vault -----------------------------------------------------------------------------------------------------
+
+local FIVE: { [string]: Line } = {
+	middle = {
+		id = "middle",
+		what = "middle",
+		drill = { 11, 15, S },
+		belt = { 12, 17, 12, 21 },
+		last = S,
+		forges = { { 11, 17, S } },
+	},
+	rich = {
+		id = "rich",
+		what = "rich",
+		drill = { 11, 7, W },
+		belt = { 10, 7, 10, 21 },
+		last = S,
+		forges = { { 10, 9, S }, { 10, 11, S } },
+	},
+	backRight = {
+		id = "back-right",
+		what = "back right",
+		drill = { 16, 4, S },
+		belt = { 16, 6, 16, 22, 14, 22 },
+		last = W,
+		forges = { { 16, 6, S } },
+	},
+	right = {
+		id = "right",
+		what = "right",
+		drill = { 19, 10, W },
+		belt = { 18, 10, 17, 10 },
+		last = W,
+		forges = { { 17, 10, W } },
+		needs = { "5-back-right" },
+	},
+	cornerRight = {
+		id = "corner-right",
+		what = "right corner",
+		drill = { 20, 3, S },
+		belt = { 20, 5, 20, 8, 17, 8 },
+		last = W,
+		forges = { { 20, 5, S } },
+		needs = { "5-back-right" },
+	},
+	backLeft = {
+		id = "back-left",
+		what = "back left",
+		drill = { 6, 4, S },
+		belt = { 7, 6, 7, 22, 9, 22 },
+		last = E,
+		forges = { { 6, 6, S } },
+	},
+	left = {
+		id = "left",
+		what = "left",
+		drill = { 3, 10, E },
+		belt = { 5, 10, 6, 10 },
+		last = E,
+		forges = { { 5, 10, E } },
+		needs = { "5-back-left" },
+	},
+	cornerLeft = {
+		id = "corner-left",
+		what = "left corner",
+		drill = { 2, 3, S },
+		belt = { 3, 5, 3, 8, 6, 8 },
+		last = E,
+		forges = { { 2, 5, S } },
+		needs = { "5-back-left" },
+	},
+	edgeRight = {
+		id = "edge-right",
+		what = "right edge",
+		drill = { 20, 15, S },
+		belt = { 20, 17, 20, 23, 14, 23 },
+		last = W,
+		forges = { { 20, 17, S } },
+	},
+	-- Its ore goes to a Crafter making Volt Coils two at a time.
+	edgeLeft = { id = "edge-left", what = "left edge", drill = { 2, 15, S }, belt = { 3, 17, 3, 23, 9, 23 }, last = E },
+}
+local FIVE_LINES = {
+	FIVE.backRight,
+	FIVE.right,
+	FIVE.rich,
+	FIVE.middle,
+	FIVE.cornerRight,
+	FIVE.backLeft,
+	FIVE.left,
+	FIVE.cornerLeft,
+	FIVE.edgeRight,
+	FIVE.edgeLeft,
+}
+
+local FIVE_GEODES = {
+	{ id = "geode-left", rot = S, spots = { { 9, 1 }, { 9, 3 }, { 9, 5 } } },
+	{ id = "geode-right", rot = S, spots = { { 13, 1 }, { 13, 3 }, { 13, 5 } } },
+}
+
+local five: { Step } = {
+	drillStep(5, FIVE.middle),
+	drillStep(5, FIVE.backRight),
+	forgeStep(5, FIVE.backRight, 1),
+	forgeStep(5, FIVE.middle, 1, { 5, 1 }),
+	drillStep(5, FIVE.right),
+	forgeStep(5, FIVE.right, 1),
+	drillStep(5, FIVE.rich),
+	forgeStep(5, FIVE.rich, 1),
+	{
+		id = "5-battery",
+		about = "Crafter making Storm Batteries, with Blaze Engines down a lift from layer 4",
+		after = { 5, 1 },
+		needs = { "5-right-forge1", "4-engine-2" },
+		ops = {
+			clear(4, 10, 21, 12, 21),
+			belt(4, { 10, 21, 11, 21 }, E),
+			place("sorter", 4, 12, 21, E, "heat_engine"),
+			belt(4, { 13, 21, 15, 21 }, N),
+			place("lift", 4, 15, 20, N),
+			clear(5, 16, 14, 16, 16),
+			place("assembler", 5, 16, 14, S),
+			belt(5, { 15, 19, 15, 15 }, E),
+		},
+	},
+	mk(2, "5-battery", "battery Crafter", 5, 16, 14, "5-battery"),
+	forgeStep(5, FIVE.rich, 2),
+	drillStep(5, FIVE.backLeft),
+	forgeStep(5, FIVE.backLeft, 1),
+	drillStep(5, FIVE.cornerRight),
+	forgeStep(5, FIVE.cornerRight, 1),
+	mk(3, "5-battery", "battery Crafter", 5, 16, 14, "5-battery-mk2"),
+	drillStep(5, FIVE.left),
+	forgeStep(5, FIVE.left, 1),
+	drillStep(5, FIVE.edgeRight),
+	forgeStep(5, FIVE.edgeRight, 1),
+	drillStep(5, FIVE.edgeLeft),
+	{
+		id = "5-edge-left-coils",
+		about = "Crafter making two Volt Coils at a time, with a Forge for what is left",
+		after = { 5, 2 },
+		needs = { "5-edge-left" },
+		ops = {
+			clear(5, 3, 17, 3, 22),
+			place("assembler", 5, 1, 17, S),
+			belt(5, { 1, 20, 3, 20 }, S),
+			place("forge", 5, 2, 21, S),
+			belt(5, { 2, 23 }, E),
+		},
+	},
+	{
+		id = "5-battery-2",
+		about = "Second battery Crafter, after the first",
+		needs = { "5-battery-mk3", "5-corner-right-forge1" },
+		ops = {
+			clear(5, 16, 17, 16, 19),
+			place("assembler", 5, 16, 17, S),
+			belt(5, { 18, 20, 17, 20 }, W),
+		},
+	},
+	mk(2, "5-battery-2", "second battery Crafter", 5, 16, 17, "5-battery-2"),
+	mk(3, "5-battery-2", "second battery Crafter", 5, 16, 17, "5-battery-2-mk2"),
+	drillStep(5, FIVE.cornerLeft),
+	forgeStep(5, FIVE.cornerLeft, 1),
+	mk(2, "5-edge-left-coils", "coil Crafter", 5, 1, 17, "5-edge-left-coils"),
+}
+for _, geode in FIVE_GEODES do
+	splice(five, geodeSteps(5, geode.id, geode.rot, geode.spots))
+end
+
+for level = 2, 3 do
+	for _, from in FIVE_LINES do
+		splice(five, lineTier(5, from, level))
+	end
+	for _, geode in FIVE_GEODES do
+		splice(five, geodeTier(5, geode.id, geode.spots, level))
+	end
+end
+Plans[5] = five
+
+-- Star Core -------------------------------------------------------------------------------------------------------
+
+local SIX: { [string]: Line } = {
+	middle = {
+		id = "middle",
+		what = "middle",
+		drill = { 11, 16, S },
+		belt = { 12, 18, 12, 21 },
+		last = S,
+		forges = { { 11, 18, S } },
+	},
+	rich = {
+		id = "rich",
+		what = "rich",
+		drill = { 11, 10, W },
+		belt = { 10, 10, 10, 21 },
+		last = S,
+		forges = { { 10, 12, S }, { 10, 14, S } },
+	},
+	backRight = {
+		id = "back-right",
+		what = "back right",
+		drill = { 16, 1, S },
+		belt = { 16, 3, 16, 22, 14, 22 },
+		last = W,
+		forges = { { 16, 3, S } },
+	},
+	right = {
+		id = "right",
+		what = "right",
+		drill = { 19, 7, W },
+		belt = { 18, 7, 17, 7 },
+		last = W,
+		forges = { { 17, 7, W } },
+		needs = { "6-back-right" },
+	},
+	lowRight = {
+		id = "low-right",
+		what = "low right",
+		drill = { 19, 12, W },
+		belt = { 18, 12, 17, 12 },
+		last = W,
+		forges = { { 17, 12, W } },
+		needs = { "6-back-right" },
+	},
+	backLeft = {
+		id = "back-left",
+		what = "back left",
+		drill = { 6, 1, S },
+		belt = { 7, 3, 7, 22, 9, 22 },
+		last = E,
+		forges = { { 6, 3, S } },
+	},
+	left = {
+		id = "left",
+		what = "left",
+		drill = { 3, 7, E },
+		belt = { 5, 7, 6, 7 },
+		last = E,
+		forges = { { 5, 7, E } },
+		needs = { "6-back-left" },
+	},
+	lowLeft = {
+		id = "low-left",
+		what = "low left",
+		drill = { 3, 12, E },
+		belt = { 5, 12, 6, 12 },
+		last = E,
+		forges = { { 5, 12, E } },
+		needs = { "6-back-left" },
+	},
+	edgeRight = {
+		id = "edge-right",
+		what = "right edge",
+		drill = { 21, 17, S },
+		belt = { 21, 19, 21, 23, 14, 23 },
+		last = W,
+		forges = { { 21, 19, S } },
+	},
+	edgeLeft = {
+		id = "edge-left",
+		what = "left edge",
+		drill = { 1, 17, S },
+		belt = { 2, 19, 2, 23, 9, 23 },
+		last = E,
+		forges = { { 1, 19, S } },
+	},
+}
+local SIX_LINES = {
+	SIX.backRight,
+	SIX.right,
+	SIX.lowRight,
+	SIX.rich,
+	SIX.middle,
+	SIX.backLeft,
+	SIX.left,
+	SIX.lowLeft,
+	SIX.edgeRight,
+	SIX.edgeLeft,
+}
+
+local SIX_GEODES = {
+	{ id = "geode-left", rot = S, spots = { { 1, 1 }, { 1, 3 }, { 1, 5 } } },
+	{ id = "geode-right", rot = S, spots = { { 21, 1 }, { 21, 3 }, { 21, 5 } } },
+}
+
+local six: { Step } = {
+	drillStep(6, SIX.middle),
+	drillStep(6, SIX.backRight),
+	forgeStep(6, SIX.backRight, 1),
+	forgeStep(6, SIX.middle, 1, { 6, 1 }),
+	drillStep(6, SIX.right),
+	forgeStep(6, SIX.right, 1),
+	{
+		id = "6-star",
+		about = "Crafter making Pocket Stars, with Storm Batteries down a tube from layer 5",
+		after = { 6, 1 },
+		needs = { "6-right-forge1", "5-battery-2" },
+		ops = {
+			clear(5, 16, 21, 16, 22),
+			place("sorter", 5, 16, 21, S, "storm_battery"),
+			place("tube_in", 5, 16, 22, S),
+			belt(5, { 15, 21 }, S),
+			clear(6, 16, 14, 16, 16),
+			place("assembler", 6, 16, 14, S),
+			place("tube_out", 6, 15, 15, E),
+		},
+	},
+	drillStep(6, SIX.lowRight),
+	forgeStep(6, SIX.lowRight, 1),
+	mk(2, "6-star", "star Crafter", 6, 16, 14, "6-star"),
+	drillStep(6, SIX.rich),
+	forgeStep(6, SIX.rich, 1),
+	forgeStep(6, SIX.rich, 2),
+	mk(3, "6-star", "star Crafter", 6, 16, 14, "6-star-mk2"),
+	drillStep(6, SIX.backLeft),
+	forgeStep(6, SIX.backLeft, 1),
+	drillStep(6, SIX.left),
+	forgeStep(6, SIX.left, 1),
+	{
+		id = "6-star-2",
+		about = "Second star Crafter, after the first",
+		needs = { "6-star-mk3" },
+		ops = {
+			clear(6, 16, 17, 16, 19),
+			place("assembler", 6, 16, 17, S),
+			belt(6, { 18, 20, 17, 20 }, W),
+		},
+	},
+	mk(2, "6-star-2", "second star Crafter", 6, 16, 17, "6-star-2"),
+	mk(3, "6-star-2", "second star Crafter", 6, 16, 17, "6-star-2-mk2"),
+	drillStep(6, SIX.lowLeft),
+	forgeStep(6, SIX.lowLeft, 1),
+	drillStep(6, SIX.edgeRight),
+	forgeStep(6, SIX.edgeRight, 1),
+	drillStep(6, SIX.edgeLeft),
+	forgeStep(6, SIX.edgeLeft, 1),
+}
+for _, geode in SIX_GEODES do
+	splice(six, geodeSteps(6, geode.id, geode.rot, geode.spots))
+end
+
+for level = 2, 3 do
+	for _, from in SIX_LINES do
+		splice(six, lineTier(6, from, level))
+	end
+	for _, geode in SIX_GEODES do
+		splice(six, geodeTier(6, geode.id, geode.spots, level))
+	end
+end
+Plans[6] = six
 
 return Plans

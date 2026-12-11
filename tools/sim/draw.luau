@@ -28,6 +28,17 @@ local ITEM_COLORS: { [string]: string } = {
 	prism_lens = "#b8f1ff",
 	sun_prism = "#ff6ad5",
 	glow_lantern = "#ff3ea5",
+	ember_ore = "#e8562a",
+	ember_ingot = "#ff8a3d",
+	magma_cell = "#ff2d1f",
+	heat_engine = "#ffe066",
+	voltite_ore = "#3f5bff",
+	bolt_crystal = "#f4ff3d",
+	volt_coil = "#6fd3ff",
+	storm_battery = "#9b5cff",
+	stardust = "#f7c8ff",
+	starsteel = "#8ea2c9",
+	pocket_star = "#fff6b0",
 }
 
 local BUILDING_COLORS: { [string]: string } = {

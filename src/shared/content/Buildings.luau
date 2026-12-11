@@ -17,7 +17,7 @@ local Buildings: { Types.BuildingDef } = {
 		width = 2,
 		depth = 2,
 		tiers = DRILL_TIERS,
-		costByLayer = { 10, 3_400, 20_000, 120_000, 600_000, 3_000_000 },
+		costByLayer = { 10, 3_400, 20_000, 120_000, 1_000_000, 6_000_000 },
 	},
 	{
 		id = "forge",
@@ -25,7 +25,7 @@ local Buildings: { Types.BuildingDef } = {
 		width = 2,
 		depth = 2,
 		tiers = MACHINE_TIERS,
-		costByLayer = { 80, 1_700, 9_000, 50_000, 250_000, 1_250_000 },
+		costByLayer = { 80, 1_700, 9_000, 50_000, 400_000, 2_400_000 },
 	},
 	{ id = "bridge", kind = "bridge", width = 1, depth = 1, tiers = LANE_TIERS, tiersWith = "belt", cost = 0 },
 	{ id = "splitter", kind = "splitter", width = 1, depth = 1, tiers = LANE_TIERS, tiersWith = "belt", cost = 0 },
@@ -50,7 +50,15 @@ local Buildings: { Types.BuildingDef } = {
 
 	{ id = "generator", kind = "generator", width = 2, depth = 2, tiers = GENERATOR_TIERS, cost = 60_000 },
 	{ id = "sorter", kind = "sorter", width = 1, depth = 1, tiers = LANE_TIERS, tiersWith = "belt", cost = 0 },
-	{ id = "tube_in", kind = "tube_in", width = 1, depth = 1, tiers = LANE_TIERS, tiersWith = "belt", cost = 500_000 },
+	{
+		id = "tube_in",
+		kind = "tube_in",
+		width = 1,
+		depth = 1,
+		tiers = LANE_TIERS,
+		tiersWith = "belt",
+		cost = 2_000_000,
+	},
 	{
 		id = "tube_out",
 		kind = "tube_out",
@@ -58,7 +66,7 @@ local Buildings: { Types.BuildingDef } = {
 		depth = 1,
 		tiers = LANE_TIERS,
 		tiersWith = "belt",
-		cost = 500_000,
+		cost = 2_000_000,
 	},
 }
 

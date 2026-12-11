@@ -17,8 +17,9 @@ export type Rebuild = {
 	commands: { Types.Command },
 	-- What that costs, less what it pays back for what was in the way.
 	price: number,
-	-- What the rest of the floor would cost after that.
+	-- What the rest of the floor would cost after that, and the first thing of it.
 	left: number,
+	next: number?,
 }
 
 -- A building to have, and how far it can be taken. Tier 0 is not there yet.
@@ -33,9 +34,6 @@ type Job = {
 
 -- What is put on a copy of the grid where a building will go.
 local RESERVED = { id = 0 }
-
--- The order to buy things in. Lanes are free or carry everything, and nothing works without a drill.
-local KIND_ORDER: { [string]: number } = { drill = 2, machine = 3, generator = 4, seller = 5 }
 
 local Blueprints = {}
 
@@ -95,10 +93,18 @@ local function configOf(view: Placement.View, entry: Types.LayoutBuilding): numb
 	return entry.config or 0
 end
 
+-- A lift to a floor that is still locked is a belt until it opens, so that nothing backs up behind it.
+local function unlocked(entry: Types.LayoutBuilding, floors: number): Types.LayoutBuilding
+	local isLift = Lookup.buildings[entry.typeId].kind == "lift"
+	if not isLift or Placement.liftFloor(entry.floor, entry.config) <= floors then
+		return entry
+	end
+	return { typeId = "belt", floor = entry.floor, x = entry.x, z = entry.z, rot = entry.rot }
+end
+
 -- Works out how to build a floor again. `view` is world:placement's, `owned` counts what is on the plot now, and
--- `levels` are the plot's upgrades. What is in the way is removed, and what doesn't fit, such as a lift to a floor that
--- is still locked, is left out. With `cash`, it only does what that pays for: everything at Mk 1 first, then Mk 2, and
--- so on, so doing it again later carries on.
+-- `levels` are the plot's upgrades. What is in the way is removed, and what doesn't fit is left out. With `cash`, it stops at the first thing that can't be paid for: everything goes down at
+-- Mk 1 first, then Mk 2, and so on, so doing it again later carries on.
 function Blueprints.rebuild(
 	view: Placement.View,
 	saved: Saved,
@@ -128,7 +134,10 @@ function Blueprints.rebuild(
 	local jobs: { Job } = {}
 	local missing: { Types.LayoutBuilding } = {}
 	local kept: { [number]: boolean } = {}
-	for _, entry in list do
+	local places: { [Types.LayoutBuilding]: number } = {}
+	for index, original in list do
+		local entry = unlocked(original, view.floors)
+		places[entry] = index
 		local there = Placement.at(copy, floor, entry.x, entry.z)
 		local isLane = Upgrades.isLane(entry.typeId)
 		if there and there.id > 0 and matches(there, entry) then
@@ -181,11 +190,11 @@ function Blueprints.rebuild(
 		end
 	end
 
-	-- Spend the cash, a tier at a time.
+	-- Spend the cash, a tier at a time. What is free comes first, and the rest goes in the order it was first placed.
 	local order: { [Job]: number } = {}
-	for index, job in jobs do
-		local kind = Lookup.buildings[job.entry.typeId].kind
-		order[job] = (KIND_ORDER[kind] or 1) * 10_000 + index
+	for _, job in jobs do
+		local place = places[job.entry]
+		order[job] = if Prices.place(job.entry.typeId, floor, 0) == 0 then place - #list else place
 	end
 	table.sort(jobs, function(a, b)
 		return order[a] < order[b]
@@ -203,7 +212,7 @@ function Blueprints.rebuild(
 			else
 				price = Prices.upgrade(typeId, floor, tier)
 			end
-			if job.affordable == tier - 1 and price <= budget then
+			if result.next == nil and price <= budget then
 				job.affordable = tier
 				budget -= price
 				result.price += price
@@ -212,6 +221,7 @@ function Blueprints.rebuild(
 				end
 			else
 				result.left += price
+				result.next = result.next or price
 			end
 		end
 	end

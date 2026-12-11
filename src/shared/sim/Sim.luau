@@ -112,6 +112,7 @@ function World.restore(self: World, plotId: PlotId, snapshot: buffer)
 	self.plots[plotId] = State.load(self.catalog, snapshot)
 end
 
+-- A plot's buildings, in the order they were placed.
 function World.layout(self: World, plotId: PlotId): { Types.LayoutBuilding }
 	local plot = plotOf(self, plotId)
 	if plot.dirty then
@@ -119,7 +120,11 @@ function World.layout(self: World, plotId: PlotId): { Types.LayoutBuilding }
 	end
 	local items = self.catalog.content.items
 	local layout: { Types.LayoutBuilding } = {}
-	for _, building in plot.list do
+	local list = table.clone(plot.list)
+	table.sort(list, function(a, b)
+		return a.id < b.id
+	end)
+	for _, building in list do
 		local config = building.config
 		local entry: Types.LayoutBuilding = {
 			typeId = building.typeId,

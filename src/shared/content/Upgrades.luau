@@ -29,9 +29,9 @@ local BOOST_PRICES = {
 	-- Layer 4.
 	1_800_000, 2_200_000, 2_700_000, 3_300_000, 4_000_000, 5_000_000, 6_500_000, 9_000_000, 13_000_000, 20_000_000,
 	-- Layer 5.
-	25_000_000, 30_000_000, 36_000_000, 44_000_000, 55_000_000, 70_000_000, 90_000_000, 120_000_000, 170_000_000, 250_000_000,
+	25_000_000, 30_000_000, 35_000_000, 40_000_000, 45_000_000, 55_000_000, 65_000_000, 80_000_000, 100_000_000, 120_000_000,
 	-- Layer 6.
-	300_000_000, 350_000_000, 420_000_000, 500_000_000, 600_000_000, 720_000_000, 900_000_000, 1_200_000_000, 1_700_000_000, 2_500_000_000,
+	150_000_000, 165_000_000, 180_000_000, 195_000_000, 210_000_000, 225_000_000, 240_000_000, 260_000_000, 280_000_000, 300_000_000,
 }
 
 local function coreBoost(): { Level }
@@ -54,9 +54,9 @@ local Upgrades: { [string]: { Level } } = {
 		{ orePerHit = 4, locked = true, price = { currency = "cash", amount = 250 } },
 		{ orePerHit = 8, locked = true, price = { currency = "cash", amount = 1_000 } },
 		{ orePerHit = 16, locked = true, price = { currency = "cash", amount = 5_500 } },
-		{ orePerHit = 32, locked = true, price = { currency = "cash", amount = 500_000 } },
-		{ orePerHit = 64, locked = true, price = { currency = "cash", amount = 10_000_000 } },
-		{ orePerHit = 128, locked = true, price = { currency = "cash", amount = 100_000_000 } },
+		{ orePerHit = 24, locked = true, price = { currency = "cash", amount = 500_000 } },
+		{ orePerHit = 32, locked = true, price = { currency = "cash", amount = 10_000_000 } },
+		{ orePerHit = 36, locked = true, price = { currency = "cash", amount = 100_000_000 } },
 	},
 	bigger_bag = {
 		{ slots = 10 },
