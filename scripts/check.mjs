@@ -6,6 +6,9 @@ import path from "node:path";
 
 import { BUILD, ROOT, ScriptError, buildPlace, installPackages, main, run, toolVersion } from "./lib.mjs";
 
+/** Where the Luau that gets checked is. */
+const LUAU = ["src", "tests", "tools/balance", "tools/sim"];
+
 /** Downloads the Roblox API types that match the pinned luau-lsp. */
 async function robloxTypes() {
 	const version = toolVersion("luau-lsp");
@@ -30,8 +33,8 @@ function luneTypes() {
 
 const steps = {
 	packages: installPackages,
-	format: () => run("stylua", ["--check", "src", "tests", "tools/sim"]),
-	lint: () => run("selene", ["src", "tests", "tools/sim"]),
+	format: () => run("stylua", ["--check", ...LUAU]),
+	lint: () => run("selene", LUAU),
 	types: async () => {
 		installPackages();
 		luneTypes();
@@ -42,9 +45,7 @@ const steps = {
 			"--platform=roblox",
 			"--sourcemap=sourcemap.json",
 			`--definitions:@roblox=${definitions}`,
-			"src",
-			"tests",
-			"tools/sim",
+			...LUAU,
 		]);
 	},
 	unit: () => run("lune", ["run", "tests/run"]),

@@ -4,6 +4,8 @@
 local HandTools = {
 	pickaxe = {
 		cooldownSeconds = 0.4,
+		-- How early a hit may arrive, as the network doesn't deliver them evenly.
+		toleranceSeconds = 0.05,
 	},
 	backpack = {
 		-- How close to the Core's intake or a Cash Portal sells what is inside.
