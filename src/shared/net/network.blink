@@ -253,12 +253,13 @@ event FactoryRefund {
 	Data: struct { count: u16, cash: f64 }
 }
 
--- The player's pickaxe reached a node on their own plot: one of Content.floors[floor].nodes.
+-- The player's pickaxe reached a node on their own plot: one of Content.floors[floor].nodes. With `plot`, it's on someone
+-- else's, which only counts on their Hyper Vein.
 event MineHit {
 	From: Client,
 	Type: Reliable,
 	Call: SingleAsync,
-	Data: struct { floor: u8, node: u8 }
+	Data: struct { floor: u8, node: u8, plot: u8? }
 }
 
 enum HitKind = "kind" {
@@ -268,12 +269,12 @@ enum HitKind = "kind" {
 	Gem { item: string(..32) }
 }
 
--- What a MineHit did. Hits that don't count aren't answered.
+-- What a MineHit did. Hits that don't count aren't answered. `plot` is there when it was on someone else's plot.
 event MineResult {
 	From: Server,
 	Type: Reliable,
 	Call: SingleAsync,
-	Data: struct { floor: u8, node: u8, hit: HitKind }
+	Data: struct { floor: u8, node: u8, hit: HitKind, plot: u8? }
 }
 
 -- The backpack was sold. `x` and `z` are the first cell of what bought it.
@@ -335,4 +336,85 @@ event SetVolumes {
 	Type: Reliable,
 	Call: SingleAsync,
 	Data: Loudness
+}
+
+-- Events ----------------------------------------------------------------------------------------------------------------
+
+-- Something to mine that an event brought: a meteor on a plot's floor or a public ledge, or the Giant Geode. `plot` is 0
+-- for a ledge or the Top Rim, and `floor` is 0 on the Top Rim. `left` is the hits it still takes, and `size` how big it
+-- is across, in studs. `mini` marks a new player's own meteor, which came without an event.
+struct Strike {
+	id: u16,
+	plot: u8,
+	floor: u8,
+	x: f32,
+	y: f32,
+	z: f32,
+	size: f32,
+	item: string(..32),
+	left: u16,
+	needed: u16,
+	mini: boolean
+}
+
+-- What is going on in the server. Times are on workspace:GetServerTimeNow().
+enum WorldEventKind = "kind" {
+	-- A node on a plot is a Hyper Vein until `endsAt`. `hits` count towards its overcharge.
+	Vein { plot: u8, floor: u8, node: u8, endsAt: f64, hits: u8 },
+	VeinEnded { plot: u8 },
+	-- Every drill and machine on a plot's floor runs faster until `endsAt`. `helper` hit the vein last, if it wasn't the
+	-- owner.
+	Overcharge { plot: u8, floor: u8, endsAt: f64, helper: string(..32)? },
+	-- Someone else hit the player's Hyper Vein.
+	Helped { player: string(..32) },
+	-- The server's event: the one running, if any, and when the next one starts.
+	Schedule { event: string(..32)?, startedAt: f64, endsAt: f64, nextAt: f64 },
+	-- Things to mine that have arrived, or all of them, when `all` is set.
+	Strikes { strikes: Strike[..128], all: boolean },
+	-- A hit on one, from anyone.
+	Struck { id: u16, left: u16 },
+	-- It was mined out, or it went when its event ended.
+	StrikeGone { id: u16, mined: boolean },
+	-- Someone else found a rare variant.
+	RareFind { player: string(..32), item: string(..32), variant: string(..32) },
+	-- What the player got from an event: Sparks for taking part, and the Giant Geode's gems, sold for `cash`.
+	Prize { event: string(..32), sparks: u32, cash: f64, gems: string(..32)[..8] }
+}
+
+event WorldEvent {
+	From: Server,
+	Type: Reliable,
+	Call: SingleAsync,
+	Data: WorldEventKind
+}
+
+-- The player's pickaxe reached a meteor or the Giant Geode.
+event StrikeHit {
+	From: Client,
+	Type: Reliable,
+	Call: SingleAsync,
+	Data: struct { id: u16 }
+}
+
+-- What a StrikeHit did. Hits that don't count aren't answered.
+event StrikeResult {
+	From: Server,
+	Type: Reliable,
+	Call: SingleAsync,
+	Data: struct { id: u16, hit: HitKind }
+}
+
+-- The player's Rush Quest. Times are on workspace:GetServerTimeNow().
+enum RushKind = "kind" {
+	Offered { item: string(..32), count: u32, sold: u32, endsAt: f64, cash: f64, sparks: u32 },
+	Progress { sold: u32 },
+	Won { cash: f64, sparks: u32 },
+	Missed {}
+}
+
+event Rush {
+	From: Server,
+	Type: Reliable,
+	Call: SingleAsync,
+	Data: RushKind
 }

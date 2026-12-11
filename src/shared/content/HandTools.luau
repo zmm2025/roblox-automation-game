@@ -23,7 +23,7 @@ local HandTools = {
 		hitsToOvercharge = 5,
 		-- For every drill and machine on the same floor.
 		overchargePermille = 3_000,
-		overchargeSeconds = 40,
+		overchargeSeconds = 60,
 	},
 	geode = {
 		-- Every this many hits on a geode node put one of this recipe's gems in the backpack.

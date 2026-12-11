@@ -22,6 +22,18 @@
 --   "Finale"         the Star Beacon lights, the biggest sound in the game
 --   "BlueprintBuild" a blueprint floor is put back
 --
+-- Hyper Veins, Rush Quests and the server's events:
+--   "VeinSpawn"      a Hyper Vein appeared on the player's plot
+--   "VeinHit"        a hit on a Hyper Vein; climbs towards the fifth
+--   "Overcharge"     the fifth hit: the floor runs 3x
+--   "Helped"         someone else hit the player's Hyper Vein
+--   "RushOffer", "RushWin"   a Rush Quest came up, and was done in time. Missing one is silent.
+--   "EventStart"     a server event began
+--   "OverdriveCharge" Overdrive powers up before it starts
+--   "MeteorLand"     a meteor hit the ground
+--   "GeodeCrack"     the Giant Geode came apart
+--   "Ticker"         a line in the ticker about someone's rare find
+--
 -- FactoryView.cue has the ones for buildings.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")

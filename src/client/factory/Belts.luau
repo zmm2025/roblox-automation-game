@@ -266,6 +266,14 @@ function Belts.frame(dt: number)
 	workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
 end
 
+-- The middle of one of the belts running near the player, picked at random, for sparkles. Nil if none are.
+function Belts.anySpot(): Vector3?
+	if active == 0 then
+		return nil
+	end
+	return (runs[math.random(1, active)].building :: Building).centre
+end
+
 -- How many belts are running.
 function Belts.count(): number
 	return active

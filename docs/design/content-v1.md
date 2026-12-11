@@ -148,9 +148,26 @@ Quest kinds are `sell {item, count}` and `sellTag {tag, count}` (used for "any g
 ## 6. Hand tools
 
 - **Pickaxe:** 1 ore per hit at start, `0.4 s` cooldown, works on any node on a floor you have unlocked (your own plot or public ledges). Starting backpack holds 10 items; walking within ~12 studs of a Core Drill intake or Cash Portal sells the lot. See [Upgrade tracks](#7-upgrade-tracks) for Pickaxe Power and Bigger Bag levels.
-- **Hyper Vein (formerly Rich Vein):** every 4-6 minutes~ one node on your plot becomes a Hyper Vein for `60 s` (bright pulsing glow, world arrow). Each hit gives 3x the usual ore; the fifth hit overcharges every drill and machine on that floor x3 for `40 s`.
+- **Hyper Vein (formerly Rich Vein):** every 4-6 minutes~ one node on your plot becomes a Hyper Vein for `60 s` (bright pulsing glow, world arrow, a pointer at the edge of the screen, and a chip with its hits and time). Each hit gives 3x the usual ore; the fifth hit overcharges every drill and machine on that floor x3 for `60 s`, and they glow and spin faster for as long. A neighbour can hit it too: their hits count towards the fifth, and they keep the ore. Layer 6 makes them come twice as often.
+- **Rush Quests:** see [Rush Quests and server events](#65-rush-quests-and-server-events).
 - **Geodes:** hitting a Geode node by hand cracks a geode on the spot every sixth hit and puts a random gem (using the same weights as the Geode Cracker) straight into the backpack with the full rarity reveal. Hand-mined geodes never enter the backpack as geodes, and there is no geode cracking at the Core Drill.
 - **Mixed veins:** hitting a mixed-vein node by hand follows the same cycle as a Drill: every fourth hit gives the by-product (Bolt Crystals on layer 5) instead of the main ore.
+
+### 6.5 Rush Quests and server events
+
+The numbers are in `content/Events.luau`.
+
+- **Rush Quests:** every `270-330 s`~ after the last one ended, an optional quest to sell N of the item the factory earns most from, in `180 s`. N is what the factory sold in the last minute, at that pace for the 3 minutes, times `0.95`, rounded up to a tidy number (at least `5`). An engaged player finishes it by keeping the factory running and pushing a little; one that runs out goes quietly. Never in a new player's first `180 s`, nor while the guide is teaching layer 1, nor while an overcharge or Overdrive has the factory running fast or in the minute after, since that pace would ask for too many and pay too much. Pays Cash equal to `120 s` of the plot's income, and `3` Sparks.
+- **Server events:** every `600 s`, the first `300 s` after the server starts, one of these at random, never the same twice in a row. Each pays `5` Sparks for taking part: everyone in the server for Gold Rush and Overdrive, and those who hit something for the other two.
+
+| Event | Lasts | What it does |
+| --- | --- | --- |
+| Gold Rush | 60-90 s | Variant luck x5 for everyone; the shaft tints gold and belts sparkle |
+| Overdrive | 60-90 s | After a `3 s` charge, every drill and machine runs x2 (`speedPermille` `2000`); belts don't change |
+| Meteor Shower | 75-90 s | `2` meteors on each of a plot's `3` deepest floors, for its owner, and `2` on each ledge down to the deepest any player has reached. A meteor takes `8` hits; each pays 4x the pickaxe's ore of the layer's ore, and every fourth a gem. They never land on a building, node, Core or lift pad, and go when it ends |
+| Giant Geode | 75-90 s | A geode on the Top Rim (a placeholder stage until there is an event stage) that needs `40` hits for each player in the server. When it cracks, everyone who hit it gets `3` gems, sold on the spot, and `5` Sparks more |
+
+- **A new player's meteor:** `300 s` into their first game, if they are no deeper than layer 2 and no server event is due within `60 s`, one meteor lands on their deepest floor for `120 s`. Once.
 
 ## 7. Upgrade tracks
 
@@ -208,7 +225,8 @@ Currencies use three ids: `cash` (Cash), `sparks` (Sparks, play-earned), and `sh
 | Core Quest complete | 3 Sparks (10 for a layer's last quest) |
 | Each goal but the last of a Core Quest that has several | 1 Spark |
 | Finale | 500 Sparks, the first time only |
-| Rush Quest complete | 3 Sparks, plus Cash equal to 60 s of current income |
+| Rush Quest complete | 3 Sparks, plus Cash equal to 120 s of current income |
+| Giant Geode cracked | 5 Sparks, plus 3 gems |
 | Taking part in a server event | 5 Sparks |
 
 **Codex luck:** `+1%` variant luck per 10 Codex entries claimed (unlocked at layer 2 Core Quest 5).
@@ -281,6 +299,8 @@ Principles carried over from layers 1-3:
 | Friend Boost maximum | 30% |
 | Server event interval | 600 s |
 | Hyper Vein (formerly rich vein) interval | 240-360 s |
+| Hyper Vein overcharge | x3 for 60 s |
+| Rush Quest | every 270-330 s, 180 s long, 95% of the last minute's pace, pays 120 s of income |
 | Drill cost growth per owned drill on layer | 1.15 |
 | Mk upgrade cost multiplier | Mk 2 3, Mk 3 8 |
 | Breakthrough Cash | Layer 2 9,100, layer 3 53,000, layer 4 310,000, layer 5 2,600,000, layer 6 24,000,000 |

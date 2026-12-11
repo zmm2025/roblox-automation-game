@@ -35,6 +35,9 @@ type Account = {
 	sent: Message?,
 	-- How many more times to raise their lanes.
 	raising: number,
+	-- Until when, on os.clock(), something speeds their factory up for a while, so that what it earns isn't the offline
+	-- rate.
+	boostedUntil: number,
 }
 
 local TICK_SECONDS = 1 / Grid.TICKS_PER_SECOND
@@ -76,7 +79,8 @@ local function payForSales(plotIndex: number, stats: Types.Stats)
 		return
 	end
 	local _, steady = Wallet.earn(data.wallet, stats.soldCount, boosts(player, data))
-	Wallet.record(account.rate, os.clock(), steady, TICK_SECONDS)
+	local now = os.clock()
+	Wallet.record(account.rate, now, steady, TICK_SECONDS, now < account.boostedUntil)
 	if next(stats.soldCount) then
 		EconomyService.sold:Fire(player, stats.soldCount)
 	end
@@ -94,6 +98,27 @@ function EconomyService.sellByHand(player: Player, counts: Types.Counts): number
 end
 
 -- Rewards -------------------------------------------------------------------------------------------------------------
+
+-- Something speeds a player's factory up for so many seconds from now: a Hyper Vein's overcharge or an event. What it
+-- earns meanwhile still shows, but doesn't count towards the offline rate.
+function EconomyService.markBoosted(player: Player, seconds: number)
+	local account = accounts[player]
+	if account then
+		account.boostedUntil = math.max(account.boostedUntil, os.clock() + seconds)
+	end
+end
+
+-- When a player's factory last stopped running fast, or will: 0 if it never has.
+function EconomyService.boostedUntil(player: Player): number
+	local account = accounts[player]
+	return if account then account.boostedUntil else 0
+end
+
+-- What a player's factory earns a second now, as the HUD shows it.
+function EconomyService.cashPerSecond(player: Player): number
+	local account = accounts[player]
+	return if account then Wallet.liveRate(account.rate, os.clock()) else 0
+end
 
 -- Both must be whole.
 function EconomyService.giveCash(player: Player, amount: number)
@@ -299,6 +324,7 @@ function EconomyService.init()
 			buying = TokenBucket.new(SyncConfig.BUY_LIMIT, now),
 			sent = nil,
 			raising = 0,
+			boostedUntil = 0,
 		}
 	end)
 	PlayerData.saving:Connect(function(player, data)

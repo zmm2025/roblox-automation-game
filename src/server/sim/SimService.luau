@@ -70,6 +70,8 @@ local SimService = {}
 SimService.statsDrained = (Signal.new() :: any) :: Event<number, Types.Stats>
 -- Fires with (plotIndex, owner) when a plot can be built on.
 SimService.plotAdded = (Signal.new() :: any) :: Event<number, Player>
+-- Fires with (plotIndex) when a plot has been emptied for a Recore, which sets its speed back to normal too.
+SimService.plotReset = (Signal.new() :: any) :: Event<number>
 
 local world = Sim.new(Content)
 local wire = Wire.new(Content)
@@ -392,6 +394,7 @@ function SimService.resetPlot(plotIndex: number)
 	plot.isQuiet = true
 	plot.layoutChanged = true
 	Net.PlotState.fireList(allViewers(), stateOf(plotIndex, false))
+	SimService.plotReset:Fire(plotIndex)
 end
 
 -- Handles a build request as if it had come from the player's client, and answers it.

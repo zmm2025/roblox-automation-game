@@ -4,16 +4,21 @@
 local Blueprints = require("../../src/shared/rules/Blueprints")
 local Content = require("../../src/shared/content/Content")
 local Grid = require("../../src/shared/sim/Grid")
+local Hash = require("../../src/shared/sim/Hash")
 local Lookup = require("../../src/shared/rules/Lookup")
 local Luck = require("../../src/shared/rules/Luck")
 local Mining = require("../../src/shared/rules/Mining")
+local Placement = require("../../src/shared/sim/Placement")
 local Plans = require("./plans")
 local Prices = require("../../src/shared/rules/Prices")
 local Progress = require("../../src/shared/rules/Progress")
 local Quests = require("../../src/shared/content/Quests")
 local Recore = require("../../src/shared/rules/Recore")
+local Rush = require("../../src/shared/rules/Rush")
+local Schedule = require("../../src/shared/rules/Schedule")
 local Settings = require("./settings")
 local Sim = require("../../src/shared/sim/Sim")
+local Strikes = require("../../src/shared/rules/Strikes")
 local Types = require("../../src/shared/sim/Types")
 local Upgrades = require("../../src/shared/rules/Upgrades")
 local Wallet = require("../../src/shared/rules/Wallet")
@@ -112,6 +117,12 @@ export type Report = {
 	samples: { { time: number, cash: number, income: number, lifetime: number } },
 	variants: { { time: number, variant: string } },
 	veins: { number },
+	-- The Hyper Veins that were hit until they overcharged a floor.
+	overcharges: { number },
+	-- Each Rush Quest, and whether it was done in time, with what it paid.
+	rushes: { { time: number, item: string, count: number, sold: number, won: boolean, cash: number } },
+	-- Each server event, and what the player got from it by hand.
+	events: { { time: number, kind: string, cash: number } },
 	layers: { LayerReport },
 	lifetime: number,
 	sparks: number,
@@ -125,6 +136,8 @@ type Offer = { id: string, price: number, payback: number }
 type Open = { plan: Step, price: number }
 
 type Point = { floor: number, x: number, z: number }
+-- A meteor on a floor, at a cell, which goes at `endsAt`.
+type Meteor = { floor: number, x: number, z: number, meteor: Strikes.Meteor, endsAt: number }
 type Box = { x0: number, z0: number, x1: number, z1: number }
 
 local Bot = {}
@@ -154,6 +167,23 @@ export type Bot = typeof(setmetatable(
 		isBuilding: boolean,
 		-- When the last Hyper Vein's overcharge ends.
 		boostedUntil: number,
+		-- A Hyper Vein that the player lets run out.
+		ignored: Mining.Vein?,
+		-- The server's events, and whether Overdrive has the factory running fast.
+		schedule: Schedule.State,
+		fast: boolean,
+		-- Rush Quests: what the factory has been selling and since when, and whether the player pushes for the one
+		-- under way.
+		rush: Rush.State?,
+		tally: Rush.Tally,
+		tallySince: number,
+		pushing: boolean,
+		-- Meteors on the player's floors, by when they go, and the Giant Geode while it's up.
+		meteors: { Meteor },
+		geode: Strikes.Geode?,
+		-- When the player arrived, for a new player's own meteor, and whether they have had it.
+		joined: number,
+		hadMini: boolean,
 		drills: { number },
 		portals: { { floor: number, box: Box } },
 		-- Whether there is a Geode Cracker.
@@ -265,6 +295,9 @@ function Bot.new(personaName: string, seed: number, lastLayer: number?): Bot
 		samples = {},
 		variants = {},
 		veins = {},
+		overcharges = {},
+		rushes = {},
+		events = {},
 		layers = { newLayer(1, 1, 0) },
 		lifetime = 0,
 		sparks = 0,
@@ -286,6 +319,18 @@ function Bot.new(personaName: string, seed: number, lastLayer: number?): Bot
 		freeAt = 0,
 		isBuilding = false,
 		boostedUntil = 0,
+		ignored = nil :: Mining.Vein?,
+		-- Someone who isn't about for events never sees one start.
+		schedule = Schedule.new(seed, if persona.events then 0 else math.huge),
+		fast = false,
+		rush = if persona.rushShare > 0 then Rush.new(seed, 0) else nil,
+		tally = Rush.newTally(0),
+		tallySince = 0,
+		pushing = false,
+		meteors = {} :: { Meteor },
+		geode = nil :: Strikes.Geode?,
+		joined = 0,
+		hadMini = false,
 		drills = {} :: { number },
 		portals = {} :: { { floor: number, box: Box } },
 		cracks = false,
@@ -457,6 +502,129 @@ local function onProgress(self: Bot, event: Progress.Event)
 	end
 end
 
+-- Events and Rush Quests ------------------------------------------------------------------------------------------
+
+-- Whether something that the player does for `share` of the time comes up, the `count`th time.
+local function chance(self: Bot, salt: number, count: number, share: number): boolean
+	return Hash.list({ self.report.seed, salt, count }) % 1000 < share * 1000
+end
+
+-- The Hyper Vein that the player is going for, if there is one.
+local function wantedVein(self: Bot): Mining.Vein?
+	local vein = self.veins.active
+	return if vein and vein ~= self.ignored then vein else nil
+end
+
+-- What a Rush Quest pays, or the news that it ran out.
+local function heardRush(self: Bot, change: Rush.Change?)
+	if change == nil then
+		return
+	end
+	local offer = change.offer
+	if change.kind == "Offered" then
+		self.pushing = chance(self, 2, (self.rush :: Rush.State).count, self.persona.rushShare)
+		return
+	elseif change.kind ~= "Won" and change.kind ~= "Missed" then
+		return
+	end
+	self.pushing = false
+	local won = change.kind == "Won"
+	if won then
+		Wallet.add(self.wallet, offer.cash)
+		self.wallet.sparks += offer.sparks
+		layerReport(self).earned += offer.cash
+		self.sales += offer.cash
+	end
+	table.insert(self.report.rushes, {
+		time = self:now(),
+		item = offer.item,
+		count = offer.count,
+		sold = offer.sold,
+		won = won,
+		cash = if won then offer.cash else 0,
+	})
+end
+
+-- Cells on a floor where a meteor may land, as the server finds them.
+local function freeCells(self: Bot, floor: number): (x: number, z: number) -> boolean
+	local view = self.world:placement(PLOT)
+	local info = view.catalog.floors[floor]
+	return function(x: number, z: number): boolean
+		local key = Grid.cell(x, z)
+		if WorldConfig.inRect(WorldConfig.CORE, x, z) or WorldConfig.inRect(WorldConfig.LIFT_PAD, x, z) then
+			return false
+		end
+		return Placement.at(view, floor, x, z) == nil
+			and (info == nil or (info.nodes[key] == nil and not info.blocked[key]))
+	end
+end
+
+-- Meteors land on the deepest floor, where the player is. The server drops some on the floors above too, which the
+-- player doesn't go up for.
+local function dropMeteors(self: Bot, count: number, endsAt: number, salt: number)
+	local floor = self.progress.deepest
+	local item = Strikes.oreOf(floor)
+	if item == nil then
+		return
+	end
+	for _, cell in Strikes.spots(self.report.seed, salt, count, freeCells(self, floor)) do
+		table.insert(
+			self.meteors,
+			{ floor = floor, x = cell.x, z = cell.z, meteor = Strikes.newMeteor(item), endsAt = endsAt }
+		)
+	end
+end
+
+local function stepEvents(self: Bot, now: number)
+	local change = Schedule.step(self.schedule, now)
+	if change and change.kind == "Started" then
+		local running = change.running
+		table.insert(self.report.events, { time = now, kind = running.kind, cash = 0 })
+		local goes = chance(self, 3, running.number, self.persona.strikeShare)
+		if goes and running.kind == "meteorShower" then
+			dropMeteors(self, Content.events.meteor.perFloor, running.endsAt, running.number)
+		elseif self.persona.geode and running.kind == "giantGeode" then
+			self.geode = Strikes.newGeode(1)
+		end
+	elseif change and change.kind == "Ended" then
+		self.geode = nil
+	end
+
+	-- Overdrive, once it has charged, for everyone.
+	local running = self.schedule.running
+	local fast = running ~= nil
+		and running.kind == "overdrive"
+		and now >= running.startedAt + Content.events.overdrive.chargeSeconds
+	if fast ~= self.fast then
+		self.fast = fast
+		local permille = if fast then Content.events.overdrive.speedPermille else 1000
+		self.world:apply(PLOT, { kind = "SetSpeed", permille = permille })
+		if fast and running then
+			self.boostedUntil = math.max(self.boostedUntil, running.endsAt)
+		end
+	end
+
+	-- A new player's own meteor.
+	local mini = Content.events.miniMeteor
+	if
+		self.persona.strikeShare > 0
+		and not self.hadMini
+		and now - self.joined >= mini.atSeconds
+		and self.progress.recores == 0
+		and self.progress.deepest <= mini.maxLayer
+		and not Schedule.isNear(self.schedule, now, mini.clearSeconds)
+	then
+		self.hadMini = true
+		dropMeteors(self, 1, now + mini.lifeSeconds, 0)
+	end
+	for index = #self.meteors, 1, -1 do
+		local meteor = self.meteors[index]
+		if now >= meteor.endsAt or Strikes.isMinedOut(meteor.meteor) then
+			table.remove(self.meteors, index)
+		end
+	end
+end
+
 -- Pays for a sale, and counts it towards the quest.
 local function sell(self: Bot, sold: Types.Counts, byHand: boolean)
 	if next(sold) == nil then
@@ -476,6 +644,9 @@ local function sell(self: Bot, sold: Types.Counts, byHand: boolean)
 	end
 	self.report.firstSale = self.report.firstSale or now
 	claim(self, sold)
+	if self.rush then
+		heardRush(self, Rush.count(self.rush, sold))
+	end
 	for _, event in Progress.applySales(self.progress, sold) do
 		onProgress(self, event)
 	end
@@ -542,7 +713,12 @@ local function step(self: Bot)
 
 	if Progress.variantsOpen(self.progress) then
 		local entries = if self.progress.codexLuck then self.codexCount else 0
-		local permille = Luck.permille({ codexEntries = entries })
+		local running = self.schedule.running
+		local gold = running ~= nil and running.kind == "goldRush"
+		local permille = Luck.permille({
+			codexEntries = entries,
+			eventPermille = if gold then Content.events.goldRush.luckPermille else nil,
+		})
 		for _, variant in Luck.step(self.luck, TICK_SECONDS, permille, #self.drills > 0) do
 			giveVariant(self, variant)
 		end
@@ -551,11 +727,24 @@ local function step(self: Bot)
 	local vein = Mining.stepVeins(self.veins, now, { self.at.floor }, self.progress.veinRate)
 	if vein and vein.kind == "VeinStarted" then
 		table.insert(report.veins, now)
+		self.ignored = if chance(self, 1, self.veins.count, self.persona.veinShare) then nil else vein.vein
+	end
+	stepEvents(self, now)
+	if self.rush and next(stats.soldCount) then
+		Rush.tally(self.tally, now, stats.soldCount)
 	end
 
 	local tick = math.floor(now * Grid.TICKS_PER_SECOND + 0.5)
 	if tick % Grid.TICKS_PER_SECOND == 0 then
 		local second = tick // Grid.TICKS_PER_SECOND
+		local rush = self.rush
+		if rush then
+			-- Not while the guide is teaching layer 1, nor while a boost would throw the measured pace off.
+			local canOffer = (self.progress.deepest > 1 or self.progress.recores > 0)
+				and Rush.settled(now, self.boostedUntil)
+			local rates = Rush.rates(self.tally, now, self.tallySince)
+			heardRush(self, Rush.step(rush, now, canOffer, rates, Wallet.liveRate(self.rate, now)))
+		end
 		self.salesAt[second] = self.sales
 		if second % Settings.sampleSeconds == 0 then
 			local window = math.min(second, Settings.incomeSeconds)
@@ -1132,19 +1321,44 @@ local function questNode(self: Bot): string?
 	return nil
 end
 
--- The node to mine: a geode if a quest wants gems, or else the Hyper Vein, or else the ore nearest the Core. One with a
--- drill on it looks taken, so those come last.
+-- The node that gives what a Rush Quest asks for, if the player is pushing for it and it is an ore on the deepest floor.
+local function rushNode(self: Bot): string?
+	local offer = self.rush and self.rush.active
+	if offer == nil or not self.pushing then
+		return nil
+	end
+	for _, node in Content.floors[self.progress.deepest].nodes do
+		if node.item ~= "geode" and table.find(givesOf(node), offer.item) then
+			return node.item
+		end
+	end
+	return nil
+end
+
+-- A meteor on the floor the player mines on, if they go for them.
+local function meteorHere(self: Bot): Meteor?
+	for _, meteor in self.meteors do
+		if meteor.floor == self.progress.deepest then
+			return meteor
+		end
+	end
+	return nil
+end
+
+-- The node to mine: a geode if a quest wants gems, or else the Hyper Vein, or else what a Rush Quest wants, or else the
+-- ore nearest the Core. One with a drill on it looks taken, so those come last.
 local function pickNode(self: Bot): (Types.NodeDef, Mining.Vein?)
 	local floor = self.progress.deepest
 	local wantsGems = questNode(self) == "geode"
-	local vein = self.veins.active
+	local vein = wantedVein(self)
 	if vein and vein.floor == floor and not wantsGems then
 		return vein.node, vein
 	end
+	local wanted = if wantsGems then "geode" else rushNode(self)
 	local nodes = Content.floors[floor].nodes
 	local best, bestDistance = nodes[1], math.huge
 	for _, node in nodes do
-		if (node.item == "geode") == wantsGems then
+		if if wanted then node.item == wanted else node.item ~= "geode" then
 			local half = Content.nodeSize / 2
 			local _, _, distance = nearest(CORE, (node.x + half) * CELL, (node.z + half) * CELL)
 			if isTaken(self, floor, node) then
@@ -1203,10 +1417,34 @@ local function shouldSell(self: Bot, target: number?, vein: Mining.Vein?): boole
 	return count >= Upgrades.slots(self.levels) and not bursting
 end
 
+-- Hits a meteor on the floor, or walks to it, or sells first if the backpack is full.
+local function mineMeteor(self: Bot, meteor: Meteor, target: number?)
+	if Mining.bagCount(self.mining) >= Upgrades.slots(self.levels) or shouldSell(self, target, nil) then
+		goAndSell(self)
+		return
+	end
+	setBuilding(self, false)
+	local fromX, fromZ = self.at.x, self.at.z
+	local x, z, distance = nearest(boxOf(meteor.x, meteor.z, Content.nodeSize, Content.nodeSize), fromX, fromZ)
+	if self.at.floor ~= meteor.floor or distance > Settings.mineReach + 0.01 then
+		local toX, toZ = towards(x, z, fromX, fromZ, Settings.mineReach)
+		spend(self, "mine", Settings.turnSeconds)
+		walk(self, "mine", meteor.floor, toX, toZ)
+		return
+	end
+	spend(self, "mine", Settings.swingSeconds)
+	Strikes.hitMeteor(meteor.meteor, self.mining, self:now(), self.levels)
+end
+
 -- One swing of the pickaxe, or a walk to where one is needed.
 local function mine(self: Bot, target: number?)
 	local floor = self.progress.deepest
 	local node, vein = pickNode(self)
+	local meteor = meteorHere(self)
+	if vein == nil and meteor then
+		mineMeteor(self, meteor, target)
+		return
+	end
 	if shouldSell(self, target, vein) then
 		goAndSell(self)
 		return
@@ -1226,6 +1464,7 @@ local function mine(self: Bot, target: number?)
 	if vein and isVein and Mining.hitVein(vein) then
 		self.world:apply(PLOT, Mining.overcharge(buildings(self), floor, self.world:tick(PLOT)))
 		self.boostedUntil = self:now() + Content.handTools.hyperVein.overchargeSeconds
+		table.insert(self.report.overcharges, self:now())
 	end
 end
 
@@ -1330,6 +1569,17 @@ local function recore(self: Bot)
 		self.world:apply(PLOT, command)
 	end
 	self.veins.active = nil
+	self.ignored = nil
+	-- The factory has gone, and the events' rocks on its floors with it.
+	table.clear(self.meteors)
+	self.fast = false
+	self.tally = Rush.newTally(now)
+	self.tallySince = now
+	local rush = self.rush
+	if rush and rush.active then
+		rush.active.endsAt = now
+		heardRush(self, Rush.step(rush, now, false, {}, 0))
+	end
 	takeStock(self)
 	spend(self, "read", Settings.breakthroughSeconds)
 	self.at = { floor = 1, x = CORE_X, z = CORE.z0 - 2 * CELL }
@@ -1408,6 +1658,35 @@ function arrive(self: Bot)
 	end
 end
 
+-- Goes up to the Top Rim, hits the Giant Geode until it cracks or the event ends, sells the gems, and comes back.
+local function smashGeode(self: Bot)
+	local geode = self.geode :: Strikes.Geode
+	stopWaiting(self)
+	setBuilding(self, false)
+	spend(self, "mine", Settings.rimTripSeconds)
+	while self.geode == geode and not geode.cracked and not self.report.finished do
+		spend(self, "mine", Settings.swingSeconds)
+		Strikes.hitGeode(geode, 1, self.mining, self:now())
+	end
+	self.geode = nil
+	if geode.cracked then
+		local counts: Types.Counts = {}
+		for _, gem in Strikes.prize(self.mining) do
+			counts[gem] = counts[gem] or {}
+			counts[gem][Lookup.PLAIN] = (counts[gem][Lookup.PLAIN] or 0) + 1
+		end
+		local before = layerReport(self).earned
+		sell(self, counts, true)
+		self.wallet.sparks += Content.events.giantGeode.sparks
+		local events = self.report.events
+		if #events > 0 then
+			events[#events].cash += layerReport(self).earned - before
+		end
+	end
+	spend(self, "mine", Settings.rimTripSeconds)
+	self.at = { floor = self.progress.deepest, x = PAD_X, z = PAD_Z }
+end
+
 local function think(self: Bot)
 	if self.recoring then
 		recore(self)
@@ -1415,6 +1694,12 @@ local function think(self: Bot)
 	end
 	if self.arrived or self.unread then
 		arrive(self)
+		return
+	end
+
+	-- The Giant Geode is there for a minute or so.
+	if self.geode and self:now() >= self.breakUntil then
+		smashGeode(self)
 		return
 	end
 
@@ -1498,7 +1783,7 @@ local function think(self: Bot)
 		-- The next thing to buy may still be locked, but it can be saved up for.
 		local target = if offer then offer.price else price or if locked then (stepPrice(self, locked)) else 0
 		local worthIt = target > self.wallet.cash and miningIsFaster(self, target)
-		if questNode(self) or self.veins.active or worthIt then
+		if questNode(self) or wantedVein(self) or rushNode(self) or meteorHere(self) or worthIt then
 			mine(self, target)
 			return
 		end

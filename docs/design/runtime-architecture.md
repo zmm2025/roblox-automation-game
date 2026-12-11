@@ -22,9 +22,11 @@ Factory rules live in [Simulation spec](sim-spec.md); item, building, quest, and
 | `SimService` | The single `Sim` world, the tick loop, command intake, snapshots, hash broadcast | Plot id equals plot index `1..6` |
 | `EconomyService` | Wallet, prices, purchases and refunds, multipliers, drained sale stats | The only writer of Cash |
 | `ProgressService` | Core Quest progress, unlock set, breakthrough, Codex discoveries | Consumes drained stats |
-| `MiningService` | Pickaxe hits, backpack, auto-sell near sellers, Hyper Vein | Not part of the sim |
+| `VeinService` | Each plot's Hyper Vein timer, its hits, and the overcharge | Its owner and neighbours hit it through `MiningService` |
+| `MiningService` | Pickaxe hits, backpack, auto-sell near sellers | Not part of the sim. Also hits for `EventService`'s meteors and Giant Geode |
+| `RushService` | Each player's Rush Quests: what their factory sells, the offer, and its payout | Counts belt and hand sales from `EconomyService.sold` |
+| `EventService` | The server's event schedule and effects, meteors, the Giant Geode, a new player's meteor, and the rare-find ticker and banner | Overdrive goes through `SimService.issue` as `SetSpeed` |
 | `LuckService` | Per-plot variant clock, `SetNextVariant` commands | Luck multipliers from Codex, Friend Boost, and server events |
-| `EventService` | Server-wide event schedule and effects | Later milestone |
 | `PlayerData` | Each player's data: loading, saving, letting go | Fires `loaded`, `saving` and `released`. `src/server/save` decides where saves are kept |
 | `FactoryService` | Puts a returning player's factory back, and keeps it in their data | Pays back buildings that no longer fit |
 | `OfflineService` | The Offline Vault | |
@@ -68,7 +70,8 @@ Batches (a belt drag, a blueprint paste, or an undo) are validated all-or-nothin
   - On an ore node, the backpack gains ore (`1`, or the Pickaxe Power upgrade amount; three times that on a Hyper Vein).
   - On a Geode (`geode`) node, every sixth hit cracks a geode on the spot and puts a random gem (using the same weights as the Geode Cracker (`cracker`)) straight into the backpack with the full rarity reveal. Hand-mined geodes never enter the backpack as geodes, and there is no geode cracking at the Core Drill (`core`).
 - Every `0.25 s`, the server checks players with a non-empty backpack against their plot's sellers (Core Drill (`core`) intakes and Cash Portals (`cash_portal`)): being within `12` studs sells the entire backpack. Hand sales pay through `EconomyService` and count toward Core Quests exactly like belt sales.
-- **Hyper Vein:** a per-plot timer (`240` to `360 s`, running only while the owner is in the server and has a floor with nodes) marks one node for `60 s`. The fifth hit issues a sim `Boost` through `SimService.issue` on every Drill (`drill`) and machine on that floor (`x3`, `400` ticks). A `Boost`'s `untilTick` counts the plot's own ticks.
+- **Hyper Vein:** `VeinService` keeps a per-plot timer (`240` to `360 s`, running only while the owner is in the server and has a floor with nodes; half that with layer 6's reward) that marks one node for `60 s`, on the floor the owner stands on if it has ore. The fifth hit issues a sim `Boost` through `SimService.issue` on every Drill (`drill`) and machine on that floor (`x3`, `600` ticks). A `Boost`'s `untilTick` counts the plot's own ticks. Anyone within reach of the vein may hit it with `MineHit { plot }`: their hits count towards the fifth, and they keep the ore. A Recore ends a vein or overcharge on a floor it shuts.
+- **Meteors and the Giant Geode:** `StrikeHit { id }` is checked by `EventService` (it exists, it's the player's own or public, they've reached its layer, and they're within reach: `10` studs of a meteor's edge, `12` of the geode's, plus `4` for lag), then by `MiningService` for the pickaxe's cooldown and rate limit.
 
 ### 2.5 Variants
 
@@ -94,14 +97,16 @@ Generated network code is not committed; it is produced by the build, test, and 
 | `Unlocks` | reliable | `buildings[], tiers[], upgrades[], tracks[], codexLuck, codexFound, codexTotal` | On join and on change, to the owner |
 | `Backpack` | reliable | `count, capacity` | On change, to the owner |
 | `Reward` | reliable | One of `Quest { layer, quest, sparks }`, `Breakthrough { layer, cash }`, `Variant { variant }`, `Discovery { item, variant }`, `Claimed { sparks }` | To the owner, just before the `Progress` and `Unlocks` that go with it: drives fanfare |
-| `MineResult` | reliable | `floor, node, hit` (`Ore`, `Crack`, `Gem`, or `BagFull`) | Answer to a `MineHit` that landed |
+| `MineResult` | reliable | `floor, node, hit` (`Ore`, `Crack`, `Gem`, or `BagFull`), `plot` when it was someone else's | Answer to a `MineHit` that landed |
+| `StrikeResult` | reliable | `id, hit` | Answer to a `StrikeHit` that landed |
+| `Rush` | reliable | One of `Offered { item, count, sold, endsAt, cash, sparks }`, `Progress { sold }`, `Won { cash, sparks }`, `Missed` | To the player whose Rush Quest it is. Times are `GetServerTimeNow()` |
 | `BagSold` | reliable | `cash, items[], floor, x, z` | When the backpack sells, with the seller's first cell |
 | `UpgradeResult` | reliable | `id, ok, reason` | Answer to `BuyUpgrade` |
 | `BuildResult` | reliable | `requestId, ok, reason, tick` | Answer to `BuildRequest` |
 | `OfflineVault` | reliable | `cash, seconds, permille, capHours` | On joining with cash in the Offline Vault |
 | `FactoryRefund` | reliable | `count, cash` | On joining, when some buildings no longer fit |
 | `Volumes` | reliable | `music, effects, machines, muted` | On joining: the player's saved sound volumes, in steps of `0` to `10` |
-| `WorldEvent` | reliable | Later milestone (payload not final: `kind, plot, data`) | Hyper Vein start/end, server events, rare-find ticker (Golden) and server banner (Prismatic and Voidheart) |
+| `WorldEvent` | reliable | One of `Vein { plot, floor, node, endsAt, hits }`, `VeinEnded { plot }`, `Overcharge { plot, floor, endsAt, helper? }` (`endsAt` 0 when it ends), `Helped { player }`, `Schedule { event?, startedAt, endsAt, nextAt }`, `Strikes { strikes[], all }` (each strike says whether it is a new player's own meteor, `mini`), `Struck { id, left }`, `StrikeGone { id, mined }`, `RareFind { player, item, variant }`, `Prize { event, sparks, cash, gems[] }` | To everyone, but for `Helped` and `Prize` to the one they're for, and `RareFind` to everyone but the finder. Times are `GetServerTimeNow()`. A joining player gets the schedule, the strikes and everyone's veins |
 
 ### Client to server
 
@@ -111,7 +116,8 @@ Generated network code is not committed; it is produced by the build, test, and 
 | `Unsubscribe` | `{ plot }`; answered with a `PlotState` carrying the plot's layout |
 | `BuildRequest` | Ordered list of up to `500` actions, applied all-or-nothing for one rate-limit token |
 | `RequestResync` | `{ plot }` |
-| `MineHit` | `{ floor, node }`; `node` is its place in the floor's list. Dropped unless it's in reach and the pickaxe has cooled down |
+| `MineHit` | `{ floor, node, plot? }`; `node` is its place in the floor's list, and `plot` is someone else's whose Hyper Vein it is. Dropped unless it's in reach and the pickaxe has cooled down |
+| `StrikeHit` | `{ id }`: a meteor or the Giant Geode |
 | `LiftRide` | Later milestone |
 | `ClaimReward` | `{ item, variant }`: a Codex entry |
 | `BuyUpgrade` | `{ id }`: the next level of an upgrade track |

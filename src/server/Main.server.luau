@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local BeaconService = require(script.Parent.play.BeaconService)
 local EconomyService = require(script.Parent.play.EconomyService)
+local EventService = require(script.Parent.play.EventService)
 local FactoryService = require(script.Parent.play.FactoryService)
 local LuckService = require(script.Parent.play.LuckService)
 local MiningService = require(script.Parent.play.MiningService)
@@ -12,9 +13,11 @@ local PlayDebug = require(script.Parent.play.PlayDebug)
 local PlayerData = require(script.Parent.play.PlayerData)
 local ProgressService = require(script.Parent.play.ProgressService)
 local RecoreService = require(script.Parent.play.RecoreService)
+local RushService = require(script.Parent.play.RushService)
 local SettingsService = require(script.Parent.play.SettingsService)
 local SimDebug = require(script.Parent.sim.SimDebug)
 local SimService = require(script.Parent.sim.SimService)
+local VeinService = require(script.Parent.play.VeinService)
 local Version = require(ReplicatedStorage.Shared.sim.Version)
 local World = require(script.Parent.world.World)
 
@@ -28,7 +31,10 @@ local services: { { init: () -> (), start: () -> () } } = {
 	ProgressService,
 	RecoreService,
 	BeaconService,
+	VeinService,
 	MiningService,
+	RushService,
+	EventService,
 	LuckService,
 	SettingsService,
 	SimDebug,

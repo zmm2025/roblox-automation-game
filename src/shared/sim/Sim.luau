@@ -100,6 +100,11 @@ function World.power(self: World, plotId: PlotId): (number, number)
 	return plotOf(self, plotId).power, self.catalog.content.powerBoostMaxPermille
 end
 
+-- The plot's speed for drills and machines, in permille, as SetSpeed last set it.
+function World.speed(self: World, plotId: PlotId): number
+	return plotOf(self, plotId).speed
+end
+
 function World.hash(self: World, plotId: PlotId): number
 	return State.hash(plotOf(self, plotId))
 end

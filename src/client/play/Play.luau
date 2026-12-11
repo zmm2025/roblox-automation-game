@@ -3,6 +3,8 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local EdgePointer = require("./EdgePointer")
+local EventWatch = require("./EventWatch")
 local Net = require(ReplicatedStorage.Net)
 local Pickaxe = require("./Pickaxe")
 local PlayerState = require("./PlayerState")
@@ -39,6 +41,7 @@ local function addDebugCommands()
 			busy = Store.moment() ~= nil or Store.cinematic() ~= nil,
 		}
 	end)
+	SimDebugClient.add("events", EventWatch.state)
 	SimDebugClient.add("mine", Pickaxe.hold)
 	SimDebugClient.add("upgrade", function(id: string, max: boolean?)
 		Net.BuyUpgrade.fire({ id = id, max = max == true })
@@ -58,6 +61,8 @@ function Play.start()
 	Pickaxe.start()
 	Sales.start()
 	PowerWatch.start()
+	EventWatch.start()
+	EdgePointer.start()
 	addDebugCommands()
 end
 

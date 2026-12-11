@@ -33,10 +33,10 @@ local hasSurged = false
 -- The meter's step when last looked at.
 local lastStep = 0
 
--- A ring of light runs out across the floor the player stands on, with sparks along it.
-function PowerWatch.surge(plotIndex: number, floor: number)
+-- Rings of light run out across a floor, with sparks along them. `color` is "#rrggbb".
+function PowerWatch.pulse(plotIndex: number, floor: number, hex: string)
 	local middle = WorldConfig.cellToWorld(plotIndex, floor, MIDDLE, MIDDLE).Position + Vector3.yAxis
-	local color = Colors.glow(Visuals.surge)
+	local color = Colors.glow(hex)
 	for ring = 1, RINGS do
 		task.delay((ring - 1) * RING_SECONDS, function()
 			Effects.ring(middle, color, RING_STUDS * ring)
@@ -47,6 +47,11 @@ function PowerWatch.surge(plotIndex: number, floor: number)
 			end
 		end)
 	end
+end
+
+-- A ring of light runs out across the floor the player stands on, with sparks along it.
+function PowerWatch.surge(plotIndex: number, floor: number)
+	PowerWatch.pulse(plotIndex, floor, Visuals.surge)
 	Cues.play("PowerSurge")
 	Store.surge()
 	Store.toast(Strings.power.surge, "rare", "bolt")

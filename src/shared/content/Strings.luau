@@ -290,6 +290,9 @@ return {
 			start = "Sell {count}x {item} in {time}",
 			win = "Rush cleared! +{cash}",
 			expired = "Rush Quest time ran out",
+			progress = "{count} / {target}",
+			reward = "+{cash} and {sparks} Sparks",
+			sparks = "+{count} Sparks",
 		},
 	},
 
@@ -580,6 +583,14 @@ return {
 			hit = "+{count} {item}",
 			overcharge = "This whole floor runs 3x faster for {time}!",
 			neighborHelp = "Helped {player}! Bonus ore!",
+			-- The chip while one is up: how many hits of the five, and the time left.
+			chip = "Hyper Vein {count}/{target}",
+			-- Over the vein itself.
+			marker = "HYPER VEIN",
+			-- To its owner, when someone else hits it.
+			helped = "{player} is helping on your Hyper Vein!",
+			overchargeChip = "Floor {floor} 3x",
+			overchargedBy = "{player} overcharged your floor!",
 		},
 	},
 
@@ -595,6 +606,15 @@ return {
 		active = "{time} left",
 		rewardClaimed = "Event reward! +{cash}",
 		sparkReward = "Event reward! +{count} Sparks",
+		-- While Overdrive powers up.
+		charging = "Charging up...",
+		-- Over a meteor or the Giant Geode: the hits it still needs.
+		hitsLeft = "{count} hits",
+		geodeStage = "GIANT GEODE",
+		geodeCracked = "Giant Geode cracked!",
+		geodePrize = "+{cash} from {count} gems, +{sparks} Sparks",
+		-- A new player's own meteor.
+		miniMeteor = "A meteor landed on your plot! Mine it for loot",
 		meteorShower = {
 			name = "Meteor Shower",
 			banner = "Meteor Shower! Mine falling rocks!",
@@ -678,6 +698,8 @@ return {
 	social = {
 		rareFindBanner = "{player} found a {variant} {item}!",
 		goldenFindTicker = "{player} found a Golden {item}!",
+		-- Under a banner for the rarest finds.
+		rareFindNote = "Somewhere in the shaft...",
 		friendBoost = "Friend Boost +{count}%",
 		visitPlot = "{player}'s Mine",
 		leaderboards = {
