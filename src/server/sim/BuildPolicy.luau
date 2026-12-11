@@ -1,0 +1,55 @@
+--!strict
+-- What a player may build, and what it costs.
+--
+-- PLACEHOLDER: until the economy replaces this with BuildPolicy.set, everything is unlocked and free.
+
+-- One thing a request does. Moving and configuring are always free, so they aren't listed.
+export type Change = {
+	kind: "Place" | "Remove" | "SetTier",
+	typeId: string,
+	floor: number,
+	-- The tier it's placed at, removed at, or upgraded to.
+	tier: number,
+	-- Upgrades only: the tier it was.
+	fromTier: number?,
+	-- How many of this type were on that floor just before this change, counting the request's earlier ones and any
+	-- still waiting for the next tick.
+	owned: number,
+}
+
+export type Policy = {
+	-- Whether a player may place a building of this type and tier, or upgrade one to it.
+	isUnlocked: (player: Player, typeId: string, tier: number) -> boolean,
+	-- What a whole request costs, or pays back when it's below zero.
+	price: (player: Player, changes: { Change }) -> number,
+	-- Takes cash. False when they can't afford it, which refuses the request.
+	charge: (player: Player, amount: number) -> boolean,
+	-- Gives cash back.
+	refund: (player: Player, amount: number) -> (),
+}
+
+-- None of these may yield.
+local policy: Policy = {
+	isUnlocked = function()
+		return true
+	end,
+	price = function()
+		return 0
+	end,
+	charge = function()
+		return true
+	end,
+	refund = function() end,
+}
+
+local BuildPolicy = {}
+
+function BuildPolicy.set(newPolicy: Policy)
+	policy = newPolicy
+end
+
+function BuildPolicy.get(): Policy
+	return policy
+end
+
+return BuildPolicy

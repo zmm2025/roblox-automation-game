@@ -41,8 +41,15 @@ export function installPackages() {
 	writeFileSync(stamp, hash);
 }
 
+/** Turns network.blink into build/net, which the place and the unit tests need. */
+export function generateNet() {
+	mkdirSync(path.join(BUILD, "net"), { recursive: true });
+	run("blink", ["src/shared/net/network.blink", "--yes", "--quiet"]);
+}
+
 export function buildPlace() {
 	installPackages();
+	generateNet();
 	run("rojo", ["build", "-o", path.relative(ROOT, PLACE)]);
 }
 

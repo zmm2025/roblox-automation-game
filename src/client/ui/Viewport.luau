@@ -1,0 +1,20 @@
+--!strict
+-- What the UI knows about the screen. ScalingRoot and JumpButton keep it up to date.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Vide = require(ReplicatedStorage.Packages.Vide)
+
+-- A rectangle in design pixels, relative to the HUD's top left.
+export type Area = { left: number, top: number, width: number, height: number }
+
+return {
+	-- Pixels per design pixel.
+	scale = Vide.source(1),
+	-- Whether to use the phone layout.
+	compact = Vide.source(false),
+	-- The size of the HUD in design pixels.
+	size = Vide.source(Vector2.new(1280, 664)),
+	-- Where Roblox's jump button is, or nil when there isn't one.
+	jumpButton = Vide.source(nil :: Area?),
+}
