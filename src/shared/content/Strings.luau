@@ -296,44 +296,44 @@ return {
 			gamepad = "Hold {key} to mine Sunstone",
 		},
 		first_sale = {
-			prompt = "Walk to the Core Drill to sell",
+			prompt = "Walk to the Core to sell",
 		},
 		-- Getting a part in hand: from outside build mode, and in it.
 		pick_part = {
 			prompt = "Grab a {part}",
 			keyboard = "Press {key} to grab a {part}",
-			touch = "Tap Build to place a {part}",
-			gamepad = "Press {key} to start building",
+			touch = "Tap Build to grab a {part}",
+			gamepad = "Press {key} to grab a {part}",
 		},
 		pick_part_building = {
 			prompt = "Grab a {part}",
 			keyboard = "Press {key} to grab a {part}",
 			touch = "Tap the {part}",
-			gamepad = "Press {key} to pick the {part}",
+			gamepad = "Press {key} to grab a {part}",
 		},
 		place_drill = {
-			prompt = "Place a Drill on the glowing node",
-			keyboard = "Click the glowing rock to place it",
-			touch = "Tap the glowing rock, then the tick",
-			gamepad = "Aim at the rock and press {key}",
+			prompt = "Place Drill on the glowing rock",
+			keyboard = "Click the glowing rock to place",
+			touch = "Tap glowing rock, then green check",
+			gamepad = "Aim at glowing rock, press {key}",
 		},
 		draw_belt = {
-			prompt = "Drag a Belt to the Core Drill",
-			keyboard = "Click and drag a Belt to Core",
-			touch = "Drag a Belt straight to the Core",
-			gamepad = "Hold {key} and drag Belt to Core",
+			prompt = "Drag a Belt to the Core",
+			keyboard = "Drag a Belt to the Core",
+			touch = "Drag a Belt to the Core",
+			gamepad = "Hold {key}, drag Belt to the Core",
 		},
 		second_drill = {
 			prompt = "Place another Drill for more ore",
 		},
 		second_forge = {
-			prompt = "Add a Forge to this Belt too",
+			prompt = "Add a Forge to this Belt",
 		},
 		place_forge = {
 			prompt = "Build a Forge for 4x Sun Bars",
 		},
 		join_forge = {
-			prompt = "Drag a Belt from the Forge to Core",
+			prompt = "Drag Belt from Forge to the Core",
 		},
 		save_drill = {
 			prompt = "Mine more to buy a Drill",
@@ -342,25 +342,25 @@ return {
 			prompt = "Mine more to buy a Forge",
 		},
 		mine_more = {
-			prompt = "Keep mining for extra cash",
+			prompt = "Keep mining for extra Cash",
 		},
 		leave_build = {
-			prompt = "Close Build to get mining",
-			keyboard = "Press {key} to get back to mining",
-			touch = "Tap Done to get back to mining",
-			gamepad = "Press {key} to get back to mining",
+			prompt = "Close Build to mine again",
+			keyboard = "Press {key} to mine again",
+			touch = "Tap Done to mine again",
+			gamepad = "Press {key} to mine again",
 		},
 		open_build = {
 			prompt = "Open Build to upgrade a Drill",
-			keyboard = "Press {key} to upgrade your Drills",
-			touch = "Tap Build to upgrade your Drills",
-			gamepad = "Press {key} to upgrade your Drills",
+			keyboard = "Press {key} to upgrade a Drill",
+			touch = "Tap Build to upgrade a Drill",
+			gamepad = "Press {key} to upgrade a Drill",
 		},
 		upgrade_drill = {
-			prompt = "Upgrade your Drills to Mk 2",
-			keyboard = "Point at a Drill and press {key}",
+			prompt = "Upgrade a Drill to Mk 2",
+			keyboard = "Point at a Drill, press {key}",
 			touch = "Tap a Drill, then Upgrade",
-			gamepad = "Aim at a Drill and press {key}",
+			gamepad = "Aim at a Drill, press {key}",
 		},
 		open_shop = {
 			prompt = "New upgrade! Open the Shop",
@@ -372,7 +372,7 @@ return {
 			prompt = "Head back to your mine",
 		},
 		first_shiny = {
-			prompt = "A Shiny! Rare drops pay 10x cash!",
+			prompt = "A Shiny! Rare drops pay 10x Cash!",
 		},
 		first_meteor = {
 			prompt = "A meteor landed! Mine it for loot",
