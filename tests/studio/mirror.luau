@@ -209,7 +209,8 @@ task.spawn(function()
 		print(`[Mirror] error: {message}`)
 	end)
 	print(`[Mirror] done: {#passes} passed, {#failures} failed`)
-	task.wait(2)
+	-- Time to read that, and to take pictures, before everything closes.
+	task.wait(25)
 	StudioTestService:EndTest({ passed = #failures == 0, failures = failures, checks = passes })
 end)
 return "running"
