@@ -48,14 +48,33 @@ export type Toast = {
 
 export type InputMode = "mouse" | "gamepad" | "touch"
 
+-- Something new, to show big for a moment.
+export type Moment = {
+	id: number,
+	title: string,
+	name: string,
+	-- An Icon name.
+	icon: string,
+	-- The layer that has opened, if that's what it is.
+	layer: number?,
+}
+
+-- Coins flying to the cash, from a point on the screen in pixels.
+export type Coins = { from: Vector2, count: number }
+
 export type Screen = "shop" | "codex" | "recore" | "settings" | "more" | "recipes" | "build"
 
 local MAX_TOASTS = 2
 local TOAST_SECONDS = 3.5
+local MOMENT_SECONDS = 2.4
+-- Between two moments.
+local MOMENT_GAP_SECONDS = 0.3
 
 local Store = {
 	cash = source(0),
 	cashPerSecond = source(0),
+	sparks = source(0),
+	shards = source(0),
 
 	currentFloor = source(1),
 	deepestFloor = source(1),
@@ -85,12 +104,16 @@ local Store = {
 	tiers = source({} :: { [string]: number }),
 	-- The level of each upgrade, by its id in content/Upgrades.
 	upgrades = source({} :: { [string]: number }),
+	-- The highest level on sale of each upgrade that a quest has put on sale.
+	tracks = source({} :: { [string]: number }),
 	-- Left rail buttons with something new behind them.
 	dots = source({} :: { [string]: boolean }),
 	codex = source({ found = 0, total = 0 }),
 
 	event = source(nil :: Event?),
 	toasts = source({} :: { [number]: Toast }),
+	moment = source(nil :: Moment?),
+	coins = source(nil :: Coins?),
 
 	screen = source(nil :: Screen?),
 	-- What the menu key opens.
@@ -105,6 +128,11 @@ end
 
 function Store.setCashPerSecond(amount: number)
 	Store.cashPerSecond(amount)
+end
+
+function Store.setCurrencies(sparks: number, shards: number)
+	Store.sparks(sparks)
+	Store.shards(shards)
 end
 
 -- `current` is the floor the player is standing on; `deepest` the last one they have unlocked.
@@ -247,15 +275,21 @@ local function withFlag(flags: { [string]: boolean }, name: string, on: boolean)
 	return updated
 end
 
+function Store.setUnlocked(id: string, unlocked: boolean)
+	Store.unlocks(withFlag(Store.unlocks(), id, unlocked))
+end
+
 -- Everything the player has unlocked, with the tiers and the levels.
-function Store.setUnlocks(unlocks: { [string]: boolean }, tiers: { [string]: number }, upgrades: { [string]: number })
+function Store.setUnlocks(
+	unlocks: { [string]: boolean },
+	tiers: { [string]: number },
+	upgrades: { [string]: number },
+	tracks: { [string]: number }
+)
 	Store.unlocks(table.freeze(unlocks))
 	Store.tiers(table.freeze(tiers))
 	Store.upgrades(table.freeze(upgrades))
-end
-
-function Store.setUnlocked(id: string, unlocked: boolean)
-	Store.unlocks(withFlag(Store.unlocks(), id, unlocked))
+	Store.tracks(table.freeze(tracks))
 end
 
 function Store.setDot(name: string, shown: boolean)
@@ -268,6 +302,37 @@ end
 
 function Store.setEvent(event: Event?)
 	Store.event(event)
+end
+
+-- Throws coins from a point on the screen to the cash.
+function Store.throwCoins(from: Vector2, count: number)
+	Store.coins(table.freeze({ from = from, count = count }))
+end
+
+local lastMoment = 0
+local moments: { Moment } = {}
+
+local function showNextMoment()
+	local moment = moments[1]
+	if moment == nil then
+		return
+	end
+	Store.moment(moment)
+	task.delay(MOMENT_SECONDS, function()
+		Store.moment(nil)
+		task.wait(MOMENT_GAP_SECONDS)
+		table.remove(moments, 1)
+		showNextMoment()
+	end)
+end
+
+-- Shows something new, once everything before it has had its turn.
+function Store.celebrate(title: string, name: string, icon: string, layer: number?)
+	lastMoment += 1
+	table.insert(moments, table.freeze({ id = lastMoment, title = title, name = name, icon = icon, layer = layer }))
+	if #moments == 1 then
+		showNextMoment()
+	end
 end
 
 function Store.setInputMode(mode: InputMode)

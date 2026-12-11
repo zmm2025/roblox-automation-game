@@ -3,11 +3,29 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Content = require(ReplicatedStorage.Shared.content.Content)
+local Quests = require(ReplicatedStorage.Shared.content.Quests)
 local Store = require("../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Text = require(ReplicatedStorage.Shared.util.Text)
 
 local Wording = {}
+
+-- `levels` has what each level gives, or works it out.
+type Upgrade = { name: string, icon: string, levels: { string } | (level: number) -> string }
+
+local function coreBoost(level: number): string
+	local permille = Content.upgrades.core_boost[level].salePermille or 1000
+	return Text.fill(Strings.shop.tracks.coreBoost, { percent = permille // 10 - 100 })
+end
+
+local UPGRADES: { [string]: Upgrade } = {
+	pickaxe_power = { name = Strings.shop.pickaxe, icon = "pickaxe", levels = Strings.shop.tracks.pickaxe },
+	bigger_bag = { name = Strings.shop.backpack, icon = "backpack", levels = Strings.shop.tracks.backpack },
+	belt_speed = { name = Strings.shop.beltSpeed, icon = "belt", levels = Strings.shop.tracks.beltSpeed },
+	core_boost = { name = Strings.shop.coreBoost, icon = "core", levels = coreBoost },
+	offline_vault = { name = Strings.shop.offlineVault, icon = "clock", levels = Strings.shop.tracks.offlineVault },
+}
 
 local function lookUp(section: any, id: string): any
 	return section[id] or error(`Strings has no entry for "{id}"`)
@@ -33,6 +51,35 @@ function Wording.orderTitle(order: Store.Order): string
 	return Text.fill(Strings.orders.sell, { count = order.goal, item = lookUp(Strings.items, order.itemId).name })
 end
 
+-- What an upgrade is called, and its icon.
+function Wording.upgrade(id: string): (string, string)
+	local upgrade = UPGRADES[id] or error(`Wording has no upgrade called "{id}"`)
+	return upgrade.name, upgrade.icon
+end
+
+-- What a level of an upgrade gives.
+function Wording.upgradeLevel(id: string, level: number): string
+	local upgrade = UPGRADES[id]
+	local levels = upgrade and upgrade.levels
+	if type(levels) == "function" then
+		return levels(level)
+	end
+	return levels and levels[level] or ""
+end
+
+-- The key of something a quest unlocks, for Wording.reward.
+function Wording.rewardKey(unlock: Quests.Unlock): string
+	local entry: any = unlock
+	if entry.kind == "breakthrough" then
+		return `layer_{entry.layer}`
+	elseif entry.kind == "codexLuck" then
+		return "codex"
+	elseif entry.kind == "tier" then
+		return `{entry.id}_mk{entry.tier}`
+	end
+	return entry.id
+end
+
 -- What a reward is called, and its icon.
 function Wording.reward(key: string): (string, string)
 	local layer = string.match(key, "^layer_(%d+)$")
@@ -43,8 +90,10 @@ function Wording.reward(key: string): (string, string)
 	if building and tier then
 		return `{Wording.building(building)} {lookUp(Strings.tiers, tonumber(tier) :: any)}`, building
 	end
-	if key == "backpack" then
-		return Strings.shop.backpack, "backpack"
+	if key == "codex" then
+		return Strings.codex.title, "codex"
+	elseif UPGRADES[key] then
+		return Wording.upgrade(key)
 	end
 	return Wording.building(key), key
 end

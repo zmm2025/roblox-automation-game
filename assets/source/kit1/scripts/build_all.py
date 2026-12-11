@@ -9,10 +9,10 @@ sys.path.insert(0,str(Path(__file__).resolve().parent))
 from kit import *
 from trays import cell_centres, DECK
 
-IDS=('drill','belt_straight','belt_corner','forge','core_intake','node_sunstone',
+IDS=('drill','belt_straight','belt_corner','forge','node_sunstone',
      'item_sunstone_ore','item_sunstone_bar')
 VIEWS={'drill':(.29,-1,.39),'belt_straight':(.62,-1,.90),'belt_corner':(.62,-1,1.1),
-       'core_intake':(.56,-1,.50),'node_sunstone':(.65,-1,.68),
+       'node_sunstone':(.65,-1,.68),
        'item_sunstone_ore':(.60,-1,.55),'item_sunstone_bar':(.60,-1,.65)}
 args=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
 ids=[i for i in args if i in IDS] if args else IDS
@@ -51,7 +51,7 @@ for name in ids:
         assert entry['bounds_studs']['min'][axis]>=-width/2-.001,(name,'footprint')
         assert entry['bounds_studs']['max'][axis]<=width/2+.001,(name,'footprint')
     total=sum(o['triangles'] for o in entry['objects'].values())
-    limit=300 if name.startswith('belt') else 120 if name.startswith('item') else 600 if name.startswith('node') else 3000 if name=='core_intake' else 1500
+    limit=300 if name.startswith('belt') else 120 if name.startswith('item') else 600 if name.startswith('node') else 1500
     print('TRIANGLES',name,total,limit,flush=True)
     assert total<=limit,(name,total,limit)
     entries.append(entry)

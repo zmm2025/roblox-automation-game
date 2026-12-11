@@ -34,7 +34,6 @@ def hero():
     place('belt_corner',24,-14,yaw=90)
     for y in (-10,-6):
         place('belt_straight',24,y,yaw=180)
-    place('core_intake',24,0)
     for x,y,yaw in ((-.22,-4.92,23),(.13,-9.18,-21),(.33,-13,5),(4.81,-14.12,40),
                     (8.84,-13.94,-28)):
         place('item_sunstone_ore',x,y,.77,yaw)
