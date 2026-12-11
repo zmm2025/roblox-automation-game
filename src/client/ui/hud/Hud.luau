@@ -147,11 +147,11 @@ local function Layout(compact: boolean): any
 			})
 			else nil,
 
-		-- The touch buttons need its space while building on a phone.
+		-- The buttons for building by touch need its space.
 		sliding(
 			"GaugeSlide",
 			function()
-				return notBuilding() or not compact
+				return notBuilding() or not (compact or Store.inputMode() == "touch")
 			end,
 			Vector2.new(160, 0),
 			DepthGauge({
