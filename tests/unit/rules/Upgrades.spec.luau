@@ -49,7 +49,7 @@ describe("buying", function()
 			end
 			expect(Upgrades.next(levels, id)).toBe(nil)
 			expect(Upgrades.price(levels, id)).toBe(nil)
-			expect(Upgrades.canBuy(levels, id, { cash = 1e9, sparks = 1e9 }, progress)).toBe(false)
+			expect(Upgrades.canBuy(levels, id, { cash = 1e12, sparks = 1e9 }, progress)).toBe(false)
 			expect(function()
 				Upgrades.raise(levels, id)
 			end).toThrow("no next level")
@@ -131,7 +131,7 @@ describe("Core Boost", function()
 end)
 
 describe("Belt Speed", function()
-	local lanes = { "belt", "bridge", "splitter", "lift" }
+	local lanes = { "belt", "bridge", "splitter", "sorter", "lift", "tube_in", "tube_out" }
 
 	local function buildings(world: Sim.World): { Types.BuildingInfo }
 		local list = {}
@@ -170,13 +170,13 @@ describe("Belt Speed", function()
 		world:apply(1, { kind = "Place", typeId = "belt", floor = 2, x = 12, z = 1, rot = 2, tier = 2 })
 		world:apply(1, { kind = "Place", typeId = "forge", floor = 1, x = 15, z = 1, rot = 2 })
 		world:step()
-		expect(#buildings(world)).toBe(6)
+		expect(#buildings(world)).toBe(#lanes + 2)
 		expect(Upgrades.beltCommands({ belt_speed = 1 }, buildings(world))).toEqual({})
 
 		local levels = { belt_speed = 2 }
 		local commands = Upgrades.beltCommands(levels, buildings(world))
 		-- All but the Mk 2 belt, and the forge.
-		expect(#commands).toBe(4)
+		expect(#commands).toBe(#lanes)
 		for _, command in commands do
 			world:apply(1, command)
 		end

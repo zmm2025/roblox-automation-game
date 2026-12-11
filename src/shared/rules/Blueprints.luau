@@ -103,8 +103,9 @@ local function unlocked(entry: Types.LayoutBuilding, floors: number): Types.Layo
 end
 
 -- Works out how to build a floor again. `view` is world:placement's, `owned` counts what is on the plot now, and
--- `levels` are the plot's upgrades. What is in the way is removed, and what doesn't fit is left out. With `cash`, it stops at the first thing that can't be paid for: everything goes down at
--- Mk 1 first, then Mk 2, and so on, so doing it again later carries on.
+-- `levels` are the plot's upgrades. What is in the way is removed, and what doesn't fit is left out. With `cash`, it
+-- stops at the first thing that can't be paid for: everything goes down at Mk 1 first, then Mk 2, and so on, so doing it
+-- again later carries on.
 function Blueprints.rebuild(
 	view: Placement.View,
 	saved: Saved,

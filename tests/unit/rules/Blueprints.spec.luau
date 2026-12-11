@@ -1,0 +1,247 @@
+--!strict
+
+local Blueprints = require("../../../src/shared/rules/Blueprints")
+local Content = require("../../../src/shared/content/Content")
+local Prices = require("../../../src/shared/rules/Prices")
+local Sim = require("../../../src/shared/sim/Sim")
+local Types = require("../../../src/shared/sim/Types")
+local Upgrades = require("../../../src/shared/rules/Upgrades")
+local harness = require("../../harness")
+local simkit = require("../../simkit")
+
+local describe, it, expect = harness.describe, harness.it, harness.expect
+local N, E, S = simkit.N, simkit.E, simkit.S
+local put, run, join = simkit.put, simkit.run, simkit.join
+
+-- Two drills into a forge into the Core, with a sorter on the way, and a tube and a lift down to floor 2.
+local FACTORY = join(
+	{ put("drill", 11, 17, S, { tier = 2 }) },
+	run(11, 19, S, 2),
+	{
+		put("forge", 6, 4, S, { tier = 3 }),
+		put("sorter", 12, 10, N, { filter = "any_variant" }),
+		put("tube_in", 14, 10, E, { config = 3 }),
+		put("lift", 16, 10, E, { config = 0 }),
+		put("forge", 6, 8, S),
+	},
+	run(17, 10, E, 2, 2),
+	{ put("tube_out", 14, 14, E, { floor = 2, config = 3 }), put("drill", 11, 16, S, { floor = 2 }) }
+)
+
+local function plot(layout: { Types.LayoutBuilding }, floors: number?): Sim.World
+	local world = Sim.new(Content)
+	world:addPlot(1, 1)
+	if floors ~= 1 then
+		world:apply(1, { kind = "UnlockFloor", floor = floors or 2 })
+	end
+	for _, entry in layout do
+		local command = table.clone(entry) :: any
+		command.kind = "Place"
+		world:apply(1, command)
+	end
+	world:step()
+	for _, event in world:drainStats(1).events do
+		expect(event.kind).toBe("Placed")
+	end
+	return world
+end
+
+local function rebuild(
+	world: Sim.World,
+	saved: Blueprints.Saved,
+	floor: number,
+	cash: number?,
+	levels: Upgrades.Levels?
+): Blueprints.Rebuild
+	local owned = Prices.count(world:layout(1))
+	return Blueprints.rebuild(world:placement(1), saved, floor, owned, levels or Upgrades.new(), cash)
+end
+
+-- Does what a rebuild says. Errors if any of it is refused.
+local function carryOut(world: Sim.World, result: Blueprints.Rebuild)
+	for _, command in result.commands do
+		world:apply(1, command)
+	end
+	world:step()
+	for _, event in world:drainStats(1).events do
+		expect(event.kind == "Rejected").toBe(false)
+	end
+end
+
+-- A layout in a form that doesn't depend on the order it was built in.
+local function sorted(world: Sim.World): { string }
+	local list = {}
+	for _, entry in world:layout(1) do
+		table.insert(
+			list,
+			`{entry.floor} {entry.x} {entry.z} {entry.typeId} {entry.rot} Mk{entry.tier} {entry.config} {entry.filter}`
+		)
+	end
+	table.sort(list)
+	return list
+end
+
+describe("capture", function()
+	it("sorts a plot's buildings by floor", function()
+		local saved = Blueprints.capture(plot(FACTORY):layout(1))
+		expect(#saved).toBe(2)
+		expect(#saved[1]).toBe(8)
+		expect(#saved[2]).toBe(4)
+		-- A lift is on the floor it takes items from.
+		expect(saved[1][7].typeId).toBe("lift")
+	end)
+
+	it("keeps what was saved for a floor that is empty now", function()
+		local first = Blueprints.capture(plot(FACTORY):layout(1))
+		local second = Blueprints.capture(plot({ put("drill", 11, 17, S) }):layout(1), first)
+		expect(#second[1]).toBe(1)
+		expect(second[2]).toEqual(first[2])
+		expect(Blueprints.capture({}, first)).toEqual(first)
+	end)
+
+	it("makes a list for every floor up to the last", function()
+		expect(Blueprints.capture({ put("belt", 1, 1, N, { floor = 3 }) })).toEqual({
+			{},
+			{},
+			{ put("belt", 1, 1, N, { floor = 3 }) },
+		})
+	end)
+end)
+
+describe("rebuild", function()
+	it("puts a floor back as it was", function()
+		local before = plot(FACTORY)
+		local saved = Blueprints.capture(before:layout(1))
+		local after = plot({})
+		for floor = 1, 2 do
+			local result = rebuild(after, saved, floor)
+			expect(result.price).toBe(Prices.placeAll(saved[floor], {}))
+			expect(result.left).toBe(0)
+			expect(result.next).toBe(nil)
+			carryOut(after, result)
+		end
+		expect(sorted(after)).toEqual(sorted(before))
+	end)
+
+	it("has nothing to do once it is done", function()
+		local world = plot(FACTORY)
+		local saved = Blueprints.capture(world:layout(1))
+		expect(rebuild(world, saved, 1)).toEqual({ commands = {}, price = 0, left = 0 })
+	end)
+
+	it("does nothing on a floor that is locked, or was never built on", function()
+		local saved = Blueprints.capture(plot(FACTORY):layout(1))
+		expect(#rebuild(plot({}, 1), saved, 2).commands).toBe(0)
+		expect(#rebuild(plot({}), saved, 3).commands).toBe(0)
+		expect(#rebuild(plot({}), {}, 1).commands).toBe(0)
+	end)
+
+	it("spends no more than there is, and can be done again for the rest", function()
+		local before = plot(FACTORY)
+		local saved = Blueprints.capture(before:layout(1))
+		local whole = rebuild(plot({}), saved, 1).price
+		local world = plot({})
+		local spent = 0
+		for _, cash in { 0, 79, 500, 1e6, 2e6, 1e9 } do
+			local result = rebuild(world, saved, 1, cash)
+			expect(result.price <= cash).toBe(true)
+			expect(spent + result.price + result.left).toBe(whole)
+			if result.next then
+				expect(cash - result.price < result.next).toBe(true)
+				expect(cash < 1e9).toBe(true)
+			end
+			carryOut(world, result)
+			spent += result.price
+		end
+		expect(spent).toBe(whole)
+		carryOut(world, rebuild(world, saved, 2))
+		expect(sorted(world)).toEqual(sorted(before))
+	end)
+
+	it("lays what is free first, then goes in the order things were first placed", function()
+		local layout = {
+			put("drill", 11, 17, S, { tier = 2 }),
+			put("forge", 6, 4, S),
+			put("drill", 2, 17, S),
+			put("belt", 11, 19, S),
+		}
+		local node = Content.floors[1].nodes[2]
+		layout[3].x, layout[3].z = node.x, node.z
+		local saved = Blueprints.capture(plot(layout):layout(1))
+		local function kinds(cash: number): { string }
+			local list = {}
+			for _, command in rebuild(plot({}), saved, 1, cash).commands do
+				table.insert(list, `{(command :: any).typeId} {(command :: any).tier}`)
+			end
+			return list
+		end
+		expect(kinds(0)).toEqual({ "belt 1" })
+		expect(kinds(10)).toEqual({ "belt 1", "drill 1" })
+		-- The second drill could be afforded, but the Forge comes before it.
+		expect(kinds(89)).toEqual({ "belt 1", "drill 1" })
+		expect(kinds(90)).toEqual({ "belt 1", "drill 1", "forge 1" })
+		-- Upgrades wait until everything is down.
+		expect(kinds(130)).toEqual({ "belt 1", "drill 1", "forge 1", "drill 1" })
+		expect(kinds(131)).toEqual({ "belt 1", "drill 2", "forge 1", "drill 1" })
+		expect(rebuild(plot({}), saved, 1, 90).next).toBe(11)
+		expect(rebuild(plot({}), saved, 1, 90).left).toBe(11 + 30)
+	end)
+
+	it("upgrades what is there, and leaves anything better alone", function()
+		local saved = Blueprints.capture(plot({ put("forge", 6, 4, S, { tier = 2 }) }):layout(1))
+		local lower = rebuild(plot({ put("forge", 6, 4, S) }), saved, 1)
+		expect(lower.commands).toEqual({ { kind = "SetTier", id = 1, tier = 2 } :: any })
+		expect(lower.price).toBe(240)
+		expect(#rebuild(plot({ put("forge", 6, 4, S, { tier = 3 }) }), saved, 1).commands).toBe(0)
+	end)
+
+	it("lays lanes at the tier of the player's belts, for nothing", function()
+		local saved = Blueprints.capture(plot({ put("belt", 6, 4, S, { tier = 3 }) }):layout(1))
+		for tier = 1, 3 do
+			local result = rebuild(plot({}), saved, 1, nil, { belt_speed = tier })
+			expect((result.commands[1] :: any).tier).toBe(tier)
+			expect(result.price).toBe(0)
+		end
+		expect(#rebuild(plot({ put("belt", 6, 4, S) }), saved, 1).commands).toBe(0)
+	end)
+
+	it("removes what is in the way, and nothing else", function()
+		local saved = Blueprints.capture(plot({ put("forge", 6, 4, S), put("belt", 6, 6, S) }):layout(1))
+		local world = plot({ put("forge", 7, 4, S), put("belt", 6, 6, E), put("belt", 20, 20, N) })
+		local result = rebuild(world, saved, 1)
+		-- The price of the Forge that goes down, less the one that comes up.
+		expect(result.price).toBe(0)
+		carryOut(world, result)
+		expect(sorted(world)).toEqual(sorted(plot(join(saved[1], { put("belt", 20, 20, N) }))))
+	end)
+
+	it("spends what it gets back", function()
+		local saved = Blueprints.capture(plot({ put("forge", 6, 4, S) }):layout(1))
+		local result = rebuild(plot({ put("forge", 7, 4, S) }), saved, 1, 0)
+		expect(result.price).toBe(0)
+		expect(result.next).toBe(nil)
+	end)
+
+	it("sets filters and channels again", function()
+		local saved = Blueprints.capture(
+			plot({ put("sorter", 6, 4, S, { filter = "gem_rare" }), put("tube_in", 8, 4, S, { config = 4 }) }):layout(1)
+		)
+		local world = plot({ put("sorter", 6, 4, S), put("tube_in", 8, 4, S) })
+		carryOut(world, rebuild(world, saved, 1))
+		expect(sorted(world)).toEqual(sorted(plot(saved[1])))
+	end)
+
+	it("lays a belt where a lift goes to a floor that is still locked", function()
+		local layout = { put("lift", 6, 4, E, { config = 0 }) }
+		local saved = Blueprints.capture(plot(layout):layout(1))
+		local world = plot({}, 1)
+		carryOut(world, rebuild(world, saved, 1))
+		expect((world:buildingAt(1, 1, 6, 4) :: any).typeId).toBe("belt")
+		expect(#rebuild(world, saved, 1).commands).toBe(0)
+		world:apply(1, { kind = "UnlockFloor", floor = 2 })
+		world:step()
+		world:drainStats(1)
+		carryOut(world, rebuild(world, saved, 1))
+		expect(sorted(world)).toEqual(sorted(plot(layout)))
+	end)
+end)

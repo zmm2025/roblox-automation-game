@@ -3,6 +3,7 @@
 local Content = require("../../../src/shared/content/Content")
 local Progress = require("../../../src/shared/rules/Progress")
 local Recore = require("../../../src/shared/rules/Recore")
+local StarBeacon = require("../../../src/shared/content/StarBeacon")
 local Upgrades = require("../../../src/shared/rules/Upgrades")
 local Wallet = require("../../../src/shared/rules/Wallet")
 local harness = require("../../harness")
@@ -91,6 +92,64 @@ describe("apply", function()
 		expect(Progress.isOnSale(progress, "core_boost", 2)).toBe(true)
 		expect(progress.codexLuck).toBe(true)
 		expect(progress.firstShiny).toBe(true)
+	end)
+
+	it("counts Recores, and remembers the layers that were done", function()
+		local wallet, progress, levels = ready()
+		expect(progress.cleared).toBe(0)
+		Recore.apply(wallet, progress, levels)
+		expect(progress.recores).toBe(1)
+		expect(progress.cleared).toBe(4)
+		-- Going no further the next time doesn't forget the first.
+		progress.deepest = 4
+		progress.layers = {}
+		for layer = 1, 4 do
+			progress.layers[layer] = { quest = #Content.quests[layer] + 1, sold = 0 }
+		end
+		Recore.apply(wallet, progress, levels)
+		expect(progress.recores).toBe(2)
+		expect(progress.cleared).toBe(4)
+		progress.deepest = 6
+		for layer = 1, 6 do
+			progress.layers[layer] = { quest = if layer == 6 then 3 else #Content.quests[layer] + 1, sold = 0 }
+		end
+		Recore.apply(wallet, progress, levels)
+		expect(progress.cleared).toBe(5)
+	end)
+
+	it("is available as soon as layer 4's last quest is done", function()
+		local _, progress = ready()
+		progress.deepest = 4
+		progress.layers = {}
+		for layer = 1, 4 do
+			progress.layers[layer] = { quest = #Content.quests[layer] + 1, sold = 0 }
+		end
+		expect(Recore.isAvailable(progress)).toBe(true)
+		progress.layers[4].quest = #Content.quests[4]
+		expect(Recore.isAvailable(progress)).toBe(false)
+	end)
+
+	it("keeps the recipes and Hyper Veins that quests unlocked", function()
+		local wallet, progress, levels = ready()
+		progress.recipes = { assemble_charged_crown = true }
+		progress.veinRate = 2
+		Recore.apply(wallet, progress, levels)
+		expect(progress.recipes).toEqual({ assemble_charged_crown = true })
+		expect(progress.veinRate).toBe(2)
+	end)
+
+	it("raises the Star Beacon, once the finale has lit it", function()
+		local wallet, progress, levels = ready()
+		expect(Recore.beacon(progress)).toBe(nil)
+		Recore.apply(wallet, progress, levels)
+		expect(Recore.beacon(progress)).toBe(nil)
+		progress.beacon = 1
+		for tier = 2, #StarBeacon + 2 do
+			progress.deepest = 5
+			expect(Recore.beacon(progress)).toBe(StarBeacon[math.min(tier - 1, #StarBeacon)])
+			Recore.apply(wallet, progress, levels)
+			expect(Recore.beacon(progress)).toBe(StarBeacon[math.min(tier, #StarBeacon)])
+		end
 	end)
 
 	it("makes every sale worth 5% more per shard", function()
