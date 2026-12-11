@@ -1,5 +1,5 @@
 --!strict
--- Moments that should be heard. Nothing plays a sound for them yet.
+-- Moments that should be heard. content/Sounds says what each sounds like; a name that isn't there is silent.
 --
 --   "Swing"          the pickaxe, whatever it hits
 --   "Hit"            it hit ore
@@ -11,6 +11,16 @@
 --   "Bought"         an upgrade
 --   "Refused"        something that can't be bought
 --   "VaultOpen", "VaultFull", "VaultClaim"   the Offline Vault: its door, the end of the count, and the cash
+--
+-- Layers 4 to 6:
+--   "TubeLaunch", "TubeCatch"   an item goes into a Tube Launcher, and drops out of its Tube Catcher
+--   "PowerUp"        the power meter rises a step; climbs if they come quickly
+--   "PowerSurge"     power reaches the cap for the first time
+--   "SorterClick"    a Sorter's filter or a tube's colour is changed
+--   "RecoreCharge"   the first press of the Recore button; climbs if they come quickly
+--   "Recore"         the reset: lift-off, then the implosion 3.5 s in
+--   "Finale"         the Star Beacon lights, the biggest sound in the game
+--   "BlueprintBuild" a blueprint floor is put back
 --
 -- FactoryView.cue has the ones for buildings.
 

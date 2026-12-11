@@ -90,10 +90,13 @@ local hooks: PlotView.Hooks = {
 	disturbed = Items.disturb,
 }
 
--- Sparks in the tube's colour, and a whoosh, as an item goes up a Tube Launcher.
+-- Sparks in the tube's colour, and a whoosh, as an item goes up a Tube Launcher; a pop as one drops out of a Catcher.
 Items.whoosh = function(position: Vector3, config: number)
 	Effects.burst(position, Colors.glow(Visuals.channels[Settings.channel(config)]), 6)
-	FactoryView.cue:Fire("Whoosh", position)
+	FactoryView.cue:Fire("TubeLaunch", position)
+end
+Items.caught = function(position: Vector3)
+	FactoryView.cue:Fire("TubeCatch", position)
 end
 
 local function applyQuality()

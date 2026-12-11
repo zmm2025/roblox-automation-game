@@ -11,6 +11,7 @@ local Label = require("../components/Label")
 local Modal = require("../components/Modal")
 local New = require("../New")
 local RecoreScreen = require("./RecoreScreen")
+local SettingsScreen = require("./SettingsScreen")
 local Shop = require("./Shop")
 local Store = require("../../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
@@ -57,9 +58,7 @@ local SCREENS: { [Store.Screen]: Screen } = {
 		title = Strings.hud.settings,
 		icon = "gear",
 		fill = Theme.fills.blue,
-		body = function()
-			return `{Strings.settings.music}, {Strings.settings.effects}, {Strings.settings.machines}`
-		end,
+		view = SettingsScreen,
 	},
 	recipes = {
 		title = Strings.recipes.title,

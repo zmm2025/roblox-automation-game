@@ -97,6 +97,8 @@ local Items = {}
 -- Called when an item goes into a Tube Launcher on the floor the player is looking at, with where and the tube's
 -- channel config. FactoryView sets it.
 Items.whoosh = function(_position: Vector3, _config: number) end
+-- Called when an item drops out of a Tube Catcher on the floor the player is looking at, with where.
+Items.caught = function(_position: Vector3) end
 
 local PLAIN = "none"
 local HIDDEN = CFrame.new(0, 10_000, 0)
@@ -484,6 +486,9 @@ function Items.tick(plotIndex: number, world: Sim.World)
 				if settled and pos <= START_UNITS and band <= SCALING_BAND and lane.outOfMachine[side] then
 					record.before = at * CFrame.new(0, 0, 1.6)
 					startScaling(record)
+					if lane.catches then
+						Items.caught(at.Position)
+					end
 				end
 				record.seen = tick
 				record.pos = pos

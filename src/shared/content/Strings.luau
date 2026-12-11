@@ -714,6 +714,11 @@ return {
 		},
 		quickPlace = "Quick Place",
 		hideOtherItems = "Hide Other Items",
+		louder = "+",
+		quieter = "-",
+		level = "{count}/{target}",
+		muteAll = "Mute All",
+		unmuteAll = "Sound On",
 	},
 
 	numbers = {

@@ -6,6 +6,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Button = require("../components/Button")
+local Cues = require("../../play/Cues")
 local Content = require(ReplicatedStorage.Shared.content.Content)
 local Label = require("../components/Label")
 local Net = require(ReplicatedStorage.Net)
@@ -87,6 +88,7 @@ return function(): any
 			return
 		end
 		armedAt(os.clock())
+		Cues.play("RecoreCharge")
 		task.delay(ARMED_SECONDS, function()
 			if armedAt() and os.clock() - (armedAt() :: number) >= ARMED_SECONDS then
 				armedAt(nil)

@@ -24,9 +24,14 @@ local RING_STUDS = 30
 -- The middle of a floor, in cells.
 local MIDDLE = WorldConfig.FLOOR_SIZE / WorldConfig.CELL / 2 - 0.5
 
+-- How many steps the meter rises in, from nothing to the most.
+local STEPS = 4
+
 -- Whether the power was at its most when last looked at, and whether it has surged since the player joined.
 local wasFull = false
 local hasSurged = false
+-- The meter's step when last looked at.
+local lastStep = 0
 
 -- A ring of light runs out across the floor the player stands on, with sparks along it.
 function PowerWatch.surge(plotIndex: number, floor: number)
@@ -42,7 +47,7 @@ function PowerWatch.surge(plotIndex: number, floor: number)
 			end
 		end)
 	end
-	Cues.play("Surge")
+	Cues.play("PowerSurge")
 	Store.surge()
 	Store.toast(Strings.power.surge, "rare", "bolt")
 end
@@ -65,6 +70,11 @@ local function check()
 	-- Only once there's a Generator: before that, the meter would only be clutter.
 	Store.setPower(if boost > 0 or hasGenerator(plotIndex) then { boost = boost, max = most } else nil)
 	Machines.setPower(if most > 0 then boost / most else 0)
+	local step = if most > 0 then math.floor(math.min(boost, most) * STEPS / most) else 0
+	if step > lastStep and step < STEPS then
+		Cues.play("PowerUp")
+	end
+	lastStep = step
 	local isFull = most > 0 and boost >= most
 	if isFull and not wasFull and not hasSurged then
 		hasSurged = true

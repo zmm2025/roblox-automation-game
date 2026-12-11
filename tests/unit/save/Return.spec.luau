@@ -109,7 +109,7 @@ describe("coming back", function()
 		data.upgrades.pickaxe_power = 4
 		data.upgrades.offline_vault = 2
 		data.codex = { sunstone_ore = { none = true, shiny = false } }
-		data.settings = { music = 0.25 }
+		data.settings = { music = 2, effects = 3, machines = 4, muted = true }
 		data.blueprints = { {}, { built("belt", 1, 2, 3, 1) } }
 		local kept = session.server("src/server/save/SaveShape").copy(data)
 		session:leave(player)

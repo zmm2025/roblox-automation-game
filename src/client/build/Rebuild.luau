@@ -68,7 +68,7 @@ end
 local function hearResult(message: any)
 	local words = Strings.build.rebuild
 	if message.ok then
-		Cues.play("Place")
+		Cues.play("BlueprintBuild")
 		Store.toast(
 			Text.fill(words.done, { count = message.changes, cash = NumberFormat.cash(message.cash) }),
 			"success",

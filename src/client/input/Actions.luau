@@ -57,6 +57,8 @@ local play = {
 	-- The mouse and touch do this too, where they point.
 	action("Mine", on(Key.E), on(Key.ButtonX)),
 	action("OpenMenu", on(Key.M), on(Key.ButtonSelect)),
+	-- Only opens it on a gamepad, as the d-pad moves around inside screens.
+	action("OpenSettings", on(Key.P), on(Key.DPadDown)),
 }
 -- Picking a part starts build mode.
 for index, key in SLOT_KEYS do

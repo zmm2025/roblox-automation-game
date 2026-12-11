@@ -100,6 +100,7 @@ Generated network code is not committed; it is produced by the build, test, and 
 | `BuildResult` | reliable | `requestId, ok, reason, tick` | Answer to `BuildRequest` |
 | `OfflineVault` | reliable | `cash, seconds, permille, capHours` | On joining with cash in the Offline Vault |
 | `FactoryRefund` | reliable | `count, cash` | On joining, when some buildings no longer fit |
+| `Volumes` | reliable | `music, effects, machines, muted` | On joining: the player's saved sound volumes, in steps of `0` to `10` |
 | `WorldEvent` | reliable | Later milestone (payload not final: `kind, plot, data`) | Hyper Vein start/end, server events, rare-find ticker (Golden) and server banner (Prismatic and Voidheart) |
 
 ### Client to server
@@ -115,7 +116,8 @@ Generated network code is not committed; it is produced by the build, test, and 
 | `ClaimReward` | `{ item, variant }`: a Codex entry |
 | `BuyUpgrade` | `{ id }`: the next level of an upgrade track |
 | `ClaimVault` | Collects what the Offline Vault holds |
-| `SetSetting` | Later milestone |
+| `SetVolumes` | `{ music, effects, machines, muted }`: cleaned by `rules/Volumes` and saved in `settings`. The client sends it once the player stops changing them |
+| `SetSetting` | Later milestone, for the other settings |
 
 ### Validation and encoding
 

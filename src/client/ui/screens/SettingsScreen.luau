@@ -1,0 +1,245 @@
+--!strict
+--# selene: allow(mixed_table)
+-- How loud music, sound effects and machines are, a step at a time, and one button to mute everything. Changes are
+-- heard at once and saved with the player's progress.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Label = require("../components/Label")
+local Mixer = require("../../juice/Mixer")
+local Motion = require("../Motion")
+local New = require("../New")
+local Pressable = require("../components/Pressable")
+local Shape = require("../components/Shape")
+local SoundPlayer = require("../../juice/SoundPlayer")
+local Strings = require(ReplicatedStorage.Shared.content.Strings)
+local Text = require(ReplicatedStorage.Shared.util.Text)
+local Theme = require("../Theme")
+local Vide = require(ReplicatedStorage.Packages.Vide)
+local Viewport = require("../Viewport")
+local Volumes = require(ReplicatedStorage.Shared.rules.Volumes)
+
+local REGULAR = { row = 84, gap = 14, name = 28, width = 640, label = 190, button = 64, pip = 22, mute = 72, pad = 20 }
+local COMPACT = { row = 52, gap = 8, name = 18, width = 420, label = 116, button = 42, pip = 13, mute = 48, pad = 10 }
+
+local ROWS: { { group: Volumes.Group, label: string, preview: string? } } = {
+	{ group = "music", label = Strings.settings.music },
+	-- Something to hear at the new volume.
+	{ group = "effects", label = Strings.settings.effects, preview = "Sale" },
+	{ group = "machines", label = Strings.settings.machines, preview = "MachineDone" },
+}
+
+local function nudge(group: Volumes.Group, by: number, preview: string?)
+	local volumes = Vide.untrack(Mixer.volumes)
+	local changed = Volumes.nudge(volumes, group, by)
+	changed.muted = false
+	Mixer.set(changed)
+	if preview then
+		SoundPlayer.play(preview)
+	end
+end
+
+local function StepButton(
+	text: string,
+	size: number,
+	order: number,
+	onActivated: () -> (),
+	disabled: () -> boolean
+): any
+	return Pressable({
+		Name = if order == 1 then "Quieter" else "Louder",
+		LayoutOrder = order,
+		Size = UDim2.fromOffset(size, size),
+		radius = size * 0.27,
+		lip = math.floor(size * 0.09 + 0.5),
+		fill = function()
+			return if disabled() then Theme.fills.disabled else Theme.fills.blue
+		end,
+		onActivated = onActivated,
+		Label({
+			Text = text,
+			size = size * 0.62,
+			Size = UDim2.fromScale(1, 1),
+		}),
+	})
+end
+
+local function Row(row: typeof(ROWS[1]), order: number, layout: typeof(REGULAR)): any
+	local function level(): number
+		return (Mixer.volumes() :: any)[row.group]
+	end
+	local function muted(): boolean
+		return Mixer.volumes().muted
+	end
+
+	local pips: { any } = {}
+	for index = 1, Volumes.STEPS do
+		table.insert(
+			pips,
+			New("Frame")({
+				Name = `Pip{index}`,
+				LayoutOrder = index,
+				Size = UDim2.fromOffset(layout.pip * 0.62, layout.pip),
+				BackgroundColor3 = function()
+					if level() < index then
+						return Theme.colors.track
+					end
+					return if muted() then Theme.colors.muted else Theme.colors.gold
+				end,
+				Shape.corner(Theme.radius.round),
+				New("UIScale")({
+					Motion.popWhen(function()
+						return level() >= index
+					end, 1.6),
+				}),
+			})
+		)
+	end
+
+	return New("Frame")({
+		Name = row.group,
+		LayoutOrder = order,
+		Size = UDim2.new(1, 0, 0, layout.row),
+		BackgroundColor3 = Theme.colors.white,
+		Shape.corner(layout.row * 0.22),
+		Shape.fill(Theme.fills.panelDeep),
+		New("UIStroke")({
+			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+			Color = Theme.colors.ink,
+			Thickness = Theme.stroke.medium,
+		}),
+		New("UIPadding")({
+			PaddingLeft = UDim.new(0, layout.pad),
+			PaddingRight = UDim.new(0, layout.pad * 0.6),
+		}),
+		Label({
+			Text = row.label,
+			size = layout.name,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Size = UDim2.new(0, layout.label, 1, 0),
+		}),
+		New("Frame")({
+			Name = "Steps",
+			BackgroundTransparency = 1,
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.fromScale(1, 0.5),
+			Size = UDim2.new(1, -layout.label, 1, 0),
+			New("UIListLayout")({
+				FillDirection = Enum.FillDirection.Horizontal,
+				HorizontalAlignment = Enum.HorizontalAlignment.Right,
+				VerticalAlignment = Enum.VerticalAlignment.Center,
+				SortOrder = Enum.SortOrder.LayoutOrder,
+				Padding = UDim.new(0, layout.pad * 0.5),
+			}),
+			StepButton(Strings.settings.quieter, layout.button, 1, function()
+				nudge(row.group, -1, row.preview)
+			end, function()
+				return level() <= 0
+			end),
+			New("Frame")({
+				Name = "Level",
+				LayoutOrder = 2,
+				BackgroundTransparency = 1,
+				AutomaticSize = Enum.AutomaticSize.X,
+				Size = UDim2.fromOffset(0, layout.pip),
+				New("UIListLayout")({
+					FillDirection = Enum.FillDirection.Horizontal,
+					VerticalAlignment = Enum.VerticalAlignment.Center,
+					SortOrder = Enum.SortOrder.LayoutOrder,
+					Padding = UDim.new(0, math.max(layout.pip * 0.2, 2)),
+				}),
+				pips,
+			}),
+			StepButton(Strings.settings.louder, layout.button, 3, function()
+				nudge(row.group, 1, row.preview)
+			end, function()
+				return level() >= Volumes.STEPS
+			end),
+			Label({
+				Name = "Value",
+				LayoutOrder = 4,
+				Text = function()
+					return Text.fill(Strings.settings.level, { count = level(), target = Volumes.STEPS })
+				end,
+				size = layout.name * 0.7,
+				font = "bodyHeavy",
+				color = Theme.colors.muted,
+				Size = UDim2.fromOffset(layout.name * 2, layout.row),
+			}),
+		}),
+	})
+end
+
+return function(): any
+	local layout = if Vide.untrack(Viewport.compact) then COMPACT else REGULAR
+	local rows: { any } = {}
+	for index, row in ROWS do
+		table.insert(rows, Row(row, index, layout))
+	end
+	local function muted(): boolean
+		return Mixer.volumes().muted
+	end
+
+	-- Shrinks it to fit a short window. Both heights are as they are on the screen, so the window's own scale doesn't
+	-- matter.
+	local height = #ROWS * layout.row + layout.mute + #ROWS * layout.gap
+	local room = Vide.source(1)
+	local wanted: Frame = New("Frame")({
+		Name = "Wanted",
+		BackgroundTransparency = 1,
+		Size = UDim2.fromOffset(0, height + layout.pad * 2),
+	})
+
+	local window: Frame = New("Frame")({
+		Name = "Settings",
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(1, 1),
+		wanted,
+		New("Frame")({
+			Name = "Sound",
+			BackgroundTransparency = 1,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromOffset(layout.width, height),
+			New("UIScale")({ Scale = room }),
+			New("UIListLayout")({
+				SortOrder = Enum.SortOrder.LayoutOrder,
+				HorizontalAlignment = Enum.HorizontalAlignment.Center,
+				VerticalAlignment = Enum.VerticalAlignment.Center,
+				Padding = UDim.new(0, layout.gap),
+			}),
+			rows,
+			Pressable({
+				Name = "MuteAll",
+				LayoutOrder = #ROWS + 1,
+				Size = UDim2.fromOffset(layout.width * 0.5, layout.mute),
+				radius = layout.mute * 0.27,
+				lip = math.floor(layout.mute * 0.09 + 0.5),
+				fill = function()
+					return if muted() then Theme.fills.green else Theme.fills.red
+				end,
+				onActivated = function()
+					local volumes = table.clone(Vide.untrack(Mixer.volumes))
+					volumes.muted = not volumes.muted
+					Mixer.set(volumes)
+				end,
+				Label({
+					Text = function()
+						return if muted() then Strings.settings.unmuteAll else Strings.settings.muteAll
+					end,
+					size = layout.name,
+					Size = UDim2.fromScale(1, 1),
+				}),
+			}),
+		}),
+	})
+
+	local function measure()
+		local want = wanted.AbsoluteSize.Y
+		room(if want > 0 then math.min(window.AbsoluteSize.Y / want, 1) else 1)
+	end
+	window:GetPropertyChangedSignal("AbsoluteSize"):Connect(measure)
+	wanted:GetPropertyChangedSignal("AbsoluteSize"):Connect(measure)
+	measure()
+	return window
+end

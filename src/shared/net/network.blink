@@ -316,3 +316,23 @@ event RebuildResult {
 	Call: SingleAsync,
 	Data: struct { floor: u8, ok: boolean, reason: string(..32), changes: u16, cash: f64 }
 }
+
+-- Settings --------------------------------------------------------------------------------------------------------------
+
+-- How loud each kind of sound is, in steps: see rules/Volumes. To a player when they arrive.
+struct Loudness { music: u8, effects: u8, machines: u8, muted: boolean }
+
+event Volumes {
+	From: Server,
+	Type: Reliable,
+	Call: SingleAsync,
+	Data: Loudness
+}
+
+-- The player changed them. Saved, and sent back when they next arrive.
+event SetVolumes {
+	From: Client,
+	Type: Reliable,
+	Call: SingleAsync,
+	Data: Loudness
+}

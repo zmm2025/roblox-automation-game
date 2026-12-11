@@ -344,7 +344,7 @@ function BuildMode.configure(config: number)
 	then
 		return
 	end
-	Cues.play("Place")
+	Cues.play("SorterClick")
 	Orders.send({ { kind = "Configure", id = target.id, config = config } })
 	pick(target.id)
 end
