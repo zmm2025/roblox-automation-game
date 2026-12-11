@@ -1,0 +1,177 @@
+--!strict
+-- The local copy of one plot. Starts from a snapshot and then runs the same commands as the server on the same ticks.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Sim = require(ReplicatedStorage.Shared.sim.Sim)
+local SyncConfig = require(ReplicatedStorage.Shared.net.SyncConfig)
+local Types = require(ReplicatedStorage.Shared.sim.Types)
+
+local STEPS = SyncConfig.STEPS
+-- Further behind than this many ticks is far behind.
+local FAR = 6
+
+local Mirror = {}
+Mirror.__index = Mirror
+
+export type Listener = {
+	-- A tick has run. The events are what happened on it.
+	ticked: (events: { Types.Event }) -> (),
+	-- The whole plot was replaced by a snapshot.
+	loaded: () -> (),
+}
+
+export type Mirror = typeof(setmetatable(
+	{} :: {
+		plotIndex: number,
+		world: Sim.World,
+		listener: Listener,
+		-- The last tick to run, or nil before the first snapshot.
+		tick: number?,
+		-- What to run on ticks to come, and what the server's hashes were.
+		commands: { [number]: { Types.Command } },
+		hashes: { [number]: number },
+		-- A snapshot to switch to when its tick comes.
+		fresh: { tick: number, data: buffer }?,
+		-- Just loaded, so it may run many ticks at once.
+		fastForward: boolean,
+		-- Known to differ from the server's, so it needs a snapshot.
+		outOfStep: boolean,
+		matches: number,
+		mismatches: number,
+		lastCheck: { tick: number, server: number, mine: number }?,
+	},
+	Mirror
+))
+
+function Mirror.new(world: Sim.World, plotIndex: number, listener: Listener): Mirror
+	return setmetatable({
+		plotIndex = plotIndex,
+		world = world,
+		listener = listener,
+		tick = nil :: number?,
+		commands = {},
+		hashes = {},
+		fresh = nil :: any,
+		fastForward = false,
+		outOfStep = false,
+		matches = 0,
+		mismatches = 0,
+		lastCheck = nil :: any,
+	}, Mirror)
+end
+
+local function forget(list: { [number]: any }, upTo: number)
+	for tick in list do
+		if tick <= upTo then
+			list[tick] = nil
+		end
+	end
+end
+
+local function load(self: Mirror, tick: number, data: buffer)
+	self.world:restore(self.plotIndex, data)
+	self.tick = tick
+	self.fresh = nil
+	self.fastForward = true
+	self.outOfStep = false
+	forget(self.commands, tick)
+	forget(self.hashes, tick)
+	self.listener.loaded()
+end
+
+local function check(self: Mirror, tick: number, hash: number)
+	local mine = self.world:hash(self.plotIndex)
+	self.lastCheck = { tick = tick, server = hash, mine = mine }
+	if mine == hash then
+		self.matches += 1
+	elseif not self.outOfStep then
+		self.mismatches += 1
+		self.outOfStep = true
+	end
+end
+
+-- Takes the plot's state at the end of a tick.
+function Mirror.hearSnapshot(self: Mirror, tick: number, data: buffer)
+	local ahead = tick - (self.tick or tick)
+	if ahead <= 0 or ahead > SyncConfig.DELAY.most then
+		load(self, tick, data)
+	else
+		-- What is on screen will get there in a moment, and switching then doesn't show.
+		self.fresh = { tick = tick, data = data }
+	end
+end
+
+-- Takes the commands for a tick.
+function Mirror.hearCommands(self: Mirror, tick: number, commands: { Types.Command })
+	if self.tick == nil then
+		-- They are from before this plot was subscribed to: the snapshot has them.
+		return
+	elseif tick <= self.tick then
+		-- Too late to run them.
+		self.outOfStep = true
+	else
+		self.commands[tick] = commands
+	end
+end
+
+-- Takes the server's hash at the end of a tick.
+function Mirror.hearHash(self: Mirror, tick: number, hash: number)
+	if self.tick == nil or tick < self.tick then
+		return
+	elseif tick == self.tick then
+		check(self, tick, hash)
+	else
+		self.hashes[tick] = hash
+	end
+end
+
+local function runTick(self: Mirror, tick: number)
+	local world, plotIndex = self.world, self.plotIndex
+	local commands = self.commands[tick]
+	if commands then
+		self.commands[tick] = nil
+		for _, command in commands do
+			world:apply(plotIndex, command)
+		end
+	end
+	world:stepPlot(plotIndex)
+	self.tick = tick
+	local hash = self.hashes[tick]
+	if hash then
+		self.hashes[tick] = nil
+		check(self, tick, hash)
+	end
+	self.listener.ticked(world:drainStats(plotIndex).events)
+	local fresh = self.fresh
+	if fresh and tick >= fresh.tick then
+		load(self, fresh.tick, fresh.data)
+	end
+end
+
+-- Runs towards a tick, for one frame.
+function Mirror.advance(self: Mirror, target: number)
+	local tick = self.tick
+	if tick == nil then
+		return
+	end
+	local due = target - tick
+	local most = STEPS.normal
+	if self.fastForward then
+		most = STEPS.fastForward
+	elseif due > FAR then
+		most = STEPS.catchUp
+	end
+	for _ = 1, math.min(due, most) do
+		tick += 1
+		runTick(self, tick)
+	end
+	if due <= most then
+		self.fastForward = false
+	end
+	if due > SyncConfig.LOST_TICKS then
+		self.outOfStep = true
+	end
+end
+
+return Mirror

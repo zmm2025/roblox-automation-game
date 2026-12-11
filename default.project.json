@@ -41,11 +41,13 @@
 				"$className": "Folder",
 				"Models": { "$path": "assets/models" }
 			},
+			"Net": { "$path": "build/net/Client.luau" },
 			"Packages": { "$path": "Packages" },
 			"Shared": { "$path": "src/shared" }
 		},
 		"ServerScriptService": {
 			"$properties": { "LoadStringEnabled": false },
+			"Net": { "$path": "build/net/Server.luau" },
 			"Server": { "$path": "src/server" }
 		},
 		"ServerStorage": {
