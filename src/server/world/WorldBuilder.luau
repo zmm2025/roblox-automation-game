@@ -112,7 +112,7 @@ local function buildLayer(parent: Instance, layer: number)
 			Kit.rock(layer, 0.6)
 		)
 		-- A vein of light running down the whole shaft, changing colour with the layers. It ends at the lowest floor.
-		local ends = if layer == WorldConfig.FLOORS then WorldConfig.SLAB_THICKNESS else 0
+		local ends = if layer == WorldConfig.LAYER_COUNT then WorldConfig.SLAB_THICKNESS else 0
 		Shapes.block(
 			parent,
 			face * CFrame.new(0, (height + ends) / 2, -4.5),
