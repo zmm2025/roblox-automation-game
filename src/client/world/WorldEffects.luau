@@ -2,6 +2,7 @@
 -- Keeps the world moving: the pulse of everything tagged WorldPulse, dust in the air, and the lift's whoosh.
 
 local CollectionService = game:GetService("CollectionService")
+local GuiService = game:GetService("GuiService")
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -106,6 +107,9 @@ local function whoosh(floor: number)
 	end)
 	fade:Play()
 
+	if GuiService.ReducedMotionEnabled then
+		return
+	end
 	camera.FieldOfView = 100
 	TweenService:Create(camera, TweenInfo.new(0.6, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
 		FieldOfView = 70,

@@ -75,9 +75,9 @@ local function glowcaps(parent: Instance, spot: CFrame, scale: number, random: R
 		-- Glowing gills.
 		Shapes.cylinder(
 			parent,
-			cap * CFrame.new(0, -0.7 * size, 0),
-			12 * size,
-			1.2 * size,
+			cap * CFrame.new(0, -1.4 * size, 0),
+			10.5 * size,
+			2.4 * size,
 			{ color = colors.glow, material = NEON }
 		)
 	end
@@ -128,20 +128,18 @@ end
 local function stormCoil(parent: Instance, spot: CFrame, scale: number, random: Random, colors: Colors)
 	local frame = standing(spot.Position, lean(spot, 0.9, 0.5, random:NextNumber(-0.2, 0.2)))
 	Shapes.cylinder(parent, frame * CFrame.new(0, 4 * scale, 0), 2 * scale, 12 * scale, { color = colors.rock })
-	for i = 1, 2 do
-		Shapes.cylinder(
-			parent,
-			frame * CFrame.new(0, (1 + 3 * i) * scale, 0),
-			(6 - i) * scale,
-			0.9 * scale,
-			{ color = colors.accent2, material = NEON }
-		)
-	end
+	Shapes.cylinder(
+		parent,
+		frame * CFrame.new(0, 6 * scale, 0),
+		5 * scale,
+		1.2 * scale,
+		{ color = colors.accent2, material = NEON }
+	)
 	local tip = (frame * CFrame.new(0, 11 * scale, 0)).Position
 	Shapes.ball(parent, tip, 4 * scale, { color = colors.glow, material = NEON })
 	-- A bolt zigzagging back towards the wall.
 	local from = tip
-	for i = 1, 3 do
+	for i = 1, 2 do
 		local sideways = if i % 2 == 0 then -3 else 3
 		local offset = -spot.UpVector * 5 * i + spot.RightVector * sideways - spot.LookVector * 2 * i
 		local to = tip + offset * scale

@@ -15,9 +15,15 @@ local WorldBuilder = {}
 local NEON = Enum.Material.Neon
 local SLATE = Enum.Material.Slate
 local SIDES = 6
-local POOL_COLOR = Color3.fromHex("#18c8ff")
-local POOL_LIGHT = Color3.fromHex("#a8f6ff")
-local RIM_COLOR = Color3.fromHex("#ffd23d")
+local POOL_COLOR = Color3.fromHex("#0058d8")
+-- From the outside in.
+local POOL_RINGS = {
+	Color3.fromHex("#0080e8"),
+	Color3.fromHex("#00a0f0"),
+	Color3.fromHex("#20c0ff"),
+	Color3.fromHex("#80e8ff"),
+}
+local RIM_COLOR = Color3.fromHex("#ffb020")
 
 -- The side of a hexagon from its apothem.
 local function sideLength(apothem: number): number
@@ -102,23 +108,25 @@ local function buildLayer(parent: Instance, layer: number)
 			{ name = "Vein", color = colors.glow, material = NEON }
 		)
 		Dressing.place(layer, parent, face * CFrame.new(-9, 4, -3), 1.25, random)
-		Dressing.place(layer, parent, face * CFrame.new(10, -6, -3), 0.8, random)
+		if (index + layer) % 2 == 0 then
+			Dressing.place(layer, parent, face * CFrame.new(10, -6, -3), 0.8, random)
+		end
 	end
 end
 
--- Threads of light strung between the corners of the third layer.
-local function buildPrismThreads(parent: Instance)
+-- Beams of light strung from corner to corner of the third layer.
+local function buildPrismBeams(parent: Instance)
 	local colors = Dressing.colors(3)
 	for index = 1, SIDES do
-		for skip, color in { colors.glow, colors.accent } do
-			local y = WorldConfig.floorY(3) + 30 + skip * 4
-			local from = corner(index, 122, y).Position
-			local to = corner(index + skip, 122, y).Position
+		for i, color in { colors.accent, colors.glow } do
+			local y = WorldConfig.floorY(3) + 31 + i * 3
+			local from = corner(index, 120, y).Position
+			local to = corner(index + 1, 120, y).Position
 			Shapes.block(
 				parent,
 				CFrame.lookAt((from + to) / 2, to),
-				Vector3.new(0.5, 0.5, (to - from).Magnitude),
-				{ name = "Thread", color = color, material = NEON }
+				Vector3.new(0.6, 0.6, (to - from).Magnitude),
+				{ name = "PrismBeam", color = color, material = NEON }
 			)
 		end
 	end
@@ -146,6 +154,20 @@ local function buildRim(parent: Instance)
 		})
 	end
 	for index = 1, SIDES do
+		-- Glowing lines set into the deck.
+		Shapes.block(
+			parent,
+			around(index, 150, y),
+			Vector3.new(sideLength(150), 0.4, 1.6),
+			{ name = "DeckGlow", color = colors.accent, material = NEON }
+		)
+		Shapes.block(
+			parent,
+			corner(index, 165, y),
+			Vector3.new(1.6, 0.5, 80),
+			{ name = "DeckGlow", color = colors.accent, material = NEON }
+		)
+
 		local ground = corner(index, 176, y) * CFrame.Angles(math.rad(50), 0, 0)
 		Dressing.place(1, parent, ground, 3.4, random)
 
@@ -201,14 +223,17 @@ local function buildPool(parent: Instance)
 			{ name = "Pool", color = POOL_COLOR, material = NEON, solid = true }
 		)
 	end
-	local eye = Shapes.cylinder(
-		parent,
-		CFrame.new(0, y + 0.2, 0),
-		110,
-		1,
-		{ name = "PoolEye", color = POOL_LIGHT, material = NEON }
-	)
-	CollectionService:AddTag(eye, "WorldPulse")
+	for i, color in POOL_RINGS do
+		local diameter = 190 - i * 34
+		local ripple = Shapes.cylinder(
+			parent,
+			CFrame.new(0, y + i * 0.1, 0),
+			diameter,
+			1,
+			{ name = "PoolRing", color = color, material = NEON }
+		)
+		CollectionService:AddTag(ripple, "WorldPulse")
+	end
 
 	local source = Shapes.block(
 		parent,
@@ -219,36 +244,13 @@ local function buildPool(parent: Instance)
 	local bubbles = Instance.new("ParticleEmitter")
 	bubbles.Color = ColorSequence.new(Color3.new(1, 1, 1), POOL_COLOR)
 	bubbles.LightEmission = 1
-	bubbles.Size = NumberSequence.new(3, 0)
-	bubbles.Lifetime = NumberRange.new(3, 6)
-	bubbles.Speed = NumberRange.new(14, 34)
+	bubbles.Size = NumberSequence.new(5, 0)
+	bubbles.Lifetime = NumberRange.new(4, 9)
+	bubbles.Speed = NumberRange.new(16, 40)
 	bubbles.SpreadAngle = Vector2.new(6, 6)
-	bubbles.Rate = 30
+	bubbles.Rate = 40
 	bubbles.EmissionDirection = Enum.NormalId.Top
 	bubbles.Parent = source
-
-	-- A shaft of light rising up the middle.
-	local bottom = Instance.new("Attachment")
-	bottom.Parent = source
-	local top = Instance.new("Attachment")
-	top.Position = Vector3.new(0, WorldConfig.RIM_Y + 60 - y, 0)
-	top.Parent = source
-	local beam = Instance.new("Beam")
-	beam.Attachment0 = bottom
-	beam.Attachment1 = top
-	beam.FaceCamera = true
-	beam.Segments = 1
-	beam.Width0 = 90
-	beam.Width1 = 20
-	beam.LightEmission = 1
-	beam.LightInfluence = 0
-	beam.Color = ColorSequence.new(POOL_LIGHT, colors.accent2)
-	beam.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.55),
-		NumberSequenceKeypoint.new(0.4, 0.88),
-		NumberSequenceKeypoint.new(1, 1),
-	})
-	beam.Parent = source
 end
 
 -- Returns the folder of plot models, Plot1 to Plot6, with every floor sealed.
@@ -262,7 +264,7 @@ function WorldBuilder.build(): Folder
 	for layer = 1, WorldConfig.LAYER_COUNT do
 		buildLayer(shaft, layer)
 	end
-	buildPrismThreads(shaft)
+	buildPrismBeams(shaft)
 	buildRim(shaft)
 	buildPool(shaft)
 

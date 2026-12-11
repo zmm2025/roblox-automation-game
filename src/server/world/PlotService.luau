@@ -21,12 +21,17 @@ type Plot = {
 	unlocked: number,
 }
 
+type Event<T...> = {
+	Fire: (self: any, T...) -> (),
+	Connect: (self: any, handler: (T...) -> ()) -> { Disconnect: (self: any) -> () },
+}
+
 local PlotService = {}
 
 -- Fires with (plotIndex, owner or nil) when a plot is taken or freed.
-PlotService.ownerChanged = Signal.new()
+PlotService.ownerChanged = (Signal.new() :: any) :: Event<number, Player?>
 -- Fires with (plotIndex, floor) when a floor opens.
-PlotService.floorUnlocked = Signal.new()
+PlotService.floorUnlocked = (Signal.new() :: any) :: Event<number, number>
 
 local plots: { Plot } = {}
 
@@ -70,10 +75,11 @@ local function reseal(plot: Plot)
 	refreshDepth(plot)
 end
 
--- The floor surface where a plot's owner appears: on floor 1, facing the Core.
+-- The floor surface where a plot's owner appears: on floor 1, looking out past the Core.
 local function spawnFrame(plotIndex: number): CFrame
 	local x, z = WorldConfig.rectCentre(WorldConfig.SPAWN)
-	return WorldConfig.cellToWorld(plotIndex, 1, x, z) * CFrame.Angles(0, math.pi, 0)
+	local frame = WorldConfig.cellToWorld(plotIndex, 1, x, z)
+	return CFrame.lookAt(frame.Position, Vector3.new(0, frame.Y, 0))
 end
 
 local function buildSpawn(plotIndex: number, parent: Instance): SpawnLocation

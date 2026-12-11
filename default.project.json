@@ -13,7 +13,7 @@
 				"ClockTime": 13,
 				"ColorShift_Bottom": [0, 0, 0],
 				"ColorShift_Top": [0, 0, 0],
-				"EnvironmentDiffuseScale": 0.4,
+				"EnvironmentDiffuseScale": 0.2,
 				"EnvironmentSpecularScale": 0.3,
 				"ExposureCompensation": 0,
 				"FogColor": [0.75, 0.75, 0.75],

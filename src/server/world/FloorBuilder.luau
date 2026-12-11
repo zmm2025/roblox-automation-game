@@ -29,8 +29,9 @@ local WALL_THICKNESS = 8
 -- The Core and the lift pad look the same in every layer.
 local CORE_WHITE = Color3.fromHex("#f4f0ff")
 local CORE_GOLD = Color3.fromHex("#ffc53d")
-local CORE_CYAN = Color3.fromHex("#3de0ff")
-local CORE_PINK = Color3.fromHex("#ff4df0")
+local CORE_CYAN = Color3.fromHex("#18b8ff")
+local CORE_PINK = Color3.fromHex("#ff30c8")
+local CORE_LIGHT = Color3.fromHex("#ffe6b8")
 local LIFT_DARK = Color3.fromHex("#2b2140")
 
 local function rectMiddle(rect: WorldConfig.CellRect): Vector3
@@ -141,16 +142,16 @@ local function buildCave(parent: Instance, origin: CFrame, layer: number, colors
 	local back = origin * CFrame.new(SIZE / 2, 0, 0) * CFrame.Angles(0, math.pi, 0)
 	local west = origin * CFrame.new(0, 0, SIZE / 2) * CFrame.Angles(0, -math.pi / 2, 0)
 	local east = origin * CFrame.new(SIZE, 0, SIZE / 2) * CFrame.Angles(0, math.pi / 2, 0)
-	buildWall(parent, back, SIZE + 2 * (WALL_GAP + WALL_THICKNESS), 5, colors, random)
-	buildWall(parent, west, SIZE, 4, colors, random)
-	buildWall(parent, east, SIZE, 4, colors, random)
+	buildWall(parent, back, SIZE + 2 * (WALL_GAP + WALL_THICKNESS), 4, colors, random)
+	buildWall(parent, west, SIZE, 3, colors, random)
+	buildWall(parent, east, SIZE, 3, colors, random)
 
 	for _, wall in
 		{
 			{ frame = back, along = -30, scale = 1.15 },
 			{ frame = back, along = 27, scale = 1.15 },
-			{ frame = west, along = random:NextNumber(-16, 4), scale = 0.95 },
-			{ frame = east, along = random:NextNumber(-4, 16), scale = 0.95 },
+			{ frame = west, along = random:NextNumber(12, 24), scale = 1.25 },
+			{ frame = east, along = random:NextNumber(-24, -12), scale = 1.25 },
 		}
 	do
 		local spot = wall.frame * CFrame.new(wall.along, random:NextNumber(11, 17), 2.5)
@@ -158,7 +159,7 @@ local function buildCave(parent: Instance, origin: CFrame, layer: number, colors
 	end
 
 	-- Glowing spikes hanging from the ceiling.
-	for i = 1, 4 do
+	for i = 1, 3 do
 		local at = Vector3.new(random:NextNumber(10, SIZE - 10), CEILING + 1, random:NextNumber(8, SIZE - 30))
 		Shapes.spike(
 			parent,
@@ -177,7 +178,7 @@ local function buildCave(parent: Instance, origin: CFrame, layer: number, colors
 		Vector3.one,
 		{ name = "Lamp", color = colors.glow, transparency = 1 }
 	)
-	Shapes.light(lamp, colors.glow, 60, 0.8)
+	Shapes.light(lamp, colors.glow:Lerp(Color3.new(1, 1, 1), 0.3), 60, 0.8)
 end
 
 local function buildCore(parent: Instance, origin: CFrame)
@@ -192,22 +193,24 @@ local function buildCore(parent: Instance, origin: CFrame)
 		HEIGHT,
 		{ name = "Column", color = CORE_WHITE, solid = true, shadow = true }
 	)
-	for _, y in { 5, 21, 39 } do
+	-- Slanted bands, like the thread of a drill.
+	local slant = CFrame.Angles(math.rad(16), 0, math.rad(8))
+	for i = 1, 5 do
 		Shapes.cylinder(
 			core,
-			column * CFrame.new(0, y, 0),
-			CORE_DIAMETER + 1.6,
-			2.4,
-			{ name = "Band", color = CORE_GOLD }
+			column * CFrame.new(0, i * 8 - 1, 0) * slant,
+			CORE_DIAMETER + 1.4,
+			2.2,
+			{ name = "Thread", color = CORE_GOLD }
 		)
 	end
-	for _, y in { 10, 15.5, 27, 33 } do
+	for i = 1, 4 do
 		pulse(
 			Shapes.cylinder(
 				core,
-				column * CFrame.new(0, y, 0),
+				column * CFrame.new(0, i * 8 + 3, 0) * slant,
 				CORE_DIAMETER + 0.8,
-				2.2,
+				1.2,
 				{ name = "Ring", color = CORE_CYAN, material = NEON }
 			)
 		)
@@ -228,7 +231,7 @@ local function buildCore(parent: Instance, origin: CFrame)
 		{ name = "Intake", color = CORE_PINK, material = NEON }
 	)
 	pulse(intake)
-	Shapes.light(intake, CORE_CYAN, 34, 1.2)
+	Shapes.light(intake, CORE_LIGHT, 34, 1)
 end
 
 local function buildDrillTip(parent: Instance, origin: CFrame)
@@ -280,8 +283,8 @@ local function buildLiftPad(parent: Instance, origin: CFrame, color: Color3)
 	for _, side in { -1, 1 } do
 		Shapes.block(
 			pad,
-			centre * CFrame.new(side * 1.1, 6, 0) * CFrame.Angles(0, 0, side * math.rad(45)),
-			Vector3.new(3.4, 0.8, 0.8),
+			centre * CFrame.new(side * 0.7, 9, 0) * CFrame.Angles(0, 0, side * math.rad(45)),
+			Vector3.new(2.4, 0.6, 0.6),
 			{ name = "Chevron", color = Color3.new(1, 1, 1), material = NEON }
 		)
 	end
@@ -315,20 +318,23 @@ local function buildSeal(parent: Instance, origin: CFrame, colors: Colors, rando
 			}
 		)
 	end
-	-- Cracks, glowing with what's behind.
-	local from = Vector3.new(SIZE / 2, CEILING - 4, SIZE - 5.8)
-	for step = 1, 4 do
-		local sideways = if step % 2 == 0 then -5 else 6
-		local to = Vector3.new(SIZE / 2 + sideways, CEILING - 4 - step * 8, SIZE - 5.8)
+	-- Cracks bursting from where the drill is biting, glowing with what's behind.
+	local cracks = 9
+	for i = 1, cracks do
+		local angle = (i + random:NextNumber(-0.25, 0.25)) / cracks * 2 * math.pi
+		local direction = origin:VectorToWorldSpace(Vector3.new(math.cos(angle), math.sin(angle), 0))
+		local length = random:NextNumber(10, 13) * (if i % 2 == 0 then 1.5 else 0.8)
 		pulse(
-			Shapes.block(
+			Shapes.spike(
 				seal,
-				origin * CFrame.lookAt((from + to) / 2, to),
-				Vector3.new(1, 1.4, (to - from).Magnitude + 0.8),
+				origin * Vector3.new(SIZE / 2, 18, SIZE - 6) + direction * 3,
+				direction,
+				2.2,
+				length,
+				0,
 				{ name = "Crack", color = colors.glow, material = NEON }
 			)
 		)
-		from = to
 	end
 end
 

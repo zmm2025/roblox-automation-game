@@ -29,7 +29,7 @@ local function check(player: Player, launched: RemoteEvent)
 	local at = launchedAt[player]
 	if not at then
 		launchedAt[player] = now
-		local x, z = WorldConfig.rectCentre(WorldConfig.LANDING)
+		local x, z = WorldConfig.rectCentre(WorldConfig.SPAWN)
 		launched:FireClient(player, WorldConfig.cellToWorld(plotIndex, 1, x, z).Position)
 	elseif now - at > LAUNCH_SECONDS then
 		PlotService.sendHome(player)

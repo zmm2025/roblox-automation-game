@@ -35,10 +35,8 @@ WorldConfig.LEDGE_APOTHEM = 102
 
 WorldConfig.CORE = { x0 = 10, x1 = 13, z0 = 22, z1 = 23 } :: CellRect
 WorldConfig.LIFT_PAD = { x0 = 0, x1 = 1, z0 = 22, z1 = 23 } :: CellRect
--- Where the owner appears, facing the Core.
-WorldConfig.SPAWN = { x0 = 11, x1 = 12, z0 = 12, z1 = 13 } :: CellRect
--- Where the pool throws the owner back to. Level with the spawn, clear of the Core's column.
-WorldConfig.LANDING = { x0 = 6, x1 = 7, z0 = 16, z1 = 17 } :: CellRect
+-- Where the owner appears, off to one side so the Core doesn't hide the shaft. Also where the pool throws them back to.
+WorldConfig.SPAWN = { x0 = 6, x1 = 7, z0 = 14, z1 = 15 } :: CellRect
 
 -- Unit direction from the shaft's axis out to a plot, as x and z.
 local function outward(plotIndex: number): (number, number)
