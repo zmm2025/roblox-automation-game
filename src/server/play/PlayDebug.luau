@@ -103,7 +103,24 @@ local commands: { [string]: (player: Player, ...any) -> any } = {
 	end,
 	state = function(player)
 		local plotIndex = PlotService.getPlot(player)
+		-- What is built now, with ids, to send commands about.
+		local buildings = {}
+		if plotIndex then
+			SimService.world():forEachBuilding(plotIndex, function(building)
+				table.insert(buildings, {
+					id = building.id,
+					typeId = building.typeId,
+					floor = building.floor,
+					x = building.x,
+					z = building.z,
+					rot = building.rot,
+					tier = building.tier,
+					config = building.config,
+				})
+			end)
+		end
 		return {
+			buildings = buildings,
 			data = PlayerData.get(player),
 			bag = MiningService.bag(player),
 			plot = plotIndex,

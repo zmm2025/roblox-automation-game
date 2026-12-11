@@ -71,7 +71,7 @@ Input rules:
 - **Cash:** the largest text on screen; income per second sits directly under it.
 - **Depth gauge (right edge):** the signature HUD element, drawn as a glowing vertical shaft with a marker per layer, your current position, and the Core Drill's Core Charge toward the next breakthrough.
 - **Core Quest card (formerly order card):** shows the current Core Quest (formerly Core Order) with item picture, progress bar, and reward; tapping it points a world arrow at the bottleneck.
-- **Power meter:** once the Generator (`generator`) is unlocked on layer 4, shows the current plot power boost against the cap (e.g. `+0%` to `+50%`). Building more of the factory never lowers it.
+- **Power meter:** once the player has built a Generator (`generator`), shows the current plot power boost against the cap (e.g. `+0%` to `+100%`), with a hint when no Generator has fuel. Building more of the factory never lowers it.
 - **Build hotbar and menu:** slots 1 to 7 hold pinned buildings; slot 8 is always **More**, which opens the full build menu (a grid grouped as **Logistics**, **Production**, and **Special**). Default pins fill in unlock order; once more than seven buildings are unlocked, Bridge leaves the default pins first (belt drags place bridges automatically), then Cash Portal. Pins can be rearranged by dragging in the build menu.
 - **Build mode transition:** the hotbar and build buttons appear only in build mode; the left rail and Core Quest card slide away while building.
 - **Screen-size limits:** phones show at most four rail buttons. Toasts stack to two and merge repeats.
@@ -119,7 +119,7 @@ Effect size is inverse to frequency: tiny effects for things that happen constan
 12. **Offline earnings:** the Offline Vault door opens, the number counts up with acceleration, and tapping Claim explodes into coins.
 13. **Codex discovery:** silhouette fills with colour, card flips, and a stamp sound plays.
 14. **Recore:** machines lift off in a spiral into the Core Drill, followed by an implosion, a beat of silence, a white fade, and the bigger Core Drill rising.
-15. **Power surge (capped boost):** Generators visibly rev up (flywheel spin speed and glow follow how close the plot boost is to the cap). When the power meter hits the cap (`+50%`), a one-off surge effect sweeps the floor and every Drill and machine's glow steps up.
+15. **Power surge (capped boost):** Generators visibly rev up (flywheel spin speed and glow follow how close the plot boost is to the cap). When the power meter first hits the cap (`+100%`) in a session, a one-off surge effect sweeps the floor and every Drill and machine's glow steps up.
 16. **Cargo Tubes:** a Tube Launcher sucks an item up its glass tube with a whoosh; `1 s` later it drops out of a matching Tube Catcher's tube with a soft pop. Nothing is drawn between them.
 17. **Finale (Star Beacon):** completing layer 6's last quest lights the player's personal **Star Beacon** monument on the Top Rim (visible to everyone in the server), plays the biggest effect in the game, awards a large Sparks sum, and offers Recore 2. Each Recore after the finale raises the Star Beacon a tier (taller, brighter, new colour) for the whole server to see, alongside the bigger Core Drill.
 

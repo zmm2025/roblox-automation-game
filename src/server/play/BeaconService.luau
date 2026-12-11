@@ -58,24 +58,24 @@ local function show(plotIndex: number, level: number)
 	Shapes.cylinder(
 		model,
 		ground * CFrame.new(0, 3 + height / 2, 0),
-		2.4 + level * 0.3,
+		5 + level * 0.5,
 		height,
 		{ name = "Column", color = color, material = NEON }
 	)
-	local top = ground * CFrame.new(0, 3 + height + 5, 0)
+	local top = ground * CFrame.new(0, 3 + height + 8, 0)
 	local star = Shapes.block(
 		model,
 		top * CFrame.Angles(math.rad(45), 0, math.rad(45)),
-		Vector3.one * (7 + level),
+		Vector3.one * (12 + level * 2),
 		{ name = "Star", color = Color3.new(1, 1, 1), material = NEON }
 	)
-	Shapes.block(model, top, Vector3.one * (9 + level), {
+	Shapes.block(model, top, Vector3.one * (17 + level * 2), {
 		name = "Halo",
 		color = color,
 		material = NEON,
 		transparency = 0.55,
 	})
-	Shapes.cylinder(model, top * CFrame.new(0, BEAM_HEIGHT / 2, 0), 5 + level, BEAM_HEIGHT, {
+	Shapes.cylinder(model, top * CFrame.new(0, BEAM_HEIGHT / 2, 0), 8 + level, BEAM_HEIGHT, {
 		name = "Beam",
 		color = color,
 		material = NEON,

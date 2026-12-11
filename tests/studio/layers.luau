@@ -71,7 +71,7 @@ local function stand(player: Player, floor: number, x: number, z: number)
 end
 
 local function buildingAt(player: Player, floor: number, x: number, z: number): any
-	for _, building in state(player).layout do
+	for _, building in state(player).buildings do
 		if building.floor == floor and building.x == x and building.z == z then
 			return building
 		end
@@ -247,14 +247,18 @@ local function run()
 	check(playDebug:Invoke("quest", a) == false, "there is nothing after the finale")
 	task.wait(1)
 	check(state(a).data.wallet.sparks == sparksAfter, "and it paid only once")
-	local column = model and model:FindFirstChild("Column") :: BasePart?
-	local height = if column then column.Size.Y else 0
+	-- How high the star stands above the Beacon's base, in whole studs.
+	local function height(): number
+		local now = beacon and beacon:FindFirstChild(`StarBeacon{plotIndex}`)
+		local star = now and now:FindFirstChild("Star") :: BasePart?
+		local base = now and now:FindFirstChild("Base") :: BasePart?
+		return if star and base then math.round(star.Position.Y - base.Position.Y) else 0
+	end
+	local wasHeight = height()
 	client(a, "recore")
 	task.wait(4)
-	model = beacon and beacon:FindFirstChild(`StarBeacon{plotIndex}`)
-	column = model and model:FindFirstChild("Column") :: BasePart?
 	check(state(a).data.progress.beacon == 2, "the next Recore grows the Beacon")
-	check(column ~= nil and column.Size.Y > height, `to {column and column.Size.Y} studs from {height}`)
+	check(height() > wasHeight, `to {height()} studs high from {wasHeight}`)
 end
 
 task.spawn(function()

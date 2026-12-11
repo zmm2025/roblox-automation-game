@@ -22,8 +22,10 @@ local Finale = {}
 local BEACON_WAIT = 4
 local FLY_SECONDS = 1.6
 local STAY_SECONDS = 3.2
--- Where the camera looks from, beside and above the Beacon's star.
-local EYE = Vector3.new(0, 18, 70)
+-- Where the camera looks from: this far towards the middle of the shaft from the Beacon's star, and this far above
+-- it, so that the rocks of the rim stay behind the Beacon.
+local EYE_IN = 70
+local EYE_UP = 30
 -- The bursts of sparks around the star: how many waves, how far apart, and the colours.
 local WAVES = 6
 local WAVE_SECONDS = 0.35
@@ -74,7 +76,9 @@ local function visit(star: BasePart)
 	end
 	local home = camera.CFrame
 	camera.CameraType = Enum.CameraType.Scriptable
-	local eye = star.Position + EYE
+	local inward = Vector3.new(-star.Position.X, 0, -star.Position.Z)
+	inward = if inward.Magnitude > 0 then inward.Unit else Vector3.zAxis
+	local eye = star.Position + inward * EYE_IN + Vector3.yAxis * EYE_UP
 	fly(camera, CFrame.lookAt(eye, star.Position), FLY_SECONDS)
 	burstAround(star.Position, 1.4)
 	task.wait(STAY_SECONDS)

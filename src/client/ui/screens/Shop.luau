@@ -341,7 +341,6 @@ local function Row(id: string, order: number, layout: typeof(REGULAR)): any
 			Label({
 				Text = Strings.shop.buyMax,
 				size = layout.price,
-				fit = true,
 				Size = UDim2.fromScale(1, 1),
 				color = function()
 					return if affordable() then Theme.colors.white else Theme.colors.muted

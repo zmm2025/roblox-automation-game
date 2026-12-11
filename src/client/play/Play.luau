@@ -35,6 +35,8 @@ local function addDebugCommands()
 			shards = Store.shards(),
 			lifetime = Store.lifetime(),
 			rebuild = if Store.rebuild() then table.clone(Store.rebuild() :: any) else nil,
+			-- Whether a celebration or a cinematic is on screen.
+			busy = Store.moment() ~= nil or Store.cinematic() ~= nil,
 		}
 	end)
 	SimDebugClient.add("mine", Pickaxe.hold)

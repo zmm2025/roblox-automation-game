@@ -7,9 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Button = require("../components/Button")
 local Content = require(ReplicatedStorage.Shared.content.Content)
-local Icon = require("../components/Icon")
 local Label = require("../components/Label")
-local Motion = require("../Motion")
 local Net = require(ReplicatedStorage.Net)
 local New = require("../New")
 local Panel = require("../components/Panel")
@@ -24,9 +22,9 @@ local Viewport = require("../Viewport")
 -- How long the button stays ready for its second press.
 local ARMED_SECONDS = 4
 
-local REGULAR =
-	{ icon = 110, gain = 64, text = 24, small = 19, column = 300, columnHeight = 150, button = 84, gap = 14 }
-local COMPACT = { icon = 58, gain = 36, text = 16, small = 13, column = 210, columnHeight = 92, button = 56, gap = 6 }
+-- Sized to fit the window's body: 456 design pixels high, or 230 on a phone.
+local REGULAR = { gain = 56, text = 24, small = 19, column = 320, columnHeight = 128, button = 76, gap = 12, pad = 10 }
+local COMPACT = { gain = 30, text = 15, small = 12, column = 236, columnHeight = 62, button = 44, gap = 5, pad = 6 }
 
 local function gain(): number
 	return Recore.gain({ cash = 0, lifetime = Store.lifetime(), shards = Store.shards(), sparks = 0, carry = 0 })
@@ -61,11 +59,11 @@ return function(): any
 			Name = title,
 			LayoutOrder = order,
 			fill = fill,
-			padding = 10,
+			padding = layout.pad,
 			Size = UDim2.fromOffset(layout.column, layout.columnHeight),
 			New("UIListLayout")({
 				HorizontalAlignment = Enum.HorizontalAlignment.Center,
-				Padding = UDim.new(0, 4),
+				Padding = UDim.new(0, 2),
 				SortOrder = Enum.SortOrder.LayoutOrder,
 			}),
 			Label({ Text = title, size = layout.text, LayoutOrder = 1, Size = UDim2.new(1, 0, 0, layout.text + 4) }),
@@ -75,7 +73,7 @@ return function(): any
 				font = "body",
 				TextWrapped = true,
 				LayoutOrder = 2,
-				Size = UDim2.new(1, 0, 1, -layout.text - 10),
+				Size = UDim2.new(1, 0, 1, -layout.text - 6),
 			}),
 		})
 	end
@@ -105,13 +103,6 @@ return function(): any
 			VerticalAlignment = Enum.VerticalAlignment.Center,
 			SortOrder = Enum.SortOrder.LayoutOrder,
 			Padding = UDim.new(0, layout.gap),
-		}),
-
-		Icon({
-			name = "recore",
-			size = layout.icon,
-			LayoutOrder = 1,
-			New("UIScale")({ Motion.breathe(ready, 1.08) }),
 		}),
 
 		-- Not yet.

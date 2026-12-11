@@ -47,14 +47,23 @@ function PowerWatch.surge(plotIndex: number, floor: number)
 	Store.toast(Strings.power.surge, "rare", "bolt")
 end
 
+-- Whether a plot has a Generator, so that the meter can say it needs fuel.
+local function hasGenerator(plotIndex: number): boolean
+	local found = false
+	SimClient.world():forEachBuilding(plotIndex, function(building)
+		found = found or building.typeId == "generator"
+	end)
+	return found
+end
+
 local function check()
 	local plotIndex = SimClient.localPlot()
 	if plotIndex == nil or not SimClient.isSubscribed(plotIndex) then
 		return
 	end
 	local boost, most = SimClient.world():power(plotIndex)
-	local unlocked = Store.unlocks().generator == true
-	Store.setPower(if unlocked or boost > 0 then { boost = boost, max = most } else nil)
+	-- Only once there's a Generator: before that, the meter would only be clutter.
+	Store.setPower(if boost > 0 or hasGenerator(plotIndex) then { boost = boost, max = most } else nil)
 	Machines.setPower(if most > 0 then boost / most else 0)
 	local isFull = most > 0 and boost >= most
 	if isFull and not wasFull and not hasSurged then
