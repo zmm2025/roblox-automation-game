@@ -1,0 +1,266 @@
+--!strict
+-- Plays layers 4 to 6 as one player, from the debug shortcuts: a quest with several goals, the Recore and what it
+-- keeps, building a floor again from its blueprint, a boosted recipe, a Sorter's filter, a Generator, the most power,
+-- a pair of tubes, and the finale. Takes a few minutes:
+--
+--   node tools/studio/cli.mjs play start
+--   node tools/studio/cli.mjs exec --dm Server --file tests/studio/layers.luau
+--   node tools/studio/cli.mjs console --grep Layers
+--   node tools/studio/cli.mjs play stop
+--
+-- Not part of the built place. It prints its results to the server's output, because the command may stop waiting
+-- before it's done.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
+
+local Content = require(ReplicatedStorage.Shared.content.Content)
+local Quests = require(ReplicatedStorage.Shared.content.Quests)
+local Settings = require(ReplicatedStorage.Shared.rules.Settings)
+local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
+
+local simDebug = ServerStorage:WaitForChild("SimDebug") :: BindableFunction
+local playDebug = ServerStorage:WaitForChild("PlayDebug") :: BindableFunction
+local failures: { string } = {}
+local passes: { string } = {}
+
+local function check(pass: boolean, description: string)
+	table.insert(if pass then passes else failures, description)
+	print(`[Layers] {if pass then "ok   " else "FAIL "} {description}`)
+end
+
+local function client(player: Player, ...: any): ...any
+	return simDebug:Invoke("client", player, ...)
+end
+
+local function state(player: Player): any
+	return playDebug:Invoke("state", player)
+end
+
+local function shown(player: Player): any
+	return client(player, "store")
+end
+
+local function waitUntil(seconds: number, condition: () -> boolean): boolean
+	local deadline = os.clock() + seconds
+	while not condition() do
+		if os.clock() > deadline then
+			return false
+		end
+		task.wait(0.25)
+	end
+	return true
+end
+
+-- How many of an item the player's factory has sold since the server started.
+local function soldOf(player: Player, item: string): number
+	local plotIndex = state(player).plot
+	for _, plot in simDebug:Invoke("state").plots do
+		if plot.plot == plotIndex then
+			return plot.sold[item] or 0
+		end
+	end
+	return 0
+end
+
+local function stand(player: Player, floor: number, x: number, z: number)
+	local character = player.Character or player.CharacterAdded:Wait()
+	local plotIndex = player:GetAttribute("PlotIndex") :: number
+	character:PivotTo(WorldConfig.cellToWorld(plotIndex, floor, x, z) * CFrame.new(0, 4, 0))
+end
+
+local function buildingAt(player: Player, floor: number, x: number, z: number): any
+	for _, building in state(player).layout do
+		if building.floor == floor and building.x == x and building.z == z then
+			return building
+		end
+	end
+	return nil
+end
+
+-- Builds a test factory for nothing, on an empty plot.
+local function layout(player: Player, name: string)
+	playDebug:Invoke("clear", player)
+	task.wait(1)
+	local left = playDebug:Invoke("place", player, name)
+	task.wait(1)
+	check(left == 0, `the {name} factory was built ({left} left over)`)
+end
+
+local function finishLayer(player: Player)
+	for _ = 1, 40 do
+		if not playDebug:Invoke("quest", player) then
+			return
+		end
+	end
+end
+
+local function run()
+	waitUntil(60, function()
+		return #Players:GetPlayers() >= 1
+	end)
+	task.wait(4)
+	local a = Players:GetPlayers()[1]
+	local plotIndex = a:GetAttribute("PlotIndex") :: number
+
+	-- Layer 4, and a quest with several goals.
+	playDebug:Invoke("layer", a, 4)
+	playDebug:Invoke("quest", a)
+	task.wait(2)
+	local order = shown(a).order
+	local quest = Quests[4][2]
+	check(state(a).floors == 4 and shown(a).deepestFloor == 4, "layer 4 is open")
+	check(
+		order and order.parts == 1 + #(quest.more :: any) and order.part == 1,
+		`the card shows part {order and order.part} of {order and order.parts}`
+	)
+	playDebug:Invoke("quest", a)
+	task.wait(2)
+	order = shown(a).order
+	check(order and order.part == 2, `and part {order and order.part} after its first goal`)
+
+	-- The Recore.
+	finishLayer(a)
+	task.wait(2)
+	check(shown(a).recore.ready == true, "the Recore is offered once layer 4 is done")
+	playDebug:Invoke("cash", a, 5000)
+	playDebug:Invoke("place", a, "line")
+	task.wait(2)
+	local before = state(a).data
+	local sparks = before.wallet.sparks
+	client(a, "recore")
+	check(
+		waitUntil(10, function()
+			return state(a).data.progress.recores == 1
+		end),
+		"the Recore button did a Recore"
+	)
+	task.wait(2)
+	local after = state(a).data
+	check(after.progress.deepest == 1 and state(a).floors == 1, "it went back to layer 1, with the other floors shut")
+	check(after.wallet.cash == Content.tuning.startingCash, `cash went back to ${after.wallet.cash}`)
+	check(after.wallet.sparks == sparks, "Sparks were kept")
+	check(
+		after.wallet.shards > 0 and shown(a).shards == after.wallet.shards,
+		`it paid {after.wallet.shards} Core Shards`
+	)
+	check(#state(a).layout == 0, "the plot is empty")
+	check(#after.blueprints > 0 and #after.blueprints[1] > 0, "floor 1 was saved as a blueprint")
+	check(shown(a).recore.count == 1, "the HUD knows")
+	check(after.progress.tracks.pickaxe_power ~= nil, "unlocks were kept")
+	local smaller = math.ceil((Quests[1][1].goal :: any).count * Content.tuning.recore.questPermille / 1000)
+	check(
+		shown(a).order.goal == smaller,
+		`the first quest asks for {shown(a).order.goal}, not {Quests[1][1].goal.count}`
+	)
+
+	-- The blueprint.
+	stand(a, 1, 12, 12)
+	playDebug:Invoke("cash", a, 100_000)
+	task.wait(2)
+	local rebuild = shown(a).rebuild
+	check(rebuild == nil, "no rebuild is offered outside build mode")
+	client(a, "rebuild", 1)
+	check(
+		waitUntil(5, function()
+			return buildingAt(a, 1, 11, 17) ~= nil
+		end),
+		"Rebuild Floor put the drill back"
+	)
+	check(#state(a).layout == #after.blueprints[1], `and all {#after.blueprints[1]} parts`)
+
+	-- Layer 5, and a boosted recipe.
+	playDebug:Invoke("layer", a, 5)
+	task.wait(1)
+	check(state(a).floors == 5, "layer 5 opens after a Recore")
+	while state(a).data.progress.layers[5].quest < 3 do
+		playDebug:Invoke("quest", a)
+	end
+	task.wait(2)
+	check(shown(a).recipes.boost_volt_coil == true, "the HUD knows Double Volt Coils is unlocked")
+	stand(a, 5, 6, 20)
+	layout(a, "boost")
+	local coils = soldOf(a, "volt_coil")
+	check(
+		waitUntil(60, function()
+			return soldOf(a, "volt_coil") > coils
+		end),
+		"the Assembler makes Volt Coils with the boosted recipe"
+	)
+
+	-- A Sorter's filter, and a Generator.
+	layout(a, "sorter")
+	task.wait(30)
+	local power = shown(a).power
+	check(power ~= nil and power.boost == 0, "a Generator fed only Voltite stays cold")
+	local sorter = buildingAt(a, 5, 12, 18)
+	local bolt = Settings.filterConfig("bolt_crystal")
+	local _, reason = client(a, "request", { { kind = "Configure", id = sorter and sorter.id or 0, config = bolt } })
+	check(reason == "Ok", `setting the Sorter to Bolt Crystals: {reason}`)
+	local _, bad = client(a, "request", { { kind = "Configure", id = sorter and sorter.id or 0, config = 9999 } })
+	check(bad == "BadConfig", `a filter that isn't an item is refused: {bad}`)
+	check(
+		waitUntil(60, function()
+			local now = shown(a).power
+			return now ~= nil and now.boost > 0
+		end),
+		"once it sends Bolt Crystals ahead, the Generator burns them and adds speed"
+	)
+
+	-- The most power.
+	layout(a, "power")
+	check(
+		waitUntil(90, function()
+			local now = shown(a).power
+			return now ~= nil and now.boost >= now.max
+		end),
+		"seven Generators reach the most power"
+	)
+	task.wait(1)
+	check(shown(a).surges == 1, `the surge played once ({shown(a).surges})`)
+
+	-- Layer 6, and tubes.
+	finishLayer(a)
+	playDebug:Invoke("layer", a, 6)
+	task.wait(1)
+	check(state(a).floors == 6, "layer 6 opens")
+	stand(a, 6, 6, 20)
+	layout(a, "tubes")
+	local ore = soldOf(a, "voltite_ore")
+	check(
+		waitUntil(60, function()
+			return soldOf(a, "voltite_ore") >= ore + 5
+		end),
+		"Voltite from floor 5 reaches floor 6's Core up the tubes"
+	)
+
+	-- The finale.
+	finishLayer(a)
+	task.wait(3)
+	local beacon = workspace:FindFirstChild("StarBeacons")
+	local model = beacon and beacon:FindFirstChild(`StarBeacon{plotIndex}`)
+	check(state(a).data.progress.beacon == 1, "the finale lit the Star Beacon")
+	check(model ~= nil, "it stands on the Top Rim for everyone")
+	check(shown(a).recore.beacon == 1, "the HUD knows")
+	local sparksAfter = state(a).data.wallet.sparks
+	check(playDebug:Invoke("quest", a) == false, "there is nothing after the finale")
+	task.wait(1)
+	check(state(a).data.wallet.sparks == sparksAfter, "and it paid only once")
+	local column = model and model:FindFirstChild("Column") :: BasePart?
+	local height = if column then column.Size.Y else 0
+	client(a, "recore")
+	task.wait(4)
+	model = beacon and beacon:FindFirstChild(`StarBeacon{plotIndex}`)
+	column = model and model:FindFirstChild("Column") :: BasePart?
+	check(state(a).data.progress.beacon == 2, "the next Recore grows the Beacon")
+	check(column ~= nil and column.Size.Y > height, `to {column and column.Size.Y} studs from {height}`)
+end
+
+task.spawn(function()
+	xpcall(run, function(message)
+		check(false, debug.traceback(tostring(message)))
+	end)
+	print(`[Layers] {#passes} passed, {#failures} failed`)
+end)
+return "Running. The results go to the server's output."

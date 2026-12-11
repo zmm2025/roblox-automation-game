@@ -7,6 +7,7 @@ local Recore = require("../../../src/shared/rules/Recore")
 local Settings = require("../../../src/shared/rules/Settings")
 local harness = require("../../harness")
 local place = require("../../place")
+local simkit = require("../../simkit")
 
 local describe, it, expect = harness.describe, harness.it, harness.expect
 
@@ -279,5 +280,68 @@ describe("buying", function()
 		expect(last.count).toBe(3)
 		expect(data.upgrades.pickaxe_power).toBe(4)
 		expect(data.wallet.cash).toBe(0)
+	end)
+end)
+
+describe("the factories for testing layers 4 to 6", function()
+	local DebugLayouts = place.load("src/server/sim/DebugLayouts")
+
+	local function worldOf(name: string): any
+		return simkit.world(Content :: any, DebugLayouts[name])
+	end
+
+	-- Runs a world, and counts what it sells.
+	local function run(world: any, ticks: number): { [string]: number }
+		local sold = {}
+		for _ = 1, ticks do
+			world:step()
+			for item, variants in world:drainStats(1).soldCount do
+				for _, amount in variants do
+					sold[item] = (sold[item] or 0) + amount
+				end
+			end
+		end
+		return sold
+	end
+
+	it("reach the most power and stay there", function()
+		local world = worldOf("power")
+		run(world, 500)
+		local boost, most = world:power(1)
+		expect(boost).toBe(most)
+		run(world, 500)
+		expect((world:power(1))).toBe(most)
+	end)
+
+	it("sort Bolt Crystals into a Generator only once the filter says so", function()
+		local world = worldOf("sorter")
+		local sold = run(world, 400)
+		expect((world:power(1))).toBe(0)
+		expect((sold.bolt_crystal or 0) > 0).toBe(true)
+		local sorter = world:buildingAt(1, 5, 12, 18)
+		world:apply(1, { kind = "Configure", id = sorter.id, config = Settings.filterConfig("bolt_crystal") })
+		run(world, 300)
+		expect((world:power(1)) > 0).toBe(true)
+	end)
+
+	it("send items up tubes to the floor above, each colour to its own", function()
+		local world = worldOf("tubes")
+		local sold = run(world, 400)
+		-- Floor 5 has no way to its Core but the tubes.
+		expect((sold.voltite_ore or 0) >= 10).toBe(true)
+		local channels = {}
+		for _, building in DebugLayouts.tubes do
+			if building.typeId == "tube_out" then
+				channels[building.config] = true
+			end
+		end
+		expect(channels[3] and channels[6]).toBe(true)
+	end)
+
+	it("make Volt Coils only once the boosted recipe is unlocked", function()
+		local world = worldOf("boost")
+		expect(run(world, 300).volt_coil).toBe(nil)
+		world:apply(1, { kind = "UnlockRecipe", recipeId = "boost_volt_coil" })
+		expect((run(world, 400).volt_coil or 0) > 0).toBe(true)
 	end)
 end)

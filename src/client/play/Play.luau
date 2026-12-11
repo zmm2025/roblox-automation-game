@@ -38,8 +38,14 @@ local function addDebugCommands()
 		}
 	end)
 	SimDebugClient.add("mine", Pickaxe.hold)
-	SimDebugClient.add("upgrade", function(id: string)
-		Net.BuyUpgrade.fire({ id = id, max = false })
+	SimDebugClient.add("upgrade", function(id: string, max: boolean?)
+		Net.BuyUpgrade.fire({ id = id, max = max == true })
+	end)
+	SimDebugClient.add("recore", function()
+		Net.Recore.fire()
+	end)
+	SimDebugClient.add("rebuild", function(floor: number)
+		Net.RebuildFloor.fire({ floor = floor })
 	end)
 end
 

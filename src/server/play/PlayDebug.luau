@@ -12,8 +12,9 @@
 --   /factory starter  asks for a factory from DebugLayouts, which has to be unlocked and paid for as usual
 --
 -- A Studio test can invoke ServerStorage.PlayDebug with one of these names, a player, and what follows it. It also has
--- "ore", an item and a count, to fill a backpack; "place", buildings, to put a factory on their plot; and "state", for
--- what the server knows about a player.
+-- "ore", an item and a count, to fill a backpack; "place", buildings or the name of a DebugLayouts factory, to put a
+-- factory on their plot for nothing; "clear", to take everything off it; and "state", for what the server knows about a
+-- player.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -26,6 +27,7 @@ local EconomyService = require(script.Parent.EconomyService)
 local MiningService = require(script.Parent.MiningService)
 local PlayerData = require(script.Parent.PlayerData)
 local PlotService = require(script.Parent.Parent.world.PlotService)
+local DebugLayouts = require(script.Parent.Parent.sim.DebugLayouts)
 local ProgressService = require(script.Parent.ProgressService)
 local RecoreService = require(script.Parent.RecoreService)
 local SimDebug = require(script.Parent.Parent.sim.SimDebug)
@@ -81,7 +83,23 @@ local commands: { [string]: (player: Player, ...any) -> any } = {
 		return true
 	end,
 	place = function(player, buildings)
-		return #SimService.place(PlotService.getPlot(player) or 0, buildings)
+		local list = if type(buildings) == "string" then DebugLayouts[buildings] else buildings
+		return #SimService.place(PlotService.getPlot(player) or 0, list)
+	end,
+	clear = function(player)
+		local plotIndex = PlotService.getPlot(player)
+		if plotIndex == nil then
+			return false
+		end
+		local world = SimService.world()
+		local ids = {}
+		world:forEachBuilding(plotIndex, function(building)
+			table.insert(ids, building.id)
+		end)
+		for _, id in ids do
+			SimService.issue(plotIndex, { kind = "Remove", id = id })
+		end
+		return true
 	end,
 	state = function(player)
 		local plotIndex = PlotService.getPlot(player)
