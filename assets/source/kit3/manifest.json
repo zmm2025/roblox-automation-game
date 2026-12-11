@@ -1,0 +1,1790 @@
+{
+  "units": "studs",
+  "front": "-Y",
+  "up": "+Z",
+  "assets": [
+    {
+      "id": "core_column",
+      "files": {
+        "fbx": "export/core_column.fbx",
+        "glb": "export/core_column.glb"
+      },
+      "preview": "renders/core_column.png",
+      "footprint_studs": [
+        16,
+        8
+      ],
+      "bounds_studs": {
+        "min": [
+          -6.76,
+          -3.7243,
+          0
+        ],
+        "max": [
+          6.76,
+          9.9243,
+          34
+        ],
+        "size": [
+          13.52,
+          13.6487,
+          34
+        ]
+      },
+      "objects": {
+        "Body": {
+          "triangles": 500,
+          "role": "static vertex-painted shell",
+          "origin_studs": [
+            0,
+            0,
+            0
+          ]
+        },
+        "Glow": {
+          "triangles": 48,
+          "role": "tintable neon",
+          "origin_studs": [
+            0,
+            0,
+            0
+          ]
+        },
+        "Spin": {
+          "triangles": 148,
+          "role": "rotating assembly",
+          "origin_studs": [
+            0,
+            3.1,
+            11
+          ],
+          "spin_axis_local": [
+            0,
+            0,
+            1
+          ]
+        }
+      },
+      "palette": [
+        "#283653",
+        "#596686",
+        "#B6CBE0",
+        "#E78A19",
+        "#F4F0FF",
+        "#FFC53D",
+        "#FFE7A1",
+        "#FFFFFF"
+      ],
+      "glow_tint": "#3DE0FF",
+      "triangle_budget": 700,
+      "stack_height_studs": 34,
+      "tile_studs": [
+        0,
+        0,
+        34
+      ],
+      "intake_join_z_studs": 14,
+      "floor_pitch_studs": 48
+    },
+    {
+      "id": "core_intake",
+      "files": {
+        "fbx": "export/core_intake.fbx",
+        "glb": "export/core_intake.glb"
+      },
+      "preview": "renders/core_intake.png",
+      "footprint_studs": [
+        16,
+        8
+      ],
+      "bounds_studs": {
+        "min": [
+          -8,
+          -4,
+          0
+        ],
+        "max": [
+          8,
+          4,
+          14
+        ],
+        "size": [
+          16,
+          8,
+          14
+        ]
+      },
+      "objects": {
+        "Body": {
+          "triangles": 1390,
+          "role": "static vertex-painted shell",
+          "origin_studs": [
+            0,
+            0,
+            0
+          ]
+        },
+        "Glow": {
+          "triangles": 176,
+          "role": "tintable neon",
+          "origin_studs": [
+            0,
+            0,
+            0
+          ]
+        }
+      },
+      "palette": [
+        "#283653",
+        "#2B2140",
+        "#3DE0FF",
+        "#596686",
+        "#E78A19",
+        "#F4F0FF",
+        "#FFC53D",
+        "#FFE7A1",
+        "#FFFFFF"
+      ],
+      "glow_tint": "#FF4DF0",
+      "triangle_budget": 3000,
+      "intake_join_z_studs": 14,
+      "intake_rim_height_studs": 14,
+      "front_edge_entry_positions_studs": [
+        [
+          0,
+          -4,
+          0.74
+        ]
+      ],
+      "front_edge_cell_centres_x_studs": [
+        -6,
+        -2,
+        2,
+        6
+      ],
+      "sale_effect_target_studs": [
+        0,
+        -4,
+        3.2
+      ],
+      "throat_width_at_deck_studs": 4.05,
+      "throat_width_above_deck_studs": 4.34
+    },
+    {
+      "id": "core_drill_tip",
+      "files": {
+        "fbx": "export/core_drill_tip.fbx",
+        "glb": "export/core_drill_tip.glb"
+      },
+      "preview": "renders/core_drill_tip.png",
+      "footprint_studs": [
+        16,
+        8
+      ],
+      "bounds_studs": {
+        "min": [
+          -6.12,
+          -3.35,
+          -22.4
+        ],
+        "max": [
+          6.4491,
+          9.77,
+          0
+        ],
+        "size": [
+          12.5691,
+          13.12,
+          22.4
+        ]
+      },
+      "objects": {
+        "Body": {
+          "triangles": 164,
+          "role": "static vertex-painted shell",
+          "origin_studs": [
+            0,
+            0,
+            0
+          ]
+        },
+        "Glow": {
+          "triangles": 92,
+          "role": "tintable neon",
+          "origin_studs": [
+            0,
+            0,
+            0
+          ]
+        },
+        "Spin": {
+          "triangles": 358,
+          "role": "rotating assembly",
+          "origin_studs": [
+            0,
+            3.1,
+            -6.6
+          ],
+          "spin_axis_local": [
+            0,
+            0,
+            1
+          ]
+        }
+      },
+      "palette": [
+        "#283653",
+        "#596686",
+        "#B6CBE0",
+        "#E78A19",
+        "#F4F0FF",
+        "#FFC53D",
+        "#FFE7A1",
+        "#FFFFFF"
+      ],
+      "glow_tint": "#FF742A",
+      "triangle_budget": 700
+    },
+    {
+      "id": "core_crown",
+      "files": {
+        "fbx": "export/core_crown.fbx",
+        "glb": "export/core_crown.glb"
+      },
+      "preview": "renders/core_crown.png",
+      "footprint_studs": [
+        16,
+        8
+      ],
+      "bounds_studs": {
+        "min": [
+          -6.34,
+          -3.39,
+          0
+        ],
+        "max": [
+          6.34,
+          9.44,
+          18.5
+        ],
+        "size": [
+          12.68,
+          12.83,
+          18.5
+        ]
+      },
+      "objects": {
+        "Body": {
+          "triangles": 584,
+          "role": "static vertex-painted shell",
+          "origin_studs": [
+            0,
+            0,
+            0
+          ]
+        },
+        "Glow": {
+          "triangles": 44,
+          "role": "tintable neon",
+          "origin_studs": [
+            0,
+            0,
+            0
+          ]
+        },
+        "Spin": {
+          "triangles": 48,
+          "role": "rotating assembly",
+          "origin_studs": [
+            0,
+            3.1,
+            13.7
+          ],
+          "spin_axis_local": [
+            0,
+            0,
+            1
+          ]
+        }
+      },
+      "palette": [
+        "#283653",
+        "#3DE0FF",
+        "#596686",
+        "#A22981",
+        "#CD3689",
+        "#DB397C",
+        "#E78A19",
+        "#E9469C",
+        "#EB418D",
+        "#F4F0FF",
+        "#F64B9E",
+        "#F6579A",
+        "#FF64B3",
+        "#FF78B8",
+        "#FF8AC5",
+        "#FF94C8",
+        "#FF9FCB",
+        "#FFB3C9",
+        "#FFC53D",
+        "#FFD1CE",
+        "#FFE1D5",
+        "#FFE7A1",
+        "#FFF2DF",
+        "#FFFFFF"
+      ],
+      "glow_tint": "#FF4DF0",
+      "triangle_budget": 800
+    },
+    {
+      "id": "rock_wall_a",
+      "files": {
+        "fbx": "export/rock_wall_a.fbx",
+        "glb": "export/rock_wall_a.glb"
+      },
+      "preview": "renders/rock_wall_a.png",
+      "footprint_studs": [
+        24,
+        4
+      ],
+      "bounds_studs": {
+        "min": [
+          -12,
+          -3.03,
+          0
+        ],
+        "max": [
+          12,
+          0,
+          21
+        ],
+        "size": [
+          24,
+          3.03,
+          21
+        ]
+      },
+      "objects": {
+        "Tint": {
+          "triangles": 172,
+          "role": "layer-tinted greyscale relief",
+          "origin_studs": [
+            0,
+            0,
+            0
+          ]
+        }
+      },
+      "palette": [
+        "#898989",
+        "#8a8a8a",
+        "#8e8e8e",
+        "#919191",
+        "#939393",
+        "#969696",
+        "#979797",
+        "#989898",
+        "#9b9b9b",
+        "#aaaaaa",
+        "#acacac",
+        "#b0b0b0",
+        "#b1b1b1",
+        "#b8b8b8",
+        "#bebebe",
+        "#c0c0c0",
+        "#c3c3c3",
+        "#c4c4c4",
+        "#c6c6c6",
+        "#c8c8c8",
+        "#cdcdcd",
+        "#cecece",
+        "#cfcfcf",
+        "#d0d0d0",
+        "#d2d2d2",
+        "#d7d7d7",
+        "#d8d8d8",
+        "#d9d9d9",
+        "#dadada",
+        "#dbdbdb",
+        "#dedede",
+        "#dfdfdf",
+        "#e0e0e0",
+        "#e2e2e2",
+        "#e3e3e3",
+        "#e5e5e5"
+      ],
+      "glow_tint": null,
+      "triangle_budget": 260,
+      "tile_studs": [
+        24,
+        0,
+        21
+      ]
+    },
+    {
+      "id": "rock_wall_b",
+      "files": {
+        "fbx": "export/rock_wall_b.fbx",
+        "glb": "export/rock_wall_b.glb"
+      },
+      "preview": "renders/rock_wall_b.png",
+      "footprint_studs": [
+        24,
+        4
+      ],
+      "bounds_studs": {
+        "min": [
+          -12,
+          -3.198,
+          0
+        ],
+        "max": [
+          12,
+          0,
+          21
+        ],
+        "size": [
+          24,
+          3.198,
+          21
+        ]
+      },
+      "objects": {
+        "Tint": {
+          "triangles": 208,
+          "role": "layer-tinted greyscale relief",
+          "origin_studs": [
+            0,
+            0,
+            0
+          ]
+        }
+      },
+      "palette": [
+        "#898989",
+        "#8a8a8a",
+        "#8e8e8e",
+        "#919191",
+        "#959595",
+        "#969696",
+        "#979797",
+        "#9b9b9b",
+        "#9e9e9e",
+        "#aaaaaa",
+        "#acacac",
+        "#adadad",
+        "#b0b0b0",
+        "#b1b1b1",
+        "#b9b9b9",
+        "#bdbdbd",
+        "#bebebe",
+        "#bfbfbf",
+        "#c0c0c0",
+        "#c2c2c2",
+        "#c3c3c3",
+        "#c6c6c6",
+        "#c8c8c8",
+        "#cbcbcb",
+        "#cdcdcd",
+        "#cecece",
+        "#cfcfcf",
+        "#d0d0d0",
+        "#d1d1d1",
+        "#d2d2d2",
+        "#d4d4d4",
+        "#d7d7d7",
+        "#d8d8d8",
+        "#d9d9d9",
+        "#dadada",
+        "#dbdbdb",
+        "#dcdcdc",
+        "#dddddd",
+        "#dedede",
+        "#dfdfdf",
+        "#e3e3e3"
+      ],
+      "glow_tint": null,
+      "triangle_budget": 260,
+      "tile_studs": [
+        24,
+        0,
+        21
+      ]
+    },
+    {
+      "id": "rock_pillar",
+      "files": {
+        "fbx": "export/rock_pillar.fbx",
+        "glb": "export/rock_pillar.glb"
+      },
+      "preview": "renders/rock_pillar.png",
+      "footprint_studs": [
+        8,
+        8
+      ],
+      "bounds_studs": {
+        "min": [
+          -3.7655,
+          -3.7493,
+          0
+        ],
+        "max": [
+          3.7436,
+          3.7265,
+          42
+        ],
+        "size": [
+          7.5091,
+          7.4759,
+          42
+        ]
+      },
+      "objects": {
+        "Tint": {
+          "triangles": 212,
+          "role": "layer-tinted greyscale relief",
+          "origin_studs": [
+            0,
+            0,
+            0
+          ]
+        }
+      },
+      "palette": [
+        "#888888",
+        "#909090",
+        "#949494",
+        "#979797",
+        "#989898",
+        "#9a9a9a",
+        "#9b9b9b",
+        "#9d9d9d",
+        "#9e9e9e",
+        "#9f9f9f",
+        "#a0a0a0",
+        "#a2a2a2",
+        "#a3a3a3",
+        "#a4a4a4",
+        "#a5a5a5",
+        "#a6a6a6",
+        "#a7a7a7",
+        "#a9a9a9",
+        "#aaaaaa",
+        "#acacac",
+        "#adadad",
+        "#aeaeae",
+        "#afafaf",
+        "#b0b0b0",
+        "#b1b1b1",
+        "#b2b2b2",
+        "#b3b3b3",
+        "#b4b4b4",
+        "#b5b5b5",
+        "#b6b6b6",
+        "#b7b7b7",
+        "#b8b8b8",
+        "#bdbdbd",
+        "#bebebe",
+        "#bfbfbf",
+        "#c0c0c0",
+        "#c1c1c1",
+        "#c2c2c2",
+        "#c6c6c6",
+        "#c7c7c7",
+        "#c8c8c8",
+        "#cacaca",
+        "#cbcbcb",
+        "#cfcfcf",
+        "#d0d0d0",
+        "#d1d1d1",
+        "#d3d3d3",
+        "#d4d4d4",
+        "#d9d9d9",
+        "#dadada",
+        "#e0e0e0",
+        "#e2e2e2",
+        "#e3e3e3",
+        "#f0f0f0"
+      ],
+      "glow_tint": null,
+      "triangle_budget": 220
+    },
+    {
+      "id": "boulder_a",
+      "files": {
+        "fbx": "export/boulder_a.fbx",
+        "glb": "export/boulder_a.glb"
+      },
+      "preview": "renders/boulder_a.png",
+      "footprint_studs": [
+        4,
+        3
+      ],
+      "bounds_studs": {
+        "min": [
+          -1.3112,
+          -1.0697,
+          0
+        ],
+        "max": [
+          1.6068,
+          1.2958,
+          1.8
+        ],
+        "size": [
+          2.918,
+          2.3654,
+          1.8
+        ]
+      },
+      "objects": {
+        "Tint": {
+          "triangles": 40,
+          "role": "layer-tinted greyscale relief",
+          "origin_studs": [
+            0,
+            0,
+            0
+          ]
+        }
+      },
+      "palette": [
+        "#949494",
+        "#9b9b9b",
+        "#9c9c9c",
+        "#a1a1a1",
+        "#a4a4a4",
+        "#a7a7a7",
+        "#c1c1c1",
+        "#c2c2c2",
+        "#cbcbcb",
+        "#d3d3d3",
+        "#d5d5d5",
+        "#dadada",
+        "#dbdbdb",
+        "#dedede",
+        "#e8e8e8",
+        "#eaeaea",
+        "#ededed",
+        "#f2f2f2"
+      ],
+      "glow_tint": null,
+      "triangle_budget": 60
+    },
+    {
+      "id": "boulder_b",
+      "files": {
+        "fbx": "export/boulder_b.fbx",
+        "glb": "export/boulder_b.glb"
+      },
+      "preview": "renders/boulder_b.png",
+      "footprint_studs": [
+        7,
+        6
+      ],
+      "bounds_studs": {
+        "min": [
+          -3.0249,
+          -2.8726,
+          0
+        ],
+        "max": [
+          2.9427,
+          2.3202,
+          3.18
+        ],
+        "size": [
+          5.9676,
+          5.1928,
+          3.18
+        ]
+      },
+      "objects": {
+        "Tint": {
+          "triangles": 46,
+          "role": "layer-tinted greyscale relief",
+          "origin_studs": [
+            0,
+            0,
+            0
+          ]
+        }
+      },
+      "palette": [
+        "#949494",
+        "#959595",
+        "#9b9b9b",
+        "#9e9e9e",
+        "#a3a3a3",
+        "#a5a5a5",
+        "#a6a6a6",
+        "#b9b9b9",
+        "#bbbbbb",
+        "#bcbcbc",
+        "#c3c3c3",
+        "#c5c5c5",
+        "#c9c9c9",
+        "#cecece",
+        "#dbdbdb",
+        "#e0e0e0",
+        "#e3e3e3",
+        "#e4e4e4",
+        "#e6e6e6",
+        "#ececec",
+        "#f2f2f2",
+        "#f3f3f3"
+      ],
+      "glow_tint": null,
+      "triangle_budget": 90
+    },
+    {
+      "id": "boulder_c",
+      "files": {
+        "fbx": "export/boulder_c.fbx",
+        "glb": "export/boulder_c.glb"
+      },
+      "preview": "renders/boulder_c.png",
+      "footprint_studs": [
+        10,
+        9
+      ],
+      "bounds_studs": {
+        "min": [
+          -4.7871,
+          -3.7691,
+          0
+        ],
+        "max": [
+          4.571,
+          4.4102,
+          4.8
+        ],
+        "size": [
+          9.358,
+          8.1792,
+          4.8
+        ]
+      },
+      "objects": {
+        "Tint": {
+          "triangles": 86,
+          "role": "layer-tinted greyscale relief",
+          "origin_studs": [
+            0,
+            0,
+            0
+          ]
+        }
+      },
+      "palette": [
+        "#939393",
+        "#959595",
+        "#989898",
+        "#9b9b9b",
+        "#9c9c9c",
+        "#9f9f9f",
+        "#a4a4a4",
+        "#a7a7a7",
+        "#a9a9a9",
+        "#aaaaaa",
+        "#b8b8b8",
+        "#bababa",
+        "#bebebe",
+        "#bfbfbf",
+        "#c2c2c2",
+        "#c4c4c4",
+        "#c7c7c7",
+        "#cacaca",
+        "#cdcdcd",
+        "#d5d5d5",
+        "#d6d6d6",
+        "#d8d8d8",
+        "#dadada",
+        "#dcdcdc",
+        "#dedede",
+        "#e0e0e0",
+        "#e2e2e2",
+        "#e4e4e4",
+        "#e5e5e5",
+        "#e9e9e9",
+        "#ececec",
+        "#f0f0f0",
+        "#f1f1f1",
+        "#f2f2f2"
+      ],
+      "glow_tint": null,
+      "triangle_budget": 120
+    },
+    {
+      "id": "stalactites",
+      "files": {
+        "fbx": "export/stalactites.fbx",
+        "glb": "export/stalactites.glb"
+      },
+      "preview": "renders/stalactites.png",
+      "footprint_studs": [
+        10,
+        7
+      ],
+      "bounds_studs": {
+        "min": [
+          -5,
+          -3.2,
+          -9
+        ],
+        "max": [
+          5,
+          3.2,
+          0
+        ],
+        "size": [
+          10,
+          6.4,
+          9
+        ]
+      },
+      "objects": {
+        "Tint": {
+          "triangles": 118,
+          "role": "layer-tinted greyscale relief",
+          "origin_studs": [
+            0,
+            0,
+            0
+          ]
+        }
+      },
+      "palette": [
+        "#949494",
+        "#9b9b9b",
+        "#a0a0a0",
+        "#a4a4a4",
+        "#a6a6a6",
+        "#ababab",
+        "#b1b1b1",
+        "#b6b6b6",
+        "#b9b9b9",
+        "#bebebe",
+        "#c6c6c6",
+        "#d7d7d7",
+        "#e0e0e0",
+        "#e2e2e2"
+      ],
+      "glow_tint": null,
+      "triangle_budget": 160
+    },
+    {
+      "id": "ledge_trim",
+      "files": {
+        "fbx": "export/ledge_trim.fbx",
+        "glb": "export/ledge_trim.glb"
+      },
+      "preview": "renders/ledge_trim.png",
+      "footprint_studs": [
+        4,
+        2
+      ],
+      "bounds_studs": {
+        "min": [
+          -2,
+          -0.75,
+          0
+        ],
+        "max": [
+          2,
+          0.75,
+          1.2
+        ],
+        "size": [
+          4,
+          1.5,
+          1.2
+        ]
+      },
+      "objects": {
+        "Tint": {
+          "triangles": 28,
+          "role": "layer-tinted greyscale relief",
+          "origin_studs": [
+            0,
+            0,
+            0
+          ]
+        },
+        "Glow": {
+          "triangles": 12,
+          "role": "tintable neon",
+          "origin_studs": [
+            0,
+            0,
+            0
+          ]
+        }
+      },
+      "palette": [
+        "#878787",
+        "#989898",
+        "#FFFFFF",
+        "#a6a6a6",
+        "#afafaf",
+        "#b4b4b4",
+        "#d2d2d2",
+        "#d8d8d8",
+        "#f3f3f3"
+      ],
+      "glow_tint": "#FFFFFF",
+      "triangle_budget": 40,
+      "tile_studs": [
+        4,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "sunstone_cluster_s",
+      "files": {
+        "fbx": "export/sunstone_cluster_s.fbx",
+        "glb": "export/sunstone_cluster_s.glb"
+      },
+      "preview": "renders/sunstone_cluster_s.png",
+      "footprint_studs": [
+        5,
+        4
+      ],
+      "bounds_studs": {
+        "min": [
+          -2.2683,
+          -1.5924,
+          0
+        ],
+        "max": [
+          1.82,
+          1.3835,
+          4
+        ],
+        "size": [
+          4.0884,
+          2.9759,
+          4
+        ]
+      },
+      "objects": {
+        "Body": {
+          "triangles": 34,
+          "role": "static vertex-painted shell",
+          "origin_studs": [
+            0,
+            0,
+            0
+          ]
+        },
+        "Glow": {
+          "triangles": 82,
+          "role": "tintable neon",
+          "origin_studs": [
+            0,
+            0,
+            0
+          ]
+        }
+      },
+      "palette": [
+        "#512D87",
+        "#6A3FB0",
+        "#7548B1",
+        "#8156C2",
+        "#9355D8",
+        "#986DE0",
+        "#A780E3",
+        "#DA7610",
+        "#FF8C00",
+        "#FFAF20",
+        "#FFC532",
+        "#FFC649",
+        "#FFD64E",
+        "#FFE269",
+        "#FFE47B",
+        "#FFE778",
+        "#FFF09D",
+        "#FFF0A3",
+        "#FFF2B7",
+        "#FFF8D5"
+      ],
+      "glow_tint": "#FFFFFF",
+      "triangle_budget": 120
+    },
+    {
+      "id": "sunstone_cluster_m",
+      "files": {
+        "fbx": "export/sunstone_cluster_m.fbx",
+        "glb": "export/sunstone_cluster_m.glb"
+      },
+      "preview": "renders/sunstone_cluster_m.png",
+      "footprint_studs": [
+        9,
+        8
+      ],
+      "bounds_studs": {
+        "min": [
+          -4.4094,
+          -2.9874,
+          0
+        ],
+        "max": [
+          4.0989,
+          3.575,
+          8
+        ],
+        "size": [
+          8.5083,
+          6.5624,
+          8
+        ]
+      },
+      "objects": {
+        "Body": {
+          "triangles": 40,
+          "role": "static vertex-painted shell",
+          "origin_studs": [
+            0,
+            0,
+            0
+          ]
+        },
+        "Glow": {
+          "triangles": 139,
+          "role": "tintable neon",
+          "origin_studs": [
+            0,
+            0,
+            0
+          ]
+        }
+      },
+      "palette": [
+        "#512D87",
+        "#6A3FB0",
+        "#7548B1",
+        "#8156C2",
+        "#9355D8",
+        "#986DE0",
+        "#A780E3",
+        "#DA7610",
+        "#FF8C00",
+        "#FFAF20",
+        "#FFC532",
+        "#FFC649",
+        "#FFD64E",
+        "#FFE269",
+        "#FFE47B",
+        "#FFE778",
+        "#FFF09D",
+        "#FFF0A3",
+        "#FFF2B7",
+        "#FFF8D5"
+      ],
+      "glow_tint": "#FFFFFF",
+      "triangle_budget": 200
+    },
+    {
+      "id": "sunstone_cluster_l",
+      "files": {
+        "fbx": "export/sunstone_cluster_l.fbx",
+        "glb": "export/sunstone_cluster_l.glb"
+      },
+      "preview": "renders/sunstone_cluster_l.png",
+      "footprint_studs": [
+        18,
+        14
+      ],
+      "bounds_studs": {
+        "min": [
+          -8.8187,
+          -6.4971,
+          0
+        ],
+        "max": [
+          8.1978,
+          6.5921,
+          16
+        ],
+        "size": [
+          17.0165,
+          13.0893,
+          16
+        ]
+      },
+      "objects": {
+        "Body": {
+          "triangles": 46,
+          "role": "static vertex-painted shell",
+          "origin_studs": [
+            0,
+            0,
+            0
+          ]
+        },
+        "Glow": {
+          "triangles": 238,
+          "role": "tintable neon",
+          "origin_studs": [
+            0,
+            0,
+            0
+          ]
+        }
+      },
+      "palette": [
+        "#512D87",
+        "#6A3FB0",
+        "#7548B1",
+        "#8156C2",
+        "#9355D8",
+        "#986DE0",
+        "#A780E3",
+        "#DA7610",
+        "#FF8C00",
+        "#FFAF20",
+        "#FFC532",
+        "#FFC649",
+        "#FFD64E",
+        "#FFE269",
+        "#FFE47B",
+        "#FFE778",
+        "#FFF09D",
+        "#FFF0A3",
+        "#FFF2B7",
+        "#FFF8D5"
+      ],
+      "glow_tint": "#FFFFFF",
+      "triangle_budget": 320
+    },
+    {
+      "id": "glowcap_s",
+      "files": {
+        "fbx": "export/glowcap_s.fbx",
+        "glb": "export/glowcap_s.glb"
+      },
+      "preview": "renders/glowcap_s.png",
+      "footprint_studs": [
+        5,
+        4
+      ],
+      "bounds_studs": {
+        "min": [
+          -1.6697,
+          -1.7274,
+          0
+        ],
+        "max": [
+          2.2656,
+          1.8135,
+          4
+        ],
+        "size": [
+          3.9353,
+          3.5409,
+          4
+        ]
+      },
+      "objects": {
+        "Body": {
+          "triangles": 111,
+          "role": "static vertex-painted shell",
+          "origin_studs": [
+            0,
+            0,
+            0
+          ]
+        },
+        "Glow": {
+          "triangles": 28,
+          "role": "tintable neon",
+          "origin_studs": [
+            0,
+            0,
+            0
+          ]
+        }
+      },
+      "palette": [
+        "#66F7B1",
+        "#7DFBC0",
+        "#91FFCD",
+        "#98DBCE",
+        "#A2FFCE",
+        "#ACEDD2",
+        "#B6FFDC",
+        "#C2F9DB",
+        "#C4FFE0",
+        "#D8FFF0",
+        "#E83292",
+        "#EF389A",
+        "#FF58A4",
+        "#FF67A7",
+        "#FFCAD6",
+        "#FFE0CB"
+      ],
+      "glow_tint": "#FFFFFF",
+      "triangle_budget": 140
+    },
+    {
+      "id": "glowcap_m",
+      "files": {
+        "fbx": "export/glowcap_m.fbx",
+        "glb": "export/glowcap_m.glb"
+      },
+      "preview": "renders/glowcap_m.png",
+      "footprint_studs": [
+        11,
+        9
+      ],
+      "bounds_studs": {
+        "min": [
+          -3.8614,
+          -3.9072,
+          0
+        ],
+        "max": [
+          5.0976,
+          4.099,
+          9
+        ],
+        "size": [
+          8.959,
+          8.0062,
+          9
+        ]
+      },
+      "objects": {
+        "Body": {
+          "triangles": 162,
+          "role": "static vertex-painted shell",
+          "origin_studs": [
+            0,
+            0,
+            0
+          ]
+        },
+        "Glow": {
+          "triangles": 40,
+          "role": "tintable neon",
+          "origin_studs": [
+            0,
+            0,
+            0
+          ]
+        }
+      },
+      "palette": [
+        "#66F7B1",
+        "#7DFBC0",
+        "#91FFCD",
+        "#98DBCE",
+        "#A2FFCE",
+        "#ACEDD2",
+        "#B6FFDC",
+        "#C2F9DB",
+        "#C4FFE0",
+        "#D8FFF0",
+        "#E83292",
+        "#EF389A",
+        "#FF58A4",
+        "#FF67A7",
+        "#FFCAD6",
+        "#FFE0CB"
+      ],
+      "glow_tint": "#FFFFFF",
+      "triangle_budget": 220
+    },
+    {
+      "id": "glowcap_l",
+      "files": {
+        "fbx": "export/glowcap_l.fbx",
+        "glb": "export/glowcap_l.glb"
+      },
+      "preview": "renders/glowcap_l.png",
+      "footprint_studs": [
+        21,
+        17
+      ],
+      "bounds_studs": {
+        "min": [
+          -7.8984,
+          -7.8144,
+          0
+        ],
+        "max": [
+          10.1951,
+          8.198,
+          18
+        ],
+        "size": [
+          18.0935,
+          16.0124,
+          18
+        ]
+      },
+      "objects": {
+        "Body": {
+          "triangles": 266,
+          "role": "static vertex-painted shell",
+          "origin_studs": [
+            0,
+            0,
+            0
+          ]
+        },
+        "Glow": {
+          "triangles": 68,
+          "role": "tintable neon",
+          "origin_studs": [
+            0,
+            0,
+            0
+          ]
+        }
+      },
+      "palette": [
+        "#66F7B1",
+        "#6FF7B8",
+        "#7DFBC0",
+        "#91FFCD",
+        "#98DBCE",
+        "#9FFFCC",
+        "#A2FFCE",
+        "#ACEDD2",
+        "#B3F3D8",
+        "#B6FFDC",
+        "#C2F9DB",
+        "#C4FFE0",
+        "#D8FFF0",
+        "#E83292",
+        "#EC388E",
+        "#EF389A",
+        "#FF4D9C",
+        "#FF529E",
+        "#FF58A4",
+        "#FF67A7",
+        "#FF69AE",
+        "#FF99BE",
+        "#FFCAD6",
+        "#FFCDD2",
+        "#FFE0CB"
+      ],
+      "glow_tint": "#FFFFFF",
+      "triangle_budget": 340
+    },
+    {
+      "id": "glowcap_shelf",
+      "files": {
+        "fbx": "export/glowcap_shelf.fbx",
+        "glb": "export/glowcap_shelf.glb"
+      },
+      "preview": "renders/glowcap_shelf.png",
+      "footprint_studs": [
+        8,
+        4
+      ],
+      "bounds_studs": {
+        "min": [
+          -4,
+          -3.3188,
+          -0.36
+        ],
+        "max": [
+          4,
+          0,
+          1.646
+        ],
+        "size": [
+          8,
+          3.3188,
+          2.006
+        ]
+      },
+      "objects": {
+        "Glow": {
+          "triangles": 28,
+          "role": "tintable neon",
+          "origin_studs": [
+            0,
+            0,
+            0
+          ]
+        },
+        "Body": {
+          "triangles": 108,
+          "role": "static vertex-painted shell",
+          "origin_studs": [
+            0,
+            0,
+            0
+          ]
+        }
+      },
+      "palette": [
+        "#60F8B0",
+        "#8FFFCE",
+        "#9AFFD8",
+        "#C0FFE4",
+        "#E3368F",
+        "#ED3594",
+        "#F1499A",
+        "#FF3AA0",
+        "#FF6FA9",
+        "#FF86AA",
+        "#FF89B0",
+        "#FF9CB7",
+        "#FFA1BA",
+        "#FFAEBD",
+        "#FFE0CD"
+      ],
+      "glow_tint": "#FFFFFF",
+      "triangle_budget": 140
+    },
+    {
+      "id": "prism_spire_s",
+      "files": {
+        "fbx": "export/prism_spire_s.fbx",
+        "glb": "export/prism_spire_s.glb"
+      },
+      "preview": "renders/prism_spire_s.png",
+      "footprint_studs": [
+        4,
+        3
+      ],
+      "bounds_studs": {
+        "min": [
+          -1.5526,
+          -0.9963,
+          0
+        ],
+        "max": [
+          1.4528,
+          1.0828,
+          5
+        ],
+        "size": [
+          3.0054,
+          2.0792,
+          5
+        ]
+      },
+      "objects": {
+        "Body": {
+          "triangles": 34,
+          "role": "static vertex-painted shell",
+          "origin_studs": [
+            0,
+            0,
+            0
+          ]
+        },
+        "Glow": {
+          "triangles": 66,
+          "role": "tintable neon",
+          "origin_studs": [
+            0,
+            0,
+            0
+          ]
+        }
+      },
+      "palette": [
+        "#1685E1",
+        "#1F9CFF",
+        "#313CA2",
+        "#354CC0",
+        "#3F5CE0",
+        "#42E8FF",
+        "#4354BA",
+        "#536DD8",
+        "#5C80FF",
+        "#819AFF",
+        "#8AF9FF",
+        "#C039BC",
+        "#FF2F86",
+        "#FF77D5",
+        "#FFB2F0"
+      ],
+      "glow_tint": "#FFFFFF",
+      "triangle_budget": 120
+    },
+    {
+      "id": "prism_spire_m",
+      "files": {
+        "fbx": "export/prism_spire_m.fbx",
+        "glb": "export/prism_spire_m.glb"
+      },
+      "preview": "renders/prism_spire_m.png",
+      "footprint_studs": [
+        7,
+        6
+      ],
+      "bounds_studs": {
+        "min": [
+          -3.1052,
+          -2.046,
+          0
+        ],
+        "max": [
+          2.9055,
+          2.5589,
+          10
+        ],
+        "size": [
+          6.0107,
+          4.6049,
+          10
+        ]
+      },
+      "objects": {
+        "Body": {
+          "triangles": 40,
+          "role": "static vertex-painted shell",
+          "origin_studs": [
+            0,
+            0,
+            0
+          ]
+        },
+        "Glow": {
+          "triangles": 110,
+          "role": "tintable neon",
+          "origin_studs": [
+            0,
+            0,
+            0
+          ]
+        }
+      },
+      "palette": [
+        "#1685E1",
+        "#1F9CFF",
+        "#313CA2",
+        "#354CC0",
+        "#3F5CE0",
+        "#42E8FF",
+        "#4354BA",
+        "#536DD8",
+        "#5C80FF",
+        "#819AFF",
+        "#8AF9FF",
+        "#C039BC",
+        "#FF2F86",
+        "#FF77D5",
+        "#FFB2F0"
+      ],
+      "glow_tint": "#FFFFFF",
+      "triangle_budget": 200
+    },
+    {
+      "id": "prism_spire_l",
+      "files": {
+        "fbx": "export/prism_spire_l.fbx",
+        "glb": "export/prism_spire_l.glb"
+      },
+      "preview": "renders/prism_spire_l.png",
+      "footprint_studs": [
+        16,
+        11
+      ],
+      "bounds_studs": {
+        "min": [
+          -7.0036,
+          -4.092,
+          0
+        ],
+        "max": [
+          7.6127,
+          5.1179,
+          20
+        ],
+        "size": [
+          14.6163,
+          9.2099,
+          20
+        ]
+      },
+      "objects": {
+        "Body": {
+          "triangles": 46,
+          "role": "static vertex-painted shell",
+          "origin_studs": [
+            0,
+            0,
+            0
+          ]
+        },
+        "Glow": {
+          "triangles": 154,
+          "role": "tintable neon",
+          "origin_studs": [
+            0,
+            0,
+            0
+          ]
+        }
+      },
+      "palette": [
+        "#1685E1",
+        "#1F9CFF",
+        "#313CA2",
+        "#354CC0",
+        "#3F5CE0",
+        "#42E8FF",
+        "#4354BA",
+        "#536DD8",
+        "#5C80FF",
+        "#819AFF",
+        "#8AF9FF",
+        "#C039BC",
+        "#FF2F86",
+        "#FF77D5",
+        "#FFB2F0"
+      ],
+      "glow_tint": "#FFFFFF",
+      "triangle_budget": 320
+    },
+    {
+      "id": "prism_arch",
+      "files": {
+        "fbx": "export/prism_arch.fbx",
+        "glb": "export/prism_arch.glb"
+      },
+      "preview": "renders/prism_arch.png",
+      "footprint_studs": [
+        16,
+        4
+      ],
+      "bounds_studs": {
+        "min": [
+          -7.9482,
+          -1.8315,
+          0
+        ],
+        "max": [
+          7.7608,
+          1.93,
+          16.92
+        ],
+        "size": [
+          15.709,
+          3.7615,
+          16.92
+        ]
+      },
+      "objects": {
+        "Body": {
+          "triangles": 80,
+          "role": "static vertex-painted shell",
+          "origin_studs": [
+            0,
+            0,
+            0
+          ]
+        },
+        "Glow": {
+          "triangles": 184,
+          "role": "tintable neon",
+          "origin_studs": [
+            0,
+            0,
+            0
+          ]
+        }
+      },
+      "palette": [
+        "#1685E1",
+        "#1F9CFF",
+        "#313CA2",
+        "#354CC0",
+        "#3F5CE0",
+        "#42E8FF",
+        "#4354BA",
+        "#536DD8",
+        "#5C80FF",
+        "#819AFF",
+        "#8AF9FF",
+        "#A09AFF",
+        "#B85EFF",
+        "#C039BC",
+        "#CA8CFF",
+        "#CABFFF",
+        "#E0AEFF",
+        "#FF2F86",
+        "#FF77D5",
+        "#FF9DE5",
+        "#FFB2F0",
+        "#FFE6FF"
+      ],
+      "glow_tint": "#FFFFFF",
+      "triangle_budget": 300
+    },
+    {
+      "id": "shaft_lantern",
+      "files": {
+        "fbx": "export/shaft_lantern.fbx",
+        "glb": "export/shaft_lantern.glb"
+      },
+      "preview": "renders/shaft_lantern.png",
+      "footprint_studs": [
+        3,
+        4
+      ],
+      "bounds_studs": {
+        "min": [
+          -1.1364,
+          -3.5395,
+          -3.76
+        ],
+        "max": [
+          1.1364,
+          0,
+          1.26
+        ],
+        "size": [
+          2.2727,
+          3.5395,
+          5.02
+        ]
+      },
+      "objects": {
+        "Body": {
+          "triangles": 130,
+          "role": "static vertex-painted shell",
+          "origin_studs": [
+            0,
+            0,
+            0
+          ]
+        },
+        "Glow": {
+          "triangles": 36,
+          "role": "tintable neon",
+          "origin_studs": [
+            0,
+            0,
+            0
+          ]
+        }
+      },
+      "palette": [
+        "#2B2140",
+        "#F4F0FF",
+        "#FF9E21",
+        "#FFC53D",
+        "#FFC63C",
+        "#FFCE4F",
+        "#FFD65B",
+        "#FFE47C",
+        "#FFE485",
+        "#FFF09E",
+        "#FFF4B3"
+      ],
+      "glow_tint": "#FFFFFF",
+      "triangle_budget": 180
+    }
+  ]
+}

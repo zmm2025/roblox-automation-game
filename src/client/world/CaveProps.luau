@@ -1,0 +1,115 @@
+--!strict
+-- Dresses the caves in view with what src/shared/Scenery lists: the layer the camera is in and the ones either side of it,
+-- with the small things only on the floor the camera is on. Only for show, so each client has its own.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Kit = require(ReplicatedStorage.Shared.Kit)
+local Scenery = require(ReplicatedStorage.Shared.Scenery)
+local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
+
+local CaveProps = {}
+
+local CHECK_SECONDS = 0.25
+-- How many layers up and down are dressed.
+local LAYERS = 1
+local LANTERN_LIGHT = Color3.fromHex("#ffd071")
+-- The small things show on floors whose open edge is within this many studs of the camera, not counting height.
+local PLOT_REACH = 130
+
+-- What is on show, by plot or corner, and layer.
+type Shown = { folder: Folder, near: boolean }
+
+local function draw(parent: Instance, origin: CFrame, layer: number, pieces: { Scenery.Piece }, near: boolean)
+	for _, piece in pieces do
+		if near or not piece.near then
+			local parts = Kit.place(
+				parent,
+				piece.model,
+				origin * CFrame.new(piece.x, piece.y, piece.z) * CFrame.Angles(0, piece.yaw, 0),
+				{
+					scale = Vector3.new(piece.scaleX, piece.scaleY, piece.scaleZ),
+					tint = Kit.rock(layer, piece.shade),
+				}
+			)
+			local lit = parts.Glow
+			if lit and piece.light then
+				local light = Instance.new("PointLight")
+				light.Color = if piece.light == "lantern" then LANTERN_LIGHT else Kit.colors(layer).glow
+				light.Range = piece.range or 30
+				light.Brightness = 0.9
+				light.Parent = lit
+			end
+		end
+	end
+end
+
+-- The corner of the shaft before a plot, at a layer's floor, looking at the shaft's axis.
+local function cornerFrame(index: number, layer: number): CFrame
+	local angle = (index - 0.5) * 2 * math.pi / WorldConfig.PLOT_COUNT
+	local distance = WorldConfig.CORNER_APOTHEM
+	local position = Vector3.new(math.sin(angle) * distance, WorldConfig.floorY(layer), math.cos(angle) * distance)
+	return CFrame.new(position) * CFrame.Angles(0, angle, 0)
+end
+
+function CaveProps.start()
+	local root = Instance.new("Folder")
+	root.Name = "CaveProps"
+	root.Parent = workspace
+	local plots = workspace:WaitForChild("World"):WaitForChild("Plots")
+
+	local shown: { [string]: Shown } = {}
+	-- Shows or hides one, or leaves it as it is.
+	local function set(key: string, wanted: boolean, near: boolean, build: (folder: Folder) -> ())
+		local now: Shown? = shown[key]
+		if now and (not wanted or now.near ~= near) then
+			now.folder:Destroy()
+			shown[key] = nil
+			now = nil
+		end
+		if wanted and not now then
+			local folder = Instance.new("Folder")
+			folder.Name = key
+			build(folder)
+			folder.Parent = root
+			shown[key] = { folder = folder, near = near }
+		end
+	end
+
+	local function refresh(eye: Vector3)
+		local layer = WorldConfig.layerOfY(eye.Y)
+		for index = 1, WorldConfig.PLOT_COUNT do
+			local plot = plots:FindFirstChild(`Plot{index}`)
+			local unlocked: any = plot and plot:GetAttribute("UnlockedFloors")
+			local open = if type(unlocked) == "number" then unlocked else 0
+			-- From the middle of the open edge.
+			local middle = WorldConfig.plotCFrame(index)
+				* Vector3.new(WorldConfig.FLOOR_SIZE / 2, 0, WorldConfig.FLOOR_SIZE)
+			local away = Vector3.new(eye.X - middle.X, 0, eye.Z - middle.Z).Magnitude
+			for floor = 1, WorldConfig.LAYER_COUNT do
+				local isNear = math.abs(floor - layer) <= LAYERS
+				local isHere = floor == layer and away < PLOT_REACH
+				set(`Plot{index}Floor{floor}`, isNear and floor <= open, isHere, function(folder)
+					local origin = WorldConfig.floorOrigin(index, floor)
+					draw(folder, origin, floor, Scenery.props(index, floor), isHere)
+				end)
+				set(`Corner{index}Layer{floor}`, isNear, false, function(folder)
+					draw(folder, cornerFrame(index, floor), floor, Scenery.corner(floor, index), false)
+				end)
+			end
+		end
+	end
+
+	local elapsed = CHECK_SECONDS
+	RunService.Heartbeat:Connect(function(dt)
+		elapsed += dt
+		local camera = workspace.CurrentCamera
+		if elapsed >= CHECK_SECONDS and camera then
+			elapsed = 0
+			refresh(camera.CFrame.Position)
+		end
+	end)
+end
+
+return CaveProps

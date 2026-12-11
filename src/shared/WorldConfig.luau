@@ -32,6 +32,8 @@ WorldConfig.POOL_Y = -304
 -- From the shaft's axis to the plots' open edge, and to the inner edge of the public ledges.
 WorldConfig.SHAFT_APOTHEM = 116
 WorldConfig.LEDGE_APOTHEM = 102
+-- From the shaft's axis to the faces of the pillars at its corners, between the plots.
+WorldConfig.CORNER_APOTHEM = 130
 
 WorldConfig.CORE = { x0 = 10, x1 = 13, z0 = 22, z1 = 23 } :: CellRect
 WorldConfig.LIFT_PAD = { x0 = 0, x1 = 1, z0 = 22, z1 = 23 } :: CellRect

@@ -38,6 +38,21 @@
 			}
 		]
 	},
+	"boulder_a": {
+		"kit": "kit3",
+		"sha256": "4f58c43c0e93350dc6b5d62329504903c6b6b4b6d793cc9e8214e8d862e5599f",
+		"assetId": "134704259703441"
+	},
+	"boulder_b": {
+		"kit": "kit3",
+		"sha256": "89a56d4ca9c0c9244dc216bc5e864eedbf36f4e1839f749418c520d0fe898bd6",
+		"assetId": "93642678044976"
+	},
+	"boulder_c": {
+		"kit": "kit3",
+		"sha256": "ec23d3c2cd1f94b272b93fd7a7864508f048f657a17748a1627365342d0374f3",
+		"assetId": "131115456025480"
+	},
 	"bridge": {
 		"kit": "kit2",
 		"sha256": "efd892c5c5aaba05a13a2a10066b2a0b342809f3774863b8e95c8fcb444bda5d",
@@ -76,30 +91,25 @@
 			}
 		]
 	},
+	"core_column": {
+		"kit": "kit3",
+		"sha256": "318226379ee8d4377d98457f183ee15787c09681951a7e1aeb0e5e9fa8fd0f3a",
+		"assetId": "80491231726542"
+	},
+	"core_crown": {
+		"kit": "kit3",
+		"sha256": "527c5d05ad5f7fbec95a8440e5b99d7900a1cb08121970b15e025831d5ac8707",
+		"assetId": "100720524285709"
+	},
+	"core_drill_tip": {
+		"kit": "kit3",
+		"sha256": "ae167187878c0794f18fa7105025ba38286d53e360ab512cee826e98ec5b28ff",
+		"assetId": "72762512204945"
+	},
 	"core_intake": {
-		"kit": "kit1",
-		"sha256": "1dbf26e3bc42cf65f66707c2a2c3b05cc67680b3eed235763b50df7c9ece6b2f",
-		"assetId": "128127743542059",
-		"parts": [
-			{
-				"name": "Body",
-				"meshId": "rbxassetid://129249235299210",
-				"size": [16, 8.2, 8],
-				"cframe": [0, 4.1, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1]
-			},
-			{
-				"name": "Glow",
-				"meshId": "rbxassetid://75563180097768",
-				"size": [14.33, 3.5144, 7.215],
-				"cframe": [0, 3.3072, -0.3925, 1, 0, 0, 0, 1, 0, 0, 0, 1]
-			},
-			{
-				"name": "Spin",
-				"meshId": "rbxassetid://91167934713560",
-				"size": [6, 5.8, 6],
-				"cframe": [0, 11.1, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1]
-			}
-		]
+		"kit": "kit3",
+		"sha256": "dee53ecfe8177802e8ab0af8cad77dd4849bb24ab125a6cbfb4952254466bc76",
+		"assetId": "84980719056800"
 	},
 	"cracker": {
 		"kit": "kit2",
@@ -200,6 +210,26 @@
 				"cframe": [-0.45, 6.2125, -0.12, 1, 0, 0, 0, 1, 0, 0, 0, 1]
 			}
 		]
+	},
+	"glowcap_l": {
+		"kit": "kit3",
+		"sha256": "602ff48f2cca0ea9da73d2dd75b3b9aca4e0e8f9f2b7415d78e108675941101a",
+		"assetId": "115549148679089"
+	},
+	"glowcap_m": {
+		"kit": "kit3",
+		"sha256": "70b772181a4748c7d0b54ffac0b2d56dac73b3b00cf7a37c1affc9e25c5ec0cc",
+		"assetId": "96023568081918"
+	},
+	"glowcap_s": {
+		"kit": "kit3",
+		"sha256": "5ebcf1c1e9b7de6916466e28016a7df58d1e21f3f974bcbb798dad88a950cfab",
+		"assetId": "83904879580612"
+	},
+	"glowcap_shelf": {
+		"kit": "kit3",
+		"sha256": "cb70f1989c886e844c96e4c508ea7688ac898bdd16601aafa1f5b8d9a26d1220",
+		"assetId": "73607618675138"
 	},
 	"item_gem_emerald": {
 		"kit": "kit2",
@@ -405,6 +435,11 @@
 			}
 		]
 	},
+	"ledge_trim": {
+		"kit": "kit3",
+		"sha256": "401de180483b6cdf0e83d939344540318d01b478a951ed1d903633d0174fa2ec",
+		"assetId": "85954095605720"
+	},
 	"lift_base": {
 		"kit": "kit2",
 		"sha256": "3a55994d2927e85a5f73f199b0351fe55512a046690e9288020d0ed8472fb949",
@@ -570,6 +605,46 @@
 			}
 		]
 	},
+	"prism_arch": {
+		"kit": "kit3",
+		"sha256": "46063ff22e8a1cde32db8a9d32778290ca034d56f64222fa004454c30de63aa3",
+		"assetId": "127098301526043"
+	},
+	"prism_spire_l": {
+		"kit": "kit3",
+		"sha256": "60c88920674ad233a313c9600cbadf520bb6994934be0c895309a779fc70b39e",
+		"assetId": "87804005664095"
+	},
+	"prism_spire_m": {
+		"kit": "kit3",
+		"sha256": "03b16fafd70569241226fd7771b45f3021e16a26bc3753e872cb8943c530b5b3",
+		"assetId": "103514069759345"
+	},
+	"prism_spire_s": {
+		"kit": "kit3",
+		"sha256": "3a871c05210734ac8cb304a54075fd73d08e8b47f7c85e3088927f5c1ccf8cd4",
+		"assetId": "107765480293702"
+	},
+	"rock_pillar": {
+		"kit": "kit3",
+		"sha256": "dfbfbec46d7fdddd939d300d77dc72160387d05564f352e99c0871c31dde9ec6",
+		"assetId": "115352340903527"
+	},
+	"rock_wall_a": {
+		"kit": "kit3",
+		"sha256": "ea20c3b210b5924e4090400f8410bdff9c14a2d13fa514a992b882d7c128a5fd",
+		"assetId": "89396639172274"
+	},
+	"rock_wall_b": {
+		"kit": "kit3",
+		"sha256": "d3de75861a43d2ffd6492ddd8f844b8c91c9233a957224b3eb0b0e020cbfb33a",
+		"assetId": "108619256171923"
+	},
+	"shaft_lantern": {
+		"kit": "kit3",
+		"sha256": "9b005eea0440d78f27ad62ef5066f9b4e8f133413d91b90f6b68c48c932d16a3",
+		"assetId": "137794321290229"
+	},
 	"splitter": {
 		"kit": "kit2",
 		"sha256": "6a84779791e1a9f7676c6cb72e28ef763dd05aa322c33a35490cd85b2dd3af9c",
@@ -588,5 +663,25 @@
 				"cframe": [0, 0.9945, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1]
 			}
 		]
+	},
+	"stalactites": {
+		"kit": "kit3",
+		"sha256": "bdefb527f4b5a32093be343bd643e8cb12c62863b17d1a09de46528e0100c550",
+		"assetId": "101589172611478"
+	},
+	"sunstone_cluster_l": {
+		"kit": "kit3",
+		"sha256": "d3fe935d1c5c2d267471bb265e66c5aeec6fd043f106fd7ccc8d1130f47910d9",
+		"assetId": "119600833163790"
+	},
+	"sunstone_cluster_m": {
+		"kit": "kit3",
+		"sha256": "1d0932976d8d0ccb54df8853b55815b88894c4ffdfae55116eb20cbffcd167a9",
+		"assetId": "86432082887960"
+	},
+	"sunstone_cluster_s": {
+		"kit": "kit3",
+		"sha256": "faaf19032296a1a2fef540adb1678432e7a5eca661a737c26bbcd41ee7cbe8a7",
+		"assetId": "125200506141230"
 	}
 }

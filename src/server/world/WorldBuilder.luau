@@ -5,8 +5,8 @@
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Dressing = require(script.Parent.Dressing)
 local FloorBuilder = require(script.Parent.FloorBuilder)
+local Kit = require(ReplicatedStorage.Shared.Kit)
 local Shapes = require(script.Parent.Shapes)
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
 
@@ -25,6 +25,12 @@ local POOL_RINGS = {
 }
 local RIM_COLOR = Color3.fromHex("#ffb020")
 
+-- How much bigger the ledges' trim is than modelled, before it's stretched along them.
+local TRIM_SCALE = Vector3.new(1, 2, 1.6)
+-- The size of rock_wall_a and rock_wall_b.
+local TILE = Vector2.new(24, 21)
+local CORNER_WIDTH = 34
+
 -- The side of a hexagon from its apothem.
 local function sideLength(apothem: number): number
 	return apothem * 2 / math.sqrt(3)
@@ -42,7 +48,7 @@ local function corner(index: number, distance: number, y: number): CFrame
 	return around(index - 0.5, distance, y)
 end
 
--- A flat hexagonal ring with a glowing inner edge. Neighbouring sides overlap at the corners, so alternate ones sit a
+-- A flat hexagonal ring with a rocky, glowing inner edge. Neighbouring sides overlap at the corners, so alternate ones sit a
 -- hair lower to stop the overlap flickering.
 local function buildRing(
 	parent: Instance,
@@ -50,6 +56,7 @@ local function buildRing(
 	outer: number,
 	thickness: number,
 	color: Color3,
+	rock: Color3,
 	glow: Color3,
 	shadow: boolean
 )
@@ -62,61 +69,61 @@ local function buildRing(
 			Vector3.new(sideLength(outer), thickness, outer - inner),
 			{ name = "Ledge", color = color, material = SLATE, solid = true, shadow = shadow }
 		)
-		Shapes.block(
-			parent,
-			around(side - 1, inner, y - 0.6),
-			Vector3.new(sideLength(inner) + 0.8, 1.6, 1),
-			{ name = "LedgeGlow", color = glow, material = NEON }
-		)
+		Kit.place(parent, "ledge_trim", around(side - 1, inner, y - 2.3), {
+			name = "Ledge",
+			scale = Vector3.new(sideLength(inner) / 4, 1, 1) * TRIM_SCALE,
+			tint = rock,
+			glow = glow,
+		})
 	end
 end
 
+-- A piece of rock wall, filling a face. The frame is at the bottom of it, and the size's depth is how many times deeper
+-- than modelled it is.
+local function rockWall(parent: Instance, frame: CFrame, size: Vector3, model: string, tint: Color3, solid: boolean?)
+	Kit.place(parent, model, frame, {
+		name = "Rock",
+		scale = Vector3.new(size.X / TILE.X, size.Y / TILE.Y, size.Z),
+		tint = tint,
+		solid = solid,
+	})
+end
+
 local function buildLayer(parent: Instance, layer: number)
-	local colors = Dressing.colors(layer)
+	local colors = Kit.colors(layer)
 	local y = WorldConfig.floorY(layer)
 	local height = WorldConfig.FLOOR_HEIGHT
 
-	buildRing(parent, y - 0.2, WorldConfig.SHAFT_APOTHEM, 2, colors.wall, colors.glow, false)
+	buildRing(parent, y - 0.2, WorldConfig.SHAFT_APOTHEM, 2, colors.wall, Kit.rock(layer, 1), colors.glow, false)
 
 	for index = 1, SIDES do
-		local random = Random.new(1000 + index * 10 + layer)
-		local face = corner(index, 126, y + height / 2 - WorldConfig.SLAB_THICKNESS)
+		local face = corner(index, WorldConfig.CORNER_APOTHEM, y - WorldConfig.SLAB_THICKNESS)
 		Shapes.block(
 			parent,
-			face * CFrame.new(0, 0, 16),
-			Vector3.new(40, height, 32),
+			face * CFrame.new(0, height / 2, 4),
+			Vector3.new(CORNER_WIDTH, height, 8),
 			{ name = "Pillar", color = colors.rock, material = SLATE, solid = true }
 		)
-		for _, side in { -1, 1 } do
-			local turn = CFrame.Angles(
-				math.rad(random:NextNumber(-6, 6)),
-				side * math.rad(random:NextNumber(6, 16)),
-				math.rad(random:NextNumber(-7, 7))
-			)
-			Shapes.block(
-				parent,
-				face * CFrame.new(side * 12, random:NextNumber(-6, 6), 0.5) * turn,
-				Vector3.new(13, random:NextNumber(26, 38), 9),
-				{ name = "Rock", color = colors.rock:Lerp(colors.wall, random:NextNumber(0.5, 1)), material = SLATE }
-			)
-		end
+		rockWall(
+			parent,
+			face,
+			Vector3.new(CORNER_WIDTH, height, 1.4),
+			if (index + layer) % 2 == 0 then "rock_wall_a" else "rock_wall_b",
+			Kit.rock(layer, 0.6)
+		)
 		-- A vein of light running down the whole shaft, changing colour with the layers.
 		Shapes.block(
 			parent,
-			face * CFrame.new(0, 0, -0.4),
-			Vector3.new(3, height, 1.4),
+			face * CFrame.new(0, height / 2, -3),
+			Vector3.new(2.4, height, 4),
 			{ name = "Vein", color = colors.glow, material = NEON }
 		)
-		Dressing.place(layer, parent, face * CFrame.new(-9, 4, -3), 1.25, random)
-		if (index + layer) % 2 == 0 then
-			Dressing.place(layer, parent, face * CFrame.new(10, -6, -3), 0.8, random)
-		end
 	end
 end
 
 -- Beams of light strung from corner to corner of the third layer.
 local function buildPrismBeams(parent: Instance)
-	local colors = Dressing.colors(3)
+	local colors = Kit.colors(3)
 	for index = 1, SIDES do
 		for i, color in { colors.accent, colors.glow } do
 			local y = WorldConfig.floorY(3) + 31 + i * 3
@@ -133,25 +140,22 @@ local function buildPrismBeams(parent: Instance)
 end
 
 local function buildRim(parent: Instance)
-	local colors = Dressing.colors(1)
+	local colors = Kit.colors(1)
 	local y = WorldConfig.RIM_Y
 	-- The deck reaches far enough back to roof floor 1 over.
-	buildRing(parent, y, 232, WorldConfig.SLAB_THICKNESS, colors.wall, RIM_COLOR, true)
+	buildRing(parent, y, 232, WorldConfig.SLAB_THICKNESS, colors.wall, colors.rock, RIM_COLOR, true)
 
 	local random = Random.new(7)
 	for half = 1, SIDES * 2 do
-		local height = random:NextNumber(34, 78)
-		local turn = CFrame.Angles(
-			math.rad(random:NextNumber(4, 12)),
-			math.rad(random:NextNumber(-8, 8)),
-			math.rad(random:NextNumber(-5, 5))
+		local frame = around(half / 2, 216, y - 4) * CFrame.Angles(math.rad(random:NextNumber(4, 10)), 0, 0)
+		rockWall(
+			parent,
+			frame,
+			Vector3.new(132, random:NextNumber(48, 84), 5),
+			if half % 2 == 0 then "rock_wall_a" else "rock_wall_b",
+			Kit.rock(1, random:NextNumber(0.3, 0.8)),
+			true
 		)
-		Shapes.block(parent, around(half / 2, 220, y + height / 2 - 4) * turn, Vector3.new(132, height + 8, 26), {
-			name = "Crater",
-			color = colors.rock:Lerp(colors.wall, random:NextNumber()),
-			material = SLATE,
-			solid = true,
-		})
 	end
 	for index = 1, SIDES do
 		-- Glowing lines set into the deck.
@@ -168,23 +172,19 @@ local function buildRim(parent: Instance)
 			{ name = "DeckGlow", color = colors.accent, material = NEON }
 		)
 
-		local ground = corner(index, 176, y) * CFrame.Angles(math.rad(50), 0, 0)
-		Dressing.place(1, parent, ground, 3.4, random)
-
-		local post = corner(index, 124, y)
-		Shapes.block(
+		Kit.place(
 			parent,
-			post * CFrame.new(0, 5, 0),
-			Vector3.new(5, 10, 5),
-			{ name = "Post", color = colors.rock, material = SLATE, solid = true }
+			"sunstone_cluster_l",
+			corner(index, 182, y) * CFrame.Angles(0, random:NextNumber(-0.5, 0.5), 0),
+			{ name = "Sunstone", scale = Vector3.one * random:NextNumber(2, 2.6) }
 		)
-		local cap = Shapes.block(
+		local cluster = Kit.place(
 			parent,
-			post * CFrame.new(0, 11.5, 0) * CFrame.Angles(0.6, 0, 0.6),
-			Vector3.one * 4.5,
-			{ name = "Cap", color = if index % 2 == 0 then colors.accent else colors.glow, material = NEON }
+			"sunstone_cluster_m",
+			corner(index, 126, y) * CFrame.Angles(0, random:NextNumber(-0.5, 0.5), 0),
+			{ name = "Sunstone", scale = Vector3.one * 1.3 }
 		)
-		Shapes.light(cap, cap.Color, 30, 1)
+		Shapes.light(cluster.SunstoneGlow, colors.glow, 30, 1)
 	end
 
 	-- Only used by someone with no plot.
@@ -202,16 +202,18 @@ local function buildRim(parent: Instance)
 end
 
 local function buildPool(parent: Instance)
-	local colors = Dressing.colors(WorldConfig.LAYER_COUNT)
+	local colors = Kit.colors(WorldConfig.LAYER_COUNT)
 	local y = WorldConfig.POOL_Y
 	local apothem = WorldConfig.SHAFT_APOTHEM
 	local wallTop = WorldConfig.floorY(WorldConfig.LAYER_COUNT) - 1
 	for side = 1, SIDES do
-		Shapes.block(
+		rockWall(
 			parent,
-			around(side - 1, apothem + 4, (wallTop + y) / 2),
-			Vector3.new(sideLength(apothem) + 10, wallTop - y + 12, 8),
-			{ name = "Base", color = colors.wall, material = SLATE, solid = true }
+			around(side - 1, apothem + 6, y - 6),
+			Vector3.new(sideLength(apothem) + 10, wallTop - y + 12, 3),
+			if side % 2 == 0 then "rock_wall_a" else "rock_wall_b",
+			colors.wall,
+			true
 		)
 	end
 	-- Three crossed blocks make a hexagon.

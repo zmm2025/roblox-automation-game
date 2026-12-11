@@ -36,7 +36,7 @@ Version 1 ships six layers. Every layer keeps machines the same colours; only th
 | 2 | Glowcap Hollow (formerly Mushroom Hollow) | teal / mint / pink | Glowspore (`sporeglass_ore`, formerly Sporeglass), Geodes (`geode`) | Splitter (`splitter`); Geode Cracker (`cracker`) for random gems |
 | 3 | Prism Rift (formerly Crystal Deep) | cobalt / cyan / hot pink | Prism Ore (`prism_ore`, formerly Prism) | Crafter (`assembler`, formerly Assembler) with two inputs; Item Lifts (`lift`, formerly Lifts) |
 | 4 | Magma Falls (formerly Magma Works) | plum / lava orange / yellow | Emberstone (`ember_ore`) | Power (boost only) |
-| 5 | Storm Vault | indigo / electric yellow / white | Voltite (`voltite_ore`) | Sorter (`sorter`); alternate recipes |
+| 5 | Storm Vault | green-black / electric yellow / violet | Voltite (`voltite_ore`) | Sorter (`sorter`); alternate recipes |
 | 6 | Star Core | indigo / magenta / mint-white | Stardust (`stardust`) | Cargo Tubes (not yet specified); finale |
 
 Layers 5 and 6 require the first rebirth (see [Rebirth](#8-rebirth-recore)).

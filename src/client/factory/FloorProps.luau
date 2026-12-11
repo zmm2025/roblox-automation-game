@@ -1,5 +1,6 @@
 --!strict
--- What is always on a plot's open floor: the ore nodes, the Core's intake and the lift pad.
+-- What goes with the factory on a plot's open floor: the ore nodes, and the flash of the Core when it sells something. The
+-- Core itself is part of the world, see src/server/world/FloorBuilder.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -15,19 +16,14 @@ export type FloorProps = {
 	floor: number,
 	model: Model,
 	nodes: { Glow },
-	core: { Glow },
+	-- The glowing part of the Core's intake, once the server has built it, and its colour.
+	core: BasePart?,
+	coreColor: Color3,
 	-- Where sold items go in.
 	mouth: Vector3,
 	-- How brightly the Core is flashing, from 0 to 1.
 	flash: number,
-	-- The server's parts that the intake takes the place of.
-	hidden: { BasePart },
 }
-
--- The world's own plainer intake, in workspace.World.Plots.Plot1.Floor1.Cave.Core.
-local REPLACED = { "Base", "Trim", "Intake" }
--- The turntable on the intake, which would be inside the Core's column.
-local LEFT_OUT = "Spin"
 
 local PULSE_SECONDS = 2.2
 local PULSE_DEPTH = 0.3
@@ -36,17 +32,15 @@ local WHITE = Color3.new(1, 1, 1)
 local FloorProps = {}
 
 -- Adds a model and returns its glowing parts.
-local function place(parent: Instance, name: string, at: CFrame, leaveOut: string?): { Glow }
+local function place(parent: Instance, name: string, at: CFrame): { Glow }
 	local glows: { Glow } = {}
 	for _, piece in Pieces.of(name) do
-		if piece.role ~= leaveOut then
-			local part = piece.part:Clone()
-			part.Name = name
-			part.CFrame = at * piece.offset
-			part.Parent = parent
-			if piece.role == "Glow" then
-				table.insert(glows, { part = part, color = part.Color, phase = at.X * 0.13 + at.Z * 0.29 })
-			end
+		local part = piece.part:Clone()
+		part.Name = name
+		part.CFrame = at * piece.offset
+		part.Parent = parent
+		if piece.role == "Glow" then
+			table.insert(glows, { part = part, color = part.Color, phase = at.X * 0.13 + at.Z * 0.29 })
 		end
 	end
 	return glows
@@ -72,38 +66,33 @@ function FloorProps.new(plotIndex: number, floor: number, parent: Instance): Flo
 	end
 	local core = Content.core
 	local coreAt = middle(core.x, core.z, core.width, core.depth)
-	local coreGlows = place(model, Visuals.core, coreAt, LEFT_OUT)
-	local pad = WorldConfig.LIFT_PAD
-	place(model, Visuals.liftPad, middle(pad.x0, pad.z0, pad.x1 - pad.x0 + 1, pad.z1 - pad.z0 + 1))
 	model.Parent = parent
 	return {
 		plotIndex = plotIndex,
 		floor = floor,
 		model = model,
 		nodes = nodes,
-		core = coreGlows,
+		core = nil,
+		coreColor = WHITE,
 		mouth = coreAt * Vector3.new(0, 3.2, -4),
 		flash = 0,
-		hidden = {},
 	}
 end
 
--- Hides what the intake stands in for. The server may not have built it yet, so this is tried again now and then.
-function FloorProps.hideOriginal(self: FloorProps)
-	if #self.hidden > 0 and self.hidden[1]:IsDescendantOf(workspace) then
+-- Finds the Core to flash. The server may not have built it yet, so this is tried again now and then.
+function FloorProps.findCore(self: FloorProps)
+	if self.core and self.core:IsDescendantOf(workspace) then
 		return
 	end
-	table.clear(self.hidden)
 	local at: Instance? = workspace
-	for _, name in { "World", "Plots", `Plot{self.plotIndex}`, `Floor{self.floor}`, "Cave", "Core" } do
+	for _, name in { "World", "Plots", `Plot{self.plotIndex}`, `Floor{self.floor}`, "Cave", "Core", "IntakeGlow" } do
 		at = at and at:FindFirstChild(name)
 	end
-	for _, name in (if at then REPLACED else {}) :: { string } do
-		local part = (at :: Instance):FindFirstChild(name)
-		if part and part:IsA("BasePart") then
-			part.LocalTransparencyModifier = 1
-			table.insert(self.hidden, part)
-		end
+	if at and at:IsA("BasePart") then
+		self.core = at
+		self.coreColor = at.Color
+	else
+		self.core = nil
 	end
 end
 
@@ -118,15 +107,15 @@ function FloorProps.pulse(self: FloorProps, now: number, dt: number)
 	end
 	if self.flash > 0 then
 		self.flash = math.max(self.flash - dt * 5, 0)
-		for _, glow in self.core do
-			glow.part.Color = glow.color:Lerp(WHITE, self.flash)
+		if self.core then
+			self.core.Color = self.coreColor:Lerp(WHITE, self.flash)
 		end
 	end
 end
 
 function FloorProps.destroy(self: FloorProps)
-	for _, part in self.hidden do
-		part.LocalTransparencyModifier = 0
+	if self.core then
+		self.core.Color = self.coreColor
 	end
 	self.model:Destroy()
 end
