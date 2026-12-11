@@ -1,0 +1,97 @@
+--!strict
+-- Every input action and what triggers it. Input turns these into Roblox input actions; KeyHint shows them to players.
+-- On-screen buttons do the same things by calling the Store.
+
+export type Binding = {
+	key: Enum.KeyCode,
+	-- Has to be held too.
+	modifier: Enum.KeyCode?,
+}
+
+export type Action = {
+	name: string,
+	-- The first binding in each list is the one shown to players.
+	keyboard: { Binding },
+	gamepad: { Binding },
+}
+
+export type Context = {
+	name: string,
+	-- Higher runs first.
+	priority: number,
+	-- Stops the keys it uses reaching lower priorities, including Roblox's own controls.
+	sink: boolean,
+	actions: { Action },
+}
+
+local Key = Enum.KeyCode
+
+local function action(name: string, keyboard: { Binding }, gamepad: { Binding }?): Action
+	return { name = name, keyboard = keyboard, gamepad = gamepad or {} }
+end
+
+local function on(key: Enum.KeyCode, modifier: Enum.KeyCode?): { Binding }
+	return { { key = key, modifier = modifier } }
+end
+
+local SLOT_KEYS = { Key.One, Key.Two, Key.Three, Key.Four, Key.Five, Key.Six, Key.Seven, Key.Eight }
+
+local build = {
+	action("PreviousSlot", {}, on(Key.ButtonL1)),
+	action("NextSlot", {}, on(Key.ButtonR1)),
+	action("Place", on(Key.MouseLeftButton), on(Key.ButtonR2)),
+	action("Rotate", on(Key.R), on(Key.ButtonX)),
+	action("Cancel", on(Key.Q), on(Key.ButtonB)),
+	action("Remove", on(Key.X), on(Key.ButtonR2, Key.ButtonL2)),
+	action("Upgrade", on(Key.F), on(Key.ButtonY)),
+	action("Move", on(Key.G), on(Key.DPadRight)),
+	action("Copy", on(Key.C), on(Key.DPadDown)),
+	action("Undo", {
+		{ key = Key.Z, modifier = Key.LeftControl },
+		{ key = Key.Z, modifier = Key.RightControl },
+	}, on(Key.DPadLeft)),
+}
+for index, key in SLOT_KEYS do
+	table.insert(build, action(`Slot{index}`, on(key)))
+end
+
+local Actions = {}
+
+Actions.contexts = {
+	-- Always on.
+	{
+		name = "Play",
+		priority = 1000,
+		sink = false,
+		actions = {
+			action("ToggleBuild", on(Key.B), on(Key.DPadUp)),
+			action("OpenMenu", on(Key.M), on(Key.ButtonSelect)),
+		},
+	},
+	-- On in build mode.
+	{ name = "Build", priority = 2000, sink = true, actions = build },
+	-- On while a screen is open.
+	{
+		name = "Menu",
+		priority = 3000,
+		sink = true,
+		actions = {
+			action("CloseMenu", { { key = Key.Q }, { key = Key.Escape } }, on(Key.ButtonB)),
+		},
+	},
+} :: { Context }
+
+Actions.slotCount = #SLOT_KEYS
+
+local byName: { [string]: Action } = {}
+for _, context in Actions.contexts do
+	for _, entry in context.actions do
+		byName[entry.name] = entry
+	end
+end
+
+function Actions.find(name: string): Action
+	return byName[name] or error(`No input action called "{name}"`)
+end
+
+return Actions
