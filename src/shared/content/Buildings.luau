@@ -16,7 +16,7 @@ local Buildings: { Types.BuildingDef } = {
 		width = 2,
 		depth = 2,
 		tiers = DRILL_TIERS,
-		costByLayer = { 10, 1_300, 14_500 },
+		costByLayer = { 10, 3_400, 20_000 },
 	},
 	{
 		id = "forge",
@@ -24,7 +24,7 @@ local Buildings: { Types.BuildingDef } = {
 		width = 2,
 		depth = 2,
 		tiers = MACHINE_TIERS,
-		cost = 150,
+		costByLayer = { 80, 1_700, 9_000 },
 	},
 	{ id = "bridge", kind = "bridge", width = 1, depth = 1, tiers = LANE_TIERS, tiersWith = "belt", cost = 0 },
 	{ id = "splitter", kind = "splitter", width = 1, depth = 1, tiers = LANE_TIERS, tiersWith = "belt", cost = 0 },
@@ -34,9 +34,9 @@ local Buildings: { Types.BuildingDef } = {
 		width = 2,
 		depth = 2,
 		tiers = MACHINE_TIERS,
-		cost = 4_000,
+		cost = 12_000,
 	},
-	{ id = "cash_portal", kind = "seller", width = 2, depth = 2, tiers = { {} }, cost = 2_500 },
+	{ id = "cash_portal", kind = "seller", width = 2, depth = 2, tiers = { {} }, cost = 6_000 },
 	{ id = "lift", kind = "lift", width = 1, depth = 1, tiers = LANE_TIERS, tiersWith = "belt", cost = 5_000 },
 	{
 		id = "assembler",
@@ -44,7 +44,7 @@ local Buildings: { Types.BuildingDef } = {
 		width = 3,
 		depth = 3,
 		tiers = MACHINE_TIERS,
-		cost = 40_000,
+		cost = 65_000,
 	},
 
 	-- Layers 4 and 5. Nothing unlocks these yet.

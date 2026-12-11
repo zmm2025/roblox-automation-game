@@ -262,6 +262,13 @@ local function checkQuests(
 					if levels == nil or levels[unlock.level] == nil then
 						problem(`{unlock.id} has no level {unlock.level}`)
 					end
+				elseif unlock.kind == "track" then
+					local levels = Upgrades[unlock.id]
+					if levels == nil then
+						problem(`no upgrade is called {unlock.id}`)
+					elseif unlock.level and levels[unlock.level] == nil then
+						problem(`{unlock.id} has no level {unlock.level}`)
+					end
 				elseif unlock.kind == "breakthrough" and (number ~= #list or unlock.layer ~= layer + 1) then
 					problem(`it opens layer {unlock.layer}`)
 				end

@@ -27,12 +27,15 @@ function lune(args) {
 }
 
 /** Lune writes an empty list as {}. */
-function lists(report) {
-	for (const [key, value] of Object.entries(report)) {
-		if (value && typeof value === "object" && Object.keys(value).length === 0) report[key] = [];
-	}
-	return report;
+function lists(value) {
+	if (!value || typeof value !== "object") return value;
+	if (Object.keys(value).length === 0) return [];
+	for (const [key, inner] of Object.entries(value)) value[key] = lists(inner);
+	return value;
 }
+
+/** Reads the report of a game. */
+export const load = (file) => lists(JSON.parse(readFileSync(file, "utf8")));
 
 /** Plays one game, and returns its report. With `layouts`, it also draws the floors. */
 export async function play(persona, seed, { layouts = false } = {}) {
@@ -40,7 +43,7 @@ export async function play(persona, seed, { layouts = false } = {}) {
 	const base = path.join(FOLDER, `${persona}-${seed}`);
 	const drawings = layouts ? [`${base}-floor`] : [];
 	await lune(["run", "tools/balance/play", persona, String(seed), `${base}.json`, ...drawings]);
-	return lists(JSON.parse(readFileSync(`${base}.json`, "utf8")));
+	return load(`${base}.json`);
 }
 
 /** Plays many games, a few at a time, and returns their reports in the same order. */

@@ -22,6 +22,8 @@ export type Boosts = {
 	friends: number?,
 	-- An event's multiplier. 1,000 is normal.
 	eventPermille: number?,
+	-- The plot's upgrades, for Core Boost.
+	levels: Upgrades.Levels?,
 }
 
 -- How fast a plot earns, as two rings of buckets: one second each for the last minute, and ten seconds each for the
@@ -47,9 +49,10 @@ function Wallet.new(): State
 	return { cash = Content.tuning.startingCash, lifetime = 0, sparks = 0, shards = 0, carry = 0 }
 end
 
--- The multiplier that always applies, in permille: Core Shards.
-function Wallet.lastingPermille(shards: number): number
-	return 1000 + shards * Content.tuning.shardBonusPermille
+-- The multiplier that always applies, in permille: Core Shards and Core Boost.
+function Wallet.lastingPermille(shards: number, levels: Upgrades.Levels?): number
+	local fromShards = 1000 + shards * Content.tuning.shardBonusPermille
+	return if levels then fromShards * Upgrades.salePermille(levels) // 1000 else fromShards
 end
 
 -- Everything on top of that, in permille: friends and events.
@@ -79,7 +82,7 @@ function Wallet.earn(wallet: State, soldCounts: Types.Counts, boosts: Boosts?): 
 	if full == 0 then
 		return 0, 0
 	end
-	local lasting = Wallet.lastingPermille(wallet.shards)
+	local lasting = Wallet.lastingPermille(wallet.shards, boosts and boosts.levels)
 	local permille = lasting * Wallet.passingPermille(boosts or {}) // 1000
 	-- All whole numbers, so nothing is lost.
 	local thousandths = full * permille + wallet.carry
@@ -145,7 +148,7 @@ local function moveTo(rate: Rate, now: number)
 end
 
 -- Notes what a plot's belts earned in a stretch of time that ends now: the steady part that Wallet.earn returns. While
--- a Hyper Vein speeds up the drills, pass `boosted` to leave the time out of the offline rate. Call it even when the
+-- a Hyper Vein overcharges a floor, pass `boosted` to leave the time out of the offline rate. Call it even when the
 -- plot earned nothing, at least once a second, so that idle time counts.
 function Wallet.record(rate: Rate, now: number, amount: number, elapsed: number, boosted: boolean?)
 	moveTo(rate, now)

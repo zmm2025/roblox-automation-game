@@ -1,8 +1,11 @@
 --!strict
--- The upgrades bought for a plot: Pickaxe Power, Bigger Bag and the Offline Vault.
+-- The upgrades bought for a plot: Pickaxe Power, Bigger Bag, Belt Speed, Core Boost and the Offline Vault.
 
+local Lookup = require("./Lookup")
+local Progress = require("./Progress")
 local Quests = require("../content/Quests")
 local Tracks = require("../content/Upgrades")
+local Types = require("../sim/Types")
 
 export type Level = Tracks.Level
 export type Price = Tracks.Price
@@ -12,6 +15,9 @@ export type Levels = { [string]: number }
 
 -- How much a player has of each currency.
 export type Funds = { cash: number, sparks: number }
+
+-- The building whose tier Belt Speed raises, along with everything that shares it.
+local BELT = "belt"
 
 local Upgrades = {}
 
@@ -35,7 +41,7 @@ function Upgrades.next(levels: Levels, id: string): Level?
 	return Tracks[id][(levels[id] or 1) + 1]
 end
 
--- What the next level costs, if it can be bought.
+-- What the next level costs. Nil if it can't be bought with anything.
 function Upgrades.price(levels: Levels, id: string): Price?
 	local track = Tracks[id]
 	if track == nil then
@@ -45,10 +51,15 @@ function Upgrades.price(levels: Levels, id: string): Price?
 	return level and level.price
 end
 
+-- Whether the next level is on sale, at any price.
+function Upgrades.isOnSale(levels: Levels, id: string, progress: Progress.State): boolean
+	return Upgrades.price(levels, id) ~= nil and Progress.isOnSale(progress, id, (levels[id] or 1) + 1)
+end
+
 -- Whether the next level can be bought.
-function Upgrades.canBuy(levels: Levels, id: string, funds: Funds): boolean
+function Upgrades.canBuy(levels: Levels, id: string, funds: Funds, progress: Progress.State): boolean
 	local price = Upgrades.price(levels, id)
-	if price == nil then
+	if price == nil or not Upgrades.isOnSale(levels, id, progress) then
 		return false
 	end
 	return price.amount <= (if price.currency == "cash" then funds.cash else funds.sparks)
@@ -83,6 +94,34 @@ end
 
 function Upgrades.slots(levels: Levels): number
 	return Upgrades.current(levels, "bigger_bag").slots :: number
+end
+
+-- What everything the plot sells is multiplied by, in permille: Core Boost.
+function Upgrades.salePermille(levels: Levels): number
+	return Upgrades.current(levels, "core_boost").salePermille :: number
+end
+
+-- Whether Belt Speed sets a building's tier: belts, and what shares their tiers.
+function Upgrades.isLane(typeId: string): boolean
+	local def = Lookup.buildings[typeId]
+	return def ~= nil and (def.tiersWith or typeId) == BELT
+end
+
+-- The tier to place a building at. Anything that isn't a lane starts at 1 and is upgraded one by one.
+function Upgrades.placeTier(levels: Levels, typeId: string): number
+	return if Upgrades.isLane(typeId) then Upgrades.current(levels, "belt_speed").beltTier :: number else 1
+end
+
+-- The commands that bring a plot's lanes up to Belt Speed's tier. Apply them after buying a level of it.
+function Upgrades.beltCommands(levels: Levels, buildings: { Types.BuildingInfo }): { Types.Command }
+	local commands: { Types.Command } = {}
+	for _, building in buildings do
+		local tier = Upgrades.placeTier(levels, building.typeId)
+		if building.tier < tier then
+			table.insert(commands, { kind = "SetTier", id = building.id, tier = tier })
+		end
+	end
+	return commands
 end
 
 -- The share of the offline rate that is paid, in permille, and the most hours it is paid for.

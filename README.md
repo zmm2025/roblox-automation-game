@@ -27,6 +27,7 @@ Needs [Rokit](https://github.com/rojo-rbx/rokit) and Node 20 or newer. Run `roki
 | `node scripts/pr-evidence.mjs <pr> <files...>` | Adds screenshots or clips to a pull request. |
 | `node scripts/balance.mjs` | Plays the game with a simulated player, and charts how it is paced. |
 | `node scripts/balance.mjs check` | Checks the pacing against its [targets](tools/balance/targets.mjs). |
+| `node scripts/balance.mjs compare --with <folder>` | Charts the pacing next to an earlier version's reports. |
 | `node scripts/sim.mjs bench` | Times the factory simulation. |
 | `node scripts/sim.mjs render <scenario> <out.png>` | Draws a [test factory](tools/sim/scenarios.luau) as a PNG, GIF or SVG. |
 | `node tools/studio/cli.mjs <command>` | Controls Studio. See [its reference](tools/studio/README.md). |

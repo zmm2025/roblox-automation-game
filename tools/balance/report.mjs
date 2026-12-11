@@ -1,6 +1,7 @@
 // Turns reports into tables: { title, heads, rows }.
 
 import { cash, clock } from "./format.mjs";
+import { gapsOn, layerOf, percentile, questTimes, withChoice } from "./pace.mjs";
 
 const NAMES = {
 	sunstone_ore: "Sunstone", sunstone_bar: "Sun Bars", sporeglass_ore: "Glowspore", glowglass: "Glowglass",
@@ -53,6 +54,34 @@ export function layers(reports) {
 	return {
 		title: "Layers",
 		heads: ["", "time", "earned", "income", "by hand", "waits >20 s", "waiting", "longest", "could mine", "processed", "passed"],
+		rows,
+	};
+}
+
+const span = (seconds) => (seconds === undefined ? "" : seconds < 10 ? `${seconds.toFixed(1)} s` : `${Math.round(seconds)} s`);
+
+/** How often there was something to buy, and what there was to choose from. */
+export function pace(reports) {
+	const rows = reports.flatMap((report) =>
+		report.layers.map(({ layer }) => {
+			const { start, finish } = layerOf(report, layer);
+			const gaps = gapsOn(report, layer);
+			const paybacks = report.paybacks.filter(({ time }) => time >= start && time < finish).map(({ seconds }) => seconds);
+			return [
+				`${report.persona}, layer ${layer}`,
+				report.purchases.filter(({ time }) => time >= start && time < finish).length,
+				span(percentile(gaps, 0.5)),
+				span(percentile(gaps, 0.9)),
+				span(Math.max(...gaps)),
+				span(percentile(questTimes(report, layer), 0.5)),
+				`${Math.round(100 * withChoice(report, 2, layer))}%`,
+				paybacks.length > 0 ? `${span(Math.min(...paybacks))} to ${span(Math.max(...paybacks))}` : "",
+			];
+		}),
+	);
+	return {
+		title: "Pace",
+		heads: ["", "purchases", "middle gap", "90th", "longest", "middle quest", "2+ choices", "Core Boost pays back in"],
 		rows,
 	};
 }

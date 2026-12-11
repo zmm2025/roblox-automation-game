@@ -2,27 +2,27 @@
 
 import { clock } from "./format.mjs";
 
-const SURFACE = "#ffffff";
-const INK = "#191919";
-const MUTED = "#666666";
-const GRID = "#e8e8e8";
+export const SURFACE = "#ffffff";
+export const INK = "#191919";
+export const MUTED = "#666666";
+export const GRID = "#e8e8e8";
 const BLUE = "#257de0";
 const ORANGE = "#f47230";
 const AQUA = "#00b894";
 const VIOLET = "#6a4ce2";
-const GREY = "#b4b4b4";
+export const GREY = "#b4b4b4";
 
 const escape = (text) => String(text).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 
-function text(x, y, content, { size = 13, fill = MUTED, anchor = "start", weight = 400 } = {}) {
+export function text(x, y, content, { size = 13, fill = MUTED, anchor = "start", weight = 400 } = {}) {
 	return `<text x="${x}" y="${y}" font-size="${size}" fill="${fill}" text-anchor="${anchor}" font-weight="${weight}">${escape(content)}</text>`;
 }
 
-function line(x1, y1, x2, y2, stroke, width = 1, extra = "") {
+export function line(x1, y1, x2, y2, stroke, width = 1, extra = "") {
 	return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${stroke}" stroke-width="${width}" ${extra}/>`;
 }
 
-function wrap(width, height, body) {
+export function wrap(width, height, body) {
 	return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" font-family="Segoe UI, Arial, sans-serif">
 <rect width="${width}" height="${height}" fill="${SURFACE}"/>
 ${body.join("\n")}
