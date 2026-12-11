@@ -444,9 +444,9 @@ return {
 				[3] = "4 ore per hit",
 				[4] = "8 ore per hit",
 				[5] = "16 ore per hit",
-				[6] = "32 ore per hit",
-				[7] = "64 ore per hit",
-				[8] = "128 ore per hit",
+				[6] = "24 ore per hit",
+				[7] = "32 ore per hit",
+				[8] = "36 ore per hit",
 			},
 			backpack = {
 				[1] = "Holds 10 items",

@@ -88,9 +88,9 @@ end
 -- A quest's goals, in the order they are done. They are smaller on a layer that was cleared before a Recore.
 function Progress.goals(state: State, layer: number, number: number): { Quests.Goal }
 	local quest = questsOf(layer)[number]
-	local goals = { quest.goal }
-	for _, goal in quest.more or {} :: { Quests.Goal } do
-		table.insert(goals, goal)
+	local goals: { Quests.Goal } = { quest.goal }
+	if quest.more then
+		table.move(quest.more, 1, #quest.more, 2, goals)
 	end
 	if layer <= state.cleared then
 		for index, goal in goals do

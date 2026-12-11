@@ -2,6 +2,7 @@
 
 local Content = require("../../../src/shared/content/Content")
 local Sim = require("../../../src/shared/sim/Sim")
+local Types = require("../../../src/shared/sim/Types")
 local harness = require("../../harness")
 local simkit = require("../../simkit")
 
@@ -236,10 +237,10 @@ describe("validate", function()
 	end)
 
 	it("accepts content without quests", function()
-		local content = simkit.content({
+		local nodes: { Types.NodeDef } = {
 			{ x = 4, z = 4, item = "ore", cycle = { "ore", "bolt" } },
 			{ x = 8, z = 4, item = "coal" },
-		})
-		expect(Content.validate(content)).toEqual({ "geode: nothing makes it" })
+		}
+		expect(Content.validate(simkit.content(nodes))).toEqual({ "geode: nothing makes it" })
 	end)
 end)

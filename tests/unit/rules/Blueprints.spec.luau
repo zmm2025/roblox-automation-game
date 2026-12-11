@@ -115,7 +115,7 @@ describe("rebuild", function()
 		local after = plot({})
 		for floor = 1, 2 do
 			local result = rebuild(after, saved, floor)
-			expect(result.price).toBe(Prices.placeAll(saved[floor], {}))
+			expect(result.price).toBe(Prices.placeAll(saved[floor] :: { any }, {}))
 			expect(result.left).toBe(0)
 			expect(result.next).toBe(nil)
 			carryOut(after, result)

@@ -194,7 +194,8 @@ local function checkSources(content: Types.Content, report: Report)
 	local busy: { [string]: boolean } = {}
 	for _, floor in content.floors do
 		for _, node in floor.nodes do
-			for _, id in node.cycle or { node.item } do
+			sources[node.item] = true
+			for _, id in each(node.cycle) do
 				sources[id] = true
 			end
 		end

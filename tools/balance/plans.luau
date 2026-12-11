@@ -124,7 +124,7 @@ local function lineTier(floor: number, from: Line, level: number): { Step }
 		return if level == 2 then id else `{id}-mk{level - 1}`
 	end
 	local id = `{floor}-{from.id}`
-	local list = {
+	local list: { Step } = {
 		{
 			id = `{id}-mk{level}`,
 			about = `Mk {level} for the {from.what} Drill on layer {floor}`,

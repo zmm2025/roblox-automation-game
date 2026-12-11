@@ -33,7 +33,7 @@ world:step()
 | `floors(plotId)` | Floors unlocked. |
 | `hash(plotId)` | 32-bit hash of the plot's state. |
 | `snapshot(plotId)`, `restore(plotId, snapshot)` | The plot as a buffer, and back. Only for the same version of the game. Commands still queued aren't included. |
-| `layout(plotId)` | The plot's buildings as a list to save. `LoadLayout` and `measureRate` take it. |
+| `layout(plotId)` | The plot's buildings as a list to save, in the order they were placed. `LoadLayout` and `measureRate` take it. |
 | `drainStats(plotId)` | `{ soldCount, soldValue, produced, passed, events }` since the last call. |
 | `building(plotId, id)`, `buildingAt(plotId, floor, x, z)` | A building, or nil. Don't change it. |
 | `forEachBuilding(plotId, visit)` | Calls `visit(building)` for each building, in no particular order. |
@@ -43,6 +43,8 @@ world:step()
 | `passedCount(plotId, id)` | How many items a machine has passed through. For drawing: it goes back to 0 when a snapshot is restored. |
 | `forEachItem(plotId, floor?, visit)` | Calls `visit(lane, pos, item, variant, uid, side)` for each item on a lane. |
 | `itemId(item)`, `variantId(variant)` | The ids of the numbers `forEachItem` gives. |
+| `hasRecipe(plotId, recipeId)` | Whether the plot's machines may use a recipe. False for a boosted one that isn't unlocked. |
+| `power(plotId)` | `boost, max`: what generators add to the plot's speed now, and the most they can, in permille. |
 | `placement(plotId)` | What `Placement.canPlace` needs. |
 
 The Core counts as a building on each floor, with the id `-floor`. `layout` and `forEachBuilding` leave it out.
@@ -66,6 +68,9 @@ refuses, and its `status` is `WrongItem` while something it has no use for is wa
 - `uid` stays with an item from lane to lane, and through a machine it only passes through. A machine gives what it
   makes a new one, and so does restoring a snapshot.
 - A lift's items are listed on the floor they came from.
+- A Tube Launcher's lane is longer than its cell. An item whose `pos` is over `Grid.CELL_UNITS` is in the tube, and takes
+  10 ticks to get to the end. It next turns up on a Tube Catcher's lane, with the same `uid`, or stays at the end while
+  there is nowhere for it to go. Items in a tube are listed on the launcher's floor.
 
 ## Commands
 
@@ -77,6 +82,7 @@ refuses, and its `status` is `WrongItem` while something it has no use for is wa
 | `SetTier` | `id, tier`. Only goes up. Keeps the work done so far. |
 | `Configure` | `id, config?, filter?` |
 | `UnlockFloor` | `floor`. Unlocks any floors above it too. |
+| `UnlockRecipe` | `recipeId`, of a boosted recipe. |
 | `SetSpeed` | `permille`. 1,000 is normal. |
 | `Boost` | `buildingIds, permille, untilTick`. `permille` is at least 1,000. Boosts multiply each other, the plot's speed and power, up to 8 times in all. |
 | `SetNextVariant` | `drillId, variant` |
@@ -86,7 +92,8 @@ refuses, and its `status` is `WrongItem` while something it has no use for is wa
 Cost, unlocks and ownership aren't checked. A command that can't be done changes nothing and leaves a `Rejected` event
 with a reason from `Placement.Reason`. The others leave `Placed`, `Changed` or `Removed` events with the building's id.
 
-`config` is 1 for a lift that goes up. A sorter is set with `filter`: an item id, or `"any_variant"`.
+`config` is 1 for a lift that goes up, and the channel of a tube, from 1 to 8. A sorter is set with `filter`: an item id,
+or `"any_variant"`.
 
 ## Placement
 

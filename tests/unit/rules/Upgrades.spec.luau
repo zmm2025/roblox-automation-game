@@ -3,6 +3,7 @@
 local Content = require("../../../src/shared/content/Content")
 local Progress = require("../../../src/shared/rules/Progress")
 local Sim = require("../../../src/shared/sim/Sim")
+local Strings = require("../../../src/shared/content/Strings")
 local Tracks = require("../../../src/shared/content/Upgrades")
 local Types = require("../../../src/shared/sim/Types")
 local Upgrades = require("../../../src/shared/rules/Upgrades")
@@ -108,6 +109,22 @@ describe("grant", function()
 		Upgrades.grant(levels, { kind = "upgrade", id = "bigger_bag", level = 2 })
 		Upgrades.grant(levels, { kind = "building", id = "drill" })
 		expect(levels.bigger_bag).toBe(3)
+	end)
+end)
+
+describe("the shop", function()
+	it("says what each level gives", function()
+		local text = Strings.shop.tracks
+		for level, stats in Tracks.pickaxe_power do
+			expect(text.pickaxe[level]).toBe(`{stats.orePerHit} ore per hit`)
+		end
+		for level, stats in Tracks.bigger_bag do
+			expect((string.gsub(text.backpack[level], ",", ""))).toBe(`Holds {stats.slots} items`)
+		end
+		for level, stats in Tracks.offline_vault do
+			local rate = (stats.offlineRatePermille :: number) // 10
+			expect(text.offlineVault[level]).toBe(`{rate}% offline rate, {stats.offlineCapHours}h cap`)
+		end
 	end)
 end)
 

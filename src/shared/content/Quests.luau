@@ -36,12 +36,14 @@ local function sellTag(tag: string, count: number, ...: Unlock): Quest
 	return { goal = { kind = "sellTag", tag = tag, count = count }, unlocks = { ... } }
 end
 
+local GEM: string = "gem"
+
 -- One with several goals, as an item and a count each. The item "gem" is any gem.
 local function chain(goals: { { any } }, ...: Unlock): Quest
 	local list: { Goal } = {}
 	for _, entry in goals do
 		local id: string, count: number = entry[1], entry[2]
-		if id == "gem" then
+		if id == GEM then
 			table.insert(list, { kind = "sellTag", tag = id, count = count })
 		else
 			table.insert(list, { kind = "sell", item = id, count = count })
