@@ -1,0 +1,172 @@
+--!strict
+
+local Content = require("../../../src/shared/content/Content")
+local Sim = require("../../../src/shared/sim/Sim")
+local harness = require("../../harness")
+local simkit = require("../../simkit")
+
+local describe, it, expect = harness.describe, harness.it, harness.expect
+
+local function copy(value: any): any
+	if type(value) ~= "table" then
+		return value
+	end
+	local result = {}
+	for key, item in value do
+		result[key] = copy(item)
+	end
+	return result
+end
+
+describe("the game's content", function()
+	it("has nothing wrong with it", function()
+		expect(Content.validate(Content, Content.orders)).toEqual({})
+	end)
+
+	it("runs in the simulation", function()
+		local world = Sim.new(Content)
+		world:addPlot(1, 1)
+		world:apply(1, { kind = "UnlockFloor", floor = #Content.floors })
+		world:step()
+		expect(world:floors(1)).toBe(3)
+	end)
+
+	it("lets a drill be placed on every node", function()
+		local layout = {}
+		for floor, def in Content.floors do
+			for _, node in def.nodes do
+				table.insert(layout, simkit.put("drill", node.x, node.z, 0, { floor = floor }))
+			end
+		end
+		expect(#simkit.world(Content, layout):layout(1)).toBe(22)
+	end)
+
+	it("gives the Cracker's gems weights out of 10,000", function()
+		local total = 0
+		for _, recipe in Content.recipes do
+			if recipe.weighted then
+				for _, entry in recipe.weighted do
+					total += entry.weight
+				end
+			end
+		end
+		expect(total).toBe(10_000)
+	end)
+
+	it("at least doubles in value at every step", function()
+		local values: { [string]: number } = {}
+		for _, item in Content.items do
+			values[item.id] = item.value
+		end
+		for _, recipe in Content.recipes do
+			local paid, made = 0, 0
+			for _, input in recipe.inputs do
+				paid += values[input.item] * input.count
+			end
+			if recipe.outputs then
+				for _, output in recipe.outputs do
+					made += values[output.item] * output.count
+				end
+				expect(made >= 2 * paid).toBe(true)
+			end
+		end
+	end)
+end)
+
+describe("validate", function()
+	-- Breaks one thing in the game's content, and expects to be told.
+	local function finds(problem: string, change: (content: any) -> ())
+		it(`finds: {problem}`, function()
+			local content = copy(Content)
+			change(content)
+			local problems = Content.validate(content, content.orders)
+			if not table.find(problems, problem) then
+				error(`found only: {table.concat(problems, "; ")}`)
+			end
+		end)
+	end
+
+	finds("two items are called glowglass", function(content)
+		table.insert(content.items, { id = "glowglass", layer = 1, kind = "part", value = 1 })
+	end)
+	finds("item id Bad Id isn't in lower_snake_case", function(content)
+		table.insert(content.items, { id = "Bad Id", layer = 1, kind = "part", value = 1 })
+	end)
+	finds("geode: its value isn't a whole number of at least 1", function(content)
+		content.items[5].value = 0.5
+	end)
+	finds("extra: nothing makes it", function(content)
+		table.insert(content.items, { id = "extra", layer = 1, kind = "part", value = 1 })
+	end)
+	finds("golden isn't worth more than shiny", function(content)
+		content.variants[3].multiplier = 10
+	end)
+	finds("the first variant isn't plain", function(content)
+		table.remove(content.variants, 1)
+	end)
+	finds("drill: its output cell isn't on its front edge", function(content)
+		content.buildings[2].output.z = 1
+	end)
+	finds("drill: it doesn't cover a node", function(content)
+		content.buildings[2].depth = 3
+	end)
+	finds("forge: it has no output cell", function(content)
+		content.buildings[3].output = nil
+	end)
+	finds("belt: a lane must be one cell", function(content)
+		content.buildings[1].width = 2
+	end)
+	finds("belt: tier 2 isn't a speed of 1 to 120", function(content)
+		content.buildings[1].tiers[2].speed = 121
+	end)
+	finds("belt: it has no cost", function(content)
+		content.buildings[1].cost = nil
+	end)
+	finds("belt: no order unlocks it", function(content)
+		table.remove(content.orders[1][1].unlocks, 2)
+	end)
+	finds("forge_glowglass: no item is called sporeglas", function(content)
+		content.recipes[2].inputs[1].item = "sporeglas"
+	end)
+	finds("forge_glowglass: no machine is called belt", function(content)
+		content.recipes[2].machine = "belt"
+	end)
+	finds("forge_glowglass: it needs either outputs or weighted outputs", function(content)
+		content.recipes[2].outputs = nil
+	end)
+	finds("assemble_sun_prism: prism_lens is listed twice", function(content)
+		content.recipes[5].inputs[2].item = "prism_lens"
+	end)
+	finds("cracker: it has no recipes", function(content)
+		table.remove(content.recipes, 4)
+	end)
+	finds("floor 1: the node at 12, 18 overlaps the node at 11, 17", function(content)
+		table.insert(content.floors[1].nodes, { x = 12, z = 18, item = "sunstone_ore" })
+	end)
+	finds("floor 2: the node at 9, 21 overlaps the Core", function(content)
+		content.floors[2].nodes[1] = { x = 9, z = 21, item = "sporeglass_ore" }
+	end)
+	finds("floor 3: the node at 1, 21 overlaps a blocked area", function(content)
+		content.floors[3].nodes[1] = { x = 1, z = 21, item = "prism_ore" }
+	end)
+	finds("floor 3: the node at 23, 3 is out of bounds", function(content)
+		content.floors[3].nodes[1] = { x = 23, z = 3, item = "prism_ore" }
+	end)
+	finds("layer 2 order 3: no item is tagged gems", function(content)
+		content.orders[2][3].goal.tag = "gems"
+	end)
+	finds("layer 1 order 2: no building is called fordge", function(content)
+		content.orders[1][2].unlocks[1].id = "fordge"
+	end)
+	finds("layer 2 order 3: drill has no tier 4", function(content)
+		content.orders[2][3].unlocks[1].tier = 4
+	end)
+	finds("layer 1 order 4: it opens layer 3", function(content)
+		content.orders[1][4].unlocks[1].layer = 3
+	end)
+
+	it("accepts content without orders", function()
+		local content = simkit.content({ { x = 4, z = 4, item = "ore" }, { x = 8, z = 4, item = "coal" } })
+		expect(Content.validate(content)).toEqual({ "geode: nothing makes it" })
+	end)
+end)

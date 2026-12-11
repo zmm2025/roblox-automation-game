@@ -1,0 +1,188 @@
+--!strict
+--!native
+--!optimize 2
+-- Hashes a plot's state, and saves and restores it.
+
+local Catalog = require("./Catalog")
+local Hash = require("./Hash")
+local Links = require("./Links")
+local Model = require("./Model")
+local Version = require("./Version")
+
+type Lane = Model.Lane
+type Station = Model.Station
+type Plot = Model.Plot
+
+local SIDE = Catalog.SIDE
+
+local State = {}
+
+-- Passes every number in a plot's state to `put`, with the bytes it needs. With `forHash`, leaves out what depends on
+-- how the plot came to be rather than on what it does next.
+local function write(plot: Plot, forHash: boolean, put: (value: number, bytes: number) -> ())
+	if plot.dirty then
+		Links.rebuild(plot)
+	end
+	put(plot.tick, 4)
+	put(plot.seed, 4)
+	put(plot.floors, 1)
+	put(plot.speed, 4)
+	put(plot.nextId, 4)
+	put(#plot.list, 2)
+	for _, building in plot.list do
+		local def = building.def
+		put(def.index, 1)
+		put(building.floor * 16 + building.rot * 4 + building.tier - 1, 1)
+		put(building.x, 1)
+		put(building.z, 1)
+		put(building.config, 2)
+		-- Ids are handed out in the order things were placed. Only rolls depend on them.
+		if not forHash or def.rolled then
+			put(building.id, 4)
+		end
+		for _, lane in building.lanes do
+			put(lane.last + lane.outLast * 8 + lane.dir * 32, 1)
+			put(lane.n, 1)
+			for k = 1, lane.n do
+				local dat = lane.dat[k]
+				put(lane.pos[k] + (if forHash then dat % SIDE else dat) * 65536, 4)
+			end
+		end
+		local station = building.station
+		if station and station.op ~= Model.SELLER then
+			local boosted = station.boostUntil > plot.tick
+			put((if boosted then 1 else 0) + station.nextVariant * 2, 1)
+			if boosted then
+				put(station.boost, 4)
+				put(station.boostUntil, 4)
+			end
+			put(station.work, 4)
+			put(station.outN, 1)
+			for i = 1, station.outN do
+				put(station.out[i], 2)
+			end
+			if station.op ~= Model.DRILL then
+				put(station.last, 1)
+				put(station.inN, 1)
+				for i = 1, station.inN do
+					put(station.inputs[i], 2)
+				end
+				put(if station.recipe then station.recipe.index else 0, 1)
+				put(if station.lastRecipe then station.lastRecipe.index else 0, 1)
+				put(station.variant, 1)
+				put(station.crafts, 4)
+				put(station.burnLeft, 4)
+				put(station.burnTotal, 4)
+			end
+		end
+	end
+end
+
+function State.hash(plot: Plot): number
+	local hash = 0
+	local count = 0
+	write(plot, true, function(value)
+		hash = Hash.mix(hash, value)
+		count += 1
+	end)
+	return Hash.finish(hash, count)
+end
+
+function State.save(plot: Plot): buffer
+	local data = buffer.create(4096)
+	local size = 0
+	local function put(value: number, bytes: number)
+		if size + bytes > buffer.len(data) then
+			local larger = buffer.create(buffer.len(data) * 2)
+			buffer.copy(larger, 0, data, 0, size)
+			data = larger
+		end
+		if bytes == 1 then
+			buffer.writeu8(data, size, value)
+		elseif bytes == 2 then
+			buffer.writeu16(data, size, value)
+		else
+			buffer.writeu32(data, size, value)
+		end
+		size += bytes
+	end
+	put(Version % 256, 1)
+	write(plot, false, put)
+
+	local trimmed = buffer.create(size)
+	buffer.copy(trimmed, 0, data, 0, size)
+	return trimmed
+end
+
+function State.load(catalog: Catalog.Catalog, data: buffer): Plot
+	local at = 0
+	local function take(bytes: number): number
+		local from = at
+		at += bytes
+		if bytes == 1 then
+			return buffer.readu8(data, from)
+		elseif bytes == 2 then
+			return buffer.readu16(data, from)
+		end
+		return buffer.readu32(data, from)
+	end
+
+	assert(take(1) == Version % 256, "the snapshot is from another version of the simulation")
+	local tick = take(4)
+	local plot = Model.newPlot(catalog, take(4))
+	plot.tick = tick
+	Model.openFloors(plot, take(1))
+	plot.speed = take(4)
+	plot.nextId = take(4)
+
+	for _ = 1, take(2) do
+		local def = catalog.buildings[take(1)]
+		local packed = take(1)
+		local x, z, config, id = take(1), take(1), take(2), take(4)
+		local building = Model.add(plot, id, def, packed // 16, x, z, packed // 4 % 4, packed % 4 + 1, config)
+		for slot, lane in building.lanes do
+			local pointers = take(1)
+			local dir = pointers // 32
+			if lane.dir ~= dir then
+				lane = Model.newLane(building, slot, dir)
+				building.lanes[slot] = lane
+			end
+			lane.last = pointers % 8
+			lane.outLast = pointers // 8 % 4
+			for _ = 1, take(1) do
+				local packedItem = take(4)
+				Model.pushItem(plot, lane, packedItem % 65536, packedItem // 65536)
+			end
+		end
+		local station = building.station
+		if station and station.op ~= Model.SELLER then
+			local flags = take(1)
+			station.nextVariant = flags // 2
+			if flags % 2 == 1 then
+				station.boost = take(4)
+				station.boostUntil = take(4)
+			end
+			station.work = take(4)
+			station.outN = take(1)
+			for i = 1, station.outN do
+				station.out[i] = take(2)
+			end
+			if station.op ~= Model.DRILL then
+				station.last = take(1)
+				for _ = 1, take(1) do
+					Model.addInput(station, take(2))
+				end
+				station.recipe = catalog.recipes[take(1)]
+				station.lastRecipe = catalog.recipes[take(1)]
+				station.variant = take(1)
+				station.crafts = take(4)
+				station.burnLeft = take(4)
+				station.burnTotal = take(4)
+			end
+		end
+	end
+	Links.rebuild(plot)
+	return plot
+end
+
+return State
