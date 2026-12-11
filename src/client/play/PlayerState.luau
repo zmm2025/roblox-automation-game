@@ -25,6 +25,8 @@ local PlayerState = {}
 local FINISHED_SECONDS = 1.7
 local UNLOCK_SECONDS = 0.7
 local NOTE_SECONDS = 0.2
+-- The unlocks to show a card for. The server says when a layer opens.
+local HAS_CARD = { building = true, tier = true, upgrade = true, track = true, codexLuck = true }
 local FLOOR_SECONDS = 0.25
 
 local progress: Progress? = nil
@@ -69,8 +71,7 @@ end
 local function showUnlocks(unlocks: { any }, note: string)
 	local names: { string }, icons: { string } = {}, {}
 	for _, unlock in unlocks do
-		-- The server says when a layer opens.
-		if unlock.kind ~= "breakthrough" then
+		if HAS_CARD[unlock.kind] then
 			local name, icon = Wording.reward(Wording.rewardKey(unlock))
 			table.insert(names, name)
 			table.insert(icons, icon)

@@ -55,8 +55,9 @@ local COMPACT = {
 local LOCKED: Theme.Fill =
 	{ top = Color3.fromHex("#3d3263"), bottom = Color3.fromHex("#271f45"), lip = Color3.fromHex("#150A2B") }
 
--- The most room for the marks that show the level.
+-- The most room for the marks that show the level. With more levels than this, there's a bar instead.
 local PIPS_WIDTH = 220
+local MOST_PIPS = 16
 
 -- The order they're in, roughly as quests put them on sale. Any others come after.
 local FIRST = { "pickaxe_power", "bigger_bag", "core_boost", "belt_speed", "offline_vault" }
@@ -145,9 +146,29 @@ local function Row(id: string, order: number, layout: typeof(REGULAR)): any
 		last = now
 	end)
 
-	local pipWidth = math.min(layout.pip * 2.6, PIPS_WIDTH * (layout.row / REGULAR.row) / levels - 3)
+	local pipsWidth = PIPS_WIDTH * (layout.row / REGULAR.row)
+	local pipWidth = math.min(layout.pip * 2.6, pipsWidth / levels - 3)
 	local pips: { any } = {}
-	for index = 1, levels do
+	if levels > MOST_PIPS then
+		table.insert(
+			pips,
+			New("Frame")({
+				Name = "Bar",
+				Size = UDim2.fromOffset(pipsWidth, layout.pip),
+				BackgroundColor3 = Theme.colors.track,
+				Shape.corner(Theme.radius.round),
+				New("Frame")({
+					Name = "Fill",
+					BackgroundColor3 = Theme.colors.gold,
+					Size = function()
+						return UDim2.fromScale(level() / levels, 1)
+					end,
+					Shape.corner(Theme.radius.round),
+				}),
+			})
+		)
+	end
+	for index = 1, if levels > MOST_PIPS then 0 else levels do
 		table.insert(
 			pips,
 			New("Frame")({
