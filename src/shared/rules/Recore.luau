@@ -3,6 +3,7 @@
 
 local Content = require("../content/Content")
 local Progress = require("./Progress")
+local StarBeacon = require("../content/StarBeacon")
 local Upgrades = require("./Upgrades")
 local Wallet = require("./Wallet")
 
@@ -22,20 +23,32 @@ function Recore.gain(wallet: Wallet.State): number
 end
 
 function Recore.isAvailable(progress: Progress.State): boolean
-	return progress.deepest > Content.tuning.recore.layer
+	local layer = Content.tuning.recore.layer
+	return progress.deepest > layer or Progress.isLayerDone(progress, layer)
+end
+
+-- How the Star Beacon looks, or nil before the finale.
+function Recore.beacon(progress: Progress.State): StarBeacon.Tier?
+	return StarBeacon[progress.beacon]
 end
 
 -- Resets cash, quests and the upgrades that cash buys, and pays the Core Shards. Returns how many. What is kept: Sparks,
--- everything they bought, and every building and tier unlocked. The caller saves the floors as blueprints, clears the
--- plot and locks every floor but the first.
+-- everything they bought, and every building, tier and recipe unlocked. After the finale, it also raises the Star Beacon.
+-- The caller saves the floors as blueprints, empties the plot and locks every floor but the first.
 function Recore.apply(wallet: Wallet.State, progress: Progress.State, levels: Upgrades.Levels): number
 	assert(Recore.isAvailable(progress), "a Recore isn't available yet")
 	local gain = Recore.gain(wallet)
 	wallet.shards += gain
 	wallet.cash = Content.tuning.startingCash
 	wallet.carry = 0
+	local finished = if Progress.isLayerDone(progress, progress.deepest) then progress.deepest else progress.deepest - 1
+	progress.cleared = math.max(progress.cleared, finished)
 	progress.deepest = 1
 	progress.layers = { { quest = 1, sold = 0 } }
+	progress.recores += 1
+	if progress.beacon > 0 then
+		progress.beacon = math.min(progress.beacon + 1, #StarBeacon)
+	end
 	for id in levels do
 		if Upgrades.resets(id) then
 			levels[id] = 1

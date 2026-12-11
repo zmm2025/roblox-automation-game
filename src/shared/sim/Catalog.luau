@@ -10,6 +10,7 @@ local SIDE = 16384
 
 export type Recipe = {
 	index: number,
+	id: string,
 	inputs: { { item: number, count: number } },
 	-- Amount needed, by item.
 	need: { [number]: number },
@@ -21,6 +22,9 @@ export type Recipe = {
 	rollTotal: number,
 	-- Work to finish one craft.
 	goal: number,
+	-- The most its machine's output buffer ever holds: room for what it makes and one item passing through.
+	room: number,
+	boosted: boolean,
 }
 
 export type Building = {
@@ -33,14 +37,13 @@ export type Building = {
 	recipes: { Recipe },
 	-- Any recipe is rolled.
 	rolled: boolean,
+	-- Generators: burn time in ticks, by item.
 	fuels: { [number]: number },
 	-- Whether it sends on what it can't use. Only machines and generators can.
 	passThrough: boolean,
-	power: number,
-	powerDraw: number,
 }
 
-export type Node = { x: number, z: number, item: number, rich: boolean }
+export type Node = { x: number, z: number, item: number, cycle: { number }?, rich: boolean }
 
 export type Floor = {
 	-- By cell key.
@@ -56,6 +59,7 @@ export type Catalog = {
 	byId: { [string]: Building },
 	core: Building,
 	recipes: { Recipe },
+	recipeById: { [string]: Recipe },
 	floors: { Floor },
 	-- Cash by item + variant * VARIANT.
 	values: { [number]: number },
@@ -67,6 +71,8 @@ local Catalog = {
 	-- What a sorter's config holds to match every item with a variant.
 	ANY_VARIANT = 0x8000,
 	ANY_VARIANT_FILTER = "any_variant",
+	-- What a machine's output buffer holds, unless its recipe needs more.
+	OUTPUT_CAPACITY = 2,
 }
 
 local function indexOf(list: { any }, what: string, most: number): { [string]: number }
@@ -90,6 +96,7 @@ end
 local function compileRecipe(def: Types.RecipeDef, index: number, itemIndex: { [string]: number }): Recipe
 	local recipe: Recipe = {
 		index = index,
+		id = def.id,
 		inputs = {},
 		need = {},
 		outputs = {},
@@ -97,6 +104,8 @@ local function compileRecipe(def: Types.RecipeDef, index: number, itemIndex: { [
 		rolls = nil,
 		rollTotal = 0,
 		goal = def.ticks * 1000,
+		room = 0,
+		boosted = def.boosted == true,
 	}
 	for _, input in def.inputs do
 		local item = find(itemIndex, input.item, "item")
@@ -121,14 +130,11 @@ local function compileRecipe(def: Types.RecipeDef, index: number, itemIndex: { [
 			recipe.outputCount += output.count
 		end
 	end
+	recipe.room = math.max(Catalog.OUTPUT_CAPACITY, recipe.outputCount + 1)
 	return recipe
 end
 
-local function compileBuilding(def: Types.BuildingDef, index: number, itemIndex: { [string]: number }): Building
-	local fuels = {}
-	for id, ticks in def.fuels or {} :: { [string]: number } do
-		fuels[find(itemIndex, id, "item")] = ticks
-	end
+local function compileBuilding(def: Types.BuildingDef, index: number, fuels: { [number]: number }): Building
 	assert(#def.tiers >= 1 and #def.tiers <= 4, `{def.id} needs 1 to 4 tiers`)
 	return {
 		index = index,
@@ -141,8 +147,6 @@ local function compileBuilding(def: Types.BuildingDef, index: number, itemIndex:
 		rolled = false,
 		fuels = fuels,
 		passThrough = (def.kind == "machine" or def.kind == "generator") and def.passThrough ~= false,
-		power = def.power or 0,
-		powerDraw = def.powerDraw or 0,
 	}
 end
 
@@ -156,10 +160,20 @@ local function compileFloor(def: Types.FloorDef, nodeSize: number, itemIndex: { 
 		end
 	end
 	for _, nodeDef in def.nodes do
+		local cycle: { number }? = nil
+		if nodeDef.cycle then
+			local items: { number } = {}
+			for i, id in nodeDef.cycle do
+				items[i] = find(itemIndex, id, "item")
+			end
+			assert(#items >= 1 and #items <= 255, "a node's cycle needs 1 to 255 items")
+			cycle = items
+		end
 		local node: Node = {
 			x = nodeDef.x,
 			z = nodeDef.z,
 			item = find(itemIndex, nodeDef.item, "item"),
+			cycle = cycle,
 			rich = nodeDef.rich == true,
 		}
 		for x = node.x, node.x + nodeSize - 1 do
@@ -175,21 +189,28 @@ local function compile(content: Types.Content): Catalog
 	local itemIndex = indexOf(content.items, "item", VARIANT - 1)
 	local variantIndex = indexOf(content.variants, "variant", SIDE // VARIANT - 1)
 	local buildingIndex = indexOf(content.buildings, "building", 255)
-	assert(#content.recipes <= 255, "at most 255 recipes are supported")
 	assert(#content.floors <= 15, "at most 15 floors are supported")
+
+	local fuels: { [number]: number } = {}
+	for id, ticks in content.fuels do
+		fuels[find(itemIndex, id, "item")] = ticks
+	end
 
 	local buildings: { Building } = {}
 	local byId = {}
 	for index, def in content.buildings do
-		local building = compileBuilding(def, index, itemIndex)
+		local building = compileBuilding(def, index, fuels)
 		buildings[index] = building
 		byId[def.id] = building
 	end
 
-	local recipes = {}
+	indexOf(content.recipes, "recipe", 255)
+	local recipes: { Recipe } = {}
+	local recipeById: { [string]: Recipe } = {}
 	for index, def in content.recipes do
 		local recipe = compileRecipe(def, index, itemIndex)
 		recipes[index] = recipe
+		recipeById[def.id] = recipe
 		local machine = buildings[find(buildingIndex, def.machine, "building")]
 		table.insert(machine.recipes, recipe)
 		machine.rolled = machine.rolled or recipe.rolls ~= nil
@@ -213,7 +234,7 @@ local function compile(content: Types.Content): Catalog
 		width = content.core.width,
 		depth = content.core.depth,
 		tiers = { {} },
-	}, 0, itemIndex)
+	}, 0, fuels)
 
 	return {
 		content = content,
@@ -223,6 +244,7 @@ local function compile(content: Types.Content): Catalog
 		byId = byId,
 		core = core,
 		recipes = recipes,
+		recipeById = recipeById,
 		floors = floors,
 		values = values,
 	}

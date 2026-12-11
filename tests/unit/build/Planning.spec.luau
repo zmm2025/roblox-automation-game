@@ -200,8 +200,8 @@ describe("Quote", function()
 
 	it("knows what isn't for sale", function()
 		expect(Quote.place("drill", 3, {})).toBe(Prices.place("drill", 3, 0))
-		expect(Quote.place("drill", 4, {})).toBe(nil)
-		expect(Quote.place("generator", 1, {})).toBe(nil)
+		expect(Quote.place("drill", 6, {})).toBe(Prices.place("drill", 6, 0))
+		expect(Quote.place("drill", 7, {})).toBe(nil)
 		expect(Quote.place("core", 1, {})).toBe(nil)
 	end)
 

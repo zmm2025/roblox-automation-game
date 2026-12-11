@@ -3,6 +3,7 @@
 
 local Content = require("../content/Content")
 local Lookup = require("./Lookup")
+local Types = require("../sim/Types")
 local Upgrades = require("./Upgrades")
 
 -- How many of each building are on each floor: owned.drill[2] is the drills on floor 2. Missing means none.
@@ -66,9 +67,9 @@ function Prices.refund(typeId: string, floor: number, owned: number, tier: numbe
 end
 
 -- Counts a plot's buildings. Takes what world:layout returns.
-function Prices.count(buildings: { Building }): Owned
+function Prices.count(buildings: { Building } | { Types.LayoutBuilding }): Owned
 	local owned: Owned = {}
-	for _, building in buildings do
+	for _, building in buildings :: { any } do
 		Prices.adjust(owned, building, 1)
 	end
 	return owned

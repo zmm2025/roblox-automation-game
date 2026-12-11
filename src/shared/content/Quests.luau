@@ -5,16 +5,26 @@ export type Unlock =
 	| { kind: "tier", id: string, tier: number }
 	-- Gives a level of an upgrade.
 	| { kind: "upgrade", id: string, level: number }
-	-- Puts an upgrade on sale, up to this level or all of them. Until then its first level is all there is.
-	| { kind: "track", id: string, level: number? }
+	-- Puts an upgrade's locked levels on sale, up to this one.
+	| { kind: "track", id: string, level: number }
+	-- Lets machines use a boosted recipe.
+	| { kind: "recipe", id: string }
 	| { kind: "codexLuck" }
-	-- Opens the next layer.
+	-- Hyper Veins come this many times as often.
+	| { kind: "hyperVein", rate: number }
+	-- Opens the next layer. One that needs more Recores than the player has done stays shut.
 	| { kind: "breakthrough", layer: number }
+	-- Offers a Recore. Only said when the breakthrough beside it stays shut.
+	| { kind: "recore" }
+	-- Lights the Star Beacon.
+	| { kind: "finale" }
 
 export type Goal = { kind: "sell", item: string, count: number } | { kind: "sellTag", tag: string, count: number }
 
 export type Quest = {
 	goal: Goal,
+	-- What to do after that, one after another.
+	more: { Goal }?,
 	unlocks: { Unlock },
 }
 
@@ -26,13 +36,31 @@ local function sellTag(tag: string, count: number, ...: Unlock): Quest
 	return { goal = { kind = "sellTag", tag = tag, count = count }, unlocks = { ... } }
 end
 
--- Quests[layer] is that layer's, in the order they are done. Any variant counts.
+local GEM: string = "gem"
+
+-- One with several goals, as an item and a count each. The item "gem" is any gem.
+local function chain(goals: { { any } }, ...: Unlock): Quest
+	local list: { Goal } = {}
+	for _, entry in goals do
+		local id: string, count: number = entry[1], entry[2]
+		if id == GEM then
+			table.insert(list, { kind = "sellTag", tag = id, count = count })
+		else
+			table.insert(list, { kind = "sell", item = id, count = count })
+		end
+	end
+	local first = table.remove(list, 1) :: Goal
+	return { goal = first, more = list, unlocks = { ... } }
+end
+
+-- Quests[layer] is that layer's, in the order they are done. Any variant counts. The deeper layers take longer, so
+-- their quests have several goals, to keep each one short.
 local Quests: { { Quest } } = {
 	{
 		sell("sunstone_ore", 5, { kind = "building", id = "drill" }, { kind = "building", id = "belt" }),
 		sell("sunstone_ore", 20, { kind = "building", id = "forge" }),
-		sell("sunstone_bar", 30, { kind = "track", id = "pickaxe_power" }),
-		sell("sunstone_bar", 60, { kind = "track", id = "core_boost" }),
+		sell("sunstone_bar", 30, { kind = "track", id = "pickaxe_power", level = 5 }),
+		sell("sunstone_bar", 60, { kind = "track", id = "core_boost", level = 16 }),
 		sell(
 			"sunstone_bar",
 			120,
@@ -53,12 +81,84 @@ local Quests: { { Quest } } = {
 	},
 	{
 		sell("prism_ore", 60, { kind = "building", id = "lift" }),
-		sell("prism_lens", 200, { kind = "building", id = "assembler" }),
+		sell("prism_lens", 300, { kind = "building", id = "assembler" }),
 		sell("sun_prism", 45, { kind = "tier", id = "assembler", tier = 2 }),
-		sell("glow_lantern", 140, { kind = "tier", id = "drill", tier = 3 }),
-		sell("sun_prism", 180, { kind = "tier", id = "forge", tier = 3 }),
+		sell("glow_lantern", 240, { kind = "tier", id = "drill", tier = 3 }),
+		sell("sun_prism", 200, { kind = "tier", id = "forge", tier = 3 }),
 		sell("glow_lantern", 500, { kind = "track", id = "belt_speed", level = 3 }),
-		sell("glow_lantern", 1_200, { kind = "breakthrough", layer = 4 }),
+		sell("glow_lantern", 850, { kind = "breakthrough", layer = 4 }),
+	},
+	{
+		sell("ember_ore", 100, { kind = "building", id = "generator" }),
+		chain(
+			{ { "ember_ingot", 300 }, { "ember_ingot", 500 } },
+			{ kind = "track", id = "pickaxe_power", level = 6 },
+			{ kind = "track", id = "bigger_bag", level = 8 }
+		),
+		chain({ { "ember_ingot", 800 }, { "heat_engine", 80 } }, { kind = "tier", id = "assembler", tier = 3 }),
+		chain({ { "gem", 300 }, { "heat_engine", 180 } }, { kind = "tier", id = "cracker", tier = 3 }),
+		chain({ { "ember_ingot", 1_200 }, { "heat_engine", 250 } }, { kind = "track", id = "core_boost", level = 26 }),
+		chain({ { "heat_engine", 300 }, { "ember_ingot", 2_300 } }, { kind = "tier", id = "generator", tier = 2 }),
+		chain(
+			{ { "heat_engine", 400 }, { "ember_ingot", 2_800 }, { "heat_engine", 400 } },
+			{ kind = "recore" },
+			{ kind = "breakthrough", layer = 5 }
+		),
+	},
+	{
+		chain({ { "voltite_ore", 200 }, { "bolt_crystal", 150 } }, { kind = "building", id = "sorter" }),
+		chain({ { "volt_coil", 400 }, { "bolt_crystal", 300 } }, { kind = "recipe", id = "boost_volt_coil" }),
+		chain(
+			{ { "volt_coil", 700 }, { "storm_battery", 60 }, { "volt_coil", 1_000 } },
+			{ kind = "track", id = "core_boost", level = 36 }
+		),
+		chain(
+			{ { "storm_battery", 130 }, { "gem", 700 }, { "storm_battery", 200 } },
+			{ kind = "recipe", id = "boost_magma_cell" }
+		),
+		chain(
+			{ { "volt_coil", 2_000 }, { "storm_battery", 250 }, { "bolt_crystal", 700 } },
+			{ kind = "track", id = "pickaxe_power", level = 7 }
+		),
+		chain(
+			{ { "storm_battery", 300 }, { "volt_coil", 2_500 }, { "storm_battery", 300 } },
+			{ kind = "track", id = "offline_vault", level = 4 }
+		),
+		chain(
+			{ { "storm_battery", 330 }, { "volt_coil", 2_700 }, { "storm_battery", 330 } },
+			{ kind = "breakthrough", layer = 6 }
+		),
+	},
+	{
+		chain(
+			{ { "stardust", 250 }, { "starsteel", 500 }, { "starsteel", 900 } },
+			{ kind = "building", id = "tube_in" },
+			{ kind = "building", id = "tube_out" }
+		),
+		chain(
+			{ { "starsteel", 1_200 }, { "pocket_star", 60 }, { "starsteel", 1_300 }, { "pocket_star", 150 } },
+			{ kind = "track", id = "pickaxe_power", level = 8 }
+		),
+		chain(
+			{ { "pocket_star", 200 }, { "gem", 800 }, { "starsteel", 2_000 } },
+			{ kind = "track", id = "core_boost", level = 46 }
+		),
+		chain(
+			{ { "pocket_star", 250 }, { "starsteel", 2_000 }, { "pocket_star", 250 } },
+			{ kind = "hyperVein", rate = 2 }
+		),
+		chain(
+			{ { "pocket_star", 300 }, { "starsteel", 3_000 }, { "pocket_star", 320 } },
+			{ kind = "tier", id = "generator", tier = 3 }
+		),
+		chain(
+			{ { "pocket_star", 330 }, { "starsteel", 3_500 }, { "pocket_star", 330 }, { "gem", 1_000 } },
+			{ kind = "track", id = "offline_vault", level = 5 }
+		),
+		chain(
+			{ { "pocket_star", 340 }, { "starsteel", 3_400 }, { "pocket_star", 340 }, { "pocket_star", 350 } },
+			{ kind = "finale" }
+		),
 	},
 }
 

@@ -258,4 +258,120 @@ do
 	}
 end
 
+-- The game's content, with other nodes on its first floor.
+local function withNodes(nodes: { Types.NodeDef }): Types.Content
+	local content: Types.Content = table.clone(Content) :: any
+	content.floors = { { nodes = nodes, blocked = {} } }
+	return content
+end
+
+do
+	local layout: Layout = {}
+	-- A Crafter's Magma Cells go from one Generator to the next, and what they don't need is sold.
+	put(layout, "drill", 1, 2, 5, E, 2)
+	put(layout, "assembler", 1, 4, 4, E)
+	put(layout, "belt", 1, 7, 4, S)
+	put(layout, "belt", 1, 7, 6, N)
+	put(layout, "belt", 1, 7, 5, E)
+	for tier = 1, 3 do
+		local x = 5 + 3 * tier
+		put(layout, "generator", 1, x, 5, E, tier)
+		put(layout, "belt", 1, x + 2, 5, E)
+		put(layout, "belt", 1, x + 2, 6, N)
+	end
+	belts(layout, 1, 17, 5, 18, 5)
+	belts(layout, 1, 19, 5, 19, 21)
+	belts(layout, 1, 19, 22, 14, 22)
+	-- What they speed up.
+	local nodes: { Types.NodeDef } = { { x = 2, z = 5, item = "ember_ore" } }
+	for row, item in { "sunstone_ore", "sporeglass_ore", "prism_ore" } do
+		local z = 5 + 4 * row
+		table.insert(nodes, { x = 2, z = z, item = item })
+		put(layout, "drill", 1, 2, z, E)
+		put(layout, "forge", 1, 4, z, E)
+		put(layout, "belt", 1, 6, z + 1, N)
+		belts(layout, 1, 6, z, 9, z)
+	end
+	belts(layout, 1, 10, 9, 10, 21)
+	scenarios.power = {
+		about = "Three Generators in a row, one of each Mk, on Magma Cells",
+		content = withNodes(nodes),
+		floors = 1,
+		layout = layout,
+	}
+end
+
+do
+	local layout: Layout = {}
+	local function tube(typeId: string, x: number, z: number, rot: number, channel: number)
+		table.insert(layout, { typeId = typeId, floor = 1, x = x, z = z, rot = rot, tier = 2, config = channel })
+	end
+	-- Two Launchers share the first channel with two Catchers.
+	for z = 3, 7, 4 do
+		put(layout, "drill", 1, 2, z, E, 2)
+		belts(layout, 1, 4, z, 7, z, 2)
+		tube("tube_in", 8, z, E, 1)
+		tube("tube_out", 15, z, E, 1)
+		belts(layout, 1, 16, z, 18, z, 2)
+	end
+	belts(layout, 1, 19, 3, 19, 22, 2)
+	belts(layout, 1, 19, 23, 14, 23, 2)
+	-- The second channel goes straight to the Core.
+	put(layout, "drill", 1, 2, 13, E, 2)
+	belts(layout, 1, 4, 13, 7, 13, 2)
+	tube("tube_in", 8, 13, E, 2)
+	tube("tube_out", 12, 17, S, 2)
+	belts(layout, 1, 12, 18, 12, 21, 2)
+	scenarios.tubes = {
+		about = "Cargo Tubes: two Launchers and two Catchers on one channel, and a pair on another",
+		content = withNodes({
+			{ x = 2, z = 3, item = "ember_ingot" },
+			{ x = 2, z = 7, item = "glow_lantern" },
+			{ x = 2, z = 13, item = "prism_lens" },
+		}),
+		floors = 1,
+		layout = layout,
+	}
+end
+
+-- Layer 5's mixed veins, with the Bolt Crystals sorted from the ore.
+do
+	local layout: Layout = {}
+	put(layout, "drill", 5, 11, 7, S, 2)
+	put(layout, "belt", 5, 11, 9, E, 2)
+	put(layout, "belt", 5, 12, 9, S, 2)
+	table.insert(layout, {
+		typeId = "sorter",
+		floor = 5,
+		x = 12,
+		z = 10,
+		rot = S,
+		tier = 2,
+		filter = "bolt_crystal",
+	})
+	-- The ore goes to a Forge on each side.
+	put(layout, "belt", 5, 11, 10, W, 2)
+	put(layout, "belt", 5, 10, 10, S, 2)
+	put(layout, "forge", 5, 9, 11, S, 2)
+	put(layout, "belt", 5, 9, 13, E, 2)
+	belts(layout, 5, 10, 13, 10, 21, 2)
+	put(layout, "belt", 5, 13, 10, E, 2)
+	put(layout, "belt", 5, 14, 10, S, 2)
+	put(layout, "forge", 5, 14, 11, S, 2)
+	put(layout, "belt", 5, 15, 13, W, 2)
+	belts(layout, 5, 14, 13, 14, 21, 2)
+	put(layout, "belt", 5, 14, 22, W, 2)
+	-- The crystals run a Generator.
+	put(layout, "belt", 5, 12, 11, S, 2)
+	put(layout, "generator", 5, 12, 12, S)
+	put(layout, "belt", 5, 12, 14, E, 2)
+	belts(layout, 5, 13, 14, 13, 21, 2)
+	scenarios.vein = {
+		about = "Layer 5's mixed vein, with a Sorter sending Bolt Crystals to a Generator",
+		content = Content,
+		floors = 5,
+		layout = layout,
+	}
+end
+
 return scenarios

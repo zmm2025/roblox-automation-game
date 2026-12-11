@@ -529,9 +529,9 @@ describe("other services", function()
 		expect(#simService.layout(1)).toBe(1)
 		expectInStep(simClient, 1, 1)
 		-- The shaft is deeper than the layers there are.
-		simService.unlockFloor(1, 6)
+		simService.unlockFloor(1, 7)
 		session:run(10)
-		expect(simService.world():floors(1)).toBe(3)
+		expect(simService.world():floors(1)).toBe(6)
 		expectInStep(simClient, 1, 3)
 	end)
 

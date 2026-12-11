@@ -35,6 +35,7 @@ function simkit.content(nodes: { Types.NodeDef }?, floors: number?): Types.Conte
 			{ id = "geode", layer = 1, kind = "geode", value = 5 },
 			{ id = "gem_a", layer = 1, kind = "gem", value = 10 },
 			{ id = "gem_b", layer = 1, kind = "gem", value = 100 },
+			{ id = "bolt", layer = 1, kind = "fuel", value = 4 },
 		},
 		variants = {
 			{ id = "none", multiplier = 1 },
@@ -47,13 +48,14 @@ function simkit.content(nodes: { Types.NodeDef }?, floors: number?): Types.Conte
 			{ id = "sorter", kind = "sorter", width = 1, depth = 1, tiers = lanes, cost = 0 },
 			{ id = "bridge", kind = "bridge", width = 1, depth = 1, tiers = lanes, cost = 0 },
 			{ id = "lift", kind = "lift", width = 1, depth = 1, tiers = lanes, cost = 0 },
+			{ id = "tube_in", kind = "tube_in", width = 1, depth = 1, tiers = lanes, cost = 0 },
+			{ id = "tube_out", kind = "tube_out", width = 1, depth = 1, tiers = lanes, cost = 0 },
 			{
 				id = "drill",
 				kind = "drill",
 				width = 2,
 				depth = 2,
 				tiers = { { period = 20 }, { period = 10 }, { period = 5 } },
-				powerDraw = 10,
 				cost = 0,
 			},
 			{
@@ -62,7 +64,6 @@ function simkit.content(nodes: { Types.NodeDef }?, floors: number?): Types.Conte
 				width = 2,
 				depth = 2,
 				tiers = speeds,
-				powerDraw = 30,
 				cost = 0,
 			},
 			{
@@ -87,9 +88,7 @@ function simkit.content(nodes: { Types.NodeDef }?, floors: number?): Types.Conte
 				kind = "generator",
 				width = 2,
 				depth = 2,
-				tiers = { {} },
-				power = 20,
-				fuels = { coal = 50 },
+				tiers = { { boostPermille = 200 }, { boostPermille = 400 } },
 				cost = 0,
 			},
 		},
@@ -115,11 +114,29 @@ function simkit.content(nodes: { Types.NodeDef }?, floors: number?): Types.Conte
 				weighted = { { item = "gem_a", weight = 70 }, { item = "gem_b", weight = 30 } },
 				ticks = 10,
 			},
+			-- Both start locked.
+			{
+				id = "bars",
+				machine = "assembler",
+				inputs = { { item = "ore", count = 1 }, { item = "bolt", count = 1 } },
+				outputs = { { item = "bar", count = 2 } },
+				ticks = 20,
+				boosted = true,
+			},
+			{
+				id = "alloys",
+				machine = "assembler",
+				inputs = { { item = "bar", count = 1 }, { item = "bolt", count = 1 } },
+				outputs = { { item = "alloy", count = 3 } },
+				ticks = 20,
+				boosted = true,
+			},
 		},
 		floors = floorDefs,
 		core = { x = 10, z = 22, width = 4, depth = 2 },
 		nodeSize = 2,
 		powerBoostMaxPermille = 500,
+		fuels = { coal = 50, bolt = 100 },
 	}
 end
 
@@ -255,7 +272,22 @@ function simkit.rng(seed: number): Rng
 	end
 end
 
-local PARTS = { "belt", "belt", "belt", "belt", "belt", "splitter", "sorter", "bridge", "lift", "forge", "cracker" }
+local PARTS = {
+	"belt",
+	"belt",
+	"belt",
+	"belt",
+	"belt",
+	"belt",
+	"splitter",
+	"sorter",
+	"bridge",
+	"lift",
+	"tube_in",
+	"tube_out",
+	"forge",
+	"cracker",
+}
 local BIG_PARTS = { "assembler", "portal", "generator", "drill" }
 
 -- A command to place something somewhere that it fits, if one is found.
@@ -271,6 +303,9 @@ function simkit.randomPlace(world: Sim.World, rng: Rng): Types.Command?
 			floor, x, z = 1, node.x, node.z
 		end
 		local config = if typeId == "lift" then rng(0, 1) elseif typeId == "sorter" then rng(0, 4) else 0
+		if typeId == "tube_in" or typeId == "tube_out" then
+			config = rng(0, 2)
+		end
 		if Placement.canPlace(view, typeId, floor, x, z, rot, config) then
 			return { kind = "Place", typeId = typeId, floor = floor, x = x, z = z, rot = rot, config = config }
 		end
@@ -299,16 +334,20 @@ function simkit.broken(world: Sim.World): string?
 		local station = building.station
 		if station then
 			local kind = building.def.kind
-			if station.outN > (if kind == "drill" then 1 else 2) then
+			local room = if kind == "drill" then 1 else 2
+			for _, recipe in station.recipes do
+				room = math.max(room, recipe.room)
+			end
+			if station.outN > room then
 				problem = `building {id} has {station.outN} items leaving`
 			end
-			if station.recipe and station.outN + station.recipe.outputCount > 2 then
+			if station.recipe and station.outN + station.recipe.outputCount > station.recipe.room then
 				problem = `building {id} has no room for what it is making`
 			end
 			local total = 0
 			for item, count in station.inCount do
 				local cap = 2
-				for _, recipe in building.def.recipes do
+				for _, recipe in station.recipes do
 					cap = math.max(cap, 2 * (recipe.need[item] or 0))
 				end
 				total += count

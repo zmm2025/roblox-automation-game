@@ -131,7 +131,7 @@ end
 -- A random command, not always a valid one.
 local function randomCommand(world: Sim.World, rng: simkit.Rng): Types.Command
 	local id = rng(1, math.max(1, world.plots[1].nextId))
-	local pick = rng(1, 20)
+	local pick = rng(1, 21)
 	if pick <= 9 then
 		return simkit.randomPlace(world, rng) or { kind = "Remove", id = id }
 	elseif pick <= 11 then
@@ -155,6 +155,8 @@ local function randomCommand(world: Sim.World, rng: simkit.Rng): Types.Command
 		return { kind = "Boost", buildingIds = { id, id + 1 }, permille = 3000, untilTick = world:tick(1) + rng(0, 50) }
 	elseif pick == 19 then
 		return { kind = "SetNextVariant", drillId = id, variant = if rng(1, 2) == 1 then "shiny" else "golden" }
+	elseif pick == 20 then
+		return { kind = "UnlockRecipe", recipeId = if rng(1, 2) == 1 then "bars" else "alloys" }
 	end
 	return if rng(1, 10) == 1 then { kind = "ClearItems" } else { kind = "UnlockFloor", floor = rng(0, 4) }
 end
@@ -526,6 +528,8 @@ describe("commands", function()
 				{ "BadConfig", { kind = "Configure", id = belt, config = 65536 } },
 				{ "FloorUnlocked", { kind = "UnlockFloor", floor = 1 } },
 				{ "UnknownFloor", { kind = "UnlockFloor", floor = 3 } },
+				{ "UnknownRecipe", { kind = "UnlockRecipe", recipeId = "no_such" } },
+				{ "RecipeUnlocked", { kind = "UnlockRecipe", recipeId = "alloy" } },
 				{ "BadCommand", { kind = "SetSpeed", permille = -1 } },
 				{ "BadCommand", { kind = "SetSpeed", permille = 0.5 } },
 				{ "BadCommand", { kind = "Boost", buildingIds = { belt }, permille = math.huge, untilTick = 5 } },

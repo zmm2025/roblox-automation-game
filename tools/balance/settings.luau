@@ -53,6 +53,10 @@ local Settings = {
 	-- the second one for a bigger backpack that isn't needed yet.
 	comfortFactor = 3,
 	needlessFactor = 12,
+	-- Building again after a Recore, what costs less than this much income comes first.
+	cheapSeconds = 20,
+	-- Even a player who doesn't mine does, when a quest gets nowhere for this long.
+	stuckSeconds = 30,
 	-- A backpack with room for fewer hits than this is too small.
 	bagHits = 10,
 
@@ -64,7 +68,7 @@ local Settings = {
 	-- Waits shorter than this aren't listed.
 	waitSeconds = 20,
 	-- Gives up after this long.
-	limitSeconds = 3 * 60 * 60,
+	limitSeconds = 5 * 60 * 60,
 }
 
 return Settings

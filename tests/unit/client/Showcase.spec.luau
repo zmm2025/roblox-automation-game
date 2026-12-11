@@ -3,6 +3,7 @@
 local Content = require("../../../src/shared/content/Content")
 local Showcase = require("../../../src/client/factory/Showcase")
 local Sim = require("../../../src/shared/sim/Sim")
+local Visuals = require("../../../src/shared/content/Visuals")
 local harness = require("../../harness")
 
 local describe, it, expect = harness.describe, harness.it, harness.expect
@@ -33,7 +34,7 @@ describe("the showcase factory", function()
 			found[building.typeId] = true
 		end)
 		for _, def in Content.buildings do
-			expect(found[def.id] == true).toBe(def.outline ~= true)
+			expect(found[def.id] == true).toBe(not Visuals.buildings[def.id].placeholder)
 		end
 	end)
 

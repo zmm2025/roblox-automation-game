@@ -3,6 +3,7 @@
 local Content = require("../../../src/shared/content/Content")
 local Prices = require("../../../src/shared/rules/Prices")
 local Progress = require("../../../src/shared/rules/Progress")
+local Upgrades = require("../../../src/shared/content/Upgrades")
 local harness = require("../../harness")
 
 local describe, it, expect = harness.describe, harness.it, harness.expect
@@ -22,10 +23,11 @@ local function sell(state: Progress.State, count: number): { Progress.Event }
 	return Progress.applySales(state, { [item] = { none = count } })
 end
 
--- Completes quests until this one is active.
-local function reach(layer: number, number: number): Progress.State
+-- Completes quests until this one is active. Every layer is open, as if there had been a Recore.
+local function reach(layer: number, number: number, recores: number?): Progress.State
 	local state = Progress.new()
-	for _ = 1, 100 do
+	state.recores = recores or 1
+	for _ = 1, 200 do
 		local active = Progress.active(state)
 		if active == nil or active.layer == layer and active.number == number then
 			return state
@@ -105,9 +107,113 @@ describe("applySales", function()
 		expect(assert(Progress.active(state)).number).toBe(1)
 	end)
 
-	it("pays nothing for a layer there is nothing to buy on", function()
-		local events = sell(reach(3, 7), 10_000)
-		expect(events[3]).toEqual({ kind = "Breakthrough", layer = 4, cash = 0 })
+	it("goes through a quest's goals in turn", function()
+		local state = reach(4, 2)
+		local quest = Content.quests[4][2]
+		local more = quest.more :: { any }
+		local active = assert(Progress.active(state))
+		expect(active.part).toBe(1)
+		expect(active.parts).toBe(1 + #more)
+		expect(active.goal).toEqual(quest.goal)
+
+		local layer = state.layers[4]
+		local events = sell(state, quest.goal.count + 50)
+		expect(kinds(events)).toEqual({ "QuestProgress", "GoalComplete" })
+		expect(events[2]).toEqual({
+			kind = "GoalComplete",
+			layer = 4,
+			quest = 2,
+			part = 1,
+			parts = 1 + #more,
+			sparks = Content.tuning.sparks.goal,
+		})
+		expect(layer.quest).toBe(2)
+		active = assert(Progress.active(state))
+		expect(active.part).toBe(2)
+		expect(active.sold).toBe(0)
+		expect(active.goal).toEqual(more[1])
+		expect(Progress.isOnSale(state, "pickaxe_power", 6)).toBe(false)
+
+		for _ = 2, active.parts do
+			events = sell(state, 10_000)
+		end
+		expect(kinds(events)).toEqual({ "QuestProgress", "QuestComplete" })
+		expect(Progress.isOnSale(state, "pickaxe_power", 6)).toBe(true)
+		active = assert(Progress.active(state))
+		expect(active.number).toBe(3)
+		expect(active.part).toBe(1)
+	end)
+
+	it("fills the Core by the same amount for each goal of a quest", function()
+		local state = reach(4, 2)
+		local before = Progress.coreCharge(state)
+		sell(state, 100_000)
+		local parts = assert(Progress.active(state)).parts
+		expect(Progress.coreCharge(state) - before).toBeCloseTo(1 / #Content.quests[4] / parts)
+	end)
+
+	it("offers a Recore in place of a layer that needs one", function()
+		local state = reach(4, 7, 0)
+		expect((assert(Progress.active(state)).unlocks :: any)[1].kind).toBe("recore")
+		local events = {}
+		while Progress.active(state) do
+			events = sell(state, 100_000)
+		end
+		expect(kinds(events)).toEqual({ "QuestProgress", "QuestComplete" })
+		expect((events[2] :: any).unlocks).toEqual({ { kind = "recore" } })
+		expect(state.deepest).toBe(4)
+		expect(Progress.isLayerDone(state, 4)).toBe(true)
+		expect(Progress.coreCharge(state)).toBe(1)
+	end)
+
+	it("opens that layer after one", function()
+		local state = reach(4, 7, 1)
+		expect((assert(Progress.active(state)).unlocks :: any)[1].kind).toBe("breakthrough")
+		for _ = 1, assert(Progress.active(state)).parts do
+			sell(state, 100_000)
+		end
+		expect(state.deepest).toBe(5)
+	end)
+
+	it("asks for less on the layers cleared before a Recore", function()
+		local state = reach(1, 2)
+		state.cleared = 4
+		local full = Content.quests[1][2].goal.count
+		local permille = Content.tuning.recore.questPermille
+		expect(assert(Progress.active(state)).goal.count).toBe(math.ceil(full * permille / 1000))
+		-- The content isn't changed.
+		expect(Content.quests[1][2].goal.count).toBe(full)
+		state = reach(5, 1)
+		state.cleared = 4
+		expect(assert(Progress.active(state)).goal).toEqual(Content.quests[5][1].goal)
+	end)
+
+	it("ends with the finale", function()
+		local state = reach(6, 7)
+		expect(state.beacon).toBe(0)
+		local events = {}
+		while Progress.active(state) do
+			events = sell(state, 100_000)
+		end
+		expect(kinds(events)).toEqual({ "QuestProgress", "QuestComplete", "Finale" })
+		expect(events[3]).toEqual({ kind = "Finale", sparks = Content.tuning.sparks.finale, beacon = 1 })
+		expect(state.beacon).toBe(1)
+
+		-- Doing it again pays nothing more, and leaves the Beacon as it was.
+		state.beacon = 3
+		state.layers[6] = { quest = 7, sold = 0 }
+		while Progress.active(state) do
+			events = sell(state, 100_000)
+		end
+		expect(events[3]).toEqual({ kind = "Finale", sparks = 0, beacon = 3 })
+	end)
+
+	it("unlocks recipes and more Hyper Veins", function()
+		local state = reach(5, 3)
+		expect(state.recipes).toEqual({ boost_volt_coil = true })
+		expect(Progress.recipeCommands(state)).toEqual({ { kind = "UnlockRecipe", recipeId = "boost_volt_coil" } })
+		expect(state.veinRate).toBe(1)
+		expect(reach(6, 5).veinRate).toBe(2)
 	end)
 
 	it("only counts towards the deepest layer", function()
@@ -117,16 +223,20 @@ describe("applySales", function()
 
 	it("stops after the last quest there is", function()
 		local state = reach(99, 1)
-		expect(state.deepest).toBe(#Content.quests + 1)
+		expect(state.deepest).toBe(#Content.quests)
 		expect(Progress.active(state)).toBe(nil)
 		expect(Progress.applySales(state, { glow_lantern = { none = 100 } })).toEqual({})
-		expect(Progress.coreCharge(state)).toBe(0)
+		expect(Progress.coreCharge(state)).toBe(1)
 	end)
 
-	it("unlocks everything that isn't an outline by then", function()
+	it("unlocks everything by then", function()
 		local state = reach(99, 1)
 		for _, def in Content.buildings do
-			expect(Progress.isUnlocked(state, def.id)).toBe(not def.outline)
+			local top = if def.tiersWith then 1 else #def.tiers
+			expect(Progress.isUnlocked(state, def.id, if def.kind == "belt" then 1 else top)).toBe(true)
+		end
+		for id, levels in Upgrades do
+			expect(Progress.isOnSale(state, id, #levels)).toBe(true)
 		end
 		expect(state.codexLuck).toBe(true)
 	end)
@@ -166,11 +276,11 @@ describe("isUnlocked", function()
 	it("gives everything that goes with belts their tier", function()
 		local state = reach(99, 1)
 		state.tiers.belt = 2
-		for _, id in { "belt", "bridge", "splitter", "lift" } do
+		for _, id in { "belt", "bridge", "splitter", "lift", "sorter", "tube_in", "tube_out" } do
 			expect(Progress.isUnlocked(state, id, 2)).toBe(true)
 			expect(Progress.isUnlocked(state, id, 3)).toBe(false)
 		end
-		expect(Progress.isUnlocked(state, "sorter", 1)).toBe(false)
+		expect(Progress.isUnlocked(reach(5, 1), "sorter", 1)).toBe(false)
 	end)
 
 	it("doesn't give a tier of a building that is still locked", function()

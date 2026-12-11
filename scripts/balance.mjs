@@ -60,6 +60,9 @@ async function show(seed) {
 	for (const each of [timeline, layers, pace, ...reports.map(report.waits), results]) print(each);
 	console.log("");
 	for (const each of reports) await save(path.join(FOLDER, `${each.persona}.svg`), chart(each));
+	// Most of the game comes after layer 3.
+	const deep = reports.find(({ persona, layers }) => persona === "active" && layers.some(({ layer }) => layer === 4));
+	if (deep) await save(path.join(FOLDER, "active-deep.svg"), chart(deep, 4));
 	await save(path.join(FOLDER, "tables.svg"), tables([timeline, layers, pace, results]));
 	mustBeClean(reports);
 }
@@ -106,7 +109,7 @@ await main(async () => {
 		if (missed.length > 0) throw new ScriptError(`Missed: ${missed.join(", ")}`);
 	} else if (command === "layouts") {
 		await playAll([["active", options.seed, { layouts: true }]]);
-		for (const floor of [1, 2, 3]) {
+		for (const floor of [1, 2, 3, 4, 5, 6]) {
 			console.log(`Wrote ${await rasterise(path.join(FOLDER, `active-${options.seed}-floor${floor}.svg`))}`);
 		}
 	} else if (command === "compare" && folder) {

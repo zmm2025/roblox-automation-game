@@ -19,6 +19,7 @@ local COMMANDS: { Types.Command } = {
 	{ kind = "SetTier", id = 70000, tier = 3 },
 	{ kind = "Configure", id = 9, config = 65535 },
 	{ kind = "UnlockFloor", floor = 2 },
+	{ kind = "UnlockRecipe", recipeId = "alloys" },
 	{ kind = "SetSpeed", permille = 1500 },
 	{ kind = "Boost", buildingIds = { 1, 70000, 3 }, permille = 3000, untilTick = 123456 },
 	{ kind = "SetNextVariant", drillId = 12, variant = "golden" },

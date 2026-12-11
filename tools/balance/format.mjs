@@ -7,7 +7,7 @@ export function clock(seconds) {
 
 /** Cash, shortened. */
 export function cash(amount) {
-	for (const [size, letter] of [[1e6, "M"], [1e3, "K"]]) {
+	for (const [size, letter] of [[1e9, "B"], [1e6, "M"], [1e3, "K"]]) {
 		if (amount >= size) return `$${(amount / size).toFixed(amount >= size * 100 ? 0 : amount >= size * 10 ? 1 : 2)}${letter}`;
 	}
 	return `$${Math.round(amount)}`;

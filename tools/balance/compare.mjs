@@ -2,10 +2,10 @@
 
 import { GRID, GREY, INK, MUTED, SURFACE, line, text, wrap } from "./charts.mjs";
 import { cash, clock } from "./format.mjs";
-import { gapsOn, percentile } from "./pace.mjs";
+import { gapsOn, layerOf, percentile } from "./pace.mjs";
 
 const COLORS = ["#f47230", "#257de0"];
-const LAYERS = [1, 2, 3];
+const LAYERS = [1, 2, 3, 4, 5, 6];
 const WIDTH = 1200;
 const LEFT = 130;
 const RIGHT = WIDTH - 40;
@@ -29,14 +29,16 @@ export function gapChart(versions, targets) {
 	];
 	const most = 400;
 	const toX = (seconds) => LEFT + ((RIGHT - LEFT) * Math.log(Math.max(seconds, 0.5) / 0.5)) / Math.log(most / 0.5);
+	// Those that both versions reach.
+	const layers = LAYERS.filter((layer) => versions.every(({ reports }) => reports.some((report) => layerOf(report, layer))));
 	let y = 100;
 	const top = y;
-	const bottom = y + LAYERS.length * 190 - 20;
+	const bottom = y + layers.length * 190 - 20;
 	for (const seconds of [0.5, 1, 2, 5, 10, 20, 50, 100, 200, 400]) {
 		const x = toX(seconds);
 		body.push(line(x, top, x, bottom, GRID), text(x, bottom + 22, `${seconds} s`, { anchor: "middle" }));
 	}
-	for (const layer of LAYERS) {
+	for (const layer of layers) {
 		body.push(text(24, y + 26, `Layer ${layer}`, { size: 16, fill: INK, weight: 600 }));
 		const target = targets[layer - 1];
 		body.push(line(toX(target), y, toX(target), y + 170, INK, 1.5, 'stroke-dasharray="4 4"'));
@@ -60,10 +62,8 @@ export function gapChart(versions, targets) {
 	return wrap(WIDTH, bottom + 44, body);
 }
 
-const last = (list) => list[list.length - 1];
-
 const minutesAxis = (body, toX, seconds, top, bottom) => {
-	for (let minute = 0; minute * 60 <= seconds; minute += 5) {
+	for (let minute = 0; minute * 60 <= seconds; minute += seconds > 7200 ? 10 : 5) {
 		const x = toX(minute * 60);
 		body.push(line(x, top, x, bottom, GRID), text(x, bottom + 22, `${minute}:00`, { anchor: "middle" }));
 	}
@@ -118,19 +118,20 @@ export function questChart(versions) {
 		const y = top + 20 + i * 76;
 		body.push(text(24, y + 16, name, { fill: INK, weight: 600 }), text(24, y + 34, about, { size: 12 }));
 		let start = 0;
-		for (const { layer, quest, time } of report.quests) {
+		// A quest with several goals is in the list once for each, but the reports of earlier versions don't say so.
+		for (const { layer, quest, time } of report.quests.filter(({ last }) => last !== false)) {
 			const x = toX(start);
 			const width = toX(time) - x;
 			// Darker for each layer.
-			const opacity = [0.4, 0.7, 1][layer - 1];
+			const opacity = 0.3 + (0.7 * layer) / LAYERS.length;
 			body.push(`<rect x="${(x + 1).toFixed(1)}" y="${y}" width="${Math.max(1, width - 2).toFixed(1)}" height="32" rx="2" fill="${color}" fill-opacity="${opacity}"/>`);
 			if (width > 16) body.push(text(x + width / 2, y + 48, quest, { size: 11, anchor: "middle" }));
 			start = time;
 		}
-		const done = last(report.quests).time;
+		const done = report.quests.at(-1).time;
 		body.push(text(toX(done) - 4, y - 4, clock(done), { size: 12, anchor: "end", fill: INK }));
 	});
-	body.push(text(LEFT, bottom + 48, "Lighter blocks are layer 1, darker ones layer 3.", { size: 12, fill: MUTED }));
+	body.push(text(LEFT, bottom + 48, "The deeper the layer, the darker its blocks.", { size: 12, fill: MUTED }));
 	body.push(line(LEFT, bottom, RIGHT, bottom, GREY));
 	return wrap(WIDTH, bottom + 64, body);
 }

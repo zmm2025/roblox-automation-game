@@ -6,7 +6,8 @@
 export type ItemDef = {
 	id: string,
 	layer: number,
-	kind: "ore" | "part" | "product" | "geode" | "gem",
+	-- "fuel" is for burning, though it sells too.
+	kind: "ore" | "part" | "product" | "fuel" | "geode" | "gem",
 	-- Cash for one plain item.
 	value: number,
 	rarity: string?,
@@ -30,12 +31,16 @@ export type BuildingKind =
 	| "seller"
 	| "machine"
 	| "generator"
+	| "tube_in"
+	| "tube_out"
 
 export type TierDef = {
 	-- Belts and other lanes: units per tick. Machines: multiplies the work done per tick.
 	speed: number?,
 	-- Drills: ticks per item.
 	period: number?,
+	-- Generators: what one adds to the plot's speed while it has fuel.
+	boostPermille: number?,
 }
 
 export type BuildingDef = {
@@ -45,11 +50,6 @@ export type BuildingDef = {
 	width: number,
 	depth: number,
 	tiers: { TierDef },
-	-- Power used, and power made while burning.
-	powerDraw: number?,
-	power: number?,
-	-- Generators: item id to burn time in ticks.
-	fuels: { [string]: number }?,
 	-- Machines and generators: false makes one refuse what it can't use, instead of passing it through to its front.
 	passThrough: boolean?,
 
@@ -71,6 +71,8 @@ export type RecipeDef = {
 	outputs: { { item: string, count: number } }?,
 	weighted: { { item: string, weight: number } }?,
 	ticks: number,
+	-- Off until the plot unlocks it. Once it is on, machines prefer it to their other recipes.
+	boosted: boolean?,
 }
 
 -- A cell rectangle.
@@ -80,6 +82,8 @@ export type NodeDef = {
 	x: number,
 	z: number,
 	item: string,
+	-- What a drill here makes instead, over and over. A mixed vein.
+	cycle: { string }?,
 	-- Drills here take half as long.
 	rich: boolean?,
 }
@@ -102,6 +106,8 @@ export type Content = {
 	nodeSize: number,
 	-- The most that power can add to a plot's speed.
 	powerBoostMaxPermille: number,
+	-- What generators burn: item id to burn time in ticks.
+	fuels: { [string]: number },
 }
 
 -- Commands --------------------------------------------------------------------------------------------------------
@@ -135,6 +141,7 @@ export type Command =
 	| { kind: "SetTier", id: number, tier: number }
 	| { kind: "Configure", id: number, config: number?, filter: string? }
 	| { kind: "UnlockFloor", floor: number }
+	| { kind: "UnlockRecipe", recipeId: string }
 	| { kind: "SetSpeed", permille: number }
 	| { kind: "Boost", buildingIds: { number }, permille: number, untilTick: number }
 	| { kind: "SetNextVariant", drillId: number, variant: string }
@@ -196,6 +203,7 @@ export type LaneRef = {
 	dir: number,
 	-- The floor items leave on. Only differs from `floor` for a lift.
 	exitFloor: number,
+	-- A Tube Launcher's is longer than its cell. Items past Grid.CELL_UNITS are inside the tube.
 	length: number,
 }
 

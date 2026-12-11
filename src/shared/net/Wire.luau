@@ -33,6 +33,7 @@ export type Command =
 	| { kind: "SetTier", id: number, tier: number }
 	| { kind: "Configure", id: number, config: number }
 	| { kind: "UnlockFloor", floor: number }
+	| { kind: "UnlockRecipe", recipe: number }
 	| { kind: "SetSpeed", permille: number }
 	| { kind: "Boost", buildingIds: { number }, permille: number, untilTick: number }
 	| { kind: "SetNextVariant", drillId: number, variant: number }
@@ -56,6 +57,7 @@ export type Wire = typeof(setmetatable(
 		typeIndex: { [string]: number },
 		itemIndex: { [string]: number },
 		variantIndex: { [string]: number },
+		recipeIndex: { [string]: number },
 	},
 	Wire
 ))
@@ -74,6 +76,7 @@ function Wire.new(content: Types.Content): Wire
 		typeIndex = indexOf(content.buildings),
 		itemIndex = indexOf(content.items),
 		variantIndex = indexOf(content.variants),
+		recipeIndex = indexOf(content.recipes),
 	}, Wire)
 end
 
@@ -184,6 +187,11 @@ function Wire.pack(self: Wire, command: Types.Command): Command?
 		if fits(command.floor, U8) then
 			return { kind = "UnlockFloor", floor = command.floor }
 		end
+	elseif command.kind == "UnlockRecipe" then
+		local recipe = self.recipeIndex[command.recipeId]
+		if recipe then
+			return { kind = "UnlockRecipe", recipe = recipe }
+		end
 	elseif command.kind == "SetSpeed" then
 		if fits(command.permille, U32) then
 			return { kind = "SetSpeed", permille = command.permille }
@@ -247,6 +255,9 @@ function Wire.unpack(self: Wire, command: Command): Types.Command?
 	elseif command.kind == "SetNextVariant" then
 		local variant = self.content.variants[command.variant]
 		return if variant then { kind = "SetNextVariant", drillId = command.drillId, variant = variant.id } else nil
+	elseif command.kind == "UnlockRecipe" then
+		local recipe = self.content.recipes[command.recipe]
+		return if recipe then { kind = "UnlockRecipe", recipeId = recipe.id } else nil
 	elseif command.kind == "LoadLayout" then
 		local buildings = {}
 		for _, entry in command.buildings do

@@ -40,9 +40,9 @@ describe("hitting ore", function()
 	end)
 
 	it("gives more with Pickaxe Power", function()
-		for level, count in { 1, 2, 4, 8 } do
+		for level, count in { 1, 2, 4, 8, 16, 24, 32, 36 } do
 			local state = Mining.new(1)
-			Mining.hit(state, 0, "prism_ore", levels(level, 1))
+			Mining.hit(state, 0, "prism_ore", levels(level, 8))
 			expect(Mining.bagCount(state)).toBe(count)
 		end
 	end)
@@ -59,7 +59,7 @@ describe("hitting ore", function()
 	end)
 
 	it("stops when the backpack is full", function()
-		for bag, slots in { 10, 20, 40, 80, 160, 320 } do
+		for bag, slots in { 10, 20, 40, 80, 160, 320, 640, 1280 } do
 			local state = Mining.new(1)
 			hits(state, "sunstone_ore", slots, levels(1, bag))
 			expect(Mining.bagCount(state)).toBe(slots)
@@ -81,6 +81,68 @@ describe("hitting ore", function()
 			hits(state, "sunstone_ore", 1, levels(level, 6), true)
 			expect(Mining.bagCount(state)).toBe(count)
 		end
+	end)
+end)
+
+describe("hitting a mixed vein", function()
+	local CYCLE = { "voltite_ore", "voltite_ore", "voltite_ore", "bolt_crystal" }
+
+	-- What each of some hits gives.
+	local function gives(state: Mining.State, count: number, with: Upgrades.Levels, vein: boolean?): { string }
+		local results = {}
+		local now = state.hitAt or 0
+		for _ = 1, count do
+			now += 1
+			local hit = Mining.hit(state, now, "voltite_ore", with, vein, CYCLE)
+			table.insert(results, if hit.kind == "Ore" then `{hit.count} {hit.item}` else hit.kind)
+		end
+		return results
+	end
+
+	it("gives Bolt Crystals every fourth time", function()
+		local state = Mining.new(1)
+		expect(gives(state, 9, levels(1, 1))).toEqual({
+			"1 voltite_ore",
+			"1 voltite_ore",
+			"1 voltite_ore",
+			"1 bolt_crystal",
+			"1 voltite_ore",
+			"1 voltite_ore",
+			"1 voltite_ore",
+			"1 bolt_crystal",
+			"1 voltite_ore",
+		})
+		expect(state.bag).toEqual({ voltite_ore = 7, bolt_crystal = 2 })
+	end)
+
+	it("gives as many Bolt Crystals as it does ore", function()
+		expect(gives(Mining.new(1), 4, levels(3, 8))).toEqual({
+			"4 voltite_ore",
+			"4 voltite_ore",
+			"4 voltite_ore",
+			"4 bolt_crystal",
+		})
+		expect(gives(Mining.new(1), 4, levels(1, 8), true)[4]).toBe("3 bolt_crystal")
+	end)
+
+	it("doesn't count a hit that finds the backpack full", function()
+		local state = Mining.new(1)
+		expect(gives(state, 4, levels(3, 1))).toEqual({ "4 voltite_ore", "4 voltite_ore", "2 voltite_ore", "BagFull" })
+		Mining.sell(state)
+		expect(gives(state, 1, levels(3, 1))).toEqual({ "4 bolt_crystal" })
+	end)
+
+	it("is how the game's own are laid out", function()
+		local count = 0
+		for _, floor in Content.floors do
+			for _, node in floor.nodes do
+				if node.cycle then
+					count += 1
+					expect(node.cycle).toEqual(CYCLE)
+				end
+			end
+		end
+		expect(count > 0).toBe(true)
 	end)
 end)
 
@@ -199,6 +261,23 @@ describe("Hyper Veins", function()
 
 	it("are the same for the same seed", function()
 		expect(run(Mining.newVeins(5, 0), 2_000, { 1, 2, 3 })).toEqual(run(Mining.newVeins(5, 0), 2_000, { 1, 2, 3 }))
+	end)
+
+	it("come twice as often at twice the rate", function()
+		local function starts(rate: number?): number
+			local veins = Mining.newVeins(3, 0)
+			local count = 0
+			for now = 1, 20_000 do
+				local event = Mining.stepVeins(veins, now, { 1 }, rate)
+				if event and event.kind == "VeinStarted" then
+					count += 1
+				end
+			end
+			return count
+		end
+		local usual = starts()
+		expect(starts(1)).toBe(usual)
+		expect(math.abs(starts(2) - 2 * usual) <= usual / 10).toBe(true)
 	end)
 
 	it("overcharge the floor on the fifth hit only", function()

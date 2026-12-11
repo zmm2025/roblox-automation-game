@@ -1,23 +1,16 @@
 // What the game's pacing should be.
 
 import { clock } from "./format.mjs";
-import { firstDrill, gaps, gapsOn, layerOf, longestIdle, percentile, questTimes } from "./pace.mjs";
+import { firstDrill, gaps, gapsOn, goalTimes, layerOf, longestIdle, percentile, timeBack, timeOn } from "./pace.mjs";
 
 const MINUTE = 60;
 
 /** The middle gap between purchases on each layer, in seconds. */
-export const GAP_LIMITS = [20, 30, 45];
+export const GAP_LIMITS = [20, 30, 45, 45, 45, 45];
 
 /** Nothing at all counts as taking forever. */
 const longest = (seconds) => (seconds.length > 0 ? Math.max(...seconds) : Infinity);
 const middle = (seconds) => percentile(seconds, 0.5) ?? Infinity;
-
-const timeOn = (report, layer) => {
-	const on = layerOf(report, layer);
-	// Reaching the next layer, or the end, is what finishes one.
-	const done = report.breakthroughs.some((breakthrough) => breakthrough.layer === layer + 1);
-	return on && done ? on.finish - on.start : Infinity;
-};
 
 const incomeOn = (report, layer) => {
 	const on = layerOf(report, layer);
@@ -30,7 +23,7 @@ const byHand = (report, layer) => {
 };
 
 const questAt = (report, layer, number) =>
-	report.quests.find((quest) => quest.layer === layer && quest.quest === number)?.time;
+	report.quests.find((quest) => quest.layer === layer && quest.quest === number && quest.last)?.time;
 
 const number = (value) => String(Math.round(value));
 const seconds = (value) => `${value < 10 ? value.toFixed(1) : Math.round(value)} s`;
@@ -55,14 +48,16 @@ const TARGETS = [
 	},
 	...perLayer(
 		"Time",
-		[[3 * MINUTE, 5 * MINUTE], [8 * MINUTE, 12 * MINUTE], [15 * MINUTE, 22 * MINUTE]],
+		[[3, 5], [8, 12], [15, 22], [25, 35], [35, 45], [45, 60]].map((range) => range.map((minutes) => minutes * MINUTE)),
 		clock,
 		({ active }, layer) => timeOn(active, layer),
 	),
+	{ name: "Recore 1 back to layer 4", measure: ({ active }) => timeBack(active), max: 20 * MINUTE, show: clock },
+	{ name: "Core Shards from Recore 1", measure: ({ active }) => active.recores[0]?.shards, min: 14, max: 16, show: number },
 	...perLayer("Middle gap between purchases", GAP_LIMITS.map((max) => [0, max]), seconds, ({ active }, layer) =>
 		middle(gapsOn(active, layer)),
 	),
-	...perLayer("90th percentile gap", [[0, 60], [0, 90], [0, 120]], seconds, ({ active }, layer) =>
+	...perLayer("90th percentile gap", [60, 90, 120, 120, 120, 120].map((max) => [0, max]), seconds, ({ active }, layer) =>
 		percentile(gapsOn(active, layer), 0.9) ?? Infinity,
 	),
 	{
@@ -86,23 +81,30 @@ const TARGETS = [
 		show: seconds,
 		always: true,
 	},
-	...perLayer("Middle time a quest takes", [[0, 60], [0, 100], [0, 150]], seconds, ({ active }, layer) =>
-		middle(questTimes(active, layer)),
+	...perLayer("Middle time a goal takes", [60, 100, 150, 150, 150, 150].map((max) => [0, max]), seconds, ({ active }, layer) =>
+		middle(goalTimes(active, layer)),
 	),
-	...[2, 3].map((layer) => ({
+	{
+		name: "Longest time a goal takes",
+		measure: ({ active }) => longest(active.layers.flatMap(({ layer, run }) => goalTimes(active, layer, run))),
+		max: 4 * MINUTE,
+		show: seconds,
+		always: true,
+	},
+	...[2, 3, 4, 5, 6].map((layer) => ({
 		name: `First Drill on layer ${layer}, from arriving`,
 		measure: ({ active }) => firstDrill(active, layer),
 		max: 20,
 		show: seconds,
 		always: true,
 	})),
-	...perLayer("Cash mined by hand", [[0.25, 0.6], [0.15, 0.4], [0.1, 0.3]], percent, ({ active }, layer) =>
+	...perLayer("Cash mined by hand", [[0.25, 0.6], [0.15, 0.4], [0.1, 0.3], [0.1, 0.4], [0.1, 0.4], [0.1, 0.4]], percent, ({ active }, layer) =>
 		byHand(active, layer),
 	),
-	...perLayer("Idle's time next to active's", [[undefined, 1.6], [undefined, 1.6], [undefined, 1.6]], ratio, ({ active, idle }, layer) =>
+	...perLayer("Idle's time next to active's", Array(6).fill([undefined, 1.6]), ratio, ({ active, idle }, layer) =>
 		timeOn(idle, layer) / timeOn(active, layer),
 	),
-	...perLayer("Income next to idle's", [[1.2], [1.2], [1.2]], ratio, ({ active, idle }, layer) =>
+	...perLayer("Income next to idle's", Array(6).fill([1.2]), ratio, ({ active, idle }, layer) =>
 		incomeOn(active, layer) / incomeOn(idle, layer),
 	),
 ];

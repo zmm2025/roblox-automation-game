@@ -24,6 +24,7 @@ local ACTIONS: { any } = {
 }
 local COMMANDS: { any } = {
 	{ kind = "UnlockFloor", floor = 6 },
+	{ kind = "UnlockRecipe", recipe = 255 },
 	{ kind = "SetSpeed", permille = 1000000 },
 	{ kind = "Boost", buildingIds = { 1, 4294967295 }, permille = 8000, untilTick = 4294967295 },
 	{ kind = "Boost", buildingIds = {}, permille = 1000, untilTick = 0 },
