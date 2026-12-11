@@ -1,7 +1,7 @@
 --!strict
 --# selene: allow(mixed_table)
--- Store.moment, big at the bottom of the screen, below the player: something unlocked, or a layer opened. It takes no
--- input, so it never gets in the way.
+-- Store.moment, big at the bottom of the screen, below the player: something unlocked, or a layer opened. In build mode
+-- it's above the hotbar. It takes no input, so it never gets in the way.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -95,7 +95,10 @@ return function(): any
 	return New("Frame")({
 		Name = "Moment",
 		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -70),
+		Position = function()
+			local lift = if not Store.buildActive() then 70 elseif Viewport.compact() then 150 else 250
+			return UDim2.new(0.5, 0, 1, -lift)
+		end,
 		Size = UDim2.fromOffset(520, 210),
 		BackgroundTransparency = 1,
 		Visible = Motion.linger(present, Theme.motion.panelOut.Time),
