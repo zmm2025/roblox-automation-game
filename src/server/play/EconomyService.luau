@@ -26,7 +26,7 @@ type Event<T...> = {
 	Connect: (self: any, handler: (T...) -> ()) -> { Disconnect: (self: any) -> () },
 }
 
-type Message = { cash: number, cashPerSecond: number, sparks: number, shards: number }
+type Message = { cash: number, cashPerSecond: number, sparks: number, shards: number, lifetime: number }
 
 type Account = {
 	rate: Wallet.Rate,
@@ -40,6 +40,8 @@ type Account = {
 local TICK_SECONDS = 1 / Grid.TICKS_PER_SECOND
 -- How many more times to raise lanes after buying an upgrade, SyncConfig.PLAYER_SECONDS apart.
 local RAISES = 2
+-- The most levels one request can buy.
+local MOST_AT_ONCE = 500
 
 local EconomyService = {}
 
@@ -167,11 +169,10 @@ local function raiseLanes(player: Player)
 	end
 end
 
--- Buys the next level of an upgrade. Returns a Reason.
-function EconomyService.buyUpgrade(player: Player, id: string): string
+-- Pays for and takes the next level of an upgrade. Returns a Reason.
+local function buyLevel(data: PlayerData.Data, id: string): string
 	local Reason = EconomyService.Reason
-	local data, account = PlayerData.get(player), accounts[player]
-	if data == nil or account == nil or data.upgrades[id] == nil then
+	if data.upgrades[id] == nil then
 		return Reason.NotUnlocked
 	elseif Upgrades.next(data.upgrades, id) == nil then
 		return Reason.MaxedOut
@@ -183,23 +184,64 @@ function EconomyService.buyUpgrade(player: Player, id: string): string
 		return Reason.CannotAfford
 	end
 	Upgrades.raise(data.upgrades, id)
-	raiseLanes(player)
-	-- Again in a moment, for any that were about to be placed.
-	account.raising = RAISES
-	EconomyService.upgraded:Fire(player, id)
 	return Reason.Ok
 end
 
-local function answerBuy(player: Player, id: string)
+-- Buys levels of an upgrade, one after another at their own prices, until `most` are bought or the next can't be.
+-- Returns how many were bought, and the Reason it stopped, which is Ok when it got to `most`.
+function EconomyService.buyUpgrades(player: Player, id: string, most: number): (number, string)
+	local data, account = PlayerData.get(player), accounts[player]
+	if data == nil or account == nil then
+		return 0, EconomyService.Reason.NotUnlocked
+	end
+	local count, reason = 0, EconomyService.Reason.Ok
+	while count < most do
+		reason = buyLevel(data, id)
+		if reason ~= EconomyService.Reason.Ok then
+			break
+		end
+		count += 1
+	end
+	if count > 0 then
+		raiseLanes(player)
+		-- Again in a moment, for any that were about to be placed.
+		account.raising = RAISES
+		EconomyService.upgraded:Fire(player, id)
+	end
+	return count, reason
+end
+
+-- Buys the next level of an upgrade. Returns a Reason.
+function EconomyService.buyUpgrade(player: Player, id: string): string
+	local _, reason = EconomyService.buyUpgrades(player, id, 1)
+	return reason
+end
+
+local function answerBuy(player: Player, id: string, max: boolean)
 	local account = accounts[player]
 	if account == nil then
 		return
 	end
-	local reason: string = EconomyService.Reason.RateLimited
+	local count, reason = 0, EconomyService.Reason.RateLimited
 	if account.buying:take(os.clock()) then
-		reason = EconomyService.buyUpgrade(player, id)
+		count, reason = EconomyService.buyUpgrades(player, id, if max then MOST_AT_ONCE else 1)
 	end
-	Net.UpgradeResult.fire(player, { id = id, ok = reason == EconomyService.Reason.Ok, reason = reason })
+	Net.UpgradeResult.fire(player, { id = id, ok = count > 0, reason = reason, count = count })
+end
+
+-- Starts measuring a player's earnings afresh, and tells them about the upgrades a Recore took back.
+function EconomyService.restart(player: Player)
+	local data, account = PlayerData.get(player), accounts[player]
+	if data == nil or account == nil then
+		return
+	end
+	account.rate = Wallet.newRate(os.clock(), 0)
+	data.offlineRate = 0
+	for id in data.upgrades do
+		if Upgrades.resets(id) then
+			EconomyService.upgraded:Fire(player, id)
+		end
+	end
 end
 
 -- Telling players -------------------------------------------------------------------------------------------------------
@@ -211,6 +253,7 @@ local function tell(player: Player, account: Account, data: PlayerData.Data)
 		cashPerSecond = Wallet.liveRate(account.rate, os.clock()),
 		sparks = wallet.sparks,
 		shards = wallet.shards,
+		lifetime = wallet.lifetime,
 	}
 	local sent = account.sent
 	if
@@ -219,6 +262,7 @@ local function tell(player: Player, account: Account, data: PlayerData.Data)
 		or sent.cashPerSecond ~= message.cashPerSecond
 		or sent.sparks ~= message.sparks
 		or sent.shards ~= message.shards
+		or sent.lifetime ~= message.lifetime
 	then
 		account.sent = message
 		Net.Wallet.fire(player, message)
@@ -271,7 +315,7 @@ end
 function EconomyService.start()
 	Friends.start()
 	Net.BuyUpgrade.on(function(player, message)
-		answerBuy(player, message.id)
+		answerBuy(player, message.id, message.max == true)
 	end)
 	RunService.Heartbeat:Connect(step)
 end

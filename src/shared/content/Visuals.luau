@@ -92,6 +92,20 @@ local Visuals = {
 		voltite_ore = "node_prism",
 		stardust = "node_prism",
 	} :: { [string]: string },
+	-- Placeholders: colours over the borrowed node models until layers 4 to 6 have their own. A mixed vein's glowing
+	-- parts take the colour of the rarest thing in its cycle.
+	nodeTints = {
+		ember_ore = "#ff5a1f",
+		voltite_ore = "#ffe14d",
+		stardust = "#ff6ef0",
+	} :: { [string]: string },
+
+	-- Cargo Tubes: the colour of each channel, from 1. A Launcher's ring and a Catcher's ring take their channel's.
+	channels = { "#ff4757", "#ff8a1f", "#ffd23d", "#43e56b", "#4de8ff", "#3d8bff", "#a259ff", "#ff5fb8" },
+	-- A Generator's glow while it burns fuel, and while it has none.
+	generator = { fuelled = "#ffb020", empty = "#4a3a5e" },
+	-- The ring that runs across a floor when its power reaches the most.
+	surge = "#ffe14d",
 
 	items = {
 		sunstone_ore = { model = "item_sunstone_ore", color = "#ffb02e" },

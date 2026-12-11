@@ -263,14 +263,21 @@ return {
 		reward = "Unlocks {item}",
 		-- Which goal of a quest that has several.
 		part = "Part {count} of {target}",
+		-- The card's heading, for a quest with several goals.
+		titlePart = "Core Quest · Part {count} of {target}",
+		-- The bar on the small card, which has no heading, for a quest with several goals.
+		progressPart = "{count}/{target} · {part}/{parts}",
 		partComplete = "Part done! +{count} Sparks",
+		-- What the unlocks that aren't buildings or upgrades are called. Boosted recipes go by their id.
 		rewards = {
-			doubleCoils = "Boosted Recipe: Double Volt Coils",
-			tripleCells = "Boosted Recipe: Triple Magma Cells",
+			boost_volt_coil = "Double Volt Coils",
+			boost_magma_cell = "Triple Magma Cells",
 			hyperVein = "Hyper Veins twice as often",
 			recore = "Recore",
 			finale = "Star Beacon",
 		},
+		-- On the unlock card for a boosted recipe.
+		recipeCard = "Boosted Recipe!",
 		sparkReward = "Quest reward! +{count} Sparks",
 		breakthroughReady = "Ready to break through!",
 		unlockCard = {
@@ -426,6 +433,23 @@ return {
 		beltDragHint = "Drag to lay belts",
 		liftUp = "Goes up a floor",
 		liftDown = "Goes down a floor",
+		-- Picking what a Sorter sends straight ahead, and a tube's colour.
+		config = {
+			filterTitle = "Straight ahead: {item}",
+			anyRare = "Any Rare",
+			clear = "Clear",
+			nothing = "Nothing",
+			-- With how many other tubes share its colour.
+			channelTitle = "Tube color · {count} linked",
+		},
+		-- Building a floor again from its blueprint.
+		rebuild = {
+			button = "Rebuild Floor",
+			price = "Rebuild {cash}",
+			done = "Rebuilt {count} parts for {cash}!",
+			nothing = "This floor is all built!",
+			cantAfford = "Not enough cash to rebuild",
+		},
 		moreSlot = "More",
 		menu = {
 			title = "Build Menu",
@@ -446,6 +470,7 @@ return {
 			floorFull = "This floor is full",
 			beltSpeed = "Buy Belt Speed in Shop",
 			gone = "That's already gone",
+			badConfig = "That setting won't work here",
 		},
 	},
 
@@ -482,6 +507,9 @@ return {
 		coreBoost = "Core Boost",
 		offlineVault = "Offline Vault",
 		buy = "Buy",
+		-- Buys as many levels as there is cash for.
+		buyMax = "Max",
+		boughtMany = "+{count} levels!",
 		maxed = "Maxed",
 		-- Where to unlock what isn't on sale yet.
 		lockedQuest = "Finish Core Quest {quest}",
@@ -531,6 +559,9 @@ return {
 		boost = "+{percent}% speed",
 		full = "Max power!",
 		noFuel = "Generators need fuel",
+		-- The meter: what power adds now, against the most it can.
+		meter = "+{percent}% · Max +{cap}%",
+		surge = "MAX POWER! Everything runs faster!",
 	},
 
 	travel = {
@@ -627,10 +658,21 @@ return {
 		confirm = "Recore Now",
 		cancel = "Not Yet",
 		locked = "Beat Layer 4 to unlock Recore",
-		done = "Recore Complete! Bigger Drill unlocked!",
+		done = "Recore Complete! Your Core Shards boost every sale.",
 		rebuildBlueprint = "Rebuild Floor",
 		rebuildCost = "Rebuild for {cash}",
 		shardBonus = "+5% cash per Core Shard",
+		-- The Recore screen.
+		gainTitle = "You get",
+		gain = "+{count} Core Shards",
+		have = "You have {count} Core Shards: +{percent}% cash forever",
+		keepsTitle = "You keep",
+		resetsTitle = "Resets",
+		opensLayers = "Opens Layers 5 and 6!",
+		raisesBeacon = "Grows your Star Beacon!",
+		confirmAgain = "Tap again to Recore!",
+		count = "Recore {count}",
+		blueprintsReady = "Blueprints saved! Rebuild any floor in Build mode.",
 	},
 
 	social = {
@@ -657,6 +699,7 @@ return {
 		body = "Your Star Beacon shines on the Top Rim for everyone to see.",
 		sparkReward = "Finale reward! +{count} Sparks",
 		beaconRaised = "Your Star Beacon grew to level {level}!",
+		recoreOffer = "Recore again to grow your Star Beacon!",
 	},
 
 	settings = {

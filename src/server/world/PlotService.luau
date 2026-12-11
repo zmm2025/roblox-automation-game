@@ -216,6 +216,11 @@ function PlotService.unlockFloor(plotIndex: number, floor: number, quiet: boolea
 	openTo(plots[plotIndex], floor, quiet == true)
 end
 
+-- Seals every floor but the first again, as a Recore does.
+function PlotService.relock(plotIndex: number)
+	reseal(plots[plotIndex])
+end
+
 -- Puts a player's character back on their own floor 1.
 function PlotService.sendHome(player: Player)
 	local plot = plotOf(player)

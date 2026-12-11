@@ -8,6 +8,7 @@ local Kinds = require(script.Parent.Kinds)
 local LanePath = require(script.Parent.LanePath)
 local Layout = require(script.Parent.Layout)
 local Pieces = require(script.Parent.Pieces)
+local Settings = require(ReplicatedStorage.Shared.rules.Settings)
 local Visuals = require(ReplicatedStorage.Shared.content.Visuals)
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
 
@@ -50,6 +51,8 @@ type Options = {
 	origin: CFrame,
 	-- Floors down, for a lift.
 	drop: number?,
+	-- A Sorter's filter or a tube's channel.
+	config: number?,
 }
 
 local CELL = WorldConfig.CELL
@@ -174,6 +177,46 @@ local function addTrim(self: BuildingModel, kind: string, look: Layout.Look, wid
 	end
 end
 
+-- Placeholders until these have models of their own -------------------------------------------------------------------
+
+-- A ring in the tube's channel colour around its top, so that a pair can be told apart from the others.
+local function addChannelRing(self: BuildingModel, config: number)
+	local color = Colors.glow(Visuals.channels[Settings.channel(config)])
+	local reach, thick = 1.9, 0.36
+	for side = 0, 3 do
+		local turn = BuildingModel.turn(side)
+		local bar = Pieces.block(Vector3.new(reach * 2 + thick, 0.5, thick), color, Enum.Material.Neon)
+		add(self, bar, turn * CFrame.new(0, 2.7, -reach))
+	end
+	local core = Pieces.block(Vector3.new(1.6, 0.3, 1.6), color, Enum.Material.Neon)
+	add(self, core, CFrame.new(0, 2.6, 0))
+end
+
+-- A gem of the colour of what a Sorter sends straight ahead, floating over it. White for any rare.
+local function addFilterPip(self: BuildingModel, config: number)
+	local id = Settings.filterId(config)
+	if id == nil then
+		return
+	end
+	local item = Visuals.items[id]
+	local color = if item and config ~= Settings.ANY_VARIANT then Colors.glow(item.color) else Color3.new(1, 1, 1)
+	local pip = Pieces.block(Vector3.new(1.2, 1.2, 1.2), color, Enum.Material.Neon)
+	add(self, pip, CFrame.new(0, 3.4, 0) * CFrame.Angles(math.rad(45), 0, math.rad(35.26)))
+end
+
+-- The glowing stripes on a Generator, which are bright while it burns fuel and dim without.
+local function addGeneratorGlow(self: BuildingModel, width: number, depth: number)
+	local color = Colors.glow(Visuals.generator.fuelled)
+	for _, x in { -0.3, 0.3 } do
+		local stripe: BasePart = Pieces.block(Vector3.new(0.5, 3.2, depth * CELL - 0.4), color, Enum.Material.Neon)
+		add(self, stripe, CFrame.new(x * width * CELL, 2, 0))
+		table.insert(self.glows, { part = stripe, color = color })
+	end
+	local flame: BasePart = Pieces.block(Vector3.new(1.6, 1.6, 1.6), color, Enum.Material.Neon)
+	add(self, flame, CFrame.new(0, 4.8, 0) * CFrame.Angles(0, math.rad(45), 0))
+	table.insert(self.glows, { part = flame, color = color })
+end
+
 -- The middle of a footprint on a plot's floor, facing north.
 function BuildingModel.origin(
 	plotIndex: number,
@@ -238,6 +281,14 @@ function BuildingModel.new(options: Options): BuildingModel
 	end
 	if options.tier > 1 then
 		addTrim(self, def.kind, look, width, depth, options.tier)
+	end
+	local kind = def and def.kind
+	if kind == "tube_in" or kind == "tube_out" then
+		addChannelRing(self, options.config or 0)
+	elseif kind == "sorter" then
+		addFilterPip(self, options.config or 0)
+	elseif kind == "generator" then
+		addGeneratorGlow(self, width, depth)
 	end
 	for i, offset in self.offsets do
 		self.height = math.max(self.height, math.min(offset.Y + self.sizes[i].Y / 2, WorldConfig.FLOOR_HEIGHT / 2))

@@ -10,6 +10,7 @@ local Icon = require("../components/Icon")
 local Label = require("../components/Label")
 local Modal = require("../components/Modal")
 local New = require("../New")
+local RecoreScreen = require("./RecoreScreen")
 local Shop = require("./Shop")
 local Store = require("../../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
@@ -50,9 +51,7 @@ local SCREENS: { [Store.Screen]: Screen } = {
 		title = Strings.recore.title,
 		icon = "recore",
 		fill = Theme.fills.pink,
-		body = function()
-			return if Store.unlocks().recore then Strings.recore.shardBonus else Strings.recore.locked
-		end,
+		view = RecoreScreen,
 	},
 	settings = {
 		title = Strings.hud.settings,

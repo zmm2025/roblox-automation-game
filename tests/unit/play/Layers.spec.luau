@@ -1,0 +1,283 @@
+--!strict
+-- Layers 4 to 6 on the server: quests with several goals, boosted recipes, settings, the Recore, blueprints and the
+-- finale.
+
+local Content = require("../../../src/shared/content/Content")
+local Recore = require("../../../src/shared/rules/Recore")
+local Settings = require("../../../src/shared/rules/Settings")
+local harness = require("../../harness")
+local place = require("../../place")
+
+local describe, it, expect = harness.describe, harness.it, harness.expect
+
+type Table = { [string]: any }
+
+local NODE = Content.floors[1].nodes[1]
+local DRILL = { kind = "Place", typeId = "drill", floor = 1, x = NODE.x, z = NODE.z, rot = 2 }
+
+local function start(): any
+	return place.start({ play = true } :: any)
+end
+
+local function join(session: any): (any, Table)
+	local player = session:join()
+	local heard: Table = { rewards = {}, upgrades = {}, rebuilds = {}, blueprints = {} }
+	local net = player.client("build/net/Client")
+	for _, name in { "Wallet", "Progress", "Unlocks" } do
+		net[name].on(function(message: any)
+			heard[name] = message
+		end)
+	end
+	local lists = {
+		Reward = heard.rewards,
+		UpgradeResult = heard.upgrades,
+		RebuildResult = heard.rebuilds,
+		Blueprints = heard.blueprints,
+	}
+	for name, list in lists :: Table do
+		net[name].on(function(message: any)
+			table.insert(list, message)
+		end)
+	end
+	session:run(0.5)
+	return player, heard
+end
+
+local function server(session: any, name: string): any
+	return session.server(`src/server/{name}`)
+end
+
+local function dataOf(session: any, player: any): any
+	return server(session, "play/PlayerData").get(player)
+end
+
+local function build(session: any, player: any, commands: { any }): string
+	local request = player.client("src/client/sim/BuildClient").batch(commands)
+	session:run(0.5)
+	return request.reason
+end
+
+local function count(rewards: { any }, kind: string): number
+	local total = 0
+	for _, reward in rewards do
+		if reward.kind == kind then
+			total += 1
+		end
+	end
+	return total
+end
+
+-- Finishes quests until the player is on `layer`'s quest `quest`, doing a Recore when one is needed to go on.
+local function reach(session: any, player: any, layer: number, quest: number)
+	local progressService = server(session, "play/ProgressService")
+	local recoreService = server(session, "play/RecoreService")
+	for _ = 1, 500 do
+		local progress = dataOf(session, player).progress
+		local at = progress.layers[progress.deepest]
+		if progress.deepest == layer and at.quest >= quest then
+			break
+		end
+		if not progressService.completeQuest(player) then
+			assert(recoreService.recore(player), "stuck")
+		end
+	end
+	session:run(0.5)
+end
+
+local function plotOf(session: any, player: any): number
+	return session.plots.getPlot(player)
+end
+
+local function layoutOf(session: any, player: any): { any }
+	return server(session, "sim/SimService").layout(plotOf(session, player))
+end
+
+describe("quests with several goals", function()
+	it("say which part is under way, and pay Sparks for each", function()
+		local session = start()
+		local player, heard = join(session)
+		reach(session, player, 4, 2)
+		local quest = Content.quests[4][2]
+		expect(heard.Progress.part).toBe(1)
+		expect(heard.Progress.parts).toBe(1 + #(quest.more :: any))
+		expect(heard.Progress.count).toBe(quest.goal.count)
+		server(session, "play/ProgressService").completeQuest(player)
+		session:run(0.5)
+		expect(heard.Progress.part).toBe(2)
+		expect(heard.Progress.count).toBe((quest.more :: any)[1].count)
+		expect(count(heard.rewards, "Goal") > 0).toBe(true)
+	end)
+end)
+
+describe("the Recore", function()
+	it("is offered once layer 4 is done, and not before", function()
+		local session = start()
+		local player, heard = join(session)
+		reach(session, player, 4, #Content.quests[4])
+		expect(heard.Unlocks.recoreReady).toBe(false)
+		expect(server(session, "play/RecoreService").recore(player)).toBe(nil)
+		server(session, "play/ProgressService").completeQuest(player)
+		for _ = 1, 10 do
+			server(session, "play/ProgressService").completeQuest(player)
+		end
+		session:run(0.5)
+		expect(heard.Unlocks.recoreReady).toBe(true)
+	end)
+
+	it("keeps and resets the right things", function()
+		local session = start()
+		local player, heard = join(session)
+		reach(session, player, 4, #Content.quests[4] + 1)
+		local economy = server(session, "play/EconomyService")
+		economy.giveCash(player, 100_000)
+		expect(build(session, player, { DRILL })).toBe("Ok")
+		local data = dataOf(session, player)
+		data.upgrades.pickaxe_power = 4
+		local sparks = data.wallet.sparks
+		local expected = Recore.gain(data.wallet)
+		expect(expected > 0).toBe(true)
+
+		local paid = server(session, "play/RecoreService").recore(player)
+		session:run(1)
+		expect(paid).toBe(expected)
+		data = dataOf(session, player)
+		expect(data.wallet.shards).toBe(expected)
+		expect(data.wallet.sparks).toBe(sparks)
+		expect(data.wallet.cash).toBe(Content.tuning.startingCash)
+		expect(data.progress.deepest).toBe(1)
+		expect(data.progress.recores).toBe(1)
+		expect(data.progress.cleared).toBe(4)
+		expect(data.upgrades.pickaxe_power).toBe(1)
+		-- Unlocks are kept.
+		expect(data.progress.tracks.pickaxe_power ~= nil).toBe(true)
+		expect(#layoutOf(session, player)).toBe(0)
+		expect(session.plots.getUnlocked(plotOf(session, player))).toBe(1)
+		expect(#data.blueprints[1]).toBe(1)
+		expect(count(heard.rewards, "Recored")).toBe(1)
+		expect(#heard.blueprints).toBe(1)
+		expect(heard.Unlocks.recores).toBe(1)
+		expect(heard.Wallet.shards).toBe(expected)
+		-- The quests of the layers cleared before are smaller.
+		expect(heard.Progress.count).toBe(
+			math.ceil(Content.quests[1][1].goal.count * Content.tuning.recore.questPermille / 1000)
+		)
+	end)
+
+	it("lets a floor be built again from its blueprint, for a price", function()
+		local session = start()
+		local player, heard = join(session)
+		reach(session, player, 4, #Content.quests[4] + 1)
+		server(session, "play/EconomyService").giveCash(player, 100_000)
+		expect(build(session, player, { DRILL })).toBe("Ok")
+		server(session, "play/RecoreService").recore(player)
+		session:run(0.5)
+
+		local recoreService = server(session, "play/RecoreService")
+		dataOf(session, player).wallet.cash = 0
+		local reason = recoreService.rebuild(player, 1)
+		expect(reason == "CannotAfford" or reason == "Ok").toBe(true)
+		server(session, "play/EconomyService").giveCash(player, 100_000)
+		local net = player.client("build/net/Client")
+		net.RebuildFloor.fire({ floor = 1 })
+		session:run(1)
+		local last = heard.rebuilds[#heard.rebuilds]
+		expect(last.ok).toBe(true)
+		expect(last.changes >= 1).toBe(true)
+		local drills = 0
+		for _, building in layoutOf(session, player) do
+			if building.typeId == "drill" then
+				drills += 1
+			end
+		end
+		expect(drills).toBe(1)
+		-- Nothing is left to do.
+		expect((recoreService.rebuild(player, 1))).toBe("Nothing")
+		expect((recoreService.rebuild(player, 3))).toBe("NoBlueprint")
+	end)
+end)
+
+describe("layer 5", function()
+	it("unlocks a boosted recipe on the plot", function()
+		local session = start()
+		local player, heard = join(session)
+		local world = server(session, "sim/SimService").world()
+		reach(session, player, 5, 2)
+		expect(world:hasRecipe(plotOf(session, player), "boost_volt_coil")).toBe(false)
+		reach(session, player, 5, 3)
+		expect(world:hasRecipe(plotOf(session, player), "boost_volt_coil")).toBe(true)
+		expect(table.find(heard.Unlocks.recipes, "boost_volt_coil") ~= nil).toBe(true)
+		expect(table.find(heard.Unlocks.recipes, "boost_magma_cell")).toBe(nil)
+	end)
+
+	it("checks a Sorter's filter and other settings", function()
+		local session = start()
+		local player = join(session)
+		reach(session, player, 5, 2)
+		server(session, "play/EconomyService").giveCash(player, 1_000_000)
+		local sorter = { kind = "Place", typeId = "sorter", floor = 1, x = 4, z = 4, rot = 0 }
+		expect(build(session, player, { DRILL, sorter })).toBe("Ok")
+		local ids = {}
+		for _, building in server(session, "sim/SimService").world():placement(plotOf(session, player)).grid[1] do
+			if building and building.id > 0 then
+				ids[building.typeId] = building.id
+			end
+		end
+		local ember = Settings.filterConfig("ember_ore") :: number
+		expect(build(session, player, { { kind = "Configure", id = ids.sorter, config = ember } })).toBe("Ok")
+		expect(build(session, player, { { kind = "Configure", id = ids.sorter, config = Settings.ANY_VARIANT } })).toBe(
+			"Ok"
+		)
+		expect(build(session, player, { { kind = "Configure", id = ids.sorter, config = 9999 } })).toBe("BadConfig")
+		expect(build(session, player, { { kind = "Configure", id = ids.drill, config = 3 } })).toBe("BadConfig")
+		-- Placed with a setting it can't have.
+		local belt = { kind = "Place", typeId = "belt", floor = 1, x = 6, z = 6, rot = 0, config = 1 }
+		expect(build(session, player, { belt })).toBe("BadConfig")
+	end)
+end)
+
+describe("the finale", function()
+	it("fires once, lights the Beacon, and grows it with the next Recore", function()
+		local session = start()
+		local player, heard = join(session)
+		local progressService = server(session, "play/ProgressService")
+		reach(session, player, 6, #Content.quests[6])
+		while progressService.completeQuest(player) do
+			session:run(0.1)
+		end
+		session:run(0.5)
+		expect(count(heard.rewards, "Finale")).toBe(1)
+		expect(dataOf(session, player).progress.beacon).toBe(1)
+		expect(heard.Unlocks.beacon).toBe(1)
+		expect(progressService.completeQuest(player)).toBe(false)
+		session:run(0.5)
+		expect(count(heard.rewards, "Finale")).toBe(1)
+
+		server(session, "play/RecoreService").recore(player)
+		session:run(0.5)
+		expect(dataOf(session, player).progress.beacon).toBe(2)
+		expect(heard.Unlocks.beacon).toBe(2)
+	end)
+end)
+
+describe("buying", function()
+	it("as many levels as there is cash for", function()
+		local session = start()
+		local player, heard = join(session)
+		reach(session, player, 1, 4)
+		local data = dataOf(session, player)
+		local net = player.client("build/net/Client")
+		local total = 0
+		for level = 2, 4 do
+			total += (Content.upgrades.pickaxe_power[level].price :: any).amount
+		end
+		server(session, "play/EconomyService").giveCash(player, total)
+		data.wallet.cash = total
+		net.BuyUpgrade.fire({ id = "pickaxe_power", max = true })
+		session:run(0.5)
+		local last = heard.upgrades[#heard.upgrades]
+		expect(last.ok).toBe(true)
+		expect(last.count).toBe(3)
+		expect(data.upgrades.pickaxe_power).toBe(4)
+		expect(data.wallet.cash).toBe(0)
+	end)
+end)

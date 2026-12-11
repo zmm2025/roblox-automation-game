@@ -119,6 +119,29 @@ describe("points", function()
 		expectAt(between[#between], 2, LanePath.UPPER, 0)
 	end)
 
+	it("go to the middle of a Tube Launcher and up into its tube, from any side", function()
+		for side = 0, 3 do
+			local points = LanePath.points(route("tube", side, N))
+			expectAt(points[1], DX[side + 1] * 2, LanePath.DECK, DZ[side + 1] * 2)
+			expectAt(points[#points], 0, LanePath.TUBE_TOP, 0)
+			for i = 2, #points do
+				expect(points[i].y >= points[i - 1].y).toBe(true)
+				expect(points[i].faceY).toBe(0)
+			end
+		end
+	end)
+
+	it("drop out of a Tube Catcher's tube and leave by its front", function()
+		for dir = 0, 3 do
+			local points = LanePath.points(route("catch", (dir + 2) % 4, dir))
+			expectAt(points[1], 0, LanePath.TUBE_TOP, 0)
+			expectAt(points[#points], DX[dir + 1] * 2, LanePath.DECK, DZ[dir + 1] * 2)
+			for i = 2, #points do
+				expect(points[i].y <= points[i - 1].y).toBe(true)
+			end
+		end
+	end)
+
 	it("go up and down lifts, in and out through opposite sides", function()
 		for _, drop in { 1, -1 } do
 			local points = LanePath.points(route("lift", S, N, false, false, drop))

@@ -6,6 +6,8 @@
 --   /sparks 50        gives Sparks
 --   /quest            finishes the current quest
 --   /layer 2          finishes quests until that layer opens
+--   /recore           does a Recore, once layer 4 is done
+--   /rebuild 1        builds what can be paid for of a floor's blueprint
 --   /away 60          leaves and comes back, as if that many minutes had passed
 --   /factory starter  asks for a factory from DebugLayouts, which has to be unlocked and paid for as usual
 --
@@ -25,6 +27,7 @@ local MiningService = require(script.Parent.MiningService)
 local PlayerData = require(script.Parent.PlayerData)
 local PlotService = require(script.Parent.Parent.world.PlotService)
 local ProgressService = require(script.Parent.ProgressService)
+local RecoreService = require(script.Parent.RecoreService)
 local SimDebug = require(script.Parent.Parent.sim.SimDebug)
 local SimService = require(script.Parent.Parent.sim.SimService)
 
@@ -55,6 +58,12 @@ local commands: { [string]: (player: Player, ...any) -> any } = {
 			end
 		end
 		return true
+	end,
+	recore = function(player)
+		return RecoreService.recore(player)
+	end,
+	rebuild = function(player, floor)
+		return RecoreService.rebuild(player, whole(floor, 1))
 	end,
 	away = function(player, minutes)
 		PlayerData.release(player)
@@ -87,7 +96,7 @@ local commands: { [string]: (player: Player, ...any) -> any } = {
 }
 
 -- The ones that make sense in the chat.
-local CHAT = { "cash", "sparks", "quest", "layer", "away", "factory" }
+local CHAT = { "cash", "sparks", "quest", "layer", "recore", "rebuild", "away", "factory" }
 
 function PlayDebug.init() end
 

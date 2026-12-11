@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Grid = require(ReplicatedStorage.Shared.sim.Grid)
 local Placement = require(ReplicatedStorage.Shared.sim.Placement)
+local Settings = require(ReplicatedStorage.Shared.rules.Settings)
 local Sim = require(ReplicatedStorage.Shared.sim.Sim)
 local Types = require(ReplicatedStorage.Shared.sim.Types)
 
@@ -149,6 +150,8 @@ local function place(self: Draft, command: Types.LayoutBuilding): string
 		return reason
 	elseif tier < 1 or tier > #self.view.catalog.byId[command.typeId].tiers then
 		return Reason.BadTier
+	elseif command.filter == nil and not Settings.isValid(command.typeId, config) then
+		return Reason.BadConfig
 	elseif (self.total[command.floor] or 0) >= self.floorCap then
 		return FLOOR_FULL
 	end
@@ -256,7 +259,9 @@ local function change(self: Draft, command: Types.Command): string
 		return resettle(self, command.id, before, after)
 	elseif command.kind == "Configure" then
 		after.config = command.config or 0
-		if def.kind == "lift" then
+		if command.filter ~= nil or not Settings.isValid(before.typeId, after.config) then
+			return Reason.BadConfig
+		elseif def.kind == "lift" then
 			return resettle(self, command.id, before, after)
 		end
 	elseif command.kind == "SetTier" then

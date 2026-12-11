@@ -1,0 +1,154 @@
+--!strict
+-- The Recore: saves a player's floors as blueprints, takes them back to layer 1 for Core Shards, and builds a floor again
+-- from its blueprint when they ask.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerScriptService = game:GetService("ServerScriptService")
+
+local Blueprints = require(ReplicatedStorage.Shared.rules.Blueprints)
+local Content = require(ReplicatedStorage.Shared.content.Content)
+local EconomyService = require(script.Parent.EconomyService)
+local Net = require(ServerScriptService.Net)
+local PlayerData = require(script.Parent.PlayerData)
+local PlotService = require(script.Parent.Parent.world.PlotService)
+local Progress = require(ReplicatedStorage.Shared.rules.Progress)
+local ProgressService = require(script.Parent.ProgressService)
+local Recore = require(ReplicatedStorage.Shared.rules.Recore)
+local SavedLayout = require(ReplicatedStorage.Shared.rules.SavedLayout)
+local SimService = require(script.Parent.Parent.sim.SimService)
+local SyncConfig = require(ReplicatedStorage.Shared.net.SyncConfig)
+local TokenBucket = require(script.Parent.Parent.sim.TokenBucket)
+local Types = require(ReplicatedStorage.Shared.sim.Types)
+local Wire = require(ReplicatedStorage.Shared.net.Wire)
+
+local RecoreService = {}
+
+-- Why a rebuild did nothing.
+RecoreService.Reason = table.freeze({
+	Ok = "Ok",
+	RateLimited = "RateLimited",
+	NoBlueprint = "NoBlueprint",
+	-- The floor is built already.
+	Nothing = "Nothing",
+	CannotAfford = "CannotAfford",
+})
+
+local wire = Wire.new(Content)
+local limits: { [Player]: TokenBucket.TokenBucket } = {}
+
+-- A player's blueprints, by floor.
+local function savedOf(data: PlayerData.Data): Blueprints.Saved
+	local saved: Blueprints.Saved = {}
+	for _, entry in SavedLayout.unpack(data.blueprints) do
+		for floor = #saved + 1, entry.floor do
+			saved[floor] = {}
+		end
+		table.insert(saved[entry.floor], entry)
+	end
+	return saved
+end
+
+local function flatten(saved: Blueprints.Saved): { Types.LayoutBuilding }
+	local list: { Types.LayoutBuilding } = {}
+	for _, floor in saved do
+		table.move(floor, 1, #floor, #list + 1, list)
+	end
+	return list
+end
+
+local function sendBlueprints(player: Player, data: PlayerData.Data)
+	Net.Blueprints.fire(player, { layout = wire:packLayout(SavedLayout.unpack(data.blueprints)) })
+end
+
+local function take(player: Player): boolean
+	local limit: TokenBucket.TokenBucket? = limits[player]
+	return if limit then limit:take(os.clock()) else false
+end
+
+-- Does a Recore for a player, if they can have one. Returns the Core Shards it paid, or nil.
+function RecoreService.recore(player: Player): number?
+	local data, plotIndex = PlayerData.get(player), PlotService.getPlot(player)
+	if
+		data == nil
+		or plotIndex == nil
+		or not SimService.hasPlot(plotIndex)
+		or not Recore.isAvailable(data.progress)
+	then
+		return nil
+	end
+	local saved = Blueprints.capture(SimService.layout(plotIndex), savedOf(data))
+	data.blueprints = SavedLayout.pack(flatten(saved))
+	local shards = Recore.apply(data.wallet, data.progress, data.upgrades)
+
+	SimService.resetPlot(plotIndex)
+	for _, command in Progress.recipeCommands(data.progress) do
+		SimService.issue(plotIndex, command)
+	end
+	EconomyService.restart(player)
+	PlotService.sendHome(player)
+	Net.Reward.fire(player, { kind = "Recored", shards = shards, recores = data.progress.recores })
+	sendBlueprints(player, data)
+	ProgressService.refresh(player)
+	if data.progress.beacon > 0 then
+		ProgressService.beaconChanged:Fire(player, data.progress.beacon)
+	end
+	PlayerData.save(player)
+	return shards
+end
+
+-- Builds as much of a floor's blueprint as a player can pay for. Returns a Reason, how many changes it made, and what
+-- they cost.
+function RecoreService.rebuild(player: Player, floor: number): (string, number, number)
+	local Reason = RecoreService.Reason
+	local data, plotIndex = PlayerData.get(player), PlotService.getPlot(player)
+	if data == nil or plotIndex == nil then
+		return Reason.NoBlueprint, 0, 0
+	end
+	local saved = savedOf(data)
+	if saved[floor] == nil or #saved[floor] == 0 then
+		return Reason.NoBlueprint, 0, 0
+	end
+	local plan = SimService.planRebuild(plotIndex, saved, floor, data.upgrades, data.wallet.cash)
+	if plan == nil or #plan.commands == 0 then
+		return if plan and plan.next then Reason.CannotAfford else Reason.Nothing, 0, 0
+	end
+	local reason = SimService.requestFor(player, plotIndex, plan.commands)
+	if reason ~= Reason.Ok then
+		return reason, 0, 0
+	end
+	return Reason.Ok, #plan.commands, plan.price
+end
+
+local function answerRebuild(player: Player, floor: number)
+	local reason, changes, cash = RecoreService.Reason.RateLimited, 0, 0
+	if take(player) then
+		reason, changes, cash = RecoreService.rebuild(player, floor)
+	end
+	local ok = reason == RecoreService.Reason.Ok
+	Net.RebuildResult.fire(player, { floor = floor, ok = ok, reason = reason, changes = changes, cash = cash })
+end
+
+function RecoreService.init()
+	PlayerData.loaded:Connect(function(player, data)
+		limits[player] = TokenBucket.new(SyncConfig.REBUILD_LIMIT, os.clock())
+		if #data.blueprints > 0 then
+			sendBlueprints(player, data)
+		end
+	end)
+	PlayerData.released:Connect(function(player)
+		limits[player] = nil
+	end)
+end
+
+function RecoreService.start()
+	Net.Recore.on(function(player)
+		if take(player) then
+			RecoreService.recore(player)
+		end
+	end)
+	Net.RebuildFloor.on(function(player, message)
+		answerRebuild(player, message.floor)
+	end)
+end
+
+return RecoreService

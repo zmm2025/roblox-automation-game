@@ -95,6 +95,21 @@ local Sounds: { [string]: Sound } = {
 		{ layer(BOOM, 0.6, 0.9), table.unpack(arpeggio(0.6, 0.1, { DO, MI, SOL, HIGH_DO, HIGH_MI })) },
 		{ steady = true }
 	),
+
+	-- Layers 4 to 6.
+	-- An item going into a tube.
+	Whoosh = effect({ layer(SWOOSH, 0.25, 1.7) }, { gap = 0.12 }),
+	-- Power reaching its most.
+	Surge = effect(
+		{ layer(BOOM, 0.5, 1.1), layer(SWOOSH, 0.5, 0.8), table.unpack(arpeggio(0.5, 0.06, { SOL, HIGH_DO, HIGH_MI })) },
+		{ steady = true }
+	),
+	Recore = effect({ layer(BOOM, 0.9, 0.5), layer(WIND, 0.4, 0.7, 0.2, 2.4) }, { steady = true }),
+	Finale = effect({
+		layer(BOOM, 1, 0.5),
+		layer(BOOM, 0.7, 0.8, 0.4),
+		table.unpack(arpeggio(0.7, 0.12, { DO, MI, SOL, HIGH_DO, HIGH_MI, 3, 4, 3, 4 })),
+	}, { steady = true }),
 }
 
 return Sounds

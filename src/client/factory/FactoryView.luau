@@ -18,6 +18,7 @@ local Machines = require(script.Parent.Machines)
 local PlotView = require(script.Parent.PlotView)
 local Pops = require(script.Parent.Pops)
 local QualityTier = require(script.Parent.QualityTier)
+local Settings = require(ReplicatedStorage.Shared.rules.Settings)
 local Signal = require(ReplicatedStorage.Packages.Signal)
 local Sim = require(ReplicatedStorage.Shared.sim.Sim)
 local Source = require(script.Parent.Source)
@@ -88,6 +89,12 @@ local hooks: PlotView.Hooks = {
 	end,
 	disturbed = Items.disturb,
 }
+
+-- Sparks in the tube's colour, and a whoosh, as an item goes up a Tube Launcher.
+Items.whoosh = function(position: Vector3, config: number)
+	Effects.burst(position, Colors.glow(Visuals.channels[Settings.channel(config)]), 6)
+	FactoryView.cue:Fire("Whoosh", position)
+end
 
 local function applyQuality()
 	local art = Visuals.quality[quality.tier]

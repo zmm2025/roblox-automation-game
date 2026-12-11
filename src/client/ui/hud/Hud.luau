@@ -7,16 +7,23 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local BuildBar = require("./BuildBar")
 local BuildButtons = require("./BuildButtons")
+local BuildMode = require("../../build/BuildMode")
+local Button = require("../components/Button")
+local ConfigPicker = require("./ConfigPicker")
 local CashDisplay = require("./CashDisplay")
 local DepthGauge = require("./DepthGauge")
 local EventChip = require("./EventChip")
 local IconButton = require("../components/IconButton")
 local Motion = require("../Motion")
+local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
 local New = require("../New")
 local OrderCard = require("./OrderCard")
+local PowerMeter = require("./PowerMeter")
 local Rail = require("./Rail")
+local Settings = require(ReplicatedStorage.Shared.rules.Settings)
 local Store = require("../../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
+local Text = require(ReplicatedStorage.Shared.util.Text)
 local Theme = require("../Theme")
 local Vide = require(ReplicatedStorage.Packages.Vide)
 local Viewport = require("../Viewport")
@@ -33,6 +40,8 @@ local REGULAR = {
 	orderRight = 94,
 	event = 42,
 	barBottom = 18,
+	-- How tall the build bar is.
+	barHeight = 214,
 	centreShift = 0,
 }
 local COMPACT = {
@@ -46,6 +55,7 @@ local COMPACT = {
 	orderRight = 96,
 	event = 28,
 	barBottom = 4,
+	barHeight = 135,
 	-- Keeps things in the middle clear of those on the right, which stick out further than those on the left.
 	centreShift = -34,
 }
@@ -106,6 +116,12 @@ local function Layout(compact: boolean): any
 			Position = UDim2.new(0.5, layout.centreShift, 0, top),
 		}),
 
+		PowerMeter({
+			compact = compact,
+			AnchorPoint = Vector2.new(0.5, 0),
+			Position = UDim2.new(0.5, layout.centreShift, 0, top + layout.event + 8),
+		}),
+
 		sliding(
 			"OrderSlide",
 			function()
@@ -163,6 +179,39 @@ local function Layout(compact: boolean): any
 				Position = UDim2.new(0.5, layout.centreShift, 1, -layout.barBottom),
 			})
 		),
+
+		ConfigPicker({
+			compact = compact,
+			onPick = BuildMode.configure,
+			AnchorPoint = Vector2.new(0.5, 1),
+			Position = UDim2.new(0.5, layout.centreShift, 1, -layout.barBottom - layout.barHeight - 10),
+		}),
+
+		-- After a Recore: build this floor again from its blueprint.
+		Button({
+			Name = "Rebuild",
+			label = function()
+				local rebuild = Store.rebuild()
+				local price = if rebuild then math.max(rebuild.price, 0) else 0
+				return Text.fill(Strings.build.rebuild.price, { cash = NumberFormat.cash(price) })
+			end,
+			icon = "copy",
+			kind = "primary",
+			breathe = function()
+				local rebuild = Store.rebuild()
+				return rebuild ~= nil and rebuild.price <= Store.cash()
+			end,
+			textSize = if compact then 16 else 24,
+			Visible = function()
+				local target = Store.buildTarget()
+				local picking = target ~= nil and Settings.isConfigurable(target.typeId)
+				return Store.buildActive() and Store.rebuild() ~= nil and not picking
+			end,
+			AnchorPoint = Vector2.new(0.5, 1),
+			Position = UDim2.new(0.5, layout.centreShift, 1, -layout.barBottom - layout.barHeight - 10),
+			Size = UDim2.fromOffset(if compact then 220 else 320, if compact then 46 else 66),
+			onActivated = BuildMode.rebuild,
+		}),
 
 		BuildButtons.View({ compact = compact, margin = margin }),
 	})

@@ -17,8 +17,11 @@ local SyncConfig = {
 	RESYNC_LIMIT = { burst = 4, perSecond = 0.5 },
 	-- A little faster than a pickaxe swings.
 	MINE_LIMIT = { burst = 4, perSecond = 4 },
-	BUY_LIMIT = { burst = 5, perSecond = 3 },
+	-- Holding the buy button buys up to about eight a second.
+	BUY_LIMIT = { burst = 10, perSecond = 10 },
 	CLAIM_LIMIT = { burst = 20, perSecond = 5 },
+	-- Recores and blueprint rebuilds.
+	REBUILD_LIMIT = { burst = 4, perSecond = 2 },
 	-- The least time between two messages about a player's cash or their progress.
 	PLAYER_SECONDS = 0.2,
 	-- The most things one build request can do. The same as in network.blink.

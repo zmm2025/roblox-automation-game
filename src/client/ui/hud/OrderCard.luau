@@ -158,7 +158,14 @@ return function(props: Props): any
 		if layout.heading > 0
 			then Label({
 				Name = "Heading",
-				Text = Strings.orders.title,
+				-- With which part it's on, for a quest that has several.
+				Text = function()
+					local order = Store.order()
+					if order == nil or order.parts <= 1 then
+						return Strings.orders.title
+					end
+					return Text.fill(Strings.orders.titlePart, { count = order.part, target = order.parts })
+				end,
 				size = layout.heading,
 				color = Theme.colors.gold,
 				Position = UDim2.fromOffset(right, pad - 2),
@@ -194,10 +201,15 @@ return function(props: Props): any
 				return if order then order.progress / math.max(order.goal, 1) else 0
 			end,
 			text = text(function(order)
-				return Text.fill(
-					Strings.hud.orderCard.progress,
-					{ count = math.min(order.progress, order.goal), target = order.goal }
-				)
+				local count = math.min(order.progress, order.goal)
+				-- Without the heading, the part goes here.
+				if layout.heading == 0 and order.parts > 1 then
+					return Text.fill(
+						Strings.orders.progressPart,
+						{ count = count, target = order.goal, part = order.part, parts = order.parts }
+					)
+				end
+				return Text.fill(Strings.hud.orderCard.progress, { count = count, target = order.goal })
 			end),
 		}),
 

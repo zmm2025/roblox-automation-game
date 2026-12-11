@@ -10,6 +10,7 @@
 --	player.client("src/client/sim/SimClient").stats()
 
 local fs = require("@lune/fs")
+local roblox = require("@lune/roblox")
 local luau = require("@lune/luau")
 local task = require("@lune/task")
 
@@ -244,6 +245,8 @@ local function globalsFor(
 		}, { __index = os :: any }),
 		task = virtualTask or task,
 		_G = {},
+		-- For modules that only work colours out, such as the HUD's icons.
+		Color3 = (roblox :: any).Color3,
 		warn = function(...)
 			print("warning:", ...)
 		end,
@@ -280,6 +283,7 @@ local SERVICES = {
 	"EconomyService",
 	"OfflineService",
 	"ProgressService",
+	"RecoreService",
 	"MiningService",
 	"LuckService",
 	"PlayerData",
@@ -452,6 +456,10 @@ function place.start(options: Options?): Session
 				plotService.setOwner(index, player)
 			end
 		end,
+		relock = function(index: number)
+			unlocked[index] = 1
+		end,
+		sendHome = function() end,
 		release = function(player: Player)
 			local index = plotService.getPlot(player)
 			if index then
