@@ -37,6 +37,10 @@
 			}
 		},
 		"ReplicatedStorage": {
+			"Assets": {
+				"$className": "Folder",
+				"Models": { "$path": "assets/models" }
+			},
 			"Packages": { "$path": "Packages" },
 			"Shared": { "$path": "src/shared" }
 		},

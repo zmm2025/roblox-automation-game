@@ -1,0 +1,93 @@
+{
+	"className": "Model",
+	"properties": {
+		"WorldPivotData": {
+			"OptionalCFrame": {
+				"position": [0, 0, 0],
+				"orientation": [
+					[1, 0, 0],
+					[0, 1, 0],
+					[0, 0, 1]
+				]
+			}
+		}
+	},
+	"attributes": {
+		"Kit": "kit1",
+		"FootprintX": 2,
+		"FootprintZ": 2,
+		"SourceHash": "be1295231f2a09bec1efbff39fd064f96117938cac782b8b8658dc16072e704a"
+	},
+	"children": [
+		{
+			"name": "Body",
+			"className": "MeshPart",
+			"properties": {
+				"Anchored": true,
+				"CFrame": [0, 3.5, -0.01, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+				"CanCollide": false,
+				"CanQuery": false,
+				"CanTouch": false,
+				"CastShadow": true,
+				"CollisionFidelity": "Box",
+				"InitialSize": [7.2, 7, 7.94],
+				"Color": [1, 1, 1],
+				"Material": "SmoothPlastic",
+				"MeshId": "rbxassetid://74242854579156",
+				"RenderFidelity": "Automatic",
+				"Size": [7.2, 7, 7.94]
+			},
+			"attributes": {
+				"Role": "Body"
+			}
+		},
+		{
+			"name": "Glow",
+			"className": "MeshPart",
+			"properties": {
+				"Anchored": true,
+				"CFrame": [0, 2.63, -3.24, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+				"CanCollide": false,
+				"CanQuery": false,
+				"CanTouch": false,
+				"CastShadow": false,
+				"CollisionFidelity": "Box",
+				"InitialSize": [3.56, 2.16, 0.16],
+				"Color": [1, 0.60784, 0.18039],
+				"Material": "Neon",
+				"MeshId": "rbxassetid://138607479367297",
+				"RenderFidelity": "Automatic",
+				"Size": [3.56, 2.16, 0.16]
+			},
+			"attributes": {
+				"Role": "Glow"
+			}
+		},
+		{
+			"name": "Spin",
+			"className": "MeshPart",
+			"properties": {
+				"Anchored": true,
+				"CFrame": [-0.45, 6.2125, -0.12, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+				"CanCollide": false,
+				"CanQuery": false,
+				"CanTouch": false,
+				"CastShadow": true,
+				"CollisionFidelity": "Box",
+				"InitialSize": [2.64, 0.335, 2.64],
+				"Color": [1, 1, 1],
+				"Material": "SmoothPlastic",
+				"MeshId": "rbxassetid://99378650786103",
+				"RenderFidelity": "Automatic",
+				"Size": [2.64, 0.335, 2.64],
+				"PivotOffset": [0, -0.3825, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1]
+			},
+			"attributes": {
+				"Role": "Spin",
+				"SpinAxis": {
+					"Vector3": [0, 1, 0]
+				}
+			}
+		}
+	]
+}

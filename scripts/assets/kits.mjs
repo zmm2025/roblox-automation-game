@@ -48,11 +48,17 @@ export function readSources() {
 	return [...byName.values()];
 }
 
+/** Formats JSON with tabs, keeping lists of numbers on one line. */
+export function formatJson(value) {
+	const text = JSON.stringify(value, null, "\t");
+	return text.replace(/\[[-+.\de,\s]+\]/g, (list) => list.replace(/\s+/g, "").replaceAll(",", ", ")) + "\n";
+}
+
 export function readLock() {
 	return existsSync(LOCK) ? JSON.parse(readFileSync(LOCK, "utf8")) : {};
 }
 
 export function writeLock(lock) {
 	const sorted = Object.fromEntries(Object.entries(lock).sort(([a], [b]) => (a < b ? -1 : 1)));
-	writeFileSync(LOCK, JSON.stringify(sorted, null, "\t") + "\n");
+	writeFileSync(LOCK, formatJson(sorted));
 }
