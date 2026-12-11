@@ -653,8 +653,8 @@ return {
 	recore = {
 		title = "Recore",
 		pitch = "Supercharge your Core Drill for +{count} Core Shards.",
-		keeps = "Blueprints, unlocks, Codex, Sparks and Spark upgrades.",
-		resets = "Cash, machines, quests and Cash upgrades. Back to Layer 1.",
+		keeps = "Blueprints, unlocks, Codex, Sparks, and Spark upgrades.",
+		resets = "Cash, machines, quests, and Cash upgrades. Back to Layer 1.",
 		confirm = "Recore Now",
 		cancel = "Not Yet",
 		locked = "Beat Layer 4 to unlock Recore",
@@ -665,10 +665,10 @@ return {
 		-- The Recore screen.
 		gainTitle = "You get",
 		gain = "+{count} Core Shards",
-		have = "You have {count} Core Shards: +{percent}% cash forever",
+		have = "{count} Core Shards total · +{percent}% cash forever",
 		keepsTitle = "You keep",
 		resetsTitle = "Starts over",
-		opensLayers = "Opens Layers 5 and 6!",
+		opensLayers = "Unlocks Layers 5 and 6!",
 		raisesBeacon = "Grows your Star Beacon!",
 		confirmAgain = "Tap again to Recore!",
 		count = "Recore {count}",
