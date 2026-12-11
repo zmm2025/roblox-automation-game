@@ -1,0 +1,65 @@
+// Shared by the scripts in this folder.
+
+import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { StudioError } from "../tools/studio/client.mjs";
+
+export const ROOT = fileURLToPath(new URL("..", import.meta.url));
+export const BUILD = path.join(ROOT, "build");
+export const PLACE = path.join(BUILD, "Deepbelt.rbxl");
+
+export class ScriptError extends Error {}
+
+const PATH = [path.join(os.homedir(), ".rokit", "bin"), process.env.PATH].join(path.delimiter);
+
+/** Runs a command from the repo root, showing its output. Throws if it fails. */
+export function run(command, args, { cwd = ROOT } = {}) {
+	console.log(`> ${command} ${args.join(" ")}`);
+	// PATH is spelled Path on Windows, and a copy of process.env loses its case-insensitivity.
+	const env = { ...process.env };
+	for (const key of Object.keys(env)) if (key.toUpperCase() === "PATH") delete env[key];
+	const result = spawnSync(command, args, { cwd, stdio: "inherit", env: { ...env, PATH } });
+	if (result.error?.code === "ENOENT") throw new ScriptError(`${command} isn't installed. Run: rokit install`);
+	if (result.error) throw result.error;
+	if (result.status !== 0) throw new ScriptError(`${command} failed (exit code ${result.status}).`);
+}
+
+/** Runs wally install, unless the packages are already the ones wally.lock asks for. */
+export function installPackages() {
+	mkdirSync(BUILD, { recursive: true });
+	const stamp = path.join(BUILD, "wally.stamp");
+	const inputs = ["wally.toml", "wally.lock"].map((file) => readFileSync(path.join(ROOT, file), "utf8"));
+	const hash = createHash("sha256").update(inputs.join("\0").replaceAll("\r\n", "\n")).digest("hex");
+	const present = ["Packages", "ServerPackages"].every((dir) => existsSync(path.join(ROOT, dir)));
+	if (present && existsSync(stamp) && readFileSync(stamp, "utf8") === hash) return;
+	run("wally", ["install"]);
+	writeFileSync(stamp, hash);
+}
+
+export function buildPlace() {
+	installPackages();
+	run("rojo", ["build", "-o", path.relative(ROOT, PLACE)]);
+}
+
+/** Reads a tool's version from rokit.toml. */
+export function toolVersion(tool) {
+	const match = readFileSync(path.join(ROOT, "rokit.toml"), "utf8").match(new RegExp(`^${tool} = ".*@(.*)"`, "m"));
+	if (!match) throw new ScriptError(`${tool} isn't in rokit.toml.`);
+	return match[1];
+}
+
+/** Runs a script's main function, printing expected failures without a stack trace. */
+export async function main(body) {
+	try {
+		await body();
+	} catch (error) {
+		if (!(error instanceof ScriptError) && !(error instanceof StudioError)) throw error;
+		console.error(`error: ${error.message}`);
+		process.exitCode = 1;
+	}
+}

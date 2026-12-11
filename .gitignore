@@ -1,0 +1,10 @@
+/.scratch/
+/Packages/
+/ServerPackages/
+/DevPackages/
+/build/
+node_modules/
+sourcemap.json
+*.rbxl.lock
+*.rbxlx.lock
+*.log

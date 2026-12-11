@@ -1,0 +1,61 @@
+// Runs the checks CI runs. Give step names to run only those: node scripts/check.mjs format lint
+
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
+import { BUILD, ROOT, ScriptError, buildPlace, installPackages, main, run, toolVersion } from "./lib.mjs";
+
+/** Downloads the Roblox API types that match the pinned luau-lsp. */
+async function robloxTypes() {
+	const version = toolVersion("luau-lsp");
+	const file = path.join(BUILD, `globalTypes-${version}.d.luau`);
+	if (!existsSync(file)) {
+		const url = `https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/${version}/scripts/globalTypes.None.d.luau`;
+		const response = await fetch(url);
+		if (!response.ok) throw new ScriptError(`Could not download ${url}: ${response.status}`);
+		mkdirSync(BUILD, { recursive: true });
+		writeFileSync(file, await response.text());
+	}
+	return path.relative(ROOT, file).replaceAll("\\", "/");
+}
+
+/** Installs the types of Lune's own modules, which .luaurc points at. */
+function luneTypes() {
+	if (existsSync(path.join(os.homedir(), ".lune", ".typedefs", toolVersion("lune")))) return;
+	// Run from build/, because this rewrites the .luaurc in the folder it runs in.
+	mkdirSync(BUILD, { recursive: true });
+	run("lune", ["setup"], { cwd: BUILD });
+}
+
+const steps = {
+	packages: installPackages,
+	format: () => run("stylua", ["--check", "src", "tests"]),
+	lint: () => run("selene", ["src", "tests"]),
+	types: async () => {
+		installPackages();
+		luneTypes();
+		const definitions = await robloxTypes();
+		run("rojo", ["sourcemap", "-o", "sourcemap.json"]);
+		run("luau-lsp", [
+			"analyze",
+			"--platform=roblox",
+			"--sourcemap=sourcemap.json",
+			`--definitions:@roblox=${definitions}`,
+			"src",
+			"tests",
+		]);
+	},
+	unit: () => run("lune", ["run", "tests/run"]),
+	build: buildPlace,
+};
+
+await main(async () => {
+	const names = process.argv.length > 2 ? process.argv.slice(2) : Object.keys(steps);
+	const unknown = names.filter((name) => !Object.hasOwn(steps, name));
+	if (unknown.length > 0) {
+		throw new ScriptError(`No step called ${unknown.join(", ")}. Steps: ${Object.keys(steps).join(", ")}`);
+	}
+	for (const name of names) await steps[name]();
+	console.log(`\nPassed: ${names.join(", ")}`);
+});

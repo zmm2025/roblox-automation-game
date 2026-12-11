@@ -1,0 +1,126 @@
+{
+	"name": "Deepbelt",
+	"tree": {
+		"$className": "DataModel",
+		"HttpService": {
+			"$properties": { "HttpEnabled": false }
+		},
+		"Lighting": {
+			"$attributes": { "RBX_LightingTechnologyUnifiedMigration": true },
+			"$properties": {
+				"Ambient": [0.275, 0.275, 0.31],
+				"Brightness": 3,
+				"ClockTime": 14.5,
+				"ColorShift_Bottom": [0, 0, 0],
+				"ColorShift_Top": [0, 0, 0],
+				"EnvironmentDiffuseScale": 1,
+				"EnvironmentSpecularScale": 1,
+				"ExposureCompensation": 0,
+				"FogColor": [0.75, 0.75, 0.75],
+				"FogEnd": 100000,
+				"FogStart": 0,
+				"GeographicLatitude": 0,
+				"GlobalShadows": true,
+				"LightingStyle": "Realistic",
+				"OutdoorAmbient": [0.275, 0.275, 0.31],
+				"PrioritizeLightingQuality": true,
+				"ShadowSoftness": 0.2,
+				"Technology": "Unified"
+			}
+		},
+		"Players": {
+			"$properties": {
+				"CharacterAutoLoads": true,
+				"MaxPlayersInternal": 6,
+				"PreferredPlayersInternal": 6,
+				"RespawnTime": 3
+			}
+		},
+		"ReplicatedStorage": {
+			"Packages": { "$path": "Packages" },
+			"Shared": { "$path": "src/shared" }
+		},
+		"ServerScriptService": {
+			"$properties": { "LoadStringEnabled": false },
+			"Server": { "$path": "src/server" }
+		},
+		"ServerStorage": {
+			"ServerPackages": { "$path": "ServerPackages" }
+		},
+		"SoundService": {
+			"$properties": {
+				"AmbientReverb": "NoReverb",
+				"DistanceFactor": 3.33,
+				"DopplerScale": 1,
+				"RespectFilteringEnabled": true,
+				"RolloffScale": 1
+			}
+		},
+		"StarterGui": {
+			"$properties": {
+				"ScreenOrientation": "LandscapeSensor",
+				"ShowDevelopmentGui": true
+			}
+		},
+		"StarterPlayer": {
+			"$properties": {
+				"AutoJumpEnabled": true,
+				"CameraMaxZoomDistance": 128,
+				"CameraMinZoomDistance": 0.5,
+				"CameraMode": "Classic",
+				"CharacterJumpHeight": 7.2,
+				"CharacterMaxSlopeAngle": 89,
+				"CharacterUseJumpPower": false,
+				"CharacterWalkSpeed": 16,
+				"EnableMouseLockOption": true,
+				"LoadCharacterAppearance": true
+			},
+			"StarterPlayerScripts": {
+				"Client": { "$path": "src/client" }
+			}
+		},
+		"TextChatService": {
+			"$properties": { "ChatVersion": "TextChatService" }
+		},
+		"Workspace": {
+			"$properties": {
+				"AuthorityMode": "Automatic",
+				"FallenPartsDestroyHeight": -500,
+				"GlobalWind": [0, 0, 0],
+				"Gravity": 196.2,
+				"MeshStreamingAndImprovedLods": "Disabled",
+				"SignalBehavior": "Deferred",
+				"StreamingEnabled": false,
+				"TouchesUseCollisionGroups": false,
+				"UseNewLuauTypeSolver": "Enabled"
+			},
+			"Baseplate": {
+				"$className": "Part",
+				"$properties": {
+					"Anchored": true,
+					"BottomSurface": "Smooth",
+					"CFrame": [0, -8, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+					"Color": [0.357, 0.365, 0.412],
+					"Locked": true,
+					"Material": "Slate",
+					"Size": [1024, 16, 1024],
+					"TopSurface": "Smooth"
+				}
+			},
+			"SpawnLocation": {
+				"$className": "SpawnLocation",
+				"$properties": {
+					"Anchored": true,
+					"BottomSurface": "Smooth",
+					"Color": [0.14, 0.71, 0.93],
+					"Duration": 0,
+					"Material": "SmoothPlastic",
+					"Neutral": true,
+					"CFrame": [0, 0.5, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+					"Size": [12, 1, 12],
+					"TopSurface": "Smooth"
+				}
+			}
+		}
+	}
+}
