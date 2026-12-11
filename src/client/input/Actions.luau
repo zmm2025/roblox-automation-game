@@ -54,6 +54,8 @@ local build = {
 
 local play = {
 	action("ToggleBuild", on(Key.B), on(Key.DPadUp)),
+	-- The mouse and touch do this too, where they point.
+	action("Mine", on(Key.E), on(Key.ButtonX)),
 	action("OpenMenu", on(Key.M), on(Key.ButtonSelect)),
 }
 -- Picking a part starts build mode.

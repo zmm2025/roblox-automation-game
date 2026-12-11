@@ -411,6 +411,7 @@ return {
 		offlineVault = "Offline Vault",
 		buy = "Buy",
 		maxed = "Maxed",
+		notEnoughSparks = "Not enough Sparks",
 		tracks = {
 			pickaxe = {
 				[1] = "1 ore per hit",
@@ -452,6 +453,7 @@ return {
 	pickaxe = {
 		backpackFull = "Bag full. Walk to Core to sell",
 		sold = "Sold bag for +{cash}",
+		hit = "+{count} {item}",
 		richVein = {
 			spawn = "Hyper Vein on your plot!",
 			hit = "+{count} {item}",
@@ -464,6 +466,7 @@ return {
 		crackPrompt = "Hit 6 times to crack a Geode",
 		result = "{rarity} {item}!",
 		hitsLeft = "{count} more hits",
+		oneHitLeft = "1 more hit",
 	},
 
 	events = {
@@ -538,6 +541,7 @@ return {
 	breakthrough = {
 		rumble = "The floor is cracking!",
 		title = "Layer {layer} Unlocked!",
+		reward = "Breakthrough bonus! +{cash}",
 	},
 
 	settings = {

@@ -25,7 +25,7 @@ Factory rules live in [Simulation spec](sim-spec.md); item, building, quest, and
 | `MiningService` | Pickaxe hits, backpack, auto-sell near sellers, Hyper Vein | Not part of the sim |
 | `LuckService` | Per-plot variant clock, `SetNextVariant` commands | Luck multipliers from Codex, Friend Boost, and server events |
 | `EventService` | Server-wide event schedule and effects | Later milestone |
-| `PlayerData` | ProfileStore session, schema, migrations, offline earnings | Later milestone; an in-memory mock until then, with the same interface |
+| `PlayerData` | ProfileStore session, schema, migrations, offline earnings | In memory for now: every join starts afresh. Saving replaces its `fetch` and `store` |
 
 Services are plain modules exposing `init()` then `start()`, wired in `Main.server.luau` in dependency order. Cross-service calls go through each module's public functions and signals; no service reaches into another service's tables.
 
@@ -62,7 +62,7 @@ Batches (a belt drag, a blueprint paste, or an undo) are validated all-or-nothin
 
 ### 2.4 Hand mining
 
-- `MineHit { nodeRef }`: the server checks the hit cooldown (`0.4 s`, with a small tolerance), confirms the node is on a floor the player has unlocked, and checks that the character is within reach (`10` studs of the node's bounding box).
+- `MineHit { floor, node }`: the server checks the hit cooldown (`0.4 s`, with a small tolerance), confirms the node is on a floor the player has unlocked, and checks that the character is within reach (`10` studs of the node's bounding box, plus `4` for lag). Each hit that lands raises the player's `PickaxeSwings` attribute, which shows the swing to everyone else.
   - On an ore node, the backpack gains ore (`1`, or the Pickaxe Power upgrade amount; three times that on a Hyper Vein).
   - On a Geode (`geode`) node, every sixth hit cracks a geode on the spot and puts a random gem (using the same weights as the Geode Cracker (`cracker`)) straight into the backpack with the full rarity reveal. Hand-mined geodes never enter the backpack as geodes, and there is no geode cracking at the Core Drill (`core`).
 - Every `0.25 s`, the server checks players with a non-empty backpack against their plot's sellers (Core Drill (`core`) intakes and Cash Portals (`cash_portal`)): being within `12` studs sells the entire backpack. Hand sales pay through `EconomyService` and count toward Core Quests exactly like belt sales.
@@ -87,12 +87,16 @@ Generated network code is not committed; it is produced by the build, test, and 
 | `PlotCommands` | reliable | `plot, tick, commands[]` | Every tick that has commands, when applied, to subscribers |
 | `PlotHash` | unreliable | `plot, tick, hash` | Every `50` ticks (on a different tick per plot), to subscribers |
 | `Clock` | unreliable | `tick, serverTime` | Once per second to everyone, and with each snapshot |
-| `Wallet` | reliable | `cash, cashPerSecond, sparks, shards` | At most `5` per second, to the owner, only on change (defined, not yet used) |
-| `Progress` | reliable | Defined by the gameplay services work (payload not final: quest index, progress, unlock set changes, Core charge) | On change, to the owner |
-| `Backpack` | reliable | `count, capacity` | On change, to the owner (defined, not yet used) |
-| `Reward` | reliable | Defined by the gameplay services work (payload not final: `kind, ids, amounts`) | Quest complete, discovery, breakthrough, offline payout: drives fanfare |
+| `Wallet` | reliable | `cash, cashPerSecond, sparks, shards` | At most `5` per second, to the owner, only on change |
+| `Progress` | reliable | `layer, quest, sold, coreCharge`; `quest` is past the layer's last when they are all done | At most `5` per second, to the owner, only on change |
+| `Unlocks` | reliable | `buildings[], tiers[], upgrades[], tracks[], codexLuck, codexFound, codexTotal` | On join and on change, to the owner |
+| `Backpack` | reliable | `count, capacity` | On change, to the owner |
+| `Reward` | reliable | One of `Quest { layer, quest, sparks }`, `Breakthrough { layer, cash }`, `Variant { variant }`, `Discovery { item, variant }`, `Claimed { sparks }` | To the owner, just before the `Progress` and `Unlocks` that go with it: drives fanfare |
+| `MineResult` | reliable | `floor, node, hit` (`Ore`, `Crack`, `Gem`, or `BagFull`) | Answer to a `MineHit` that landed |
+| `BagSold` | reliable | `cash, items[], floor, x, z` | When the backpack sells, with the seller's first cell |
+| `UpgradeResult` | reliable | `id, ok, reason` | Answer to `BuyUpgrade` |
 | `BuildResult` | reliable | `requestId, ok, reason, tick` | Answer to `BuildRequest` |
-| `WorldEvent` | reliable | Defined by the gameplay services work (payload not final: `kind, plot, data`) | Hyper Vein start/end, server events, rare-find ticker (Golden) and server banner (Prismatic and Voidheart) |
+| `WorldEvent` | reliable | Later milestone (payload not final: `kind, plot, data`) | Hyper Vein start/end, server events, rare-find ticker (Golden) and server banner (Prismatic and Voidheart) |
 
 ### Client to server
 
@@ -102,10 +106,11 @@ Generated network code is not committed; it is produced by the build, test, and 
 | `Unsubscribe` | `{ plot }`; answered with a `PlotState` carrying the plot's layout |
 | `BuildRequest` | Ordered list of up to `500` actions, applied all-or-nothing for one rate-limit token |
 | `RequestResync` | `{ plot }` |
-| `MineHit` | Defined by the gameplay services work (payload not final) |
-| `LiftRide` | Defined by the gameplay services work (payload not final) |
-| `ClaimReward` | Defined by the gameplay services work (payload not final) |
-| `SetSetting` | Defined by the gameplay services work (payload not final) |
+| `MineHit` | `{ floor, node }`; `node` is its place in the floor's list. Dropped unless it's in reach and the pickaxe has cooled down |
+| `LiftRide` | Later milestone |
+| `ClaimReward` | `{ item, variant }`: a Codex entry |
+| `BuyUpgrade` | `{ id }`: the next level of an upgrade track |
+| `SetSetting` | Later milestone |
 
 ### Validation and encoding
 
@@ -141,6 +146,8 @@ Generated network code is not committed; it is produced by the build, test, and 
 ### 4.4 State store
 
 Everything the HUD displays flows through `src/client/state/Store`. Network handlers write to the store; UI modules read from it. No UI module listens to the network directly.
+
+`src/client/play` holds the client's side of mining, selling and quests: `PlayerState` writes the server's messages to the store, `Pickaxe` swings and reports hits, `Sales` shows what sells, and `Cues.played` fires for everything that should make a sound.
 
 ## 5. Saving (`PlayerData`)
 

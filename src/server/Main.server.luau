@@ -2,6 +2,12 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local EconomyService = require(script.Parent.play.EconomyService)
+local LuckService = require(script.Parent.play.LuckService)
+local MiningService = require(script.Parent.play.MiningService)
+local PlayDebug = require(script.Parent.play.PlayDebug)
+local PlayerData = require(script.Parent.play.PlayerData)
+local ProgressService = require(script.Parent.play.ProgressService)
 local SimDebug = require(script.Parent.sim.SimDebug)
 local SimService = require(script.Parent.sim.SimService)
 local Version = require(ReplicatedStorage.Shared.sim.Version)
@@ -9,7 +15,17 @@ local World = require(script.Parent.world.World)
 
 -- In an order where each only needs the ones before it. `init` is for listening to the others; `start` is for doing
 -- things.
-local services: { { init: () -> (), start: () -> () } } = { SimService :: any, SimDebug }
+local services: { { init: () -> (), start: () -> () } } = {
+	SimService :: any,
+	EconomyService,
+	ProgressService,
+	MiningService,
+	LuckService,
+	SimDebug,
+	PlayDebug,
+	-- Last, because the others hear about each player from it.
+	PlayerData,
+}
 
 for _, service in services do
 	service.init()

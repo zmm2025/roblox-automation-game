@@ -10,7 +10,7 @@ local Icon = require("../components/Icon")
 local Label = require("../components/Label")
 local Modal = require("../components/Modal")
 local New = require("../New")
-local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
+local Shop = require("./Shop")
 local Store = require("../../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Text = require(ReplicatedStorage.Shared.util.Text)
@@ -35,9 +35,7 @@ local SCREENS: { [Store.Screen]: Screen } = {
 		title = Strings.shop.title,
 		icon = "shop",
 		fill = Theme.fills.gold,
-		body = function()
-			return NumberFormat.cash(Store.cash())
-		end,
+		view = Shop,
 	},
 	codex = {
 		title = Strings.codex.title,

@@ -1,5 +1,6 @@
 --!strict
--- Coins that fly from the order card to the cash when an order is finished. Goes in a ScalingRoot.
+-- Coins that fly to the cash: from the order card when an order is finished, and from wherever Store.coins says. Goes in
+-- a ScalingRoot.
 
 local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -17,10 +18,14 @@ local SIZE = 36
 local OUT = TweenInfo.new(0.28, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 local HOME = TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 
--- The middle of an anchor, in design pixels inside `root`.
-local function centre(anchor: GuiObject, root: GuiObject): Vector2
-	local position = anchor.AbsolutePosition + anchor.AbsoluteSize / 2
+-- A point on the screen, in design pixels inside `root`.
+local function inside(root: GuiObject, position: Vector2): Vector2
 	return (position - root.AbsolutePosition) / Viewport.scale()
+end
+
+-- The middle of an anchor, in pixels.
+local function centre(anchor: GuiObject): Vector2
+	return anchor.AbsolutePosition + anchor.AbsoluteSize / 2
 end
 
 local function fly(root: GuiObject, from: Vector2, to: Vector2, delay: number)
@@ -51,6 +56,20 @@ return function(): any
 		Size = UDim2.fromScale(1, 1),
 	})
 
+	local function throw(from: Vector2, count: number)
+		local to = Anchors.get("cash")
+		if to == nil or GuiService.ReducedMotionEnabled then
+			return
+		end
+		Vide.untrack(function()
+			local start, finish = inside(root, from), inside(root, centre(to))
+			for index = 1, count do
+				fly(root, start, finish, index * 0.03)
+			end
+			return nil
+		end)
+	end
+
 	local completed = Store.ordersCompleted()
 	Vide.effect(function()
 		local count = Store.ordersCompleted()
@@ -58,17 +77,16 @@ return function(): any
 			return
 		end
 		completed = count
-		local from, to = Anchors.get("order"), Anchors.get("cash")
-		if from == nil or to == nil or GuiService.ReducedMotionEnabled then
-			return
+		local from = Anchors.get("order")
+		if from then
+			throw(centre(from), COINS)
 		end
-		Vide.untrack(function()
-			local start, finish = centre(from, root), centre(to, root)
-			for index = 1, COINS do
-				fly(root, start, finish, index * 0.03)
-			end
-			return nil
-		end)
+	end)
+	Vide.effect(function()
+		local coins = Store.coins()
+		if coins then
+			throw(coins.from, coins.count)
+		end
 	end)
 
 	return root

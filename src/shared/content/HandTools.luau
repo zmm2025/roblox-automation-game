@@ -6,6 +6,9 @@ local HandTools = {
 		cooldownSeconds = 0.4,
 		-- How early a hit may arrive, as the network doesn't deliver them evenly.
 		toleranceSeconds = 0.05,
+		-- How close to a node it has to be, and how much further the server allows for players on the move.
+		reachStuds = 10,
+		reachToleranceStuds = 4,
 	},
 	backpack = {
 		-- How close to the Core's intake or a Cash Portal sells what is inside.

@@ -2,6 +2,8 @@
 
 local Tuning = {
 	startingCash = 0,
+	-- The most buildings on one floor.
+	buildingsPerFloor = 500,
 	friendBoostPermille = 100,
 	friendBoostMaxPermille = 300,
 	-- Variant luck for each friend in the server.

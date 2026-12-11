@@ -127,7 +127,6 @@ event BuildRequest {
 
 -- Player ----------------------------------------------------------------------------------------------------------------
 
--- Nothing sends these two yet.
 event Wallet {
 	From: Server,
 	Type: Reliable,
@@ -140,4 +139,107 @@ event Backpack {
 	Type: Reliable,
 	Call: SingleAsync,
 	Data: struct { count: u16, capacity: u16 }
+}
+
+struct BuildingTier { id: string(..32), tier: u8 }
+
+struct UpgradeLevel { id: string(..32), level: u8 }
+
+struct ItemCount { item: string(..32), count: u16 }
+
+-- How far the player has got. `quest` is past the layer's last one when they are all done.
+event Progress {
+	From: Server,
+	Type: Reliable,
+	Call: SingleAsync,
+	Data: struct { layer: u8, quest: u8, sold: u32, coreCharge: f32 }
+}
+
+-- What the player has unlocked, bought and found.
+event Unlocks {
+	From: Server,
+	Type: Reliable,
+	Call: SingleAsync,
+	Data: struct {
+		buildings: string(..32)[..64],
+		tiers: BuildingTier[..64],
+		upgrades: UpgradeLevel[..64],
+		-- The highest level on sale of each upgrade that a quest has put on sale.
+		tracks: UpgradeLevel[..64],
+		codexLuck: boolean,
+		codexFound: u16,
+		codexTotal: u16
+	}
+}
+
+-- Something to celebrate.
+enum RewardKind = "kind" {
+	Quest { layer: u8, quest: u8, sparks: u32 },
+	Breakthrough { layer: u8, cash: f64 },
+	-- A rare variant is on its way from one of the player's drills.
+	Variant { variant: string(..32) },
+	-- The first of an item, or of a variant of it. ClaimReward collects what it pays.
+	Discovery { item: string(..32), variant: string(..32) },
+	Claimed { sparks: u32 }
+}
+
+event Reward {
+	From: Server,
+	Type: Reliable,
+	Call: SingleAsync,
+	Data: RewardKind
+}
+
+-- Collects what a Codex discovery pays.
+event ClaimReward {
+	From: Client,
+	Type: Reliable,
+	Call: SingleAsync,
+	Data: struct { item: string(..32), variant: string(..32) }
+}
+
+event BuyUpgrade {
+	From: Client,
+	Type: Reliable,
+	Call: SingleAsync,
+	Data: struct { id: string(..32) }
+}
+
+-- The answer to BuyUpgrade. `reason` is one of EconomyService.Reason.
+event UpgradeResult {
+	From: Server,
+	Type: Reliable,
+	Call: SingleAsync,
+	Data: struct { id: string(..32), ok: boolean, reason: string(..32) }
+}
+
+-- The player's pickaxe reached a node on their own plot: one of Content.floors[floor].nodes.
+event MineHit {
+	From: Client,
+	Type: Reliable,
+	Call: SingleAsync,
+	Data: struct { floor: u8, node: u8 }
+}
+
+enum HitKind = "kind" {
+	BagFull {},
+	Ore { item: string(..32), count: u16 },
+	Crack { left: u8 },
+	Gem { item: string(..32) }
+}
+
+-- What a MineHit did. Hits that don't count aren't answered.
+event MineResult {
+	From: Server,
+	Type: Reliable,
+	Call: SingleAsync,
+	Data: struct { floor: u8, node: u8, hit: HitKind }
+}
+
+-- The backpack was sold. `x` and `z` are the first cell of what bought it.
+event BagSold {
+	From: Server,
+	Type: Reliable,
+	Call: SingleAsync,
+	Data: struct { cash: f64, items: ItemCount[..64], floor: u8, x: u8, z: u8 }
 }

@@ -254,6 +254,16 @@ add("hammer", STEEL, function(main, dark)
 	}
 end)
 
+add("pickaxe", STEEL, function(main, dark, light)
+	return {
+		box(50, 58, 14, 72, WOOD, 0, 0.4),
+		box(28, 30, 42, 16, dark, -24, 0.4),
+		box(72, 30, 42, 16, dark, 24, 0.4),
+		box(50, 22, 34, 20, main, 0, 0.3),
+		box(46, 18, 14, 6, light),
+	}
+end)
+
 add("check", WHITE, function(main)
 	return { line(20, 54, 42, 76, 20, main), line(42, 76, 82, 28, 20, main) }
 end)
