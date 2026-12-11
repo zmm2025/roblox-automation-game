@@ -77,7 +77,7 @@ end
 export type Tint = { color: Color3, material: Enum.Material?, transparency: number? }
 
 -- How a sorter's lens or a tube's ring looks, from what it's set to: a tube's ring in its channel's colour; a sorter's
--- lens lit in its item's colour, clear for any rare, and dim when it picks out nothing.
+-- lens lit in its item's colour, a clear white light for any rare, and dim when it picks out nothing.
 function BuildingModel.tint(kind: string, config: number?): Tint?
 	if kind == "tube_in" or kind == "tube_out" then
 		return { color = Colors.of(Visuals.channels[Settings.channel(config or 0)]) }
@@ -87,8 +87,8 @@ function BuildingModel.tint(kind: string, config: number?): Tint?
 			return { color = Colors.of(Visuals.sorterNone) }
 		elseif config == Settings.ANY_VARIANT then
 			return {
-				color = Colors.of(Visuals.sorterAnyVariant),
-				material = Enum.Material.Glass,
+				color = Colors.glow(Visuals.sorterAnyVariant),
+				material = Enum.Material.Neon,
 				transparency = Visuals.sorterClear,
 			}
 		end

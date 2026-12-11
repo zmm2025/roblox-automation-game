@@ -78,11 +78,11 @@ local Visuals = {
 		tube_out = { model = "tube_out" },
 	} :: { [string]: Building },
 
-	-- A sorter's lens: dim when it picks out nothing, and clear glass, this see-through, when it picks out anything rare.
-	-- It glows in an item's colour when it picks out that item.
+	-- A sorter's lens: dim when it picks out nothing, and a clear white light, this see-through, when it picks out
+	-- anything rare. It glows in an item's colour when it picks out that item.
 	sorterNone = "#3a3550",
 	sorterAnyVariant = "#f4fbff",
-	sorterClear = 0.35,
+	sorterClear = 0.15,
 	-- The cargo tubes' channels, numbered from 1, in the order of Strings.channels.
 	channels = { "#ff3b4e", "#ff8a1f", "#ffe14d", "#43e56b", "#4de8ff", "#3d6bff", "#a259ff", "#ff4df0" },
 

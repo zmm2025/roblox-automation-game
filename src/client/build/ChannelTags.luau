@@ -20,12 +20,15 @@ local Visuals = require(ReplicatedStorage.Shared.content.Visuals)
 local ChannelTags = {}
 
 -- How far over the top of a tube's glass the tag floats, how big it is in studs, and how far away it can be seen.
-local LIFT = 2.2
+local LIFT = 0.8
 local STUDS = 2.4
 local PICKED_STUDS = 3.2
 local RANGE = 140
 -- How faded the tags of other channels are while a tube is picked.
 local FADED = 0.6
+
+-- How far over the top of a tube's glass the tags reach, at their biggest. Links' markers go over this.
+ChannelTags.TOP = LIFT + PICKED_STUDS
 
 -- Each tag floats over an attachment at the middle of its tube, on the floor.
 type Tag = { gui: BillboardGui, anchor: Attachment, dot: ImageLabel, number: TextLabel, stroke: UIStroke }
@@ -139,8 +142,6 @@ function ChannelTags.show(preview: Preview.Preview, picked: number?)
 		local tag = tagAt(index)
 		tag.gui.Size = UDim2.fromScale(size, size)
 		tag.gui.StudsOffsetWorldSpace = Vector3.yAxis * (LanePath.TUBE_CAP + LIFT + size / 2)
-		-- The picked channel's tags show through whatever is in the way, so that the other end can be found.
-		tag.gui.AlwaysOnTop = isPicked
 		tag.dot.ImageColor3 = Colors.of(Visuals.channels[channel])
 		tag.dot.ImageTransparency = if faded then FADED else 0
 		tag.number.Text = Text.fill(Strings.build.config.channelNumber, { number = channel })

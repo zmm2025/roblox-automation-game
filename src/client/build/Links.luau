@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local BuildingModel = require(script.Parent.Parent.factory.BuildingModel)
 local Colors = require(script.Parent.Parent.factory.Colors)
+local ChannelTags = require(script.Parent.ChannelTags)
 local Kinds = require(script.Parent.Parent.factory.Kinds)
 local LanePath = require(script.Parent.Parent.factory.LanePath)
 local Pieces = require(script.Parent.Parent.factory.Pieces)
@@ -16,11 +17,10 @@ local Visuals = require(ReplicatedStorage.Shared.content.Visuals)
 local Links = {}
 
 local HIDDEN = CFrame.new(0, 10_000, 0)
--- How high over a tube the marker floats, over its channel's number, and its size. Its beam comes up from the tube's
--- glowing cap.
-local HEIGHT = LanePath.TUBE_CAP + 8
+-- How high over a tube the marker floats, and its size. Its beam comes up from over the tube's channel number.
+local BEAM_FROM = LanePath.TUBE_CAP + ChannelTags.TOP + 0.3
+local HEIGHT = BEAM_FROM + 4
 local SIZE = Vector3.new(1.8, 1.8, 1.8)
-local BEAM_FROM = LanePath.TUBE_CAP + 0.4
 local BEAM = Vector3.new(0.35, HEIGHT - BEAM_FROM, 0.35)
 
 type Marker = { gem: BasePart, beam: BasePart }

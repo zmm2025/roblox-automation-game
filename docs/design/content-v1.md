@@ -299,7 +299,7 @@ Do not invent values for these items; ask for a design pass first:
 
 ## 12. Placeholder art
 
-Everything in the factory, the caves and the menus has its own model or icon. The layers 4 to 6 buildings show their settings with their own parts: the Generator's flywheel and core while it has fuel, the Sorter's lens in its filter's colour (clear for Any Rare, dim for none), and each tube's ring in its channel's colour, with the channel's number over it in build mode. The eight channel colours are in `Visuals.channels`.
+Everything in the factory, the caves and the menus has its own model or icon. The layers 4 to 6 buildings show their settings with their own parts: the Generator's flywheel and core while it has fuel, the Sorter's lens in its filter's colour (a clear white light for Any Rare, dim for none), and each tube's ring in its channel's colour, with the channel's number over it in build mode. The eight channel colours are in `Visuals.channels`.
 
 One thing is still built from plain parts:
 
