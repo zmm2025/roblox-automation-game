@@ -104,6 +104,8 @@ class Kit:
             bpy.context.view_layer.objects.active=obj
             bpy.ops.object.mode_set(mode='EDIT')
             bpy.ops.mesh.select_all(action='SELECT')
+            if self.name=='splitter' and role=='Body':
+                bpy.ops.mesh.remove_doubles(threshold=.00001)
             bpy.ops.mesh.intersect_boolean(operation='UNION',use_self=True,solver='EXACT')
             bpy.ops.object.mode_set(mode='OBJECT')
             if role in self.cutters:
@@ -115,6 +117,8 @@ class Kit:
                 bpy.context.collection.objects.link(cutter)
                 difference=obj.modifiers.new('Recess','BOOLEAN')
                 difference.operation='DIFFERENCE'
+                # The forge's sockets overlap each other. The core intake's opening only cuts cleanly without this.
+                difference.use_self=self.name=='forge'
                 difference.object=cutter
                 difference.material_mode='TRANSFER'
                 bpy.ops.object.modifier_apply(modifier=difference.name)
@@ -200,17 +204,34 @@ def export(asset):
         preview='renders/'+asset.name+'.png', footprint_studs=asset.footprint,
         bounds_studs=dict(min=fmt(lo),max=fmt(hi),size=fmt([b-a for a,b in zip(lo,hi)])),
         objects={k:dict(triangles=len(o.data.polygons),role={'Body':'static vertex-painted shell',
-        'Glow':'tintable neon','Spin':'rotating assembly'}[k],origin_studs=fmt(o.location),
+        'Glow':'tintable neon','Spin':'rotating assembly','Bob':'vertical piston'}[k],origin_studs=fmt(o.location),
+        **({'bob_axis_local':[0,0,1],'bob_travel_studs':asset.travel,'bob_offset_range_studs':[-asset.travel,0]} if k=='Bob' else {}),
         **({'spin_axis_local':[0,0,1]} if k.startswith('Spin') else {})) for k,o in asset.objects.items()},
         palette=sorted(asset.colors),glow_tint=asset.tint if 'Glow' in asset.objects else None)
 
 
+def preview_lamp(name,tint):
+    if name.startswith('item_gem_') or name in ('item_prism_lens','cash_portal','item_glowglass'):
+        key='Cut glass '+tint
+        if mat:=bpy.data.materials.get(key):
+            return mat
+        mat=surface(tint).copy()
+        mat.name=key
+        shader=mat.node_tree.nodes.get('Principled BSDF')
+        shader.inputs['Roughness'].default_value=.23
+        shader.inputs['Metallic'].default_value=.31
+        shader.inputs['Emission Strength'].default_value=.19
+        return mat
+    return surface(tint)
+
+
 def preview_colors(asset):
     if obj := asset.objects.get('Glow'):
-        obj.data.materials[0] = surface(asset.tint)
+        obj.data.materials[0] = preview_lamp(asset.name,asset.tint)
 
 
-def render(path, objects, direction, width=1024, height=1024, margin=1.16):
+def render(path, objects, direction, width=1024, height=1024, margin=1.16,
+           transparent=False, grid=False):
     scene = bpy.context.scene
     scene.render.engine = 'CYCLES'
     scene.cycles.samples = 20
@@ -249,7 +270,8 @@ def render(path, objects, direction, width=1024, height=1024, margin=1.16):
     camera.clip_end=1500
     cam.rotation_euler=rot.to_euler()
     cam.location=center+direction*(span*1.8+8)
-    bpy.ops.mesh.primitive_plane_add(size=1000,location=(0,0,-.008))
+    ground=min((o.matrix_world @ v.co).z for o in objects for v in o.data.vertices)
+    bpy.ops.mesh.primitive_plane_add(size=1000,location=(0,0,ground-.008))
     floor=bpy.context.object
     mat=bpy.data.materials.new('Backdrop')
     mat.diffuse_color=linear(BACK)
@@ -265,6 +287,34 @@ def render(path, objects, direction, width=1024, height=1024, margin=1.16):
     low=min(target)
     pedestal=math.sqrt(low/6.25)-low
     floor.data.materials.append(mat)
+    if transparent:
+        floor.hide_render=True
+    if grid:
+        floor.is_shadow_catcher=False
+        # A four-stud grid in world coordinates stays aligned with the belt ends.
+        nodes=mat.node_tree.nodes
+        links=mat.node_tree.links
+        position=nodes.new('ShaderNodeNewGeometry')
+        axes=nodes.new('ShaderNodeSeparateXYZ')
+        links.new(position.outputs['Position'],axes.inputs[0])
+        lines=[]
+        for axis in ('X','Y'):
+            ping=nodes.new('ShaderNodeMath')
+            ping.operation='PINGPONG'
+            ping.inputs[1].default_value=2
+            links.new(axes.outputs[axis],ping.inputs[0])
+            lines.append(ping.outputs[0])
+        nearest=nodes.new('ShaderNodeMath')
+        nearest.operation='MINIMUM'
+        for i,line in enumerate(lines):
+            links.new(line,nearest.inputs[i])
+        ramp=nodes.new('ShaderNodeValToRGB')
+        ramp.color_ramp.elements[0].position=.015
+        ramp.color_ramp.elements[0].color=linear('#61567F')
+        ramp.color_ramp.elements[1].position=.058
+        ramp.color_ramp.elements[1].color=linear('#382E51')
+        links.new(nearest.outputs[0],ramp.inputs[0])
+        links.new(ramp.outputs[0],bs.inputs['Base Color'])
     for name,xyz,power,size,color in (
         ('Softbox',(-.55,-.7,1.2),15,.85,(1,.9,.78)),
         ('Fill',(.8,-.4,.72),7,.9,(.76,.86,1)),
@@ -307,6 +357,9 @@ def render(path, objects, direction, width=1024, height=1024, margin=1.16):
     scene.render.resolution_x,scene.render.resolution_y=width,height
     scene.render.resolution_percentage=100
     scene.render.image_settings.color_mode='RGB'
+    if transparent:
+        scene.use_nodes=False
+        scene.render.image_settings.color_mode='RGBA'
     scene.render.filepath=str(path)
     bpy.ops.render.render(write_still=True)
 

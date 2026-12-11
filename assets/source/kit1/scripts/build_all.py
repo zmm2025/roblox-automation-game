@@ -7,6 +7,7 @@ from pathlib import Path
 sys.dont_write_bytecode=True
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from kit import *
+from trays import cell_centres, DECK
 
 IDS=('drill','belt_straight','belt_corner','forge','core_intake','node_sunstone',
      'item_sunstone_ore','item_sunstone_bar')
@@ -43,6 +44,8 @@ for name in ids:
                     axes_seated=True
             assert axes_seated,(name,role,'off-center spindle')
     entry=export(kit)
+    if name in ('drill','forge'):
+        entry.update(output_cells_x_studs=cell_centres(kit.footprint[0]),tray_deck_z_studs=DECK)
     assert abs(entry['bounds_studs']['min'][2])<.001
     for axis,width in enumerate(kit.footprint):
         assert entry['bounds_studs']['min'][axis]>=-width/2-.001,(name,'footprint')

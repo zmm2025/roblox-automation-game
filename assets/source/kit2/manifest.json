@@ -1,0 +1,1358 @@
+{
+  "units": "studs",
+  "front": "-Y",
+  "up": "+Z",
+  "assets": [
+    {
+      "id": "belt_corner_left",
+      "files": {
+        "fbx": "export/belt_corner_left.fbx",
+        "glb": "export/belt_corner_left.glb"
+      },
+      "preview": "renders/belt_corner_left.png",
+      "footprint_studs": [
+        4,
+        4
+      ],
+      "bounds_studs": {
+        "min": [
+          -2.0,
+          -1.98,
+          0.0
+        ],
+        "max": [
+          1.98,
+          2.0,
+          1.01
+        ],
+        "size": [
+          3.98,
+          3.98,
+          1.01
+        ]
+      },
+      "objects": {
+        "Body": {
+          "triangles": 296,
+          "role": "static vertex-painted shell",
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "palette": [
+        "#19D3C5",
+        "#2B2140",
+        "#3A3358",
+        "#FFD23D"
+      ],
+      "glow_tint": null
+    },
+    {
+      "id": "splitter",
+      "files": {
+        "fbx": "export/splitter.fbx",
+        "glb": "export/splitter.glb"
+      },
+      "preview": "renders/splitter.png",
+      "footprint_studs": [
+        4,
+        4
+      ],
+      "bounds_studs": {
+        "min": [
+          -2.0,
+          -2.0,
+          0.0
+        ],
+        "max": [
+          2.0,
+          2.0,
+          1.149
+        ],
+        "size": [
+          4.0,
+          4.0,
+          1.149
+        ]
+      },
+      "objects": {
+        "Body": {
+          "triangles": 254,
+          "role": "static vertex-painted shell",
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "Spin": {
+          "triangles": 136,
+          "role": "rotating assembly",
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.84
+          ],
+          "spin_axis_local": [
+            0,
+            0,
+            1
+          ]
+        }
+      },
+      "palette": [
+        "#19D3C5",
+        "#2B2140",
+        "#3A3358",
+        "#FFD23D"
+      ],
+      "glow_tint": null
+    },
+    {
+      "id": "bridge",
+      "files": {
+        "fbx": "export/bridge.fbx",
+        "glb": "export/bridge.glb"
+      },
+      "preview": "renders/bridge.png",
+      "footprint_studs": [
+        4,
+        4
+      ],
+      "bounds_studs": {
+        "min": [
+          -2.0,
+          -2.0,
+          0.0
+        ],
+        "max": [
+          2.0,
+          2.0,
+          4.4
+        ],
+        "size": [
+          4.0,
+          4.0,
+          4.4
+        ]
+      },
+      "objects": {
+        "Body": {
+          "triangles": 344,
+          "role": "static vertex-painted shell",
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "palette": [
+        "#19D3C5",
+        "#2B2140",
+        "#3A3358",
+        "#FFD23D"
+      ],
+      "glow_tint": null,
+      "port_deck_z_studs": {
+        "back": 0.74,
+        "front": 0.74,
+        "left": 3.95,
+        "right": 3.95
+      },
+      "upper_belt_base_offset_studs": 3.21,
+      "minimum_clearance_above_lower_rail_studs": 2.2
+    },
+    {
+      "id": "lift_base",
+      "files": {
+        "fbx": "export/lift_base.fbx",
+        "glb": "export/lift_base.glb"
+      },
+      "preview": "renders/lift_base.png",
+      "footprint_studs": [
+        4,
+        4
+      ],
+      "bounds_studs": {
+        "min": [
+          -1.98,
+          -1.4597,
+          0.0
+        ],
+        "max": [
+          1.98,
+          2.0,
+          4.0
+        ],
+        "size": [
+          3.96,
+          3.4597,
+          4.0
+        ]
+      },
+      "objects": {
+        "Body": {
+          "triangles": 314,
+          "role": "static vertex-painted shell",
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "Glow": {
+          "triangles": 64,
+          "role": "tintable neon",
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "palette": [
+        "#19D3C5",
+        "#2B2140",
+        "#3A3358",
+        "#5BFFB0",
+        "#FFD23D"
+      ],
+      "glow_tint": "#5BFFB0"
+    },
+    {
+      "id": "lift_segment",
+      "files": {
+        "fbx": "export/lift_segment.fbx",
+        "glb": "export/lift_segment.glb"
+      },
+      "preview": "renders/lift_segment.png",
+      "footprint_studs": [
+        4,
+        4
+      ],
+      "bounds_studs": {
+        "min": [
+          -1.4597,
+          -1.4597,
+          0.0
+        ],
+        "max": [
+          1.4597,
+          1.4597,
+          4.0
+        ],
+        "size": [
+          2.9195,
+          2.9195,
+          4.0
+        ]
+      },
+      "objects": {
+        "Body": {
+          "triangles": 336,
+          "role": "static vertex-painted shell",
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "Glow": {
+          "triangles": 64,
+          "role": "tintable neon",
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "palette": [
+        "#19D3C5",
+        "#2B2140",
+        "#5BFFB0",
+        "#FFD23D"
+      ],
+      "glow_tint": "#5BFFB0"
+    },
+    {
+      "id": "lift_top",
+      "files": {
+        "fbx": "export/lift_top.fbx",
+        "glb": "export/lift_top.glb"
+      },
+      "preview": "renders/lift_top.png",
+      "footprint_studs": [
+        4,
+        4
+      ],
+      "bounds_studs": {
+        "min": [
+          -1.98,
+          -2.0,
+          0.0
+        ],
+        "max": [
+          1.98,
+          1.4597,
+          2.4206
+        ],
+        "size": [
+          3.96,
+          3.4597,
+          2.4206
+        ]
+      },
+      "objects": {
+        "Body": {
+          "triangles": 372,
+          "role": "static vertex-painted shell",
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "palette": [
+        "#19D3C5",
+        "#2B2140",
+        "#3A3358",
+        "#FFD23D"
+      ],
+      "glow_tint": null
+    },
+    {
+      "id": "cracker",
+      "files": {
+        "fbx": "export/cracker.fbx",
+        "glb": "export/cracker.glb"
+      },
+      "preview": "renders/cracker.png",
+      "footprint_studs": [
+        8,
+        8
+      ],
+      "bounds_studs": {
+        "min": [
+          -3.92,
+          -4.0,
+          0.0
+        ],
+        "max": [
+          3.92,
+          4.0,
+          8.54
+        ],
+        "size": [
+          7.84,
+          8.0,
+          8.54
+        ]
+      },
+      "objects": {
+        "Body": {
+          "triangles": 906,
+          "role": "static vertex-painted shell",
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "Glow": {
+          "triangles": 140,
+          "role": "tintable neon",
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "Bob": {
+          "triangles": 260,
+          "role": "vertical piston",
+          "origin_studs": [
+            0.0,
+            -0.47,
+            4.2
+          ],
+          "bob_axis_local": [
+            0,
+            0,
+            1
+          ],
+          "bob_travel_studs": 2.0,
+          "bob_offset_range_studs": [
+            -2.0,
+            0
+          ]
+        }
+      },
+      "palette": [
+        "#19D3C5",
+        "#2B2140",
+        "#3A3358",
+        "#5BFFB0",
+        "#A259FF",
+        "#E9F1FF",
+        "#FFD23D"
+      ],
+      "glow_tint": "#5BFFB0",
+      "output_cells_x_studs": [
+        -2,
+        2
+      ],
+      "tray_deck_z_studs": 0.74
+    },
+    {
+      "id": "crafter",
+      "files": {
+        "fbx": "export/crafter.fbx",
+        "glb": "export/crafter.glb"
+      },
+      "preview": "renders/crafter.png",
+      "footprint_studs": [
+        12,
+        12
+      ],
+      "bounds_studs": {
+        "min": [
+          -5.92,
+          -6.0,
+          0.0
+        ],
+        "max": [
+          5.92,
+          6.0,
+          8.88
+        ],
+        "size": [
+          11.84,
+          12.0,
+          8.88
+        ]
+      },
+      "objects": {
+        "Body": {
+          "triangles": 1036,
+          "role": "static vertex-painted shell",
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "Glow": {
+          "triangles": 44,
+          "role": "tintable neon",
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "Spin": {
+          "triangles": 360,
+          "role": "rotating assembly",
+          "origin_studs": [
+            0.0,
+            0.3,
+            6.16
+          ],
+          "spin_axis_local": [
+            0,
+            0,
+            1
+          ]
+        }
+      },
+      "palette": [
+        "#19D3C5",
+        "#2B2140",
+        "#2F7BFF",
+        "#3A3358",
+        "#4DE8FF",
+        "#FFD23D",
+        "#FFFFFF"
+      ],
+      "glow_tint": "#4DE8FF",
+      "output_cells_x_studs": [
+        -4,
+        0,
+        4
+      ],
+      "tray_deck_z_studs": 0.74
+    },
+    {
+      "id": "cash_portal",
+      "files": {
+        "fbx": "export/cash_portal.fbx",
+        "glb": "export/cash_portal.glb"
+      },
+      "preview": "renders/cash_portal.png",
+      "footprint_studs": [
+        8,
+        8
+      ],
+      "bounds_studs": {
+        "min": [
+          -3.645,
+          -3.99,
+          0.0
+        ],
+        "max": [
+          3.645,
+          2.99,
+          7.9106
+        ],
+        "size": [
+          7.29,
+          6.98,
+          7.9106
+        ]
+      },
+      "objects": {
+        "Body": {
+          "triangles": 792,
+          "role": "static vertex-painted shell",
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "Glow": {
+          "triangles": 236,
+          "role": "tintable neon",
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "Spin": {
+          "triangles": 276,
+          "role": "rotating assembly",
+          "origin_studs": [
+            0.0,
+            0.16,
+            1.98
+          ],
+          "spin_axis_local": [
+            0,
+            0,
+            1
+          ]
+        }
+      },
+      "palette": [
+        "#2B2140",
+        "#3A3358",
+        "#49FF93",
+        "#F4F0FF",
+        "#FFC53D"
+      ],
+      "glow_tint": "#49FF93"
+    },
+    {
+      "id": "player_pad",
+      "files": {
+        "fbx": "export/player_pad.fbx",
+        "glb": "export/player_pad.glb"
+      },
+      "preview": "renders/player_pad.png",
+      "footprint_studs": [
+        8,
+        8
+      ],
+      "bounds_studs": {
+        "min": [
+          -3.9252,
+          -3.9252,
+          0.0
+        ],
+        "max": [
+          3.9252,
+          3.9252,
+          0.6
+        ],
+        "size": [
+          7.8503,
+          7.8503,
+          0.6
+        ]
+      },
+      "objects": {
+        "Body": {
+          "triangles": 406,
+          "role": "static vertex-painted shell",
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "Glow": {
+          "triangles": 448,
+          "role": "tintable neon",
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "palette": [
+        "#19D3C5",
+        "#2B2140",
+        "#4DE8FF",
+        "#FFD23D"
+      ],
+      "glow_tint": "#4DE8FF"
+    },
+    {
+      "id": "node_glowspore",
+      "files": {
+        "fbx": "export/node_glowspore.fbx",
+        "glb": "export/node_glowspore.glb"
+      },
+      "preview": "renders/node_glowspore.png",
+      "footprint_studs": [
+        8,
+        8
+      ],
+      "bounds_studs": {
+        "min": [
+          -3.8963,
+          -3.5624,
+          0.0
+        ],
+        "max": [
+          3.6416,
+          3.4544,
+          3.2714
+        ],
+        "size": [
+          7.5379,
+          7.0168,
+          3.2714
+        ]
+      },
+      "objects": {
+        "Body": {
+          "triangles": 368,
+          "role": "static vertex-painted shell",
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "Glow": {
+          "triangles": 208,
+          "role": "tintable neon",
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "palette": [
+        "#1F5F73",
+        "#2B2140",
+        "#5BFFB0",
+        "#FF6BD6"
+      ],
+      "glow_tint": "#5BFFB0"
+    },
+    {
+      "id": "node_geode",
+      "files": {
+        "fbx": "export/node_geode.fbx",
+        "glb": "export/node_geode.glb"
+      },
+      "preview": "renders/node_geode.png",
+      "footprint_studs": [
+        8,
+        8
+      ],
+      "bounds_studs": {
+        "min": [
+          -3.7603,
+          -3.5624,
+          0.0
+        ],
+        "max": [
+          3.6416,
+          3.4544,
+          2.874
+        ],
+        "size": [
+          7.4019,
+          7.0168,
+          2.874
+        ]
+      },
+      "objects": {
+        "Body": {
+          "triangles": 496,
+          "role": "static vertex-painted shell",
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "Glow": {
+          "triangles": 84,
+          "role": "tintable neon",
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "palette": [
+        "#1F5F73",
+        "#2B2140",
+        "#5BFFB0",
+        "#FF6BD6"
+      ],
+      "glow_tint": "#5BFFB0"
+    },
+    {
+      "id": "node_prism",
+      "files": {
+        "fbx": "export/node_prism.fbx",
+        "glb": "export/node_prism.glb"
+      },
+      "preview": "renders/node_prism.png",
+      "footprint_studs": [
+        8,
+        8
+      ],
+      "bounds_studs": {
+        "min": [
+          -3.8106,
+          -3.5624,
+          0.0
+        ],
+        "max": [
+          3.6416,
+          3.4544,
+          3.7805
+        ],
+        "size": [
+          7.4522,
+          7.0168,
+          3.7805
+        ]
+      },
+      "objects": {
+        "Body": {
+          "triangles": 196,
+          "role": "static vertex-painted shell",
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "Glow": {
+          "triangles": 264,
+          "role": "tintable neon",
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "palette": [
+        "#2B2140",
+        "#2C3FA8",
+        "#4DE8FF",
+        "#FF4FA3"
+      ],
+      "glow_tint": "#4DE8FF"
+    },
+    {
+      "id": "item_glowspore_ore",
+      "files": {
+        "fbx": "export/item_glowspore_ore.fbx",
+        "glb": "export/item_glowspore_ore.glb"
+      },
+      "preview": "renders/item_glowspore_ore.png",
+      "footprint_studs": [
+        1.8,
+        1.8
+      ],
+      "bounds_studs": {
+        "min": [
+          -0.8649,
+          -0.8432,
+          0.0
+        ],
+        "max": [
+          0.7792,
+          0.8432,
+          1.5903
+        ],
+        "size": [
+          1.6441,
+          1.6864,
+          1.5903
+        ]
+      },
+      "objects": {
+        "Body": {
+          "triangles": 52,
+          "role": "static vertex-painted shell",
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "Glow": {
+          "triangles": 66,
+          "role": "tintable neon",
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "palette": [
+        "#1F5F73",
+        "#5BFFB0"
+      ],
+      "glow_tint": "#5BFFB0"
+    },
+    {
+      "id": "item_glowglass",
+      "files": {
+        "fbx": "export/item_glowglass.fbx",
+        "glb": "export/item_glowglass.glb"
+      },
+      "preview": "renders/item_glowglass.png",
+      "footprint_studs": [
+        1.8,
+        1.8
+      ],
+      "bounds_studs": {
+        "min": [
+          -0.88,
+          -0.4735,
+          0.0
+        ],
+        "max": [
+          0.88,
+          0.4735,
+          1.1856
+        ],
+        "size": [
+          1.76,
+          0.947,
+          1.1856
+        ]
+      },
+      "objects": {
+        "Body": {
+          "triangles": 68,
+          "role": "static vertex-painted shell",
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "Glow": {
+          "triangles": 44,
+          "role": "tintable neon",
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "palette": [
+        "#28CDA4",
+        "#57E8B9",
+        "#5BFFB0",
+        "#E6FFFA"
+      ],
+      "glow_tint": "#5BFFB0"
+    },
+    {
+      "id": "item_geode",
+      "files": {
+        "fbx": "export/item_geode.fbx",
+        "glb": "export/item_geode.glb"
+      },
+      "preview": "renders/item_geode.png",
+      "footprint_studs": [
+        1.8,
+        1.8
+      ],
+      "bounds_studs": {
+        "min": [
+          -0.87,
+          -0.7082,
+          0.0
+        ],
+        "max": [
+          0.87,
+          0.7082,
+          1.481
+        ],
+        "size": [
+          1.74,
+          1.4165,
+          1.481
+        ]
+      },
+      "objects": {
+        "Body": {
+          "triangles": 92,
+          "role": "static vertex-painted shell",
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "Glow": {
+          "triangles": 20,
+          "role": "tintable neon",
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "palette": [
+        "#1F5F73",
+        "#5BFFB0"
+      ],
+      "glow_tint": "#5BFFB0"
+    },
+    {
+      "id": "item_gem_round",
+      "files": {
+        "fbx": "export/item_gem_round.fbx",
+        "glb": "export/item_gem_round.glb"
+      },
+      "preview": "renders/item_gem_round.png",
+      "footprint_studs": [
+        1.8,
+        1.8
+      ],
+      "bounds_studs": {
+        "min": [
+          -0.89,
+          -0.89,
+          0.0
+        ],
+        "max": [
+          0.89,
+          0.89,
+          1.05
+        ],
+        "size": [
+          1.78,
+          1.78,
+          1.05
+        ]
+      },
+      "objects": {
+        "Glow": {
+          "triangles": 60,
+          "role": "tintable neon",
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "palette": [
+        "#FF6E91"
+      ],
+      "glow_tint": "#FF6E91"
+    },
+    {
+      "id": "item_gem_emerald",
+      "files": {
+        "fbx": "export/item_gem_emerald.fbx",
+        "glb": "export/item_gem_emerald.glb"
+      },
+      "preview": "renders/item_gem_emerald.png",
+      "footprint_studs": [
+        1.8,
+        1.8
+      ],
+      "bounds_studs": {
+        "min": [
+          -0.895,
+          -0.52,
+          0.0
+        ],
+        "max": [
+          0.895,
+          0.52,
+          0.85
+        ],
+        "size": [
+          1.79,
+          1.04,
+          0.85
+        ]
+      },
+      "objects": {
+        "Glow": {
+          "triangles": 108,
+          "role": "tintable neon",
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "palette": [
+        "#24DC8D"
+      ],
+      "glow_tint": "#24DC8D"
+    },
+    {
+      "id": "item_gem_heart",
+      "files": {
+        "fbx": "export/item_gem_heart.fbx",
+        "glb": "export/item_gem_heart.glb"
+      },
+      "preview": "renders/item_gem_heart.png",
+      "footprint_studs": [
+        1.8,
+        1.8
+      ],
+      "bounds_studs": {
+        "min": [
+          -0.88,
+          -0.4249,
+          0.0
+        ],
+        "max": [
+          0.88,
+          0.4249,
+          1.5435
+        ],
+        "size": [
+          1.76,
+          0.8499,
+          1.5435
+        ]
+      },
+      "objects": {
+        "Glow": {
+          "triangles": 108,
+          "role": "tintable neon",
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "palette": [
+        "#FF3686"
+      ],
+      "glow_tint": "#FF3686"
+    },
+    {
+      "id": "item_prism_ore",
+      "files": {
+        "fbx": "export/item_prism_ore.fbx",
+        "glb": "export/item_prism_ore.glb"
+      },
+      "preview": "renders/item_prism_ore.png",
+      "footprint_studs": [
+        1.8,
+        1.8
+      ],
+      "bounds_studs": {
+        "min": [
+          -0.7958,
+          -0.507,
+          0.0
+        ],
+        "max": [
+          0.802,
+          0.507,
+          1.6983
+        ],
+        "size": [
+          1.5979,
+          1.0139,
+          1.6983
+        ]
+      },
+      "objects": {
+        "Body": {
+          "triangles": 38,
+          "role": "static vertex-painted shell",
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "Glow": {
+          "triangles": 72,
+          "role": "tintable neon",
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "palette": [
+        "#2C3FA8",
+        "#4DE8FF"
+      ],
+      "glow_tint": "#4DE8FF"
+    },
+    {
+      "id": "item_prism_lens",
+      "files": {
+        "fbx": "export/item_prism_lens.fbx",
+        "glb": "export/item_prism_lens.glb"
+      },
+      "preview": "renders/item_prism_lens.png",
+      "footprint_studs": [
+        1.8,
+        1.8
+      ],
+      "bounds_studs": {
+        "min": [
+          -0.813,
+          -0.5453,
+          0.0
+        ],
+        "max": [
+          0.813,
+          0.5453,
+          1.5057
+        ],
+        "size": [
+          1.626,
+          1.0905,
+          1.5057
+        ]
+      },
+      "objects": {
+        "Body": {
+          "triangles": 64,
+          "role": "static vertex-painted shell",
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "Glow": {
+          "triangles": 44,
+          "role": "tintable neon",
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "palette": [
+        "#4DE8FF",
+        "#F4F0FF",
+        "#FFC53D"
+      ],
+      "glow_tint": "#4DE8FF"
+    },
+    {
+      "id": "item_solar_crown",
+      "files": {
+        "fbx": "export/item_solar_crown.fbx",
+        "glb": "export/item_solar_crown.glb"
+      },
+      "preview": "renders/item_solar_crown.png",
+      "footprint_studs": [
+        1.8,
+        1.8
+      ],
+      "bounds_studs": {
+        "min": [
+          -0.856,
+          -0.9,
+          0.0
+        ],
+        "max": [
+          0.856,
+          0.9,
+          1.08
+        ],
+        "size": [
+          1.7119,
+          1.8,
+          1.08
+        ]
+      },
+      "objects": {
+        "Body": {
+          "triangles": 100,
+          "role": "static vertex-painted shell",
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "Glow": {
+          "triangles": 12,
+          "role": "tintable neon",
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "palette": [
+        "#FF6594",
+        "#FFC53D",
+        "#FFE9A6"
+      ],
+      "glow_tint": "#FF6594"
+    },
+    {
+      "id": "item_prism_lantern",
+      "files": {
+        "fbx": "export/item_prism_lantern.fbx",
+        "glb": "export/item_prism_lantern.glb"
+      },
+      "preview": "renders/item_prism_lantern.png",
+      "footprint_studs": [
+        1.8,
+        1.8
+      ],
+      "bounds_studs": {
+        "min": [
+          -0.53,
+          -0.44,
+          0.0
+        ],
+        "max": [
+          0.53,
+          0.44,
+          1.76
+        ],
+        "size": [
+          1.06,
+          0.88,
+          1.76
+        ]
+      },
+      "objects": {
+        "Body": {
+          "triangles": 108,
+          "role": "static vertex-painted shell",
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "Glow": {
+          "triangles": 12,
+          "role": "tintable neon",
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "palette": [
+        "#2B2140",
+        "#4DE8FF",
+        "#FFC53D"
+      ],
+      "glow_tint": "#4DE8FF"
+    },
+    {
+      "id": "pickaxe",
+      "files": {
+        "fbx": "export/pickaxe.fbx",
+        "glb": "export/pickaxe.glb"
+      },
+      "preview": "renders/pickaxe.png",
+      "footprint_studs": [
+        3.6,
+        1.2
+      ],
+      "bounds_studs": {
+        "min": [
+          -1.72,
+          -0.36,
+          -0.33
+        ],
+        "max": [
+          1.74,
+          0.27,
+          3.375
+        ],
+        "size": [
+          3.46,
+          0.63,
+          3.705
+        ]
+      },
+      "objects": {
+        "Body": {
+          "triangles": 366,
+          "role": "static vertex-painted shell",
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "Glow": {
+          "triangles": 28,
+          "role": "tintable neon",
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "palette": [
+        "#2B2140",
+        "#4DE8FF",
+        "#B5653A",
+        "#E9F1FF"
+      ],
+      "glow_tint": "#4DE8FF"
+    }
+  ]
+}
