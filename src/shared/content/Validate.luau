@@ -2,8 +2,9 @@
 -- Finds mistakes in the content tables.
 
 local Grid = require("../sim/Grid")
-local Orders = require("./Orders")
+local Quests = require("./Quests")
 local Types = require("../sim/Types")
+local Upgrades = require("./Upgrades")
 
 type Report = (message: string) -> ()
 type Index<T> = { [string]: T }
@@ -49,19 +50,6 @@ local function checkVariants(variants: { Types.VariantDef }, report: Report)
 	end
 end
 
-local function checkOutput(def: Types.BuildingDef, report: Report)
-	local output = def.output
-	if def.kind == "drill" or def.kind == "machine" then
-		if output == nil then
-			report(`{def.id}: it has no output cell`)
-		elseif output.z ~= 0 or not isWhole(output.x, 0) or output.x >= def.width then
-			report(`{def.id}: its output cell isn't on its front edge`)
-		end
-	elseif output ~= nil then
-		report(`{def.id}: only drills and machines have an output cell`)
-	end
-end
-
 local function checkTiers(def: Types.BuildingDef, report: Report)
 	if #def.tiers < 1 then
 		report(`{def.id}: it has no tiers`)
@@ -80,7 +68,13 @@ local function checkTiers(def: Types.BuildingDef, report: Report)
 	end
 end
 
-local function checkBuilding(def: Types.BuildingDef, content: Types.Content, items: Items, report: Report)
+local function checkBuilding(
+	def: Types.BuildingDef,
+	content: Types.Content,
+	items: Items,
+	buildings: Buildings,
+	report: Report
+)
 	if not (isWhole(def.width, 1) and isWhole(def.depth, 1)) then
 		report(`{def.id}: the footprint isn't a whole number of cells`)
 	elseif LANE_KINDS[def.kind] and (def.width ~= 1 or def.depth ~= 1) then
@@ -90,7 +84,6 @@ local function checkBuilding(def: Types.BuildingDef, content: Types.Content, ite
 	elseif def.width > 7 or def.depth > 7 then
 		report(`{def.id}: it is more than 7 cells wide`)
 	end
-	checkOutput(def, report)
 	checkTiers(def, report)
 	if def.fuels then
 		for fuel, ticks in def.fuels do
@@ -99,6 +92,12 @@ local function checkBuilding(def: Types.BuildingDef, content: Types.Content, ite
 			elseif not isWhole(ticks, 1) then
 				report(`{def.id}: {fuel} burns for no time`)
 			end
+		end
+	end
+	if def.tiersWith then
+		local other = buildings[def.tiersWith]
+		if other == nil or #other.tiers ~= #def.tiers then
+			report(`{def.id}: its tiers don't match those of {def.tiersWith}`)
 		end
 	end
 	if not def.outline and def.cost == nil and def.costByLayer == nil then
@@ -207,8 +206,8 @@ local function checkSources(content: Types.Content, report: Report)
 	end
 end
 
-local function checkOrders(
-	orders: { { Orders.Order } },
+local function checkQuests(
+	quests: { { Quests.Quest } },
 	content: Types.Content,
 	items: Items,
 	buildings: Buildings,
@@ -221,12 +220,12 @@ local function checkOrders(
 		end
 	end
 	local unlocked: { [string]: boolean } = {}
-	for layer, list in orders do
-		for number, order in list do
+	for layer, list in quests do
+		for number, quest in list do
 			local function problem(message: string)
-				report(`layer {layer} order {number}: {message}`)
+				report(`layer {layer} quest {number}: {message}`)
 			end
-			local goal = order.goal
+			local goal = quest.goal
 			if not isWhole(goal.count, 1) then
 				problem("it asks for nothing")
 			end
@@ -237,10 +236,10 @@ local function checkOrders(
 			elseif not tags[goal.tag] then
 				problem(`no item is tagged {goal.tag}`)
 			end
-			if #order.unlocks == 0 then
+			if #quest.unlocks == 0 then
 				problem("it unlocks nothing")
 			end
-			for _, unlock in order.unlocks do
+			for _, unlock in quest.unlocks do
 				if unlock.kind == "building" then
 					if buildings[unlock.id] == nil then
 						problem(`no building is called {unlock.id}`)
@@ -251,6 +250,11 @@ local function checkOrders(
 					if def == nil or def.tiers[unlock.tier] == nil then
 						problem(`{unlock.id} has no tier {unlock.tier}`)
 					end
+				elseif unlock.kind == "upgrade" then
+					local levels = Upgrades[unlock.id]
+					if levels == nil or levels[unlock.level] == nil then
+						problem(`{unlock.id} has no level {unlock.level}`)
+					end
 				elseif unlock.kind == "breakthrough" and (number ~= #list or unlock.layer ~= layer + 1) then
 					problem(`it opens layer {unlock.layer}`)
 				end
@@ -259,13 +263,13 @@ local function checkOrders(
 	end
 	for _, def in content.buildings do
 		if not def.outline and not unlocked[def.id] then
-			report(`{def.id}: no order unlocks it`)
+			report(`{def.id}: no quest unlocks it`)
 		end
 	end
 end
 
 -- Returns what is wrong, as readable messages. Empty when nothing is.
-local function validate(content: Types.Content, orders: { { Orders.Order } }?): { string }
+local function validate(content: Types.Content, quests: { { Quests.Quest } }?): { string }
 	local problems: { string } = {}
 	local function report(message: string)
 		table.insert(problems, message)
@@ -280,7 +284,7 @@ local function validate(content: Types.Content, orders: { { Orders.Order } }?): 
 	checkVariants(content.variants, report)
 	local buildings: Buildings = byId(content.buildings, "building", report)
 	for _, def in content.buildings do
-		checkBuilding(def, content, items, report)
+		checkBuilding(def, content, items, buildings, report)
 	end
 	byId(content.recipes, "recipe", report)
 	for _, recipe in content.recipes do
@@ -293,8 +297,8 @@ local function validate(content: Types.Content, orders: { { Orders.Order } }?): 
 		checkFloor(number, floor, content, items, report)
 	end
 	checkSources(content, report)
-	if orders then
-		checkOrders(orders, content, items, buildings, report)
+	if quests then
+		checkQuests(quests, content, items, buildings, report)
 	end
 	return problems
 end

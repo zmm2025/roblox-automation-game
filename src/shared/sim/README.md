@@ -20,7 +20,7 @@ world:step()
 | Call | Result |
 | --- | --- |
 | `Sim.new(content)` | A world with no plots. |
-| `Sim.measureRate(content, layout, floors, ticks?, onTick?)` | `{ cashPerTick, soldPerTick }` for a layout, averaged over the second half of `ticks` (default 6,000). A big plot takes over a second, so yield now and then in `onTick`. |
+| `Sim.measureRate(content, layout, floors, ticks?)` | `{ cashPerTick, soldPerTick }` for a layout, averaged over the second half of `ticks` (default 6,000). Only for balance tools: a big plot takes over a second. |
 
 ## World
 
@@ -62,11 +62,11 @@ The Core counts as a building on each floor, with the id `-floor`. `layout` and 
 | `Place` | `typeId, floor, x, z, rot, tier?, config?, filter?` |
 | `Remove` | `id` |
 | `Move` | `id, floor, x, z, rot` |
-| `SetTier` | `id, tier` |
+| `SetTier` | `id, tier`. Only goes up. Keeps the work done so far. |
 | `Configure` | `id, config?, filter?` |
 | `UnlockFloor` | `floor`. Unlocks any floors above it too. |
 | `SetSpeed` | `permille`. 1,000 is normal. |
-| `Boost` | `buildingIds, permille, untilTick`. Replaces any boost those buildings have. |
+| `Boost` | `buildingIds, permille, untilTick`. `permille` is at least 1,000. Boosts multiply each other, the plot's speed and power, up to 8 times in all. |
 | `SetNextVariant` | `drillId, variant` |
 | `ClearItems` | |
 | `LoadLayout` | `buildings`. Adds each building that fits. |
@@ -81,7 +81,7 @@ with a reason from `Placement.Reason`. The others leave `Placed`, `Changed` or `
 | Call | Result |
 | --- | --- |
 | `canPlace(view, typeId, floor, x, z, rot, config?, ignoreId?)` | `ok, reason`. `ignoreId` is a building to look through when moving it. |
-| `output(def, x, z, rot)` | The cell items come out of, or nil. |
+| `outputs(def, x, z, rot)` | The cells items come out of: a drill's or machine's front edge. |
 | `liftFloor(floor, config?)` | The other floor of a lift. |
 | `at(view, floor, x, z)` | The building on a cell, or nil. |
 

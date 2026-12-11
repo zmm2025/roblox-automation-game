@@ -38,7 +38,7 @@ local Recipes: { Types.RecipeDef } = {
 			{ item = "gem_mythic", weight = 9 },
 			{ item = "gem_secret", weight = 1 },
 		},
-		ticks = 30,
+		ticks = 20,
 	},
 	{
 		id = "assemble_sun_prism",

@@ -255,8 +255,7 @@ function Sim.measureRate(
 	content: Types.Content,
 	layout: { Types.LayoutBuilding },
 	floors: number,
-	ticks: number?,
-	onTick: ((tick: number) -> ())?
+	ticks: number?
 ): Types.Rate
 	local total = ticks or DEFAULT_RATE_TICKS
 	local warmUp = total // 2
@@ -270,9 +269,6 @@ function Sim.measureRate(
 		world:stepPlot(1)
 		if tick == warmUp then
 			world:drainStats(1)
-		end
-		if onTick then
-			onTick(tick)
 		end
 	end
 	local stats = world:drainStats(1)

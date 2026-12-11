@@ -3,20 +3,20 @@
 export type Unlock =
 	{ kind: "building", id: string }
 	| { kind: "tier", id: string, tier: number }
-	| { kind: "backpack", slots: number }
+	| { kind: "upgrade", id: string, level: number }
 	| { kind: "codexLuck" }
 	-- Opens the next layer.
 	| { kind: "breakthrough", layer: number }
 
 export type Goal = { kind: "sell", item: string, count: number } | { kind: "sellTag", tag: string, count: number }
 
-export type Order = {
+export type Quest = {
 	goal: Goal,
 	unlocks: { Unlock },
 }
 
--- Orders[layer] is that layer's, in the order they are done. Any variant counts.
-local Orders: { { Order } } = {
+-- Quests[layer] is that layer's, in the order they are done. Any variant counts.
+local Quests: { { Quest } } = {
 	{
 		{
 			goal = { kind = "sell", item = "sunstone_ore", count = 5 },
@@ -28,7 +28,7 @@ local Orders: { { Order } } = {
 		},
 		{
 			goal = { kind = "sell", item = "sunstone_bar", count = 20 },
-			unlocks = { { kind = "building", id = "bridge" }, { kind = "backpack", slots = 10 } },
+			unlocks = { { kind = "building", id = "bridge" }, { kind = "upgrade", id = "bigger_bag", level = 2 } },
 		},
 		{
 			goal = { kind = "sell", item = "sunstone_bar", count = 60 },
@@ -81,4 +81,4 @@ local Orders: { { Order } } = {
 	},
 }
 
-return Orders
+return Quests

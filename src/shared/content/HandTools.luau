@@ -1,18 +1,15 @@
 --!strict
 
+-- Upgrades.luau has the ore per hit and the slots in the backpack.
 local HandTools = {
 	pickaxe = {
-		-- By upgrade level.
-		orePerHit = { 1, 2, 3 },
 		cooldownSeconds = 0.4,
 	},
 	backpack = {
-		-- By upgrade level, before any bonus slots from orders.
-		slots = { 10, 20, 40 },
 		-- How close to the Core's intake or a Cash Portal sells what is inside.
 		sellRangeStuds = 12,
 	},
-	richVein = {
+	hyperVein = {
 		minIntervalSeconds = 240,
 		maxIntervalSeconds = 360,
 		durationSeconds = 60,
@@ -23,7 +20,9 @@ local HandTools = {
 		overchargeSeconds = 40,
 	},
 	geode = {
+		-- Every this many hits on a geode node put one of this recipe's gems in the backpack.
 		hitsToCrack = 3,
+		recipe = "crack_geode",
 	},
 }
 

@@ -125,8 +125,7 @@ describe("inputs", function()
 		expect(leaving).toBe(2)
 	end)
 
-	it("come in through any side but the front of the output", function()
-		-- The forge faces south, so its output cell is the south-east one.
+	it("come in through any side but the front", function()
 		for _, case in
 			{
 				{ x = 12, z = 9, rot = S, takes = true },
@@ -135,7 +134,7 @@ describe("inputs", function()
 				{ x = 11, z = 11, rot = E, takes = true },
 				{ x = 14, z = 10, rot = W, takes = true },
 				{ x = 14, z = 11, rot = W, takes = true },
-				{ x = 12, z = 12, rot = N, takes = true },
+				{ x = 12, z = 12, rot = N, takes = false },
 				{ x = 13, z = 12, rot = N, takes = false },
 				-- These don't point at it.
 				{ x = 12, z = 9, rot = E, takes = false },
@@ -182,14 +181,8 @@ end)
 
 describe("outputs", function()
 	it("stop the machine when they can't leave", function()
-		local layout = join({ put("drill", 11, 6, S), put("forge", 12, 10, N) }, run(12, 8, S, 2))
+		local layout = join({ put("drill", 11, 6, S), put("forge", 12, 10, E) }, run(12, 8, S, 2))
 		local world = simkit.world(simkit.content({ { x = 11, z = 6, item = "ore" } }), layout)
-		-- The forge faces the belt that feeds its other cell, so nothing takes its bars.
-		simkit.steps(world, 100)
-		expect(station(world, 12, 10).inN).toBe(0)
-
-		layout = join({ put("drill", 11, 6, S), put("forge", 12, 10, E) }, run(12, 8, S, 2))
-		world = simkit.world(simkit.content({ { x = 11, z = 6, item = "ore" } }), layout)
 		simkit.steps(world, 1000)
 		local id = simkit.id(world, 12, 10)
 		local status, _, waiting, leaving = world:view(1, id)
@@ -200,6 +193,64 @@ describe("outputs", function()
 		expect(simkit.total(world:drainStats(1).produced, "bar")).toBe(2)
 		simkit.steps(world, 200)
 		expect(world:drainStats(1).produced).toEqual({})
+	end)
+
+	-- How much each portal sold in some number of ticks, after a while to settle.
+	local function shares(layout: any, portals: { number }, ticks: number): { number }
+		local world = simkit.world(simkit.content({ { x = 11, z = 6, item = "ore" } }), layout)
+		simkit.steps(world, 400)
+		world:drainStats(1)
+		simkit.steps(world, ticks)
+		local sold: { [number]: number } = {}
+		for _, event in world:drainStats(1).events do
+			if event.kind == "Sold" then
+				sold[event.seller] = (sold[event.seller] or 0) + 1
+			end
+		end
+		local list = {}
+		for _, x in portals do
+			table.insert(list, sold[simkit.id(world, x, 12)] or 0)
+		end
+		return list
+	end
+
+	local DRILL = { put("drill", 11, 6, S, { tier = 3 }) }
+	local LEFT = join(run(11, 8, W, 3), run(8, 8, S, 4), { put("portal", 8, 12, N) })
+	local RIGHT = join(run(12, 8, E, 3), run(15, 8, S, 4), { put("portal", 15, 12, N) })
+
+	it("leave from any cell of the front edge", function()
+		expect(shares(join(DRILL, LEFT), { 8 }, 1000)).toEqual({ 200 })
+		expect(shares(join(DRILL, RIGHT), { 15 }, 1000)).toEqual({ 200 })
+	end)
+
+	it("leave from each cell of the front edge in turn", function()
+		expect(shares(join(DRILL, LEFT, RIGHT), { 8, 15 }, 1000)).toEqual({ 100, 100 })
+	end)
+
+	it("skip a cell whose way out is blocked", function()
+		expect(shares(join(DRILL, LEFT, run(12, 8, E, 2)), { 8 }, 1000)).toEqual({ 200 })
+	end)
+
+	it("leave from all three cells of a wide machine", function()
+		local world = simkit.world(
+			simkit.content(),
+			{ put("assembler", 4, 4, S), put("portal", 3, 7, N), put("portal", 5, 7, N) }
+		)
+		for _ = 1, 30 do
+			feed(world, 4, 4, "bar")
+			feed(world, 4, 4, "bar")
+			feed(world, 4, 4, "coal")
+			simkit.steps(world, 21)
+		end
+		local sold: { [number]: number } = {}
+		for _, event in world:drainStats(1).events do
+			if event.kind == "Sold" then
+				sold[event.seller] = (sold[event.seller] or 0) + 1
+			end
+		end
+		-- One portal is in front of two of the cells.
+		expect(sold[simkit.id(world, 3, 7)]).toBe(10)
+		expect(sold[simkit.id(world, 5, 7)]).toBe(20)
 	end)
 
 	it("go straight into a machine next door", function()
@@ -373,6 +424,59 @@ describe("power and boosts", function()
 			expect(other.work - before).toBe(1000)
 		end
 		expect(worked(world)).toBe(1000)
+	end)
+
+	it("multiply together, up to eight times", function()
+		local world = simkit.world(simkit.content(nodes), layout)
+		local id = simkit.id(world, 4, 4)
+		local from = world:tick(1)
+		local function boost(permille: number, ticks: number)
+			world:apply(1, { kind = "Boost", buildingIds = { id }, permille = permille, untilTick = from + ticks })
+		end
+		boost(3000, 30)
+		boost(1500, 10)
+		expect(worked(world)).toBe(4500)
+		feed(world, 16, 4, "coal")
+		expect(worked(world)).toBe(5400)
+		world:apply(1, { kind = "SetSpeed", permille = 2000 })
+		expect(worked(world)).toBe(8000)
+		boost(1_000_000, 15)
+		boost(1_000_000, 15)
+		expect(worked(world)).toBe(8000)
+		world:apply(1, { kind = "SetSpeed", permille = 1000 })
+		simkit.steps(world, 11)
+		-- Only the first is left.
+		expect(worked(world)).toBe(3600)
+		simkit.steps(world, 20)
+		expect(worked(world)).toBe(1200)
+	end)
+
+	it("stay with a building that moves, and through a snapshot", function()
+		local world = simkit.world(simkit.content(nodes), layout)
+		local id = simkit.id(world, 4, 4)
+		for _, permille in { 2000, 1500 } do
+			world:apply(1, { kind = "Boost", buildingIds = { id }, permille = permille, untilTick = 1000 })
+		end
+		world:apply(1, { kind = "Move", id = id, floor = 1, x = 4, z = 4, rot = E })
+		world:step()
+		expect(worked(world)).toBe(3000)
+		local other = Sim.new(simkit.content(nodes))
+		other:addPlot(1, 1)
+		other:restore(1, world:snapshot(1))
+		expect(other:hash(1)).toBe(world:hash(1))
+		expect(worked(other)).toBe(3000)
+	end)
+
+	it("carry on from where they were after an upgrade", function()
+		local world = simkit.world(simkit.content(nodes), layout)
+		local id = simkit.id(world, 4, 4)
+		local drill = station(world, 4, 4)
+		simkit.steps(world, 6)
+		local before = drill.work
+		world:apply(1, { kind = "SetTier", id = id, tier = 2 })
+		world:step()
+		expect(drill.work).toBe(before + 1000)
+		expect(drill.goal).toBe(10_000)
 	end)
 
 	it("halve a rich node's time, rounding up", function()

@@ -57,14 +57,17 @@ function Placement.liftFloor(floor: number, config: number?): number
 	return if (config or 0) % 2 == 1 then floor - 1 else floor + 1
 end
 
--- The cell items come out of, or nil for a building with no output. They leave it in the direction `rot`.
-function Placement.output(def: Catalog.Building, x: number, z: number, rot: number): (number?, number?)
-	local output = def.output
-	if output == nil then
-		return nil, nil
+-- The cells items come out of, from left to right as seen from behind. They leave in the direction `rot`. Only drills
+-- and machines have any.
+function Placement.outputs(def: Catalog.Building, x: number, z: number, rot: number): { { x: number, z: number } }
+	local cells = {}
+	if def.kind == "drill" or def.kind == "machine" then
+		for i = 0, def.width - 1 do
+			local outX, outZ = Grid.rotate(def.width, def.depth, i, 0, rot)
+			table.insert(cells, { x = x + outX, z = z + outZ })
+		end
 	end
-	local outX, outZ = Grid.rotate(def.width, def.depth, output.x, output.z, rot)
-	return x + outX, z + outZ
+	return cells
 end
 
 local function checkCells(

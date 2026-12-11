@@ -5,7 +5,7 @@ local harness = require("../../harness")
 local simkit = require("../../simkit")
 
 local describe, it, expect = harness.describe, harness.it, harness.expect
-local N, E, S = simkit.N, simkit.E, simkit.S
+local N, E, S, W = simkit.N, simkit.E, simkit.S, simkit.W
 local put = simkit.put
 
 local NODES = { { x = 11, z = 17, item = "ore" } }
@@ -91,20 +91,29 @@ describe("canPlace", function()
 	end)
 end)
 
-describe("output", function()
-	it("follows the building's rotation", function()
-		local def = simkit.world(simkit.content(), {}).catalog.byId.forge
-		local spots = {}
-		for rot = 0, 3 do
-			local x, z = Placement.output(def, 10, 10, rot)
-			table.insert(spots, `{x},{z}`)
+describe("outputs", function()
+	local byId = simkit.world(simkit.content(), {}).catalog.byId
+
+	local function spots(typeId: string, rot: number): string
+		local list = {}
+		for _, cell in Placement.outputs(byId[typeId], 10, 10, rot) do
+			table.insert(list, `{cell.x},{cell.z}`)
 		end
-		expect(spots).toEqual({ "10,10", "11,10", "11,11", "10,11" })
+		return table.concat(list, " ")
+	end
+
+	it("are the cells along the front edge, from left to right", function()
+		expect(spots("forge", N)).toBe("10,10 11,10")
+		expect(spots("forge", E)).toBe("11,10 11,11")
+		expect(spots("forge", S)).toBe("11,11 10,11")
+		expect(spots("drill", W)).toBe("10,11 10,10")
+		expect(spots("assembler", N)).toBe("10,10 11,10 12,10")
+		expect(spots("assembler", E)).toBe("12,10 12,11 12,12")
 	end)
 
-	it("is nil for a building without one", function()
-		local def = simkit.world(simkit.content(), {}).catalog.byId.portal
-		local x = Placement.output(def, 10, 10, 0)
-		expect(x).toBe(nil)
+	it("are empty for a building that sends nothing out", function()
+		expect(spots("portal", N)).toBe("")
+		expect(spots("generator", N)).toBe("")
+		expect(spots("belt", N)).toBe("")
 	end)
 end)

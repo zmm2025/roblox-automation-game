@@ -400,8 +400,11 @@ describe("commands", function()
 	end
 
 	it("are refused with a reason", function()
-		local world = simkit.world(simkit.content(NODES, 2), { put("belt", 5, 5, N), put("drill", 2, 9, S) })
-		local belt, drill = simkit.id(world, 5, 5), simkit.id(world, 2, 9)
+		local world = simkit.world(
+			simkit.content(NODES, 2),
+			{ put("belt", 5, 5, N), put("drill", 2, 9, S), put("belt", 8, 8, N, { tier = 2 }) }
+		)
+		local belt, drill, fast = simkit.id(world, 5, 5), simkit.id(world, 2, 9), simkit.id(world, 8, 8)
 		local before = world:layout(1)
 		for _, case in
 			{
@@ -420,13 +423,16 @@ describe("commands", function()
 				{ "Occupied", { kind = "Move", id = belt, floor = 1, x = 10, z = 22, rot = 0 } },
 				{ "NotOnNode", { kind = "Move", id = drill, floor = 1, x = 0, z = 0, rot = 0 } },
 				{ "BadTier", { kind = "SetTier", id = belt, tier = 4 } },
-				{ "BadTier", { kind = "SetTier", id = belt, tier = 0 } },
+				{ "BadTier", { kind = "SetTier", id = belt, tier = 1.5 } },
+				{ "BadTier", { kind = "SetTier", id = fast, tier = 2 } },
+				{ "BadTier", { kind = "SetTier", id = fast, tier = 1 } },
 				{ "BadConfig", { kind = "Configure", id = belt, config = 65536 } },
 				{ "FloorUnlocked", { kind = "UnlockFloor", floor = 1 } },
 				{ "UnknownFloor", { kind = "UnlockFloor", floor = 3 } },
 				{ "BadCommand", { kind = "SetSpeed", permille = -1 } },
 				{ "BadCommand", { kind = "SetSpeed", permille = 0.5 } },
 				{ "BadCommand", { kind = "Boost", buildingIds = { belt }, permille = math.huge, untilTick = 5 } },
+				{ "BadCommand", { kind = "Boost", buildingIds = { drill }, permille = 999, untilTick = 5 } },
 				{ "UnknownVariant", { kind = "SetNextVariant", drillId = drill, variant = "no_such" } },
 				{ "UnknownBuilding", { kind = "SetNextVariant", drillId = belt, variant = "shiny" } },
 				{ "BadCommand", { kind = "LoadLayout", buildings = { { typeId = "belt" } } } },
@@ -631,15 +637,6 @@ describe("measureRate", function()
 
 	it("earns nothing from an empty plot", function()
 		expect(Sim.measureRate(simkit.content(), {}, 3, 100)).toEqual({ cashPerTick = 0, soldPerTick = {} })
-	end)
-
-	it("calls back every tick, so the caller can pause", function()
-		local calls = 0
-		Sim.measureRate(simkit.content(), {}, 1, 100, function(tick)
-			calls += 1
-			expect(tick).toBe(calls)
-		end)
-		expect(calls).toBe(100)
 	end)
 
 	it("measures the game's own first line", function()

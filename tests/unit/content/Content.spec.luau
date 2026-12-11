@@ -20,7 +20,7 @@ end
 
 describe("the game's content", function()
 	it("has nothing wrong with it", function()
-		expect(Content.validate(Content, Content.orders)).toEqual({})
+		expect(Content.validate(Content, Content.quests)).toEqual({})
 	end)
 
 	it("runs in the simulation", function()
@@ -79,7 +79,7 @@ describe("validate", function()
 		it(`finds: {problem}`, function()
 			local content = copy(Content)
 			change(content)
-			local problems = Content.validate(content, content.orders)
+			local problems = Content.validate(content, content.quests)
 			if not table.find(problems, problem) then
 				error(`found only: {table.concat(problems, "; ")}`)
 			end
@@ -104,14 +104,14 @@ describe("validate", function()
 	finds("the first variant isn't plain", function(content)
 		table.remove(content.variants, 1)
 	end)
-	finds("drill: its output cell isn't on its front edge", function(content)
-		content.buildings[2].output.z = 1
-	end)
 	finds("drill: it doesn't cover a node", function(content)
 		content.buildings[2].depth = 3
 	end)
-	finds("forge: it has no output cell", function(content)
-		content.buildings[3].output = nil
+	finds("lift: its tiers don't match those of belt", function(content)
+		content.buildings[1].tiers = { { speed = 24 } }
+	end)
+	finds("layer 1 quest 3: bigger_bag has no level 9", function(content)
+		content.quests[1][3].unlocks[2].level = 9
 	end)
 	finds("belt: a lane must be one cell", function(content)
 		content.buildings[1].width = 2
@@ -122,8 +122,8 @@ describe("validate", function()
 	finds("belt: it has no cost", function(content)
 		content.buildings[1].cost = nil
 	end)
-	finds("belt: no order unlocks it", function(content)
-		table.remove(content.orders[1][1].unlocks, 2)
+	finds("belt: no quest unlocks it", function(content)
+		table.remove(content.quests[1][1].unlocks, 2)
 	end)
 	finds("forge_glowglass: no item is called sporeglas", function(content)
 		content.recipes[2].inputs[1].item = "sporeglas"
@@ -152,20 +152,20 @@ describe("validate", function()
 	finds("floor 3: the node at 23, 3 is out of bounds", function(content)
 		content.floors[3].nodes[1] = { x = 23, z = 3, item = "prism_ore" }
 	end)
-	finds("layer 2 order 3: no item is tagged gems", function(content)
-		content.orders[2][3].goal.tag = "gems"
+	finds("layer 2 quest 3: no item is tagged gems", function(content)
+		content.quests[2][3].goal.tag = "gems"
 	end)
-	finds("layer 1 order 2: no building is called fordge", function(content)
-		content.orders[1][2].unlocks[1].id = "fordge"
+	finds("layer 1 quest 2: no building is called fordge", function(content)
+		content.quests[1][2].unlocks[1].id = "fordge"
 	end)
-	finds("layer 2 order 3: drill has no tier 4", function(content)
-		content.orders[2][3].unlocks[1].tier = 4
+	finds("layer 2 quest 3: drill has no tier 4", function(content)
+		content.quests[2][3].unlocks[1].tier = 4
 	end)
-	finds("layer 1 order 4: it opens layer 3", function(content)
-		content.orders[1][4].unlocks[1].layer = 3
+	finds("layer 1 quest 4: it opens layer 3", function(content)
+		content.quests[1][4].unlocks[1].layer = 3
 	end)
 
-	it("accepts content without orders", function()
+	it("accepts content without quests", function()
 		local content = simkit.content({ { x = 4, z = 4, item = "ore" }, { x = 8, z = 4, item = "coal" } })
 		expect(Content.validate(content)).toEqual({ "geode: nothing makes it" })
 	end)

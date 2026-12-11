@@ -47,7 +47,7 @@ local function write(plot: Plot, forHash: boolean, put: (value: number, bytes: n
 			put(building.id, 4)
 		end
 		for _, lane in building.lanes do
-			put(lane.last + lane.outLast * 8 + lane.dir * 32, 1)
+			put(lane.last + lane.exitLast * 8 + lane.dir * 32, 1)
 			put(lane.n, 1)
 			for k = 1, lane.n do
 				local dat = lane.dat[k]
@@ -56,11 +56,18 @@ local function write(plot: Plot, forHash: boolean, put: (value: number, bytes: n
 		end
 		local station = building.station
 		if station and station.op ~= Model.SELLER then
-			local boosted = station.boostUntil > plot.tick
-			put((if boosted then 1 else 0) + station.nextVariant * 2, 1)
-			if boosted then
-				put(station.boost, 4)
-				put(station.boostUntil, 4)
+			put(station.exitLast, 1)
+			put(station.nextVariant, 1)
+			local active = 0
+			for _, boost in station.boosts do
+				active += if boost.untilTick > plot.tick then 1 else 0
+			end
+			put(active, 2)
+			for _, boost in station.boosts do
+				if boost.untilTick > plot.tick then
+					put(boost.permille, 4)
+					put(boost.untilTick, 4)
+				end
 			end
 			put(station.work, 4)
 			put(station.outN, 1)
@@ -157,7 +164,7 @@ function State.load(catalog: Catalog.Catalog, data: buffer): Plot
 				building.lanes[slot] = lane
 			end
 			lane.last = pointers % 8
-			lane.outLast = pointers // 8 % 4
+			lane.exitLast = pointers // 8 % 4
 			for _ = 1, take(1) do
 				local packedItem = take(4)
 				Model.pushItem(plot, lane, packedItem % 65536, packedItem // 65536)
@@ -165,11 +172,10 @@ function State.load(catalog: Catalog.Catalog, data: buffer): Plot
 		end
 		local station = building.station
 		if station and station.op ~= Model.SELLER then
-			local flags = take(1)
-			station.nextVariant = flags // 2
-			if flags % 2 == 1 then
-				station.boost = take(4)
-				station.boostUntil = take(4)
+			station.exitLast = take(1)
+			station.nextVariant = take(1)
+			for _ = 1, take(2) do
+				table.insert(station.boosts, { permille = take(4), untilTick = take(4) })
 			end
 			station.work = take(4)
 			station.outN = take(1)

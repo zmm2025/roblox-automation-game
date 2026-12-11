@@ -22,6 +22,9 @@ local DRILL, MACHINE, GENERATOR, SELLER = Model.DRILL, Model.MACHINE, Model.GENE
 local OUTPUT_CAPACITY = Model.OUTPUT_CAPACITY
 local GENERATOR_CAPACITY = Model.GENERATOR_CAPACITY
 
+-- The most that the plot's speed, power and boosts can come to together.
+local MAX_SPEED = 8000
+
 -- Sale events kept for a plot that nobody drains. The counts stay right past this.
 local MAX_EVENTS = 4096
 
@@ -119,45 +122,50 @@ local function accepts(target: Node, kind: number): boolean
 	return stationAccepts(target :: any, kind)
 end
 
--- What a lane sorts by, or 0.
-local function filterOf(lane: Lane): number
-	return if lane.building.def.kind == "sorter" then lane.building.config else 0
+-- What something with several exits sorts by, or 0.
+local function filterOf(node: Node): number
+	return if node.building.def.kind == "sorter" then node.building.config else 0
 end
 
--- Whether a splitter may send an item out of an output: 0 is the front, 1 the left and 2 the right.
-local function outputAllowed(lane: Lane, out: number, kind: number): boolean
-	local filter = filterOf(lane)
+-- Whether an item may go out of an exit: 0 is the front one.
+local function exitAllowed(filter: number, exit: number, kind: number): boolean
 	if filter == 0 then
 		return true
 	elseif filter == ANY_VARIANT then
-		return (kind // VARIANT > 1) == (out == 0)
+		return (kind // VARIANT > 1) == (exit == 0)
 	end
-	return (kind % VARIANT == filter) == (out == 0)
+	return (kind % VARIANT == filter) == (exit == 0)
 end
 
 -- Whether something whose turn is still to come will hand an item to `target` if nothing else does first.
 local function wants(node: Node, target: Node): boolean
 	local op = node.op
+	local kind: number
 	if op <= SPLITTER then
 		local lane: Lane = node :: any
 		if lane.n == 0 or lane.pos[1] + lane.speed <= lane.length then
 			return false
 		end
-		local kind = lane.dat[1] % SIDE
+		kind = lane.dat[1] % SIDE
 		if op == LANE then
 			return accepts(target, kind)
 		end
-		for step = 1, 3 do
-			local index = (lane.outLast + step) % 3
-			local out = lane.outs[index + 1]
-			if out and outputAllowed(lane, index, kind) and accepts(out.target, kind) then
-				return out.target == target
-			end
+	else
+		local station: Station = node :: any
+		if station.outN == 0 then
+			return false
 		end
-		return false
+		kind = station.out[1]
 	end
-	local station: Station = node :: any
-	return station.outN > 0 and accepts(target, station.out[1])
+	local filter = filterOf(node)
+	for step = 1, node.exitCount do
+		local index = (node.exitLast + step) % node.exitCount
+		local exit = node.exits[index + 1]
+		if exit and exitAllowed(filter, index, kind) and accepts(exit.target, kind) then
+			return exit.target == target
+		end
+	end
+	return false
 end
 
 -- Whether the feeder at `port` should let another go first. Feeders are served in turn, starting after the last one
@@ -245,6 +253,26 @@ local function deliver(
 	return true
 end
 
+-- Tries to give an item to the first of several exits that will take it, starting after the one used last.
+local function deliverToExit(plot: Plot, node: Node, kind: number, uid: number, over: number): boolean
+	local count = node.exitCount
+	local filter = filterOf(node)
+	for step = 1, count do
+		local index = (node.exitLast + step) % count
+		local exit = node.exits[index + 1]
+		if exit and exitAllowed(filter, index, kind) then
+			if deliver(plot, exit.target, exit.port, node.turn, kind, uid, over) then
+				-- A sorter's items for the front don't count towards the turns its sides take.
+				if index > 0 or filter == 0 then
+					node.exitLast = index
+				end
+				return true
+			end
+		end
+	end
+	return false
+end
+
 -- Turns -----------------------------------------------------------------------------------------------------------
 
 local function removeLead(lane: Lane)
@@ -305,22 +333,8 @@ end
 
 local function stepSplitter(plot: Plot, lane: Lane)
 	local over = lane.pos[1] + lane.speed - lane.length
-	if over > 0 then
-		local kind = lane.dat[1] % SIDE
-		for step = 1, 3 do
-			local index = (lane.outLast + step) % 3
-			local out = lane.outs[index + 1]
-			if out and outputAllowed(lane, index, kind) then
-				if deliver(plot, out.target, out.port, lane.turn, kind, lane.uid[1], over) then
-					-- A sorter's items for the front don't count towards the turns its sides take.
-					if index > 0 or filterOf(lane) == 0 then
-						lane.outLast = index
-					end
-					removeLead(lane)
-					break
-				end
-			end
-		end
+	if over > 0 and deliverToExit(plot, lane, lane.dat[1] % SIDE, lane.uid[1], over) then
+		removeLead(lane)
 		if lane.n == 0 then
 			return
 		end
@@ -330,11 +344,10 @@ end
 
 -- Tries to send on the item at the front of a station's output buffer.
 local function pushOut(plot: Plot, station: Station): boolean
-	local target = station.target
-	if target == nil or not deliver(plot, target, station.port, station.turn, station.out[1], 0, 0) then
+	local out = station.out
+	if not deliverToExit(plot, station, out[1], 0, 0) then
 		return false
 	end
-	local out = station.out
 	for i = 2, station.outN do
 		out[i - 1] = out[i]
 	end
@@ -342,12 +355,14 @@ local function pushOut(plot: Plot, station: Station): boolean
 	return true
 end
 
--- Work done this tick: the plot's speed, times any boost, times the tier.
+-- Work done this tick: the plot's speed and any boosts, up to a limit, times the tier.
 local function workDone(station: Station, speed: number, tick: number): number
-	if station.boostUntil > tick then
-		return speed * station.boost // 1000 * station.mult
+	for _, boost in station.boosts do
+		if boost.untilTick > tick then
+			speed = math.min(speed * boost.permille // 1000, MAX_SPEED)
+		end
 	end
-	return speed * station.mult
+	return math.min(speed, MAX_SPEED) * station.mult
 end
 
 local function stepDrill(plot: Plot, drill: Station, speed: number)

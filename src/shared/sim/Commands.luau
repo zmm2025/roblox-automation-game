@@ -83,8 +83,7 @@ local function resettle(plot: Plot, building: Building)
 	Model.settle(plot, building)
 	local after = building.station
 	if before and after then
-		after.boost = before.boost
-		after.boostUntil = before.boostUntil
+		after.boosts = before.boosts
 		after.nextVariant = before.nextVariant
 		after.crafts = before.crafts
 	end
@@ -115,7 +114,7 @@ local function setTier(plot: Plot, id: number, tier: number): string
 	local building = placed(plot, id)
 	if building == nil then
 		return Reason.UnknownBuilding
-	elseif not isWhole(tier, 1, #building.def.tiers) then
+	elseif not isWhole(tier, building.tier + 1, #building.def.tiers) then
 		return Reason.BadTier
 	end
 	building.tier = tier
@@ -150,15 +149,21 @@ local function configure(plot: Plot, id: number, rawConfig: number?, filter: str
 end
 
 local function boost(plot: Plot, ids: { number }, permille: number, untilTick: number): string
-	if type(ids) ~= "table" or not isWhole(permille, 0, MAX_PERMILLE) or not isWhole(untilTick, 0, MAX_U32) then
+	if type(ids) ~= "table" or not isWhole(permille, 1000, MAX_PERMILLE) or not isWhole(untilTick, 0, MAX_U32) then
 		return Reason.BadCommand
 	end
 	for _, id in ids do
 		local building = placed(plot, id)
 		local station = building and building.station
 		if station then
-			station.boost = permille
-			station.boostUntil = untilTick
+			local active: { Model.Boost } = {}
+			for _, entry in station.boosts do
+				if entry.untilTick > plot.tick then
+					table.insert(active, entry)
+				end
+			end
+			table.insert(active, { permille = permille, untilTick = untilTick })
+			station.boosts = active
 		end
 	end
 	return OK

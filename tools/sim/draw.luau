@@ -167,10 +167,9 @@ local function draw(
 		local def = world.catalog.byId[building.typeId]
 		local w, d = Grid.size(def.width, def.depth, building.rot)
 		rect(building.x, building.z, w, d, 0.08, `fill="{BUILDING_COLORS[kind] or "#555"}" stroke="#0c0918"`)
-		local outX, outZ = Placement.output(def, building.x, building.z, building.rot)
-		if outX and outZ then
-			local dir = building.rot
-			arrow(outX + 0.5 + DX[dir + 1] * 0.36, outZ + 0.5 + DZ[dir + 1] * 0.36, dir, 0.2, 'fill="#fff"')
+		local dir = building.rot
+		for _, front in Placement.outputs(def, building.x, building.z, dir) do
+			arrow(front.x + 0.5 + DX[dir + 1] * 0.36, front.z + 0.5 + DZ[dir + 1] * 0.36, dir, 0.2, 'fill="#fff"')
 		end
 		local status, progress, inputs, outputs = world:view(plotId, building.id)
 		local middleX, middleZ = building.x + w / 2, building.z + d / 2

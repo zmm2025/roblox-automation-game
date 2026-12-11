@@ -41,11 +41,9 @@ export type TierDef = {
 export type BuildingDef = {
 	id: string,
 	kind: BuildingKind,
-	-- Footprint at rot 0, where the front faces north.
+	-- Footprint at rot 0, where the front faces north. Drills and machines send items out along their whole front edge.
 	width: number,
 	depth: number,
-	-- The cell of the front edge that items come out of, at rot 0. Drills and machines only.
-	output: { x: number, z: number }?,
 	tiers: { TierDef },
 	-- Power used, and power made while burning.
 	powerDraw: number?,
@@ -54,6 +52,8 @@ export type BuildingDef = {
 	fuels: { [string]: number }?,
 
 	-- Not used by the simulation.
+	-- The building whose tier unlocks also cover this one.
+	tiersWith: string?,
 	-- One price, or a price per layer that grows with each one owned on that layer.
 	cost: number?,
 	costByLayer: { number }?,

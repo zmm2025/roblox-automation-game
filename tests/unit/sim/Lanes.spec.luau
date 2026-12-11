@@ -178,9 +178,9 @@ describe("taking turns", function()
 	end)
 
 	it("alternates two drills beside one belt cell", function()
-		local beside = { { x = 10, z = 12, item = "ore" }, { x = 13, z = 11, item = "coal" } }
+		local beside = { { x = 10, z = 11, item = "ore" }, { x = 13, z = 11, item = "coal" } }
 		local layout =
-			join({ put("drill", 10, 12, E, { tier = 3 }), put("drill", 13, 11, W, { tier = 3 }) }, run(12, 12, S, 10))
+			join({ put("drill", 10, 11, E, { tier = 3 }), put("drill", 13, 11, W, { tier = 3 }) }, run(12, 12, S, 10))
 		local world = simkit.world(simkit.content(beside), layout)
 		simkit.steps(world, 400)
 		sales(world)

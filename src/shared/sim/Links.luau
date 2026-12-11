@@ -6,6 +6,7 @@
 
 local Grid = require("./Grid")
 local Model = require("./Model")
+local Placement = require("./Placement")
 
 type Building = Model.Building
 type Lane = Model.Lane
@@ -53,12 +54,9 @@ local function receiver(plot: Plot, floor: number, x: number, z: number, dir: nu
 				return lane, side + 1
 			end
 		end
-	elseif kind ~= "drill" then
-		local station = building.station :: Station
-		if not (side == rot and toX == station.outX and toZ == station.outZ) then
-			local row = math.max(building.def.width, building.def.depth)
-			return station, ((toZ - building.z) * row + toX - building.x) * 4 + side + 1
-		end
+	elseif kind ~= "drill" and not (kind == "machine" and side == rot) then
+		local row = math.max(building.def.width, building.def.depth)
+		return building.station, ((toZ - building.z) * row + toX - building.x) * 4 + side + 1
 	end
 	return nil, 0
 end
@@ -88,8 +86,7 @@ local function sends(
 	elseif kind == "bridge" then
 		return dir == rot or dir == known[building]
 	end
-	local station = building.station
-	return station ~= nil and dir == rot and x == station.outX and z == station.outZ
+	return dir == rot and (kind == "drill" or kind == "machine")
 end
 
 -- A bridge's crossing lane goes away from whatever feeds it. When nothing does, or both ends are fed, it goes to the
@@ -150,16 +147,19 @@ local function link(target: Node, port: number, node: Node)
 	end
 end
 
+-- Connects one of several ways out of a node.
+local function connectExit(plot: Plot, node: Node, index: number, x: number, z: number, dir: number)
+	local target, port = receiver(plot, node.building.floor, x, z, dir)
+	if target then
+		node.exits[index] = { target = target, port = port }
+		link(target, port, node)
+	end
+end
+
 local function connectLane(plot: Plot, lane: Lane)
 	if lane.op == Model.SPLITTER then
 		for index, turn in { 0, 3, 1 } do
-			local target, port = receiver(plot, lane.floor, lane.x, lane.z, (lane.dir + turn) % 4)
-			if target then
-				lane.outs[index] = { target = target, port = port }
-				link(target, port, lane)
-			else
-				lane.outs[index] = nil
-			end
+			connectExit(plot, lane, index, lane.x, lane.z, (lane.dir + turn) % 4)
 		end
 		return
 	end
@@ -176,6 +176,7 @@ local function reset(node: Node)
 	node.feeders = {}
 	node.contested = false
 	node.target = nil
+	node.exits = {}
 	node.waiting = 0
 	node.turn = 0
 end
@@ -262,12 +263,9 @@ function Links.rebuild(plot: Plot)
 			connectLane(plot, lane)
 		end
 		local station = building.station
-		if station and station.outX >= 0 then
-			local target, port = receiver(plot, building.floor, station.outX, station.outZ, building.rot)
-			station.target = target
-			station.port = port
-			if target then
-				link(target, port, station :: any)
+		if station then
+			for index, cell in Placement.outputs(building.def, building.x, building.z, building.rot) do
+				connectExit(plot, station, index, cell.x, cell.z, building.rot)
 			end
 		end
 	end

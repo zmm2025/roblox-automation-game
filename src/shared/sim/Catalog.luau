@@ -29,7 +29,6 @@ export type Building = {
 	kind: Types.BuildingKind,
 	width: number,
 	depth: number,
-	output: { x: number, z: number }?,
 	tiers: { Types.TierDef },
 	recipes: { Recipe },
 	-- Any recipe is rolled.
@@ -135,7 +134,6 @@ local function compileBuilding(def: Types.BuildingDef, index: number, itemIndex:
 		kind = def.kind,
 		width = def.width,
 		depth = def.depth,
-		output = def.output,
 		tiers = def.tiers,
 		recipes = {},
 		rolled = false,

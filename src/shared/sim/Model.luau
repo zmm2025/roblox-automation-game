@@ -24,7 +24,8 @@ local Model = {
 -- Something that feeds a lane or station, and the entry it feeds it through.
 export type Feeder = { port: number, node: Node }
 
-export type Out = { target: Node, port: number }
+-- One of the ways out of a splitter or station.
+export type Exit = { target: Node, port: number }
 
 -- What lanes and stations have in common. `op` says which it is.
 export type Node = {
@@ -37,9 +38,14 @@ export type Node = {
 	-- The entry served last, or 0.
 	last: number,
 
-	-- As a feeder.
+	-- As a feeder. A lane has one target.
 	target: Node?,
 	port: number,
+	-- A splitter (front, left, right) or a station (along its front edge) has several, and takes turns between them.
+	-- `exitLast` is the one used last, counting from 0.
+	exits: { [number]: Exit? },
+	exitCount: number,
+	exitLast: number,
 
 	-- The place in the tick's order. Targets come before their feeders.
 	turn: number,
@@ -57,10 +63,9 @@ export type Lane = Node & Types.LaneRef & {
 	uid: { number },
 	-- The lane it feeds, if it feeds one.
 	ahead: Lane?,
-	-- Splitters: the outputs (front, left, right), and the one used last, counting from 0.
-	outs: { [number]: Out? },
-	outLast: number,
 }
+
+export type Boost = { permille: number, untilTick: number }
 
 -- The working part of a drill, machine, generator or seller. Kinds are item + variant * Catalog.VARIANT.
 export type Station = Node & {
@@ -68,12 +73,9 @@ export type Station = Node & {
 	-- Work for one item. Machines use their recipe's.
 	goal: number,
 	mult: number,
-	boost: number,
-	boostUntil: number,
+	boosts: { Boost },
 
-	-- Where items come out.
-	outX: number,
-	outZ: number,
+	-- The items waiting to leave.
 	outN: number,
 	out: { number },
 
@@ -165,6 +167,9 @@ function Model.newLane(building: Building, slot: number, dir: number): Lane
 		last = 0,
 		target = nil,
 		port = 0,
+		exits = {},
+		exitCount = if isSplitter then 3 else 0,
+		exitLast = 2,
 		turn = 0,
 		waiting = 0,
 
@@ -184,8 +189,6 @@ function Model.newLane(building: Building, slot: number, dir: number): Lane
 		dat = {},
 		uid = {},
 		ahead = nil,
-		outs = {},
-		outLast = 2,
 	} :: any
 end
 
@@ -199,7 +202,7 @@ local OP_BY_KIND: { [string]: number } = {
 local function newStation(plot: Plot, building: Building, op: number): Station
 	local def = building.def
 	local node = plot.catalog.floors[building.floor].nodes[building.cell]
-	local outX, outZ = Placement.output(def, building.x, building.z, building.rot)
+	local exitCount = #Placement.outputs(def, building.x, building.z, building.rot)
 	return {
 		op = op,
 		building = building,
@@ -208,16 +211,16 @@ local function newStation(plot: Plot, building: Building, op: number): Station
 		last = 0,
 		target = nil,
 		port = 0,
+		exits = {},
+		exitCount = exitCount,
+		exitLast = math.max(exitCount - 1, 0),
 		turn = 0,
 		waiting = 0,
 
 		work = 0,
 		goal = 0,
 		mult = 1,
-		boost = 0,
-		boostUntil = 0,
-		outX = outX or -1,
-		outZ = outZ or -1,
+		boosts = {},
 		outN = 0,
 		out = {},
 		item = if op == Model.DRILL and node then node.item else 0,
@@ -363,11 +366,12 @@ function Model.clearItems(plot: Plot)
 		for _, lane in building.lanes do
 			lane.n = 0
 			lane.last = 0
-			lane.outLast = 2
+			lane.exitLast = 2
 		end
 		local station = building.station
 		if station then
 			station.last = 0
+			station.exitLast = math.max(station.exitCount - 1, 0)
 			station.work = 0
 			station.outN = 0
 			station.inN = 0
