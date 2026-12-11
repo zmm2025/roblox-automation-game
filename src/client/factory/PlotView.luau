@@ -172,8 +172,11 @@ local function draw(self: PlotView, info: Types.BuildingInfo, change: Change)
 	end
 	local key = keyOf(info)
 	local look = Layout.look(self.layout, info)
-	local isLift = Kinds.of[info.typeId] == "lift"
-	local signature = `{info.typeId} {info.rot} {info.tier} {look.key} {if isLift then info.config % 2 else 0}`
+	local kind = Kinds.of[info.typeId]
+	local isLift = kind == "lift"
+	-- A sorter's lens and a tube's ring show what they're set to.
+	local shown = if isLift then info.config % 2 elseif BuildingModel.tint(kind, 0) then info.config else 0
+	local signature = `{info.typeId} {info.rot} {info.tier} {look.key} {shown}`
 	local before = self.buildings[key]
 	if before and before.signature == signature then
 		before.id = info.id
@@ -189,6 +192,7 @@ local function draw(self: PlotView, info: Types.BuildingInfo, change: Change)
 		look = look,
 		origin = BuildingModel.origin(self.plotIndex, info.typeId, info.floor, info.x, info.z, info.rot),
 		drop = if isLift then Layout.liftFloor(info) - info.floor else nil,
+		config = info.config,
 	})
 	local building: Building = {
 		key = key,
@@ -340,6 +344,7 @@ function PlotView.foresee(self: PlotView, info: Types.BuildingInfo, look: Layout
 		look = look,
 		origin = BuildingModel.origin(self.plotIndex, info.typeId, info.floor, info.x, info.z, info.rot),
 		drop = if Kinds.of[info.typeId] == "lift" then Layout.liftFloor(info) - info.floor else nil,
+		config = info.config,
 	})
 	drawn.model.Parent = floor
 	self.early[key] = { drawn = drawn, typeId = info.typeId }

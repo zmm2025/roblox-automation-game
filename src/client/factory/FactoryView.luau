@@ -344,15 +344,23 @@ function FactoryView.ghostFrame(
 end
 
 -- A see-through copy of a building that nothing can touch. Has no parent: the caller puts it somewhere and destroys it.
--- It comes already turned, so pivot it to ghostFrame. `look` is for a belt or a bridge, and `drop` for a lift: 1 when it
--- goes down a floor, and -1 when it goes up.
-function FactoryView.ghost(typeId: string, rot: number, tier: number, look: Layout.Look?, drop: number?): Model
+-- It comes already turned, so pivot it to ghostFrame. `look` is for a belt or a bridge, `drop` for a lift: 1 when it
+-- goes down a floor, and -1 when it goes up, and `config` for a sorter's item or a tube's channel.
+function FactoryView.ghost(
+	typeId: string,
+	rot: number,
+	tier: number,
+	look: Layout.Look?,
+	drop: number?,
+	config: number?
+): Model
 	local drawn = BuildingModel.new({
 		typeId = typeId,
 		tier = tier,
 		look = look or { bend = "straight", turn = rot, downFrom = {}, up = false, key = "" },
 		origin = CFrame.identity,
 		drop = drop,
+		config = config,
 	})
 	for _, part in drawn.parts do
 		part.Transparency = GHOST_TRANSPARENCY

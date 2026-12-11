@@ -2,6 +2,7 @@
 -- Dresses the caves in view with what src/shared/Scenery lists: the layer the camera is in and the ones either side of it,
 -- with the small things only on the floor the camera is on. Only for show, so each client has its own.
 
+local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -33,6 +34,10 @@ local function draw(parent: Instance, origin: CFrame, layer: number, pieces: { S
 					tint = Kit.rock(layer, piece.shade),
 				}
 			)
+			local floating = parts.Bob
+			if floating then
+				CollectionService:AddTag(floating, "WorldBob")
+			end
 			local lit = parts.Glow
 			if lit and piece.light then
 				local light = Instance.new("PointLight")

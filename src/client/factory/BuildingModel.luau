@@ -3,7 +3,9 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Catalog = require(ReplicatedStorage.Shared.sim.Catalog)
 local Colors = require(script.Parent.Colors)
+local Content = require(ReplicatedStorage.Shared.content.Content)
 local Kinds = require(script.Parent.Kinds)
 local LanePath = require(script.Parent.LanePath)
 local Layout = require(script.Parent.Layout)
@@ -50,6 +52,8 @@ type Options = {
 	origin: CFrame,
 	-- Floors down, for a lift.
 	drop: number?,
+	-- What it's set to: a sorter's item or a tube's channel, as the simulation has it.
+	config: number?,
 }
 
 local CELL = WorldConfig.CELL
@@ -71,16 +75,31 @@ local function add(self: BuildingModel, part: BasePart, offset: CFrame)
 	table.insert(self.sizes, part.Size)
 end
 
--- Adds a model's parts.
-local function addModel(self: BuildingModel, name: string, at: CFrame, tint: string?)
+-- The colour of a sorter's lens or a tube's ring, from what it's set to.
+function BuildingModel.tint(kind: string, config: number?): Color3?
+	if kind == "tube_in" or kind == "tube_out" then
+		return Colors.of(Visuals.channels[config or 1] or Visuals.channels[1])
+	elseif kind == "sorter" then
+		local item = if config then Content.items[config] else nil
+		local art = item and Visuals.items[item.id]
+		if config == Catalog.ANY_VARIANT then
+			return Colors.of(Visuals.sorterAnyVariant)
+		end
+		return Colors.of(if art then art.color else Visuals.sorterNone)
+	end
+	return nil
+end
+
+-- Adds a model's parts. `tint` colours its Tint parts.
+local function addModel(self: BuildingModel, name: string, at: CFrame, tint: Color3?)
 	for _, piece in Pieces.of(name) do
 		local part = piece.part:Clone()
 		local offset = at * piece.offset
 		add(self, part, offset)
 		if piece.role == "Glow" then
 			table.insert(self.glows, { part = part, color = part.Color })
-		elseif tint then
-			part.Color = Colors.of(tint)
+		elseif piece.role == "Tint" and tint then
+			part.Color = tint
 		end
 		if piece.role == "Spin" then
 			table.insert(self.spinners, {
@@ -190,7 +209,7 @@ end
 -- Has no parent yet.
 function BuildingModel.new(options: Options): BuildingModel
 	local typeId, look = options.typeId, options.look
-	local art: Visuals.Building = Visuals.buildings[typeId] or { box = "#ff00ff" }
+	local art: Visuals.Building = Visuals.buildings[typeId]
 	local def = Kinds.def[typeId]
 	local model = Instance.new("Model")
 	model.Name = typeId
@@ -207,21 +226,13 @@ function BuildingModel.new(options: Options): BuildingModel
 		destroyed = false,
 	}
 	local turn = BuildingModel.turn(look.turn)
-	local width, depth = if def then def.width else 1, if def then def.depth else 1
+	local width, depth = def.width, def.depth
 
-	if art.box then
-		local size = Vector3.new(width * CELL - 0.6, 4, depth * CELL - 0.6)
-		add(self, Pieces.block(size, Colors.of(art.box)), turn * CFrame.new(0, 2, 0))
-		add(
-			self,
-			Pieces.block(Vector3.new(size.X - 1, 0.3, 1), Colors.glow(Visuals.blocked), Enum.Material.Neon),
-			turn * CFrame.new(0, 4, 1 - size.Z / 2)
-		)
-	elseif def.kind == "lift" then
+	if def.kind == "lift" then
 		addLift(self, art, look.turn, options.drop or 1)
 	else
 		local name = if look.bend == "left" then art.left elseif look.bend == "right" then art.right else art.model
-		addModel(self, name :: string, turn, art.tint)
+		addModel(self, name :: string, turn, BuildingModel.tint(def.kind, options.config))
 	end
 
 	if look.up and #look.downFrom > 0 then

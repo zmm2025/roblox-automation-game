@@ -3,6 +3,7 @@
 local fs = require("@lune/fs")
 local serde = require("@lune/serde")
 
+local Content = require("../../src/shared/content/Content")
 local Scenery = require("../../src/shared/Scenery")
 local WorldConfig = require("../../src/shared/WorldConfig")
 local harness = require("../harness")
@@ -126,6 +127,36 @@ describe("the caves", function()
 			local box = boxOf(piece)
 			expect(box.y0).toBeCloseTo(0)
 			expect(box.y1).toBeCloseTo(Scenery.CEILING)
+		end
+	end)
+
+	it("dress layers 4 to 6 with their own props, clear of the nodes and the lift pad", function()
+		local cell = WorldConfig.CELL
+		local heroes = { "magma_falls", "storm_rod", "star_shards" }
+		for floor = 4, 6 do
+			local keepOut = {}
+			for _, node in Content.floors[floor].nodes do
+				table.insert(keepOut, { x = node.x, z = node.z, width = Content.nodeSize, depth = Content.nodeSize })
+			end
+			local pad = WorldConfig.LIFT_PAD
+			table.insert(keepOut, { x = pad.x0, z = pad.z0, width = pad.x1 - pad.x0 + 1, depth = pad.z1 - pad.z0 + 1 })
+			for plot = 1, WorldConfig.PLOT_COUNT do
+				local own = 0
+				for _, piece in Scenery.props(plot, floor) do
+					if string.find(piece.model, heroes[floor - 3], 1, true) == 1 then
+						own += 1
+					end
+					local box = boxOf(piece)
+					for _, rect in keepOut do
+						local clear = box.x1 <= rect.x * cell
+							or box.x0 >= (rect.x + rect.width) * cell
+							or box.z1 <= rect.z * cell
+							or box.z0 >= (rect.z + rect.depth) * cell
+						expect(`{piece.model} {clear}`).toBe(`{piece.model} true`)
+					end
+				end
+				expect(own).toBe(7)
+			end
 		end
 	end)
 

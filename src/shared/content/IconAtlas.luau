@@ -20,9 +20,24 @@ local IconAtlas: { [string]: Entry } = {
 		rectOffset = { x = 256, y = 0 },
 		rectSize = { x = 256, y = 256 },
 	},
+	belt_speed = {
+		image = "rbxassetid://127289742028292",
+		rectOffset = { x = 768, y = 512 },
+		rectSize = { x = 256, y = 256 },
+	},
+	bolt_crystal = {
+		image = "rbxassetid://127289742028292",
+		rectOffset = { x = 0, y = 768 },
+		rectSize = { x = 256, y = 256 },
+	},
 	bridge = {
 		image = "rbxassetid://82089462002606",
 		rectOffset = { x = 512, y = 0 },
+		rectSize = { x = 256, y = 256 },
+	},
+	cargo_channel_dot = {
+		image = "rbxassetid://127289742028292",
+		rectOffset = { x = 256, y = 768 },
 		rectSize = { x = 256, y = 256 },
 	},
 	cash_portal = {
@@ -35,6 +50,11 @@ local IconAtlas: { [string]: Entry } = {
 		rectOffset = { x = 0, y = 256 },
 		rectSize = { x = 256, y = 256 },
 	},
+	core_boost = {
+		image = "rbxassetid://127289742028292",
+		rectOffset = { x = 512, y = 768 },
+		rectSize = { x = 256, y = 256 },
+	},
 	cracker = {
 		image = "rbxassetid://82089462002606",
 		rectOffset = { x = 256, y = 256 },
@@ -43,6 +63,16 @@ local IconAtlas: { [string]: Entry } = {
 	drill = {
 		image = "rbxassetid://82089462002606",
 		rectOffset = { x = 512, y = 256 },
+		rectSize = { x = 256, y = 256 },
+	},
+	ember_ingot = {
+		image = "rbxassetid://127289742028292",
+		rectOffset = { x = 768, y = 768 },
+		rectSize = { x = 256, y = 256 },
+	},
+	ember_ore = {
+		image = "rbxassetid://134279875333444",
+		rectOffset = { x = 0, y = 0 },
 		rectSize = { x = 256, y = 256 },
 	},
 	forge = {
@@ -85,64 +115,139 @@ local IconAtlas: { [string]: Entry } = {
 		rectOffset = { x = 512, y = 768 },
 		rectSize = { x = 256, y = 256 },
 	},
+	generator = {
+		image = "rbxassetid://134279875333444",
+		rectOffset = { x = 256, y = 0 },
+		rectSize = { x = 256, y = 256 },
+	},
 	geode = {
 		image = "rbxassetid://82089462002606",
 		rectOffset = { x = 768, y = 768 },
 		rectSize = { x = 256, y = 256 },
 	},
 	glow_lantern = {
-		image = "rbxassetid://116648147038151",
+		image = "rbxassetid://127289742028292",
 		rectOffset = { x = 0, y = 0 },
 		rectSize = { x = 256, y = 256 },
 	},
 	glowglass = {
-		image = "rbxassetid://116648147038151",
+		image = "rbxassetid://127289742028292",
 		rectOffset = { x = 256, y = 0 },
 		rectSize = { x = 256, y = 256 },
 	},
-	lift = {
-		image = "rbxassetid://116648147038151",
+	heat_engine = {
+		image = "rbxassetid://134279875333444",
 		rectOffset = { x = 512, y = 0 },
 		rectSize = { x = 256, y = 256 },
 	},
-	pickaxe = {
-		image = "rbxassetid://116648147038151",
+	lift = {
+		image = "rbxassetid://127289742028292",
+		rectOffset = { x = 512, y = 0 },
+		rectSize = { x = 256, y = 256 },
+	},
+	magma_cell = {
+		image = "rbxassetid://134279875333444",
 		rectOffset = { x = 768, y = 0 },
 		rectSize = { x = 256, y = 256 },
 	},
+	pickaxe = {
+		image = "rbxassetid://127289742028292",
+		rectOffset = { x = 768, y = 0 },
+		rectSize = { x = 256, y = 256 },
+	},
+	pocket_star = {
+		image = "rbxassetid://134279875333444",
+		rectOffset = { x = 0, y = 256 },
+		rectSize = { x = 256, y = 256 },
+	},
+	power = {
+		image = "rbxassetid://134279875333444",
+		rectOffset = { x = 256, y = 256 },
+		rectSize = { x = 256, y = 256 },
+	},
 	prism_lens = {
-		image = "rbxassetid://116648147038151",
+		image = "rbxassetid://127289742028292",
 		rectOffset = { x = 0, y = 256 },
 		rectSize = { x = 256, y = 256 },
 	},
 	prism_ore = {
-		image = "rbxassetid://116648147038151",
+		image = "rbxassetid://127289742028292",
 		rectOffset = { x = 256, y = 256 },
 		rectSize = { x = 256, y = 256 },
 	},
+	recore = {
+		image = "rbxassetid://134279875333444",
+		rectOffset = { x = 512, y = 256 },
+		rectSize = { x = 256, y = 256 },
+	},
+	sorter = {
+		image = "rbxassetid://134279875333444",
+		rectOffset = { x = 768, y = 256 },
+		rectSize = { x = 256, y = 256 },
+	},
 	splitter = {
-		image = "rbxassetid://116648147038151",
+		image = "rbxassetid://127289742028292",
 		rectOffset = { x = 512, y = 256 },
 		rectSize = { x = 256, y = 256 },
 	},
 	sporeglass_ore = {
-		image = "rbxassetid://116648147038151",
+		image = "rbxassetid://127289742028292",
 		rectOffset = { x = 768, y = 256 },
 		rectSize = { x = 256, y = 256 },
 	},
+	star_beacon = {
+		image = "rbxassetid://134279875333444",
+		rectOffset = { x = 0, y = 512 },
+		rectSize = { x = 256, y = 256 },
+	},
+	stardust = {
+		image = "rbxassetid://134279875333444",
+		rectOffset = { x = 256, y = 512 },
+		rectSize = { x = 256, y = 256 },
+	},
+	starsteel = {
+		image = "rbxassetid://134279875333444",
+		rectOffset = { x = 512, y = 512 },
+		rectSize = { x = 256, y = 256 },
+	},
+	storm_battery = {
+		image = "rbxassetid://134279875333444",
+		rectOffset = { x = 768, y = 512 },
+		rectSize = { x = 256, y = 256 },
+	},
 	sun_prism = {
-		image = "rbxassetid://116648147038151",
+		image = "rbxassetid://127289742028292",
 		rectOffset = { x = 0, y = 512 },
 		rectSize = { x = 256, y = 256 },
 	},
 	sunstone_bar = {
-		image = "rbxassetid://116648147038151",
+		image = "rbxassetid://127289742028292",
 		rectOffset = { x = 256, y = 512 },
 		rectSize = { x = 256, y = 256 },
 	},
 	sunstone_ore = {
-		image = "rbxassetid://116648147038151",
+		image = "rbxassetid://127289742028292",
 		rectOffset = { x = 512, y = 512 },
+		rectSize = { x = 256, y = 256 },
+	},
+	tube_in = {
+		image = "rbxassetid://134279875333444",
+		rectOffset = { x = 0, y = 768 },
+		rectSize = { x = 256, y = 256 },
+	},
+	tube_out = {
+		image = "rbxassetid://134279875333444",
+		rectOffset = { x = 256, y = 768 },
+		rectSize = { x = 256, y = 256 },
+	},
+	volt_coil = {
+		image = "rbxassetid://134279875333444",
+		rectOffset = { x = 512, y = 768 },
+		rectSize = { x = 256, y = 256 },
+	},
+	voltite_ore = {
+		image = "rbxassetid://134279875333444",
+		rectOffset = { x = 768, y = 768 },
 		rectSize = { x = 256, y = 256 },
 	},
 }

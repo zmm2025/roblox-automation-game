@@ -154,7 +154,13 @@ local function kindOf(itemId: string): Kind
 	local pieces = Pieces.of(art.model)
 	local colors = {}
 	for i, piece in pieces do
-		colors[i] = if art.tint and piece.role == "Glow" then Colors.glow(art.tint) else piece.part.Color
+		local color = piece.part.Color
+		if piece.role == "Glow" and art.tint then
+			color = Colors.glow(art.tint)
+		elseif piece.role == "Glow" and art.glow then
+			color = Colors.scale(color, art.glow / Visuals.glowBrightness)
+		end
+		colors[i] = color
 	end
 	local made: Kind = { art = art, pieces = pieces, colors = colors, spare = {} }
 	kinds[itemId] = made
@@ -166,6 +172,15 @@ local function newPart(kind: Kind, index: number): BasePart
 	part.Name = kind.art.model
 	part.Color = kind.colors[index]
 	part.CFrame = HIDDEN
+	local range = kind.art.light
+	if range and kind.pieces[index].role == "Glow" then
+		local light = Instance.new("PointLight")
+		light.Color = Colors.of(kind.art.color)
+		light.Range = range
+		light.Brightness = 1.2
+		light.Shadows = false
+		light.Parent = part
+	end
 	part.Parent = host
 	partsMade += 1
 	return part

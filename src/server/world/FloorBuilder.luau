@@ -101,6 +101,13 @@ local function buildCave(parent: Instance, origin: CFrame, plotIndex: number, la
 		Vector3.new(SIZE + 2 * OVERHANG, 1, SIZE + OVERHANG),
 		{ name = "Floor", color = Kit.colors(layer).floor, solid = true }
 	)
+	-- A glowing strip along the front of the floor, so the open floors read as lines of light across the shaft.
+	Shapes.block(
+		parent,
+		origin * CFrame.new(SIZE / 2, -0.35, SIZE + 0.25),
+		Vector3.new(SIZE + 2 * Scenery.GALLERY, 0.5, 0.5),
+		{ name = "Lip", color = Kit.colors(layer).glow, material = NEON }
+	)
 	buildRock(parent, origin, layer, Scenery.walls(plotIndex, layer))
 end
 

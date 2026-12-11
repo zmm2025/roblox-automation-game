@@ -309,6 +309,11 @@
 			}
 		]
 	},
+	"generator": {
+		"kit": "kit4",
+		"sha256": "0c4414ba63a8c5c161a48c6b0664f990ab05680baa523db4983d7455cc8a21bd",
+		"assetId": "111196451420315"
+	},
 	"glowcap_l": {
 		"kit": "kit3",
 		"sha256": "602ff48f2cca0ea9da73d2dd75b3b9aca4e0e8f9f2b7415d78e108675941101a",
@@ -384,6 +389,21 @@
 				"cframe": [0, 0.03629, -1.58554, 1, 0, 0, 0, 1, 0, 0, 0, 1]
 			}
 		]
+	},
+	"item_bolt_crystal": {
+		"kit": "kit4",
+		"sha256": "f47414a48b9e978202200dd795d44ea4afc03476e507f00dbfdf3087fe7d9bca",
+		"assetId": "109229565469517"
+	},
+	"item_ember_ingot": {
+		"kit": "kit4",
+		"sha256": "382a7ad238a810974e3f980233b64a425907a22fa635f5fddf709ef6dbc58543",
+		"assetId": "130556589713385"
+	},
+	"item_ember_ore": {
+		"kit": "kit4",
+		"sha256": "96e8e21dd15626b88dc0348911cc5c2991870728c1dcdc2e2a75ebe67b296fb2",
+		"assetId": "138568694824611"
 	},
 	"item_gem_emerald": {
 		"kit": "kit2",
@@ -481,6 +501,21 @@
 			}
 		]
 	},
+	"item_heat_engine": {
+		"kit": "kit4",
+		"sha256": "57e319a88721a4b6f4562be8646f5b82ea8aed3c7a05a3208016a4d1fb1721ce",
+		"assetId": "129898206366549"
+	},
+	"item_magma_cell": {
+		"kit": "kit4",
+		"sha256": "8ac7c989360c8582415b32a3028e57e86bdbd02aeeeee4c902ef44d6fbe49ab8",
+		"assetId": "133900629020405"
+	},
+	"item_pocket_star": {
+		"kit": "kit4",
+		"sha256": "22825d77b271dc9410ca0837b9680a776f90f161f327668ed6f733ca94bf0077",
+		"assetId": "94566401062200"
+	},
 	"item_prism_lantern": {
 		"kit": "kit2",
 		"sha256": "bb04ed171eab5c99fb7e8e4e2f5097b985efa1bb3a3e655d8f5b691140c2959e",
@@ -557,6 +592,21 @@
 			}
 		]
 	},
+	"item_stardust": {
+		"kit": "kit4",
+		"sha256": "79e8044e06aa63f2d819172807c3da1d422a2c0c03d7d050dc6dde473f2641b6",
+		"assetId": "117238942992166"
+	},
+	"item_starsteel": {
+		"kit": "kit4",
+		"sha256": "d2633aed59e1fa9cae4e82307a4fe8c4711ce827d300b7b262bb1276a5508bae",
+		"assetId": "97069020530681"
+	},
+	"item_storm_battery": {
+		"kit": "kit4",
+		"sha256": "efc81267fad5edb88621897b28584d83deefe6883d623fd5dbd78e97b46ef9a9",
+		"assetId": "118881856795039"
+	},
 	"item_sunstone_bar": {
 		"kit": "kit1",
 		"sha256": "af431cd1d3af0841365090ebce555d90db05451c0e191fb226b399e2997f986f",
@@ -589,24 +639,20 @@
 			}
 		]
 	},
+	"item_volt_coil": {
+		"kit": "kit4",
+		"sha256": "5f129e1935f7a5c1f946bfe8e00345749d192ad1af9e5ad520d3ada86ee3da2a",
+		"assetId": "83289554624665"
+	},
+	"item_voltite_ore": {
+		"kit": "kit4",
+		"sha256": "844f8637bdcb5d24b21d5f8fbfe333340ecd9b8f0b22c960dd20f6a4f49ae4d6",
+		"assetId": "129015600802997"
+	},
 	"ledge_trim": {
-		"kit": "kit3",
-		"sha256": "401de180483b6cdf0e83d939344540318d01b478a951ed1d903633d0174fa2ec",
-		"assetId": "85954095605720",
-		"parts": [
-			{
-				"name": "Glow",
-				"meshId": "rbxassetid://100362921445145",
-				"size": [4, 0.296, 0.211],
-				"cframe": [0, 1.052, -0.6445, 1, 0, 0, 0, 1, 0, 0, 0, 1]
-			},
-			{
-				"name": "Tint",
-				"meshId": "rbxassetid://120287378732720",
-				"size": [4, 1.2, 1.5],
-				"cframe": [0, 0.6, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1]
-			}
-		]
+		"kit": "kit4",
+		"sha256": "9ddeb768c0ce1b6207e798d014e0e8dbf1850c316db314e2c8a5d38f8826bed9",
+		"assetId": "120528163647433"
 	},
 	"lift_base": {
 		"kit": "kit2",
@@ -658,6 +704,26 @@
 				"cframe": [0, 1.21031, -0.27014, 1, 0, 0, 0, 1, 0, 0, 0, 1]
 			}
 		]
+	},
+	"magma_falls_l": {
+		"kit": "kit4",
+		"sha256": "dcf30a27e892019f84e025cf34c12ba899c9f722ecf614c2978fe87bb729a1f8",
+		"assetId": "108801548914972"
+	},
+	"magma_falls_m": {
+		"kit": "kit4",
+		"sha256": "fda38ea74e1dc8eee6bc83f1976ece9c61fc083c9c9adaf75ab047c8fefce09c",
+		"assetId": "99901348009482"
+	},
+	"magma_falls_s": {
+		"kit": "kit4",
+		"sha256": "b2beedba1e97beec0e6d14014e38f7299274b4d2d0d8ad36dac3a4ef88539683",
+		"assetId": "121139946112254"
+	},
+	"node_emberstone": {
+		"kit": "kit4",
+		"sha256": "843d145b576d3f900cac0395a9ee9815cabefba4ede76b1ec5af7202cbfb0d0d",
+		"assetId": "77693181932445"
 	},
 	"node_geode": {
 		"kit": "kit2",
@@ -715,6 +781,16 @@
 				"cframe": [0.14196, 2.12759, -0.39621, 1, 0, 0, 0, 1, 0, 0, 0, 1]
 			}
 		]
+	},
+	"node_stardust": {
+		"kit": "kit4",
+		"sha256": "e2782e50787206e02e363e4ed090acb5d2aaf6fb3a8e4f10e5186d6080bbc44e",
+		"assetId": "132177928272142"
+	},
+	"node_storm_vein": {
+		"kit": "kit4",
+		"sha256": "801fdde0bbec2a4fd4da724d6c18c4231099b02b9cb5bc91d7f32fdf88d511a0",
+		"assetId": "132491061095266"
 	},
 	"node_sunstone": {
 		"kit": "kit1",
@@ -863,30 +939,14 @@
 		]
 	},
 	"rock_wall_a": {
-		"kit": "kit3",
-		"sha256": "ea20c3b210b5924e4090400f8410bdff9c14a2d13fa514a992b882d7c128a5fd",
-		"assetId": "89396639172274",
-		"parts": [
-			{
-				"name": "Tint",
-				"meshId": "rbxassetid://87086078575861",
-				"size": [24, 21, 3.03],
-				"cframe": [0, 10.5, -1.515, 1, 0, 0, 0, 1, 0, 0, 0, 1]
-			}
-		]
+		"kit": "kit4",
+		"sha256": "127ac9cf0c1d9051fa9503a2be597abb1684402d703fb74052ef9196a94a03d2",
+		"assetId": "125109325716158"
 	},
 	"rock_wall_b": {
-		"kit": "kit3",
-		"sha256": "d3de75861a43d2ffd6492ddd8f844b8c91c9233a957224b3eb0b0e020cbfb33a",
-		"assetId": "108619256171923",
-		"parts": [
-			{
-				"name": "Tint",
-				"meshId": "rbxassetid://99763655765574",
-				"size": [24, 21, 3.19803],
-				"cframe": [0, 10.5, -1.59901, 1, 0, 0, 0, 1, 0, 0, 0, 1]
-			}
-		]
+		"kit": "kit4",
+		"sha256": "01ce69346c6986bd2917a5ac09e0e757e54679917fdb25ae3e2d3171cea805e0",
+		"assetId": "72028512317738"
 	},
 	"shaft_lantern": {
 		"kit": "kit3",
@@ -906,6 +966,11 @@
 				"cframe": [0, -1.5, -2.32, 1, 0, 0, 0, 1, 0, 0, 0, 1]
 			}
 		]
+	},
+	"sorter": {
+		"kit": "kit4",
+		"sha256": "f50babeaa53b8ea630792a4909e29478adde892277e93ab0b4a3a50a4876c3e5",
+		"assetId": "124166453350950"
 	},
 	"splitter": {
 		"kit": "kit2",
@@ -938,6 +1003,36 @@
 				"cframe": [0, -4.5, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1]
 			}
 		]
+	},
+	"star_shards_l": {
+		"kit": "kit4",
+		"sha256": "6755c3e5532e648235c60c33fe0f95c885ab6f505506def59b43c8a24e11414a",
+		"assetId": "97260218296028"
+	},
+	"star_shards_m": {
+		"kit": "kit4",
+		"sha256": "2b9e0a76e628431cab7013a5026913481baad3d86b3006bb002850bd0094285b",
+		"assetId": "105736566929779"
+	},
+	"star_shards_s": {
+		"kit": "kit4",
+		"sha256": "a4aec7ca91513b681a161187b3e70d681188b71df2a9b1e78168eda71300805c",
+		"assetId": "121174619956293"
+	},
+	"storm_rod_l": {
+		"kit": "kit4",
+		"sha256": "f50d0ab0860bfd817c43630a933e781cadd26d27936038e96739634f038e5c60",
+		"assetId": "76559699815238"
+	},
+	"storm_rod_m": {
+		"kit": "kit4",
+		"sha256": "94ac90861053f9a98ef5a715ba251c7d70762f6e4d28617bef3042d29a5cb140",
+		"assetId": "115377906599546"
+	},
+	"storm_rod_s": {
+		"kit": "kit4",
+		"sha256": "3915928c6db7e1462f0f7688874d92efe22f2f73da069b80bce7ac50f24774e3",
+		"assetId": "134180928100882"
 	},
 	"sunstone_cluster_l": {
 		"kit": "kit3",
@@ -995,5 +1090,15 @@
 				"cframe": [0.43734, 2.15, 0.24274, 1, 0, 0, 0, 1, 0, 0, 0, 1]
 			}
 		]
+	},
+	"tube_in": {
+		"kit": "kit4",
+		"sha256": "cfe614420257ebbc36e7554728e60dcad5e3a7b1a37386d40f8a354075dc1d59",
+		"assetId": "116737495589346"
+	},
+	"tube_out": {
+		"kit": "kit4",
+		"sha256": "b1feac383cd06fed6265da3b2519f5e6cf8a071de0f55dad7b27b9b81a8883e5",
+		"assetId": "115733998322996"
 	}
 }

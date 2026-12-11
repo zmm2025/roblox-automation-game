@@ -22,8 +22,8 @@ end
 local UPGRADES: { [string]: Upgrade } = {
 	pickaxe_power = { name = Strings.shop.pickaxe, icon = "pickaxe", levels = Strings.shop.tracks.pickaxe },
 	bigger_bag = { name = Strings.shop.backpack, icon = "backpack", levels = Strings.shop.tracks.backpack },
-	belt_speed = { name = Strings.shop.beltSpeed, icon = "belt", levels = Strings.shop.tracks.beltSpeed },
-	core_boost = { name = Strings.shop.coreBoost, icon = "core", levels = coreBoost },
+	belt_speed = { name = Strings.shop.beltSpeed, icon = "belt_speed", levels = Strings.shop.tracks.beltSpeed },
+	core_boost = { name = Strings.shop.coreBoost, icon = "core_boost", levels = coreBoost },
 	offline_vault = { name = Strings.shop.offlineVault, icon = "clock", levels = Strings.shop.tracks.offlineVault },
 }
 

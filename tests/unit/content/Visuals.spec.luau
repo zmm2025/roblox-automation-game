@@ -30,7 +30,7 @@ describe("the visuals", function()
 	it("cover every building", function()
 		for _, def in Content.buildings do
 			local art = Visuals.buildings[def.id]
-			expect(art and (art.model ~= nil or isColor(art.box))).toBe(true)
+			expect(art and art.model ~= nil).toBe(true)
 			if def.kind == "belt" then
 				expect(art.left ~= nil and art.right ~= nil).toBe(true)
 			elseif def.kind == "lift" then
