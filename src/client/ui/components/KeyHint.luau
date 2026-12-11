@@ -44,6 +44,22 @@ return function(props: Props): any
 		end
 	end
 	local button = action.gamepad[1]
+	local images = {}
+	if button then
+		for index, key in { button.modifier or button.key, button.key } do
+			if index == 1 or button.modifier then
+				table.insert(
+					images,
+					New("ImageLabel")({
+						Size = UDim2.fromOffset(size, size),
+						BackgroundTransparency = 1,
+						Image = UserInputService:GetImageForKeyCode(key),
+						LayoutOrder = index,
+					})
+				)
+			end
+		end
+	end
 
 	return New("Frame")(Props.forward(props, {
 		Name = "KeyHint",
@@ -62,6 +78,7 @@ return function(props: Props): any
 			Shape.corner(size * 0.3),
 			Shape.fill(Theme.fills.white),
 			Shape.outline(2),
+			New("UIListLayout")({ HorizontalAlignment = Enum.HorizontalAlignment.Center }),
 			New("UIPadding")({ PaddingLeft = UDim.new(0, size * 0.24), PaddingRight = UDim.new(0, size * 0.24) }),
 			Label({
 				Text = keyText,
@@ -69,17 +86,19 @@ return function(props: Props): any
 				font = "bodyHeavy",
 				color = Theme.colors.ink,
 				AutomaticSize = Enum.AutomaticSize.X,
-				AnchorPoint = Vector2.new(0.5, 0),
-				Position = UDim2.fromScale(0.5, 0),
 				Size = UDim2.fromScale(0, 1),
 			}),
 		}),
 
-		New("ImageLabel")({
-			Name = "GamepadButton",
-			Size = UDim2.fromOffset(size * 1.15, size * 1.15),
-			BackgroundTransparency = 1,
-			Image = if button then UserInputService:GetImageForKeyCode(button.key) else "",
+		New("Frame")({
+			Name = "GamepadButtons",
+			AutomaticSize = Enum.AutomaticSize.X,
+			Size = UDim2.fromOffset(0, size),
+			BackgroundColor3 = Theme.colors.ink,
+			Shape.corner(size * 0.4),
+			Shape.outline(3),
+			New("UIListLayout")({ FillDirection = Enum.FillDirection.Horizontal }),
+			images,
 			Visible = function()
 				return button ~= nil and Store.inputMode() == "gamepad"
 			end,

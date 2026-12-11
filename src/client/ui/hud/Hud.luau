@@ -27,7 +27,8 @@ local REGULAR = {
 	top = 8,
 	railTop = 168,
 	gear = 60,
-	gaugeTop = 82,
+	-- Below the order card, which the marker for layer 1 would overlap.
+	gaugeTop = 158,
 	gaugeGap = 18,
 	gaugeWidth = 124,
 	orderRight = 94,
@@ -35,7 +36,7 @@ local REGULAR = {
 	toast = 50,
 	toastTop = 64,
 	barBottom = 18,
-	barShift = 0,
+	centreShift = 0,
 }
 local COMPACT = {
 	margin = 8,
@@ -50,8 +51,8 @@ local COMPACT = {
 	toast = 32,
 	toastTop = 36,
 	barBottom = 4,
-	-- Keeps the hotbar clear of the buttons beside the jump button.
-	barShift = -34,
+	-- Keeps things in the middle clear of those on the right, which stick out further than those on the left.
+	centreShift = -34,
 }
 
 -- A full-size layer that slides off towards `away` while it isn't shown.
@@ -107,12 +108,12 @@ local function Layout(compact: boolean): any
 		EventChip({
 			height = layout.event,
 			AnchorPoint = Vector2.new(0.5, 0),
-			Position = UDim2.new(0.5, 0, 0, top),
+			Position = UDim2.new(0.5, layout.centreShift, 0, top),
 		}),
 		Toasts({
 			height = layout.toast,
 			AnchorPoint = Vector2.new(0.5, 0),
-			Position = UDim2.new(0.5, 0, 0, layout.toastTop),
+			Position = UDim2.new(0.5, layout.centreShift, 0, layout.toastTop),
 			ZIndex = 5,
 		}),
 
@@ -170,7 +171,7 @@ local function Layout(compact: boolean): any
 			BuildBar({
 				compact = compact,
 				AnchorPoint = Vector2.new(0.5, 1),
-				Position = UDim2.new(0.5, layout.barShift, 1, -layout.barBottom),
+				Position = UDim2.new(0.5, layout.centreShift, 1, -layout.barBottom),
 			})
 		),
 

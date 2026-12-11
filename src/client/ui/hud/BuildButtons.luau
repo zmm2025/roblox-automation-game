@@ -85,9 +85,7 @@ function BuildButtons.View(props: Props): any
 		IconButton({
 			Name = "BuildButton",
 			size = size,
-			icon = function()
-				return if Store.buildActive() then "check" else "hammer"
-			end,
+			icon = "hammer",
 			label = function()
 				return if Store.buildActive() then StringsPending.build.done else Strings.hud.buildButton
 			end,
@@ -100,6 +98,10 @@ function BuildButtons.View(props: Props): any
 				return beside(1, 0)
 			end,
 			onActivated = Store.toggleBuild,
+			-- Elsewhere the toolbar's button is near enough.
+			Visible = function()
+				return Store.inputMode() == "touch" or not Store.buildActive()
+			end,
 			KeyHint({
 				action = "ToggleBuild",
 				size = 28,

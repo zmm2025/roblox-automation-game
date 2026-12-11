@@ -40,10 +40,10 @@ local REGULAR = {
 	key = 24,
 }
 local COMPACT = {
-	slot = 48,
+	slot = 50,
 	slotHeight = 54,
-	gap = 6,
-	tool = 45,
+	gap = 4,
+	tool = 50,
 	toolGap = 7,
 	status = 17,
 	icon = 30,
@@ -196,6 +196,10 @@ return function(props: Props): any
 				end,
 				onActivated = function()
 					Input.press(tool.action)
+				end,
+				-- On touch the hammer turns into Done.
+				Visible = function()
+					return tool.action ~= "ToggleBuild" or Store.inputMode() ~= "touch"
 				end,
 				KeyHint({
 					action = tool.action,

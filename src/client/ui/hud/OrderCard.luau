@@ -116,7 +116,10 @@ return function(props: Props): any
 		end,
 		breathe = ready,
 		tooltip = Strings.hud.orderCard.hint,
-		modifier = Anchors.set("order"),
+		modifier = {
+			Anchors.set("order"),
+			New("UIScale")({ Motion.popWhen(Store.ordersCompleted, 1.08) }),
+		},
 
 		New("Frame")({
 			Name = "Tile",

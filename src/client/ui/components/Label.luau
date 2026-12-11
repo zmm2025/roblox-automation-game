@@ -14,7 +14,7 @@ export type Props = {
 	-- Outline width. 0 for none.
 	stroke: number?,
 	gradient: { top: Color3, bottom: Color3 }?,
-	-- Shrinks the text to fit its box instead of spilling out.
+	-- Sizes the text to fit its box, whatever its size.
 	fit: boolean?,
 	[any]: any,
 }
@@ -30,7 +30,6 @@ return function(props: Props): any
 		TextColor3 = props.color or Theme.colors.white,
 		TextScaled = props.fit == true,
 
-		if props.fit then New("UITextSizeConstraint")({ MaxTextSize = props.size }) else nil,
 		if stroke > 0
 			then New("UIStroke")({
 				Color = Theme.colors.ink,

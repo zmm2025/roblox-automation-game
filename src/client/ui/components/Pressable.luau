@@ -143,7 +143,8 @@ return function(props: Props): any
 
 					New("Frame")({
 						Name = "Content",
-						ZIndex = 3,
+						-- Above the bevel.
+						ZIndex = 6,
 						BackgroundTransparency = 1,
 						Size = UDim2.fromScale(1, 1),
 						Props.children(props),

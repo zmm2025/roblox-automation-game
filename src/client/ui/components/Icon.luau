@@ -35,25 +35,13 @@ local function shapeFrame(shape: Icons.Shape, color: Color3, outline: number, ch
 	})
 end
 
--- A ring is an empty circle with a stroke inside its edge. `sweep` below 1 leaves a gap.
-local function ringStroke(shape: Icons.Shape, color: Color3, thickness: number): any
-	local sweep = shape.sweep or 1
+-- A ring is an empty circle with a stroke inside its edge.
+local function ringStroke(color: Color3, thickness: number): any
 	return New("UIStroke")({
 		Color = color,
 		Thickness = thickness,
 		BorderStrokePosition = Enum.BorderStrokePosition.Inner,
 		ZIndex = 2,
-		if sweep < 1
-			then New("UIGradient")({
-				Type = Enum.GradientType.Conical,
-				Transparency = NumberSequence.new({
-					NumberSequenceKeypoint.new(0, 0),
-					NumberSequenceKeypoint.new(sweep, 0),
-					NumberSequenceKeypoint.new(math.min(sweep + 0.001, 0.999), 1),
-					NumberSequenceKeypoint.new(1, 1),
-				}),
-			})
-			else nil,
 	})
 end
 
@@ -78,16 +66,9 @@ local function draw(name: string, size: number, color: Color3?): any
 			)
 		elseif shape.kind == "ring" then
 			local thickness = size * (shape.thickness or 12) / 100
-			table.insert(
-				outlines,
-				shapeFrame(
-					shape,
-					Theme.colors.ink,
-					if shape.sweep then 0 else outline,
-					{ ringStroke(shape, Theme.colors.ink, thickness + outline) }
-				)
-			)
-			table.insert(fills, shapeFrame(shape, shape.color, 0, { ringStroke(shape, shape.color, thickness) }))
+			local inner = { ringStroke(Theme.colors.ink, thickness + outline) }
+			table.insert(outlines, shapeFrame(shape, Theme.colors.ink, outline, inner))
+			table.insert(fills, shapeFrame(shape, shape.color, 0, { ringStroke(shape.color, thickness) }))
 		else
 			table.insert(outlines, shapeFrame(shape, Theme.colors.ink, outline, {}))
 			table.insert(fills, shapeFrame(shape, shape.color, 0, {}))
@@ -112,5 +93,6 @@ return function(props: Props): any
 				return draw(name(), props.size, props.color)
 			end
 			else draw(name, props.size, props.color),
+		Props.children(props),
 	}))
 end

@@ -12,9 +12,8 @@ export type Shape = {
 	-- Corner radius, as a share of the shorter side.
 	corner: number,
 	color: Color3,
-	-- Rings only. `sweep` below 1 leaves a gap.
+	-- Rings only.
 	thickness: number?,
-	sweep: number?,
 	text: string?,
 }
 
@@ -69,20 +68,10 @@ local function disc(x: number, y: number, size: number, color: Color3): Shape
 	return box(x, y, size, size, color, 0, 0.5)
 end
 
-local function ring(
-	x: number,
-	y: number,
-	size: number,
-	thickness: number,
-	color: Color3,
-	sweep: number?,
-	rotation: number?
-): Shape
+local function ring(x: number, y: number, size: number, thickness: number, color: Color3): Shape
 	local shape = disc(x, y, size, color)
 	shape.kind = "ring"
 	shape.thickness = thickness
-	shape.sweep = sweep
-	shape.rotation = rotation or 0
 	return shape
 end
 
@@ -98,6 +87,42 @@ local function line(x1: number, y1: number, x2: number, y2: number, thickness: n
 	local length = math.sqrt((x2 - x1) ^ 2 + (y2 - y1) ^ 2) + thickness * 0.6
 	local angle = math.deg(math.atan2(y2 - y1, x2 - x1))
 	return box((x1 + x2) / 2, (y1 + y2) / 2, length, thickness, color, angle, 0.4)
+end
+
+-- An arrow curving around a point, from one angle to another. Angles are in degrees, clockwise from the right.
+local function curvedArrow(
+	x: number,
+	y: number,
+	radius: number,
+	from: number,
+	to: number,
+	thickness: number,
+	color: Color3
+): { Shape }
+	local shapes = {}
+	local steps = math.ceil(math.abs(to - from) / 15)
+	local lastX, lastY = 0, 0
+	for step = 0, steps do
+		local angle = math.rad(from + (to - from) * step / steps)
+		local nextX, nextY = x + radius * math.cos(angle), y + radius * math.sin(angle)
+		if step > 0 then
+			table.insert(shapes, line(lastX, lastY, nextX, nextY, thickness, color))
+		end
+		lastX, lastY = nextX, nextY
+	end
+
+	local heading = to + (if to > from then 90 else -90)
+	local tipX = lastX + thickness * 0.9 * math.cos(math.rad(heading))
+	local tipY = lastY + thickness * 0.9 * math.sin(math.rad(heading))
+	for _, side in { -135, 135 } do
+		local angle = math.rad(heading + side)
+		local length = thickness * 1.7
+		table.insert(
+			shapes,
+			line(tipX, tipY, tipX + length * math.cos(angle), tipY + length * math.sin(angle), thickness, color)
+		)
+	end
+	return shapes
 end
 
 -- Templates that items share, in each item's own colour.
@@ -198,17 +223,15 @@ add("codex", BLUE, function(main, dark)
 	}
 end)
 
-add("recore", PINK, function(main)
-	return {
-		ring(50, 50, 92, 13, main, 0.8, -60),
-		line(50, 78, 50, 34, 17, WHITE),
-		line(50, 26, 30, 48, 17, WHITE),
-		line(50, 26, 70, 48, 17, WHITE),
-	}
+add("recore", WHITE, function(main)
+	local shapes = curvedArrow(50, 50, 37, 200, 320, 14, main)
+	table.move(curvedArrow(50, 50, 37, 20, 140, 14, main), 1, 100, #shapes + 1, shapes)
+	table.insert(shapes, box(50, 50, 30, 30, GOLD, 45, 0.2))
+	return shapes
 end)
 
 add("more", WHITE, function(main)
-	return { disc(20, 50, 25, main), disc(50, 50, 25, main), disc(80, 50, 25, main) }
+	return { disc(16, 50, 29, main), disc(50, 50, 29, main), disc(84, 50, 29, main) }
 end)
 
 add("gear", STEEL, function(main, dark)
@@ -240,10 +263,10 @@ add("cross", WHITE, function(main)
 end)
 
 add("rotate", WHITE, function(main)
-	return { ring(50, 52, 76, 16, main, 0.78, -20), line(86, 30, 88, 58, 15, main), line(62, 52, 88, 58, 15, main) }
+	return curvedArrow(50, 53, 32, 20, 300, 16, main)
 end)
 
-add("trash", RED, function(main, dark)
+add("trash", WHITE, function(main, dark)
 	return {
 		box(50, 12, 26, 14, dark),
 		box(50, 62, 60, 64, main, 0, 0.16),
@@ -279,11 +302,7 @@ add("upgrade", WHITE, function(main)
 end)
 
 add("undo", WHITE, function(main)
-	return {
-		ring(56, 56, 68, 15, main, 0.66, -140),
-		line(14, 38, 42, 16, 15, main),
-		line(14, 38, 44, 52, 15, main),
-	}
+	return curvedArrow(54, 54, 30, 100, -150, 16, main)
 end)
 
 add("copy", WHITE, function(main, dark)

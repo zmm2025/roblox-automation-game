@@ -65,7 +65,7 @@ return function(props: Props): any
 		Position = UDim2.fromOffset(textLeft, 0),
 		-- As wide as the number, so popups start where it ends.
 		Size = function()
-			return UDim2.fromOffset(size * 0.56 * #NumberFormat.cash(Store.cash(), true), coin)
+			return UDim2.fromOffset(size * 0.5 * #NumberFormat.cash(Store.cash(), true), coin)
 		end,
 	})
 	local last = Store.cash()
@@ -86,6 +86,8 @@ return function(props: Props): any
 		Icon({
 			name = "coin",
 			size = coin,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromOffset(coin / 2, coin / 2),
 			Anchors.set("cash"),
 			New("UIScale")({ Motion.popWhen(Store.ordersCompleted, 1.3) }),
 		}),
