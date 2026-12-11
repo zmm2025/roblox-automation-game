@@ -3,8 +3,8 @@
 import { generateNet, installPackages, main, run } from "./lib.mjs";
 
 await main(() => {
-	run("stylua", ["--check", "src", "tests", "tools/sim"]);
-	run("selene", ["src", "tests", "tools/sim"]);
+	run("stylua", ["--check", "src", "tests", "tools/balance", "tools/sim"]);
+	run("selene", ["src", "tests", "tools/balance", "tools/sim"]);
 	installPackages();
 	generateNet();
 	run("lune", ["run", "tests/run", ...process.argv.slice(2)]);

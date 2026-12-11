@@ -4,6 +4,9 @@ local Tuning = {
 	startingCash = 0,
 	friendBoostPermille = 100,
 	friendBoostMaxPermille = 300,
+	-- Variant luck for each friend in the server.
+	friendLuckPermille = 100,
+	friendLuckMaxPermille = 300,
 	eventIntervalSeconds = 600,
 	-- Each drill already owned on a layer multiplies the price of its next one by this.
 	drillCostGrowth = 1.15,
@@ -11,10 +14,18 @@ local Tuning = {
 	tierCostMultiplier = 8,
 	-- The most that power can add to a factory's speed.
 	powerBoostMaxPermille = 500,
-	-- The recore shard constant K is set so the first recore pays about this many.
-	firstRecoreShards = 15,
+	-- What each Core Shard adds to sales.
+	shardBonusPermille = 50,
+	recore = {
+		-- It opens once this layer's quests are done.
+		layer = 4,
+		-- Core Shards are `shards` times the cube root of all the cash ever earned over `cash`. `cash` is set so the first
+		-- Recore pays about 15.
+		shards = 10,
+		cash = 2_500_000,
+	},
 	-- A plot's first Shiny comes when this many of a quest's items are sold.
-	firstShiny = { layer = 1, quest = 3, sold = 5 },
+	firstShiny = { layer = 1, quest = 3, sold = 5, variant = "shiny" },
 	-- Every `entries` claimed in the Codex add this much variant luck.
 	codexLuck = { entries = 10, permille = 10 },
 

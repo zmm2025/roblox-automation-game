@@ -1,0 +1,199 @@
+--!strict
+-- The pickaxe, the backpack and Hyper Veins.
+
+local Content = require("../content/Content")
+local Grid = require("../sim/Grid")
+local Hash = require("../sim/Hash")
+local Lookup = require("./Lookup")
+local Types = require("../sim/Types")
+local Upgrades = require("./Upgrades")
+
+-- A player's pickaxe and backpack.
+export type State = {
+	-- Hash of this and a counter decides each gem.
+	seed: number,
+	-- How many of each item are in the backpack.
+	bag: { [string]: number },
+	-- When the pickaxe last hit.
+	hitAt: number?,
+	-- Hits on geode nodes, ever.
+	geodeHits: number,
+}
+
+export type Hit =
+	-- The pickaxe is still swinging.
+	{ kind: "TooSoon" }
+	-- The backpack has no room.
+	| { kind: "BagFull" }
+	| { kind: "Ore", item: string, count: number }
+	-- A geode that needs `left` more hits.
+	| { kind: "Crack", left: number }
+	| { kind: "Gem", item: string }
+
+-- A plot's Hyper Veins.
+export type Veins = {
+	seed: number,
+	-- How many there have been.
+	count: number,
+	nextAt: number,
+	active: Vein?,
+}
+
+export type Vein = { floor: number, node: Types.NodeDef, endsAt: number, hits: number }
+
+export type VeinEvent = { kind: "VeinStarted", vein: Vein } | { kind: "VeinEnded", vein: Vein }
+
+-- Sets apart the different things rolled with one seed.
+local GEM_ROLL, WAIT_ROLL, NODE_ROLL = 1, 2, 3
+
+local Mining = {}
+
+-- The pickaxe -----------------------------------------------------------------------------------------------------
+
+function Mining.new(seed: number): State
+	return { seed = seed, bag = {}, hitAt = nil, geodeHits = 0 }
+end
+
+function Mining.bagCount(state: State): number
+	local total = 0
+	for _, count in state.bag do
+		total += count
+	end
+	return total
+end
+
+-- The gem inside the geode cracked by the player's `hits`th hit on one.
+local function rollGem(seed: number, hits: number): string
+	local recipe = Lookup.recipes[Content.handTools.geode.recipe]
+	local weighted = assert(recipe.weighted, "geodes have nothing in them")
+	local total = 0
+	for _, entry in weighted do
+		total += entry.weight
+	end
+	local roll = Hash.list({ seed, GEM_ROLL, hits }) % total
+	for _, entry in weighted do
+		roll -= entry.weight
+		if roll < 0 then
+			return entry.item
+		end
+	end
+	error("the weights don't add up")
+end
+
+-- Hits a node that gives `item`. `now` is in seconds. A hit that finds the backpack full doesn't count towards a geode,
+-- and one with room for only some of its ore takes that much.
+function Mining.hit(state: State, now: number, item: string, levels: Upgrades.Levels, isHyperVein: boolean?): Hit
+	local tools = Content.handTools
+	local hitAt = state.hitAt
+	if hitAt and now < hitAt + tools.pickaxe.cooldownSeconds - tools.pickaxe.toleranceSeconds then
+		return { kind = "TooSoon" }
+	end
+	state.hitAt = now
+	local room = Upgrades.slots(levels) - Mining.bagCount(state)
+	if room <= 0 then
+		return { kind = "BagFull" }
+	end
+
+	if Lookup.items[item].kind == "geode" then
+		state.geodeHits += 1
+		local left = -state.geodeHits % tools.geode.hitsToCrack
+		if left > 0 then
+			return { kind = "Crack", left = left }
+		end
+		local gem = rollGem(state.seed, state.geodeHits)
+		state.bag[gem] = (state.bag[gem] or 0) + 1
+		return { kind = "Gem", item = gem }
+	end
+
+	local ore = Upgrades.orePerHit(levels)
+	if isHyperVein then
+		ore = math.max(ore, tools.hyperVein.orePerHit)
+	end
+	local count = math.min(ore, room)
+	state.bag[item] = (state.bag[item] or 0) + count
+	return { kind = "Ore", item = item, count = count }
+end
+
+-- Empties the backpack. Returns what was in it as the simulation counts what it sells, for Progress.applySales and
+-- Wallet.earn.
+function Mining.sell(state: State): Types.Counts
+	local sold: Types.Counts = {}
+	for item, count in state.bag do
+		sold[item] = { [Lookup.PLAIN] = count }
+	end
+	state.bag = {}
+	return sold
+end
+
+-- Hyper Veins -----------------------------------------------------------------------------------------------------
+
+-- The time from one vein, the player's `count`th, to the next.
+local function wait(seed: number, count: number): number
+	local tuning = Content.handTools.hyperVein
+	local spread = tuning.maxIntervalSeconds - tuning.minIntervalSeconds
+	return tuning.minIntervalSeconds + Hash.list({ seed, WAIT_ROLL, count }) % (spread + 1)
+end
+
+-- `now` is in seconds, on a clock that only runs while the owner is in the server.
+function Mining.newVeins(seed: number, now: number): Veins
+	return { seed = seed, count = 0, nextAt = now + wait(seed, 0), active = nil }
+end
+
+-- Starts a vein when one is due, and ends it when its time is up. Call it at least once a second. `floors` are the
+-- floors it may be on.
+function Mining.stepVeins(veins: Veins, now: number, floors: { number }): VeinEvent?
+	local active = veins.active
+	if active then
+		if now < active.endsAt then
+			return nil
+		end
+		veins.active = nil
+		return { kind = "VeinEnded", vein = active }
+	elseif now < veins.nextAt then
+		return nil
+	end
+
+	local choices: { { floor: number, node: Types.NodeDef } } = {}
+	for _, floor in floors do
+		local nodes: { Types.NodeDef } = if Content.floors[floor] then Content.floors[floor].nodes else {}
+		for _, node in nodes do
+			if Lookup.items[node.item].kind == "ore" then
+				table.insert(choices, { floor = floor, node = node })
+			end
+		end
+	end
+	if #choices == 0 then
+		return nil
+	end
+	veins.count += 1
+	veins.nextAt = now + wait(veins.seed, veins.count)
+	local choice = choices[Hash.list({ veins.seed, NODE_ROLL, veins.count }) % #choices + 1]
+	local vein: Vein = {
+		floor = choice.floor,
+		node = choice.node,
+		endsAt = now + Content.handTools.hyperVein.durationSeconds,
+		hits = 0,
+	}
+	veins.active = vein
+	return { kind = "VeinStarted", vein = vein }
+end
+
+-- Counts a hit on a vein. Returns whether it is the one that overcharges the floor's drills. Count it even when the
+-- backpack is full.
+function Mining.hitVein(vein: Vein): boolean
+	vein.hits += 1
+	return vein.hits == Content.handTools.hyperVein.hitsToOvercharge
+end
+
+-- The command that overcharges these drills. `tick` is the plot's.
+function Mining.overcharge(drillIds: { number }, tick: number): Types.Command
+	local tuning = Content.handTools.hyperVein
+	return {
+		kind = "Boost",
+		buildingIds = drillIds,
+		permille = tuning.overchargePermille,
+		untilTick = tick + tuning.overchargeSeconds * Grid.TICKS_PER_SECOND,
+	}
+end
+
+return Mining
