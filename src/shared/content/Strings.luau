@@ -541,7 +541,7 @@ return {
 	breakthrough = {
 		rumble = "The floor is cracking!",
 		title = "Layer {layer} Unlocked!",
-		reward = "Breakthrough bonus: +{cash}",
+		reward = "Breakthrough bonus! +{cash}",
 	},
 
 	settings = {
