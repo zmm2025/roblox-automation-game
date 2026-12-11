@@ -1,0 +1,162 @@
+# Deepbelt simulation spec
+
+This document is the authoritative behaviour specification for `src/shared/sim`, covering grid space, lanes, buildings, recipes, selling, plot modifiers, commands, performance budgets, and required tests. Read it before implementing or changing simulation logic, client item rendering, or server state reconciliation.
+
+Related docs: [Vision](../vision.md), [Game design](game-design.md), [UX spec](ux-spec.md), [Content v1](content-v1.md), [Runtime architecture](runtime-architecture.md).
+
+`src/shared/sim` is pure Luau, integer-only, deterministic, and uses no Roblox APIs. The server runs it as the source of truth for money; clients run the same module from the same commands purely to draw items. Anything not specified here is the implementer's choice, provided the tests in [Required tests](#9-required-tests) pass.
+
+## 1. Space and time
+
+- **Tick:** 10 Hz. All durations are integer ticks. Never read a wall clock inside the sim.
+- **Plot:** a stack of floors. Floor `f` is 1-based (`1` = top layer). A plot starts with floor 1 and gains floors through the `UnlockFloor` command.
+- **Floor grid:** 24 x 24 cells, with `x` and `z` in `0..23`, addressed as cell `(x, z)`. One cell equals 4 studs, which equals **240 units**.
+- **Directions:** `0 = North (-z)`, `1 = East (+x)`, `2 = South (+z)`, `3 = West (-x)`. A building's `rot` (`0..3`) rotates its local layout clockwise in 90-degree steps. Local "front" is North at `rot = 0`.
+- **Core Drill (`core`, also called the Core):** a fixed, non-removable seller occupying cells `x` `10..13`, `z` `22..23` on every unlocked floor. It accepts items from any adjacent belt pointing into it.
+- **Nodes:** each floor has fixed ore nodes (2 x 2 cells) defined by content data: `{x, z, oreItem, richness}`. Drills can only be placed directly on a node. Nothing else can be placed on node cells.
+- **Blocked cells:** content data may mark cells unbuildable (such as pillars or the player lift pad). Later a floor can have locked regions that an `ExpandFloor` command opens, so design for a per-cell "buildable" mask.
+
+## 2. Buildings
+
+Every building has the shape `{id, typeId, floor, x, z, rot, tier, config}`:
+
+- `(x, z)` is the footprint origin after rotation (the minimum `x` and `z` of the footprint).
+- `id` is unique per plot and assigned by the server (never reused within a session).
+- `tier` is the Mk level (`1..n`).
+- `config` is a `u16` whose meaning depends on `typeId`.
+
+Footprints must be in bounds, on buildable cells, and non-overlapping. Placement validation lives in a pure shared function used by both the client ghost and the server:
+
+```luau
+canPlace(plot, typeId, floor, x, z, rot) -> (ok, reasonCode)
+```
+
+### 2.1 Lanes
+
+A **lane** is a 1-D track of length `L` units with one entry (position `0`) and one exit (position `L`). Items on a lane have an integer position and never overlap: consecutive items keep at least `S = 120` units apart. A lane has a speed `v` units per tick (`v <= S`).
+
+Each tick, lanes are processed in **downstream-first order** (a lane runs after the thing it feeds). For each lane, walking from the lead item backwards:
+
+1. The lead item advances by `v`, stopping at `L`. If it reaches `L`, it tries to **hand off** to the lane's target (see [Handoff targets and feeders](#22-handoff-targets-and-feeders)), carrying any leftover distance. If the target refuses, it waits at `L`.
+2. Every other item advances by `v`, staying at least `S` units behind the item ahead.
+
+A lane **accepts** an entering item at position `p0` (the carried leftover distance, `0 <= p0 < v`) only if the lane is empty or its rearmost item is at position `>= p0 + S`.
+
+Recompute lane processing order whenever the layout changes. The order must be a deterministic function of the layout only (break cycles at the lowest building id) and must not depend on table iteration order.
+
+Throughput check: a lane with `v = 24` carries 2 items per second (120 per minute).
+
+### 2.2 Handoff targets and feeders
+
+The **target** of a lane is whatever occupies the cell its exit faces: another lane's entry, a machine, a seller, or nothing (items wait at the end and never fall off). When several feeders compete for the same entry in one tick, the receiver serves them **round-robin** with a persistent pointer so no feeder starves.
+
+### 2.3 Building types
+
+| Type | Footprint | Behaviour |
+| --- | --- | --- |
+| **Belt** (`belt`) | 1 x 1 | One lane, `L = 240`, exit faces `rot`. Accepts entries from the three other sides (back and both sides; side-loading is how belts merge). Speed by tier: Mk 1 (formerly Mk1) `24`, Mk 2 `48`, Mk 3 `96` units/tick. |
+| **Splitter** (`splitter`) | 1 x 1 | One lane, `L = 240`, entry at the back. At the exit it chooses among front, left, and right outputs that have a valid target, round-robin, skipping targets that refuse this tick. If none accepts, the item waits. Shares belt tiers and speeds. |
+| **Sorter** (`sorter`) | 1 x 1 | A splitter with a filter: `config` holds an item id (or an "any variant" flag). Matching items go front; others go left and right round-robin. If a required side has no target, the item waits. Shares belt tiers and speeds. |
+| **Bridge** (`bridge`) | 1 x 1 | Two independent crossing lanes: lane A runs along `rot` and lane B runs perpendicular. Lane B's direction is inferred at layout time from which perpendicular neighbour feeds it (default `rot + 1` if ambiguous). Shares belt tiers and speeds. |
+| **Item Lift** (`lift`, formerly Lift) | 1 x 1 on floor `f` and the same cell on floor `f + dir` (`config` bit 0: `0` = down, `1` = up); both cells must be free | One lane, `L = 1200`, entry at the back on the source floor, exit at the front on the destination floor. Shares belt tiers and speeds. The `1200`-unit length across a 48-stud floor gap is intentional: lifts read as fast elevators (items move about 2.4x belt speed on screen). |
+| **Drill** (`drill`) | 2 x 2, on a node | Every `period` ticks produces one `oreItem` into a 1-item output buffer, then pushes it to a target along its front edge (see Ports). If the buffer is full it pauses without loss. `period` by tier: Mk 1 `20`, Mk 2 `10`, Mk 3 `5`; a rich node halves `period` (round up). |
+| **Seller** (`cash_portal` and Core Drill, `core`) | 2 x 2 (Core Drill 4 x 2) | Accepts any item from any adjacent feeder, always. See [Selling and counters](#4-selling-and-counters). |
+| **Machine** (Forge (`forge`), Crafter (`assembler`, formerly Assembler), Geode Cracker (`cracker`, formerly Cracker), ...) | Per content data | See [Machines and recipes](#3-machines-and-recipes). |
+| **Generator** (`generator`) | 2 x 2 | A machine with no output that burns fuel items into power. See [Plot modifiers](#5-plot-modifiers). |
+
+**Logistics tiers:** Belt (`belt`), Splitter (`splitter`), Sorter (`sorter`), Bridge (`bridge`), and Item Lift (`lift`) all share the belt tiers and speeds (Mk 1 `24`, Mk 2 `48`, Mk 3 `96` units/tick) and unlock together with the belt tier.
+
+**Ports:** A Drill or machine pushes its output along its whole front edge: the target in front of any front-row cell is a valid output (two cells for a 2 x 2 building, three for a 3 x 3). When several front targets exist, the building serves them round-robin with a persistent pointer, skipping targets that refuse this tick. Models show this as a tray along the front edge with one chevron per front cell. A centred chute on an even-width building cannot line up with a cell, and letting any front cell work is more forgiving for new players. Machines and sellers accept input from any Belt, Splitter, Bridge, or Item Lift exit that faces any other perimeter cell. This keeps hooking machines up forgiving.
+
+## 3. Machines and recipes
+
+Content data defines recipes with the shape `{machineType, inputs = {{item, n}, ...}, outputs = {{item, n}}, ticks, tierSpeed}`. The player never needs to choose a recipe on a machine.
+
+- **Input buffers:** per item type, capacity `2 x` the amount the recipe needs (minimum `2`).
+- **Accepting an item:** a machine accepts an incoming item only if some recipe for this machine type contains that item together with every item type already in its buffers, and that item's buffer is not full. Otherwise it refuses and the feeder waits (the view layer shows the "Wrong item" status).
+- **Starting a craft:** when idle and its output buffer has room, the machine starts the first recipe (in content order, preferring the recipe it ran last) whose inputs are all present. Inputs are consumed at the start.
+- **Progress:** each tick adds the plot's current speed in per-mille (see [Plot modifiers](#5-plot-modifiers)) to the work counter; a craft completes at `ticks x 1000`. Tier scales speed: Mk 1 x1, Mk 2 x2, Mk 3 x4.
+- **Output buffer:** capacity `2` items; pushed to the output target one per tick when accepted.
+- **Variants pass through:** the output's variant is the highest variant among the consumed inputs.
+- **Random outputs (Geode Cracker):** a recipe may list a weighted table instead of fixed outputs. The roll uses a counter-based hash of `(plotSeed, buildingId, craftCount)` so every client gets the same result. Weights are fixed content data.
+- **Status flags (for the view):** `Working`, `IdleNoInput`, `BlockedOutput`, `WrongItem`.
+
+## 4. Selling and counters
+
+When a seller accepts an item, the item disappears and the plot's sim state records:
+
+- `soldCount[item][variant] += 1`
+- `soldValue += baseValue(item) x variantMultiplier(variant)` (integer cash units; global multipliers are applied by the server outside the sim)
+- A per-tick event `{sellerId, item, variant, value}` for client effects.
+
+The sim also increments `produced[item][variant]` whenever a drill or machine creates an item (used for the Codex). The server reads these counters; clients ignore money.
+
+## 5. Plot modifiers
+
+Plot-level integers are changed only by commands:
+
+- `speedPermille` (default `1000`): scales drill and machine progress only (belts and other logistics lanes do not change speed). Drills accumulate effective speed permille per tick and emit at `period x 1000`.
+- **Power:** each Generator that currently has fuel adds its `power` to `supply`; fuel burns for `burnTicks` per item. `demand` is the sum of `powerDraw` across placed drills and machines.
+  - `powerBoostPermille = min(1000, supply x 1000 / max(demand, 1)) x boostMaxPermille / 1000` (with `boostMaxPermille` default `500`).
+  - Power never slows anything below normal.
+- **Timed boosts:** `Boost {buildingIds, permille, untilTick}` multiplies specific buildings (for hand-triggered overcharge and events). Timed boosts stack multiplicatively with each other, with `speedPermille`, and with the power boost, capped at x8 total (`8000` permille):
+  - Effective speed = `min(8000, speedPermille x (1000 + powerBoostPermille) / 1000 x product(activeBoostPermille / 1000))` (integer arithmetic).
+- **Next-item variants:** `SetNextVariant {drillId, variant}` makes that drill's next produced item the given variant. The server decides when (time-based luck); the sim only obeys.
+
+## 6. Commands
+
+All state mutations go through tick-stamped commands applied at the start of the tick, in the order received:
+
+- `Place`
+- `Remove`
+- `Move {id, floor, x, z, rot}`
+- `SetTier {id, tier}` (upgrades only; downgrades do not exist; keeps the current craft or drill progress)
+- `Configure {id, config}`
+- `UnlockFloor {floor}`
+- `SetSpeed {permille}`
+- `Boost`
+- `SetNextVariant`
+- `ClearItems` (rebirth)
+- `LoadLayout {buildings}` (join and blueprint restore)
+
+Removing or moving a building deletes the items inside it. The server refunds nothing for lost items; building refunds are handled outside the sim (current price at `owned - 1` for scaling-price types, flat price for flat-priced types, plus every Mk upgrade price paid on that building; no downgrades). Items on other lanes are untouched.
+
+## 7. Suggested API shape
+
+```luau
+local world = Sim.new(content)            -- content: items, recipes, building defs, floor defs
+world:addPlot(plotId, seed)
+world:apply(plotId, command)              -- queue for the next step
+world:step()                              -- advance every plot one tick; fills world.events
+world:hash(plotId): number                -- 32-bit hash of all sim state
+world:snapshot(plotId): buffer
+world:restore(plotId, snapshot)
+world:forEachItem(plotId, floor, callback)  -- (item, variant, laneRef, position) for rendering
+Sim.measureRate(content, layout, floors, ticks): { cashPerTick, soldPerTick = {[item] = n} }
+Placement.canPlace(...)
+```
+
+`measureRate` builds a throwaway plot from a layout, runs it for `ticks` (default `6,000`), and reports the average of the last half. It is for balance tooling only: it is too slow to run when a player leaves, so offline earnings use the measured live rate described in [runtime-architecture.md](runtime-architecture.md).
+
+## 8. Budgets
+
+- **Tick time:** 500 buildings and 3,000 items on one plot must run in under 1 ms per tick on a desktop CPU under Lune (measure and report).
+- **Snapshot size:** state for a full plot snapshot must stay under 32 KB.
+- **Implementation guidance:** use struct-of-arrays and `--!native` where it helps. Start with the plain per-cell lane model; merge straight belt runs into longer lines only if the budget is missed.
+
+## 9. Required tests
+
+All tests run under Lune:
+
+1. **Throughput:** one Mk 1 drill into a belt into a seller sells exactly 1 item per 20 ticks in steady state; four drills side-loaded onto one Mk 1 belt sell 2 per 10 ticks, and the belt never exceeds 2 items per cell.
+2. **Back-pressure:** a belt with no target fills to exactly 2 items per cell and then stalls the drill without losing or duplicating items.
+3. **Conservation:** over a long random run, `produced = sold + consumed by machines + in flight` (per item type, counting recipe ratios).
+4. **Determinism:** two worlds fed the same 1,000 random commands produce identical hashes on every tick.
+5. **Order independence:** building the same layout in a different placement order gives the same hash after the same ticks.
+6. **Snapshot:** snapshot at tick N, restore into a fresh world, and run 500 ticks; the hash matches the original.
+7. **Round-robin fairness:** two feeders into one belt alternate; a three-way splitter distributes within one item of even.
+8. **Machines:** auto-recipe selection, wrong-item refusal, output back-pressure, variant pass-through (highest wins), and deterministic Geode Cracker rolls.
+9. **Item Lifts and Bridges:** items change floor correctly; crossing lanes never mix.
+10. **Power and boosts:** speeds match the formulas in [Plot modifiers](#5-plot-modifiers) exactly.
+11. **Loops:** a closed belt loop neither crashes nor loses items.
+12. **Fuzz:** random valid layouts and commands for 10,000 ticks with invariants checked every tick (spacing, bounds, buffer caps).

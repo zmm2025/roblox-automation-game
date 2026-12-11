@@ -1,8 +1,17 @@
 <img src="assets/icon.svg" width="64" height="64" alt="">
 
-# Roblox Automation Game
+# Deepbelt
+
+A Roblox factory and tycoon game set in a glowing six-player vertical shaft. Drill deeper, build wilder multi-floor belt factories, sell into the Core Drill, and smash through to richer layers.
 
 Created in [T3 Code](https://t3.codes).
+
+## Docs
+
+- [Vision](docs/vision.md): goals, audience, and look and feel.
+- [Design docs](docs/design/README.md): game design, simulation spec, runtime architecture, UX spec, and v1 content data.
+- [Contributor guide](AGENTS.md): rules, workflow, architecture, and tool quirks.
+- [Studio CLI reference](tools/studio/README.md): commands for driving Roblox Studio.
 
 ## Development
 
