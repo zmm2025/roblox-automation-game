@@ -80,15 +80,23 @@ export class StudioSession {
 		return studios.find((studio) => studio.id === this.studio.id) ?? null;
 	}
 
+	/** Starts or stops a playtest. Returns once Studio's mode has changed. */
 	async setPlaying(playing) {
-		const result = await this.tool("start_stop_play", { is_start: playing });
-		// The tool can return before the switch finishes.
-		for (let i = 0; i < 60; i++) {
+		const call = this.tool("start_stop_play", { is_start: playing });
+		let failure = null;
+		call.catch((error) => (failure = error));
+		// The tool can answer before the switch finishes, and now and then never answers, so the mode decides.
+		const deadline = Date.now() + 60000;
+		while (Date.now() < deadline) {
 			const mode = (await this.refresh())?.mode;
-			if (mode && (mode !== "Edit") === playing) return result.text;
+			if (mode && mode !== "Unavailable" && (mode !== "Edit") === playing) {
+				await Promise.race([call.catch(() => {}), sleep(1000)]);
+				return playing ? "Playing." : "Stopped.";
+			}
+			if (failure) throw failure;
 			await sleep(500);
 		}
-		throw new StudioError(`Studio did not ${playing ? "start" : "stop"} playing within 30 s. ${result.text}`);
+		throw new StudioError(`Studio did not ${playing ? "start" : "stop"} playing within 60 s.`);
 	}
 
 	/** Closing or opening a place can give Studio a new id, so this finds it again afterwards. */
