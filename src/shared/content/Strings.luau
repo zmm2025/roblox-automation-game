@@ -26,7 +26,7 @@ return {
 		},
 		[5] = {
 			name = "Storm Vault",
-			subtitle = "Crackling lightning and hidden ancient blueprints.",
+			subtitle = "Crackling lightning and veins packed with Bolt Crystals.",
 		},
 		[6] = {
 			name = "Star Core",
@@ -119,6 +119,10 @@ return {
 			name = "Voltite",
 			desc = "Zappy yellow ore humming with static.",
 		},
+		bolt_crystal = {
+			name = "Bolt Crystal",
+			desc = "A charged crystal that fuels Generators or powers boosted recipes.",
+		},
 		volt_coil = {
 			name = "Volt Coil",
 			desc = "A glowing electric ring crackling with sparks.",
@@ -131,9 +135,9 @@ return {
 			name = "Stardust",
 			desc = "Shimmering cosmic dust mined near the core.",
 		},
-		star_shard = {
-			name = "Star Shard",
-			desc = "A razor-bright piece of forged starlight.",
+		starsteel = {
+			name = "Starsteel",
+			desc = "A razor-bright bar of forged starlight.",
 		},
 		pocket_star = {
 			name = "Pocket Star",
@@ -214,17 +218,28 @@ return {
 		},
 		generator = {
 			name = "Generator",
-			desc = "Burns Magma Cells to speed up machines.",
+			desc = "Burns Magma Cells or Bolt Crystals to speed up your whole factory.",
 		},
 		sorter = {
 			name = "Sorter",
-			desc = "Sends one chosen item down a side belt.",
+			desc = "Sends one chosen item straight ahead, and the rest left and right.",
+		},
+		tube_in = {
+			name = "Tube Launcher",
+			desc = "Shoots items to a matching-color Tube Catcher on any floor.",
+		},
+		tube_out = {
+			name = "Tube Catcher",
+			desc = "Catches items from matching-color Tube Launchers.",
 		},
 		core = {
 			name = "Core Drill",
 			desc = "Buys your items and smashes into deeper layers.",
 		},
 	},
+
+	-- A tube's channel.
+	channels = { "Red", "Orange", "Yellow", "Green", "Cyan", "Blue", "Purple", "Pink" },
 
 	tiers = {
 		[1] = "Mk 1",
@@ -246,6 +261,16 @@ return {
 		sellTag = "Sell {count}x any {tag}",
 		complete = "Quest Complete!",
 		reward = "Unlocks {item}",
+		-- Which goal of a quest that has several.
+		part = "Part {count} of {target}",
+		partComplete = "Part done! +{count} Sparks",
+		rewards = {
+			doubleCoils = "Boosted Recipe: Double Volt Coils",
+			tripleCells = "Boosted Recipe: Triple Magma Cells",
+			hyperVein = "Hyper Veins twice as often",
+			recore = "Recore",
+			finale = "Star Beacon",
+		},
 		sparkReward = "Quest reward! +{count} Sparks",
 		breakthroughReady = "Ready to break through!",
 		unlockCard = {
@@ -469,6 +494,9 @@ return {
 				[3] = "4 ore per hit",
 				[4] = "8 ore per hit",
 				[5] = "16 ore per hit",
+				[6] = "24 ore per hit",
+				[7] = "32 ore per hit",
+				[8] = "36 ore per hit",
 			},
 			backpack = {
 				[1] = "Holds 10 items",
@@ -477,6 +505,8 @@ return {
 				[4] = "Holds 80 items",
 				[5] = "Holds 160 items",
 				[6] = "Holds 320 items",
+				[7] = "Holds 640 items",
+				[8] = "Holds 1,280 items",
 			},
 			beltSpeed = {
 				[1] = "All your belts are Mk 1",
@@ -489,8 +519,17 @@ return {
 				[1] = "50% offline rate, 8h cap",
 				[2] = "60% offline rate, 10h cap",
 				[3] = "75% offline rate, 12h cap",
+				[4] = "85% offline rate, 16h cap",
+				[5] = "100% offline rate, 24h cap",
 			},
 		},
+	},
+
+	power = {
+		label = "Power",
+		boost = "+{percent}% speed",
+		full = "Max power!",
+		noFuel = "Generators need fuel",
 	},
 
 	travel = {
@@ -573,6 +612,7 @@ return {
 		locked = "Beat Layer 4 to unlock Recore",
 		done = "Recore Complete! Bigger Drill unlocked!",
 		rebuildBlueprint = "Rebuild Floor",
+		rebuildCost = "Rebuild for {cash}",
 		shardBonus = "+5% cash per Core Shard",
 	},
 
@@ -593,6 +633,13 @@ return {
 		number = "Layer {layer}",
 		title = "Layer {layer} Unlocked!",
 		reward = "Breakthrough bonus! +{cash}",
+	},
+
+	finale = {
+		title = "Star Core Lit!",
+		body = "Your Star Beacon shines on the Top Rim for everyone to see.",
+		sparkReward = "Finale reward! +{count} Sparks",
+		beaconRaised = "Your Star Beacon grew to level {level}!",
 	},
 
 	settings = {

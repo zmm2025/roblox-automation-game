@@ -13,6 +13,7 @@ type Lane = Model.Lane
 type Station = Model.Station
 type Node = Model.Node
 type Plot = Model.Plot
+type Channel = Model.Channel
 
 local SIZE = Grid.SIZE
 local DX, DZ = Grid.DX, Grid.DZ
@@ -48,6 +49,10 @@ local function receiver(plot: Plot, floor: number, x: number, z: number, dir: nu
 		if dir == rot and floor == building.floor then
 			return building.lanes[1], side + 1
 		end
+	elseif kind == "tube_in" then
+		return building.lanes[1], side + 1
+	elseif kind == "tube_out" then
+		return nil, 0
 	elseif kind == "bridge" then
 		for _, lane in building.lanes do
 			if lane.dir == dir then
@@ -77,7 +82,7 @@ local function sends(
 	end
 	local kind = building.def.kind
 	local rot = building.rot
-	if kind == "belt" then
+	if kind == "belt" or kind == "tube_out" then
 		return dir == rot
 	elseif kind == "splitter" or kind == "sorter" then
 		return dir ~= (rot + 2) % 4
@@ -157,6 +162,18 @@ local function connectExit(plot: Plot, node: Node, index: number, x: number, z: 
 end
 
 local function connectLane(plot: Plot, lane: Lane)
+	local kind = lane.building.def.kind
+	if kind == "tube_in" then
+		-- Its channel moves its items on.
+		local channel = plot.channels[lane.building.config]
+		table.insert(channel.launchers, lane)
+		link(channel :: any, #channel.launchers, lane)
+		return
+	elseif kind == "tube_out" then
+		local channel = plot.channels[lane.building.config]
+		table.insert(channel.catchers, lane)
+		link(lane, 0, channel :: any)
+	end
 	if lane.op == Model.SPLITTER then
 		for index, turn in { 0, 3, 1 } do
 			connectExit(plot, lane, index, lane.x, lane.z, (lane.dir + turn) % 4)
@@ -235,7 +252,11 @@ function Links.rebuild(plot: Plot)
 
 	local nodes: { Node } = {}
 	local generators: { Station } = {}
-	local demand = 0
+	for _, channel in plot.channels do
+		reset(channel :: any)
+		channel.launchers = {}
+		channel.catchers = {}
+	end
 	for floor = 1, plot.floors do
 		plot.lanesByFloor[floor] = {}
 		reset((plot.byId[-floor].station :: Station) :: any)
@@ -249,7 +270,6 @@ function Links.rebuild(plot: Plot)
 		local station = building.station
 		if station then
 			reset(station :: any)
-			demand += building.def.powerDraw
 			if station.op == Model.GENERATOR then
 				table.insert(generators, station)
 			end
@@ -258,6 +278,7 @@ function Links.rebuild(plot: Plot)
 			end
 		end
 	end
+	-- In the order of Model.laneKey, so each channel's tubes are too.
 	for _, building in list do
 		for _, lane in building.lanes do
 			connectLane(plot, lane)
@@ -270,10 +291,15 @@ function Links.rebuild(plot: Plot)
 		end
 	end
 
+	for _, channel in plot.channels do
+		if #channel.launchers > 0 or #channel.catchers > 0 then
+			table.insert(nodes, channel :: any)
+		end
+	end
+
 	plot.list = list
 	plot.order = sequence(nodes)
 	plot.generators = generators
-	plot.demand = demand
 	plot.dirty = false
 end
 

@@ -1,12 +1,18 @@
 // Turns reports into tables: { title, heads, rows }.
 
 import { cash, clock } from "./format.mjs";
-import { gapsOn, layerOf, percentile, questTimes, withChoice } from "./pace.mjs";
+import { gapsOn, goalTimes, layerOf, percentile, withChoice } from "./pace.mjs";
 
 const NAMES = {
 	sunstone_ore: "Sunstone", sunstone_bar: "Sun Bars", sporeglass_ore: "Glowspore", glowglass: "Glowglass",
 	gem: "gems", prism_ore: "Prism Ore", prism_lens: "Prism Lenses", sun_prism: "Solar Crowns", glow_lantern: "Prism Lanterns",
+	ember_ore: "Emberstone", ember_ingot: "Ember Ingots", heat_engine: "Blaze Engines", voltite_ore: "Voltite",
+	bolt_crystal: "Bolt Crystals", volt_coil: "Volt Coils", storm_battery: "Storm Batteries", stardust: "Stardust",
+	starsteel: "Starsteel", pocket_star: "Pocket Stars",
 };
+
+/** A layer's name in a table: the second time round says so. */
+const nameOf = ({ layer, run }) => (run > 1 && layer <= 4 ? `layer ${layer} again` : `layer ${layer}`);
 
 /** When things happened, for each persona. */
 export function timeline(reports) {
@@ -15,13 +21,21 @@ export function timeline(reports) {
 		["First sale", ...when((r) => r.firstSale)],
 		["First automatic sale", ...when((r) => r.firstAutoSale)],
 	];
-	for (const { layer, quest, goal, count } of reports[0].quests) {
-		const unlocks = reports[0].unlocks.filter((u) => u.time === reports[0].quests.find((q) => q.layer === layer && q.quest === quest).time);
-		const gives = unlocks.map((unlock) => unlock.what.replace("_", " ")).join(", ");
+	for (const { run, layer, quest, part, last, time, goal, count } of reports[0].quests) {
+		// The layers done again after a Recore only say when they were reached.
+		if (run > 1 && layer <= 4) continue;
+		const unlocks = last ? reports[0].unlocks.filter((unlock) => unlock.time === time) : [];
+		const gives = unlocks.map((unlock) => unlock.what.replaceAll("_", " ")).join(", ");
 		rows.push([
-			`${layer}.${quest}  Sell ${count} ${NAMES[goal] ?? goal} > ${gives}`,
-			...when((r) => r.quests.find((q) => q.layer === layer && q.quest === quest)?.time),
+			`${layer}.${quest}  Sell ${count} ${NAMES[goal] ?? goal}${gives && ` > ${gives}`}`,
+			...when((r) => r.quests.find((q) => q.run === run && q.layer === layer && q.quest === quest && q.part === part)?.time),
 		]);
+		if (last && gives.includes("recore")) {
+			rows.push(["Recore", ...when((r) => r.recores[0]?.time)]);
+			for (const again of [2, 3, 4]) {
+				rows.push([`Layer ${again} again`, ...when((r) => layerOf(r, again, 2)?.start)]);
+			}
+		}
 	}
 	rows.push(["Cash earned in all", ...reports.map((report) => cash(report.lifetime))]);
 	rows.push(["Purchases", ...reports.map((report) => report.purchases.length)]);
@@ -33,11 +47,13 @@ export function layers(reports) {
 	const rows = [];
 	for (const report of reports) {
 		for (const layer of report.layers) {
-			const waits = report.waits.filter((wait) => wait.layer === layer.layer && wait.finish - wait.start > 20);
+			const waits = report.waits.filter(
+				(wait) => wait.start >= layer.start && wait.start < layer.finish && wait.finish - wait.start > 20,
+			);
 			const lengths = waits.map((wait) => wait.finish - wait.start);
 			const sum = (list) => list.reduce((total, value) => total + value, 0);
 			rows.push([
-				`${report.persona}, layer ${layer.layer}`,
+				`${report.persona}, ${nameOf(layer)}`,
 				clock(layer.finish - layer.start),
 				cash(layer.earned),
 				`${cash(layer.earned / (layer.finish - layer.start))}/s`,
@@ -63,25 +79,25 @@ const span = (seconds) => (seconds === undefined ? "" : seconds < 10 ? `${second
 /** How often there was something to buy, and what there was to choose from. */
 export function pace(reports) {
 	const rows = reports.flatMap((report) =>
-		report.layers.map(({ layer }) => {
-			const { start, finish } = layerOf(report, layer);
-			const gaps = gapsOn(report, layer);
+		report.layers.map((on) => {
+			const { layer, run, start, finish } = on;
+			const gaps = gapsOn(report, layer, run);
 			const paybacks = report.paybacks.filter(({ time }) => time >= start && time < finish).map(({ seconds }) => seconds);
 			return [
-				`${report.persona}, layer ${layer}`,
+				`${report.persona}, ${nameOf(on)}`,
 				report.purchases.filter(({ time }) => time >= start && time < finish).length,
 				span(percentile(gaps, 0.5)),
 				span(percentile(gaps, 0.9)),
 				span(Math.max(...gaps)),
-				span(percentile(questTimes(report, layer), 0.5)),
-				`${Math.round(100 * withChoice(report, 2, layer))}%`,
+				span(percentile(goalTimes(report, layer, run), 0.5)),
+				`${Math.round(100 * withChoice(report, 2, layer, run))}%`,
 				paybacks.length > 0 ? `${span(Math.min(...paybacks))} to ${span(Math.max(...paybacks))}` : "",
 			];
 		}),
 	);
 	return {
 		title: "Pace",
-		heads: ["", "purchases", "middle gap", "90th", "longest", "middle quest", "2+ choices", "Core Boost pays back in"],
+		heads: ["", "purchases", "middle gap", "90th", "longest", "middle goal", "2+ choices", "Core Boost pays back in"],
 		rows,
 	};
 }

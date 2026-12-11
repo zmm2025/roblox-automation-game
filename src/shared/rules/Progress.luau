@@ -9,8 +9,9 @@ local Types = require("../sim/Types")
 
 type Quest = Quests.Quest
 
--- How far through a layer's quests a player is. `quest` is past the last one when they are all done.
-export type Layer = { quest: number, sold: number }
+-- How far through a layer's quests a player is. `quest` is past the last one when they are all done. `part` is the goal
+-- of a quest that has several, and left out for the first.
+export type Layer = { quest: number, sold: number, part: number? }
 
 -- Plain data, to be saved as it is.
 export type State = {
@@ -23,38 +24,43 @@ export type State = {
 	tiers: { [string]: number },
 	-- The highest level on sale of each upgrade that quests have put on sale.
 	tracks: { [string]: number },
+	-- The boosted recipes unlocked.
+	recipes: { [string]: boolean },
 	codexLuck: boolean,
 	-- The guaranteed Shiny has been given.
 	firstShiny: boolean,
+	-- How many times as often as usual Hyper Veins come.
+	veinRate: number,
+	-- How many Recores there have been, and the deepest layer whose quests had all been done before one.
+	recores: number,
+	cleared: number,
+	-- The Star Beacon's tier. 0 before the finale.
+	beacon: number,
 }
 
 export type Active = {
 	layer: number,
 	number: number,
+	-- The goal being worked on: number `part` of the quest's `parts`.
 	goal: Quests.Goal,
+	part: number,
+	parts: number,
+	-- What finishing the quest would unlock.
 	unlocks: { Quests.Unlock },
 	sold: number,
 }
 
 export type Event =
 	{ kind: "QuestProgress", layer: number, quest: number, sold: number, count: number }
+	-- A goal of a quest that has more to come.
+	| { kind: "GoalComplete", layer: number, quest: number, part: number, parts: number, sparks: number }
 	-- Give a drill's next item this variant.
 	| { kind: "ForceVariant", variant: string }
 	| { kind: "QuestComplete", layer: number, quest: number, sparks: number, unlocks: { Quests.Unlock } }
 	-- `cash` is the reward for it.
 	| { kind: "Breakthrough", layer: number, cash: number }
-
--- The upgrades that aren't on sale until a quest says so.
-local questTracks: { [string]: boolean } = {}
-for _, quests in Quests do
-	for _, quest in quests do
-		for _, unlock in quest.unlocks do
-			if unlock.kind == "track" then
-				questTracks[unlock.id] = true
-			end
-		end
-	end
-end
+	-- The last quest of all. `sparks` is 0 after the first time.
+	| { kind: "Finale", sparks: number, beacon: number }
 
 local Progress = {}
 
@@ -65,13 +71,64 @@ function Progress.new(): State
 		buildings = {},
 		tiers = {},
 		tracks = {},
+		recipes = {},
 		codexLuck = false,
 		firstShiny = false,
+		veinRate = 1,
+		recores = 0,
+		cleared = 0,
+		beacon = 0,
 	}
 end
 
 local function questsOf(layer: number): { Quest }
 	return Content.quests[layer] or {}
+end
+
+-- A quest's goals, in the order they are done. They are smaller on a layer that was cleared before a Recore.
+function Progress.goals(state: State, layer: number, number: number): { Quests.Goal }
+	local quest = questsOf(layer)[number]
+	local goals: { Quests.Goal } = { quest.goal }
+	if quest.more then
+		table.move(quest.more, 1, #quest.more, 2, goals)
+	end
+	if layer <= state.cleared then
+		for index, goal in goals do
+			local smaller = table.clone(goal)
+			smaller.count = math.ceil(goal.count * Content.tuning.recore.questPermille / 1000)
+			goals[index] = smaller
+		end
+	end
+	return goals
+end
+
+-- Whether a layer still needs more Recores than there have been.
+local function isShut(state: State, layer: number): boolean
+	return (Content.tuning.recore.needed[layer] or 0) > state.recores
+end
+
+-- Whether a layer's quests are all done.
+function Progress.isLayerDone(state: State, layer: number): boolean
+	local reached = state.layers[layer]
+	return reached ~= nil and reached.quest > #questsOf(layer)
+end
+
+-- What a quest unlocks now. A layer that needs a Recore first doesn't open, and the quest offers the Recore instead.
+local function unlocksOf(state: State, quest: Quest): { Quests.Unlock }
+	local shut = false
+	for _, entry in quest.unlocks do
+		if entry.kind == "breakthrough" and isShut(state, entry.layer) then
+			shut = true
+		end
+	end
+	local list: { Quests.Unlock } = {}
+	for _, entry in quest.unlocks do
+		local isOther = if shut then entry.kind == "breakthrough" else entry.kind == "recore"
+		if not isOther then
+			table.insert(list, entry)
+		end
+	end
+	return list
 end
 
 -- The quest being worked on, or nil when the deepest layer has none left.
@@ -81,17 +138,21 @@ function Progress.active(state: State): Active?
 	if quest == nil then
 		return nil
 	end
+	local goals = Progress.goals(state, state.deepest, layer.quest)
+	local part = math.min(layer.part or 1, #goals)
 	return {
 		layer = state.deepest,
 		number = layer.quest,
-		goal = quest.goal,
-		unlocks = quest.unlocks,
+		goal = goals[part],
+		part = part,
+		parts = #goals,
+		unlocks = unlocksOf(state, quest),
 		sold = layer.sold,
 	}
 end
 
 -- How full the Core's meter is, from 0 to 1: the share of the deepest layer's quests done. Each one fills the same
--- amount, whatever its size, and the one under way fills its amount as it goes. 0 if the layer has no quests.
+-- amount, whatever its size, and the one under way fills its amount as its goals go. 0 if the layer has no quests.
 function Progress.coreCharge(state: State): number
 	local quests = questsOf(state.deepest)
 	if #quests == 0 then
@@ -101,7 +162,8 @@ function Progress.coreCharge(state: State): number
 	if active == nil then
 		return 1
 	end
-	return (active.number - 1 + active.sold / active.goal.count) / #quests
+	local done = (active.part - 1 + active.sold / active.goal.count) / active.parts
+	return (active.number - 1 + done) / #quests
 end
 
 -- Whether a building, at a tier, may be placed or upgraded to.
@@ -115,7 +177,19 @@ end
 
 -- Whether a level of an upgrade is on sale.
 function Progress.isOnSale(state: State, trackId: string, level: number): boolean
-	return not questTracks[trackId] or level <= (state.tracks[trackId] or 1)
+	local stats = Tracks[trackId][level]
+	return stats ~= nil and (not stats.locked or level <= (state.tracks[trackId] or 1))
+end
+
+-- The commands that let a plot's machines use the recipes unlocked. For a plot that has just been made.
+function Progress.recipeCommands(state: State): { Types.Command }
+	local commands: { Types.Command } = {}
+	for _, recipe in Content.recipes do
+		if state.recipes[recipe.id] then
+			table.insert(commands, { kind = "UnlockRecipe", recipeId = recipe.id })
+		end
+	end
+	return commands
 end
 
 -- Whether rare variants may appear: not before the guaranteed Shiny, so that comes first.
@@ -139,7 +213,13 @@ local function unlock(state: State, unlocks: { Quests.Unlock })
 		elseif entry.kind == "tier" then
 			state.tiers[entry.id] = math.max(state.tiers[entry.id] or 1, entry.tier)
 		elseif entry.kind == "track" then
-			state.tracks[entry.id] = math.max(state.tracks[entry.id] or 1, entry.level or #Tracks[entry.id])
+			state.tracks[entry.id] = math.max(state.tracks[entry.id] or 1, entry.level)
+		elseif entry.kind == "recipe" then
+			state.recipes[entry.id] = true
+		elseif entry.kind == "hyperVein" then
+			state.veinRate = math.max(state.veinRate, entry.rate)
+		elseif entry.kind == "finale" then
+			state.beacon = math.max(state.beacon, 1)
 		elseif entry.kind == "codexLuck" then
 			state.codexLuck = true
 		elseif entry.kind == "breakthrough" then
@@ -149,8 +229,9 @@ local function unlock(state: State, unlocks: { Quests.Unlock })
 	end
 end
 
--- Counts items sold, by belt or by hand, towards the active quest. What is sold past its end is not carried into the
--- next one, so this completes at most one. An "upgrade" unlock is left to Upgrades.grant.
+-- Counts items sold, by belt or by hand, towards the active quest's goal. What is sold past its end is not carried into
+-- the next one, so this completes at most one. An "upgrade" unlock is left to Upgrades.grant, and a "recipe" one to the
+-- simulation's UnlockRecipe.
 function Progress.applySales(state: State, soldCounts: Types.Counts): { Event }
 	local events: { Event } = {}
 	local active = Progress.active(state)
@@ -191,11 +272,24 @@ function Progress.applySales(state: State, soldCounts: Types.Counts): { Event }
 		table.insert(events, { kind = "ForceVariant", variant = first.variant })
 	end
 
-	if layer.sold >= goal.count then
+	if layer.sold >= goal.count and active.part < active.parts then
+		layer.part = active.part + 1
+		layer.sold = 0
+		table.insert(events, {
+			kind = "GoalComplete",
+			layer = active.layer,
+			quest = active.number,
+			part = active.part,
+			parts = active.parts,
+			sparks = Content.tuning.sparks.goal,
+		})
+	elseif layer.sold >= goal.count then
 		local sparks = Content.tuning.sparks
+		local hadBeacon = state.beacon > 0
 		local isLast = active.number == #questsOf(active.layer)
 		layer.quest += 1
 		layer.sold = 0
+		layer.part = nil
 		unlock(state, active.unlocks)
 		table.insert(events, {
 			kind = "QuestComplete",
@@ -207,6 +301,15 @@ function Progress.applySales(state: State, soldCounts: Types.Counts): { Event }
 		if state.deepest ~= active.layer then
 			local cash = (Content.tuning.breakthroughCash :: { [number]: number })[state.deepest] or 0
 			table.insert(events, { kind = "Breakthrough", layer = state.deepest, cash = cash })
+		end
+		for _, entry in active.unlocks do
+			if entry.kind == "finale" then
+				table.insert(events, {
+					kind = "Finale",
+					sparks = if hadBeacon then 0 else sparks.finale,
+					beacon = state.beacon,
+				})
+			end
 		end
 	end
 	return events

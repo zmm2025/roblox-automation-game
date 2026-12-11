@@ -11,7 +11,15 @@ type Index<T> = { [string]: T }
 type Items = Index<Types.ItemDef>
 type Buildings = Index<Types.BuildingDef>
 
-local LANE_KINDS: { [string]: boolean } = { belt = true, splitter = true, sorter = true, bridge = true, lift = true }
+local LANE_KINDS: { [string]: boolean } = {
+	belt = true,
+	splitter = true,
+	sorter = true,
+	bridge = true,
+	lift = true,
+	tube_in = true,
+	tube_out = true,
+}
 
 -- A list that may be left out.
 local function each<T>(list: { T }?): { T }
@@ -51,8 +59,8 @@ local function checkVariants(variants: { Types.VariantDef }, report: Report)
 end
 
 local function checkTiers(def: Types.BuildingDef, report: Report)
-	if #def.tiers < 1 then
-		report(`{def.id}: it has no tiers`)
+	if #def.tiers < 1 or #def.tiers > 4 then
+		report(`{def.id}: it doesn't have 1 to 4 tiers`)
 	end
 	for tier, stats in def.tiers do
 		local speed = stats.speed or 0
@@ -64,17 +72,13 @@ local function checkTiers(def: Types.BuildingDef, report: Report)
 			report(`{def.id}: tier {tier} has no period`)
 		elseif def.kind == "machine" and not isWhole(speed, 1) then
 			report(`{def.id}: tier {tier} has no speed`)
+		elseif def.kind == "generator" and not isWhole(stats.boostPermille, 1) then
+			report(`{def.id}: tier {tier} adds no speed`)
 		end
 	end
 end
 
-local function checkBuilding(
-	def: Types.BuildingDef,
-	content: Types.Content,
-	items: Items,
-	buildings: Buildings,
-	report: Report
-)
+local function checkBuilding(def: Types.BuildingDef, content: Types.Content, buildings: Buildings, report: Report)
 	if not (isWhole(def.width, 1) and isWhole(def.depth, 1)) then
 		report(`{def.id}: the footprint isn't a whole number of cells`)
 	elseif LANE_KINDS[def.kind] and (def.width ~= 1 or def.depth ~= 1) then
@@ -85,15 +89,6 @@ local function checkBuilding(
 		report(`{def.id}: it is more than 7 cells wide`)
 	end
 	checkTiers(def, report)
-	if def.fuels then
-		for fuel, ticks in def.fuels do
-			if items[fuel] == nil then
-				report(`{def.id}: no item is called {fuel}`)
-			elseif not isWhole(ticks, 1) then
-				report(`{def.id}: {fuel} burns for no time`)
-			end
-		end
-	end
 	if def.passThrough ~= nil then
 		if type(def.passThrough) ~= "boolean" then
 			report(`{def.id}: passThrough isn't true or false`)
@@ -180,6 +175,16 @@ local function checkFloor(number: number, floor: Types.FloorDef, content: Types.
 		if items[node.item] == nil then
 			report(`floor {number}: no item is called {node.item}`)
 		end
+		if node.cycle then
+			if not table.find(node.cycle, node.item) then
+				report(`floor {number}: the cycle at {node.x}, {node.z} has no {node.item}`)
+			end
+			for _, id in node.cycle do
+				if items[id] == nil then
+					report(`floor {number}: no item is called {id}`)
+				end
+			end
+		end
 	end
 end
 
@@ -190,6 +195,9 @@ local function checkSources(content: Types.Content, report: Report)
 	for _, floor in content.floors do
 		for _, node in floor.nodes do
 			sources[node.item] = true
+			for _, id in each(node.cycle) do
+				sources[id] = true
+			end
 		end
 	end
 	for _, recipe in content.recipes do
@@ -213,6 +221,44 @@ local function checkSources(content: Types.Content, report: Report)
 	end
 end
 
+-- Fuel must be something that exists, and there must be something to burn it in.
+local function checkFuels(content: Types.Content, items: Items, report: Report)
+	for id, ticks in content.fuels do
+		if items[id] == nil then
+			report(`fuels: no item is called {id}`)
+		elseif not isWhole(ticks, 1) then
+			report(`fuels: {id} burns for no time`)
+		end
+	end
+	if not isWhole(content.powerBoostMaxPermille, 0) then
+		report("the most that power can add isn't a whole number")
+	end
+end
+
+-- Every level of an upgrade that starts locked must be put on sale by a quest, and each quest must add some.
+local function checkTracks(quests: { { Quests.Quest } }, report: Report)
+	local reached: { [string]: number } = {}
+	for layer, list in quests do
+		for number, quest in list do
+			for _, unlock in quest.unlocks do
+				if unlock.kind == "track" and Upgrades[unlock.id] then
+					if unlock.level <= (reached[unlock.id] or 1) then
+						report(`layer {layer} quest {number}: {unlock.id} is already on sale to level {unlock.level}`)
+					end
+					reached[unlock.id] = unlock.level
+				end
+			end
+		end
+	end
+	for id, levels in Upgrades do
+		for level, stats in levels do
+			if stats.locked and level > (reached[id] or 1) then
+				report(`{id}: no quest puts level {level} on sale`)
+			end
+		end
+	end
+end
+
 local function checkQuests(
 	quests: { { Quests.Quest } },
 	content: Types.Content,
@@ -226,22 +272,33 @@ local function checkQuests(
 			tags[tag] = true
 		end
 	end
+	local boosted: { [string]: boolean } = {}
+	for _, recipe in content.recipes do
+		if recipe.boosted then
+			boosted[recipe.id] = true
+		end
+	end
 	local unlocked: { [string]: boolean } = {}
 	for layer, list in quests do
 		for number, quest in list do
 			local function problem(message: string)
 				report(`layer {layer} quest {number}: {message}`)
 			end
-			local goal = quest.goal
-			if not isWhole(goal.count, 1) then
-				problem("it asks for nothing")
+			local goals = { quest.goal }
+			for _, goal in each(quest.more) do
+				table.insert(goals, goal)
 			end
-			if goal.kind == "sell" then
-				if items[goal.item] == nil then
-					problem(`no item is called {goal.item}`)
+			for _, goal in goals do
+				if not isWhole(goal.count, 1) then
+					problem("it asks for nothing")
 				end
-			elseif not tags[goal.tag] then
-				problem(`no item is tagged {goal.tag}`)
+				if goal.kind == "sell" then
+					if items[goal.item] == nil then
+						problem(`no item is called {goal.item}`)
+					end
+				elseif not tags[goal.tag] then
+					problem(`no item is tagged {goal.tag}`)
+				end
 			end
 			if #quest.unlocks == 0 then
 				problem("it unlocks nothing")
@@ -266,9 +323,20 @@ local function checkQuests(
 					local levels = Upgrades[unlock.id]
 					if levels == nil then
 						problem(`no upgrade is called {unlock.id}`)
-					elseif unlock.level and levels[unlock.level] == nil then
+					elseif levels[unlock.level] == nil then
 						problem(`{unlock.id} has no level {unlock.level}`)
 					end
+				elseif unlock.kind == "recipe" then
+					if not boosted[unlock.id] then
+						problem(`no boosted recipe is called {unlock.id}`)
+					end
+					unlocked[unlock.id] = true
+				elseif unlock.kind == "hyperVein" then
+					if unlock.rate <= 1 then
+						problem("it makes Hyper Veins no likelier")
+					end
+				elseif unlock.kind == "finale" and (layer ~= #quests or number ~= #list) then
+					problem("it isn't the last quest")
 				elseif unlock.kind == "breakthrough" and (number ~= #list or unlock.layer ~= layer + 1) then
 					problem(`it opens layer {unlock.layer}`)
 				end
@@ -280,6 +348,12 @@ local function checkQuests(
 			report(`{def.id}: no quest unlocks it`)
 		end
 	end
+	for id in boosted do
+		if not unlocked[id] then
+			report(`{id}: no quest unlocks it`)
+		end
+	end
+	checkTracks(quests, report)
 end
 
 -- Returns what is wrong, as readable messages. Empty when nothing is.
@@ -298,7 +372,7 @@ local function validate(content: Types.Content, quests: { { Quests.Quest } }?): 
 	checkVariants(content.variants, report)
 	local buildings: Buildings = byId(content.buildings, "building", report)
 	for _, def in content.buildings do
-		checkBuilding(def, content, items, buildings, report)
+		checkBuilding(def, content, buildings, report)
 	end
 	byId(content.recipes, "recipe", report)
 	for _, recipe in content.recipes do
@@ -311,6 +385,7 @@ local function validate(content: Types.Content, quests: { { Quests.Quest } }?): 
 		checkFloor(number, floor, content, items, report)
 	end
 	checkSources(content, report)
+	checkFuels(content, items, report)
 	if quests then
 		checkQuests(quests, content, items, buildings, report)
 	end

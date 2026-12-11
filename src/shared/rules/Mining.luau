@@ -18,6 +18,8 @@ export type State = {
 	hitAt: number?,
 	-- Hits on geode nodes, ever.
 	geodeHits: number,
+	-- Hits on mixed veins, ever.
+	mixedHits: number,
 }
 
 export type Hit =
@@ -51,7 +53,7 @@ local Mining = {}
 -- The pickaxe -----------------------------------------------------------------------------------------------------
 
 function Mining.new(seed: number): State
-	return { seed = seed, bag = {}, hitAt = nil, geodeHits = 0 }
+	return { seed = seed, bag = {}, hitAt = nil, geodeHits = 0, mixedHits = 0 }
 end
 
 function Mining.bagCount(state: State): number
@@ -80,9 +82,16 @@ local function rollGem(seed: number, hits: number): string
 	error("the weights don't add up")
 end
 
--- Hits a node that gives `item`. `now` is in seconds. A hit that finds the backpack full doesn't count towards a geode,
--- and one with room for only some of its ore takes that much.
-function Mining.hit(state: State, now: number, item: string, levels: Upgrades.Levels, isHyperVein: boolean?): Hit
+-- Hits a node that gives `item`, or on a mixed vein, what its `cycle` has next. `now` is in seconds. A hit that finds the
+-- backpack full doesn't count towards a geode or a cycle, and one with room for only some of its ore takes that much.
+function Mining.hit(
+	state: State,
+	now: number,
+	item: string,
+	levels: Upgrades.Levels,
+	isHyperVein: boolean?,
+	cycle: { string }?
+): Hit
 	local tools = Content.handTools
 	local hitAt = state.hitAt
 	if hitAt and now < hitAt + tools.pickaxe.cooldownSeconds - tools.pickaxe.toleranceSeconds then
@@ -109,9 +118,14 @@ function Mining.hit(state: State, now: number, item: string, levels: Upgrades.Le
 	if isHyperVein then
 		ore *= tools.hyperVein.oreMultiplier
 	end
+	local gives = item
+	if cycle then
+		gives = cycle[state.mixedHits % #cycle + 1]
+		state.mixedHits += 1
+	end
 	local count = math.min(ore, room)
-	state.bag[item] = (state.bag[item] or 0) + count
-	return { kind = "Ore", item = item, count = count }
+	state.bag[gives] = (state.bag[gives] or 0) + count
+	return { kind = "Ore", item = gives, count = count }
 end
 
 -- Empties the backpack. Returns what was in it as the simulation counts what it sells, for Progress.applySales and
@@ -140,8 +154,8 @@ function Mining.newVeins(seed: number, now: number): Veins
 end
 
 -- Starts a vein when one is due, and ends it when its time is up. Call it at least once a second. `floors` are the
--- floors it may be on.
-function Mining.stepVeins(veins: Veins, now: number, floors: { number }): VeinEvent?
+-- floors it may be on, and `rate` is how many times as often as usual they come.
+function Mining.stepVeins(veins: Veins, now: number, floors: { number }, rate: number?): VeinEvent?
 	local active = veins.active
 	if active then
 		if now < active.endsAt then
@@ -166,7 +180,7 @@ function Mining.stepVeins(veins: Veins, now: number, floors: { number }): VeinEv
 		return nil
 	end
 	veins.count += 1
-	veins.nextAt = now + wait(veins.seed, veins.count)
+	veins.nextAt = now + wait(veins.seed, veins.count) / (rate or 1)
 	local choice = choices[Hash.list({ veins.seed, NODE_ROLL, veins.count }) % #choices + 1]
 	local vein: Vein = {
 		floor = choice.floor,

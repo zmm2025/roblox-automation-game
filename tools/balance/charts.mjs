@@ -1,6 +1,7 @@
 // Draws reports and tables as SVGs.
 
-import { clock } from "./format.mjs";
+import { cash, clock } from "./format.mjs";
+import { layerOf } from "./pace.mjs";
 
 export const SURFACE = "#ffffff";
 export const INK = "#191919";
@@ -30,57 +31,73 @@ ${body.join("\n")}
 `;
 }
 
-/** Cash and income over a game, and what the player was doing. */
-export function chart(report) {
-	const width = 1280;
+/** Cash and income over a game, and what the player was doing. It can start part of the way in, at a layer. */
+export function chart(report, from = 1) {
 	const left = 120;
-	const right = 1250;
 	const body = [];
+	const first = Math.floor(layerOf(report, from).start / 60);
 	const minutes = Math.ceil(report.seconds / 60);
-	const toX = (seconds) => left + ((right - left) * seconds) / (minutes * 60);
+	const width = Math.max(1280, 150 + 10 * (minutes - first));
+	const right = width - 30;
+	const toX = (seconds) => left + ((right - left) * Math.max(0, seconds - first * 60)) / ((minutes - first) * 60);
 	const bottom = 742;
+	const shown = (list) => list.filter(({ time }) => time > first * 60);
 
 	body.push(text(24, 36, `${report.persona[0].toUpperCase()}${report.persona.slice(1)}`, { size: 22, fill: INK, weight: 600 }));
-	const end = report.finished ? `Layer 3 done at ${clock(report.seconds)}` : "Never finished";
+	const end = report.finished ? `Every quest done at ${clock(report.seconds)}` : "Never finished";
 	body.push(text(24, 58, `${report.about}. ${end}.`));
 
 	// Minutes.
-	const every = minutes > 40 ? 5 : 2;
-	for (let minute = 0; minute <= minutes; minute += every) {
+	const length = minutes - first;
+	const every = length > 120 ? 10 : length > 40 ? 5 : 2;
+	for (let minute = Math.ceil(first / every) * every; minute <= minutes; minute += every) {
 		const x = toX(minute * 60);
 		body.push(line(x, 120, x, bottom, GRID), text(x, bottom + 20, `${minute}:00`, { anchor: "middle", size: 12 }));
 	}
 
 	// Quests, with labels on the first row that has room.
-	const taken = report.breakthroughs.map(({ time }) => toX(time));
+	const marks = [
+		...shown(report.breakthroughs).map(({ layer, time }) => ({ name: `Layer ${layer}`, time, color: INK })),
+		...shown(report.recores).map(({ time }) => ({ name: "Recore", time, color: ORANGE })),
+	].sort((a, b) => a.time - b.time);
 	const rowEnds = [0, 0];
-	for (const { layer, quest, time } of report.quests) {
+	for (const { layer, quest, last, time } of shown(report.quests)) {
 		// The layer's own label says it.
-		if (report.breakthroughs.some((breakthrough) => breakthrough.time === time)) continue;
+		if (marks.some((mark) => mark.time === time)) continue;
 		const x = toX(time);
-		const crowded = taken.some((other) => Math.abs(other - x) < 40);
-		const row = crowded ? 1 : Math.max(0, rowEnds.findIndex((rowEnd) => x - 14 > rowEnd));
+		if (!last) {
+			body.push(line(x, 120, x, bottom, GRID, 1, 'stroke-dasharray="2 4"'));
+			continue;
+		}
+		const row = rowEnds.findIndex((rowEnd) => x - 14 > rowEnd);
+		body.push(line(x, 120 - Math.max(row, 0) * 16, x, bottom, GREY, 1, 'stroke-dasharray="2 4"'));
+		if (row < 0) continue;
 		rowEnds[row] = x + 14;
-		body.push(line(x, 120 - row * 16, x, bottom, GREY, 1, 'stroke-dasharray="2 4"'));
 		body.push(text(x, 114 - row * 16, `${layer}.${quest}`, { anchor: "middle", size: 11 }));
 	}
-	for (const { layer, time } of report.breakthroughs) {
+	// Layers go above the quests, or above the layer before if that is close.
+	let markEnd = 0;
+	let y = 84;
+	for (const { name, time, color } of marks) {
 		const x = toX(time);
-		const last = layer > report.layers.length;
-		const name = last ? "Layer 3 done" : `Layer ${layer}`;
-		body.push(line(x, 120, x, bottom, INK, 1.5));
-		body.push(text(x, last ? 82 : 114, name, { anchor: last ? "end" : "middle", size: 12, fill: INK, weight: 600 }));
+		const half = name.length * 3.4;
+		y = x - half > markEnd ? 84 : y === 84 ? 70 : 84;
+		markEnd = x + half;
+		body.push(line(x, y + 4, x, bottom, color, 1.5));
+		body.push(text(x, y, name, { anchor: "middle", size: 12, fill: color, weight: 600 }));
 	}
 
 	const panel = (top, height, title, key, color) => {
-		const values = report.samples.map((sample) => Math.max(1, sample[key]));
-		const decades = Math.ceil(Math.log10(Math.max(10, ...values)));
-		const toY = (value) => top + height - (height * Math.log10(value)) / decades;
-		for (let i = 0; i <= decades; i++) {
-			const label = i >= 6 ? `$${10 ** (i - 6)}M` : i >= 3 ? `$${10 ** (i - 3)}K` : `$${10 ** i}`;
+		const samples = shown(report.samples);
+		const values = samples.map((sample) => Math.max(1, sample[key]));
+		const least = Math.floor(Math.log10(Math.min(...values)));
+		const most = Math.max(least + 1, Math.ceil(Math.log10(Math.max(...values))));
+		const toY = (value) => top + height - (height * (Math.log10(value) - least)) / (most - least);
+		for (let i = least; i <= most; i++) {
+			const label = cash(10 ** i).replace(/\.0+(?=\D|$)/, "");
 			body.push(line(left, toY(10 ** i), right, toY(10 ** i), GRID), text(left - 8, toY(10 ** i) + 4, label, { anchor: "end", size: 12 }));
 		}
-		const points = report.samples.map((sample, i) => `${toX(sample.time).toFixed(1)},${toY(values[i]).toFixed(1)}`);
+		const points = samples.map((sample, i) => `${toX(sample.time).toFixed(1)},${toY(values[i]).toFixed(1)}`);
 		body.push(`<polyline points="${points.join(" ")}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round"/>`);
 		body.push(text(24, top - 16, title, { fill: INK, weight: 600 }));
 	};
@@ -99,6 +116,7 @@ export function chart(report) {
 		const y = 606 + i * 32;
 		body.push(text(left - 8, y + 16, name, { anchor: "end", fill: INK }));
 		for (const { start, finish } of spans) {
+			if (finish <= first * 60) continue;
 			const x = toX(start);
 			body.push(`<rect x="${x.toFixed(1)}" y="${y}" width="${Math.max(0.5, toX(finish) - x).toFixed(1)}" height="22" fill="${color}"/>`);
 		}

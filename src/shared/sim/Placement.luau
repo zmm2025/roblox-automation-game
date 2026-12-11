@@ -35,6 +35,8 @@ Placement.Reason = table.freeze({
 	UnknownFloor = "UnknownFloor",
 	FloorUnlocked = "FloorUnlocked",
 	UnknownVariant = "UnknownVariant",
+	UnknownRecipe = "UnknownRecipe",
+	RecipeUnlocked = "RecipeUnlocked",
 })
 
 local Reason = Placement.Reason

@@ -25,6 +25,7 @@ local Content = {
 	core = CORE,
 	nodeSize = 2,
 	powerBoostMaxPermille = Tuning.powerBoostMaxPermille,
+	fuels = Tuning.fuels,
 
 	-- For the rest of the game.
 	quests = Quests,

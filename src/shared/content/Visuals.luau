@@ -6,6 +6,8 @@ export type Building = {
 	-- Nothing to show for it yet: a box in this colour stands in.
 	model: string?,
 	box: string?,
+	-- It borrows another's model, or a box, until it has its own.
+	placeholder: boolean?,
 	-- Multiplies the model's own colours.
 	tint: string?,
 	-- How fast its moving part turns, in radians per second.
@@ -20,6 +22,8 @@ export type Building = {
 
 export type Item = {
 	model: string,
+	-- It borrows another's model until it has its own.
+	placeholder: boolean?,
 	-- The colour of its sparks.
 	color: string,
 	-- For a model that comes in many colours.
@@ -69,20 +73,24 @@ local Visuals = {
 		assembler = { model = "crafter", spin = 2.6 },
 		cash_portal = { model = "cash_portal", spin = 1.4 },
 		lift = { model = "lift_base", segment = "lift_segment", top = "lift_top" },
-		-- These two have no models of their own yet.
-		sorter = { model = "splitter", tint = "#ffa6f4" },
-		generator = { box = "#ff5a3c" },
+		sorter = { model = "splitter", tint = "#ffa6f4", placeholder = true },
+		generator = { box = "#ff5a3c", placeholder = true },
+		tube_in = { model = "bridge", tint = "#7ee8ff", placeholder = true },
+		tube_out = { model = "bridge", tint = "#ffd27e", placeholder = true },
 	} :: { [string]: Building },
 
 	core = "core_intake",
 	liftPad = "player_pad",
 
-	-- By the ore that comes out.
+	-- By the ore that comes out. Layers 4 to 6 borrow from the layers above until they have their own.
 	nodes = {
 		sunstone_ore = "node_sunstone",
 		sporeglass_ore = "node_glowspore",
 		geode = "node_geode",
 		prism_ore = "node_prism",
+		ember_ore = "node_sunstone",
+		voltite_ore = "node_prism",
+		stardust = "node_prism",
 	} :: { [string]: string },
 
 	items = {
@@ -95,6 +103,17 @@ local Visuals = {
 		prism_lens = { model = "item_prism_lens", color = "#4de8ff" },
 		sun_prism = { model = "item_solar_crown", color = "#ffd23d" },
 		glow_lantern = { model = "item_prism_lantern", color = "#4de8ff" },
+		ember_ore = { model = "item_sunstone_ore", tint = "#ff7a4d", color = "#ff5a1f", placeholder = true },
+		ember_ingot = { model = "item_sunstone_bar", tint = "#ff6a4d", color = "#ff4a1f", placeholder = true },
+		magma_cell = { model = "item_gem_round", tint = "#ff8a1f", color = "#ff8a1f", placeholder = true },
+		heat_engine = { model = "item_solar_crown", tint = "#ff7a5c", color = "#ff5a3c", placeholder = true },
+		voltite_ore = { model = "item_prism_ore", tint = "#fff04d", color = "#ffe14d", placeholder = true },
+		bolt_crystal = { model = "item_gem_emerald", tint = "#6a7dff", color = "#8f9dff", placeholder = true },
+		volt_coil = { model = "item_prism_lens", tint = "#fff04d", color = "#ffe14d", placeholder = true },
+		storm_battery = { model = "item_prism_lantern", tint = "#b08aff", color = "#b08aff", placeholder = true },
+		stardust = { model = "item_prism_ore", tint = "#e9a6ff", color = "#e9a6ff", placeholder = true },
+		starsteel = { model = "item_sunstone_bar", tint = "#b8fff0", color = "#8dffe6", placeholder = true },
+		pocket_star = { model = "item_solar_crown", tint = "#ff8af4", color = "#ff6ef0", placeholder = true },
 		gem_common = { model = "item_gem_round", tint = "#e9f1ff", color = "#e9f1ff" },
 		gem_uncommon = { model = "item_gem_emerald", tint = "#3ddc84", color = "#3ddc84" },
 		gem_rare = { model = "item_gem_round", tint = "#3d8bff", color = "#3d8bff" },

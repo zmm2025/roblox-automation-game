@@ -13,14 +13,17 @@ type Lane = Model.Lane
 type Station = Model.Station
 type Node = Model.Node
 type Plot = Model.Plot
+type Channel = Model.Channel
 
 local VARIANT, SIDE = Catalog.VARIANT, Catalog.SIDE
 local ANY_VARIANT = Catalog.ANY_VARIANT
 local SPACING = Grid.SPACING
 local LANE, SPLITTER = Model.LANE, Model.SPLITTER
 local DRILL, MACHINE, GENERATOR, SELLER = Model.DRILL, Model.MACHINE, Model.GENERATOR, Model.SELLER
-local OUTPUT_CAPACITY = Model.OUTPUT_CAPACITY
+local CHANNEL = Model.CHANNEL
+local OUTPUT_CAPACITY = Catalog.OUTPUT_CAPACITY
 local GENERATOR_CAPACITY = Model.GENERATOR_CAPACITY
+local STALE_TICKS = Model.STALE_TICKS
 
 -- The most that the plot's speed, power and boosts can come to together.
 local MAX_SPEED = 8000
@@ -37,7 +40,7 @@ local Step = {}
 local function inputCapacity(machine: Station, item: number): number
 	local capacity = 0
 	local inCount = machine.inCount
-	for _, recipe in machine.building.def.recipes do
+	for _, recipe in machine.recipes do
 		local need = recipe.need[item]
 		if need then
 			local matched = 0
@@ -59,7 +62,8 @@ local function canUse(station: Station, kind: number): boolean
 	local op = station.op
 	local item = kind % VARIANT
 	if op == MACHINE then
-		return (station.inCount[item] or 0) < inputCapacity(station, item)
+		-- One clearing out what it holds takes nothing more until it has.
+		return station.stale < STALE_TICKS and (station.inCount[item] or 0) < inputCapacity(station, item)
 	elseif op == GENERATOR then
 		return station.inN < GENERATOR_CAPACITY and station.building.def.fuels[item] ~= nil
 	end
@@ -72,7 +76,23 @@ local function canPass(station: Station): boolean
 		return false
 	end
 	local recipe = station.recipe
-	return station.outN + (if recipe then recipe.outputCount else 0) < OUTPUT_CAPACITY
+	if recipe then
+		return station.outN + recipe.outputCount < recipe.room
+	end
+	return station.outN < OUTPUT_CAPACITY
+end
+
+-- Whether a machine has stopped with inputs that only rule out an item it could otherwise use.
+local function isStuck(machine: Station, item: number): boolean
+	if machine.recipe or machine.inN == 0 or inputCapacity(machine, item) > 0 then
+		return false
+	end
+	for _, recipe in machine.recipes do
+		if recipe.need[item] then
+			return true
+		end
+	end
+	return false
 end
 
 -- Takes out the `count` items of a kind that have waited longest. Returns their highest variant.
@@ -267,7 +287,11 @@ local function deliver(
 	station.last = port
 	if use then
 		Model.addInput(station, kind)
+		station.stale = 0
 	else
+		if op == MACHINE and station.stale == 0 and isStuck(station, kind % VARIANT) then
+			station.stale = 1
+		end
 		Model.addOutput(station, kind, uid)
 		countPassed(plot, station, kind)
 	end
@@ -393,7 +417,13 @@ local function stepDrill(plot: Plot, drill: Station, speed: number)
 	local work = drill.work + workDone(drill, speed, plot.tick)
 	if work >= goal and drill.outN == 0 then
 		work -= goal
-		local kind = drill.item + drill.nextVariant * VARIANT
+		local item = drill.item
+		local cycle = drill.cycle
+		if cycle then
+			item = cycle[drill.step]
+			drill.step = drill.step % #cycle + 1
+		end
+		local kind = item + drill.nextVariant * VARIANT
 		drill.nextVariant = 1
 		Model.addOutput(drill, kind, 0)
 		countProduced(plot, kind)
@@ -406,7 +436,7 @@ local function stepDrill(plot: Plot, drill: Station, speed: number)
 end
 
 local function canStart(machine: Station, recipe: Catalog.Recipe): boolean
-	if machine.outN + recipe.outputCount > math.max(OUTPUT_CAPACITY, recipe.outputCount) then
+	if machine.outN + recipe.outputCount > recipe.room then
 		return false
 	end
 	for _, input in recipe.inputs do
@@ -422,17 +452,18 @@ local function start(machine: Station): Catalog.Recipe?
 	if machine.inN == 0 then
 		return nil
 	end
-	local chosen = machine.lastRecipe
-	if chosen == nil or not canStart(machine, chosen) then
-		chosen = nil
-		for _, recipe in machine.building.def.recipes do
-			if canStart(machine, recipe) then
-				chosen = recipe
-				break
-			end
+	-- The first that it can, though the one it ran last goes before others that are boosted or not like it.
+	local chosen: Catalog.Recipe? = nil
+	local last = machine.lastRecipe
+	for _, recipe in machine.recipes do
+		if chosen and (recipe ~= last or chosen.boosted ~= recipe.boosted) then
+			continue
+		elseif canStart(machine, recipe) then
+			chosen = recipe
 		end
 	end
 	if chosen then
+		machine.stale = 0
 		local variant = 1
 		for _, input in chosen.inputs do
 			variant = math.max(variant, takeInputs(machine, input.item, input.count))
@@ -467,11 +498,36 @@ local function finish(plot: Plot, machine: Station, recipe: Catalog.Recipe)
 	end
 end
 
+-- Sends an item that a machine can't use after all out with what it makes.
+local function giveBack(plot: Plot, machine: Station)
+	local kind = machine.inputs[1]
+	takeInputs(machine, kind % VARIANT, 1)
+	Model.addOutput(machine, kind, 0)
+	countPassed(plot, machine, kind)
+end
+
+-- Runs while a machine can't start a craft.
+local function idle(plot: Plot, machine: Station)
+	if machine.stale == 0 then
+		return
+	elseif machine.inN == 0 then
+		machine.stale = 0
+	elseif machine.stale < STALE_TICKS then
+		machine.stale += 1
+	elseif machine.outN < OUTPUT_CAPACITY then
+		giveBack(plot, machine)
+		if machine.inN == 0 then
+			machine.stale = 0
+		end
+	end
+end
+
 local function stepMachine(plot: Plot, machine: Station, speed: number)
 	machine.wrong = false
 	local pushed = machine.outN > 0 and pushOut(plot, machine)
 	local recipe = machine.recipe or start(machine)
 	if recipe == nil then
+		idle(plot, machine)
 		return
 	end
 	local work = machine.work + workDone(machine, speed, plot.tick)
@@ -491,7 +547,7 @@ end
 
 -- Burns a tick of fuel. Returns the plot's speed for this tick.
 local function stepPower(plot: Plot): number
-	local supply = 0
+	local power = 0
 	for _, generator in plot.generators do
 		generator.wrong = false
 		if generator.burnLeft == 0 and generator.inN > 0 then
@@ -502,15 +558,47 @@ local function stepPower(plot: Plot): number
 		end
 		if generator.burnLeft > 0 then
 			generator.burnLeft -= 1
-			supply += generator.building.def.power
+			power += generator.boost
 		end
 	end
-	if supply == 0 then
-		return plot.speed
+	power = math.min(power, plot.catalog.content.powerBoostMaxPermille)
+	plot.power = power
+	return plot.speed * (1000 + power) // 1000
+end
+
+-- The place in a channel's tubes of the one whose turn it is.
+local function nextTube(lanes: { Lane }, last: number): number
+	for i, lane in lanes do
+		if Model.laneKey(lane) > last then
+			return i
+		end
 	end
-	local met = math.min(1000, supply * 1000 // math.max(plot.demand, 1))
-	local boost = met * plot.catalog.content.powerBoostMaxPermille // 1000
-	return plot.speed * (1000 + boost) // 1000
+	return 1
+end
+
+-- Moves the items that have reached the end of their tubes to the channel's catchers. Both take turns.
+local function stepChannel(plot: Plot, channel: Channel)
+	local launchers, catchers = channel.launchers, channel.catchers
+	local from = nextTube(launchers, channel.lastLauncher)
+	local to = nextTube(catchers, channel.lastCatcher)
+	local left = #catchers
+	for i = 0, #launchers - 1 do
+		local launcher = launchers[(from + i - 1) % #launchers + 1]
+		local over = if launcher.n > 0 then launcher.pos[1] + launcher.speed - launcher.length else 0
+		while over > 0 and left > 0 do
+			local catcher = catchers[(to - 1) % #catchers + 1]
+			to += 1
+			left -= 1
+			-- As if from a belt behind it.
+			local port = (catcher.dir + 2) % 4 + 1
+			if deliver(plot, catcher, port, 0, launcher.dat[1] % SIDE, launcher.uid[1], over) then
+				removeLead(launcher)
+				channel.lastLauncher = Model.laneKey(launcher)
+				channel.lastCatcher = Model.laneKey(catcher)
+				over = 0
+			end
+		end
+	end
 end
 
 -- Runs one tick. The plot's commands must be applied and its links up to date.
@@ -530,6 +618,8 @@ function Step.run(plot: Plot)
 			if lane.n > 0 then
 				stepSplitter(plot, lane)
 			end
+		elseif op == CHANNEL then
+			stepChannel(plot, node :: any)
 		elseif op == DRILL then
 			stepDrill(plot, node :: any, speed)
 		elseif op == MACHINE then

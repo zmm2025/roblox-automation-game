@@ -4,6 +4,7 @@ local Types = require("../sim/Types")
 
 local LANE_TIERS: { Types.TierDef } = { { speed = 24 }, { speed = 48 }, { speed = 96 } }
 local DRILL_TIERS: { Types.TierDef } = { { period = 20 }, { period = 10 }, { period = 5 } }
+local GENERATOR_TIERS: { Types.TierDef } = { { boostPermille = 50 }, { boostPermille = 100 }, { boostPermille = 150 } }
 local MACHINE_TIERS: { Types.TierDef } = { { speed = 1 }, { speed = 2 }, { speed = 4 } }
 
 -- Quests.luau says what unlocks each one. A cost of 0 is free. Machines and generators pass through what they can't use,
@@ -16,7 +17,7 @@ local Buildings: { Types.BuildingDef } = {
 		width = 2,
 		depth = 2,
 		tiers = DRILL_TIERS,
-		costByLayer = { 10, 3_400, 20_000 },
+		costByLayer = { 10, 3_400, 20_000, 120_000, 1_000_000, 6_000_000 },
 	},
 	{
 		id = "forge",
@@ -24,7 +25,7 @@ local Buildings: { Types.BuildingDef } = {
 		width = 2,
 		depth = 2,
 		tiers = MACHINE_TIERS,
-		costByLayer = { 80, 1_700, 9_000 },
+		costByLayer = { 80, 1_700, 9_000, 50_000, 400_000, 2_400_000 },
 	},
 	{ id = "bridge", kind = "bridge", width = 1, depth = 1, tiers = LANE_TIERS, tiersWith = "belt", cost = 0 },
 	{ id = "splitter", kind = "splitter", width = 1, depth = 1, tiers = LANE_TIERS, tiersWith = "belt", cost = 0 },
@@ -47,17 +48,25 @@ local Buildings: { Types.BuildingDef } = {
 		cost = 65_000,
 	},
 
-	-- Layers 4 and 5. Nothing unlocks these yet.
-	{ id = "generator", kind = "generator", width = 2, depth = 2, tiers = { {} }, outline = true },
+	{ id = "generator", kind = "generator", width = 2, depth = 2, tiers = GENERATOR_TIERS, cost = 60_000 },
+	{ id = "sorter", kind = "sorter", width = 1, depth = 1, tiers = LANE_TIERS, tiersWith = "belt", cost = 0 },
 	{
-		id = "sorter",
-		kind = "sorter",
+		id = "tube_in",
+		kind = "tube_in",
 		width = 1,
 		depth = 1,
 		tiers = LANE_TIERS,
 		tiersWith = "belt",
-		cost = 0,
-		outline = true,
+		cost = 2_000_000,
+	},
+	{
+		id = "tube_out",
+		kind = "tube_out",
+		width = 1,
+		depth = 1,
+		tiers = LANE_TIERS,
+		tiersWith = "belt",
+		cost = 2_000_000,
 	},
 }
 

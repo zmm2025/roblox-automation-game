@@ -32,6 +32,20 @@ local function write(plot: Plot, forHash: boolean, put: (value: number, bytes: n
 	put(plot.floors, 1)
 	put(plot.speed, 4)
 	put(plot.nextId, 4)
+	local unlocked = 0
+	for _ in plot.unlocked do
+		unlocked += 1
+	end
+	put(unlocked, 1)
+	for index = 1, #plot.catalog.recipes do
+		if plot.unlocked[index] then
+			put(index, 1)
+		end
+	end
+	for _, channel in plot.channels do
+		put(channel.lastLauncher, 2)
+		put(channel.lastCatcher, 2)
+	end
 	put(#plot.list, 2)
 	for _, building in plot.list do
 		local def = building.def
@@ -74,7 +88,9 @@ local function write(plot: Plot, forHash: boolean, put: (value: number, bytes: n
 			for i = 1, station.outN do
 				put(station.out[i], 2)
 			end
-			if station.op ~= Model.DRILL then
+			if station.op == Model.DRILL then
+				put(station.step, 1)
+			else
 				put(station.last, 1)
 				put(station.inN, 1)
 				for i = 1, station.inN do
@@ -84,6 +100,7 @@ local function write(plot: Plot, forHash: boolean, put: (value: number, bytes: n
 				put(if station.lastRecipe then station.lastRecipe.index else 0, 1)
 				put(station.variant, 1)
 				put(station.crafts, 4)
+				put(station.stale, 1)
 				put(station.burnLeft, 4)
 				put(station.burnTotal, 4)
 			end
@@ -147,6 +164,13 @@ function State.load(catalog: Catalog.Catalog, data: buffer): Plot
 	Model.openFloors(plot, take(1))
 	plot.speed = take(4)
 	plot.nextId = take(4)
+	for _ = 1, take(1) do
+		Model.unlockRecipe(plot, catalog.recipes[take(1)])
+	end
+	for _, channel in plot.channels do
+		channel.lastLauncher = take(2)
+		channel.lastCatcher = take(2)
+	end
 
 	for _ = 1, take(2) do
 		local def = catalog.buildings[take(1)]
@@ -181,7 +205,9 @@ function State.load(catalog: Catalog.Catalog, data: buffer): Plot
 			for _ = 1, take(1) do
 				Model.addOutput(station, take(2), 0)
 			end
-			if station.op ~= Model.DRILL then
+			if station.op == Model.DRILL then
+				station.step = take(1)
+			else
 				station.last = take(1)
 				for _ = 1, take(1) do
 					Model.addInput(station, take(2))
@@ -190,6 +216,7 @@ function State.load(catalog: Catalog.Catalog, data: buffer): Plot
 				station.lastRecipe = catalog.recipes[take(1)]
 				station.variant = take(1)
 				station.crafts = take(4)
+				station.stale = take(1)
 				station.burnLeft = take(4)
 				station.burnTotal = take(4)
 			end

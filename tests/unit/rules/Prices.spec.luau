@@ -35,7 +35,7 @@ describe("place", function()
 	end)
 
 	it("costs nothing for logistics", function()
-		for _, id in { "belt", "bridge", "splitter" } do
+		for _, id in { "belt", "bridge", "splitter", "sorter" } do
 			expect(Prices.place(id, 2, 500)).toBe(0)
 			expect(Prices.upgrade(id, 2, 2)).toBe(0)
 		end
@@ -43,11 +43,8 @@ describe("place", function()
 
 	it("refuses what isn't for sale", function()
 		expect(function()
-			Prices.place("generator", 1, 0)
-		end).toThrow("isn't for sale")
-		expect(function()
-			Prices.place("drill", 4, 0)
-		end).toThrow("no price on layer 4")
+			Prices.place("drill", 7, 0)
+		end).toThrow("no price on layer 7")
 		expect(function()
 			Prices.place("nonsense", 1, 0)
 		end).toThrow("no building")
@@ -62,6 +59,13 @@ describe("upgrade", function()
 		expect(Prices.upgrade("forge", 2, 3)).toBe(20_400)
 		expect(Prices.upgrades("forge", 2, 3)).toBe(25_500)
 		expect(Prices.upgrades("forge", 2, 1)).toBe(0)
+	end)
+
+	it("costs nothing for a lane, as Belt Speed pays for it", function()
+		for _, id in { "belt", "lift", "tube_in", "tube_out" } do
+			expect(Prices.upgrades(id, 2, 3)).toBe(0)
+			expect(Prices.refund(id, 2, 1, 3)).toBe(Prices.place(id, 2, 0))
+		end
 	end)
 
 	it("refuses a tier there isn't", function()

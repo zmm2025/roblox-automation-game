@@ -89,6 +89,17 @@ end
 
 -- Saving ----------------------------------------------------------------------------------------------------------
 
+-- Whether machines on a plot may use a recipe.
+function World.hasRecipe(self: World, plotId: PlotId, recipeId: string): boolean
+	local recipe = self.catalog.recipeById[recipeId]
+	return recipe ~= nil and (not recipe.boosted or plotOf(self, plotId).unlocked[recipe.index] == true)
+end
+
+-- What generators added to a plot's speed on the last tick, and the most they could, in permille.
+function World.power(self: World, plotId: PlotId): (number, number)
+	return plotOf(self, plotId).power, self.catalog.content.powerBoostMaxPermille
+end
+
 function World.hash(self: World, plotId: PlotId): number
 	return State.hash(plotOf(self, plotId))
 end
@@ -101,6 +112,7 @@ function World.restore(self: World, plotId: PlotId, snapshot: buffer)
 	self.plots[plotId] = State.load(self.catalog, snapshot)
 end
 
+-- A plot's buildings, in the order they were placed.
 function World.layout(self: World, plotId: PlotId): { Types.LayoutBuilding }
 	local plot = plotOf(self, plotId)
 	if plot.dirty then
@@ -108,7 +120,11 @@ function World.layout(self: World, plotId: PlotId): { Types.LayoutBuilding }
 	end
 	local items = self.catalog.content.items
 	local layout: { Types.LayoutBuilding } = {}
-	for _, building in plot.list do
+	local list = table.clone(plot.list)
+	table.sort(list, function(a, b)
+		return a.id < b.id
+	end)
+	for _, building in list do
 		local config = building.config
 		local entry: Types.LayoutBuilding = {
 			typeId = building.typeId,
@@ -224,7 +240,7 @@ function World.view(self: World, plotId: PlotId, id: number): (Types.Status, num
 	elseif recipe then
 		status = "Working"
 		progress = station.work * 1000 // recipe.goal
-	elseif station.outN >= Model.OUTPUT_CAPACITY then
+	elseif station.outN >= Catalog.OUTPUT_CAPACITY then
 		-- Less than that can be an item on its way through.
 		status = "BlockedOutput"
 	elseif station.wrong then

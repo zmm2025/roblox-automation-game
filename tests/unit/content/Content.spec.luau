@@ -2,6 +2,7 @@
 
 local Content = require("../../../src/shared/content/Content")
 local Sim = require("../../../src/shared/sim/Sim")
+local Types = require("../../../src/shared/sim/Types")
 local harness = require("../../harness")
 local simkit = require("../../simkit")
 
@@ -28,7 +29,7 @@ describe("the game's content", function()
 		world:addPlot(1, 1)
 		world:apply(1, { kind = "UnlockFloor", floor = #Content.floors })
 		world:step()
-		expect(world:floors(1)).toBe(3)
+		expect(world:floors(1)).toBe(6)
 	end)
 
 	it("lets a drill be placed on every node", function()
@@ -38,7 +39,7 @@ describe("the game's content", function()
 				table.insert(layout, simkit.put("drill", node.x, node.z, 0, { floor = floor }))
 			end
 		end
-		expect(#simkit.world(Content, layout):layout(1)).toBe(31)
+		expect(#simkit.world(Content, layout):layout(1)).toBe(67)
 	end)
 
 	it("gives the Cracker's gems weights out of 10,000", function()
@@ -177,8 +178,69 @@ describe("validate", function()
 		content.quests[1][7].unlocks[1].layer = 3
 	end)
 
+	finds("floor 5: no item is called bolt", function(content)
+		content.floors[5].nodes[1].cycle = { "voltite_ore", "bolt" }
+	end)
+	finds("floor 4: the cycle at 5, 6 has no ember_ore", function(content)
+		content.floors[4].nodes[1] = { x = 5, z = 6, item = "ember_ore", cycle = { "prism_ore" } }
+	end)
+	finds("fuels: no item is called magma", function(content)
+		content.fuels.magma = 10
+	end)
+	finds("fuels: bolt_crystal burns for no time", function(content)
+		content.fuels.bolt_crystal = 0
+	end)
+	finds("generator: tier 2 adds no speed", function(content)
+		for _, def in content.buildings do
+			if def.id == "generator" then
+				def.tiers[2].boostPermille = nil
+			end
+		end
+	end)
+	finds("layer 4 quest 1: no boosted recipe is called forge_glowglass", function(content)
+		table.insert(content.quests[4][1].unlocks, { kind = "recipe", id = "forge_glowglass" })
+	end)
+	finds("extra: no quest unlocks it", function(content)
+		local recipe = copy(content.recipes[1])
+		recipe.id, recipe.boosted = "extra", true
+		table.insert(content.recipes, recipe)
+	end)
+	finds("layer 4 quest 1: no item is tagged stone", function(content)
+		content.quests[4][1].more = { { kind = "sellTag", tag = "stone", count = 5 } }
+	end)
+	finds("layer 4 quest 1: it asks for nothing", function(content)
+		content.quests[4][1].more = { { kind = "sell", item = "ember_ore", count = 0 } }
+	end)
+	finds("layer 5 quest 1: it isn't the last quest", function(content)
+		table.insert(content.quests[5][1].unlocks, { kind = "finale" })
+	end)
+	finds("layer 6 quest 1: it makes Hyper Veins no likelier", function(content)
+		table.insert(content.quests[6][1].unlocks, { kind = "hyperVein", rate = 1 })
+	end)
+	finds("layer 6 quest 1: core_boost is already on sale to level 2", function(content)
+		table.insert(content.quests[6][1].unlocks, { kind = "track", id = "core_boost", level = 2 })
+	end)
+
+	it("wants every level of an upgrade put on sale", function()
+		local content = copy(Content)
+		for _, list in content.quests do
+			for _, quest in list do
+				for index = #quest.unlocks, 1, -1 do
+					if quest.unlocks[index].id == "core_boost" then
+						table.remove(quest.unlocks, index)
+					end
+				end
+			end
+		end
+		local problems = Content.validate(content, content.quests)
+		expect(table.find(problems, "core_boost: no quest puts level 46 on sale") ~= nil).toBe(true)
+	end)
+
 	it("accepts content without quests", function()
-		local content = simkit.content({ { x = 4, z = 4, item = "ore" }, { x = 8, z = 4, item = "coal" } })
-		expect(Content.validate(content)).toEqual({ "geode: nothing makes it" })
+		local nodes: { Types.NodeDef } = {
+			{ x = 4, z = 4, item = "ore", cycle = { "ore", "bolt" } },
+			{ x = 8, z = 4, item = "coal" },
+		}
+		expect(Content.validate(simkit.content(nodes))).toEqual({ "geode: nothing makes it" })
 	end)
 end)

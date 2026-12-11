@@ -82,26 +82,28 @@ Targets with unaided new players: 90% reach first sale by 0:30, 80% own an autom
 
 Unlock cadence, for a player who mines by hand while saving up. `node scripts/balance.mjs check` plays the game to measure these, and CI fails if one is missed:
 
-| | Layer 1 | Layer 2 | Layer 3 |
-| --- | --- | --- | --- |
-| Time to finish | 3-5 min | 8-12 min | 15-22 min |
-| Middle gap between purchases | up to 20 s | up to 30 s | up to 45 s |
-| 90th percentile gap | up to 60 s | up to 90 s | up to 120 s |
-| Middle time a Core Quest takes | up to 60 s | up to 100 s | up to 150 s |
-| Share of Cash mined by hand | 25-60% | 15-40% | 10-30% |
+| | Layer 1 | Layer 2 | Layer 3 | Layer 4 | Layer 5 | Layer 6 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Time to finish | 3-5 min | 8-12 min | 15-22 min | 25-35 min | 35-45 min | 45-60 min |
+| Middle gap between purchases | up to 20 s | up to 30 s | up to 45 s | up to 45 s | up to 45 s | up to 45 s |
+| 90th percentile gap | up to 60 s | up to 90 s | up to 120 s | up to 120 s | up to 120 s | up to 120 s |
+| Middle time a Core Quest goal takes | up to 60 s | up to 100 s | up to 150 s | up to 150 s | up to 150 s | up to 150 s |
+| Share of Cash mined by hand | 25-60% | 15-40% | 10-30% | 10-40% | 10-40% | 10-40% |
 
-There are also at least 10 purchases in the first 5 minutes, never more than 150 s between two (240 s for a player who only builds), and never more than 20 s with nothing left to buy. The first Drill of layers 2 and 3 goes down within 20 s of arriving. A player who never mines takes at most 1.6x as long. Layer 2 opens at ~4:15, layer 3 at ~13:30, layer 4 at ~30 min, and the first rebirth becomes available at ~60-75 min. Provisional active-player targets for the later balance pass: layer 4 in 25-35 min, Recore 1 back to layer 4 in 20 min or less, layer 5 in 35-45 min, and layer 6 in 45-60 min (same purchase-gap and quest-cadence targets as layer 3).
+There are also at least 10 purchases in the first 5 minutes, never more than 150 s between two (240 s for a player who only builds), never more than 20 s with nothing left to buy, and no goal takes over 4 minutes. The first Drill of each layer goes down within 20 s of arriving. A player who never mines takes at most 1.6x as long. The first Recore pays about 15 Core Shards, and layer 4 is reached again within 20 minutes of it.
+
+The simulated player reaches layer 2 at ~4:15, layer 3 at ~13:30, and layer 4 at ~29 min. The first Recore comes at ~58 min, layer 5 opens at ~88 min, layer 6 at ~127 min, and the finale is at just under 3 hours. It can't do Rush Quests or events, or spend Sparks, and a real player is slower to decide what to build.
 
 ## 6. Economy
 
 - **Currencies:** Cash (`cash`, starting at 0; buys everything in the factory), Sparks (`sparks`, earned only by play through Codex claims, quests, and server events; spent on Offline Vault upgrades and future convenience and cosmetics), and Core Shards (`shards`, earned from Recore).
 - **Item values:** each layer has a headline product worth about 4x the previous layer's. Processing always at least doubles the value of what goes in. Raw ore always sells, so no layout earns zero.
 - **Costs:** Drills scale x1.15 per drill owned of that layer; machines cost the same however many are owned, and Forges cost more on deeper layers; logistics are free. Each Mk doubles the speed (except Generators, whose tiers raise their power boost instead): Mk 2 costs 3x the base price, so upgrading what is there is soon the best buy, and Mk 3 costs 12x.
-- **Power:** from layer 4, each fuelled Generator (`generator`) adds a fixed speed boost to every Drill and machine on the plot (provisional: Mk 1 +5%, Mk 2 +10%, Mk 3 +15%), summed up to a +50% cap. Building more of the factory never lowers the boost, and power never slows anything.
+- **Power:** from layer 4, each fuelled Generator (`generator`) adds a fixed speed boost to every Drill and machine on the plot (Mk 1 +5%, Mk 2 +10%, Mk 3 +15%), summed up to a +50% cap. Building more of the factory never lowers the boost, and power never slows anything.
 - **Throughput:** Mk 1 (formerly Mk1) Drill runs at 30/min; Mk 1 Belt carries 120/min (four drills fill a belt); machines match one drill at Mk 1. Belt, Splitter, Sorter, Bridge, Item Lift, and Cargo Tubes (`tube_in`, `tube_out`) all share the belt tiers and speeds (Mk 1 24, Mk 2 48, Mk 3 96 units per tick) and change together, with the Belt Speed upgrade. Ratios are only ever 1:1, 2:1, or 4:1.
 - **Core Boost:** +10% on everything sold for each level, multiplying with Core Shards. The first few levels pay for themselves within a minute or so and the last take several minutes, so there is always something worth saving for.
 - **Breakthrough Cash:** each breakthrough pays enough for two Drills and a Forge on the new layer, so nobody arrives unable to build.
-- **Core Quests:** paid in items sold, not cash, so money alone never skips a layer. Quest size is about 0.5-2.5 minutes of the target output for that stage.
+- **Core Quests:** paid in items sold, not cash, so money alone never skips a layer. Quest size is about 0.5-2.5 minutes of the target output for that stage. From layer 4, most quests have several goals of that size, done one after another.
 - **Rare variants:** rolled on a **time basis per plot**, not per item, so big factories do not make them worthless. At base luck: Shiny every ~90 s (x10 value), Golden every ~10 min (x50), Prismatic every ~100 min (x500), Voidheart every ~17 h (x5,000). The chosen drill's next item carries the variant (whatever it produces next, including Bolt Crystals on mixed veins), and it survives every machine (highest input wins). Luck multiplies the rates and comes from the Codex (+1% variant luck per 10 Codex entries claimed, unlocked at layer 2 quest 5), friends, and events, never from purchases.
 - **Gems from Geodes:** separate items with their own rarity ladder (Common to Secret) that can be sold or used in late recipes.
 - **Offline earnings:** when a player leaves, the server measures the factory's steady rate and banks `rate x 50% x min(time away, 8 h)`. The return screen opens the Offline Vault and counts it up. Offline Vault upgrades (bought with Sparks) raise it to 60% / 10 h and 75% / 12 h, with levels 4 and 5 unlocked on layers 5 and 6. No variants and no quest progress happen offline.
@@ -117,9 +119,9 @@ The final quest of a layer starts the **breakthrough**: rumble, the floor doors 
 
 - **Unlock:** available after completing layer 4. Layers 5-6 require Recore 1 (the rock is too hard for the first Core Drill); later content adds two layers per Recore.
 - **Resets:** Cash, all placed buildings on every floor (clearing building ownership counts), floors below layer 1 (re-locked), Core Quest progress, and Cash-bought upgrade tracks (Pickaxe Power, Bigger Bag, Belt Speed, and Core Boost).
-- **Keeps:** every floor's layout as a **blueprint** (one tap rebuilds a whole floor for its Cash price once you can afford it), building and Mk tier unlocks already earned (so blueprints can always be rebuilt), the Codex, Sparks (`sparks`) and everything bought with Sparks (including Offline Vault upgrades), and cosmetics.
+- **Keeps:** every floor's layout as a **blueprint** (one tap rebuilds a whole floor for its Cash price, or as much of it as you can afford, in the order it was first built; tap again for more), building and Mk tier unlocks already earned (so blueprints can always be rebuilt), the Codex, Sparks (`sparks`) and everything bought with Sparks (including Offline Vault upgrades), and cosmetics.
 - **Gives:** Core Shards = `floor(10 x cbrt(lifetime cash / K))`, each granting +5% sell value; a visibly bigger Core Drill; and a new toy (such as bigger blueprints, starting with layer 2 open, or a pet drone that auto-collects Hyper Veins). After the layer 6 finale, each further Recore also raises the player's **Star Beacon** monument on the Top Rim a tier (taller, brighter, new colour) for the whole server to see, alongside the bigger Core Drill.
-- **Pacing:** rebuilding must feel like a victory lap: minutes, not an hour.
+- **Pacing:** rebuilding must feel like a victory lap: minutes, not an hour. Core Quests on layers that were done before the Recore ask for 40%~ as much, and everything they unlocked stays unlocked.
 
 ## 9. Server events
 

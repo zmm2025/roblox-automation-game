@@ -1,6 +1,7 @@
 --!strict
 -- A simulated player. It plays the real rules on the real simulation, one thing at a time, and writes down what happens.
 
+local Blueprints = require("../../src/shared/rules/Blueprints")
 local Content = require("../../src/shared/content/Content")
 local Grid = require("../../src/shared/sim/Grid")
 local Lookup = require("../../src/shared/rules/Lookup")
@@ -10,6 +11,7 @@ local Plans = require("./plans")
 local Prices = require("../../src/shared/rules/Prices")
 local Progress = require("../../src/shared/rules/Progress")
 local Quests = require("../../src/shared/content/Quests")
+local Recore = require("../../src/shared/rules/Recore")
 local Settings = require("./settings")
 local Sim = require("../../src/shared/sim/Sim")
 local Types = require("../../src/shared/sim/Types")
@@ -23,8 +25,6 @@ type Op = Plans.Op
 local PLOT = 1
 local CELL = WorldConfig.CELL
 local TICK_SECONDS = 1 / Grid.TICKS_PER_SECOND
--- There is no floor for a layer that isn't made yet.
-local LAST_FLOOR = #Content.floors
 
 -- What the player is busy with. Walking counts as part of what it is for.
 export type Activity = "read" | "build" | "mine" | "wait"
@@ -56,6 +56,10 @@ export type Purchase = {
 
 export type LayerReport = {
 	layer: number,
+	-- 1, and one more after each Recore.
+	run: number,
+	-- Whether its quests were all done.
+	done: boolean,
 	start: number,
 	finish: number,
 	-- Cash, and how much of it was from hand-mining.
@@ -72,15 +76,28 @@ export type Report = {
 	about: string,
 	seed: number,
 	seconds: number,
-	-- Whether the last quest was done.
+	-- Whether the last quest of all was done.
 	finished: boolean,
 	-- Commands the simulation refused, and other mistakes in the plan.
 	errors: { string },
 	firstSale: number?,
 	firstAutoSale: number?,
-	quests: { { layer: number, quest: number, time: number, goal: string, count: number } },
+	-- Each goal done. A quest with several has one of these for each, and only the last of them ends it.
+	quests: {
+		{
+			run: number,
+			layer: number,
+			quest: number,
+			part: number,
+			last: boolean,
+			time: number,
+			goal: string,
+			count: number,
+		}
+	},
 	unlocks: { { time: number, what: string } },
-	breakthroughs: { { layer: number, time: number } },
+	breakthroughs: { { run: number, layer: number, time: number } },
+	recores: { { time: number, shards: number, lifetime: number } },
 	purchases: { Purchase },
 	-- Stretches with nothing on sale that is worth having, whatever the player's cash.
 	idles: { { start: number, finish: number } },
@@ -112,6 +129,8 @@ export type Bot = typeof(setmetatable(
 	{} :: {
 		persona: Settings.Persona,
 		world: Sim.World,
+		-- When the plot was made, which a Recore does again.
+		since: number,
 		progress: Progress.State,
 		wallet: Wallet.State,
 		rate: Wallet.Rate,
@@ -138,6 +157,12 @@ export type Bot = typeof(setmetatable(
 		arrived: number?,
 		-- Steps built.
 		done: { [string]: boolean },
+		-- Whether a Recore is on offer, what the floors were before the last one, and which of them are whole again.
+		recoring: boolean,
+		-- When something last counted towards a quest.
+		movedAt: number,
+		saved: Blueprints.Saved?,
+		whole: { [number]: boolean },
 		waiting: Wait?,
 		byHand: number,
 		-- Cash from sales, now and at each second.
@@ -182,8 +207,19 @@ local function towards(x: number, z: number, toX: number, toZ: number, distance:
 	return x + (toX - x) * part, z + (toZ - z) * part
 end
 
-local function newLayer(layer: number, start: number): LayerReport
-	return { layer = layer, start = start, finish = start, earned = 0, byHand = 0, dug = 0, soldRaw = 0, passed = 0 }
+local function newLayer(layer: number, run: number, start: number): LayerReport
+	return {
+		layer = layer,
+		run = run,
+		done = false,
+		start = start,
+		finish = start,
+		earned = 0,
+		byHand = 0,
+		dug = 0,
+		soldRaw = 0,
+		passed = 0,
+	}
 end
 
 function Bot.new(personaName: string, seed: number): Bot
@@ -200,6 +236,7 @@ function Bot.new(personaName: string, seed: number): Bot
 		quests = {},
 		unlocks = {},
 		breakthroughs = {},
+		recores = {},
 		purchases = {},
 		idles = {},
 		paybacks = {},
@@ -209,7 +246,7 @@ function Bot.new(personaName: string, seed: number): Bot
 		samples = {},
 		variants = {},
 		veins = {},
-		layers = { newLayer(1, 0) },
+		layers = { newLayer(1, 1, 0) },
 		lifetime = 0,
 		sparks = 0,
 		offlineRate = 0,
@@ -217,6 +254,7 @@ function Bot.new(personaName: string, seed: number): Bot
 	local self = setmetatable({
 		persona = persona,
 		world = Sim.new(Content),
+		since = 0,
 		progress = Progress.new(),
 		wallet = Wallet.new(),
 		rate = Wallet.newRate(0),
@@ -237,6 +275,10 @@ function Bot.new(personaName: string, seed: number): Bot
 		unread = true,
 		arrived = nil :: number?,
 		done = {} :: { [string]: boolean },
+		recoring = false,
+		movedAt = 0,
+		saved = nil :: Blueprints.Saved?,
+		whole = {} :: { [number]: boolean },
 		waiting = nil :: Wait?,
 		byHand = 0,
 		sales = 0,
@@ -249,7 +291,7 @@ function Bot.new(personaName: string, seed: number): Bot
 end
 
 function Bot.now(self: Bot): number
-	return self.world:tick(PLOT) * TICK_SECONDS
+	return self.since + self.world:tick(PLOT) * TICK_SECONDS
 end
 
 local function layerReport(self: Bot): LayerReport
@@ -257,9 +299,9 @@ local function layerReport(self: Bot): LayerReport
 	return layers[#layers]
 end
 
--- The deepest floor there is to play on.
-local function deepestFloor(self: Bot): number
-	return math.min(self.progress.deepest, LAST_FLOOR)
+-- 1, and one more after each Recore.
+local function runOf(self: Bot): number
+	return self.progress.recores + 1
 end
 
 -- The world -------------------------------------------------------------------------------------------------------
@@ -275,8 +317,14 @@ local function describe(unlock: Quests.Unlock): string
 		return `layer {unlock.layer}`
 	elseif unlock.kind == "building" then
 		return unlock.id
+	elseif unlock.kind == "recipe" then
+		return `{unlock.id} recipe`
+	elseif unlock.kind == "hyperVein" then
+		return `hyper veins x{unlock.rate}`
+	elseif unlock.kind == "codexLuck" then
+		return "codex luck"
 	end
-	return "codex luck"
+	return unlock.kind
 end
 
 local function buildings(self: Bot): { Types.BuildingInfo }
@@ -316,37 +364,58 @@ local function claim(self: Bot, sold: Types.Counts)
 	end
 end
 
+-- Notes down a goal that was just done.
+local function noteGoal(self: Bot, layer: number, quest: number, part: number, last: boolean)
+	local goal = Progress.goals(self.progress, layer, quest)[part]
+	table.insert(self.report.quests, {
+		run = runOf(self),
+		layer = layer,
+		quest = quest,
+		part = part,
+		last = last,
+		time = self:now(),
+		goal = if goal.kind == "sell" then goal.item else goal.tag,
+		count = goal.count,
+	})
+end
+
 local function onProgress(self: Bot, event: Progress.Event)
 	local report = self.report
 	local now = self:now()
-	if event.kind == "ForceVariant" then
+	if event.kind == "QuestProgress" then
+		self.movedAt = now
+	elseif event.kind == "ForceVariant" then
 		giveVariant(self, event.variant)
+	elseif event.kind == "GoalComplete" then
+		self.wallet.sparks += event.sparks
+		noteGoal(self, event.layer, event.quest, event.part, false)
 	elseif event.kind == "QuestComplete" then
 		self.wallet.sparks += event.sparks
 		self.unread = true
-		local goal = Content.quests[event.layer][event.quest].goal
-		table.insert(report.quests, {
-			layer = event.layer,
-			quest = event.quest,
-			time = now,
-			goal = if goal.kind == "sell" then goal.item else goal.tag,
-			count = goal.count,
-		})
+		noteGoal(self, event.layer, event.quest, #Progress.goals(self.progress, event.layer, event.quest), true)
 		for _, unlock in event.unlocks do
 			Upgrades.grant(self.levels, unlock)
+			if unlock.kind == "recipe" then
+				self.world:apply(PLOT, { kind = "UnlockRecipe", recipeId = unlock.id })
+			elseif unlock.kind == "recore" then
+				self.recoring = true
+			end
 			table.insert(report.unlocks, { time = now, what = describe(unlock) })
 		end
 	elseif event.kind == "Breakthrough" then
 		layerReport(self).finish = now
-		table.insert(report.breakthroughs, { layer = event.layer, time = now })
+		layerReport(self).done = true
+		table.insert(report.breakthroughs, { run = runOf(self), layer = event.layer, time = now })
 		Wallet.add(self.wallet, event.cash)
-		if event.layer <= LAST_FLOOR then
-			self.world:apply(PLOT, { kind = "UnlockFloor", floor = event.layer })
-			self.arrived = event.layer
-			table.insert(report.layers, newLayer(event.layer, now))
-		else
-			report.finished = true
-		end
+		self.world:apply(PLOT, { kind = "UnlockFloor", floor = event.layer })
+		self.arrived = event.layer
+		-- A lift down from the floor above fits now.
+		self.whole[event.layer - 1] = nil
+		table.insert(report.layers, newLayer(event.layer, runOf(self), now))
+	elseif event.kind == "Finale" then
+		self.wallet.sparks += event.sparks
+		layerReport(self).done = true
+		report.finished = true
 	end
 end
 
@@ -441,12 +510,12 @@ local function step(self: Bot)
 		end
 	end
 	-- Veins come where the player is.
-	local vein = Mining.stepVeins(self.veins, now, { self.at.floor })
+	local vein = Mining.stepVeins(self.veins, now, { self.at.floor }, self.progress.veinRate)
 	if vein and vein.kind == "VeinStarted" then
 		table.insert(report.veins, now)
 	end
 
-	local tick = world:tick(PLOT)
+	local tick = math.floor(now * Grid.TICKS_PER_SECOND + 0.5)
 	if tick % Grid.TICKS_PER_SECOND == 0 then
 		local second = tick // Grid.TICKS_PER_SECOND
 		self.salesAt[second] = self.sales
@@ -584,6 +653,9 @@ end
 
 local function isUnlocked(self: Bot, plan: Step): boolean
 	local progress = self.progress
+	if plan.recore == "before" and not self.recoring or plan.recore == "after" and progress.recores == 0 then
+		return false
+	end
 	local after = plan.after
 	if after then
 		local layer = progress.layers[after[1]]
@@ -592,7 +664,11 @@ local function isUnlocked(self: Bot, plan: Step): boolean
 		end
 	end
 	for _, op in plan.ops do
-		if op.floor > deepestFloor(self) then
+		local saved = self.saved and self.saved[op.floor]
+		if op.floor > self.progress.deepest then
+			return false
+		elseif saved and #saved > 0 and not self.whole[op.floor] then
+			-- Building the rest of it again would undo this.
 			return false
 		elseif op.kind == "place" then
 			if not Progress.isUnlocked(progress, op.typeId) then
@@ -632,7 +708,7 @@ end
 -- What to build next. If that is nothing, the first thing that is still locked.
 local function nextStep(self: Bot): (Step?, Step?)
 	local locked: Step? = nil
-	for layer = deepestFloor(self), 1, -1 do
+	for layer = self.progress.deepest, 1, -1 do
 		for _, plan in Plans[layer] do
 			if self.done[plan.id] then
 				continue
@@ -647,12 +723,22 @@ local function nextStep(self: Bot): (Step?, Step?)
 	return nil, locked
 end
 
+-- What a node gives in turn, when it is mined by hand. Any gem will do for a geode.
+local function givesOf(node: Types.NodeDef): { string }
+	return if node.item == "geode" then { "gem_common" } else node.cycle or { node.item }
+end
+
 -- What hand-mining ore on the deepest floor earns a second, going flat out.
 local function handRate(self: Bot): number
 	local value = 0
-	for _, node in Content.floors[deepestFloor(self)].nodes do
+	for _, node in Content.floors[self.progress.deepest].nodes do
 		if Lookup.items[node.item].kind == "ore" then
-			value = math.max(value, Lookup.items[node.item].value)
+			local sum = 0
+			local gives = givesOf(node)
+			for _, item in gives do
+				sum += Lookup.items[item].value
+			end
+			value = math.max(value, sum / #gives)
 		end
 	end
 	local perHit = value * Upgrades.orePerHit(self.levels) * Upgrades.salePermille(self.levels) / 1000
@@ -745,7 +831,7 @@ end
 local function choicesNow(self: Bot): { string }
 	local budget = self.wallet.cash + incomeNow(self) * Settings.soonSeconds
 	local found: { [string]: boolean } = {}
-	for layer = 1, deepestFloor(self) do
+	for layer = 1, self.progress.deepest do
 		for _, plan in Plans[layer] do
 			if not self.done[plan.id] and firstNeed(self, plan) == plan and isUnlocked(self, plan) then
 				local kind = kindOf(self, plan)
@@ -808,10 +894,16 @@ local function carryOut(self: Bot, plan: Step, op: Op)
 		buy(self, plan.id, op.typeId, op.floor, priceOf(self, op, self.owned))
 		local x, z, rot = op.x, op.z, op.rot
 		local level = Upgrades.placeTier(self.levels, op.typeId)
-		world:apply(
-			PLOT,
-			{ kind = "Place", typeId = op.typeId, floor = op.floor, x = x, z = z, rot = rot, tier = level }
-		)
+		world:apply(PLOT, {
+			kind = "Place",
+			typeId = op.typeId,
+			floor = op.floor,
+			x = x,
+			z = z,
+			rot = rot,
+			tier = level,
+			filter = op.filter,
+		})
 		step(self)
 		local building = world:buildingAt(PLOT, op.floor, x, z)
 		local def = Lookup.buildings[op.typeId]
@@ -870,13 +962,13 @@ end
 -- What to mine for the active quest, if mining helps.
 local function questNode(self: Bot): string?
 	local active = Progress.active(self.progress)
-	if active and active.layer <= LAST_FLOOR then
+	if active then
 		for _, node in Content.floors[active.layer].nodes do
-			-- Any gem will do to find out, as gems are only asked for by tag.
-			local gives = if node.item == "geode" then "gem_common" else node.item
-			if Progress.counts(active.goal, gives) then
-				-- One Geode Cracker outdoes the pickaxe, which does better on ore.
-				return if node.item == "geode" and self.cracks then nil else node.item
+			for _, item in givesOf(node) do
+				if Progress.counts(active.goal, item) then
+					-- One Geode Cracker outdoes the pickaxe, which does better on ore.
+					return if node.item == "geode" and self.cracks then nil else node.item
+				end
 			end
 		end
 	end
@@ -885,7 +977,7 @@ end
 
 -- The node to mine: a geode if a quest wants gems, or else the Hyper Vein, or else the ore nearest the Core.
 local function pickNode(self: Bot): (Types.NodeDef, Mining.Vein?)
-	local floor = deepestFloor(self)
+	local floor = self.progress.deepest
 	local wantsGems = questNode(self) == "geode"
 	local vein = self.veins.active
 	if vein and vein.floor == floor and not wantsGems then
@@ -949,7 +1041,7 @@ end
 
 -- One swing of the pickaxe, or a walk to where one is needed.
 local function mine(self: Bot, target: number?)
-	local floor = deepestFloor(self)
+	local floor = self.progress.deepest
 	local node, vein = pickNode(self)
 	if shouldSell(self, target, vein) then
 		goAndSell(self)
@@ -964,7 +1056,7 @@ local function mine(self: Bot, target: number?)
 	spend(self, "mine", Settings.swingSeconds)
 	-- The vein may have run out during the swing.
 	local isVein = vein ~= nil and self.veins.active == vein
-	Mining.hit(self.mining, self:now(), node.item, self.levels, isVein)
+	Mining.hit(self.mining, self:now(), node.item, self.levels, isVein, node.cycle)
 	if vein and isVein and Mining.hitVein(vein) then
 		self.world:apply(PLOT, Mining.overcharge(buildings(self), floor, self.world:tick(PLOT)))
 		self.boostedUntil = self:now() + Content.handTools.hyperVein.overchargeSeconds
@@ -978,7 +1070,7 @@ local function miningIsFaster(self: Bot, target: number): boolean
 	local waitTime = if passive > 0 then needed / passive else math.huge
 	local node = pickNode(self)
 	local x, z = spotFor(node)
-	local mineTime = walkSeconds(self, deepestFloor(self), x, z) + needed / (passive + handRate(self))
+	local mineTime = walkSeconds(self, self.progress.deepest, x, z) + needed / (passive + handRate(self))
 	return waitTime - mineTime > Settings.mineSavesSeconds
 end
 
@@ -1019,8 +1111,115 @@ local function take(self: Bot, offer: Offer)
 	end
 end
 
+-- After a Recore ----------------------------------------------------------------------------------------------------
+
+-- Looks over what is on the plot.
+local function takeStock(self: Bot)
+	self.drills = {}
+	self.portals = {}
+	self.cracks = false
+	for _, building in buildings(self) do
+		local def = Lookup.buildings[building.typeId]
+		if def.kind == "drill" then
+			table.insert(self.drills, building.id)
+		elseif building.typeId == "cracker" then
+			self.cracks = true
+		elseif def.kind == "seller" then
+			local box = boxOf(building.x, building.z, def.width, def.depth)
+			table.insert(self.portals, { floor = building.floor, box = box })
+		end
+	end
+	self.owned = Prices.count(self.world:layout(PLOT))
+end
+
+local function recore(self: Bot)
+	local report = self.report
+	stopWaiting(self)
+	for _, list in Plans do
+		for _, plan in list do
+			if plan.recore == "before" and not self.done[plan.id] and isUnlocked(self, plan) then
+				build(self, plan)
+			end
+		end
+	end
+	self.recoring = false
+	step(self)
+	self.saved = Blueprints.capture(self.world:layout(PLOT), self.saved)
+	self.whole = {}
+	local lifetime = self.wallet.lifetime
+	local shards = Recore.apply(self.wallet, self.progress, self.levels)
+	local now = self:now()
+	table.insert(report.recores, { time = now, shards = shards, lifetime = lifetime })
+	local ended = layerReport(self)
+	ended.finish = now
+	ended.done = true
+	table.insert(report.layers, newLayer(1, runOf(self), now))
+
+	self.world:removePlot(PLOT)
+	self.world:addPlot(PLOT, report.seed)
+	self.since = now
+	for _, command in Progress.recipeCommands(self.progress) do
+		self.world:apply(PLOT, command)
+	end
+	self.veins.active = nil
+	takeStock(self)
+	spend(self, "read", Settings.breakthroughSeconds)
+	self.at = { floor = 1, x = CORE_X, z = CORE.z0 - 2 * CELL }
+end
+
+-- A floor to build again as it was, if any, and what with the cash there is now: the one whose next building pays for
+-- itself soonest, going by what a Drill costs there, or any that is cheap.
+local function nextRebuild(self: Bot): (number?, Blueprints.Rebuild?)
+	local saved = self.saved
+	if saved == nil then
+		return nil, nil
+	end
+	local best: number?, bestRebuild: Blueprints.Rebuild?, bestWorth = nil :: number?, nil, math.huge
+	local cheap = incomeNow(self) * Settings.cheapSeconds
+	for floor = self.progress.deepest, 1, -1 do
+		if saved[floor] and not self.whole[floor] then
+			local view = self.world:placement(PLOT)
+			local rebuild = Blueprints.rebuild(view, saved, floor, self.owned, self.levels, self.wallet.cash)
+			if #rebuild.commands == 0 and rebuild.next == nil then
+				self.whole[floor] = true
+				continue
+			end
+			local price = if #rebuild.commands > 0 then rebuild.price else rebuild.next :: number
+			local worth = if price <= cheap then 0 else price / Prices.place("drill", floor, 0)
+			if worth < bestWorth then
+				best, bestRebuild, bestWorth = floor, rebuild, worth
+			end
+		end
+	end
+	return best, bestRebuild
+end
+
+-- Builds what of a floor there is cash for.
+local function buildAgain(self: Bot, floor: number)
+	spend(self, "build", Settings.placeSeconds)
+	local saved = self.saved :: Blueprints.Saved
+	local view = self.world:placement(PLOT)
+	local rebuild = Blueprints.rebuild(view, saved, floor, self.owned, self.levels, self.wallet.cash)
+	if self.report.finished or self.recoring or #rebuild.commands == 0 then
+		return
+	elseif rebuild.price < 0 then
+		Wallet.giveBack(self.wallet, -rebuild.price)
+	else
+		buy(self, `floor-{floor}`, "rebuild", floor, rebuild.price)
+	end
+	for _, command in rebuild.commands do
+		self.world:apply(PLOT, command)
+	end
+	step(self)
+	takeStock(self)
+end
+
 -- Does the first of these that there is reason to: read, build, mine, wait.
 local function think(self: Bot)
+	if self.recoring then
+		recore(self)
+		return
+	end
 	local arrived = self.arrived
 	if arrived then
 		self.arrived = nil
@@ -1036,13 +1235,32 @@ local function think(self: Bot)
 		return
 	end
 
-	local plan, locked = nextStep(self)
-	local price = if plan then (stepPrice(self, plan)) else nil
+	-- What was there before a Recore comes first, but for a new layer's cheaper things.
+	local floor, rebuild = nextRebuild(self)
+	local plan: Step?, locked: Step? = nil, nil
+	local price: number? = nil
+	if floor == nil or self.saved and (self.saved[self.progress.deepest] or {})[1] == nil then
+		plan, locked = nextStep(self)
+		price = if plan then (stepPrice(self, plan)) else nil
+	end
+	if rebuild then
+		local next = if #rebuild.commands > 0 then rebuild.price else rebuild.next or 0
+		if price == nil or next <= price then
+			plan = nil
+			price = next
+		else
+			floor = nil
+		end
+	end
 	local offer = pickOffer(self, price)
-	noteIdle(self, plan == nil and offer == nil)
+	noteIdle(self, plan == nil and floor == nil and offer == nil)
 	if offer and Prices.canAfford(self.wallet.cash, offer.price) then
 		stopWaiting(self)
 		take(self, offer)
+		return
+	elseif offer == nil and floor and rebuild and #rebuild.commands > 0 then
+		stopWaiting(self)
+		buildAgain(self, floor)
 		return
 	elseif offer == nil and plan and price and Prices.canAfford(self.wallet.cash, price) then
 		stopWaiting(self)
@@ -1055,12 +1273,17 @@ local function think(self: Bot)
 			layer = self.progress.deepest,
 			start = self:now(),
 			finish = 0,
-			saving = if offer then offer.id elseif plan then plan.about else nil,
+			saving = if offer
+				then offer.id
+				elseif plan then plan.about
+				elseif floor then `layer {floor} as it was`
+				else nil,
 			mined = self.byHand,
 			couldMine = 0,
 		}
 	end
-	if self.persona.mines or #self.drills == 0 then
+	local isStuck = self:now() - self.movedAt > Settings.stuckSeconds
+	if self.persona.mines or #self.drills == 0 or isStuck then
 		-- The next thing to buy may still be locked, but it can be saved up for.
 		local target = if offer then offer.price else price or if locked then (stepPrice(self, locked)) else 0
 		local worthIt = target > self.wallet.cash and miningIsFaster(self, target)
