@@ -14,6 +14,8 @@ local Popups = {}
 local MOST = 14
 local SECONDS = 0.95
 local RISE_STUDS = 3.2
+-- How far to the side they may start, so that they don't cover each other.
+local SCATTER_STUDS = 1.5
 -- Further than this from the camera, or on another floor, nothing is shown.
 local REACH_STUDS = 150
 
@@ -60,6 +62,7 @@ function Popups.show(position: Vector3, text: string, color: Color3, size: numbe
 	end
 	count += 1
 	local height = size or 2.2
+	local aside = (math.random() - 0.5) * 2 * SCATTER_STUDS
 
 	local attachment = Instance.new("Attachment")
 	attachment.Position = position
@@ -67,6 +70,7 @@ function Popups.show(position: Vector3, text: string, color: Color3, size: numbe
 	local gui = Instance.new("BillboardGui")
 	gui.Size = UDim2.fromScale(height * 10, height)
 	gui.LightInfluence = 0
+	gui.StudsOffset = Vector3.new(aside, 0, 0)
 	gui.AlwaysOnTop = true
 	gui.Parent = attachment
 
@@ -92,7 +96,7 @@ function Popups.show(position: Vector3, text: string, color: Color3, size: numbe
 	if not GuiService.ReducedMotionEnabled then
 		label.Size = UDim2.fromScale(0.4, 0.4)
 		TweenService:Create(label, GROW, { Size = UDim2.fromScale(1, 1) }):Play()
-		TweenService:Create(gui, RISE, { StudsOffset = Vector3.new(0, RISE_STUDS, 0) }):Play()
+		TweenService:Create(gui, RISE, { StudsOffset = Vector3.new(aside, RISE_STUDS, 0) }):Play()
 	end
 	task.delay(SECONDS + 0.05, function()
 		count -= 1

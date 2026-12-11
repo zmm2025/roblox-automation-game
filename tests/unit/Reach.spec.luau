@@ -52,7 +52,6 @@ describe("Reach", function()
 				local above = at(plotIndex, 2, node.x + 1, node.z + 1, 30)
 				local middle = at(plotIndex, 2, node.x + 1, node.z + 1, 2)
 				expect(Reach.nodeAlong(plotIndex, 2, above, middle)).toBe(index)
-				-- The other way, it's behind.
 				expect(Reach.nodeAlong(plotIndex, 2, middle, above)).toBe(index)
 				expect(Reach.nodeAlong(plotIndex, 2, above, at(plotIndex, 2, node.x + 1, node.z + 1, 40))).toBe(nil)
 			end

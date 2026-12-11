@@ -71,7 +71,7 @@ local function hearBagSold(message: any)
 	end
 	local mouth = mouthOf(plotIndex, message.floor, message.x, message.z)
 	Cues.play("SellBag", mouth)
-	Popups.show(mouth + Vector3.yAxis * 3, worth(message.cash), Theme.colors.gold, 4)
+	Popups.show(mouth - Vector3.yAxis * 2, worth(message.cash), Theme.colors.gold, 5)
 
 	local total, thrown = 0, 0
 	for _, entry in message.items do

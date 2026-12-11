@@ -1,7 +1,7 @@
 --!strict
 --# selene: allow(mixed_table)
--- Store.moment, big in the upper middle of the screen: something unlocked, or a layer opened. It takes no input, so it
--- never gets in the way.
+-- Store.moment, big at the bottom of the screen, below the player: something unlocked, or a layer opened. It takes no
+-- input, so it never gets in the way.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -94,8 +94,8 @@ return function(): any
 
 	return New("Frame")({
 		Name = "Moment",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.36),
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -70),
 		Size = UDim2.fromOffset(520, 210),
 		BackgroundTransparency = 1,
 		Visible = Motion.linger(present, Theme.motion.panelOut.Time),
@@ -127,7 +127,7 @@ return function(): any
 				Text = text("title"),
 				size = 28,
 				color = Theme.colors.gold,
-				Position = UDim2.fromOffset(16, 30),
+				Position = UDim2.fromOffset(16, 28),
 				Size = UDim2.new(1, -32, 0, 32),
 				ZIndex = 3,
 			}),
@@ -136,7 +136,7 @@ return function(): any
 				Text = text("name"),
 				size = 46,
 				fit = true,
-				Position = UDim2.fromOffset(16, 60),
+				Position = UDim2.fromOffset(16, 58),
 				Size = UDim2.new(1, -32, 0, 50),
 				ZIndex = 3,
 			}),
@@ -148,7 +148,7 @@ return function(): any
 			end,
 			size = 124,
 			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromOffset(260, 66),
+			Position = UDim2.fromOffset(260, 50),
 			ZIndex = 4,
 		}),
 	})
