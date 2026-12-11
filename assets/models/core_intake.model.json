@@ -13,10 +13,10 @@
 		}
 	},
 	"attributes": {
-		"Kit": "kit1",
+		"Kit": "kit3",
 		"FootprintX": 4,
 		"FootprintZ": 2,
-		"SourceHash": "1dbf26e3bc42cf65f66707c2a2c3b05cc67680b3eed235763b50df7c9ece6b2f"
+		"SourceHash": "dee53ecfe8177802e8ab0af8cad77dd4849bb24ab125a6cbfb4952254466bc76"
 	},
 	"children": [
 		{
@@ -24,18 +24,18 @@
 			"className": "MeshPart",
 			"properties": {
 				"Anchored": true,
-				"CFrame": [0, 4.1, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+				"CFrame": [0, 7, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1],
 				"CanCollide": false,
 				"CanQuery": false,
 				"CanTouch": false,
 				"CastShadow": true,
 				"CollisionFidelity": "Box",
-				"InitialSize": [16, 8.2, 8],
+				"InitialSize": [16, 14, 8],
 				"Color": [1, 1, 1],
 				"Material": "SmoothPlastic",
-				"MeshId": "rbxassetid://129249235299210",
+				"MeshId": "rbxassetid://109261538252781",
 				"RenderFidelity": "Automatic",
-				"Size": [16, 8.2, 8]
+				"Size": [16, 14, 8]
 			},
 			"attributes": {
 				"Role": "Body"
@@ -55,38 +55,12 @@
 				"InitialSize": [14.33, 3.5144, 7.215],
 				"Color": [0.6, 0.18118, 0.56471],
 				"Material": "Neon",
-				"MeshId": "rbxassetid://75563180097768",
+				"MeshId": "rbxassetid://88400534569346",
 				"RenderFidelity": "Automatic",
 				"Size": [14.33, 3.5144, 7.215]
 			},
 			"attributes": {
 				"Role": "Glow"
-			}
-		},
-		{
-			"name": "Spin",
-			"className": "MeshPart",
-			"properties": {
-				"Anchored": true,
-				"CFrame": [0, 11.1, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1],
-				"CanCollide": false,
-				"CanQuery": false,
-				"CanTouch": false,
-				"CastShadow": true,
-				"CollisionFidelity": "Box",
-				"InitialSize": [6, 5.8, 6],
-				"Color": [1, 1, 1],
-				"Material": "SmoothPlastic",
-				"MeshId": "rbxassetid://91167934713560",
-				"RenderFidelity": "Automatic",
-				"Size": [6, 5.8, 6],
-				"PivotOffset": [0, -2.9, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1]
-			},
-			"attributes": {
-				"Role": "Spin",
-				"SpinAxis": {
-					"Vector3": [0, 1, 0]
-				}
 			}
 		}
 	]

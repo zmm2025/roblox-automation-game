@@ -12,7 +12,7 @@ const CELL_STUDS = 4;
 const TOLERANCE_STUDS = 0.02;
 // Neon renders brighter than its colour, so this is how much of the glow_tint's brightness to keep.
 const GLOW_BRIGHTNESS = 0.6;
-const ROLES = ["Body", "Glow", "Spin", "Bob"];
+const ROLES = ["Body", "Tint", "Glow", "Spin", "Bob"];
 const IDENTITY = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 
 // Blender is +Z up with the front at -Y. Roblox is +Y up with the front at -Z. Roblox's own FBX import ends up with
@@ -60,8 +60,10 @@ function checkObjects(name, manifest, parts) {
 const color = (hex, brightness) =>
 	[1, 3, 5].map((at) => round((parseInt(hex.slice(at, at + 2), 16) / 255) * brightness));
 
-/** Attributes for the optional manifest fields that say where belts and items meet the model. */
-function portAttributes({ output_cells_x_studs: outputs, tray_deck_z_studs: tray, upper_belt_base_offset_studs: upper }) {
+/** Attributes for the optional manifest fields that say where other things meet the model. */
+function joinAttributes(manifest) {
+	const { output_cells_x_studs: outputs, tray_deck_z_studs: tray, upper_belt_base_offset_studs: upper } = manifest;
+	const { tile_studs: tile, stack_height_studs: stack } = manifest;
 	const attributes = {};
 	if (outputs) {
 		const xs = outputs.map((x) => toRoblox([x, 0, 0])[0] + 0).sort((a, b) => a - b);
@@ -69,6 +71,8 @@ function portAttributes({ output_cells_x_studs: outputs, tray_deck_z_studs: tray
 	}
 	if (tray !== undefined) attributes.TrayDeckY = tray;
 	if (upper !== undefined) attributes.UpperBeltY = upper;
+	if (tile) attributes.TileSize = { Vector3: toRoblox(tile).map((value) => Math.abs(value)) };
+	if (stack !== undefined) attributes.StackHeight = stack;
 	return attributes;
 }
 
@@ -87,7 +91,7 @@ function partInstance(name, manifest, part) {
 		CollisionFidelity: "Box",
 		// The mesh's own size. Without it, Roblox takes it to be 1 stud and draws the mesh far too big.
 		InitialSize: part.size,
-		Color: [1, 1, 1], // Any other colour would tint the vertex colours.
+		Color: [1, 1, 1], // Any other colour would tint the vertex colours, which is up to the game for a Tint part.
 		Material: "SmoothPlastic",
 		MeshId: part.meshId,
 		RenderFidelity: isItem ? "Performance" : "Automatic",
@@ -134,7 +138,7 @@ function modelInstance({ name, kit, sha256, manifest }, parts) {
 			FootprintX: round(x / CELL_STUDS),
 			FootprintZ: round(z / CELL_STUDS),
 			SourceHash: sha256,
-			...portAttributes(manifest),
+			...joinAttributes(manifest),
 		},
 		children: parts.map((part) => partInstance(name, manifest, part)),
 	};
