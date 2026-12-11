@@ -1,0 +1,45 @@
+{
+	"className": "Model",
+	"properties": {
+		"WorldPivotData": {
+			"OptionalCFrame": {
+				"position": [0, 0, 0],
+				"orientation": [
+					[1, 0, 0],
+					[0, 1, 0],
+					[0, 0, 1]
+				]
+			}
+		}
+	},
+	"attributes": {
+		"Kit": "kit1",
+		"FootprintX": 0.4,
+		"FootprintZ": 0.4,
+		"SourceHash": "61adef316f366b22f7a27b61d6cc149faf2633dd2041ea48aae20dd61e2b64e0"
+	},
+	"children": [
+		{
+			"name": "Glow",
+			"className": "MeshPart",
+			"properties": {
+				"Anchored": true,
+				"CFrame": [0.01059, 0.75383, 0.04421, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+				"CanCollide": false,
+				"CanQuery": false,
+				"CanTouch": false,
+				"CastShadow": false,
+				"CollisionFidelity": "Box",
+				"InitialSize": [1.51526, 1.50766, 1.2236],
+				"Color": [1, 0.77255, 0.23922],
+				"Material": "Neon",
+				"MeshId": "rbxassetid://112266014680237",
+				"RenderFidelity": "Performance",
+				"Size": [1.51526, 1.50766, 1.2236]
+			},
+			"attributes": {
+				"Role": "Glow"
+			}
+		}
+	]
+}

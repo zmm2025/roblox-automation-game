@@ -8,3 +8,8 @@ sourcemap.json
 *.rbxl.lock
 *.rbxlx.lock
 *.log
+
+# Not needed to build the models
+/assets/source/**/*.glb
+/assets/source/**/renders/
+__pycache__/

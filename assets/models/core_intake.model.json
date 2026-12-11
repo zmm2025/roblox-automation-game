@@ -1,0 +1,93 @@
+{
+	"className": "Model",
+	"properties": {
+		"WorldPivotData": {
+			"OptionalCFrame": {
+				"position": [0, 0, 0],
+				"orientation": [
+					[1, 0, 0],
+					[0, 1, 0],
+					[0, 0, 1]
+				]
+			}
+		}
+	},
+	"attributes": {
+		"Kit": "kit1",
+		"FootprintX": 4,
+		"FootprintZ": 2,
+		"SourceHash": "1dbf26e3bc42cf65f66707c2a2c3b05cc67680b3eed235763b50df7c9ece6b2f"
+	},
+	"children": [
+		{
+			"name": "Body",
+			"className": "MeshPart",
+			"properties": {
+				"Anchored": true,
+				"CFrame": [0, 4.1, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+				"CanCollide": false,
+				"CanQuery": false,
+				"CanTouch": false,
+				"CastShadow": true,
+				"CollisionFidelity": "Box",
+				"InitialSize": [16, 8.2, 8],
+				"Color": [1, 1, 1],
+				"Material": "SmoothPlastic",
+				"MeshId": "rbxassetid://129249235299210",
+				"RenderFidelity": "Automatic",
+				"Size": [16, 8.2, 8]
+			},
+			"attributes": {
+				"Role": "Body"
+			}
+		},
+		{
+			"name": "Glow",
+			"className": "MeshPart",
+			"properties": {
+				"Anchored": true,
+				"CFrame": [0, 3.3072, -0.3925, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+				"CanCollide": false,
+				"CanQuery": false,
+				"CanTouch": false,
+				"CastShadow": false,
+				"CollisionFidelity": "Box",
+				"InitialSize": [14.33, 3.5144, 7.215],
+				"Color": [1, 0.30196, 0.94118],
+				"Material": "Neon",
+				"MeshId": "rbxassetid://75563180097768",
+				"RenderFidelity": "Automatic",
+				"Size": [14.33, 3.5144, 7.215]
+			},
+			"attributes": {
+				"Role": "Glow"
+			}
+		},
+		{
+			"name": "Spin",
+			"className": "MeshPart",
+			"properties": {
+				"Anchored": true,
+				"CFrame": [0, 11.1, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+				"CanCollide": false,
+				"CanQuery": false,
+				"CanTouch": false,
+				"CastShadow": true,
+				"CollisionFidelity": "Box",
+				"InitialSize": [6, 5.8, 6],
+				"Color": [1, 1, 1],
+				"Material": "SmoothPlastic",
+				"MeshId": "rbxassetid://91167934713560",
+				"RenderFidelity": "Automatic",
+				"Size": [6, 5.8, 6],
+				"PivotOffset": [0, -2.9, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1]
+			},
+			"attributes": {
+				"Role": "Spin",
+				"SpinAxis": {
+					"Vector3": [0, 1, 0]
+				}
+			}
+		}
+	]
+}
