@@ -1,0 +1,67 @@
+{
+	"className": "Model",
+	"properties": {
+		"WorldPivotData": {
+			"OptionalCFrame": {
+				"position": [0, 0, 0],
+				"orientation": [
+					[1, 0, 0],
+					[0, 1, 0],
+					[0, 0, 1]
+				]
+			}
+		}
+	},
+	"attributes": {
+		"Kit": "kit2",
+		"FootprintX": 0.45,
+		"FootprintZ": 0.45,
+		"SourceHash": "ab4d9492130cbc8601e7626d24f65347544a57351398292f0dc8ca21cf09957f"
+	},
+	"children": [
+		{
+			"name": "Body",
+			"className": "MeshPart",
+			"properties": {
+				"Anchored": true,
+				"CFrame": [0, 0.74051, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+				"CanCollide": false,
+				"CanQuery": false,
+				"CanTouch": false,
+				"CastShadow": false,
+				"CollisionFidelity": "Box",
+				"InitialSize": [1.74, 1.48101, 1.41647],
+				"Color": [1, 1, 1],
+				"Material": "SmoothPlastic",
+				"MeshId": "rbxassetid://112875620797556",
+				"RenderFidelity": "Performance",
+				"Size": [1.74, 1.48101, 1.41647]
+			},
+			"attributes": {
+				"Role": "Body"
+			}
+		},
+		{
+			"name": "Glow",
+			"className": "MeshPart",
+			"properties": {
+				"Anchored": true,
+				"CFrame": [0, 0.785, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+				"CanCollide": false,
+				"CanQuery": false,
+				"CanTouch": false,
+				"CastShadow": false,
+				"CollisionFidelity": "Box",
+				"InitialSize": [1.74, 0.53, 1.41647],
+				"Color": [0.21412, 0.6, 0.41412],
+				"Material": "Neon",
+				"MeshId": "rbxassetid://87460801073926",
+				"RenderFidelity": "Performance",
+				"Size": [1.74, 0.53, 1.41647]
+			},
+			"attributes": {
+				"Role": "Glow"
+			}
+		}
+	]
+}

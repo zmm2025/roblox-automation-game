@@ -1,5 +1,5 @@
 import math
-from kit import *
+from trays import *
 
 
 def build():
@@ -7,12 +7,21 @@ def build():
     # Three splayed runners leave the stone and the auger visible between them.
     for angle in (-math.pi/6,7*math.pi/6,math.pi/2):
         m = transform(rz=angle)
-        levels = [(0,3.05,1.8,1.78),(.18,3.05,1.9,1.9),(.58,3.03,1.9,1.9),
+        levels = [(0,3.05,1.8,1.78),(.58,3.03,1.9,1.9),
                   (.78,3.00,1.62,1.64),(1.06,2.98,1.62,1.64),
                   (5.20,1.99,1.35,1.35),
                   (6.72,1.60,1.46,1.5),(6.91,1.55,1.15,1.2)]
         loops=[[(x+r,y,z) for x,y in rounded(w,d,.30,1)] for z,r,w,d in levels]
-        a.solid(loops,[FRAME,FRAME,FRAME,YELLOW,ORANGE,YELLOW,ORANGE],mat=m)
+        # Tuck the boots away from the side sockets and the two output lanes.
+        # Leave the head-end attachment of each runner at its original coordinates.
+        for layer, (z, *_rest) in zip(loops, levels):
+            amount=max(0, 1-z/5.2)
+            for i, point in enumerate(layer):
+                world=m @ Vector(point)
+                world.x -= .22*math.cos(angle)*amount
+                world.y += (.55 if angle!=math.pi/2 else -.48)*amount
+                layer[i]=tuple(m.inverted() @ world)
+        a.solid(loops,[FRAME,FRAME,YELLOW,ORANGE,YELLOW,ORANGE],mat=m)
     # Head casting and the contrasting compression band share one surface.
     a.case([(5.72,3.82,3.58,.84),(5.95,4.38,4.08,1.02),(6.22,4.68,4.35,1.08),
             (6.55,4.68,4.35,1.08),(6.67,4.54,4.21,1.02),(7.80,4.54,4.21,1.02),
@@ -38,12 +47,5 @@ def build():
             loop.append((r*math.cos(ang),r*math.sin(ang),1.06+t*4.04))
         rings.append(loop)
     a.solid(rings,[([SILVER,SILVER,FRAME,SILVER,SILVER]*2)]*12,'Spin')
-    # Shallow tray with a clear opening between raised side lips.
-    a.case([(0,2.53,3.92,.28),(.17,2.68,4.02,.30),(.58,2.68,4.02,.30),
-            (.74,2.45,3.91,.25)],[FRAME,ORANGE,YELLOW],mat=transform(0,-1.98),cap=BELT)
-    for x in (-1.20,1.20):
-        a.block(.28,2.03,.35,.08,YELLOW,transform(x,-2.76,.72))
+    output_apron(a, open_centre=True)
     return a.finish()
-
-
-

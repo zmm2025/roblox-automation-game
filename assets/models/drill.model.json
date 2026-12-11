@@ -16,7 +16,9 @@
 		"Kit": "kit1",
 		"FootprintX": 2,
 		"FootprintZ": 2,
-		"SourceHash": "901155910a317dd025698da38a862e82edd0b74ea2c19ebf55595dc00b27d489"
+		"SourceHash": "2795cdb7be7f7449b4a68426f2898336c869a4c56c8f36b1ab4ae019b5317065",
+		"OutputCellsX": "-2,2",
+		"TrayDeckY": 0.74
 	},
 	"children": [
 		{
@@ -24,18 +26,18 @@
 			"className": "MeshPart",
 			"properties": {
 				"Anchored": true,
-				"CFrame": [0, 4.46, 0.005, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+				"CFrame": [0, 4.46, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1],
 				"CanCollide": false,
 				"CanQuery": false,
 				"CanTouch": false,
 				"CastShadow": true,
 				"CollisionFidelity": "Box",
-				"InitialSize": [7.5782, 8.92, 7.99],
+				"InitialSize": [7.84, 8.92, 8],
 				"Color": [1, 1, 1],
 				"Material": "SmoothPlastic",
-				"MeshId": "rbxassetid://107925243310569",
+				"MeshId": "rbxassetid://133936324366615",
 				"RenderFidelity": "Automatic",
-				"Size": [7.5782, 8.92, 7.99]
+				"Size": [7.84, 8.92, 8]
 			},
 			"attributes": {
 				"Role": "Body"
@@ -53,7 +55,7 @@
 				"CastShadow": false,
 				"CollisionFidelity": "Box",
 				"InitialSize": [1.3523, 1.3523, 0.13],
-				"Color": [0.09804, 0.82745, 0.77255],
+				"Color": [0.05882, 0.49647, 0.46353],
 				"Material": "Neon",
 				"MeshId": "rbxassetid://95836611703303",
 				"RenderFidelity": "Automatic",

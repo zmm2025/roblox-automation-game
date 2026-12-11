@@ -7,8 +7,9 @@ import path from "node:path";
 import { ROOT, ScriptError } from "../lib.mjs";
 
 const SOURCE = path.join(ROOT, "assets", "source");
+export const ICONS = path.join(SOURCE, "icons");
 const LOCK = path.join(ROOT, "assets", "assets.lock.json");
-const NAME = /^[a-z][a-z0-9_]*$/;
+export const NAME = /^[a-z][a-z0-9_]*$/;
 
 const relative = (file) => path.relative(ROOT, file).replaceAll("\\", "/");
 
@@ -38,7 +39,9 @@ function readKit(kit) {
 
 /** Every asset of every kit, as { name, kit, file, sha256, manifest }. */
 export function readSources() {
-	const kits = readdirSync(SOURCE, { withFileTypes: true }).filter((entry) => entry.isDirectory());
+	const kits = readdirSync(SOURCE, { withFileTypes: true }).filter(
+		(entry) => entry.isDirectory() && path.join(SOURCE, entry.name) !== ICONS,
+	);
 	const byName = new Map();
 	for (const source of kits.flatMap((entry) => readKit(entry.name))) {
 		const other = byName.get(source.name);

@@ -10,6 +10,8 @@ const MODELS = path.join(ROOT, "assets", "models");
 const SUFFIX = ".model.json";
 const CELL_STUDS = 4;
 const TOLERANCE_STUDS = 0.02;
+// Neon renders brighter than its colour, so this is how much of the glow_tint's brightness to keep.
+const GLOW_BRIGHTNESS = 0.6;
 const ROLES = ["Body", "Glow", "Spin", "Bob"];
 const IDENTITY = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 
@@ -54,7 +56,21 @@ function checkObjects(name, manifest, parts) {
 	if (listed !== imported) throw new ScriptError(`${name} has the objects ${imported}, but its manifest lists ${listed}.`);
 }
 
-const color = (hex) => [1, 3, 5].map((at) => round(parseInt(hex.slice(at, at + 2), 16) / 255));
+/** Scaling red, green and blue alike changes a colour's brightness (its HSV value), but not its hue or saturation. */
+const color = (hex, brightness) =>
+	[1, 3, 5].map((at) => round((parseInt(hex.slice(at, at + 2), 16) / 255) * brightness));
+
+/** Attributes for the optional manifest fields that say where belts and items meet the model. */
+function portAttributes({ output_cells_x_studs: outputs, tray_deck_z_studs: tray, upper_belt_base_offset_studs: upper }) {
+	const attributes = {};
+	if (outputs) {
+		const xs = outputs.map((x) => toRoblox([x, 0, 0])[0] + 0).sort((a, b) => a - b);
+		attributes.OutputCellsX = xs.join(",");
+	}
+	if (tray !== undefined) attributes.TrayDeckY = tray;
+	if (upper !== undefined) attributes.UpperBeltY = upper;
+	return attributes;
+}
 
 function partInstance(name, manifest, part) {
 	const role = roleOf(name, part);
@@ -79,7 +95,7 @@ function partInstance(name, manifest, part) {
 	};
 	if (role === "Glow") {
 		if (!manifest.glow_tint) throw new ScriptError(`${name} has a Glow object, but no glow_tint in its manifest.`);
-		properties.Color = color(manifest.glow_tint);
+		properties.Color = color(manifest.glow_tint, GLOW_BRIGHTNESS);
 		properties.Material = "Neon";
 	}
 	if (role === "Spin" || role === "Bob") {
@@ -118,6 +134,7 @@ function modelInstance({ name, kit, sha256, manifest }, parts) {
 			FootprintX: round(x / CELL_STUDS),
 			FootprintZ: round(z / CELL_STUDS),
 			SourceHash: sha256,
+			...portAttributes(manifest),
 		},
 		children: parts.map((part) => partInstance(name, manifest, part)),
 	};

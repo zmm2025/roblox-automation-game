@@ -16,24 +16,24 @@
       ],
       "bounds_studs": {
         "min": [
-          -3.7891,
-          -3.99,
+          -3.92,
+          -4.0,
           0.0
         ],
         "max": [
-          3.7891,
+          3.92,
           4.0,
           8.92
         ],
         "size": [
-          7.5782,
-          7.99,
+          7.84,
+          8.0,
           8.92
         ]
       },
       "objects": {
         "Body": {
-          "triangles": 1016,
+          "triangles": 1044,
           "role": "static vertex-painted shell",
           "origin_studs": [
             0.0,
@@ -73,7 +73,12 @@
         "#FF8A1F",
         "#FFD23D"
       ],
-      "glow_tint": "#19D3C5"
+      "glow_tint": "#19D3C5",
+      "output_cells_x_studs": [
+        -2,
+        2
+      ],
+      "tray_deck_z_studs": 0.74
     },
     {
       "id": "belt_straight",
@@ -182,24 +187,24 @@
       ],
       "bounds_studs": {
         "min": [
-          -3.6,
-          -3.98,
+          -3.92,
+          -4.0,
           0.0
         ],
         "max": [
-          3.6,
-          3.96,
+          3.92,
+          4.0,
           7.0
         ],
         "size": [
-          7.2,
-          7.94,
+          7.84,
+          8.0,
           7.0
         ]
       },
       "objects": {
         "Body": {
-          "triangles": 1168,
+          "triangles": 1164,
           "role": "static vertex-painted shell",
           "origin_studs": [
             0.0,
@@ -232,13 +237,19 @@
         }
       },
       "palette": [
+        "#19D3C5",
         "#2B2140",
         "#3A3358",
         "#FF4D6D",
         "#FF9B2E",
         "#FFD23D"
       ],
-      "glow_tint": "#FF9B2E"
+      "glow_tint": "#FF9B2E",
+      "output_cells_x_studs": [
+        -2,
+        2
+      ],
+      "tray_deck_z_studs": 0.74
     },
     {
       "id": "core_intake",
