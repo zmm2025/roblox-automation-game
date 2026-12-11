@@ -549,8 +549,8 @@ return {
 	save = {
 		loading = "Loading your factory...",
 		-- Shown as the player has to leave.
-		loadFailed = "We couldn't load your save, so nothing was changed. Please rejoin.",
-		tooNew = "Your save is from a newer version of the game. Please rejoin.",
+		loadFailed = "Couldn't load your factory right now. Your save is safe! Please rejoin.",
+		tooNew = "This server is on an older version. Your save is safe! Please rejoin.",
 		ended = "Your game was saved. Please rejoin to keep playing.",
 		refunded = {
 			one = "1 machine didn't fit. You got {cash} back!",
