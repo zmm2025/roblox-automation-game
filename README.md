@@ -1,8 +1,17 @@
 <img src="assets/icon.svg" width="64" height="64" alt="">
 
-# Roblox Automation Game
+# Deepbelt
+
+A Roblox factory and tycoon game set in a glowing six-player vertical shaft. Drill deeper, build wilder multi-floor belt factories, sell into the Core Drill, and smash through to richer layers.
 
 Created in [T3 Code](https://t3.codes).
+
+## Docs
+
+- [Vision](docs/vision.md): goals, audience, and look and feel.
+- [Design docs](docs/design/README.md): game design, simulation spec, runtime architecture, UX spec, and v1 content data.
+- [Contributor guide](AGENTS.md): rules, workflow, architecture, and tool quirks.
+- [Studio CLI reference](tools/studio/README.md): commands for driving Roblox Studio.
 
 ## Development
 
@@ -14,6 +23,7 @@ Needs [Rokit](https://github.com/rojo-rbx/rokit) and Node 20 or newer. Run `roki
 | `node scripts/dev-open.mjs` | Builds the place and opens it in the running Studio. |
 | `node scripts/test.mjs` | Lints and runs the unit tests. |
 | `node scripts/check.mjs` | Runs everything CI runs. |
+| `node scripts/assets.mjs all` | Uploads and imports 3D models. See [its reference](assets/README.md). |
 | `node scripts/pr-evidence.mjs <pr> <files...>` | Adds screenshots or clips to a pull request. |
 | `node scripts/sim.mjs bench` | Times the factory simulation. |
 | `node scripts/sim.mjs render <scenario> <out.png>` | Draws a [test factory](tools/sim/scenarios.luau) as a PNG, GIF or SVG. |

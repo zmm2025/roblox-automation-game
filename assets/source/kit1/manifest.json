@@ -1,0 +1,469 @@
+{
+  "units": "studs",
+  "front": "-Y",
+  "up": "+Z",
+  "assets": [
+    {
+      "id": "drill",
+      "files": {
+        "fbx": "export/drill.fbx",
+        "glb": "export/drill.glb"
+      },
+      "preview": "renders/drill.png",
+      "footprint_studs": [
+        8,
+        8
+      ],
+      "bounds_studs": {
+        "min": [
+          -3.7891,
+          -3.99,
+          0.0
+        ],
+        "max": [
+          3.7891,
+          4.0,
+          8.92
+        ],
+        "size": [
+          7.5782,
+          7.99,
+          8.92
+        ]
+      },
+      "objects": {
+        "Body": {
+          "triangles": 1016,
+          "role": "static vertex-painted shell",
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "Glow": {
+          "triangles": 68,
+          "role": "tintable neon",
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "Spin": {
+          "triangles": 376,
+          "role": "rotating assembly",
+          "origin_studs": [
+            0.0,
+            0.0,
+            4.5
+          ],
+          "spin_axis_local": [
+            0,
+            0,
+            1
+          ]
+        }
+      },
+      "palette": [
+        "#19D3C5",
+        "#2B2140",
+        "#3A3358",
+        "#E9F1FF",
+        "#FF8A1F",
+        "#FFD23D"
+      ],
+      "glow_tint": "#19D3C5"
+    },
+    {
+      "id": "belt_straight",
+      "files": {
+        "fbx": "export/belt_straight.fbx",
+        "glb": "export/belt_straight.glb"
+      },
+      "preview": "renders/belt_straight.png",
+      "footprint_studs": [
+        4,
+        4
+      ],
+      "bounds_studs": {
+        "min": [
+          -1.98,
+          -2.0,
+          0.0
+        ],
+        "max": [
+          1.98,
+          2.0,
+          1.01
+        ],
+        "size": [
+          3.96,
+          4.0,
+          1.01
+        ]
+      },
+      "objects": {
+        "Body": {
+          "triangles": 84,
+          "role": "static vertex-painted shell",
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "palette": [
+        "#19D3C5",
+        "#2B2140",
+        "#3A3358",
+        "#FFD23D"
+      ],
+      "glow_tint": null
+    },
+    {
+      "id": "belt_corner",
+      "files": {
+        "fbx": "export/belt_corner.fbx",
+        "glb": "export/belt_corner.glb"
+      },
+      "preview": "renders/belt_corner.png",
+      "footprint_studs": [
+        4,
+        4
+      ],
+      "bounds_studs": {
+        "min": [
+          -1.98,
+          -1.98,
+          0.0
+        ],
+        "max": [
+          2.0,
+          2.0,
+          1.01
+        ],
+        "size": [
+          3.98,
+          3.98,
+          1.01
+        ]
+      },
+      "objects": {
+        "Body": {
+          "triangles": 296,
+          "role": "static vertex-painted shell",
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "palette": [
+        "#19D3C5",
+        "#2B2140",
+        "#3A3358",
+        "#FFD23D"
+      ],
+      "glow_tint": null
+    },
+    {
+      "id": "forge",
+      "files": {
+        "fbx": "export/forge.fbx",
+        "glb": "export/forge.glb"
+      },
+      "preview": "renders/forge.png",
+      "footprint_studs": [
+        8,
+        8
+      ],
+      "bounds_studs": {
+        "min": [
+          -3.6,
+          -3.98,
+          0.0
+        ],
+        "max": [
+          3.6,
+          3.96,
+          7.0
+        ],
+        "size": [
+          7.2,
+          7.94,
+          7.0
+        ]
+      },
+      "objects": {
+        "Body": {
+          "triangles": 1168,
+          "role": "static vertex-painted shell",
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "Glow": {
+          "triangles": 116,
+          "role": "tintable neon",
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "Spin": {
+          "triangles": 168,
+          "role": "rotating assembly",
+          "origin_studs": [
+            0.45,
+            -0.12,
+            5.83
+          ],
+          "spin_axis_local": [
+            0,
+            0,
+            1
+          ]
+        }
+      },
+      "palette": [
+        "#2B2140",
+        "#3A3358",
+        "#FF4D6D",
+        "#FF9B2E",
+        "#FFD23D"
+      ],
+      "glow_tint": "#FF9B2E"
+    },
+    {
+      "id": "core_intake",
+      "files": {
+        "fbx": "export/core_intake.fbx",
+        "glb": "export/core_intake.glb"
+      },
+      "preview": "renders/core_intake.png",
+      "footprint_studs": [
+        16,
+        8
+      ],
+      "bounds_studs": {
+        "min": [
+          -8.0,
+          -4.0,
+          0.0
+        ],
+        "max": [
+          8.0,
+          4.0,
+          14.0
+        ],
+        "size": [
+          16.0,
+          8.0,
+          14.0
+        ]
+      },
+      "objects": {
+        "Body": {
+          "triangles": 1568,
+          "role": "static vertex-painted shell",
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "Glow": {
+          "triangles": 176,
+          "role": "tintable neon",
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "Spin": {
+          "triangles": 1148,
+          "role": "rotating assembly",
+          "origin_studs": [
+            0.0,
+            0.0,
+            8.2
+          ],
+          "spin_axis_local": [
+            0,
+            0,
+            1
+          ]
+        }
+      },
+      "palette": [
+        "#2B2140",
+        "#3DE0FF",
+        "#F4F0FF",
+        "#FF4DF0",
+        "#FFC53D"
+      ],
+      "glow_tint": "#FF4DF0"
+    },
+    {
+      "id": "node_sunstone",
+      "files": {
+        "fbx": "export/node_sunstone.fbx",
+        "glb": "export/node_sunstone.glb"
+      },
+      "preview": "renders/node_sunstone.png",
+      "footprint_studs": [
+        8,
+        8
+      ],
+      "bounds_studs": {
+        "min": [
+          -3.9562,
+          -3.4902,
+          0.0
+        ],
+        "max": [
+          3.5854,
+          3.2808,
+          3.8785
+        ],
+        "size": [
+          7.5416,
+          6.7711,
+          3.8785
+        ]
+      },
+      "objects": {
+        "Body": {
+          "triangles": 188,
+          "role": "static vertex-painted shell",
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "Glow": {
+          "triangles": 404,
+          "role": "tintable neon",
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "palette": [
+        "#2B2140",
+        "#5B3A8C",
+        "#FFC53D",
+        "#FFE9A6"
+      ],
+      "glow_tint": "#FFC53D"
+    },
+    {
+      "id": "item_sunstone_ore",
+      "files": {
+        "fbx": "export/item_sunstone_ore.fbx",
+        "glb": "export/item_sunstone_ore.glb"
+      },
+      "preview": "renders/item_sunstone_ore.png",
+      "footprint_studs": [
+        1.6,
+        1.6
+      ],
+      "bounds_studs": {
+        "min": [
+          -0.7682,
+          -0.5676,
+          0.0
+        ],
+        "max": [
+          0.747,
+          0.656,
+          1.5077
+        ],
+        "size": [
+          1.5153,
+          1.2236,
+          1.5077
+        ]
+      },
+      "objects": {
+        "Glow": {
+          "triangles": 52,
+          "role": "tintable neon",
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "palette": [
+        "#FFC53D"
+      ],
+      "glow_tint": "#FFC53D"
+    },
+    {
+      "id": "item_sunstone_bar",
+      "files": {
+        "fbx": "export/item_sunstone_bar.fbx",
+        "glb": "export/item_sunstone_bar.glb"
+      },
+      "preview": "renders/item_sunstone_bar.png",
+      "footprint_studs": [
+        1.8,
+        1
+      ],
+      "bounds_studs": {
+        "min": [
+          -0.9,
+          -0.5,
+          0.0
+        ],
+        "max": [
+          0.9,
+          0.5,
+          0.748
+        ],
+        "size": [
+          1.8,
+          1.0,
+          0.748
+        ]
+      },
+      "objects": {
+        "Body": {
+          "triangles": 76,
+          "role": "static vertex-painted shell",
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "Glow": {
+          "triangles": 12,
+          "role": "tintable neon",
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "palette": [
+        "#FFC53D",
+        "#FFE9A6"
+      ],
+      "glow_tint": "#FFE9A6"
+    }
+  ]
+}

@@ -1,0 +1,155 @@
+# Deepbelt runtime architecture (v1)
+
+This document defines how the pure simulation (`src/shared/sim`) is hosted on the server, mirrored on clients, rendered, paid out, and saved, forming the contract between server services, the network layer, and client systems. Read it when implementing server services, Blink network messages, client rendering, build mode, or player persistence.
+
+Related docs: [Vision](../vision.md), [Game design](game-design.md), [Simulation spec](sim-spec.md), [UX spec](ux-spec.md), [Content v1](content-v1.md).
+
+Factory rules live in [Simulation spec](sim-spec.md); item, building, quest, and tuning data live in [Content v1](content-v1.md).
+
+## 1. Principles
+
+1. **The server owns truth.** Cash (`cash`), Sparks (`sparks`), Core Shards (`shards`), unlocks, Core Quest progress, the Codex, variants, and every command that changes a factory are decided on the server.
+2. **Clients draw, never decide.** A client runs the same simulation from the same commands only to know where items are. Nothing a client computes is trusted.
+3. **Commands, not state.** After the initial snapshot, only tick-stamped commands cross the wire for factories. Item positions are never replicated.
+4. **Cheap by default.** Six players per server; a client simulates its own plot always and other plots only while near them.
+5. **Every gameplay number lives in content or tuning tables.** Services read those tables; they do not embed gameplay numbers.
+
+## 2. Server services (`src/server`)
+
+| Service | Owns | Notes |
+| --- | --- | --- |
+| `PlotService` | Plot assignment, floor geometry, unlock reveal | Exists from the world work; gains `onAssigned` and `onReleased` signals |
+| `SimService` | The single `Sim` world, the tick loop, command intake, snapshots, hash broadcast | Plot id equals plot index `1..6` |
+| `EconomyService` | Wallet, prices, purchases and refunds, multipliers, drained sale stats | The only writer of Cash |
+| `ProgressService` | Core Quest progress, unlock set, breakthrough, Codex discoveries | Consumes drained stats |
+| `MiningService` | Pickaxe hits, backpack, auto-sell near sellers, Hyper Vein | Not part of the sim |
+| `LuckService` | Per-plot variant clock, `SetNextVariant` commands | Luck multipliers from Codex, Friend Boost, and server events |
+| `EventService` | Server-wide event schedule and effects | Later milestone |
+| `PlayerData` | ProfileStore session, schema, migrations, offline earnings | Later milestone; an in-memory mock until then, with the same interface |
+
+Services are plain modules exposing `init()` then `start()`, wired in `Main.server.luau` in dependency order. Cross-service calls go through each module's public functions and signals; no service reaches into another service's tables.
+
+### 2.1 Tick loop
+
+- `SimService` advances the world at exactly `10` ticks per second from `RunService.Heartbeat` using an accumulator. At most `5` catch-up ticks run per frame; any remainder is dropped and logged so the server never runs the simulation faster than real time for long.
+- Execution order inside one server tick `T`:
+  1. Apply queued commands stamped `T`.
+  2. Call `world:step()`.
+  3. For each plot, call `drainStats`, and let `EconomyService` and `ProgressService` consume those stats.
+  4. Every 50th tick, broadcast plot hashes.
+- Any command accepted during tick `T` (anywhere in the frame) is stamped `T + 1`.
+
+### 2.2 Command intake
+
+Client build requests arrive as `BuildRequest { requestId, kind, args }`. The server handles them in order of arrival per player:
+
+1. **Rate limit:** token bucket of `20` burst and `10` per second (belt drags send a single batched request; see [Build mode](#43-build-mode)).
+2. **Ownership:** the target plot must belong to the sender.
+3. **Unlock and cap checks:** verify `ProgressService.isUnlocked(typeId, tier)`, confirm the floor is unlocked, and enforce the per-floor building cap (`500`).
+4. **Placement check:** run `Placement.canPlace` against the server's world **including commands already queued for the next tick** (validate against a scratch copy of occupancy or apply-then-rollback; the simulation's own deterministic rejection acts as the backstop).
+5. **Price and refunds:** charge via `EconomyService.tryCharge(player, cost)`. Removing a building refunds: for a type with scaling price (Drills, `drill`), the current price of the last unit owned (price at `owned - 1`), so remove-then-rebuy is always free; for flat-priced types, the flat price; plus every Mk upgrade price paid on that building. No per-building price paid is stored. Downgrades do not exist; upgrades are refunded only by removing the building.
+6. **Commit and reply:** queue the sim command stamped `T + 1`, broadcast it to subscribers of the plot, and reply `BuildResult { requestId, ok, reason }` to the sender.
+
+Batches (a belt drag, a blueprint paste, or an undo) are validated all-or-nothing for placement and charged as one sum.
+
+### 2.3 Money and progress
+
+- Each tick, per plot: `stats = world:drainStats(plot)`. Cash earned equals the sum over sold items of `baseValue x variantMultiplier x count`, multiplied by the player's global multipliers (Core Shards (`shards`), Friend Boost, and active server events), rounded down and accumulated with a fractional carry so nothing is lost to rounding.
+- The Cash wallet is a Luau number (`float64`). The simulation never sees it.
+- `ProgressService` adds sold counts to the active Core Quest. On completion it grants the quest's unlocks, fires the reward (including the Sparks (`sparks`) reward), and for a layer's final quest issues `UnlockFloor` and tells `PlotService` to open the floor.
+- **Live and offline rates:** `EconomyService` maintains a ring of `60` one-second buckets per plot of *base* Cash (excluding variant multipliers and timed boosts above x1) plus a 10-minute average. `cashPerSecond` shown on the HUD is the mean of the last `10` seconds. The **offline rate** saved on leave is `max(mean of last 2 minutes, mean of last 10 minutes)`. `Sim.measureRate` is kept for balance tooling only; it is too slow to run when a player leaves.
+
+### 2.4 Hand mining
+
+- `MineHit { nodeRef }`: the server checks the hit cooldown (`0.4 s`, with a small tolerance), confirms the node is on a floor the player has unlocked, and checks that the character is within reach (`10` studs of the node's bounding box).
+  - On an ore node, the backpack gains ore (`1`, or the Pickaxe Power upgrade amount; `5` on a Hyper Vein).
+  - On a Geode (`geode`) node, every third hit cracks a geode on the spot and puts a random gem (using the same weights as the Geode Cracker (`cracker`)) straight into the backpack with the full rarity reveal. Hand-mined geodes never enter the backpack as geodes, and there is no geode cracking at the Core Drill (`core`).
+- Every `0.25 s`, the server checks players with a non-empty backpack against their plot's sellers (Core Drill (`core`) intakes and Cash Portals (`cash_portal`)): being within `12` studs sells the entire backpack. Hand sales pay through `EconomyService` and count toward Core Quests exactly like belt sales.
+- **Hyper Vein:** a per-plot timer (`240` to `360 s`, running only while the owner is in the server and has a floor with nodes) marks one node for `60 s`. The fifth hit issues a sim `Boost` on every Drill (`drill`) on that floor (`x3`, `400` ticks).
+
+### 2.5 Variants
+
+- `LuckService` keeps, per plot and per variant, a countdown drawn from an exponential distribution using the content mean divided by the player's luck (combining Codex luck at `+1%` per `10` claimed Codex entries once unlocked, Friend Boost or other luck sources, and server events).
+- When a countdown fires and the plot has an active Drill (`drill`) (one that produced an item in the last `5` seconds), `LuckService` issues `SetNextVariant` on a random active Drill. If no Drill is active, the roll is held until one is. Rolls never run for offline players.
+- During layer-1 onboarding, the guaranteed first Shiny (`shiny`) is forced onto the next ore when layer-1 Core Quest 3 reaches `5` of `20` Sun Bars (`sunstone_bar`).
+
+## 3. Network contract (`src/shared/net`, generated with Blink)
+
+### Server to client
+
+| Message | Reliability | Payload | When |
+| --- | --- | --- | --- |
+| `PlotState` | reliable | `plot, ownerUserId, unlockedFloors` | On join and on change, to everyone |
+| `PlotSnapshot` | reliable | `plot, tick, snapshot (buffer)` | Answer to `Subscribe` and to a resync |
+| `PlotCommands` | reliable | `plot, tick, commands[]` | Every tick that has commands, to subscribers |
+| `PlotHash` | unreliable | `plot, tick, hash` | Every `50` ticks, to subscribers |
+| `Clock` | unreliable | `tick, serverTime` | Once per second, to everyone |
+| `Wallet` | reliable | `cash, cashPerSecond, sparks, shards` | At most `5` per second, to the owner, only on change |
+| `Progress` | reliable | quest index, progress, unlock set changes, Core charge | On change, to the owner |
+| `Backpack` | reliable | `count, capacity` | On change, to the owner |
+| `Reward` | reliable | `kind, ids, amounts` | Quest complete, discovery, breakthrough, offline payout: drives fanfare |
+| `BuildResult` | reliable | `requestId, ok, reason` | Answer to `BuildRequest` |
+| `WorldEvent` | reliable | `kind, plot, data` | Hyper Vein start/end, server events, rare-find ticker (Golden) and server banner (Prismatic and Voidheart) |
+
+### Client to server
+
+`Subscribe { plot }`, `Unsubscribe { plot }`, `BuildRequest`, `MineHit`, `LiftRide`, `ClaimReward { id }`, `RequestResync { plot }`, `SetSetting`.
+
+### Validation and encoding
+
+- Every client message is validated for type and range by Blink and then checked by its owning service. Any message that fails validation is dropped and counted; repeated failures kick the player.
+- **Command encoding:** `kind` (`u8`), followed by fixed fields (`floor` `u8`, `x` `u8`, `z` `u8`, `rot` `u8`, `tier` `u8`, `config` `u16`, `typeIndex` `u16`, `buildingId` `u32`), with batches encoded as arrays.
+
+## 4. Client systems (`src/client`)
+
+### 4.1 Mirror sim (`SimClient`)
+
+- Keeps one local `Sim` world holding a plot for every active subscription. Each subscription begins with a `PlotSnapshot` and then applies incoming `PlotCommands` at their stamped ticks.
+- **Clock:** the client estimates the server tick from `Clock` messages using a smoothed offset and simulates up to `serverTick - delay`. `delay` starts at `4` ticks and adapts between `3` and `8` ticks based on observed command lateness. The client steps `0`, `1`, or `2` ticks per frame to converge (never more than `4` ticks in one frame, except right after loading a snapshot, when it may fast-forward in slices of `20` ticks per frame).
+- **Resync:** on a late command (stamped tick already simulated) or a `PlotHash` mismatch, the client sends `RequestResync`, keeps rendering the stale world until the fresh snapshot arrives, and then swaps it in. Resyncs are counted silently with nothing shown to the player. More than `3` resyncs in a minute raises `delay` to the maximum (`8`).
+- **Subscriptions:** the client always subscribes to the local player's plot. Another player's plot is subscribed while the camera is inside it or within `160` studs of its bounds, and unsubscribed after `10` seconds outside `220` studs. Unsubscribed plots still render their buildings (from the last known layout sent with `PlotState`; see [Factory renderer](#42-factory-renderer)) with scrolling belts, but no items.
+
+### 4.2 Factory renderer
+
+- **Buildings:** cloned models from `Assets`, one per building, parented under a per-plot, per-floor folder and positioned with `WorldConfig.cellToWorld`. The renderer diffs applied commands and never rebuilds a floor wholesale except on snapshot load. For unsubscribed plots, the server includes a compact layout in `PlotState` and updates it on change at most once every `2` seconds.
+- **Belts:** scroll using a texture offset or moving chevron parts driven by one shared clock, rather than per-belt tweens.
+- **Spin and Bob parts:** updated in one loop per frame via `BulkMoveTo`, only for buildings within `120` studs whose status is `Working`.
+- **Items:** pooled parts (one mesh per item type; variants add a colour and a small attached effect) moved once per frame with `workspace:BulkMoveTo(parts, cframes, Enum.BulkMoveMode.FireCFrameChanged)` behind an `ItemMover` interface so the movement strategy can be swapped. Positions come from `world:forEachItem` and are interpolated between the last two ticks.
+- **Visible item caps:** capped by quality tier (`150` / `400` / `900`). Selection priority: the floor the camera is on, nearest lanes first, then adjacent floors. Items beyond the cap are simply not drawn. The tier adjusts automatically from measured frame time (drop a tier after `3` seconds under `40` fps; rise after `20` seconds over `55` fps) and can be forced in settings.
+- **Effects:** sale coins, variant beams, and machine puffs are triggered from the local sim's per-tick events for subscribed plots, restricted to the camera's floor and budgeted per second.
+
+### 4.3 Build mode
+
+- The client runs `Placement.canPlace` against its mirror sim for instant ghost feedback, then sends `BuildRequest`. The ghost stays visible as a pending building until the command arrives back in `PlotCommands` (normally `0.3` to `0.5 s`); a failed `BuildResult` removes it with a shake and displays the reason.
+- A belt drag sends one batched request containing an ordered list of cells and directions, with Bridges (`bridge`) auto-inserted wherever the path crosses an existing straight belt once Bridge is unlocked. Before Bridge is unlocked, crossing an existing belt is blocked and turns the ghost red at the crossing cell.
+- Undo is client-side bookkeeping of the inverse requests (last `20` steps); the server simply receives normal build requests.
+- Cash displayed while building equals the server's Cash minus the total cost of pending requests.
+
+### 4.4 State store
+
+Everything the HUD displays flows through `src/client/state/Store`. Network handlers write to the store; UI modules read from it. No UI module listens to the network directly.
+
+## 5. Saving (`PlayerData`)
+
+- One ProfileStore profile per player, session-locked, with a schema version field and ordered migrations from day one. New profiles start with `0` Cash (`cash`).
+- **Saved:** `cash`, lifetime cash, `sparks`, `shards`, deepest floor, Core Quest index and progress per layer, unlock set, per-floor layouts (arrays of `{typeId, x, z, rot, tier, config}` using string type ids so content order can change), Codex, upgrades, settings, `lastSeen`, `offlineRate`, and tutorial step.
+- **Not saved:** items on belts, machine buffers, and timed boosts. A returning factory starts empty and refills within seconds.
+- **Join:** load profile -> assign plot -> issue `LoadLayout` for each unlocked floor -> pay offline earnings (`offlineRate x vaultRate x min(away, vaultCap)`, starting at `50%` and `8 h` and upgrading up to `75%` and `12 h` via the Offline Vault) through a `Reward`.
+- **Leave or shutdown:** write layouts and `offlineRate`, then release the profile. `BindToClose` waits for all profiles to finish saving.
+- Until the private cloud place exists, `PlayerData` runs on ProfileStore's mock mode in Studio behind the exact same interface.
+
+## 6. Security checklist
+
+- No remote accepts a price, a reward amount, a plot id that does not belong to the sender (except `Subscribe`), or a tick.
+- All remotes are rate limited per player.
+- Position checks for hand mining, selling, and player lifts use the server's view of the character with generous tolerances; failures are dropped silently rather than kicking the player.
+- The server never creates building or item `Instance`s, so nothing an exploiter deletes locally affects authority.
+- Developer shortcuts (grant Cash, unlock floors, force events) exist only behind `RunService:IsStudio()` and have no remotes in live servers.
+
+## 7. Test plan
+
+- **Lune:** simulation tests ([Simulation spec](sim-spec.md#9-required-tests)), content validation, number formatting, world maths, and command encode/decode round trips.
+- **Studio, one client:** build a starter line using scripted `BuildRequest`s; assert Cash rises at the expected rate and Core Quest completion unlocks the next building.
+- **Studio, two or more clients (`test-multiplayer`):** client A builds while client B stands in A's plot; after `60` seconds both mirrors report the same hash as the server at the same tick; force a resync and verify recovery; verify A's plot clears for B when A leaves.
+- **Soak:** a scripted load harness fills a floor (`500` buildings) and runs for `10` minutes; record server tick time, client frame time, resync count, and memory.
+- **Balance simulator (Lune):** plays the content data through the real simulation with a simple greedy policy; reports time to each Core Quest and layer; fails if the first five minutes drift outside the targets in [Game design](game-design.md#5-first-five-minutes).
