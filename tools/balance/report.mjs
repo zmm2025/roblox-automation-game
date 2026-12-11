@@ -4,7 +4,7 @@ import { cash, clock } from "./format.mjs";
 
 const NAMES = {
 	sunstone_ore: "Sunstone", sunstone_bar: "Sun Bars", sporeglass_ore: "Glowspore", glowglass: "Glowglass",
-	gem: "gems", prism_ore: "Prism", prism_lens: "Prism Lenses", sun_prism: "Solar Crowns", glow_lantern: "Prism Lanterns",
+	gem: "gems", prism_ore: "Prism Ore", prism_lens: "Prism Lenses", sun_prism: "Solar Crowns", glow_lantern: "Prism Lanterns",
 };
 
 /** When things happened, for each persona. */
