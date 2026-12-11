@@ -81,6 +81,18 @@ return function(props: Props): any
 		end)
 	end)
 
+	-- Goes up by one each time something counts towards it.
+	local jumps = Vide.source(0)
+	local lastProgress = 0
+	Vide.effect(function()
+		local order = Store.order()
+		local progress = if order then order.progress else 0
+		if progress > lastProgress then
+			jumps(Vide.untrack(jumps) + 1)
+		end
+		lastProgress = progress
+	end)
+
 	local function ready(): boolean
 		local order = Store.order()
 		return order ~= nil and order.ready == true
@@ -173,6 +185,7 @@ return function(props: Props): any
 			Position = UDim2.fromOffset(right + 2, barTop),
 			Size = UDim2.new(1, -right - pad - 4, 0, layout.bar),
 			textSize = layout.barText,
+			New("UIScale")({ Motion.popWhen(jumps, 1.1) }),
 			fill = function()
 				return if celebrating() then Theme.fills.green else Theme.fills.progress
 			end,

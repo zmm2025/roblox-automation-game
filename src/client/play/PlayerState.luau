@@ -5,10 +5,11 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Breakthrough = require(script.Parent.Parent.juice.Breakthrough)
 local Content = require(ReplicatedStorage.Shared.content.Content)
 local Cues = require("./Cues")
 local Net = require(ReplicatedStorage.Net)
-local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
+local Spotlight = require(script.Parent.Parent.guide.Spotlight)
 local Store = require("../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Text = require(ReplicatedStorage.Shared.util.Text)
@@ -55,9 +56,35 @@ end
 
 local function hearProgress(state: Progress)
 	progress = state
+	Store.quest(state.quest)
 	Store.setFloors(Store.currentFloor(), state.layer)
 	Store.setCoreCharge(state.coreCharge)
 	showOrder()
+end
+
+-- What a quest unlocks, all in one go.
+local function showUnlocks(unlocks: { any })
+	local names: { string }, icons: { string } = {}, {}
+	for _, unlock in unlocks do
+		-- The server says when a layer opens.
+		if unlock.kind ~= "breakthrough" then
+			local name, icon = Wording.reward(Wording.rewardKey(unlock))
+			table.insert(names, name)
+			table.insert(icons, icon)
+			if unlock.kind == "track" or unlock.kind == "upgrade" then
+				Store.setDot("shop", true)
+				Spotlight.show("menu")
+			elseif unlock.kind == "building" then
+				Spotlight.showPart(unlock.id)
+			end
+		end
+	end
+	if #names > 0 then
+		local words = Strings.orders.unlockCard
+		local name = if names[2] then Text.fill(words.both, { first = names[1], second = names[2] }) else names[1]
+		Store.celebrate(words.title, name, icons)
+		Cues.play("Unlock")
+	end
 end
 
 local function finishQuest(layer: number, number: number, sparks: number)
@@ -73,32 +100,14 @@ local function finishQuest(layer: number, number: number, sparks: number)
 
 	local quests = Content.quests[layer]
 	local quest = quests and quests[number]
-	task.delay(UNLOCK_SECONDS, function()
-		for _, unlock in (if quest then quest.unlocks else {}) :: { any } do
-			-- The server says when a layer opens.
-			if unlock.kind ~= "breakthrough" then
-				local name, icon = Wording.reward(Wording.rewardKey(unlock))
-				Store.celebrate(Strings.orders.unlockCard.title, name, icon)
-				Cues.play("Unlock")
-			end
-		end
-	end)
-end
-
-local function breakThrough(layer: number, cash: number)
-	task.delay(UNLOCK_SECONDS, function()
-		local title = Text.fill(Strings.breakthrough.title, { layer = layer })
-		Store.celebrate(title, Strings.layers[layer].name, "core", layer)
-		Store.toast(Text.fill(Strings.breakthrough.reward, { cash = NumberFormat.cash(cash) }), "success", "coin")
-		Cues.play("Breakthrough")
-	end)
+	task.delay(UNLOCK_SECONDS, showUnlocks, if quest then quest.unlocks else {})
 end
 
 local function hearReward(reward: any)
 	if reward.kind == "Quest" then
 		finishQuest(reward.layer, reward.quest, reward.sparks)
 	elseif reward.kind == "Breakthrough" then
-		breakThrough(reward.layer, reward.cash)
+		task.delay(UNLOCK_SECONDS, Breakthrough.play, reward.layer, reward.cash)
 	elseif reward.kind == "Variant" then
 		local variant = (Strings.variants :: any)[reward.variant]
 		Store.toast(variant.banner, "rare", "sparkle")

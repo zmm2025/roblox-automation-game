@@ -1,0 +1,253 @@
+--!strict
+-- What points at things in the world: an arrow that bobs over them, a beam of light, an outline on the floor, and a
+-- trail of chevrons to follow. There's one of each, moved around.
+
+local GuiService = game:GetService("GuiService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Pieces = require(script.Parent.Parent.factory.Pieces)
+local Theme = require("../ui/Theme")
+local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
+
+export type Spot = {
+	-- The middle of the outline, on the floor, and its size in studs.
+	frame: CFrame,
+	width: number,
+	depth: number,
+	-- How high over the floor the arrow points at.
+	height: number,
+	-- The way for a belt, if that's what it is. Otherwise the trail comes from the player.
+	path: { Vector3 }?,
+}
+
+local Pointer = {}
+
+local GOLD = Theme.colors.gold
+local CHEVRON = Color3.fromHex("#fff27a")
+
+local ARROW_STUDS = 4.4
+local BOB_STUDS, BOB_SECONDS = 1.1, 0.8
+local BEAM_STUDS = 34
+local LINE_STUDS = 0.5
+local CHEVRONS = 9
+local CHEVRON_GAP = 4
+local CHEVRON_SPEED = 9
+-- There's no trail from a player who is nearer than this.
+local NEAR_STUDS = 12
+local FLOAT_STUDS = 0.35
+
+type Chevron = { left: BasePart, right: BasePart }
+
+local folder: Folder? = nil
+local arrow: { { part: BasePart, offset: CFrame } } = {}
+local beam: BasePart
+local lines: { BasePart } = {}
+local chevrons: { Chevron } = {}
+
+local shown: Spot? = nil
+local shownAt = 0
+
+local function newPart(parent: Instance, size: Vector3, color: Color3): Part
+	local part = Pieces.block(size, color, Enum.Material.Neon)
+	part.Parent = parent
+	return part
+end
+
+local function build(): Folder
+	local made = Instance.new("Folder")
+	made.Name = "Guide"
+
+	-- A fat arrow, seen from the front: a shaft, and a head of two wedges. Its point is at the origin.
+	local model = Instance.new("Model")
+	model.Name = "Arrow"
+	local head, thick = ARROW_STUDS * 0.5, 1
+	local function add(part: BasePart, offset: CFrame)
+		part.Name = "Arrow"
+		part.Parent = model
+		table.insert(arrow, { part = part, offset = offset })
+	end
+	add(
+		Pieces.block(Vector3.new(head * 0.95, ARROW_STUDS - head, thick), GOLD, Enum.Material.Neon),
+		CFrame.new(0, head + (ARROW_STUDS - head) / 2, 0)
+	)
+	for _, side in { -1, 1 } do
+		local wedge = Instance.new("WedgePart")
+		Pieces.still(wedge, GOLD, Enum.Material.Neon)
+		wedge.Size = Vector3.new(thick, head, head)
+		-- A wedge slopes up towards its back.
+		add(
+			wedge,
+			CFrame.new(side * head / 2, head / 2, 0)
+				* CFrame.Angles(0, side * math.pi / 2, 0)
+				* CFrame.Angles(0, 0, math.pi)
+		)
+	end
+	-- So it shows up against anything, and through it.
+	local outline = Instance.new("Highlight")
+	outline.FillTransparency = 1
+	outline.OutlineColor = Theme.colors.ink
+	outline.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+	outline.FillColor = GOLD
+	outline.FillTransparency = 0.15
+	outline.Parent = model
+	model.Parent = made
+
+	beam = newPart(made, Vector3.new(BEAM_STUDS, 3, 3), GOLD);
+	(beam :: Part).Shape = Enum.PartType.Cylinder
+	beam.Transparency = 0.72
+	for side = 1, 4 do
+		lines[side] = newPart(made, Vector3.one, GOLD)
+	end
+	for index = 1, CHEVRONS do
+		local size = Vector3.new(0.7, 0.2, 2.2)
+		chevrons[index] = { left = newPart(made, size, CHEVRON), right = newPart(made, size, CHEVRON) }
+	end
+	return made
+end
+
+local function placeArrow(spot: Spot, clock: number)
+	local camera = workspace.CurrentCamera
+	local tip = spot.frame.Position + Vector3.yAxis * spot.height
+	local bob = if GuiService.ReducedMotionEnabled then 0.5 else math.abs(math.sin(clock / BOB_SECONDS * math.pi))
+	local at = tip + Vector3.yAxis * (0.8 + BOB_STUDS * bob)
+	local toCamera = (camera.CFrame.Position - at) * Vector3.new(1, 0, 1)
+	local frame = if toCamera.Magnitude > 0.1 then CFrame.lookAt(at, at + toCamera) else CFrame.new(at)
+	for _, piece in arrow do
+		piece.part.CFrame = frame * piece.offset
+	end
+end
+
+local function placeLines(spot: Spot, clock: number)
+	local beat = if GuiService.ReducedMotionEnabled then 0 else 0.5 + 0.5 * math.sin(clock * 6)
+	local width, depth = spot.width + beat * 0.9, spot.depth + beat * 0.9
+	local floor = spot.frame * CFrame.new(0, FLOAT_STUDS, 0)
+	for side, part in lines do
+		local isLong = side <= 2
+		local sign = if side % 2 == 0 then 1 else -1
+		part.Size = if isLong
+			then Vector3.new(width + LINE_STUDS, 0.3, LINE_STUDS)
+			else Vector3.new(LINE_STUDS, 0.3, depth + LINE_STUDS)
+		part.CFrame = floor
+			* (if isLong then CFrame.new(0, 0, sign * depth / 2) else CFrame.new(sign * width / 2, 0, 0))
+		part.Transparency = 0.35 * beat
+	end
+end
+
+local function hideChevrons(from: number)
+	for index = from, CHEVRONS do
+		chevrons[index].left.Transparency = 1
+		chevrons[index].right.Transparency = 1
+	end
+end
+
+-- The points to lead the player along.
+local function trailOf(spot: Spot): { Vector3 }?
+	if spot.path then
+		return spot.path
+	end
+	local character = Players.LocalPlayer.Character
+	local root = character and character.PrimaryPart
+	if root == nil then
+		return nil
+	end
+	local to = spot.frame.Position
+	local from = Vector3.new(root.Position.X, to.Y, root.Position.Z)
+	local away = to - from
+	local stop = away.Magnitude - math.max(spot.width, spot.depth) / 2
+	if stop < NEAR_STUDS - 4 or math.abs(root.Position.Y - to.Y) > 20 then
+		return nil
+	end
+	return { from + away.Unit * 4, from + away.Unit * stop }
+end
+
+local function placeChevrons(spot: Spot, clock: number)
+	local points = trailOf(spot)
+	if points == nil then
+		hideChevrons(1)
+		return
+	end
+	local lengths, total = {}, 0
+	for index = 1, #points - 1 do
+		lengths[index] = (points[index + 1] - points[index]).Magnitude
+		total += lengths[index]
+	end
+	local gap = math.max(CHEVRON_GAP, total / CHEVRONS)
+	local offset = if GuiService.ReducedMotionEnabled then 0 else (clock * CHEVRON_SPEED) % gap
+	local used = 0
+	for index = 1, CHEVRONS do
+		local along = offset + (index - 1) * gap
+		if along > total then
+			break
+		end
+		local leg, rest = 1, along
+		while leg < #lengths and rest > lengths[leg] do
+			rest -= lengths[leg]
+			leg += 1
+		end
+		local from, to = points[leg], points[leg + 1]
+		if lengths[leg] < 0.1 then
+			continue
+		end
+		used += 1
+		local at = CFrame.lookAt(from:Lerp(to, math.min(rest / lengths[leg], 1)), to + (to - from))
+			* CFrame.new(0, FLOAT_STUDS, 0)
+		-- They fade in at one end and out at the other.
+		local edge = math.min(along, total - along) / 3
+		local transparency = 1 - math.clamp(edge, 0, 1) * 0.9
+		local chevron = chevrons[used]
+		for side, part in { [-1] = chevron.left, [1] = chevron.right } do
+			part.CFrame = at * CFrame.Angles(0, side * math.rad(42), 0) * CFrame.new(side * 0.1, 0, 0.75)
+			part.Transparency = transparency
+		end
+	end
+	hideChevrons(used + 1)
+end
+
+local function frame()
+	local spot = shown
+	if spot == nil or workspace.CurrentCamera == nil then
+		return
+	end
+	local clock = os.clock() - shownAt
+	placeArrow(spot, clock)
+	placeLines(spot, clock)
+	placeChevrons(spot, clock)
+	beam.CFrame = CFrame.new(spot.frame.Position + Vector3.yAxis * BEAM_STUDS / 2) * CFrame.Angles(0, 0, math.pi / 2)
+	beam.Transparency = if GuiService.ReducedMotionEnabled then 0.75 else 0.75 + 0.08 * math.sin(clock * 5)
+end
+
+-- Points at something, or at nothing with nil.
+function Pointer.show(spot: Spot?)
+	if spot and (shown == nil or (shown.frame.Position - spot.frame.Position).Magnitude > 0.5) then
+		shownAt = os.clock()
+	end
+	shown = spot
+	local made = folder
+	if made then
+		made.Parent = if spot then workspace else nil
+	end
+end
+
+-- Where it's pointing.
+function Pointer.at(): Vector3?
+	return if shown then shown.frame.Position + Vector3.yAxis * shown.height else nil
+end
+
+-- A block of cells on a floor.
+function Pointer.cells(plotIndex: number, floor: number, x: number, z: number, width: number, depth: number): Spot
+	return {
+		frame = WorldConfig.cellToWorld(plotIndex, floor, x + (width - 1) / 2, z + (depth - 1) / 2),
+		width = width * WorldConfig.CELL,
+		depth = depth * WorldConfig.CELL,
+		height = 5,
+	}
+end
+
+function Pointer.start()
+	folder = build()
+	RunService.PreRender:Connect(frame)
+end
+
+return Pointer

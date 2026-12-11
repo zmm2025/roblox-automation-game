@@ -1,0 +1,132 @@
+--!strict
+-- The Core lights up as it takes things in: a column of light that gets brighter the faster they come, with coins
+-- leaping out of it.
+
+local GuiService = game:GetService("GuiService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Content = require(ReplicatedStorage.Shared.content.Content)
+local FactoryView = require(script.Parent.Parent.factory.FactoryView)
+local Pieces = require(script.Parent.Parent.factory.Pieces)
+local SimClient = require(script.Parent.Parent.sim.SimClient)
+local Theme = require("../ui/Theme")
+local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
+
+local CoreGlow = {}
+
+-- How much brighter one sale makes it, and how much of that goes each second.
+local KICK = 0.3
+local COOL = 1.4
+local COLUMN_STUDS = 30
+local COLUMN_WIDTH = 9
+local MOST_COINS = 30 -- a second
+-- A sale that is further than this from the Core's intake went somewhere else.
+local NEAR_STUDS = 12
+
+local heat = 0
+-- Coins that may still be thrown.
+local allowance = MOST_COINS
+local isLit = false
+
+local column: Part
+local light: PointLight
+local coins: ParticleEmitter
+
+local function build()
+	local part =
+		Pieces.block(Vector3.new(COLUMN_STUDS, COLUMN_WIDTH, COLUMN_WIDTH), Theme.colors.gold, Enum.Material.Neon)
+	part.Name = "CoreGlow"
+	part.Shape = Enum.PartType.Cylinder
+	part.Transparency = 1
+	column = part
+
+	local attachment = Instance.new("Attachment")
+	-- The cylinder is on its side, so its left is down.
+	attachment.Position = Vector3.new(-COLUMN_STUDS / 2 + 3, 0, 0)
+	attachment.Parent = part
+	local lamp = Instance.new("PointLight")
+	lamp.Color = Theme.colors.gold
+	lamp.Range = 34
+	lamp.Brightness = 0
+	lamp.Shadows = false
+	lamp.Parent = attachment
+	light = lamp
+
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Enabled = false
+	emitter.Color = ColorSequence.new(Color3.fromHex("#fff6b0"), Theme.colors.gold)
+	emitter.LightEmission = 0.8
+	emitter.LightInfluence = 0
+	emitter.Lifetime = NumberRange.new(0.6, 1)
+	emitter.Speed = NumberRange.new(22, 34)
+	emitter.EmissionDirection = Enum.NormalId.Right
+	emitter.SpreadAngle = Vector2.new(28, 28)
+	emitter.Acceleration = Vector3.new(0, -60, 0)
+	emitter.RotSpeed = NumberRange.new(-400, 400)
+	emitter.Size = NumberSequence.new(1.1, 0.5)
+	emitter.Parent = attachment
+	coins = emitter
+end
+
+local function place(plotIndex: number, floor: number)
+	local core = Content.core
+	local middle =
+		WorldConfig.cellToWorld(plotIndex, floor, core.x + (core.width - 1) / 2, core.z + (core.depth - 1) / 2)
+	local frame = middle * CFrame.new(0, COLUMN_STUDS / 2, 0) * CFrame.Angles(0, 0, math.pi / 2)
+	column.CFrame = frame
+	isLit = true
+	column.Parent = workspace
+end
+
+-- A sale to the Core: `size` is how much to make of it, and 1 is an ordinary item.
+function CoreGlow.kick(position: Vector3, size: number)
+	local plotIndex = SimClient.localPlot()
+	local onPlot, floor = WorldConfig.locate(position)
+	if plotIndex == nil or onPlot ~= plotIndex or floor == nil then
+		return
+	end
+	local mouth = FactoryView.coreMouth(plotIndex, floor)
+	if mouth == nil or (mouth - position).Magnitude > NEAR_STUDS then
+		return
+	end
+	place(plotIndex, floor)
+	heat = math.min(heat + KICK * size, 1)
+	local count = math.min(math.ceil(2 * size), allowance // 1)
+	if count > 0 then
+		allowance -= count
+		coins:Emit(count)
+	end
+end
+
+local function frame(dt: number)
+	allowance = math.min(allowance + MOST_COINS * dt, MOST_COINS)
+	if not isLit then
+		return
+	end
+	heat = math.max(heat - COOL * dt * (0.3 + heat), 0)
+	if heat <= 0 then
+		isLit = false
+		column.Transparency = 1
+		light.Brightness = 0
+		return
+	end
+	column.Transparency = 1 - 0.28 * heat
+	light.Brightness = 3 * heat
+	if not GuiService.ReducedMotionEnabled then
+		local width = COLUMN_WIDTH * (0.85 + 0.3 * heat)
+		column.Size = Vector3.new(COLUMN_STUDS, width, width)
+	end
+end
+
+function CoreGlow.start()
+	build()
+	FactoryView.sold:Connect(function(plotIndex: number, _item: any, variant: string, _value: number, position: Vector3)
+		if plotIndex == SimClient.localPlot() then
+			CoreGlow.kick(position, if variant == "none" then 1 else 4)
+		end
+	end)
+	RunService.PreRender:Connect(frame)
+end
+
+return CoreGlow

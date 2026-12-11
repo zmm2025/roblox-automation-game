@@ -1,0 +1,239 @@
+--!strict
+--# selene: allow(mixed_table)
+-- What the guide says, on a banner at the top of the screen, and what it points at: a button, or whatever is in the
+-- world but out of view.
+
+local GuiService = game:GetService("GuiService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Anchors = require("../Anchors")
+local Icon = require("../components/Icon")
+local KeyHint = require("../components/KeyHint")
+local Label = require("../components/Label")
+local Motion = require("../Motion")
+local New = require("../New")
+local Pointer = require(script.Parent.Parent.Parent.guide.Pointer)
+local Shape = require("../components/Shape")
+local Store = require("../../state/Store")
+local Theme = require("../Theme")
+local Vide = require(ReplicatedStorage.Packages.Vide)
+local Viewport = require("../Viewport")
+
+local REGULAR = { height = 58, text = 30, top = 76, shift = 0, buildTop = 22 }
+-- Below what is in the corners, which nearly meet.
+local COMPACT = { height = 34, text = 18, top = 80, shift = -34, buildTop = 34 }
+
+local ARROW = 64
+local BOB = 12
+local BOB_SECONDS = 0.45
+-- How far from the edges of the screen it stays, for something out of view.
+local EDGE = 90
+
+local KEY = "{key}"
+
+local function Banner(layout: typeof(REGULAR)): any
+	local shown = Vide.source(nil :: Store.Guide?)
+	Vide.effect(function()
+		local guide = Store.guide()
+		if guide then
+			shown(guide)
+		end
+	end)
+	local function present(): boolean
+		return Store.guide() ~= nil and Store.screen() == nil and Store.cinematic() == nil
+	end
+	local scale: UIScale = New("UIScale")({
+		Motion.animate({
+			Scale = function()
+				return if present() then 1 else 0
+			end,
+		}, function()
+			return if present() then Theme.motion.panelIn else Theme.motion.panelOut
+		end),
+	})
+	Vide.effect(function()
+		Store.guide()
+		if Vide.untrack(present) then
+			Motion.pop(scale, 1.12)
+		end
+	end)
+
+	-- The words, with the button where it goes.
+	local function words(): any
+		local guide = shown()
+		if guide == nil then
+			return nil
+		end
+		local function piece(text: string, order: number): any
+			if text == "" then
+				return nil
+			end
+			return Label({
+				Text = text,
+				size = layout.text,
+				AutomaticSize = Enum.AutomaticSize.X,
+				Size = UDim2.fromScale(0, 1),
+				LayoutOrder = order,
+			})
+		end
+		local from, to = string.find(guide.text, KEY, 1, true)
+		if from == nil or to == nil or guide.action == nil then
+			return piece(guide.text, 1)
+		end
+		return {
+			piece(string.gsub(string.sub(guide.text, 1, from - 1), "%s+$", ""), 1),
+			KeyHint({ action = guide.action, size = layout.text * 1.15, LayoutOrder = 2 }),
+			piece(string.gsub(string.sub(guide.text, to + 1), "^%s+", ""), 3),
+		}
+	end
+
+	return New("Frame")({
+		Name = "Banner",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = function()
+			local top = if Store.buildActive() then layout.buildTop else layout.top
+			return UDim2.new(0.5, layout.shift, 0, top)
+		end,
+		AutomaticSize = Enum.AutomaticSize.X,
+		Size = UDim2.fromOffset(0, layout.height),
+		BackgroundColor3 = Theme.colors.white,
+		Visible = Motion.linger(present, Theme.motion.panelOut.Time),
+		scale,
+		Shape.corner(Theme.radius.round),
+		Shape.fill(Theme.fills.purple),
+		Shape.outline(Theme.stroke.thick),
+		New("UIPadding")({
+			PaddingLeft = UDim.new(0, layout.height * 0.5),
+			PaddingRight = UDim.new(0, layout.height * 0.5),
+		}),
+		New("UIListLayout")({
+			FillDirection = Enum.FillDirection.Horizontal,
+			VerticalAlignment = Enum.VerticalAlignment.Center,
+			Padding = UDim.new(0, layout.text * 0.4),
+		}),
+		words,
+	})
+end
+
+-- Whether something can be seen, and isn't on its way off the screen.
+local function isSeen(object: GuiObject, screen: Vector2): boolean
+	local at: Instance? = object
+	while at and at:IsA("GuiObject") do
+		if not at.Visible then
+			return false
+		end
+		at = at.Parent
+	end
+	local middle = object.AbsolutePosition + object.AbsoluteSize / 2
+	return at ~= nil and middle.X > 0 and middle.Y > 0 and middle.X < screen.X and middle.Y < screen.Y
+end
+
+local function Finger(): any
+	local arrow: Frame = Icon({
+		name = "pointer",
+		size = ARROW,
+		AnchorPoint = Vector2.new(0.5, 1),
+		Visible = false,
+		ZIndex = 8,
+	})
+	local ring: Frame = New("Frame")({
+		Name = "Ring",
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Visible = false,
+		ZIndex = 7,
+		Shape.corner(18),
+		Shape.outline(5, Theme.colors.gold),
+	})
+	local root: Frame = New("Frame")({
+		Name = "Finger",
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(1, 1),
+		arrow,
+		ring,
+	})
+
+	-- Puts the arrow's point somewhere, in pixels from the root's corner. `turn` is which way it points: 0 is down.
+	local function aim(x: number, y: number, turn: number, beat: number)
+		local scale = Viewport.scale()
+		local back = math.rad(turn)
+		-- Away from what it points at.
+		local out = Vector2.new(math.sin(back), -math.cos(back)) * (ARROW / 2 + 4 + BOB * beat)
+		arrow.AnchorPoint = Vector2.new(0.5, 0.5)
+		arrow.Position = UDim2.fromOffset(x / scale + out.X, y / scale + out.Y)
+		arrow.Rotation = turn
+		arrow.Visible = true
+	end
+
+	local function frame()
+		local beat = if GuiService.ReducedMotionEnabled
+			then 0
+			else 0.5 + 0.5 * math.sin(os.clock() / BOB_SECONDS * math.pi)
+		local size, corner = root.AbsoluteSize, root.AbsolutePosition
+		local name = Vide.untrack(Store.guideAnchor)
+		local anchor = if name then Anchors.get(name) else nil
+		local isBusy = Vide.untrack(Store.cinematic) ~= nil
+		if anchor and not isBusy and isSeen(anchor, size + corner) then
+			local scale = Viewport.scale()
+			local at, span = anchor.AbsolutePosition - corner, anchor.AbsoluteSize
+			local middle = at + span / 2
+			ring.Position = UDim2.fromOffset(middle.X / scale, middle.Y / scale)
+			local grow = 10 + 8 * beat
+			ring.Size = UDim2.fromOffset(span.X / scale + grow, span.Y / scale + grow)
+			ring.Visible = true
+			if middle.X < size.X * 0.2 then
+				aim(at.X + span.X, middle.Y, 90, beat)
+			elseif middle.Y > size.Y * 0.4 then
+				aim(middle.X, at.Y, 0, beat)
+			else
+				aim(middle.X, at.Y + span.Y, 180, beat)
+			end
+			return
+		end
+		ring.Visible = false
+		arrow.Visible = false
+
+		-- Towards whatever is out of view in the world.
+		local target, camera = Pointer.at(), workspace.CurrentCamera
+		if target == nil or camera == nil or isBusy then
+			return
+		end
+		local point, visible = camera:WorldToViewportPoint(target)
+		if visible then
+			return
+		end
+		local relative = camera.CFrame:PointToObjectSpace(target)
+		local way = Vector2.new(relative.X, -relative.Y)
+		if relative.Z > 0 and math.abs(way.X) < 1 then
+			-- Straight behind.
+			way = Vector2.new(1, 0)
+		elseif relative.Z > 0 then
+			way = Vector2.new(way.X, 0)
+		elseif point.Z > 0 then
+			way = Vector2.new(point.X, point.Y) - camera.ViewportSize / 2
+		end
+		way = if way.Magnitude > 0.001 then way.Unit else Vector2.new(0, 1)
+		local middle = size / 2
+		local room = middle - Vector2.one * EDGE * Viewport.scale()
+		local reach = math.min(room.X / math.max(math.abs(way.X), 1e-3), room.Y / math.max(math.abs(way.Y), 1e-3))
+		local at = middle + way * reach
+		aim(at.X, at.Y, math.deg(math.atan2(way.Y, way.X)) - 90, beat)
+	end
+	Vide.cleanup(RunService.PreRender:Connect(frame))
+	return root
+end
+
+return function(): any
+	return {
+		Vide.switch(Viewport.compact)({
+			[true] = function()
+				return Banner(COMPACT)
+			end,
+			[false] = function()
+				return Banner(REGULAR)
+			end,
+		}),
+		Finger(),
+	}
+end

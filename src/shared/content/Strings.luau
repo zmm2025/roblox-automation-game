@@ -250,6 +250,7 @@ return {
 		breakthroughReady = "Ready to break through!",
 		unlockCard = {
 			title = "New Unlock!",
+			both = "{first} + {second}",
 			confirm = "Awesome!",
 		},
 		rush = {
@@ -260,53 +261,95 @@ return {
 		},
 	},
 
+	-- One line each. `keyboard`, `touch` and `gamepad` are for players with those; the rest get `prompt`. The button to
+	-- press goes in place of {key}.
 	tutorial = {
-		{
-			id = "mine_ore",
+		mine_ore = {
 			prompt = "Mine the glowing Sunstone rock",
-			keyboard = "Click or press {key} to mine Sunstone",
-			touch = "Tap the glowing Sunstone to mine",
-			gamepad = "Press {key} to mine the Sunstone",
+			keyboard = "Hold {key} to mine Sunstone",
+			touch = "Hold the glowing Sunstone to mine",
+			gamepad = "Hold {key} to mine Sunstone",
 		},
-		{
-			id = "first_sale",
+		first_sale = {
 			prompt = "Walk to the Core Drill to sell",
 		},
-		{
-			id = "place_drill",
-			prompt = "Place a Drill on the glowing node",
-			keyboard = "Press {key}, then click to place Drill",
-			touch = "Tap Build, then place your first Drill",
-			gamepad = "Press {key}, then place your first Drill",
+		-- Getting a part in hand: from outside build mode, and in it.
+		pick_part = {
+			prompt = "Grab a {part}",
+			keyboard = "Press {key} to grab a {part}",
+			touch = "Tap Build to place a {part}",
+			gamepad = "Press {key} to start building",
 		},
-		{
-			id = "draw_belt",
+		pick_part_building = {
+			prompt = "Grab a {part}",
+			keyboard = "Press {key} to grab a {part}",
+			touch = "Tap the {part}",
+			gamepad = "Press {key} to pick the {part}",
+		},
+		place_drill = {
+			prompt = "Place a Drill on the glowing node",
+			keyboard = "Click the glowing rock to place it",
+			touch = "Tap the glowing rock, then the tick",
+			gamepad = "Aim at the rock and press {key}",
+		},
+		draw_belt = {
 			prompt = "Drag a Belt to the Core Drill",
 			keyboard = "Click and drag a Belt to Core",
 			touch = "Drag a Belt straight to the Core",
 			gamepad = "Hold {key} and drag Belt to Core",
 		},
-		{
-			id = "second_drill",
+		second_drill = {
 			prompt = "Place another Drill feeding the same Belt",
 		},
-		{
-			id = "place_forge",
+		place_forge = {
 			prompt = "Build a Forge for 4x Sun Bars",
 		},
-		{
-			id = "first_shiny",
+		join_forge = {
+			prompt = "Drag a Belt from the Forge to Core",
+		},
+		save_drill = {
+			prompt = "Mine more to buy a Drill",
+		},
+		save_forge = {
+			prompt = "Mine more to buy a Forge",
+		},
+		mine_more = {
+			prompt = "Keep mining for extra cash",
+		},
+		leave_build = {
+			prompt = "Close Build to get mining",
+			keyboard = "Press {key} to get back to mining",
+			touch = "Tap Done to get back to mining",
+			gamepad = "Press {key} to get back to mining",
+		},
+		open_build = {
+			prompt = "Open Build to upgrade a Drill",
+			keyboard = "Press {key} to upgrade your Drills",
+			touch = "Tap Build to upgrade your Drills",
+			gamepad = "Press {key} to upgrade your Drills",
+		},
+		upgrade_drill = {
+			prompt = "Upgrade your Drills to Mk 2",
+			keyboard = "Point at a Drill and press {key}",
+			touch = "Tap a Drill, then Upgrade",
+			gamepad = "Aim at a Drill and press {key}",
+		},
+		open_shop = {
+			prompt = "New upgrade! Open the Shop",
+		},
+		buy_upgrade = {
+			prompt = "Buy your first upgrade!",
+		},
+		go_home = {
+			prompt = "Head back to your mine",
+		},
+		first_shiny = {
 			prompt = "A Shiny! Rare drops pay 10x cash!",
 		},
-		{
-			id = "breakthrough_layer_2",
-			prompt = "Core charged! Breaking into Layer 2!",
-		},
-		{
-			id = "first_meteor",
+		first_meteor = {
 			prompt = "A meteor landed! Mine it for loot",
 		},
-	} :: { { id: string, prompt: string, keyboard: string?, touch: string?, gamepad: string? } },
+	} :: { [string]: { prompt: string, keyboard: string?, touch: string?, gamepad: string? } },
 
 	hud = {
 		cashPerSecond = "+{cash}/s",
@@ -411,6 +454,10 @@ return {
 		offlineVault = "Offline Vault",
 		buy = "Buy",
 		maxed = "Maxed",
+		-- Where to unlock what isn't on sale yet.
+		lockedQuest = "Finish Core Quest {quest}",
+		lockedLayer = "Reach Layer {layer}",
+		nextLevel = "Next: {effect}",
 		notEnoughSparks = "Not enough Sparks",
 		tracks = {
 			pickaxe = {
@@ -540,6 +587,7 @@ return {
 
 	breakthrough = {
 		rumble = "The floor is cracking!",
+		number = "Layer {layer}",
 		title = "Layer {layer} Unlocked!",
 		reward = "Breakthrough bonus! +{cash}",
 	},

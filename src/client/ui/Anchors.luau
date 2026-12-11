@@ -1,18 +1,24 @@
 --!strict
--- Parts of the HUD that other code needs to find: where coins fly to, and what a gamepad selects first.
+-- Parts of the HUD that other code needs to find: where coins fly to, what a gamepad selects first, and what the guide
+-- points at.
+--
+--   "cash", "order", "menu"     "menu" is the first button of the rail, which opens the shop
+--   "build", "done"             the buttons that start and end build mode
+--   "place"                     the tick on touch
+--   "slot1" to "slot8"          the hotbar
+--   "tool_Upgrade", ...         the toolbar
+--   "buy_core_boost", ...       the shop's buttons
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Vide = require(ReplicatedStorage.Packages.Vide)
 
-type Name = "cash" | "order" | "menu"
-
 local Anchors = {}
 
-local instances: { [Name]: GuiObject } = {}
+local instances: { [string]: GuiObject } = {}
 
 -- A Vide action that registers an instance.
-function Anchors.set(name: Name): any
+function Anchors.set(name: string): any
 	return Vide.action(function(instance)
 		instances[name] = instance :: GuiObject
 		Vide.cleanup(function()
@@ -23,7 +29,7 @@ function Anchors.set(name: Name): any
 	end)
 end
 
-function Anchors.get(name: Name): GuiObject?
+function Anchors.get(name: string): GuiObject?
 	return instances[name]
 end
 

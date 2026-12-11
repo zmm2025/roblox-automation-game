@@ -1,9 +1,11 @@
 --!strict
 --# selene: allow(mixed_table)
--- A named icon. Drawn from shapes for now (see Icons); real art can replace the inside of this without changing how
--- it's used.
+-- A named icon: real art where there is some, and otherwise drawn from shapes (see Icons).
 --   Icon { name = "coin", size = 48 }      Icon { name = "ore", size = 48, color = Color3 }
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Atlas = require(ReplicatedStorage.Shared.Icons)
 local Icons = require("../Icons")
 local New = require("../New")
 local Props = require("../Props")
@@ -13,7 +15,7 @@ export type Props = {
 	-- An icon from Icons, or an item or building id.
 	name: string | () -> string,
 	size: number,
-	-- Replaces the icon's main colour.
+	-- Replaces the main colour of an icon drawn from shapes.
 	color: Color3?,
 	[any]: any,
 }
@@ -45,7 +47,30 @@ local function ringStroke(color: Color3, thickness: number): any
 	})
 end
 
+-- Names that go by another one in the art.
+local ART: { [string]: string } = { gem = "gem_rare" }
+
+local function picture(name: string): any
+	local art = Atlas.get(name)
+	return New("ImageLabel")({
+		Name = "Picture",
+		BackgroundTransparency = 1,
+		-- The art leaves a little room around itself.
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(1.12, 1.12),
+		Image = art.Image,
+		ImageRectOffset = art.ImageRectOffset,
+		ImageRectSize = art.ImageRectSize,
+		ScaleType = Enum.ScaleType.Fit,
+	})
+end
+
 local function draw(name: string, size: number, color: Color3?): any
+	local art = ART[name] or name
+	if color == nil and Atlas.has(art) then
+		return picture(art)
+	end
 	local outline = math.max(size * OUTLINE, 1.5)
 	local outlines, fills = {}, {}
 	for _, shape in Icons.get(name, color) do

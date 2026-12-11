@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Content = require(ReplicatedStorage.Shared.content.Content)
+local CoreGlow = require(script.Parent.Parent.juice.CoreGlow)
 local Cues = require("./Cues")
 local Effects = require(script.Parent.Parent.factory.Effects)
 local FactoryView = require(script.Parent.Parent.factory.FactoryView)
@@ -18,6 +19,7 @@ local Store = require("../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Text = require(ReplicatedStorage.Shared.util.Text)
 local Theme = require("../ui/Theme")
+local Tills = require("./Tills")
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
 
 local Sales = {}
@@ -27,14 +29,18 @@ local PLAIN = "none"
 local MOST_ITEMS = 12
 local ITEM_SECONDS = 0.045
 local FLIGHT_SECONDS = 0.42
--- The most often that one seller's sales are shown.
+-- The most often that one seller's sales are shown, and the most numbers in a second from all of them.
 local POP_SECONDS = 1
+local MOST_POPS = 5
 local MOST_COINS = 14
+-- How many coins fly to the cash each time that a seller's sales are shown.
+local POP_COINS = 3
+-- Once a factory is this fast, its coins are left out.
+local FAST_SALES = 12
 
--- What each seller has taken in since it last showed it, by about where it is.
-type Till = { position: Vector3, cash: number, shownAt: number }
-
-local tills: { [Vector3]: Till } = {}
+-- By about where each seller is.
+local tills = Tills.new(POP_SECONDS, MOST_POPS)
+local places: { [Vector3]: Vector3 } = {}
 
 local function worth(cash: number): string
 	return Text.fill(Strings.hud.salePopup, { cash = NumberFormat.cash(cash) })
@@ -101,6 +107,7 @@ local function hearBagSold(message: any)
 	end
 	task.delay(FLIGHT_SECONDS, function()
 		Effects.ring(mouth, Theme.colors.gold, 12)
+		CoreGlow.kick(mouth, 3)
 		throwCoins(mouth, math.clamp(total, 3, MOST_COINS))
 	end)
 end
@@ -109,26 +116,23 @@ local function hearSold(plotIndex: number, _itemId: string, variantId: string, v
 	if plotIndex ~= SimClient.localPlot() then
 		return
 	end
+	Cues.play("Sale", position)
 	if variantId ~= PLAIN then
+		throwCoins(position, MOST_COINS)
 		Popups.show(position + Vector3.yAxis * 2, worth(value), Theme.variants[variantId].color, 3.6)
 		return
 	end
 	local place = Vector3.new(position.X // 8, position.Y // 8, position.Z // 8)
-	local till = tills[place]
-	if till then
-		till.cash += value
-	else
-		tills[place] = { position = position, cash = value, shownAt = 0 }
-	end
+	places[place] = position
+	Tills.add(tills, place, value)
 end
 
 local function showTills()
-	local now = os.clock()
-	for _, till in tills do
-		if till.cash > 0 and now - till.shownAt >= POP_SECONDS then
-			Popups.show(till.position + Vector3.yAxis * 2, worth(till.cash), Theme.colors.mint)
-			till.cash = 0
-			till.shownAt = now
+	for _, pop in Tills.take(tills, os.clock()) do
+		local position = places[pop.key]
+		Popups.show(position + Vector3.yAxis * 2, worth(pop.cash), Theme.colors.mint, 2.6)
+		if pop.sales <= FAST_SALES then
+			throwCoins(position, math.min(pop.sales, POP_COINS))
 		end
 	end
 end

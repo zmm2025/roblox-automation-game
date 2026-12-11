@@ -53,10 +53,18 @@ export type Moment = {
 	id: number,
 	title: string,
 	name: string,
-	-- An Icon name.
-	icon: string,
-	-- The layer that has opened, if that's what it is.
-	layer: number?,
+	-- Icon names, for each thing that's new.
+	icons: { string },
+}
+
+-- What the guide says: a line of text, with "{key}" where the button for `action` goes.
+export type Guide = { text: string, action: string? }
+
+-- A layer that is opening, for as long as it takes. The rest of the UI keeps out of the way.
+export type Cinematic = {
+	layer: number,
+	-- The floor is giving way, the way down is open, and the new layer has been reached.
+	stage: "rumble" | "ride" | "arrive",
 }
 
 -- Coins flying to the cash, from a point on the screen in pixels.
@@ -66,7 +74,7 @@ export type Screen = "shop" | "codex" | "recore" | "settings" | "more" | "recipe
 
 local MAX_TOASTS = 2
 local TOAST_SECONDS = 3.5
-local MOMENT_SECONDS = 2.4
+local MOMENT_SECONDS = 2.6
 -- Between two moments.
 local MOMENT_GAP_SECONDS = 0.3
 
@@ -81,6 +89,8 @@ local Store = {
 	-- The Core Drill's charge towards the next breakthrough, 0 to 1.
 	coreCharge = source(0),
 
+	-- Which of the deepest floor's quests the player is on. 0 until it's known.
+	quest = source(0),
 	order = source(nil :: Order?),
 	-- Goes up by one each time an order is completed.
 	ordersCompleted = source(0),
@@ -114,6 +124,13 @@ local Store = {
 	toasts = source({} :: { [number]: Toast }),
 	moment = source(nil :: Moment?),
 	coins = source(nil :: Coins?),
+	-- Goes up by one with each coin that gets to the cash.
+	coinsLanded = source(0),
+
+	guide = source(nil :: Guide?),
+	-- The part of the HUD that the guide points at: one of ui/Anchors.
+	guideAnchor = source(nil :: string?),
+	cinematic = source(nil :: Cinematic?),
 
 	screen = source(nil :: Screen?),
 	-- What the menu key opens.
@@ -312,27 +329,66 @@ end
 local lastMoment = 0
 local moments: { Moment } = {}
 
-local function showNextMoment()
+local showNextMoment: () -> ()
+
+-- Takes down a moment, if it's the one that's showing.
+local function endMoment(id: number)
 	local moment = moments[1]
-	if moment == nil then
+	if moment == nil or moment.id ~= id or Store.moment() == nil then
 		return
 	end
-	Store.moment(moment)
-	task.delay(MOMENT_SECONDS, function()
-		Store.moment(nil)
-		task.wait(MOMENT_GAP_SECONDS)
+	Store.moment(nil)
+	task.delay(MOMENT_GAP_SECONDS, function()
 		table.remove(moments, 1)
 		showNextMoment()
 	end)
 end
 
+function showNextMoment()
+	local moment = moments[1]
+	if moment then
+		Store.moment(moment)
+		task.delay(MOMENT_SECONDS, endMoment, moment.id)
+	end
+end
+
 -- Shows something new, once everything before it has had its turn.
-function Store.celebrate(title: string, name: string, icon: string, layer: number?)
+function Store.celebrate(title: string, name: string, icons: { string })
 	lastMoment += 1
-	table.insert(moments, table.freeze({ id = lastMoment, title = title, name = name, icon = icon, layer = layer }))
+	table.insert(moments, table.freeze({ id = lastMoment, title = title, name = name, icons = table.freeze(icons) }))
 	if #moments == 1 then
 		showNextMoment()
 	end
+end
+
+function Store.dismissMoment()
+	local moment = Store.moment()
+	if moment then
+		endMoment(moment.id)
+	end
+end
+
+function Store.setGuide(guide: Guide?, anchor: string?)
+	local before = Store.guide()
+	if
+		(before == nil) ~= (guide == nil)
+		or (before and guide and (before.text ~= guide.text or before.action ~= guide.action))
+	then
+		Store.guide(if guide then table.freeze(guide) else nil)
+	end
+	Store.guideAnchor(anchor)
+end
+
+function Store.setCinematic(cinematic: Cinematic?)
+	if cinematic then
+		Store.setBuildActive(false)
+		Store.screen(nil)
+	end
+	Store.cinematic(if cinematic then table.freeze(cinematic) else nil)
+end
+
+function Store.landCoin()
+	Store.coinsLanded(Store.coinsLanded() + 1)
 end
 
 function Store.setInputMode(mode: InputMode)
