@@ -187,6 +187,16 @@ function World.buildingAt(self: World, plotId: PlotId, floor: number, x: number,
 	return Placement.at(plotOf(self, plotId) :: any, floor, x, z)
 end
 
+function World.crossing(self: World, plotId: PlotId, id: number): number?
+	local plot = plotOf(self, plotId)
+	if plot.dirty then
+		Links.rebuild(plot)
+	end
+	local building = plot.byId[id]
+	local lane = building and building.lanes[2]
+	return if lane then lane.dir else nil
+end
+
 function World.forEachBuilding(self: World, plotId: PlotId, visit: (building: Types.BuildingInfo) -> ())
 	for id, building in plotOf(self, plotId).byId do
 		if id > 0 then

@@ -80,6 +80,7 @@ local fonts = {
 
 -- Draw order of the ScreenGuis.
 local zIndex = {
+	world = 5, -- what floats over the factory
 	hud = 10,
 	modal = 20,
 	overlay = 30, -- tooltips and flying coins

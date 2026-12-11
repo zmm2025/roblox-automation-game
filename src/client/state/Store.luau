@@ -23,6 +23,12 @@ export type Order = {
 
 export type Tool = "place" | "remove" | "move" | "upgrade"
 
+-- A building that the player has picked. `upgrade` is what its next Mk costs, or nil at its last.
+export type BuildTarget = { id: number, typeId: string, tier: number, upgrade: number?, refund: number }
+
+-- What to say about whatever is being lined up: what it costs (less than 0 pays back), and what is wrong with it.
+export type BuildTip = { price: number?, text: string?, ok: boolean }
+
 export type HotbarSlot = { buildingId: string, cost: number, unlocked: boolean }
 
 -- With no kind, secondsLeft counts down to the next event.
@@ -56,7 +62,7 @@ export type Moment = {
 -- Coins flying to the cash, from a point on the screen in pixels.
 export type Coins = { from: Vector2, count: number }
 
-export type Screen = "shop" | "codex" | "recore" | "settings" | "more" | "recipes"
+export type Screen = "shop" | "codex" | "recore" | "settings" | "more" | "recipes" | "build"
 
 local MAX_TOASTS = 2
 local TOAST_SECONDS = 3.5
@@ -83,8 +89,13 @@ local Store = {
 
 	buildActive = source(false),
 	buildTool = source("place" :: Tool),
-	-- The selected hotbar slot, or nil.
-	buildSlot = source(nil :: number?),
+	-- The building that is ready to place, and the one that has been picked up to move.
+	buildPart = source(nil :: string?),
+	buildCarry = source(nil :: string?),
+	buildTarget = source(nil :: BuildTarget?),
+	buildTip = source(nil :: BuildTip?),
+	-- Everything there is to build, and the first slots of the hotbar. The hotbar's last one opens the build menu.
+	parts = source({} :: { HotbarSlot }),
 	hotbar = source({} :: { HotbarSlot }),
 
 	-- What the player has unlocked, by building or feature id.
@@ -163,7 +174,10 @@ function Store.setBuildActive(active: boolean)
 	Store.buildActive(active)
 	if not active then
 		Store.buildTool("place")
-		Store.buildSlot(nil)
+		Store.buildPart(nil)
+		Store.buildCarry(nil)
+		Store.buildTarget(nil)
+		Store.buildTip(nil)
 	end
 end
 
@@ -173,8 +187,10 @@ end
 
 function Store.setBuildTool(tool: Tool)
 	Store.buildTool(tool)
+	Store.buildCarry(nil)
+	Store.buildTarget(nil)
 	if tool ~= "place" then
-		Store.buildSlot(nil)
+		Store.buildPart(nil)
 	end
 end
 
@@ -183,20 +199,46 @@ function Store.toggleBuildTool(tool: Tool)
 	Store.setBuildTool(if Store.buildTool() == tool then "place" else tool)
 end
 
-function Store.setHotbar(slots: { HotbarSlot })
-	Store.hotbar(slots)
+function Store.setParts(parts: { HotbarSlot }, hotbar: { HotbarSlot })
+	Store.parts(parts)
+	Store.hotbar(hotbar)
 end
 
--- Selects a hotbar slot, or deselects with nil. Does nothing for a locked or empty slot.
-function Store.selectSlot(index: number?)
-	if index ~= nil then
-		local slot = Store.hotbar()[index]
-		if slot == nil or not slot.unlocked then
-			return
-		end
-		Store.buildTool("place")
+-- Gets a building ready to place, starting build mode, or puts it away with nil.
+function Store.holdPart(id: string?)
+	if id ~= nil then
+		Store.setBuildActive(true)
+		Store.setBuildTool("place")
 	end
-	Store.buildSlot(index)
+	Store.buildPart(id)
+end
+
+-- The hotbar slot of what the player is holding.
+function Store.buildSlot(): number?
+	local part = Store.buildPart()
+	if part == nil then
+		return nil
+	end
+	local slots = Store.hotbar()
+	for index, slot in slots do
+		if slot.buildingId == part then
+			return index
+		end
+	end
+	return #slots + 1
+end
+
+-- Selects a hotbar slot, or deselects with nil. The one after the last opens the build menu. Does nothing for a locked
+-- slot.
+function Store.selectSlot(index: number?)
+	local slot = if index then Store.hotbar()[index] else nil
+	if index == nil then
+		Store.holdPart(nil)
+	elseif slot == nil then
+		Store.toggleScreen("build")
+	elseif slot.unlocked then
+		Store.holdPart(slot.buildingId)
+	end
 end
 
 -- Moves the selection left (-1) or right (1), skipping locked slots.
@@ -212,12 +254,16 @@ function Store.stepSlot(direction: number)
 	end
 end
 
--- Steps back once: puts the tool away, then deselects, then leaves build mode.
+-- Steps back once: puts down what is being moved, then the tool, then deselects, then leaves build mode.
 function Store.cancelBuild()
-	if Store.buildTool() ~= "place" then
+	if Store.buildCarry() ~= nil then
+		Store.buildCarry(nil)
+	elseif Store.buildTool() ~= "place" then
 		Store.setBuildTool("place")
-	elseif Store.buildSlot() ~= nil then
-		Store.selectSlot(nil)
+	elseif Store.buildTarget() ~= nil then
+		Store.buildTarget(nil)
+	elseif Store.buildPart() ~= nil then
+		Store.holdPart(nil)
 	else
 		Store.setBuildActive(false)
 	end
@@ -294,8 +340,13 @@ function Store.setInputMode(mode: InputMode)
 end
 
 function Store.openScreen(screen: Screen)
-	Store.setBuildActive(false)
-	Store.lastScreen(screen)
+	-- The build menu is part of build mode.
+	if screen == "build" then
+		Store.buildActive(true)
+	else
+		Store.setBuildActive(false)
+		Store.lastScreen(screen)
+	end
 	Store.setDot(screen, false)
 	Store.screen(screen)
 end

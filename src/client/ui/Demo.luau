@@ -1,11 +1,13 @@
 --!strict
 -- Feeds the Store made-up values, to see the HUD working without the game. Only runs in Studio, when Workspace has a
--- "UiDemo" attribute: "still" fills the HUD in and ticks the cash, and "loop" plays through everything else too.
+-- "UiDemo" attribute: "still" fills the HUD in and ticks the cash, and "loop" plays through everything else too. "build"
+-- only unlocks everything there is to build, with plenty of cash.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
+local Content = require(ReplicatedStorage.Shared.content.Content)
 local Store = require("../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
 
@@ -37,13 +39,18 @@ local function fill()
 	Store.setDot("codex", true)
 	newOrder(38)
 
-	local buildings = { "belt", "drill", "forge", "splitter", "bridge", "cash_portal", "cracker", "lift" }
-	local costs = { 0, 250, 1200, 900, 600, 250_000, 0, 0 }
-	local slots: { Store.HotbarSlot } = {}
-	for index, id in buildings do
-		table.insert(slots, { buildingId = id, cost = costs[index], unlocked = index <= 6 })
+	local unlocks = { drill = true, belt = true, forge = true, splitter = true, bridge = true, cash_portal = true }
+	Store.setUnlocks(unlocks, {}, {}, {})
+end
+
+local function unlockAll()
+	Store.setCash(5_000_000)
+	local unlocks, tiers = {}, {}
+	for _, def in Content.buildings do
+		unlocks[def.id] = true
+		tiers[def.id] = #def.tiers
 	end
-	Store.setHotbar(slots)
+	Store.setUnlocks(unlocks, tiers, {}, {})
 end
 
 local function income()
@@ -113,6 +120,10 @@ end
 function Demo.start()
 	local mode = Workspace:GetAttribute("UiDemo")
 	if not RunService:IsStudio() or mode == nil then
+		return
+	end
+	if mode == "build" then
+		unlockAll()
 		return
 	end
 	fill()

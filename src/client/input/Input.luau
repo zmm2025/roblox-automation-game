@@ -112,7 +112,6 @@ function Input.start()
 		contexts.Menu.Enabled = screenOpen
 	end)
 
-	Input.onPressed("ToggleBuild", Store.toggleBuild)
 	Input.onPressed("OpenMenu", function()
 		Store.toggleScreen(Store.lastScreen() :: any)
 	end)
@@ -121,26 +120,11 @@ function Input.start()
 	-- Escape opens Roblox's own menu, so ours gets out of its way.
 	GuiService.MenuOpened:Connect(Store.closeScreen)
 
-	for index = 1, Actions.slotCount do
-		Input.onPressed(`Slot{index}`, function()
-			Store.selectSlot(if Store.buildSlot() == index then nil else index)
-		end)
-	end
 	Input.onPressed("PreviousSlot", function()
 		Store.stepSlot(-1)
 	end)
 	Input.onPressed("NextSlot", function()
 		Store.stepSlot(1)
-	end)
-	Input.onPressed("Cancel", Store.cancelBuild)
-	Input.onPressed("Remove", function()
-		Store.toggleBuildTool("remove")
-	end)
-	Input.onPressed("Move", function()
-		Store.toggleBuildTool("move")
-	end)
-	Input.onPressed("Upgrade", function()
-		Store.toggleBuildTool("upgrade")
 	end)
 end
 

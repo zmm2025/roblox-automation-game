@@ -43,4 +43,22 @@ function GridRay.cell(
 	return nil, nil, nil, nil
 end
 
+-- How far along a ray it gets into a box, or nil if it misses. The box goes from the origin to `size`.
+function GridRay.box(origin: Position, direction: Position, size: Position): number?
+	local enter, leave = 0, math.huge
+	for _, axis in { "X", "Y", "Z" } do
+		local from, along, length = (origin :: any)[axis], (direction :: any)[axis], (size :: any)[axis]
+		if along == 0 then
+			if from < 0 or from > length then
+				return nil
+			end
+		else
+			local near, far = -from / along, (length - from) / along
+			enter = math.max(enter, math.min(near, far))
+			leave = math.min(leave, math.max(near, far))
+		end
+	end
+	return if enter <= leave then enter else nil
+end
+
 return GridRay

@@ -35,6 +35,8 @@ export type Lane = {
 export type View = {
 	at: (floor: number, x: number, z: number) -> any?,
 	kinds: { [string]: string },
+	-- The way a bridge's crossing lane goes, if it's been worked out.
+	crossing: (bridge: any) -> number?,
 }
 
 export type Bend = "straight" | "left" | "right"
@@ -63,25 +65,24 @@ function Layout.liftFloor(building: Building): number
 end
 
 -- The way a bridge's crossing lane goes. The simulation works it out from what is around.
-local function crossing(bridge: any): number
-	local lane = bridge.lanes and bridge.lanes[2]
-	return if lane then lane.dir else (bridge.rot + 1) % 4
+function Layout.crossing(view: View, bridge: Building): number
+	return view.crossing(bridge) or (bridge.rot + 1) % 4
 end
 
 -- The rotation a bridge's model is drawn at. The model's upper lane runs to the left of its lower one, so whichever of
 -- the bridge's lanes goes to the left of the other is the upper one.
-function Layout.bridgeTurn(bridge: Building): number
-	local cross = crossing(bridge)
+function Layout.bridgeTurn(view: View, bridge: Building): number
+	local cross = Layout.crossing(view, bridge)
 	return if cross == (bridge.rot + 3) % 4 then bridge.rot else cross
 end
 
 -- The way a bridge's upper lane goes.
-function Layout.upperDir(bridge: Building): number
-	return (Layout.bridgeTurn(bridge) + 3) % 4
+function Layout.upperDir(view: View, bridge: Building): number
+	return (Layout.bridgeTurn(view, bridge) + 3) % 4
 end
 
 -- Whether what is on a cell sends items out of it in a direction.
-local function sends(view: View, building: any?, floor: number, dir: number): boolean
+function Layout.sends(view: View, building: any?, floor: number, dir: number): boolean
 	if building == nil then
 		return false
 	end
@@ -94,18 +95,18 @@ local function sends(view: View, building: any?, floor: number, dir: number): bo
 	elseif kind == "lift" then
 		return dir == rot and floor == Layout.liftFloor(building)
 	elseif kind == "bridge" then
-		return dir == rot or dir == crossing(building)
+		return dir == rot or dir == Layout.crossing(view, building)
 	end
 	return false
 end
 
 -- Whether items enter a cell from the cell on one side of it.
 local function fedFrom(view: View, floor: number, x: number, z: number, side: number): boolean
-	return sends(view, beside(view, floor, x, z, side), floor, (side + 2) % 4)
+	return Layout.sends(view, beside(view, floor, x, z, side), floor, (side + 2) % 4)
 end
 
 local function isBridgeWithUpper(view: View, building: any?, dir: number): boolean
-	return building ~= nil and view.kinds[building.typeId] == "bridge" and Layout.upperDir(building) == dir
+	return building ~= nil and view.kinds[building.typeId] == "bridge" and Layout.upperDir(view, building) == dir
 end
 
 -- Whether items enter a cell from the upper lane of a bridge on one side of it.
@@ -133,7 +134,7 @@ end
 function Layout.look(view: View, building: Building): Look
 	local kind = view.kinds[building.typeId]
 	if kind == "bridge" then
-		local turn = Layout.bridgeTurn(building)
+		local turn = Layout.bridgeTurn(view, building)
 		return { bend = "straight", turn = turn, downFrom = {}, up = false, key = tostring(turn) }
 	elseif kind ~= "belt" then
 		return { bend = "straight", turn = building.rot, downFrom = {}, up = false, key = tostring(building.rot) }
@@ -178,7 +179,7 @@ function Layout.route(view: View, lane: Lane, side: number): LanePath.Route
 	}
 	if kind == "bridge" then
 		local bridge = view.at(floor, x, z)
-		if bridge and Layout.upperDir(bridge) == dir then
+		if bridge and Layout.upperDir(view, bridge) == dir then
 			route.kind = "upper"
 		end
 	elseif kind == "splitter" or kind == "sorter" then

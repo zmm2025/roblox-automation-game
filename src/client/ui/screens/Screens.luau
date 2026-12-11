@@ -1,9 +1,10 @@
 --!strict
 --# selene: allow(mixed_table)
--- The screens the menu opens. All but the shop are empty windows for now.
+-- The screens that open over the game. The ones without a view are empty windows for now.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local BuildMenu = require("./BuildMenu")
 local Button = require("../components/Button")
 local Icon = require("../components/Icon")
 local Label = require("../components/Label")
@@ -68,6 +69,12 @@ local SCREENS: { [Store.Screen]: Screen } = {
 		body = function()
 			return Strings.recipes.tapHint
 		end,
+	},
+	build = {
+		title = Strings.build.menu.title,
+		icon = "hammer",
+		fill = Theme.fills.orange,
+		view = BuildMenu,
 	},
 	more = {
 		title = Strings.hud.more,

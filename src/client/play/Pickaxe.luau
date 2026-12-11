@@ -153,8 +153,15 @@ local function swing(root: BasePart)
 	end
 end
 
+local function letGo()
+	key, mouse, touch = false, false, nil
+end
+
 local function step()
-	if not (key or mouse or touch) or os.clock() < nextSwing or not mayMine() then
+	if not mayMine() then
+		letGo()
+		return
+	elseif not (key or mouse or touch) or os.clock() < nextSwing then
 		return
 	end
 	local root = rootOf()
@@ -228,10 +235,6 @@ local function hearResult(message: any)
 end
 
 -- Input ---------------------------------------------------------------------------------------------------------------
-
-local function letGo()
-	key, mouse, touch = false, false, nil
-end
 
 local function began(input: InputObject, taken: boolean)
 	if taken or not mayMine() then

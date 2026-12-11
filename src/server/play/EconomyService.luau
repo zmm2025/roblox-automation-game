@@ -115,9 +115,7 @@ end
 local function priceOf(_player: Player, changes: { BuildPolicy.Change }): number
 	local total = 0
 	for _, change in changes do
-		local typeId, floor = change.typeId, change.floor
-		-- Belt Speed pays for all of the lanes' tiers at once, so removing one mustn't pay any of it back.
-		local tier = if Upgrades.isLane(typeId) then 1 else change.tier
+		local typeId, floor, tier = change.typeId, change.floor, change.tier
 		if change.kind == "Place" then
 			total += Prices.place(typeId, floor, change.owned) + Prices.upgrades(typeId, floor, tier)
 		elseif change.kind == "Remove" then
