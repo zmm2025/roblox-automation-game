@@ -35,8 +35,8 @@ return function(props: Props): any
 		Name = props.name,
 		DisplayOrder = Theme.zIndex.world,
 		ResetOnSpawn = false,
-		-- So that its pixels are the camera's.
-		ScreenInsets = Enum.ScreenInsets.None,
+		-- So that its pixels are the camera's, which stop short of a notch.
+		ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets,
 		Enabled = if props.Enabled == nil then true else props.Enabled,
 		point,
 	})

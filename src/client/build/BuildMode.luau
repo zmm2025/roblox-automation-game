@@ -67,9 +67,8 @@ local frozenCamera: Enum.CameraType? = nil
 -- What clicking would do, and what that was worked out from.
 local intent: Intent.Intent? = nil
 local intentKey = ""
-local spotKey = ""
--- Where something has just been placed. The ghost keeps out of the way until the player points somewhere else.
-local placedKey: string? = nil
+-- What has just been placed, and where. Its ghost keeps out of the way until the player points somewhere else.
+local placedSpot: string? = nil
 -- The building that's pointed at.
 local pointed: number? = nil
 -- Upgrade is being held, and this is the last building it upgraded.
@@ -141,9 +140,14 @@ end
 local function nothing()
 	intent = nil
 	intentKey = ""
-	spotKey = ""
-	placedKey = nil
+	placedSpot = nil
 	pointed = nil
+end
+
+-- Which building would be placed, and where.
+local function spotOf(ready: Intent.Intent): string?
+	local ghost = ready.scene.ghosts[1]
+	return if ghost then `{ghost.typeId} {ghost.floor} {ghost.x} {ghost.z}` else nil
 end
 
 -- Works out what clicking would do. `now` is for even if nothing seems to have changed.
@@ -172,10 +176,6 @@ local function lineUp(now: boolean?)
 
 	local tool, part, target = Store.buildTool(), Store.buildPart(), Store.buildTarget()
 	local spot = `{part} {tool} {carried} {floor} {x * 2 // 1} {z * 2 // 1}`
-	if placedKey ~= spot then
-		placedKey = nil
-	end
-	spotKey = spot
 	local more = `{rot} {isAuto} {liftConfig} {pointed} {target and target.id} {drag ~= nil}`
 	local key = `{spot} {more} {Orders.version} {os.clock() // RECHECK_SECONDS}`
 	if key == intentKey and not now then
@@ -212,6 +212,9 @@ local function lineUp(now: boolean?)
 		ready = Intent.point(preview, hand, if target then target.id else pointed, Ghosts.WHITE)
 	end
 	intent = ready
+	if placedSpot ~= spotOf(ready) then
+		placedSpot = nil
+	end
 	if isAuto and ready.rot then
 		rot = ready.rot
 	end
@@ -366,7 +369,7 @@ local function place()
 	if ready == nil or not commit(ready) then
 		return
 	end
-	placedKey = spotKey
+	placedSpot = spotOf(ready)
 	if Store.inputMode() == "touch" and pinned then
 		local after: typeof(pinned) = nil
 		if Store.buildPart() == "belt" and ready.rot then
@@ -392,11 +395,9 @@ end
 
 local function endDrag()
 	lineUp(true)
-	local ready, spot = intent, spotKey
+	local ready = intent
 	letGo()
-	if commit(ready) and Store.buildTool() == "place" then
-		placedKey = spot
-	end
+	commit(ready)
 end
 
 -- What the player does ------------------------------------------------------------------------------------------------
@@ -479,7 +480,7 @@ local function rotate()
 	if part or carried then
 		rot = (rot + 1) % 4
 		isAuto = false
-		placedKey = nil
+		placedSpot = nil
 		if part and Kinds.of[part] == "lift" and rot == 0 and Store.currentFloor() > 1 then
 			-- All the way round, it goes the other way.
 			liftConfig = 1 - liftConfig
@@ -596,7 +597,7 @@ local function tap(point: Vector2)
 		local x, z = Aim.cell(plotIndex, floor, ray)
 		if x and z and Aim.isInside(x, z) then
 			pinned = { floor = floor, x = x, z = z }
-			placedKey = nil
+			placedSpot = nil
 		end
 	elseif tool == "place" then
 		pick(id)
@@ -694,7 +695,7 @@ local function listen()
 
 	Orders.refused:Connect(function(reason)
 		-- The ghost comes back, so that there's something to shake.
-		placedKey = nil
+		placedSpot = nil
 		refuse(reason)
 	end)
 	Orders.nothingToUndo:Connect(function()
@@ -760,7 +761,7 @@ local function isSameTip(a: Store.BuildTip?, b: Store.BuildTip?): boolean
 end
 
 local function draw()
-	local wanted = if placedKey and drag == nil then nil else intent
+	local wanted = if placedSpot and drag == nil then nil else intent
 	if wanted == drawn then
 		return
 	end
@@ -794,7 +795,7 @@ local function noticePart()
 		return
 	end
 	lastPart = part
-	placedKey = nil
+	placedSpot = nil
 	if keepRot then
 		isAuto = false
 		keepRot = false

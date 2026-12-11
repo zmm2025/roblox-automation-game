@@ -25,7 +25,7 @@ local function screen(): ScreenGui
 	made.Name = "Popups"
 	made.DisplayOrder = Theme.zIndex.world
 	made.ResetOnSpawn = false
-	made.ScreenInsets = Enum.ScreenInsets.None
+	made.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
 	made.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 	gui = made
 	return made
