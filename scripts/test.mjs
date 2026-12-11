@@ -1,0 +1,9 @@
+// Lints and runs the unit tests. Extra arguments filter the tests by name: node scripts/test.mjs hash
+
+import { main, run } from "./lib.mjs";
+
+await main(() => {
+	run("stylua", ["--check", "src", "tests"]);
+	run("selene", ["src", "tests"]);
+	run("lune", ["run", "tests/run", ...process.argv.slice(2)]);
+});

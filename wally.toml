@@ -1,0 +1,18 @@
+[package]
+name = "zmm2025/deepbelt"
+version = "0.1.0"
+registry = "https://github.com/UpliftGames/wally-index"
+realm = "shared"
+private = true
+
+[dependencies]
+Signal = "sleitnick/signal@=2.0.3"
+Trove = "sleitnick/trove@=1.8.0"
+Vide = "centau/vide@=0.4.1"
+
+[server-dependencies]
+ProfileStore = "lm-loleris/profilestore@=1.0.3"
+
+# Installed for the Studio specs in tests/studio. Not part of the built place.
+[dev-dependencies]
+Jest = "roblox/jest@=3.21.0"

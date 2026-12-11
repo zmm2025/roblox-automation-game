@@ -1,0 +1,14 @@
+{
+	"name": "deepbelt",
+	"private": true,
+	"type": "module",
+	"engines": { "node": ">=20" },
+	"scripts": {
+		"build": "node scripts/build.mjs",
+		"check": "node scripts/check.mjs",
+		"dev-open": "node scripts/dev-open.mjs",
+		"pr-evidence": "node scripts/pr-evidence.mjs",
+		"studio": "node tools/studio/cli.mjs",
+		"test": "node scripts/test.mjs"
+	}
+}
