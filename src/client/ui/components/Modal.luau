@@ -1,0 +1,161 @@
+--!strict
+--# selene: allow(mixed_table)
+-- The window every screen goes in: a title, a close button and a dimmed background. Clicking outside closes it.
+-- Use it in a Vide switch, and return Modal.CLOSE_SECONDS too so it has time to leave:
+--   shop = function(present) return Modal.View { present = present, ... }, Modal.CLOSE_SECONDS end
+
+local GuiService = game:GetService("GuiService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Icon = require("./Icon")
+local IconButton = require("./IconButton")
+local Label = require("./Label")
+local Motion = require("../Motion")
+local New = require("../New")
+local Panel = require("./Panel")
+local Props = require("../Props")
+local Shape = require("./Shape")
+local Store = require("../../state/Store")
+local Theme = require("../Theme")
+local Vide = require(ReplicatedStorage.Packages.Vide)
+local Viewport = require("../Viewport")
+
+export type Props = {
+	title: string,
+	icon: string,
+	fill: Theme.Fill,
+	onClose: () -> (),
+	-- Whether it's open, rather than on its way out.
+	present: () -> boolean,
+	[any]: any,
+}
+
+-- A Vide action for what a gamepad should select when the modal opens. Puts the selection back when it closes.
+local function takeFocus(present: () -> boolean): any
+	return Vide.action(function(instance)
+		local previous: GuiObject? = nil
+		local taken = false
+		Vide.effect(function()
+			if present() and not taken and Store.inputMode() == "gamepad" then
+				taken = true
+				previous = GuiService.SelectedObject
+				task.defer(function()
+					if taken then
+						GuiService.SelectedObject = instance :: GuiObject
+					end
+				end)
+			elseif not present() and taken then
+				taken = false
+				local restore = previous
+				GuiService.SelectedObject = if restore and restore:IsDescendantOf(game) then restore else nil
+			end
+		end)
+	end)
+end
+
+local Modal = {
+	CLOSE_SECONDS = Theme.motion.panelOut.Time + 0.02,
+}
+
+function Modal.View(props: Props): any
+	local compact = Vide.untrack(Viewport.compact)
+	local titleHeight = if compact then 42 else 64
+	local radius = if compact then 18 else 26
+
+	return New("Frame")({
+		Name = "Modal",
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(1, 1),
+		-- Keeps a gamepad's selection inside.
+		SelectionGroup = true,
+		SelectionBehaviorUp = Enum.SelectionBehavior.Stop,
+		SelectionBehaviorDown = Enum.SelectionBehavior.Stop,
+		SelectionBehaviorLeft = Enum.SelectionBehavior.Stop,
+		SelectionBehaviorRight = Enum.SelectionBehavior.Stop,
+
+		New("TextButton")({
+			Name = "Backdrop",
+			-- Covers the edges outside the safe area too.
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromScale(3, 3),
+			BackgroundColor3 = Theme.colors.backdrop,
+			Selectable = false,
+			Activated = props.onClose,
+			Motion.animate({
+				BackgroundTransparency = function()
+					return if props.present() then 0.4 else 1
+				end,
+			}, Theme.motion.fade),
+		}),
+
+		Panel({
+			Name = "Window",
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = if compact then UDim2.new(0.5, 0, 0.5, 4) else UDim2.fromScale(0.5, 0.5),
+			Size = if compact then UDim2.fromOffset(560, 272) else UDim2.fromOffset(780, 520),
+			-- Stops clicks on the window reaching the backdrop.
+			Active = true,
+			ZIndex = 2,
+			radius = radius,
+			padding = 0,
+			modifier = New("UIScale")({
+				Motion.animate({
+					Scale = function()
+						return if props.present() then 1 else 0.7
+					end,
+				}, function()
+					return if props.present() then Theme.motion.panelIn else Theme.motion.panelOut
+				end),
+			}),
+
+			New("Frame")({
+				Name = "TitleBar",
+				BackgroundColor3 = Theme.colors.white,
+				Size = UDim2.new(1, 0, 0, titleHeight),
+				ZIndex = 2,
+				Shape.corner(radius),
+				Shape.fill(props.fill),
+				Shape.gloss(radius),
+				Shape.bevel(radius),
+				Shape.outline(Theme.stroke.thick),
+				Icon({
+					name = props.icon,
+					size = titleHeight * 1.2,
+					AnchorPoint = Vector2.new(0, 0.5),
+					Position = UDim2.new(0, 14, 0.5, -4),
+					ZIndex = 6,
+				}),
+				Label({
+					Text = props.title,
+					size = if compact then 28 else 38,
+					Position = UDim2.fromOffset(titleHeight * 1.2 + 26, 0),
+					Size = UDim2.new(1, -titleHeight * 2.6, 1, -2),
+					TextXAlignment = Enum.TextXAlignment.Left,
+					ZIndex = 6,
+				}),
+				IconButton({
+					Name = "Close",
+					icon = "cross",
+					size = if compact then 48 else 62,
+					fill = Theme.fills.red,
+					onActivated = props.onClose,
+					AnchorPoint = Vector2.new(0.5, 0.5),
+					Position = UDim2.new(1, if compact then -22 else -18, 0, if compact then 20 else 18),
+					ZIndex = 7,
+					modifier = takeFocus(props.present),
+				}),
+			}),
+
+			New("Frame")({
+				Name = "Body",
+				BackgroundTransparency = 1,
+				Position = UDim2.fromOffset(0, titleHeight),
+				Size = UDim2.new(1, 0, 1, -titleHeight),
+				Props.children(props),
+			}),
+		}),
+	})
+end
+
+return Modal

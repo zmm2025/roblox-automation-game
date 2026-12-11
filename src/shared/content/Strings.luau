@@ -1,0 +1,539 @@
+--!strict
+
+return {
+	game = {
+		title = "Deepbelt",
+		tagline = "Drill deeper. Build wilder. Get rich.",
+		shortDescription = "Build a glowing underground belt factory and smash through new layers.",
+	},
+
+	layers = {
+		[1] = {
+			name = "Sunstone Caves",
+			subtitle = "Bright gold caves packed with fresh ore.",
+		},
+		[2] = {
+			name = "Glowcap Hollow",
+			subtitle = "Neon mushrooms, glowing glass, and hidden geodes.",
+		},
+		[3] = {
+			name = "Prism Rift",
+			subtitle = "Blazing crystal beams and two-part crafts.",
+		},
+		[4] = {
+			name = "Magma Falls",
+			subtitle = "Lava rivers that supercharge your whole factory.",
+		},
+		[5] = {
+			name = "Storm Vault",
+			subtitle = "Crackling lightning and hidden ancient blueprints.",
+		},
+		[6] = {
+			name = "Star Core",
+			subtitle = "The glowing cosmic heart of the world.",
+		},
+	},
+
+	items = {
+		sunstone_ore = {
+			name = "Sunstone",
+			desc = "Warm golden ore fresh from the rock.",
+		},
+		sunstone_bar = {
+			name = "Sun Bar",
+			desc = "Melted bright gold worth way more cash.",
+		},
+		sporeglass_ore = {
+			name = "Glowspore",
+			desc = "Glowing neon ore from giant cave caps.",
+		},
+		glowglass = {
+			name = "Glowglass",
+			desc = "Clear neon glass panes that shine bright.",
+		},
+		geode = {
+			name = "Geode",
+			desc = "Crack it open for a surprise gem.",
+		},
+		gem_common = {
+			name = "Cloud Quartz",
+			desc = "A neat silver crystal found inside geodes.",
+		},
+		gem_uncommon = {
+			name = "Glow Jade",
+			desc = "A bright mint stone with a soft shine.",
+		},
+		gem_rare = {
+			name = "Sky Sapphire",
+			desc = "A deep blue gem sparkling with light.",
+		},
+		gem_epic = {
+			name = "Royal Amethyst",
+			desc = "A bold purple crystal bursting with energy.",
+		},
+		gem_legendary = {
+			name = "Solar Diamond",
+			desc = "A dazzling golden gem worth huge cash.",
+		},
+		gem_mythic = {
+			name = "Dragon Ruby",
+			desc = "A blazing red jewel pulsing with heat.",
+		},
+		gem_secret = {
+			name = "Rainbow Heart",
+			desc = "An ultra-rare rainbow gem crowned in light.",
+		},
+		prism_ore = {
+			name = "Prism Ore",
+			desc = "Raw crystal chunks full of bright color.",
+		},
+		prism_lens = {
+			name = "Prism Lens",
+			desc = "A polished crystal lens that bends light.",
+		},
+		sun_prism = {
+			name = "Solar Crown",
+			desc = "A gleaming golden trophy fused with prism light.",
+		},
+		glow_lantern = {
+			name = "Prism Lantern",
+			desc = "A dazzling neon lamp prized across the shaft.",
+		},
+		ember_ore = {
+			name = "Emberstone",
+			desc = "Sizzling lava rock that glows bright orange.",
+		},
+		ember_ingot = {
+			name = "Ember Ingot",
+			desc = "A red-hot bar forged from pure magma.",
+		},
+		magma_cell = {
+			name = "Magma Cell",
+			desc = "Bottled lava fuel that boosts your factory.",
+		},
+		heat_engine = {
+			name = "Blaze Engine",
+			desc = "A roaring lava machine built for top cash.",
+		},
+		voltite_ore = {
+			name = "Voltite",
+			desc = "Zappy yellow ore humming with static.",
+		},
+		volt_coil = {
+			name = "Volt Coil",
+			desc = "A glowing electric ring crackling with sparks.",
+		},
+		storm_battery = {
+			name = "Storm Battery",
+			desc = "Trapped lightning packed for huge payouts.",
+		},
+		stardust = {
+			name = "Stardust",
+			desc = "Shimmering cosmic dust mined near the core.",
+		},
+		star_shard = {
+			name = "Star Shard",
+			desc = "A razor-bright piece of forged starlight.",
+		},
+		pocket_star = {
+			name = "Pocket Star",
+			desc = "A tiny glowing sun you made yourself.",
+		},
+	},
+
+	tags = {
+		gem = "Gem",
+		ore = "Ore",
+	},
+
+	variants = {
+		shiny = {
+			name = "Shiny",
+			banner = "Shiny drop! 10x cash",
+		},
+		golden = {
+			name = "Golden",
+			banner = "Golden find! 50x cash!",
+		},
+		prismatic = {
+			name = "Prismatic",
+			banner = "PRISMATIC! 500x cash!",
+		},
+		voidheart = {
+			name = "Voidheart",
+			banner = "VOIDHEART! 5,000x COSMIC DROP!",
+		},
+	},
+
+	rarities = {
+		common = "Common",
+		uncommon = "Uncommon",
+		rare = "Rare",
+		epic = "Epic",
+		legendary = "Legendary",
+		mythic = "Mythic",
+		secret = "Secret",
+	},
+
+	buildings = {
+		belt = {
+			name = "Belt",
+			desc = "Carries items where you want them to go.",
+		},
+		drill = {
+			name = "Drill",
+			desc = "Place on ore nodes to mine nonstop.",
+		},
+		forge = {
+			name = "Forge",
+			desc = "Melts raw ore into much pricier parts.",
+		},
+		bridge = {
+			name = "Bridge",
+			desc = "Hops one belt cleanly over another.",
+		},
+		splitter = {
+			name = "Splitter",
+			desc = "Splits one belt evenly into two lines.",
+		},
+		cracker = {
+			name = "Geode Cracker",
+			desc = "Smashes geodes open for surprise gems.",
+		},
+		cash_portal = {
+			name = "Cash Portal",
+			desc = "Sells any item right on the spot.",
+		},
+		lift = {
+			name = "Item Lift",
+			desc = "Sends items zooming between cave floors.",
+		},
+		assembler = {
+			name = "Crafter",
+			desc = "Combines two parts into top-value prizes.",
+		},
+		generator = {
+			name = "Generator",
+			desc = "Burns Magma Cells to speed up machines.",
+		},
+		sorter = {
+			name = "Sorter",
+			desc = "Sends one chosen item down a side belt.",
+		},
+		core = {
+			name = "Core Drill",
+			desc = "Buys your items and smashes into deeper layers.",
+		},
+	},
+
+	tiers = {
+		[1] = "Mk 1",
+		[2] = "Mk 2",
+		[3] = "Mk 3",
+		upgradeToast = "Upgraded to {tier}!",
+		upgradeSlam = "{tier}!",
+	},
+
+	currencies = {
+		cash = "Cash",
+		sparks = "Sparks",
+		shards = "Core Shards",
+	},
+
+	orders = {
+		title = "Core Quest",
+		sell = "Sell {count}x {item}",
+		sellTag = "Sell {count}x any {tag}",
+		complete = "Quest Complete!",
+		reward = "Unlocks {item}",
+		sparkReward = "Quest reward! +{count} Sparks",
+		breakthroughReady = "Ready to break through!",
+		unlockCard = {
+			title = "New Unlock!",
+			confirm = "Awesome!",
+		},
+		rush = {
+			title = "Rush Quest",
+			start = "Sell {count}x {item} in {time}",
+			win = "Rush cleared! +{cash}",
+			expired = "Rush Quest time ran out",
+		},
+	},
+
+	tutorial = {
+		{
+			id = "mine_ore",
+			prompt = "Mine the glowing Sunstone rock",
+			keyboard = "Click or press {key} to mine Sunstone",
+			touch = "Tap the glowing Sunstone to mine",
+			gamepad = "Press {key} to mine the Sunstone",
+		},
+		{
+			id = "first_sale",
+			prompt = "Walk to the Core Drill to sell",
+		},
+		{
+			id = "place_drill",
+			prompt = "Place a Drill on the glowing node",
+			keyboard = "Press {key}, then click to place Drill",
+			touch = "Tap Build, then place your first Drill",
+			gamepad = "Press {key}, then place your first Drill",
+		},
+		{
+			id = "draw_belt",
+			prompt = "Drag a Belt to the Core Drill",
+			keyboard = "Click and drag a Belt to Core",
+			touch = "Drag a Belt straight to the Core",
+			gamepad = "Hold {key} and drag Belt to Core",
+		},
+		{
+			id = "second_drill",
+			prompt = "Place another Drill feeding the same Belt",
+		},
+		{
+			id = "place_forge",
+			prompt = "Build a Forge for 4x Sun Bars",
+		},
+		{
+			id = "first_shiny",
+			prompt = "A Shiny! Rare drops pay 10x cash!",
+		},
+		{
+			id = "breakthrough_layer_2",
+			prompt = "Core charged! Breaking into Layer 2!",
+		},
+		{
+			id = "first_meteor",
+			prompt = "A meteor landed! Mine it for loot",
+		},
+	} :: { { id: string, prompt: string, keyboard: string?, touch: string?, gamepad: string? } },
+
+	hud = {
+		cashPerSecond = "+{cash}/s",
+		buildButton = "Build",
+		shop = "Shop",
+		codex = "Codex",
+		recore = "Recore",
+		more = "More",
+		settings = "Settings",
+		recipes = "Recipes",
+		salePopup = "+{cash}",
+		depthGauge = {
+			label = "Layer {layer}",
+			short = "L{layer}",
+			charge = "Core Charge",
+		},
+		orderCard = {
+			progress = "{count}/{target}",
+			hint = "Tap to track",
+			rewardLabel = "Unlocks",
+			ready = "Smash Floor!",
+		},
+	},
+
+	build = {
+		hotbarHint = "Pick a part to build",
+		place = "Place",
+		rotate = "Rotate",
+		cancel = "Cancel",
+		remove = "Remove",
+		upgrade = "Upgrade",
+		move = "Move",
+		copy = "Copy",
+		undo = "Undo",
+		quickPlace = "Quick Place",
+		free = "Free",
+		removeMode = "Remove Mode",
+		beltDragHint = "Drag to lay belts",
+		moreSlot = "More",
+		menu = {
+			title = "Build Menu",
+			logistics = "Logistics",
+			production = "Production",
+			special = "Special",
+		},
+		reasons = {
+			occupied = "Spot is taken",
+			needsNode = "Needs an ore node",
+			locked = "Unlock this first",
+			cantAfford = "Not enough cash",
+			outOfBounds = "Outside your plot",
+			wrongFloor = "Wrong cave floor",
+			bridgeLocked = "Unlock Bridge to cross belts",
+		},
+	},
+
+	status = {
+		noInput = "Needs input",
+		outputBlocked = "Output jammed",
+		wrongItem = "Wrong item",
+		working = "Running",
+		boosted = "Overcharged!",
+	},
+
+	selection = {
+		rate = "{count}/min",
+		makes = "Makes",
+		needs = "Needs",
+		upgradeCost = "Upgrade {cash}",
+		refund = "Refund +{cash}",
+		maxTier = "Max Tier",
+	},
+
+	recipes = {
+		title = "Recipes",
+		madeIn = "Made in",
+		value = "Worth {cash}",
+		tapHint = "Tap any item to see its recipe",
+		unknown = "Undiscovered",
+	},
+
+	shop = {
+		title = "Shop",
+		pickaxe = "Pickaxe Power",
+		backpack = "Bigger Bag",
+		offlineVault = "Offline Vault",
+		buy = "Buy",
+		maxed = "Maxed",
+		tracks = {
+			pickaxe = {
+				[1] = "1 ore per hit",
+				[2] = "2 ore per hit",
+				[3] = "3 ore per hit",
+			},
+			backpack = {
+				[1] = "Holds 10 items",
+				[2] = "Holds 20 items",
+				[3] = "Holds 40 items",
+				[4] = "Holds 80 items",
+			},
+			offlineVault = {
+				[1] = "50% offline rate, 8h cap",
+				[2] = "60% offline rate, 10h cap",
+				[3] = "75% offline rate, 12h cap",
+			},
+		},
+	},
+
+	travel = {
+		goUp = "Go Up",
+		goDown = "Go Down",
+		toRim = "Top Rim",
+		lockedFloor = "Locked",
+	},
+
+	pickaxe = {
+		backpackFull = "Bag full. Walk to Core to sell",
+		sold = "Sold bag for +{cash}",
+		richVein = {
+			spawn = "Hyper Vein on your plot!",
+			hit = "+{count} {item}",
+			overcharge = "All drills on this floor 3x for {time}!",
+			neighborHelp = "Helped {player}! Bonus ore!",
+		},
+	},
+
+	geode = {
+		crackPrompt = "Hit 3 times to crack a Geode",
+		result = "{rarity} {item}!",
+		hitsLeft = "{count} more hits",
+	},
+
+	events = {
+		nextIn = "Next event in {time}",
+		active = "{time} left",
+		rewardClaimed = "Event reward! +{cash}",
+		sparkReward = "Event reward! +{count} Sparks",
+		meteorShower = {
+			name = "Meteor Shower",
+			banner = "Meteor Shower! Mine falling rocks!",
+			desc = "Glowing meteors rain down with bonus ore and gems.",
+		},
+		goldRush = {
+			name = "Gold Rush",
+			banner = "Gold Rush! 5x rare luck!",
+			desc = "Every drill gets 5x luck for rare variants.",
+		},
+		overdrive = {
+			name = "Overdrive",
+			banner = "Overdrive! Drills and machines run 2x!",
+			desc = "Every drill and machine runs twice as fast.",
+		},
+		giantGeode = {
+			name = "Giant Geode",
+			banner = "Giant Geode! Smash it together!",
+			desc = "Team up at the stage to crack a huge geode.",
+		},
+	},
+
+	offline = {
+		title = "Welcome Back!",
+		body = "Your factory earned {cash} while you were away for {time}.",
+		claim = "Claim",
+		upgradeHint = "Upgrade your Vault to store even more offline cash.",
+	},
+
+	codex = {
+		title = "Codex",
+		discovered = "New Discovery!",
+		claim = "Claim",
+		rewardClaimed = "Codex claimed! +{count} Sparks",
+		completeLayer = "Layer {layer} Complete!",
+		unknown = "???",
+		progress = "{count}/{target} found",
+	},
+
+	recore = {
+		title = "Recore",
+		pitch = "Supercharge your Core Drill for +{count} Core Shards.",
+		keeps = "Keeps blueprints, unlocks, Codex, Sparks, and Spark upgrades.",
+		resets = "Resets Cash, machines, quests, Cash upgrades, and floors below Layer 1.",
+		confirm = "Recore Now",
+		cancel = "Not Yet",
+		locked = "Beat Layer 4 to unlock Recore",
+		done = "Recore Complete! Bigger Drill unlocked!",
+		rebuildBlueprint = "Rebuild Floor",
+		shardBonus = "+5% cash per Core Shard",
+	},
+
+	social = {
+		rareFindBanner = "{player} found a {variant} {item}!",
+		goldenFindTicker = "{player} found a Golden {item}!",
+		friendBoost = "Friend Boost +{count}%",
+		visitPlot = "{player}'s Mine",
+		leaderboards = {
+			deepest = "Deepest Mine",
+			richest = "Richest Miner",
+			rarest = "Rarest Find",
+		},
+	},
+
+	breakthrough = {
+		rumble = "The floor is cracking!",
+		title = "Layer {layer} Unlocked!",
+	},
+
+	settings = {
+		music = "Music",
+		effects = "Sound FX",
+		machines = "Machines",
+		effectsLevel = {
+			label = "Visual FX",
+			full = "Full",
+			reduced = "Reduced",
+			minimal = "Minimal",
+		},
+		quickPlace = "Quick Place",
+		hideOtherItems = "Hide Other Items",
+	},
+
+	numbers = {
+		suffixes = { "K", "M", "B", "T", "Qa", "Qi" },
+	},
+
+	errors = {
+		generic = "Something went wrong. Please try again.",
+		dataLoadFailed = "Could not load your save. Please rejoin.",
+		tooFast = "Whoa, slow down a second.",
+	},
+}
