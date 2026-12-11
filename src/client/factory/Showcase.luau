@@ -111,8 +111,8 @@ local function buildSide(list: { Building }, taken: { [string]: boolean }, flipp
 		{ 8, 1 },
 		{ 0, 1 },
 		{ 0, 3 },
-		{ 2, 3 },
-		{ 2, 5 },
+		{ 1, 3 },
+		{ 1, 5 },
 		{ 0, 5 },
 		{ 0, 7 },
 		{ 6, 7 },
@@ -138,7 +138,8 @@ local function buildSide(list: { Building }, taken: { [string]: boolean }, flipp
 
 	-- Floor 2. Up the lift that the long way round starts from.
 	put("lift", 2, 9, 1, W, 3, UP)
-	belts(2, 2, W, { { 11, 5 }, { 11, 1 }, { 10, 1 } })
+	belts(2, 2, W, { { 11, 5 } })
+	belts(2, 2, W, { { 10, 1 } })
 	put("drill", 2, 3, 6, N, 3)
 	belts(2, 2, N, { { 3, 5 }, { 10, 5 }, { 10, 2 } })
 
@@ -169,7 +170,7 @@ local function buildSide(list: { Building }, taken: { [string]: boolean }, flipp
 		3,
 		1,
 		E,
-		{ { 11, 18 }, { 0, 18 }, { 0, 19 }, { 9, 19 }, { 9, 20 }, { 0, 20 }, { 0, 21 }, { 9, 21 }, { 9, 22 } }
+		{ { 11, 18 }, { 3, 18 }, { 3, 19 }, { 9, 19 }, { 9, 20 }, { 0, 20 }, { 0, 21 }, { 9, 21 }, { 9, 22 } }
 	)
 end
 

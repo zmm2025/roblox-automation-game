@@ -45,10 +45,22 @@ local Settings = {
 	thinkSeconds = 0.5,
 	-- Mining for cash has to save more waiting than this to be worth it.
 	mineSavesSeconds = 2,
+	-- The player buys an upgrade before the next building if it pays for itself within this.
+	paybackSeconds = 60,
+	-- About how much of the time is spent mining, for how soon Pickaxe Power pays for itself.
+	miningShare = 0.4,
+	-- An upgrade that earns nothing is treated as if its payback were this many times as long as it takes to afford, or
+	-- the second one for a bigger backpack that isn't needed yet.
+	comfortFactor = 3,
+	needlessFactor = 12,
+	-- A backpack with room for fewer hits than this is too small.
+	bagHits = 10,
 
 	-- For the report.
 	sampleSeconds = 5,
 	incomeSeconds = 30,
+	-- What a purchase's choices were, within this long at the income then.
+	soonSeconds = 60,
 	-- Waits shorter than this aren't listed.
 	waitSeconds = 20,
 	-- Gives up after this long.

@@ -90,7 +90,7 @@ Input rules:
 - No text walls. A world arrow and a pulsing highlight point at one thing at a time; a one-line prompt names the action using the player's current input device.
 - Teach each feature the first time it is needed; show a hint only if the player stalls for ~8 s.
 - Starting Cash (`0`) and early prices are arranged so the only affordable purchase is the right one.
-- The tutorial covers all four layer-1 Core Quests through the breakthrough and the 5:00 personal mini-meteor, not a separate mode. It can never soft-lock: every step is completable from any state, and a rejoin resumes at the right step.
+- The tutorial covers all seven layer-1 Core Quests through the breakthrough and the 5:00 personal mini-meteor, not a separate mode. It can never soft-lock: every step is completable from any state, and a rejoin resumes at the right step.
 - Unlocking a new machine plays a 3-second in-world demo (ghost ore goes in, product comes out) the first time it is selected.
 
 ## 5. Feedback ("juice") in build order

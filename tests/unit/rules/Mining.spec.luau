@@ -3,6 +3,7 @@
 local Content = require("../../../src/shared/content/Content")
 local Mining = require("../../../src/shared/rules/Mining")
 local Sim = require("../../../src/shared/sim/Sim")
+local Types = require("../../../src/shared/sim/Types")
 local Upgrades = require("../../../src/shared/rules/Upgrades")
 local harness = require("../../harness")
 local simkit = require("../../simkit")
@@ -39,7 +40,7 @@ describe("hitting ore", function()
 	end)
 
 	it("gives more with Pickaxe Power", function()
-		for level, count in { 1, 3, 8 } do
+		for level, count in { 1, 2, 4, 8 } do
 			local state = Mining.new(1)
 			Mining.hit(state, 0, "prism_ore", levels(level, 1))
 			expect(Mining.bagCount(state)).toBe(count)
@@ -58,7 +59,7 @@ describe("hitting ore", function()
 	end)
 
 	it("stops when the backpack is full", function()
-		for bag, slots in { 10, 20, 40, 80 } do
+		for bag, slots in { 10, 20, 40, 80, 160, 320 } do
 			local state = Mining.new(1)
 			hits(state, "sunstone_ore", slots, levels(1, bag))
 			expect(Mining.bagCount(state)).toBe(slots)
@@ -69,34 +70,36 @@ describe("hitting ore", function()
 
 	it("takes what fits of the last hit", function()
 		local state = Mining.new(1)
-		local results = hits(state, "sunstone_ore", 5, levels(2, 1))
-		expect((results[4] :: any).count).toBe(1)
-		expect(results[5].kind).toBe("BagFull")
+		local results = hits(state, "sunstone_ore", 4, levels(3, 1))
+		expect((results[3] :: any).count).toBe(2)
+		expect(results[4].kind).toBe("BagFull")
 	end)
 
-	it("gives a burst on a Hyper Vein", function()
-		local state = Mining.new(1)
-		hits(state, "sunstone_ore", 1, levels(1, 1), true)
-		expect(Mining.bagCount(state)).toBe(10)
+	it("gives three times as much on a Hyper Vein", function()
+		for level, count in { 3, 6, 12, 24, 48 } do
+			local state = Mining.new(1)
+			hits(state, "sunstone_ore", 1, levels(level, 6), true)
+			expect(Mining.bagCount(state)).toBe(count)
+		end
 	end)
 end)
 
 describe("hitting a geode", function()
-	it("gives a gem every third time, and never a geode", function()
+	it("gives a gem every sixth time, and never a geode", function()
 		local state = Mining.new(7)
 		local kinds = {}
-		for _, hit in hits(state, "geode", 9, levels(3, 2)) do
+		for _, hit in hits(state, "geode", 12, levels(3, 2)) do
 			table.insert(kinds, if hit.kind == "Crack" then tostring(hit.left) else hit.kind)
 		end
-		expect(kinds).toEqual({ "2", "1", "Gem", "2", "1", "Gem", "2", "1", "Gem" })
-		expect(Mining.bagCount(state)).toBe(3)
+		expect(kinds).toEqual({ "5", "4", "3", "2", "1", "Gem", "5", "4", "3", "2", "1", "Gem" })
+		expect(Mining.bagCount(state)).toBe(2)
 		expect(state.bag.geode).toBe(nil)
 	end)
 
 	it("doesn't count a hit that finds the backpack full", function()
 		local state = Mining.new(7)
 		local with = levels(1, 1)
-		hits(state, "geode", 2, with)
+		hits(state, "geode", 5, with)
 		hits(state, "sunstone_ore", 10, with)
 		expect(hits(state, "geode", 1, with)[1].kind).toBe("BagFull")
 		Mining.sell(state)
@@ -115,8 +118,8 @@ describe("hitting a geode", function()
 	it("follows the Geode Cracker's weights", function()
 		local state = Mining.new(11)
 		local total: { [string]: number } = {}
-		for _ = 1, 400 do
-			hits(state, "geode", 75, levels(1, 3))
+		for _ = 1, 250 do
+			hits(state, "geode", 240, levels(1, 3))
 			for item, variants in Mining.sell(state) do
 				total[item] = (total[item] or 0) + variants.none
 			end
@@ -198,7 +201,7 @@ describe("Hyper Veins", function()
 		expect(run(Mining.newVeins(5, 0), 2_000, { 1, 2, 3 })).toEqual(run(Mining.newVeins(5, 0), 2_000, { 1, 2, 3 }))
 	end)
 
-	it("overcharge the drills on the fifth hit only", function()
+	it("overcharge the floor on the fifth hit only", function()
 		local veins = Mining.newVeins(1, 0)
 		local vein = run(veins, 2_000, { 1 })[1].event.vein
 		local fired = {}
@@ -210,20 +213,50 @@ describe("Hyper Veins", function()
 		expect(fired).toEqual({ 5 })
 	end)
 
-	it("triple a drill for 400 ticks", function()
-		local node = Content.floors[1].nodes[1]
+	-- Drills and forges on two floors, and a floor's buildings as Mining.overcharge takes them.
+	local function factory(): (Sim.World, { Types.BuildingInfo })
 		local world = Sim.new(Content)
 		world:addPlot(1, 1)
-		world:apply(1, { kind = "Place", typeId = "drill", floor = 1, x = node.x, z = node.z, rot = 2 })
-		for z = node.z + 2, Content.core.z - 1 do
-			world:apply(1, { kind = "Place", typeId = "belt", floor = 1, x = node.x, z = z, rot = 2 })
-		end
+		world:apply(1, { kind = "UnlockFloor", floor = 2 })
+		local layout: { Types.LayoutBuilding } = {
+			simkit.put("drill", 11, 17, 2),
+			simkit.put("belt", 11, 19, 2),
+			simkit.put("belt", 11, 20, 2),
+			simkit.put("belt", 11, 21, 2),
+			simkit.put("forge", 4, 4, 2),
+			simkit.put("drill", 11, 16, 2, { floor = 2 }),
+			simkit.put("forge", 4, 4, 2, { floor = 2 }),
+		}
+		world:apply(1, { kind = "LoadLayout", buildings = layout })
 		world:step()
-		local id = simkit.id(world, node.x, node.z)
-		world:apply(1, Mining.overcharge({ id }, world:tick(1)))
+		local buildings = {}
+		world:forEachBuilding(1, function(building)
+			table.insert(buildings, building)
+		end)
+		expect(#buildings).toBe(#layout)
+		return world, buildings
+	end
+
+	it("overcharge the drills and machines on their floor", function()
+		local world, buildings = factory()
+		local ids = { [simkit.id(world, 11, 17)] = true, [simkit.id(world, 4, 4)] = true }
+		local command: any = Mining.overcharge(buildings, 1, 100)
+		expect(command.kind).toBe("Boost")
+		expect(command.permille).toBe(3_000)
+		expect(command.untilTick).toBe(500)
+		expect(#command.buildingIds).toBe(2)
+		for _, id in command.buildingIds do
+			expect(ids[id]).toBe(true)
+		end
+	end)
+
+	it("triple a drill for 400 ticks", function()
+		local world, buildings = factory()
+		local item = Content.floors[1].nodes[1].item
+		world:apply(1, Mining.overcharge(buildings, 1, world:tick(1)))
 		local function made(): number
 			simkit.steps(world, 400)
-			return simkit.total(world:drainStats(1).produced, node.item)
+			return simkit.total(world:drainStats(1).produced, item)
 		end
 		expect(made()).toBeCloseTo(60, 1)
 		expect(made()).toBeCloseTo(20, 1)

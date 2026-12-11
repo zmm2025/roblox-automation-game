@@ -64,7 +64,7 @@ The **target** of a lane is whatever occupies the cell its exit faces: another l
 | **Machine** (Forge (`forge`), Crafter (`assembler`, formerly Assembler), Geode Cracker (`cracker`, formerly Cracker), ...) | Per content data | See [Machines and recipes](#3-machines-and-recipes). |
 | **Generator** (`generator`) | 2 x 2 | Burns fuel items into power, and passes everything else through like a machine. See [Plot modifiers](#5-plot-modifiers). |
 
-**Logistics tiers:** Belt (`belt`), Splitter (`splitter`), Sorter (`sorter`), Bridge (`bridge`), and Item Lift (`lift`) all share the belt tiers and speeds (Mk 1 `24`, Mk 2 `48`, Mk 3 `96` units/tick) and unlock together with the belt tier.
+**Logistics tiers:** Belt (`belt`), Splitter (`splitter`), Sorter (`sorter`), Bridge (`bridge`), and Item Lift (`lift`) all share the belt tiers and speeds (Mk 1 `24`, Mk 2 `48`, Mk 3 `96` units/tick) and change together, with the Belt Speed upgrade (see [Content v1](content-v1.md#7-upgrade-tracks)).
 
 **Ports:** A Drill, machine, or Generator pushes its output along its whole front edge: the target in front of any front-row cell is a valid output (two cells for a 2 x 2 building, three for a 3 x 3). When several front targets exist, the building serves them round-robin with a persistent pointer, skipping targets that refuse this tick. Models show this as a tray along the front edge with one chevron per front cell. A centred chute on an even-width building cannot line up with a cell, and letting any front cell work is more forgiving for new players. Machines and sellers accept input from any Belt, Splitter, Bridge, or Item Lift exit that faces any other perimeter cell. This keeps hooking machines up forgiving.
 

@@ -4,6 +4,7 @@
 local Content = require("../content/Content")
 local Lookup = require("./Lookup")
 local Quests = require("../content/Quests")
+local Tracks = require("../content/Upgrades")
 local Types = require("../sim/Types")
 
 type Quest = Quests.Quest
@@ -20,6 +21,8 @@ export type State = {
 	buildings: { [string]: boolean },
 	-- The highest tier unlocked of each building that has had one.
 	tiers: { [string]: number },
+	-- The highest level on sale of each upgrade that quests have put on sale.
+	tracks: { [string]: number },
 	codexLuck: boolean,
 	-- The guaranteed Shiny has been given.
 	firstShiny: boolean,
@@ -38,7 +41,20 @@ export type Event =
 	-- Give a drill's next item this variant.
 	| { kind: "ForceVariant", variant: string }
 	| { kind: "QuestComplete", layer: number, quest: number, sparks: number, unlocks: { Quests.Unlock } }
-	| { kind: "Breakthrough", layer: number }
+	-- `cash` is the reward for it.
+	| { kind: "Breakthrough", layer: number, cash: number }
+
+-- The upgrades that aren't on sale until a quest says so.
+local questTracks: { [string]: boolean } = {}
+for _, quests in Quests do
+	for _, quest in quests do
+		for _, unlock in quest.unlocks do
+			if unlock.kind == "track" then
+				questTracks[unlock.id] = true
+			end
+		end
+	end
+end
 
 local Progress = {}
 
@@ -48,6 +64,7 @@ function Progress.new(): State
 		layers = { { quest = 1, sold = 0 } },
 		buildings = {},
 		tiers = {},
+		tracks = {},
 		codexLuck = false,
 		firstShiny = false,
 	}
@@ -96,6 +113,11 @@ function Progress.isUnlocked(state: State, typeId: string, tier: number?): boole
 	return (tier or 1) <= (state.tiers[def.tiersWith or typeId] or 1)
 end
 
+-- Whether a level of an upgrade is on sale.
+function Progress.isOnSale(state: State, trackId: string, level: number): boolean
+	return not questTracks[trackId] or level <= (state.tracks[trackId] or 1)
+end
+
 -- Whether rare variants may appear: not before the guaranteed Shiny, so that comes first.
 function Progress.variantsOpen(state: State): boolean
 	return state.firstShiny
@@ -116,6 +138,8 @@ local function unlock(state: State, unlocks: { Quests.Unlock })
 			state.buildings[entry.id] = true
 		elseif entry.kind == "tier" then
 			state.tiers[entry.id] = math.max(state.tiers[entry.id] or 1, entry.tier)
+		elseif entry.kind == "track" then
+			state.tracks[entry.id] = math.max(state.tracks[entry.id] or 1, entry.level or #Tracks[entry.id])
 		elseif entry.kind == "codexLuck" then
 			state.codexLuck = true
 		elseif entry.kind == "breakthrough" then
@@ -181,7 +205,8 @@ function Progress.applySales(state: State, soldCounts: Types.Counts): { Event }
 			unlocks = active.unlocks,
 		})
 		if state.deepest ~= active.layer then
-			table.insert(events, { kind = "Breakthrough", layer = state.deepest })
+			local cash = (Content.tuning.breakthroughCash :: { [number]: number })[state.deepest] or 0
+			table.insert(events, { kind = "Breakthrough", layer = state.deepest, cash = cash })
 		end
 	end
 	return events
