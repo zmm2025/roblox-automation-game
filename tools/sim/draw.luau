@@ -69,6 +69,10 @@ end
 -- then to the middle of the side they leave by.
 local function itemAt(lane: Types.LaneRef, pos: number, side: number): (number, number)
 	local along = pos / lane.length
+	if lane.typeId == "tube_in" then
+		-- It goes up from the middle.
+		along = 0.5 * math.min(pos / Grid.CELL_UNITS, 1)
+	end
 	local from = if along < 0.5 then side else lane.dir
 	local reach = math.abs(along - 0.5)
 	return lane.x + 0.5 + DX[from + 1] * reach, lane.z + 0.5 + DZ[from + 1] * reach
@@ -171,8 +175,23 @@ local function draw(
 				local down = building.config % 2 == 0
 				text(x + 0.5, z + 0.5, 0.6, if down then "↓" else "↑", 'fill="#fff" font-weight="700"')
 			end)
+		elseif kind == "tube_in" or kind == "tube_out" then
+			rect(x, z, 1, 1, 0.04, 'fill="#5a2a86" stroke="#d79bff" stroke-width="2"')
+			if kind == "tube_out" then
+				arrow(x + 0.5 + DX[rot + 1] * 0.36, z + 0.5 + DZ[rot + 1] * 0.36, rot, 0.16, 'fill="#fff"')
+			end
+			table.insert(marks, function()
+				local name = if kind == "tube_in" then "Launcher" else "Catcher"
+				text(x + 0.5, z - 0.22, 0.34, `{name} {building.config}`, 'fill="#e6c8ff" font-weight="600"')
+			end)
 		else
 			rect(x, z, 1, 1, 0.04, 'fill="#2f6f4f" stroke="#7cf0b0" stroke-width="2"')
+			if kind == "sorter" and world.catalog.content.items[building.config] then
+				table.insert(marks, function()
+					local name = string.gsub(world:itemId(building.config), "_", " ")
+					text(x + 0.5, z - 0.22, 0.34, name, 'fill="#7cf0b0" font-weight="600"')
+				end)
+			end
 			for _, turn in { 0, 1, 3 } do
 				local dir = (rot + turn) % 4
 				arrow(x + 0.5 + DX[dir + 1] * 0.3, z + 0.5 + DZ[dir + 1] * 0.3, dir, 0.13, 'fill="#7cf0b0"')
@@ -231,7 +250,7 @@ local function draw(
 				drawLane(building, kind)
 			end
 		elseif building.floor == floor then
-			local isLane = kind == "belt" or kind == "bridge" or kind == "splitter" or kind == "sorter"
+			local isLane = world.plots[plotId].byId[building.id].station == nil
 			if isLane then
 				drawLane(building, kind)
 			else
@@ -247,6 +266,18 @@ local function draw(
 	world:forEachItem(plotId, floor, function(lane, pos, item, variant, _, side)
 		local id = world:itemId(item)
 		counts[id] = (counts[id] or 0) + 1
+		if pos > Grid.CELL_UNITS and lane.typeId == "tube_in" then
+			-- Inside the tube.
+			local along = (pos - Grid.CELL_UNITS) / (lane.length - Grid.CELL_UNITS)
+			local up = lane.z + 0.5 - along * 1.6
+			add(
+				`<circle cx="{px(lane.x + 0.5)}" cy="{px(up)}" r="{px(0.16)}" fill="{itemColor(id)}" fill-opacity="{string.format(
+					"%.2f",
+					1 - 0.7 * along
+				)}" stroke="#d79bff"/>`
+			)
+			return
+		end
 		local x, z = itemAt(lane, pos, side)
 		local radius = if lane.typeId == "lift" then 0.1 else 0.2
 		local rim = if variant > 1 then '"#fff" stroke-width="3"' else '"#14102a" stroke-width="1.5"'

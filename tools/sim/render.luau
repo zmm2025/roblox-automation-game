@@ -72,6 +72,10 @@ local width, height = 0, 0
 for frame = 0, frames - 1 do
 	local now = world:tick(1)
 	local title = `{scenarioName} · floor {floor} · tick {now} · ${cash} sold`
+	local power = world:power(1)
+	if power > 0 then
+		title ..= ` · power +{power // 10}%`
+	end
 	if frames == 1 then
 		title ..= ` · hash {string.format("%08x", world:hash(1))}`
 	end

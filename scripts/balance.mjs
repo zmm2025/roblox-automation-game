@@ -60,6 +60,9 @@ async function show(seed) {
 	for (const each of [timeline, layers, pace, ...reports.map(report.waits), results]) print(each);
 	console.log("");
 	for (const each of reports) await save(path.join(FOLDER, `${each.persona}.svg`), chart(each));
+	// Most of the game comes after layer 3.
+	const deep = reports.find(({ persona, layers }) => persona === "active" && layers.some(({ layer }) => layer === 4));
+	if (deep) await save(path.join(FOLDER, "active-deep.svg"), chart(deep, 4));
 	await save(path.join(FOLDER, "tables.svg"), tables([timeline, layers, pace, results]));
 	mustBeClean(reports);
 }
