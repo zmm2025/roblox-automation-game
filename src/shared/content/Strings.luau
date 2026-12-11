@@ -121,7 +121,7 @@ return {
 		},
 		bolt_crystal = {
 			name = "Bolt Crystal",
-			desc = "Bottled lightning that burns or boosts recipes.",
+			desc = "A charged crystal that fuels Generators or powers boosted recipes.",
 		},
 		volt_coil = {
 			name = "Volt Coil",
@@ -218,7 +218,7 @@ return {
 		},
 		generator = {
 			name = "Generator",
-			desc = "Burns Magma Cells or Bolt Crystals to speed up your factory.",
+			desc = "Burns Magma Cells or Bolt Crystals to speed up your whole factory.",
 		},
 		sorter = {
 			name = "Sorter",
@@ -226,11 +226,11 @@ return {
 		},
 		tube_in = {
 			name = "Tube Launcher",
-			desc = "Shoots items to a Tube Catcher on any floor.",
+			desc = "Shoots items to a matching-color Tube Catcher on any floor.",
 		},
 		tube_out = {
 			name = "Tube Catcher",
-			desc = "Catches items from Tube Launchers of its color.",
+			desc = "Catches items from matching-color Tube Launchers.",
 		},
 		core = {
 			name = "Core Drill",
@@ -265,8 +265,8 @@ return {
 		part = "Part {count} of {target}",
 		partComplete = "Part done! +{count} Sparks",
 		rewards = {
-			doubleCoils = "Double Volt Coils",
-			tripleCells = "Triple Magma Cells",
+			doubleCoils = "Boosted Recipe: Double Volt Coils",
+			tripleCells = "Boosted Recipe: Triple Magma Cells",
 			hyperVein = "Hyper Veins twice as often",
 			recore = "Recore",
 			finale = "Star Beacon",
