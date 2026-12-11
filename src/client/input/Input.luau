@@ -124,6 +124,10 @@ function Input.start()
 		end
 	end)
 
+	Input.onPressed("OpenCodex", function()
+		Store.toggleScreen("codex")
+	end)
+
 	Input.onPressed("CloseMenu", Store.closeScreen)
 	-- Escape opens Roblox's own menu, so ours gets out of its way.
 	GuiService.MenuOpened:Connect(Store.closeScreen)

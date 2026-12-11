@@ -6,6 +6,7 @@ local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local Codex = require(ReplicatedStorage.Shared.rules.Codex)
+local Content = require(ReplicatedStorage.Shared.content.Content)
 local Friends = require(script.Parent.Friends)
 local Lookup = require(ReplicatedStorage.Shared.rules.Lookup)
 local Luck = require(ReplicatedStorage.Shared.rules.Luck)
@@ -16,10 +17,12 @@ local Progress = require(ReplicatedStorage.Shared.rules.Progress)
 local ProgressService = require(script.Parent.ProgressService)
 local SimService = require(script.Parent.Parent.sim.SimService)
 
+-- A variant waiting for a drill to be running, and for testing, the item it should be on.
+type Due = { variant: string, item: string? }
+
 type Fortune = {
 	clock: Luck.Clock,
-	-- Variants waiting for a drill to be running.
-	waiting: { string },
+	waiting: { Due },
 }
 
 local STEP_SECONDS = 1
@@ -43,6 +46,41 @@ local function activeDrills(plotIndex: number): { number }
 	return drills
 end
 
+-- Whether a drill would carry a variant to an item: it digs it, or it digs on that item's layer.
+local function leadsTo(plotIndex: number, drillId: number, item: string): boolean
+	local drill = SimService.world():building(plotIndex, drillId)
+	local floor = drill and Content.floors[drill.floor]
+	if drill == nil or floor == nil then
+		return false
+	end
+	for _, node in floor.nodes do
+		if node.x == drill.x and node.z == drill.z then
+			local cycle: { string } = (node :: any).cycle or { node.item }
+			if node.item == item or table.find(cycle, item) then
+				return true
+			end
+		end
+	end
+	local def = Lookup.items[item]
+	return def ~= nil and def.layer == drill.floor
+end
+
+-- The drill to put a variant on: one of the right ones, if it is for an item and there are any.
+local function pickDrill(plotIndex: number, fortune: Fortune, drills: { number }, item: string?): number
+	if item then
+		local fitting = {}
+		for _, drillId in drills do
+			if leadsTo(plotIndex, drillId, item) then
+				table.insert(fitting, drillId)
+			end
+		end
+		if #fitting > 0 then
+			return fitting[Luck.pick(fortune.clock, #fitting)]
+		end
+	end
+	return drills[Luck.pick(fortune.clock, #drills)]
+end
+
 -- How lucky a player is, in permille.
 local function luckOf(player: Player, data: PlayerData.Data): number
 	local _, claimed = Codex.count(data.codex)
@@ -56,17 +94,18 @@ local function roll(player: Player, fortune: Fortune, data: PlayerData.Data, plo
 	local drills = activeDrills(plotIndex)
 	local waiting = fortune.waiting
 	if Progress.variantsOpen(data.progress) then
-		local due = Luck.step(fortune.clock, STEP_SECONDS, luckOf(player, data), #drills > 0)
-		table.move(due, 1, #due, #waiting + 1, waiting)
+		for _, variant in Luck.step(fortune.clock, STEP_SECONDS, luckOf(player, data), #drills > 0) do
+			table.insert(waiting, { variant = variant })
+		end
 	end
 	if #drills == 0 then
 		return
 	end
 	fortune.waiting = {}
-	for _, variant in waiting do
-		local drillId = drills[Luck.pick(fortune.clock, #drills)]
-		if SimService.issue(plotIndex, { kind = "SetNextVariant", drillId = drillId, variant = variant }) then
-			Net.Reward.fire(player, { kind = "Variant", variant = variant })
+	for _, due in waiting do
+		local drillId = pickDrill(plotIndex, fortune, drills, due.item)
+		if SimService.issue(plotIndex, { kind = "SetNextVariant", drillId = drillId, variant = due.variant }) then
+			Net.Reward.fire(player, { kind = "Variant", variant = due.variant })
 		end
 	end
 end
@@ -94,12 +133,23 @@ function LuckService.init()
 	ProgressService.variantForced:Connect(function(player, variant)
 		local fortune = fortunes[player]
 		if fortune then
-			table.insert(fortune.waiting, variant)
+			table.insert(fortune.waiting, { variant = variant })
 		end
 	end)
 	PlayerData.released:Connect(function(player)
 		fortunes[player] = nil
 	end)
+end
+
+-- Puts a variant on the next item one of a player's drills makes, as soon as one is running. With an item, on a drill
+-- that digs it, or else one on its layer, if there is one. For testing. Returns whether the variant is one.
+function LuckService.force(player: Player, variant: string, item: string?): boolean
+	local fortune = fortunes[player]
+	if fortune == nil or Lookup.variants[variant] == nil or variant == Lookup.PLAIN then
+		return false
+	end
+	table.insert(fortune.waiting, { variant = variant, item = if item and Lookup.items[item] then item else nil })
+	return true
 end
 
 function LuckService.start()

@@ -10,6 +10,8 @@
 --   /rebuild 1        builds what can be paid for of a floor's blueprint
 --   /away 60          leaves and comes back, as if that many minutes had passed
 --   /factory starter  asks for a factory from DebugLayouts, which has to be unlocked and paid for as usual
+--   /variant golden   puts a variant on the next item a running drill makes; add an item, such as sunstone_ore, for a
+--                     drill that digs it, or one on its layer
 --
 -- A Studio test can invoke ServerStorage.PlayDebug with one of these names, a player, and what follows it. It also has
 -- "ore", an item and a count, to fill a backpack; "place", buildings or the name of a DebugLayouts factory, to put a
@@ -24,6 +26,7 @@ local TextChatService = game:GetService("TextChatService")
 
 local Content = require(ReplicatedStorage.Shared.content.Content)
 local EconomyService = require(script.Parent.EconomyService)
+local LuckService = require(script.Parent.LuckService)
 local MiningService = require(script.Parent.MiningService)
 local PlayerData = require(script.Parent.PlayerData)
 local PlotService = require(script.Parent.Parent.world.PlotService)
@@ -78,6 +81,9 @@ local commands: { [string]: (player: Player, ...any) -> any } = {
 		SimDebug.build(player, name or "starter")
 		return true
 	end,
+	variant = function(player, kind, item)
+		return LuckService.force(player, kind or "shiny", item)
+	end,
 	ore = function(player, item, count)
 		MiningService.fill(player, item, count)
 		return true
@@ -131,7 +137,7 @@ local commands: { [string]: (player: Player, ...any) -> any } = {
 }
 
 -- The ones that make sense in the chat.
-local CHAT = { "cash", "sparks", "quest", "layer", "recore", "rebuild", "away", "factory" }
+local CHAT = { "cash", "sparks", "quest", "layer", "recore", "rebuild", "away", "factory", "variant" }
 
 function PlayDebug.init() end
 

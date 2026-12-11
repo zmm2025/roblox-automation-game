@@ -17,8 +17,9 @@ export type Props = {
 	fill: (Theme.Fill | () -> Theme.Fill)?,
 	label: (string | () -> string)?,
 	labelSize: number?,
-	-- Whether to show the notification dot.
+	-- Whether to show the notification dot, and the number on it.
 	dot: (() -> boolean)?,
+	count: (() -> number)?,
 	tooltip: (string | () -> string?)?,
 	disabled: (() -> boolean)?,
 	breathe: (() -> boolean)?,
@@ -62,7 +63,7 @@ return function(props: Props): any
 				ZIndex = 4,
 			})
 			else nil,
-		if props.dot then Badge({ shown = props.dot }) else nil,
+		if props.dot then Badge({ shown = props.dot, count = props.count }) else nil,
 		Props.children(props),
 	}))
 end

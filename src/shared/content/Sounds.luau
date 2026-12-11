@@ -106,6 +106,39 @@ local Sounds: { [string]: Sound } = {
 		layer("sparklePass", 0.35, 1, 0.1),
 	}, STEADY),
 
+	-- Rare finds, rarer and louder: Variant is a Shiny's, then a Golden's, then the big moment for a Prismatic or a
+	-- Voidheart, whose world holds still for 0.7 s before it lands.
+	Golden = effect({
+		layer("sparkleBurst", 0.5, 0.9),
+		layer("harpSting", 0.55, 0.9, 0.05),
+		layer("topPrize", 0.4, 1.05, 0.15),
+		layer("chimeCluster", 0.35, 1, 0.25),
+	}, STEADY),
+	RareMoment = effect({
+		layer("windSuck", 0.5, 1.6, nil, 0.75),
+		layer("warpBoom", 0.75, 1.05, 0.65),
+		layer("kineticVictory", 0.6, 1, 0.8),
+		layer("sparklePass", 0.45, 1, 1),
+	}, STEADY),
+	-- A Prismatic or a Voidheart sold.
+	RareSale = effect({
+		layer("cashRegisterTwo", 0.55, 1),
+		layer("coinsJingle", 0.5, 1, 0.08),
+		layer("fireworks", 0.4, 1.1, 0.15),
+	}, STEADY),
+
+	-- The Codex. Discovery is the stamp on a new card.
+	CodexSelect = effect({ layer("guiSelect", 0.2, 1.1) }, { gap = 0.05, steady = true }),
+	CodexClaim = effect(
+		{ layer("coinsJingleShort", 0.35, 1.1), layer("sparklePin", 0.35, 1.1, 0.04) },
+		{ climbs = true, gap = 0.06, steady = true }
+	),
+	CodexClaimAll = effect({
+		layer("coinsJingle", 0.45, 1),
+		layer("chimeCluster", 0.35, 1, 0.08),
+		layer("sparkleBurst", 0.4, 1, 0.2),
+	}, STEADY),
+
 	-- The Offline Vault.
 	VaultOpen = effect({ layer("unlockDoor", 0.45, 1), layer("uiWhoosh", 0.3, 0.9, 0.1) }, STEADY),
 	VaultFull = effect({ layer("bellDing", 0.3, 1.26, nil, 0.6) }, STEADY),

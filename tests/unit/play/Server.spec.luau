@@ -436,6 +436,68 @@ describe("the Codex", function()
 		expect(kinds(heard.rewards)).toEqual({ Discovery = 1, Claimed = 1 })
 		expect(heard.Unlocks.codexFound).toBe(1)
 	end)
+
+	it("tells the owner what has been found and claimed", function()
+		local session = start()
+		local player = join(session)
+		local net = player.client("build/net/Client")
+		local book: any = nil
+		net.Codex.on(function(message: any)
+			book = message.items
+		end)
+		stand(session, player, NODE.x, NODE.z)
+		mine(session, player, 1)
+		session:run(0.5)
+		expect(book).toEqual({ { item = "sunstone_ore", found = 1, claimed = 0 } })
+		net.ClaimReward.fire({ item = "sunstone_ore", variant = "none" })
+		session:run(0.5)
+		expect(book).toEqual({ { item = "sunstone_ore", found = 1, claimed = 1 } })
+	end)
+
+	it("claims everything found at once", function()
+		local session = start()
+		local player, heard = join(session)
+		local progress = session.server("src/server/play/ProgressService")
+		progress.discover(player, { sunstone_ore = { none = 1, golden = 1 }, sunstone_bar = { shiny = 1 } })
+		session:run(0.5)
+		local net = player.client("build/net/Client")
+		net.ClaimAllRewards.fire()
+		net.ClaimAllRewards.fire()
+		session:run(0.5)
+		local sparks = Content.tuning.sparks
+		local all = sparks.firstOfItem + sparks.firstOfVariant.golden + sparks.firstOfVariant.shiny
+		expect(heard.Wallet.sparks).toBe(all)
+		expect(kinds(heard.rewards).Claimed).toBe(1)
+		expect({ session.server("src/shared/rules/Codex").count(dataOf(session, player).codex) }).toEqual({ 3, 3 })
+	end)
+
+	it("can be given a variant to find, for testing", function()
+		local session = start()
+		local player, heard = join(session)
+		local progress = session.server("src/server/play/ProgressService")
+		progress.completeQuest(player)
+		economy(session).giveCash(player, 1000)
+		session:run(0.3)
+		expect(build(session, player, {
+			DRILL,
+			{ kind = "Place", typeId = "belt", floor = 1, x = NODE.x + 1, z = 19, rot = 2 },
+			{ kind = "Place", typeId = "belt", floor = 1, x = NODE.x + 1, z = 20, rot = 2 },
+			{ kind = "Place", typeId = "belt", floor = 1, x = NODE.x + 1, z = 21, rot = 2 },
+		})).toBe("Ok")
+		local luck = session.server("src/server/play/LuckService")
+		expect(luck.force(player, "none")).toBe(false)
+		expect(luck.force(player, "nonsense")).toBe(false)
+		expect(luck.force(player, "golden", "sunstone_ore")).toBe(true)
+		session:run(10)
+		local variants = {}
+		for _, reward in heard.rewards do
+			if reward.kind == "Variant" then
+				table.insert(variants, reward.variant)
+			end
+		end
+		expect(variants).toEqual({ "golden" })
+		expect(dataOf(session, player).codex.sunstone_ore.golden).toBe(false)
+	end)
 end)
 
 describe("several players", function()

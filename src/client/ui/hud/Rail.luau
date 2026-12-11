@@ -41,9 +41,14 @@ return function(props: Props): any
 				labelSize = if compact then 14 else 20,
 				fill = button.fill,
 				LayoutOrder = index,
+				-- The Codex counts what there is to claim, as the server tells it.
 				dot = function()
+					if button.screen == "codex" then
+						return Store.unclaimed() > 0
+					end
 					return Store.dots()[button.screen] == true
 				end,
+				count = if button.screen == "codex" then Store.unclaimed else nil,
 				onActivated = function()
 					Store.toggleScreen(button.screen)
 				end,

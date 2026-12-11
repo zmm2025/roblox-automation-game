@@ -1,0 +1,104 @@
+--!strict
+-- The cards for new Codex discoveries, one at a time. No Roblox APIs, so the tests run it under Lune.
+--
+--   local queue = Discoveries.new()
+--   Discoveries.push(queue, "sunstone_bar", "none")
+--   local card = Discoveries.next(queue, isBlocked)   -- the card to show now, if any
+--   Discoveries.finish(queue)                         -- once it has gone
+
+export type Card = {
+	item: string,
+	variant: string,
+	-- How many more discoveries were left out after this one, when a lot came at once.
+	more: number,
+}
+
+export type Queue = {
+	waiting: { Card },
+	showing: Card?,
+	-- Left out, and not yet said.
+	extra: number,
+}
+
+local Discoveries = {}
+
+-- The most cards waiting. Any more are counted on the last one instead.
+Discoveries.MOST = 6
+-- How long a card stays up, alone and with others waiting.
+Discoveries.SECONDS = 2.6
+Discoveries.QUICK_SECONDS = 1.5
+
+function Discoveries.new(): Queue
+	return { waiting = {}, showing = nil, extra = 0 }
+end
+
+local function isQueued(queue: Queue, item: string, variant: string): boolean
+	local showing = queue.showing
+	if showing and showing.item == item and showing.variant == variant then
+		return true
+	end
+	for _, card in queue.waiting do
+		if card.item == item and card.variant == variant then
+			return true
+		end
+	end
+	return false
+end
+
+-- Adds a discovery. A rare variant always gets its own card; a plain item is counted instead when too many are waiting.
+function Discoveries.push(queue: Queue, item: string, variant: string)
+	if isQueued(queue, item, variant) then
+		return
+	end
+	local card = { item = item, variant = variant, more = 0 }
+	if #queue.waiting < Discoveries.MOST then
+		table.insert(queue.waiting, card)
+		return
+	end
+	if variant ~= "none" then
+		-- Makes room by leaving out the last plain one.
+		for index = #queue.waiting, 1, -1 do
+			if queue.waiting[index].variant == "none" then
+				table.remove(queue.waiting, index)
+				table.insert(queue.waiting, card)
+				queue.extra += 1
+				return
+			end
+		end
+		table.insert(queue.waiting, card)
+		return
+	end
+	queue.extra += 1
+end
+
+-- The card to show now: nil while one is showing, while `blocked`, or when there are none.
+function Discoveries.next(queue: Queue, blocked: boolean): Card?
+	if queue.showing or blocked or #queue.waiting == 0 then
+		return nil
+	end
+	local card = table.remove(queue.waiting, 1) :: Card
+	if #queue.waiting == 0 and queue.extra > 0 then
+		card.more = queue.extra
+		queue.extra = 0
+	end
+	queue.showing = card
+	return card
+end
+
+-- How long the card showing should stay up.
+function Discoveries.seconds(queue: Queue): number
+	return if #queue.waiting > 0 then Discoveries.QUICK_SECONDS else Discoveries.SECONDS
+end
+
+-- The card showing has gone.
+function Discoveries.finish(queue: Queue)
+	queue.showing = nil
+end
+
+-- Forgets everything waiting, such as when the player opens the Codex to see it all.
+function Discoveries.clear(queue: Queue)
+	table.clear(queue.waiting)
+	queue.extra = 0
+end
+
+return Discoveries

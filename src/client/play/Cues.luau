@@ -7,7 +7,11 @@
 --   "Gem"            a geode came apart
 --   "BagFull"        it hit something, but there's no room
 --   "SellBag"        the backpack was sold
---   "QuestComplete", "Unlock", "Breakthrough", "Discovery", "Variant"
+--   "QuestComplete", "Unlock", "Breakthrough"
+--   "Discovery"      a new Codex card is stamped
+--   "Variant", "Golden", "RareMoment"   a Shiny, a Golden, and a Prismatic or Voidheart, as each comes into view
+--   "RareSale"       a Prismatic or Voidheart sold
+--   "CodexSelect", "CodexClaim", "CodexClaimAll"   picking an item in the Codex, and claiming one or all
 --   "Bought"         an upgrade
 --   "Refused"        something that can't be bought
 --   "VaultOpen", "VaultFull", "VaultClaim"   the Offline Vault: its door, the end of the count, and the cash
