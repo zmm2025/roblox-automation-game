@@ -1,0 +1,231 @@
+--!strict
+--# selene: allow(mixed_table)
+-- The current Core Order: what to sell, how far along it is, and what it unlocks.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Anchors = require("../Anchors")
+local Icon = require("../components/Icon")
+local Label = require("../components/Label")
+local Motion = require("../Motion")
+local New = require("../New")
+local Pressable = require("../components/Pressable")
+local ProgressBar = require("../components/ProgressBar")
+local Props = require("../Props")
+local Shape = require("../components/Shape")
+local Store = require("../../state/Store")
+local Strings = require(ReplicatedStorage.Shared.content.Strings)
+local Text = require(ReplicatedStorage.Shared.util.Text)
+local Theme = require("../Theme")
+local Vide = require(ReplicatedStorage.Packages.Vide)
+local Wording = require("../Wording")
+
+export type Props = {
+	compact: boolean,
+	onActivated: () -> (),
+	[any]: any,
+}
+
+local CELEBRATION_SECONDS = 1.6
+
+local REGULAR = {
+	width = 316,
+	height = 132,
+	pad = 10,
+	tile = 78,
+	heading = 16,
+	title = 23,
+	bar = 26,
+	barText = 18,
+	reward = 18,
+	radius = 20,
+}
+local COMPACT = {
+	width = 206,
+	height = 74,
+	pad = 6,
+	tile = 42,
+	heading = 0,
+	title = 15,
+	bar = 17,
+	barText = 13,
+	reward = 13,
+	radius = 14,
+}
+
+return function(props: Props): any
+	local layout = if props.compact then COMPACT else REGULAR
+	local pad, tile = layout.pad, layout.tile
+	local right = tile + pad * 2 -- where the column beside the tile starts
+	local titleTop = pad + (if layout.heading > 0 then layout.heading + 2 else 0)
+	local barTop = titleTop + layout.title + 6
+	local rewardTop = if props.compact then barTop + layout.bar + 5 else pad + tile + 6
+
+	-- True for a moment after each order, so there's time to see it finish.
+	local celebrating = Vide.source(false)
+	local flash: Frame
+	local completed = Store.ordersCompleted()
+	Vide.effect(function()
+		local count = Store.ordersCompleted()
+		if count == completed then
+			return
+		end
+		completed = count
+		celebrating(true)
+		flash.BackgroundTransparency = 0
+		Motion.tween(flash, Theme.motion.flash, { BackgroundTransparency = 1 })
+		task.delay(CELEBRATION_SECONDS, function()
+			if completed == count then
+				celebrating(false)
+			end
+		end)
+	end)
+
+	local function ready(): boolean
+		local order = Store.order()
+		return order ~= nil and order.ready == true
+	end
+
+	local function text(get: (Store.Order) -> string): () -> string
+		return function()
+			local order = Store.order()
+			return if order then get(order) else ""
+		end
+	end
+
+	flash = New("Frame")({
+		Name = "Flash",
+		BackgroundColor3 = Theme.colors.white,
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(1, 1),
+		ZIndex = 10,
+		Shape.corner(layout.radius),
+	})
+
+	return Pressable(Props.forward(props, {
+		Name = "OrderCard",
+		Size = UDim2.fromOffset(layout.width, layout.height),
+		onActivated = props.onActivated,
+		radius = layout.radius,
+		lip = if props.compact then 5 else 7,
+		fill = function()
+			if celebrating() then
+				return Theme.fills.green
+			end
+			return if ready() then Theme.fills.gold else Theme.fills.panel
+		end,
+		breathe = ready,
+		tooltip = Strings.hud.orderCard.hint,
+		modifier = Anchors.set("order"),
+
+		New("Frame")({
+			Name = "Tile",
+			Position = UDim2.fromOffset(pad, pad),
+			Size = UDim2.fromOffset(tile, tile),
+			BackgroundColor3 = Theme.colors.white,
+			Shape.corner(layout.radius - 6),
+			Shape.fill(Theme.fills.panelDeep),
+			Shape.outline(Theme.stroke.thin),
+			Icon({
+				name = function()
+					local order = Store.order()
+					if order == nil then
+						return "gem"
+					end
+					return if order.ready then "core" else order.itemId
+				end,
+				size = tile * 0.8,
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(0.5, 0.5),
+			}),
+		}),
+
+		if layout.heading > 0
+			then Label({
+				Name = "Heading",
+				Text = Strings.orders.title,
+				size = layout.heading,
+				color = Theme.colors.gold,
+				Position = UDim2.fromOffset(right, pad - 2),
+				Size = UDim2.new(1, -right - pad, 0, layout.heading + 4),
+				TextXAlignment = Enum.TextXAlignment.Left,
+			})
+			else nil,
+		Label({
+			Name = "Title",
+			Text = text(function(order)
+				if celebrating() then
+					return Strings.orders.complete
+				end
+				return if order.ready then Strings.orders.breakthroughReady else Wording.orderTitle(order)
+			end),
+			size = layout.title,
+			fit = true,
+			Position = UDim2.fromOffset(right, titleTop),
+			Size = UDim2.new(1, -right - pad, 0, layout.title + 3),
+			TextXAlignment = Enum.TextXAlignment.Left,
+		}),
+		ProgressBar({
+			Name = "Progress",
+			Position = UDim2.fromOffset(right + 2, barTop),
+			Size = UDim2.new(1, -right - pad - 4, 0, layout.bar),
+			textSize = layout.barText,
+			fill = function()
+				return if celebrating() then Theme.fills.green else Theme.fills.progress
+			end,
+			progress = function()
+				local order = Store.order()
+				return if order then order.progress / math.max(order.goal, 1) else 0
+			end,
+			text = text(function(order)
+				return Text.fill(
+					Strings.hud.orderCard.progress,
+					{ count = math.min(order.progress, order.goal), target = order.goal }
+				)
+			end),
+		}),
+
+		New("Frame")({
+			Name = "Reward",
+			BackgroundTransparency = 1,
+			Position = if props.compact
+				then UDim2.fromOffset(right, rewardTop)
+				else UDim2.fromOffset(pad + 4, rewardTop),
+			Size = UDim2.new(1, -pad * 2, 0, layout.reward + 4),
+			New("UIListLayout")({
+				FillDirection = Enum.FillDirection.Horizontal,
+				VerticalAlignment = Enum.VerticalAlignment.Center,
+				Padding = UDim.new(0, 5),
+			}),
+			Icon({
+				name = function()
+					local order = Store.order()
+					if order == nil or order.rewardKey == nil then
+						return "lock"
+					end
+					local _, icon = Wording.reward(order.rewardKey)
+					return icon
+				end,
+				size = layout.reward + 4,
+				LayoutOrder = 1,
+			}),
+			Label({
+				Text = text(function(order)
+					if order.ready then
+						return Strings.hud.orderCard.ready
+					elseif order.rewardKey == nil then
+						return ""
+					end
+					return Text.fill(Strings.orders.reward, { item = (Wording.reward(order.rewardKey)) })
+				end),
+				size = layout.reward,
+				color = Theme.colors.mint,
+				AutomaticSize = Enum.AutomaticSize.X,
+				Size = UDim2.fromScale(0, 1),
+				LayoutOrder = 2,
+			}),
+		}),
+		flash,
+		Props.children(props),
+	}))
+end

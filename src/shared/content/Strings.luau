@@ -236,7 +236,7 @@ return {
 
 	currencies = {
 		cash = "Cash",
-		gems = "Gems",
+		sparks = "Sparks",
 		shards = "Core Shards",
 	},
 
@@ -246,6 +246,7 @@ return {
 		sellTag = "Sell {count}x any {tag}",
 		complete = "Quest Complete!",
 		reward = "Unlocks {item}",
+		sparkReward = "Quest reward! +{count} Sparks",
 		breakthroughReady = "Ready to break through!",
 		unlockCard = {
 			title = "New Unlock!",
@@ -305,7 +306,7 @@ return {
 			id = "first_meteor",
 			prompt = "A meteor landed! Mine it for loot",
 		},
-	},
+	} :: { { id: string, prompt: string, keyboard: string?, touch: string?, gamepad: string? } },
 
 	hud = {
 		cashPerSecond = "+{cash}/s",
@@ -344,6 +345,13 @@ return {
 		free = "Free",
 		removeMode = "Remove Mode",
 		beltDragHint = "Drag to lay belts",
+		moreSlot = "More",
+		menu = {
+			title = "Build Menu",
+			logistics = "Logistics",
+			production = "Production",
+			special = "Special",
+		},
 		reasons = {
 			occupied = "Spot is taken",
 			needsNode = "Needs an ore node",
@@ -351,6 +359,7 @@ return {
 			cantAfford = "Not enough cash",
 			outOfBounds = "Outside your plot",
 			wrongFloor = "Wrong cave floor",
+			bridgeLocked = "Unlock Bridge to cross belts",
 		},
 	},
 
@@ -386,6 +395,24 @@ return {
 		offlineVault = "Offline Vault",
 		buy = "Buy",
 		maxed = "Maxed",
+		tracks = {
+			pickaxe = {
+				[1] = "1 ore per hit",
+				[2] = "2 ore per hit",
+				[3] = "3 ore per hit",
+			},
+			backpack = {
+				[1] = "Holds 10 items",
+				[2] = "Holds 20 items",
+				[3] = "Holds 40 items",
+				[4] = "Holds 80 items",
+			},
+			offlineVault = {
+				[1] = "50% offline rate, 8h cap",
+				[2] = "60% offline rate, 10h cap",
+				[3] = "75% offline rate, 12h cap",
+			},
+		},
 	},
 
 	travel = {
@@ -401,13 +428,13 @@ return {
 		richVein = {
 			spawn = "Hyper Vein on your plot!",
 			hit = "+{count} {item}",
-			overcharge = "Drills overcharged 3x for {time}!",
+			overcharge = "All drills on this floor 3x for {time}!",
 			neighborHelp = "Helped {player}! Bonus ore!",
 		},
 	},
 
 	geode = {
-		crackPrompt = "Hit to crack Geode",
+		crackPrompt = "Hit 3 times to crack a Geode",
 		result = "{rarity} {item}!",
 		hitsLeft = "{count} more hits",
 	},
@@ -416,6 +443,7 @@ return {
 		nextIn = "Next event in {time}",
 		active = "{time} left",
 		rewardClaimed = "Event reward! +{cash}",
+		sparkReward = "Event reward! +{count} Sparks",
 		meteorShower = {
 			name = "Meteor Shower",
 			banner = "Meteor Shower! Mine falling rocks!",
@@ -428,8 +456,8 @@ return {
 		},
 		overdrive = {
 			name = "Overdrive",
-			banner = "Overdrive! Factories run 2x speed!",
-			desc = "Every belt and machine runs twice as fast.",
+			banner = "Overdrive! Drills and machines run 2x!",
+			desc = "Every drill and machine runs twice as fast.",
 		},
 		giantGeode = {
 			name = "Giant Geode",
@@ -449,6 +477,7 @@ return {
 		title = "Codex",
 		discovered = "New Discovery!",
 		claim = "Claim",
+		rewardClaimed = "Codex claimed! +{count} Sparks",
 		completeLayer = "Layer {layer} Complete!",
 		unknown = "???",
 		progress = "{count}/{target} found",
@@ -457,8 +486,8 @@ return {
 	recore = {
 		title = "Recore",
 		pitch = "Supercharge your Core Drill for +{count} Core Shards.",
-		keeps = "Keeps blueprints, Codex, gems, and gem upgrades.",
-		resets = "Resets cash, machines, and floors below Layer 1.",
+		keeps = "Keeps blueprints, unlocks, Codex, Sparks, and Spark upgrades.",
+		resets = "Resets Cash, machines, quests, Cash upgrades, and floors below Layer 1.",
 		confirm = "Recore Now",
 		cancel = "Not Yet",
 		locked = "Beat Layer 4 to unlock Recore",
@@ -469,6 +498,7 @@ return {
 
 	social = {
 		rareFindBanner = "{player} found a {variant} {item}!",
+		goldenFindTicker = "{player} found a Golden {item}!",
 		friendBoost = "Friend Boost +{count}%",
 		visitPlot = "{player}'s Mine",
 		leaderboards = {

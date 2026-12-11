@@ -48,7 +48,7 @@ function NumberFormat.abbreviate(value: number, padded: boolean?): string
 	-- Rounding a negative down makes its magnitude bigger.
 	local negative = value < 0
 	local sign = if negative then "-" else ""
-	local round = if negative then math.ceil else math.floor
+	local round: (number) -> number = if negative then math.ceil else math.floor
 	local size = math.abs(value)
 
 	if round(size) < 1000 then

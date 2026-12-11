@@ -8,7 +8,7 @@ function Text.fill(template: string, values: { [string]: string | number }): str
 	return (
 		string.gsub(template, "{(%w+)}", function(name)
 			local value = values[name]
-			return if value == nil then nil else tostring(value)
+			return if value == nil then `\{{name}}` else tostring(value)
 		end)
 	)
 end
