@@ -13,6 +13,7 @@ local MomentCard = require("./hud/MomentCard")
 local ScalingRoot = require("./components/ScalingRoot")
 local Screens = require("./screens/Screens")
 local Theme = require("./Theme")
+local ToastStack = require("./hud/ToastStack")
 local Tooltip = require("./components/Tooltip")
 local Vide = require(ReplicatedStorage.Packages.Vide)
 local configureCoreGui = require("./CoreGui")
@@ -28,7 +29,14 @@ function App.start()
 		return {
 			hud,
 			ScalingRoot({ name = "Screens", zIndex = Theme.zIndex.modal, Screens() }),
-			ScalingRoot({ name = "Overlay", zIndex = Theme.zIndex.overlay, MomentCard(), CoinBurst(), Tooltip.View() }),
+			ScalingRoot({
+				name = "Overlay",
+				zIndex = Theme.zIndex.overlay,
+				MomentCard(),
+				CoinBurst(),
+				ToastStack(),
+				Tooltip.View(),
+			}),
 		}
 	end, Players.LocalPlayer:WaitForChild("PlayerGui"))
 end

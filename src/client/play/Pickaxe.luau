@@ -205,7 +205,10 @@ local function hearResult(message: any)
 			ItemFlight.throw(hit.item, top - Vector3.yAxis * 2 + scatter, toBackpack, 0.45, 3)
 		end
 	elseif hit.kind == "Crack" then
-		Popups.show(top, Text.fill(Strings.geode.hitsLeft, { count = hit.left }), Theme.colors.white)
+		local words = if hit.left == 1
+			then Strings.geode.oneHitLeft
+			else Text.fill(Strings.geode.hitsLeft, { count = hit.left })
+		Popups.show(top, words, Theme.colors.white)
 		Cues.play("Crack", top)
 	elseif hit.kind == "Gem" then
 		local rarity = (Content.items :: any)[1].rarity
@@ -218,7 +221,7 @@ local function hearResult(message: any)
 		local label = (Strings.rarities :: any)[rarity or "common"]
 		Popups.show(top, Text.fill(Strings.geode.result, { rarity = label, item = nameOf(hit.item) }), color, 3)
 		Effects.burst(top, color, 34, true)
-		Effects.ring(top - Vector3.yAxis * 3, color, 16)
+		Effects.ring(top - Vector3.yAxis * 3, color, 9)
 		Cues.play("Gem", top)
 		ItemFlight.throw(hit.item, top, toBackpack, 0.8, 6)
 	end

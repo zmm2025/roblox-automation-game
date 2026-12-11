@@ -395,6 +395,7 @@ return {
 		offlineVault = "Offline Vault",
 		buy = "Buy",
 		maxed = "Maxed",
+		notEnoughSparks = "Not enough Sparks",
 		tracks = {
 			pickaxe = {
 				[1] = "1 ore per hit",
@@ -438,6 +439,7 @@ return {
 		crackPrompt = "Hit 3 times to crack a Geode",
 		result = "{rarity} {item}!",
 		hitsLeft = "{count} more hits",
+		oneHitLeft = "1 more hit",
 	},
 
 	events = {

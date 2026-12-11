@@ -16,6 +16,8 @@ local SECONDS = 0.95
 local RISE_STUDS = 3.2
 -- How far to the side they may start, so that they don't cover each other.
 local SCATTER_STUDS = 1.5
+-- The most of the screen's height that one may fill, however near the camera it is.
+local MOST_OF_SCREEN = 0.06
 -- Further than this from the camera, or on another floor, nothing is shown.
 local REACH_STUDS = 150
 
@@ -45,11 +47,7 @@ local function hostPart(): BasePart
 	return part
 end
 
-local function isSeen(position: Vector3): boolean
-	local camera = workspace.CurrentCamera
-	if camera == nil then
-		return false
-	end
+local function isSeen(camera: Camera, position: Vector3): boolean
 	local from = camera.CFrame.Position
 	return (position - from).Magnitude < REACH_STUDS
 		and WorldConfig.layerOfY(position.Y) == WorldConfig.layerOfY(from.Y)
@@ -57,11 +55,14 @@ end
 
 -- Shows `text` at a place. `size` is its height in studs.
 function Popups.show(position: Vector3, text: string, color: Color3, size: number?)
-	if count >= MOST or not isSeen(position) then
+	local camera = workspace.CurrentCamera
+	if count >= MOST or camera == nil or not isSeen(camera, position) then
 		return
 	end
 	count += 1
-	local height = size or 2.2
+	local away = (position - camera.CFrame.Position).Magnitude
+	local screen = 2 * away * math.tan(math.rad(camera.FieldOfView / 2))
+	local height = math.min(size or 2.2, screen * MOST_OF_SCREEN)
 	local aside = (math.random() - 0.5) * 2 * SCATTER_STUDS
 
 	local attachment = Instance.new("Attachment")

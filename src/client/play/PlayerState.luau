@@ -11,6 +11,7 @@ local Net = require(ReplicatedStorage.Net)
 local Store = require("../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Text = require(ReplicatedStorage.Shared.util.Text)
+local Upgrades = require(ReplicatedStorage.Shared.rules.Upgrades)
 local Wording = require("../ui/Wording")
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
 
@@ -126,6 +127,14 @@ local function hearUnlocks(message: any)
 	Store.setCodex(message.codexFound, message.codexTotal)
 end
 
+-- What to say when an upgrade costs more than they have.
+local function cantAfford(id: string): string
+	local price = Upgrades.price(Store.upgrades(), id)
+	return if price and price.currency == "sparks"
+		then Strings.shop.notEnoughSparks
+		else Strings.build.reasons.cantAfford
+end
+
 local function hearUpgradeResult(message: any)
 	if message.ok then
 		Cues.play("Bought")
@@ -133,7 +142,7 @@ local function hearUpgradeResult(message: any)
 	end
 	Cues.play("Refused")
 	local reason = if message.reason == "CannotAfford"
-		then Strings.build.reasons.cantAfford
+		then cantAfford(message.id)
 		elseif message.reason == "NotUnlocked" then Strings.build.reasons.locked
 		elseif message.reason == "MaxedOut" then Strings.shop.maxed
 		else Strings.errors.tooFast
