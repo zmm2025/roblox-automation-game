@@ -68,6 +68,7 @@ return function(props: Props): any
 			return UDim2.fromOffset(size * 0.5 * #NumberFormat.cash(Store.cash(), true), coin)
 		end,
 	})
+	local best = 0
 	local last = Store.cash()
 	Vide.effect(function()
 		local cash = Store.cash()
@@ -89,7 +90,7 @@ return function(props: Props): any
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromOffset(coin / 2, coin / 2),
 			Anchors.set("cash"),
-			New("UIScale")({ Motion.popWhen(Store.ordersCompleted, 1.3) }),
+			New("UIScale")({ Motion.popWhen(Store.coinsLanded, 1.22) }),
 		}),
 		Counter({
 			value = Store.cash,
@@ -111,6 +112,13 @@ return function(props: Props): any
 			Position = UDim2.fromOffset(textLeft, coin + (if compact then -3 else -2)),
 			Size = UDim2.fromOffset(120, if compact then 24 else 34),
 			TextXAlignment = Enum.TextXAlignment.Left,
+			-- A bump each time the factory gets faster.
+			New("UIScale")({
+				Motion.popWhen(function()
+					best = math.max(best, Store.cashPerSecond())
+					return best
+				end, 1.25),
+			}),
 		}),
 
 		Chip({

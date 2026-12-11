@@ -157,8 +157,9 @@ local function celebrate(
 		self.hooks.cue("Place", ground)
 	elseif change == "upgraded" then
 		local color = Colors.of(Visuals.tierColors[math.min(tier, #Visuals.tierColors)])
-		Pops.placed(drawn)
-		Effects.burst(ground + Vector3.yAxis * 2, color, 18)
+		Pops.upgraded(drawn)
+		Effects.burst(ground + Vector3.yAxis * 2, Color3.new(1, 1, 1), 16, true)
+		Effects.burst(ground + Vector3.yAxis * 2, color, 22, true)
 		Effects.ring(ground + Vector3.yAxis * 0.2, color, size * 1.8)
 		self.hooks.cue("Upgrade", ground)
 	end

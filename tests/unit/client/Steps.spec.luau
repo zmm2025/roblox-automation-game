@@ -1,0 +1,193 @@
+--!strict
+
+local Steps = require("../../../src/client/guide/Steps")
+local harness = require("../../harness")
+
+local describe, it, expect = harness.describe, harness.it, harness.expect
+
+-- How things stand for a player who has just joined, but for what's in `changes`.
+local function state(changes: { [string]: any }): Steps.State
+	local made: any = {
+		layer = 1,
+		quest = 1,
+		left = 5,
+		bag = 0,
+		bagSize = 10,
+		cash = 0,
+		isHome = true,
+		isBuilding = false,
+		drills = 0,
+		ore = "none",
+		bars = "none",
+		loose = 0,
+		raw = 0,
+		canUpgradeDrill = false,
+	}
+	for key, value in changes do
+		made[key] = value
+	end
+	return made
+end
+
+local function idOf(changes: { [string]: any }): string?
+	local step = Steps.next(state(changes))
+	return if step then step.id else nil
+end
+
+-- With a drill that sells to the Core.
+local function running(changes: { [string]: any }): { [string]: any }
+	local made: { [string]: any } = { quest = 2, drills = 1, ore = "whole", drillPrice = 12 }
+	for key, value in changes do
+		made[key] = value
+	end
+	return made
+end
+
+describe("the opening", function()
+	it("starts with the ore", function()
+		local step = Steps.next(state({})) :: Steps.Step
+		expect(step.id).toBe("mine_ore")
+		expect(step.target).toBe("ore")
+		expect(step.patient).toBe(false)
+	end)
+
+	it("goes to the Core with enough ore for the quest", function()
+		expect(idOf({ bag = 4 })).toBe("mine_ore")
+		expect(idOf({ bag = 5 })).toBe("first_sale")
+		expect(idOf({ left = 2, bag = 2 })).toBe("first_sale")
+	end)
+
+	it("waits for the next quest with nothing left to sell", function()
+		expect(idOf({ left = 0 })).toBe(nil)
+	end)
+
+	it("goes to the Core with a full backpack", function()
+		expect(idOf({ left = 50, bag = 10 })).toBe("first_sale")
+	end)
+
+	it("then asks for the drill, and for it to be in hand", function()
+		local step = Steps.next(state({ quest = 2, cash = 10, drillPrice = 10 })) :: Steps.Step
+		expect(step.id).toBe("place_drill")
+		expect(step.pick).toBe("drill")
+		step =
+			Steps.next(state({ quest = 2, cash = 10, drillPrice = 10, isBuilding = true, part = "drill" })) :: Steps.Step
+		expect(step.pick).toBe(nil)
+		expect(step.target).toBe("drillSpot")
+	end)
+
+	it("then for a belt", function()
+		expect(idOf({ quest = 2, drills = 1, ore = "broken" })).toBe("draw_belt")
+	end)
+
+	it("then keeps quiet until the player stalls", function()
+		local step = Steps.next(state(running({}))) :: Steps.Step
+		expect(step.patient).toBe(true)
+		step = Steps.next(state(running({ cash = 20 }))) :: Steps.Step
+		expect(step.id).toBe("second_drill")
+		expect(step.patient).toBe(true)
+	end)
+
+	it("then saves up for the forge, builds it, and joins it up", function()
+		expect(idOf(running({ quest = 3, cash = 40, forgePrice = 80 }))).toBe("save_forge")
+		expect(idOf(running({ quest = 3, cash = 80, forgePrice = 80 }))).toBe("place_forge")
+		expect(idOf(running({ quest = 3, forgePrice = 80, bars = "broken" }))).toBe("join_forge")
+	end)
+
+	it("points at the shop once there's something to buy", function()
+		local going = { quest = 4, bars = "whole", offer = "pickaxe_power", drills = 3 }
+		local step = Steps.next(state(running(going))) :: Steps.Step
+		expect(step.id).toBe("open_shop")
+		expect(step.anchor).toBe("menu")
+		step = Steps.next(state(running({
+			quest = 4,
+			bars = "whole",
+			offer = "pickaxe_power",
+			screen = "shop",
+		}))) :: Steps.Step
+		expect(step.anchor).toBe("buy_pickaxe_power")
+	end)
+end)
+
+describe("a player who does things their own way", function()
+	it("skips what is already done", function()
+		-- Two drills and a belt by the time the first hint about them would show.
+		expect(idOf(running({ drills = 2, quest = 3, bars = "whole", forgePrice = 80 }))).toBe(nil)
+	end)
+
+	it("isn't asked for a belt when the ore already goes through a forge", function()
+		expect(idOf(running({ quest = 3, ore = "broken", bars = "whole", drills = 3 }))).toBe(nil)
+	end)
+
+	it("is sent back to mining when they can't pay for what's next", function()
+		expect(idOf({ quest = 2, cash = 3, drillPrice = 10 })).toBe("save_drill")
+	end)
+
+	it("is told to leave build mode when it's time to mine", function()
+		local step = Steps.next(state({ isBuilding = true })) :: Steps.Step
+		expect(step.id).toBe("leave_build")
+		expect(step.anchor).toBe("done")
+	end)
+
+	it("is helped again after removing everything", function()
+		expect(idOf({ quest = 5, drills = 0, cash = 900, drillPrice = 10 })).toBe("place_drill")
+	end)
+
+	it("is pointed home from anywhere else", function()
+		expect(idOf({ isHome = false })).toBe("go_home")
+		expect(idOf(running({ isHome = false, quest = 6 }))).toBe("go_home")
+	end)
+
+	it("isn't asked for another drill when there's nowhere for it", function()
+		local going = running({ quest = 3, bars = "whole", cash = 900 })
+		expect(idOf(going)).toBe("second_drill")
+		going.drillPrice = nil
+		expect(idOf(going)).toBe(nil)
+	end)
+end)
+
+it("hints at more drills and forges to a player who has stopped", function()
+	local rich = { quest = 4, cash = 500, bars = "whole", forgePrice = 80 }
+	local function after(changes: { [string]: any }): Steps.Step
+		local made = running(rich)
+		for key, value in changes do
+			made[key] = value
+		end
+		return Steps.next(state(made)) :: Steps.Step
+	end
+	expect(after({}).id).toBe("second_drill")
+	expect(after({ loose = 1 }).id).toBe("draw_belt")
+	expect(after({ raw = 1 }).id).toBe("second_forge")
+	expect(after({ raw = 1, cash = 70 }).id).toBe("second_drill")
+	for _, changes in { {}, { loose = 1 }, { raw = 1 } } do
+		expect(after(changes).patient).toBe(true)
+	end
+end)
+
+it("says nothing to a player who has been deeper", function()
+	expect(idOf({ layer = 2 })).toBe(nil)
+	expect(idOf({ layer = 2, isHome = false })).toBe(nil)
+	expect(idOf({ layer = 4, quest = 3, drills = 0 })).toBe(nil)
+end)
+
+it("always has something to say before the first line runs, whatever else is true", function()
+	for quest = 1, 7 do
+		for _, cash in { 0, 10, 1_000 } do
+			for _, isBuilding in { false, true } do
+				for _, bag in { 0, 5, 10 } do
+					for _, ore in { "none", "broken" } do
+						local step = Steps.next(state({
+							quest = quest,
+							cash = cash,
+							isBuilding = isBuilding,
+							bag = bag,
+							drills = if ore == "none" then 0 else 1,
+							ore = ore,
+							drillPrice = 10,
+						}))
+						expect(step ~= nil).toBe(true)
+					end
+				end
+			end
+		end
+	end
+end)

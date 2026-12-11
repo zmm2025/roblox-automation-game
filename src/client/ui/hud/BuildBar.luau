@@ -5,6 +5,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Actions = require("../../input/Actions")
+local Anchors = require("../Anchors")
 local Icon = require("../components/Icon")
 local IconButton = require("../components/IconButton")
 local Input = require("../../input/Input")
@@ -122,7 +123,7 @@ return function(props: Props): any
 			onActivated = function()
 				Input.press(`Slot{SLOTS}`)
 			end,
-			modifier = nil,
+			modifier = Anchors.set(`slot{SLOTS}`),
 
 			Icon({
 				name = function()
@@ -193,7 +194,7 @@ return function(props: Props): any
 			onActivated = function()
 				Input.press(`Slot{index}`)
 			end,
-			modifier = nil,
+			modifier = Anchors.set(`slot{index}`),
 
 			New("Frame")({
 				Name = "Picture",
@@ -268,6 +269,7 @@ return function(props: Props): any
 				end,
 				labelSize = if compact then 12 else 16,
 				LayoutOrder = index,
+				modifier = Anchors.set(if tool.action == "ToggleBuild" then "done" else `tool_{tool.action}`),
 				fill = function()
 					return if tool.tool and Store.buildTool() == tool.tool then Theme.fills.gold else tool.fill
 				end,

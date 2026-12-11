@@ -9,8 +9,8 @@ local Vide = require(ReplicatedStorage.Packages.Vide)
 local Viewport = require("../Viewport")
 
 -- `centreShift` is the HUD's.
-local REGULAR = { height = 50, top = 64, centreShift = 0 }
-local COMPACT = { height = 32, top = 36, centreShift = -34 }
+local REGULAR = { height = 50, top = 148, centreShift = 0 }
+local COMPACT = { height = 32, top = 122, centreShift = -34 }
 
 local function Stack(layout: typeof(REGULAR)): any
 	return Toasts({

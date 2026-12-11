@@ -1,10 +1,12 @@
 --!strict
 --# selene: allow(mixed_table)
--- Store.moment, big at the bottom of the screen, below the player: something unlocked, or a layer opened. In build mode
--- it's above the hotbar. It takes no input, so it never gets in the way.
+-- Store.moment, big at the bottom of the screen, below the player: something new. In build mode it's above the hotbar.
+-- It goes by itself, or sooner with a tap.
 
+local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 
 local Icon = require("../components/Icon")
 local Label = require("../components/Label")
@@ -17,7 +19,10 @@ local Vide = require(ReplicatedStorage.Packages.Vide)
 local Viewport = require("../Viewport")
 
 local RAYS = 10
+-- The icons, when there's one and when there are two.
+local ONE, TWO = 124, 104
 local SPIN_DEGREES = 25 -- a second
+local BUMP = TweenInfo.new(0.5, Enum.EasingStyle.Back, Enum.EasingDirection.Out, 0, false, 0.08)
 
 return function(): any
 	-- The last one, which stays while the card leaves.
@@ -30,18 +35,7 @@ return function(): any
 	end)
 
 	local function present(): boolean
-		return Store.moment() ~= nil
-	end
-
-	local function tint(): Color3
-		local moment = shown()
-		return if moment and moment.layer then Theme.layers[moment.layer].glow else Theme.colors.gold
-	end
-
-	local function fill(): Theme.Fill
-		local moment = shown()
-		local layer = moment and moment.layer and Theme.layers[moment.layer]
-		return if layer then { top = layer.glow, bottom = layer.wall, lip = layer.wall } else Theme.fills.panel
+		return Store.moment() ~= nil and Store.cinematic() == nil
 	end
 
 	local function text(key: "title" | "name"): () -> string
@@ -49,6 +43,11 @@ return function(): any
 			local moment = shown()
 			return if moment then moment[key] else ""
 		end
+	end
+
+	local function note(): string?
+		local moment = shown()
+		return if moment then moment.note else nil
 	end
 
 	local rays: { any } = {}
@@ -61,7 +60,7 @@ return function(): any
 				Position = UDim2.fromScale(0.5, 0.5),
 				Size = UDim2.fromScale(1, 0.09),
 				Rotation = index * 180 / RAYS,
-				BackgroundColor3 = tint,
+				BackgroundColor3 = Theme.colors.gold,
 				BorderSizePixel = 0,
 				New("UIGradient")({
 					Transparency = NumberSequence.new({
@@ -114,15 +113,20 @@ return function(): any
 		}),
 
 		wheel,
-		New("Frame")({
+		New("TextButton")({
 			Name = "Plate",
+			Text = "",
+			AutoButtonColor = false,
+			-- A gamepad would stop on it. It goes by itself soon enough.
+			Selectable = false,
+			Activated = Store.dismissMoment,
 			AnchorPoint = Vector2.new(0.5, 1),
 			Position = UDim2.fromScale(0.5, 1),
 			Size = UDim2.fromOffset(440, 118),
 			BackgroundColor3 = Theme.colors.white,
 			ZIndex = 2,
 			Shape.corner(26),
-			Shape.fill(fill),
+			Shape.fill(Theme.fills.panel),
 			Shape.outline(Theme.stroke.thick),
 			Shape.bevel(26, 0.5),
 			Label({
@@ -143,16 +147,77 @@ return function(): any
 				Size = UDim2.new(1, -32, 0, 50),
 				ZIndex = 3,
 			}),
+			-- Over the bottom edge.
+			New("Frame")({
+				Name = "Note",
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.new(0.5, 0, 1, 8),
+				AutomaticSize = Enum.AutomaticSize.X,
+				Size = UDim2.fromOffset(0, 40),
+				BackgroundColor3 = Theme.colors.white,
+				ZIndex = 4,
+				Visible = function()
+					return note() ~= nil
+				end,
+				Shape.corner(Theme.radius.round),
+				Shape.fill(Theme.fills.green),
+				Shape.outline(Theme.stroke.thick),
+				New("UIPadding")({ PaddingLeft = UDim.new(0, 14), PaddingRight = UDim.new(0, 18) }),
+				New("UIListLayout")({
+					FillDirection = Enum.FillDirection.Horizontal,
+					VerticalAlignment = Enum.VerticalAlignment.Center,
+					Padding = UDim.new(0, 6),
+				}),
+				Icon({ name = "sparkle", size = 28, LayoutOrder = 1 }),
+				Label({
+					Name = "Words",
+					Text = function()
+						return note() or ""
+					end,
+					size = 24,
+					AutomaticSize = Enum.AutomaticSize.X,
+					Size = UDim2.fromScale(0, 1),
+					LayoutOrder = 2,
+				}),
+			}),
 		}),
-		Icon({
-			name = function()
-				local moment = shown()
-				return if moment then moment.icon else "star"
-			end,
-			size = 124,
+		New("Frame")({
+			Name = "Icons",
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromOffset(260, 50),
+			Size = UDim2.fromOffset(420, ONE),
+			BackgroundTransparency = 1,
 			ZIndex = 4,
+			New("UIListLayout")({
+				FillDirection = Enum.FillDirection.Horizontal,
+				HorizontalAlignment = Enum.HorizontalAlignment.Center,
+				VerticalAlignment = Enum.VerticalAlignment.Center,
+				Padding = UDim.new(0, 22),
+			}),
+			function()
+				local moment = shown()
+				local icons = {}
+				for index, name in (if moment then moment.icons else {}) :: { string } do
+					table.insert(
+						icons,
+						Icon({
+							name = name,
+							size = if moment and #moment.icons > 1 then TWO else ONE,
+							LayoutOrder = index,
+							-- Each lands with a bump.
+							New("UIScale")({
+								Vide.action(function(scale)
+									if not GuiService.ReducedMotionEnabled then
+										(scale :: UIScale).Scale = 0.2
+										TweenService:Create(scale, BUMP, { Scale = 1 }):Play()
+									end
+								end),
+							}),
+						})
+					)
+				end
+				return icons
+			end,
 		}),
 	})
 end

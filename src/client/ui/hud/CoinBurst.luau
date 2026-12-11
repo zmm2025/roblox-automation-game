@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 local Anchors = require("../Anchors")
+local Cues = require("../../play/Cues")
 local Icon = require("../components/Icon")
 local New = require("../New")
 local Store = require("../../state/Store")
@@ -14,6 +15,8 @@ local Vide = require(ReplicatedStorage.Packages.Vide)
 local Viewport = require("../Viewport")
 
 local COINS = 12
+-- The most in the air at once.
+local MOST = 44
 local SIZE = 36
 local OUT = TweenInfo.new(0.28, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 local HOME = TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
@@ -28,7 +31,13 @@ local function centre(anchor: GuiObject): Vector2
 	return anchor.AbsolutePosition + anchor.AbsoluteSize / 2
 end
 
+local flying = 0
+
 local function fly(root: GuiObject, from: Vector2, to: Vector2, delay: number)
+	if flying >= MOST then
+		return
+	end
+	flying += 1
 	local coin = Icon({
 		name = "coin",
 		size = SIZE,
@@ -43,7 +52,10 @@ local function fly(root: GuiObject, from: Vector2, to: Vector2, delay: number)
 	task.delay(OUT.Time + delay, function()
 		local home = TweenService:Create(coin, HOME, { Position = UDim2.fromOffset(to.X, to.Y) })
 		home.Completed:Once(function()
+			flying -= 1
 			coin:Destroy()
+			Store.landCoin()
+			Cues.play("Coin")
 		end)
 		home:Play()
 	end)

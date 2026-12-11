@@ -6,6 +6,7 @@ local Motion = {
 	-- How long each one takes.
 	POP_IN_SECONDS = 0.26,
 	POP_OUT_SECONDS = 0.16,
+	UPGRADE_SECONDS = 0.6,
 	ITEM_OUT_SECONDS = 0.28,
 	ITEM_IN_SECONDS = 0.2,
 }
@@ -20,6 +21,19 @@ function Motion.popIn(t: number): number
 	end
 	local settle = (t - 0.6) / 0.4
 	return 1.1 - 0.1 * settle * settle * (3 - 2 * settle)
+end
+
+-- Something being upgraded: its size, and how far round it has turned in radians. It sticks for an instant, then
+-- swells and spins right round.
+function Motion.upgrade(t: number): (number, number)
+	if t < 0.1 then
+		return 1.12, 0
+	elseif t >= 1 then
+		return 1, 0
+	end
+	local way = (t - 0.1) / 0.9
+	local eased = 1 - (1 - way) ^ 3
+	return 1.12 + 0.16 * math.sin(math.pi * way) - 0.12 * eased, 2 * math.pi * eased
 end
 
 -- The size of something being removed.

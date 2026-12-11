@@ -4,25 +4,63 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Button = require("../components/Button")
+local Anchors = require("../Anchors")
+local Content = require(ReplicatedStorage.Shared.content.Content)
 local Icon = require("../components/Icon")
 local Label = require("../components/Label")
+local Motion = require("../Motion")
 local Net = require(ReplicatedStorage.Net)
 local New = require("../New")
 local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
+local Pressable = require("../components/Pressable")
 local Progress = require(ReplicatedStorage.Shared.rules.Progress)
 local Shape = require("../components/Shape")
 local Store = require("../../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
+local Text = require(ReplicatedStorage.Shared.util.Text)
 local Theme = require("../Theme")
 local Upgrades = require(ReplicatedStorage.Shared.rules.Upgrades)
 local Vide = require(ReplicatedStorage.Packages.Vide)
 local Viewport = require("../Viewport")
 local Wording = require("../Wording")
 
-local REGULAR =
-	{ row = 96, gap = 12, icon = 68, name = 27, effect = 20, button = 190, price = 25, pad = 18, funds = 34 }
-local COMPACT = { row = 58, gap = 6, icon = 42, name = 18, effect = 13, button = 128, price = 18, pad = 10, funds = 22 }
+local REGULAR = {
+	row = 104,
+	gap = 12,
+	icon = 78,
+	name = 28,
+	effect = 19,
+	pip = 9,
+	button = 196,
+	price = 28,
+	lock = 18,
+	pad = 18,
+	funds = 34,
+}
+local COMPACT = {
+	row = 62,
+	gap = 6,
+	icon = 46,
+	name = 18,
+	effect = 12,
+	pip = 6,
+	button = 132,
+	price = 19,
+	lock = 12,
+	pad = 10,
+	funds = 22,
+}
+
+-- A row that can't be bought from yet.
+local LOCKED: Theme.Fill =
+	{ top = Color3.fromHex("#3d3263"), bottom = Color3.fromHex("#271f45"), lip = Color3.fromHex("#150A2B") }
+
+-- The most room for the marks that show the level. With more levels than this, there's a bar instead.
+local PIPS_WIDTH = 220
+local MOST_PIPS = 16
+
+-- The order they're in, roughly as quests put them on sale. Any others come after.
+local FIRST = { "pickaxe_power", "bigger_bag", "core_boost", "belt_speed", "offline_vault" }
 
 -- Every upgrade there is, always in the same order.
 local function ids(): { string }
@@ -30,7 +68,15 @@ local function ids(): { string }
 	for id in Upgrades.new() do
 		table.insert(list, id)
 	end
-	table.sort(list)
+	local function rank(id: string): number
+		return table.find(FIRST, id) or #FIRST + 1
+	end
+	table.sort(list, function(a: string, b: string)
+		if rank(a) ~= rank(b) then
+			return rank(a) < rank(b)
+		end
+		return a < b
+	end)
 	return list
 end
 
@@ -39,8 +85,27 @@ local function progress(): Progress.State
 	return { tracks = Store.tracks() } :: any
 end
 
+-- What to do to put a level of an upgrade on sale, or be given it.
+local function lockedBy(id: string, level: number): string
+	for layer, quests in Content.quests do
+		for number, quest in quests do
+			for _, unlock in quest.unlocks :: { any } do
+				local isIt = unlock.id == id and (unlock.kind == "track" or unlock.kind == "upgrade")
+				if isIt and (unlock.level == nil or unlock.level >= level) then
+					return if layer <= Store.deepestFloor()
+						then Text.fill(Strings.shop.lockedQuest, { quest = number })
+						else Text.fill(Strings.shop.lockedLayer, { layer = layer })
+				end
+			end
+		end
+	end
+	return Strings.travel.lockedFloor
+end
+
 local function Row(id: string, order: number, layout: typeof(REGULAR)): any
 	local name, icon = Wording.upgrade(id)
+	local levels = #Content.upgrades[id]
+	local textLeft = layout.icon + 32
 
 	local function level(): number
 		return Store.upgrades()[id] or 1
@@ -54,75 +119,224 @@ local function Row(id: string, order: number, layout: typeof(REGULAR)): any
 	local function onSale(): boolean
 		return Upgrades.isOnSale(Store.upgrades(), id, progress())
 	end
+	local function locked(): boolean
+		return not maxed() and not onSale()
+	end
 	local function affordable(): boolean
 		local funds = { cash = Store.cash(), sparks = Store.sparks() }
 		return Upgrades.canBuy(Store.upgrades(), id, funds, progress())
 	end
 
+	-- Lights up when a level is bought.
+	local flash: Frame = New("Frame")({
+		Name = "Flash",
+		BackgroundColor3 = Theme.colors.gold,
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(1, 1),
+		ZIndex = 5,
+		Shape.corner(layout.row * 0.22),
+	})
+	local last = Vide.untrack(level)
+	Vide.effect(function()
+		local now = level()
+		if now > last then
+			flash.BackgroundTransparency = 0.1
+			Motion.tween(flash, Theme.motion.flash, { BackgroundTransparency = 1 })
+		end
+		last = now
+	end)
+
+	local pipsWidth = PIPS_WIDTH * (layout.row / REGULAR.row)
+	local pipWidth = math.min(layout.pip * 2.6, pipsWidth / levels - 3)
+	local pips: { any } = {}
+	if levels > MOST_PIPS then
+		table.insert(
+			pips,
+			New("Frame")({
+				Name = "Bar",
+				Size = UDim2.fromOffset(pipsWidth, layout.pip),
+				BackgroundColor3 = Theme.colors.track,
+				Shape.corner(Theme.radius.round),
+				New("Frame")({
+					Name = "Fill",
+					BackgroundColor3 = Theme.colors.gold,
+					Size = function()
+						return UDim2.fromScale(level() / levels, 1)
+					end,
+					Shape.corner(Theme.radius.round),
+				}),
+			})
+		)
+	end
+	for index = 1, if levels > MOST_PIPS then 0 else levels do
+		table.insert(
+			pips,
+			New("Frame")({
+				Name = "Pip",
+				LayoutOrder = index,
+				Size = UDim2.fromOffset(pipWidth, layout.pip),
+				BackgroundColor3 = function()
+					return if level() >= index then Theme.colors.gold else Theme.colors.track
+				end,
+				Shape.corner(Theme.radius.round),
+				New("UIScale")({
+					Motion.popWhen(function()
+						return level() >= index
+					end, 1.8),
+				}),
+			})
+		)
+	end
+
+	local function left(y: number, height: number, more: { [any]: any }): any
+		more.Position = UDim2.new(0, textLeft, 0.5, y)
+		more.Size = UDim2.new(1, -textLeft - layout.button - 28, 0, height)
+		more.TextXAlignment = Enum.TextXAlignment.Left
+		return Label(more :: any)
+	end
+
 	return New("Frame")({
 		Name = id,
-		-- What's on sale comes first.
+		-- What's on sale comes first, then what isn't yet, and what is finished with last.
 		LayoutOrder = function()
-			return if onSale() then order else order + 100
+			return if onSale() then order elseif locked() then order + 100 else order + 200
 		end,
 		Size = UDim2.new(1, 0, 0, layout.row),
 		BackgroundColor3 = Theme.colors.white,
 		Shape.corner(layout.row * 0.22),
-		Shape.fill(Theme.fills.panelDeep),
-		Shape.outline(Theme.stroke.medium),
+		Shape.fill(function()
+			return if locked() then LOCKED else Theme.fills.panelDeep
+		end),
+		New("UIStroke")({
+			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+			Color = function()
+				return if affordable() then Theme.colors.gold else Theme.colors.ink
+			end,
+			Thickness = Theme.stroke.medium,
+		}),
 
-		Icon({
-			name = icon,
-			size = layout.icon,
-			AnchorPoint = Vector2.new(0, 0.5),
-			Position = UDim2.new(0, 12, 0.5, 0),
+		New("Frame")({
+			Name = "Picture",
+			BackgroundTransparency = 1,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.new(0, 14 + layout.icon / 2, 0.5, 0),
+			Size = UDim2.fromOffset(layout.icon, layout.icon),
+			New("UIScale")({ Motion.popWhen(level, 1.45) }),
+			Icon({ name = icon, size = layout.icon }),
 		}),
-		Label({
-			Text = name,
-			size = layout.name,
-			AnchorPoint = Vector2.new(0, 1),
-			Position = UDim2.new(0, layout.icon + 26, 0.5, 0),
-			Size = UDim2.new(1, -layout.icon - layout.button - 50, 0, layout.name + 4),
-			TextXAlignment = Enum.TextXAlignment.Left,
-		}),
-		Label({
+		left(-layout.row * 0.4, layout.name + 4, { Text = name, size = layout.name }),
+		left(-layout.row * 0.4 + layout.name + 6, layout.effect + 4, {
 			Text = function()
-				return Wording.upgradeLevel(id, if maxed() then level() else level() + 1)
+				local now = Wording.upgradeLevel(id, level())
+				if maxed() then
+					return now
+				end
+				return Text.fill(Strings.shop.nextLevel, { effect = Wording.upgradeLevel(id, level() + 1) })
 			end,
 			size = layout.effect,
 			font = "body",
-			color = Theme.colors.mint,
-			Position = UDim2.new(0, layout.icon + 26, 0.5, 3),
-			Size = UDim2.new(1, -layout.icon - layout.button - 50, 0, layout.effect + 4),
-			TextXAlignment = Enum.TextXAlignment.Left,
-		}),
-		Button({
-			Name = "Buy",
-			kind = "primary",
-			textSize = layout.price,
-			label = function()
-				local cost = price()
-				if maxed() then
-					return Strings.shop.maxed
-				elseif cost == nil or not onSale() then
-					return Strings.travel.lockedFloor
-				elseif cost.currency == "cash" then
-					return NumberFormat.cash(cost.amount)
-				end
-				return `{NumberFormat.commas(cost.amount)} {Strings.currencies.sparks}`
+			color = function()
+				return if locked() then Theme.colors.muted else Theme.colors.mint
 			end,
-			disabled = function()
-				return not onSale()
+		}),
+		New("Frame")({
+			Name = "Level",
+			BackgroundTransparency = 1,
+			Position = UDim2.new(0, textLeft, 0.5, layout.row * 0.4 - layout.pip),
+			Size = UDim2.fromOffset(PIPS_WIDTH, layout.pip),
+			New("UIListLayout")({
+				FillDirection = Enum.FillDirection.Horizontal,
+				Padding = UDim.new(0, 3),
+				SortOrder = Enum.SortOrder.LayoutOrder,
+			}),
+			pips,
+		}),
+
+		Pressable({
+			Name = "Buy",
+			radius = layout.row * 0.2,
+			lip = if layout == COMPACT then 4 else 6,
+			fill = function()
+				if maxed() then
+					return Theme.fills.gold
+				end
+				return if affordable() then Theme.fills.green else Theme.fills.disabled
 			end,
 			breathe = affordable,
+			Visible = function()
+				return not locked()
+			end,
+			modifier = Anchors.set(`buy_{id}`),
 			AnchorPoint = Vector2.new(1, 0.5),
 			Position = UDim2.new(1, -12, 0.5, 0),
 			Size = UDim2.fromOffset(layout.button, layout.row * 0.68),
 			onActivated = function()
-				-- The server says no when they can't afford it.
-				Net.BuyUpgrade.fire({ id = id })
+				if not maxed() then
+					-- The server says no when they can't afford it.
+					Net.BuyUpgrade.fire({ id = id })
+				end
 			end,
+			New("UIListLayout")({
+				FillDirection = Enum.FillDirection.Horizontal,
+				HorizontalAlignment = Enum.HorizontalAlignment.Center,
+				VerticalAlignment = Enum.VerticalAlignment.Center,
+				Padding = UDim.new(0, 6),
+			}),
+			Icon({
+				name = function()
+					local cost = price()
+					if maxed() then
+						return "check"
+					end
+					return if cost and cost.currency == "sparks" then "sparkle" else "coin"
+				end,
+				size = layout.price * 1.25,
+				LayoutOrder = 1,
+			}),
+			Label({
+				size = layout.price,
+				AutomaticSize = Enum.AutomaticSize.X,
+				Size = UDim2.fromScale(0, 1),
+				LayoutOrder = 2,
+				Text = function()
+					local cost = price()
+					if maxed() or cost == nil then
+						return Strings.shop.maxed
+					end
+					return if cost.currency == "cash"
+						then NumberFormat.cash(cost.amount)
+						else NumberFormat.commas(cost.amount)
+				end,
+				color = function()
+					return if maxed() or affordable() then Theme.colors.white else Theme.colors.danger
+				end,
+			}),
 		}),
+		New("Frame")({
+			Name = "Locked",
+			BackgroundTransparency = 1,
+			Visible = locked,
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, -12, 0.5, 0),
+			Size = UDim2.fromOffset(layout.button, layout.row * 0.8),
+			Icon({
+				name = "lock",
+				size = layout.row * 0.42,
+				AnchorPoint = Vector2.new(0.5, 0),
+				Position = UDim2.fromScale(0.5, 0),
+			}),
+			Label({
+				Text = function()
+					return lockedBy(id, level() + 1)
+				end,
+				size = layout.lock,
+				fit = true,
+				AnchorPoint = Vector2.new(0.5, 1),
+				Position = UDim2.fromScale(0.5, 1),
+				Size = UDim2.new(1, 0, 0, layout.lock + 4),
+			}),
+		}),
+		flash,
 	})
 end
 

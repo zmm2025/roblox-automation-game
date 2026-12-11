@@ -116,7 +116,7 @@ local function Layout(compact: boolean): any
 				compact = compact,
 				AnchorPoint = Vector2.new(1, 0),
 				Position = UDim2.new(1, -layout.orderRight, 0, top),
-				-- Pointing at the bottleneck comes with the world.
+				-- Pointing at what's holding it up comes later.
 				onActivated = function() end,
 			})
 		),
@@ -169,12 +169,20 @@ local function Layout(compact: boolean): any
 end
 
 return function(): any
-	return Vide.switch(Viewport.compact)({
-		[true] = function()
-			return Layout(true)
+	return New("Frame")({
+		Name = "All",
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(1, 1),
+		Visible = function()
+			return Store.cinematic() == nil
 		end,
-		[false] = function()
-			return Layout(false)
-		end,
+		Vide.switch(Viewport.compact)({
+			[true] = function()
+				return Layout(true)
+			end,
+			[false] = function()
+				return Layout(false)
+			end,
+		}),
 	})
 end
