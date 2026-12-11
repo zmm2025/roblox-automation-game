@@ -27,6 +27,8 @@ type Run = {
 	arrows: { BasePart },
 	path: Lanes.Path,
 	tier: number,
+	-- How many frames apart to move the arrows.
+	every: number,
 }
 
 local Belts = {}
@@ -35,6 +37,7 @@ local REACH_STUDS = 110
 -- As far apart as items on a full belt, so that the arrows on each belt keep step with those on the next.
 local GAP = Grid.SPACING
 local PER_BELT = Grid.CELL_UNITS // GAP
+local UNITS_PER_STUD = Grid.CELL_UNITS / Grid.CELL_STUDS
 -- How high the arrows are over the belt.
 local LIFT = 0.07
 local PLATE_THICKNESS = 0.06
@@ -62,6 +65,8 @@ local arrowTemplate: BasePart? = nil
 local arrowOffset = POINTING
 local parts: { BasePart } = {}
 local frames: { CFrame } = {}
+local moved = 0
+local frameCount = 0
 
 -- Lane units moved per second, by Mk, and how far along each one is.
 local speeds: { number } = {}
@@ -119,7 +124,14 @@ local function newRun(): Run
 		arrow.Parent = host
 		arrows[i] = arrow
 	end
-	return { building = nil, plate = plate, arrows = arrows, path = { frames = {}, steps = 0, rate = 0 }, tier = 1 }
+	return {
+		building = nil,
+		plate = plate,
+		arrows = arrows,
+		path = { frames = {}, steps = 0, rate = 0 },
+		tier = 1,
+		every = 1,
+	}
 end
 
 local function park(run: Run)
@@ -209,15 +221,9 @@ function Belts.refresh(views: { [number]: PlotView.PlotView }, most: number)
 		end
 		assign(run, building, view)
 	end
-
-	for i = #parts, active * PER_BELT + 1, -1 do
-		parts[i] = nil
-		frames[i] = nil
-	end
 	for i = 1, active do
-		for k, arrow in runs[i].arrows do
-			parts[(i - 1) * PER_BELT + k] = arrow
-		end
+		local run = runs[i]
+		run.every = Eye.framesBetween((run.building :: Building).centre, speeds[run.tier] / UNITS_PER_STUD)
 	end
 end
 
@@ -229,22 +235,34 @@ function Belts.frame(dt: number)
 		phases[tier] = (phases[tier] + speed * dt) % GAP
 	end
 	local offset = CFrame.new(0, LIFT, 0) * arrowOffset
+	local eye, look, cone = Eye.position, Eye.look, Eye.cone
+	frameCount += 1
 	local n = 0
 	for i = 1, active do
 		local run = runs[i]
+		local from = (run.building :: Building).centre - eye
+		if (frameCount + i) % run.every ~= 0 or from:Dot(look) < cone * from.Magnitude - Grid.CELL_STUDS then
+			continue
+		end
 		local path = run.path
 		local rate, last, pos = path.rate, path.steps - 1, phases[run.tier]
-		for _ = 1, PER_BELT do
+		for _, arrow in run.arrows do
 			local along = pos * rate
 			local step = along // 1
 			if step > last then
 				step = last
 			end
 			n += 1
+			parts[n] = arrow
 			frames[n] = path.frames[step + 1]:Lerp(path.frames[step + 2], along - step) * offset
 			pos += GAP
 		end
 	end
+	for i = n + 1, moved do
+		parts[i] = nil :: any
+		frames[i] = nil :: any
+	end
+	moved = n
 	workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
 end
 
@@ -266,6 +284,7 @@ function Belts.clear()
 	table.clear(frames)
 	table.clear(candidates)
 	active = 0
+	moved = 0
 end
 
 function Belts.start(parent: Instance)

@@ -5,10 +5,10 @@
 local Budget = {}
 
 -- Bands on each of the camera's floor and the floors next to it.
-local BANDS_PER_FLOOR = 64
+Budget.BANDS_PER_FLOOR = 64
 local BAND_STUDS = 4
 
-Budget.BANDS = BANDS_PER_FLOOR * 2
+Budget.BANDS = Budget.BANDS_PER_FLOOR * 2
 
 -- The band of something so many studs and floors away from the camera, from 1, or nil when it's too far down or up to
 -- draw at all.
@@ -16,7 +16,7 @@ function Budget.band(studs: number, floorsAway: number): number?
 	if floorsAway > 1 then
 		return nil
 	end
-	return floorsAway * BANDS_PER_FLOOR + math.min(studs // BAND_STUDS, BANDS_PER_FLOOR - 1) + 1
+	return floorsAway * Budget.BANDS_PER_FLOOR + math.min(studs // BAND_STUDS, Budget.BANDS_PER_FLOOR - 1) + 1
 end
 
 -- The furthest band to draw, given how many items there are in each and the most to draw. The last band may be drawn in

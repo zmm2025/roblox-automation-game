@@ -106,7 +106,7 @@ function Machines.refresh(views: { [number]: PlotView.PlotView })
 				local kind = building.kind
 				if
 					(kind == "drill" or kind == "machine" or kind == "generator" or kind == "seller")
-					and math.abs(building.floor - Eye.floor) <= 1
+					and building.floor == Eye.floor
 					and (building.centre - Eye.position).Magnitude <= REACH_STUDS
 				then
 					local machine = machineOf(building, view.plotIndex)

@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Budget = require(script.Parent.Budget)
 local Colors = require(script.Parent.Colors)
 local Eye = require(script.Parent.Eye)
+local Grid = require(ReplicatedStorage.Shared.sim.Grid)
 local ItemMover = require(script.Parent.ItemMover)
 local Lanes = require(script.Parent.Lanes)
 local Layout = require(script.Parent.Layout)
@@ -51,6 +52,8 @@ type Record = {
 	leaving: number,
 	-- Growing or shrinking since when, or 0.
 	scalingSince: number,
+	-- Moved once in this many frames.
+	every: number,
 	aura: Variants.Aura?,
 	-- Its place in `active`.
 	place: number,
@@ -97,6 +100,13 @@ local LEAVING_TICKS = 2
 -- How much of a slide is left after each tick.
 local SLIDE = 0.5
 local CHANGE_SECONDS = 3
+-- An item on a floor next to the camera's is hardly ever seen, so it's only moved once in this many frames.
+local BESIDE_FRAMES = 12
+-- Further away than this, items don't grow and shrink.
+local SCALING_BAND = 20
+-- How often to work out again how often to move something, in ticks.
+local PACE_TICKS = 2
+local SPEED = Grid.TICKS_PER_SECOND * Grid.CELL_STUDS / Grid.CELL_UNITS
 -- The most new records in a tick, to spread the cost.
 local NEW_PER_TICK = 60
 
@@ -119,6 +129,11 @@ local most = 400
 local partsMade = 0
 local newThisTick = 0
 local scaling: { Record } = {}
+-- The active ones, by how many frames apart they're moved.
+local paced: { { Record } } = {}
+for every = 1, BESIDE_FRAMES do
+	paced[every] = {}
+end
 -- The ones whose colours keep changing.
 local changing: { [Record]: boolean } = {}
 
@@ -127,6 +142,7 @@ local mover = ItemMover.bulk()
 local parts: { BasePart } = {}
 local frames: { CFrame } = {}
 local lastMoved = 0
+local frameCount = 0
 local totals: { number } = table.create(Budget.BANDS, 0)
 
 local function kindOf(itemId: string): Kind
@@ -190,6 +206,7 @@ local function startScaling(record: Record)
 		table.insert(scaling, record)
 	end
 	record.scalingSince = os.clock()
+	record.every = 1
 end
 
 local function newRecord(kind: Kind, plot: Plot, lane: Lane, uid: number, at: CFrame): Record
@@ -210,6 +227,7 @@ local function newRecord(kind: Kind, plot: Plot, lane: Lane, uid: number, at: CF
 		slide = nil,
 		leaving = 0,
 		scalingSince = 0,
+		every = 1,
 		aura = nil,
 		place = 0,
 	}
@@ -237,6 +255,7 @@ local function take(plot: Plot, lane: Lane, itemId: string, variantId: string, u
 	record.lane = lane
 	record.slide = nil
 	record.leaving = 0
+	record.every = 1
 	record.place = count
 	active[count] = record
 	plot.records[uid] = record
@@ -287,6 +306,18 @@ local function drop(record: Record)
 		record.part2.CFrame = HIDDEN
 	end
 	table.insert(record.kind.spare, record)
+end
+
+-- Sorts the active records by how often to move them. Needed after any come or go.
+local function sortPaces()
+	for _, list in paced do
+		table.clear(list)
+	end
+	for i = 1, count do
+		local record = active[i]
+		local list = paced[record.every]
+		list[#list + 1] = record
+	end
 end
 
 local function newLane(plot: Plot, ref: Types.LaneRef): Lane
@@ -340,19 +371,23 @@ end
 -- An item went into a machine or a seller: slides it in as it shrinks.
 local function sendIn(record: Record)
 	local plot, ref = record.plot, record.lane.ref
-	plot.records[record.uid] = nil
-	record.leaving = LEAVING_TICKS
-	record.before = record.after
-	record.after = record.after * CFrame.new(0, -0.1, -2)
-	startScaling(record)
 	local into = plot.layout.at(
 		ref.exitFloor,
 		ref.x + (if ref.dir == 1 then 1 elseif ref.dir == 3 then -1 else 0),
 		ref.z + (if ref.dir == 2 then 1 elseif ref.dir == 0 then -1 else 0)
 	)
 	if into then
-		plot.arrivals[into.id] = record.before.Position
+		plot.arrivals[into.id] = record.after.Position
 	end
+	if (record.lane.band or math.huge) > SCALING_BAND then
+		drop(record)
+		return
+	end
+	plot.records[record.uid] = nil
+	record.leaving = LEAVING_TICKS
+	record.before = record.after
+	record.after = record.after * CFrame.new(0, -0.1, -2)
+	startScaling(record)
 end
 
 -- Takes in where the items on a plot are after a tick.
@@ -373,11 +408,21 @@ function Items.tick(plotIndex: number, world: Sim.World)
 	end
 	table.clear(plot.arrivals)
 
+	-- The lane and path of the last item. The next one is usually on the same.
+	local lastRef: Types.LaneRef? = nil
+	local lastSide = -1
+	local lane: Lane
+	local path: Lanes.Path
+
 	local function visit(ref: Types.LaneRef, pos: number, item: number, variant: number, uid: number, side: number)
-		local lane = lanes[ref] or newLane(plot, ref)
-		if lane.epoch ~= epoch then
-			lane.epoch = epoch
-			lane.band = bandOf(lane)
+		if ref ~= lastRef then
+			lane = lanes[ref] or newLane(plot, ref)
+			if lane.epoch ~= epoch then
+				lane.epoch = epoch
+				lane.band = bandOf(lane)
+			end
+			lastRef = ref
+			lastSide = -1
 		end
 		local band = lane.band
 		if band == nil then
@@ -388,7 +433,10 @@ function Items.tick(plotIndex: number, world: Sim.World)
 			return
 		end
 
-		local path = lane.paths[side] or newPath(plot, lane, side)
+		if side ~= lastSide then
+			path = lane.paths[side] or newPath(plot, lane, side)
+			lastSide = side
+		end
 		local along = pos * path.rate
 		local step = along // 1
 		if step >= path.steps then
@@ -401,7 +449,7 @@ function Items.tick(plotIndex: number, world: Sim.World)
 		if known == nil then
 			local record = take(plot, lane, world:itemId(item), world:variantId(variant), uid, at)
 			if record then
-				if settled and pos <= START_UNITS and lane.outOfMachine[side] then
+				if settled and pos <= START_UNITS and band <= SCALING_BAND and lane.outOfMachine[side] then
 					record.before = at * CFrame.new(0, 0, 1.6)
 					startScaling(record)
 				end
@@ -411,20 +459,26 @@ function Items.tick(plotIndex: number, world: Sim.World)
 			return
 		end
 
-		local from = known.after
+		known.before = known.after
 		if known.lane ~= lane then
-			if known.lane.splits then
+			local jump = known.after.Position - at.Position
+			if jump.Magnitude > JUMP_STUDS then
+				known.before = at
+			elseif known.lane.splits then
 				-- It's going out of one side of a splitter, from the middle.
-				known.slide = (from.Position - at.Position) * 0.7
+				known.slide = jump * 0.7
 			end
 			known.lane = lane
+		elseif (tick + uid) % PACE_TICKS == 0 and known.scalingSince == 0 then
+			known.every = if band > Budget.BANDS_PER_FLOOR
+				then BESIDE_FRAMES
+				else Eye.framesBetween(at.Position, (pos - known.pos) * SPEED)
 		end
 		local slide = known.slide
 		if slide then
 			at = at + slide
 			known.slide = if slide.Magnitude > 0.1 then slide * SLIDE else nil
 		end
-		known.before = if (from.Position - at.Position).Magnitude > JUMP_STUDS then at else from
 		known.after = at
 		known.seen = tick
 		known.pos = pos
@@ -451,11 +505,16 @@ function Items.tick(plotIndex: number, world: Sim.World)
 			end
 		end
 	end
+	sortPaces()
 end
 
 local function scaleItems(now: number)
 	for i = #scaling, 1, -1 do
 		local record = scaling[i]
+		if (frameCount + i) % 2 == 0 then
+			-- Resizing is slow, so each one is only done every other frame.
+			continue
+		end
 		local since = now - record.scalingSince
 		if record.leaving > 0 then
 			setScale(record, Motion.itemIn(since / Motion.ITEM_IN_SECONDS))
@@ -495,26 +554,29 @@ function Items.frame(now: number, alphaOf: (plotIndex: number) -> number)
 		scaleItems(now)
 	end
 	colorItems(now)
+	frameCount += 1
 
 	local n = 0
-	for i = 1, count do
-		local record = active[i]
-		local at = record.before:Lerp(record.after, record.plot.alpha)
-		n += 1
-		parts[n] = record.part1
-		frames[n] = at * record.offset1
-		local part2 = record.part2
-		if part2 then
+	for every, list in paced do
+		for i = frameCount % every + 1, #list, every do
+			local record = list[i]
+			local at = record.before:Lerp(record.after, record.plot.alpha)
 			n += 1
-			parts[n] = part2
-			frames[n] = at * record.offset2
-		end
-		local aura = record.aura
-		if aura then
-			for k, part in aura.parts do
+			parts[n] = record.part1
+			frames[n] = at * record.offset1
+			local part2 = record.part2
+			if part2 then
 				n += 1
-				parts[n] = part
-				frames[n] = at * aura.offsets[k]
+				parts[n] = part2
+				frames[n] = at * record.offset2
+			end
+			local aura = record.aura
+			if aura then
+				for k, part in aura.parts do
+					n += 1
+					parts[n] = part
+					frames[n] = at * aura.offsets[k]
+				end
 			end
 		end
 	end
@@ -536,6 +598,7 @@ local function dropAll(plot: Plot)
 			drop(active[i])
 		end
 	end
+	sortPaces()
 end
 
 -- Starts drawing a plot's items, or starts again when they have all changed.

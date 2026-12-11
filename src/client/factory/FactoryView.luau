@@ -36,6 +36,8 @@ export type Stats = {
 	tickMs: number,
 	-- The longest that moving the items took lately.
 	worstItemMs: number,
+	-- Milliseconds each frame for everything, the items too.
+	frameMs: number,
 	buildings: number,
 	belts: number,
 	tier: number,
@@ -69,7 +71,7 @@ local connections: { any } = {}
 local quality = QualityTier.new(START_TIER, #Visuals.quality)
 local isAuto = true
 
-local itemMs, tickMs, worstItemMs = 0, 0, 0
+local itemMs, tickMs, worstItemMs, frameMs = 0, 0, 0, 0
 local seenEpoch, seenVersion = -1, -1
 local nearAt, originalAt = 0, 0
 
@@ -202,7 +204,7 @@ end
 
 local function frame(dt: number)
 	local now = os.clock()
-	Eye.update()
+	Eye.update(dt)
 
 	local version = 0
 	for _, view in views do
@@ -242,6 +244,7 @@ local function frame(dt: number)
 	itemMs += (took - itemMs) * 0.05
 	worstItemMs = math.max(worstItemMs, took)
 	Effects.frame(now, dt)
+	frameMs += ((os.clock() - now) * 1000 - frameMs) * 0.05
 
 	if isAuto and QualityTier.update(quality, dt) then
 		applyQuality()
@@ -274,6 +277,7 @@ function FactoryView.stats(): Stats
 		itemMs = itemMs,
 		tickMs = tickMs,
 		worstItemMs = worstItemMs,
+		frameMs = frameMs,
 		buildings = buildings,
 		belts = Belts.count(),
 		tier = quality.tier,
@@ -344,7 +348,7 @@ function FactoryView.start(from: Source.Source)
 	local shared = Instance.new("Folder")
 	shared.Name = "Shared"
 	shared.Parent = root
-	Eye.update()
+	Eye.update(0)
 	Effects.start(shared)
 	Belts.start(shared)
 	Variants.start(shared)
