@@ -53,7 +53,7 @@ end
 -- How the building on a cell of floor 1 is drawn.
 local function lookAt(entries: { Entry }, x: number, z: number): Layout.Look
 	local _, view = plotWith(entries)
-	return Layout.look(view, view.at(1, x, z))
+	return Layout.look(view, view.at(1, x, z) :: any)
 end
 
 local function at(x: number, z: number, dir: number, steps: number?): (number, number)
@@ -128,7 +128,7 @@ describe("bridges", function()
 				-- A belt into the crossing lane, so that it's clear which way it goes.
 				local x, z = at(12, 12, (cross + 2) % 4)
 				local _, view = plotWith({ { "bridge", 12, 12, rot }, { "belt", x, z, cross } })
-				local bridge = view.at(1, 12, 12)
+				local bridge: any = view.at(1, 12, 12)
 				local upper, lower = Layout.upperDir(bridge), Layout.bridgeTurn(bridge)
 				expect((lower + 3) % 4).toBe(upper)
 				expect(upper == rot or upper == cross).toBe(true)

@@ -159,9 +159,7 @@ local function assign(run: Run, building: Building, view: PlotView.PlotView)
 		plate.CFrame = Lanes.at(run.path, Grid.CELL_UNITS * 0.56) * CFrame.new(0, rise, 0)
 	else
 		plate.Size = Vector3.new(3, PLATE_THICKNESS, 4)
-		plate.CFrame = cell
-			* CFrame.Angles(0, -building.rot * math.pi / 2, 0)
-			* CFrame.new(0, LanePath.DECK + rise, 0)
+		plate.CFrame = cell * CFrame.Angles(0, -building.rot * math.pi / 2, 0) * CFrame.new(0, LanePath.DECK + rise, 0)
 	end
 end
 

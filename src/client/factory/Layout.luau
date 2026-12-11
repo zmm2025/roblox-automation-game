@@ -37,9 +37,11 @@ export type View = {
 	kinds: { [string]: string },
 }
 
+export type Bend = "straight" | "left" | "right"
+
 export type Look = {
 	-- Belts only.
-	bend: "straight" | "left" | "right",
+	bend: Bend,
 	-- The rotation to draw the model at.
 	turn: number,
 	-- Belts next to the upper lane of a bridge slope up to it. The sides items come down from, and whether they go up.
@@ -116,7 +118,7 @@ local function goesUp(view: View, floor: number, x: number, z: number, dir: numb
 	return isBridgeWithUpper(view, beside(view, floor, x, z, dir), dir)
 end
 
-local function bendOf(view: View, belt: Building): "straight" | "left" | "right"
+local function bendOf(view: View, belt: Building): Bend
 	local left = (belt.rot + 3) % 4
 	local right = (belt.rot + 1) % 4
 	if fedFrom(view, belt.floor, belt.x, belt.z, (belt.rot + 2) % 4) then
@@ -138,7 +140,7 @@ function Layout.look(view: View, building: Building): Look
 	end
 
 	local floor, x, z, rot = building.floor, building.x, building.z, building.rot
-	local bend = bendOf(view, building)
+	local bend: Bend = bendOf(view, building)
 	-- The models come in at the back and go out of one side.
 	local turn = if bend == "left" then (rot + 1) % 4 elseif bend == "right" then (rot + 3) % 4 else rot
 	local downFrom = {}

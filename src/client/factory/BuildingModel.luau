@@ -126,7 +126,8 @@ local function addSlope(self: BuildingModel, side: number)
 	local rise = LanePath.UPPER - LanePath.DECK
 	local run = LanePath.SLOPE * CELL
 	local length = math.sqrt(rise * rise + run * run)
-	local middle = CFrame.new(0, LanePath.DECK + rise / 2, run / 2 - CELL / 2) * CFrame.Angles(math.atan2(rise, run), 0, 0)
+	local middle = CFrame.new(0, LanePath.DECK + rise / 2, run / 2 - CELL / 2)
+		* CFrame.Angles(math.atan2(rise, run), 0, 0)
 	local at = BuildingModel.turn(side) * middle
 	add(self, Pieces.block(Vector3.new(3.1, 0.24, length), DECK), at * CFrame.new(0, -0.13, 0))
 	for _, x in { -1, 1 } do
@@ -156,10 +157,10 @@ local function addTrim(self: BuildingModel, kind: string, look: Layout.Look, wid
 			end
 		else
 			-- One stud in each corner that has a post.
-			for _, corner in { { -1.75, 1.75, "left" }, { 1.75, 1.75, "right" }, { -1.75, -1.75 }, { 1.75, -1.75 } } do
-				local x, z, only = corner[1] :: number, corner[2] :: number, corner[3] :: string?
-				if look.bend == "straight" or look.bend == only then
-					strip(Vector3.new(0.44, 0.14, 0.44), CFrame.new(x, 1.03, z))
+			for _, x in { -1.75, 1.75 } do
+				strip(Vector3.new(0.44, 0.14, 0.44), CFrame.new(x, 1.03, -1.75))
+				if look.bend == "straight" or (look.bend == "left") == (x < 0) then
+					strip(Vector3.new(0.44, 0.14, 0.44), CFrame.new(x, 1.03, 1.75))
 				end
 			end
 		end
@@ -172,7 +173,14 @@ local function addTrim(self: BuildingModel, kind: string, look: Layout.Look, wid
 end
 
 -- The middle of a footprint on a plot's floor, facing north.
-function BuildingModel.origin(plotIndex: number, typeId: string, floor: number, x: number, z: number, rot: number): CFrame
+function BuildingModel.origin(
+	plotIndex: number,
+	typeId: string,
+	floor: number,
+	x: number,
+	z: number,
+	rot: number
+): CFrame
 	local width, depth = Kinds.size(typeId, rot)
 	return WorldConfig.cellToWorld(plotIndex, floor, x + (width - 1) / 2, z + (depth - 1) / 2)
 end
@@ -180,7 +188,7 @@ end
 -- Has no parent yet.
 function BuildingModel.new(options: Options): BuildingModel
 	local typeId, look = options.typeId, options.look
-	local art = Visuals.buildings[typeId] or { box = "#ff00ff" }
+	local art: Visuals.Building = Visuals.buildings[typeId] or { box = "#ff00ff" }
 	local def = Kinds.def[typeId]
 	local model = Instance.new("Model")
 	model.Name = typeId

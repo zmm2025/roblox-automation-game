@@ -62,7 +62,7 @@ function FloorProps.new(plotIndex: number, floor: number, parent: Instance): Flo
 	local def = Content.floors[floor]
 	local nodes: { Glow } = {}
 	local size = Content.nodeSize
-	for _, node in if def then def.nodes else {} do
+	for _, node in (if def then def.nodes else {}) :: { any } do
 		local name = Visuals.nodes[node.item]
 		if name then
 			for _, glow in place(model, name, middle(node.x, node.z, size, size)) do
@@ -98,7 +98,7 @@ function FloorProps.hideOriginal(self: FloorProps)
 	for _, name in { "World", "Plots", `Plot{self.plotIndex}`, `Floor{self.floor}`, "Cave", "Core" } do
 		at = at and at:FindFirstChild(name)
 	end
-	for _, name in if at then REPLACED else {} do
+	for _, name in (if at then REPLACED else {}) :: { string } do
 		local part = (at :: Instance):FindFirstChild(name)
 		if part and part:IsA("BasePart") then
 			part.LocalTransparencyModifier = 1
@@ -113,11 +113,8 @@ function FloorProps.pulse(self: FloorProps, now: number, dt: number)
 		local wave = math.sin(now / PULSE_SECONDS * 2 * math.pi + glow.phase)
 		local level = 1 + PULSE_DEPTH * wave
 		local color = glow.color
-		glow.part.Color = Color3.new(
-			math.min(color.R * level, 1),
-			math.min(color.G * level, 1),
-			math.min(color.B * level, 1)
-		)
+		glow.part.Color =
+			Color3.new(math.min(color.R * level, 1), math.min(color.G * level, 1), math.min(color.B * level, 1))
 	end
 	if self.flash > 0 then
 		self.flash = math.max(self.flash - dt * 5, 0)

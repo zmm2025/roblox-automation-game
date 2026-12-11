@@ -289,7 +289,7 @@ function FactoryView.cellFromRay(ray: Ray): (number?, number?, number?, number?)
 		local view = views[plotIndex]
 		return if view then #view.floors else 0
 	end
-	return GridRay.cell(WorldConfig :: any, floorsOf, ray.Origin, ray.Direction)
+	return GridRay.cell(WorldConfig :: any, floorsOf, ray.Origin :: any, ray.Direction :: any)
 end
 
 -- The model of a building on a simulated plot. A different one replaces it when the building starts to look different.

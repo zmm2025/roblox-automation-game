@@ -31,8 +31,7 @@ function Pieces.of(name: string): { Piece }
 	for _, part in model:GetDescendants() do
 		if part:IsA("BasePart") then
 			local role = part:GetAttribute("Role") :: string? or "Body"
-			local piece =
-				{ part = part, offset = pivot:ToObjectSpace(part.CFrame), size = part.Size, role = role }
+			local piece = { part = part, offset = pivot:ToObjectSpace(part.CFrame), size = part.Size, role = role }
 			table.insert(list, if role == "Body" then 1 else #list + 1, piece)
 		end
 	end

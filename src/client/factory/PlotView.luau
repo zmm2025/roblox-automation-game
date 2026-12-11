@@ -136,7 +136,7 @@ local function celebrate(self: PlotView, building: Building, change: Change)
 	elseif change == "upgraded" then
 		local color = Colors.of(Visuals.tierColors[math.min(building.tier, #Visuals.tierColors)])
 		Pops.placed(building.drawn)
-		Effects.burst(building.centre, color, 18, true)
+		Effects.burst(building.centre, color, 18)
 		Effects.ring(ground + Vector3.yAxis * 0.2, color, size * 1.8)
 		self.hooks.cue("Upgrade", ground)
 	end
@@ -252,11 +252,12 @@ function PlotView.apply(self: PlotView, world: Sim.World, events: { Types.Event 
 				touchBuilding(old)
 				erase(self, old, event.kind == "Removed")
 			end
-			self.keys[id] = key
-			if info then
+			self.keys[id] = nil
+			if info and key then
+				self.keys[id] = key
 				local isNew = event.kind == "Placed" or oldKey ~= key
 				draw(self, info, if isNew then "placed" elseif tier and info.tier > tier then "upgraded" else "none")
-				touchBuilding(self.buildings[keyOf(info)])
+				touchBuilding(self.buildings[key])
 				touched[id] = info
 			end
 			self.hooks.disturbed(plotIndex, id)

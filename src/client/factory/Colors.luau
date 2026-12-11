@@ -10,11 +10,12 @@ local Colors = {}
 local plain: { [string]: Color3 } = {}
 
 function Colors.of(hex: string): Color3
-	local color = plain[hex]
-	if color == nil then
-		color = Color3.fromHex(hex)
-		plain[hex] = color
+	local known = plain[hex]
+	if known then
+		return known
 	end
+	local color = Color3.fromHex(hex)
+	plain[hex] = color
 	return color
 end
 
