@@ -7,12 +7,25 @@ if not game:IsLoaded() then
 end
 
 local App = require("./ui/App")
+local BuildClient = require("./sim/BuildClient")
 local Demo = require("./ui/Demo")
+local SimClient = require("./sim/SimClient")
+local SimDebugClient = require("./sim/SimDebugClient")
 local Version = require(ReplicatedStorage.Shared.sim.Version)
 local World = require("./world/World")
 
+-- In an order where each only needs the ones before it. `init` is for listening to the others; `start` is for doing
+-- things.
+local services: { { init: () -> (), start: () -> () } } = { SimClient :: any, BuildClient, SimDebugClient }
+
+for _, service in services do
+	service.init()
+end
 App.start()
 Demo.start()
 World.start()
+for _, service in services do
+	service.start()
+end
 
 print(`[Deepbelt] client boot ok (sim {Version})`)

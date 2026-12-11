@@ -4,7 +4,17 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-import { BUILD, ROOT, ScriptError, buildPlace, installPackages, main, run, toolVersion } from "./lib.mjs";
+import {
+	BUILD,
+	ROOT,
+	ScriptError,
+	buildPlace,
+	generateNet,
+	installPackages,
+	main,
+	run,
+	toolVersion,
+} from "./lib.mjs";
 
 /** Downloads the Roblox API types that match the pinned luau-lsp. */
 async function robloxTypes() {
@@ -34,6 +44,7 @@ const steps = {
 	lint: () => run("selene", ["src", "tests", "tools/sim"]),
 	types: async () => {
 		installPackages();
+		generateNet();
 		luneTypes();
 		const definitions = await robloxTypes();
 		run("rojo", ["sourcemap", "-o", "sourcemap.json"]);
@@ -47,7 +58,11 @@ const steps = {
 			"tools/sim",
 		]);
 	},
-	unit: () => run("lune", ["run", "tests/run"]),
+	unit: () => {
+		installPackages();
+		generateNet();
+		run("lune", ["run", "tests/run"]);
+	},
 	build: buildPlace,
 };
 

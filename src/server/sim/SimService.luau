@@ -1,0 +1,495 @@
+--!strict
+-- Runs every plot's factory, takes build requests, and keeps clients' copies in step. A plot's id in the simulation
+-- is its plot index.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local ServerScriptService = game:GetService("ServerScriptService")
+
+local Content = require(ReplicatedStorage.Shared.content.Content)
+local Draft = require(script.Parent.Draft)
+local Grid = require(ReplicatedStorage.Shared.sim.Grid)
+local Intake = require(script.Parent.Intake)
+local Net = require(ServerScriptService.Net)
+local PlotService = require(script.Parent.Parent.world.PlotService)
+local Signal = require(ReplicatedStorage.Packages.Signal)
+local Sim = require(ReplicatedStorage.Shared.sim.Sim)
+local SyncConfig = require(ReplicatedStorage.Shared.net.SyncConfig)
+local TokenBucket = require(script.Parent.TokenBucket)
+local Types = require(ReplicatedStorage.Shared.sim.Types)
+local Wire = require(ReplicatedStorage.Shared.net.Wire)
+
+type Event<T...> = {
+	Fire: (self: any, T...) -> (),
+	Connect: (self: any, handler: (T...) -> ()) -> { Disconnect: (self: any) -> () },
+}
+
+type Plot = {
+	index: number,
+	owner: Player,
+	-- For the next tick, as the simulation and as the network take them.
+	commands: { Types.Command },
+	wired: { Wire.Command },
+	-- Made when a request needs it, and good until the next commands run.
+	draft: Draft.Draft?,
+	subscribers: { [Player]: true },
+	-- Something was built since the last layout went out.
+	layoutChanged: boolean,
+	layoutSentAt: number,
+	hash: number,
+	hashTick: number,
+}
+
+-- A player that messages go to.
+type Viewer = {
+	build: TokenBucket.TokenBucket,
+	subscribe: TokenBucket.TokenBucket,
+	resync: TokenBucket.TokenBucket,
+	-- How many of their messages were refused, by reason.
+	refused: { [string]: number },
+}
+
+export type BuildRequest = {
+	requestId: number,
+	plot: number,
+	actions: { Wire.Command },
+}
+
+local TICK_SECONDS = 1 / Grid.TICKS_PER_SECOND
+
+local SimService = {}
+
+-- Fires with (plotIndex, stats) for every plot, every tick.
+SimService.statsDrained = (Signal.new() :: any) :: Event<number, Types.Stats>
+
+local world = Sim.new(Content)
+local wire = Wire.new(Content)
+local plots: { [number]: Plot } = {}
+local viewers: { [Player]: Viewer } = {}
+
+local tick = 0
+-- Seconds since the last tick was due.
+local behind = 0
+local skipped = 0
+local refused: { [string]: number } = {}
+local tickSeconds = 0
+local slowestTickSeconds = 0
+
+-- Sending -------------------------------------------------------------------------------------------------------------
+
+local function subscribersOf(plot: Plot): { Player }
+	local list = {}
+	for player in plot.subscribers do
+		table.insert(list, player)
+	end
+	return list
+end
+
+local function allViewers(): { Player }
+	local list = {}
+	for player in viewers do
+		table.insert(list, player)
+	end
+	return list
+end
+
+local function stateOf(plotIndex: number, withLayout: boolean): any
+	local plot = plots[plotIndex]
+	return {
+		plot = plotIndex,
+		ownerUserId = if plot then plot.owner.UserId else nil,
+		unlockedFloors = if plot then PlotService.getUnlocked(plotIndex) else 1,
+		layout = if plot and withLayout then wire:packLayout(world:layout(plotIndex)) else nil,
+	}
+end
+
+local function sendClock(list: { Player })
+	Net.Clock.fireList(list, { tick = tick, serverTime = workspace:GetServerTimeNow() - behind })
+end
+
+local function sendSnapshot(player: Player, plotIndex: number)
+	sendClock({ player })
+	Net.PlotSnapshot.fire(player, { plot = plotIndex, tick = tick, snapshot = world:snapshot(plotIndex) })
+end
+
+-- Sends what is built on a plot to the players who only see that much of it.
+local function sendLayout(plot: Plot)
+	plot.layoutChanged = false
+	plot.layoutSentAt = os.clock()
+	local list = {}
+	for player in viewers do
+		if not plot.subscribers[player] then
+			table.insert(list, player)
+		end
+	end
+	if #list > 0 then
+		Net.PlotState.fireList(list, stateOf(plot.index, true))
+	end
+end
+
+-- Plots ---------------------------------------------------------------------------------------------------------------
+
+local function queue(plot: Plot, command: Types.Command, wired: Wire.Command)
+	table.insert(plot.commands, command)
+	table.insert(plot.wired, wired)
+end
+
+local function draftOf(plot: Plot): Draft.Draft
+	local known = plot.draft
+	if known then
+		return known
+	end
+	local draft = Draft.new(world, plot.index, SyncConfig.BUILDINGS_PER_FLOOR)
+	plot.draft = draft
+	for _, command in plot.commands do
+		draft:try(command)
+	end
+	return draft
+end
+
+local function addPlot(plotIndex: number, owner: Player)
+	world:addPlot(plotIndex, math.random(0, 2 ^ 31 - 1))
+	plots[plotIndex] = {
+		index = plotIndex,
+		owner = owner,
+		commands = {},
+		wired = {},
+		draft = nil,
+		subscribers = {},
+		layoutChanged = false,
+		layoutSentAt = 0,
+		hash = 0,
+		hashTick = 0,
+	}
+	local floors = PlotService.getUnlocked(plotIndex)
+	if floors > 1 then
+		SimService.issue(plotIndex, { kind = "UnlockFloor", floor = math.min(floors, #Content.floors) })
+	end
+	Net.PlotState.fireList(allViewers(), stateOf(plotIndex, false))
+end
+
+local function removePlot(plot: Plot)
+	plots[plot.index] = nil
+	world:removePlot(plot.index)
+	-- They only leave by leaving the game, and nothing can be sent to them any more.
+	viewers[plot.owner] = nil
+	Net.PlotState.fireList(allViewers(), stateOf(plot.index, false))
+end
+
+local function setOwner(plotIndex: number, owner: Player?)
+	local plot = plots[plotIndex]
+	if plot and plot.owner ~= owner then
+		removePlot(plot)
+	end
+	if owner and plots[plotIndex] == nil then
+		addPlot(plotIndex, owner)
+	end
+end
+
+local function floorUnlocked(plotIndex: number, floor: number)
+	local plot = plots[plotIndex]
+	if plot == nil then
+		return
+	end
+	-- The shaft has more floors than there are layers to play on so far.
+	if floor > 1 and floor <= #Content.floors then
+		SimService.issue(plotIndex, { kind = "UnlockFloor", floor = floor })
+	end
+	Net.PlotState.fireList(allViewers(), stateOf(plotIndex, false))
+end
+
+-- Ticks ---------------------------------------------------------------------------------------------------------------
+
+local function applyCommands(plot: Plot)
+	if #plot.commands == 0 then
+		return
+	end
+	for _, command in plot.commands do
+		world:apply(plot.index, command)
+	end
+	local list = subscribersOf(plot)
+	if #list > 0 then
+		Net.PlotCommands.fireList(list, { plot = plot.index, tick = tick, commands = plot.wired })
+	end
+	plot.commands = {}
+	plot.wired = {}
+	plot.draft = nil
+end
+
+local function drain(plot: Plot)
+	local stats = world:drainStats(plot.index)
+	for _, event in stats.events do
+		if event.kind ~= "Sold" and event.kind ~= "Rejected" then
+			plot.layoutChanged = true
+		end
+	end
+	SimService.statsDrained:Fire(plot.index, stats)
+end
+
+local function sendHash(plot: Plot)
+	local list = subscribersOf(plot)
+	if #list > 0 then
+		plot.hash = world:hash(plot.index)
+		plot.hashTick = tick
+		Net.PlotHash.fireList(list, { plot = plot.index, tick = tick, hash = plot.hash })
+	end
+end
+
+local function runTick()
+	tick += 1
+	for _, plot in plots do
+		applyCommands(plot)
+	end
+	world:step()
+	for _, plot in plots do
+		drain(plot)
+	end
+	for _, plot in plots do
+		-- On different ticks for each plot, because it isn't quick.
+		if (tick + plot.index) % SyncConfig.HASH_TICKS == 0 then
+			sendHash(plot)
+		end
+		if plot.layoutChanged and os.clock() - plot.layoutSentAt >= SyncConfig.LAYOUT_SECONDS then
+			sendLayout(plot)
+		end
+	end
+end
+
+local function step(dt: number)
+	behind += dt
+	local due = behind // TICK_SECONDS
+	behind -= due * TICK_SECONDS
+	if due > SyncConfig.MAX_TICKS_PER_FRAME then
+		skipped += due - SyncConfig.MAX_TICKS_PER_FRAME
+		warn(`[Deepbelt] the server fell behind and skipped {due - SyncConfig.MAX_TICKS_PER_FRAME} ticks`)
+		due = SyncConfig.MAX_TICKS_PER_FRAME
+	end
+	local before = tick
+	for _ = 1, due do
+		local start = os.clock()
+		runTick()
+		local seconds = os.clock() - start
+		tickSeconds += (seconds - tickSeconds) * 0.02
+		slowestTickSeconds = math.max(slowestTickSeconds, seconds)
+	end
+	if tick // SyncConfig.CLOCK_TICKS ~= before // SyncConfig.CLOCK_TICKS then
+		sendClock(allViewers())
+	end
+end
+
+-- Messages from clients -------------------------------------------------------------------------------------------------
+
+local function refuse(viewer: Viewer, reason: string): string
+	viewer.refused[reason] = (viewer.refused[reason] or 0) + 1
+	refused[reason] = (refused[reason] or 0) + 1
+	return reason
+end
+
+local function judge(player: Player, viewer: Viewer, request: BuildRequest): string
+	if not viewer.build:take(os.clock()) then
+		return Intake.Reason.RateLimited
+	end
+	local plot = plots[request.plot]
+	if plot == nil or plot.owner ~= player then
+		return Intake.Reason.NotYourPlot
+	end
+	local commands = {}
+	for _, action in request.actions do
+		local command = if Wire.isForPlayers(action.kind) then wire:unpack(action) else nil
+		if command == nil then
+			return Intake.Reason.BadRequest
+		end
+		table.insert(commands, command)
+	end
+	local reason = Intake.accept(player, draftOf(plot), commands)
+	if reason == Intake.Reason.Ok then
+		for i, command in commands do
+			queue(plot, command, request.actions[i])
+		end
+	end
+	return reason
+end
+
+-- Handles a build request as if it had come from the player's client, and answers it.
+function SimService.request(player: Player, request: BuildRequest)
+	local viewer = viewers[player]
+	if viewer == nil then
+		return
+	end
+	local reason = judge(player, viewer, request)
+	local ok = reason == Intake.Reason.Ok
+	if not ok then
+		refuse(viewer, reason)
+	end
+	Net.BuildResult.fire(player, { requestId = request.requestId, ok = ok, reason = reason, tick = tick + 1 })
+end
+
+local function subscribe(player: Player, plotIndex: number)
+	local viewer = viewers[player]
+	if viewer == nil then
+		return
+	elseif not viewer.subscribe:take(os.clock()) then
+		refuse(viewer, Intake.Reason.RateLimited)
+		return
+	end
+	local plot = plots[plotIndex]
+	-- Without one, its owner has just left.
+	if plot then
+		plot.subscribers[player] = true
+		sendSnapshot(player, plotIndex)
+	end
+end
+
+local function unsubscribe(player: Player, plotIndex: number)
+	local viewer = viewers[player]
+	if viewer == nil then
+		return
+	elseif not viewer.subscribe:take(os.clock()) then
+		refuse(viewer, Intake.Reason.RateLimited)
+		return
+	end
+	local plot = plots[plotIndex]
+	if plot and plot.subscribers[player] then
+		plot.subscribers[player] = nil
+		-- They may have missed what was built while this was on its way.
+		Net.PlotState.fire(player, stateOf(plotIndex, true))
+	end
+end
+
+local function resync(player: Player, plotIndex: number)
+	local viewer = viewers[player]
+	if viewer == nil then
+		return
+	elseif not viewer.resync:take(os.clock()) then
+		refuse(viewer, Intake.Reason.RateLimited)
+		return
+	end
+	local plot = plots[plotIndex]
+	if plot and plot.subscribers[player] then
+		sendSnapshot(player, plotIndex)
+	end
+end
+
+local function addViewer(player: Player)
+	local now = os.clock()
+	if viewers[player] then
+		return
+	end
+	viewers[player] = {
+		build = TokenBucket.new(SyncConfig.BUILD_LIMIT, now),
+		subscribe = TokenBucket.new(SyncConfig.SUBSCRIBE_LIMIT, now),
+		resync = TokenBucket.new(SyncConfig.RESYNC_LIMIT, now),
+		refused = {},
+	}
+	for plotIndex in plots do
+		Net.PlotState.fire(player, stateOf(plotIndex, true))
+	end
+end
+
+local function removeViewer(player: Player)
+	viewers[player] = nil
+	for _, plot in plots do
+		plot.subscribers[player] = nil
+	end
+end
+
+-- For other services ----------------------------------------------------------------------------------------------------
+
+-- Queues a command for the next tick, without checking whether the plot's owner may. False when it makes no sense.
+-- A Boost's untilTick counts in the plot's own ticks: world():tick(plotIndex).
+function SimService.issue(plotIndex: number, command: Types.Command): boolean
+	local plot = plots[plotIndex]
+	local wired = wire:pack(command)
+	if plot == nil or wired == nil then
+		return false
+	end
+	-- What clients will run, so the two can't differ.
+	local same = wire:unpack(wired) :: Types.Command
+	if plot.draft then
+		plot.draft:try(same)
+	end
+	queue(plot, same, wired)
+	return true
+end
+
+-- Opens a floor of a plot, along with any still sealed above it, in the world and in the simulation.
+function SimService.unlockFloor(plotIndex: number, floor: number)
+	PlotService.unlockFloor(plotIndex, floor)
+end
+
+-- What is built on a plot, as the LoadLayout command takes it.
+function SimService.layout(plotIndex: number): { Types.LayoutBuilding }
+	return world:layout(plotIndex)
+end
+
+-- The simulation, to look at but not to change.
+function SimService.world(): Sim.World
+	return world
+end
+
+-- How many ticks have run.
+function SimService.tick(): number
+	return tick
+end
+
+-- How many messages were refused, by reason. For one player, or for everyone since the server started.
+function SimService.refusals(player: Player?): { [string]: number }
+	if player then
+		local viewer = viewers[player]
+		return if viewer then table.clone(viewer.refused) else {}
+	end
+	return table.clone(refused)
+end
+
+-- For measuring. Asking starts the slowest tick again.
+function SimService.stats(): {
+	tick: number,
+	skippedTicks: number,
+	tickSeconds: number,
+	slowestTickSeconds: number,
+	hashes: { [number]: { tick: number, hash: number, subscribers: number } },
+}
+	local hashes = {}
+	for plotIndex, plot in plots do
+		hashes[plotIndex] = { tick = plot.hashTick, hash = plot.hash, subscribers = #subscribersOf(plot) }
+	end
+	local slowest = slowestTickSeconds
+	slowestTickSeconds = 0
+	return {
+		tick = tick,
+		skippedTicks = skipped,
+		tickSeconds = tickSeconds,
+		slowestTickSeconds = slowest,
+		hashes = hashes,
+	}
+end
+
+-- Call before PlotService starts giving out plots.
+function SimService.init()
+	PlotService.ownerChanged:Connect(setOwner)
+	PlotService.floorUnlocked:Connect(floorUnlocked)
+	Players.PlayerAdded:Connect(addViewer)
+	Players.PlayerRemoving:Connect(removeViewer)
+	for _, player in Players:GetPlayers() do
+		addViewer(player)
+	end
+end
+
+function SimService.start()
+	Net.Subscribe.on(function(player, message)
+		subscribe(player, message.plot)
+	end)
+	Net.Unsubscribe.on(function(player, message)
+		unsubscribe(player, message.plot)
+	end)
+	Net.RequestResync.on(function(player, message)
+		resync(player, message.plot)
+	end)
+	Net.BuildRequest.on(function(player, message)
+		SimService.request(player, message :: any)
+	end)
+	RunService.Heartbeat:Connect(step)
+end
+
+return SimService
