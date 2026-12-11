@@ -6,12 +6,15 @@
 --   /sparks 50        gives Sparks
 --   /quest            finishes the current quest
 --   /layer 2          finishes quests until that layer opens
+--   /recore           does a Recore, once layer 4 is done
+--   /rebuild 1        builds what can be paid for of a floor's blueprint
 --   /away 60          leaves and comes back, as if that many minutes had passed
 --   /factory starter  asks for a factory from DebugLayouts, which has to be unlocked and paid for as usual
 --
 -- A Studio test can invoke ServerStorage.PlayDebug with one of these names, a player, and what follows it. It also has
--- "ore", an item and a count, to fill a backpack; "place", buildings, to put a factory on their plot; and "state", for
--- what the server knows about a player.
+-- "ore", an item and a count, to fill a backpack; "place", buildings or the name of a DebugLayouts factory, to put a
+-- factory on their plot for nothing; "clear", to take everything off it; and "state", for what the server knows about a
+-- player.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -24,7 +27,9 @@ local EconomyService = require(script.Parent.EconomyService)
 local MiningService = require(script.Parent.MiningService)
 local PlayerData = require(script.Parent.PlayerData)
 local PlotService = require(script.Parent.Parent.world.PlotService)
+local DebugLayouts = require(script.Parent.Parent.sim.DebugLayouts)
 local ProgressService = require(script.Parent.ProgressService)
+local RecoreService = require(script.Parent.RecoreService)
 local SimDebug = require(script.Parent.Parent.sim.SimDebug)
 local SimService = require(script.Parent.Parent.sim.SimService)
 
@@ -56,6 +61,12 @@ local commands: { [string]: (player: Player, ...any) -> any } = {
 		end
 		return true
 	end,
+	recore = function(player)
+		return RecoreService.recore(player)
+	end,
+	rebuild = function(player, floor)
+		return RecoreService.rebuild(player, whole(floor, 1))
+	end,
 	away = function(player, minutes)
 		PlayerData.release(player)
 		PlayerData.skipTime(whole(minutes, 60) * 60)
@@ -72,11 +83,44 @@ local commands: { [string]: (player: Player, ...any) -> any } = {
 		return true
 	end,
 	place = function(player, buildings)
-		return #SimService.place(PlotService.getPlot(player) or 0, buildings)
+		local list = if type(buildings) == "string" then DebugLayouts[buildings] else buildings
+		return #SimService.place(PlotService.getPlot(player) or 0, list)
+	end,
+	clear = function(player)
+		local plotIndex = PlotService.getPlot(player)
+		if plotIndex == nil then
+			return false
+		end
+		local world = SimService.world()
+		local ids = {}
+		world:forEachBuilding(plotIndex, function(building)
+			table.insert(ids, building.id)
+		end)
+		for _, id in ids do
+			SimService.issue(plotIndex, { kind = "Remove", id = id })
+		end
+		return true
 	end,
 	state = function(player)
 		local plotIndex = PlotService.getPlot(player)
+		-- What is built now, with ids, to send commands about.
+		local buildings = {}
+		if plotIndex then
+			SimService.world():forEachBuilding(plotIndex, function(building)
+				table.insert(buildings, {
+					id = building.id,
+					typeId = building.typeId,
+					floor = building.floor,
+					x = building.x,
+					z = building.z,
+					rot = building.rot,
+					tier = building.tier,
+					config = building.config,
+				})
+			end)
+		end
 		return {
+			buildings = buildings,
 			data = PlayerData.get(player),
 			bag = MiningService.bag(player),
 			plot = plotIndex,
@@ -87,7 +131,7 @@ local commands: { [string]: (player: Player, ...any) -> any } = {
 }
 
 -- The ones that make sense in the chat.
-local CHAT = { "cash", "sparks", "quest", "layer", "away", "factory" }
+local CHAT = { "cash", "sparks", "quest", "layer", "recore", "rebuild", "away", "factory" }
 
 function PlayDebug.init() end
 

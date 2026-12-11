@@ -188,6 +188,8 @@ function Preview.run(self: Preview, command: Types.Command): Building?
 		return change(self, command.id, { floor = command.floor, x = command.x, z = command.z, rot = command.rot })
 	elseif command.kind == "SetTier" then
 		return change(self, command.id, { tier = command.tier })
+	elseif command.kind == "Configure" and command.config then
+		return change(self, command.id, { config = command.config })
 	end
 	return nil
 end

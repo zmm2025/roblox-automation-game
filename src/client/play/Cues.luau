@@ -12,12 +12,12 @@
 --   "Refused"        something that can't be bought
 --   "VaultOpen", "VaultFull", "VaultClaim"   the Offline Vault: its door, the end of the count, and the cash
 --
--- Ready for layers 4 to 6:
+-- Layers 4 to 6:
 --   "TubeLaunch", "TubeCatch"   an item goes into a Tube Launcher, and drops out of its Tube Catcher
 --   "PowerUp"        the power meter rises a step; climbs if they come quickly
 --   "PowerSurge"     power reaches the cap for the first time
---   "SorterClick"    a Sorter's filter is changed
---   "RecoreCharge"   a step towards a Recore; climbs if they come quickly
+--   "SorterClick"    a Sorter's filter or a tube's colour is changed
+--   "RecoreCharge"   the first press of the Recore button; climbs if they come quickly
 --   "Recore"         the reset: lift-off, then the implosion 3.5 s in
 --   "Finale"         the Star Beacon lights, the biggest sound in the game
 --   "BlueprintBuild" a blueprint floor is put back

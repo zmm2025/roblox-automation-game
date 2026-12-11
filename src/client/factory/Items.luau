@@ -70,6 +70,11 @@ type Lane = {
 	outOfMachine: { [number]: boolean },
 	intoMachine: boolean,
 	splits: boolean,
+	-- A Tube Launcher's, whose items vanish into the tube, and its channel.
+	tube: boolean,
+	channel: number,
+	-- A Tube Catcher's, whose items drop out of the tube.
+	catches: boolean,
 }
 
 type Plot = {
@@ -89,6 +94,12 @@ type Plot = {
 
 local Items = {}
 
+-- Called when an item goes into a Tube Launcher on the floor the player is looking at, with where and the tube's
+-- channel config. FactoryView sets it.
+Items.whoosh = function(_position: Vector3, _config: number) end
+-- Called when an item drops out of a Tube Catcher on the floor the player is looking at, with where.
+Items.caught = function(_position: Vector3) end
+
 local PLAIN = "none"
 local HIDDEN = CFrame.new(0, 10_000, 0)
 -- An item that goes further than this in a tick didn't go along a belt.
@@ -97,6 +108,8 @@ local JUMP_STUDS = 6
 local START_UNITS = 130
 local END_UNITS = 100
 local LEAVING_TICKS = 2
+-- How high over the floor items go into a tube.
+local TUBE_MOUTH = 3
 -- How much of a slide is left after each tick.
 local SLIDE = 0.5
 local CHANGE_SECONDS = 3
@@ -330,7 +343,15 @@ local function newLane(plot: Plot, ref: Types.LaneRef): Lane
 		outOfMachine = {},
 		intoMachine = Layout.endsInside(plot.layout, ref),
 		splits = ref.typeId == "splitter" or ref.typeId == "sorter",
+		tube = plot.layout.kinds[ref.typeId] == "tube_in",
+		channel = 0,
+		catches = plot.layout.kinds[ref.typeId] == "tube_out",
 	}
+	if lane.tube then
+		lane.intoMachine = false
+		local building = plot.layout.at(ref.floor, ref.x, ref.z)
+		lane.channel = if building then building.config else 0
+	end
 	plot.lanes[ref] = lane
 	local list = plot.byBuilding[ref.buildingId]
 	if list then
@@ -342,9 +363,11 @@ local function newLane(plot: Plot, ref: Types.LaneRef): Lane
 end
 
 local function newPath(plot: Plot, lane: Lane, side: number): Lanes.Path
-	local path = Lanes.path(Layout.route(plot.layout, lane.ref, side), lane.cell, lane.ref.length)
+	-- The part of a Launcher's lane past its cell is inside the tube, where nothing is drawn.
+	local length = if lane.tube then Grid.CELL_UNITS else lane.ref.length
+	local path = Lanes.path(Layout.route(plot.layout, lane.ref, side), lane.cell, length)
 	lane.paths[side] = path
-	lane.outOfMachine[side] = Layout.startsInside(plot.layout, lane.ref, side)
+	lane.outOfMachine[side] = lane.catches or Layout.startsInside(plot.layout, lane.ref, side)
 	return path
 end
 
@@ -433,6 +456,17 @@ function Items.tick(plotIndex: number, world: Sim.World)
 			return
 		end
 
+		if lane.tube and pos > Grid.CELL_UNITS then
+			-- Gone up the tube.
+			local known = records[uid]
+			if known then
+				if known.lane == lane and band <= SCALING_BAND then
+					Items.whoosh(lane.cell.Position + Vector3.yAxis * TUBE_MOUTH, lane.channel)
+				end
+				drop(known)
+			end
+			return
+		end
 		if side ~= lastSide then
 			path = lane.paths[side] or newPath(plot, lane, side)
 			lastSide = side
@@ -452,6 +486,9 @@ function Items.tick(plotIndex: number, world: Sim.World)
 				if settled and pos <= START_UNITS and band <= SCALING_BAND and lane.outOfMachine[side] then
 					record.before = at * CFrame.new(0, 0, 1.6)
 					startScaling(record)
+					if lane.catches then
+						Items.caught(at.Position)
+					end
 				end
 				record.seen = tick
 				record.pos = pos

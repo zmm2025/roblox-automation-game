@@ -92,7 +92,7 @@ describe("a new player", function()
 	it("starts with nothing", function()
 		local session = start()
 		local _, heard = join(session)
-		expect(heard.Wallet).toEqual({ cash = 0, cashPerSecond = 0, sparks = 0, shards = 0 })
+		expect(heard.Wallet).toEqual({ cash = 0, cashPerSecond = 0, sparks = 0, shards = 0, lifetime = 0 })
 		expect(heard.Backpack).toEqual({ count = 0, capacity = 10 })
 		expect(heard.Progress.layer).toBe(1)
 		expect(heard.Progress.quest).toBe(1)
@@ -315,23 +315,23 @@ describe("upgrades", function()
 		local player, heard = join(session)
 		local net = player.client("build/net/Client")
 		local price = Content.upgrades.pickaxe_power[2].price :: any
-		net.BuyUpgrade.fire({ id = "pickaxe_power" })
+		net.BuyUpgrade.fire({ id = "pickaxe_power", max = false })
 		session:run(0.5)
 		dataOf(session, player).progress.tracks.pickaxe_power = 5
-		net.BuyUpgrade.fire({ id = "pickaxe_power" })
+		net.BuyUpgrade.fire({ id = "pickaxe_power", max = false })
 		session:run(0.5)
 		economy(session).giveCash(player, price.amount)
-		net.BuyUpgrade.fire({ id = "pickaxe_power" })
+		net.BuyUpgrade.fire({ id = "pickaxe_power", max = false })
 		session:run(1)
-		net.BuyUpgrade.fire({ id = "bigger_bag" })
-		net.BuyUpgrade.fire({ id = "nonsense" })
+		net.BuyUpgrade.fire({ id = "bigger_bag", max = false })
+		net.BuyUpgrade.fire({ id = "nonsense", max = false })
 		session:run(1)
 		expect(heard.upgrades).toEqual({
-			{ id = "pickaxe_power", ok = false, reason = "NotUnlocked" },
-			{ id = "pickaxe_power", ok = false, reason = "CannotAfford" },
-			{ id = "pickaxe_power", ok = true, reason = "Ok" },
-			{ id = "bigger_bag", ok = false, reason = "NotUnlocked" },
-			{ id = "nonsense", ok = false, reason = "NotUnlocked" },
+			{ id = "pickaxe_power", ok = false, reason = "NotUnlocked", count = 0 },
+			{ id = "pickaxe_power", ok = false, reason = "CannotAfford", count = 0 },
+			{ id = "pickaxe_power", ok = true, reason = "Ok", count = 1 },
+			{ id = "bigger_bag", ok = false, reason = "NotUnlocked", count = 0 },
+			{ id = "nonsense", ok = false, reason = "NotUnlocked", count = 0 },
 		})
 		expect(heard.Wallet.cash).toBe(0)
 		stand(session, player, NODE.x, NODE.z)
@@ -361,7 +361,7 @@ describe("upgrades", function()
 		expect(heard.Wallet.cash).toBe(afterBelts - Prices.place("lift", 1, 0))
 
 		local request = player.client("src/client/sim/BuildClient").batch({ belt(4) })
-		net.BuyUpgrade.fire({ id = "belt_speed" })
+		net.BuyUpgrade.fire({ id = "belt_speed", max = false })
 		session:run(1.5)
 		expect(request.reason).toBe("Ok")
 		expect(build(session, player, { belt(5) })).toBe("Ok")
@@ -396,7 +396,7 @@ describe("upgrades", function()
 		local player, heard = join(session)
 		local net = player.client("build/net/Client")
 		for _ = 1, 30 do
-			net.BuyUpgrade.fire({ id = "pickaxe_power" })
+			net.BuyUpgrade.fire({ id = "pickaxe_power", max = false })
 		end
 		session:run(0.5)
 		local limited = 0

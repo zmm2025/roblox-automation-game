@@ -12,6 +12,7 @@ local Net = require(ServerScriptService.Net)
 local PlayerData = require(script.Parent.PlayerData)
 local PlotService = require(script.Parent.Parent.world.PlotService)
 local Progress = require(ReplicatedStorage.Shared.rules.Progress)
+local Recore = require(ReplicatedStorage.Shared.rules.Recore)
 local Signal = require(ReplicatedStorage.Packages.Signal)
 local SimService = require(script.Parent.Parent.sim.SimService)
 local SyncConfig = require(ReplicatedStorage.Shared.net.SyncConfig)
@@ -31,6 +32,8 @@ local ProgressService = {}
 
 -- Fires with (player, variant) when one of their drills must make a rare variant next.
 ProgressService.variantForced = (Signal.new() :: any) :: Event<Player, string>
+-- Fires with (player, tier) when their Star Beacon is lit or changes tier.
+ProgressService.beaconChanged = (Signal.new() :: any) :: Event<Player, number>
 
 local news: { [Player]: News } = {}
 
@@ -52,6 +55,12 @@ local function finishQuest(player: Player, data: PlayerData.Data, event: any)
 		if unlock.kind == "upgrade" then
 			Upgrades.grant(data.upgrades, unlock)
 			EconomyService.upgraded:Fire(player, unlock.id)
+		elseif unlock.kind == "recipe" then
+			-- Progress has it already. The plot's machines need telling too.
+			local plotIndex = PlotService.getPlot(player)
+			if plotIndex then
+				SimService.issue(plotIndex, { kind = "UnlockRecipe", recipeId = unlock.id })
+			end
 		end
 	end
 	-- Ahead of the message about the next quest.
@@ -68,6 +77,21 @@ local function countSales(player: Player, counts: Types.Counts)
 		pending.progress = true
 		if event.kind == "ForceVariant" then
 			ProgressService.variantForced:Fire(player, event.variant)
+		elseif event.kind == "GoalComplete" then
+			EconomyService.giveSparks(player, event.sparks)
+			Net.Reward.fire(player, {
+				kind = "Goal",
+				layer = event.layer,
+				quest = event.quest,
+				part = event.part,
+				parts = event.parts,
+				sparks = event.sparks,
+			})
+		elseif event.kind == "Finale" then
+			EconomyService.giveSparks(player, event.sparks)
+			Net.Reward.fire(player, { kind = "Finale", sparks = event.sparks, beacon = event.beacon })
+			ProgressService.beaconChanged:Fire(player, event.beacon)
+			PlayerData.save(player)
 		elseif event.kind == "QuestComplete" then
 			pending.unlocks = true
 			finishQuest(player, data, event)
@@ -116,16 +140,20 @@ end
 local function tellProgress(player: Player, data: PlayerData.Data)
 	local progress = data.progress
 	local layer = progress.layers[progress.deepest]
+	local active = Progress.active(progress)
 	Net.Progress.fire(player, {
 		layer = progress.deepest,
 		quest = layer.quest,
 		sold = layer.sold,
+		part = if active then active.part else 1,
+		parts = if active then active.parts else 1,
+		count = if active then active.goal.count else 0,
 		coreCharge = Progress.coreCharge(progress),
 	})
 end
 
 local function tellUnlocks(player: Player, data: PlayerData.Data)
-	local buildings, tiers, upgrades, tracks = {}, {}, {}, {}
+	local buildings, tiers, upgrades, tracks, recipes = {}, {}, {}, {}, {}
 	for id, isUnlocked in data.progress.buildings do
 		if isUnlocked then
 			table.insert(buildings, id)
@@ -140,6 +168,11 @@ local function tellUnlocks(player: Player, data: PlayerData.Data)
 	for id, level in data.progress.tracks do
 		table.insert(tracks, { id = id, level = level })
 	end
+	for id, isUnlocked in data.progress.recipes do
+		if isUnlocked then
+			table.insert(recipes, id)
+		end
+	end
 	Net.Unlocks.fire(player, {
 		buildings = buildings,
 		tiers = tiers,
@@ -148,7 +181,20 @@ local function tellUnlocks(player: Player, data: PlayerData.Data)
 		codexLuck = data.progress.codexLuck,
 		codexFound = (Codex.count(data.codex)),
 		codexTotal = Codex.TOTAL,
+		recipes = recipes,
+		recores = data.progress.recores,
+		recoreReady = Recore.isAvailable(data.progress),
+		beacon = data.progress.beacon,
 	})
+end
+
+-- Tells a player everything about their progress again, soon: after a Recore, say.
+function ProgressService.refresh(player: Player)
+	local pending = news[player]
+	if pending then
+		pending.progress = true
+		pending.unlocks = true
+	end
 end
 
 local sinceTold = 0

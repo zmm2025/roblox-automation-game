@@ -202,10 +202,15 @@ describe("Draft", function()
 					local ok, reason = draft:try(command)
 					if ok then
 						allowed += 1
+						world:apply(1, command)
+					elseif reason == "BadConfig" then
+						-- The draft is stricter about settings than the simulation, which takes any number for a
+						-- building that has none. Those never reach it.
+						continue
 					else
 						table.insert(refused, `{command.kind} {reason}`)
+						world:apply(1, command)
 					end
-					world:apply(1, command)
 				end
 			end
 			world:step()

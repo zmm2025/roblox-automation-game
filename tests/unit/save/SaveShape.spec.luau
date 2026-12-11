@@ -54,6 +54,45 @@ describe("SaveShape", function()
 		expect(data.vault).toEqual({ cash = 0, seconds = 0 })
 	end)
 
+	-- A save from before layers 4 to 6 were played: no Core Shards, Recores, Star Beacon, recipes or blueprints.
+	it("gives an old save what layers 4 to 6 need", function()
+		local saved: Table = {
+			version = 1,
+			wallet = { cash = 900, sparks = 12, carry = 0 },
+			progress = {
+				deepest = 3,
+				layers = { { quest = 8, sold = 0 }, { quest = 8, sold = 0 }, { quest = 2, sold = 5 } },
+			},
+			upgrades = { pickaxe_power = 3 },
+			factory = { { built("sorter", 1, 2, 0, 1, "ember_ore"), built("tube_in", 3, 4, 1, 1, 6) } },
+		}
+		local data = SaveShape.read(trip(saved))
+		local blank = SaveShape.blank()
+		expect(data.wallet.shards).toBe(0)
+		expect(data.wallet.lifetime).toBe(0)
+		expect(data.progress.recores).toBe(0)
+		expect(data.progress.cleared).toBe(blank.progress.cleared)
+		expect(data.progress.beacon).toBe(0)
+		expect(data.progress.recipes).toEqual(blank.progress.recipes)
+		expect(data.blueprints).toEqual({})
+		-- What was there is kept, settings and all.
+		expect(data.wallet.cash).toBe(900)
+		expect(data.progress.layers[3]).toEqual({ quest = 2, sold = 5 })
+		expect(data.factory).toEqual(saved.factory)
+	end)
+
+	it("keeps blueprints, Recores and the Star Beacon", function()
+		local data = SaveShape.blank()
+		data.wallet.shards = 15
+		data.wallet.lifetime = 16_000_000
+		data.progress.recores = 2
+		data.progress.cleared = 6
+		data.progress.beacon = 2
+		data.progress.recipes = { boost_volt_coil = true }
+		data.blueprints = { { built("sorter", 1, 2, 0, 1, "any_variant") }, { built("tube_out", 3, 4, 2, 1, 8) } }
+		expect((SaveShape.read(trip(data)))).toEqual(data)
+	end)
+
 	it("gives saves from before sound settings the usual volumes, and keeps chosen ones", function()
 		local defaults = { music = 6, effects = 8, machines = 6, muted = false }
 		expect(SaveShape.blank().settings).toEqual(defaults)

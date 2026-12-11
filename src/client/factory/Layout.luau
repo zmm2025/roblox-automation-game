@@ -187,6 +187,12 @@ function Layout.route(view: View, lane: Lane, side: number): LanePath.Route
 	elseif kind == "lift" then
 		route.kind = "lift"
 		route.drop = lane.exitFloor - floor
+	elseif kind == "tube_in" then
+		route.kind = "tube"
+		route.up = false
+	elseif kind == "tube_out" then
+		route.kind = "catch"
+		route.down = false
 	elseif side % 2 ~= dir % 2 then
 		local belt = view.at(floor, x, z)
 		route.kind = if belt and bendOf(view, belt) ~= "straight" then "bend" else "merge"

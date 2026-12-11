@@ -8,6 +8,7 @@ local RunService = game:GetService("RunService")
 local Breakthrough = require(script.Parent.Parent.juice.Breakthrough)
 local Content = require(ReplicatedStorage.Shared.content.Content)
 local Cues = require("./Cues")
+local Finale = require(script.Parent.Parent.juice.Finale)
 local Net = require(ReplicatedStorage.Net)
 local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
 local Spotlight = require(script.Parent.Parent.guide.Spotlight)
@@ -18,7 +19,17 @@ local Upgrades = require(ReplicatedStorage.Shared.rules.Upgrades)
 local Wording = require("../ui/Wording")
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
 
-type Progress = { layer: number, quest: number, sold: number, coreCharge: number }
+-- `part` is which of the quest's goals is under way, of `parts`, and `count` how many that goal needs now (less after a
+-- Recore).
+type Progress = {
+	layer: number,
+	quest: number,
+	sold: number,
+	part: number,
+	parts: number,
+	count: number,
+	coreCharge: number,
+}
 
 local PlayerState = {}
 
@@ -27,7 +38,17 @@ local FINISHED_SECONDS = 1.7
 local UNLOCK_SECONDS = 0.7
 local NOTE_SECONDS = 0.2
 -- The unlocks to show a card for. The server says when a layer opens.
-local HAS_CARD = { building = true, tier = true, upgrade = true, track = true, codexLuck = true }
+local HAS_CARD = {
+	building = true,
+	tier = true,
+	upgrade = true,
+	track = true,
+	codexLuck = true,
+	recipe = true,
+	hyperVein = true,
+	recore = true,
+	finale = false,
+}
 local FLOOR_SECONDS = 0.25
 -- How long a returning player sees their factory before the Offline Vault comes up.
 local VAULT_SECONDS = 1.2
@@ -40,25 +61,41 @@ local hasSeenShiny = false
 
 -- Quests --------------------------------------------------------------------------------------------------------------
 
-local function orderOf(state: Progress): Store.Order?
+-- A quest's unlocks that are said. A Recore is only offered while the layer after it stays shut.
+local function saidOf(layer: number, unlocks: { any }): { any }
+	local said = {}
+	for _, unlock in unlocks do
+		if unlock.kind ~= "recore" or Store.recore().count < (Content.tuning.recore.needed[layer + 1] or 0) then
+			table.insert(said, unlock)
+		end
+	end
+	return said
+end
+
+function PlayerState.orderOf(state: Progress): Store.Order?
 	local quests = Content.quests[state.layer]
 	local quest = quests and quests[state.quest]
 	if quest == nil then
 		return nil
 	end
-	local goal: any = quest.goal
+	local part = math.clamp(state.part, 1, 1 + #(quest.more or {}))
+	local goal: any = if part == 1 then quest.goal else (quest.more :: { any })[part - 1]
+	local headline = saidOf(state.layer, quest.unlocks)[1]
 	return {
 		titleKey = goal.kind,
 		itemId = goal.item or goal.tag,
 		progress = state.sold,
-		goal = goal.count,
-		rewardKey = if quest.unlocks[1] then Wording.rewardKey(quest.unlocks[1]) else nil,
+		-- The server's count is right after a Recore.
+		goal = if state.count > 0 then state.count else goal.count,
+		part = part,
+		parts = math.max(state.parts, 1),
+		rewardKey = if headline then Wording.rewardKey(headline) else nil,
 	}
 end
 
 local function showOrder()
 	if progress and os.clock() >= finishedUntil then
-		Store.setOrder(orderOf(progress))
+		Store.setOrder(PlayerState.orderOf(progress))
 	end
 end
 
@@ -73,7 +110,7 @@ end
 -- What a quest unlocks, all in one go, with what else it paid.
 local function showUnlocks(unlocks: { any }, note: string)
 	local names: { string }, icons: { string } = {}, {}
-	for _, unlock in unlocks do
+	for _, unlock: any in unlocks do
 		if HAS_CARD[unlock.kind] then
 			local name, icon = Wording.reward(Wording.rewardKey(unlock))
 			table.insert(names, name)
@@ -112,12 +149,24 @@ local function finishQuest(layer: number, number: number, sparks: number)
 	local quests = Content.quests[layer]
 	local quest = quests and quests[number]
 	local note = Text.fill(Strings.orders.sparkReward, { count = sparks })
-	task.delay(UNLOCK_SECONDS, showUnlocks, if quest then quest.unlocks else {}, note)
+	task.delay(UNLOCK_SECONDS, showUnlocks, if quest then saidOf(layer, quest.unlocks) else {}, note)
+end
+
+-- One goal of a quest that has several is done, and the next is under way.
+local function finishGoal(sparks: number)
+	Cues.play("Unlock")
+	Store.toast(Text.fill(Strings.orders.partComplete, { count = sparks }), "success", "sparkle")
 end
 
 local function hearReward(reward: any)
 	if reward.kind == "Quest" then
 		finishQuest(reward.layer, reward.quest, reward.sparks)
+	elseif reward.kind == "Goal" then
+		finishGoal(reward.sparks)
+	elseif reward.kind == "Finale" then
+		task.delay(UNLOCK_SECONDS, Finale.play, reward.sparks, reward.beacon)
+	elseif reward.kind == "Recored" then
+		Finale.recored(reward.shards, reward.recores)
 	elseif reward.kind == "Breakthrough" then
 		task.delay(UNLOCK_SECONDS, Breakthrough.play, reward.layer, reward.cash)
 	elseif reward.kind == "Variant" then
@@ -153,6 +202,16 @@ local function hearUnlocks(message: any)
 	unlocks.codexLuck = message.codexLuck
 	Store.setUnlocks(unlocks, tiers, upgrades, tracks)
 	Store.setCodex(message.codexFound, message.codexTotal)
+	local recipes = {}
+	for _, id in message.recipes do
+		recipes[id] = true
+	end
+	Store.setRecipes(recipes)
+	local wasReady = Store.recore().ready
+	Store.setRecore({ count = message.recores, ready = message.recoreReady, beacon = message.beacon })
+	if message.recoreReady and not wasReady then
+		Store.setDot("recore", true)
+	end
 end
 
 -- What to say when an upgrade costs more than they have.
@@ -166,6 +225,9 @@ end
 local function hearUpgradeResult(message: any)
 	if message.ok then
 		Cues.play("Bought")
+		if message.count > 1 then
+			Store.toast(Text.fill(Strings.shop.boughtMany, { count = message.count }), "success", "upgrade")
+		end
 		return
 	end
 	Cues.play("Refused")
@@ -215,7 +277,7 @@ function PlayerState.start()
 		Store.setLoaded()
 		Store.setCash(message.cash)
 		Store.setCashPerSecond(message.cashPerSecond)
-		Store.setCurrencies(message.sparks, message.shards)
+		Store.setCurrencies(message.sparks, message.shards, message.lifetime)
 	end)
 	Net.Backpack.on(function(message)
 		Store.setBackpack(message.count, message.capacity)

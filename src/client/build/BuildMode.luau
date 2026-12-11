@@ -16,12 +16,15 @@ local Grid = require(ReplicatedStorage.Shared.sim.Grid)
 local Input = require("../input/Input")
 local Intent = require(script.Parent.Intent)
 local Kinds = require(script.Parent.Parent.factory.Kinds)
+local Links = require(script.Parent.Links)
 local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
 local Orders = require(script.Parent.Orders)
 local Popups = require(script.Parent.Popups)
 local Prices = require(ReplicatedStorage.Shared.rules.Prices)
 local Quote = require(script.Parent.Quote)
 local Reasons = require(script.Parent.Reasons)
+local Rebuild = require(script.Parent.Rebuild)
+local Settings = require(ReplicatedStorage.Shared.rules.Settings)
 local Spot = require(script.Parent.Spot)
 local Store = require("../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
@@ -298,14 +301,19 @@ local function pick(id: number?)
 	local building = if preview and id then preview:building(id) else nil
 	if preview == nil or building == nil then
 		Store.buildTarget(nil)
+		Links.hide()
 		return
 	end
+	local linked = Links.show(preview, building)
 	local target = {
 		id = building.id,
 		typeId = building.typeId,
 		tier = building.tier,
 		upgrade = Quote.upgrade(building),
 		refund = Quote.refund(building, preview:owned()),
+		config = building.config,
+		floor = building.floor,
+		linked = linked,
 	}
 	local before = Store.buildTarget()
 	if
@@ -314,9 +322,31 @@ local function pick(id: number?)
 		or before.tier ~= target.tier
 		or before.upgrade ~= target.upgrade
 		or before.refund ~= target.refund
+		or before.config ~= target.config
+		or before.linked ~= target.linked
 	then
 		Store.buildTarget(table.freeze(target))
 	end
+end
+
+-- Builds the floor the player stands on again from its blueprint, as far as there's cash for.
+BuildMode.rebuild = Rebuild.request
+
+-- Sets what the picked Sorter sends straight ahead, or the picked tube's colour.
+function BuildMode.configure(config: number)
+	local target = Store.buildTarget()
+	if
+		target == nil
+		or target.id <= 0
+		or target.config == config
+		or not Settings.isConfigurable(target.typeId)
+		or not Settings.isValid(target.typeId, config)
+	then
+		return
+	end
+	Cues.play("SorterClick")
+	Orders.send({ { kind = "Configure", id = target.id, config = config } })
+	pick(target.id)
 end
 
 local function pickUp(id: number)
@@ -838,6 +868,7 @@ local function frame(dt: number)
 		refreshAt = 0
 		if not isActive then
 			tidy()
+			Links.hide()
 		end
 	end
 	if not isActive then
@@ -846,6 +877,9 @@ local function frame(dt: number)
 
 	checkAway(now)
 	noticePart()
+	if Store.buildTarget() == nil then
+		Links.hide()
+	end
 	if carried and Store.buildCarry() == nil then
 		carried = nil
 	end
@@ -865,6 +899,7 @@ end
 
 function BuildMode.start()
 	Ghosts.start()
+	Rebuild.start()
 	Vide.mount(function()
 		return BuildTip(function()
 			return tipAt

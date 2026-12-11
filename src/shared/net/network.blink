@@ -128,11 +128,12 @@ event BuildRequest {
 
 -- Player ----------------------------------------------------------------------------------------------------------------
 
+-- `lifetime` is all the cash ever earned, which a Recore pays Core Shards for.
 event Wallet {
 	From: Server,
 	Type: Reliable,
 	Call: SingleAsync,
-	Data: struct { cash: f64, cashPerSecond: f64, sparks: f64, shards: f64 }
+	Data: struct { cash: f64, cashPerSecond: f64, sparks: f64, shards: f64, lifetime: f64 }
 }
 
 event Backpack {
@@ -148,12 +149,13 @@ struct UpgradeLevel { id: string(..32), level: u8 }
 
 struct ItemCount { item: string(..32), count: u16 }
 
--- How far the player has got. `quest` is past the layer's last one when they are all done.
+-- How far the player has got. `quest` is past the layer's last one when they are all done. `part` is the goal being
+-- worked on, of `parts`, and `count` is how many it asks for, which is less on a layer that was cleared before a Recore.
 event Progress {
 	From: Server,
 	Type: Reliable,
 	Call: SingleAsync,
-	Data: struct { layer: u8, quest: u8, sold: u32, coreCharge: f32 }
+	Data: struct { layer: u8, quest: u8, sold: u32, part: u8, parts: u8, count: u32, coreCharge: f32 }
 }
 
 -- What the player has unlocked, bought and found.
@@ -169,13 +171,26 @@ event Unlocks {
 		tracks: UpgradeLevel[..64],
 		codexLuck: boolean,
 		codexFound: u16,
-		codexTotal: u16
+		codexTotal: u16,
+		-- The boosted recipes unlocked.
+		recipes: string(..32)[..16],
+		-- Recores done so far, and whether one can be done now.
+		recores: u16,
+		recoreReady: boolean,
+		-- The Star Beacon's tier: 0 before the finale.
+		beacon: u8
 	}
 }
 
 -- Something to celebrate.
 enum RewardKind = "kind" {
 	Quest { layer: u8, quest: u8, sparks: u32 },
+	-- A goal of a quest that has more to come.
+	Goal { layer: u8, quest: u8, part: u8, parts: u8, sparks: u32 },
+	-- The last quest of all. `sparks` is 0 after the first time.
+	Finale { sparks: u32, beacon: u8 },
+	-- A Recore is done, and paid this many Core Shards.
+	Recored { shards: f64, recores: u16 },
 	Breakthrough { layer: u8, cash: f64 },
 	-- A rare variant is on its way from one of the player's drills.
 	Variant { variant: string(..32) },
@@ -199,19 +214,20 @@ event ClaimReward {
 	Data: struct { item: string(..32), variant: string(..32) }
 }
 
+-- Buys the next level of an upgrade, or with `max`, as many as can be paid for.
 event BuyUpgrade {
 	From: Client,
 	Type: Reliable,
 	Call: SingleAsync,
-	Data: struct { id: string(..32) }
+	Data: struct { id: string(..32), max: boolean }
 }
 
--- The answer to BuyUpgrade. `reason` is one of EconomyService.Reason.
+-- The answer to BuyUpgrade. `reason` is one of EconomyService.Reason, and why it stopped when `count` were bought.
 event UpgradeResult {
 	From: Server,
 	Type: Reliable,
 	Call: SingleAsync,
-	Data: struct { id: string(..32), ok: boolean, reason: string(..32) }
+	Data: struct { id: string(..32), ok: boolean, reason: string(..32), count: u16 }
 }
 
 -- What the Offline Vault holds when the player arrives, and how long it took. `permille` and `capHours` are its level's.
@@ -266,6 +282,39 @@ event BagSold {
 	Type: Reliable,
 	Call: SingleAsync,
 	Data: struct { cash: f64, items: ItemCount[..64], floor: u8, x: u8, z: u8 }
+}
+
+-- Recore ----------------------------------------------------------------------------------------------------------------
+
+-- Asks for a Recore.
+event Recore {
+	From: Client,
+	Type: Reliable,
+	Call: SingleAsync
+}
+
+-- The floors saved before the last Recore, from Wire.packLayout. To their owner, when they arrive and after a Recore.
+event Blueprints {
+	From: Server,
+	Type: Reliable,
+	Call: SingleAsync,
+	Data: struct { layout: buffer(..1048576) }
+}
+
+-- Builds as much of a floor's blueprint as the player can pay for.
+event RebuildFloor {
+	From: Client,
+	Type: Reliable,
+	Call: SingleAsync,
+	Data: struct { floor: u8 }
+}
+
+-- The answer to RebuildFloor: how many changes it made, and what they cost. `reason` is why it did nothing.
+event RebuildResult {
+	From: Server,
+	Type: Reliable,
+	Call: SingleAsync,
+	Data: struct { floor: u8, ok: boolean, reason: string(..32), changes: u16, cash: f64 }
 }
 
 -- Settings --------------------------------------------------------------------------------------------------------------

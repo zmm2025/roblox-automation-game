@@ -12,6 +12,7 @@ local GridRay = require(script.Parent.GridRay)
 local Kinds = require(script.Parent.Kinds)
 local Layout = require(script.Parent.Layout)
 local Pops = require(script.Parent.Pops)
+local Settings = require(ReplicatedStorage.Shared.rules.Settings)
 local Sim = require(ReplicatedStorage.Shared.sim.Sim)
 local Types = require(ReplicatedStorage.Shared.sim.Types)
 local Visuals = require(ReplicatedStorage.Shared.content.Visuals)
@@ -173,7 +174,8 @@ local function draw(self: PlotView, info: Types.BuildingInfo, change: Change)
 	local key = keyOf(info)
 	local look = Layout.look(self.layout, info)
 	local isLift = Kinds.of[info.typeId] == "lift"
-	local signature = `{info.typeId} {info.rot} {info.tier} {look.key} {if isLift then info.config % 2 else 0}`
+	local setting = if isLift then info.config % 2 elseif Settings.isConfigurable(info.typeId) then info.config else 0
+	local signature = `{info.typeId} {info.rot} {info.tier} {look.key} {setting}`
 	local before = self.buildings[key]
 	if before and before.signature == signature then
 		before.id = info.id
@@ -189,6 +191,7 @@ local function draw(self: PlotView, info: Types.BuildingInfo, change: Change)
 		look = look,
 		origin = BuildingModel.origin(self.plotIndex, info.typeId, info.floor, info.x, info.z, info.rot),
 		drop = if isLift then Layout.liftFloor(info) - info.floor else nil,
+		config = info.config,
 	})
 	local building: Building = {
 		key = key,
@@ -340,6 +343,7 @@ function PlotView.foresee(self: PlotView, info: Types.BuildingInfo, look: Layout
 		look = look,
 		origin = BuildingModel.origin(self.plotIndex, info.typeId, info.floor, info.x, info.z, info.rot),
 		drop = if Kinds.of[info.typeId] == "lift" then Layout.liftFloor(info) - info.floor else nil,
+		config = info.config,
 	})
 	drawn.model.Parent = floor
 	self.early[key] = { drawn = drawn, typeId = info.typeId }

@@ -304,3 +304,6 @@ Buildings, items, and nodes with no models of their own yet. `Visuals.luau` mark
 - **Buildings:** Sorter, Generator, Tube Launcher, and Tube Catcher.
 - **Items:** all eleven from layers 4 to 6. They borrow the models of earlier items, in other colours.
 - **Nodes:** Emberstone borrows the Sunstone node, and the mixed veins and Stardust borrow the Prism Ore node.
+- **Colours:** the node tints for Emberstone, Voltite and Stardust, and the eight tube colours, are placeholders in `Visuals.luau`.
+- **Building marks:** the Generator's fuel stripes and flame, the Sorter's filter pip, and the tube's colour ring are plain parts drawn over the borrowed models.
+- **Star Beacon:** built from plain parts (base, ring, column, star, halo and beam) by `BeaconService`.

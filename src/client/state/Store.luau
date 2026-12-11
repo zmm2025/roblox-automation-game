@@ -15,7 +15,10 @@ export type Order = {
 	itemId: string,
 	progress: number,
 	goal: number,
-	-- What it unlocks: a building id, a building and tier ("drill_mk2"), or a layer ("layer_2").
+	-- Which of the quest's goals this is, and how many it has.
+	part: number,
+	parts: number,
+	-- What it unlocks: a building id, a building and tier ("drill_mk2"), or a layer ("layer_2"). See Wording.rewardKey.
 	rewardKey: string?,
 	-- Finished, and waiting for the player to set off the breakthrough.
 	ready: boolean?,
@@ -23,8 +26,30 @@ export type Order = {
 
 export type Tool = "place" | "remove" | "move" | "upgrade"
 
--- A building that the player has picked. `upgrade` is what its next Mk costs, or nil at its last.
-export type BuildTarget = { id: number, typeId: string, tier: number, upgrade: number?, refund: number }
+-- A building that the player has picked. `upgrade` is what its next Mk costs, or nil at its last. `config` is a Sorter's
+-- filter or a tube's channel.
+export type BuildTarget = {
+	id: number,
+	typeId: string,
+	tier: number,
+	upgrade: number?,
+	refund: number,
+	config: number,
+	floor: number,
+	-- For a tube: how many others on the plot share its colour.
+	linked: number,
+}
+
+-- Where the player stands on the Recore: how many there have been, whether one can be done now, and the Star Beacon's
+-- tier (0 before the finale).
+export type RecoreState = { count: number, ready: boolean, beacon: number }
+
+-- What it would take to build a floor again from its blueprint: the price of what can be paid for now, how many changes
+-- that is, and what would be left after it.
+export type Rebuild = { floor: number, price: number, changes: number, left: number }
+
+-- What generators add to the factory's speed, and the most they can, in permille.
+export type Power = { boost: number, max: number }
 
 -- What to say about whatever is being lined up: what it costs (less than 0 pays back), and what is wrong with it.
 export type BuildTip = { price: number?, text: string?, ok: boolean }
@@ -88,6 +113,8 @@ local Store = {
 	cashPerSecond = source(0),
 	sparks = source(0),
 	shards = source(0),
+	-- All the cash ever earned, which a Recore pays Core Shards for.
+	lifetime = source(0),
 
 	currentFloor = source(1),
 	deepestFloor = source(1),
@@ -121,6 +148,15 @@ local Store = {
 	upgrades = source({} :: { [string]: number }),
 	-- The highest level on sale of each upgrade that a quest has put on sale.
 	tracks = source({} :: { [string]: number }),
+	-- The boosted recipes unlocked.
+	recipes = source({} :: { [string]: boolean }),
+	recore = source({ count = 0, ready = false, beacon = 0 } :: RecoreState),
+	-- The floor the player stands on's blueprint, while there's something to rebuild.
+	rebuild = source(nil :: Rebuild?),
+	-- The player's plot's power, once generators are unlocked.
+	power = source(nil :: Power?),
+	-- Goes up by one each time the power reaches its most.
+	surges = source(0),
 	-- Left rail buttons with something new behind them.
 	dots = source({} :: { [string]: boolean }),
 	codex = source({ found = 0, total = 0 }),
@@ -157,9 +193,57 @@ function Store.setCashPerSecond(amount: number)
 	Store.cashPerSecond(amount)
 end
 
-function Store.setCurrencies(sparks: number, shards: number)
+function Store.setCurrencies(sparks: number, shards: number, lifetime: number?)
 	Store.sparks(sparks)
 	Store.shards(shards)
+	if lifetime then
+		Store.lifetime(lifetime)
+	end
+end
+
+function Store.setRecore(state: RecoreState)
+	local before = Store.recore()
+	if before.count ~= state.count or before.ready ~= state.ready or before.beacon ~= state.beacon then
+		Store.recore(table.freeze(table.clone(state)))
+	end
+end
+
+function Store.setRecipes(recipes: { [string]: boolean })
+	Store.recipes(table.freeze(recipes))
+end
+
+function Store.setRebuild(rebuild: Rebuild?)
+	local before = Store.rebuild()
+	if
+		(before == nil) ~= (rebuild == nil)
+		or (
+			before
+			and rebuild
+			and (
+				before.floor ~= rebuild.floor
+				or before.price ~= rebuild.price
+				or before.changes ~= rebuild.changes
+				or before.left ~= rebuild.left
+			)
+		)
+	then
+		Store.rebuild(if rebuild then table.freeze(table.clone(rebuild)) else nil)
+	end
+end
+
+function Store.setPower(power: Power?)
+	local before = Store.power()
+	if
+		(before == nil) ~= (power == nil)
+		or (before and power and (before.boost ~= power.boost or before.max ~= power.max))
+	then
+		Store.power(if power then table.freeze(table.clone(power)) else nil)
+	end
+end
+
+-- The power has just reached its most.
+function Store.surge()
+	Store.surges(Store.surges() + 1)
 end
 
 -- `current` is the floor the player is standing on; `deepest` the last one they have unlocked.
