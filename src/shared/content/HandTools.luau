@@ -1,0 +1,29 @@
+--!strict
+
+-- Upgrades.luau has the ore per hit and the slots in the backpack.
+local HandTools = {
+	pickaxe = {
+		cooldownSeconds = 0.4,
+	},
+	backpack = {
+		-- How close to the Core's intake or a Cash Portal sells what is inside.
+		sellRangeStuds = 12,
+	},
+	hyperVein = {
+		minIntervalSeconds = 240,
+		maxIntervalSeconds = 360,
+		durationSeconds = 60,
+		orePerHit = 5,
+		hitsToOvercharge = 5,
+		-- For every drill on the same floor.
+		overchargePermille = 3_000,
+		overchargeSeconds = 40,
+	},
+	geode = {
+		-- Every this many hits on a geode node put one of this recipe's gems in the backpack.
+		hitsToCrack = 3,
+		recipe = "crack_geode",
+	},
+}
+
+return HandTools

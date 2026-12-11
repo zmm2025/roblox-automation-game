@@ -1,0 +1,197 @@
+--!strict
+-- Types shared by the simulation, the content tables and their callers.
+
+-- Content ---------------------------------------------------------------------------------------------------------
+
+export type ItemDef = {
+	id: string,
+	layer: number,
+	kind: "ore" | "part" | "product" | "geode" | "gem",
+	-- Cash for one plain item.
+	value: number,
+	rarity: string?,
+	tags: { string }?,
+}
+
+export type VariantDef = {
+	id: string,
+	multiplier: number,
+	-- Mean time between two of these on one plot, before luck. The plain variant has none.
+	meanSeconds: number?,
+}
+
+export type BuildingKind =
+	"belt"
+	| "splitter"
+	| "sorter"
+	| "bridge"
+	| "lift"
+	| "drill"
+	| "seller"
+	| "machine"
+	| "generator"
+
+export type TierDef = {
+	-- Belts and other lanes: units per tick. Machines: multiplies the work done per tick.
+	speed: number?,
+	-- Drills: ticks per item.
+	period: number?,
+}
+
+export type BuildingDef = {
+	id: string,
+	kind: BuildingKind,
+	-- Footprint at rot 0, where the front faces north. Drills and machines send items out along their whole front edge.
+	width: number,
+	depth: number,
+	tiers: { TierDef },
+	-- Power used, and power made while burning.
+	powerDraw: number?,
+	power: number?,
+	-- Generators: item id to burn time in ticks.
+	fuels: { [string]: number }?,
+
+	-- Not used by the simulation.
+	-- The building whose tier unlocks also cover this one.
+	tiersWith: string?,
+	-- One price, or a price per layer that grows with each one owned on that layer.
+	cost: number?,
+	costByLayer: { number }?,
+	-- A placeholder for a later layer.
+	outline: boolean?,
+}
+
+export type RecipeDef = {
+	id: string,
+	machine: string,
+	inputs: { { item: string, count: number } },
+	-- Either fixed outputs, or a table that one output is picked from.
+	outputs: { { item: string, count: number } }?,
+	weighted: { { item: string, weight: number } }?,
+	ticks: number,
+}
+
+-- A cell rectangle.
+export type Rect = { x: number, z: number, width: number, depth: number }
+
+export type NodeDef = {
+	x: number,
+	z: number,
+	item: string,
+	-- Drills here take half as long.
+	rich: boolean?,
+}
+
+export type FloorDef = {
+	nodes: { NodeDef },
+	blocked: { Rect },
+}
+
+export type Content = {
+	items: { ItemDef },
+	-- The plain variant first, then by rising multiplier.
+	variants: { VariantDef },
+	buildings: { BuildingDef },
+	recipes: { RecipeDef },
+	floors: { FloorDef },
+	-- The cells the Core covers on every floor.
+	core: Rect,
+	-- Width and depth of every ore node.
+	nodeSize: number,
+	-- The most that power can add to a plot's speed.
+	powerBoostMaxPermille: number,
+}
+
+-- Commands --------------------------------------------------------------------------------------------------------
+
+-- One building as saved. `filter` is a sorter's item id, or "any_variant". It overrides `config`.
+export type LayoutBuilding = {
+	typeId: string,
+	floor: number,
+	x: number,
+	z: number,
+	rot: number,
+	tier: number?,
+	config: number?,
+	filter: string?,
+}
+
+export type Command =
+	{
+		kind: "Place",
+		typeId: string,
+		floor: number,
+		x: number,
+		z: number,
+		rot: number,
+		tier: number?,
+		config: number?,
+		filter: string?,
+	}
+	| { kind: "Remove", id: number }
+	| { kind: "Move", id: number, floor: number, x: number, z: number, rot: number }
+	| { kind: "SetTier", id: number, tier: number }
+	| { kind: "Configure", id: number, config: number?, filter: string? }
+	| { kind: "UnlockFloor", floor: number }
+	| { kind: "SetSpeed", permille: number }
+	| { kind: "Boost", buildingIds: { number }, permille: number, untilTick: number }
+	| { kind: "SetNextVariant", drillId: number, variant: string }
+	| { kind: "ClearItems" }
+	| { kind: "LoadLayout", buildings: { LayoutBuilding } }
+
+-- Results ---------------------------------------------------------------------------------------------------------
+
+export type Event =
+	{ kind: "Sold", seller: number, item: string, variant: string, value: number }
+	| { kind: "Placed", id: number }
+	| { kind: "Changed", id: number }
+	| { kind: "Removed", id: number }
+	| { kind: "Rejected", command: Command, reason: string }
+
+export type Counts = { [string]: { [string]: number } }
+
+-- Everything counted since the last drain. Counts are by item id, then variant id.
+export type Stats = {
+	soldCount: Counts,
+	soldValue: number,
+	produced: Counts,
+	events: { Event },
+}
+
+export type Rate = {
+	cashPerTick: number,
+	soldPerTick: { [string]: number },
+}
+
+export type Status = "None" | "Working" | "IdleNoInput" | "BlockedOutput" | "WrongItem"
+
+-- A placed building. Read only.
+export type BuildingInfo = {
+	id: number,
+	typeId: string,
+	floor: number,
+	x: number,
+	z: number,
+	rot: number,
+	tier: number,
+	config: number,
+}
+
+-- A track that items move along. Read only. The same track is always the same table, and its fields never change, so
+-- it can be used as a key to cache its path.
+export type LaneRef = {
+	buildingId: number,
+	typeId: string,
+	-- 1, or 2 for the crossing lane of a bridge.
+	slot: number,
+	floor: number,
+	x: number,
+	z: number,
+	-- The way items leave.
+	dir: number,
+	-- The floor items leave on. Only differs from `floor` for a lift.
+	exitFloor: number,
+	length: number,
+}
+
+return nil

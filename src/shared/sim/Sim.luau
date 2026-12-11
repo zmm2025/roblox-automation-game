@@ -1,0 +1,287 @@
+--!strict
+-- The factory simulation. See README.md beside this file.
+
+local Catalog = require("./Catalog")
+local Commands = require("./Commands")
+local Links = require("./Links")
+local Model = require("./Model")
+local Placement = require("./Placement")
+local State = require("./State")
+local Step = require("./Step")
+local Types = require("./Types")
+
+type Plot = Model.Plot
+type PlotId = number | string
+
+local VARIANT, SIDE = Catalog.VARIANT, Catalog.SIDE
+local DEFAULT_RATE_TICKS = 6000
+
+local World = {}
+World.__index = World
+
+export type World = typeof(setmetatable(
+	{} :: {
+		catalog: Catalog.Catalog,
+		plots: { [PlotId]: Plot },
+	},
+	World
+))
+
+local Sim = {}
+
+function Sim.new(content: Types.Content): World
+	return setmetatable({
+		catalog = Catalog.of(content),
+		plots = {} :: { [PlotId]: Plot },
+	}, World)
+end
+
+local function plotOf(world: World, plotId: PlotId): Plot
+	local plot = world.plots[plotId]
+	if plot == nil then
+		error(`there is no plot {plotId}`, 3)
+	end
+	return plot
+end
+
+local function stepPlot(plot: Plot)
+	if #plot.queue > 0 then
+		Commands.run(plot)
+	end
+	if plot.dirty then
+		Links.rebuild(plot)
+	end
+	Step.run(plot)
+end
+
+-- Plots -----------------------------------------------------------------------------------------------------------
+
+function World.addPlot(self: World, plotId: PlotId, seed: number)
+	assert(self.plots[plotId] == nil, "that plot already exists")
+	self.plots[plotId] = Model.newPlot(self.catalog, seed // 1 % 2 ^ 32)
+end
+
+function World.removePlot(self: World, plotId: PlotId)
+	self.plots[plotId] = nil
+end
+
+function World.apply(self: World, plotId: PlotId, command: Types.Command)
+	table.insert(plotOf(self, plotId).queue, command)
+end
+
+function World.step(self: World)
+	for _, plot in self.plots do
+		stepPlot(plot)
+	end
+end
+
+function World.stepPlot(self: World, plotId: PlotId)
+	stepPlot(plotOf(self, plotId))
+end
+
+function World.tick(self: World, plotId: PlotId): number
+	return plotOf(self, plotId).tick
+end
+
+function World.floors(self: World, plotId: PlotId): number
+	return plotOf(self, plotId).floors
+end
+
+-- Saving ----------------------------------------------------------------------------------------------------------
+
+function World.hash(self: World, plotId: PlotId): number
+	return State.hash(plotOf(self, plotId))
+end
+
+function World.snapshot(self: World, plotId: PlotId): buffer
+	return State.save(plotOf(self, plotId))
+end
+
+function World.restore(self: World, plotId: PlotId, snapshot: buffer)
+	self.plots[plotId] = State.load(self.catalog, snapshot)
+end
+
+function World.layout(self: World, plotId: PlotId): { Types.LayoutBuilding }
+	local plot = plotOf(self, plotId)
+	if plot.dirty then
+		Links.rebuild(plot)
+	end
+	local items = self.catalog.content.items
+	local layout: { Types.LayoutBuilding } = {}
+	for _, building in plot.list do
+		local config = building.config
+		local entry: Types.LayoutBuilding = {
+			typeId = building.typeId,
+			floor = building.floor,
+			x = building.x,
+			z = building.z,
+			rot = building.rot,
+			tier = building.tier,
+			config = config,
+		}
+		if building.def.kind == "sorter" then
+			if config == Catalog.ANY_VARIANT then
+				entry.filter = Catalog.ANY_VARIANT_FILTER
+			elseif items[config] then
+				entry.filter = items[config].id
+			end
+		end
+		table.insert(layout, entry)
+	end
+	return layout
+end
+
+-- Counters --------------------------------------------------------------------------------------------------------
+
+local function byId(catalog: Catalog.Catalog, counts: { [number]: number }): Types.Counts
+	local content = catalog.content
+	local result: Types.Counts = {}
+	for kind, count in counts do
+		local item = content.items[kind % VARIANT].id
+		local variants = result[item]
+		if variants == nil then
+			variants = {}
+			result[item] = variants
+		end
+		variants[content.variants[kind // VARIANT].id] = count
+	end
+	return result
+end
+
+function World.drainStats(self: World, plotId: PlotId): Types.Stats
+	local plot = plotOf(self, plotId)
+	local stats: Types.Stats = {
+		soldCount = byId(self.catalog, plot.sold),
+		soldValue = plot.soldValue,
+		produced = byId(self.catalog, plot.produced),
+		events = plot.events,
+	}
+	table.clear(plot.sold)
+	table.clear(plot.produced)
+	plot.soldValue = 0
+	plot.events = {}
+	return stats
+end
+
+-- Views -----------------------------------------------------------------------------------------------------------
+
+function World.itemId(self: World, item: number): string
+	return self.catalog.content.items[item].id
+end
+
+function World.variantId(self: World, variant: number): string
+	return self.catalog.content.variants[variant].id
+end
+
+function World.placement(self: World, plotId: PlotId): Placement.View
+	return plotOf(self, plotId) :: any
+end
+
+function World.building(self: World, plotId: PlotId, id: number): Types.BuildingInfo?
+	return plotOf(self, plotId).byId[id]
+end
+
+function World.buildingAt(self: World, plotId: PlotId, floor: number, x: number, z: number): Types.BuildingInfo?
+	return Placement.at(plotOf(self, plotId) :: any, floor, x, z)
+end
+
+function World.forEachBuilding(self: World, plotId: PlotId, visit: (building: Types.BuildingInfo) -> ())
+	for id, building in plotOf(self, plotId).byId do
+		if id > 0 then
+			visit(building)
+		end
+	end
+end
+
+function World.view(self: World, plotId: PlotId, id: number): (Types.Status, number, number, number)
+	local plot = plotOf(self, plotId)
+	local building = plot.byId[id]
+	local station = building and building.station
+	if station == nil or station.op == Model.SELLER then
+		return "None", 0, 0, 0
+	end
+	local status: Types.Status = "IdleNoInput"
+	local progress = 0
+	local recipe = station.recipe
+	if station.op == Model.DRILL then
+		status = if station.outN > 0 then "BlockedOutput" else "Working"
+		progress = station.work * 1000 // station.goal
+	elseif station.burnLeft > 0 then
+		status = "Working"
+		progress = station.burnLeft * 1000 // station.burnTotal
+	elseif recipe then
+		status = "Working"
+		progress = station.work * 1000 // recipe.goal
+	elseif station.outN > 0 then
+		status = "BlockedOutput"
+	elseif station.wrong then
+		status = "WrongItem"
+	end
+	return status, progress, station.inN, station.outN
+end
+
+function World.inputCount(self: World, plotId: PlotId, id: number, itemId: string): number
+	local building = plotOf(self, plotId).byId[id]
+	local station = building and building.station
+	return if station then station.inCount[self.catalog.itemIndex[itemId]] or 0 else 0
+end
+
+type ItemVisit = (lane: Types.LaneRef, pos: number, item: number, variant: number, uid: number, side: number) -> ()
+
+local function visitLanes(lanes: { Model.Lane }, visit: ItemVisit)
+	for _, lane in lanes do
+		for k = 1, lane.n do
+			local dat = lane.dat[k]
+			local kind = dat % SIDE
+			visit(lane :: any, lane.pos[k], kind % VARIANT, kind // VARIANT, lane.uid[k], dat // SIDE)
+		end
+	end
+end
+
+function World.forEachItem(self: World, plotId: PlotId, floor: number?, visit: ItemVisit)
+	local lanesByFloor = plotOf(self, plotId).lanesByFloor
+	if floor then
+		visitLanes(lanesByFloor[floor] or {}, visit)
+		return
+	end
+	for _, lanes in lanesByFloor do
+		visitLanes(lanes, visit)
+	end
+end
+
+-- Rates -----------------------------------------------------------------------------------------------------------
+
+function Sim.measureRate(
+	content: Types.Content,
+	layout: { Types.LayoutBuilding },
+	floors: number,
+	ticks: number?
+): Types.Rate
+	local total = ticks or DEFAULT_RATE_TICKS
+	local warmUp = total // 2
+	local world = Sim.new(content)
+	world:addPlot(1, 0)
+	if floors > 1 then
+		world:apply(1, { kind = "UnlockFloor", floor = floors })
+	end
+	world:apply(1, { kind = "LoadLayout", buildings = layout })
+	for tick = 1, total do
+		world:stepPlot(1)
+		if tick == warmUp then
+			world:drainStats(1)
+		end
+	end
+	local stats = world:drainStats(1)
+	local measured = total - warmUp
+	local rate: Types.Rate = { cashPerTick = stats.soldValue / measured, soldPerTick = {} }
+	for item, variants in stats.soldCount do
+		local count = 0
+		for _, n in variants do
+			count += n
+		end
+		rate.soldPerTick[item] = count / measured
+	end
+	return rate
+end
+
+return Sim

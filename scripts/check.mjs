@@ -30,8 +30,8 @@ function luneTypes() {
 
 const steps = {
 	packages: installPackages,
-	format: () => run("stylua", ["--check", "src", "tests"]),
-	lint: () => run("selene", ["src", "tests"]),
+	format: () => run("stylua", ["--check", "src", "tests", "tools/sim"]),
+	lint: () => run("selene", ["src", "tests", "tools/sim"]),
 	types: async () => {
 		installPackages();
 		luneTypes();
@@ -44,6 +44,7 @@ const steps = {
 			`--definitions:@roblox=${definitions}`,
 			"src",
 			"tests",
+			"tools/sim",
 		]);
 	},
 	unit: () => run("lune", ["run", "tests/run"]),

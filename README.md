@@ -25,4 +25,6 @@ Needs [Rokit](https://github.com/rojo-rbx/rokit) and Node 20 or newer. Run `roki
 | `node scripts/check.mjs` | Runs everything CI runs. |
 | `node scripts/assets.mjs all` | Uploads and imports 3D models. See [its reference](assets/README.md). |
 | `node scripts/pr-evidence.mjs <pr> <files...>` | Adds screenshots or clips to a pull request. |
+| `node scripts/sim.mjs bench` | Times the factory simulation. |
+| `node scripts/sim.mjs render <scenario> <out.png>` | Draws a [test factory](tools/sim/scenarios.luau) as a PNG, GIF or SVG. |
 | `node tools/studio/cli.mjs <command>` | Controls Studio. See [its reference](tools/studio/README.md). |
