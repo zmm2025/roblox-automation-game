@@ -8,22 +8,22 @@
 		"Lighting": {
 			"$attributes": { "RBX_LightingTechnologyUnifiedMigration": true },
 			"$properties": {
-				"Ambient": [0.275, 0.275, 0.31],
-				"Brightness": 3,
-				"ClockTime": 14.5,
+				"Ambient": [0.471, 0.392, 0.647],
+				"Brightness": 2,
+				"ClockTime": 13,
 				"ColorShift_Bottom": [0, 0, 0],
 				"ColorShift_Top": [0, 0, 0],
-				"EnvironmentDiffuseScale": 1,
-				"EnvironmentSpecularScale": 1,
+				"EnvironmentDiffuseScale": 0.4,
+				"EnvironmentSpecularScale": 0.3,
 				"ExposureCompensation": 0,
 				"FogColor": [0.75, 0.75, 0.75],
 				"FogEnd": 100000,
 				"FogStart": 0,
 				"GeographicLatitude": 0,
 				"GlobalShadows": true,
-				"LightingStyle": "Realistic",
-				"OutdoorAmbient": [0.275, 0.275, 0.31],
-				"PrioritizeLightingQuality": true,
+				"LightingStyle": "Soft",
+				"OutdoorAmbient": [0.549, 0.49, 0.725],
+				"PrioritizeLightingQuality": false,
 				"ShadowSoftness": 0.2,
 				"Technology": "Unified"
 			}
@@ -97,33 +97,6 @@
 				"StreamingEnabled": false,
 				"TouchesUseCollisionGroups": false,
 				"UseNewLuauTypeSolver": "Enabled"
-			},
-			"Baseplate": {
-				"$className": "Part",
-				"$properties": {
-					"Anchored": true,
-					"BottomSurface": "Smooth",
-					"CFrame": [0, -8, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1],
-					"Color": [0.357, 0.365, 0.412],
-					"Locked": true,
-					"Material": "Slate",
-					"Size": [1024, 16, 1024],
-					"TopSurface": "Smooth"
-				}
-			},
-			"SpawnLocation": {
-				"$className": "SpawnLocation",
-				"$properties": {
-					"Anchored": true,
-					"BottomSurface": "Smooth",
-					"Color": [0.14, 0.71, 0.93],
-					"Duration": 0,
-					"Material": "SmoothPlastic",
-					"Neutral": true,
-					"CFrame": [0, 0.5, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1],
-					"Size": [12, 1, 12],
-					"TopSurface": "Smooth"
-				}
 			}
 		}
 	}
