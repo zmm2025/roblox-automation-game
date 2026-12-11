@@ -45,7 +45,7 @@ Input rules:
 - **Remove Mode:** hovered building gets a red outline; drag to paint-remove. A refund popup flies to the cash counter.
 - **Move:** pick a building up with its tier and settings (items inside are lost) and place it like a new one.
 - **Upgrade in place:** upgrade directly on the placed building, including dragging across belts to upgrade a run.
-- **Status icons:** float over machines only when something is wrong: **Needs input** (formerly no input), **Output jammed** (formerly output blocked), or **Wrong item**. Belts tint slightly by fullness.
+- **Status icons:** float over machines only when something is wrong: **Needs input** (formerly no input) or **Output jammed** (formerly output blocked). As a gentle, non-error hint, when a machine has passed items through in the last few seconds, a small "passing through" marker shows on its tray so players can see that adding another machine down the line would process more. Belts tint slightly by fullness.
 - **Selection panel (tap a building):** shows building name, what it is doing, rate in items/min, recipe pictures, and buttons for Upgrade, Move, Copy, and Remove.
 - **Recipes (formerly Recipe book):** picture cards showing inputs, machine, output, and value. Tap an ingredient to see how to make it. Unknown recipes appear as silhouettes.
 - **Undo:** reverts the last placement, removal, move, or upgrade batch (at least 20 steps).
@@ -72,6 +72,7 @@ Input rules:
 - **Build mode transition:** the hotbar and build buttons appear only in build mode; the left rail and Core Quest card slide away while building.
 - **Screen-size limits:** phones show at most four rail buttons. Toasts stack to two and merge repeats.
 - **Safe layout:** interactive UI stays inside `CoreUISafeInsets`. Design at phone size first, using `Scale` with constraints.
+- **Roblox CoreGui:** hide the default Roblox player list and move chat to the bottom, because both would cover the HUD.
 - **Number format:** full digits below 1,000; then three significant figures with `K`, `M`, `B`, `T`, `Qa`, `Qi`; always round down.
 - **Visual style:** dark 3-4 px outlines, two-stop vertical gradients, rounded corners, a darker bottom lip on buttons, oversized icons, white numerals with a dark stroke. Use one chunky display font for numbers and titles, and Builder Sans for body text. Buttons the player can afford gently breathe.
 - **Rarity ladder (colour plus symbol, always both):**
