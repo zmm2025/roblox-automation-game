@@ -31,6 +31,8 @@ export type BuildingModel = {
 	model: Model,
 	-- The middle of the footprint, on the floor, facing north.
 	origin: CFrame,
+	-- How tall it is, not counting a lift's tube.
+	height: number,
 	parts: { BasePart },
 	-- Where each part goes from the origin, and how big it is.
 	offsets: { CFrame },
@@ -195,6 +197,7 @@ function BuildingModel.new(options: Options): BuildingModel
 	local self: BuildingModel = {
 		model = model,
 		origin = options.origin,
+		height = 0,
 		parts = {},
 		offsets = {},
 		sizes = {},
@@ -235,6 +238,9 @@ function BuildingModel.new(options: Options): BuildingModel
 	end
 	if options.tier > 1 then
 		addTrim(self, def.kind, look, width, depth, options.tier)
+	end
+	for i, offset in self.offsets do
+		self.height = math.max(self.height, math.min(offset.Y + self.sizes[i].Y / 2, WorldConfig.FLOOR_HEIGHT / 2))
 	end
 	model.WorldPivot = options.origin * turn
 	return self

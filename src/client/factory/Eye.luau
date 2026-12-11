@@ -12,8 +12,8 @@ local MARGIN = math.rad(8)
 
 -- Moving parts costs the most of anything here, so one that is far away or slow is moved less often: whenever it would
 -- have gone this far across the screen, in radians.
-local STEP_RADIANS = 0.0045
-local MOST_FRAMES = 5
+local STEP_RADIANS = 0.005
+local MOST_FRAMES = 6
 -- One that can't be seen still has to be about where it should when the camera turns.
 local UNSEEN_FRAMES = 6
 -- Nearer than this, part of something could be on screen when its middle isn't.

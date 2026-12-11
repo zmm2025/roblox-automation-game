@@ -47,7 +47,7 @@ local IDLE_GLOW = 0.3
 local BLOCKED_GLOW = 0.55
 
 local HIDDEN = CFrame.new(0, 10_000, 0)
-local MARKER_SIZE = Vector3.new(1.1, 1.1, 1.1)
+local MARKER_SIZE = Vector3.new(1.4, 1.4, 1.4)
 
 local near: { Building } = {}
 local folder: Instance? = nil
@@ -208,7 +208,7 @@ local function showMarker(building: Building, machine: Machine, now: number)
 	local bob = math.sin(now * 4 + building.key) * 0.3
 	local at = drawn.origin
 		* BuildingModel.turn(building.rot)
-		* CFrame.new(0, 3.1 + bob, -reach)
+		* CFrame.new(0, drawn.height + 1.6 + bob, -reach)
 		* CFrame.Angles(0, now * 2, 0)
 		* CFrame.Angles(math.rad(45), 0, math.rad(35.26))
 	move(marker :: BasePart, at)
