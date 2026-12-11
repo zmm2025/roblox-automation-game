@@ -348,7 +348,13 @@ end
 
 function showNextMoment()
 	local moment = moments[1]
-	if moment then
+	if moment == nil then
+		return
+	end
+	if Store.screen() ~= nil or Store.cinematic() ~= nil then
+		-- Not over whatever they're looking at.
+		task.delay(MOMENT_GAP_SECONDS, showNextMoment)
+	else
 		Store.moment(moment)
 		task.delay(MOMENT_SECONDS, endMoment, moment.id)
 	end
