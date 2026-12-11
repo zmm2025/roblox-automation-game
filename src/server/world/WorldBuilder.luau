@@ -232,7 +232,9 @@ local function buildPool(parent: Instance)
 			1,
 			{ name = "PoolRing", color = color, material = NEON }
 		)
-		CollectionService:AddTag(ripple, "WorldPulse")
+		if i == #POOL_RINGS then
+			CollectionService:AddTag(ripple, "WorldPulse")
+		end
 	end
 
 	local source = Shapes.block(
