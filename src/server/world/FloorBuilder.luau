@@ -13,8 +13,6 @@ local Shapes = require(script.Parent.Shapes)
 local Visuals = require(ReplicatedStorage.Shared.content.Visuals)
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
 
-type Colors = Kit.Colors
-
 local FloorBuilder = {}
 
 local NEON = Enum.Material.Neon
@@ -61,19 +59,19 @@ local function newModel(name: string, parent: Instance): Model
 	return model
 end
 
-local function buildSlab(parent: Instance, origin: CFrame, colors: Colors)
+-- The slab under a floor, in the colours of the layer it's the ceiling of.
+local function buildSlab(parent: Instance, origin: CFrame, floor: number)
 	Shapes.block(
 		parent,
-		-- A hair under the build grid's own floor.
 		origin * CFrame.new(SIZE / 2, -(SLAB + 0.1) / 2, (SIZE - OVERHANG) / 2),
 		Vector3.new(SIZE + 2 * OVERHANG, SLAB - 0.1, SIZE + OVERHANG),
-		{ name = "Slab", color = colors.rock, material = SLATE, solid = true, shadow = true }
-	)
-	Shapes.block(
-		parent,
-		origin * CFrame.new(SIZE / 2, -0.7, SIZE + 0.4),
-		Vector3.new(SIZE, 1.6, 0.8),
-		{ name = "Edge", color = colors.glow, material = NEON }
+		{
+			name = "Slab",
+			color = Kit.rock(math.min(floor + 1, WorldConfig.LAYER_COUNT), 0.35),
+			material = SLATE,
+			solid = true,
+			shadow = true,
+		}
 	)
 end
 
@@ -89,6 +87,8 @@ local function buildRock(parent: Instance, origin: CFrame, layer: number, pieces
 				scale = Vector3.new(piece.scaleX, piece.scaleY, piece.scaleZ),
 				tint = Kit.rock(layer, piece.shade),
 				solid = true,
+				-- Or the sun would shine in through it.
+				shadow = true,
 			}
 		)
 	end
@@ -97,8 +97,8 @@ end
 local function buildCave(parent: Instance, origin: CFrame, plotIndex: number, layer: number)
 	Shapes.block(
 		parent,
-		origin * CFrame.new(SIZE / 2, -0.5, SIZE / 2),
-		Vector3.new(SIZE, 1, SIZE),
+		origin * CFrame.new(SIZE / 2, -0.5, (SIZE - OVERHANG) / 2),
+		Vector3.new(SIZE + 2 * OVERHANG, 1, SIZE + OVERHANG),
 		{ name = "Floor", color = Kit.colors(layer).floor, solid = true }
 	)
 	buildRock(parent, origin, layer, Scenery.walls(plotIndex, layer))
@@ -109,7 +109,7 @@ local function buildCore(parent: Instance, origin: CFrame, floor: number)
 	local base = origin * CFrame.new(CORE)
 
 	local intake = Kit.place(core, Visuals.core, base, { name = "Intake", solid = true, shadow = true })
-	Shapes.light(intake.IntakeGlow, CORE_LIGHT, 34, 1)
+	Shapes.light(intake.IntakeGlow, CORE_LIGHT, 34, 0.7)
 
 	local intakeTop = intake.IntakeBody.Size.Y
 	local column = Kit.place(
@@ -228,7 +228,7 @@ end
 function FloorBuilder.buildSealed(parent: Instance, plotIndex: number, floor: number): Model
 	local origin = WorldConfig.floorOrigin(plotIndex, floor)
 	local model = newModel(`Floor{floor}`, parent)
-	buildSlab(model, origin, Kit.colors(floor))
+	buildSlab(model, origin, floor)
 	buildSeal(model, origin, plotIndex, floor)
 	return model
 end

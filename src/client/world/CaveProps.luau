@@ -38,7 +38,7 @@ local function draw(parent: Instance, origin: CFrame, layer: number, pieces: { S
 				local light = Instance.new("PointLight")
 				light.Color = if piece.light == "lantern" then LANTERN_LIGHT else Kit.colors(layer).glow
 				light.Range = piece.range or 30
-				light.Brightness = 0.9
+				light.Brightness = 0.7
 				light.Parent = lit
 			end
 		end

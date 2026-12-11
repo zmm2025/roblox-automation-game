@@ -7,6 +7,7 @@
 --
 -- Not part of the built place.
 
+local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -35,6 +36,10 @@ local function check(part: BasePart, plotIndex: number, floor: number)
 	local inFloor = WorldConfig.floorOrigin(plotIndex, floor):ToObjectSpace(part.CFrame)
 	local half = part.Size / 2
 	local right, up, back = inFloor.RightVector, inFloor.UpVector, -inFloor.LookVector
+	if CollectionService:HasTag(part, "WorldSpin") then
+		-- Round, so however far it has turned, it reaches as far.
+		right, back = Vector3.xAxis, Vector3.zAxis
+	end
 	local function reach(axis: "X" | "Y" | "Z"): number
 		local r, u, b = right :: any, up :: any, back :: any
 		return math.abs(r[axis]) * half.X + math.abs(u[axis]) * half.Y + math.abs(b[axis]) * half.Z

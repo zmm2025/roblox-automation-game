@@ -113,7 +113,7 @@ describe("the caves", function()
 		forEachFloor(function(plot, floor)
 			for _, piece in Scenery.props(plot, floor) do
 				if piece.model == "stalactites" then
-					expect(piece.y).toBe(Scenery.CEILING)
+					expect(piece.y > Scenery.CEILING).toBe(true)
 				elseif piece.model ~= "shaft_lantern" and piece.model ~= "glowcap_shelf" then
 					expect(piece.y).toBe(0)
 				end

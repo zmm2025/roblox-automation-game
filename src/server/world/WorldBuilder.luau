@@ -114,7 +114,7 @@ local function buildLayer(parent: Instance, layer: number)
 		-- A vein of light running down the whole shaft, changing colour with the layers.
 		Shapes.block(
 			parent,
-			face * CFrame.new(0, height / 2, -3),
+			face * CFrame.new(0, height / 2, -4.5),
 			Vector3.new(2.4, height, 4),
 			{ name = "Vein", color = colors.glow, material = NEON }
 		)
@@ -204,13 +204,14 @@ end
 local function buildPool(parent: Instance)
 	local colors = Kit.colors(WorldConfig.LAYER_COUNT)
 	local y = WorldConfig.POOL_Y
-	local apothem = WorldConfig.SHAFT_APOTHEM
+	-- Wider than the shaft, so the drills hanging over it are clear of the rock.
+	local apothem = WorldConfig.SHAFT_APOTHEM + 20
 	local wallTop = WorldConfig.floorY(WorldConfig.LAYER_COUNT) - 1
 	for side = 1, SIDES do
 		rockWall(
 			parent,
-			around(side - 1, apothem + 6, y - 6),
-			Vector3.new(sideLength(apothem) + 10, wallTop - y + 12, 3),
+			around(side - 1, apothem, y - 6),
+			Vector3.new(sideLength(apothem), wallTop - y + 6, 3),
 			if side % 2 == 0 then "rock_wall_a" else "rock_wall_b",
 			colors.wall,
 			true
