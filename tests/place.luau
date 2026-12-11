@@ -282,6 +282,7 @@ local SERVICES = {
 	"ProgressService",
 	"MiningService",
 	"LuckService",
+	"SettingsService",
 	"PlayerData",
 }
 

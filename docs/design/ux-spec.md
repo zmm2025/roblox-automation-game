@@ -136,3 +136,10 @@ Effect size is inverse to frequency: tiny effects for things that happen constan
 ## 7. Audio
 
 Use Roblox's licensed audio library only (no uploads). Group audio into three `SoundGroup`s: `Music`, `Effects`, and `Machines`. Layer short sounds (click, tone, sparkle tail) with `+/-6%` pitch variation and cap identical sounds at four voices. Give each layer its own music bed, and scale the factory hum with how much is running.
+
+- **Where sounds come from:** only Roblox's own audio (creator `Roblox`) and its licensed partners' accounts (`ProSoundEffects` for effects, `APMOfficial` for music and stings). Other creators' audio can be private to them or taken down, and fails silently. Every sound is listed with its id, name, creator, and length in `src/shared/content/SoundAssets.luau`; `tests/studio/sounds.luau` checks in a playtest that each still loads and still belongs to that creator.
+- **Cues** (`content/Sounds.luau`) are quietest for the money ticks (`Coin`, `Sale`, which climb a note per repeat), louder for mining and building, then the fanfares in rising size (`Bought`, `QuestComplete`, `Unlock`), with `Breakthrough` the loudest until the `Finale`.
+- **Machines:** a quiet loop at each of the nearest running machines, at most `8` at once, plus one belt bed that grows with the belts in view and a soft tick when a heard machine finishes something. Stalled machines go quiet.
+- **Ambience:** a looping cave bed for each layer that crossfades over `2.5 s` as the camera moves between layers. It plays in `Effects`, so turning music off keeps the cave.
+- **Music:** a few partner tracks shuffled, quiet, with `45` to `110 s` of silence between them. Music and ambience duck under `Rumble`, `Breakthrough`, `Recore`, and `Finale`.
+- **Settings:** Music, Sound FX, and Machines in steps of `0` to `10`, plus Mute All, saved with the player's data. The gear on the HUD, `More` on phones, `P` on a keyboard, and d-pad down on a gamepad open it.

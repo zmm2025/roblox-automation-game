@@ -123,6 +123,12 @@ function Machines.refresh(views: { [number]: PlotView.PlotView })
 	end
 end
 
+-- The machines being brought to life, for MachineSound to hear. Read it; don't change it. Each one's `machine` has its
+-- `status`, its `power` from 0 to 1, and its `progress` through a craft out of 1,000.
+function Machines.near(): { Building }
+	return near
+end
+
 -- Looks at what the machines of one plot are doing, once a tick.
 function Machines.tick(world: Sim.World, plotIndex: number)
 	for _, building in near do

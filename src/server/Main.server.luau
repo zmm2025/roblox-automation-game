@@ -10,6 +10,7 @@ local OfflineService = require(script.Parent.play.OfflineService)
 local PlayDebug = require(script.Parent.play.PlayDebug)
 local PlayerData = require(script.Parent.play.PlayerData)
 local ProgressService = require(script.Parent.play.ProgressService)
+local SettingsService = require(script.Parent.play.SettingsService)
 local SimDebug = require(script.Parent.sim.SimDebug)
 local SimService = require(script.Parent.sim.SimService)
 local Version = require(ReplicatedStorage.Shared.sim.Version)
@@ -25,6 +26,7 @@ local services: { { init: () -> (), start: () -> () } } = {
 	ProgressService,
 	MiningService,
 	LuckService,
+	SettingsService,
 	SimDebug,
 	PlayDebug,
 	-- Last, because the others hear about each player from it.
