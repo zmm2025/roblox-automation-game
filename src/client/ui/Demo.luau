@@ -40,7 +40,7 @@ local function fill()
 	newOrder(38)
 
 	local unlocks = { drill = true, belt = true, forge = true, splitter = true, bridge = true, cash_portal = true }
-	Store.setUnlocks(unlocks, {}, {})
+	Store.setUnlocks(unlocks, {}, {}, {})
 end
 
 local function unlockAll()
@@ -50,7 +50,7 @@ local function unlockAll()
 		unlocks[def.id] = true
 		tiers[def.id] = #def.tiers
 	end
-	Store.setUnlocks(unlocks, tiers, {})
+	Store.setUnlocks(unlocks, tiers, {}, {})
 end
 
 local function income()

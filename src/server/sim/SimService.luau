@@ -8,6 +8,7 @@ local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local Content = require(ReplicatedStorage.Shared.content.Content)
+local BuildPolicy = require(script.Parent.BuildPolicy)
 local Draft = require(script.Parent.Draft)
 local Grid = require(ReplicatedStorage.Shared.sim.Grid)
 local Intake = require(script.Parent.Intake)
@@ -140,7 +141,7 @@ local function draftOf(plot: Plot): Draft.Draft
 	if known then
 		return known
 	end
-	local draft = Draft.new(world, plot.index, SyncConfig.BUILDINGS_PER_FLOOR)
+	local draft = Draft.new(world, plot.index, Content.tuning.buildingsPerFloor)
 	plot.draft = draft
 	for _, command in plot.commands do
 		draft:try(command)
@@ -295,18 +296,26 @@ local function judge(player: Player, viewer: Viewer, request: BuildRequest): str
 	if plot == nil or plot.owner ~= player then
 		return Intake.Reason.NotYourPlot
 	end
-	local commands = {}
+	local commands, wired = {}, {}
 	for _, action in request.actions do
 		local command = if Wire.isForPlayers(action.kind) then wire:unpack(action) else nil
 		if command == nil then
 			return Intake.Reason.BadRequest
 		end
+		if command.kind == "Place" then
+			local tier = BuildPolicy.get().fixedTier(player, command.typeId)
+			if tier and tier ~= command.tier then
+				command.tier = tier
+				action = wire:pack(command) :: Wire.Command
+			end
+		end
 		table.insert(commands, command)
+		table.insert(wired, action)
 	end
 	local reason = Intake.accept(player, draftOf(plot), commands)
 	if reason == Intake.Reason.Ok then
 		for i, command in commands do
-			queue(plot, command, request.actions[i])
+			queue(plot, command, wired[i])
 		end
 	end
 	return reason

@@ -161,6 +161,11 @@ local commands: { [string]: (...any) -> ...any } = {
 	end,
 }
 
+-- Adds a command of another module's.
+function SimDebugClient.add(name: string, handler: (...any) -> ...any)
+	commands[name] = handler
+end
+
 function SimDebugClient.init() end
 
 function SimDebugClient.start()

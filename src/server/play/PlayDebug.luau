@@ -1,0 +1,105 @@
+--!strict
+-- Shortcuts through the game, for testing. Does nothing in a live server.
+--
+-- Type them in the chat:
+--   /cash 5000        gives cash
+--   /sparks 50        gives Sparks
+--   /quest            finishes the current quest
+--   /layer 2          finishes quests until that layer opens
+--   /factory starter  asks for a factory from DebugLayouts, which has to be unlocked and paid for as usual
+--
+-- A Studio test can invoke ServerStorage.PlayDebug with one of these names, a player, and what follows it. It also has
+-- "ore", an item and a count, to fill a backpack, and "state", for what the server knows about a player.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local ServerStorage = game:GetService("ServerStorage")
+local TextChatService = game:GetService("TextChatService")
+
+local Content = require(ReplicatedStorage.Shared.content.Content)
+local EconomyService = require(script.Parent.EconomyService)
+local MiningService = require(script.Parent.MiningService)
+local PlayerData = require(script.Parent.PlayerData)
+local PlotService = require(script.Parent.Parent.world.PlotService)
+local ProgressService = require(script.Parent.ProgressService)
+local SimDebug = require(script.Parent.Parent.sim.SimDebug)
+
+local PlayDebug = {}
+
+local function whole(value: any, default: number): number
+	return (tonumber(value) or default) // 1
+end
+
+local commands: { [string]: (player: Player, ...any) -> any } = {
+	cash = function(player, amount)
+		EconomyService.giveCash(player, whole(amount, 1000))
+		return true
+	end,
+	sparks = function(player, amount)
+		EconomyService.giveSparks(player, whole(amount, 50))
+		return true
+	end,
+	quest = function(player)
+		return ProgressService.completeQuest(player)
+	end,
+	layer = function(player, layer)
+		local target = math.min(whole(layer, 2), #Content.floors)
+		local data = PlayerData.get(player)
+		while data and data.progress.deepest < target do
+			if not ProgressService.completeQuest(player) then
+				return false
+			end
+		end
+		return true
+	end,
+	factory = function(player, name)
+		SimDebug.build(player, name or "starter")
+		return true
+	end,
+	ore = function(player, item, count)
+		MiningService.fill(player, item, count)
+		return true
+	end,
+	state = function(player)
+		local plotIndex = PlotService.getPlot(player)
+		return {
+			data = PlayerData.get(player),
+			bag = MiningService.bag(player),
+			plot = plotIndex,
+			floors = if plotIndex then PlotService.getUnlocked(plotIndex) else nil,
+		}
+	end,
+}
+
+-- The ones that make sense in the chat.
+local CHAT = { "cash", "sparks", "quest", "layer", "factory" }
+
+function PlayDebug.init() end
+
+function PlayDebug.start()
+	if not RunService:IsStudio() then
+		return
+	end
+	local debugFunction = Instance.new("BindableFunction")
+	debugFunction.Name = "PlayDebug"
+	debugFunction.OnInvoke = function(command: string, ...)
+		return (commands[command] :: any)(...)
+	end
+	debugFunction.Parent = ServerStorage
+
+	for _, name in CHAT do
+		local chat = Instance.new("TextChatCommand")
+		chat.Name = name
+		chat.PrimaryAlias = `/{name}`
+		chat.Triggered:Connect(function(source, text)
+			local player = Players:GetPlayerByUserId(source.UserId)
+			if player then
+				commands[name](player, unpack(string.split(text, " "), 2))
+			end
+		end)
+		chat.Parent = TextChatService
+	end
+end
+
+return PlayDebug

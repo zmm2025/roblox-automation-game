@@ -1,6 +1,6 @@
 --!strict
 --# selene: allow(mixed_table)
--- The heads-up display: cash top left, the menu on the left edge, events and toasts top centre, the order and the
+-- The heads-up display: cash top left, the menu on the left edge, events top centre, the order and the
 -- depth gauge on the right, and build mode along the bottom.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -18,7 +18,6 @@ local Rail = require("./Rail")
 local Store = require("../../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Theme = require("../Theme")
-local Toasts = require("../components/Toasts")
 local Vide = require(ReplicatedStorage.Packages.Vide)
 local Viewport = require("../Viewport")
 
@@ -33,8 +32,6 @@ local REGULAR = {
 	gaugeWidth = 124,
 	orderRight = 94,
 	event = 42,
-	toast = 50,
-	toastTop = 64,
 	barBottom = 18,
 	centreShift = 0,
 }
@@ -48,8 +45,6 @@ local COMPACT = {
 	gaugeWidth = 78,
 	orderRight = 96,
 	event = 28,
-	toast = 32,
-	toastTop = 36,
 	barBottom = 4,
 	-- Keeps things in the middle clear of those on the right, which stick out further than those on the left.
 	centreShift = -34,
@@ -109,12 +104,6 @@ local function Layout(compact: boolean): any
 			height = layout.event,
 			AnchorPoint = Vector2.new(0.5, 0),
 			Position = UDim2.new(0.5, layout.centreShift, 0, top),
-		}),
-		Toasts({
-			height = layout.toast,
-			AnchorPoint = Vector2.new(0.5, 0),
-			Position = UDim2.new(0.5, layout.centreShift, 0, layout.toastTop),
-			ZIndex = 5,
 		}),
 
 		sliding(
