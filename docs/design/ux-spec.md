@@ -21,7 +21,7 @@ Design mobile-first: every action must work with one thumb. Use Roblox's Input A
 | Draw belts | Hold and drag | Drag from the ghost | Hold R2 and move |
 | Rotate | **R** | Rotate button | X |
 | Cancel / deselect | **Q** or right-click tap | Cross button | B |
-| Remove | **X** toggles Remove Mode; click or drag over buildings | Bin button, then tap or drag | Hold L2 + R2 |
+| Remove | **X** toggles Remove Mode; click a building, or drag a box | Bin button, then tap or drag | Hold L2 + R2 |
 | Upgrade | **F** on hovered building (hold to repeat) | Tap building, then Upgrade | Y |
 | Move building | **G** on hovered building | Tap building, then Move | D-pad Right |
 | Copy building type | **C** or middle click | Tap building, then Copy | D-pad Down |
@@ -41,10 +41,11 @@ Input rules:
 
 - **Ghost:** snapped to the grid, green when valid, red with a short reason when not (occupied: "Spot is taken"; not on a node: "Needs an ore node"; locked: "Unlock this first"; cannot afford: "Not enough cash"). Shows flow arrows for inputs and outputs before paying.
 - **Belt drag:** press on a cell and drag. The path follows the cursor with automatic corners (shortest L-shaped path, re-planned as the cursor moves) and places a **Bridge** (`bridge`) automatically where it crosses an existing straight belt once Bridge is unlocked. Before Bridge is unlocked, a belt drag cannot cross an existing belt; the ghost turns red at the crossing cell with the normal blocked feedback ("Unlock Bridge to cross belts"). Release to place the whole run. Ending a drag on a machine, the Core Drill (`core`, also called the Core), or another belt connects to it.
-- **Auto-orient:** a machine placed next to a belt end turns its output away from that belt. A Drill (`drill`) placed on a node faces the nearest belt or the Core Drill.
-- **Remove Mode:** hovered building gets a red outline; drag to paint-remove. A refund popup flies to the cash counter.
+- **Auto-orient:** a machine placed next to a belt end turns its output away from that belt. A Drill (`drill`) placed on a node faces the nearest belt or the Core Drill. Stops once the player rotates the part, until they choose another.
+- **Placing over belts:** a machine or other part placed on top of belts replaces them, in one step. Drills and belts don't.
+- **Remove Mode:** hovered building gets a red outline; drag a box to remove everything in it. A popup shows the refund.
 - **Move:** pick a building up with its tier and settings (items inside are lost) and place it like a new one.
-- **Upgrade in place:** upgrade directly on the placed building, including dragging across belts to upgrade a run.
+- **Upgrade in place:** upgrade directly on the placed building, including dragging a box over belts to upgrade a run. Upgrades what there is cash for.
 - **Status icons:** float over machines only when something is wrong: **Needs input** (formerly no input) or **Output jammed** (formerly output blocked). As a gentle, non-error hint, when a machine has passed items through in the last few seconds, a small "passing through" marker shows on its tray so players can see that adding another machine down the line would process more. Belts tint slightly by fullness.
 - **Selection panel (tap a building):** shows building name, what it is doing, rate in items/min, recipe pictures, and buttons for Upgrade, Move, Copy, and Remove.
 - **Sorter filter picker:** tapping a placed **Sorter** (`sorter`) opens a filter picker of item icons (plus "Any Variant" and "Clear") so one thumb chooses which item goes straight ahead.

@@ -15,11 +15,19 @@ local Input = {}
 
 local contexts: { [string]: InputContext } = {}
 local listeners: { [string]: { () -> () } } = {}
+local releaseListeners: { [string]: { () -> () } } = {}
 
 -- Calls back when an action's key is pressed, or a button on screen does the same thing.
 function Input.onPressed(name: string, callback: () -> ())
 	local list = listeners[Actions.find(name).name] or {}
 	listeners[name] = list
+	table.insert(list, callback)
+end
+
+-- Calls back when an action's key is let go.
+function Input.onReleased(name: string, callback: () -> ())
+	local list = releaseListeners[Actions.find(name).name] or {}
+	releaseListeners[name] = list
 	table.insert(list, callback)
 end
 
@@ -63,6 +71,11 @@ local function createContexts(parent: Instance)
 					Input.press(action.name)
 				end
 			end)
+			inputAction.Released:Connect(function()
+				for _, callback in releaseListeners[action.name] or {} :: { () -> () } do
+					task.spawn(callback)
+				end
+			end)
 			inputAction.Parent = instance
 		end
 		instance.Parent = parent
@@ -99,7 +112,6 @@ function Input.start()
 		contexts.Menu.Enabled = screenOpen
 	end)
 
-	Input.onPressed("ToggleBuild", Store.toggleBuild)
 	Input.onPressed("OpenMenu", function()
 		Store.toggleScreen(Store.lastScreen() :: any)
 	end)
@@ -108,26 +120,11 @@ function Input.start()
 	-- Escape opens Roblox's own menu, so ours gets out of its way.
 	GuiService.MenuOpened:Connect(Store.closeScreen)
 
-	for index = 1, Actions.slotCount do
-		Input.onPressed(`Slot{index}`, function()
-			Store.selectSlot(if Store.buildSlot() == index then nil else index)
-		end)
-	end
 	Input.onPressed("PreviousSlot", function()
 		Store.stepSlot(-1)
 	end)
 	Input.onPressed("NextSlot", function()
 		Store.stepSlot(1)
-	end)
-	Input.onPressed("Cancel", Store.cancelBuild)
-	Input.onPressed("Remove", function()
-		Store.toggleBuildTool("remove")
-	end)
-	Input.onPressed("Move", function()
-		Store.toggleBuildTool("move")
-	end)
-	Input.onPressed("Upgrade", function()
-		Store.toggleBuildTool("upgrade")
 	end)
 end
 

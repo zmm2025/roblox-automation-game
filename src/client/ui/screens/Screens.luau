@@ -1,9 +1,10 @@
 --!strict
 --# selene: allow(mixed_table)
--- The screens the menu opens. Each is an empty window for now.
+-- The screens that open over the game. The ones without a view are empty windows for now.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local BuildMenu = require("./BuildMenu")
 local Button = require("../components/Button")
 local Icon = require("../components/Icon")
 local Label = require("../components/Label")
@@ -21,7 +22,9 @@ type Screen = {
 	title: string,
 	icon: string,
 	fill: Theme.Fill,
-	-- A line of placeholder text.
+	-- What is in it.
+	view: (() -> any)?,
+	-- Or a line of placeholder text.
 	body: (() -> string)?,
 	-- Buttons to other screens.
 	links: { Store.Screen }?,
@@ -68,6 +71,12 @@ local SCREENS: { [Store.Screen]: Screen } = {
 		body = function()
 			return Strings.recipes.tapHint
 		end,
+	},
+	build = {
+		title = Strings.build.menu.title,
+		icon = "hammer",
+		fill = Theme.fills.orange,
+		view = BuildMenu,
 	},
 	more = {
 		title = Strings.hud.more,
@@ -133,7 +142,7 @@ return function(): any
 				fill = screen.fill,
 				present = present,
 				onClose = Store.closeScreen,
-				body(screen),
+				if screen.view then screen.view() else body(screen),
 			})
 			return window, Modal.CLOSE_SECONDS
 		end

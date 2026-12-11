@@ -8,6 +8,7 @@ local Colors = require(script.Parent.Colors)
 local Effects = require(script.Parent.Effects)
 local FloorProps = require(script.Parent.FloorProps)
 local Grid = require(ReplicatedStorage.Shared.sim.Grid)
+local GridRay = require(script.Parent.GridRay)
 local Kinds = require(script.Parent.Kinds)
 local Layout = require(script.Parent.Layout)
 local Pops = require(script.Parent.Pops)
@@ -38,6 +39,9 @@ export type Building = {
 	machine: any,
 }
 
+-- A building drawn before it is really there.
+type Early = { drawn: BuildingModel.BuildingModel, typeId: string }
+
 export type PlotView = {
 	plotIndex: number,
 	folder: Folder,
@@ -46,6 +50,9 @@ export type PlotView = {
 	buildings: { [number]: Building },
 	-- The key of each building id.
 	keys: { [number]: number },
+	-- For changes that are on their way: buildings drawn ahead of time, by key, and ones that have been taken down, by id.
+	early: { [number]: Early },
+	gone: { [number]: Building },
 	layout: Layout.View,
 	world: Sim.World,
 	-- Whether the plot is simulated, so its buildings' ids can be looked up.
@@ -66,8 +73,12 @@ type Change = "none" | "placed" | "upgraded"
 
 local PlotView = {}
 
+function PlotView.key(floor: number, x: number, z: number): number
+	return floor * Grid.CELLS + Grid.cell(x, z)
+end
+
 local function keyOf(building: Types.BuildingInfo): number
-	return building.floor * Grid.CELLS + Grid.cell(building.x, building.z)
+	return PlotView.key(building.floor, building.x, building.z)
 end
 
 function PlotView.new(plotIndex: number, parent: Instance, world: Sim.World, hooks: Hooks): PlotView
@@ -82,11 +93,16 @@ function PlotView.new(plotIndex: number, parent: Instance, world: Sim.World, hoo
 		floors = {},
 		buildings = {},
 		keys = {},
+		early = {},
+		gone = {},
 		layout = {
 			at = function(floor, x, z)
 				return self.world:buildingAt(plotIndex, floor, x, z)
 			end,
 			kinds = Kinds.of,
+			crossing = function(bridge)
+				return self.world:crossing(plotIndex, bridge.id)
+			end,
 		},
 		world = world,
 		live = false,
@@ -124,19 +140,25 @@ local function erase(self: PlotView, building: Building, animate: boolean)
 	end
 end
 
-local function celebrate(self: PlotView, building: Building, change: Change)
-	local width, depth = Kinds.size(building.typeId, building.rot)
+local function celebrate(
+	self: PlotView,
+	drawn: BuildingModel.BuildingModel,
+	typeId: string,
+	tier: number,
+	change: Change
+)
+	local width, depth = Kinds.size(typeId, 0)
 	local size = math.max(width, depth) * WorldConfig.CELL
-	local ground = building.drawn.origin.Position
+	local ground = drawn.origin.Position
 	if change == "placed" then
-		Pops.placed(building.drawn)
+		Pops.placed(drawn)
 		Effects.dust(ground + Vector3.yAxis * 0.4, 5 + size)
 		Effects.ring(ground + Vector3.yAxis * 0.2, Color3.new(1, 1, 1), size * 1.5)
 		self.hooks.cue("Place", ground)
 	elseif change == "upgraded" then
-		local color = Colors.of(Visuals.tierColors[math.min(building.tier, #Visuals.tierColors)])
-		Pops.placed(building.drawn)
-		Effects.burst(building.centre, color, 18)
+		local color = Colors.of(Visuals.tierColors[math.min(tier, #Visuals.tierColors)])
+		Pops.placed(drawn)
+		Effects.burst(ground + Vector3.yAxis * 2, color, 18)
 		Effects.ring(ground + Vector3.yAxis * 0.2, color, size * 1.8)
 		self.hooks.cue("Upgrade", ground)
 	end
@@ -144,6 +166,9 @@ end
 
 -- Draws a building, or draws it again if it should look different.
 local function draw(self: PlotView, info: Types.BuildingInfo, change: Change)
+	if self.gone[info.id] then
+		return
+	end
 	local key = keyOf(info)
 	local look = Layout.look(self.layout, info)
 	local isLift = Kinds.of[info.typeId] == "lift"
@@ -188,13 +213,24 @@ local function draw(self: PlotView, info: Types.BuildingInfo, change: Change)
 	drawn.model.Parent = self.floorFolders[info.floor]
 	self.buildings[key] = building
 	self.version += 1
-	celebrate(self, building, change)
+
+	local early = self.early[key]
+	if early then
+		self.early[key] = nil
+		BuildingModel.destroy(early.drawn)
+		-- It was celebrated when that was drawn.
+		if early.typeId == info.typeId then
+			return
+		end
+	end
+	celebrate(self, drawn, info.typeId, info.tier, change)
 end
 
 -- Draws everything in a world's plot. Leaves alone what is already right.
 function PlotView.load(self: PlotView, world: Sim.World, live: boolean)
 	self.world = world
 	self.live = live
+	table.clear(self.gone)
 	setFloors(self, world:floors(self.plotIndex))
 	table.clear(self.keys)
 	local present: { [number]: boolean } = {}
@@ -244,13 +280,17 @@ function PlotView.apply(self: PlotView, world: Sim.World, events: { Types.Event 
 			changed = true
 			local id = event.id
 			local oldKey = self.keys[id]
-			local old = oldKey and self.buildings[oldKey]
+			local gone = self.gone[id]
+			local old = gone or (oldKey and self.buildings[oldKey])
+			self.gone[id] = nil
 			local info = world:building(plotIndex, id)
 			local key = info and keyOf(info)
 			local tier = old and old.tier
 			if old and old.id == id and oldKey ~= key then
 				touchBuilding(old)
-				erase(self, old, event.kind == "Removed")
+				if not gone then
+					erase(self, old, event.kind == "Removed")
+				end
 			end
 			self.keys[id] = nil
 			if info and key then
@@ -283,6 +323,81 @@ function PlotView.apply(self: PlotView, world: Sim.World, events: { Types.Event 
 	end
 end
 
+-- Ahead of time -------------------------------------------------------------------------------------------------------
+
+-- Draws a building that is about to be there, with all the fuss. It goes when the real one is drawn.
+function PlotView.foresee(self: PlotView, info: Types.BuildingInfo, look: Layout.Look, upgraded: boolean)
+	local floor: Folder? = self.floorFolders[info.floor]
+	local key = keyOf(info)
+	if floor == nil or self.buildings[key] then
+		return
+	end
+	PlotView.forget(self, key)
+	local drawn = BuildingModel.new({
+		typeId = info.typeId,
+		tier = info.tier,
+		look = look,
+		origin = BuildingModel.origin(self.plotIndex, info.typeId, info.floor, info.x, info.z, info.rot),
+		drop = if Kinds.of[info.typeId] == "lift" then Layout.liftFloor(info) - info.floor else nil,
+	})
+	drawn.model.Parent = floor
+	self.early[key] = { drawn = drawn, typeId = info.typeId }
+	celebrate(self, drawn, info.typeId, info.tier, if upgraded then "upgraded" else "placed")
+end
+
+-- Takes down a building that foresee drew, by its key.
+function PlotView.forget(self: PlotView, key: number)
+	local early = self.early[key]
+	if early then
+		self.early[key] = nil
+		Pops.removed(early.drawn)
+	end
+end
+
+-- Takes down a building that is about to go. `quietly` is for when something else takes its place.
+function PlotView.vanish(self: PlotView, id: number, quietly: boolean)
+	local building = PlotView.find(self, id)
+	if building then
+		erase(self, building, not quietly)
+		self.gone[id] = building
+		self.hooks.disturbed(self.plotIndex, id)
+	end
+end
+
+-- Puts back a building that vanish took down, if it's still there.
+function PlotView.unvanish(self: PlotView, id: number)
+	if self.gone[id] then
+		self.gone[id] = nil
+		local info = self.world:building(self.plotIndex, id)
+		if info then
+			draw(self, info, "none")
+			self.hooks.disturbed(self.plotIndex, id)
+		end
+	end
+end
+
+-- The building on a floor that a ray meets first, and how far along.
+function PlotView.hit(self: PlotView, floor: number, ray: Ray): (Building?, number)
+	local best: Building? = nil
+	local bestAlong = math.huge
+	for _, building in self.buildings do
+		if building.floor == floor then
+			local width, depth = Kinds.size(building.typeId, building.rot)
+			local size = Vector3.new(width * WorldConfig.CELL, building.drawn.height, depth * WorldConfig.CELL)
+			local corner = building.drawn.origin * CFrame.new(-size.X / 2, 0, -size.Z / 2)
+			local along = GridRay.box(
+				corner:PointToObjectSpace(ray.Origin) :: any,
+				corner:VectorToObjectSpace(ray.Direction) :: any,
+				size :: any
+			)
+			if along and along < bestAlong then
+				best, bestAlong = building, along
+			end
+		end
+	end
+	return best, bestAlong
+end
+
 -- The model of a building on a simulated plot.
 function PlotView.find(self: PlotView, id: number): Building?
 	local key = if self.live then self.keys[id] else nil
@@ -303,6 +418,10 @@ function PlotView.destroy(self: PlotView)
 	for _, building in self.buildings do
 		BuildingModel.destroy(building.drawn)
 	end
+	for _, early in self.early do
+		BuildingModel.destroy(early.drawn)
+	end
+	table.clear(self.early)
 	setFloors(self, 0)
 	self.folder:Destroy()
 	table.clear(self.buildings)

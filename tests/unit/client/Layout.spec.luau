@@ -42,12 +42,16 @@ local function plotWith(entries: { Entry }): (Sim.World, Layout.View)
 			error(`could not place something: {event.reason}`)
 		end
 	end
-	return world, {
-		at = function(floor, x, z)
-			return world:buildingAt(1, floor, x, z)
-		end,
-		kinds = kinds,
-	}
+	return world,
+		{
+			at = function(floor, x, z)
+				return world:buildingAt(1, floor, x, z)
+			end,
+			kinds = kinds,
+			crossing = function(bridge)
+				return world:crossing(1, bridge.id)
+			end,
+		}
 end
 
 -- How the building on a cell of floor 1 is drawn.
@@ -129,7 +133,7 @@ describe("bridges", function()
 				local x, z = at(12, 12, (cross + 2) % 4)
 				local _, view = plotWith({ { "bridge", 12, 12, rot }, { "belt", x, z, cross } })
 				local bridge: any = view.at(1, 12, 12)
-				local upper, lower = Layout.upperDir(bridge), Layout.bridgeTurn(bridge)
+				local upper, lower = Layout.upperDir(view, bridge), Layout.bridgeTurn(view, bridge)
 				expect((lower + 3) % 4).toBe(upper)
 				expect(upper == rot or upper == cross).toBe(true)
 				expect(lower == rot or lower == cross).toBe(true)
