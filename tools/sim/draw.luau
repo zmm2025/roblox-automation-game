@@ -69,7 +69,9 @@ local function draw(
 	plotId: number,
 	floor: number,
 	cell: number,
-	title: string
+	title: string,
+	-- Lines to write in the corner.
+	notes: { string }
 ): (string, number, number)
 	local parts: { string } = {}
 	local function add(text: string)
@@ -134,6 +136,10 @@ local function draw(
 	rect(core.x, core.z, core.width, core.depth, 0.06, 'fill="#e0a526"')
 	text(core.x + core.width / 2, core.z + core.depth / 2, 0.8, "CORE", 'fill="#3a2500" font-weight="700"')
 
+	for index, note in notes do
+		add(`<text x="{px(0.4)}" y="{px(index * 0.6 + 0.1)}" font-size="{px(0.45)}" fill="#ffd84d">{note}</text>`)
+	end
+
 	local marks: { () -> () } = {}
 	local function drawLane(building: Types.BuildingInfo, kind: string)
 		local x, z, rot = building.x, building.z, building.rot
@@ -180,19 +186,23 @@ local function draw(
 		end
 		text(
 			middleX,
-			middleZ - 0.42,
+			middleZ - 0.6,
 			0.4,
 			if building.tier > 1 then `{name} {building.tier}` else name,
 			'fill="#fff" font-weight="600"'
 		)
 		local color = STATUS_COLORS[status] or "#fff"
-		rect(middleX - 0.75, middleZ - 0.12, 1.5, 0.24, 0, 'fill="#0c0918" fill-opacity=".6"')
-		rect(middleX - 0.75, middleZ - 0.12, 1.5 * progress / 1000, 0.24, 0, `fill="{color}"`)
+		rect(middleX - 0.75, middleZ - 0.26, 1.5, 0.24, 0, 'fill="#0c0918" fill-opacity=".6"')
+		rect(middleX - 0.75, middleZ - 0.26, 1.5 * progress / 1000, 0.24, 0, `fill="{color}"`)
 		local label = STATUS_LABELS[status]
 		if label == nil and kind ~= "drill" then
 			label = `{inputs} in, {outputs} out`
 		end
-		text(middleX, middleZ + 0.42, 0.31, label or "", `fill="{color}" font-weight="600"`)
+		text(middleX, middleZ + 0.2, 0.31, label or "", `fill="{color}" font-weight="600"`)
+		local passed = world:passedCount(plotId, building.id)
+		if passed > 0 then
+			text(middleX, middleZ + 0.54, 0.31, `{passed} passed`, 'fill="#fff" font-weight="600"')
+		end
 	end
 
 	-- The building table isn't in a fixed order, so sort it to draw the same picture every time.
