@@ -126,6 +126,19 @@ local Plans: { { Step } } = {
 			needs = { "1-drill-3" },
 			ops = { place("drill", 1, 18, 9, S), place("forge", 1, 18, 11, S), belt(1, { 18, 13, 18, 22, 17, 22 }, W) },
 		},
+		{
+			id = "1-pickaxe",
+			about = "Pickaxe Power 2",
+			forMiners = true,
+			ops = { upgrade("pickaxe_power") },
+		},
+		{
+			id = "1-bag",
+			about = "Bigger Bag 3",
+			forMiners = true,
+			needs = { "1-pickaxe" },
+			ops = { upgrade("bigger_bag") },
+		},
 	},
 
 	-- Glowcap Hollow
@@ -162,12 +175,6 @@ local Plans: { { Step } } = {
 			id = "2-drill-3",
 			about = "Third Drill and a Forge",
 			ops = { place("drill", 2, 17, 14, S), place("forge", 2, 17, 16, S), belt(2, { 17, 18, 17, 22, 14, 22 }, W) },
-		},
-		{
-			id = "2-pickaxe",
-			about = "Pickaxe Power 2",
-			forMiners = true,
-			ops = { upgrade("pickaxe_power") },
 		},
 		{
 			id = "2-drill-4",
@@ -209,12 +216,6 @@ local Plans: { { Step } } = {
 			ops = { place("drill", 2, 15, 3, S), place("cracker", 2, 15, 5, S), place("cash_portal", 2, 15, 7, S) },
 		},
 		{
-			id = "2-bag",
-			about = "Bigger Bag 3",
-			forMiners = true,
-			ops = { upgrade("bigger_bag") },
-		},
-		{
 			id = "2-drill-4-mk2",
 			about = "Mk 2 for the fourth Drill, and a second Forge",
 			needs = { "2-drill-4" },
@@ -243,6 +244,20 @@ local Plans: { { Step } } = {
 			about = "Mk 2 for the sixth Drill, and a second Forge",
 			needs = { "2-drill-6" },
 			ops = { tier(2, 3, 6, 2), clear(2, 4, 10, 4, 11), place("forge", 2, 3, 10, S) },
+		},
+		{
+			id = "2-pickaxe",
+			about = "Pickaxe Power 3",
+			forMiners = true,
+			needs = { "1-pickaxe" },
+			ops = { upgrade("pickaxe_power") },
+		},
+		{
+			id = "2-bag",
+			about = "Bigger Bag 4",
+			forMiners = true,
+			needs = { "1-bag" },
+			ops = { upgrade("bigger_bag") },
 		},
 	},
 
@@ -286,6 +301,23 @@ local Plans: { { Step } } = {
 			},
 		},
 		{
+			id = "3-drill-4",
+			about = "Drill and a Forge, feeding the lantern Crafter",
+			needs = { "3-drill-3" },
+			ops = { place("drill", 3, 6, 6, S), place("forge", 3, 6, 8, S), belt(3, { 7, 10, 7, 19 }, S) },
+		},
+		{
+			id = "3-drill-5",
+			about = "Drill and a Forge, feeding the crown Crafter",
+			needs = { "3-drill-2" },
+			ops = { place("drill", 3, 16, 6, S), place("forge", 3, 16, 8, S), belt(3, { 17, 10, 17, 19 }, S) },
+		},
+		{
+			id = "3-geode-1",
+			about = "Geode Drill and Cracker, into a Cash Portal",
+			ops = { place("drill", 3, 20, 10, S), place("cracker", 3, 20, 12, S), place("cash_portal", 3, 20, 14, S) },
+		},
+		{
 			id = "3-crafter-1",
 			about = "Crafter making Solar Crowns, with Sun Bars down two lifts from layer 1",
 			needs = { "3-drill-2", "1-rich-forge-2" },
@@ -314,18 +346,6 @@ local Plans: { { Step } } = {
 			},
 		},
 		{
-			id = "3-drill-4",
-			about = "Drill and a Forge, feeding the lantern Crafter",
-			needs = { "3-drill-3" },
-			ops = { place("drill", 3, 6, 6, S), place("forge", 3, 6, 8, S), belt(3, { 7, 10, 7, 19 }, S) },
-		},
-		{
-			id = "3-drill-5",
-			about = "Drill and a Forge, feeding the crown Crafter",
-			needs = { "3-drill-2" },
-			ops = { place("drill", 3, 16, 6, S), place("forge", 3, 16, 8, S), belt(3, { 17, 10, 17, 19 }, S) },
-		},
-		{
 			id = "3-crafter-3",
 			about = "Crafter on the rich node's belt making lanterns, with a lift of Glowglass",
 			needs = { "3-rich", "2-rich-mk2" },
@@ -339,20 +359,19 @@ local Plans: { { Step } } = {
 			},
 		},
 		{
-			id = "3-geode-1",
-			about = "Geode Drill and Cracker, into a Cash Portal",
-			ops = { place("drill", 3, 20, 10, S), place("cracker", 3, 20, 12, S), place("cash_portal", 3, 20, 14, S) },
-		},
-		{
-			id = "3-pickaxe",
-			about = "Pickaxe Power 3",
-			forMiners = true,
-			ops = { upgrade("pickaxe_power") },
-		},
-		{
 			id = "3-geode-2",
 			about = "Second geode Drill and Cracker, into a Cash Portal",
 			ops = { place("drill", 3, 2, 10, S), place("cracker", 3, 2, 12, S), place("cash_portal", 3, 2, 14, S) },
+		},
+		{
+			id = "3-crafter-4",
+			about = "Second lantern Crafter in series on the rich node's belt, with all of layer 2's rich node's Glowglass",
+			needs = { "3-crafter-3" },
+			ops = {
+				clear(3, 13, 13, 13, 15),
+				place("assembler", 3, 11, 13, S),
+				clear(2, 13, 19),
+			},
 		},
 		{
 			id = "3-crafter-1-lanterns",

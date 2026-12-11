@@ -15,7 +15,7 @@ local HandTools = {
 		minIntervalSeconds = 240,
 		maxIntervalSeconds = 360,
 		durationSeconds = 60,
-		orePerHit = 5,
+		orePerHit = 10,
 		hitsToOvercharge = 5,
 		-- For every drill on the same floor.
 		overchargePermille = 3_000,

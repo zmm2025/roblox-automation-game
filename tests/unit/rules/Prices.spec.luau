@@ -23,13 +23,13 @@ describe("place", function()
 			table.insert(prices, Prices.place("drill", 1, owned))
 		end
 		expect(prices).toEqual({ 10, 11, 13, 15, 17, 20 })
-		expect(Prices.place("drill", 2, 0)).toBe(150)
-		expect(Prices.place("drill", 3, 7)).toBe(5320)
+		expect(Prices.place("drill", 2, 0)).toBe(1_300)
+		expect(Prices.place("drill", 3, 7)).toBe(38_570)
 	end)
 
 	it("costs the same for every machine", function()
-		expect(Prices.place("forge", 1, 0)).toBe(60)
-		expect(Prices.place("forge", 3, 40)).toBe(60)
+		expect(Prices.place("forge", 1, 0)).toBe(150)
+		expect(Prices.place("forge", 3, 40)).toBe(150)
 	end)
 
 	it("costs nothing for logistics", function()
@@ -55,9 +55,9 @@ end)
 describe("upgrade", function()
 	it("costs 8 times the base price, however many are owned", function()
 		expect(Prices.upgrade("drill", 1, 2)).toBe(80)
-		expect(Prices.upgrade("drill", 3, 2)).toBe(16_000)
-		expect(Prices.upgrade("forge", 2, 3)).toBe(480)
-		expect(Prices.upgrades("forge", 2, 3)).toBe(960)
+		expect(Prices.upgrade("drill", 3, 2)).toBe(116_000)
+		expect(Prices.upgrade("forge", 2, 3)).toBe(1_200)
+		expect(Prices.upgrades("forge", 2, 3)).toBe(2_400)
 		expect(Prices.upgrades("forge", 2, 1)).toBe(0)
 	end)
 
@@ -95,7 +95,7 @@ describe("refund", function()
 			{ typeId = "forge", floor = 1 },
 		}
 		local paid = Prices.placeAll(batch, owned)
-		expect(paid).toBe(13 + (15 + 80) + 172 + 60)
+		expect(paid).toBe(13 + (15 + 80) + 1_495 + 150)
 		for _, building in batch do
 			Prices.adjust(owned, building, 1)
 		end
@@ -125,7 +125,7 @@ describe("move", function()
 		local owned: Prices.Owned = { drill = { [1] = 1, [3] = 2 } }
 		local drill: Prices.Building = { typeId = "drill", floor = 1, tier = 2 }
 		local there = Prices.move(drill, 3, owned)
-		expect(there).toBe(2_645 + 16_000 - 10 - 80)
+		expect(there).toBe(19_176 + 116_000 - 10 - 80)
 		Prices.adjust(owned, drill, -1)
 		Prices.adjust(owned, { typeId = "drill", floor = 3 }, 1)
 		expect(Prices.move({ typeId = "drill", floor = 3, tier = 2 }, 1, owned)).toBe(-there)

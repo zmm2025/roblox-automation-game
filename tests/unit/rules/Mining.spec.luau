@@ -39,7 +39,7 @@ describe("hitting ore", function()
 	end)
 
 	it("gives more with Pickaxe Power", function()
-		for level, count in { 1, 2, 3 } do
+		for level, count in { 1, 3, 8 } do
 			local state = Mining.new(1)
 			Mining.hit(state, 0, "prism_ore", levels(level, 1))
 			expect(Mining.bagCount(state)).toBe(count)
@@ -69,7 +69,7 @@ describe("hitting ore", function()
 
 	it("takes what fits of the last hit", function()
 		local state = Mining.new(1)
-		local results = hits(state, "sunstone_ore", 5, levels(3, 1))
+		local results = hits(state, "sunstone_ore", 5, levels(2, 1))
 		expect((results[4] :: any).count).toBe(1)
 		expect(results[5].kind).toBe("BagFull")
 	end)
@@ -77,7 +77,7 @@ describe("hitting ore", function()
 	it("gives a burst on a Hyper Vein", function()
 		local state = Mining.new(1)
 		hits(state, "sunstone_ore", 1, levels(1, 1), true)
-		expect(Mining.bagCount(state)).toBe(5)
+		expect(Mining.bagCount(state)).toBe(10)
 	end)
 end)
 

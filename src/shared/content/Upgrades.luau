@@ -17,14 +17,14 @@ export type Level = {
 local Upgrades: { [string]: { Level } } = {
 	pickaxe_power = {
 		{ orePerHit = 1 },
-		{ orePerHit = 2, price = { currency = "cash", amount = 500 } },
-		{ orePerHit = 3, price = { currency = "cash", amount = 15_000 } },
+		{ orePerHit = 3, price = { currency = "cash", amount = 500 } },
+		{ orePerHit = 8, price = { currency = "cash", amount = 15_000 } },
 	},
 	bigger_bag = {
 		{ slots = 10 },
 		{ slots = 20 },
-		{ slots = 40, price = { currency = "cash", amount = 2_000 } },
-		{ slots = 80, price = { currency = "cash", amount = 50_000 } },
+		{ slots = 40, price = { currency = "cash", amount = 1_400 } },
+		{ slots = 80, price = { currency = "cash", amount = 18_000 } },
 	},
 	offline_vault = {
 		{ offlineRatePermille = 500, offlineCapHours = 8 },

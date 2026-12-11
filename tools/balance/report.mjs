@@ -1,0 +1,81 @@
+// Turns reports into tables: { title, heads, rows }.
+
+import { cash, clock } from "./format.mjs";
+
+const NAMES = {
+	sunstone_ore: "Sunstone", sunstone_bar: "Sun Bars", sporeglass_ore: "Glowspore", glowglass: "Glowglass",
+	gem: "gems", prism_ore: "Prism", prism_lens: "Prism Lenses", sun_prism: "Solar Crowns", glow_lantern: "Prism Lanterns",
+};
+
+/** When things happened, for each persona. */
+export function timeline(reports) {
+	const when = (pick) => reports.map((report) => clock(pick(report)));
+	const rows = [
+		["First sale", ...when((r) => r.firstSale)],
+		["First automatic sale", ...when((r) => r.firstAutoSale)],
+	];
+	for (const { layer, quest, goal, count } of reports[0].quests) {
+		const unlocks = reports[0].unlocks.filter((u) => u.time === reports[0].quests.find((q) => q.layer === layer && q.quest === quest).time);
+		const gives = unlocks.map((unlock) => unlock.what.replace("_", " ")).join(", ");
+		rows.push([
+			`${layer}.${quest}  Sell ${count} ${NAMES[goal] ?? goal} > ${gives}`,
+			...when((r) => r.quests.find((q) => q.layer === layer && q.quest === quest)?.time),
+		]);
+	}
+	rows.push(["Cash earned in all", ...reports.map((report) => cash(report.lifetime))]);
+	rows.push(["Purchases", ...reports.map((report) => report.purchases.length)]);
+	return { title: "Timeline", heads: ["", ...reports.map((report) => report.persona)], rows };
+}
+
+/** How each layer went: waiting, mining, and what became of the ore. */
+export function layers(reports) {
+	const rows = [];
+	for (const report of reports) {
+		for (const layer of report.layers) {
+			const waits = report.waits.filter((wait) => wait.layer === layer.layer && wait.finish - wait.start > 20);
+			const lengths = waits.map((wait) => wait.finish - wait.start);
+			const sum = (list) => list.reduce((total, value) => total + value, 0);
+			rows.push([
+				`${report.persona}, layer ${layer.layer}`,
+				clock(layer.finish - layer.start),
+				cash(layer.earned),
+				`${cash(layer.earned / (layer.finish - layer.start))}/s`,
+				`${Math.round((100 * layer.byHand) / layer.earned)}%`,
+				waits.length,
+				clock(sum(lengths)),
+				clock(Math.max(0, ...lengths)),
+				cash(sum(waits.map((wait) => wait.couldMine))),
+				`${Math.round(100 * (1 - layer.soldRaw / layer.dug))}%`,
+				layer.passed,
+			]);
+		}
+	}
+	return {
+		title: "Layers",
+		heads: ["", "time", "earned", "income", "by hand", "waits >20 s", "waiting", "longest", "could mine", "processed", "passed"],
+		rows,
+	};
+}
+
+/** The longest waits, and what they were for. */
+export function waits(report) {
+	const rows = report.waits
+		.filter((wait) => wait.finish - wait.start > 20)
+		.map((wait) => [
+			wait.saving ?? "(nothing left to build)",
+			wait.layer,
+			clock(wait.start),
+			clock(wait.finish - wait.start),
+			cash(wait.mined),
+			cash(wait.couldMine),
+		]);
+	return { title: `Waits: ${report.persona}`, heads: ["saving for", "layer", "start", "length", "mined", "could mine"], rows };
+}
+
+export function results(judged) {
+	return {
+		title: "Targets",
+		heads: ["", "wanted", "middle seed", "all seeds", ""],
+		rows: judged.map(({ name, wanted, middle, range, met }) => [name, wanted, middle, range, met ? "met" : "MISSED"]),
+	};
+}

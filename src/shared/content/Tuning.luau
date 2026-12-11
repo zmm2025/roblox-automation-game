@@ -22,7 +22,7 @@ local Tuning = {
 		-- Core Shards are `shards` times the cube root of all the cash ever earned over `cash`. `cash` is set so the first
 		-- Recore pays about 15.
 		shards = 10,
-		cash = 1_000_000,
+		cash = 2_500_000,
 	},
 	-- A plot's first Shiny comes when this many of a quest's items are sold.
 	firstShiny = { layer = 1, quest = 3, sold = 5, variant = "shiny" },

@@ -23,59 +23,59 @@ local Quests: { { Quest } } = {
 			unlocks = { { kind = "building", id = "drill" }, { kind = "building", id = "belt" } },
 		},
 		{
-			goal = { kind = "sell", item = "sunstone_ore", count = 25 },
+			goal = { kind = "sell", item = "sunstone_ore", count = 40 },
 			unlocks = { { kind = "building", id = "forge" } },
 		},
 		{
-			goal = { kind = "sell", item = "sunstone_bar", count = 20 },
+			goal = { kind = "sell", item = "sunstone_bar", count = 100 },
 			unlocks = { { kind = "building", id = "bridge" }, { kind = "upgrade", id = "bigger_bag", level = 2 } },
 		},
 		{
-			goal = { kind = "sell", item = "sunstone_bar", count = 60 },
+			goal = { kind = "sell", item = "sunstone_bar", count = 300 },
 			unlocks = { { kind = "breakthrough", layer = 2 } },
 		},
 	},
 	{
 		{
-			goal = { kind = "sell", item = "sporeglass_ore", count = 30 },
+			goal = { kind = "sell", item = "sporeglass_ore", count = 40 },
 			unlocks = { { kind = "building", id = "splitter" } },
 		},
 		{
-			goal = { kind = "sell", item = "glowglass", count = 60 },
+			goal = { kind = "sell", item = "glowglass", count = 150 },
 			unlocks = { { kind = "building", id = "cracker" } },
 		},
 		{
-			goal = { kind = "sellTag", tag = "gem", count = 15 },
+			goal = { kind = "sellTag", tag = "gem", count = 20 },
 			unlocks = { { kind = "tier", id = "drill", tier = 2 } },
 		},
 		{
-			goal = { kind = "sell", item = "glowglass", count = 200 },
+			goal = { kind = "sell", item = "glowglass", count = 950 },
 			unlocks = { { kind = "building", id = "cash_portal" }, { kind = "codexLuck" } },
 		},
 		{
-			goal = { kind = "sell", item = "glowglass", count = 400 },
+			goal = { kind = "sell", item = "glowglass", count = 900 },
 			unlocks = { { kind = "breakthrough", layer = 3 } },
 		},
 	},
 	{
 		{
-			goal = { kind = "sell", item = "prism_ore", count = 60 },
+			goal = { kind = "sell", item = "prism_ore", count = 100 },
 			unlocks = { { kind = "building", id = "lift" } },
 		},
 		{
-			goal = { kind = "sell", item = "prism_lens", count = 150 },
+			goal = { kind = "sell", item = "prism_lens", count = 400 },
 			unlocks = { { kind = "building", id = "assembler" } },
 		},
 		{
-			goal = { kind = "sell", item = "sun_prism", count = 60 },
+			goal = { kind = "sell", item = "sun_prism", count = 80 },
 			unlocks = { { kind = "tier", id = "forge", tier = 2 } },
 		},
 		{
-			goal = { kind = "sell", item = "glow_lantern", count = 100 },
+			goal = { kind = "sell", item = "glow_lantern", count = 350 },
 			unlocks = { { kind = "tier", id = "belt", tier = 2 } },
 		},
 		{
-			goal = { kind = "sell", item = "glow_lantern", count = 300 },
+			goal = { kind = "sell", item = "glow_lantern", count = 700 },
 			unlocks = { { kind = "breakthrough", layer = 4 } },
 		},
 	},

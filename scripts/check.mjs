@@ -49,6 +49,7 @@ const steps = {
 		]);
 	},
 	unit: () => run("lune", ["run", "tests/run"]),
+	balance: () => run("node", ["scripts/balance.mjs", "check"]),
 	build: buildPlace,
 };
 
