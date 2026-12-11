@@ -1,0 +1,126 @@
+# Deepbelt UX spec
+
+This document specifies controls, build interactions, HUD layout, onboarding, feedback effects, visual standards, and audio for Deepbelt v1. Read it when building client UI, input handling, VFX, lighting, or sound.
+
+Related docs: [Vision](../vision.md), [Game design](game-design.md), [Simulation spec](sim-spec.md), [Content v1](content-v1.md), [Runtime architecture](runtime-architecture.md).
+
+Design mobile-first: every action must work with one thumb. Use Roblox's Input Action System (`InputContext` and `InputAction`) for all input and `UserInputService.PreferredInput` to choose layouts and prompts.
+
+## 1. Controls
+
+| Action | Keyboard and mouse | Touch | Gamepad |
+| --- | --- | --- | --- |
+| Move, jump, camera | Roblox defaults | Defaults | Defaults |
+| Swing pickaxe / interact | Left click on target, or **E** | Tap target | X |
+| Toggle build mode | **B** | Build (hammer) button beside jump | D-pad Up |
+| Menus | Left rail buttons; **M** opens the last one | Left rail | Select |
+| **In build mode** | | | |
+| Choose part | **1-7** (pinned slots), click hotbar | Tap hotbar | L1 / R1 |
+| Open build menu | **8** or click slot 8 (**More**) | Tap **More** (slot 8) | Select slot 8 (**More**) |
+| Place | Left click | Tap moves the ghost, **tick** places | R2 |
+| Draw belts | Hold and drag | Drag from the ghost | Hold R2 and move |
+| Rotate | **R** | Rotate button | X |
+| Cancel / deselect | **Q** or right-click tap | Cross button | B |
+| Remove | **X** toggles Remove Mode; click or drag over buildings | Bin button, then tap or drag | Hold L2 + R2 |
+| Upgrade | **F** on hovered building (hold to repeat) | Tap building, then Upgrade | Y |
+| Move building | **G** on hovered building | Tap building, then Move | D-pad Right |
+| Copy building type | **C** or middle click | Tap building, then Copy | D-pad Down |
+| Undo | **Ctrl+Z** | Undo button | D-pad Left |
+
+Input rules:
+
+- The character walks freely in build mode. Never lock movement or the camera.
+- One-finger drag on empty space is always the camera. Touches on UI never reach the world.
+- After placing, keep the same part and rotation selected.
+- Disable the default Backpack so number keys are free. Set `DevEnableMouseLock = false`. Base WalkSpeed is ~22, with no sprint.
+- Reserved keys never used: `Esc`, `F9`, `F11`, `F12`, `/`, `I`, `O`, arrow keys.
+- A **Quick Place** setting skips the confirm tick on touch.
+- `ProximityPrompt`s are hidden while in build mode.
+
+## 2. Build flow
+
+- **Ghost:** snapped to the grid, green when valid, red with a short reason when not (occupied: "Spot is taken"; not on a node: "Needs an ore node"; locked: "Unlock this first"; cannot afford: "Not enough cash"). Shows flow arrows for inputs and outputs before paying.
+- **Belt drag:** press on a cell and drag. The path follows the cursor with automatic corners (shortest L-shaped path, re-planned as the cursor moves) and places a **Bridge** (`bridge`) automatically where it crosses an existing straight belt once Bridge is unlocked. Before Bridge is unlocked, a belt drag cannot cross an existing belt; the ghost turns red at the crossing cell with the normal blocked feedback ("Unlock Bridge to cross belts"). Release to place the whole run. Ending a drag on a machine, the Core Drill (`core`, also called the Core), or another belt connects to it.
+- **Auto-orient:** a machine placed next to a belt end turns its output away from that belt. A Drill (`drill`) placed on a node faces the nearest belt or the Core Drill.
+- **Remove Mode:** hovered building gets a red outline; drag to paint-remove. A refund popup flies to the cash counter.
+- **Move:** pick a building up with its tier and settings (items inside are lost) and place it like a new one.
+- **Upgrade in place:** upgrade directly on the placed building, including dragging across belts to upgrade a run.
+- **Status icons:** float over machines only when something is wrong: **Needs input** (formerly no input), **Output jammed** (formerly output blocked), or **Wrong item**. Belts tint slightly by fullness.
+- **Selection panel (tap a building):** shows building name, what it is doing, rate in items/min, recipe pictures, and buttons for Upgrade, Move, Copy, and Remove.
+- **Recipes (formerly Recipe book):** picture cards showing inputs, machine, output, and value. Tap an ingredient to see how to make it. Unknown recipes appear as silhouettes.
+- **Undo:** reverts the last placement, removal, move, or upgrade batch (at least 20 steps).
+
+## 3. HUD
+
+```
+[Roblox top bar]
+ $ 12.3M                CORE QUEST / EVENT BANNER            (gear)
+ +4.5K/s                toasts drop here, max 2
+                                                         quest card
+ [Shop]                                                       |
+ [Codex]                 (clear centre)                 depth |
+ [Recore]                                               gauge o L2
+ [More]                                                       |
+                                                     [Build]
+ (thumbstick)        [ build hotbar 1-8 ]             (JUMP)
+```
+
+- **Cash:** the largest text on screen; income per second sits directly under it.
+- **Depth gauge (right edge):** the signature HUD element, drawn as a glowing vertical shaft with a marker per layer, your current position, and the Core Drill's Core Charge toward the next breakthrough.
+- **Core Quest card (formerly order card):** shows the current Core Quest (formerly Core Order) with item picture, progress bar, and reward; tapping it points a world arrow at the bottleneck.
+- **Build hotbar and menu:** slots 1 to 7 hold pinned buildings; slot 8 is always **More**, which opens the full build menu (a grid grouped as **Logistics**, **Production**, and **Special**). Default pins fill in unlock order; once more than seven buildings are unlocked, Bridge leaves the default pins first (belt drags place bridges automatically), then Cash Portal. Pins can be rearranged by dragging in the build menu.
+- **Build mode transition:** the hotbar and build buttons appear only in build mode; the left rail and Core Quest card slide away while building.
+- **Screen-size limits:** phones show at most four rail buttons. Toasts stack to two and merge repeats.
+- **Safe layout:** interactive UI stays inside `CoreUISafeInsets`. Design at phone size first, using `Scale` with constraints.
+- **Number format:** full digits below 1,000; then three significant figures with `K`, `M`, `B`, `T`, `Qa`, `Qi`; always round down.
+- **Visual style:** dark 3-4 px outlines, two-stop vertical gradients, rounded corners, a darker bottom lip on buttons, oversized icons, white numerals with a dark stroke. Use one chunky display font for numbers and titles, and Builder Sans for body text. Buttons the player can afford gently breathe.
+- **Rarity ladder (colour plus symbol, always both):**
+  - Common: grey circle
+  - Uncommon: green triangle
+  - Rare: blue diamond
+  - Epic: purple hexagon
+  - Legendary: gold star
+  - Mythic: red burst
+  - Secret: white with rainbow edge and a crown
+- **Settings:** Music, Sound FX (formerly effects), and Machines volume sliders; **Visual FX** (formerly Effects level: Full, Reduced, Minimal); Quick Place; Hide Other Items (formerly hide other players' items).
+
+## 4. Onboarding
+
+- No text walls. A world arrow and a pulsing highlight point at one thing at a time; a one-line prompt names the action using the player's current input device.
+- Teach each feature the first time it is needed; show a hint only if the player stalls for ~8 s.
+- Starting Cash (`0`) and early prices are arranged so the only affordable purchase is the right one.
+- The tutorial covers all four layer-1 Core Quests through the breakthrough and the 5:00 personal mini-meteor, not a separate mode. It can never soft-lock: every step is completable from any state, and a rejoin resumes at the right step.
+- Unlocking a new machine plays a 3-second in-world demo (ghost ore goes in, product comes out) the first time it is selected.
+
+## 5. Feedback ("juice") in build order
+
+Effect size is inverse to frequency: tiny effects for things that happen constantly, spectacle for rare moments. Everything below is client-side.
+
+1. **Place a building:** scale `0.6` to `1.08` to `1` in `0.22 s`, dust puff, expanding base ring, thunk plus chime, light haptic; neighbours bounce 3%.
+2. **Cash tick:** aggregate sales every `0.5 s`; the counter rolls for `0.4 s` and pops `1.06x` with a small sparkle.
+3. **Sale at a seller:** at most one popup per seller per second (`+$1.2K`, rises and fades), item squashes into the intake, a few sparks, and a pitch-ladder tick that climbs with consecutive sales and resets after `1.2 s`.
+4. **Upgrade:** `60 ms` local freeze, white-hot flash, 360-degree spin, `"Mk 2!"` slam, rising note.
+5. **Buttons and panels:** button press `0.08 s` to `0.92` scale, release `0.25 s` with overshoot; panels animate in `0.28 s` with overshoot and out in `0.15 s`.
+6. **Living factory:** belts scroll, machines pulse on their work beat, each machine has one glowing "face" that blinks, and drills spin and spit chips.
+7. **Variant item:** Shiny plays a rarity-coloured beam and aura travelling with the item plus a sting (local only, no banner). Golden adds a brief soft flash and a short skippable camera push-in for the owner, plus one line in a small server ticker for everyone else (no banner). Prismatic and Voidheart trigger a full server banner.
+8. **Layer breakthrough:** the full sequence described in [Game design](game-design.md#7-progression-inside-a-layer). This is the biggest effect in the game.
+9. **Core Quest complete:** a dozen coin icons arc to the counter, the Core Charge leaps, and the unlock card flips in.
+10. **Geode crack:** shake, crack lines, burst, rarity beam, and the gem pops up and rotates.
+11. **Remove:** quick shrink, and a refund popup flies to the counter.
+12. **Offline earnings:** the Offline Vault door opens, the number counts up with acceleration, and tapping Claim explodes into coins.
+13. **Codex discovery:** silhouette fills with colour, card flips, and a stamp sound plays.
+14. **Recore:** machines lift off in a spiral into the Core Drill, followed by an implosion, a beat of silence, a white fade, and the bigger Core Drill rising.
+
+**Comfort rules:** never show more than one full-screen flash per second, never flash red, and never strobe. Honour Roblox's reduced-motion setting. The `Reduced` Visual FX level removes screen shake, flashes, and freezes, and halves particles.
+
+## 6. Look
+
+- Caves are never black: shadows use saturated indigo or teal. Glow comes from Neon materials so it survives low graphics settings; bloom is a bonus.
+- Use three value bands: walls dark-mid, floor mid and flat so the grid reads clearly, machines and ore bright.
+- Machines are chunky, bevelled, toy-proportioned, two or three colours each, with one trim colour per machine family and constant idle motion. Items are bright, simple shapes that change visibly at each machine.
+- Lighting: `LightingStyle` Soft; ambient around `RGB(120, 100, 165)`; Atmosphere density `~0.28` tinted per layer; bloom `~0.5`; ColorCorrection saturation `+0.2`. Layer palettes cross-fade over `1.5 s` as the player changes floor.
+- **Acceptance check:** at the lowest graphics level, a greyscale screenshot still shows the grid, machines, and ore clearly.
+
+## 7. Audio
+
+Use Roblox's licensed audio library only (no uploads). Group audio into three `SoundGroup`s: `Music`, `Effects`, and `Machines`. Layer short sounds (click, tone, sparkle tail) with `+/-6%` pitch variation and cap identical sounds at four voices. Give each layer its own music bed, and scale the factory hum with how much is running.
