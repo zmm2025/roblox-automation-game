@@ -86,6 +86,7 @@ local function resettle(plot: Plot, building: Building)
 		after.boosts = before.boosts
 		after.nextVariant = before.nextVariant
 		after.crafts = before.crafts
+		after.passed = before.passed
 	end
 	note(plot, "Changed", building.id)
 end

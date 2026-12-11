@@ -154,10 +154,12 @@ function World.drainStats(self: World, plotId: PlotId): Types.Stats
 		soldCount = byId(self.catalog, plot.sold),
 		soldValue = plot.soldValue,
 		produced = byId(self.catalog, plot.produced),
+		passed = byId(self.catalog, plot.passed),
 		events = plot.events,
 	}
 	table.clear(plot.sold)
 	table.clear(plot.produced)
+	table.clear(plot.passed)
 	plot.soldValue = 0
 	plot.events = {}
 	return stats
@@ -212,7 +214,8 @@ function World.view(self: World, plotId: PlotId, id: number): (Types.Status, num
 	elseif recipe then
 		status = "Working"
 		progress = station.work * 1000 // recipe.goal
-	elseif station.outN > 0 then
+	elseif station.outN >= Model.OUTPUT_CAPACITY then
+		-- Less than that can be an item on its way through.
 		status = "BlockedOutput"
 	elseif station.wrong then
 		status = "WrongItem"
@@ -224,6 +227,12 @@ function World.inputCount(self: World, plotId: PlotId, id: number, itemId: strin
 	local building = plotOf(self, plotId).byId[id]
 	local station = building and building.station
 	return if station then station.inCount[self.catalog.itemIndex[itemId]] or 0 else 0
+end
+
+function World.passedCount(self: World, plotId: PlotId, id: number): number
+	local building = plotOf(self, plotId).byId[id]
+	local station = building and building.station
+	return if station then station.passed else 0
 end
 
 type ItemVisit = (lane: Types.LaneRef, pos: number, item: number, variant: number, uid: number, side: number) -> ()

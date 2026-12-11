@@ -92,8 +92,23 @@ local function addCounts(into: Types.Counts, from: Types.Counts)
 	end
 end
 
-local function checkConservation(world: Sim.World, ticks: number, before: ((tick: number) -> ())?)
+-- How many items the machines on a plot have passed through.
+local function passedCount(world: Sim.World): number
+	local count = 0
+	world:forEachBuilding(1, function(building)
+		count += world:passedCount(1, building.id)
+	end)
+	return count
+end
+
+-- Returns what was sold, and how many items were passed through.
+local function checkConservation(
+	world: Sim.World,
+	ticks: number,
+	before: ((tick: number) -> ())?
+): (Types.Counts, number)
 	local sold: Types.Counts, produced: Types.Counts = {}, {}
+	local passed, passedBefore = 0, passedCount(world)
 	for tick = 1, ticks do
 		if before then
 			before(tick)
@@ -103,12 +118,14 @@ local function checkConservation(world: Sim.World, ticks: number, before: ((tick
 			local stats = world:drainStats(1)
 			addCounts(sold, stats.soldCount)
 			addCounts(produced, stats.produced)
+			passed += simkit.sum(stats.passed)
+			expect(passedCount(world) - passedBefore).toBe(passed)
 			for item, count in unaccounted(world, sold, produced) do
 				expect(`{item}: {count}`).toBe(`{item}: 0`)
 			end
 		end
 	end
-	return sold
+	return sold, passed
 end
 
 -- A random command, not always a valid one.
@@ -145,7 +162,8 @@ end
 describe("conservation", function()
 	it("holds in a factory with every kind of machine", function()
 		local world = simkit.world(simkit.content(NODES), FACTORY)
-		local sold = checkConservation(world, 5000)
+		local sold, passed = checkConservation(world, 5000)
+		expect(passed > 100).toBe(true)
 		for _, item in { "ore", "alloy", "gem_a", "gem_b" } do
 			expect(simkit.total(sold, item) > 0).toBe(true)
 		end
@@ -177,6 +195,7 @@ describe("conservation", function()
 	end)
 
 	it("holds on plots put together at random", function()
+		local passed = 0
 		for seed = 1, 10 do
 			local world = simkit.world(simkit.content(NODES, 2), {})
 			local rng = simkit.rng(seed)
@@ -193,7 +212,33 @@ describe("conservation", function()
 			world:step()
 			world:drainStats(1)
 			world:apply(1, { kind = "SetSpeed", permille = 1000 })
-			checkConservation(world, 1000)
+			local _, count = checkConservation(world, 1000)
+			passed += count
+		end
+		expect(passed > 0).toBe(true)
+	end)
+
+	it("holds where machines pass through most of what they get", function()
+		local items = { "ore", "coal", "geode", "ore", "coal", "ore" }
+		local nodes: { Types.NodeDef } = {}
+		local layout = join(
+			run(12, 2, S, 6, 1, 2),
+			{ put("forge", 12, 8, S), put("assembler", 11, 11, S), put("cracker", 12, 15, S) },
+			run(12, 10, S, 1, 1, 2),
+			run(12, 14, S, 1, 1, 2),
+			run(13, 17, S, 5, 1, 2)
+		)
+		for index, item in items do
+			local left = index % 2 == 1
+			local x, z = if left then 10 else 13, 2 + (index - 1) // 2 * 2
+			table.insert(nodes, { x = x, z = z, item = item })
+			table.insert(layout, put("drill", x, z, if left then E else W))
+		end
+		local world = simkit.world(simkit.content(nodes), layout)
+		local sold, passed = checkConservation(world, 5000)
+		expect(passed > 2000).toBe(true)
+		for _, item in { "ore", "coal", "alloy", "gem_a", "gem_b" } do
+			expect(simkit.total(sold, item) > 0).toBe(true)
 		end
 	end)
 end)
@@ -228,6 +273,30 @@ describe("determinism", function()
 		expect(distinct).toBe(1000)
 		-- Both kinds were tried.
 		expect(rejected > 50 and rejected < 900).toBe(true)
+	end)
+
+	it("gives the same hash on every tick while items pass through machines", function()
+		local content = simkit.content(NODES)
+		local first, second = simkit.world(content, FACTORY), simkit.world(content, FACTORY)
+		local rng = simkit.rng(6)
+		local passed = 0
+		for tick = 1, 2000 do
+			if tick % 10 == 0 then
+				local id = rng(1, first.plots[1].nextId - 1)
+				local command: any = if rng(1, 2) == 1
+					then { kind = "SetTier", id = id, tier = rng(1, 3) }
+					else { kind = "SetNextVariant", drillId = id, variant = "shiny" }
+				first:apply(1, command)
+				second:apply(1, command)
+			end
+			first:step()
+			second:step()
+			expect(second:hash(1)).toBe(first:hash(1))
+			local a, b = first:drainStats(1), second:drainStats(1)
+			expect(b.passed).toEqual(a.passed)
+			passed += simkit.sum(a.passed)
+		end
+		expect(passed > 100).toBe(true)
 	end)
 
 	it("doesn't depend on the order things were placed in", function()
@@ -318,7 +387,8 @@ describe("determinism", function()
 		end
 		-- Counters and draining them don't count.
 		expect(hashAfter(function(world)
-			world:drainStats(1)
+			world:drainStats(1);
+			(world.plots[1].byId[simkit.id(world, 3, 13)].station :: any).passed += 1
 		end)).toBe(same)
 	end)
 end)
@@ -352,6 +422,33 @@ describe("snapshot", function()
 				copy:step()
 				expect(copy:hash("copy")).toBe(world:hash(1))
 			end
+		end
+	end)
+
+	it("keeps what is on its way through a machine", function()
+		local content = simkit.content(NODES)
+		local world = simkit.world(content, FACTORY)
+		local assembler = world.plots[1].byId[simkit.id(world, 4, 18)].station :: any
+		local coal = world.catalog.itemIndex.coal + 1024
+		for _ = 1, 4 do
+			local waited = 0
+			repeat
+				world:step()
+				waited += 1
+			until waited == 1000 or (assembler.outN > 0 and assembler.out[1] == coal)
+			expect(assembler.out[1]).toBe(coal)
+			expect(assembler.outN > 0).toBe(true)
+			local copy = Sim.new(content)
+			copy:restore(1, world:snapshot(1))
+			expect(passedCount(copy)).toBe(0)
+			for _ = 1, 500 do
+				expect(copy:hash(1)).toBe(world:hash(1))
+				world:drainStats(1)
+				world:step()
+				copy:step()
+				expect(copy:drainStats(1).passed).toEqual(world:drainStats(1).passed)
+			end
+			expect(passedCount(copy) > 0).toBe(true)
 		end
 	end)
 
@@ -600,7 +697,13 @@ describe("drainStats", function()
 		expect(stats.produced.ore.none).toBe(10)
 		expect(stats.events[1]).toEqual({ kind = "Sold", seller = -1, item = "ore", variant = "none", value = 2 })
 		expect(#stats.events).toBe(count)
-		expect(world:drainStats(1)).toEqual({ soldCount = {}, soldValue = 0, produced = {}, events = {} })
+		expect(world:drainStats(1)).toEqual({
+			soldCount = {},
+			soldValue = 0,
+			produced = {},
+			passed = {},
+			events = {},
+		})
 	end)
 end)
 
@@ -656,6 +759,7 @@ describe("fuzz", function()
 		for seed = 1, 2 do
 			local world = simkit.world(simkit.content(NODES), FACTORY)
 			local rng = simkit.rng(seed * 77)
+			local passed = 0
 			for tick = 1, 10000 do
 				if tick % 4 == 0 then
 					world:apply(1, randomCommand(world, rng))
@@ -666,9 +770,10 @@ describe("fuzz", function()
 					error(`seed {seed}, tick {tick}: {problem}`)
 				end
 				if tick % 100 == 0 then
-					world:drainStats(1)
+					passed += simkit.sum(world:drainStats(1).passed)
 				end
 			end
+			expect(passed > 50).toBe(true)
 			local count = 0
 			world:forEachBuilding(1, function()
 				count += 1

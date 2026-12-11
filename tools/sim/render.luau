@@ -41,11 +41,28 @@ for _, event in world:drainStats(1).events do
 	end
 end
 
-local sold = 0
+local cash = 0
+local sold: { [string]: number } = {}
 local function advance()
 	world:step()
-	sold += world:drainStats(1).soldValue
+	local stats = world:drainStats(1)
+	cash += stats.soldValue
+	for id, variants in stats.soldCount do
+		for _, count in variants do
+			sold[id] = (sold[id] or 0) + count
+		end
+	end
 end
+
+local function soldLines(): { string }
+	local lines = {}
+	for id, count in sold do
+		table.insert(lines, `{string.gsub(id, "_", " ")} sold: {count}`)
+	end
+	table.sort(lines)
+	return lines
+end
+
 while world:tick(1) < tick do
 	advance()
 end
@@ -54,11 +71,11 @@ local parts: { string } = {}
 local width, height = 0, 0
 for frame = 0, frames - 1 do
 	local now = world:tick(1)
-	local title = `{scenarioName} · floor {floor} · tick {now} · ${sold} sold`
+	local title = `{scenarioName} · floor {floor} · tick {now} · ${cash} sold`
 	if frames == 1 then
 		title ..= ` · hash {string.format("%08x", world:hash(1))}`
 	end
-	local body, w, h = draw(world, 1, floor, cell, title)
+	local body, w, h = draw(world, 1, floor, cell, title, soldLines())
 	width, height = w, h
 	table.insert(parts, `<g transform="translate({frame % columns * w} {frame // columns * h})">{body}</g>`)
 	advance()

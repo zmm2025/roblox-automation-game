@@ -153,7 +153,7 @@ end
 -- Layer 3, with prism lenses made on the spot, glowglass coming down from layer 2, and gems crossing a belt of ore.
 do
 	local layout: Layout = {}
-	-- Prism ore is split between three Forges. They can't keep up, so it backs up to the drill.
+	-- Prism ore is split between three Forges. They can't keep up, so they pass some of it through.
 	put(layout, "drill", 3, 11, 3, S, 2)
 	belts(layout, 3, 12, 5, 12, 5)
 	put(layout, "splitter", 3, 12, 6, S)
@@ -196,14 +196,64 @@ do
 	put(layout, "drill", 3, 11, 16, S, 2)
 	belts(layout, 3, 12, 18, 12, 21)
 
-	-- A Forge that is sent something it can't use.
+	-- Geodes passing through a Forge that can't use them.
 	put(layout, "drill", 3, 20, 10, W)
 	put(layout, "belt", 3, 19, 11, W)
-	put(layout, "forge", 3, 17, 11, N)
+	put(layout, "forge", 3, 17, 11, S)
+	belts(layout, 3, 18, 13, 20, 13)
+	belts(layout, 3, 21, 13, 21, 21)
+	belts(layout, 3, 21, 22, 14, 22)
 	scenarios.busy = {
-		about = "Layer 3 with a splitter, machines, a lift, a bridge and back-pressure",
+		about = "Layer 3 with a splitter, machines, a lift and a bridge",
 		content = Content,
 		floors = 3,
+		layout = layout,
+	}
+end
+
+-- The game's content on one floor with drills along a belt, which runs south to row 9.
+local function column(layout: Layout, drills: { { item: string, tier: number? } }, tier: number): Types.Content
+	local nodes: { Types.NodeDef } = {}
+	belts(layout, 1, 12, 2, 12, 9, tier)
+	for index, drill in drills do
+		local left = index % 2 == 1
+		local x, z = if left then 10 else 13, 2 + (index - 1) // 2 * 3
+		table.insert(nodes, { x = x, z = z, item = drill.item })
+		put(layout, "drill", 1, x, z, if left then E else W, drill.tier)
+	end
+	local content: Types.Content = table.clone(Content) :: any
+	content.floors = { { nodes = nodes, blocked = {} } }
+	return content
+end
+
+do
+	local layout: Layout = {}
+	local ore = { item = "sunstone_ore" }
+	local content = column(layout, { ore, ore, ore, ore }, 1)
+	put(layout, "forge", 1, 12, 10, S)
+	belts(layout, 1, 12, 12, 12, 14)
+	put(layout, "forge", 1, 12, 15, S)
+	belts(layout, 1, 12, 17, 12, 21)
+	scenarios.forges = {
+		about = "Two Forges in a row, with ore for four",
+		content = content,
+		floors = 1,
+		layout = layout,
+	}
+end
+
+-- The nodes give finished parts, to keep it small.
+do
+	local layout: Layout = {}
+	local bar, lens = "sunstone_bar", "prism_lens"
+	local content =
+		column(layout, { { item = bar, tier = 2 }, { item = bar, tier = 2 }, { item = bar }, { item = lens } }, 2)
+	put(layout, "assembler", 1, 11, 10, S)
+	belts(layout, 1, 12, 13, 12, 21, 2)
+	scenarios.crafter = {
+		about = "A Crafter on a belt with five bars for every lens",
+		content = content,
+		floors = 1,
 		layout = layout,
 	}
 end

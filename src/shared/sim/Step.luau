@@ -54,8 +54,8 @@ local function inputCapacity(machine: Station, item: number): number
 	return capacity
 end
 
--- Whether a station takes an item right now.
-local function stationAccepts(station: Station, kind: number): boolean
+-- Whether a station has a use for an item right now.
+local function canUse(station: Station, kind: number): boolean
 	local op = station.op
 	local item = kind % VARIANT
 	if op == MACHINE then
@@ -64,6 +64,15 @@ local function stationAccepts(station: Station, kind: number): boolean
 		return station.inN < GENERATOR_CAPACITY and station.building.def.fuels[item] ~= nil
 	end
 	return op == SELLER
+end
+
+-- Whether a station can pass an item through right now. The craft under way keeps its place in the output buffer.
+local function canPass(station: Station): boolean
+	if not station.building.def.passThrough then
+		return false
+	end
+	local recipe = station.recipe
+	return station.outN + (if recipe then recipe.outputCount else 0) < OUTPUT_CAPACITY
 end
 
 -- Takes out the `count` items of a kind that have waited longest. Returns their highest variant.
@@ -112,6 +121,11 @@ local function countProduced(plot: Plot, kind: number)
 	plot.produced[kind] = (plot.produced[kind] or 0) + 1
 end
 
+local function countPassed(plot: Plot, station: Station, kind: number)
+	plot.passed[kind] = (plot.passed[kind] or 0) + 1
+	station.passed += 1
+end
+
 -- Handing items on ------------------------------------------------------------------------------------------------
 
 local function accepts(target: Node, kind: number): boolean
@@ -119,7 +133,8 @@ local function accepts(target: Node, kind: number): boolean
 		local lane: Lane = target :: any
 		return lane.n == 0 or lane.pos[lane.n] > SPACING
 	end
-	return stationAccepts(target :: any, kind)
+	local station: Station = target :: any
+	return canUse(station, kind) or canPass(station)
 end
 
 -- What something with several exits sorts by, or 0.
@@ -237,7 +252,8 @@ local function deliver(
 		countSale(plot, station, kind)
 		return true
 	end
-	if not stationAccepts(station, kind) then
+	local use = canUse(station, kind)
+	if not use and not canPass(station) then
 		if op == GENERATOR then
 			station.wrong = station.wrong or station.building.def.fuels[kind % VARIANT] == nil
 		else
@@ -248,8 +264,13 @@ local function deliver(
 	if station.contested and shouldYield(target, port, turn) then
 		return false
 	end
-	Model.addInput(station, kind)
 	station.last = port
+	if use then
+		Model.addInput(station, kind)
+	else
+		Model.addOutput(station, kind, uid)
+		countPassed(plot, station, kind)
+	end
 	return true
 end
 
@@ -344,12 +365,13 @@ end
 
 -- Tries to send on the item at the front of a station's output buffer.
 local function pushOut(plot: Plot, station: Station): boolean
-	local out = station.out
-	if not deliverToExit(plot, station, out[1], 0, 0) then
+	local out, outUid = station.out, station.outUid
+	if not deliverToExit(plot, station, out[1], outUid[1], 0) then
 		return false
 	end
 	for i = 2, station.outN do
 		out[i - 1] = out[i]
+		outUid[i - 1] = outUid[i]
 	end
 	station.outN -= 1
 	return true
@@ -373,8 +395,7 @@ local function stepDrill(plot: Plot, drill: Station, speed: number)
 		work -= goal
 		local kind = drill.item + drill.nextVariant * VARIANT
 		drill.nextVariant = 1
-		drill.out[1] = kind
-		drill.outN = 1
+		Model.addOutput(drill, kind, 0)
 		countProduced(plot, kind)
 		if not pushed then
 			pushOut(plot, drill)
@@ -423,6 +444,12 @@ local function start(machine: Station): Catalog.Recipe?
 	return chosen
 end
 
+local function makeItem(plot: Plot, machine: Station, item: number)
+	local kind = item + machine.variant * VARIANT
+	Model.addOutput(machine, kind, 0)
+	countProduced(plot, kind)
+end
+
 local function finish(plot: Plot, machine: Station, recipe: Catalog.Recipe)
 	machine.crafts += 1
 	local rolls = recipe.rolls
@@ -430,17 +457,13 @@ local function finish(plot: Plot, machine: Station, recipe: Catalog.Recipe)
 		local roll = Hash.list({ plot.seed, machine.building.id, machine.crafts }) % recipe.rollTotal
 		for _, entry in rolls do
 			if roll < entry.below then
-				machine.outN += 1
-				machine.out[machine.outN] = entry.item + machine.variant * VARIANT
-				countProduced(plot, machine.out[machine.outN])
+				makeItem(plot, machine, entry.item)
 				return
 			end
 		end
 	end
 	for _, item in recipe.outputs do
-		machine.outN += 1
-		machine.out[machine.outN] = item + machine.variant * VARIANT
-		countProduced(plot, machine.out[machine.outN])
+		makeItem(plot, machine, item)
 	end
 end
 
@@ -511,6 +534,11 @@ function Step.run(plot: Plot)
 			stepDrill(plot, node :: any, speed)
 		elseif op == MACHINE then
 			stepMachine(plot, node :: any, speed)
+		elseif op == GENERATOR then
+			local generator: Station = node :: any
+			if generator.outN > 0 then
+				pushOut(plot, generator)
+			end
 		end
 	end
 	plot.tick += 1

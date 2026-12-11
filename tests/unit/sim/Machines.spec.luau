@@ -3,6 +3,7 @@
 local Content = require("../../../src/shared/content/Content")
 local Model = require("../../../src/shared/sim/Model")
 local Sim = require("../../../src/shared/sim/Sim")
+local Types = require("../../../src/shared/sim/Types")
 local harness = require("../../harness")
 local simkit = require("../../simkit")
 
@@ -93,9 +94,17 @@ describe("recipes", function()
 end)
 
 describe("inputs", function()
-	it("are refused when no recipe uses them", function()
-		local layout = join({ put("drill", 11, 6, S), put("forge", 12, 10, S) }, run(12, 8, S, 2))
-		local world = simkit.world(simkit.content({ { x = 11, z = 6, item = "coal" } }), layout)
+	it("are refused by a machine that doesn't pass things through", function()
+		local layout = join({ put("drill", 11, 6, S), put("forge", 12, 10, S) }, run(12, 8, S, 2), run(13, 12, S, 10))
+		local content = simkit.content({ { x = 11, z = 6, item = "coal" } })
+		content.buildings = table.clone(content.buildings)
+		for index, def in content.buildings do
+			if def.id == "forge" then
+				content.buildings[index] = table.clone(def)
+				content.buildings[index].passThrough = false
+			end
+		end
+		local world = simkit.world(content, layout)
 		simkit.steps(world, 300)
 		local status, progress, waiting, leaving = world:view(1, simkit.id(world, 12, 10))
 		expect(status).toBe("WrongItem")
@@ -262,6 +271,228 @@ describe("outputs", function()
 	end)
 end)
 
+describe("passing through", function()
+	-- Drills along a belt that runs south to z = 9, and what is below it.
+	local COLUMN = 12
+	local function column(drills: { { item: string, tier: number? } }, tier: number, below: { any })
+		local nodes, layout = {}, run(COLUMN, 2, S, 8, 1, tier)
+		for index, drill in drills do
+			local left = index % 2 == 1
+			local x = if left then COLUMN - 2 else COLUMN + 1
+			local z = 2 + (index - 1) // 2 * 2
+			table.insert(nodes, { x = x, z = z, item = drill.item })
+			table.insert(layout, put("drill", x, z, if left then E else W, { tier = drill.tier }))
+		end
+		return simkit.world(simkit.content(nodes), join(layout, below))
+	end
+
+	it("keeps a belt of mixed items moving", function()
+		-- The assembler uses 2 bars and 1 coal every 20 ticks.
+		local below = join({ put("assembler", 11, 10, S) }, run(12, 13, S, 9, 1, 2))
+		for _, case in
+			{
+				-- Every 20 ticks: 5 bars and 1 coal, or the other way around.
+				{ many = "bar", few = "coal", alloy = 5, spare = 15 },
+				{ many = "coal", few = "bar", alloy = 2.5, spare = 22.5 },
+			}
+		do
+			local many, few = case.many, case.few
+			local world = column(
+				{ { item = many, tier = 2 }, { item = many, tier = 2 }, { item = many }, { item = few } },
+				2,
+				below
+			)
+			simkit.steps(world, 400)
+			world:drainStats(1)
+			for _ = 1, 15 do
+				simkit.steps(world, 200)
+				local sold = world:drainStats(1).soldCount
+				expect(simkit.total(sold, "alloy")).toBe(case.alloy * 2)
+				expect(simkit.total(sold, many)).toBe(case.spare * 2)
+				expect(simkit.total(sold, few)).toBe(0)
+			end
+		end
+	end)
+
+	it("makes more the more machines there are along a belt", function()
+		-- Four drills make 4 ore every 20 ticks, and each forge turns one of them into a bar.
+		for forges = 0, 4 do
+			local below = {}
+			for i = 0, 3 do
+				local z = 10 + i * 3
+				below = join(
+					below,
+					if i < forges then { put("forge", 12, z, S) } else run(12, z, S, 2),
+					run(12, z + 2, S, 1)
+				)
+			end
+			local world = column({ { item = "ore" }, { item = "ore" }, { item = "ore" }, { item = "ore" } }, 1, below)
+			simkit.steps(world, 600)
+			world:drainStats(1)
+			local passedOre, passedBars = 0, 0
+			for _ = 1, 100 do
+				simkit.steps(world, 20)
+				local stats = world:drainStats(1)
+				expect(simkit.total(stats.soldCount, "bar")).toBe(forges)
+				expect(simkit.total(stats.soldCount, "ore")).toBe(4 - forges)
+				expect(stats.soldValue).toBe(forges * 8 + (4 - forges) * 2)
+				expect(simkit.sum(stats.produced)).toBe(4 + forges)
+				passedOre += simkit.total(stats.passed, "ore")
+				passedBars += simkit.total(stats.passed, "bar")
+			end
+			-- The first forge passes 3 of the ore, the second 2, and so on. Each also passes the bars made before it.
+			expect(passedOre).toBe(100 * ({ 0, 3, 5, 6, 6 })[forges + 1])
+			expect(passedBars).toBe(100 * forges * (forges - 1) / 2)
+		end
+	end)
+
+	it("leaves an item as it was", function()
+		local world = column({ { item = "geode" } }, 1, join({ put("forge", 12, 10, S) }, run(13, 12, S, 10)))
+		simkit.steps(world, 300)
+		world:drainStats(1)
+		local forge = simkit.id(world, 12, 10)
+		local before = world:passedCount(1, forge)
+		world:apply(1, { kind = "SetNextVariant", drillId = simkit.id(world, 10, 2), variant = "golden" })
+		local uids: { [number]: boolean } = {}
+		local seenAbove, seenBelow = false, false
+		for _ = 1, 400 do
+			world:step()
+			world:forEachItem(1, 1, function(lane, _, item, variant, uid)
+				expect(world:itemId(item)).toBe("geode")
+				if world:variantId(variant) == "golden" then
+					uids[uid] = true
+					seenAbove = seenAbove or lane.z < 10
+					seenBelow = seenBelow or lane.z > 11
+				end
+			end)
+			local status = world:view(1, forge)
+			expect(status).toBe("IdleNoInput")
+		end
+		expect(seenAbove and seenBelow).toBe(true)
+		local count = 0
+		for _ in uids do
+			count += 1
+		end
+		expect(count).toBe(1)
+		local stats = world:drainStats(1)
+		expect(stats.soldCount).toEqual({ geode = { none = 19, golden = 1 } })
+		expect(stats.passed).toEqual({ geode = { none = 19, golden = 1 } })
+		expect(stats.produced).toEqual({ geode = { none = 19, golden = 1 } })
+		expect(world:passedCount(1, forge) - before).toBe(20)
+	end)
+
+	it("stops when nothing can leave, and carries on once it can", function()
+		local drills = { { item = "ore" }, { item = "ore" }, { item = "geode" }, { item = "ore" } }
+		local world = column(drills, 1, join({ put("forge", 12, 10, S) }, run(12, 12, S, 5)))
+		local made: Types.Counts = {}
+		local function check()
+			local stats = world:drainStats(1)
+			for item, variants in stats.produced do
+				made[item] = { none = simkit.total(made, item) + variants.none }
+			end
+			return stats
+		end
+		simkit.steps(world, 1500)
+		check()
+		local forge = simkit.id(world, 12, 10)
+		local status, _, waiting, leaving = world:view(1, forge)
+		expect(status).toBe("BlockedOutput")
+		expect(waiting).toBe(2)
+		expect(leaving).toBe(2)
+		expect(simkit.riding(world)).toBe(2 * (8 + 5))
+		local hash = world:hash(1)
+		for _ = 1, 200 do
+			world:step()
+			expect(simkit.broken(world)).toBe(nil)
+		end
+		local stats = check()
+		expect(stats.passed).toEqual({})
+		expect(stats.produced).toEqual({})
+		expect(simkit.riding(world)).toBe(2 * (8 + 5))
+		-- Only the tick has changed.
+		world.plots[1].tick -= 200
+		expect(world:hash(1)).toBe(hash)
+		world.plots[1].tick += 200
+
+		world:apply(1, { kind = "LoadLayout", buildings = run(12, 17, S, 5) })
+		simkit.steps(world, 400)
+		stats = check()
+		local sold = stats.soldCount
+		for _, item in { "ore", "geode", "bar" } do
+			local held = simkit.held(world, item)
+			local left = simkit.riding(world, item) + held.waiting + held.working + held.leaving
+			local used = if item == "ore" then simkit.total(made, "bar") else 0
+			expect(simkit.total(made, item) - simkit.total(sold, item) - left - used).toBe(0)
+		end
+		for _ = 1, 10 do
+			simkit.steps(world, 20)
+			sold = world:drainStats(1).soldCount
+			expect(simkit.sum(sold)).toBe(4)
+			expect(simkit.total(sold, "bar")).toBe(1)
+		end
+	end)
+
+	it("doesn't hold up what the machine makes", function()
+		-- More ore than the belt below can take.
+		local drills = { { item = "ore", tier = 3 }, { item = "ore", tier = 3 } }
+		local world = column(drills, 3, join({ put("forge", 12, 10, S) }, run(12, 12, S, 10)))
+		simkit.steps(world, 500)
+		world:drainStats(1)
+		simkit.steps(world, 1000)
+		local sold = world:drainStats(1).soldCount
+		expect(simkit.total(sold, "bar")).toBe(50)
+		expect(simkit.total(sold, "ore")).toBe(150)
+	end)
+
+	it("goes one machine at a time around a loop", function()
+		-- Four forges, each in front of another.
+		local ring = {
+			put("drill", 6, 8, E),
+			put("forge", 8, 8, E),
+			put("forge", 10, 8, S),
+			put("forge", 10, 10, W),
+			put("forge", 8, 10, N),
+		}
+		local world = simkit.world(simkit.content({ { x = 6, z = 8, item = "geode" } }), ring)
+		local made, passed = 0, 0
+		for _ = 1, 400 do
+			world:step()
+			expect(simkit.broken(world)).toBe(nil)
+			local stats = world:drainStats(1)
+			made += simkit.sum(stats.produced)
+			passed += simkit.sum(stats.passed)
+			-- Each forge and the drill can only hand on one.
+			expect(simkit.sum(stats.passed) <= 5).toBe(true)
+			expect(simkit.held(world, "geode").leaving).toBe(made)
+		end
+		expect(made > 4).toBe(true)
+		expect(passed > 400).toBe(true)
+	end)
+
+	it("works for a generator", function()
+		local drills = { { item = "coal" }, { item = "ore" } }
+		local world = column(drills, 1, join({ put("generator", 12, 10, S) }, run(13, 12, S, 10)))
+		simkit.steps(world, 500)
+		world:drainStats(1)
+		for _ = 1, 10 do
+			simkit.steps(world, 100)
+			local stats = world:drainStats(1)
+			-- With power, each drill makes 7 or 8. Two of the coal are burned.
+			expect(simkit.total(stats.passed, "ore") >= 7).toBe(true)
+			expect(simkit.total(stats.passed, "coal") >= 4).toBe(true)
+			local status = world:view(1, simkit.id(world, 12, 10))
+			expect(status).toBe("Working")
+		end
+
+		-- It takes nothing in through its front.
+		world = simkit.world(simkit.content(), { put("generator", 12, 10, S), put("belt", 12, 12, N) })
+		local belt = world.plots[1].byId[simkit.id(world, 12, 12)]
+		Model.pushItem(world.plots[1], belt.lanes[1], 200, world.catalog.itemIndex.coal + 1024)
+		simkit.steps(world, 10)
+		expect(simkit.riding(world)).toBe(1)
+	end)
+end)
+
 describe("variants", function()
 	it("pass through a machine", function()
 		local layout = join({ put("drill", 11, 6, S), put("forge", 12, 10, S) }, run(12, 8, S, 2), run(13, 12, S, 10))
@@ -319,7 +550,8 @@ describe("rolled outputs", function()
 		simkit.steps(world, ticks)
 		local gems = {}
 		for _, event in world:drainStats(1).events do
-			if event.kind == "Sold" then
+			-- It can't keep up, so some geodes pass through it.
+			if event.kind == "Sold" and event.item ~= "geode" then
 				table.insert(gems, if event.item == "gem_a" then "a" else "b")
 			end
 		end
