@@ -1,17 +1,20 @@
-# Models
+# Models and icons
 
-The 3D models in the game, and the source files they are made from.
+The 3D models and interface icons in the game, and the source files they are made from.
 
 | Path | What it holds |
 | --- | --- |
 | `source/<kit>/export/*.fbx` | One FBX file per model. |
 | `source/<kit>/manifest.json` | Lists the kit's models, with their sizes, pivots and glow colours. |
 | `source/<kit>/scripts/` | The Blender scripts that make the FBX files and the manifest. |
+| `source/icons/icon_<name>.png` | One 256 x 256 transparent image per icon. |
 | `assets.lock.json` | The uploaded asset and meshes of each model. Written by the commands below. |
+| `icons.lock.json` | The uploaded sprite sheets, and the icons on each in order. Written by the commands below. |
 | `models/*.model.json` | The finished models. Generated, so don't edit them. |
 
 In the game, the models are in `ReplicatedStorage.Assets.Models`. Get a copy of one with `Assets.model("drill")`, from
-[`src/shared/Assets.luau`](../src/shared/Assets.luau).
+[`src/shared/Assets.luau`](../src/shared/Assets.luau). Get an icon with `Icons.get("drill")`, from
+[`src/shared/Icons.luau`](../src/shared/Icons.luau).
 
 ## Adding or changing a kit
 
@@ -22,12 +25,15 @@ In the game, the models are in `ReplicatedStorage.Assets.Models`. Get a copy of 
 4. Run `node scripts/assets.mjs all`.
 5. Commit the lock file and the models.
 
+For icons, add or replace files in `source/icons` and do the same. Studio isn't needed.
+
 | Command | What it does | Needs |
 | --- | --- | --- |
 | `node scripts/assets.mjs upload` | Uploads new and changed FBX files to Roblox. They stay private. | The key |
 | `node scripts/assets.mjs import` | Reads the uploaded meshes back. | Studio |
 | `node scripts/assets.mjs generate` | Writes the files in `models`. | |
-| `node scripts/assets.mjs all` | All three, in that order. | Both, if anything is new |
+| `node scripts/assets.mjs icons` | Packs the icons into sprite sheets, uploads the new and changed sheets, and writes `src/shared/content/IconAtlas.luau`. They stay private. | The key |
+| `node scripts/assets.mjs all` | All four, in that order. | Both, if anything is new |
 
 Each one skips what is already done, so running it again after a failure carries on from there.
 
@@ -52,10 +58,31 @@ Name each object by what it does:
 A model with several of one kind can number them, such as `Spin1` and `Spin2`. Models whose names start with `item_` are
 treated as items: they cast no shadow and use simpler detail.
 
+The manifest can also say where belts meet a model. These are optional:
+
+| Field | What it is | Attribute on the model |
+| --- | --- | --- |
+| `output_cells_x_studs` | The middle of each cell along the front that items come out of. | `OutputCellsX` |
+| `tray_deck_z_studs` | The height of the output tray, which belts line up with. | `TrayDeckY` |
+| `upper_belt_base_offset_studs` | How far a bridge's upper belt is above the ground. | `UpperBeltY` |
+
 ## In the game
 
 Each model has the attributes `Kit`, `FootprintX` and `FootprintZ` (in 4-stud cells), and `SourceHash`. Each part has
 `Role`, which is one of the names above without the number.
+
+`OutputCellsX` is a list of X offsets from the pivot in text, such as `"-2,2"`. These are the places where the tray
+meets a belt:
+
+```luau
+local front = -model:GetAttribute("FootprintZ") * 4 / 2
+for _, x in string.split(model:GetAttribute("OutputCellsX"), ",") do
+	local edge = model:GetPivot() * CFrame.new(tonumber(x), model:GetAttribute("TrayDeckY"), front)
+end
+```
+
+Neon looks brighter than its colour, so a `Glow` part's colour is its `glow_tint` at 60% brightness. Do the same when
+game code gives one a different colour.
 
 A `Spin` part's pivot is its spindle, and its `SpinAxis` is the axis to turn about:
 
@@ -65,3 +92,10 @@ spin:PivotTo(spin:GetPivot() * CFrame.fromAxisAngle(axis, angle))
 ```
 
 A `Bob` part slides along `BobAxis`, from `BobMin` to `BobMax` studs away from where it starts.
+
+An icon's place on its sprite sheet never changes when others are added. If one is removed, its place stays empty.
+
+```luau
+local icon = Icons.get("drill")
+label.Image, label.ImageRectOffset, label.ImageRectSize = icon.Image, icon.ImageRectOffset, icon.ImageRectSize
+```

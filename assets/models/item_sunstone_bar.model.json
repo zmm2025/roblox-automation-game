@@ -53,7 +53,7 @@
 				"CastShadow": false,
 				"CollisionFidelity": "Box",
 				"InitialSize": [0.48, 0.019, 0.582],
-				"Color": [1, 0.91373, 0.65098],
+				"Color": [0.6, 0.54824, 0.39059],
 				"Material": "Neon",
 				"MeshId": "rbxassetid://74626449096390",
 				"RenderFidelity": "Performance",

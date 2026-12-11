@@ -1,0 +1,43 @@
+{
+	"sheets": [
+		{
+			"icons": [
+				"assembler",
+				"belt",
+				"bridge",
+				"cash_portal",
+				"core",
+				"cracker",
+				"drill",
+				"forge",
+				"gem_common",
+				"gem_epic",
+				"gem_legendary",
+				"gem_mythic",
+				"gem_rare",
+				"gem_secret",
+				"gem_uncommon",
+				"geode"
+			],
+			"sha256": "50bccabb2f8ad7e292e9783c26a5371846f4431eb4674a8c17f0daa56c86b31b",
+			"assetId": "82089462002606"
+		},
+		{
+			"icons": [
+				"glow_lantern",
+				"glowglass",
+				"lift",
+				"pickaxe",
+				"prism_lens",
+				"prism_ore",
+				"splitter",
+				"sporeglass_ore",
+				"sun_prism",
+				"sunstone_bar",
+				"sunstone_ore"
+			],
+			"sha256": "dc5e5e1bf1f0ba7dbd293f34232bb57803a83aec4d676fab3f5571e4d68df494",
+			"assetId": "116648147038151"
+		}
+	]
+}
