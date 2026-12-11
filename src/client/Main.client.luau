@@ -12,7 +12,10 @@ local BuildMode = require("./build/BuildMode")
 local Demo = require("./ui/Demo")
 local FactoryDemo = require("./factory/DemoSource")
 local FactoryView = require("./factory/FactoryView")
+local Guide = require("./guide/Guide")
+local Juice = require("./juice/Juice")
 local Play = require("./play/Play")
+local SeeThrough = require("./camera/SeeThrough")
 local SimClient = require("./sim/SimClient")
 local SimDebugClient = require("./sim/SimDebugClient")
 local Version = require(ReplicatedStorage.Shared.sim.Version)
@@ -32,6 +35,9 @@ if not FactoryDemo.start() then
 	FactoryView.start(SimClient :: any)
 end
 BuildMode.start()
+Juice.start()
+SeeThrough.start()
+Guide.start()
 for _, service in services do
 	service.start()
 end

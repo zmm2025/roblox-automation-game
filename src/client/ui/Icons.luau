@@ -276,6 +276,17 @@ add("rotate", WHITE, function(main)
 	return curvedArrow(50, 53, 32, 20, 300, 16, main)
 end)
 
+-- Points down.
+add("pointer", GOLD, function(main, _, light)
+	return {
+		box(50, 30, 34, 50, main, 0, 0.2),
+		line(50, 88, 18, 56, 24, main),
+		line(50, 88, 82, 56, 24, main),
+		box(50, 62, 40, 30, main, 45, 0.1),
+		box(42, 26, 8, 30, light, 0, 0.5),
+	}
+end)
+
 add("trash", WHITE, function(main, dark)
 	return {
 		box(50, 12, 26, 14, dark),

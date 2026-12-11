@@ -5,7 +5,9 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local BreakthroughView = require("./hud/BreakthroughView")
 local CoinBurst = require("./hud/CoinBurst")
+local GuideView = require("./hud/GuideView")
 local Hud = require("./hud/Hud")
 local Input = require("../input/Input")
 local JumpButton = require("./JumpButton")
@@ -32,7 +34,9 @@ function App.start()
 			ScalingRoot({
 				name = "Overlay",
 				zIndex = Theme.zIndex.overlay,
+				BreakthroughView(),
 				MomentCard(),
+				GuideView(),
 				CoinBurst(),
 				ToastStack(),
 				Tooltip.View(),

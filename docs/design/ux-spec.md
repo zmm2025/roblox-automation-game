@@ -95,6 +95,10 @@ Input rules:
 - Teach each feature the first time it is needed; show a hint only if the player stalls for ~8 s.
 - Starting Cash (`0`) and early prices are arranged so the only affordable purchase is the right one.
 - The tutorial covers all seven layer-1 Core Quests through the breakthrough and the 5:00 personal mini-meteor, not a separate mode. It can never soft-lock: every step is completable from any state, and a rejoin resumes at the right step.
+- The guide keeps no record of steps. It works out the next one from how things stand: the quest, the cash, what is built, and whether the belts reach the Core. So doing things out of order skips ahead, and it points at the nearest ore, a free ore node, the best spot for a Forge, or the cells a belt should go along.
+- It points in four ways: an arrow and glow on a thing, chevrons along the way to it, a bouncing arrow at a button, and an arrow at the edge of the screen for anything out of view. None of them take input.
+- A finished Core Quest shows one card with everything it unlocked. The card goes after `2.6 s` or with a tap, cards queue so there is only ever one, and the guide waits for it. Then the new thing is pointed out in the hotbar or at the Shop.
+- Anything that comes between the camera and the player fades out: buildings and cave decorations.
 - Unlocking a new machine plays a 3-second in-world demo (ghost ore goes in, product comes out) the first time it is selected.
 
 ## 5. Feedback ("juice") in build order
@@ -108,7 +112,7 @@ Effect size is inverse to frequency: tiny effects for things that happen constan
 5. **Buttons and panels:** button press `0.08 s` to `0.92` scale, release `0.25 s` with overshoot; panels animate in `0.28 s` with overshoot and out in `0.15 s`.
 6. **Living factory:** belts scroll, machines pulse on their work beat, each machine has one glowing "face" that blinks, and drills spin and spit chips.
 7. **Variant item:** Shiny plays a rarity-coloured beam and aura travelling with the item plus a sting (local only, no banner). Golden adds a brief soft flash and a short skippable camera push-in for the owner, plus one line in a small server ticker for everyone else (no banner). Prismatic and Voidheart trigger a full server banner.
-8. **Layer breakthrough:** the full sequence described in [Game design](game-design.md#7-progression-inside-a-layer). This is each layer's headline spectacle.
+8. **Layer breakthrough:** the full sequence described in [Game design](game-design.md#7-progression-inside-a-layer), about `9 s` long. This is each layer's headline spectacle. The server has already opened the layer, so the ride is only for show, and it ends with the player standing in front of the new floor's Core. Popups wait until it is over. With reduced motion the screen fades to dark and back instead.
 9. **Core Quest complete:** a dozen coin icons arc to the counter, the Core Charge leaps, and the unlock card flips in.
 10. **Geode crack:** shake, crack lines, burst, rarity beam, and the gem pops up and rotates.
 11. **Remove:** quick shrink, and a refund popup flies to the counter.

@@ -247,14 +247,16 @@ function BuildingModel.new(options: Options): BuildingModel
 end
 
 -- Draws it at a fraction of its size.
-function BuildingModel.scale(self: BuildingModel, scale: number)
+-- `turn` is how far round it is, in radians.
+function BuildingModel.scale(self: BuildingModel, scale: number, turn: number?)
 	if self.destroyed then
 		return
 	end
+	local origin = if turn then self.origin * CFrame.Angles(0, turn, 0) else self.origin
 	for i, part in self.parts do
 		local offset = self.offsets[i]
 		part.Size = self.sizes[i] * scale
-		part.CFrame = self.origin * (offset.Rotation + offset.Position * scale)
+		part.CFrame = origin * (offset.Rotation + offset.Position * scale)
 	end
 end
 

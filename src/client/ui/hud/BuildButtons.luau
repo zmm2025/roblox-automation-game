@@ -5,6 +5,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Anchors = require("../Anchors")
 local IconButton = require("../components/IconButton")
 local Input = require("../../input/Input")
 local KeyHint = require("../components/KeyHint")
@@ -75,6 +76,7 @@ function BuildButtons.View(props: Props): any
 				size = small,
 				radius = small / 2,
 				fill = fill,
+				modifier = Anchors.set(string.lower(action)),
 				onActivated = function()
 					Input.press(action)
 				end,
@@ -98,6 +100,7 @@ function BuildButtons.View(props: Props): any
 			Position = function()
 				return beside(1, 0)
 			end,
+			modifier = Anchors.set("build"),
 			onActivated = function()
 				Input.press("ToggleBuild")
 			end,

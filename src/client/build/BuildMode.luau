@@ -9,6 +9,7 @@ local UserInputService = game:GetService("UserInputService")
 local Actions = require("../input/Actions")
 local Aim = require(script.Parent.Aim)
 local BuildTip = require("../ui/hud/BuildTip")
+local Cues = require("../play/Cues")
 local FactoryView = require(script.Parent.Parent.factory.FactoryView)
 local Ghosts = require(script.Parent.Ghosts)
 local Grid = require(ReplicatedStorage.Shared.sim.Grid)
@@ -44,6 +45,8 @@ local TAP_PIXELS = 14
 local GRAB_CELLS = 1.6
 local SOUTH = 2
 local UP = 1
+-- How many coins fly to the cash when something is sold back.
+local REFUND_COINS = 5
 
 -- The way round of what is in hand. Until the player turns it, it goes by what's around.
 local rot = SOUTH
@@ -85,6 +88,7 @@ local refreshAt = 0
 
 local function refuse(reason: string)
 	Ghosts.shake()
+	Cues.play("Refused")
 	Store.toast(Reasons.text(reason), "warning", "cross")
 end
 
@@ -254,6 +258,10 @@ local function celebrate(done: Intent.Intent)
 		Popups.show(Text.fill(Strings.tiers.upgradeSlam, { tier = name }), done.at, Theme.colors.gold, true)
 	elseif done.at and done.price < 0 then
 		Popups.show(`+{NumberFormat.cash(-done.price)}`, done.at, Theme.colors.mint)
+		local point, visible = workspace.CurrentCamera:WorldToScreenPoint(done.at)
+		if visible then
+			Store.throwCoins(Vector2.new(point.X, point.Y), REFUND_COINS)
+		end
 	end
 end
 
