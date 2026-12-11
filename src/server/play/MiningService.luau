@@ -84,7 +84,8 @@ local function mine(player: Player, floor: number, index: number)
 	if node == nil then
 		return
 	end
-	local hit = Mining.hit(miner.tools, os.clock(), node.item, data.upgrades)
+	-- A mixed vein gives what its cycle has next.
+	local hit = Mining.hit(miner.tools, os.clock(), node.item, data.upgrades, nil, (node :: any).cycle)
 	if hit.kind == "TooSoon" then
 		return
 	end

@@ -45,6 +45,13 @@ local EASE = 5
 local GLOW_STEP = 0.04
 local IDLE_GLOW = 0.3
 local BLOCKED_GLOW = 0.55
+-- How much brighter, and how much faster, a working machine gets at the most power. It goes up in steps.
+local POWER_GLOW = 0.45
+local POWER_SPIN = 0.6
+local POWER_STEPS = 4
+
+-- The share of the most power that the player's factory has, in steps.
+local powerShare = 0
 
 local HIDDEN = CFrame.new(0, 10_000, 0)
 local MARKER_SIZE = Vector3.new(1.4, 1.4, 1.4)
@@ -153,6 +160,11 @@ function Machines.tick(world: Sim.World, plotIndex: number)
 	end
 end
 
+-- How much of the most power the factory has, from 0 to 1.
+function Machines.setPower(share: number)
+	powerShare = math.floor(math.clamp(share, 0, 1) * POWER_STEPS) / POWER_STEPS
+end
+
 -- Makes a machine light up for a moment.
 function Machines.flash(building: Building)
 	if building.machine then
@@ -234,7 +246,7 @@ function Machines.frame(now: number, dt: number, alphaOf: (plotIndex: number) ->
 			if machine.power > 0.01 and not Pops.has(drawn) then
 				local art = Visuals.buildings[building.typeId]
 				local spin = art and art.spin or 0
-				local speed = spin * machine.power * (1 + 0.5 * (building.tier - 1))
+				local speed = spin * machine.power * (1 + 0.5 * (building.tier - 1)) * (1 + POWER_SPIN * powerShare)
 				machine.angle = (machine.angle + speed * dt) % (2 * math.pi)
 				for _, spinner in drawn.spinners do
 					move(
@@ -251,7 +263,7 @@ function Machines.frame(now: number, dt: number, alphaOf: (plotIndex: number) ->
 			local resting = if blocked then BLOCKED_GLOW else IDLE_GLOW
 			local level = resting + (1 - resting) * machine.power
 			if working then
-				level += 0.12 * math.sin(now * 5 + building.key)
+				level += 0.12 * math.sin(now * 5 + building.key) + POWER_GLOW * powerShare
 			end
 			if machine.flash > 0 then
 				machine.flash = math.max(machine.flash - dt * 5, 0)

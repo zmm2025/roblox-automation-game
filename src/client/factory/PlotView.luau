@@ -12,6 +12,7 @@ local GridRay = require(script.Parent.GridRay)
 local Kinds = require(script.Parent.Kinds)
 local Layout = require(script.Parent.Layout)
 local Pops = require(script.Parent.Pops)
+local Settings = require(ReplicatedStorage.Shared.rules.Settings)
 local Sim = require(ReplicatedStorage.Shared.sim.Sim)
 local Types = require(ReplicatedStorage.Shared.sim.Types)
 local Visuals = require(ReplicatedStorage.Shared.content.Visuals)
@@ -172,11 +173,10 @@ local function draw(self: PlotView, info: Types.BuildingInfo, change: Change)
 	end
 	local key = keyOf(info)
 	local look = Layout.look(self.layout, info)
-	local kind = Kinds.of[info.typeId]
-	local isLift = kind == "lift"
+	local isLift = Kinds.of[info.typeId] == "lift"
 	-- A sorter's lens and a tube's ring show what they're set to.
-	local shown = if isLift then info.config % 2 elseif BuildingModel.tint(kind, 0) then info.config else 0
-	local signature = `{info.typeId} {info.rot} {info.tier} {look.key} {shown}`
+	local setting = if isLift then info.config % 2 elseif Settings.isConfigurable(info.typeId) then info.config else 0
+	local signature = `{info.typeId} {info.rot} {info.tier} {look.key} {setting}`
 	local before = self.buildings[key]
 	if before and before.signature == signature then
 		before.id = info.id

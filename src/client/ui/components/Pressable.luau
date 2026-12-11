@@ -1,10 +1,12 @@
 --!strict
 --# selene: allow(mixed_table)
 -- The base of every button: a chunky face on a darker lip. It sinks and squashes when pressed, swells on hover, gets
--- an outline when selected with a gamepad, and can have a tooltip. Children go on the face.
+-- an outline when selected with a gamepad, and can have a tooltip. Children go on the face. With `onHold`, holding it
+-- down does that again and again, faster and faster, with any mouse button, touch or gamepad button.
 --   Pressable { fill = Theme.fills.green, onActivated = fn, Size = ..., children... }
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
 
 local Motion = require("../Motion")
 local New = require("../New")
@@ -16,6 +18,8 @@ local Vide = require(ReplicatedStorage.Packages.Vide)
 
 export type Props = {
 	onActivated: () -> (),
+	-- Called over and over while it's held down, until it returns false. A hold doesn't also activate it.
+	onHold: (() -> boolean)?,
 	fill: (Theme.Fill | () -> Theme.Fill)?,
 	radius: number?,
 	stroke: number?,
@@ -33,6 +37,54 @@ export type Props = {
 
 local PRESSED = 0.92
 local HOVERED = 1.05
+
+-- How long it's held before it starts repeating, the first gap and the shortest, and how much shorter each gap gets.
+local HOLD_SECONDS = 0.4
+local FIRST_GAP = 0.25
+local LEAST_GAP = 0.1
+local QUICKER = 0.82
+
+local PRESSES: { [Enum.UserInputType]: boolean } = {
+	[Enum.UserInputType.MouseButton1] = true,
+	[Enum.UserInputType.Touch] = true,
+	[Enum.UserInputType.Gamepad1] = true,
+}
+
+local function isPress(input: InputObject): boolean
+	if input.UserInputType == Enum.UserInputType.Gamepad1 then
+		return input.KeyCode == Enum.KeyCode.ButtonA
+	end
+	return PRESSES[input.UserInputType] == true
+end
+
+-- Calls `step` while the press that began with `input` stays down. Says whether it called it at all.
+local function repeatWhileHeld(input: InputObject, step: () -> boolean, disabled: () -> boolean, onFirst: () -> ())
+	local held = true
+	local ended
+	ended = UserInputService.InputEnded:Connect(function(other: InputObject)
+		if other.UserInputType == input.UserInputType and other.KeyCode == input.KeyCode then
+			held = false
+			ended:Disconnect()
+		end
+	end)
+	task.wait(HOLD_SECONDS)
+	local gap = FIRST_GAP
+	local isFirst = true
+	while held and not disabled() do
+		if isFirst then
+			isFirst = false
+			onFirst()
+		end
+		if not step() then
+			break
+		end
+		task.wait(gap)
+		gap = math.max(LEAST_GAP, gap * QUICKER)
+	end
+	if held then
+		ended:Disconnect()
+	end
+end
 
 -- Drawn around whatever the gamepad has selected.
 local function selectionImage(radius: number): any
@@ -71,6 +123,9 @@ return function(props: Props): any
 		return state() == Enum.GuiState.Hover and not disabled()
 	end
 
+	-- Set when a hold has done its thing, so that letting go doesn't do it once more.
+	local didHold = false
+
 	local function info(): TweenInfo
 		return if state() == Enum.GuiState.Press then Theme.motion.press else Theme.motion.release
 	end
@@ -82,8 +137,19 @@ return function(props: Props): any
 		SelectionImageObject = selectionImage(radius),
 
 		Activated = function()
-			if not disabled() then
+			if didHold then
+				didHold = false
+			elseif not disabled() then
 				props.onActivated()
+			end
+		end,
+		InputBegan = function(input: InputObject)
+			local onHold = props.onHold
+			if onHold and isPress(input) and not disabled() then
+				didHold = false
+				task.spawn(repeatWhileHeld, input, onHold, disabled, function()
+					didHold = true
+				end)
 			end
 		end,
 

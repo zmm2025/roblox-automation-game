@@ -3,13 +3,12 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Catalog = require(ReplicatedStorage.Shared.sim.Catalog)
 local Colors = require(script.Parent.Colors)
-local Content = require(ReplicatedStorage.Shared.content.Content)
 local Kinds = require(script.Parent.Kinds)
 local LanePath = require(script.Parent.LanePath)
 local Layout = require(script.Parent.Layout)
 local Pieces = require(script.Parent.Pieces)
+local Settings = require(ReplicatedStorage.Shared.rules.Settings)
 local Visuals = require(ReplicatedStorage.Shared.content.Visuals)
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
 
@@ -75,23 +74,35 @@ local function add(self: BuildingModel, part: BasePart, offset: CFrame)
 	table.insert(self.sizes, part.Size)
 end
 
--- The colour of a sorter's lens or a tube's ring, from what it's set to.
-function BuildingModel.tint(kind: string, config: number?): Color3?
+export type Tint = { color: Color3, material: Enum.Material?, transparency: number? }
+
+-- How a sorter's lens or a tube's ring looks, from what it's set to: a tube's ring in its channel's colour; a sorter's
+-- lens lit in its item's colour, clear for any rare, and dim when it picks out nothing.
+function BuildingModel.tint(kind: string, config: number?): Tint?
 	if kind == "tube_in" or kind == "tube_out" then
-		return Colors.of(Visuals.channels[config or 1] or Visuals.channels[1])
+		return { color = Colors.of(Visuals.channels[Settings.channel(config or 0)]) }
 	elseif kind == "sorter" then
-		local item = if config then Content.items[config] else nil
-		local art = item and Visuals.items[item.id]
-		if config == Catalog.ANY_VARIANT then
-			return Colors.of(Visuals.sorterAnyVariant)
+		local id = Settings.filterId(config or Settings.NO_FILTER)
+		if id == nil then
+			return { color = Colors.of(Visuals.sorterNone) }
+		elseif config == Settings.ANY_VARIANT then
+			return {
+				color = Colors.of(Visuals.sorterAnyVariant),
+				material = Enum.Material.Glass,
+				transparency = Visuals.sorterClear,
+			}
 		end
-		return Colors.of(if art then art.color else Visuals.sorterNone)
+		local art = Visuals.items[id]
+		return {
+			color = Colors.glow(if art then art.color else Visuals.sorterAnyVariant),
+			material = Enum.Material.Neon,
+		}
 	end
 	return nil
 end
 
 -- Adds a model's parts. `tint` colours its Tint parts.
-local function addModel(self: BuildingModel, name: string, at: CFrame, tint: Color3?)
+local function addModel(self: BuildingModel, name: string, at: CFrame, tint: Tint?)
 	for _, piece in Pieces.of(name) do
 		local part = piece.part:Clone()
 		local offset = at * piece.offset
@@ -99,7 +110,9 @@ local function addModel(self: BuildingModel, name: string, at: CFrame, tint: Col
 		if piece.role == "Glow" then
 			table.insert(self.glows, { part = part, color = part.Color })
 		elseif piece.role == "Tint" and tint then
-			part.Color = tint
+			part.Color = tint.color
+			part.Material = tint.material or part.Material
+			part.Transparency = tint.transparency or part.Transparency
 		end
 		if piece.role == "Spin" then
 			table.insert(self.spinners, {

@@ -5,7 +5,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Content = require(ReplicatedStorage.Shared.content.Content)
 local Quests = require(ReplicatedStorage.Shared.content.Quests)
-local Store = require("../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Text = require(ReplicatedStorage.Shared.util.Text)
 
@@ -35,6 +34,10 @@ function Wording.building(id: string): string
 	return lookUp(Strings.buildings, id).name
 end
 
+function Wording.item(id: string): string
+	return lookUp(Strings.items, id).name
+end
+
 -- A building with its Mk: "Drill Mk 2".
 function Wording.tier(id: string, tier: number): string
 	return `{Wording.building(id)} {lookUp(Strings.tiers, tier :: any)}`
@@ -44,7 +47,10 @@ function Wording.layer(number: number): string
 	return Text.fill(Strings.hud.depthGauge.label, { layer = number })
 end
 
-function Wording.orderTitle(order: Store.Order): string
+-- What a quest's goal asks for: the Store's Order.
+type Goal = { titleKey: "sell" | "sellTag", itemId: string, goal: number, [string]: any }
+
+function Wording.orderTitle(order: Goal): string
 	if order.titleKey == "sellTag" then
 		return Text.fill(Strings.orders.sellTag, { count = order.goal, tag = lookUp(Strings.tags, order.itemId) })
 	end
@@ -76,9 +82,18 @@ function Wording.rewardKey(unlock: Quests.Unlock): string
 		return "codex"
 	elseif entry.kind == "tier" then
 		return `{entry.id}_mk{entry.tier}`
+	elseif entry.kind == "hyperVein" or entry.kind == "recore" or entry.kind == "finale" then
+		return entry.kind
 	end
 	return entry.id
 end
+
+-- The icons of the unlocks that aren't buildings or upgrades.
+local REWARD_ICONS: { [string]: string } = {
+	hyperVein = "meteor",
+	recore = "recore",
+	finale = "star_beacon",
+}
 
 -- What a reward is called, and its icon.
 function Wording.reward(key: string): (string, string)
@@ -94,6 +109,9 @@ function Wording.reward(key: string): (string, string)
 		return Strings.codex.title, "codex"
 	elseif UPGRADES[key] then
 		return Wording.upgrade(key)
+	elseif (Strings.orders.rewards :: any)[key] then
+		-- The rest are boosted recipes.
+		return lookUp(Strings.orders.rewards, key), REWARD_ICONS[key] or "bolt"
 	end
 	return Wording.building(key), key
 end

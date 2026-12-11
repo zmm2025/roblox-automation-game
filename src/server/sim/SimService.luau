@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
 
+local Blueprints = require(ReplicatedStorage.Shared.rules.Blueprints)
 local Content = require(ReplicatedStorage.Shared.content.Content)
 local BuildPolicy = require(script.Parent.BuildPolicy)
 local Draft = require(script.Parent.Draft)
@@ -14,11 +15,13 @@ local Grid = require(ReplicatedStorage.Shared.sim.Grid)
 local Intake = require(script.Parent.Intake)
 local Net = require(ServerScriptService.Net)
 local PlotService = require(script.Parent.Parent.world.PlotService)
+local Prices = require(ReplicatedStorage.Shared.rules.Prices)
 local Signal = require(ReplicatedStorage.Packages.Signal)
 local Sim = require(ReplicatedStorage.Shared.sim.Sim)
 local SyncConfig = require(ReplicatedStorage.Shared.net.SyncConfig)
 local TokenBucket = require(script.Parent.TokenBucket)
 local Types = require(ReplicatedStorage.Shared.sim.Types)
+local Upgrades = require(ReplicatedStorage.Shared.rules.Upgrades)
 local Wire = require(ReplicatedStorage.Shared.net.Wire)
 
 type Event<T...> = {
@@ -329,6 +332,66 @@ local function judge(player: Player, viewer: Viewer, request: BuildRequest): str
 		end
 	end
 	return reason
+end
+
+-- Runs commands that the server worked out for a player, such as a blueprint's, as if they had asked for them: checked,
+-- paid for and sent to everyone. All of them or none. Returns a reason from Intake.
+function SimService.requestFor(player: Player, plotIndex: number, list: { Types.Command }): string
+	local plot = plots[plotIndex]
+	if plot == nil or plot.owner ~= player then
+		return Intake.Reason.NotYourPlot
+	end
+	local commands, wired = {}, {}
+	for _, command in list do
+		local packed = wire:pack(command)
+		local same = if packed then wire:unpack(packed) else nil
+		if packed == nil or same == nil then
+			return Intake.Reason.BadRequest
+		end
+		table.insert(commands, same)
+		table.insert(wired, packed)
+	end
+	local reason = Intake.accept(player, draftOf(plot), commands)
+	if reason == Intake.Reason.Ok then
+		for i, command in commands do
+			queue(plot, command, wired[i])
+		end
+	end
+	return reason
+end
+
+-- Works out how to build a floor of a plot again from its blueprint, as it will be once what is waiting has been done.
+-- See Blueprints.rebuild.
+function SimService.planRebuild(
+	plotIndex: number,
+	saved: Blueprints.Saved,
+	floor: number,
+	levels: Upgrades.Levels,
+	cash: number?
+): Blueprints.Rebuild?
+	local plot = plots[plotIndex]
+	if plot == nil then
+		return nil
+	end
+	local owned = Prices.count(SimService.layout(plotIndex))
+	return Blueprints.rebuild(draftOf(plot).view, saved, floor, owned, levels, cash)
+end
+
+-- Empties a plot and seals every floor but the first, for a Recore. Its subscribers get the empty plot.
+function SimService.resetPlot(plotIndex: number)
+	local plot = plots[plotIndex]
+	if plot == nil then
+		return
+	end
+	PlotService.relock(plotIndex)
+	world:removePlot(plotIndex)
+	world:addPlot(plotIndex, math.random(0, 2 ^ 31 - 1))
+	plot.commands = {}
+	plot.wired = {}
+	plot.draft = nil
+	plot.isQuiet = true
+	plot.layoutChanged = true
+	Net.PlotState.fireList(allViewers(), stateOf(plotIndex, false))
 end
 
 -- Handles a build request as if it had come from the player's client, and answers it.

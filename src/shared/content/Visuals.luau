@@ -78,10 +78,12 @@ local Visuals = {
 		tube_out = { model = "tube_out" },
 	} :: { [string]: Building },
 
-	-- A sorter's lens when it picks out nothing, and when it picks out anything rare.
-	sorterNone = "#e9f1ff",
-	sorterAnyVariant = "#ffc93d",
-	-- The cargo tubes' channels, in the order of Strings.channels.
+	-- A sorter's lens: dim when it picks out nothing, and clear glass, this see-through, when it picks out anything rare.
+	-- It glows in an item's colour when it picks out that item.
+	sorterNone = "#3a3550",
+	sorterAnyVariant = "#f4fbff",
+	sorterClear = 0.35,
+	-- The cargo tubes' channels, numbered from 1, in the order of Strings.channels.
 	channels = { "#ff3b4e", "#ff8a1f", "#ffe14d", "#43e56b", "#4de8ff", "#3d6bff", "#a259ff", "#ff4df0" },
 
 	core = "core_intake",
@@ -97,6 +99,9 @@ local Visuals = {
 		voltite_ore = "node_storm_vein",
 		stardust = "node_stardust",
 	} :: { [string]: string },
+
+	-- The ring that runs across a floor when its power reaches the most.
+	surge = "#ffe14d",
 
 	items = {
 		sunstone_ore = { model = "item_sunstone_ore", color = "#ffb02e" },

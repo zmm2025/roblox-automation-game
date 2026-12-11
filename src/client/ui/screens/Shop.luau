@@ -32,6 +32,7 @@ local REGULAR = {
 	effect = 19,
 	pip = 9,
 	button = 196,
+	max = 92,
 	price = 28,
 	lock = 18,
 	pad = 18,
@@ -45,6 +46,7 @@ local COMPACT = {
 	effect = 12,
 	pip = 6,
 	button = 132,
+	max = 62,
 	price = 19,
 	lock = 12,
 	pad = 10,
@@ -190,7 +192,7 @@ local function Row(id: string, order: number, layout: typeof(REGULAR)): any
 
 	local function left(y: number, height: number, more: { [any]: any }): any
 		more.Position = UDim2.new(0, textLeft, 0.5, y)
-		more.Size = UDim2.new(1, -textLeft - layout.button - 28, 0, height)
+		more.Size = UDim2.new(1, -textLeft - layout.button - layout.max - 36, 0, height)
 		more.TextXAlignment = Enum.TextXAlignment.Left
 		return Label(more :: any)
 	end
@@ -273,8 +275,16 @@ local function Row(id: string, order: number, layout: typeof(REGULAR)): any
 			onActivated = function()
 				if not maxed() then
 					-- The server says no when they can't afford it.
-					Net.BuyUpgrade.fire({ id = id })
+					Net.BuyUpgrade.fire({ id = id, max = false })
 				end
+			end,
+			-- Held down, it keeps buying, quicker and quicker, until they can't afford the next.
+			onHold = function()
+				if maxed() or not affordable() then
+					return false
+				end
+				Net.BuyUpgrade.fire({ id = id, max = false })
+				return true
 			end,
 			New("UIListLayout")({
 				FillDirection = Enum.FillDirection.Horizontal,
@@ -309,6 +319,31 @@ local function Row(id: string, order: number, layout: typeof(REGULAR)): any
 				end,
 				color = function()
 					return if maxed() or affordable() then Theme.colors.white else Theme.colors.danger
+				end,
+			}),
+		}),
+		Pressable({
+			Name = "BuyMax",
+			radius = layout.row * 0.2,
+			lip = if layout == COMPACT then 4 else 6,
+			fill = function()
+				return if affordable() then Theme.fills.gold else Theme.fills.disabled
+			end,
+			Visible = function()
+				return not locked() and not maxed()
+			end,
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, -20 - layout.button, 0.5, 0),
+			Size = UDim2.fromOffset(layout.max, layout.row * 0.68),
+			onActivated = function()
+				Net.BuyUpgrade.fire({ id = id, max = true })
+			end,
+			Label({
+				Text = Strings.shop.buyMax,
+				size = layout.price,
+				Size = UDim2.fromScale(1, 1),
+				color = function()
+					return if affordable() then Theme.colors.white else Theme.colors.muted
 				end,
 			}),
 		}),

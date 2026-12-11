@@ -13,11 +13,13 @@ local Eye = require(script.Parent.Eye)
 local FloorProps = require(script.Parent.FloorProps)
 local GridRay = require(script.Parent.GridRay)
 local Items = require(script.Parent.Items)
+local LanePath = require(script.Parent.LanePath)
 local Layout = require(script.Parent.Layout)
 local Machines = require(script.Parent.Machines)
 local PlotView = require(script.Parent.PlotView)
 local Pops = require(script.Parent.Pops)
 local QualityTier = require(script.Parent.QualityTier)
+local Settings = require(ReplicatedStorage.Shared.rules.Settings)
 local Signal = require(ReplicatedStorage.Packages.Signal)
 local Sim = require(ReplicatedStorage.Shared.sim.Sim)
 local Source = require(script.Parent.Source)
@@ -88,6 +90,23 @@ local hooks: PlotView.Hooks = {
 	end,
 	disturbed = Items.disturb,
 }
+
+-- Sparks in the tube's colour as an item goes up a Tube Launcher: at the mouth under its hood, and at the top of its
+-- glass as it shoots off. As one drops out of a Catcher: at the top of its glass, and at the mouth of its funnel.
+local MOUTH = Vector3.yAxis * LanePath.TUBE_TOP
+local CAP = Vector3.yAxis * LanePath.TUBE_CAP
+Items.whoosh = function(cell: Vector3, config: number)
+	local color = Colors.glow(Visuals.channels[Settings.channel(config)])
+	Effects.burst(cell + MOUTH, color, 3)
+	Effects.burst(cell + CAP, color, 5)
+	FactoryView.cue:Fire("TubeLaunch", cell + MOUTH)
+end
+Items.caught = function(cell: Vector3, config: number)
+	local color = Colors.glow(Visuals.channels[Settings.channel(config)])
+	Effects.burst(cell + CAP, color, 3)
+	Effects.burst(cell + MOUTH, color, 3)
+	FactoryView.cue:Fire("TubeCatch", cell + MOUTH)
+end
 
 local function applyQuality()
 	local art = Visuals.quality[quality.tier]

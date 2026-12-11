@@ -4,8 +4,9 @@
 -- Lune.
 
 export type Route = {
-	-- bend: a belt that turns. merge: from the side onto a straight belt. upper: over a bridge.
-	kind: "straight" | "bend" | "merge" | "splitter" | "upper" | "lift",
+	-- bend: a belt that turns. merge: from the side onto a straight belt. upper: over a bridge. tube: into a Tube
+	-- Launcher, to the middle and up into the tube. catch: out of a Tube Catcher, down from the tube and out.
+	kind: "straight" | "bend" | "merge" | "splitter" | "upper" | "lift" | "tube" | "catch",
 	-- The side of the cell it comes in from, and the side it leaves by.
 	side: number,
 	dir: number,
@@ -37,6 +38,10 @@ local LanePath = {
 	-- How far through a belt the slope down from a bridge ends. The slope up to one is the same from the other end.
 	SLOPE = 0.65,
 	FLOOR_HEIGHT = 48,
+	-- Where items go into a tube, and come out of one: the mouth under a Launcher's hood and a Catcher's funnel.
+	TUBE_TOP = 2.7,
+	-- The top of a tube's glass, under its glowing cap.
+	TUBE_CAP = 6.9,
 }
 
 local HALF_CELL = 2
@@ -45,6 +50,10 @@ local BEND_STEPS = 8
 local SLOPE_STEPS = 20
 -- A lift's way in and out are each a tenth of its length.
 local LIFT_STEPS = 10
+-- How far along a Launcher items reach its middle, and how far along a Catcher they reach the floor.
+local TUBE_TURN = 0.55
+local CATCH_DROP = 0.4
+local TUBE_STEPS = 12
 -- Items hop over a belt's rail to get onto it from the side.
 local HOP_HEIGHT = 0.35
 local HOP_END = 0.4
@@ -68,6 +77,21 @@ local function at(route: Route, t: number): (number, number, number)
 	elseif kind == "upper" then
 		local y = upper + (LanePath.CREST - upper) * (1 - math.abs(2 * t - 1))
 		return inX + (outX - inX) * t, y, inZ + (outZ - inZ) * t
+	elseif kind == "tube" then
+		if t < TUBE_TURN then
+			local s = t / TUBE_TURN
+			return inX * (1 - s), deck, inZ * (1 - s)
+		end
+		-- Faster and faster, up into the tube.
+		local s = (t - TUBE_TURN) / (1 - TUBE_TURN)
+		return 0, deck + (LanePath.TUBE_TOP - deck) * s * s, 0
+	elseif kind == "catch" then
+		if t < CATCH_DROP then
+			local s = t / CATCH_DROP
+			return 0, LanePath.TUBE_TOP + (deck - LanePath.TUBE_TOP) * (1 - (1 - s) * (1 - s)), 0
+		end
+		local s = (t - CATCH_DROP) / (1 - CATCH_DROP)
+		return outX * s, deck, outZ * s
 	end
 
 	local y = deck
@@ -97,6 +121,8 @@ end
 local function stepsOf(route: Route): number
 	if route.kind == "lift" then
 		return LIFT_STEPS
+	elseif route.kind == "tube" or route.kind == "catch" then
+		return TUBE_STEPS
 	elseif route.kind == "upper" then
 		return 2
 	elseif route.down ~= route.up then
@@ -111,8 +137,11 @@ end
 
 -- The way an item faces at `t`.
 local function face(route: Route, t: number): (number, number, number)
-	if route.kind == "lift" then
+	if route.kind == "lift" or route.kind == "catch" then
 		return DX[route.dir + 1], 0, DZ[route.dir + 1]
+	elseif route.kind == "tube" then
+		-- Away from the side it came in from, even going up.
+		return -DX[route.side + 1], 0, -DZ[route.side + 1]
 	end
 	local before, after = math.max(t - 0.01, 0), math.min(t + 0.01, 1)
 	local ax, ay, az = at(route, before)

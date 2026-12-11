@@ -560,6 +560,23 @@ add("sorter", MINT, function(main, dark)
 	}
 end)
 
+-- A tube end: a ring with an arrow into it (in) or out of it (out).
+local function tube(isIn: boolean): Draw
+	return function(main, dark, light)
+		local tip, tail = if isIn then 30 else 14, if isIn then 86 else 64
+		return {
+			ring(50, 30, 70, 14, main),
+			disc(50, 30, 34, dark),
+			line(50, tail, 50, tip + 20, 16, light),
+			line(50, tip, 34, tip + 18, 14, light),
+			line(50, tip, 66, tip + 18, 14, light),
+		}
+	end
+end
+
+add("tube_in", PURPLE, tube(true))
+add("tube_out", PINK, tube(false))
+
 add("core", GOLD, function(main, dark, light)
 	return {
 		box(50, 92, 16, 16, light, 45, 0.1),
@@ -623,7 +640,8 @@ local ITEMS: { [string]: { draw: Draw, color: string } } = {
 	volt_coil = { draw = lens, color = "A45CFF" },
 	storm_battery = { draw = bar, color = "8B6CFF" },
 	stardust = { draw = ore, color = "FF45E0" },
-	star_shard = { draw = gem, color = "FF7BF0" },
+	bolt_crystal = { draw = gem, color = "FFF04D" },
+	starsteel = { draw = bar, color = "FF7BF0" },
 	pocket_star = {
 		draw = function(main)
 			return { disc(50, 50, 90, PURPLE), glyph("★", 50, 46, 70, main) }

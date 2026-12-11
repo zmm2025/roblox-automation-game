@@ -119,7 +119,7 @@ describe("coming back", function()
 		for _, name in { "wallet", "progress", "upgrades", "codex", "settings", "blueprints" } do
 			expect(now[name]).toEqual(kept[name])
 		end
-		expect(heard.wallet).toEqual({ cash = 123_456, cashPerSecond = 0, sparks = 45, shards = 6 })
+		expect(heard.wallet).toEqual({ cash = 123_456, cashPerSecond = 0, sparks = 45, shards = 6, lifetime = 999_999 })
 	end)
 
 	it("keeps players apart", function()
