@@ -39,7 +39,8 @@ local function draw(parent: Instance, origin: CFrame, layer: number, pieces: { S
 				CollectionService:AddTag(floating, "WorldBob")
 			end
 			local lit = parts.Glow
-			if lit and piece.light then
+			-- Lights only matter close up, and each one costs an instance.
+			if lit and piece.light and near then
 				local light = Instance.new("PointLight")
 				light.Color = if piece.light == "lantern" then LANTERN_LIGHT else Kit.colors(layer).glow
 				light.Range = piece.range or 30

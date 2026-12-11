@@ -111,8 +111,8 @@ local function buildCave(parent: Instance, origin: CFrame, plotIndex: number, la
 	buildRock(parent, origin, layer, Scenery.walls(plotIndex, layer))
 end
 
-local function buildCore(parent: Instance, origin: CFrame, floor: number)
-	local core = newModel("Core", parent)
+-- The Core's parts go straight into the floor's model, as do the lift pad's, to keep the world's instances down.
+local function buildCore(core: Instance, origin: CFrame, floor: number)
 	local base = origin * CFrame.new(CORE)
 
 	local intake = Kit.place(core, Visuals.core, base, { name = "Intake", solid = true, shadow = true })
@@ -143,8 +143,7 @@ local function buildDrillTip(parent: Instance, origin: CFrame)
 	turn(tip.TipSpin, BIT_SPIN)
 end
 
-local function buildLiftPad(parent: Instance, origin: CFrame, color: Color3)
-	local pad = newModel("LiftPad", parent)
+local function buildLiftPad(pad: Instance, origin: CFrame, color: Color3)
 	local centre = origin * CFrame.new(PAD)
 	Kit.place(pad, Visuals.liftPad, centre, { name = "Pad", glow = color })
 	Shapes.cylinder(
@@ -152,7 +151,7 @@ local function buildLiftPad(parent: Instance, origin: CFrame, color: Color3)
 		centre * CFrame.new(0, 6, 0),
 		5.6,
 		12,
-		{ name = "Shine", color = color, material = NEON, transparency = 0.85 }
+		{ name = "PadShine", color = color, material = NEON, transparency = 0.85 }
 	)
 	-- A chevron pointing down.
 	for _, side in { -1, 1 } do
@@ -160,7 +159,7 @@ local function buildLiftPad(parent: Instance, origin: CFrame, color: Color3)
 			pad,
 			centre * CFrame.new(side * 0.7, 9, 0) * CFrame.Angles(0, 0, side * math.rad(45)),
 			Vector3.new(2.4, 0.6, 0.6),
-			{ name = "Chevron", color = Color3.new(1, 1, 1), material = NEON }
+			{ name = "PadChevron", color = Color3.new(1, 1, 1), material = NEON }
 		)
 	end
 end
@@ -245,10 +244,9 @@ function FloorBuilder.open(model: Model, plotIndex: number, floor: number, quiet
 	local origin = WorldConfig.floorOrigin(plotIndex, floor)
 	local colors = Kit.colors(floor)
 
-	local cave = newModel("Cave", model)
-	buildCave(cave, origin, plotIndex, floor)
-	buildCore(cave, origin, floor)
-	buildLiftPad(cave, origin, colors.accent)
+	buildCave(model, origin, plotIndex, floor)
+	buildCore(model, origin, floor)
+	buildLiftPad(model, origin, colors.accent)
 
 	local seal = model:FindFirstChild("Seal")
 	if seal and quiet then
@@ -260,13 +258,10 @@ end
 
 -- Lights an open floor's lift pad up, or leaves it dark when there is nowhere to go.
 function FloorBuilder.setLiftActive(model: Model, active: boolean)
-	local pad = model:FindFirstChild("LiftPad", true)
-	if not pad then
-		return
-	end
-	for _, part in pad:GetChildren() do
-		if part:IsA("BasePart") and part.Name ~= "PadBody" then
-			part.Transparency = if not active then 1 elseif part.Name == "Shine" then 0.85 else 0
+	for _, part in model:GetChildren() do
+		local isPad = string.sub(part.Name, 1, 3) == "Pad" and part.Name ~= "PadBody"
+		if isPad and part:IsA("BasePart") then
+			part.Transparency = if not active then 1 elseif part.Name == "PadShine" then 0.85 else 0
 		end
 	end
 end

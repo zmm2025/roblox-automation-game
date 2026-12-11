@@ -119,7 +119,7 @@ local Visuals = {
 		stardust = { model = "item_stardust", color = "#e9a6ff" },
 		starsteel = { model = "item_starsteel", color = "#8dffe6" },
 		-- The finale's item, so it shines brightest of all.
-		pocket_star = { model = "item_pocket_star", color = "#ff6ef0", glow = 1, light = 10 },
+		pocket_star = { model = "item_pocket_star", color = "#ff6ef0", glow = 0.75, light = 10 },
 		gem_common = { model = "item_gem_round", tint = "#e9f1ff", color = "#e9f1ff" },
 		gem_uncommon = { model = "item_gem_emerald", tint = "#3ddc84", color = "#3ddc84" },
 		gem_rare = { model = "item_gem_round", tint = "#3d8bff", color = "#3d8bff" },

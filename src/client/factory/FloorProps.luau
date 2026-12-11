@@ -106,7 +106,7 @@ function FloorProps.findCore(self: FloorProps)
 		return
 	end
 	local at: Instance? = workspace
-	for _, name in { "World", "Plots", `Plot{self.plotIndex}`, `Floor{self.floor}`, "Cave", "Core", "IntakeGlow" } do
+	for _, name in { "World", "Plots", `Plot{self.plotIndex}`, `Floor{self.floor}`, "IntakeGlow" } do
 		at = at and at:FindFirstChild(name)
 	end
 	if at and at:IsA("BasePart") then

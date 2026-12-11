@@ -243,7 +243,7 @@ function Scenery.props(plotIndex: number, floor: number): { Piece }
 	local scale = heroes.largeScale
 	local large = onBack(heroes.large, random(17, 22), largeOut(scale), 0, 0, scale)
 	large.light, large.range = "glow", 48
-	onBack(heroes.medium, random(72, 80), out(heroes.mediumReach, 1.5), 0, spin, 1.5)
+	onBack(heroes.medium, random(72, 80), out(heroes.mediumReach, 1.5), 0, spin, 1.5).near = true
 	onWest(heroes.medium, random(20, 30), out(heroes.mediumReach, 1.4), 0, -spin, 1.4).near = true
 	onEast(heroes.medium, random(34, 46), out(heroes.mediumReach, 1.6), 0, spin, 1.6).near = true
 	onBack(heroes.small, 36, out(heroes.smallReach, 1.6), 0, spin * 2, 1.6).near = true
@@ -279,8 +279,8 @@ function Scenery.props(plotIndex: number, floor: number): { Piece }
 		onWest("shaft_lantern", 46, hook, 20, 0, 1.9),
 		onEast("shaft_lantern", 22, hook, 22, 0, 1.9),
 	}
-	for i, lantern in lanterns do
-		lantern.near = i > 1
+	for _, lantern in lanterns do
+		lantern.near = true
 		lantern.light, lantern.range = "lantern", 34
 	end
 
