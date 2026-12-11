@@ -1,5 +1,10 @@
 --!strict
 -- How the simulated player behaves. Times are in seconds and distances in studs.
+--
+-- The times for each action come from recorded playthroughs of the opening, in which placing a building, drawing a
+-- belt or buying in the Shop took a real player several seconds each, not one. With them, the active persona reaches
+-- layer 2 of that version's content within 20% of the real scripted runs, which got there in 7:22 to 8:11. The casual
+-- persona is a new player who doesn't know the game yet, and the pacing check holds it to its own targets.
 
 local Content = require("../../src/shared/content/Content")
 
@@ -9,12 +14,25 @@ export type Persona = {
 	mines: boolean,
 	-- Multiplies every time below.
 	slowness: number,
+	-- Builds no more than one forge for this many drills on a floor, until a goal has taken longer than that.
+	drillsPerForge: number?,
+	stalledSeconds: number?,
+	-- Doesn't keep at it: mines for a while and then not for a while, and after buying a number of things, buys nothing
+	-- for a while.
+	habit: { mineSeconds: number, restSeconds: number, spree: number, breakSeconds: number }?,
 }
 
 local personas: { [string]: Persona } = {
 	active = { about = "Builds, and mines by hand while saving up", mines = true, slowness = 1 },
+	casual = {
+		about = "Plays like a typical new player: slower, with too few Forges, and not always buying or mining",
+		mines = true,
+		slowness = 1.4,
+		drillsPerForge = 2.5,
+		stalledSeconds = 75,
+		habit = { mineSeconds = 20, restSeconds = 30, spree = 4, breakSeconds = 20 },
+	},
 	idle = { about = "Builds, and waits while saving up", mines = false, slowness = 1 },
-	slow = { about = "Like active, but takes twice as long over everything", mines = true, slowness = 2 },
 }
 
 local Settings = {
@@ -22,15 +40,26 @@ local Settings = {
 
 	-- Roblox's default walking speed, a second.
 	walkSpeed = 16,
-	-- The pickaxe's own cooldown: the player holds the button down.
-	swingSeconds = Content.handTools.pickaxe.cooldownSeconds,
-	-- Choosing a building, aiming it and placing it. Also for an upgrade, or for clearing what is in the way.
-	placeSeconds = 1.5,
+	-- The pickaxe's own cooldown, as the player holds the button down, and a little for the frames in between.
+	swingSeconds = Content.handTools.pickaxe.cooldownSeconds + 0.05,
+	-- Turning to face somewhere else, before setting off to mine or to sell.
+	turnSeconds = 1,
+	-- Opening build mode, or closing it.
+	buildModeSeconds = 1,
+	-- Choosing a building, aiming it and placing it.
+	placeSeconds = 4,
+	-- Finding a building to upgrade, or clearing what is in the way.
+	tierSeconds = 3,
+	clearSeconds = 1,
+	-- Deciding what to put where, before a step that places something.
+	decideSeconds = 5,
+	-- Opening the Shop and buying something there.
+	shopSeconds = 4,
 	-- Drawing a line of belts: the same to start it, and then this much more for each cell.
-	dragSeconds = 1.5,
-	dragCellSeconds = 0.15,
+	dragSeconds = 6,
+	dragCellSeconds = 0.25,
 	-- Reading what a quest just unlocked. Also getting one's bearings when the game starts.
-	readSeconds = 4,
+	readSeconds = 5,
 	-- The ride down to a new layer, from game-design.md.
 	breakthroughSeconds = 3,
 	-- The lift between floors is instant, so this is for stepping onto the pad and looking round.
@@ -46,15 +75,19 @@ local Settings = {
 	-- Mining for cash has to save more waiting than this to be worth it.
 	mineSavesSeconds = 2,
 	-- The player buys an upgrade before the next building if it pays for itself within this.
-	paybackSeconds = 60,
+	paybackSeconds = 180,
 	-- About how much of the time is spent mining, for how soon Pickaxe Power pays for itself.
 	miningShare = 0.4,
 	-- An upgrade that earns nothing is treated as if its payback were this many times as long as it takes to afford, or
 	-- the second one for a bigger backpack that isn't needed yet.
 	comfortFactor = 3,
 	needlessFactor = 12,
+	-- While saving up, the player still buys what costs less than this much income.
+	bargainSeconds = 6,
 	-- Building again after a Recore, what costs less than this much income comes first.
 	cheapSeconds = 20,
+	-- How much further along than the others the deepest floor may get, as a share of each floor, while building again.
+	rebuildLead = 0.3,
 	-- Even a player who doesn't mine does, when a quest gets nowhere for this long.
 	stuckSeconds = 30,
 	-- A backpack with room for fewer hits than this is too small.

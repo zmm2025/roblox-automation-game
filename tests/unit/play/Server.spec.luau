@@ -250,9 +250,12 @@ describe("a factory", function()
 			{ kind = "Place", typeId = "belt", floor = 1, x = NODE.x + 1, z = 21, rot = 2 },
 		})
 		stand(session, player, 2, 2)
-		session:run(30)
-		expect(heard.Wallet.cash > 20).toBe(true)
+		-- Before it finishes the second quest.
+		session:run(5)
+		expect(heard.Wallet.cash > 0).toBe(true)
 		expect(heard.Progress.sold * 2).toBe(heard.Wallet.cash)
+		session:run(25)
+		expect(heard.Wallet.cash > 20).toBe(true)
 		expect(heard.Wallet.cashPerSecond).toBeCloseTo(1, 0.25)
 	end)
 

@@ -171,7 +171,7 @@ describe("validate", function()
 	finds("layer 1 quest 2: no building is called fordge", function(content)
 		content.quests[1][2].unlocks[1].id = "fordge"
 	end)
-	finds("layer 2 quest 3: forge has no tier 4", function(content)
+	finds("layer 2 quest 3: drill has no tier 4", function(content)
 		content.quests[2][3].unlocks[1].tier = 4
 	end)
 	finds("layer 1 quest 7: it opens layer 3", function(content)

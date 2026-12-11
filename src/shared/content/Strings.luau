@@ -351,16 +351,17 @@ return {
 			gamepad = "Press {key} to mine again",
 		},
 		open_build = {
-			prompt = "Open Build to upgrade a Drill",
-			keyboard = "Press {key} to upgrade a Drill",
-			touch = "Tap Build to upgrade a Drill",
-			gamepad = "Press {key} to upgrade a Drill",
+			prompt = "Open Build to upgrade a {part}",
+			keyboard = "Press {key} to upgrade a {part}",
+			touch = "Tap Build to upgrade a {part}",
+			gamepad = "Press {key} to upgrade a {part}",
 		},
-		upgrade_drill = {
-			prompt = "Upgrade a Drill to Mk 2",
-			keyboard = "Point at a Drill, press {key}",
-			touch = "Tap a Drill, then Upgrade",
-			gamepad = "Aim at a Drill, press {key}",
+		-- {part} is the building a quest has just let go up a Mk.
+		upgrade_part = {
+			prompt = "Upgrade a {part} to Mk 2",
+			keyboard = "Point at a {part}, press {key}",
+			touch = "Tap a {part}, then Upgrade",
+			gamepad = "Aim at a {part}, press {key}",
 		},
 		open_shop = {
 			prompt = "New upgrade! Open the Shop",

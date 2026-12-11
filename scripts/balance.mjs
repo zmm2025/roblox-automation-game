@@ -6,7 +6,8 @@
 //   node scripts/balance.mjs compare --with <folder> [--seeds 5]
 //
 // The first prints when everything happened for each persona, and puts reports and charts in build/balance. `check`
-// fails if the pacing misses a target in tools/balance/targets.mjs. `layouts` draws the factories that the player
+// fails if the pacing misses a target in tools/balance/targets.mjs. To keep it quick, only the first seeds play the
+// whole game, and the rest stop after layer 3. `layouts` draws the factories that the player
 // ends up with. `compare` draws this version next to the reports in a folder, such as a copy of an earlier version's
 // build/balance. The plans it follows are in tools/balance/plans.luau.
 //
@@ -17,16 +18,18 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 
 import { chart, tables } from "../tools/balance/charts.mjs";
-import { cashChart, gapChart, questChart } from "../tools/balance/compare.mjs";
+import { cashChart, gapChart, layerChart, questChart, shareChart } from "../tools/balance/compare.mjs";
 import { table } from "../tools/balance/format.mjs";
 import { rasterise, save } from "../tools/balance/image.mjs";
 import * as report from "../tools/balance/report.mjs";
 import { FOLDER, PERSONAS, load, playAll } from "../tools/balance/run.mjs";
-import { GAP_LIMITS, judge } from "../tools/balance/targets.mjs";
+import { GAP_LIMITS, LAYER_LIMITS, SHORT_LAYERS, judge } from "../tools/balance/targets.mjs";
 import { ScriptError, main } from "./lib.mjs";
 
 const USAGE = "usage: node scripts/balance.mjs [check | layouts | compare --with FOLDER] [--seed N] [--seeds N]";
 const SEEDS = 5;
+/** How many of the seeds play the whole game. */
+const WHOLE = 2;
 
 function print({ title, heads, rows }) {
 	console.log(`\n${title}\n`);
@@ -39,14 +42,17 @@ function mustBeClean(reports) {
 	if (errors.length > 0) throw new ScriptError(`The plans have mistakes:\n${errors.join("\n")}`);
 }
 
-/** Plays every persona on each seed. */
+/** Plays every persona on each seed: the whole game on the first few, and the first layers on the rest. */
 async function measure(seeds) {
 	const numbers = Array.from({ length: seeds }, (_, i) => i + 1);
-	const reports = await playAll(numbers.flatMap((seed) => PERSONAS.map((persona) => [persona, seed])));
+	const options = (seed) => (seed <= WHOLE ? {} : { lastLayer: SHORT_LAYERS });
+	// The whole games take longest, so they start first.
+	const reports = await playAll(numbers.flatMap((seed) => PERSONAS.map((persona) => [persona, seed, options(seed)])));
 	mustBeClean(reports);
-	const games = numbers.map((seed) =>
-		Object.fromEntries(reports.filter((each) => each.seed === seed).map((each) => [each.persona, each])),
-	);
+	const games = numbers.map((seed) => ({
+		...Object.fromEntries(reports.filter((each) => each.seed === seed).map((each) => [each.persona, each])),
+		whole: seed <= WHOLE,
+	}));
 	return { judged: judge(games), games };
 }
 
@@ -67,20 +73,34 @@ async function show(seed) {
 	mustBeClean(reports);
 }
 
-/** The reports of an earlier version, for as many of the seeds as it has. */
-function saved(folder, persona, seeds) {
+/** The reports of an earlier version, for as many of the seeds as it has. One it may not have had is left out. */
+function saved(folder, persona, seeds, { optional = false } = {}) {
 	const files = Array.from({ length: seeds }, (_, i) => path.join(folder, `${persona}-${i + 1}.json`)).filter(existsSync);
-	if (files.length === 0) throw new ScriptError(`There are no reports for ${persona} in ${folder}`);
+	if (files.length === 0 && !optional) throw new ScriptError(`There are no reports for ${persona} in ${folder}`);
 	return files.map(load);
 }
 
 async function compare(folder, seeds) {
-	const { games } = await measure(seeds);
+	const { games: all } = await measure(seeds);
+	const games = all.filter(({ whole }) => whole);
+	seeds = games.length;
 	const versions = [
-		{ name: "Before", reports: saved(folder, "active", seeds), idle: saved(folder, "idle", seeds) },
-		{ name: "After", reports: games.map(({ active }) => active), idle: games.map(({ idle }) => idle) },
+		{
+			name: "Before",
+			reports: saved(folder, "active", seeds),
+			casual: saved(folder, "casual", seeds, { optional: true }),
+			idle: saved(folder, "idle", seeds),
+		},
+		{
+			name: "After",
+			reports: games.map(({ active }) => active),
+			casual: games.map(({ casual }) => casual),
+			idle: games.map(({ idle }) => idle),
+		},
 	];
 	await save(path.join(FOLDER, "gaps.svg"), gapChart(versions, GAP_LIMITS));
+	await save(path.join(FOLDER, "layers.svg"), layerChart(versions, LAYER_LIMITS));
+	await save(path.join(FOLDER, "shares.svg"), shareChart(versions));
 	await save(path.join(FOLDER, "cash.svg"), cashChart(versions));
 	await save(path.join(FOLDER, "quests.svg"), questChart(versions));
 }

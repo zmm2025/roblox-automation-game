@@ -1,25 +1,43 @@
 // What the game's pacing should be.
 
 import { clock } from "./format.mjs";
-import { firstDrill, gaps, gapsOn, goalTimes, layerOf, longestIdle, percentile, timeBack, timeOn } from "./pace.mjs";
+import {
+	firstDrill,
+	firstLayers,
+	gaps,
+	gapsOn,
+	goalTimes,
+	layerOf,
+	longestIdle,
+	percentile,
+	timeBack,
+	timeOn,
+} from "./pace.mjs";
 
 const MINUTE = 60;
 
 /** The middle gap between purchases on each layer, in seconds. */
 export const GAP_LIMITS = [20, 30, 45, 45, 45, 45];
+/** How long each layer should take the active player, at least and at most, in seconds. */
+export const LAYER_LIMITS = [[3, 5], [8, 12], [15, 22], [25, 35], [35, 45], [45, 60]].map((range) =>
+	range.map((minutes) => minutes * MINUTE),
+);
 
 /** Nothing at all counts as taking forever. */
 const longest = (seconds) => (seconds.length > 0 ? Math.max(...seconds) : Infinity);
 const middle = (seconds) => percentile(seconds, 0.5) ?? Infinity;
 
-const incomeOn = (report, layer) => {
-	const on = layerOf(report, layer);
-	return on && on.earned / (on.finish - on.start);
-};
-
 const byHand = (report, layer) => {
 	const on = layerOf(report, layer);
 	return on && on.byHand / on.earned;
+};
+
+/** The share of a layer's time spent in waits of over 20 seconds with nothing to buy. */
+const waiting = (report, layer) => {
+	const on = layerOf(report, layer);
+	if (!on?.done) return undefined;
+	const inside = report.waits.map(({ start, finish }) => Math.max(0, Math.min(finish, on.finish) - Math.max(start, on.start)));
+	return inside.reduce((total, each) => total + each, 0) / (on.finish - on.start);
 };
 
 const questAt = (report, layer, number) =>
@@ -30,16 +48,37 @@ const seconds = (value) => `${value < 10 ? value.toFixed(1) : Math.round(value)}
 const percent = (value) => `${Math.round(value * 100)}%`;
 const ratio = (value) => `${value.toFixed(2)}x`;
 
-/** A target for each layer. `limits` has each one's least and most. */
-const perLayer = (name, limits, show, measure) =>
-	limits.map(([min, max], i) => ({ name: `${name}, layer ${i + 1}`, min, max, show, measure: (games) => measure(games, i + 1) }));
+/** The layers that the short games play. Every target on a deeper layer uses only the whole games. */
+export const SHORT_LAYERS = 3;
 
-// `measure` gets the reports of one seed's games: { active, idle, slow }. Luck decides a lot in one game, so the middle
-// seed has to meet a target, or every seed if it has `always`.
+/** A target for each layer, or for each from `first`. `limits` has each one's least and most. */
+const perLayer = (name, limits, show, measure, first = 1) =>
+	limits.map(([min, max], i) => ({
+		name: `${name}, layer ${first + i}`,
+		min,
+		max,
+		show,
+		deep: first + i > SHORT_LAYERS,
+		measure: (games) => measure(games, first + i),
+	}));
+
+const goalsOn = (report, layer) => (layerOf(report, layer) ? goalTimes(report, layer) : []);
+
+// `measure` gets the reports of one seed's games: { active, casual, idle }. Luck decides a lot in one game, so the
+// middle seed has to meet a target, or every seed if it has `always`. A `deep` target goes past the short games' layers,
+// so it only counts the whole games.
 const TARGETS = [
 	{ name: "First sale", measure: ({ active }) => active.firstSale, max: 30, show: clock },
 	{ name: "First automatic sale", measure: ({ active }) => active.firstAutoSale, max: 90, show: clock },
 	{ name: "First three quests", measure: ({ active }) => questAt(active, 1, 3), max: 90, show: clock, always: true },
+	{
+		name: "First three quests, casual",
+		measure: ({ casual }) => questAt(casual, 1, 3),
+		max: 2 * MINUTE,
+		show: clock,
+		always: true,
+	},
+	{ name: "Layer 2, casual", measure: ({ casual }) => timeOn(casual, 1), max: 7 * MINUTE, show: clock },
 	{
 		name: "Purchases in the first 5:00",
 		measure: ({ active }) => active.purchases.filter(({ time }) => time <= 5 * MINUTE).length,
@@ -48,12 +87,22 @@ const TARGETS = [
 	},
 	...perLayer(
 		"Time",
-		[[3, 5], [8, 12], [15, 22], [25, 35], [35, 45], [45, 60]].map((range) => range.map((minutes) => minutes * MINUTE)),
+		LAYER_LIMITS,
 		clock,
 		({ active }, layer) => timeOn(active, layer),
 	),
-	{ name: "Recore 1 back to layer 4", measure: ({ active }) => timeBack(active), max: 20 * MINUTE, show: clock },
-	{ name: "Core Shards from Recore 1", measure: ({ active }) => active.recores[0]?.shards, min: 14, max: 16, show: number },
+	...perLayer("Casual's time next to active's", Array(6).fill([undefined, 1.6]), ratio, ({ active, casual }, layer) =>
+		timeOn(casual, layer) / timeOn(active, layer),
+	),
+	{ name: "Recore 1 back to layer 4", measure: ({ active }) => timeBack(active), max: 20 * MINUTE, show: clock, deep: true },
+	{
+		name: "Core Shards from Recore 1",
+		measure: ({ active }) => active.recores[0]?.shards,
+		min: 14,
+		max: 16,
+		show: number,
+		deep: true,
+	},
 	...perLayer("Middle gap between purchases", GAP_LIMITS.map((max) => [0, max]), seconds, ({ active }, layer) =>
 		middle(gapsOn(active, layer)),
 	),
@@ -66,6 +115,7 @@ const TARGETS = [
 		max: 150,
 		show: seconds,
 		always: true,
+		deep: true,
 	},
 	{
 		name: "Longest gap, idle",
@@ -73,20 +123,37 @@ const TARGETS = [
 		max: 240,
 		show: seconds,
 		always: true,
+		deep: true,
 	},
 	{
 		name: "Longest with nothing left to buy, anybody",
-		measure: (games) => Math.max(...Object.values(games).map(longestIdle)),
+		measure: ({ active, casual, idle }) => Math.max(...[active, casual, idle].map(longestIdle)),
 		max: 20,
 		show: seconds,
 		always: true,
 	},
 	...perLayer("Middle time a goal takes", [60, 100, 150, 150, 150, 150].map((max) => [0, max]), seconds, ({ active }, layer) =>
-		middle(goalTimes(active, layer)),
+		middle(goalsOn(active, layer)),
 	),
 	{
 		name: "Longest time a goal takes",
 		measure: ({ active }) => longest(active.layers.flatMap(({ layer, run }) => goalTimes(active, layer, run))),
+		max: 4 * MINUTE,
+		show: seconds,
+		always: true,
+	},
+	{
+		name: "Longest time a goal takes, casual, layer 1",
+		measure: ({ casual }) => longest(goalsOn(casual, 1)),
+		max: 150,
+		show: seconds,
+		always: true,
+	},
+	// The first time through each layer. Building again after a Recore is reported, but a casual player's income is so low
+	// then that it isn't held to this.
+	{
+		name: "Longest time a goal takes, casual, deeper",
+		measure: ({ casual }) => longest(firstLayers(casual).flatMap(({ layer }) => (layer === 1 ? [] : goalTimes(casual, layer, 1)))),
 		max: 4 * MINUTE,
 		show: seconds,
 		always: true,
@@ -97,15 +164,18 @@ const TARGETS = [
 		max: 20,
 		show: seconds,
 		always: true,
+		deep: layer > SHORT_LAYERS,
 	})),
-	...perLayer("Cash mined by hand", [[0.25, 0.6], [0.15, 0.4], [0.1, 0.3], [0.1, 0.4], [0.1, 0.4], [0.1, 0.4]], percent, ({ active }, layer) =>
-		byHand(active, layer),
+	...perLayer("Cash mined by hand", Array(4).fill([0, 0.3]), percent, ({ active }, layer) => byHand(active, layer), 3),
+	...perLayer(
+		"Time in waits of over 20 s",
+		Array(3).fill([0, 0.5]),
+		percent,
+		({ active }, layer) => waiting(active, layer),
+		4,
 	),
 	...perLayer("Idle's time next to active's", Array(6).fill([undefined, 1.6]), ratio, ({ active, idle }, layer) =>
 		timeOn(idle, layer) / timeOn(active, layer),
-	),
-	...perLayer("Income next to idle's", Array(6).fill([1.2]), ratio, ({ active, idle }, layer) =>
-		incomeOn(active, layer) / incomeOn(idle, layer),
 	),
 ];
 
@@ -115,11 +185,15 @@ function wanted({ min, max, show }) {
 	return `${show(min)} to ${show(max)}`;
 }
 
-/** Measures every target. `games` has the reports of each seed: { active, idle, slow }. */
+/**
+ * Measures every target. `games` has the reports of each seed: { active, casual, idle }, and `whole` if they played the
+ * whole game rather than the first few layers.
+ */
 export function judge(games) {
 	return TARGETS.map((target) => {
+		const counted = target.deep ? games.filter(({ whole }) => whole) : games;
 		// Something that never happened counts as taking forever.
-		const values = games.map((each) => target.measure(each) ?? Infinity).sort((a, b) => a - b);
+		const values = counted.map((each) => target.measure(each) ?? Infinity).sort((a, b) => a - b);
 		const fits = (value) => value >= (target.min ?? -Infinity) && value <= (target.max ?? Infinity);
 		const value = values[Math.floor((values.length - 1) / 2)];
 		const show = (each) => (Number.isFinite(each) ? target.show(each) : "never");

@@ -8,7 +8,7 @@ import path from "node:path";
 import { BUILD, ROOT, ScriptError } from "../../scripts/lib.mjs";
 
 export const FOLDER = path.join(BUILD, "balance");
-export const PERSONAS = ["active", "idle", "slow"];
+export const PERSONAS = ["active", "casual", "idle"];
 
 function lune(args) {
 	process.env.PATH = [path.join(os.homedir(), ".rokit", "bin"), process.env.PATH].join(path.delimiter);
@@ -37,12 +37,15 @@ function lists(value) {
 /** Reads the report of a game. */
 export const load = (file) => lists(JSON.parse(readFileSync(file, "utf8")));
 
-/** Plays one game, and returns its report. With `layouts`, it also draws the floors. */
-export async function play(persona, seed, { layouts = false } = {}) {
+/**
+ * Plays one game, and returns its report. With `layouts`, it also draws the floors. With `lastLayer`, it stops on
+ * breaking through from that layer.
+ */
+export async function play(persona, seed, { layouts = false, lastLayer } = {}) {
 	mkdirSync(FOLDER, { recursive: true });
 	const base = path.join(FOLDER, `${persona}-${seed}`);
-	const drawings = layouts ? [`${base}-floor`] : [];
-	await lune(["run", "tools/balance/play", persona, String(seed), `${base}.json`, ...drawings]);
+	const more = [layouts ? `${base}-floor` : "-", ...(lastLayer ? [String(lastLayer)] : [])];
+	await lune(["run", "tools/balance/play", persona, String(seed), `${base}.json`, ...more]);
 	return load(`${base}.json`);
 }
 
