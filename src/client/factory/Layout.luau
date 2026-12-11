@@ -1,0 +1,221 @@
+--!strict
+-- How a building is drawn given what is around it: which way a belt bends, which of a bridge's lanes is the upper one,
+-- and the way items go across a cell. No Roblox APIs, so the tests run it under Lune.
+
+local LanePath = require("./LanePath")
+
+-- Indexed by direction + 1. Directions are 0 = north (-z), 1 = east (+x), 2 = south (+z), 3 = west (-x).
+local DX = { 0, 1, 0, -1 }
+local DZ = { -1, 0, 1, 0 }
+
+export type Building = {
+	id: number,
+	typeId: string,
+	floor: number,
+	x: number,
+	z: number,
+	rot: number,
+	tier: number,
+	config: number,
+}
+
+-- Part of the simulation's LaneRef.
+export type Lane = {
+	typeId: string,
+	slot: number,
+	floor: number,
+	exitFloor: number,
+	x: number,
+	z: number,
+	dir: number,
+	length: number,
+}
+
+-- What is on a floor. `at` returns the building on a cell, and `kinds` has the kind of each type.
+export type View = {
+	at: (floor: number, x: number, z: number) -> any?,
+	kinds: { [string]: string },
+}
+
+export type Look = {
+	-- Belts only.
+	bend: "straight" | "left" | "right",
+	-- The rotation to draw the model at.
+	turn: number,
+	-- Belts next to the upper lane of a bridge slope up to it. The sides items come down from, and whether they go up.
+	downFrom: { number },
+	up: boolean,
+	-- The same for two looks that are drawn alike.
+	key: string,
+}
+
+local Layout = {}
+
+local function beside(view: View, floor: number, x: number, z: number, dir: number): any?
+	return view.at(floor, x + DX[dir + 1], z + DZ[dir + 1])
+end
+
+-- The other floor of a lift.
+function Layout.liftFloor(building: Building): number
+	return if building.config % 2 == 1 then building.floor - 1 else building.floor + 1
+end
+
+-- The way a bridge's crossing lane goes. The simulation works it out from what is around.
+local function crossing(bridge: any): number
+	local lane = bridge.lanes and bridge.lanes[2]
+	return if lane then lane.dir else (bridge.rot + 1) % 4
+end
+
+-- The rotation a bridge's model is drawn at. The model's upper lane runs to the left of its lower one, so whichever of
+-- the bridge's lanes goes to the left of the other is the upper one.
+function Layout.bridgeTurn(bridge: Building): number
+	local cross = crossing(bridge)
+	return if cross == (bridge.rot + 3) % 4 then bridge.rot else cross
+end
+
+-- The way a bridge's upper lane goes.
+function Layout.upperDir(bridge: Building): number
+	return (Layout.bridgeTurn(bridge) + 3) % 4
+end
+
+-- Whether what is on a cell sends items out of it in a direction.
+local function sends(view: View, building: any?, floor: number, dir: number): boolean
+	if building == nil then
+		return false
+	end
+	local kind = view.kinds[building.typeId]
+	local rot = building.rot
+	if kind == "belt" or kind == "drill" or kind == "machine" or kind == "generator" then
+		return dir == rot
+	elseif kind == "splitter" or kind == "sorter" then
+		return dir ~= (rot + 2) % 4
+	elseif kind == "lift" then
+		return dir == rot and floor == Layout.liftFloor(building)
+	elseif kind == "bridge" then
+		return dir == rot or dir == crossing(building)
+	end
+	return false
+end
+
+-- Whether items enter a cell from the cell on one side of it.
+local function fedFrom(view: View, floor: number, x: number, z: number, side: number): boolean
+	return sends(view, beside(view, floor, x, z, side), floor, (side + 2) % 4)
+end
+
+local function isBridgeWithUpper(view: View, building: any?, dir: number): boolean
+	return building ~= nil and view.kinds[building.typeId] == "bridge" and Layout.upperDir(building) == dir
+end
+
+-- Whether items enter a cell from the upper lane of a bridge on one side of it.
+local function comesDown(view: View, floor: number, x: number, z: number, side: number): boolean
+	return isBridgeWithUpper(view, beside(view, floor, x, z, side), (side + 2) % 4)
+end
+
+-- Whether items leave a cell for the upper lane of a bridge.
+local function goesUp(view: View, floor: number, x: number, z: number, dir: number): boolean
+	return isBridgeWithUpper(view, beside(view, floor, x, z, dir), dir)
+end
+
+local function bendOf(view: View, belt: Building): "straight" | "left" | "right"
+	local left = (belt.rot + 3) % 4
+	local right = (belt.rot + 1) % 4
+	if fedFrom(view, belt.floor, belt.x, belt.z, (belt.rot + 2) % 4) then
+		return "straight"
+	end
+	local fromLeft = fedFrom(view, belt.floor, belt.x, belt.z, left)
+	local fromRight = fedFrom(view, belt.floor, belt.x, belt.z, right)
+	-- Items that come in from the left leave to the left of the way they were going, so the belt bends left.
+	return if fromLeft == fromRight then "straight" elseif fromLeft then "left" else "right"
+end
+
+function Layout.look(view: View, building: Building): Look
+	local kind = view.kinds[building.typeId]
+	if kind == "bridge" then
+		local turn = Layout.bridgeTurn(building)
+		return { bend = "straight", turn = turn, downFrom = {}, up = false, key = tostring(turn) }
+	elseif kind ~= "belt" then
+		return { bend = "straight", turn = building.rot, downFrom = {}, up = false, key = tostring(building.rot) }
+	end
+
+	local floor, x, z, rot = building.floor, building.x, building.z, building.rot
+	local bend = bendOf(view, building)
+	-- The models come in at the back and go out of one side.
+	local turn = if bend == "left" then (rot + 1) % 4 elseif bend == "right" then (rot + 3) % 4 else rot
+	local downFrom = {}
+	local up = goesUp(view, floor, x, z, rot)
+	local key = `{bend}{turn}{up}`
+	for side = 0, 3 do
+		if side ~= rot and comesDown(view, floor, x, z, side) then
+			table.insert(downFrom, side)
+			key ..= `,{side}`
+		end
+	end
+	return { bend = bend, turn = turn, downFrom = downFrom, up = up, key = key }
+end
+
+-- The side of a cell that a lane's first item comes in from when nothing has yet.
+function Layout.mainSide(view: View, belt: Building): number
+	local bend = bendOf(view, belt)
+	return if bend == "left"
+		then (belt.rot + 3) % 4
+		elseif bend == "right" then (belt.rot + 1) % 4
+		else (belt.rot + 2) % 4
+end
+
+-- The way items that came in from `side` go along a lane.
+function Layout.route(view: View, lane: Lane, side: number): LanePath.Route
+	local kind = view.kinds[lane.typeId]
+	local floor, x, z, dir = lane.floor, lane.x, lane.z, lane.dir
+	local route: LanePath.Route = {
+		kind = "straight",
+		side = side,
+		dir = dir,
+		down = comesDown(view, floor, x, z, side),
+		up = goesUp(view, lane.exitFloor, x, z, dir),
+		drop = 0,
+	}
+	if kind == "bridge" then
+		local bridge = view.at(floor, x, z)
+		if bridge and Layout.upperDir(bridge) == dir then
+			route.kind = "upper"
+		end
+	elseif kind == "splitter" or kind == "sorter" then
+		route.kind = "splitter"
+	elseif kind == "lift" then
+		route.kind = "lift"
+		route.drop = lane.exitFloor - floor
+	elseif side % 2 ~= dir % 2 then
+		local belt = view.at(floor, x, z)
+		route.kind = if belt and bendOf(view, belt) ~= "straight" then "bend" else "merge"
+	end
+	return route
+end
+
+-- Whether a lane takes items into a machine or a seller.
+function Layout.endsInside(view: View, lane: Lane): boolean
+	local ahead = beside(view, lane.exitFloor, lane.x, lane.z, lane.dir)
+	local kind = ahead and view.kinds[ahead.typeId]
+	return kind == "seller" or ((kind == "machine" or kind == "generator") and ahead.rot ~= (lane.dir + 2) % 4)
+end
+
+-- Whether a lane's items from one side come out of a drill or a machine.
+function Layout.startsInside(view: View, lane: Lane, side: number): boolean
+	local behind = beside(view, lane.floor, lane.x, lane.z, side)
+	local kind = behind and view.kinds[behind.typeId]
+	return (kind == "drill" or kind == "machine" or kind == "generator") and behind.rot == (side + 2) % 4
+end
+
+-- Calls `visit` with each cell of a footprint and each one next to it.
+function Layout.around(x: number, z: number, width: number, depth: number, visit: (x: number, z: number) -> ())
+	for cellX = x - 1, x + width do
+		for cellZ = z - 1, z + depth do
+			local outsideX = cellX < x or cellX >= x + width
+			local outsideZ = cellZ < z or cellZ >= z + depth
+			if not (outsideX and outsideZ) then
+				visit(cellX, cellZ)
+			end
+		end
+	end
+end
+
+return Layout
