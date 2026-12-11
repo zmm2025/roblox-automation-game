@@ -135,3 +135,102 @@ export function questChart(versions) {
 	body.push(line(LEFT, bottom, RIGHT, bottom, GREY));
 	return wrap(WIDTH, bottom + 64, body);
 }
+
+const PERSONAS = ["active", "casual", "idle"];
+const reportsOf = (version, persona) => (persona === "active" ? version.reports : (version[persona] ?? []));
+const middleOf = (values) => {
+	const known = values.filter((value) => value !== undefined && Number.isFinite(value));
+	return known.length > 0 ? percentile(known, 0.5) : undefined;
+};
+
+/** Pairs of bars, one for each version, with a dashed line at the most that is wanted. */
+function bars(body, { top, label, values, limit, toLabel, scale }) {
+	const toX = (value) => LEFT + ((RIGHT - LEFT - 60) * Math.min(value, scale)) / scale;
+	body.push(text(24, top + 22, label, { fill: INK, weight: 600 }));
+	// The lines go behind the bars.
+	if (limit !== undefined) {
+		const x = toX(limit);
+		body.push(line(x, top, x, top + 52, INK, 1.5, 'stroke-dasharray="4 4"'));
+	}
+	values.forEach((value, i) => {
+		const y = top + 6 + i * 22;
+		if (value === undefined) {
+			body.push(text(LEFT + 4, y + 14, "not reached", { size: 12 }));
+			return;
+		}
+		body.push(`<rect x="${LEFT}" y="${y}" width="${Math.max(1, toX(value) - LEFT).toFixed(1)}" height="18" rx="2" fill="${COLORS[i]}"/>`);
+		body.push(text(toX(value) + 6, y + 14, toLabel(value), { size: 12, fill: INK }));
+	});
+}
+
+/** How long each layer took each persona, the first time, in the middle seed. */
+export function layerChart(versions, limits) {
+	const body = [
+		...heading(
+			"Minutes for each layer, by persona",
+			"Middle of every seed played, the first time each layer is reached. Dashed lines are the most wanted: the active range, and 1.6x active for casual and idle.",
+		),
+		...key(versions.map(({ name }) => name)),
+	];
+	let top = 96;
+	for (const layer of LAYERS) {
+		body.push(text(24, top + 4, `Layer ${layer}`, { size: 16, fill: INK, weight: 600 }));
+		top += 12;
+		for (const persona of PERSONAS) {
+			const values = versions.map((version) =>
+				middleOf(reportsOf(version, persona).map((report) => {
+					const on = layerOf(report, layer);
+					return on?.done ? (on.finish - on.start) / 60 : undefined;
+				})),
+			);
+			const after = middleOf(versions.at(-1).reports.map((report) => {
+				const on = layerOf(report, layer);
+				return on?.done ? (on.finish - on.start) / 60 : undefined;
+			}));
+			const limit = persona === "active" ? limits[layer - 1][1] / 60 : after && after * 1.6;
+			bars(body, { top, label: persona, values, limit, toLabel: (value) => `${value.toFixed(1)} min`, scale: 70 });
+			top += 56;
+		}
+		top += 14;
+	}
+	return wrap(WIDTH, top + 10, body);
+}
+
+/** Two shares for each of the deeper layers: time spent waiting over 20 s for something to buy, and cash mined by hand. */
+export function shareChart(versions) {
+	const body = [
+		...heading(
+			"Waiting and mining by hand, active persona",
+			"Middle of every seed played. Dashed lines are the most wanted: 50% of a layer's time in waits of over 20 s, and 30% of its cash by hand.",
+		),
+		...key(versions.map(({ name }) => name)),
+	];
+	const waiting = (report, layer) => {
+		const on = layerOf(report, layer);
+		if (!on?.done) return undefined;
+		const inside = report.waits
+			.filter(({ start, finish }) => finish - start > 20)
+			.map(({ start, finish }) => Math.max(0, Math.min(finish, on.finish) - Math.max(start, on.start)));
+		return inside.reduce((total, each) => total + each, 0) / (on.finish - on.start);
+	};
+	const byHand = (report, layer) => {
+		const on = layerOf(report, layer);
+		return on && on.byHand / on.earned;
+	};
+	const percent = (value) => `${Math.round(value * 100)}%`;
+	let top = 96;
+	for (const [title, measure, layers, limit] of [
+		["Time in waits of over 20 s with nothing to buy", waiting, [4, 5, 6], 0.5],
+		["Cash mined by hand", byHand, [3, 4, 5, 6], 0.3],
+	]) {
+		body.push(text(24, top + 4, title, { size: 16, fill: INK, weight: 600 }));
+		top += 12;
+		for (const layer of layers) {
+			const values = versions.map(({ reports }) => middleOf(reports.map((report) => measure(report, layer))));
+			bars(body, { top, label: `Layer ${layer}`, values, limit, toLabel: percent, scale: 1 });
+			top += 56;
+		}
+		top += 20;
+	}
+	return wrap(WIDTH, top + 10, body);
+}

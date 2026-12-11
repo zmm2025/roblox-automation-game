@@ -21,7 +21,6 @@ local function state(changes: { [string]: any }): Steps.State
 		bars = "none",
 		loose = 0,
 		raw = 0,
-		canUpgradeDrill = false,
 	}
 	for key, value in changes do
 		made[key] = value
@@ -161,6 +160,17 @@ it("hints at more drills and forges to a player who has stopped", function()
 	for _, changes in { {}, { loose = 1 }, { raw = 1 } } do
 		expect(after(changes).patient).toBe(true)
 	end
+end)
+
+it("points out whatever a quest has just let go up a Mk", function()
+	local going = running({ quest = 7, bars = "whole", forgePrice = 80, upgrade = "forge" })
+	local step = Steps.next(state(going)) :: Steps.Step
+	expect(step.id).toBe("upgrade_part")
+	expect(step.part).toBe("forge")
+	expect(step.target).toBe("upgrade")
+	expect(step.patient).toBe(true)
+	going.upgrade = nil
+	expect(idOf(going)).toBe(nil)
 end)
 
 it("says nothing to a player who has been deeper", function()

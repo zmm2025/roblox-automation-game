@@ -42,7 +42,7 @@ local ACTIONS: { [string]: string } = {
 	draw_belt = "Place",
 	leave_build = "ToggleBuild",
 	open_build = "ToggleBuild",
-	upgrade_drill = "Upgrade",
+	upgrade_part = "Upgrade",
 }
 
 -- What the player has done lately, to tell when they've stopped.
@@ -55,6 +55,24 @@ local spotAt = 0
 local spot: Pointer.Spot? = nil
 
 -- How things stand ----------------------------------------------------------------------------------------------------
+
+-- The buildings a quest can let go up a Mk, in the order to point them out.
+local UPGRADES = { "drill", "forge" }
+
+-- The ones of a kind that are still Mk 1.
+local function mkOnes(survey: Flow.Survey, kind: string): { Preview.Building }
+	local found: { Preview.Building } = {}
+	local all = survey.drills
+	if kind == "forge" then
+		all = survey.forges
+	end
+	for _, building in all do
+		if building.tier == 1 then
+			table.insert(found, building)
+		end
+	end
+	return found
+end
 
 local function offer(): string?
 	local levels = Store.upgrades()
@@ -75,12 +93,11 @@ local function standing(preview: Preview.Preview, survey: Flow.Survey): Steps.St
 	local backpack = Store.backpack()
 	local plotIndex, floor = Aim.standing()
 
-	local canUpgradeDrill = false
-	if (Store.tiers().drill or 1) >= 2 then
-		for _, drill in survey.drills do
-			if drill.tier == 1 and Prices.upgrade("drill", FLOOR, 2) <= cash then
-				canUpgradeDrill = true
-			end
+	local upgrade = nil
+	for _, kind in UPGRADES do
+		if (Store.tiers()[kind] or 1) >= 2 and #mkOnes(survey, kind) > 0 and Prices.upgrade(kind, FLOOR, 2) <= cash then
+			upgrade = kind
+			break
 		end
 	end
 	return {
@@ -104,7 +121,7 @@ local function standing(preview: Preview.Preview, survey: Flow.Survey): Steps.St
 		loose = survey.loose,
 		raw = survey.raw,
 		offer = offer(),
-		canUpgradeDrill = canUpgradeDrill,
+		upgrade = upgrade,
 	}
 end
 
@@ -145,7 +162,8 @@ local function spotOf(
 	target: Steps.Target,
 	plotIndex: number,
 	preview: Preview.Preview,
-	survey: Flow.Survey
+	survey: Flow.Survey,
+	part: string?
 ): Pointer.Spot?
 	if target == "ore" then
 		return oreSpot(plotIndex, preview)
@@ -174,14 +192,13 @@ local function spotOf(
 		found.path = points
 		return found
 	end
-	for _, drill in survey.drills do
-		if drill.tier == 1 then
-			local found = Pointer.cells(plotIndex, FLOOR, drill.x, drill.z, 2, 2)
-			found.height = 7
-			return found
-		end
+	local building = mkOnes(survey, part or "drill")[1]
+	if building == nil then
+		return nil
 	end
-	return nil
+	local found = Pointer.cells(plotIndex, FLOOR, building.x, building.z, 2, 2)
+	found.height = 7
+	return found
 end
 
 -- The part of the HUD that gets a building in hand.
@@ -256,13 +273,13 @@ local function show(step: Steps.Step, plotIndex: number, preview: Preview.Previe
 		if anchor == "done" and Store.inputMode() == "touch" then
 			anchor = "build"
 		end
-		Store.setGuide(lineFor(id, ACTIONS[id]), anchor)
+		Store.setGuide(lineFor(id, ACTIONS[id], step.part), anchor)
 	end
 	if step.target and step.pick == nil and Store.screen() == nil then
-		local key = `{step.target} {Orders.version} {#survey.drills} {#survey.forges}`
+		local key = `{step.target} {step.part} {Orders.version} {#survey.drills} {#survey.forges}`
 		if key ~= spotFor or os.clock() - spotAt > LOOK_SECONDS then
 			spotFor, spotAt = key, os.clock()
-			spot = spotOf(step.target, plotIndex, preview, survey)
+			spot = spotOf(step.target, plotIndex, preview, survey, step.part)
 		end
 		Pointer.show(spot)
 	else

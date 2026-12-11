@@ -58,105 +58,108 @@ end
 local Quests: { { Quest } } = {
 	{
 		sell("sunstone_ore", 5, { kind = "building", id = "drill" }, { kind = "building", id = "belt" }),
-		sell("sunstone_ore", 20, { kind = "building", id = "forge" }),
-		sell("sunstone_bar", 30, { kind = "track", id = "pickaxe_power", level = 5 }),
-		sell("sunstone_bar", 60, { kind = "track", id = "core_boost", level = 16 }),
+		sell("sunstone_ore", 7, { kind = "building", id = "forge" }),
+		sell("sunstone_bar", 8, { kind = "track", id = "pickaxe_power", level = 5 }),
+		sell("sunstone_bar", 40, { kind = "track", id = "core_boost", level = 21 }),
 		sell(
 			"sunstone_bar",
-			120,
+			80,
 			{ kind = "building", id = "bridge" },
 			{ kind = "upgrade", id = "bigger_bag", level = 2 }
 		),
-		sell("sunstone_bar", 200, { kind = "tier", id = "drill", tier = 2 }),
-		sell("sunstone_bar", 300, { kind = "breakthrough", layer = 2 }),
+		sell("sunstone_bar", 130, { kind = "tier", id = "forge", tier = 2 }),
+		sell("sunstone_bar", 200, { kind = "breakthrough", layer = 2 }),
 	},
 	{
 		sell("sporeglass_ore", 40, { kind = "building", id = "splitter" }),
-		sell("glowglass", 100, { kind = "building", id = "cracker" }),
-		sellTag("gem", 12, { kind = "tier", id = "forge", tier = 2 }),
-		sell("glowglass", 300, { kind = "building", id = "cash_portal" }),
+		sell("glowglass", 80, { kind = "building", id = "cracker" }),
+		sellTag("gem", 8, { kind = "tier", id = "drill", tier = 2 }),
+		sell("glowglass", 260, { kind = "building", id = "cash_portal" }),
 		sellTag("gem", 40, { kind = "codexLuck" }, { kind = "track", id = "belt_speed", level = 2 }),
-		sell("glowglass", 1_000, { kind = "tier", id = "cracker", tier = 2 }),
-		sell("glowglass", 1_300, { kind = "breakthrough", layer = 3 }),
+		sell("glowglass", 600, { kind = "tier", id = "cracker", tier = 2 }),
+		sell("glowglass", 750, { kind = "breakthrough", layer = 3 }),
 	},
 	{
 		sell("prism_ore", 60, { kind = "building", id = "lift" }),
-		sell("prism_lens", 300, { kind = "building", id = "assembler" }),
-		sell("sun_prism", 45, { kind = "tier", id = "assembler", tier = 2 }),
-		sell("glow_lantern", 240, { kind = "tier", id = "drill", tier = 3 }),
-		sell("sun_prism", 200, { kind = "tier", id = "forge", tier = 3 }),
-		sell("glow_lantern", 500, { kind = "track", id = "belt_speed", level = 3 }),
-		sell("glow_lantern", 850, { kind = "breakthrough", layer = 4 }),
+		sell("prism_lens", 140, { kind = "building", id = "assembler" }),
+		sell("sun_prism", 40, { kind = "tier", id = "assembler", tier = 2 }),
+		chain({ { "glow_lantern", 100 }, { "glow_lantern", 140 } }, { kind = "tier", id = "drill", tier = 3 }),
+		sell("sun_prism", 180, { kind = "tier", id = "forge", tier = 3 }),
+		chain({ { "glow_lantern", 250 }, { "glow_lantern", 250 } }, { kind = "track", id = "belt_speed", level = 3 }),
+		chain({ { "glow_lantern", 350 }, { "glow_lantern", 350 } }, { kind = "breakthrough", layer = 4 }),
 	},
 	{
 		sell("ember_ore", 100, { kind = "building", id = "generator" }),
 		chain(
-			{ { "ember_ingot", 300 }, { "ember_ingot", 500 } },
+			{ { "ember_ingot", 260 }, { "ember_ingot", 330 } },
 			{ kind = "track", id = "pickaxe_power", level = 6 },
 			{ kind = "track", id = "bigger_bag", level = 8 }
 		),
-		chain({ { "ember_ingot", 800 }, { "heat_engine", 80 } }, { kind = "tier", id = "assembler", tier = 3 }),
-		chain({ { "gem", 300 }, { "heat_engine", 180 } }, { kind = "tier", id = "cracker", tier = 3 }),
-		chain({ { "ember_ingot", 1_200 }, { "heat_engine", 250 } }, { kind = "track", id = "core_boost", level = 26 }),
-		chain({ { "heat_engine", 300 }, { "ember_ingot", 2_300 } }, { kind = "tier", id = "generator", tier = 2 }),
+		chain({ { "ember_ingot", 520 }, { "ember_ingot", 650 } }, { kind = "tier", id = "assembler", tier = 3 }),
 		chain(
-			{ { "heat_engine", 400 }, { "ember_ingot", 2_800 }, { "heat_engine", 400 } },
+			{ { "gem", 300 }, { "heat_engine", 60 }, { "heat_engine", 150 } },
+			{ kind = "tier", id = "cracker", tier = 3 }
+		),
+		chain({ { "ember_ingot", 1_250 }, { "heat_engine", 300 } }, { kind = "track", id = "core_boost", level = 41 }),
+		chain({ { "heat_engine", 350 }, { "ember_ingot", 2_300 } }, { kind = "tier", id = "generator", tier = 2 }),
+		chain(
+			{ { "heat_engine", 350 }, { "ember_ingot", 2_800 }, { "heat_engine", 350 } },
 			{ kind = "recore" },
 			{ kind = "breakthrough", layer = 5 }
 		),
 	},
 	{
-		chain({ { "voltite_ore", 200 }, { "bolt_crystal", 150 } }, { kind = "building", id = "sorter" }),
+		chain({ { "voltite_ore", 120 }, { "bolt_crystal", 150 } }, { kind = "building", id = "sorter" }),
 		chain({ { "volt_coil", 400 }, { "bolt_crystal", 300 } }, { kind = "recipe", id = "boost_volt_coil" }),
 		chain(
-			{ { "volt_coil", 700 }, { "storm_battery", 60 }, { "volt_coil", 1_000 } },
-			{ kind = "track", id = "core_boost", level = 36 }
+			{ { "volt_coil", 700 }, { "volt_coil", 1_000 }, { "bolt_crystal", 400 } },
+			{ kind = "track", id = "core_boost", level = 111 }
 		),
 		chain(
-			{ { "storm_battery", 130 }, { "gem", 700 }, { "storm_battery", 200 } },
+			{ { "gem", 700 }, { "storm_battery", 60 }, { "storm_battery", 200 } },
 			{ kind = "recipe", id = "boost_magma_cell" }
 		),
 		chain(
-			{ { "volt_coil", 2_000 }, { "storm_battery", 250 }, { "bolt_crystal", 700 } },
+			{ { "volt_coil", 2_200 }, { "storm_battery", 280 }, { "bolt_crystal", 800 } },
 			{ kind = "track", id = "pickaxe_power", level = 7 }
 		),
 		chain(
-			{ { "storm_battery", 300 }, { "volt_coil", 2_500 }, { "storm_battery", 300 } },
+			{ { "storm_battery", 330 }, { "volt_coil", 2_800 }, { "storm_battery", 330 } },
 			{ kind = "track", id = "offline_vault", level = 4 }
 		),
 		chain(
-			{ { "storm_battery", 330 }, { "volt_coil", 2_700 }, { "storm_battery", 330 } },
+			{ { "storm_battery", 400 }, { "volt_coil", 3_300 }, { "storm_battery", 400 } },
 			{ kind = "breakthrough", layer = 6 }
 		),
 	},
 	{
 		chain(
-			{ { "stardust", 250 }, { "starsteel", 500 }, { "starsteel", 900 } },
+			{ { "stardust", 200 }, { "starsteel", 350 }, { "starsteel", 900 } },
 			{ kind = "building", id = "tube_in" },
 			{ kind = "building", id = "tube_out" }
 		),
 		chain(
-			{ { "starsteel", 1_200 }, { "pocket_star", 60 }, { "starsteel", 1_300 }, { "pocket_star", 150 } },
+			{ { "starsteel", 1_000 }, { "pocket_star", 60 }, { "starsteel", 1_000 }, { "pocket_star", 150 } },
 			{ kind = "track", id = "pickaxe_power", level = 8 }
 		),
 		chain(
-			{ { "pocket_star", 200 }, { "gem", 800 }, { "starsteel", 2_000 } },
-			{ kind = "track", id = "core_boost", level = 46 }
+			{ { "pocket_star", 400 }, { "gem", 1_200 }, { "starsteel", 2_200 } },
+			{ kind = "track", id = "core_boost", level = 251 }
 		),
 		chain(
-			{ { "pocket_star", 250 }, { "starsteel", 2_000 }, { "pocket_star", 250 } },
+			{ { "pocket_star", 500 }, { "starsteel", 3_000 }, { "pocket_star", 500 } },
 			{ kind = "hyperVein", rate = 2 }
 		),
 		chain(
-			{ { "pocket_star", 300 }, { "starsteel", 3_000 }, { "pocket_star", 320 } },
+			{ { "pocket_star", 500 }, { "starsteel", 4_000 }, { "pocket_star", 500 } },
 			{ kind = "tier", id = "generator", tier = 3 }
 		),
 		chain(
-			{ { "pocket_star", 330 }, { "starsteel", 3_500 }, { "pocket_star", 330 }, { "gem", 1_000 } },
+			{ { "pocket_star", 500 }, { "starsteel", 4_500 }, { "pocket_star", 500 }, { "gem", 1_500 } },
 			{ kind = "track", id = "offline_vault", level = 5 }
 		),
 		chain(
-			{ { "pocket_star", 340 }, { "starsteel", 3_400 }, { "pocket_star", 340 }, { "pocket_star", 350 } },
+			{ { "pocket_star", 540 }, { "starsteel", 5_000 }, { "pocket_star", 540 }, { "pocket_star", 540 } },
 			{ kind = "finale" }
 		),
 	},

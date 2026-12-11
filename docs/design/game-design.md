@@ -54,7 +54,7 @@ At every moment the player must have something to **buy**, something to **do**, 
 - **Rush Quests (formerly Rush orders):** every ~5 minutes an optional timed quest appears (sell N of X in 3 minutes) for bonus Cash (60 s of current income) and 3 Sparks.
 - **Server events:** triggered every 10 minutes (see [Server events](#9-server-events)).
 - **Collect:** the Codex records every item and variant; each discovery has a claimable reward.
-- **Upgrade:** Drills (`drill`) and machines have Mk tiers bought in place. The whole plot has upgrade tracks: Pickaxe Power (pickaxe), Bigger Bag (backpack), Belt Speed (one purchase speeds up every belt), Core Boost (+10% on everything sold per level, with 10 more levels unlocked on each of layers 4 to 6), and the Offline Vault (formerly offline bank).
+- **Upgrade:** Drills (`drill`) and machines have Mk tiers bought in place. The whole plot has upgrade tracks: Pickaxe Power (pickaxe), Bigger Bag (backpack), Belt Speed (one purchase speeds up every belt), Core Boost (+10% on everything sold per level, with more levels unlocked on each of layers 4 to 6, and many cheap ones on layers 5 and 6), and the Offline Vault (formerly offline bank).
 - **Visit:** walk into neighbours' plots, view their rare finds on display pedestals, and ride their lifts.
 
 ## 5. First five minutes
@@ -64,23 +64,23 @@ The simulated player's times, when it mines by hand. A new player takes a little
 | Time | Moment |
 | --- | --- |
 | 0:00 | Spawn on your own floor 1 (starting Cash is 0) facing the tutorial Sunstone node and the Core Drill. One arrow, no menus. |
-| 0:07 | Five pickaxe hits sold at the Core Drill: **first sale**, Core Quest 1 complete, **Drill** and **Belt** unlock. Cash is exactly the price of the first Drill (10). |
-| 0:15 | Place the first Drill on the highlighted node, and drag the first Belt to the Core Drill: **first automatic sale**, fanfare, "+$/s" appears. |
-| 0:30 | Core Quest 2 complete (20 Sunstone sold): **Forge** unlocks. |
-| 0:45 | Place the first Forge; Sunstone becomes Sun Bars (`sunstone_bar`) worth 4x, visibly. |
-| 0:55 | **Guaranteed first Shiny:** forced onto the next ore when Core Quest 3 reaches 5 of 30 Sun Bars, so the player sees it ride through the Forge and keep its shine. |
-| 1:20 | Core Quest 3 complete (30 Sun Bars): **Pickaxe Power** goes on sale, with a cheap first level. |
-| 1:45 | Core Quest 4 complete (60 Sun Bars): **Core Boost** goes on sale. From here there is always something to save up for. |
-| 2:20 | Core Quest 5 complete (120 Sun Bars): **Bridge** and **Bigger Bag** unlock. |
-| 3:05 | Core Quest 6 complete (200 Sun Bars): **Drill Mk 2** unlocks, at 30 Cash each, so every Drill gets faster at once. |
-| 4:15 | Core Quest 7 complete (300 Sun Bars): the Core Drill fires, the floor splits, and layer 2 floods the screen with a new colour, with Cash to start building there at once. |
+| 0:11 | Five pickaxe hits sold at the Core Drill: **first sale**, Core Quest 1 complete, **Drill** and **Belt** unlock. Cash is exactly the price of the first Drill (10). |
+| 0:36 | Place the first Drill on the highlighted node, and drag the first Belt to the Core Drill: **first automatic sale**, fanfare, "+$/s" appears. |
+| 0:39 | Core Quest 2 complete (7 Sunstone sold): **Forge** unlocks. |
+| 1:00 | Place the first Forge; Sunstone becomes Sun Bars (`sunstone_bar`) worth 4x, visibly. One Forge keeps up with two Drills. |
+| 1:05 | **Guaranteed first Shiny:** forced onto the next ore when Core Quest 3 reaches 5 of 8 Sun Bars, so the player sees it ride through the Forge and keep its shine. |
+| 1:13 | Core Quest 3 complete (8 Sun Bars): **Pickaxe Power** goes on sale, with a cheap first level. |
+| 1:57 | Core Quest 4 complete (40 Sun Bars): **Core Boost** goes on sale. From here there is always something to save up for. |
+| 2:51 | Core Quest 5 complete (80 Sun Bars): **Bridge** and **Bigger Bag** unlock. |
+| 3:44 | Core Quest 6 complete (130 Sun Bars): **Forge Mk 2** unlocks, at 120 Cash each, so the Forges keep up with more Drills and the last quest goes faster. |
+| 4:41 | Core Quest 7 complete (200 Sun Bars): the Core Drill fires, the floor splits, and layer 2 floods the screen with a new colour, with Cash to start building there at once. |
 | 5:00 | A personal mini-meteor on the plot if no server event is due. Three goals are visible. |
 
 The tutorial covers all seven layer-1 Core Quests through the breakthrough and the 5:00 personal mini-meteor.
 
 Targets with unaided new players: 90% reach first sale by 0:30, 80% own an automatic line by 1:30, and 70% are still playing at 5:00.
 
-Unlock cadence, for a player who mines by hand while saving up. `node scripts/balance.mjs check` plays the game to measure these, and CI fails if one is missed:
+Unlock cadence, for a player who mines by hand while saving up. `node scripts/balance.mjs check` plays the game to measure these, and CI fails if one is missed. Its simulated players act at speeds measured from real playthroughs (see [settings.luau](../../tools/balance/settings.luau)):
 
 | | Layer 1 | Layer 2 | Layer 3 | Layer 4 | Layer 5 | Layer 6 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -88,20 +88,23 @@ Unlock cadence, for a player who mines by hand while saving up. `node scripts/ba
 | Middle gap between purchases | up to 20 s | up to 30 s | up to 45 s | up to 45 s | up to 45 s | up to 45 s |
 | 90th percentile gap | up to 60 s | up to 90 s | up to 120 s | up to 120 s | up to 120 s | up to 120 s |
 | Middle time a Core Quest goal takes | up to 60 s | up to 100 s | up to 150 s | up to 150 s | up to 150 s | up to 150 s |
-| Share of Cash mined by hand | 25-60% | 15-40% | 10-30% | 10-40% | 10-40% | 10-40% |
+| Share of Cash mined by hand | | | up to 30% | up to 30% | up to 30% | up to 30% |
+| Time in waits of over 20 s with nothing to buy | | | | up to 50% | up to 50% | up to 50% |
 
 There are also at least 10 purchases in the first 5 minutes, never more than 150 s between two (240 s for a player who only builds), never more than 20 s with nothing left to buy, and no goal takes over 4 minutes. The first Drill of each layer goes down within 20 s of arriving. A player who never mines takes at most 1.6x as long. The first Recore pays about 15 Core Shards, and layer 4 is reached again within 20 minutes of it.
 
-The simulated player reaches layer 2 at ~4:15, layer 3 at ~13:30, and layer 4 at ~29 min. The first Recore comes at ~58 min, layer 5 opens at ~88 min, layer 6 at ~127 min, and the finale is at just under 3 hours. It can't do Rush Quests or events, or spend Sparks, and a real player is slower to decide what to build.
+A casual player, who is slower, builds too few Forges, and stops to rest, is held to these too: each layer takes at most 1.6x as long as for the active player, layer 2 is reached within 7 minutes, the first three quests take at most 2 minutes, and no goal takes over 150 s on layer 1 or 240 s deeper, on a first visit.
+
+The active simulated player reaches layer 2 at ~4:40, layer 3 at ~16 min, and layer 4 at ~32 min. The first Recore comes at ~62 min, layer 5 opens at ~88 min, layer 6 at ~125 min, and the finale is at just under 3 hours. The casual one finishes at about 3 h 25 min. Neither can do Rush Quests or events, or spend Sparks.
 
 ## 6. Economy
 
 - **Currencies:** Cash (`cash`, starting at 0; buys everything in the factory), Sparks (`sparks`, earned only by play through Codex claims, quests, and server events; spent on Offline Vault upgrades and future convenience and cosmetics), and Core Shards (`shards`, earned from Recore).
 - **Item values:** each layer has a headline product worth about 4x the previous layer's. Processing always at least doubles the value of what goes in. Raw ore always sells, so no layout earns zero.
-- **Costs:** Drills scale x1.15 per drill owned of that layer; machines cost the same however many are owned, and Forges cost more on deeper layers; logistics are free. Each Mk doubles the speed (except Generators, whose tiers raise their power boost instead): Mk 2 costs 3x the base price, so upgrading what is there is soon the best buy, and Mk 3 costs 12x.
-- **Power:** from layer 4, each fuelled Generator (`generator`) adds a fixed speed boost to every Drill and machine on the plot (Mk 1 +5%, Mk 2 +10%, Mk 3 +15%), summed up to a +50% cap. Building more of the factory never lowers the boost, and power never slows anything.
-- **Throughput:** Mk 1 (formerly Mk1) Drill runs at 30/min; Mk 1 Belt carries 120/min (four drills fill a belt); machines match one drill at Mk 1. Belt, Splitter, Sorter, Bridge, Item Lift, and Cargo Tubes (`tube_in`, `tube_out`) all share the belt tiers and speeds (Mk 1 24, Mk 2 48, Mk 3 96 units per tick) and change together, with the Belt Speed upgrade. Ratios are only ever 1:1, 2:1, or 4:1.
-- **Core Boost:** +10% on everything sold for each level, multiplying with Core Shards. The first few levels pay for themselves within a minute or so and the last take several minutes, so there is always something worth saving for.
+- **Costs:** Drills scale x1.15 per drill owned of that layer; machines cost the same however many are owned, and cost more on deeper layers; logistics are free. Each Mk doubles the speed (except Generators, whose tiers raise their power boost instead): Mk 2 costs 3x the base price, so upgrading what is there is soon the best buy, and Mk 3 costs 8x.
+- **Power:** from layer 4, each fuelled Generator (`generator`) adds a fixed speed boost to every Drill and machine on the plot (Mk 1 +5%, Mk 2 +10%, Mk 3 +15%), summed up to a +100% cap. Building more of the factory never lowers the boost, and power never slows anything.
+- **Throughput:** Mk 1 (formerly Mk1) Drill runs at 30/min; Mk 1 Belt carries 120/min (four drills fill a belt); machines are forgiving: a machine keeps up with two Drills of the same Mk, so one too few machines never stalls a line. Belt, Splitter, Sorter, Bridge, Item Lift, and Cargo Tubes (`tube_in`, `tube_out`) all share the belt tiers and speeds (Mk 1 24, Mk 2 48, Mk 3 96 units per tick) and change together, with the Belt Speed upgrade. Ratios are only ever 1:1, 2:1, or 4:1.
+- **Core Boost:** +10% on everything sold for each level, multiplying with Core Shards. The first few levels pay for themselves within a minute or so and the last take several minutes, so there is always something worth saving for. Layers 5 and 6 put many cheap levels on sale, so there is something to buy every few seconds while a long goal fills.
 - **Breakthrough Cash:** each breakthrough pays enough for two Drills and a Forge on the new layer, so nobody arrives unable to build.
 - **Core Quests:** paid in items sold, not cash, so money alone never skips a layer. Quest size is about 0.5-2.5 minutes of the target output for that stage. From layer 4, most quests have several goals of that size, done one after another.
 - **Rare variants:** rolled on a **time basis per plot**, not per item, so big factories do not make them worthless. At base luck: Shiny every ~90 s (x10 value), Golden every ~10 min (x50), Prismatic every ~100 min (x500), Voidheart every ~17 h (x5,000). The chosen drill's next item carries the variant (whatever it produces next, including Bolt Crystals on mixed veins), and it survives every machine (highest input wins). Luck multiplies the rates and comes from the Codex (+1% variant luck per 10 Codex entries claimed, unlocked at layer 2 quest 5), friends, and events, never from purchases.
@@ -121,7 +124,7 @@ The final quest of a layer starts the **breakthrough**: rumble, the floor doors 
 - **Resets:** Cash, all placed buildings on every floor (clearing building ownership counts), floors below layer 1 (re-locked), Core Quest progress, and Cash-bought upgrade tracks (Pickaxe Power, Bigger Bag, Belt Speed, and Core Boost).
 - **Keeps:** every floor's layout as a **blueprint** (one tap rebuilds a whole floor for its Cash price, or as much of it as you can afford, in the order it was first built; tap again for more), building and Mk tier unlocks already earned (so blueprints can always be rebuilt), the Codex, Sparks (`sparks`) and everything bought with Sparks (including Offline Vault upgrades), and cosmetics.
 - **Gives:** Core Shards = `floor(10 x cbrt(lifetime cash / K))`, each granting +5% sell value; a visibly bigger Core Drill; and a new toy (such as bigger blueprints, starting with layer 2 open, or a pet drone that auto-collects Hyper Veins). After the layer 6 finale, each further Recore also raises the player's **Star Beacon** monument on the Top Rim a tier (taller, brighter, new colour) for the whole server to see, alongside the bigger Core Drill.
-- **Pacing:** rebuilding must feel like a victory lap: minutes, not an hour. Core Quests on layers that were done before the Recore ask for 40%~ as much, and everything they unlocked stays unlocked.
+- **Pacing:** rebuilding must feel like a victory lap: minutes, not an hour. Core Quests on layers that were done before the Recore ask for 30%~ as much, and everything they unlocked stays unlocked.
 
 ## 9. Server events
 

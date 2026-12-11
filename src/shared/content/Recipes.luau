@@ -2,28 +2,29 @@
 
 local Types = require("../sim/Types")
 
--- A machine starts the first of its recipes that it has everything for.
+-- A machine starts the first of its recipes that it has everything for. All of them take half as long as a Drill takes
+-- for an ore, so a machine keeps up with two Drills of its own Mk.
 local Recipes: { Types.RecipeDef } = {
 	{
 		id = "forge_sunstone_bar",
 		machine = "forge",
 		inputs = { { item = "sunstone_ore", count = 1 } },
 		outputs = { { item = "sunstone_bar", count = 1 } },
-		ticks = 20,
+		ticks = 10,
 	},
 	{
 		id = "forge_glowglass",
 		machine = "forge",
 		inputs = { { item = "sporeglass_ore", count = 1 } },
 		outputs = { { item = "glowglass", count = 1 } },
-		ticks = 20,
+		ticks = 10,
 	},
 	{
 		id = "forge_prism_lens",
 		machine = "forge",
 		inputs = { { item = "prism_ore", count = 1 } },
 		outputs = { { item = "prism_lens", count = 1 } },
-		ticks = 20,
+		ticks = 10,
 	},
 	{
 		id = "crack_geode",
@@ -38,70 +39,70 @@ local Recipes: { Types.RecipeDef } = {
 			{ item = "gem_mythic", weight = 9 },
 			{ item = "gem_secret", weight = 1 },
 		},
-		ticks = 20,
+		ticks = 10,
 	},
 	{
 		id = "assemble_sun_prism",
 		machine = "assembler",
 		inputs = { { item = "prism_lens", count = 1 }, { item = "sunstone_bar", count = 2 } },
 		outputs = { { item = "sun_prism", count = 1 } },
-		ticks = 20,
+		ticks = 10,
 	},
 	{
 		id = "assemble_glow_lantern",
 		machine = "assembler",
 		inputs = { { item = "prism_lens", count = 1 }, { item = "glowglass", count = 1 } },
 		outputs = { { item = "glow_lantern", count = 1 } },
-		ticks = 20,
+		ticks = 10,
 	},
 	{
 		id = "forge_ember_ingot",
 		machine = "forge",
 		inputs = { { item = "ember_ore", count = 1 } },
 		outputs = { { item = "ember_ingot", count = 1 } },
-		ticks = 20,
+		ticks = 10,
 	},
 	{
 		id = "assemble_magma_cell",
 		machine = "assembler",
 		inputs = { { item = "ember_ore", count = 2 } },
 		outputs = { { item = "magma_cell", count = 1 } },
-		ticks = 20,
+		ticks = 10,
 	},
 	{
 		id = "assemble_heat_engine",
 		machine = "assembler",
 		inputs = { { item = "ember_ingot", count = 2 }, { item = "glow_lantern", count = 1 } },
 		outputs = { { item = "heat_engine", count = 1 } },
-		ticks = 20,
+		ticks = 10,
 	},
 	{
 		id = "forge_volt_coil",
 		machine = "forge",
 		inputs = { { item = "voltite_ore", count = 1 } },
 		outputs = { { item = "volt_coil", count = 1 } },
-		ticks = 20,
+		ticks = 10,
 	},
 	{
 		id = "assemble_storm_battery",
 		machine = "assembler",
 		inputs = { { item = "volt_coil", count = 2 }, { item = "heat_engine", count = 1 } },
 		outputs = { { item = "storm_battery", count = 1 } },
-		ticks = 20,
+		ticks = 10,
 	},
 	{
 		id = "forge_starsteel",
 		machine = "forge",
 		inputs = { { item = "stardust", count = 1 } },
 		outputs = { { item = "starsteel", count = 1 } },
-		ticks = 20,
+		ticks = 10,
 	},
 	{
 		id = "assemble_pocket_star",
 		machine = "assembler",
 		inputs = { { item = "starsteel", count = 2 }, { item = "storm_battery", count = 1 } },
 		outputs = { { item = "pocket_star", count = 1 } },
-		ticks = 20,
+		ticks = 10,
 	},
 
 	-- Off until a quest unlocks them. A machine prefers these to the rest.
@@ -110,7 +111,7 @@ local Recipes: { Types.RecipeDef } = {
 		machine = "assembler",
 		inputs = { { item = "voltite_ore", count = 1 }, { item = "bolt_crystal", count = 1 } },
 		outputs = { { item = "volt_coil", count = 2 } },
-		ticks = 20,
+		ticks = 10,
 		boosted = true,
 	},
 	{
@@ -118,7 +119,7 @@ local Recipes: { Types.RecipeDef } = {
 		machine = "assembler",
 		inputs = { { item = "ember_ore", count = 1 }, { item = "bolt_crystal", count = 1 } },
 		outputs = { { item = "magma_cell", count = 3 } },
-		ticks = 20,
+		ticks = 10,
 		boosted = true,
 	},
 }

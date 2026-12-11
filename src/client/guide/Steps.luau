@@ -33,13 +33,13 @@ export type State = {
 	raw: number,
 	-- An upgrade they can pay for, if they've never bought one.
 	offer: string?,
-	-- Whether a drill can go up a Mk for what they have.
-	canUpgradeDrill: boolean,
+	-- The kind of building, a drill or a forge, that a quest has let go up a Mk and that can for what they have.
+	upgrade: string?,
 }
 
 -- Something in the world to point at: where to mine, the Core, where a drill or a forge goes, where a belt goes, or a
--- drill.
-export type Target = "ore" | "core" | "drillSpot" | "forgeSpot" | "beltPath" | "drill"
+-- building to upgrade.
+export type Target = "ore" | "core" | "drillSpot" | "forgeSpot" | "beltPath" | "upgrade"
 
 export type Step = {
 	-- What to say: an entry in Strings.tutorial.
@@ -47,6 +47,8 @@ export type Step = {
 	target: Target?,
 	-- The part they need in hand, if it isn't yet.
 	pick: string?,
+	-- The building it is about, when that isn't one to pick.
+	part: string?,
 	-- A part of the HUD to point at. See ui/Anchors.
 	anchor: string?,
 	-- Only for a player who has stopped getting anywhere.
@@ -63,7 +65,7 @@ local ENOUGH_DRILLS = 8
 local FIRST_DRILL, FIRST_FORGE, FIRST_OFFER = 2, 3, 4
 
 local function step(id: string, target: Target?, patient: boolean?): Step
-	return { id = id, target = target, pick = nil, anchor = nil, patient = patient == true }
+	return { id = id, target = target, pick = nil, part = nil, anchor = nil, patient = patient == true }
 end
 
 -- Building something, after getting it in hand.
@@ -125,12 +127,14 @@ function Steps.next(state: State): Step?
 		local shop = step("open_shop")
 		shop.anchor = if state.screen == "shop" then `buy_{state.offer}` else "menu"
 		return shop
-	elseif state.canUpgradeDrill then
-		return step("upgrade_drill", "drill", true)
+	elseif state.upgrade then
+		local made = step("upgrade_part", "upgrade", true)
+		made.part = state.upgrade
+		return made
 	elseif state.loose > 0 then
 		return build(state, "draw_belt", "belt", "beltPath", true)
 	elseif state.quest >= FIRST_FORGE and state.raw > 0 and forgePrice and state.cash >= forgePrice then
-		-- One forge is only enough for one drill.
+		-- A forge is enough for two drills, but these sell their ore as it is.
 		return build(state, "second_forge", "forge", "forgeSpot", true)
 	elseif drillPrice and state.drills < ENOUGH_DRILLS and state.cash >= drillPrice then
 		return build(state, "second_drill", "drill", "drillSpot", true)
