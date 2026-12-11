@@ -61,7 +61,10 @@ local function Row(id: string, order: number, layout: typeof(REGULAR)): any
 
 	return New("Frame")({
 		Name = id,
-		LayoutOrder = order,
+		-- What's on sale comes first.
+		LayoutOrder = function()
+			return if onSale() then order else order + 100
+		end,
 		Size = UDim2.new(1, 0, 0, layout.row),
 		BackgroundColor3 = Theme.colors.white,
 		Shape.corner(layout.row * 0.22),
