@@ -8,6 +8,8 @@ export type Building = {
 	box: string?,
 	-- Multiplies the model's own colours.
 	tint: string?,
+	-- How fast its moving part turns, in radians per second.
+	spin: number?,
 	-- Belts that turn: to the left or right as seen going along the belt.
 	left: string?,
 	right: string?,
@@ -61,11 +63,11 @@ local Visuals = {
 		belt = { model = "belt_straight", left = "belt_corner", right = "belt_corner_left" },
 		bridge = { model = "bridge" },
 		splitter = { model = "splitter" },
-		drill = { model = "drill" },
-		forge = { model = "forge" },
+		drill = { model = "drill", spin = 7 },
+		forge = { model = "forge", spin = 9 },
 		cracker = { model = "cracker" },
-		assembler = { model = "crafter" },
-		cash_portal = { model = "cash_portal" },
+		assembler = { model = "crafter", spin = 2.6 },
+		cash_portal = { model = "cash_portal", spin = 1.4 },
 		lift = { model = "lift_base", segment = "lift_segment", top = "lift_top" },
 		-- These two have no models of their own yet.
 		sorter = { model = "splitter", tint = "#ffa6f4" },
