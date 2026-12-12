@@ -1,7 +1,6 @@
 --!strict
--- Signs over the things that take the player or their items to another floor: each lift pad says where it rides to
--- ("Down to Layer 2"), and each Item Lift on the player's floor says where it sends items, or that its far end can't
--- take any more.
+-- Signs over the things on the player's floor that take them or their items to another one: the lift pad says where it
+-- rides to ("Down to Layer 2"), and each Item Lift says where it sends items, or that its far end can't take any more.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -89,24 +88,23 @@ local function look()
 	local shown = 0
 	local plotIndex = SimClient.localPlot()
 	local deepest = Store.deepestFloor()
-	if plotIndex and deepest >= 2 then
+	local here = Store.currentFloor()
+	-- Only the pad on the player's floor: the others can't be seen from it.
+	if plotIndex and deepest >= 2 and here >= 1 and here <= deepest then
 		local x, z = WorldConfig.rectCentre(WorldConfig.LIFT_PAD)
-		for floor = 1, deepest do
-			local text = if floor < deepest
-				then Text.fill(Strings.travel.downTo, { layer = floor + 1 })
-				else Text.fill(Strings.travel.upTo, { layer = 1 })
-			shown += 1
-			show(
-				shown,
-				WorldConfig.cellToWorld(plotIndex, floor, x, z).Position + Vector3.yAxis * PAD_HEIGHT,
-				text,
-				PAD_COLOR
-			)
-		end
+		local text = if here < deepest
+			then Text.fill(Strings.travel.downTo, { layer = here + 1 })
+			else Text.fill(Strings.travel.upTo, { layer = 1 })
+		shown += 1
+		show(
+			shown,
+			WorldConfig.cellToWorld(plotIndex, here, x, z).Position + Vector3.yAxis * PAD_HEIGHT,
+			text,
+			PAD_COLOR
+		)
 	end
 
 	local preview = plotIndex and Orders.preview()
-	local here = Store.currentFloor()
 	if plotIndex and preview then
 		preview:each(function(building)
 			if Ports.kindOf(preview.layout, building) ~= "lift" then
