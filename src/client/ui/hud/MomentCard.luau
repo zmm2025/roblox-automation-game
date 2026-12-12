@@ -35,7 +35,8 @@ return function(): any
 	end)
 
 	local function present(): boolean
-		return Store.moment() ~= nil and Store.cinematic() == nil
+		-- A rare find's moment goes over it.
+		return Store.moment() ~= nil and Store.cinematic() == nil and Store.reveal() == nil
 	end
 
 	local function text(key: "title" | "name"): () -> string

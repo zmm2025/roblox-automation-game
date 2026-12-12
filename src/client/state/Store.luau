@@ -528,8 +528,8 @@ function showNextMoment()
 	if moment == nil then
 		return
 	end
-	if Store.screen() ~= nil or Store.cinematic() ~= nil then
-		-- Not over whatever they're looking at.
+	if Store.screen() ~= nil or Store.cinematic() ~= nil or Store.reveal() ~= nil then
+		-- Not over whatever they're looking at, or a rare find's moment.
 		task.delay(MOMENT_GAP_SECONDS, showNextMoment)
 	else
 		Store.moment(moment)

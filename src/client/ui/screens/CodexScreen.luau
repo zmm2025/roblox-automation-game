@@ -807,6 +807,8 @@ return function(): any
 				AutomaticSize = Enum.AutomaticSize.Y,
 				Size = UDim2.fromScale(1, 0),
 				Visible = isOpen,
+				-- Room above the cards for what claiming one pays, clear of the layer's name.
+				New("UIPadding")({ PaddingTop = UDim.new(0, 10), PaddingRight = UDim.new(0, 8) }),
 				New("UIGridLayout")({
 					CellSize = UDim2.fromOffset(layout.card, layout.cardHeight),
 					CellPadding = UDim2.fromOffset(layout.gap + 2, layout.gap + 4),
