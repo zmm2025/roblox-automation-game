@@ -675,11 +675,11 @@ return {
 		-- The card for something found for the first time.
 		newItem = "New: {item}",
 		newVariant = "New: {variant} {item}",
-		more = "+{count} more in the Codex",
-		tapToSee = "Tap to see it",
+		more = "+{count} more in Codex",
+		tapToSee = "Tap to view",
 		stamp = "NEW!",
 		-- The screen.
-		claimAll = "Claim all",
+		claimAll = "Claim All",
 		plain = "Normal",
 		claimSparks = "+{count}",
 		found = "Found",
@@ -688,25 +688,25 @@ return {
 		luckNext = "{count} more for +{percent}% luck",
 		luckNextOne = "1 more for +{percent}% luck",
 		luckNow = "+{percent}% luck",
-		luckNone = "No luck bonus yet",
-		luckLocked = "Codex luck unlocks at Layer {layer}, Quest {quest}",
+		luckNone = "0% luck",
+		luckLocked = "Luck unlocks at Layer {layer}, Quest {quest}",
 		lockedLayer = "Layer {layer}",
 		lockedHint = "{count} things to find",
 		value = "Sells for {cash}",
 		madeBy = "Made by",
 		byHand = "Pickaxe",
-		multiplier = "x{count}",
+		multiplier = "{count}x",
 		hidden = "Keep digging to find this!",
 		nothingToClaim = "Find new things to earn Sparks",
 	},
 
 	-- A rare find, as it happens.
 	reveals = {
-		look = "Look",
+		look = "Look!",
 		slam = "{variant} {item}!",
 		slamUnknown = "{variant}!",
-		multiplier = "x{count} cash!",
-		salePopup = "+{cash} x{count}!",
+		multiplier = "{count}x CASH!",
+		salePopup = "+{cash} ({count}x!)",
 	},
 
 	recore = {
