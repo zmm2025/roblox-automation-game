@@ -2,7 +2,7 @@
 
 Deepbelt is a Roblox factory and tycoon game. Players build conveyor-belt factories on stacked floors of a plot in a shared six-player vertical shaft, sell into the Core Drill, and break through to deeper layers.
 
-Read [docs/vision.md](docs/vision.md) first for the project's taste and goals, then [docs/design/README.md](docs/design/README.md) for the rules and numbers.
+Read [docs/vision.md](docs/vision.md) first for the project's taste and goals, then [docs/design/README.md](docs/design/README.md) for the rules and numbers. [docs/known-issues.md](docs/known-issues.md) lists what is still open or untested.
 
 ## Hard rules
 
@@ -49,7 +49,8 @@ Needs [Rokit](https://github.com/rojo-rbx/rokit) and Node 20 or newer. Run `roki
 - Rojo silently drops `Position` on parts; use `CFrame`.
 - The place is built as `.rbxl`.
 - Keep `Lighting.Technology = Unified` in the project file; changing it triggers a Studio migration dialog.
-- Only one Roblox Studio runs on the dev PC and it is shared. Stop playtests when finished, and do not leave unsaved edits you care about in the open place (`dev-open.mjs` discards them).
+- Only one Roblox Studio runs on the dev PC and it is shared. Take the lock before driving it and mute it before any playtest (see [Taking turns](tools/studio/README.md#taking-turns) and [Keeping Studio quiet](tools/studio/README.md#keeping-studio-quiet)). Stop playtests when finished, and do not leave unsaved edits you care about in the open place (`dev-open.mjs` discards them).
+- More Studio pitfalls, and the chat commands that skip ahead in a playtest, are in the [Studio CLI reference](tools/studio/README.md#testing-shortcuts).
 
 ## Design principles
 

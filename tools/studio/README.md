@@ -28,6 +28,8 @@ node tools/studio/cli.mjs <command> [--studio <id|name>] [--timeout <ms>]
 | `test-multiplayer --players N [--args JSON]` | Runs a server and N clients. See below. |
 | `hold [--stop]` | Keeps the connection to Studio open. Other commands start this in the background by themselves. |
 
+Two more scripts sit beside the CLI: `lock.mjs` shares Studio between sessions, and `audio.ps1` mutes it. See below.
+
 ## Input
 
 Chain steps with `then`. Both commands also take Studio's own JSON action list, inline or as `@file`.
@@ -58,8 +60,54 @@ are separate Studios in `studios`, so they can be driven with `--studio <id>`. E
 node tools/studio/cli.mjs exec --studio <server id> --dm Server --code 'game:GetService("StudioTestService"):EndTest("done")'
 ```
 
+## Taking turns
+
+Only one Studio runs on this PC. Before driving it, take the lock, and give it back when finished:
+
+```
+node tools/studio/lock.mjs acquire <name> --wait-min 30 && node scripts/dev-open.mjs
+node tools/studio/lock.mjs touch <name>
+node tools/studio/lock.mjs release <name>
+node tools/studio/lock.mjs status
+```
+
+`acquire` waits until Studio is free. Put it and the first Studio command in one shell command with `&&`, so nothing runs without the lock. `touch` every few minutes while working: a hold not touched for 12 minutes can be taken over. Stop the playtest before `release`.
+
+## Keeping Studio quiet
+
+The owner uses this PC while tests run, so mute Studio before any playtest:
+
+```
+pwsh -NoProfile -File tools/studio/audio.ps1 mute
+pwsh -NoProfile -File tools/studio/audio.ps1 status
+pwsh -NoProfile -File tools/studio/audio.ps1 unmute
+pwsh -NoProfile -File tools/studio/audio.ps1 watch -Minutes 30
+```
+
+It mutes only Roblox Studio in the Windows volume mixer and prints one line per Studio, such as `12024 RobloxStudioBeta muted=True volume=1.00`. `test-multiplayer` opens new Studio windows that start unmuted, so run `watch` in the background around it: it mutes every Studio window again every 0.4 seconds. Leave Studio muted when finished, and tell the owner it is muted.
+
+## Testing shortcuts
+
+In a Studio playtest, chat commands skip ahead: `/layer 3` finishes quests until layer 3 opens, `/event giantGeode` starts an event now, `/away 90` acts as if 90 minutes had passed. The full list is at the top of [PlayDebug.luau](../../src/server/play/PlayDebug.luau). They do nothing in a live server.
+
+A script run with `exec` reaches the same commands, and a few more, through `ServerStorage.PlayDebug`:
+
+```lua
+local debug = game:GetService("ServerStorage").PlayDebug
+debug:Invoke("layer", player, 3)
+debug:Invoke("event", player, "giantGeode")
+```
+
+The scripts in [tests/studio](../../tests/studio) run inside a playtest and print their results to the Output log. The first lines of each say how to run it: some with `exec --dm Server --file` or `--dm Client`, some with `test-multiplayer`.
+
 ## Gotchas
 
 - `exec` prints only the first value returned. A table with both list items and named keys loses the named keys.
+- `exec` gets its own copy of every module it requires, so reading or changing a service from `exec` does not touch the running game. Go through `ServerStorage.PlayDebug` or `SimDebug` instead.
 - PowerShell treats a bare `@file` as splatting, so quote it: `'@args.json'`.
 - `hold` keeps running the code it started with. After changing it, run `hold --stop`.
+- `scripts/dev-open.mjs` sometimes fails once with "GetPlaceInfoFailure: Does not meet open place requirements". Run it again.
+- `capture` takes about 2.8 seconds a frame, so a clip made from captures is a time-lapse. The follow camera often faces the character; use `--camera` and `--look`.
+- `capture` does not draw labels set to show on top of everything, such as the break marker and the cash pop-ups. Take a screenshot of the Studio window for those.
+- `/layer` plays the breakthrough scene, which ends by moving the character to the new floor. Wait for it to finish before placing a character.
+- `test-multiplayer` can lose its printed result on a long run ("Request timeout"). Read the server's Output with `console --studio <server id>` while it runs, or run it again.
