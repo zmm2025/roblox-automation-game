@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 local Grid = require(ReplicatedStorage.Shared.sim.Grid)
+local GridRay = require(script.Parent.Parent.factory.GridRay)
 local SimClient = require(script.Parent.Parent.sim.SimClient)
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
 
@@ -90,6 +91,28 @@ function Aim.cell(plotIndex: number, floor: number, ray: Ray): (number?, number?
 	end
 	local x, _, z = WorldConfig.worldToPlotXYZ(plotIndex, ray.Origin + direction * along)
 	return x / WorldConfig.CELL, z / WorldConfig.CELL
+end
+
+-- The cell of the Core nearest to `near`, when a ray meets the Core's column on a floor. Pointing at its tall middle
+-- meets the floor far behind it, so a belt dragged there is meant for the Core all the same.
+function Aim.core(plotIndex: number, floor: number, ray: Ray, near: { x: number, z: number }): (number?, number?)
+	local rect = WorldConfig.CORE
+	local width, depth = rect.x1 - rect.x0 + 1, rect.z1 - rect.z0 + 1
+	local corner = WorldConfig.cellToWorld(plotIndex, floor, rect.x0 - 0.5, rect.z0 - 0.5)
+	local size = Vector3.new(
+		width * WorldConfig.CELL,
+		WorldConfig.FLOOR_HEIGHT - WorldConfig.SLAB_THICKNESS,
+		depth * WorldConfig.CELL
+	)
+	local along = GridRay.box(
+		corner:PointToObjectSpace(ray.Origin) :: any,
+		corner:VectorToObjectSpace(ray.Direction) :: any,
+		size :: any
+	)
+	if along == nil then
+		return nil, nil
+	end
+	return math.clamp(near.x, rect.x0, rect.x1) + 0.5, math.clamp(near.z, rect.z0, rect.z1) + 0.5
 end
 
 -- A point on a floor, as it's seen on the screen: in the viewport's pixels, or nil when it's out of view.

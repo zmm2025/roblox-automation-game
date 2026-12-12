@@ -39,6 +39,8 @@ local STRIDE = 2
 local LEAST_STUDS = 3
 -- In a cinematic shot, how far in front of the lens a decoration is faded out of the way.
 local LENS_STUDS = 30
+-- How far short of a shot's target the line stops, so that what the target sits on, such as a belt, stays.
+local AIM_SHORT_STUDS = 3
 
 type Prop = { part: BasePart, reach: number }
 -- Something that is at least partly faded, as far as `most` at the most.
@@ -49,14 +51,17 @@ local props: { Prop } = {}
 local listedFor = ""
 local listedAt = -math.huge
 local lookedAt = 0
+-- What a camera shot is pointed at, when it isn't the player: what comes between it and the camera gets out of the way.
+local aimedAt: Vector3? = nil
 
 local function blocks(part: BasePart, from: Vector3, to: Vector3): boolean
 	return Sight.meets(part.CFrame, part.Size, from, to, MARGIN)
 end
 
--- The decorations of the floor that the player is on.
-local function listProps(plotIndex: number?, floor: number?)
-	local key = `{plotIndex} {floor}`
+-- The decorations of the floor that the player is on. In a cinematic shot, which can look along the whole shaft, those
+-- at every corner of the shaft on that layer.
+local function listProps(plotIndex: number?, floor: number?, everyCorner: boolean)
+	local key = `{plotIndex} {floor} {everyCorner}`
 	local now = os.clock()
 	if key == listedFor and now - listedAt < LIST_SECONDS then
 		return
@@ -81,6 +86,13 @@ local function listProps(plotIndex: number?, floor: number?)
 		roots[3] = dressing:FindFirstChild(`Plot{plotIndex}Floor{floor}`)
 		roots[4] = dressing:FindFirstChild(`Corner{plotIndex}Layer{floor}`)
 		roots[5] = dressing:FindFirstChild(`Corner{before}Layer{floor}`)
+		if everyCorner then
+			for index = 1, WorldConfig.PLOT_COUNT do
+				if index ~= plotIndex and index ~= before then
+					table.insert(roots, dressing:FindFirstChild(`Corner{index}Layer{floor}`))
+				end
+			end
+		end
 	end
 	for _, root in roots :: { [number]: Instance } do
 		for _, part in root:GetDescendants() do
@@ -190,14 +202,12 @@ local function look()
 	if camera == nil or root == nil then
 		return
 	end
-	local plotIndex, floor = WorldConfig.locate(root.Position)
-	listProps(plotIndex, floor)
-	if plotIndex == nil or floor == nil then
-		return
-	end
 	local from = camera.CFrame.Position
 	if Store.cinematic() then
-		-- The shot is framed on purpose: only what fills the lens gets out of the way.
+		-- The shot is framed on purpose: only what fills the lens gets out of the way. The player can be off their plot
+		-- by now, riding down the shaft, so it's the floor that the camera is at.
+		local plotIndex = SimClient.localPlot()
+		listProps(plotIndex, WorldConfig.layerOfY(from.Y), true)
 		local ahead = from + camera.CFrame.LookVector * LENS_STUDS
 		for _, prop in props do
 			if Sight.nears(prop.part.Position, prop.reach, from, ahead) and blocks(prop.part, from, ahead) then
@@ -206,8 +216,17 @@ local function look()
 		end
 		return
 	end
-	for _, offset in { 1.5, -1.5 } do
-		local to = root.Position + Vector3.yAxis * offset
+	local aim = aimedAt
+	local plotIndex, floor = WorldConfig.locate(aim or root.Position)
+	listProps(plotIndex, floor, false)
+	if plotIndex == nil or floor == nil then
+		return
+	end
+	-- Either the thing the camera is pointed at, stopping short of what it sits on, or the top and bottom of the player.
+	local ends: { Vector3 } = if aim
+		then { aim + (from - aim).Unit * AIM_SHORT_STUDS }
+		else { root.Position + Vector3.yAxis * 1.5, root.Position - Vector3.yAxis * 1.5 }
+	for _, to in ends do
 		if SimClient.isSubscribed(plotIndex) then
 			wantBuildings(plotIndex, floor, from, to)
 		end
@@ -241,6 +260,11 @@ local function frame(dt: number)
 			forget(key, fade)
 		end
 	end
+end
+
+-- Points the fading at something other than the player, for a shot that looks at it; nil goes back to the player.
+function SeeThrough.aim(target: Vector3?)
+	aimedAt = target
 end
 
 function SeeThrough.start()

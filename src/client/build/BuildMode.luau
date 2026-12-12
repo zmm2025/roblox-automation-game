@@ -32,6 +32,7 @@ local Store = require("../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Text = require(ReplicatedStorage.Shared.util.Text)
 local Theme = require("../ui/Theme")
+local UpgradeKey = require(script.Parent.UpgradeKey)
 local Vide = require(ReplicatedStorage.Packages.Vide)
 
 local BuildMode = {}
@@ -88,6 +89,18 @@ local pointed: number? = nil
 -- Upgrade is being held, and this is the last building it upgraded.
 local isSweeping = false
 local swept: number? = nil
+-- The building whose upgrade is showing over it, with its price, and since when.
+local quoted: number? = nil
+local quotedAt = 0
+-- A building just upgraded. Its next price stays put away until the player points at something else or asks again, so
+-- that the upgrade says one thing: that it worked.
+local upgradedRest: number? = nil
+-- Where it stands, when, and since when the pointer has been on nothing, after an upgrade: see UpgradeKey.rest.
+local upgradedSpot = ""
+local upgradedAway: number? = nil
+local upgradedAt = -math.huge
+-- The longest that drawing it again can take.
+local REDRAW_SECONDS = 3
 
 local drawn: Intent.Intent? = nil
 local tipAt = Vector3.zero
@@ -129,7 +142,15 @@ local function aim(plotIndex: number, floor: number): (number?, number?)
 	if pinned and mode == "touch" and not (dragTouch or moveTouch) then
 		return pinned.x, pinned.z
 	end
-	local x, z = Aim.cell(plotIndex, floor, Aim.ray(pointer()))
+	local ray = Aim.ray(pointer())
+	if drag and Store.buildPart() == "belt" then
+		-- Dragged onto the Core: the line ends there, joined on.
+		local coreX, coreZ = Aim.core(plotIndex, floor, ray, drag)
+		if coreX and coreZ then
+			return coreX, coreZ
+		end
+	end
+	local x, z = Aim.cell(plotIndex, floor, ray)
 	if x == nil or z == nil or (mode == "mouse" and drag == nil and not Aim.isInside(x, z)) then
 		return nil, nil
 	end
@@ -162,6 +183,13 @@ local function nothing()
 	pointed = nil
 end
 
+-- Where a building stands, as the preview has it.
+local function spotOfBuilding(id: number?): string?
+	local preview = Orders.preview()
+	local building = if preview and id then preview:building(id) else nil
+	return if building then `{building.floor} {building.x} {building.z}` else nil
+end
+
 -- Which building would be placed, and where.
 local function spotOf(ready: Intent.Intent): string?
 	local ghost = ready.scene.ghosts[1]
@@ -185,6 +213,25 @@ local function lineUp(now: boolean?)
 	end
 	pointed = FactoryView.buildingFromRay(plotIndex, floor, Aim.ray(pointer()))
 	lastCell = `{floor} {x // 1} {z // 1}`
+	local rest = upgradedRest
+	if rest then
+		local spot = spotOfBuilding(pointed)
+		local verdict = UpgradeKey.rest({
+			upgraded = rest,
+			spot = upgradedSpot,
+			pointed = pointed,
+			pointedSpot = spot,
+			redrawing = FactoryView.buildingModel(plotIndex, rest) == nil and os.clock() - upgradedAt < REDRAW_SECONDS,
+			awayFor = if upgradedAway then os.clock() - upgradedAway else 0,
+		})
+		if verdict == "keep" then
+			upgradedAway = nil
+		elseif verdict == "wait" then
+			upgradedAway = upgradedAway or os.clock()
+		else
+			upgradedRest = nil
+		end
+	end
 	if restingAt and restingAt ~= lastCell then
 		restingAt = nil
 	end
@@ -313,6 +360,42 @@ local function useOn(id: number, make: typeof(Intent.remove))
 		local hand = handAt(plotIndex, building.floor, building.x + 0.5, building.z + 0.5)
 		commit(make(preview, hand, nil, id))
 	end
+end
+
+-- Upgrades one building, saying one thing: the "Mk 2!" that it worked, or the one reason it can't be.
+local function buyUpgrade(id: number)
+	local plotIndex = Aim.standing()
+	local preview = Orders.preview()
+	local building = preview and preview:building(id)
+	if plotIndex == nil or preview == nil or building == nil then
+		return
+	end
+	local hand = handAt(plotIndex, building.floor, building.x + 0.5, building.z + 0.5)
+	local ready = Intent.upgrade(preview, hand, nil, id)
+	if ready.reason ~= "Ok" and quoted == id then
+		-- The reason is already over it.
+		Ghosts.shake()
+		Cues.play("Refused")
+		return
+	end
+	-- Where it stands, taken before the preview draws it again.
+	local spot = spotOfBuilding(id) or ""
+	if commit(ready) and #ready.commands > 0 then
+		upgradedRest = id
+		upgradedSpot = spot
+		upgradedAway = nil
+		upgradedAt = os.clock()
+		quoted = nil
+	end
+end
+
+-- Takes up the upgrade tool, so that the building pointed at shows its price and what changes, for nothing.
+local function showUpgrade()
+	if Store.buildTool() ~= "upgrade" then
+		Store.setBuildTool("upgrade")
+	end
+	upgradedRest = nil
+	intentKey = ""
 end
 
 -- Picks a building, so that the toolbar is about it.
@@ -456,9 +539,18 @@ end
 local function endDrag()
 	lineUp(true)
 	local ready = intent
+	local at = pointed
+	local spot = spotOfBuilding(at) or ""
 	letGo()
 	if commit(ready) and ready and #ready.commands > 0 then
 		restingAt = lastCell
+		if Store.buildTool() == "upgrade" then
+			upgradedRest = at
+			upgradedSpot = spot
+			upgradedAway = nil
+			upgradedAt = os.clock()
+			quoted = nil
+		end
 	end
 end
 
@@ -577,12 +669,22 @@ local function remove()
 	end
 end
 
+-- F, or Y on a gamepad: see UpgradeKey.
 local function upgrade()
-	local id = subject()
-	if id then
-		isSweeping = Store.buildTarget() == nil
+	local target = Store.buildTarget()
+	local decision, id = UpgradeKey.decide({
+		tool = Store.buildTool(),
+		target = if target then target.id else nil,
+		pointed = pointed,
+		shown = quoted,
+		shownFor = os.clock() - quotedAt,
+	})
+	if decision == "buy" and id then
+		isSweeping = target == nil
 		swept = id
-		useOn(id, Intent.upgrade)
+		buyUpgrade(id)
+	elseif decision == "show" then
+		showUpgrade()
 	else
 		Store.toggleBuildTool("upgrade")
 	end
@@ -599,18 +701,14 @@ local function move()
 	end
 end
 
--- F outside build mode: into it with the upgrade tool, upgrading what's pointed at.
+-- F outside build mode: into it with the upgrade tool, showing the price of what's pointed at. Nothing is spent until
+-- the player presses again or clicks.
 local function upgradeHere()
 	if Store.buildActive() or Store.screen() ~= nil then
 		return
 	end
-	local plotIndex, floor = Aim.standing()
-	local id = if plotIndex and floor then FactoryView.buildingFromRay(plotIndex, floor, Aim.ray(Aim.mouse())) else nil
 	if enter() then
-		Store.setBuildTool("upgrade")
-		if id then
-			useOn(id, Intent.upgrade)
-		end
+		showUpgrade()
 	end
 end
 
@@ -683,7 +781,7 @@ local function tap(point: Vector2)
 	elseif tool == "remove" then
 		useOn(id, Intent.remove)
 	elseif tool == "upgrade" then
-		useOn(id, Intent.upgrade)
+		buyUpgrade(id)
 	else
 		pickUp(id)
 	end
@@ -847,6 +945,13 @@ local function tipFor(ready: Intent.Intent): Store.BuildTip?
 	if part and Kinds.of[part] == "lift" then
 		text = if liftConfig == UP then Strings.build.liftUp else Strings.build.liftDown
 	end
+	local key = (Strings.build.upgradeKeys :: any)[Store.inputMode()]
+	if Store.buildTool() == "upgrade" and key and drag == nil and ready.price > 0 then
+		-- One press showed the price: the same again buys it.
+		text = if text
+			then Text.fill(Strings.build.upgradeBuyWith, { change = text, key = key })
+			else Text.fill(Strings.build.upgradeBuy, { key = key })
+	end
 	return if ready.price ~= 0 or text then { price = ready.price, text = text, ok = true } else nil
 end
 
@@ -857,8 +962,19 @@ local function isSameTip(a: Store.BuildTip?, b: Store.BuildTip?): boolean
 	return a.price == b.price and a.text == b.text and a.ok == b.ok
 end
 
+-- Which building's upgrade is showing, and since when.
+local function noteQuote()
+	local id = if drawn and drawn.at and drag == nil and Store.buildTool() == "upgrade" then pointed else nil
+	if id ~= quoted then
+		quoted = id
+		quotedAt = os.clock()
+	end
+end
+
 local function draw()
-	local wanted = if (placedSpot or restingAt) and drag == nil then nil else intent
+	-- lineUp lets go of it once the pointer is on another building, or has been on nothing it knows for a while.
+	local isUpgraded = upgradedRest ~= nil and Store.buildTool() == "upgrade"
+	local wanted = if (placedSpot or restingAt or isUpgraded) and drag == nil then nil else intent
 	if wanted == drawn then
 		return
 	end
@@ -880,6 +996,8 @@ local function tidy()
 	carried = nil
 	pinned = nil
 	isSweeping = false
+	upgradedRest = nil
+	quoted = nil
 	lastPart = nil
 	isAuto = true
 	draw()
@@ -966,11 +1084,21 @@ local function frame(dt: number)
 	else
 		lineUp()
 	end
-	if isSweeping and pointed and pointed ~= swept then
-		swept = pointed
-		useOn(pointed, Intent.upgrade)
-	end
 	draw()
+	noteQuote()
+	if isSweeping and pointed and pointed ~= swept then
+		local canSweep = UpgradeKey.canSweep({
+			tool = Store.buildTool(),
+			target = nil,
+			pointed = pointed,
+			shown = quoted,
+			shownFor = os.clock() - quotedAt,
+		})
+		if canSweep then
+			swept = pointed
+			buyUpgrade(pointed)
+		end
+	end
 	Ghosts.frame(now, dt)
 end
 

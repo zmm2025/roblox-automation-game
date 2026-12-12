@@ -51,6 +51,8 @@ export type Plan = {
 	reason: string,
 	-- Steps that change something.
 	changes: number,
+	-- Whether its items go into something that sells them.
+	sells: boolean?,
 }
 
 local BeltPlan = {}
@@ -163,6 +165,16 @@ local function lay(
 	local cells = trace(from, to, sideways)
 	local target = preview:at(floor, to.x, to.z)
 	local isSolid = target ~= nil and target ~= source and Ports.solid[Ports.kindOf(view, target) :: string] == true
+	if not isSolid then
+		-- A line that runs into the Core ends at it, joined on, wherever past it the drag went.
+		for i = 2, #cells do
+			local there = preview:at(floor, cells[i].x, cells[i].z)
+			if there and there ~= source and Ports.kindOf(view, there) == "seller" then
+				target, isSolid = there, true
+				break
+			end
+		end
+	end
 
 	-- Stop at the edge of a machine. `final` is the way into it.
 	local final: number? = nil
@@ -180,7 +192,12 @@ local function lay(
 		end
 	end
 
-	local plan: Plan = { steps = {}, reason = Reason.Ok, changes = 0 }
+	local plan: Plan = {
+		steps = {},
+		reason = Reason.Ok,
+		changes = 0,
+		sells = final ~= nil and target ~= nil and Ports.kindOf(view, target) == "seller",
+	}
 	local count = #cells
 	if count == 0 then
 		plan.reason = Reason.Occupied
@@ -324,6 +341,9 @@ function BeltPlan.drag(preview: Preview.Preview, drag: Drag): Plan
 			end
 			if #plan.steps == 0 then
 				score += 10_000
+			elseif plan.sells then
+				-- Into the Core rather than round it.
+				score -= 1.5
 			end
 			if score < bestScore then
 				best, bestScore = plan, score

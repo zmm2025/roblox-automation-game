@@ -13,6 +13,8 @@ local LayerPalettes = require(ReplicatedStorage.Shared.LayerPalettes)
 local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
 local Pieces = require(script.Parent.Parent.factory.Pieces)
 local Shake = require(script.Parent.Shake)
+local ShotChoice = require(script.Parent.Parent.camera.ShotChoice)
+local Sight = require(script.Parent.Parent.camera.Sight)
 local SimClient = require(script.Parent.Parent.sim.SimClient)
 local Store = require("../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
@@ -47,6 +49,19 @@ type Shot = { eye: Vector3, at: Vector3 }
 local HIGH: Shot = { eye = Vector3.new(9, 17, 21), at = Vector3.new(0, -3, 0) }
 local CLOSE: Shot = { eye = Vector3.new(7, 9, 15), at = Vector3.new(0, 1, 0) }
 local LOW: Shot = { eye = Vector3.new(-6, 4.5, 14), at = Vector3.new(1, 6, -8) }
+-- Other ways to frame the end of the ride, for when the cave has something in the way of the first: from the other
+-- side, from higher, and closer in.
+local LOW_INSTEAD: { Shot } = {
+	{ eye = Vector3.new(6, 4.5, 14), at = Vector3.new(-1, 6, -8) },
+	{ eye = Vector3.new(-5, 9, 12), at = Vector3.new(1, 5, -8) },
+	{ eye = Vector3.new(5, 9, 12), at = Vector3.new(-1, 5, -8) },
+	{ eye = Vector3.new(-3, 5, 9), at = Vector3.new(1, 6, -8) },
+}
+-- How far the camera eases back over the end of the ride.
+local ARRIVE_BACK_STUDS = 3
+-- How near a line passing a cave decoration counts as going through it, and how far around the shot they are looked at.
+local CLEAR_MARGIN = 1
+local CLEAR_REACH = 40
 local RIDE_FIELD_OF_VIEW = 92
 -- The streaks of light that they fall past.
 local STREAKS = 26
@@ -261,6 +276,66 @@ local function fade(plotIndex: number, layer: number, cash: number)
 	task.wait(ARRIVE_SECONDS)
 end
 
+-- The decorations of a layer's caves near a point, which are only for show and so are often not solid.
+local function caveParts(layer: number, near: Vector3): { BasePart }
+	local found: { BasePart } = {}
+	local dressing = workspace:FindFirstChild("CaveProps")
+	if dressing == nil then
+		return found
+	end
+	for _, folder in dressing:GetChildren() do
+		local name = folder.Name
+		if name:sub(-#`Layer{layer}`) ~= `Layer{layer}` and name:sub(-#`Floor{layer}`) ~= `Floor{layer}` then
+			continue
+		end
+		for _, part in folder:GetDescendants() do
+			if
+				part:IsA("BasePart")
+				and part.Transparency < 0.6
+				and (part.Position - near).Magnitude < CLEAR_REACH + part.Size.Magnitude / 2
+			then
+				table.insert(found, part)
+			end
+		end
+	end
+	return found
+end
+
+-- The way to frame the end of the ride with the least of the cave in the way, all the way from where the camera starts
+-- to where it eases back to. `view` places a shot.
+local function clearestLow(layer: number, view: (Shot) -> CFrame, skip: { Instance }): Shot
+	local shots = { LOW }
+	for _, shot in LOW_INSTEAD do
+		table.insert(shots, shot)
+	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = skip
+	local first = view(LOW)
+	local parts = caveParts(layer, first.Position)
+	local counts: { number } = {}
+	for _, shot in shots do
+		local frame = view(shot)
+		local target = frame.Position + frame.LookVector * (shot.at - shot.eye).Magnitude
+		local count = 0
+		for _, eye in { frame.Position, (frame * CFrame.new(0, 0, ARRIVE_BACK_STUDS)).Position } do
+			if workspace:Raycast(target, eye - target, params) then
+				count += 1
+			end
+			for _, part in parts do
+				if Sight.meets(part.CFrame, part.Size, eye, target, CLEAR_MARGIN) then
+					count += 1
+				end
+			end
+		end
+		table.insert(counts, count)
+		if count == 0 then
+			break
+		end
+	end
+	return shots[ShotChoice.pick(counts) or 1]
+end
+
 local function ride(plotIndex: number, layer: number, cash: number)
 	local camera = workspace.CurrentCamera
 	local root = rootOf()
@@ -332,7 +407,22 @@ local function ride(plotIndex: number, layer: number, cash: number)
 			camera.FieldOfView = fieldBefore + (RIDE_FIELD_OF_VIEW - fieldBefore) * 0.5 * smooth(t)
 		end)
 
-		-- Down.
+		-- Down. The camera only starts to turn to the end of the ride halfway, once the cave below is dressed, so that is
+		-- when it picks how to frame it, with the least of the cave in the way.
+		local character = Players.LocalPlayer.Character
+		local skip: { Instance } = if character then { set.folder, character } else { set.folder }
+		local low: Shot? = nil
+		local function frameLow(): Shot
+			local before = low
+			if before then
+				return before
+			end
+			local chosen = clearestLow(layer, function(shot: Shot): CFrame
+				return view(shot, bottom)
+			end, skip)
+			low = chosen
+			return chosen
+		end
 		Cues.play("Ride")
 		over(RIDE_SECONDS, function(t)
 			local way = smooth(t)
@@ -340,7 +430,7 @@ local function ride(plotIndex: number, layer: number, cash: number)
 			carry(y)
 			placeStreaks(set, plot, y, math.min(1, 4 * (1 - t)))
 			placePool(math.min(doorsY - 6, y - 24), 1 - way)
-			camera.CFrame = view(between(CLOSE, LOW, smooth(2 * t - 0.9)), y)
+			camera.CFrame = view(between(CLOSE, if t < 0.4 then LOW else frameLow(), smooth(2 * t - 0.9)), y)
 			local wide = if t < 0.5 then 0.5 + t else 2 * (1 - t)
 			camera.FieldOfView = fieldBefore + (RIDE_FIELD_OF_VIEW - fieldBefore) * wide
 			Shake.setRumble(0.4 * math.sin(math.pi * t))
@@ -355,7 +445,7 @@ local function ride(plotIndex: number, layer: number, cash: number)
 		celebrate(cash)
 		over(ARRIVE_SECONDS, function(t)
 			carry(bottom)
-			camera.CFrame = view(LOW, bottom) * CFrame.new(0, 0, 3 * smooth(t))
+			camera.CFrame = view(frameLow(), bottom) * CFrame.new(0, 0, ARRIVE_BACK_STUDS * smooth(t))
 		end)
 
 		-- Over to the player, seen from behind.

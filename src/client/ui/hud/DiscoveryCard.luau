@@ -41,7 +41,11 @@ return function(): any
 		end
 	end)
 	local function present(): boolean
-		return Store.discovery() ~= nil and Store.cinematic() == nil
+		-- Never over something waiting for an answer: the Vault's Claim, or Recore's confirmation.
+		return Store.discovery() ~= nil
+			and Store.cinematic() == nil
+			and Store.vault() == nil
+			and Store.screen() ~= "recore"
 	end
 	local function variant(): string
 		local discovery = shown()

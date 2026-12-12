@@ -1,5 +1,6 @@
 --!strict
--- A badge at the edge of the screen pointing the way to the player's Hyper Vein, while it's out of sight.
+-- Badges at the edge of the screen pointing the way to things while they're out of sight: the player's Hyper Vein,
+-- and whatever else adds one, such as where a stuck line breaks.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -25,21 +26,16 @@ local CHEVRON_TIP = Vector2.new(0.7, 0.5)
 local CHEVRON_ARM = 0.42
 local CHEVRON_DEGREES = 40
 
-local badge: Frame
-local turn: Frame
-local pulse: UIScale
+type Pointer = { badge: Frame, turn: Frame, pulse: UIScale, target: () -> Vector3? }
 
-local function build(): ScreenGui
-	local gui = Instance.new("ScreenGui")
-	gui.Name = "VeinPointer"
-	gui.IgnoreGuiInset = true
-	gui.ResetOnSpawn = false
-	gui.DisplayOrder = Theme.zIndex.hud
+local gui: ScreenGui? = nil
+local pointers: { Pointer } = {}
 
-	badge = Instance.new("Frame")
-	badge.Name = "Badge"
+local function newBadge(name: string, color: Color3): Pointer
+	local badge = Instance.new("Frame")
+	badge.Name = name
 	badge.AnchorPoint = Vector2.new(0.5, 0.5)
-	badge.BackgroundColor3 = Colors.of(Visuals.hyperVein)
+	badge.BackgroundColor3 = color
 	badge.Visible = false
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(1, 0)
@@ -48,11 +44,11 @@ local function build(): ScreenGui
 	stroke.Color = Theme.colors.ink
 	stroke.Thickness = 3
 	stroke.Parent = badge
-	pulse = Instance.new("UIScale")
+	local pulse = Instance.new("UIScale")
 	pulse.Parent = badge
 
 	-- A chevron that turns to point the way: two bars meeting at its tip, on the right.
-	turn = Instance.new("Frame")
+	local turn = Instance.new("Frame")
 	turn.Name = "Turn"
 	turn.BackgroundTransparency = 1
 	turn.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -75,13 +71,20 @@ local function build(): ScreenGui
 		round.Parent = bar
 		bar.Parent = turn
 	end
-	badge.Parent = gui
-	return gui
+	return {
+		badge = badge,
+		turn = turn,
+		pulse = pulse,
+		target = function()
+			return nil
+		end,
+	}
 end
 
-local function frame()
+local function place(pointer: Pointer)
+	local badge = pointer.badge
 	local camera = workspace.CurrentCamera
-	local target = Veins.own()
+	local target = pointer.target()
 	if camera == nil or target == nil or Store.cinematic() ~= nil or Store.screen() ~= nil then
 		badge.Visible = false
 		return
@@ -108,13 +111,39 @@ local function frame()
 	local px = BADGE * Viewport.scale()
 	badge.Size = UDim2.fromOffset(px, px)
 	badge.Position = UDim2.fromOffset(at.X, at.Y)
-	turn.Rotation = math.deg(math.atan2(toward.Y, toward.X))
-	pulse.Scale = 1 + 0.08 * math.sin(os.clock() * 8)
+	pointer.turn.Rotation = math.deg(math.atan2(toward.Y, toward.X))
+	pointer.pulse.Scale = 1 + 0.08 * math.sin(os.clock() * 8)
 	badge.Visible = true
 end
 
+local function frame()
+	for _, pointer in pointers do
+		place(pointer)
+	end
+end
+
+-- Another badge, in a colour, pointing the way to whatever `target` gives while it's out of sight.
+function EdgePointer.add(name: string, color: Color3, target: () -> Vector3?)
+	local pointer = newBadge(name, color)
+	pointer.target = target
+	table.insert(pointers, pointer)
+	if gui then
+		pointer.badge.Parent = gui
+	end
+end
+
 function EdgePointer.start()
-	build().Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+	local made = Instance.new("ScreenGui")
+	made.Name = "EdgePointers"
+	made.IgnoreGuiInset = true
+	made.ResetOnSpawn = false
+	made.DisplayOrder = Theme.zIndex.hud
+	gui = made
+	EdgePointer.add("Badge", Colors.of(Visuals.hyperVein), Veins.own)
+	for _, pointer in pointers do
+		pointer.badge.Parent = made
+	end
+	made.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 	RunService.RenderStepped:Connect(frame)
 end
 

@@ -138,6 +138,19 @@ describe("joining up", function()
 		)
 	end)
 
+	it("ends at the Core, joined, when the drag goes into it or past it", function()
+		local preview = kit.preview({ { "drill", 11, 17, S } })
+		-- Let go past the Core, as pointing at its tall middle does: the line stops at its edge, pointing into it.
+		local past = drag(preview, { 11, 18 }, { 15, 23 })
+		expect(past.reason).toBe("Ok")
+		expect(past.sells).toBe(true)
+		expect(text(past)).toBe("11,19v 11,20v 11,21v")
+		-- Straight through it from the side.
+		local through = drag(kit.preview({}), { 6, 22 }, { 16, 22 }, { sideways = true })
+		expect(through.reason).toBe("Ok")
+		expect(text(through)).toBe("6,22> 7,22> 8,22> 9,22>")
+	end)
+
 	it("turns its last belt into a machine beside it", function()
 		expect(text(drag(kit.preview({}), { 7, 21 }, { 11, 21 }))).toBe("7,21> 8,21> 9,21> 10,21> 11,21v")
 		local forge = kit.preview({ { "forge", 5, 2, N } })

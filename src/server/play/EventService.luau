@@ -9,6 +9,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 local Content = require(ReplicatedStorage.Shared.content.Content)
 local EconomyService = require(script.Parent.EconomyService)
+local EventPay = require(ReplicatedStorage.Shared.rules.EventPay)
 local Grid = require(ReplicatedStorage.Shared.sim.Grid)
 local Hash = require(ReplicatedStorage.Shared.sim.Hash)
 local Lookup = require(ReplicatedStorage.Shared.rules.Lookup)
@@ -62,6 +63,9 @@ local strikes: { [number]: Strike } = {}
 local lastId = 0
 -- Who took part in the event running: hit one of its meteors, or the Giant Geode.
 local takers: { [Player]: boolean } = {}
+-- Who has been paid the Giant Geode's prize, and whether it cracked, in the event running.
+local prized: { [Player]: boolean } = {}
+local cracked = false
 -- The plots made to run at Overdrive's speed.
 local fast: { [number]: boolean } = {}
 local meterDirty: { [number]: boolean } = {}
@@ -345,23 +349,36 @@ local function slowDown()
 	table.clear(fast)
 end
 
--- Sparks for everyone who took part: anyone here for Gold Rush and Overdrive, and anyone who mined for the others.
+-- Sparks for taking part, as its own small notice: never another prize. See EventPay.
 local function payTakers(kind: string)
-	local sparks = Content.tuning.sparks.serverEvent
-	local paid: { [Player]: any } = if kind == "goldRush" or kind == "overdrive" then present else takers
-	for player in paid do
+	local paid = EventPay.atEnd({
+		kind = kind,
+		cracked = cracked,
+		sparks = Content.tuning.sparks.serverEvent,
+		present = present,
+		takers = takers,
+		prized = prized,
+	})
+	for player, pay in paid do
 		if PlayerData.get(player) then
-			EconomyService.giveSparks(player, sparks)
-			Net.WorldEvent.fire(player, { kind = "Prize", event = kind, sparks = sparks, cash = 0, gems = {} } :: any)
+			EconomyService.giveSparks(player, pay.sparks)
+			Net.WorldEvent.fire(
+				player,
+				{ kind = "Thanks", event = kind, sparks = pay.sparks, escaped = pay.escaped } :: any
+			)
 		end
 	end
 	table.clear(takers)
+	table.clear(prized)
+	cracked = false
 end
 
 local function handle(change: Schedule.Change)
 	local running = change.running
 	if change.kind == "Started" then
 		table.clear(takers)
+		table.clear(prized)
+		cracked = false
 		if running.kind == "meteorShower" then
 			startShower()
 		elseif running.kind == "giantGeode" then
@@ -397,6 +414,7 @@ local function crack(strike: Strike, geode: Strikes.Geode)
 			ProgressService.discover(player, counts)
 			local cash = EconomyService.sellByHand(player, counts)
 			EconomyService.giveSparks(player, tuning.sparks)
+			prized[player] = true
 			Net.WorldEvent.fire(
 				player,
 				{
@@ -410,6 +428,15 @@ local function crack(strike: Strike, geode: Strikes.Geode)
 		end
 	end
 	remove(strike, true)
+	cracked = true
+	-- It's over for everyone: the chip and its Go go, and nobody is sent to an empty stage.
+	local running = schedule.running
+	if running and running.kind == "giantGeode" then
+		local change = Schedule.endNow(schedule, os.clock())
+		if change then
+			handle(change)
+		end
+	end
 end
 
 -- Whether a player may hit a strike from where they stand.
@@ -438,13 +465,13 @@ local function hit(player: Player, id: number)
 		return
 	end
 	local meteor, geode = strike.meteor, strike.geode
-	local cracked = false
+	local didCrack = false
 	local result = MiningService.strike(player, function(tools, levels)
 		if meteor then
 			return Strikes.hitMeteor(meteor, tools, os.clock(), levels)
 		end
-		local counted, didCrack = Strikes.hitGeode(geode :: Strikes.Geode, player.UserId, tools, os.clock())
-		cracked = didCrack
+		local counted, broke = Strikes.hitGeode(geode :: Strikes.Geode, player.UserId, tools, os.clock())
+		didCrack = broke
 		if not counted then
 			return { kind = "TooSoon" }
 		end
@@ -460,7 +487,7 @@ local function hit(player: Player, id: number)
 	end
 	if meteor and Strikes.isMinedOut(meteor) then
 		remove(strike, true)
-	elseif geode and cracked then
+	elseif geode and didCrack then
 		crack(strike, geode)
 	else
 		meterDirty[id] = true
@@ -555,15 +582,11 @@ end
 
 -- Ends the event running now, for testing.
 function EventService.finish(): boolean
-	local running = schedule.running
-	if running == nil then
+	local change = Schedule.endNow(schedule, os.clock())
+	if change == nil then
 		return false
 	end
-	running.endsAt = os.clock()
-	local change = Schedule.step(schedule, os.clock())
-	if change then
-		handle(change)
-	end
+	handle(change)
 	return true
 end
 
@@ -637,6 +660,7 @@ function EventService.init()
 	PlayerData.released:Connect(function(player)
 		present[player] = nil
 		takers[player] = nil
+		prized[player] = nil
 		tidy(os.clock())
 	end)
 	-- A plot that is new, or emptied by a Recore, runs at normal speed until Overdrive catches up with it.

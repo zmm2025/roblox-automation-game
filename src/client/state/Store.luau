@@ -6,6 +6,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Comfort = require("./Comfort")
 local Codex = require(ReplicatedStorage.Shared.rules.Codex)
+local MomentQueue = require("./MomentQueue")
+local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Vide = require(ReplicatedStorage.Packages.Vide)
 
 local source = Vide.source
@@ -109,6 +111,8 @@ export type Moment = {
 	icons: { string },
 	-- What else came with it.
 	note: string?,
+	-- "unlock" for what a quest unlocked: several of those waiting become one card. See MomentQueue.
+	kind: string?,
 }
 
 -- What the guide says: a line of text, with "{key}" where the button for `action` goes.
@@ -142,6 +146,9 @@ export type Reveal = { id: number, variant: string, item: string? }
 
 -- A rare find that the camera could go and look at, while it can't go by itself.
 export type Look = { id: number, variant: string }
+
+-- Where a stuck line on the player's floor breaks: its plot, floor and cell, and that cell in the world.
+export type Stuck = { plotIndex: number, floor: number, x: number, z: number, at: Vector3 }
 
 -- A soft flash over the whole screen.
 export type Flash = { id: number, color: Color3, strength: number }
@@ -217,6 +224,8 @@ local Store = {
 	discovery = source(nil :: Discovery?),
 	reveal = source(nil :: Reveal?),
 	look = source(nil :: Look?),
+	-- A line on the floor in sight that has been stuck for a while: where it breaks. See play/StuckLine.
+	stuck = source(nil :: Stuck?),
 	flash = source(nil :: Flash?),
 	-- Goes up by one with each Spark that gets to where it was thrown.
 	sparksLanded = source(0),
@@ -615,6 +624,9 @@ local moments: { Moment } = {}
 -- Goes up each time a moment is put up or taken down early, so that its timer can tell it's not the one it put up.
 local momentTurn = 0
 
+-- Set while the first moment has been taken down and is about to leave the queue.
+local leaving = false
+
 local showNextMoment: () -> ()
 
 -- Takes down a moment, if it's the one that's showing.
@@ -624,8 +636,10 @@ local function endMoment(id: number)
 		return
 	end
 	Store.moment(nil)
+	leaving = true
 	task.delay(MOMENT_GAP_SECONDS, function()
 		table.remove(moments, 1)
+		leaving = false
 		showNextMoment()
 	end)
 end
@@ -635,8 +649,14 @@ function showNextMoment()
 	if moment == nil then
 		return
 	end
-	if Store.screen() ~= nil or Store.cinematic() ~= nil or Store.reveal() ~= nil or Store.finaleReward() ~= nil then
-		-- Not over whatever they're looking at, a rare find's moment, or the finale's reward.
+	local isBusy = Store.screen() ~= nil
+		or Store.cinematic() ~= nil
+		or Store.reveal() ~= nil
+		or Store.finaleReward() ~= nil
+		or Store.vault() ~= nil
+	if isBusy then
+		-- Not over whatever they're looking at, a rare find's moment, the finale's reward, or the Vault waiting to be
+		-- claimed.
 		task.delay(MOMENT_GAP_SECONDS, showNextMoment)
 	else
 		Store.moment(moment)
@@ -651,12 +671,16 @@ function showNextMoment()
 end
 
 -- Shows something new, once everything before it has had its turn.
-function Store.celebrate(title: string, name: string, icons: { string }, note: string?)
+function Store.celebrate(title: string, name: string, icons: { string }, note: string?, kind: string?)
 	lastMoment += 1
-	local moment: Moment = { id = lastMoment, title = title, name = name, icons = table.freeze(icons), note = note }
+	local moment: Moment =
+		{ id = lastMoment, title = title, name = name, icons = table.freeze(icons), note = note, kind = kind }
 	table.insert(moments, table.freeze(moment))
 	if #moments == 1 then
 		showNextMoment()
+	else
+		moments =
+			MomentQueue.collapse(moments :: any, Store.moment() ~= nil or leaving, Strings.orders.unlockCard.many) :: any
 	end
 end
 

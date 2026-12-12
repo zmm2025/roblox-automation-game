@@ -100,4 +100,20 @@ describe("server events", function()
 		-- The next one is an interval after this one.
 		expect(state.nextAt).toBe(20 + SERVER.intervalSeconds)
 	end)
+
+	it("can end the event running early, keeping when the next one starts", function()
+		local state = Schedule.new(5, 0)
+		expect(Schedule.endNow(state, 1)).toBe(nil)
+		Schedule.force(state, 10, "giantGeode")
+		local nextAt = state.nextAt
+		local change = Schedule.endNow(state, 30) :: any
+		expect(change.kind).toBe("Ended")
+		expect(change.running.kind).toBe("giantGeode")
+		expect(change.running.endsAt).toBe(30)
+		expect(state.running).toBe(nil)
+		expect(state.nextAt).toBe(nextAt)
+		-- Nothing more happens until the next one is due.
+		expect(Schedule.step(state, 31)).toBe(nil)
+		expect(Schedule.endNow(state, 32)).toBe(nil)
+	end)
 end)

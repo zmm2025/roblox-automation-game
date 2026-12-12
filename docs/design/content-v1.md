@@ -158,14 +158,14 @@ Quest kinds are `sell {item, count}` and `sellTag {tag, count}` (used for "any g
 The numbers are in `content/Events.luau`.
 
 - **Rush Quests:** every `270-330 s`~ after the last one ended, an optional quest to sell N of the item the factory earns most from, in `180 s`. Only an item sold in each quarter of the last minute counts, so a rare drop sold once is never asked for, and every Gem counts as one item, "any Gem", valued as the cheapest Gem. It ends early on a Recore, and when nothing it asks for has sold for a minute; the client also clears one whose time is up even if the server's word is lost, and a player who rejoins never sees an old one. N is what the factory sold in the last minute, at that pace for the 3 minutes, times `0.95`, rounded up to a tidy number (at least `5`). An engaged player finishes it by keeping the factory running and pushing a little; one that runs out goes quietly. Never in a new player's first `180 s`, nor while the guide is teaching layer 1, nor while an overcharge or Overdrive has the factory running fast or in the minute after, since that pace would ask for too many and pay too much. Pays Cash equal to `120 s` of the plot's income, and `3` Sparks.
-- **Server events:** every `600 s`, the first `300 s` after the server starts, one of these at random, never the same twice in a row. Each pays `5` Sparks for taking part: everyone in the server for Gold Rush and Overdrive, and those who hit something for the other two.
+- **Server events:** every `600 s`, the first `300 s` after the server starts, one of these at random, never the same twice in a row. Each pays `5` Sparks for taking part when it ends, with its own small notice: everyone in the server for Gold Rush and Overdrive, and those who hit something for the other two, but never anyone who already got the Giant Geode's prize.
 
 | Event | Lasts | What it does |
 | --- | --- | --- |
 | Gold Rush | 60-90 s | Variant luck x5 for everyone; the shaft tints gold and belts sparkle |
 | Overdrive | 60-90 s | After a `3 s` charge, every drill and machine runs x2 (`speedPermille` `2000`); belts don't change |
 | Meteor Shower | 75-90 s | `2` meteors on each of a plot's `3` deepest floors, for its owner, and `2` on each ledge down to the deepest any player has reached. A meteor takes `8` hits; each pays 4x the pickaxe's ore of the layer's ore, and every fourth a gem. They never land on a building, node, Core or lift pad, and go when it ends |
-| Giant Geode | 75-90 s | A geode on the event stage on the Top Rim that needs `40` hits for each player in the server. It breaks open in `3` stages, a new one at each third of its meter, with a crack burst at each. When it cracks, everyone who hit it gets `3` gems, sold on the spot, and `5` Sparks more |
+| Giant Geode | 75-90 s | A geode on the event stage on the Top Rim that needs `40` hits for each player in the server. It breaks open in `3` stages, a new one at each third of its meter, with a crack burst at each. When it cracks the event ends for everyone, and everyone who hit it gets `3` gems, sold on the spot, and `5` Sparks more. If time runs out first, those who hit it are told it got away, with their `5` Sparks for taking part |
 
 - **How meteors look:** each falls as a burning rock, lands large, and breaks down to medium and then small as it's mined, one stage per third of its hits; its shards take the colour of its layer's ore. A new player's own starts medium.
 - **A new player's meteor:** `300 s` into their first game, if they are no deeper than layer 2 and no server event is due within `60 s`, one meteor lands on their deepest floor for `120 s`. Once.
@@ -228,7 +228,7 @@ Currencies use three ids: `cash` (Cash), `sparks` (Sparks, play-earned), and `sh
 | Finale | 500 Sparks, the first time only |
 | Rush Quest complete | 3 Sparks, plus Cash equal to 120 s of current income |
 | Giant Geode cracked | 5 Sparks, plus 3 gems |
-| Taking part in a server event | 5 Sparks |
+| Taking part in a server event | 5 Sparks (not on top of the Giant Geode's) |
 
 **Codex luck:** `+1%` variant luck per 10 Codex entries claimed (unlocked at layer 2 Core Quest 5).
 

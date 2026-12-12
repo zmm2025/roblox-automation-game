@@ -18,6 +18,7 @@ local SorterTags = require("./SorterTags")
 local SimClient = require(script.Parent.Parent.sim.SimClient)
 local SimDebugClient = require(script.Parent.Parent.sim.SimDebugClient)
 local StarBeacons = require(script.Parent.Parent.world.StarBeacons)
+local StuckLine = require("./StuckLine")
 local CoreTier = require(script.Parent.Parent.world.CoreTier)
 local Store = require("../state/Store")
 local Travel = require("./Travel")
@@ -108,6 +109,7 @@ local function addDebugCommands()
 			discovery = if discovery then table.clone(discovery) else nil,
 			reveal = if Store.reveal() then table.clone(Store.reveal() :: any) else nil,
 			look = if Store.look() then table.clone(Store.look() :: any) else nil,
+			stuck = if Store.stuck() then table.clone(Store.stuck() :: any) else nil,
 			screen = Store.screen(),
 		}
 	end)
@@ -154,6 +156,7 @@ function Play.start()
 	Reveals.start()
 	EventWatch.start()
 	EdgePointer.start()
+	StuckLine.start()
 	SorterTags.start()
 	addDebugCommands()
 end

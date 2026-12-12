@@ -70,6 +70,9 @@ local spot: Pointer.Spot? = nil
 
 -- Until when a press on the quest card is pointing at what's holding it up.
 local trackUntil = 0
+-- A break that a press on the stuck-line chip asked to see, and until when.
+local askedBreak: { plotIndex: number, floor: number, x: number, z: number }? = nil
+local breakUntil = 0
 
 -- How things stand ----------------------------------------------------------------------------------------------------
 
@@ -415,9 +418,25 @@ local function nothing()
 	Store.setGuide(nil, nil)
 end
 
+-- With a Drill in hand: the nearest free ore node, which may well be behind the player. Nil otherwise.
+local function nodeSpot(): Pointer.Spot?
+	local part = Store.buildPart()
+	if not Store.buildActive() or part == nil or Kinds.of[part] ~= "drill" then
+		return nil
+	end
+	local plotIndex, floor = Aim.standing()
+	local preview = Orders.preview()
+	if plotIndex == nil or floor == nil or preview == nil then
+		return nil
+	end
+	local at = nearestOf(plotIndex, floor, Flow.freeNodes(preview, floor))
+	local size = Content.nodeSize
+	return if at then Pointer.cells(plotIndex, floor, at.x, at.z, size, size) else nil
+end
+
 -- With nothing to teach, there may still be something new to point at.
 local function showSpotlight()
-	Pointer.show(nil)
+	Pointer.show(nodeSpot())
 	local anchor, part = Spotlight.current()
 	if part then
 		anchor = if Store.buildPart() == part then nil else anchorOf(part)
@@ -546,6 +565,16 @@ local function refresh()
 		nothing()
 		return
 	end
+	local asked = askedBreak
+	if asked and now < breakUntil and asked.plotIndex == plotIndex then
+		Store.setGuide(lineFor("track_broken", nil, nil), nil)
+		Pointer.show(brokenSpot(plotIndex, asked :: any))
+		if lastId ~= "track_broken" then
+			lastId = "track_broken"
+			Cues.play("Step")
+		end
+		return
+	end
 	local isTracking = now < trackUntil
 	local preview = Orders.preview()
 	-- A gem quest, on any layer. Something new to point out comes first, for its few seconds.
@@ -589,6 +618,23 @@ function Guide.track()
 	trackUntil = os.clock() + TRACK_SECONDS
 	Spotlight.stop()
 	refresh()
+end
+
+-- Points at where a line breaks for a few seconds, wherever it is: what a press on the stuck-line chip does.
+function Guide.showBreak(plotIndex: number, floor: number, x: number, z: number)
+	askedBreak = { plotIndex = plotIndex, floor = floor, x = x, z = z }
+	breakUntil = os.clock() + TRACK_SECONDS
+	Spotlight.stop()
+	refresh()
+end
+
+-- Stops pointing at a break that showBreak pointed at: it has been mended.
+function Guide.endBreak()
+	if askedBreak then
+		askedBreak = nil
+		breakUntil = 0
+		refresh()
+	end
 end
 
 function Guide.start()

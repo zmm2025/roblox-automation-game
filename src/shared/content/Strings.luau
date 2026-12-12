@@ -285,6 +285,8 @@ return {
 		unlockCard = {
 			title = "New Unlock!",
 			both = "{first} + {second}",
+			-- Several waiting their turn, on one card.
+			many = "{count} new unlocks",
 			confirm = "Awesome!",
 		},
 		rush = {
@@ -433,6 +435,9 @@ return {
 
 	hud = {
 		cashPerSecond = "+{cash}/s",
+		-- A chip that comes up when a line on the floor in sight has been stuck for a few seconds. Pressing it points at
+		-- where the line breaks.
+		stuckLine = { touch = "Line stuck: tap to find", other = "Line stuck: click to find" },
 		buildButton = "Build",
 		shop = "Shop",
 		codex = "Codex",
@@ -475,6 +480,10 @@ return {
 		moveHint = "Pick a building to move",
 		putDownHint = "Pick a new spot",
 		upgradeHint = "Pick a building to upgrade",
+		-- Under an upgrade's price, with what it changes if that's known: the key that buys it.
+		upgradeBuy = "{key} again to buy",
+		upgradeBuyWith = "{change} · {key} again to buy",
+		upgradeKeys = { mouse = "F", gamepad = "Y" },
 		goToPlot = "Go to your mine to build",
 		nothingToUndo = "Nothing to undo",
 		beltDragHint = "Drag to lay belts",
@@ -636,6 +645,9 @@ return {
 		boost = "+{percent}% speed",
 		full = "Max power!",
 		noFuel = "Generators need fuel",
+		-- The same, saying what burns: the fuels from the layers reached.
+		burns = "Generators need {fuels}",
+		fuelOr = "{first} or {second}",
 		-- The meter: what power adds now, against the most it can.
 		meter = "+{percent}% · Max +{cap}%",
 		surge = "MAX POWER! Everything runs faster!",
@@ -662,6 +674,9 @@ return {
 
 	pickaxe = {
 		backpackFull = "Bag full. Walk to Core to sell",
+		-- Beside the pips over a Geode being cracked by hand: the hits still to go.
+		geodeLeft = "{count} more",
+		geodeCracked = "Cracked!",
 		sold = "Sold bag for +{cash}",
 		hit = "+{count} {item}",
 		richVein = {
@@ -692,6 +707,8 @@ return {
 		active = "{time} left",
 		rewardClaimed = "Event reward! +{cash}",
 		sparkReward = "Event reward! +{count} Sparks",
+		-- Sparks for helping with the Giant Geode, when it ran out of time before it cracked.
+		geodeEscaped = "Giant Geode got away. +{count} Sparks for helping",
 		-- While Overdrive powers up.
 		charging = "Charging up...",
 		-- Over a meteor or the Giant Geode: the hits it still needs.
@@ -710,11 +727,14 @@ return {
 		},
 		goldRush = {
 			name = "Gold Rush",
+			-- On the chip at the top while it runs, so that what it does stays in sight after the banner.
+			chip = "Gold Rush: 5x luck",
 			banner = "Gold Rush! 5x rare luck!",
 			desc = "Every drill gets 5x luck for rare drops!",
 		},
 		overdrive = {
 			name = "Overdrive",
+			chip = "Overdrive: 2x speed",
 			banner = "Overdrive! Drills and machines run 2x!",
 			desc = "Every drill and machine runs twice as fast!",
 		},

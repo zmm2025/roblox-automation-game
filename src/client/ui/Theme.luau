@@ -85,6 +85,7 @@ local zIndex = {
 	hud = 10,
 	modal = 20,
 	overlay = 30, -- tooltips and flying coins
+	answer = 40, -- a screen waiting for an answer, such as the Vault's Claim, over every notice and card
 }
 
 local function timing(seconds: number, style: Enum.EasingStyle, direction: Enum.EasingDirection?): TweenInfo
