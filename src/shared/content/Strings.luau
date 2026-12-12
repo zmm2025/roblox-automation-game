@@ -475,6 +475,10 @@ return {
 		moveHint = "Pick a building to move",
 		putDownHint = "Pick a new spot",
 		upgradeHint = "Pick a building to upgrade",
+		-- Under an upgrade's price, with what it changes if that's known: the key that buys it.
+		upgradeBuy = "{key} again to buy",
+		upgradeBuyWith = "{change} · {key} again to buy",
+		upgradeKeys = { mouse = "F", gamepad = "Y" },
 		goToPlot = "Go to your mine to build",
 		nothingToUndo = "Nothing to undo",
 		beltDragHint = "Drag to lay belts",
@@ -712,11 +716,14 @@ return {
 		},
 		goldRush = {
 			name = "Gold Rush",
+			-- On the chip at the top while it runs, so that what it does stays in sight after the banner.
+			chip = "Gold Rush: 5x luck",
 			banner = "Gold Rush! 5x rare luck!",
 			desc = "Every drill gets 5x luck for rare drops!",
 		},
 		overdrive = {
 			name = "Overdrive",
+			chip = "Overdrive: 2x speed",
 			banner = "Overdrive! Drills and machines run 2x!",
 			desc = "Every drill and machine runs twice as fast!",
 		},

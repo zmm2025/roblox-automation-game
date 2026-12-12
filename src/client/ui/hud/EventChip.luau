@@ -64,7 +64,9 @@ function EventChip.texts(form: number): (string?, string?)
 	if form == 2 then
 		return nil, time
 	end
-	local name = if event.kind then (Strings.events :: any)[event.kind].name else nil
+	-- An event that changes how things run says how on its chip, for as long as it runs.
+	local words = if event.kind then (Strings.events :: any)[event.kind] else nil
+	local name = if words then words.chip or words.name else nil
 	local template = if event.kind then Strings.events.active else Strings.events.nextIn
 	return name, Text.fill(template, { time = time })
 end
