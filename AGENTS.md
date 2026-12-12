@@ -14,7 +14,7 @@ Read [docs/vision.md](docs/vision.md) first for the project's taste and goals, t
 
 ## Workflow
 
-- Make every change in an isolated git worktree on its own branch, open a pull request against `master`, and squash-merge it (the repo only allows squash merges).
+- Make every change in an isolated git worktree on its own branch, open a pull request against `main`, and squash-merge it (the repo only allows squash merges).
 - Structure every PR body with these sections in order: `Summary`, `Preview`, `Testing`, `Notes`.
 - Attach visual evidence in `Preview` (screenshots, clips, or rendered output for non-visual changes) using `node scripts/pr-evidence.mjs <pr> <files...>`. Do not commit evidence images to the branch.
 - Run `node scripts/check.mjs` locally and wait for CI to be green before merging.
