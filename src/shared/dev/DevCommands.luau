@@ -147,15 +147,15 @@ function DevCommands.check(command: any, args: any, context: Context): (boolean,
 end
 
 -- Whether what a PlayDebug command returned means it worked, and if it says why not, that. Most return true or false;
--- `rebuild` returns a reason, which is "Ok" when it worked; `place` returns how many buildings it placed; `recore`
+-- `rebuild` returns a reason, which is "Ok" when it worked; `place` returns how many buildings it could not place; `recore`
 -- returns the Shards it paid, or nil.
 function DevCommands.outcome(command: string, result: any): (boolean, string?)
 	if result == nil or result == false then
 		return false, nil
 	elseif type(result) == "string" then
 		return result == "Ok", if result == "Ok" then nil else result
-	elseif command == "place" and type(result) == "number" and result <= 0 then
-		return false, "nothing could be placed"
+	elseif command == "place" and type(result) == "number" and result > 0 then
+		return false, `{result} did not fit: clear the plot first`
 	end
 	return true, nil
 end
