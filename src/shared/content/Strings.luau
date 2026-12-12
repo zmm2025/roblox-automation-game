@@ -290,7 +290,7 @@ return {
 			start = "Sell {count}x {item} in {time}",
 			win = "Rush cleared! +{cash}",
 			expired = "Rush Quest time ran out",
-			progress = "{count} / {target}",
+			progress = "{count}/{target}",
 			reward = "+{cash} and {sparks} Sparks",
 			sparks = "+{count} Sparks",
 		},
@@ -583,7 +583,7 @@ return {
 		sold = "Sold bag for +{cash}",
 		hit = "+{count} {item}",
 		richVein = {
-			spawn = "Hyper Vein on your plot!",
+			spawn = "Hyper Vein on your plot! Mine it!",
 			hit = "+{count} {item}",
 			overcharge = "This whole floor runs 3x faster for {time}!",
 			neighborHelp = "Helped {player}! Bonus ore!",
@@ -592,7 +592,7 @@ return {
 			-- Over the vein itself.
 			marker = "HYPER VEIN",
 			-- To its owner, when someone else hits it.
-			helped = "{player} is helping on your Hyper Vein!",
+			helped = "{player} is helping mine your Hyper Vein!",
 			overchargeChip = "Floor {floor} 3x",
 			overchargedBy = "{player} overcharged your floor!",
 		},
@@ -618,26 +618,26 @@ return {
 		geodeCracked = "Giant Geode cracked!",
 		geodePrize = "+{cash} from {count} gems, +{sparks} Sparks",
 		-- A new player's own meteor.
-		miniMeteor = "A meteor landed on your plot! Mine it for loot",
+		miniMeteor = "A meteor landed on your plot! Mine it for loot!",
 		meteorShower = {
 			name = "Meteor Shower",
 			banner = "Meteor Shower! Mine falling rocks!",
-			desc = "Glowing meteors rain down with bonus ore and gems.",
+			desc = "Mine falling meteors for bonus ore and gems!",
 		},
 		goldRush = {
 			name = "Gold Rush",
 			banner = "Gold Rush! 5x rare luck!",
-			desc = "Every drill gets 5x luck for rare variants.",
+			desc = "Every drill gets 5x luck for rare drops!",
 		},
 		overdrive = {
 			name = "Overdrive",
 			banner = "Overdrive! Drills and machines run 2x!",
-			desc = "Every drill and machine runs twice as fast.",
+			desc = "Every drill and machine runs twice as fast!",
 		},
 		giantGeode = {
 			name = "Giant Geode",
 			banner = "Giant Geode! Smash it together!",
-			desc = "Team up at the stage to crack a huge geode.",
+			desc = "Team up on the Top Rim to crack a huge geode!",
 		},
 	},
 
