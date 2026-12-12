@@ -2,6 +2,7 @@
 -- All of the game's content. This is what Sim.new takes.
 
 local Buildings = require("./Buildings")
+local Events = require("./Events")
 local Floors = require("./Floors")
 local HandTools = require("./HandTools")
 local Items = require("./Items")
@@ -31,6 +32,7 @@ local Content = {
 	quests = Quests,
 	upgrades = Upgrades,
 	handTools = HandTools,
+	events = Events,
 	tuning = Tuning,
 
 	-- Returns what is wrong with some content, as readable messages. Quests are only checked when given.

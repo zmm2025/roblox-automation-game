@@ -190,6 +190,39 @@ local Sounds: { [string]: Sound } = {
 		layer("coinsJingle", 0.4, 1, 1),
 	}, STEADY),
 
+	-- Hyper Veins, Rush Quests and the server's events.
+	VeinSpawn = effect({ layer("tonalStinger", 0.35, 1.1), layer("sparklePin", 0.3, 1, 0.05) }, STEADY),
+	VeinHit = effect(
+		{ layer("pickDig", 0.45, 1.05, nil, 0.6), layer("bellDingSoft", 0.25, 1, nil, 0.5) },
+		{ climbs = true, steady = true }
+	),
+	Overcharge = effect({
+		layer("servoPowerUp", 0.5, 1.1),
+		layer("chargeUp", 0.35, 1.2, 0.05),
+		layer("sparkleBurst", 0.4, 1, 0.35),
+	}, STEADY),
+	Helped = effect({ layer("harpSting", 0.3, 1.2) }, { gap = 1, steady = true }),
+	RushOffer = effect({ layer("guiSelect", 0.35, 1), layer("bellDing", 0.2, 1, 0.08, 0.5) }, STEADY),
+	RushWin = effect({
+		layer("cartoonFanfare", 0.45, 1.1),
+		layer("coinsJingle", 0.35, 1, 0.1),
+		layer("sparkleBurst", 0.35, 1, 0.15),
+	}, STEADY),
+	EventStart = effect({
+		layer("risingWhoosh", 0.35, 1),
+		layer("harpSting", 0.45, 1, 0.2),
+		layer("sparklePass", 0.3, 1, 0.3),
+	}, STEADY),
+	OverdriveCharge = effect({ layer("chargeUp", 0.45, 0.9), layer("synthRise", 0.35, 1, 0.4, 2) }, STEADY),
+	MeteorLand = effect({ layer("quakeCrack", 0.35, 1.2, nil, 1), layer("thunk", 0.3, 0.8, nil, 0.5) }, { gap = 0.15 }),
+	GeodeCrack = effect({
+		layer("quakeBlast", 0.6, 1.1),
+		layer("rockBreak", 0.5, 0.9, 0.05),
+		layer("winner", 0.5, 1, 0.2),
+		layer("fireworks", 0.4, 1, 0.3),
+	}, STEADY),
+	Ticker = effect({ layer("bellDingSoft", 0.2, 1.2, nil, 0.5) }, { gap = 0.5, steady = true }),
+
 	-- A machine near the camera finished something. MachineSound plays it; the gap keeps a busy factory from rattling.
 	MachineDone = sound("Machines", { layer("doneTick", 0.12, 1.3) }, { gap = 0.09 }),
 }

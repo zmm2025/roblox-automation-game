@@ -53,6 +53,13 @@ local POWER_STEPS = 4
 -- The share of the most power that the player's factory has, in steps.
 local powerShare = 0
 
+-- How much faster each plot's floors run than usual, from a Hyper Vein or Overdrive. Floor 0 is every floor.
+local boosts: { [number]: { [number]: number } } = {}
+-- A boosted machine flickers brighter, and throws a spark now and then.
+local BOOST_GLOW = 0.5
+local BOOST_SPARK_SECONDS = 0.7
+local BOOST_SPARK = Color3.fromHex("#9ffcff")
+
 local HIDDEN = CFrame.new(0, 10_000, 0)
 local MARKER_SIZE = Vector3.new(1.4, 1.4, 1.4)
 
@@ -165,6 +172,21 @@ function Machines.setPower(share: number)
 	powerShare = math.floor(math.clamp(share, 0, 1) * POWER_STEPS) / POWER_STEPS
 end
 
+-- Makes a plot's drills and machines look `times` as fast: on one floor, or on all of them with floor 0. 1 is usual.
+function Machines.setBoost(plotIndex: number, floor: number, times: number)
+	local plot = boosts[plotIndex] or {}
+	boosts[plotIndex] = plot
+	plot[floor] = if times ~= 1 then times else nil
+end
+
+local function boostOf(plotIndex: number, floor: number): number
+	local plot = boosts[plotIndex]
+	if plot == nil then
+		return 1
+	end
+	return (plot[floor] or 1) * (plot[0] or 1)
+end
+
 -- Makes a machine light up for a moment.
 function Machines.flash(building: Building)
 	if building.machine then
@@ -241,12 +263,17 @@ function Machines.frame(now: number, dt: number, alphaOf: (plotIndex: number) ->
 		if not drawn.destroyed then
 			local machine: Machine = building.machine
 			local working = machine.status == "Working"
+			local boost = if building.kind == "seller" then 1 else boostOf(machine.plotIndex, building.floor)
 			machine.power += ((if working then 1 else 0) - machine.power) * ease
 
 			if machine.power > 0.01 and not Pops.has(drawn) then
 				local art = Visuals.buildings[building.typeId]
 				local spin = art and art.spin or 0
-				local speed = spin * machine.power * (1 + 0.5 * (building.tier - 1)) * (1 + POWER_SPIN * powerShare)
+				local speed = spin
+					* machine.power
+					* (1 + 0.5 * (building.tier - 1))
+					* (1 + POWER_SPIN * powerShare)
+					* boost
 				machine.angle = (machine.angle + speed * dt) % (2 * math.pi)
 				for _, spinner in drawn.spinners do
 					move(
@@ -264,6 +291,13 @@ function Machines.frame(now: number, dt: number, alphaOf: (plotIndex: number) ->
 			local level = resting + (1 - resting) * machine.power
 			if working then
 				level += 0.12 * math.sin(now * 5 + building.key) + POWER_GLOW * powerShare
+				if boost > 1 then
+					level += BOOST_GLOW * (0.75 + 0.25 * math.sin(now * 14 + building.key))
+					local beat = (now + building.key * 0.13) % BOOST_SPARK_SECONDS
+					if beat < dt then
+						Effects.burst(drawn.origin.Position + Vector3.yAxis * (drawn.height + 0.5), BOOST_SPARK, 5)
+					end
+				end
 			end
 			if machine.flash > 0 then
 				machine.flash = math.max(machine.flash - dt * 5, 0)
@@ -293,6 +327,7 @@ end
 
 function Machines.stop()
 	table.clear(near)
+	table.clear(boosts)
 	table.clear(spareMarkers)
 	table.clear(parts)
 	table.clear(frames)

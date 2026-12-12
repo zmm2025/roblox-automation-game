@@ -12,11 +12,16 @@
 --   /factory starter  asks for a factory from DebugLayouts, which has to be unlocked and paid for as usual
 --   /variant golden   puts a variant on the next item a running drill makes; add an item, such as sunstone_ore, for a
 --                     drill that digs it, or one on its layer
+--   /event goldRush   starts a server event now: goldRush, overdrive, meteorShower or giantGeode, or miniMeteor for
+--                     a new player's own meteor. "/event end" ends the one running
+--   /hyper            starts a Hyper Vein on your plot
+--   /rush             offers you a Rush Quest
 --
 -- A Studio test can invoke ServerStorage.PlayDebug with one of these names, a player, and what follows it. It also has
 -- "ore", an item and a count, to fill a backpack; "place", buildings or the name of a DebugLayouts factory, to put a
--- factory on their plot for nothing; "clear", to take everything off it; and "state", for what the server knows about a
--- player.
+-- factory on their plot for nothing; "clear", to take everything off it; "state", for what the server knows about a
+-- player; "events", for the server's events and what they brought to mine; and "expireRush", to run a player's Rush
+-- Quest out of time.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -26,6 +31,7 @@ local TextChatService = game:GetService("TextChatService")
 
 local Content = require(ReplicatedStorage.Shared.content.Content)
 local EconomyService = require(script.Parent.EconomyService)
+local EventService = require(script.Parent.EventService)
 local LuckService = require(script.Parent.LuckService)
 local MiningService = require(script.Parent.MiningService)
 local PlayerData = require(script.Parent.PlayerData)
@@ -33,8 +39,10 @@ local PlotService = require(script.Parent.Parent.world.PlotService)
 local DebugLayouts = require(script.Parent.Parent.sim.DebugLayouts)
 local ProgressService = require(script.Parent.ProgressService)
 local RecoreService = require(script.Parent.RecoreService)
+local RushService = require(script.Parent.RushService)
 local SimDebug = require(script.Parent.Parent.sim.SimDebug)
 local SimService = require(script.Parent.Parent.sim.SimService)
+local VeinService = require(script.Parent.VeinService)
 
 local PlayDebug = {}
 
@@ -84,6 +92,24 @@ local commands: { [string]: (player: Player, ...any) -> any } = {
 	variant = function(player, kind, item)
 		return LuckService.force(player, kind or "shiny", item)
 	end,
+	event = function(player, name)
+		if name == "end" then
+			return EventService.finish()
+		end
+		return EventService.force(name or "goldRush", player)
+	end,
+	hyper = function(player)
+		return VeinService.begin(player)
+	end,
+	rush = function(player)
+		return RushService.offer(player)
+	end,
+	expireRush = function(player)
+		return RushService.expire(player)
+	end,
+	events = function()
+		return EventService.state()
+	end,
 	ore = function(player, item, count)
 		MiningService.fill(player, item, count)
 		return true
@@ -129,6 +155,8 @@ local commands: { [string]: (player: Player, ...any) -> any } = {
 			buildings = buildings,
 			data = PlayerData.get(player),
 			bag = MiningService.bag(player),
+			vein = VeinService.state(player),
+			rush = RushService.state(player),
 			plot = plotIndex,
 			layout = if plotIndex then SimService.layout(plotIndex) else nil,
 			floors = if plotIndex then PlotService.getUnlocked(plotIndex) else nil,
@@ -137,7 +165,8 @@ local commands: { [string]: (player: Player, ...any) -> any } = {
 }
 
 -- The ones that make sense in the chat.
-local CHAT = { "cash", "sparks", "quest", "layer", "recore", "rebuild", "away", "factory", "variant" }
+local CHAT =
+	{ "cash", "sparks", "quest", "layer", "recore", "rebuild", "away", "factory", "variant", "event", "hyper", "rush" }
 
 function PlayDebug.init() end
 

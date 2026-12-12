@@ -83,7 +83,7 @@ local Quests: { { Quest } } = {
 		sell("prism_ore", 60, { kind = "building", id = "lift" }),
 		sell("prism_lens", 140, { kind = "building", id = "assembler" }),
 		sell("sun_prism", 40, { kind = "tier", id = "assembler", tier = 2 }),
-		chain({ { "glow_lantern", 100 }, { "glow_lantern", 140 } }, { kind = "tier", id = "drill", tier = 3 }),
+		chain({ { "glow_lantern", 80 }, { "glow_lantern", 160 } }, { kind = "tier", id = "drill", tier = 3 }),
 		sell("sun_prism", 180, { kind = "tier", id = "forge", tier = 3 }),
 		chain({ { "glow_lantern", 250 }, { "glow_lantern", 250 } }, { kind = "track", id = "belt_speed", level = 3 }),
 		chain({ { "glow_lantern", 350 }, { "glow_lantern", 350 } }, { kind = "breakthrough", layer = 4 }),
@@ -109,57 +109,57 @@ local Quests: { { Quest } } = {
 		),
 	},
 	{
-		chain({ { "voltite_ore", 120 }, { "bolt_crystal", 150 } }, { kind = "building", id = "sorter" }),
-		chain({ { "volt_coil", 400 }, { "bolt_crystal", 300 } }, { kind = "recipe", id = "boost_volt_coil" }),
+		chain({ { "voltite_ore", 140 }, { "bolt_crystal", 170 } }, { kind = "building", id = "sorter" }),
+		chain({ { "volt_coil", 460 }, { "bolt_crystal", 340 } }, { kind = "recipe", id = "boost_volt_coil" }),
 		chain(
-			{ { "volt_coil", 700 }, { "volt_coil", 1_000 }, { "bolt_crystal", 400 } },
+			{ { "volt_coil", 750 }, { "volt_coil", 1_100 }, { "bolt_crystal", 430 } },
 			{ kind = "track", id = "core_boost", level = 111 }
 		),
 		chain(
-			{ { "gem", 700 }, { "storm_battery", 60 }, { "storm_battery", 200 } },
+			{ { "gem", 750 }, { "storm_battery", 65 }, { "storm_battery", 220 } },
 			{ kind = "recipe", id = "boost_magma_cell" }
 		),
 		chain(
-			{ { "volt_coil", 2_200 }, { "storm_battery", 280 }, { "bolt_crystal", 800 } },
+			{ { "volt_coil", 2_400 }, { "storm_battery", 300 }, { "bolt_crystal", 860 } },
 			{ kind = "track", id = "pickaxe_power", level = 7 }
 		),
 		chain(
-			{ { "storm_battery", 330 }, { "volt_coil", 2_800 }, { "storm_battery", 330 } },
+			{ { "storm_battery", 360 }, { "volt_coil", 3_000 }, { "storm_battery", 360 } },
 			{ kind = "track", id = "offline_vault", level = 4 }
 		),
 		chain(
-			{ { "storm_battery", 400 }, { "volt_coil", 3_300 }, { "storm_battery", 400 } },
+			{ { "storm_battery", 430 }, { "volt_coil", 3_600 }, { "storm_battery", 430 } },
 			{ kind = "breakthrough", layer = 6 }
 		),
 	},
 	{
 		chain(
-			{ { "stardust", 200 }, { "starsteel", 350 }, { "starsteel", 900 } },
+			{ { "stardust", 210 }, { "starsteel", 370 }, { "starsteel", 950 } },
 			{ kind = "building", id = "tube_in" },
 			{ kind = "building", id = "tube_out" }
 		),
 		chain(
-			{ { "starsteel", 1_000 }, { "pocket_star", 60 }, { "starsteel", 1_000 }, { "pocket_star", 150 } },
+			{ { "starsteel", 1_050 }, { "pocket_star", 65 }, { "starsteel", 1_050 }, { "pocket_star", 160 } },
 			{ kind = "track", id = "pickaxe_power", level = 8 }
 		),
 		chain(
-			{ { "pocket_star", 400 }, { "gem", 1_200 }, { "starsteel", 2_200 } },
+			{ { "pocket_star", 420 }, { "gem", 1_250 }, { "starsteel", 2_300 } },
 			{ kind = "track", id = "core_boost", level = 251 }
 		),
 		chain(
-			{ { "pocket_star", 500 }, { "starsteel", 3_000 }, { "pocket_star", 500 } },
+			{ { "pocket_star", 530 }, { "starsteel", 3_200 }, { "pocket_star", 530 } },
 			{ kind = "hyperVein", rate = 2 }
 		),
 		chain(
-			{ { "pocket_star", 500 }, { "starsteel", 4_000 }, { "pocket_star", 500 } },
+			{ { "pocket_star", 530 }, { "starsteel", 4_200 }, { "pocket_star", 530 } },
 			{ kind = "tier", id = "generator", tier = 3 }
 		),
 		chain(
-			{ { "pocket_star", 500 }, { "starsteel", 4_500 }, { "pocket_star", 500 }, { "gem", 1_500 } },
+			{ { "pocket_star", 530 }, { "starsteel", 4_800 }, { "pocket_star", 530 }, { "gem", 1_600 } },
 			{ kind = "track", id = "offline_vault", level = 5 }
 		),
 		chain(
-			{ { "pocket_star", 540 }, { "starsteel", 5_000 }, { "pocket_star", 540 }, { "pocket_star", 540 } },
+			{ { "pocket_star", 540 }, { "starsteel", 5_000 }, { "pocket_star", 540 }, { "pocket_star", 520 } },
 			{ kind = "finale" }
 		),
 	},

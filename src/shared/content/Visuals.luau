@@ -102,6 +102,19 @@ local Visuals = {
 
 	-- The ring that runs across a floor when its power reaches the most.
 	surge = "#ffe14d",
+	-- Hyper Veins, and the floors they overcharge.
+	hyperVein = "#ff3df2",
+	overcharge = "#3dfaff",
+	-- The server's events.
+	events = {
+		goldRush = "#ffd23d",
+		overdrive = "#4dfff0",
+		meteorShower = "#ff7a2e",
+		giantGeode = "#ff6fc8",
+		-- A meteor's rock, and the glow in its cracks.
+		meteorRock = "#4a3350",
+		meteorGlow = "#ff9a2e",
+	},
 
 	items = {
 		sunstone_ore = { model = "item_sunstone_ore", color = "#ffb02e" },

@@ -1,6 +1,7 @@
 --!strict
 -- The pickaxe and the backpack. Each client swings its own pickaxe and says what it hit, and this decides what comes of
--- it. Walking up to something that sells empties the backpack.
+-- it. Walking up to something that sells empties the backpack. A node on someone else's plot can only be hit while it is
+-- their Hyper Vein, which VeinService keeps.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -21,6 +22,7 @@ local SyncConfig = require(ReplicatedStorage.Shared.net.SyncConfig)
 local TokenBucket = require(script.Parent.Parent.sim.TokenBucket)
 local Types = require(ReplicatedStorage.Shared.sim.Types)
 local Upgrades = require(ReplicatedStorage.Shared.rules.Upgrades)
+local VeinService = require(script.Parent.VeinService)
 
 type Miner = {
 	tools: Mining.State,
@@ -75,27 +77,76 @@ local function nodeFor(player: Player, floor: number, index: number): Types.Node
 	return nil
 end
 
-local function mine(player: Player, floor: number, index: number)
-	local miner, data = miners[player], PlayerData.get(player)
-	if miner == nil or data == nil or not miner.limit:take(os.clock()) then
-		return
-	end
-	local node = nodeFor(player, floor, index)
-	if node == nil then
-		return
-	end
-	-- A mixed vein gives what its cycle has next.
-	local hit = Mining.hit(miner.tools, os.clock(), node.item, data.upgrades, nil, (node :: any).cycle)
-	if hit.kind == "TooSoon" then
-		return
-	end
+-- Counts a swing that landed, so that everyone sees it, and tells the player what it put in their backpack.
+local function landed(player: Player, miner: Miner, hit: Mining.Hit)
 	miner.swings += 1
 	player:SetAttribute(SWINGS, miner.swings)
-	Net.MineResult.fire(player, { floor = floor, node = index, hit = hit :: any })
 	if hit.kind == "Ore" or hit.kind == "Gem" then
 		tellBackpack(player)
 		ProgressService.discover(player, { [hit.item] = { [Lookup.PLAIN] = 1 } })
 	end
+end
+
+-- A hit on a node: on the player's own plot, or with `plot`, on someone else's Hyper Vein.
+local function mine(player: Player, floor: number, index: number, plot: number?)
+	local miner, data = miners[player], PlayerData.get(player)
+	if miner == nil or data == nil or not miner.limit:take(os.clock()) then
+		return
+	end
+	local own = PlotService.getPlot(player)
+	local node: Types.NodeDef?, plotIndex: number? = nil, own
+	if plot == nil or plot == own then
+		node = nodeFor(player, floor, index)
+	else
+		local position = positionOf(player)
+		if position and VeinService.canHelp(plot, floor, index, position) then
+			node, plotIndex = Content.floors[floor].nodes[index], plot
+		end
+	end
+	if node == nil or plotIndex == nil then
+		return
+	end
+	local isVein = VeinService.isVein(plotIndex, floor, index)
+	-- A mixed vein gives what its cycle has next.
+	local hit = Mining.hit(miner.tools, os.clock(), node.item, data.upgrades, isVein, (node :: any).cycle)
+	if hit.kind == "TooSoon" then
+		return
+	end
+	Net.MineResult.fire(player, {
+		floor = floor,
+		node = index,
+		hit = hit :: any,
+		plot = if plotIndex ~= own then plotIndex else nil,
+	})
+	landed(player, miner, hit)
+	-- Even with a full backpack, it counts towards the overcharge.
+	if isVein then
+		VeinService.hit(plotIndex, player)
+	end
+end
+
+-- A hit on something that isn't a node, such as a meteor. `strike` decides what it does with the player's pickaxe and
+-- backpack, and the hit doesn't count if it says TooSoon. Returns the hit, or nil if it didn't count.
+function MiningService.strike(
+	player: Player,
+	strike: (tools: Mining.State, levels: Upgrades.Levels) -> Mining.Hit
+): Mining.Hit?
+	local miner, data = miners[player], PlayerData.get(player)
+	if miner == nil or data == nil or not miner.limit:take(os.clock()) then
+		return nil
+	end
+	local hit = strike(miner.tools, data.upgrades)
+	if hit.kind == "TooSoon" then
+		return nil
+	end
+	landed(player, miner, hit)
+	return hit
+end
+
+-- A player's pickaxe and backpack, for prizes that roll gems. Nil if they have none.
+function MiningService.toolsOf(player: Player): Mining.State?
+	local miner = miners[player]
+	return if miner then miner.tools else nil
 end
 
 -- Selling -------------------------------------------------------------------------------------------------------------
@@ -186,7 +237,7 @@ end
 
 function MiningService.start()
 	Net.MineHit.on(function(player, message)
-		mine(player, message.floor, message.node)
+		mine(player, message.floor, message.node, message.plot)
 	end)
 	RunService.Heartbeat:Connect(step)
 end

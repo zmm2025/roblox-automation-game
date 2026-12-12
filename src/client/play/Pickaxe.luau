@@ -14,6 +14,7 @@ local Effects = require(script.Parent.Parent.factory.Effects)
 local FactoryView = require(script.Parent.Parent.factory.FactoryView)
 local Input = require("../input/Input")
 local ItemFlight = require("./ItemFlight")
+local Meteors = require("./Meteors")
 local Net = require(ReplicatedStorage.Net)
 local PickaxeModel = require("./PickaxeModel")
 local Popups = require("./Popups")
@@ -23,11 +24,12 @@ local Store = require("../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Text = require(ReplicatedStorage.Shared.util.Text)
 local Theme = require("../ui/Theme")
+local Veins = require("./Veins")
 local Visuals = require(ReplicatedStorage.Shared.content.Visuals)
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
 
--- A node within reach.
-type Target = { plotIndex: number, floor: number, node: number }
+-- A node within reach, or a meteor or the Giant Geode.
+type Target = { plotIndex: number, floor: number, node: number, strike: number?, at: Vector3? }
 
 local TUNING = Content.handTools.pickaxe
 -- The least time between two messages about a full backpack.
@@ -57,35 +59,65 @@ local function mayMine(): boolean
 	return not Store.buildActive() and Store.screen() == nil
 end
 
--- The player's own floor that they are standing on.
-local function floorUnder(position: Vector3): (number?, number?)
+-- The floor the player is standing on, if it's their own, or someone else's with a Hyper Vein to help with. The
+-- second is that vein's node.
+local function floorUnder(position: Vector3): (number?, number?, number?)
 	local plotIndex, floor = WorldConfig.locate(position)
-	if plotIndex == nil or floor == nil or plotIndex ~= SimClient.localPlot() or Content.floors[floor] == nil then
-		return nil, nil
+	if plotIndex == nil or floor == nil or Content.floors[floor] == nil then
+		return nil, nil, nil
 	end
-	return plotIndex, floor
+	if plotIndex == SimClient.localPlot() then
+		return plotIndex, floor, nil
+	end
+	local vein = Veins.on(plotIndex, floor)
+	if vein then
+		return plotIndex, floor, vein
+	end
+	return nil, nil, nil
+end
+
+-- Only a neighbour's Hyper Vein can be hit on their plot.
+local function allowed(index: number?, only: number?): boolean
+	return index ~= nil and (only == nil or index == only)
 end
 
 -- The node at a point on the screen, if it's within reach.
 local function nodeAt(screen: Vector2, position: Vector3): Target?
 	local camera = workspace.CurrentCamera
-	local plotIndex, floor = floorUnder(position)
-	if camera == nil or plotIndex == nil or floor == nil then
+	if camera == nil then
 		return nil
 	end
 	local ray = camera:ViewportPointToRay(screen.X, screen.Y)
-	local index = Reach.nodeAlong(plotIndex, floor, ray.Origin, ray.Origin + ray.Direction)
-	local node = index and Content.floors[floor].nodes[index]
-	if index and node and Reach.toNode(plotIndex, floor, node, position) <= TUNING.reachStuds then
-		return { plotIndex = plotIndex, floor = floor, node = index }
+	local plotIndex, floor, only = floorUnder(position)
+	if plotIndex and floor then
+		local index = Reach.nodeAlong(plotIndex, floor, ray.Origin, ray.Origin + ray.Direction)
+		local node = index and Content.floors[floor].nodes[index]
+		if allowed(index, only) and node and Reach.toNode(plotIndex, floor, node, position) <= TUNING.reachStuds then
+			return { plotIndex = plotIndex, floor = floor, node = index :: number }
+		end
+	end
+	local strike, at = Meteors.along(ray.Origin, ray.Direction * 1000, position)
+	if strike then
+		return { plotIndex = 0, floor = 0, node = 0, strike = strike, at = at }
 	end
 	return nil
 end
 
 local function nearest(position: Vector3): Target?
-	local plotIndex, floor = floorUnder(position)
+	-- Something an event brought comes first: it's there for a short time.
+	local strike, at = Meteors.nearest(position)
+	if strike then
+		return { plotIndex = 0, floor = 0, node = 0, strike = strike, at = at }
+	end
+	local plotIndex, floor, only = floorUnder(position)
 	if plotIndex == nil or floor == nil then
 		return nil
+	end
+	if only then
+		local node = Content.floors[floor].nodes[only]
+		return if Reach.toNode(plotIndex, floor, node, position) <= TUNING.reachStuds
+			then { plotIndex = plotIndex, floor = floor, node = only }
+			else nil
 	end
 	local index = Reach.nearestNode(plotIndex, floor, position, TUNING.reachStuds)
 	return if index then { plotIndex = plotIndex, floor = floor, node = index } else nil
@@ -114,13 +146,18 @@ end
 
 -- Turns the player to face what they hit, unless they're on the move.
 local function face(root: BasePart, target: Target)
-	local node = nodeDef(target)
 	local humanoid = (root.Parent :: Instance):FindFirstChildOfClass("Humanoid")
 	if humanoid == nil or humanoid.MoveDirection.Magnitude > 0.1 then
 		return
 	end
-	local half = (Content.nodeSize - 1) / 2
-	local at = WorldConfig.cellToWorld(target.plotIndex, target.floor, node.x + half, node.z + half).Position
+	local at: Vector3
+	if target.at then
+		at = target.at
+	else
+		local node = nodeDef(target)
+		local half = (Content.nodeSize - 1) / 2
+		at = WorldConfig.cellToWorld(target.plotIndex, target.floor, node.x + half, node.z + half).Position
+	end
 	local level = Vector3.new(at.X, root.Position.Y, at.Z)
 	if (level - root.Position).Magnitude > 1 then
 		root.CFrame = CFrame.lookAt(root.Position, level)
@@ -132,8 +169,20 @@ local function land(target: Target)
 	if root == nil then
 		return
 	end
+	if target.strike then
+		Net.StrikeHit.fire({ id = target.strike })
+		Meteors.shake(target.strike)
+		local item = Meteors.item(target.strike)
+		if target.at and item then
+			local art = Visuals.items[item]
+			local toward = (root.Position - target.at).Unit
+			Effects.burst(target.at + toward * 2, if art then Colors.of(art.color) else Theme.colors.gold, 9, true)
+		end
+		return
+	end
 	local at = FactoryView.hitNode(target.plotIndex, target.floor, target.node, root.Position)
-	Net.MineHit.fire({ floor = target.floor, node = target.node })
+	local isOwn = target.plotIndex == SimClient.localPlot()
+	Net.MineHit.fire({ floor = target.floor, node = target.node, plot = if isOwn then nil else target.plotIndex })
 	if at then
 		local art = Visuals.items[nodeDef(target).item]
 		local toward = (root.Position - at) * Vector3.new(1, 0, 1)
@@ -189,17 +238,8 @@ local function tellFull()
 	end
 end
 
-local function hearResult(message: any)
-	local plotIndex = SimClient.localPlot()
-	local floor = Content.floors[message.floor]
-	local node = floor and floor.nodes[message.node]
-	if plotIndex == nil or node == nil then
-		return
-	end
-	local half = (Content.nodeSize - 1) / 2
-	local top = WorldConfig.cellToWorld(plotIndex, message.floor, node.x + half, node.z + half).Position
-		+ Vector3.yAxis * 5
-	local hit = message.hit
+-- What a hit got, shown at `top`.
+local function show(hit: any, top: Vector3)
 	if hit.kind == "BagFull" then
 		tellFull()
 	elseif hit.kind == "Ore" then
@@ -232,6 +272,30 @@ local function hearResult(message: any)
 		Cues.play("Gem", top)
 		ItemFlight.throw(hit.item, top, toBackpack, 0.8, 6)
 	end
+end
+
+local function hearResult(message: any)
+	local plotIndex = message.plot or SimClient.localPlot()
+	local floor = Content.floors[message.floor]
+	local node = floor and floor.nodes[message.node]
+	if plotIndex == nil or node == nil then
+		return
+	end
+	local half = (Content.nodeSize - 1) / 2
+	local top = WorldConfig.cellToWorld(plotIndex, message.floor, node.x + half, node.z + half).Position
+		+ Vector3.yAxis * 5
+	show(message.hit, top)
+	if message.plot and message.hit.kind == "Ore" then
+		Veins.helped(message.plot)
+	end
+end
+
+local function hearStrike(message: any)
+	local at = Meteors.centre(message.id)
+	if at == nil then
+		return
+	end
+	show(message.hit, at + Vector3.yAxis * 4)
 end
 
 -- Input ---------------------------------------------------------------------------------------------------------------
@@ -271,6 +335,7 @@ function Pickaxe.start()
 	UserInputService.InputEnded:Connect(ended)
 	UserInputService.WindowFocusReleased:Connect(letGo)
 	Net.MineResult.on(hearResult)
+	Net.StrikeResult.on(hearStrike)
 	RunService.Heartbeat:Connect(step)
 end
 

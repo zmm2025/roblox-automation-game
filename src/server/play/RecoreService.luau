@@ -15,13 +15,22 @@ local Progress = require(ReplicatedStorage.Shared.rules.Progress)
 local ProgressService = require(script.Parent.ProgressService)
 local Recore = require(ReplicatedStorage.Shared.rules.Recore)
 local SavedLayout = require(ReplicatedStorage.Shared.rules.SavedLayout)
+local Signal = require(ReplicatedStorage.Packages.Signal)
 local SimService = require(script.Parent.Parent.sim.SimService)
 local SyncConfig = require(ReplicatedStorage.Shared.net.SyncConfig)
 local TokenBucket = require(script.Parent.Parent.sim.TokenBucket)
 local Types = require(ReplicatedStorage.Shared.sim.Types)
 local Wire = require(ReplicatedStorage.Shared.net.Wire)
 
+type Event<T...> = {
+	Fire: (self: any, T...) -> (),
+	Connect: (self: any, handler: (T...) -> ()) -> { Disconnect: (self: any) -> () },
+}
+
 local RecoreService = {}
+
+-- Fires with (player) once a Recore has emptied their plot.
+RecoreService.recored = (Signal.new() :: any) :: Event<Player>
 
 -- Why a rebuild did nothing.
 RecoreService.Reason = table.freeze({
@@ -89,6 +98,7 @@ function RecoreService.recore(player: Player): number?
 	Net.Reward.fire(player, { kind = "Recored", shards = shards, recores = data.progress.recores })
 	sendBlueprints(player, data)
 	ProgressService.refresh(player)
+	RecoreService.recored:Fire(player)
 	if data.progress.beacon > 0 then
 		ProgressService.beaconChanged:Fire(player, data.progress.beacon)
 	end

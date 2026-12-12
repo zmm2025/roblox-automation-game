@@ -5,6 +5,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Banner = require("./hud/Banner")
 local BreakthroughView = require("./hud/BreakthroughView")
 local CoinBurst = require("./hud/CoinBurst")
 local DiscoveryCard = require("./hud/DiscoveryCard")
@@ -18,6 +19,7 @@ local RevealView = require("./hud/RevealView")
 local ScalingRoot = require("./components/ScalingRoot")
 local Screens = require("./screens/Screens")
 local Theme = require("./Theme")
+local Ticker = require("./hud/Ticker")
 local ToastStack = require("./hud/ToastStack")
 local Tooltip = require("./components/Tooltip")
 local VaultScreen = require("./screens/VaultScreen")
@@ -43,6 +45,8 @@ function App.start()
 				BreakthroughView(),
 				MomentCard(),
 				DiscoveryCard(),
+				Banner(),
+				Ticker(),
 				GuideView(),
 				CoinBurst(),
 				ToastStack(),

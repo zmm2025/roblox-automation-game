@@ -60,6 +60,29 @@ export type HotbarSlot = { buildingId: string, cost: number, unlocked: boolean }
 -- With no kind, secondsLeft counts down to the next event.
 export type Event = { kind: string?, secondsLeft: number }
 
+-- The player's own Hyper Vein: how many of the hits it needs it has had. Or its floor overcharged.
+export type Vein = { hits: number, needed: number, secondsLeft: number }
+export type Overcharge = { floor: number, secondsLeft: number }
+
+-- A Rush Quest: sell `count` of an item before the time is up.
+export type Rush = {
+	item: string,
+	count: number,
+	sold: number,
+	secondsLeft: number,
+	seconds: number,
+	cash: number,
+	sparks: number,
+	-- Set when it's done, for the moment it shows that.
+	won: boolean?,
+}
+
+-- One line about something someone else found.
+export type TickerLine = { id: number, text: string, icon: string }
+
+-- Big words across the middle of the screen for a moment: an event starting, or someone's very rare find.
+export type Banner = { id: number, title: string, text: string, icon: string, fill: string }
+
 export type ToastTone = "info" | "success" | "rare" | "warning"
 
 export type Toast = {
@@ -186,6 +209,13 @@ local Store = {
 	sparksLanded = source(0),
 
 	event = source(nil :: Event?),
+	vein = source(nil :: Vein?),
+	overcharge = source(nil :: Overcharge?),
+	rush = source(nil :: Rush?),
+	-- Goes up by one each time a Rush Quest is done in time.
+	rushesWon = source(0),
+	ticker = source({} :: { TickerLine }),
+	banner = source(nil :: Banner?),
 	toasts = source({} :: { [number]: Toast }),
 	moment = source(nil :: Moment?),
 	coins = source(nil :: Coins?),
@@ -490,6 +520,46 @@ end
 
 function Store.setEvent(event: Event?)
 	Store.event(event)
+end
+
+local TICKER_LINES = 3
+local TICKER_SECONDS = 6
+local BANNER_SECONDS = 4
+local lastLine = 0
+local lastBanner = 0
+
+-- Adds a line to the ticker, which goes after a while.
+function Store.tick(text: string, icon: string, seconds: number?)
+	lastLine += 1
+	local id = lastLine
+	local lines = table.clone(Store.ticker())
+	table.insert(lines, table.freeze({ id = id, text = text, icon = icon }))
+	while #lines > TICKER_LINES do
+		table.remove(lines, 1)
+	end
+	Store.ticker(lines)
+	task.delay(seconds or TICKER_SECONDS, function()
+		local kept = {}
+		for _, line in Store.ticker() do
+			if line.id ~= id then
+				table.insert(kept, line)
+			end
+		end
+		Store.ticker(kept)
+	end)
+end
+
+-- Shows a banner across the screen. `fill` is one of Theme.fills.
+function Store.showBanner(title: string, text: string, icon: string, fill: string, seconds: number?)
+	lastBanner += 1
+	local id = lastBanner
+	Store.banner(table.freeze({ id = id, title = title, text = text, icon = icon, fill = fill }))
+	task.delay(seconds or BANNER_SECONDS, function()
+		local banner = Store.banner()
+		if banner and banner.id == id then
+			Store.banner(nil)
+		end
+	end)
 end
 
 -- Throws coins from a point on the screen to the cash, or with an icon and an anchor, that icon to that anchor.

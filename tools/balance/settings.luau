@@ -20,10 +20,29 @@ export type Persona = {
 	-- Doesn't keep at it: mines for a while and then not for a while, and after buying a number of things, buys nothing
 	-- for a while.
 	habit: { mineSeconds: number, restSeconds: number, spree: number, breakSeconds: number }?,
+	-- The share of Hyper Veins it goes and hits. The rest run out.
+	veinShare: number,
+	-- The share of Rush Quests it pushes for, by mining what one asks for when that is an ore. 0 for none at all: a
+	-- player who never looks at one. Any that the factory finishes by itself pay out all the same.
+	rushShare: number,
+	-- The share of events whose meteors it goes to mine, and whether it goes up to the Top Rim for the Giant Geode.
+	strikeShare: number,
+	geode: boolean,
+	-- Is about for the server's events at all, and so gets Gold Rush's luck and Overdrive's speed.
+	events: boolean,
 }
 
 local personas: { [string]: Persona } = {
-	active = { about = "Builds, and mines by hand while saving up", mines = true, slowness = 1 },
+	active = {
+		about = "Builds, and mines by hand while saving up. Goes for Hyper Veins, Rush Quests and events",
+		mines = true,
+		slowness = 1,
+		veinShare = 1,
+		rushShare = 1,
+		strikeShare = 1,
+		geode = true,
+		events = true,
+	},
 	casual = {
 		about = "Plays like a typical new player: slower, with too few Forges, and not always buying or mining",
 		mines = true,
@@ -31,8 +50,23 @@ local personas: { [string]: Persona } = {
 		drillsPerForge = 2.5,
 		stalledSeconds = 75,
 		habit = { mineSeconds = 20, restSeconds = 30, spree = 4, breakSeconds = 20 },
+		veinShare = 0.5,
+		rushShare = 0.5,
+		strikeShare = 0.5,
+		-- Doesn't leave the factory for it.
+		geode = false,
+		events = true,
 	},
-	idle = { about = "Builds, and waits while saving up", mines = false, slowness = 1 },
+	idle = {
+		about = "Builds, and waits while saving up. Has nothing to do with Hyper Veins, Rush Quests or events",
+		mines = false,
+		slowness = 1,
+		veinShare = 0,
+		rushShare = 0,
+		strikeShare = 0,
+		geode = false,
+		events = false,
+	},
 }
 
 local Settings = {
@@ -92,6 +126,8 @@ local Settings = {
 	stuckSeconds = 30,
 	-- A backpack with room for fewer hits than this is too small.
 	bagHits = 10,
+	-- Up the lifts to the Top Rim and across to the Giant Geode, and the same back.
+	rimTripSeconds = 25,
 
 	-- For the report.
 	sampleSeconds = 5,

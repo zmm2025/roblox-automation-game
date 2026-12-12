@@ -7,6 +7,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 local Codex = require(ReplicatedStorage.Shared.rules.Codex)
 local Content = require(ReplicatedStorage.Shared.content.Content)
+local EventService = require(script.Parent.EventService)
 local Friends = require(script.Parent.Friends)
 local Lookup = require(ReplicatedStorage.Shared.rules.Lookup)
 local Luck = require(ReplicatedStorage.Shared.rules.Luck)
@@ -87,6 +88,7 @@ local function luckOf(player: Player, data: PlayerData.Data): number
 	return Luck.permille({
 		codexEntries = if data.progress.codexLuck then claimed else 0,
 		friends = Friends.count(player),
+		eventPermille = EventService.luckPermille(),
 	})
 end
 

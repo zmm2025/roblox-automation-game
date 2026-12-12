@@ -48,10 +48,10 @@ Layers 5 and 6 require the first rebirth (see [Rebirth](#8-rebirth-recore)).
 At every moment the player must have something to **buy**, something to **do**, and something **about to happen**. Players should never feel stuck waiting.
 
 - **Build and rearrange:** Belts (`belt`), Splitters (`splitter`), Sorters (`sorter`), and Bridges (`bridge`) are free. Removing a building refunds its price (for scaling-price buildings like Drills, the current price of the last unit owned, at `owned - 1`, so remove-then-rebuy is always free; for every other building, its price on that layer) plus every Mk upgrade price paid on that building. No per-building price paid is stored. Downgrades do not exist; upgrades are refunded only by removing the building. Any building can be moved with its tier and settings. Drawing belts takes one drag. Machines pass along anything they cannot use, so a line never jams. Adding more machines along a belt processes more of what it carries.
-- **Hand-mine:** a pickaxe is always in hand. Hitting any ore node on your plot pops ore into a small backpack (10 slots at start, upgradable); walking near the Core Drill sells it. Hand-mining is the first thing a new player does and stays useful: every few minutes a node on your plot becomes a **Hyper Vein** (formerly Rich Vein). Hitting it pays 3x the ore, and the fifth hit overcharges every drill and machine on that floor (x3 for ~40 s). Active play should earn about 1.5x passive at every stage~.
+- **Hand-mine:** a pickaxe is always in hand. Hitting any ore node on your plot pops ore into a small backpack (10 slots at start, upgradable); walking near the Core Drill sells it. Hand-mining is the first thing a new player does and stays useful: every few minutes a node on your plot becomes a **Hyper Vein** (formerly Rich Vein). Hitting it pays 3x the ore, and the fifth hit overcharges every drill and machine on that floor (x3 for ~60 s). Active play should earn about 1.5x passive at every stage~, and the pacing check holds it to at least 1.3x on layers 2 to 6.
 - **Crack Geodes:** from layer 2, drills on geode nodes mine Geodes (`geode`) for the Geode Cracker (`cracker`), which breaks them into a random gem with a rarity beam. Hitting a geode node by hand cracks a geode on the spot every sixth hit and puts a random gem (same weights as the Geode Cracker) straight into your backpack with the full rarity reveal; hand-mined geodes never enter the backpack as geodes, and there is no cracking at the Core Drill. This is the game's "lucky block".
 - **Chase quests:** the Core Drill always shows the current **Core Quest** (formerly Core Order): sell N of item X. Completing it unlocks something, awards Sparks (`sparks`), and charges the Core Drill. Completing a layer's last quest triggers the breakthrough.
-- **Rush Quests (formerly Rush orders):** every ~5 minutes an optional timed quest appears (sell N of X in 3 minutes) for bonus Cash (60 s of current income) and 3 Sparks.
+- **Rush Quests (formerly Rush orders):** every ~5 minutes an optional timed quest appears (sell N of X in 3 minutes) for bonus Cash (2 minutes of current income) and 3 Sparks. N is about what the factory would sell anyway, so keeping it running and pushing a little gets it done; one that runs out goes without a word.
 - **Server events:** triggered every 10 minutes (see [Server events](#9-server-events)).
 - **Collect:** the Codex records every item and variant; each discovery has a claimable reward.
 - **Upgrade:** Drills (`drill`) and machines have Mk tiers bought in place. The whole plot has upgrade tracks: Pickaxe Power (pickaxe), Bigger Bag (backpack), Belt Speed (one purchase speeds up every belt), Core Boost (+10% on everything sold per level, with more levels unlocked on each of layers 4 to 6, and many cheap ones on layers 5 and 6), and the Offline Vault (formerly offline bank).
@@ -91,11 +91,11 @@ Unlock cadence, for a player who mines by hand while saving up. `node scripts/ba
 | Share of Cash mined by hand | | | up to 30% | up to 30% | up to 30% | up to 30% |
 | Time in waits of over 20 s with nothing to buy | | | | up to 50% | up to 50% | up to 50% |
 
-There are also at least 10 purchases in the first 5 minutes, never more than 150 s between two (240 s for a player who only builds), never more than 20 s with nothing left to buy, and no goal takes over 4 minutes. The first Drill of each layer goes down within 20 s of arriving. A player who never mines takes at most 1.6x as long. The first Recore pays about 15 Core Shards, and layer 4 is reached again within 20 minutes of it.
+There are also at least 10 purchases in the first 5 minutes, never more than 150 s between two (240 s for a player who only builds), never more than 20 s with nothing left to buy, and no goal takes over 4 minutes. The first Drill of each layer goes down within 20 s of arriving. A player who never mines takes at most 1.6x as long, and one who plays earns at least 1.3x as much a minute on layers 2 to 6. The first Recore pays about 15 Core Shards, and layer 4 is reached again within 20 minutes of it.
 
 A casual player, who is slower, builds too few Forges, and stops to rest, is held to these too: each layer takes at most 1.6x as long as for the active player, layer 2 is reached within 7 minutes, the first three quests take at most 2 minutes, and no goal takes over 150 s on layer 1 or 240 s deeper, on a first visit.
 
-The active simulated player reaches layer 2 at ~4:40, layer 3 at ~16 min, and layer 4 at ~32 min. The first Recore comes at ~62 min, layer 5 opens at ~88 min, layer 6 at ~125 min, and the finale is at just under 3 hours. The casual one finishes at about 3 h 25 min. Neither can do Rush Quests or events, or spend Sparks.
+The active simulated player reaches layer 2 at ~4:40, layer 3 at ~16 min, and layer 4 at ~31 min. The first Recore comes at ~57 min, layer 5 opens at ~79 min, layer 6 at ~117 min, and the finale is at about 2 h 45 min. The casual one finishes at about 3 h 25 min. Both go for Hyper Veins (the casual one for half of them) and Rush Quests, and mine event meteors; only the active one goes up to the Giant Geode. The one who only builds does none of that, and doesn't get Gold Rush or Overdrive either. None of them spends Sparks.
 
 ## 6. Economy
 
@@ -128,12 +128,14 @@ The final quest of a layer starts the **breakthrough**: rumble, the floor doors 
 
 ## 9. Server events
 
-Server events trigger every 10 minutes, last 60-90 s, and keep a countdown visible at all times. Events never pause factories, are joinable midway, and award 5 Sparks for taking part.
+Server events trigger every 10 minutes, last 60-90 s, and keep a countdown visible at all times. A big banner says when one starts. Events never pause factories, are joinable midway, and award 5 Sparks for taking part. They come at random, never the same one twice in a row. Their numbers are in [content-v1](content-v1.md#65-rush-quests-and-server-events).
 
-1. **Meteor Shower:** glowing meteors land on public ledges and plots; hand-mine them for ore bursts and geode gems.
-2. **Gold Rush:** variant luck x5 for everyone.
-3. **Overdrive:** doubles drills and machines only (sets `speedPermille` to `2000`); belts do not change speed.
-4. **Giant Geode:** appears on the event stage in the shaft; everyone hits it against a shared meter, with rewards for everyone who took part.
+1. **Meteor Shower:** glowing meteors fall on public ledges and plots; hand-mine them for ore bursts and gems. They never land on a building or a belt, and go when it ends.
+2. **Gold Rush:** variant luck x5 for everyone. The shaft takes a gold tint and belts sparkle.
+3. **Overdrive:** after a short charge, doubles drills and machines only (sets `speedPermille` to `2000`); belts do not change speed.
+4. **Giant Geode:** appears on the event stage on the Top Rim; everyone hits it against a shared meter, and when it cracks everyone who hit it gets a gem reveal and Sparks.
+
+A new player also gets a meteor of their own about 5 minutes in, when no server event is due.
 
 ## 10. Social
 
