@@ -95,6 +95,12 @@ local quotedAt = 0
 -- A building just upgraded. Its next price stays put away until the player points at something else or asks again, so
 -- that the upgrade says one thing: that it worked.
 local upgradedRest: number? = nil
+-- Where it stands, when, and since when the pointer has been on nothing, after an upgrade: see UpgradeKey.rest.
+local upgradedSpot = ""
+local upgradedAway: number? = nil
+local upgradedAt = -math.huge
+-- The longest that drawing it again can take.
+local REDRAW_SECONDS = 3
 
 local drawn: Intent.Intent? = nil
 local tipAt = Vector3.zero
@@ -177,6 +183,13 @@ local function nothing()
 	pointed = nil
 end
 
+-- Where a building stands, as the preview has it.
+local function spotOfBuilding(id: number?): string?
+	local preview = Orders.preview()
+	local building = if preview and id then preview:building(id) else nil
+	return if building then `{building.floor} {building.x} {building.z}` else nil
+end
+
 -- Which building would be placed, and where.
 local function spotOf(ready: Intent.Intent): string?
 	local ghost = ready.scene.ghosts[1]
@@ -199,10 +212,26 @@ local function lineUp(now: boolean?)
 		return
 	end
 	pointed = FactoryView.buildingFromRay(plotIndex, floor, Aim.ray(pointer()))
-	if upgradedRest and pointed ~= upgradedRest then
-		upgradedRest = nil
-	end
 	lastCell = `{floor} {x // 1} {z // 1}`
+	local rest = upgradedRest
+	if rest then
+		local spot = spotOfBuilding(pointed)
+		local verdict = UpgradeKey.rest({
+			upgraded = rest,
+			spot = upgradedSpot,
+			pointed = pointed,
+			pointedSpot = spot,
+			redrawing = FactoryView.buildingModel(plotIndex, rest) == nil and os.clock() - upgradedAt < REDRAW_SECONDS,
+			awayFor = if upgradedAway then os.clock() - upgradedAway else 0,
+		})
+		if verdict == "keep" then
+			upgradedAway = nil
+		elseif verdict == "wait" then
+			upgradedAway = upgradedAway or os.clock()
+		else
+			upgradedRest = nil
+		end
+	end
 	if restingAt and restingAt ~= lastCell then
 		restingAt = nil
 	end
@@ -349,8 +378,13 @@ local function buyUpgrade(id: number)
 		Cues.play("Refused")
 		return
 	end
+	-- Where it stands, taken before the preview draws it again.
+	local spot = spotOfBuilding(id) or ""
 	if commit(ready) and #ready.commands > 0 then
 		upgradedRest = id
+		upgradedSpot = spot
+		upgradedAway = nil
+		upgradedAt = os.clock()
 		quoted = nil
 	end
 end
@@ -506,11 +540,15 @@ local function endDrag()
 	lineUp(true)
 	local ready = intent
 	local at = pointed
+	local spot = spotOfBuilding(at) or ""
 	letGo()
 	if commit(ready) and ready and #ready.commands > 0 then
 		restingAt = lastCell
 		if Store.buildTool() == "upgrade" then
 			upgradedRest = at
+			upgradedSpot = spot
+			upgradedAway = nil
+			upgradedAt = os.clock()
 			quoted = nil
 		end
 	end
@@ -934,7 +972,8 @@ local function noteQuote()
 end
 
 local function draw()
-	local isUpgraded = upgradedRest ~= nil and pointed == upgradedRest and Store.buildTool() == "upgrade"
+	-- lineUp lets go of it once the pointer is on another building, or has been on nothing it knows for a while.
+	local isUpgraded = upgradedRest ~= nil and Store.buildTool() == "upgrade"
 	local wanted = if (placedSpot or restingAt or isUpgraded) and drag == nil then nil else intent
 	if wanted == drawn then
 		return

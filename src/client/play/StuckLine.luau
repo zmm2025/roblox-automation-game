@@ -17,8 +17,11 @@ local Visuals = require(ReplicatedStorage.Shared.content.Visuals)
 local StuckLine = {}
 
 local LOOK_SECONDS = 0.5
+-- Once pressed, the chip stays away while the guide points at the break, so that it never covers what it shows.
+local SHOWING_SECONDS = 8
 
 local seen: { [string]: number } = {}
+local showingUntil = -math.huge
 
 local function look()
 	local now = os.clock()
@@ -29,7 +32,7 @@ local function look()
 		table.insert(found, { floor = shown.floor, x = shown.x, z = shown.z })
 	end
 	local picked = Stuck.pick(Stuck.track(seen, found, now), now, Orders.lastEdit, Store.buildActive())
-	local shown = if picked then byKey[`{picked.floor} {picked.x} {picked.z}`] else nil
+	local shown = if picked and now >= showingUntil then byKey[`{picked.floor} {picked.x} {picked.z}`] else nil
 	local before = Store.stuck()
 	if shown == nil then
 		if before then
@@ -51,6 +54,8 @@ function StuckLine.show()
 	local stuck = Store.stuck()
 	if stuck then
 		Guide.showBreak(stuck.plotIndex, stuck.floor, stuck.x, stuck.z)
+		showingUntil = os.clock() + SHOWING_SECONDS
+		Store.stuck(nil)
 	end
 end
 

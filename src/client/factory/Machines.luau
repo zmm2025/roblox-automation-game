@@ -776,7 +776,8 @@ local function showBreaks(now: number)
 				local at = WorldConfig.cellToWorld(machine.plotIndex, broken.floor, broken.x, broken.z)
 				local studs = BREAK_STUDS * (0.85 + 0.3 * beat)
 				mark.ring.Size = Vector3.new(0.2, studs, studs)
-				mark.ring.Transparency = 0.15 + 0.45 * beat
+				-- Solid, so that its Highlight shows it through what is in front: Highlights skip see-through parts.
+				mark.ring.Transparency = 0
 				move(mark.ring, at * CFrame.new(0, 0.35, 0) * CFrame.Angles(0, 0, math.pi / 2))
 				local words = (mark.gui:FindFirstChild("Back") :: Frame):FindFirstChild("Words") :: TextLabel
 				words.Text = (Strings.status.breaks :: any)[broken.kind]
