@@ -24,7 +24,7 @@ Design mobile-first: every action must work with one thumb. Use Roblox's Input A
 | Rotate | **R** | Rotate button | X |
 | Cancel / deselect | **Q** or right-click tap | Cross button | B |
 | Remove | **X** toggles Remove Mode; click a building, or drag a box | Bin button, then tap or drag | Hold L2 + R2 |
-| Upgrade | **F** on hovered building (hold to repeat) | Tap building, then Upgrade | Y |
+| Upgrade | **F** on hovered building shows the price and what changes; **F** again buys it (then hold to sweep) | Tap building, then Upgrade | Y, then Y again |
 | Move building | **G** on hovered building | Tap building, then Move | D-pad Right |
 | Copy building type | **C** or middle click | Tap building, then Copy | D-pad Down |
 | Undo | **Ctrl+Z** | Undo button | D-pad Left |
@@ -74,7 +74,9 @@ Input rules:
 - **Core Quest card:** shows the current Core Quest with item picture, progress bar, and reward; tapping it points a world arrow at the bottleneck.
 - **Power meter:** once the player has built a Generator (`generator`), shows the current plot power boost against the cap (e.g. `+0%` to `+100%`), with a hint when no Generator has fuel. Building more of the factory never lowers it.
 - **Top middle:** the event chip (the event running, or how long until the next), the power meter, then the Hyper Vein and overcharge chips, each as near the middle as there's room for. They never overlap the cash and bag chip, the Core Quest and Rush cards, the depth gauge or each other, at any screen size: where there isn't room the event chip shows only its time and then only its icon, the Hyper Vein and overcharge chips go one over the other, and a chip with no room at all moves down below what is in the way (`ui/TopRow`).
-- **World cues:** a stuck machine has a spinning red marker over it; a Generator with nothing to burn has a pulsing fuel icon over it, on the same floor and within the same reach; a Sorter shows the item it's set to over it, for every Sorter on the floor in build mode and for those within 20 studs otherwise.
+- **World cues:** a stopped line shows its cause once: a loud red marker with a label sits on the broken cell, drawn over everything (through buildings and the Core) and never smaller than `34 px` on screen, while the machines that only stop because of it show a small icon with no words. When the break is off screen an arrow at the edge of the screen points to it. Labels in the world (status words, break labels, lift and pad signs) are never smaller than `26 px` on screen and stack instead of overlapping. In build mode, every building of Mk 2 or above has a small Mk badge over it; a Generator with nothing to burn has a pulsing fuel icon over it, on the same floor and within the same reach; a Sorter shows the item it's set to over it, for every Sorter on the floor in build mode and for those within 20 studs otherwise.
+- **Stuck chip:** when a line on the current floor has been stuck for `4 s`, a chip in the lane under the top row says "A line is stuck: tap to see"; pressing it points the guide's arrow and the edge arrow at the break. It stays away for `10 s` after the player builds within `6` cells of the break, so it doesn't nag mid-build.
+- **Upgrade with F:** the first press on a building shows its upgrade price and what changes, and spends nothing; a second press on the same building buys it. Each press shows exactly one message, and placement messages never show while upgrading.
 - **Build hotbar and menu:** slots 1 to 7 hold pinned buildings; slot 8 is always **More**, which opens the full build menu (a grid grouped as **Logistics**, **Production**, and **Special**). Default pins fill in unlock order; once more than seven buildings are unlocked, Bridge leaves the default pins first (belt drags place bridges automatically), then Cash Portal. Pins can be rearranged by dragging in the build menu.
 - **Build mode transition:** the hotbar and build buttons appear only in build mode; the left rail and Core Quest card slide away while building.
 - **Screen-size limits:** phones show at most four rail buttons. Toasts stack to two and merge repeats.
@@ -102,8 +104,11 @@ Input rules:
 - The tutorial covers all seven layer-1 Core Quests through the breakthrough and the 5:00 personal mini-meteor, not a separate mode. It can never soft-lock: every step is completable from any state, and a rejoin resumes at the right step.
 - The guide keeps no record of steps. It works out the next one from how things stand: the quest, the cash, what is built, and whether the belts reach the Core. So doing things out of order skips ahead, and it points at the nearest ore, a free ore node, the best spot for a Forge, or the cells a belt should go along.
 - It points in four ways: an arrow and glow on a thing, chevrons along the way to it, a bouncing arrow at a button, and an arrow at the edge of the screen for anything out of view. None of them take input.
-- A finished Core Quest shows one card with everything it unlocked. The card goes after `2.6 s` or with a tap, cards queue so there is only ever one, and the guide waits for it. Then the new thing is pointed out in the hotbar or at the Shop.
-- Anything that comes between the camera and the player fades out: buildings and cave decorations.
+- A finished Core Quest shows one card with everything it unlocked. The card goes after `2.6 s` or with a tap, cards queue so there is only ever one, and the guide waits for it. Unlock cards still waiting fold into one ("3 new unlocks").
+- Screens that need an answer (the Offline Vault's claim, the Recore confirm) always sit above every notice and card, and cards wait while the Vault is open.
+- The guide's bouncing hand only points at a button that is on screen and can be pressed: not clipped away, not under an open screen, and not while the Vault waits for an answer.
+- With a Drill in hand, the guide points at the nearest free ore node, with the edge arrow when it is off screen. Then the new thing is pointed out in the hotbar or at the Shop.
+- Anything that comes between the camera and the player fades out: buildings and cave decorations. In a camera shot (the breakthrough ride, a rare find's push-in) it is whatever comes between the camera and what the shot looks at; the shots also pick, from a few angles, the one with the least in the way.
 
 ## 5. Feedback ("juice") in build order
 
