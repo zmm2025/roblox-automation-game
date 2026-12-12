@@ -1,0 +1,1140 @@
+--!strict
+--# selene: allow(mixed_table)
+-- The Codex: every item in the game, a page for each layer, with the variants of each that have been found. Items that
+-- haven't been found are dark shapes, and layers that haven't been reached are locked. What has been found and not
+-- claimed glows; tapping it claims it, and Sparks fly to the count of them. Picking an item shows it in the pane on the
+-- right. Everything it shows comes from what the server says was found and claimed.
+
+local GuiService = game:GetService("GuiService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Anchors = require("../Anchors")
+local Codex = require(ReplicatedStorage.Shared.rules.Codex)
+local Content = require(ReplicatedStorage.Shared.content.Content)
+local Cues = require("../../play/Cues")
+local Icon = require("../components/Icon")
+local ItemModel = require("../components/ItemModel")
+local Label = require("../components/Label")
+local Lookup = require(ReplicatedStorage.Shared.rules.Lookup)
+local Motion = require("../Motion")
+local Net = require(ReplicatedStorage.Net)
+local New = require("../New")
+local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
+local Pressable = require("../components/Pressable")
+local Progress = require(ReplicatedStorage.Shared.rules.Progress)
+local ProgressBar = require("../components/ProgressBar")
+local Shape = require("../components/Shape")
+local Store = require("../../state/Store")
+local Strings = require(ReplicatedStorage.Shared.content.Strings)
+local Text = require(ReplicatedStorage.Shared.util.Text)
+local Theme = require("../Theme")
+local Vide = require(ReplicatedStorage.Packages.Vide)
+local Viewport = require("../Viewport")
+local Wording = require("../Wording")
+
+local REGULAR = {
+	pad = 14,
+	header = 74,
+	title = 30,
+	small = 17,
+	bar = 22,
+	barWidth = 330,
+	claimAll = 190,
+	funds = 30,
+	pane = 320,
+	card = 96,
+	cardHeight = 116,
+	cardIcon = 62,
+	cardName = 14,
+	chip = 24,
+	pip = 12,
+	gap = 10,
+	strip = 54,
+	layerTitle = 24,
+	big = 150,
+	name = 30,
+	row = 34,
+	rowText = 18,
+	claimButton = 84,
+}
+local COMPACT = {
+	pad = 8,
+	header = 44,
+	title = 19,
+	small = 12,
+	bar = 14,
+	barWidth = 190,
+	claimAll = 118,
+	funds = 20,
+	pane = 226,
+	card = 62,
+	cardHeight = 68,
+	cardIcon = 40,
+	cardName = 0,
+	chip = 17,
+	pip = 8,
+	gap = 6,
+	strip = 34,
+	layerTitle = 15,
+	big = 74,
+	name = 19,
+	row = 24,
+	rowText = 12,
+	claimButton = 58,
+}
+
+-- A card that has nothing to show yet.
+local DARK: Theme.Fill =
+	{ top = Color3.fromHex("#2a2050"), bottom = Color3.fromHex("#1b1438"), lip = Color3.fromHex("#0f0a24") }
+-- A layer that hasn't been reached.
+local LOCKED: Theme.Fill =
+	{ top = Color3.fromHex("#3d3263"), bottom = Color3.fromHex("#271f45"), lip = Color3.fromHex("#150A2B") }
+-- What a dark shape of something not found yet is tinted.
+local SILHOUETTE = Color3.fromHex("#0c0820")
+-- The plain variant's mark.
+local PLAIN: Theme.Rarity = { color = Color3.fromHex("#f2ecff"), symbol = "circle" }
+local BOUNCE = TweenInfo.new(0.55, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true)
+-- How long a claim waits for the server before its card can be tapped again.
+local CLAIM_SECONDS = 2
+-- The most cards Sparks fly from when everything is claimed at once.
+local MOST_BURSTS = 12
+
+local function markOf(variant: string): Theme.Rarity
+	return Theme.variants[variant] or PLAIN
+end
+
+local function variantName(variant: string): string
+	if variant == Lookup.PLAIN then
+		return Strings.codex.plain
+	end
+	return (Strings.variants :: any)[variant].name
+end
+
+-- Where Codex luck is unlocked: a layer, and a quest on it.
+local function luckQuest(): (number, number)
+	for layer, quests in Content.quests do
+		for number, quest in quests do
+			for _, unlock in quest.unlocks :: { any } do
+				if unlock.kind == "codexLuck" then
+					return layer, number
+				end
+			end
+		end
+	end
+	return 1, 1
+end
+
+-- The middle of something on the screen, in pixels.
+local function centre(object: GuiObject): Vector2
+	return object.AbsolutePosition + object.AbsoluteSize / 2
+end
+
+return function(): any
+	local layout = if Vide.untrack(Viewport.compact) then COMPACT else REGULAR
+
+	-- The layers that are open, as far as the player has got.
+	local function reached(): number
+		return math.max(Store.deepestFloor(), 1)
+	end
+	local pages = Vide.derive(function()
+		return Codex.pages(Store.codexBook(), reached())
+	end)
+	local cards = Vide.derive(function()
+		local byItem: { [string]: Codex.Card } = {}
+		for _, page in pages() do
+			for _, card in page.cards do
+				byItem[card.item] = card
+			end
+		end
+		return byItem
+	end)
+	local function counts(): (number, number)
+		return Codex.count(Store.codexBook())
+	end
+
+	-- Cards that were just claimed, until the server says so.
+	local claiming = Vide.source({} :: { [string]: number })
+	Vide.effect(function()
+		Store.codexBook()
+		claiming({})
+	end)
+	local function unclaimedOf(item: string): number
+		local card = cards()[item]
+		local since = claiming()[item]
+		if card == nil or (since and os.clock() - since < CLAIM_SECONDS) then
+			return 0
+		end
+		return card.unclaimed
+	end
+
+	-- The item in the pane: the one asked for, or else the first with something to claim, or the first found.
+	local function firstChoice(): string
+		local focus = Vide.untrack(Store.codexFocus)
+		if focus and Lookup.items[focus] then
+			return focus
+		end
+		local unclaimed = Codex.unclaimed(Vide.untrack(Store.codexBook))
+		if unclaimed[1] then
+			return unclaimed[1].item
+		end
+		for _, item in Content.items do
+			local card = Vide.untrack(cards)[item.id]
+			if card and card.known then
+				return item.id
+			end
+		end
+		return Content.items[1].id
+	end
+	local selected = Vide.source(firstChoice())
+	Store.codexFocus(nil)
+
+	local buttons: { [string]: GuiObject } = {}
+
+	-- Claims what an item has to claim, and sends its Sparks flying to the count.
+	local function claim(item: string, from: GuiObject?): boolean
+		local card = Vide.untrack(cards)[item]
+		if card == nil or Vide.untrack(function()
+			return unclaimedOf(item)
+		end) == 0 then
+			return false
+		end
+		local sparks = 0
+		for _, mark in card.marks do
+			if mark.found and not mark.claimed then
+				Net.ClaimReward.fire({ item = item, variant = mark.variant })
+				sparks += Progress.claimSparks(mark.variant)
+			end
+		end
+		local updated = table.clone(Vide.untrack(claiming))
+		updated[item] = os.clock()
+		claiming(updated)
+		-- If the server didn't take it, it glows again.
+		task.delay(CLAIM_SECONDS + 0.05, function()
+			claiming(table.clone(Vide.untrack(claiming)))
+		end)
+		local origin = from or buttons[item]
+		if origin then
+			Store.throwCoins(centre(origin), math.clamp(sparks // 3, 3, 10), "sparkle", "codexSparks")
+		end
+		Cues.play("CodexClaim")
+		return true
+	end
+
+	local function claimAll()
+		local unclaimed = Codex.unclaimed(Vide.untrack(Store.codexBook))
+		if #unclaimed == 0 then
+			Cues.play("Refused")
+			return
+		end
+		Net.ClaimAllRewards.fire()
+		local updated = table.clone(Vide.untrack(claiming))
+		local bursts = 0
+		for _, entry in unclaimed do
+			if updated[entry.item] == nil then
+				updated[entry.item] = os.clock()
+				local button = buttons[entry.item]
+				if button and bursts < MOST_BURSTS then
+					bursts += 1
+					task.delay(bursts * 0.05, function()
+						Store.throwCoins(centre(button), 3, "sparkle", "codexSparks")
+					end)
+				end
+			end
+		end
+		claiming(updated)
+		task.delay(CLAIM_SECONDS + 0.05, function()
+			claiming(table.clone(Vide.untrack(claiming)))
+		end)
+		Cues.play("CodexClaimAll")
+	end
+
+	-- Header --------------------------------------------------------------------------------------------------------
+
+	local luckLayer, luckNumber = luckQuest()
+	local function luck(): Codex.Luck
+		local _, claimed = counts()
+		return Codex.luck(claimed)
+	end
+	local function luckOpen(): boolean
+		return Store.unlocks().codexLuck == true
+	end
+	local stepPercent = Content.tuning.codexLuck.permille / 10
+
+	local header = New("Frame")({
+		Name = "Header",
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(layout.pad, layout.pad * 0.6),
+		Size = UDim2.new(1, -layout.pad * 2, 0, layout.header),
+
+		-- How much has been found.
+		New("Frame")({
+			Name = "Collection",
+			BackgroundTransparency = 1,
+			Size = UDim2.new(0, layout.barWidth, 1, 0),
+			Icon({ name = "codex", size = layout.title * 1.3, Position = UDim2.fromOffset(0, 0) }),
+			Label({
+				Name = "Found",
+				Text = function()
+					local found = counts()
+					return Text.fill(Strings.codex.collection, { count = found, target = Codex.TOTAL })
+				end,
+				size = layout.title,
+				Position = UDim2.fromOffset(layout.title * 1.3 + 8, 0),
+				Size = UDim2.new(1, -layout.title * 1.3 - 8, 0, layout.title * 1.3),
+				TextXAlignment = Enum.TextXAlignment.Left,
+			}),
+			New("Frame")({
+				Name = "LuckBar",
+				BackgroundTransparency = 1,
+				AnchorPoint = Vector2.new(0, 1),
+				Position = UDim2.fromScale(0, 1),
+				Size = UDim2.new(1, 0, 0, layout.bar + 6),
+				ProgressBar({
+					Name = "Luck",
+					progress = function()
+						return if luckOpen() then luck().into / luck().step else 0
+					end,
+					fill = Theme.fills.green,
+					text = function()
+						if not luckOpen() then
+							return ""
+						end
+						local now = luck()
+						local template = if now.left == 1 then Strings.codex.luckNextOne else Strings.codex.luckNext
+						return Text.fill(template, { count = now.left, percent = stepPercent })
+					end,
+					textSize = layout.small,
+					Size = UDim2.fromScale(1, 1),
+				}),
+				Icon({
+					name = "lock",
+					size = layout.bar + 2,
+					Visible = function()
+						return not luckOpen()
+					end,
+					AnchorPoint = Vector2.new(0, 0.5),
+					Position = UDim2.new(0, 2, 0.5, 0),
+					ZIndex = 4,
+				}),
+				Label({
+					Name = "Locked",
+					Text = Text.fill(Strings.codex.luckLocked, { layer = luckLayer, quest = luckNumber }),
+					size = layout.small,
+					fit = true,
+					Visible = function()
+						return not luckOpen()
+					end,
+					Position = UDim2.fromOffset(layout.bar + 8, 3),
+					Size = UDim2.new(1, -layout.bar - 14, 1, -6),
+					ZIndex = 4,
+				}),
+			}),
+		}),
+
+		-- The luck so far.
+		New("Frame")({
+			Name = "LuckNow",
+			AnchorPoint = Vector2.new(0, 1),
+			Position = UDim2.new(0, layout.barWidth + 12, 1, 0),
+			AutomaticSize = Enum.AutomaticSize.X,
+			Size = UDim2.fromOffset(0, layout.bar + 6),
+			BackgroundColor3 = Theme.colors.white,
+			Visible = luckOpen,
+			Shape.corner(Theme.radius.round),
+			Shape.fill(function()
+				return if luck().percent > 0 then Theme.fills.green else Theme.fills.disabled
+			end),
+			Shape.outline(Theme.stroke.medium),
+			New("UIPadding")({ PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 10) }),
+			New("UIListLayout")({
+				FillDirection = Enum.FillDirection.Horizontal,
+				VerticalAlignment = Enum.VerticalAlignment.Center,
+				Padding = UDim.new(0, 4),
+			}),
+			Icon({ name = "star", size = layout.bar, LayoutOrder = 1 }),
+			Label({
+				Text = function()
+					local percent = luck().percent
+					return if percent > 0
+						then Text.fill(Strings.codex.luckNow, { percent = percent })
+						else Strings.codex.luckNone
+				end,
+				size = layout.small,
+				AutomaticSize = Enum.AutomaticSize.X,
+				Size = UDim2.fromScale(0, 1),
+				LayoutOrder = 2,
+				New("UIScale")({ Motion.popWhen(function()
+					return luck().percent
+				end, 1.4) }),
+			}),
+		}),
+
+		-- Sparks, and claiming everything.
+		New("Frame")({
+			Name = "Sparks",
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, -layout.claimAll - 14, 0.5, 0),
+			AutomaticSize = Enum.AutomaticSize.X,
+			Size = UDim2.fromOffset(0, layout.funds),
+			BackgroundTransparency = 1,
+			Anchors.set("codexSparks"),
+			New("UIListLayout")({
+				FillDirection = Enum.FillDirection.Horizontal,
+				VerticalAlignment = Enum.VerticalAlignment.Center,
+				Padding = UDim.new(0, 6),
+			}),
+			New("UIScale")({ Motion.popWhen(Store.sparksLanded, 1.25) }),
+			Icon({ name = "sparkle", size = layout.funds, LayoutOrder = 1 }),
+			Label({
+				Text = function()
+					return NumberFormat.commas(Store.sparks())
+				end,
+				size = layout.funds * 0.8,
+				AutomaticSize = Enum.AutomaticSize.X,
+				Size = UDim2.fromScale(0, 1),
+				LayoutOrder = 2,
+			}),
+		}),
+		Pressable({
+			Name = "ClaimAll",
+			radius = layout.header * 0.2,
+			lip = if layout == COMPACT then 4 else 6,
+			fill = function()
+				return if Store.unclaimed() > 0 then Theme.fills.green else Theme.fills.disabled
+			end,
+			breathe = function()
+				return Store.unclaimed() > 0
+			end,
+			tooltip = function()
+				return if Store.unclaimed() > 0 then nil else Strings.codex.nothingToClaim
+			end,
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.fromScale(1, 0.5),
+			Size = UDim2.fromOffset(layout.claimAll, layout.header * 0.78),
+			onActivated = claimAll,
+			New("UIListLayout")({
+				FillDirection = Enum.FillDirection.Horizontal,
+				HorizontalAlignment = Enum.HorizontalAlignment.Center,
+				VerticalAlignment = Enum.VerticalAlignment.Center,
+				Padding = UDim.new(0, 6),
+			}),
+			Icon({ name = "sparkle", size = layout.funds * 0.9, LayoutOrder = 1 }),
+			Label({
+				Text = Strings.codex.claimAll,
+				size = layout.funds * 0.72,
+				AutomaticSize = Enum.AutomaticSize.X,
+				Size = UDim2.fromScale(0, 1),
+				LayoutOrder = 2,
+				color = function()
+					return if Store.unclaimed() > 0 then Theme.colors.white else Theme.colors.muted
+				end,
+			}),
+			New("Frame")({
+				Name = "Count",
+				BackgroundColor3 = Theme.colors.white,
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.new(1, -4, 0, 4),
+				AutomaticSize = Enum.AutomaticSize.X,
+				Size = UDim2.fromOffset(24, 24),
+				LayoutOrder = 3,
+				Visible = function()
+					return Store.unclaimed() > 0
+				end,
+				Shape.corner(Theme.radius.round),
+				Shape.fill(Theme.fills.red),
+				Shape.outline(3),
+				New("UIPadding")({ PaddingLeft = UDim.new(0, 5), PaddingRight = UDim.new(0, 5) }),
+				Label({
+					Text = function()
+						return tostring(Store.unclaimed())
+					end,
+					size = 18,
+					stroke = 0,
+					AutomaticSize = Enum.AutomaticSize.X,
+					Size = UDim2.fromScale(0, 1),
+				}),
+			}),
+		}),
+	})
+
+	-- Cards ---------------------------------------------------------------------------------------------------------
+
+	local function Pips(item: string, size: number, more: { [any]: any }): any
+		local pips = {}
+		for index, variant in Content.variants do
+			local mark = markOf(variant.id)
+			table.insert(
+				pips,
+				New("Frame")({
+					Name = variant.id,
+					LayoutOrder = index,
+					Size = UDim2.fromOffset(size, size),
+					BackgroundColor3 = function()
+						local card = cards()[item]
+						local found = card ~= nil and card.marks[index].found
+						return if found then mark.color else Theme.colors.track
+					end,
+					Shape.corner(Theme.radius.round),
+					New("UIStroke")({
+						ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+						Thickness = math.max(1.5, size / 6),
+						Color = function()
+							local card = cards()[item]
+							local found = card ~= nil and card.marks[index].found
+							return if found then Theme.colors.ink else mark.color
+						end,
+						Transparency = function()
+							local card = cards()[item]
+							return if card ~= nil and card.marks[index].found then 0 else 0.35
+						end,
+					}),
+					New("UIScale")({
+						Motion.popWhen(function()
+							local card = cards()[item]
+							return card ~= nil and card.marks[index].found
+						end, 1.8),
+					}),
+				})
+			)
+		end
+		more.Name = "Pips"
+		more.BackgroundTransparency = 1
+		more.AutomaticSize = Enum.AutomaticSize.X
+		table.insert(
+			more,
+			New("UIListLayout")({
+				FillDirection = Enum.FillDirection.Horizontal,
+				HorizontalAlignment = Enum.HorizontalAlignment.Center,
+				VerticalAlignment = Enum.VerticalAlignment.Center,
+				Padding = UDim.new(0, math.max(2, size // 4)),
+				SortOrder = Enum.SortOrder.LayoutOrder,
+			})
+		)
+		table.insert(more, pips)
+		return New("Frame")(more)
+	end
+
+	local function Card(item: string, order: number): any
+		local function known(): boolean
+			local card = cards()[item]
+			return card ~= nil and card.known
+		end
+		local function glowing(): boolean
+			return unclaimedOf(item) > 0
+		end
+		local function isSelected(): boolean
+			return selected() == item
+		end
+		local glow: Frame = New("Frame")({
+			Name = "Glow",
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.new(1, 14, 1, 14),
+			BackgroundColor3 = Theme.colors.gold,
+			BackgroundTransparency = 0.45,
+			ZIndex = 0,
+			Visible = glowing,
+			Shape.corner(layout.card * 0.24),
+		})
+		local bounce: UIScale = New("UIScale")({}) :: any
+		Vide.effect(function()
+			if not glowing() or GuiService.ReducedMotionEnabled then
+				return
+			end
+			local loop = game:GetService("TweenService"):Create(bounce, BOUNCE, { Scale = 1.07 })
+			loop:Play()
+			Vide.cleanup(function()
+				loop:Cancel()
+				bounce.Scale = 1
+			end)
+		end)
+
+		local button = Pressable({
+			Name = item,
+			LayoutOrder = order,
+			radius = layout.card * 0.18,
+			lip = if layout == COMPACT then 3 else 5,
+			fill = function()
+				return if known() then Theme.fills.panelDeep else DARK
+			end,
+			strokeColor = function()
+				return if isSelected() then Theme.colors.gold else Theme.colors.ink
+			end,
+			stroke = Theme.stroke.thick,
+			Size = UDim2.fromOffset(layout.card, layout.cardHeight),
+			SelectionGained = function()
+				selected(item)
+			end,
+			onActivated = function()
+				if Vide.untrack(selected) ~= item then
+					selected(item)
+					Cues.play("CodexSelect")
+				end
+				claim(item)
+			end,
+			modifier = {
+				Vide.action(function(instance)
+					buttons[item] = instance :: GuiObject
+				end),
+				bounce,
+				glow,
+			} :: { any },
+
+			Icon({
+				name = item,
+				size = layout.cardIcon,
+				imageColor = function()
+					return if known() then Color3.new(1, 1, 1) else SILHOUETTE
+				end,
+				AnchorPoint = Vector2.new(0.5, 0),
+				Position = UDim2.new(0.5, 0, 0, layout.cardHeight * 0.06),
+			}),
+			if layout.cardName > 0
+				then Label({
+					Name = "Name",
+					Text = function()
+						return if known() then Wording.item(item) else Strings.codex.unknown
+					end,
+					size = layout.cardName,
+					fit = true,
+					AnchorPoint = Vector2.new(0.5, 1),
+					Position = UDim2.new(0.5, 0, 1, -layout.pip - 12),
+					Size = UDim2.new(1, -8, 0, layout.cardName + 2),
+				})
+				else nil,
+			Pips(item, layout.pip, {
+				AnchorPoint = Vector2.new(0.5, 1),
+				Position = UDim2.new(0.5, 0, 1, -7),
+				Size = UDim2.fromOffset(0, layout.pip + 2),
+			}),
+			-- What claiming it pays.
+			New("Frame")({
+				Name = "Reward",
+				AnchorPoint = Vector2.new(1, 0),
+				Position = UDim2.new(1, 6, 0, -8),
+				AutomaticSize = Enum.AutomaticSize.X,
+				Size = UDim2.fromOffset(0, layout.chip),
+				BackgroundColor3 = Theme.colors.white,
+				ZIndex = 8,
+				Visible = glowing,
+				Shape.corner(Theme.radius.round),
+				Shape.fill(Theme.fills.green),
+				Shape.outline(Theme.stroke.medium),
+				New("UIPadding")({ PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 6) }),
+				New("UIListLayout")({
+					FillDirection = Enum.FillDirection.Horizontal,
+					VerticalAlignment = Enum.VerticalAlignment.Center,
+					Padding = UDim.new(0, 2),
+				}),
+				Icon({ name = "sparkle", size = layout.chip - 4, LayoutOrder = 1 }),
+				Label({
+					Text = function()
+						local card = cards()[item]
+						local sparks = 0
+						for _, mark in (if card then card.marks else {}) :: { Codex.Mark } do
+							if mark.found and not mark.claimed then
+								sparks += Progress.claimSparks(mark.variant)
+							end
+						end
+						return Text.fill(Strings.codex.claimSparks, { count = sparks })
+					end,
+					size = layout.chip * 0.62,
+					AutomaticSize = Enum.AutomaticSize.X,
+					Size = UDim2.fromScale(0, 1),
+					LayoutOrder = 2,
+				}),
+			}),
+		})
+		return button
+	end
+
+	local function Page(page: Codex.Page): any
+		local layer = page.layer
+		local function current(): Codex.Page
+			return pages()[layer]
+		end
+		local function isOpen(): boolean
+			return current().open
+		end
+		local list = {}
+		for index, card in page.cards do
+			table.insert(list, Card(card.item, index))
+		end
+		local name = Strings.layers[layer] and Strings.layers[layer].name or ""
+		local palette = Theme.layers[layer] or Theme.layers[1]
+
+		return New("Frame")({
+			Name = `Layer{layer}`,
+			LayoutOrder = layer,
+			BackgroundColor3 = Theme.colors.white,
+			BackgroundTransparency = 0,
+			AutomaticSize = Enum.AutomaticSize.Y,
+			Size = UDim2.fromScale(1, 0),
+			Shape.corner(layout.card * 0.2),
+			Shape.fill(function()
+				return if isOpen() then Theme.fills.panelDeep else LOCKED
+			end),
+			-- A finished layer gets a gold frame.
+			New("UIStroke")({
+				ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+				Color = function()
+					return if current().complete then Theme.colors.gold else Theme.colors.ink
+				end,
+				Thickness = function()
+					return if current().complete then 5 else Theme.stroke.medium
+				end,
+			}),
+			New("UIPadding")({
+				PaddingLeft = UDim.new(0, layout.gap),
+				PaddingRight = UDim.new(0, layout.gap),
+				PaddingTop = UDim.new(0, layout.gap * 0.6),
+				PaddingBottom = UDim.new(0, layout.gap + 2),
+			}),
+			New("UIListLayout")({ SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, layout.gap) }),
+
+			-- Its name and how much of it has been found.
+			New("Frame")({
+				Name = "Title",
+				LayoutOrder = 1,
+				BackgroundTransparency = 1,
+				Size = UDim2.new(1, 0, 0, layout.layerTitle + 4),
+				New("Frame")({
+					Name = "Swatch",
+					AnchorPoint = Vector2.new(0, 0.5),
+					Position = UDim2.fromScale(0, 0.5),
+					Size = UDim2.fromOffset(layout.layerTitle * 0.6, layout.layerTitle * 0.6),
+					Rotation = 45,
+					BackgroundColor3 = palette.glow,
+					Shape.outline(2),
+				}),
+				Label({
+					Text = function()
+						local title = Wording.layer(layer)
+						return if isOpen() then `{title} · {name}` else title
+					end,
+					size = layout.layerTitle,
+					Position = UDim2.fromOffset(layout.layerTitle, 0),
+					Size = UDim2.new(1, -layout.layerTitle * 5, 1, 0),
+					TextXAlignment = Enum.TextXAlignment.Left,
+				}),
+				New("Frame")({
+					Name = "Done",
+					AnchorPoint = Vector2.new(1, 0.5),
+					Position = UDim2.fromScale(1, 0.5),
+					AutomaticSize = Enum.AutomaticSize.X,
+					Size = UDim2.fromOffset(0, layout.layerTitle),
+					BackgroundTransparency = 1,
+					Visible = isOpen,
+					New("UIListLayout")({
+						FillDirection = Enum.FillDirection.Horizontal,
+						HorizontalAlignment = Enum.HorizontalAlignment.Right,
+						VerticalAlignment = Enum.VerticalAlignment.Center,
+						Padding = UDim.new(0, 4),
+						SortOrder = Enum.SortOrder.LayoutOrder,
+					}),
+					Label({
+						Text = function()
+							return Text.fill(
+								Strings.codex.collection,
+								{ count = current().found, target = current().total }
+							)
+						end,
+						size = layout.layerTitle * 0.8,
+						color = function()
+							return if current().complete then Theme.colors.gold else Theme.colors.muted
+						end,
+						AutomaticSize = Enum.AutomaticSize.X,
+						Size = UDim2.fromScale(0, 1),
+						LayoutOrder = 1,
+					}),
+					-- One tick when every item is found, a second when every variant is.
+					Icon({
+						name = "check",
+						size = layout.layerTitle,
+						LayoutOrder = 2,
+						Visible = function()
+							return current().discovered
+						end,
+						New("UIScale")({ Motion.popWhen(function()
+							return current().discovered
+						end, 1.6) }),
+					}),
+					Icon({
+						name = "trophy",
+						size = layout.layerTitle,
+						LayoutOrder = 3,
+						Visible = function()
+							return current().complete
+						end,
+						New("UIScale")({ Motion.popWhen(function()
+							return current().complete
+						end, 1.6) }),
+					}),
+				}),
+			}),
+
+			-- Locked: how much there is, but not what.
+			New("Frame")({
+				Name = "Locked",
+				LayoutOrder = 2,
+				BackgroundTransparency = 1,
+				Size = UDim2.new(1, 0, 0, layout.strip),
+				Visible = function()
+					return not isOpen()
+				end,
+				Icon({
+					name = "lock",
+					size = layout.strip * 0.8,
+					AnchorPoint = Vector2.new(0, 0.5),
+					Position = UDim2.new(0, 4, 0.5, 0),
+				}),
+				Label({
+					Text = Text.fill(Strings.codex.lockedHint, { count = page.total }),
+					size = layout.layerTitle * 0.9,
+					color = Theme.colors.muted,
+					font = "bodyHeavy",
+					Position = UDim2.fromOffset(layout.strip, 0),
+					Size = UDim2.new(1, -layout.strip, 1, 0),
+					TextXAlignment = Enum.TextXAlignment.Left,
+				}),
+			}),
+
+			New("Frame")({
+				Name = "Cards",
+				LayoutOrder = 3,
+				BackgroundTransparency = 1,
+				AutomaticSize = Enum.AutomaticSize.Y,
+				Size = UDim2.fromScale(1, 0),
+				Visible = isOpen,
+				-- Room above the cards for what claiming one pays, clear of the layer's name.
+				New("UIPadding")({ PaddingTop = UDim.new(0, 10), PaddingRight = UDim.new(0, 8) }),
+				New("UIGridLayout")({
+					CellSize = UDim2.fromOffset(layout.card, layout.cardHeight),
+					CellPadding = UDim2.fromOffset(layout.gap + 2, layout.gap + 4),
+					SortOrder = Enum.SortOrder.LayoutOrder,
+				}),
+				list,
+			}),
+		})
+	end
+
+	local pageFrames = {}
+	for _, page in Vide.untrack(pages) do
+		table.insert(pageFrames, Page(page))
+	end
+
+	local grid: ScrollingFrame = New("ScrollingFrame")({
+		Name = "Grid",
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		Position = UDim2.fromOffset(0, layout.header + layout.pad),
+		Size = UDim2.new(1, -layout.pane - layout.pad, 1, -layout.header - layout.pad - 4),
+		CanvasSize = UDim2.new(),
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		ScrollBarThickness = if layout == COMPACT then 6 else 8,
+		ScrollBarImageColor3 = Theme.colors.muted,
+		ScrollingDirection = Enum.ScrollingDirection.Y,
+		New("UIPadding")({
+			PaddingLeft = UDim.new(0, layout.pad),
+			PaddingRight = UDim.new(0, layout.pad),
+			PaddingTop = UDim.new(0, 10),
+			PaddingBottom = UDim.new(0, 12),
+		}),
+		New("UIListLayout")({ SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, layout.gap + 4) }),
+		pageFrames,
+	}) :: any
+
+	-- The pane -----------------------------------------------------------------------------------------------------
+
+	local function card(): Codex.Card?
+		return cards()[selected()]
+	end
+	local function paneKnown(): boolean
+		local now = card()
+		return now ~= nil and now.known
+	end
+
+	local rows = {}
+	for index, variant in Content.variants do
+		local mark = markOf(variant.id)
+		local function state(): Codex.Mark?
+			local now = card()
+			return now and now.marks[index]
+		end
+		local function claimable(): boolean
+			local now = state()
+			return now ~= nil and now.found and not now.claimed and unclaimedOf(selected()) > 0
+		end
+		table.insert(
+			rows,
+			New("Frame")({
+				Name = variant.id,
+				LayoutOrder = 10 + index,
+				BackgroundColor3 = Theme.colors.white,
+				BackgroundTransparency = function()
+					local now = state()
+					return if now and now.found then 0.88 else 0.95
+				end,
+				Size = UDim2.new(1, 0, 0, layout.row),
+				Shape.corner(layout.row * 0.3),
+				New("Frame")({
+					Name = "Mark",
+					AnchorPoint = Vector2.new(0, 0.5),
+					Position = UDim2.new(0, 4, 0.5, 0),
+					Size = UDim2.fromOffset(layout.row * 0.8, layout.row * 0.8),
+					BackgroundColor3 = mark.color,
+					Shape.corner(Theme.radius.round),
+					Shape.outline(2),
+					Icon({
+						name = mark.symbol,
+						size = layout.row * 0.55,
+						color = Theme.colors.white,
+						AnchorPoint = Vector2.new(0.5, 0.5),
+						Position = UDim2.fromScale(0.5, 0.5),
+					}),
+				}),
+				Label({
+					Text = variantName(variant.id),
+					size = layout.rowText,
+					color = mark.text or mark.color,
+					Position = UDim2.fromOffset(layout.row + 6, 0),
+					Size = UDim2.new(0.5, -layout.row, 1, 0),
+					TextXAlignment = Enum.TextXAlignment.Left,
+				}),
+				Label({
+					Text = Text.fill(Strings.codex.multiplier, { count = NumberFormat.commas(variant.multiplier) }),
+					size = layout.rowText,
+					font = "bodyHeavy",
+					color = Theme.colors.white,
+					AnchorPoint = Vector2.new(0.5, 0),
+					Position = UDim2.fromScale(0.54, 0),
+					Size = UDim2.fromScale(0.22, 1),
+				}),
+				Label({
+					Name = "Status",
+					Text = function()
+						local now = state()
+						return if now and now.found then Strings.codex.found else Strings.codex.notFound
+					end,
+					size = layout.rowText * 0.9,
+					font = "bodyHeavy",
+					color = function()
+						local now = state()
+						return if now and now.found then Theme.colors.mint else Theme.colors.muted
+					end,
+					Visible = function()
+						return not claimable()
+					end,
+					AnchorPoint = Vector2.new(1, 0),
+					Position = UDim2.new(1, -8, 0, 0),
+					Size = UDim2.fromScale(0.3, 1),
+					TextXAlignment = Enum.TextXAlignment.Right,
+				}),
+				Pressable({
+					Name = "Claim",
+					radius = layout.row * 0.3,
+					lip = 3,
+					fill = Theme.fills.green,
+					breathe = claimable,
+					Visible = claimable,
+					AnchorPoint = Vector2.new(1, 0.5),
+					Position = UDim2.new(1, -3, 0.5, 0),
+					Size = UDim2.fromOffset(layout.claimButton, layout.row - 4),
+					onActivated = function()
+						claim(Vide.untrack(selected))
+					end,
+					New("UIListLayout")({
+						FillDirection = Enum.FillDirection.Horizontal,
+						HorizontalAlignment = Enum.HorizontalAlignment.Center,
+						VerticalAlignment = Enum.VerticalAlignment.Center,
+						Padding = UDim.new(0, 2),
+					}),
+					Icon({ name = "sparkle", size = layout.rowText + 4, LayoutOrder = 1 }),
+					Label({
+						Text = Text.fill(Strings.codex.claimSparks, { count = Progress.claimSparks(variant.id) }),
+						size = layout.rowText,
+						AutomaticSize = Enum.AutomaticSize.X,
+						Size = UDim2.fromScale(0, 1),
+						LayoutOrder = 2,
+					}),
+				}),
+			})
+		)
+	end
+
+	-- What makes it: icons of the buildings, and of what goes in.
+	local function makers(): { any }
+		local item = selected()
+		if not paneKnown() then
+			return {}
+		end
+		local maker = Codex.maker(item)
+		local list: { any } = {}
+		for index, by in maker.by do
+			table.insert(list, Icon({ name = by, size = layout.row, LayoutOrder = index }))
+		end
+		for index, input in maker.inputs do
+			if index == 1 then
+				table.insert(
+					list,
+					Label({
+						Text = "←",
+						size = layout.rowText,
+						LayoutOrder = 10,
+						AutomaticSize = Enum.AutomaticSize.X,
+					})
+				)
+			end
+			table.insert(list, Icon({ name = input.item, size = layout.row, LayoutOrder = 10 + index * 2 }))
+			if input.count > 1 then
+				table.insert(
+					list,
+					Label({
+						Text = `x{input.count}`,
+						size = layout.rowText * 0.85,
+						LayoutOrder = 11 + index * 2,
+						AutomaticSize = Enum.AutomaticSize.X,
+						Size = UDim2.fromOffset(0, layout.row),
+					})
+				)
+			end
+		end
+		return list
+	end
+
+	local spin = Vide.source(0)
+	-- The big picture for each item: its model once found, or its dark shape.
+	local pictures = setmetatable({}, {
+		__index = function(made: { [string]: () -> any }, key: string)
+			local item, state = string.match(key, "^(.*)|(%a+)$")
+			local function picture(): any
+				if state == "known" then
+					return ItemModel({ item = item :: string, size = layout.big, turn = spin })
+				end
+				return Icon({ name = item :: string, size = layout.big, imageColor = SILHOUETTE })
+			end
+			made[key] = picture
+			return picture
+		end,
+	}) :: any
+	Vide.effect(function()
+		local connection = RunService.PreRender:Connect(function(dt)
+			spin(Vide.untrack(spin) + dt)
+		end)
+		Vide.cleanup(function()
+			connection:Disconnect()
+		end)
+	end)
+
+	local pane = New("ScrollingFrame")({
+		Name = "Pane",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -layout.pad, 0, layout.header + layout.pad),
+		Size = UDim2.new(0, layout.pane, 1, -layout.header - layout.pad * 2),
+		BackgroundColor3 = Theme.colors.white,
+		BorderSizePixel = 0,
+		CanvasSize = UDim2.new(),
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		ScrollBarThickness = 4,
+		ScrollBarImageColor3 = Theme.colors.muted,
+		ScrollingDirection = Enum.ScrollingDirection.Y,
+		Selectable = false,
+		Shape.corner(layout.card * 0.22),
+		Shape.fill(Theme.fills.panelDeep),
+		Shape.outline(Theme.stroke.medium),
+		New("UIPadding")({
+			PaddingLeft = UDim.new(0, layout.gap),
+			PaddingRight = UDim.new(0, layout.gap),
+			PaddingTop = UDim.new(0, layout.gap),
+			PaddingBottom = UDim.new(0, layout.gap),
+		}),
+		New("UIListLayout")({
+			SortOrder = Enum.SortOrder.LayoutOrder,
+			HorizontalAlignment = Enum.HorizontalAlignment.Center,
+			Padding = UDim.new(0, layout.gap * 0.6),
+		}),
+
+		New("Frame")({
+			Name = "Picture",
+			LayoutOrder = 1,
+			BackgroundTransparency = 1,
+			Size = UDim2.fromOffset(layout.big, layout.big),
+			New("UIScale")({ Motion.popWhen(selected, 1.12) }),
+			-- A turning model makes effects of its own, so each picture gets its own scope.
+			Vide.switch(function()
+				return selected() .. (if paneKnown() then "|known" else "|hidden")
+			end)(pictures),
+		}),
+		Label({
+			Name = "ItemName",
+			LayoutOrder = 2,
+			Text = function()
+				return if paneKnown() then Wording.item(selected()) else Strings.codex.unknown
+			end,
+			size = layout.name,
+			fit = true,
+			Size = UDim2.new(1, 0, 0, layout.name + 4),
+		}),
+		Label({
+			Name = "Value",
+			LayoutOrder = 3,
+			Text = function()
+				if not paneKnown() then
+					return Strings.codex.hidden
+				end
+				local cash = NumberFormat.cash(Lookup.items[selected()].value)
+				return Text.fill(Strings.codex.value, { cash = cash })
+			end,
+			size = layout.rowText,
+			font = "bodyHeavy",
+			color = function()
+				return if paneKnown() then Theme.colors.gold else Theme.colors.muted
+			end,
+			TextWrapped = true,
+			Size = UDim2.new(1, 0, 0, layout.rowText + 6),
+		}),
+		New("Frame")({
+			Name = "MadeBy",
+			LayoutOrder = 4,
+			BackgroundTransparency = 1,
+			Size = UDim2.new(1, 0, 0, layout.row),
+			Visible = paneKnown,
+			New("UIListLayout")({
+				FillDirection = Enum.FillDirection.Horizontal,
+				HorizontalAlignment = Enum.HorizontalAlignment.Center,
+				VerticalAlignment = Enum.VerticalAlignment.Center,
+				Padding = UDim.new(0, 4),
+				SortOrder = Enum.SortOrder.LayoutOrder,
+			}),
+			makers,
+		}),
+		rows,
+	})
+
+	local root = New("Frame")({
+		Name = "Codex",
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(1, 1),
+		header,
+		grid,
+		pane,
+	})
+
+	-- A gamepad starts on the item shown, and the grid scrolls to it.
+	task.delay(0.08, function()
+		local button: GuiObject? = buttons[Vide.untrack(selected)]
+		if button == nil or not button.Parent then
+			return
+		end
+		if Vide.untrack(Store.inputMode) == "gamepad" then
+			GuiService.SelectedObject = button
+		end
+		local top = button.AbsolutePosition.Y - grid.AbsolutePosition.Y + grid.CanvasPosition.Y
+		if top > grid.AbsoluteSize.Y * 0.6 then
+			grid.CanvasPosition = Vector2.new(0, top - grid.AbsoluteSize.Y * 0.3)
+		end
+	end)
+
+	return root
+end

@@ -11,6 +11,40 @@ export type State = { [string]: { [string]: boolean } }
 
 export type Entry = { item: string, variant: string }
 
+-- What is sent to the owner about one item: a bit for each variant, by its place in Content.variants (1 for the first).
+export type Packed = { item: string, found: number, claimed: number }
+
+-- One variant of an item, as the Codex screen shows it.
+export type Mark = { variant: string, found: boolean, claimed: boolean }
+
+-- An item, as the Codex screen shows it. `marks` are in the order of Content.variants.
+export type Card = {
+	item: string,
+	layer: number,
+	-- Whether anything of it has been found.
+	known: boolean,
+	marks: { Mark },
+	found: number,
+	-- Found, and not claimed yet.
+	unclaimed: number,
+}
+
+-- The items of one layer. A layer that isn't open is shown locked, without its items' names.
+export type Page = {
+	layer: number,
+	open: boolean,
+	cards: { Card },
+	found: number,
+	total: number,
+	-- Every item has been found.
+	discovered: boolean,
+	-- Every variant of every item has been found too.
+	complete: boolean,
+}
+
+-- How far the player is to the next step of Codex luck: `into` of `step` claims, `left` to go, and the bonus so far.
+export type Luck = { percent: number, into: number, step: number, left: number }
+
 local Codex = {}
 
 -- How many entries there are to find.
@@ -59,6 +93,184 @@ function Codex.count(state: State): (number, number)
 		end
 	end
 	return found, claimed
+end
+
+-- Everything found and not claimed yet, item by item in the order of the content.
+function Codex.unclaimed(state: State): { Entry }
+	local list: { Entry } = {}
+	for _, item in Content.items do
+		local entries = state[item.id]
+		if entries then
+			for _, variant in Content.variants do
+				if entries[variant.id] == false then
+					table.insert(list, { item = item.id, variant = variant.id })
+				end
+			end
+		end
+	end
+	return list
+end
+
+-- Claims everything there is to claim. Returns the Sparks it pays, and what it claimed.
+function Codex.claimAll(state: State): (number, { Entry })
+	local sparks = 0
+	local claimed = Codex.unclaimed(state)
+	for _, entry in claimed do
+		sparks += Codex.claim(state, entry) or 0
+	end
+	return sparks, claimed
+end
+
+-- The Codex as it is sent: only items with something found, in the order of the content.
+function Codex.pack(state: State): { Packed }
+	local list: { Packed } = {}
+	for _, item in Content.items do
+		local entries = state[item.id]
+		if entries then
+			local found, claimed = 0, 0
+			for index, variant in Content.variants do
+				local entry = entries[variant.id]
+				if entry ~= nil then
+					found = bit32.bor(found, bit32.lshift(1, index - 1))
+				end
+				if entry == true then
+					claimed = bit32.bor(claimed, bit32.lshift(1, index - 1))
+				end
+			end
+			if found ~= 0 then
+				table.insert(list, { item = item.id, found = found, claimed = claimed })
+			end
+		end
+	end
+	return list
+end
+
+-- Turns what pack sent back into a Codex. Leaves out anything that isn't in the content.
+function Codex.unpack(list: { Packed }): State
+	local state: State = {}
+	for _, packed in list do
+		if Lookup.items[packed.item] then
+			local entries: { [string]: boolean } = {}
+			for index, variant in Content.variants do
+				local bit = bit32.lshift(1, index - 1)
+				if bit32.band(packed.found, bit) ~= 0 then
+					entries[variant.id] = bit32.band(packed.claimed, bit) ~= 0
+				end
+			end
+			if next(entries) then
+				state[packed.item] = entries
+			end
+		end
+	end
+	return state
+end
+
+-- What Codex luck the claims give, and how far it is to the next step of it.
+function Codex.luck(claimed: number): Luck
+	local tuning = Content.tuning.codexLuck
+	local into = claimed % tuning.entries
+	return {
+		percent = claimed // tuning.entries * tuning.permille / 10,
+		into = into,
+		step = tuning.entries,
+		left = tuning.entries - into,
+	}
+end
+
+-- How an item is made: by what (building ids, or "pickaxe" for by hand), and from what.
+export type Maker = { by: { string }, inputs: { { item: string, count: number } } }
+
+-- Whether an item comes out of a node, and whether the node is one a drill can dig: every node but a geode's gives its
+-- item to the pickaxe too.
+local function dug(itemId: string): (boolean, boolean)
+	local isDug, byHand = false, false
+	for _, floor in Content.floors do
+		for _, node in floor.nodes do
+			if node.item == itemId or (node.cycle ~= nil and table.find(node.cycle, itemId) ~= nil) then
+				isDug = true
+				byHand = byHand or Lookup.items[itemId].kind ~= "geode"
+			end
+		end
+	end
+	return isDug, byHand
+end
+
+-- How an item is made, by its plain recipe: what a drill digs or a machine makes, and the pickaxe when it can too.
+function Codex.maker(itemId: string): Maker
+	local isDug, byHand = dug(itemId)
+	if isDug then
+		return { by = if byHand then { "drill", "pickaxe" } else { "drill" }, inputs = {} }
+	end
+	for _, recipe in Content.recipes do
+		if not recipe.boosted then
+			local makes = false
+			for _, output in recipe.outputs or {} :: { { item: string, count: number } } do
+				makes = makes or output.item == itemId
+			end
+			for _, output in recipe.weighted or {} :: { { item: string, weight: number } } do
+				makes = makes or output.item == itemId
+			end
+			if makes then
+				-- A gem also comes out of a geode node, by hand.
+				local by = if recipe.weighted then { recipe.machine, "pickaxe" } else { recipe.machine }
+				return { by = by, inputs = recipe.inputs }
+			end
+		end
+	end
+	return { by = {}, inputs = {} }
+end
+
+local function cardOf(state: State, item: Types.ItemDef): Card
+	local entries = state[item.id] or {}
+	local marks: { Mark } = {}
+	local found, unclaimed = 0, 0
+	for _, variant in Content.variants do
+		local entry = entries[variant.id]
+		table.insert(marks, { variant = variant.id, found = entry ~= nil, claimed = entry == true })
+		if entry ~= nil then
+			found += 1
+		end
+		if entry == false then
+			unclaimed += 1
+		end
+	end
+	return { item = item.id, layer = item.layer, known = found > 0, marks = marks, found = found, unclaimed = unclaimed }
+end
+
+-- Every item, a page for each layer from the top, in the order of the content. A page is open when its layer has been
+-- reached, or anything on it has been found.
+function Codex.pages(state: State, reached: number): { Page }
+	local pages: { Page } = {}
+	for _, item in Content.items do
+		local page = pages[item.layer]
+		if page == nil then
+			page = {
+				layer = item.layer,
+				open = item.layer <= reached,
+				cards = {},
+				found = 0,
+				total = 0,
+				discovered = true,
+				complete = true,
+			}
+			pages[item.layer] = page
+		end
+		local card = cardOf(state, item)
+		table.insert(page.cards, card)
+		page.found += card.found
+		page.total += #card.marks
+		page.open = page.open or card.known
+		page.discovered = page.discovered and card.marks[1].found
+		page.complete = page.complete and card.found == #card.marks
+	end
+	-- Layers without items stay out.
+	local list: { Page } = {}
+	for layer = 1, #Content.floors do
+		if pages[layer] then
+			table.insert(list, pages[layer])
+		end
+	end
+	return list
 end
 
 return Codex

@@ -6,10 +6,12 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Breakthrough = require(script.Parent.Parent.juice.Breakthrough)
+local CodexState = require("./CodexState")
 local Content = require(ReplicatedStorage.Shared.content.Content)
 local Cues = require("./Cues")
 local Finale = require(script.Parent.Parent.juice.Finale)
 local Net = require(ReplicatedStorage.Net)
+local Reveals = require("./Reveals")
 local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
 local Spotlight = require(script.Parent.Parent.guide.Spotlight)
 local Store = require("../state/Store")
@@ -170,14 +172,16 @@ local function hearReward(reward: any)
 	elseif reward.kind == "Breakthrough" then
 		task.delay(UNLOCK_SECONDS, Breakthrough.play, reward.layer, reward.cash)
 	elseif reward.kind == "Variant" then
-		local variant = (Strings.variants :: any)[reward.variant]
+		-- Its moment comes when it shows up on a belt. The first Shiny is explained as it comes.
 		local isFirst = reward.variant == "shiny" and not hasSeenShiny
 		hasSeenShiny = hasSeenShiny or isFirst
-		Store.toast(if isFirst then Strings.tutorial.first_shiny.prompt else variant.banner, "rare", "sparkle")
-		Cues.play("Variant")
+		if isFirst then
+			Store.toast(Strings.tutorial.first_shiny.prompt, "rare", "sparkle")
+		end
+		Reveals.announce(reward.variant, isFirst)
 	elseif reward.kind == "Discovery" then
-		Store.setDot("codex", true)
-		Cues.play("Discovery")
+		-- Its card makes the sound.
+		CodexState.discovered(reward.item, reward.variant)
 	elseif reward.kind == "Claimed" then
 		Store.toast(Text.fill(Strings.codex.rewardClaimed, { count = reward.sparks }), "success", "sparkle")
 	end

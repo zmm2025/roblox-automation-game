@@ -214,6 +214,24 @@ event ClaimReward {
 	Data: struct { item: string(..32), variant: string(..32) }
 }
 
+-- Collects what every Codex entry found and not yet claimed pays, in one go.
+event ClaimAllRewards {
+	From: Client,
+	Type: Reliable,
+	Call: SingleAsync
+}
+
+-- One item in the Codex: a bit for each of its variants found, and claimed, by the variant's place in the content.
+struct CodexItem { item: string(..32), found: u8, claimed: u8 }
+
+-- Everything the player has found, from rules/Codex.pack. To the owner, when they arrive and when it changes.
+event Codex {
+	From: Server,
+	Type: Reliable,
+	Call: SingleAsync,
+	Data: struct { items: CodexItem[..64] }
+}
+
 -- Buys the next level of an upgrade, or with `max`, as many as can be paid for.
 event BuyUpgrade {
 	From: Client,

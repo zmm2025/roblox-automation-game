@@ -99,6 +99,8 @@ local Items = {}
 Items.whoosh = function(_cell: Vector3, _config: number) end
 -- Called when an item drops out of a Tube Catcher on the floor the player is looking at, in the same way.
 Items.caught = function(_cell: Vector3, _config: number) end
+-- Called when a rare item starts being drawn, with its plot, its uid, what it is, and where.
+Items.rare = function(_plotIndex: number, _uid: number, _itemId: string, _variantId: string, _at: CFrame) end
 
 local PLAIN = "none"
 local HIDDEN = CFrame.new(0, 10_000, 0)
@@ -287,6 +289,7 @@ local function take(plot: Plot, lane: Lane, itemId: string, variantId: string, u
 	plot.records[uid] = record
 
 	if variantId ~= PLAIN then
+		Items.rare(plot.plotIndex, uid, itemId, variantId, at)
 		record.aura = Variants.take(variantId, at)
 		local art = Visuals.variants[variantId]
 		if art and art.rainbow then
@@ -641,6 +644,36 @@ function Items.frame(now: number, alphaOf: (plotIndex: number) -> number)
 	if n > 0 then
 		mover.move(parts, frames)
 	end
+end
+
+-- Where a drawn item is right now, or nil when it isn't drawn.
+function Items.where(plotIndex: number, uid: number): Vector3?
+	local plot = plots[plotIndex]
+	local record = plot and plot.records[uid]
+	if plot == nil or record == nil then
+		return nil
+	end
+	return record.before:Lerp(record.after, plot.alpha).Position
+end
+
+-- A drawn rare item of a variant on a plot: the nearest to `near`, or any. Its uid and where it is.
+function Items.findRare(plotIndex: number, variantId: string, near: Vector3?): (number?, Vector3?)
+	local plot = plots[plotIndex]
+	if plot == nil then
+		return nil, nil
+	end
+	local bestUid, bestAt, bestDistance = nil, nil, math.huge
+	for uid, record in plot.records do
+		local aura = record.aura
+		if aura and aura.variant == variantId then
+			local at = record.before:Lerp(record.after, plot.alpha).Position
+			local distance = if near then (at - near).Magnitude else 0
+			if distance < bestDistance then
+				bestUid, bestAt, bestDistance = uid, at, distance
+			end
+		end
+	end
+	return bestUid, bestAt
 end
 
 -- Plots ---------------------------------------------------------------------------------------------------------------

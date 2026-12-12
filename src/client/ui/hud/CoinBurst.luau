@@ -1,6 +1,6 @@
 --!strict
--- Coins that fly to the cash: from the order card when an order is finished, and from wherever Store.coins says. Goes in
--- a ScalingRoot.
+-- Coins that fly to the cash: from the order card when an order is finished, and from wherever Store.coins says, which
+-- can also send Sparks to another anchor. Goes in a ScalingRoot.
 
 local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -33,13 +33,13 @@ end
 
 local flying = 0
 
-local function fly(root: GuiObject, from: Vector2, to: Vector2, delay: number)
+local function fly(root: GuiObject, from: Vector2, to: Vector2, delay: number, icon: string)
 	if flying >= MOST then
 		return
 	end
 	flying += 1
 	local coin = Icon({
-		name = "coin",
+		name = icon,
 		size = SIZE,
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromOffset(from.X, from.Y),
@@ -54,7 +54,11 @@ local function fly(root: GuiObject, from: Vector2, to: Vector2, delay: number)
 		home.Completed:Once(function()
 			flying -= 1
 			coin:Destroy()
-			Store.landCoin()
+			if icon == "coin" then
+				Store.landCoin()
+			else
+				Store.landSpark()
+			end
 			Cues.play("Coin")
 		end)
 		home:Play()
@@ -68,15 +72,15 @@ return function(): any
 		Size = UDim2.fromScale(1, 1),
 	})
 
-	local function throw(from: Vector2, count: number)
-		local to = Anchors.get("cash")
+	local function throw(from: Vector2, count: number, icon: string?, anchor: string?)
+		local to = Anchors.get(anchor or "cash")
 		if to == nil or GuiService.ReducedMotionEnabled then
 			return
 		end
 		Vide.untrack(function()
 			local start, finish = inside(root, from), inside(root, centre(to))
 			for index = 1, count do
-				fly(root, start, finish, index * 0.03)
+				fly(root, start, finish, index * 0.03, icon or "coin")
 			end
 			return nil
 		end)
@@ -97,7 +101,7 @@ return function(): any
 	Vide.effect(function()
 		local coins = Store.coins()
 		if coins then
-			throw(coins.from, coins.count)
+			throw(coins.from, coins.count, coins.icon, coins.to)
 		end
 	end)
 

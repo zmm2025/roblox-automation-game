@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local BuildMenu = require("./BuildMenu")
 local Button = require("../components/Button")
+local CodexScreen = require("./CodexScreen")
 local Icon = require("../components/Icon")
 local Label = require("../components/Label")
 local Modal = require("../components/Modal")
@@ -15,7 +16,6 @@ local SettingsScreen = require("./SettingsScreen")
 local Shop = require("./Shop")
 local Store = require("../../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
-local Text = require(ReplicatedStorage.Shared.util.Text)
 local Theme = require("../Theme")
 local Vide = require(ReplicatedStorage.Packages.Vide)
 local Viewport = require("../Viewport")
@@ -30,6 +30,8 @@ type Screen = {
 	body: (() -> string)?,
 	-- Buttons to other screens.
 	links: { Store.Screen }?,
+	-- A bigger window.
+	wide: boolean?,
 }
 
 local SCREENS: { [Store.Screen]: Screen } = {
@@ -43,10 +45,8 @@ local SCREENS: { [Store.Screen]: Screen } = {
 		title = Strings.codex.title,
 		icon = "codex",
 		fill = Theme.fills.purple,
-		body = function()
-			local codex = Store.codex()
-			return Text.fill(Strings.codex.progress, { count = codex.found, target = codex.total })
-		end,
+		view = CodexScreen,
+		wide = true,
 	},
 	recore = {
 		title = Strings.recore.title,
@@ -137,6 +137,7 @@ return function(): any
 				icon = screen.icon,
 				fill = screen.fill,
 				present = present,
+				wide = screen.wide,
 				onClose = Store.closeScreen,
 				if screen.view then screen.view() else body(screen),
 			})

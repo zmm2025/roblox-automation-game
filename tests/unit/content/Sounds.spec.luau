@@ -34,6 +34,12 @@ local CUES = {
 	"Bought",
 	"Discovery",
 	"Variant",
+	"Golden",
+	"RareMoment",
+	"RareSale",
+	"CodexSelect",
+	"CodexClaim",
+	"CodexClaimAll",
 	"Rumble",
 	"Breakthrough",
 	"Ride",
@@ -154,6 +160,10 @@ describe("Sounds", function()
 		end
 		expect(total("Finale") >= total("Breakthrough")).toBe(true)
 		expect(total("Variant") > total("Discovery")).toBe(true)
+		-- Rarer finds are louder.
+		expect(total("Golden") > total("Variant")).toBe(true)
+		expect(total("RareMoment") > total("Golden")).toBe(true)
+		expect(loudest("CodexClaim") <= loudest("CodexClaimAll")).toBe(true)
 	end)
 
 	it("makes each fanfare bigger than the last", function()

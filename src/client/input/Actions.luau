@@ -59,6 +59,8 @@ local play = {
 	action("OpenMenu", on(Key.M), on(Key.ButtonSelect)),
 	-- Only opens it on a gamepad, as the d-pad moves around inside screens.
 	action("OpenSettings", on(Key.P), on(Key.DPadDown)),
+	-- In build mode, C copies and Y upgrades instead.
+	action("OpenCodex", on(Key.C), on(Key.ButtonY)),
 }
 -- Picking a part starts build mode.
 for index, key in SLOT_KEYS do

@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Content = require(ReplicatedStorage.Shared.content.Content)
+local Lookup = require(ReplicatedStorage.Shared.rules.Lookup)
 local CoreGlow = require(script.Parent.Parent.juice.CoreGlow)
 local Cues = require("./Cues")
 local Effects = require(script.Parent.Parent.factory.Effects)
@@ -14,6 +15,7 @@ local ItemFlight = require("./ItemFlight")
 local Net = require(ReplicatedStorage.Net)
 local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
 local Popups = require("./Popups")
+local Reveals = require("./Reveals")
 local SimClient = require(script.Parent.Parent.sim.SimClient)
 local Store = require("../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
@@ -37,6 +39,13 @@ local MOST_COINS = 14
 local POP_COINS = 3
 -- Once a factory is this fast, its coins are left out.
 local FAST_SALES = 12
+-- How big a rare item's sale shows, in studs and at most of the screen's height, and whether it stays up longer.
+local RARE_SALES: { [string]: { studs: number, most: number, long: boolean? } } = {
+	shiny = { studs = 3.6, most = 0.07 },
+	golden = { studs = 5, most = 0.1 },
+	prismatic = { studs = 8, most = 0.16, long = true },
+	voidheart = { studs = 10, most = 0.2, long = true },
+}
 
 -- By about where each seller is.
 local tills = Tills.new(POP_SECONDS, MOST_POPS)
@@ -119,7 +128,15 @@ local function hearSold(plotIndex: number, _itemId: string, variantId: string, v
 	Cues.play("Sale", position)
 	if variantId ~= PLAIN then
 		throwCoins(position, MOST_COINS)
-		Popups.show(position + Vector3.yAxis * 2, worth(value), Theme.variants[variantId].color, 3.6)
+		local variant = Lookup.variants[variantId]
+		local text = Text.fill(Strings.reveals.salePopup, {
+			cash = NumberFormat.cash(value),
+			count = NumberFormat.commas(variant.multiplier),
+		})
+		local size = RARE_SALES[variantId] or RARE_SALES.shiny
+		local big = size.long == true
+		Popups.show(position + Vector3.yAxis * 2, text, Theme.variants[variantId].color, size.studs, size.most, big)
+		Reveals.sold(variantId, position)
 		return
 	end
 	local place = Vector3.new(position.X // 8, position.Y // 8, position.Z // 8)
