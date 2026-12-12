@@ -719,7 +719,7 @@ return {
 		locked = "Beat Layer 4 to unlock Recore",
 		done = "Recore Complete! Your Core Shards boost every sale.",
 		-- When the Core Drill got bigger too, which it does for the first few.
-		doneGrew = "Recore Complete! Your Core Drill grew, and your Core Shards boost every sale.",
+		doneGrew = "Recore Complete! Your Core Drill grew. Core Shards boost every sale.",
 		coreGrew = "Your Core Drill grew stronger!",
 		rebuildBlueprint = "Rebuild Floor",
 		rebuildCost = "Rebuild for {cash}",
@@ -767,14 +767,14 @@ return {
 		skip = "Skip",
 		-- Over the screen when the star lights, and under it.
 		litTitle = "STAR CORE LIT!",
-		litLevel = "Star Beacon level {level}",
+		litLevel = "Star Beacon Level {level}",
 		grewTitle = "STAR BEACON GREW!",
 		-- For everyone else in the server.
 		bannerTitle = "Star Beacon!",
 		litBanner = "{player} lit a Star Beacon!",
 		grewBanner = "{player}'s Star Beacon grew to level {level}!",
 		-- The card after it.
-		rewardTitle = "Star Beacon level {level}",
+		rewardTitle = "Star Beacon Level {level}",
 		rewardSparks = "+{count} Sparks",
 		recoreAgain = "Recore Again",
 		later = "Later",
