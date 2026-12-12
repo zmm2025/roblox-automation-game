@@ -21,6 +21,8 @@ export type Context = {
 	priority: number,
 	-- Stops the keys it uses reaching lower priorities, including Roblox's own controls.
 	sink: boolean,
+	-- Only made in Studio, for developers: never in a live game.
+	studio: boolean?,
 	actions: { Action },
 }
 
@@ -97,6 +99,14 @@ Actions.contexts = {
 				{ { key = Key.ButtonA }, { key = Key.ButtonB } }
 			),
 		},
+	},
+	-- Studio's developer panel (ui/dev/DevPanel). Nothing else in the game uses K, and nor do Roblox's own controls.
+	{
+		name = "Dev",
+		priority = 500,
+		sink = false,
+		studio = true,
+		actions = { action("ToggleDevPanel", on(Key.K)) },
 	},
 } :: { Context }
 

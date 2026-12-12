@@ -5,9 +5,11 @@
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Actions = require("./Actions")
+local DevCommands = require(ReplicatedStorage.Shared.dev.DevCommands)
 local Store = require("../state/Store")
 local Vide = require(ReplicatedStorage.Packages.Vide)
 
@@ -50,6 +52,9 @@ end
 
 local function createContexts(parent: Instance)
 	for _, context in Actions.contexts do
+		if context.studio and not DevCommands.enabled(RunService) then
+			continue
+		end
 		local instance = Instance.new("InputContext")
 		instance.Name = context.name
 		instance.Priority = context.priority
@@ -111,6 +116,9 @@ function Input.start()
 		contexts.Build.Enabled = Store.buildActive() and not screenOpen
 		contexts.Menu.Enabled = screenOpen
 		contexts.Cinematic.Enabled = Store.finale() ~= nil
+		if contexts.Dev then
+			contexts.Dev.Enabled = true
+		end
 	end)
 
 	Input.onPressed("Skip", Store.skipFinale)
