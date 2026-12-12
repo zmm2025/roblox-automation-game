@@ -62,7 +62,7 @@ node tools/studio/cli.mjs exec --studio <server id> --dm Server --code 'game:Get
 
 ## Taking turns
 
-Only one Studio runs on this PC. Before driving it, take the lock, and give it back when finished:
+Only one Studio runs on this PC. Take the lock before driving it, and release it when finished:
 
 ```
 node tools/studio/lock.mjs acquire <name> --wait-min 30 && node scripts/dev-open.mjs
@@ -71,7 +71,7 @@ node tools/studio/lock.mjs release <name>
 node tools/studio/lock.mjs status
 ```
 
-`acquire` waits until Studio is free. Put it and the first Studio command in one shell command with `&&`, so nothing runs without the lock. `touch` every few minutes while working: a hold not touched for 12 minutes can be taken over. Stop the playtest before `release`.
+`acquire` waits until Studio is free. Chain `acquire` with your first Studio command using `&&` so nothing runs without the lock. Run `touch` every few minutes while working: a lock not touched for 12 minutes can be taken over. Stop the playtest before `release`.
 
 ## Keeping Studio quiet
 
@@ -84,7 +84,7 @@ pwsh -NoProfile -File tools/studio/audio.ps1 unmute
 pwsh -NoProfile -File tools/studio/audio.ps1 watch -Minutes 30
 ```
 
-It mutes only Roblox Studio in the Windows volume mixer and prints one line per Studio, such as `12024 RobloxStudioBeta muted=True volume=1.00`. `test-multiplayer` opens new Studio windows that start unmuted, so run `watch` in the background around it: it mutes every Studio window again every 0.4 seconds. Leave Studio muted when finished, and tell the owner it is muted.
+It mutes only Roblox Studio in the Windows volume mixer and prints one line per Studio, such as `12024 RobloxStudioBeta muted=True volume=1.00`. `test-multiplayer` opens new Studio windows that start unmuted, so run `watch` in the background around it: it re-mutes every Studio window every 0.4 seconds. Leave Studio muted when finished, and tell the owner it is muted.
 
 ## Testing shortcuts
 

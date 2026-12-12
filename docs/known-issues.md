@@ -5,7 +5,7 @@ What is still open in v1, as of December 2026. Remove an entry when it is fixed 
 ## Open
 
 - **Server falls behind now and then:** the server logs a few "fell behind" warnings in a session, each skipping 1 to 13 simulation ticks. They were seen at startup and around a Recore and a Shop click. The cause is not known.
-- **Layer 3 balance has no slack:** active play on layer 3 earns exactly the 1.30x over idle that `node scripts/balance.mjs check` asks for. A small tuning change there can fail the check.
+- **Layer 3 balance has no slack:** active play on layer 3 earns exactly the 1.30x over idle that `node scripts/balance.mjs check` requires. A small tuning change there can fail the check.
 - **Notices in Build mode sit mid-screen:** with Build open, lane notices still appear around the middle of the screen.
 - **Small label overlaps:** the quest panel can clip the Item Lift's "Exit blocked" sign at one angle, and floating hit counts can overlap on a Geode.
 - **One unit test may be flaky:** `play/Server > the pickaxe > can't hit what it can't reach` failed once and passed on the next run.
@@ -21,4 +21,4 @@ What is still open in v1, as of December 2026. Remove an entry when it is fixed 
 - **Gamepad and touch input.**
 - **Real multiplayer play:** only scripted two-player event tests have run.
 - **Saving between sessions:** real saving is off until the place is published privately, which needs the owner's approval. The steps are in [pull request 20](https://github.com/zmm2025/roblox-automation-game/pull/20).
-- **The last round of fixes in play:** the fixes in [pull request 34](https://github.com/zmm2025/roblox-automation-game/pull/34) were each reproduced in Studio by their author, but no separate playtest has confirmed them.
+- **The last round of fixes in play:** each fix in [pull request 34](https://github.com/zmm2025/roblox-automation-game/pull/34) was checked in Studio by its author, but no separate playtest has confirmed them.
