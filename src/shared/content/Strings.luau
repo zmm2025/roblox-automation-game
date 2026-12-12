@@ -675,7 +675,7 @@ return {
 		-- Over an Item Lift whose far end can't take anything.
 		blocked = "Exit blocked",
 		-- After a fall onto a layer they haven't opened: they're put back on their deepest open floor, this layer.
-		keptOut = "Locked layer! Back to Layer {layer}",
+		keptOut = "Layer locked. Back to Layer {layer}",
 	},
 
 	pickaxe = {
