@@ -75,6 +75,21 @@ describe("Discoveries", function()
 		end
 	end)
 
+	it("shows a card again when something bigger cut it short", function()
+		local queue = Discoveries.new()
+		Discoveries.push(queue, "sunstone_ore", "voidheart")
+		Discoveries.push(queue, "sunstone_bar", "none")
+		local card = Discoveries.next(queue, false) :: Discoveries.Card
+		expect(card.variant).toBe("voidheart")
+		Discoveries.putBack(queue)
+		expect(Discoveries.next(queue, true)).toBe(nil)
+		local again = Discoveries.next(queue, false) :: Discoveries.Card
+		expect(again.item).toBe("sunstone_ore")
+		expect(again.variant).toBe("voidheart")
+		Discoveries.finish(queue)
+		expect((Discoveries.next(queue, false) :: Discoveries.Card).item).toBe("sunstone_bar")
+	end)
+
 	it("forgets what is waiting when cleared", function()
 		local queue = Discoveries.new()
 		Discoveries.push(queue, "sunstone_ore", "none")

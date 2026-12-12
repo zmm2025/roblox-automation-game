@@ -12,7 +12,7 @@ local IN_SECONDS = 0.5
 local OUT_SECONDS = 0.45
 -- How far from the thing the camera stops, and how much higher than it.
 local NEAR_STUDS = 11
-local ABOVE_STUDS = 4.5
+local ABOVE_STUDS = 6
 -- Narrower, for a closer look.
 local FIELD_OF_VIEW = 50
 -- How quickly the camera follows the thing, out of 1 a frame at 60 frames a second.
@@ -28,6 +28,19 @@ local SKIPS: { [Enum.UserInputType]: boolean } = {
 
 local playing = false
 local skipped = false
+
+-- Fades the player's own character, which is often between the camera and the thing, by `amount` from 0 to 1.
+local function fadeCharacter(amount: number)
+	local character = Players.LocalPlayer.Character
+	if character == nil then
+		return
+	end
+	for _, part in character:GetDescendants() do
+		if part:IsA("BasePart") or part:IsA("Decal") then
+			part.LocalTransparencyModifier = amount
+		end
+	end
+end
 
 local function smooth(t: number): number
 	local x = math.clamp(t, 0, 1)
@@ -73,6 +86,7 @@ function LookAt.play(follow: () -> Vector3?, seconds: number)
 		skip:Disconnect()
 		RunService:UnbindFromRenderStep("DeepbeltLookAt")
 		camera.FieldOfView = fieldBefore
+		fadeCharacter(0)
 		camera.CameraType = if typeBefore == Enum.CameraType.Scriptable then Enum.CameraType.Custom else typeBefore
 		playing = false
 	end
@@ -110,6 +124,7 @@ function LookAt.play(follow: () -> Vector3?, seconds: number)
 		end
 		camera.CFrame = from:Lerp(close, amount)
 		camera.FieldOfView = fieldBefore + (FIELD_OF_VIEW - fieldBefore) * amount
+		fadeCharacter(math.min(amount * 1.5, 1))
 	end)
 
 	-- If the character goes, so does this.

@@ -54,8 +54,14 @@ local function step()
 	-- Something bigger has come along: it makes way.
 	local isBlocked = blocked()
 	if queue.showing and (now >= showingUntil or isBlocked) then
-		-- The next one waits a moment, so that the two don't run together.
-		CodexState.dismiss()
+		if now < showingUntil and Store.screen() ~= "codex" then
+			-- Cut short, so it comes back once the bigger thing is over.
+			Discoveries.putBack(queue)
+			Store.setDiscovery(nil)
+		else
+			-- The next one waits a moment, so that the two don't run together.
+			CodexState.dismiss()
+		end
 		return
 	end
 	local card = Discoveries.next(queue, isBlocked)

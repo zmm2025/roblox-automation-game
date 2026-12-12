@@ -187,7 +187,8 @@ return function(): any
 		New("Frame")({
 			Name = "Stamp",
 			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromOffset(ICON - 2, 16),
+			-- Over the corner of the picture, clear of the words.
+			Position = UDim2.fromOffset(36, 12),
 			Size = UDim2.fromOffset(74, 30),
 			Rotation = -14,
 			BackgroundColor3 = Theme.colors.white,

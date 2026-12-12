@@ -5,6 +5,7 @@
 --   Discoveries.push(queue, "sunstone_bar", "none")
 --   local card = Discoveries.next(queue, isBlocked)   -- the card to show now, if any
 --   Discoveries.finish(queue)                         -- once it has gone
+--   Discoveries.putBack(queue)                        -- or, when something bigger cut it short
 
 export type Card = {
 	item: string,
@@ -93,6 +94,17 @@ end
 -- The card showing has gone.
 function Discoveries.finish(queue: Queue)
 	queue.showing = nil
+end
+
+-- The card showing was cut short by something bigger: it goes back to the front, to be shown again after.
+function Discoveries.putBack(queue: Queue)
+	local card = queue.showing
+	if card == nil then
+		return
+	end
+	queue.showing = nil
+	queue.extra += card.more
+	table.insert(queue.waiting, 1, { item = card.item, variant = card.variant, more = 0 })
 end
 
 -- Forgets everything waiting, such as when the player opens the Codex to see it all.

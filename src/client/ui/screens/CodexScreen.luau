@@ -284,24 +284,29 @@ return function(): any
 				Size = UDim2.new(1, -layout.title * 1.3 - 8, 0, layout.title * 1.3),
 				TextXAlignment = Enum.TextXAlignment.Left,
 			}),
-			ProgressBar({
-				Name = "Luck",
-				progress = function()
-					return if luckOpen() then luck().into / luck().step else 0
-				end,
-				fill = Theme.fills.green,
-				text = function()
-					if not luckOpen() then
-						return ""
-					end
-					local now = luck()
-					local template = if now.left == 1 then Strings.codex.luckNextOne else Strings.codex.luckNext
-					return Text.fill(template, { count = now.left, percent = stepPercent })
-				end,
-				textSize = layout.small,
+			New("Frame")({
+				Name = "LuckBar",
+				BackgroundTransparency = 1,
 				AnchorPoint = Vector2.new(0, 1),
 				Position = UDim2.fromScale(0, 1),
 				Size = UDim2.new(1, 0, 0, layout.bar + 6),
+				ProgressBar({
+					Name = "Luck",
+					progress = function()
+						return if luckOpen() then luck().into / luck().step else 0
+					end,
+					fill = Theme.fills.green,
+					text = function()
+						if not luckOpen() then
+							return ""
+						end
+						local now = luck()
+						local template = if now.left == 1 then Strings.codex.luckNextOne else Strings.codex.luckNext
+						return Text.fill(template, { count = now.left, percent = stepPercent })
+					end,
+					textSize = layout.small,
+					Size = UDim2.fromScale(1, 1),
+				}),
 				Icon({
 					name = "lock",
 					size = layout.bar + 2,
@@ -997,6 +1002,20 @@ return function(): any
 	end
 
 	local spin = Vide.source(0)
+	-- The big picture for each item: its model once found, or its dark shape.
+	local pictures = setmetatable({}, {
+		__index = function(made: { [string]: () -> any }, key: string)
+			local item, state = string.match(key, "^(.*)|(%a+)$")
+			local function picture(): any
+				if state == "known" then
+					return ItemModel({ item = item :: string, size = layout.big, turn = spin })
+				end
+				return Icon({ name = item :: string, size = layout.big, imageColor = SILHOUETTE })
+			end
+			made[key] = picture
+			return picture
+		end,
+	}) :: any
 	Vide.effect(function()
 		local connection = RunService.PreRender:Connect(function(dt)
 			spin(Vide.untrack(spin) + dt)
@@ -1040,13 +1059,10 @@ return function(): any
 			BackgroundTransparency = 1,
 			Size = UDim2.fromOffset(layout.big, layout.big),
 			New("UIScale")({ Motion.popWhen(selected, 1.12) }),
-			function()
-				local item = selected()
-				if paneKnown() then
-					return ItemModel({ item = item, size = layout.big, turn = spin })
-				end
-				return Icon({ name = item, size = layout.big, imageColor = SILHOUETTE })
-			end,
+			-- A turning model makes effects of its own, so each picture gets its own scope.
+			Vide.switch(function()
+				return selected() .. (if paneKnown() then "|known" else "|hidden")
+			end)(pictures),
 		}),
 		Label({
 			Name = "ItemName",
