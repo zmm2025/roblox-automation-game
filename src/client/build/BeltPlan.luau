@@ -333,6 +333,24 @@ function BeltPlan.drag(preview: Preview.Preview, drag: Drag): Plan
 	return best :: Plan
 end
 
+-- The part of a line that can be built: the steps that are no good are left out, and the rest stand. Its reason is "Ok"
+-- if that changes anything, or else the line's own reason. A drag that builds anything has worked.
+function BeltPlan.trim(plan: Plan): Plan
+	local trimmed: Plan = { steps = {}, reason = plan.reason, changes = 0 }
+	for _, step in plan.steps do
+		if step.reason == Reason.Ok then
+			table.insert(trimmed.steps, step)
+			if step.action ~= "keep" then
+				trimmed.changes += 1
+			end
+		end
+	end
+	if trimmed.changes > 0 then
+		trimmed.reason = Reason.Ok
+	end
+	return trimmed
+end
+
 -- The commands that lay a line.
 function BeltPlan.commands(plan: Plan, floor: number, tier: number): { Types.Command }
 	local commands: { Types.Command } = {}

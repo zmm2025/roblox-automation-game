@@ -245,8 +245,13 @@ function Intent.belts(preview: Preview.Preview, hand: Hand, drag: Drag?): Intent
 		bridges = Quote.isUnlocked(hand.unlocks, "bridge", 1),
 		tier = tier,
 	})
-	intent.commands = BeltPlan.commands(plan, floor, tier)
-	intent.reason = plan.reason
+	-- A drag builds what it can: only a line where nothing can be built is refused.
+	local built = if drag and plan.reason ~= Reason.Ok then BeltPlan.trim(plan) else plan
+	if built.changes == 0 then
+		built = plan
+	end
+	intent.commands = BeltPlan.commands(built, floor, tier)
+	intent.reason = built.reason
 	intent.rot = rot
 	settle(intent, hand)
 	if not Quote.isUnlocked(hand.unlocks, "belt", 1) then

@@ -7,7 +7,10 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Aim = require(script.Parent.Parent.build.Aim)
 local Content = require(ReplicatedStorage.Shared.content.Content)
 local Cues = require("../play/Cues")
+local FloorProps = require(script.Parent.Parent.factory.FloorProps)
 local Flow = require(script.Parent.Flow)
+local Kinds = require(script.Parent.Parent.factory.Kinds)
+local Leads = require(script.Parent.Leads)
 local Orders = require(script.Parent.Parent.build.Orders)
 local Pointer = require(script.Parent.Pointer)
 local Preview = require(script.Parent.Parent.build.Preview)
@@ -18,6 +21,8 @@ local Steps = require(script.Parent.Steps)
 local Store = require("../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Text = require(ReplicatedStorage.Shared.util.Text)
+local Trace = require(script.Parent.Trace)
+local Travel = require(script.Parent.Parent.play.Travel)
 local Upgrades = require(ReplicatedStorage.Shared.rules.Upgrades)
 local Wording = require("../ui/Wording")
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
@@ -41,9 +46,18 @@ local ACTIONS: { [string]: string } = {
 	place_drill = "Place",
 	draw_belt = "Place",
 	leave_build = "ToggleBuild",
+	leave_build_geode = "ToggleBuild",
+	shop_from_build = "ToggleBuild",
 	open_build = "ToggleBuild",
 	upgrade_part = "Upgrade",
 }
+
+-- How long a press on the quest card keeps pointing at what's holding the quest up.
+local TRACK_SECONDS = 8
+-- The tag a gem quest asks for.
+local GEM_TAG = "gem"
+-- The server event that is up on the Top Rim.
+local RIM_EVENT = "giantGeode"
 
 -- What the player has done lately, to tell when they've stopped.
 local lastActs = ""
@@ -53,6 +67,9 @@ local lastId: string? = nil
 local spotFor: string? = nil
 local spotAt = 0
 local spot: Pointer.Spot? = nil
+
+-- Until when a press on the quest card is pointing at what's holding it up.
+local trackUntil = 0
 
 -- How things stand ----------------------------------------------------------------------------------------------------
 
@@ -122,6 +139,99 @@ local function standing(preview: Preview.Preview, survey: Flow.Survey): Steps.St
 		raw = survey.raw,
 		offer = offer(),
 		upgrade = upgrade,
+		rimEvent = Guide.isRimEvent(),
+		onRim = Travel.onRim(),
+	}
+end
+
+-- Whether the Giant Geode is up on the Top Rim, where everyone is meant to go.
+function Guide.isRimEvent(): boolean
+	local event = Store.event()
+	return event ~= nil and event.kind == RIM_EVENT
+end
+
+-- Gems ----------------------------------------------------------------------------------------------------------------
+
+local function isGemQuest(): boolean
+	local order = Store.order()
+	return order ~= nil and not order.ready and order.titleKey == "sellTag" and order.itemId == GEM_TAG
+end
+
+local function isGeodeNode(floor: number, x: number, z: number): boolean
+	local def = Content.floors[floor]
+	for _, node in (if def then def.nodes else {}) :: { any } do
+		if node.item == "geode" and node.x == x and node.z == z then
+			return true
+		end
+	end
+	return false
+end
+
+-- The nearest layer, from `floor`, with Geode rocks, that is open.
+local function geodeLayer(floor: number): number?
+	local best: number? = nil
+	for layer = 1, Store.deepestFloor() do
+		local def = Content.floors[layer]
+		local has = false
+		for _, node in (if def then def.nodes else {}) :: { any } do
+			has = has or node.item == "geode"
+		end
+		if has and (best == nil or math.abs(layer - floor) < math.abs(best - floor)) then
+			best = layer
+		end
+	end
+	return best
+end
+
+-- How a floor's Geode rocks are joined up, and the Crackers on it.
+type GeodeSurvey = {
+	crackers: { Preview.Building },
+	drills: { Preview.Building },
+	line: Leads.GeodeLine,
+	-- Where the first line that gets nowhere stops.
+	broken: Trace.Break?,
+}
+
+local function geodeSurvey(preview: Preview.Preview, floor: number): GeodeSurvey
+	local survey: GeodeSurvey = { crackers = {}, drills = {}, line = "none", broken = nil }
+	preview:each(function(building)
+		if building.floor ~= floor then
+			return
+		elseif building.typeId == "cracker" then
+			table.insert(survey.crackers, building)
+		elseif Kinds.of[building.typeId] == "drill" and isGeodeNode(floor, building.x, building.z) then
+			table.insert(survey.drills, building)
+		end
+	end)
+	for _, drill in survey.drills do
+		local line = Trace.follow(preview, drill)
+		local isCracked = false
+		for _, cracker in survey.crackers do
+			isCracked = isCracked or line.reached[cracker] == true
+		end
+		if isCracked and line.sold then
+			survey.line = "whole"
+		elseif survey.line == "none" then
+			survey.line = "broken"
+			survey.broken = line.broken
+		end
+	end
+	return survey
+end
+
+local function gemState(floor: number, survey: GeodeSurvey): Leads.GemState
+	local order = Store.order()
+	local backpack = Store.backpack()
+	return {
+		isBuilding = Store.buildActive(),
+		hasGeodes = geodeLayer(floor) == floor,
+		geodeLayer = geodeLayer(floor),
+		crackers = #survey.crackers,
+		geodeDrills = #survey.drills,
+		line = survey.line,
+		gems = Store.bagGems(),
+		left = if order then math.max(order.goal - order.progress, 0) else 0,
+		bagFull = backpack.count >= backpack.capacity,
 	}
 end
 
@@ -139,39 +249,95 @@ end
 
 -- Where to point ------------------------------------------------------------------------------------------------------
 
+local function rootPosition(): Vector3?
+	local character = Players.LocalPlayer.Character
+	local root = character and character.PrimaryPart
+	return if root then root.Position else nil
+end
+
+-- The node nearest the player out of some, or the first with nobody about.
+local function nearestOf(plotIndex: number, floor: number, nodes: { Flow.Cell }): Flow.Cell?
+	local at = nodes[1]
+	local from = rootPosition()
+	if from == nil then
+		return at
+	end
+	local nearest = math.huge
+	for _, node in nodes do
+		local middle = WorldConfig.cellToWorld(plotIndex, floor, node.x, node.z).Position
+		local distance = (middle - from).Magnitude
+		if distance < nearest then
+			at, nearest = node, distance
+		end
+	end
+	return at
+end
+
 -- The node to mine: the first one to begin with, as it's by the Core, and then whichever is nearest.
 local function oreSpot(plotIndex: number, preview: Preview.Preview): Pointer.Spot?
 	local at: Flow.Cell = Content.floors[FLOOR].nodes[1]
 	local size = Content.nodeSize
-	local character = Players.LocalPlayer.Character
-	local root = character and character.PrimaryPart
-	if root and (Store.quest() > 1 or Store.backpack().count > 0) then
-		local nearest = math.huge
-		for _, node in Flow.freeNodes(preview, FLOOR) do
-			local middle = WorldConfig.cellToWorld(plotIndex, FLOOR, node.x, node.z).Position
-			local distance = (middle - root.Position).Magnitude
-			if distance < nearest then
-				at, nearest = node, distance
-			end
-		end
+	if Store.quest() > 1 or Store.backpack().count > 0 then
+		at = nearestOf(plotIndex, FLOOR, Flow.freeNodes(preview, FLOOR)) or at
 	end
 	return Pointer.cells(plotIndex, FLOOR, at.x, at.z, size, size)
+end
+
+-- The nearest Geode rock: any to mine by hand, or a free one for a Drill.
+local function geodeSpot(plotIndex: number, floor: number, preview: Preview.Preview, free: boolean): Pointer.Spot?
+	local nodes: { Flow.Cell } = {}
+	local def = Content.floors[floor]
+	for _, node in (if def then def.nodes else {}) :: { any } do
+		if node.item == "geode" and (not free or preview:at(floor, node.x, node.z) == nil) then
+			table.insert(nodes, { x = node.x, z = node.z })
+		end
+	end
+	local at = nearestOf(plotIndex, floor, nodes)
+	if at == nil then
+		return nil
+	end
+	local size = Content.nodeSize
+	return Pointer.cells(plotIndex, floor, at.x, at.z, size, size)
+end
+
+-- A cell on a floor that a line stops at.
+local function brokenSpot(plotIndex: number, broken: Trace.Break): Pointer.Spot
+	local found = Pointer.cells(plotIndex, broken.floor, broken.x, broken.z, 1, 1)
+	found.height = 2
+	return found
 end
 
 local function spotOf(
 	target: Steps.Target,
 	plotIndex: number,
+	floor: number,
 	preview: Preview.Preview,
-	survey: Flow.Survey,
+	survey: Flow.Survey?,
 	part: string?
 ): Pointer.Spot?
 	if target == "ore" then
 		return oreSpot(plotIndex, preview)
 	elseif target == "core" then
 		local core = Content.core
-		local found = Pointer.cells(plotIndex, FLOOR, core.x, core.z, core.width, core.depth)
+		local found = Pointer.cells(plotIndex, floor, core.x, core.z, core.width, core.depth)
 		found.height = 9
 		return found
+	elseif target == "geode" or target == "geodeSpot" then
+		return geodeSpot(plotIndex, floor, preview, target == "geodeSpot")
+	elseif target == "cracker" then
+		local geodes = geodeSurvey(preview, floor)
+		if geodes.broken then
+			return brokenSpot(plotIndex, geodes.broken)
+		end
+		local cracker = geodes.crackers[1]
+		if cracker == nil then
+			return nil
+		end
+		local found = Pointer.cells(plotIndex, floor, cracker.x, cracker.z, 2, 2)
+		found.height = 7
+		return found
+	elseif survey == nil then
+		return nil
 	elseif target == "drillSpot" then
 		local node = Flow.freeNodes(preview, FLOOR)[1]
 		return if node then Pointer.cells(plotIndex, FLOOR, node.x, node.z, 2, 2) else nil
@@ -213,7 +379,7 @@ local function anchorOf(part: string): string
 	return "build"
 end
 
-local function lineFor(id: string, action: string?, part: string?): Store.Guide?
+local function lineFor(id: string, action: string?, part: string?, values: { [string]: string | number }?): Store.Guide?
 	local line = Strings.tutorial[id]
 	if line == nil then
 		return nil
@@ -223,6 +389,9 @@ local function lineFor(id: string, action: string?, part: string?): Store.Guide?
 		or line.prompt
 	if part then
 		text = Text.fill(text, { part = Wording.building(part) })
+	end
+	if values then
+		text = Text.fill(text, values)
 	end
 	return { text = text, action = action }
 end
@@ -259,27 +428,42 @@ local function showSpotlight()
 	Store.setGuide(nil, anchor)
 end
 
-local function show(step: Steps.Step, plotIndex: number, preview: Preview.Preview, survey: Flow.Survey)
+local function show(
+	step: Steps.Step,
+	plotIndex: number,
+	floor: number,
+	preview: Preview.Preview,
+	survey: Flow.Survey?,
+	values: { [string]: string | number }?
+)
 	local id = step.id
 	if id == "open_shop" and step.anchor ~= "menu" then
 		id = "buy_upgrade"
 	end
 	if step.pick then
-		local line = if Store.buildActive() then "pick_part_building" else "pick_part"
-		-- Pressing the key gets it in hand at once. Anyone else has to find the button.
-		Store.setGuide(lineFor(line, slotAction(step.pick), step.pick), anchorOf(step.pick))
+		local isBuilding = Store.buildActive()
+		local line = if isBuilding then "pick_part_building" else "pick_part"
+		-- Pressing the key gets it in hand at once. Anyone else has to find the button. With a keyboard the words say
+		-- which key, so nothing points at the Build button, which would be another key.
+		local anchor: string? = anchorOf(step.pick)
+		if not isBuilding and Store.inputMode() == "mouse" then
+			anchor = nil
+		end
+		Store.setGuide(lineFor(line, slotAction(step.pick), step.pick), anchor)
 	else
 		local anchor = step.anchor
 		if anchor == "done" and Store.inputMode() == "touch" then
 			anchor = "build"
 		end
-		Store.setGuide(lineFor(id, ACTIONS[id], step.part), anchor)
+		Store.setGuide(lineFor(id, ACTIONS[id], step.part, values), anchor)
 	end
 	if step.target and step.pick == nil and Store.screen() == nil then
-		local key = `{step.target} {step.part} {Orders.version} {#survey.drills} {#survey.forges}`
+		local drills = if survey then #survey.drills else 0
+		local forges = if survey then #survey.forges else 0
+		local key = `{step.target} {step.part} {floor} {Orders.version} {drills} {forges}`
 		if key ~= spotFor or os.clock() - spotAt > LOOK_SECONDS then
 			spotFor, spotAt = key, os.clock()
-			spot = spotOf(step.target, plotIndex, preview, survey, step.part)
+			spot = spotOf(step.target, plotIndex, floor, preview, survey, step.part)
 		end
 		Pointer.show(spot)
 	else
@@ -293,19 +477,91 @@ local function show(step: Steps.Step, plotIndex: number, preview: Preview.Previe
 	end
 end
 
+local function isScreenInTheWay(): boolean
+	local screen = Store.screen()
+	return screen ~= nil and screen ~= "shop" and screen ~= "build"
+end
+
+-- Leads a gem quest: to a Geode rock, and then to a line through a Geode Cracker. Returns whether it showed anything.
+local function showGems(plotIndex: number, preview: Preview.Preview, isTracking: boolean): boolean
+	local _, floor = Aim.standing()
+	if floor == nil then
+		return false
+	end
+	local survey = geodeSurvey(preview, floor)
+	local state = gemState(floor, survey)
+	local step = Leads.gem(state)
+	if step == nil and isTracking and #survey.crackers > 0 then
+		-- Gems are on their way: show where they come from.
+		step = { id = "gems_coming", target = "cracker", pick = nil, part = nil, anchor = nil, patient = false }
+	end
+	if step == nil then
+		return false
+	elseif isScreenInTheWay() then
+		nothing()
+		return true
+	end
+	local values: { [string]: string | number } = { layer = state.geodeLayer or 2 }
+	show(step, plotIndex, floor, preview, nil, values)
+	return true
+end
+
+-- What a press on the quest card points at when the guide has nothing else: the first place on this floor where a line
+-- stops. Returns whether there was one.
+local function showBottleneck(plotIndex: number, preview: Preview.Preview): boolean
+	local _, floor = Aim.standing()
+	if floor == nil then
+		return false
+	end
+	local found: Trace.Break? = nil
+	preview:each(function(building)
+		local kind = Kinds.of[building.typeId]
+		if found or building.floor ~= floor or (kind ~= "drill" and kind ~= "machine") then
+			return
+		end
+		local line = Trace.follow(preview, building)
+		if not line.sold and line.broken then
+			found = line.broken
+		end
+	end)
+	if found == nil then
+		return false
+	end
+	local broken = found :: Trace.Break
+	Store.setGuide(lineFor("track_broken", nil, nil), nil)
+	Pointer.show(brokenSpot(plotIndex, broken))
+	if lastId ~= "track_broken" then
+		lastId = "track_broken"
+		Cues.play("Step")
+	end
+	return true
+end
+
 local function refresh()
 	local now = os.clock()
 	local plotIndex = workspace:GetAttribute("UiDemo") == nil and Players.LocalPlayer:GetAttribute("PlotIndex")
+	local isGems = isGemQuest()
+	FloorProps.setTreasure(isGems)
 	if Store.cinematic() or Store.quest() == 0 or type(plotIndex) ~= "number" then
 		nothing()
 		return
 	end
-	local screen = Store.screen()
+	local isTracking = now < trackUntil
+	local preview = Orders.preview()
+	-- A gem quest, on any layer. Something new to point out comes first, for its few seconds.
+	local litAnchor, litPart = Spotlight.current()
+	local spotlit = litAnchor ~= nil or litPart ~= nil
+	if preview and isGems and (isTracking or not spotlit) and showGems(plotIndex, preview, isTracking) then
+		return
+	end
 	if Store.deepestFloor() ~= Steps.LAYER then
+		if isTracking and preview and showBottleneck(plotIndex, preview) then
+			return
+		end
+		lastId = nil
 		showSpotlight()
 		return
 	end
-	local preview = Orders.preview()
 	if preview == nil then
 		nothing()
 		return
@@ -314,15 +570,25 @@ local function refresh()
 	local state = standing(preview, survey)
 	watch(state, now)
 	local step = Steps.next(state)
-	local isLate = step ~= nil and step.patient and now - actedAt < PATIENCE_SECONDS
+	local isLate = step ~= nil and step.patient and now - actedAt < PATIENCE_SECONDS and not isTracking
 	if step == nil or isLate then
+		if isTracking and showBottleneck(plotIndex, preview) then
+			return
+		end
 		lastId = nil
 		showSpotlight()
-	elseif screen ~= nil and screen ~= "shop" and screen ~= "build" then
+	elseif isScreenInTheWay() then
 		nothing()
 	else
-		show(step, plotIndex, preview, survey)
+		show(step, plotIndex, FLOOR, preview, survey)
 	end
+end
+
+-- Points at whatever is holding up the quest for a few seconds: what a press on the quest card does.
+function Guide.track()
+	trackUntil = os.clock() + TRACK_SECONDS
+	Spotlight.stop()
+	refresh()
 end
 
 function Guide.start()

@@ -16,6 +16,7 @@ local Ghosts = require(script.Parent.Ghosts)
 local Grid = require(ReplicatedStorage.Shared.sim.Grid)
 local Input = require("../input/Input")
 local Intent = require(script.Parent.Intent)
+local Joined = require(script.Parent.Joined)
 local Kinds = require(script.Parent.Parent.factory.Kinds)
 local Links = require(script.Parent.Links)
 local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
@@ -78,6 +79,10 @@ local intent: Intent.Intent? = nil
 local intentKey = ""
 -- What has just been placed, and where. Its ghost keeps out of the way until the player points somewhere else.
 local placedSpot: string? = nil
+-- The cell a drag that built something ended on, and the cell pointed at last. Nothing is drawn there until the player
+-- points somewhere else, so the end of a line that worked doesn't say it can't go there.
+local restingAt: string? = nil
+local lastCell = ""
 -- The building that's pointed at.
 local pointed: number? = nil
 -- Upgrade is being held, and this is the last building it upgraded.
@@ -153,6 +158,7 @@ local function nothing()
 	intent = nil
 	intentKey = ""
 	placedSpot = nil
+	restingAt = nil
 	pointed = nil
 end
 
@@ -178,6 +184,10 @@ local function lineUp(now: boolean?)
 		return
 	end
 	pointed = FactoryView.buildingFromRay(plotIndex, floor, Aim.ray(pointer()))
+	lastCell = `{floor} {x // 1} {z // 1}`
+	if restingAt and restingAt ~= lastCell then
+		restingAt = nil
+	end
 	if drag then
 		-- A belt sets off the way that the player did.
 		local dx, dz = math.abs(x // 1 - drag.x), math.abs(z // 1 - drag.z)
@@ -282,9 +292,14 @@ local function commit(ready: Intent.Intent?): boolean
 		return false
 	end
 	if #ready.commands > 0 then
+		local before = Orders.preview()
 		Orders.send(ready.commands)
 		celebrate(ready)
 		intentKey = ""
+		local _, floor = Aim.standing()
+		if floor then
+			Joined.check(before, Orders.preview(), floor)
+		end
 	end
 	return true
 end
@@ -442,7 +457,9 @@ local function endDrag()
 	lineUp(true)
 	local ready = intent
 	letGo()
-	commit(ready)
+	if commit(ready) and ready and #ready.commands > 0 then
+		restingAt = lastCell
+	end
 end
 
 -- What the player does ------------------------------------------------------------------------------------------------
@@ -582,6 +599,21 @@ local function move()
 	end
 end
 
+-- F outside build mode: into it with the upgrade tool, upgrading what's pointed at.
+local function upgradeHere()
+	if Store.buildActive() or Store.screen() ~= nil then
+		return
+	end
+	local plotIndex, floor = Aim.standing()
+	local id = if plotIndex and floor then FactoryView.buildingFromRay(plotIndex, floor, Aim.ray(Aim.mouse())) else nil
+	if enter() then
+		Store.setBuildTool("upgrade")
+		if id then
+			useOn(id, Intent.upgrade)
+		end
+	end
+end
+
 -- Touch ---------------------------------------------------------------------------------------------------------------
 
 local function touchBegan(input: InputObject, isTaken: boolean)
@@ -690,9 +722,28 @@ end
 -- Tapping the right mouse button cancels; holding it turns the camera.
 local rightAt, rightFrom = 0, Vector2.zero
 
+-- A click or tap on a Sorter outside build mode starts it with the Sorter picked, so its filter can be set.
+local function openSorter(point: Vector2)
+	local plotIndex, floor = Aim.standing()
+	if plotIndex == nil or floor == nil or Aim.isOverUi(point) then
+		return
+	end
+	local id = FactoryView.buildingFromRay(plotIndex, floor, Aim.ray(point))
+	local preview = if id then Orders.preview() else nil
+	local building = if preview and id then preview:building(id) else nil
+	if building and Kinds.of[building.typeId] == "sorter" and enter() then
+		pick(building.id)
+	end
+end
+
 local function listen()
 	UserInputService.InputBegan:Connect(function(input, isTaken)
-		if input.UserInputType == Enum.UserInputType.Touch then
+		local outside = not isTaken and not Store.buildActive() and Store.screen() == nil
+		if outside and input.UserInputType == Enum.UserInputType.MouseButton1 then
+			openSorter(Aim.mouse())
+		elseif outside and input.UserInputType == Enum.UserInputType.Touch then
+			openSorter(Aim.touch(input))
+		elseif input.UserInputType == Enum.UserInputType.Touch then
 			touchBegan(input, isTaken)
 		elseif input.UserInputType == Enum.UserInputType.MouseButton2 then
 			rightAt, rightFrom = os.clock(), Aim.mouse()
@@ -737,6 +788,7 @@ local function listen()
 		end
 	end)
 	Input.onPressed("Undo", Orders.undo)
+	Input.onPressed("UpgradeHere", upgradeHere)
 
 	Orders.refused:Connect(function(reason)
 		-- The ghost comes back, so that there's something to shake.
@@ -806,7 +858,7 @@ local function isSameTip(a: Store.BuildTip?, b: Store.BuildTip?): boolean
 end
 
 local function draw()
-	local wanted = if placedSpot and drag == nil then nil else intent
+	local wanted = if (placedSpot or restingAt) and drag == nil then nil else intent
 	if wanted == drawn then
 		return
 	end

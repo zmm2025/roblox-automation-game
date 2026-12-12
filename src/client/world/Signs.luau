@@ -1,0 +1,155 @@
+--!strict
+-- Signs over the things that take the player or their items to another floor: each lift pad says where it rides to
+-- ("Down to Layer 2"), and each Item Lift on the player's floor says where it sends items, or that its far end can't
+-- take any more.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Colors = require(script.Parent.Parent.factory.Colors)
+local Kinds = require(script.Parent.Parent.factory.Kinds)
+local Layout = require(script.Parent.Parent.factory.Layout)
+local Orders = require(script.Parent.Parent.build.Orders)
+local Ports = require(script.Parent.Parent.build.Ports)
+local SimClient = require(script.Parent.Parent.sim.SimClient)
+local Store = require("../state/Store")
+local Strings = require(ReplicatedStorage.Shared.content.Strings)
+local Text = require(ReplicatedStorage.Shared.util.Text)
+local Theme = require("../ui/Theme")
+local Trace = require(script.Parent.Parent.guide.Trace)
+local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
+
+local Signs = {}
+
+local LOOK_SECONDS = 1
+local REACH_STUDS = 110
+-- Closer than this, a sign would fill the screen, and whoever is that close has found what it marks.
+local NEAR_STUDS = 14
+local PAD_HEIGHT = 7
+local LIFT_HEIGHT = 9
+local PAD_COLOR = Color3.fromHex("#3de0ff")
+local BLOCKED_COLOR = Color3.fromHex("#ff4d5e")
+
+type Sign = { anchor: Attachment, gui: BillboardGui, words: TextLabel, back: Frame }
+
+local folder: Folder
+local signs: { Sign } = {}
+local lookedAt = -math.huge
+
+local function newSign(): Sign
+	local anchor = Instance.new("Attachment")
+	anchor.Name = "Sign"
+	anchor.Parent = workspace.Terrain
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "Sign"
+	gui.LightInfluence = 0
+	gui.MaxDistance = REACH_STUDS
+	gui.ResetOnSpawn = false
+	gui.Adornee = anchor
+	gui.Size = UDim2.fromScale(9, 1.6)
+	local back = Instance.new("Frame")
+	back.Name = "Back"
+	back.Size = UDim2.fromScale(1, 1)
+	back.BackgroundColor3 = Color3.fromHex("#2a1440")
+	back.BackgroundTransparency = 0.1
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(1, 0)
+	corner.Parent = back
+	local stroke = Instance.new("UIStroke")
+	stroke.Name = "Ring"
+	stroke.Thickness = 3
+	stroke.Parent = back
+	back.Parent = gui
+	local words = Instance.new("TextLabel")
+	words.Name = "Words"
+	words.BackgroundTransparency = 1
+	words.FontFace = Theme.fonts.display
+	words.TextColor3 = Color3.new(1, 1, 1)
+	words.TextScaled = true
+	words.Position = UDim2.fromScale(0.06, 0.12)
+	words.Size = UDim2.fromScale(0.88, 0.76)
+	words.Parent = back
+	gui.Parent = folder
+	return { anchor = anchor, gui = gui, words = words, back = back }
+end
+
+local function show(index: number, at: Vector3, text: string, color: Color3)
+	local sign = signs[index] or newSign()
+	signs[index] = sign
+	sign.anchor.WorldPosition = at
+	if sign.words.Text ~= text then
+		sign.words.Text = text
+	end
+	(sign.back:FindFirstChild("Ring") :: UIStroke).Color = color
+	local camera = workspace.CurrentCamera
+	sign.gui.Enabled = camera == nil or (camera.CFrame.Position - at).Magnitude > NEAR_STUDS
+end
+
+local function look()
+	local shown = 0
+	local plotIndex = SimClient.localPlot()
+	local deepest = Store.deepestFloor()
+	if plotIndex and deepest >= 2 then
+		local x, z = WorldConfig.rectCentre(WorldConfig.LIFT_PAD)
+		for floor = 1, deepest do
+			local text = if floor < deepest
+				then Text.fill(Strings.travel.downTo, { layer = floor + 1 })
+				else Text.fill(Strings.travel.upTo, { layer = 1 })
+			shown += 1
+			show(
+				shown,
+				WorldConfig.cellToWorld(plotIndex, floor, x, z).Position + Vector3.yAxis * PAD_HEIGHT,
+				text,
+				PAD_COLOR
+			)
+		end
+	end
+
+	local preview = plotIndex and Orders.preview()
+	local here = Store.currentFloor()
+	if plotIndex and preview then
+		preview:each(function(building)
+			if Ports.kindOf(preview.layout, building) ~= "lift" then
+				return
+			end
+			local far = Layout.liftFloor(building :: any)
+			if building.floor ~= here and far ~= here then
+				return
+			end
+			local isBlocked = not Trace.follow(preview, building).taken
+			local text, color
+			if isBlocked then
+				text, color = Strings.travel.blocked, BLOCKED_COLOR
+			elseif building.floor == here then
+				local template = if far < here then Strings.travel.upTo else Strings.travel.downTo
+				text, color = Text.fill(template, { layer = far }), Colors.of("#ffd23d")
+			else
+				return
+			end
+			local width, depth = Kinds.size(building.typeId, building.rot)
+			local middle =
+				WorldConfig.cellToWorld(plotIndex, here, building.x + (width - 1) / 2, building.z + (depth - 1) / 2)
+			shown += 1
+			show(shown, middle.Position + Vector3.yAxis * LIFT_HEIGHT, text, color)
+		end)
+	end
+
+	for i = shown + 1, #signs do
+		signs[i].gui.Enabled = false
+	end
+end
+
+function Signs.start()
+	folder = Instance.new("Folder")
+	folder.Name = "Signs"
+	folder.Parent = workspace
+	RunService.Heartbeat:Connect(function()
+		local now = os.clock()
+		if now - lookedAt >= LOOK_SECONDS then
+			lookedAt = now
+			look()
+		end
+	end)
+end
+
+return Signs

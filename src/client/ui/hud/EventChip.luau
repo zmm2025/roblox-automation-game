@@ -1,10 +1,12 @@
 --!strict
 --# selene: allow(mixed_table)
 -- Top centre: the server event that's running, or how long until the next one. Where there isn't room it shows only its
--- time, and then only its icon (see TopRow).
+-- time, and then only its icon (see TopRow). While an event on the Top Rim is on and the player isn't up there, it has a
+-- Go button that rides there.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Anchors = require("../Anchors")
 local Chip = require("../components/Chip")
 local Icon = require("../components/Icon")
 local Label = require("../components/Label")
@@ -12,10 +14,12 @@ local Motion = require("../Motion")
 local New = require("../New")
 local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
 local Props = require("../Props")
+local Shape = require("../components/Shape")
 local Store = require("../../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Text = require(ReplicatedStorage.Shared.util.Text)
 local Theme = require("../Theme")
+local Travel = require(script.Parent.Parent.Parent.play.Travel)
 
 export type Props = {
 	height: number,
@@ -33,9 +37,21 @@ local ICONS: { [string]: string } = {
 	giantGeode = "geode",
 }
 
+-- The events that happen on the Top Rim.
+local ON_RIM: { [string]: boolean } = { giantGeode = true }
+-- How wide the Go button is, as a share of the chip's height.
+EventChip.GO_WIDTH = 1.5
+
 local function kind(): string?
 	local event = Store.event()
 	return if event then event.kind else nil
+end
+
+-- Whether the chip has its Go button: an event on the Rim is on, and the player isn't there. Read in a Vide scope, it
+-- isn't worked out again as the player moves, so the chip looks again every second with the event's time.
+function EventChip.hasGo(): boolean
+	local current = kind()
+	return current ~= nil and ON_RIM[current] == true and not Travel.onRim()
 end
 
 -- What it says, in each part, in a form.
@@ -90,6 +106,31 @@ function EventChip.View(props: Props): any
 				local name = EventChip.texts(form())
 				return name ~= nil
 			end,
+		}),
+		New("TextButton")({
+			Name = "Go",
+			Text = "",
+			AutoButtonColor = false,
+			LayoutOrder = 4,
+			Size = UDim2.fromOffset(height * EventChip.GO_WIDTH, height * 0.8),
+			BackgroundColor3 = Theme.colors.white,
+			Visible = function()
+				Store.event()
+				return EventChip.hasGo()
+			end,
+			Activated = function()
+				Store.toast(Strings.travel.goingRim, "info", "lift")
+				Travel.go(Travel.RIM, true)
+			end,
+			Anchors.set("eventGo"),
+			Shape.corner(Theme.radius.round),
+			Shape.fill(Theme.fills.green),
+			Shape.outline(Theme.stroke.thin),
+			Label({
+				Text = Strings.events.go,
+				size = height * 0.45,
+				Size = UDim2.fromScale(1, 1),
+			}),
 		}),
 		Label({
 			size = height * 0.5,

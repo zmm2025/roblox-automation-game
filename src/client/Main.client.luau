@@ -9,6 +9,7 @@ end
 local App = require("./ui/App")
 local BuildClient = require("./sim/BuildClient")
 local BuildMode = require("./build/BuildMode")
+local CameraClamp = require("./camera/Clamp")
 local Demo = require("./ui/Demo")
 local FactoryDemo = require("./factory/DemoSource")
 local FactoryView = require("./factory/FactoryView")
@@ -37,6 +38,7 @@ end
 BuildMode.start()
 Juice.start()
 SeeThrough.start()
+CameraClamp.start()
 Guide.start()
 for _, service in services do
 	service.start()

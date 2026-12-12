@@ -80,6 +80,32 @@ describe("a line", function()
 	end)
 end)
 
+describe("trimming a line", function()
+	local empty = kit.preview({})
+
+	it("builds what it can and leaves out the rest", function()
+		local world = kit.world({ { "forge", 5, 4, N } })
+		local plan = BeltPlan.trim(drag(Preview.new(world, 1), { 3, 4 }, { 9, 4 }))
+		expect(plan.reason).toBe("Ok")
+		expect(text(plan)).toBe("3,4> 4,4> 7,4> 8,4> 9,4>")
+		expect(plan.changes).toBe(5)
+		kit.apply(world, BeltPlan.commands(plan, 1, 1))
+		expect(#kit.built(world)).toBe(6)
+	end)
+
+	it("keeps the reason when nothing at all could be built", function()
+		local plan = BeltPlan.trim(drag(empty, { 16, 17 }, { 16, 17 }))
+		expect(plan.reason).toBe("OnNode")
+		expect(plan.changes).toBe(0)
+		expect(BeltPlan.trim(drag(empty, { 22, 4 }, { 25, 4 })).changes).toBe(2)
+	end)
+
+	it("leaves a line that is all good as it is", function()
+		local plan = drag(empty, { 3, 4 }, { 6, 4 })
+		expect(text(BeltPlan.trim(plan))).toBe(text(plan))
+	end)
+end)
+
 describe("joining up", function()
 	it("comes out of the front of a drill", function()
 		for _, case in
