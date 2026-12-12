@@ -110,6 +110,21 @@ local function listProps(plotIndex: number?, floor: number?, everyCorner: boolea
 end
 
 local spareOutlines: { SelectionBox } = {}
+-- Where the outlines are kept. Not in their buildings: a building that's removed or redrawn takes its children with
+-- it, and an outline that went with it can't be used again.
+local outlines: Folder? = nil
+
+local function outlineHolder(): Folder
+	local holder = outlines
+	if holder == nil or holder.Parent == nil then
+		local made = Instance.new("Folder")
+		made.Name = "SeeThroughOutlines"
+		made.Parent = workspace
+		outlines = made
+		return made
+	end
+	return holder
+end
 
 local function want(key: Instance, parts: { BasePart }, isBuilding: boolean?)
 	local fade = fades[key]
@@ -128,7 +143,7 @@ local function want(key: Instance, parts: { BasePart }, isBuilding: boolean?)
 			outline.SurfaceTransparency = 1
 			outline.Transparency = 1
 			outline.Adornee = key
-			outline.Parent = key
+			outline.Parent = outlineHolder()
 			fade.outline = outline
 			Machines.setFaded(key, true)
 		end
