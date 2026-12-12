@@ -4,6 +4,10 @@
 --
 -- Loudness, from quietest to loudest: the money ticks, the machines, mining and building, the little fanfares (Bought,
 -- then QuestComplete, then Unlock), and the breakthrough. Nothing is louder than Breakthrough except Finale.
+--
+-- Fanfares are made of chimes, sparkles and coins, never of a music sting with brass in it: those are whole mixes, far
+-- louder than an effect at the same volume, and a player hears a fanfare every minute. The gentler stings from the
+-- music library (the harp, the chimes) stay at or under 0.3.
 
 local SoundAssets = require("./SoundAssets")
 
@@ -89,36 +93,38 @@ local Sounds: { [string]: Sound } = {
 	-- Getting on, smallest to biggest.
 	Step = effect({ layer("guiSelect", 0.3, 1) }, STEADY),
 	Discovery = effect({ layer("tonalStinger", 0.4, 1), layer("thunk", 0.2, 1.5, nil, 0.4) }, STEADY),
-	Bought = effect({ layer("guiPurchase", 0.45, 1), layer("coinsJingleShort", 0.3, 1.1, 0.04) }, STEADY),
+	Bought = effect({ layer("guiPurchase", 0.35, 1), layer("coinsJingleShort", 0.3, 1.1, 0.04) }, STEADY),
 	QuestComplete = effect({
-		layer("cartoonFanfare", 0.45, 1),
-		layer("chimeCluster", 0.3, 1, 0.1),
-		layer("coinsJingle", 0.25, 1, 0.2),
+		layer("chimeCluster", 0.35, 1),
+		layer("sparklePin", 0.25, 1.1, 0.08),
+		layer("coinsJingle", 0.25, 1, 0.15),
 	}, STEADY),
 	Unlock = effect({
-		layer("risingWhoosh", 0.35, 1),
-		layer("topPrize", 0.55, 1, 0.25),
-		layer("sparkleBurst", 0.35, 1, 0.25),
+		layer("risingWhoosh", 0.3, 1),
+		layer("sparkleBurst", 0.4, 1, 0.25),
+		layer("chimeCluster", 0.35, 0.9, 0.3),
+		layer("harpSting", 0.25, 1, 0.3),
 	}, STEADY),
 	Variant = effect({
 		layer("sparkleBurst", 0.45, 1),
-		layer("harpSting", 0.5, 1, 0.05),
+		layer("harpSting", 0.3, 1, 0.05),
 		layer("sparklePass", 0.35, 1, 0.1),
 	}, STEADY),
 
 	-- Rare finds, rarer and louder: Variant is a Shiny's, then a Golden's, then the big moment for a Prismatic or a
 	-- Voidheart, whose world holds still for 0.7 s before it lands.
 	Golden = effect({
-		layer("sparkleBurst", 0.5, 0.9),
-		layer("harpSting", 0.55, 0.9, 0.05),
-		layer("topPrize", 0.4, 1.05, 0.15),
+		layer("sparkleBurst", 0.45, 0.9),
+		layer("harpSting", 0.3, 0.9, 0.05),
+		layer("sparklePass", 0.3, 1.05, 0.15),
 		layer("chimeCluster", 0.35, 1, 0.25),
 	}, STEADY),
 	RareMoment = effect({
-		layer("windSuck", 0.5, 1.6, nil, 0.75),
-		layer("warpBoom", 0.75, 1.05, 0.65),
-		layer("kineticVictory", 0.6, 1, 0.8),
-		layer("sparklePass", 0.45, 1, 1),
+		layer("windSuck", 0.35, 1.6, nil, 0.75),
+		layer("warpBoom", 0.45, 1.05, 0.65),
+		layer("sparkleBurst", 0.35, 0.8, 0.8),
+		layer("harpSting", 0.3, 0.8, 0.8),
+		layer("sparklePass", 0.25, 1, 1),
 	}, STEADY),
 	-- A Prismatic or a Voidheart sold.
 	RareSale = effect({
@@ -151,14 +157,15 @@ local Sounds: { [string]: Sound } = {
 	-- The breakthrough, the loudest thing until the Finale.
 	Rumble = effect({ layer("quakeCrack", 0.6, 0.9), layer("cloudRumble", 0.5, 0.8) }, STEADY),
 	Breakthrough = effect({
-		layer("quakeBlast", 1, 1),
-		layer("warpBoom", 0.8, 0.9, 0.05),
-		layer("quakeDebris", 0.6, 1, 0.3),
+		layer("quakeBlast", 0.7, 1),
+		layer("warpBoom", 0.55, 0.9, 0.05),
+		layer("quakeDebris", 0.45, 1, 0.3),
 	}, STEADY),
 	Ride = effect({ layer("windRide", 0.45, 1, 0, 3.2) }, STEADY),
 	Arrive = effect({
-		layer("sonicLand", 0.6, 1),
-		layer("winner", 0.5, 1, 0.15),
+		layer("sonicLand", 0.45, 1),
+		layer("sparkleBurst", 0.4, 1, 0.15),
+		layer("chimeCluster", 0.35, 1, 0.2),
 		layer("coinsJingle", 0.3, 1, 0.3),
 	}, STEADY),
 
@@ -172,20 +179,21 @@ local Sounds: { [string]: Sound } = {
 	),
 	PowerSurge = effect({
 		layer("servoPowerUp", 0.5, 1),
-		layer("poweredChimes", 0.55, 1, 0.3),
+		layer("poweredChimes", 0.3, 1, 0.3),
 		layer("sparkleBurst", 0.4, 1, 0.5),
 	}, STEADY),
 	RecoreCharge = effect({ layer("chargeUp", 0.45, 1) }, { climbs = true, steady = true }),
 	Recore = effect({
 		layer("windSuck", 0.6, 1),
-		layer("searingBoom", 0.95, 0.9, 3.5),
+		layer("searingBoom", 0.65, 0.9, 3.5),
 		layer("quakeDebris", 0.5, 1.1, 3.6),
 		layer("sparklePass", 0.45, 1, 4.4),
 	}, STEADY),
 	Finale = effect({
-		layer("warpBoomTwo", 1, 0.95),
-		layer("kineticVictory", 0.7, 1, 0.2),
-		layer("fireworks", 0.6, 1, 0.4),
+		layer("warpBoomTwo", 0.7, 0.95),
+		layer("fireworks", 0.55, 1, 0.4),
+		layer("harpSting", 0.3, 0.9, 0.3),
+		layer("chimeCluster", 0.45, 0.85, 0.5),
 		layer("sparklePass", 0.5, 1, 0.8),
 		layer("coinsJingle", 0.4, 1, 1),
 	}, STEADY),
@@ -201,25 +209,25 @@ local Sounds: { [string]: Sound } = {
 		layer("chargeUp", 0.35, 1.2, 0.05),
 		layer("sparkleBurst", 0.4, 1, 0.35),
 	}, STEADY),
-	Helped = effect({ layer("harpSting", 0.3, 1.2) }, { gap = 1, steady = true }),
+	Helped = effect({ layer("harpSting", 0.25, 1.2) }, { gap = 1, steady = true }),
 	RushOffer = effect({ layer("guiSelect", 0.35, 1), layer("bellDing", 0.2, 1, 0.08, 0.5) }, STEADY),
 	RushWin = effect({
-		layer("cartoonFanfare", 0.45, 1.1),
+		layer("chimeCluster", 0.4, 1.1),
 		layer("coinsJingle", 0.35, 1, 0.1),
 		layer("sparkleBurst", 0.35, 1, 0.15),
 	}, STEADY),
 	EventStart = effect({
 		layer("risingWhoosh", 0.35, 1),
-		layer("harpSting", 0.45, 1, 0.2),
+		layer("harpSting", 0.3, 1, 0.2),
 		layer("sparklePass", 0.3, 1, 0.3),
 	}, STEADY),
 	OverdriveCharge = effect({ layer("chargeUp", 0.45, 0.9), layer("synthRise", 0.35, 1, 0.4, 2) }, STEADY),
 	MeteorLand = effect({ layer("quakeCrack", 0.35, 1.2, nil, 1), layer("thunk", 0.3, 0.8, nil, 0.5) }, { gap = 0.15 }),
 	GeodeCrack = effect({
-		layer("quakeBlast", 0.6, 1.1),
-		layer("rockBreak", 0.5, 0.9, 0.05),
-		layer("winner", 0.5, 1, 0.2),
-		layer("fireworks", 0.4, 1, 0.3),
+		layer("quakeBlast", 0.45, 1.1),
+		layer("rockBreak", 0.45, 0.9, 0.05),
+		layer("sparkleBurst", 0.4, 1, 0.2),
+		layer("fireworks", 0.35, 1, 0.3),
 	}, STEADY),
 	Ticker = effect({ layer("bellDingSoft", 0.2, 1.2, nil, 0.5) }, { gap = 0.5, steady = true }),
 
