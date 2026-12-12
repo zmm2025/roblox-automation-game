@@ -4,10 +4,10 @@
 -- pushing in to look, and a Prismatic or a Voidheart the whole screen. Effects are pooled, flashes and camera moves are
 -- spaced out, and the big moments queue, so a rush of them still reads well.
 
-local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Comfort = require("../state/Comfort")
 local Cues = require("./Cues")
 local Effects = require(script.Parent.Parent.factory.Effects)
 local Items = require(script.Parent.Parent.factory.Items)
@@ -67,7 +67,7 @@ end
 
 local function flash(variant: string, strength: number)
 	local now = os.clock()
-	if now - lastFlash < FLASH_GAP or GuiService.ReducedMotionEnabled then
+	if now - lastFlash < FLASH_GAP or Comfort.still() then
 		return
 	end
 	lastFlash = now
@@ -76,7 +76,7 @@ end
 
 -- Whether the camera may go and look by itself.
 local function mayPush(): boolean
-	return not GuiService.ReducedMotionEnabled
+	return not Comfort.still()
 		and Store.screen() == nil
 		and not Store.buildActive()
 		and Store.cinematic() == nil
@@ -117,7 +117,8 @@ end
 local function banner(variant: string)
 	local words = (Strings.variants :: any)[variant]
 	if words then
-		Store.toast(words.banner, "rare", "sparkle")
+		local mark = Theme.variants[variant]
+		Store.toast(words.banner, "rare", if mark then mark.symbol else "sparkle", variant)
 	end
 end
 

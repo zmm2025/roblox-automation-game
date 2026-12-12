@@ -105,6 +105,79 @@ describe("Rush Quests", function()
 	end)
 end)
 
+describe("what Rush Quests ask for", function()
+	it("ask for gems only as any Gem, and count every gem towards it", function()
+		expect(Rush.key("gem_epic")).toBe(Rush.ANY_GEM)
+		expect(Rush.key("glowglass")).toBe("glowglass")
+		local state = Rush.new(1, 0)
+		local made = offer(state, { [Rush.ANY_GEM] = 0.5 }, 50)
+		expect(made.item).toBe(Rush.ANY_GEM)
+		local change = assert(Rush.count(state, { gem_common = { [PLAIN] = 3 }, gem_mythic = { shiny = 1 } }))
+		expect(change.offer.sold).toBe(4)
+		expect(Rush.count(state, sold("glowglass", 5))).toBe(nil)
+	end)
+
+	it("never ask for one gem that dropped by chance", function()
+		local tally = Rush.newTally(0)
+		for second = 0, 59 do
+			Rush.tally(tally, second, sold("glowglass", 1))
+			Rush.tally(tally, second, sold("gem_common", 1))
+		end
+		Rush.tally(tally, 30, { gem_legendary = { [PLAIN] = 5 } })
+		local rates = Rush.rates(tally, 59, 0, true)
+		expect(rates.gem_legendary).toBe(nil)
+		expect(rates[Rush.ANY_GEM]).toBe(65 / 60)
+	end)
+
+	it("only ask for what the factory sold all through the last minute", function()
+		local tally = Rush.newTally(0)
+		for second = 0, 59 do
+			Rush.tally(tally, second, sold("sunstone_bar", 1))
+			-- A burst, only in the first quarter of the minute.
+			if second < 15 then
+				Rush.tally(tally, second, sold("glowglass", 20))
+			end
+			-- Slow, but all the way through.
+			if second % 10 == 0 then
+				Rush.tally(tally, second, sold("sunstone_ore", 1))
+			end
+		end
+		local steady = Rush.rates(tally, 59, 0, true)
+		expect(steady.glowglass).toBe(nil)
+		expect(steady.sunstone_bar).toBe(1)
+		expect(steady.sunstone_ore).toBe(0.1)
+		-- Without asking for steadiness, everything sold counts.
+		expect(Rush.rates(tally, 59, 0).glowglass).toBe(5)
+	end)
+
+	it("end at once at a Recore, and the next comes minutes later", function()
+		local state = Rush.new(1, 0)
+		local made, at = offer(state, { glowglass = 1 }, 50)
+		local dropped = assert(Rush.drop(state, at + 10))
+		expect(dropped.kind).toBe("Missed")
+		expect(dropped.offer).toBe(made)
+		expect(state.active).toBe(nil)
+		expect(state.nextAt >= at + 10 + RUSH.minIntervalSeconds).toBe(true)
+		expect(Rush.drop(state, at + 11)).toBe(nil)
+	end)
+
+	it("end once the factory has sold none of it for a minute", function()
+		local state = Rush.new(1, 0)
+		local tally = Rush.newTally(0)
+		local _, at = offer(state, { glowglass = 1 }, 50)
+		Rush.tally(tally, at, sold("glowglass", 1))
+		-- Not in its first minute, which still has the sales that chose it.
+		expect(Rush.stalled(state, at + 30, Rush.selling(tally, at + 30))).toBe(false)
+		Rush.tally(tally, at + 40, sold("glowglass", 1))
+		expect(Rush.stalled(state, at + 90, Rush.selling(tally, at + 90))).toBe(false)
+		-- The line has stopped: nothing sold since.
+		expect(Rush.stalled(state, at + 101, Rush.selling(tally, at + 101))).toBe(true)
+		-- Selling other things doesn't keep it going.
+		Rush.tally(tally, at + 101, sold("sunstone_bar", 9))
+		expect(Rush.stalled(state, at + 101, Rush.selling(tally, at + 101))).toBe(true)
+	end)
+end)
+
 describe("measuring what a factory sells", function()
 	it("averages the items a second over the last minute", function()
 		local tally = Rush.newTally(0)

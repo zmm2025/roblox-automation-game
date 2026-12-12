@@ -22,6 +22,19 @@ local function named(name: string)
 end
 
 describe("Wording", function()
+	it("calls the Codex reward what it unlocks, Codex Luck, not the Codex itself", function()
+		local name = Wording.reward(Wording.rewardKey({ kind = "codexLuck" }))
+		expect(name).toBe("Codex Luck")
+	end)
+
+	it("hints at how to find what isn't found yet", function()
+		expect(Wording.findHint("gem_rare")).toBe("Crack Geodes to find this!")
+		expect(Wording.findHint("glowglass")).toBe("Make it in a Forge!")
+		for _, item in Content.items do
+			named(Wording.findHint(item.id))
+		end
+	end)
+
 	it("names and pictures everything that a quest unlocks", function()
 		for _, quests in Content.quests do
 			for _, quest in quests do

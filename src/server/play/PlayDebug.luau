@@ -45,6 +45,8 @@ local RushService = require(script.Parent.RushService)
 local SimDebug = require(script.Parent.Parent.sim.SimDebug)
 local SimService = require(script.Parent.Parent.sim.SimService)
 local VeinService = require(script.Parent.VeinService)
+local Strings = require(ReplicatedStorage.Shared.content.Strings)
+local Text = require(ReplicatedStorage.Shared.util.Text)
 
 local PlayDebug = {}
 
@@ -88,8 +90,18 @@ local commands: { [string]: (player: Player, ...any) -> any } = {
 		return true
 	end,
 	factory = function(player, name)
-		SimDebug.build(player, name or "starter")
-		return true
+		local wanted = name or "starter"
+		if SimDebug.build(player, wanted) then
+			return true
+		end
+		-- Says which there are, on the player's screen and in the output.
+		local text = Text.fill(Strings.debug.unknownFactory, {
+			name = wanted,
+			names = table.concat(SimDebug.layouts(), ", "),
+		})
+		warn(text)
+		pcall(SimDebug.tell, player, text)
+		return false
 	end,
 	variant = function(player, kind, item)
 		return LuckService.force(player, kind or "shiny", item)

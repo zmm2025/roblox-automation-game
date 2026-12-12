@@ -54,7 +54,12 @@ local COMPACT = {
 -- The timer turns red near the end.
 local HURRY_SECONDS = 30
 
+-- What it asks for: an item, or any of a kind, such as any Gem.
 local function nameOf(item: string): string
+	local tag = (Strings.tags :: any)[item]
+	if tag then
+		return Text.fill(Strings.orders.rush.anyTag, { tag = tag })
+	end
 	local strings = (Strings.items :: any)[item]
 	return if strings then strings.name else item
 end

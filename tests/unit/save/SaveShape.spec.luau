@@ -94,12 +94,19 @@ describe("SaveShape", function()
 	end)
 
 	it("gives saves from before sound settings the usual volumes, and keeps chosen ones", function()
-		local defaults = { music = 6, effects = 8, machines = 6, muted = false }
+		local defaults = { music = 6, effects = 8, machines = 6, muted = false, visualFx = 1, hideOthers = false }
 		expect(SaveShape.blank().settings).toEqual(defaults)
 		expect(SaveShape.read({ version = 1 }).settings).toEqual(defaults)
 		expect(SaveShape.read({ version = 1, settings = {} }).settings).toEqual(defaults)
-		local chosen = SaveShape.read(trip({ version = 1, settings = { music = 0, muted = true, quickPlace = true } }))
-		expect(chosen.settings).toEqual({ music = 0, effects = 8, machines = 6, muted = true, quickPlace = true })
+		local chosen = SaveShape.read(trip({ version = 1, settings = { music = 0, muted = true, visualFx = 3 } }))
+		expect(chosen.settings).toEqual({
+			music = 0,
+			effects = 8,
+			machines = 6,
+			muted = true,
+			visualFx = 3,
+			hideOthers = false,
+		})
 	end)
 
 	it("doesn't change what it reads", function()

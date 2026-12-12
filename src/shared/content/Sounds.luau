@@ -3,7 +3,9 @@
 -- sound is one line. A cue that isn't here is silent.
 --
 -- Loudness, from quietest to loudest: the money ticks, the machines, mining and building, the little fanfares (Bought,
--- then QuestComplete, then Unlock), and the breakthrough. Nothing is louder than Breakthrough except Finale.
+-- then QuestComplete, then Unlock), and the breakthrough. Nothing is louder than Breakthrough except Finale. The unit
+-- tests check this against how loud each sound measured (tests/studio/SoundLoudness.luau): a cue's level is each
+-- layer's measured mean times its volume, added up.
 --
 -- Fanfares are made of chimes, sparkles and coins, never of a music sting with brass in it: those are whole mixes, far
 -- louder than an effect at the same volume, and a player hears a fanfare every minute. The gentler stings from the
@@ -70,14 +72,14 @@ local Sounds: { [string]: Sound } = {
 		layer("sparkleBurst", 0.3, 1, 0.12),
 	}),
 	Sale = effect(
-		{ layer("brightClick", 0.2, 1), layer("bellDingSoft", 0.07, 1, nil, 0.35) },
+		{ layer("brightClick", 0.04, 1), layer("bellDingSoft", 0.05, 1, nil, 0.35) },
 		{ climbs = true, gap = 0.08, steady = true }
 	),
 	Coin = effect({ layer("bellDing", 0.09, 1.2, nil, 0.3) }, { climbs = true, gap = 0.04, steady = true }),
 
 	-- Building.
 	Place = effect({
-		layer("thunk", 0.4, 1.2, nil, 0.5),
+		layer("thunk", 0.2, 1.2, nil, 0.5),
 		layer("toggleSwitch", 0.3, 1),
 		layer("bellDingSoft", 0.1, 1.5, 0.05, 0.4),
 	}, { gap = 0.05 }),
@@ -93,10 +95,10 @@ local Sounds: { [string]: Sound } = {
 	-- Getting on, smallest to biggest.
 	Step = effect({ layer("guiSelect", 0.3, 1) }, STEADY),
 	Discovery = effect({ layer("tonalStinger", 0.4, 1), layer("thunk", 0.2, 1.5, nil, 0.4) }, STEADY),
-	Bought = effect({ layer("guiPurchase", 0.35, 1), layer("coinsJingleShort", 0.3, 1.1, 0.04) }, STEADY),
+	Bought = effect({ layer("guiPurchase", 0.2, 1), layer("coinsJingleShort", 0.3, 1.1, 0.04) }, STEADY),
 	QuestComplete = effect({
 		layer("chimeCluster", 0.35, 1),
-		layer("sparklePin", 0.25, 1.1, 0.08),
+		layer("sparklePin", 0.4, 1.1, 0.08),
 		layer("coinsJingle", 0.25, 1, 0.15),
 	}, STEADY),
 	Unlock = effect({
@@ -158,8 +160,8 @@ local Sounds: { [string]: Sound } = {
 	Rumble = effect({ layer("quakeCrack", 0.6, 0.9), layer("cloudRumble", 0.5, 0.8) }, STEADY),
 	Breakthrough = effect({
 		layer("quakeBlast", 0.7, 1),
-		layer("warpBoom", 0.55, 0.9, 0.05),
-		layer("quakeDebris", 0.45, 1, 0.3),
+		layer("warpBoom", 0.42, 0.9, 0.05),
+		layer("quakeDebris", 0.35, 1, 0.3),
 	}, STEADY),
 	Ride = effect({ layer("windRide", 0.45, 1, 0, 3.2) }, STEADY),
 	Arrive = effect({
@@ -191,10 +193,10 @@ local Sounds: { [string]: Sound } = {
 	}, STEADY),
 	Finale = effect({
 		layer("warpBoomTwo", 0.7, 0.95),
-		layer("fireworks", 0.55, 1, 0.4),
+		layer("fireworks", 0.7, 1, 0.4),
 		layer("harpSting", 0.3, 0.9, 0.3),
 		layer("chimeCluster", 0.45, 0.85, 0.5),
-		layer("sparklePass", 0.5, 1, 0.8),
+		layer("sparklePass", 0.7, 1, 0.8),
 		layer("coinsJingle", 0.4, 1, 1),
 	}, STEADY),
 

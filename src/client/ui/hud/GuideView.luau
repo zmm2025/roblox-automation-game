@@ -3,10 +3,10 @@
 -- What the guide says, on a banner at the top of the screen, and what it points at: a button, or whatever is in the
 -- world but out of view.
 
-local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Comfort = require("../../state/Comfort")
 local Actions = require("../../input/Actions")
 local Anchors = require("../Anchors")
 local Icon = require("../components/Icon")
@@ -194,9 +194,7 @@ local function Finger(): any
 	end
 
 	local function frame()
-		local beat = if GuiService.ReducedMotionEnabled
-			then 0
-			else 0.5 + 0.5 * math.sin(os.clock() / BOB_SECONDS * math.pi)
+		local beat = if Comfort.still() then 0 else 0.5 + 0.5 * math.sin(os.clock() / BOB_SECONDS * math.pi)
 		local size, corner = root.AbsoluteSize, root.AbsolutePosition
 		local name = Vide.untrack(Store.guideAnchor)
 		local anchor = if name then Anchors.get(name) else nil

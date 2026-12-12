@@ -3,11 +3,11 @@
 -- the new layer. The server has already opened it, so all of this is for show, and it ends with the player standing
 -- there.
 
-local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Comfort = require("../state/Comfort")
 local Cues = require("../play/Cues")
 local LayerPalettes = require(ReplicatedStorage.Shared.LayerPalettes)
 local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
@@ -61,6 +61,8 @@ local BEHIND = Vector3.new(0, 7, 15)
 local STANDING_STUDS = 3.2
 
 local isPlaying = false
+-- A deeper layer that opened while one was playing.
+local deepestWaiting: number? = nil
 
 local function smooth(t: number): number
 	local x = math.clamp(t, 0, 1)
@@ -380,17 +382,27 @@ local function ride(plotIndex: number, layer: number, cash: number)
 	end
 end
 
--- Plays it for a layer that has just opened, with the cash it came with.
+-- Plays it for a layer that has just opened, with the cash it came with. When more layers open while it plays (a jump
+-- of several at once), the player ends up on the deepest of them.
 function Breakthrough.play(layer: number, cash: number)
 	local plotIndex = SimClient.localPlot()
-	if isPlaying or plotIndex == nil then
+	if plotIndex == nil then
+		return
+	end
+	if isPlaying then
+		deepestWaiting = math.max(deepestWaiting or 0, layer)
 		return
 	end
 	isPlaying = true
-	if GuiService.ReducedMotionEnabled then
+	if Comfort.still() then
 		fade(plotIndex, layer, cash)
 	else
 		ride(plotIndex, layer, cash)
+	end
+	local deeper = deepestWaiting
+	deepestWaiting = nil
+	if deeper and deeper > layer then
+		land(plotIndex, deeper)
 	end
 	Store.setCinematic(nil)
 	isPlaying = false

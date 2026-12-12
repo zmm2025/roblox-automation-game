@@ -105,7 +105,7 @@ Node layouts (2 x 2 each, origin cell listed), arranged so the first node sits a
 | 2 | 4 | Sell 260 `glowglass` | Cash Portal |
 | 2 | 5 | Sell 40 gems (any) | Codex luck bonus, Belt Speed level 2 goes on sale |
 | 2 | 6 | Sell 600 `glowglass` | Geode Cracker Mk 2 |
-| 2 | 7 | Sell 750 `glowglass` | **Breakthrough to layer 3** |
+| 2 | 7 | Sell 60 gems (any) with the Mk 2 Geode Crackers, then 500 `glowglass` | **Breakthrough to layer 3** |
 | 3 | 1 | Sell 60 `prism_ore` | Item Lift |
 | 3 | 2 | Sell 140 `prism_lens` | Crafter |
 | 3 | 3 | Sell 40 `sun_prism` | Crafter Mk 2 |
@@ -157,7 +157,7 @@ Quest kinds are `sell {item, count}` and `sellTag {tag, count}` (used for "any g
 
 The numbers are in `content/Events.luau`.
 
-- **Rush Quests:** every `270-330 s`~ after the last one ended, an optional quest to sell N of the item the factory earns most from, in `180 s`. N is what the factory sold in the last minute, at that pace for the 3 minutes, times `0.95`, rounded up to a tidy number (at least `5`). An engaged player finishes it by keeping the factory running and pushing a little; one that runs out goes quietly. Never in a new player's first `180 s`, nor while the guide is teaching layer 1, nor while an overcharge or Overdrive has the factory running fast or in the minute after, since that pace would ask for too many and pay too much. Pays Cash equal to `120 s` of the plot's income, and `3` Sparks.
+- **Rush Quests:** every `270-330 s`~ after the last one ended, an optional quest to sell N of the item the factory earns most from, in `180 s`. Only an item sold in each quarter of the last minute counts, so a rare drop sold once is never asked for, and every Gem counts as one item, "any Gem", valued as the cheapest Gem. It ends early on a Recore, and when nothing it asks for has sold for a minute; the client also clears one whose time is up even if the server's word is lost, and a player who rejoins never sees an old one. N is what the factory sold in the last minute, at that pace for the 3 minutes, times `0.95`, rounded up to a tidy number (at least `5`). An engaged player finishes it by keeping the factory running and pushing a little; one that runs out goes quietly. Never in a new player's first `180 s`, nor while the guide is teaching layer 1, nor while an overcharge or Overdrive has the factory running fast or in the minute after, since that pace would ask for too many and pay too much. Pays Cash equal to `120 s` of the plot's income, and `3` Sparks.
 - **Server events:** every `600 s`, the first `300 s` after the server starts, one of these at random, never the same twice in a row. Each pays `5` Sparks for taking part: everyone in the server for Gold Rush and Overdrive, and those who hit something for the other two.
 
 | Event | Lasts | What it does |

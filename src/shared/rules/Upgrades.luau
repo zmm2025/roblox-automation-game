@@ -21,6 +21,9 @@ local BELT = "belt"
 
 local Upgrades = {}
 
+-- The most levels one press of Max buys.
+Upgrades.MOST_AT_ONCE = 500
+
 function Upgrades.new(): Levels
 	local levels: Levels = {}
 	for id in Tracks do
@@ -63,6 +66,36 @@ function Upgrades.canBuy(levels: Levels, id: string, funds: Funds, progress: Pro
 		return false
 	end
 	return price.amount <= (if price.currency == "cash" then funds.cash else funds.sparks)
+end
+
+-- What buying as many levels as can be paid for would do, one after another at their own prices, up to `most`: how
+-- many levels, and what they cost in all, in the next level's currency. 0 levels when not even the next can be bought.
+function Upgrades.maxBuy(
+	levels: Levels,
+	id: string,
+	funds: Funds,
+	progress: Progress.State,
+	most: number
+): (number, number, string?)
+	local trial: Levels = table.clone(levels)
+	local left: Funds = { cash = funds.cash, sparks = funds.sparks }
+	local count, total = 0, 0
+	local first = Upgrades.price(levels, id)
+	while count < most and Upgrades.canBuy(trial, id, left, progress) do
+		local price = Upgrades.price(trial, id) :: Price
+		if first and price.currency ~= first.currency then
+			break
+		end
+		if price.currency == "cash" then
+			left.cash -= price.amount
+		else
+			left.sparks -= price.amount
+		end
+		total += price.amount
+		count += 1
+		Upgrades.raise(trial, id)
+	end
+	return count, total, if first then first.currency else nil
 end
 
 -- Goes up a level. Paying for it is up to the caller.

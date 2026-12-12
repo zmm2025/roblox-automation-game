@@ -4,10 +4,10 @@
 -- It comes in face down, flips over, and the item's dark shape fills with colour as a NEW stamp lands. Tapping it opens
 -- the Codex there. In build mode it sits above the hotbar.
 
-local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
+local Comfort = require("../../state/Comfort")
 local CodexState = require(script.Parent.Parent.Parent.play.CodexState)
 local Icon = require("../components/Icon")
 local Label = require("../components/Label")
@@ -211,7 +211,7 @@ return function(): any
 			back.Visible = true
 			front.Visible = false
 			stamp.Scale = 0
-			if GuiService.ReducedMotionEnabled then
+			if Comfort.still() then
 				back.Visible = false
 				front.Visible = true
 				stamp.Scale = 1

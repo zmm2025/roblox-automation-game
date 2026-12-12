@@ -4,6 +4,7 @@
 local fs = require("@lune/fs")
 
 local SoundAssets = require("../../../src/shared/content/SoundAssets")
+local SoundLoudness = require("../../studio/SoundLoudness")
 local Sounds = require("../../../src/shared/content/Sounds")
 local Soundscape = require("../../../src/shared/content/Soundscape")
 local WorldConfig = require("../../../src/shared/WorldConfig")
@@ -76,14 +77,6 @@ local function loudest(name: string): number
 	return most
 end
 
-local function total(name: string): number
-	local sum = 0
-	for _, layer in Sounds[name].layers do
-		sum += layer.volume
-	end
-	return sum
-end
-
 -- Every asset something plays, by where it's played.
 local function used(): { [string]: string }
 	local found: { [string]: string } = {}
@@ -149,23 +142,6 @@ describe("Sounds", function()
 		end
 	end)
 
-	it("keeps the money ticks quiet and the breakthrough loudest", function()
-		expect(loudest("Coin") <= 0.2).toBe(true)
-		expect(loudest("Sale") <= 0.25).toBe(true)
-		for name in Sounds do
-			if name ~= "Finale" then
-				expect(loudest(name) <= loudest("Breakthrough")).toBe(true)
-				expect(total(name) <= total("Breakthrough") or name == "Recore").toBe(true)
-			end
-		end
-		expect(total("Finale") >= total("Breakthrough")).toBe(true)
-		expect(total("Variant") > total("Discovery")).toBe(true)
-		-- Rarer finds are louder.
-		expect(total("Golden") > total("Variant")).toBe(true)
-		expect(total("RareMoment") > total("Golden")).toBe(true)
-		expect(loudest("CodexClaim") <= loudest("CodexClaimAll")).toBe(true)
-	end)
-
 	it("keeps brass out of the fanfares and the music library's stings quiet", function()
 		-- A sting from the music library is a whole mix, far louder than an effect at the same volume.
 		for name, sound in Sounds do
@@ -186,12 +162,113 @@ describe("Sounds", function()
 		end
 		expect(loudest("Breakthrough") <= 0.7).toBe(true)
 	end)
+end)
 
-	it("makes each fanfare bigger than the last", function()
-		expect(total("Bought") < total("QuestComplete")).toBe(true)
-		expect(total("QuestComplete") < total("Unlock")).toBe(true)
-		expect(loudest("Bought") <= loudest("QuestComplete")).toBe(true)
-		expect(loudest("QuestComplete") <= loudest("Unlock")).toBe(true)
+-- How loud a cue is, from how loud each of its sounds measured alone at full volume (tests/studio/loudness.luau): its
+-- level adds up each layer's mean times its volume, and its peak is the loudest layer's peak times its volume.
+local function measured(name: string): (number, number)
+	local level, peak = 0, 0
+	for _, layer in Sounds[name].layers do
+		local loudness = SoundLoudness[layer.asset]
+		if loudness == nil then
+			error(`{layer.asset} hasn't been measured: run tests/studio/loudness.luau`)
+		end
+		level += loudness.mean * layer.volume
+		peak = math.max(peak, loudness.peak * layer.volume)
+	end
+	return level, peak
+end
+
+local function levelOf(name: string): number
+	return (measured(name))
+end
+
+local function peakOf(name: string): number
+	local _, peak = measured(name)
+	return peak
+end
+
+-- Cues a player hears more than once a minute.
+local OFTEN = {
+	"Swing",
+	"Hit",
+	"Crack",
+	"Gem",
+	"BagFull",
+	"SellBag",
+	"Sale",
+	"Coin",
+	"Place",
+	"Remove",
+	"Upgrade",
+	"Refused",
+	"BlueprintBuild",
+	"Step",
+	"Bought",
+	"CodexSelect",
+	"CodexClaim",
+	"TubeLaunch",
+	"TubeCatch",
+	"SorterClick",
+	"VeinHit",
+	"Ticker",
+	"MachineDone",
+}
+
+describe("Sounds, as measured", function()
+	it("has a measurement for every sound a cue plays", function()
+		for name in Sounds do
+			measured(name)
+		end
+	end)
+
+	it("keeps the money ticks quieter than mining and building", function()
+		local ticks = math.max(levelOf("Coin"), levelOf("Sale"))
+		for _, name in { "Swing", "Hit", "Crack", "Gem", "SellBag", "Place", "Remove", "Upgrade" } do
+			if levelOf(name) <= ticks then
+				error(`{name} ({levelOf(name)}) isn't louder than the money ticks ({ticks})`)
+			end
+		end
+	end)
+
+	it("keeps what is heard often no louder than a middling effect", function()
+		-- The middle of the effects that come now and then, not every minute.
+		local often = {}
+		for _, name in OFTEN do
+			often[name] = true
+		end
+		local levels = {}
+		for name, sound in Sounds do
+			if sound.group == "Effects" and not often[name] then
+				table.insert(levels, levelOf(name))
+			end
+		end
+		table.sort(levels)
+		local middle = levels[(#levels + 1) // 2]
+		for _, name in OFTEN do
+			if levelOf(name) > middle then
+				error(`{name} is heard often but is louder ({levelOf(name)}) than a middling effect ({middle})`)
+			end
+		end
+	end)
+
+	it("makes the fanfares grow up to the breakthrough and the finale", function()
+		local order = { "Bought", "QuestComplete", "Unlock", "Breakthrough", "Finale" }
+		for index = 2, #order do
+			local quieter, louder = order[index - 1], order[index]
+			if levelOf(quieter) >= levelOf(louder) then
+				error(`{quieter} ({levelOf(quieter)}) isn't quieter than {louder} ({levelOf(louder)})`)
+			end
+		end
+	end)
+
+	it("peaks no higher than the breakthrough, but for the finale", function()
+		local most = peakOf("Breakthrough")
+		for name in Sounds do
+			if name ~= "Finale" and peakOf(name) > most then
+				error(`{name} peaks at {peakOf(name)}, over the breakthrough's {most}`)
+			end
+		end
 	end)
 end)
 

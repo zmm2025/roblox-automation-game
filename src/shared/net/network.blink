@@ -338,8 +338,9 @@ event RebuildResult {
 
 -- Settings --------------------------------------------------------------------------------------------------------------
 
--- How loud each kind of sound is, in steps: see rules/Volumes. To a player when they arrive.
-struct Loudness { music: u8, effects: u8, machines: u8, muted: boolean }
+-- How loud each kind of sound is, in steps, the Visual FX level and whether other players' items are hidden: see
+-- rules/Volumes. To a player when they arrive.
+struct Loudness { music: u8, effects: u8, machines: u8, muted: boolean, visualFx: u8, hideOthers: boolean }
 
 event Volumes {
 	From: Server,

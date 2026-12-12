@@ -4,6 +4,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Comfort = require("./Comfort")
 local Codex = require(ReplicatedStorage.Shared.rules.Codex)
 local Vide = require(ReplicatedStorage.Packages.Vide)
 
@@ -93,6 +94,8 @@ export type Toast = {
 	icon: string?,
 	-- How many times it has been shown in a row.
 	count: number,
+	-- A rare find's variant, which gives it that variant's colour and size.
+	variant: string?,
 }
 
 export type InputMode = "mouse" | "gamepad" | "touch"
@@ -209,6 +212,8 @@ local Store = {
 	codexBook = source({} :: Codex.State),
 	-- The item to show when the Codex opens.
 	codexFocus = source(nil :: string?),
+	-- The item to show when Recipes opens, instead of the quest's.
+	recipeFocus = source(nil :: string?),
 	discovery = source(nil :: Discovery?),
 	reveal = source(nil :: Reveal?),
 	look = source(nil :: Look?),
@@ -494,6 +499,12 @@ function Store.unclaimed(): number
 	return #Codex.unclaimed(Store.codexBook())
 end
 
+-- Opens Recipes at an item, or at what the quest asks for.
+function Store.openRecipes(item: string?)
+	Store.recipeFocus(item)
+	Store.openScreen("recipes")
+end
+
 -- Opens the Codex at an item.
 function Store.openCodex(item: string?)
 	Store.codexFocus(item)
@@ -529,7 +540,11 @@ function Store.setLook(variant: string?)
 	end
 end
 
+-- Flashes the screen, unless the player's Visual FX level leaves flashes out.
 function Store.flashScreen(color: Color3, strength: number)
+	if not Comfort.flashes() then
+		return
+	end
 	lastShown += 1
 	Store.flash(table.freeze({ id = lastShown, color = color, strength = strength }))
 end
@@ -584,7 +599,7 @@ end
 
 -- Throws coins from a point on the screen to the cash, or with an icon and an anchor, that icon to that anchor.
 function Store.throwCoins(from: Vector2, count: number, icon: string?, to: string?)
-	Store.coins(table.freeze({ from = from, count = count, icon = icon, to = to }))
+	Store.coins(table.freeze({ from = from, count = Comfort.particles(count), icon = icon, to = to }))
 end
 
 function Store.setVault(vault: Vault?)
@@ -664,7 +679,7 @@ function Store.setGuide(guide: Guide?, anchor: string?)
 end
 
 -- Toasts for when the cinematic is over.
-local heldToasts: { { text: string, tone: ToastTone?, icon: string? } } = {}
+local heldToasts: { { text: string, tone: ToastTone?, icon: string?, variant: string? } } = {}
 
 function Store.setCinematic(cinematic: Cinematic?)
 	if cinematic then
@@ -679,7 +694,7 @@ function Store.setCinematic(cinematic: Cinematic?)
 		local waiting = heldToasts
 		heldToasts = {}
 		for _, toast in waiting do
-			Store.toast(toast.text, toast.tone, toast.icon)
+			Store.toast(toast.text, toast.tone, toast.icon, toast.variant)
 		end
 	end
 end
@@ -804,10 +819,11 @@ function Store.holdToasts(held: boolean)
 	end
 end
 
--- Shows a toast for a few seconds. Repeating one that's still showing counts up instead of adding another.
-function Store.toast(text: string, tone: ToastTone?, icon: string?)
+-- Shows a toast for a few seconds. Repeating one that's still showing counts up instead of adding another. `variant`
+-- is for a rare find's, which looks like its variant.
+function Store.toast(text: string, tone: ToastTone?, icon: string?, variant: string?)
 	if Store.cinematic() then
-		table.insert(heldToasts, { text = text, tone = tone, icon = icon })
+		table.insert(heldToasts, { text = text, tone = tone, icon = icon, variant = variant })
 		return
 	end
 	local toasts = table.clone(Store.toasts())
@@ -836,6 +852,7 @@ function Store.toast(text: string, tone: ToastTone?, icon: string?)
 		tone = tone or "info" :: ToastTone,
 		icon = icon,
 		count = 1,
+		variant = variant,
 	})
 	Store.toasts(toasts)
 	dismissLater(lastToast)

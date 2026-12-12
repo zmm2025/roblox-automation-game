@@ -4,11 +4,11 @@
 -- or Voidheart slammed across the middle with bars closing in at the top and bottom (Store.reveal), and a button to go
 -- and look at a find the camera couldn't go to by itself (Store.look).
 
-local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
+local Comfort = require("../../state/Comfort")
 local Icon = require("../components/Icon")
 local Label = require("../components/Label")
 local Lane = require("./Lane")
@@ -119,7 +119,7 @@ local function Slam(): any
 	Vide.effect(function()
 		if present() then
 			local spinning = RunService.PreRender:Connect(function(dt)
-				if not GuiService.ReducedMotionEnabled then
+				if not Comfort.still() then
 					wheel.Rotation += SPIN_DEGREES * dt
 				end
 				hue((Vide.untrack(hue) + dt / RAINBOW_SECONDS) % 1)
@@ -136,7 +136,7 @@ local function Slam(): any
 			return
 		end
 		Vide.untrack(function()
-			if GuiService.ReducedMotionEnabled then
+			if Comfort.still() then
 				words.Scale = 1
 			else
 				-- Lands after the world has held still a moment.

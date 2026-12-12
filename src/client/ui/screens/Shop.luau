@@ -32,7 +32,7 @@ local REGULAR = {
 	effect = 19,
 	pip = 9,
 	button = 196,
-	max = 92,
+	max = 132,
 	price = 28,
 	lock = 18,
 	pad = 18,
@@ -46,7 +46,7 @@ local COMPACT = {
 	effect = 12,
 	pip = 6,
 	button = 132,
-	max = 62,
+	max = 92,
 	price = 19,
 	lock = 12,
 	pad = 10,
@@ -197,12 +197,17 @@ local function Row(id: string, order: number, layout: typeof(REGULAR)): any
 		return Label(more :: any)
 	end
 
+	-- What one press of Max would buy: how many levels, for how much.
+	local function maxPreview(): (number, number, string?)
+		local funds = { cash = Store.cash(), sparks = Store.sparks() }
+		return Upgrades.maxBuy(Store.upgrades(), id, funds, progress(), Upgrades.MOST_AT_ONCE)
+	end
+
 	return New("Frame")({
 		Name = id,
-		-- What's on sale comes first, then what isn't yet, and what is finished with last.
-		LayoutOrder = function()
-			return if onSale() then order elseif locked() then order + 100 else order + 200
-		end,
+		-- Always in the same place, whether it's on sale, locked or finished with, so that a row never moves under the
+		-- player's finger.
+		LayoutOrder = order,
 		Size = UDim2.new(1, 0, 0, layout.row),
 		BackgroundColor3 = Theme.colors.white,
 		Shape.corner(layout.row * 0.22),
@@ -338,13 +343,42 @@ local function Row(id: string, order: number, layout: typeof(REGULAR)): any
 			onActivated = function()
 				Net.BuyUpgrade.fire({ id = id, max = true })
 			end,
+			-- What it will buy, before it's pressed: "Max +12" over "$34K".
 			Label({
-				Text = Strings.shop.buyMax,
-				size = layout.price,
-				Size = UDim2.fromScale(1, 1),
+				Name = "Levels",
+				Text = function()
+					local count = maxPreview()
+					return if count > 0
+						then Text.fill(Strings.shop.maxLevels, { count = count })
+						else Strings.shop.buyMax
+				end,
+				size = layout.price * 0.8,
+				fit = true,
+				AnchorPoint = Vector2.new(0.5, 0),
+				Position = function()
+					return if maxPreview() > 0 then UDim2.fromScale(0.5, 0.08) else UDim2.fromScale(0.5, 0.25)
+				end,
+				Size = UDim2.fromScale(0.86, 0.46),
 				color = function()
 					return if affordable() then Theme.colors.white else Theme.colors.muted
 				end,
+			}),
+			Label({
+				Name = "Total",
+				Visible = function()
+					return (maxPreview()) > 0
+				end,
+				Text = function()
+					local _, total, currency = maxPreview()
+					return if currency == "sparks"
+						then Text.fill(Strings.shop.maxSparks, { count = NumberFormat.commas(total) })
+						else NumberFormat.cash(total)
+				end,
+				size = layout.price * 0.7,
+				fit = true,
+				AnchorPoint = Vector2.new(0.5, 1),
+				Position = UDim2.fromScale(0.5, 0.92),
+				Size = UDim2.fromScale(0.86, 0.38),
 			}),
 		}),
 		New("Frame")({

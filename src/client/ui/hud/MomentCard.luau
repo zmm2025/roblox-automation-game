@@ -3,11 +3,11 @@
 -- Store.moment, big at the bottom of the screen, below the player: something new. In build mode it's above the hotbar.
 -- It goes by itself, or sooner with a tap.
 
-local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
+local Comfort = require("../../state/Comfort")
 local Icon = require("../components/Icon")
 local Label = require("../components/Label")
 local Motion = require("../Motion")
@@ -208,7 +208,7 @@ return function(): any
 							-- Each lands with a bump.
 							New("UIScale")({
 								Vide.action(function(scale)
-									if not GuiService.ReducedMotionEnabled then
+									if not Comfort.still() then
 										(scale :: UIScale).Scale = 0.2
 										TweenService:Create(scale, BUMP, { Scale = 1 }):Play()
 									end

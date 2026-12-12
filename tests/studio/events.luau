@@ -1,7 +1,7 @@
 --!strict
 -- Plays Hyper Veins, Rush Quests and every server event with two players: a Hyper Vein that the other player helps
--- with, a Rush Quest done in time and one missed, and each event from start to finish, with the meteors and the Giant
--- Geode mined by real pickaxe swings. Needs two players, and takes a few minutes:
+-- with, a Rush Quest done in time, one missed and one left behind by time away, and each event from start to finish,
+-- with the meteors and the Giant Geode mined by real pickaxe swings. Needs two players, and takes a few minutes:
 --
 --   node tools/studio/cli.mjs test-multiplayer --players 2
 --   node tools/studio/cli.mjs studios                          (in another terminal, for the server's id)
@@ -221,6 +221,22 @@ local function finish(kind: string, a: Player)
 	check(over, `{kind} ends, and the countdown is to the next one`)
 end
 
+-- One under way when the player goes away for a while: the server forgets it, and the card mustn't stay behind at 0:00.
+local function rushAfterAway(a: Player)
+	check(play("rush", a) == true, "a Rush Quest is offered before time away")
+	waitUntil(3, function()
+		return shown(a).rush ~= nil
+	end)
+	play("away", a, 90)
+	check(
+		waitUntil(10, function()
+			return shown(a).rush == nil
+		end),
+		"after time away the old Rush card is gone"
+	)
+	check(state(a).rush.active == nil, "and the server has none under way")
+end
+
 local function goldRush(a: Player, b: Player)
 	start("goldRush", a, b)
 	check(play("events").luck == Content.events.goldRush.luckPermille, "luck is x5")
@@ -342,6 +358,7 @@ local function run()
 	overdrive(a, b)
 	meteorShower(a, b)
 	giantGeode(a, b)
+	rushAfterAway(a)
 end
 
 task.spawn(function()

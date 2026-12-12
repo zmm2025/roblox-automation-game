@@ -3,10 +3,10 @@
 -- A number that rolls to its new value, pops when it goes up and flashes when it jumps.
 --   Counter { value = Store.cash, format = NumberFormat.cash, size = 52, Size = ... }
 
-local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Comfort = require("../../state/Comfort")
 local Label = require("./Label")
 local Motion = require("../Motion")
 local New = require("../New")
@@ -60,7 +60,7 @@ return function(props: Props): any
 
 	local function rollTo(target: number)
 		stop()
-		if GuiService.ReducedMotionEnabled then
+		if Comfort.still() then
 			show(target)
 			return
 		end

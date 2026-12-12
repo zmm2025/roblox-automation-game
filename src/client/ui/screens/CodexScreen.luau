@@ -9,6 +9,7 @@ local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Comfort = require("../../state/Comfort")
 local Anchors = require("../Anchors")
 local Codex = require(ReplicatedStorage.Shared.rules.Codex)
 local Content = require(ReplicatedStorage.Shared.content.Content)
@@ -539,7 +540,7 @@ return function(): any
 		})
 		local bounce: UIScale = New("UIScale")({}) :: any
 		Vide.effect(function()
-			if not glowing() or GuiService.ReducedMotionEnabled then
+			if not glowing() or Comfort.still() then
 				return
 			end
 			local loop = game:GetService("TweenService"):Create(bounce, BOUNCE, { Scale = 1.07 })
@@ -756,9 +757,11 @@ return function(): any
 						Visible = function()
 							return current().discovered
 						end,
-						New("UIScale")({ Motion.popWhen(function()
-							return current().discovered
-						end, 1.6) }),
+						New("UIScale")({
+							Motion.popWhen(function()
+								return current().discovered
+							end, 1.6),
+						}),
 					}),
 					Icon({
 						name = "trophy",
@@ -1081,7 +1084,7 @@ return function(): any
 			LayoutOrder = 3,
 			Text = function()
 				if not paneKnown() then
-					return Strings.codex.hidden
+					return Wording.findHint(selected())
 				end
 				local cash = NumberFormat.cash(Lookup.items[selected()].value)
 				return Text.fill(Strings.codex.value, { cash = cash })
@@ -1092,6 +1095,7 @@ return function(): any
 				return if paneKnown() then Theme.colors.gold else Theme.colors.muted
 			end,
 			TextWrapped = true,
+			AutomaticSize = Enum.AutomaticSize.Y,
 			Size = UDim2.new(1, 0, 0, layout.rowText + 6),
 		}),
 		New("Frame")({

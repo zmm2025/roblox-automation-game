@@ -742,7 +742,10 @@ local function step(self: Bot)
 			-- Not while the guide is teaching layer 1, nor while a boost would throw the measured pace off.
 			local canOffer = (self.progress.deepest > 1 or self.progress.recores > 0)
 				and Rush.settled(now, self.boostedUntil)
-			local rates = Rush.rates(self.tally, now, self.tallySince)
+			if Rush.stalled(rush, now, Rush.selling(self.tally, now)) then
+				heardRush(self, Rush.drop(rush, now))
+			end
+			local rates = Rush.rates(self.tally, now, self.tallySince, true)
 			heardRush(self, Rush.step(rush, now, canOffer, rates, Wallet.liveRate(self.rate, now)))
 		end
 		self.salesAt[second] = self.sales
@@ -1575,10 +1578,8 @@ local function recore(self: Bot)
 	self.fast = false
 	self.tally = Rush.newTally(now)
 	self.tallySince = now
-	local rush = self.rush
-	if rush and rush.active then
-		rush.active.endsAt = now
-		heardRush(self, Rush.step(rush, now, false, {}, 0))
+	if self.rush then
+		heardRush(self, Rush.drop(self.rush, now))
 	end
 	takeStock(self)
 	spend(self, "read", Settings.breakthroughSeconds)

@@ -133,6 +133,20 @@ local function run()
 	local sparks = before.wallet.sparks
 	-- More in the backpack than the Bigger Bag it goes back to holds.
 	playDebug:Invoke("ore", a, "sunstone_ore", shown(a).backpack.capacity + 5)
+	-- The quest cards from rushing through the layers would hold the Recore's card back for a minute or more.
+	local clear = 0
+	waitUntil(60, function()
+		if shown(a).moment == nil then
+			-- The next card comes a moment after the last goes.
+			clear += 1
+			task.wait(1)
+			return clear >= 3
+		end
+		clear = 0
+		client(a, "dismissMoment")
+		task.wait(0.3)
+		return false
+	end)
 	client(a, "recore")
 	check(
 		waitUntil(10, function()
@@ -140,7 +154,27 @@ local function run()
 		end),
 		"the Recore button did a Recore"
 	)
-	task.wait(2)
+	-- Before the finale there is no Star Beacon: the Recore shows the Core growing and its own celebration, and never
+	-- the finale's title or a Beacon. Its card waits for the Core's cinematic and any cards before it.
+	local litEarly, celebrated, playedCore = false, false, false
+	waitUntil(20, function()
+		local seen = shown(a)
+		if seen.finale then
+			playedCore = true
+			litEarly = litEarly or seen.finale.lit == true or seen.finale.tier ~= 0
+		end
+		if seen.moment and string.find(seen.moment.title, "Recore") then
+			celebrated = true
+		end
+		return celebrated and playedCore
+	end)
+	check(not litEarly, "the first Recore never says the Star Core is lit, nor shows a Beacon")
+	check(playedCore, "it shows the Core Drill growing")
+	check(celebrated, "and celebrates the Recore")
+	local rim = client(a, "rim")
+	local beacon = rim and rim.beacons and rim.beacons[tostring(plotIndex)]
+	check(beacon == nil or (beacon.tier or 0) == 0, "there is no Beacon on the Rim yet")
+	task.wait(1)
 	local after = state(a).data
 	check(after.progress.deepest == 1 and state(a).floors == 1, "it went back to layer 1, with the other floors shut")
 	check(after.wallet.cash == Content.tuning.startingCash, `cash went back to ${after.wallet.cash}`)

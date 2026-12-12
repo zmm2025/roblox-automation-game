@@ -56,6 +56,8 @@ local shown: string? = nil
 local tint: ColorCorrectionEffect? = nil
 local overdriveOn = false
 local rushSeconds = 0
+-- A Rush Quest whose time ran out this long ago is put away, even if the server never said so.
+local RUSH_GRACE_SECONDS = 2
 local lastSparkle = 0
 
 local function now(): number
@@ -298,7 +300,10 @@ local function updateRush()
 	local rush = Store.rush()
 	if rush and not rush.won then
 		local left = math.max(math.ceil(rushEndsAt - now()), 0)
-		if left ~= rush.secondsLeft then
+		if left == 0 and now() >= rushEndsAt + RUSH_GRACE_SECONDS then
+			-- Its time is up and the server hasn't said it was won: it's over, whatever became of the message.
+			Store.rush(nil)
+		elseif left ~= rush.secondsLeft then
 			setRush({ secondsLeft = left })
 		end
 	end

@@ -349,6 +349,13 @@ local function Layout(compact: boolean): any
 			label = function()
 				local rebuild = Store.rebuild()
 				local price = if rebuild then math.max(rebuild.price, 0) else 0
+				if rebuild and rebuild.left > 0 then
+					-- Only part of it can be paid for now, such as the free belts: say what the rest will cost.
+					return Text.fill(
+						Strings.build.rebuild.partial,
+						{ cash = NumberFormat.cash(price), left = NumberFormat.cash(rebuild.left) }
+					)
+				end
 				return Text.fill(Strings.build.rebuild.price, { cash = NumberFormat.cash(price) })
 			end,
 			icon = "copy",

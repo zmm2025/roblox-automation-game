@@ -3,6 +3,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Comfort = require("../state/Comfort")
 local Eye = require(script.Parent.Eye)
 local Pieces = require(script.Parent.Pieces)
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
@@ -93,7 +94,8 @@ function Effects.burst(position: Vector3, color: Color3, count: number, always: 
 	local attachment = particles.Parent :: Attachment
 	attachment.WorldPosition = position
 	particles.Color = ColorSequence.new(color:Lerp(Color3.new(1, 1, 1), 0.35), color)
-	particles:Emit(count)
+	-- Fewer at a lower Visual FX level.
+	particles:Emit(Comfort.particles(count))
 end
 
 function Effects.dust(position: Vector3, count: number)

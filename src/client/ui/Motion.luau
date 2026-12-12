@@ -2,10 +2,10 @@
 -- Animations. They run on TweenService, so nothing costs anything once it has stopped moving. All of them respect the
 -- player's reduced motion setting.
 
-local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
+local Comfort = require("../state/Comfort")
 local Theme = require("./Theme")
 local Vide = require(ReplicatedStorage.Packages.Vide)
 
@@ -13,7 +13,7 @@ local Motion = {}
 
 -- Moves properties to new values.
 function Motion.tween(instance: Instance, info: TweenInfo, goal: { [string]: any })
-	if GuiService.ReducedMotionEnabled then
+	if Comfort.still() then
 		for property, value in goal do
 			(instance :: any)[property] = value
 		end
@@ -42,7 +42,7 @@ end
 
 -- Bumps a UIScale up and lets it settle back to 1.
 function Motion.pop(scale: UIScale, peak: number)
-	if GuiService.ReducedMotionEnabled then
+	if Comfort.still() then
 		return
 	end
 	local grow = TweenService:Create(scale, Theme.motion.pop, { Scale = peak })
@@ -74,7 +74,7 @@ end
 function Motion.breathe(active: () -> boolean, size: number): any
 	return Vide.action(function(instance)
 		Vide.effect(function()
-			if not active() or GuiService.ReducedMotionEnabled then
+			if not active() or Comfort.still() then
 				return
 			end
 			local loop = TweenService:Create(instance, Theme.motion.breathe, { Scale = size })

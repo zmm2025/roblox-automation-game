@@ -1,6 +1,11 @@
 --!strict
 -- Rush Quests: every few minutes, a timed quest to sell more of something the player's factory already makes, for cash
 -- and Sparks. Missing one costs nothing. Times are in seconds on any clock that only goes up.
+--
+-- One only asks for what the factory makes steadily, so that the player can aim for it: something it sold in every part
+-- of the last minute. Gems come out of Geodes at random, so they are only ever asked for as "any Gem" (the item
+-- `Rush.ANY_GEM`). One ends when its time is up, at a Recore, and once the factory has sold none of it for a minute,
+-- when it can no longer be made.
 
 local Content = require("../content/Content")
 local Hash = require("../sim/Hash")
@@ -45,6 +50,34 @@ local WAIT_ROLL = 1
 
 local Rush = {}
 
+-- What a Rush Quest asks for when it wants any Gem.
+Rush.ANY_GEM = "gem"
+
+-- What a sale counts as: its item, or any Gem for a gem.
+function Rush.key(item: string): string
+	local def = Lookup.items[item]
+	return if def and def.kind == "gem" then Rush.ANY_GEM else item
+end
+
+-- What one of something is worth, to choose what earns a factory most. Any Gem is valued as the least gem, the one
+-- Crackers mostly give.
+local leastGem: number? = nil
+function Rush.valueOf(key: string): number
+	if key == Rush.ANY_GEM then
+		if leastGem == nil then
+			local least = math.huge
+			for _, item in Content.items do
+				if item.kind == "gem" then
+					least = math.min(least, item.value)
+				end
+			end
+			leastGem = least
+		end
+		return leastGem :: number
+	end
+	return Lookup.items[key].value
+end
+
 local function tuning()
 	return Content.events.rush
 end
@@ -76,12 +109,12 @@ function Rush.settled(now: number, boostedUntil: number): boolean
 	return now >= boostedUntil + tuning().measureSeconds
 end
 
--- What to ask for, from how many of each item a second the factory sells: the one that earns it most. Nil if it sells
--- nothing.
+-- What to ask for, from how many of each item a second the factory sells steadily: the one that earns it most. Nil if
+-- it sells nothing.
 function Rush.pick(rates: { [string]: number }): (string?, number)
 	local best: string?, bestCash, bestRate = nil, 0, 0
 	for item, rate in rates do
-		local cash = rate * Lookup.items[item].value
+		local cash = rate * Rush.valueOf(item)
 		-- A tie goes to the first by name, so that it doesn't depend on the order of the table.
 		if cash > bestCash or cash == bestCash and best ~= nil and item < best then
 			best, bestCash, bestRate = item, cash, rate
@@ -125,6 +158,28 @@ function Rush.step(state: State, now: number, canOffer: boolean, rates: { [strin
 	return { kind = "Offered", offer = offer }
 end
 
+-- Ends the one under way now, as missed: at a Recore, or once its item can no longer be made.
+function Rush.drop(state: State, now: number): Change?
+	local active = state.active
+	if active == nil then
+		return nil
+	end
+	state.active = nil
+	state.nextAt = now + Rush.interval(state.seed, state.count + 1)
+	return { kind = "Missed", offer = active }
+end
+
+-- Whether the one under way asks for something the factory can no longer make: it has run for a minute, and the factory
+-- has sold none of it in the last minute. `selling` is what Rush.selling gives.
+function Rush.stalled(state: State, now: number, selling: { [string]: boolean }): boolean
+	local active = state.active
+	if active == nil then
+		return false
+	end
+	local startedAt = active.endsAt - tuning().durationSeconds
+	return now - startedAt >= tuning().measureSeconds and not selling[active.item]
+end
+
 -- Offers one now, for testing, unless one is under way.
 function Rush.force(state: State, now: number, rates: { [string]: number }, income: number): Change?
 	if state.active then
@@ -134,15 +189,23 @@ function Rush.force(state: State, now: number, rates: { [string]: number }, inco
 	return Rush.step(state, now, true, rates, income)
 end
 
--- Counts what was sold, by belt or by hand, towards the one under way. Any variant counts.
+-- Counts what was sold, by belt or by hand, towards the one under way. Any variant counts, and any gem for any Gem.
 function Rush.count(state: State, sold: Types.Counts): Change?
 	local active = state.active
-	local variants = active and sold[active.item]
-	if active == nil or variants == nil then
+	if active == nil then
 		return nil
 	end
-	for _, count in variants do
-		active.sold += count
+	local counted = false
+	for item, variants in sold do
+		if Rush.key(item) == active.item then
+			counted = true
+			for _, count in variants do
+				active.sold += count
+			end
+		end
+	end
+	if not counted then
+		return nil
 	end
 	if active.sold < active.count then
 		return { kind = "Progress", offer = active }
@@ -178,28 +241,55 @@ function Rush.tally(tally: Tally, now: number, sold: Types.Counts)
 		tally.seconds[tally.second % tuning().measureSeconds + 1] = bucket
 	end
 	for item, variants in sold do
+		local key = Rush.key(item)
 		for _, count in variants do
-			bucket[item] = (bucket[item] or 0) + count
+			bucket[key] = (bucket[key] or 0) + count
 		end
 	end
 end
 
--- Items a second of each, over the measure. It counts only the seconds since `since`, as the factory may be newer.
-function Rush.rates(tally: Tally, now: number, since: number): { [string]: number }
+-- Items a second of each, over the measure, with gems together as any Gem. It counts only the seconds since `since`, as
+-- the factory may be newer. With `steady`, only what was sold in every part of that time (see `steadyParts`): what the
+-- factory makes all the time, not what it sold once by chance.
+function Rush.rates(tally: Tally, now: number, since: number, steady: boolean?): { [string]: number }
 	moveTo(tally, now)
 	local keep = tuning().measureSeconds
 	local window = math.clamp(math.floor(now) - math.floor(since) + 1, 1, keep)
+	local parts = math.min(tuning().steadyParts, window)
 	local totals: { [string]: number } = {}
+	local seenIn: { [string]: { [number]: boolean } } = {}
 	for ago = 0, window - 1 do
 		local bucket: { [string]: number } = tally.seconds[(tally.second - ago) % keep + 1] or {}
+		local part = ago * parts // window
 		for item, count in bucket do
 			totals[item] = (totals[item] or 0) + count
+			local seen = seenIn[item] or {}
+			seenIn[item] = seen
+			seen[part] = true
 		end
 	end
 	for item, count in totals do
-		totals[item] = count / window
+		local steadily = true
+		if steady then
+			for part = 0, parts - 1 do
+				steadily = steadily and seenIn[item][part] == true
+			end
+		end
+		totals[item] = if steadily then count / window else nil :: any
 	end
 	return totals
+end
+
+-- What the factory has sold any of in the last minute, with gems together as any Gem.
+function Rush.selling(tally: Tally, now: number): { [string]: boolean }
+	moveTo(tally, now)
+	local selling: { [string]: boolean } = {}
+	for _, bucket in tally.seconds do
+		for item in bucket do
+			selling[item] = true
+		end
+	end
+	return selling
 end
 
 return Rush

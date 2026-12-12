@@ -7,6 +7,7 @@ local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Comfort = require("../../state/Comfort")
 local Button = require("../components/Button")
 local Cues = require("../../play/Cues")
 local Icon = require("../components/Icon")
@@ -319,7 +320,7 @@ local function View(vault: Store.Vault, present: () -> boolean): any
 	local start = os.clock()
 	local spinning = false
 	local running = RunService.PreRender:Connect(function(dt)
-		if GuiService.ReducedMotionEnabled then
+		if Comfort.still() then
 			skip()
 			return
 		end

@@ -59,6 +59,8 @@ local CELL = WorldConfig.CELL
 -- The belts' colours, for the slopes.
 local RAIL = Color3.fromHex("#19d3c5")
 local DECK = Colors.of(Visuals.beltDeck)
+-- The gems over an upgraded building: how big, how far apart, and how high over its top.
+local TIER_GEM = { size = 0.9, gap = 1.5, lift = 1.2 }
 
 local BuildingModel = {}
 
@@ -178,7 +180,17 @@ local function addSpan(self: BuildingModel, dir: number)
 	end
 end
 
--- Glowing trim in the colour of the building's Mk.
+-- How high the parts so far reach over the floor.
+local function topOf(self: BuildingModel): number
+	local top = 0
+	for i, offset in self.offsets do
+		top = math.max(top, math.min(offset.Y + self.sizes[i].Y / 2, WorldConfig.FLOOR_HEIGHT / 2))
+	end
+	return top
+end
+
+-- Glowing trim in the colour of the building's Mk. A bigger building gets a band right round its foot, and a glowing
+-- gem for each Mk floating over it, so that an upgraded one reads at a glance from across the floor.
 local function addTrim(self: BuildingModel, kind: string, look: Layout.Look, width: number, depth: number, tier: number)
 	local color = Colors.glow(Visuals.tierColors[math.min(tier, #Visuals.tierColors)])
 	local function strip(size: Vector3, offset: CFrame)
@@ -202,6 +214,22 @@ local function addTrim(self: BuildingModel, kind: string, look: Layout.Look, wid
 		local x = width * CELL / 2 - 0.3
 		for _, side in { -x, x } do
 			strip(Vector3.new(0.3, 0.16, depth * CELL - 2.2), CFrame.new(side, 0.82, 0.5))
+		end
+		-- The band round its foot.
+		local halfX, halfZ = width * CELL / 2 - 0.15, depth * CELL / 2 - 0.15
+		for _, side in { -1, 1 } do
+			strip(Vector3.new(0.34, 0.5, depth * CELL - 0.3), CFrame.new(side * halfX, 0.25, 0))
+			strip(Vector3.new(width * CELL - 0.3, 0.5, 0.34), CFrame.new(0, 0.25, side * halfZ))
+		end
+		-- A gem for each Mk, over the top.
+		local top = topOf(self) + TIER_GEM.lift
+		for index = 1, tier do
+			local along = (index - (tier + 1) / 2) * TIER_GEM.gap
+			add(
+				self,
+				Pieces.block(Vector3.one * TIER_GEM.size, color, Enum.Material.Neon),
+				CFrame.new(along, top, 0) * CFrame.Angles(0, math.pi / 4, math.pi / 4)
+			)
 		end
 	end
 end
@@ -260,11 +288,10 @@ function BuildingModel.new(options: Options): BuildingModel
 			addSlope(self, (look.turn + way) % 4)
 		end
 	end
+	-- How tall the building itself is, before the gems that float over an upgraded one.
+	self.height = topOf(self)
 	if options.tier > 1 then
 		addTrim(self, def.kind, look, width, depth, options.tier)
-	end
-	for i, offset in self.offsets do
-		self.height = math.max(self.height, math.min(offset.Y + self.sizes[i].Y / 2, WorldConfig.FLOOR_HEIGHT / 2))
 	end
 	model.WorldPivot = options.origin * turn
 	return self

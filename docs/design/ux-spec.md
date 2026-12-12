@@ -36,7 +36,6 @@ Input rules:
 - After placing, keep the same part and rotation selected.
 - Disable the default Backpack so number keys are free. Set `DevEnableMouseLock = false`. Base WalkSpeed is ~22, with no sprint.
 - Reserved keys never used: `Esc`, `F9`, `F11`, `F12`, `/`, `I`, `O`, arrow keys.
-- A **Quick Place** setting skips the confirm tick on touch.
 - `ProximityPrompt`s are hidden while in build mode.
 
 ## 2. Build flow
@@ -47,12 +46,12 @@ Input rules:
 - **Placing over belts:** a machine or other part placed on top of belts replaces them, in one step. Drills and belts don't.
 - **Remove Mode:** hovered building gets a red outline; drag a box to remove everything in it. A popup shows the refund.
 - **Move:** pick a building up with its tier and settings (items inside are lost) and place it like a new one.
-- **Upgrade in place:** upgrade directly on the placed building, including dragging a box over buildings to upgrade several at once. Upgrades what there is cash for. Belts and other logistics are upgraded together through Belt Speed in the Shop, never one by one.
+- **Upgrade in place:** upgrade directly on the placed building, including dragging a box over buildings to upgrade several at once. Upgrades what there is cash for. The upgrade tip says what changes when the buildings picked are all the same kind and Mk ("30 to 60 a minute", or a Power Generator's boost). An upgraded building shows its Mk: a glowing band round its base and one gem over its top per Mk, in that Mk's colour. Belts and other logistics are upgraded together through Belt Speed in the Shop, never one by one.
 - **Status icons:** float over machines only when something is wrong: **Needs input** or **Output jammed**. As a gentle, non-error hint, when a machine has passed items through in the last few seconds, a small "passing through" marker shows on its tray so players can see that adding another machine down the line would process more. Belts tint slightly by fullness.
 - **Selection panel (tap a building):** shows building name, what it is doing, rate in items/min, recipe pictures, and buttons for Upgrade, Move, Copy, and Remove.
 - **Sorter filter picker:** tapping a placed **Sorter** (`sorter`) opens a filter picker of item icons (plus "Any Rare" and "Clear") so one thumb chooses which item goes straight ahead.
 - **Cargo Tube channel picker:** tapping a placed **Tube Launcher** (`tube_in`) or **Tube Catcher** (`tube_out`) opens a picker with eight colour channels (**Red**, **Orange**, **Yellow**, **Green**, **Cyan**, **Blue**, **Purple**, **Pink**). Each channel also has a number from `1` to `8`, so colour-blind players can match ends: the number is on every swatch, and in build mode it floats over every Tube Launcher and Tube Catcher. The ring on the tube model takes the chosen channel colour so matching ends read across floors at a glance. While a tube is picked, the numbers of its channel grow and the others fade. Cargo Tubes look like launch and catch with no pipe drawn between them: the Tube Launcher sucks an item up its glass tube with a whoosh, and it drops out of a matching Tube Catcher's tube `1 s` later.
-- **Recipes:** picture cards showing inputs, machine, output, and value. Tap an ingredient to see how to make it. Unknown recipes appear as silhouettes.
+- **Recipes:** a grid of picture cards, one per item, with unknown ones as dark silhouettes. It opens on the current Core Quest's item. The page for an item shows each way to get it (dug from rocks, cracked from Geodes with its chance, or made: inputs, machine, and how many come out), what it sells for, and what it goes into. Tapping an ingredient or a use opens its page, and Back returns. An unknown item shows only a hint of where to find it. It fits one thumb on a phone (843 by 428).
 - **Undo:** reverts the last placement, removal, move, or upgrade batch (at least 20 steps).
 
 ## 3. HUD
@@ -92,7 +91,8 @@ Input rules:
   - Mythic: red burst
   - Secret: white with rainbow edge and a crown
 - **Screens:** the left rail opens **Shop**, **Codex**, **Recore**, and **More** (which links to **Recipes** and **Settings**); the gear opens **Settings**, slot 8 opens the **Build Menu**, and returning with stored earnings opens the **Offline Vault**.
-- **Settings:** Music, Sound FX, and Machines volume in steps of `0` to `10`, plus Mute All (saved with the player's data). Planned for a later pass: **Visual FX** (Full, Reduced, Minimal), Quick Place, and Hide Other Items.
+- **Settings:** Music, Sound FX, and Machines volume in steps of `0` to `10`, Mute All, **Visual FX** (Full, Reduced, Minimal), and **Hide Other Items** (draws only the player's own plot's items), all saved with the player's data.
+- **Shop:** rows keep a fixed order, so a row never jumps when something is bought. The Max button says what it will do ("Max +12" over "$34K"), buying at most 500 levels at once.
 
 ## 4. Onboarding
 
@@ -104,7 +104,6 @@ Input rules:
 - It points in four ways: an arrow and glow on a thing, chevrons along the way to it, a bouncing arrow at a button, and an arrow at the edge of the screen for anything out of view. None of them take input.
 - A finished Core Quest shows one card with everything it unlocked. The card goes after `2.6 s` or with a tap, cards queue so there is only ever one, and the guide waits for it. Then the new thing is pointed out in the hotbar or at the Shop.
 - Anything that comes between the camera and the player fades out: buildings and cave decorations.
-- Unlocking a new machine plays a 3-second in-world demo (ghost ore goes in, product comes out) the first time it is selected.
 
 ## 5. Feedback ("juice") in build order
 
@@ -116,7 +115,7 @@ Effect size is inverse to frequency: tiny effects for things that happen constan
 4. **Upgrade:** `60 ms` local freeze, white-hot flash, 360-degree spin, `"Mk 2!"` slam, rising note.
 5. **Buttons and panels:** button press `0.08 s` to `0.92` scale, release `0.25 s` with overshoot; panels animate in `0.28 s` with overshoot and out in `0.15 s`.
 6. **Living factory:** belts scroll, machines pulse on their work beat, each machine has one glowing "face" that blinks, and drills spin and spit chips.
-7. **Variant item:** Shiny plays a rarity-coloured beam and aura travelling with the item plus a sting (local only, no banner). Golden adds a brief soft flash and a short skippable camera push-in for the owner, plus one line in a small server ticker for everyone else (no banner). Prismatic and Voidheart trigger a full server banner.
+7. **Variant item:** Shiny plays a rarity-coloured beam and aura travelling with the item plus a sting, and a small banner for the owner. Each rarer variant's banner is bigger and in its own colour (Shiny cyan, Golden gold, Prismatic pink, Voidheart purple). Golden adds a brief soft flash and a short skippable camera push-in for the owner, plus one line in a small server ticker for everyone else (no banner). Prismatic and Voidheart trigger a full server banner.
 8. **Layer breakthrough:** the full sequence described in [Game design](game-design.md#7-progression-inside-a-layer), about `9 s` long. This is each layer's headline spectacle. The server has already opened the layer, so the ride is only for show, and it ends with the player standing in front of the new floor's Core. Popups wait until it is over. With reduced motion the screen fades to dark and back instead.
 9. **Core Quest complete:** a dozen coin icons arc to the counter, the Core Charge leaps, and the unlock card flips in.
 10. **Geode crack:** shake, crack lines, burst, rarity beam, and the gem pops up and rotates.
@@ -128,7 +127,7 @@ Effect size is inverse to frequency: tiny effects for things that happen constan
 16. **Cargo Tubes:** a Tube Launcher sucks an item up its glass tube with a whoosh; `1 s` later it drops out of a matching Tube Catcher's tube with a soft pop. Nothing is drawn between them.
 17. **Finale (Star Beacon):** completing layer 6's last quest lights the player's personal **Star Beacon** monument on the Top Rim (visible to everyone in the server), plays the biggest effect in the game, awards a large Sparks sum, and offers Recore 2. Each Recore after the finale raises the Star Beacon a tier (taller, brighter, new colour) for the whole server to see, alongside the bigger Core Drill.
 
-**Comfort rules:** never show more than one full-screen flash per second, never flash red, and never strobe. Honour Roblox's reduced-motion setting. The `Reduced` Visual FX level removes screen shake, flashes, and freezes, and halves particles.
+**Comfort rules:** never show more than one full-screen flash per second, never flash red, and never strobe. Honour Roblox's reduced-motion setting. The `Reduced` Visual FX level removes screen shake, flashes, and freezes, and halves particles and confetti. `Minimal` also cuts particles to a fifth, drops confetti, and is motion-safe: everything that would move the camera or slide on screen happens at once, as with Roblox's reduced-motion setting.
 
 ## 6. Look
 

@@ -92,6 +92,9 @@ local Events = {
 		durationSeconds = 180,
 		-- What the factory sold over this long sets how many to ask for.
 		measureSeconds = 60,
+		-- Only something sold in each of this many equal parts of that time is asked for: what the factory makes
+		-- steadily, not a rare drop it sold once.
+		steadyParts = 4,
 		-- Asks for this share of what the factory would sell at that pace, in permille. A factory's pace wavers, so a
 		-- little under it still needs the player to keep it running and push; any more and most are missed.
 		pushPermille = 950,

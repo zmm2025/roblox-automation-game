@@ -2,11 +2,11 @@
 -- What points at things in the world: an arrow that bobs over them, a beam of light, an outline on the floor, and a
 -- trail of chevrons to follow. There's one of each, moved around.
 
-local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Comfort = require("../state/Comfort")
 local Pieces = require(script.Parent.Parent.factory.Pieces)
 local Theme = require("../ui/Theme")
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
@@ -110,7 +110,7 @@ end
 local function placeArrow(spot: Spot, clock: number)
 	local camera = workspace.CurrentCamera
 	local tip = spot.frame.Position + Vector3.yAxis * spot.height
-	local bob = if GuiService.ReducedMotionEnabled then 0.5 else math.abs(math.sin(clock / BOB_SECONDS * math.pi))
+	local bob = if Comfort.still() then 0.5 else math.abs(math.sin(clock / BOB_SECONDS * math.pi))
 	local at = tip + Vector3.yAxis * (0.8 + BOB_STUDS * bob)
 	local toCamera = (camera.CFrame.Position - at) * Vector3.new(1, 0, 1)
 	local frame = if toCamera.Magnitude > 0.1 then CFrame.lookAt(at, at + toCamera) else CFrame.new(at)
@@ -120,7 +120,7 @@ local function placeArrow(spot: Spot, clock: number)
 end
 
 local function placeLines(spot: Spot, clock: number)
-	local beat = if GuiService.ReducedMotionEnabled then 0 else 0.5 + 0.5 * math.sin(clock * 6)
+	local beat = if Comfort.still() then 0 else 0.5 + 0.5 * math.sin(clock * 6)
 	local width, depth = spot.width + beat * 0.9, spot.depth + beat * 0.9
 	local floor = spot.frame * CFrame.new(0, FLOAT_STUDS, 0)
 	for side, part in lines do
@@ -174,7 +174,7 @@ local function placeChevrons(spot: Spot, clock: number)
 		total += lengths[index]
 	end
 	local gap = math.max(CHEVRON_GAP, total / CHEVRONS)
-	local offset = if GuiService.ReducedMotionEnabled then 0 else (clock * CHEVRON_SPEED) % gap
+	local offset = if Comfort.still() then 0 else (clock * CHEVRON_SPEED) % gap
 	local used = 0
 	for index = 1, CHEVRONS do
 		local along = offset + (index - 1) * gap
@@ -215,7 +215,7 @@ local function frame()
 	placeLines(spot, clock)
 	placeChevrons(spot, clock)
 	beam.CFrame = CFrame.new(spot.frame.Position + Vector3.yAxis * BEAM_STUDS / 2) * CFrame.Angles(0, 0, math.pi / 2)
-	beam.Transparency = if GuiService.ReducedMotionEnabled then 0.75 else 0.75 + 0.08 * math.sin(clock * 5)
+	beam.Transparency = if Comfort.still() then 0.75 else 0.75 + 0.08 * math.sin(clock * 5)
 end
 
 -- Points at something, or at nothing with nil.
