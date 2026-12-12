@@ -62,6 +62,19 @@ const perLayer = (name, limits, show, measure, first = 1) =>
 		measure: (games) => measure(games, first + i),
 	}));
 
+/** Cash earned a minute on a layer, the first time it was reached. */
+const cashPerMinute = (report, layer) => {
+	const on = layerOf(report, layer);
+	return on?.done && on.finish > on.start ? (on.earned * MINUTE) / (on.finish - on.start) : undefined;
+};
+
+/** How much more a player who plays earns than one who waits. Nothing to compare counts as not enough. */
+const activeOverIdle = ({ active, idle }, layer) => {
+	const busy = cashPerMinute(active, layer);
+	const waits = cashPerMinute(idle, layer);
+	return busy !== undefined && waits ? busy / waits : 0;
+};
+
 const goalsOn = (report, layer) => (layerOf(report, layer) ? goalTimes(report, layer) : []);
 
 // `measure` gets the reports of one seed's games: { active, casual, idle }. Luck decides a lot in one game, so the
@@ -174,6 +187,7 @@ const TARGETS = [
 		({ active }, layer) => waiting(active, layer),
 		4,
 	),
+	...perLayer("Active's cash a minute next to idle's", Array(5).fill([1.3, undefined]), ratio, activeOverIdle, 2),
 	...perLayer("Idle's time next to active's", Array(6).fill([undefined, 1.6]), ratio, ({ active, idle }, layer) =>
 		timeOn(idle, layer) / timeOn(active, layer),
 	),

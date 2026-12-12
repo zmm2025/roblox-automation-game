@@ -31,6 +31,8 @@ export type State = {
 	firstShiny: boolean,
 	-- How many times as often as usual Hyper Veins come.
 	veinRate: number,
+	-- A new player's own meteor has landed.
+	miniMeteor: boolean,
 	-- How many Recores there have been, and the deepest layer whose quests had all been done before one.
 	recores: number,
 	cleared: number,
@@ -75,6 +77,7 @@ function Progress.new(): State
 		codexLuck = false,
 		firstShiny = false,
 		veinRate = 1,
+		miniMeteor = false,
 		recores = 0,
 		cleared = 0,
 		beacon = 0,

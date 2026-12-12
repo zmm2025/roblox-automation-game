@@ -11,8 +11,9 @@
 // ends up with. `compare` draws this version next to the reports in a folder, such as a copy of an earlier version's
 // build/balance. The plans it follows are in tools/balance/plans.luau.
 //
-// The simulated player can't do Rush Quests or events, visit anyone, or buy with Sparks, so a real one earns a little
-// more than it does.
+// The active and casual players go for Hyper Veins and Rush Quests and mine event meteors, and the active one goes up
+// for the Giant Geode; tools/balance/settings.luau says how much of each. The one who only builds does none of it. None
+// of them visit anyone or buy with Sparks, so a real player earns a little more.
 
 import { existsSync } from "node:fs";
 import path from "node:path";

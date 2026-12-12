@@ -45,6 +45,7 @@ world:step()
 | `itemId(item)`, `variantId(variant)` | The ids of the numbers `forEachItem` gives. |
 | `hasRecipe(plotId, recipeId)` | Whether the plot's machines may use a recipe. False for a boosted one that isn't unlocked. |
 | `power(plotId)` | `boost, max`: what generators add to the plot's speed now, and the most they can, in permille. |
+| `speed(plotId)` | The plot's speed for drills and machines, in permille, as `SetSpeed` last set it. |
 | `placement(plotId)` | What `Placement.canPlace` needs. |
 
 The Core counts as a building on each floor, with the id `-floor`. `layout` and `forEachBuilding` leave it out.

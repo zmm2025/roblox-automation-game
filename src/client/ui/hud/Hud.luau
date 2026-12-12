@@ -5,6 +5,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local BoostChips = require("./BoostChips")
 local BuildBar = require("./BuildBar")
 local BuildButtons = require("./BuildButtons")
 local BuildMode = require("../../build/BuildMode")
@@ -20,6 +21,7 @@ local New = require("../New")
 local OrderCard = require("./OrderCard")
 local PowerMeter = require("./PowerMeter")
 local Rail = require("./Rail")
+local RushCard = require("./RushCard")
 local Settings = require(ReplicatedStorage.Shared.rules.Settings)
 local Store = require("../../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
@@ -38,6 +40,11 @@ local REGULAR = {
 	gaugeGap = 18,
 	gaugeWidth = 124,
 	orderRight = 94,
+	orderHeight = 132,
+	-- The Rush Quest card sits under the order card, clear of the depth gauge.
+	rushRight = 152,
+	power = 40,
+	boost = 34,
 	event = 42,
 	barBottom = 18,
 	-- How tall the build bar is.
@@ -53,6 +60,10 @@ local COMPACT = {
 	gaugeGap = 8,
 	gaugeWidth = 78,
 	orderRight = 96,
+	orderHeight = 74,
+	rushRight = 96,
+	power = 26,
+	boost = 24,
 	event = 28,
 	barBottom = 4,
 	barHeight = 135,
@@ -121,6 +132,31 @@ local function Layout(compact: boolean): any
 			AnchorPoint = Vector2.new(0.5, 0),
 			Position = UDim2.new(0.5, layout.centreShift, 0, top + layout.event + 8),
 		}),
+
+		BoostChips({
+			height = layout.boost,
+			AnchorPoint = Vector2.new(0.5, 0),
+			Position = function()
+				local below = top + layout.event + 8 + (if Store.power() then layout.power + 6 else 0)
+				return UDim2.new(0.5, layout.centreShift, 0, below)
+			end,
+		}),
+
+		sliding(
+			"RushSlide",
+			function()
+				return notBuilding() and Store.rush() ~= nil
+			end,
+			Vector2.new(520, 0),
+			RushCard({
+				compact = compact,
+				AnchorPoint = Vector2.new(1, 0),
+				Position = function()
+					local below = if Store.order() then top + layout.orderHeight + 8 else top
+					return UDim2.new(1, -layout.rushRight, 0, below)
+				end,
+			})
+		),
 
 		sliding(
 			"OrderSlide",

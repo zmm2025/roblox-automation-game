@@ -26,6 +26,11 @@ local SHAKES: { [string]: number } = {
 	QuestComplete = 0.4,
 	Unlock = 0.3,
 	Arrive = 0.8,
+	VeinHit = 0.25,
+	Overcharge = 0.5,
+	RushWin = 0.4,
+	MeteorLand = 0.35,
+	GeodeCrack = 0.7,
 }
 
 local CONFETTI = { Theme.colors.gold, Color3.fromHex("#ff5fb8"), Color3.fromHex("#4de8ff"), Theme.colors.mint }
@@ -56,12 +61,14 @@ local function hear(name: string)
 	if shake then
 		Shake.add(shake)
 	end
-	if name == "QuestComplete" then
+	if name == "QuestComplete" or name == "RushWin" then
 		confetti(1)
 	elseif name == "Bought" then
 		confetti(0.6)
 	elseif name == "Arrive" then
 		confetti(1.6)
+	elseif name == "GeodeCrack" then
+		confetti(1.4)
 	end
 end
 

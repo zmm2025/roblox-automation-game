@@ -322,22 +322,24 @@ describe("Hyper Veins", function()
 		local command: any = Mining.overcharge(buildings, 1, 100)
 		expect(command.kind).toBe("Boost")
 		expect(command.permille).toBe(3_000)
-		expect(command.untilTick).toBe(500)
+		expect(command.untilTick).toBe(100 + Content.handTools.hyperVein.overchargeSeconds * 10)
 		expect(#command.buildingIds).toBe(2)
 		for _, id in command.buildingIds do
 			expect(ids[id]).toBe(true)
 		end
 	end)
 
-	it("triple a drill for 400 ticks", function()
+	it("triple a drill for as long as the overcharge lasts", function()
 		local world, buildings = factory()
 		local item = Content.floors[1].nodes[1].item
 		world:apply(1, Mining.overcharge(buildings, 1, world:tick(1)))
-		local function made(): number
-			simkit.steps(world, 400)
+		local function made(ticks: number): number
+			simkit.steps(world, ticks)
 			return simkit.total(world:drainStats(1).produced, item)
 		end
-		expect(made()).toBeCloseTo(60, 1)
-		expect(made()).toBeCloseTo(20, 1)
+		-- The drill makes 20 in 400 ticks.
+		local ticks = Content.handTools.hyperVein.overchargeSeconds * 10
+		expect(made(ticks)).toBeCloseTo(3 * 20 * ticks / 400, 1)
+		expect(made(400)).toBeCloseTo(20, 1)
 	end)
 end)

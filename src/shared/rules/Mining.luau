@@ -20,6 +20,8 @@ export type State = {
 	geodeHits: number,
 	-- Hits on mixed veins, ever.
 	mixedHits: number,
+	-- Gems from anything but a geode node, ever: meteors and prizes.
+	gems: number,
 }
 
 export type Hit =
@@ -46,14 +48,14 @@ export type Vein = { floor: number, node: Types.NodeDef, endsAt: number, hits: n
 export type VeinEvent = { kind: "VeinStarted", vein: Vein } | { kind: "VeinEnded", vein: Vein }
 
 -- Sets apart the different things rolled with one seed.
-local GEM_ROLL, WAIT_ROLL, NODE_ROLL = 1, 2, 3
+local GEM_ROLL, WAIT_ROLL, NODE_ROLL, OTHER_GEM_ROLL = 1, 2, 3, 4
 
 local Mining = {}
 
 -- The pickaxe -----------------------------------------------------------------------------------------------------
 
 function Mining.new(seed: number): State
-	return { seed = seed, bag = {}, hitAt = nil, geodeHits = 0, mixedHits = 0 }
+	return { seed = seed, bag = {}, hitAt = nil, geodeHits = 0, mixedHits = 0, gems = 0 }
 end
 
 function Mining.bagCount(state: State): number
@@ -64,15 +66,15 @@ function Mining.bagCount(state: State): number
 	return total
 end
 
--- The gem inside the geode cracked by the player's `hits`th hit on one.
-local function rollGem(seed: number, hits: number): string
+-- The gem inside the geode cracked by the player's `hits`th hit on one. `roll` sets apart gems from other places.
+local function rollGem(seed: number, hits: number, salt: number?): string
 	local recipe = Lookup.recipes[Content.handTools.geode.recipe]
 	local weighted = assert(recipe.weighted, "geodes have nothing in them")
 	local total = 0
 	for _, entry in weighted do
 		total += entry.weight
 	end
-	local roll = Hash.list({ seed, GEM_ROLL, hits }) % total
+	local roll = Hash.list({ seed, salt or GEM_ROLL, hits }) % total
 	for _, entry in weighted do
 		roll -= entry.weight
 		if roll < 0 then
@@ -93,12 +95,10 @@ function Mining.hit(
 	cycle: { string }?
 ): Hit
 	local tools = Content.handTools
-	local hitAt = state.hitAt
-	if hitAt and now < hitAt + tools.pickaxe.cooldownSeconds - tools.pickaxe.toleranceSeconds then
+	if not Mining.swing(state, now) then
 		return { kind = "TooSoon" }
 	end
-	state.hitAt = now
-	local room = Upgrades.slots(levels) - Mining.bagCount(state)
+	local room = Mining.room(state, levels)
 	if room <= 0 then
 		return { kind = "BagFull" }
 	end
@@ -123,9 +123,44 @@ function Mining.hit(
 		gives = cycle[state.mixedHits % #cycle + 1]
 		state.mixedHits += 1
 	end
-	local count = math.min(ore, room)
-	state.bag[gives] = (state.bag[gives] or 0) + count
-	return { kind = "Ore", item = gives, count = count }
+	return Mining.give(state, gives, ore, levels)
+end
+
+-- Whether the pickaxe has cooled down since its last hit. If it has, this is the next one. `now` is in seconds.
+function Mining.swing(state: State, now: number): boolean
+	local pickaxe = Content.handTools.pickaxe
+	local hitAt = state.hitAt
+	if hitAt and now < hitAt + pickaxe.cooldownSeconds - pickaxe.toleranceSeconds then
+		return false
+	end
+	state.hitAt = now
+	return true
+end
+
+-- How many more items fit in the backpack.
+function Mining.room(state: State, levels: Upgrades.Levels): number
+	return math.max(0, Upgrades.slots(levels) - Mining.bagCount(state))
+end
+
+-- Puts as much ore as fits in the backpack.
+function Mining.give(state: State, item: string, count: number, levels: Upgrades.Levels): Hit
+	local fits = math.min(count, Mining.room(state, levels))
+	if fits <= 0 then
+		return { kind = "BagFull" }
+	end
+	state.bag[item] = (state.bag[item] or 0) + fits
+	return { kind = "Ore", item = item, count = fits }
+end
+
+-- A random gem, with the Geode Cracker's weights, that isn't from a geode node: from a meteor or a prize. With `bag`,
+-- it goes in the backpack even if it is full.
+function Mining.gem(state: State, bag: boolean?): Hit
+	state.gems += 1
+	local gem = rollGem(state.seed, state.gems, OTHER_GEM_ROLL)
+	if bag then
+		state.bag[gem] = (state.bag[gem] or 0) + 1
+	end
+	return { kind = "Gem", item = gem }
 end
 
 -- Empties the backpack. Returns what was in it as the simulation counts what it sells, for Progress.applySales and
