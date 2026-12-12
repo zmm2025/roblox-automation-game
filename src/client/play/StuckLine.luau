@@ -22,6 +22,8 @@ local SHOWING_SECONDS = 8
 
 local seen: { [string]: number } = {}
 local showingUntil = -math.huge
+-- The break that the guide points at, once the chip is pressed.
+local showing: string? = nil
 
 local function look()
 	local now = os.clock()
@@ -30,6 +32,12 @@ local function look()
 	for _, shown in Machines.breaks() do
 		byKey[`{shown.floor} {shown.x} {shown.z}`] = shown
 		table.insert(found, { floor = shown.floor, x = shown.x, z = shown.z })
+	end
+	if showing and byKey[showing] == nil then
+		-- Mended: the guide stops pointing at it, and the chip can come back for another.
+		showing = nil
+		showingUntil = -math.huge
+		Guide.endBreak()
 	end
 	local picked = Stuck.pick(Stuck.track(seen, found, now), now, Orders.lastEdit, Store.buildActive())
 	local shown = if picked and now >= showingUntil then byKey[`{picked.floor} {picked.x} {picked.z}`] else nil
@@ -55,6 +63,7 @@ function StuckLine.show()
 	if stuck then
 		Guide.showBreak(stuck.plotIndex, stuck.floor, stuck.x, stuck.z)
 		showingUntil = os.clock() + SHOWING_SECONDS
+		showing = `{stuck.floor} {stuck.x} {stuck.z}`
 		Store.stuck(nil)
 	end
 end

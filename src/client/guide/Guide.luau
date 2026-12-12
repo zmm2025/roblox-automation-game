@@ -628,6 +628,15 @@ function Guide.showBreak(plotIndex: number, floor: number, x: number, z: number)
 	refresh()
 end
 
+-- Stops pointing at a break that showBreak pointed at: it has been mended.
+function Guide.endBreak()
+	if askedBreak then
+		askedBreak = nil
+		breakUntil = 0
+		refresh()
+	end
+end
+
 function Guide.start()
 	Pointer.start()
 	task.spawn(function()
