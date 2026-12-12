@@ -645,6 +645,9 @@ return {
 		boost = "+{percent}% speed",
 		full = "Max power!",
 		noFuel = "Generators need fuel",
+		-- The same, saying what burns: the fuels from the layers reached.
+		burns = "Generators burn {fuels}",
+		fuelOr = "{first} or {second}",
 		-- The meter: what power adds now, against the most it can.
 		meter = "+{percent}% · Max +{cap}%",
 		surge = "MAX POWER! Everything runs faster!",
@@ -671,6 +674,9 @@ return {
 
 	pickaxe = {
 		backpackFull = "Bag full. Walk to Core to sell",
+		-- Beside the pips over a Geode being cracked by hand: the hits still to go.
+		geodeLeft = "{count} more",
+		geodeCracked = "Cracked!",
 		sold = "Sold bag for +{cash}",
 		hit = "+{count} {item}",
 		richVein = {

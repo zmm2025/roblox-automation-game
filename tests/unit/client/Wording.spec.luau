@@ -2,6 +2,7 @@
 -- Every name the HUD looks up is there, for everything in the content.
 
 local Content = require("../../../src/shared/content/Content")
+local Strings = require("../../../src/shared/content/Strings")
 local harness = require("../../harness")
 local place = require("../../place")
 
@@ -92,5 +93,23 @@ describe("Wording", function()
 				named(Wording.upgradeLevel(id, level))
 			end
 		end
+	end)
+
+	it("names what a Generator burns, with each fuel's icon, from the layers reached", function()
+		local early, earlyIcons = Wording.fuels(1)
+		expect(earlyIcons).toEqual({ "magma_cell" })
+		expect(string.find(early, Wording.item("magma_cell"), 1, true) ~= nil).toBe(true)
+		local late, lateIcons = Wording.fuels(6)
+		expect(lateIcons).toEqual({ "magma_cell", "bolt_crystal" })
+		expect(string.find(late, Wording.item("bolt_crystal"), 1, true) ~= nil).toBe(true)
+		for _, icon in lateIcons do
+			pictured(icon)
+		end
+	end)
+
+	it("puts what Gold Rush and Overdrive do on their chips", function()
+		expect(Strings.events.goldRush.chip ~= nil).toBe(true)
+		expect(string.find(Strings.events.goldRush.chip, "5x", 1, true) ~= nil).toBe(true)
+		expect(string.find(Strings.events.overdrive.chip, "2x", 1, true) ~= nil).toBe(true)
 	end)
 end)

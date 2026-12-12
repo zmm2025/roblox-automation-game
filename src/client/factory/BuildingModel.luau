@@ -60,7 +60,9 @@ local CELL = WorldConfig.CELL
 local RAIL = Color3.fromHex("#19d3c5")
 local DECK = Colors.of(Visuals.beltDeck)
 -- The gems over an upgraded building: how big, how far apart, and how high over its top.
-local TIER_GEM = { size = 0.9, gap = 1.5, lift = 1.2 }
+local TIER_GEM = { size = 1.1, gap = 1.7, lift = 1.2 }
+-- How tall the glowing band round an upgraded building's foot is.
+local BAND_STUDS = 1
 
 local BuildingModel = {}
 
@@ -215,11 +217,11 @@ local function addTrim(self: BuildingModel, kind: string, look: Layout.Look, wid
 		for _, side in { -x, x } do
 			strip(Vector3.new(0.3, 0.16, depth * CELL - 2.2), CFrame.new(side, 0.82, 0.5))
 		end
-		-- The band round its foot.
-		local halfX, halfZ = width * CELL / 2 - 0.15, depth * CELL / 2 - 0.15
+		-- The band round its foot: tall and thick enough to read from across the floor.
+		local halfX, halfZ = width * CELL / 2 - 0.2, depth * CELL / 2 - 0.2
 		for _, side in { -1, 1 } do
-			strip(Vector3.new(0.34, 0.5, depth * CELL - 0.3), CFrame.new(side * halfX, 0.25, 0))
-			strip(Vector3.new(width * CELL - 0.3, 0.5, 0.34), CFrame.new(0, 0.25, side * halfZ))
+			strip(Vector3.new(0.5, BAND_STUDS, depth * CELL - 0.2), CFrame.new(side * halfX, BAND_STUDS / 2, 0))
+			strip(Vector3.new(width * CELL - 0.2, BAND_STUDS, 0.5), CFrame.new(0, BAND_STUDS / 2, side * halfZ))
 		end
 		-- A gem for each Mk, over the top.
 		local top = topOf(self) + TIER_GEM.lift

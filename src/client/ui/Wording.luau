@@ -31,6 +31,37 @@ local function lookUp(section: any, id: string): any
 	return section[id] or error(`Strings has no entry for "{id}"`)
 end
 
+-- What a Generator burns, in words, and the fuels' icons: those from the layers reached so far, or the first fuel if
+-- none of them is yet.
+function Wording.fuels(deepest: number): (string, { string })
+	local fuels: { { id: string, layer: number } } = {}
+	for _, item in Content.items do
+		if Content.fuels[item.id] then
+			table.insert(fuels, { id = item.id, layer = item.layer })
+		end
+	end
+	table.sort(fuels, function(a, b)
+		return a.layer < b.layer
+	end)
+	local reached: { string } = {}
+	for _, fuel in fuels do
+		if fuel.layer <= deepest then
+			table.insert(reached, fuel.id)
+		end
+	end
+	if #reached == 0 and fuels[1] then
+		reached = { fuels[1].id }
+	end
+	if #reached == 0 then
+		return Strings.power.noFuel, {}
+	end
+	local names = Wording.item(reached[1])
+	for index = 2, #reached do
+		names = Text.fill(Strings.power.fuelOr, { first = names, second = Wording.item(reached[index]) })
+	end
+	return Text.fill(Strings.power.burns, { fuels = names }), reached
+end
+
 function Wording.building(id: string): string
 	return lookUp(Strings.buildings, id).name
 end

@@ -51,6 +51,8 @@ type Machine = {
 	badge: BillboardGui?,
 	arrow: { BasePart }?,
 	fuel: BillboardGui?,
+	-- Its Mk, over an upgraded one in build mode.
+	tierTag: BillboardGui?,
 	-- How many ticks it has been looked at, so that nothing is shown before its status is known.
 	ticked: number,
 	-- The ticks it last made something and last passed on something it can't use, and how many it has passed on.
@@ -116,6 +118,9 @@ local folder: Instance? = nil
 local spareBadges: { BillboardGui } = {}
 local spareArrows: { { BasePart } } = {}
 local spareFuel: { BillboardGui } = {}
+local spareTags: { BillboardGui } = {}
+-- The Mk over an upgraded building in build mode, in studs.
+local TAG_STUDS = Vector2.new(3.4, 1.5)
 type BreakMark = { ring: BasePart, gui: BillboardGui }
 local breakMarks: { BreakMark } = {}
 -- Where the lines of the player's own stopped machines stop, on the floor in sight, as of the last frame.
@@ -343,6 +348,63 @@ local function showFuel(building: Building, machine: Machine, now: number)
 	ring.BackgroundTransparency = 0.35 - 0.25 * beat
 end
 
+-- A pill in the Mk's colour with its number, over an upgraded building while the player builds.
+local function newTag(): BillboardGui
+	local anchor = Instance.new("Attachment")
+	anchor.Name = "TierTag"
+	anchor.Parent = workspace.Terrain
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "TierTag"
+	gui.LightInfluence = 0
+	gui.MaxDistance = REACH_STUDS
+	gui.ResetOnSpawn = false
+	gui.Adornee = anchor
+	local back = Instance.new("Frame")
+	back.Name = "Back"
+	back.Size = UDim2.fromScale(1, 1)
+	round(back, UDim.new(1, 0))
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = Color3.fromHex("#1a0d2b")
+	stroke.Thickness = 3
+	stroke.Parent = back
+	back.Parent = gui
+	local words = label("Words", back)
+	words.Position = UDim2.fromScale(0.1, 0.1)
+	words.Size = UDim2.fromScale(0.8, 0.8)
+	gui.Parent = folder
+	WorldLabels.add(gui, TAG_STUDS.X, TAG_STUDS.Y, WorldLabels.ICON)
+	return gui
+end
+
+local function hideTag(machine: Machine)
+	local tag = machine.tierTag
+	if tag then
+		machine.tierTag = nil
+		tag.Enabled = false
+		table.insert(spareTags, tag)
+	end
+end
+
+local function showTag(building: Building, machine: Machine)
+	local tag = machine.tierTag
+	if tag == nil then
+		tag = table.remove(spareTags) or newTag()
+		machine.tierTag = tag
+	end
+	local gui = tag :: BillboardGui
+	local tier = math.min(building.tier, #Visuals.tierColors)
+	if gui:GetAttribute("Tier") ~= tier then
+		gui:SetAttribute("Tier", tier)
+		local back = gui:FindFirstChild("Back") :: Frame
+		back.BackgroundColor3 = Colors.of(Visuals.tierColors[tier]);
+		(back:FindFirstChild("Words") :: TextLabel).Text = (Strings.tiers :: any)[building.tier] or ""
+	end
+	gui.Enabled = true
+	local drawn = building.drawn
+	local anchor = gui.Adornee :: Attachment
+	anchor.WorldPosition = (drawn.origin * CFrame.new(0, drawn.height + 3.4, 0)).Position
+end
+
 local function hideBadge(machine: Machine)
 	local badge = machine.badge
 	if badge then
@@ -382,6 +444,7 @@ local function machineOf(building: Building, plotIndex: number): Machine
 			badge = nil,
 			arrow = nil,
 			fuel = nil,
+			tierTag = nil,
 			ticked = 0,
 			craftTick = 0,
 			passTick = -Stall.PASSING_TICKS,
@@ -423,6 +486,7 @@ function Machines.refresh(views: { [number]: PlotView.PlotView })
 			hideBadge(building.machine)
 			hideArrow(building.machine)
 			hideFuel(building.machine)
+			hideTag(building.machine)
 		end
 	end
 end
@@ -817,6 +881,18 @@ function Machines.frame(now: number, dt: number, alphaOf: (plotIndex: number) ->
 			else
 				hideArrow(machine)
 			end
+			-- While building, an upgraded one says its Mk plainly, unless it's saying why it has stopped.
+			local tagged = building.tier > 1
+				and onFloor
+				and building.kind ~= "seller"
+				and Store.buildActive()
+				and machine.reason == nil
+				and isOwnPlot(machine.plotIndex)
+			if tagged then
+				showTag(building, machine)
+			else
+				hideTag(machine)
+			end
 			local empty = building.kind == "generator" and EMPTY[machine.status] and machine.ticked > STATUS_TICKS
 			if empty and building.floor == Eye.floor then
 				showFuel(building, machine, now)
@@ -850,6 +926,7 @@ function Machines.stop()
 	table.clear(spareBadges)
 	table.clear(spareArrows)
 	table.clear(spareFuel)
+	table.clear(spareTags)
 	table.clear(breakMarks)
 	table.clear(shownBreaks)
 	table.clear(parts)

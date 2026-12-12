@@ -150,7 +150,8 @@ local function Layout(compact: boolean): any
 			local width = if compact then POWER_WIDTH.compact else POWER_WIDTH.regular
 			table.insert(items, { id = "power", forms = { { width = width, height = layout.power } } })
 			if FuelHint.isShown() then
-				local form = { width = chipWidth(layout.fuel, FuelHint.texts()), height = layout.fuel }
+				local fuelWidth = chipWidth(layout.fuel, FuelHint.texts()) + FuelHint.extraWidth(layout.fuel)
+				local form = { width = fuelWidth, height = layout.fuel }
 				table.insert(items, { id = "fuel", forms = { form } })
 			end
 		end
