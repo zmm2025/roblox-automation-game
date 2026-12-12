@@ -166,6 +166,27 @@ describe("Sounds", function()
 		expect(loudest("CodexClaim") <= loudest("CodexClaimAll")).toBe(true)
 	end)
 
+	it("keeps brass out of the fanfares and the music library's stings quiet", function()
+		-- A sting from the music library is a whole mix, far louder than an effect at the same volume.
+		for name, sound in Sounds do
+			for _, layer in sound.layers do
+				local asset = SoundAssets[layer.asset]
+				if asset.creator == "APMOfficial" then
+					if layer.volume > 0.3 then
+						error(`{name} plays the sting "{layer.asset}" at {layer.volume}, over 0.3`)
+					end
+					local title = string.lower(asset.name)
+					for _, word in { "fanfare", "winner", "prize", "victory", "brass", "trumpet" } do
+						if string.find(title, word, 1, true) then
+							error(`{name} plays "{asset.name}", which sounds like a brass fanfare`)
+						end
+					end
+				end
+			end
+		end
+		expect(loudest("Breakthrough") <= 0.7).toBe(true)
+	end)
+
 	it("makes each fanfare bigger than the last", function()
 		expect(total("Bought") < total("QuestComplete")).toBe(true)
 		expect(total("QuestComplete") < total("Unlock")).toBe(true)

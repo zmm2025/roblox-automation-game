@@ -116,8 +116,6 @@ local SoundAssets: { [string]: Asset } = {
 
 	guiSelect = { id = 17208396156, name = "Roblox GUI - Select", creator = "Roblox", seconds = 0.53 },
 	guiPurchase = { id = 17208380755, name = "Roblox GUI - Purchase", creator = "Roblox", seconds = 0.87 },
-	cartoonFanfare = { id = 1842335078, name = "Cartoon Fanfare (c)", creator = "APMOfficial", seconds = 3.15 },
-	topPrize = { id = 1845411858, name = "Top Prize", creator = "APMOfficial", seconds = 4.81 },
 	risingWhoosh = {
 		id = 9125805579,
 		name = "Rising Whoosh Hissing Build Up Ascending Swo (SFX)",
@@ -165,7 +163,6 @@ local SoundAssets: { [string]: Asset } = {
 		creator = "ProSoundEffects",
 		seconds = 5.83,
 	},
-	winner = { id = 1844584698, name = "Winner", creator = "APMOfficial", seconds = 4.62 },
 	unlockDoor = { id = 9116324156, name = "Lock Unlock Door 10 (SFX)", creator = "ProSoundEffects", seconds = 1.91 },
 
 	tubeWhoosh = {
@@ -211,12 +208,6 @@ local SoundAssets: { [string]: Asset } = {
 		name = "Wind Suck Slow Backwards Swooshing Build Up  (SFX)",
 		creator = "ProSoundEffects",
 		seconds = 4.29,
-	},
-	kineticVictory = {
-		id = 133000497392138,
-		name = "Kinetic Victory (Sting)",
-		creator = "APMOfficial",
-		seconds = 5.02,
 	},
 	warpBoomTwo = {
 		id = 9126102402,
