@@ -1,15 +1,21 @@
 --!strict
 -- The player's Codex on this side: what the server says has been found and claimed, and a card for each new discovery,
--- one at a time, never over a breakthrough, a celebration or a rare find's moment.
+-- one at a time, never over a breakthrough, a celebration or a rare find's moment. While building, each is a line in
+-- the notices instead, so that nothing covers what is being built (see CardRoute).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local CardRoute = require("../state/CardRoute")
 local Codex = require(ReplicatedStorage.Shared.rules.Codex)
 local Cues = require("./Cues")
 local Discoveries = require("./Discoveries")
+local Lookup = require(ReplicatedStorage.Shared.rules.Lookup)
 local Net = require(ReplicatedStorage.Net)
 local Store = require("../state/Store")
+local Strings = require(ReplicatedStorage.Shared.content.Strings)
+local Text = require(ReplicatedStorage.Shared.util.Text)
+local Wording = require("../ui/Wording")
 
 local CodexState = {}
 
@@ -23,6 +29,27 @@ local showingUntil = 0
 
 local function blocked(): boolean
 	return Store.cinematic() ~= nil or Store.moment() ~= nil or Store.reveal() ~= nil or Store.screen() ~= nil
+end
+
+local function route(): CardRoute.Route
+	return CardRoute.of({ building = Store.buildActive(), revealing = Store.reveal() ~= nil })
+end
+
+-- Says a discovery in the notices instead of on its card.
+local function say(card: Discoveries.Card)
+	local item = Wording.item(card.item)
+	if card.variant == Lookup.PLAIN then
+		Store.toast(Text.fill(Strings.codex.newItem, { item = item }), "success", card.item)
+	else
+		local name = (Strings.variants :: any)[card.variant].name
+		Store.toast(
+			Text.fill(Strings.codex.newVariant, { variant = name, item = item }),
+			"rare",
+			card.item,
+			card.variant
+		)
+	end
+	Cues.play("Discovery")
 end
 
 -- Takes the card down, if it's still up.
@@ -51,21 +78,33 @@ local function step()
 		-- It's all there to see.
 		Discoveries.clear(queue)
 	end
-	-- Something bigger has come along: it makes way.
+	-- Something bigger has come along, or build mode has opened: it makes way.
 	local isBlocked = blocked()
-	if queue.showing and (now >= showingUntil or isBlocked) then
+	local isLane = route() == "lane"
+	if queue.showing and (now >= showingUntil or isBlocked or isLane) then
 		if now < showingUntil and Store.screen() ~= "codex" then
-			-- Cut short, so it comes back once the bigger thing is over.
+			-- Cut short, so it comes back once the bigger thing is over, or at once in the notices.
 			Discoveries.putBack(queue)
 			Store.setDiscovery(nil)
+			if isLane then
+				showingUntil = now
+			end
 		else
 			-- The next one waits a moment, so that the two don't run together.
 			CodexState.dismiss()
 		end
 		return
 	end
+	if isLane and now < showingUntil then
+		-- The last line has a moment to itself.
+		return
+	end
 	local card = Discoveries.next(queue, isBlocked)
-	if card then
+	if card and isLane then
+		Discoveries.finish(queue)
+		showingUntil = now + Discoveries.seconds(queue)
+		say(card)
+	elseif card then
 		showingUntil = now + Discoveries.seconds(queue) + STAMP_SECONDS
 		Store.setDiscovery(card.item, card.variant, card.more)
 		task.delay(STAMP_SECONDS * 0.7, Cues.play, "Discovery")

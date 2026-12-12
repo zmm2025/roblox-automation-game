@@ -104,6 +104,12 @@ local function mine(state: State, id: string, patient: boolean?): Step
 	return step(id, "ore", patient)
 end
 
+-- Whether, with a Drill in hand, the way to a free rock comes before anything else the guide would say: when there is a
+-- free rock but none is in view, and the guide isn't already pointing at one.
+function Steps.rockFirst(hasDrill: boolean, rockInView: boolean, target: Target?): boolean
+	return hasDrill and not rockInView and target ~= "drillSpot" and target ~= "geodeSpot"
+end
+
 -- The next step, or nil when the player needs no help.
 function Steps.next(state: State): Step?
 	if state.layer ~= Steps.LAYER then

@@ -171,6 +171,37 @@ describe("the HUD's top row", function()
 		expect(TopRow.overlapping(placed, obstacles)).toBe(false)
 	end)
 
+	it("stacks the stuck-line chip under the event chip, clear of the quest card, small and large", function()
+		-- Studio's small window, and a big one.
+		for _, size in { { 844, 428 }, { 1688, 685 } } do
+			local scaling = Scaling.compute(size[1], size[2])
+			local compact = scaling.compact
+			local hud = if compact then TopRow.HUD.compact else TopRow.HUD.regular
+			local width, height = size[1] / scaling.scale, size[2] / scaling.scale
+			local stuckHeight = if compact then 30 else 46
+			-- "Line stuck: click to find" with its icon, as Hud measures it.
+			local stuck = {
+				id = "stuck",
+				forms = { { width = stuckHeight * 1.64 + stuckHeight * 0.5 * 12.5, height = stuckHeight } },
+			}
+			for _, shown in { ALL, { order = true, rush = false, gauge = true } } :: { TopRow.Shown } do
+				local items = everything(compact)
+				table.insert(items, stuck)
+				local input = inputFor(compact, width, height, shown, items)
+				local placed = TopRow.place(input)
+				expect(TopRow.overlapping(placed, input.obstacles)).toBe(false)
+				expect(placed.stuck.y >= placed.event.y + placed.event.height).toBe(true)
+				-- In the top lane, clear of the middle of the screen where the player builds, even with every chip up.
+				expect(placed.stuck.y + placed.stuck.height < height * 0.45).toBe(true)
+				expect(placed.stuck.x >= 0 and placed.stuck.x + placed.stuck.width <= width).toBe(true)
+			end
+			-- With only the event chip, near the top: under it, or under the cash when it's too wide to go beside it.
+			local alone = TopRow.place(inputFor(compact, width, height, ALL, { eventItem(hud.event, 250), stuck }))
+			expect(alone.stuck.y >= alone.event.y + alone.event.height).toBe(true)
+			expect(alone.stuck.y + alone.stuck.height < height * 0.3).toBe(true)
+		end
+	end)
+
 	it("keeps out of something across the middle", function()
 		local obstacles = { { left = 300, top = 0, right = 500, bottom = 30 } }
 		local placed = TopRow.place({

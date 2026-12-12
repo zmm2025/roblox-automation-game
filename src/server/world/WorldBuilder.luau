@@ -30,6 +30,7 @@ local TRIM_SCALE = Vector3.new(1, 2, 1.6)
 -- The size of rock_wall_a and rock_wall_b.
 local TILE = Vector2.new(24, 42)
 local CORNER_WIDTH = 34
+local LEDGE_TAG = WorldConfig.LEDGE_TAG
 
 -- The side of a hexagon from its apothem.
 local function sideLength(apothem: number): number
@@ -49,7 +50,8 @@ local function corner(index: number, distance: number, y: number): CFrame
 end
 
 -- A flat hexagonal ring with a rocky, glowing inner edge. Neighbouring sides overlap at the corners, so alternate ones sit a
--- hair lower to stop the overlap flickering.
+-- hair lower to stop the overlap flickering. A layer's public ledge is tagged with its layer, so each client can let its
+-- player fall through the ones they haven't opened.
 local function buildRing(
 	parent: Instance,
 	y: number,
@@ -58,17 +60,22 @@ local function buildRing(
 	color: Color3,
 	rock: Color3,
 	glow: Color3,
-	shadow: boolean
+	shadow: boolean,
+	layer: number?
 )
 	local inner = WorldConfig.LEDGE_APOTHEM
 	for side = 1, SIDES do
 		local top = y - (side % 2) * 0.05
-		Shapes.block(
+		local block = Shapes.block(
 			parent,
 			around(side - 1, (inner + outer) / 2, top - thickness / 2),
 			Vector3.new(sideLength(outer), thickness, outer - inner),
 			{ name = "Ledge", color = color, material = SLATE, solid = true, shadow = shadow }
 		)
+		if layer then
+			block:SetAttribute("Layer", layer)
+			CollectionService:AddTag(block, LEDGE_TAG)
+		end
 		Kit.place(parent, "ledge_trim", around(side - 1, inner, y - 2.3), {
 			name = "Ledge",
 			scale = Vector3.new(sideLength(inner) / 4, 1, 1) * TRIM_SCALE,
@@ -94,7 +101,7 @@ local function buildLayer(parent: Instance, layer: number)
 	local y = WorldConfig.floorY(layer)
 	local height = WorldConfig.FLOOR_HEIGHT
 
-	buildRing(parent, y - 0.2, WorldConfig.SHAFT_APOTHEM, 2, colors.wall, Kit.rock(layer, 1), colors.glow, false)
+	buildRing(parent, y - 0.2, WorldConfig.SHAFT_APOTHEM, 2, colors.wall, Kit.rock(layer, 1), colors.glow, false, layer)
 
 	for index = 1, SIDES do
 		local face = corner(index, WorldConfig.CORNER_APOTHEM, y - WorldConfig.SLAB_THICKNESS)

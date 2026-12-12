@@ -20,6 +20,8 @@ return {
 	-- How far down the chips across the top middle of the HUD reach, in design pixels (see TopRow), so the guide's
 	-- banner goes below them.
 	topRowBottom = Vide.source(0),
+	-- How far down the guide's banner reaches while it shows, in design pixels, or 0, so the notices go below it.
+	guideBottom = Vide.source(0),
 	-- The screen's size in pixels.
 	screen = Vide.source(Vector2.zero),
 	-- For Studio captures: lays the UI out as if the screen were this many pixels, in its top left corner.

@@ -1,6 +1,6 @@
 --!strict
 --# selene: allow(mixed_table)
--- What floats over whatever is being built: its price, or why it can't be done.
+-- What floats over whatever is being built: its price, or why it can't be done. An upgrade's price goes over every card.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -31,6 +31,10 @@ return function(at: () -> Vector3): any
 		at = at,
 		Enabled = function()
 			return Store.buildTip() ~= nil
+		end,
+		-- An upgrade's price waits for a second press to buy it, so nothing may cover it.
+		order = function()
+			return if Store.buildTool() == "upgrade" then Theme.zIndex.preview else Theme.zIndex.world
 		end,
 
 		New("Frame")({

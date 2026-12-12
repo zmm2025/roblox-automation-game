@@ -1,6 +1,6 @@
 --!strict
 -- When to say that a line on the player's floor is stuck: once a break in it has lasted a few seconds, and not while
--- the player is still building that very line. Pure, so the tests run it under Lune.
+-- the player is still building that very line; and when its chip shows. Pure, so the tests run it under Lune.
 
 export type Break = {
 	-- Where the line stops, in cells, and since when on os.clock().
@@ -46,6 +46,22 @@ function Stuck.pick(breaks: { Break }, now: number, edit: Edit, isBuilding: bool
 		end
 	end
 	return best
+end
+
+export type Chip = {
+	-- A stuck line has been picked to tell the player about.
+	stuck: boolean,
+	-- The player has had a line reach the Core at least once. Until then the tutorial says what to do.
+	joined: boolean,
+	-- Build mode is open: the break's own marker and the pointer at the edge of the screen say it there.
+	building: boolean,
+	-- Something bigger has the screen: a cinematic, a rare find, an open screen or a rare find's Look button.
+	busy: boolean,
+}
+
+-- Whether the chip that says a line is stuck shows.
+function Stuck.chipShown(chip: Chip): boolean
+	return chip.stuck and chip.joined and not chip.building and not chip.busy
 end
 
 -- Keeps when each break was first seen: `seen` is by key, from one look to the next. Returns the breaks with `since`.

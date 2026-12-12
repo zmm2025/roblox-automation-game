@@ -8,10 +8,14 @@ local CoreTier = require(script.Parent.CoreTier)
 local EventStage = require(script.Parent.EventStage)
 local FloorGrid = require(script.Parent.FloorGrid)
 local LayerLighting = require(script.Parent.LayerLighting)
+local LedgeGate = require(script.Parent.LedgeGate)
 local PoolFlight = require(script.Parent.PoolFlight)
 local Signs = require(script.Parent.Signs)
 local Spinners = require(script.Parent.Spinners)
 local StarBeacons = require(script.Parent.StarBeacons)
+local Store = require("../state/Store")
+local Strings = require(ReplicatedStorage.Shared.content.Strings)
+local Text = require(ReplicatedStorage.Shared.util.Text)
 local WorldEffects = require(script.Parent.WorldEffects)
 
 local World = {}
@@ -27,6 +31,12 @@ function World.start()
 	CoreTier.start()
 	EventStage.start()
 	PoolFlight.start(remotes:WaitForChild("PoolLaunched") :: RemoteEvent)
+	LedgeGate.start()
+	-- Put back on their deepest open floor after landing on a layer they haven't opened.
+	local keptOut = remotes:WaitForChild("KeptOut") :: RemoteEvent
+	keptOut.OnClientEvent:Connect(function(layer: number)
+		Store.toast(Text.fill(Strings.travel.keptOut, { layer = layer }), "warning", "lock")
+	end)
 	Signs.start()
 end
 

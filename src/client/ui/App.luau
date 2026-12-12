@@ -19,7 +19,6 @@ local MomentCard = require("./hud/MomentCard")
 local RevealView = require("./hud/RevealView")
 local ScalingRoot = require("./components/ScalingRoot")
 local Store = require("../state/Store")
-local StuckChip = require("./hud/StuckChip")
 local Screens = require("./screens/Screens")
 local Theme = require("./Theme")
 local Ticker = require("./hud/Ticker")
@@ -54,7 +53,6 @@ function App.start()
 				zIndex = Theme.zIndex.overlay,
 				LoadingNote(),
 				RevealView(),
-				StuckChip(),
 				BreakthroughView(),
 				FinaleView(),
 				MomentCard(),

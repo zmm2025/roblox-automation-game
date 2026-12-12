@@ -49,3 +49,27 @@ describe("Stuck.track", function()
 		expect(Stuck.track(seen, { { floor = 1, x = 2, z = 3 } }, 20)[1].since).toBe(20)
 	end)
 end)
+
+describe("Stuck.chipShown", function()
+	local function chip(changes: { [string]: boolean }): Stuck.Chip
+		local made: any = { stuck = true, joined = true, building = false, busy = false }
+		for key, value in changes do
+			made[key] = value
+		end
+		return made
+	end
+
+	it("shows for a stuck line once the player's first line has reached the Core", function()
+		expect(Stuck.chipShown(chip({}))).toBe(true)
+		expect(Stuck.chipShown(chip({ stuck = false }))).toBe(false)
+	end)
+
+	it("leaves a new player's first line to the tutorial", function()
+		expect(Stuck.chipShown(chip({ joined = false }))).toBe(false)
+	end)
+
+	it("stays away in build mode and while something bigger has the screen", function()
+		expect(Stuck.chipShown(chip({ building = true }))).toBe(false)
+		expect(Stuck.chipShown(chip({ busy = true }))).toBe(false)
+	end)
+end)

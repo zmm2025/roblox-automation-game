@@ -1,14 +1,16 @@
 --!strict
--- A short push of the camera in towards something, following it as it moves, and back again. Any press skips it.
+-- A short push of the camera in towards something, following it as it moves, and back again. Any press skips it. A
+-- wide one, for a rare find's reveal, stays further back, so that the thing has room around it and nothing big beside
+-- it, such as the Core, fills the shot.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
+local Clearing = require(script.Parent.Parent.camera.Clearing)
 local SeeThrough = require(script.Parent.Parent.camera.SeeThrough)
 local ShotChoice = require(script.Parent.Parent.camera.ShotChoice)
-local Sight = require(script.Parent.Parent.camera.Sight)
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
 
 local LookAt = {}
@@ -16,11 +18,11 @@ local LookAt = {}
 -- Going in, staying, and coming back.
 local IN_SECONDS = 0.5
 local OUT_SECONDS = 0.45
--- How far from the thing the camera stops, and how much higher than it.
-local NEAR_STUDS = 11
-local ABOVE_STUDS = 6
--- Higher, for when a machine is in the way lower down.
-local HIGH_STUDS = 11
+-- How far from the thing the camera stops, how much higher than it, and higher again for when a machine is in the way
+-- lower down; and how wide it sees. Close, and wide.
+type Framing = { near: number, above: number, high: number, field: number }
+local CLOSE: Framing = { near = 11, above = 6, high = 11, field = 50 }
+local WIDE: Framing = { near = 21, above = 8, high = 14, field = 62 }
 -- Turns tried, in degrees, to find a side with nothing in the way: from where the camera was first.
 local TURNS = { 0, 45, -45, 90, -90, 135, -135, 180 }
 -- How far from the thing a ray starts, to miss the thing and its glow.
@@ -29,8 +31,6 @@ local SKIP_STUDS = 3
 -- and a line passing this close to one counts as going through it.
 local SMALL_STUDS = 2.2
 local MARGIN_STUDS = 0.6
--- Narrower, for a closer look.
-local FIELD_OF_VIEW = 50
 -- How quickly the camera follows the thing, out of 1 a frame at 60 frames a second.
 local FOLLOW = 0.2
 
@@ -59,7 +59,7 @@ local function fadeCharacter(amount: number)
 end
 
 -- The parts of the buildings around `target`, which rays go straight through.
-local function buildingParts(target: Vector3): { BasePart }
+local function buildingParts(target: Vector3, reach: number): { BasePart }
 	local found: { BasePart } = {}
 	local plotIndex, floor = WorldConfig.locate(target)
 	local factories = workspace:FindFirstChild("Factories")
@@ -68,7 +68,6 @@ local function buildingParts(target: Vector3): { BasePart }
 	if level == nil then
 		return found
 	end
-	local reach = NEAR_STUDS + HIGH_STUDS
 	for _, part in level:GetDescendants() do
 		if
 			part:IsA("BasePart")
@@ -82,40 +81,31 @@ local function buildingParts(target: Vector3): { BasePart }
 	return found
 end
 
--- How many things are in the way of the camera at `eye` seeing `target`: whatever a ray hits, past the player's own
--- character, and the parts of buildings that the line goes through.
-local function blockers(target: Vector3, eye: Vector3, params: RaycastParams, parts: { BasePart }): number
-	local toward = eye - target
-	if toward.Magnitude <= SKIP_STUDS then
-		return 0
-	end
-	local origin = target + toward.Unit * SKIP_STUDS
-	local count = if workspace:Raycast(origin, eye - origin, params) then 1 else 0
-	for _, part in parts do
-		if Sight.meets(part.CFrame, part.Size, origin, eye, MARGIN_STUDS) then
-			count += 1
-		end
-	end
-	return count
-end
-
 -- Which way to look from, flat, and how high: the side the camera was on if nothing is in the way, or else the nearest
--- side that's clear, or else the one with the least in the way. What's still in the way fades while it plays.
-local function chooseSide(target: Vector3, from: Vector3): (Vector3, number)
+-- side that's clear, or else the one with the least in the way (see Clearing). What's still in the way fades while it
+-- plays.
+local function chooseSide(target: Vector3, from: Vector3, framing: Framing): (Vector3, number)
 	local away = from - target
 	local flat = Vector3.new(away.X, 0, away.Z)
 	local base = if flat.Magnitude > 0.1 then flat.Unit else Vector3.zAxis
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	local character = Players.LocalPlayer.Character
-	params.FilterDescendantsInstances = if character then { character } else {}
-	local parts = buildingParts(target)
+	local skip: { Instance } = if character then { character } else {}
+	params.FilterDescendantsInstances = skip
+	local reach = framing.near + framing.high
+	-- Buildings can't be hit by rays, and the Core's intake can be around the thing, which a ray from inside misses.
+	local parts = buildingParts(target, reach)
+	for _, part in Clearing.nearParts(target, reach, SMALL_STUDS, skip) do
+		table.insert(parts, part)
+	end
 	local sides: { { direction: Vector3, above: number } } = {}
 	local counts: { number } = {}
-	for _, above in { ABOVE_STUDS, HIGH_STUDS } do
+	for _, above in { framing.above, framing.high } do
 		for _, turn in TURNS do
 			local direction = CFrame.Angles(0, math.rad(turn), 0):VectorToWorldSpace(base)
-			local count = blockers(target, target + direction * NEAR_STUDS + Vector3.yAxis * above, params, parts)
+			local eye = target + direction * framing.near + Vector3.yAxis * above
+			local count = Clearing.count(target, { eye }, params, parts, MARGIN_STUDS, SKIP_STUDS)
 			table.insert(sides, { direction = direction, above = above })
 			table.insert(counts, count)
 			if count == 0 then
@@ -142,8 +132,8 @@ function LookAt.skip()
 end
 
 -- Pushes in towards wherever `follow` says, for `seconds` all told. `follow` returns nil once it's gone, and the camera
--- stays on where it was last. Returns at once; does nothing if one is playing already.
-function LookAt.play(follow: () -> Vector3?, seconds: number)
+-- stays on where it was last. `wide` stays further back. Returns at once; does nothing if one is playing already.
+function LookAt.play(follow: () -> Vector3?, seconds: number, wide: boolean?)
 	local camera = workspace.CurrentCamera
 	local first = follow()
 	if playing or camera == nil or first == nil then
@@ -155,7 +145,8 @@ function LookAt.play(follow: () -> Vector3?, seconds: number)
 	local from = camera.CFrame
 	local target = first
 	local smoothTarget = first
-	local direction, above = chooseSide(first, from.Position)
+	local framing = if wide then WIDE else CLOSE
+	local direction, above = chooseSide(first, from.Position, framing)
 	local startedAt = os.clock()
 	local hold = math.max(seconds - IN_SECONDS - OUT_SECONDS, 0.2)
 	-- When it began to come back.
@@ -187,7 +178,7 @@ function LookAt.play(follow: () -> Vector3?, seconds: number)
 		smoothTarget = smoothTarget:Lerp(target, 1 - (1 - FOLLOW) ^ (dt * 60))
 
 		-- Where the camera looks from, close in, on the side chosen at the start.
-		local close = CFrame.lookAt(smoothTarget + direction * NEAR_STUDS + Vector3.yAxis * above, smoothTarget)
+		local close = CFrame.lookAt(smoothTarget + direction * framing.near + Vector3.yAxis * above, smoothTarget)
 
 		if leaving == nil and (skipped or now >= IN_SECONDS + hold) then
 			leaving = now
@@ -208,7 +199,7 @@ function LookAt.play(follow: () -> Vector3?, seconds: number)
 		end
 		camera.CFrame = from:Lerp(close, amount)
 		SeeThrough.aim(if amount > 0.05 then smoothTarget else nil)
-		camera.FieldOfView = fieldBefore + (FIELD_OF_VIEW - fieldBefore) * amount
+		camera.FieldOfView = fieldBefore + (framing.field - fieldBefore) * amount
 		fadeCharacter(math.min(amount * 1.5, 1))
 	end)
 
