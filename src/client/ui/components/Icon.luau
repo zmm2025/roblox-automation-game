@@ -49,8 +49,8 @@ local function ringStroke(color: Color3, thickness: number): any
 	})
 end
 
--- Names that go by another one in the art.
-local ART: { [string]: string } = { gem = "gem_rare" }
+-- Names that go by another one in the art. "star", "meteor" and "sparkle" have no art yet, so they're drawn.
+local ART: { [string]: string } = { gem = "gem_rare", bolt = "power" }
 
 local function picture(name: string, tint: (Color3 | () -> Color3)?): any
 	local art = Atlas.get(name)

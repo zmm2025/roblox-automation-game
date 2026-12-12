@@ -1,0 +1,1016 @@
+{
+  "units": "studs",
+  "front": "-Y",
+  "up": "+Z",
+  "assets": [
+    {
+      "id": "beacon_base",
+      "files": {
+        "fbx": "export/beacon_base.fbx"
+      },
+      "preview": "renders/beacon_base.png",
+      "footprint_studs": [
+        13,
+        13
+      ],
+      "bounds_studs": {
+        "min": [
+          -6.28,
+          -6.28,
+          0
+        ],
+        "max": [
+          6.28,
+          6.28,
+          7
+        ],
+        "size": [
+          12.56,
+          12.56,
+          7
+        ]
+      },
+      "objects": {
+        "Body": {
+          "triangles": 348,
+          "role": "machined casing and gold trim",
+          "origin_studs": [
+            0,
+            0,
+            0
+          ]
+        },
+        "Tint": {
+          "triangles": 28,
+          "role": "tier-coloured relief",
+          "origin_studs": [
+            0,
+            0,
+            0
+          ]
+        },
+        "Glow": {
+          "triangles": 32,
+          "role": "vertex-painted neon",
+          "origin_studs": [
+            0,
+            0,
+            0
+          ]
+        }
+      },
+      "palette": [
+        "#283653",
+        "#2B2140",
+        "#3DE0FF",
+        "#596686",
+        "#5AF9CF",
+        "#BEFFF1",
+        "#CBCBCB",
+        "#DEDEDE",
+        "#E78A19",
+        "#F4F0FF",
+        "#F6F6F6",
+        "#FFC53D",
+        "#FFFFFF"
+      ],
+      "glow_tint": "#FFFFFF",
+      "triangle_budget": 650,
+      "stack_height_studs": 7
+    },
+    {
+      "id": "beacon_segment",
+      "files": {
+        "fbx": "export/beacon_segment.fbx"
+      },
+      "preview": "renders/beacon_segment.png",
+      "footprint_studs": [
+        11,
+        11
+      ],
+      "bounds_studs": {
+        "min": [
+          -5.48,
+          -5.48,
+          0
+        ],
+        "max": [
+          5.48,
+          5.48,
+          16
+        ],
+        "size": [
+          10.96,
+          10.96,
+          16
+        ]
+      },
+      "objects": {
+        "Body": {
+          "triangles": 160,
+          "role": "machined casing and gold trim",
+          "origin_studs": [
+            0,
+            0,
+            0
+          ]
+        },
+        "Glow": {
+          "triangles": 28,
+          "role": "vertex-painted neon",
+          "origin_studs": [
+            0,
+            0,
+            0
+          ]
+        },
+        "Tint": {
+          "triangles": 56,
+          "role": "tier-coloured relief",
+          "origin_studs": [
+            0,
+            0,
+            0
+          ]
+        }
+      },
+      "palette": [
+        "#283653",
+        "#3DE0FF",
+        "#596686",
+        "#989898",
+        "#A8A8A8",
+        "#C0C0C0",
+        "#CDCDCD",
+        "#EEEEEE",
+        "#F4F0FF",
+        "#FFC53D",
+        "#FFFFFF"
+      ],
+      "glow_tint": "#FFFFFF",
+      "triangle_budget": 245,
+      "stack_height_studs": 16,
+      "tile_studs": [
+        0,
+        0,
+        16
+      ]
+    },
+    {
+      "id": "beacon_star",
+      "files": {
+        "fbx": "export/beacon_star.fbx"
+      },
+      "preview": "renders/beacon_star.png",
+      "footprint_studs": [
+        14,
+        14
+      ],
+      "bounds_studs": {
+        "min": [
+          -6.84,
+          -6.84,
+          0
+        ],
+        "max": [
+          6.84,
+          6.84,
+          16.5
+        ],
+        "size": [
+          13.68,
+          13.68,
+          16.5
+        ]
+      },
+      "objects": {
+        "Body": {
+          "triangles": 132,
+          "role": "machined casing and gold trim",
+          "origin_studs": [
+            0,
+            0,
+            0
+          ]
+        },
+        "Glow": {
+          "triangles": 30,
+          "role": "vertex-painted neon",
+          "origin_studs": [
+            0,
+            0,
+            0
+          ]
+        },
+        "Spin": {
+          "triangles": 80,
+          "role": "gold star",
+          "origin_studs": [
+            0,
+            0,
+            10.25
+          ],
+          "spin_axis_local": [
+            0,
+            0,
+            1
+          ]
+        },
+        "Tint": {
+          "triangles": 96,
+          "role": "tier-coloured relief",
+          "origin_studs": [
+            0,
+            0,
+            0
+          ]
+        },
+        "Bob": {
+          "triangles": 40,
+          "role": "orbit shards",
+          "origin_studs": [
+            0,
+            0,
+            6
+          ],
+          "bob_axis_local": [
+            0,
+            0,
+            1
+          ],
+          "bob_offset_range_studs": [
+            -0.23,
+            0.23
+          ]
+        }
+      },
+      "palette": [
+        "#283653",
+        "#3DE0FF",
+        "#596686",
+        "#5AF9CF",
+        "#A8FFF5",
+        "#AD9EFC",
+        "#B2F4FF",
+        "#B6B6B6",
+        "#BEFFF1",
+        "#E2C4FF",
+        "#E6E6E6",
+        "#E78A19",
+        "#F4F0FF",
+        "#F88866",
+        "#FF89BF",
+        "#FF94C9",
+        "#FF9FCB",
+        "#FFA7A3",
+        "#FFAAD9",
+        "#FFB9DB",
+        "#FFBA71",
+        "#FFBB34",
+        "#FFC441",
+        "#FFC53D",
+        "#FFD54B",
+        "#FFD56D",
+        "#FFE0F2",
+        "#FFE7A1",
+        "#FFF2B4",
+        "#FFF4B4",
+        "#FFF6A4",
+        "#FFF9DF",
+        "#FFFDE2",
+        "#FFFED3",
+        "#FFFFFF"
+      ],
+      "glow_tint": "#FFFFFF",
+      "triangle_budget": 450
+    },
+    {
+      "id": "meteor_s",
+      "files": {
+        "fbx": "export/meteor_s.fbx"
+      },
+      "preview": "renders/meteor_s.png",
+      "footprint_studs": [
+        3,
+        3
+      ],
+      "bounds_studs": {
+        "min": [
+          -1.44754,
+          -1.49701,
+          0
+        ],
+        "max": [
+          1.5,
+          1.49281,
+          1.48448
+        ],
+        "size": [
+          2.94754,
+          2.98981,
+          1.48448
+        ]
+      },
+      "objects": {
+        "Body": {
+          "triangles": 168,
+          "role": "static vertex-painted mesh",
+          "origin_studs": [
+            0,
+            0,
+            0
+          ]
+        },
+        "Glow": {
+          "triangles": 178,
+          "role": "vertex-painted neon",
+          "origin_studs": [
+            0,
+            0,
+            0
+          ]
+        },
+        "Tint": {
+          "triangles": 42,
+          "role": "greyscale event or ore tint",
+          "origin_studs": [
+            0,
+            0,
+            0
+          ]
+        }
+      },
+      "palette": [
+        "#3A2947",
+        "#3D2337",
+        "#4B2C42",
+        "#513448",
+        "#592D3A",
+        "#632D47",
+        "#633149",
+        "#65253B",
+        "#684259",
+        "#753040",
+        "#763048",
+        "#843742",
+        "#86324B",
+        "#B84443",
+        "#FF5229",
+        "#FF6821",
+        "#FF851E",
+        "#FFAA28",
+        "#FFDE58",
+        "#acacac",
+        "#d4d4d4",
+        "#f0f0f0",
+        "#ffffff"
+      ],
+      "glow_tint": "#FFFFFF",
+      "triangle_budget": 400
+    },
+    {
+      "id": "meteor_m",
+      "files": {
+        "fbx": "export/meteor_m.fbx"
+      },
+      "preview": "renders/meteor_m.png",
+      "footprint_studs": [
+        5,
+        5
+      ],
+      "bounds_studs": {
+        "min": [
+          -2.15781,
+          -2.2999,
+          0
+        ],
+        "max": [
+          2.5,
+          2.20761,
+          2.3645
+        ],
+        "size": [
+          4.65781,
+          4.50751,
+          2.3645
+        ]
+      },
+      "objects": {
+        "Body": {
+          "triangles": 168,
+          "role": "static vertex-painted mesh",
+          "origin_studs": [
+            0,
+            0,
+            0
+          ]
+        },
+        "Glow": {
+          "triangles": 178,
+          "role": "vertex-painted neon",
+          "origin_studs": [
+            0,
+            0,
+            0
+          ]
+        },
+        "Tint": {
+          "triangles": 42,
+          "role": "greyscale event or ore tint",
+          "origin_studs": [
+            0,
+            0,
+            0
+          ]
+        }
+      },
+      "palette": [
+        "#3A2947",
+        "#3D2337",
+        "#4B2C42",
+        "#513448",
+        "#592D3A",
+        "#632D47",
+        "#633149",
+        "#65253B",
+        "#684259",
+        "#753040",
+        "#763048",
+        "#843742",
+        "#86324B",
+        "#B84443",
+        "#FF5229",
+        "#FF6821",
+        "#FF851E",
+        "#FFAA28",
+        "#FFDE58",
+        "#acacac",
+        "#d4d4d4",
+        "#f0f0f0",
+        "#ffffff"
+      ],
+      "glow_tint": "#FFFFFF",
+      "triangle_budget": 400
+    },
+    {
+      "id": "meteor_l",
+      "files": {
+        "fbx": "export/meteor_l.fbx"
+      },
+      "preview": "renders/meteor_l.png",
+      "footprint_studs": [
+        8,
+        8
+      ],
+      "bounds_studs": {
+        "min": [
+          -3.28384,
+          -3.65862,
+          0
+        ],
+        "max": [
+          4,
+          3.95031,
+          3.86212
+        ],
+        "size": [
+          7.28384,
+          7.60892,
+          3.86212
+        ]
+      },
+      "objects": {
+        "Body": {
+          "triangles": 168,
+          "role": "static vertex-painted mesh",
+          "origin_studs": [
+            0,
+            0,
+            0
+          ]
+        },
+        "Glow": {
+          "triangles": 178,
+          "role": "vertex-painted neon",
+          "origin_studs": [
+            0,
+            0,
+            0
+          ]
+        },
+        "Tint": {
+          "triangles": 42,
+          "role": "greyscale event or ore tint",
+          "origin_studs": [
+            0,
+            0,
+            0
+          ]
+        }
+      },
+      "palette": [
+        "#3A2947",
+        "#3D2337",
+        "#4B2C42",
+        "#513448",
+        "#592D3A",
+        "#632D47",
+        "#633149",
+        "#65253B",
+        "#684259",
+        "#753040",
+        "#763048",
+        "#843742",
+        "#86324B",
+        "#B84443",
+        "#FF5229",
+        "#FF6821",
+        "#FF851E",
+        "#FFAA28",
+        "#FFDE58",
+        "#acacac",
+        "#d4d4d4",
+        "#f0f0f0",
+        "#ffffff"
+      ],
+      "glow_tint": "#FFFFFF",
+      "triangle_budget": 400
+    },
+    {
+      "id": "meteor_falling",
+      "files": {
+        "fbx": "export/meteor_falling.fbx"
+      },
+      "preview": "renders/meteor_falling.png",
+      "footprint_studs": [
+        5,
+        5
+      ],
+      "bounds_studs": {
+        "min": [
+          -2.34539,
+          -2.5,
+          0
+        ],
+        "max": [
+          2.13429,
+          2.17084,
+          9.18067
+        ],
+        "size": [
+          4.47968,
+          4.67084,
+          9.18067
+        ]
+      },
+      "objects": {
+        "Body": {
+          "triangles": 100,
+          "role": "static vertex-painted mesh",
+          "origin_studs": [
+            0,
+            0,
+            0
+          ]
+        },
+        "Glow": {
+          "triangles": 192,
+          "role": "vertex-painted neon",
+          "origin_studs": [
+            0,
+            0,
+            0
+          ]
+        },
+        "Tint": {
+          "triangles": 42,
+          "role": "greyscale event or ore tint",
+          "origin_studs": [
+            0,
+            0,
+            0
+          ]
+        }
+      },
+      "palette": [
+        "#513448",
+        "#632D47",
+        "#65253B",
+        "#684259",
+        "#763048",
+        "#86324B",
+        "#FF3120",
+        "#FF5229",
+        "#FF5B17",
+        "#FF6312",
+        "#FF6821",
+        "#FF8212",
+        "#FF851E",
+        "#FFCF21",
+        "#FFDD56",
+        "#FFDE30",
+        "#FFDE58",
+        "#FFF389",
+        "#acacac",
+        "#d4d4d4",
+        "#f0f0f0",
+        "#ffffff"
+      ],
+      "glow_tint": "#FFFFFF",
+      "triangle_budget": 400
+    },
+    {
+      "id": "giant_geode_1",
+      "files": {
+        "fbx": "export/giant_geode_1.fbx"
+      },
+      "preview": "renders/giant_geode_1.png",
+      "footprint_studs": [
+        18,
+        18
+      ],
+      "bounds_studs": {
+        "min": [
+          -9,
+          -9,
+          0
+        ],
+        "max": [
+          9,
+          9,
+          14.9418
+        ],
+        "size": [
+          18,
+          18,
+          14.9418
+        ]
+      },
+      "objects": {
+        "Body": {
+          "triangles": 664,
+          "role": "static vertex-painted mesh",
+          "origin_studs": [
+            0,
+            0,
+            0
+          ]
+        },
+        "Glow": {
+          "triangles": 300,
+          "role": "vertex-painted neon",
+          "origin_studs": [
+            0,
+            0,
+            0
+          ]
+        }
+      },
+      "palette": [
+        "#154459",
+        "#1A5268",
+        "#1F5F73",
+        "#21657B",
+        "#23768A",
+        "#24DC8D",
+        "#26758C",
+        "#288D94",
+        "#296D80",
+        "#51FFD7",
+        "#5BFFB0"
+      ],
+      "glow_tint": "#FFFFFF",
+      "triangle_budget": 2500
+    },
+    {
+      "id": "giant_geode_2",
+      "files": {
+        "fbx": "export/giant_geode_2.fbx"
+      },
+      "preview": "renders/giant_geode_2.png",
+      "footprint_studs": [
+        18,
+        18
+      ],
+      "bounds_studs": {
+        "min": [
+          -9,
+          -9,
+          0
+        ],
+        "max": [
+          9,
+          9,
+          17.175
+        ],
+        "size": [
+          18,
+          18,
+          17.175
+        ]
+      },
+      "objects": {
+        "Body": {
+          "triangles": 796,
+          "role": "static vertex-painted mesh",
+          "origin_studs": [
+            0,
+            0,
+            0
+          ]
+        },
+        "Glow": {
+          "triangles": 432,
+          "role": "vertex-painted neon",
+          "origin_studs": [
+            0,
+            0,
+            0
+          ]
+        }
+      },
+      "palette": [
+        "#154459",
+        "#1A5268",
+        "#1F5F73",
+        "#21657B",
+        "#23768A",
+        "#26758C",
+        "#288D94",
+        "#296D80",
+        "#51FFD7",
+        "#5BFFB0",
+        "#A7FFCE",
+        "#BEFFF1"
+      ],
+      "glow_tint": "#FFFFFF",
+      "triangle_budget": 2500
+    },
+    {
+      "id": "giant_geode_3",
+      "files": {
+        "fbx": "export/giant_geode_3.fbx"
+      },
+      "preview": "renders/giant_geode_3.png",
+      "footprint_studs": [
+        18,
+        18
+      ],
+      "bounds_studs": {
+        "min": [
+          -9,
+          -9,
+          0
+        ],
+        "max": [
+          9,
+          9,
+          14.92399
+        ],
+        "size": [
+          18,
+          18,
+          14.92399
+        ]
+      },
+      "objects": {
+        "Body": {
+          "triangles": 684,
+          "role": "static vertex-painted mesh",
+          "origin_studs": [
+            0,
+            0,
+            0
+          ]
+        },
+        "Glow": {
+          "triangles": 776,
+          "role": "vertex-painted neon",
+          "origin_studs": [
+            0,
+            0,
+            0
+          ]
+        }
+      },
+      "palette": [
+        "#00CD96",
+        "#0B956C",
+        "#0FA788",
+        "#115366",
+        "#12384C",
+        "#123E58",
+        "#154459",
+        "#167EA6",
+        "#19304A",
+        "#1A5268",
+        "#1F5F73",
+        "#21657B",
+        "#23768A",
+        "#24DC8D",
+        "#26758C",
+        "#288D94",
+        "#296D80",
+        "#2B2140",
+        "#3DE0FF",
+        "#4DE8FF",
+        "#51FFD7",
+        "#5BFFB0",
+        "#6549BD",
+        "#69F6FA",
+        "#8151DC",
+        "#9AF9CE",
+        "#A259FF",
+        "#BEFFF1",
+        "#BF1960",
+        "#DCFFFF",
+        "#E694FF",
+        "#E78A19",
+        "#FF3686",
+        "#FF4FA3",
+        "#FF6BD6",
+        "#FF6E91",
+        "#FF9B2E",
+        "#FFBA45",
+        "#FFC53D",
+        "#FFD23D",
+        "#FFDAF7",
+        "#FFDDFF",
+        "#FFE7A1",
+        "#FFF477",
+        "#FFFFDB"
+      ],
+      "glow_tint": "#FFFFFF",
+      "triangle_budget": 2500
+    },
+    {
+      "id": "event_stage",
+      "files": {
+        "fbx": "export/event_stage.fbx"
+      },
+      "preview": "renders/event_stage.png",
+      "footprint_studs": [
+        30,
+        30
+      ],
+      "bounds_studs": {
+        "min": [
+          -15,
+          -15,
+          0
+        ],
+        "max": [
+          15,
+          15,
+          0.72
+        ],
+        "size": [
+          30,
+          30,
+          0.72
+        ]
+      },
+      "objects": {
+        "Body": {
+          "triangles": 1084,
+          "role": "static vertex-painted mesh",
+          "origin_studs": [
+            0,
+            0,
+            0
+          ]
+        },
+        "Tint": {
+          "triangles": 128,
+          "role": "greyscale event or ore tint",
+          "origin_studs": [
+            0,
+            0,
+            0
+          ]
+        },
+        "Glow": {
+          "triangles": 128,
+          "role": "vertex-painted neon",
+          "origin_studs": [
+            0,
+            0,
+            0
+          ]
+        }
+      },
+      "palette": [
+        "#283653",
+        "#2B2140",
+        "#3DE0FF",
+        "#596686",
+        "#E78A19",
+        "#F4F0FF",
+        "#FFC53D",
+        "#FFE7A1",
+        "#bababa",
+        "#ebebeb",
+        "#ffffff"
+      ],
+      "glow_tint": "#FFFFFF",
+      "triangle_budget": 1500
+    },
+    {
+      "id": "hyper_vein_fx",
+      "files": {
+        "fbx": "export/hyper_vein_fx.fbx"
+      },
+      "preview": "renders/hyper_vein_fx.png",
+      "footprint_studs": [
+        10,
+        10
+      ],
+      "bounds_studs": {
+        "min": [
+          -4.23372,
+          -4.2413,
+          0.2
+        ],
+        "max": [
+          4.22,
+          4.35143,
+          6.8
+        ],
+        "size": [
+          8.45372,
+          8.59273,
+          6.6
+        ]
+      },
+      "objects": {
+        "Spin": {
+          "triangles": 84,
+          "role": "orbiting ground ring",
+          "origin_studs": [
+            0,
+            0,
+            0.3
+          ],
+          "spin_axis_local": [
+            0,
+            0,
+            1
+          ]
+        },
+        "Glow": {
+          "triangles": 98,
+          "role": "vertex-painted neon",
+          "origin_studs": [
+            0,
+            0,
+            0
+          ]
+        },
+        "Tint": {
+          "triangles": 56,
+          "role": "greyscale event or ore tint",
+          "origin_studs": [
+            0,
+            0,
+            0
+          ]
+        },
+        "Bob": {
+          "triangles": 56,
+          "role": "gold crown mount",
+          "origin_studs": [
+            0,
+            0,
+            4.73
+          ],
+          "bob_axis_local": [
+            0,
+            0,
+            1
+          ],
+          "bob_offset_range_studs": [
+            -0.18,
+            0.18
+          ]
+        }
+      },
+      "palette": [
+        "#283653",
+        "#3DE0FF",
+        "#4DE8FF",
+        "#5AF9CF",
+        "#BEFFF1",
+        "#E78A19",
+        "#F4F0FF",
+        "#FFC53D",
+        "#FFE7A1",
+        "#b4b4b4",
+        "#cfcfcf",
+        "#eaeaea",
+        "#ffffff"
+      ],
+      "glow_tint": "#FFFFFF",
+      "triangle_budget": 300
+    }
+  ]
+}

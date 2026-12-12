@@ -131,6 +131,20 @@ function Strikes.hitGeode(geode: Geode, userId: number, tools: Mining.State, now
 	return true, false
 end
 
+-- Which of `stages` of breaking a strike shows, from 1, after `hits` of the `needed`: the next one at each equal share of
+-- them. Meteors break down this way as well.
+function Strikes.stageOf(hits: number, needed: number, stages: number): number
+	if needed <= 0 then
+		return stages
+	end
+	return math.clamp(1 + math.max(hits, 0) * stages // needed, 1, stages)
+end
+
+-- The Giant Geode's stage after `hits` of the `needed`.
+function Strikes.geodeStage(hits: number, needed: number): number
+	return Strikes.stageOf(hits, needed, Content.events.giantGeode.stages)
+end
+
 -- What each player who hit it gets when it cracks: gems that they sell on the spot.
 function Strikes.prize(tools: Mining.State): { string }
 	local gems: { string } = {}

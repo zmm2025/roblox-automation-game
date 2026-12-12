@@ -1,6 +1,8 @@
 --!strict
 -- Dresses the caves in view with what src/shared/Scenery lists: the layer the camera is in and the ones either side of it,
--- with the small things only on the floor the camera is on. Only for show, so each client has its own.
+-- with the small things only on the floor the camera is on. From up on the Top Rim, where the Star Beacons and the event
+-- stage are, only the big things of layer 1 show, as little more of the caves can be seen from there. Only for show,
+-- so each client has its own.
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -18,6 +20,8 @@ local LAYERS = 1
 local LANTERN_LIGHT = Color3.fromHex("#ffd071")
 -- The small things show on floors whose open edge is within this many studs of the camera, not counting height.
 local PLOT_REACH = 130
+-- The camera is up on the Rim this far over its deck.
+local RIM_STUDS = 2
 
 -- What is on show, by plot or corner, and layer.
 type Shown = { folder: Folder, near: boolean }
@@ -84,7 +88,8 @@ function CaveProps.start()
 	end
 
 	local function refresh(eye: Vector3)
-		local layer = WorldConfig.layerOfY(eye.Y)
+		-- Layer 0 is the Rim, where only layer 1 is near and nothing is close at hand.
+		local layer = if eye.Y >= WorldConfig.RIM_Y + RIM_STUDS then 0 else WorldConfig.layerOfY(eye.Y)
 		for index = 1, WorldConfig.PLOT_COUNT do
 			local plot = plots:FindFirstChild(`Plot{index}`)
 			local unlocked: any = plot and plot:GetAttribute("UnlockedFloors")

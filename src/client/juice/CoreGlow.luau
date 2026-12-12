@@ -32,6 +32,7 @@ local isLit = false
 local column: Part
 local light: PointLight
 local coins: ParticleEmitter
+local isBuilt = false
 
 local function build()
 	local part =
@@ -67,6 +68,7 @@ local function build()
 	emitter.Size = NumberSequence.new(1.1, 0.5)
 	emitter.Parent = attachment
 	coins = emitter
+	isBuilt = true
 end
 
 local function place(plotIndex: number, floor: number)
@@ -97,6 +99,16 @@ function CoreGlow.kick(position: Vector3, size: number)
 		allowance -= count
 		coins:Emit(count)
 	end
+end
+
+-- The Core surging, for the finale: as bright as it gets, with a fountain of coins, on one of the player's floors.
+function CoreGlow.surge(plotIndex: number, floor: number)
+	if not isBuilt then
+		return
+	end
+	place(plotIndex, floor)
+	heat = 1
+	coins:Emit(16)
 end
 
 local function frame(dt: number)

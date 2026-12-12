@@ -1,0 +1,89 @@
+{
+	"className": "Model",
+	"properties": {
+		"WorldPivotData": {
+			"OptionalCFrame": {
+				"position": [0, 0, 0],
+				"orientation": [
+					[1, 0, 0],
+					[0, 1, 0],
+					[0, 0, 1]
+				]
+			}
+		}
+	},
+	"attributes": {
+		"Kit": "kit5",
+		"FootprintX": 7.5,
+		"FootprintZ": 7.5,
+		"SourceHash": "e08ded1d8293a02e8799b23e22b4985f9907b3872a85644f4220f672dfdf925a"
+	},
+	"children": [
+		{
+			"name": "Body",
+			"className": "MeshPart",
+			"properties": {
+				"Anchored": true,
+				"CFrame": [0, 0.36, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+				"CanCollide": false,
+				"CanQuery": false,
+				"CanTouch": false,
+				"CastShadow": true,
+				"CollisionFidelity": "Box",
+				"InitialSize": [30, 0.72, 30],
+				"Color": [1, 1, 1],
+				"Material": "SmoothPlastic",
+				"MeshId": "rbxassetid://140637450421097",
+				"RenderFidelity": "Automatic",
+				"Size": [30, 0.72, 30]
+			},
+			"attributes": {
+				"Role": "Body"
+			}
+		},
+		{
+			"name": "Glow",
+			"className": "MeshPart",
+			"properties": {
+				"Anchored": true,
+				"CFrame": [0, 0.64, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+				"CanCollide": false,
+				"CanQuery": false,
+				"CanTouch": false,
+				"CastShadow": false,
+				"CollisionFidelity": "Box",
+				"InitialSize": [18.96, 0.16, 18.96],
+				"Color": [0.6, 0.6, 0.6],
+				"Material": "Neon",
+				"MeshId": "rbxassetid://112997562645729",
+				"RenderFidelity": "Automatic",
+				"Size": [18.96, 0.16, 18.96]
+			},
+			"attributes": {
+				"Role": "Glow"
+			}
+		},
+		{
+			"name": "Tint",
+			"className": "MeshPart",
+			"properties": {
+				"Anchored": true,
+				"CFrame": [0, 0.64, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+				"CanCollide": false,
+				"CanQuery": false,
+				"CanTouch": false,
+				"CastShadow": true,
+				"CollisionFidelity": "Box",
+				"InitialSize": [26.28, 0.16, 26.28],
+				"Color": [1, 1, 1],
+				"Material": "SmoothPlastic",
+				"MeshId": "rbxassetid://108389470746786",
+				"RenderFidelity": "Automatic",
+				"Size": [26.28, 0.16, 26.28]
+			},
+			"attributes": {
+				"Role": "Tint"
+			}
+		}
+	]
+}

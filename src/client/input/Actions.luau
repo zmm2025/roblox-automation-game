@@ -83,6 +83,19 @@ Actions.contexts = {
 			action("CloseMenu", { { key = Key.Q }, { key = Key.Escape } }, on(Key.ButtonB)),
 		},
 	},
+	-- On while the finale plays, so that its keys don't move the character.
+	{
+		name = "Cinematic",
+		priority = 4000,
+		sink = true,
+		actions = {
+			action(
+				"Skip",
+				{ { key = Key.Space }, { key = Key.Return } },
+				{ { key = Key.ButtonA }, { key = Key.ButtonB } }
+			),
+		},
+	},
 } :: { Context }
 
 Actions.slotCount = #SLOT_KEYS

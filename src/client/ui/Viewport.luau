@@ -17,4 +17,7 @@ return {
 	size = Vide.source(Vector2.new(1280, 664)),
 	-- Where Roblox's jump button is, or nil when there isn't one.
 	jumpButton = Vide.source(nil :: Area?),
+	-- How far down the chips across the top middle of the HUD reach, in design pixels (see TopRow), so the guide's
+	-- banner goes below them.
+	topRowBottom = Vide.source(0),
 }

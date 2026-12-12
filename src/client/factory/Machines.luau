@@ -1,9 +1,11 @@
 --!strict
--- Brings the machines near the player to life: their moving parts, their lights, and the marker over one that is stuck.
+-- Brings the machines near the player to life: their moving parts, their lights, the marker over one that is stuck, and
+-- the pulsing fuel icon over a Generator that has run out.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local BuildingModel = require(script.Parent.BuildingModel)
+local Icons = require(ReplicatedStorage.Shared.Icons)
 local Colors = require(script.Parent.Colors)
 local Effects = require(script.Parent.Effects)
 local Eye = require(script.Parent.Eye)
@@ -34,6 +36,9 @@ type Machine = {
 	flash: number,
 	slammed: boolean,
 	marker: BasePart?,
+	fuel: BillboardGui?,
+	-- How many ticks it has been looked at, so that nothing is shown before its status is known.
+	ticked: number,
 }
 
 local Machines = {}
@@ -62,10 +67,14 @@ local BOOST_SPARK = Color3.fromHex("#9ffcff")
 
 local HIDDEN = CFrame.new(0, 10_000, 0)
 local MARKER_SIZE = Vector3.new(1.4, 1.4, 1.4)
+-- A Generator with nothing to burn says so.
+local FUEL_ART = Visuals.needsFuel
+local EMPTY = { IdleNoInput = true, WrongItem = true }
 
 local near: { Building } = {}
 local folder: Instance? = nil
 local spareMarkers: { BasePart } = {}
+local spareFuel: { BillboardGui } = {}
 local parts: { BasePart } = {}
 local frames: { CFrame } = {}
 local moved = 0
@@ -75,6 +84,74 @@ local function newMarker(): BasePart
 	part.Name = "Blocked"
 	part.Parent = folder
 	return part
+end
+
+local function newFuel(): BillboardGui
+	local anchor = Instance.new("Attachment")
+	anchor.Name = "NeedsFuel"
+	anchor.Parent = workspace.Terrain
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "NeedsFuel"
+	gui.LightInfluence = 0
+	gui.MaxDistance = REACH_STUDS
+	gui.ResetOnSpawn = false
+	gui.Adornee = anchor
+	gui.Size = UDim2.fromScale(FUEL_ART.studs, FUEL_ART.studs)
+	local ring = Instance.new("Frame")
+	ring.Name = "Ring"
+	ring.Size = UDim2.fromScale(1, 1)
+	ring.BackgroundColor3 = Color3.fromHex("#2a1440")
+	ring.BackgroundTransparency = 0.15
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(1, 0)
+	corner.Parent = ring
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = Colors.of(FUEL_ART.color)
+	stroke.Thickness = 3
+	stroke.Parent = ring
+	ring.Parent = gui
+	local art = Icons.get(FUEL_ART.icon)
+	local icon = Instance.new("ImageLabel")
+	icon.Name = "Icon"
+	icon.BackgroundTransparency = 1
+	icon.AnchorPoint = Vector2.new(0.5, 0.5)
+	icon.Position = UDim2.fromScale(0.5, 0.5)
+	icon.Size = UDim2.fromScale(0.86, 0.86)
+	icon.Image = art.Image
+	icon.ImageRectOffset = art.ImageRectOffset
+	icon.ImageRectSize = art.ImageRectSize
+	icon.ScaleType = Enum.ScaleType.Fit
+	icon.Parent = ring
+	gui.Parent = folder
+	return gui
+end
+
+local function hideFuel(machine: Machine)
+	local fuel = machine.fuel
+	if fuel then
+		machine.fuel = nil
+		fuel.Enabled = false
+		table.insert(spareFuel, fuel)
+	end
+end
+
+-- Over the Generator, pulsing like the stuck marker bobs.
+local function showFuel(building: Building, machine: Machine, now: number)
+	local fuel = machine.fuel
+	if fuel == nil then
+		fuel = table.remove(spareFuel) or newFuel()
+		machine.fuel = fuel
+	end
+	local gui = fuel :: BillboardGui
+	gui.Enabled = true
+	local drawn = building.drawn
+	local anchor = gui.Adornee :: Attachment
+	anchor.WorldPosition = (drawn.origin * CFrame.new(0, drawn.height + FUEL_ART.studs * 0.7, 0)).Position
+	local beat = 0.5 + 0.5 * math.sin(now * 6 + building.key)
+	local studs = FUEL_ART.studs * (0.9 + 0.2 * beat)
+	gui.Size = UDim2.fromScale(studs, studs)
+	local ring = gui:FindFirstChild("Ring") :: Frame
+	ring.BackgroundTransparency = 0.35 - 0.25 * beat
 end
 
 local function hideMarker(machine: Machine)
@@ -103,6 +180,8 @@ local function machineOf(building: Building, plotIndex: number): Machine
 			flash = 0,
 			slammed = true,
 			marker = nil,
+			fuel = nil,
+			ticked = 0,
 		}
 		building.machine = machine
 	end
@@ -133,6 +212,7 @@ function Machines.refresh(views: { [number]: PlotView.PlotView })
 	for _, building in before do
 		if building.machine and not chosen[building.machine] then
 			hideMarker(building.machine)
+			hideFuel(building.machine)
 		end
 	end
 end
@@ -149,6 +229,7 @@ function Machines.tick(world: Sim.World, plotIndex: number)
 		local machine: Machine = building.machine
 		if machine.plotIndex == plotIndex and building.kind ~= "seller" then
 			local status: string, progress = world:view(plotIndex, building.id)
+			machine.ticked += 1
 			machine.progressBefore = machine.progress
 			machine.progress = progress
 			if status == machine.status then
@@ -310,6 +391,12 @@ function Machines.frame(now: number, dt: number, alphaOf: (plotIndex: number) ->
 			else
 				hideMarker(machine)
 			end
+			local empty = building.kind == "generator" and EMPTY[machine.status] and machine.ticked > STATUS_TICKS
+			if empty and building.floor == Eye.floor then
+				showFuel(building, machine, now)
+			else
+				hideFuel(machine)
+			end
 		end
 	end
 	for i = moved + 1, last do
@@ -329,6 +416,7 @@ function Machines.stop()
 	table.clear(near)
 	table.clear(boosts)
 	table.clear(spareMarkers)
+	table.clear(spareFuel)
 	table.clear(parts)
 	table.clear(frames)
 	moved = 0

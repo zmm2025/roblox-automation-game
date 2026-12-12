@@ -1,0 +1,32 @@
+# Modelling for Deepbelt
+
+Start with the closest kit FBX beside your model at game scale. Check that the outline, main colour blocks and direction of motion still read when small.
+
+## Shape and scale
+
+- Use one stud per Blender unit, +Z up and −Y forward. Put the origin at floor centre. Build with [Model, ring and loft](../../assets/source/kit3/scripts/mesh.py) and the [kit palette](../../assets/source/kit3/scripts/kit.py). Use flat faces, no textures and no smooth shading. Paint every corner of a face with one sRGB colour in `Col`, and keep `Tint` greyscale.
+- Measure height divided by width across X: 0.75–1.14 for the generator, crafter, forge, cracker and drill, and 0.39–0.51 for ore nodes. Start with a wide foot and one clear feature (a turbine, a mouth or a cluster of three large crystals). Leave gaps around that feature.
+- Build tall machines in short sections. The [Core column](../../assets/source/kit3/scripts/core.py) is 34 studs high by 13.52 wide; its cyan window is 12.65 studs high, framed by four jaws. Give each section a broad shoulder and a recessed joint. Match the end profile, normals and paint on both sides of a stack joint.
+- Use 8–12 sides for bearings and one or two flat cuts on casing corners. The forge uses ~1-stud corner radii on a 7-stud case; smaller parts use a 0.15–0.30 stud bevel to catch light. Give gold bands a pale upper edge and a dark recess underneath. Core bands are 0.8–1.75 studs high across a 12–13 stud casting.
+- Keep stone edges sharp, with offset and tilted rings. Give each stone 6–10 sides, with each facet a third to half the stone's width. Give each crystal 4–6 sides, a fat shoulder and a short point. Do not use a field of equal spikes or an even network of glowing polygons.
+
+## Colour and marks
+
+| Material | sRGB swatches |
+| --- | --- |
+| Frame, deck, rail, belt arrow | `#2B2140` `#3A3358` `#19D3C5` `#FFD23D` |
+| Core shadow, steel, silver, white | `#283653` `#596686` `#B6CBE0` `#F4F0FF` |
+| Core gold, shaded edge, highlight | `#FFC53D` `#E78A19` `#FFE7A1` |
+| Core window, intake, hot tip | `#3DE0FF` `#FF4DF0` `#FF742A` |
+| [Kit 4](../../assets/source/kit4/scripts/forms6.py) frame, edge, gold, teal, pink | `#302642` `#514665` `#FFBF32` `#19D3C5` `#FA4FC7` |
+| [Geode](../../assets/source/kit2/scripts/forms.py) shell, vein, lip | `#1F5F73` `#5BFFB0` `#FF6BD6` |
+
+Keep machined stripes even. The [belt](../../assets/source/kit1/scripts/belt_straight.py) has one 1.84-stud chevron with a 0.60-stud stroke per 4-stud tile. Core window chevrons span 4.24 studs with a 0.61-stud white stroke and 0.57-stud shadow. Point the V in the direction of travel.
+
+Let cracks turn with the rock. The small geode has a 0.12-stud seam on a 1.74-stud stone. [Magma Falls](../../assets/source/kit4/scripts/caves.py) varies the stream from 0.70 to 1.38 times its base width. Give the middle fifth a hot `#FFDE58` stripe with `#FF851E` and `#FF5229` banks. Taper forks into the surface.
+
+## Light and review
+
+Measure `Glow` as its triangle area divided by total exported surface area, including hidden caps. Target shares: 0.5–4.3% for the generator through crafter, 16–20% for the Core column and intake, 12–13% for medium falls and star shards, 4–34% for ore nodes, and 100% for loose gems. Surround light with dark material. Use a white multiplier for multicolour Glow.
+
+Run [plates.py](../../assets/source/kit5/scripts/plates.py) in Blender 4.3 with `-- stats` to measure, or with no arguments to render. It imports FBXs through [photos.Set](../../assets/source/kit3/scripts/photos.py) at emission 0.65. Renders use the kit group rig, a 5-stud capsule, orthographic view (0.24, −1, 0.46), 10% margin, a violet background, three area lights, Cycles at 20 samples and Khronos PBR Neutral. Compare the Beacon, geode and meteor plates written to `assets/source/kit5/renders/` (untracked) at matching scale.

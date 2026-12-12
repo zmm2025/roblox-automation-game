@@ -130,3 +130,40 @@ describe("the Giant Geode", function()
 		end
 	end)
 end)
+
+describe("the Giant Geode's stages", function()
+	it("start whole and change at a third and two thirds of the meter", function()
+		expect(GEODE.stages).toBe(3)
+		for _, needed in { 40, 80, 120, 200 } do
+			expect(Strikes.geodeStage(0, needed)).toBe(1)
+			expect(Strikes.geodeStage(math.ceil(needed / 3) - 1, needed)).toBe(1)
+			expect(Strikes.geodeStage(math.ceil(needed / 3), needed)).toBe(2)
+			expect(Strikes.geodeStage(math.ceil(needed * 2 / 3) - 1, needed)).toBe(2)
+			expect(Strikes.geodeStage(math.ceil(needed * 2 / 3), needed)).toBe(3)
+			expect(Strikes.geodeStage(needed, needed)).toBe(3)
+		end
+	end)
+
+	it("never goes back or past the last", function()
+		local last = 1
+		for hits = 0, 130 do
+			local stage = Strikes.geodeStage(hits, 120)
+			expect(stage >= last and stage <= GEODE.stages).toBe(true)
+			last = stage
+		end
+		expect(Strikes.geodeStage(-5, 120)).toBe(1)
+		expect(Strikes.geodeStage(500, 120)).toBe(3)
+		expect(Strikes.geodeStage(0, 0)).toBe(3)
+	end)
+
+	it("break a meteor down the same way, one stage per share of its hits", function()
+		local needed = Content.events.meteor.hits
+		local seen: { [number]: boolean } = {}
+		for hits = 0, needed do
+			seen[Strikes.stageOf(hits, needed, 3)] = true
+		end
+		expect(seen[1] and seen[2] and seen[3]).toBe(true)
+		expect(Strikes.stageOf(needed - 1, needed, 3)).toBe(3)
+		expect(Strikes.stageOf(0, needed, 3)).toBe(1)
+	end)
+end)

@@ -1,7 +1,8 @@
 --!strict
 -- What the server's events bring to mine: meteors that fall on the player's floors and on the public ledges, and the
--- Giant Geode on the Top Rim with everyone's hits on one meter. Only the ones this player can hit are drawn; another
--- plot's meteors are its owner's. Parts are reused, and there are never more than a few dozen.
+-- Giant Geode on the event stage on the Top Rim with everyone's hits on one meter. Both break down a stage at a time as
+-- they're mined. Only the ones this player can hit are drawn; another plot's meteors are its owner's. Parts are reused,
+-- and there are never more than a few dozen.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -12,12 +13,15 @@ local Content = require(ReplicatedStorage.Shared.content.Content)
 local Cues = require("./Cues")
 local Effects = require(script.Parent.Parent.factory.Effects)
 local Pieces = require(script.Parent.Parent.factory.Pieces)
+local Shake = require("../juice/Shake")
 local SimClient = require(script.Parent.Parent.sim.SimClient)
 local Store = require("../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
+local Strikes = require(ReplicatedStorage.Shared.rules.Strikes)
 local Text = require(ReplicatedStorage.Shared.util.Text)
 local Theme = require("../ui/Theme")
 local Visuals = require(ReplicatedStorage.Shared.content.Visuals)
+local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
 
 -- What the server says about one.
 export type Wired = {
@@ -35,12 +39,18 @@ export type Wired = {
 	mini: boolean,
 }
 
+type Set = { parts: { BasePart }, pieces: { Pieces.Piece } }
+
 type Drawn = {
 	wired: Wired,
-	model: Model,
-	body: Part,
-	glows: { Part },
+	-- One set of parts for each model it has shown, made the first time.
+	sets: { [string]: Set },
+	shownModel: string?,
+	-- Carries the light, the sparks and the label, on whichever model is shown.
+	carrier: Attachment,
 	light: PointLight,
+	-- The glow on the ground under a landed meteor. None for the Giant Geode, which has its stage.
+	ring: Part?,
 	label: TextLabel,
 	bar: Frame?,
 	sparks: ParticleEmitter,
@@ -50,6 +60,12 @@ type Drawn = {
 	-- Shakes for a moment after a hit.
 	shook: number,
 	isGeode: boolean,
+	stage: number,
+	-- Its own turn, so they don't all face the same way.
+	yaw: number,
+	tint: Color3,
+	-- Whether it has to be put in place again this frame.
+	moved: boolean,
 }
 
 local Meteors = {}
@@ -60,8 +76,11 @@ local FALL_STUDS = 70
 -- Within this many studs a landing is heard and felt.
 local NEAR_STUDS = 150
 local SHAKE_SECONDS = 0.25
-local CRACKS = 4
-local CRYSTALS = 7
+local METEOR_ART = Visuals.meteors
+local RING_STUDS = 0.2
+-- How far above the ground the ring is, so it doesn't flicker in the floor.
+local RING_LIFT = 0.12
+local GEMS = { "gem_common", "gem_uncommon", "gem_rare", "gem_epic", "gem_legendary", "gem_mythic", "gem_secret" }
 
 local drawn: { [number]: Drawn } = {}
 local spareMeteors: { Drawn } = {}
@@ -134,8 +153,6 @@ local function newLabel(parent: Instance, height: number, withBar: boolean): (Te
 end
 
 local function newSparks(parent: Instance, color: Color3): ParticleEmitter
-	local attachment = Instance.new("Attachment")
-	attachment.Parent = parent
 	local sparks = Instance.new("ParticleEmitter")
 	sparks.LightEmission = 1
 	sparks.LightInfluence = 0
@@ -146,87 +163,46 @@ local function newSparks(parent: Instance, color: Color3): ParticleEmitter
 	sparks.SpreadAngle = Vector2.new(180, 180)
 	sparks.Acceleration = Vector3.new(0, -30, 0)
 	sparks.Rate = 0
-	sparks.Parent = attachment
+	sparks.Parent = parent
 	return sparks
 end
 
-local function newMeteor(): Drawn
-	madeMeteors += 1
-	local model = Instance.new("Model")
-	model.Name = "Meteor"
-	local body = Pieces.block(Vector3.one, Colors.of(Visuals.events.meteorRock))
-	body.Shape = Enum.PartType.Ball
-	body.Parent = model
-	local glow = Colors.glow(Visuals.events.meteorGlow)
-	local glows = {}
-	for _ = 1, CRACKS do
-		local crack = Pieces.block(Vector3.one, glow, Enum.Material.Neon)
-		crack.Parent = model
-		table.insert(glows, crack)
-	end
+local function newDrawn(isGeode: boolean): Drawn
+	local carrier = Instance.new("Attachment")
+	carrier.Name = if isGeode then "GiantGeode" else "Meteor"
+	local glow = Colors.glow(if isGeode then Visuals.events.giantGeode else Visuals.events.meteorGlow)
 	local light = Instance.new("PointLight")
 	light.Color = glow
-	light.Range = 16
-	light.Brightness = 2
-	light.Parent = body
-	local label = newLabel(body, 4, false)
-	local sparks = newSparks(body, glow)
-	model.PrimaryPart = body
-	return {
-		wired = nil :: any,
-		model = model,
-		body = body,
-		glows = glows,
-		light = light,
-		label = label,
-		bar = nil,
-		sparks = sparks,
-		landsAt = 0,
-		fallFrom = Vector3.zero,
-		shook = 0,
-		isGeode = false,
-	}
-end
-
-local function newGeode(): Drawn
-	local model = Instance.new("Model")
-	model.Name = "GiantGeode"
-	local body = Pieces.block(Vector3.one, Colors.of("#3a2458"))
-	body.Shape = Enum.PartType.Ball
-	body.Parent = model
-	local glow = Colors.glow(Visuals.events.giantGeode)
-	local glows = {}
-	for _ = 1, CRYSTALS do
-		local crystal = Pieces.block(Vector3.one, glow, Enum.Material.Neon)
-		crystal.Parent = model
-		table.insert(glows, crystal)
+	light.Range = if isGeode then 40 else 16
+	light.Brightness = if isGeode then 3 else 2
+	light.Parent = carrier
+	local label, bar = newLabel(carrier, if isGeode then 14 else 4, isGeode)
+	local ring: Part? = nil
+	if not isGeode then
+		local made = Pieces.block(Vector3.one, Color3.new(1, 1, 1), Enum.Material.Neon)
+		made.Name = "MeteorRing"
+		made.Shape = Enum.PartType.Cylinder
+		made.Transparency = METEOR_ART.ring.seen
+		ring = made
 	end
-	-- The stage it sits on.
-	local stage = Pieces.block(Vector3.one, Colors.of("#2a1846"))
-	stage.Shape = Enum.PartType.Cylinder
-	stage.Parent = model
-	table.insert(glows, stage)
-	local light = Instance.new("PointLight")
-	light.Color = glow
-	light.Range = 40
-	light.Brightness = 3
-	light.Parent = body
-	local label, bar = newLabel(body, 14, true)
-	local sparks = newSparks(body, glow)
-	model.PrimaryPart = body
 	return {
 		wired = nil :: any,
-		model = model,
-		body = body,
-		glows = glows,
+		sets = {},
+		shownModel = nil,
+		carrier = carrier,
 		light = light,
+		ring = ring,
 		label = label,
 		bar = bar,
-		sparks = sparks,
+		sparks = newSparks(carrier, glow),
 		landsAt = 0,
 		fallFrom = Vector3.zero,
 		shook = 0,
-		isGeode = true,
+		isGeode = isGeode,
+		stage = 1,
+		yaw = 0,
+		tint = Color3.new(1, 1, 1),
+		moved = true,
 	}
 end
 
@@ -234,39 +210,122 @@ local function isGeode(wired: Wired): boolean
 	return wired.item == "geode" and wired.plot == 0 and wired.floor == 0
 end
 
--- Lays its parts out around where it is now, shrinking as it's mined.
-local function arrange(one: Drawn, centre: Vector3, clock: number)
+local function newSet(model: string): Set
+	local pieces = Pieces.of(model)
+	local parts: { BasePart } = {}
+	for index, piece in pieces do
+		local part = piece.part:Clone()
+		Pieces.still(part, part.Color, part.Material)
+		parts[index] = part
+	end
+	return { parts = parts, pieces = pieces }
+end
+
+-- Shows one of its models, putting the others away.
+local function showModel(one: Drawn, model: string?)
+	if one.shownModel == model then
+		return
+	end
+	local old = if one.shownModel then one.sets[one.shownModel] else nil
+	if old then
+		for _, part in old.parts do
+			part.Parent = nil
+		end
+	end
+	one.shownModel = model
+	one.moved = true
+	local ring = one.ring
+	if ring then
+		-- Only once it has landed.
+		ring.Parent = if model ~= nil and model ~= METEOR_ART.falling then parentOf() else nil
+	end
+	if model == nil then
+		one.carrier.Parent = nil
+		return
+	end
+	local set = one.sets[model]
+	if set == nil then
+		set = newSet(model)
+		one.sets[model] = set
+	end
+	local parent = parentOf()
+	local seam = METEOR_ART.seam
+	for index, part in set.parts do
+		local role = set.pieces[index].role
+		if role == "Tint" then
+			part.Color = one.tint
+		elseif role == "Glow" and not one.isGeode then
+			part.Color = Color3.new(seam, seam, seam)
+		end
+		part.Transparency = 0
+		part.Parent = parent
+	end
+	one.carrier.Parent = set.parts[1]
+end
+
+-- How many stages of breaking it has, and which it shows now.
+local function stageOf(one: Drawn): number
 	local wired = one.wired
-	local worn = if one.isGeode then 1 else 0.55 + 0.45 * wired.left / math.max(wired.needed, 1)
-	local size = wired.size * worn
+	if one.isGeode then
+		return Strikes.geodeStage(wired.needed - wired.left, wired.needed)
+	end
+	local stage = Strikes.stageOf(wired.needed - wired.left, wired.needed, #METEOR_ART.stages)
+	return if wired.mini then math.max(stage, METEOR_ART.miniStage) else stage
+end
+
+local function modelOf(one: Drawn, falling: boolean): string
+	if one.isGeode then
+		return Visuals.giantGeode[one.stage]
+	end
+	return if falling then METEOR_ART.falling else METEOR_ART.stages[one.stage]
+end
+
+-- How much bigger than its model it's drawn.
+local function scaleOf(one: Drawn): number
+	if one.isGeode then
+		return one.wired.size / Pieces.of(Visuals.giantGeode[1])[1].size.X
+	end
+	local first = Pieces.of(METEOR_ART.stages[1])[1].size
+	return one.wired.size * METEOR_ART.across / math.max(first.X, first.Z)
+end
+
+local function place(set: Set, at: CFrame, scale: number)
+	local parts, frames = table.create(#set.parts), table.create(#set.parts)
+	for index, piece in set.pieces do
+		local part = set.parts[index]
+		local size = piece.size * scale
+		if part.Size ~= size then
+			part.Size = size
+		end
+		parts[index] = part
+		frames[index] = at * (piece.offset.Rotation + piece.offset.Position * scale)
+	end
+	workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
+end
+
+-- Where its model stands: on the ground under its middle, turned its own way, or facing the shaft for the Giant Geode.
+local function standing(one: Drawn, clock: number): CFrame
+	local centre = centreOf(one.wired)
+	local foot = centre - Vector3.yAxis * (one.wired.size / 2)
 	local wobble = if clock < one.shook
 		then Vector3.new(math.sin(clock * 90), 0, math.cos(clock * 77)) * 0.3
 		else Vector3.zero
-	local at = CFrame.new(centre + wobble)
-	one.body.Size = Vector3.one * size
-	one.body.CFrame = at
-	local count = if one.isGeode then CRYSTALS else CRACKS
-	for index = 1, count do
-		local part = one.glows[index]
-		-- Spread round the ball, each at its own tilt.
-		local turn = index / count * 2 * math.pi + wired.id
-		local tilt = math.rad(if index % 2 == 0 then 35 else -20)
-		local out = CFrame.Angles(0, turn, 0) * CFrame.Angles(tilt, 0, 0)
-		if one.isGeode then
-			local long = size * (0.45 + 0.1 * (index % 3))
-			part.Size = Vector3.new(size * 0.18, long, size * 0.18)
-			part.CFrame = at * out * CFrame.new(0, 0, -size * 0.42) * CFrame.Angles(math.rad(-70), 0, 0)
-		else
-			part.Size = Vector3.new(size * 0.12, size * 0.55, size * 0.12)
-			part.CFrame = at * out * CFrame.new(0, 0, -size * 0.47)
-		end
-	end
 	if one.isGeode then
-		local stage = one.glows[CRYSTALS + 1]
-		stage.Size = Vector3.new(1.5, size * 1.6, size * 1.6)
-		stage.CFrame = CFrame.new(centre - Vector3.yAxis * (size / 2 + 2.25)) * CFrame.Angles(0, 0, math.pi / 2)
+		return CFrame.lookAt(foot, Vector3.new(0, foot.Y, 0)) + wobble
 	end
-	one.light.Brightness = 2 + math.sin(clock * 4 + wired.id)
+	return CFrame.new(foot + wobble) * CFrame.Angles(0, one.yaw, 0)
+end
+
+-- Its falling model, nose first along the way down, with the trail behind it.
+local function falling(one: Drawn, at: Vector3): CFrame
+	local back = one.fallFrom - centreOf(one.wired)
+	local up = if back.Magnitude > 0 then back.Unit else Vector3.yAxis
+	local side = up:Cross(Vector3.zAxis)
+	if side.Magnitude < 0.01 then
+		side = Vector3.xAxis
+	end
+	local rock = Pieces.of(METEOR_ART.falling)[1].offset.Position.Y * scaleOf(one)
+	return CFrame.fromMatrix(at - up * rock, side.Unit, up)
 end
 
 local function setLabel(one: Drawn)
@@ -286,17 +345,20 @@ local function nearCamera(position: Vector3): boolean
 	return camera ~= nil and (camera.CFrame.Position - position).Magnitude < NEAR_STUDS
 end
 
+local function putAway(one: Drawn)
+	showModel(one, nil)
+	if not one.isGeode then
+		table.insert(spareMeteors, one)
+	end
+end
+
 local function release(id: number)
 	local one = drawn[id]
 	if one == nil then
 		return
 	end
 	drawn[id] = nil
-	one.model.Parent = nil
-	if one.isGeode then
-		return
-	end
-	table.insert(spareMeteors, one)
+	putAway(one)
 end
 
 local function add(wired: Wired, falls: boolean)
@@ -306,7 +368,7 @@ local function add(wired: Wired, falls: boolean)
 	local one = drawn[wired.id]
 	if one == nil then
 		if isGeode(wired) then
-			local geode = geodeModel or newGeode()
+			local geode = geodeModel or newDrawn(true)
 			geodeModel = geode
 			one = geode
 		else
@@ -314,7 +376,10 @@ local function add(wired: Wired, falls: boolean)
 			if spare == nil and madeMeteors >= MOST_METEORS then
 				return
 			end
-			one = spare or newMeteor()
+			if spare == nil then
+				madeMeteors += 1
+			end
+			one = spare or newDrawn(false)
 		end
 		drawn[wired.id] = one :: Drawn
 	end
@@ -322,11 +387,54 @@ local function add(wired: Wired, falls: boolean)
 	shown.wired = wired
 	shown.landsAt = if falls then os.clock() + FALL_SECONDS + math.random() * 0.6 else 0
 	shown.fallFrom = centreOf(wired) + Vector3.new(math.random(-20, 20), FALL_STUDS, math.random(-20, 20))
+	shown.yaw = (wired.id * 2.39996) % (2 * math.pi)
+	local art = Visuals.items[wired.item]
+	shown.tint = if art then Colors.of(art.color) else Color3.new(1, 1, 1)
+	if not shown.isGeode then
+		shown.light.Range = math.min(wired.size * METEOR_ART.lightAcross, 60)
+	end
+	local ring = shown.ring
+	if ring then
+		local colors = METEOR_ART.ring.colors
+		local across = wired.size * METEOR_ART.ring.across
+		ring.Color = Colors.glow(colors[math.clamp(wired.floor, 1, #colors)])
+		ring.Size = Vector3.new(RING_STUDS, across, across)
+		local foot = centreOf(wired) - Vector3.yAxis * (wired.size / 2 - RING_LIFT)
+		ring.CFrame = CFrame.new(foot) * CFrame.Angles(0, 0, math.pi / 2)
+	end
+	shown.stage = stageOf(shown)
+	-- Out of sight until it starts to fall.
+	showModel(shown, nil)
+	showModel(shown, if falls then nil else modelOf(shown, false))
+	shown.moved = true
 	setLabel(shown)
-	shown.model.Parent = parentOf()
 	if wired.mini and falls then
 		Store.toast(Strings.events.miniMeteor, "rare", "meteor")
 	end
+end
+
+-- Where it breaks: a burst of its colour, and of every gem for the Giant Geode.
+local function crack(one: Drawn, big: boolean)
+	local centre = centreOf(one.wired)
+	local glow = if one.isGeode then Colors.glow(Visuals.events.giantGeode) else one.tint
+	one.sparks.Color = ColorSequence.new(glow:Lerp(Color3.new(1, 1, 1), 0.4), glow)
+	one.sparks:Emit(if big then 80 else 36)
+	Effects.dust(centre - Vector3.yAxis * (one.wired.size / 2), if big then 24 else 12)
+	Effects.ring(centre - Vector3.yAxis * (one.wired.size / 2), glow, one.wired.size * (if big then 3.5 else 2))
+	if one.isGeode then
+		for index, gem in GEMS do
+			if big or index % 2 == 1 then
+				Effects.burst(
+					centre + Vector3.yAxis * (one.wired.size / 4),
+					Colors.glow(Visuals.items[gem].color),
+					18,
+					true
+				)
+			end
+		end
+		Shake.add(if big then 0.6 else 0.3)
+	end
+	Cues.play(if big and one.isGeode then "GeodeCrack" else "Crack", centre)
 end
 
 local function struck(id: number, left: number)
@@ -336,10 +444,19 @@ local function struck(id: number, left: number)
 	end
 	one.wired.left = left
 	one.shook = os.clock() + SHAKE_SECONDS
+	one.moved = true
 	setLabel(one)
-	local color = if one.isGeode then Colors.glow(Visuals.events.giantGeode) else Colors.glow(Visuals.events.meteorGlow)
-	one.sparks.Color = ColorSequence.new(color:Lerp(Color3.new(1, 1, 1), 0.4), color)
+	local glow = if one.isGeode then Colors.glow(Visuals.events.giantGeode) else Colors.glow(Visuals.events.meteorGlow)
+	one.sparks.Color = ColorSequence.new(glow:Lerp(Color3.new(1, 1, 1), 0.4), glow)
 	one.sparks:Emit(if one.isGeode then 6 else 10)
+	local stage = stageOf(one)
+	if stage ~= one.stage then
+		one.stage = stage
+		if one.landsAt == 0 then
+			showModel(one, modelOf(one, false))
+		end
+		crack(one, false)
+	end
 end
 
 local function gone(id: number, mined: boolean)
@@ -347,27 +464,22 @@ local function gone(id: number, mined: boolean)
 	if one == nil then
 		return
 	end
-	local centre = one.body.Position
 	if mined then
-		one.sparks:Emit(if one.isGeode then 80 else 30)
-		Effects.ring(centre - Vector3.yAxis * (one.wired.size / 2), one.glows[1].Color, one.wired.size * 3)
-		if one.isGeode then
-			Cues.play("GeodeCrack")
-		end
-		-- The parts go at once, and the sparks fly on for a moment before they're put away with them.
 		drawn[id] = nil
-		local function show(transparency: number)
-			one.body.Transparency = transparency
-			for _, part in one.glows do
-				part.Transparency = transparency
+		crack(one, true)
+		-- The parts go at once, and the sparks fly on for a moment before they're put away with them.
+		local set = if one.shownModel then one.sets[one.shownModel] else nil
+		if set then
+			for _, part in set.parts do
+				part.Transparency = 1
 			end
 		end
-		show(1)
+		if one.ring then
+			one.ring.Parent = nil
+		end
 		task.delay(0.85, function()
-			one.model.Parent = nil
-			show(0)
-			if not one.isGeode then
-				table.insert(spareMeteors, one)
+			if drawn[id] == nil and one.wired.id == id then
+				putAway(one)
 			end
 		end)
 		return
@@ -457,32 +569,81 @@ end
 
 -- Moving them ---------------------------------------------------------------------------------------------------------
 
+-- Whether the camera is where the Giant Geode can be seen: on the Rim or layer 1.
+local function rimSeen(): boolean
+	local camera = workspace.CurrentCamera
+	return camera ~= nil and WorldConfig.layerOfY(camera.CFrame.Y) == 1
+end
+
+-- Whether the camera is inside a floor of a plot, between its deck and its ceiling, so a label there isn't seen through
+-- the deck from the floor below or the ceiling from the floor above.
+local function onFloor(cameraY: number, floor: number): boolean
+	local deck = WorldConfig.floorY(floor)
+	return cameraY >= deck - 2 and cameraY < deck + WorldConfig.FLOOR_HEIGHT - WorldConfig.SLAB_THICKNESS
+end
+
 local function frame()
 	local clock = os.clock()
+	local onRim = rimSeen()
+	local camera = workspace.CurrentCamera
+	local cameraY = if camera then camera.CFrame.Y else 0
 	for _, one in drawn do
 		local centre = centreOf(one.wired)
+		-- Its label shows once it has landed, and a plot's only from the floor it is on.
+		local labelled = one.landsAt == 0
+			and (if one.isGeode then onRim elseif one.wired.plot ~= 0 then onFloor(cameraY, one.wired.floor) else true)
+		local billboard = one.label.Parent :: BillboardGui
+		if billboard.Enabled ~= labelled then
+			billboard.Enabled = labelled
+		end
+		if one.isGeode and one.landsAt == 0 then
+			-- Put away while it can't be seen, and back as it was.
+			if not onRim and one.shownModel then
+				showModel(one, nil)
+			elseif onRim and one.shownModel == nil then
+				showModel(one, modelOf(one, false))
+			end
+		end
 		if clock < one.landsAt then
 			local through = 1 - (one.landsAt - clock) / FALL_SECONDS
-			if through < 0 then
-				-- Not falling yet: out of sight.
-				arrange(one, one.fallFrom + Vector3.yAxis * 1000, clock)
-			else
-				arrange(one, one.fallFrom:Lerp(centre, through * through), clock)
+			if through >= 0 then
+				local model = modelOf(one, true)
+				showModel(one, model)
+				local at = one.fallFrom:Lerp(centre, through * through)
+				-- The Giant Geode drops straight down, as it stands.
+				local pose = if one.isGeode then standing(one, clock) + (at - centre) else falling(one, at)
+				place(one.sets[model], pose, scaleOf(one))
+				one.carrier.WorldPosition = at
 				if math.random() < 0.5 then
-					Effects.burst(one.body.Position, one.glows[1].Color, 3)
+					Effects.burst(at, Colors.glow(Visuals.events.meteorGlow), 3)
 				end
 			end
 		else
 			if one.landsAt > 0 then
 				one.landsAt = 0
+				showModel(one, modelOf(one, false))
+				local foot = centre - Vector3.yAxis * one.wired.size / 2
 				one.sparks:Emit(24)
-				Effects.dust(centre - Vector3.yAxis * one.wired.size / 2, 12)
-				Effects.ring(centre - Vector3.yAxis * one.wired.size / 2, one.glows[1].Color, one.wired.size * 2.5)
+				Effects.dust(foot, 12)
+				Effects.ring(foot, Colors.glow(Visuals.events.meteorGlow), one.wired.size * 2.5)
 				if nearCamera(centre) then
 					Cues.play("MeteorLand", centre)
 				end
 			end
-			arrange(one, centre, clock)
+			if one.moved or clock < one.shook + 0.1 then
+				one.moved = clock < one.shook
+				local model = one.shownModel
+				if model then
+					place(one.sets[model], standing(one, clock), scaleOf(one))
+					one.carrier.WorldPosition = centre
+				end
+			end
+		end
+		local pulse = math.sin(clock * 4 + one.wired.id)
+		one.light.Brightness = (if one.isGeode then 3 else METEOR_ART.light) + pulse
+		local ring = one.ring
+		if ring and ring.Parent then
+			ring.Transparency = METEOR_ART.ring.seen + 0.12 * (1 + pulse) / 2
 		end
 	end
 end
@@ -503,13 +664,22 @@ end
 function Meteors.state(): any
 	local list = {}
 	for id, one in drawn do
-		table.insert(list, { id = id, plot = one.wired.plot, floor = one.wired.floor, left = one.wired.left })
+		table.insert(list, {
+			id = id,
+			plot = one.wired.plot,
+			floor = one.wired.floor,
+			left = one.wired.left,
+			stage = one.stage,
+			model = one.shownModel,
+		})
 	end
-	return {
-		strikes = list,
-		madeMeteors = madeMeteors,
-		parts = madeMeteors * (1 + CRACKS) + (if geodeModel then CRYSTALS + 2 else 0),
-	}
+	local parts = 0
+	for _, part in parentOf():GetChildren() do
+		if part:IsA("BasePart") then
+			parts += 1
+		end
+	end
+	return { strikes = list, madeMeteors = madeMeteors, parts = parts }
 end
 
 return Meteors

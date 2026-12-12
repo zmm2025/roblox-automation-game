@@ -1,0 +1,121 @@
+{
+	"className": "Model",
+	"properties": {
+		"WorldPivotData": {
+			"OptionalCFrame": {
+				"position": [0, 0, 0],
+				"orientation": [
+					[1, 0, 0],
+					[0, 1, 0],
+					[0, 0, 1]
+				]
+			}
+		}
+	},
+	"attributes": {
+		"Kit": "kit5",
+		"FootprintX": 2.5,
+		"FootprintZ": 2.5,
+		"SourceHash": "f62f90ca8ab8fd551b0146e4d1ba4eaad099bab204b45ee0130ccc903b5f4004"
+	},
+	"children": [
+		{
+			"name": "Bob",
+			"className": "MeshPart",
+			"properties": {
+				"Anchored": true,
+				"CFrame": [0, 4.54, 0.0822, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+				"CanCollide": false,
+				"CanQuery": false,
+				"CanTouch": false,
+				"CastShadow": true,
+				"CollisionFidelity": "Box",
+				"InitialSize": [3.23676, 0.68, 3.15561],
+				"Color": [1, 1, 1],
+				"Material": "SmoothPlastic",
+				"MeshId": "rbxassetid://113947103063318",
+				"RenderFidelity": "Automatic",
+				"Size": [3.23676, 0.68, 3.15561],
+				"PivotOffset": [0, 0.19, -0.0822, 1, 0, 0, 0, 1, 0, 0, 0, 1]
+			},
+			"attributes": {
+				"Role": "Bob",
+				"BobAxis": {
+					"Vector3": [0, 1, 0]
+				},
+				"BobMin": -0.18,
+				"BobMax": 0.18
+			}
+		},
+		{
+			"name": "Glow",
+			"className": "MeshPart",
+			"properties": {
+				"Anchored": true,
+				"CFrame": [0.00736, 5.64397, 0.26802, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+				"CanCollide": false,
+				"CanQuery": false,
+				"CanTouch": false,
+				"CastShadow": false,
+				"CollisionFidelity": "Box",
+				"InitialSize": [4.55068, 2.31205, 4.34456],
+				"Color": [0.6, 0.6, 0.6],
+				"Material": "Neon",
+				"MeshId": "rbxassetid://100586595352470",
+				"RenderFidelity": "Automatic",
+				"Size": [4.55068, 2.31205, 4.34456]
+			},
+			"attributes": {
+				"Role": "Glow"
+			}
+		},
+		{
+			"name": "Spin",
+			"className": "MeshPart",
+			"properties": {
+				"Anchored": true,
+				"CFrame": [0.00686, 0.371, 0.05506, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+				"CanCollide": false,
+				"CanQuery": false,
+				"CanTouch": false,
+				"CastShadow": true,
+				"CollisionFidelity": "Box",
+				"InitialSize": [8.45372, 0.342, 8.59273],
+				"Color": [1, 1, 1],
+				"Material": "SmoothPlastic",
+				"MeshId": "rbxassetid://122107045468569",
+				"RenderFidelity": "Automatic",
+				"Size": [8.45372, 0.342, 8.59273],
+				"PivotOffset": [-0.00686, -0.071, -0.05506, 1, 0, 0, 0, 1, 0, 0, 0, 1]
+			},
+			"attributes": {
+				"Role": "Spin",
+				"SpinAxis": {
+					"Vector3": [0, 1, 0]
+				}
+			}
+		},
+		{
+			"name": "Tint",
+			"className": "MeshPart",
+			"properties": {
+				"Anchored": true,
+				"CFrame": [-0.01484, 4.58, 0.08379, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+				"CanCollide": false,
+				"CanQuery": false,
+				"CanTouch": false,
+				"CastShadow": true,
+				"CollisionFidelity": "Box",
+				"InitialSize": [3.86903, 0.8, 3.80096],
+				"Color": [1, 1, 1],
+				"Material": "SmoothPlastic",
+				"MeshId": "rbxassetid://109361004035392",
+				"RenderFidelity": "Automatic",
+				"Size": [3.86903, 0.8, 3.80096]
+			},
+			"attributes": {
+				"Role": "Tint"
+			}
+		}
+	]
+}

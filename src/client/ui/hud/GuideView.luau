@@ -21,9 +21,9 @@ local Theme = require("../Theme")
 local Vide = require(ReplicatedStorage.Packages.Vide)
 local Viewport = require("../Viewport")
 
-local REGULAR = { height = 58, text = 30, top = 76, shift = 0, buildTop = 22, buildShift = 0 }
+local REGULAR = { height = 58, text = 30, top = 76, shift = 0, buildTop = 22, buildShift = 0, gap = 8 }
 -- Below what is in the corners, which nearly meet.
-local COMPACT = { height = 34, text = 18, top = 80, shift = -34, buildTop = 34, buildShift = 40 }
+local COMPACT = { height = 34, text = 18, top = 80, shift = -34, buildTop = 34, buildShift = 40, gap = 6 }
 
 local ARROW = 64
 local BOB = 12
@@ -114,7 +114,10 @@ local function Banner(layout: typeof(REGULAR)): any
 		Position = function()
 			local isBuilding = Store.buildActive()
 			local shift = if isBuilding then layout.buildShift else layout.shift
-			return UDim2.new(0.5, shift, 0, if isBuilding then layout.buildTop else layout.top)
+			-- And below the event chip, the power meter and the chips under it, however many there are.
+			local top =
+				math.max(if isBuilding then layout.buildTop else layout.top, Viewport.topRowBottom() + layout.gap)
+			return UDim2.new(0.5, shift, 0, top)
 		end,
 		AutomaticSize = Enum.AutomaticSize.X,
 		Size = UDim2.fromOffset(0, layout.height),

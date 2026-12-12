@@ -35,6 +35,11 @@ WorldConfig.LEDGE_APOTHEM = 102
 -- From the shaft's axis to the faces of the pillars at its corners, between the plots.
 WorldConfig.CORNER_APOTHEM = 130
 
+-- The event stage on the Top Rim, where the Giant Geode stands: on the corner between plots 1 and 2, this far from the
+-- shaft's axis.
+WorldConfig.STAGE_TURNS = 0.5
+WorldConfig.STAGE_STUDS = 150
+
 WorldConfig.CORE = { x0 = 10, x1 = 13, z0 = 22, z1 = 23 } :: CellRect
 WorldConfig.LIFT_PAD = { x0 = 0, x1 = 1, z0 = 22, z1 = 23 } :: CellRect
 -- Where the owner appears, off to one side so the Core doesn't hide the shaft. Also where the pool throws them back to.
@@ -125,6 +130,12 @@ end
 -- The middle of a cell rectangle, in cells: cellToWorld takes it as is.
 function WorldConfig.rectCentre(rect: CellRect): (number, number)
 	return (rect.x0 + rect.x1) / 2, (rect.z0 + rect.z1) / 2
+end
+
+-- The middle of the event stage, on the Rim's deck.
+function WorldConfig.stageXYZ(): (number, number, number)
+	local angle = WorldConfig.STAGE_TURNS * 2 * math.pi / WorldConfig.PLOT_COUNT
+	return math.sin(angle) * WorldConfig.STAGE_STUDS, WorldConfig.RIM_Y, math.cos(angle) * WorldConfig.STAGE_STUDS
 end
 
 -- The CFrames below all face grid north (their look vector is the plot's -z), so multiplying by an offset works in the

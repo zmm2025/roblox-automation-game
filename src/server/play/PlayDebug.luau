@@ -21,7 +21,8 @@
 -- "ore", an item and a count, to fill a backpack; "place", buildings or the name of a DebugLayouts factory, to put a
 -- factory on their plot for nothing; "clear", to take everything off it; "state", for what the server knows about a
 -- player; "events", for the server's events and what they brought to mine; and "expireRush", to run a player's Rush
--- Quest out of time.
+-- Quest out of time. "beacons", a tier and a number of Recores, gives every plot a Star Beacon of that tier and a Core
+-- Drill grown that much, for measuring.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -29,6 +30,7 @@ local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
 local TextChatService = game:GetService("TextChatService")
 
+local BeaconService = require(script.Parent.BeaconService)
 local Content = require(ReplicatedStorage.Shared.content.Content)
 local EconomyService = require(script.Parent.EconomyService)
 local EventService = require(script.Parent.EventService)
@@ -109,6 +111,10 @@ local commands: { [string]: (player: Player, ...any) -> any } = {
 	end,
 	events = function()
 		return EventService.state()
+	end,
+	beacons = function(_player, tier, recores)
+		BeaconService.showAll(whole(tier, 7), whole(recores, 0))
+		return true
 	end,
 	ore = function(player, item, count)
 		MiningService.fill(player, item, count)

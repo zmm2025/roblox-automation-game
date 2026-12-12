@@ -12,7 +12,10 @@ local PlayerState = require("./PlayerState")
 local PowerWatch = require("./PowerWatch")
 local Reveals = require("./Reveals")
 local Sales = require("./Sales")
+local SorterTags = require("./SorterTags")
 local SimDebugClient = require(script.Parent.Parent.sim.SimDebugClient)
+local StarBeacons = require(script.Parent.Parent.world.StarBeacons)
+local CoreTier = require(script.Parent.Parent.world.CoreTier)
 local Store = require("../state/Store")
 
 local Play = {}
@@ -41,9 +44,16 @@ local function addDebugCommands()
 			rebuild = if Store.rebuild() then table.clone(Store.rebuild() :: any) else nil,
 			-- Whether a celebration or a cinematic is on screen.
 			busy = Store.moment() ~= nil or Store.cinematic() ~= nil,
+			finale = if Store.finale() then table.clone(Store.finale() :: any) else nil,
+			finaleReward = if Store.finaleReward() then table.clone(Store.finaleReward() :: any) else nil,
 		}
 	end)
 	SimDebugClient.add("events", EventWatch.state)
+	-- What the Top Rim shows: each plot's Star Beacon and Core Drill, and how many Sorter tags are up.
+	SimDebugClient.add("rim", function()
+		return { beacons = StarBeacons.state(), cores = CoreTier.state(), sorterTags = SorterTags.count() }
+	end)
+	SimDebugClient.add("skipFinale", Store.skipFinale)
 	SimDebugClient.add("mine", Pickaxe.hold)
 	SimDebugClient.add("upgrade", function(id: string, max: boolean?)
 		Net.BuyUpgrade.fire({ id = id, max = max == true })
@@ -84,6 +94,7 @@ function Play.start()
 	Reveals.start()
 	EventWatch.start()
 	EdgePointer.start()
+	SorterTags.start()
 	addDebugCommands()
 end
 

@@ -41,6 +41,9 @@ Never commit the key. The scripts read it from the file and don't print it.
 
 ## In Blender
 
+Every new model has to match the kits already in the game. The [art style guide](../docs/design/art-style.md) gives
+their shapes, proportions, colours and glow, and how to render a new model beside them to check.
+
 - 1 unit is 1 stud, up is +Z, and the front faces -Y. In Roblox the front faces -Z.
 - The origin is the middle of the model's footprint, at floor level.
 - Use vertex colours only, with no textures.

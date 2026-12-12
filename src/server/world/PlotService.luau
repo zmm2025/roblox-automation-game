@@ -2,7 +2,8 @@
 -- Who owns which plot, and how many of each plot's floors are open.
 --
 -- Each plot's model (workspace.World.Plots.Plot1 to Plot6) carries PlotIndex, OwnerUserId (missing while it's free) and
--- UnlockedFloors attributes, and each player a PlotIndex attribute, so clients can read them too.
+-- UnlockedFloors attributes, and each player a PlotIndex attribute, so clients can read them too. BeaconService adds
+-- BeaconTier and Recores.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -204,6 +205,20 @@ end
 
 function PlotService.getOwner(plotIndex: number): Player?
 	return plots[plotIndex].owner
+end
+
+-- A plot's model, which carries what clients need to know about it as attributes.
+function PlotService.model(plotIndex: number): Model
+	return plots[plotIndex].model
+end
+
+-- Every plot's model, by index.
+function PlotService.models(): { Model }
+	local list = {}
+	for index, plot in plots do
+		list[index] = plot.model
+	end
+	return list
 end
 
 -- How many floors are open, counting from the top.

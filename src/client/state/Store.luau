@@ -111,12 +111,18 @@ export type Moment = {
 -- What the guide says: a line of text, with "{key}" where the button for `action` goes.
 export type Guide = { text: string, action: string? }
 
--- A layer that is opening, for as long as it takes. The rest of the UI keeps out of the way.
+-- A layer that is opening, or the finale, for as long as it takes. The rest of the UI keeps out of the way.
 export type Cinematic = {
 	layer: number,
-	-- The floor is giving way, the way down is open, and the new layer has been reached.
-	stage: "rumble" | "ride" | "arrive",
+	-- The floor is giving way, the way down is open, and the new layer has been reached; or the finale is playing.
+	stage: "rumble" | "ride" | "arrive" | "finale",
 }
+
+-- The finale while it plays: whether it can be skipped yet, and whether the star has lit.
+export type Finale = { canSkip: boolean, lit: boolean, tier: number }
+
+-- What the finale gave, shown once it's over with the way to Recore again. `sparks` may be 0 on a later one.
+export type FinaleReward = { id: number, sparks: number, tier: number }
 
 -- What the Offline Vault holds, and how long it has been filling in seconds. `cap` is the most it can fill for.
 export type Vault = { cash: number, seconds: number, cap: number }
@@ -226,6 +232,10 @@ local Store = {
 	-- The part of the HUD that the guide points at: one of ui/Anchors.
 	guideAnchor = source(nil :: string?),
 	cinematic = source(nil :: Cinematic?),
+	finale = source(nil :: Finale?),
+	-- Asked to skip the finale that's playing.
+	finaleSkipped = source(false),
+	finaleReward = source(nil :: FinaleReward?),
 
 	-- Waiting to be collected.
 	vault = source(nil :: Vault?),
@@ -598,8 +608,8 @@ function showNextMoment()
 	if moment == nil then
 		return
 	end
-	if Store.screen() ~= nil or Store.cinematic() ~= nil or Store.reveal() ~= nil then
-		-- Not over whatever they're looking at, or a rare find's moment.
+	if Store.screen() ~= nil or Store.cinematic() ~= nil or Store.reveal() ~= nil or Store.finaleReward() ~= nil then
+		-- Not over whatever they're looking at, a rare find's moment, or the finale's reward.
 		task.delay(MOMENT_GAP_SECONDS, showNextMoment)
 	else
 		Store.moment(moment)
@@ -654,6 +664,40 @@ function Store.setCinematic(cinematic: Cinematic?)
 			Store.toast(toast.text, toast.tone, toast.icon)
 		end
 	end
+end
+
+function Store.setFinale(finale: Finale?)
+	if finale == nil then
+		Store.finaleSkipped(false)
+	end
+	Store.finale(if finale then table.freeze(finale) else nil)
+end
+
+-- Skips the finale, once it can be.
+function Store.skipFinale()
+	local finale = Store.finale()
+	if finale and finale.canSkip then
+		Store.finaleSkipped(true)
+	end
+end
+
+local lastReward = 0
+
+-- Shows what the finale gave for a while, or until it's put away.
+function Store.showFinaleReward(sparks: number, tier: number, seconds: number)
+	lastReward += 1
+	local id = lastReward
+	Store.finaleReward(table.freeze({ id = id, sparks = sparks, tier = tier }))
+	task.delay(seconds, function()
+		local reward = Store.finaleReward()
+		if reward and reward.id == id then
+			Store.finaleReward(nil)
+		end
+	end)
+end
+
+function Store.dismissFinaleReward()
+	Store.finaleReward(nil)
 end
 
 function Store.landCoin()

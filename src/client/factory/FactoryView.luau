@@ -326,6 +326,11 @@ function FactoryView.hitNode(plotIndex: number, floor: number, index: number, fr
 end
 
 -- Where a floor's Core takes things in.
+-- What is drawn of a plot, if it is.
+function FactoryView.view(plotIndex: number): PlotView.PlotView?
+	return views[plotIndex]
+end
+
 function FactoryView.coreMouth(plotIndex: number, floor: number): Vector3?
 	local view = views[plotIndex]
 	local props = view and view.floors[floor]

@@ -6,6 +6,7 @@ Read [Vision](../vision.md) first for the project's goals and taste, then use th
 - [Simulation spec](sim-spec.md): authoritative behaviour, formulas, commands, budgets, and required tests for `src/shared/sim`.
 - [UX spec](ux-spec.md): controls, build flow, HUD layout, onboarding, feedback effects, lighting, and audio.
 - [Content v1](content-v1.md): items, variants, buildings, floor node layouts, Core Quests, hand tools, upgrade tracks, Sparks rewards, and tuning constants for `src/shared/content`.
+- [Art style](art-style.md): how models are shaped, coloured and lit to match the kits already in the game, and how to check a new one beside them.
 - [Runtime architecture](runtime-architecture.md): server services, tick loop, command intake, Blink network contract, client mirror sim, renderer, build mode, saving, security, and test plan.
 
 ## How these docs are kept

@@ -31,6 +31,8 @@ export type Building = {
 	z: number,
 	rot: number,
 	tier: number,
+	-- What it's set to: a Sorter's filter, a tube's channel, or a lift's direction.
+	config: number,
 	look: Layout.Look,
 	-- The same for two that are drawn alike.
 	signature: string,
@@ -204,6 +206,7 @@ local function draw(self: PlotView, info: Types.BuildingInfo, change: Change)
 		z = info.z,
 		rot = info.rot,
 		tier = info.tier,
+		config = info.config,
 		look = look,
 		signature = signature,
 		drawn = drawn,

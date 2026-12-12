@@ -1,6 +1,7 @@
 --!strict
 --# selene: allow(mixed_table)
 -- Under the power meter: the player's Hyper Vein while it's up, with its hits and time, and their overcharged floor.
+-- Side by side, or one over the other where there isn't room (see TopRow).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -18,8 +19,29 @@ local Theme = require("../Theme")
 
 export type Props = {
 	height: number,
+	stacked: (() -> boolean)?,
 	[any]: any,
 }
+
+local BoostChips = {}
+
+-- What each chip says, while it's up.
+function BoostChips.texts(): ({ string }?, { string }?)
+	local vein, overcharge = Store.vein(), Store.overcharge()
+	local veinTexts = if vein
+		then {
+			Text.fill(Strings.pickaxe.richVein.chip, { count = vein.hits, target = vein.needed }),
+			NumberFormat.time(vein.secondsLeft),
+		}
+		else nil
+	local chargeTexts = if overcharge
+		then {
+			Text.fill(Strings.pickaxe.richVein.overchargeChip, { floor = overcharge.floor }),
+			NumberFormat.time(overcharge.secondsLeft),
+		}
+		else nil
+	return veinTexts, chargeTexts
+end
 
 local function hits(): number
 	local vein = Store.vein()
@@ -30,17 +52,24 @@ local function isCharged(): boolean
 	return Store.overcharge() ~= nil
 end
 
-return function(props: Props): any
+function BoostChips.View(props: Props): any
 	local height = props.height
+	local stacked = props.stacked or function()
+		return false
+	end
 	return New("Frame")(Props.forward(props, {
 		Name = "BoostChips",
 		BackgroundTransparency = 1,
-		AutomaticSize = Enum.AutomaticSize.X,
+		AutomaticSize = Enum.AutomaticSize.XY,
 		Size = UDim2.fromOffset(0, height),
 		New("UIListLayout")({
-			FillDirection = Enum.FillDirection.Horizontal,
+			FillDirection = function()
+				return if stacked() then Enum.FillDirection.Vertical else Enum.FillDirection.Horizontal
+			end,
 			HorizontalAlignment = Enum.HorizontalAlignment.Center,
-			Padding = UDim.new(0, 8),
+			Padding = function()
+				return UDim.new(0, if stacked() then 6 else 8)
+			end,
 		}),
 
 		Chip({
@@ -112,3 +141,5 @@ return function(props: Props): any
 		}),
 	}))
 end
+
+return BoostChips

@@ -1,6 +1,7 @@
 --!strict
 --# selene: allow(mixed_table)
--- Top centre: the server event that's running, or how long until the next one.
+-- Top centre: the server event that's running, or how long until the next one. Where there isn't room it shows only its
+-- time, and then only its icon (see TopRow).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -18,8 +19,12 @@ local Theme = require("../Theme")
 
 export type Props = {
 	height: number,
+	-- 1 for everything, 2 for its icon and time, 3 for its icon alone.
+	form: (() -> number)?,
 	[any]: any,
 }
+
+local EventChip = {}
 
 local ICONS: { [string]: string } = {
 	meteorShower = "meteor",
@@ -33,8 +38,26 @@ local function kind(): string?
 	return if event then event.kind else nil
 end
 
-return function(props: Props): any
+-- What it says, in each part, in a form.
+function EventChip.texts(form: number): (string?, string?)
+	local event = Store.event()
+	if event == nil or form >= 3 then
+		return nil, nil
+	end
+	local time = NumberFormat.time(event.secondsLeft)
+	if form == 2 then
+		return nil, time
+	end
+	local name = if event.kind then (Strings.events :: any)[event.kind].name else nil
+	local template = if event.kind then Strings.events.active else Strings.events.nextIn
+	return name, Text.fill(template, { time = time })
+end
+
+function EventChip.View(props: Props): any
 	local height = props.height
+	local form = props.form or function()
+		return 1
+	end
 	return Chip(Props.forward(props, {
 		Name = "Event",
 		height = height,
@@ -60,11 +83,12 @@ return function(props: Props): any
 			Size = UDim2.fromScale(0, 1),
 			LayoutOrder = 2,
 			Text = function()
-				local current = kind()
-				return if current then (Strings.events :: any)[current].name else ""
+				local name = EventChip.texts(form())
+				return name or ""
 			end,
 			Visible = function()
-				return kind() ~= nil
+				local name = EventChip.texts(form())
+				return name ~= nil
 			end,
 		}),
 		Label({
@@ -74,13 +98,15 @@ return function(props: Props): any
 			Size = UDim2.fromScale(0, 1),
 			LayoutOrder = 3,
 			Text = function()
-				local event = Store.event()
-				if event == nil then
-					return ""
-				end
-				local template = if event.kind then Strings.events.active else Strings.events.nextIn
-				return Text.fill(template, { time = NumberFormat.time(event.secondsLeft) })
+				local _, time = EventChip.texts(form())
+				return time or ""
+			end,
+			Visible = function()
+				local _, time = EventChip.texts(form())
+				return time ~= nil
 			end,
 		}),
 	}))
 end
+
+return EventChip

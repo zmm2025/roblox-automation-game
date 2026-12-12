@@ -110,7 +110,10 @@ function Input.start()
 		contexts.Play.Enabled = true
 		contexts.Build.Enabled = Store.buildActive() and not screenOpen
 		contexts.Menu.Enabled = screenOpen
+		contexts.Cinematic.Enabled = Store.finale() ~= nil
 	end)
+
+	Input.onPressed("Skip", Store.skipFinale)
 
 	Input.onPressed("OpenMenu", function()
 		Store.toggleScreen(Store.lastScreen() :: any)

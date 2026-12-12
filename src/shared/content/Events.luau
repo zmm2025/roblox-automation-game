@@ -78,6 +78,8 @@ local Events = {
 		reachStuds = 12,
 		-- How big it is, across.
 		sizeStuds = 16,
+		-- It shows this many stages of breaking as its meter fills: a new one at each equal share of the hits.
+		stages = 3,
 	},
 
 	rush = {

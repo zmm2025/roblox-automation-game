@@ -88,9 +88,11 @@ local function layout(player: Player, name: string)
 	check(left == 0, `the {name} factory was built ({left} left over)`)
 end
 
+-- Completes the quests of the layer the player is on, and stops at the breakthrough, so the next layer's are left.
 local function finishLayer(player: Player)
+	local layer = state(player).data.progress.deepest
 	for _ = 1, 40 do
-		if not playDebug:Invoke("quest", player) then
+		if not playDebug:Invoke("quest", player) or state(player).data.progress.deepest > layer then
 			return
 		end
 	end
@@ -129,6 +131,8 @@ local function run()
 	task.wait(2)
 	local before = state(a).data
 	local sparks = before.wallet.sparks
+	-- More in the backpack than the Bigger Bag it goes back to holds.
+	playDebug:Invoke("ore", a, "sunstone_ore", shown(a).backpack.capacity + 5)
 	client(a, "recore")
 	check(
 		waitUntil(10, function()
@@ -148,6 +152,8 @@ local function run()
 	check(#state(a).layout == 0, "the plot is empty")
 	check(#after.blueprints > 0 and #after.blueprints[1] > 0, "floor 1 was saved as a blueprint")
 	check(shown(a).recore.count == 1, "the HUD knows")
+	local bag = shown(a).backpack
+	check(bag.count == 0, `the Recore emptied the backpack, which holds {bag.count} of {bag.capacity}`)
 	check(after.progress.tracks.pickaxe_power ~= nil, "unlocks were kept")
 	local smaller = math.ceil((Quests[1][1].goal :: any).count * Content.tuning.recore.questPermille / 1000)
 	check(
@@ -236,29 +242,69 @@ local function run()
 	)
 
 	-- The finale.
+	check(state(a).data.progress.beacon == 0, "the Star Beacon isn't lit before layer 6 is done")
 	finishLayer(a)
-	task.wait(3)
-	local beacon = workspace:FindFirstChild("StarBeacons")
-	local model = beacon and beacon:FindFirstChild(`StarBeacon{plotIndex}`)
+	local function beaconOf(): any
+		return client(a, "rim").beacons[tostring(plotIndex)]
+	end
+	check(
+		waitUntil(5, function()
+			local finale = shown(a).finale
+			return finale ~= nil
+		end),
+		"the finale plays"
+	)
+	check(
+		waitUntil(5, function()
+			local finale = shown(a).finale
+			return finale ~= nil and finale.canSkip
+		end),
+		"and can be skipped after a moment"
+	)
+	client(a, "skipFinale")
+	check(
+		waitUntil(4, function()
+			return shown(a).finale == nil
+		end),
+		"skipping it gives the player back their camera at once"
+	)
+	local reward = shown(a).finaleReward
+	check(reward ~= nil and reward.sparks > 0, "the card shows the Sparks it gave")
 	check(state(a).data.progress.beacon == 1, "the finale lit the Star Beacon")
-	check(model ~= nil, "it stands on the Top Rim for everyone")
+	local lit = beaconOf()
+	check(lit ~= nil and lit.tier == 1 and not lit.growing, "it stands lit on the Top Rim, whole even when skipped")
 	check(shown(a).recore.beacon == 1, "the HUD knows")
 	local sparksAfter = state(a).data.wallet.sparks
 	check(playDebug:Invoke("quest", a) == false, "there is nothing after the finale")
 	task.wait(1)
 	check(state(a).data.wallet.sparks == sparksAfter, "and it paid only once")
-	-- How high the star stands above the Beacon's base, in whole studs.
-	local function height(): number
-		local now = beacon and beacon:FindFirstChild(`StarBeacon{plotIndex}`)
-		local star = now and now:FindFirstChild("Star") :: BasePart?
-		local base = now and now:FindFirstChild("Base") :: BasePart?
-		return if star and base then math.round(star.Position.Y - base.Position.Y) else 0
-	end
-	local wasHeight = height()
+	local wasHeight = if lit then lit.height else 0
 	client(a, "recore")
-	task.wait(4)
+	check(
+		waitUntil(5, function()
+			return shown(a).finale ~= nil
+		end),
+		"the Recore shows the Core and the Beacon growing"
+	)
+	check(
+		waitUntil(15, function()
+			return shown(a).finale == nil
+		end),
+		"and gives the camera back by itself"
+	)
 	check(state(a).data.progress.beacon == 2, "the next Recore grows the Beacon")
-	check(height() > wasHeight, `to {height()} studs high from {wasHeight}`)
+	local grown = beaconOf()
+	local height = if grown then grown.height else 0
+	check(grown ~= nil and grown.tier == 2 and height > wasHeight, `to {height} studs high from {wasHeight}`)
+	local wasWidth = if lit then lit.width else 0
+	local width = if grown then grown.width else 0
+	check(width > wasWidth and height / width <= 4, `and {width} studs wide from {wasWidth}`)
+	local core = client(a, "rim").cores[tostring(plotIndex)]
+	local recores = state(a).data.progress.recores
+	check(
+		core ~= nil and core.level == math.min(recores, 5) and core.target == core.level,
+		`and the Core Drill grew a step, to {core and core.level} for {recores} Recores`
+	)
 end
 
 task.spawn(function()

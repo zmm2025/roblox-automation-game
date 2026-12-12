@@ -1,8 +1,11 @@
 --!strict
 -- Checks that nothing in the world stands where players build, and that it stays within its budgets of parts and of
--- instances with every floor of every plot open. In a playtest:
+-- instances with every floor of every plot open, from each floor of a plot and from the Top Rim. For the worst case,
+-- every plot also has a Star Beacon of the last tier and a Core Drill grown all the way, and the Giant Geode is up. In
+-- a playtest:
 --
 --   node tools/studio/cli.mjs exec --dm Server --code 'for _, plot in workspace.World.Plots:GetChildren() do plot:SetAttribute("DebugUnlock", 6) end'
+--   node tools/studio/cli.mjs exec --dm Server --code 'local d = game.ServerStorage.PlayDebug local p = game.Players:GetPlayers()[1] d:Invoke("beacons", p, 7, 5) d:Invoke("event", p, "giantGeode")'
 --   node tools/studio/cli.mjs exec --dm Client --file tests/studio/world.luau
 --
 -- Not part of the built place.
@@ -21,6 +24,9 @@ local LOW, HIGH = 0.2, 24
 local SLACK = 0.05
 
 local world = (workspace :: any).World :: Instance
+-- What the client draws in the world besides the caves' props: the Beacons, the event stage, the events' rocks, the
+-- marks over Hyper Veins, and the tags over Sorters.
+local EXTRAS = { "StarBeacons", "EventStage", "EventRocks", "Marks", "SorterTags" }
 local failures: { string } = {}
 local camera = workspace.CurrentCamera :: Camera
 
@@ -87,29 +93,62 @@ local function count(root: Instance?): number
 	return if root then #root:GetDescendants() else 0
 end
 
+local function extras(): ({ BasePart }, number)
+	local list: { BasePart } = {}
+	local instances = 0
+	for _, name in EXTRAS do
+		local root = workspace:FindFirstChild(name)
+		for _, part in parts(root) do
+			table.insert(list, part)
+		end
+		instances += count(root)
+	end
+	return list, instances
+end
+
 local checked = 0
 local most, typical = 0, ""
 local mostInstances, typicalInstances = 0, ""
 local original = camera.CameraType
 camera.CameraType = Enum.CameraType.Scriptable
+-- From each floor of plot 1, and then from the Top Rim, beside the event stage and looking across the shaft.
+local stageX, stageY, stageZ = WorldConfig.stageXYZ()
+local views: { { name: string, at: CFrame, floor: number? } } = {}
 for floor = 1, WorldConfig.LAYER_COUNT do
+	table.insert(
+		views,
+		{ name = `floor {floor}`, at = WorldConfig.floorOrigin(1, floor) * CFrame.new(48, 20, 90), floor = floor }
+	)
+end
+table.insert(views, {
+	name = "the Top Rim",
+	at = CFrame.lookAt(Vector3.new(stageX * 1.15, stageY + 30, stageZ * 1.15), Vector3.new(0, stageY + 20, 0)),
+})
+local byView: { string } = {}
+for _, shot in views do
 	-- Each floor is dressed only while the camera is near it.
-	local view = WorldConfig.floorOrigin(1, floor) * CFrame.new(48, 20, 90)
 	local from = os.clock()
-	while os.clock() - from < 1 do
-		camera.CFrame = view
+	while os.clock() - from < 1.5 do
+		camera.CFrame = shot.at
 		RunService.RenderStepped:Wait()
 	end
 	local props = parts(workspace:FindFirstChild("CaveProps"))
 	local built = parts(world)
-	if #props + #built > most then
-		most = #props + #built
-		typical = `{#built} built by the server and {#props} props, from floor {floor}`
+	local more, moreInstances = extras()
+	local total = #props + #built + #more
+	if total > most then
+		most = total
+		typical = `{#built} built by the server, {#props} props and {#more} more, from {shot.name}`
 	end
-	local instances = count(workspace:FindFirstChild("CaveProps")) + count(world)
+	local instances = count(workspace:FindFirstChild("CaveProps")) + count(world) + moreInstances
 	if instances > mostInstances then
 		mostInstances = instances
-		typicalInstances = `from floor {floor}`
+		typicalInstances = `from {shot.name}`
+	end
+	table.insert(byView, `{shot.name}: {total} parts, {instances} instances`)
+	local floor = shot.floor
+	if floor == nil then
+		continue
 	end
 	for plotIndex = 1, WorldConfig.PLOT_COUNT do
 		for _, list in { props, built } do
@@ -131,4 +170,6 @@ end
 local shown = { table.unpack(failures, 1, 12) }
 return `{#failures} failures, {checked} checks. At most {most} parts: {typical}. At most {mostInstances} instances, `
 	.. `{typicalInstances}.\n`
+	.. table.concat(byView, "\n")
+	.. "\n"
 	.. table.concat(shown, "\n")

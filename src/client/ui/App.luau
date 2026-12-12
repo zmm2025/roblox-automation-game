@@ -9,6 +9,7 @@ local Banner = require("./hud/Banner")
 local BreakthroughView = require("./hud/BreakthroughView")
 local CoinBurst = require("./hud/CoinBurst")
 local DiscoveryCard = require("./hud/DiscoveryCard")
+local FinaleView = require("./hud/FinaleView")
 local GuideView = require("./hud/GuideView")
 local Hud = require("./hud/Hud")
 local Input = require("../input/Input")
@@ -43,6 +44,7 @@ function App.start()
 				LoadingNote(),
 				RevealView(),
 				BreakthroughView(),
+				FinaleView(),
 				MomentCard(),
 				DiscoveryCard(),
 				Banner(),
