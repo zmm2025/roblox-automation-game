@@ -12,6 +12,7 @@ local Content = require(ReplicatedStorage.Shared.content.Content)
 local Cues = require("./Cues")
 local Effects = require(script.Parent.Parent.factory.Effects)
 local FactoryView = require(script.Parent.Parent.factory.FactoryView)
+local GeodePips = require("./GeodePips")
 local Input = require("../input/Input")
 local ItemFlight = require("./ItemFlight")
 local Meteors = require("./Meteors")
@@ -238,8 +239,8 @@ local function tellFull()
 	end
 end
 
--- What a hit got, shown at `top`.
-local function show(hit: any, top: Vector3)
+-- What a hit got, shown at `top`. `isNode` is for a node of the floor, rather than a meteor.
+local function show(hit: any, top: Vector3, isNode: boolean?)
 	if hit.kind == "BagFull" then
 		tellFull()
 	elseif hit.kind == "Ore" then
@@ -256,8 +257,15 @@ local function show(hit: any, top: Vector3)
 			then Strings.geode.oneHitLeft
 			else Text.fill(Strings.geode.hitsLeft, { count = hit.left })
 		Popups.show(top, words, Theme.colors.white)
+		if isNode then
+			GeodePips.show(top - Vector3.yAxis * 1.5, hit.left)
+		end
 		Cues.play("Crack", top)
 	elseif hit.kind == "Gem" then
+		Store.addBagGem()
+		if isNode then
+			GeodePips.show(top - Vector3.yAxis * 1.5, 0)
+		end
 		local rarity = (Content.items :: any)[1].rarity
 		for _, item in Content.items do
 			if item.id == hit.item then
@@ -284,7 +292,7 @@ local function hearResult(message: any)
 	local half = (Content.nodeSize - 1) / 2
 	local top = WorldConfig.cellToWorld(plotIndex, message.floor, node.x + half, node.z + half).Position
 		+ Vector3.yAxis * 5
-	show(message.hit, top)
+	show(message.hit, top, true)
 	if message.plot and message.hit.kind == "Ore" then
 		Veins.helped(message.plot)
 	end

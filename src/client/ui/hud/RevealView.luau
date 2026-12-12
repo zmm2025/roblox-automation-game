@@ -11,6 +11,7 @@ local TweenService = game:GetService("TweenService")
 
 local Icon = require("../components/Icon")
 local Label = require("../components/Label")
+local Lane = require("./Lane")
 local Lookup = require(ReplicatedStorage.Shared.rules.Lookup)
 local LookAt = require(script.Parent.Parent.Parent.juice.LookAt)
 local Motion = require("../Motion")
@@ -259,7 +260,7 @@ end
 
 local function LookChip(): any
 	local function present(): boolean
-		return Store.look() ~= nil and Store.cinematic() == nil
+		return Store.look() ~= nil and Store.cinematic() == nil and not Lane.current().hidden
 	end
 	local shown = Vide.source(nil :: Store.Look?)
 	Vide.effect(function()
@@ -276,8 +277,9 @@ local function LookChip(): any
 	return New("Frame")({
 		Name = "Look",
 		AnchorPoint = Vector2.new(0.5, 0),
+		-- Under the toasts, in the lane they share.
 		Position = function()
-			return UDim2.new(0.5, if Viewport.compact() then -34 else 0, 0, if Viewport.compact() then 160 else 210)
+			return UDim2.new(0.5, Lane.layout().centreShift, 0, Lane.current().chipTop)
 		end,
 		AutomaticSize = Enum.AutomaticSize.X,
 		Size = UDim2.fromOffset(0, 60),
@@ -295,7 +297,7 @@ local function LookChip(): any
 		New("UIScale")({
 			Motion.animate({
 				Scale = function()
-					return if not present() then 0 elseif Viewport.compact() then 0.7 else 1
+					return if not present() then 0 else Lane.layout().chipScale * Lane.current().scale
 				end,
 			}, function()
 				return if present() then Theme.motion.panelIn else Theme.motion.panelOut

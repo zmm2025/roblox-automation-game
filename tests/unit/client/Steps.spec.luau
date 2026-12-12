@@ -136,6 +136,22 @@ describe("a player who does things their own way", function()
 		expect(idOf(running({ isHome = false, quest = 6 }))).toBe("go_home")
 	end)
 
+	it("isn't sent home during an event on the Top Rim", function()
+		local step = Steps.next(state({ isHome = false, rimEvent = true })) :: Steps.Step
+		expect(step.id).toBe("join_event")
+		expect(step.anchor).toBe("eventGo")
+		expect(idOf({ isHome = true, rimEvent = true })).toBe("mine_ore")
+		-- Once there, it leaves them to it.
+		expect(Steps.next(state({ isHome = false, rimEvent = true, onRim = true }))).toBe(nil)
+	end)
+
+	it("is told to leave build mode first for the Shop, which it hides", function()
+		local going = running({ quest = 4, bars = "whole", offer = "pickaxe_power", drills = 3, isBuilding = true })
+		local step = Steps.next(state(going)) :: Steps.Step
+		expect(step.id).toBe("shop_from_build")
+		expect(step.anchor).toBe("done")
+	end)
+
 	it("isn't asked for another drill when there's nowhere for it", function()
 		local going = running({ quest = 3, bars = "whole", cash = 900 })
 		expect(idOf(going)).toBe("second_drill")

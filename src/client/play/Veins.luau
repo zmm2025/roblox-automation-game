@@ -71,6 +71,10 @@ end
 function Veins.own(): Vector3?
 	local plotIndex = SimClient.localPlot()
 	local vein = plotIndex and veins[plotIndex]
+	if vein and vein.hits >= TUNING.hitsToOvercharge then
+		-- Its job is done: nothing needs to point at it any more.
+		return nil
+	end
 	return if plotIndex and vein then Veins.nodeCentre(plotIndex, vein.floor, vein.node) else nil
 end
 

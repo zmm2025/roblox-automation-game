@@ -171,6 +171,8 @@ local Store = {
 	ordersCompleted = source(0),
 
 	backpack = source({ count = 0, capacity = 10 }),
+	-- How many of what's in the backpack are gems, as far as this client has seen them go in.
+	bagGems = source(0),
 
 	buildActive = source(false),
 	buildTool = source("place" :: Tool),
@@ -340,6 +342,14 @@ end
 
 function Store.setBackpack(count: number, capacity: number)
 	Store.backpack(table.freeze({ count = count, capacity = capacity }))
+	if count == 0 then
+		Store.bagGems(0)
+	end
+end
+
+-- A gem went into the backpack.
+function Store.addBagGem()
+	Store.bagGems(Store.bagGems() + 1)
 end
 
 function Store.setBuildActive(active: boolean)
@@ -587,6 +597,8 @@ end
 
 local lastMoment = 0
 local moments: { Moment } = {}
+-- Goes up each time a moment is put up or taken down early, so that its timer can tell it's not the one it put up.
+local momentTurn = 0
 
 local showNextMoment: () -> ()
 
@@ -613,7 +625,13 @@ function showNextMoment()
 		task.delay(MOMENT_GAP_SECONDS, showNextMoment)
 	else
 		Store.moment(moment)
-		task.delay(MOMENT_SECONDS, endMoment, moment.id)
+		momentTurn += 1
+		local turn = momentTurn
+		task.delay(MOMENT_SECONDS, function()
+			if turn == momentTurn then
+				endMoment(moment.id)
+			end
+		end)
 	end
 end
 
@@ -718,6 +736,12 @@ function Store.openScreen(screen: Screen)
 	end
 	Store.setDot(screen, false)
 	Store.screen(screen)
+	if Store.moment() then
+		-- Not over the screen: it has its turn again once the screen is closed.
+		Store.moment(nil)
+		momentTurn += 1
+		task.delay(MOMENT_GAP_SECONDS, showNextMoment)
+	end
 end
 
 function Store.closeScreen()
@@ -735,6 +759,8 @@ end
 
 local lastToast = 0
 local expiry: { [number]: number } = {}
+-- Whether the toasts are waiting for room on the screen, and so stay up until they get it.
+local toastsHeld = false
 
 function Store.dismissToast(id: number)
 	expiry[id] = nil
@@ -745,14 +771,37 @@ function Store.dismissToast(id: number)
 	end
 end
 
+-- Takes down a toast that says something, if one is up: such as "Bag full" once the bag is sold.
+function Store.dismissToastText(text: string)
+	for id, toast in Store.toasts() do
+		if toast.text == text then
+			Store.dismissToast(id)
+		end
+	end
+end
+
 local function dismissLater(id: number)
 	local due = os.clock() + TOAST_SECONDS
 	expiry[id] = due
 	task.delay(TOAST_SECONDS, function()
-		if expiry[id] == due then
+		if expiry[id] == due and not toastsHeld then
 			Store.dismissToast(id)
 		end
 	end)
+end
+
+-- Keeps the toasts up while there's no room to show them, such as under a big panel on a small screen. Once there is,
+-- each gets its full time again.
+function Store.holdToasts(held: boolean)
+	if held == toastsHeld then
+		return
+	end
+	toastsHeld = held
+	if not held then
+		for id in Store.toasts() do
+			dismissLater(id)
+		end
+	end
 end
 
 -- Shows a toast for a few seconds. Repeating one that's still showing counts up instead of adding another.

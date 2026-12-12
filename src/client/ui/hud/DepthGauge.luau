@@ -1,7 +1,8 @@
 --!strict
 --# selene: allow(mixed_table)
--- Right edge: the mine shaft, one cell per layer. A pin marks the player's floor, and the Core Drill bores down as it
--- charges towards the next breakthrough. Layers below it are dark.
+-- Right edge: the mine shaft, one cell per layer, with a stop for the Top Rim over it. A pin marks the player's floor,
+-- and the Core Drill bores down as it charges towards the next breakthrough. Layers below it are dark. Tapping an open
+-- layer, or the Rim, rides there.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -16,6 +17,8 @@ local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Text = require(ReplicatedStorage.Shared.util.Text)
 local Theme = require("../Theme")
 local Tooltip = require("../components/Tooltip")
+local Travel = require(script.Parent.Parent.Parent.play.Travel)
+local Vide = require(ReplicatedStorage.Packages.Vide)
 
 export type Props = {
 	compact: boolean,
@@ -40,6 +43,11 @@ local REGULAR = {
 	footText = 24,
 	caption = 14,
 	radius = 20,
+	rim = 30,
+	rimText = 16,
+	hintWidth = 220,
+	hintHeight = 62,
+	hintText = 16,
 }
 local COMPACT = {
 	width = 78,
@@ -57,10 +65,39 @@ local COMPACT = {
 	footText = 15,
 	caption = 0,
 	radius = 13,
+	rim = 20,
+	rimText = 11,
+	hintWidth = 190,
+	hintHeight = 40,
+	hintText = 12,
 }
+-- How long the Core Charge bar says what it is, the first time it's seen filling.
+local HINT_SECONDS = 8
+local hinted = false
 
 local function unlocked(number: number): boolean
 	return number <= Store.deepestFloor()
+end
+
+local function nameOf(number: number): string
+	return Strings.layers[number].name
+end
+
+-- Rides to a layer, saying so.
+local function goTo(number: number)
+	if not unlocked(number) or number == Store.currentFloor() then
+		return
+	end
+	Store.toast(Text.fill(Strings.travel.going, { name = nameOf(number) }), "info", "lift")
+	Travel.go(number)
+end
+
+local function goToRim()
+	if Travel.onRim() then
+		return
+	end
+	Store.toast(Strings.travel.goingRim, "info", "lift")
+	Travel.go(Travel.RIM)
 end
 
 return function(props: Props): any
@@ -86,13 +123,25 @@ return function(props: Props): any
 			bottom = layer.wall:Lerp(Theme.colors.ink, 0.78),
 			lip = layer.wall,
 		}
-		return New("Frame")({
+		return New("TextButton")({
 			Name = `Layer{number}`,
+			Text = "",
+			AutoButtonColor = false,
+			Selectable = false,
 			LayoutOrder = number,
 			Size = UDim2.new(1, 0, 1 / COUNT, -layout.gap * (COUNT - 1) / COUNT),
 			BackgroundColor3 = Theme.colors.white,
 			Active = true,
-			Tooltip.attach(Strings.layers[number].name),
+			Activated = function()
+				goTo(number)
+			end,
+			Tooltip.attach(function()
+				if not unlocked(number) then
+					return nameOf(number)
+				end
+				local template = if number == Store.currentFloor() then Strings.travel.here else Strings.travel.goTo
+				return Text.fill(template, { name = nameOf(number) })
+			end),
 			Shape.corner(cellRadius),
 			Shape.fill(function()
 				return if unlocked(number) then open else shut
@@ -255,7 +304,7 @@ return function(props: Props): any
 				VerticalAlignment = Enum.VerticalAlignment.Center,
 				Padding = UDim.new(0, 4),
 			}),
-			Icon({ name = "bolt", size = layout.footText * 1.1, LayoutOrder = 1 }),
+			Icon({ name = "core", size = layout.footText * 1.1, LayoutOrder = 1 }),
 			Label({
 				Text = function()
 					return `{math.floor(Store.coreCharge() * 100)}%`
@@ -268,16 +317,71 @@ return function(props: Props): any
 		}),
 	})
 
+	-- The first time the bar is seen filling, a few words beside it say what it is.
+	local hint = Vide.source(false)
+	Vide.effect(function()
+		if not hinted and Store.coreCharge() > 0 then
+			hinted = true
+			hint(true)
+			task.delay(HINT_SECONDS, function()
+				hint(false)
+			end)
+		end
+	end)
+	local chargeHint = New("Frame")({
+		Name = "ChargeHint",
+		-- Level with the bottom of the bar's foot, and taller than it if the words need two lines.
+		AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.new(1, -layout.width - 8, 1, 0),
+		Size = UDim2.fromOffset(layout.hintWidth, layout.hintHeight),
+		BackgroundColor3 = Theme.colors.white,
+		Visible = hint,
+		Shape.corner(layout.radius),
+		Shape.fill(Theme.fills.panel),
+		Shape.outline(Theme.stroke.medium),
+		Label({
+			Text = Strings.hud.depthGauge.chargeHint,
+			size = layout.hintText,
+			fit = true,
+			TextWrapped = true,
+			Position = UDim2.fromOffset(8, 2),
+			Size = UDim2.new(1, -16, 1, -4),
+		}),
+	})
+
+	local rimStop = New("TextButton")({
+		Name = "Rim",
+		Text = "",
+		AutoButtonColor = false,
+		Selectable = false,
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.fromScale(1, 0),
+		Size = UDim2.fromOffset(layout.shaft, layout.rim),
+		BackgroundColor3 = Theme.colors.white,
+		Activated = goToRim,
+		Tooltip.attach(Strings.travel.rimTip),
+		Shape.corner(layout.radius * 0.7),
+		Shape.fill(Theme.fills.blue),
+		Shape.outline(Theme.stroke.medium),
+		Label({
+			Text = Strings.travel.rimShort,
+			size = layout.rimText,
+			Size = UDim2.fromScale(1, 1),
+		}),
+	})
+
 	return New("Frame")(Props.forward(props, {
 		Name = "DepthGauge",
 		BackgroundTransparency = 1,
 		Size = UDim2.new(0, layout.width, 1, 0),
 
+		rimStop,
+		chargeHint,
 		New("Frame")({
 			Name = "Shaft",
 			AnchorPoint = Vector2.new(1, 0),
-			Position = UDim2.fromScale(1, 0),
-			Size = UDim2.new(0, layout.shaft, 1, -layout.foot - layout.footGap),
+			Position = UDim2.new(1, 0, 0, layout.rim + layout.gap),
+			Size = UDim2.new(0, layout.shaft, 1, -layout.foot - layout.footGap - layout.rim - layout.gap),
 			BackgroundColor3 = Theme.colors.white,
 			Shape.corner(layout.radius),
 			Shape.fill(Theme.fills.panelDeep),

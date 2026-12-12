@@ -29,6 +29,8 @@ export type Props = {
 
 local REGULAR = { button = 58, gap = 8, title = 22, pad = 12, most = 9 }
 local COMPACT = { button = 38, gap = 5, title = 15, pad = 7, most = 8 }
+-- How wide an item's choice is, with its name, as a share of a plain one.
+local NAMED_WIDTH = 2
 
 local function kindOf(): string?
 	local target = Store.buildTarget()
@@ -47,7 +49,14 @@ return function(props: Props): any
 	local layout = if props.compact then COMPACT else REGULAR
 
 	-- One choice. `face` is what goes on it.
-	local function choice(config: number, order: number, fill: Theme.Fill, face: any, tooltip: string?): any
+	local function choice(
+		config: number,
+		order: number,
+		fill: Theme.Fill,
+		face: any,
+		tooltip: string?,
+		wide: boolean?
+	): any
 		local function isOn(): boolean
 			local now = current()
 			-- A tube's 0 is channel 1.
@@ -56,7 +65,7 @@ return function(props: Props): any
 		return Pressable({
 			Name = `Choice{config}`,
 			LayoutOrder = order,
-			Size = UDim2.fromOffset(layout.button, layout.button),
+			Size = UDim2.fromOffset(if wide then layout.button * NAMED_WIDTH else layout.button, layout.button),
 			radius = layout.button * 0.24,
 			lip = if props.compact then 3 else 5,
 			fill = fill,
@@ -87,7 +96,10 @@ return function(props: Props): any
 				Text = Strings.build.config.clear,
 				size = layout.title * 0.7,
 				fit = true,
-				Size = UDim2.fromScale(1, 1),
+				-- Clear of the rim the chosen one gets.
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(0.5, 0.5),
+				Size = UDim2.fromScale(0.84, 0.84),
 			})
 		)
 		list[2] = choice(
@@ -111,13 +123,26 @@ return function(props: Props): any
 						config,
 						index + 2,
 						Theme.fills.panelDeep,
-						Icon({
-							name = id,
-							size = layout.button * 0.7,
-							AnchorPoint = Vector2.new(0.5, 0.5),
-							Position = UDim2.fromScale(0.5, 0.5),
-						}),
-						Wording.item(id)
+						-- The item's icon, with its name beside it.
+						{
+							Icon({
+								name = id,
+								size = layout.button * 0.7,
+								AnchorPoint = Vector2.new(0, 0.5),
+								Position = UDim2.new(0, layout.button * 0.08, 0.5, 0),
+							}),
+							Label({
+								Text = Wording.item(id),
+								size = layout.title * 0.7,
+								fit = true,
+								TextWrapped = true,
+								AnchorPoint = Vector2.new(1, 0.5),
+								Position = UDim2.new(1, -layout.button * 0.08, 0.5, 0),
+								Size = UDim2.new(1, -layout.button * 0.86, 0.86, 0),
+							}),
+						},
+						Wording.item(id),
+						true
 					)
 				)
 			end
