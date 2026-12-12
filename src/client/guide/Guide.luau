@@ -418,9 +418,25 @@ local function nothing()
 	Store.setGuide(nil, nil)
 end
 
+-- With a Drill in hand: the nearest free ore node, which may well be behind the player. Nil otherwise.
+local function nodeSpot(): Pointer.Spot?
+	local part = Store.buildPart()
+	if not Store.buildActive() or part == nil or Kinds.of[part] ~= "drill" then
+		return nil
+	end
+	local plotIndex, floor = Aim.standing()
+	local preview = Orders.preview()
+	if plotIndex == nil or floor == nil or preview == nil then
+		return nil
+	end
+	local at = nearestOf(plotIndex, floor, Flow.freeNodes(preview, floor))
+	local size = Content.nodeSize
+	return if at then Pointer.cells(plotIndex, floor, at.x, at.z, size, size) else nil
+end
+
 -- With nothing to teach, there may still be something new to point at.
 local function showSpotlight()
-	Pointer.show(nil)
+	Pointer.show(nodeSpot())
 	local anchor, part = Spotlight.current()
 	if part then
 		anchor = if Store.buildPart() == part then nil else anchorOf(part)

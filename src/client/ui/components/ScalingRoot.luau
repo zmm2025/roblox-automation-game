@@ -14,7 +14,7 @@ local Viewport = require("../Viewport")
 
 export type Props = {
 	name: string,
-	zIndex: number,
+	zIndex: number | () -> number,
 	-- Whether this one measures the screen for all of them. Exactly one should.
 	measure: boolean?,
 	[any]: any,

@@ -18,6 +18,7 @@ local LoadingNote = require("./hud/LoadingNote")
 local MomentCard = require("./hud/MomentCard")
 local RevealView = require("./hud/RevealView")
 local ScalingRoot = require("./components/ScalingRoot")
+local Store = require("../state/Store")
 local StuckChip = require("./hud/StuckChip")
 local Screens = require("./screens/Screens")
 local Theme = require("./Theme")
@@ -38,7 +39,16 @@ function App.start()
 		JumpButton(hud)
 		return {
 			hud,
-			ScalingRoot({ name = "Screens", zIndex = Theme.zIndex.modal, Screens(), VaultScreen() }),
+			ScalingRoot({
+				name = "Screens",
+				-- Recore's confirmation waits for an answer, so nothing may cover it.
+				zIndex = function()
+					return if Store.screen() == "recore" then Theme.zIndex.answer else Theme.zIndex.modal
+				end,
+				Screens(),
+			}),
+			-- The Vault's Claim, over every notice and card.
+			ScalingRoot({ name = "Answers", zIndex = Theme.zIndex.answer, VaultScreen() }),
 			ScalingRoot({
 				name = "Overlay",
 				zIndex = Theme.zIndex.overlay,

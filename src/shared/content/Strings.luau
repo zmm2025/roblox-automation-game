@@ -285,6 +285,8 @@ return {
 		unlockCard = {
 			title = "New Unlock!",
 			both = "{first} + {second}",
+			-- Several waiting their turn, on one card.
+			many = "{count} new unlocks",
 			confirm = "Awesome!",
 		},
 		rush = {

@@ -6,6 +6,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Comfort = require("./Comfort")
 local Codex = require(ReplicatedStorage.Shared.rules.Codex)
+local MomentQueue = require("./MomentQueue")
+local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Vide = require(ReplicatedStorage.Packages.Vide)
 
 local source = Vide.source
@@ -109,6 +111,8 @@ export type Moment = {
 	icons: { string },
 	-- What else came with it.
 	note: string?,
+	-- "unlock" for what a quest unlocked: several of those waiting become one card. See MomentQueue.
+	kind: string?,
 }
 
 -- What the guide says: a line of text, with "{key}" where the button for `action` goes.
@@ -620,6 +624,9 @@ local moments: { Moment } = {}
 -- Goes up each time a moment is put up or taken down early, so that its timer can tell it's not the one it put up.
 local momentTurn = 0
 
+-- Set while the first moment has been taken down and is about to leave the queue.
+local leaving = false
+
 local showNextMoment: () -> ()
 
 -- Takes down a moment, if it's the one that's showing.
@@ -629,8 +636,10 @@ local function endMoment(id: number)
 		return
 	end
 	Store.moment(nil)
+	leaving = true
 	task.delay(MOMENT_GAP_SECONDS, function()
 		table.remove(moments, 1)
+		leaving = false
 		showNextMoment()
 	end)
 end
@@ -640,8 +649,14 @@ function showNextMoment()
 	if moment == nil then
 		return
 	end
-	if Store.screen() ~= nil or Store.cinematic() ~= nil or Store.reveal() ~= nil or Store.finaleReward() ~= nil then
-		-- Not over whatever they're looking at, a rare find's moment, or the finale's reward.
+	local isBusy = Store.screen() ~= nil
+		or Store.cinematic() ~= nil
+		or Store.reveal() ~= nil
+		or Store.finaleReward() ~= nil
+		or Store.vault() ~= nil
+	if isBusy then
+		-- Not over whatever they're looking at, a rare find's moment, the finale's reward, or the Vault waiting to be
+		-- claimed.
 		task.delay(MOMENT_GAP_SECONDS, showNextMoment)
 	else
 		Store.moment(moment)
@@ -656,12 +671,16 @@ function showNextMoment()
 end
 
 -- Shows something new, once everything before it has had its turn.
-function Store.celebrate(title: string, name: string, icons: { string }, note: string?)
+function Store.celebrate(title: string, name: string, icons: { string }, note: string?, kind: string?)
 	lastMoment += 1
-	local moment: Moment = { id = lastMoment, title = title, name = name, icons = table.freeze(icons), note = note }
+	local moment: Moment =
+		{ id = lastMoment, title = title, name = name, icons = table.freeze(icons), note = note, kind = kind }
 	table.insert(moments, table.freeze(moment))
 	if #moments == 1 then
 		showNextMoment()
+	else
+		moments =
+			MomentQueue.collapse(moments :: any, Store.moment() ~= nil or leaving, Strings.orders.unlockCard.many) :: any
 	end
 end
 

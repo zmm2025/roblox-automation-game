@@ -15,6 +15,7 @@ local Label = require("../components/Label")
 local Motion = require("../Motion")
 local New = require("../New")
 local Pointer = require(script.Parent.Parent.Parent.guide.Pointer)
+local Reachable = require("../Reachable")
 local Shape = require("../components/Shape")
 local Store = require("../../state/Store")
 local Theme = require("../Theme")
@@ -143,17 +144,34 @@ local function Banner(layout: typeof(REGULAR)): any
 	})
 end
 
--- Whether something can be seen, and isn't on its way off the screen.
+-- Whether something can be seen and pressed: on the screen, not scrolled out of sight or behind an open screen.
 local function isSeen(object: GuiObject, screen: Vector2): boolean
 	local at: Instance? = object
+	local clips: { Reachable.Box } = {}
 	while at and at:IsA("GuiObject") do
 		if not at.Visible then
 			return false
 		end
+		if at ~= object and at.ClipsDescendants then
+			local corner, size = at.AbsolutePosition, at.AbsoluteSize
+			table.insert(clips, { x0 = corner.X, y0 = corner.Y, x1 = corner.X + size.X, y1 = corner.Y + size.Y })
+		end
 		at = at.Parent
 	end
+	if at == nil then
+		return false
+	end
+	local root = object:FindFirstAncestorWhichIsA("ScreenGui")
 	local middle = object.AbsolutePosition + object.AbsoluteSize / 2
-	return at ~= nil and middle.X > 0 and middle.Y > 0 and middle.X < screen.X and middle.Y < screen.Y
+	return Reachable.check({
+		x = middle.X,
+		y = middle.Y,
+		screen = { x0 = 0, y0 = 0, x1 = screen.X, y1 = screen.Y },
+		clips = clips,
+		inScreen = root ~= nil and root.Name == "Screens",
+		screenOpen = Vide.untrack(Store.screen) ~= nil,
+		answering = Vide.untrack(Store.vault) ~= nil,
+	})
 end
 
 local function Finger(): any
