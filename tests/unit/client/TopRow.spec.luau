@@ -50,6 +50,11 @@ local function everything(compact: boolean): { TopRow.Item }
 	return {
 		eventItem(hud.event, 250 * scale),
 		{ id = "power", forms = { { width = if compact then 182 else 296, height = hud.power } } },
+		-- "Generators need fuel", with its icon.
+		{
+			id = "fuel",
+			forms = { { width = hud.fuel * 1.46 + hud.fuel * 0.18 + hud.fuel * 0.5 * 9.6, height = hud.fuel } },
+		},
 		boostItem(hud.boost, 160 * scale, 120 * scale),
 	}
 end
@@ -66,7 +71,8 @@ describe("the HUD's top row", function()
 		expect(math.abs(placed.event.x + placed.event.width / 2 - 640) < 1).toBe(true)
 		-- One under the other.
 		expect(placed.power.y >= placed.event.y + placed.event.height).toBe(true)
-		expect(placed.boosts.y >= placed.power.y + placed.power.height).toBe(true)
+		expect(placed.fuel.y >= placed.power.y + placed.power.height).toBe(true)
+		expect(placed.boosts.y >= placed.fuel.y + placed.fuel.height).toBe(true)
 	end)
 
 	it("never overlaps the cards, the cash or each other on phones", function()
@@ -87,6 +93,9 @@ describe("the HUD's top row", function()
 				for _, one in placed do
 					expect(one.x >= 0 and one.x + one.width <= width).toBe(true)
 				end
+				-- The fuel hint under the power meter, and over the boost chips.
+				expect(placed.fuel.y >= placed.power.y + placed.power.height).toBe(true)
+				expect(placed.boosts.y >= placed.fuel.y + placed.fuel.height).toBe(true)
 			end
 		end
 	end)

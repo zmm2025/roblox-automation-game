@@ -109,7 +109,8 @@ local Visuals = {
 	veinCrown = { model = "hyper_vein_fx", spin = 1.2, bobSeconds = 1.6 },
 
 	-- The Star Beacon, stacked from three models: the base, one segment for each tier, and the crown with the star on
-	-- top. Their heights as modelled, in studs. Each piece's Tint takes the tier's colour. See BeaconStack.
+	-- top. Their heights as modelled, and the segment's width, in studs. Each piece's Tint takes the tier's colour. See
+	-- BeaconStack, which also widens the crown upwards by its width ^ crownLift.
 	beacon = {
 		base = "beacon_base",
 		segment = "beacon_segment",
@@ -117,26 +118,40 @@ local Visuals = {
 		baseStuds = 7,
 		segmentStuds = 16,
 		crownStuds = 16.5,
+		segmentWidthStuds = 10.96,
+		crownLift = 0.5,
+		-- How far in from the plot's back edge it stands on the Rim, in studs.
+		backStuds = 30,
 		-- How fast the star turns, in radians per second, and how long the shards take to bob up and back.
 		starSpin = 0.8,
 		bobSeconds = 2.6,
-		-- How far its light reaches at the first tier, and how much further at each tier after it.
-		lightStuds = 50,
-		lightStep = 8,
+		-- How far its light reaches at the first tier, and how much further at each tier after it. It stays near the
+		-- star, so that it doesn't wash the tower out.
+		lightStuds = 18,
+		lightStep = 2,
+		-- What the star's own pale gold is multiplied by, so it stays a deep yellow in the sun, and its light's colour.
+		starColor = "#ffd64a",
 		-- Sparkles a second around the star.
-		sparkles = 14,
+		sparkles = 8,
 		-- How much brighter the Tint is than the tier's colour, as its greys darken it.
 		tintBrightness = 1.25,
+		-- How bright the segments' windows are, out of 1, as Neon blooms more the wider it is. The star's glow keeps
+		-- glowBrightness.
+		windowBrightness = 0.5,
+		-- How long a rainbow tier takes to go through every hue, and how strong its colours are.
+		rainbowSeconds = 8,
+		rainbowSaturation = 0.8,
 	},
 
-	-- The Core Drill grows with each Recore, up to `most` of them: its crown is `crownGrowth` bigger for each, a halo of
-	-- light rings it, and its glowing parts take the colour for the number of Recores.
+	-- The Core Drill grows with each Recore, up to `most` of them: its crown is drawn `crownScales` times as big for
+	-- 0, 1, 2 and so on Recores, a halo of light rings it, and its glowing parts take the colour for the number of
+	-- Recores. The biggest, halo and all, stays on the Rim's deck, clear of its edge over the shaft.
 	coreRecore = {
-		crownGrowth = 0.14,
+		crownScales = { 1, 1.12, 1.22, 1.31, 1.39, 1.46 },
 		most = 5,
 		glows = { "#5bffb0", "#4de8ff", "#b08aff", "#ff4df0", "#ffd23d" },
 		-- The halo, across, as a share of the crown's width.
-		halo = 1.35,
+		halo = 1.15,
 	},
 
 	-- What floats over a Sorter: the icon of the item it picks out. Always while building, and otherwise within this many
@@ -165,6 +180,18 @@ local Visuals = {
 		stages = { "meteor_l", "meteor_m", "meteor_s" },
 		miniStage = 2,
 		across = 1.15,
+		-- How bright the glowing seam is, out of 1, so it shows on the darker floors.
+		seam = 0.95,
+		-- How far its light reaches, as a share of its size, and how bright it is.
+		lightAcross = 2.2,
+		light = 2.5,
+		-- The glow on the ground under a landed one: how wide, as a share of its size, how see-through, and its colour
+		-- on each layer's floor, chosen to stand out against it.
+		ring = {
+			across = 1.9,
+			seen = 0.35,
+			colors = { "#ff9a2e", "#ff9a2e", "#ffb02e", "#3dfaff", "#ff9a2e", "#ffd23d" },
+		},
 	},
 	-- The Giant Geode's stages, one after another as its meter fills. See Strikes.geodeStage.
 	giantGeode = { "giant_geode_1", "giant_geode_2", "giant_geode_3" },

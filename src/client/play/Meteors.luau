@@ -49,6 +49,8 @@ type Drawn = {
 	-- Carries the light, the sparks and the label, on whichever model is shown.
 	carrier: Attachment,
 	light: PointLight,
+	-- The glow on the ground under a landed meteor. None for the Giant Geode, which has its stage.
+	ring: Part?,
 	label: TextLabel,
 	bar: Frame?,
 	sparks: ParticleEmitter,
@@ -75,6 +77,9 @@ local FALL_STUDS = 70
 local NEAR_STUDS = 150
 local SHAKE_SECONDS = 0.25
 local METEOR_ART = Visuals.meteors
+local RING_STUDS = 0.2
+-- How far above the ground the ring is, so it doesn't flicker in the floor.
+local RING_LIFT = 0.12
 local GEMS = { "gem_common", "gem_uncommon", "gem_rare", "gem_epic", "gem_legendary", "gem_mythic", "gem_secret" }
 
 local drawn: { [number]: Drawn } = {}
@@ -172,12 +177,21 @@ local function newDrawn(isGeode: boolean): Drawn
 	light.Brightness = if isGeode then 3 else 2
 	light.Parent = carrier
 	local label, bar = newLabel(carrier, if isGeode then 14 else 4, isGeode)
+	local ring: Part? = nil
+	if not isGeode then
+		local made = Pieces.block(Vector3.one, Color3.new(1, 1, 1), Enum.Material.Neon)
+		made.Name = "MeteorRing"
+		made.Shape = Enum.PartType.Cylinder
+		made.Transparency = METEOR_ART.ring.seen
+		ring = made
+	end
 	return {
 		wired = nil :: any,
 		sets = {},
 		shownModel = nil,
 		carrier = carrier,
 		light = light,
+		ring = ring,
 		label = label,
 		bar = bar,
 		sparks = newSparks(carrier, glow),
@@ -220,6 +234,11 @@ local function showModel(one: Drawn, model: string?)
 	end
 	one.shownModel = model
 	one.moved = true
+	local ring = one.ring
+	if ring then
+		-- Only once it has landed.
+		ring.Parent = if model ~= nil and model ~= METEOR_ART.falling then parentOf() else nil
+	end
 	if model == nil then
 		one.carrier.Parent = nil
 		return
@@ -230,9 +249,13 @@ local function showModel(one: Drawn, model: string?)
 		one.sets[model] = set
 	end
 	local parent = parentOf()
+	local seam = METEOR_ART.seam
 	for index, part in set.parts do
-		if set.pieces[index].role == "Tint" then
+		local role = set.pieces[index].role
+		if role == "Tint" then
 			part.Color = one.tint
+		elseif role == "Glow" and not one.isGeode then
+			part.Color = Color3.new(seam, seam, seam)
 		end
 		part.Transparency = 0
 		part.Parent = parent
@@ -367,6 +390,18 @@ local function add(wired: Wired, falls: boolean)
 	shown.yaw = (wired.id * 2.39996) % (2 * math.pi)
 	local art = Visuals.items[wired.item]
 	shown.tint = if art then Colors.of(art.color) else Color3.new(1, 1, 1)
+	if not shown.isGeode then
+		shown.light.Range = math.min(wired.size * METEOR_ART.lightAcross, 60)
+	end
+	local ring = shown.ring
+	if ring then
+		local colors = METEOR_ART.ring.colors
+		local across = wired.size * METEOR_ART.ring.across
+		ring.Color = Colors.glow(colors[math.clamp(wired.floor, 1, #colors)])
+		ring.Size = Vector3.new(RING_STUDS, across, across)
+		local foot = centreOf(wired) - Vector3.yAxis * (wired.size / 2 - RING_LIFT)
+		ring.CFrame = CFrame.new(foot) * CFrame.Angles(0, 0, math.pi / 2)
+	end
 	shown.stage = stageOf(shown)
 	-- Out of sight until it starts to fall.
 	showModel(shown, nil)
@@ -438,6 +473,9 @@ local function gone(id: number, mined: boolean)
 			for _, part in set.parts do
 				part.Transparency = 1
 			end
+		end
+		if one.ring then
+			one.ring.Parent = nil
 		end
 		task.delay(0.85, function()
 			if drawn[id] == nil and one.wired.id == id then
@@ -601,7 +639,12 @@ local function frame()
 				end
 			end
 		end
-		one.light.Brightness = (if one.isGeode then 3 else 2) + math.sin(clock * 4 + one.wired.id)
+		local pulse = math.sin(clock * 4 + one.wired.id)
+		one.light.Brightness = (if one.isGeode then 3 else METEOR_ART.light) + pulse
+		local ring = one.ring
+		if ring and ring.Parent then
+			ring.Transparency = METEOR_ART.ring.seen + 0.12 * (1 + pulse) / 2
+		end
 	end
 end
 

@@ -17,6 +17,7 @@ local PlayerData = require(script.Parent.PlayerData)
 local PlotService = require(script.Parent.Parent.world.PlotService)
 local ProgressService = require(script.Parent.ProgressService)
 local Reach = require(ReplicatedStorage.Shared.Reach)
+local RecoreService = require(script.Parent.RecoreService)
 local SimService = require(script.Parent.Parent.sim.SimService)
 local SyncConfig = require(ReplicatedStorage.Shared.net.SyncConfig)
 local TokenBucket = require(script.Parent.Parent.sim.TokenBucket)
@@ -205,7 +206,8 @@ local function step(dt: number)
 	end
 end
 
--- For testing. Puts items in a player's backpack.
+-- For testing. Puts items in a player's backpack, as many as asked even past its size, so that a test can sell more than
+-- a bagful at once.
 function MiningService.fill(player: Player, item: string, count: number)
 	local miner = miners[player]
 	if miner then
@@ -230,6 +232,15 @@ function MiningService.init()
 		tellBackpack(player)
 	end)
 	EconomyService.upgraded:Connect(tellBackpack)
+	-- A Recore resets cash and the Bigger Bag, so it empties the backpack too, or what's in it would be more than it
+	-- holds and sell into the new run.
+	RecoreService.recored:Connect(function(player)
+		local miner = miners[player]
+		if miner then
+			Mining.sell(miner.tools)
+			tellBackpack(player)
+		end
+	end)
 	PlayerData.released:Connect(function(player)
 		miners[player] = nil
 	end)

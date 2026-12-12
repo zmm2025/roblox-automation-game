@@ -15,6 +15,7 @@ local ConfigPicker = require("./ConfigPicker")
 local CashDisplay = require("./CashDisplay")
 local DepthGauge = require("./DepthGauge")
 local EventChip = require("./EventChip")
+local FuelHint = require("./FuelHint")
 local IconButton = require("../components/IconButton")
 local Motion = require("../Motion")
 local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
@@ -48,6 +49,7 @@ local REGULAR = {
 	power = 40,
 	boost = 34,
 	event = 42,
+	fuel = 30,
 	barBottom = 18,
 	-- How tall the build bar is.
 	barHeight = 214,
@@ -67,6 +69,7 @@ local COMPACT = {
 	power = 26,
 	boost = 24,
 	event = 28,
+	fuel = 22,
 	barBottom = 4,
 	barHeight = 135,
 	-- Keeps things in the middle clear of those on the right, which stick out further than those on the left.
@@ -142,6 +145,10 @@ local function Layout(compact: boolean): any
 		if Store.power() then
 			local width = if compact then POWER_WIDTH.compact else POWER_WIDTH.regular
 			table.insert(items, { id = "power", forms = { { width = width, height = layout.power } } })
+			if FuelHint.isShown() then
+				local form = { width = chipWidth(layout.fuel, FuelHint.texts()), height = layout.fuel }
+				table.insert(items, { id = "fuel", forms = { form } })
+			end
 		end
 		local vein, charge = BoostChips.texts()
 		local widths = {}
@@ -174,6 +181,13 @@ local function Layout(compact: boolean): any
 			obstacles = TopRow.obstacles(compact, size.X, size.Y, shown),
 			items = items,
 		})
+	end)
+	Vide.effect(function()
+		local bottom = 0
+		for _, placed in topRow() do
+			bottom = math.max(bottom, placed.y + placed.height)
+		end
+		Viewport.topRowBottom(bottom)
 	end)
 	local function placedAt(id: string): () -> UDim2
 		return function()
@@ -218,6 +232,11 @@ local function Layout(compact: boolean): any
 		PowerMeter({
 			compact = compact,
 			Position = placedAt("power"),
+		}),
+
+		FuelHint.View({
+			height = layout.fuel,
+			Position = placedAt("fuel"),
 		}),
 
 		BoostChips.View({

@@ -58,6 +58,18 @@ local function recoresOf(model: Instance): number
 	return if type(recores) == "number" then recores else 0
 end
 
+-- How much bigger than modelled the crown is drawn, grown by `level` Recores, which can be part of one, or more than
+-- `most` while it overshoots.
+local function scaleOf(level: number): number
+	local scales = ART.crownScales
+	local last = #scales
+	local at = math.clamp(level + 1, 1, last)
+	local low = math.min(math.floor(at), last - 1)
+	local step = scales[low + 1] - scales[low]
+	-- Beyond either end, on in the same step.
+	return scales[low] + step * (level + 1 - low)
+end
+
 -- Where the crown stands, on the Rim's deck over the plot's Core.
 local function crownFoot(plotIndex: number): Vector3
 	local x, z = WorldConfig.rectCentre(WorldConfig.CORE)
@@ -129,12 +141,20 @@ local function draw(plot: Plot, level: number, colorLevel: number?)
 	plot.level = level
 	local colors = colorLevel or level
 	local foot = crownFoot(plot.index)
-	local scale = 1 + ART.crownGrowth * level
+	local scale = scaleOf(level)
+	-- It grows about the middle of its body, which stands a little out from the foot over the shaft, so that it grows
+	-- as far towards the shaft as away from it.
+	local body = plot.model:FindFirstChild("CrownBody", true)
+	local middle = foot
+	if body and body:IsA("BasePart") then
+		local at = originalOf(body).cframe.Position
+		middle = Vector3.new(at.X, foot.Y, at.Z)
+	end
 	local width = 0
 	for _, part in plot.model:GetDescendants() do
 		if part:IsA("BasePart") then
 			if CROWN[part.Name] then
-				grow(part, foot, scale)
+				grow(part, middle, scale)
 				if part.Name == "CrownBody" then
 					width = math.max(originalOf(part).size.X, originalOf(part).size.Z) * scale
 				end
@@ -148,7 +168,7 @@ local function draw(plot: Plot, level: number, colorLevel: number?)
 	if color and width > 0 then
 		local collar = collarOf(plot, width * ART.halo)
 		collar.Color = color
-		collar.CFrame = CFrame.new(foot + Vector3.yAxis * COLLAR_STUDS / 2) * CFrame.Angles(0, 0, math.pi / 2)
+		collar.CFrame = CFrame.new(middle + Vector3.yAxis * COLLAR_STUDS / 2) * CFrame.Angles(0, 0, math.pi / 2)
 		collar.Parent = plot.model
 	elseif plot.collar then
 		plot.collar.Parent = nil

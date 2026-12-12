@@ -3,8 +3,12 @@
 -- so it also runs outside Roblox.
 --
 -- A tier of height H has n = round((H - base - crown) / segment) segments. The base stands on the ground, the segments
--- go up from the top of the base, and the crown goes on the last of them. Everything is scaled by H over the height
--- that makes, about the bottom of the base, so that the tip of the star is H up.
+-- go up from the top of the base, and the crown goes on the last of them.
+--
+-- Its width is set apart from its height, so that a tall Beacon is a thick tower and not a pole: every piece is `across`
+-- times as wide as modelled, so that the segments are the tier's width. The crown is also stretched upwards by
+-- across ^ crownLift, so that the star isn't squashed flat, and then everything is scaled upwards by the same amount
+-- about the bottom of the base, so that the tip of the star is H up.
 --
 -- While it's going up, segments grow out of the top of the base and push the rest up: `risen` counts them, and its
 -- fraction is the one still growing, at the bottom.
@@ -25,10 +29,14 @@ export type Piece = {
 export type Plan = {
 	tier: number,
 	segments: number,
-	-- What every piece and offset is scaled by.
+	-- What the base and the segments are scaled by upwards, and the crown.
 	scale: number,
-	-- Of the tip of the star above the ground.
+	crownScale: number,
+	-- What every piece is scaled by across, in X and Z.
+	across: number,
+	-- Of the tip of the star above the ground, and across the segments, in studs.
 	height: number,
+	width: number,
 }
 
 local BeaconStack = {}
@@ -38,10 +46,22 @@ local ART = Visuals.beacon
 -- The plan for a tier, from 1.
 function BeaconStack.plan(tier: number): Plan
 	local level = math.clamp(tier, 1, #StarBeacon)
-	local height = StarBeacon[level].heightStuds
+	local def = StarBeacon[level]
+	local height, width = def.heightStuds, def.widthStuds
 	local segments = math.max(math.round((height - ART.baseStuds - ART.crownStuds) / ART.segmentStuds), 0)
-	local natural = ART.baseStuds + segments * ART.segmentStuds + ART.crownStuds
-	return { tier = level, segments = segments, scale = height / natural, height = height }
+	local across = width / ART.segmentWidthStuds
+	local lift = across ^ ART.crownLift
+	local natural = ART.baseStuds + segments * ART.segmentStuds + ART.crownStuds * lift
+	local scale = height / natural
+	return {
+		tier = level,
+		segments = segments,
+		scale = scale,
+		crownScale = scale * lift,
+		across = across,
+		height = height,
+		width = width,
+	}
 end
 
 -- Where each piece is with `risen` segments up, from 0 to the plan's segments: the base first, then the segments from

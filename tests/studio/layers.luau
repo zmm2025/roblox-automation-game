@@ -131,6 +131,8 @@ local function run()
 	task.wait(2)
 	local before = state(a).data
 	local sparks = before.wallet.sparks
+	-- More in the backpack than the Bigger Bag it goes back to holds.
+	playDebug:Invoke("ore", a, "sunstone_ore", shown(a).backpack.capacity + 5)
 	client(a, "recore")
 	check(
 		waitUntil(10, function()
@@ -150,6 +152,8 @@ local function run()
 	check(#state(a).layout == 0, "the plot is empty")
 	check(#after.blueprints > 0 and #after.blueprints[1] > 0, "floor 1 was saved as a blueprint")
 	check(shown(a).recore.count == 1, "the HUD knows")
+	local bag = shown(a).backpack
+	check(bag.count == 0, `the Recore emptied the backpack, which holds {bag.count} of {bag.capacity}`)
 	check(after.progress.tracks.pickaxe_power ~= nil, "unlocks were kept")
 	local smaller = math.ceil((Quests[1][1].goal :: any).count * Content.tuning.recore.questPermille / 1000)
 	check(
@@ -292,6 +296,9 @@ local function run()
 	local grown = beaconOf()
 	local height = if grown then grown.height else 0
 	check(grown ~= nil and grown.tier == 2 and height > wasHeight, `to {height} studs high from {wasHeight}`)
+	local wasWidth = if lit then lit.width else 0
+	local width = if grown then grown.width else 0
+	check(width > wasWidth and height / width <= 4, `and {width} studs wide from {wasWidth}`)
 	local core = client(a, "rim").cores[tostring(plotIndex)]
 	local recores = state(a).data.progress.recores
 	check(

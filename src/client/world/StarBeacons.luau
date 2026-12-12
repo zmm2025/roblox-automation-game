@@ -4,7 +4,11 @@
 -- tier's colour, with its star turning and its shards bobbing.
 --
 -- They are drawn whole while the camera is up on the Rim. From floor 1, under the Rim's deck, only the crown and one
--- stretched segment are drawn, as the base is out of sight; and from deeper down, nothing.
+-- stretched segment are drawn, as the base is out of sight, and that segment with its windows matte, as glowing they
+-- would stretch into a beam of light; and from deeper down, nothing.
+--
+-- Glow is an accent: the star, the trim and the windows, which are dimmer than other Neon as they are wide. The light
+-- only reaches the star and the top of the tower, so that the tower keeps its colours.
 --
 -- When a Beacon lights or grows, it rises out of its base a segment at a time and its star ignites. Other players'
 -- Beacons do that by themselves. The player's own waits for the finale or the Recore to show it (see Finale), and
@@ -25,8 +29,6 @@ local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
 local StarBeacons = {}
 
 local ART = Visuals.beacon
--- How far back from the shaft it stands on the Rim, in studs from the plot's north edge.
-local BACK = 30
 local CHECK_SECONDS = 0.25
 -- How long another player's Beacon takes to rise, and how long the player's own waits to be shown.
 local OTHERS_SECONDS = 3
@@ -45,8 +47,8 @@ local MOVE_STUDS = 700
 
 type Form = "full" | "low" | "none"
 
--- One copy of a model's parts.
-type Set = { parts: { BasePart }, pieces: { Pieces.Piece }, parented: boolean }
+-- One copy of a model's parts. A matte one has no Neon.
+type Set = { parts: { BasePart }, pieces: { Pieces.Piece }, parented: boolean, matte: boolean }
 
 -- What happens as one grows. Each is called once.
 export type Hooks = {
@@ -71,8 +73,13 @@ type Beacon = {
 	-- The tier shown, or the one it's growing to. 0 when there's none.
 	tier: number,
 	plan: BeaconStack.Plan,
+	-- What its base and segments are scaled by upwards, its crown, and every piece across.
 	scale: number,
+	crownScale: number,
+	across: number,
 	color: Color3,
+	-- Its tint cycles through every hue.
+	rainbow: boolean,
 	risen: number,
 	-- How far the base is up out of the deck, and how far the crown is above where it rests, while it appears.
 	baseUp: number,
@@ -122,13 +129,23 @@ end
 
 -- Where a plot's Beacon stands, on the Rim's deck, facing the middle of the shaft.
 function StarBeacons.groundOf(plotIndex: number): CFrame
-	local x, y, z = WorldConfig.plotToWorldXYZ(plotIndex, WorldConfig.FLOOR_SIZE / 2, WorldConfig.RIM_Y, BACK)
+	local x, y, z = WorldConfig.plotToWorldXYZ(plotIndex, WorldConfig.FLOOR_SIZE / 2, WorldConfig.RIM_Y, ART.backStuds)
 	local at = Vector3.new(x, y, z)
 	return CFrame.lookAt(at, Vector3.new(0, y, 0))
 end
 
 local function colorOf(tier: number): Color3
 	return Colors.of(StarBeacon[math.clamp(tier, 1, #StarBeacon)].color)
+end
+
+local function isRainbow(tier: number): boolean
+	return tier > 0 and StarBeacon[math.clamp(tier, 1, #StarBeacon)].rainbow == true
+end
+
+-- A rainbow tier's colour now, out of step from one plot to the next.
+local function rainbowOf(plotIndex: number, clock: number): Color3
+	local hue = (clock / ART.rainbowSeconds + plotIndex / WorldConfig.PLOT_COUNT) % 1
+	return Color3.fromHSV(hue, ART.rainbowSaturation, 1)
 end
 
 local function tintOf(color: Color3): Color3
@@ -146,11 +163,32 @@ local function newSet(model: string): Set
 		part.CanTouch = false
 		parts[index] = part
 	end
-	return { parts = parts, pieces = pieces, parented = false }
+	return { parts = parts, pieces = pieces, parented = false, matte = false }
 end
 
-local function show(set: Set?, wanted: boolean)
-	if set == nil or set.parented == wanted then
+-- The windows' colour: dim as Neon, as Neon blooms, and as modelled when matte.
+local function windowOf(set: Set): Color3
+	local brightness = if set.matte then 1 else ART.windowBrightness
+	return Color3.new(brightness, brightness, brightness)
+end
+
+local function show(set: Set?, wanted: boolean, matte: boolean?)
+	local isMatte = matte == true
+	if set == nil then
+		return
+	end
+	if set.matte ~= isMatte then
+		set.matte = isMatte
+		for index, part in set.parts do
+			local piece = set.pieces[index]
+			local material = piece.part.Material
+			part.Material = if isMatte and material == Enum.Material.Neon then Enum.Material.SmoothPlastic else material
+			if piece.role == "Glow" then
+				part.Color = windowOf(set)
+			end
+		end
+	end
+	if set.parented == wanted then
 		return
 	end
 	set.parented = wanted
@@ -160,9 +198,8 @@ local function show(set: Set?, wanted: boolean)
 	end
 end
 
--- Moves a set to stand at `at`, scaled by `scale`, and by `grown` more upwards.
-local function place(set: Set, at: CFrame, scale: number, grown: number, moved: { BasePart }, frames: { CFrame })
-	local stretch = Vector3.new(scale, scale * grown, scale)
+-- Moves a set to stand at `at`, scaled by `stretch` in each direction.
+local function place(set: Set, at: CFrame, stretch: Vector3, moved: { BasePart }, frames: { CFrame })
 	for index, piece in set.pieces do
 		local part = set.parts[index]
 		local size = piece.size * stretch
@@ -184,22 +221,27 @@ end
 
 local function recolor(beacon: Beacon)
 	local tint = tintOf(beacon.color)
+	local star = Colors.of(ART.starColor)
 	local level = UNLIT + (1 - UNLIT) * beacon.lit
 	for _, set in setsOf(beacon) do
+		local isCrown = set == beacon.crown
 		for index, piece in set.pieces do
 			local part = set.parts[index]
 			if piece.role == "Tint" then
 				part.Color = tint
-			elseif set == beacon.crown and (piece.role == "Glow" or piece.role == "Spin") then
-				local color = Colors.scale(piece.part.Color, level)
-				part.Color = color:Lerp(Color3.new(1, 1, 1), math.clamp(beacon.flare, 0, 1) * 0.7)
+			elseif isCrown and (piece.role == "Glow" or piece.role == "Spin") then
+				local own = if piece.role == "Spin" then star else piece.part.Color
+				local color = Colors.scale(own, level)
+				part.Color = color:Lerp(Color3.new(1, 1, 1), math.clamp(beacon.flare, 0, 1) * 0.5)
+			elseif piece.role == "Glow" then
+				part.Color = windowOf(set)
 			end
 		end
 	end
 	local light = beacon.light
 	if light then
 		local tier = StarBeacon[math.max(beacon.tier, 1)]
-		light.Color = beacon.color
+		light.Color = star
 		light.Range = ART.lightStuds + ART.lightStep * (math.max(beacon.tier, 1) - 1)
 		light.Brightness = tier.brightness * (beacon.lit + 2.5 * beacon.flare)
 	end
@@ -230,7 +272,10 @@ local function build(plotIndex: number): Beacon
 		tier = 0,
 		plan = BeaconStack.plan(1),
 		scale = 1,
+		crownScale = 1,
+		across = 1,
 		color = colorOf(1),
+		rainbow = false,
 		risen = 0,
 		baseUp = 1,
 		crownDrop = 0,
@@ -280,20 +325,32 @@ local function layout(beacon: Beacon)
 	beacon.dirty = false
 	local moved, frames = {}, {}
 	local wanted = if beacon.tier > 0 then beacon.form else "none"
-	local scale = beacon.scale
+	local scale, across = beacon.scale, beacon.across
 	local ground = beacon.ground
 	local baseY = ART.baseStuds * scale
 	local crownY = BeaconStack.crownY(beacon.plan, beacon.risen) + beacon.crownDrop
 	local used = 0
 	if wanted == "full" then
 		show(beacon.base, true)
-		place(beacon.base :: Set, ground * CFrame.new(0, (beacon.baseUp - 1) * baseY, 0), scale, 1, moved, frames)
+		place(
+			beacon.base :: Set,
+			ground * CFrame.new(0, (beacon.baseUp - 1) * baseY, 0),
+			Vector3.new(across, scale, across),
+			moved,
+			frames
+		)
 		for _, piece in BeaconStack.pieces(beacon.plan, beacon.risen) do
 			if piece.part == "segment" then
 				used += 1
 				local set = segmentAt(beacon, used)
 				show(set, true)
-				place(set, ground * CFrame.new(0, piece.y, 0), scale, piece.grown, moved, frames)
+				place(
+					set,
+					ground * CFrame.new(0, piece.y, 0),
+					Vector3.new(across, scale * piece.grown, across),
+					moved,
+					frames
+				)
 			end
 		end
 	elseif wanted == "low" then
@@ -301,8 +358,14 @@ local function layout(beacon: Beacon)
 		if beacon.risen > 0 then
 			used = 1
 			local set = segmentAt(beacon, 1)
-			show(set, true)
-			place(set, ground * CFrame.new(0, baseY, 0), scale, beacon.risen, moved, frames)
+			show(set, true, true)
+			place(
+				set,
+				ground * CFrame.new(0, baseY, 0),
+				Vector3.new(across, scale * beacon.risen, across),
+				moved,
+				frames
+			)
 		end
 	else
 		show(beacon.base, false)
@@ -315,7 +378,13 @@ local function layout(beacon: Beacon)
 	local hasCrown = wanted ~= "none"
 	show(beacon.crown, hasCrown)
 	if hasCrown then
-		place(beacon.crown :: Set, ground * CFrame.new(0, crownY, 0), scale, 1, moved, frames)
+		place(
+			beacon.crown :: Set,
+			ground * CFrame.new(0, crownY, 0),
+			Vector3.new(across, beacon.crownScale, across),
+			moved,
+			frames
+		)
 	end
 	local sparkles = beacon.sparkles
 	if sparkles then
@@ -333,14 +402,14 @@ local function animate(beacon: Beacon, clock: number, moved: { BasePart }, frame
 	if crown == nil or not crown.parented then
 		return
 	end
-	local scale = beacon.scale
+	local stretch = Vector3.new(beacon.across, beacon.crownScale, beacon.across)
 	local at = beacon.ground * CFrame.new(0, BeaconStack.crownY(beacon.plan, beacon.risen) + beacon.crownDrop, 0)
 	local still = GuiService.ReducedMotionEnabled
 	for index, piece in crown.pieces do
 		local part = crown.parts[index]
-		local rest = at * (piece.offset.Rotation + piece.offset.Position * scale)
+		local rest = at * (piece.offset.Rotation + piece.offset.Position * stretch)
 		if piece.role == "Spin" then
-			local spindle = rest * CFrame.new(piece.part.PivotOffset.Position * scale)
+			local spindle = rest * CFrame.new(piece.part.PivotOffset.Position * stretch)
 			local turn = if still then 0 else beacon.angle
 			table.insert(moved, part)
 			table.insert(frames, spindle * CFrame.Angles(0, turn, 0) * spindle:Inverse() * rest)
@@ -349,7 +418,7 @@ local function animate(beacon: Beacon, clock: number, moved: { BasePart }, frame
 			local wave = if still then 0 else math.sin(clock * 2 * math.pi / ART.bobSeconds + beacon.plotIndex)
 			local studs = ((low or 0) + (high or 0)) / 2 + ((high or 0) - (low or 0)) / 2 * wave
 			table.insert(moved, part)
-			table.insert(frames, rest + rest.UpVector * studs * scale)
+			table.insert(frames, rest + rest.UpVector * studs * beacon.crownScale)
 		end
 	end
 end
@@ -358,10 +427,11 @@ local function setTier(beacon: Beacon, tier: number)
 	beacon.tier = tier
 	if tier > 0 then
 		beacon.plan = BeaconStack.plan(tier)
-		beacon.scale = beacon.plan.scale
+		beacon.scale, beacon.crownScale, beacon.across = beacon.plan.scale, beacon.plan.crownScale, beacon.plan.across
 		beacon.risen = beacon.plan.segments
 		beacon.color = colorOf(tier)
 	end
+	beacon.rainbow = isRainbow(tier)
 	beacon.baseUp, beacon.crownDrop = 1, 0
 	beacon.lit, beacon.flare = 1, 0
 	beacon.growth = nil
@@ -391,7 +461,7 @@ end
 function StarBeacons.starAt(plotIndex: number, tier: number?): Vector3
 	local level = tier or math.max(tierAttribute(plotIndex), 1)
 	local plan = BeaconStack.plan(level)
-	return StarBeacons.groundOf(plotIndex) * Vector3.new(0, plan.height - ART.crownStuds * plan.scale * 0.38, 0)
+	return StarBeacons.groundOf(plotIndex) * Vector3.new(0, plan.height - ART.crownStuds * plan.crownScale * 0.38, 0)
 end
 
 -- Grows a plot's Beacon from one tier to another over some seconds, from nothing when `fromTier` is 0: its base comes
@@ -401,7 +471,7 @@ function StarBeacons.grow(plotIndex: number, fromTier: number, toTier: number, s
 	setTier(beacon, math.max(fromTier, 0))
 	if fromTier <= 0 then
 		beacon.plan = BeaconStack.plan(toTier)
-		beacon.scale = beacon.plan.scale
+		beacon.scale, beacon.crownScale, beacon.across = beacon.plan.scale, beacon.plan.crownScale, beacon.plan.across
 		beacon.color = colorOf(toTier)
 		beacon.risen = 0
 		beacon.baseUp = 0
@@ -409,6 +479,7 @@ function StarBeacons.grow(plotIndex: number, fromTier: number, toTier: number, s
 		beacon.lit = 0
 	end
 	beacon.tier = toTier
+	beacon.rainbow = false
 	beacon.growth = {
 		fromTier = fromTier,
 		startedAt = os.clock(),
@@ -479,9 +550,19 @@ local function step(beacon: Beacon, clock: number)
 		local before = BeaconStack.plan(growth.fromTier)
 		fromSegments = before.segments
 		beacon.scale = before.scale + (target.scale - before.scale) * t
+		beacon.crownScale = before.crownScale + (target.crownScale - before.crownScale) * t
+		beacon.across = before.across + (target.across - before.across) * t
 		beacon.color = colorOf(growth.fromTier):Lerp(colorOf(beacon.tier), t)
 	end
-	beacon.plan = { tier = target.tier, segments = target.segments, scale = beacon.scale, height = target.height }
+	beacon.plan = {
+		tier = target.tier,
+		segments = target.segments,
+		scale = beacon.scale,
+		crownScale = beacon.crownScale,
+		across = beacon.across,
+		height = target.height,
+		width = target.width,
+	}
 	beacon.risen = BeaconStack.risen(target, fromSegments, rise)
 	local landed = BeaconStack.landed(target, fromSegments, rise)
 	if growth.landed >= 0 and landed > math.max(growth.landed, fromSegments) and rise > 0 then
@@ -492,9 +573,10 @@ local function step(beacon: Beacon, clock: number)
 	end
 	if t >= 1 then
 		beacon.growth = nil
-		beacon.scale = target.scale
+		beacon.scale, beacon.crownScale, beacon.across = target.scale, target.crownScale, target.across
 		beacon.plan = target
 		beacon.color = colorOf(beacon.tier)
+		beacon.rainbow = isRainbow(beacon.tier)
 		beacon.baseUp, beacon.crownDrop = 1, 0
 		if beacon.lit < 1 or growth.fromTier > 0 then
 			beacon.lit = 1
@@ -538,6 +620,10 @@ local function frame(dt: number)
 		elseif beacon.form ~= form then
 			beacon.form = form
 			beacon.dirty = true
+		end
+		if beacon.rainbow then
+			beacon.color = rainbowOf(plotIndex, clock)
+			recolor(beacon)
 		end
 		if beacon.flare > 0 then
 			beacon.flare = math.max(beacon.flare - dt / FLARE_SECONDS, 0)
@@ -618,8 +704,8 @@ function StarBeacons.start()
 	end)
 end
 
--- What is drawn, for tests: each Beacon's tier, how many segments are up, how high its star is above its base, and how
--- many parts it has out.
+-- What is drawn, for tests: each Beacon's tier, how many segments are up, how high its star is above its base, how wide
+-- it is, and how many parts it has out.
 function StarBeacons.state(): any
 	local list = {}
 	for plotIndex, beacon in beacons do
@@ -641,6 +727,8 @@ function StarBeacons.state(): any
 			height = if beacon.tier > 0
 				then math.round(StarBeacons.starAt(plotIndex, beacon.tier).Y - beacon.ground.Y)
 				else 0,
+			-- How wide its segments are drawn.
+			width = math.round(beacon.across * ART.segmentWidthStuds),
 		}
 	end
 	return list

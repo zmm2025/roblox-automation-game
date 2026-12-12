@@ -1,6 +1,6 @@
 --!strict
--- Where the things across the top middle of the HUD go: the event chip, the power meter, and the Hyper Vein and
--- overcharge chips. Each goes as near the middle as it can, below the one before, and never over the cash and bag chip
+-- Where the things across the top middle of the HUD go: the event chip, the power meter and the fuel hint under it, and
+-- the Hyper Vein and overcharge chips. Each goes as near the middle as it can, below the one before, and never over the cash and bag chip
 -- on the left, the order and Rush cards or the depth gauge on the right, or each other. When there isn't room, a chip
 -- takes a smaller form, such as the event chip without its name and then without its time; and when even its smallest
 -- doesn't fit, it moves down below whatever is in the way. Pure, so that it can be tested.
@@ -127,6 +127,7 @@ TopRow.HUD = {
 		-- The chips' heights.
 		event = 28,
 		power = 26,
+		fuel = 22,
 		boost = 24,
 		centreShift = -34,
 	},
@@ -140,6 +141,7 @@ TopRow.HUD = {
 		gear = 60,
 		event = 42,
 		power = 40,
+		fuel = 30,
 		boost = 34,
 		centreShift = 0,
 	},

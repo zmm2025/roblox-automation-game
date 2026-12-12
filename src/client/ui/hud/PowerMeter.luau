@@ -1,12 +1,11 @@
 --!strict
 --# selene: allow(mixed_table)
 -- How much the Generators add to the factory's speed, against the most they can. Shown once Generators are unlocked.
--- It pops when the power reaches the most.
+-- It pops when the power reaches the most. FuelHint goes under it while they have nothing to burn.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Icon = require("../components/Icon")
-local Label = require("../components/Label")
 local Motion = require("../Motion")
 local New = require("../New")
 local ProgressBar = require("../components/ProgressBar")
@@ -69,19 +68,6 @@ return function(props: Props): any
 			AnchorPoint = Vector2.new(1, 0.5),
 			Position = UDim2.fromScale(1, 0.5),
 			Size = UDim2.fromOffset(layout.width, layout.height),
-		}),
-		Label({
-			Name = "Hint",
-			Visible = function()
-				local power = Store.power()
-				return power ~= nil and power.boost == 0
-			end,
-			Text = Strings.power.noFuel,
-			size = layout.text * 0.8,
-			font = "body",
-			AnchorPoint = Vector2.new(1, 0),
-			Position = UDim2.new(1, 0, 1, 2),
-			Size = UDim2.fromOffset(layout.width, layout.text),
 		}),
 	}))
 end
