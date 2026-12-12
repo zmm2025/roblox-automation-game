@@ -1,6 +1,7 @@
 --!strict
 
 local Codex = require("../../../src/shared/rules/Codex")
+local Content = require("../../../src/shared/content/Content")
 local harness = require("../../harness")
 
 local describe, it, expect = harness.describe, harness.it, harness.expect
@@ -26,5 +27,160 @@ describe("Codex", function()
 		expect(Codex.claim(codex, { item = "nonsense", variant = "nonsense" })).toBe(nil)
 		expect({ Codex.count(codex) }).toEqual({ 2, 2 })
 		expect(#Codex.find(codex, { sunstone_ore = { none = 1 } })).toBe(0)
+	end)
+
+	it("lists what there is to claim in the order of the content", function()
+		local codex = Codex.new()
+		Codex.find(codex, { sunstone_bar = { golden = 1, none = 1 }, sunstone_ore = { none = 1 } })
+		Codex.claim(codex, { item = "sunstone_bar", variant = "none" })
+		expect(Codex.unclaimed(codex)).toEqual({
+			{ item = "sunstone_ore", variant = "none" },
+			{ item = "sunstone_bar", variant = "golden" },
+		})
+	end)
+
+	it("claims everything at once, and only once", function()
+		local codex = Codex.new()
+		Codex.find(codex, { sunstone_ore = { none = 1, shiny = 1 }, glowglass = { prismatic = 1 } })
+		local sparks, claimed = Codex.claimAll(codex)
+		expect(sparks).toBe(5 + 5 + 50)
+		expect(#claimed).toBe(3)
+		expect({ Codex.count(codex) }).toEqual({ 3, 3 })
+		local again, none = Codex.claimAll(codex)
+		expect(again).toBe(0)
+		expect(#none).toBe(0)
+	end)
+
+	it("packs into bits by variant and back", function()
+		local codex = Codex.new()
+		Codex.find(codex, { sunstone_ore = { none = 1, golden = 1 }, pocket_star = { voidheart = 1 } })
+		Codex.claim(codex, { item = "sunstone_ore", variant = "golden" })
+		local packed = Codex.pack(codex)
+		expect(packed).toEqual({
+			{ item = "sunstone_ore", found = 0b00101, claimed = 0b00100 },
+			{ item = "pocket_star", found = 0b10000, claimed = 0 },
+		})
+		expect(Codex.unpack(packed)).toEqual(codex)
+		-- Fits the network's u8 and its list.
+		expect(#Content.variants <= 8).toBe(true)
+		expect(#Content.items <= 64).toBe(true)
+	end)
+
+	it("leaves out what it doesn't know when unpacking", function()
+		expect(Codex.unpack({ { item = "nonsense", found = 1, claimed = 0 } })).toEqual({})
+		expect(Codex.unpack({ { item = "sunstone_ore", found = 0, claimed = 0 } })).toEqual({})
+	end)
+
+	it("counts to the next step of luck", function()
+		expect(Codex.luck(0)).toEqual({ percent = 0, into = 0, step = 10, left = 10 })
+		expect(Codex.luck(7)).toEqual({ percent = 0, into = 7, step = 10, left = 3 })
+		expect(Codex.luck(10)).toEqual({ percent = 1, into = 0, step = 10, left = 10 })
+		expect(Codex.luck(29)).toEqual({ percent = 2, into = 9, step = 10, left = 1 })
+	end)
+
+	describe("pages", function()
+		it("has a page for each layer, from the top, with every item once in the order of the content", function()
+			local pages = Codex.pages(Codex.new(), 1)
+			local seen = {}
+			local lastLayer = 0
+			for _, page in pages do
+				expect(page.layer > lastLayer).toBe(true)
+				lastLayer = page.layer
+				for _, card in page.cards do
+					expect(card.layer).toBe(page.layer)
+					table.insert(seen, card.item)
+				end
+			end
+			local expected = {}
+			for _, item in Content.items do
+				table.insert(expected, item.id)
+			end
+			table.sort(expected, function(a, b)
+				local function place(id: string): (number, number)
+					for index, item in Content.items do
+						if item.id == id then
+							return item.layer, index
+						end
+					end
+					return 0, 0
+				end
+				local layerA, indexA = place(a)
+				local layerB, indexB = place(b)
+				return if layerA ~= layerB then layerA < layerB else indexA < indexB
+			end)
+			expect(seen).toEqual(expected)
+			expect(#pages).toBe(6)
+		end)
+
+		it("opens the layers reached, and any with something found", function()
+			local codex = Codex.new()
+			Codex.find(codex, { prism_ore = { none = 1 } })
+			local open = {}
+			for _, page in Codex.pages(codex, 2) do
+				open[page.layer] = page.open
+			end
+			expect(open).toEqual({ true, true, true, false, false, false })
+		end)
+
+		it("shows what of each item is found and to claim", function()
+			local codex = Codex.new()
+			Codex.find(codex, { sunstone_ore = { none = 1, shiny = 1 } })
+			Codex.claim(codex, { item = "sunstone_ore", variant = "none" })
+			local card = Codex.pages(codex, 1)[1].cards[1]
+			expect(card.item).toBe("sunstone_ore")
+			expect(card.known).toBe(true)
+			expect(card.found).toBe(2)
+			expect(card.unclaimed).toBe(1)
+			expect(card.marks[1]).toEqual({ variant = "none", found = true, claimed = true })
+			expect(card.marks[2]).toEqual({ variant = "shiny", found = true, claimed = false })
+			expect(card.marks[3]).toEqual({ variant = "golden", found = false, claimed = false })
+			expect(Codex.pages(codex, 1)[1].cards[2].known).toBe(false)
+		end)
+
+		it("ticks a layer when every item is found, and finishes it when every variant is", function()
+			local codex = Codex.new()
+			local all = {}
+			for _, variant in Content.variants do
+				all[variant.id] = 1
+			end
+			Codex.find(codex, { sunstone_ore = { none = 1 }, sunstone_bar = { none = 1 } })
+			local page = Codex.pages(codex, 1)[1]
+			expect(page.discovered).toBe(true)
+			expect(page.complete).toBe(false)
+			expect(page.found).toBe(2)
+			expect(page.total).toBe(2 * #Content.variants)
+			Codex.find(codex, { sunstone_ore = all, sunstone_bar = all })
+			page = Codex.pages(codex, 1)[1]
+			expect(page.complete).toBe(true)
+			expect(page.found).toBe(page.total)
+			expect(Codex.pages(codex, 1)[2].discovered).toBe(false)
+		end)
+	end)
+
+	describe("maker", function()
+		it("says how every item is made", function()
+			for _, item in Content.items do
+				local maker = Codex.maker(item.id)
+				if #maker.by == 0 then
+					error(`Nothing makes {item.id}`)
+				end
+			end
+		end)
+
+		it("digs ores, by drill and by hand", function()
+			expect(Codex.maker("sunstone_ore")).toEqual({ by = { "drill", "pickaxe" }, inputs = {} })
+			expect(Codex.maker("bolt_crystal")).toEqual({ by = { "drill", "pickaxe" }, inputs = {} })
+			expect(Codex.maker("geode")).toEqual({ by = { "drill" }, inputs = {} })
+		end)
+
+		it("names a machine and what goes in", function()
+			expect(Codex.maker("sunstone_bar")).toEqual({
+				by = { "forge" },
+				inputs = { { item = "sunstone_ore", count = 1 } },
+			})
+			expect(Codex.maker("gem_rare").by).toEqual({ "cracker", "pickaxe" })
+			-- The plain recipe, not the boosted one.
+			expect(Codex.maker("volt_coil").by).toEqual({ "forge" })
+		end)
 	end)
 end)

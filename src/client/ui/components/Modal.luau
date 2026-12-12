@@ -27,7 +27,15 @@ export type Props = {
 	onClose: () -> (),
 	-- Whether it's open, rather than on its way out.
 	present: () -> boolean,
+	-- Nearly as big as the screen, for a screen with a lot in it.
+	wide: boolean?,
 	[any]: any,
+}
+
+-- The window's size, on phones and on bigger screens.
+local SIZES = {
+	normal = { compact = UDim2.fromOffset(560, 272), regular = UDim2.fromOffset(780, 520) },
+	wide = { compact = UDim2.fromOffset(728, 290), regular = UDim2.fromOffset(1060, 590) },
 }
 
 -- A Vide action for what a gamepad should select when the modal opens. Puts the selection back when it closes.
@@ -93,7 +101,7 @@ function Modal.View(props: Props): any
 			Name = "Window",
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = if compact then UDim2.new(0.5, 0, 0.5, 4) else UDim2.fromScale(0.5, 0.5),
-			Size = if compact then UDim2.fromOffset(560, 272) else UDim2.fromOffset(780, 520),
+			Size = (if props.wide then SIZES.wide else SIZES.normal)[if compact then "compact" else "regular"],
 			-- Stops clicks on the window reaching the backdrop.
 			Active = true,
 			ZIndex = 2,

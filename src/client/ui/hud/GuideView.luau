@@ -45,7 +45,11 @@ local function Banner(layout: typeof(REGULAR)): any
 	end)
 	local function present(): boolean
 		-- One thing at a time.
-		return Store.guide() ~= nil and Store.screen() == nil and Store.moment() == nil and Store.cinematic() == nil
+		return Store.guide() ~= nil
+			and Store.screen() == nil
+			and Store.moment() == nil
+			and Store.cinematic() == nil
+			and Store.reveal() == nil
 	end
 	local scale: UIScale = New("UIScale")({
 		Motion.animate({
@@ -192,7 +196,7 @@ local function Finger(): any
 		local size, corner = root.AbsoluteSize, root.AbsolutePosition
 		local name = Vide.untrack(Store.guideAnchor)
 		local anchor = if name then Anchors.get(name) else nil
-		local isBusy = Vide.untrack(Store.cinematic) ~= nil
+		local isBusy = Vide.untrack(Store.cinematic) ~= nil or Vide.untrack(Store.reveal) ~= nil
 		if anchor and not isBusy and isSeen(anchor, size + corner) then
 			local scale = Viewport.scale()
 			local at, span = anchor.AbsolutePosition - corner, anchor.AbsoluteSize

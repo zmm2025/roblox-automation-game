@@ -9,7 +9,8 @@ end
 export type Fill = { top: Color3, bottom: Color3, lip: Color3 }
 
 -- Always show a rarity's symbol next to its colour, so it doesn't depend on colour vision. Symbols are Icon names.
-export type Rarity = { color: Color3, symbol: string, rainbow: boolean? }
+-- `text` is a lighter colour for words on a dark panel, when `color` is too dark to read there.
+export type Rarity = { color: Color3, symbol: string, rainbow: boolean?, text: Color3? }
 
 -- A layer's palette: rock, light and accent.
 export type Layer = { wall: Color3, glow: Color3, accent: Color3 }
@@ -58,7 +59,7 @@ local variants: { [string]: Rarity } = {
 	shiny = { color = hex("8FF3FF"), symbol = "sparkle" },
 	golden = { color = hex("FFD02E"), symbol = "star" },
 	prismatic = { color = hex("FF7BE5"), symbol = "burst", rainbow = true },
-	voidheart = { color = hex("9B4DFF"), symbol = "heart" },
+	voidheart = { color = hex("9B4DFF"), symbol = "heart", text = hex("C9A6FF") },
 }
 
 local layers: { Layer } = {

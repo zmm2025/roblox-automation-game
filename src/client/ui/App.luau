@@ -8,12 +8,14 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Banner = require("./hud/Banner")
 local BreakthroughView = require("./hud/BreakthroughView")
 local CoinBurst = require("./hud/CoinBurst")
+local DiscoveryCard = require("./hud/DiscoveryCard")
 local GuideView = require("./hud/GuideView")
 local Hud = require("./hud/Hud")
 local Input = require("../input/Input")
 local JumpButton = require("./JumpButton")
 local LoadingNote = require("./hud/LoadingNote")
 local MomentCard = require("./hud/MomentCard")
+local RevealView = require("./hud/RevealView")
 local ScalingRoot = require("./components/ScalingRoot")
 local Screens = require("./screens/Screens")
 local Theme = require("./Theme")
@@ -39,8 +41,10 @@ function App.start()
 				name = "Overlay",
 				zIndex = Theme.zIndex.overlay,
 				LoadingNote(),
+				RevealView(),
 				BreakthroughView(),
 				MomentCard(),
+				DiscoveryCard(),
 				Banner(),
 				Ticker(),
 				GuideView(),

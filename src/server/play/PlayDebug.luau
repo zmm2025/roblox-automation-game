@@ -10,6 +10,8 @@
 --   /rebuild 1        builds what can be paid for of a floor's blueprint
 --   /away 60          leaves and comes back, as if that many minutes had passed
 --   /factory starter  asks for a factory from DebugLayouts, which has to be unlocked and paid for as usual
+--   /variant golden   puts a variant on the next item a running drill makes; add an item, such as sunstone_ore, for a
+--                     drill that digs it, or one on its layer
 --   /event goldRush   starts a server event now: goldRush, overdrive, meteorShower or giantGeode, or miniMeteor for
 --                     a new player's own meteor. "/event end" ends the one running
 --   /hyper            starts a Hyper Vein on your plot
@@ -30,6 +32,7 @@ local TextChatService = game:GetService("TextChatService")
 local Content = require(ReplicatedStorage.Shared.content.Content)
 local EconomyService = require(script.Parent.EconomyService)
 local EventService = require(script.Parent.EventService)
+local LuckService = require(script.Parent.LuckService)
 local MiningService = require(script.Parent.MiningService)
 local PlayerData = require(script.Parent.PlayerData)
 local PlotService = require(script.Parent.Parent.world.PlotService)
@@ -85,6 +88,9 @@ local commands: { [string]: (player: Player, ...any) -> any } = {
 	factory = function(player, name)
 		SimDebug.build(player, name or "starter")
 		return true
+	end,
+	variant = function(player, kind, item)
+		return LuckService.force(player, kind or "shiny", item)
 	end,
 	event = function(player, name)
 		if name == "end" then
@@ -159,7 +165,8 @@ local commands: { [string]: (player: Player, ...any) -> any } = {
 }
 
 -- The ones that make sense in the chat.
-local CHAT = { "cash", "sparks", "quest", "layer", "recore", "rebuild", "away", "factory", "event", "hyper", "rush" }
+local CHAT =
+	{ "cash", "sparks", "quest", "layer", "recore", "rebuild", "away", "factory", "variant", "event", "hyper", "rush" }
 
 function PlayDebug.init() end
 

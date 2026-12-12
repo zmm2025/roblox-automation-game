@@ -672,6 +672,41 @@ return {
 		completeLayer = "Layer {layer} Complete!",
 		unknown = "???",
 		progress = "{count}/{target} found",
+		-- The card for something found for the first time.
+		newItem = "New: {item}",
+		newVariant = "New: {variant} {item}",
+		more = "+{count} more in Codex",
+		tapToSee = "Tap to view",
+		stamp = "NEW!",
+		-- The screen.
+		claimAll = "Claim All",
+		plain = "Normal",
+		claimSparks = "+{count}",
+		found = "Found",
+		notFound = "Not found",
+		collection = "{count}/{target}",
+		luckNext = "{count} more for +{percent}% luck",
+		luckNextOne = "1 more for +{percent}% luck",
+		luckNow = "+{percent}% luck",
+		luckNone = "0% luck",
+		luckLocked = "Luck unlocks at Layer {layer}, Quest {quest}",
+		lockedLayer = "Layer {layer}",
+		lockedHint = "{count} things to find",
+		value = "Sells for {cash}",
+		madeBy = "Made by",
+		byHand = "Pickaxe",
+		multiplier = "{count}x",
+		hidden = "Keep digging to find this!",
+		nothingToClaim = "Find new things to earn Sparks",
+	},
+
+	-- A rare find, as it happens.
+	reveals = {
+		look = "Look!",
+		slam = "{variant} {item}!",
+		slamUnknown = "{variant}!",
+		multiplier = "{count}x CASH!",
+		salePopup = "+{cash} ({count}x!)",
 	},
 
 	recore = {

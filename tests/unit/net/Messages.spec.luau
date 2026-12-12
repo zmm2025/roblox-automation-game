@@ -1,6 +1,8 @@
 --!strict
 -- The code made from network.blink.
 
+local Codex = require("../../../src/shared/rules/Codex")
+local Content = require("../../../src/shared/content/Content")
 local harness = require("../../harness")
 local place = require("../../place")
 
@@ -104,6 +106,18 @@ describe("messages to the client", function()
 		expect(toClient("Clock", clock)).toEqual(clock)
 		local result = { requestId = 4294967295, ok = false, reason = "Occupied", tick = 7 }
 		expect(toClient("BuildResult", result)).toEqual(result)
+	end)
+
+	it("carry a whole Codex", function()
+		local everything = (Codex.TOTAL // #Content.variants)
+		local items = {}
+		for _, item in Content.items do
+			table.insert(items, { item = item.id, found = 2 ^ #Content.variants - 1, claimed = 0b10101 })
+		end
+		expect(#items).toBe(everything)
+		local message = { items = items }
+		expect(toClient("Codex", message)).toEqual(message)
+		expect(toClient("Codex", { items = {} })).toEqual({ items = {} })
 	end)
 end)
 

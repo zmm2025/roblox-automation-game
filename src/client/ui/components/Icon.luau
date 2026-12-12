@@ -17,8 +17,8 @@ export type Props = {
 	size: number,
 	-- Replaces the main colour of an icon drawn from shapes.
 	color: Color3?,
-	-- Tints an icon from the art, such as the white cargo_channel_dot.
-	imageColor: Color3?,
+	-- Tints an icon from the art, such as the white cargo_channel_dot. Can change.
+	imageColor: (Color3 | () -> Color3)?,
 	[any]: any,
 }
 
@@ -52,7 +52,7 @@ end
 -- Names that go by another one in the art.
 local ART: { [string]: string } = { gem = "gem_rare" }
 
-local function picture(name: string, tint: Color3?): any
+local function picture(name: string, tint: (Color3 | () -> Color3)?): any
 	local art = Atlas.get(name)
 	return New("ImageLabel")({
 		Name = "Picture",
@@ -69,7 +69,7 @@ local function picture(name: string, tint: Color3?): any
 	})
 end
 
-local function draw(name: string, size: number, color: Color3?, tint: Color3?): any
+local function draw(name: string, size: number, color: Color3?, tint: (Color3 | () -> Color3)?): any
 	local art = ART[name] or name
 	if color == nil and Atlas.has(art) then
 		return picture(art, tint)

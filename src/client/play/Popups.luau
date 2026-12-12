@@ -24,6 +24,10 @@ local REACH_STUDS = 150
 local GROW = TweenInfo.new(0.16, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 local RISE = TweenInfo.new(SECONDS, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 local FADE = TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.In, 0, false, SECONDS - 0.3)
+-- For the big ones, which stay longer.
+local LONG_SECONDS = 2.4
+local LONG_RISE = TweenInfo.new(LONG_SECONDS, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+local LONG_FADE = TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.In, 0, false, LONG_SECONDS - 0.4)
 
 local host: BasePart? = nil
 local count = 0
@@ -53,8 +57,9 @@ local function isSeen(camera: Camera, position: Vector3): boolean
 		and WorldConfig.layerOfY(position.Y) == WorldConfig.layerOfY(from.Y)
 end
 
--- Shows `text` at a place. `size` is its height in studs.
-function Popups.show(position: Vector3, text: string, color: Color3, size: number?)
+-- Shows `text` at a place. `size` is its height in studs, and `most` the most of the screen's height it may fill. A
+-- `long` one stays up longer.
+function Popups.show(position: Vector3, text: string, color: Color3, size: number?, most: number?, long: boolean?)
 	local camera = workspace.CurrentCamera
 	if count >= MOST or camera == nil or not isSeen(camera, position) then
 		return
@@ -62,7 +67,7 @@ function Popups.show(position: Vector3, text: string, color: Color3, size: numbe
 	count += 1
 	local away = (position - camera.CFrame.Position).Magnitude
 	local screen = 2 * away * math.tan(math.rad(camera.FieldOfView / 2))
-	local height = math.min(size or 2.2, screen * MOST_OF_SCREEN)
+	local height = math.min(size or 2.2, screen * (most or MOST_OF_SCREEN))
 	local aside = (math.random() - 0.5) * 2 * SCATTER_STUDS
 
 	local attachment = Instance.new("Attachment")
@@ -92,14 +97,15 @@ function Popups.show(position: Vector3, text: string, color: Color3, size: numbe
 	stroke.Parent = label
 
 	attachment.Parent = hostPart()
-	TweenService:Create(label, FADE, { TextTransparency = 1 }):Play()
-	TweenService:Create(stroke, FADE, { Transparency = 1 }):Play()
+	TweenService:Create(label, if long then LONG_FADE else FADE, { TextTransparency = 1 }):Play()
+	TweenService:Create(stroke, if long then LONG_FADE else FADE, { Transparency = 1 }):Play()
 	if not GuiService.ReducedMotionEnabled then
 		label.Size = UDim2.fromScale(0.4, 0.4)
 		TweenService:Create(label, GROW, { Size = UDim2.fromScale(1, 1) }):Play()
-		TweenService:Create(gui, RISE, { StudsOffset = Vector3.new(aside, RISE_STUDS, 0) }):Play()
+		local rise = if long then LONG_RISE else RISE
+		TweenService:Create(gui, rise, { StudsOffset = Vector3.new(aside, RISE_STUDS, 0) }):Play()
 	end
-	task.delay(SECONDS + 0.05, function()
+	task.delay((if long then LONG_SECONDS else SECONDS) + 0.05, function()
 		count -= 1
 		attachment:Destroy()
 	end)

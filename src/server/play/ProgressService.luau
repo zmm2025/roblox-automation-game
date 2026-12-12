@@ -26,7 +26,7 @@ type Event<T...> = {
 }
 
 -- What a player has yet to be told.
-type News = { progress: boolean, unlocks: boolean, claiming: TokenBucket.TokenBucket }
+type News = { progress: boolean, unlocks: boolean, codex: boolean, claiming: TokenBucket.TokenBucket }
 
 local ProgressService = {}
 
@@ -45,6 +45,7 @@ function ProgressService.discover(player: Player, counts: Types.Counts)
 	end
 	for _, entry in Codex.find(data.codex, counts) do
 		pending.unlocks = true
+		pending.codex = true
 		Net.Reward.fire(player, { kind = "Discovery", item = entry.item, variant = entry.variant })
 	end
 end
@@ -115,6 +116,22 @@ local function claim(player: Player, entry: Codex.Entry)
 	local sparks = Codex.claim(data.codex, entry)
 	if sparks then
 		pending.unlocks = true
+		pending.codex = true
+		EconomyService.giveSparks(player, sparks)
+		Net.Reward.fire(player, { kind = "Claimed", sparks = sparks })
+	end
+end
+
+-- Claims every entry found so far, for one token.
+local function claimAll(player: Player)
+	local data, pending = PlayerData.get(player), news[player]
+	if data == nil or pending == nil or not pending.claiming:take(os.clock()) then
+		return
+	end
+	local sparks, claimed = Codex.claimAll(data.codex)
+	if #claimed > 0 then
+		pending.unlocks = true
+		pending.codex = true
 		EconomyService.giveSparks(player, sparks)
 		Net.Reward.fire(player, { kind = "Claimed", sparks = sparks })
 	end
@@ -194,6 +211,7 @@ function ProgressService.refresh(player: Player)
 	if pending then
 		pending.progress = true
 		pending.unlocks = true
+		pending.codex = true
 	end
 end
 
@@ -214,6 +232,10 @@ local function step(dt: number)
 		if data and pending.progress then
 			pending.progress = false
 			tellProgress(player, data)
+		end
+		if data and pending.codex then
+			pending.codex = false
+			Net.Codex.fire(player, { items = Codex.pack(data.codex) })
 		end
 	end
 end
@@ -236,6 +258,7 @@ function ProgressService.init()
 		news[player] = {
 			progress = true,
 			unlocks = true,
+			codex = true,
 			claiming = TokenBucket.new(SyncConfig.CLAIM_LIMIT, os.clock()),
 		}
 	end)
@@ -248,6 +271,7 @@ function ProgressService.start()
 	Net.ClaimReward.on(function(player, message)
 		claim(player, { item = message.item, variant = message.variant })
 	end)
+	Net.ClaimAllRewards.on(claimAll)
 	RunService.Heartbeat:Connect(step)
 end
 

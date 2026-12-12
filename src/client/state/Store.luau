@@ -4,6 +4,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Codex = require(ReplicatedStorage.Shared.rules.Codex)
 local Vide = require(ReplicatedStorage.Packages.Vide)
 
 local source = Vide.source
@@ -120,8 +121,21 @@ export type Cinematic = {
 -- What the Offline Vault holds, and how long it has been filling in seconds. `cap` is the most it can fill for.
 export type Vault = { cash: number, seconds: number, cap: number }
 
--- Coins flying to the cash, from a point on the screen in pixels.
-export type Coins = { from: Vector2, count: number }
+-- Coins flying to the cash, from a point on the screen in pixels. With an icon and an anchor, something else flying
+-- somewhere else, such as Sparks to the Codex's count of them.
+export type Coins = { from: Vector2, count: number, icon: string?, to: string? }
+
+-- A new Codex entry, on a card for a moment. Tapping it opens the Codex there.
+export type Discovery = { id: number, item: string, variant: string, more: number }
+
+-- A rare find, slammed on the screen: its variant, and the item if it's known.
+export type Reveal = { id: number, variant: string, item: string? }
+
+-- A rare find that the camera could go and look at, while it can't go by itself.
+export type Look = { id: number, variant: string }
+
+-- A soft flash over the whole screen.
+export type Flash = { id: number, color: Color3, strength: number }
 
 export type Screen = "shop" | "codex" | "recore" | "settings" | "more" | "recipes" | "build"
 
@@ -183,6 +197,16 @@ local Store = {
 	-- Left rail buttons with something new behind them.
 	dots = source({} :: { [string]: boolean }),
 	codex = source({ found = 0, total = 0 }),
+	-- Which items and variants have been found, and claimed, as the server says.
+	codexBook = source({} :: Codex.State),
+	-- The item to show when the Codex opens.
+	codexFocus = source(nil :: string?),
+	discovery = source(nil :: Discovery?),
+	reveal = source(nil :: Reveal?),
+	look = source(nil :: Look?),
+	flash = source(nil :: Flash?),
+	-- Goes up by one with each Spark that gets to where it was thrown.
+	sparksLanded = source(0),
 
 	event = source(nil :: Event?),
 	vein = source(nil :: Vein?),
@@ -441,6 +465,59 @@ function Store.setCodex(found: number, total: number)
 	Store.codex(table.freeze({ found = found, total = total }))
 end
 
+function Store.setCodexBook(book: Codex.State)
+	Store.codexBook(table.freeze(book))
+end
+
+-- How many Codex entries have been found and not claimed.
+function Store.unclaimed(): number
+	return #Codex.unclaimed(Store.codexBook())
+end
+
+-- Opens the Codex at an item.
+function Store.openCodex(item: string?)
+	Store.codexFocus(item)
+	Store.openScreen("codex")
+end
+
+local lastShown = 0
+
+function Store.setDiscovery(item: string?, variant: string?, more: number?)
+	if item and variant then
+		lastShown += 1
+		Store.discovery(table.freeze({ id = lastShown, item = item, variant = variant, more = more or 0 }))
+	else
+		Store.discovery(nil)
+	end
+end
+
+function Store.setReveal(variant: string?, item: string?)
+	if variant then
+		lastShown += 1
+		Store.reveal(table.freeze({ id = lastShown, variant = variant, item = item }))
+	else
+		Store.reveal(nil)
+	end
+end
+
+function Store.setLook(variant: string?)
+	if variant then
+		lastShown += 1
+		Store.look(table.freeze({ id = lastShown, variant = variant }))
+	else
+		Store.look(nil)
+	end
+end
+
+function Store.flashScreen(color: Color3, strength: number)
+	lastShown += 1
+	Store.flash(table.freeze({ id = lastShown, color = color, strength = strength }))
+end
+
+function Store.landSpark()
+	Store.sparksLanded(Store.sparksLanded() + 1)
+end
+
 function Store.setEvent(event: Event?)
 	Store.event(event)
 end
@@ -485,9 +562,9 @@ function Store.showBanner(title: string, text: string, icon: string, fill: strin
 	end)
 end
 
--- Throws coins from a point on the screen to the cash.
-function Store.throwCoins(from: Vector2, count: number)
-	Store.coins(table.freeze({ from = from, count = count }))
+-- Throws coins from a point on the screen to the cash, or with an icon and an anchor, that icon to that anchor.
+function Store.throwCoins(from: Vector2, count: number, icon: string?, to: string?)
+	Store.coins(table.freeze({ from = from, count = count, icon = icon, to = to }))
 end
 
 function Store.setVault(vault: Vault?)
@@ -521,8 +598,8 @@ function showNextMoment()
 	if moment == nil then
 		return
 	end
-	if Store.screen() ~= nil or Store.cinematic() ~= nil then
-		-- Not over whatever they're looking at.
+	if Store.screen() ~= nil or Store.cinematic() ~= nil or Store.reveal() ~= nil then
+		-- Not over whatever they're looking at, or a rare find's moment.
 		task.delay(MOMENT_GAP_SECONDS, showNextMoment)
 	else
 		Store.moment(moment)

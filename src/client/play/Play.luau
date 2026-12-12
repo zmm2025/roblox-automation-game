@@ -3,12 +3,14 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local CodexState = require("./CodexState")
 local EdgePointer = require("./EdgePointer")
 local EventWatch = require("./EventWatch")
 local Net = require(ReplicatedStorage.Net)
 local Pickaxe = require("./Pickaxe")
 local PlayerState = require("./PlayerState")
 local PowerWatch = require("./PowerWatch")
+local Reveals = require("./Reveals")
 local Sales = require("./Sales")
 local SimDebugClient = require(script.Parent.Parent.sim.SimDebugClient)
 local Store = require("../state/Store")
@@ -52,6 +54,23 @@ local function addDebugCommands()
 	SimDebugClient.add("rebuild", function(floor: number)
 		Net.RebuildFloor.fire({ floor = floor })
 	end)
+	SimDebugClient.add("codex", function()
+		local discovery = Store.discovery()
+		return {
+			book = Store.codexBook(),
+			unclaimed = Store.unclaimed(),
+			discovery = if discovery then table.clone(discovery) else nil,
+			reveal = if Store.reveal() then table.clone(Store.reveal() :: any) else nil,
+			look = if Store.look() then table.clone(Store.look() :: any) else nil,
+			screen = Store.screen(),
+		}
+	end)
+	SimDebugClient.add("openCodex", function(item: string?)
+		Store.openCodex(item)
+	end)
+	SimDebugClient.add("claimAll", function()
+		Net.ClaimAllRewards.fire()
+	end)
 end
 
 function Play.init() end
@@ -61,6 +80,8 @@ function Play.start()
 	Pickaxe.start()
 	Sales.start()
 	PowerWatch.start()
+	CodexState.start()
+	Reveals.start()
 	EventWatch.start()
 	EdgePointer.start()
 	addDebugCommands()
