@@ -105,7 +105,7 @@ Node layouts (2 x 2 each, origin cell listed), arranged so the first node sits a
 | 2 | 4 | Sell 260 `glowglass` | Cash Portal |
 | 2 | 5 | Sell 40 gems (any) | Codex luck bonus, Belt Speed level 2 goes on sale |
 | 2 | 6 | Sell 600 `glowglass` | Geode Cracker Mk 2 |
-| 2 | 7 | Sell 200 gems (any), with the Mk 2 Geode Crackers | **Breakthrough to layer 3** |
+| 2 | 7 | Sell 60 gems (any) with the Mk 2 Geode Crackers, then 500 `glowglass` | **Breakthrough to layer 3** |
 | 3 | 1 | Sell 60 `prism_ore` | Item Lift |
 | 3 | 2 | Sell 140 `prism_lens` | Crafter |
 | 3 | 3 | Sell 40 `sun_prism` | Crafter Mk 2 |

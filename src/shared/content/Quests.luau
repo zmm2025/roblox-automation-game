@@ -77,8 +77,8 @@ local Quests: { { Quest } } = {
 		sell("glowglass", 260, { kind = "building", id = "cash_portal" }),
 		sellTag("gem", 40, { kind = "codexLuck" }, { kind = "track", id = "belt_speed", level = 2 }),
 		sell("glowglass", 600, { kind = "tier", id = "cracker", tier = 2 }),
-		-- A different job to the one before: it puts the Geode Crackers it just raised to Mk 2 to work.
-		sellTag("gem", 200, { kind = "breakthrough", layer = 3 }),
+		-- Starts with a different job to the one before: it puts the Geode Crackers it just raised to Mk 2 to work.
+		chain({ { GEM, 60 }, { "glowglass", 500 } }, { kind = "breakthrough", layer = 3 }),
 	},
 	{
 		sell("prism_ore", 60, { kind = "building", id = "lift" }),
