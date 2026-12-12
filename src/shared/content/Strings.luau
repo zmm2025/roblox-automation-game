@@ -437,7 +437,7 @@ return {
 		cashPerSecond = "+{cash}/s",
 		-- A chip that comes up when a line on the floor in sight has been stuck for a few seconds. Pressing it points at
 		-- where the line breaks.
-		stuckLine = { touch = "A line is stuck: tap to see", other = "A line is stuck: click to see" },
+		stuckLine = { touch = "Line stuck: tap to find", other = "Line stuck: click to find" },
 		buildButton = "Build",
 		shop = "Shop",
 		codex = "Codex",
@@ -646,7 +646,7 @@ return {
 		full = "Max power!",
 		noFuel = "Generators need fuel",
 		-- The same, saying what burns: the fuels from the layers reached.
-		burns = "Generators burn {fuels}",
+		burns = "Generators need {fuels}",
 		fuelOr = "{first} or {second}",
 		-- The meter: what power adds now, against the most it can.
 		meter = "+{percent}% · Max +{cap}%",
@@ -708,7 +708,7 @@ return {
 		rewardClaimed = "Event reward! +{cash}",
 		sparkReward = "Event reward! +{count} Sparks",
 		-- Sparks for helping with the Giant Geode, when it ran out of time before it cracked.
-		geodeEscaped = "The Giant Geode got away! +{count} Sparks for helping",
+		geodeEscaped = "Giant Geode got away. +{count} Sparks for helping",
 		-- While Overdrive powers up.
 		charging = "Charging up...",
 		-- Over a meteor or the Giant Geode: the hits it still needs.
