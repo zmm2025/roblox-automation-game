@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Banner = require("./hud/Banner")
 local BreakthroughView = require("./hud/BreakthroughView")
 local CoinBurst = require("./hud/CoinBurst")
+local DevPanel = require("./dev/DevPanel")
 local DiscoveryCard = require("./hud/DiscoveryCard")
 local FinaleView = require("./hud/FinaleView")
 local GuideView = require("./hud/GuideView")
@@ -66,6 +67,8 @@ function App.start()
 			}),
 		}
 	end, Players.LocalPlayer:WaitForChild("PlayerGui"))
+	-- Only in Studio.
+	DevPanel.start()
 end
 
 return App

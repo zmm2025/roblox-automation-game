@@ -23,6 +23,10 @@
 -- player; "events", for the server's events and what they brought to mine; and "expireRush", to run a player's Rush
 -- Quest out of time. "beacons", a tier and a number of Recores, gives every plot a Star Beacon of that tier and a Core
 -- Drill grown that much, for measuring.
+--
+-- Studio's developer panel (client/ui/dev/DevPanel) has buttons for these. It asks for them through the DevPanel
+-- RemoteFunction in ReplicatedStorage, which only exists in Studio, and only for the commands and arguments that
+-- shared/dev/DevCommands allows.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -39,6 +43,7 @@ local MiningService = require(script.Parent.MiningService)
 local PlayerData = require(script.Parent.PlayerData)
 local PlotService = require(script.Parent.Parent.world.PlotService)
 local DebugLayouts = require(script.Parent.Parent.sim.DebugLayouts)
+local DevCommands = require(ReplicatedStorage.Shared.dev.DevCommands)
 local ProgressService = require(script.Parent.ProgressService)
 local RecoreService = require(script.Parent.RecoreService)
 local RushService = require(script.Parent.RushService)
@@ -186,6 +191,27 @@ local commands: { [string]: (player: Player, ...any) -> any } = {
 local CHAT =
 	{ "cash", "sparks", "quest", "layer", "recore", "rebuild", "away", "factory", "variant", "event", "hyper", "rush" }
 
+-- Answers the developer panel: checks what it asks for, runs that command, and says whether it worked and why not.
+local function startPanelRemote()
+	local context: DevCommands.Context = { factories = SimDebug.layouts() }
+	local remote = Instance.new("RemoteFunction")
+	remote.Name = DevCommands.REMOTE
+	remote:SetAttribute(DevCommands.FACTORIES, table.concat(context.factories, ","))
+	remote.OnServerInvoke = function(player: Player, command: any, args: any): (boolean, string?)
+		local allowed, problem = DevCommands.check(command, args, context)
+		if not allowed then
+			return false, problem
+		end
+		local ran, result = pcall(commands[command], player, table.unpack(args))
+		if not ran then
+			warn(`[PlayDebug] {command} failed: {result}`)
+			return false, tostring(result)
+		end
+		return DevCommands.outcome(command, result)
+	end
+	remote.Parent = ReplicatedStorage
+end
+
 function PlayDebug.init() end
 
 function PlayDebug.start()
@@ -198,6 +224,7 @@ function PlayDebug.start()
 		return (commands[command] :: any)(...)
 	end
 	debugFunction.Parent = ServerStorage
+	startPanelRemote()
 
 	for _, name in CHAT do
 		local chat = Instance.new("TextChatCommand")
