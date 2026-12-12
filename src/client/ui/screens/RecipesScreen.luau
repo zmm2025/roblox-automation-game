@@ -352,10 +352,11 @@ return function(): any
 	end
 
 	-- What goes in the pane below the item's name, made again whenever the item changes.
-	local function details(): { any }
-		local now = page()
+	-- What the page says, drawn again for each item. It reads the page, then builds untracked, as a reactive scope
+	-- can't make new ones.
+	local function drawDetails(now: RecipeBook.Page, isKnown: boolean): { any }
 		local item = now.item
-		if not knows(item) then
+		if not isKnown then
 			return {
 				Label({
 					Name = "Hint",
@@ -475,13 +476,13 @@ return function(): any
 				Position = UDim2.new(0, layout.back * 1.9 + layout.gap, 0.5, 0),
 				Size = UDim2.fromOffset(layout.big, layout.big),
 				New("UIScale")({ Motion.popWhen(selected, 1.12) }),
-				Icon({
-					name = selected,
-					size = layout.big,
-					imageColor = function()
-						return if knows(selected()) then Color3.new(1, 1, 1) else SILHOUETTE
-					end,
-				}),
+				function()
+					local item = selected()
+					local tint = if knows(item) then Color3.new(1, 1, 1) else SILHOUETTE
+					return Vide.untrack(function()
+						return Icon({ name = item, size = layout.big, imageColor = tint })
+					end)
+				end,
 			}),
 			Label({
 				Name = "ItemName",
@@ -510,7 +511,13 @@ return function(): any
 				TextXAlignment = Enum.TextXAlignment.Left,
 			}),
 		}),
-		details,
+		function()
+			local now = page()
+			local isKnown = knows(now.item)
+			return Vide.untrack(function()
+				return drawDetails(now, isKnown)
+			end)
+		end,
 	})
 
 	return New("Frame")({

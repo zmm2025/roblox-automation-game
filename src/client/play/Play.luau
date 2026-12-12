@@ -99,6 +99,7 @@ local function addDebugCommands()
 		Store.openScreen(screen)
 	end)
 	SimDebugClient.add("closeScreen", Store.closeScreen)
+	SimDebugClient.add("dismissMoment", Store.dismissMoment)
 	-- Lays the UI out as if the screen were this size, for captures of both layouts.
 	SimDebugClient.add("pretend", function(width: number?, height: number?)
 		Viewport.pretend(if width and height then Vector2.new(width, height) else nil)

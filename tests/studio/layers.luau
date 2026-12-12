@@ -133,6 +133,20 @@ local function run()
 	local sparks = before.wallet.sparks
 	-- More in the backpack than the Bigger Bag it goes back to holds.
 	playDebug:Invoke("ore", a, "sunstone_ore", shown(a).backpack.capacity + 5)
+	-- The quest cards from rushing through the layers would hold the Recore's card back for a minute or more.
+	local clear = 0
+	waitUntil(60, function()
+		if shown(a).moment == nil then
+			-- The next card comes a moment after the last goes.
+			clear += 1
+			task.wait(1)
+			return clear >= 3
+		end
+		clear = 0
+		client(a, "dismissMoment")
+		task.wait(0.3)
+		return false
+	end)
 	client(a, "recore")
 	check(
 		waitUntil(10, function()
@@ -141,9 +155,9 @@ local function run()
 		"the Recore button did a Recore"
 	)
 	-- Before the finale there is no Star Beacon: the Recore shows the Core growing and its own celebration, and never
-	-- the finale's title or a Beacon.
+	-- the finale's title or a Beacon. Its card waits for the Core's cinematic and any cards before it.
 	local litEarly, celebrated, playedCore = false, false, false
-	waitUntil(8, function()
+	waitUntil(20, function()
 		local seen = shown(a)
 		if seen.finale then
 			playedCore = true
@@ -152,7 +166,7 @@ local function run()
 		if seen.moment and string.find(seen.moment.title, "Recore") then
 			celebrated = true
 		end
-		return false
+		return celebrated and playedCore
 	end)
 	check(not litEarly, "the first Recore never says the Star Core is lit, nor shows a Beacon")
 	check(playedCore, "it shows the Core Drill growing")
