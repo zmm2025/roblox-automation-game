@@ -34,6 +34,8 @@ WorldConfig.SHAFT_APOTHEM = 116
 WorldConfig.LEDGE_APOTHEM = 102
 -- From the shaft's axis to the faces of the pillars at its corners, between the plots.
 WorldConfig.CORNER_APOTHEM = 130
+-- The tag on each layer's public ledge, whose "Layer" attribute says which.
+WorldConfig.LEDGE_TAG = "Ledge"
 
 -- The event stage on the Top Rim, where the Giant Geode stands: on the corner between plots 1 and 2, this far from the
 -- shaft's axis.

@@ -21,6 +21,12 @@ function Sealed.isOff(floor: number, unlocked: number, grounded: boolean): boole
 	return grounded and floor > math.max(unlocked, 1) and floor <= WorldConfig.LAYER_COUNT
 end
 
+-- Whether a layer's public ledge is solid for someone who has opened down to `unlocked`. Their client lets them fall
+-- through deeper ones, so a dive down the shaft can't land them there.
+function Sealed.ledgeOpen(layer: number, unlocked: number): boolean
+	return layer <= math.max(unlocked, 1)
+end
+
 -- Counts the checks in a row that found them off: the new count, and whether to move them now.
 function Sealed.watch(count: number, off: boolean): (number, boolean)
 	if not off then

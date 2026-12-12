@@ -29,6 +29,24 @@ describe("Sealed.isOff", function()
 	end)
 end)
 
+describe("Sealed.ledgeOpen", function()
+	it("keeps the ledges of opened layers solid", function()
+		expect(Sealed.ledgeOpen(1, 1)).toBe(true)
+		expect(Sealed.ledgeOpen(3, 3)).toBe(true)
+		expect(Sealed.ledgeOpen(2, 4)).toBe(true)
+	end)
+
+	it("lets the player through deeper ones", function()
+		expect(Sealed.ledgeOpen(4, 3)).toBe(false)
+		expect(Sealed.ledgeOpen(2, 1)).toBe(false)
+	end)
+
+	it("treats an unknown unlock as the first layer", function()
+		expect(Sealed.ledgeOpen(1, 0)).toBe(true)
+		expect(Sealed.ledgeOpen(2, 0)).toBe(false)
+	end)
+end)
+
 describe("Sealed.watch", function()
 	it("moves them only once they've been found there a few checks in a row", function()
 		local count, move = 0, false
