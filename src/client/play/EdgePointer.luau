@@ -18,6 +18,8 @@ local BADGE = 58
 -- Where on the screen it may go, as shares of it: clear of the buttons, cards and meters in the HUD's corners.
 local SAFE_FROM = Vector2.new(0.16, 0.32)
 local SAFE_TO = Vector2.new(0.84, 0.8)
+-- In build mode the build bar takes more of the bottom.
+local SAFE_TO_BUILDING = Vector2.new(0.84, 0.56)
 -- The chevron, as shares of the badge: its tip, how long each arm is, and how far each turns from pointing straight.
 local CHEVRON_TIP = Vector2.new(0.7, 0.5)
 local CHEVRON_ARM = 0.42
@@ -91,7 +93,7 @@ local function frame()
 		return
 	end
 	-- From the middle of the space it may use towards it; behind the camera, the other way.
-	local from, to = size * SAFE_FROM, size * SAFE_TO
+	local from, to = size * SAFE_FROM, size * (if Store.buildActive() then SAFE_TO_BUILDING else SAFE_TO)
 	local middle = (from + to) / 2
 	local toward = Vector2.new(point.X, point.Y) - middle
 	if point.Z < 0 then

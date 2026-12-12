@@ -35,11 +35,24 @@ export type State = {
 	offer: string?,
 	-- The kind of building, a drill or a forge, that a quest has let go up a Mk and that can for what they have.
 	upgrade: string?,
+	-- A server event is on up on the Top Rim, such as the Giant Geode, so being away from home is fine.
+	rimEvent: boolean?,
+	-- Up on the Top Rim.
+	onRim: boolean?,
 }
 
--- Something in the world to point at: where to mine, the Core, where a drill or a forge goes, where a belt goes, or a
--- building to upgrade.
-export type Target = "ore" | "core" | "drillSpot" | "forgeSpot" | "beltPath" | "upgrade"
+-- Something in the world to point at: where to mine, the Core, where a drill or a forge goes, where a belt goes, a
+-- building to upgrade; or for gems, a Geode rock to mine, one for a Drill, or the Geode Cracker.
+export type Target =
+	"ore"
+	| "core"
+	| "drillSpot"
+	| "forgeSpot"
+	| "beltPath"
+	| "upgrade"
+	| "geode"
+	| "geodeSpot"
+	| "cracker"
 
 export type Step = {
 	-- What to say: an entry in Strings.tutorial.
@@ -96,6 +109,16 @@ function Steps.next(state: State): Step?
 	if state.layer ~= Steps.LAYER then
 		return nil
 	elseif not state.isHome then
+		if state.rimEvent then
+			if state.onRim then
+				-- At the event, which is the right place to be.
+				return nil
+			end
+			-- Off to the event: the event chip has the way there.
+			local made = step("join_event")
+			made.anchor = "eventGo"
+			return made
+		end
 		return step("go_home", "core")
 	elseif state.quest < FIRST_DRILL then
 		-- With nothing left to sell, the next quest is on its way.
@@ -124,6 +147,12 @@ function Steps.next(state: State): Step?
 		end
 	end
 	if state.quest >= FIRST_OFFER and state.offer then
+		if state.isBuilding then
+			-- The Shop's button is hidden while building.
+			local leave = step("shop_from_build")
+			leave.anchor = "done"
+			return leave
+		end
 		local shop = step("open_shop")
 		shop.anchor = if state.screen == "shop" then `buy_{state.offer}` else "menu"
 		return shop

@@ -28,8 +28,8 @@ describe("Wording", function()
 	end)
 
 	it("hints at how to find what isn't found yet", function()
-		expect(Wording.findHint("gem_rare")).toBe("Crack Geodes, or mine the dark rocks, to find this!")
-		expect(Wording.findHint("glowglass")).toBe("Make it in a Forge to find this!")
+		expect(Wording.findHint("gem_rare")).toBe("Crack Geodes to find this!")
+		expect(Wording.findHint("glowglass")).toBe("Make it in a Forge!")
 		for _, item in Content.items do
 			named(Wording.findHint(item.id))
 		end

@@ -1,7 +1,9 @@
 --!strict
--- Brings the machines near the player to life: their moving parts, their lights, the marker over one that is stuck, and
--- the pulsing fuel icon over a Generator that has run out.
+-- Brings the machines near the player to life: their moving parts, their lights, the badge over one that has stopped
+-- (saying why), the arrow out of its front, the marker where its line stops, and the pulsing fuel icon over a Generator
+-- that has run out.
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local BuildingModel = require(script.Parent.BuildingModel)
@@ -13,8 +15,18 @@ local Motion = require(script.Parent.Motion)
 local Pieces = require(script.Parent.Pieces)
 local PlotView = require(script.Parent.PlotView)
 local Pops = require(script.Parent.Pops)
+local Content = require(ReplicatedStorage.Shared.content.Content)
+local Kinds = require(script.Parent.Kinds)
+local Preview = require(script.Parent.Parent.build.Preview)
 local Sim = require(ReplicatedStorage.Shared.sim.Sim)
+local Stall = require(script.Parent.Stall)
+local Store = require("../state/Store")
+local Strings = require(ReplicatedStorage.Shared.content.Strings)
+local Text = require(ReplicatedStorage.Shared.util.Text)
+local Theme = require("../ui/Theme")
+local Trace = require(script.Parent.Parent.guide.Trace)
 local Visuals = require(ReplicatedStorage.Shared.content.Visuals)
+local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
 
 type Building = PlotView.Building
 
@@ -35,10 +47,22 @@ type Machine = {
 	-- Brightens for a moment, from 0 to 1.
 	flash: number,
 	slammed: boolean,
-	marker: BasePart?,
+	badge: BillboardGui?,
+	arrow: { BasePart }?,
 	fuel: BillboardGui?,
 	-- How many ticks it has been looked at, so that nothing is shown before its status is known.
 	ticked: number,
+	-- The ticks it last made something and last passed on something it can't use, and how many it has passed on.
+	craftTick: number,
+	passTick: number,
+	passed: number,
+	-- Why it has stopped, if it has, and what it needs, if that's known.
+	reason: Stall.Reason?,
+	needs: string?,
+	-- On the player's own plot: whether anything takes what it puts out, and where its line stops, as of `tracedTick`.
+	taken: boolean?,
+	broken: Trace.Break?,
+	tracedTick: number,
 }
 
 local Machines = {}
@@ -66,24 +90,167 @@ local BOOST_SPARK_SECONDS = 0.7
 local BOOST_SPARK = Color3.fromHex("#9ffcff")
 
 local HIDDEN = CFrame.new(0, 10_000, 0)
-local MARKER_SIZE = Vector3.new(1.4, 1.4, 1.4)
+-- How often a stopped machine's line is followed again, in ticks.
+local TRACE_TICKS = 10
+-- The badge over a stopped machine, in studs.
+local BADGE_STUDS = Vector2.new(9.5, 2)
+-- The arrow out of the front.
+local ARROW_SIZE = Vector3.new(0.45, 0.3, 1.7)
+local ARROW_COLOR = Color3.fromHex("#f4ff3b")
+-- The ring where a line stops.
+local BREAK_STUDS = 3.6
+local MOST_BREAKS = 4
 -- A Generator with nothing to burn says so.
 local FUEL_ART = Visuals.needsFuel
 local EMPTY = { IdleNoInput = true, WrongItem = true }
 
 local near: { Building } = {}
 local folder: Instance? = nil
-local spareMarkers: { BasePart } = {}
+local spareBadges: { BillboardGui } = {}
+local spareArrows: { { BasePart } } = {}
 local spareFuel: { BillboardGui } = {}
+type BreakMark = { ring: BasePart, gui: BillboardGui }
+local breakMarks: { BreakMark } = {}
+-- The models that SeeThrough has faded, which show the arrow out of their front.
+local faded: { [Instance]: boolean } = {}
 local parts: { BasePart } = {}
 local frames: { CFrame } = {}
 local moved = 0
 
-local function newMarker(): BasePart
-	local part = Pieces.block(MARKER_SIZE, Colors.of(Visuals.blocked), Enum.Material.Neon)
-	part.Name = "Blocked"
-	part.Parent = folder
-	return part
+local function round(parent: Instance, radius: UDim)
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = radius
+	corner.Parent = parent
+end
+
+local function label(name: string, parent: Instance): TextLabel
+	local words = Instance.new("TextLabel")
+	words.Name = name
+	words.BackgroundTransparency = 1
+	words.FontFace = Theme.fonts.display
+	words.TextColor3 = Color3.new(1, 1, 1)
+	words.TextScaled = true
+	words.Parent = parent
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = Color3.fromHex("#1a0d2b")
+	stroke.Thickness = 2
+	stroke.Parent = words
+	return words
+end
+
+-- A pill with an icon on the left and a few words, over a machine that has stopped.
+local function newBadge(): BillboardGui
+	local anchor = Instance.new("Attachment")
+	anchor.Name = "Stalled"
+	anchor.Parent = workspace.Terrain
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "Stalled"
+	gui.LightInfluence = 0
+	gui.MaxDistance = REACH_STUDS
+	gui.ResetOnSpawn = false
+	gui.Adornee = anchor
+	gui.Size = UDim2.fromScale(BADGE_STUDS.X, BADGE_STUDS.Y)
+	local pill = Instance.new("Frame")
+	pill.Name = "Pill"
+	pill.AnchorPoint = Vector2.new(0.5, 0.5)
+	pill.Position = UDim2.fromScale(0.5, 0.5)
+	pill.Size = UDim2.fromScale(1, 1)
+	pill.BackgroundColor3 = Color3.fromHex("#2a1440")
+	pill.BackgroundTransparency = 0.1
+	round(pill, UDim.new(1, 0))
+	local stroke = Instance.new("UIStroke")
+	stroke.Name = "Ring"
+	stroke.Thickness = 3
+	stroke.Parent = pill
+	pill.Parent = gui
+	-- The icon: a picture, two bars for a jam, or a mark.
+	local spot = Instance.new("Frame")
+	spot.Name = "Spot"
+	spot.BackgroundTransparency = 0
+	spot.Position = UDim2.fromScale(0.02, 0.06)
+	spot.Size = UDim2.fromScale(0.2, 0.88)
+	round(spot, UDim.new(1, 0))
+	spot.Parent = pill
+	local aspect = Instance.new("UIAspectRatioConstraint")
+	aspect.AspectRatio = 1
+	aspect.Parent = spot
+	local art = Instance.new("ImageLabel")
+	art.Name = "Art"
+	art.BackgroundTransparency = 1
+	art.AnchorPoint = Vector2.new(0.5, 0.5)
+	art.Position = UDim2.fromScale(0.5, 0.5)
+	art.Size = UDim2.fromScale(0.9, 0.9)
+	art.ScaleType = Enum.ScaleType.Fit
+	art.Parent = spot
+	for i = 1, 2 do
+		local bar = Instance.new("Frame")
+		bar.Name = "Bar" .. i
+		bar.AnchorPoint = Vector2.new(0.5, 0.5)
+		bar.Position = UDim2.fromScale(if i == 1 then 0.36 else 0.64, 0.5)
+		bar.Size = UDim2.fromScale(0.16, 0.5)
+		bar.BackgroundColor3 = Color3.fromHex("#2a1440")
+		bar.Parent = spot
+	end
+	local mark = label("Mark", spot)
+	mark.Size = UDim2.fromScale(1, 1)
+	mark.TextColor3 = Color3.fromHex("#2a1440")
+	local words = label("Words", pill)
+	words.Position = UDim2.fromScale(0.25, 0.12)
+	words.Size = UDim2.fromScale(0.72, 0.76)
+	words.TextXAlignment = Enum.TextXAlignment.Left
+	gui.Parent = folder
+	return gui
+end
+
+local function newArrow(): { BasePart }
+	local arrow: { BasePart } = {}
+	for i = 1, 2 do
+		local part = Pieces.block(ARROW_SIZE, ARROW_COLOR, Enum.Material.Neon)
+		part.Name = "OutputArrow"
+		part.Transparency = 0.1
+		part.CFrame = HIDDEN
+		part.Parent = folder
+		arrow[i] = part
+	end
+	return arrow
+end
+
+-- A ring on the floor and a few words over it, pulsing, where a line stops.
+local function newBreak(): BreakMark
+	local ring = Instance.new("Part")
+	ring.Name = "LineBreak"
+	ring.Shape = Enum.PartType.Cylinder
+	ring.Anchored = true
+	ring.CanCollide = false
+	ring.CanQuery = false
+	ring.CanTouch = false
+	ring.CastShadow = false
+	ring.Material = Enum.Material.Neon
+	ring.Color = Colors.of(Visuals.lineBreak)
+	ring.Size = Vector3.new(0.2, BREAK_STUDS, BREAK_STUDS)
+	ring.CFrame = HIDDEN
+	ring.Parent = folder
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "LineBreak"
+	gui.LightInfluence = 0
+	gui.MaxDistance = REACH_STUDS
+	gui.ResetOnSpawn = false
+	gui.AlwaysOnTop = true
+	gui.Adornee = ring
+	gui.Size = UDim2.fromScale(9, 1.7)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, 3.2, 0)
+	gui.Enabled = false
+	local back = Instance.new("Frame")
+	back.Name = "Back"
+	back.Size = UDim2.fromScale(1, 1)
+	back.BackgroundColor3 = Colors.of(Visuals.lineBreak)
+	round(back, UDim.new(1, 0))
+	back.Parent = gui
+	local words = label("Words", back)
+	words.Position = UDim2.fromScale(0.05, 0.1)
+	words.Size = UDim2.fromScale(0.9, 0.8)
+	gui.Parent = folder
+	return { ring = ring, gui = gui }
 end
 
 local function newFuel(): BillboardGui
@@ -154,12 +321,23 @@ local function showFuel(building: Building, machine: Machine, now: number)
 	ring.BackgroundTransparency = 0.35 - 0.25 * beat
 end
 
-local function hideMarker(machine: Machine)
-	local marker = machine.marker
-	if marker then
-		machine.marker = nil
-		marker.CFrame = HIDDEN
-		table.insert(spareMarkers, marker)
+local function hideBadge(machine: Machine)
+	local badge = machine.badge
+	if badge then
+		machine.badge = nil
+		badge.Enabled = false
+		table.insert(spareBadges, badge)
+	end
+end
+
+local function hideArrow(machine: Machine)
+	local arrow = machine.arrow
+	if arrow then
+		machine.arrow = nil
+		for _, part in arrow do
+			part.CFrame = HIDDEN
+		end
+		table.insert(spareArrows, arrow)
 	end
 end
 
@@ -179,9 +357,18 @@ local function machineOf(building: Building, plotIndex: number): Machine
 			glow = 1,
 			flash = 0,
 			slammed = true,
-			marker = nil,
+			badge = nil,
+			arrow = nil,
 			fuel = nil,
 			ticked = 0,
+			craftTick = 0,
+			passTick = -Stall.PASSING_TICKS,
+			passed = 0,
+			reason = nil,
+			needs = nil,
+			taken = nil,
+			broken = nil,
+			tracedTick = -TRACE_TICKS,
 		}
 		building.machine = machine
 	end
@@ -211,9 +398,19 @@ function Machines.refresh(views: { [number]: PlotView.PlotView })
 	end
 	for _, building in before do
 		if building.machine and not chosen[building.machine] then
-			hideMarker(building.machine)
+			hideBadge(building.machine)
+			hideArrow(building.machine)
 			hideFuel(building.machine)
 		end
+	end
+end
+
+-- Marks a building's model as faded out of the camera's way, or not any more.
+function Machines.setFaded(model: Instance, isFaded: boolean)
+	if isFaded then
+		faded[model] = true
+	else
+		faded[model] = nil
 	end
 end
 
@@ -223,8 +420,39 @@ function Machines.near(): { Building }
 	return near
 end
 
+-- The one item a machine takes, when every recipe it has takes the same one. A Geode Cracker takes Geodes.
+local onlyInput: { [string]: string } = {}
+local checked: { [string]: boolean } = {}
+local function needsOf(typeId: string): string?
+	if not checked[typeId] then
+		checked[typeId] = true
+		local found: string? = nil
+		local mixed = false
+		for _, recipe in Content.recipes do
+			if recipe.machine == typeId then
+				local item = if #recipe.inputs == 1 then recipe.inputs[1].item else nil
+				if item == nil or (found ~= nil and found ~= item) then
+					mixed = true
+					break
+				end
+				found = item
+			end
+		end
+		if found and not mixed then
+			onlyInput[typeId] = found
+		end
+	end
+	return onlyInput[typeId]
+end
+
+local function isOwnPlot(plotIndex: number): boolean
+	local player = Players.LocalPlayer
+	return player ~= nil and player:GetAttribute("PlotIndex") == plotIndex
+end
+
 -- Looks at what the machines of one plot are doing, once a tick.
 function Machines.tick(world: Sim.World, plotIndex: number)
+	local preview: Preview.Preview? = nil
 	for _, building in near do
 		local machine: Machine = building.machine
 		if machine.plotIndex == plotIndex and building.kind ~= "seller" then
@@ -243,6 +471,44 @@ function Machines.tick(world: Sim.World, plotIndex: number)
 			else
 				machine.nextStatus = status
 				machine.nextTicks = 1
+			end
+			if status == "Working" then
+				machine.craftTick = machine.ticked
+			end
+			local passed = world:passedCount(plotIndex, building.id)
+			if passed ~= machine.passed then
+				machine.passed = passed
+				machine.passTick = machine.ticked
+			end
+
+			-- Only the player's own lines are followed: that's where they can fix them.
+			local stopped = machine.status == "BlockedOutput"
+			if stopped and isOwnPlot(plotIndex) then
+				if machine.ticked - machine.tracedTick >= TRACE_TICKS then
+					machine.tracedTick = machine.ticked
+					preview = preview or Preview.new(world, plotIndex)
+					local here = (preview :: Preview.Preview):building(building.id)
+					local line = here and Trace.follow(preview :: Preview.Preview, here)
+					machine.taken = if line then line.taken else nil
+					machine.broken = if line then line.broken else nil
+				end
+			elseif not stopped then
+				machine.taken = nil
+				machine.broken = nil
+				machine.tracedTick = -TRACE_TICKS
+			end
+			machine.reason = if machine.ticked > STATUS_TICKS
+				then Stall.reason({
+					kind = building.kind,
+					status = machine.status,
+					taken = machine.taken,
+					sinceCraft = machine.ticked - machine.craftTick,
+					sincePass = machine.ticked - machine.passTick,
+				})
+				else nil
+			machine.needs = if machine.reason == "needsItem" then needsOf(building.typeId) else nil
+			if machine.reason == "needsItem" and machine.needs == nil then
+				machine.reason = "noInput"
 			end
 		end
 	end
@@ -318,21 +584,115 @@ local function swing(building: Building, machine: Machine, alpha: number)
 	end
 end
 
-local function showMarker(building: Building, machine: Machine, now: number)
-	local marker = machine.marker
-	if marker == nil then
-		marker = table.remove(spareMarkers) or newMarker()
-		machine.marker = marker
+local function wordsFor(machine: Machine): string
+	local reason: string = machine.reason or ""
+	if reason == "needsItem" then
+		local item = machine.needs :: string
+		local own = (Strings.status.needs :: any)[item]
+		return own or Text.fill(Strings.status.needsItem, { item = (Strings.items :: any)[item].name })
 	end
+	return (Strings.status :: any)[reason]
+end
+
+local function showBadge(building: Building, machine: Machine, now: number)
+	local badge = machine.badge
+	if badge == nil then
+		badge = table.remove(spareBadges) or newBadge()
+		machine.badge = badge
+	end
+	local gui = badge :: BillboardGui
+	local pill = gui:FindFirstChild("Pill") :: Frame
+	local spot = pill:FindFirstChild("Spot") :: Frame
+	local reason: string = machine.reason or ""
+	local color = if reason == "needsItem"
+		then Colors.of(Visuals.items[machine.needs :: string].color)
+		else Colors.of((Visuals.stalls :: any)[reason])
+	if gui:GetAttribute("Reason") ~= reason .. (machine.needs or "") then
+		gui:SetAttribute("Reason", reason .. (machine.needs or ""))
+		local art = spot:FindFirstChild("Art") :: ImageLabel
+		local picture = if reason == "notConnected" then "belt" elseif reason == "needsItem" then machine.needs else nil
+		art.Visible = picture ~= nil
+		if picture then
+			local icon = Icons.get(picture)
+			art.Image = icon.Image
+			art.ImageRectOffset = icon.ImageRectOffset
+			art.ImageRectSize = icon.ImageRectSize
+		end
+		local jammed = reason == "outputBlocked"
+		(spot:FindFirstChild("Bar1") :: Frame).Visible = jammed;
+		(spot:FindFirstChild("Bar2") :: Frame).Visible = jammed
+		local mark = spot:FindFirstChild("Mark") :: TextLabel
+		mark.Text = if reason == "noInput" then "?" elseif reason == "wrongItem" then "!" else ""
+		spot.BackgroundColor3 = if picture then Color3.fromHex("#fff6e0") else color;
+		(pill:FindFirstChild("Ring") :: UIStroke).Color = color;
+		(pill:FindFirstChild("Words") :: TextLabel).Text = wordsFor(machine)
+	end
+	gui.Enabled = true
 	local drawn = building.drawn
-	local reach = building.kind == "drill" and 2.6 or 3
-	local bob = math.sin(now * 4 + building.key) * 0.3
-	local at = drawn.origin
-		* BuildingModel.turn(building.rot)
-		* CFrame.new(0, drawn.height + 1.6 + bob, -reach)
-		* CFrame.Angles(0, now * 2, 0)
-		* CFrame.Angles(math.rad(45), 0, math.rad(35.26))
-	move(marker :: BasePart, at)
+	local bob = math.sin(now * 3 + building.key) * 0.15
+	local anchor = gui.Adornee :: Attachment
+	anchor.WorldPosition = (drawn.origin * CFrame.new(0, drawn.height + 1.6 + bob, 0)).Position
+	local beat = 0.5 + 0.5 * math.sin(now * 5 + building.key);
+	(pill:FindFirstChild("Ring") :: UIStroke).Thickness = 2 + 2 * beat
+end
+
+-- Two bars that make a chevron, just past the front of a drill or machine, sliding outwards.
+local function showArrow(building: Building, machine: Machine, now: number, stalled: boolean)
+	local arrow = machine.arrow
+	if arrow == nil then
+		arrow = table.remove(spareArrows) or newArrow()
+		machine.arrow = arrow
+	end
+	local _, depth = Kinds.size(building.typeId, 0)
+	local slide = (now * 1.6 + building.key * 0.1) % 1
+	local reach = depth * WorldConfig.CELL / 2 + 0.6 + slide * 1.2
+	local at = building.drawn.origin * BuildingModel.turn(building.rot) * CFrame.new(0, 1.2, -reach)
+	local color = if stalled then Colors.of(Visuals.stalls.outputBlocked) else ARROW_COLOR
+	local bars = arrow :: { BasePart }
+	for _, part in bars do
+		if part.Color ~= color then
+			part.Color = color
+		end
+		part.Transparency = 0.1 + 0.6 * slide
+	end
+	move(bars[1], at * CFrame.new(-0.5, 0, 0) * CFrame.Angles(0, -math.pi / 4, 0))
+	move(bars[2], at * CFrame.new(0.5, 0, 0) * CFrame.Angles(0, math.pi / 4, 0))
+end
+
+-- The rings where the lines of the stopped machines in sight stop, one to a cell.
+local function showBreaks(now: number)
+	local shown = 0
+	local seen: { [number]: boolean } = {}
+	for _, building in near do
+		local machine: Machine = building.machine
+		local broken = machine.broken
+		local stopped = machine.reason == "notConnected" or machine.reason == "outputBlocked"
+		if broken and stopped and broken.floor == Eye.floor and shown < MOST_BREAKS then
+			local key = (broken.floor * 1000 + broken.x) * 1000 + broken.z
+			if not seen[key] then
+				seen[key] = true
+				shown += 1
+				local mark = breakMarks[shown] or newBreak()
+				breakMarks[shown] = mark
+				local beat = 0.5 + 0.5 * math.sin(now * 6)
+				local at = WorldConfig.cellToWorld(machine.plotIndex, broken.floor, broken.x, broken.z)
+				local studs = BREAK_STUDS * (0.85 + 0.3 * beat)
+				mark.ring.Size = Vector3.new(0.2, studs, studs)
+				mark.ring.Transparency = 0.15 + 0.45 * beat
+				move(mark.ring, at * CFrame.new(0, 0.35, 0) * CFrame.Angles(0, 0, math.pi / 2))
+				local words = (mark.gui:FindFirstChild("Back") :: Frame):FindFirstChild("Words") :: TextLabel
+				words.Text = (Strings.status.breaks :: any)[broken.kind]
+				mark.gui.Enabled = true
+			end
+		end
+	end
+	for i = shown + 1, #breakMarks do
+		local mark = breakMarks[i]
+		if mark.gui.Enabled then
+			mark.gui.Enabled = false
+			move(mark.ring, HIDDEN)
+		end
+	end
 end
 
 function Machines.frame(now: number, dt: number, alphaOf: (plotIndex: number) -> number)
@@ -386,10 +746,18 @@ function Machines.frame(now: number, dt: number, alphaOf: (plotIndex: number) ->
 			end
 			setGlow(building, machine, level)
 
-			if blocked and building.floor == Eye.floor then
-				showMarker(building, machine, now)
+			local onFloor = building.floor == Eye.floor
+			if machine.reason and onFloor then
+				showBadge(building, machine, now)
 			else
-				hideMarker(machine)
+				hideBadge(machine)
+			end
+			local makes = building.kind == "drill" or building.kind == "machine"
+			local stalled = machine.reason == "notConnected" or machine.reason == "outputBlocked"
+			if makes and onFloor and (stalled or faded[drawn.model] or Store.buildActive()) then
+				showArrow(building, machine, now, stalled)
+			else
+				hideArrow(machine)
 			end
 			local empty = building.kind == "generator" and EMPTY[machine.status] and machine.ticked > STATUS_TICKS
 			if empty and building.floor == Eye.floor then
@@ -399,6 +767,7 @@ function Machines.frame(now: number, dt: number, alphaOf: (plotIndex: number) ->
 			end
 		end
 	end
+	showBreaks(now)
 	for i = moved + 1, last do
 		parts[i] = nil :: any
 		frames[i] = nil :: any
@@ -415,8 +784,10 @@ end
 function Machines.stop()
 	table.clear(near)
 	table.clear(boosts)
-	table.clear(spareMarkers)
+	table.clear(spareBadges)
+	table.clear(spareArrows)
 	table.clear(spareFuel)
+	table.clear(breakMarks)
 	table.clear(parts)
 	table.clear(frames)
 	moved = 0

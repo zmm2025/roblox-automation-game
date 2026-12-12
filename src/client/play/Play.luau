@@ -20,6 +20,7 @@ local SimDebugClient = require(script.Parent.Parent.sim.SimDebugClient)
 local StarBeacons = require(script.Parent.Parent.world.StarBeacons)
 local CoreTier = require(script.Parent.Parent.world.CoreTier)
 local Store = require("../state/Store")
+local Travel = require("./Travel")
 local Vide = require(ReplicatedStorage.Packages.Vide)
 local Viewport = require("../ui/Viewport")
 
@@ -62,6 +63,27 @@ local function addDebugCommands()
 	-- What the Top Rim shows: each plot's Star Beacon and Core Drill, and how many Sorter tags are up.
 	SimDebugClient.add("rim", function()
 		return { beacons = StarBeacons.state(), cores = CoreTier.state(), sorterTags = SorterTags.count() }
+	end)
+	-- What the guide says and points at, and how to stage what it reacts to.
+	SimDebugClient.add("guide", function()
+		local guide = Store.guide()
+		return { guide = if guide then table.clone(guide :: any) else nil, anchor = Store.guideAnchor() }
+	end)
+	SimDebugClient.add("travel", function(floor: number, toStage: boolean?)
+		Travel.go(floor, toStage)
+	end)
+	SimDebugClient.add("screen", function(screen: any)
+		if screen then
+			Store.openScreen(screen)
+		else
+			Store.closeScreen()
+		end
+	end)
+	SimDebugClient.add("build", function(active: boolean)
+		Store.setBuildActive(active)
+	end)
+	SimDebugClient.add("toast", function(text: string)
+		Store.toast(text, "rare", "sparkle")
 	end)
 	SimDebugClient.add("skipFinale", Store.skipFinale)
 	-- A debug command's answer.

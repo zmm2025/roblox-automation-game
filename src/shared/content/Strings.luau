@@ -386,6 +386,43 @@ return {
 		go_home = {
 			prompt = "Head back to your mine",
 		},
+		-- The Shop's button is hidden while building.
+		shop_from_build = {
+			prompt = "Close Build, then open the Shop",
+			keyboard = "Press {key}, then open the Shop",
+			touch = "Tap Done, then open the Shop",
+			gamepad = "Press {key}, then open the Shop",
+		},
+		-- During the Giant Geode, instead of sending the player home.
+		join_event = {
+			prompt = "Giant Geode on the Top Rim! Tap Go",
+		},
+		-- A quest for gems: Geode rocks crack into gems by hand, or through a Geode Cracker.
+		mine_geode = {
+			prompt = "Mine a Geode for Gems!",
+		},
+		leave_build_geode = {
+			prompt = "Close Build to mine a Geode",
+			keyboard = "Press {key} to mine a Geode",
+			touch = "Tap Done to mine a Geode",
+			gamepad = "Press {key} to mine a Geode",
+		},
+		geode_line = {
+			prompt = "Put a Drill on a Geode and belt it to the Cracker",
+		},
+		find_geodes = {
+			prompt = "Geodes are on Layer {layer}. Tap {layer} on the right",
+		},
+		sell_gems = {
+			prompt = "Walk to the Core to sell your Gems",
+		},
+		gems_coming = {
+			prompt = "Your Cracker is making Gems!",
+		},
+		-- A press on the quest card, for a line that stops somewhere.
+		track_broken = {
+			prompt = "This line stops here. Fix it to sell more!",
+		},
 		first_shiny = {
 			prompt = "A Shiny! Rare drops pay 10x Cash!",
 		},
@@ -408,6 +445,8 @@ return {
 			label = "Layer {layer}",
 			short = "L{layer}",
 			charge = "Core Charge",
+			-- Shown once beside the bar.
+			chargeHint = "Sell to charge the Core. Full = break through!",
 		},
 		orderCard = {
 			progress = "{count}/{target}",
@@ -419,6 +458,8 @@ return {
 
 	build = {
 		hotbarHint = "Pick a part to build",
+		-- When a line first gets a drill's items to the Core.
+		connected = "Connected!",
 		place = "Place",
 		rotate = "Rotate",
 		cancel = "Cancel",
@@ -492,6 +533,18 @@ return {
 		wrongItem = "Wrong item",
 		working = "Running",
 		boosted = "Overcharged!",
+		notConnected = "Not connected",
+		needsItem = "Needs {item}",
+		-- What a machine that only passes other things through needs, where the plain one reads badly.
+		needs = {
+			geode = "Needs Geodes",
+		},
+		-- On the first cell where a line stops.
+		breaks = {
+			needsBelt = "Needs a belt",
+			beltEnds = "Belt ends here",
+			wrongWay = "Wrong way",
+		},
 	},
 
 	selection = {
@@ -593,6 +646,18 @@ return {
 		goDown = "Go Down",
 		toRim = "Top Rim",
 		lockedFloor = "Locked",
+		-- On the rail: what tapping a layer or the Rim does, and what it says when it does it.
+		goTo = "{name}: tap to go",
+		here = "{name}: you are here",
+		rimShort = "Rim",
+		rimTip = "Top Rim: tap to go up",
+		going = "Off to {name}!",
+		goingRim = "Up to the Top Rim!",
+		-- Over a lift pad, and over an Item Lift: where it goes.
+		downTo = "Down to Layer {layer}",
+		upTo = "Up to Layer {layer}",
+		-- Over an Item Lift whose far end can't take anything.
+		blocked = "Exit blocked",
 	},
 
 	pickaxe = {
@@ -632,6 +697,8 @@ return {
 		-- Over a meteor or the Giant Geode: the hits it still needs.
 		hitsLeft = "{count} hits",
 		geodeStage = "GIANT GEODE",
+		-- On the event chip, while the event is on the Top Rim and the player isn't.
+		go = "Go",
 		geodeCracked = "Giant Geode cracked!",
 		geodePrize = "+{cash} from {count} gems, +{sparks} Sparks",
 		-- A new player's own meteor.
@@ -714,13 +781,13 @@ return {
 		byHand = "Pickaxe",
 		multiplier = "{count}x",
 		hidden = "Keep digging to find this!",
-		-- How to find something not found yet, by FindHint's key. {machine} is the machine that makes it.
+		-- Where something not found yet comes from, when the game knows. See rules/CodexHints.
 		hints = {
-			ore = "Mine its rocks to find this!",
-			geode = "Put a Drill on the dark Geode rocks to find this!",
-			gem = "Crack Geodes, or mine the dark rocks, to find this!",
-			made = "Make it in a {machine} to find this!",
-			event = "Join server events to find this!",
+			crackGeodes = "Crack Geodes to find this!",
+			drillGeode = "Put a Drill on a Geode rock on Layer {layer}!",
+			mineOre = "Mine it on Layer {layer}!",
+			makeIn = "Make it in a {machine}!",
+			unknown = "Keep digging to find this!",
 		},
 		nothingToClaim = "Find new things to earn Sparks",
 	},

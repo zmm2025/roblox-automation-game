@@ -25,8 +25,8 @@ local SLACK = 0.05
 
 local world = (workspace :: any).World :: Instance
 -- What the client draws in the world besides the caves' props: the Beacons, the event stage, the events' rocks, the
--- marks over Hyper Veins, and the tags over Sorters.
-local EXTRAS = { "StarBeacons", "EventStage", "EventRocks", "Marks", "SorterTags" }
+-- marks over Hyper Veins, the tags over Sorters, and the signs over lift pads and Item Lifts.
+local EXTRAS = { "StarBeacons", "EventStage", "EventRocks", "Marks", "SorterTags", "Signs" }
 local failures: { string } = {}
 local camera = workspace.CurrentCamera :: Camera
 

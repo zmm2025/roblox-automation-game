@@ -3,8 +3,8 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local CodexHints = require(ReplicatedStorage.Shared.rules.CodexHints)
 local Content = require(ReplicatedStorage.Shared.content.Content)
-local FindHint = require(ReplicatedStorage.Shared.rules.FindHint)
 local Quests = require(ReplicatedStorage.Shared.content.Quests)
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Text = require(ReplicatedStorage.Shared.util.Text)
@@ -60,9 +60,7 @@ end
 
 -- How to find an item not found yet: "Crack Geodes to find this!"
 function Wording.findHint(id: string): string
-	local key, machine = FindHint.of(id)
-	local template = lookUp(Strings.codex.hints, key)
-	return Text.fill(template, { machine = if machine then Wording.building(machine) else "" })
+	return CodexHints.text(id)
 end
 
 -- What an upgrade is called, and its icon.

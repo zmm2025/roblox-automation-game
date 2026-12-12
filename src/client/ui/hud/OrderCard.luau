@@ -60,6 +60,7 @@ return function(props: Props): any
 	local titleTop = pad + (if layout.heading > 0 then layout.heading + 2 else 0)
 	local barTop = titleTop + layout.title + 6
 	local rewardTop = if props.compact then barTop + layout.bar + 5 else pad + tile + 6
+	local rewardLeft = if props.compact then right else pad + 4
 
 	-- True for a moment after each order, so there's time to see it finish.
 	local celebrating = Vide.source(false)
@@ -216,10 +217,9 @@ return function(props: Props): any
 		New("Frame")({
 			Name = "Reward",
 			BackgroundTransparency = 1,
-			Position = if props.compact
-				then UDim2.fromOffset(right, rewardTop)
-				else UDim2.fromOffset(pad + 4, rewardTop),
-			Size = UDim2.new(1, -pad * 2, 0, layout.reward + 4),
+			Position = UDim2.fromOffset(rewardLeft, rewardTop),
+			-- Kept inside the card, so it never runs into whatever is beside it.
+			Size = UDim2.new(1, -rewardLeft - pad, 0, layout.reward + 4),
 			New("UIListLayout")({
 				FillDirection = Enum.FillDirection.Horizontal,
 				VerticalAlignment = Enum.VerticalAlignment.Center,
@@ -248,9 +248,12 @@ return function(props: Props): any
 				end),
 				size = layout.reward,
 				color = Theme.colors.mint,
-				AutomaticSize = Enum.AutomaticSize.X,
-				Size = UDim2.fromScale(0, 1),
+				-- Smaller, rather than longer than the card.
+				fit = true,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				Size = UDim2.new(1, -(layout.reward + 4) - 5, 1, 0),
 				LayoutOrder = 2,
+				New("UITextSizeConstraint")({ MaxTextSize = layout.reward }),
 			}),
 		}),
 		flash,

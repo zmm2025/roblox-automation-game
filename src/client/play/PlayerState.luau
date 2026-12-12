@@ -284,7 +284,12 @@ function PlayerState.start()
 		Store.setCurrencies(message.sparks, message.shards, message.lifetime)
 	end)
 	Net.Backpack.on(function(message)
+		local before = Store.backpack().count
 		Store.setBackpack(message.count, message.capacity)
+		if message.count < before then
+			-- Sold: a "Bag full" that is still up isn't true any more.
+			Store.dismissToastText(Strings.pickaxe.backpackFull)
+		end
 	end)
 	Net.Progress.on(hearProgress)
 	Net.Unlocks.on(hearUnlocks)

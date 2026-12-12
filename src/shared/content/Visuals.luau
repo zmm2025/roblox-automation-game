@@ -269,6 +269,15 @@ local Visuals = {
 	beltDeck = "#3a3358",
 	-- What floats over a machine that can't put down what it made.
 	blocked = "#ffb020",
+	-- The ring round the badge over a stopped drill or machine, by why it stopped. Needing an item uses the item's colour.
+	stalls = {
+		notConnected = "#ff4d5e",
+		outputBlocked = "#ffb020",
+		noInput = "#c3cedc",
+		wrongItem = "#ff4d5e",
+	},
+	-- The pulsing ring on the first cell where a line stops.
+	lineBreak = "#ff4d5e",
 
 	-- From the lowest to the highest.
 	quality = {

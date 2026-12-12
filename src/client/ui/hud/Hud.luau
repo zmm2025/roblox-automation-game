@@ -16,6 +16,7 @@ local CashDisplay = require("./CashDisplay")
 local DepthGauge = require("./DepthGauge")
 local EventChip = require("./EventChip")
 local FuelHint = require("./FuelHint")
+local Guide = require("../../guide/Guide")
 local IconButton = require("../components/IconButton")
 local Motion = require("../Motion")
 local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
@@ -79,6 +80,8 @@ local COMPACT = {
 -- The top middle: what is in the way there comes from TopRow, and these are the widths of its chips, from their words.
 local POWER_WIDTH = { compact = 182, regular = 296 }
 local ROW_GAP = 6
+-- How big the Rush card is drawn in build mode.
+local RUSH_BUILDING_SCALE = 0.75
 
 local function textWidth(text: string, size: number): number
 	return TextService:GetTextSize(text, size, Enum.Font.FredokaOne, Vector2.new(4000, 400)).X
@@ -138,7 +141,8 @@ local function Layout(compact: boolean): any
 				if time then
 					table.insert(texts, time)
 				end
-				table.insert(forms, { width = chipWidth(layout.event, texts), height = layout.event })
+				local go = if EventChip.hasGo() then layout.event * (EventChip.GO_WIDTH + 0.18) else 0
+				table.insert(forms, { width = chipWidth(layout.event, texts) + go, height = layout.event })
 			end
 			table.insert(items, { id = "event", forms = forms })
 		end
@@ -247,19 +251,30 @@ local function Layout(compact: boolean): any
 			Position = placedAt("boosts"),
 		}),
 
+		-- Still there, smaller, in build mode: a Rush runs on while the player builds.
 		sliding(
 			"RushSlide",
 			function()
-				return notBuilding() and Store.rush() ~= nil
+				return Store.rush() ~= nil
 			end,
 			Vector2.new(520, 0),
-			RushCard({
-				compact = compact,
+			New("Frame")({
+				Name = "Rush",
+				BackgroundTransparency = 1,
 				AnchorPoint = Vector2.new(1, 0),
+				AutomaticSize = Enum.AutomaticSize.XY,
 				Position = function()
-					local below = if Store.order() then top + layout.orderHeight + 8 else top
+					local below = if Store.order() and notBuilding() then top + layout.orderHeight + 8 else top
 					return UDim2.new(1, -layout.rushRight, 0, below)
 				end,
+				New("UIScale")({
+					Motion.animate({
+						Scale = function()
+							return if building() then RUSH_BUILDING_SCALE else 1
+						end,
+					}, Theme.motion.travel),
+				}),
+				RushCard({ compact = compact }),
 			})
 		),
 
@@ -273,8 +288,8 @@ local function Layout(compact: boolean): any
 				compact = compact,
 				AnchorPoint = Vector2.new(1, 0),
 				Position = UDim2.new(1, -layout.orderRight, 0, top),
-				-- Pointing at what's holding it up comes later.
-				onActivated = function() end,
+				-- Points at what's holding it up.
+				onActivated = Guide.track,
 			})
 		),
 

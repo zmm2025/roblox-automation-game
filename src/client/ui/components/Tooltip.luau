@@ -13,7 +13,8 @@ local Theme = require("../Theme")
 local Vide = require(ReplicatedStorage.Packages.Vide)
 local Viewport = require("../Viewport")
 
-type Target = { text: string, instance: GuiObject }
+-- The text is kept as given, so one worked out from the game stays up to date while it shows.
+type Target = { text: string | () -> string?, instance: GuiObject }
 
 local GAP = 12
 
@@ -32,7 +33,7 @@ function Tooltip.attach(text: (string | () -> string?)?): any
 		local function show()
 			local value = if type(text) == "function" then text() else text
 			if value and Store.inputMode() ~= "touch" then
-				current({ text = value, instance = instance })
+				current({ text = text, instance = instance })
 			end
 		end
 		local function hide()
@@ -94,7 +95,8 @@ function Tooltip.View(): any
 			Size = UDim2.fromScale(0, 1),
 			Text = function()
 				local target = current()
-				return if target then target.text else ""
+				local text = if target then target.text else ""
+				return (if type(text) == "function" then text() else text) or ""
 			end,
 		}),
 	})

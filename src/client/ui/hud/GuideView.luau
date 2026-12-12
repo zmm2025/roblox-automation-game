@@ -48,6 +48,7 @@ local function Banner(layout: typeof(REGULAR)): any
 		return Store.guide() ~= nil
 			and Store.screen() == nil
 			and Store.moment() == nil
+			and Store.banner() == nil
 			and Store.cinematic() == nil
 			and Store.reveal() == nil
 	end

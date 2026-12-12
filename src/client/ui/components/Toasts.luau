@@ -112,5 +112,6 @@ return function(props: Props): any
 		Vide.indexes(Store.toasts, function(toast: any, _: any, present: any): any
 			return Toast(toast, props.height, present), LEAVE_SECONDS
 		end),
+		Props.children(props),
 	}))
 end

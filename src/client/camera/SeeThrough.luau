@@ -1,12 +1,14 @@
 --!strict
 -- Fades out whatever comes between the camera and the player: their buildings, and the decorations of the cave. Roblox's
--- own camera only gets out of the way of things that are solid, and most of these aren't.
+-- own camera only gets out of the way of things that are solid, and most of these aren't. A building only fades to a
+-- ghost: its base stays solid, it gets an outline, and the arrow out of its front shows, so it never looks missing.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local FactoryView = require(script.Parent.Parent.factory.FactoryView)
+local Machines = require(script.Parent.Parent.factory.Machines)
 local SimClient = require(script.Parent.Parent.sim.SimClient)
 local Store = require("../state/Store")
 local Sight = require(script.Parent.Sight)
@@ -17,6 +19,13 @@ local SeeThrough = {}
 local LOOK_SECONDS = 0.08
 local FADE_SECONDS = 0.15
 local FADED = 0.82
+-- How far a building fades: enough to see past, not so far that it looks gone.
+local GHOST = 0.6
+local OUTLINE = Color3.fromHex("#f4ff3b")
+-- A box rather than a Highlight: Highlights skip parts that are faded with LocalTransparencyModifier.
+local OUTLINE_STUDS = 0.1
+-- Parts no taller than this, at the bottom of a building, are its base and don't fade.
+local BASE_STUDS = 1.4
 -- How often the decorations are listed again, as the world's floors come and go.
 local LIST_SECONDS = 1.5
 -- Anything lower than this can't hide much, and nothing that's built is taller.
@@ -28,10 +37,12 @@ local MARGIN = 1.2
 local STRIDE = 2
 -- A decoration that's smaller than this isn't worth fading.
 local LEAST_STUDS = 3
+-- In a cinematic shot, how far in front of the lens a decoration is faded out of the way.
+local LENS_STUDS = 30
 
 type Prop = { part: BasePart, reach: number }
--- Something that is at least partly faded.
-type Fade = { parts: { BasePart }, level: number, wanted: boolean }
+-- Something that is at least partly faded, as far as `most` at the most.
+type Fade = { parts: { BasePart }, level: number, wanted: boolean, most: number, outline: SelectionBox? }
 
 local fades: { [Instance]: Fade } = {}
 local props: { Prop } = {}
@@ -86,17 +97,42 @@ local function listProps(plotIndex: number?, floor: number?)
 	end
 end
 
-local function want(key: Instance, parts: { BasePart })
+local spareOutlines: { SelectionBox } = {}
+
+local function want(key: Instance, parts: { BasePart }, isBuilding: boolean?)
 	local fade = fades[key]
 	if fade == nil then
 		-- Something else hides these.
 		if #parts == 0 or parts[1].LocalTransparencyModifier > 0 then
 			return
 		end
-		fade = { parts = parts, level = 0, wanted = true }
+		fade = { parts = parts, level = 0, wanted = true, most = if isBuilding then GHOST else FADED }
 		fades[key] = fade
+		if isBuilding then
+			local outline = table.remove(spareOutlines) or Instance.new("SelectionBox")
+			outline.Name = "SeeThrough"
+			outline.Color3 = OUTLINE
+			outline.LineThickness = OUTLINE_STUDS
+			outline.SurfaceTransparency = 1
+			outline.Transparency = 1
+			outline.Adornee = key
+			outline.Parent = key
+			fade.outline = outline
+			Machines.setFaded(key, true)
+		end
 	end
 	fade.wanted = true
+end
+
+local function forget(key: Instance, fade: Fade)
+	fades[key] = nil
+	local outline = fade.outline
+	if outline then
+		outline.Adornee = nil
+		outline.Parent = nil
+		table.insert(spareOutlines, outline)
+		Machines.setFaded(key, false)
+	end
 end
 
 local function wantBuildings(plotIndex: number, floor: number, from: Vector3, to: Vector3)
@@ -123,17 +159,21 @@ local function wantBuildings(plotIndex: number, floor: number, from: Vector3, to
 				end
 				local parts: { BasePart } = {}
 				local isInTheWay = false
+				local ground = WorldConfig.floorY(floor)
 				for _, part in model:GetChildren() do
 					if part:IsA("BasePart") then
-						table.insert(parts, part)
 						local size = part.Size
+						local isBase = size.Y <= BASE_STUDS and part.Position.Y - ground < BASE_STUDS
+						if not isBase then
+							table.insert(parts, part)
+						end
 						if math.max(size.X, size.Y, size.Z) > LOW_STUDS and not isInTheWay then
 							isInTheWay = blocks(part, from, to)
 						end
 					end
 				end
 				if isInTheWay then
-					want(model, parts)
+					want(model, parts, true)
 				end
 			end
 		end
@@ -147,7 +187,7 @@ local function look()
 	local camera = workspace.CurrentCamera
 	local character = Players.LocalPlayer.Character
 	local root = character and character.PrimaryPart
-	if camera == nil or root == nil or Store.cinematic() then
+	if camera == nil or root == nil then
 		return
 	end
 	local plotIndex, floor = WorldConfig.locate(root.Position)
@@ -156,6 +196,16 @@ local function look()
 		return
 	end
 	local from = camera.CFrame.Position
+	if Store.cinematic() then
+		-- The shot is framed on purpose: only what fills the lens gets out of the way.
+		local ahead = from + camera.CFrame.LookVector * LENS_STUDS
+		for _, prop in props do
+			if Sight.nears(prop.part.Position, prop.reach, from, ahead) and blocks(prop.part, from, ahead) then
+				want(prop.part, { prop.part })
+			end
+		end
+		return
+	end
 	for _, offset in { 1.5, -1.5 } do
 		local to = root.Position + Vector3.yAxis * offset
 		if SimClient.isSubscribed(plotIndex) then
@@ -181,11 +231,14 @@ local function frame(dt: number)
 		if level ~= fade.level then
 			fade.level = level
 			for _, part in fade.parts do
-				part.LocalTransparencyModifier = FADED * level
+				part.LocalTransparencyModifier = fade.most * level
+			end
+			if fade.outline then
+				fade.outline.Transparency = 1 - 0.9 * level
 			end
 		end
 		if (level == 0 and not fade.wanted) or key.Parent == nil then
-			fades[key] = nil
+			forget(key, fade)
 		end
 	end
 end
