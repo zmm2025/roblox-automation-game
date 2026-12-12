@@ -12,13 +12,13 @@ Everything here is data, not code: items, buildings, recipes, nodes, quests, and
 | --- | --- | --- | --- | --- | --- |
 | `sunstone_ore` | Sunstone | 1 | ore | 2 | Drill / pickaxe on Sunstone node |
 | `sunstone_bar` | Sun Bar | 1 | part | 8 | Forge: 1 `sunstone_ore` |
-| `sporeglass_ore` | Glowspore (formerly Sporeglass) | 2 | ore | 8 | Drill / pickaxe |
+| `sporeglass_ore` | Glowspore | 2 | ore | 8 | Drill / pickaxe |
 | `glowglass` | Glowglass | 2 | part | 32 | Forge: 1 `sporeglass_ore` |
 | `geode` | Geode | 2 | geode | 5 | Drill on Geode node |
 | `gem_common` .. `gem_secret` | Cloud Quartz, Glow Jade, Sky Sapphire, Royal Amethyst, Solar Diamond, Dragon Ruby, Rainbow Heart | 2 | gem | 20 / 50 / 150 / 500 / 3,000 / 20,000 / 250,000 | Geode Cracker (`cracker`): 1 `geode`, weighted; or pickaxe on Geode node (every 6th hit, same weights) |
-| `prism_ore` | Prism Ore (formerly Prism) | 3 | ore | 24 | Drill / pickaxe |
+| `prism_ore` | Prism Ore | 3 | ore | 24 | Drill / pickaxe |
 | `prism_lens` | Prism Lens | 3 | part | 64 | Forge: 1 `prism_ore` |
-| `sun_prism` | Solar Crown | 3 | product | 180 | Crafter (`assembler`, formerly Assembler): 1 `prism_lens` + 2 `sunstone_bar` |
+| `sun_prism` | Solar Crown | 3 | product | 180 | Crafter (`assembler`): 1 `prism_lens` + 2 `sunstone_bar` |
 | `glow_lantern` | Prism Lantern | 3 | product | 260 | Crafter: 1 `prism_lens` + 1 `glowglass` |
 
 **Geode Cracker weights (per 10,000):**
@@ -45,7 +45,7 @@ Everything here is data, not code: items, buildings, recipes, nodes, quests, and
 | `prismatic` (Prismatic) | 500 | 100 min |
 | `voidheart` (Voidheart) | 5,000 | 17 h |
 
-Variants are rolled by the server on a per-plot clock (exponential waiting times scaled by the player's luck) and applied to a random active drill's next item (whatever it produces next, including a Bolt Crystal on a mixed vein). The guaranteed first Shiny is forced onto the next ore when layer-1 Core Quest 3 reaches 5 of 30 Sun Bars (`sunstone_bar`), so the player sees it ride through the Forge and keep its shine.
+Variants are rolled by the server on a per-plot clock (exponential waiting times scaled by the player's luck) and applied to a random active drill's next item (whatever it produces next, including a Bolt Crystal on a mixed vein). The guaranteed first Shiny is forced onto the next ore when layer-1 Core Quest 3 reaches 5 of 8 Sun Bars (`sunstone_bar`), so the player sees it ride through the Forge and keep its shine.
 
 ## 3. Buildings
 
@@ -56,10 +56,10 @@ Variants are rolled by the server on a per-plot clock (exponential waiting times
 | `forge` | Forge | 2 x 2 | L1 40, L2 1,700, L3 9,000, L4 50,000, L5 400,000, L6 3,600,000 | L1 quest 2 | 10 ticks per item at Mk 1 (keeps up with two Mk 1 Drills); Mk 2 at L1 quest 6, Mk 3 at L3 quest 5 |
 | `bridge` | Bridge | 1 x 1 | free | L1 quest 5 | Also auto-placed by belt drags |
 | `splitter` | Splitter | 1 x 1 | free | L2 quest 1 | |
-| `cracker` | Geode Cracker (formerly Cracker) | 2 x 2 | L2 6,000, L3 20,000, L4 60,000, L5 600,000, L6 4,000,000 | L2 quest 2 | 10 ticks per geode at Mk 1 (keeps up with two Mk 1 Drills); Mk 2 at L2 quest 6, Mk 3 at L4 quest 4 |
+| `cracker` | Geode Cracker | 2 x 2 | L1-L2 6,000, L3 20,000, L4 60,000, L5 600,000, L6 4,000,000 | L2 quest 2 | 10 ticks per geode at Mk 1 (keeps up with two Mk 1 Drills); Mk 2 at L2 quest 6, Mk 3 at L4 quest 4 |
 | `cash_portal` | Cash Portal | 2 x 2 | 6,000 | L2 quest 4 | Extra seller |
-| `lift` | Item Lift (formerly Lift) | 1 x 1 (two floors) | 5,000 | L3 quest 1 | Up or down |
-| `assembler` | Crafter (formerly Assembler) | 3 x 3 | L3 65,000, L4 100,000, L5 1,200,000, L6 8,000,000 | L3 quest 2 | 10 ticks per craft at Mk 1; Mk 2 at L3 quest 3, Mk 3 at L4 quest 3 |
+| `lift` | Item Lift | 1 x 1 (two floors) | 5,000 | L3 quest 1 | Up or down |
+| `assembler` | Crafter | 3 x 3 | L1-L3 65,000, L4 100,000, L5 1,200,000, L6 8,000,000 | L3 quest 2 | 10 ticks per craft at Mk 1; Mk 2 at L3 quest 3, Mk 3 at L4 quest 3 |
 | `generator` | Generator | 2 x 2 | 100,000 | L4 quest 1 | Burns fuel for a fixed plot-wide power boost; Mk 2 at L4 quest 6, Mk 3 at L6 quest 5 |
 | `sorter` | Sorter | 1 x 1 | free | L5 quest 1 | Sends filtered item straight ahead; others split left/right |
 | `tube_in` | Tube Launcher | 1 x 1 | 1,000,000 | L6 quest 1 | Cargo Tube entrance; sends items on one of 8 colour channels |
@@ -88,7 +88,7 @@ Node layouts (2 x 2 each, origin cell listed), arranged so the first node sits a
 - **Floor 5 (Storm Vault):** mixed veins (`voltite_ore` and `bolt_crystal`) at `(11, 15)`, `(11, 7, rich)`, `(3, 10)`, `(19, 10)`, `(6, 4)`, `(16, 4)`, `(2, 15)`, `(20, 15)`, `(2, 3)`, `(20, 3)`; Geode (`geode`) at `(9, 1)`, `(13, 1)`.
 - **Floor 6 (Star Core):** Stardust (`stardust`) at `(11, 16)`, `(11, 10, rich)`, `(3, 7)`, `(19, 7)`, `(3, 12)`, `(19, 12)`, `(6, 1)`, `(16, 1)`, `(1, 17)`, `(21, 17)`; Geode (`geode`) at `(1, 1)`, `(21, 1)`.
 
-## 5. Core Quests (formerly Core Orders)
+## 5. Core Quests
 
 | Layer | # | Requirement | Unlocks |
 | --- | --- | --- | --- |
@@ -109,7 +109,7 @@ Node layouts (2 x 2 each, origin cell listed), arranged so the first node sits a
 | 3 | 1 | Sell 60 `prism_ore` | Item Lift |
 | 3 | 2 | Sell 140 `prism_lens` | Crafter |
 | 3 | 3 | Sell 40 `sun_prism` | Crafter Mk 2 |
-| 3 | 4 | Sell 100 `glow_lantern`, then 140 more | Drill Mk 3 |
+| 3 | 4 | Sell 80 `glow_lantern`, then 160 more | Drill Mk 3 |
 | 3 | 5 | Sell 180 `sun_prism` | Forge Mk 3 |
 | 3 | 6 | Sell 250 `glow_lantern`, then 250 more | Belt Speed level 3 goes on sale |
 | 3 | 7 | Sell 350 `glow_lantern`, then 350 more | **Breakthrough to layer 4** |
@@ -120,20 +120,20 @@ Node layouts (2 x 2 each, origin cell listed), arranged so the first node sits a
 | 4 | 5 | Sell 1,250 `ember_ingot`, then 300 `heat_engine` | 20 more Core Boost levels go on sale |
 | 4 | 6 | Sell 350 `heat_engine`, then 2,300 `ember_ingot` | Generator Mk 2 |
 | 4 | 7 | Sell 350 `heat_engine`, then 2,800 `ember_ingot`, then 350 `heat_engine` | **Recore**. Once there has been one, **Breakthrough to layer 5** instead |
-| 5 | 1 | Sell 120 `voltite_ore`, then 150 `bolt_crystal` | Sorter |
-| 5 | 2 | Sell 400 `volt_coil`, then 300 `bolt_crystal` | Boosted recipe: double Volt Coils |
-| 5 | 3 | Sell 700 `volt_coil`, then 1,000 more, then 400 `bolt_crystal` | 70 more Core Boost levels go on sale |
-| 5 | 4 | Sell 700 gems (any), then 60 `storm_battery`, then 200 more | Boosted recipe: triple Magma Cells |
-| 5 | 5 | Sell 2,200 `volt_coil`, then 280 `storm_battery`, then 800 `bolt_crystal` | Pickaxe Power level 7 goes on sale |
-| 5 | 6 | Sell 330 `storm_battery`, then 2,800 `volt_coil`, then 330 `storm_battery` | Offline Vault level 4 goes on sale |
-| 5 | 7 | Sell 400 `storm_battery`, then 3,300 `volt_coil`, then 400 `storm_battery` | **Breakthrough to layer 6** |
-| 6 | 1 | Sell 200 `stardust`, then 350 `starsteel`, then 900 more | Cargo Tubes |
-| 6 | 2 | Sell 1,000 `starsteel`, then 60 `pocket_star`, then 1,000 `starsteel`, then 150 `pocket_star` | Pickaxe Power level 8 goes on sale |
-| 6 | 3 | Sell 400 `pocket_star`, then 1,200 gems (any), then 2,200 `starsteel` | 140 more Core Boost levels go on sale |
-| 6 | 4 | Sell 500 `pocket_star`, then 3,000 `starsteel`, then 500 `pocket_star` | Hyper Veins twice as often |
-| 6 | 5 | Sell 500 `pocket_star`, then 4,000 `starsteel`, then 500 `pocket_star` | Generator Mk 3 |
-| 6 | 6 | Sell 500 `pocket_star`, then 4,500 `starsteel`, then 500 `pocket_star`, then 1,500 gems (any) | Offline Vault level 5 goes on sale |
-| 6 | 7 | Sell 540 `pocket_star`, then 5,000 `starsteel`, then 540 `pocket_star`, then 540 more | **Finale** |
+| 5 | 1 | Sell 140 `voltite_ore`, then 170 `bolt_crystal` | Sorter |
+| 5 | 2 | Sell 460 `volt_coil`, then 340 `bolt_crystal` | Boosted recipe: double Volt Coils |
+| 5 | 3 | Sell 750 `volt_coil`, then 1,100 more, then 430 `bolt_crystal` | 70 more Core Boost levels go on sale |
+| 5 | 4 | Sell 750 gems (any), then 65 `storm_battery`, then 220 more | Boosted recipe: triple Magma Cells |
+| 5 | 5 | Sell 2,400 `volt_coil`, then 300 `storm_battery`, then 860 `bolt_crystal` | Pickaxe Power level 7 goes on sale |
+| 5 | 6 | Sell 360 `storm_battery`, then 3,000 `volt_coil`, then 360 `storm_battery` | Offline Vault level 4 goes on sale |
+| 5 | 7 | Sell 430 `storm_battery`, then 3,600 `volt_coil`, then 430 `storm_battery` | **Breakthrough to layer 6** |
+| 6 | 1 | Sell 210 `stardust`, then 370 `starsteel`, then 950 more | Cargo Tubes |
+| 6 | 2 | Sell 1,050 `starsteel`, then 65 `pocket_star`, then 1,050 `starsteel`, then 160 `pocket_star` | Pickaxe Power level 8 goes on sale |
+| 6 | 3 | Sell 420 `pocket_star`, then 1,250 gems (any), then 2,300 `starsteel` | 140 more Core Boost levels go on sale |
+| 6 | 4 | Sell 530 `pocket_star`, then 3,200 `starsteel`, then 530 `pocket_star` | Hyper Veins twice as often |
+| 6 | 5 | Sell 530 `pocket_star`, then 4,200 `starsteel`, then 530 `pocket_star` | Generator Mk 3 |
+| 6 | 6 | Sell 530 `pocket_star`, then 4,800 `starsteel`, then 530 `pocket_star`, then 1,600 gems (any) | Offline Vault level 5 goes on sale |
+| 6 | 7 | Sell 540 `pocket_star`, then 5,000 `starsteel`, then 540 `pocket_star`, then 520 more | **Finale** |
 
 Each breakthrough also pays Cash once: 9,100~ on reaching layer 2, 53,000~ on layer 3, 310,000~ on layer 4, 2,600,000~ on layer 5, and 24,000,000~ on layer 6. It buys two Drills and a Forge there. After a Recore, the breakthroughs pay again.
 
@@ -148,7 +148,7 @@ Quest kinds are `sell {item, count}` and `sellTag {tag, count}` (used for "any g
 ## 6. Hand tools
 
 - **Pickaxe:** 1 ore per hit at start, `0.4 s` cooldown, works on any node on a floor you have unlocked (your own plot or public ledges). Starting backpack holds 10 items; walking within ~12 studs of a Core Drill intake or Cash Portal sells the lot. See [Upgrade tracks](#7-upgrade-tracks) for Pickaxe Power and Bigger Bag levels.
-- **Hyper Vein (formerly Rich Vein):** every 4-6 minutes~ one node on your plot becomes a Hyper Vein for `60 s` (bright pulsing glow, a crown over the node in the ore's colour, a pointer at the edge of the screen, and a chip with its hits and time). Each hit gives 3x the usual ore; the fifth hit overcharges every drill and machine on that floor x3 for `60 s`, and they glow and spin faster for as long. A neighbour can hit it too: their hits count towards the fifth, and they keep the ore. Layer 6 makes them come twice as often.
+- **Hyper Vein:** every 4-6 minutes~ one node on your plot becomes a Hyper Vein for `60 s` (bright pulsing glow, a crown over the node in the ore's colour, a pointer at the edge of the screen, and a chip with its hits and time). Each hit gives 3x the usual ore; the fifth hit overcharges every drill and machine on that floor x3 for `60 s`, and they glow and spin faster for as long. A neighbour can hit it too: their hits count towards the fifth, and they keep the ore. Layer 6 makes them come twice as often.
 - **Rush Quests:** see [Rush Quests and server events](#65-rush-quests-and-server-events).
 - **Geodes:** hitting a Geode node by hand cracks a geode on the spot every sixth hit and puts a random gem (using the same weights as the Geode Cracker) straight into the backpack with the full rarity reveal. Hand-mined geodes never enter the backpack as geodes, and there is no geode cracking at the Core Drill.
 - **Mixed veins:** hitting a mixed-vein node by hand follows the same cycle as a Drill: every fourth hit gives the by-product (Bolt Crystals on layer 5) instead of the main ore.
@@ -243,7 +243,7 @@ Principles carried over from layers 1-3:
 - Seven Core Quests per layer, each unlocking something; ratios stay 1:1 and 2:1; raw ore always sells.
 - Geode nodes appear on every floor so the Geode Cracker stays relevant.
 
-### 9.1 Layer 4: Magma Falls (formerly Magma Works) — power
+### 9.1 Layer 4: Magma Falls — power
 
 | Id | Display name | Kind | Base value~ | Made by |
 | --- | --- | --- | --- | --- |
@@ -269,7 +269,7 @@ Principles carried over from layers 1-3:
 
 - **Mixed veins:** layer 5's headline for every player is mixed veins and Bolt Crystal boosted recipes. Storm Vault ore nodes output a repeating cycle of three Voltite (`voltite_ore`) followed by one Bolt Crystal (`bolt_crystal`). Hand mining a mixed vein follows the same pattern (every fourth hit gives Bolt Crystals instead of Voltite). A variant roll lands on the drill's next item whatever it is, so a Bolt Crystal can be Shiny. Because machines pass along what they cannot use, a mixed belt works without a Sorter.
 - **New building — Sorter (`sorter`, 1 x 1, free):** the optional control tool that lets a player decide where Bolt Crystals go (boosted Crafters, Generators, or the Core) instead of whichever machine meets them first. Sends one chosen filtered item (or `any_variant`) straight ahead and splits everything else left and right round-robin. Configured via a filter picker in build mode. Shares belt tiers.
-- **Boosted recipes (replaces relics on public ledges for v1):** recipes that spend Bolt Crystals (`bolt_crystal`) to boost output. They are locked until unlocked by their Core Quest (tracked in a per-plot unlocked-recipe set in the sim). When a machine has all inputs for an unlocked boosted recipe, it prefers that recipe over the plain one.
+- **Boosted recipes:** recipes that spend Bolt Crystals (`bolt_crystal`) to boost output. They are locked until unlocked by their Core Quest (tracked in a per-plot unlocked-recipe set in the sim). When a machine has all inputs for an unlocked boosted recipe, it prefers that recipe over the plain one.
   - Crafter: 1 `voltite_ore` + 1 `bolt_crystal` -> 2 `volt_coil` (double Volt Coils, layer 5 quest 2)
   - Crafter: 1 `ember_ore` + 1 `bolt_crystal` -> 3 `magma_cell` (triple Magma Cells, layer 5 quest 4)
   - A Bolt Crystal is worth 350, so that both recipes at least double what goes in, like every other.
@@ -281,7 +281,7 @@ Principles carried over from layers 1-3:
 | Id | Display name | Kind | Base value~ | Made by |
 | --- | --- | --- | --- | --- |
 | `stardust` | Stardust | ore | 800 | Drill / pickaxe on Stardust node |
-| `starsteel` | Starsteel (formerly `star_shard`, Star Shard) | part | 2,000 | Forge: 1 `stardust` |
+| `starsteel` | Starsteel | part | 2,000 | Forge: 1 `stardust` |
 | `pocket_star` | Pocket Star | product (finale) | 25,000 | Crafter: 2 `starsteel` + 1 `storm_battery` |
 
 - **New buildings — Cargo Tubes (`tube_in` Tube Launcher and `tube_out` Tube Catcher, each 1 x 1):** each building is set to one of eight colour channels (**Red**, **Orange**, **Yellow**, **Green**, **Cyan**, **Blue**, **Purple**, **Pink**); the ring on the model takes the channel colour. The Tube Launcher sucks an item up its glass tube with a whoosh, and it drops out of a Tube Catcher's tube on the same channel `1 s` (`10` ticks) later on any floor of the plot; nothing is drawn between them. Exits are served round-robin between a channel's Catchers, skipping any that cannot take the item this tick (like a Splitter); if none can, the item waits in the Launcher. Shares belt tiers for throughput, replacing multi-floor Item Lift chains. Each costs 1,000,000~.
@@ -297,11 +297,12 @@ Principles carried over from layers 1-3:
 | Starting Cash | 0 |
 | Offline earnings rate (base) | 50% |
 | Offline earnings cap (base) | 8 h |
+| Offline Vault minimum away time | 60 s |
 | Codex luck bonus | +1% variant luck per 10 Codex entries claimed |
-| Friend Boost per friend | 10% |
-| Friend Boost maximum | 30% |
+| Friend Boost per friend | +10% cash and +10% variant luck |
+| Friend Boost maximum | +30% cash and +30% variant luck |
 | Server event interval | 600 s |
-| Hyper Vein (formerly rich vein) interval | 240-360 s |
+| Hyper Vein interval | 240-360 s |
 | Hyper Vein overcharge | x3 for 60 s |
 | Rush Quest | every 270-330 s, 180 s long, 95% of the last minute's pace, pays 120 s of income |
 | Drill cost growth per owned drill on layer | 1.15 |

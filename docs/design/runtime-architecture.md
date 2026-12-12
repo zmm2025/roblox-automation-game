@@ -18,15 +18,18 @@ Factory rules live in [Simulation spec](sim-spec.md); item, building, quest, and
 
 | Service | Owns | Notes |
 | --- | --- | --- |
-| `PlotService` | Plot assignment, floor geometry, unlock reveal | Exists from the world work; gains `onAssigned` and `onReleased` signals |
+| `PlotService` | Plot assignment, floor geometry, unlock reveal | Exposes `onAssigned` and `onReleased` signals |
 | `SimService` | The single `Sim` world, the tick loop, command intake, snapshots, hash broadcast | Plot id equals plot index `1..6` |
 | `EconomyService` | Wallet, prices, purchases and refunds, multipliers, drained sale stats | The only writer of Cash |
 | `ProgressService` | Core Quest progress, unlock set, breakthrough, Codex discoveries | Consumes drained stats |
+| `RecoreService` | Recore (rebirth), blueprint saving, and floor rebuilds | Handles `Recore` and `RebuildFloor` |
+| `BeaconService` | Star Beacon monuments and Core Drill crowns on the Top Rim | Broadcasts `BeaconLit` |
 | `VeinService` | Each plot's Hyper Vein timer, its hits, and the overcharge | Its owner and neighbours hit it through `MiningService` |
 | `MiningService` | Pickaxe hits, backpack, auto-sell near sellers | Not part of the sim. Also hits for `EventService`'s meteors and Giant Geode |
 | `RushService` | Each player's Rush Quests: what their factory sells, the offer, and its payout | Counts belt and hand sales from `EconomyService.sold` |
 | `EventService` | The server's event schedule and effects, meteors, the Giant Geode, a new player's meteor, and the rare-find ticker and banner | Overdrive goes through `SimService.issue` as `SetSpeed` |
 | `LuckService` | Per-plot variant clock, `SetNextVariant` commands | Luck multipliers from Codex, Friend Boost, and server events |
+| `SettingsService` | Saved sound volumes | Handles `SetVolumes` and sends `Volumes` on join |
 | `PlayerData` | Each player's data: loading, saving, letting go | Fires `loaded`, `saving` and `released`. `src/server/save` decides where saves are kept |
 | `FactoryService` | Puts a returning player's factory back, and keeps it in their data | Pays back buildings that no longer fit |
 | `OfflineService` | The Offline Vault | |
@@ -61,7 +64,7 @@ Batches (a belt drag, a blueprint paste, or an undo) are validated all-or-nothin
 - Each tick, per plot: `SimService` calls `world:drainStats(plot)` and fires `SimService.statsDrained`. Cash earned equals the sum over sold items of `baseValue x variantMultiplier x count`, multiplied by the player's global multipliers (Core Shards (`shards`), Friend Boost, and active server events), rounded down and accumulated with a fractional carry so nothing is lost to rounding.
 - The Cash wallet is a Luau number (`float64`). The simulation never sees it.
 - `ProgressService` adds sold counts to the active Core Quest. On completion it grants the quest's unlocks, fires the reward (including the Sparks (`sparks`) reward), and for a layer's final quest pays the breakthrough's Cash and calls `SimService.unlockFloor` to issue `UnlockFloor` and open the floor in `PlotService`.
-- **Upgrade tracks:** `Upgrades.canBuy` checks the price, and that quests have put the level on sale. Core Boost is passed to `Wallet.earn` with the plot's levels. After buying Belt Speed, the server issues the `SetTier` commands from `Upgrades.beltCommands`; a new belt, bridge, splitter, sorter, or lift is placed at `Upgrades.placeTier`.
+- **Upgrade tracks:** `Upgrades.canBuy` checks the price, and that quests have put the level on sale. Core Boost is passed to `Wallet.earn` with the plot's levels. After buying Belt Speed, the server issues the `SetTier` commands from `Upgrades.beltCommands`; a new belt, bridge, splitter, sorter, lift, or cargo tube is placed at `Upgrades.placeTier`.
 - **Live and offline rates:** `EconomyService` maintains a ring of `60` one-second buckets per plot of *base* Cash (excluding variant multipliers and timed boosts above x1) plus a 10-minute average. `cashPerSecond` shown on the HUD is the mean of the last `10` seconds. The **offline rate** saved on leave is `max(mean of last 2 minutes, mean of last 10 minutes)`. `Sim.measureRate` is kept for balance tooling only; it is too slow to run when a player leaves.
 
 ### 2.4 Hand mining
@@ -77,7 +80,7 @@ Batches (a belt drag, a blueprint paste, or an undo) are validated all-or-nothin
 
 - `LuckService` keeps, per plot and per variant, a countdown drawn from an exponential distribution using the content mean divided by the player's luck (combining Codex luck at `+1%` per `10` claimed Codex entries once unlocked, Friend Boost or other luck sources, and server events).
 - When a countdown fires and the plot has an active Drill (`drill`) (one that produced an item in the last `5` seconds), `LuckService` issues `SetNextVariant` through `SimService.issue` on a random active Drill. If no Drill is active, the roll is held until one is. Rolls never run for offline players.
-- During layer-1 onboarding, the guaranteed first Shiny (`shiny`) is forced onto the next ore when layer-1 Core Quest 3 reaches `5` of `30` Sun Bars (`sunstone_bar`).
+- During layer-1 onboarding, the guaranteed first Shiny (`shiny`) is forced onto the next ore when layer-1 Core Quest 3 reaches `5` of `8` Sun Bars (`sunstone_bar`).
 
 ## 3. Network contract (`src/shared/net`, generated with Blink)
 
@@ -92,22 +95,24 @@ Generated network code is not committed; it is produced by the build, test, and 
 | `PlotCommands` | reliable | `plot, tick, commands[]` | Every tick that has commands, when applied, to subscribers |
 | `PlotHash` | unreliable | `plot, tick, hash` | Every `50` ticks (on a different tick per plot), to subscribers |
 | `Clock` | unreliable | `tick, serverTime` | Once per second to everyone, and with each snapshot |
-| `Wallet` | reliable | `cash, cashPerSecond, sparks, shards` | At most `5` per second, to the owner, only on change |
-| `Progress` | reliable | `layer, quest, sold, coreCharge`; `quest` is past the layer's last when they are all done | At most `5` per second, to the owner, only on change |
-| `Unlocks` | reliable | `buildings[], tiers[], upgrades[], tracks[], codexLuck, codexFound, codexTotal` | On join and on change, to the owner |
+| `Wallet` | reliable | `cash, cashPerSecond, sparks, shards, lifetime` | At most `5` per second, to the owner, only on change |
+| `Progress` | reliable | `layer, quest, sold, part, parts, count, coreCharge`; `quest` is past the layer's last when they are all done | At most `5` per second, to the owner, only on change |
+| `Unlocks` | reliable | `buildings[], tiers[], upgrades[], tracks[], codexLuck, codexFound, codexTotal, recipes[], recores, recoreReady, beacon` | On join and on change, to the owner |
 | `Backpack` | reliable | `count, capacity` | On change, to the owner |
-| `Reward` | reliable | One of `Quest { layer, quest, sparks }`, `Breakthrough { layer, cash }`, `Variant { variant }`, `Discovery { item, variant }`, `Claimed { sparks }` | To the owner, just before the `Progress` and `Unlocks` that go with it: drives fanfare |
+| `Reward` | reliable | One of `Quest { layer, quest, sparks }`, `Goal { layer, quest, part, parts, sparks }`, `Finale { sparks, beacon }`, `Recored { shards, recores }`, `Breakthrough { layer, cash }`, `Variant { variant }`, `Discovery { item, variant }`, `Claimed { sparks }` | To the owner, just before the `Progress` and `Unlocks` that go with it: drives fanfare |
 | `Codex` | reliable | `items[]` of `{ item, found, claimed }`, with one bit per variant (`none` first) | On joining and whenever an entry is found or claimed, to the owner, at most once per server step. The HUD's unclaimed count comes from it |
 | `MineResult` | reliable | `floor, node, hit` (`Ore`, `Crack`, `Gem`, or `BagFull`), `plot` when it was someone else's | Answer to a `MineHit` that landed |
 | `StrikeResult` | reliable | `id, hit` | Answer to a `StrikeHit` that landed |
 | `Rush` | reliable | One of `Offered { item, count, sold, endsAt, cash, sparks }`, `Progress { sold }`, `Won { cash, sparks }`, `Missed` | To the player whose Rush Quest it is. Times are `GetServerTimeNow()` |
 | `BagSold` | reliable | `cash, items[], floor, x, z` | When the backpack sells, with the seller's first cell |
-| `UpgradeResult` | reliable | `id, ok, reason` | Answer to `BuyUpgrade` |
+| `UpgradeResult` | reliable | `id, ok, reason, count` | Answer to `BuyUpgrade` |
 | `BuildResult` | reliable | `requestId, ok, reason, tick` | Answer to `BuildRequest` |
+| `Blueprints` | reliable | `layout (buffer)` | On joining and after a Recore, to the owner: the floors saved before the last Recore |
+| `RebuildResult` | reliable | `floor, ok, reason, changes, cash` | Answer to `RebuildFloor` |
 | `OfflineVault` | reliable | `cash, seconds, permille, capHours` | On joining with cash in the Offline Vault |
 | `FactoryRefund` | reliable | `count, cash` | On joining, when some buildings no longer fit |
 | `Volumes` | reliable | `music, effects, machines, muted` | On joining: the player's saved sound volumes, in steps of `0` to `10` |
-| `WorldEvent` | reliable | One of `Vein { plot, floor, node, endsAt, hits }`, `VeinEnded { plot }`, `Overcharge { plot, floor, endsAt, helper? }` (`endsAt` 0 when it ends), `Helped { player }`, `Schedule { event?, startedAt, endsAt, nextAt }`, `Strikes { strikes[], all }` (each strike says whether it is a new player's own meteor, `mini`), `Struck { id, left }`, `StrikeGone { id, mined }`, `RareFind { player, item, variant }`, `Prize { event, sparks, cash, gems[] }` | To everyone, but for `Helped` and `Prize` to the one they're for, and `RareFind` to everyone but the finder. Times are `GetServerTimeNow()`. A joining player gets the schedule, the strikes and everyone's veins |
+| `WorldEvent` | reliable | One of `Vein { plot, floor, node, endsAt, hits }`, `VeinEnded { plot }`, `Overcharge { plot, floor, endsAt, helper? }` (`endsAt` 0 when it ends), `Helped { player }`, `Schedule { event?, startedAt, endsAt, nextAt }`, `Strikes { strikes[], all }` (each strike says whether it is a new player's own meteor, `mini`), `Struck { id, left }`, `StrikeGone { id, mined }`, `BeaconLit { plot, from, tier, player }`, `RareFind { player, item, variant }`, `Prize { event, sparks, cash, gems[] }` | To everyone, but for `Helped` and `Prize` to the one they're for, and `RareFind` to everyone but the finder. Times are `GetServerTimeNow()`. A joining player gets the schedule, the strikes and everyone's veins |
 
 ### Client to server
 
@@ -122,7 +127,9 @@ Generated network code is not committed; it is produced by the build, test, and 
 | `LiftRide` | Later milestone |
 | `ClaimReward` | `{ item, variant }`: a Codex entry |
 | `ClaimAllRewards` | Claims every found, unclaimed Codex entry for one rate-limit token, answered with a single `Reward Claimed` |
-| `BuyUpgrade` | `{ id }`: the next level of an upgrade track |
+| `BuyUpgrade` | `{ id, max }`: the next level of an upgrade track, or with `max` as many as can be paid for |
+| `Recore` | Asks for a Recore |
+| `RebuildFloor` | `{ floor }`: builds as much of a floor's saved blueprint as the player can pay for |
 | `ClaimVault` | Collects what the Offline Vault holds |
 | `SetVolumes` | `{ music, effects, machines, muted }`: cleaned by `rules/Volumes` and saved in `settings`. The client sends it once the player stops changing them |
 | `SetSetting` | Later milestone, for the other settings |
@@ -200,7 +207,7 @@ Everything the HUD displays flows through `src/client/state/Store`. Network hand
 - All remotes are rate limited per player.
 - Position checks for hand mining, selling, and player lifts use the server's view of the character with generous tolerances; failures are dropped silently rather than kicking the player.
 - The server never creates building or item `Instance`s, so nothing an exploiter deletes locally affects authority.
-- Developer shortcuts (grant Cash, unlock floors, force events) exist only behind `RunService:IsStudio()` and have no remotes in live servers.
+- Developer shortcuts (`PlayDebug` and `SimDebug`) exist only behind `RunService:IsStudio()` and have no remotes in live servers. Chat commands in Studio: `/cash`, `/sparks`, `/quest`, `/layer`, `/recore`, `/rebuild`, `/away`, `/factory`, `/variant`, `/event` (including `/event end` and `miniMeteor`), `/hyper`, and `/rush`.
 
 ## 7. Test plan
 

@@ -21,7 +21,7 @@ You own a glowing vertical mine. Drills pull ore out of the rock, belts carry it
 - **Core Drill:** a giant drill column on the shaft-side edge of the plot that runs down through every floor the player has unlocked. On every floor it has an intake that buys anything fed into it. It serves as the seller, the milestone counter, and the plot's signature landmark in one object. Extra sellers, called Cash Portals (`cash_portal`), can be bought later for convenience.
 - **Floors and layers:** floor N is layer N. Each layer has its own biome, palette, ore, and node layout. Before a floor is unlocked it is solid rock; the cracked floor under the Core Drill glows with the next layer's colour.
 - **Getting around:** a player lift pad on every floor (instant, with a whoosh) and jump pads back up from the shaft bottom. Falling into the shaft is harmless and fun: a glowing pool and a geyser launch sit at the bottom.
-- **Top Rim (formerly the Rim):** a public ring around the top of the shaft joining the plots. It holds the spawn point of last resort, server leaderboards (Deepest Mine, Richest Miner, Rarest Find), the event stage, and the Codex monument. Keep it small; the plots are the game.
+- **Top Rim:** a public ring around the top of the shaft joining the plots. It holds the spawn point of last resort, server leaderboards (Deepest Mine, Richest Miner, Rarest Find), the event stage, and the Codex monument. Keep it small; the plots are the game.
 - **Public ledges:** each layer depth has a public ring ledge joining the plots at that depth, open to players who have unlocked that layer. Meteor events and hand-minable rare veins appear there. This is the "explore" space.
 
 Buildings are drawn by each client from plot state; the server does not create building instances. Other players' factories are visible (buildings and scrolling belts always, moving items when close).
@@ -32,10 +32,10 @@ Version 1 ships six layers. Every layer keeps machines the same colours; only th
 
 | # | Layer name | Palette (walls / glow / accent) | Ore | New idea |
 | --- | --- | --- | --- | --- |
-| 1 | Sunstone Caves (formerly Sunstone Shaft) | violet / gold / cyan | Sunstone (`sunstone_ore`) | Dig, drill, belt, sell; Forge (`forge`) |
-| 2 | Glowcap Hollow (formerly Mushroom Hollow) | teal / mint / pink | Glowspore (`sporeglass_ore`, formerly Sporeglass), Geodes (`geode`) | Splitter (`splitter`); Geode Cracker (`cracker`) for random gems |
-| 3 | Prism Rift (formerly Crystal Deep) | cobalt / cyan / hot pink | Prism Ore (`prism_ore`, formerly Prism) | Crafter (`assembler`, formerly Assembler) with two inputs; Item Lifts (`lift`, formerly Lifts) |
-| 4 | Magma Falls (formerly Magma Works) | plum / lava orange / yellow | Emberstone (`ember_ore`) | Generator (`generator`) and additive power boost |
+| 1 | Sunstone Caves | violet / gold / cyan | Sunstone (`sunstone_ore`) | Dig, drill, belt, sell; Forge (`forge`) |
+| 2 | Glowcap Hollow | teal / mint / pink | Glowspore (`sporeglass_ore`), Geodes (`geode`) | Splitter (`splitter`); Geode Cracker (`cracker`) for random gems |
+| 3 | Prism Rift | cobalt / cyan / hot pink | Prism Ore (`prism_ore`) | Crafter (`assembler`) with two inputs; Item Lifts (`lift`) |
+| 4 | Magma Falls | plum / lava orange / yellow | Emberstone (`ember_ore`) | Generator (`generator`) and additive power boost |
 | 5 | Storm Vault | deep teal rock / electric yellow / white | Voltite (`voltite_ore`), Bolt Crystal (`bolt_crystal`) | By-products and boosted recipes; Sorter (`sorter`) |
 | 6 | Star Core | indigo / magenta / mint-white | Stardust (`stardust`) | Cargo Tubes (`tube_in`, `tube_out`); finale (Star Beacon) |
 
@@ -48,13 +48,13 @@ Layers 5 and 6 require the first rebirth (see [Rebirth](#8-rebirth-recore)).
 At every moment the player must have something to **buy**, something to **do**, and something **about to happen**. Players should never feel stuck waiting.
 
 - **Build and rearrange:** Belts (`belt`), Splitters (`splitter`), Sorters (`sorter`), and Bridges (`bridge`) are free. Removing a building refunds its price (for scaling-price buildings like Drills, the current price of the last unit owned, at `owned - 1`, so remove-then-rebuy is always free; for every other building, its price on that layer) plus every Mk upgrade price paid on that building. No per-building price paid is stored. Downgrades do not exist; upgrades are refunded only by removing the building. Any building can be moved with its tier and settings. Drawing belts takes one drag. Machines pass along anything they cannot use, so a line never jams. Adding more machines along a belt processes more of what it carries.
-- **Hand-mine:** a pickaxe is always in hand. Hitting any ore node on your plot pops ore into a small backpack (10 slots at start, upgradable); walking near the Core Drill sells it. Hand-mining is the first thing a new player does and stays useful: every few minutes a node on your plot becomes a **Hyper Vein** (formerly Rich Vein). Hitting it pays 3x the ore, and the fifth hit overcharges every drill and machine on that floor (x3 for ~60 s). Active play should earn about 1.5x passive at every stage~, and the pacing check holds it to at least 1.3x on layers 2 to 6.
+- **Hand-mine:** a pickaxe is always in hand. Hitting any ore node on your plot pops ore into a small backpack (10 slots at start, upgradable); walking near the Core Drill sells it. Hand-mining is the first thing a new player does and stays useful: every few minutes a node on your plot becomes a **Hyper Vein**. Hitting it pays 3x the ore, and the fifth hit overcharges every drill and machine on that floor (x3 for 60 s). Active play is held to at least 1.3x idle cash per minute on layers 2 to 6 (measured 1.30x to 1.63x in the pacing check).
 - **Crack Geodes:** from layer 2, drills on geode nodes mine Geodes (`geode`) for the Geode Cracker (`cracker`), which breaks them into a random gem with a rarity beam. Hitting a geode node by hand cracks a geode on the spot every sixth hit and puts a random gem (same weights as the Geode Cracker) straight into your backpack with the full rarity reveal; hand-mined geodes never enter the backpack as geodes, and there is no cracking at the Core Drill. This is the game's "lucky block".
-- **Chase quests:** the Core Drill always shows the current **Core Quest** (formerly Core Order): sell N of item X. Completing it unlocks something, awards Sparks (`sparks`), and charges the Core Drill. Completing a layer's last quest triggers the breakthrough.
-- **Rush Quests (formerly Rush orders):** every ~5 minutes an optional timed quest appears (sell N of X in 3 minutes) for bonus Cash (2 minutes of current income) and 3 Sparks. N is about what the factory would sell anyway, so keeping it running and pushing a little gets it done; one that runs out goes without a word.
+- **Chase quests:** the Core Drill always shows the current **Core Quest**: sell N of item X. Completing it unlocks something, awards Sparks (`sparks`), and charges the Core Drill. Completing a layer's last quest triggers the breakthrough.
+- **Rush Quests:** every ~5 minutes an optional timed quest appears (sell N of X in 3 minutes) for bonus Cash (2 minutes of current income) and 3 Sparks. N is about what the factory would sell anyway, so keeping it running and pushing a little gets it done; one that runs out goes without a word.
 - **Server events:** triggered every 10 minutes (see [Server events](#9-server-events)).
 - **Collect:** the Codex records every item and variant; each discovery has a claimable reward.
-- **Upgrade:** Drills (`drill`) and machines have Mk tiers bought in place. The whole plot has upgrade tracks: Pickaxe Power (pickaxe), Bigger Bag (backpack), Belt Speed (one purchase speeds up every belt), Core Boost (+10% on everything sold per level, with more levels unlocked on each of layers 4 to 6, and many cheap ones on layers 5 and 6), and the Offline Vault (formerly offline bank).
+- **Upgrade:** Drills (`drill`) and machines have Mk tiers bought in place. The whole plot has upgrade tracks: Pickaxe Power (pickaxe), Bigger Bag (backpack), Belt Speed (one purchase speeds up every belt), Core Boost (+10% on everything sold per level, with more levels unlocked on each of layers 4 to 6, and many cheap ones on layers 5 and 6), and the Offline Vault.
 - **Visit:** walk into neighbours' plots, view their rare finds on display pedestals, and ride their lifts.
 
 ## 5. First five minutes
@@ -103,12 +103,12 @@ The active simulated player reaches layer 2 at ~4:40, layer 3 at ~16 min, and la
 - **Item values:** each layer has a headline product worth about 4x the previous layer's. Processing always at least doubles the value of what goes in. Raw ore always sells, so no layout earns zero.
 - **Costs:** Drills scale x1.15 per drill owned of that layer; machines cost the same however many are owned, and cost more on deeper layers; logistics are free. Each Mk doubles the speed (except Generators, whose tiers raise their power boost instead): Mk 2 costs 3x the base price, so upgrading what is there is soon the best buy, and Mk 3 costs 8x.
 - **Power:** from layer 4, each fuelled Generator (`generator`) adds a fixed speed boost to every Drill and machine on the plot (Mk 1 +5%, Mk 2 +10%, Mk 3 +15%), summed up to a +100% cap. Building more of the factory never lowers the boost, and power never slows anything.
-- **Throughput:** Mk 1 (formerly Mk1) Drill runs at 30/min; Mk 1 Belt carries 120/min (four drills fill a belt); machines are forgiving: a machine keeps up with two Drills of the same Mk, so one too few machines never stalls a line. Belt, Splitter, Sorter, Bridge, Item Lift, and Cargo Tubes (`tube_in`, `tube_out`) all share the belt tiers and speeds (Mk 1 24, Mk 2 48, Mk 3 96 units per tick) and change together, with the Belt Speed upgrade. Ratios are only ever 1:1, 2:1, or 4:1.
+- **Throughput:** Mk 1 Drill runs at 30/min; Mk 1 Belt carries 120/min (four drills fill a belt); machines are forgiving: a machine keeps up with two Drills of the same Mk, so one too few machines never stalls a line. Belt, Splitter, Sorter, Bridge, Item Lift, and Cargo Tubes (`tube_in`, `tube_out`) all share the belt tiers and speeds (Mk 1 24, Mk 2 48, Mk 3 96 units per tick) and change together, with the Belt Speed upgrade. Ratios are only ever 1:1, 2:1, or 4:1.
 - **Core Boost:** +10% on everything sold for each level, multiplying with Core Shards. The first few levels pay for themselves within a minute or so and the last take several minutes, so there is always something worth saving for. Layers 5 and 6 put many cheap levels on sale, so there is something to buy every few seconds while a long goal fills.
 - **Breakthrough Cash:** each breakthrough pays enough for two Drills and a Forge on the new layer, so nobody arrives unable to build.
 - **Core Quests:** paid in items sold, not cash, so money alone never skips a layer. Quest size is about 0.5-2.5 minutes of the target output for that stage. From layer 4, most quests have several goals of that size, done one after another.
 - **Rare variants:** rolled on a **time basis per plot**, not per item, so big factories do not make them worthless. At base luck: Shiny every ~90 s (x10 value), Golden every ~10 min (x50), Prismatic every ~100 min (x500), Voidheart every ~17 h (x5,000). The chosen drill's next item carries the variant (whatever it produces next, including Bolt Crystals on mixed veins), and it survives every machine (highest input wins). Luck multiplies the rates and comes from the Codex (+1% variant luck per 10 Codex entries claimed, unlocked at layer 2 quest 5), friends, and events, never from purchases.
-- **Gems from Geodes:** separate items with their own rarity ladder (Common to Secret) that can be sold or used in late recipes.
+- **Gems from Geodes:** separate items with their own rarity ladder (Common to Secret), sold for Cash and counted toward gem Core Quests.
 - **Offline earnings:** when a player leaves, the server measures the factory's steady rate and banks `rate x 50% x min(time away, 8 h)`. The return screen opens the Offline Vault and counts it up. Offline Vault upgrades (bought with Sparks) raise it to 60% / 10 h and 75% / 12 h, with levels 4 and 5 unlocked on layers 5 and 6. No variants and no quest progress happen offline.
 - **Monetisation:** no monetisation in v1. Never sell cash or luck in any future version.
 
@@ -123,7 +123,7 @@ The final quest of a layer starts the **breakthrough**: rumble, the floor doors 
 - **Unlock:** available after completing layer 4. Layers 5-6 require Recore 1 (the rock is too hard for the first Core Drill); later content adds two layers per Recore.
 - **Resets:** Cash, all placed buildings on every floor (clearing building ownership counts), floors below layer 1 (re-locked), Core Quest progress, and Cash-bought upgrade tracks (Pickaxe Power, Bigger Bag, Belt Speed, and Core Boost).
 - **Keeps:** every floor's layout as a **blueprint** (one tap rebuilds a whole floor for its Cash price, or as much of it as you can afford, in the order it was first built; tap again for more), building and Mk tier unlocks already earned (so blueprints can always be rebuilt), the Codex, Sparks (`sparks`) and everything bought with Sparks (including Offline Vault upgrades), and cosmetics.
-- **Gives:** Core Shards = `floor(10 x cbrt(lifetime cash / K))`, each granting +5% sell value; a visibly bigger Core Drill; and a new toy (such as bigger blueprints, starting with layer 2 open, or a pet drone that auto-collects Hyper Veins). After the layer 6 finale, each further Recore also raises the player's **Star Beacon** monument on the Top Rim a tier (taller, brighter, new colour) for the whole server to see, alongside the bigger Core Drill.
+- **Gives:** Core Shards = `floor(10 x cbrt(lifetime cash / K))`, each granting +5% sell value; a visibly bigger Core Drill (for the first five Recores); and access to layers 5 and 6 on Recore 1. After the layer 6 finale, each further Recore also raises the player's **Star Beacon** monument on the Top Rim a tier (taller, brighter, new colour) for the whole server to see, alongside the bigger Core Drill.
 - **Pacing:** rebuilding must feel like a victory lap: minutes, not an hour. Core Quests on layers that were done before the Recore ask for 30%~ as much, and everything they unlocked stays unlocked.
 
 ## 9. Server events
@@ -140,13 +140,11 @@ A new player also gets a meteor of their own about 5 minutes in, when no server 
 ## 10. Social
 
 - **Rare finds:** Shiny plays a local beam and sting only. Golden triggers a local flash and camera push-in for the owner, plus one line in a small server ticker for everyone else (no banner). Prismatic and Voidheart show a full server banner (not chat).
-- **Friend Boost:** +10% cash per friend in the server, up to +30%.
+- **Friend Boost:** +10% cash and +10% variant luck per friend in the server, each up to +30%.
 - Server-local leaderboards sit on the Top Rim.
 - **Help drill:** hitting a neighbour's Hyper Vein benefits both players.
 - No theft and no trading in v1.
 
-## 11. Scope order
+## 11. Scope
 
-Ship a polished vertical slice of layers 1-3 first (the first 30 minutes), then add layers 4-6, rebirth, and events.
-
-If scope must be cut, cut in this order: Cargo Tubes, boosted recipes, Rush Quests, Friend Boost, leaderboards. Never cut sections 4 through 7.
+Version 1 ships all six layers, Recore, Rush Quests, server events, and the Codex. If scope ever needs to be trimmed in a future pass, cut in this order: Cargo Tubes, boosted recipes, Rush Quests, Friend Boost, leaderboards. Never cut sections 4 through 7.
