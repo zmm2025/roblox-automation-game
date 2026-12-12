@@ -35,8 +35,11 @@ function EventPay.atEnd<K>(ending: Ending<K>): { [K]: Pay }
 		return paid
 	end
 	local escaped = ending.kind == "giantGeode" and not ending.cracked
-	local who = if EventPay.EVERYONE[ending.kind] then ending.present else ending.takers
-	for key in who do
+	local who: { [K]: any } = ending.takers
+	if EventPay.EVERYONE[ending.kind] then
+		who = ending.present
+	end
+	for key in pairs(who) do
 		if ending.present[key] ~= nil and not ending.prized[key] then
 			paid[key] = { sparks = ending.sparks, escaped = escaped }
 		end

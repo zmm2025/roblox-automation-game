@@ -17,6 +17,7 @@ local Text = require(ReplicatedStorage.Shared.util.Text)
 local Theme = require("../ui/Theme")
 local Trace = require(script.Parent.Parent.guide.Trace)
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
+local WorldLabels = require("../ui/WorldLabels")
 
 local Signs = {}
 
@@ -26,6 +27,9 @@ local REACH_STUDS = 110
 local NEAR_STUDS = 14
 local PAD_HEIGHT = 7
 local LIFT_HEIGHT = 9
+-- A sign beside an Item Lift's tube rather than across it: this far to the side, in studs, from its middle.
+local LIFT_SIDE_STUDS = 2.4
+local SIGN_STUDS = Vector2.new(9, 1.6)
 local PAD_COLOR = Color3.fromHex("#3de0ff")
 local BLOCKED_COLOR = Color3.fromHex("#ff4d5e")
 
@@ -45,7 +49,8 @@ local function newSign(): Sign
 	gui.MaxDistance = REACH_STUDS
 	gui.ResetOnSpawn = false
 	gui.Adornee = anchor
-	gui.Size = UDim2.fromScale(9, 1.6)
+	-- Over the tube and anything else in front of it.
+	gui.AlwaysOnTop = true
 	local back = Instance.new("Frame")
 	back.Name = "Back"
 	back.Size = UDim2.fromScale(1, 1)
@@ -69,13 +74,17 @@ local function newSign(): Sign
 	words.Size = UDim2.fromScale(0.88, 0.76)
 	words.Parent = back
 	gui.Parent = folder
+	WorldLabels.add(gui, SIGN_STUDS.X, SIGN_STUDS.Y, WorldLabels.SIGN)
 	return { anchor = anchor, gui = gui, words = words, back = back }
 end
 
-local function show(index: number, at: Vector3, text: string, color: Color3)
+-- `beside` puts it to one side of where it's for, clear of an Item Lift's tube.
+local function show(index: number, at: Vector3, text: string, color: Color3, beside: boolean)
 	local sign = signs[index] or newSign()
 	signs[index] = sign
 	sign.anchor.WorldPosition = at
+	sign.gui.StudsOffset = if beside then Vector3.new(LIFT_SIDE_STUDS, 0, 0) else Vector3.zero
+	WorldLabels.setBase(sign.gui, if beside then Vector2.new(0.5, 0) else Vector2.zero)
 	if sign.words.Text ~= text then
 		sign.words.Text = text
 	end
@@ -100,7 +109,8 @@ local function look()
 			shown,
 			WorldConfig.cellToWorld(plotIndex, here, x, z).Position + Vector3.yAxis * PAD_HEIGHT,
 			text,
-			PAD_COLOR
+			PAD_COLOR,
+			false
 		)
 	end
 
@@ -128,7 +138,7 @@ local function look()
 			local middle =
 				WorldConfig.cellToWorld(plotIndex, here, building.x + (width - 1) / 2, building.z + (depth - 1) / 2)
 			shown += 1
-			show(shown, middle.Position + Vector3.yAxis * LIFT_HEIGHT, text, color)
+			show(shown, middle.Position + Vector3.yAxis * LIFT_HEIGHT, text, color, true)
 		end)
 	end
 

@@ -143,6 +143,9 @@ export type Reveal = { id: number, variant: string, item: string? }
 -- A rare find that the camera could go and look at, while it can't go by itself.
 export type Look = { id: number, variant: string }
 
+-- Where a stuck line on the player's floor breaks: its plot, floor and cell, and that cell in the world.
+export type Stuck = { plotIndex: number, floor: number, x: number, z: number, at: Vector3 }
+
 -- A soft flash over the whole screen.
 export type Flash = { id: number, color: Color3, strength: number }
 
@@ -217,6 +220,8 @@ local Store = {
 	discovery = source(nil :: Discovery?),
 	reveal = source(nil :: Reveal?),
 	look = source(nil :: Look?),
+	-- A line on the floor in sight that has been stuck for a while: where it breaks. See play/StuckLine.
+	stuck = source(nil :: Stuck?),
 	flash = source(nil :: Flash?),
 	-- Goes up by one with each Spark that gets to where it was thrown.
 	sparksLanded = source(0),

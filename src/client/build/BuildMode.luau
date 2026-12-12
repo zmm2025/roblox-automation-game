@@ -136,7 +136,15 @@ local function aim(plotIndex: number, floor: number): (number?, number?)
 	if pinned and mode == "touch" and not (dragTouch or moveTouch) then
 		return pinned.x, pinned.z
 	end
-	local x, z = Aim.cell(plotIndex, floor, Aim.ray(pointer()))
+	local ray = Aim.ray(pointer())
+	if drag and Store.buildPart() == "belt" then
+		-- Dragged onto the Core: the line ends there, joined on.
+		local coreX, coreZ = Aim.core(plotIndex, floor, ray, drag)
+		if coreX and coreZ then
+			return coreX, coreZ
+		end
+	end
+	local x, z = Aim.cell(plotIndex, floor, ray)
 	if x == nil or z == nil or (mode == "mouse" and drag == nil and not Aim.isInside(x, z)) then
 		return nil, nil
 	end

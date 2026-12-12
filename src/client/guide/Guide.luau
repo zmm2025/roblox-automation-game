@@ -70,6 +70,9 @@ local spot: Pointer.Spot? = nil
 
 -- Until when a press on the quest card is pointing at what's holding it up.
 local trackUntil = 0
+-- A break that a press on the stuck-line chip asked to see, and until when.
+local askedBreak: { plotIndex: number, floor: number, x: number, z: number }? = nil
+local breakUntil = 0
 
 -- How things stand ----------------------------------------------------------------------------------------------------
 
@@ -546,6 +549,16 @@ local function refresh()
 		nothing()
 		return
 	end
+	local asked = askedBreak
+	if asked and now < breakUntil and asked.plotIndex == plotIndex then
+		Store.setGuide(lineFor("track_broken", nil, nil), nil)
+		Pointer.show(brokenSpot(plotIndex, asked :: any))
+		if lastId ~= "track_broken" then
+			lastId = "track_broken"
+			Cues.play("Step")
+		end
+		return
+	end
 	local isTracking = now < trackUntil
 	local preview = Orders.preview()
 	-- A gem quest, on any layer. Something new to point out comes first, for its few seconds.
@@ -587,6 +600,14 @@ end
 -- Points at whatever is holding up the quest for a few seconds: what a press on the quest card does.
 function Guide.track()
 	trackUntil = os.clock() + TRACK_SECONDS
+	Spotlight.stop()
+	refresh()
+end
+
+-- Points at where a line breaks for a few seconds, wherever it is: what a press on the stuck-line chip does.
+function Guide.showBreak(plotIndex: number, floor: number, x: number, z: number)
+	askedBreak = { plotIndex = plotIndex, floor = floor, x = x, z = z }
+	breakUntil = os.clock() + TRACK_SECONDS
 	Spotlight.stop()
 	refresh()
 end

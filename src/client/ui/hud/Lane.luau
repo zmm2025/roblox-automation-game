@@ -82,7 +82,8 @@ function Lane.current(): NoticeLane.Lane
 		rows = math.min(count(Store.toasts()), MOST_ROWS),
 		rowHeight = look.rowHeight,
 		rowGap = ROW_GAP,
-		chip = if Store.look() then look.chip * look.chipScale else nil,
+		-- A rare find's Look chip, or else the chip for a stuck line.
+		chip = if Store.look() or Store.stuck() then look.chip * look.chipScale else nil,
 	})
 end
 

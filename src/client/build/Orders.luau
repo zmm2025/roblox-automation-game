@@ -34,6 +34,10 @@ Orders.nothingToUndo = Signal.new() :: any
 -- Goes up when what is on its way changes.
 Orders.version = 0
 
+-- The last change the player made, on os.clock(), and the cells it touched: so that a line they are still building
+-- isn't called stuck.
+Orders.lastEdit = { at = -math.huge, cells = {} :: { { floor: number, x: number, z: number } } }
+
 local pending: { Pending } = {}
 local history = History.new(UNDO_STEPS)
 -- Undos that wait for what is on its way.
@@ -101,6 +105,15 @@ local function send(commands: { Types.Command }, undone: History.Step?)
 	end
 	local change: Pending = { commands = commands, cost = Quote.run(scratch, commands) }
 	local step = History.run(preview, commands)
+	local cells = {}
+	for _, done in step do
+		for _, building in { done.before, done.after } do
+			if building then
+				table.insert(cells, { floor = building.floor, x = building.x, z = building.z })
+			end
+		end
+	end
+	Orders.lastEdit = { at = os.clock(), cells = cells }
 	local over = show(preview, step)
 	table.insert(pending, change)
 	Orders.version += 1

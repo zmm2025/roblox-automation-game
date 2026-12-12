@@ -433,6 +433,9 @@ return {
 
 	hud = {
 		cashPerSecond = "+{cash}/s",
+		-- A chip that comes up when a line on the floor in sight has been stuck for a few seconds. Pressing it points at
+		-- where the line breaks.
+		stuckLine = { touch = "A line is stuck: tap to see", other = "A line is stuck: click to see" },
 		buildButton = "Build",
 		shop = "Shop",
 		codex = "Codex",
