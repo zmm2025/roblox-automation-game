@@ -13,8 +13,9 @@ Design mobile-first: every action must work with one thumb. Use Roblox's Input A
 | Move, jump, camera | Roblox defaults | Defaults | Defaults |
 | Swing pickaxe / interact | Left click on target, or **E** | Tap target | X |
 | Toggle build mode | **B** | Build (hammer) button beside jump | D-pad Up |
-| Menus | Left rail buttons; **M** opens the last one | Left rail | Select |
-| Codex | **C** opens and closes it (Esc also closes) | Codex button on the rail | Y opens and closes it (B also closes) |
+| Menus | Left rail buttons; **M** opens the last one (**Q** or **Esc** closes) | Left rail | Select (**B** closes) |
+| Codex | **C** opens and closes it (**Q** or **Esc** also closes; in build mode **C** copies instead) | Codex button on the rail | Y opens and closes it (**B** also closes; in build mode **Y** upgrades instead) |
+| Settings | **P** opens and closes it (**Q** or **Esc** also closes), or gear button | Gear button (or **More** on phones) | D-pad Down opens it (**B** closes) |
 | **In build mode** | | | |
 | Choose part | **1-7** (pinned slots), click hotbar | Tap hotbar | L1 / R1 |
 | Open build menu | **8** or click slot 8 (**More**) | Tap **More** (slot 8) | Select slot 8 (**More**) |
@@ -46,12 +47,12 @@ Input rules:
 - **Placing over belts:** a machine or other part placed on top of belts replaces them, in one step. Drills and belts don't.
 - **Remove Mode:** hovered building gets a red outline; drag a box to remove everything in it. A popup shows the refund.
 - **Move:** pick a building up with its tier and settings (items inside are lost) and place it like a new one.
-- **Upgrade in place:** upgrade directly on the placed building, including dragging a box over belts to upgrade a run. Upgrades what there is cash for.
-- **Status icons:** float over machines only when something is wrong: **Needs input** (formerly no input) or **Output jammed** (formerly output blocked). As a gentle, non-error hint, when a machine has passed items through in the last few seconds, a small "passing through" marker shows on its tray so players can see that adding another machine down the line would process more. Belts tint slightly by fullness.
+- **Upgrade in place:** upgrade directly on the placed building, including dragging a box over buildings to upgrade several at once. Upgrades what there is cash for. Belts and other logistics are upgraded together through Belt Speed in the Shop, never one by one.
+- **Status icons:** float over machines only when something is wrong: **Needs input** or **Output jammed**. As a gentle, non-error hint, when a machine has passed items through in the last few seconds, a small "passing through" marker shows on its tray so players can see that adding another machine down the line would process more. Belts tint slightly by fullness.
 - **Selection panel (tap a building):** shows building name, what it is doing, rate in items/min, recipe pictures, and buttons for Upgrade, Move, Copy, and Remove.
-- **Sorter filter picker:** tapping a placed **Sorter** (`sorter`) opens a filter picker of item icons (plus "Any Variant" and "Clear") so one thumb chooses which item goes straight ahead.
+- **Sorter filter picker:** tapping a placed **Sorter** (`sorter`) opens a filter picker of item icons (plus "Any Rare" and "Clear") so one thumb chooses which item goes straight ahead.
 - **Cargo Tube channel picker:** tapping a placed **Tube Launcher** (`tube_in`) or **Tube Catcher** (`tube_out`) opens a picker with eight colour channels (**Red**, **Orange**, **Yellow**, **Green**, **Cyan**, **Blue**, **Purple**, **Pink**). Each channel also has a number from `1` to `8`, so colour-blind players can match ends: the number is on every swatch, and in build mode it floats over every Tube Launcher and Tube Catcher. The ring on the tube model takes the chosen channel colour so matching ends read across floors at a glance. While a tube is picked, the numbers of its channel grow and the others fade. Cargo Tubes look like launch and catch with no pipe drawn between them: the Tube Launcher sucks an item up its glass tube with a whoosh, and it drops out of a matching Tube Catcher's tube `1 s` later.
-- **Recipes (formerly Recipe book):** picture cards showing inputs, machine, output, and value. Tap an ingredient to see how to make it. Unknown recipes appear as silhouettes.
+- **Recipes:** picture cards showing inputs, machine, output, and value. Tap an ingredient to see how to make it. Unknown recipes appear as silhouettes.
 - **Undo:** reverts the last placement, removal, move, or upgrade batch (at least 20 steps).
 
 ## 3. HUD
@@ -71,7 +72,7 @@ Input rules:
 
 - **Cash:** the largest text on screen; income per second sits directly under it.
 - **Depth gauge (right edge):** the signature HUD element, drawn as a glowing vertical shaft with a marker per layer, your current position, and the Core Drill's Core Charge toward the next breakthrough.
-- **Core Quest card (formerly order card):** shows the current Core Quest (formerly Core Order) with item picture, progress bar, and reward; tapping it points a world arrow at the bottleneck.
+- **Core Quest card:** shows the current Core Quest with item picture, progress bar, and reward; tapping it points a world arrow at the bottleneck.
 - **Power meter:** once the player has built a Generator (`generator`), shows the current plot power boost against the cap (e.g. `+0%` to `+100%`), with a hint when no Generator has fuel. Building more of the factory never lowers it.
 - **Top middle:** the event chip (the event running, or how long until the next), the power meter, then the Hyper Vein and overcharge chips, each as near the middle as there's room for. They never overlap the cash and bag chip, the Core Quest and Rush cards, the depth gauge or each other, at any screen size: where there isn't room the event chip shows only its time and then only its icon, the Hyper Vein and overcharge chips go one over the other, and a chip with no room at all moves down below what is in the way (`ui/TopRow`).
 - **World cues:** a stuck machine has a spinning red marker over it; a Generator with nothing to burn has a pulsing fuel icon over it, on the same floor and within the same reach; a Sorter shows the item it's set to over it, for every Sorter on the floor in build mode and for those within 20 studs otherwise.
@@ -90,7 +91,8 @@ Input rules:
   - Legendary: gold star
   - Mythic: red burst
   - Secret: white with rainbow edge and a crown
-- **Settings:** Music, Sound FX (formerly effects), and Machines volume sliders; **Visual FX** (formerly Effects level: Full, Reduced, Minimal); Quick Place; Hide Other Items (formerly hide other players' items).
+- **Screens:** the left rail opens **Shop**, **Codex**, **Recore**, and **More** (which links to **Recipes** and **Settings**); the gear opens **Settings**, slot 8 opens the **Build Menu**, and returning with stored earnings opens the **Offline Vault**.
+- **Settings:** Music, Sound FX, and Machines volume in steps of `0` to `10`, plus Mute All (saved with the player's data). Planned for a later pass: **Visual FX** (Full, Reduced, Minimal), Quick Place, and Hide Other Items.
 
 ## 4. Onboarding
 

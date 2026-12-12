@@ -9,7 +9,7 @@ Created in [T3 Code](https://t3.codes).
 ## Docs
 
 - [Vision](docs/vision.md): goals, audience, and look and feel.
-- [Design docs](docs/design/README.md): game design, simulation spec, runtime architecture, UX spec, and v1 content data.
+- [Design docs](docs/design/README.md): game design, simulation spec, UX spec, v1 content data, art style, and runtime architecture.
 - [Contributor guide](AGENTS.md): rules, workflow, architecture, and tool quirks.
 - [Studio CLI reference](tools/studio/README.md): commands for driving Roblox Studio.
 
