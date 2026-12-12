@@ -537,11 +537,27 @@ local function rimSeen(): boolean
 	return camera ~= nil and WorldConfig.layerOfY(camera.CFrame.Y) == 1
 end
 
+-- Whether the camera is inside a floor of a plot, between its deck and its ceiling, so a label there isn't seen through
+-- the deck from the floor below or the ceiling from the floor above.
+local function onFloor(cameraY: number, floor: number): boolean
+	local deck = WorldConfig.floorY(floor)
+	return cameraY >= deck - 2 and cameraY < deck + WorldConfig.FLOOR_HEIGHT - WorldConfig.SLAB_THICKNESS
+end
+
 local function frame()
 	local clock = os.clock()
 	local onRim = rimSeen()
+	local camera = workspace.CurrentCamera
+	local cameraY = if camera then camera.CFrame.Y else 0
 	for _, one in drawn do
 		local centre = centreOf(one.wired)
+		-- Its label shows once it has landed, and a plot's only from the floor it is on.
+		local labelled = one.landsAt == 0
+			and (if one.isGeode then onRim elseif one.wired.plot ~= 0 then onFloor(cameraY, one.wired.floor) else true)
+		local billboard = one.label.Parent :: BillboardGui
+		if billboard.Enabled ~= labelled then
+			billboard.Enabled = labelled
+		end
 		if one.isGeode and one.landsAt == 0 then
 			-- Put away while it can't be seen, and back as it was.
 			if not onRim and one.shownModel then

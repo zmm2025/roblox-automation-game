@@ -144,6 +144,7 @@ local function rewardCard(): any
 		local reward = shown()
 		return if reward then reward.sparks else 0
 	end
+	-- At the bottom, below the toasts; unlocks wait for it to go (see Store).
 	return Panel({
 		Name = "FinaleReward",
 		AnchorPoint = Vector2.new(0.5, 1),

@@ -88,9 +88,11 @@ local function layout(player: Player, name: string)
 	check(left == 0, `the {name} factory was built ({left} left over)`)
 end
 
+-- Completes the quests of the layer the player is on, and stops at the breakthrough, so the next layer's are left.
 local function finishLayer(player: Player)
+	local layer = state(player).data.progress.deepest
 	for _ = 1, 40 do
-		if not playDebug:Invoke("quest", player) then
+		if not playDebug:Invoke("quest", player) or state(player).data.progress.deepest > layer then
 			return
 		end
 	end
@@ -236,6 +238,7 @@ local function run()
 	)
 
 	-- The finale.
+	check(state(a).data.progress.beacon == 0, "the Star Beacon isn't lit before layer 6 is done")
 	finishLayer(a)
 	local function beaconOf(): any
 		return client(a, "rim").beacons[tostring(plotIndex)]

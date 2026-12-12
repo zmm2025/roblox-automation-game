@@ -53,11 +53,14 @@ local RECORE_WAIT = 1.2
 -- How long the card with the reward stays up.
 local REWARD_SECONDS = 9
 local COINS = 40
--- Where the camera is on the Rim: this far in towards the shaft's middle from the Beacon, and this high, as a share of
--- the Beacon's height, and the same for what it looks at.
-local EYE_IN = 78
-local EYE_UP = 0.45
-local LOOK_UP = 0.5
+-- Where the camera is on the Rim: this far in towards the shaft's middle from the Beacon, which keeps it on the Beacon's
+-- side of the Core's crown, this far to one side, and this high, looking up at the whole Beacon with this much room over
+-- its star. It widens its view, up to the most, for a tall one.
+local EYE_IN = 50
+local EYE_SIDE = 36
+local EYE_UP = 10
+local STAR_ROOM = 10
+local SHOT_FIELD = { least = 70, most = 92, room = 1.15 }
 -- Where it looks at the Core from: this far out over the shaft from its middle, and this high.
 local CORE_OUT = 30
 local CORE_UP = 12
@@ -146,13 +149,23 @@ local function ignite(at: Vector3, tier: number, big: boolean)
 	end
 end
 
--- Where the camera looks at a Beacon from, and what it looks at.
-local function beaconShot(plotIndex: number, tier: number): CFrame
+-- Where the camera looks at a Beacon from, aimed halfway between its foot and over its star, and how wide it sees.
+local function beaconShot(plotIndex: number, tier: number): (CFrame, number)
 	local ground = StarBeacons.groundOf(plotIndex)
 	local star = StarBeacons.starAt(plotIndex, tier)
-	local height = math.max(star.Y - ground.Y, 30)
-	local eye = ground * Vector3.new(0, height * EYE_UP + 8, -EYE_IN)
-	return CFrame.lookAt(eye, ground * Vector3.new(0, height * LOOK_UP, 0))
+	local top = math.max(star.Y - ground.Y, 30) + STAR_ROOM
+	local across = math.sqrt(EYE_SIDE * EYE_SIDE + EYE_IN * EYE_IN)
+	local low, high = math.atan(-EYE_UP / across), math.atan((top - EYE_UP) / across)
+	local aim = EYE_UP + across * math.tan((low + high) / 2)
+	local eye = ground * Vector3.new(EYE_SIDE, EYE_UP, -EYE_IN)
+	local field = math.clamp(math.deg(high - low) * SHOT_FIELD.room, SHOT_FIELD.least, SHOT_FIELD.most)
+	return CFrame.lookAt(eye, ground * Vector3.new(0, aim, 0)), field
+end
+
+-- The field of view on the way to a shot that sees `field`: widening in the middle of the move.
+local function widening(fieldBefore: number, field: number, t: number): number
+	local base = fieldBefore + (field - fieldBefore) * smooth(t)
+	return base + math.max(WIDE_FIELD_OF_VIEW - base, 0) * math.sin(math.pi * t)
 end
 
 -- Where the camera looks at the Core from, over the shaft, on a floor or the Rim's crown.
@@ -310,13 +323,12 @@ local function full(plotIndex: number, tier: number)
 		Shake.setRumble(0)
 		Shake.add(0.4)
 		Cues.play("Ride")
-		local rim = beaconShot(plotIndex, tier)
+		local rim, rimField = beaconShot(plotIndex, tier)
 		run.over(RISE_SECONDS, function(t)
 			camera.CFrame = through(core, rim, t)
-			local wide = math.sin(math.pi * t)
-			camera.FieldOfView = fieldBefore + (WIDE_FIELD_OF_VIEW - fieldBefore) * wide
+			camera.FieldOfView = widening(fieldBefore, rimField, t)
 		end)
-		camera.FieldOfView = fieldBefore
+		camera.FieldOfView = rimField
 
 		-- The Beacon comes up, a segment at a time, and its star lights.
 		local lit = false
@@ -355,7 +367,7 @@ local function short(plotIndex: number, from: number, to: number, withCore: bool
 	cinematic(to, SHORT_RETURN_SECONDS, function(camera, run)
 		local start = camera.CFrame
 		local fieldBefore = camera.FieldOfView
-		local beacon = beaconShot(plotIndex, to)
+		local beacon, beaconField = beaconShot(plotIndex, to)
 		local last = start
 		Cues.play("Ride")
 		if withCore then
@@ -379,14 +391,15 @@ local function short(plotIndex: number, from: number, to: number, withCore: bool
 			last = camera.CFrame
 			run.over(SHORT_RISE_SECONDS * 0.7, function(t)
 				camera.CFrame = last:Lerp(beacon, smooth(t))
+				camera.FieldOfView = fieldBefore + (beaconField - fieldBefore) * smooth(t)
 			end)
 		else
 			run.over(SHORT_RISE_SECONDS, function(t)
 				camera.CFrame = through(start, beacon, t)
-				camera.FieldOfView = fieldBefore + (WIDE_FIELD_OF_VIEW - fieldBefore) * math.sin(math.pi * t)
+				camera.FieldOfView = widening(fieldBefore, beaconField, t)
 			end)
-			camera.FieldOfView = fieldBefore
 		end
+		camera.FieldOfView = beaconField
 
 		-- Grows a segment and takes its new colour, or just lights again.
 		if not run.skipped() then
