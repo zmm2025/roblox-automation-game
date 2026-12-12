@@ -404,7 +404,7 @@ return {
 			gamepad = "Press {key} to mine a Geode",
 		},
 		geode_line = {
-			prompt = "Put a Drill on a Geode and belt it into the Geode Cracker",
+			prompt = "Put a Drill on a Geode and belt it to the Cracker",
 		},
 		find_geodes = {
 			prompt = "Geodes are on Layer {layer}. Tap {layer} on the right",
@@ -536,9 +536,9 @@ return {
 		},
 		-- On the first cell where a line stops.
 		breaks = {
-			needsBelt = "Needs a belt here",
+			needsBelt = "Needs a belt",
 			beltEnds = "Belt ends here",
-			wrongWay = "Facing the wrong way",
+			wrongWay = "Wrong way",
 		},
 	},
 
@@ -630,7 +630,7 @@ return {
 		toRim = "Top Rim",
 		lockedFloor = "Locked",
 		-- On the rail: what tapping a layer or the Rim does, and what it says when it does it.
-		goTo = "{name}: tap to go there",
+		goTo = "{name}: tap to go",
 		here = "{name}: you are here",
 		rimShort = "Rim",
 		rimTip = "Top Rim: tap to go up",
@@ -640,7 +640,7 @@ return {
 		downTo = "Down to Layer {layer}",
 		upTo = "Up to Layer {layer}",
 		-- Over an Item Lift whose far end can't take anything.
-		blocked = "Far end blocked",
+		blocked = "Exit blocked",
 	},
 
 	pickaxe = {
