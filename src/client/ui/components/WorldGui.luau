@@ -1,6 +1,6 @@
 --!strict
 --# selene: allow(mixed_table)
--- Something that floats over a place in the world, under the rest of the UI.
+-- Something that floats over a place in the world, under the rest of the UI unless `order` says otherwise.
 --   WorldGui { name = "BuildTip", at = function() return Vector3.zero end, children... }
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -15,6 +15,8 @@ export type Props = {
 	name: string,
 	-- Read each frame.
 	at: () -> Vector3,
+	-- Its draw order among the ScreenGuis: Theme.zIndex.world when left out.
+	order: (number | () -> number)?,
 	[any]: any,
 }
 
@@ -33,7 +35,7 @@ return function(props: Props): any
 	end))
 	return New("ScreenGui")({
 		Name = props.name,
-		DisplayOrder = Theme.zIndex.world,
+		DisplayOrder = props.order or Theme.zIndex.world,
 		ResetOnSpawn = false,
 		-- So that its pixels are the camera's, which stop short of a notch.
 		ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets,

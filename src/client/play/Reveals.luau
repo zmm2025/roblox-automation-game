@@ -2,7 +2,8 @@
 -- Rare finds on the player's own plot, as they happen. The server says a variant is on its way; when its item first
 -- shows up on a belt, it gets its moment there. A Shiny gets a sting and a burst, a Golden a soft flash and the camera
 -- pushing in to look, and a Prismatic or a Voidheart the whole screen. Effects are pooled, flashes and camera moves are
--- spaced out, and the big moments queue, so a rush of them still reads well.
+-- spaced out, and the big moments queue, so a rush of them still reads well. While one of those has the screen, the
+-- rest waits for it to be over: the notices, the cards and the button to go and look.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -102,9 +103,9 @@ local function follower(plotIndex: number, variant: string, uid: number?, start:
 	end
 end
 
-local function push(follow: () -> Vector3?, seconds: number)
+local function push(follow: () -> Vector3?, seconds: number, wide: boolean?)
 	lastPush = os.clock()
-	LookAt.play(follow, seconds)
+	LookAt.play(follow, seconds, wide)
 end
 
 -- Offers a button to go and look, for when the camera can't go by itself.
@@ -148,7 +149,8 @@ local function playMoment(moment: Moment)
 	local pushed = false
 	if follow and mayPush() then
 		pushed = true
-		push(follow, BIG_PUSH_SECONDS)
+		-- Further back, so that the find has room around it in the shot.
+		push(follow, BIG_PUSH_SECONDS, true)
 	end
 	task.delay(HOLD_SECONDS, function()
 		Shake.add(0.7)
@@ -194,7 +196,7 @@ local function reveal(variant: string, item: string?, follow: (() -> Vector3?)?,
 	end
 	if variant == "golden" then
 		flash(variant, 0.3)
-		if follow and at and mayPush() then
+		if follow and at and mayPush() and Store.reveal() == nil then
 			push(follow, PUSH_SECONDS)
 			banner(variant)
 		elseif at then
@@ -265,7 +267,10 @@ local function step()
 			reveal(waiting.variant, nil, nil, waiting.said)
 		end
 	end
-	if Store.look() and now > lookUntil then
+	if Store.look() and Store.reveal() then
+		-- Its time starts once the reveal is over.
+		lookUntil = math.max(lookUntil, now + LOOK_SECONDS)
+	elseif Store.look() and now > lookUntil then
 		Store.setLook(nil)
 		lookFor = nil
 	end

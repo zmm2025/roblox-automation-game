@@ -13,10 +13,11 @@ local NoticeLane = {}
 NoticeLane.SMALLEST = 0.55
 
 export type Input = {
-	-- How tall the screen is, how far down the chips across the top reach, and where the toasts go when nothing is in
-	-- the way.
+	-- How tall the screen is, how far down the chips across the top and the guide's banner reach, and where the toasts
+	-- go when nothing is in the way.
 	height: number,
 	topRowBottom: number,
+	guideBottom: number?,
 	usualTop: number,
 	-- Kept clear around the lane.
 	gap: number,
@@ -60,7 +61,7 @@ end
 
 function NoticeLane.place(input: Input): Lane
 	local tall = needs(input)
-	local highest = input.topRowBottom + input.gap
+	local highest = math.max(input.topRowBottom, input.guideBottom or 0) + input.gap
 	local top, scale
 	local hidden = false
 	local panel = input.panel

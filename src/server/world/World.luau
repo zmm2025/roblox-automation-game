@@ -23,10 +23,11 @@ function World.start()
 	local liftRode = remoteEvent("LiftRode", remotes)
 	local travelTo = remoteEvent("TravelTo", remotes)
 	local poolLaunched = remoteEvent("PoolLaunched", remotes)
+	local keptOut = remoteEvent("KeptOut", remotes)
 	remotes.Parent = ReplicatedStorage
 
 	PlotService.start(WorldBuilder.build())
-	LiftService.start(liftRode, travelTo)
+	LiftService.start(liftRode, travelTo, keptOut)
 	PoolService.start(poolLaunched)
 end
 

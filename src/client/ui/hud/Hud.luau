@@ -28,6 +28,7 @@ local RushCard = require("./RushCard")
 local Settings = require(ReplicatedStorage.Shared.rules.Settings)
 local Store = require("../../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
+local StuckChip = require("./StuckChip")
 local Text = require(ReplicatedStorage.Shared.util.Text)
 local Theme = require("../Theme")
 local TopRow = require("../TopRow")
@@ -51,6 +52,7 @@ local REGULAR = {
 	boost = 34,
 	event = 42,
 	fuel = 30,
+	stuck = 46,
 	barBottom = 18,
 	-- How tall the build bar is.
 	barHeight = 214,
@@ -71,6 +73,7 @@ local COMPACT = {
 	boost = 24,
 	event = 28,
 	fuel = 22,
+	stuck = 30,
 	barBottom = 4,
 	barHeight = 135,
 	-- Keeps things in the middle clear of those on the right, which stick out further than those on the left.
@@ -173,6 +176,10 @@ local function Layout(compact: boolean): any
 		elseif #widths == 1 then
 			table.insert(items, { id = "boosts", forms = { { width = widths[1], height = layout.boost } } })
 		end
+		if StuckChip.isShown() then
+			local width = chipWidth(layout.stuck, StuckChip.texts())
+			table.insert(items, { id = "stuck", forms = { { width = width, height = layout.stuck } } })
+		end
 		local shown = {
 			order = not Store.buildActive() and Store.order() ~= nil,
 			rush = not Store.buildActive() and Store.rush() ~= nil,
@@ -198,6 +205,13 @@ local function Layout(compact: boolean): any
 		return function()
 			local placed = topRow()[id]
 			return if placed then UDim2.fromOffset(placed.x, placed.y) else UDim2.fromOffset(0, top)
+		end
+	end
+	-- The top middle of where something goes, for what grows from there as it comes in.
+	local function placedMiddle(id: string): () -> UDim2
+		return function()
+			local placed = topRow()[id]
+			return if placed then UDim2.fromOffset(placed.x + placed.width / 2, placed.y) else UDim2.fromOffset(0, top)
 		end
 	end
 	local function formOf(id: string): () -> number
@@ -250,6 +264,12 @@ local function Layout(compact: boolean): any
 				return formOf("boosts")() == 2
 			end,
 			Position = placedAt("boosts"),
+		}),
+
+		StuckChip.View({
+			height = layout.stuck,
+			AnchorPoint = Vector2.new(0.5, 0),
+			Position = placedMiddle("stuck"),
 		}),
 
 		-- Still there, smaller, in build mode: a Rush runs on while the player builds.

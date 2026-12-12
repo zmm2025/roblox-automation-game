@@ -7,6 +7,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Clearing = require(script.Parent.Parent.camera.Clearing)
 local Comfort = require("../state/Comfort")
 local Cues = require("../play/Cues")
 local LayerPalettes = require(ReplicatedStorage.Shared.LayerPalettes)
@@ -14,7 +15,6 @@ local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
 local Pieces = require(script.Parent.Parent.factory.Pieces)
 local Shake = require(script.Parent.Shake)
 local ShotChoice = require(script.Parent.Parent.camera.ShotChoice)
-local Sight = require(script.Parent.Parent.camera.Sight)
 local SimClient = require(script.Parent.Parent.sim.SimClient)
 local Store = require("../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
@@ -276,31 +276,6 @@ local function fade(plotIndex: number, layer: number, cash: number)
 	task.wait(ARRIVE_SECONDS)
 end
 
--- The decorations of a layer's caves near a point, which are only for show and so are often not solid.
-local function caveParts(layer: number, near: Vector3): { BasePart }
-	local found: { BasePart } = {}
-	local dressing = workspace:FindFirstChild("CaveProps")
-	if dressing == nil then
-		return found
-	end
-	for _, folder in dressing:GetChildren() do
-		local name = folder.Name
-		if name:sub(-#`Layer{layer}`) ~= `Layer{layer}` and name:sub(-#`Floor{layer}`) ~= `Floor{layer}` then
-			continue
-		end
-		for _, part in folder:GetDescendants() do
-			if
-				part:IsA("BasePart")
-				and part.Transparency < 0.6
-				and (part.Position - near).Magnitude < CLEAR_REACH + part.Size.Magnitude / 2
-			then
-				table.insert(found, part)
-			end
-		end
-	end
-	return found
-end
-
 -- The way to frame the end of the ride with the least of the cave in the way, all the way from where the camera starts
 -- to where it eases back to. `view` places a shot.
 local function clearestLow(layer: number, view: (Shot) -> CFrame, skip: { Instance }): Shot
@@ -312,22 +287,13 @@ local function clearestLow(layer: number, view: (Shot) -> CFrame, skip: { Instan
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = skip
 	local first = view(LOW)
-	local parts = caveParts(layer, first.Position)
+	local parts = Clearing.caveParts(layer, first.Position, CLEAR_REACH)
 	local counts: { number } = {}
 	for _, shot in shots do
 		local frame = view(shot)
 		local target = frame.Position + frame.LookVector * (shot.at - shot.eye).Magnitude
-		local count = 0
-		for _, eye in { frame.Position, (frame * CFrame.new(0, 0, ARRIVE_BACK_STUDS)).Position } do
-			if workspace:Raycast(target, eye - target, params) then
-				count += 1
-			end
-			for _, part in parts do
-				if Sight.meets(part.CFrame, part.Size, eye, target, CLEAR_MARGIN) then
-					count += 1
-				end
-			end
-		end
+		local eyes = { frame.Position, (frame * CFrame.new(0, 0, ARRIVE_BACK_STUDS)).Position }
+		local count = Clearing.count(target, eyes, params, parts, CLEAR_MARGIN)
 		table.insert(counts, count)
 		if count == 0 then
 			break

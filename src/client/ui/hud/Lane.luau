@@ -1,6 +1,6 @@
 --!strict
 -- The lane the notices share, worked out by NoticeLane from what is on the screen now. Read by the toasts and the chip
--- that asks to look at a rare find.
+-- that asks to look at a rare find. It goes below the guide's banner as well as the chips across the top.
 
 local NoticeLane = require("../NoticeLane")
 local Store = require("../../state/Store")
@@ -72,9 +72,10 @@ function Lane.current(): NoticeLane.Lane
 		local middle = height / 2 + (if compact then 4 else 0)
 		panel = { top = middle - tall / 2, bottom = middle + tall / 2 }
 	end
-	return NoticeLane.place({
+	local lane = NoticeLane.place({
 		height = height,
 		topRowBottom = Viewport.topRowBottom(),
+		guideBottom = Viewport.guideBottom(),
 		usualTop = look.top,
 		gap = GAP,
 		floor = floorOf(height, compact),
@@ -82,9 +83,14 @@ function Lane.current(): NoticeLane.Lane
 		rows = math.min(count(Store.toasts()), MOST_ROWS),
 		rowHeight = look.rowHeight,
 		rowGap = ROW_GAP,
-		-- A rare find's Look chip, or else the chip for a stuck line.
-		chip = if Store.look() or Store.stuck() then look.chip * look.chipScale else nil,
+		-- A rare find's Look chip.
+		chip = if Store.look() then look.chip * look.chipScale else nil,
 	})
+	if Store.reveal() then
+		-- A rare find's reveal has the screen: the notices wait for it to be over.
+		lane.hidden = true
+	end
+	return lane
 end
 
 return Lane

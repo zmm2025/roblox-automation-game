@@ -438,6 +438,10 @@ return {
 		-- A chip that comes up when a line on the floor in sight has been stuck for a few seconds. Pressing it points at
 		-- where the line breaks.
 		stuckLine = { touch = "Line stuck: tap to find", other = "Line stuck: click to find" },
+		-- Beside the guide's arrow at the edge of the screen, while the free rock it points at is out of view.
+		rockThisWay = "Rock this way",
+		-- A card for something new, said in one line in the notices instead while building: its title and its name.
+		cardLine = "{title} {name}",
 		buildButton = "Build",
 		shop = "Shop",
 		codex = "Codex",
@@ -670,6 +674,8 @@ return {
 		upTo = "Up to Layer {layer}",
 		-- Over an Item Lift whose far end can't take anything.
 		blocked = "Exit blocked",
+		-- After a fall onto a layer they haven't opened: they're put back on their deepest open floor, this layer.
+		keptOut = "Locked layer! Back to Layer {layer}",
 	},
 
 	pickaxe = {

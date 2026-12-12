@@ -20,6 +20,8 @@ export type Spot = {
 	height: number,
 	-- The way for a belt, if that's what it is. Otherwise the trail comes from the player.
 	path: { Vector3 }?,
+	-- What the arrow at the edge of the screen says while this is out of view, if anything.
+	label: string?,
 }
 
 local Pointer = {}
@@ -233,6 +235,11 @@ end
 -- Where it's pointing.
 function Pointer.at(): Vector3?
 	return if shown then shown.frame.Position + Vector3.yAxis * shown.height else nil
+end
+
+-- What the arrow at the edge of the screen says while what it points at is out of view.
+function Pointer.label(): string?
+	return if shown then shown.label else nil
 end
 
 -- A block of cells on a floor.

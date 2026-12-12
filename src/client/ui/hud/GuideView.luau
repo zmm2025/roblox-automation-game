@@ -9,6 +9,7 @@ local RunService = game:GetService("RunService")
 local Comfort = require("../../state/Comfort")
 local Actions = require("../../input/Actions")
 local Anchors = require("../Anchors")
+local EdgeAim = require("../EdgeAim")
 local Icon = require("../components/Icon")
 local KeyHint = require("../components/KeyHint")
 local Label = require("../components/Label")
@@ -29,10 +30,17 @@ local COMPACT = { height = 34, text = 18, top = 80, shift = -34, buildTop = 34, 
 local ARROW = 64
 local BOB = 12
 local BOB_SECONDS = 0.45
--- How far from the edges of the screen it stays, for something out of view.
-local EDGE = 90
--- And from the sides while building by touch, which has buttons there.
+-- For something out of view, where the arrow's point keeps to, in design pixels from the edges: clear of the depth
+-- gauge on the right, the menu on the left while it shows, the cash and quest card at the top, and the buttons and
+-- hotbar at the bottom. See EdgeAim.
+local EDGES = {
+	regular = { side = 170, rail = 230, top = 190, bottom = 160, buildBottom = 262 },
+	compact = { side = 110, rail = 140, top = 100, bottom = 100, buildBottom = 165 },
+}
+-- From the sides while building by touch, which has buttons there.
 local BUTTONS_EDGE = 250
+-- Between the arrow's point and what it says.
+local LABEL_GAP = 12
 
 local KEY = "{key}"
 
@@ -110,16 +118,25 @@ local function Banner(layout: typeof(REGULAR)): any
 		return if guide and string.find(guide.text, KEY, 1, true) then guide.action else nil
 	end
 
+	local function topOf(): number
+		local isBuilding = Store.buildActive()
+		-- And below the event chip, the power meter and the chips under it, however many there are.
+		return math.max(if isBuilding then layout.buildTop else layout.top, Viewport.topRowBottom() + layout.gap)
+	end
+	-- For the notices, which go below it.
+	Vide.effect(function()
+		Viewport.guideBottom(if present() then topOf() + layout.height else 0)
+	end)
+	Vide.cleanup(function()
+		Viewport.guideBottom(0)
+	end)
+
 	return New("Frame")({
 		Name = "Banner",
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = function()
-			local isBuilding = Store.buildActive()
-			local shift = if isBuilding then layout.buildShift else layout.shift
-			-- And below the event chip, the power meter and the chips under it, however many there are.
-			local top =
-				math.max(if isBuilding then layout.buildTop else layout.top, Viewport.topRowBottom() + layout.gap)
-			return UDim2.new(0.5, shift, 0, top)
+			local shift = if Store.buildActive() then layout.buildShift else layout.shift
+			return UDim2.new(0.5, shift, 0, topOf())
 		end,
 		AutomaticSize = Enum.AutomaticSize.X,
 		Size = UDim2.fromOffset(0, layout.height),
@@ -191,12 +208,21 @@ local function Finger(): any
 		Shape.corner(18),
 		Shape.outline(5, Theme.colors.gold),
 	})
+	local note: TextLabel = Label({
+		Name = "Note",
+		Text = "",
+		size = 24,
+		AutomaticSize = Enum.AutomaticSize.XY,
+		Visible = false,
+		ZIndex = 8,
+	})
 	local root: Frame = New("Frame")({
 		Name = "Finger",
 		BackgroundTransparency = 1,
 		Size = UDim2.fromScale(1, 1),
 		arrow,
 		ring,
+		note,
 	})
 
 	-- Puts the arrow's point somewhere, in pixels from the root's corner. `turn` is which way it points: 0 is down.
@@ -236,6 +262,7 @@ local function Finger(): any
 		end
 		ring.Visible = false
 		arrow.Visible = false
+		note.Visible = false
 
 		-- Towards whatever is out of view in the world.
 		local target, camera = Pointer.at(), workspace.CurrentCamera
@@ -257,12 +284,43 @@ local function Finger(): any
 			way = Vector2.new(point.X, point.Y) - camera.ViewportSize / 2
 		end
 		way = if way.Magnitude > 0.001 then way.Unit else Vector2.new(0, 1)
-		local middle = size / 2
-		local isCrowded = Vide.untrack(Store.buildActive) and Vide.untrack(Store.inputMode) == "touch"
-		local room = middle - Vector2.new(if isCrowded then BUTTONS_EDGE else EDGE, EDGE) * Viewport.scale()
-		local reach = math.min(room.X / math.max(math.abs(way.X), 1e-3), room.Y / math.max(math.abs(way.Y), 1e-3))
-		local at = middle + way * reach
-		aim(at.X, at.Y, math.deg(math.atan2(way.Y, way.X)) - 90, beat)
+		local scale = Viewport.scale()
+		local edges = if Vide.untrack(Viewport.compact) then EDGES.compact else EDGES.regular
+		local isBuilding = Vide.untrack(Store.buildActive)
+		local side = if isBuilding and Vide.untrack(Store.inputMode) == "touch"
+			then math.max(edges.side, BUTTONS_EDGE)
+			else edges.side
+		local top = math.max(edges.top, Vide.untrack(Viewport.topRowBottom), Vide.untrack(Viewport.guideBottom))
+		local placed = EdgeAim.place({
+			width = size.X,
+			height = size.Y,
+			way = { x = way.X, y = way.Y },
+			box = {
+				left = (if isBuilding then side else math.max(side, edges.rail)) * scale,
+				top = (top + LABEL_GAP) * scale,
+				right = size.X - side * scale,
+				bottom = size.Y - (if isBuilding then edges.buildBottom else edges.bottom) * scale,
+			},
+		})
+		aim(placed.x, placed.y, placed.turn, beat)
+		local label = Pointer.label()
+		if label then
+			-- On the inside of the arrow, away from the edge.
+			local x, y = placed.x / scale, placed.y / scale
+			local out = ARROW + LABEL_GAP
+			if placed.side == "left" then
+				note.AnchorPoint = Vector2.new(0, 0.5)
+				note.Position = UDim2.fromOffset(x + out, y)
+			elseif placed.side == "right" then
+				note.AnchorPoint = Vector2.new(1, 0.5)
+				note.Position = UDim2.fromOffset(x - out, y)
+			else
+				note.AnchorPoint = Vector2.new(0.5, 0)
+				note.Position = UDim2.fromOffset(x, y + out)
+			end
+			note.Text = label
+			note.Visible = true
+		end
 	end
 	Vide.cleanup(RunService.PreRender:Connect(frame))
 	return root

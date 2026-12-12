@@ -64,6 +64,9 @@ local lastActs = ""
 local actedAt = 0
 local lastId: string? = nil
 
+-- What in the world the guide's step points at, if it does.
+local pointingFor: Steps.Target? = nil
+
 local spotFor: string? = nil
 local spotAt = 0
 local spot: Pointer.Spot? = nil
@@ -276,6 +279,37 @@ local function nearestOf(plotIndex: number, floor: number, nodes: { Flow.Cell })
 	return at
 end
 
+-- Whether a point in the world is on the screen.
+local function inView(position: Vector3): boolean
+	local camera = workspace.CurrentCamera
+	if camera == nil then
+		return false
+	end
+	local _, visible = camera:WorldToViewportPoint(position)
+	return visible
+end
+
+-- A free ore node for a Drill on a floor: the nearest of those in view, or else the nearest of all, which may well be
+-- behind the player. The arrow at the edge of the screen says it's a rock while it's out of view.
+local function freeRock(plotIndex: number, floor: number, preview: Preview.Preview): Pointer.Spot?
+	local free = Flow.freeNodes(preview, floor)
+	local seen: { Flow.Cell } = {}
+	for _, node in free do
+		local middle = WorldConfig.cellToWorld(plotIndex, floor, node.x + 0.5, node.z + 0.5).Position
+		if inView(middle) then
+			table.insert(seen, node)
+		end
+	end
+	local at = nearestOf(plotIndex, floor, if #seen > 0 then seen else free)
+	if at == nil then
+		return nil
+	end
+	local size = Content.nodeSize
+	local found = Pointer.cells(plotIndex, floor, at.x, at.z, size, size)
+	found.label = Strings.hud.rockThisWay
+	return found
+end
+
 -- The node to mine: the first one to begin with, as it's by the Core, and then whichever is nearest.
 local function oreSpot(plotIndex: number, preview: Preview.Preview): Pointer.Spot?
 	local at: Flow.Cell = Content.floors[FLOOR].nodes[1]
@@ -342,8 +376,7 @@ local function spotOf(
 	elseif survey == nil then
 		return nil
 	elseif target == "drillSpot" then
-		local node = Flow.freeNodes(preview, FLOOR)[1]
-		return if node then Pointer.cells(plotIndex, FLOOR, node.x, node.z, 2, 2) else nil
+		return freeRock(plotIndex, FLOOR, preview)
 	elseif target == "forgeSpot" then
 		local at = Flow.forgeSpot(preview, FLOOR)
 		return if at then Pointer.cells(plotIndex, FLOOR, at.x, at.z, 2, 2) else nil
@@ -414,11 +447,12 @@ end
 -- Showing it ----------------------------------------------------------------------------------------------------------
 
 local function nothing()
+	pointingFor = nil
 	Pointer.show(nil)
 	Store.setGuide(nil, nil)
 end
 
--- With a Drill in hand: the nearest free ore node, which may well be behind the player. Nil otherwise.
+-- With a Drill in hand: a free ore node for it (see freeRock). Nil otherwise.
 local function nodeSpot(): Pointer.Spot?
 	local part = Store.buildPart()
 	if not Store.buildActive() or part == nil or Kinds.of[part] ~= "drill" then
@@ -429,13 +463,12 @@ local function nodeSpot(): Pointer.Spot?
 	if plotIndex == nil or floor == nil or preview == nil then
 		return nil
 	end
-	local at = nearestOf(plotIndex, floor, Flow.freeNodes(preview, floor))
-	local size = Content.nodeSize
-	return if at then Pointer.cells(plotIndex, floor, at.x, at.z, size, size) else nil
+	return freeRock(plotIndex, floor, preview)
 end
 
 -- With nothing to teach, there may still be something new to point at.
 local function showSpotlight()
+	pointingFor = nil
 	Pointer.show(nodeSpot())
 	local anchor, part = Spotlight.current()
 	if part then
@@ -476,6 +509,7 @@ local function show(
 		end
 		Store.setGuide(lineFor(id, ACTIONS[id], step.part, values), anchor)
 	end
+	pointingFor = if step.pick == nil then step.target else nil
 	if step.target and step.pick == nil and Store.screen() == nil then
 		local drills = if survey then #survey.drills else 0
 		local forges = if survey then #survey.forges else 0
@@ -547,6 +581,7 @@ local function showBottleneck(plotIndex: number, preview: Preview.Preview): bool
 		return false
 	end
 	local broken = found :: Trace.Break
+	pointingFor = nil
 	Store.setGuide(lineFor("track_broken", nil, nil), nil)
 	Pointer.show(brokenSpot(plotIndex, broken))
 	if lastId ~= "track_broken" then
@@ -613,11 +648,27 @@ local function refresh()
 	end
 end
 
+-- With a Drill in hand and no free rock in view, the way to one comes first: the arrow at the edge of the screen points
+-- there, saying so, instead of at a button for something else, such as the Shop.
+local function update()
+	refresh()
+	if Store.cinematic() or (askedBreak and os.clock() < breakUntil) then
+		return
+	end
+	local rock = nodeSpot()
+	local rockInView = rock ~= nil and inView(rock.frame.Position)
+	if Steps.rockFirst(rock ~= nil, rockInView, pointingFor) then
+		pointingFor = nil
+		Store.setGuide(nil, nil)
+		Pointer.show(rock)
+	end
+end
+
 -- Points at whatever is holding up the quest for a few seconds: what a press on the quest card does.
 function Guide.track()
 	trackUntil = os.clock() + TRACK_SECONDS
 	Spotlight.stop()
-	refresh()
+	update()
 end
 
 -- Points at where a line breaks for a few seconds, wherever it is: what a press on the stuck-line chip does.
@@ -625,7 +676,7 @@ function Guide.showBreak(plotIndex: number, floor: number, x: number, z: number)
 	askedBreak = { plotIndex = plotIndex, floor = floor, x = x, z = z }
 	breakUntil = os.clock() + TRACK_SECONDS
 	Spotlight.stop()
-	refresh()
+	update()
 end
 
 -- Stops pointing at a break that showBreak pointed at: it has been mended.
@@ -633,7 +684,7 @@ function Guide.endBreak()
 	if askedBreak then
 		askedBreak = nil
 		breakUntil = 0
-		refresh()
+		update()
 	end
 end
 
@@ -641,7 +692,7 @@ function Guide.start()
 	Pointer.start()
 	task.spawn(function()
 		while true do
-			refresh()
+			update()
 			task.wait(STEP_SECONDS)
 		end
 	end)

@@ -4,10 +4,12 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local CardRoute = require("./CardRoute")
 local Comfort = require("./Comfort")
 local Codex = require(ReplicatedStorage.Shared.rules.Codex)
 local MomentQueue = require("./MomentQueue")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
+local Text = require(ReplicatedStorage.Shared.util.Text)
 local Vide = require(ReplicatedStorage.Packages.Vide)
 
 local source = Vide.source
@@ -226,6 +228,8 @@ local Store = {
 	look = source(nil :: Look?),
 	-- A line on the floor in sight that has been stuck for a while: where it breaks. See play/StuckLine.
 	stuck = source(nil :: Stuck?),
+	-- Whether a line of the player's has reached the Core at least once, this visit or before. See play/StuckLine.
+	lineJoined = source(false),
 	flash = source(nil :: Flash?),
 	-- Goes up by one with each Spark that gets to where it was thrown.
 	sparksLanded = source(0),
@@ -371,6 +375,10 @@ function Store.setBuildActive(active: boolean)
 		Store.screen(nil)
 	end
 	Store.buildActive(active)
+	if active then
+		-- Not over what's being built: a card that's up goes into the notices instead.
+		Store.laneMoment()
+	end
 	if not active then
 		Store.buildTool("place")
 		Store.buildPart(nil)
@@ -593,8 +601,15 @@ function Store.tick(text: string, icon: string, seconds: number?)
 	end)
 end
 
--- Shows a banner across the screen. `fill` is one of Theme.fills.
+-- How often something waiting for a rare find's reveal to be over looks again.
+local REVEAL_WAIT_SECONDS = 0.3
+
+-- Shows a banner across the screen. `fill` is one of Theme.fills. It waits for a rare find's reveal to be over.
 function Store.showBanner(title: string, text: string, icon: string, fill: string, seconds: number?)
+	if Store.reveal() then
+		task.delay(REVEAL_WAIT_SECONDS, Store.showBanner, title, text, icon, fill, seconds)
+		return
+	end
 	lastBanner += 1
 	local id = lastBanner
 	Store.banner(table.freeze({ id = id, title = title, text = text, icon = icon, fill = fill }))
@@ -629,6 +644,18 @@ local leaving = false
 
 local showNextMoment: () -> ()
 
+-- Says a moment in the notices instead of on its card.
+local function sayMoment(moment: Moment)
+	Store.toast(
+		Text.fill(Strings.hud.cardLine, { title = moment.title, name = moment.name }),
+		"success",
+		moment.icons[1]
+	)
+	if moment.note then
+		Store.toast(moment.note, "success", "sparkle")
+	end
+end
+
 -- Takes down a moment, if it's the one that's showing.
 local function endMoment(id: number)
 	local moment = moments[1]
@@ -649,14 +676,20 @@ function showNextMoment()
 	if moment == nil then
 		return
 	end
+	local route = CardRoute.of({ building = Store.buildActive(), revealing = Store.reveal() ~= nil })
 	local isBusy = Store.screen() ~= nil
 		or Store.cinematic() ~= nil
-		or Store.reveal() ~= nil
+		or route == "wait"
 		or Store.finaleReward() ~= nil
 		or Store.vault() ~= nil
 	if isBusy then
 		-- Not over whatever they're looking at, a rare find's moment, the finale's reward, or the Vault waiting to be
 		-- claimed.
+		task.delay(MOMENT_GAP_SECONDS, showNextMoment)
+	elseif route == "lane" then
+		-- Building: a line in the notices, not over what's being built.
+		table.remove(moments, 1)
+		sayMoment(moment)
 		task.delay(MOMENT_GAP_SECONDS, showNextMoment)
 	else
 		Store.moment(moment)
@@ -682,6 +715,16 @@ function Store.celebrate(title: string, name: string, icons: { string }, note: s
 		moments =
 			MomentQueue.collapse(moments :: any, Store.moment() ~= nil or leaving, Strings.orders.unlockCard.many) :: any
 	end
+end
+
+-- The card that's up, if there is one, goes into the notices instead: build mode has opened.
+function Store.laneMoment()
+	local moment = Store.moment()
+	if moment == nil then
+		return
+	end
+	sayMoment(moment)
+	endMoment(moment.id)
 end
 
 function Store.dismissMoment()

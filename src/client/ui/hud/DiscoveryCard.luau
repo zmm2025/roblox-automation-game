@@ -43,6 +43,7 @@ return function(): any
 	local function present(): boolean
 		-- Never over something waiting for an answer: the Vault's Claim, or Recore's confirmation.
 		return Store.discovery() ~= nil
+			and not Store.buildActive()
 			and Store.cinematic() == nil
 			and Store.vault() == nil
 			and Store.screen() ~= "recore"

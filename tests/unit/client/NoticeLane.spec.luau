@@ -37,6 +37,12 @@ describe("NoticeLane.place", function()
 		expect(lane.scale).toBe(1)
 	end)
 
+	it("goes below the guide's banner", function()
+		local lane = NoticeLane.place(phone({ topRowBottom = 70, guideBottom = 150 }))
+		expect(lane.top).toBe(156)
+		expect(NoticeLane.place(phone({ guideBottom = 0 })).top).toBe(122)
+	end)
+
 	it("goes below the chips across the top", function()
 		expect(NoticeLane.place(phone({ topRowBottom = 150 })).top).toBe(156)
 	end)

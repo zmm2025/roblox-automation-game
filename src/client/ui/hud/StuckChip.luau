@@ -1,78 +1,115 @@
 --!strict
 --# selene: allow(mixed_table)
--- Store.stuck: a chip in the notices' lane saying that a line on the floor in sight is stuck. Pressing it points at
--- where the line breaks. A rare find's Look chip has the lane first.
+-- Store.stuck: a chip across the top, under the event chip, saying that a line on the floor in sight is stuck. Pressing
+-- it points at where the line breaks. TopRow places it with the chips around it, so it never covers them, the quest
+-- card or the middle of the screen. It stays away in build mode, where the break's own marker says it, and before the
+-- player's first line has reached the Core, when the tutorial says what to do.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Icon = require("../components/Icon")
 local Label = require("../components/Label")
-local Lane = require("./Lane")
 local Motion = require("../Motion")
 local New = require("../New")
+local Props = require("../Props")
 local Shape = require("../components/Shape")
 local Store = require("../../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
+local Stuck = require(script.Parent.Parent.Parent.play.Stuck)
 local StuckLine = require(script.Parent.Parent.Parent.play.StuckLine)
 local Theme = require("../Theme")
 local Visuals = require(ReplicatedStorage.Shared.content.Visuals)
 
-local RED = Color3.fromHex(Visuals.lineBreak)
+export type Props = {
+	height: number,
+	[any]: any,
+}
 
-return function(): any
-	local function present(): boolean
-		return Store.stuck() ~= nil
-			and Store.look() == nil
-			and Store.cinematic() == nil
-			and Store.screen() == nil
-			and not Lane.current().hidden
+local RED = Color3.fromHex(Visuals.lineBreak)
+local INSTANT = TweenInfo.new(0)
+
+local StuckChip = {}
+
+function StuckChip.isShown(): boolean
+	return Stuck.chipShown({
+		stuck = Store.stuck() ~= nil,
+		joined = Store.lineJoined(),
+		building = Store.buildActive(),
+		busy = Store.look() ~= nil or Store.cinematic() ~= nil or Store.reveal() ~= nil or Store.screen() ~= nil,
+	})
+end
+
+-- What it says, for TopRow to measure.
+function StuckChip.texts(): { string }
+	local words = Strings.hud.stuckLine
+	return { if Store.inputMode() == "touch" then words.touch else words.other }
+end
+
+local function keyOf(stuck: Store.Stuck?): string?
+	return if stuck then `{stuck.floor} {stuck.x} {stuck.z}` else nil
+end
+
+function StuckChip.View(props: Props): any
+	local height = props.height
+	-- The break that the chip has already come in for. Coming back for it, such as after build mode, it is just there.
+	local entered: string? = nil
+	local function info(): TweenInfo
+		local key = keyOf(Store.stuck())
+		if StuckChip.isShown() then
+			if key == entered then
+				return INSTANT
+			end
+			entered = key
+			return Theme.motion.panelIn
+		end
+		-- Only gone for now: it goes at once, and comes back the same way.
+		return if key ~= nil and key == entered then INSTANT else Theme.motion.panelOut
 	end
-	return New("TextButton")({
+	return New("TextButton")(Props.forward(props, {
 		Name = "Stuck",
 		Text = "",
 		AutoButtonColor = false,
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = function()
-			return UDim2.new(0.5, Lane.layout().centreShift, 0, Lane.current().chipTop)
-		end,
 		AutomaticSize = Enum.AutomaticSize.X,
-		Size = UDim2.fromOffset(0, 60),
+		Size = UDim2.fromOffset(0, height),
 		BackgroundColor3 = Theme.colors.white,
-		Visible = Motion.linger(present, Theme.motion.panelOut.Time),
+		Visible = Motion.linger(StuckChip.isShown, Theme.motion.panelOut.Time),
 		Activated = StuckLine.show,
 		Shape.corner(Theme.radius.round),
 		Shape.fill(Theme.fills.panel),
 		New("UIStroke")({
 			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-			Thickness = 4,
+			Thickness = math.max(height * 0.07, 2),
 			Color = RED,
 		}),
 		New("UIScale")({
 			Motion.animate({
 				Scale = function()
-					return if not present() then 0 else Lane.layout().chipScale * Lane.current().scale
+					return if StuckChip.isShown() then 1 else 0
 				end,
-			}, function()
-				return if present() then Theme.motion.panelIn else Theme.motion.panelOut
-			end),
+			}, info),
 		}),
-		New("UIPadding")({ PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 18) }),
+		-- As Chip lays out, so that TopRow measures it right.
+		New("UIPadding")({
+			PaddingLeft = UDim.new(0, height * 0.22),
+			PaddingRight = UDim.new(0, height * 0.42),
+		}),
 		New("UIListLayout")({
 			FillDirection = Enum.FillDirection.Horizontal,
 			VerticalAlignment = Enum.VerticalAlignment.Center,
-			Padding = UDim.new(0, 10),
+			Padding = UDim.new(0, height * 0.18),
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
-		Icon({ name = "belt", size = 40, LayoutOrder = 1 }),
+		Icon({ name = "belt", size = height * 0.82, LayoutOrder = 1 }),
 		Label({
 			Text = function()
-				local words = Strings.hud.stuckLine
-				return if Store.inputMode() == "touch" then words.touch else words.other
+				return StuckChip.texts()[1]
 			end,
-			size = 26,
+			size = height * 0.5,
 			AutomaticSize = Enum.AutomaticSize.X,
 			Size = UDim2.fromScale(0, 1),
 			LayoutOrder = 2,
 		}),
-	})
+	}))
 end
+
+return StuckChip

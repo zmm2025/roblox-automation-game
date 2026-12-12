@@ -28,7 +28,8 @@ local function Card(layout: typeof(REGULAR)): any
 		end
 	end)
 	local function present(): boolean
-		return Store.banner() ~= nil and Store.cinematic() == nil
+		-- After a rare find's reveal.
+		return Store.banner() ~= nil and Store.cinematic() == nil and Store.reveal() == nil
 	end
 	local function id(): number
 		local banner = Store.banner()

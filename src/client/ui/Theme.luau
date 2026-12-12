@@ -85,6 +85,7 @@ local zIndex = {
 	hud = 10,
 	modal = 20,
 	overlay = 30, -- tooltips and flying coins
+	preview = 35, -- an upgrade's price while it waits for a second press, over every card
 	answer = 40, -- a screen waiting for an answer, such as the Vault's Claim, over every notice and card
 }
 

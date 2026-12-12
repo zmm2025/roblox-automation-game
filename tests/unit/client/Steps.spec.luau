@@ -217,3 +217,17 @@ it("always has something to say before the first line runs, whatever else is tru
 		end
 	end
 end)
+
+describe("a Drill in hand with no free rock in view", function()
+	it("points the way to a rock before anything else, such as the Shop", function()
+		expect(Steps.rockFirst(true, false, nil)).toBe(true)
+		expect(Steps.rockFirst(true, false, "beltPath")).toBe(true)
+	end)
+
+	it("leaves the guide be once a rock is in view, without a Drill, or while it points at a rock already", function()
+		expect(Steps.rockFirst(true, true, nil)).toBe(false)
+		expect(Steps.rockFirst(false, false, nil)).toBe(false)
+		expect(Steps.rockFirst(true, false, "drillSpot")).toBe(false)
+		expect(Steps.rockFirst(true, false, "geodeSpot")).toBe(false)
+	end)
+end)
