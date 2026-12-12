@@ -553,7 +553,7 @@ return {
 		needs = "Needs",
 		upgradeCost = "Upgrade {cash}",
 		-- Under an upgrade's price: what the next Mk changes.
-		upgradeRate = "{from} to {to} a minute",
+		upgradeRate = "{from} to {to}/min",
 		upgradeBoost = "Boost +{from}% to +{to}%",
 		refund = "Refund +{cash}",
 		maxTier = "Max Tier",
@@ -565,7 +565,7 @@ return {
 		value = "Sells for {cash}",
 		unknown = "Undiscovered",
 		-- How an ore, a Geode or Bolt Crystals are got.
-		dig = "Mine or Drill its rocks",
+		dig = "Mine or Drill from rocks",
 		-- A gem's chance from each Geode a Cracker opens.
 		chance = "{percent}% of Geodes",
 		boosted = "Boosted",
