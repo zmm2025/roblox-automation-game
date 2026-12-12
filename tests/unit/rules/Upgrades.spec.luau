@@ -214,3 +214,41 @@ describe("resets", function()
 		expect(Upgrades.resets("offline_vault")).toBe(false)
 	end)
 end)
+
+describe("Max", function()
+	it("says how many levels the cash buys and what they cost in all", function()
+		local levels = Upgrades.new()
+		local progress = allOnSale()
+		local track = Tracks.core_boost
+		-- Exactly enough for the next three levels.
+		local function cost(level: number): number
+			return (track[level].price :: Upgrades.Price).amount
+		end
+		local cash = cost(2) + cost(3) + cost(4)
+		local count, total, currency = Upgrades.maxBuy(levels, "core_boost", { cash = cash, sparks = 0 }, progress, 500)
+		expect(count).toBe(3)
+		expect(total).toBe(cash)
+		expect(currency).toBe("cash")
+		-- And buying them one by one gets the same.
+		local bought = table.clone(levels)
+		for _ = 1, count do
+			Upgrades.raise(bought, "core_boost")
+		end
+		expect(bought.core_boost).toBe(4)
+		expect(levels.core_boost).toBe(1)
+	end)
+
+	it("buys nothing when the next level costs too much, or isn't on sale", function()
+		local count = Upgrades.maxBuy(Upgrades.new(), "core_boost", { cash = 0, sparks = 0 }, allOnSale(), 500)
+		expect(count).toBe(0)
+		count = Upgrades.maxBuy(Upgrades.new(), "core_boost", { cash = 1e15, sparks = 0 }, Progress.new(), 500)
+		expect(count).toBe(0)
+	end)
+
+	it("stops at the most one press buys, and at the top level", function()
+		local rich = { cash = 1e30, sparks = 1e9 }
+		expect((Upgrades.maxBuy(Upgrades.new(), "core_boost", rich, allOnSale(), 5))).toBe(5)
+		local count = Upgrades.maxBuy(Upgrades.new(), "core_boost", rich, allOnSale(), Upgrades.MOST_AT_ONCE)
+		expect(count).toBe(#Tracks.core_boost - 1)
+	end)
+end)

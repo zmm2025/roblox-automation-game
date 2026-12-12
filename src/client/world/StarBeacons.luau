@@ -14,10 +14,10 @@
 -- Beacons do that by themselves. The player's own waits for the finale or the Recore to show it (see Finale), and
 -- shows it anyway if they don't within a while.
 
-local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Comfort = require("../state/Comfort")
 local BeaconStack = require(ReplicatedStorage.Shared.BeaconStack)
 local Colors = require(script.Parent.Parent.factory.Colors)
 local Pieces = require(script.Parent.Parent.factory.Pieces)
@@ -404,7 +404,7 @@ local function animate(beacon: Beacon, clock: number, moved: { BasePart }, frame
 	end
 	local stretch = Vector3.new(beacon.across, beacon.crownScale, beacon.across)
 	local at = beacon.ground * CFrame.new(0, BeaconStack.crownY(beacon.plan, beacon.risen) + beacon.crownDrop, 0)
-	local still = GuiService.ReducedMotionEnabled
+	local still = Comfort.still()
 	for index, piece in crown.pieces do
 		local part = crown.parts[index]
 		local rest = at * (piece.offset.Rotation + piece.offset.Position * stretch)

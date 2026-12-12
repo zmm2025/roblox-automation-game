@@ -7,23 +7,32 @@ local CodexState = require("./CodexState")
 local EdgePointer = require("./EdgePointer")
 local EventWatch = require("./EventWatch")
 local Net = require(ReplicatedStorage.Net)
+local Items = require(script.Parent.Parent.factory.Items)
+local Mixer = require("../juice/Mixer")
 local Pickaxe = require("./Pickaxe")
 local PlayerState = require("./PlayerState")
 local PowerWatch = require("./PowerWatch")
 local Reveals = require("./Reveals")
 local Sales = require("./Sales")
 local SorterTags = require("./SorterTags")
+local SimClient = require(script.Parent.Parent.sim.SimClient)
 local SimDebugClient = require(script.Parent.Parent.sim.SimDebugClient)
 local StarBeacons = require(script.Parent.Parent.world.StarBeacons)
 local CoreTier = require(script.Parent.Parent.world.CoreTier)
 local Store = require("../state/Store")
+local Vide = require(ReplicatedStorage.Packages.Vide)
+local Viewport = require("../ui/Viewport")
 
 local Play = {}
+
+-- How often it looks at whether Hide Other Items is on.
+local HIDE_CHECK_SECONDS = 0.5
 
 -- For Studio tests.
 local function addDebugCommands()
 	SimDebugClient.add("store", function()
 		local order = Store.order()
+		local moment = Store.moment()
 		return {
 			cash = Store.cash(),
 			cashPerSecond = Store.cashPerSecond(),
@@ -44,6 +53,7 @@ local function addDebugCommands()
 			rebuild = if Store.rebuild() then table.clone(Store.rebuild() :: any) else nil,
 			-- Whether a celebration or a cinematic is on screen.
 			busy = Store.moment() ~= nil or Store.cinematic() ~= nil,
+			moment = if moment then { title = moment.title, name = moment.name } else nil,
 			finale = if Store.finale() then table.clone(Store.finale() :: any) else nil,
 			finaleReward = if Store.finaleReward() then table.clone(Store.finaleReward() :: any) else nil,
 		}
@@ -54,6 +64,10 @@ local function addDebugCommands()
 		return { beacons = StarBeacons.state(), cores = CoreTier.state(), sorterTags = SorterTags.count() }
 	end)
 	SimDebugClient.add("skipFinale", Store.skipFinale)
+	-- A debug command's answer.
+	SimDebugClient.add("tell", function(text: string)
+		Store.toast(text, "info")
+	end)
 	SimDebugClient.add("mine", Pickaxe.hold)
 	SimDebugClient.add("upgrade", function(id: string, max: boolean?)
 		Net.BuyUpgrade.fire({ id = id, max = max == true })
@@ -78,6 +92,17 @@ local function addDebugCommands()
 	SimDebugClient.add("openCodex", function(item: string?)
 		Store.openCodex(item)
 	end)
+	SimDebugClient.add("openRecipes", function(item: string?)
+		Store.openRecipes(item)
+	end)
+	SimDebugClient.add("openScreen", function(screen: any)
+		Store.openScreen(screen)
+	end)
+	SimDebugClient.add("closeScreen", Store.closeScreen)
+	-- Lays the UI out as if the screen were this size, for captures of both layouts.
+	SimDebugClient.add("pretend", function(width: number?, height: number?)
+		Viewport.pretend(if width and height then Vector2.new(width, height) else nil)
+	end)
 	SimDebugClient.add("claimAll", function()
 		Net.ClaimAllRewards.fire()
 	end)
@@ -85,7 +110,19 @@ end
 
 function Play.init() end
 
+-- Hide Other Items: only the player's own plot's items are drawn while it's on.
+local function followHideOthers()
+	task.spawn(function()
+		while true do
+			local hide = Vide.untrack(Mixer.volumes).hideOthers
+			Items.drawOnly(if hide then SimClient.localPlot() or 0 else nil)
+			task.wait(HIDE_CHECK_SECONDS)
+		end
+	end)
+end
+
 function Play.start()
+	followHideOthers()
 	PlayerState.start()
 	Pickaxe.start()
 	Sales.start()

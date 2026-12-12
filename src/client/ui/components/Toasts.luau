@@ -27,10 +27,24 @@ local FILLS: { [string]: Theme.Fill } = {
 	warning = Theme.fills.red,
 }
 
+-- A rare find's toast, by its variant: each in its own colour, and bigger the rarer it is, so that a Golden never looks
+-- like a Shiny.
+local VARIANTS: { [string]: { fill: Theme.Fill, scale: number } } = {
+	shiny = {
+		fill = { top = Color3.fromHex("#b5fbff"), bottom = Color3.fromHex("#22c3d6"), lip = Color3.fromHex("#0d6f85") },
+		scale = 1,
+	},
+	golden = { fill = Theme.fills.gold, scale = 1.3 },
+	prismatic = { fill = Theme.fills.pink, scale = 1.5 },
+	voidheart = { fill = Theme.fills.purple, scale = 1.65 },
+}
+
 local LEAVE_SECONDS = Theme.motion.panelOut.Time + 0.02
 
-local function Toast(toast: () -> Store.Toast, height: number, present: () -> boolean): any
+local function Toast(toast: () -> Store.Toast, baseHeight: number, present: () -> boolean): any
 	local icon = toast().icon
+	local style = VARIANTS[toast().variant or ""]
+	local height = baseHeight * (if style then style.scale else 1)
 	return New("Frame")({
 		Name = "Toast",
 		BackgroundTransparency = 1,
@@ -39,7 +53,7 @@ local function Toast(toast: () -> Store.Toast, height: number, present: () -> bo
 
 		Chip({
 			height = height,
-			fill = FILLS[toast().tone],
+			fill = if style then style.fill else FILLS[toast().tone],
 			stroke = Theme.stroke.thick,
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromScale(0.5, 0.5),

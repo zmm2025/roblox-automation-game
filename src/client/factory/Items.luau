@@ -431,6 +431,14 @@ local function sendIn(record: Record)
 	startScaling(record)
 end
 
+-- With Hide Other Items on, the one plot whose items are drawn; nil draws every plot's.
+local onlyPlot: number? = nil
+
+-- Draws only one plot's items, or every plot's again with nil. Items already drawn elsewhere go at the next tick.
+function Items.drawOnly(plotIndex: number?)
+	onlyPlot = plotIndex
+end
+
 -- Takes in where the items on a plot are after a tick.
 function Items.tick(plotIndex: number, world: Sim.World)
 	local plot = plots[plotIndex]
@@ -541,8 +549,10 @@ function Items.tick(plotIndex: number, world: Sim.World)
 	end
 
 	local floors = world:floors(plotIndex)
-	for floor = math.max(Eye.floor - 1, 1), math.min(Eye.floor + 1, floors) do
-		world:forEachItem(plotIndex, floor, visit)
+	if onlyPlot == nil or onlyPlot == plotIndex then
+		for floor = math.max(Eye.floor - 1, 1), math.min(Eye.floor + 1, floors) do
+			world:forEachItem(plotIndex, floor, visit)
+		end
 	end
 
 	for i = count, 1, -1 do

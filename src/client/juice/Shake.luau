@@ -1,8 +1,8 @@
 --!strict
 -- Shakes the camera. Does nothing for players who have asked for less motion.
 
-local GuiService = game:GetService("GuiService")
 local RunService = game:GetService("RunService")
+local Comfort = require("../state/Comfort")
 
 local Shake = {}
 
@@ -36,7 +36,7 @@ local function frame(dt: number)
 	end
 	before, after = nil, nil
 	local amount = math.max(strength, rumble) ^ 2
-	if amount <= 0.0005 or GuiService.ReducedMotionEnabled then
+	if amount <= 0.0005 or Comfort.still() then
 		return
 	end
 	local clock = os.clock()
@@ -49,14 +49,14 @@ local function frame(dt: number)
 	after = camera.CFrame
 end
 
--- Shakes the camera: 0.2 is a nudge, and 1 is as much as it gets.
+-- Shakes the camera: 0.2 is a nudge, and 1 is as much as it gets. Less, or none, at a lower Visual FX level.
 function Shake.add(amount: number)
-	strength = math.min(math.max(strength, amount), 1)
+	strength = math.min(math.max(strength, amount * Comfort.shake()), 1)
 end
 
 -- Keeps the camera rumbling, until it's set to 0.
 function Shake.setRumble(amount: number)
-	rumble = math.clamp(amount, 0, 1)
+	rumble = math.clamp(amount * Comfort.shake(), 0, 1)
 end
 
 function Shake.start()

@@ -21,7 +21,7 @@ You own a glowing vertical mine. Drills pull ore out of the rock, belts carry it
 - **Core Drill:** a giant drill column on the shaft-side edge of the plot that runs down through every floor the player has unlocked. On every floor it has an intake that buys anything fed into it. It serves as the seller, the milestone counter, and the plot's signature landmark in one object. Extra sellers, called Cash Portals (`cash_portal`), can be bought later for convenience.
 - **Floors and layers:** floor N is layer N. Each layer has its own biome, palette, ore, and node layout. Before a floor is unlocked it is solid rock; the cracked floor under the Core Drill glows with the next layer's colour.
 - **Getting around:** a player lift pad on every floor (instant, with a whoosh) and jump pads back up from the shaft bottom. Falling into the shaft is harmless and fun: a glowing pool and a geyser launch sit at the bottom.
-- **Top Rim:** a public ring around the top of the shaft joining the plots. It holds the spawn point of last resort, server leaderboards (Deepest Mine, Richest Miner, Rarest Find), the event stage, and the Codex monument. Keep it small; the plots are the game.
+- **Top Rim:** a public ring around the top of the shaft joining the plots. It holds the spawn point of last resort, the event stage, and the Star Beacons. Server leaderboards (Deepest Mine, Richest Miner, Rarest Find) are planned but not built yet. A Codex monument was cut from v1. Keep it small; the plots are the game.
 - **Public ledges:** each layer depth has a public ring ledge joining the plots at that depth, open to players who have unlocked that layer. Meteor events and hand-minable rare veins appear there. This is the "explore" space.
 
 Buildings are drawn by each client from plot state; the server does not create building instances. Other players' factories are visible (buildings and scrolling belts always, moving items when close).
@@ -51,7 +51,7 @@ At every moment the player must have something to **buy**, something to **do**, 
 - **Hand-mine:** a pickaxe is always in hand. Hitting any ore node on your plot pops ore into a small backpack (10 slots at start, upgradable); walking near the Core Drill sells it. Hand-mining is the first thing a new player does and stays useful: every few minutes a node on your plot becomes a **Hyper Vein**. Hitting it pays 3x the ore, and the fifth hit overcharges every drill and machine on that floor (x3 for 60 s). Active play is held to at least 1.3x idle cash per minute on layers 2 to 6 (measured 1.30x to 1.63x in the pacing check).
 - **Crack Geodes:** from layer 2, drills on geode nodes mine Geodes (`geode`) for the Geode Cracker (`cracker`), which breaks them into a random gem with a rarity beam. Hitting a geode node by hand cracks a geode on the spot every sixth hit and puts a random gem (same weights as the Geode Cracker) straight into your backpack with the full rarity reveal; hand-mined geodes never enter the backpack as geodes, and there is no cracking at the Core Drill. This is the game's "lucky block".
 - **Chase quests:** the Core Drill always shows the current **Core Quest**: sell N of item X. Completing it unlocks something, awards Sparks (`sparks`), and charges the Core Drill. Completing a layer's last quest triggers the breakthrough.
-- **Rush Quests:** every ~5 minutes an optional timed quest appears (sell N of X in 3 minutes) for bonus Cash (2 minutes of current income) and 3 Sparks. N is about what the factory would sell anyway, so keeping it running and pushing a little gets it done; one that runs out goes without a word.
+- **Rush Quests:** every ~5 minutes an optional timed quest appears (sell N of X in 3 minutes) for bonus Cash (2 minutes of current income) and 3 Sparks. It only asks for something the factory sells steadily (Gems only as "any Gem"), and N is about what the factory would sell anyway, so keeping it running and pushing a little gets it done. It ends when its time is up, on a Recore, and when the factory stops selling what it asks for; one that ends unfinished goes without a word.
 - **Server events:** triggered every 10 minutes (see [Server events](#9-server-events)).
 - **Collect:** the Codex records every item and variant; each discovery has a claimable reward.
 - **Upgrade:** Drills (`drill`) and machines have Mk tiers bought in place. The whole plot has upgrade tracks: Pickaxe Power (pickaxe), Bigger Bag (backpack), Belt Speed (one purchase speeds up every belt), Core Boost (+10% on everything sold per level, with more levels unlocked on each of layers 4 to 6, and many cheap ones on layers 5 and 6), and the Offline Vault.
@@ -141,7 +141,7 @@ A new player also gets a meteor of their own about 5 minutes in, when no server 
 
 - **Rare finds:** Shiny plays a local beam and sting only. Golden triggers a local flash and camera push-in for the owner, plus one line in a small server ticker for everyone else (no banner). Prismatic and Voidheart show a full server banner (not chat).
 - **Friend Boost:** +10% cash and +10% variant luck per friend in the server, each up to +30%.
-- Server-local leaderboards sit on the Top Rim.
+- Server-local leaderboards on the Top Rim are planned, not built yet.
 - **Help drill:** hitting a neighbour's Hyper Vein benefits both players.
 - No theft and no trading in v1.
 

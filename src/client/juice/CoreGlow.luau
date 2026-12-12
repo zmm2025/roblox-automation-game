@@ -2,10 +2,10 @@
 -- The Core lights up as it takes things in: a column of light that gets brighter the faster they come, with coins
 -- leaping out of it.
 
-local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Comfort = require("../state/Comfort")
 local Content = require(ReplicatedStorage.Shared.content.Content)
 local FactoryView = require(script.Parent.Parent.factory.FactoryView)
 local Pieces = require(script.Parent.Parent.factory.Pieces)
@@ -125,7 +125,7 @@ local function frame(dt: number)
 	end
 	column.Transparency = 1 - 0.2 * heat
 	light.Brightness = 1.8 * heat
-	if not GuiService.ReducedMotionEnabled then
+	if not Comfort.still() then
 		local width = COLUMN_WIDTH * (0.85 + 0.3 * heat)
 		column.Size = Vector3.new(COLUMN_STUDS, width, width)
 	end

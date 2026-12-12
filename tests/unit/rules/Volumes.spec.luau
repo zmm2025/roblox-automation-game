@@ -28,10 +28,33 @@ describe("Volumes", function()
 	end)
 
 	it("writes into settings without touching anything else there", function()
-		local settings: { [string]: any } = { quickPlace = true }
-		Volumes.write(settings, { music = 2, effects = 4, machines = 0, muted = true })
-		expect(settings).toEqual({ quickPlace = true, music = 2, effects = 4, machines = 0, muted = true })
-		expect(Volumes.clean(settings)).toEqual({ music = 2, effects = 4, machines = 0, muted = true })
+		local settings: { [string]: any } = { other = true }
+		local chosen = { music = 2, effects = 4, machines = 0, muted = true, visualFx = 3, hideOthers = true }
+		Volumes.write(settings, chosen)
+		expect(settings).toEqual({
+			other = true,
+			music = 2,
+			effects = 4,
+			machines = 0,
+			muted = true,
+			visualFx = 3,
+			hideOthers = true,
+		})
+		expect(Volumes.clean(settings)).toEqual(chosen)
+	end)
+
+	it("keeps the Visual FX level and Hide Other Items with the volumes", function()
+		expect(Volumes.new().visualFx).toBe(1)
+		expect(Volumes.new().hideOthers).toBe(false)
+		expect(Volumes.clean({ visualFx = 2 }).visualFx).toBe(2)
+		expect(Volumes.clean({ visualFx = 9 }).visualFx).toBe(Volumes.FX_LEVELS)
+		expect(Volumes.clean({ visualFx = 0 }).visualFx).toBe(1)
+		expect(Volumes.clean({ visualFx = "full" }).visualFx).toBe(1)
+		expect(Volumes.clean({ hideOthers = true }).hideOthers).toBe(true)
+		expect(Volumes.clean({ hideOthers = "yes" }).hideOthers).toBe(false)
+		local a, b = Volumes.new(), Volumes.new()
+		b.visualFx = 2
+		expect(Volumes.equal(a, b)).toBe(false)
 	end)
 
 	it("is silent when muted, and keeps the steps", function()

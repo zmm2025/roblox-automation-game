@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
 
+local Comfort = require("../state/Comfort")
 local Net = require(ReplicatedStorage.Net)
 local Soundscape = require(ReplicatedStorage.Shared.content.Soundscape)
 local Vide = require(ReplicatedStorage.Packages.Vide)
@@ -66,6 +67,7 @@ function Mixer.set(volumes: Volumes.Volumes)
 		return
 	end
 	Mixer.volumes(clean)
+	Comfort.set(clean.visualFx)
 	apply()
 	saveAt = os.clock() + SAVE_SECONDS
 end
@@ -90,7 +92,9 @@ function Mixer.start()
 	end
 	Net.Volumes.on(function(message)
 		saveAt = nil
-		Mixer.volumes(Volumes.clean(message))
+		local clean = Volumes.clean(message)
+		Mixer.volumes(clean)
+		Comfort.set(clean.visualFx)
 		apply()
 	end)
 	RunService.Heartbeat:Connect(function(dt: number)

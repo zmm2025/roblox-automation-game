@@ -2,9 +2,9 @@
 -- The feel of time slowing down for a moment: the world drains of colour and blurs, as if holding its breath, then floods
 -- back tinted in a colour. Only for show: nothing actually slows.
 
-local GuiService = game:GetService("GuiService")
 local Lighting = game:GetService("Lighting")
 local TweenService = game:GetService("TweenService")
+local Comfort = require("../state/Comfort")
 
 local SlowMo = {}
 
@@ -43,7 +43,7 @@ function SlowMo.play(color: Color3, seconds: number)
 	local made, soft = effects()
 	latest += 1
 	local mine = latest
-	local reduced = GuiService.ReducedMotionEnabled
+	local reduced = Comfort.still() or not Comfort.freezes()
 	TweenService:Create(made, HOLD, {
 		Saturation = -0.75,
 		Contrast = 0.18,

@@ -81,7 +81,12 @@ local function step(player: Player, runner: Runner, now: number)
 		runner.unsent = false
 		Net.Rush.fire(player, { kind = "Progress", sold = runner.rush.active.sold } :: any)
 	end
-	local rates = Rush.rates(runner.tally, now, runner.since)
+	-- One for something the factory has stopped making can't be done.
+	if Rush.stalled(runner.rush, now, Rush.selling(runner.tally, now)) then
+		handle(player, Rush.drop(runner.rush, now))
+		return
+	end
+	local rates = Rush.rates(runner.tally, now, runner.since, true)
 	-- A pace measured while the factory ran fast would ask for too many, and pay too much.
 	local canOffer = not guideBusy(player) and Rush.settled(now, EconomyService.boostedUntil(player))
 	handle(player, Rush.step(runner.rush, now, canOffer, rates, EconomyService.cashPerSecond(player)))
@@ -94,7 +99,7 @@ function RushService.offer(player: Player): boolean
 		return false
 	end
 	local now = os.clock()
-	local rates = Rush.rates(runner.tally, now, runner.since)
+	local rates = Rush.rates(runner.tally, now, runner.since, true)
 	if next(rates) == nil then
 		local ore = Strikes.oreOf(data.progress.deepest)
 		rates = if ore then { [ore] = 0.1 } else {}
@@ -143,6 +148,9 @@ function RushService.init()
 			since = now,
 			unsent = false,
 		}
+		-- None is under way now. A client still showing one from before (after a rejoin in Studio's time-away test)
+		-- puts it away.
+		Net.Rush.fire(player, { kind = "Missed" } :: any)
 	end)
 	PlayerData.released:Connect(function(player)
 		runners[player] = nil
@@ -171,11 +179,7 @@ function RushService.init()
 		local now = os.clock()
 		runner.tally = Rush.newTally(now)
 		runner.since = now
-		local active = runner.rush.active
-		if active then
-			active.endsAt = now
-			step(player, runner, now)
-		end
+		handle(player, Rush.drop(runner.rush, now))
 	end)
 end
 

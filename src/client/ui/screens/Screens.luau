@@ -1,6 +1,6 @@
 --!strict
 --# selene: allow(mixed_table)
--- The screens that open over the game. The ones without a view are empty windows for now.
+-- The screens that open over the game. More has no view of its own, only links to other screens.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -11,6 +11,7 @@ local Icon = require("../components/Icon")
 local Label = require("../components/Label")
 local Modal = require("../components/Modal")
 local New = require("../New")
+local RecipesScreen = require("./RecipesScreen")
 local RecoreScreen = require("./RecoreScreen")
 local SettingsScreen = require("./SettingsScreen")
 local Shop = require("./Shop")
@@ -64,9 +65,8 @@ local SCREENS: { [Store.Screen]: Screen } = {
 		title = Strings.recipes.title,
 		icon = "book",
 		fill = Theme.fills.green,
-		body = function()
-			return Strings.recipes.tapHint
-		end,
+		view = RecipesScreen,
+		wide = true,
 	},
 	build = {
 		title = Strings.build.menu.title,

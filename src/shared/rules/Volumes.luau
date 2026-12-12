@@ -1,5 +1,6 @@
 --!strict
--- How loud a player wants each kind of sound, in steps from 0 (silent) to STEPS. Saved with their settings.
+-- A player's settings: how loud they want each kind of sound, in steps from 0 (silent) to STEPS, how much visual effect
+-- they want (see rules/VisualFx), and whether to draw other players' items. Saved with their progress.
 
 export type Volumes = {
 	music: number,
@@ -7,6 +8,10 @@ export type Volumes = {
 	machines: number,
 	-- Silences everything, and keeps the steps for when it's turned off again.
 	muted: boolean,
+	-- 1 for Full, 2 for Reduced, 3 for Minimal.
+	visualFx: number,
+	-- Leaves out the items on other players' belts.
+	hideOthers: boolean,
 }
 
 export type Group = "music" | "effects" | "machines"
@@ -14,9 +19,12 @@ export type Group = "music" | "effects" | "machines"
 local Volumes = {
 	STEPS = 10,
 	GROUPS = { "music", "effects", "machines" } :: { Group },
+	-- How many Visual FX levels there are.
+	FX_LEVELS = 3,
 }
 
-local DEFAULT: Volumes = table.freeze({ music = 6, effects = 8, machines = 6, muted = false })
+local DEFAULT: Volumes =
+	table.freeze({ music = 6, effects = 8, machines = 6, muted = false, visualFx = 1, hideOthers = false })
 
 function Volumes.new(): Volumes
 	return table.clone(DEFAULT)
@@ -38,6 +46,10 @@ function Volumes.clean(raw: any): Volumes
 		effects = step(from.effects, DEFAULT.effects),
 		machines = step(from.machines, DEFAULT.machines),
 		muted = if type(from.muted) == "boolean" then from.muted else DEFAULT.muted,
+		visualFx = if type(from.visualFx) == "number" and from.visualFx == from.visualFx
+			then math.clamp(math.floor(from.visualFx + 0.5), 1, Volumes.FX_LEVELS)
+			else DEFAULT.visualFx,
+		hideOthers = if type(from.hideOthers) == "boolean" then from.hideOthers else DEFAULT.hideOthers,
 	}
 end
 
@@ -48,6 +60,8 @@ function Volumes.write(settings: { [string]: any }, volumes: Volumes)
 	settings.effects = clean.effects
 	settings.machines = clean.machines
 	settings.muted = clean.muted
+	settings.visualFx = clean.visualFx
+	settings.hideOthers = clean.hideOthers
 end
 
 -- How loud a group is, from 0 to 1.
@@ -66,7 +80,12 @@ function Volumes.nudge(volumes: Volumes, group: Group, by: number): Volumes
 end
 
 function Volumes.equal(a: Volumes, b: Volumes): boolean
-	return a.music == b.music and a.effects == b.effects and a.machines == b.machines and a.muted == b.muted
+	return a.music == b.music
+		and a.effects == b.effects
+		and a.machines == b.machines
+		and a.muted == b.muted
+		and a.visualFx == b.visualFx
+		and a.hideOthers == b.hideOthers
 end
 
 return Volumes

@@ -2,10 +2,10 @@
 --# selene: allow(mixed_table)
 -- What goes over the screen while a layer opens: black bars, a flash of the new layer's light, and its title.
 
-local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
+local Comfort = require("../../state/Comfort")
 local Label = require("../components/Label")
 local Motion = require("../Motion")
 local New = require("../New")
@@ -57,7 +57,7 @@ return function(): any
 		end
 		last = now
 		flash.BackgroundColor3 = Vide.untrack(palette).glow
-		if GuiService.ReducedMotionEnabled then
+		if Comfort.still() then
 			-- A plain fade to dark and back, with nothing bright.
 			flash.BackgroundColor3 = Theme.colors.ink
 			TweenService:Create(flash, FADE, { BackgroundTransparency = if now == "ride" then 0 else 1 }):Play()

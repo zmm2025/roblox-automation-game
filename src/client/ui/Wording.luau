@@ -4,6 +4,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Content = require(ReplicatedStorage.Shared.content.Content)
+local FindHint = require(ReplicatedStorage.Shared.rules.FindHint)
 local Quests = require(ReplicatedStorage.Shared.content.Quests)
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Text = require(ReplicatedStorage.Shared.util.Text)
@@ -57,6 +58,13 @@ function Wording.orderTitle(order: Goal): string
 	return Text.fill(Strings.orders.sell, { count = order.goal, item = lookUp(Strings.items, order.itemId).name })
 end
 
+-- How to find an item not found yet: "Crack Geodes to find this!"
+function Wording.findHint(id: string): string
+	local key, machine = FindHint.of(id)
+	local template = lookUp(Strings.codex.hints, key)
+	return Text.fill(template, { machine = if machine then Wording.building(machine) else "" })
+end
+
 -- What an upgrade is called, and its icon.
 function Wording.upgrade(id: string): (string, string)
 	local upgrade = UPGRADES[id] or error(`Wording has no upgrade called "{id}"`)
@@ -106,7 +114,8 @@ function Wording.reward(key: string): (string, string)
 		return `{Wording.building(building)} {lookUp(Strings.tiers, tonumber(tier) :: any)}`, building
 	end
 	if key == "codex" then
-		return Strings.codex.title, "codex"
+		-- What it really unlocks: the Codex is open from the start, and this turns on its luck.
+		return Strings.orders.rewards.codexLuck, "codex"
 	elseif UPGRADES[key] then
 		return Wording.upgrade(key)
 	elseif (Strings.orders.rewards :: any)[key] then

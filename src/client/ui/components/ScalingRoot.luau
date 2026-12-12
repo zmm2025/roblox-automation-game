@@ -20,7 +20,8 @@ export type Props = {
 	[any]: any,
 }
 
-local function measure(size: Vector2)
+local function measure()
+	local size = Viewport.pretend() or Viewport.screen()
 	if size.X < 1 or size.Y < 1 then
 		return
 	end
@@ -31,17 +32,24 @@ local function measure(size: Vector2)
 end
 
 return function(props: Props): any
+	if props.measure then
+		Vide.effect(measure)
+	end
 	return New("ScreenGui")({
 		Name = props.name,
 		DisplayOrder = props.zIndex,
 		ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets,
 
-		if props.measure then Vide.changed("AbsoluteSize", measure) else nil,
+		if props.measure then Vide.changed("AbsoluteSize", Viewport.screen) else nil,
 
 		New("Frame")({
 			Name = "Root",
 			BackgroundTransparency = 1,
 			Size = function()
+				local pretend = Viewport.pretend()
+				if pretend then
+					return UDim2.fromOffset(pretend.X / Viewport.scale(), pretend.Y / Viewport.scale())
+				end
 				return UDim2.fromScale(1 / Viewport.scale(), 1 / Viewport.scale())
 			end,
 			New("UIScale")({

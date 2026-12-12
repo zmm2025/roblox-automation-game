@@ -1,10 +1,10 @@
 --!strict
 -- Words and numbers that pop up in the world, rise and fade.
 
-local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
+local Comfort = require("../state/Comfort")
 local Theme = require("../ui/Theme")
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
 
@@ -99,7 +99,7 @@ function Popups.show(position: Vector3, text: string, color: Color3, size: numbe
 	attachment.Parent = hostPart()
 	TweenService:Create(label, if long then LONG_FADE else FADE, { TextTransparency = 1 }):Play()
 	TweenService:Create(stroke, if long then LONG_FADE else FADE, { Transparency = 1 }):Play()
-	if not GuiService.ReducedMotionEnabled then
+	if not Comfort.still() then
 		label.Size = UDim2.fromScale(0.4, 0.4)
 		TweenService:Create(label, GROW, { Size = UDim2.fromScale(1, 1) }):Play()
 		local rise = if long then LONG_RISE else RISE

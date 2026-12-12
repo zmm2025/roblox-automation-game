@@ -16,6 +16,9 @@ local Preview = require(script.Parent.Preview)
 local Quote = require(script.Parent.Quote)
 local Spot = require(script.Parent.Spot)
 local Types = require(ReplicatedStorage.Shared.sim.Types)
+local Strings = require(ReplicatedStorage.Shared.content.Strings)
+local Text = require(ReplicatedStorage.Shared.util.Text)
+local Throughput = require(ReplicatedStorage.Shared.rules.Throughput)
 local Upgrades = require(ReplicatedStorage.Shared.rules.Upgrades)
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
 
@@ -30,6 +33,8 @@ export type Intent = {
 	-- Where to put the price, and which way a single building ends up facing.
 	at: Vector3?,
 	rot: number?,
+	-- What it changes, said under the price: "30 to 60 a minute".
+	note: string?,
 }
 
 -- What the player has in hand, and where they're pointing.
@@ -354,6 +359,26 @@ function Intent.remove(preview: Preview.Preview, hand: Hand, drag: Drag?, pointe
 	return intent
 end
 
+-- What upgrading these buildings by a Mk changes, when they are all the same kind at the same Mk.
+local function upgradeNote(buildings: { Preview.Building }): string?
+	local first = buildings[1]
+	if first == nil then
+		return nil
+	end
+	for _, building in buildings do
+		if building.typeId ~= first.typeId or building.tier ~= first.tier then
+			return nil
+		end
+	end
+	local kind, now = Throughput.of(first.typeId, first.tier)
+	local _, after = Throughput.of(first.typeId, first.tier + 1)
+	if kind == nil or after <= now then
+		return nil
+	end
+	local template = if kind == "boost" then Strings.selection.upgradeBoost else Strings.selection.upgradeRate
+	return Text.fill(template, { from = now, to = after })
+end
+
 -- Upgrades one building by a Mk, or everything in a drag that can be and that there's cash for.
 function Intent.upgrade(preview: Preview.Preview, hand: Hand, drag: Drag?, pointed: number?): Intent
 	local intent = newIntent(hand)
@@ -379,6 +404,7 @@ function Intent.upgrade(preview: Preview.Preview, hand: Hand, drag: Drag?, point
 		intent.reason = Reason.Ok
 		intent.price = total
 	end
+	intent.note = upgradeNote(if #upgraded > 0 then upgraded else buildings)
 	drawChosen(intent, hand, drag, if #upgraded > 0 then upgraded else buildings, Ghosts.PINK)
 	return intent
 end

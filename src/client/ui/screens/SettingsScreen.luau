@@ -1,7 +1,8 @@
 --!strict
 --# selene: allow(mixed_table)
--- How loud music, sound effects and machines are, a step at a time, and one button to mute everything. Changes are
--- heard at once and saved with the player's progress.
+-- How loud music, sound effects and machines are, a step at a time, and one button to mute everything; how much the
+-- screen shakes, flashes and bursts (Visual FX); and whether other players' items are drawn. Changes take effect at once
+-- and are saved with the player's progress.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -17,6 +18,7 @@ local Text = require(ReplicatedStorage.Shared.util.Text)
 local Theme = require("../Theme")
 local Vide = require(ReplicatedStorage.Packages.Vide)
 local Viewport = require("../Viewport")
+local VisualFx = require(ReplicatedStorage.Shared.rules.VisualFx)
 local Volumes = require(ReplicatedStorage.Shared.rules.Volumes)
 
 local REGULAR = { row = 84, gap = 14, name = 28, width = 640, label = 190, button = 64, pip = 22, mute = 72, pad = 20 }
@@ -28,6 +30,13 @@ local ROWS: { { group: Volumes.Group, label: string, preview: string? } } = {
 	{ group = "effects", label = Strings.settings.effects, preview = "Sale" },
 	{ group = "machines", label = Strings.settings.machines, preview = "MachineDone" },
 }
+
+-- Changes one of the settings that aren't volumes.
+local function choose(key: "visualFx" | "hideOthers", value: any)
+	local volumes: any = table.clone(Vide.untrack(Mixer.volumes))
+	volumes[key] = value
+	Mixer.set(volumes)
+end
 
 local function nudge(group: Volumes.Group, by: number, preview: string?)
 	local volumes = Vide.untrack(Mixer.volumes)
@@ -170,19 +179,123 @@ local function Row(row: typeof(ROWS[1]), order: number, layout: typeof(REGULAR))
 	})
 end
 
+-- A row of buttons to pick one of: `options` are labels, and `chosen` says which one is picked, from 1.
+local function ChoiceRow(
+	label: string,
+	options: { string },
+	chosen: () -> number,
+	onPick: (index: number) -> (),
+	order: number,
+	layout: typeof(REGULAR)
+): any
+	local buttons: { any } = {}
+	local width = (layout.width - layout.label - layout.pad * 2) / #options - layout.pad * 0.5
+	for index, option in options do
+		table.insert(
+			buttons,
+			Pressable({
+				Name = option,
+				LayoutOrder = index,
+				Size = UDim2.fromOffset(width, layout.button),
+				radius = layout.button * 0.27,
+				lip = math.floor(layout.button * 0.09 + 0.5),
+				fill = function()
+					return if chosen() == index then Theme.fills.green else Theme.fills.disabled
+				end,
+				strokeColor = function()
+					return if chosen() == index then Theme.colors.gold else Theme.colors.ink
+				end,
+				onActivated = function()
+					onPick(index)
+				end,
+				Label({
+					Text = option,
+					size = layout.name * 0.75,
+					fit = true,
+					AnchorPoint = Vector2.new(0.5, 0.5),
+					Position = UDim2.fromScale(0.5, 0.5),
+					Size = UDim2.fromScale(0.88, 0.6),
+				}),
+			})
+		)
+	end
+	return New("Frame")({
+		Name = label,
+		LayoutOrder = order,
+		Size = UDim2.new(1, 0, 0, layout.row),
+		BackgroundColor3 = Theme.colors.white,
+		Shape.corner(layout.row * 0.22),
+		Shape.fill(Theme.fills.panelDeep),
+		New("UIStroke")({
+			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+			Color = Theme.colors.ink,
+			Thickness = Theme.stroke.medium,
+		}),
+		New("UIPadding")({
+			PaddingLeft = UDim.new(0, layout.pad),
+			PaddingRight = UDim.new(0, layout.pad * 0.6),
+		}),
+		Label({
+			Text = label,
+			size = layout.name,
+			fit = true,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Size = UDim2.new(0, layout.label - layout.pad * 0.5, 0.5, 0),
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.fromScale(0, 0.5),
+		}),
+		New("Frame")({
+			Name = "Options",
+			BackgroundTransparency = 1,
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.fromScale(1, 0.5),
+			Size = UDim2.new(1, -layout.label, 1, 0),
+			New("UIListLayout")({
+				FillDirection = Enum.FillDirection.Horizontal,
+				HorizontalAlignment = Enum.HorizontalAlignment.Right,
+				VerticalAlignment = Enum.VerticalAlignment.Center,
+				SortOrder = Enum.SortOrder.LayoutOrder,
+				Padding = UDim.new(0, layout.pad * 0.5),
+			}),
+			buttons,
+		}),
+	})
+end
+
 return function(): any
 	local layout = if Vide.untrack(Viewport.compact) then COMPACT else REGULAR
 	local rows: { any } = {}
 	for index, row in ROWS do
 		table.insert(rows, Row(row, index, layout))
 	end
+	local fxNames: { string } = {}
+	for _, name in VisualFx.NAMES do
+		table.insert(fxNames, (Strings.settings.effectsLevel :: any)[name])
+	end
+	table.insert(
+		rows,
+		ChoiceRow(Strings.settings.effectsLevel.label, fxNames, function()
+			return Mixer.volumes().visualFx
+		end, function(index)
+			choose("visualFx", index)
+		end, #ROWS + 2, layout)
+	)
+	table.insert(
+		rows,
+		ChoiceRow(Strings.settings.hideOtherItems, { Strings.settings.off, Strings.settings.on }, function()
+			return if Mixer.volumes().hideOthers then 2 else 1
+		end, function(index)
+			choose("hideOthers", index == 2)
+		end, #ROWS + 3, layout)
+	)
+	local rowCount = #rows
 	local function muted(): boolean
 		return Mixer.volumes().muted
 	end
 
 	-- Shrinks it to fit a short window. Both heights are as they are on the screen, so the window's own scale doesn't
 	-- matter.
-	local height = #ROWS * layout.row + layout.mute + #ROWS * layout.gap
+	local height = rowCount * layout.row + layout.mute + rowCount * layout.gap
 	local room = Vide.source(1)
 	local wanted: Frame = New("Frame")({
 		Name = "Wanted",

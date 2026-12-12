@@ -36,16 +36,31 @@ local function countSold(plotIndex: number, stats: Types.Stats)
 	end
 end
 
--- Asks for a DebugLayouts factory as if a player had.
-function SimDebug.build(player: Player, name: string)
+-- The names of the DebugLayouts factories, in order.
+function SimDebug.layouts(): { string }
+	local names = {}
+	for name in DebugLayouts do
+		table.insert(names, name)
+	end
+	table.sort(names)
+	return names
+end
+
+-- Asks for a DebugLayouts factory as if a player had. False when there is none of that name.
+function SimDebug.build(player: Player, name: string): boolean
+	local layout = DebugLayouts[name]
+	if layout == nil then
+		return false
+	end
 	local wire = Wire.new(Content)
 	local actions = {}
-	for _, building in DebugLayouts[name] do
+	for _, building in layout do
 		local command = table.clone(building) :: any
 		command.kind = "Place"
 		table.insert(actions, wire:pack(command) :: Wire.Command)
 	end
 	SimService.request(player, { requestId = 0, plot = PlotService.getPlot(player) or 0, actions = actions })
+	return true
 end
 
 -- Lists rather than tables with number keys, because those can't be passed back.
@@ -80,6 +95,19 @@ local function state(): any
 	}
 end
 
+local remote: RemoteFunction? = nil
+
+-- Shows a line on a player's screen, for a debug command's answer.
+function SimDebug.tell(player: Player, text: string)
+	if remote then
+		task.spawn(function()
+			pcall(function()
+				(remote :: RemoteFunction):InvokeClient(player, "tell", text)
+			end)
+		end)
+	end
+end
+
 function SimDebug.init() end
 
 function SimDebug.start()
@@ -91,15 +119,16 @@ function SimDebug.start()
 		sold[PlotService.getPlot(player) or 0] = nil
 	end)
 
-	local remote = Instance.new("RemoteFunction")
-	remote.Name = "SimDebugClient"
-	remote.Parent = ReplicatedStorage
+	local made = Instance.new("RemoteFunction")
+	made.Name = "SimDebugClient"
+	made.Parent = ReplicatedStorage
+	remote = made
 
 	local commands: { [string]: (...any) -> any } = {
 		build = SimDebug.build,
 		state = state,
 		client = function(player: Player, ...)
-			return remote:InvokeClient(player, ...)
+			return made:InvokeClient(player, ...)
 		end,
 	}
 	local debugFunction = Instance.new("BindableFunction")

@@ -3,6 +3,7 @@
 
 local Players = game:GetService("Players")
 
+local Comfort = require("../state/Comfort")
 local Ambience = require(script.Parent.Ambience)
 local CoreGlow = require(script.Parent.CoreGlow)
 local Cues = require("../play/Cues")
@@ -37,8 +38,12 @@ local CONFETTI = { Theme.colors.gold, Color3.fromHex("#ff5fb8"), Color3.fromHex(
 local WAVES = 3
 local WAVE_SECONDS = 0.16
 
--- Sparks of every colour around the player.
-local function confetti(size: number)
+-- Sparks of every colour around the player. Less at a lower Visual FX level, and none at Minimal.
+local function confetti(wanted: number)
+	local size = wanted * Comfort.confetti()
+	if size <= 0 then
+		return
+	end
 	local character = Players.LocalPlayer.Character
 	local root = character and character.PrimaryPart
 	if root == nil then

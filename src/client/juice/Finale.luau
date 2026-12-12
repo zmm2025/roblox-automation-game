@@ -10,16 +10,17 @@
 -- All of them can be skipped after two seconds, and whatever happens the player gets their camera and controls back.
 -- With reduced motion the camera stays with the player and everything happens at once.
 
-local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Comfort = require("../state/Comfort")
 local Content = require(ReplicatedStorage.Shared.content.Content)
 local CoreGlow = require(script.Parent.CoreGlow)
 local CoreTier = require(script.Parent.Parent.world.CoreTier)
 local Cues = require("../play/Cues")
 local Effects = require(script.Parent.Parent.factory.Effects)
+local RecoreShow = require(script.Parent.RecoreShow)
 local Shake = require(script.Parent.Shake)
 local SimClient = require(script.Parent.Parent.sim.SimClient)
 local StarBeacon = require(ReplicatedStorage.Shared.content.StarBeacon)
@@ -362,12 +363,14 @@ local function full(plotIndex: number, tier: number)
 	StarBeacons.finish(plotIndex)
 end
 
--- The shorter one: the Core's crown grows if it has, and the Beacon grows from `from` to `to`, or lights again.
+-- The shorter one: the Core's crown grows if it has, and the Beacon grows from `from` to `to`, or lights again. With no
+-- Beacon yet (`to` is 0, before the finale) it shows the Core alone.
 local function short(plotIndex: number, from: number, to: number, withCore: boolean)
+	local hasBeacon = to >= 1
 	cinematic(to, SHORT_RETURN_SECONDS, function(camera, run)
 		local start = camera.CFrame
 		local fieldBefore = camera.FieldOfView
-		local beacon, beaconField = beaconShot(plotIndex, to)
+		local beacon, beaconField = beaconShot(plotIndex, math.max(to, 1))
 		local last = start
 		Cues.play("Ride")
 		if withCore then
@@ -389,10 +392,18 @@ local function short(plotIndex: number, from: number, to: number, withCore: bool
 				camera.CFrame = shot * CFrame.new(0, 0, -3 * smooth(t))
 			end)
 			last = camera.CFrame
+			if not hasBeacon then
+				run.over(SHORT_HOLD_SECONDS, function(t)
+					camera.CFrame = last * CFrame.new(0, 1.5 * smooth(t), -2 * smooth(t))
+				end)
+				return
+			end
 			run.over(SHORT_RISE_SECONDS * 0.7, function(t)
 				camera.CFrame = last:Lerp(beacon, smooth(t))
 				camera.FieldOfView = fieldBefore + (beaconField - fieldBefore) * smooth(t)
 			end)
+		elseif not hasBeacon then
+			return
 		else
 			run.over(SHORT_RISE_SECONDS, function(t)
 				camera.CFrame = through(start, beacon, t)
@@ -429,7 +440,9 @@ local function short(plotIndex: number, from: number, to: number, withCore: bool
 			camera.CFrame = held * CFrame.new(0, 0, -3 * smooth(t))
 		end)
 	end)
-	StarBeacons.finish(plotIndex)
+	if hasBeacon then
+		StarBeacons.finish(plotIndex)
+	end
 	if withCore then
 		CoreTier.reveal(plotIndex, 0.1)
 	end
@@ -439,6 +452,9 @@ end
 local function still(plotIndex: number, from: number?, to: number, withCore: boolean)
 	if withCore then
 		CoreTier.reveal(plotIndex, 0.1)
+	end
+	if to < 1 then
+		return
 	end
 	if from and to > from then
 		StarBeacons.grow(plotIndex, from, to, 0.1)
@@ -465,7 +481,7 @@ function Finale.play(sparks: number, beacon: number)
 	isPlaying = true
 	local from, to = StarBeacons.takePending(plotIndex)
 	local tier = to or math.max(beacon, 1)
-	if GuiService.ReducedMotionEnabled then
+	if Comfort.still() then
 		still(plotIndex, from, tier, false)
 	elseif from == 0 then
 		full(plotIndex, tier)
@@ -494,15 +510,16 @@ function Finale.recored(shards: number, recores: number)
 			return
 		end
 		local from, to = StarBeacons.takePending(plotIndex)
-		if not grew and to == nil then
+		local plan = RecoreShow.plan(grew, from, to, Store.recore().beacon)
+		if plan == nil then
 			return
 		end
 		isPlaying = true
-		local tier = to or Store.recore().beacon
-		if GuiService.ReducedMotionEnabled then
-			still(plotIndex, from, tier, grew)
+		local tier = if plan.beacon == "none" then 0 else plan.tier
+		if Comfort.still() then
+			still(plotIndex, from, tier, plan.core)
 		else
-			short(plotIndex, from or tier, tier, grew)
+			short(plotIndex, plan.from, tier, plan.core)
 		end
 		if to and from and to > from then
 			Store.toast(Text.fill(Strings.finale.beaconRaised, { level = to }), "rare", "star_beacon")

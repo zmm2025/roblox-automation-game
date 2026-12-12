@@ -140,7 +140,27 @@ local function run()
 		end),
 		"the Recore button did a Recore"
 	)
-	task.wait(2)
+	-- Before the finale there is no Star Beacon: the Recore shows the Core growing and its own celebration, and never
+	-- the finale's title or a Beacon.
+	local litEarly, celebrated, playedCore = false, false, false
+	waitUntil(8, function()
+		local seen = shown(a)
+		if seen.finale then
+			playedCore = true
+			litEarly = litEarly or seen.finale.lit == true or seen.finale.tier ~= 0
+		end
+		if seen.moment and string.find(seen.moment.title, "Recore") then
+			celebrated = true
+		end
+		return false
+	end)
+	check(not litEarly, "the first Recore never says the Star Core is lit, nor shows a Beacon")
+	check(playedCore, "it shows the Core Drill growing")
+	check(celebrated, "and celebrates the Recore")
+	local rim = client(a, "rim")
+	local beacon = rim and rim.beacons and rim.beacons[tostring(plotIndex)]
+	check(beacon == nil or (beacon.tier or 0) == 0, "there is no Beacon on the Rim yet")
+	task.wait(1)
 	local after = state(a).data
 	check(after.progress.deepest == 1 and state(a).floors == 1, "it went back to layer 1, with the other floors shut")
 	check(after.wallet.cash == Content.tuning.startingCash, `cash went back to ${after.wallet.cash}`)

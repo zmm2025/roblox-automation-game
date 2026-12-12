@@ -791,7 +791,7 @@ local function tipFor(ready: Intent.Intent): Store.BuildTip?
 		return { price = ready.price, text = Reasons.text(ready.reason), ok = false }
 	end
 	local part = Store.buildPart()
-	local text: string? = nil
+	local text: string? = ready.note
 	if part and Kinds.of[part] == "lift" then
 		text = if liftConfig == UP then Strings.build.liftUp else Strings.build.liftDown
 	end

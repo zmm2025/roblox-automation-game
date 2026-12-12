@@ -44,7 +44,7 @@ local TICK_SECONDS = 1 / Grid.TICKS_PER_SECOND
 -- How many more times to raise lanes after buying an upgrade, SyncConfig.PLAYER_SECONDS apart.
 local RAISES = 2
 -- The most levels one request can buy.
-local MOST_AT_ONCE = 500
+local MOST_AT_ONCE = Upgrades.MOST_AT_ONCE
 
 local EconomyService = {}
 

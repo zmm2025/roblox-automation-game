@@ -275,6 +275,8 @@ return {
 			hyperVein = "Hyper Veins twice as often",
 			recore = "Recore",
 			finale = "Star Beacon",
+			-- Claiming Codex entries starts raising the chance of rare finds.
+			codexLuck = "Codex Luck",
 		},
 		-- On the unlock card for a boosted recipe.
 		recipeCard = "Boosted Recipe!",
@@ -288,6 +290,8 @@ return {
 		rush = {
 			title = "Rush Quest",
 			start = "Sell {count}x {item} in {time}",
+			-- What it asks for when any of a kind will do.
+			anyTag = "any {tag}",
 			win = "Rush cleared! +{cash}",
 			expired = "Rush Quest time ran out",
 			progress = "{count}/{target}",
@@ -424,7 +428,6 @@ return {
 		copy = "Copy",
 		undo = "Undo",
 		done = "Done",
-		quickPlace = "Quick Place",
 		free = "Free",
 		removeMode = "Remove Mode",
 		removeHint = "Pick what to remove",
@@ -453,6 +456,8 @@ return {
 		rebuild = {
 			button = "Rebuild Floor",
 			price = "Rebuild {cash}",
+			-- When there's only cash for some of it now: `left` is what the rest will cost.
+			partial = "Rebuild {cash} (+{left} later)",
 			done = "Rebuilt {count} parts for {cash}!",
 			nothing = "This floor is all built!",
 			cantAfford = "Not enough cash to rebuild",
@@ -494,16 +499,25 @@ return {
 		makes = "Makes",
 		needs = "Needs",
 		upgradeCost = "Upgrade {cash}",
+		-- Under an upgrade's price: what the next Mk changes.
+		upgradeRate = "{from} to {to} a minute",
+		upgradeBoost = "Boost +{from}% to +{to}%",
 		refund = "Refund +{cash}",
 		maxTier = "Max Tier",
 	},
 
 	recipes = {
 		title = "Recipes",
-		madeIn = "Made in",
-		value = "Worth {cash}",
-		tapHint = "Tap any item to see its recipe",
+		madeIn = "Made in a {machine}",
+		value = "Sells for {cash}",
 		unknown = "Undiscovered",
+		-- How an ore, a Geode or Bolt Crystals are got.
+		dig = "Mine or Drill its rocks",
+		-- A gem's chance from each Geode a Cracker opens.
+		chance = "{percent}% of Geodes",
+		boosted = "Boosted",
+		usedIn = "Goes into",
+		back = "Back",
 	},
 
 	shop = {
@@ -516,6 +530,9 @@ return {
 		buy = "Buy",
 		-- Buys as many levels as there is cash for.
 		buyMax = "Max",
+		-- On Max, what it will buy before it's pressed, over what that costs in all.
+		maxLevels = "Max +{count}",
+		maxSparks = "{count} Sparks",
 		boughtMany = "+{count} levels!",
 		maxed = "Maxed",
 		-- Where to unlock what isn't on sale yet.
@@ -697,6 +714,14 @@ return {
 		byHand = "Pickaxe",
 		multiplier = "{count}x",
 		hidden = "Keep digging to find this!",
+		-- How to find something not found yet, by FindHint's key. {machine} is the machine that makes it.
+		hints = {
+			ore = "Mine its rocks to find this!",
+			geode = "Put a Drill on the dark Geode rocks to find this!",
+			gem = "Crack Geodes, or mine the dark rocks, to find this!",
+			made = "Make it in a {machine} to find this!",
+			event = "Join server events to find this!",
+		},
 		nothingToClaim = "Find new things to earn Sparks",
 	},
 
@@ -790,8 +815,9 @@ return {
 			reduced = "Reduced",
 			minimal = "Minimal",
 		},
-		quickPlace = "Quick Place",
 		hideOtherItems = "Hide Other Items",
+		on = "On",
+		off = "Off",
 		louder = "+",
 		quieter = "-",
 		level = "{count}/{target}",
@@ -810,5 +836,10 @@ return {
 	errors = {
 		generic = "Something went wrong. Please try again.",
 		tooFast = "Whoa, slow down a second.",
+	},
+
+	-- Answers to the Studio-only debug commands.
+	debug = {
+		unknownFactory = 'No factory called "{name}". Try one of: {names}',
 	},
 }

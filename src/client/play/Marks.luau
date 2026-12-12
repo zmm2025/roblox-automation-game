@@ -5,8 +5,7 @@
 --   local marks = Marks.pool("HyperVein", Visuals.veinCrown, color, text, 6)
 --   local mark = marks:take()   mark:tint(oreColor)   mark:place(foot, clock)   marks:give(mark)
 
-local GuiService = game:GetService("GuiService")
-
+local Comfort = require("../state/Comfort")
 local Pieces = require(script.Parent.Parent.factory.Pieces)
 local Theme = require("../ui/Theme")
 
@@ -60,7 +59,7 @@ end
 -- Stands it with its foot at `foot`. The ring turns about its own middle, and the crown, its glow and its jewels bob
 -- together, as the Bob piece says.
 local function place(self: Mark, foot: Vector3, clock: number)
-	local still = GuiService.ReducedMotionEnabled
+	local still = Comfort.still()
 	local beat = if still then 0.5 else 0.5 + 0.5 * math.sin(clock * 7)
 	local at = CFrame.new(foot)
 	local turn = if still then 0 else clock * self.art.spin * 2 * math.pi

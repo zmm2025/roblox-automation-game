@@ -2,10 +2,10 @@
 -- Coins that fly to the cash: from the order card when an order is finished, and from wherever Store.coins says, which
 -- can also send Sparks to another anchor. Goes in a ScalingRoot.
 
-local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
+local Comfort = require("../../state/Comfort")
 local Anchors = require("../Anchors")
 local Cues = require("../../play/Cues")
 local Icon = require("../components/Icon")
@@ -74,7 +74,7 @@ return function(): any
 
 	local function throw(from: Vector2, count: number, icon: string?, anchor: string?)
 		local to = Anchors.get(anchor or "cash")
-		if to == nil or GuiService.ReducedMotionEnabled then
+		if to == nil or Comfort.still() then
 			return
 		end
 		Vide.untrack(function()
