@@ -34,7 +34,7 @@ DevButtons.TEXT = table.freeze({
 	working = "{label}...",
 	done = "{label}: done",
 	failed = "{label}: not done, {why}",
-	confirm = "Press {label} again to do it",
+	confirm = "Press {label} again to confirm",
 	noRemote = "the server has no panel remote",
 	-- When the game says no without saying why.
 	refused = "the game said no",
@@ -52,10 +52,10 @@ DevButtons.GROUPS = table.freeze({
 
 -- Why a command may not have worked, when the game doesn't say.
 local WHY: { [string]: string } = {
-	quest = "there is no quest to finish",
+	quest = "no quest to finish",
 	layer = "a quest on the way could not be finished",
 	recore = "a Recore needs layer 4 finished",
-	hyper = "a Hyper Vein is running already",
+	hyper = "a Hyper Vein is already running",
 	rush = "a Rush Quest can't be offered now",
 	variant = "the player isn't loaded yet",
 	clear = "the player has no plot",
@@ -65,7 +65,7 @@ local WHY: { [string]: string } = {
 -- The reasons the server gives, in plain words.
 local REASONS: { [string]: string } = {
 	NoBlueprint = "that floor has no blueprint; do a Recore first",
-	Nothing = "that floor is built already",
+	Nothing = "that floor is already built",
 	CannotAfford = "not enough cash",
 	RateLimited = "too fast; try again",
 }
