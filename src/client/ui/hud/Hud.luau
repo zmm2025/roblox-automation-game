@@ -4,6 +4,7 @@
 -- depth gauge on the right, and build mode along the bottom.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TextService = game:GetService("TextService")
 
 local BoostChips = require("./BoostChips")
 local BuildBar = require("./BuildBar")
@@ -27,6 +28,7 @@ local Store = require("../../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Text = require(ReplicatedStorage.Shared.util.Text)
 local Theme = require("../Theme")
+local TopRow = require("../TopRow")
 local Vide = require(ReplicatedStorage.Packages.Vide)
 local Viewport = require("../Viewport")
 
@@ -71,6 +73,24 @@ local COMPACT = {
 	centreShift = -34,
 }
 
+-- The top middle: what is in the way there comes from TopRow, and these are the widths of its chips, from their words.
+local POWER_WIDTH = { compact = 182, regular = 296 }
+local ROW_GAP = 6
+
+local function textWidth(text: string, size: number): number
+	return TextService:GetTextSize(text, size, Enum.Font.FredokaOne, Vector2.new(4000, 400)).X
+end
+
+-- As Chip lays it out: padding, an icon, and its words at half its height.
+local function chipWidth(height: number, texts: { string }): number
+	local width = height * (0.22 + 0.42 + 0.82)
+	for _, text in texts do
+		width += height * 0.18 + textWidth(text, height * 0.5)
+	end
+	-- For the outline.
+	return math.ceil(width + 4)
+end
+
 -- A full-size layer that slides off towards `away` while it isn't shown.
 local function sliding(name: string, shown: () -> boolean, away: Vector2, child: any): any
 	return New("Frame")({
@@ -100,6 +120,74 @@ local function Layout(compact: boolean): any
 		return not Store.buildActive()
 	end
 
+	-- Where the event chip, the power meter and the boost chips go, and in which form.
+	local topRow = Vide.derive(function(): { [string]: TopRow.Placed }
+		local size = Viewport.size()
+		local items: { TopRow.Item } = {}
+		if Store.event() then
+			local forms = {}
+			for form = 1, 3 do
+				local name, time = EventChip.texts(form)
+				local texts = {}
+				if name then
+					table.insert(texts, name)
+				end
+				if time then
+					table.insert(texts, time)
+				end
+				table.insert(forms, { width = chipWidth(layout.event, texts), height = layout.event })
+			end
+			table.insert(items, { id = "event", forms = forms })
+		end
+		if Store.power() then
+			local width = if compact then POWER_WIDTH.compact else POWER_WIDTH.regular
+			table.insert(items, { id = "power", forms = { { width = width, height = layout.power } } })
+		end
+		local vein, charge = BoostChips.texts()
+		local widths = {}
+		for _, texts in { vein, charge } :: { { string }? } do
+			if texts then
+				table.insert(widths, chipWidth(layout.boost, texts))
+			end
+		end
+		if #widths == 2 then
+			table.insert(items, {
+				id = "boosts",
+				forms = {
+					{ width = widths[1] + 8 + widths[2], height = layout.boost },
+					{ width = math.max(widths[1], widths[2]), height = layout.boost * 2 + 6 },
+				},
+			})
+		elseif #widths == 1 then
+			table.insert(items, { id = "boosts", forms = { { width = widths[1], height = layout.boost } } })
+		end
+		local shown = {
+			order = not Store.buildActive() and Store.order() ~= nil,
+			rush = not Store.buildActive() and Store.rush() ~= nil,
+			gauge = true,
+		}
+		return TopRow.place({
+			width = size.X,
+			centre = size.X / 2 + layout.centreShift,
+			top = top,
+			gap = ROW_GAP,
+			obstacles = TopRow.obstacles(compact, size.X, size.Y, shown),
+			items = items,
+		})
+	end)
+	local function placedAt(id: string): () -> UDim2
+		return function()
+			local placed = topRow()[id]
+			return if placed then UDim2.fromOffset(placed.x, placed.y) else UDim2.fromOffset(0, top)
+		end
+	end
+	local function formOf(id: string): () -> number
+		return function()
+			local placed = topRow()[id]
+			return if placed then placed.form else 1
+		end
+	end
+
 	-- The depth gauge stops above the buttons in the corner.
 	local function gaugeHeight(): number
 		local jump = Viewport.jumpButton()
@@ -121,25 +209,23 @@ local function Layout(compact: boolean): any
 			Rail({ compact = compact, Position = UDim2.fromOffset(margin, layout.railTop) })
 		),
 
-		EventChip({
+		EventChip.View({
 			height = layout.event,
-			AnchorPoint = Vector2.new(0.5, 0),
-			Position = UDim2.new(0.5, layout.centreShift, 0, top),
+			form = formOf("event"),
+			Position = placedAt("event"),
 		}),
 
 		PowerMeter({
 			compact = compact,
-			AnchorPoint = Vector2.new(0.5, 0),
-			Position = UDim2.new(0.5, layout.centreShift, 0, top + layout.event + 8),
+			Position = placedAt("power"),
 		}),
 
-		BoostChips({
+		BoostChips.View({
 			height = layout.boost,
-			AnchorPoint = Vector2.new(0.5, 0),
-			Position = function()
-				local below = top + layout.event + 8 + (if Store.power() then layout.power + 6 else 0)
-				return UDim2.new(0.5, layout.centreShift, 0, below)
+			stacked = function()
+				return formOf("boosts")() == 2
 			end,
+			Position = placedAt("boosts"),
 		}),
 
 		sliding(

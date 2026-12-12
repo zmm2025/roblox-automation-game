@@ -7,12 +7,12 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
-local Beacons = require("./Beacons")
 local Colors = require(script.Parent.Parent.factory.Colors)
 local Content = require(ReplicatedStorage.Shared.content.Content)
 local Cues = require("./Cues")
 local Effects = require(script.Parent.Parent.factory.Effects)
 local Machines = require(script.Parent.Parent.factory.Machines)
+local Marks = require("./Marks")
 local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
 local PowerWatch = require("./PowerWatch")
 local SimClient = require(script.Parent.Parent.sim.SimClient)
@@ -22,7 +22,7 @@ local Text = require(ReplicatedStorage.Shared.util.Text)
 local Visuals = require(ReplicatedStorage.Shared.content.Visuals)
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
 
-type Vein = { floor: number, node: number, endsAt: number, hits: number, mark: Beacons.Mark? }
+type Vein = { floor: number, node: number, endsAt: number, hits: number, mark: Marks.Mark? }
 type Overcharge = { floor: number, endsAt: number }
 
 local Veins = {}
@@ -34,18 +34,22 @@ local NODE_STUDS = Content.nodeSize * WorldConfig.CELL
 
 local veins: { [number]: Vein } = {}
 local overcharges: { [number]: Overcharge } = {}
-local marks: Beacons.Pool? = nil
+local marks: Marks.Pool? = nil
 
 local function now(): number
 	return workspace:GetServerTimeNow()
 end
 
-local function marksOf(): Beacons.Pool
+local function marksOf(): Marks.Pool
 	if marks == nil then
-		marks = Beacons.pool("HyperVein", Colors.glow(Visuals.hyperVein), Strings.pickaxe.richVein.marker, 6)
+		local color = Colors.glow(Visuals.hyperVein)
+		marks = Marks.pool("HyperVein", Visuals.veinCrown, color, Strings.pickaxe.richVein.marker, 6)
 	end
-	return marks :: Beacons.Pool
+	return marks :: Marks.Pool
 end
+
+-- How far a node's middle is over the floor.
+local NODE_FOOT = 2.5
 
 -- The middle of a node, halfway up it.
 function Veins.nodeCentre(plotIndex: number, floor: number, node: number): Vector3?
@@ -54,7 +58,7 @@ function Veins.nodeCentre(plotIndex: number, floor: number, node: number): Vecto
 		return nil
 	end
 	local half = (Content.nodeSize - 1) / 2
-	return WorldConfig.cellToWorld(plotIndex, floor, def.x + half, def.z + half).Position + Vector3.yAxis * 2.5
+	return WorldConfig.cellToWorld(plotIndex, floor, def.x + half, def.z + half).Position + Vector3.yAxis * NODE_FOOT
 end
 
 -- The node on a plot's floor that is its Hyper Vein now, if it has one there.
@@ -179,13 +183,19 @@ local function frame()
 		-- Only marked while it can be seen: on the floor the camera is on.
 		local seen = at ~= nil and WorldConfig.layerOfY(at.Y) == WorldConfig.layerOfY(workspace.CurrentCamera.CFrame.Y)
 		if seen and vein.mark == nil then
-			vein.mark = marksOf():take()
+			local mark = marksOf():take()
+			-- Its jewels take the colour of the node's ore.
+			local def = Content.floors[vein.floor].nodes[vein.node]
+			local art = Visuals.items[def.item]
+			mark:tint(if art then Colors.of(art.color) else Colors.of(Visuals.hyperVein))
+			vein.mark = mark
 		elseif not seen and vein.mark then
-			marksOf():give(vein.mark :: Beacons.Mark)
+			marksOf():give(vein.mark :: Marks.Mark)
 			vein.mark = nil
 		end
 		if vein.mark and at then
-			vein.mark:place(at, NODE_STUDS, clock)
+			-- Standing on the floor round the node.
+			vein.mark:place(at - Vector3.yAxis * NODE_FOOT, clock)
 		end
 	end
 	for plotIndex, overcharge in overcharges do

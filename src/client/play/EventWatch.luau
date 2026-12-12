@@ -20,6 +20,7 @@ local Net = require(ReplicatedStorage.Net)
 local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
 local PowerWatch = require("./PowerWatch")
 local SimClient = require(script.Parent.Parent.sim.SimClient)
+local StarBeacons = require(script.Parent.Parent.world.StarBeacons)
 local Store = require("../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Text = require(ReplicatedStorage.Shared.util.Text)
@@ -212,6 +213,20 @@ local function hearRareFind(message: any)
 	end
 end
 
+-- Someone's Star Beacon lit or grew. The player's own is shown by their finale or Recore; everyone else's grows by
+-- itself, with a banner naming who did it.
+local function hearBeacon(message: any)
+	StarBeacons.hear(message)
+	if message.plot == SimClient.localPlot() then
+		return
+	end
+	local text = if message.from == 0
+		then Text.fill(Strings.finale.litBanner, { player = message.player })
+		else Text.fill(Strings.finale.grewBanner, { player = message.player, level = message.tier })
+	Store.showBanner(Strings.finale.bannerTitle, text, "star_beacon", "gold")
+	Cues.play("Ticker")
+end
+
 local function hearWorld(message: any)
 	local kind = message.kind
 	if kind == "Vein" or kind == "VeinEnded" or kind == "Overcharge" or kind == "Helped" then
@@ -224,6 +239,8 @@ local function hearWorld(message: any)
 		hearPrize(message)
 	elseif kind == "RareFind" then
 		hearRareFind(message)
+	elseif kind == "BeaconLit" then
+		hearBeacon(message)
 	end
 end
 

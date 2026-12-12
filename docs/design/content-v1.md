@@ -148,7 +148,7 @@ Quest kinds are `sell {item, count}` and `sellTag {tag, count}` (used for "any g
 ## 6. Hand tools
 
 - **Pickaxe:** 1 ore per hit at start, `0.4 s` cooldown, works on any node on a floor you have unlocked (your own plot or public ledges). Starting backpack holds 10 items; walking within ~12 studs of a Core Drill intake or Cash Portal sells the lot. See [Upgrade tracks](#7-upgrade-tracks) for Pickaxe Power and Bigger Bag levels.
-- **Hyper Vein (formerly Rich Vein):** every 4-6 minutes~ one node on your plot becomes a Hyper Vein for `60 s` (bright pulsing glow, world arrow, a pointer at the edge of the screen, and a chip with its hits and time). Each hit gives 3x the usual ore; the fifth hit overcharges every drill and machine on that floor x3 for `60 s`, and they glow and spin faster for as long. A neighbour can hit it too: their hits count towards the fifth, and they keep the ore. Layer 6 makes them come twice as often.
+- **Hyper Vein (formerly Rich Vein):** every 4-6 minutes~ one node on your plot becomes a Hyper Vein for `60 s` (bright pulsing glow, a crown over the node in the ore's colour, a pointer at the edge of the screen, and a chip with its hits and time). Each hit gives 3x the usual ore; the fifth hit overcharges every drill and machine on that floor x3 for `60 s`, and they glow and spin faster for as long. A neighbour can hit it too: their hits count towards the fifth, and they keep the ore. Layer 6 makes them come twice as often.
 - **Rush Quests:** see [Rush Quests and server events](#65-rush-quests-and-server-events).
 - **Geodes:** hitting a Geode node by hand cracks a geode on the spot every sixth hit and puts a random gem (using the same weights as the Geode Cracker) straight into the backpack with the full rarity reveal. Hand-mined geodes never enter the backpack as geodes, and there is no geode cracking at the Core Drill.
 - **Mixed veins:** hitting a mixed-vein node by hand follows the same cycle as a Drill: every fourth hit gives the by-product (Bolt Crystals on layer 5) instead of the main ore.
@@ -165,8 +165,9 @@ The numbers are in `content/Events.luau`.
 | Gold Rush | 60-90 s | Variant luck x5 for everyone; the shaft tints gold and belts sparkle |
 | Overdrive | 60-90 s | After a `3 s` charge, every drill and machine runs x2 (`speedPermille` `2000`); belts don't change |
 | Meteor Shower | 75-90 s | `2` meteors on each of a plot's `3` deepest floors, for its owner, and `2` on each ledge down to the deepest any player has reached. A meteor takes `8` hits; each pays 4x the pickaxe's ore of the layer's ore, and every fourth a gem. They never land on a building, node, Core or lift pad, and go when it ends |
-| Giant Geode | 75-90 s | A geode on the Top Rim (a placeholder stage until there is an event stage) that needs `40` hits for each player in the server. When it cracks, everyone who hit it gets `3` gems, sold on the spot, and `5` Sparks more |
+| Giant Geode | 75-90 s | A geode on the event stage on the Top Rim that needs `40` hits for each player in the server. It breaks open in `3` stages, a new one at each third of its meter, with a crack burst at each. When it cracks, everyone who hit it gets `3` gems, sold on the spot, and `5` Sparks more |
 
+- **How meteors look:** each falls as a burning rock, lands large, and breaks down to medium and then small as it's mined, one stage per third of its hits; its shards take the colour of its layer's ore. A new player's own starts medium.
 - **A new player's meteor:** `300 s` into their first game, if they are no deeper than layer 2 and no server event is due within `60 s`, one meteor lands on their deepest floor for `120 s`. Once.
 
 ## 7. Upgrade tracks
@@ -285,6 +286,8 @@ Principles carried over from layers 1-3:
 
 - **New buildings — Cargo Tubes (`tube_in` Tube Launcher and `tube_out` Tube Catcher, each 1 x 1):** each building is set to one of eight colour channels (**Red**, **Orange**, **Yellow**, **Green**, **Cyan**, **Blue**, **Purple**, **Pink**); the ring on the model takes the channel colour. The Tube Launcher sucks an item up its glass tube with a whoosh, and it drops out of a Tube Catcher's tube on the same channel `1 s` (`10` ticks) later on any floor of the plot; nothing is drawn between them. Exits are served round-robin between a channel's Catchers, skipping any that cannot take the item this tick (like a Splitter); if none can, the item waits in the Launcher. Shares belt tiers for throughput, replacing multi-floor Item Lift chains. Each costs 1,000,000~.
 - **Finale (layer 6 quest 7):** lights the player's personal **Star Beacon** monument on the Top Rim (visible to everyone in the server), plays the biggest effect in the game, awards 500 Sparks~, and offers Recore 2 (more Core Shards, a bigger Core Drill, and each Recore after the finale raises the Star Beacon a tier — taller, brighter, new colour — for the whole server to see; no new layers in v1). The seven tiers are in `StarBeacon.luau`: height in studs, brightness, and colour. Finishing layer 6 again after a Recore pays no more Sparks.
+- **How the finale plays (about 11 s):** the Core Drill surges, the camera rises up the shaft to the Top Rim, the Beacon comes up out of its base a segment at a time, and the star ignites with a shockwave and a burst of every gem colour. Everyone else in the server sees the Beacon rise and a banner naming the player. The camera comes back, and a card counts up the Sparks and offers Recore again; it goes by itself and never blocks anything. The finale can be skipped after 2 s, and with reduced motion the camera stays put and everything happens at once. A Recore plays a shorter one (about 7 s): the Core Drill's crown grows, and the Beacon grows one segment and takes its new colour. A tier-k Beacon has k segments.
+- **The bigger Core Drill:** each of the first `5` Recores grows the Core Drill's crown on the Top Rim by 14% and gives its glowing parts a new colour, with a collar of light around its foot (`Visuals.coreRecore`). It stands over the shaft, so it never covers a cell or the lift.
 - **Pacing target (active player):** 45 to 60 min.
 
 ## 10. Tuning constants
@@ -321,6 +324,6 @@ Do not invent values for these items; ask for a design pass first:
 
 Everything in the factory, the caves and the menus has its own model or icon. The layers 4 to 6 buildings show their settings with their own parts: the Generator's flywheel and core while it has fuel, the Sorter's lens in its filter's colour (a clear white light for Any Rare, dim for none), and each tube's ring in its channel's colour, with the channel's number over it in build mode. The eight channel colours are in `Visuals.channels`.
 
-One thing is still built from plain parts:
+Nothing is built from plain parts any more. The Star Beacon is stacked from three models (base, one segment per tier, and the crown with the star), tinted with its tier's colour; the meteors, the Giant Geode's three stages, the event stage and the crown over a Hyper Vein have their own models too (kit 5).
 
-- **Star Beacon:** built from plain parts (base, ring, column, star, halo and beam) by `BeaconService`.
+Some interface icons are still drawn from shapes because there is no art for them yet: `star`, `meteor` and `sparkle` (used for Any Rare and for Sparks). The `bolt` icon uses the `power` art.

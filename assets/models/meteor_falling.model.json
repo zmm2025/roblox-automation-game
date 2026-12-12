@@ -1,0 +1,89 @@
+{
+	"className": "Model",
+	"properties": {
+		"WorldPivotData": {
+			"OptionalCFrame": {
+				"position": [0, 0, 0],
+				"orientation": [
+					[1, 0, 0],
+					[0, 1, 0],
+					[0, 0, 1]
+				]
+			}
+		}
+	},
+	"attributes": {
+		"Kit": "kit5",
+		"FootprintX": 1.25,
+		"FootprintZ": 1.25,
+		"SourceHash": "493302e19f253e54cc14e77a0826ad5001ab2f4e532a20e944eab9105fa2186a"
+	},
+	"children": [
+		{
+			"name": "Body",
+			"className": "MeshPart",
+			"properties": {
+				"Anchored": true,
+				"CFrame": [0.10555, 2.30042, -0.08252, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+				"CanCollide": false,
+				"CanQuery": false,
+				"CanTouch": false,
+				"CastShadow": true,
+				"CollisionFidelity": "Box",
+				"InitialSize": [4.47968, 4.60084, 4.50672],
+				"Color": [1, 1, 1],
+				"Material": "SmoothPlastic",
+				"MeshId": "rbxassetid://86232864740351",
+				"RenderFidelity": "Automatic",
+				"Size": [4.47968, 4.60084, 4.50672]
+			},
+			"attributes": {
+				"Role": "Body"
+			}
+		},
+		{
+			"name": "Glow",
+			"className": "MeshPart",
+			"properties": {
+				"Anchored": true,
+				"CFrame": [0.00855, 4.73359, -0.12277, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+				"CanCollide": false,
+				"CanQuery": false,
+				"CanTouch": false,
+				"CastShadow": false,
+				"CollisionFidelity": "Box",
+				"InitialSize": [4.1963, 8.89417, 4.42622],
+				"Color": [0.6, 0.6, 0.6],
+				"Material": "Neon",
+				"MeshId": "rbxassetid://129604728266208",
+				"RenderFidelity": "Automatic",
+				"Size": [4.1963, 8.89417, 4.42622]
+			},
+			"attributes": {
+				"Role": "Glow"
+			}
+		},
+		{
+			"name": "Tint",
+			"className": "MeshPart",
+			"properties": {
+				"Anchored": true,
+				"CFrame": [-1.20696, 3.60994, -1.58488, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+				"CanCollide": false,
+				"CanQuery": false,
+				"CanTouch": false,
+				"CastShadow": true,
+				"CollisionFidelity": "Box",
+				"InitialSize": [1.74575, 1.81373, 1.83024],
+				"Color": [1, 1, 1],
+				"Material": "SmoothPlastic",
+				"MeshId": "rbxassetid://76731051829756",
+				"RenderFidelity": "Automatic",
+				"Size": [1.74575, 1.81373, 1.83024]
+			},
+			"attributes": {
+				"Role": "Tint"
+			}
+		}
+	]
+}

@@ -15,7 +15,7 @@ local RING_SECONDS = 0.35
 -- Further away than this, or on another floor, nothing is shown.
 local REACH_STUDS = 160
 
-type Ring = { part: Part, at: CFrame, size: number, startedAt: number }
+type Ring = { part: Part, at: CFrame, size: number, startedAt: number, seconds: number }
 
 local host: Part? = nil
 local sparks: { ParticleEmitter } = {}
@@ -107,9 +107,10 @@ function Effects.dust(position: Vector3, count: number)
 	particles:Emit(count)
 end
 
--- A ring of light that spreads out to `size` studs across.
-function Effects.ring(position: Vector3, color: Color3, size: number)
-	if #rings == 0 or not isSeen(position) then
+-- A ring of light that spreads out to `size` studs across, over `seconds` if it is a slow one. A `wide` one, such as
+-- the finale's shockwave, is shown however far away it is.
+function Effects.ring(position: Vector3, color: Color3, size: number, seconds: number?, wide: boolean?)
+	if #rings == 0 or not (wide or isSeen(position)) then
 		return
 	end
 	local ring = rings[nextRing]
@@ -117,6 +118,7 @@ function Effects.ring(position: Vector3, color: Color3, size: number)
 	ring.at = CFrame.new(position) * CFrame.Angles(0, 0, math.pi / 2)
 	ring.size = size
 	ring.startedAt = os.clock()
+	ring.seconds = seconds or RING_SECONDS
 	ring.part.Color = color
 	ring.part.Parent = host
 end
@@ -130,7 +132,7 @@ function Effects.frame(now: number, dt: number)
 	for _, ring in rings do
 		local part = ring.part
 		if part.Parent then
-			local t = (now - ring.startedAt) / RING_SECONDS
+			local t = (now - ring.startedAt) / ring.seconds
 			if t >= 1 then
 				part.Parent = nil
 			else
@@ -158,7 +160,7 @@ function Effects.start(parent: Instance)
 		local ring = Pieces.block(Vector3.one, Color3.new(1, 1, 1), Enum.Material.Neon)
 		ring.Name = "Ring"
 		ring.Shape = Enum.PartType.Cylinder
-		rings[i] = { part = ring, at = CFrame.identity, size = 1, startedAt = 0 }
+		rings[i] = { part = ring, at = CFrame.identity, size = 1, startedAt = 0, seconds = RING_SECONDS }
 	end
 end
 

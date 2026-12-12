@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Banner = require("./hud/Banner")
 local BreakthroughView = require("./hud/BreakthroughView")
 local CoinBurst = require("./hud/CoinBurst")
+local FinaleView = require("./hud/FinaleView")
 local GuideView = require("./hud/GuideView")
 local Hud = require("./hud/Hud")
 local Input = require("../input/Input")
@@ -40,6 +41,7 @@ function App.start()
 				zIndex = Theme.zIndex.overlay,
 				LoadingNote(),
 				BreakthroughView(),
+				FinaleView(),
 				MomentCard(),
 				Banner(),
 				Ticker(),

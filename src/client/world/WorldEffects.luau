@@ -21,9 +21,18 @@ local PULSE_STEP = 1 / 20
 -- What a pulse brightens towards. Full white would bloom too much.
 local BRIGHT = Color3.new():Lerp(Color3.new(1, 1, 1), Visuals.glowBrightness)
 
+-- The colour each pulsing part was built with, or has been given since.
+local colors: { [BasePart]: Color3 } = {}
+
+-- Gives a pulsing part another colour to pulse from.
+function WorldEffects.setPulseColor(part: BasePart, color: Color3)
+	if colors[part] then
+		colors[part] = color
+	end
+	part.Color = color
+end
+
 local function startPulses()
-	-- The colour each part was built with.
-	local colors: { [BasePart]: Color3 } = {}
 	local function add(instance: Instance)
 		if instance:IsA("BasePart") then
 			colors[instance] = instance.Color

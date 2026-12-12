@@ -22,6 +22,7 @@ local Schedule = require(ReplicatedStorage.Shared.rules.Schedule)
 local SimService = require(script.Parent.Parent.sim.SimService)
 local Strikes = require(ReplicatedStorage.Shared.rules.Strikes)
 local Types = require(ReplicatedStorage.Shared.sim.Types)
+local Visuals = require(ReplicatedStorage.Shared.content.Visuals)
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
 
 -- Something to mine that an event brought.
@@ -51,11 +52,6 @@ local STEP_SECONDS = 0.25
 local METER_SECONDS = 0.2
 -- Ids wrap round within what the network carries.
 local MOST_IDS = 65_535
--- Where the Giant Geode appears: on the Top Rim's deck, on the corner between plots 1 and 2. A placeholder until there
--- is an event stage.
-local STAGE_TURNS = 0.5
-local STAGE_STUDS = 150
-local STAGE_HOVER = 3
 
 local EventService = {}
 
@@ -284,7 +280,8 @@ end
 
 local function startGeode()
 	local tuning = Content.events.giantGeode
-	local angle = STAGE_TURNS * 2 * math.pi / WorldConfig.PLOT_COUNT
+	-- On the event stage, standing on its deck.
+	local x, y, z = WorldConfig.stageXYZ()
 	local count = 0
 	for _ in present do
 		count += 1
@@ -294,9 +291,9 @@ local function startGeode()
 		event = "giantGeode",
 		plot = 0,
 		floor = 0,
-		x = math.sin(angle) * STAGE_STUDS,
-		y = WorldConfig.RIM_Y + tuning.sizeStuds / 2 + STAGE_HOVER,
-		z = math.cos(angle) * STAGE_STUDS,
+		x = x,
+		y = y + Visuals.eventStage.deckStuds + tuning.sizeStuds / 2,
+		z = z,
 		size = tuning.sizeStuds,
 		item = "geode",
 		geode = Strikes.newGeode(count),
