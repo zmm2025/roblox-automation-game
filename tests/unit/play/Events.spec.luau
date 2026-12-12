@@ -274,7 +274,9 @@ describe("server events", function()
 		expect(events.luckPermille()).toBe(1000)
 		expect(last(heard.world, "Schedule").event).toBe(nil)
 		expect(dataOf(session, player).wallet.sparks).toBe(sparks + Content.tuning.sparks.serverEvent)
-		expect(last(heard.world, "Prize").event).toBe("goldRush")
+		-- Taking part is a small notice of its own, never a prize.
+		expect(last(heard.world, "Thanks").event).toBe("goldRush")
+		expect(#find(heard.world, "Prize")).toBe(0)
 	end)
 
 	it("run Overdrive at double speed after charging up, then back to normal, through a Recore", function()
@@ -344,9 +346,10 @@ describe("server events", function()
 		events.finish()
 		session:run(0.2)
 		expect(#events.state().strikes).toBe(0)
-		expect(last(heard.world, "Prize").sparks).toBe(Content.tuning.sparks.serverEvent)
+		expect(last(heard.world, "Thanks").sparks).toBe(Content.tuning.sparks.serverEvent)
+		expect(last(heard.world, "Thanks").escaped).toBe(false)
 		expect(dataOf(session, other).wallet.sparks).toBe(sparks)
-		expect(#find(otherHeard.world, "Prize")).toBe(0)
+		expect(#find(otherHeard.world, "Thanks")).toBe(0)
 	end)
 
 	it("never drop a meteor on a building", function()
@@ -408,10 +411,42 @@ describe("server events", function()
 		end
 		-- Someone who never hit it gets nothing.
 		expect(#find(cHeard.world, "Prize")).toBe(0)
+		expect(dataOf(session, c).wallet.sparks).toBe(sparks)
+		-- Cracking it ends the event for everyone at once: no chip or Go to an empty stage, and no second card.
+		session:run(0.2)
+		expect(events.state().running).toBe(nil)
+		expect(last(cHeard.world, "Schedule").event).toBe(nil)
+		expect(events.finish()).toBe(false)
+		local sparksA = dataOf(session, a).wallet.sparks
+		session:run(Content.events.server.kinds[1].maxSeconds + 1)
+		for _, heard in { aHeard, bHeard } do
+			expect(#find(heard.world, "Prize")).toBe(1)
+			expect(#find(heard.world, "Thanks")).toBe(0)
+		end
+		expect(dataOf(session, a).wallet.sparks).toBe(sparksA)
+	end)
+
+	it("say the Giant Geode got away when it runs out uncracked, with Sparks for those who helped", function()
+		local session = start()
+		local a, aHeard = join(session)
+		local b, bHeard = join(session)
+		local events = server(session, "EventService")
+		events.force("giantGeode")
+		local geode = events.state().strikes[1]
+		standAt(a, geode.x + 9, geode.y, geode.z)
+		a.client("build/net/Client").StrikeHit.fire({ id = geode.id })
+		session:run(0.45)
+		local sparks = dataOf(session, a).wallet.sparks
 		events.finish()
 		session:run(0.2)
-		expect(dataOf(session, c).wallet.sparks).toBe(sparks)
-		expect(#find(aHeard.world, "Prize")).toBe(2)
+		expect(#find(aHeard.world, "Prize")).toBe(0)
+		local thanks = last(aHeard.world, "Thanks")
+		expect(thanks.escaped).toBe(true)
+		expect(thanks.sparks).toBe(Content.tuning.sparks.serverEvent)
+		expect(dataOf(session, a).wallet.sparks).toBe(sparks + Content.tuning.sparks.serverEvent)
+		-- Who never hit it hears nothing.
+		expect(#find(bHeard.world, "Thanks")).toBe(0)
+		expect(b ~= nil).toBe(true)
 	end)
 
 	it("give a new player their own meteor at about five minutes, once, clear of the server's events", function()

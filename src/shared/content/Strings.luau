@@ -692,6 +692,8 @@ return {
 		active = "{time} left",
 		rewardClaimed = "Event reward! +{cash}",
 		sparkReward = "Event reward! +{count} Sparks",
+		-- Sparks for helping with the Giant Geode, when it ran out of time before it cracked.
+		geodeEscaped = "The Giant Geode got away! +{count} Sparks for helping",
 		-- While Overdrive powers up.
 		charging = "Charging up...",
 		-- Over a meteor or the Giant Geode: the hits it still needs.

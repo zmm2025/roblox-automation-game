@@ -398,8 +398,11 @@ enum WorldEventKind = "kind" {
 	BeaconLit { plot: u8, from: u8, tier: u8, player: string(..32) },
 	-- Someone else found a rare variant.
 	RareFind { player: string(..32), item: string(..32), variant: string(..32) },
-	-- What the player got from an event: Sparks for taking part, and the Giant Geode's gems, sold for `cash`.
-	Prize { event: string(..32), sparks: u32, cash: f64, gems: string(..32)[..8] }
+	-- What the player got from cracking the Giant Geode: its gems, sold for `cash`, and Sparks.
+	Prize { event: string(..32), sparks: u32, cash: f64, gems: string(..32)[..8] },
+	-- Sparks for taking part in an event that has ended, never sent with nothing in it. `escaped` is set when the Giant
+	-- Geode ran out of time before it cracked.
+	Thanks { event: string(..32), sparks: u32, escaped: boolean }
 }
 
 event WorldEvent {

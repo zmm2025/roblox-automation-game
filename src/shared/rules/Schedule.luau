@@ -91,6 +91,18 @@ function Schedule.step(state: State, now: number): Change?
 	return { kind = "Started", running = begin(state, now, Schedule.pick(state.seed, state.count + 1, state.last)) }
 end
 
+-- Ends the event running now, before its time is up: the Giant Geode once it has cracked, or a test. Nil when nothing
+-- is running. The next one still starts when it was going to.
+function Schedule.endNow(state: State, now: number): Change?
+	local running = state.running
+	if running == nil then
+		return nil
+	end
+	state.running = nil
+	running.endsAt = math.min(running.endsAt, now)
+	return { kind = "Ended", running = running }
+end
+
 -- Starts an event now, of any kind, for testing. One that is running ends first: the changes are in order.
 function Schedule.force(state: State, now: number, id: string): { Change }
 	local changes: { Change } = {}

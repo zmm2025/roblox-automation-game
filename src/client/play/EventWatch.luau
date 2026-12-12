@@ -178,20 +178,26 @@ end
 
 -- Prizes and finds -----------------------------------------------------------------------------------------------------
 
+-- The Giant Geode's prize, once, when it cracks.
 local function hearPrize(message: any)
-	if message.event == "giantGeode" then
-		local icons = {}
-		for _, gem in message.gems do
-			table.insert(icons, gem)
-		end
-		local note = Text.fill(
-			Strings.events.geodePrize,
-			{ cash = NumberFormat.cash(message.cash), count = #message.gems, sparks = message.sparks }
-		)
-		Store.celebrate(Strings.events.giantGeode.name, Strings.events.geodeCracked, icons, note)
+	local icons = {}
+	for _, gem in message.gems do
+		table.insert(icons, gem)
+	end
+	local note = Text.fill(
+		Strings.events.geodePrize,
+		{ cash = NumberFormat.cash(message.cash), count = #message.gems, sparks = message.sparks }
+	)
+	Store.celebrate(Strings.events.giantGeode.name, Strings.events.geodeCracked, icons, note)
+end
+
+-- Sparks for taking part, as a small notice of its own.
+local function hearThanks(message: any)
+	if message.sparks <= 0 then
 		return
 	end
-	Store.toast(Text.fill(Strings.events.sparkReward, { count = message.sparks }), "success", "sparkle")
+	local words = if message.escaped then Strings.events.geodeEscaped else Strings.events.sparkReward
+	Store.toast(Text.fill(words, { count = message.sparks }), "success", "sparkle")
 end
 
 local function hearRareFind(message: any)
@@ -239,6 +245,8 @@ local function hearWorld(message: any)
 		hearSchedule(message)
 	elseif kind == "Prize" then
 		hearPrize(message)
+	elseif kind == "Thanks" then
+		hearThanks(message)
 	elseif kind == "RareFind" then
 		hearRareFind(message)
 	elseif kind == "BeaconLit" then
