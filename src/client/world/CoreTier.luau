@@ -46,7 +46,8 @@ type Plot = {
 }
 
 local plots: { [number]: Plot } = {}
-local originals: { [BasePart]: Original } = setmetatable({}, { __mode = "k" }) :: any
+-- Held strongly, as a weak key can lose an Instance that is still in the world, and let go when the part is.
+local originals: { [BasePart]: Original } = {}
 
 local function levelOf(recores: number): number
 	return math.clamp(recores, 0, ART.most)
@@ -68,6 +69,9 @@ local function originalOf(part: BasePart): Original
 	if found == nil then
 		found = { cframe = part.CFrame, size = part.Size, pivot = part.PivotOffset, color = part.Color }
 		originals[part] = found
+		part.Destroying:Once(function()
+			originals[part] = nil
+		end)
 	end
 	return found :: Original
 end

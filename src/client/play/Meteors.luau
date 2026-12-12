@@ -21,6 +21,7 @@ local Strikes = require(ReplicatedStorage.Shared.rules.Strikes)
 local Text = require(ReplicatedStorage.Shared.util.Text)
 local Theme = require("../ui/Theme")
 local Visuals = require(ReplicatedStorage.Shared.content.Visuals)
+local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
 
 -- What the server says about one.
 export type Wired = {
@@ -530,16 +531,34 @@ end
 
 -- Moving them ---------------------------------------------------------------------------------------------------------
 
+-- Whether the camera is where the Giant Geode can be seen: on the Rim or layer 1.
+local function rimSeen(): boolean
+	local camera = workspace.CurrentCamera
+	return camera ~= nil and WorldConfig.layerOfY(camera.CFrame.Y) == 1
+end
+
 local function frame()
 	local clock = os.clock()
+	local onRim = rimSeen()
 	for _, one in drawn do
 		local centre = centreOf(one.wired)
+		if one.isGeode and one.landsAt == 0 then
+			-- Put away while it can't be seen, and back as it was.
+			if not onRim and one.shownModel then
+				showModel(one, nil)
+			elseif onRim and one.shownModel == nil then
+				showModel(one, modelOf(one, false))
+			end
+		end
 		if clock < one.landsAt then
 			local through = 1 - (one.landsAt - clock) / FALL_SECONDS
 			if through >= 0 then
-				showModel(one, modelOf(one, true))
+				local model = modelOf(one, true)
+				showModel(one, model)
 				local at = one.fallFrom:Lerp(centre, through * through)
-				place(one.sets[METEOR_ART.falling], falling(one, at), scaleOf(one))
+				-- The Giant Geode drops straight down, as it stands.
+				local pose = if one.isGeode then standing(one, clock) + (at - centre) else falling(one, at)
+				place(one.sets[model], pose, scaleOf(one))
 				one.carrier.WorldPosition = at
 				if math.random() < 0.5 then
 					Effects.burst(at, Colors.glow(Visuals.events.meteorGlow), 3)

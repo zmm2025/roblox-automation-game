@@ -113,7 +113,6 @@ local original = camera.CameraType
 camera.CameraType = Enum.CameraType.Scriptable
 -- From each floor of plot 1, and then from the Top Rim, beside the event stage and looking across the shaft.
 local stageX, stageY, stageZ = WorldConfig.stageXYZ()
-local stage = Vector3.new(stageX, stageY, stageZ)
 local views: { { name: string, at: CFrame, floor: number? } } = {}
 for floor = 1, WorldConfig.LAYER_COUNT do
 	table.insert(
@@ -123,7 +122,7 @@ for floor = 1, WorldConfig.LAYER_COUNT do
 end
 table.insert(views, {
 	name = "the Top Rim",
-	at = CFrame.lookAt(stage * Vector3.new(1.15, 0, 1.15) + Vector3.yAxis * 30, Vector3.new(0, stageY + 20, 0)),
+	at = CFrame.lookAt(Vector3.new(stageX * 1.15, stageY + 30, stageZ * 1.15), Vector3.new(0, stageY + 20, 0)),
 })
 local byView: { string } = {}
 for _, shot in views do
