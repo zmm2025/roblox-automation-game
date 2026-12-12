@@ -133,7 +133,7 @@ return function(): any
 			fit = true,
 			color = function()
 				local mark = rare()
-				return if mark then mark.color else Theme.colors.white
+				return if mark then mark.text or mark.color else Theme.colors.white
 			end,
 			Position = UDim2.fromOffset(ICON + 26, 12),
 			Size = UDim2.new(1, -ICON - 40, 0, 34),

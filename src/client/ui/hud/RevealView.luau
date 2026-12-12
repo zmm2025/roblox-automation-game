@@ -222,11 +222,13 @@ local function Slam(): any
 						if reveal == nil then
 							return ""
 						end
-						local name = string.upper((Strings.variants :: any)[reveal.variant].name)
+						local name = (Strings.variants :: any)[reveal.variant].name
 						if reveal.item then
-							return Text.fill(Strings.reveals.slam, { variant = name, item = Wording.item(reveal.item) })
+							local said =
+								Text.fill(Strings.reveals.slam, { variant = name, item = Wording.item(reveal.item) })
+							return string.upper(said)
 						end
-						return Text.fill(Strings.reveals.slamUnknown, { variant = name })
+						return string.upper(Text.fill(Strings.reveals.slamUnknown, { variant = name }))
 					end,
 					size = 78,
 					fit = true,

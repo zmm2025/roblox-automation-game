@@ -895,7 +895,7 @@ return function(): any
 				Label({
 					Text = variantName(variant.id),
 					size = layout.rowText,
-					color = mark.color,
+					color = mark.text or mark.color,
 					Position = UDim2.fromOffset(layout.row + 6, 0),
 					Size = UDim2.new(0.5, -layout.row, 1, 0),
 					TextXAlignment = Enum.TextXAlignment.Left,
