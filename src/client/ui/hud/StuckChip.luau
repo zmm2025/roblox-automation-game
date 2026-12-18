@@ -99,7 +99,7 @@ function StuckChip.View(props: Props): any
 			Padding = UDim.new(0, height * 0.18),
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
-		Icon({ name = "belt", size = height * 0.82, LayoutOrder = 1 }),
+		Icon({ name = "stuck", size = height * 0.82, LayoutOrder = 1 }),
 		Label({
 			Text = function()
 				return StuckChip.texts()[1]

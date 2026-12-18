@@ -101,7 +101,7 @@ local function goTo(number: number)
 	elseif not unlocked(number) or number == Store.currentFloor() then
 		return
 	end
-	Store.toast(Text.fill(Strings.travel.going, { name = nameOf(number) }), "info", "lift")
+	Store.toast(Text.fill(Strings.travel.going, { name = nameOf(number) }), "info", "travel")
 	Travel.go(number)
 end
 
@@ -109,7 +109,7 @@ local function goToRim()
 	if Travel.onRim() then
 		return
 	end
-	Store.toast(Strings.travel.goingRim, "info", "lift")
+	Store.toast(Strings.travel.goingRim, "info", "travel")
 	Travel.go(Travel.RIM)
 end
 

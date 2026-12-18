@@ -130,7 +130,7 @@ function EventChip.View(props: Props): any
 			end,
 			Activated = function()
 				if goesToEvent() then
-					Store.toast(Strings.travel.goingRim, "info", "lift")
+					Store.toast(Strings.travel.goingRim, "info", "travel")
 					Travel.go(Travel.RIM, true)
 				else
 					Travel.home()

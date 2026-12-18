@@ -126,7 +126,7 @@ local function ride(floor: number)
 		return
 	end
 	local words = Strings.layers[floor]
-	Store.toast(Text.fill(Strings.travel.going, { name = if words then words.name else "" }), "info", "lift")
+	Store.toast(Text.fill(Strings.travel.going, { name = if words then words.name else "" }), "info", "travel")
 	Travel.go(floor)
 end
 

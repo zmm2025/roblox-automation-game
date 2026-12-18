@@ -19,8 +19,8 @@
 				"gem_uncommon",
 				"geode"
 			],
-			"sha256": "50bccabb2f8ad7e292e9783c26a5371846f4431eb4674a8c17f0daa56c86b31b",
-			"assetId": "82089462002606"
+			"sha256": "9e56053fa2d92e4eabb97a0be09ed14c45dada2355b1fbdb4cbf94daa9dae150",
+			"assetId": "137542146471692"
 		},
 		{
 			"icons": [
@@ -41,8 +41,8 @@
 				"core_boost",
 				"ember_ingot"
 			],
-			"sha256": "6a0df6e392ac85f50a23a4cc067fb3d3a3ae80fe96902f3273d9f982a534cd3f",
-			"assetId": "108644266391618"
+			"sha256": "0e1f3e70aed2a9564ab79cff323acfd57c014c00b4091b9096d66fa3a36e7edc",
+			"assetId": "105724060352705"
 		},
 		{
 			"icons": [
@@ -63,17 +63,26 @@
 				"volt_coil",
 				"voltite_ore"
 			],
-			"sha256": "a0d81f282a99e07395381c8cc86ebdb5dd80882d0e947ff13406c5c86a1b9f63",
-			"assetId": "99855740867687"
+			"sha256": "28a868068d5442431bc5f3d60af3a562ceeff8973165c85cd58c276d787abcde",
+			"assetId": "103044140541697"
 		},
 		{
 			"icons": [
 				"shop",
 				"sparkle",
-				"sparks"
+				"sparks",
+				"mark_burst",
+				"mark_circle",
+				"mark_diamond",
+				"mark_heart",
+				"mark_hexagon",
+				"mark_star",
+				"mark_triangle",
+				"stuck",
+				"travel"
 			],
-			"sha256": "efce1bd0c06570a427ab2c56ed50c12a3841742bfac59a26e7984aaac29b10ce",
-			"assetId": "103455542568284"
+			"sha256": "049bd991d5c5207ca8303bfa4298c665224ef86369e6d8b91a06d45738bfcee0",
+			"assetId": "78316985604214"
 		}
 	]
 }
