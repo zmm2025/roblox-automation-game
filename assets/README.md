@@ -8,6 +8,7 @@ The 3D models and interface icons in the game, and the source files they are mad
 | `source/<kit>/manifest.json` | Lists the kit's models, with their sizes, pivots and glow colours. |
 | `source/<kit>/scripts/` | The Blender scripts that make the FBX files and the manifest. |
 | `source/icons/icon_<name>.png` | One 256 x 256 transparent image per icon. |
+| `icon-art/` | The flat interface icons drawn as SVG, and [draw.mjs](icon-art/draw.mjs), which renders them into `source/icons`. |
 | `assets.lock.json` | The uploaded asset and meshes of each model. Written by the commands below. |
 | `icons.lock.json` | The uploaded sprite sheets, and the icons on each in order. Written by the commands below. |
 | `models/*.model.json` | The finished models. Generated, so don't edit them. |
