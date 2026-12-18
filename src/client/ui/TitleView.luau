@@ -113,8 +113,8 @@ local function Logo(sizes: Sizes): any
 			Label({
 				Name = "Shadow",
 				Text = text,
-				size = 160,
-				fit = true,
+				-- A set size: scaled text this big comes out unevenly spaced.
+				size = math.floor(sizes.logo.Y * 0.78),
 				stroke = 0,
 				color = Theme.colors.ink,
 				TextTransparency = 0.15,
@@ -125,8 +125,8 @@ local function Logo(sizes: Sizes): any
 			Label({
 				Name = "Name",
 				Text = text,
-				size = 160,
-				fit = true,
+				-- A set size: scaled text this big comes out unevenly spaced.
+				size = math.floor(sizes.logo.Y * 0.78),
 				stroke = 7,
 				gradient = { top = Theme.fills.gold.top, bottom = Theme.fills.orange.bottom },
 				AnchorPoint = Vector2.new(0.5, 0.5),

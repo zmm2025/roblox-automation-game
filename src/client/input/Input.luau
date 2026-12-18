@@ -102,8 +102,10 @@ end
 -- Call once, inside a Vide root.
 function Input.start()
 	local player = Players.LocalPlayer
-	local folder = Instance.new("Folder")
+	-- A ScreenGui that stays on respawn: a plain folder in PlayerGui is cleared then, and every key with it.
+	local folder = Instance.new("ScreenGui")
 	folder.Name = "Inputs"
+	folder.ResetOnSpawn = false
 	createContexts(folder)
 	folder.Parent = player:WaitForChild("PlayerGui")
 
