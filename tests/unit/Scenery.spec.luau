@@ -51,15 +51,29 @@ local function boundsOf(name: string): Box
 	return box
 end
 
--- The box around a piece where it stands.
+-- Turns a point in a piece's own axes as the piece is turned: leaned back about x and hung upside down, then turned
+-- about y.
+local function turned(piece: Scenery.Piece, x: number, y: number, z: number): (number, number, number)
+	if piece.flip then
+		y, z = -y, -z
+	end
+	local tilt = piece.tilt or 0
+	y, z = y * math.cos(tilt) - z * math.sin(tilt), y * math.sin(tilt) + z * math.cos(tilt)
+	local cos, sin = math.cos(piece.yaw), math.sin(piece.yaw)
+	return x * cos + z * sin, y, -x * sin + z * cos
+end
+
+-- The box around a piece where it stands, as high as it floats.
 local function boxOf(piece: Scenery.Piece): Box
 	local model = boundsOf(piece.model)
 	local box = emptyBox()
-	local cos, sin = math.cos(piece.yaw), math.sin(piece.yaw)
 	for _, x in { model.x0 * piece.scaleX, model.x1 * piece.scaleX } do
 		for _, z in { model.z0 * piece.scaleZ, model.z1 * piece.scaleZ } do
 			for _, y in { model.y0 * piece.scaleY, model.y1 * piece.scaleY } do
-				stretch(box, piece.x + x * cos + z * sin, piece.y + y, piece.z - x * sin + z * cos)
+				local dx, dy, dz = turned(piece, x, y, z)
+				for _, float in { -(piece.bob or 0), piece.bob or 0 } do
+					stretch(box, piece.x + dx, piece.y + dy + float, piece.z + dz)
+				end
 			end
 		end
 	end
@@ -110,14 +124,107 @@ describe("the caves", function()
 		end)
 	end)
 
-	it("stand on their floor or hang from its ceiling", function()
+	it("stand on their floor, hang from its ceiling or float in between", function()
 		forEachFloor(function(plot, floor)
 			for _, piece in Scenery.props(plot, floor) do
-				if piece.model == "stalactites" then
+				local box = boxOf(piece)
+				if piece.model == "storm_bolt" then
+					-- Under a cloud.
+					expect(box.y0 > 6).toBe(true)
+				elseif piece.flip or table.find({ "hanging_vines", "storm_cloud" }, piece.model) then
+					-- What hangs reaches up into the rock and stays over the heads of the players.
+					expect(`{piece.model} {box.y1 >= Scenery.CEILING}`).toBe(`{piece.model} true`)
+					expect(`{piece.model} {box.y0 > 6}`).toBe(`{piece.model} true`)
+				elseif piece.bob or piece.model == "star_ring" or piece.model == "glowcap_shelf" then
+					expect(`{piece.model} {box.y0 > 3}`).toBe(`{piece.model} true`)
+				elseif piece.model == "shaft_lantern" then
+					-- Under a frame's lintel, clear of anyone walking under it.
+					expect(box.y0 > 4.5).toBe(true)
+				elseif piece.model == "stalactites" then
 					expect(piece.y > Scenery.CEILING).toBe(true)
-				elseif piece.model ~= "shaft_lantern" and piece.model ~= "glowcap_shelf" then
-					expect(piece.y).toBe(0)
+				else
+					expect(`{piece.model} {piece.y}`).toBe(`{piece.model} 0`)
 				end
+			end
+		end)
+	end)
+
+	it("hang every lantern from a frame", function()
+		forEachFloor(function(plot, floor)
+			local frames, lanterns = {}, {}
+			for _, piece in Scenery.props(plot, floor) do
+				if piece.model == "mine_frame" then
+					table.insert(frames, piece)
+				elseif piece.model == "shaft_lantern" then
+					table.insert(lanterns, piece)
+				end
+			end
+			expect(#lanterns).toBe(#frames)
+			for _, lantern in lanterns do
+				local nearest = math.huge
+				for _, frame in frames do
+					nearest = math.min(nearest, math.sqrt((frame.x - lantern.x) ^ 2 + (frame.z - lantern.z) ^ 2))
+				end
+				expect(nearest < 1).toBe(true)
+			end
+		end)
+	end)
+
+	it("dress each layer its own way", function()
+		-- The models only one layer has, and those every layer has.
+		local seen: { [string]: { [number]: boolean } } = {}
+		for floor = 1, WorldConfig.LAYER_COUNT do
+			for _, piece in Scenery.props(1, floor) do
+				seen[piece.model] = seen[piece.model] or {}
+				seen[piece.model][floor] = true
+			end
+		end
+		local own = {
+			"mine_frame",
+			"hanging_vines",
+			"prism_arch",
+			"basalt_columns",
+			"vault_rib",
+			"star_ring",
+		}
+		for floor, model in own do
+			local layers = {}
+			local on: { [number]: boolean } = seen[model] or {}
+			for layer in on do
+				table.insert(layers, layer)
+			end
+			expect(`{model} {table.concat(layers, ",")}`).toBe(`{model} {floor}`)
+		end
+		-- And what lies on each floor is different too.
+		local kinds = {}
+		for floor = 1, WorldConfig.LAYER_COUNT do
+			local trim = Scenery.trim(1, floor)
+			expect(#trim > 0).toBe(true)
+			kinds[`{trim[1].shape} {trim[1].material}`] = true
+		end
+		local count = 0
+		for _ in kinds do
+			count += 1
+		end
+		expect(count).toBe(WorldConfig.LAYER_COUNT)
+	end)
+
+	it("lay the gallery's floor outside the build grid, and low", function()
+		forEachFloor(function(plot, floor)
+			for _, trim in Scenery.trim(plot, floor) do
+				-- Its corners, as turned.
+				local cos, sin = math.cos(trim.yaw), math.sin(trim.yaw)
+				local box = emptyBox()
+				for _, x in { -trim.sizeX / 2, trim.sizeX / 2 } do
+					for _, z in { -trim.sizeZ / 2, trim.sizeZ / 2 } do
+						stretch(box, trim.x + x * cos + z * sin, trim.y, trim.z - x * sin + z * cos)
+					end
+				end
+				local over = box.x0 < SIZE and box.x1 > 0 and box.z0 < SIZE and box.z1 > 0
+				expect(`{floor} {trim.shape} {trim.x} {trim.z} over the grid {over}`).toBe(
+					`{floor} {trim.shape} {trim.x} {trim.z} over the grid false`
+				)
+				expect(trim.y + trim.sizeY / 2 <= 0.35).toBe(true)
 			end
 		end)
 	end)
@@ -155,7 +262,8 @@ describe("the caves", function()
 						expect(`{piece.model} {clear}`).toBe(`{piece.model} true`)
 					end
 				end
-				expect(own).toBe(7)
+				-- Layer 6 has a star at the back as well, with its rings.
+				expect(own).toBe(if floor == 6 then 7 else 6)
 			end
 		end
 	end)
