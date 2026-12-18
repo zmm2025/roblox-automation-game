@@ -27,7 +27,7 @@ for _, recipe in Content.recipes do
 	end
 end
 uses.generator = {}
-for item in Content.fuels do
+for item: string in Content.fuels :: { [string]: number } do
 	uses.generator[item] = true
 end
 
@@ -64,7 +64,8 @@ function Feeds.dugAt(preview: Preview.Preview, floor: number, x: number, z: numb
 		return {}
 	end
 	local items = { catalog.content.items[node.item].id }
-	for _, index in node.cycle or {} do
+	local cycle: { number } = node.cycle or {}
+	for _, index in cycle do
 		local id = catalog.content.items[index].id
 		if not table.find(items, id) then
 			table.insert(items, id)

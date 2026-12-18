@@ -95,17 +95,18 @@ local function decide(watch: Watch, facts: Facts)
 		end
 	end
 
-	local kind = facts.kind
+	local kind: string = facts.kind
 	if kind ~= "drill" and kind ~= "machine" and kind ~= "generator" then
 		watch.reason, watch.item = nil, nil
 		return
 	end
+	local isDrill = kind == "drill"
 	if facts.status == "BlockedOutput" and kind ~= "generator" then
 		watch.reason = if facts.taken == false then "notConnected" else "outputBlocked"
 		watch.item = nil
 		return
 	end
-	if kind == "drill" then
+	if isDrill then
 		watch.reason, watch.item = nil, nil
 		return
 	end

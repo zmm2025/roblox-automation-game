@@ -94,7 +94,7 @@ function Orient.best(preview: Preview.Preview, typeId: string, floor: number, x:
 	local best, bestScore = rot, -math.huge
 	local target: number? = nil
 	-- What a drill digs, so that it doesn't join a line that ends at a machine that can't use it.
-	local digs = if kind == "drill" then Feeds.dugAt(preview, floor, x, z) else {}
+	local digs: { string } = if kind == "drill" then Feeds.dugAt(preview, floor, x, z) else {}
 	if kind == "drill" then
 		local width, depth = Grid.size(def.width, def.depth, rot)
 		target = wayOut(preview, floor, x, z, width, depth)

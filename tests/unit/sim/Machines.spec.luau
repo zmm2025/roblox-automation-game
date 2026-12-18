@@ -380,7 +380,7 @@ describe("backing up", function()
 		local refused = 0
 		for _ = 1, 400 do
 			world:step()
-			local forge = world.plots[1].byId[simkit.id(world, 13, 10)].station
+			local forge = world.plots[1].byId[simkit.id(world, 13, 10)].station :: any
 			refused += if forge.refused ~= 0 then 1 else 0
 		end
 		expect(refused).toBe(0)
