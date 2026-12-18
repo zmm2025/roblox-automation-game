@@ -16,7 +16,7 @@ const USAGE = `usage: node tools/studio/cli.mjs <command> [--studio <id|name>] [
   state                                   play mode and available datamodels
   hold [--stop]                           keep the connection open (other commands start this themselves)
   exec [--dm Edit|Server|Client] (--file <path> | --code "..." | -)
-  play start|stop
+  play start [--title] | stop            start skips the title on joining unless --title
   console [--tail N] [--grep <regex>]
   capture --out <file> [--camera x,y,z --look x,y,z]
   key <shorthand | JSON | @file>          key press E     key hold W 1500 then press Space
@@ -32,7 +32,7 @@ Details: tools/studio/README.md`;
 const VALUE_FLAGS = new Set(
 	"studio timeout dm file code tail grep out camera look speed players args".split(" ").map((name) => `--${name}`),
 );
-const SWITCHES = new Set(["--stop", "--discard", "--help"]);
+const SWITCHES = new Set(["--stop", "--discard", "--help", "--title"]);
 
 class UsageError extends Error {}
 
@@ -88,6 +88,23 @@ function datamodel(value) {
 const actionList = (words, shorthand) =>
 	/^(\[|@|-$)/.test(words[0] ?? "") ? readJson(words[0]) : shorthand(words);
 
+// Tells the playtest's clients to skip the title on joining (see src/client/opening/Opening.luau). The server can
+// take a moment to answer after the mode changes.
+async function skipTitle(session) {
+	const deadline = Date.now() + 15000;
+	let last = null;
+	while (Date.now() < deadline) {
+		try {
+			await session.luau('workspace:SetAttribute("SkipTitle", true)', "Server");
+			return "Title skipped.";
+		} catch (error) {
+			last = error;
+			await new Promise((resolve) => setTimeout(resolve, 500));
+		}
+	}
+	throw new StudioError(`Could not skip the title: ${last?.message ?? "no answer"}`);
+}
+
 // Runs inside Studio. JSON keeps the arguments and result readable on both sides.
 const multiplayerScript = (players, argsJson) => `
 local HttpService = game:GetService("HttpService")
@@ -122,9 +139,11 @@ const commands = {
 	},
 
 	play: {
-		run: async (session, [action]) => {
+		run: async (session, [action], flags) => {
 			if (action !== "start" && action !== "stop") throw new UsageError("play needs start or stop.");
 			console.log(await session.setPlaying(action === "start"));
+			// Tests and captures start in play, not on the title. --title keeps it, to test the title itself.
+			if (action === "start" && !flags.title) console.log(await skipTitle(session));
 		},
 	},
 

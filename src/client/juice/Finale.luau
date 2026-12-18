@@ -474,6 +474,7 @@ end
 
 -- The Star Core is lit. The server has said what the player's Beacon is now (see StarBeacons.takePending).
 function Finale.play(sparks: number, beacon: number)
+	Store.waitForOpening()
 	local plotIndex = SimClient.localPlot()
 	if isPlaying or plotIndex == nil then
 		return

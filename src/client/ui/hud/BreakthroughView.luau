@@ -38,7 +38,8 @@ return function(): any
 
 	local function stage(): string?
 		local cinematic = Store.cinematic()
-		return if cinematic then cinematic.stage else nil
+		-- The title on joining has its own screen.
+		return if cinematic and cinematic.stage ~= "title" then cinematic.stage else nil
 	end
 	local function palette(): Theme.Layer
 		local cinematic = shown()
