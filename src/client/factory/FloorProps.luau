@@ -1,6 +1,7 @@
 --!strict
--- What goes with the factory on a plot's open floor: the ore nodes, and the flash of the Core when it sells something. The
--- Core itself is part of the world, see src/server/world/FloorBuilder.
+-- What goes with the factory on a plot's open floor: the ore nodes, and the glow of the Core as it sells things. The
+-- Core itself is part of the world, see src/server/world/FloorBuilder. A Geode being cracked by hand shows its cracks:
+-- one more glowing crack runs across the rock with each hit, laid on its surface, the same shape for everyone.
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -8,8 +9,10 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Colors = require(script.Parent.Colors)
 local Content = require(ReplicatedStorage.Shared.content.Content)
+local CrackPaths = require(ReplicatedStorage.Shared.CrackPaths)
 local Pieces = require(script.Parent.Pieces)
 local Visuals = require(ReplicatedStorage.Shared.content.Visuals)
+local Warmth = require(script.Parent.Warmth)
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
 
 type Glow = { part: BasePart, color: Color3, phase: number }
@@ -30,6 +33,10 @@ type Node = {
 	hitAt: number,
 	tip: Vector3,
 	treasure: Treasure?,
+	-- The colour its glow breathes towards while it's a Hyper Vein.
+	charged: Color3?,
+	-- A Geode's cracks, one list of parts for each hit it takes, made at its first hit.
+	cracks: { { BasePart } }?,
 }
 
 export type FloorProps = {
@@ -43,17 +50,22 @@ export type FloorProps = {
 	coreColor: Color3,
 	-- Where sold items go in.
 	mouth: Vector3,
-	-- How brightly the Core is flashing, from 0 to 1.
-	flash: number,
+	-- How warm the Core's glow is from what has gone into it lately.
+	warmth: Warmth.Warmth,
 }
 
 local PULSE_SECONDS = 2.2
 local PULSE_DEPTH = 0.3
+-- A Hyper Vein's node breathes this far towards the vein's colour, once every so many seconds.
+local CHARGE_DEPTH = 0.75
+local CHARGE_SECONDS = 1.4
 local SHAKE_SECONDS = 0.22
 local SHAKE_RADIANS = 0.16
 local WHITE = Color3.new(1, 1, 1)
--- What the Core flashes to when it sells something, no brighter than other glowing parts.
+-- What the Core warms up towards as it sells things, no brighter than other glowing parts, and how far towards it it
+-- goes at the most. A steady line of sales makes it glow; it never flashes with each one.
 local FLASH = Color3.new():Lerp(WHITE, Visuals.glowBrightness)
+local WARMEST = 0.35
 
 -- The gems a Geode rock's glints show, and how they sit over it: a few studs up, around its middle.
 local GLINT_GEMS = { "gem_rare", "gem_legendary", "gem_epic", "gem_uncommon" }
@@ -180,11 +192,16 @@ function FloorProps.new(plotIndex: number, floor: number, parent: Instance): Flo
 		core = nil,
 		coreColor = WHITE,
 		mouth = coreAt * Vector3.new(0, 3.2, -4),
-		flash = 0,
+		warmth = Warmth.new(),
 	}
 end
 
--- Finds the Core to flash. The server may not have built it yet, so this is tried again now and then.
+-- Something went into the Core: its glow warms up a little.
+function FloorProps.sold(self: FloorProps, size: number?)
+	Warmth.kick(self.warmth, size)
+end
+
+-- Finds the Core to light up. The server may not have built it yet, so this is tried again now and then.
 function FloorProps.findCore(self: FloorProps)
 	if self.core and self.core:IsDescendantOf(workspace) then
 		return
@@ -198,6 +215,85 @@ function FloorProps.findCore(self: FloorProps)
 		self.coreColor = at.Color
 	else
 		self.core = nil
+	end
+end
+
+-- Makes a node's glow breathe towards `color`, or stops it with nil.
+function FloorProps.charge(self: FloorProps, index: number, color: Color3?)
+	local node = self.nodes[index]
+	if node then
+		node.charged = color
+	end
+end
+
+-- How far across a Geode its cracks run, from its middle, in studs, how thick they are, and what colour: the light of
+-- the gems inside.
+local CRACK_REACH = 3.3
+local CRACK_STUDS = 0.22
+local CRACK_COLOR = Color3.fromHex(Visuals.items.geode.color):Lerp(WHITE, 0.35)
+
+-- Lays a node's cracks on its surface: each point is dropped straight down onto the rock. Where the rock can't be
+-- found the crack stops.
+local function makeCracks(self: FloorProps, node: Node, index: number, total: number): { { BasePart } }
+	local rock: { Instance } = {}
+	for _, home in node.parts do
+		table.insert(rock, home.part)
+	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = rock
+	local function onRock(x: number, y: number): Vector3?
+		local from = (node.at * CFrame.new(x * CRACK_REACH, 14, y * CRACK_REACH)).Position
+		local hit = workspace:Raycast(from, Vector3.yAxis * -16, params)
+		return hit and hit.Position + hit.Normal * 0.04
+	end
+	local cracks: { { BasePart } } = {}
+	local seed = self.plotIndex * 1000 + self.floor * 50 + index
+	for _, crack in CrackPaths.make(seed, total) do
+		local parts: { BasePart } = {}
+		for _, line in crack.lines do
+			local last = onRock(line[1].x, line[1].y)
+			for i = 2, #line do
+				local point = onRock(line[i].x, line[i].y)
+				if last == nil or point == nil then
+					break
+				end
+				local length = (point - last).Magnitude
+				local part: BasePart = Pieces.block(
+					Vector3.new(CRACK_STUDS, CRACK_STUDS, length + CRACK_STUDS),
+					CRACK_COLOR,
+					Enum.Material.Neon
+				)
+				part.Name = "Crack"
+				part.CFrame = CFrame.lookAt((last + point) / 2, point)
+				part.Transparency = 1
+				part.Parent = self.model
+				table.insert(parts, part)
+				-- It shakes with the rock.
+				table.insert(node.parts, { part = part, frame = part.CFrame })
+				last = point
+			end
+		end
+		table.insert(cracks, parts)
+	end
+	return cracks
+end
+
+-- Shows `done` of a Geode's `total` cracks. None once it's cracked open, or before its first hit.
+function FloorProps.crack(self: FloorProps, index: number, done: number, total: number)
+	local node = self.nodes[index]
+	if node == nil then
+		return
+	end
+	local shown = if done >= total then 0 else done
+	if node.cracks == nil and shown > 0 then
+		node.cracks = makeCracks(self, node, index, total)
+	end
+	local cracks: { { BasePart } } = node.cracks or {}
+	for i, parts in cracks do
+		for _, part in parts do
+			part.Transparency = if i <= shown then 0 else 1
+		end
 	end
 end
 
@@ -268,25 +364,34 @@ end
 
 -- Pulses the nodes and the Core. Only for the floor the player is looking at.
 function FloorProps.pulse(self: FloorProps, now: number, dt: number)
+	local still = GuiService.ReducedMotionEnabled
 	for _, node in self.nodes do
 		shake(node, now)
 		if node.treasure then
 			twinkle(node.treasure, now)
 		end
 		local heat = if node.hitAt > 0 then math.max(1 - (now - node.hitAt) / SHAKE_SECONDS, 0) else 0
+		local charged = node.charged
+		local charge = if charged
+			then CHARGE_DEPTH * (if still then 0.5 else 0.5 + 0.5 * math.sin(now / CHARGE_SECONDS * 2 * math.pi))
+			else 0
 		for _, glow in node.glows do
 			local wave = math.sin(now / PULSE_SECONDS * 2 * math.pi + glow.phase)
 			local level = 1 + PULSE_DEPTH * wave
 			local color = glow.color
 			local lit =
 				Color3.new(math.min(color.R * level, 1), math.min(color.G * level, 1), math.min(color.B * level, 1))
+			if charged then
+				lit = lit:Lerp(charged, charge)
+			end
 			glow.part.Color = lit:Lerp(WHITE, heat * 0.8)
 		end
 	end
-	if self.flash > 0 then
-		self.flash = math.max(self.flash - dt * 5, 0)
+	local warmth = self.warmth
+	if warmth.heat > 0 or warmth.level > 0 then
+		local level = Warmth.step(warmth, dt)
 		if self.core then
-			self.core.Color = self.coreColor:Lerp(FLASH, self.flash)
+			self.core.Color = self.coreColor:Lerp(FLASH, WARMEST * level)
 		end
 	end
 end

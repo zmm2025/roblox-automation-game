@@ -178,7 +178,9 @@ local function draw(self: PlotView, info: Types.BuildingInfo, change: Change)
 	local isLift = Kinds.of[info.typeId] == "lift"
 	-- A sorter's lens and a tube's ring show what they're set to.
 	local setting = if isLift then info.config % 2 elseif Settings.isConfigurable(info.typeId) then info.config else 0
-	local signature = `{info.typeId} {info.rot} {info.tier} {look.key} {setting}`
+	-- A belt with a rail cut away is drawn whole until the cut is ready, and again after.
+	local cut = if look.open then BuildingModel.cutsVersion() else 0
+	local signature = `{info.typeId} {info.rot} {info.tier} {look.key} {setting} {cut}`
 	local before = self.buildings[key]
 	if before and before.signature == signature then
 		before.id = info.id

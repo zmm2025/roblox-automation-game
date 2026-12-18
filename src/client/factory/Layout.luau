@@ -40,6 +40,7 @@ export type View = {
 }
 
 export type Bend = "straight" | "left" | "right"
+export type Open = "left" | "right" | "both"
 
 export type Look = {
 	-- Belts only.
@@ -49,6 +50,9 @@ export type Look = {
 	-- Belts next to the upper lane of a bridge slope up to it. The sides items come down from, and whether they go up.
 	downFrom: { number },
 	up: boolean,
+	-- A straight belt fed from the side as well has no rail on that side, so the two read as joined: "left", "right"
+	-- or "both", as seen going along the belt. Nil for none.
+	open: Open?,
 	-- The same for two looks that are drawn alike.
 	key: string,
 }
@@ -135,9 +139,16 @@ function Layout.look(view: View, building: Building): Look
 	local kind = view.kinds[building.typeId]
 	if kind == "bridge" then
 		local turn = Layout.bridgeTurn(view, building)
-		return { bend = "straight", turn = turn, downFrom = {}, up = false, key = tostring(turn) }
+		return { bend = "straight", turn = turn, downFrom = {}, up = false, open = nil, key = tostring(turn) }
 	elseif kind ~= "belt" then
-		return { bend = "straight", turn = building.rot, downFrom = {}, up = false, key = tostring(building.rot) }
+		return {
+			bend = "straight",
+			turn = building.rot,
+			downFrom = {},
+			up = false,
+			open = nil,
+			key = tostring(building.rot),
+		}
 	end
 
 	local floor, x, z, rot = building.floor, building.x, building.z, building.rot
@@ -153,7 +164,36 @@ function Layout.look(view: View, building: Building): Look
 			key ..= `,{side}`
 		end
 	end
-	return { bend = bend, turn = turn, downFrom = downFrom, up = up, key = key }
+	local open: Open? = nil
+	if bend == "straight" and not up and #downFrom == 0 then
+		local fromLeft = fedFrom(view, floor, x, z, (rot + 3) % 4)
+		local fromRight = fedFrom(view, floor, x, z, (rot + 1) % 4)
+		open = if fromLeft and fromRight then "both" elseif fromLeft then "left" elseif fromRight then "right" else nil
+		if open then
+			key ..= `o{open}`
+		end
+	end
+	return { bend = bend, turn = turn, downFrom = downFrom, up = up, open = open, key = key }
+end
+
+-- Whether the arrows running along a belt run on into the cell ahead, or should stop at the end of this one: they run on
+-- into a belt that carries on from this one, straight ahead or turning, but not into the side of a belt that something
+-- else feeds from behind, and not into anything else.
+function Layout.flowsOn(view: View, belt: Building): boolean
+	local ahead = beside(view, belt.floor, belt.x, belt.z, belt.rot)
+	if ahead == nil or view.kinds[ahead.typeId] ~= "belt" then
+		return false
+	end
+	return Layout.mainSide(view, ahead) == (belt.rot + 2) % 4
+end
+
+-- Whether the arrows on a belt come in from a belt behind it, or should start at its start.
+function Layout.flowsIn(view: View, belt: Building): boolean
+	local side = Layout.mainSide(view, belt)
+	local behind = beside(view, belt.floor, belt.x, belt.z, side)
+	return behind ~= nil
+		and view.kinds[behind.typeId] == "belt"
+		and Layout.sends(view, behind, belt.floor, (side + 2) % 4)
 end
 
 -- The side of a cell that a lane's first item comes in from when nothing has yet.

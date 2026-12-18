@@ -1,7 +1,8 @@
 --!strict
 -- Fades out whatever comes between the camera and the player: their buildings, and the decorations of the cave. Roblox's
 -- own camera only gets out of the way of things that are solid, and most of these aren't. A building only fades to a
--- ghost: its base stays solid, it gets an outline, and the arrow out of its front shows, so it never looks missing.
+-- ghost: its base stays solid and the arrow out of its front shows, so it never looks missing. It used to get a yellow
+-- box round it as well, which players took for a selection and couldn't explain, so that's gone.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -21,9 +22,6 @@ local FADE_SECONDS = 0.15
 local FADED = 0.82
 -- How far a building fades: enough to see past, not so far that it looks gone.
 local GHOST = 0.6
-local OUTLINE = Color3.fromHex("#f4ff3b")
--- A box rather than a Highlight: Highlights skip parts that are faded with LocalTransparencyModifier.
-local OUTLINE_STUDS = 0.1
 -- Parts no taller than this, at the bottom of a building, are its base and don't fade.
 local BASE_STUDS = 1.4
 -- How often the decorations are listed again, as the world's floors come and go.
@@ -44,7 +42,7 @@ local AIM_SHORT_STUDS = 3
 
 type Prop = { part: BasePart, reach: number }
 -- Something that is at least partly faded, as far as `most` at the most.
-type Fade = { parts: { BasePart }, level: number, wanted: boolean, most: number, outline: SelectionBox? }
+type Fade = { parts: { BasePart }, level: number, wanted: boolean, most: number, building: boolean }
 
 local fades: { [Instance]: Fade } = {}
 local props: { Prop } = {}
@@ -109,23 +107,6 @@ local function listProps(plotIndex: number?, floor: number?, everyCorner: boolea
 	end
 end
 
-local spareOutlines: { SelectionBox } = {}
--- Where the outlines are kept. Not in their buildings: a building that's removed or redrawn takes its children with
--- it, and an outline that went with it can't be used again.
-local outlines: Folder? = nil
-
-local function outlineHolder(): Folder
-	local holder = outlines
-	if holder == nil or holder.Parent == nil then
-		local made = Instance.new("Folder")
-		made.Name = "SeeThroughOutlines"
-		made.Parent = workspace
-		outlines = made
-		return made
-	end
-	return holder
-end
-
 local function want(key: Instance, parts: { BasePart }, isBuilding: boolean?)
 	local fade = fades[key]
 	if fade == nil then
@@ -133,18 +114,15 @@ local function want(key: Instance, parts: { BasePart }, isBuilding: boolean?)
 		if #parts == 0 or parts[1].LocalTransparencyModifier > 0 then
 			return
 		end
-		fade = { parts = parts, level = 0, wanted = true, most = if isBuilding then GHOST else FADED }
+		fade = {
+			parts = parts,
+			level = 0,
+			wanted = true,
+			most = if isBuilding then GHOST else FADED,
+			building = isBuilding == true,
+		}
 		fades[key] = fade
 		if isBuilding then
-			local outline = table.remove(spareOutlines) or Instance.new("SelectionBox")
-			outline.Name = "SeeThrough"
-			outline.Color3 = OUTLINE
-			outline.LineThickness = OUTLINE_STUDS
-			outline.SurfaceTransparency = 1
-			outline.Transparency = 1
-			outline.Adornee = key
-			outline.Parent = outlineHolder()
-			fade.outline = outline
 			Machines.setFaded(key, true)
 		end
 	end
@@ -153,11 +131,7 @@ end
 
 local function forget(key: Instance, fade: Fade)
 	fades[key] = nil
-	local outline = fade.outline
-	if outline then
-		outline.Adornee = nil
-		outline.Parent = nil
-		table.insert(spareOutlines, outline)
+	if fade.building then
 		Machines.setFaded(key, false)
 	end
 end
@@ -266,9 +240,6 @@ local function frame(dt: number)
 			fade.level = level
 			for _, part in fade.parts do
 				part.LocalTransparencyModifier = fade.most * level
-			end
-			if fade.outline then
-				fade.outline.Transparency = 1 - 0.9 * level
 			end
 		end
 		if (level == 0 and not fade.wanted) or key.Parent == nil then

@@ -1,6 +1,7 @@
 --!strict
 -- Puts together what is drawn for one building.
 
+local GeometryService = game:GetService("GeometryService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Colors = require(script.Parent.Colors)
@@ -66,6 +67,17 @@ local BAND_STUDS = 1
 
 local BuildingModel = {}
 
+-- Belts with a rail cut away, where another belt joins from the side, by which rails and model: see prepareCuts. Until
+-- they're made, such belts are drawn whole.
+local cuts: { [string]: BasePart } = {}
+-- Where the cut goes, in the belt model's own space: the length of the side belt's deck, from the deck up through the
+-- rail. The cut face takes the cutter's colour, the deck's.
+local CUT_SIZE = Vector3.new(0.62, 0.6, 3.02)
+local CUT_X, CUT_Y = 1.79, 0.72 + 0.3
+local OPENS: { [string]: { number } } = { left = { -1 }, right = { 1 }, both = { -1, 1 } }
+-- Goes up when a cut is ready, so that belts drawn whole before it are drawn again.
+local cutsMade = 0
+
 function BuildingModel.turn(rot: number): CFrame
 	return CFrame.Angles(0, -rot * math.pi / 2, 0)
 end
@@ -105,11 +117,13 @@ function BuildingModel.tint(kind: string, config: number?): Tint?
 	return nil
 end
 
--- Adds a model's parts. `tint` colours its Tint parts.
-local function addModel(self: BuildingModel, name: string, at: CFrame, tint: Tint?)
+-- Adds a model's parts. `tint` colours its Tint parts, and `body`, if there is one, stands in for its body: the same
+-- shape with something cut away, at its own offset from the model's pivot.
+local function addModel(self: BuildingModel, name: string, at: CFrame, tint: Tint?, body: BasePart?)
 	for _, piece in Pieces.of(name) do
-		local part = piece.part:Clone()
-		local offset = at * piece.offset
+		local isCut = body ~= nil and piece.role == "Body"
+		local part = if isCut then (body :: BasePart):Clone() else piece.part:Clone()
+		local offset = at * (if isCut then (body :: BasePart).CFrame else piece.offset)
 		add(self, part, offset)
 		if piece.role == "Glow" then
 			table.insert(self.glows, { part = part, color = part.Color })
@@ -275,7 +289,8 @@ function BuildingModel.new(options: Options): BuildingModel
 		addLift(self, art, look.turn, options.drop or 1)
 	else
 		local name = if look.bend == "left" then art.left elseif look.bend == "right" then art.right else art.model
-		addModel(self, name :: string, turn, BuildingModel.tint(def.kind, options.config))
+		local body = if look.open then cuts[`{name}{look.open}`] else nil
+		addModel(self, name :: string, turn, BuildingModel.tint(def.kind, options.config), body)
 	end
 
 	if look.up and #look.downFrom > 0 then
@@ -297,6 +312,61 @@ function BuildingModel.new(options: Options): BuildingModel
 	end
 	model.WorldPivot = options.origin * turn
 	return self
+end
+
+-- Makes the belts with a rail cut away, in the background, and calls `ready` once they're all made. A model with only
+-- one body piece is cut; anything else is left whole.
+function BuildingModel.prepareCuts(ready: () -> ())
+	local art: Visuals.Building = Visuals.buildings.belt
+	local name = art.model :: string
+	local body: Pieces.Piece? = nil
+	for _, piece in Pieces.of(name) do
+		if piece.role == "Body" then
+			if body then
+				return
+			end
+			body = piece
+		end
+	end
+	if body == nil then
+		return
+	end
+	local whole = body
+	task.spawn(function()
+		for open, sides in OPENS do
+			local ok, made = pcall(function(): BasePart?
+				local source = whole.part:Clone()
+				source.CFrame = whole.offset
+				local cutters = {}
+				for _, side in sides do
+					local cutter = Instance.new("Part")
+					cutter.Size = CUT_SIZE
+					cutter.CFrame = CFrame.new(side * CUT_X, CUT_Y, 0)
+					cutter.Color = DECK
+					table.insert(cutters, cutter)
+				end
+				local pieces = GeometryService:SubtractAsync(source, cutters, {
+					CollisionFidelity = Enum.CollisionFidelity.Box,
+					RenderFidelity = Enum.RenderFidelity.Precise,
+					SplitApart = false,
+				})
+				return pieces[1]
+			end)
+			if ok and made then
+				Pieces.still(made, made.Color, made.Material)
+				cuts[`{name}{open}`] = made
+			else
+				warn(`Couldn't cut a belt's rail away: {made}`)
+			end
+		end
+		cutsMade += 1
+		ready()
+	end)
+end
+
+-- Goes up each time cut belts are ready; part of what says whether a building needs drawing again.
+function BuildingModel.cutsVersion(): number
+	return cutsMade
 end
 
 -- Draws it at a fraction of its size.

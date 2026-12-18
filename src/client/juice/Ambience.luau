@@ -9,7 +9,7 @@ local SoundService = game:GetService("SoundService")
 local Mixer = require(script.Parent.Mixer)
 local SoundPlayer = require(script.Parent.SoundPlayer)
 local Soundscape = require(ReplicatedStorage.Shared.content.Soundscape)
-local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
+local Viewer = require(script.Parent.Parent.camera.Viewer)
 
 local Ambience = {}
 
@@ -44,13 +44,11 @@ local function bedOf(layer: number): Bed?
 end
 
 local function frame(dt: number)
-	local camera = workspace.CurrentCamera
-	if camera then
-		local layer = WorldConfig.layerOfY(camera.CFrame.Y)
-		if layer ~= current then
-			current = layer
-			bedOf(layer)
-		end
+	-- The player's layer, like the lighting, so the cave's sound doesn't swap as the camera swings about.
+	local here = Viewer.layer()
+	if here and here ~= current then
+		current = here
+		bedOf(here)
 	end
 	local step = dt / SETTINGS.fadeSeconds
 	local duck = Mixer.ducked()

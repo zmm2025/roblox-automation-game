@@ -1,6 +1,6 @@
 --!strict
--- The Core lights up as it takes things in: a column of light that gets brighter the faster they come, with coins
--- leaping out of it.
+-- The Core lights up as it takes things in: a column of light that warms up the faster they come, with coins leaping out
+-- of it. It follows the flow of sales smoothly and never flashes with each one.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -11,20 +11,21 @@ local FactoryView = require(script.Parent.Parent.factory.FactoryView)
 local Pieces = require(script.Parent.Parent.factory.Pieces)
 local SimClient = require(script.Parent.Parent.sim.SimClient)
 local Theme = require("../ui/Theme")
+local Warmth = require(script.Parent.Parent.factory.Warmth)
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
 
 local CoreGlow = {}
 
--- How much brighter one sale makes it, and how much of that goes each second.
-local KICK = 0.3
-local COOL = 1.4
+-- How see-through the column is when it's as warm as it gets, and how bright its light.
+local MOST_SHOWN = 0.16
+local MOST_LIGHT = 1.4
 local COLUMN_STUDS = 30
 local COLUMN_WIDTH = 9
 local MOST_COINS = 30 -- a second
 -- A sale that is further than this from the Core's intake went somewhere else.
 local NEAR_STUDS = 12
 
-local heat = 0
+local warmth = Warmth.new()
 -- Coins that may still be thrown.
 local allowance = MOST_COINS
 local isLit = false
@@ -93,7 +94,7 @@ function CoreGlow.kick(position: Vector3, size: number)
 		return
 	end
 	place(plotIndex, floor)
-	heat = math.min(heat + KICK * size, 1)
+	Warmth.kick(warmth, size)
 	local count = math.min(math.ceil(2 * size), allowance // 1)
 	if count > 0 then
 		allowance -= count
@@ -107,7 +108,7 @@ function CoreGlow.surge(plotIndex: number, floor: number)
 		return
 	end
 	place(plotIndex, floor)
-	heat = 1
+	warmth.heat, warmth.level = 1, 1
 	coins:Emit(16)
 end
 
@@ -116,17 +117,17 @@ local function frame(dt: number)
 	if not isLit then
 		return
 	end
-	heat = math.max(heat - COOL * dt * (0.3 + heat), 0)
-	if heat <= 0 then
+	local level = Warmth.step(warmth, dt)
+	if level <= 0 then
 		isLit = false
 		column.Transparency = 1
 		light.Brightness = 0
 		return
 	end
-	column.Transparency = 1 - 0.2 * heat
-	light.Brightness = 1.8 * heat
+	column.Transparency = 1 - MOST_SHOWN * level
+	light.Brightness = MOST_LIGHT * level
 	if not Comfort.still() then
-		local width = COLUMN_WIDTH * (0.85 + 0.3 * heat)
+		local width = COLUMN_WIDTH * (0.85 + 0.25 * level)
 		column.Size = Vector3.new(COLUMN_STUDS, width, width)
 	end
 end
