@@ -22,7 +22,7 @@ export type Recipe = {
 	rollTotal: number,
 	-- Work to finish one craft.
 	goal: number,
-	-- The most its machine's output buffer ever holds: room for what it makes and one item passing through.
+	-- The most its machine's output buffer may hold when it starts: what it makes, and one more.
 	room: number,
 	boosted: boolean,
 }
@@ -39,8 +39,6 @@ export type Building = {
 	rolled: boolean,
 	-- Generators: burn time in ticks, by item.
 	fuels: { [number]: number },
-	-- Whether it sends on what it can't use. Only machines and generators can.
-	passThrough: boolean,
 }
 
 export type Node = { x: number, z: number, item: number, cycle: { number }?, rich: boolean }
@@ -146,7 +144,6 @@ local function compileBuilding(def: Types.BuildingDef, index: number, fuels: { [
 		recipes = {},
 		rolled = false,
 		fuels = fuels,
-		passThrough = (def.kind == "machine" or def.kind == "generator") and def.passThrough ~= false,
 	}
 end
 

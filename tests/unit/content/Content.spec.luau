@@ -126,12 +126,6 @@ describe("validate", function()
 	finds("belt: tier 2 isn't a speed of 1 to 120", function(content)
 		content.buildings[1].tiers[2].speed = 121
 	end)
-	finds("forge: passThrough isn't true or false", function(content)
-		content.buildings[3].passThrough = 1
-	end)
-	finds("belt: only a machine or generator can pass things through", function(content)
-		content.buildings[1].passThrough = true
-	end)
 	finds("belt: it has no cost", function(content)
 		content.buildings[1].cost = nil
 	end)
