@@ -70,7 +70,7 @@ function Wording.item(id: string): string
 	return lookUp(Strings.items, id).name
 end
 
--- A building with its Mk: "Drill Mk 2".
+-- A building with its Level: "Drill Level 2".
 function Wording.tier(id: string, tier: number): string
 	return `{Wording.building(id)} {lookUp(Strings.tiers, tier :: any)}`
 end
@@ -143,7 +143,7 @@ function Wording.reward(key: string): (string, string)
 		return `{Wording.building(building)} {lookUp(Strings.tiers, tonumber(tier) :: any)}`, building
 	end
 	if key == "codex" then
-		-- What it really unlocks: the Codex is open from the start, and this turns on its luck.
+		-- What it really unlocks: the Collection is open from the start, and this turns on the luck it gives.
 		return Strings.orders.rewards.codexLuck, "codex"
 	elseif UPGRADES[key] then
 		return Wording.upgrade(key)

@@ -1,7 +1,8 @@
 --!strict
 --# selene: allow(mixed_table)
 -- Under the Core Quest: the Rush Quest, if there is one. What to sell and how many, how far along it is, a bar of the
--- time left that drains, and the reward. Done in time, it bursts green; out of time, it just goes.
+-- time left that drains, and the reward. Done in time, it bursts green; out of time, it just goes. Tapping it shows how
+-- to make what it asks for.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -17,10 +18,12 @@ local Store = require("../../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Text = require(ReplicatedStorage.Shared.util.Text)
 local Theme = require("../Theme")
+local Tooltip = require("../components/Tooltip")
 local Vide = require(ReplicatedStorage.Packages.Vide)
 
 export type Props = {
 	compact: boolean,
+	onActivated: (() -> ())?,
 	[any]: any,
 }
 
@@ -222,6 +225,20 @@ return function(props: Props): any
 			}),
 		}),
 		flash,
+		-- The whole card is a button, over everything else on it.
+		if props.onActivated
+			then New("TextButton")({
+				Name = "Tap",
+				BackgroundTransparency = 1,
+				Text = "",
+				Size = UDim2.fromScale(1, 1),
+				ZIndex = 20,
+				Activated = props.onActivated,
+				Tooltip.attach(function()
+					return if won() then nil else Strings.hud.orderCard.hint
+				end),
+			})
+			else nil,
 		Props.children(props),
 	}))
 end

@@ -37,6 +37,6 @@ describe("CodexHints", function()
 			expect(key).never.toBe("unknown")
 			expect(type((Strings.codex.hints :: any)[key])).toBe("string")
 		end
-		expect(CodexHints.text("nonsense")).toBe(Strings.codex.hidden)
+		expect(CodexHints.text("nonsense")).toBe(Strings.codex.hints.unknown)
 	end)
 end)

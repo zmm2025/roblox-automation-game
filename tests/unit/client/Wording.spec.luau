@@ -23,9 +23,15 @@ local function named(name: string)
 end
 
 describe("Wording", function()
-	it("calls the Codex reward what it unlocks, Codex Luck, not the Codex itself", function()
+	it("calls the Collection reward what it unlocks, luck, not the Collection itself", function()
 		local name = Wording.reward(Wording.rewardKey({ kind = "codexLuck" }))
-		expect(name).toBe("Codex Luck")
+		expect(name).toBe("Luck from your Collection")
+	end)
+
+	it("says Level, not Mk", function()
+		expect(Wording.tier("drill", 2)).toBe("Drill Level 2")
+		expect(Wording.reward("forge_mk3")).toBe("Forge Level 3")
+		expect(Strings.tiers.short[2]).toBe("Lv 2")
 	end)
 
 	it("hints at how to find what isn't found yet", function()
