@@ -229,6 +229,27 @@ describe("the caves", function()
 		end)
 	end)
 
+	it("lay a flat pattern of its own over each layer's build grid", function()
+		local seen = {}
+		forEachFloor(function(plot, floor)
+			local list = Scenery.ground(plot, floor)
+			expect(#list > 0).toBe(true)
+			for _, trim in list do
+				expect(trim.y + trim.sizeY / 2 <= 0.07).toBe(true)
+				local inside = trim.x >= 0 and trim.x <= SIZE and trim.z >= 0 and trim.z <= SIZE
+				expect(`{floor} {trim.x} {trim.z} inside {inside}`).toBe(`{floor} {trim.x} {trim.z} inside true`)
+			end
+			if plot == 1 then
+				seen[`{#list} {list[1].shape} {list[1].material}`] = true
+			end
+		end)
+		local kinds = 0
+		for _ in seen do
+			kinds += 1
+		end
+		expect(kinds).toBe(WorldConfig.LAYER_COUNT)
+	end)
+
 	it("wall off the whole height between floors", function()
 		for _, piece in Scenery.walls(1, 1) do
 			local box = boxOf(piece)
@@ -262,8 +283,8 @@ describe("the caves", function()
 						expect(`{piece.model} {clear}`).toBe(`{piece.model} true`)
 					end
 				end
-				-- Layer 6 has a star at the back as well, with its rings.
-				expect(own).toBe(if floor == 6 then 7 else 6)
+				-- Layer 4 has a great lava fall as well, and layer 6 a great star and a field of shards.
+				expect(own).toBe(({ 7, 6, 16 })[floor - 3])
 			end
 		end
 	end)

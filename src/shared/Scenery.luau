@@ -337,6 +337,7 @@ local FRAME_SCALE = 0.85
 local LANTERN_SCALE = 1.4
 -- From the lintel's middle to its side, where a lantern's bracket goes.
 local LINTEL_SIDE = 0.85
+local PORTAL_SCALE = 2.3
 
 local function mine(d: Dresser, floor: number)
 	pillars(d, true)
@@ -364,6 +365,10 @@ local function mine(d: Dresser, floor: number)
 		lantern.near = true
 		lantern.light, lantern.range = "lantern", 34
 	end
+	-- The mine's mouth: a timber portal most of the way to the roof, on the back wall, with a big lantern in it.
+	d.on("back", "mine_frame", 50, 4, 0, 0, PORTAL_SCALE)
+	local big = d.on("back", "shaft_lantern", 50, 4, 14.1 * PORTAL_SCALE - 1.26 * 3.2, math.pi / 2, 3.2)
+	big.light, big.range = "lantern", 50
 	rubble(d, 4)
 	stalactites(d)
 end
@@ -402,8 +407,9 @@ end
 local function rift(d: Dresser, floor: number)
 	pillars(d, true)
 	heroes(d, floor, true)
-	local arch = d.on("back", "prism_arch", 50, 7, 0, 0, 1.6)
-	arch.light, arch.range = "glow", 40
+	-- Most of the way to the roof, so it changes the shape of the room.
+	local arch = d.on("back", "prism_arch", 50, 6, 0, 0, 2.2)
+	arch.light, arch.range = "glow", 50
 	local crystals: { { any } } = { { "back", "prism_spire_l", 82, 1 }, { "back", "prism_spire_m", 8, 1.5 } }
 	for _, spot in crystals do
 		d.on(spot[1], spot[2], spot[3], 8.5, CEILING + 0.6, d.random(-0.5, 0.5), spot[4]).flip = true
@@ -417,14 +423,19 @@ local function rift(d: Dresser, floor: number)
 	rubble(d, 2)
 end
 
--- Layer 4, the furnace: stepped columns of basalt with lava at their feet, beside the lava falls.
+-- Layer 4, the furnace: tall stepped columns of basalt with lava at their feet, beside the lava falls.
 local function furnace(d: Dresser, floor: number)
 	pillars(d, true)
 	heroes(d, floor, true)
-	local columns = d.on("back", "basalt_columns", 62, 8, 0, 0, 1.3)
-	columns.light, columns.range = "glow", 40
-	d.on("west", "basalt_columns", 80, 7.5, 0, 0.3, 0.85).near = true
-	d.on("east", "basalt_columns", 14, 7.5, 0, -0.3, 0.95).near = true
+	-- Out far enough that their fronts, 5.6 studs deep as modelled, stay off the grid.
+	local columns = d.on("back", "basalt_columns", 56, 12.5, 0, 0, 2)
+	columns.light, columns.range = "glow", 48
+	d.on("back", "basalt_columns", 36, 10.5, 0, 0.1, 1.4).near = true
+	-- A lava fall twice the usual size, pouring into a pool on the gallery floor.
+	local fall = d.on("back", "magma_falls_l", 84, 14.4, 0, 0, 1.9)
+	fall.light, fall.range = "glow", 50
+	d.on("west", "basalt_columns", 80, 9.5, 0, 0.3, 1.3).near = true
+	d.on("east", "basalt_columns", 14, 9.5, 0, -0.3, 1.3).near = true
 	rubble(d, 3)
 end
 
@@ -464,32 +475,53 @@ local function vault(d: Dresser, floor: number)
 	end
 end
 
--- Layer 6, the star core: rocks floating in the air, and rings of light turning round a star at the back.
+-- Layer 6, the star core: a great star at the back with two halos of light turning round it, and glowing meteors
+-- floating in the air.
+local STAR_SCALE = 1.9
+
 local function core(d: Dresser, floor: number)
 	pillars(d, false)
 	heroes(d, floor, true)
-	local star = d.on("back", "star_shards_m", 66, 7.5, 0, 0, 1.4)
-	star.light, star.range = "glow", 40
-	-- The star of star_shards_m is this high over its foot, as modelled.
-	local middle = 6.14 * 1.4
-	for i, lean in { 0.55, -0.45 } do
-		local ring = d.on("back", "star_ring", 66, 7.5, middle, i * 1.1, 0.62)
+	local star = d.on("back", "star_shards_l", 64, 9.5, 0, 0, STAR_SCALE)
+	star.light, star.range = "glow", 48
+	-- The star of star_shards_l is about this high over its foot, as modelled.
+	local middle = 12 * STAR_SCALE
+	-- Stood up to face the floor, so each halo frames the star and stays off the grid.
+	for i, lean in { 1.25, -1.1 } do
+		local ring = d.on("back", "star_ring", 64, 10, middle, (i - 1.5) * 0.3, 1.5)
 		ring.tilt = lean
 		ring.spin = if i == 1 then 0.5 else -0.35
 	end
 	local floating: { { any } } = {
-		{ "back", "boulder_b", 30, 6, 20, 1.3 },
-		{ "back", "boulder_a", 88, 5, 26, 2 },
-		{ "back", "boulder_b", 44, 7, 31, 0.9 },
-		{ "west", "boulder_b", 40, 6, 17, 1.1 },
-		{ "west", "boulder_a", 74, 5, 24, 1.8 },
-		{ "east", "boulder_b", 26, 6, 22, 1.2 },
-		{ "east", "boulder_a", 76, 5, 15, 1.6 },
+		{ "back", "meteor_l", 30, 9.5, 22, 1.6 },
+		{ "back", "meteor_m", 88, 8, 27, 2 },
+		{ "back", "meteor_m", 44, 8, 32, 1.4 },
+		{ "west", "meteor_m", 40, 8, 17, 1.8 },
+		{ "west", "meteor_l", 74, 9.5, 25, 1.3 },
+		{ "east", "meteor_m", 26, 8, 22, 1.9 },
+		{ "east", "meteor_l", 76, 9.5, 15, 1.2 },
 	}
 	for i, spot in floating do
 		local rock = d.on(spot[1], spot[2], spot[3], spot[4], spot[5], d.random(0, 6), spot[6])
 		rock.bob = 0.8 + (i % 3) * 0.4
 		rock.near = spot[1] ~= "back"
+	end
+	-- A field of star shards floating over the gallery.
+	local shards: { { any } } = {
+		{ "back", 16, 10 },
+		{ "back", 40, 16 },
+		{ "back", 86, 12 },
+		{ "west", 24, 9 },
+		{ "west", 58, 14 },
+		{ "west", 84, 8 },
+		{ "east", 36, 12 },
+		{ "east", 60, 9 },
+		{ "east", 88, 15 },
+	}
+	for i, spot in shards do
+		local shard = d.on(spot[1], "star_shards_s", spot[2], 6, spot[3], d.random(0, 6), 1.6 + (i % 3) * 0.3)
+		shard.bob = 0.6 + (i % 4) * 0.3
+		shard.near = true
 	end
 end
 
@@ -640,6 +672,155 @@ function Scenery.trim(plotIndex: number, floor: number): { Trim }
 				color = if random(0, 1) < 0.5 then "accent" else "glow",
 				material = "Neon",
 			})
+		end
+	end
+	if (plotIndex + floor) % 2 == 1 then
+		for _, one in list do
+			one.x = SIZE - one.x
+			one.yaw = -one.yaw
+		end
+	end
+	return list
+end
+
+-- A segment of a line laid on the floor, from one point to another, `width` across.
+local function segment(ax: number, az: number, bx: number, bz: number, width: number, look: any): Trim
+	local dx, dz = bx - ax, bz - az
+	local length = math.sqrt(dx * dx + dz * dz)
+	local one = block((ax + bx) / 2, look.y or 0, (az + bz) / 2, width, look.thick or 0.1, length + width, look)
+	one.yaw = math.atan2(-dx, -dz)
+	return one
+end
+
+local function disc(x: number, z: number, size: number, look: any): Trim
+	local one = block(x, look.y or 0, z, size, look.thick or 0.1, size, look)
+	one.shape = "cylinder"
+	return one
+end
+
+-- What is laid over an open floor's build grid, so that each layer's floor has its own pattern: flagstones in the
+-- mine, pools of moss in the hollow, a burst of cracks in the rift, rivers of lava in the furnace, deck plates in the
+-- vault, and a star chart in the core. All of it is flat, no more than 0.06 studs over the floor, and never solid.
+function Scenery.ground(plotIndex: number, floor: number): { Trim }
+	local random = randomOf(seedOf(plotIndex, floor) + 70)
+	local list: { Trim } = {}
+	if floor == 1 then
+		-- A checker of big flagstones, the lighter ones a little paler.
+		local tile = 16
+		for i = 0, SIZE / tile - 1 do
+			for j = 0, SIZE / tile - 1 do
+				if (i + j) % 2 == 0 then
+					local look = { color = "#ffe7a1", transparency = 0.86 }
+					table.insert(list, block((i + 0.5) * tile, 0, (j + 0.5) * tile, tile - 0.6, 0.1, tile - 0.6, look))
+				end
+			end
+		end
+	elseif floor == 2 then
+		-- Pools of moss, each with a brighter heart.
+		local pools = { { 14, 30, 22 }, { 70, 18, 26 }, { 40, 64, 30 }, { 84, 66, 18 }, { 18, 84, 16 }, { 56, 40, 14 } }
+		for _, pool in pools do
+			local x, z, size = pool[1], pool[2], pool[3]
+			table.insert(list, disc(x, z, size, { color = "glow", transparency = 0.8 }))
+			local heart = size * random(0.3, 0.45)
+			table.insert(
+				list,
+				disc(x + random(-2, 2), z + random(-2, 2), heart, {
+					color = "glow",
+					material = "Neon",
+					transparency = 0.55,
+					y = 0.01,
+				})
+			)
+		end
+	elseif floor == 3 then
+		-- Straight cracks of light bursting out from one point, each forking once.
+		local cx, cz = 34, 42
+		local look = { color = "accent", material = "Neon", y = 0.01 }
+		for i = 0, 6 do
+			local angle = i * math.pi * 2 / 7 + random(-0.2, 0.2)
+			local reach = random(28, 46)
+			local ex, ez = cx + math.cos(angle) * reach, cz + math.sin(angle) * reach
+			ex, ez = math.clamp(ex, 2, SIZE - 2), math.clamp(ez, 2, SIZE - 2)
+			table.insert(list, segment(cx, cz, ex, ez, 0.4, look))
+			local mx, mz = (cx + ex) / 2, (cz + ez) / 2
+			local fork = angle + (if i % 2 == 0 then 0.6 else -0.6)
+			local fx = math.clamp(mx + math.cos(fork) * reach * 0.4, 2, SIZE - 2)
+			local fz = math.clamp(mz + math.sin(fork) * reach * 0.4, 2, SIZE - 2)
+			table.insert(list, segment(mx, mz, fx, fz, 0.3, look))
+		end
+		table.insert(list, disc(cx, cz, 5, { color = "accent", material = "Neon", transparency = 0.3, y = 0.02 }))
+	elseif floor == 4 then
+		-- Two rivers of lava winding from the back towards the shaft, in banks of dark basalt.
+		for _, start in { 26, 70 } do
+			local x, z = start, 0
+			local points = { { x, z } }
+			while z < SIZE - 14 do
+				z += 12
+				x = math.clamp(x + random(-7, 7), 6, SIZE - 6)
+				table.insert(points, { x, z })
+			end
+			for i = 1, #points - 1 do
+				local a, b = points[i], points[i + 1]
+				table.insert(list, segment(a[1], a[2], b[1], b[2], 3.4, { color = "#2b1a2a", material = "Basalt" }))
+				table.insert(
+					list,
+					segment(a[1], a[2], b[1], b[2], 1.4, {
+						color = "glow",
+						material = "Neon",
+						pulse = true,
+						y = 0.01,
+					})
+				)
+			end
+		end
+	elseif floor == 5 then
+		-- Steel deck plates, with dark seams between them.
+		local plate = 24
+		for i = 0, SIZE / plate - 1 do
+			for j = 0, SIZE / plate - 1 do
+				local look = { color = "#b6cbe0", material = "DiamondPlate", transparency = 0.7 }
+				table.insert(list, block((i + 0.5) * plate, 0, (j + 0.5) * plate, plate - 1, 0.1, plate - 1, look))
+			end
+		end
+	elseif floor == 6 then
+		-- A star chart: a ring, and stars joined into constellations.
+		local cx, cz, radius = 48, 44, 34
+		local count = 16
+		for i = 0, count - 1 do
+			local a, b = i * math.pi * 2 / count, (i + 1) * math.pi * 2 / count
+			table.insert(
+				list,
+				segment(
+					cx + math.cos(a) * radius,
+					cz + math.sin(a) * radius,
+					cx + math.cos(b) * radius,
+					cz + math.sin(b) * radius,
+					0.3,
+					{ color = "glow", material = "Neon", transparency = 0.35 }
+				)
+			)
+		end
+		local stars = {
+			{ { 20, 20 }, { 32, 26 }, { 40, 18 }, { 52, 24 } },
+			{ { 62, 56 }, { 72, 48 }, { 80, 58 }, { 74, 70 }, { 62, 56 } },
+			{ { 22, 62 }, { 30, 72 }, { 42, 66 } },
+		}
+		for _, constellation in stars do
+			for i, star in constellation do
+				table.insert(list, disc(star[1], star[2], 1.8, { color = "accent", material = "Neon", y = 0.02 }))
+				local nextStar = constellation[i + 1]
+				if nextStar then
+					table.insert(
+						list,
+						segment(star[1], star[2], nextStar[1], nextStar[2], 0.2, {
+							color = "accent",
+							material = "Neon",
+							transparency = 0.4,
+							y = 0.01,
+						})
+					)
+				end
+			end
 		end
 	end
 	if (plotIndex + floor) % 2 == 1 then

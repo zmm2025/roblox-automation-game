@@ -96,9 +96,9 @@ local function buildRock(parent: Instance, origin: CFrame, layer: number, pieces
 end
 
 -- What is laid on the gallery's floor, which differs from layer to layer.
-local function buildTrim(parent: Instance, origin: CFrame, plotIndex: number, layer: number)
+local function buildTrim(parent: Instance, origin: CFrame, layer: number, trims: { Scenery.Trim })
 	local colors: { [string]: Color3 } = Kit.colors(layer) :: any
-	for _, trim in Scenery.trim(plotIndex, layer) do
+	for _, trim in trims do
 		local look: Shapes.Look = {
 			name = "Trim",
 			color = colors[trim.color] or Color3.fromHex(trim.color),
@@ -136,7 +136,8 @@ local function buildCave(parent: Instance, origin: CFrame, plotIndex: number, la
 		{ name = "Lip", color = Kit.colors(layer).glow, material = NEON }
 	)
 	buildRock(parent, origin, layer, Scenery.walls(plotIndex, layer))
-	buildTrim(parent, origin, plotIndex, layer)
+	buildTrim(parent, origin, layer, Scenery.trim(plotIndex, layer))
+	buildTrim(parent, origin, layer, Scenery.ground(plotIndex, layer))
 end
 
 -- The Core's parts go straight into the floor's model, as do the lift pad's, to keep the world's instances down.
