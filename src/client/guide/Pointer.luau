@@ -1,6 +1,6 @@
 --!strict
--- What points at things in the world: an arrow that bobs over them, a beam of light, an outline on the floor, and a
--- trail of chevrons to follow. There's one of each, moved around.
+-- What points at things in the world: an arrow that bobs over them, an outline on the floor, and a trail of chevrons
+-- to follow. There's one of each, moved around.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -36,11 +36,6 @@ local HEAD_STUDS, HEAD_WIDTH = 2.4, 4.8
 local SHAFT_STUDS, SHAFT_WIDTH = 2.3, 2.1
 local THICK = 0.6
 local BOB_STUDS, BOB_SECONDS = 1.1, 0.8
--- The beam of light is for finding the arrow from far off. It rises from the arrow's tail, thinner than the shaft, and
--- isn't there at all from close by, where it would only muddle the arrow's shape.
-local BEAM_STUDS, BEAM_WIDTH = 34, 1.5
-local BEAM_FROM, BEAM_FULL = 45, 90
-local BEAM_CLEAR = 0.72
 local LINE_STUDS = 0.5
 local CHEVRONS = 9
 local CHEVRON_GAP = 4
@@ -53,7 +48,6 @@ type Chevron = { left: BasePart, right: BasePart }
 
 local folder: Folder? = nil
 local arrow: { { part: BasePart, offset: CFrame } } = {}
-local beam: BasePart
 local lines: { BasePart } = {}
 local chevrons: { Chevron } = {}
 
@@ -72,7 +66,8 @@ local function build(): Folder
 
 	-- A fat arrow pointing down, seen from the front: a shaft, and a head of two wedges that meet down the middle. Its
 	-- point is at the origin, and it is turned to face the camera every frame, so it never shows its edge. It is one
-	-- flat shape and nothing else: a second copy behind it, for depth, showed as a second set of corners.
+	-- flat shape and nothing else: a second copy behind it, for depth, showed as a second set of corners, and a beam
+	-- of light through it hid its shaft.
 	local model = Instance.new("Model")
 	model.Name = "Arrow"
 	local function add(part: BasePart, offset: CFrame)
@@ -110,9 +105,6 @@ local function build(): Folder
 	outline.Parent = model
 	model.Parent = made
 
-	beam = newPart(made, Vector3.new(BEAM_STUDS, BEAM_WIDTH, BEAM_WIDTH), GOLD);
-	(beam :: Part).Shape = Enum.PartType.Cylinder
-	beam.Transparency = 1
 	for side = 1, 4 do
 		lines[side] = newPart(made, Vector3.one, GOLD)
 	end
@@ -123,7 +115,6 @@ local function build(): Folder
 	return made
 end
 
--- Puts the arrow over the spot, and the beam on its tail.
 local function placeArrow(spot: Spot, clock: number)
 	local camera = workspace.CurrentCamera
 	local tip = spot.frame.Position + Vector3.yAxis * spot.height
@@ -138,12 +129,6 @@ local function placeArrow(spot: Spot, clock: number)
 	for _, piece in arrow do
 		piece.part.CFrame = frame * piece.offset
 	end
-
-	local tail = frame * Vector3.new(0, HEAD_STUDS + SHAFT_STUDS, 0)
-	local far = math.clamp((toCamera.Magnitude - BEAM_FROM) / (BEAM_FULL - BEAM_FROM), 0, 1)
-	local flicker = if Comfort.still() then 0 else 0.06 * math.sin(clock * 5)
-	beam.CFrame = CFrame.new(tail + Vector3.yAxis * BEAM_STUDS / 2) * CFrame.Angles(0, 0, math.pi / 2)
-	beam.Transparency = 1 - (1 - BEAM_CLEAR - flicker) * far
 end
 
 local function placeLines(spot: Spot, clock: number)
