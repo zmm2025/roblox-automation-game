@@ -40,8 +40,8 @@ local SIZES = {
 	normal = { compact = { width = 560, height = 272 }, regular = { width = 780, height = 520 } },
 	wide = { compact = { width = 728, height = 290 }, regular = { width = 1060, height = 590 } },
 }
--- Kept clear above and below the window.
-local MARGIN = { compact = 4, regular = 8 }
+-- Kept clear above and below the window: the close button stands a little above its top edge.
+local MARGIN = { compact = 6, regular = 16 }
 
 -- A Vide action for what a gamepad should select when the modal opens. Puts the selection back when it closes.
 local function takeFocus(present: () -> boolean): any

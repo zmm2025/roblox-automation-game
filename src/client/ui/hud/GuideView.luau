@@ -50,6 +50,10 @@ local LABEL_GAP = 12
 
 local KEY = "{key}"
 
+-- What the ring goes round when the guide points at something inside it: round the Claim button alone it would cross
+-- the card's title, which sits right over the button.
+local RING_ROUND: { [string]: string } = { orderClaim = "order" }
+
 local function Line(compact: boolean): any
 	local look = HudLayout.of(compact).guide
 	local fullText = if compact then TEXT.compact else TEXT.regular
@@ -284,11 +288,14 @@ local function Finger(): any
 		local isBusy = Vide.untrack(Store.cinematic) ~= nil or Vide.untrack(Store.reveal) ~= nil
 		if anchor and not isBusy and isSeen(anchor, size + corner) then
 			local scale = Viewport.scale()
+			local around = if name and RING_ROUND[name] then Anchors.get(RING_ROUND[name]) else nil
+			if around and isSeen(around, size + corner) then
+				anchor = around
+			end
 			local at, span = anchor.AbsolutePosition - corner, anchor.AbsoluteSize
 			local middle = at + span / 2
 			ring.Position = UDim2.fromOffset(middle.X / scale, middle.Y / scale)
-			-- Closer and thinner on a phone, where what is beside the button is close to it: round the Claim button it
-			-- would cover the card's title.
+			-- Closer and thinner on a phone, where what is beside the target is close to it.
 			local compact = Vide.untrack(Viewport.compact)
 			local grow = if compact then 4 + 4 * beat else 10 + 8 * beat
 			ring.Size = UDim2.fromOffset(span.X / scale + grow, span.Y / scale + grow)
@@ -296,6 +303,9 @@ local function Finger(): any
 			ring.Visible = true
 			if middle.X < size.X * 0.2 then
 				aim(at.X + span.X, middle.Y, 90, beat)
+			elseif middle.X > size.X * 0.6 and middle.Y < size.Y * 0.4 then
+				-- The cards in the top right corner have the guide's line and the notices under them: from the left.
+				aim(at.X, middle.Y, -90, beat)
 			elseif middle.Y > size.Y * 0.4 then
 				aim(middle.X, at.Y, 0, beat)
 			else
