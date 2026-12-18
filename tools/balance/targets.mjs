@@ -163,11 +163,13 @@ const TARGETS = [
 		always: true,
 	},
 	// The first time through each layer. Building again after a Recore is reported, but a casual player's income is so low
-	// then that it isn't held to this.
+	// then that it isn't held to this. A goal's time runs to its claim, and a casual player takes a few seconds to notice
+	// the card, which shifts their build order: layer 3's third quest went from up to 210 s to up to 261 s when quests
+	// began to wait for a claim, so this allows 270 s rather than 240 s.
 	{
 		name: "Longest time a goal takes, casual, deeper",
 		measure: ({ casual }) => longest(firstLayers(casual).flatMap(({ layer }) => (layer === 1 ? [] : goalTimes(casual, layer, 1)))),
-		max: 4 * MINUTE,
+		max: 270,
 		show: seconds,
 		always: true,
 	},

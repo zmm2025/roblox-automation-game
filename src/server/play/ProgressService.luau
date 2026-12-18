@@ -68,13 +68,9 @@ local function finishQuest(player: Player, data: PlayerData.Data, event: any)
 	Net.Reward.fire(player, { kind = "Quest", layer = event.layer, quest = event.quest, sparks = event.sparks })
 end
 
-local function countSales(player: Player, counts: Types.Counts)
-	local data, pending = PlayerData.get(player), news[player]
-	if data == nil or pending == nil then
-		return
-	end
-	ProgressService.discover(player, counts)
-	for _, event in Progress.applySales(data.progress, counts) do
+-- Does what the events from Progress say: pays for them, unlocks, opens floors and tells the player.
+local function handle(player: Player, data: PlayerData.Data, pending: News, events: { Progress.Event })
+	for _, event in events do
 		pending.progress = true
 		if event.kind == "ForceVariant" then
 			ProgressService.variantForced:Fire(player, event.variant)
@@ -93,9 +89,14 @@ local function countSales(player: Player, counts: Types.Counts)
 			Net.Reward.fire(player, { kind = "Finale", sparks = event.sparks, beacon = event.beacon })
 			ProgressService.beaconChanged:Fire(player, event.beacon)
 			PlayerData.save(player)
+		elseif event.kind == "QuestMet" then
+			Net.Reward.fire(player, { kind = "QuestMet", layer = event.layer, quest = event.quest })
 		elseif event.kind == "QuestComplete" then
 			pending.unlocks = true
 			finishQuest(player, data, event)
+		elseif event.kind == "BreakthroughReady" then
+			-- So a rejoin finds it ready, and the button that opens it, rather than the quest again.
+			PlayerData.save(player)
 		elseif event.kind == "Breakthrough" then
 			EconomyService.giveCash(player, event.cash)
 			Net.Reward.fire(player, { kind = "Breakthrough", layer = event.layer, cash = event.cash })
@@ -106,6 +107,38 @@ local function countSales(player: Player, counts: Types.Counts)
 			PlayerData.save(player)
 		end
 	end
+end
+
+local function countSales(player: Player, counts: Types.Counts)
+	local data, pending = PlayerData.get(player), news[player]
+	if data == nil or pending == nil then
+		return
+	end
+	ProgressService.discover(player, counts)
+	handle(player, data, pending, Progress.applySales(data.progress, counts))
+end
+
+-- Claims a player's Core Quest, if its target is met. Asked for by the player; anything else is ignored. Returns whether
+-- it was claimed.
+function ProgressService.claimQuest(player: Player): boolean
+	local data, pending = PlayerData.get(player), news[player]
+	if data == nil or pending == nil or not pending.claiming:take(os.clock()) then
+		return false
+	end
+	local events = Progress.claim(data.progress)
+	handle(player, data, pending, events)
+	return #events > 0
+end
+
+-- Opens the layer that is ready, when the player chooses to go. Returns whether it did.
+function ProgressService.breakThrough(player: Player): boolean
+	local data, pending = PlayerData.get(player), news[player]
+	if data == nil or pending == nil or not pending.claiming:take(os.clock()) then
+		return false
+	end
+	local events = Progress.breakThrough(data.progress)
+	handle(player, data, pending, events)
+	return #events > 0
 end
 
 local function claim(player: Player, entry: Codex.Entry)
@@ -137,19 +170,56 @@ local function claimAll(player: Player)
 	end
 end
 
--- Finishes a player's current quest, as if they had sold the rest. For testing. Returns whether they had one.
-function ProgressService.completeQuest(player: Player): boolean
-	local data = PlayerData.get(player)
+-- Meets a player's current quest, as if they had sold the rest of every goal, and leaves it for them to claim. One that
+-- is met already is claimed. For testing. Returns whether they had one.
+function ProgressService.meetQuest(player: Player): boolean
+	local data, pending = PlayerData.get(player), news[player]
 	local active = data and Progress.active(data.progress)
-	if active then
+	if data == nil or pending == nil or active == nil then
+		return false
+	end
+	if active.met then
+		handle(player, data, pending, Progress.claim(data.progress))
+		return true
+	end
+	for _ = active.part, active.parts do
+		local now = Progress.active(data.progress)
+		if now == nil or now.met then
+			break
+		end
 		for id in Lookup.items do
-			if Progress.counts(active.goal, id) then
-				countSales(player, { [id] = { [Lookup.PLAIN] = active.goal.count - active.sold } })
-				return true
+			if Progress.counts(now.goal, id) then
+				countSales(player, { [id] = { [Lookup.PLAIN] = now.goal.count - now.sold } })
+				break
 			end
 		end
 	end
-	return false
+	return true
+end
+
+-- Finishes the goal under way of a player's current quest, as if they had sold the rest of it. If that meets the quest,
+-- it is claimed, and if that makes a layer ready, they break through: as if they had pressed every button. For testing.
+-- Returns whether they had a quest.
+function ProgressService.completeQuest(player: Player): boolean
+	local data, pending = PlayerData.get(player), news[player]
+	local active = data and Progress.active(data.progress)
+	if data == nil or pending == nil or active == nil then
+		return false
+	end
+	if not active.met then
+		for id in Lookup.items do
+			if Progress.counts(active.goal, id) then
+				countSales(player, { [id] = { [Lookup.PLAIN] = active.goal.count - active.sold } })
+				break
+			end
+		end
+	end
+	local now = Progress.active(data.progress)
+	if now and now.met then
+		handle(player, data, pending, Progress.claim(data.progress))
+	end
+	handle(player, data, pending, Progress.breakThrough(data.progress))
+	return true
 end
 
 -- Telling players -------------------------------------------------------------------------------------------------------
@@ -166,6 +236,8 @@ local function tellProgress(player: Player, data: PlayerData.Data)
 		parts = if active then active.parts else 1,
 		count = if active then active.goal.count else 0,
 		coreCharge = Progress.coreCharge(progress),
+		met = active ~= nil and active.met,
+		ready = Progress.readyLayer(progress) or 0,
 	})
 end
 
@@ -272,6 +344,12 @@ function ProgressService.start()
 		claim(player, { item = message.item, variant = message.variant })
 	end)
 	Net.ClaimAllRewards.on(claimAll)
+	Net.ClaimQuest.on(function(player)
+		ProgressService.claimQuest(player)
+	end)
+	Net.BreakThrough.on(function(player)
+		ProgressService.breakThrough(player)
+	end)
 	RunService.Heartbeat:Connect(step)
 end
 

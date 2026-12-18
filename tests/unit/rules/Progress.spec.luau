@@ -23,6 +23,22 @@ local function sell(state: Progress.State, count: number): { Progress.Event }
 	return Progress.applySales(state, { [item] = { none = count } })
 end
 
+-- Sells what is left of the active quest, claims it, and breaks through if that opened a layer: what a player does.
+-- Returns everything that happened.
+local function finish(state: Progress.State): { Progress.Event }
+	local events: { Progress.Event } = {}
+	local function add(more: { Progress.Event })
+		table.move(more, 1, #more, #events + 1, events)
+	end
+	local active = assert(Progress.active(state), "there is no quest")
+	for _ = active.part, active.parts do
+		add(sell(state, 100_000))
+	end
+	add(Progress.claim(state))
+	add(Progress.breakThrough(state))
+	return events
+end
+
 -- Completes quests until this one is active. Every layer is open, as if there had been a Recore.
 local function reach(layer: number, number: number, recores: number?): Progress.State
 	local state = Progress.new()
@@ -32,7 +48,7 @@ local function reach(layer: number, number: number, recores: number?): Progress.
 		if active == nil or active.layer == layer and active.number == number then
 			return state
 		end
-		sell(state, active.goal.count)
+		finish(state)
 	end
 	error("never got there")
 end
@@ -63,11 +79,31 @@ describe("applySales", function()
 		expect(Progress.applySales(state, {})).toEqual({})
 	end)
 
-	it("completes a quest, unlocking what it says", function()
+	it("meets a quest's target, and waits for a claim", function()
 		local state = Progress.new()
 		local events = sell(state, 5)
-		local expected: { any } = {
+		expect(events).toEqual({
 			{ kind = "QuestProgress", layer = 1, quest = 1, sold = 5, count = 5 },
+			{ kind = "QuestMet", layer = 1, quest = 1 },
+		} :: { any })
+		local active = assert(Progress.active(state))
+		expect(active.number).toBe(1)
+		expect(active.met).toBe(true)
+		expect(Progress.isUnlocked(state, "drill")).toBe(false)
+	end)
+
+	it("counts nothing more until the quest is claimed", function()
+		local state = Progress.new()
+		sell(state, 5)
+		expect(sell(state, 50)).toEqual({})
+		expect(assert(Progress.active(state)).sold).toBe(5)
+	end)
+
+	it("completes a quest when it is claimed, unlocking what it says", function()
+		local state = Progress.new()
+		sell(state, 5)
+		local events = Progress.claim(state)
+		local expected: { any } = {
 			{
 				kind = "QuestComplete",
 				layer = 1,
@@ -80,15 +116,50 @@ describe("applySales", function()
 		expect(Progress.isUnlocked(state, "drill")).toBe(true)
 		expect(Progress.isUnlocked(state, "belt")).toBe(true)
 		expect(Progress.isUnlocked(state, "forge")).toBe(false)
+		local active = assert(Progress.active(state))
+		expect(active.number).toBe(2)
+		expect(active.met).toBe(false)
+	end)
+
+	it("refuses a claim before the target is met, and a second claim", function()
+		local state = Progress.new()
+		expect(Progress.claim(state)).toEqual({})
+		sell(state, 4)
+		expect(Progress.claim(state)).toEqual({})
+		expect(assert(Progress.active(state)).number).toBe(1)
+		expect(Progress.isUnlocked(state, "drill")).toBe(false)
+		sell(state, 1)
+		expect(#Progress.claim(state)).toBe(1)
+		expect(Progress.claim(state)).toEqual({})
+		expect(assert(Progress.active(state)).number).toBe(2)
+	end)
+
+	it("refuses a claim between the goals of a quest that has several", function()
+		local state = reach(4, 2)
+		sell(state, Content.quests[4][2].goal.count)
+		expect(Progress.claim(state)).toEqual({})
+		expect(assert(Progress.active(state)).part).toBe(2)
 	end)
 
 	it("carries nothing into the next quest", function()
 		-- The next quest wants the same item.
 		local state = Progress.new()
 		sell(state, 5_000)
+		Progress.claim(state)
 		local active = assert(Progress.active(state))
 		expect(active.number).toBe(2)
 		expect(active.sold).toBe(0)
+	end)
+
+	it("starts the next quest counting at the claim", function()
+		local state = Progress.new()
+		sell(state, 5)
+		-- Sold while the quest waited to be claimed: it doesn't count for the next.
+		sell(state, 6)
+		Progress.claim(state)
+		expect(assert(Progress.active(state)).sold).toBe(0)
+		sell(state, 2)
+		expect(assert(Progress.active(state)).sold).toBe(2)
 	end)
 
 	it("counts any item with the quest's tag", function()
@@ -97,14 +168,47 @@ describe("applySales", function()
 		expect(assert(Progress.active(state)).sold).toBe(4)
 	end)
 
-	it("breaks through at the end of a layer", function()
+	it("makes the next layer ready at the end of a layer, without going there", function()
 		local state = reach(1, 7)
-		local events = sell(state, 10_000)
-		expect(kinds(events)).toEqual({ "QuestProgress", "QuestComplete", "Breakthrough" })
-		expect((events[2] :: any).sparks).toBe(10)
-		expect(events[3]).toEqual({ kind = "Breakthrough", layer = 2, cash = Content.tuning.breakthroughCash[2] })
+		expect(kinds(sell(state, 10_000))).toEqual({ "QuestProgress", "QuestMet" })
+		expect(Progress.readyLayer(state)).toBe(nil)
+		local events = Progress.claim(state)
+		expect(kinds(events)).toEqual({ "QuestComplete", "BreakthroughReady" })
+		expect((events[1] :: any).sparks).toBe(10)
+		expect(events[2]).toEqual({ kind = "BreakthroughReady", layer = 2 })
+		expect(state.deepest).toBe(1)
+		expect(Progress.readyLayer(state)).toBe(2)
+		expect(Progress.active(state)).toBe(nil)
+		expect(Progress.coreCharge(state)).toBe(1)
+		-- Selling more changes nothing while it waits.
+		expect(Progress.applySales(state, { sunstone_bar = { none = 100 } })).toEqual({})
+		expect(state.deepest).toBe(1)
+	end)
+
+	it("breaks through when the player chooses to", function()
+		local state = reach(1, 7)
+		sell(state, 10_000)
+		Progress.claim(state)
+		local events = Progress.breakThrough(state)
+		expect(events).toEqual({
+			{ kind = "Breakthrough", layer = 2, cash = Content.tuning.breakthroughCash[2] },
+		} :: { any })
 		expect(state.deepest).toBe(2)
+		expect(Progress.readyLayer(state)).toBe(nil)
 		expect(assert(Progress.active(state)).number).toBe(1)
+		expect(Progress.breakThrough(state)).toEqual({})
+		expect(state.deepest).toBe(2)
+	end)
+
+	it("refuses to break through while no layer is ready", function()
+		local state = Progress.new()
+		expect(Progress.breakThrough(state)).toEqual({})
+		state = reach(1, 7)
+		expect(Progress.breakThrough(state)).toEqual({})
+		sell(state, 10_000)
+		-- Met, but not claimed.
+		expect(Progress.breakThrough(state)).toEqual({})
+		expect(state.deepest).toBe(1)
 	end)
 
 	it("goes through a quest's goals in turn", function()
@@ -137,7 +241,9 @@ describe("applySales", function()
 		for _ = 2, active.parts do
 			events = sell(state, 10_000)
 		end
-		expect(kinds(events)).toEqual({ "QuestProgress", "QuestComplete" })
+		expect(kinds(events)).toEqual({ "QuestProgress", "QuestMet" })
+		expect(Progress.isOnSale(state, "pickaxe_power", 6)).toBe(false)
+		expect(kinds(Progress.claim(state))).toEqual({ "QuestComplete" })
 		expect(Progress.isOnSale(state, "pickaxe_power", 6)).toBe(true)
 		active = assert(Progress.active(state))
 		expect(active.number).toBe(3)
@@ -147,7 +253,7 @@ describe("applySales", function()
 	it("fills the Core by the same amount for each goal of a quest", function()
 		local state = reach(4, 2)
 		local before = Progress.coreCharge(state)
-		sell(state, 100_000)
+		sell(state, Content.quests[4][2].goal.count)
 		local parts = assert(Progress.active(state)).parts
 		expect(Progress.coreCharge(state) - before).toBeCloseTo(1 / #Content.quests[4] / parts)
 	end)
@@ -155,12 +261,12 @@ describe("applySales", function()
 	it("offers a Recore in place of a layer that needs one", function()
 		local state = reach(4, 7, 0)
 		expect((assert(Progress.active(state)).unlocks :: any)[1].kind).toBe("recore")
-		local events = {}
-		while Progress.active(state) do
-			events = sell(state, 100_000)
-		end
-		expect(kinds(events)).toEqual({ "QuestProgress", "QuestComplete" })
-		expect((events[2] :: any).unlocks).toEqual({ { kind = "recore" } })
+		local events = finish(state)
+		local last = events[#events] :: any
+		expect(events[#events - 1].kind).toBe("QuestMet")
+		expect(last.kind).toBe("QuestComplete")
+		expect(last.unlocks).toEqual({ { kind = "recore" } })
+		expect(Progress.readyLayer(state)).toBe(nil)
 		expect(state.deepest).toBe(4)
 		expect(Progress.isLayerDone(state, 4)).toBe(true)
 		expect(Progress.coreCharge(state)).toBe(1)
@@ -172,6 +278,10 @@ describe("applySales", function()
 		for _ = 1, assert(Progress.active(state)).parts do
 			sell(state, 100_000)
 		end
+		Progress.claim(state)
+		expect(state.deepest).toBe(4)
+		expect(Progress.readyLayer(state)).toBe(5)
+		Progress.breakThrough(state)
 		expect(state.deepest).toBe(5)
 	end)
 
@@ -191,21 +301,18 @@ describe("applySales", function()
 	it("ends with the finale", function()
 		local state = reach(6, 7)
 		expect(state.beacon).toBe(0)
-		local events = {}
-		while Progress.active(state) do
-			events = sell(state, 100_000)
-		end
-		expect(kinds(events)).toEqual({ "QuestProgress", "QuestComplete", "Finale" })
-		expect(events[3]).toEqual({ kind = "Finale", sparks = Content.tuning.sparks.finale, beacon = 1 })
+		local events = finish(state)
+		local count = #events
+		expect(events[count - 1].kind).toBe("QuestComplete")
+		expect(events[count]).toEqual({ kind = "Finale", sparks = Content.tuning.sparks.finale, beacon = 1 })
 		expect(state.beacon).toBe(1)
+		expect(Progress.readyLayer(state)).toBe(nil)
 
 		-- Doing it again pays nothing more, and leaves the Beacon as it was.
 		state.beacon = 3
 		state.layers[6] = { quest = 7, sold = 0 }
-		while Progress.active(state) do
-			events = sell(state, 100_000)
-		end
-		expect(events[3]).toEqual({ kind = "Finale", sparks = 0, beacon = 3 })
+		events = finish(state)
+		expect(events[#events]).toEqual({ kind = "Finale", sparks = 0, beacon = 3 })
 	end)
 
 	it("unlocks recipes and more Hyper Veins", function()
@@ -254,8 +361,8 @@ describe("the first Shiny", function()
 		expect(kinds(sell(state, 1))).toEqual({ "QuestProgress" })
 	end)
 
-	it("comes even if one sale finishes the quest", function()
-		expect(kinds(sell(reach(1, 3), 1_000))).toEqual({ "QuestProgress", "ForceVariant", "QuestComplete" })
+	it("comes even if one sale meets the quest's target", function()
+		expect(kinds(sell(reach(1, 3), 1_000))).toEqual({ "QuestProgress", "ForceVariant", "QuestMet" })
 	end)
 
 	it("doesn't come for other quests", function()
@@ -268,7 +375,7 @@ describe("isUnlocked", function()
 		local state = reach(1, 6)
 		expect(Progress.isUnlocked(state, "forge", 1)).toBe(true)
 		expect(Progress.isUnlocked(state, "forge", 2)).toBe(false)
-		sell(state, 1_000)
+		finish(state)
 		expect(Progress.isUnlocked(state, "forge", 2)).toBe(true)
 		expect(Progress.isUnlocked(state, "forge", 3)).toBe(false)
 	end)
@@ -296,7 +403,7 @@ describe("isOnSale", function()
 		expect(Progress.isOnSale(state, "core_boost", 2)).toBe(true)
 		expect(Progress.isOnSale(state, "core_boost", 16)).toBe(true)
 		expect(Progress.isOnSale(state, "belt_speed", 2)).toBe(false)
-		sell(state, 10_000)
+		finish(state)
 		expect(Progress.isOnSale(state, "belt_speed", 2)).toBe(true)
 		expect(Progress.isOnSale(state, "belt_speed", 3)).toBe(false)
 	end)
@@ -331,8 +438,13 @@ describe("coreCharge", function()
 				expect(Progress.coreCharge(state) < 1).toBe(true)
 			end
 			sell(state, quest.goal.count)
+			-- A quest that is met fills its share before it is claimed.
+			expect(Progress.coreCharge(state)).toBeCloseTo(number / quests)
+			Progress.claim(state)
 		end
+		expect(Progress.coreCharge(state)).toBe(1)
 		-- It starts again on the next layer.
+		Progress.breakThrough(state)
 		expect(Progress.coreCharge(state)).toBe(0)
 	end)
 

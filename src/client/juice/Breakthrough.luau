@@ -462,6 +462,8 @@ function Breakthrough.play(layer: number, cash: number)
 	end
 	Store.setCinematic(nil)
 	isPlaying = false
+	-- The floor they came from keeps running without them, and they should know it and how to get back.
+	Store.toast(Text.fill(Strings.travel.stillRunning, { layer = layer - 1 }), "info", "lift")
 end
 
 return Breakthrough

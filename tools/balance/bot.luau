@@ -201,6 +201,10 @@ export type Bot = typeof(setmetatable(
 		open: { Open }?,
 		-- When the goal under way started.
 		goalAt: number,
+		-- When the player gets round to claiming the quest that is met, and to breaking through to the layer that is
+		-- ready. Nil when there is none.
+		claimAt: number?,
+		descendAt: number?,
 		-- Purchases since the last break from buying things, and when that ends.
 		spree: number,
 		breakUntil: number,
@@ -343,6 +347,8 @@ function Bot.new(personaName: string, seed: number, lastLayer: number?): Bot
 		done = {} :: { [string]: boolean },
 		open = nil :: { Open }?,
 		goalAt = 0,
+		claimAt = nil :: number?,
+		descendAt = nil :: number?,
 		spree = 0,
 		breakUntil = 0,
 		recoring = false,
@@ -457,6 +463,13 @@ local function onProgress(self: Bot, event: Progress.Event)
 	local now = self:now()
 	if event.kind == "QuestProgress" then
 		self.movedAt = now
+	elseif event.kind == "QuestMet" then
+		-- The quest card says so, and the player presses it when they notice: sooner when the guide points at it.
+		local isPointed = event.layer == 1 and event.quest <= Settings.pointedClaims and self.progress.recores == 0
+		local seconds = self.persona.claimSeconds
+		self.claimAt = now + if isPointed then math.min(seconds, Settings.pointedClaimSeconds) else seconds
+	elseif event.kind == "BreakthroughReady" then
+		self.descendAt = now + self.persona.claimSeconds
 	elseif event.kind == "ForceVariant" then
 		giveVariant(self, event.variant)
 	elseif event.kind == "GoalComplete" then
@@ -652,6 +665,21 @@ local function sell(self: Bot, sold: Types.Counts, byHand: boolean)
 	end
 end
 
+-- Claims the quest, or breaks through, once the player has got round to it by `now`: one press for each.
+local function press(self: Bot, now: number)
+	if self.claimAt and now >= self.claimAt then
+		self.claimAt = nil
+		for _, event in Progress.claim(self.progress) do
+			onProgress(self, event)
+		end
+	elseif self.descendAt and now >= self.descendAt then
+		self.descendAt = nil
+		for _, event in Progress.breakThrough(self.progress) do
+			onProgress(self, event)
+		end
+	end
+end
+
 local function isRaw(itemId: string): boolean
 	local kind = Lookup.items[itemId].kind
 	return kind == "ore" or kind == "geode"
@@ -710,6 +738,7 @@ local function step(self: Bot)
 	if next(self.mining.bag) ~= nil and inSellRange(self) then
 		sell(self, Mining.sell(self.mining), true)
 	end
+	press(self, now)
 
 	if Progress.variantsOpen(self.progress) then
 		local entries = if self.progress.codexLuck then self.codexCount else 0
@@ -772,7 +801,7 @@ local function spend(self: Bot, activity: Activity, seconds: number)
 	self.freeAt = math.max(self.freeAt, start) + seconds * self.persona.slowness
 	while self:now() + TICK_SECONDS / 2 <= self.freeAt and not self.report.finished do
 		step(self)
-		-- A breakthrough takes the player down to the new layer, whatever they were doing.
+		-- Breaking through takes the player down to the new layer, whatever they were doing.
 		if self.arrived ~= arrived then
 			self.freeAt = self:now()
 			break
@@ -1311,7 +1340,8 @@ end
 -- What to mine for the active quest, if mining helps.
 local function questNode(self: Bot): string?
 	local active = Progress.active(self.progress)
-	if active then
+	-- Nothing counts towards a quest that waits to be claimed.
+	if active and not active.met then
 		for _, node in Content.floors[active.layer].nodes do
 			for _, item in givesOf(node) do
 				if Progress.counts(active.goal, item) then
@@ -1403,6 +1433,9 @@ local function shouldSell(self: Bot, target: number?, vein: Mining.Vein?): boole
 		return false
 	end
 	local active = Progress.active(self.progress)
+	if active and active.met then
+		active = nil
+	end
 	local value, wanted = 0, 0
 	for item, held in mining.bag do
 		value += Lookup.items[item].value * held
@@ -1558,6 +1591,7 @@ local function recore(self: Bot)
 	self.rebuilt = {}
 	local lifetime = self.wallet.lifetime
 	local shards = Recore.apply(self.wallet, self.progress, self.levels)
+	self.claimAt, self.descendAt = nil, nil
 	local now = self:now()
 	table.insert(report.recores, { time = now, shards = shards, lifetime = lifetime })
 	local ended = layerReport(self)
@@ -1695,6 +1729,13 @@ local function think(self: Bot)
 	end
 	if self.arrived or self.unread then
 		arrive(self)
+		return
+	end
+	-- Looking for what to do next, the player sees the quest card that says Claim, or Break through, and presses it
+	-- before starting anything else. While busy, they press it when they notice it: see `claimSeconds`.
+	if self.claimAt or self.descendAt then
+		spend(self, "read", Settings.pressSeconds)
+		press(self, math.huge)
 		return
 	end
 
