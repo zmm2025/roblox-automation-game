@@ -272,7 +272,8 @@ return function(props: Props): any
 				return if ready() then Theme.fills.pink else Theme.fills.green
 			end),
 			Shape.outline(Theme.stroke.thin),
-			New("UIScale")({ Motion.breathe(waiting, 1.08) }),
+			-- Gently, as the card breathes too, so it stays inside it.
+			New("UIScale")({ Motion.breathe(waiting, 1.04) }),
 			Label({
 				Text = function()
 					return if ready() then Strings.orders.breakThrough else Strings.orders.claim

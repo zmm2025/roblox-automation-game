@@ -292,8 +292,6 @@ return {
 		breakThrough = "Break through!",
 		breakThroughTo = "Down to {name}",
 		breakThroughTip = "Tap when you're ready to break through to {name}",
-		-- The notice when the next layer is ready, while the card is put away for building.
-		readyWhileBuilding = "Next layer ready! Break through from the quest card",
 		unlockCard = {
 			title = "New Unlock!",
 			both = "{first} + {second}",
