@@ -1,4 +1,9 @@
 {
+	"basalt_columns": {
+		"kit": "kit6",
+		"sha256": "b7b0121fe72436aac4fdb06888eaf739b659bb7278fc948ff42181d64a41aedd",
+		"assetId": "110170389133848"
+	},
 	"beacon_base": {
 		"kit": "kit5",
 		"sha256": "e8aacdc79f802caa8de24a16cfd3ceb4cc8d0d0a115cb2ebd8c6c7ebc14c98d7",
@@ -578,6 +583,11 @@
 				"cframe": [0, 0.03629, -1.58554, 1, 0, 0, 0, 1, 0, 0, 0, 1]
 			}
 		]
+	},
+	"hanging_vines": {
+		"kit": "kit6",
+		"sha256": "daac0dc8df98249d59b7dc097d6e38243fc6ab613b59ecc60406713de8c2b22e",
+		"assetId": "125072456433380"
 	},
 	"hyper_vein_fx": {
 		"kit": "kit5",
@@ -1226,6 +1236,11 @@
 			}
 		]
 	},
+	"mine_frame": {
+		"kit": "kit6",
+		"sha256": "6fc820902430a88fbb91f8ca7c5951e698fcd5449004e9e1718c324308e8c9f8",
+		"assetId": "94625858609990"
+	},
 	"node_emberstone": {
 		"kit": "kit4",
 		"sha256": "843d145b576d3f900cac0395a9ee9815cabefba4ede76b1ec5af7202cbfb0d0d",
@@ -1588,6 +1603,11 @@
 			}
 		]
 	},
+	"star_ring": {
+		"kit": "kit6",
+		"sha256": "0c0b116be763adaef73e860f08e013fdf0a0347546cceabf570442d2a8e50bbb",
+		"assetId": "74051393364870"
+	},
 	"star_shards_l": {
 		"kit": "kit4",
 		"sha256": "6755c3e5532e648235c60c33fe0f95c885ab6f505506def59b43c8a24e11414a",
@@ -1662,6 +1682,16 @@
 				"cframe": [-0.03316, 0.5395, 0.16359, 1, 0, 0, 0, 1, 0, 0, 0, 1]
 			}
 		]
+	},
+	"storm_bolt": {
+		"kit": "kit6",
+		"sha256": "8b9e3c3595195153128381ea13feef088d9ddb2d84fd3adaad1932371e42dca5",
+		"assetId": "91839649184212"
+	},
+	"storm_cloud": {
+		"kit": "kit6",
+		"sha256": "5f1afffe16eca9b997b3809ab1f77bc634e25109cd0d3d78d715a79caafd0701",
+		"assetId": "119410084038292"
 	},
 	"storm_rod_l": {
 		"kit": "kit4",
@@ -1856,5 +1886,10 @@
 				"cframe": [0, 5.485, 0.28, 1, 0, 0, 0, 1, 0, 0, 0, 1]
 			}
 		]
+	},
+	"vault_rib": {
+		"kit": "kit6",
+		"sha256": "3191bed5f008c4953f5d69cd730fe211e2395cfbbbaad601f5a0067d4a583fbc",
+		"assetId": "75335982858738"
 	}
 }
