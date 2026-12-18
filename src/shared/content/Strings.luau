@@ -192,58 +192,72 @@ return {
 		belt = {
 			name = "Belt",
 			desc = "Carries items where you want them to go.",
+			how = "Drag it from a Drill or machine to where the items should go.",
 		},
 		drill = {
 			name = "Drill",
 			desc = "Place on ore nodes to mine nonstop.",
+			how = "Put it on an ore rock. Ore comes out of its orange side.",
 		},
 		forge = {
 			name = "Forge",
 			desc = "Melts raw ore into much pricier parts.",
+			how = "Belt ore into a blue side. Bars come out of the orange side.",
 		},
 		bridge = {
 			name = "Bridge",
 			desc = "Hops one belt cleanly over another.",
+			how = "Drag a belt across another belt and a Bridge goes in by itself.",
 		},
 		splitter = {
 			name = "Splitter",
 			desc = "Splits one belt evenly into two lines.",
+			how = "Feed it from behind. Items go out of the front, left and right in turn.",
 		},
 		cracker = {
 			name = "Geode Cracker",
 			desc = "Smashes geodes open for surprise gems.",
+			how = "Belt Geodes into a blue side. Gems come out of the orange side.",
 		},
 		cash_portal = {
 			name = "Cash Portal",
 			desc = "Sells any item right on the spot.",
+			how = "Belt anything into any side to sell it, far from the Core.",
 		},
 		lift = {
 			name = "Item Lift",
 			desc = "Sends items zooming between cave floors.",
+			how = "Feed it from behind. Items come out on the next floor.",
 		},
 		assembler = {
 			name = "Crafter",
 			desc = "Combines two parts into top-value prizes.",
+			how = "Belt both parts into the blue sides. The prize comes out of the orange side.",
 		},
 		generator = {
 			name = "Generator",
 			desc = "Burns Magma Cells or Bolt Crystals to speed up your whole factory.",
+			how = "Belt Magma Cells or Bolt Crystals into any side to burn them.",
 		},
 		sorter = {
 			name = "Sorter",
 			desc = "Sends one chosen item straight ahead, and the rest left and right.",
+			how = "Tap it after placing to pick which item goes straight ahead.",
 		},
 		tube_in = {
 			name = "Tube Launcher",
 			desc = "Shoots items to a matching-color Tube Catcher on any floor.",
+			how = "Belt items in. They pop out of every Tube Catcher of its colour.",
 		},
 		tube_out = {
 			name = "Tube Catcher",
 			desc = "Catches items from matching-color Tube Launchers.",
+			how = "Give it a colour, and belt away what comes out of its front.",
 		},
 		core = {
 			name = "Core Drill",
 			desc = "Buys your items and smashes into deeper layers.",
+			how = "Belt anything into a blue side to sell it.",
 		},
 	},
 
@@ -650,6 +664,49 @@ return {
 			beltEnds = "Belt ends here",
 			wrongWay = "Wrong way",
 		},
+	},
+
+	-- The card that says what a building, an item or an ore rock is, with its real numbers.
+	inspect = {
+		-- A building's Level, beside its name.
+		level = "Level {tier}",
+		-- A building's numbers, each a minute at the speed the factory runs now.
+		digs = "Digs {count} {item} a min",
+		uses = "Uses {count} {item} a min",
+		makes = "Makes {count} {item} a min",
+		makesGems = "Makes {count} random Gems a min",
+		burns = "Burns {count} {item} a min",
+		boost = "Speeds up your factory +{percent}%",
+		carries = "Carries {count} items a min",
+		sells = "Sells anything you belt into it",
+		-- What a machine is making, or can make.
+		making = "Making {item}",
+		canMake = "Can make {items}",
+		-- Joins two names, and the last of several.
+		["and"] = "{first} + {second}",
+		["or"] = "{first} or {second}",
+		-- Whether the guide is asking for this part now, or it's only been unlocked.
+		asked = "Do this now",
+		unlocked = "Unlocked",
+		-- The keys for the part in hand, by input.
+		keys = {
+			mouse = "R turns it · Click to place · Right-click to put it away",
+			touch = "Tap a spot · Turn button · Tick to place",
+			gamepad = "X turns it · R2 places · B puts it away",
+		},
+		beltKeys = {
+			mouse = "Hold and drag to lay a line",
+			touch = "Drag from the glowing spot to lay a line",
+			gamepad = "Hold R2 and move to lay a line",
+		},
+		-- An ore rock.
+		rock = "Ore rock",
+		rockDigs = "Mine it by hand, or put a Drill on it",
+		rich = "Rich rock: Drills dig twice as fast",
+		-- An item on a belt: its rarity or variant, and what it is worth before any boosts.
+		sellsFor = "Worth {cash}",
+		geode = "Crack it for a random Gem",
+		gem = "{rarity} Gem",
 	},
 
 	selection = {
