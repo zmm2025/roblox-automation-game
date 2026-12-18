@@ -1,5 +1,7 @@
 --!strict
--- Lights the cave for the layer the camera is in, fading between layers.
+-- Lights the cave for the layer the player is in, fading between layers. It goes by the player, not the camera, which
+-- swings up into the layer above as it turns and zooms: going by the camera made the whole cave's light cross-fade back
+-- and forth as the player looked around. In a camera shot it's the camera (see camera/Viewer).
 
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -7,7 +9,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local LayerPalettes = require(ReplicatedStorage.Shared.LayerPalettes)
-local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
+local Viewer = require(script.Parent.Parent.camera.Viewer)
 
 local LayerLighting = {}
 
@@ -60,12 +62,9 @@ function LayerLighting.start(onLayer: ((layer: number) -> ())?)
 	end
 
 	RunService.Heartbeat:Connect(function()
-		local camera = workspace.CurrentCamera
-		if camera then
-			local layer = WorldConfig.layerOfY(camera.CFrame.Y)
-			if layer ~= current then
-				show(layer)
-			end
+		local layer = Viewer.layer()
+		if layer and layer ~= current then
+			show(layer)
 		end
 	end)
 end

@@ -245,20 +245,26 @@ local function show(hit: any, top: Vector3, isNode: boolean?)
 		tellFull()
 	elseif hit.kind == "Ore" then
 		local color = Colors.of(Visuals.items[hit.item].color)
-		local words = Text.fill(Strings.pickaxe.hit, { count = hit.count, item = nameOf(hit.item) })
-		Popups.show(top, words, color)
+		local item = nameOf(hit.item)
+		-- Hits in a row count up on one number rather than piling up over each other.
+		Popups.tally(`ore {math.floor(top.X)} {math.floor(top.Z)}`, top, hit.count, function(total: number): string
+			return Text.fill(Strings.pickaxe.hit, { count = total, item = item })
+		end, color)
 		Cues.play("Hit", top)
 		for _ = 1, math.min(hit.count, MOST_CHUNKS) do
 			local scatter = Vector3.new(math.random() - 0.5, 0, math.random() - 0.5) * 3
 			ItemFlight.throw(hit.item, top - Vector3.yAxis * 2 + scatter, toBackpack, 0.45, 3)
 		end
 	elseif hit.kind == "Crack" then
-		local words = if hit.left == 1
-			then Strings.geode.oneHitLeft
-			else Text.fill(Strings.geode.hitsLeft, { count = hit.left })
-		Popups.show(top, words, Theme.colors.white)
 		if isNode then
+			-- The count over it says how many hits are left, and the cracks on it show how far it's gone: no number
+			-- pops up as well, which would say the same thing over the top of it.
 			GeodePips.show(top - Vector3.yAxis * 1.5, hit.left)
+		else
+			local words = if hit.left == 1
+				then Strings.geode.oneHitLeft
+				else Text.fill(Strings.geode.hitsLeft, { count = hit.left })
+			Popups.show(top, words, Theme.colors.white)
 		end
 		Cues.play("Crack", top)
 	elseif hit.kind == "Gem" then
@@ -293,6 +299,12 @@ local function hearResult(message: any)
 	local top = WorldConfig.cellToWorld(plotIndex, message.floor, node.x + half, node.z + half).Position
 		+ Vector3.yAxis * 5
 	show(message.hit, top, true)
+	local total = Content.handTools.geode.hitsToCrack
+	if message.hit.kind == "Crack" then
+		FactoryView.crackNode(plotIndex, message.floor, message.node, total - message.hit.left, total)
+	elseif message.hit.kind == "Gem" then
+		FactoryView.crackNode(plotIndex, message.floor, message.node, total, total)
+	end
 	if message.plot and message.hit.kind == "Ore" then
 		Veins.helped(message.plot)
 	end

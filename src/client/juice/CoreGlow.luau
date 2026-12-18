@@ -1,6 +1,7 @@
 --!strict
--- The Core lights up as it takes things in: a column of light that gets brighter the faster they come, with coins
--- leaping out of it.
+-- The Core lights up as it takes things in: a column of light that warms up the faster they come, with coins leaping out
+-- of it. It follows the flow of sales smoothly and never flashes with each one. While the next layer waits for the player
+-- to break through, the Core on their deepest floor breathes slowly, as if waiting to be told to dig on.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -10,21 +11,27 @@ local Content = require(ReplicatedStorage.Shared.content.Content)
 local FactoryView = require(script.Parent.Parent.factory.FactoryView)
 local Pieces = require(script.Parent.Parent.factory.Pieces)
 local SimClient = require(script.Parent.Parent.sim.SimClient)
+local Store = require("../state/Store")
 local Theme = require("../ui/Theme")
+local Warmth = require(script.Parent.Parent.factory.Warmth)
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
 
 local CoreGlow = {}
 
--- How much brighter one sale makes it, and how much of that goes each second.
-local KICK = 0.3
-local COOL = 1.4
+-- How see-through the column is when it's as warm as it gets, and how bright its light.
+local MOST_SHOWN = 0.16
+local MOST_LIGHT = 1.4
 local COLUMN_STUDS = 30
 local COLUMN_WIDTH = 9
 local MOST_COINS = 30 -- a second
+-- While a breakthrough waits: how bright the column is at the bottom and top of its breath, and how long a breath takes.
+local WAIT_LOW = 0.3
+local WAIT_HIGH = 0.65
+local WAIT_SECONDS = 2.4
 -- A sale that is further than this from the Core's intake went somewhere else.
 local NEAR_STUDS = 12
 
-local heat = 0
+local warmth = Warmth.new()
 -- Coins that may still be thrown.
 local allowance = MOST_COINS
 local isLit = false
@@ -93,7 +100,7 @@ function CoreGlow.kick(position: Vector3, size: number)
 		return
 	end
 	place(plotIndex, floor)
-	heat = math.min(heat + KICK * size, 1)
+	Warmth.kick(warmth, size)
 	local count = math.min(math.ceil(2 * size), allowance // 1)
 	if count > 0 then
 		allowance -= count
@@ -107,26 +114,43 @@ function CoreGlow.surge(plotIndex: number, floor: number)
 		return
 	end
 	place(plotIndex, floor)
-	heat = 1
+	warmth.heat, warmth.level = 1, 1
 	coins:Emit(16)
+end
+
+-- The deepest floor of the player's, while the layer under it waits for them to break through.
+local function waitingFloor(): number?
+	local order = Store.order()
+	return if order and order.ready and order.nextLayer then order.nextLayer - 1 else nil
 end
 
 local function frame(dt: number)
 	allowance = math.min(allowance + MOST_COINS * dt, MOST_COINS)
+	local waiting = waitingFloor()
+	local plotIndex = SimClient.localPlot()
+	if waiting and plotIndex and isBuilt then
+		if not isLit then
+			place(plotIndex, waiting)
+		end
+	end
 	if not isLit then
 		return
 	end
-	heat = math.max(heat - COOL * dt * (0.3 + heat), 0)
-	if heat <= 0 then
+	local level = Warmth.step(warmth, dt)
+	if waiting then
+		local breath = Warmth.breath(os.clock(), WAIT_SECONDS, Comfort.still())
+		level = math.max(level, WAIT_LOW + (WAIT_HIGH - WAIT_LOW) * breath)
+	end
+	if level <= 0 then
 		isLit = false
 		column.Transparency = 1
 		light.Brightness = 0
 		return
 	end
-	column.Transparency = 1 - 0.2 * heat
-	light.Brightness = 1.8 * heat
+	column.Transparency = 1 - MOST_SHOWN * level
+	light.Brightness = MOST_LIGHT * level
 	if not Comfort.still() then
-		local width = COLUMN_WIDTH * (0.85 + 0.3 * heat)
+		local width = COLUMN_WIDTH * (0.85 + 0.25 * level)
 		column.Size = Vector3.new(COLUMN_STUDS, width, width)
 	end
 end

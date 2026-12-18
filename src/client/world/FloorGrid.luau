@@ -1,11 +1,15 @@
 --!strict
--- Draws the build grid on whichever floor the local player is on. One set of lines, moved from floor to floor.
+-- Draws the build grid on whichever floor the local player is on, in build mode only (see GridShow). One set of lines,
+-- moved from floor to floor.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Comfort = require("../state/Comfort")
+local GridShow = require(script.Parent.GridShow)
 local LayerPalettes = require(ReplicatedStorage.Shared.LayerPalettes)
+local Store = require("../state/Store")
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
 
 local FloorGrid = {}
@@ -67,10 +71,19 @@ function FloorGrid.start()
 			line.part.CFrame = origin * line.offset
 			line.part.Color = if line.major then major else minor
 		end
-		folder.Parent = workspace
 	end
 
-	RunService.Heartbeat:Connect(function()
+	local level = 0
+	local function fade(to: number)
+		level = to
+		for _, line in lines do
+			line.part.Transparency = 1 - level
+		end
+		folder.Parent = if level > 0 then workspace else nil
+	end
+	fade(0)
+
+	RunService.Heartbeat:Connect(function(dt)
 		local character = Players.LocalPlayer.Character
 		local root = character and character.PrimaryPart
 		if root then
@@ -78,6 +91,11 @@ function FloorGrid.start()
 			if plotIndex and floor then
 				show(plotIndex, floor)
 			end
+		end
+		local wanted = GridShow.wanted(Store.buildActive(), Store.cinematic() ~= nil) and shownPlot ~= nil
+		local next = GridShow.step(level, wanted, dt, Comfort.still())
+		if next ~= level then
+			fade(next)
 		end
 	end)
 end

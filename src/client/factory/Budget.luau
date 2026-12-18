@@ -19,17 +19,30 @@ function Budget.band(studs: number, floorsAway: number): number?
 	return floorsAway * Budget.BANDS_PER_FLOOR + math.min(studs // BAND_STUDS, Budget.BANDS_PER_FLOOR - 1) + 1
 end
 
+-- How far over the most a band already drawn may go before it's dropped. Without it, the furthest band came and went
+-- from one tick to the next as items crossed a band's edge, and the items at the edge blinked.
+Budget.SLACK = 0.15
+
 -- The furthest band to draw, given how many items there are in each and the most to draw. The last band may be drawn in
--- part.
-function Budget.furthest(counts: { number }, most: number): number
+-- part. `current`, the band drawn to now, is kept while it holds no more than a little over the most.
+function Budget.furthest(counts: { number }, most: number, current: number?): number
 	local total = 0
+	local fresh = Budget.BANDS
 	for band = 1, Budget.BANDS do
 		total += counts[band]
 		if total >= most then
-			return band
+			fresh = band
+			break
 		end
 	end
-	return Budget.BANDS
+	if current == nil or current <= fresh then
+		return fresh
+	end
+	local held = 0
+	for band = 1, current do
+		held += counts[band]
+	end
+	return if held <= most * (1 + Budget.SLACK) then current else fresh
 end
 
 return Budget

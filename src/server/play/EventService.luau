@@ -131,6 +131,11 @@ local function wired(strike: Strike): any
 		left = leftOf(strike),
 		needed = if strike.meteor then strike.meteor.needed else (strike.geode :: Strikes.Geode).needed,
 		mini = strike.event == "miniMeteor",
+		-- When it goes if it isn't mined, on the server's clock: its own time, or the event's. 0 if it doesn't.
+		endsAt = if strike.endsAt
+			then serverTime(strike.endsAt)
+			elseif schedule.running then serverTime(schedule.running.endsAt)
+			else 0,
 	}
 end
 

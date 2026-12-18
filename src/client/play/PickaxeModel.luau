@@ -33,6 +33,11 @@ local UP, DOWN = 0.36, 0.52
 local UP_RADIANS, DOWN_RADIANS = math.rad(165), math.rad(35)
 local LEAN_UP, LEAN_DOWN = math.rad(10), math.rad(-22)
 
+-- Between swings the arm holds the pickaxe a little forward, and keeps only this much of the arm swing that walking and
+-- running give it, so the pickaxe doesn't flick back and forth with every stride.
+local CARRY = CFrame.Angles(math.rad(22), 0, 0)
+local STRIDE_KEPT = 0.2
+
 -- How long after a swing starts the pickaxe lands.
 PickaxeModel.CONTACT_SECONDS = SWING_SECONDS * DOWN
 
@@ -99,14 +104,20 @@ end
 local function step()
 	local now = os.clock()
 	for _, holder in holders do
+		local shoulder, waist = holder.shoulder, holder.waist
+		if shoulder.Parent == nil then
+			continue
+		end
+		local carried = CARRY:Lerp(shoulder.Transform, STRIDE_KEPT)
 		local t = (now - holder.swungAt) / SWING_SECONDS
-		if t < 1 and holder.shoulder.Parent then
+		if t < 1 then
 			local arm, lean, share = pose(t)
-			local shoulder, waist = holder.shoulder, holder.waist
-			shoulder.Transform = shoulder.Transform:Lerp(CFrame.Angles(arm, 0, 0), share)
+			shoulder.Transform = carried:Lerp(CFrame.Angles(arm, 0, 0), share)
 			if waist then
 				waist.Transform *= CFrame.Angles(lean, 0, 0)
 			end
+		else
+			shoulder.Transform = carried
 		end
 	end
 end
