@@ -371,6 +371,25 @@ describe("backing up", function()
 		expect(jammedTwo > 0).toBe(true)
 	end)
 
+	it("aren't marked as refusing what a splitter sends another way", function()
+		local world = column(
+			{ { item = "ore" }, { item = "geode" } },
+			1,
+			join({ put("splitter", 12, 10, S), put("forge", 13, 10, S) }, run(12, 11, S, 11), run(13, 12, S, 10))
+		)
+		local refused = 0
+		for _ = 1, 400 do
+			world:step()
+			local forge = world.plots[1].byId[simkit.id(world, 13, 10)].station
+			refused += if forge.refused ~= 0 then 1 else 0
+		end
+		expect(refused).toBe(0)
+		expect(simkit.refusing(world)).toEqual({})
+		local stats = world:drainStats(1)
+		expect(simkit.total(stats.soldCount, "geode") > 0).toBe(true)
+		expect(simkit.total(stats.soldCount, "bar") > 0).toBe(true)
+	end)
+
 	for _, case in
 		{
 			-- The assembler takes 2 bars and 1 coal every 20 ticks.

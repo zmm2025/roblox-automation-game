@@ -72,10 +72,9 @@ export type LayerReport = {
 	-- Cash, and how much of it was from hand-mining.
 	earned: number,
 	byHand: number,
-	-- Ore and geodes from drills, how many of them were sold as they were, and times a machine passed something through.
+	-- Ore and geodes from drills, and how many of them were sold as they were.
 	dug: number,
 	soldRaw: number,
-	passed: number,
 }
 
 export type Report = {
@@ -149,6 +148,10 @@ export type Bot = typeof(setmetatable(
 		-- The game stops on reaching the layer after this one.
 		lastLayer: number,
 		world: Sim.World,
+		-- When each machine started refusing what is at its input, and the ones already reported. A plan that leaves
+		-- one refusing for long has sent it something it can't use.
+		refusing: { [number]: number },
+		jams: { [number]: boolean },
 		-- When the plot was made, which a Recore does again.
 		since: number,
 		progress: Progress.State,
@@ -271,7 +274,6 @@ local function newLayer(layer: number, run: number, start: number): LayerReport
 		byHand = 0,
 		dug = 0,
 		soldRaw = 0,
-		passed = 0,
 	}
 end
 
@@ -310,6 +312,8 @@ function Bot.new(personaName: string, seed: number, lastLayer: number?): Bot
 	local self = setmetatable({
 		persona = persona,
 		world = Sim.new(Content),
+		refusing = {},
+		jams = {},
 		since = 0,
 		progress = Progress.new(),
 		wallet = Wallet.new(),
@@ -713,6 +717,39 @@ end
 
 local offerOf: (self: Bot, id: string) -> Offer?
 
+-- How long a machine refuses what is at its input before that counts as a mistake in the plan, in seconds. Building a
+-- line takes a few steps, and the items on it can get somewhere before the part that sorts them does.
+local JAM_SECONDS = 60
+local KINDS: { [string]: string } = {}
+for _, def in Content.buildings do
+	KINDS[def.id] = def.kind
+end
+
+-- Reports a machine that has refused what is at its input for a long time.
+local function checkJams(self: Bot, now: number)
+	self.world:forEachBuilding(PLOT, function(building)
+		local kind = KINDS[building.typeId]
+		if kind ~= "machine" and kind ~= "generator" then
+			return
+		end
+		local status, _, _, _, item = self.world:view(PLOT, building.id)
+		if status == "IdleNoInput" or item == nil then
+			self.refusing[building.id] = nil
+			return
+		end
+		local since = self.refusing[building.id] or now
+		self.refusing[building.id] = since
+		if now - since >= JAM_SECONDS and not self.jams[building.id] then
+			self.jams[building.id] = true
+			local where = `{building.x}, {building.z} on floor {building.floor}`
+			table.insert(
+				self.report.errors,
+				`{string.format("%.1f", now)} s: {building.typeId} at {where} can't use {item}`
+			)
+		end
+	end)
+end
+
 -- Runs the world for a tick.
 local function step(self: Bot)
 	local world, report = self.world, self.report
@@ -728,10 +765,13 @@ local function step(self: Bot)
 		end
 	end
 
+	if world:tick(PLOT) % 10 == 0 then
+		checkJams(self, now)
+	end
+
 	local layer = layerReport(self)
 	layer.dug += total(stats.produced, true)
 	layer.soldRaw += total(stats.soldCount, true)
-	layer.passed += total(stats.passed, false)
 
 	Wallet.record(self.rate, now, 0, TICK_SECONDS, now < self.boostedUntil)
 	sell(self, stats.soldCount, false)
@@ -1602,6 +1642,7 @@ local function recore(self: Bot)
 	self.world:removePlot(PLOT)
 	self.world:addPlot(PLOT, report.seed)
 	self.since = now
+	self.refusing, self.jams = {}, {}
 	for _, command in Progress.recipeCommands(self.progress) do
 		self.world:apply(PLOT, command)
 	end

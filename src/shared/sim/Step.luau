@@ -226,11 +226,7 @@ local function deliver(
 		return true
 	end
 	if not canUse(station, kind) then
-		-- Refused: for now when it is full of that item, and for good when it has no use for it.
-		local item = kind % VARIANT
-		if not hasUse(station, item) then
-			station.refused = item
-		end
+		-- Refused: for now when it is full of that item, and for good when it has no use for it. See markRefused.
 		return false
 	end
 	if station.contested and shouldYield(target, port, turn) then
@@ -239,6 +235,19 @@ local function deliver(
 	station.last = port
 	Model.addInput(station, kind)
 	return true
+end
+
+-- Marks a machine or generator that has no use for an item that has to wait for it, so that it can say so. Only once
+-- the item has nowhere else to go: a splitter that sends it another way hasn't jammed anything.
+local function markRefused(target: Node, kind: number)
+	local op = target.op
+	if op > SPLITTER and op ~= SELLER then
+		local station: Station = target :: any
+		local item = kind % VARIANT
+		if not hasUse(station, item) then
+			station.refused = item
+		end
+	end
 end
 
 -- Tries to give an item to the first of several exits that will take it, starting after the one used last.
@@ -256,6 +265,12 @@ local function deliverToExit(plot: Plot, node: Node, kind: number, uid: number, 
 				end
 				return true
 			end
+		end
+	end
+	for index = 0, count - 1 do
+		local exit = node.exits[index + 1]
+		if exit and exitAllowed(filter, index, kind) then
+			markRefused(exit.target, kind)
 		end
 	end
 	return false
@@ -298,11 +313,14 @@ local function stepLane(plot: Plot, lane: Lane)
 	local over = lane.pos[1] + lane.speed - length
 	local target = lane.target
 	if over > 0 and target then
-		if deliver(plot, target, lane.port, lane.turn, lane.dat[1] % SIDE, lane.uid[1], over) then
+		local kind = lane.dat[1] % SIDE
+		if deliver(plot, target, lane.port, lane.turn, kind, lane.uid[1], over) then
 			removeLead(lane)
 			if lane.n == 0 then
 				return
 			end
+		else
+			markRefused(target, kind)
 		end
 	end
 	local limit = length
