@@ -50,9 +50,7 @@ local LABEL_GAP = 12
 
 local KEY = "{key}"
 
--- What the ring goes round when the guide points at something inside it: round the Claim button alone it would cross
--- the card's title, which sits right over the button.
-local RING_ROUND: { [string]: string } = { orderClaim = "order" }
+local RING_ROUND = Placed.RING_ROUND
 
 local function Line(compact: boolean): any
 	local look = HudLayout.of(compact).guide
@@ -298,8 +296,8 @@ local function Finger(): any
 			ring.Position = UDim2.fromOffset(middle.X / scale, middle.Y / scale)
 			-- Closer and thinner on a phone, where what is beside the target is close to it.
 			local compact = Vide.untrack(Viewport.compact)
-			-- Round a whole card it keeps to the card's own edge, so that it never crosses the guide's line just under it.
-			local grow = if whole then -6 + 6 * beat elseif compact then 4 + 4 * beat else 10 + 8 * beat
+			-- Round a whole card it stays close, inside the room HudLayout leaves over the guide's line.
+			local grow = if whole then 2 + 4 * beat elseif compact then 4 + 4 * beat else 10 + 8 * beat
 			ring.Size = UDim2.fromOffset(span.X / scale + grow, span.Y / scale + grow)
 			ringStroke.Thickness = if compact then 3 else 5
 			ring.Visible = true

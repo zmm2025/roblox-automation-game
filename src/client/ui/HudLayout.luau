@@ -30,6 +30,8 @@ export type Input = {
 	-- What is showing.
 	order: boolean,
 	guide: boolean,
+	-- The guide has a ring round the whole card: its line then sits clear of the ring instead of tucked under the card.
+	ringed: boolean?,
 	rush: boolean,
 	building: boolean,
 	-- Building by touch has its buttons round the jump button, and no Done on the bar.
@@ -78,7 +80,7 @@ HudLayout.REGULAR = {
 	bag = { width = 214, height = 40, gap = 4, beside = false },
 	rail = { size = 72, gap = 10, columns = 1 },
 	order = { width = 316, height = 132, slim = 50 },
-	guide = { height = 34, widest = 440, tuck = 4 },
+	guide = { height = 34, widest = 440, tuck = 4, clear = 10 },
 	rush = { width = 258, height = 104, building = 0.75 },
 	gauge = { width = 68 },
 	hammer = 88,
@@ -110,7 +112,7 @@ HudLayout.COMPACT = {
 	-- One row, so that the thumbstick has the room under it.
 	rail = { size = 50, gap = 8, columns = 4 },
 	order = { width = 206, height = 74, slim = 34 },
-	guide = { height = 24, widest = 300, tuck = 3 },
+	guide = { height = 24, widest = 300, tuck = 3, clear = 7 },
 	rush = { width = 206, height = 62, building = 0.75 },
 	gauge = { width = 46 },
 	hammer = 62,
@@ -218,7 +220,10 @@ function HudLayout.place(input: Input): Placed
 	end
 	local guide: Rect? = nil
 	if input.guide then
-		local guideTop = if input.order then below - look.guide.tuck else top
+		local guideTop = if not input.order
+			then top
+			elseif input.ringed then below + look.guide.clear
+			else below - look.guide.tuck
 		guide = rect(cardRight - look.guide.widest, guideTop, look.guide.widest, look.guide.height)
 		below = guideTop + look.guide.height
 	end

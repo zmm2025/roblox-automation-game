@@ -281,6 +281,28 @@ describe("the HUD's layout", function()
 		end
 	end)
 
+	it("drops the guide's line clear of the card while the guide rings the card", function()
+		for _, screen in SCREENS do
+			local laid = lay(screen)
+			local placed = HudLayout.place({
+				compact = laid.compact,
+				width = laid.width,
+				height = laid.height,
+				strip = laid.strip,
+				order = true,
+				guide = true,
+				ringed = true,
+				rush = false,
+				building = false,
+				touch = screen.touch,
+				jump = laid.jump,
+			})
+			local order, guide = placed.order :: HudLayout.Rect, placed.guide :: HudLayout.Rect
+			expect(guide.top - order.bottom).toBe(HudLayout.of(laid.compact).guide.clear)
+			expect(guide.bottom <= placed.lane.top).toBe(true)
+		end
+	end)
+
 	it("keeps the Core Quest in sight as one slim line while building", function()
 		for _, screen in SCREENS do
 			local playing = place(screen, { order = true, guide = false, rush = false, building = false })
