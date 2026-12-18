@@ -197,7 +197,7 @@ local function hearThanks(message: any)
 		return
 	end
 	local words = if message.escaped then Strings.events.geodeEscaped else Strings.events.sparkReward
-	Store.toast(Text.fill(words, { count = message.sparks }), "success", "sparkle")
+	Store.toast(Text.fill(words, { count = message.sparks }), "success", "sparks")
 end
 
 local function hearRareFind(message: any)
@@ -214,7 +214,7 @@ local function hearRareFind(message: any)
 	else
 		Store.tick(
 			Text.fill(Strings.social.goldenFindTicker, { player = message.player, item = item }),
-			"sparkle",
+			"star",
 			tuning.tickerSeconds
 		)
 		Cues.play("Ticker")

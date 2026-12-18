@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+		<defs><clipPath id="awning"><path d="M22 46 Q22 34 34 34 H222 Q234 34 234 46 V96 A21.2 17.2 0 0 1 191.6 96 A21.2 17.2 0 0 1 149.2 96 A21.2 17.2 0 0 1 106.8 96 A21.2 17.2 0 0 1 64.4 96 A21.2 17.2 0 0 1 22 96 Z"/></clipPath></defs>
+		<g fill="#150A2B" stroke="#150A2B" stroke-width="22" stroke-linejoin="round" stroke-linecap="round"><rect x="44" y="96" width="168" height="134" rx="12"/><path d="M22 46 Q22 34 34 34 H222 Q234 34 234 46 V96 A21.2 17.2 0 0 1 191.6 96 A21.2 17.2 0 0 1 149.2 96 A21.2 17.2 0 0 1 106.8 96 A21.2 17.2 0 0 1 64.4 96 A21.2 17.2 0 0 1 22 96 Z"/></g>
+		<rect x="44" y="96" width="168" height="134" rx="12" fill="#FFF3D6"/>
+		<rect x="186" y="96" width="26" height="134" rx="12" fill="#F2C98E"/>
+		<rect x="186" y="96" width="14" height="134" fill="#F2C98E"/>
+		<rect x="44" y="96" width="168" height="24" fill="#F2C98E"/>
+		<g clip-path="url(#awning)"><path d="M22 34 H64.4 V96 A21.2 17.2 0 0 1 22 96 Z" fill="#FF4757"/><path d="M64.4 34 H106.8 V96 A21.2 17.2 0 0 1 64.4 96 Z" fill="#FFFFFF"/><path d="M106.8 34 H149.2 V96 A21.2 17.2 0 0 1 106.8 96 Z" fill="#FF4757"/><path d="M149.2 34 H191.6 V96 A21.2 17.2 0 0 1 149.2 96 Z" fill="#FFFFFF"/><path d="M191.6 34 H234 V96 A21.2 17.2 0 0 1 191.6 96 Z" fill="#FF4757"/>
+			<rect x="22" y="34" width="212" height="14" fill="#FFFFFF" opacity="0.45"/>
+			<rect x="22" y="92" width="212" height="30" fill="#000000" opacity="0.12"/>
+		</g>
+		<rect x="62" y="138" width="62" height="52" rx="8" fill="#150A2B"/>
+		<rect x="68" y="144" width="50" height="40" rx="5" fill="#4DE8FF"/>
+		<path d="M74 178 L98 148 H110 L86 178 Z" fill="#FFFFFF" opacity="0.85"/>
+		<rect x="136" y="134" width="58" height="96" rx="9" fill="#150A2B"/>
+		<rect x="142" y="140" width="46" height="90" rx="5" fill="#A45CFF"/>
+		<rect x="168" y="140" width="20" height="90" fill="#7A35D9"/>
+		<circle cx="176" cy="188" r="7" fill="#FFC931" stroke="#150A2B" stroke-width="3"/></svg>

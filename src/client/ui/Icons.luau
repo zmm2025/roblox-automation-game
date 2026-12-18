@@ -440,12 +440,26 @@ add("crown", WHITE, function(main)
 	}
 end)
 
-add("sparkle", CYAN, function(main)
+-- The Sparkling variant: an eight-ray starburst. The art (icon_sparkle) is used wherever it's loaded; this is its
+-- stand-in.
+add("sparkle", hex("8FF3FF"), function(main, _, light)
 	return {
-		box(50, 50, 22, 88, main, 0, 0.5),
-		box(50, 50, 88, 22, main, 0, 0.5),
-		box(50, 50, 40, 40, main, 45, 0.1),
-		disc(50, 50, 20, WHITE),
+		box(50, 50, 16, 92, main, 0, 0.5),
+		box(50, 50, 92, 16, main, 0, 0.5),
+		box(50, 50, 14, 64, main, 45, 0.5),
+		box(50, 50, 14, 64, main, -45, 0.5),
+		disc(50, 50, 30, light),
+	}
+end)
+
+-- Sparks, the currency: a four-point star shard. The art (icon_sparks) is used wherever it's loaded; this is its
+-- stand-in.
+add("sparks", BLUE, function(main, dark, light)
+	return {
+		box(50, 50, 46, 46, dark, 45, 0.1),
+		box(50, 50, 22, 92, main, 0, 0.5),
+		box(50, 50, 92, 22, main, 0, 0.5),
+		box(44, 44, 14, 14, light, 45, 0.2),
 	}
 end)
 
@@ -661,6 +675,11 @@ function Icons.get(name: string, color: Color3?): { Shape }
 	local icon = icons[name] or icons[FALLBACK]
 	local main = color or icon.color
 	return icon.draw(main, main:Lerp(INK, 0.38), main:Lerp(WHITE, 0.5))
+end
+
+-- The main colour an icon is drawn in, unless it's given another.
+function Icons.colorOf(name: string): Color3
+	return (icons[name] or icons[FALLBACK]).color
 end
 
 function Icons.exists(name: string): boolean

@@ -303,7 +303,7 @@ local function Row(id: string, order: number, layout: typeof(REGULAR)): any
 					if maxed() then
 						return "check"
 					end
-					return if cost and cost.currency == "sparks" then "sparkle" else "coin"
+					return if cost and cost.currency == "sparks" then "sparks" else "coin"
 				end,
 				size = layout.price * 1.25,
 				LayoutOrder = 1,
@@ -457,7 +457,7 @@ return function(): any
 			end, "coin", 1),
 			funds(function()
 				return NumberFormat.commas(Store.sparks())
-			end, "sparkle", 2),
+			end, "sparks", 2),
 		}),
 		New("ScrollingFrame")({
 			Name = "Upgrades",
