@@ -1,49 +1,149 @@
 --!strict
--- Why a drill or machine has stopped, in a word the player can act on. Pure, so the tests run it under Lune.
---   Stall.reason({ kind = "drill", status = "BlockedOutput", taken = false, sinceCraft = 0, sincePass = 999 })
---     --> "notConnected"
+-- Why a drill or machine has stopped, in a word the player can act on, and the item it is about. Pure, so the tests
+-- run it under Lune. Each machine keeps a Watch, stepped once a tick, so that what it says doesn't flicker:
+--   local watch = Stall.watch()
+--   Stall.step(watch, { kind = "machine", status = "IdleNoInput", working = false, needs = "sunstone_bar" })
+--   -- after Stall.IDLE_TICKS of that: watch.reason == "needsItem", watch.item == "sunstone_bar"
 
 export type Reason = "notConnected" | "outputBlocked" | "noInput" | "needsItem" | "wrongItem"
 
 export type Facts = {
-	-- "drill", "machine" or anything else.
+	-- "drill", "machine", "generator" or anything else.
 	kind: string,
-	-- What the simulation says it is doing.
+	-- What the simulation says it is doing, once that has lasted a moment.
 	status: string,
+	-- Whether it is working this tick.
+	working: boolean,
 	-- Whether anything takes what comes out of it. Nil when it isn't known.
 	taken: boolean?,
-	-- Ticks since it last made something, and since it last passed on something it can't use.
-	sinceCraft: number,
-	sincePass: number,
+	-- An item it has no use for that is waiting at its input this tick.
+	refused: string?,
+	-- The item it is short of, when it is idle and that is known.
+	needs: string?,
+}
+
+export type Watch = {
+	-- Ticks since it last worked.
+	sinceWork: number,
+	-- How much of the time it has been working lately, from 0 to 1.
+	busy: number,
+	-- The item it has been refusing, for how long, and how long since it last did.
+	refused: string?,
+	refusedFor: number,
+	refusedGone: number,
+	-- A different item it is now short of, and for how long.
+	nextNeeds: string?,
+	nextFor: number,
+	-- What it says: why it has stopped, if it has, and the item that is about.
+	reason: Reason?,
+	item: string?,
 }
 
 local Stall = {}
 
--- How long a machine has to go without making anything before it says it needs something, in ticks: 10 a second.
+-- How long a machine goes without working before it says it needs something, in ticks: 10 a second.
 Stall.IDLE_TICKS = 50
--- How long a machine has to go only passing other things through before it says what it needs.
-Stall.PASSING_TICKS = 100
+-- How long it refuses the same item before it says it can't use it. Long enough for a belt to bring the next one.
+Stall.REFUSED_TICKS = 20
+-- How long it goes without refusing before that is forgotten. Belts that share a machine take turns at it.
+Stall.REFUSED_GONE_TICKS = 10
+-- How long it is short of a different item before it says so.
+Stall.ITEM_TICKS = 20
+-- Once it says it needs something, it keeps saying so until it is working this much of the time. Items trickling in
+-- keep it working now and then, and the badge shouldn't blink each time.
+Stall.BUSY = 0.5
+-- How quickly `busy` follows what it is doing: about the last 60 ticks count.
+local BUSY_RATE = 1 / 60
 
-function Stall.reason(facts: Facts): Reason?
-	if facts.kind ~= "drill" and facts.kind ~= "machine" then
-		return nil
+function Stall.watch(): Watch
+	return {
+		sinceWork = 0,
+		busy = 0,
+		refused = nil,
+		refusedFor = 0,
+		refusedGone = 0,
+		nextNeeds = nil,
+		nextFor = 0,
+		reason = nil,
+		item = nil,
+	}
+end
+
+local function hungry(reason: Reason?): boolean
+	return reason == "needsItem" or reason == "noInput"
+end
+
+function Stall.step(watch: Watch, facts: Facts)
+	watch.sinceWork = if facts.working then 0 else watch.sinceWork + 1
+	watch.busy += ((if facts.working then 1 else 0) - watch.busy) * BUSY_RATE
+	if facts.refused then
+		if facts.refused == watch.refused then
+			watch.refusedFor += 1
+		else
+			watch.refused = facts.refused
+			watch.refusedFor = 1
+		end
+		watch.refusedGone = 0
+	elseif watch.refused then
+		watch.refusedGone += 1
+		if watch.refusedGone >= Stall.REFUSED_GONE_TICKS then
+			watch.refused = nil
+			watch.refusedFor = 0
+		end
 	end
-	if facts.status == "BlockedOutput" then
-		return if facts.taken == false then "notConnected" else "outputBlocked"
+
+	local kind = facts.kind
+	if kind ~= "drill" and kind ~= "machine" and kind ~= "generator" then
+		watch.reason, watch.item = nil, nil
+		return
 	end
-	if facts.kind == "drill" or facts.status == "Working" then
-		return nil
+	if facts.status == "BlockedOutput" and kind ~= "generator" then
+		watch.reason = if facts.taken == false then "notConnected" else "outputBlocked"
+		watch.item = nil
+		return
 	end
-	if facts.sinceCraft < Stall.IDLE_TICKS then
-		return nil
+	if kind == "drill" then
+		watch.reason, watch.item = nil, nil
+		return
 	end
-	if facts.sincePass < Stall.PASSING_TICKS and facts.sinceCraft >= Stall.PASSING_TICKS then
-		return "needsItem"
+	if watch.refused then
+		if watch.refusedFor >= Stall.REFUSED_TICKS then
+			watch.reason, watch.item = "wrongItem", watch.refused
+		end
+		-- Until then it says what it said before.
+		return
 	end
-	if facts.status == "WrongItem" then
-		return "wrongItem"
+	if kind == "generator" then
+		-- Running out of fuel has its own icon.
+		watch.reason, watch.item = nil, nil
+		return
 	end
-	return "noInput"
+
+	local starved = watch.sinceWork >= Stall.IDLE_TICKS or (hungry(watch.reason) and watch.busy < Stall.BUSY)
+	if not starved then
+		watch.reason, watch.item = nil, nil
+		watch.nextNeeds, watch.nextFor = nil, 0
+		return
+	end
+	local needs = facts.needs
+	if needs == nil or needs == watch.item then
+		-- Nothing new: a working machine isn't told what it is short of.
+		watch.nextNeeds, watch.nextFor = nil, 0
+	elseif watch.item == nil or not hungry(watch.reason) then
+		watch.item = needs
+	elseif needs == watch.nextNeeds then
+		watch.nextFor += 1
+		if watch.nextFor >= Stall.ITEM_TICKS then
+			watch.item = needs
+			watch.nextNeeds, watch.nextFor = nil, 0
+		end
+	else
+		watch.nextNeeds, watch.nextFor = needs, 1
+	end
+	if watch.reason == "wrongItem" and needs == nil then
+		watch.item = nil
+	end
+	watch.reason = if watch.item then "needsItem" else "noInput"
 end
 
 return Stall

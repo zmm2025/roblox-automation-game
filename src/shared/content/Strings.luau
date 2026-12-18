@@ -630,14 +630,25 @@ return {
 	status = {
 		noInput = "Needs input",
 		outputBlocked = "Output jammed",
-		wrongItem = "Wrong item",
+		-- Over a machine refusing what is at the front of its belt.
+		wrongItem = "Can't use {item}",
 		working = "Running",
 		boosted = "Overcharged!",
 		notConnected = "Not connected",
 		needsItem = "Needs {item}",
-		-- What a machine that only passes other things through needs, where the plain one reads badly.
-		needs = {
-			geode = "Needs Geodes",
+		-- The {item} in the two above, where it isn't the item's name.
+		many = {
+			sunstone_bar = "Sun Bars",
+			geode = "Geodes",
+			prism_lens = "Prism Crystals",
+			sun_prism = "Solar Crowns",
+			glow_lantern = "Prism Lanterns",
+			ember_ingot = "Ember Ingots",
+			magma_cell = "Magma Cells",
+			heat_engine = "Blaze Engines",
+			bolt_crystal = "Bolt Crystals",
+			volt_coil = "Volt Coils",
+			storm_battery = "Storm Batteries",
 		},
 		-- On the first cell where a line stops.
 		breaks = {

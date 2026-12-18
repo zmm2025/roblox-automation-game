@@ -55,13 +55,10 @@ type Machine = {
 	tierTag: BillboardGui?,
 	-- How many ticks it has been looked at, so that nothing is shown before its status is known.
 	ticked: number,
-	-- The ticks it last made something and last passed on something it can't use, and how many it has passed on.
-	craftTick: number,
-	passTick: number,
-	passed: number,
-	-- Why it has stopped, if it has, and what it needs, if that's known.
+	-- What it has been doing lately, which says why it has stopped, if it has, and the item that is about.
+	watch: Stall.Watch,
 	reason: Stall.Reason?,
-	needs: string?,
+	item: string?,
 	-- On the player's own plot: whether anything takes what it puts out, and where its line stops, as of `tracedTick`.
 	taken: boolean?,
 	broken: Trace.Break?,
@@ -206,9 +203,9 @@ local function newBadge(): BillboardGui
 		bar.BackgroundColor3 = Color3.fromHex("#2a1440")
 		bar.Parent = spot
 	end
+	-- White with a dark edge, so it reads on the spot's colour.
 	local mark = label("Mark", spot)
 	mark.Size = UDim2.fromScale(1, 1)
-	mark.TextColor3 = Color3.fromHex("#2a1440")
 	local words = label("Words", pill)
 	words.Position = UDim2.fromScale(0.25, 0.12)
 	words.Size = UDim2.fromScale(0.72, 0.76)
@@ -446,11 +443,9 @@ local function machineOf(building: Building, plotIndex: number): Machine
 			fuel = nil,
 			tierTag = nil,
 			ticked = 0,
-			craftTick = 0,
-			passTick = -Stall.PASSING_TICKS,
-			passed = 0,
+			watch = Stall.watch(),
 			reason = nil,
-			needs = nil,
+			item = nil,
 			taken = nil,
 			broken = nil,
 			tracedTick = -TRACE_TICKS,
@@ -506,31 +501,6 @@ function Machines.near(): { Building }
 	return near
 end
 
--- The one item a machine takes, when every recipe it has takes the same one. A Geode Cracker takes Geodes.
-local onlyInput: { [string]: string } = {}
-local checked: { [string]: boolean } = {}
-local function needsOf(typeId: string): string?
-	if not checked[typeId] then
-		checked[typeId] = true
-		local found: string? = nil
-		local mixed = false
-		for _, recipe in Content.recipes do
-			if recipe.machine == typeId then
-				local item = if #recipe.inputs == 1 then recipe.inputs[1].item else nil
-				if item == nil or (found ~= nil and found ~= item) then
-					mixed = true
-					break
-				end
-				found = item
-			end
-		end
-		if found and not mixed then
-			onlyInput[typeId] = found
-		end
-	end
-	return onlyInput[typeId]
-end
-
 local function isOwnPlot(plotIndex: number): boolean
 	local player = Players.LocalPlayer
 	return player ~= nil and player:GetAttribute("PlotIndex") == plotIndex
@@ -542,7 +512,7 @@ function Machines.tick(world: Sim.World, plotIndex: number)
 	for _, building in near do
 		local machine: Machine = building.machine
 		if machine.plotIndex == plotIndex and building.kind ~= "seller" then
-			local status: string, progress = world:view(plotIndex, building.id)
+			local status: string, progress, _, _, item: string? = world:view(plotIndex, building.id)
 			machine.ticked += 1
 			machine.progressBefore = machine.progress
 			machine.progress = progress
@@ -557,14 +527,6 @@ function Machines.tick(world: Sim.World, plotIndex: number)
 			else
 				machine.nextStatus = status
 				machine.nextTicks = 1
-			end
-			if status == "Working" then
-				machine.craftTick = machine.ticked
-			end
-			local passed = world:passedCount(plotIndex, building.id)
-			if passed ~= machine.passed then
-				machine.passed = passed
-				machine.passTick = machine.ticked
 			end
 
 			-- Only the player's own lines are followed: that's where they can fix them.
@@ -583,19 +545,19 @@ function Machines.tick(world: Sim.World, plotIndex: number)
 				machine.broken = nil
 				machine.tracedTick = -TRACE_TICKS
 			end
-			machine.reason = if machine.ticked > STATUS_TICKS
-				then Stall.reason({
-					kind = building.kind,
-					status = machine.status,
-					taken = machine.taken,
-					sinceCraft = machine.ticked - machine.craftTick,
-					sincePass = machine.ticked - machine.passTick,
-				})
-				else nil
-			machine.needs = if machine.reason == "needsItem" then needsOf(building.typeId) else nil
-			if machine.reason == "needsItem" and machine.needs == nil then
-				machine.reason = "noInput"
-			end
+			-- The simulation names an item it can't use whatever it is doing, and one it is short of only when idle.
+			local idle = status == "IdleNoInput"
+			Stall.step(machine.watch, {
+				kind = building.kind,
+				status = machine.status,
+				working = status == "Working",
+				taken = machine.taken,
+				refused = if idle then nil else item,
+				needs = if idle then item else nil,
+			})
+			local shown = machine.ticked > STATUS_TICKS
+			machine.reason = if shown then machine.watch.reason else nil
+			machine.item = if shown then machine.watch.item else nil
 		end
 	end
 end
@@ -672,10 +634,10 @@ end
 
 local function wordsFor(machine: Machine): string
 	local reason: string = machine.reason or ""
-	if reason == "needsItem" then
-		local item = machine.needs :: string
-		local own = (Strings.status.needs :: any)[item]
-		return own or Text.fill(Strings.status.needsItem, { item = (Strings.items :: any)[item].name })
+	local item = machine.item
+	if item and (reason == "needsItem" or reason == "wrongItem") then
+		local name = (Strings.status.many :: any)[item] or (Strings.items :: any)[item].name
+		return Text.fill((Strings.status :: any)[reason], { item = name })
 	end
 	return (Strings.status :: any)[reason]
 end
@@ -691,10 +653,11 @@ local function showBadge(building: Building, machine: Machine, now: number, comp
 	local pill = gui:FindFirstChild("Pill") :: Frame
 	local spot = pill:FindFirstChild("Spot") :: Frame
 	local reason: string = machine.reason or ""
-	local color = if reason == "needsItem"
-		then Colors.of(Visuals.items[machine.needs :: string].color)
+	local item = if reason == "needsItem" or reason == "wrongItem" then machine.item else nil
+	local color = if reason == "needsItem" and item
+		then Colors.of(Visuals.items[item].color)
 		else Colors.of((Visuals.stalls :: any)[reason])
-	local key = `{reason}{machine.needs or ""}{compact}`
+	local key = `{reason}{item or ""}{compact}`
 	if gui:GetAttribute("Reason") ~= key then
 		gui:SetAttribute("Reason", key)
 		local words = pill:FindFirstChild("Words") :: TextLabel
@@ -707,7 +670,7 @@ local function showBadge(building: Building, machine: Machine, now: number, comp
 			WorldLabels.resize(gui, BADGE_STUDS.X, BADGE_STUDS.Y, WorldLabels.BADGE)
 		end
 		local art = spot:FindFirstChild("Art") :: ImageLabel
-		local picture = if reason == "notConnected" then "belt" elseif reason == "needsItem" then machine.needs else nil
+		local picture = if reason == "notConnected" then "belt" else item
 		art.Visible = picture ~= nil
 		if picture then
 			local icon = Icons.get(picture)
@@ -719,7 +682,7 @@ local function showBadge(building: Building, machine: Machine, now: number, comp
 		(spot:FindFirstChild("Bar1") :: Frame).Visible = jammed;
 		(spot:FindFirstChild("Bar2") :: Frame).Visible = jammed
 		local mark = spot:FindFirstChild("Mark") :: TextLabel
-		mark.Text = if reason == "noInput" then "?" elseif reason == "wrongItem" then "!" else ""
+		mark.Text = if picture == nil and reason == "noInput" then "?" else ""
 		spot.BackgroundColor3 = if picture then Color3.fromHex("#fff6e0") else color;
 		(pill:FindFirstChild("Ring") :: UIStroke).Color = color
 		words.Text = wordsFor(machine)
@@ -894,7 +857,10 @@ function Machines.frame(now: number, dt: number, alphaOf: (plotIndex: number) ->
 			else
 				hideTag(machine)
 			end
-			local empty = building.kind == "generator" and EMPTY[machine.status] and machine.ticked > STATUS_TICKS
+			local empty = building.kind == "generator"
+				and EMPTY[machine.status]
+				and machine.ticked > STATUS_TICKS
+				and machine.reason == nil
 			if empty and building.floor == Eye.floor then
 				showFuel(building, machine, now)
 			else

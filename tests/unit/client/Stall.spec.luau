@@ -6,43 +6,105 @@ local harness = require("../../harness")
 local describe, it, expect = harness.describe, harness.it, harness.expect
 
 local function facts(changes: { [string]: any }): Stall.Facts
-	local made: any = { kind = "machine", status = "IdleNoInput", taken = true, sinceCraft = 0, sincePass = 999 }
+	local made: any = { kind = "machine", status = "IdleNoInput", working = false, taken = true }
 	for key, value in changes do
 		made[key] = value
 	end
 	return made
 end
 
-describe("Stall.reason", function()
+-- Steps a watch `ticks` times with the same facts.
+local function run(watch: Stall.Watch, ticks: number, changes: { [string]: any }): Stall.Watch
+	local made = facts(changes)
+	for _ = 1, ticks do
+		Stall.step(watch, made)
+	end
+	return watch
+end
+
+describe("Stall", function()
 	it("tells a drill with nothing after it from one whose line is full", function()
-		expect(Stall.reason(facts({ kind = "drill", status = "BlockedOutput", taken = false }))).toBe("notConnected")
-		expect(Stall.reason(facts({ kind = "drill", status = "BlockedOutput", taken = true }))).toBe("outputBlocked")
-		expect(Stall.reason(facts({ kind = "drill", status = "BlockedOutput", taken = nil }))).toBe("outputBlocked")
+		local drill = { kind = "drill", status = "BlockedOutput" }
+		expect(run(Stall.watch(), 1, { kind = "drill", status = "BlockedOutput", taken = false }).reason).toBe(
+			"notConnected"
+		)
+		expect(run(Stall.watch(), 1, drill).reason).toBe("outputBlocked")
+		expect(run(Stall.watch(), 1, { kind = "drill", status = "BlockedOutput", taken = nil }).reason).toBe(
+			"outputBlocked"
+		)
 	end)
 
 	it("says nothing about a drill or machine that is working", function()
-		expect(Stall.reason(facts({ kind = "drill", status = "Working" }))).toBe(nil)
-		expect(Stall.reason(facts({ status = "Working", sinceCraft = 500 }))).toBe(nil)
+		expect(run(Stall.watch(), 200, { kind = "drill", status = "Working", working = true }).reason).toBe(nil)
+		expect(run(Stall.watch(), 200, { status = "Working", working = true }).reason).toBe(nil)
 	end)
 
 	it("gives a machine a moment between crafts", function()
-		expect(Stall.reason(facts({ sinceCraft = Stall.IDLE_TICKS - 1 }))).toBe(nil)
-		expect(Stall.reason(facts({ sinceCraft = Stall.IDLE_TICKS }))).toBe("noInput")
+		local watch = run(Stall.watch(), Stall.IDLE_TICKS - 1, {})
+		expect(watch.reason).toBe(nil)
+		expect(run(watch, 1, {}).reason).toBe("noInput")
 	end)
 
-	it("says what a machine needs when it only passes other things through", function()
-		local passing = facts({ sinceCraft = Stall.PASSING_TICKS, sincePass = 3 })
-		expect(Stall.reason(passing)).toBe("needsItem")
-		expect(Stall.reason(facts({ sinceCraft = Stall.PASSING_TICKS - 1, sincePass = 3 }))).toBe("noInput")
-		expect(Stall.reason(facts({ sinceCraft = 500, sincePass = Stall.PASSING_TICKS }))).toBe("noInput")
+	it("says what a machine is short of", function()
+		local watch = run(Stall.watch(), Stall.IDLE_TICKS, { needs = "sunstone_bar" })
+		expect(watch.reason).toBe("needsItem")
+		expect(watch.item).toBe("sunstone_bar")
 	end)
 
-	it("says when a machine holds the wrong item", function()
-		expect(Stall.reason(facts({ status = "WrongItem", sinceCraft = 500 }))).toBe("wrongItem")
+	it("keeps saying so while items only trickle in", function()
+		local watch = run(Stall.watch(), Stall.IDLE_TICKS, { needs = "sunstone_bar" })
+		-- One craft of 20 ticks every 60.
+		for _ = 1, 5 do
+			run(watch, 20, { status = "Working", working = true })
+			expect(watch.reason).toBe("needsItem")
+			expect(watch.item).toBe("sunstone_bar")
+			run(watch, 40, { needs = "sunstone_bar" })
+			expect(watch.reason).toBe("needsItem")
+		end
+		-- Then it gets all it wants.
+		run(watch, 60, { status = "Working", working = true })
+		expect(watch.reason).toBe(nil)
 	end)
 
-	it("leaves out everything but drills and machines", function()
-		expect(Stall.reason(facts({ kind = "generator", status = "BlockedOutput" }))).toBe(nil)
-		expect(Stall.reason(facts({ kind = "seller", sinceCraft = 500 }))).toBe(nil)
+	it("waits before it names a different item", function()
+		local watch = run(Stall.watch(), Stall.IDLE_TICKS, { needs = "sunstone_bar" })
+		run(watch, Stall.ITEM_TICKS - 1, { needs = "prism_lens" })
+		expect(watch.item).toBe("sunstone_bar")
+		run(watch, 1, { needs = "prism_lens" })
+		expect(watch.item).toBe("prism_lens")
+	end)
+
+	it("says what it can't use once that has waited a moment, even while it works", function()
+		local watch =
+			run(Stall.watch(), Stall.REFUSED_TICKS - 1, { status = "Working", working = true, refused = "geode" })
+		expect(watch.reason).toBe(nil)
+		run(watch, 1, { status = "Working", working = true, refused = "geode" })
+		expect(watch.reason).toBe("wrongItem")
+		expect(watch.item).toBe("geode")
+		run(watch, 100, { status = "WrongItem", refused = "geode" })
+		expect(watch.reason).toBe("wrongItem")
+	end)
+
+	it("doesn't blink when belts take turns at a machine that refuses one of them", function()
+		local watch = run(Stall.watch(), Stall.REFUSED_TICKS, { status = "WrongItem", refused = "geode" })
+		for _ = 1, 50 do
+			run(watch, 1, { status = "WrongItem" })
+			run(watch, 1, { status = "WrongItem", refused = "geode" })
+			expect(watch.reason).toBe("wrongItem")
+		end
+		run(watch, Stall.REFUSED_GONE_TICKS, { status = "Working", working = true })
+		expect(watch.reason).toBe(nil)
+	end)
+
+	it("tells a Generator fed something it can't burn, and leaves an empty one to its own icon", function()
+		local watch = run(Stall.watch(), Stall.REFUSED_TICKS, { kind = "generator", refused = "sunstone_ore" })
+		expect(watch.reason).toBe("wrongItem")
+		expect(watch.item).toBe("sunstone_ore")
+		expect(run(Stall.watch(), 200, { kind = "generator" }).reason).toBe(nil)
+	end)
+
+	it("leaves out everything else", function()
+		expect(run(Stall.watch(), 200, { kind = "seller", status = "BlockedOutput" }).reason).toBe(nil)
+		expect(run(Stall.watch(), 200, { kind = "splitter", refused = "geode" }).reason).toBe(nil)
 	end)
 end)
