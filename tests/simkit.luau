@@ -211,10 +211,7 @@ function simkit.refusing(world: Sim.World, plotId: any?): { string }
 		local status, _, _, _, item = world:view(plot, building.id)
 		local station = (world.plots[plot].byId[building.id] :: any).station
 		if status == "WrongItem" or (station and station.refused ~= 0) then
-			table.insert(
-				found,
-				`{building.typeId} on {building.floor} at {building.x}, {building.z} can't use {item}`
-			)
+			table.insert(found, `{building.typeId} on {building.floor} at {building.x}, {building.z} can't use {item}`)
 		end
 	end)
 	table.sort(found)

@@ -60,7 +60,12 @@ local Quests: { { Quest } } = {
 		sell("sunstone_ore", 5, { kind = "building", id = "drill" }, { kind = "building", id = "belt" }),
 		sell("sunstone_ore", 7, { kind = "building", id = "forge" }),
 		sell("sunstone_bar", 8, { kind = "track", id = "pickaxe_power", level = 5 }),
-		sell("sunstone_bar", 40, { kind = "track", id = "core_boost", level = 21 }),
+		sell(
+			"sunstone_bar",
+			40,
+			{ kind = "track", id = "core_boost", level = 21 },
+			{ kind = "building", id = "splitter" }
+		),
 		sell(
 			"sunstone_bar",
 			80,
@@ -71,7 +76,7 @@ local Quests: { { Quest } } = {
 		sell("sunstone_bar", 200, { kind = "breakthrough", layer = 2 }),
 	},
 	{
-		sell("sporeglass_ore", 40, { kind = "building", id = "splitter" }),
+		sell("sporeglass_ore", 40, { kind = "building", id = "sorter" }),
 		sell("glowglass", 80, { kind = "building", id = "cracker" }),
 		sellTag("gem", 8, { kind = "tier", id = "drill", tier = 2 }),
 		sell("glowglass", 260, { kind = "building", id = "cash_portal" }),
@@ -110,7 +115,7 @@ local Quests: { { Quest } } = {
 		),
 	},
 	{
-		chain({ { "voltite_ore", 140 }, { "bolt_crystal", 170 } }, { kind = "building", id = "sorter" }),
+		chain({ { "voltite_ore", 140 }, { "bolt_crystal", 170 } }, { kind = "track", id = "core_boost", level = 51 }),
 		chain({ { "volt_coil", 460 }, { "bolt_crystal", 340 } }, { kind = "recipe", id = "boost_volt_coil" }),
 		chain(
 			{ { "volt_coil", 750 }, { "volt_coil", 1_100 }, { "bolt_crystal", 430 } },
