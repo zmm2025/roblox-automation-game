@@ -88,52 +88,86 @@ local function shade(atTop: boolean): any
 	})
 end
 
--- The name, built from text: gold, chunky, with a deep shadow and a slight tilt.
+-- The name, built from text: gold, chunky letters with a deep shadow, each a little tilted, bobbing in a slow wave.
+-- One label a letter, as one label this big spaces its letters unevenly.
 local function Logo(sizes: Sizes): any
 	local text = string.upper(Strings.game.title)
+	local textSize = math.floor(sizes.logo.Y * 0.78)
 	local scale: UIScale = New("UIScale")({ Scale = if Comfort.still() then 1 else 0.6 })
 	Motion.tween(scale, ARRIVE, { Scale = 1 })
+	local letters: { Frame } = {}
+	local row: Frame = New("Frame")({
+		Name = "Letters",
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(1, 1),
+		New("UIListLayout")({
+			FillDirection = Enum.FillDirection.Horizontal,
+			HorizontalAlignment = Enum.HorizontalAlignment.Center,
+			VerticalAlignment = Enum.VerticalAlignment.Center,
+			SortOrder = Enum.SortOrder.LayoutOrder,
+			Padding = UDim.new(0, -math.floor(textSize * 0.02)),
+		}),
+	})
+	for index = 1, utf8.len(text) or #text do
+		local character = string.sub(text, utf8.offset(text, index) or index, (utf8.offset(text, index + 1) or 0) - 1)
+		local letter: Frame = New("Frame")({
+			Name = `Letter{index}`,
+			LayoutOrder = index,
+			BackgroundTransparency = 1,
+			AutomaticSize = Enum.AutomaticSize.X,
+			Size = UDim2.fromScale(0, 1),
+			Rotation = if index % 2 == 0 then 3 else -3,
+			Label({
+				Name = "Shadow",
+				Text = character,
+				size = textSize,
+				stroke = 0,
+				color = Theme.colors.ink,
+				TextTransparency = 0.15,
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.new(0.5, 0, 0.5, math.floor(textSize * 0.08)),
+				Size = UDim2.fromScale(1, 1),
+			}),
+			Label({
+				Name = "Face",
+				Text = character,
+				size = textSize,
+				stroke = 7,
+				gradient = { top = Theme.fills.gold.top, bottom = Theme.fills.orange.bottom },
+				AutomaticSize = Enum.AutomaticSize.X,
+				Size = UDim2.fromScale(0, 1),
+			}),
+		})
+		letter.Parent = row
+		table.insert(letters, letter)
+	end
+
+	-- The wave: each letter rises and falls a little after the one before.
+	local function place(clock: number)
+		for index, letter in letters do
+			local lift = math.sin(clock * 2.4 - index * 0.55) * textSize * 0.035
+			for _, child in letter:GetChildren() do
+				if child:IsA("GuiObject") then
+					local base = if child.Name == "Shadow" then math.floor(textSize * 0.08) else 0
+					child.Position = UDim2.new(child.Position.X.Scale, 0, child.Position.Y.Scale, base - lift)
+				end
+			end
+		end
+	end
+	if not Comfort.still() then
+		Vide.cleanup(RunService.PreRender:Connect(function()
+			place(os.clock())
+		end))
+	end
+
 	return New("Frame")({
 		Name = "Logo",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.3),
 		Size = UDim2.fromOffset(sizes.logo.X, sizes.logo.Y),
-		Rotation = -3,
 		BackgroundTransparency = 1,
 		scale,
-		New("Frame")({
-			Name = "Breathe",
-			BackgroundTransparency = 1,
-			Size = UDim2.fromScale(1, 1),
-			New("UIScale")({
-				Motion.breathe(function()
-					return true
-				end, 1.025),
-			}),
-			Label({
-				Name = "Shadow",
-				Text = text,
-				-- A set size: scaled text this big comes out unevenly spaced.
-				size = math.floor(sizes.logo.Y * 0.78),
-				stroke = 0,
-				color = Theme.colors.ink,
-				TextTransparency = 0.15,
-				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = UDim2.new(0.5, 0, 0.5, 12),
-				Size = UDim2.fromScale(1, 1),
-			}),
-			Label({
-				Name = "Name",
-				Text = text,
-				-- A set size: scaled text this big comes out unevenly spaced.
-				size = math.floor(sizes.logo.Y * 0.78),
-				stroke = 7,
-				gradient = { top = Theme.fills.gold.top, bottom = Theme.fills.orange.bottom },
-				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = UDim2.fromScale(0.5, 0.5),
-				Size = UDim2.fromScale(1, 1),
-			}),
-		}),
+		row,
 	})
 end
 
