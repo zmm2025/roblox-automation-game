@@ -202,6 +202,25 @@ function simkit.world(content: Types.Content, layout: { Types.LayoutBuilding }, 
 	return world
 end
 
+-- Every machine or generator on a plot that is refusing something it has no use for: a factory that can never work as
+-- built. Each as "typeId on floor at x, z can't use item".
+function simkit.refusing(world: Sim.World, plotId: any?): { string }
+	local found = {}
+	local plot = plotId or 1
+	world:forEachBuilding(plot, function(building)
+		local status, _, _, _, item = world:view(plot, building.id)
+		local station = (world.plots[plot].byId[building.id] :: any).station
+		if status == "WrongItem" or (station and station.refused ~= 0) then
+			table.insert(
+				found,
+				`{building.typeId} on {building.floor} at {building.x}, {building.z} can't use {item}`
+			)
+		end
+	end)
+	table.sort(found)
+	return found
+end
+
 -- The id of the building on a cell.
 function simkit.id(world: Sim.World, x: number, z: number, floor: number?): number
 	local building = world:buildingAt(1, floor or 1, x, z)
