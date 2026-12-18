@@ -144,7 +144,8 @@ local function Logo(sizes: Sizes): any
 			string.sub(text, (utf8.offset(text, index + 1) or #text + 1), (utf8.offset(text, index + 2) or 0) - 1)
 		local kern = KERNING[character .. after]
 		if kern then
-			New("UIPadding")({ PaddingRight = UDim.new(0, math.floor(kern * textSize)), Parent = letter })
+			local pad = New("UIPadding")({ PaddingRight = UDim.new(0, math.floor(kern * textSize)) })
+			pad.Parent = letter
 		end
 		letter.Parent = row
 		table.insert(letters, letter)
