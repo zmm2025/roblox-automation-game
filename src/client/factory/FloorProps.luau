@@ -3,12 +3,14 @@
 -- Core itself is part of the world, see src/server/world/FloorBuilder. A Geode being cracked by hand shows its cracks:
 -- one more glowing crack runs across the rock with each hit, laid on its surface, the same shape for everyone.
 
+local CollectionService = game:GetService("CollectionService")
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Colors = require(script.Parent.Colors)
 local Content = require(ReplicatedStorage.Shared.content.Content)
+local Kit = require(ReplicatedStorage.Shared.Kit)
 local CrackPaths = require(ReplicatedStorage.Shared.CrackPaths)
 local Pieces = require(script.Parent.Pieces)
 local Visuals = require(ReplicatedStorage.Shared.content.Visuals)
@@ -135,14 +137,16 @@ local function addTreasure(model: Model, at: CFrame, parts: { BasePart }): Treas
 	return { glints = glints, light = light, sparkles = sparkles }
 end
 
--- Adds a model and returns its glowing parts, and all of them.
-local function place(parent: Instance, name: string, at: CFrame): ({ Glow }, { BasePart })
+-- Adds a model, `scale` times its size, and returns its glowing parts, and all of them.
+local function place(parent: Instance, name: string, at: CFrame, scale: number?): ({ Glow }, { BasePart })
 	local glows: { Glow } = {}
 	local parts: { BasePart } = {}
+	local grow = scale or 1
 	for _, piece in Pieces.of(name) do
 		local part = piece.part:Clone()
 		part.Name = name
-		part.CFrame = at * piece.offset
+		part.Size = piece.size * grow
+		part.CFrame = at * (piece.offset - piece.offset.Position + piece.offset.Position * grow)
 		part.Parent = parent
 		table.insert(parts, part)
 		if piece.role == "Glow" then
@@ -158,6 +162,34 @@ function FloorProps.new(plotIndex: number, floor: number, parent: Instance): Flo
 	local function middle(x: number, z: number, width: number, depth: number): CFrame
 		return WorldConfig.cellToWorld(plotIndex, floor, x + (width - 1) / 2, z + (depth - 1) / 2)
 	end
+	local dress = Visuals.nodeDress[floor]
+	local tint = Kit.rock(floor, 0.5)
+	-- What the layer adds round a node, on the player's own plot.
+	local function dressNode(at: CFrame, glows: { Glow }, random: Random)
+		if dress == nil then
+			return
+		end
+		local start = random:NextNumber(0, 2 * math.pi)
+		for i = 1, dress.count do
+			local angle = start + (i - 1) * 2 * math.pi / dress.count + random:NextNumber(-0.3, 0.3)
+			local spot = at
+				* CFrame.new(math.cos(angle) * dress.out, dress.up, math.sin(angle) * dress.out)
+				* CFrame.Angles(0, random:NextNumber(0, 2 * math.pi), 0)
+			local grow = dress.scale * random:NextNumber(0.85, 1.15)
+			local parts = Kit.place(model, dress.model, spot, { scale = Vector3.one * grow, tint = tint })
+			if parts.Bob then
+				CollectionService:AddTag(parts.Bob, "WorldBob")
+			end
+		end
+		if dress.vent and glows[1] then
+			local pool = Pieces.block(Vector3.new(0.1, 8.4, 8.4), glows[1].color, Enum.Material.Neon)
+			pool.Name = "Vent"
+			pool.Shape = Enum.PartType.Cylinder
+			pool.Transparency = 0.45
+			pool.CFrame = at * CFrame.new(0, 0.04, 0) * CFrame.Angles(0, 0, math.pi / 2)
+			pool.Parent = model
+		end
+	end
 
 	local def = Content.floors[floor]
 	local nodes: { [number]: Node } = {}
@@ -166,8 +198,18 @@ function FloorProps.new(plotIndex: number, floor: number, parent: Instance): Flo
 	for index, node in (if def then def.nodes else {}) :: { any } do
 		local name = Visuals.nodes[node.item]
 		if name then
-			local at = middle(node.x, node.z, size, size)
-			local glows, parts = place(model, name, at)
+			-- Turned and sized its own way, the same for everyone.
+			local random = Random.new(plotIndex * 1000 + floor * 50 + index)
+			local turn = math.floor(random:NextNumber(0, 4)) * math.pi / 2
+				+ random:NextNumber(-Visuals.nodeJitter, Visuals.nodeJitter)
+			local at = middle(node.x, node.z, size, size) * CFrame.Angles(0, turn, 0)
+			local grow = if node.item == "geode"
+				then 1
+				else random:NextNumber(Visuals.nodeScale[1], Visuals.nodeScale[2])
+			local glows, parts = place(model, name, at, grow)
+			if isOwn then
+				dressNode(at, glows, random)
+			end
 			local homes = {}
 			for _, part in parts do
 				table.insert(homes, { part = part, frame = part.CFrame })
