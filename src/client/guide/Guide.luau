@@ -590,7 +590,7 @@ local function lineFor(id: string, action: string?, part: string?, values: { [st
 	if values then
 		text = Text.fill(text, values)
 	end
-	return { text = text, action = action }
+	return { text = text, action = action, part = part }
 end
 
 local function slotAction(part: string): string

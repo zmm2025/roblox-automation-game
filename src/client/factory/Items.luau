@@ -23,6 +23,7 @@ local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
 
 -- What an item looks like, and the records of ones not in use.
 type Kind = {
+	id: string,
 	art: Visuals.Item,
 	pieces: { Pieces.Piece },
 	-- The colour of each piece.
@@ -177,7 +178,7 @@ local function kindOf(itemId: string): Kind
 		end
 		colors[i] = color
 	end
-	local made: Kind = { art = art, pieces = pieces, colors = colors, spare = {} }
+	local made: Kind = { id = itemId, art = art, pieces = pieces, colors = colors, spare = {} }
 	kinds[itemId] = made
 	return made
 end
@@ -669,6 +670,28 @@ function Items.where(plotIndex: number, uid: number): Vector3?
 		return nil
 	end
 	return record.before:Lerp(record.after, plot.alpha).Position
+end
+
+-- The drawn item nearest a ray, within `reach` studs of it, on any plot: its item id, its variant id and where it is.
+-- For saying what something on a belt is.
+function Items.nearestTo(ray: Ray, reach: number): (string?, string?, Vector3?)
+	local direction = ray.Direction.Unit
+	local bestId, bestVariant, bestAt, bestAlong = nil, nil, nil, math.huge
+	for _, plot in plots do
+		for _, record in plot.records do
+			if record.leaving == 0 then
+				local at = record.before:Lerp(record.after, plot.alpha).Position
+				local from = at - ray.Origin
+				local along = from:Dot(direction)
+				if along > 0 and along < bestAlong and (from - direction * along).Magnitude <= reach then
+					bestId = record.kind.id
+					bestVariant = if record.aura then record.aura.variant else PLAIN
+					bestAt, bestAlong = at, along
+				end
+			end
+		end
+	end
+	return bestId, bestVariant, bestAt
 end
 
 -- A drawn rare item of a variant on a plot: the nearest to `near`, or any. Its uid and where it is.

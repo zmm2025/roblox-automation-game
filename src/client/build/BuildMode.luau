@@ -291,6 +291,11 @@ end
 
 -- Doing it ------------------------------------------------------------------------------------------------------------
 
+-- The building pointed at while building, if any.
+function BuildMode.pointed(): number?
+	return pointed
+end
+
 -- Whether a drag is under way, such as a belt being drawn.
 function BuildMode.isDragging(): boolean
 	return drag ~= nil

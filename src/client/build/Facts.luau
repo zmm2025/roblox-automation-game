@@ -125,7 +125,7 @@ local function recipeLines(recipe: Types.RecipeDef, tier: number, speed: number,
 			color = nil,
 		})
 	else
-		for _, output in recipe.outputs or {} do
+		for _, output in (recipe.outputs or {}) :: { { count: number, item: string } } do
 			table.insert(lines, {
 				text = Text.fill(
 					inspect.makes,
