@@ -11,6 +11,7 @@ local RunService = game:GetService("RunService")
 
 local Comfort = require("../../state/Comfort")
 local Anchors = require("../Anchors")
+local Badge = require("../components/Badge")
 local Codex = require(ReplicatedStorage.Shared.rules.Codex)
 local Content = require(ReplicatedStorage.Shared.content.Content)
 local Cues = require("../../play/Cues")
@@ -431,30 +432,14 @@ return function(): any
 					return if Store.unclaimed() > 0 then Theme.colors.white else Theme.colors.muted
 				end,
 			}),
-			New("Frame")({
+			-- The shared badge: a circle for one digit.
+			Badge({
 				Name = "Count",
-				BackgroundColor3 = Theme.colors.white,
-				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = UDim2.new(1, -4, 0, 4),
-				AutomaticSize = Enum.AutomaticSize.X,
-				Size = UDim2.fromOffset(24, 24),
 				LayoutOrder = 3,
-				Visible = function()
+				shown = function()
 					return Store.unclaimed() > 0
 				end,
-				Shape.corner(Theme.radius.round),
-				Shape.fill(Theme.fills.red),
-				Shape.outline(3),
-				New("UIPadding")({ PaddingLeft = UDim.new(0, 5), PaddingRight = UDim.new(0, 5) }),
-				Label({
-					Text = function()
-						return tostring(Store.unclaimed())
-					end,
-					size = 18,
-					stroke = 0,
-					AutomaticSize = Enum.AutomaticSize.X,
-					Size = UDim2.fromScale(0, 1),
-				}),
+				count = Store.unclaimed,
 			}),
 		}),
 	})

@@ -8,6 +8,7 @@
 local Comfort = require("../state/Comfort")
 local Pieces = require(script.Parent.Parent.factory.Pieces)
 local Theme = require("../ui/Theme")
+local WorldLabels = require("../ui/WorldLabels")
 
 -- How a crown moves: its model, how fast its ring turns in turns a second, and how long one bob takes.
 export type Art = { model: string, spin: number, bobSeconds: number }
@@ -139,6 +140,8 @@ local function newMark(name: string, art: Art, color: Color3, text: string): Mar
 	stroke.Thickness = 3
 	stroke.Parent = label
 	label.Parent = billboard
+	-- Not drawn under the cash or the HUD's top strip.
+	WorldLabels.keepClear(billboard)
 
 	local host = Instance.new("Attachment")
 	host.Parent = workspace.Terrain

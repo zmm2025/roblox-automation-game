@@ -1,7 +1,9 @@
 --!strict
 --# selene: allow(mixed_table)
--- Store.banner, big across the upper middle of the screen for a few seconds: a server event starting, or someone's very
--- rare find. It drops in, and goes by itself.
+-- Store.banner: one slim strip that drops in under Roblox's top bar for a few seconds and goes by itself. A server event
+-- starting, or someone's very rare find. It is the only thing that comes up there, it is never up with a card or a
+-- reveal (Store waits its turn), and the event's chip in the top row says what the event does for as long as it runs,
+-- so the banner need not stay.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -15,8 +17,8 @@ local Theme = require("../Theme")
 local Vide = require(ReplicatedStorage.Packages.Vide)
 local Viewport = require("../Viewport")
 
-local REGULAR = { width = 620, height = 112, icon = 92, title = 44, text = 24, top = 0.2 }
-local COMPACT = { width = 400, height = 72, icon = 58, title = 28, text = 15, top = 0.16 }
+local REGULAR = { width = 520, height = 64, icon = 50, title = 25, text = 16, gap = 8 }
+local COMPACT = { width = 360, height = 42, icon = 32, title = 16, text = 11, gap = 4 }
 
 local function Card(layout: typeof(REGULAR)): any
 	-- The last one, which stays while it leaves.
@@ -44,21 +46,22 @@ local function Card(layout: typeof(REGULAR)): any
 
 	return New("Frame")({
 		Name = "Banner",
-		AnchorPoint = Vector2.new(0.5, 0.5),
+		AnchorPoint = Vector2.new(0.5, 0),
 		Size = UDim2.fromOffset(layout.width, layout.height),
 		BackgroundColor3 = Theme.colors.white,
 		Visible = Motion.linger(present, Theme.motion.slideOut.Time),
 		Motion.animate({
 			Position = function()
-				return if present() then UDim2.fromScale(0.5, layout.top) else UDim2.new(0.5, 0, 0, -layout.height)
+				local top = Viewport.strip().height + layout.gap
+				return if present() then UDim2.new(0.5, 0, 0, top) else UDim2.new(0.5, 0, 0, -layout.height - 8)
 			end,
 		}, function()
 			return if present() then Theme.motion.slideIn else Theme.motion.slideOut
 		end),
-		Shape.corner(Theme.radius.large),
+		Shape.corner(layout.height * 0.3),
 		Shape.fill(fill),
-		Shape.outline(Theme.stroke.thick),
-		New("UIScale")({ Motion.popWhen(id, 1.12) }),
+		Shape.outline(Theme.stroke.medium),
+		New("UIScale")({ Motion.popWhen(id, 1.08) }),
 
 		Icon({
 			name = function()
@@ -90,7 +93,7 @@ local function Card(layout: typeof(REGULAR)): any
 			size = layout.text,
 			fit = true,
 			color = Theme.colors.white,
-			Position = UDim2.fromOffset(right, pad + layout.title + 4),
+			Position = UDim2.fromOffset(right, pad + layout.title + 2),
 			Size = UDim2.new(1, -right - pad, 0, layout.text + 2),
 			TextXAlignment = Enum.TextXAlignment.Left,
 		}),

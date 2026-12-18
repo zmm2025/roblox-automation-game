@@ -57,31 +57,41 @@ Input rules:
 ## 3. HUD
 
 ```
-[Roblox top bar]
- $ 12.3M                CORE QUEST / EVENT BANNER            (gear)
- +4.5K/s                toasts drop here, max 2
-                                                         quest card
- [Shop]                                                       |
- [Codex]                 (clear centre)                 depth |
- [Recore]                                               gauge o L2
- [More]                                                       |
-                                                     [Build]
- (thumbstick)        [ build hotbar 1-8 ]             (JUMP)
+[Roblox] [ event | Hyper Vein | overcharge | power | fuel ]  [Core Quest ] (gear)
+ $ 12.3M                                                     [next step  ]   |
+ +4.5K/s                                                     [Rush Quest ] layer
+ [bag ###..]                                                 [ notices   ] buttons
+ [Shop]                                                      [ one at a  ]   |
+ [Collection]            (clear centre)                      [ time      ]   |
+ [Recore]                                                               [charge]
+                                                                        [Build]
+ (thumbstick)        [ tools | build hotbar 1-8 ]                        (JUMP)
 ```
 
+- **Layout rule:** the middle of the screen is for short-lived things only, one at a time. Everything that stays up keeps to the edges and to the free part of Roblox's top bar. Nothing that stays up at the top centre ends lower than `12%` of the screen's height (`18%` on a phone), and nothing that stays up overlaps anything else that does, at any screen size (`ui/HudLayout`, checked by its tests at 1528 by 546, 1920 by 1080, 1366 by 768, 1280 by 720, 844 by 390 and 667 by 375).
+- **Regular and compact:** the layout is picked by input and width, never by height alone. The compact (phone) layout is for screens under `768 px` wide, and for touch screens under `600 px` tall. A mouse or gamepad gets the regular layout at any window height, scaled down to fit (`ui/Scaling`).
 - **Cash:** the largest text on screen; income per second sits directly under it.
 - **Depth gauge (right edge):** the signature HUD element, drawn as a glowing vertical shaft with a marker per layer, your current position, and the Core Drill's Core Charge toward the next breakthrough.
 - **Core Quest card:** shows the current Core Quest with item picture, progress bar, and reward; tapping it points a world arrow at the bottleneck.
 - **Power meter:** once the player has built a Generator (`generator`), shows the current plot power boost against the cap (e.g. `+0%` to `+100%`), with a hint when no Generator has fuel. Building more of the factory never lowers it.
-- **Top middle:** the event chip (the event running, or how long until the next), the power meter, then the Hyper Vein and overcharge chips, each as near the middle as there's room for. They never overlap the cash and bag chip, the Core Quest and Rush cards, the depth gauge or each other, at any screen size: where there isn't room the event chip shows only its time and then only its icon, the Hyper Vein and overcharge chips go one over the other, and a chip with no room at all moves down below what is in the way (`ui/TopRow`).
-- **World cues:** a stopped line shows its cause once: a loud red marker with a label sits on the broken cell, drawn over everything (through buildings and the Core) and never smaller than `34 px` on screen, while the machines that only stop because of it show a small icon with no words. When the break is off screen an arrow at the edge of the screen points to it. Labels in the world (status words, break labels, lift and pad signs) are never smaller than `26 px` on screen and stack instead of overlapping. In build mode, every building of Mk 2 or above has a small Mk badge over it; a Generator with nothing to burn has a pulsing fuel icon over it, on the same floor and within the same reach; a Sorter shows the item it's set to over it, for every Sorter on the floor in build mode and for those within 20 studs otherwise.
-- **Stuck chip:** when a line on the current floor has been stuck for `4 s`, a chip in the lane under the top row says "A line is stuck: tap to see"; pressing it points the guide's arrow at the break and puts the chip away while it does, so it never covers the break. It stays away for `10 s` after the player builds within `6` cells of the break, so it doesn't nag mid-build.
+- **Bag:** a readout under the cash, always visible: a bag icon, how much ore is carried out of how much fits, and a fill bar. Mined ore flies into it. When full it turns red, pulses and says so, with no pop-up.
+- **Top strip:** the event chip (the event running, or how long until the next), the Hyper Vein and overcharge chips, the power meter and the fuel hint sit side by side in the free part of Roblox's top bar, between Roblox's buttons and the Core Quest card. They never stack down the middle of the screen. Where there isn't room a chip shrinks, last chip first, to a shorter form and then to its icon and number, and its full words move to a tooltip. Only on a phone, when even the smallest forms don't fit one row, a second row starts from the very top edge (`ui/TopRow`). Countdowns use fixed-width digit cells so a chip never changes width as its time ticks.
+- **Guide line:** the guide's one-line prompt hangs from the bottom of the Core Quest card as a slim tab, never across the middle of the screen. Long prompts shrink to fit and then cut off.
+- **Notices lane:** toasts, the reward summary, the "Look" chip and the "A line is stuck" chip share one lane on the right, under the Core Quest and Rush cards and beside the depth gauge, never over it. The lane shows one toast at a time, with `0.25 s` between them. A repeat of the toast showing or waiting merges into it with a count ("x3"). At most `3` wait; past that the least important is dropped, and a busy queue shows each for `1.7 s` instead of `2.8 s`. With a screen open, or where the lane has no room, the toast shows at the top centre under the top bar instead.
+- **Reward summary:** a prize from an event, a Giant Geode or a Rush Quest shows as one card in the notices lane that says exactly what was earned (cash, gems, Sparks). It stays `7 s` or until tapped.
+- **Banners and cards:** an event's start shows a slim banner under the top bar for `2.6 s` (never more than `3.5 s`). Banners, unlock cards and rare-find cards wait their turn, so two never show together. The lowest rare variant (Sparkling) never gets a centre card or banner: a toast in the lane at most. Coins and Sparks flying to the HUD draw under an open screen's panel.
+- **World cues:** a stopped line shows its cause once: a loud red marker with a label sits on the broken cell, drawn over everything (through buildings and the Core) and never smaller than `34 px` on screen, while the machines that only stop because of it show a small icon with no words. When the break is off screen an arrow at the edge of the screen points to it. Labels in the world (status words, break labels, lift and pad signs) are never smaller than `26 px` on screen and never larger than a cap, in design pixels times the UI scale: `36` for the break label, `28` for signs and status badges, `30` for icons. Only the `3` status badges nearest the middle of the screen, and the one under the pointer, show their words; the rest show their icon alone. A label that would cover the top strip, the cash or the bag hides until it is clear of them. Labels stack instead of overlapping. In build mode, every building of Mk 2 or above has a small Mk badge over it; a Generator with nothing to burn has a pulsing fuel icon over it, on the same floor and within the same reach; a Sorter shows the item it's set to over it, for every Sorter on the floor in build mode and for those within 20 studs otherwise.
+- **Stuck chip:** when a line on the current floor has been stuck for `4 s`, a chip in the notices lane says "A line is stuck: tap to see"; pressing it points the guide's arrow at the break and puts the chip away while it does, so it never covers the break. It stays away for `10 s` after the player builds within `6` cells of the break, so it doesn't nag mid-build.
 - **Upgrade with F:** the first press on a building shows its upgrade price and what changes, and spends nothing; a second press on the same building buys it. Each press shows exactly one message, and placement messages never show while upgrading.
 - **Build hotbar and menu:** slots 1 to 7 hold pinned buildings; slot 8 is always **More**, which opens the full build menu (a grid grouped as **Logistics**, **Production**, and **Special**). Default pins fill in unlock order; once more than seven buildings are unlocked, Bridge leaves the default pins first (belt drags place bridges automatically), then Cash Portal. Pins can be rearranged by dragging in the build menu.
-- **Build mode transition:** the hotbar and build buttons appear only in build mode; the left rail and Core Quest card slide away while building.
-- **Screen-size limits:** phones show at most four rail buttons. Toasts stack to two and merge repeats.
-- **Safe layout:** interactive UI stays inside `CoreUISafeInsets`. Design at phone size first, using `Scale` with constraints.
-- **Roblox CoreGui:** hide the default Roblox player list and move chat to the bottom, because both would cover the HUD.
+- **Build bar:** one row at the bottom edge: the tools (Rotate, Move, Upgrade, Remove, Undo and Done), then the hotbar. A status pill over it names the mode and how to leave it for the input in use ("Remove mode: right-click to leave"). A tool looks plain until it is on. Remove turns its button, the pill and a tag at the cursor red; Upgrade and Move do the same in their own colours. On a phone the tools take the menu's place on the left edge.
+- **Build mode transition:** the hotbar and build tools appear only in build mode; the left rail slides away, and the Core Quest card shrinks to a slim form (icon, progress bar and count) that stays in the top right.
+- **Depth gauge:** each layer is a button that looks pressable. The current layer has a bright highlight and an arrow beside it. A layer not reached yet shows a padlock and "Locked", never its name.
+- **Count badges:** a red count badge is a circle for one digit and a pill for more, on the rail and on Claim All.
+- **Screen panels:** a screen's panel is centred in the room under Roblox's top bar and scaled down to fit it, so no panel is cut off by a short window.
+- **Screen-size limits:** phones show the menu as one row of at most four buttons, so the thumbstick has the room under it.
+- **Safe layout:** every ScreenGui uses `DeviceSafeInsets`, and the HUD reads the free part of Roblox's top bar from `GuiService.TopbarInset` so the cash sits under Roblox's buttons and the chips beside them. Design at phone size first, using `Scale` with constraints.
+- **Roblox CoreGui:** hide the default Roblox player list. Chat stays in the bottom left, closed at the start, at `0.7` of its default width and `0.6` of its height, so it never covers the cash or the menu.
 - **Number format:** full digits below 1,000; then three significant figures with `K`, `M`, `B`, `T`, `Qa`, `Qi`; always round down.
 - **Visual style:** dark 3-4 px outlines, two-stop vertical gradients, rounded corners, a darker bottom lip on buttons, oversized icons, white numerals with a dark stroke. Use one chunky display font for numbers and titles, and Builder Sans for body text. Buttons the player can afford gently breathe.
 - **Rarity ladder (colour plus symbol, always both):**

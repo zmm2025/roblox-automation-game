@@ -1,7 +1,10 @@
 --!strict
--- How big words floating in the world are drawn, and how they keep off each other. A label is sized in studs, so it
--- shrinks with distance: never below a height that can be read. Where two would overlap on the screen, the less
--- important one moves up out of the way. Pure, so the tests run it under Lune.
+-- How big words floating in the world are drawn, how they keep off each other and off the HUD, and which of them get
+-- their words. A label is sized in studs, so it shrinks with distance: never below a height that can be read, and never
+-- above a height that would crowd the view when the camera is close. Where two would overlap on the screen, the less
+-- important one moves up out of the way. One that would sit under the HUD's top strip or the cash is not drawn. And
+-- only the few status badges nearest the camera, and the one under the pointer, are drawn with their words: the rest
+-- are an icon. Pure, so the tests run it under Lune.
 
 export type Rect = {
 	-- Its middle and size on the screen, in pixels.
@@ -17,6 +20,13 @@ local LabelLayout = {}
 
 -- The least height of a label on the screen, in pixels, where it can still be read.
 LabelLayout.MIN_HEIGHT = 26
+-- The most, in design pixels: the caller makes it pixels with the UI's scale. Close up, a label is no bigger than the
+-- HUD's own chips.
+LabelLayout.MAX_HEIGHT = 30
+-- How many status badges are drawn with their words: the nearest ones. The one under the pointer is too.
+LabelLayout.MOST_WORDY = 3
+-- How near the pointer a badge's middle must be to count as under it, in its own heights.
+LabelLayout.POINTER_REACH = 1.6
 -- The most a label moves up out of the way, in its own heights.
 LabelLayout.MOST_LIFT = 4
 -- Room left between two labels, in pixels.
@@ -24,22 +34,86 @@ LabelLayout.GAP = 3
 
 -- How big a label `wide` by `high` studs is on the screen, in pixels, `depth` studs in front of a camera with a
 -- vertical field of view in degrees and a viewport `screenHeight` pixels high. It grows as it goes, if it must, to be
--- at least `minHeight` high.
+-- at least `minHeight` high, and close up it is at most `maxHeight` high, in pixels. With no `maxHeight` it has no
+-- most. A most below the least counts as the least.
 function LabelLayout.pixels(
 	wide: number,
 	high: number,
 	depth: number,
 	fieldOfView: number,
 	screenHeight: number,
-	minHeight: number?
+	minHeight: number?,
+	maxHeight: number?
 ): (number, number)
 	local perStud = screenHeight / (2 * math.max(depth, 0.1) * math.tan(math.rad(fieldOfView) / 2))
 	local width, height = wide * perStud, high * perStud
 	local least = minHeight or LabelLayout.MIN_HEIGHT
-	if height < least and height > 0 then
+	if height <= 0 then
+		return width, height
+	end
+	if height < least then
 		width, height = width * least / height, least
+	elseif maxHeight and height > math.max(maxHeight, least) then
+		local most = math.max(maxHeight, least)
+		width, height = width * most / height, most
 	end
 	return width, height
+end
+
+-- A rectangle on the screen that labels keep out of, in pixels.
+export type Area = { left: number, top: number, right: number, bottom: number }
+
+-- Whether a label is under any of the HUD's areas.
+function LabelLayout.covered(rect: Rect, areas: { Area }): boolean
+	local left, right = rect.x - rect.width / 2, rect.x + rect.width / 2
+	local top, bottom = rect.y - rect.height / 2, rect.y + rect.height / 2
+	for _, area in areas do
+		if left < area.right and area.left < right and top < area.bottom and area.top < bottom then
+			return true
+		end
+	end
+	return false
+end
+
+export type Badge = {
+	-- Its middle on the screen and its height, in pixels, and how far it is from the camera.
+	x: number,
+	y: number,
+	height: number,
+	depth: number,
+}
+
+-- Which badges are drawn with their words: the nearest few, and the one nearest the pointer if it is under it. The rest
+-- are drawn as an icon. `pointer` is nil where there isn't one, such as on a touch screen.
+function LabelLayout.wordy(badges: { Badge }, pointer: { x: number, y: number }?): { boolean }
+	local order = {}
+	for index in badges do
+		table.insert(order, index)
+	end
+	table.sort(order, function(a, b)
+		if badges[a].depth ~= badges[b].depth then
+			return badges[a].depth < badges[b].depth
+		end
+		return a < b
+	end)
+	local wordy: { boolean } = table.create(#badges, false)
+	for place, index in order do
+		wordy[index] = place <= LabelLayout.MOST_WORDY
+	end
+	if pointer then
+		local best: number? = nil
+		local bestGap = math.huge
+		for index, badge in badges do
+			local gap = math.sqrt((badge.x - pointer.x) ^ 2 + (badge.y - pointer.y) ^ 2)
+			if gap <= badge.height * LabelLayout.POINTER_REACH and gap < bestGap then
+				best, bestGap = index, gap
+			end
+		end
+		if best then
+			wordy[best] = true
+		end
+	end
+	return wordy
 end
 
 local function overlaps(a: Rect, ay: number, b: Rect, by: number): boolean

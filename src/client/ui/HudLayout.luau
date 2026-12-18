@@ -1,0 +1,357 @@
+--!strict
+-- Where everything on the HUD goes, in design pixels, for a screen of any size. Persistent things keep to the edges and
+-- to the free part of Roblox's top bar, so the middle of the screen stays clear:
+--
+--   [Roblox] [ event · Hyper Vein · overcharge · power · fuel ]   [Core Quest] (gear)
+--   $ cash                                                        [next step ]   |
+--   +rate                                                         [Rush Quest]  layer
+--   [bag ▓▓░]                                                     [ notices  ]  buttons
+--   [Shop]                                                                       |
+--   [Collection]              (clear)                                         [charge]
+--   [Recore]                                                                  [Build]
+--                      [ tools | build hotbar ]
+--
+-- Hud draws from this, TopRow and NoticeLane place the chips and notices in the room it leaves, and the tests check
+-- that nothing overlaps at any screen size. Pure, so it runs under Lune.
+
+local TopRow = require("./TopRow")
+
+export type Rect = { left: number, top: number, right: number, bottom: number }
+
+-- The free part of Roblox's top bar: see Viewport.
+export type Strip = { left: number, right: number, height: number }
+
+export type Input = {
+	compact: boolean,
+	-- The size of the screen.
+	width: number,
+	height: number,
+	strip: Strip,
+	-- What is showing.
+	order: boolean,
+	guide: boolean,
+	rush: boolean,
+	building: boolean,
+	-- Building by touch has its buttons round the jump button, and no Done on the bar.
+	touch: boolean,
+	-- Roblox's jump button, if there is one.
+	jump: Rect?,
+	-- How many buttons the menu has.
+	railButtons: number?,
+}
+
+export type Placed = {
+	-- Roblox's own buttons, and the part of its bar past the free part, if any.
+	roblox: Rect?,
+	beyond: Rect?,
+	cash: Rect,
+	bag: Rect,
+	rail: Rect,
+	gear: Rect,
+	-- The Core Quest card: its full form, or its slim form while building.
+	order: Rect?,
+	-- The guide's line, under the card: as tall as this, and as wide as its words up to this.
+	guide: Rect?,
+	rush: Rect?,
+	-- How big the Rush card is drawn.
+	rushScale: number,
+	gauge: Rect,
+	-- The lane for notices: from `top` down to `bottom`, with its right edge at `right`.
+	lane: { top: number, bottom: number, right: number },
+	-- The row of chips along the top: where it starts, and how tall it is.
+	chips: { top: number, height: number },
+	-- The build bar, while building.
+	bar: Rect?,
+	-- The tools, when they are not on the bar: in the menu's place on a phone.
+	tools: Rect?,
+}
+
+local HudLayout = {}
+
+HudLayout.REGULAR = {
+	margin = 14,
+	top = 6,
+	gap = 8,
+	gear = 48,
+	-- The coin and the number, with the rate under them, and the bag under that.
+	cash = { width = 330, coin = 56, text = 48, rate = 24, rateHeight = 28 },
+	bag = { width = 214, height = 40, gap = 4, beside = false },
+	rail = { size = 72, gap = 10, columns = 1 },
+	order = { width = 316, height = 132, slim = 50 },
+	guide = { height = 34, widest = 440, tuck = 4 },
+	rush = { width = 258, height = 104, building = 0.75 },
+	gauge = { width = 68 },
+	hammer = 88,
+	chip = 40,
+	chipGap = 6,
+	-- The build bar: its slots, its tools beside them, and the line over both that says what is selected.
+	bar = {
+		slot = 72,
+		slotHeight = 80,
+		slotGap = 8,
+		tool = 56,
+		toolGap = 8,
+		split = 18,
+		tip = 28,
+		tipGap = 6,
+		bottom = 10,
+	},
+	centreShift = 0,
+}
+
+HudLayout.COMPACT = {
+	margin = 8,
+	top = 2,
+	gap = 6,
+	gear = 40,
+	-- The bag sits beside the rate.
+	cash = { width = 240, coin = 34, text = 30, rate = 16, rateHeight = 24 },
+	bag = { width = 104, height = 24, gap = 0, beside = true },
+	-- One row, so that the thumbstick has the room under it.
+	rail = { size = 50, gap = 8, columns = 4 },
+	order = { width = 206, height = 74, slim = 34 },
+	guide = { height = 24, widest = 300, tuck = 3 },
+	rush = { width = 206, height = 62, building = 0.75 },
+	gauge = { width = 46 },
+	hammer = 62,
+	chip = 26,
+	chipGap = 4,
+	bar = {
+		slot = 46,
+		slotHeight = 50,
+		slotGap = 4,
+		tool = 44,
+		toolGap = 6,
+		split = 0,
+		tip = 18,
+		tipGap = 4,
+		bottom = 4,
+	},
+	-- Keeps the hotbar clear of the buttons beside the jump button.
+	centreShift = -34,
+}
+
+-- How many of the hotbar's slots there are, and how many tools the bar shows with a mouse and by touch.
+HudLayout.SLOTS = 8
+HudLayout.TOOLS = { mouse = 6, touch = 5 }
+-- The tools' grid on a phone.
+HudLayout.TOOL_COLUMNS = 3
+
+local function rect(left: number, top: number, width: number, height: number): Rect
+	return { left = left, top = top, right = left + width, bottom = top + height }
+end
+
+function HudLayout.of(compact: boolean): typeof(HudLayout.REGULAR)
+	return if compact then HudLayout.COMPACT else HudLayout.REGULAR
+end
+
+-- How wide the build bar is.
+function HudLayout.barWidth(compact: boolean, touch: boolean): number
+	local bar = HudLayout.of(compact).bar
+	local slots = bar.slot * HudLayout.SLOTS + bar.slotGap * (HudLayout.SLOTS - 1)
+	if compact then
+		return slots
+	end
+	local tools = if touch then HudLayout.TOOLS.touch else HudLayout.TOOLS.mouse
+	return slots + bar.split + bar.tool * tools + bar.toolGap * (tools - 1)
+end
+
+function HudLayout.place(input: Input): Placed
+	local look = HudLayout.of(input.compact)
+	local width, height, strip = input.width, input.height, input.strip
+	local margin, top, gap = look.margin, look.top, look.gap
+
+	local roblox = if strip.height > 0 and strip.left > 0 then rect(0, 0, strip.left, strip.height) else nil
+	local beyond = if strip.height > 0 and strip.right < width - 1
+		then rect(strip.right, 0, width - strip.right, strip.height)
+		else nil
+
+	-- The chips: in the middle of the top bar where it is tall enough for them, and at the top otherwise.
+	local chipsTop = if strip.height >= look.chip + 2 * top then (strip.height - look.chip) / 2 else top
+
+	-- Left: the cash under Roblox's buttons and the row of chips, the bag, then the menu.
+	local cashTop = math.max(
+		if strip.height > 0 then strip.height + (if input.compact then 2 else 4) else top,
+		chipsTop + look.chip + look.chipGap
+	)
+	local cashHeight = look.cash.coin + look.cash.rateHeight
+	local cash = rect(margin, cashTop, look.cash.width, cashHeight)
+	local bag
+	if look.bag.beside then
+		bag = rect(
+			margin + look.cash.width - look.bag.width,
+			cash.bottom - look.bag.height,
+			look.bag.width,
+			look.bag.height
+		)
+	else
+		bag = rect(margin, cash.bottom + look.bag.gap, look.bag.width, look.bag.height)
+	end
+	local buttons = input.railButtons or 4
+	local columns = look.rail.columns
+	local rows = math.ceil(buttons / columns)
+	local railTop = math.max(cash.bottom, bag.bottom) + (if input.compact then 6 else 10)
+	local rail = rect(
+		margin,
+		railTop,
+		look.rail.size * columns + look.rail.gap * (columns - 1),
+		look.rail.size * rows + look.rail.gap * (rows - 1)
+	)
+
+	-- Right: the gear in the corner, the layer buttons under it, and the cards beside them.
+	local gear = rect(width - margin - look.gear, top, look.gear, look.gear)
+	local jump = input.jump
+	local corner = if jump then jump.top else height - margin - look.hammer
+	local gauge = {
+		left = width - margin - look.gauge.width,
+		top = gear.bottom + gap,
+		right = width - margin,
+		bottom = corner - gap,
+	}
+	local cardRight = gauge.left - gap - 2
+	local below = top
+	local order: Rect? = nil
+	if input.order then
+		local tall = if input.building then look.order.slim else look.order.height
+		order = rect(cardRight - look.order.width, top, look.order.width, tall)
+		below = top + tall
+	end
+	local guide: Rect? = nil
+	if input.guide then
+		local guideTop = if input.order then below - look.guide.tuck else top
+		guide = rect(cardRight - look.guide.widest, guideTop, look.guide.widest, look.guide.height)
+		below = guideTop + look.guide.height
+	end
+	local rush: Rect? = nil
+	local rushScale = if input.building then look.rush.building else 1
+	if input.rush then
+		local rushTop = if below > top then below + gap else top
+		rush = rect(
+			cardRight - look.rush.width * rushScale,
+			rushTop,
+			look.rush.width * rushScale,
+			look.rush.height * rushScale
+		)
+		below = rushTop + look.rush.height * rushScale
+	end
+
+	-- Bottom: the build bar, in one row, with its tools beside the hotbar or in the menu's place on a phone.
+	local bar: Rect? = nil
+	local tools: Rect? = nil
+	if input.building then
+		local barWidth = HudLayout.barWidth(input.compact, input.touch)
+		local barHeight = look.bar.tip + look.bar.tipGap + look.bar.slotHeight
+		local left = width / 2 + look.centreShift - barWidth / 2
+		bar = rect(left, height - look.bar.bottom - barHeight, barWidth, barHeight)
+		if input.compact then
+			local count = if input.touch then HudLayout.TOOLS.touch else HudLayout.TOOLS.mouse
+			local toolRows = math.ceil(count / HudLayout.TOOL_COLUMNS)
+			tools = rect(
+				margin,
+				railTop,
+				look.bar.tool * HudLayout.TOOL_COLUMNS + look.bar.toolGap * (HudLayout.TOOL_COLUMNS - 1),
+				look.bar.tool * toolRows + look.bar.toolGap * (toolRows - 1)
+			)
+		end
+	end
+
+	-- The notices go under the cards, and stop above whatever is in the corner below them.
+	local laneBottom = gauge.bottom
+	if input.building then
+		if input.touch and jump then
+			-- The buttons that place, cancel and rotate, in two rows over the jump button.
+			laneBottom = jump.top - 2 * (look.hammer + gap + 4) - gap
+		elseif bar then
+			laneBottom = bar.top - gap
+		end
+	elseif not jump then
+		laneBottom = height - margin - look.hammer - gap
+	end
+	local lane = { top = (if below > top then below + gap else top), bottom = laneBottom, right = cardRight }
+
+	return {
+		roblox = roblox,
+		beyond = beyond,
+		cash = cash,
+		bag = bag,
+		rail = rail,
+		gear = gear,
+		order = order,
+		guide = guide,
+		rush = rush,
+		rushScale = rushScale,
+		gauge = gauge,
+		lane = lane,
+		chips = { top = chipsTop, height = look.chip },
+		bar = bar,
+		tools = tools,
+	}
+end
+
+-- What the chips along the top have to keep clear of.
+function HudLayout.obstacles(placed: Placed): { Rect }
+	local rects: { Rect } = { placed.cash, placed.gear, placed.gauge }
+	for _, one in { placed.roblox, placed.beyond, placed.order, placed.rush } :: { Rect? } do
+		if one then
+			table.insert(rects, one)
+		end
+	end
+	return rects
+end
+
+-- Where the chips along the top go: in one row in the top bar. Where even their smallest forms don't fit in one row, as
+-- with every chip at once on a phone, the rows start from the very top instead, so that two of them still end high up.
+function HudLayout.placeChips(
+	compact: boolean,
+	width: number,
+	placed: Placed,
+	items: { TopRow.Item }
+): { [string]: TopRow.Placed }
+	local look = HudLayout.of(compact)
+	local function from(top: number): { [string]: TopRow.Placed }
+		return TopRow.place({
+			width = width,
+			centre = width / 2,
+			top = top,
+			rowHeight = placed.chips.height,
+			gap = look.chipGap,
+			obstacles = HudLayout.obstacles(placed),
+			items = items,
+		})
+	end
+	local chips = from(placed.chips.top)
+	for _, chip in chips do
+		if chip.row > 1 then
+			return from(look.top)
+		end
+	end
+	return chips
+end
+
+-- Everything persistent that it places, by name, for the tests.
+function HudLayout.rects(placed: Placed): { [string]: Rect }
+	local rects: { [string]: Rect } = {
+		cash = placed.cash,
+		bag = placed.bag,
+		rail = placed.rail,
+		gear = placed.gear,
+		gauge = placed.gauge,
+	}
+	local maybe: { [string]: Rect? } = {
+		roblox = placed.roblox,
+		order = placed.order,
+		rush = placed.rush,
+		bar = placed.bar,
+		tools = placed.tools,
+	}
+	for name, one in maybe do
+		rects[name] = one :: Rect
+	end
+	return rects
+end
+
+function HudLayout.overlaps(a: Rect, b: Rect): boolean
+	return a.left < b.right and b.left < a.right and a.top < b.bottom and b.top < a.bottom
+end
+
+return HudLayout

@@ -26,6 +26,89 @@ describe("LabelLayout.pixels", function()
 	end)
 end)
 
+describe("how big a label gets close up", function()
+	it("is capped, in the same shape", function()
+		-- 2 studs high and 10 studs away would be about 98 pixels: far bigger than the HUD's own chips.
+		local width, height = LabelLayout.pixels(9, 2, 10, 70, 685, nil, 28)
+		expect(near(height, 28)).toBe(true)
+		expect(near(width / height, 4.5)).toBe(true)
+	end)
+
+	it("leaves a label between its least and its most alone", function()
+		local _, free = LabelLayout.pixels(9, 2, 60, 70, 685, 10)
+		local _, capped = LabelLayout.pixels(9, 2, 60, 70, 685, 10, 40)
+		expect(free > 10 and free < 40).toBe(true)
+		expect(near(capped, free)).toBe(true)
+	end)
+
+	it("never goes below the least, even when the most is lower", function()
+		-- On a small screen the most, which follows the UI's scale, can come out under the least.
+		local _, height = LabelLayout.pixels(9, 2, 10, 70, 685, 26, 17)
+		expect(near(height, 26)).toBe(true)
+	end)
+
+	it("has a most no taller than a chip in the HUD", function()
+		expect(LabelLayout.MAX_HEIGHT <= 40).toBe(true)
+		expect(LabelLayout.MAX_HEIGHT >= LabelLayout.MIN_HEIGHT).toBe(true)
+	end)
+end)
+
+describe("LabelLayout.covered", function()
+	-- The top strip across the screen, and the cash under Roblox's buttons.
+	local areas = {
+		{ left = 0, top = 0, right = 1528, bottom = 58 },
+		{ left = 13, top = 62, right = 313, bottom = 138 },
+	}
+	local function label(x: number, y: number): LabelLayout.Rect
+		return { x = x, y = y, width = 120, height = 26, priority = 2 }
+	end
+
+	it("says a label under the top strip or the cash is covered", function()
+		expect(LabelLayout.covered(label(700, 40), areas)).toBe(true)
+		expect(LabelLayout.covered(label(250, 100), areas)).toBe(true)
+		-- Only partly under it counts.
+		expect(LabelLayout.covered(label(700, 68), areas)).toBe(true)
+	end)
+
+	it("leaves a label clear of them alone", function()
+		expect(LabelLayout.covered(label(700, 300), areas)).toBe(false)
+		expect(LabelLayout.covered(label(400, 100), areas)).toBe(false)
+		expect(LabelLayout.covered(label(700, 300), {})).toBe(false)
+	end)
+end)
+
+describe("which badges have their words", function()
+	local function badge(x: number, depth: number): LabelLayout.Badge
+		return { x = x, y = 300, height = 26, depth = depth }
+	end
+
+	it("gives words to the nearest few and an icon to the rest", function()
+		local badges =
+			{ badge(100, 90), badge(200, 20), badge(300, 60), badge(400, 35), badge(500, 120), badge(600, 45) }
+		local wordy = LabelLayout.wordy(badges, nil)
+		expect(wordy).toEqual({ false, true, false, true, false, true })
+		local count = 0
+		for _, has in wordy do
+			count += if has then 1 else 0
+		end
+		expect(count).toBe(LabelLayout.MOST_WORDY)
+	end)
+
+	it("gives them all words when there are only a few", function()
+		expect(LabelLayout.wordy({ badge(100, 90), badge(200, 20) }, nil)).toEqual({ true, true })
+		expect(LabelLayout.wordy({}, nil)).toEqual({})
+	end)
+
+	it("gives the one under the pointer its words too, however far away", function()
+		local badges =
+			{ badge(100, 90), badge(200, 20), badge(300, 60), badge(400, 35), badge(500, 120), badge(600, 45) }
+		local wordy = LabelLayout.wordy(badges, { x = 505, y = 310 })
+		expect(wordy).toEqual({ false, true, false, true, true, true })
+		-- A pointer over none of them changes nothing.
+		expect(LabelLayout.wordy(badges, { x = 505, y = 500 })).toEqual({ false, true, false, true, false, true })
+	end)
+end)
+
 describe("LabelLayout.stack", function()
 	it("leaves labels that don't touch where they are", function()
 		local lifts = LabelLayout.stack({

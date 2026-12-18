@@ -6,6 +6,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Anchors = require("../Anchors")
+local HudLayout = require("../HudLayout")
 local IconButton = require("../components/IconButton")
 local Input = require("../../input/Input")
 local KeyHint = require("../components/KeyHint")
@@ -26,7 +27,7 @@ local BuildButtons = {}
 
 -- The hammer's size.
 function BuildButtons.size(compact: boolean): number
-	return if compact then 62 else 88
+	return HudLayout.of(compact).hammer
 end
 
 function BuildButtons.View(props: Props): any

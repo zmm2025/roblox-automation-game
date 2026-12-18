@@ -688,6 +688,8 @@ local function showBadge(building: Building, machine: Machine, now: number, comp
 		machine.badge = badge
 	end
 	local gui = badge :: BillboardGui
+	-- Only the nearest few, and the one under the pointer, have their words.
+	compact = compact or not WorldLabels.wordy(gui)
 	local pill = gui:FindFirstChild("Pill") :: Frame
 	local spot = pill:FindFirstChild("Spot") :: Frame
 	local reason: string = machine.reason or ""

@@ -5,115 +5,82 @@ local harness = require("../../harness")
 
 local describe, it, expect = harness.describe, harness.it, harness.expect
 
--- A phone in landscape, 843 by 428 points, with nothing open.
-local function phone(changes: { [string]: any }): NoticeLane.Input
-	local made: any = {
-		height = 428,
-		topRowBottom = 70,
-		usualTop = 122,
-		gap = 6,
-		floor = 404,
-		panel = nil,
-		rows = 1,
-		rowHeight = 32,
-		rowGap = 8,
-		chip = nil,
-	}
-	for key, value in changes do
-		made[key] = value
-	end
-	return made
+-- The lane on a monitor: from under the cards at 288 down to the corner at 500.
+local function lane(rows: { number }, card: { top: number, bottom: number }?): NoticeLane.Lane
+	return NoticeLane.place({ top = 288, bottom = 500, gap = 6, rows = rows, card = card })
 end
 
-local function bottomOf(input: NoticeLane.Input, lane: NoticeLane.Lane): number
-	local chip = input.chip or 0
-	return if input.chip then lane.chipTop + chip * lane.scale else lane.top + input.rowHeight * lane.scale
-end
-
-describe("NoticeLane.place", function()
-	it("puts the toasts where they usually go when nothing is in the way", function()
-		local lane = NoticeLane.place(phone({}))
-		expect(lane.top).toBe(122)
-		expect(lane.scale).toBe(1)
+describe("the notices' lane", function()
+	it("puts each thing under the last, from the top of the lane, at full size", function()
+		-- What was earned, the Look chip, the stuck-line chip, and a toast.
+		local placed = lane({ 72, 44, 38, 40 })
+		expect(placed.scale).toBe(1)
+		expect(placed.hidden).toBe(false)
+		expect(placed.tops).toEqual({ 288, 366, 416, 460 })
 	end)
 
-	it("goes below the guide's banner", function()
-		local lane = NoticeLane.place(phone({ topRowBottom = 70, guideBottom = 150 }))
-		expect(lane.top).toBe(156)
-		expect(NoticeLane.place(phone({ guideBottom = 0 })).top).toBe(122)
+	it("never has two things in the same place", function()
+		local rows = { 72, 44, 38, 40 }
+		local placed = lane(rows)
+		for index = 2, #rows do
+			expect(placed.tops[index] >= placed.tops[index - 1] + rows[index - 1] * placed.scale).toBe(true)
+		end
 	end)
 
-	it("goes below the chips across the top", function()
-		expect(NoticeLane.place(phone({ topRowBottom = 150 })).top).toBe(156)
+	it("puts a toast alone at the top of the lane", function()
+		local placed = lane({ 40 })
+		expect(placed.tops).toEqual({ 288 })
+		expect(placed.scale).toBe(1)
 	end)
 
-	it("puts the chip under the toasts", function()
-		local lane = NoticeLane.place(phone({ rows = 2, chip = 42 }))
-		expect(lane.chipTop).toBe(122 + 32 * 2 + 8 + 6)
+	it("draws everything smaller, together, when the lane is too short for it all", function()
+		local rows = { 100, 44, 38, 58 }
+		local placed = lane(rows)
+		expect(placed.hidden).toBe(false)
+		expect(placed.scale < 1).toBe(true)
+		expect(placed.scale >= NoticeLane.SMALLEST).toBe(true)
+		-- The last still ends inside the lane.
+		expect(placed.tops[4] + rows[4] * placed.scale <= 500 + 0.001).toBe(true)
 	end)
 
-	it("keeps clear of the card for something new, shrinking if it has to", function()
-		-- The card in build mode on a phone starts at 211.
-		local input = phone({ rows = 2, chip = 42, floor = 211 })
-		local lane = NoticeLane.place(input)
-		expect(bottomOf(input, lane) <= 211 - 6 + 0.001).toBe(true)
-		-- It moves up first.
-		expect(lane.top).toBe(76)
-		expect(lane.scale).toBe(1)
-		local tight = phone({ rows = 2, chip = 42, floor = 160 })
-		local shrunk = NoticeLane.place(tight)
-		expect(bottomOf(tight, shrunk) <= 160 - 6 + 0.001).toBe(true)
-		expect(shrunk.scale < 1).toBe(true)
-		expect(shrunk.scale >= NoticeLane.SMALLEST).toBe(true)
+	it("stops above a card for something new", function()
+		local rows = { 44, 40 }
+		local placed = lane(rows, { top = 388, bottom = 530 })
+		expect(placed.hidden).toBe(false)
+		expect(placed.tops[2] + rows[2] * placed.scale <= 388).toBe(true)
+		-- A card that is not in its way changes nothing.
+		expect(lane(rows, { top = 500, bottom = 590 }).tops).toEqual(lane(rows).tops)
 	end)
 
-	it("never runs into an open panel on a phone", function()
-		-- Settings and the Shop on a phone: 272 tall, in the middle.
-		local panel = { top = (428 - 272) / 2, bottom = (428 + 272) / 2 }
-		local input = phone({ panel = panel, rows = 1, chip = 42, floor = 428 })
-		local lane = NoticeLane.place(input)
-		local above = bottomOf(input, lane) <= panel.top
-		local below = lane.top >= panel.bottom
-		expect(above or below).toBe(true)
-		expect(below).toBe(true)
-		expect(lane.hidden).toBe(false)
+	it("waits when there isn't room even at its smallest", function()
+		local placed = NoticeLane.place({ top = 170, bottom = 190, gap = 4, rows = { 28, 28 } })
+		expect(placed.hidden).toBe(true)
+		expect(NoticeLane.place({ top = 170, bottom = 172, gap = 4, rows = { 28 } }).hidden).toBe(true)
 	end)
 
-	it("waits for a panel to close when it leaves no room", function()
-		-- A short window drawn with the phone layout: 350 tall, Settings from 43 to 315.
-		local input = phone({
-			height = 350,
-			topRowBottom = 40,
-			panel = { top = 43, bottom = 315 },
-			floor = 326,
-			rows = 2,
-		})
-		expect(NoticeLane.place(input).hidden).toBe(true)
-		expect(NoticeLane.place(phone({ height = 350, rows = 2 })).hidden).toBe(false)
-		expect(NoticeLane.place(phone({ height = 350, panel = { top = 43, bottom = 315 }, rows = 0 })).hidden).toBe(
-			false
-		)
+	it("is not hidden when nothing is showing", function()
+		local placed = NoticeLane.place({ top = 170, bottom = 160, gap = 4, rows = {} })
+		expect(placed.hidden).toBe(false)
+		expect(placed.scale).toBe(1)
+	end)
+end)
+
+describe("a toast along the top", function()
+	it("goes at the top at full size when the screen's window is well below it", function()
+		local placed = NoticeLane.overScreen(6, 40, 63)
+		expect(placed.tops).toEqual({ 6 })
+		expect(placed.scale).toBe(1)
+		expect(placed.hidden).toBe(false)
 	end)
 
-	it("never runs into an open panel on a big screen", function()
-		local panel = { top = (664 - 520) / 2, bottom = (664 + 520) / 2 }
-		local input = phone({
-			height = 664,
-			topRowBottom = 0,
-			usualTop = 148,
-			floor = 664,
-			panel = panel,
-			rows = 2,
-			rowHeight = 50,
-		})
-		local lane = NoticeLane.place(input)
-		expect(lane.top + (50 * 2 + 8) * lane.scale <= panel.top or lane.top >= panel.bottom).toBe(true)
+	it("is drawn smaller rather than over the window", function()
+		local placed = NoticeLane.overScreen(6, 40, 38)
+		expect(placed.hidden).toBe(false)
+		expect(placed.scale).toBeCloseTo(0.8, 0.001)
+		expect(placed.tops[1] + 40 * placed.scale <= 38).toBe(true)
 	end)
 
-	it("goes above a panel when it all fits there", function()
-		local input = phone({ height = 664, topRowBottom = 10, panel = { top = 100, bottom = 600 }, floor = 664 })
-		local lane = NoticeLane.place(input)
-		expect(lane.top).toBe(16)
-		expect(lane.scale).toBe(1)
+	it("waits when the window leaves it no room", function()
+		expect(NoticeLane.overScreen(6, 40, 20).hidden).toBe(true)
 	end)
 end)

@@ -184,20 +184,32 @@ local function hearPrize(message: any)
 	for _, gem in message.gems do
 		table.insert(icons, gem)
 	end
-	local note = Text.fill(
-		Strings.events.geodePrize,
-		{ cash = NumberFormat.cash(message.cash), count = #message.gems, sparks = message.sparks }
-	)
-	Store.celebrate(Strings.events.giantGeode.name, Strings.events.geodeCracked, icons, note)
+	Store.celebrate(Strings.events.giantGeode.name, Strings.events.geodeCracked, icons)
+	-- What it paid, in the notices, where it stays long enough to read.
+	local earned = Strings.hud.earned
+	local parts: { Store.SummaryPart } = {}
+	if message.cash > 0 then
+		local words = Text.fill(earned.gemCash, { cash = NumberFormat.cash(message.cash), count = #message.gems })
+		table.insert(parts, { icon = "coin", text = words })
+	end
+	if message.sparks > 0 then
+		table.insert(parts, { icon = "sparkle", text = Text.fill(earned.sparks, { count = message.sparks }) })
+	end
+	if #parts > 0 then
+		Store.showSummary(Strings.events.geodeCracked, "geode", parts)
+	end
 end
 
--- Sparks for taking part, as a small notice of its own.
+-- Sparks for taking part, in the notices, where it stays long enough to read.
 local function hearThanks(message: any)
 	if message.sparks <= 0 then
 		return
 	end
-	local words = if message.escaped then Strings.events.geodeEscaped else Strings.events.sparkReward
-	Store.toast(Text.fill(words, { count = message.sparks }), "success", "sparkle")
+	local earned = Strings.hud.earned
+	local title = if message.escaped then earned.geodeEscaped else earned.event
+	Store.showSummary(title, "sparkle", {
+		{ icon = "sparkle", text = Text.fill(earned.sparks, { count = message.sparks }) },
+	})
 end
 
 local function hearRareFind(message: any)
@@ -291,7 +303,14 @@ local function hearRush(message: any)
 		setRush({ won = true, sold = if rush then rush.count else 0 })
 		Store.rushesWon(Store.rushesWon() + 1)
 		Cues.play("RushWin")
-		Store.toast(Text.fill(Strings.orders.rush.win, { cash = NumberFormat.cash(message.cash) }), "success", "trophy")
+		local earned = Strings.hud.earned
+		local parts: { Store.SummaryPart } = {
+			{ icon = "coin", text = Text.fill(earned.cash, { cash = NumberFormat.cash(message.cash) }) },
+		}
+		if (message.sparks or 0) > 0 then
+			table.insert(parts, { icon = "sparkle", text = Text.fill(earned.sparks, { count = message.sparks }) })
+		end
+		Store.showSummary(earned.rush, "trophy", parts)
 		task.delay(2.5, function()
 			local after = Store.rush()
 			if after and after.won then

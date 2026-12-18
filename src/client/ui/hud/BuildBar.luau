@@ -1,11 +1,16 @@
 --!strict
 --# selene: allow(mixed_table)
--- Build mode's hotbar, with the tools above it and a line saying what's selected.
+-- Build mode's bar, in one row along the bottom: the tools beside the hotbar, and over them one line saying what's
+-- selected. On a phone the tools go in the menu's place instead (BuildBar.Tools), so the bar stays one short row. A tool
+-- that is on is unmistakable: its button takes the tool's colour with a white outline while the others stay plain, the
+-- line over the bar takes the same colour, names the tool and says how to put it away, and with a mouse a small tag in
+-- that colour follows the pointer (see BuildCursor). HudLayout says how big it all is.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Actions = require("../../input/Actions")
 local Anchors = require("../Anchors")
+local HudLayout = require("../HudLayout")
 local Icon = require("../components/Icon")
 local IconButton = require("../components/IconButton")
 local Input = require("../../input/Input")
@@ -16,8 +21,10 @@ local New = require("../New")
 local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
 local Pressable = require("../components/Pressable")
 local Props = require("../Props")
+local Shape = require("../components/Shape")
 local Store = require("../../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
+local Text = require(ReplicatedStorage.Shared.util.Text)
 local Theme = require("../Theme")
 local Upgrades = require(ReplicatedStorage.Shared.rules.Upgrades)
 local Wording = require("../Wording")
@@ -29,28 +36,8 @@ export type Props = {
 
 local SLOTS = Actions.slotCount
 
-local REGULAR = {
-	slot = 82,
-	slotHeight = 92,
-	gap = 10,
-	tool = 64,
-	toolGap = 12,
-	status = 26,
-	icon = 52,
-	cost = 18,
-	key = 24,
-}
-local COMPACT = {
-	slot = 50,
-	slotHeight = 54,
-	gap = 4,
-	tool = 50,
-	toolGap = 7,
-	status = 17,
-	icon = 30,
-	cost = 12,
-	key = 14,
-}
+local REGULAR = { status = 17, icon = 46, cost = 16, key = 22, label = 12 }
+local COMPACT = { status = 12, icon = 28, cost = 11, key = 13, label = 11 }
 
 type ToolButton = {
 	action: string,
@@ -70,17 +57,44 @@ local TOOLS: { ToolButton } = {
 	{ action = "ToggleBuild", icon = "check", label = Strings.build.done, fill = Theme.fills.green },
 }
 
--- What the line above the tools says.
+local BuildBar = {}
+
+-- The tool that is on, if one is: its button's entry.
+function BuildBar.mode(): ToolButton?
+	local tool = Store.buildTool()
+	if tool == "place" or Store.buildCarry() ~= nil then
+		return nil
+	end
+	for _, button in TOOLS do
+		if button.tool == tool then
+			return button
+		end
+	end
+	return nil
+end
+
+-- How to put a tool away, for whatever the player is using.
+local function leave(mode: ToolButton): string
+	local input = Store.inputMode()
+	local words = Strings.build.leave
+	if input == "touch" then
+		return Text.fill(words.touch, { tool = mode.label })
+	end
+	return if input == "gamepad" then words.gamepad else words.mouse
+end
+
+-- What the line over the bar says.
 local function status(): string
-	local tool, part, target = Store.buildTool(), Store.buildPart(), Store.buildTarget()
+	local part, target = Store.buildPart(), Store.buildTarget()
+	local mode = BuildBar.mode()
 	if Store.buildCarry() then
 		return Strings.build.putDownHint
-	elseif tool == "remove" then
-		return Strings.build.removeHint
-	elseif tool == "move" then
-		return Strings.build.moveHint
-	elseif tool == "upgrade" then
-		return Strings.build.upgradeHint
+	elseif mode then
+		local hint = if mode.tool == "remove"
+			then Strings.build.removeHint
+			elseif mode.tool == "move" then Strings.build.moveHint
+			else Strings.build.upgradeHint
+		return Text.fill(Strings.build.modeLine, { tool = mode.label, hint = hint, leave = leave(mode) })
 	elseif part == "belt" then
 		return Strings.build.beltDragHint
 	elseif part then
@@ -106,16 +120,119 @@ local function targetLabel(action: string, target: Store.BuildTarget): string?
 	return nil
 end
 
-return function(props: Props): any
+local function toolButtons(compact: boolean): { any }
+	local layout = if compact then COMPACT else REGULAR
+	local look = HudLayout.of(compact).bar
+	local tools = {}
+	for index, tool in TOOLS do
+		local function isOn(): boolean
+			local mode = BuildBar.mode()
+			return mode ~= nil and mode.action == tool.action
+		end
+		table.insert(
+			tools,
+			IconButton({
+				Name = tool.action,
+				icon = function()
+					return if tool.action == "Rotate" and Store.buildTarget() then "copy" else tool.icon
+				end,
+				size = look.tool,
+				label = function()
+					local target = Store.buildTarget()
+					local special = if target then targetLabel(tool.action, target) else nil
+					return special or (if compact then "" else tool.label)
+				end,
+				labelSize = layout.label,
+				LayoutOrder = index,
+				modifier = {
+					Anchors.set(if tool.action == "ToggleBuild" then "done" else `tool_{tool.action}`),
+					-- The tool that is on stands out from the rest.
+					New("UIScale")({
+						Motion.animate({
+							Scale = function()
+								return if isOn() then 1.14 else 1
+							end,
+						}, Theme.motion.release),
+					}),
+				},
+				-- Plain until it is on, so that the one that is on is the only one in colour. Done is always green.
+				fill = function()
+					if tool.action == "ToggleBuild" or isOn() then
+						return tool.fill
+					end
+					return Theme.fills.panel
+				end,
+				strokeColor = function()
+					return if isOn() then Theme.colors.white else Theme.colors.ink
+				end,
+				breathe = isOn,
+				onActivated = function()
+					Input.press(if tool.action == "Rotate" and Store.buildTarget() then "Copy" else tool.action)
+				end,
+				Visible = function()
+					if Store.inputMode() ~= "touch" then
+						return true
+					end
+					-- On touch the hammer turns into Done, and there's a bigger button to rotate with.
+					return tool.action ~= "ToggleBuild" and (tool.action ~= "Rotate" or Store.buildTarget() ~= nil)
+				end,
+				KeyHint({
+					action = tool.action,
+					size = layout.key - 2,
+					Position = UDim2.fromOffset(-6, -8),
+					ZIndex = 6,
+					Visible = function()
+						return tool.action ~= "Rotate" or Store.buildTarget() == nil
+					end,
+				}),
+				if tool.action == "Rotate"
+					then KeyHint({
+						action = "Copy",
+						size = layout.key - 2,
+						Position = UDim2.fromOffset(-6, -8),
+						ZIndex = 6,
+						Visible = function()
+							return Store.buildTarget() ~= nil
+						end,
+					})
+					else nil,
+			})
+		)
+	end
+	return tools
+end
+
+-- The tools in a grid, for a phone, where they go in the menu's place.
+function BuildBar.Tools(props: Props): any
+	local look = HudLayout.of(props.compact).bar
+	return New("Frame")(Props.forward(props, {
+		Name = "BuildTools",
+		BackgroundTransparency = 1,
+		Size = UDim2.fromOffset(
+			look.tool * HudLayout.TOOL_COLUMNS + look.toolGap * (HudLayout.TOOL_COLUMNS - 1),
+			look.tool * 2 + look.toolGap
+		),
+		New("UIGridLayout")({
+			CellSize = UDim2.fromOffset(look.tool, look.tool),
+			CellPadding = UDim2.fromOffset(look.toolGap, look.toolGap),
+			FillDirectionMaxCells = HudLayout.TOOL_COLUMNS,
+			SortOrder = Enum.SortOrder.LayoutOrder,
+		}),
+		toolButtons(props.compact),
+	}))
+end
+
+function BuildBar.View(props: Props): any
 	local compact = props.compact
 	local layout = if compact then COMPACT else REGULAR
+	local look = HudLayout.of(compact).bar
 
 	local function moreSlot(): any
 		return Pressable({
 			Name = `Slot{SLOTS}`,
-			Size = UDim2.fromOffset(layout.slot, layout.slotHeight),
+			Size = UDim2.fromOffset(look.slot, look.slotHeight),
 			LayoutOrder = SLOTS,
-			radius = layout.slot * 0.2,
+			radius = look.slot * 0.2,
 			lip = if compact then 4 else 6,
 			fill = function()
 				return if Store.buildSlot() == SLOTS then Theme.fills.gold else Theme.fills.blue
@@ -165,9 +282,9 @@ return function(props: Props): any
 
 		return Pressable({
 			Name = `Slot{index}`,
-			Size = UDim2.fromOffset(layout.slot, layout.slotHeight),
+			Size = UDim2.fromOffset(look.slot, look.slotHeight),
 			LayoutOrder = index,
-			radius = layout.slot * 0.2,
+			radius = look.slot * 0.2,
 			lip = if compact then 4 else 6,
 			breathe = function()
 				local current = slot()
@@ -248,99 +365,98 @@ return function(props: Props): any
 		})
 	end
 
-	local slots, tools = {}, {}
+	local slots = {}
 	for index = 1, SLOTS - 1 do
 		table.insert(slots, hotbarSlot(index))
 	end
 	table.insert(slots, moreSlot())
-	for index, tool in TOOLS do
-		table.insert(
-			tools,
-			IconButton({
-				Name = tool.action,
-				icon = function()
-					return if tool.action == "Rotate" and Store.buildTarget() then "copy" else tool.icon
-				end,
-				size = layout.tool,
-				label = function()
-					local target = Store.buildTarget()
-					local special = if target then targetLabel(tool.action, target) else nil
-					return special or (if compact then "" else tool.label)
-				end,
-				labelSize = if compact then 12 else 16,
-				LayoutOrder = index,
-				modifier = Anchors.set(if tool.action == "ToggleBuild" then "done" else `tool_{tool.action}`),
-				fill = function()
-					return if tool.tool and Store.buildTool() == tool.tool then Theme.fills.gold else tool.fill
-				end,
-				strokeColor = function()
-					return if tool.tool and Store.buildTool() == tool.tool then Theme.colors.white else Theme.colors.ink
-				end,
-				onActivated = function()
-					Input.press(if tool.action == "Rotate" and Store.buildTarget() then "Copy" else tool.action)
-				end,
-				Visible = function()
-					if Store.inputMode() ~= "touch" then
-						return true
-					end
-					-- On touch the hammer turns into Done, and there's a bigger button to rotate with.
-					return tool.action ~= "ToggleBuild" and (tool.action ~= "Rotate" or Store.buildTarget() ~= nil)
-				end,
-				KeyHint({
-					action = tool.action,
-					size = layout.key - 2,
-					Position = UDim2.fromOffset(-6, -8),
-					ZIndex = 6,
-					Visible = function()
-						return tool.action ~= "Rotate" or Store.buildTarget() == nil
-					end,
-				}),
-				if tool.action == "Rotate"
-					then KeyHint({
-						action = "Copy",
-						size = layout.key - 2,
-						Position = UDim2.fromOffset(-6, -8),
-						ZIndex = 6,
-						Visible = function()
-							return Store.buildTarget() ~= nil
-						end,
-					})
-					else nil,
-			})
-		)
-	end
 
 	local function row(name: string, height: number, gap: number, rowProps: { [any]: any }): any
 		return New("Frame")(Props.forward(rowProps, {
 			Name = name,
 			BackgroundTransparency = 1,
-			Size = UDim2.new(1, 0, 0, height),
+			AutomaticSize = Enum.AutomaticSize.X,
+			Size = UDim2.fromOffset(0, height),
 			New("UIListLayout")({
 				FillDirection = Enum.FillDirection.Horizontal,
-				HorizontalAlignment = Enum.HorizontalAlignment.Center,
+				VerticalAlignment = Enum.VerticalAlignment.Bottom,
 				Padding = UDim.new(0, gap),
+				SortOrder = Enum.SortOrder.LayoutOrder,
 			}),
 			Props.children(rowProps),
 		}))
 	end
 
-	local toolsTop = layout.status + (if compact then 6 else 14)
-	local slotsTop = toolsTop + layout.tool + (if compact then 8 else 18)
+	local function fill(): Theme.Fill
+		local mode = BuildBar.mode()
+		return if mode then mode.fill else Theme.fills.panelDeep
+	end
+
+	local height = look.tip + look.tipGap + look.slotHeight
 	return New("Frame")(Props.forward(props, {
 		Name = "BuildBar",
 		BackgroundTransparency = 1,
-		Size = UDim2.fromOffset(layout.slot * SLOTS + layout.gap * (SLOTS - 1), slotsTop + layout.slotHeight),
+		Size = function()
+			return UDim2.fromOffset(HudLayout.barWidth(compact, Store.inputMode() == "touch"), height)
+		end,
 
-		Label({
+		-- What's selected. In a tool's colour while the tool is on.
+		New("Frame")({
 			Name = "Status",
-			Text = status,
-			size = layout.status,
-			color = function()
-				return if Store.buildTool() == "remove" then Theme.colors.danger else Theme.colors.white
-			end,
-			Size = UDim2.new(1, 0, 0, layout.status),
+			AnchorPoint = Vector2.new(0.5, 0),
+			Position = UDim2.fromScale(0.5, 0),
+			AutomaticSize = Enum.AutomaticSize.X,
+			Size = UDim2.fromOffset(0, look.tip),
+			BackgroundColor3 = Theme.colors.white,
+			Shape.corner(Theme.radius.round),
+			Shape.fill(fill),
+			Shape.outline(Theme.stroke.thin, function()
+				return if BuildBar.mode() then Theme.colors.white else Theme.colors.ink
+			end),
+			New("UIScale")({ Motion.popWhen(Store.buildTool, 1.15) }),
+			New("UIPadding")({
+				PaddingLeft = UDim.new(0, look.tip * 0.3),
+				PaddingRight = UDim.new(0, look.tip * 0.5),
+			}),
+			New("UIListLayout")({
+				FillDirection = Enum.FillDirection.Horizontal,
+				VerticalAlignment = Enum.VerticalAlignment.Center,
+				Padding = UDim.new(0, look.tip * 0.2),
+				SortOrder = Enum.SortOrder.LayoutOrder,
+			}),
+			Icon({
+				name = function()
+					local mode = BuildBar.mode()
+					return if mode then mode.icon else "hammer"
+				end,
+				size = look.tip * 0.8,
+				LayoutOrder = 1,
+			}),
+			Label({
+				Text = status,
+				size = layout.status,
+				AutomaticSize = Enum.AutomaticSize.X,
+				Size = UDim2.fromScale(0, 1),
+				LayoutOrder = 2,
+			}),
 		}),
-		row("Tools", layout.tool, layout.toolGap, { Position = UDim2.fromOffset(0, toolsTop), tools }),
-		row("Slots", layout.slotHeight, layout.gap, { Position = UDim2.fromOffset(0, slotsTop), slots }),
+
+		New("Frame")({
+			Name = "Row",
+			BackgroundTransparency = 1,
+			Position = UDim2.fromOffset(0, look.tip + look.tipGap),
+			Size = UDim2.new(1, 0, 0, look.slotHeight),
+			New("UIListLayout")({
+				FillDirection = Enum.FillDirection.Horizontal,
+				HorizontalAlignment = Enum.HorizontalAlignment.Center,
+				VerticalAlignment = Enum.VerticalAlignment.Bottom,
+				Padding = UDim.new(0, look.split),
+				SortOrder = Enum.SortOrder.LayoutOrder,
+			}),
+			if compact then nil else row("Tools", look.tool, look.toolGap, { LayoutOrder = 1, toolButtons(compact) }),
+			row("Slots", look.slotHeight, look.slotGap, { LayoutOrder = 2, slots }),
+		}),
 	}))
 end
+
+return BuildBar
