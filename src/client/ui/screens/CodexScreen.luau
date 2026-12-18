@@ -67,7 +67,7 @@ local REGULAR = {
 	wayGap = 4,
 	wayNote = 18,
 	wayCount = 18,
-	sign = 28,
+	sign = 40,
 	partName = 13,
 	useIcon = 48,
 }
@@ -101,8 +101,8 @@ local COMPACT = {
 	wayGap = 2,
 	wayNote = 12,
 	wayCount = 13,
-	sign = 17,
-	partName = 10,
+	sign = 26,
+	partName = 12,
 	useIcon = 34,
 }
 
@@ -614,7 +614,7 @@ return function(): any
 				FillDirection = Enum.FillDirection.Horizontal,
 				HorizontalAlignment = Enum.HorizontalAlignment.Center,
 				VerticalAlignment = Enum.VerticalAlignment.Center,
-				Padding = UDim.new(0, math.max(2, size // 4)),
+				Padding = UDim.new(0, math.max(1, size // 6)),
 				SortOrder = Enum.SortOrder.LayoutOrder,
 			})
 		)
@@ -1548,8 +1548,8 @@ return function(): any
 		pane,
 	})
 
-	-- A gamepad starts on the item shown, and the grid scrolls to it.
-	task.delay(0.08, function()
+	-- A gamepad starts on the item shown, and the grid scrolls to it, once the window has finished coming in.
+	task.delay(Theme.motion.panelIn.Time + 0.05, function()
 		local item = Vide.untrack(selected)
 		local button: GuiObject? = buttons[item]
 		if button == nil or not button.Parent then

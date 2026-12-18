@@ -30,14 +30,14 @@ describe("the Collection", function()
 		expect(fs.isFile("src/client/ui/screens/RecipesScreen.luau")).toBe(false)
 		local store = read("src/client/state/Store.luau")
 		local screenType = string.match(store, "export type Screen = ([^\n]+)") :: string
-		expect(string.find(screenType, '"recipes"', 1, true)).toBe(nil)
-		expect(string.find(screenType, '"more"', 1, true)).toBe(nil)
-		expect(string.find(store, "openRecipes", 1, true)).toBe(nil)
+		expect((string.find(screenType, '"recipes"', 1, true))).toBe(nil)
+		expect((string.find(screenType, '"more"', 1, true))).toBe(nil)
+		expect((string.find(store, "openRecipes", 1, true))).toBe(nil)
 		for _, path in { "src/client/ui/screens/Screens.luau", "src/client/ui/hud/Rail.luau" } do
 			local source = read(path)
-			expect(string.find(source, 'screen = "more"', 1, true)).toBe(nil)
-			expect(string.find(source, "recipes =", 1, true)).toBe(nil)
-			expect(string.find(source, "RecipesScreen", 1, true)).toBe(nil)
+			expect((string.find(source, 'screen = "more"', 1, true))).toBe(nil)
+			expect((string.find(source, "recipes =", 1, true))).toBe(nil)
+			expect((string.find(source, "RecipesScreen", 1, true))).toBe(nil)
 		end
 	end)
 
