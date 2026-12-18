@@ -4,6 +4,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Grid = require(ReplicatedStorage.Shared.sim.Grid)
+local Feeds = require(script.Parent.Feeds)
 local Kinds = require(script.Parent.Parent.factory.Kinds)
 local Layout = require(script.Parent.Parent.factory.Layout)
 local Placement = require(ReplicatedStorage.Shared.sim.Placement)
@@ -18,6 +19,8 @@ local NEAR_CELLS = 8
 -- Points for each way round.
 local FRONT_JOINS = 4
 local FRONT_BLOCKED = -3
+-- Joining a line that ends at a machine that can't use what it digs, which would jam it.
+local FRONT_JAMS = -6
 local FED = 2
 local FED_FROM_BEHIND = 1
 local FED_INTO_FRONT = -5
@@ -90,6 +93,8 @@ function Orient.best(preview: Preview.Preview, typeId: string, floor: number, x:
 	local view = preview.layout
 	local best, bestScore = rot, -math.huge
 	local target: number? = nil
+	-- What a drill digs, so that it doesn't join a line that ends at a machine that can't use it.
+	local digs = if kind == "drill" then Feeds.dugAt(preview, floor, x, z) else {}
 	if kind == "drill" then
 		local width, depth = Grid.size(def.width, def.depth, rot)
 		target = wayOut(preview, floor, x, z, width, depth)
@@ -102,17 +107,22 @@ function Orient.best(preview: Preview.Preview, typeId: string, floor: number, x:
 			score += POINTS_THERE
 		end
 
-		local joins, blocked = false, 0
+		local joins, blocked, jams = false, 0, false
 		local outputs = Placement.outputs(def, x, z, facing)
 		for _, cell in outputs do
 			local aheadX, aheadZ = Ports.beside(cell.x, cell.z, facing)
 			if Ports.accepts(view, floor, aheadX, aheadZ, facing) then
+				for _, item in digs do
+					jams = jams or not Feeds.fits(preview, floor, aheadX, aheadZ, facing, item)
+				end
 				joins = true
 			elseif not Grid.inBounds(aheadX, aheadZ) or preview:at(floor, aheadX, aheadZ) ~= nil then
 				blocked += 1
 			end
 		end
-		if joins then
+		if jams then
+			score += FRONT_JAMS
+		elseif joins then
 			score += FRONT_JOINS
 		elseif blocked == #outputs then
 			score += FRONT_BLOCKED
