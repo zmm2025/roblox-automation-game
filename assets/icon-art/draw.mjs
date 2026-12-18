@@ -56,15 +56,15 @@ const SHADE_CLIP = `<clipPath id="shade"><path d="M256 0 V256 H0 Z"/></clipPath>
 function sparks() {
 	const c = 128;
 	const tip = { n: [c, 14], e: [234, c], s: [c, 242], w: [22, c] };
-	const bend = 34;
+	const bend = 38;
 	const star = `M${tip.n} Q${c + bend} ${c - bend} ${tip.e} Q${c + bend} ${c + bend} ${tip.s} Q${c - bend} ${c + bend} ${tip.w} Q${c - bend} ${c - bend} ${tip.n} Z`;
 	const nw = `M${c} ${c} L${tip.w} Q${c - bend} ${c - bend} ${tip.n} Z`;
 	const se = `M${c} ${c} L${tip.e} Q${c + bend} ${c + bend} ${tip.s} Z`;
 	return svg(`
 		${outline(`<path d="${star}"/>`)}
-		<path d="${star}" fill="#3B8CFF"/>
-		<path d="${nw}" fill="#9BEBFF"/>
-		<path d="${se}" fill="#1D4FD6"/>
+		<path d="${star}" fill="#4A9BFF"/>
+		<path d="${nw}" fill="#A8F0FF"/>
+		<path d="${se}" fill="#2563E8"/>
 		<path d="M${c - 22} ${c - 44} l10 -14 l10 14 l-10 14 Z" fill="#FFFFFF"/>`);
 }
 
@@ -72,13 +72,13 @@ function sparks() {
 // (white becomes the colour exactly).
 function sparkle() {
 	const c = 128;
-	const burst = starPath(c, c, 8, [118, 80], 42);
+	const burst = starPath(c, c, 8, [118, 84], 48);
 	return svg(`
 		<defs>${LIGHT_CLIP}${SHADE_CLIP}</defs>
 		${outline(`<path d="${burst}"/>`)}
-		<path d="${burst}" fill="#E4E4E4"/>
+		<path d="${burst}" fill="#F0F0F0"/>
 		<path d="${burst}" fill="#FFFFFF" clip-path="url(#light)"/>
-		<path d="${burst}" fill="#BDBDBD" clip-path="url(#shade)"/>`);
+		<path d="${burst}" fill="#C8C8C8" clip-path="url(#shade)"/>`);
 }
 
 // The Shop: a little storefront under a striped awning.

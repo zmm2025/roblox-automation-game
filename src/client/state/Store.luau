@@ -648,7 +648,7 @@ local function sayMoment(moment: Moment)
 		moment.icons[1]
 	)
 	if moment.note then
-		Store.toast(moment.note, "success", "sparkle")
+		Store.toast(moment.note, "success", "sparks")
 	end
 end
 
