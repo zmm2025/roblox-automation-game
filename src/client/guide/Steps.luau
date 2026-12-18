@@ -51,6 +51,8 @@ export type State = {
 	rimEvent: boolean?,
 	-- Up on the Top Rim.
 	onRim: boolean?,
+	-- The quest's target is met, and it waits for them to claim it on the quest card.
+	claimable: boolean?,
 }
 
 -- Something in the world to point at: where to mine, the Core, where a drill or a forge goes, where a belt goes, a
@@ -93,6 +95,8 @@ Steps.LAYER = 1
 local ENOUGH_DRILLS = 8
 -- The quests that unlock things.
 local FIRST_DRILL, FIRST_FORGE, FIRST_OFFER = 2, 3, 4
+-- Claiming is pointed out on the first quests. After that the card's pulse is enough.
+local SHOWN_CLAIMS = 2
 -- A quest that will take longer than this at the rate it's going is slow enough that another Drill is worth
 -- suggesting. Layer 1's goals are meant to take up to a minute each.
 Steps.SLOW_SECONDS = 60
@@ -165,6 +169,10 @@ function Steps.next(state: State): Step?
 			return made
 		end
 		return step("go_home", "core")
+	elseif state.claimable and state.quest <= SHOWN_CLAIMS and not state.isBuilding then
+		local made = step("claim_quest")
+		made.anchor = "orderClaim"
+		return made
 	elseif state.quest < FIRST_DRILL then
 		-- With nothing left to sell, the next quest is on its way.
 		return if state.left > 0 then mine(state, "mine_ore") else nil

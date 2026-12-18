@@ -10,8 +10,9 @@ local Types = require("../sim/Types")
 type Quest = Quests.Quest
 
 -- How far through a layer's quests a player is. `quest` is past the last one when they are all done. `part` is the goal
--- of a quest that has several, and left out for the first.
-export type Layer = { quest: number, sold: number, part: number? }
+-- of a quest that has several, and left out for the first. `met` is set when the quest's last goal is met and it waits
+-- for the player to claim it, and left out until then.
+export type Layer = { quest: number, sold: number, part: number?, met: boolean? }
 
 -- Plain data, to be saved as it is.
 export type State = {
@@ -50,16 +51,22 @@ export type Active = {
 	-- What finishing the quest would unlock.
 	unlocks: { Quests.Unlock },
 	sold: number,
+	-- Its last goal is met, and it waits for the player to claim it.
+	met: boolean,
 }
 
 export type Event =
 	{ kind: "QuestProgress", layer: number, quest: number, sold: number, count: number }
+	-- A quest's last goal is met. Nothing more counts until the player claims it.
+	| { kind: "QuestMet", layer: number, quest: number }
 	-- A goal of a quest that has more to come.
 	| { kind: "GoalComplete", layer: number, quest: number, part: number, parts: number, sparks: number }
 	-- Give a drill's next item this variant.
 	| { kind: "ForceVariant", variant: string }
 	| { kind: "QuestComplete", layer: number, quest: number, sparks: number, unlocks: { Quests.Unlock } }
-	-- `cash` is the reward for it.
+	-- The layer's last quest was claimed, and the player can break through to `layer` whenever they choose.
+	| { kind: "BreakthroughReady", layer: number }
+	-- The player broke through. `cash` is the reward for it.
 	| { kind: "Breakthrough", layer: number, cash: number }
 	-- The last quest of all. `sparks` is 0 after the first time.
 	| { kind: "Finale", sparks: number, beacon: number }
@@ -151,7 +158,26 @@ function Progress.active(state: State): Active?
 		parts = #goals,
 		unlocks = unlocksOf(state, quest),
 		sold = layer.sold,
+		met = layer.met == true,
 	}
+end
+
+-- The layer the player can break through to now, or nil. It is ready once the deepest layer's last quest is claimed,
+-- and stays ready until they choose to go. A layer that needs a Recore first never is.
+function Progress.readyLayer(state: State): number?
+	if not Progress.isLayerDone(state, state.deepest) then
+		return nil
+	end
+	local last = questsOf(state.deepest)[#questsOf(state.deepest)]
+	if last == nil then
+		return nil
+	end
+	for _, entry in unlocksOf(state, last) do
+		if entry.kind == "breakthrough" then
+			return entry.layer
+		end
+	end
+	return nil
 end
 
 -- How full the Core's meter is, from 0 to 1: the share of the deepest layer's quests done. Each one fills the same
@@ -209,6 +235,7 @@ function Progress.counts(goal: Quests.Goal, itemId: string): boolean
 	return item ~= nil and item.tags ~= nil and table.find(item.tags, goal.tag) ~= nil
 end
 
+-- Gives what a quest unlocks. A breakthrough waits for the player: see Progress.breakThrough.
 local function unlock(state: State, unlocks: { Quests.Unlock })
 	for _, entry in unlocks do
 		if entry.kind == "building" then
@@ -225,20 +252,17 @@ local function unlock(state: State, unlocks: { Quests.Unlock })
 			state.beacon = math.max(state.beacon, 1)
 		elseif entry.kind == "codexLuck" then
 			state.codexLuck = true
-		elseif entry.kind == "breakthrough" then
-			state.deepest = entry.layer
-			state.layers[entry.layer] = { quest = 1, sold = 0 }
 		end
 	end
 end
 
 -- Counts items sold, by belt or by hand, towards the active quest's goal. What is sold past its end is not carried into
--- the next one, so this completes at most one. An "upgrade" unlock is left to Upgrades.grant, and a "recipe" one to the
--- simulation's UnlockRecipe.
+-- the next goal. Meeting the last goal only marks the quest met: nothing more counts until Progress.claim, so the next
+-- quest starts counting at the claim.
 function Progress.applySales(state: State, soldCounts: Types.Counts): { Event }
 	local events: { Event } = {}
 	local active = Progress.active(state)
-	if active == nil then
+	if active == nil or active.met then
 		return events
 	end
 	local goal = active.goal
@@ -287,35 +311,65 @@ function Progress.applySales(state: State, soldCounts: Types.Counts): { Event }
 			sparks = Content.tuning.sparks.goal,
 		})
 	elseif layer.sold >= goal.count then
-		local sparks = Content.tuning.sparks
-		local hadBeacon = state.beacon > 0
-		local isLast = active.number == #questsOf(active.layer)
-		layer.quest += 1
-		layer.sold = 0
-		layer.part = nil
-		unlock(state, active.unlocks)
-		table.insert(events, {
-			kind = "QuestComplete",
-			layer = active.layer,
-			quest = active.number,
-			sparks = if isLast then sparks.lastQuestOfLayer else sparks.quest,
-			unlocks = active.unlocks,
-		})
-		if state.deepest ~= active.layer then
-			local cash = (Content.tuning.breakthroughCash :: { [number]: number })[state.deepest] or 0
-			table.insert(events, { kind = "Breakthrough", layer = state.deepest, cash = cash })
-		end
-		for _, entry in active.unlocks do
-			if entry.kind == "finale" then
-				table.insert(events, {
-					kind = "Finale",
-					sparks = if hadBeacon then 0 else sparks.finale,
-					beacon = state.beacon,
-				})
-			end
+		layer.met = true
+		table.insert(events, { kind = "QuestMet", layer = active.layer, quest = active.number })
+	end
+	return events
+end
+
+-- Claims the active quest once it is met: gives what it unlocks and starts the next one. After a layer's last quest, the
+-- next layer is ready, but nothing moves until Progress.breakThrough. Returns nothing when there is no met quest, so a
+-- claim that comes too soon, or twice, does nothing. An "upgrade" unlock is left to Upgrades.grant, and a "recipe" one
+-- to the simulation's UnlockRecipe.
+function Progress.claim(state: State): { Event }
+	local events: { Event } = {}
+	local active = Progress.active(state)
+	if active == nil or not active.met then
+		return events
+	end
+	local sparks = Content.tuning.sparks
+	local hadBeacon = state.beacon > 0
+	local isLast = active.number == #questsOf(active.layer)
+	local layer = state.layers[active.layer]
+	layer.quest += 1
+	layer.sold = 0
+	layer.part = nil
+	layer.met = nil
+	unlock(state, active.unlocks)
+	table.insert(events, {
+		kind = "QuestComplete",
+		layer = active.layer,
+		quest = active.number,
+		sparks = if isLast then sparks.lastQuestOfLayer else sparks.quest,
+		unlocks = active.unlocks,
+	})
+	local ready = Progress.readyLayer(state)
+	if ready then
+		table.insert(events, { kind = "BreakthroughReady", layer = ready })
+	end
+	for _, entry in active.unlocks do
+		if entry.kind == "finale" then
+			table.insert(events, {
+				kind = "Finale",
+				sparks = if hadBeacon then 0 else sparks.finale,
+				beacon = state.beacon,
+			})
 		end
 	end
 	return events
+end
+
+-- Opens the ready layer, when the player chooses to go: it becomes the deepest, with its first quest under way. Returns
+-- nothing when no layer is ready.
+function Progress.breakThrough(state: State): { Event }
+	local ready = Progress.readyLayer(state)
+	if ready == nil then
+		return {}
+	end
+	state.deepest = ready
+	state.layers[ready] = { quest = 1, sold = 0 }
+	local cash = (Content.tuning.breakthroughCash :: { [number]: number })[ready] or 0
+	return { { kind = "Breakthrough", layer = ready, cash = cash } }
 end
 
 -- The Sparks for claiming an item in the Codex, or one of its variants.

@@ -151,11 +151,22 @@ struct ItemCount { item: string(..32), count: u16 }
 
 -- How far the player has got. `quest` is past the layer's last one when they are all done. `part` is the goal being
 -- worked on, of `parts`, and `count` is how many it asks for, which is less on a layer that was cleared before a Recore.
+-- `met` says the quest's target is met and it waits for ClaimQuest. `ready` is the layer that BreakThrough opens, or 0.
 event Progress {
 	From: Server,
 	Type: Reliable,
 	Call: SingleAsync,
-	Data: struct { layer: u8, quest: u8, sold: u32, part: u8, parts: u8, count: u32, coreCharge: f32 }
+	Data: struct {
+		layer: u8,
+		quest: u8,
+		sold: u32,
+		part: u8,
+		parts: u8,
+		count: u32,
+		coreCharge: f32,
+		met: boolean,
+		ready: u8
+	}
 }
 
 -- What the player has unlocked, bought and found.
@@ -184,6 +195,9 @@ event Unlocks {
 
 -- Something to celebrate.
 enum RewardKind = "kind" {
+	-- A Core Quest's target is met, and it waits for the player to claim it.
+	QuestMet { layer: u8, quest: u8 },
+	-- A Core Quest was claimed.
 	Quest { layer: u8, quest: u8, sparks: u32 },
 	-- A goal of a quest that has more to come.
 	Goal { layer: u8, quest: u8, part: u8, parts: u8, sparks: u32 },
@@ -216,6 +230,20 @@ event ClaimReward {
 
 -- Collects what every Codex entry found and not yet claimed pays, in one go.
 event ClaimAllRewards {
+	From: Client,
+	Type: Reliable,
+	Call: SingleAsync
+}
+
+-- Claims the Core Quest whose target is met: gives what it unlocks and starts the next one.
+event ClaimQuest {
+	From: Client,
+	Type: Reliable,
+	Call: SingleAsync
+}
+
+-- Breaks through to the layer that is ready, now that the player chooses to go.
+event BreakThrough {
 	From: Client,
 	Type: Reliable,
 	Call: SingleAsync

@@ -4,8 +4,8 @@
 -- Type them in the chat:
 --   /cash 5000        gives cash
 --   /sparks 50        gives Sparks
---   /quest            finishes the current quest
---   /layer 2          finishes quests until that layer opens
+--   /quest            meets the current quest's target, leaving it to be claimed; claims one that is met already
+--   /layer 2          finishes and claims quests, and breaks through, until that layer opens
 --   /recore           does a Recore, once layer 4 is done
 --   /rebuild 1        builds what can be paid for of a floor's blueprint
 --   /away 60          leaves and comes back, as if that many minutes had passed
@@ -68,8 +68,9 @@ local commands: { [string]: (player: Player, ...any) -> any } = {
 		EconomyService.giveSparks(player, whole(amount, 50))
 		return true
 	end,
+	-- Meets the quest's target, leaving it to be claimed; a quest that is met already is claimed.
 	quest = function(player)
-		return ProgressService.completeQuest(player)
+		return ProgressService.meetQuest(player)
 	end,
 	layer = function(player, layer)
 		local target = math.min(whole(layer, 2), #Content.floors)

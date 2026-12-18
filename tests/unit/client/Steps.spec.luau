@@ -248,6 +248,20 @@ describe("a Drill in hand with no free rock in view", function()
 	end)
 end)
 
+describe("a met quest", function()
+	it("points at the Claim button on the first quests", function()
+		local step = Steps.next(state({ left = 0, claimable = true })) :: Steps.Step
+		expect(step.id).toBe("claim_quest")
+		expect(step.anchor).toBe("orderClaim")
+		expect(idOf(running({ left = 0, claimable = true }))).toBe("claim_quest")
+	end)
+
+	it("leaves it to the card later on, and while building", function()
+		expect(idOf(running({ quest = 3, left = 0, claimable = true }))).never.toBe("claim_quest")
+		expect(idOf({ left = 0, claimable = true, isBuilding = true })).never.toBe("claim_quest")
+	end)
+end)
+
 describe("once the first line works", function()
 	-- A player whose Drill and Forge sell Sun Bars, with Cash to spare.
 	local function working(changes: { [string]: any }): { [string]: any }
