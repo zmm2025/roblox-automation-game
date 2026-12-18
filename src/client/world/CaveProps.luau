@@ -40,6 +40,9 @@ local function frameOf(origin: CFrame, piece: Scenery.Piece): CFrame
 	if piece.flip then
 		at *= CFrame.Angles(math.pi, 0, 0)
 	end
+	if piece.roll then
+		at *= CFrame.Angles(0, 0, math.pi)
+	end
 	return at
 end
 

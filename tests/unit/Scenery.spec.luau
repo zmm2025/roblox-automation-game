@@ -54,6 +54,9 @@ end
 -- Turns a point in a piece's own axes as the piece is turned: leaned back about x and hung upside down, then turned
 -- about y.
 local function turned(piece: Scenery.Piece, x: number, y: number, z: number): (number, number, number)
+	if piece.roll then
+		x, y = -x, -y
+	end
 	if piece.flip then
 		y, z = -y, -z
 	end

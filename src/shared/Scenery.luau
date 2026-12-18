@@ -33,6 +33,8 @@ export type Piece = {
 	tilt: number?,
 	-- Hangs it upside down, from y.
 	flip: boolean?,
+	-- Turned upside down about the way it faces, from `y` up, so that rows of the same rock don't repeat.
+	roll: boolean?,
 	-- Turns it about its own up axis, in radians per second.
 	spin: number?,
 	-- Floats it up and down this many studs.
@@ -203,6 +205,10 @@ local function rockRow(
 		tile.scaleY = CEILING / TILE_HEIGHT
 		tile.scaleZ = WALL_DEPTH
 		tile.shade = random(0.35, 0.65)
+		if random(0, 1) < 0.5 then
+			tile.roll = true
+			tile.y = CEILING
+		end
 		table.insert(list, tile)
 	end
 end
@@ -216,9 +222,11 @@ function Scenery.walls(plotIndex: number, floor: number): { Piece }
 	local random = randomOf(seedOf(plotIndex, floor))
 	local west, east, back = -GALLERY, SIZE + GALLERY, -GALLERY
 	local list: { Piece } = {}
-	rockRow(list, { x = west, z = back }, { x = east, z = back }, 3, SOUTH, random)
-	rockRow(list, { x = west, z = back }, { x = west, z = WALL_END }, 2, EAST, random)
-	rockRow(list, { x = east, z = back }, { x = east, z = WALL_END }, 2, WEST, random)
+	-- Odd layers have wider rocks than even ones, so their cracks don't line up from floor to floor.
+	local wide = floor % 2
+	rockRow(list, { x = west, z = back }, { x = east, z = back }, 4 - wide, SOUTH, random)
+	rockRow(list, { x = west, z = back }, { x = west, z = WALL_END }, 3 - wide, EAST, random)
+	rockRow(list, { x = east, z = back }, { x = east, z = WALL_END }, 3 - wide, WEST, random)
 	return list
 end
 
@@ -229,7 +237,7 @@ function Scenery.seal(plotIndex: number, floor: number): { Piece }
 		list,
 		{ x = -GALLERY - 2, z = SEAL_Z },
 		{ x = SIZE + GALLERY + 2, z = SEAL_Z },
-		3,
+		3 + (plotIndex + floor) % 2,
 		SOUTH,
 		randomOf(seedOf(plotIndex, floor))
 	)

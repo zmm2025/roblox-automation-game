@@ -165,7 +165,7 @@ function FloorProps.new(plotIndex: number, floor: number, parent: Instance): Flo
 	local dress = Visuals.nodeDress[floor]
 	local tint = Kit.rock(floor, 0.5)
 	-- What the layer adds round a node, on the player's own plot.
-	local function dressNode(at: CFrame, glows: { Glow }, random: Random)
+	local function dressNode(at: CFrame, random: Random)
 		if dress == nil then
 			return
 		end
@@ -181,8 +181,8 @@ function FloorProps.new(plotIndex: number, floor: number, parent: Instance): Flo
 				CollectionService:AddTag(parts.Bob, "WorldBob")
 			end
 		end
-		if dress.vent and glows[1] then
-			local pool = Pieces.block(Vector3.new(0.1, 8.4, 8.4), glows[1].color, Enum.Material.Neon)
+		if dress.vent then
+			local pool = Pieces.block(Vector3.new(0.1, 8.4, 8.4), Kit.colors(floor).glow, Enum.Material.Neon)
 			pool.Name = "Vent"
 			pool.Shape = Enum.PartType.Cylinder
 			pool.Transparency = 0.45
@@ -208,7 +208,7 @@ function FloorProps.new(plotIndex: number, floor: number, parent: Instance): Flo
 				else random:NextNumber(Visuals.nodeScale[1], Visuals.nodeScale[2])
 			local glows, parts = place(model, name, at, grow)
 			if isOwn then
-				dressNode(at, glows, random)
+				dressNode(at, random)
 			end
 			local homes = {}
 			for _, part in parts do

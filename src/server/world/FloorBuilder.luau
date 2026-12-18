@@ -82,7 +82,10 @@ local function buildRock(parent: Instance, origin: CFrame, layer: number, pieces
 		Kit.place(
 			parent,
 			piece.model,
-			origin * CFrame.new(piece.x, piece.y, piece.z) * CFrame.Angles(0, piece.yaw, 0),
+			origin
+				* CFrame.new(piece.x, piece.y, piece.z)
+				* CFrame.Angles(0, piece.yaw, 0)
+				* (if piece.roll then CFrame.Angles(0, 0, math.pi) else CFrame.identity),
 			{
 				name = "Rock",
 				scale = Vector3.new(piece.scaleX, piece.scaleY, piece.scaleZ),
