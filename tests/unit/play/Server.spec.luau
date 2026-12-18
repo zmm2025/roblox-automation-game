@@ -72,12 +72,14 @@ local function build(session: any, player: any, commands: { any }): string
 	return request.reason
 end
 
--- Mines and sells until the first quest is done, which leaves exactly the price of a drill.
+-- Mines and sells until the first quest is done, and claims it, which leaves exactly the price of a drill.
 local function firstQuest(session: any, player: any)
 	stand(session, player, NODE.x - 1, NODE.z + 1)
 	mine(session, player, Content.quests[1][1].goal.count)
 	stand(session, player, 12, 21)
 	session:run(0.6)
+	player.client("build/net/Client").ClaimQuest.fire()
+	session:run(0.3)
 end
 
 local function kinds(rewards: { any }): { [string]: number }
@@ -119,8 +121,17 @@ describe("a new player", function()
 		expect(#heard.sold).toBe(1)
 		expect(heard.sold[1].cash).toBe(price)
 		expect(heard.sold[1].items).toEqual({ { item = "sunstone_ore", count = goal } })
-		expect(kinds(heard.rewards)).toEqual({ Discovery = 1, Quest = 1 })
+		-- Met, and waiting for the player.
+		expect(kinds(heard.rewards)).toEqual({ Discovery = 1, QuestMet = 1 })
+		expect(heard.Progress.quest).toBe(1)
+		expect(heard.Progress.met).toBe(true)
+		expect(heard.Unlocks.buildings).toEqual({})
+
+		player.client("build/net/Client").ClaimQuest.fire()
+		session:run(0.5)
+		expect(kinds(heard.rewards)).toEqual({ Discovery = 1, QuestMet = 1, Quest = 1 })
 		expect(heard.Progress.quest).toBe(2)
+		expect(heard.Progress.met).toBe(false)
 		expect(heard.Wallet.sparks).toBe(Content.tuning.sparks.quest)
 		table.sort(heard.Unlocks.buildings)
 		expect(heard.Unlocks.buildings).toEqual({ "belt", "drill" })
@@ -259,15 +270,50 @@ describe("a factory", function()
 		expect(heard.Wallet.cashPerSecond).toBeCloseTo(1, 0.25)
 	end)
 
-	it("opens the next floor after a layer's last quest", function()
+	it("only claims a quest whose target is met", function()
+		local session = start()
+		local player, heard = join(session)
+		local net = player.client("build/net/Client")
+		net.ClaimQuest.fire()
+		session:run(0.3)
+		expect(heard.Progress.quest).toBe(1)
+		expect(kinds(heard.rewards).Quest).toBe(nil)
+		economy(session).sellByHand(player, { sunstone_ore = { none = Content.quests[1][1].goal.count - 1 } })
+		net.ClaimQuest.fire()
+		session:run(0.3)
+		expect(heard.Progress.quest).toBe(1)
+		expect(heard.Progress.met).toBe(false)
+		economy(session).sellByHand(player, { sunstone_ore = { none = 1 } })
+		net.ClaimQuest.fire()
+		net.ClaimQuest.fire()
+		session:run(0.3)
+		expect(heard.Progress.quest).toBe(2)
+		expect(kinds(heard.rewards).Quest).toBe(1)
+	end)
+
+	it("opens the next floor after a layer's last quest, when the player chooses to break through", function()
 		local session = start()
 		local player, heard = join(session)
 		local progress = session.server("src/server/play/ProgressService")
 		for _ = 1, #Content.quests[1] do
-			expect(progress.completeQuest(player)).toBe(true)
+			expect(progress.meetQuest(player)).toBe(true)
+			expect(progress.claimQuest(player)).toBe(true)
 		end
 		session:run(0.5)
 		local plotIndex = session.plots.getPlot(player)
+		-- Ready, but nothing has moved.
+		expect(session.plots.getUnlocked(plotIndex)).toBe(1)
+		expect(heard.Progress.layer).toBe(1)
+		expect(heard.Progress.ready).toBe(2)
+		expect(kinds(heard.rewards).Breakthrough).toBe(nil)
+		local cashBefore = heard.Wallet.cash
+		session:run(5)
+		expect(session.plots.getUnlocked(plotIndex)).toBe(1)
+
+		player.client("build/net/Client").BreakThrough.fire()
+		session:run(0.5)
+		expect(heard.Progress.ready).toBe(0)
+		expect(heard.Wallet.cash >= cashBefore + Content.tuning.breakthroughCash[2]).toBe(true)
 		expect(session.plots.getUnlocked(plotIndex)).toBe(2)
 		expect(session.server("src/server/sim/SimService").world():floors(plotIndex)).toBe(2)
 		expect(heard.Progress.layer).toBe(2)

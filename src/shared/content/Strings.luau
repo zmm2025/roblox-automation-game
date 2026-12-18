@@ -281,7 +281,19 @@ return {
 		-- On the unlock card for a boosted recipe.
 		recipeCard = "Boosted Recipe!",
 		sparkReward = "Quest reward! +{count} Sparks",
-		breakthroughReady = "Ready to break through!",
+		-- A quest whose target is met waits on the card for the player to claim it.
+		met = "Quest done!",
+		claim = "Claim!",
+		claimTip = "Tap to claim your reward",
+		-- While building, the card is put away, so the notices say it.
+		claimWhileBuilding = "Core Quest done! Claim it on the quest card",
+		-- Every quest on the layer is claimed. The card's button opens the next one when the player is ready.
+		layerDone = "Layer {layer} done!",
+		breakThrough = "Break through!",
+		breakThroughTo = "Down to {name}",
+		breakThroughTip = "Tap when you're ready to break through to {name}",
+		-- The notice when the next layer is ready, while the card is put away for building.
+		readyWhileBuilding = "Next layer ready! Break through from the quest card",
 		unlockCard = {
 			title = "New Unlock!",
 			both = "{first} + {second}",
@@ -399,6 +411,10 @@ return {
 		join_event = {
 			prompt = "Giant Geode on the Top Rim! Tap Go",
 		},
+		-- A quest's target is met, and the quest card waits for a tap.
+		claim_quest = {
+			prompt = "Quest done! Tap Claim to get your reward",
+		},
 		-- A quest for gems: Geode rocks crack into gems by hand, or through a Geode Cracker.
 		mine_geode = {
 			prompt = "Mine a Geode for Gems!",
@@ -453,15 +469,20 @@ return {
 		depthGauge = {
 			label = "Layer {layer}",
 			short = "L{layer}",
-			charge = "Core Charge",
-			-- Shown once beside the bar.
-			chargeHint = "Sell to charge the Core. Full = break through!",
+			-- The meter under the shaft: which of the layer's Core Quests is under way.
+			quests = "Layer {layer} quests",
+			questCount = "Quest {count}/{total}",
+			-- When they are all done and the next layer waits for the player.
+			questsDone = "Ready!",
+			-- Shown once beside the bar, and again when it is tapped.
+			questsHint = "Finish all {total} Core Quests to break through to the next layer",
+			-- Tapping the next layer while it is ready breaks through.
+			breakThroughTip = "{name}: tap to break through",
 		},
 		orderCard = {
 			progress = "{count}/{target}",
 			hint = "Tap to track",
 			rewardLabel = "Unlocks",
-			ready = "Smash Floor!",
 		},
 	},
 
@@ -669,9 +690,19 @@ return {
 		rimTip = "Top Rim: tap to go up",
 		going = "Off to {name}!",
 		goingRim = "Up to the Top Rim!",
-		-- Over a lift pad, and over an Item Lift: where it goes.
+		-- Over an Item Lift, where it sends items, and on the buttons over a lift pad, where each rides to.
 		downTo = "Down to Layer {layer}",
 		upTo = "Up to Layer {layer}",
+		-- Back to the player's own plot, from the Top Rim or anywhere else: the button on the event chip, what it says
+		-- over the pad on the Rim, and what it says when it goes.
+		home = "Home",
+		homeTip = "Back to my mine",
+		homePad = "To my mine",
+		goingHome = "Back to your mine!",
+		-- When they arrive on the Top Rim.
+		rimArrived = "Tap Home, top middle, to go back to your mine",
+		-- After a breakthrough: the floor they left is still theirs, and still earning.
+		stillRunning = "Layer {layer} is still yours and still earning. Tap {layer} on the right to go back",
 		-- Over an Item Lift whose far end can't take anything.
 		blocked = "Exit blocked",
 		-- After a fall onto a layer they haven't opened: they're put back on their deepest open floor, this layer.

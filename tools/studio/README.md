@@ -88,7 +88,7 @@ It mutes only Roblox Studio in the Windows volume mixer and prints one line per 
 
 ## Testing shortcuts
 
-In a Studio playtest, chat commands skip ahead: `/layer 3` finishes quests until layer 3 opens, `/event giantGeode` starts an event now, `/away 90` acts as if 90 minutes had passed. The full list is at the top of [PlayDebug.luau](../../src/server/play/PlayDebug.luau). They do nothing in a live server.
+In a Studio playtest, chat commands skip ahead: `/quest` meets the current quest's target and leaves it waiting to be claimed (run it again to claim it), `/layer 3` finishes and claims quests and breaks through until layer 3 opens, `/event giantGeode` starts an event now, `/away 90` acts as if 90 minutes had passed. The full list is at the top of [PlayDebug.luau](../../src/server/play/PlayDebug.luau). They do nothing in a live server.
 
 A script run with `exec` reaches the same commands, and a few more, through `ServerStorage.PlayDebug`:
 
@@ -111,5 +111,5 @@ The scripts in [tests/studio](../../tests/studio) run inside a playtest and prin
 - `scripts/dev-open.mjs` sometimes fails once with "GetPlaceInfoFailure: Does not meet open place requirements". Run it again.
 - `capture` takes about 2.8 seconds a frame, so a clip made from captures is a time-lapse. The follow camera often faces the character; use `--camera` and `--look`.
 - `capture` does not draw labels set to show on top of everything, such as the break marker and the cash pop-ups. Take a screenshot of the Studio window for those.
-- `/layer` plays the breakthrough scene, which ends by moving the character to the new floor. Wait for it to finish before placing a character.
+- `/quest` on a layer's last quest leaves the next layer ready, and nothing moves the character until the Break through button is pressed. `/layer` presses it for you and plays the breakthrough scene, which ends by moving the character to the new floor. Wait for it to finish before placing a character.
 - `test-multiplayer` can lose its printed result on a long run ("Request timeout"). Read the server's Output with `console --studio <server id>` while it runs, or run it again.

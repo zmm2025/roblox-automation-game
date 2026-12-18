@@ -2,7 +2,8 @@
 --# selene: allow(mixed_table)
 -- Top centre: the server event that's running, or how long until the next one. Where there isn't room it shows only its
 -- time, and then only its icon (see TopRow). While an event on the Top Rim is on and the player isn't up there, it has a
--- Go button that rides there.
+-- Go button that rides there. While the player is away from their own mine, up there or anywhere else, the same button
+-- says Home and rides them back.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -19,6 +20,7 @@ local Store = require("../../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Text = require(ReplicatedStorage.Shared.util.Text)
 local Theme = require("../Theme")
+local Tooltip = require("../components/Tooltip")
 local Travel = require(script.Parent.Parent.Parent.play.Travel)
 
 export type Props = {
@@ -47,11 +49,17 @@ local function kind(): string?
 	return if event then event.kind else nil
 end
 
--- Whether the chip has its Go button: an event on the Rim is on, and the player isn't there. Read in a Vide scope, it
--- isn't worked out again as the player moves, so the chip looks again every second with the event's time.
-function EventChip.hasGo(): boolean
+-- Whether its button rides up to an event: one on the Rim is on, and the player isn't there.
+local function goesToEvent(): boolean
 	local current = kind()
 	return current ~= nil and ON_RIM[current] == true and not Travel.onRim()
+end
+
+-- Whether the chip has its button: Go, for an event on the Rim, or Home, for a player away from their own mine. Read in
+-- a Vide scope, it isn't worked out again as the player moves, so the chip looks again every second with the event's
+-- time.
+function EventChip.hasGo(): boolean
+	return goesToEvent() or Travel.isAway()
 end
 
 -- What it says, in each part, in a form.
@@ -121,16 +129,31 @@ function EventChip.View(props: Props): any
 				return EventChip.hasGo()
 			end,
 			Activated = function()
-				Store.toast(Strings.travel.goingRim, "info", "lift")
-				Travel.go(Travel.RIM, true)
+				if goesToEvent() then
+					Store.toast(Strings.travel.goingRim, "info", "lift")
+					Travel.go(Travel.RIM, true)
+				else
+					Travel.home()
+				end
 			end,
 			Anchors.set("eventGo"),
+			Tooltip.attach(function()
+				Store.event()
+				return if goesToEvent() then nil else Strings.travel.homeTip
+			end),
 			Shape.corner(Theme.radius.round),
-			Shape.fill(Theme.fills.green),
+			Shape.fill(function()
+				Store.event()
+				return if goesToEvent() then Theme.fills.green else Theme.fills.blue
+			end),
 			Shape.outline(Theme.stroke.thin),
 			Label({
-				Text = Strings.events.go,
+				Text = function()
+					Store.event()
+					return if goesToEvent() then Strings.events.go else Strings.travel.home
+				end,
 				size = height * 0.45,
+				fit = true,
 				Size = UDim2.fromScale(1, 1),
 			}),
 		}),

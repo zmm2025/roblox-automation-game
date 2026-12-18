@@ -1,16 +1,19 @@
 --!strict
 --# selene: allow(mixed_table)
 -- Right edge: the mine shaft, one cell per layer, with a stop for the Top Rim over it. A pin marks the player's floor,
--- and the Core Drill bores down as it charges towards the next breakthrough. Layers below it are dark. Tapping an open
--- layer, or the Rim, rides there.
+-- and the Core Drill bores down as the layer's Core Quests are done. Layers below it are dark. Tapping an open layer, or
+-- the Rim, rides there. Under it, which of the layer's quests is under way. Once they are all claimed the next layer
+-- pulses, and tapping it breaks through.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Content = require(ReplicatedStorage.Shared.content.Content)
 local Icon = require("../components/Icon")
 local Label = require("../components/Label")
 local Motion = require("../Motion")
 local New = require("../New")
 local Props = require("../Props")
+local Quests = require(script.Parent.Parent.Parent.play.Quests)
 local Shape = require("../components/Shape")
 local Store = require("../../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
@@ -71,9 +74,15 @@ local COMPACT = {
 	hintHeight = 40,
 	hintText = 12,
 }
--- How long the Core Charge bar says what it is, the first time it's seen filling.
+-- How long the quest count says what it is: the first time it's seen filling, and when it's tapped.
 local HINT_SECONDS = 8
 local hinted = false
+
+-- How many Core Quests the deepest layer has.
+local function questTotal(): number
+	local quests = Content.quests[Store.deepestFloor()]
+	return if quests then #quests else 0
+end
 
 local function unlocked(number: number): boolean
 	return number <= Store.deepestFloor()
@@ -83,9 +92,12 @@ local function nameOf(number: number): string
 	return Strings.layers[number].name
 end
 
--- Rides to a layer, saying so.
+-- Rides to a layer, saying so. The layer that is ready to break through to breaks through.
 local function goTo(number: number)
-	if not unlocked(number) or number == Store.currentFloor() then
+	if number == Quests.readyLayer() then
+		Quests.breakThrough()
+		return
+	elseif not unlocked(number) or number == Store.currentFloor() then
 		return
 	end
 	Store.toast(Text.fill(Strings.travel.going, { name = nameOf(number) }), "info", "lift")
@@ -136,7 +148,9 @@ return function(props: Props): any
 				goTo(number)
 			end,
 			Tooltip.attach(function()
-				if not unlocked(number) then
+				if number == Quests.readyLayer() then
+					return Text.fill(Strings.hud.depthGauge.breakThroughTip, { name = nameOf(number) })
+				elseif not unlocked(number) then
 					return nameOf(number)
 				end
 				local template = if number == Store.currentFloor() then Strings.travel.here else Strings.travel.goTo
@@ -144,9 +158,15 @@ return function(props: Props): any
 			end),
 			Shape.corner(cellRadius),
 			Shape.fill(function()
-				return if unlocked(number) then open else shut
+				return if unlocked(number) or number == Quests.readyLayer() then open else shut
 			end),
 			Shape.bevel(cellRadius, 0.5),
+			-- The layer that waits for the player to break through.
+			New("UIScale")({
+				Motion.breathe(function()
+					return number == Quests.readyLayer()
+				end, 1.12),
+			}),
 			Label({
 				Text = tostring(number),
 				size = layout.number,
@@ -264,14 +284,34 @@ return function(props: Props): any
 		}),
 	})
 
-	local charge = New("Frame")({
+	-- The first time the bar is seen filling, and when it's tapped, a few words beside it say what it is.
+	local hint = Vide.source(false)
+	local hintTurn = 0
+	local function showHint()
+		hintTurn += 1
+		local turn = hintTurn
+		hint(true)
+		task.delay(HINT_SECONDS, function()
+			if hintTurn == turn then
+				hint(false)
+			end
+		end)
+	end
+
+	local charge = New("TextButton")({
 		Name = "Charge",
+		Text = "",
+		AutoButtonColor = false,
+		Selectable = false,
 		AnchorPoint = Vector2.new(1, 1),
 		Position = UDim2.fromScale(1, 1),
 		Size = UDim2.fromOffset(layout.width, layout.foot),
 		BackgroundColor3 = Theme.colors.white,
 		Active = true,
-		Tooltip.attach(Strings.hud.depthGauge.charge),
+		Activated = showHint,
+		Tooltip.attach(function()
+			return Text.fill(Strings.hud.depthGauge.questsHint, { total = questTotal() })
+		end),
 		Shape.corner(layout.radius),
 		Shape.fill(function()
 			return if Store.coreCharge() >= 1 then Theme.fills.gold else Theme.fills.panel
@@ -285,47 +325,72 @@ return function(props: Props): any
 		}),
 		if layout.caption > 0
 			then Label({
-				Text = Strings.hud.depthGauge.charge,
+				Text = function()
+					return Text.fill(Strings.hud.depthGauge.quests, { layer = Store.deepestFloor() })
+				end,
 				size = layout.caption,
 				font = "bodyHeavy",
 				color = Theme.colors.muted,
-				Position = UDim2.fromOffset(0, 6),
-				Size = UDim2.new(1, 0, 0, layout.caption + 2),
+				fit = true,
+				Position = UDim2.fromOffset(4, 6),
+				Size = UDim2.new(1, -8, 0, layout.caption + 2),
 			})
 			else nil,
 		New("Frame")({
 			Name = "Row",
 			BackgroundTransparency = 1,
-			Position = UDim2.fromOffset(0, if layout.caption > 0 then layout.caption + 6 else 0),
-			Size = UDim2.new(1, 0, 1, if layout.caption > 0 then -layout.caption - 8 else 0),
+			Position = UDim2.fromOffset(4, if layout.caption > 0 then layout.caption + 6 else 0),
+			Size = UDim2.new(1, -8, 1, if layout.caption > 0 then -layout.caption - 12 else -5),
 			New("UIListLayout")({
 				FillDirection = Enum.FillDirection.Horizontal,
 				HorizontalAlignment = Enum.HorizontalAlignment.Center,
 				VerticalAlignment = Enum.VerticalAlignment.Center,
 				Padding = UDim.new(0, 4),
 			}),
-			Icon({ name = "core", size = layout.footText * 1.1, LayoutOrder = 1 }),
+			if layout.caption > 0 then Icon({ name = "core", size = layout.footText * 1.1, LayoutOrder = 1 }) else nil,
 			Label({
 				Text = function()
-					return `{math.floor(Store.coreCharge() * 100)}%`
+					local total = questTotal()
+					if Store.coreCharge() >= 1 then
+						return Strings.hud.depthGauge.questsDone
+					end
+					local count = math.clamp(Store.quest(), 1, math.max(total, 1))
+					return Text.fill(Strings.hud.depthGauge.questCount, { count = count, total = total })
 				end,
 				size = layout.footText,
-				AutomaticSize = Enum.AutomaticSize.X,
-				Size = UDim2.fromScale(0, 1),
+				fit = true,
+				Size = UDim2.new(1, if layout.caption > 0 then -layout.footText * 1.1 - 4 else 0, 1, 0),
 				LayoutOrder = 2,
+			}),
+		}),
+		-- How far through the layer's quests: the same share as the drill down the shaft.
+		New("Frame")({
+			Name = "Bar",
+			AnchorPoint = Vector2.new(0, 1),
+			Position = UDim2.new(0, layout.radius * 0.6, 1, -4),
+			Size = UDim2.new(1, -layout.radius * 1.2, 0, 4),
+			BackgroundColor3 = Theme.colors.ink,
+			BackgroundTransparency = 0.4,
+			BorderSizePixel = 0,
+			Shape.corner(Theme.radius.round),
+			New("Frame")({
+				Name = "Fill",
+				BackgroundColor3 = Theme.colors.mint,
+				BorderSizePixel = 0,
+				Motion.animate({
+					Size = function()
+						return UDim2.fromScale(Store.coreCharge(), 1)
+					end,
+				}, Theme.motion.travel),
+				Shape.corner(Theme.radius.round),
 			}),
 		}),
 	})
 
-	-- The first time the bar is seen filling, a few words beside it say what it is.
-	local hint = Vide.source(false)
 	Vide.effect(function()
 		if not hinted and Store.coreCharge() > 0 then
 			hinted = true
-			hint(true)
-			task.delay(HINT_SECONDS, function()
-				hint(false)
-			end)
+			Vide.untrack(showHint)
 		end
 	end)
 	local chargeHint = New("Frame")({
@@ -340,7 +405,9 @@ return function(props: Props): any
 		Shape.fill(Theme.fills.panel),
 		Shape.outline(Theme.stroke.medium),
 		Label({
-			Text = Strings.hud.depthGauge.chargeHint,
+			Text = function()
+				return Text.fill(Strings.hud.depthGauge.questsHint, { total = questTotal() })
+			end,
 			size = layout.hintText,
 			fit = true,
 			TextWrapped = true,

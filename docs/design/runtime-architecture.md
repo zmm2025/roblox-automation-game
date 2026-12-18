@@ -63,7 +63,7 @@ Batches (a belt drag, a blueprint paste, or an undo) are validated all-or-nothin
 
 - Each tick, per plot: `SimService` calls `world:drainStats(plot)` and fires `SimService.statsDrained`. Cash earned equals the sum over sold items of `baseValue x variantMultiplier x count`, multiplied by the player's global multipliers (Core Shards (`shards`), Friend Boost, and active server events), rounded down and accumulated with a fractional carry so nothing is lost to rounding.
 - The Cash wallet is a Luau number (`float64`). The simulation never sees it.
-- `ProgressService` adds sold counts to the active Core Quest. On completion it grants the quest's unlocks, fires the reward (including the Sparks (`sparks`) reward), and for a layer's final quest pays the breakthrough's Cash and calls `SimService.unlockFloor` to issue `UnlockFloor` and open the floor in `PlotService`.
+- `ProgressService` adds sold counts to the active Core Quest. When its target is met it fires `Reward QuestMet` and counts nothing more until the player sends `ClaimQuest`; a quest of several goals moves from one goal to the next by itself. The claim grants the quest's unlocks and fires the reward (including the Sparks (`sparks`) reward). Claiming a layer's final quest makes the next layer ready (`Progress.ready`) without opening it; `BreakThrough` then pays the breakthrough's Cash and calls `SimService.unlockFloor` to issue `UnlockFloor` and open the floor in `PlotService`. Both are checked by `rules/Progress` and refused when the quest isn't met or no layer is ready.
 - **Upgrade tracks:** `Upgrades.canBuy` checks the price, and that quests have put the level on sale. Core Boost is passed to `Wallet.earn` with the plot's levels. After buying Belt Speed, the server issues the `SetTier` commands from `Upgrades.beltCommands`; a new belt, bridge, splitter, sorter, lift, or cargo tube is placed at `Upgrades.placeTier`.
 - **Live and offline rates:** `EconomyService` maintains a ring of `60` one-second buckets per plot of *base* Cash (excluding variant multipliers and timed boosts above x1) plus a 10-minute average. `cashPerSecond` shown on the HUD is the mean of the last `10` seconds. The **offline rate** saved on leave is `max(mean of last 2 minutes, mean of last 10 minutes)`. `Sim.measureRate` is kept for balance tooling only; it is too slow to run when a player leaves.
 
@@ -96,10 +96,10 @@ Generated network code is not committed; it is produced by the build, test, and 
 | `PlotHash` | unreliable | `plot, tick, hash` | Every `50` ticks (on a different tick per plot), to subscribers |
 | `Clock` | unreliable | `tick, serverTime` | Once per second to everyone, and with each snapshot |
 | `Wallet` | reliable | `cash, cashPerSecond, sparks, shards, lifetime` | At most `5` per second, to the owner, only on change |
-| `Progress` | reliable | `layer, quest, sold, part, parts, count, coreCharge`; `quest` is past the layer's last when they are all done | At most `5` per second, to the owner, only on change |
+| `Progress` | reliable | `layer, quest, sold, part, parts, count, coreCharge, met, ready`; `quest` is past the layer's last when they are all done; `met` says the quest waits to be claimed, and `ready` is the layer a break-through would open, or 0 | At most `5` per second, to the owner, only on change |
 | `Unlocks` | reliable | `buildings[], tiers[], upgrades[], tracks[], codexLuck, codexFound, codexTotal, recipes[], recores, recoreReady, beacon` | On join and on change, to the owner |
 | `Backpack` | reliable | `count, capacity` | On change, to the owner |
-| `Reward` | reliable | One of `Quest { layer, quest, sparks }`, `Goal { layer, quest, part, parts, sparks }`, `Finale { sparks, beacon }`, `Recored { shards, recores }`, `Breakthrough { layer, cash }`, `Variant { variant }`, `Discovery { item, variant }`, `Claimed { sparks }` | To the owner, just before the `Progress` and `Unlocks` that go with it: drives fanfare |
+| `Reward` | reliable | One of `QuestMet { layer, quest }`, `Quest { layer, quest, sparks }`, `Goal { layer, quest, part, parts, sparks }`, `Finale { sparks, beacon }`, `Recored { shards, recores }`, `Breakthrough { layer, cash }`, `Variant { variant }`, `Discovery { item, variant }`, `Claimed { sparks }` | To the owner, just before the `Progress` and `Unlocks` that go with it: drives fanfare |
 | `Codex` | reliable | `items[]` of `{ item, found, claimed }`, with one bit per variant (`none` first) | On joining and whenever an entry is found or claimed, to the owner, at most once per server step. The HUD's unclaimed count comes from it |
 | `MineResult` | reliable | `floor, node, hit` (`Ore`, `Crack`, `Gem`, or `BagFull`), `plot` when it was someone else's | Answer to a `MineHit` that landed |
 | `StrikeResult` | reliable | `id, hit` | Answer to a `StrikeHit` that landed |
@@ -124,7 +124,8 @@ Generated network code is not committed; it is produced by the build, test, and 
 | `RequestResync` | `{ plot }` |
 | `MineHit` | `{ floor, node, plot? }`; `node` is its place in the floor's list, and `plot` is someone else's whose Hyper Vein it is. Dropped unless it's in reach and the pickaxe has cooled down |
 | `StrikeHit` | `{ id }`: a meteor or the Giant Geode |
-| `LiftRide` | Later milestone |
+| `ClaimQuest` | Claims the current Core Quest once its target is met. Shares the claim rate limit with `ClaimReward` |
+| `BreakThrough` | Opens the next layer once the last quest is claimed, and pays its Cash; the client plays the ride on the `Reward Breakthrough` |
 | `ClaimReward` | `{ item, variant }`: a Codex entry |
 | `ClaimAllRewards` | Claims every found, unclaimed Codex entry for one rate-limit token, answered with a single `Reward Claimed` |
 | `BuyUpgrade` | `{ id, max }`: the next level of an upgrade track, or with `max` as many as can be paid for |
@@ -183,7 +184,7 @@ Everything the HUD displays flows through `src/client/state/Store`. Network hand
 | Studio, published, with API access enabled | `ProfileSaves` | `StudioPlayers`, so testing can't touch players' saves |
 | Studio otherwise, including an unpublished place | `MemorySaves`: kept until the playtest stops | none |
 
-- **When it saves:** every 5 minutes, at a Breakthrough, when the player leaves, and when the server shuts down.
+- **When it saves:** every 5 minutes, when a layer becomes ready to break through, at a Breakthrough, when the player leaves, and when the server shuts down.
 - **One server at a time:** a server that wants a save asks the one that has it to let go, and takes it after about 45 seconds without an answer. The player is made to leave the server that lost it, and nothing that server does can reach the save any more.
 - **A save that won't open:** it's tried again for 2 minutes, while the player can't build or earn. Then they're told and made to leave. A save that can't be read, or that a newer version of the game wrote, makes them leave at once. None of these change the save.
 
