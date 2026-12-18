@@ -158,7 +158,7 @@ export type Stuck = { plotIndex: number, floor: number, x: number, z: number, at
 -- A soft flash over the whole screen.
 export type Flash = { id: number, color: Color3, strength: number }
 
-export type Screen = "shop" | "codex" | "recore" | "settings" | "more" | "recipes" | "build"
+export type Screen = "shop" | "codex" | "recore" | "settings" | "build"
 
 local MAX_TOASTS = 2
 local TOAST_SECONDS = 3.5
@@ -222,10 +222,8 @@ local Store = {
 	codex = source({ found = 0, total = 0 }),
 	-- Which items and variants have been found, and claimed, as the server says.
 	codexBook = source({} :: Codex.State),
-	-- The item to show when the Codex opens.
+	-- The item to show when the Collection opens, or to go to while it is open.
 	codexFocus = source(nil :: string?),
-	-- The item to show when Recipes opens, instead of the quest's.
-	recipeFocus = source(nil :: string?),
 	discovery = source(nil :: Discovery?),
 	reveal = source(nil :: Reveal?),
 	look = source(nil :: Look?),
@@ -519,13 +517,7 @@ function Store.unclaimed(): number
 	return #Codex.unclaimed(Store.codexBook())
 end
 
--- Opens Recipes at an item, or at what the quest asks for.
-function Store.openRecipes(item: string?)
-	Store.recipeFocus(item)
-	Store.openScreen("recipes")
-end
-
--- Opens the Codex at an item.
+-- Opens the Collection at an item: its page says how to get it.
 function Store.openCodex(item: string?)
 	Store.codexFocus(item)
 	Store.openScreen("codex")

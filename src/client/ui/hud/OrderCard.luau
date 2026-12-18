@@ -2,7 +2,7 @@
 --# selene: allow(mixed_table)
 -- The current Core Order: what to sell, how far along it is, and what it unlocks. Once its target is met it waits,
 -- pulsing, for a tap that claims it; after a layer's last one, a tap breaks through to the next layer. Until then a tap
--- does what `onActivated` says.
+-- shows how to make it (`onActivated`).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 

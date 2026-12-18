@@ -235,14 +235,17 @@ local function ChoiceRow(
 			PaddingLeft = UDim.new(0, layout.pad),
 			PaddingRight = UDim.new(0, layout.pad * 0.6),
 		}),
+		-- On two lines when it's long, such as "Hide other players' items", rather than tiny on one.
 		Label({
 			Text = label,
 			size = layout.name,
 			fit = true,
+			TextWrapped = true,
 			TextXAlignment = Enum.TextXAlignment.Left,
-			Size = UDim2.new(0, layout.label - layout.pad * 0.5, 0.5, 0),
+			Size = UDim2.new(0, layout.label - layout.pad * 0.5, 0.85, 0),
 			AnchorPoint = Vector2.new(0, 0.5),
 			Position = UDim2.fromScale(0, 0.5),
+			New("UITextSizeConstraint")({ MaxTextSize = layout.name }),
 		}),
 		New("Frame")({
 			Name = "Options",

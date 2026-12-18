@@ -136,9 +136,8 @@ local function showUnlocks(unlocks: { any }, note: string)
 			table.insert(icons, icon)
 			if unlock.kind == "track" or unlock.kind == "upgrade" then
 				Store.setDot("shop", true)
-				Spotlight.show("menu")
-			elseif unlock.kind == "building" then
-				Spotlight.showPart(unlock.id)
+				-- The guide points at the Shop for it only if there is a level to buy.
+				Spotlight.showUpgrade(unlock.id, Store.upgrades()[unlock.id] or 1)
 			end
 		end
 	end
@@ -200,12 +199,10 @@ local function hearReward(reward: any)
 	elseif reward.kind == "Breakthrough" then
 		task.delay(UNLOCK_SECONDS, Breakthrough.play, reward.layer, reward.cash)
 	elseif reward.kind == "Variant" then
-		-- Its moment comes when it shows up on a belt. The first Shiny is explained as it comes.
+		-- Its moment comes when it shows up on a belt. The first Sparkling one is explained as it comes, by the guide,
+		-- which points at it.
 		local isFirst = reward.variant == "shiny" and not hasSeenShiny
 		hasSeenShiny = hasSeenShiny or isFirst
-		if isFirst then
-			Store.toast(Strings.tutorial.first_shiny.prompt, "rare", "sparkle")
-		end
 		Reveals.announce(reward.variant, isFirst)
 	elseif reward.kind == "Discovery" then
 		-- Its card makes the sound.

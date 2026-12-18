@@ -7,6 +7,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Anchors = require("../Anchors")
 local Content = require(ReplicatedStorage.Shared.content.Content)
 local Icon = require("../components/Icon")
 local Label = require("../components/Label")
@@ -147,6 +148,8 @@ return function(props: Props): any
 			Activated = function()
 				goTo(number)
 			end,
+			-- For the guide, which points out that these go to each layer.
+			Anchors.set(`floor{number}`),
 			Tooltip.attach(function()
 				if number == Quests.readyLayer() then
 					return Text.fill(Strings.hud.depthGauge.breakThroughTip, { name = nameOf(number) })

@@ -56,31 +56,31 @@ return {
 			desc = "Crack it open for a surprise gem.",
 		},
 		gem_common = {
-			name = "Cloud Quartz",
-			desc = "A neat silver crystal found inside geodes.",
+			name = "Quartz",
+			desc = "A neat silver crystal found inside Geodes.",
 		},
 		gem_uncommon = {
-			name = "Glow Jade",
+			name = "Jade",
 			desc = "A bright mint stone with a soft shine.",
 		},
 		gem_rare = {
-			name = "Sky Sapphire",
+			name = "Sapphire",
 			desc = "A deep blue gem sparkling with light.",
 		},
 		gem_epic = {
-			name = "Royal Amethyst",
+			name = "Amethyst",
 			desc = "A bold purple crystal bursting with energy.",
 		},
 		gem_legendary = {
-			name = "Solar Diamond",
+			name = "Diamond",
 			desc = "A dazzling golden gem worth huge cash.",
 		},
 		gem_mythic = {
-			name = "Dragon Ruby",
+			name = "Ruby",
 			desc = "A blazing red jewel pulsing with heat.",
 		},
 		gem_secret = {
-			name = "Rainbow Heart",
+			name = "Opal",
 			desc = "An ultra-rare rainbow gem crowned in light.",
 		},
 		prism_ore = {
@@ -88,8 +88,8 @@ return {
 			desc = "Raw crystal chunks full of bright color.",
 		},
 		prism_lens = {
-			name = "Prism Lens",
-			desc = "A polished crystal lens that bends light.",
+			name = "Prism Crystal",
+			desc = "A polished crystal that splits light into rainbows.",
 		},
 		sun_prism = {
 			name = "Solar Crown",
@@ -152,8 +152,8 @@ return {
 
 	variants = {
 		shiny = {
-			name = "Shiny",
-			banner = "Shiny drop! 10x cash",
+			name = "Sparkling",
+			banner = "Sparkling drop! 10x cash",
 		},
 		golden = {
 			name = "Golden",
@@ -164,8 +164,8 @@ return {
 			banner = "PRISMATIC! 500x cash!",
 		},
 		voidheart = {
-			name = "Voidheart",
-			banner = "VOIDHEART! 5,000x COSMIC DROP!",
+			name = "Cosmic",
+			banner = "COSMIC! 5,000x CASH DROP!",
 		},
 	},
 
@@ -242,9 +242,11 @@ return {
 	channels = { "Red", "Orange", "Yellow", "Green", "Cyan", "Blue", "Purple", "Pink" },
 
 	tiers = {
-		[1] = "Mk 1",
-		[2] = "Mk 2",
-		[3] = "Mk 3",
+		[1] = "Level 1",
+		[2] = "Level 2",
+		[3] = "Level 3",
+		-- Where there's little room, such as the badge over a building.
+		short = { "Lv 1", "Lv 2", "Lv 3" },
 		upgradeToast = "Upgraded to {tier}!",
 		upgradeSlam = "{tier}!",
 	},
@@ -275,8 +277,8 @@ return {
 			hyperVein = "Hyper Veins twice as often",
 			recore = "Recore",
 			finale = "Star Beacon",
-			-- Claiming Codex entries starts raising the chance of rare finds.
-			codexLuck = "Codex Luck",
+			-- From then on, claiming what the Collection has found raises the chance of rare finds.
+			codexLuck = "Luck from your Collection",
 		},
 		-- On the unlock card for a boosted recipe.
 		recipeCard = "Boosted Recipe!",
@@ -304,7 +306,8 @@ return {
 			start = "Sell {count}x {item} in {time}",
 			-- What it asks for when any of a kind will do.
 			anyTag = "any {tag}",
-			win = "Rush cleared! +{cash}",
+			-- What it asked for, and what it paid.
+			win = "Rush Quest done: {count}x {item} sold in time! +{cash}",
 			expired = "Rush Quest time ran out",
 			progress = "{count}/{target}",
 			reward = "+{cash} and {sparks} Sparks",
@@ -324,45 +327,70 @@ return {
 		first_sale = {
 			prompt = "Walk to the Core to sell",
 		},
-		-- Getting a part in hand: from outside build mode, and in it.
+		-- Getting a part in hand: from outside build mode, and in it. The `_why` ones say what it's for, from the step's
+		-- `why`.
 		pick_part = {
-			prompt = "Grab a {part}",
-			keyboard = "Press {key} to grab a {part}",
-			touch = "Tap Build to grab a {part}",
-			gamepad = "Press {key} to grab a {part}",
+			prompt = "Pick a {part}",
+			keyboard = "Press {key} to pick a {part}",
+			touch = "Tap Build to pick a {part}",
+			gamepad = "Press {key} to pick a {part}",
 		},
 		pick_part_building = {
-			prompt = "Grab a {part}",
-			keyboard = "Press {key} to grab a {part}",
+			prompt = "Pick a {part}",
+			keyboard = "Press {key} to pick a {part}",
 			touch = "Tap the {part}",
-			gamepad = "Press {key} to grab a {part}",
+			gamepad = "Press {key} to pick a {part}",
+		},
+		pick_part_why = {
+			prompt = "Pick a {part}: {why}",
+			keyboard = "Press {key} for a {part}: {why}",
+			touch = "Tap Build for a {part}: {why}",
+			gamepad = "Press {key} for a {part}: {why}",
+		},
+		pick_part_building_why = {
+			prompt = "Pick a {part}: {why}",
+			keyboard = "Press {key} for a {part}: {why}",
+			touch = "Tap the {part}: {why}",
+			gamepad = "Press {key} for a {part}: {why}",
 		},
 		place_drill = {
 			prompt = "Place Drill on the glowing rock",
 			keyboard = "Click the glowing rock to place",
 			touch = "Tap glowing rock, then green check",
 			gamepad = "Aim at glowing rock, press {key}",
+			why = "it mines for you",
 		},
 		draw_belt = {
 			prompt = "Drag a Belt to the Core",
 			keyboard = "Drag a Belt to the Core",
 			touch = "Drag a Belt to the Core",
 			gamepad = "Hold {key}, drag Belt to the Core",
+			why = "it carries ore to sell",
 		},
+		-- A suggestion, for a Drill whose ore goes nowhere: what they have comes before anything new.
+		join_drill = {
+			prompt = "Belt this Drill to the Core to sell its ore",
+			why = "this Drill's ore goes nowhere",
+		},
+		-- A suggestion, only when the quest is going slowly and they have plenty of Cash.
 		second_drill = {
-			prompt = "Place another Drill for more ore",
+			prompt = "Quest going slow? Another Drill mines more",
+			why = "the quest goes faster",
 		},
 		second_forge = {
-			prompt = "Add a Forge to this Belt",
+			prompt = "Put a Forge here: Sun Bars sell for 4x",
+			why = "Sun Bars sell for 4x",
 		},
 		place_forge = {
-			prompt = "Build a Forge for 4x Sun Bars",
+			prompt = "Put a Forge here: Sun Bars sell for 4x",
+			why = "Sun Bars sell for 4x",
 		},
 		join_forge = {
-			prompt = "Drag Belt from Forge to the Core",
+			prompt = "Belt the Forge to the Core",
+			why = "to sell its Sun Bars",
 		},
 		save_drill = {
-			prompt = "Mine more to buy a Drill",
+			prompt = "Mine more Sunstone to buy a Drill",
 		},
 		save_forge = {
 			prompt = "Mine more to buy a Forge",
@@ -376,24 +404,19 @@ return {
 			touch = "Tap Done to mine again",
 			gamepad = "Press {key} to mine again",
 		},
-		open_build = {
-			prompt = "Open Build to upgrade a {part}",
-			keyboard = "Press {key} to upgrade a {part}",
-			touch = "Tap Build to upgrade a {part}",
-			gamepad = "Press {key} to upgrade a {part}",
-		},
-		-- {part} is the building a quest has just let go up a Mk.
+		-- {part} is the building a quest has just let go up a Level.
 		upgrade_part = {
-			prompt = "Upgrade a {part} to Mk 2",
-			keyboard = "Point at a {part}, press {key}",
-			touch = "Tap a {part}, then Upgrade",
-			gamepad = "Aim at a {part}, press {key}",
+			prompt = "Upgrade a {part} to Level 2: it runs 2x",
+			keyboard = "Point at a {part}, press {key}: it runs 2x",
+			touch = "Tap a {part}, then Upgrade: it runs 2x",
+			gamepad = "Aim at a {part}, press {key}: it runs 2x",
 		},
+		-- An upgrade worth buying. {name} is the upgrade, and {why} what it does, from `upgradeWhy`.
 		open_shop = {
-			prompt = "New upgrade! Open the Shop",
+			prompt = "Open the Shop for {name}",
 		},
 		buy_upgrade = {
-			prompt = "Buy your first upgrade!",
+			prompt = "{name}: {why}",
 		},
 		go_home = {
 			prompt = "Head back to your mine",
@@ -413,9 +436,10 @@ return {
 		claim_quest = {
 			prompt = "Quest done! Tap Claim to get your reward",
 		},
-		-- A quest for gems: Geode rocks crack into gems by hand, or through a Geode Cracker.
-		mine_geode = {
-			prompt = "Mine a Geode for Gems!",
+		-- A quest for gems. Before the Geode Cracker is unlocked, by hand: what it's for, and how far along. {sold} and
+		-- {goal} are the quest's.
+		gem_by_hand = {
+			prompt = "Gems {sold}/{goal}: hit a Geode 6 times to crack one",
 		},
 		leave_build_geode = {
 			prompt = "Close Build to mine a Geode",
@@ -423,8 +447,24 @@ return {
 			touch = "Tap Done to mine a Geode",
 			gamepad = "Press {key} to mine a Geode",
 		},
+		-- Once the Geode Cracker is unlocked: a Drill on a Geode rock, a Cracker on its belt, and a belt on to the Core.
+		gem_drill = {
+			prompt = "Sell {goal} Gems: put a Drill on a Geode",
+			why = "Gems come from Geodes",
+		},
+		gem_cracker = {
+			prompt = "Put a Geode Cracker here: it turns Geodes into Gems",
+			why = "it turns Geodes into Gems",
+		},
+		gem_join = {
+			prompt = "Belt the Cracker to the Core to sell Gems",
+			why = "to sell its Gems",
+		},
+		gem_save = {
+			prompt = "Save up for a Geode Cracker: it makes Gems",
+		},
 		geode_line = {
-			prompt = "Put a Drill on a Geode and belt it to the Cracker",
+			prompt = "Belt your Geode Drill into the Cracker",
 		},
 		find_geodes = {
 			prompt = "Geodes are on Layer {layer}. Tap {layer} on the right",
@@ -439,13 +479,33 @@ return {
 		track_broken = {
 			prompt = "This line stops here. Fix it to sell more!",
 		},
+		-- Said once, as a notice, the first time each comes up. {times} is what it sells for.
 		first_shiny = {
-			prompt = "A Shiny! Rare drops pay 10x Cash!",
+			prompt = "A Sparkling find! It sells for {times}x. See the arrow",
+		},
+		first_vein = {
+			prompt = "Hyper Vein! Hit it {hits} times: this floor runs {times}x faster",
+		},
+		geodes_whole = {
+			prompt = "Drills send out whole Geodes. A Geode Cracker, or 6 hits, makes a Gem",
 		},
 		first_meteor = {
 			prompt = "A meteor landed! Mine it for loot",
 		},
-	} :: { [string]: { prompt: string, keyboard: string?, touch: string?, gamepad: string? } },
+		-- Once a second layer is open, pointing at the layer numbers on the right.
+		travel = {
+			prompt = "Tap a layer number to travel there",
+		},
+	} :: { [string]: { prompt: string, keyboard: string?, touch: string?, gamepad: string?, why: string? } },
+
+	-- What the guide says an upgrade in the Shop is good for, beside its name.
+	upgradeWhy = {
+		pickaxe_power = "more ore every hit",
+		core_boost = "everything sells for more",
+		belt_speed = "belts carry items faster",
+		bigger_bag = "carry more before selling",
+		offline_vault = "earn more while away",
+	} :: { [string]: string },
 
 	hud = {
 		cashPerSecond = "+{cash}/s",
@@ -458,11 +518,9 @@ return {
 		cardLine = "{title} {name}",
 		buildButton = "Build",
 		shop = "Shop",
-		codex = "Codex",
+		codex = "Collection",
 		recore = "Recore",
-		more = "More",
 		settings = "Settings",
-		recipes = "Recipes",
 		salePopup = "+{cash}",
 		depthGauge = {
 			label = "Layer {layer}",
@@ -479,7 +537,8 @@ return {
 		},
 		orderCard = {
 			progress = "{count}/{target}",
-			hint = "Tap to track",
+			-- Tapping the card while the quest is on opens the Collection at how to make what it asks for.
+			hint = "Tap: how to make it",
 			rewardLabel = "Unlocks",
 		},
 	},
@@ -584,25 +643,27 @@ return {
 		makes = "Makes",
 		needs = "Needs",
 		upgradeCost = "Upgrade {cash}",
-		-- Under an upgrade's price: what the next Mk changes.
+		-- Under an upgrade's price: what the next Level changes.
 		upgradeRate = "{from} to {to}/min",
 		upgradeBoost = "Boost +{from}% to +{to}%",
 		refund = "Refund +{cash}",
 		maxTier = "Max Tier",
 	},
 
+	-- How to get an item, on its page in the Collection.
 	recipes = {
-		title = "Recipes",
-		madeIn = "Made in a {machine}",
-		value = "Sells for {cash}",
-		unknown = "Undiscovered",
+		madeIn = "Make it in a {machine}",
 		-- How an ore, a Geode or Bolt Crystals are got.
-		dig = "Mine or Drill from rocks",
-		-- A gem's chance from each Geode a Cracker opens.
-		chance = "{percent}% of Geodes",
+		dig = "Mine or Drill it on Layer {layer}",
+		-- A gem's chance from each Geode a Cracker opens, or that the pickaxe cracks.
+		chance = "Crack Geodes: {percent}% chance",
 		boosted = "Boosted",
 		usedIn = "Goes into",
 		back = "Back",
+		-- Under an ingredient from another layer.
+		fromLayer = "Layer {layer}",
+		-- When the recipe can't be shown yet: the item is on a layer not reached.
+		later = "Reach Layer {layer} to see how",
 	},
 
 	shop = {
@@ -647,9 +708,9 @@ return {
 				[8] = "Holds 1,280 items",
 			},
 			beltSpeed = {
-				[1] = "All your belts are Mk 1",
-				[2] = "All your belts are Mk 2",
-				[3] = "All your belts are Mk 3",
+				[1] = "All your belts are Level 1",
+				[2] = "All your belts are Level 2",
+				[3] = "All your belts are Level 3",
 			},
 			-- Every level: 0% to start with.
 			coreBoost = "Everything sells for {percent}% more",
@@ -804,17 +865,17 @@ return {
 	},
 
 	codex = {
-		title = "Codex",
+		title = "Collection",
 		discovered = "New Discovery!",
 		claim = "Claim",
-		rewardClaimed = "Codex claimed! +{count} Sparks",
+		rewardClaimed = "Collection reward! +{count} Sparks",
 		completeLayer = "Layer {layer} Complete!",
 		unknown = "???",
 		progress = "{count}/{target} found",
 		-- The card for something found for the first time.
 		newItem = "New: {item}",
 		newVariant = "New: {variant} {item}",
-		more = "+{count} more in Codex",
+		more = "+{count} more in Collection",
 		tapToSee = "Tap to view",
 		stamp = "NEW!",
 		-- The screen.
@@ -828,14 +889,11 @@ return {
 		luckNextOne = "1 more for +{percent}% luck",
 		luckNow = "+{percent}% luck",
 		luckNone = "0% luck",
-		luckLocked = "Luck unlocks at Layer {layer}, Quest {quest}",
+		luckLocked = "Finds raise your luck from Layer {layer}, Quest {quest}",
 		lockedLayer = "Layer {layer}",
 		lockedHint = "{count} things to find",
 		value = "Sells for {cash}",
-		madeBy = "Made by",
-		byHand = "Pickaxe",
 		multiplier = "{count}x",
-		hidden = "Keep digging to find this!",
 		-- Where something not found yet comes from, when the game knows. See rules/CodexHints.
 		hints = {
 			crackGeodes = "Crack Geodes to find this!",
@@ -859,7 +917,7 @@ return {
 	recore = {
 		title = "Recore",
 		pitch = "Supercharge your Core Drill for +{count} Core Shards.",
-		keeps = "Blueprints, unlocks, Codex, Sparks, and Spark upgrades.",
+		keeps = "Blueprints, unlocks, Collection, Sparks, and Spark upgrades.",
 		resets = "Cash, machines, quests, and Cash upgrades. Back to Layer 1.",
 		confirm = "Recore Now",
 		cancel = "Not Yet",
@@ -937,7 +995,7 @@ return {
 			reduced = "Reduced",
 			minimal = "Minimal",
 		},
-		hideOtherItems = "Hide Other Items",
+		hideOtherItems = "Hide other players' items",
 		on = "On",
 		off = "Off",
 		louder = "+",

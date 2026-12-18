@@ -58,4 +58,59 @@ describe("RecipeBook", function()
 		expect(RecipeBook.opening("prism_lens", { itemId = "glowglass", titleKey = "sell" })).toBe("prism_lens")
 		expect(RecipeBook.opening(nil, nil)).toBe(Content.items[1].id)
 	end)
+
+	-- The playtest's dead end: on Layer 3, with the Crafter just unlocked and "Sell 40x Solar Crown" up, the Solar Crown
+	-- had never been made, so its page showed only "Make it in a Crafter!".
+	it("shows the recipe of the Solar Crown that a quest asks for before one has been made", function()
+		local knowledge = {
+			found = { sunstone_ore = true, sunstone_bar = true, prism_ore = true, prism_lens = true },
+			reached = 3,
+			asked = RecipeBook.asked({ "sun_prism" }),
+		}
+		local seen = RecipeBook.seen("sun_prism", knowledge)
+		expect(seen.recipe).toBe(true)
+		expect(seen.named).toBe(true)
+		expect(seen.found).toBe(false)
+		-- And what goes in, by name and picture.
+		for _, input in RecipeBook.page("sun_prism").ways[1].inputs do
+			expect(RecipeBook.seen(input.item, knowledge).named).toBe(true)
+		end
+	end)
+
+	it("always shows the recipe of whatever the Core Quest or a Rush Quest asks for, on any layer", function()
+		for _, item in Content.items do
+			local knowledge = { found = {}, reached = 1, asked = RecipeBook.asked({ nil, item.id }) }
+			local seen = RecipeBook.seen(item.id, knowledge)
+			expect(seen.recipe).toBe(true)
+			expect(seen.named).toBe(true)
+			expect(#RecipeBook.page(item.id).ways > 0).toBe(true)
+		end
+	end)
+
+	it("shows every recipe on the layers reached, and keeps only a gem's name a secret until it is found", function()
+		local knowledge = { found = {}, reached = 2, asked = {} }
+		expect(RecipeBook.seen("glowglass", knowledge)).toEqual({ found = false, named = true, recipe = true })
+		expect(RecipeBook.seen("gem_rare", knowledge)).toEqual({ found = false, named = false, recipe = true })
+		expect(RecipeBook.seen("prism_lens", knowledge)).toEqual({ found = false, named = false, recipe = false })
+		knowledge.found.gem_rare = true
+		expect(RecipeBook.seen("gem_rare", knowledge)).toEqual({ found = true, named = true, recipe = true })
+	end)
+
+	it("names no single item for a quest that takes any Gem", function()
+		expect(RecipeBook.asked({ "gem", "glowglass" })).toEqual({ glowglass = true })
+	end)
+
+	it("opens a quest card on how to make what it asks for, until the quest is done", function()
+		expect(RecipeBook.questTarget({ itemId = "sun_prism", ready = false })).toBe("sun_prism")
+		expect(RecipeBook.questTarget({ itemId = "glowglass" })).toBe("glowglass")
+		expect(RecipeBook.questTarget({ itemId = "gem" })).toBe("gem_common")
+		expect(RecipeBook.questTarget({ itemId = "glowglass", ready = true })).toBe(nil)
+		expect(RecipeBook.questTarget(nil)).toBe(nil)
+	end)
+
+	it("says which layer an ingredient from another layer comes from", function()
+		expect(RecipeBook.fromLayer("sunstone_bar", "sun_prism")).toBe(1)
+		expect(RecipeBook.fromLayer("prism_lens", "sun_prism")).toBe(nil)
+		expect(RecipeBook.fromLayer("glow_lantern", "heat_engine")).toBe(3)
+	end)
 end)
