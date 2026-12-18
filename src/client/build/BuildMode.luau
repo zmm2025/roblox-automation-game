@@ -291,6 +291,11 @@ end
 
 -- Doing it ------------------------------------------------------------------------------------------------------------
 
+-- Whether a drag is under way, such as a belt being drawn.
+function BuildMode.isDragging(): boolean
+	return drag ~= nil
+end
+
 -- Ends a drag.
 local function letGo()
 	drag = nil

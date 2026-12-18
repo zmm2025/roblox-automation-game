@@ -27,6 +27,11 @@ type Overcharge = { floor: number, endsAt: number }
 
 local Veins = {}
 
+-- Set by the guide: says what a Hyper Vein is, the first time one comes up. Returns whether it did.
+Veins.explain = function(): boolean
+	return false
+end
+
 local TUNING = Content.handTools.hyperVein
 local STORE_SECONDS = 0.25
 -- How big a node is, in studs.
@@ -100,7 +105,10 @@ local function hearVein(message: any)
 			{ floor = message.floor, node = message.node, endsAt = message.endsAt, hits = message.hits, mark = nil }
 		-- One that is already being hit is only news if it's new to this player.
 		if isOwn and message.hits == 0 then
-			Store.toast(Strings.pickaxe.richVein.spawn, "rare", "sparkle")
+			-- The first one says what it does.
+			if not Veins.explain() then
+				Store.toast(Strings.pickaxe.richVein.spawn, "rare", "sparkle")
+			end
 			Cues.play("VeinSpawn", at)
 		end
 		return

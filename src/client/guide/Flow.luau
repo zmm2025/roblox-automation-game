@@ -13,6 +13,7 @@ local Ports = require(script.Parent.Parent.build.Ports)
 local Preview = require(script.Parent.Parent.build.Preview)
 local Spot = require(script.Parent.Parent.build.Spot)
 local Steps = require(script.Parent.Steps)
+local Trace = require(script.Parent.Trace)
 
 export type Cell = { x: number, z: number }
 
@@ -33,6 +34,7 @@ export type Survey = {
 }
 
 local FORGE = "forge"
+local CRACKER = "cracker"
 local SOUTH = 2
 
 local Flow = {}
@@ -186,8 +188,19 @@ end
 
 -- Where to lay the belt that's missing: from what comes out and goes nowhere, to the Core.
 function Flow.path(preview: Preview.Preview, floor: number, survey: Survey): { Cell }?
+	return Flow.pathFrom(preview, floor, survey.gaps)
+end
+
+-- The empty cells that what comes out of a building, and what it goes on to, is left facing.
+function Flow.gapsOf(preview: Preview.Preview, building: Preview.Building): { Start }
+	local _, gaps = follow(preview, building)
+	return gaps
+end
+
+-- The shortest way for a belt from one of some cells to the Core.
+function Flow.pathFrom(preview: Preview.Preview, floor: number, gaps: { Start }): { Cell }?
 	local best: { Cell }? = nil
-	for _, start in survey.gaps do
+	for _, start in gaps do
 		local path = wayToCore(preview, floor, start)
 		if path and (best == nil or #path < #best) then
 			best = path
@@ -242,6 +255,72 @@ function Flow.forgeSpot(preview: Preview.Preview, floor: number): Cell?
 			end
 		end
 	end)
+	return best
+end
+
+-- The best place for a Geode Cracker: on the line from a Drill on a Geode rock, so that the Geodes go through it, and
+-- best of all where they then go on to be sold. On one of the line's belts, or in front of the Drill. `drills` are the
+-- ids of the Drills on Geode rocks. Returns the cell of its north-west corner.
+function Flow.crackerSpot(preview: Preview.Preview, floor: number, drills: { number }): Cell?
+	local width, depth = Kinds.size(CRACKER, SOUTH)
+	local cells: { Cell } = {}
+	local added: { [number]: boolean } = {}
+	local function add(x: number, z: number)
+		if Grid.inBounds(x, z) and not added[Grid.cell(x, z)] then
+			added[Grid.cell(x, z)] = true
+			table.insert(cells, { x = x, z = z })
+		end
+	end
+	for _, id in drills do
+		local drill = preview:building(id)
+		if drill == nil then
+			continue
+		end
+		for _, start in ahead(preview, drill) do
+			add(start.x, start.z)
+		end
+		for building in Trace.follow(preview, drill).reached do
+			if building.floor == floor and Kinds.of[building.typeId] == "belt" and building.id >= 0 then
+				add(building.x, building.z)
+			end
+		end
+	end
+	local tried: { [number]: boolean } = {}
+	local best: Cell?, bestScore = nil, 0
+	for _, cell in cells do
+		for x = cell.x - width + 1, cell.x do
+			for z = cell.z - depth + 1, cell.z do
+				if not Grid.inBounds(x, z) or tried[Grid.cell(x, z)] then
+					continue
+				end
+				tried[Grid.cell(x, z)] = true
+				local rot = Orient.best(preview, CRACKER, floor, x, z, SOUTH)
+				local ok, _, replaced = Spot.check(preview, CRACKER, floor, x, z, rot)
+				if not ok then
+					continue
+				end
+				local trial = copy(preview)
+				for _, belt in replaced do
+					trial:run({ kind = "Remove", id = belt.id })
+				end
+				trial:run({ kind = "Place", typeId = CRACKER, floor = floor, x = x, z = z, rot = rot, tier = 1 } :: any)
+				local cracker = trial:at(floor, x, z)
+				local score = 0
+				for _, id in drills do
+					local drill = trial:building(id)
+					local line = if drill and cracker then Trace.follow(trial, drill) else nil
+					if line and line.reached[cracker :: Preview.Building] then
+						score = math.max(score, if line.sold then 2 else 1)
+					end
+				end
+				-- Nearer the Drill is better, and the position breaks ties.
+				score -= (math.abs(x - cell.x) + math.abs(z - cell.z)) * 1e-3 + (x + z * Grid.SIZE) * 1e-7
+				if score > bestScore then
+					best, bestScore = { x = x, z = z }, score
+				end
+			end
+		end
+	end
 	return best
 end
 

@@ -294,7 +294,8 @@ return {
 			start = "Sell {count}x {item} in {time}",
 			-- What it asks for when any of a kind will do.
 			anyTag = "any {tag}",
-			win = "Rush cleared! +{cash}",
+			-- What it asked for, and what it paid.
+			win = "Rush Quest done: {count}x {item} sold in time! +{cash}",
 			expired = "Rush Quest time ran out",
 			progress = "{count}/{target}",
 			reward = "+{cash} and {sparks} Sparks",
@@ -314,45 +315,70 @@ return {
 		first_sale = {
 			prompt = "Walk to the Core to sell",
 		},
-		-- Getting a part in hand: from outside build mode, and in it.
+		-- Getting a part in hand: from outside build mode, and in it. The `_why` ones say what it's for, from the step's
+		-- `why`.
 		pick_part = {
-			prompt = "Grab a {part}",
-			keyboard = "Press {key} to grab a {part}",
-			touch = "Tap Build to grab a {part}",
-			gamepad = "Press {key} to grab a {part}",
+			prompt = "Pick a {part}",
+			keyboard = "Press {key} to pick a {part}",
+			touch = "Tap Build to pick a {part}",
+			gamepad = "Press {key} to pick a {part}",
 		},
 		pick_part_building = {
-			prompt = "Grab a {part}",
-			keyboard = "Press {key} to grab a {part}",
+			prompt = "Pick a {part}",
+			keyboard = "Press {key} to pick a {part}",
 			touch = "Tap the {part}",
-			gamepad = "Press {key} to grab a {part}",
+			gamepad = "Press {key} to pick a {part}",
+		},
+		pick_part_why = {
+			prompt = "Pick a {part}: {why}",
+			keyboard = "Press {key} for a {part}: {why}",
+			touch = "Tap Build for a {part}: {why}",
+			gamepad = "Press {key} for a {part}: {why}",
+		},
+		pick_part_building_why = {
+			prompt = "Pick a {part}: {why}",
+			keyboard = "Press {key} for a {part}: {why}",
+			touch = "Tap the {part}: {why}",
+			gamepad = "Press {key} for a {part}: {why}",
 		},
 		place_drill = {
 			prompt = "Place Drill on the glowing rock",
 			keyboard = "Click the glowing rock to place",
 			touch = "Tap glowing rock, then green check",
 			gamepad = "Aim at glowing rock, press {key}",
+			why = "it mines for you",
 		},
 		draw_belt = {
 			prompt = "Drag a Belt to the Core",
 			keyboard = "Drag a Belt to the Core",
 			touch = "Drag a Belt to the Core",
 			gamepad = "Hold {key}, drag Belt to the Core",
+			why = "it carries ore to sell",
 		},
+		-- A suggestion, for a Drill whose ore goes nowhere: what they have comes before anything new.
+		join_drill = {
+			prompt = "Belt this Drill to the Core to sell its ore",
+			why = "this Drill's ore goes nowhere",
+		},
+		-- A suggestion, only when the quest is going slowly and they have plenty of Cash.
 		second_drill = {
-			prompt = "Place another Drill for more ore",
+			prompt = "Quest going slow? Another Drill mines more",
+			why = "the quest goes faster",
 		},
 		second_forge = {
-			prompt = "Add a Forge to this Belt",
+			prompt = "Put a Forge here: Sun Bars sell for 4x",
+			why = "Sun Bars sell for 4x",
 		},
 		place_forge = {
-			prompt = "Build a Forge for 4x Sun Bars",
+			prompt = "Put a Forge here: Sun Bars sell for 4x",
+			why = "Sun Bars sell for 4x",
 		},
 		join_forge = {
-			prompt = "Drag Belt from Forge to the Core",
+			prompt = "Belt the Forge to the Core",
+			why = "to sell its Sun Bars",
 		},
 		save_drill = {
-			prompt = "Mine more to buy a Drill",
+			prompt = "Mine more Sunstone to buy a Drill",
 		},
 		save_forge = {
 			prompt = "Mine more to buy a Forge",
@@ -366,24 +392,19 @@ return {
 			touch = "Tap Done to mine again",
 			gamepad = "Press {key} to mine again",
 		},
-		open_build = {
-			prompt = "Open Build to upgrade a {part}",
-			keyboard = "Press {key} to upgrade a {part}",
-			touch = "Tap Build to upgrade a {part}",
-			gamepad = "Press {key} to upgrade a {part}",
-		},
-		-- {part} is the building a quest has just let go up a Mk.
+		-- {part} is the building a quest has just let go up a level.
 		upgrade_part = {
-			prompt = "Upgrade a {part} to Mk 2",
-			keyboard = "Point at a {part}, press {key}",
-			touch = "Tap a {part}, then Upgrade",
-			gamepad = "Aim at a {part}, press {key}",
+			prompt = "Upgrade a {part} to Level 2: it runs 2x",
+			keyboard = "Point at a {part}, press {key}: it runs 2x",
+			touch = "Tap a {part}, then Upgrade: it runs 2x",
+			gamepad = "Aim at a {part}, press {key}: it runs 2x",
 		},
+		-- An upgrade worth buying. {name} is the upgrade, and {why} what it does, from `upgradeWhy`.
 		open_shop = {
-			prompt = "New upgrade! Open the Shop",
+			prompt = "Open the Shop for {name}",
 		},
 		buy_upgrade = {
-			prompt = "Buy your first upgrade!",
+			prompt = "{name}: {why}",
 		},
 		go_home = {
 			prompt = "Head back to your mine",
@@ -399,9 +420,10 @@ return {
 		join_event = {
 			prompt = "Giant Geode on the Top Rim! Tap Go",
 		},
-		-- A quest for gems: Geode rocks crack into gems by hand, or through a Geode Cracker.
-		mine_geode = {
-			prompt = "Mine a Geode for Gems!",
+		-- A quest for gems. Before the Geode Cracker is unlocked, by hand: what it's for, and how far along. {sold} and
+		-- {goal} are the quest's.
+		gem_by_hand = {
+			prompt = "Gems {sold}/{goal}: hit a Geode 6 times to crack one",
 		},
 		leave_build_geode = {
 			prompt = "Close Build to mine a Geode",
@@ -409,8 +431,24 @@ return {
 			touch = "Tap Done to mine a Geode",
 			gamepad = "Press {key} to mine a Geode",
 		},
+		-- Once the Geode Cracker is unlocked: a Drill on a Geode rock, a Cracker on its belt, and a belt on to the Core.
+		gem_drill = {
+			prompt = "Sell {goal} Gems: put a Drill on a Geode",
+			why = "Gems come from Geodes",
+		},
+		gem_cracker = {
+			prompt = "Put a Geode Cracker here: it turns Geodes into Gems",
+			why = "it turns Geodes into Gems",
+		},
+		gem_join = {
+			prompt = "Belt the Cracker to the Core to sell Gems",
+			why = "to sell its Gems",
+		},
+		gem_save = {
+			prompt = "Save up for a Geode Cracker: it makes Gems",
+		},
 		geode_line = {
-			prompt = "Put a Drill on a Geode and belt it to the Cracker",
+			prompt = "Belt your Geode Drill into the Cracker",
 		},
 		find_geodes = {
 			prompt = "Geodes are on Layer {layer}. Tap {layer} on the right",
@@ -425,13 +463,33 @@ return {
 		track_broken = {
 			prompt = "This line stops here. Fix it to sell more!",
 		},
+		-- Said once, as a notice, the first time each comes up. {times} is what it sells for.
 		first_shiny = {
-			prompt = "A Shiny! Rare drops pay 10x Cash!",
+			prompt = "A Sparkling find! It sells for {times}x. See the arrow",
+		},
+		first_vein = {
+			prompt = "Hyper Vein! Hit it {hits} times: this floor runs {times}x faster",
+		},
+		geodes_whole = {
+			prompt = "Drills send out whole Geodes. A Geode Cracker, or 6 hits, makes a Gem",
 		},
 		first_meteor = {
 			prompt = "A meteor landed! Mine it for loot",
 		},
-	} :: { [string]: { prompt: string, keyboard: string?, touch: string?, gamepad: string? } },
+		-- Once a second layer is open, pointing at the layer numbers on the right.
+		travel = {
+			prompt = "Tap a layer number to travel there",
+		},
+	} :: { [string]: { prompt: string, keyboard: string?, touch: string?, gamepad: string?, why: string? } },
+
+	-- What the guide says an upgrade in the Shop is good for, beside its name.
+	upgradeWhy = {
+		pickaxe_power = "more ore every hit",
+		core_boost = "everything sells for more",
+		belt_speed = "belts carry items faster",
+		bigger_bag = "carry more before selling",
+		offline_vault = "earn more while away",
+	} :: { [string]: string },
 
 	hud = {
 		cashPerSecond = "+{cash}/s",
