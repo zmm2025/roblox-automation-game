@@ -53,6 +53,8 @@ await main(async () => {
 	const session = await StudioSession.open({ studio: at > 0 ? process.argv[at + 1] : undefined });
 	try {
 		await closeCurrent(session);
+		// Closing can save the old place over the file just built (see closePlace), so build it again.
+		buildPlace();
 		await session.openPlace(PLACE);
 		console.log(`Opened ${PLACE}`);
 	} finally {
