@@ -6,6 +6,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Anchors = require("../Anchors")
 local Icon = require("../components/Icon")
 local Label = require("../components/Label")
 local Motion = require("../Motion")
@@ -135,6 +136,8 @@ return function(props: Props): any
 			Activated = function()
 				goTo(number)
 			end,
+			-- For the guide, which points out that these go to each layer.
+			Anchors.set(`floor{number}`),
 			Tooltip.attach(function()
 				if not unlocked(number) then
 					return nameOf(number)

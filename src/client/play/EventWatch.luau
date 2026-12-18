@@ -291,7 +291,17 @@ local function hearRush(message: any)
 		setRush({ won = true, sold = if rush then rush.count else 0 })
 		Store.rushesWon(Store.rushesWon() + 1)
 		Cues.play("RushWin")
-		Store.toast(Text.fill(Strings.orders.rush.win, { cash = NumberFormat.cash(message.cash) }), "success", "trophy")
+		-- What it asked for, and what it paid.
+		local tag = rush and (Strings.tags :: any)[rush.item]
+		local item = if tag
+			then Text.fill(Strings.orders.rush.anyTag, { tag = tag })
+			elseif rush then nameOf(rush.item)
+			else ""
+		local words = Text.fill(
+			Strings.orders.rush.win,
+			{ count = if rush then rush.count else 0, item = item, cash = NumberFormat.cash(message.cash) }
+		)
+		Store.toast(words, "success", "trophy")
 		task.delay(2.5, function()
 			local after = Store.rush()
 			if after and after.won then
