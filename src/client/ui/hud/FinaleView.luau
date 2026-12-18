@@ -195,7 +195,7 @@ local function rewardCard(): any
 				VerticalAlignment = Enum.VerticalAlignment.Center,
 				Padding = UDim.new(0, 6),
 			}),
-			Icon({ name = "sparkle", size = 34, LayoutOrder = 1 }),
+			Icon({ name = "sparks", size = 34, LayoutOrder = 1 }),
 			Label({
 				Name = "Count",
 				Text = function()

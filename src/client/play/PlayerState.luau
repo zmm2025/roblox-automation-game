@@ -149,7 +149,7 @@ local function showUnlocks(unlocks: { any }, note: string)
 	else
 		-- If it opened a layer, that goes first.
 		task.delay(NOTE_SECONDS, function()
-			Store.toast(note, "success", "sparkle")
+			Store.toast(note, "success", "sparks")
 		end)
 	end
 end
@@ -173,7 +173,7 @@ end
 -- One goal of a quest that has several is done, and the next is under way.
 local function finishGoal(sparks: number)
 	Cues.play("Unlock")
-	Store.toast(Text.fill(Strings.orders.partComplete, { count = sparks }), "success", "sparkle")
+	Store.toast(Text.fill(Strings.orders.partComplete, { count = sparks }), "success", "sparks")
 end
 
 -- A quest's target is met: the card turns to Claim. Nothing else happens until the player claims it.
@@ -208,7 +208,7 @@ local function hearReward(reward: any)
 		-- Its card makes the sound.
 		CodexState.discovered(reward.item, reward.variant)
 	elseif reward.kind == "Claimed" then
-		Store.toast(Text.fill(Strings.codex.rewardClaimed, { count = reward.sparks }), "success", "sparkle")
+		Store.toast(Text.fill(Strings.codex.rewardClaimed, { count = reward.sparks }), "success", "sparks")
 	end
 end
 

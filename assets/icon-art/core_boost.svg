@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+		<defs><clipPath id="coin"><circle cx="118" cy="140" r="94"/></clipPath></defs>
+		<g fill="#150A2B" stroke="#150A2B" stroke-width="22" stroke-linejoin="round" stroke-linecap="round"><circle cx="118" cy="140" r="94"/><path d="M186 18 L240 84 H210 V170 H162 V84 H132 Z"/></g>
+		<circle cx="118" cy="140" r="94" fill="#FFC931"/>
+		<g clip-path="url(#coin)"><circle cx="140" cy="162" r="94" fill="#E78A19"/></g>
+		<circle cx="118" cy="140" r="88" fill="none"/>
+		<circle cx="118" cy="140" r="72" fill="#FFC931"/>
+		<path d="M68 94 A70 70 0 0 1 148 74" fill="none" stroke="#FFE7A1" stroke-width="12" stroke-linecap="round"/>
+		<text x="118" y="170" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="100" text-anchor="middle" fill="#E78A19">$</text>
+		<g fill="#150A2B" stroke="#150A2B" stroke-width="12" stroke-linejoin="round" stroke-linecap="round"><path d="M186 18 L240 84 H210 V170 H162 V84 H132 Z"/></g>
+		<path d="M186 18 L240 84 H210 V170 H162 V84 H132 Z" fill="#43E56B"/>
+		<path d="M186 18 L240 84 H210 V170 H186 Z" fill="#1FA845"/>
+		<path d="M186 30 L150 76 H160 L186 44 Z" fill="#B6FFC6"/></svg>

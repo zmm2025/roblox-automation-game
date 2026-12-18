@@ -86,7 +86,7 @@ Input rules:
 - **Safe layout:** interactive UI stays inside `CoreUISafeInsets`. Design at phone size first, using `Scale` with constraints.
 - **Roblox CoreGui:** hide the default Roblox player list and move chat to the bottom, because both would cover the HUD.
 - **Number format:** full digits below 1,000; then three significant figures with `K`, `M`, `B`, `T`, `Qa`, `Qi`; always round down.
-- **Visual style:** dark 3-4 px outlines, two-stop vertical gradients, rounded corners, a darker bottom lip on buttons, oversized icons, white numerals with a dark stroke. Use one chunky display font for numbers and titles, and Builder Sans for body text. Buttons the player can afford gently breathe.
+- **Visual style:** dark 3-4 px outlines, two-stop vertical gradients, rounded corners, a darker bottom lip on buttons, oversized icons, white numerals with a dark stroke. Use one chunky display font for numbers and titles, and Builder Sans for body text. Buttons the player can afford gently breathe. Interface icons follow [Interface icons](art-style.md#interface-icons); Sparks (a blue four-point star shard) and the Sparkling mark (an eight-ray starburst in the variant's pale aqua) never share a shape.
 - **Rarity ladder (colour plus symbol, always both):**
   - Common: grey circle
   - Uncommon: green triangle
@@ -96,7 +96,7 @@ Input rules:
   - Mythic: red burst
   - Secret: white with rainbow edge and a crown
 - **Screens:** the left rail opens **Shop**, **Collection**, and **Recore**; only the gear (or **P**) opens **Settings**, slot 8 opens the **Build Menu**, and returning with stored earnings opens the **Offline Vault**.
-- **Collection:** every item, a row for each layer, ordered as families (an ore, then what it is made into, then the Geode and its gems). Each card shows the variants found as small symbols in their colours (a sparkle, a star, a burst, a heart), faint and dark until found. Locked layers show only how many things there are to find. Claiming what has been found pays Sparks, and from layer 2 Core Quest 5 ("Luck from your Collection") every 10 claims also raise luck for rare finds.
+- **Collection:** every item, a row for each layer, ordered as families (an ore, then what it is made into, then the Geode and its gems). Each card shows the variants found as small symbols in their colours (an eight-ray starburst, a star, a burst, a heart), faint and dark until found. Locked layers show only how many things there are to find. Claiming what has been found pays Sparks, and from layer 2 Core Quest 5 ("Luck from your Collection") every 10 claims also raise luck for rare finds.
 - **Settings:** Music, Sound FX, and Machines volume in steps of `0` to `10`, Mute All, **Visual FX** (Full, Reduced, Minimal), and **Hide other players' items** (draws only the player's own plot's items), all saved with the player's data.
 - **Shop:** rows keep a fixed order, so a row never jumps when something is bought. The Max button says what it will do ("Max +12" over "$34K"), buying at most 500 levels at once.
 
@@ -122,7 +122,7 @@ The guide suggests the next useful thing, says why, shows where, and gets out of
 - Starting Cash (`0`) and early prices are arranged so the only affordable purchase is the right one.
 - The tutorial covers all seven layer-1 Core Quests through the breakthrough and the 5:00 personal mini-meteor, not a separate mode. It can never soft-lock: every step is completable from any state, and a rejoin resumes at the right step.
 - The guide keeps no record of steps. It works out the next one from how things stand: the quest and how fast it is going, the cash, what is built, and whether the belts reach the Core. So doing things out of order skips ahead. Only its pacing (patience, quiet, once a quest, once a session) remembers anything, and only for the session.
-- It points in four ways: an arrow and glow on a thing, chevrons along the way to it, a bouncing arrow at a button, and an arrow at the edge of the screen for anything out of view. None of them take input.
+- It points in four ways: an arrow and glow on a thing, chevrons along the way to it, a bouncing arrow at a button, and an arrow at the edge of the screen for anything out of view. None of them take input. The arrow on a thing is one flat gold arrow with a dark outline that turns to face the camera, bobs over what it points at and shows through walls; nothing else is drawn on or through it.
 - A finished Core Quest shows one card with everything it unlocked. The card goes after `2.6 s` or with a tap, cards queue so there is only ever one, and the guide waits for it. Unlock cards still waiting fold into one ("3 new unlocks").
 - Screens that need an answer (the Offline Vault's claim, the Recore confirm) always sit above every notice and card, and cards wait while the Vault is open.
 - The guide's bouncing hand only points at a button that is on screen and can be pressed: not clipped away, not under an open screen, and not while the Vault waits for an answer.

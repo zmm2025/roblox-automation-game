@@ -321,7 +321,7 @@ return function(): any
 		end)
 		local origin = from or buttons[item]
 		if origin then
-			Store.throwCoins(centre(origin), math.clamp(sparks // 3, 3, 10), "sparkle", "codexSparks")
+			Store.throwCoins(centre(origin), math.clamp(sparks // 3, 3, 10), "sparks", "codexSparks")
 		end
 		Cues.play("CodexClaim")
 		return true
@@ -343,7 +343,7 @@ return function(): any
 				if button and bursts < MOST_BURSTS then
 					bursts += 1
 					task.delay(bursts * 0.05, function()
-						Store.throwCoins(centre(button), 3, "sparkle", "codexSparks")
+						Store.throwCoins(centre(button), 3, "sparks", "codexSparks")
 					end)
 				end
 			end
@@ -491,7 +491,7 @@ return function(): any
 				Padding = UDim.new(0, 6),
 			}),
 			New("UIScale")({ Motion.popWhen(Store.sparksLanded, 1.25) }),
-			Icon({ name = "sparkle", size = layout.funds, LayoutOrder = 1 }),
+			Icon({ name = "sparks", size = layout.funds, LayoutOrder = 1 }),
 			Label({
 				Text = function()
 					return NumberFormat.commas(Store.sparks())
@@ -525,7 +525,7 @@ return function(): any
 				VerticalAlignment = Enum.VerticalAlignment.Center,
 				Padding = UDim.new(0, 6),
 			}),
-			Icon({ name = "sparkle", size = layout.funds * 0.9, LayoutOrder = 1 }),
+			Icon({ name = "sparks", size = layout.funds * 0.9, LayoutOrder = 1 }),
 			Label({
 				Text = Strings.codex.claimAll,
 				size = layout.funds * 0.72,
@@ -741,7 +741,7 @@ return function(): any
 					VerticalAlignment = Enum.VerticalAlignment.Center,
 					Padding = UDim.new(0, 2),
 				}),
-				Icon({ name = "sparkle", size = layout.chip - 4, LayoutOrder = 1 }),
+				Icon({ name = "sparks", size = layout.chip - 4, LayoutOrder = 1 }),
 				Label({
 					Text = function()
 						local card = cards()[item]
@@ -1065,7 +1065,7 @@ return function(): any
 						VerticalAlignment = Enum.VerticalAlignment.Center,
 						Padding = UDim.new(0, 2),
 					}),
-					Icon({ name = "sparkle", size = layout.rowText + 4, LayoutOrder = 1 }),
+					Icon({ name = "sparks", size = layout.rowText + 4, LayoutOrder = 1 }),
 					Label({
 						Text = Text.fill(Strings.codex.claimSparks, { count = Progress.claimSparks(variant.id) }),
 						size = layout.rowText,
