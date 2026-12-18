@@ -100,6 +100,16 @@ Actions.contexts = {
 			),
 		},
 	},
+	-- On while the title shows on joining: Play, and skipping the arrival. Above everything, so that nothing else
+	-- happens, nor does the character jump.
+	{
+		name = "Title",
+		priority = 5000,
+		sink = true,
+		actions = {
+			action("Start", { { key = Key.Return }, { key = Key.Space }, { key = Key.KeypadEnter } }, on(Key.ButtonA)),
+		},
+	},
 	-- Studio's developer panel (ui/dev/DevPanel). Nothing else in the game uses K, and nor do Roblox's own controls.
 	{
 		name = "Dev",

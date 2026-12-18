@@ -112,7 +112,10 @@ function Input.start()
 
 	Vide.effect(function()
 		local screenOpen = Store.screen() ~= nil
-		contexts.Play.Enabled = true
+		local opening = Store.opening()
+		-- The title on joining takes no other keys.
+		contexts.Play.Enabled = not opening
+		contexts.Title.Enabled = opening
 		contexts.Build.Enabled = Store.buildActive() and not screenOpen
 		contexts.Menu.Enabled = screenOpen
 		contexts.Cinematic.Enabled = Store.finale() ~= nil

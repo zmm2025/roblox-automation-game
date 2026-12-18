@@ -441,6 +441,8 @@ end
 -- Plays it for a layer that has just opened, with the cash it came with. When more layers open while it plays (a jump
 -- of several at once), the player ends up on the deepest of them.
 function Breakthrough.play(layer: number, cash: number)
+	-- A returning player's factory can open a layer while the title is up.
+	Store.waitForOpening()
 	local plotIndex = SimClient.localPlot()
 	if plotIndex == nil then
 		return

@@ -1,0 +1,359 @@
+--!strict
+--# selene: allow(mixed_table)
+-- The title on joining: the game's name, big and gold over the shaft, a belt of finds rolling under it, one line that
+-- says what you do, and Play. Play says it's loading until the player's things have arrived. Everything fades away as
+-- the camera sweeps down to the player's plot. opening/Opening shows it.
+--   TitleView { phase = phaseSource, dark = darkSource, onPlay = fn }
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+
+local Button = require("./components/Button")
+local Comfort = require("../state/Comfort")
+local Icon = require("./components/Icon")
+local Label = require("./components/Label")
+local Motion = require("./Motion")
+local New = require("./New")
+local Strings = require(ReplicatedStorage.Shared.content.Strings)
+local Theme = require("./Theme")
+local Vide = require(ReplicatedStorage.Packages.Vide)
+local Viewport = require("./Viewport")
+
+export type Props = {
+	-- One of opening/Flow's phases.
+	phase: () -> string,
+	-- How dark the screen is, from 0 to 1, for a cut.
+	dark: () -> number,
+	onPlay: () -> (),
+}
+
+-- How long it takes to fade away once Play is pressed.
+local LEAVE = TweenInfo.new(0.55, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+local ARRIVE = TweenInfo.new(0.6, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+
+-- The belt under the name: its slats and what rides on it, and how fast.
+local SLATS = 18
+local RIDERS = { "sunstone_ore", "sunstone_bar", "glowglass", "gem_rare", "prism_ore", "gem_legendary" }
+local BELT_SPEED = 70
+-- Sparkles drifting up the screen: how many, and the slowest and quickest rise in seconds.
+local SPARKLES = 18
+local RISE_SLOWEST, RISE_QUICKEST = 11, 6
+
+type Sizes = {
+	logo: Vector2,
+	belt: Vector2,
+	rider: number,
+	tagline: number,
+	button: Vector2,
+	buttonText: number,
+}
+
+local REGULAR: Sizes = {
+	logo = Vector2.new(820, 190),
+	belt = Vector2.new(600, 30),
+	rider = 40,
+	tagline = 36,
+	button = Vector2.new(300, 92),
+	buttonText = 46,
+}
+
+local COMPACT: Sizes = {
+	logo = Vector2.new(560, 130),
+	belt = Vector2.new(420, 22),
+	rider = 30,
+	tagline = 26,
+	button = Vector2.new(230, 70),
+	buttonText = 34,
+}
+
+-- Fades from `color` at an edge of the screen to nothing, for the words to read over the world.
+local function shade(atTop: boolean): any
+	return New("Frame")({
+		Name = if atTop then "ShadeTop" else "ShadeBottom",
+		AnchorPoint = Vector2.new(0.5, if atTop then 1 else 0),
+		Position = UDim2.fromScale(0.5, if atTop then 0.62 else 0.5),
+		-- Past the edges of the safe area too.
+		Size = UDim2.fromScale(3, 2),
+		BackgroundColor3 = Theme.colors.backdrop,
+		BorderSizePixel = 0,
+		New("UIGradient")({
+			Rotation = if atTop then 90 else -90,
+			Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 0.35),
+				NumberSequenceKeypoint.new(0.62, 0.55),
+				NumberSequenceKeypoint.new(1, 1),
+			}),
+		}),
+	})
+end
+
+-- The name, built from text: gold, chunky, with a deep shadow and a slight tilt.
+local function Logo(sizes: Sizes): any
+	local text = string.upper(Strings.game.title)
+	local scale: UIScale = New("UIScale")({ Scale = if Comfort.still() then 1 else 0.6 })
+	Motion.tween(scale, ARRIVE, { Scale = 1 })
+	return New("Frame")({
+		Name = "Logo",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.3),
+		Size = UDim2.fromOffset(sizes.logo.X, sizes.logo.Y),
+		Rotation = -3,
+		BackgroundTransparency = 1,
+		scale,
+		New("Frame")({
+			Name = "Breathe",
+			BackgroundTransparency = 1,
+			Size = UDim2.fromScale(1, 1),
+			New("UIScale")({
+				Motion.breathe(function()
+					return true
+				end, 1.025),
+			}),
+			Label({
+				Name = "Shadow",
+				Text = text,
+				size = 160,
+				fit = true,
+				stroke = 0,
+				color = Theme.colors.ink,
+				TextTransparency = 0.15,
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.new(0.5, 0, 0.5, 12),
+				Size = UDim2.fromScale(1, 1),
+			}),
+			Label({
+				Name = "Name",
+				Text = text,
+				size = 160,
+				fit = true,
+				stroke = 7,
+				gradient = { top = Theme.fills.gold.top, bottom = Theme.fills.orange.bottom },
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(0.5, 0.5),
+				Size = UDim2.fromScale(1, 1),
+			}),
+		}),
+	})
+end
+
+-- A short belt under the name, with finds riding along it.
+local function Belt(sizes: Sizes): any
+	local slats: { Frame } = {}
+	local riders: { GuiObject } = {}
+	local track: Frame = New("Frame")({
+		Name = "Track",
+		BackgroundColor3 = Theme.fills.panelDeep.bottom,
+		Size = UDim2.fromScale(1, 1),
+		ClipsDescendants = true,
+		New("UICorner")({ CornerRadius = UDim.new(0, Theme.radius.small) }),
+		New("UIStroke")({ Color = Theme.colors.ink, Thickness = Theme.stroke.thick }),
+	})
+	for index = 1, SLATS do
+		local slat = New("Frame")({
+			Name = `Slat{index}`,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0, 0.5),
+			Size = UDim2.fromScale(0.012, 0.62),
+			Rotation = 18,
+			BorderSizePixel = 0,
+			BackgroundColor3 = if index % 2 == 0 then Theme.layers[1].glow else Theme.layers[1].accent,
+		})
+		slat.Parent = track
+		table.insert(slats, slat)
+	end
+	local frame: Frame = New("Frame")({
+		Name = "Belt",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.fromScale(0.5, 0.47),
+		Size = UDim2.fromOffset(sizes.belt.X, sizes.belt.Y),
+		BackgroundTransparency = 1,
+		track,
+	})
+	for index, id in RIDERS do
+		local rider = Icon({
+			name = id,
+			size = sizes.rider,
+			Name = `Rider{index}`,
+			AnchorPoint = Vector2.new(0.5, 1),
+			Position = UDim2.fromScale(0, 0.35),
+		})
+		rider.Parent = frame
+		table.insert(riders, rider)
+	end
+
+	local function place(clock: number)
+		local moved = if Comfort.still() then 0 else clock * BELT_SPEED
+		local width = sizes.belt.X
+		for index, slat in slats do
+			local x = ((index - 1) / SLATS * width + moved) % width
+			slat.Position = UDim2.new(0, x, 0.5, 0)
+		end
+		local gap = width / #riders
+		for index, rider in riders do
+			local x = ((index - 0.5) * gap + moved) % width
+			-- They hop a little as they go, like the items on the belts.
+			local hop = if Comfort.still() then 0 else math.abs(math.sin(clock * 5 + index)) * 3
+			rider.Position = UDim2.new(0, x, 0.35, -hop)
+		end
+	end
+	place(0)
+	Vide.cleanup(RunService.PreRender:Connect(function()
+		place(os.clock())
+	end))
+	return frame
+end
+
+-- Little diamonds in the layers' colours, drifting up.
+local function Sparkles(): any
+	local field: Frame = New("Frame")({
+		Name = "Sparkles",
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(1, 1),
+	})
+	local random = Random.new(7)
+	type Sparkle = { frame: Frame, x: number, start: number, rise: number, size: number, phase: number }
+	local list: { Sparkle } = {}
+	for index = 1, Comfort.particles(SPARKLES) do
+		local layer = Theme.layers[(index - 1) % #Theme.layers + 1]
+		local size = random:NextNumber(6, 14)
+		local frame = New("Frame")({
+			Name = `Sparkle{index}`,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Size = UDim2.fromOffset(size, size),
+			Rotation = 45,
+			BorderSizePixel = 0,
+			BackgroundColor3 = if index % 3 == 0 then layer.accent else layer.glow,
+		})
+		frame.Parent = field
+		table.insert(list, {
+			frame = frame,
+			x = random:NextNumber(0.03, 0.97),
+			start = random:NextNumber(0, 1),
+			rise = random:NextNumber(RISE_QUICKEST, RISE_SLOWEST),
+			size = size,
+			phase = random:NextNumber(0, 2 * math.pi),
+		})
+	end
+	local function place(clock: number)
+		for _, sparkle in list do
+			local y = 1.05 - ((sparkle.start + clock / sparkle.rise) % 1) * 1.1
+			local sway = if Comfort.still() then 0 else math.sin(clock * 0.9 + sparkle.phase) * 0.012
+			sparkle.frame.Position = UDim2.fromScale(sparkle.x + sway, y)
+			sparkle.frame.BackgroundTransparency = 0.25 + 0.6 * (0.5 + 0.5 * math.sin(clock * 2.3 + sparkle.phase))
+		end
+	end
+	place(0)
+	if not Comfort.still() then
+		Vide.cleanup(RunService.PreRender:Connect(function()
+			place(os.clock())
+		end))
+	end
+	return field
+end
+
+return function(props: Props): any
+	local function ready(): boolean
+		return props.phase() ~= "loading"
+	end
+	local function leaving(): boolean
+		local phase = props.phase()
+		return phase == "arriving" or phase == "playing"
+	end
+
+	-- Built again for the other layout when the screen changes.
+	local function words(sizes: Sizes): any
+		return New("Frame")({
+			Name = "Words",
+			BackgroundTransparency = 1,
+			Size = UDim2.fromScale(1, 1),
+			Logo(sizes),
+			Belt(sizes),
+			Label({
+				Name = "Tagline",
+				Text = Strings.opening.tagline,
+				size = sizes.tagline,
+				AnchorPoint = Vector2.new(0.5, 0),
+				Position = UDim2.fromScale(0.5, 0.57),
+				Size = UDim2.new(0.9, 0, 0, sizes.tagline * 1.3),
+			}),
+			Button({
+				Name = "Play",
+				label = function()
+					return if ready() then Strings.opening.play else Strings.opening.loading
+				end,
+				kind = "primary",
+				textSize = sizes.buttonText,
+				disabled = function()
+					return not ready() or leaving()
+				end,
+				breathe = function()
+					return ready() and not leaving()
+				end,
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(0.5, 0.78),
+				Size = UDim2.fromOffset(sizes.button.X, sizes.button.Y),
+				onActivated = props.onPlay,
+			}),
+		})
+	end
+
+	local content: CanvasGroup = New("CanvasGroup")({
+		Name = "Content",
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(1, 1),
+		GroupTransparency = 0,
+		shade(true),
+		shade(false),
+		Sparkles(),
+		Vide.switch(Viewport.compact)({
+			[true] = function()
+				return words(COMPACT)
+			end,
+			[false] = function()
+				return words(REGULAR)
+			end,
+		}),
+	})
+	local grow: UIScale = New("UIScale")({ Scale = 1 })
+	grow.Parent = content
+	Vide.effect(function()
+		if leaving() then
+			TweenService:Create(content, LEAVE, { GroupTransparency = 1 }):Play()
+			if not Comfort.still() then
+				TweenService:Create(grow, LEAVE, { Scale = 1.15 }):Play()
+			end
+		end
+	end)
+
+	return New("Frame")({
+		Name = "Title",
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(1, 1),
+		-- Takes clicks and taps, so that nothing behind the title reacts to them.
+		New("Frame")({
+			Name = "Blocker",
+			BackgroundTransparency = 1,
+			Active = function()
+				return not leaving()
+			end,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromScale(3, 3),
+		}),
+		content,
+		-- For a cut: the screen goes dark while the camera moves.
+		New("Frame")({
+			Name = "Dark",
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromScale(3, 3),
+			BackgroundColor3 = Theme.colors.ink,
+			BorderSizePixel = 0,
+			ZIndex = 5,
+			BackgroundTransparency = function()
+				return 1 - props.dark()
+			end,
+		}),
+	})
+end
