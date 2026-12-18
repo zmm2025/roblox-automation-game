@@ -311,7 +311,7 @@ function Model.laneKey(lane: Lane): number
 	return lane.floor * Grid.CELLS + lane.building.cell
 end
 
--- Works out which recipes each machine may use, and how many of each item it holds: two crafts' worth, of the recipe
+-- Works out which recipes each machine may use, and how many of each item it holds: three crafts' worth, of the recipe
 -- that needs most. Each input has room of its own, so a pile of one never keeps out another.
 local function listRecipes(plot: Plot)
 	for index, def in plot.catalog.buildings do
