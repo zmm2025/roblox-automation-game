@@ -1,6 +1,6 @@
 --!strict
 --# selene: allow(mixed_table)
--- The current Core Order: what to sell, how far along it is, and what it unlocks.
+-- The current Core Order: what to sell, how far along it is, and what it unlocks. Tapping it shows how to make it.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -128,7 +128,9 @@ return function(props: Props): any
 			return if ready() then Theme.fills.gold else Theme.fills.panel
 		end,
 		breathe = ready,
-		tooltip = Strings.hud.orderCard.hint,
+		tooltip = function()
+			return if ready() then nil else Strings.hud.orderCard.hint
+		end,
 		modifier = {
 			Anchors.set("order"),
 			New("UIScale")({ Motion.popWhen(Store.ordersCompleted, 1.08) }),

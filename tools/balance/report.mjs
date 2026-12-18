@@ -5,7 +5,7 @@ import { gapsOn, goalTimes, layerOf, percentile, withChoice } from "./pace.mjs";
 
 const NAMES = {
 	sunstone_ore: "Sunstone", sunstone_bar: "Sun Bars", sporeglass_ore: "Glowspore", glowglass: "Glowglass",
-	gem: "gems", prism_ore: "Prism Ore", prism_lens: "Prism Lenses", sun_prism: "Solar Crowns", glow_lantern: "Prism Lanterns",
+	gem: "gems", prism_ore: "Prism Ore", prism_lens: "Prism Crystals", sun_prism: "Solar Crowns", glow_lantern: "Prism Lanterns",
 	ember_ore: "Emberstone", ember_ingot: "Ember Ingots", heat_engine: "Blaze Engines", voltite_ore: "Voltite",
 	bolt_crystal: "Bolt Crystals", volt_coil: "Volt Coils", storm_battery: "Storm Batteries", stardust: "Stardust",
 	starsteel: "Starsteel", pocket_star: "Pocket Stars",

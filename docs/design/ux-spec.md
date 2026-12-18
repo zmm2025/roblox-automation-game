@@ -13,9 +13,9 @@ Design mobile-first: every action must work with one thumb. Use Roblox's Input A
 | Move, jump, camera | Roblox defaults | Defaults | Defaults |
 | Swing pickaxe / interact | Left click on target, or **E** | Tap target | X |
 | Toggle build mode | **B** | Build (hammer) button beside jump | D-pad Up |
-| Menus | Left rail buttons; **M** opens the last one (**Q** or **Esc** closes) | Left rail | Select (**B** closes) |
-| Codex | **C** opens and closes it (**Q** or **Esc** also closes; in build mode **C** copies instead) | Codex button on the rail | Y opens and closes it (**B** also closes; in build mode **Y** upgrades instead) |
-| Settings | **P** opens and closes it (**Q** or **Esc** also closes), or gear button | Gear button (or **More** on phones) | D-pad Down opens it (**B** closes) |
+| Menus | Left rail buttons (**Shop**, **Collection**, **Recore**); **M** opens the last menu used, the Shop at first (**Q** or **Esc** closes) | Left rail | Select (**B** closes) |
+| Collection | **C** opens and closes it (**Q** or **Esc** also closes; in build mode **C** copies instead), or click the Core Quest or Rush Quest card to open it at how to make what the quest asks for | Collection button on the rail, or tap a quest card | Y opens and closes it (**B** also closes; in build mode **Y** upgrades instead) |
+| Settings | **P** opens and closes it (**Q** or **Esc** also closes), or the gear button | Gear button | D-pad Down opens it (**B** closes) |
 | **In build mode** | | | |
 | Choose part | **1-7** (pinned slots), click hotbar | Tap hotbar | L1 / R1 |
 | Open build menu | **8** or click slot 8 (**More**) | Tap **More** (slot 8) | Select slot 8 (**More**) |
@@ -46,12 +46,13 @@ Input rules:
 - **Placing over belts:** a machine or other part placed on top of belts replaces them, in one step. Drills and belts don't.
 - **Remove Mode:** hovered building gets a red outline; drag a box to remove everything in it. A popup shows the refund.
 - **Move:** pick a building up with its tier and settings (items inside are lost) and place it like a new one.
-- **Upgrade in place:** upgrade directly on the placed building, including dragging a box over buildings to upgrade several at once. Upgrades what there is cash for. The upgrade tip says what changes when the buildings picked are all the same kind and Mk ("30 to 60 a minute", or a Power Generator's boost). An upgraded building shows its Mk: a glowing band round its base and one gem over its top per Mk, in that Mk's colour. Belts and other logistics are upgraded together through Belt Speed in the Shop, never one by one.
+- **Upgrade in place:** upgrade directly on the placed building, including dragging a box over buildings to upgrade several at once. Upgrades what there is cash for. The upgrade tip says what changes when the buildings picked are all the same kind and Level ("30 to 60 a minute", or a Power Generator's boost). An upgraded building shows its Level: a glowing band round its base and one gem over its top per Level, in that Level's colour. Belts and other logistics are upgraded together through Belt Speed in the Shop, never one by one.
 - **Status icons:** float over machines only when something is wrong: **Needs input** or **Output jammed**. As a gentle, non-error hint, when a machine has passed items through in the last few seconds, a small "passing through" marker shows on its tray so players can see that adding another machine down the line would process more. Belts tint slightly by fullness.
 - **Selection panel (tap a building):** shows building name, what it is doing, rate in items/min, recipe pictures, and buttons for Upgrade, Move, Copy, and Remove.
 - **Sorter filter picker:** tapping a placed **Sorter** (`sorter`) opens a filter picker of item icons (plus "Any Rare" and "Clear") so one thumb chooses which item goes straight ahead.
 - **Cargo Tube channel picker:** tapping a placed **Tube Launcher** (`tube_in`) or **Tube Catcher** (`tube_out`) opens a picker with eight colour channels (**Red**, **Orange**, **Yellow**, **Green**, **Cyan**, **Blue**, **Purple**, **Pink**). Each channel also has a number from `1` to `8`, so colour-blind players can match ends: the number is on every swatch, and in build mode it floats over every Tube Launcher and Tube Catcher. The ring on the tube model takes the chosen channel colour so matching ends read across floors at a glance. While a tube is picked, the numbers of its channel grow and the others fade. Cargo Tubes look like launch and catch with no pipe drawn between them: the Tube Launcher sucks an item up its glass tube with a whoosh, and it drops out of a matching Tube Catcher's tube `1 s` later.
-- **Recipes:** a grid of picture cards, one per item, with unknown ones as dark silhouettes. It opens on the current Core Quest's item. The page for an item shows each way to get it (dug from rocks, cracked from Geodes with its chance, or made: inputs, machine, and how many come out), what it sells for, and what it goes into. Tapping an ingredient or a use opens its page, and Back returns. An unknown item shows only a hint of where to find it. It fits one thumb on a phone (843 by 428).
+- **Recipes live in the Collection:** there is no separate Recipes screen. Each item's page in the Collection starts with how to get it, as big picture tiles read left to right: what goes in (with how many, and a **Layer N** tag on anything from another layer), the machine, then what comes out, over a line that says it in words ("Make it in a Crafter", "Mine or Drill it on Layer 1", "Crack Geodes: 6% chance"). Under that are what it goes into, then its variants. Tapping an ingredient or a use opens that item's page, and **Back** returns. Tapping the Core Quest or Rush Quest card opens the Collection on what the quest asks for (the first gem for "any Gem"). It fits one thumb on a phone (843 by 428).
+- **Recipes are never a secret:** an item shows its recipe, with the real pictures and names of what goes in, once it has been found, when its layer has been reached, or when the Core Quest or a Rush Quest asks for it, on any layer (`RecipeBook.seen`). Until it is found it stays a dark shape, so finding one is still a moment, but it is named. Only a gem keeps its name a secret until it is found; how to get gems (crack Geodes) always shows. An item on a layer not reached yet says which layer to reach.
 - **Undo:** reverts the last placement, removal, move, or upgrade batch (at least 20 steps).
 
 ## 3. HUD
@@ -62,24 +63,24 @@ Input rules:
  +4.5K/s                toasts drop here, max 2
                                                          quest card
  [Shop]                                                       |
- [Codex]                 (clear centre)                 depth |
+ [Collection]           (clear centre)                  depth |
  [Recore]                                               gauge o L2
- [More]                                                       |
+                                                              |
                                                      [Build]
  (thumbstick)        [ build hotbar 1-8 ]             (JUMP)
 ```
 
 - **Cash:** the largest text on screen; income per second sits directly under it.
 - **Depth gauge (right edge):** the signature HUD element, drawn as a glowing vertical shaft with a marker per layer, your current position, and the Core Drill's Core Charge toward the next breakthrough.
-- **Core Quest card:** shows the current Core Quest with item picture, progress bar, and reward; tapping it points a world arrow at the bottleneck.
+- **Core Quest card:** shows the current Core Quest with item picture, progress bar, and reward. While the quest is on, tapping it opens the Collection at how to make what it asks for (its tooltip says "Tap: how to make it"); the Rush Quest card does the same for its item.
 - **Power meter:** once the player has built a Generator (`generator`), shows the current plot power boost against the cap (e.g. `+0%` to `+100%`), with a hint when no Generator has fuel. Building more of the factory never lowers it.
 - **Top middle:** the event chip (the event running, or how long until the next), the power meter, then the Hyper Vein and overcharge chips, each as near the middle as there's room for. They never overlap the cash and bag chip, the Core Quest and Rush cards, the depth gauge or each other, at any screen size: where there isn't room the event chip shows only its time and then only its icon, the Hyper Vein and overcharge chips go one over the other, and a chip with no room at all moves down below what is in the way (`ui/TopRow`).
-- **World cues:** a stopped line shows its cause once: a loud red marker with a label sits on the broken cell, drawn over everything (through buildings and the Core) and never smaller than `34 px` on screen, while the machines that only stop because of it show a small icon with no words. When the break is off screen an arrow at the edge of the screen points to it. Labels in the world (status words, break labels, lift and pad signs) are never smaller than `26 px` on screen and stack instead of overlapping. In build mode, every building of Mk 2 or above has a small Mk badge over it; a Generator with nothing to burn has a pulsing fuel icon over it, on the same floor and within the same reach; a Sorter shows the item it's set to over it, for every Sorter on the floor in build mode and for those within 20 studs otherwise.
+- **World cues:** a stopped line shows its cause once: a loud red marker with a label sits on the broken cell, drawn over everything (through buildings and the Core) and never smaller than `34 px` on screen, while the machines that only stop because of it show a small icon with no words. When the break is off screen an arrow at the edge of the screen points to it. Labels in the world (status words, break labels, lift and pad signs) are never smaller than `26 px` on screen and stack instead of overlapping. In build mode, every building of Level 2 or above has a small Level badge over it; a Generator with nothing to burn has a pulsing fuel icon over it, on the same floor and within the same reach; a Sorter shows the item it's set to over it, for every Sorter on the floor in build mode and for those within 20 studs otherwise.
 - **Stuck chip:** when a line on the current floor has been stuck for `4 s`, a chip in the lane under the top row says "A line is stuck: tap to see"; pressing it points the guide's arrow at the break and puts the chip away while it does, so it never covers the break. It stays away for `10 s` after the player builds within `6` cells of the break, so it doesn't nag mid-build.
 - **Upgrade with F:** the first press on a building shows its upgrade price and what changes, and spends nothing; a second press on the same building buys it. Each press shows exactly one message, and placement messages never show while upgrading.
 - **Build hotbar and menu:** slots 1 to 7 hold pinned buildings; slot 8 is always **More**, which opens the full build menu (a grid grouped as **Logistics**, **Production**, and **Special**). Default pins fill in unlock order; once more than seven buildings are unlocked, Bridge leaves the default pins first (belt drags place bridges automatically), then Cash Portal. Pins can be rearranged by dragging in the build menu.
 - **Build mode transition:** the hotbar and build buttons appear only in build mode; the left rail and Core Quest card slide away while building.
-- **Screen-size limits:** phones show at most four rail buttons. Toasts stack to two and merge repeats.
+- **Screen-size limits:** the rail has three buttons, two by two on phones. Toasts stack to two and merge repeats.
 - **Safe layout:** interactive UI stays inside `CoreUISafeInsets`. Design at phone size first, using `Scale` with constraints.
 - **Roblox CoreGui:** hide the default Roblox player list and move chat to the bottom, because both would cover the HUD.
 - **Number format:** full digits below 1,000; then three significant figures with `K`, `M`, `B`, `T`, `Qa`, `Qi`; always round down.
@@ -92,8 +93,9 @@ Input rules:
   - Legendary: gold star
   - Mythic: red burst
   - Secret: white with rainbow edge and a crown
-- **Screens:** the left rail opens **Shop**, **Codex**, **Recore**, and **More** (which links to **Recipes** and **Settings**); the gear opens **Settings**, slot 8 opens the **Build Menu**, and returning with stored earnings opens the **Offline Vault**.
-- **Settings:** Music, Sound FX, and Machines volume in steps of `0` to `10`, Mute All, **Visual FX** (Full, Reduced, Minimal), and **Hide Other Items** (draws only the player's own plot's items), all saved with the player's data.
+- **Screens:** the left rail opens **Shop**, **Collection**, and **Recore**; only the gear (or **P**) opens **Settings**, slot 8 opens the **Build Menu**, and returning with stored earnings opens the **Offline Vault**.
+- **Collection:** every item, a row for each layer, ordered as families (an ore, then what it is made into, then the Geode and its gems). Each card shows the variants found as small symbols in their colours (a sparkle, a star, a burst, a heart), faint and dark until found. Locked layers show only how many things there are to find. Claiming what has been found pays Sparks, and from layer 2 Core Quest 5 ("Luck from your Collection") every 10 claims also raise luck for rare finds.
+- **Settings:** Music, Sound FX, and Machines volume in steps of `0` to `10`, Mute All, **Visual FX** (Full, Reduced, Minimal), and **Hide other players' items** (draws only the player's own plot's items), all saved with the player's data.
 - **Shop:** rows keep a fixed order, so a row never jumps when something is bought. The Max button says what it will do ("Max +12" over "$34K"), buying at most 500 levels at once.
 
 ## 4. Onboarding
@@ -127,16 +129,16 @@ Effect size is inverse to frequency: tiny effects for things that happen constan
 1. **Place a building:** scale `0.6` to `1.08` to `1` in `0.22 s`, dust puff, expanding base ring, thunk plus chime, light haptic; neighbours bounce 3%.
 2. **Cash tick:** aggregate sales every `0.5 s`; the counter rolls for `0.4 s` and pops `1.06x` with a small sparkle.
 3. **Sale at a seller:** at most one popup per seller per second (`+$1.2K`, rises and fades), item squashes into the intake, a few sparks, and a pitch-ladder tick that climbs with consecutive sales and resets after `1.2 s`.
-4. **Upgrade:** `60 ms` local freeze, white-hot flash, 360-degree spin, `"Mk 2!"` slam, rising note.
+4. **Upgrade:** `60 ms` local freeze, white-hot flash, 360-degree spin, `"Level 2!"` slam, rising note.
 5. **Buttons and panels:** button press `0.08 s` to `0.92` scale, release `0.25 s` with overshoot; panels animate in `0.28 s` with overshoot and out in `0.15 s`.
 6. **Living factory:** belts scroll, machines pulse on their work beat, each machine has one glowing "face" that blinks, and drills spin and spit chips.
-7. **Variant item:** Shiny plays a rarity-coloured beam and aura travelling with the item plus a sting, and a small banner for the owner. Each rarer variant's banner is bigger and in its own colour (Shiny cyan, Golden gold, Prismatic pink, Voidheart purple). Golden adds a brief soft flash and a short skippable camera push-in for the owner, plus one line in a small server ticker for everyone else (no banner). Prismatic and Voidheart trigger a full server banner.
+7. **Variant item:** Sparkling plays a rarity-coloured beam and aura travelling with the item plus a sting, and a small banner for the owner. Each rarer variant's banner is bigger and in its own colour (Sparkling cyan, Golden gold, Prismatic pink, Cosmic purple). Golden adds a brief soft flash and a short skippable camera push-in for the owner, plus one line in a small server ticker for everyone else (no banner). Prismatic and Cosmic trigger a full server banner.
 8. **Layer breakthrough:** the full sequence described in [Game design](game-design.md#7-progression-inside-a-layer), about `9 s` long. This is each layer's headline spectacle. The server has already opened the layer, so the ride is only for show, and it ends with the player standing in front of the new floor's Core. Popups wait until it is over. With reduced motion the screen fades to dark and back instead.
 9. **Core Quest complete:** a dozen coin icons arc to the counter, the Core Charge leaps, and the unlock card flips in.
 10. **Geode crack:** shake, crack lines, burst, rarity beam, and the gem pops up and rotates.
 11. **Remove:** quick shrink, and a refund popup flies to the counter.
 12. **Offline earnings:** the Offline Vault door opens, the number counts up with acceleration, and tapping Claim explodes into coins.
-13. **Codex discovery:** silhouette fills with colour, card flips, and a stamp sound plays.
+13. **Collection discovery:** silhouette fills with colour, card flips, and a stamp sound plays.
 14. **Recore:** machines lift off in a spiral into the Core Drill, followed by an implosion, a beat of silence, a white fade, and the bigger Core Drill rising.
 15. **Power surge (capped boost):** Generators visibly rev up (flywheel spin speed and glow follow how close the plot boost is to the cap). When the power meter first hits the cap (`+100%`) in a session, a one-off surge effect sweeps the floor and every Drill and machine's glow steps up.
 16. **Cargo Tubes:** a Tube Launcher sucks an item up its glass tube with a whoosh; `1 s` later it drops out of a matching Tube Catcher's tube with a soft pop. Nothing is drawn between them.
@@ -161,4 +163,4 @@ Use Roblox's licensed audio library only (no uploads). Group audio into three `S
 - **Machines:** a quiet loop at each of the nearest running machines, at most `8` at once, plus one belt bed that grows with the belts in view and a soft tick when a heard machine finishes something. Stalled machines go quiet.
 - **Ambience:** a looping cave bed for each layer that crossfades over `2.5 s` as the camera moves between layers. It plays in `Effects`, so turning music off keeps the cave.
 - **Music:** a few partner tracks shuffled, quiet, with `45` to `110 s` of silence between them. Music and ambience duck under `Rumble`, `Breakthrough`, `Recore`, and `Finale`.
-- **Settings:** Music, Sound FX, and Machines in steps of `0` to `10`, plus Mute All, saved with the player's data. The gear on the HUD, `More` on phones, `P` on a keyboard, and d-pad down on a gamepad open it.
+- **Settings:** Music, Sound FX, and Machines in steps of `0` to `10`, plus Mute All, saved with the player's data. The gear on the HUD, `P` on a keyboard, and d-pad down on a gamepad open it.
