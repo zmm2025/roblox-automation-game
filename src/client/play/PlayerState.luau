@@ -269,7 +269,10 @@ local function hearUpgradeResult(message: any)
 end
 
 local function hearVault(message: any)
-	task.delay(VAULT_SECONDS, function()
+	task.spawn(function()
+		-- After the title and the arrival, not over them.
+		Store.waitForOpening()
+		task.wait(VAULT_SECONDS)
 		Store.closeScreen()
 		Store.setVault({ cash = message.cash, seconds = message.seconds, cap = message.capHours * 3600 })
 	end)

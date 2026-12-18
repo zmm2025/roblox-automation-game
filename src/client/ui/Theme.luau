@@ -87,6 +87,7 @@ local zIndex = {
 	overlay = 30, -- tooltips and flying coins
 	preview = 35, -- an upgrade's price while it waits for a second press, over every card
 	answer = 40, -- a screen waiting for an answer, such as the Vault's Claim, over every notice and card
+	title = 42, -- the title on joining, over everything the game has (which waits for it)
 	dev = 45, -- Studio's developer panel, over everything
 }
 
