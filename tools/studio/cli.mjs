@@ -18,7 +18,7 @@ const USAGE = `usage: node tools/studio/cli.mjs <command> [--studio <id|name>] [
   exec [--dm Edit|Server|Client] (--file <path> | --code "..." | -)
   play start [--title] | stop            start skips the title on joining unless --title
   console [--tail N] [--grep <regex>]
-  capture --out <file> [--camera x,y,z --look x,y,z]
+  capture --out <file> [--dm Edit|Server|Client] [--camera x,y,z --look x,y,z]
   key <shorthand | JSON | @file>          key press E     key hold W 1500 then press Space
   mouse <shorthand | JSON | @file>        mouse click 400 300     mouse click LocalPlayer.PlayerGui.Hud.Button
   navigate <x> <y> <z> | <path> [--speed N]
@@ -165,8 +165,11 @@ const commands = {
 			if ((flags.camera === undefined) !== (flags.look === undefined)) {
 				throw new UsageError("--camera and --look go together.");
 			}
+			// Studio wants to know whose view to capture: the player's in a playtest, the editor's otherwise.
+			const playing = /Available DataModels:[^\n]*Client/.test((await session.tool("get_studio_state")).text);
 			const result = await session.tool("screen_capture", {
 				capture_id: "ScreenCapture_1",
+				datamodel_type: datamodel(flags.dm ?? (playing ? "Client" : "Edit")),
 				...(flags.camera && {
 					camera_position: vector(flags.camera, "--camera"),
 					look_at_position: vector(flags.look, "--look"),
