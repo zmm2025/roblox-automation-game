@@ -25,6 +25,6 @@ What is still open in v1, as of December 2026. Remove an entry when it is fixed 
 
 - **Sound by ear:** levels were set from measurements. Nobody has listened to the game.
 - **Gamepad and touch input,** including Play on the title with gamepad A and a tap.
-- **Real multiplayer play:** only scripted two-player event tests have run.
+- **Real multiplayer play:** only scripted two-player event tests have run. The title on joining has only been seen with one player in the server.
 - **Saving between sessions:** real saving is off until the place is published privately, which needs the owner's approval. The steps are in [pull request 20](https://github.com/zmm2025/roblox-automation-game/pull/20).
 - **The last round of fixes in play:** each fix in [pull request 34](https://github.com/zmm2025/roblox-automation-game/pull/34) was checked in Studio by its author, but no separate playtest has confirmed them.
