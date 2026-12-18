@@ -30,3 +30,11 @@ Let cracks turn with the rock. The small geode has a 0.12-stud seam on a 1.74-st
 Measure `Glow` as its triangle area divided by total exported surface area, including hidden caps. Target shares: 0.5–4.3% for the generator through crafter, 16–20% for the Core column and intake, 12–13% for medium falls and star shards, 4–34% for ore nodes, and 100% for loose gems. Surround light with dark material. Use a white multiplier for multicolour Glow.
 
 Run [plates.py](../../assets/source/kit5/scripts/plates.py) in Blender 4.3 with `-- stats` to measure, or with no arguments to render. It imports FBXs through [photos.Set](../../assets/source/kit3/scripts/photos.py) at emission 0.65. Renders use the kit group rig, a 5-stud capsule, orthographic view (0.24, −1, 0.46), 10% margin, a violet background, three area lights, Cycles at 20 samples and Khronos PBR Neutral. [Kit 6](../../assets/source/kit6/scripts/caves6.py) holds the layer landmarks (pit prop, hanging vines, basalt columns, vault rib, storm cloud and bolt, star ring) and builds on kit 4's helpers and palette; its [plates.py](../../assets/source/kit6/scripts/plates.py) sets each beside its nearest kit 1 to 4 relatives. Compare the Beacon, geode and meteor plates written to `assets/source/kit5/renders/` (untracked) at matching scale.
+
+## Interface icons
+
+Screen icons are flat, not renders: a thick dark `#150A2B` outline around the whole silhouette (11 px on the 256 px canvas), flat saturated fills, one highlight on the top left and one shade on the bottom right, and one simple silhouette that still reads at 20 px. Building and item icons are renders of their models, with the same dark outline.
+
+Draw new flat icons in [draw.mjs](../../assets/icon-art/draw.mjs), which writes the SVG beside it and renders each to a 256 x 256 PNG in `assets/source/icons` with headless Edge; then upload them with `node scripts/assets.mjs icons`. An icon the game tints, such as the Sparkling mark, is drawn in greys: white becomes the colour it is given.
+
+Check a new icon at 20, 32 and 64 px on a dark (`#24125C`) and a mid (`#8A6FD6`) panel beside the icons near it. Two icons that mean different things never share a shape: Sparks is a four-point star shard and the Sparkling mark an eight-ray starburst.

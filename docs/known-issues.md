@@ -14,7 +14,7 @@ What is still open in v1, as of December 2026. Remove an entry when it is fixed 
 - **The guide's first-time notes come back each session:** what the guide has explained once (the first Sparkling item, Hyper Vein, layer travel) and its once-a-quest suggestions are only remembered for the session, so a returning player sees the layer-travel note again.
 - **Rare gem chances are rounded:** a gem's page says its chance from a Geode to the nearest 0.1%, at least 0.1%, so Ruby (0.09%) and Opal (0.01%) both read 0.1%.
 - **Ore nodes sit in similar patterns on each layer:** every layer now has its own landmarks, gallery floor and air, but its ore nodes still stand in a mirrored pattern around the middle, much like the others. Moving them means rerouting that layer's builds in `tools/balance/plans.luau` and passing the balance check again.
-- **Three icons are drawn in code:** the star, meteor and sparkle icons are not in the icon atlas yet.
+- **Two icons are drawn in code:** the star and meteor icons are not in the icon atlas yet.
 
 - **Returning players land on their deepest layer:** the floor a player was last on isn't saved, so the arrival after the title takes a returning player to their deepest layer instead.
 
