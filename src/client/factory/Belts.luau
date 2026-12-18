@@ -29,6 +29,9 @@ type Run = {
 	tier: number,
 	-- How many frames apart to move the arrows.
 	every: number,
+	-- Whether the arrows stop short of the start and the end, where they don't run on from or into another belt.
+	clipStart: boolean,
+	clipEnd: boolean,
 }
 
 local Belts = {}
@@ -55,6 +58,9 @@ local ARROW_SIZE = 1.15
 local ARROW_THICKNESS = 0.06
 -- From the front to the back of one of its arms.
 local ARROW_ARM = 0.46
+-- An arrow this near the end of a belt, in lane units, would hang over the edge, into whatever is next: the side of
+-- another belt, or a machine. Where the belt doesn't run on into a belt, it's hidden there instead.
+local CLIP_UNITS = 0.75 * Grid.CELL_UNITS / Grid.CELL_STUDS
 
 local runs: { Run } = {}
 -- How many of them are in use.
@@ -131,6 +137,8 @@ local function newRun(): Run
 		path = { frames = {}, steps = 0, rate = 0 },
 		tier = 1,
 		every = 1,
+		clipStart = false,
+		clipEnd = false,
 	}
 end
 
@@ -176,6 +184,7 @@ local function assign(run: Run, building: Building, view: PlotView.PlotView)
 end
 
 local candidates: { { building: Building, view: PlotView.PlotView, studs: number } } = {}
+local wantedView: { [Building]: PlotView.PlotView } = {}
 
 -- Picks the belts to run again: the nearest ones on the player's floor.
 function Belts.refresh(views: { [number]: PlotView.PlotView }, most: number)
@@ -196,8 +205,10 @@ function Belts.refresh(views: { [number]: PlotView.PlotView }, most: number)
 		return a.studs < b.studs
 	end)
 	local wanted: { [Building]: PlotView.PlotView } = {}
+	table.clear(wantedView)
 	for i = 1, math.min(#candidates, most) do
 		wanted[candidates[i].building] = candidates[i].view
+		wantedView[candidates[i].building] = candidates[i].view
 	end
 
 	-- Keep the ones that are already running.
@@ -223,7 +234,14 @@ function Belts.refresh(views: { [number]: PlotView.PlotView }, most: number)
 	end
 	for i = 1, active do
 		local run = runs[i]
-		run.every = Eye.framesBetween((run.building :: Building).centre, speeds[run.tier] / UNITS_PER_STUD)
+		local building = run.building :: Building
+		run.every = Eye.framesBetween(building.centre, speeds[run.tier] / UNITS_PER_STUD)
+		-- What's around it may have changed since it started running.
+		local view = wantedView[building]
+		if view then
+			run.clipStart = not Layout.flowsIn(view.layout, building :: any)
+			run.clipEnd = not Layout.flowsOn(view.layout, building :: any)
+		end
 	end
 end
 
@@ -246,15 +264,21 @@ function Belts.frame(dt: number)
 		end
 		local path = run.path
 		local rate, last, pos = path.rate, path.steps - 1, phases[run.tier]
+		local first = if run.clipStart then CLIP_UNITS else -1
+		local final = if run.clipEnd then Grid.CELL_UNITS - CLIP_UNITS else math.huge
 		for _, arrow in run.arrows do
-			local along = pos * rate
-			local step = along // 1
-			if step > last then
-				step = last
-			end
 			n += 1
 			parts[n] = arrow
-			frames[n] = path.frames[step + 1]:Lerp(path.frames[step + 2], along - step) * offset
+			if pos < first or pos > final then
+				frames[n] = HIDDEN
+			else
+				local along = pos * rate
+				local step = along // 1
+				if step > last then
+					step = last
+				end
+				frames[n] = path.frames[step + 1]:Lerp(path.frames[step + 2], along - step) * offset
+			end
 			pos += GAP
 		end
 	end
@@ -291,6 +315,7 @@ function Belts.clear()
 	table.clear(parts)
 	table.clear(frames)
 	table.clear(candidates)
+	table.clear(wantedView)
 	active = 0
 	moved = 0
 end

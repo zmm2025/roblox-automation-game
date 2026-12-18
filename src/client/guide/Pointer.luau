@@ -1,6 +1,6 @@
 --!strict
--- What points at things in the world: an arrow that bobs over them, a beam of light, an outline on the floor, and a
--- trail of chevrons to follow. There's one of each, moved around.
+-- What points at things in the world: an arrow that bobs over them, an outline on the floor, and a trail of chevrons
+-- to follow. There's one of each, moved around.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -31,9 +31,11 @@ local Pointer = {}
 local GOLD = Theme.colors.gold
 local CHEVRON = Color3.fromHex("#fff27a")
 
-local ARROW_STUDS = 4.4
+-- The arrow's head and shaft, in studs, and how thick it is.
+local HEAD_STUDS, HEAD_WIDTH = 2.4, 4.8
+local SHAFT_STUDS, SHAFT_WIDTH = 2.3, 2.1
+local THICK = 0.6
 local BOB_STUDS, BOB_SECONDS = 1.1, 0.8
-local BEAM_STUDS = 34
 local LINE_STUDS = 0.5
 local CHEVRONS = 9
 local CHEVRON_GAP = 4
@@ -46,7 +48,6 @@ type Chevron = { left: BasePart, right: BasePart }
 
 local folder: Folder? = nil
 local arrow: { { part: BasePart, offset: CFrame } } = {}
-local beam: BasePart
 local lines: { BasePart } = {}
 local chevrons: { Chevron } = {}
 
@@ -63,34 +64,40 @@ local function build(): Folder
 	local made = Instance.new("Folder")
 	made.Name = "Guide"
 
-	-- A fat arrow, seen from the front: a shaft, and a head of two wedges. Its point is at the origin.
+	-- A fat arrow pointing down, seen from the front: a shaft, and a head of two wedges that meet down the middle. Its
+	-- point is at the origin, and it is turned to face the camera every frame, so it never shows its edge. It is one
+	-- flat shape and nothing else: a second copy behind it, for depth, showed as a second set of corners, and a beam
+	-- of light through it hid its shaft.
 	local model = Instance.new("Model")
 	model.Name = "Arrow"
-	local head, thick = ARROW_STUDS * 0.5, 1
 	local function add(part: BasePart, offset: CFrame)
 		part.Name = "Arrow"
 		part.Parent = model
 		table.insert(arrow, { part = part, offset = offset })
 	end
 	add(
-		Pieces.block(Vector3.new(head * 0.95, ARROW_STUDS - head, thick), GOLD, Enum.Material.Neon),
-		CFrame.new(0, head + (ARROW_STUDS - head) / 2, 0)
+		Pieces.block(Vector3.new(SHAFT_WIDTH, SHAFT_STUDS, THICK), GOLD, Enum.Material.Neon),
+		CFrame.new(0, HEAD_STUDS + SHAFT_STUDS / 2, 0)
 	)
 	for _, side in { -1, 1 } do
+		-- Half of the head: a wedge with its square corner at the top of the head, in the middle. A wedge is full
+		-- height at its back (+z) and slopes down to nothing at its front, so its back edge goes up the middle of
+		-- the arrow and its slope runs from the point out to the side.
 		local wedge = Instance.new("WedgePart")
 		Pieces.still(wedge, GOLD, Enum.Material.Neon)
-		wedge.Size = Vector3.new(thick, head, head)
-		-- A wedge slopes up towards its back.
+		wedge.Size = Vector3.new(THICK, HEAD_STUDS, HEAD_WIDTH / 2)
 		add(
 			wedge,
-			CFrame.new(side * head / 2, head / 2, 0)
-				* CFrame.Angles(0, side * math.pi / 2, 0)
-				* CFrame.Angles(0, 0, math.pi)
+			CFrame.fromMatrix(
+				Vector3.new(side * HEAD_WIDTH / 4, HEAD_STUDS / 2, 0),
+				Vector3.new(0, 0, -side),
+				Vector3.new(0, -1, 0),
+				Vector3.new(-side, 0, 0)
+			)
 		)
 	end
 	-- So it shows up against anything, and through it.
 	local outline = Instance.new("Highlight")
-	outline.FillTransparency = 1
 	outline.OutlineColor = Theme.colors.ink
 	outline.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
 	outline.FillColor = GOLD
@@ -98,9 +105,6 @@ local function build(): Folder
 	outline.Parent = model
 	model.Parent = made
 
-	beam = newPart(made, Vector3.new(BEAM_STUDS, 3, 3), GOLD);
-	(beam :: Part).Shape = Enum.PartType.Cylinder
-	beam.Transparency = 0.72
 	for side = 1, 4 do
 		lines[side] = newPart(made, Vector3.one, GOLD)
 	end
@@ -116,8 +120,12 @@ local function placeArrow(spot: Spot, clock: number)
 	local tip = spot.frame.Position + Vector3.yAxis * spot.height
 	local bob = if Comfort.still() then 0.5 else math.abs(math.sin(clock / BOB_SECONDS * math.pi))
 	local at = tip + Vector3.yAxis * (0.8 + BOB_STUDS * bob)
-	local toCamera = (camera.CFrame.Position - at) * Vector3.new(1, 0, 1)
-	local frame = if toCamera.Magnitude > 0.1 then CFrame.lookAt(at, at + toCamera) else CFrame.new(at)
+	-- Square on to the camera, upright as far as it can be, so it reads as an arrow from any angle.
+	local toCamera = camera.CFrame.Position - at
+	local flat = toCamera * Vector3.new(1, 0, 1)
+	local frame = if flat.Magnitude > 0.1
+		then CFrame.lookAt(at, at + toCamera)
+		else CFrame.lookAt(at, at + toCamera, camera.CFrame.UpVector)
 	for _, piece in arrow do
 		piece.part.CFrame = frame * piece.offset
 	end
@@ -223,8 +231,6 @@ local function frame()
 	placeArrow(spot, clock)
 	placeLines(spot, clock)
 	placeChevrons(spot, clock)
-	beam.CFrame = CFrame.new(spot.frame.Position + Vector3.yAxis * BEAM_STUDS / 2) * CFrame.Angles(0, 0, math.pi / 2)
-	beam.Transparency = if Comfort.still() then 0.75 else 0.75 + 0.08 * math.sin(clock * 5)
 end
 
 -- Points at something, or at nothing with nil.
