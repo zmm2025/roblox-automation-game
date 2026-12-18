@@ -289,7 +289,8 @@ local function Finger(): any
 		if anchor and not isBusy and isSeen(anchor, size + corner) then
 			local scale = Viewport.scale()
 			local around = if name and RING_ROUND[name] then Anchors.get(RING_ROUND[name]) else nil
-			if around and isSeen(around, size + corner) then
+			local whole = around ~= nil and isSeen(around, size + corner)
+			if around and whole then
 				anchor = around
 			end
 			local at, span = anchor.AbsolutePosition - corner, anchor.AbsoluteSize
@@ -297,7 +298,8 @@ local function Finger(): any
 			ring.Position = UDim2.fromOffset(middle.X / scale, middle.Y / scale)
 			-- Closer and thinner on a phone, where what is beside the target is close to it.
 			local compact = Vide.untrack(Viewport.compact)
-			local grow = if compact then 4 + 4 * beat else 10 + 8 * beat
+			-- Round a whole card it keeps to the card's own edge, so that it never crosses the guide's line just under it.
+			local grow = if whole then -6 + 6 * beat elseif compact then 4 + 4 * beat else 10 + 8 * beat
 			ring.Size = UDim2.fromOffset(span.X / scale + grow, span.Y / scale + grow)
 			ringStroke.Thickness = if compact then 3 else 5
 			ring.Visible = true

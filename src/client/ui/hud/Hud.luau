@@ -358,7 +358,7 @@ local function Layout(compact: boolean): any
 end
 
 return function(): any
-	-- Words floating in the world aren't drawn under the top strip, the cash or the bag.
+	-- Words floating in the world aren't drawn under the top strip, the cash, the bag or the menu buttons.
 	Vide.effect(function()
 		if Store.cinematic() ~= nil then
 			WorldLabels.setKeepOut({})
@@ -367,7 +367,12 @@ return function(): any
 		local now = Placed.now()
 		local scale, size, strip = Viewport.scale(), Viewport.size(), Viewport.strip()
 		local areas = {}
-		for _, rect in { { left = 0, top = 0, right = size.X, bottom = strip.height }, now.cash, now.bag } do
+		local under = { { left = 0, top = 0, right = size.X, bottom = strip.height }, now.cash, now.bag }
+		-- The menu buttons are away while building.
+		if not Store.buildActive() then
+			table.insert(under, now.rail)
+		end
+		for _, rect in under do
 			table.insert(areas, {
 				left = rect.left * scale,
 				top = rect.top * scale,
