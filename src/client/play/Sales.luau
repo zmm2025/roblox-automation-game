@@ -129,7 +129,10 @@ local function hearSold(plotIndex: number, _itemId: string, variantId: string, v
 	if variantId ~= PLAIN then
 		throwCoins(position, MOST_COINS)
 		local variant = Lookup.variants[variantId]
-		local text = Text.fill(Strings.reveals.salePopup, {
+		-- It says what it was, so a rare one is told apart from a plain big sale.
+		local named = (Strings.variants :: any)[variantId]
+		local text = Text.fill(if named then Strings.reveals.saleNamed else Strings.reveals.salePopup, {
+			variant = if named then named.name else "",
 			cash = NumberFormat.cash(value),
 			count = NumberFormat.commas(variant.multiplier),
 		})

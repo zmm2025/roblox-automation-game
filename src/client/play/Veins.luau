@@ -1,6 +1,6 @@
 --!strict
--- Every plot's Hyper Vein and overcharged floor, as the server tells them. A vein glows, with an arrow over it that
--- anyone can see, so neighbours can come and help. The player's own shows on the HUD too, with a pointer at the edge of
+-- Every plot's Hyper Vein and overcharged floor, as the server tells them. A vein's node breathes between its ore's
+-- colour and the vein's, with a beam of light rising out of it that anyone can see, so neighbours can come and help. The player's own shows on the HUD too, with a pointer at the edge of
 -- the screen while it's out of sight. An overcharged floor's machines spin and glow faster.
 
 local Players = game:GetService("Players")
@@ -11,6 +11,7 @@ local Colors = require(script.Parent.Parent.factory.Colors)
 local Content = require(ReplicatedStorage.Shared.content.Content)
 local Cues = require("./Cues")
 local Effects = require(script.Parent.Parent.factory.Effects)
+local FactoryView = require(script.Parent.Parent.factory.FactoryView)
 local Machines = require(script.Parent.Parent.factory.Machines)
 local Marks = require("./Marks")
 local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
@@ -48,7 +49,7 @@ end
 local function marksOf(): Marks.Pool
 	if marks == nil then
 		local color = Colors.glow(Visuals.hyperVein)
-		marks = Marks.pool("HyperVein", Visuals.veinCrown, color, Strings.pickaxe.richVein.marker, 6)
+		marks = Marks.pool("HyperVein", color, Strings.pickaxe.richVein.marker, 6)
 	end
 	return marks :: Marks.Pool
 end
@@ -86,6 +87,9 @@ end
 local function endVein(plotIndex: number)
 	local vein = veins[plotIndex]
 	veins[plotIndex] = nil
+	if vein then
+		FactoryView.chargeNode(plotIndex, vein.floor, vein.node, nil)
+	end
 	if vein and vein.mark then
 		marksOf():give(vein.mark)
 	end
@@ -196,7 +200,7 @@ local function frame()
 		local seen = at ~= nil and WorldConfig.layerOfY(at.Y) == WorldConfig.layerOfY(workspace.CurrentCamera.CFrame.Y)
 		if seen and vein.mark == nil then
 			local mark = marksOf():take()
-			-- Its jewels take the colour of the node's ore.
+			-- It breathes between the vein's colour and the ore's.
 			local def = Content.floors[vein.floor].nodes[vein.node]
 			local art = Visuals.items[def.item]
 			mark:tint(if art then Colors.of(art.color) else Colors.of(Visuals.hyperVein))
@@ -205,6 +209,13 @@ local function frame()
 			marksOf():give(vein.mark :: Marks.Mark)
 			vein.mark = nil
 		end
+		-- The node's own glow breathes in the vein's colour. Asked each frame, as a floor's drawing can be rebuilt.
+		FactoryView.chargeNode(
+			plotIndex,
+			vein.floor,
+			vein.node,
+			if vein.mark then Colors.glow(Visuals.hyperVein) else nil
+		)
 		if vein.mark and at then
 			-- Standing on the floor round the node.
 			vein.mark:place(at - Vector3.yAxis * NODE_FOOT, clock)

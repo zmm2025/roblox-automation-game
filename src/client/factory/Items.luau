@@ -113,8 +113,10 @@ local LEAVING_TICKS = 2
 -- How much of a slide is left after each tick.
 local SLIDE = 0.5
 local CHANGE_SECONDS = 3
--- An item on a floor next to the camera's is hardly ever seen, so it's only moved once in this many frames.
-local BESIDE_FRAMES = 12
+-- The most frames apart that anything is moved (see Eye.framesBetween). Items on the floors next to the player's are
+-- paced the same way as the rest: they are in plain view across the shaft, and moving them once in 12 frames made
+-- them skip along.
+local MOST_APART = 6
 -- Further away than this, items don't grow and shrink.
 local SCALING_BAND = 20
 -- How often to work out again how often to move something, in ticks.
@@ -144,7 +146,7 @@ local newThisTick = 0
 local scaling: { Record } = {}
 -- The active ones, by how many frames apart they're moved.
 local paced: { { Record } } = {}
-for every = 1, BESIDE_FRAMES do
+for every = 1, MOST_APART do
 	paced[every] = {}
 end
 -- The ones whose colours keep changing.
@@ -396,6 +398,9 @@ local function bandOf(lane: Lane): number?
 	return Budget.band(math.sqrt(from.X * from.X + from.Z * from.Z), floorsAway)
 end
 
+-- The furthest band drawn at the last tick.
+local drawnTo: number? = nil
+
 -- The furthest band to draw, going by the last tick of every plot.
 local function furthestBand(): number
 	for band = 1, Budget.BANDS do
@@ -406,7 +411,9 @@ local function furthestBand(): number
 			totals[band] += items
 		end
 	end
-	return Budget.furthest(totals, most)
+	local furthest = Budget.furthest(totals, most, drawnTo)
+	drawnTo = furthest
+	return furthest
 end
 
 -- An item went into a machine or a seller: slides it in as it shrinks.
@@ -534,9 +541,7 @@ function Items.tick(plotIndex: number, world: Sim.World)
 			end
 			known.lane = lane
 		elseif (tick + uid) % PACE_TICKS == 0 and known.scalingSince == 0 then
-			known.every = if band > Budget.BANDS_PER_FLOOR
-				then BESIDE_FRAMES
-				else Eye.framesBetween(at.Position, (pos - known.pos) * SPEED)
+			known.every = math.min(Eye.framesBetween(at.Position, (pos - known.pos) * SPEED), MOST_APART)
 		end
 		local slide = known.slide
 		if slide then

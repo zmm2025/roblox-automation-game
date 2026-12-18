@@ -8,7 +8,7 @@ What is still open in v1, as of December 2026. Remove an entry when it is fixed 
 - **Layer 3 balance has no slack:** active play on layer 3 earns exactly the 1.30x over idle that `node scripts/balance.mjs check` requires. A small tuning change there can fail the check.
 - **Layer 5 can run out of things to buy:** in the pacing check, when the simulated active player claims quests 2 s after they're met rather than 3 s, its second run reaches layer 5's last goal with every Core Boost level bought, and has nothing to buy for 89 s (the limit is 20 s). Before quests waited for a claim it was 6 s short of the same wait.
 - **Casual layer 3 has a slow goal:** the casual simulated player's third quest on layer 3 takes up to 261 s, so the pacing check allows 270 s deeper than layer 1, up from 240 s. Taking a few seconds to claim each quest changes the order it builds in, and it builds the Assemblers before enough Forges.
-- **Small label overlaps:** the quest panel can clip the Item Lift's "Exit blocked" sign at one angle, and floating hit counts can overlap on a Geode.
+- **Small label overlaps:** the quest panel can clip the Item Lift's "Exit blocked" sign at one angle.
 - **One unit test may be flaky:** `play/Server > the pickaxe > can't hit what it can't reach` failed once and passed on the next run.
 - **The guide's first-time notes come back each session:** what the guide has explained once (the first Sparkling item, Hyper Vein, layer travel) and its once-a-quest suggestions are only remembered for the session, so a returning player sees the layer-travel note again.
 - **Rare gem chances are rounded:** a gem's page says its chance from a Geode to the nearest 0.1%, at least 0.1%, so Ruby (0.09%) and Opal (0.01%) both read 0.1%.

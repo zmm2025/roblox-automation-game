@@ -799,8 +799,7 @@ return {
 
 	pickaxe = {
 		backpackFull = "Bag full. Walk to Core to sell",
-		-- Beside the pips over a Geode being cracked by hand: the hits still to go.
-		geodeLeft = "{count} more",
+		-- Over a Geode being cracked by hand, once it cracks open. Until then it says Strings.geode.hitsLeft.
 		geodeCracked = "Cracked!",
 		sold = "Sold bag for +{cash}",
 		hit = "+{count} {item}",
@@ -837,6 +836,10 @@ return {
 		charging = "Charging up...",
 		-- Over a meteor or the Giant Geode: the hits it still needs.
 		hitsLeft = "{count} hits",
+		-- Over a meteor in its last few seconds: the hits it still needs and how long it has left.
+		hitsLeftTimed = "{count} hits  {time}",
+		-- Where a meteor was, when its time ran out before it was mined.
+		meteorFaded = "Meteor faded away",
 		geodeStage = "GIANT GEODE",
 		-- On the event chip, while the event is on the Top Rim and the player isn't.
 		go = "Go",
@@ -939,6 +942,8 @@ return {
 		slamUnknown = "{variant}!",
 		multiplier = "{count}x CASH!",
 		salePopup = "+{cash} ({count}x!)",
+		-- Over a rare item as it sells: its variant's name, in the variant's colour, and what it fetched.
+		saleNamed = "{variant}! +{cash} ({count}x!)",
 	},
 
 	recore = {

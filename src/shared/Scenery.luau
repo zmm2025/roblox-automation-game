@@ -44,6 +44,8 @@ local NORTH, SOUTH, EAST, WEST = 0, math.pi, -math.pi / 2, math.pi / 2
 
 -- From the build grid to the rock walls.
 Scenery.GALLERY = 16
+-- How far out from the build grid the rock walls' faces are, about: the rock sticks out to here in places.
+Scenery.WALL_FACE = Scenery.GALLERY - 5
 -- From a floor's surface to the rock above.
 Scenery.CEILING = WorldConfig.FLOOR_HEIGHT - WorldConfig.SLAB_THICKNESS
 
@@ -116,6 +118,9 @@ local HEROES: { Heroes } = {
 		smallReach = 2.7,
 	},
 }
+
+-- How high a lantern's hook is over the floor. The lantern hangs about 7 studs under it.
+local LANTERN_Y = 12
 
 -- Random numbers that come out the same everywhere.
 local function randomOf(seed: number): (low: number, high: number) -> number
@@ -271,13 +276,14 @@ function Scenery.props(plotIndex: number, floor: number): { Piece }
 	onWest("stalactites", random(26, 40), 8.5, top, 0, 1.8).near = true
 	onEast("stalactites", random(54, 66), 8.5, top, math.pi, 2).near = true
 
-	-- Lanterns on the walls.
+	-- Lanterns on the walls, hanging low over the walkway along them so that the floor shows under them from across
+	-- the shaft. Hung high, they seemed to float over nothing.
 	local hook = GALLERY - RELIEF
 	local lanterns = {
-		onBack("shaft_lantern", 34, hook, 21, 0, 1.9),
-		onBack("shaft_lantern", 64, hook, 23, 0, 1.9),
-		onWest("shaft_lantern", 46, hook, 20, 0, 1.9),
-		onEast("shaft_lantern", 22, hook, 22, 0, 1.9),
+		onBack("shaft_lantern", 34, hook, LANTERN_Y, 0, 1.9),
+		onBack("shaft_lantern", 64, hook, LANTERN_Y + 1, 0, 1.9),
+		onWest("shaft_lantern", 46, hook, LANTERN_Y, 0, 1.9),
+		onEast("shaft_lantern", 22, hook, LANTERN_Y + 1, 0, 1.9),
 	}
 	for _, lantern in lanterns do
 		lantern.near = true

@@ -1,26 +1,29 @@
 --!strict
--- Marks on things in the world worth walking over to: a crown model whose ring turns on the ground and whose jewels bob
--- over the top, a light, sparkles, and a word over it all that shows through walls. Each kind keeps its own few and
--- moves them around.
---   local marks = Marks.pool("HyperVein", Visuals.veinCrown, color, text, 6)
+-- Marks on things in the world worth walking over to, drawn on the thing itself rather than on a model over it: a ring
+-- of light on the ground round it, a beam of light rising out of it that shows from across the shaft, sparks spitting
+-- off it, a light, and a word over it all that shows through walls. Their colour breathes between the mark's own and
+-- the colour it's tinted, slowly enough never to flash. Each kind keeps its own few and moves them around.
+--   local marks = Marks.pool("HyperVein", color, text, 6)
 --   local mark = marks:take()   mark:tint(oreColor)   mark:place(foot, clock)   marks:give(mark)
 
 local Comfort = require("../state/Comfort")
-local Pieces = require(script.Parent.Parent.factory.Pieces)
 local Theme = require("../ui/Theme")
 local WorldLabels = require("../ui/WorldLabels")
 
--- How a crown moves: its model, how fast its ring turns in turns a second, and how long one bob takes.
-export type Art = { model: string, spin: number, bobSeconds: number }
-
 export type Mark = {
 	folder: Folder,
-	parts: { BasePart },
-	pieces: { Pieces.Piece },
+	ring: BasePart,
+	-- The bottom and top of the beam.
+	base: Attachment,
+	tip: Attachment,
+	-- Where the sparks fly from: the top of the node.
+	spout: Attachment,
+	beam: Beam,
 	light: PointLight,
 	label: TextLabel,
-	sparkles: ParticleEmitter,
-	art: Art,
+	sparks: ParticleEmitter,
+	color: Color3,
+	tinted: Color3,
 	tint: (self: Mark, color: Color3) -> (),
 	place: (self: Mark, foot: Vector3, clock: number) -> (),
 }
@@ -34,6 +37,13 @@ export type Pool = {
 
 -- The word shows within this many studs.
 local LABEL_STUDS = 260
+-- How wide the ring on the ground is, how tall the beam is, and how far over the foot the word is, in studs.
+local RING_STUDS = 11
+local BEAM_STUDS = 30
+local LABEL_HEIGHT = 9
+local SPOUT_HEIGHT = 5
+-- How long one breath of colour takes. Well under three a second, so it never reads as a flash.
+local BREATH_SECONDS = 1.4
 
 local Marks = {}
 
@@ -49,84 +59,105 @@ local function parentOf(): Folder
 	return root :: Folder
 end
 
-local function bobOf(piece: Pieces.Piece): (Vector3, number, number)
-	local part = piece.part
-	local axis = part:GetAttribute("BobAxis") :: Vector3? or Vector3.yAxis
-	local low = part:GetAttribute("BobMin") :: number? or 0
-	local high = part:GetAttribute("BobMax") :: number? or 0
-	return axis, low, high
+-- How far through its breath a mark is, from 0 to 1. Held halfway for players who asked for a still screen.
+function Marks.breath(clock: number, still: boolean): number
+	if still then
+		return 0.5
+	end
+	return 0.5 + 0.5 * math.sin(clock / BREATH_SECONDS * 2 * math.pi)
 end
 
--- Stands it with its foot at `foot`. The ring turns about its own middle, and the crown, its glow and its jewels bob
--- together, as the Bob piece says.
 local function place(self: Mark, foot: Vector3, clock: number)
-	local still = Comfort.still()
-	local beat = if still then 0.5 else 0.5 + 0.5 * math.sin(clock * 7)
-	local at = CFrame.new(foot)
-	local turn = if still then 0 else clock * self.art.spin * 2 * math.pi
-	local lift = Vector3.zero
-	for _, piece in self.pieces do
-		if piece.role == "Bob" then
-			local axis, low, high = bobOf(piece)
-			local wave = if still then 0.5 else 0.5 + 0.5 * math.sin(clock / self.art.bobSeconds * 2 * math.pi)
-			lift = axis * (low + (high - low) * wave)
-		end
-	end
-	local frames = table.create(#self.parts)
-	for index, piece in self.pieces do
-		if piece.role == "Spin" then
-			local pivot = piece.offset * piece.part.PivotOffset
-			local axis = piece.part:GetAttribute("SpinAxis") :: Vector3? or Vector3.yAxis
-			frames[index] = at * pivot * CFrame.fromAxisAngle(axis, turn) * piece.part.PivotOffset:Inverse()
-		elseif piece.role == "Body" then
-			frames[index] = at * piece.offset
-		else
-			frames[index] = at * piece.offset + lift
-		end
-	end
-	workspace:BulkMoveTo(self.parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
-	self.light.Brightness = 2 + 3 * beat
-	local attachment = self.sparkles.Parent :: Attachment
-	attachment.WorldPosition = foot + Vector3.yAxis * 2
+	local beat = Marks.breath(clock, Comfort.still())
+	local color = self.color:Lerp(self.tinted, beat)
+	self.ring.CFrame = CFrame.new(foot + Vector3.yAxis * 0.08) * CFrame.Angles(0, 0, math.pi / 2)
+	self.ring.Color = color
+	self.ring.Transparency = 0.55 - 0.25 * beat
+	self.base.WorldPosition = foot
+	self.tip.WorldPosition = foot + Vector3.yAxis * BEAM_STUDS
+	self.spout.WorldPosition = foot + Vector3.yAxis * SPOUT_HEIGHT
+	self.beam.Color = ColorSequence.new(color, self.color)
+	self.light.Color = color
+	self.light.Brightness = 2 + 2 * beat
+	self.sparks.Color = ColorSequence.new(color:Lerp(Color3.new(1, 1, 1), 0.4), color)
 end
 
 local function tint(self: Mark, color: Color3)
-	for index, piece in self.pieces do
-		if piece.role == "Tint" then
-			self.parts[index].Color = color
-		end
-	end
+	self.tinted = color
 end
 
-local function newMark(name: string, art: Art, color: Color3, text: string): Mark
+local function newMark(name: string, color: Color3, text: string): Mark
 	local folder = Instance.new("Folder")
 	folder.Name = name
-	local pieces = Pieces.of(art.model)
-	local parts: { BasePart } = {}
-	local top: BasePart? = nil
-	for index, piece in pieces do
-		local part = piece.part:Clone()
-		Pieces.still(part, part.Color, part.Material)
-		part.Parent = folder
-		parts[index] = part
-		if piece.role == "Bob" then
-			top = part
-		end
-	end
-	local high = top or parts[1]
+
+	local ring = Instance.new("Part")
+	ring.Name = "Ring"
+	ring.Shape = Enum.PartType.Cylinder
+	ring.Size = Vector3.new(0.1, RING_STUDS, RING_STUDS)
+	ring.Material = Enum.Material.Neon
+	ring.Color = color
+	ring.Anchored = true
+	ring.CanCollide = false
+	ring.CanQuery = false
+	ring.CanTouch = false
+	ring.CastShadow = false
+	ring.Parent = folder
+
+	local host = workspace.Terrain
+	local base = Instance.new("Attachment")
+	base.Name = `{name}Base`
+	base.Parent = host
+	local tip = Instance.new("Attachment")
+	tip.Name = `{name}Tip`
+	tip.Parent = host
+	local beam = Instance.new("Beam")
+	beam.Attachment0 = base
+	beam.Attachment1 = tip
+	beam.FaceCamera = true
+	beam.LightEmission = 1
+	beam.LightInfluence = 0
+	beam.Width0 = 3.2
+	beam.Width1 = 0.8
+	beam.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.25),
+		NumberSequenceKeypoint.new(0.6, 0.7),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	beam.Segments = 1
+	beam.Enabled = false
+	beam.Parent = base
 
 	local light = Instance.new("PointLight")
 	light.Color = color
 	light.Range = 18
-	light.Parent = high
+	light.Shadows = false
+	light.Parent = base
+
+	local sparks = Instance.new("ParticleEmitter")
+	sparks.LightEmission = 1
+	sparks.LightInfluence = 0
+	sparks.EmissionDirection = Enum.NormalId.Top
+	sparks.Color = ColorSequence.new(color:Lerp(Color3.new(1, 1, 1), 0.4), color)
+	sparks.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(1, 0) })
+	sparks.Lifetime = NumberRange.new(0.5, 0.9)
+	sparks.Speed = NumberRange.new(6, 12)
+	sparks.SpreadAngle = Vector2.new(55, 55)
+	sparks.Acceleration = Vector3.new(0, -14, 0)
+	sparks.Drag = 1
+	sparks.Rate = 16
+	sparks.Enabled = false
+	local spout = Instance.new("Attachment")
+	spout.Name = `{name}Spout`
+	spout.Parent = host
+	sparks.Parent = spout
 
 	local billboard = Instance.new("BillboardGui")
 	billboard.Size = UDim2.fromOffset(220, 40)
-	billboard.StudsOffsetWorldSpace = Vector3.new(0, 4, 0)
+	billboard.StudsOffsetWorldSpace = Vector3.new(0, LABEL_HEIGHT, 0)
 	billboard.AlwaysOnTop = true
 	billboard.LightInfluence = 0
 	billboard.MaxDistance = LABEL_STUDS
-	billboard.Adornee = high
+	billboard.Adornee = ring
 	billboard.Parent = folder
 	local label = Instance.new("TextLabel")
 	label.BackgroundTransparency = 1
@@ -143,41 +174,33 @@ local function newMark(name: string, art: Art, color: Color3, text: string): Mar
 	-- Not drawn under the cash or the HUD's top strip.
 	WorldLabels.keepClear(billboard)
 
-	local host = Instance.new("Attachment")
-	host.Parent = workspace.Terrain
-	local sparkles = Instance.new("ParticleEmitter")
-	sparkles.LightEmission = 1
-	sparkles.LightInfluence = 0
-	sparkles.Color = ColorSequence.new(color:Lerp(Color3.new(1, 1, 1), 0.4), color)
-	sparkles.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.6), NumberSequenceKeypoint.new(1, 0) })
-	sparkles.Lifetime = NumberRange.new(0.6, 1)
-	sparkles.Speed = NumberRange.new(4, 9)
-	sparkles.SpreadAngle = Vector2.new(180, 180)
-	sparkles.Acceleration = Vector3.new(0, 6, 0)
-	sparkles.Rate = 10
-	sparkles.Parent = host
-
 	local mark = {
 		folder = folder,
-		parts = parts,
-		pieces = pieces,
+		ring = ring,
+		base = base,
+		tip = tip,
+		spout = spout,
+		beam = beam,
 		light = light,
 		label = label,
-		sparkles = sparkles,
-		art = art,
+		sparks = sparks,
+		color = color,
+		tinted = color,
 		tint = tint,
 		place = place,
 	}
-	return mark :: Mark
+	return (mark :: any) :: Mark
 end
 
-local function hide(mark: Mark)
-	mark.folder.Parent = nil
-	mark.sparkles.Enabled = false
+local function show(mark: Mark, shown: boolean)
+	mark.folder.Parent = if shown then parentOf() else nil
+	mark.sparks.Enabled = shown
+	mark.beam.Enabled = shown
+	mark.light.Enabled = shown
 end
 
--- A pool of marks of one model and colour, with the same word on each, which makes no more than `most`.
-function Marks.pool(name: string, art: Art, color: Color3, text: string, most: number): Pool
+-- A pool of marks of one colour, with the same word on each, which makes no more than `most`.
+function Marks.pool(name: string, color: Color3, text: string, most: number): Pool
 	local spare: { Mark } = {}
 	local pool = { made = 0 }
 	function pool.take(self: Pool): Mark
@@ -185,15 +208,14 @@ function Marks.pool(name: string, art: Art, color: Color3, text: string, most: n
 		if mark == nil then
 			assert(self.made < most, `Too many {name} marks`)
 			self.made += 1
-			mark = newMark(name, art, color, text)
+			mark = newMark(name, color, text)
 		end
 		local taken = mark :: Mark
-		taken.folder.Parent = parentOf()
-		taken.sparkles.Enabled = true
+		show(taken, true)
 		return taken
 	end
 	function pool.give(_self: Pool, mark: Mark)
-		hide(mark)
+		show(mark, false)
 		table.insert(spare, mark)
 	end
 	return pool :: any

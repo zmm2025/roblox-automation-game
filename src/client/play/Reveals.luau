@@ -244,12 +244,27 @@ function Reveals.look()
 end
 
 -- Shows the sale of a rare item at its seller: bigger the rarer it is.
+-- How much happens as a rare item sells, by its variant: bursts of its colour, and a shake. The rarer, the more; a
+-- plain sale has none of it. Only the two rarest play a sound of their own.
+local SOLD: { [string]: { waves: number, shake: number } } = {
+	shiny = { waves = 1, shake = 0 },
+	golden = { waves = 1, shake = 0.15 },
+	prismatic = { waves = 2, shake = 0.4 },
+	voidheart = { waves = 3, shake = 0.5 },
+}
+
 function Reveals.sold(variant: string, position: Vector3)
+	local how = SOLD[variant]
+	if how == nil then
+		return
+	end
 	if BIG[variant] then
 		Cues.play("RareSale")
-		Shake.add(0.4)
-		burst(variant, position, 2)
 	end
+	if how.shake > 0 then
+		Shake.add(how.shake)
+	end
+	burst(variant, position, how.waves)
 end
 
 local function seen(plotIndex: number, uid: number, itemId: string, variant: string, at: CFrame)
