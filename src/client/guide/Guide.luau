@@ -152,8 +152,27 @@ end
 -- Places worked out from the buildings, which only change when something is built: so worked out again only then.
 local places: { [string]: any } = {}
 local placesFor: string? = nil
-local function place<T>(name: string, find: () -> T): T
-	local key = tostring(Orders.version)
+local placesSeen = ""
+local placesSeenAt = -math.huge
+
+-- What is built, in short: changes when anything is built, removed, moved or upgraded, by the player or not (a floor
+-- built again from its blueprint). Worked out at most twice a second.
+local function builtKey(preview: Preview.Preview): string
+	local now = os.clock()
+	if now - placesSeenAt < LOOK_SECONDS then
+		return `{Orders.version} {placesSeen}`
+	end
+	local count, sum = 0, 0
+	preview:each(function(building)
+		count += 1
+		sum += building.id * 7 + building.x * 31 + building.z * 17 + building.rot + building.tier * 3
+	end)
+	placesSeen, placesSeenAt = `{count} {sum}`, now
+	return `{Orders.version} {placesSeen}`
+end
+
+local function place<T>(preview: Preview.Preview, name: string, find: () -> T): T
+	local key = builtKey(preview)
 	if key ~= placesFor then
 		placesFor, places = key, {}
 	end
@@ -166,13 +185,13 @@ local function place<T>(name: string, find: () -> T): T
 end
 
 local function forgeAt(preview: Preview.Preview): Flow.Cell?
-	return place("forge", function()
+	return place(preview, "forge", function()
 		return Flow.forgeSpot(preview, FLOOR)
 	end)
 end
 
 local function beltPathOf(preview: Preview.Preview, survey: Flow.Survey): { Flow.Cell }?
-	return place("belt", function()
+	return place(preview, "belt", function()
 		return Flow.path(preview, FLOOR, survey)
 	end)
 end
@@ -323,7 +342,7 @@ end
 
 -- Where a Geode Cracker would go on a floor's Geode line, and the way for a belt from a Cracker to the Core.
 local function crackerAt(preview: Preview.Preview, survey: GeodeSurvey): Flow.Cell?
-	return place(`cracker {survey.floor}`, function()
+	return place(preview, `cracker {survey.floor}`, function()
 		local ids = {}
 		for _, drill in survey.drills do
 			table.insert(ids, drill.id)
@@ -333,7 +352,7 @@ local function crackerAt(preview: Preview.Preview, survey: GeodeSurvey): Flow.Ce
 end
 
 local function crackerPathOf(preview: Preview.Preview, survey: GeodeSurvey): { Flow.Cell }?
-	return place(`crackerPath {survey.floor}`, function()
+	return place(preview, `crackerPath {survey.floor}`, function()
 		local gaps = {}
 		for _, cracker in survey.fed do
 			for _, gap in Flow.gapsOf(preview, cracker) do
