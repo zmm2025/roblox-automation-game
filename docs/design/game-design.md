@@ -39,6 +39,17 @@ Version 1 ships six layers. Every layer keeps machines the same colours; only th
 | 5 | Storm Vault | deep teal rock / electric yellow / white | Voltite (`voltite_ore`), Bolt Crystal (`bolt_crystal`) | By-products and boosted recipes; Sorter (`sorter`) |
 | 6 | Star Core | indigo / magenta / mint-white | Stardust (`stardust`) | Cargo Tubes (`tube_in`, `tube_out`); finale (Star Beacon) |
 
+**Each layer is its own place, not a recolour.** Every layer has the same build area and the same direction of production, but its own landmarks, gallery floor, shaft corners, and air, so a greyscale screenshot still says which layer it is. The pieces are data in `src/shared/Scenery.luau`; the gallery floor is built by `FloorBuilder`, the air by `WorldEffects`.
+
+| # | Landmarks | Gallery floor | Corners | Air |
+| --- | --- | --- | --- | --- |
+| 1 | Timber pit props across the walkway, a lantern hanging from each | Planks between two gold rails | Stone pillars | Gold dust |
+| 2 | Giant glowcap shelves climbing the back wall, vines hanging from the ceiling | Glowing moss | Vines | Spores that drift up and turn |
+| 3 | A prism arch and crystal spires hanging from the ceiling | A zigzag glowing crack | A hanging spire | Quick white glints |
+| 4 | Basalt columns with lava running down their cuts | A lava channel on dark basalt | Small basalt columns | Embers rising in streaks |
+| 5 | Tall ribbed buttresses, storm clouds dropping lightning | A steel deck plate with a hazard line | A cloud and bolt | Sparks falling in streaks |
+| 6 | Star shards with tilted rings turning round them, floating boulders | Stars sunk in the floor | A bobbing boulder and a turning ring | Turning stars |
+
 Layers 5 and 6 require the first rebirth (see [Rebirth](#8-rebirth-recore)).
 
 **One new verb per layer.** New items are free; new concepts are rationed.
