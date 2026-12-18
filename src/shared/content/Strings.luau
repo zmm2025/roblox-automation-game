@@ -56,31 +56,31 @@ return {
 			desc = "Crack it open for a surprise gem.",
 		},
 		gem_common = {
-			name = "Cloud Quartz",
-			desc = "A neat silver crystal found inside geodes.",
+			name = "Quartz",
+			desc = "A neat silver crystal found inside Geodes.",
 		},
 		gem_uncommon = {
-			name = "Glow Jade",
+			name = "Jade",
 			desc = "A bright mint stone with a soft shine.",
 		},
 		gem_rare = {
-			name = "Sky Sapphire",
+			name = "Sapphire",
 			desc = "A deep blue gem sparkling with light.",
 		},
 		gem_epic = {
-			name = "Royal Amethyst",
+			name = "Amethyst",
 			desc = "A bold purple crystal bursting with energy.",
 		},
 		gem_legendary = {
-			name = "Solar Diamond",
+			name = "Diamond",
 			desc = "A dazzling golden gem worth huge cash.",
 		},
 		gem_mythic = {
-			name = "Dragon Ruby",
+			name = "Ruby",
 			desc = "A blazing red jewel pulsing with heat.",
 		},
 		gem_secret = {
-			name = "Rainbow Heart",
+			name = "Opal",
 			desc = "An ultra-rare rainbow gem crowned in light.",
 		},
 		prism_ore = {
@@ -88,8 +88,8 @@ return {
 			desc = "Raw crystal chunks full of bright color.",
 		},
 		prism_lens = {
-			name = "Prism Lens",
-			desc = "A polished crystal lens that bends light.",
+			name = "Prism Crystal",
+			desc = "A polished crystal that splits light into rainbows.",
 		},
 		sun_prism = {
 			name = "Solar Crown",
@@ -152,8 +152,8 @@ return {
 
 	variants = {
 		shiny = {
-			name = "Shiny",
-			banner = "Shiny drop! 10x cash",
+			name = "Sparkling",
+			banner = "Sparkling drop! 10x cash",
 		},
 		golden = {
 			name = "Golden",
@@ -164,8 +164,8 @@ return {
 			banner = "PRISMATIC! 500x cash!",
 		},
 		voidheart = {
-			name = "Voidheart",
-			banner = "VOIDHEART! 5,000x COSMIC DROP!",
+			name = "Cosmic",
+			banner = "COSMIC! 5,000x CASH DROP!",
 		},
 	},
 
@@ -242,9 +242,11 @@ return {
 	channels = { "Red", "Orange", "Yellow", "Green", "Cyan", "Blue", "Purple", "Pink" },
 
 	tiers = {
-		[1] = "Mk 1",
-		[2] = "Mk 2",
-		[3] = "Mk 3",
+		[1] = "Level 1",
+		[2] = "Level 2",
+		[3] = "Level 3",
+		-- Where there's little room, such as the badge over a building.
+		short = { "Lv 1", "Lv 2", "Lv 3" },
 		upgradeToast = "Upgraded to {tier}!",
 		upgradeSlam = "{tier}!",
 	},
@@ -275,8 +277,8 @@ return {
 			hyperVein = "Hyper Veins twice as often",
 			recore = "Recore",
 			finale = "Star Beacon",
-			-- Claiming Codex entries starts raising the chance of rare finds.
-			codexLuck = "Codex Luck",
+			-- From then on, claiming what the Collection has found raises the chance of rare finds.
+			codexLuck = "Luck from your Collection",
 		},
 		-- On the unlock card for a boosted recipe.
 		recipeCard = "Boosted Recipe!",
@@ -372,9 +374,9 @@ return {
 			touch = "Tap Build to upgrade a {part}",
 			gamepad = "Press {key} to upgrade a {part}",
 		},
-		-- {part} is the building a quest has just let go up a Mk.
+		-- {part} is the building a quest has just let go up a Level.
 		upgrade_part = {
-			prompt = "Upgrade a {part} to Mk 2",
+			prompt = "Upgrade a {part} to Level 2",
 			keyboard = "Point at a {part}, press {key}",
 			touch = "Tap a {part}, then Upgrade",
 			gamepad = "Aim at a {part}, press {key}",
@@ -426,7 +428,7 @@ return {
 			prompt = "This line stops here. Fix it to sell more!",
 		},
 		first_shiny = {
-			prompt = "A Shiny! Rare drops pay 10x Cash!",
+			prompt = "Sparkling find! Rare drops pay 10x Cash!",
 		},
 		first_meteor = {
 			prompt = "A meteor landed! Mine it for loot",
@@ -444,11 +446,9 @@ return {
 		cardLine = "{title} {name}",
 		buildButton = "Build",
 		shop = "Shop",
-		codex = "Codex",
+		codex = "Collection",
 		recore = "Recore",
-		more = "More",
 		settings = "Settings",
-		recipes = "Recipes",
 		salePopup = "+{cash}",
 		depthGauge = {
 			label = "Layer {layer}",
@@ -459,7 +459,8 @@ return {
 		},
 		orderCard = {
 			progress = "{count}/{target}",
-			hint = "Tap to track",
+			-- Tapping the card while the quest is on opens the Collection at how to make what it asks for.
+			hint = "Tap: how to make it",
 			rewardLabel = "Unlocks",
 			ready = "Smash Floor!",
 		},
@@ -565,25 +566,27 @@ return {
 		makes = "Makes",
 		needs = "Needs",
 		upgradeCost = "Upgrade {cash}",
-		-- Under an upgrade's price: what the next Mk changes.
+		-- Under an upgrade's price: what the next Level changes.
 		upgradeRate = "{from} to {to}/min",
 		upgradeBoost = "Boost +{from}% to +{to}%",
 		refund = "Refund +{cash}",
 		maxTier = "Max Tier",
 	},
 
+	-- How to get an item, on its page in the Collection.
 	recipes = {
-		title = "Recipes",
-		madeIn = "Made in a {machine}",
-		value = "Sells for {cash}",
-		unknown = "Undiscovered",
+		madeIn = "Make it in a {machine}",
 		-- How an ore, a Geode or Bolt Crystals are got.
-		dig = "Mine or Drill from rocks",
-		-- A gem's chance from each Geode a Cracker opens.
-		chance = "{percent}% of Geodes",
+		dig = "Mine or Drill it on Layer {layer}",
+		-- A gem's chance from each Geode a Cracker opens, or that the pickaxe cracks.
+		chance = "Crack Geodes: {percent}% chance",
 		boosted = "Boosted",
 		usedIn = "Goes into",
 		back = "Back",
+		-- Under an ingredient from another layer.
+		fromLayer = "Layer {layer}",
+		-- When the recipe can't be shown yet: the item is on a layer not reached.
+		later = "Reach Layer {layer} to see how",
 	},
 
 	shop = {
@@ -628,9 +631,9 @@ return {
 				[8] = "Holds 1,280 items",
 			},
 			beltSpeed = {
-				[1] = "All your belts are Mk 1",
-				[2] = "All your belts are Mk 2",
-				[3] = "All your belts are Mk 3",
+				[1] = "All your belts are Level 1",
+				[2] = "All your belts are Level 2",
+				[3] = "All your belts are Level 3",
 			},
 			-- Every level: 0% to start with.
 			coreBoost = "Everything sells for {percent}% more",
@@ -775,17 +778,17 @@ return {
 	},
 
 	codex = {
-		title = "Codex",
+		title = "Collection",
 		discovered = "New Discovery!",
 		claim = "Claim",
-		rewardClaimed = "Codex claimed! +{count} Sparks",
+		rewardClaimed = "Collection reward! +{count} Sparks",
 		completeLayer = "Layer {layer} Complete!",
 		unknown = "???",
 		progress = "{count}/{target} found",
 		-- The card for something found for the first time.
 		newItem = "New: {item}",
 		newVariant = "New: {variant} {item}",
-		more = "+{count} more in Codex",
+		more = "+{count} more in Collection",
 		tapToSee = "Tap to view",
 		stamp = "NEW!",
 		-- The screen.
@@ -799,14 +802,11 @@ return {
 		luckNextOne = "1 more for +{percent}% luck",
 		luckNow = "+{percent}% luck",
 		luckNone = "0% luck",
-		luckLocked = "Luck unlocks at Layer {layer}, Quest {quest}",
+		luckLocked = "Finds raise your luck from Layer {layer}, Quest {quest}",
 		lockedLayer = "Layer {layer}",
 		lockedHint = "{count} things to find",
 		value = "Sells for {cash}",
-		madeBy = "Made by",
-		byHand = "Pickaxe",
 		multiplier = "{count}x",
-		hidden = "Keep digging to find this!",
 		-- Where something not found yet comes from, when the game knows. See rules/CodexHints.
 		hints = {
 			crackGeodes = "Crack Geodes to find this!",
@@ -830,7 +830,7 @@ return {
 	recore = {
 		title = "Recore",
 		pitch = "Supercharge your Core Drill for +{count} Core Shards.",
-		keeps = "Blueprints, unlocks, Codex, Sparks, and Spark upgrades.",
+		keeps = "Blueprints, unlocks, Collection, Sparks, and Spark upgrades.",
 		resets = "Cash, machines, quests, and Cash upgrades. Back to Layer 1.",
 		confirm = "Recore Now",
 		cancel = "Not Yet",
@@ -908,7 +908,7 @@ return {
 			reduced = "Reduced",
 			minimal = "Minimal",
 		},
-		hideOtherItems = "Hide Other Items",
+		hideOtherItems = "Hide other players' items",
 		on = "On",
 		off = "Off",
 		louder = "+",
