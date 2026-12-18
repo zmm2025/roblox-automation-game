@@ -430,6 +430,7 @@ describe("snapshot", function()
 			expect(assembler.recipe ~= nil).toBe(true)
 			local copy = Sim.new(content)
 			copy:restore(1, world:snapshot(1))
+			world:drainStats(1)
 			for _ = 1, 500 do
 				expect(copy:hash(1)).toBe(world:hash(1))
 				world:step()
