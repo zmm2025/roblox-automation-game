@@ -17,7 +17,7 @@ node tools/studio/cli.mjs <command> [--studio <id|name>] [--timeout <ms>]
 | `exec [--dm Edit\|Server\|Client] --file x.luau` | Runs Luau and prints what it returns. Also `--code "..."`, or `-` for stdin. `--dm` defaults to Edit; Server and Client need a playtest. |
 | `play start` / `play stop` | Starts or stops a playtest. Returns once the mode has changed. `play start` skips the title on joining; `play start --title` keeps it. |
 | `console [--tail N] [--grep regex]` | Prints the Output log. `--grep` ignores case and applies before `--tail`. The log spans every playtest and place since Studio started. |
-| `capture --out x.png [--camera x,y,z --look x,y,z]` | Saves a screenshot of the viewport and prints its path. |
+| `capture --out x.png [--camera x,y,z --look x,y,z]` | Saves a screenshot of the viewport and prints its path. It captures the player's view in a playtest and the editor's otherwise; `--dm` picks another. |
 | `key ...` / `mouse ...` | Sends input to the playtest. See below. |
 | `navigate <x> <y> <z>` or `navigate <path> [--speed N]` | Walks the character somewhere. |
 | `open <file.rbxl>` | Opens a place. Close the current one first. |
