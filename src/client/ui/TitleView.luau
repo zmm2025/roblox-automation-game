@@ -36,6 +36,8 @@ local ARRIVE = TweenInfo.new(0.6, Enum.EasingStyle.Back, Enum.EasingDirection.Ou
 local SLATS = 18
 local RIDERS = { "sunstone_ore", "sunstone_bar", "glowglass", "gem_rare", "prism_ore", "gem_legendary" }
 local BELT_SPEED = 70
+-- Pairs of letters to pull together, as a share of the text size: separate labels don't kern.
+local KERNING: { [string]: number } = { LT = -0.19, LY = -0.15, TA = -0.1, AT = -0.1 }
 -- Sparkles drifting up the screen: how many, and the slowest and quickest rise in seconds.
 local SPARKLES = 18
 local RISE_SLOWEST, RISE_QUICKEST = 11, 6
@@ -138,6 +140,12 @@ local function Logo(sizes: Sizes): any
 				Size = UDim2.fromScale(0, 1),
 			}),
 		})
+		local after =
+			string.sub(text, (utf8.offset(text, index + 1) or #text + 1), (utf8.offset(text, index + 2) or 0) - 1)
+		local kern = KERNING[character .. after]
+		if kern then
+			New("UIPadding")({ PaddingRight = UDim.new(0, math.floor(kern * textSize)), Parent = letter })
+		end
 		letter.Parent = row
 		table.insert(letters, letter)
 	end

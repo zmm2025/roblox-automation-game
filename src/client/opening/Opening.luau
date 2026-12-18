@@ -531,8 +531,9 @@ local function begin()
 	Store.setCinematic({ layer = 1, stage = "title" })
 	setControls(false)
 	Input.onPressed("Start", Opening.press)
-	unmount = Vide.mount(function()
-		return ScalingRoot({
+	local gui: Instance? = nil
+	local stop = Vide.mount(function()
+		gui = ScalingRoot({
 			name = "Title",
 			zIndex = Theme.zIndex.title,
 			TitleView({
@@ -541,7 +542,15 @@ local function begin()
 				onPlay = Opening.press,
 			}),
 		})
+		return gui
 	end, Players.LocalPlayer:WaitForChild("PlayerGui"))
+	-- Unmounting stops it but leaves the ScreenGui behind.
+	unmount = function()
+		stop()
+		if gui then
+			gui:Destroy()
+		end
+	end
 	RunService:BindToRenderStep(RENDER_STEP, Enum.RenderPriority.Camera.Value + 1, function()
 		local ok, message = pcall(step :: () -> ...any)
 		if not ok then
