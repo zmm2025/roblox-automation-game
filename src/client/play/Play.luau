@@ -90,7 +90,7 @@ local function addDebugCommands()
 	SimDebugClient.add("summary", function(title: string, cash: string, sparks: string?)
 		local parts: { Store.SummaryPart } = { { icon = "coin", text = cash } }
 		if sparks then
-			table.insert(parts, { icon = "sparkle", text = sparks })
+			table.insert(parts, { icon = "sparks", text = sparks })
 		end
 		Store.showSummary(title, "trophy", parts)
 	end)

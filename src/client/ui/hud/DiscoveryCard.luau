@@ -178,7 +178,7 @@ return function(): any
 				VerticalAlignment = Enum.VerticalAlignment.Center,
 				Padding = UDim.new(0, 4),
 			}),
-			Icon({ name = "sparkle", size = 24, LayoutOrder = 1 }),
+			Icon({ name = "sparks", size = 24, LayoutOrder = 1 }),
 			Label({
 				Text = function()
 					return Text.fill(Strings.codex.claimSparks, { count = Progress.claimSparks(variant()) })

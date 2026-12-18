@@ -193,7 +193,7 @@ local function hearPrize(message: any)
 		table.insert(parts, { icon = "coin", text = words })
 	end
 	if message.sparks > 0 then
-		table.insert(parts, { icon = "sparkle", text = Text.fill(earned.sparks, { count = message.sparks }) })
+		table.insert(parts, { icon = "sparks", text = Text.fill(earned.sparks, { count = message.sparks }) })
 	end
 	if #parts > 0 then
 		Store.showSummary(Strings.events.geodeCracked, "geode", parts)
@@ -207,8 +207,8 @@ local function hearThanks(message: any)
 	end
 	local earned = Strings.hud.earned
 	local title = if message.escaped then earned.geodeEscaped else earned.event
-	Store.showSummary(title, "sparkle", {
-		{ icon = "sparkle", text = Text.fill(earned.sparks, { count = message.sparks }) },
+	Store.showSummary(title, "sparks", {
+		{ icon = "sparks", text = Text.fill(earned.sparks, { count = message.sparks }) },
 	})
 end
 
@@ -226,7 +226,7 @@ local function hearRareFind(message: any)
 	else
 		Store.tick(
 			Text.fill(Strings.social.goldenFindTicker, { player = message.player, item = item }),
-			"sparkle",
+			"star",
 			tuning.tickerSeconds
 		)
 		Cues.play("Ticker")
@@ -318,7 +318,7 @@ local function hearRush(message: any)
 			{ icon = "coin", text = Text.fill(earned.cash, { cash = NumberFormat.cash(message.cash) }) },
 		}
 		if (message.sparks or 0) > 0 then
-			table.insert(parts, { icon = "sparkle", text = Text.fill(earned.sparks, { count = message.sparks }) })
+			table.insert(parts, { icon = "sparks", text = Text.fill(earned.sparks, { count = message.sparks }) })
 		end
 		Store.showSummary(earned.rush, "trophy", parts)
 		task.delay(2.5, function()

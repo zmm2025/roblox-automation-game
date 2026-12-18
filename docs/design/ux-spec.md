@@ -96,7 +96,7 @@ Input rules:
 - **Safe layout:** every ScreenGui uses `DeviceSafeInsets`, and the HUD reads the free part of Roblox's top bar from `GuiService.TopbarInset` so the cash sits under Roblox's buttons and the chips beside them. Design at phone size first, using `Scale` with constraints.
 - **Roblox CoreGui:** hide the default Roblox player list. Chat stays in the bottom left, closed at the start, at `0.7` of its default width and `0.6` of its height, so it never covers the cash or the menu.
 - **Number format:** full digits below 1,000; then three significant figures with `K`, `M`, `B`, `T`, `Qa`, `Qi`; always round down.
-- **Visual style:** dark 3-4 px outlines, two-stop vertical gradients, rounded corners, a darker bottom lip on buttons, oversized icons, white numerals with a dark stroke. Use one chunky display font for numbers and titles, and Builder Sans for body text. Buttons the player can afford gently breathe.
+- **Visual style:** dark 3-4 px outlines, two-stop vertical gradients, rounded corners, a darker bottom lip on buttons, oversized icons, white numerals with a dark stroke. Use one chunky display font for numbers and titles, and Builder Sans for body text. Buttons the player can afford gently breathe. Interface icons follow [Interface icons](art-style.md#interface-icons); Sparks (a blue four-point star shard) and the Sparkling mark (an eight-ray starburst in the variant's pale aqua) never share a shape.
 - **Rarity ladder (colour plus symbol, always both):**
   - Common: grey circle
   - Uncommon: green triangle
@@ -106,7 +106,7 @@ Input rules:
   - Mythic: red burst
   - Secret: white with rainbow edge and a crown
 - **Screens:** the left rail opens **Shop**, **Collection**, and **Recore**; only the gear (or **P**) opens **Settings**, slot 8 opens the **Build Menu**, and returning with stored earnings opens the **Offline Vault**.
-- **Collection:** every item, a row for each layer, ordered as families (an ore, then what it is made into, then the Geode and its gems). Each card shows the variants found as small symbols in their colours (a sparkle, a star, a burst, a heart), faint and dark until found. Locked layers show only how many things there are to find. Claiming what has been found pays Sparks, and from layer 2 Core Quest 5 ("Luck from your Collection") every 10 claims also raise luck for rare finds.
+- **Collection:** every item, a row for each layer, ordered as families (an ore, then what it is made into, then the Geode and its gems). Each card shows the variants found as small symbols in their colours (an eight-ray starburst, a star, a burst, a heart), faint and dark until found. Locked layers show only how many things there are to find. Claiming what has been found pays Sparks, and from layer 2 Core Quest 5 ("Luck from your Collection") every 10 claims also raise luck for rare finds.
 - **Settings:** Music, Sound FX, and Machines volume in steps of `0` to `10`, Mute All, **Visual FX** (Full, Reduced, Minimal), and **Hide other players' items** (draws only the player's own plot's items), all saved with the player's data.
 - **Shop:** rows keep a fixed order, so a row never jumps when something is bought. The Max button says what it will do ("Max +12" over "$34K"), buying at most 500 levels at once.
 
