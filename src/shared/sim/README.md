@@ -40,6 +40,7 @@ world:step()
 | `crossing(plotId, id)` | The way a bridge's second lane goes, or nil for anything else. |
 | `view(plotId, id)` | `status, progress, inputs, outputs`: progress is out of 1,000, and the rest are item counts. |
 | `inputCount(plotId, id, itemId)` | How many of an item a machine has waiting. |
+| `making(plotId, id)` | The id of the recipe a machine is making, or made last; nil for anything else. Only for showing. |
 | `passedCount(plotId, id)` | How many items a machine has passed through. For drawing: it goes back to 0 when a snapshot is restored. |
 | `forEachItem(plotId, floor?, visit)` | Calls `visit(lane, pos, item, variant, uid, side)` for each item on a lane. |
 | `itemId(item)`, `variantId(variant)` | The ids of the numbers `forEachItem` gives. |
