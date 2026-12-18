@@ -301,7 +301,8 @@ describe("backing up", function()
 	end
 
 	it("sends nothing out but what the machine makes", function()
-		local world = column({ { item = "ore" }, { item = "geode" } }, 1, join({ put("forge", 12, 10, S) }, run(12, 12, S, 10)))
+		local world =
+			column({ { item = "ore" }, { item = "geode" } }, 1, join({ put("forge", 12, 10, S) }, run(12, 12, S, 10)))
 		local forge = simkit.id(world, 12, 10)
 		local made, sold = {}, {}
 		for _ = 1, 600 do
@@ -356,14 +357,16 @@ describe("backing up", function()
 		expect(one).toBe(20)
 		expect(jammedOne > 0).toBe(true)
 		-- A splitter sends every other ore to a second forge beside the first.
-		local two, jammedTwo = rate(join(
-			{ put("splitter", 12, 10, S), put("forge", 12, 11, S), put("forge", 14, 11, S) },
-			run(13, 10, E, 1, 1, 2),
-			run(14, 10, S, 1, 1, 2),
-			run(12, 13, S, 9, 1, 2),
-			run(14, 13, W, 1, 1, 2),
-			run(13, 13, S, 9, 1, 2)
-		))
+		local two, jammedTwo = rate(
+			join(
+				{ put("splitter", 12, 10, S), put("forge", 12, 11, S), put("forge", 14, 11, S) },
+				run(13, 10, E, 1, 1, 2),
+				run(14, 10, S, 1, 1, 2),
+				run(12, 13, S, 9, 1, 2),
+				run(14, 13, W, 1, 1, 2),
+				run(13, 13, S, 9, 1, 2)
+			)
+		)
 		expect(two).toBe(40)
 		expect(jammedTwo > 0).toBe(true)
 	end)
@@ -448,18 +451,12 @@ describe("backing up", function()
 			{ x = 4, z = 7, item = "bar" },
 			{ x = 12, z = 0, item = "coal" },
 		}
-		local layout = join(
-			{
-				put("drill", 4, 4, E),
-				put("drill", 4, 7, E),
-				put("drill", 12, 0, S),
-				put("assembler", 12, 4, S),
-			},
-			run(6, 5, E, 6),
-			run(6, 7, N, 2),
-			run(12, 2, S, 2),
-			run(13, 7, S, 15)
-		)
+		local layout = join({
+			put("drill", 4, 4, E),
+			put("drill", 4, 7, E),
+			put("drill", 12, 0, S),
+			put("assembler", 12, 4, S),
+		}, run(6, 5, E, 6), run(6, 7, N, 2), run(12, 2, S, 2), run(13, 7, S, 15))
 		local world = simkit.world(simkit.content(nodes), layout)
 		simkit.steps(world, 1000)
 		world:drainStats(1)
