@@ -529,13 +529,28 @@ local Plans: { { Step } } = {
 		},
 		mk(2, "3-lantern-1", "first lantern Crafter", 3, 7, 20, "3-lantern-1"),
 		{
+			-- Beside the second, with Splitters taking it Prism Crystals and Glowglass of its own. A Crafter after
+			-- another gets only its lanterns. The two feeds cross on a Bridge, and its lanterns join the second's.
 			id = "3-lantern-3",
-			about = "Third lantern Crafter, after the second, with all of layer 2's rich node's Glowglass",
+			about = "Third lantern Crafter, beside the second, with all of layer 2's rich node's Glowglass",
 			needs = { "3-lantern-2" },
-			ops = { clear(3, 13, 13, 13, 15), place("assembler", 3, 11, 13, S), clear(2, 13, 15) },
+			ops = {
+				clear(3, 12, 8),
+				place("splitter", 3, 12, 8, S),
+				belt(3, { 11, 8, 9, 8, 9, 9 }, S),
+				clear(3, 15, 11),
+				place("splitter", 3, 15, 11, N),
+				belt(3, { 15, 10, 15, 9, 13, 9 }, W),
+				belt(3, { 11, 9, 10, 9 }, S),
+				clear(3, 12, 9),
+				place("bridge", 3, 12, 9, S),
+				place("assembler", 3, 8, 10, S),
+				belt(3, { 10, 13, 12, 13 }, E),
+				clear(2, 13, 15),
+			},
 		},
 		mk(2, "3-lantern-2", "second lantern Crafter", 3, 11, 10, "3-lantern-2"),
-		mk(2, "3-lantern-3", "third lantern Crafter", 3, 11, 13, "3-lantern-3"),
+		mk(2, "3-lantern-3", "third lantern Crafter", 3, 8, 10, "3-lantern-3"),
 		{
 			id = "3-crown-lanterns",
 			about = "Switch the crown Crafter to lanterns",
@@ -788,13 +803,20 @@ local FOUR_LINES = {
 
 local GENERATORS = 7
 
--- Generators in a row along the back, fed by the one before.
+-- Where Generators go along the back, with the belt of Magma Cells in front of them: x, and z is 0.
+local function generatorX(index: number): number
+	return 4 + 2 * index
+end
+
+-- A Generator along the back, and the Splitter that takes it Magma Cells from the belt in front. A Generator takes only
+-- fuel and keeps it, so each needs a Splitter of its own.
 local function generatorStep(index: number): Step
+	local x = generatorX(index)
 	return {
 		id = `4-generator-{index}`,
 		about = `Generator {index}`,
 		needs = { if index == 2 then "4-power" else `4-generator-{index - 1}` },
-		ops = { place("generator", 4, 3 + 2 * index, 0, E) },
+		ops = { place("generator", 4, x, 0, E), clear(4, x, 2), place("splitter", 4, x, 2, E) },
 	}
 end
 
@@ -815,8 +837,11 @@ local four: { Step } = {
 		ops = {
 			place("drill", 4, 2, 5, N),
 			place("assembler", 4, 2, 2, N),
-			belt(4, { 2, 1, 4, 1 }, E),
-			place("generator", 4, 5, 0, E),
+			belt(4, { 2, 1, 5, 1, 5, 2 }, E),
+			belt(4, { 6, 2, 19, 2 }, E),
+			place("generator", 4, generatorX(1), 0, E),
+			clear(4, generatorX(1), 2),
+			place("splitter", 4, generatorX(1), 2, E),
 		},
 	},
 	drillStep(4, FOUR.left),
@@ -832,7 +857,7 @@ local four: { Step } = {
 		ops = {
 			clear(3, 13, 16),
 			place("lift", 3, 13, 16, S),
-			belt(4, { 13, 17, 13, 19 }, W),
+			belt(4, { 13, 17, 13, 18 }, W),
 			clear(4, 10, 18, 12, 20),
 			place("assembler", 4, 10, 18, S),
 			belt(4, { 11, 21 }, S),
@@ -851,28 +876,22 @@ local four: { Step } = {
 	drillStep(4, FOUR.cornerRight),
 	generatorStep(4),
 	mk(3, "3-lantern-2", "second lantern Crafter", 3, 11, 10, "3-lantern-2-mk2"),
-	mk(3, "3-lantern-3", "third lantern Crafter", 3, 11, 13, "3-lantern-3-mk2"),
+	mk(3, "3-lantern-3", "third lantern Crafter", 3, 8, 10, "3-lantern-3-mk2"),
 	{
+		-- South of the lift's belt, which a Splitter shares between the two. It sends its engines straight into the
+		-- Core.
 		id = "4-engine-2",
-		about = "Second engine Crafter, with ingots from the right",
+		about = "Second engine Crafter, with ingots from the right and half the lanterns",
 		needs = { "4-engine-mk2", "4-right-forge", "4-back-right-forge" },
 		ops = {
-			clear(4, 13, 17, 13, 19),
-			place("assembler", 4, 13, 17, S),
-			belt(4, { 14, 20, 13, 20 }, W),
+			clear(4, 13, 18, 15, 21),
+			place("splitter", 4, 13, 18, S),
+			place("assembler", 4, 13, 19, S),
 			clear(4, 16, 19),
 			place("splitter", 4, 16, 19, S),
 		},
 	},
-	mk(2, "4-engine-2", "second engine Crafter", 4, 13, 17, "4-engine-2"),
-	{
-		id = "4-engine-bypass",
-		-- What the first engine Crafter passes on could block its way out, and with it the second one's, which brings
-		-- it lanterns.
-		about = "Belt that takes the rich node's ingots around the first engine Crafter",
-		needs = { "4-engine-2", "4-back-left" },
-		ops = { clear(4, 10, 17), belt(4, { 10, 17, 9, 17, 9, 21 }, S) },
-	},
+	mk(2, "4-engine-2", "second engine Crafter", 4, 13, 19, "4-engine-2"),
 	generatorStep(5),
 	generatorStep(6),
 	generatorStep(7),
@@ -891,7 +910,7 @@ for level = 2, 3 do
 	if level == 2 then
 		splice(four, {
 			mk(3, "4-engine", "engine Crafter", 4, 10, 18, "4-engine-mk2"),
-			mk(3, "4-engine-2", "second engine Crafter", 4, 13, 17, "4-engine-2-mk2"),
+			mk(3, "4-engine-2", "second engine Crafter", 4, 13, 19, "4-engine-2-mk2"),
 		})
 	end
 end
@@ -900,7 +919,7 @@ for level = 2, 3 do
 	for index = 1, GENERATORS do
 		local id = if index == 1 then "4-power" else `4-generator-{index}`
 		local earlier = if level == 2 then id else `{id}-power-mk{level - 1}`
-		table.insert(four, mk(level, `{id}-power`, `Generator {index}`, 4, 3 + 2 * index, 0, earlier))
+		table.insert(four, mk(level, `{id}-power`, `Generator {index}`, 4, generatorX(index), 0, earlier))
 	end
 end
 Plans[4] = four
