@@ -1734,7 +1734,8 @@ function arrive(self: Bot)
 	end
 end
 
--- Goes up to the Top Rim, hits the Giant Geode until it cracks or the event ends, sells the gems, and comes back.
+-- Goes up to the Top Rim, hits the Giant Geode until it cracks or the event ends, sells the gems, and comes back. A
+-- breakthrough takes the player down to the new layer: they put its first Drill in and go back up.
 local function smashGeode(self: Bot)
 	local geode = self.geode :: Strikes.Geode
 	stopWaiting(self)
@@ -1743,6 +1744,15 @@ local function smashGeode(self: Bot)
 	while self.geode == geode and not geode.cracked and not self.report.finished do
 		spend(self, "mine", Settings.swingSeconds)
 		Strikes.hitGeode(geode, 1, self.mining, self:now())
+		if self.arrived then
+			arrive(self)
+			local first = firstDrill(self)
+			if first and Prices.canAfford(self.wallet.cash, (stepPrice(self, first))) then
+				build(self, first)
+			end
+			setBuilding(self, false)
+			spend(self, "mine", Settings.rimTripSeconds)
+		end
 	end
 	self.geode = nil
 	if geode.cracked then

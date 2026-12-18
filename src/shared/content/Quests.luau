@@ -119,7 +119,7 @@ local Quests: { { Quest } } = {
 		chain({ { "volt_coil", 460 }, { "bolt_crystal", 340 } }, { kind = "recipe", id = "boost_volt_coil" }),
 		chain(
 			{ { "volt_coil", 750 }, { "volt_coil", 1_100 }, { "bolt_crystal", 430 } },
-			{ kind = "track", id = "core_boost", level = 111 }
+			{ kind = "track", id = "core_boost", level = 121 }
 		),
 		chain(
 			{ { "gem", 750 }, { "storm_battery", 65 }, { "storm_battery", 220 } },

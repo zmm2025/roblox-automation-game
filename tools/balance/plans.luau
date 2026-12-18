@@ -1071,14 +1071,15 @@ local five: { Step } = {
 	drillStep(5, FIVE.rich),
 	forgeStep(5, FIVE.rich),
 	{
-		-- The first engine Crafter sends all its engines up a lift beside it. The second's go to the Core.
+		-- A Splitter in front of the first engine Crafter sends half its engines up a lift beside it, and the rest to
+		-- the Core. The second's all go to the Core.
 		id = "5-battery",
 		about = "Crafter making Storm Batteries, with Blaze Engines down a lift from layer 4",
 		after = { 5, 1 },
 		needs = { "5-right-forge", "5-back-right-forge", "4-engine-2" },
 		ops = {
 			clear(4, 10, 21, 12, 21),
-			belt(4, { 10, 21, 11, 21 }, E),
+			place("splitter", 4, 11, 21, S),
 			place("lift", 4, 12, 21, E),
 			clear(5, 16, 14, 18, 16),
 			place("assembler", 5, 16, 14, S),
@@ -1127,6 +1128,18 @@ for level = 2, 3 do
 		splice(five, geodeTier(5, geode.id, geode.spots, level))
 	end
 end
+-- The last quests, and layer 6's star Crafters, need more Storm Batteries, so the first engine Crafter sends all its
+-- engines up from here.
+table.insert(five, {
+	id = "5-engines-up",
+	about = "Belts in place of the Splitter, so every engine from the first engine Crafter goes up the lift",
+	after = { 5, 6 },
+	needs = { "5-battery-mk3" },
+	ops = {
+		clear(4, 11, 21),
+		belt(4, { 10, 21, 11, 21 }, E),
+	},
+})
 Plans[5] = five
 
 -- Star Core -------------------------------------------------------------------------------------------------------
