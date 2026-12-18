@@ -2,8 +2,9 @@
 -- Keeps the words that float in the world readable and out of the way: each label registered here is drawn at least
 -- LabelLayout's least height on the screen, however far away, and no bigger than its most close up; it is moved up when
 -- it would overlap a more important one; and it isn't drawn where it would sit under the HUD's top strip or the cash.
--- Status badges, break markers, fuel icons and the lift and pad signs all use it. Of the status badges, only the few
--- nearest the camera and the one under the pointer have their words: see WorldLabels.wordy.
+-- Status badges, break markers, fuel icons and the lift and pad signs all use it. Of the status badges and the break
+-- markers' labels, only the few nearest the camera and the one under the pointer have their words: see
+-- WorldLabels.wordy.
 
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
@@ -35,8 +36,8 @@ type Entry = {
 	minHeight: number?,
 	-- Its own SizeOffset, before any lift.
 	base: Vector2,
-	-- Whether it is a status badge, which has words only when it's one of the nearest.
-	badge: boolean,
+	-- Whether it asks WorldLabels.wordy: it has its words only when it's one of the nearest that do.
+	asks: boolean,
 	-- For a label that keeps its own size in pixels, and is only kept off the HUD: that size.
 	fixed: UDim2?,
 }
@@ -122,7 +123,7 @@ local function frame()
 		gui.Size = UDim2.fromOffset(width, height)
 		table.insert(shown, gui)
 		table.insert(rects, rect)
-		if entry.badge then
+		if entry.asks then
 			table.insert(badgeGuis, gui)
 			table.insert(badges, { x = rect.x, y = rect.y, height = height, depth = point.Z })
 		end
@@ -165,7 +166,7 @@ function WorldLabels.add(gui: BillboardGui, wide: number, high: number, priority
 		priority = priority,
 		minHeight = minHeight,
 		base = gui.SizeOffset,
-		badge = priority == WorldLabels.BADGE,
+		asks = false,
 	}
 	gui.Size = HIDDEN
 end
@@ -178,14 +179,18 @@ function WorldLabels.keepClear(gui: BillboardGui)
 		high = 0,
 		priority = 0,
 		base = gui.SizeOffset,
-		badge = false,
+		asks = false,
 		fixed = gui.Size,
 	}
 end
 
--- Whether a status badge is drawn with its words now: it is one of the few nearest the camera, or it is under the
--- pointer. The rest are drawn as an icon, so that a floor full of them doesn't fill the view with words.
+-- Whether a label is drawn with its words now: of the labels that ask this, it is one of the few nearest the camera, or
+-- it is under the pointer. The rest are drawn without, so that a floor full of them doesn't fill the view with words.
 function WorldLabels.wordy(gui: BillboardGui): boolean
+	local entry = entries[gui]
+	if entry then
+		entry.asks = true
+	end
 	return wordy[gui] == true
 end
 

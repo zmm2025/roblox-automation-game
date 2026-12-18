@@ -199,25 +199,31 @@ return function(props: Props): any
 				return Store.coreCharge() >= 1
 			end, 1.07),
 		}),
-		New("UIListLayout")({
-			HorizontalAlignment = Enum.HorizontalAlignment.Center,
-			VerticalAlignment = Enum.VerticalAlignment.Center,
-			SortOrder = Enum.SortOrder.LayoutOrder,
-			Padding = UDim.new(0, 0),
-		}),
-		Icon({
-			name = "core",
-			size = layout.footIcon,
-			LayoutOrder = 1,
-			New("UIScale")({ Motion.popWhen(Store.coreCharge, 1.2) }),
-		}),
-		Label({
-			Text = function()
-				return `{math.floor(Store.coreCharge() * 100)}%`
-			end,
-			size = layout.footText,
-			Size = UDim2.new(1, 0, 0, layout.footText + 2),
-			LayoutOrder = 2,
+		-- In a frame of their own: the bevel is a child of the foot, and a list would lay it out too.
+		New("Frame")({
+			Name = "Words",
+			BackgroundTransparency = 1,
+			Size = UDim2.fromScale(1, 1),
+			New("UIListLayout")({
+				HorizontalAlignment = Enum.HorizontalAlignment.Center,
+				VerticalAlignment = Enum.VerticalAlignment.Center,
+				SortOrder = Enum.SortOrder.LayoutOrder,
+				Padding = UDim.new(0, 0),
+			}),
+			Icon({
+				name = "core",
+				size = layout.footIcon,
+				LayoutOrder = 1,
+				New("UIScale")({ Motion.popWhen(Store.coreCharge, 1.2) }),
+			}),
+			Label({
+				Text = function()
+					return `{math.floor(Store.coreCharge() * 100)}%`
+				end,
+				size = layout.footText,
+				Size = UDim2.new(1, 0, 0, layout.footText + 2),
+				LayoutOrder = 2,
+			}),
 		}),
 	})
 

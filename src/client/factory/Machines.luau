@@ -781,8 +781,11 @@ local function showBreaks(now: number)
 				-- Solid, so that its Highlight shows it through what is in front: Highlights skip see-through parts.
 				mark.ring.Transparency = 0
 				move(mark.ring, at * CFrame.new(0, 0.35, 0) * CFrame.Angles(0, 0, math.pi / 2))
-				local words = (mark.gui:FindFirstChild("Back") :: Frame):FindFirstChild("Words") :: TextLabel
+				local back = mark.gui:FindFirstChild("Back") :: Frame
+				local words = back:FindFirstChild("Words") :: TextLabel
 				words.Text = (Strings.status.breaks :: any)[broken.kind]
+				-- Only the nearest few say what is wrong: the rest keep their ring.
+				back.Visible = WorldLabels.wordy(mark.gui)
 				mark.gui.Enabled = true
 				(mark.ring:FindFirstChild("ThroughWalls") :: Highlight).Enabled = true
 				table.insert(shownBreaks, {

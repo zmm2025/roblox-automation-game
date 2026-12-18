@@ -400,11 +400,12 @@ function BuildBar.View(props: Props): any
 			return UDim2.fromOffset(HudLayout.barWidth(compact, Store.inputMode() == "touch"), height)
 		end,
 
-		-- What's selected. In a tool's colour while the tool is on.
+		-- What's selected. In a tool's colour while the tool is on. It sits over the tools, or over the last slots on a
+		-- phone, where the tools are elsewhere: the guide's arrow bounces over the first slots, and would cover it.
 		New("Frame")({
 			Name = "Status",
-			AnchorPoint = Vector2.new(0.5, 0),
-			Position = UDim2.fromScale(0.5, 0),
+			AnchorPoint = Vector2.new(if compact then 1 else 0, 0),
+			Position = UDim2.fromScale(if compact then 1 else 0, 0),
 			AutomaticSize = Enum.AutomaticSize.X,
 			Size = UDim2.fromOffset(0, look.tip),
 			BackgroundColor3 = Theme.colors.white,

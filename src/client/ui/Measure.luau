@@ -8,7 +8,7 @@ local TextService = game:GetService("TextService")
 local Measure = {}
 
 -- A digit's cell, as a share of the text's size: as wide as the widest digit.
-local DIGIT = 0.62
+local DIGIT = 0.54
 local SPACE = 0.26
 
 local cache: { [string]: number } = {}
