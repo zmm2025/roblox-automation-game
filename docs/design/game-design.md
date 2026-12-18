@@ -63,7 +63,7 @@ The simulated player's times, when it mines by hand. A new player takes a little
 
 | Time | Moment |
 | --- | --- |
-| 0:00 | Spawn on your own floor 1 (starting Cash is 0) facing the tutorial Sunstone node and the Core Drill. One arrow, no menus. |
+| 0:00 | Press Play on the title: the camera sweeps down the shaft and lands behind you on your own floor 1 (starting Cash is 0), facing the tutorial Sunstone node and the Core Drill. One arrow, no menus. Times count from here, when you have control. |
 | 0:11 | Five pickaxe hits sold at the Core Drill: **first sale**. Core Quest 1's card turns to Claim, and the guide points at it. |
 | 0:12 | Core Quest 1 claimed: **Drill** and **Belt** unlock. Cash is exactly the price of the first Drill (10). |
 | 0:37 | Place the first Drill on the highlighted node, and drag the first Belt to the Core Drill: **first automatic sale**, fanfare, "+$/s" appears. |

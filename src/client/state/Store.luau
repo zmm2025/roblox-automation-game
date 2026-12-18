@@ -126,8 +126,9 @@ export type Guide = { text: string, action: string? }
 -- A layer that is opening, or the finale, for as long as it takes. The rest of the UI keeps out of the way.
 export type Cinematic = {
 	layer: number,
-	-- The floor is giving way, the way down is open, and the new layer has been reached; or the finale is playing.
-	stage: "rumble" | "ride" | "arrive" | "finale",
+	-- The floor is giving way, the way down is open, and the new layer has been reached; or the finale is playing; or
+	-- the title and the arrival on joining (see opening/Opening), which keep the HUD and the guide hidden.
+	stage: "rumble" | "ride" | "arrive" | "finale" | "title",
 }
 
 -- The finale while it plays: whether it can be skipped yet, and whether the star has lit.
@@ -738,6 +739,19 @@ function Store.setGuide(guide: Guide?, anchor: string?)
 		Store.guide(if guide then table.freeze(guide) else nil)
 	end
 	Store.guideAnchor(anchor)
+end
+
+-- Whether the title or the arrival on joining still has the screen.
+function Store.opening(): boolean
+	local cinematic = Store.cinematic()
+	return cinematic ~= nil and cinematic.stage == "title"
+end
+
+-- Waits until the title and the arrival are over, for what would take the camera or the screen from them.
+function Store.waitForOpening()
+	while Vide.untrack(Store.opening) do
+		task.wait(0.1)
+	end
 end
 
 -- Toasts for when the cinematic is over.
