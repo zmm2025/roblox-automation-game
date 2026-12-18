@@ -16,6 +16,7 @@ local Items = require(script.Parent.Items)
 local LanePath = require(script.Parent.LanePath)
 local Layout = require(script.Parent.Layout)
 local Machines = require(script.Parent.Machines)
+local Mouths = require(script.Parent.Mouths)
 local PlotView = require(script.Parent.PlotView)
 local Pops = require(script.Parent.Pops)
 local QualityTier = require(script.Parent.QualityTier)
@@ -405,7 +406,9 @@ function FactoryView.ghost(
 		config = config,
 	})
 	for _, part in drawn.parts do
-		part.Transparency = GHOST_TRANSPARENCY
+		-- The ways in and out stay bright, so that which way it faces can't be missed.
+		local isOpening = part:GetAttribute(Mouths.ATTRIBUTE) == true and part.Material == Enum.Material.Neon
+		part.Transparency = if isOpening then 0 else GHOST_TRANSPARENCY
 		part.CanCollide = false
 		part.CanQuery = false
 		part.CanTouch = false

@@ -7,8 +7,11 @@ local Colors = require(script.Parent.Parent.factory.Colors)
 local FactoryView = require(script.Parent.Parent.factory.FactoryView)
 local Kinds = require(script.Parent.Parent.factory.Kinds)
 local Layout = require(script.Parent.Parent.factory.Layout)
+local Mouths = require(script.Parent.Parent.factory.Mouths)
 local Pieces = require(script.Parent.Parent.factory.Pieces)
+local Theme = require("../ui/Theme")
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
+local WorldLabels = require("../ui/WorldLabels")
 
 export type Ghost = {
 	-- The same for the same thing in two frames running. One that has moved glides there.
@@ -24,6 +27,8 @@ export type Ghost = {
 	-- For lifts: 1 down, -1 up.
 	drop: number?,
 	ok: boolean,
+	-- The building it is drawn in place of, which is hidden while it shows.
+	replaces: number?,
 }
 
 -- A rectangle of cells.
@@ -36,9 +41,18 @@ export type Plate = {
 	color: Color3,
 	-- 0 for one that can hardly be seen, 1 for one that can't be missed.
 	strength: number,
+	-- Right to the edges of its cells, for strips that are laid end to end. Others stop a little short.
+	whole: boolean?,
 }
 
+-- A square target round some cells: four bars that pulse, and for a loud one a beam of light too. `x` and `z` are its
+-- north-west cell, and `size` how many cells it is across.
+export type Target = { floor: number, x: number, z: number, size: number, color: Color3, loud: boolean }
+
 export type Arrow = { floor: number, x: number, z: number, dir: number, color: Color3 }
+
+-- A word over a place on the floor. `x` and `z` are in cells, with fractions.
+export type Tag = { floor: number, x: number, z: number, text: string, color: Color3 }
 
 export type Outline = { id: number, color: Color3 }
 
@@ -47,6 +61,8 @@ export type Scene = {
 	ghosts: { Ghost },
 	plates: { Plate },
 	arrows: { Arrow },
+	tags: { Tag },
+	targets: { Target },
 	outlines: { Outline },
 }
 
@@ -80,6 +96,15 @@ local PLATE_HEIGHT = 0.12
 local GOOD_TINT = 0.45
 local BAD_TINT = 0.9
 local ARROW_SPEED = 7
+-- The words over a ghost's sides, in studs, how high over the floor they float, and how far off they can be read.
+local TAG_STUDS = Vector2.new(3.2, 1.5)
+local TAG_HEIGHT = 3.4
+local TAG_REACH_STUDS = 160
+-- How fast a target breathes, in radians a second, and how tall the beam of light over the loud one is.
+local TARGET_SPEED, TARGET_LOUD_SPEED = 2.2, 4.5
+local TARGET_BEAM_STUDS = 16
+-- A ghost that stands in for a real belt sits this far over it, so that the real belt's running arrows are under its deck.
+local STAND_IN_LIFT = 0.16
 
 local folder: Folder? = nil
 local tinted: { [Model]: { Tinted } } = {}
@@ -89,6 +114,11 @@ local spare: { [string]: { Model } } = {}
 local spareCount = 0
 local plates: { Part } = {}
 local arrows: { ArrowParts } = {}
+local tags: { BillboardGui } = {}
+type TargetParts = { bars: { Part }, beam: Part }
+local targets: { TargetParts } = {}
+-- The real buildings that are hidden while a ghost stands in for them, by model.
+local hidden: { [Model]: boolean } = {}
 local scene: Scene? = nil
 local shakenAt = -math.huge
 
@@ -117,7 +147,8 @@ local function take(ghost: Ghost, looks: string): Model
 	local made = FactoryView.ghost(ghost.typeId, 0, ghost.tier, ghost.look, ghost.drop)
 	local parts: { Tinted } = {}
 	for _, part in made:GetDescendants() do
-		if part:IsA("BasePart") then
+		-- The ways in and out keep their own colours, whether or not it fits.
+		if part:IsA("BasePart") and part:GetAttribute(Mouths.ATTRIBUTE) ~= true then
 			table.insert(parts, { part = part, color = part.Color })
 		end
 	end
@@ -149,7 +180,7 @@ end
 local function frameOf(plotIndex: number, ghost: Ghost): CFrame
 	local at = FactoryView.ghostFrame(plotIndex, ghost.typeId, ghost.floor, ghost.x, ghost.z, ghost.rot)
 	-- A little bigger than what it's on top of.
-	at *= CFrame.new(0, 0.04, 0)
+	at *= CFrame.new(0, if ghost.replaces then STAND_IN_LIFT else 0.04, 0)
 	-- The look of a belt turns it already.
 	return if ghost.look then at else at * CFrame.Angles(0, -ghost.rot * math.pi / 2, 0)
 end
@@ -207,7 +238,8 @@ local function showPlates(plotIndex: number, list: { Plate })
 		local part: Part = plates[i] or newPlate()
 		plates[i] = part
 		local x, z = plate.x + (plate.width - 1) / 2, plate.z + (plate.depth - 1) / 2
-		part.Size = Vector3.new(plate.width * CELL - 0.2, PLATE_HEIGHT, plate.depth * CELL - 0.2)
+		local gap = if plate.whole then 0 else 0.2
+		part.Size = Vector3.new(plate.width * CELL - gap, PLATE_HEIGHT, plate.depth * CELL - gap)
 		part.CFrame = WorldConfig.cellToWorld(plotIndex, plate.floor, x, z)
 			* CFrame.new(0, PLATE_HEIGHT / 2 + 0.05 + i * 0.002, 0)
 		part.Color = plate.color
@@ -262,6 +294,161 @@ local function showArrows(list: { Arrow })
 	end
 end
 
+-- Targets -------------------------------------------------------------------------------------------------------------
+
+local function newTarget(): TargetParts
+	local bars: { Part } = {}
+	for i = 1, 4 do
+		local bar = Pieces.block(Vector3.one, Color3.new(1, 1, 1), Enum.Material.Neon)
+		bar.Name = "Target"
+		bars[i] = bar
+	end
+	local beam = Pieces.block(Vector3.one, Color3.new(1, 1, 1), Enum.Material.Neon)
+	beam.Name = "TargetBeam"
+	beam.Shape = Enum.PartType.Cylinder
+	return { bars = bars, beam = beam }
+end
+
+-- Sizes and places the targets. They breathe: slowly for a quiet one, and a little faster for the loud one.
+local function moveTargets(now: number)
+	local current = scene
+	if current == nil then
+		return
+	end
+	for i, target in current.targets do
+		local parts = targets[i]
+		local beat = 0.5 + 0.5 * math.sin(now * (if target.loud then TARGET_LOUD_SPEED else TARGET_SPEED) + i)
+		local span = target.size * CELL + (if target.loud then 1.2 else 0.6) + beat * (if target.loud then 1 else 0.5)
+		local thick = if target.loud then 0.55 else 0.3
+		local middle = WorldConfig.cellToWorld(
+			current.plotIndex,
+			target.floor,
+			target.x + (target.size - 1) / 2,
+			target.z + (target.size - 1) / 2
+		) * CFrame.new(0, 0.25, 0)
+		for side, bar in parts.bars do
+			local turn = CFrame.Angles(0, (side - 1) * math.pi / 2, 0)
+			bar.Size = Vector3.new(span + thick, thick, thick)
+			bar.CFrame = middle * turn * CFrame.new(0, 0, -span / 2)
+			bar.Transparency = if target.loud then 0.05 else 0.35 + 0.3 * beat
+		end
+		if target.loud then
+			parts.beam.Size = Vector3.new(TARGET_BEAM_STUDS, 1.1 + 0.5 * beat, 1.1 + 0.5 * beat)
+			parts.beam.CFrame = middle * CFrame.new(0, TARGET_BEAM_STUDS / 2, 0) * CFrame.Angles(0, 0, math.pi / 2)
+			parts.beam.Transparency = 0.45 + 0.2 * beat
+		end
+	end
+end
+
+local function showTargets(list: { Target })
+	for i, target in list do
+		local parts: TargetParts = targets[i] or newTarget()
+		targets[i] = parts
+		for _, bar in parts.bars do
+			bar.Color = target.color
+			bar.Parent = folder
+		end
+		parts.beam.Color = target.color
+		parts.beam.Parent = if target.loud then folder else nil
+	end
+	for i = #list + 1, #targets do
+		for _, bar in targets[i].bars do
+			bar.Parent = nil
+		end
+		targets[i].beam.Parent = nil
+	end
+end
+
+-- Stand-ins ----------------------------------------------------------------------------------------------------------
+
+local function setHidden(model: Model, isHidden: boolean)
+	for _, part in model:GetDescendants() do
+		if part:IsA("BasePart") then
+			part.LocalTransparencyModifier = if isHidden then 1 else 0
+		end
+	end
+end
+
+-- Hides the real building under each ghost that stands in for it, and shows the ones no ghost stands in for any more.
+-- A building's model changes when the building does, so this is looked at every frame.
+local function hideReplaced(plotIndex: number, list: { Ghost })
+	local wanted: { [Model]: boolean } = {}
+	for _, ghost in list do
+		local model = if ghost.replaces then FactoryView.buildingModel(plotIndex, ghost.replaces) else nil
+		if model then
+			wanted[model] = true
+			if not hidden[model] then
+				hidden[model] = true
+				setHidden(model, true)
+			end
+		end
+	end
+	for model in hidden do
+		if not wanted[model] then
+			hidden[model] = nil
+			if model.Parent then
+				setHidden(model, false)
+			end
+		end
+	end
+end
+
+-- Tags ----------------------------------------------------------------------------------------------------------------
+
+local function newTag(): BillboardGui
+	local anchor = Instance.new("Attachment")
+	anchor.Name = "GhostTag"
+	anchor.Parent = workspace.Terrain
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "GhostTag"
+	gui.LightInfluence = 0
+	gui.MaxDistance = TAG_REACH_STUDS
+	gui.ResetOnSpawn = false
+	gui.Adornee = anchor
+	local back = Instance.new("Frame")
+	back.Name = "Back"
+	back.Size = UDim2.fromScale(1, 1)
+	back.BackgroundColor3 = Theme.colors.ink
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0.5, 0)
+	corner.Parent = back
+	local stroke = Instance.new("UIStroke")
+	stroke.Name = "Ring"
+	stroke.Thickness = 3
+	stroke.Parent = back
+	back.Parent = gui
+	local words = Instance.new("TextLabel")
+	words.Name = "Words"
+	words.BackgroundTransparency = 1
+	words.Position = UDim2.fromScale(0.08, 0.08)
+	words.Size = UDim2.fromScale(0.84, 0.84)
+	words.FontFace = Theme.fonts.display
+	words.TextScaled = true
+	words.Parent = back
+	gui.Parent = folder
+	WorldLabels.add(gui, TAG_STUDS.X, TAG_STUDS.Y, WorldLabels.ICON)
+	return gui
+end
+
+local function showTags(plotIndex: number, list: { Tag })
+	for i, tag in list do
+		local gui: BillboardGui = tags[i] or newTag()
+		tags[i] = gui
+		local back = gui:FindFirstChild("Back") :: Frame
+		local words = back:FindFirstChild("Words") :: TextLabel
+		words.Text = tag.text
+		words.TextColor3 = tag.color;
+		(back:FindFirstChild("Ring") :: UIStroke).Color = tag.color;
+		(gui.Adornee :: Attachment).WorldPosition = (
+			WorldConfig.cellToWorld(plotIndex, tag.floor, tag.x, tag.z) * CFrame.new(0, TAG_HEIGHT, 0)
+		).Position
+		gui.Enabled = true
+	end
+	for i = #list + 1, #tags do
+		tags[i].Enabled = false
+	end
+end
+
 -- Outlines ------------------------------------------------------------------------------------------------------------
 
 local function newOutline(): Highlight
@@ -296,6 +483,10 @@ function Ghosts.show(wanted: Scene?)
 	showGhosts(plotIndex, if wanted then wanted.ghosts else {})
 	showPlates(plotIndex, if wanted then wanted.plates else {})
 	showArrows(if wanted then wanted.arrows else {})
+	showTags(plotIndex, if wanted then wanted.tags else {})
+	showTargets(if wanted then wanted.targets else {})
+	hideReplaced(plotIndex, if wanted then wanted.ghosts else {})
+	moveTargets(os.clock())
 	showOutlines(plotIndex, if wanted then wanted.outlines else {})
 end
 
@@ -329,9 +520,11 @@ function Ghosts.frame(now: number, dt: number)
 		end
 	end
 	moveArrows(now)
+	moveTargets(now)
 
 	-- A building's model changes when the building does.
 	showOutlines(current.plotIndex, current.outlines)
+	hideReplaced(current.plotIndex, current.ghosts)
 end
 
 -- The cells that a building covers.

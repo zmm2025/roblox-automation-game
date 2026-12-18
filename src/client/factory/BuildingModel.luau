@@ -8,6 +8,7 @@ local Colors = require(script.Parent.Colors)
 local Kinds = require(script.Parent.Kinds)
 local LanePath = require(script.Parent.LanePath)
 local Layout = require(script.Parent.Layout)
+local Mouths = require(script.Parent.Mouths)
 local Pieces = require(script.Parent.Pieces)
 local Settings = require(ReplicatedStorage.Shared.rules.Settings)
 local Visuals = require(ReplicatedStorage.Shared.content.Visuals)
@@ -84,6 +85,8 @@ end
 
 local function add(self: BuildingModel, part: BasePart, offset: CFrame)
 	part.CFrame = self.origin * offset
+	-- So that pointing at it in a Studio playtest doesn't draw Studio's own selection box round the building.
+	part.Locked = true
 	part.Parent = self.model
 	table.insert(self.parts, part)
 	table.insert(self.offsets, offset)
@@ -307,6 +310,11 @@ function BuildingModel.new(options: Options): BuildingModel
 	end
 	-- How tall the building itself is, before the gems that float over an upgraded one.
 	self.height = topOf(self)
+	-- Where things go in and come out, on whichever sides the simulation takes them and gives them.
+	local across, along = Kinds.size(typeId, look.turn)
+	for _, made in Mouths.of(typeId, look.turn, across, along) do
+		add(self, made.part, made.offset)
+	end
 	if options.tier > 1 then
 		addTrim(self, def.kind, look, width, depth, options.tier)
 	end

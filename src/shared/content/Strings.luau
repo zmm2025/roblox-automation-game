@@ -580,6 +580,11 @@ return {
 		beltDragHint = "Drag to lay belts",
 		liftUp = "Goes up a floor",
 		liftDown = "Goes down a floor",
+		-- Over the sides of a building about to be placed: where things go into it, and where they come out.
+		flowIn = "IN",
+		flowOut = "OUT",
+		-- Under a Drill's price once it has snapped onto a free ore node.
+		drillHere = "Dig here!",
 		-- Picking what a Sorter sends straight ahead, and a tube's colour.
 		config = {
 			filterTitle = "Straight ahead: {item}",

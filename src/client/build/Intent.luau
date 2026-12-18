@@ -9,6 +9,8 @@ local Ghosts = require(script.Parent.Ghosts)
 local Grid = require(ReplicatedStorage.Shared.sim.Grid)
 local Kinds = require(script.Parent.Parent.factory.Kinds)
 local Layout = require(script.Parent.Parent.factory.Layout)
+local Mouths = require(script.Parent.Parent.factory.Mouths)
+local Openings = require(script.Parent.Parent.factory.Openings)
 local Orders = require(script.Parent.Orders)
 local Orient = require(script.Parent.Orient)
 local Placement = require(ReplicatedStorage.Shared.sim.Placement)
@@ -74,7 +76,15 @@ local function newIntent(hand: Hand): Intent
 		commands = {},
 		reason = Reason.Ok,
 		price = 0,
-		scene = { plotIndex = hand.plotIndex, ghosts = {}, plates = {}, arrows = {}, outlines = {} },
+		scene = {
+			plotIndex = hand.plotIndex,
+			ghosts = {},
+			plates = {},
+			arrows = {},
+			tags = {},
+			targets = {},
+			outlines = {},
+		},
 		at = nil,
 		rot = nil,
 	}
@@ -136,30 +146,71 @@ local function drawBuilding(
 	})
 	table.insert(intent.scene.plates, Ghosts.footprint(typeId, floor, x, z, rot, colorOf(intent), 0.8))
 
-	local outs = Placement.outputs(def :: any, x, z, rot)
-	if #outs == 0 and def.kind ~= "seller" then
+	local openings = Openings.of(typeId, rot)
+	if #openings == 0 then
+		-- Part of a line: one arrow, the way it sends things.
 		addArrow(intent, farFloor or floor, x, z, rot)
 	end
-	for _, cell in outs do
-		addArrow(intent, floor, cell.x, cell.z, rot)
+	-- Every side that takes things in and every side that sends them out, before anything is paid for: an arrow
+	-- beside each cell, and a word over each side.
+	local sides: { [number]: { x: number, z: number, count: number, way: Openings.Way } } = {}
+	for _, opening in openings do
+		local dir = opening.dir
+		local besideX, besideZ = x + opening.x + Grid.DX[dir + 1], z + opening.z + Grid.DZ[dir + 1]
+		if Grid.inBounds(besideX, besideZ) then
+			table.insert(intent.scene.arrows, {
+				floor = floor,
+				x = besideX,
+				z = besideZ,
+				dir = if opening.way == "out" then dir else Grid.opposite(dir),
+				color = if opening.way == "out" then Mouths.GIVE else Mouths.TAKE,
+			})
+			local side = sides[dir] or { x = 0, z = 0, count = 0, way = opening.way }
+			sides[dir] = side
+			side.x += besideX
+			side.z += besideZ
+			side.count += 1
+		end
+	end
+	for _, side in sides do
+		table.insert(intent.scene.tags, {
+			floor = floor,
+			x = side.x / side.count,
+			z = side.z / side.count,
+			text = if side.way == "out" then Strings.build.flowOut else Strings.build.flowIn,
+			color = if side.way == "out" then Mouths.GIVE else Mouths.TAKE,
+		})
 	end
 	intent.at = over(hand, typeId, x, z, rot)
 	intent.rot = rot
 end
 
--- Where a drill could go, other than where it is.
+-- Where a drill could go: a gold target round each free node, and a loud green one, with a beam of light, round the
+-- node the drill has snapped onto, so that a spot that will work can't be missed.
 local function drawNodes(intent: Intent, preview: Preview.Preview, floor: number, x: number, z: number)
+	local size = Content.nodeSize
 	for _, node in Spot.nodes(preview, floor) do
-		if node.free and (node.x ~= x or node.z ~= z) then
+		local isHere = node.x == x and node.z == z
+		if isHere and intent.reason == Reason.Ok then
+			table.insert(
+				intent.scene.targets,
+				{ floor = floor, x = x, z = z, size = size, color = Ghosts.GOOD, loud = true }
+			)
+			intent.note = Strings.build.drillHere
+		elseif node.free and not isHere then
 			table.insert(intent.scene.plates, {
 				floor = floor,
 				x = node.x,
 				z = node.z,
-				width = Content.nodeSize,
-				depth = Content.nodeSize,
+				width = size,
+				depth = size,
 				color = Ghosts.GOLD,
 				strength = 0.5,
 			})
+			table.insert(
+				intent.scene.targets,
+				{ floor = floor, x = node.x, z = node.z, size = size, color = Ghosts.GOLD, loud = false }
+			)
 		end
 	end
 end
@@ -280,11 +331,14 @@ function Intent.belts(preview: Preview.Preview, hand: Hand, drag: Drag?): Intent
 		end
 	end
 	local isWhole = plan.reason == Reason.Ok and intent.reason ~= Reason.Ok
+	local drawn: { [number]: boolean } = {}
+	local strip: Ghosts.Plate? = nil
 	for _, step in plan.steps do
 		local there = scratch:at(floor, step.x, step.z)
 		local isOk = step.reason == Reason.Ok and not isWhole
 		if there and step.action ~= "keep" and step.reason ~= Reason.Occupied then
 			local look = Layout.look(scratch.layout, there :: any)
+			drawn[Grid.cell(step.x, step.z)] = true
 			table.insert(intent.scene.ghosts, {
 				key = if count == 1 then "part" else `{step.x},{step.z}`,
 				typeId = there.typeId,
@@ -296,18 +350,85 @@ function Intent.belts(preview: Preview.Preview, hand: Hand, drag: Drag?): Intent
 				look = look,
 				drop = nil,
 				ok = isOk,
+				-- A belt that is turned, or bridged over, is drawn as it will be, in place of how it is.
+				replaces = if step.existing and step.existing.id > 0 then step.existing.id else nil,
 			})
 		end
 		if step.action ~= "keep" or not isOk then
-			table.insert(intent.scene.plates, {
-				floor = floor,
-				x = step.x,
-				z = step.z,
-				width = 1,
-				depth = 1,
-				color = if isOk then Ghosts.GOOD else Ghosts.BAD,
-				strength = if step.reason == Reason.Ok then 0.6 else 1,
-			})
+			-- One strip for each straight run of the same colour, so that the line reads as one piece with no joins.
+			local color = if isOk then Ghosts.GOOD else Ghosts.BAD
+			local strength = if step.reason == Reason.Ok then 0.6 else 1
+			local run = strip
+			local joins = false
+			if run and run.color == color and run.strength == strength then
+				local alongX = run.depth == 1
+					and step.z == run.z
+					and (step.x == run.x - 1 or step.x == run.x + run.width)
+				local alongZ = run.width == 1
+					and step.x == run.x
+					and (step.z == run.z - 1 or step.z == run.z + run.depth)
+				if alongX then
+					run.x = math.min(run.x, step.x)
+					run.width += 1
+					joins = true
+				elseif alongZ then
+					run.z = math.min(run.z, step.z)
+					run.depth += 1
+					joins = true
+				end
+			end
+			if not joins then
+				local made: Ghosts.Plate = {
+					floor = floor,
+					x = step.x,
+					z = step.z,
+					width = 1,
+					depth = 1,
+					color = color,
+					strength = strength,
+					whole = true,
+				}
+				strip = made
+				table.insert(intent.scene.plates, made)
+			end
+		else
+			strip = nil
+		end
+	end
+	-- A belt beside the line that will change shape once it's laid, such as one that will bend to carry on from it, or
+	-- lose a rail where the line joins its side: drawn as it will be, before anything is placed.
+	for _, step in plan.steps do
+		for dir = 0, 3 do
+			local x, z = step.x + Grid.DX[dir + 1], step.z + Grid.DZ[dir + 1]
+			local after = scratch:at(floor, x, z)
+			local before = preview:at(floor, x, z)
+			local isBelt = after ~= nil and Kinds.of[after.typeId] == "belt"
+			if
+				after
+				and before
+				and isBelt
+				and after.id > 0
+				and before.id == after.id
+				and not drawn[Grid.cell(x, z)]
+			then
+				drawn[Grid.cell(x, z)] = true
+				local look = Layout.look(scratch.layout, after :: any)
+				if look.key ~= Layout.look(preview.layout, before :: any).key then
+					table.insert(intent.scene.ghosts, {
+						key = `{x},{z}`,
+						typeId = after.typeId,
+						floor = floor,
+						x = x,
+						z = z,
+						rot = after.rot,
+						tier = after.tier,
+						look = look,
+						drop = nil,
+						ok = intent.reason == Reason.Ok,
+						replaces = after.id,
+					})
+				end
+			end
 		end
 	end
 	if plan.changes > 0 then
