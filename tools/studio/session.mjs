@@ -138,6 +138,23 @@ export class StudioSession {
 		prompt.on("error", () => {});
 		try {
 			return await this.#changePlace("close_place", {});
+		} catch (error) {
+			// Some Studio versions draw the prompt where the click can't reach it. Studio then gives up after a minute and
+			// leaves the place open. Saving a place that came from a file answers the prompt, and loses nothing.
+			const isStuck = error instanceof StudioError && /save_place|still open/i.test(error.message);
+			if (!isStuck || this.studio.file === undefined) throw error;
+			const others = (await this.client.studios()).filter((studio) => studio.id !== this.studio.id);
+			await this.tool("save_place");
+			// The close that was waiting on the prompt often goes through by itself now.
+			for (let i = 0; i < 20; i++) {
+				const current = await this.refresh();
+				if (!current?.name) {
+					await this.#reselect(new Set(others.map((studio) => studio.id)));
+					return "Closed.";
+				}
+				await sleep(500);
+			}
+			return await this.#changePlace("close_place", {});
 		} finally {
 			prompt.kill();
 		}
