@@ -67,3 +67,29 @@ describe("Warmth", function()
 		end
 	end)
 end)
+
+describe("Warmth.breath", function()
+	it("breathes slowly between 0 and 1", function()
+		local low, high = math.huge, -math.huge
+		local turns = 0
+		local last = Warmth.breath(0, 2.4, false)
+		local rising = true
+		for frame = 1, 600 do
+			local value = Warmth.breath(frame / 60, 2.4, false)
+			low, high = math.min(low, value), math.max(high, value)
+			if rising and value < last then
+				turns += 1
+			end
+			rising = value >= last
+			last = value
+		end
+		expect(low >= 0 and high <= 1).toBe(true)
+		-- Ten seconds at one breath every 2.4 s: about four peaks, far from a strobe.
+		expect(turns <= 5).toBe(true)
+	end)
+
+	it("holds still for players who asked for less motion", function()
+		expect(Warmth.breath(0.3, 2.4, true)).toBe(0.5)
+		expect(Warmth.breath(1.7, 2.4, true)).toBe(0.5)
+	end)
+end)

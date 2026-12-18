@@ -239,6 +239,7 @@ local function standing(preview: Preview.Preview, survey: Flow.Survey): Steps.St
 		upgrade = upgrade,
 		rimEvent = Guide.isRimEvent(),
 		onRim = Travel.onRim(),
+		claimable = order ~= nil and order.claimable == true,
 	}
 end
 

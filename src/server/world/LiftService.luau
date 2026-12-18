@@ -1,8 +1,9 @@
 --!strict
--- The player lift: stand on a pad for a moment and arrive on the same pad one open floor down, or back on floor 1 from
--- the deepest. The server works out who is standing where; clients only hear about a ride to play its effect. A player
--- can also ask to ride straight to any open floor of their own plot, or up to the Top Rim, from the HUD. Anyone found
--- standing on a layer they haven't opened, after a fall down the shaft, rides back up to their deepest open floor.
+-- Getting about. A player asks to ride straight to any open floor of their own plot, up to the Top Rim, or home: from the
+-- buttons over each floor's lift pad, the HUD, or the pad on the Rim. Home is the floor of their own plot they last
+-- stood on. Standing on the pad on the Rim for a moment also rides home. The server works out who is standing where;
+-- clients only hear about a ride to play its effect. Anyone found standing on a layer they haven't opened, after a fall
+-- down the shaft, rides back up to their deepest open floor.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -13,6 +14,9 @@ local Sealed = require(ReplicatedStorage.Shared.rules.Sealed)
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
 
 local LiftService = {}
+
+-- Asks for a ride home, in place of a floor.
+LiftService.HOME = -1
 
 local CHECK_SECONDS = 0.1
 local BOARD_SECONDS = 0.45
@@ -25,9 +29,12 @@ local DROP = 4
 local RIM_CELL_Z = 15.5
 -- How high above the pad a root part can be: standing height plus a hop.
 local REACH = 9
+-- The pad on the Rim, as WorldBuilder makes it.
+local RIM_PAD = "RimSpawn"
 
+-- Someone on the pad on the Rim.
 type Rider = {
-	-- When they stepped on, or nil when they're off the pad.
+	-- When they stepped on.
 	since: number?,
 	-- Set by a ride until they step off, so they don't keep going.
 	rode: boolean,
@@ -35,58 +42,57 @@ type Rider = {
 
 local riders: { [Player]: Rider } = {}
 local travelledAt: { [Player]: number } = {}
+-- The floor of their own plot that each player last stood on.
+local homes: { [Player]: number } = {}
+local rimPad: BasePart? = nil
 -- How many checks in a row each player has been found on a layer they haven't opened. See Sealed.
 local offChecks: { [Player]: number } = {}
 
--- The plot and floor of the pad that a position is on.
-local function padAt(position: Vector3): (number?, number?)
-	local plotIndex, floor, x, z = WorldConfig.locate(position)
-	if
-		plotIndex
-		and floor
-		and x
-		and z
-		and WorldConfig.inRect(WorldConfig.LIFT_PAD, x, z)
-		and position.Y - WorldConfig.floorY(floor) <= REACH
-	then
-		return plotIndex, floor
+-- Whether a position is on the pad on the Rim.
+local function onRimPad(position: Vector3): boolean
+	if rimPad == nil then
+		local found = workspace:FindFirstChild(RIM_PAD, true)
+		rimPad = if found and found:IsA("BasePart") then found else nil
 	end
-	return nil, nil
+	local pad = rimPad
+	if pad == nil then
+		return false
+	end
+	local offset = pad.CFrame:PointToObjectSpace(position)
+	local rise = position.Y - pad.Position.Y
+	return math.abs(offset.X) <= pad.Size.X / 2 and math.abs(offset.Z) <= pad.Size.Z / 2 and rise >= 0 and rise <= REACH
 end
 
-local function check(player: Player, rode: RemoteEvent)
-	local rider = riders[player]
-	if not rider then
-		rider = { rode = false }
-		riders[player] = rider
-	end
+local toPad: (player: Player, character: Model, rode: RemoteEvent, plotIndex: number, floor: number) -> ()
 
+-- Notes the floor a player stands on in their own plot, and rides them home once they have stood on the Rim's pad for
+-- a moment.
+local function check(player: Player, rode: RemoteEvent)
 	local character = player.Character
 	local root = character and character.PrimaryPart
-	local plotIndex, floor
-	if root then
-		plotIndex, floor = padAt(root.Position)
-	end
-	if not (character and root and plotIndex and floor) then
-		rider.since = nil
-		rider.rode = false
+	local plotIndex = PlotService.getPlot(player)
+	if character == nil or root == nil or plotIndex == nil then
+		riders[player] = nil
 		return
 	end
-
-	local now = os.clock()
-	local since = rider.since or now
-	rider.since = since
-	local unlocked = PlotService.getUnlocked(plotIndex)
-	if rider.rode or unlocked < 2 or now - since < BOARD_SECONDS then
-		return
+	local at, floor = WorldConfig.locate(root.Position)
+	if at == plotIndex and floor and floor <= PlotService.getUnlocked(plotIndex) then
+		homes[player] = floor
 	end
 
+	local rider = riders[player]
+	if not onRimPad(root.Position) then
+		riders[player] = nil
+		return
+	elseif rider == nil then
+		riders[player] = { since = os.clock(), rode = false }
+		return
+	elseif rider.rode or os.clock() - (rider.since or 0) < BOARD_SECONDS then
+		return
+	end
+	local home = math.clamp(homes[player] or 1, 1, math.max(PlotService.getUnlocked(plotIndex), 1))
 	rider.rode = true
-	local target = if floor < unlocked then floor + 1 else 1
-	-- Straight up or down, so they keep their place on the pad.
-	local rise = WorldConfig.floorY(target) - WorldConfig.floorY(floor)
-	character:PivotTo(character:GetPivot() + Vector3.yAxis * rise)
-	rode:FireClient(player, target)
+	toPad(player, character, rode, plotIndex, home)
 end
 
 -- Where a ride to the Rim lands: beside the event stage, or over the player's own plot.
@@ -104,18 +110,18 @@ local function rimFrame(plotIndex: number, toStage: boolean): CFrame
 	return CFrame.lookAt(at, Vector3.new(0, at.Y, 0))
 end
 
--- Puts a player on the lift pad of one of their floors, as if they had ridden it, and keeps them from riding on until
--- they step off.
-local function toPad(player: Player, character: Model, rode: RemoteEvent, plotIndex: number, floor: number)
+-- Puts a player on the lift pad of one of their floors, as if they had ridden it.
+function toPad(player: Player, character: Model, rode: RemoteEvent, plotIndex: number, floor: number)
 	local x, z = WorldConfig.rectCentre(WorldConfig.LIFT_PAD)
 	local pad = WorldConfig.cellToWorld(plotIndex, floor, x, z)
 	local at = pad.Position + Vector3.yAxis * DROP
 	character:PivotTo(CFrame.lookAt(at, Vector3.new(0, at.Y, 0)))
-	riders[player] = { since = os.clock(), rode = true }
+	homes[player] = floor
 	rode:FireClient(player, floor)
 end
 
--- Rides a player to a floor of their own plot, or to the Rim with floor 0. Anything else is ignored.
+-- Rides a player to a floor of their own plot, to the Rim with floor 0, or home with LiftService.HOME. Anything else is
+-- ignored.
 local function travel(player: Player, rode: RemoteEvent, floor: any, toStage: any)
 	if type(floor) ~= "number" or floor ~= floor // 1 or type(toStage) ~= "boolean" then
 		return
@@ -125,7 +131,11 @@ local function travel(player: Player, rode: RemoteEvent, floor: any, toStage: an
 	if plotIndex == nil or character == nil then
 		return
 	end
-	if floor < 0 or floor > PlotService.getUnlocked(plotIndex) then
+	local unlocked = PlotService.getUnlocked(plotIndex)
+	if floor == LiftService.HOME then
+		floor = math.clamp(homes[player] or 1, 1, math.max(unlocked, 1))
+	end
+	if floor < 0 or floor > unlocked then
 		return
 	end
 	local now = os.clock()
@@ -191,6 +201,7 @@ function LiftService.start(rode: RemoteEvent, travelTo: RemoteEvent, keptOut: Re
 		riders[player] = nil
 		travelledAt[player] = nil
 		offChecks[player] = nil
+		homes[player] = nil
 	end)
 end
 

@@ -35,4 +35,13 @@ function Warmth.step(self: Warmth, dt: number): number
 	return self.level
 end
 
+-- How far through a slow breath a glow is at `clock`, from 0 to 1, one breath every `seconds`. Held halfway for players
+-- who asked for less motion.
+function Warmth.breath(clock: number, seconds: number, still: boolean): number
+	if still then
+		return 0.5
+	end
+	return 0.5 + 0.5 * math.sin(clock / seconds * 2 * math.pi)
+end
+
 return Warmth

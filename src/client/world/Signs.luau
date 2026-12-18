@@ -1,7 +1,10 @@
 --!strict
--- Signs over the things on the player's floor that take them or their items to another one: the lift pad says where it
--- rides to ("Down to Layer 2"), and each Item Lift says where it sends items, or that its far end can't take any more.
+-- Signs over the things that take the player or their items to another floor. Over the lift pad on the player's floor,
+-- a button for each floor next to it ("Up to Layer 1", "Down to Layer 3") rides there when tapped. Over the pad on the
+-- Top Rim, a button rides home. Each Item Lift says, as plain words that are no button, where it sends items, or that
+-- its far end can't take any more.
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -16,6 +19,7 @@ local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Text = require(ReplicatedStorage.Shared.util.Text)
 local Theme = require("../ui/Theme")
 local Trace = require(script.Parent.Parent.guide.Trace)
+local Travel = require(script.Parent.Parent.play.Travel)
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
 local WorldLabels = require("../ui/WorldLabels")
 
@@ -30,13 +34,32 @@ local LIFT_HEIGHT = 9
 -- A sign beside an Item Lift's tube rather than across it: this far to the side, in studs, from its middle.
 local LIFT_SIDE_STUDS = 2.4
 local SIGN_STUDS = Vector2.new(9, 1.6)
-local PAD_COLOR = Color3.fromHex("#3de0ff")
 local BLOCKED_COLOR = Color3.fromHex("#ff4d5e")
+-- The buttons over a pad: like the HUD's blue buttons, so they read as something to press.
+local BUTTON_COLOR = Color3.fromHex("#1c84ff")
+local BUTTON_RING = Color3.fromHex("#5fd8ff")
+local BUTTON_GAP_STUDS = 0.4
+-- How high over the Rim's pad its button is.
+local RIM_PAD_HEIGHT = 6
+local RIM_PAD = "RimSpawn"
+-- A button's floor that means home.
+local HOME = -1
 
 type Sign = { anchor: Attachment, gui: BillboardGui, words: TextLabel, back: Frame }
+-- The buttons over a pad, and the floor each rides to.
+type PadSign = {
+	anchor: Attachment,
+	gui: BillboardGui,
+	list: UIListLayout,
+	buttons: { TextButton },
+	floors: { number },
+	count: number,
+}
 
 local folder: Folder
 local signs: { Sign } = {}
+local padSign: PadSign? = nil
+local rimPad: BasePart? = nil
 local lookedAt = -math.huge
 
 local function newSign(): Sign
@@ -78,19 +101,127 @@ local function newSign(): Sign
 	return { anchor = anchor, gui = gui, words = words, back = back }
 end
 
--- `beside` puts it to one side of where it's for, clear of an Item Lift's tube.
-local function show(index: number, at: Vector3, text: string, color: Color3, beside: boolean)
+-- An Item Lift's sign, beside its tube: words in its colour, with no pill around them, so it isn't taken for a button.
+local function show(index: number, at: Vector3, text: string, color: Color3)
 	local sign = signs[index] or newSign()
 	signs[index] = sign
 	sign.anchor.WorldPosition = at
-	sign.gui.StudsOffset = if beside then Vector3.new(LIFT_SIDE_STUDS, 0, 0) else Vector3.zero
-	WorldLabels.setBase(sign.gui, if beside then Vector2.new(0.5, 0) else Vector2.zero)
+	sign.gui.StudsOffset = Vector3.new(LIFT_SIDE_STUDS, 0, 0)
+	WorldLabels.setBase(sign.gui, Vector2.new(0.5, 0))
 	if sign.words.Text ~= text then
 		sign.words.Text = text
 	end
-	(sign.back:FindFirstChild("Ring") :: UIStroke).Color = color
+	sign.back.BackgroundTransparency = 1
+	(sign.back:FindFirstChild("Ring") :: UIStroke).Enabled = false
+	sign.words.TextColor3 = color
+	sign.words.TextStrokeTransparency = 0
+	sign.words.TextStrokeColor3 = Color3.fromHex("#150a2b")
 	local camera = workspace.CurrentCamera
 	sign.gui.Enabled = camera == nil or (camera.CFrame.Position - at).Magnitude > NEAR_STUDS
+end
+
+local function ride(floor: number)
+	if floor == HOME then
+		Travel.home()
+		return
+	end
+	local words = Strings.layers[floor]
+	Store.toast(Text.fill(Strings.travel.going, { name = if words then words.name else "" }), "info", "lift")
+	Travel.go(floor)
+end
+
+local function newPadSign(): PadSign
+	local anchor = Instance.new("Attachment")
+	anchor.Name = "PadSign"
+	anchor.Parent = workspace.Terrain
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "PadSign"
+	gui.LightInfluence = 0
+	gui.MaxDistance = REACH_STUDS
+	gui.ResetOnSpawn = false
+	gui.Adornee = anchor
+	gui.AlwaysOnTop = true
+	gui.Active = true
+	local list = Instance.new("UIListLayout")
+	list.SortOrder = Enum.SortOrder.LayoutOrder
+	list.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	list.Parent = gui
+	local made: PadSign = { anchor = anchor, gui = gui, list = list, buttons = {}, floors = {}, count = 0 }
+	for index = 1, 2 do
+		local button = Instance.new("TextButton")
+		button.Name = `Ride{index}`
+		button.LayoutOrder = index
+		button.AutoButtonColor = true
+		button.BackgroundColor3 = BUTTON_COLOR
+		button.FontFace = Theme.fonts.display
+		button.TextColor3 = Color3.new(1, 1, 1)
+		button.TextScaled = true
+		button.Text = ""
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(1, 0)
+		corner.Parent = button
+		local ring = Instance.new("UIStroke")
+		ring.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		ring.Color = BUTTON_RING
+		ring.Thickness = 3
+		ring.Parent = button
+		local padding = Instance.new("UIPadding")
+		padding.PaddingTop = UDim.new(0.14, 0)
+		padding.PaddingBottom = UDim.new(0.14, 0)
+		padding.PaddingLeft = UDim.new(0.06, 0)
+		padding.PaddingRight = UDim.new(0.06, 0)
+		padding.Parent = button
+		button.Activated:Connect(function()
+			local floor = made.floors[index]
+			if floor then
+				ride(floor)
+			end
+		end)
+		button.Parent = gui
+		table.insert(made.buttons, button)
+	end
+	-- Buttons in a BillboardGui only take clicks and taps from under PlayerGui.
+	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+	WorldLabels.add(gui, SIGN_STUDS.X, SIGN_STUDS.Y, WorldLabels.SIGN)
+	return made
+end
+
+-- The buttons over a pad: a floor and its words for each. None hides them.
+local function showPad(at: Vector3?, rides: { { floor: number, text: string } })
+	if at == nil or #rides == 0 then
+		if padSign then
+			padSign.gui.Enabled = false
+		end
+		return
+	end
+	local sign = padSign or newPadSign()
+	padSign = sign
+	sign.anchor.WorldPosition = at
+	local high = SIGN_STUDS.Y * #rides + BUTTON_GAP_STUDS * (#rides - 1)
+	if sign.count ~= #rides then
+		sign.count = #rides
+		WorldLabels.resize(sign.gui, SIGN_STUDS.X, high)
+		sign.list.Padding = UDim.new(BUTTON_GAP_STUDS / high, 0)
+	end
+	for index, button in sign.buttons do
+		local entry = rides[index]
+		button.Visible = entry ~= nil
+		button.Size = UDim2.fromScale(1, SIGN_STUDS.Y / high)
+		sign.floors[index] = if entry then entry.floor else nil :: any
+		if entry and button.Text ~= entry.text then
+			button.Text = entry.text
+		end
+	end
+	sign.gui.Enabled = true
+end
+
+-- Where the button over the Rim's pad goes.
+local function rimPadTop(): Vector3?
+	if rimPad == nil or rimPad.Parent == nil then
+		local found = workspace:FindFirstChild(RIM_PAD, true)
+		rimPad = if found and found:IsA("BasePart") then found else nil
+	end
+	return if rimPad then rimPad.Position + Vector3.yAxis * RIM_PAD_HEIGHT else nil
 end
 
 local function look()
@@ -98,20 +229,22 @@ local function look()
 	local plotIndex = SimClient.localPlot()
 	local deepest = Store.deepestFloor()
 	local here = Store.currentFloor()
-	-- Only the pad on the player's floor: the others can't be seen from it.
-	if plotIndex and deepest >= 2 and here >= 1 and here <= deepest then
+	if plotIndex and Travel.onRim() then
+		-- Up here the floors' pads are under the deck. The Rim's pad rides home.
+		showPad(rimPadTop(), { { floor = HOME, text = Strings.travel.homePad } })
+	elseif plotIndex and deepest >= 2 and here >= 1 and here <= deepest then
+		-- Only the pad on the player's floor, which offers the floors next to it: the others can't be seen from it.
 		local x, z = WorldConfig.rectCentre(WorldConfig.LIFT_PAD)
-		local text = if here < deepest
-			then Text.fill(Strings.travel.downTo, { layer = here + 1 })
-			else Text.fill(Strings.travel.upTo, { layer = 1 })
-		shown += 1
-		show(
-			shown,
-			WorldConfig.cellToWorld(plotIndex, here, x, z).Position + Vector3.yAxis * PAD_HEIGHT,
-			text,
-			PAD_COLOR,
-			false
-		)
+		local rides = {}
+		if here > 1 then
+			table.insert(rides, { floor = here - 1, text = Text.fill(Strings.travel.upTo, { layer = here - 1 }) })
+		end
+		if here < deepest then
+			table.insert(rides, { floor = here + 1, text = Text.fill(Strings.travel.downTo, { layer = here + 1 }) })
+		end
+		showPad(WorldConfig.cellToWorld(plotIndex, here, x, z).Position + Vector3.yAxis * PAD_HEIGHT, rides)
+	else
+		showPad(nil, {})
 	end
 
 	local preview = plotIndex and Orders.preview()
@@ -138,7 +271,7 @@ local function look()
 			local middle =
 				WorldConfig.cellToWorld(plotIndex, here, building.x + (width - 1) / 2, building.z + (depth - 1) / 2)
 			shown += 1
-			show(shown, middle.Position + Vector3.yAxis * LIFT_HEIGHT, text, color, true)
+			show(shown, middle.Position + Vector3.yAxis * LIFT_HEIGHT, text, color)
 		end)
 	end
 

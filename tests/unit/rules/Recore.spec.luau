@@ -129,6 +129,31 @@ describe("apply", function()
 		expect(Recore.isAvailable(progress)).toBe(false)
 	end)
 
+	it("waits for layer 4's last quest to be claimed, and works while layer 5 waits to be opened", function()
+		local wallet, progress, levels = ready()
+		progress.recores = 1
+		progress.deepest = 4
+		progress.layers = {}
+		for layer = 1, 4 do
+			progress.layers[layer] = { quest = #Content.quests[layer] + 1, sold = 0 }
+		end
+		local last = #Content.quests[4]
+		-- Met, but not claimed.
+		progress.layers[4] = { quest = last, sold = 0, part = #Progress.goals(progress, 4, last), met = true }
+		expect(Recore.isAvailable(progress)).toBe(false)
+		Progress.claim(progress)
+		expect(Progress.readyLayer(progress)).toBe(5)
+		expect(Recore.isAvailable(progress)).toBe(true)
+		Recore.apply(wallet, progress, levels)
+		expect(progress.deepest).toBe(1)
+		expect(progress.cleared).toBe(4)
+		expect(Progress.readyLayer(progress)).toBe(nil)
+		-- And the layers done before it ask for less.
+		local full = Content.quests[1][1].goal.count
+		local smaller = math.ceil(full * Content.tuning.recore.questPermille / 1000)
+		expect(assert(Progress.active(progress)).goal.count).toBe(smaller)
+	end)
+
 	it("keeps the recipes and Hyper Veins that quests unlocked", function()
 		local wallet, progress, levels = ready()
 		progress.recipes = { assemble_charged_crown = true }

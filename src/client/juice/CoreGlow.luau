@@ -1,6 +1,7 @@
 --!strict
 -- The Core lights up as it takes things in: a column of light that warms up the faster they come, with coins leaping out
--- of it. It follows the flow of sales smoothly and never flashes with each one.
+-- of it. It follows the flow of sales smoothly and never flashes with each one. While the next layer waits for the player
+-- to break through, the Core on their deepest floor breathes slowly, as if waiting to be told to dig on.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -10,6 +11,7 @@ local Content = require(ReplicatedStorage.Shared.content.Content)
 local FactoryView = require(script.Parent.Parent.factory.FactoryView)
 local Pieces = require(script.Parent.Parent.factory.Pieces)
 local SimClient = require(script.Parent.Parent.sim.SimClient)
+local Store = require("../state/Store")
 local Theme = require("../ui/Theme")
 local Warmth = require(script.Parent.Parent.factory.Warmth)
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
@@ -22,6 +24,10 @@ local MOST_LIGHT = 1.4
 local COLUMN_STUDS = 30
 local COLUMN_WIDTH = 9
 local MOST_COINS = 30 -- a second
+-- While a breakthrough waits: how bright the column is at the bottom and top of its breath, and how long a breath takes.
+local WAIT_LOW = 0.3
+local WAIT_HIGH = 0.65
+local WAIT_SECONDS = 2.4
 -- A sale that is further than this from the Core's intake went somewhere else.
 local NEAR_STUDS = 12
 
@@ -112,12 +118,29 @@ function CoreGlow.surge(plotIndex: number, floor: number)
 	coins:Emit(16)
 end
 
+-- The deepest floor of the player's, while the layer under it waits for them to break through.
+local function waitingFloor(): number?
+	local order = Store.order()
+	return if order and order.ready and order.nextLayer then order.nextLayer - 1 else nil
+end
+
 local function frame(dt: number)
 	allowance = math.min(allowance + MOST_COINS * dt, MOST_COINS)
+	local waiting = waitingFloor()
+	local plotIndex = SimClient.localPlot()
+	if waiting and plotIndex and isBuilt then
+		if not isLit then
+			place(plotIndex, waiting)
+		end
+	end
 	if not isLit then
 		return
 	end
 	local level = Warmth.step(warmth, dt)
+	if waiting then
+		local breath = Warmth.breath(os.clock(), WAIT_SECONDS, Comfort.still())
+		level = math.max(level, WAIT_LOW + (WAIT_HIGH - WAIT_LOW) * breath)
+	end
 	if level <= 0 then
 		isLit = false
 		column.Transparency = 1

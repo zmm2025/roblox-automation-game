@@ -1,8 +1,8 @@
 --!strict
 -- Dresses the lift pads the server builds, on the floor the player is on: a ring of light on the floor round each one,
--- a soft column of light over it that fades as it rises, motes drifting up through it, and its chevron bobbing the way
--- it points. All in the pad's own colour, the layer's accent. The server's solid tube of light is hidden here: it read
--- as a glass tube rather than light. A pad with nowhere to go is dark, as the server leaves it. Only for show, so each
+-- a soft column of light over it that fades as it rises, and motes drifting up through it. All in the pad's own colour,
+-- the layer's accent. The server's solid tube of light is hidden here, as it read as a glass tube rather than light, and
+-- so is its chevron: the pad's buttons (see Signs) sit where it was and say where it goes. A pad with nowhere to go is dark, as the server leaves it. Only for show, so each
 -- client has its own.
 
 local GuiService = game:GetService("GuiService")
@@ -15,17 +15,16 @@ local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
 local PadGlow = {}
 
 local FIND_SECONDS = 1
--- How wide the ring is, how tall the column of light is, and how far the chevron bobs, in studs.
+-- How wide the ring is and how tall the column of light is, in studs.
 local RING_STUDS = 13.5
 local COLUMN_STUDS = 13
-local BOB_STUDS = 0.8
--- How long one breath of the ring and one bob of the chevron take. Slow: nothing here should flash.
+-- How long one breath of the ring takes. Slow: nothing here should flash.
 local BREATH_SECONDS = 2
-local BOB_SECONDS = 1.2
 
 type Pad = {
 	shine: BasePart,
-	chevrons: { { part: BasePart, home: CFrame } },
+	-- The server's chevron, which says whether the pad is lit.
+	chevrons: { BasePart },
 	folder: Folder,
 	ring: BasePart,
 	beam: Beam,
@@ -112,7 +111,8 @@ local function dress(shine: BasePart): Pad
 	if model then
 		for _, part in model:GetChildren() do
 			if part.Name == "PadChevron" and part:IsA("BasePart") then
-				table.insert(chevrons, { part = part, home = part.CFrame })
+				table.insert(chevrons, part)
+				part.LocalTransparencyModifier = 1
 			end
 		end
 	end
@@ -155,24 +155,14 @@ local function find()
 	end
 end
 
--- How far through its bob a chevron is, as a share of the bob, and how far through its breath the ring is, both from
--- 0 to 1. Held still for players who asked for less motion.
-function PadGlow.wave(clock: number, seconds: number, still: boolean): number
-	if still then
-		return 0
-	end
-	return (clock / seconds) % 1
-end
-
 local function frame()
 	local clock = os.clock()
 	local still = GuiService.ReducedMotionEnabled
 	local layer = Viewer.layer()
-	local bob = PadGlow.wave(clock, BOB_SECONDS, still)
-	local breath = if still then 0.5 else 0.5 + 0.5 * math.sin(PadGlow.wave(clock, BREATH_SECONDS, false) * 2 * math.pi)
+	local breath = if still then 0.5 else 0.5 + 0.5 * math.sin(clock / BREATH_SECONDS * 2 * math.pi)
 	for _, pad in pads do
 		-- The server lights a pad up by showing its parts.
-		local active = #pad.chevrons > 0 and pad.chevrons[1].part.Transparency < 1
+		local active = #pad.chevrons > 0 and pad.chevrons[1].Transparency < 1
 		local lit = active and pad.layer == layer
 		if lit ~= pad.lit then
 			pad.lit = lit
@@ -181,12 +171,6 @@ local function frame()
 		end
 		if lit then
 			pad.ring.Transparency = 0.45 - 0.2 * breath
-			-- Each chevron slides the way it points, fading out at the end of its run, and starts over.
-			local fade = if still then 0 else bob * bob
-			for _, chevron in pad.chevrons do
-				chevron.part.CFrame = chevron.home - Vector3.yAxis * BOB_STUDS * bob
-				chevron.part.LocalTransparencyModifier = fade
-			end
 		end
 	end
 end
