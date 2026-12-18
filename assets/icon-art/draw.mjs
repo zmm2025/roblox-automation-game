@@ -78,7 +78,7 @@ function sparkle() {
 		${outline(`<path d="${burst}"/>`)}
 		<path d="${burst}" fill="#F0F0F0"/>
 		<path d="${burst}" fill="#FFFFFF" clip-path="url(#light)"/>
-		<path d="${burst}" fill="#C8C8C8" clip-path="url(#shade)"/>`);
+		<path d="${burst}" fill="#D4D4D4" clip-path="url(#shade)"/>`);
 }
 
 // The Shop: a little storefront under a striped awning.
@@ -194,7 +194,7 @@ function tinted(shape) {
 		${outline(shape)}
 		<g fill="#F0F0F0">${shape}</g>
 		<g fill="#FFFFFF" clip-path="url(#light)">${shape}</g>
-		<g fill="#C8C8C8" clip-path="url(#shade)">${shape}</g>`);
+		<g fill="#D4D4D4" clip-path="url(#shade)">${shape}</g>`);
 }
 
 const markCircle = () => tinted(`<circle cx="128" cy="128" r="92"/>`);

@@ -298,19 +298,19 @@ add("trash", WHITE, function(main, dark)
 	}
 end)
 
--- Four chunky arrows out from the middle: heads as thick as the shafts, so they hold at 20 px.
+-- Four arrows out from the middle, with heads set apart from each other so the outline doesn't fill them in.
 add("move", WHITE, function(main)
 	return {
-		box(50, 50, 17, 66, main),
-		box(50, 50, 66, 17, main),
-		line(50, 12, 34, 30, 17, main),
-		line(50, 12, 66, 30, 17, main),
-		line(50, 88, 34, 70, 17, main),
-		line(50, 88, 66, 70, 17, main),
-		line(12, 50, 30, 34, 17, main),
-		line(12, 50, 30, 66, 17, main),
-		line(88, 50, 70, 34, 17, main),
-		line(88, 50, 70, 66, 17, main),
+		box(50, 50, 14, 62, main),
+		box(50, 50, 62, 14, main),
+		line(50, 7, 37, 21, 15, main),
+		line(50, 7, 63, 21, 15, main),
+		line(50, 93, 37, 79, 15, main),
+		line(50, 93, 63, 79, 15, main),
+		line(7, 50, 21, 37, 15, main),
+		line(7, 50, 21, 63, 15, main),
+		line(93, 50, 79, 37, 15, main),
+		line(93, 50, 79, 63, 15, main),
 	}
 end)
 
