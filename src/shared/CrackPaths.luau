@@ -62,4 +62,20 @@ function CrackPaths.make(seed: number, count: number, start: number?, steps: num
 	return cracks
 end
 
+-- The top of a Geode rock, as (distance from the middle, height above its base) in studs. These are the rings of the
+-- mound in assets/source/kit2/scripts/minerals.py. Rays can't find it, since the rock only collides as a box.
+local GEODE_TOP = { { 0, 0.72 }, { 1.14, 0.72 }, { 2.63, 1.07 }, { 3.68, 0.85 }, { 3.96, 0.34 } }
+
+-- How high a Geode rock's top is, `distance` studs from its middle.
+function CrackPaths.geodeTop(distance: number): number
+	for i = 2, #GEODE_TOP do
+		local inner, outer = GEODE_TOP[i - 1], GEODE_TOP[i]
+		if distance <= outer[1] then
+			local along = math.max(0, distance - inner[1]) / (outer[1] - inner[1])
+			return inner[2] + (outer[2] - inner[2]) * along
+		end
+	end
+	return 0
+end
+
 return CrackPaths

@@ -230,22 +230,21 @@ end
 -- the gems inside.
 local CRACK_REACH = 3.3
 local CRACK_STUDS = 0.22
+-- Just above the rock, so the cracks show where its top is uneven.
+local CRACK_LIFT = 0.12
 local CRACK_COLOR = Color3.fromHex(Visuals.items.geode.color):Lerp(WHITE, 0.35)
 
--- Lays a node's cracks on its surface: each point is dropped straight down onto the rock. Where the rock can't be
--- found the crack stops.
+-- Lays a Geode's cracks on the top of its rock.
 local function makeCracks(self: FloorProps, node: Node, index: number, total: number): { { BasePart } }
-	local rock: { Instance } = {}
+	-- The rock's base, from its lowest part.
+	local base = math.huge
 	for _, home in node.parts do
-		table.insert(rock, home.part)
+		base = math.min(base, home.frame.Y - home.part.Size.Y / 2)
 	end
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Include
-	params.FilterDescendantsInstances = rock
-	local function onRock(x: number, y: number): Vector3?
-		local from = (node.at * CFrame.new(x * CRACK_REACH, 14, y * CRACK_REACH)).Position
-		local hit = workspace:Raycast(from, Vector3.yAxis * -16, params)
-		return hit and hit.Position + hit.Normal * 0.04
+	local function onRock(x: number, y: number): Vector3
+		local across, along = x * CRACK_REACH, y * CRACK_REACH
+		local height = base - node.at.Y + CrackPaths.geodeTop(math.sqrt(across * across + along * along)) + CRACK_LIFT
+		return (node.at * CFrame.new(across, height, along)).Position
 	end
 	local cracks: { { BasePart } } = {}
 	local seed = self.plotIndex * 1000 + self.floor * 50 + index
@@ -255,9 +254,6 @@ local function makeCracks(self: FloorProps, node: Node, index: number, total: nu
 			local last = onRock(line[1].x, line[1].y)
 			for i = 2, #line do
 				local point = onRock(line[i].x, line[i].y)
-				if last == nil or point == nil then
-					break
-				end
 				local length = (point - last).Magnitude
 				local part: BasePart = Pieces.block(
 					Vector3.new(CRACK_STUDS, CRACK_STUDS, length + CRACK_STUDS),
