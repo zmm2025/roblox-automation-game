@@ -477,6 +477,8 @@ local function vault(d: Dresser, floor: number)
 		local scale = 0.85
 		local cloud = d.on(spot[1], "storm_cloud", spot[2], 7, CEILING + 0.6, d.random(-0.3, 0.3), scale)
 		cloud.near = spot[3]
+		-- In the layer's palest rock, so it stands out from the roof.
+		cloud.shade = 0
 		local bolt = d.on(spot[1], "storm_bolt", spot[2] + 1.5, 7, CEILING + 0.6 - 5 * scale, 0, 1)
 		bolt.near = true
 		bolt.light, bolt.range = "glow", 30
@@ -495,8 +497,9 @@ local function core(d: Dresser, floor: number)
 	-- The star of star_shards_l is about this high over its foot, as modelled.
 	local middle = 12 * STAR_SCALE
 	-- Stood up to face the floor, so each halo frames the star and stays off the grid.
-	for i, lean in { 1.25, -1.1 } do
-		local ring = d.on("back", "star_ring", 64, 10, middle, (i - 1.5) * 0.3, 1.5)
+	-- Both lean out from the wall, crossed, so neither is lost in the rock.
+	for i, lean in { 1.2, 1.45 } do
+		local ring = d.on("back", "star_ring", 64, 10, middle, (i - 1.5) * 0.7, 1.5)
 		ring.tilt = lean
 		ring.spin = if i == 1 then 0.5 else -0.35
 	end
