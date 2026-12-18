@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+		<defs><clipPath id="light"><path d="M0 0 H256 L0 256 Z"/></clipPath><clipPath id="shade"><path d="M256 0 V256 H0 Z"/></clipPath></defs>
+		<g fill="#150A2B" stroke="#150A2B" stroke-width="22" stroke-linejoin="round" stroke-linecap="round"><path d="M128 10 L144.1 89.2 L184.6 71.4 L166.8 111.9 L246 128 L166.8 144.1 L184.6 184.6 L144.1 166.8 L128 246 L111.9 166.8 L71.4 184.6 L89.2 144.1 L10 128 L89.2 111.9 L71.4 71.4 L111.9 89.2 Z"/></g>
+		<path d="M128 10 L144.1 89.2 L184.6 71.4 L166.8 111.9 L246 128 L166.8 144.1 L184.6 184.6 L144.1 166.8 L128 246 L111.9 166.8 L71.4 184.6 L89.2 144.1 L10 128 L89.2 111.9 L71.4 71.4 L111.9 89.2 Z" fill="#E4E4E4"/>
+		<path d="M128 10 L144.1 89.2 L184.6 71.4 L166.8 111.9 L246 128 L166.8 144.1 L184.6 184.6 L144.1 166.8 L128 246 L111.9 166.8 L71.4 184.6 L89.2 144.1 L10 128 L89.2 111.9 L71.4 71.4 L111.9 89.2 Z" fill="#FFFFFF" clip-path="url(#light)"/>
+		<path d="M128 10 L144.1 89.2 L184.6 71.4 L166.8 111.9 L246 128 L166.8 144.1 L184.6 184.6 L144.1 166.8 L128 246 L111.9 166.8 L71.4 184.6 L89.2 144.1 L10 128 L89.2 111.9 L71.4 71.4 L111.9 89.2 Z" fill="#BDBDBD" clip-path="url(#shade)"/></svg>
