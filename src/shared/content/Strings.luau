@@ -7,6 +7,15 @@ return {
 		shortDescription = "Build a glowing underground belt factory and smash through new layers.",
 	},
 
+	-- The title on joining, and the arrival at the player's plot.
+	opening = {
+		tagline = "Dig. Build. Sell. Break through.",
+		play = "Play",
+		loading = "Loading...",
+		-- Over the player as the camera lands behind them.
+		yourMine = "Your mine!",
+	},
+
 	layers = {
 		[1] = {
 			name = "Sunstone Caves",

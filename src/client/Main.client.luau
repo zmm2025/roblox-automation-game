@@ -6,6 +6,10 @@ if not game:IsLoaded() then
 	game.Loaded:Wait()
 end
 
+-- The title first, so that it's on screen while everything else starts and the player's things load.
+local Opening = require("./opening/Opening")
+Opening.start()
+
 local App = require("./ui/App")
 local BuildClient = require("./sim/BuildClient")
 local BuildMode = require("./build/BuildMode")

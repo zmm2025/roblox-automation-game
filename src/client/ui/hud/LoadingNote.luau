@@ -24,7 +24,8 @@ return function(): any
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.fromScale(0.5, 0.2),
 		Visible = function()
-			return waited() and not Store.loaded()
+			-- The title says so itself.
+			return waited() and not Store.loaded() and not Store.opening()
 		end,
 		Icon({ name = "clock", size = 36, LayoutOrder = 1 }),
 		Label({

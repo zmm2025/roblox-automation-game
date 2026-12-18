@@ -14,6 +14,8 @@ What is still open in v1, as of December 2026. Remove an entry when it is fixed 
 - **Rare gem chances are rounded:** a gem's page says its chance from a Geode to the nearest 0.1%, at least 0.1%, so Ruby (0.09%) and Opal (0.01%) both read 0.1%.
 - **Three icons are drawn in code:** the star, meteor and sparkle icons are not in the icon atlas yet.
 
+- **Returning players land on their deepest layer:** the floor a player was last on isn't saved, so the arrival after the title takes a returning player to their deepest layer instead.
+
 ## Planned, not built
 
 - Server leaderboards.
@@ -21,7 +23,7 @@ What is still open in v1, as of December 2026. Remove an entry when it is fixed 
 ## Not tested
 
 - **Sound by ear:** levels were set from measurements. Nobody has listened to the game.
-- **Gamepad and touch input.**
-- **Real multiplayer play:** only scripted two-player event tests have run.
+- **Gamepad and touch input,** including Play on the title with gamepad A and a tap.
+- **Real multiplayer play:** only scripted two-player event tests have run. The title on joining has only been seen with one player in the server.
 - **Saving between sessions:** real saving is off until the place is published privately, which needs the owner's approval. The steps are in [pull request 20](https://github.com/zmm2025/roblox-automation-game/pull/20).
 - **The last round of fixes in play:** each fix in [pull request 34](https://github.com/zmm2025/roblox-automation-game/pull/34) was checked in Studio by its author, but no separate playtest has confirmed them.
