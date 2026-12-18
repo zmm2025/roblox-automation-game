@@ -501,6 +501,17 @@ function Machines.near(): { Building }
 	return near
 end
 
+-- What a drill or machine near the player has been doing lately, if it is near enough to be watched.
+function Machines.watchOf(plotIndex: number, id: number): Stall.Watch?
+	for _, building in near do
+		local machine: Machine? = building.machine
+		if machine and machine.plotIndex == plotIndex and building.id == id and machine.ticked > STATUS_TICKS then
+			return machine.watch
+		end
+	end
+	return nil
+end
+
 local function isOwnPlot(plotIndex: number): boolean
 	local player = Players.LocalPlayer
 	return player ~= nil and player:GetAttribute("PlotIndex") == plotIndex

@@ -37,6 +37,8 @@ export type Watch = {
 	-- What it says: why it has stopped, if it has, and the item that is about.
 	reason: Reason?,
 	item: string?,
+	-- How many ticks it has said that.
+	held: number,
 }
 
 local Stall = {}
@@ -66,6 +68,7 @@ function Stall.watch(): Watch
 		nextFor = 0,
 		reason = nil,
 		item = nil,
+		held = 0,
 	}
 end
 
@@ -73,7 +76,7 @@ local function hungry(reason: Reason?): boolean
 	return reason == "needsItem" or reason == "noInput"
 end
 
-function Stall.step(watch: Watch, facts: Facts)
+local function decide(watch: Watch, facts: Facts)
 	watch.sinceWork = if facts.working then 0 else watch.sinceWork + 1
 	watch.busy += ((if facts.working then 1 else 0) - watch.busy) * BUSY_RATE
 	if facts.refused then
@@ -144,6 +147,12 @@ function Stall.step(watch: Watch, facts: Facts)
 		watch.item = nil
 	end
 	watch.reason = if watch.item then "needsItem" else "noInput"
+end
+
+function Stall.step(watch: Watch, facts: Facts)
+	local reason, item = watch.reason, watch.item
+	decide(watch, facts)
+	watch.held = if watch.reason == reason and watch.item == item then watch.held + 1 else 0
 end
 
 return Stall

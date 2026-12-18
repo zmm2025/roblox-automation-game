@@ -386,6 +386,14 @@ return {
 			prompt = "Quest going slow? Another Drill mines more",
 			why = "the quest goes faster",
 		},
+		-- A machine that can't keep up, so the Drills behind it stop.
+		bottleneck_more = {
+			prompt = "This {part} can't keep up: Upgrade it, or add a second one with a Splitter",
+		},
+		-- A machine that takes two things, fed both on one belt, waiting for one while the belt is full of the other.
+		bottleneck_sides = {
+			prompt = "This {part} needs {item}: bring each input in from its own side",
+		},
 		second_forge = {
 			prompt = "Put a Forge here: Sun Bars sell for 4x",
 			why = "Sun Bars sell for 4x",
