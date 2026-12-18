@@ -512,6 +512,8 @@ local function addDebugCommands()
 	end)
 	SimDebugClient.add("skipTitle", Opening.skip)
 	SimDebugClient.add("pressPlay", Opening.press)
+	-- The Visual FX level (rules/VisualFx), as the saved setting would set it: 3 is Minimal, which cuts.
+	SimDebugClient.add("visualFx", Comfort.set)
 end
 
 local function begin()

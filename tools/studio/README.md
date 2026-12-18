@@ -15,7 +15,7 @@ node tools/studio/cli.mjs <command> [--studio <id|name>] [--timeout <ms>]
 | `studios` | Lists connected Studios as JSON. |
 | `state` | Play mode and available datamodels. |
 | `exec [--dm Edit\|Server\|Client] --file x.luau` | Runs Luau and prints what it returns. Also `--code "..."`, or `-` for stdin. `--dm` defaults to Edit; Server and Client need a playtest. |
-| `play start` / `play stop` | Starts or stops a playtest. Returns once the mode has changed. |
+| `play start` / `play stop` | Starts or stops a playtest. Returns once the mode has changed. `play start` skips the title on joining; `play start --title` keeps it. |
 | `console [--tail N] [--grep regex]` | Prints the Output log. `--grep` ignores case and applies before `--tail`. The log spans every playtest and place since Studio started. |
 | `capture --out x.png [--camera x,y,z --look x,y,z]` | Saves a screenshot of the viewport and prints its path. |
 | `key ...` / `mouse ...` | Sends input to the playtest. See below. |
@@ -87,6 +87,8 @@ pwsh -NoProfile -File tools/studio/audio.ps1 watch -Minutes 30
 It mutes only Roblox Studio in the Windows volume mixer and prints one line per Studio, such as `12024 RobloxStudioBeta muted=True volume=1.00`. `test-multiplayer` opens new Studio windows that start unmuted, so run `watch` in the background around it: it re-mutes every Studio window every 0.4 seconds. Leave Studio muted when finished, and tell the owner it is muted.
 
 ## Testing shortcuts
+
+The game opens on a title, and nothing else (HUD, guide, cards) appears until Play. `play start` skips it for you by setting the `SkipTitle` attribute on the server's `workspace`; to skip it any other way (a playtest started from Studio's own button, or `test-multiplayer`), set the same attribute from a server script, or call the client's command from a server script: `ServerStorage.SimDebug:Invoke("client", player, "skipTitle")`. The `pressPlay` command presses Play, and `title` returns where it is (`phase`: loading, title, arriving or playing) and its timings. Setting `SkipTitle` in Edit mode keeps it off for every playtest of that place until the place is reopened.
 
 In a Studio playtest, chat commands skip ahead: `/layer 3` finishes quests until layer 3 opens, `/event giantGeode` starts an event now, `/away 90` acts as if 90 minutes had passed. The full list is at the top of [PlayDebug.luau](../../src/server/play/PlayDebug.luau). They do nothing in a live server.
 
