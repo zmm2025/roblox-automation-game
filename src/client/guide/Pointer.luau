@@ -22,6 +22,8 @@ export type Spot = {
 	path: { Vector3 }?,
 	-- What the arrow at the edge of the screen says while this is out of view, if anything.
 	label: string?,
+	-- For something that moves, such as an item on a belt: where it is now. Nil once it's gone.
+	follow: (() -> Vector3?)?,
 }
 
 local Pointer = {}
@@ -211,6 +213,11 @@ local function frame()
 	local spot = shown
 	if spot == nil or workspace.CurrentCamera == nil then
 		return
+	end
+	local follow = spot.follow
+	local now = if follow then follow() else nil
+	if now then
+		spot.frame = CFrame.new(now)
 	end
 	local clock = os.clock() - shownAt
 	placeArrow(spot, clock)

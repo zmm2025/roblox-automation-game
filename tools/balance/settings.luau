@@ -30,6 +30,10 @@ export type Persona = {
 	geode: boolean,
 	-- Is about for the server's events at all, and so gets Gold Rush's luck and Overdrive's speed.
 	events: boolean,
+	-- How long after a Core Quest's target is met the player claims it, and after a layer is ready they break through,
+	-- when busy with something else. Not multiplied by `slowness`: this is noticing the card. A player looking for what
+	-- to do next presses it straight away (`pressSeconds`).
+	claimSeconds: number,
 }
 
 local personas: { [string]: Persona } = {
@@ -42,6 +46,7 @@ local personas: { [string]: Persona } = {
 		strikeShare = 1,
 		geode = true,
 		events = true,
+		claimSeconds = 3,
 	},
 	casual = {
 		about = "Plays like a typical new player: slower, with too few Forges, and not always buying or mining",
@@ -56,6 +61,8 @@ local personas: { [string]: Persona } = {
 		-- Doesn't leave the factory for it.
 		geode = false,
 		events = true,
+		-- Is often looking at the factory rather than the card.
+		claimSeconds = 6,
 	},
 	idle = {
 		about = "Builds, and waits while saving up. Has nothing to do with Hyper Veins, Rush Quests or events",
@@ -66,6 +73,8 @@ local personas: { [string]: Persona } = {
 		strikeShare = 0,
 		geode = false,
 		events = false,
+		-- Watches the card while it waits.
+		claimSeconds = 3,
 	},
 }
 
@@ -94,6 +103,12 @@ local Settings = {
 	dragCellSeconds = 0.25,
 	-- Reading what a quest just unlocked. Also getting one's bearings when the game starts.
 	readSeconds = 5,
+	-- Pressing a Core Quest's Claim or Break through button, once seen.
+	pressSeconds = 1,
+	-- How long the player takes to claim a Core Quest when the guide points at the Claim button, as it does for layer 1's
+	-- first quests (see guide/Steps), at most. The persona's own `claimSeconds` is for the rest.
+	pointedClaimSeconds = 3,
+	pointedClaims = 2,
 	-- The ride down to a new layer, from game-design.md.
 	breakthroughSeconds = 3,
 	-- The lift between floors is instant, so this is for stepping onto the pad and looking round.

@@ -52,7 +52,7 @@ DevButtons.GROUPS = table.freeze({
 
 -- Why a command may not have worked, when the game doesn't say.
 local WHY: { [string]: string } = {
-	quest = "no quest to finish",
+	quest = "no quest to meet or claim",
 	layer = "a quest on the way could not be finished",
 	recore = "a Recore needs layer 4 finished",
 	hyper = "a Hyper Vein is already running",
@@ -97,7 +97,7 @@ function DevButtons.list(context: Context): { Button }
 		add("Cash and Sparks", `+{NumberFormat.commas(amount)} Sparks`, "sparks", { amount })
 	end
 
-	add("Progress", "Finish quest", "quest")
+	add("Progress", "Meet quest (or claim it)", "quest")
 	for _, layer in DevCommands.layers() do
 		add("Progress", `Open layer {layer}`, "layer", { layer })
 	end

@@ -20,7 +20,7 @@ You own a glowing vertical mine. Drills pull ore out of the rock, belts carry it
 - **Plot:** a vertical stack of floors cut into that side of the shaft wall, open on the shaft side. Each floor is a 24 x 24-cell build grid (96 x 96 studs), 48 studs below the previous one.
 - **Core Drill:** a giant drill column on the shaft-side edge of the plot that runs down through every floor the player has unlocked. On every floor it has an intake that buys anything fed into it. It serves as the seller, the milestone counter, and the plot's signature landmark in one object. Extra sellers, called Cash Portals (`cash_portal`), can be bought later for convenience.
 - **Floors and layers:** floor N is layer N. Each layer has its own biome, palette, ore, and node layout. Before a floor is unlocked it is solid rock; the cracked floor under the Core Drill glows with the next layer's colour.
-- **Getting around:** a player lift pad on every floor (instant, with a whoosh) and jump pads back up from the shaft bottom. Falling into the shaft is harmless and fun: a glowing pool and a geyser launch sit at the bottom.
+- **Getting around:** a player lift pad on every floor, with a button over it for each floor next to it ("Up to Layer 1", "Down to Layer 3"; instant, with a whoosh), the depth gauge's layer buttons for any open floor, and jump pads back up from the shaft bottom. Away from your own mine (on the Top Rim, a public ledge or a neighbour's plot), a Home button beside the event chip takes you back to the floor you were last on, and so does the yellow pad on the Top Rim, labelled "To my mine". Falling into the shaft is harmless and fun: a glowing pool and a geyser launch sit at the bottom.
 - **Top Rim:** a public ring around the top of the shaft joining the plots. It holds the spawn point of last resort, the event stage, and the Star Beacons. Server leaderboards (Deepest Mine, Richest Miner, Rarest Find) are planned but not built yet. A Collection monument was cut from v1. Keep it small; the plots are the game.
 - **Public ledges:** each layer depth has a public ring ledge joining the plots at that depth, open to players who have unlocked that layer. Meteor events and hand-minable rare veins appear there. This is the "explore" space.
 
@@ -50,7 +50,7 @@ At every moment the player must have something to **buy**, something to **do**, 
 - **Build and rearrange:** Belts (`belt`), Splitters (`splitter`), Sorters (`sorter`), and Bridges (`bridge`) are free. Removing a building refunds its price (for scaling-price buildings like Drills, the current price of the last unit owned, at `owned - 1`, so remove-then-rebuy is always free; for every other building, its price on that layer) plus every Level upgrade price paid on that building. No per-building price paid is stored. Downgrades do not exist; upgrades are refunded only by removing the building. Any building can be moved with its tier and settings. Drawing belts takes one drag. Machines pass along anything they cannot use, so a line never jams. Adding more machines along a belt processes more of what it carries.
 - **Hand-mine:** a pickaxe is always in hand. Hitting any ore node on your plot pops ore into a small backpack (10 slots at start, upgradable); walking near the Core Drill sells it. Hand-mining is the first thing a new player does and stays useful: every few minutes a node on your plot becomes a **Hyper Vein**. Hitting it pays 3x the ore, and the fifth hit overcharges every drill and machine on that floor (x3 for 60 s). Active play is held to at least 1.3x idle cash per minute on layers 2 to 6 (measured 1.30x to 1.63x in the pacing check).
 - **Crack Geodes:** from layer 2, drills on geode nodes mine Geodes (`geode`) for the Geode Cracker (`cracker`), which breaks them into a random gem with a rarity beam. Hitting a geode node by hand cracks a geode on the spot every sixth hit and puts a random gem (same weights as the Geode Cracker) straight into your backpack with the full rarity reveal; hand-mined geodes never enter the backpack as geodes, and there is no cracking at the Core Drill. This is the game's "lucky block".
-- **Chase quests:** the Core Drill always shows the current **Core Quest**: sell N of item X. Completing it unlocks something, awards Sparks (`sparks`), and charges the Core Drill. Completing a layer's last quest triggers the breakthrough.
+- **Chase quests:** the Core Drill always shows the current **Core Quest**: sell N of item X. When its target is met, the quest card turns to a pulsing **Claim** button that says what it pays. Claiming it unlocks something, awards Sparks (`sparks`), and starts the next quest, which counts only what is sold from then on. Claiming a layer's last quest makes the next layer **ready**: the card turns to a big Break through button and the depth gauge's next layer pulses, and the ride down plays only when the player presses either. Nothing moves the player while they build or have a screen open.
 - **Rush Quests:** every ~5 minutes an optional timed quest appears (sell N of X in 3 minutes) for bonus Cash (2 minutes of current income) and 3 Sparks. It only asks for something the factory sells steadily (Gems only as "any Gem"), and N is about what the factory would sell anyway, so keeping it running and pushing a little gets it done. It ends when its time is up, on a Recore, and when the factory stops selling what it asks for; one that ends unfinished goes without a word.
 - **Server events:** triggered every 10 minutes (see [Server events](#9-server-events)).
 - **Collect:** the Collection records every item and variant; each discovery has a claimable reward.
@@ -64,16 +64,17 @@ The simulated player's times, when it mines by hand. A new player takes a little
 | Time | Moment |
 | --- | --- |
 | 0:00 | Press Play on the title: the camera sweeps down the shaft and lands behind you on your own floor 1 (starting Cash is 0), facing the tutorial Sunstone node and the Core Drill. One arrow, no menus. Times count from here, when you have control. |
-| 0:11 | Five pickaxe hits sold at the Core Drill: **first sale**, Core Quest 1 complete, **Drill** and **Belt** unlock. Cash is exactly the price of the first Drill (10). |
-| 0:36 | Place the first Drill on the highlighted node, and drag the first Belt to the Core Drill: **first automatic sale**, fanfare, "+$/s" appears. |
-| 0:39 | Core Quest 2 complete (7 Sunstone sold): **Forge** unlocks. |
+| 0:11 | Five pickaxe hits sold at the Core Drill: **first sale**. Core Quest 1's card turns to Claim, and the guide points at it. |
+| 0:12 | Core Quest 1 claimed: **Drill** and **Belt** unlock. Cash is exactly the price of the first Drill (10). |
+| 0:37 | Place the first Drill on the highlighted node, and drag the first Belt to the Core Drill: **first automatic sale**, fanfare, "+$/s" appears. |
+| 0:40 | Core Quest 2 claimed (7 Sunstone sold): **Forge** unlocks. |
 | 1:00 | Place the first Forge; Sunstone becomes Sun Bars (`sunstone_bar`) worth 4x, visibly. One Forge keeps up with two Drills. |
 | 1:05 | **Guaranteed first Sparkling:** forced onto the next ore when Core Quest 3 reaches 5 of 8 Sun Bars, so the player sees it ride through the Forge and keep its shine. |
-| 1:13 | Core Quest 3 complete (8 Sun Bars): **Pickaxe Power** goes on sale, with a cheap first level. |
-| 1:57 | Core Quest 4 complete (40 Sun Bars): **Core Boost** goes on sale. From here there is always something to save up for. |
-| 2:51 | Core Quest 5 complete (80 Sun Bars): **Bridge** and **Bigger Bag** unlock. |
-| 3:44 | Core Quest 6 complete (130 Sun Bars): **Forge Level 2** unlocks, at 120 Cash each, so the Forges keep up with more Drills and the last quest goes faster. |
-| 4:41 | Core Quest 7 complete (200 Sun Bars): the Core Drill fires, the floor splits, and layer 2 floods the screen with a new colour, with Cash to start building there at once. |
+| 1:18 | Core Quest 3 claimed (8 Sun Bars): **Pickaxe Power** goes on sale, with a cheap first level. |
+| 2:01 | Core Quest 4 claimed (40 Sun Bars): **Core Boost** goes on sale. From here there is always something to save up for. |
+| 2:56 | Core Quest 5 claimed (80 Sun Bars): **Bridge** and **Bigger Bag** unlock. |
+| 3:50 | Core Quest 6 claimed (130 Sun Bars): **Forge Level 2** unlocks, at 120 Cash each, so the Forges keep up with more Drills and the last quest goes faster. |
+| 4:49 | Core Quest 7 claimed (200 Sun Bars): layer 2 is ready. On Break through, the Core Drill fires, the floor splits, and layer 2 floods the screen with a new colour, with Cash to start building there at once. |
 | 5:00 | A personal mini-meteor on the plot if no server event is due. Three goals are visible. |
 
 The tutorial covers all seven layer-1 Core Quests through the breakthrough and the 5:00 personal mini-meteor.
@@ -93,9 +94,9 @@ Unlock cadence, for a player who mines by hand while saving up. `node scripts/ba
 
 There are also at least 10 purchases in the first 5 minutes, never more than 150 s between two (240 s for a player who only builds), never more than 20 s with nothing left to buy, and no goal takes over 4 minutes. The first Drill of each layer goes down within 20 s of arriving. A player who never mines takes at most 1.6x as long, and one who plays earns at least 1.3x as much a minute on layers 2 to 6. The first Recore pays about 15 Core Shards, and layer 4 is reached again within 20 minutes of it.
 
-A casual player, who is slower, builds too few Forges, and stops to rest, is held to these too: each layer takes at most 1.6x as long as for the active player, layer 2 is reached within 7 minutes, the first three quests take at most 2 minutes, and no goal takes over 150 s on layer 1 or 240 s deeper, on a first visit.
+A casual player, who is slower, builds too few Forges, and stops to rest, is held to these too: each layer takes at most 1.6x as long as for the active player, layer 2 is reached within 7 minutes, the first three quests take at most 2 minutes, and no goal takes over 150 s on layer 1 or 270 s deeper, on a first visit.
 
-The active simulated player reaches layer 2 at ~4:40, layer 3 at ~16 min, and layer 4 at ~31 min. The first Recore comes at ~57 min, layer 5 opens at ~79 min, layer 6 at ~117 min, and the finale is at about 2 h 45 min. The casual one finishes at about 3 h 25 min. Both go for Hyper Veins (the casual one for half of them) and Rush Quests, and mine event meteors; only the active one goes up to the Giant Geode. The one who only builds does none of that, and doesn't get Gold Rush or Overdrive either. None of them spends Sparks.
+The active simulated player reaches layer 2 at ~4:50, layer 3 at ~16 min, and layer 4 at ~31 min. The first Recore comes at ~57 min, layer 5 opens at ~80 min, layer 6 at ~118 min, and the finale is at about 2 h 43 min. The casual one finishes at about 3 h 29 min. Each claims a quest and breaks through a few seconds after it can (3 s for the active one, 6 s for the casual one, sooner for the two claims the guide points at). Both go for Hyper Veins (the casual one for half of them) and Rush Quests, and mine event meteors; only the active one goes up to the Giant Geode. The one who only builds does none of that, and doesn't get Gold Rush or Overdrive either. None of them spends Sparks.
 
 ## 6. Economy
 
@@ -114,9 +115,9 @@ The active simulated player reaches layer 2 at ~4:40, layer 3 at ~16 min, and la
 
 ## 7. Progression inside a layer
 
-Each layer has seven Core Quests. The first one or two can be met by hand-mining and one drill; the last needs a real production line. Each completed quest unlocks something (a building, a Level tier, or an upgrade to buy) with its own fanfare, and the Core Drill's Core Charge meter visibly fills.
+Each layer has seven Core Quests. The first one or two can be met by hand-mining and one drill; the last needs a real production line. A quest whose target is met waits on the card until the player claims it; the claim plays its fanfare and unlocks something (a building, a Level tier, or an upgrade to buy). Sales while a quest waits to be claimed count toward nothing: the next quest starts counting at the claim, so a claim is never a surprise and the card always says what to do next. Goals inside a quest with several (from layer 4) still follow one another without a claim; only the whole quest is claimed. The depth gauge shows "Quest 3/7" for the layer, and tapping it says "Finish all 7 Core Quests to break through to the next layer".
 
-The final quest of a layer starts the **breakthrough**: rumble, the floor doors split, the next layer's glow floods upward, a 3-second ride down plays, the palette cross-fades, and the layer title slams in. This is the trailer moment; overspend on it.
+Claiming the final quest makes the next layer ready, and the player chooses when to go: the card says "Break through!" and "Down to" the next layer, and that layer's button on the depth gauge pulses. Pressing either opens the layer, pays the Breakthrough Cash and plays the **breakthrough**: rumble, the floor doors split, the next layer's glow floods upward, a 3-second ride down plays, the palette cross-fades, and the layer title slams in. This is the trailer moment; overspend on it. Pressing it closes any open screen and build mode first. Afterwards a notice says the floor above is still theirs and still earning, and how to get back. A layer that is ready stays ready through a rejoin.
 
 ## 8. Rebirth (Recore)
 
