@@ -346,10 +346,8 @@ function simkit.broken(world: Sim.World): string?
 			end
 			local total = 0
 			for item, count in station.inCount do
-				local cap = 2
-				for _, recipe in station.recipes do
-					cap = math.max(cap, 2 * (recipe.need[item] or 0))
-				end
+				-- A generator holds two fuel items in all; a machine, some crafts' worth of what its recipes use.
+				local cap = if kind == "generator" then 2 else station.caps[item] or 0
 				total += count
 				if count < 1 or count > cap then
 					problem = `building {id} holds {count} of item {item}`

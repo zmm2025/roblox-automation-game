@@ -111,7 +111,7 @@ describe("inputs", function()
 		expect((world:view(1, simkit.id(world, 11, 6)))).toBe("BlockedOutput")
 	end)
 
-	it("are held up to twice what a recipe needs", function()
+	it("are held up to three crafts' worth", function()
 		local nodes = { { x = 6, z = 10, item = "ore" }, { x = 6, z = 14, item = "coal" } }
 		local layout = join(
 			{ put("drill", 6, 10, E), put("forge", 10, 10, E), put("assembler", 14, 10, E), put("drill", 6, 14, E) },
@@ -123,11 +123,11 @@ describe("inputs", function()
 		local world = simkit.world(simkit.content(nodes), layout)
 		simkit.steps(world, 1500)
 		local assembler = simkit.id(world, 14, 10)
-		expect(world:inputCount(1, assembler, "bar")).toBe(4)
-		expect(world:inputCount(1, assembler, "coal")).toBe(2)
+		expect(world:inputCount(1, assembler, "bar")).toBe(6)
+		expect(world:inputCount(1, assembler, "coal")).toBe(3)
 		local status, _, waiting, leaving = world:view(1, assembler)
 		expect(status).toBe("BlockedOutput")
-		expect(waiting).toBe(6)
+		expect(waiting).toBe(9)
 		expect(leaving).toBe(2)
 	end)
 
@@ -193,7 +193,7 @@ describe("outputs", function()
 		local id = simkit.id(world, 12, 10)
 		local status, _, waiting, leaving = world:view(1, id)
 		expect(status).toBe("BlockedOutput")
-		expect(waiting).toBe(2)
+		expect(waiting).toBe(3)
 		expect(leaving).toBe(2)
 		expect(simkit.riding(world)).toBe(4)
 		expect(simkit.total(world:drainStats(1).produced, "bar")).toBe(2)
@@ -416,19 +416,6 @@ describe("backing up", function()
 		end)
 	end
 
-	it("keeps a mixed belt moving at 2:1 while the belt backs up", function()
-		local drills = { { item = "bar" }, { item = "coal" }, { item = "bar" }, { item = "bar" }, { item = "coal" } }
-		local world = column(drills, 2, join({ put("assembler", 11, 10, S) }, run(12, 13, S, 9, 1, 2)))
-		simkit.steps(world, 1000)
-		world:drainStats(1)
-		local alloy = 0
-		for _ = 1, 10 do
-			simkit.steps(world, 400)
-			alloy += simkit.total(world:drainStats(1).soldCount, "alloy")
-		end
-		expect(alloy).toBe(200)
-	end)
-
 	it("says what it needs when a belt brings far too much of one thing", function()
 		for _, case in
 			{
@@ -481,7 +468,7 @@ describe("backing up", function()
 	end)
 
 	it("switches recipe when what comes in changes, and keeps what it can't use yet", function()
-		local world = simkit.world(simkit.content(), { put("assembler", 12, 4, S) })
+		local world = simkit.world(simkit.content(), join({ put("assembler", 12, 4, S) }, run(13, 7, S, 15)))
 		world:apply(1, { kind = "UnlockRecipe", recipeId = "bars" })
 		world:step()
 		-- A bar left over from making alloy, then ore and bolts for the boosted bars.
@@ -491,9 +478,9 @@ describe("backing up", function()
 			feed(world, 12, 4, "ore")
 			feed(world, 12, 4, "bolt")
 		end
-		simkit.steps(world, 41)
+		simkit.steps(world, 45)
 		local stats = world:drainStats(1)
-		expect(simkit.total(stats.produced, "bar")).toBe(2)
+		expect(simkit.total(stats.produced, "bar")).toBe(4)
 		expect(station(world, 12, 4).inCount[world.catalog.itemIndex.bar]).toBe(1)
 		-- Coal comes after all, and the bar is used.
 		feed(world, 12, 4, "bar")
@@ -517,15 +504,15 @@ describe("backing up", function()
 		expect(station(world, 12, 4).inCount[world.catalog.itemIndex.coal]).toBe(1)
 	end)
 
-	it("holds two crafts' worth of each input that its recipes use, and none of anything else", function()
+	it("holds three crafts' worth of each input that its recipes use, and none of anything else", function()
 		local world = simkit.world(simkit.content(), { put("assembler", 12, 4, S) })
 		world:apply(1, { kind = "UnlockRecipe", recipeId = "alloys" })
 		world:step()
 		local caps = station(world, 12, 4).caps
 		local index = world.catalog.itemIndex
-		expect(caps[index.bar]).toBe(4)
-		expect(caps[index.coal]).toBe(2)
-		expect(caps[index.bolt]).toBe(2)
+		expect(caps[index.bar]).toBe(6)
+		expect(caps[index.coal]).toBe(3)
+		expect(caps[index.bolt]).toBe(3)
 		expect(caps[index.ore]).toBe(nil)
 		expect(caps[index.geode]).toBe(nil)
 	end)
@@ -538,7 +525,7 @@ describe("backing up", function()
 		local forge = simkit.id(world, 12, 10)
 		local status, _, waiting, leaving = world:view(1, forge)
 		expect(status).toBe("BlockedOutput")
-		expect(waiting).toBe(2)
+		expect(waiting).toBe(3)
 		expect(leaving).toBe(2)
 		local hash = world:hash(1)
 		for _ = 1, 200 do
@@ -952,7 +939,7 @@ describe("boosted recipes", function()
 		expect(station(world, 10, 4).inN).toBe(0)
 		unlock(world, "alloys")
 		simkit.steps(world, 300)
-		expect(station(world, 10, 4).inN).toBe(2)
+		expect(station(world, 10, 4).inN).toBe(3)
 	end)
 
 	it("go first when there is everything for them", function()

@@ -24,7 +24,7 @@ local Model = {
 	-- How long an item is inside a tube, in ticks.
 	TUBE_TICKS = 10,
 	-- How many crafts' worth of each input a machine holds.
-	CRAFTS_HELD = 2,
+	CRAFTS_HELD = 3,
 }
 
 -- Something that feeds a lane or station, and the entry it feeds it through.
