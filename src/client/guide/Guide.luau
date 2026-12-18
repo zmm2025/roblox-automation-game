@@ -928,7 +928,8 @@ local function refresh()
 	local isBuilding = Store.buildActive()
 	local part = Store.buildPart()
 	local busy = `{Orders.version} {isBuilding} {part} {Store.screen()}`
-	local acts = `{busy} {Store.backpack().count} {Store.bagGems()} {Store.quest()}`
+	-- Going somewhere else counts too: what comes up there waits until they've had a look.
+	local acts = `{busy} {Store.backpack().count} {Store.bagGems()} {Store.quest()} {standingOn}`
 	for _, id in OFFERS do
 		acts ..= ` {Store.upgrades()[id]}`
 	end
