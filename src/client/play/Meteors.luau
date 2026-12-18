@@ -12,7 +12,9 @@ local Colors = require(script.Parent.Parent.factory.Colors)
 local Content = require(ReplicatedStorage.Shared.content.Content)
 local Cues = require("./Cues")
 local Effects = require(script.Parent.Parent.factory.Effects)
+local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
 local Pieces = require(script.Parent.Parent.factory.Pieces)
+local Popups = require("./Popups")
 local Shake = require("../juice/Shake")
 local SimClient = require(script.Parent.Parent.sim.SimClient)
 local Store = require("../state/Store")
@@ -37,6 +39,8 @@ export type Wired = {
 	needed: number,
 	-- A new player's own, which came without an event.
 	mini: boolean,
+	-- When it goes if it isn't mined, on the server's clock, or 0.
+	endsAt: number,
 }
 
 type Set = { parts: { BasePart }, pieces: { Pieces.Piece } }
@@ -328,6 +332,9 @@ local function falling(one: Drawn, at: Vector3): CFrame
 	return CFrame.fromMatrix(at - up * rock, side.Unit, up)
 end
 
+-- A meteor's label counts down its time in its last this many seconds, so it doesn't vanish without warning.
+local WARN_SECONDS = 15
+
 local function setLabel(one: Drawn)
 	local wired = one.wired
 	if one.isGeode then
@@ -335,8 +342,17 @@ local function setLabel(one: Drawn)
 		if one.bar then
 			one.bar.Size = UDim2.fromScale(1 - wired.left / math.max(wired.needed, 1), 1)
 		end
-	else
-		one.label.Text = Text.fill(Strings.events.hitsLeft, { count = wired.left })
+		return
+	end
+	local left = if (wired.endsAt or 0) > 0 then wired.endsAt - workspace:GetServerTimeNow() else math.huge
+	local text = if left <= WARN_SECONDS
+		then Text.fill(
+			Strings.events.hitsLeftTimed,
+			{ count = wired.left, time = NumberFormat.time(math.max(math.ceil(left), 0)) }
+		)
+		else Text.fill(Strings.events.hitsLeft, { count = wired.left })
+	if one.label.Text ~= text then
+		one.label.Text = text
 	end
 end
 
@@ -459,6 +475,10 @@ local function struck(id: number, left: number)
 	end
 end
 
+-- When a meteor last said it faded, so that a shower ending at once says it only once.
+local FADED_SECONDS = 3
+local toldFadedAt = -math.huge
+
 local function gone(id: number, mined: boolean)
 	local one = drawn[id]
 	if one == nil then
@@ -483,6 +503,17 @@ local function gone(id: number, mined: boolean)
 			end
 		end)
 		return
+	end
+	-- Its time ran out. It goes in a puff, and says so, rather than just vanishing.
+	if not one.isGeode and one.landsAt == 0 and one.shownModel then
+		local centre = centreOf(one.wired)
+		Effects.burst(centre, Colors.glow(Visuals.events.meteorGlow), 16)
+		Effects.dust(centre - Vector3.yAxis * one.wired.size / 2, 10)
+		local billboard = one.label.Parent :: BillboardGui
+		if billboard.Enabled and os.clock() - toldFadedAt > FADED_SECONDS then
+			toldFadedAt = os.clock()
+			Popups.show(centre + Vector3.yAxis * 2, Strings.events.meteorFaded, Theme.colors.white)
+		end
 	end
 	release(id)
 end
@@ -595,6 +626,9 @@ local function frame()
 		local billboard = one.label.Parent :: BillboardGui
 		if billboard.Enabled ~= labelled then
 			billboard.Enabled = labelled
+		end
+		if labelled and not one.isGeode then
+			setLabel(one)
 		end
 		if one.isGeode and one.landsAt == 0 then
 			-- Put away while it can't be seen, and back as it was.

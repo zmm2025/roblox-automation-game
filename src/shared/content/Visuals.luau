@@ -105,8 +105,6 @@ local Visuals = {
 	-- Hyper Veins, and the floors they overcharge.
 	hyperVein = "#ff3df2",
 	overcharge = "#3dfaff",
-	-- The crown over a Hyper Vein's node. Its ring turns, its mount bobs, and its jewels take the ore's colour.
-	veinCrown = { model = "hyper_vein_fx", spin = 1.2, bobSeconds = 1.6 },
 
 	-- The Star Beacon, stacked from three models: the base, one segment for each tier, and the crown with the star on
 	-- top. Their heights as modelled, and the segment's width, in studs. Each piece's Tint takes the tier's colour. See

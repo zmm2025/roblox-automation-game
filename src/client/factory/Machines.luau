@@ -78,14 +78,22 @@ local BLOCKED_GLOW = 0.55
 local POWER_GLOW = 0.45
 local POWER_SPIN = 0.6
 local POWER_STEPS = 4
+-- A working machine's glow breathes this much, this fast in radians a second. Over full brightness a glow goes towards
+-- white, and never more than this far, so nothing on the floor flashes white.
+local WORK_BREATH, WORK_PULSE = 0.06, 2.5
+local MOST_WHITE = 0.3
+-- How much a machine lights up when something is sold into it, and when the Geode Cracker's hammer lands.
+local SOLD_FLASH = 0.3
+local SLAM_FLASH = 0.45
 
 -- The share of the most power that the player's factory has, in steps.
 local powerShare = 0
 
 -- How much faster each plot's floors run than usual, from a Hyper Vein or Overdrive. Floor 0 is every floor.
 local boosts: { [number]: { [number]: number } } = {}
--- A boosted machine flickers brighter, and throws a spark now and then.
-local BOOST_GLOW = 0.5
+-- A boosted machine glows brighter, breathing slowly, and throws a spark now and then. It never flickers.
+local BOOST_GLOW = 0.3
+local BOOST_BREATH = 2.4
 local BOOST_SPARK_SECONDS = 0.7
 local BOOST_SPARK = Color3.fromHex("#9ffcff")
 
@@ -593,10 +601,10 @@ local function boostOf(plotIndex: number, floor: number): number
 	return (plot[floor] or 1) * (plot[0] or 1)
 end
 
--- Makes a machine light up for a moment.
-function Machines.flash(building: Building)
+-- Something was sold into a machine, such as a Cash Portal: it lights up a little, for a moment.
+function Machines.sold(building: Building)
 	if building.machine then
-		building.machine.flash = 1
+		building.machine.flash = math.max(building.machine.flash, SOLD_FLASH)
 	end
 end
 
@@ -615,7 +623,7 @@ local function setGlow(building: Building, machine: Machine, level: number)
 	for _, glow in building.drawn.glows do
 		glow.part.Color = if level <= 1
 			then Colors.scale(glow.color, level)
-			else glow.color:Lerp(Color3.new(1, 1, 1), math.min(level - 1, 1))
+			else glow.color:Lerp(Color3.new(1, 1, 1), math.min(level - 1, MOST_WHITE))
 	end
 end
 
@@ -635,7 +643,7 @@ local function swing(building: Building, machine: Machine, alpha: number)
 	if through < 0.1 then
 		if not machine.slammed and machine.power > 0.5 then
 			machine.slammed = true
-			machine.flash = 1
+			machine.flash = SLAM_FLASH
 			Effects.burst(building.drawn.origin * Vector3.new(0, 2.6, 0), Colors.of("#5bffb0"), 9)
 		end
 	elseif through > 0.5 then
@@ -824,9 +832,9 @@ function Machines.frame(now: number, dt: number, alphaOf: (plotIndex: number) ->
 			local resting = if blocked then BLOCKED_GLOW else IDLE_GLOW
 			local level = resting + (1 - resting) * machine.power
 			if working then
-				level += 0.12 * math.sin(now * 5 + building.key) + POWER_GLOW * powerShare
+				level += WORK_BREATH * math.sin(now * WORK_PULSE + building.key) + POWER_GLOW * powerShare
 				if boost > 1 then
-					level += BOOST_GLOW * (0.75 + 0.25 * math.sin(now * 14 + building.key))
+					level += BOOST_GLOW * (0.8 + 0.2 * math.sin(now * BOOST_BREATH + building.key))
 					local beat = (now + building.key * 0.13) % BOOST_SPARK_SECONDS
 					if beat < dt then
 						Effects.burst(drawn.origin.Position + Vector3.yAxis * (drawn.height + 0.5), BOOST_SPARK, 5)
@@ -834,8 +842,8 @@ function Machines.frame(now: number, dt: number, alphaOf: (plotIndex: number) ->
 				end
 			end
 			if machine.flash > 0 then
-				machine.flash = math.max(machine.flash - dt * 5, 0)
-				level += 0.8 * machine.flash
+				machine.flash = math.max(machine.flash - dt * 3, 0)
+				level += machine.flash
 			end
 			setGlow(building, machine, level)
 

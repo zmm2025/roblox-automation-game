@@ -188,12 +188,12 @@ local function showSale(view: PlotView.PlotView, event: any)
 	if seller < 0 then
 		local floor = view.floors[-seller]
 		if floor then
-			floor.flash = 1
+			FloorProps.sold(floor, if event.variant == "none" then 1 else 3)
 		end
 	else
 		local building = PlotView.find(view, seller)
 		if building then
-			Machines.flash(building)
+			Machines.sold(building)
 		end
 	end
 	FactoryView.sold:Fire(view.plotIndex, event.item, event.variant, event.value, position)
@@ -325,12 +325,30 @@ function FactoryView.hitNode(plotIndex: number, floor: number, index: number, fr
 	return FloorProps.nodeTop(props, index)
 end
 
--- Where a floor's Core takes things in.
+-- Shows `done` of a Geode's `total` cracks as it's cracked by hand.
+function FactoryView.crackNode(plotIndex: number, floor: number, index: number, done: number, total: number)
+	local view = views[plotIndex]
+	local props = view and view.floors[floor]
+	if props then
+		FloorProps.crack(props, index, done, total)
+	end
+end
+
+-- Makes an ore node's glow breathe in `color`, for a Hyper Vein, or stops it with nil.
+function FactoryView.chargeNode(plotIndex: number, floor: number, index: number, color: Color3?)
+	local view = views[plotIndex]
+	local props = view and view.floors[floor]
+	if props then
+		FloorProps.charge(props, index, color)
+	end
+end
+
 -- What is drawn of a plot, if it is.
 function FactoryView.view(plotIndex: number): PlotView.PlotView?
 	return views[plotIndex]
 end
 
+-- Where a floor's Core takes things in.
 function FactoryView.coreMouth(plotIndex: number, floor: number): Vector3?
 	local view = views[plotIndex]
 	local props = view and view.floors[floor]
@@ -491,6 +509,14 @@ function FactoryView.start(from: Source.Source)
 	for plotIndex = 1, WorldConfig.PLOT_COUNT do
 		show(plotIndex)
 	end
+	-- Belts joined from the side lose a rail once the cut ones are made.
+	BuildingModel.prepareCuts(function()
+		if source == from then
+			for _, view in views do
+				PlotView.load(view, view.world, view.live)
+			end
+		end
+	end)
 end
 
 function FactoryView.stop()
