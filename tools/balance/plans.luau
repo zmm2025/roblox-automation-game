@@ -1071,14 +1071,14 @@ local five: { Step } = {
 	drillStep(5, FIVE.rich),
 	forgeStep(5, FIVE.rich),
 	{
-		-- The first engine Crafter sends every other engine up a lift beside it, and the rest to the Core.
+		-- The first engine Crafter sends all its engines up a lift beside it. The second's go to the Core.
 		id = "5-battery",
 		about = "Crafter making Storm Batteries, with Blaze Engines down a lift from layer 4",
 		after = { 5, 1 },
 		needs = { "5-right-forge", "5-back-right-forge", "4-engine-2" },
 		ops = {
-			clear(4, 11, 21, 12, 21),
-			belt(4, { 11, 21 }, E),
+			clear(4, 10, 21, 12, 21),
+			belt(4, { 10, 21, 11, 21 }, E),
 			place("lift", 4, 12, 21, E),
 			clear(5, 16, 14, 18, 16),
 			place("assembler", 5, 16, 14, S),
@@ -1096,15 +1096,16 @@ local five: { Step } = {
 	forgeStep(5, FIVE.edgeRight),
 	drillStep(5, FIVE.edgeLeft),
 	{
-		-- A Splitter shares the ore between them: the Crafter takes one Voltite for each Bolt Crystal, and the Forge
-		-- the Voltite left over. The Forge can't use Bolt Crystals, so those wait for the Crafter.
+		-- The Crafter takes one Voltite for each Bolt Crystal, straight from the Drill. A Sorter sends the Voltite left
+		-- over to the Forge, and Bolt Crystals to the Crafter, or to a Cash Portal when it is full of them.
 		id = "5-edge-left-coils",
 		about = "Crafter making two Volt Coils at a time, with a Forge for what is left",
 		after = { 5, 2 },
 		needs = { "5-edge-left" },
 		ops = {
 			clear(5, 3, 18, 3, 22),
-			place("splitter", 5, 3, 18, S),
+			place("sorter", 5, 3, 18, S, VOLTITE),
+			place("cash_portal", 5, 4, 17, S),
 			place("forge", 5, 3, 19, S),
 			belt(5, { 3, 21, 3, 22 }, S),
 			place("assembler", 5, 0, 17, S),
