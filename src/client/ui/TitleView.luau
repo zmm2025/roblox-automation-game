@@ -345,6 +345,8 @@ return function(props: Props): any
 		Name = "Content",
 		BackgroundTransparency = 1,
 		Size = UDim2.fromScale(1, 1),
+		-- Over the shades, which would otherwise dim the name and the button along with the world.
+		ZIndex = 2,
 		GroupTransparency = 0,
 		Sparkles(),
 		Vide.switch(Viewport.compact)({
