@@ -716,21 +716,12 @@ function Scenery.ground(plotIndex: number, floor: number): { Trim }
 			end
 		end
 	elseif floor == 2 then
-		-- Pools of moss, each with a brighter heart.
+		-- Pools of moss, with a paler rim.
 		local pools = { { 14, 30, 22 }, { 70, 18, 26 }, { 40, 64, 30 }, { 84, 66, 18 }, { 18, 84, 16 }, { 56, 40, 14 } }
 		for _, pool in pools do
 			local x, z, size = pool[1], pool[2], pool[3]
-			table.insert(list, disc(x, z, size, { color = "glow", transparency = 0.8 }))
-			local heart = size * random(0.3, 0.45)
-			table.insert(
-				list,
-				disc(x + random(-2, 2), z + random(-2, 2), heart, {
-					color = "glow",
-					material = "Neon",
-					transparency = 0.55,
-					y = 0.01,
-				})
-			)
+			table.insert(list, disc(x, z, size + 2, { color = "accent", transparency = 0.85 }))
+			table.insert(list, disc(x, z, size, { color = "glow", transparency = 0.72, y = 0.01 }))
 		end
 	elseif floor == 3 then
 		-- Straight cracks of light bursting out from one point, each forking once.
@@ -778,7 +769,7 @@ function Scenery.ground(plotIndex: number, floor: number): { Trim }
 		local plate = 24
 		for i = 0, SIZE / plate - 1 do
 			for j = 0, SIZE / plate - 1 do
-				local look = { color = "#b6cbe0", material = "DiamondPlate", transparency = 0.7 }
+				local look = { color = "#8fa3c0", material = "DiamondPlate", transparency = 0.35 }
 				table.insert(list, block((i + 0.5) * plate, 0, (j + 0.5) * plate, plate - 1, 0.1, plate - 1, look))
 			end
 		end
