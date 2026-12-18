@@ -59,9 +59,10 @@ local FOLLOW_PITCH = math.rad(22)
 -- The follow camera looks at a point this far above the character's root.
 local FOCUS_UP = 1.5
 
--- The marker over the player as the camera lands, and how long it stays after they have control.
-local MARKER_FROM = 0.55
-local MARKER_SECONDS = 3
+-- The marker over the player as the camera lands, and how long it stays after they have control: not long, as the
+-- guide's first prompt comes up in the same part of the screen.
+local MARKER_FROM = 0.5
+local MARKER_SECONDS = 0.8
 
 local state: Flow.State = Flow.new(os.clock())
 local phase = Vide.source("loading" :: string)
@@ -196,13 +197,15 @@ local function showMarker(landing: CFrame)
 	end
 	local anchor = Instance.new("Attachment")
 	anchor.Name = "YourMine"
-	anchor.WorldPosition = landing.Position + Vector3.yAxis * 5.5
+	anchor.WorldPosition = landing.Position + Vector3.yAxis * 3
 	anchor.Parent = workspace.Terrain
 
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "YourMine"
 	gui.Adornee = anchor
-	gui.Size = UDim2.fromOffset(240, 92)
+	gui.Size = UDim2.fromOffset(200, 76)
+	-- Standing on the point just over their head.
+	gui.SizeOffset = Vector2.new(0, 0.5)
 	gui.LightInfluence = 0
 	gui.MaxDistance = 400
 	gui.ResetOnSpawn = false
@@ -289,14 +292,19 @@ end
 
 local landingFrame: CFrame? = nil
 
--- Puts the character where they land, if they aren't there already.
+-- Puts the character where they land, if they aren't there already, and turns them to face the shaft, with the
+-- camera behind them.
 local function placeCharacter(landing: CFrame)
 	local root = rootOf()
-	if root == nil or (root.Position - landing.Position).Magnitude <= NEAR_STUDS then
+	if root == nil then
 		return
 	end
 	local character = root.Parent :: Model
-	character:PivotTo(landing)
+	if (root.Position - landing.Position).Magnitude <= NEAR_STUDS then
+		character:PivotTo(CFrame.new(character:GetPivot().Position) * landing.Rotation)
+	else
+		character:PivotTo(landing)
+	end
 	root.AssemblyLinearVelocity = Vector3.zero
 end
 
