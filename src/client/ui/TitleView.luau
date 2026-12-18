@@ -346,8 +346,6 @@ return function(props: Props): any
 		BackgroundTransparency = 1,
 		Size = UDim2.fromScale(1, 1),
 		GroupTransparency = 0,
-		shade(true),
-		shade(false),
 		Sparkles(),
 		Vide.switch(Viewport.compact)({
 			[true] = function()
@@ -360,9 +358,14 @@ return function(props: Props): any
 	})
 	local grow: UIScale = New("UIScale")({ Scale = 1 })
 	grow.Parent = content
+	-- Outside the group, which would cut them off at the edge of the safe area and leave the top bar's strip bright.
+	local shades: { Frame } = { shade(true), shade(false) }
 	Vide.effect(function()
 		if leaving() then
 			TweenService:Create(content, LEAVE, { GroupTransparency = 1 }):Play()
+			for _, each in shades do
+				TweenService:Create(each, LEAVE, { BackgroundTransparency = 1 }):Play()
+			end
 			if not Comfort.still() then
 				TweenService:Create(grow, LEAVE, { Scale = 1.15 }):Play()
 			end
@@ -384,6 +387,7 @@ return function(props: Props): any
 			Position = UDim2.fromScale(0.5, 0.5),
 			Size = UDim2.fromScale(3, 3),
 		}),
+		shades,
 		content,
 		-- For a cut: the screen goes dark while the camera moves.
 		New("Frame")({
