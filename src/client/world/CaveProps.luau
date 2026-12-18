@@ -1,6 +1,8 @@
 --!strict
--- Dresses the caves in view with what src/shared/Scenery lists: the layer the camera is in and the ones either side of it,
--- with the small things only on the floor the camera is on. From up on the Top Rim, where the Star Beacons and the event
+-- Dresses the caves in view with what src/shared/Scenery lists: the layer the player is in and the ones either side of
+-- it, with the small things and the lights only on the floor the player is on. It goes by the player rather than the
+-- camera (see camera/Viewer), and a plot's small things and lights stay a little past the reach that brought them in:
+-- going by the camera, as it turned, swapped them in and out and the lights went off and on. From up on the Top Rim, where the Star Beacons and the event
 -- stage are, only the big things of layer 1 show, as little more of the caves can be seen from there. Only for show,
 -- so each client has its own.
 
@@ -10,6 +12,7 @@ local RunService = game:GetService("RunService")
 
 local Kit = require(ReplicatedStorage.Shared.Kit)
 local Scenery = require(ReplicatedStorage.Shared.Scenery)
+local Viewer = require(script.Parent.Parent.camera.Viewer)
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
 
 local CaveProps = {}
@@ -18,8 +21,10 @@ local CHECK_SECONDS = 0.25
 -- How many layers up and down are dressed.
 local LAYERS = 1
 local LANTERN_LIGHT = Color3.fromHex("#ffd071")
--- The small things show on floors whose open edge is within this many studs of the camera, not counting height.
+-- The small things show on floors whose open edge is within this many studs of the player, not counting height, and
+-- once shown go when it's this much further.
 local PLOT_REACH = 130
+local PLOT_KEEP = 25
 -- The camera is up on the Rim this far over its deck.
 local RIM_STUDS = 2
 
@@ -100,8 +105,11 @@ function CaveProps.start()
 			local away = Vector3.new(eye.X - middle.X, 0, eye.Z - middle.Z).Magnitude
 			for floor = 1, WorldConfig.LAYER_COUNT do
 				local isNear = math.abs(floor - layer) <= LAYERS
-				local isHere = floor == layer and away < PLOT_REACH
-				set(`Plot{index}Floor{floor}`, isNear and floor <= open, isHere, function(folder)
+				local key = `Plot{index}Floor{floor}`
+				local was = shown[key]
+				local reach = if was and was.near then PLOT_REACH + PLOT_KEEP else PLOT_REACH
+				local isHere = floor == layer and away < reach
+				set(key, isNear and floor <= open, isHere, function(folder)
 					local origin = WorldConfig.floorOrigin(index, floor)
 					draw(folder, origin, floor, Scenery.props(index, floor), isHere)
 				end)
@@ -115,10 +123,10 @@ function CaveProps.start()
 	local elapsed = CHECK_SECONDS
 	RunService.Heartbeat:Connect(function(dt)
 		elapsed += dt
-		local camera = workspace.CurrentCamera
-		if elapsed >= CHECK_SECONDS and camera then
+		local eye = Viewer.point()
+		if elapsed >= CHECK_SECONDS and eye then
 			elapsed = 0
-			refresh(camera.CFrame.Position)
+			refresh(eye)
 		end
 	end)
 end

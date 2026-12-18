@@ -7,6 +7,7 @@ local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
+local CrackPaths = require(ReplicatedStorage.Shared.CrackPaths)
 local Kit = require(ReplicatedStorage.Shared.Kit)
 local Scenery = require(ReplicatedStorage.Shared.Scenery)
 local Shapes = require(script.Parent.Shapes)
@@ -167,24 +168,25 @@ end
 local function buildSeal(parent: Instance, origin: CFrame, plotIndex: number, layer: number)
 	local seal = newModel("Seal", parent)
 	buildRock(seal, origin, layer, Scenery.seal(plotIndex, layer))
-	-- Cracks bursting from where the drill is biting, glowing with what's behind.
+	-- Cracks bursting from where the drill is biting, glowing with what's behind. Each plot's and layer's are their
+	-- own: how many there are, where they start, which way they run and where they fork.
 	local random = Random.new(plotIndex * 100 + layer)
-	local cracks = 7
-	for i = 1, cracks do
-		local angle = (i + random:NextNumber(-0.25, 0.25)) / cracks * 2 * math.pi
-		local direction = origin:VectorToWorldSpace(Vector3.new(math.cos(angle), math.sin(angle), 0))
-		local length = random:NextNumber(10, 13) * (if i % 2 == 0 then 1.5 else 0.8)
-		pulse(
-			Shapes.spike(
-				seal,
-				origin * Vector3.new(SIZE / 2, 18, SIZE - 2) + direction * 3,
-				direction,
-				2.2,
-				length,
-				0,
-				{ name = "Crack", color = Kit.colors(layer).glow, material = NEON }
-			)
-		)
+	local centre = Vector3.new(SIZE / 2 + random:NextNumber(-6, 6), 18 + random:NextNumber(-2, 2), SIZE - 2)
+	local reach = random:NextNumber(14, 19)
+	local look = { name = "Crack", color = Kit.colors(layer).glow, material = NEON }
+	local function onFace(point: CrackPaths.Point): Vector3
+		return origin * (centre + Vector3.new(point.x * reach, point.y * reach, 0))
+	end
+	for _, crack in CrackPaths.make(plotIndex * 100 + layer, random:NextInteger(4, 6), 0.15, 3) do
+		for index, line in crack.lines do
+			-- The main line narrows as it runs out, and a fork is thinner still.
+			local width = if index == 1 then 2.4 else 1.3
+			for i = 1, #line - 1 do
+				local from, to = onFace(line[i]), onFace(line[i + 1])
+				local length = (to - from).Magnitude
+				pulse(Shapes.spike(seal, from, to - from, width * (1 - 0.2 * (i - 1)), length * 1.25, 0, look))
+			end
+		end
 	end
 end
 

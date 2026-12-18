@@ -1,5 +1,6 @@
 --!strict
--- Words and numbers that pop up in the world, rise and fade.
+-- Words and numbers that pop up in the world, rise and fade. A tally is one that adds up: more of the same while it's
+-- still up counts on it, rather than piling another on top.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
@@ -32,6 +33,10 @@ local LONG_FADE = TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection
 local host: BasePart? = nil
 local count = 0
 
+-- The tallies still up, by their key.
+type Tally = { total: number, label: TextLabel, stroke: UIStroke, endsAt: number }
+local tallies: { [string]: Tally } = {}
+
 local function hostPart(): BasePart
 	local known = host
 	if known and known.Parent then
@@ -58,17 +63,26 @@ local function isSeen(camera: Camera, position: Vector3): boolean
 end
 
 -- Shows `text` at a place. `size` is its height in studs, and `most` the most of the screen's height it may fill. A
--- `long` one stays up longer.
-function Popups.show(position: Vector3, text: string, color: Color3, size: number?, most: number?, long: boolean?)
+-- `long` one stays up longer. A `kept` one is taken down by whoever asked for it, and doesn't wander to the side.
+-- Returns its words, if it's shown.
+local function show(
+	position: Vector3,
+	text: string,
+	color: Color3,
+	size: number?,
+	most: number?,
+	long: boolean?,
+	kept: boolean?
+): (TextLabel?, UIStroke?, Attachment?)
 	local camera = workspace.CurrentCamera
 	if count >= MOST or camera == nil or not isSeen(camera, position) then
-		return
+		return nil, nil, nil
 	end
 	count += 1
 	local away = (position - camera.CFrame.Position).Magnitude
 	local screen = 2 * away * math.tan(math.rad(camera.FieldOfView / 2))
 	local height = math.min(size or 2.2, screen * (most or MOST_OF_SCREEN))
-	local aside = (math.random() - 0.5) * 2 * SCATTER_STUDS
+	local aside = if kept then 0 else (math.random() - 0.5) * 2 * SCATTER_STUDS
 
 	local attachment = Instance.new("Attachment")
 	attachment.Position = position
@@ -105,10 +119,58 @@ function Popups.show(position: Vector3, text: string, color: Color3, size: numbe
 		local rise = if long then LONG_RISE else RISE
 		TweenService:Create(gui, rise, { StudsOffset = Vector3.new(aside, RISE_STUDS, 0) }):Play()
 	end
-	task.delay((if long then LONG_SECONDS else SECONDS) + 0.05, function()
+	if not kept then
+		task.delay((if long then LONG_SECONDS else SECONDS) + 0.05, function()
+			count -= 1
+			attachment:Destroy()
+		end)
+	end
+	return label, stroke, attachment
+end
+
+function Popups.show(position: Vector3, text: string, color: Color3, size: number?, most: number?, long: boolean?)
+	show(position, text, color, size, most, long)
+end
+
+-- Adds `amount` to the tally under `key` at a place, and shows the total as `format` words it. While one is up, more
+-- of the same count on it and keep it up, with a little pop, instead of piling up on top of each other.
+function Popups.tally(key: string, position: Vector3, amount: number, format: (number) -> string, color: Color3)
+	local now = os.clock()
+	local known = tallies[key]
+	if known and known.endsAt > now and known.label.Parent then
+		known.total += amount
+		known.endsAt = now + SECONDS
+		local label, stroke = known.label, known.stroke
+		label.Text = format(known.total)
+		label.TextTransparency = 0
+		stroke.Transparency = 0
+		TweenService:Create(label, FADE, { TextTransparency = 1 }):Play()
+		TweenService:Create(stroke, FADE, { Transparency = 1 }):Play()
+		if not Comfort.still() then
+			label.Size = UDim2.fromScale(1.25, 1.25)
+			TweenService:Create(label, GROW, { Size = UDim2.fromScale(1, 1) }):Play()
+		end
+		return
+	end
+	local label, stroke, attachment = show(position, format(amount), color, nil, nil, false, true)
+	if label == nil or stroke == nil or attachment == nil then
+		return
+	end
+	local tally = { total = amount, label = label, stroke = stroke, endsAt = now + SECONDS }
+	tallies[key] = tally
+	-- Kept up for as long as more keep coming.
+	local function check()
+		if os.clock() < tally.endsAt then
+			task.delay(tally.endsAt - os.clock() + 0.05, check)
+			return
+		end
+		if tallies[key] == tally then
+			tallies[key] = nil
+		end
 		count -= 1
 		attachment:Destroy()
-	end)
+	end
+	task.delay(SECONDS + 0.05, check)
 end
 
 return Popups

@@ -265,3 +265,55 @@ it("can look at every building", function()
 		expect(look.turn >= 0 and look.turn <= 3).toBe(true)
 	end
 end)
+
+describe("belt joins", function()
+	it("open the rail on the side something feeds in from", function()
+		for rot = 0, 3 do
+			local back, left, right = (rot + 2) % 4, (rot + 3) % 4, (rot + 1) % 4
+			local run: { Entry } = { { "belt", 12, 12, rot }, feeder(back) }
+			expect(lookAt(run, 12, 12).open).toBe(nil)
+			local fromLeft = table.clone(run)
+			table.insert(fromLeft, feeder(left))
+			expect(lookAt(fromLeft, 12, 12).open).toBe("left")
+			local fromRight = table.clone(run)
+			table.insert(fromRight, feeder(right))
+			expect(lookAt(fromRight, 12, 12).open).toBe("right")
+			local fromBoth = table.clone(fromLeft)
+			table.insert(fromBoth, feeder(right))
+			expect(lookAt(fromBoth, 12, 12).open).toBe("both")
+		end
+	end)
+
+	it("are drawn apart from closed belts", function()
+		local closed = lookAt({ { "belt", 12, 12, N }, feeder(S) }, 12, 12)
+		local open = lookAt({ { "belt", 12, 12, N }, feeder(S), feeder(W) }, 12, 12)
+		expect(closed.key == open.key).toBe(false)
+	end)
+
+	it("leave a belt fed only from one side bent, not open", function()
+		local look = lookAt({ { "belt", 12, 12, N }, feeder(W) }, 12, 12)
+		expect(look.bend).toBe("left")
+		expect(look.open).toBe(nil)
+	end)
+
+	it("stop the arrows at the side of a belt they feed into", function()
+		-- A run going north, with a belt from the west pointing into its side.
+		local _, view = plotWith({ { "belt", 12, 12, N }, { "belt", 12, 13, N }, { "belt", 11, 12, E } })
+		local side: any = view.at(1, 11, 12)
+		local main: any = view.at(1, 12, 13)
+		local joined: any = view.at(1, 12, 12)
+		expect(Layout.flowsOn(view, side)).toBe(false)
+		expect(Layout.flowsOn(view, main)).toBe(true)
+		expect(Layout.flowsIn(view, joined)).toBe(true)
+		expect(Layout.flowsIn(view, main)).toBe(false)
+	end)
+
+	it("let the arrows run on round a bend", function()
+		local _, view = plotWith({ { "belt", 12, 13, N }, { "belt", 12, 12, E } })
+		local before: any = view.at(1, 12, 13)
+		local bend: any = view.at(1, 12, 12)
+		expect(Layout.flowsOn(view, before)).toBe(true)
+		expect(Layout.flowsIn(view, bend)).toBe(true)
+		expect(Layout.flowsOn(view, bend)).toBe(false)
+	end)
+end)

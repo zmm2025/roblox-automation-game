@@ -31,7 +31,11 @@ local Pointer = {}
 local GOLD = Theme.colors.gold
 local CHEVRON = Color3.fromHex("#fff27a")
 
-local ARROW_STUDS = 4.4
+-- The arrow's head and shaft, in studs, and how thick it is.
+local HEAD_STUDS, HEAD_WIDTH = 2.4, 4.8
+local SHAFT_STUDS, SHAFT_WIDTH = 2.3, 2.1
+local THICK = 0.9
+local SHADE = Color3.fromHex("#e78a19")
 local BOB_STUDS, BOB_SECONDS = 1.1, 0.8
 local BEAM_STUDS = 34
 local LINE_STUDS = 0.5
@@ -63,30 +67,39 @@ local function build(): Folder
 	local made = Instance.new("Folder")
 	made.Name = "Guide"
 
-	-- A fat arrow, seen from the front: a shaft, and a head of two wedges. Its point is at the origin.
+	-- A fat arrow pointing down, seen from the front: a shaft, and a head of two wedges. Its point is at the origin, and
+	-- it is turned to face the camera every frame, so it never shows its edge. A darker copy just behind and below it
+	-- gives it some depth.
 	local model = Instance.new("Model")
 	model.Name = "Arrow"
-	local head, thick = ARROW_STUDS * 0.5, 1
 	local function add(part: BasePart, offset: CFrame)
 		part.Name = "Arrow"
 		part.Parent = model
 		table.insert(arrow, { part = part, offset = offset })
 	end
-	add(
-		Pieces.block(Vector3.new(head * 0.95, ARROW_STUDS - head, thick), GOLD, Enum.Material.Neon),
-		CFrame.new(0, head + (ARROW_STUDS - head) / 2, 0)
-	)
-	for _, side in { -1, 1 } do
-		local wedge = Instance.new("WedgePart")
-		Pieces.still(wedge, GOLD, Enum.Material.Neon)
-		wedge.Size = Vector3.new(thick, head, head)
-		-- A wedge slopes up towards its back.
+	for _, layer in { { color = GOLD, at = CFrame.identity }, { color = SHADE, at = CFrame.new(0, -0.3, 0.5) } } do
 		add(
-			wedge,
-			CFrame.new(side * head / 2, head / 2, 0)
-				* CFrame.Angles(0, side * math.pi / 2, 0)
-				* CFrame.Angles(0, 0, math.pi)
+			Pieces.block(Vector3.new(SHAFT_WIDTH, SHAFT_STUDS, THICK), layer.color, Enum.Material.Neon),
+			layer.at * CFrame.new(0, HEAD_STUDS + SHAFT_STUDS / 2, 0)
 		)
+		for _, side in { -1, 1 } do
+			-- Half of the head: a wedge with its square corner at the top of the head, in the middle. A wedge is full
+			-- height at its back (+z) and slopes down to nothing at its front, so its back edge goes up the middle of
+			-- the arrow and its slope runs from the point out to the side.
+			local wedge = Instance.new("WedgePart")
+			Pieces.still(wedge, layer.color, Enum.Material.Neon)
+			wedge.Size = Vector3.new(THICK, HEAD_STUDS, HEAD_WIDTH / 2)
+			add(
+				wedge,
+				layer.at
+					* CFrame.fromMatrix(
+						Vector3.new(side * HEAD_WIDTH / 4, HEAD_STUDS / 2, 0),
+						Vector3.new(0, 0, -side),
+						Vector3.new(0, -1, 0),
+						Vector3.new(-side, 0, 0)
+					)
+			)
+		end
 	end
 	-- So it shows up against anything, and through it.
 	local outline = Instance.new("Highlight")
@@ -116,8 +129,12 @@ local function placeArrow(spot: Spot, clock: number)
 	local tip = spot.frame.Position + Vector3.yAxis * spot.height
 	local bob = if Comfort.still() then 0.5 else math.abs(math.sin(clock / BOB_SECONDS * math.pi))
 	local at = tip + Vector3.yAxis * (0.8 + BOB_STUDS * bob)
-	local toCamera = (camera.CFrame.Position - at) * Vector3.new(1, 0, 1)
-	local frame = if toCamera.Magnitude > 0.1 then CFrame.lookAt(at, at + toCamera) else CFrame.new(at)
+	-- Square on to the camera, upright as far as it can be, so it reads as an arrow from any angle.
+	local toCamera = camera.CFrame.Position - at
+	local flat = toCamera * Vector3.new(1, 0, 1)
+	local frame = if flat.Magnitude > 0.1
+		then CFrame.lookAt(at, at + toCamera)
+		else CFrame.lookAt(at, at + toCamera, camera.CFrame.UpVector)
 	for _, piece in arrow do
 		piece.part.CFrame = frame * piece.offset
 	end
