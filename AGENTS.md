@@ -14,12 +14,27 @@ Read [docs/vision.md](docs/vision.md) first for the project's taste and goals, t
 
 ## Workflow
 
-- Make every change in an isolated git worktree on its own branch, open a pull request against `main`, and squash-merge it (the repo only allows squash merges).
-- Structure every PR body with these sections in order: `Summary`, `Preview`, `Testing`, `Notes`.
-- Attach visual evidence in `Preview` (screenshots, clips, or rendered output for non-visual changes) using `node scripts/pr-evidence.mjs <pr> <files...>`. Do not commit evidence images to the branch.
-- Run `node scripts/check.mjs` locally and wait for CI to be green before merging.
-- In `Testing`, record the exact commands you ran and their real results, including any failures.
-- Before any major decision, do current research first (Roblox platform rules and APIs change often) and record what you learned in the PR `Notes` or the relevant doc.
+- **One change, one pull request:** work in an isolated git worktree on its own branch. Changes reach `main` through a pull request, and the repo only allows squash merges.
+- **Checks:** `node scripts/check.mjs` passes locally and CI is green before a pull request merges.
+- **Research first:** before any major decision, do current research (Roblox platform rules and APIs change often) and record what you learned in the PR `Notes` or the relevant doc.
+- **Keep the docs true:** a pull request that changes gameplay, UX or numbers updates the matching [design doc](docs/design/README.md), and [docs/known-issues.md](docs/known-issues.md) when it fixes or finds something.
+- **Show the work as it happens:** on a long task, post screenshots or short clips in the conversation at each milestone, not only at the end, so the owner can look in at any time and see where things stand.
+- **Stay out of the owner's way:** the owner uses this PC while work runs. Do not open new windows, take keyboard or mouse focus, or play sound when there is another way. Studio work follows [Taking turns](tools/studio/README.md#taking-turns) and [Keeping Studio quiet](tools/studio/README.md#keeping-studio-quiet).
+
+### Pull requests
+
+The title is one plain sentence saying what changed, with no prefix. The body has these sections, in this order:
+
+1. **`Summary`:** what changed and why, as a numbered list when there are several changes, in priority order. Say what was left out on purpose.
+2. **`Preview`:** visual evidence of the change.
+   - Anything a player sees or hears needs screenshots or clips from the real game in Studio, not mock-ups.
+   - Show before and after wherever there was a before. Caption each file with what to look at, such as "2 before: the pointer looked like the Delete button", numbered to match `Summary`.
+   - A change with nothing to see (docs, scripts, balance) shows rendered output instead: the rendered page, a command's output, a chart.
+   - Add the files with `node scripts/pr-evidence.mjs <pr> <files...> --caption "..."`. It stores them outside the branch, so never commit evidence images. A GIF plays inline; a video becomes a link.
+3. **`Testing`:** the exact commands you ran and their real results, including failures and how they were fixed. For a Studio playtest, say what you did and what you saw. End with what was not checked.
+4. **`Notes`:** research and sources, decisions a reviewer might question, and follow-ups.
+
+[Pull request 34](https://github.com/zmm2025/roblox-automation-game/pull/34) is a good example.
 
 ## Commands
 
