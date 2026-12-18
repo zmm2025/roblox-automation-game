@@ -39,16 +39,18 @@ Version 1 ships six layers. Every layer keeps machines the same colours; only th
 | 5 | Storm Vault | deep teal rock / electric yellow / white | Voltite (`voltite_ore`), Bolt Crystal (`bolt_crystal`) | By-products and boosted recipes; Sorter (`sorter`) |
 | 6 | Star Core | indigo / magenta / mint-white | Stardust (`stardust`) | Cargo Tubes (`tube_in`, `tube_out`); finale (Star Beacon) |
 
-**Each layer is its own place, not a recolour.** Every layer has the same build area and the same direction of production, but its own landmarks, gallery floor, shaft corners, and air, so a greyscale screenshot still says which layer it is. The pieces are data in `src/shared/Scenery.luau`; the gallery floor is built by `FloorBuilder`, the air by `WorldEffects`.
+**Each layer is its own place, not a recolour.** Every layer has the same build area, the same ore nodes in the same places, and the same direction of production, but its own landmark, gallery floor, build-floor pattern, node dressing, shaft corners, and air, so a greyscale screenshot still says which layer it is. The cave pieces are data in `src/shared/Scenery.luau`, built by `FloorBuilder` (floors and walls) and `CaveProps` (props); the node dressing is `Visuals.nodeDress`, drawn by `FloorProps` on the player's own plot.
 
-| # | Landmarks | Gallery floor | Corners | Air |
-| --- | --- | --- | --- | --- |
-| 1 | Timber pit props across the walkway, a lantern hanging from each | Planks between two gold rails | Stone pillars | Gold dust |
-| 2 | Giant glowcap shelves climbing the back wall, vines hanging from the ceiling | Glowing moss | Vines | Spores that drift up and turn |
-| 3 | A prism arch and crystal spires hanging from the ceiling | A zigzag glowing crack | A hanging spire | Quick white glints |
-| 4 | Basalt columns with lava running down their cuts | A lava channel on dark basalt | Small basalt columns | Embers rising in streaks |
-| 5 | Tall ribbed buttresses, storm clouds dropping lightning | A steel deck plate with a hazard line | A cloud and bolt | Sparks falling in streaks |
-| 6 | Star shards with tilted rings turning round them, floating boulders | Stars sunk in the floor | A bobbing boulder and a turning ring | Turning stars |
+| # | Landmark | Gallery and walls | Build floor | Ore nodes | Air |
+| --- | --- | --- | --- | --- | --- |
+| 1 | A timber portal most of the way to the roof, with a big lantern | Timber props across the walkway, each with a lantern hanging from it; planks between gold rails | Big flagstone checker | Small crystal clusters | Gold dust |
+| 2 | Giant glowcap shelves climbing the back wall | Vines hanging from the roof; glowing moss | Pools of moss | A ring of small mushrooms | Spores that drift up and turn |
+| 3 | A prism arch almost to the roof | Crystal spires hanging from the roof; a zigzag crack of light | A burst of glowing cracks | Tall prisms | Quick white glints |
+| 4 | A lava fall twice the usual size, and tall basalt columns | A lava channel on dark basalt | Two rivers of lava | A glowing vent and a basalt stump | Embers rising in streaks |
+| 5 | Ribbed buttresses from floor to roof | Storm clouds dropping lightning; a steel deck with a hazard line | Steel deck plates | Small storm coils | Sparks falling in streaks |
+| 6 | A great star with two halos turning round it, and a field of floating shards | Glowing meteors floating; stars sunk in the floor | A star chart | Star shards floating over them | Turning stars |
+
+Each node is also turned and sized its own way from a fixed seed, so two neighbours never match. The shaft's rock walls vary from plot to plot and layer to layer, some tiles upside down and odd layers with wider tiles, so their cracks don't repeat.
 
 Layers 5 and 6 require the first rebirth (see [Rebirth](#8-rebirth-recore)).
 
