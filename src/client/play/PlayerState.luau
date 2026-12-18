@@ -22,7 +22,7 @@ local Wording = require("../ui/Wording")
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
 
 -- `part` is which of the quest's goals is under way, of `parts`, and `count` how many that goal needs now (less after a
--- Recore).
+-- Recore). `met` is a quest waiting to be claimed, and `ready` the layer waiting to be broken through to, or 0.
 type Progress = {
 	layer: number,
 	quest: number,
@@ -31,6 +31,8 @@ type Progress = {
 	parts: number,
 	count: number,
 	coreCharge: number,
+	met: boolean,
+	ready: number,
 }
 
 local PlayerState = {}
@@ -77,7 +79,21 @@ end
 function PlayerState.orderOf(state: Progress): Store.Order?
 	local quests = Content.quests[state.layer]
 	local quest = quests and quests[state.quest]
-	if quest == nil then
+	if quest == nil and state.ready > 0 and quests then
+		-- Every quest is claimed, and the card offers the way down. It keeps the last quest's goal, done.
+		local last = quests[#quests]
+		local goal: any = if last.more then last.more[#last.more] else last.goal
+		return {
+			titleKey = goal.kind,
+			itemId = goal.item or goal.tag,
+			progress = 1,
+			goal = 1,
+			part = 1,
+			parts = 1,
+			ready = true,
+			nextLayer = state.ready,
+		}
+	elseif quest == nil then
 		return nil
 	end
 	local part = math.clamp(state.part, 1, 1 + #(quest.more or {}))
@@ -92,6 +108,7 @@ function PlayerState.orderOf(state: Progress): Store.Order?
 		part = part,
 		parts = math.max(state.parts, 1),
 		rewardKey = if headline then Wording.rewardKey(headline) else nil,
+		claimable = state.met,
 	}
 end
 
@@ -119,9 +136,8 @@ local function showUnlocks(unlocks: { any }, note: string)
 			table.insert(icons, icon)
 			if unlock.kind == "track" or unlock.kind == "upgrade" then
 				Store.setDot("shop", true)
-				Spotlight.show("menu")
-			elseif unlock.kind == "building" then
-				Spotlight.showPart(unlock.id)
+				-- The guide points at the Shop for it only if there is a level to buy.
+				Spotlight.showUpgrade(unlock.id, Store.upgrades()[unlock.id] or 1)
 			end
 		end
 	end
@@ -160,8 +176,19 @@ local function finishGoal(sparks: number)
 	Store.toast(Text.fill(Strings.orders.partComplete, { count = sparks }), "success", "sparkle")
 end
 
+-- A quest's target is met: the card turns to Claim. Nothing else happens until the player claims it.
+local function questMet()
+	Cues.play("Unlock")
+	-- The card is put away while building, so the notices say so instead.
+	if Store.buildActive() then
+		Store.toast(Strings.orders.claimWhileBuilding, "success", "sparkle")
+	end
+end
+
 local function hearReward(reward: any)
-	if reward.kind == "Quest" then
+	if reward.kind == "QuestMet" then
+		questMet()
+	elseif reward.kind == "Quest" then
 		finishQuest(reward.layer, reward.quest, reward.sparks)
 	elseif reward.kind == "Goal" then
 		finishGoal(reward.sparks)
@@ -172,12 +199,10 @@ local function hearReward(reward: any)
 	elseif reward.kind == "Breakthrough" then
 		task.delay(UNLOCK_SECONDS, Breakthrough.play, reward.layer, reward.cash)
 	elseif reward.kind == "Variant" then
-		-- Its moment comes when it shows up on a belt. The first Shiny is explained as it comes.
+		-- Its moment comes when it shows up on a belt. The first Sparkling one is explained as it comes, by the guide,
+		-- which points at it.
 		local isFirst = reward.variant == "shiny" and not hasSeenShiny
 		hasSeenShiny = hasSeenShiny or isFirst
-		if isFirst then
-			Store.toast(Strings.tutorial.first_shiny.prompt, "rare", "sparkle")
-		end
 		Reveals.announce(reward.variant, isFirst)
 	elseif reward.kind == "Discovery" then
 		-- Its card makes the sound.

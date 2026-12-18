@@ -23,7 +23,6 @@ local BUTTONS: { { screen: Store.Screen, icon: string, label: string, fill: Them
 	{ screen = "shop", icon = "shop", label = Strings.hud.shop, fill = Theme.fills.gold },
 	{ screen = "codex", icon = "codex", label = Strings.hud.codex, fill = Theme.fills.purple },
 	{ screen = "recore", icon = "recore", label = Strings.hud.recore, fill = Theme.fills.pink },
-	{ screen = "more", icon = "more", label = Strings.hud.more, fill = Theme.fills.blue },
 }
 
 local Rail = {}

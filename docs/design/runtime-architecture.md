@@ -8,7 +8,7 @@ Factory rules live in [Simulation spec](sim-spec.md); item, building, quest, and
 
 ## 1. Principles
 
-1. **The server owns truth.** Cash (`cash`), Sparks (`sparks`), Core Shards (`shards`), unlocks, Core Quest progress, the Codex, variants, and every command that changes a factory are decided on the server.
+1. **The server owns truth.** Cash (`cash`), Sparks (`sparks`), Core Shards (`shards`), unlocks, Core Quest progress, the Collection, variants, and every command that changes a factory are decided on the server.
 2. **Clients draw, never decide.** A client runs the same simulation from the same commands only to know where items are. Nothing a client computes is trusted.
 3. **Commands, not state.** After the initial snapshot, only tick-stamped commands cross the wire for factories. Item positions are never replicated.
 4. **Cheap by default.** Six players per server; a client simulates its own plot always and other plots only while near them.
@@ -21,14 +21,14 @@ Factory rules live in [Simulation spec](sim-spec.md); item, building, quest, and
 | `PlotService` | Plot assignment, floor geometry, unlock reveal | Exposes `onAssigned` and `onReleased` signals |
 | `SimService` | The single `Sim` world, the tick loop, command intake, snapshots, hash broadcast | Plot id equals plot index `1..6` |
 | `EconomyService` | Wallet, prices, purchases and refunds, multipliers, drained sale stats | The only writer of Cash |
-| `ProgressService` | Core Quest progress, unlock set, breakthrough, Codex discoveries | Consumes drained stats |
+| `ProgressService` | Core Quest progress, unlock set, breakthrough, Collection discoveries | Consumes drained stats |
 | `RecoreService` | Recore (rebirth), blueprint saving, and floor rebuilds | Handles `Recore` and `RebuildFloor` |
 | `BeaconService` | Star Beacon monuments and Core Drill crowns on the Top Rim | Broadcasts `BeaconLit` |
 | `VeinService` | Each plot's Hyper Vein timer, its hits, and the overcharge | Its owner and neighbours hit it through `MiningService` |
 | `MiningService` | Pickaxe hits, backpack, auto-sell near sellers | Not part of the sim. Also hits for `EventService`'s meteors and Giant Geode |
 | `RushService` | Each player's Rush Quests: what their factory sells, the offer, and its payout | Counts belt and hand sales from `EconomyService.sold` |
 | `EventService` | The server's event schedule and effects, meteors, the Giant Geode, a new player's meteor, and the rare-find ticker and banner | Overdrive goes through `SimService.issue` as `SetSpeed` |
-| `LuckService` | Per-plot variant clock, `SetNextVariant` commands | Luck multipliers from Codex, Friend Boost, and server events |
+| `LuckService` | Per-plot variant clock, `SetNextVariant` commands | Luck multipliers from Collection, Friend Boost, and server events |
 | `SettingsService` | Saved sound volumes | Handles `SetVolumes` and sends `Volumes` on join |
 | `PlayerData` | Each player's data: loading, saving, letting go | Fires `loaded`, `saving` and `released`. `src/server/save` decides where saves are kept |
 | `FactoryService` | Puts a returning player's factory back, and keeps it in their data | Pays back buildings that no longer fit |
@@ -54,7 +54,7 @@ Client build requests arrive as `BuildRequest`, an ordered list of up to `500` a
 2. **Ownership:** the target plot must belong to the sender.
 3. **Unlock and cap checks:** verify `ProgressService.isUnlocked(typeId, tier)` via `BuildPolicy`, confirm the floor is unlocked, and enforce the per-floor building cap (`500`).
 4. **Placement check:** run `Placement.canPlace` against the server's world **including commands already queued for the next tick** (validate against a scratch copy of occupancy or apply-then-rollback; the simulation's own deterministic rejection acts as the backstop).
-5. **Price and refunds:** charge via `BuildPolicy` (backed by `EconomyService.tryCharge(player, cost)`). Removing a building refunds: for a type with scaling price (Drills, `drill`), the current price of the last unit owned (price at `owned - 1`), so remove-then-rebuy is always free; for flat-priced types, the flat price; plus every Mk upgrade price paid on that building. No per-building price paid is stored. Downgrades do not exist; upgrades are refunded only by removing the building.
+5. **Price and refunds:** charge via `BuildPolicy` (backed by `EconomyService.tryCharge(player, cost)`). Removing a building refunds: for a type with scaling price (Drills, `drill`), the current price of the last unit owned (price at `owned - 1`), so remove-then-rebuy is always free; for flat-priced types, the flat price; plus every Level upgrade price paid on that building. No per-building price paid is stored. Downgrades do not exist; upgrades are refunded only by removing the building.
 6. **Commit and reply:** queue the sim commands stamped `T + 1` and reply `BuildResult { requestId, ok, reason, tick }` to the sender. When tick `T + 1` runs, the server applies the packed commands and broadcasts them in `PlotCommands` to subscribers of the plot.
 
 Batches (a belt drag, a blueprint paste, or an undo) are validated all-or-nothing for placement and charged as one sum. For example, dragging a belt across an existing belt submits a removal and a Bridge placement in one `BuildRequest`.
@@ -63,7 +63,7 @@ Batches (a belt drag, a blueprint paste, or an undo) are validated all-or-nothin
 
 - Each tick, per plot: `SimService` calls `world:drainStats(plot)` and fires `SimService.statsDrained`. Cash earned equals the sum over sold items of `baseValue x variantMultiplier x count`, multiplied by the player's global multipliers (Core Shards (`shards`), Friend Boost, and active server events), rounded down and accumulated with a fractional carry so nothing is lost to rounding.
 - The Cash wallet is a Luau number (`float64`). The simulation never sees it.
-- `ProgressService` adds sold counts to the active Core Quest. On completion it grants the quest's unlocks, fires the reward (including the Sparks (`sparks`) reward), and for a layer's final quest pays the breakthrough's Cash and calls `SimService.unlockFloor` to issue `UnlockFloor` and open the floor in `PlotService`.
+- `ProgressService` adds sold counts to the active Core Quest. When its target is met it fires `Reward QuestMet` and counts nothing more until the player sends `ClaimQuest`; a quest of several goals moves from one goal to the next by itself. The claim grants the quest's unlocks and fires the reward (including the Sparks (`sparks`) reward). Claiming a layer's final quest makes the next layer ready (`Progress.ready`) without opening it; `BreakThrough` then pays the breakthrough's Cash and calls `SimService.unlockFloor` to issue `UnlockFloor` and open the floor in `PlotService`. Both are checked by `rules/Progress` and refused when the quest isn't met or no layer is ready.
 - **Upgrade tracks:** `Upgrades.canBuy` checks the price, and that quests have put the level on sale. Core Boost is passed to `Wallet.earn` with the plot's levels. After buying Belt Speed, the server issues the `SetTier` commands from `Upgrades.beltCommands`; a new belt, bridge, splitter, sorter, lift, or cargo tube is placed at `Upgrades.placeTier`.
 - **Live and offline rates:** `EconomyService` maintains a ring of `60` one-second buckets per plot of *base* Cash (excluding variant multipliers and timed boosts above x1) plus a 10-minute average. `cashPerSecond` shown on the HUD is the mean of the last `10` seconds. The **offline rate** saved on leave is `max(mean of last 2 minutes, mean of last 10 minutes)`. `Sim.measureRate` is kept for balance tooling only; it is too slow to run when a player leaves.
 
@@ -78,9 +78,9 @@ Batches (a belt drag, a blueprint paste, or an undo) are validated all-or-nothin
 
 ### 2.5 Variants
 
-- `LuckService` keeps, per plot and per variant, a countdown drawn from an exponential distribution using the content mean divided by the player's luck (combining Codex luck at `+1%` per `10` claimed Codex entries once unlocked, Friend Boost or other luck sources, and server events).
+- `LuckService` keeps, per plot and per variant, a countdown drawn from an exponential distribution using the content mean divided by the player's luck (combining Collection luck at `+1%` per `10` claimed Collection entries once unlocked, Friend Boost or other luck sources, and server events).
 - When a countdown fires and the plot has an active Drill (`drill`) (one that produced an item in the last `5` seconds), `LuckService` issues `SetNextVariant` through `SimService.issue` on a random active Drill. If no Drill is active, the roll is held until one is. Rolls never run for offline players.
-- During layer-1 onboarding, the guaranteed first Shiny (`shiny`) is forced onto the next ore when layer-1 Core Quest 3 reaches `5` of `8` Sun Bars (`sunstone_bar`).
+- During layer-1 onboarding, the guaranteed first Sparkling (`shiny`) is forced onto the next ore when layer-1 Core Quest 3 reaches `5` of `8` Sun Bars (`sunstone_bar`).
 
 ## 3. Network contract (`src/shared/net`, generated with Blink)
 
@@ -96,10 +96,10 @@ Generated network code is not committed; it is produced by the build, test, and 
 | `PlotHash` | unreliable | `plot, tick, hash` | Every `50` ticks (on a different tick per plot), to subscribers |
 | `Clock` | unreliable | `tick, serverTime` | Once per second to everyone, and with each snapshot |
 | `Wallet` | reliable | `cash, cashPerSecond, sparks, shards, lifetime` | At most `5` per second, to the owner, only on change |
-| `Progress` | reliable | `layer, quest, sold, part, parts, count, coreCharge`; `quest` is past the layer's last when they are all done | At most `5` per second, to the owner, only on change |
+| `Progress` | reliable | `layer, quest, sold, part, parts, count, coreCharge, met, ready`; `quest` is past the layer's last when they are all done; `met` says the quest waits to be claimed, and `ready` is the layer a break-through would open, or 0 | At most `5` per second, to the owner, only on change |
 | `Unlocks` | reliable | `buildings[], tiers[], upgrades[], tracks[], codexLuck, codexFound, codexTotal, recipes[], recores, recoreReady, beacon` | On join and on change, to the owner |
 | `Backpack` | reliable | `count, capacity` | On change, to the owner |
-| `Reward` | reliable | One of `Quest { layer, quest, sparks }`, `Goal { layer, quest, part, parts, sparks }`, `Finale { sparks, beacon }`, `Recored { shards, recores }`, `Breakthrough { layer, cash }`, `Variant { variant }`, `Discovery { item, variant }`, `Claimed { sparks }` | To the owner, just before the `Progress` and `Unlocks` that go with it: drives fanfare |
+| `Reward` | reliable | One of `QuestMet { layer, quest }`, `Quest { layer, quest, sparks }`, `Goal { layer, quest, part, parts, sparks }`, `Finale { sparks, beacon }`, `Recored { shards, recores }`, `Breakthrough { layer, cash }`, `Variant { variant }`, `Discovery { item, variant }`, `Claimed { sparks }` | To the owner, just before the `Progress` and `Unlocks` that go with it: drives fanfare |
 | `Codex` | reliable | `items[]` of `{ item, found, claimed }`, with one bit per variant (`none` first) | On joining and whenever an entry is found or claimed, to the owner, at most once per server step. The HUD's unclaimed count comes from it |
 | `MineResult` | reliable | `floor, node, hit` (`Ore`, `Crack`, `Gem`, or `BagFull`), `plot` when it was someone else's | Answer to a `MineHit` that landed |
 | `StrikeResult` | reliable | `id, hit` | Answer to a `StrikeHit` that landed |
@@ -124,9 +124,10 @@ Generated network code is not committed; it is produced by the build, test, and 
 | `RequestResync` | `{ plot }` |
 | `MineHit` | `{ floor, node, plot? }`; `node` is its place in the floor's list, and `plot` is someone else's whose Hyper Vein it is. Dropped unless it's in reach and the pickaxe has cooled down |
 | `StrikeHit` | `{ id }`: a meteor or the Giant Geode |
-| `LiftRide` | Later milestone |
-| `ClaimReward` | `{ item, variant }`: a Codex entry |
-| `ClaimAllRewards` | Claims every found, unclaimed Codex entry for one rate-limit token, answered with a single `Reward Claimed` |
+| `ClaimQuest` | Claims the current Core Quest once its target is met. Shares the claim rate limit with `ClaimReward` |
+| `BreakThrough` | Opens the next layer once the last quest is claimed, and pays its Cash; the client plays the ride on the `Reward Breakthrough` |
+| `ClaimReward` | `{ item, variant }`: a Collection entry |
+| `ClaimAllRewards` | Claims every found, unclaimed Collection entry for one rate-limit token, answered with a single `Reward Claimed` |
 | `BuyUpgrade` | `{ id, max }`: the next level of an upgrade track, or with `max` as many as can be paid for |
 | `Recore` | Asks for a Recore |
 | `RebuildFloor` | `{ floor }`: builds as much of a floor's saved blueprint as the player can pay for |
@@ -183,7 +184,7 @@ Everything the HUD displays flows through `src/client/state/Store`. Network hand
 | Studio, published, with API access enabled | `ProfileSaves` | `StudioPlayers`, so testing can't touch players' saves |
 | Studio otherwise, including an unpublished place | `MemorySaves`: kept until the playtest stops | none |
 
-- **When it saves:** every 5 minutes, at a Breakthrough, when the player leaves, and when the server shuts down.
+- **When it saves:** every 5 minutes, when a layer becomes ready to break through, at a Breakthrough, when the player leaves, and when the server shuts down.
 - **One server at a time:** a server that wants a save asks the one that has it to let go, and takes it after about 45 seconds without an answer. The player is made to leave the server that lost it, and nothing that server does can reach the save any more.
 - **A save that won't open:** it's tried again for 2 minutes, while the player can't build or earn. Then they're told and made to leave. A save that can't be read, or that a newer version of the game wrote, makes them leave at once. None of these change the save.
 

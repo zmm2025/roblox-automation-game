@@ -397,7 +397,7 @@ local function showTag(building: Building, machine: Machine)
 		gui:SetAttribute("Tier", tier)
 		local back = gui:FindFirstChild("Back") :: Frame
 		back.BackgroundColor3 = Colors.of(Visuals.tierColors[tier]);
-		(back:FindFirstChild("Words") :: TextLabel).Text = (Strings.tiers :: any)[building.tier] or ""
+		(back:FindFirstChild("Words") :: TextLabel).Text = Strings.tiers.short[building.tier] or ""
 	end
 	gui.Enabled = true
 	local drawn = building.drawn

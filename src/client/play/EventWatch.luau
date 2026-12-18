@@ -303,8 +303,18 @@ local function hearRush(message: any)
 		setRush({ won = true, sold = if rush then rush.count else 0 })
 		Store.rushesWon(Store.rushesWon() + 1)
 		Cues.play("RushWin")
+		-- What it asked for, and what it paid.
+		local tag = rush and (Strings.tags :: any)[rush.item]
+		local item = if tag
+			then Text.fill(Strings.orders.rush.anyTag, { tag = tag })
+			elseif rush then nameOf(rush.item)
+			else ""
 		local earned = Strings.hud.earned
 		local parts: { Store.SummaryPart } = {
+			{
+				icon = "check",
+				text = Text.fill(earned.rushSold, { count = if rush then rush.count else 0, item = item }),
+			},
 			{ icon = "coin", text = Text.fill(earned.cash, { cash = NumberFormat.cash(message.cash) }) },
 		}
 		if (message.sparks or 0) > 0 then

@@ -1,6 +1,7 @@
 --!strict
--- What the Recipes screen shows of an item: every way to get it (dug from rocks, made in a machine, or cracked out of a
--- Geode), what each takes and gives, and what it goes into. Worked out from the content tables.
+-- What the Collection shows of an item: every way to get it (dug from rocks, made in a machine, or cracked out of a
+-- Geode), what each takes and gives, and what it goes into. Worked out from the content tables. Also which items show
+-- their recipe and name before they are found, and which item a quest card opens on.
 
 local Content = require("../content/Content")
 local Lookup = require("./Lookup")
@@ -127,23 +128,86 @@ function RecipeBook.page(itemId: string, unlocked: { [string]: boolean }?): Page
 	return { item = itemId, value = if def then def.value else 0, ways = ways, uses = uses }
 end
 
+-- What the player may see of an item in the Collection.
+export type Seen = {
+	-- Its picture in colour: only once it has been found, so finding it is still a moment.
+	found: boolean,
+	-- Its name, under a dark shape until it is found.
+	named: boolean,
+	-- How to get it, with the real pictures and names of what goes in.
+	recipe: boolean,
+}
+
+-- What the player knows: the items found, the deepest layer reached, and what the current Core Quest and Rush Quest
+-- ask for by name.
+export type Knowledge = { found: { [string]: boolean }, reached: number, asked: { [string]: boolean } }
+
+-- Recipes are never a secret. An item shows how to get it once it has been found, when its layer has been reached, or
+-- when a quest asks for it, whatever layer it is on. Only a gem keeps its name a secret until it is found, as finding
+-- one is the surprise; how to get one (crack Geodes) still shows.
+function RecipeBook.seen(itemId: string, knowledge: Knowledge): Seen
+	local def = Lookup.items[itemId]
+	local found = knowledge.found[itemId] == true
+	local asked = knowledge.asked[itemId] == true
+	local reached = def ~= nil and def.layer <= knowledge.reached
+	return {
+		found = found,
+		named = found or asked or (reached and def.kind ~= "gem"),
+		recipe = found or asked or reached,
+	}
+end
+
+-- The item something asks for: itself, or the first item with a tag ("gem" is the first gem). Nil when there is none.
+function RecipeBook.itemFor(itemOrTag: string): string?
+	if Lookup.items[itemOrTag] then
+		return itemOrTag
+	end
+	for _, item in Content.items do
+		if table.find(item.tags or {}, itemOrTag) or item.kind == itemOrTag then
+			return item.id
+		end
+	end
+	return nil
+end
+
+-- What the current quests ask for by name, for RecipeBook.seen. A quest for any of a kind, such as any Gem, names none.
+function RecipeBook.asked(goals: { string? }): { [string]: boolean }
+	local asked: { [string]: boolean } = {}
+	for _, goal in goals do
+		if goal and Lookup.items[goal] then
+			asked[goal] = true
+		end
+	end
+	return asked
+end
+
+-- Which item tapping a quest's card opens the Collection on: how to make what it asks for. Nil once the quest is done,
+-- as its card then does something else.
+function RecipeBook.questTarget(quest: { itemId: string, ready: boolean?, [string]: any }?): string?
+	if quest == nil or quest.ready then
+		return nil
+	end
+	return RecipeBook.itemFor(quest.itemId)
+end
+
+-- The layer an ingredient comes from, when that isn't the layer of what it goes into, such as the Sun Bars from Layer 1
+-- in a Solar Crown on Layer 3. Nil when it's the same layer.
+function RecipeBook.fromLayer(ingredient: string, into: string): number?
+	local from, to = Lookup.items[ingredient], Lookup.items[into]
+	if from == nil or to == nil or from.layer == to.layer then
+		return nil
+	end
+	return from.layer
+end
+
 -- The item the screen opens on: the one asked for, else what the current quest asks for (the first gem for any Gem),
 -- else the first item.
 function RecipeBook.opening(focus: string?, order: { itemId: string, [string]: any }?): string
 	if focus and Lookup.items[focus] then
 		return focus
 	end
-	if order then
-		if Lookup.items[order.itemId] then
-			return order.itemId
-		end
-		for _, item in Content.items do
-			if table.find(item.tags or {}, order.itemId) or item.kind == order.itemId then
-				return item.id
-			end
-		end
-	end
-	return Content.items[1].id
+	local asked = if order then RecipeBook.itemFor(order.itemId) else nil
+	return asked or Content.items[1].id
 end
 
 return RecipeBook

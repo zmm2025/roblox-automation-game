@@ -1,6 +1,8 @@
 --!strict
 --# selene: allow(mixed_table)
--- The current Core Order: what to sell, how far along it is, and what it unlocks.
+-- The current Core Order: what to sell, how far along it is, and what it unlocks. Once its target is met it waits,
+-- pulsing, for a tap that claims it; after a layer's last one, a tap breaks through to the next layer. Until then a tap
+-- shows how to make it (`onActivated`).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -12,6 +14,7 @@ local New = require("../New")
 local Pressable = require("../components/Pressable")
 local ProgressBar = require("../components/ProgressBar")
 local Props = require("../Props")
+local Quests = require(script.Parent.Parent.Parent.play.Quests)
 local Shape = require("../components/Shape")
 local Store = require("../../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
@@ -99,6 +102,34 @@ return function(props: Props): any
 		return order ~= nil and order.ready == true
 	end
 
+	local function claimable(): boolean
+		local order = Store.order()
+		return order ~= nil and order.claimable == true
+	end
+
+	-- Waiting for the player: to claim it, or to break through.
+	local function waiting(): boolean
+		return (claimable() or ready()) and not celebrating()
+	end
+
+	-- The name of the layer that is ready, and what is said for it.
+	local function nextName(): string
+		local order = Store.order()
+		local layer = order and order.nextLayer
+		local words = layer and Strings.layers[layer]
+		return if words then words.name else ""
+	end
+
+	local function activate()
+		if claimable() then
+			Quests.claim()
+		elseif ready() then
+			Quests.breakThrough()
+		else
+			props.onActivated()
+		end
+	end
+
 	local function text(get: (Store.Order) -> string): () -> string
 		return function()
 			local order = Store.order()
@@ -118,17 +149,24 @@ return function(props: Props): any
 	return Pressable(Props.forward(props, {
 		Name = "OrderCard",
 		Size = UDim2.fromOffset(layout.width, layout.height),
-		onActivated = props.onActivated,
+		onActivated = activate,
 		radius = layout.radius,
 		lip = if props.compact then 5 else 7,
 		fill = function()
 			if celebrating() then
 				return Theme.fills.green
 			end
-			return if ready() then Theme.fills.gold else Theme.fills.panel
+			return if waiting() then Theme.fills.gold else Theme.fills.panel
 		end,
-		breathe = ready,
-		tooltip = Strings.hud.orderCard.hint,
+		breathe = waiting,
+		tooltip = function(): string?
+			if claimable() then
+				return Strings.orders.claimTip
+			elseif ready() then
+				return Text.fill(Strings.orders.breakThroughTip, { name = nextName() })
+			end
+			return Strings.hud.orderCard.hint
+		end,
 		modifier = {
 			Anchors.set("order"),
 			New("UIScale")({ Motion.popWhen(Store.ordersCompleted, 1.08) }),
@@ -179,8 +217,12 @@ return function(props: Props): any
 			Text = text(function(order)
 				if celebrating() then
 					return Strings.orders.complete
+				elseif order.ready then
+					return Text.fill(Strings.orders.layerDone, { layer = Store.deepestFloor() })
+				elseif order.claimable then
+					return Strings.orders.met
 				end
-				return if order.ready then Strings.orders.breakthroughReady else Wording.orderTitle(order)
+				return Wording.orderTitle(order)
 			end),
 			size = layout.title,
 			fit = true,
@@ -192,6 +234,9 @@ return function(props: Props): any
 			Name = "Progress",
 			Position = UDim2.fromOffset(right + 2, barTop),
 			Size = UDim2.new(1, -right - pad - 4, 0, layout.bar),
+			Visible = function()
+				return not waiting()
+			end,
 			textSize = layout.barText,
 			New("UIScale")({ Motion.popWhen(jumps, 1.1) }),
 			fill = function()
@@ -214,6 +259,31 @@ return function(props: Props): any
 			end),
 		}),
 
+		-- In place of the bar while it waits: the button to press. The whole card presses it.
+		New("Frame")({
+			Name = "Claim",
+			Position = UDim2.fromOffset(right + 2, barTop - 2),
+			Size = UDim2.new(1, -right - pad - 4, 0, layout.bar + 4),
+			BackgroundColor3 = Theme.colors.white,
+			Visible = waiting,
+			Anchors.set("orderClaim"),
+			Shape.corner(Theme.radius.round),
+			Shape.fill(function()
+				return if ready() then Theme.fills.pink else Theme.fills.green
+			end),
+			Shape.outline(Theme.stroke.thin),
+			-- Gently, as the card breathes too, so it stays inside it.
+			New("UIScale")({ Motion.breathe(waiting, 1.04) }),
+			Label({
+				Text = function()
+					return if ready() then Strings.orders.breakThrough else Strings.orders.claim
+				end,
+				size = layout.barText + 2,
+				fit = true,
+				Size = UDim2.fromScale(1, 1),
+			}),
+		}),
+
 		New("Frame")({
 			Name = "Reward",
 			BackgroundTransparency = 1,
@@ -228,7 +298,9 @@ return function(props: Props): any
 			Icon({
 				name = function()
 					local order = Store.order()
-					if order == nil or order.rewardKey == nil then
+					if order and order.ready then
+						return "core"
+					elseif order == nil or order.rewardKey == nil then
 						return "lock"
 					end
 					local _, icon = Wording.reward(order.rewardKey)
@@ -240,7 +312,7 @@ return function(props: Props): any
 			Label({
 				Text = text(function(order)
 					if order.ready then
-						return Strings.hud.orderCard.ready
+						return Text.fill(Strings.orders.breakThroughTo, { name = nextName() })
 					elseif order.rewardKey == nil then
 						return ""
 					end

@@ -25,6 +25,43 @@ local function built(...: any): { any }
 end
 
 describe("coming back", function()
+	it("finds a quest that was met still waiting to be claimed", function()
+		local session = start()
+		local player = join(session)
+		local progressService = session.server("src/server/play/ProgressService")
+		expect(progressService.meetQuest(player)).toBe(true)
+		session:leave(player)
+		session:run(1)
+
+		local again = join(session, 1)
+		local layer = dataOf(session, again).progress.layers[1]
+		expect(layer.quest).toBe(1)
+		expect(layer.met).toBe(true)
+		expect(progressService.claimQuest(again)).toBe(true)
+		expect(dataOf(session, again).progress.layers[1].quest).toBe(2)
+	end)
+
+	it("finds the next layer still ready, and the floor still shut", function()
+		local session = start()
+		local player = join(session)
+		local progressService = session.server("src/server/play/ProgressService")
+		for _ = 1, #Content.quests[1] do
+			progressService.meetQuest(player)
+			progressService.claimQuest(player)
+		end
+		session:leave(player)
+		session:run(1)
+
+		local again = join(session, 1)
+		local progress = dataOf(session, again).progress
+		expect(progress.deepest).toBe(1)
+		expect(session.plots.getUnlocked(session.plots.getPlot(again))).toBe(1)
+		expect(progressService.breakThrough(again)).toBe(true)
+		expect(dataOf(session, again).progress.deepest).toBe(2)
+		session:run(0.5)
+		expect(session.plots.getUnlocked(session.plots.getPlot(again))).toBe(2)
+	end)
+
 	it("brings back the whole factory, running", function()
 		local session = start()
 		local player = join(session)

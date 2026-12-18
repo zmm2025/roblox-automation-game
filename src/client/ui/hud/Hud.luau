@@ -30,6 +30,7 @@ local OrderCard = require("./OrderCard")
 local OrderSlim = require("./OrderSlim")
 local Placed = require("./Placed")
 local PowerMeter = require("./PowerMeter")
+local RecipeBook = require(ReplicatedStorage.Shared.rules.RecipeBook)
 local Rail = require("./Rail")
 local RushCard = require("./RushCard")
 local Settings = require(ReplicatedStorage.Shared.rules.Settings)
@@ -214,7 +215,17 @@ local function Layout(compact: boolean): any
 						end,
 					}, Theme.motion.travel),
 				}),
-				RushCard({ compact = compact }),
+				RushCard({
+					compact = compact,
+					-- The Collection, at how to make what it asks for.
+					onActivated = function()
+						local rush = Store.rush()
+						local item = if rush and not rush.won then RecipeBook.itemFor(rush.item) else nil
+						if item then
+							Store.openCodex(item)
+						end
+					end,
+				}),
 			})
 		),
 
@@ -228,8 +239,16 @@ local function Layout(compact: boolean): any
 				compact = compact,
 				AnchorPoint = Vector2.new(1, 0),
 				Position = cardCorner,
-				-- Points at what's holding it up.
-				onActivated = Guide.track,
+				-- While the quest is on: the Collection, at how to make what it asks for. Once it's done: points at what
+				-- is holding it up.
+				onActivated = function()
+					local item = RecipeBook.questTarget(Store.order())
+					if item then
+						Store.openCodex(item)
+					else
+						Guide.track()
+					end
+				end,
 			})
 		),
 		-- The quest stays in sight while building, as one slim line.

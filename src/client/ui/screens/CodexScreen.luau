@@ -1,9 +1,11 @@
 --!strict
 --# selene: allow(mixed_table)
--- The Codex: every item in the game, a page for each layer, with the variants of each that have been found. Items that
--- haven't been found are dark shapes, and layers that haven't been reached are locked. What has been found and not
--- claimed glows; tapping it claims it, and Sparks fly to the count of them. Picking an item shows it in the pane on the
--- right. Everything it shows comes from what the server says was found and claimed.
+-- The Collection: every item in the game, a page for each layer, with the variants of each that have been found. Items
+-- that haven't been found are dark shapes, and layers that haven't been reached are locked. What has been found and not
+-- claimed glows; tapping it claims it, and Sparks fly to the count of them. Picking an item shows its page on the right:
+-- first how to get it, read left to right (what goes in, the machine, what comes out), then what it goes into, then its
+-- variants. Tapping something in a recipe goes to its page, and Back comes back. Recipes are never a secret: see
+-- RecipeBook.seen. Everything it shows comes from what the server says was found and claimed.
 
 local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -25,6 +27,7 @@ local New = require("../New")
 local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
 local Pressable = require("../components/Pressable")
 local Progress = require(ReplicatedStorage.Shared.rules.Progress)
+local RecipeBook = require(ReplicatedStorage.Shared.rules.RecipeBook)
 local ProgressBar = require("../components/ProgressBar")
 local Shape = require("../components/Shape")
 local Store = require("../../state/Store")
@@ -44,21 +47,30 @@ local REGULAR = {
 	barWidth = 330,
 	claimAll = 190,
 	funds = 30,
-	pane = 320,
+	pane = 430,
 	card = 96,
-	cardHeight = 116,
+	cardHeight = 118,
 	cardIcon = 62,
 	cardName = 14,
 	chip = 24,
-	pip = 12,
+	pip = 17,
 	gap = 10,
 	strip = 54,
 	layerTitle = 24,
-	big = 150,
+	big = 96,
 	name = 30,
 	row = 34,
 	rowText = 18,
 	claimButton = 84,
+	back = 40,
+	wayIcon = 58,
+	wayColumn = 70,
+	wayGap = 4,
+	wayNote = 18,
+	wayCount = 18,
+	sign = 40,
+	partName = 13,
+	useIcon = 48,
 }
 local COMPACT = {
 	pad = 8,
@@ -69,21 +81,30 @@ local COMPACT = {
 	barWidth = 190,
 	claimAll = 118,
 	funds = 20,
-	pane = 226,
+	pane = 300,
 	card = 62,
-	cardHeight = 68,
+	cardHeight = 70,
 	cardIcon = 40,
 	cardName = 0,
 	chip = 17,
-	pip = 8,
+	pip = 11,
 	gap = 6,
 	strip = 34,
 	layerTitle = 15,
-	big = 74,
+	big = 54,
 	name = 19,
 	row = 24,
 	rowText = 12,
 	claimButton = 58,
+	back = 28,
+	wayIcon = 38,
+	wayColumn = 54,
+	wayGap = 2,
+	wayNote = 12,
+	wayCount = 13,
+	sign = 26,
+	partName = 12,
+	useIcon = 34,
 }
 
 -- A card that has nothing to show yet.
@@ -113,6 +134,11 @@ local function variantName(variant: string): string
 	return (Strings.variants :: any)[variant].name
 end
 
+-- A chance in permille, as a percentage: "60" or "0.9".
+local function percentOf(permille: number): string
+	return if permille % 10 == 0 then tostring(permille // 10) else string.format("%.1f", permille / 10)
+end
+
 -- Where Codex luck is unlocked: a layer, and a quest on it.
 local function luckQuest(): (number, number)
 	for layer, quests in Content.quests do
@@ -134,6 +160,7 @@ end
 
 return function(): any
 	local layout = if Vide.untrack(Viewport.compact) then COMPACT else REGULAR
+	local compact = layout == COMPACT
 
 	-- The layers that are open, as far as the player has got.
 	local function reached(): number
@@ -153,6 +180,24 @@ return function(): any
 	end)
 	local function counts(): (number, number)
 		return Codex.count(Store.codexBook())
+	end
+
+	-- What the current quests ask for by name, as a key that only changes when they ask for something else.
+	local askedKey = Vide.derive(function()
+		local order, rush = Store.order(), Store.rush()
+		return `{if order then order.itemId else ""}|{if rush then rush.item else ""}`
+	end)
+	local knowledge = Vide.derive(function(): RecipeBook.Knowledge
+		local found: { [string]: boolean } = {}
+		for item, card in cards() do
+			found[item] = card.known
+		end
+		local order, rush = string.match(askedKey(), "^(.*)|(.*)$")
+		return { found = found, reached = reached(), asked = RecipeBook.asked({ order, rush }) }
+	end)
+	-- What the player may see of an item: its name and recipe, and whether it is in colour.
+	local function seen(item: string): RecipeBook.Seen
+		return RecipeBook.seen(item, knowledge())
 	end
 
 	-- Cards that were just claimed, until the server says so.
@@ -190,8 +235,68 @@ return function(): any
 	end
 	local selected = Vide.source(firstChoice())
 	Store.codexFocus(nil)
+	-- The pages gone through by tapping what is in a recipe, for Back.
+	local history = Vide.source({} :: { string })
 
 	local buttons: { [string]: GuiObject } = {}
+	local grid: ScrollingFrame? = nil
+	local paneFrame: ScrollingFrame?
+
+	-- Scrolls the grid so that an item's card is in sight.
+	local function scrollTo(item: string)
+		local button: GuiObject? = buttons[item]
+		local frame = grid
+		if button == nil or not button.Parent or frame == nil then
+			return
+		end
+		local top = button.AbsolutePosition.Y - frame.AbsolutePosition.Y + frame.CanvasPosition.Y
+		local view = frame.CanvasPosition.Y
+		if top < view or top + button.AbsoluteSize.Y > view + frame.AbsoluteSize.Y then
+			frame.CanvasPosition = Vector2.new(0, math.max(top - frame.AbsoluteSize.Y * 0.3, 0))
+		end
+	end
+
+	-- Goes to an item's page from something on another page, so that Back comes back.
+	local function show(item: string)
+		local now = Vide.untrack(selected)
+		if now == item then
+			return
+		end
+		local list = table.clone(Vide.untrack(history))
+		table.insert(list, now)
+		history(list)
+		selected(item)
+		Cues.play("CodexSelect")
+		if paneFrame then
+			paneFrame.CanvasPosition = Vector2.zero
+		end
+		scrollTo(item)
+	end
+	local function back()
+		local list = table.clone(Vide.untrack(history))
+		local last = table.remove(list)
+		if last then
+			history(list)
+			selected(last)
+			Cues.play("CodexSelect")
+			if paneFrame then
+				paneFrame.CanvasPosition = Vector2.zero
+			end
+			scrollTo(last)
+		end
+	end
+	-- Asked to show an item while open, such as by the quest card or a discovery's card.
+	Vide.effect(function()
+		local focus = Store.codexFocus()
+		if focus and Lookup.items[focus] then
+			Vide.untrack(function()
+				show(focus)
+			end)
+			task.defer(function()
+				Store.codexFocus(nil)
+			end)
+		end
+	end)
 
 	-- Claims what an item has to claim, and sends its Sparks flying to the count.
 	local function claim(item: string, from: GuiObject?): boolean
@@ -446,41 +551,42 @@ return function(): any
 
 	-- Cards ---------------------------------------------------------------------------------------------------------
 
+	-- A row of the variants found of an item: each one found is its symbol in its colour (a sparkle, a star, a burst, a
+	-- heart), and each still to find is a faint dark one.
 	local function Pips(item: string, size: number, more: { [any]: any }): any
 		local pips = {}
 		for index, variant in Content.variants do
 			local mark = markOf(variant.id)
+			local function found(): boolean
+				local card = cards()[item]
+				return card ~= nil and card.marks[index].found
+			end
 			table.insert(
 				pips,
 				New("Frame")({
 					Name = variant.id,
 					LayoutOrder = index,
+					BackgroundTransparency = 1,
 					Size = UDim2.fromOffset(size, size),
-					BackgroundColor3 = function()
-						local card = cards()[item]
-						local found = card ~= nil and card.marks[index].found
-						return if found then mark.color else Theme.colors.track
-					end,
-					Shape.corner(Theme.radius.round),
-					New("UIStroke")({
-						ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-						Thickness = math.max(1.5, size / 6),
-						Color = function()
-							local card = cards()[item]
-							local found = card ~= nil and card.marks[index].found
-							return if found then Theme.colors.ink else mark.color
-						end,
-						Transparency = function()
-							local card = cards()[item]
-							return if card ~= nil and card.marks[index].found then 0 else 0.35
-						end,
+					Icon({
+						name = mark.symbol,
+						size = size,
+						color = mark.color,
+						Visible = found,
+						AnchorPoint = Vector2.new(0.5, 0.5),
+						Position = UDim2.fromScale(0.5, 0.5),
 					}),
-					New("UIScale")({
-						Motion.popWhen(function()
-							local card = cards()[item]
-							return card ~= nil and card.marks[index].found
-						end, 1.8),
+					Icon({
+						name = mark.symbol,
+						size = size * 0.8,
+						color = Theme.colors.track,
+						Visible = function()
+							return not found()
+						end,
+						AnchorPoint = Vector2.new(0.5, 0.5),
+						Position = UDim2.fromScale(0.5, 0.5),
 					}),
+					New("UIScale")({ Motion.popWhen(found, 1.8) }),
 				})
 			)
 		end
@@ -493,7 +599,7 @@ return function(): any
 				FillDirection = Enum.FillDirection.Horizontal,
 				HorizontalAlignment = Enum.HorizontalAlignment.Center,
 				VerticalAlignment = Enum.VerticalAlignment.Center,
-				Padding = UDim.new(0, math.max(2, size // 4)),
+				Padding = UDim.new(0, math.max(1, size // 6)),
 				SortOrder = Enum.SortOrder.LayoutOrder,
 			})
 		)
@@ -505,6 +611,9 @@ return function(): any
 		local function known(): boolean
 			local card = cards()[item]
 			return card ~= nil and card.known
+		end
+		local function named(): boolean
+			return seen(item).named
 		end
 		local function glowing(): boolean
 			return unclaimedOf(item) > 0
@@ -554,8 +663,12 @@ return function(): any
 			end,
 			onActivated = function()
 				if Vide.untrack(selected) ~= item then
+					history({})
 					selected(item)
 					Cues.play("CodexSelect")
+					if paneFrame then
+						paneFrame.CanvasPosition = Vector2.zero
+					end
 				end
 				claim(item)
 			end,
@@ -580,7 +693,7 @@ return function(): any
 				then Label({
 					Name = "Name",
 					Text = function()
-						return if known() then Wording.item(item) else Strings.codex.unknown
+						return if named() then Wording.item(item) else Strings.codex.unknown
 					end,
 					size = layout.cardName,
 					fit = true,
@@ -812,7 +925,7 @@ return function(): any
 		table.insert(pageFrames, Page(page))
 	end
 
-	local grid: ScrollingFrame = New("ScrollingFrame")({
+	grid = New("ScrollingFrame")({
 		Name = "Grid",
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
@@ -833,14 +946,13 @@ return function(): any
 		pageFrames,
 	}) :: any
 
-	-- The pane -----------------------------------------------------------------------------------------------------
+	-- The page --------------------------------------------------------------------------------------------------------
 
 	local function card(): Codex.Card?
 		return cards()[selected()]
 	end
-	local function paneKnown(): boolean
-		local now = card()
-		return now ~= nil and now.known
+	local function paneSeen(): RecipeBook.Seen
+		return seen(selected())
 	end
 
 	local rows = {}
@@ -858,7 +970,7 @@ return function(): any
 			rows,
 			New("Frame")({
 				Name = variant.id,
-				LayoutOrder = 10 + index,
+				LayoutOrder = 100 + index,
 				BackgroundColor3 = Theme.colors.white,
 				BackgroundTransparency = function()
 					local now = state()
@@ -951,48 +1063,319 @@ return function(): any
 		)
 	end
 
-	-- What makes it: icons of the buildings, and of what goes in.
-	local function makers(): { any }
-		local item = selected()
-		if not paneKnown() then
-			return {}
+	-- One thing in a recipe: its picture in a tile, its name under it, and the layer it comes from when that's another
+	-- one. `kind` says what it is: something to go to (an ingredient or a use), the machine, or what comes out.
+	local function Part(spec: {
+		kind: "go" | "machine" | "out",
+		item: string?,
+		by: { string }?,
+		count: number,
+		from: number?,
+		order: number,
+		size: number,
+	}): any
+		local size = spec.size
+		local item = spec.item
+		local itemSeen = if item then seen(item) else nil
+		local name: string
+		if spec.kind == "machine" then
+			name = Wording.building((spec.by :: { string })[1])
+		elseif itemSeen and itemSeen.named then
+			name = Wording.item(item :: string)
+		else
+			name = Strings.codex.unknown
 		end
-		local maker = Codex.maker(item)
+
+		local face: { [any]: any } = {}
+		if spec.kind == "machine" then
+			for index, by in spec.by :: { string } do
+				table.insert(face, Icon({ name = by, size = size * 0.7, LayoutOrder = index }))
+			end
+			table.insert(
+				face,
+				New("UIListLayout")({
+					FillDirection = Enum.FillDirection.Horizontal,
+					HorizontalAlignment = Enum.HorizontalAlignment.Center,
+					VerticalAlignment = Enum.VerticalAlignment.Center,
+					Padding = UDim.new(0, -size * 0.12),
+					SortOrder = Enum.SortOrder.LayoutOrder,
+				})
+			)
+		else
+			table.insert(
+				face,
+				Icon({
+					name = item :: string,
+					size = size * 0.82,
+					imageColor = if itemSeen and itemSeen.found then Color3.new(1, 1, 1) else SILHOUETTE,
+					AnchorPoint = Vector2.new(0.5, 0.5),
+					Position = UDim2.fromScale(0.5, 0.5),
+				})
+			)
+		end
+		if spec.count > 1 then
+			table.insert(
+				face,
+				Label({
+					Name = "Count",
+					Text = Text.fill(Strings.codex.multiplier, { count = spec.count }),
+					size = layout.wayCount,
+					color = Theme.colors.gold,
+					AnchorPoint = Vector2.new(1, 1),
+					Position = UDim2.new(1, 4, 1, 2),
+					AutomaticSize = Enum.AutomaticSize.X,
+					Size = UDim2.fromOffset(0, layout.wayCount + 2),
+					ZIndex = 8,
+				})
+			)
+		end
+
+		local tile: any
+		local tileSize = UDim2.fromOffset(size, size)
+		if spec.kind == "go" then
+			face.Name = "Tile"
+			face.LayoutOrder = 1
+			face.Size = tileSize
+			face.radius = size * 0.22
+			face.lip = if compact then 2 else 4
+			face.fill = if itemSeen and itemSeen.found then Theme.fills.panel else DARK
+			face.stroke = Theme.stroke.medium
+			face.tooltip = name
+			face.onActivated = function()
+				show(item :: string)
+			end
+			tile = Pressable(face)
+		else
+			face.Name = "Tile"
+			face.LayoutOrder = 1
+			face.Size = tileSize
+			face.BackgroundColor3 = Theme.colors.white
+			table.insert(face, Shape.corner(size * 0.22))
+			if spec.kind == "machine" then
+				table.insert(face, Shape.fill(Theme.fills.orange))
+				table.insert(face, Shape.outline(Theme.stroke.medium))
+			else
+				table.insert(face, Shape.fill(Theme.fills.panel))
+				table.insert(face, Shape.outline(Theme.stroke.thick, Theme.colors.gold))
+			end
+			tile = New("Frame")(face)
+		end
+
+		return New("Frame")({
+			Name = item or "Machine",
+			LayoutOrder = spec.order,
+			BackgroundTransparency = 1,
+			AutomaticSize = Enum.AutomaticSize.Y,
+			Size = UDim2.fromOffset(math.max(size, layout.wayColumn), 0),
+			New("UIListLayout")({
+				HorizontalAlignment = Enum.HorizontalAlignment.Center,
+				SortOrder = Enum.SortOrder.LayoutOrder,
+				Padding = UDim.new(0, 2),
+			}),
+			tile,
+			Label({
+				Name = "Name",
+				LayoutOrder = 2,
+				Text = name,
+				size = layout.partName,
+				fit = true,
+				TextWrapped = true,
+				Size = UDim2.new(1, 4, 0, layout.partName * 2 + 2),
+				TextYAlignment = Enum.TextYAlignment.Top,
+				New("UITextSizeConstraint")({ MaxTextSize = layout.partName }),
+			}),
+			-- From another layer, such as the Sun Bars from Layer 1 in a Solar Crown.
+			if spec.from
+				then New("Frame")({
+					Name = "Layer",
+					LayoutOrder = 3,
+					BackgroundColor3 = Theme.colors.white,
+					AutomaticSize = Enum.AutomaticSize.X,
+					Size = UDim2.fromOffset(0, layout.partName + 6),
+					Shape.corner(Theme.radius.round),
+					Shape.fill(Theme.fills.blue),
+					Shape.outline(2),
+					New("UIPadding")({ PaddingLeft = UDim.new(0, 5), PaddingRight = UDim.new(0, 5) }),
+					Label({
+						Text = Text.fill(Strings.recipes.fromLayer, { layer = spec.from }),
+						size = layout.partName,
+						AutomaticSize = Enum.AutomaticSize.X,
+						Size = UDim2.fromScale(0, 1),
+					}),
+				})
+				else nil,
+		})
+	end
+
+	-- A + or an arrow between the parts of a recipe, level with their pictures.
+	local function Sign(text: string, order: number): any
+		return Label({
+			Name = "Sign",
+			Text = text,
+			size = layout.sign,
+			color = Theme.colors.gold,
+			LayoutOrder = order,
+			AutomaticSize = Enum.AutomaticSize.X,
+			Size = UDim2.fromOffset(0, layout.wayIcon),
+		})
+	end
+
+	-- One way to get the item, read left to right: what goes in, the machine, then what comes out.
+	local function Way(way: RecipeBook.Way, item: string, order: number): any
+		local parts: { any } = {}
+		local function add(make: (number) -> any)
+			table.insert(parts, make(#parts + 1))
+		end
+		for index, input in way.inputs do
+			if index > 1 then
+				add(function(at)
+					return Sign("+", at)
+				end)
+			end
+			add(function(at)
+				return Part({
+					kind = "go",
+					item = input.item,
+					count = input.count,
+					from = RecipeBook.fromLayer(input.item, item),
+					order = at,
+					size = layout.wayIcon,
+				})
+			end)
+		end
+		if #way.inputs > 0 then
+			add(function(at)
+				return Sign("→", at)
+			end)
+		end
+		add(function(at)
+			return Part({ kind = "machine", by = way.by, count = 1, order = at, size = layout.wayIcon })
+		end)
+		add(function(at)
+			return Sign("→", at)
+		end)
+		add(function(at)
+			return Part({ kind = "out", item = item, count = way.count, order = at, size = layout.wayIcon })
+		end)
+
+		local note: string
+		if way.kind == "dig" then
+			note = Text.fill(Strings.recipes.dig, { layer = Lookup.items[item].layer })
+		elseif way.kind == "crack" then
+			note = Text.fill(Strings.recipes.chance, { percent = percentOf(way.chance or 0) })
+		else
+			note = Text.fill(Strings.recipes.madeIn, { machine = Wording.building(way.by[1]) })
+		end
+		if way.boosted then
+			note = `{Strings.recipes.boosted} · {note}`
+		end
+
+		return New("Frame")({
+			Name = `Way{order}`,
+			LayoutOrder = 10 + order,
+			BackgroundColor3 = Theme.colors.white,
+			BackgroundTransparency = 0.9,
+			AutomaticSize = Enum.AutomaticSize.Y,
+			Size = UDim2.fromScale(1, 0),
+			Shape.corner(layout.wayIcon * 0.25),
+			New("UIPadding")({
+				PaddingTop = UDim.new(0, 4),
+				PaddingBottom = UDim.new(0, 4),
+				PaddingLeft = UDim.new(0, 4),
+				PaddingRight = UDim.new(0, 4),
+			}),
+			New("UIListLayout")({ SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 4) }),
+			Label({
+				Name = "Note",
+				LayoutOrder = 1,
+				Text = note,
+				size = layout.wayNote,
+				color = if way.boosted then Theme.colors.gold else Theme.colors.mint,
+				fit = true,
+				Size = UDim2.new(1, 0, 0, layout.wayNote + 4),
+				TextXAlignment = Enum.TextXAlignment.Left,
+				New("UITextSizeConstraint")({ MaxTextSize = layout.wayNote }),
+			}),
+			New("Frame")({
+				Name = "Row",
+				LayoutOrder = 2,
+				BackgroundTransparency = 1,
+				AutomaticSize = Enum.AutomaticSize.Y,
+				Size = UDim2.fromScale(1, 0),
+				New("UIListLayout")({
+					FillDirection = Enum.FillDirection.Horizontal,
+					HorizontalAlignment = Enum.HorizontalAlignment.Center,
+					VerticalAlignment = Enum.VerticalAlignment.Top,
+					Padding = UDim.new(0, layout.wayGap),
+					SortOrder = Enum.SortOrder.LayoutOrder,
+				}),
+				parts,
+			}),
+		})
+	end
+
+	-- How to get the item, and what it goes into, drawn again for each item. It reads what it needs, then builds
+	-- untracked, as a reactive scope can't make new ones.
+	local function drawRecipe(page: RecipeBook.Page, itemSeen: RecipeBook.Seen): { any }
+		local item = page.item
+		if not itemSeen.recipe then
+			return {
+				Label({
+					Name = "Later",
+					LayoutOrder = 10,
+					Text = Text.fill(Strings.recipes.later, { layer = Lookup.items[item].layer }),
+					size = layout.wayNote,
+					font = "bodyHeavy",
+					color = Theme.colors.muted,
+					TextWrapped = true,
+					Size = UDim2.new(1, 0, 0, layout.wayNote * 2 + 8),
+				}),
+			}
+		end
 		local list: { any } = {}
-		for index, by in maker.by do
-			table.insert(list, Icon({ name = by, size = layout.row, LayoutOrder = index }))
+		for index, way in page.ways do
+			table.insert(list, Way(way, item, index))
 		end
-		for index, input in maker.inputs do
-			if index == 1 then
-				table.insert(
-					list,
-					Label({
-						Text = "←",
-						size = layout.rowText,
-						LayoutOrder = 10,
-						AutomaticSize = Enum.AutomaticSize.X,
-					})
-				)
+		if #page.uses > 0 then
+			local uses: { any } = {}
+			for index, use in page.uses do
+				table.insert(uses, Part({ kind = "go", item = use, count = 1, order = index, size = layout.useIcon }))
 			end
-			table.insert(list, Icon({ name = input.item, size = layout.row, LayoutOrder = 10 + index * 2 }))
-			if input.count > 1 then
-				table.insert(
-					list,
-					Label({
-						Text = `x{input.count}`,
-						size = layout.rowText * 0.85,
-						LayoutOrder = 11 + index * 2,
-						AutomaticSize = Enum.AutomaticSize.X,
-						Size = UDim2.fromOffset(0, layout.row),
-					})
-				)
-			end
+			table.insert(
+				list,
+				Label({
+					Name = "UsedIn",
+					LayoutOrder = 50,
+					Text = Strings.recipes.usedIn,
+					size = layout.wayNote,
+					color = Theme.colors.mint,
+					Size = UDim2.new(1, 0, 0, layout.wayNote + 4),
+					TextXAlignment = Enum.TextXAlignment.Left,
+				})
+			)
+			table.insert(
+				list,
+				New("Frame")({
+					Name = "Uses",
+					LayoutOrder = 51,
+					BackgroundTransparency = 1,
+					AutomaticSize = Enum.AutomaticSize.Y,
+					Size = UDim2.fromScale(1, 0),
+					New("UIListLayout")({
+						FillDirection = Enum.FillDirection.Horizontal,
+						Wraps = true,
+						Padding = UDim.new(0, layout.wayGap),
+						SortOrder = Enum.SortOrder.LayoutOrder,
+					}),
+					uses,
+				})
+			)
 		end
 		return list
 	end
 
 	local spin = Vide.source(0)
-	-- The big picture for each item: its model once found, or its dark shape.
+	-- The picture for each item: its model once found, or its dark shape.
 	local pictures = setmetatable({}, {
 		__index = function(made: { [string]: () -> any }, key: string)
 			local item, state = string.match(key, "^(.*)|(%a+)$")
@@ -1015,6 +1398,14 @@ return function(): any
 		end)
 	end)
 
+	-- How far in from the left the picture is: past Back, when there's somewhere to go back to.
+	local function backWidth(): number
+		return if #history() > 0 then layout.back * 1.7 + layout.gap else 0
+	end
+	local function textLeft(): number
+		return backWidth() + layout.big + layout.gap
+	end
+
 	local pane = New("ScrollingFrame")({
 		Name = "Pane",
 		AnchorPoint = Vector2.new(1, 0),
@@ -1031,6 +1422,9 @@ return function(): any
 		Shape.corner(layout.card * 0.22),
 		Shape.fill(Theme.fills.panelDeep),
 		Shape.outline(Theme.stroke.medium),
+		Vide.action(function(instance)
+			paneFrame = instance :: ScrollingFrame
+		end),
 		New("UIPadding")({
 			PaddingLeft = UDim.new(0, layout.gap),
 			PaddingRight = UDim.new(0, layout.gap),
@@ -1040,64 +1434,93 @@ return function(): any
 		New("UIListLayout")({
 			SortOrder = Enum.SortOrder.LayoutOrder,
 			HorizontalAlignment = Enum.HorizontalAlignment.Center,
-			Padding = UDim.new(0, layout.gap * 0.6),
+			Padding = UDim.new(0, layout.gap * 0.7),
 		}),
 
+		-- Back, the item's picture, its name and what it sells for.
 		New("Frame")({
-			Name = "Picture",
+			Name = "Top",
 			LayoutOrder = 1,
 			BackgroundTransparency = 1,
-			Size = UDim2.fromOffset(layout.big, layout.big),
-			New("UIScale")({ Motion.popWhen(selected, 1.12) }),
-			-- A turning model makes effects of its own, so each picture gets its own scope.
-			Vide.switch(function()
-				return selected() .. (if paneKnown() then "|known" else "|hidden")
-			end)(pictures),
-		}),
-		Label({
-			Name = "ItemName",
-			LayoutOrder = 2,
-			Text = function()
-				return if paneKnown() then Wording.item(selected()) else Strings.codex.unknown
-			end,
-			size = layout.name,
-			fit = true,
-			Size = UDim2.new(1, 0, 0, layout.name + 4),
-		}),
-		Label({
-			Name = "Value",
-			LayoutOrder = 3,
-			Text = function()
-				if not paneKnown() then
-					return Wording.findHint(selected())
-				end
-				local cash = NumberFormat.cash(Lookup.items[selected()].value)
-				return Text.fill(Strings.codex.value, { cash = cash })
-			end,
-			size = layout.rowText,
-			font = "bodyHeavy",
-			color = function()
-				return if paneKnown() then Theme.colors.gold else Theme.colors.muted
-			end,
-			TextWrapped = true,
-			AutomaticSize = Enum.AutomaticSize.Y,
-			Size = UDim2.new(1, 0, 0, layout.rowText + 6),
-		}),
-		New("Frame")({
-			Name = "MadeBy",
-			LayoutOrder = 4,
-			BackgroundTransparency = 1,
-			Size = UDim2.new(1, 0, 0, layout.row),
-			Visible = paneKnown,
-			New("UIListLayout")({
-				FillDirection = Enum.FillDirection.Horizontal,
-				HorizontalAlignment = Enum.HorizontalAlignment.Center,
-				VerticalAlignment = Enum.VerticalAlignment.Center,
-				Padding = UDim.new(0, 4),
-				SortOrder = Enum.SortOrder.LayoutOrder,
+			Size = UDim2.new(1, 0, 0, layout.big),
+			Pressable({
+				Name = "Back",
+				radius = layout.back * 0.25,
+				lip = if compact then 3 else 4,
+				fill = Theme.fills.blue,
+				Visible = function()
+					return #history() > 0
+				end,
+				AnchorPoint = Vector2.new(0, 0.5),
+				Position = UDim2.fromScale(0, 0.5),
+				Size = UDim2.fromOffset(layout.back * 1.7, layout.back),
+				onActivated = back,
+				Label({
+					Text = Strings.recipes.back,
+					size = layout.wayNote,
+					fit = true,
+					AnchorPoint = Vector2.new(0.5, 0.5),
+					Position = UDim2.fromScale(0.5, 0.45),
+					Size = UDim2.fromScale(0.8, 0.6),
+				}),
 			}),
-			makers,
+			New("Frame")({
+				Name = "Picture",
+				BackgroundTransparency = 1,
+				Position = function()
+					return UDim2.fromOffset(backWidth(), 0)
+				end,
+				Size = UDim2.fromOffset(layout.big, layout.big),
+				New("UIScale")({ Motion.popWhen(selected, 1.12) }),
+				-- A turning model makes effects of its own, so each picture gets its own scope.
+				Vide.switch(function()
+					return selected() .. (if paneSeen().found then "|known" else "|hidden")
+				end)(pictures),
+			}),
+			Label({
+				Name = "ItemName",
+				Text = function()
+					return if paneSeen().named then Wording.item(selected()) else Strings.codex.unknown
+				end,
+				size = layout.name,
+				fit = true,
+				Position = function()
+					return UDim2.fromOffset(textLeft(), layout.big * 0.12)
+				end,
+				Size = function()
+					return UDim2.new(1, -textLeft(), 0, layout.name + 4)
+				end,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				New("UITextSizeConstraint")({ MaxTextSize = layout.name }),
+			}),
+			Label({
+				Name = "Value",
+				Text = function()
+					if not paneSeen().named then
+						return ""
+					end
+					local cash = NumberFormat.cash(Lookup.items[selected()].value)
+					return Text.fill(Strings.codex.value, { cash = cash })
+				end,
+				size = layout.rowText,
+				font = "bodyHeavy",
+				color = Theme.colors.gold,
+				Position = function()
+					return UDim2.fromOffset(textLeft(), layout.big * 0.12 + layout.name + 6)
+				end,
+				Size = function()
+					return UDim2.new(1, -textLeft(), 0, layout.rowText + 4)
+				end,
+				TextXAlignment = Enum.TextXAlignment.Left,
+			}),
 		}),
+		function()
+			local page = RecipeBook.page(selected(), Store.recipes())
+			local itemSeen = paneSeen()
+			return Vide.untrack(function()
+				return drawRecipe(page, itemSeen)
+			end)
+		end,
 		rows,
 	})
 
@@ -1110,19 +1533,17 @@ return function(): any
 		pane,
 	})
 
-	-- A gamepad starts on the item shown, and the grid scrolls to it.
-	task.delay(0.08, function()
-		local button: GuiObject? = buttons[Vide.untrack(selected)]
+	-- A gamepad starts on the item shown, and the grid scrolls to it, once the window has finished coming in.
+	task.delay(Theme.motion.panelIn.Time + 0.05, function()
+		local item = Vide.untrack(selected)
+		local button: GuiObject? = buttons[item]
 		if button == nil or not button.Parent then
 			return
 		end
 		if Vide.untrack(Store.inputMode) == "gamepad" then
 			GuiService.SelectedObject = button
 		end
-		local top = button.AbsolutePosition.Y - grid.AbsolutePosition.Y + grid.CanvasPosition.Y
-		if top > grid.AbsoluteSize.Y * 0.6 then
-			grid.CanvasPosition = Vector2.new(0, top - grid.AbsoluteSize.Y * 0.3)
-		end
+		scrollTo(item)
 	end)
 
 	return root
