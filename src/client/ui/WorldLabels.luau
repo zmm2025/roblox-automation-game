@@ -36,6 +36,10 @@ type Entry = {
 	minHeight: number?,
 	-- Its own SizeOffset, before any lift.
 	base: Vector2,
+	-- How many rows it has, such as buttons one over the other: its least and most heights are for each.
+	rows: number,
+	-- The most each row is drawn, in design pixels high, if not its kind's.
+	most: number?,
 	-- Whether it asks WorldLabels.wordy: it has its words only when it's one of the nearest that do.
 	asks: boolean,
 	-- For a label that keeps its own size in pixels, and is only kept off the HUD: that size.
@@ -93,14 +97,14 @@ local function frame()
 		if fixed then
 			width, height = fixed.X.Offset, fixed.Y.Offset
 		else
-			local most = (MOST_HEIGHT[entry.priority] or LabelLayout.MAX_HEIGHT) * scale
+			local most = (entry.most or MOST_HEIGHT[entry.priority] or LabelLayout.MAX_HEIGHT) * scale * entry.rows
 			width, height = LabelLayout.pixels(
 				entry.wide,
 				entry.high,
 				point.Z,
 				camera.FieldOfView,
 				screenHeight,
-				entry.minHeight,
+				(entry.minHeight or LabelLayout.MIN_HEIGHT) * entry.rows,
 				most
 			)
 		end
@@ -166,6 +170,7 @@ function WorldLabels.add(gui: BillboardGui, wide: number, high: number, priority
 		priority = priority,
 		minHeight = minHeight,
 		base = gui.SizeOffset,
+		rows = 1,
 		asks = false,
 	}
 	gui.Size = HIDDEN
@@ -179,6 +184,7 @@ function WorldLabels.keepClear(gui: BillboardGui)
 		high = 0,
 		priority = 0,
 		base = gui.SizeOffset,
+		rows = 1,
 		asks = false,
 		fixed = gui.Size,
 	}
@@ -207,6 +213,16 @@ function WorldLabels.resize(gui: BillboardGui, wide: number, high: number, prior
 		if priority then
 			entry.priority = priority
 		end
+	end
+end
+
+-- How many rows a label has, such as buttons one over the other, and the most each is drawn, in design pixels high, if
+-- not its kind's. Its least and most heights are for each row.
+function WorldLabels.setRows(gui: BillboardGui, rows: number, most: number?)
+	local entry = entries[gui]
+	if entry then
+		entry.rows = math.max(rows, 1)
+		entry.most = most
 	end
 end
 

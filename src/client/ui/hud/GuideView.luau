@@ -19,6 +19,7 @@ local Label = require("../components/Label")
 local Measure = require("../Measure")
 local Motion = require("../Motion")
 local New = require("../New")
+local NoticeLane = require("../NoticeLane")
 local Placed = require("./Placed")
 local Pointer = require(script.Parent.Parent.Parent.guide.Pointer)
 local Reachable = require("../Reachable")
@@ -59,11 +60,31 @@ local function Line(compact: boolean): any
 			shown(guide)
 		end
 	end)
-	local present = Placed.guideShown
+	-- With the Shop open, the line names the row the guide's hand is on. It goes along the top, over the dimmed HUD
+	-- and clear of the Shop's window, where a toast goes: one of them at a time, and the toast first.
+	local function over(): NoticeLane.Lane?
+		if
+			Store.guide() == nil
+			or Store.screen() ~= "shop"
+			or Store.cinematic() ~= nil
+			or Store.banner() ~= nil
+			or #Store.toasts() > 0
+		then
+			return nil
+		end
+		local panel = Viewport.panel()
+		local lane = NoticeLane.overScreen(HudLayout.of(compact).top, look.height, if panel then panel.top - 2 else 0)
+		return if lane.hidden then nil else lane
+	end
+	local function present(): boolean
+		return Placed.guideShown() or over() ~= nil
+	end
+	-- How big it is drawn where it is: smaller where there is little room over the Shop's window.
+	local fit = Vide.source(1)
 	local scale: UIScale = New("UIScale")({
 		Motion.animate({
 			Scale = function()
-				return if present() then 1 else 0
+				return if present() then fit() else 0
 			end,
 		}, function()
 			return if present() then Theme.motion.panelIn else Theme.motion.panelOut
@@ -129,18 +150,27 @@ local function Line(compact: boolean): any
 		end
 	end
 
-	-- Where it hangs from: the last place the layout gave it, which it keeps while it leaves.
+	-- Where it hangs from: the last place the layout gave it, which it keeps while it leaves. Under the card by its
+	-- right corner, or along the top by its middle.
 	local corner = Vide.source(Vector2.zero)
+	local anchor = Vide.source(Vector2.new(1, 0))
 	Vide.effect(function()
+		local lane = over()
 		local guide = Placed.now().guide
-		if guide then
+		if lane then
+			anchor(Vector2.new(0.5, 0))
+			corner(Vector2.new(Viewport.size().X / 2, lane.tops[1]))
+			fit(lane.scale)
+		elseif guide then
+			anchor(Vector2.new(1, 0))
 			corner(Vector2.new(guide.right, guide.top))
+			fit(1)
 		end
 	end)
 
 	return New("Frame")({
 		Name = "GuideLine",
-		AnchorPoint = Vector2.new(1, 0),
+		AnchorPoint = anchor,
 		Position = function()
 			local at = corner()
 			return UDim2.fromOffset(at.X, at.Y)
@@ -224,6 +254,7 @@ local function Finger(): any
 		Visible = false,
 		ZIndex = 8,
 	})
+	local ringStroke = ring:FindFirstChildOfClass("UIStroke") :: UIStroke
 	local root: Frame = New("Frame")({
 		Name = "Finger",
 		BackgroundTransparency = 1,
@@ -256,8 +287,12 @@ local function Finger(): any
 			local at, span = anchor.AbsolutePosition - corner, anchor.AbsoluteSize
 			local middle = at + span / 2
 			ring.Position = UDim2.fromOffset(middle.X / scale, middle.Y / scale)
-			local grow = 10 + 8 * beat
+			-- Closer and thinner on a phone, where what is beside the button is close to it: round the Claim button it
+			-- would cover the card's title.
+			local compact = Vide.untrack(Viewport.compact)
+			local grow = if compact then 4 + 4 * beat else 10 + 8 * beat
 			ring.Size = UDim2.fromOffset(span.X / scale + grow, span.Y / scale + grow)
+			ringStroke.Thickness = if compact then 3 else 5
 			ring.Visible = true
 			if middle.X < size.X * 0.2 then
 				aim(at.X + span.X, middle.Y, 90, beat)
