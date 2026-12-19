@@ -145,7 +145,7 @@ const TARGETS = [
 		show: seconds,
 		always: true,
 	},
-	...perLayer("Middle time a goal takes", [60, 120, 150, 150, 150, 160].map((max) => [0, max]), seconds, ({ active }, layer) =>
+	...perLayer("Middle time a goal takes", [60, 120, 150, 150, 150, 150].map((max) => [0, max]), seconds, ({ active }, layer) =>
 		middle(goalsOn(active, layer)),
 	),
 	{

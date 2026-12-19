@@ -55,7 +55,7 @@ local Tuning = {
 		serverEvent = 5,
 	},
 	-- A Rush Quest also pays this much time's worth of the plot's income, in cash.
-	rushQuestIncomeSeconds = 120,
+	rushQuestIncomeSeconds = 150,
 }
 
 return Tuning
