@@ -245,7 +245,7 @@ local Plans: { { Step } } = {
 		{
 			id = "1-rich",
 			about = "Drill on the rich node",
-			ops = { place("drill", 1, 12, 4, E), belt(1, { 14, 5, 14, 21 }, S) },
+			ops = { place("drill", 1, 12, 4, E), belt(1, { 14, 5, 14, 21, 13, 21 }, S) },
 		},
 		{
 			id = "1-rich-forge",
@@ -324,7 +324,7 @@ local Plans: { { Step } } = {
 			id = "2-geode-left",
 			about = "Drill on the left geode node",
 			after = { 2, 2 },
-			ops = { place("drill", 2, 6, 3, S), belt(2, { 7, 5, 7, 8, 10, 8, 10, 20 }, S) },
+			ops = { place("drill", 2, 6, 3, S), belt(2, { 7, 5, 7, 8, 11, 8, 11, 21 }, S) },
 		},
 		{
 			id = "2-geode-left-cracker",
