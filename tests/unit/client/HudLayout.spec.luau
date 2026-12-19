@@ -281,6 +281,26 @@ describe("the HUD's layout", function()
 		end
 	end)
 
+	it("drops the banner in under the top bar without covering the cash or the cards", function()
+		for _, screen in SCREENS do
+			for _, shown in STATES do
+				local placed, laid = place(screen, shown)
+				local banner = placed.banner
+				expect(banner.top >= laid.strip.height).toBe(true)
+				expect(banner.left >= 0 and banner.right <= laid.width).toBe(true)
+				-- Wide enough to read: the phone's banner is 360 at most, the regular one 520.
+				expect(banner.right - banner.left >= (if laid.compact then 200 else 480)).toBe(true)
+				local rects: { [string]: HudLayout.Rect? } = HudLayout.rects(placed)
+				rects.guide = placed.guide
+				for name, rect in rects do
+					if HudLayout.overlaps(banner, rect :: HudLayout.Rect) then
+						error(`the banner covers the {name} on {screen.name}`)
+					end
+				end
+			end
+		end
+	end)
+
 	it("drops the guide's line clear of the card while the guide rings the card", function()
 		for _, screen in SCREENS do
 			local laid = lay(screen)

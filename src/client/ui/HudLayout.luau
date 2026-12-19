@@ -62,6 +62,8 @@ export type Placed = {
 	lane: { top: number, bottom: number, right: number },
 	-- The row of chips along the top: where it starts, and how tall it is.
 	chips: { top: number, height: number },
+	-- Where the banner drops in under the top bar, between the cash on the left and the cards on the right.
+	banner: Rect,
 	-- The build bar, while building.
 	bar: Rect?,
 	-- The tools, when they are not on the bar: in the menu's place on a phone.
@@ -82,6 +84,7 @@ HudLayout.REGULAR = {
 	order = { width = 316, height = 132, slim = 50 },
 	guide = { height = 34, widest = 440, tuck = 4, clear = 10 },
 	rush = { width = 258, height = 104, building = 0.75 },
+	banner = { width = 520, height = 64, gap = 8 },
 	gauge = { width = 68 },
 	hammer = 88,
 	chip = 40,
@@ -114,6 +117,7 @@ HudLayout.COMPACT = {
 	order = { width = 206, height = 74, slim = 34 },
 	guide = { height = 24, widest = 300, tuck = 3, clear = 7 },
 	rush = { width = 206, height = 62, building = 0.75 },
+	banner = { width = 360, height = 42, gap = 4 },
 	gauge = { width = 46 },
 	hammer = 62,
 	chip = 26,
@@ -240,6 +244,25 @@ function HudLayout.place(input: Input): Placed
 		below = rushTop + look.rush.height * rushScale
 	end
 
+	-- The banner: in the middle where it fits, and moved aside and narrowed where the cash or the cards would be in its
+	-- way, so it never covers them.
+	local bannerTop = strip.height + look.banner.gap
+	local bannerBottom = bannerTop + look.banner.height
+	local leftEdge, rightEdge = 0, width
+	for _, one in { cash, bag, rail } do
+		if one.top < bannerBottom and bannerTop < one.bottom then
+			leftEdge = math.max(leftEdge, one.right + gap)
+		end
+	end
+	for _, one in { gear, gauge, order, guide, rush } :: { Rect? } do
+		if one and one.top < bannerBottom and bannerTop < one.bottom then
+			rightEdge = math.min(rightEdge, one.left - gap)
+		end
+	end
+	local bannerWidth = math.max(0, math.min(look.banner.width, rightEdge - leftEdge))
+	local bannerLeft = math.clamp(width / 2 - bannerWidth / 2, leftEdge, math.max(leftEdge, rightEdge - bannerWidth))
+	local banner = rect(bannerLeft, bannerTop, bannerWidth, look.banner.height)
+
 	-- Bottom: the build bar, in one row, with its tools beside the hotbar or in the menu's place on a phone.
 	local bar: Rect? = nil
 	local tools: Rect? = nil
@@ -288,6 +311,7 @@ function HudLayout.place(input: Input): Placed
 		gauge = gauge,
 		lane = lane,
 		chips = { top = chipsTop, height = look.chip },
+		banner = banner,
 		bar = bar,
 		tools = tools,
 	}

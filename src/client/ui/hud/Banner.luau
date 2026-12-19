@@ -11,14 +11,15 @@ local Icon = require("../components/Icon")
 local Label = require("../components/Label")
 local Motion = require("../Motion")
 local New = require("../New")
+local Placed = require("./Placed")
 local Shape = require("../components/Shape")
 local Store = require("../../state/Store")
 local Theme = require("../Theme")
 local Vide = require(ReplicatedStorage.Packages.Vide)
 local Viewport = require("../Viewport")
 
-local REGULAR = { width = 520, height = 64, icon = 50, title = 25, text = 16, gap = 8 }
-local COMPACT = { width = 360, height = 42, icon = 32, title = 16, text = 11, gap = 4 }
+local REGULAR = { height = 64, icon = 50, title = 25, text = 16 }
+local COMPACT = { height = 42, icon = 32, title = 16, text = 11 }
 
 local function Card(layout: typeof(REGULAR)): any
 	-- The last one, which stays while it leaves.
@@ -46,14 +47,16 @@ local function Card(layout: typeof(REGULAR)): any
 
 	return New("Frame")({
 		Name = "Banner",
-		AnchorPoint = Vector2.new(0.5, 0),
-		Size = UDim2.fromOffset(layout.width, layout.height),
+		Size = function()
+			local banner = Placed.now().banner
+			return UDim2.fromOffset(banner.right - banner.left, banner.bottom - banner.top)
+		end,
 		BackgroundColor3 = Theme.colors.white,
 		Visible = Motion.linger(present, Theme.motion.slideOut.Time),
 		Motion.animate({
 			Position = function()
-				local top = Viewport.strip().height + layout.gap
-				return if present() then UDim2.new(0.5, 0, 0, top) else UDim2.new(0.5, 0, 0, -layout.height - 8)
+				local banner = Placed.now().banner
+				return UDim2.fromOffset(banner.left, if present() then banner.top else -layout.height - 8)
 			end,
 		}, function()
 			return if present() then Theme.motion.slideIn else Theme.motion.slideOut
