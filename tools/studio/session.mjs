@@ -1,10 +1,22 @@
 // Connects to a running Studio: keeps the connection held open, waits for Studio, and picks which one to use.
 
-import { spawn } from "node:child_process";
-import { fileURLToPath } from "node:url";
+import path from "node:path";
 
 import { StudioClient, StudioError, sleep } from "./client.mjs";
 import { ensureHold } from "./hold.mjs";
+import {
+	killStudio,
+	launchStudio,
+	moveWindow,
+	mute,
+	pingStudio,
+	recordHang,
+	watchForHang,
+} from "./process.mjs";
+
+/** The exit code of a command that had to kill a hung Studio. */
+export const HUNG_EXIT_CODE = 3;
+
 
 const describe = (studios) => studios.map((studio) => `  ${studio.id}  ${studio.name ?? "(no place open)"}`).join("\n");
 
@@ -25,10 +37,16 @@ function choose(studios, wanted) {
 }
 
 export class StudioSession {
+	#stopWatching;
+
 	constructor(client, callTimeoutMs) {
 		this.client = client;
 		this.callTimeoutMs = callTimeoutMs;
 		this.studio = null;
+		// Nothing here ever sits waiting on a hung Studio: it is killed, the lock is freed, and the command ends.
+		this.#stopWatching = watchForHang((what) => this.#hung(what), {
+			ping: () => pingStudio(this.client, this.studio?.id),
+		});
 	}
 
 	/** Connects, waiting up to waitMs for a Studio. Pass select: false to leave this.studio unset. */
@@ -65,8 +83,28 @@ export class StudioSession {
 	}
 
 	/** Calls a tool on the chosen Studio, throwing if it reports an error. */
-	tool(name, args = {}, timeoutMs = this.callTimeoutMs) {
-		return this.client.toolOk(name, this.#args(args), timeoutMs);
+	async tool(name, args = {}, timeoutMs = this.callTimeoutMs) {
+		try {
+			return await this.client.toolOk(name, this.#args(args), timeoutMs);
+		} catch (error) {
+			if (error.timedOut) await this.#killIfSilent(error.message);
+			throw error;
+		}
+	}
+
+	// A call that timed out may only have been slow. A Studio that then cannot answer a trivial call either is stuck,
+	// even if its window still answers Windows (a dialog waiting for a click does that).
+	async #killIfSilent(what) {
+		if (await pingStudio(this.client, this.studio?.id)) return;
+		await killStudio().catch(() => {});
+		this.#hung(recordHang(`${what} It did not answer a ping either and was killed.`));
+	}
+
+	#hung(what) {
+		console.error(`error: ${what} The Studio lock was released. Start again with scripts/dev-open.mjs.`);
+		this.#stopWatching();
+		this.client.close();
+		process.exit(HUNG_EXIT_CODE);
 	}
 
 	/** Runs Luau and returns what it returned, as text. Only the first value comes back. */
@@ -99,68 +137,44 @@ export class StudioSession {
 		throw new StudioError(`Studio did not ${playing ? "start" : "stop"} playing within 60 s.`);
 	}
 
-	/** Closing or opening a place can give Studio a new id, so this finds it again afterwards. */
-	async #reselect(isOther) {
-		for (let i = 0; i < 60; i++) {
-			const candidates = (await this.client.studios()).filter((studio) => !isOther.has(studio.id));
-			if (candidates.length > 0) {
-				this.studio = candidates.find((studio) => studio.id === this.studio.id) ?? candidates[0];
-				return;
+	close() {
+		this.#stopWatching();
+		return this.client.close();
+	}
+}
+
+// Studio reports only the name of a place file, not where it is. Only the Studio started here is running, so the name
+// is enough.
+const sameFile = (a, b) => path.basename(a).toLowerCase() === path.basename(b).toLowerCase();
+
+/**
+ * Stops any Studio that is running and starts a new one on a place file, muted and off screen. Resolves to a session
+ * on it once the place is open in Edit mode. Whatever was open is not saved: there is no "Save changes?" prompt to
+ * answer this way, which is the point (see process.mjs).
+ */
+export async function startOn(file, { waitMs = 150000, callTimeoutMs } = {}) {
+	await killStudio();
+	launchStudio(file);
+	const session = await StudioSession.open({ select: false, waitMs, ...(callTimeoutMs && { callTimeoutMs }) });
+	try {
+		const deadline = Date.now() + waitMs;
+		for (;;) {
+			const opened = (await session.client.studios()).find(
+				(studio) => studio.file !== undefined && sameFile(studio.file, file) && studio.mode === "Edit",
+			);
+			if (opened) {
+				session.studio = opened;
+				break;
 			}
+			if (Date.now() > deadline) throw new StudioError(`Studio did not open ${file} within ${waitMs / 1000} s.`);
 			await sleep(500);
 		}
-		throw new StudioError("Studio did not reconnect within 30 s.");
-	}
-
-	async #changePlace(tool, args) {
-		const others = (await this.client.studios()).filter((studio) => studio.id !== this.studio.id);
-		const result = await this.tool(tool, args);
-		await this.#reselect(new Set(others.map((studio) => studio.id)));
-		return result.text;
-	}
-
-	openPlace(file) {
-		return this.#changePlace("open_place", { file_path: file });
-	}
-
-	/**
-	 * Closes the place. Unsaved changes bring up Studio's save prompt, which blocks until someone answers it, unless
-	 * discard is set: then the changes are thrown away.
-	 */
-	async closePlace({ discard = false } = {}) {
-		if (!discard) return this.#changePlace("close_place", {});
-		const script = fileURLToPath(new URL("./discard-prompt.ps1", import.meta.url));
-		const prompt = spawn(
-			"powershell.exe",
-			["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script, "-PlaceName", this.studio.name],
-			{ stdio: "ignore", windowsHide: true },
-		);
-		prompt.on("error", () => {});
-		try {
-			return await this.#changePlace("close_place", {});
-		} catch (error) {
-			// Some Studio versions draw the prompt where the click can't reach it. Studio then gives up after a minute and
-			// leaves the place open. Saving a place that came from a file answers the prompt, and loses nothing.
-			const isStuck = error instanceof StudioError && /save_place|still open/i.test(error.message);
-			if (!isStuck || this.studio.file === undefined) throw error;
-			const others = (await this.client.studios()).filter((studio) => studio.id !== this.studio.id);
-			await this.tool("save_place");
-			// The close that was waiting on the prompt often goes through by itself now.
-			for (let i = 0; i < 20; i++) {
-				const current = await this.refresh();
-				if (!current?.name) {
-					await this.#reselect(new Set(others.map((studio) => studio.id)));
-					return "Closed.";
-				}
-				await sleep(500);
-			}
-			return await this.#changePlace("close_place", {});
-		} finally {
-			prompt.kill();
-		}
-	}
-
-	close() {
-		return this.client.close();
+		// Studio places itself again as it loads, and makes its audio session late.
+		moveWindow("park");
+		mute();
+		return session;
+	} catch (error) {
+		await session.close();
+		throw error;
 	}
 }

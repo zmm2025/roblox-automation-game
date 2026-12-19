@@ -2,13 +2,13 @@
 
 Controls the Roblox Studio running on this PC, through Studio's built-in MCP server. Windows only, no dependencies.
 
-Needs Studio open with Assistant > Manage MCP Servers > **Enable Studio as MCP server** on.
+Needs Assistant > Manage MCP Servers > **Enable Studio as MCP server** turned on in Studio, once. The tools start Studio themselves.
 
 ```
 node tools/studio/cli.mjs <command> [--studio <id|name>] [--timeout <ms>]
 ```
 
-`--studio` is only needed when several places are open. Exit codes: 0 success, 1 failure, 2 wrong usage.
+`--studio` is only needed when several places are open. Exit codes: 0 success, 1 failure, 2 wrong usage, 3 Studio hung and was killed (see [Hangs](#hangs)).
 
 | Command | What it does |
 | --- | --- |
@@ -20,8 +20,9 @@ node tools/studio/cli.mjs <command> [--studio <id|name>] [--timeout <ms>]
 | `capture --out x.png [--camera x,y,z --look x,y,z]` | Saves a screenshot of the viewport and prints its path. It captures the player's view in a playtest and the editor's otherwise; `--dm` picks another. |
 | `key ...` / `mouse ...` | Sends input to the playtest. See below. |
 | `navigate <x> <y> <z>` or `navigate <path> [--speed N]` | Walks the character somewhere. |
-| `open <file.rbxl>` | Opens a place. Close the current one first. |
-| `close [--discard]` | Closes the place. With unsaved changes, Studio asks whether to save and waits for an answer. `--discard` answers Don't Save. |
+| `open <file.rbxl>` | Stops Studio and starts it again on this place, muted and off screen. Nothing in the old place is saved. |
+| `close` | Stops Studio. Nothing is saved. |
+| `window park` / `show` / `status` | Moves Studio's window off every screen, or back onto the main one, or prints where it is. Never takes focus. |
 | `save` | Saves the place, like Ctrl+S. |
 | `call <tool> [JSON \| @file \| -]` | Calls any Studio tool. `studio_id` is filled in. |
 | `tools` | Lists the tools `call` can use. |
@@ -29,6 +30,22 @@ node tools/studio/cli.mjs <command> [--studio <id|name>] [--timeout <ms>]
 | `hold [--stop]` | Keeps the connection to Studio open. Other commands start this in the background by themselves. |
 
 Two more scripts sit beside the CLI: `lock.mjs` shares Studio between sessions, and `audio.ps1` mutes it. See below.
+
+## Opening and closing
+
+A place is never closed from inside Studio. Closing one with unsaved changes brings up Studio's "Save changes?" prompt, and a close request that met that prompt has hung Studio and frozen the whole PC, twice. So `open`, `close` and `scripts/dev-open.mjs` kill Studio's process tree and start Studio again. That takes about 15 seconds, and no prompt can appear. `call close_place` and `call open_place` are refused for the same reason.
+
+Unsaved edits in the open place are lost, which costs nothing for a place built from source. `dev-open.mjs` refuses to go on if Studio has some other place open with work in it, or cannot be asked; `--force` skips that check.
+
+Studio starts muted, with its window parked off every screen and without taking focus. Leave it parked: a minimised Studio captures a blank picture, so do not minimise it. `window show` brings it back for the owner.
+
+## Hangs
+
+Nothing waits on a hung Studio. While any command runs, and between commands in the background `hold` process, Studio counts as hung when its window stops answering Windows or when it leaves a ping unanswered. After 20 seconds of that, Studio is killed, the lock is released whoever holds it, and the command prints why and exits with code 3. Each hang is also written to `%TEMP%\deepbelt-studio-hangs.log`.
+
+After exit code 3, take the lock again and run `scripts/dev-open.mjs`. Report a hang that keeps happening instead of retrying it.
+
+A script that keeps Studio busy for 20 seconds without yielding looks the same as a hang and gets Studio killed. Put `task.wait()` in long loops.
 
 ## Input
 
@@ -71,11 +88,11 @@ node tools/studio/lock.mjs release <name>
 node tools/studio/lock.mjs status
 ```
 
-`acquire` waits until Studio is free. Chain `acquire` with your first Studio command using `&&` so nothing runs without the lock. Run `touch` every few minutes while working: a lock not touched for 12 minutes can be taken over. Stop the playtest before `release`.
+`acquire` waits until Studio is free. Chain `acquire` with your first Studio command using `&&` so nothing runs without the lock. Run `touch` every few minutes while working: a lock not touched for 12 minutes can be taken over. Stop the playtest before `release`. If Studio hangs and is killed, the lock is released for you: take it again before starting Studio.
 
 ## Keeping Studio quiet
 
-The owner uses this PC while tests run, so mute Studio before any playtest:
+The owner uses this PC while tests run, so Studio must be muted before any playtest. `open` and `dev-open.mjs` mute it when they start it; check with `status`:
 
 ```
 pwsh -NoProfile -File tools/studio/audio.ps1 mute
@@ -110,7 +127,6 @@ The scripts in [tests/studio](../../tests/studio) run inside a playtest and prin
 - `exec` gets its own copy of every module it requires, so reading or changing a service from `exec` does not touch the running game. Go through `ServerStorage.PlayDebug` or `SimDebug` instead.
 - PowerShell treats a bare `@file` as splatting, so quote it: `'@args.json'`.
 - `hold` keeps running the code it started with. After changing it, run `hold --stop`.
-- `scripts/dev-open.mjs` sometimes fails once with "GetPlaceInfoFailure: Does not meet open place requirements". Run it again.
 - `capture` takes about 2.8 seconds a frame, so a clip made from captures is a time-lapse. The follow camera often faces the character; use `--camera` and `--look`.
 - `capture` does not draw labels set to show on top of everything, such as the break marker and the cash pop-ups. Take a screenshot of the Studio window for those.
 - `/quest` on a layer's last quest leaves the next layer ready, and nothing moves the character until the Break through button is pressed. `/layer` presses it for you and plays the breakthrough scene, which ends by moving the character to the new floor. Wait for it to finish before placing a character.
