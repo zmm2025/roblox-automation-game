@@ -27,8 +27,20 @@ local Recipes: { Types.RecipeDef } = {
 		outputs = { { item = "prism_lens", count = 1 } },
 		ticks = 10,
 	},
+	-- At first a Geode holds one of three gems. A layer 3 quest unlocks the rarer ones, below.
 	{
 		id = "crack_geode",
+		machine = "cracker",
+		inputs = { { item = "geode", count = 1 } },
+		weighted = {
+			{ item = "gem_common", weight = 6_000 },
+			{ item = "gem_uncommon", weight = 2_500 },
+			{ item = "gem_rare", weight = 1_000 },
+		},
+		ticks = 10,
+	},
+	{
+		id = "crack_geode_rare",
 		machine = "cracker",
 		inputs = { { item = "geode", count = 1 } },
 		weighted = {
@@ -41,11 +53,14 @@ local Recipes: { Types.RecipeDef } = {
 			{ item = "gem_secret", weight = 1 },
 		},
 		ticks = 10,
+		boosted = true,
 	},
+	-- The first thing a Crafter makes takes two things from its own floor: half a Drill's ore, and the other half once a
+	-- Forge has made it Prism Crystals. Bringing things from another floor comes after, with Prism Lanterns.
 	{
 		id = "assemble_sun_prism",
 		machine = "assembler",
-		inputs = { { item = "prism_lens", count = 1 }, { item = "sunstone_bar", count = 2 } },
+		inputs = { { item = "prism_lens", count = 1 }, { item = "prism_ore", count = 1 } },
 		outputs = { { item = "sun_prism", count = 1 } },
 		ticks = 10,
 	},

@@ -108,6 +108,8 @@ local function mine(player: Player, floor: number, index: number, plot: number?)
 		return
 	end
 	local isVein = VeinService.isVein(plotIndex, floor, index)
+	-- Which gems a geode can hold depends on the recipes unlocked.
+	miner.tools.recipes = data.progress.recipes
 	-- A mixed vein gives what its cycle has next.
 	local hit = Mining.hit(miner.tools, os.clock(), node.item, data.upgrades, isVein, (node :: any).cycle)
 	if hit.kind == "TooSoon" then
@@ -136,6 +138,7 @@ function MiningService.strike(
 	if miner == nil or data == nil or not miner.limit:take(os.clock()) then
 		return nil
 	end
+	miner.tools.recipes = data.progress.recipes
 	local hit = strike(miner.tools, data.upgrades)
 	if hit.kind == "TooSoon" then
 		return nil
@@ -146,7 +149,10 @@ end
 
 -- A player's pickaxe and backpack, for prizes that roll gems. Nil if they have none.
 function MiningService.toolsOf(player: Player): Mining.State?
-	local miner = miners[player]
+	local miner, data = miners[player], PlayerData.get(player)
+	if miner and data then
+		miner.tools.recipes = data.progress.recipes
+	end
 	return if miner then miner.tools else nil
 end
 

@@ -17,7 +17,7 @@ local Buildings: { Types.BuildingDef } = {
 		width = 2,
 		depth = 2,
 		tiers = DRILL_TIERS,
-		costByLayer = { 10, 3_400, 20_000, 120_000, 1_000_000, 9_000_000 },
+		costByLayer = { 10, 1_700, 6_700, 30_000, 250_000, 2_250_000 },
 	},
 	{
 		id = "forge",
@@ -25,7 +25,7 @@ local Buildings: { Types.BuildingDef } = {
 		width = 2,
 		depth = 2,
 		tiers = MACHINE_TIERS,
-		costByLayer = { 40, 1_700, 9_000, 50_000, 400_000, 3_600_000 },
+		costByLayer = { 40, 850, 3_000, 12_500, 100_000, 900_000 },
 	},
 	{ id = "bridge", kind = "bridge", width = 1, depth = 1, tiers = LANE_TIERS, tiersWith = "belt", cost = 0 },
 	{ id = "splitter", kind = "splitter", width = 1, depth = 1, tiers = LANE_TIERS, tiersWith = "belt", cost = 0 },
@@ -35,20 +35,20 @@ local Buildings: { Types.BuildingDef } = {
 		width = 2,
 		depth = 2,
 		tiers = MACHINE_TIERS,
-		costByLayer = { 6_000, 6_000, 20_000, 60_000, 600_000, 4_000_000 },
+		costByLayer = { 3_000, 3_000, 6_700, 15_000, 150_000, 1_000_000 },
 	},
-	{ id = "cash_portal", kind = "seller", width = 2, depth = 2, tiers = { {} }, cost = 6_000 },
-	{ id = "lift", kind = "lift", width = 1, depth = 1, tiers = LANE_TIERS, tiersWith = "belt", cost = 5_000 },
+	{ id = "cash_portal", kind = "seller", width = 2, depth = 2, tiers = { {} }, cost = 3_000 },
+	{ id = "lift", kind = "lift", width = 1, depth = 1, tiers = LANE_TIERS, tiersWith = "belt", cost = 1_700 },
 	{
 		id = "assembler",
 		kind = "machine",
 		width = 3,
 		depth = 3,
 		tiers = MACHINE_TIERS,
-		costByLayer = { 65_000, 65_000, 65_000, 100_000, 1_200_000, 8_000_000 },
+		costByLayer = { 21_700, 21_700, 21_700, 25_000, 300_000, 2_000_000 },
 	},
 
-	{ id = "generator", kind = "generator", width = 2, depth = 2, tiers = GENERATOR_TIERS, cost = 100_000 },
+	{ id = "generator", kind = "generator", width = 2, depth = 2, tiers = GENERATOR_TIERS, cost = 25_000 },
 	{ id = "sorter", kind = "sorter", width = 1, depth = 1, tiers = LANE_TIERS, tiersWith = "belt", cost = 0 },
 	{
 		id = "tube_in",
@@ -57,7 +57,7 @@ local Buildings: { Types.BuildingDef } = {
 		depth = 1,
 		tiers = LANE_TIERS,
 		tiersWith = "belt",
-		cost = 1_000_000,
+		cost = 250_000,
 	},
 	{
 		id = "tube_out",
@@ -66,7 +66,7 @@ local Buildings: { Types.BuildingDef } = {
 		depth = 1,
 		tiers = LANE_TIERS,
 		tiersWith = "belt",
-		cost = 1_000_000,
+		cost = 250_000,
 	},
 }
 

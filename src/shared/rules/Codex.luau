@@ -195,14 +195,26 @@ local function dug(itemId: string): (boolean, boolean)
 	return isDug, byHand
 end
 
--- How an item is made, by its plain recipe: what a drill digs or a machine makes, and the pickaxe when it can too.
+-- How an item is made, by its plain recipe, or a boosted one if only that makes it (the rarer gems): what a drill digs
+-- or a machine makes, and the pickaxe when it can too.
 function Codex.maker(itemId: string): Maker
 	local isDug, byHand = dug(itemId)
 	if isDug then
 		return { by = if byHand then { "drill", "pickaxe" } else { "drill" }, inputs = {} }
 	end
+	for _, boosted in { false, true } do
+		local found = Codex.makerFrom(itemId, boosted)
+		if found then
+			return found
+		end
+	end
+	return { by = {}, inputs = {} }
+end
+
+-- The maker of an item among the plain recipes, or among the boosted ones.
+function Codex.makerFrom(itemId: string, boosted: boolean): Maker?
 	for _, recipe in Content.recipes do
-		if not recipe.boosted then
+		if (recipe.boosted == true) == boosted then
 			local makes = false
 			for _, output in recipe.outputs or {} :: { { item: string, count: number } } do
 				makes = makes or output.item == itemId
@@ -217,7 +229,7 @@ function Codex.maker(itemId: string): Maker
 			end
 		end
 	end
-	return { by = {}, inputs = {} }
+	return nil
 end
 
 local function cardOf(state: State, item: Types.ItemDef): Card

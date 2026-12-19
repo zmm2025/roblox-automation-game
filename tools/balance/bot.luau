@@ -368,6 +368,8 @@ function Bot.new(personaName: string, seed: number, lastLayer: number?): Bot
 		idleSince = nil :: number?,
 		report = report,
 	}, Bot)
+	-- Which gems a geode holds depends on the recipes the quests have unlocked.
+	self.mining.recipes = self.progress.recipes
 	self.world:addPlot(PLOT, seed)
 	return self
 end

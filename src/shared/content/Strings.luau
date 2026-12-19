@@ -297,6 +297,8 @@ return {
 		rewards = {
 			boost_volt_coil = "Double Volt Coils",
 			boost_magma_cell = "Triple Magma Cells",
+			-- Geodes can hold Amethyst, Diamond, Ruby and Opal from then on.
+			crack_geode_rare = "Rarer Gems",
 			hyperVein = "Hyper Veins twice as often",
 			recore = "Recore",
 			finale = "Star Beacon",
@@ -782,10 +784,10 @@ return {
 		coreBoost = "Core Boost",
 		offlineVault = "Offline Vault",
 		buy = "Buy",
-		-- Buys as many levels as there is cash for.
+		-- Buys as many levels as there is cash for. It shows only when that is two or more: what it buys, over what they
+		-- cost in all.
 		buyMax = "Max",
-		-- On Max, what it will buy before it's pressed, over what that costs in all.
-		maxLevels = "Max +{count}",
+		maxLevels = "Buy {count}",
 		maxSparks = "{count} Sparks",
 		boughtMany = "+{count} levels!",
 		maxed = "Maxed",
@@ -793,6 +795,17 @@ return {
 		lockedQuest = "Finish Core Quest {quest}",
 		lockedLayer = "Reach Layer {layer}",
 		nextLevel = "Next: {effect}",
+		-- What the next level changes, beside what there is now. {now} and {next} are numbers.
+		next = {
+			pickaxe = "Next: {next} ore per hit (now {now})",
+			backpack = "Next: holds {next} items (now {now})",
+			-- {times} is how many times as fast as belts are at the start.
+			beltSpeed = "Next: every belt moves {times}x as fast",
+			-- What one more level adds to sales, in percent, and about how much more a second that is at the moment.
+			coreBoost = "Next: +{step}% on all sales, about +{cash}/s",
+			-- The same before anything sells.
+			coreBoostIdle = "Next: +{step}% on all sales (now +{percent}%)",
+		},
 		notEnoughSparks = "Not enough Sparks",
 		tracks = {
 			pickaxe = {

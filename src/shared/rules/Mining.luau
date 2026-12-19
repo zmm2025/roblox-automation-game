@@ -20,6 +20,8 @@ export type State = {
 	geodeHits: number,
 	-- Hits on mixed veins, ever.
 	mixedHits: number,
+	-- The recipes that quests have unlocked, by id, to know which gems a geode can hold. Nil for none.
+	recipes: { [string]: boolean }?,
 	-- Gems from anything but a geode node, ever: meteors and prizes.
 	gems: number,
 }
@@ -66,9 +68,21 @@ function Mining.bagCount(state: State): number
 	return total
 end
 
+-- Which recipe's gems a geode holds: the first in the list that the player has unlocked, or else the last.
+function Mining.geodeRecipe(unlocked: { [string]: boolean }?): string
+	local recipes = Content.handTools.geode.recipes
+	for _, id in recipes do
+		if unlocked and unlocked[id] then
+			return id
+		end
+	end
+	return recipes[#recipes]
+end
+
 -- The gem inside the geode cracked by the player's `hits`th hit on one. `roll` sets apart gems from other places.
-local function rollGem(seed: number, hits: number, salt: number?): string
-	local recipe = Lookup.recipes[Content.handTools.geode.recipe]
+local function rollGem(state: State, hits: number, salt: number?): string
+	local seed = state.seed
+	local recipe = Lookup.recipes[Mining.geodeRecipe(state.recipes)]
 	local weighted = assert(recipe.weighted, "geodes have nothing in them")
 	local total = 0
 	for _, entry in weighted do
@@ -109,7 +123,7 @@ function Mining.hit(
 		if left > 0 then
 			return { kind = "Crack", left = left }
 		end
-		local gem = rollGem(state.seed, state.geodeHits)
+		local gem = rollGem(state, state.geodeHits)
 		state.bag[gem] = (state.bag[gem] or 0) + 1
 		return { kind = "Gem", item = gem }
 	end
@@ -156,7 +170,7 @@ end
 -- it goes in the backpack even if it is full.
 function Mining.gem(state: State, bag: boolean?): Hit
 	state.gems += 1
-	local gem = rollGem(state.seed, state.gems, OTHER_GEM_ROLL)
+	local gem = rollGem(state, state.gems, OTHER_GEM_ROLL)
 	if bag then
 		state.bag[gem] = (state.bag[gem] or 0) + 1
 	end

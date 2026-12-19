@@ -202,6 +202,10 @@ local function Row(id: string, order: number, layout: typeof(REGULAR)): any
 		local funds = { cash = Store.cash(), sparks = Store.sparks() }
 		return Upgrades.maxBuy(Store.upgrades(), id, funds, progress(), Upgrades.MOST_AT_ONCE)
 	end
+	-- Max only shows when it buys more than the one Buy does, so there is one plain way to buy a level.
+	local function many(): boolean
+		return (maxPreview()) >= 2
+	end
 
 	return New("Frame")({
 		Name = id,
@@ -238,7 +242,9 @@ local function Row(id: string, order: number, layout: typeof(REGULAR)): any
 				if maxed() then
 					return now
 				end
-				return Text.fill(Strings.shop.nextLevel, { effect = Wording.upgradeLevel(id, level() + 1) })
+				-- What the next level changes, beside what there is now, so it says what it is worth.
+				return Wording.upgradeNext(id, level(), Store.cashPerSecond())
+					or Text.fill(Strings.shop.nextLevel, { effect = Wording.upgradeLevel(id, level() + 1) })
 			end,
 			size = layout.effect,
 			font = "body",
@@ -331,11 +337,9 @@ local function Row(id: string, order: number, layout: typeof(REGULAR)): any
 			Name = "BuyMax",
 			radius = layout.row * 0.2,
 			lip = if layout == COMPACT then 4 else 6,
-			fill = function()
-				return if affordable() then Theme.fills.gold else Theme.fills.disabled
-			end,
+			fill = Theme.fills.gold,
 			Visible = function()
-				return not locked() and not maxed()
+				return not locked() and not maxed() and many()
 			end,
 			AnchorPoint = Vector2.new(1, 0.5),
 			Position = UDim2.new(1, -20 - layout.button, 0.5, 0),
@@ -343,31 +347,20 @@ local function Row(id: string, order: number, layout: typeof(REGULAR)): any
 			onActivated = function()
 				Net.BuyUpgrade.fire({ id = id, max = true })
 			end,
-			-- What it will buy, before it's pressed: "Max +12" over "$34K".
+			-- What it will buy, before it's pressed: "Buy 12" over "$34K". The text keeps one size and place as the cash
+			-- ticks up, so nothing in the row jumps about.
 			Label({
 				Name = "Levels",
 				Text = function()
-					local count = maxPreview()
-					return if count > 0
-						then Text.fill(Strings.shop.maxLevels, { count = count })
-						else Strings.shop.buyMax
+					return Text.fill(Strings.shop.maxLevels, { count = (maxPreview()) })
 				end,
 				size = layout.price * 0.8,
-				fit = true,
 				AnchorPoint = Vector2.new(0.5, 0),
-				Position = function()
-					return if maxPreview() > 0 then UDim2.fromScale(0.5, 0.08) else UDim2.fromScale(0.5, 0.25)
-				end,
+				Position = UDim2.fromScale(0.5, 0.08),
 				Size = UDim2.fromScale(0.86, 0.46),
-				color = function()
-					return if affordable() then Theme.colors.white else Theme.colors.muted
-				end,
 			}),
 			Label({
 				Name = "Total",
-				Visible = function()
-					return (maxPreview()) > 0
-				end,
 				Text = function()
 					local _, total, currency = maxPreview()
 					return if currency == "sparks"
@@ -375,7 +368,6 @@ local function Row(id: string, order: number, layout: typeof(REGULAR)): any
 						else NumberFormat.cash(total)
 				end,
 				size = layout.price * 0.7,
-				fit = true,
 				AnchorPoint = Vector2.new(0.5, 1),
 				Position = UDim2.fromScale(0.5, 0.92),
 				Size = UDim2.fromScale(0.86, 0.38),
