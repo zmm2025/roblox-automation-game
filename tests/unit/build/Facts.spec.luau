@@ -90,8 +90,7 @@ describe("Facts.building", function()
 
 	it("counts both of a Crafter's inputs and the speed of the factory", function()
 		local card = Facts.building({ typeId = "assembler", tier = 1, speed = 2000, making = "assemble_sun_prism" })
-		local bar = Strings.items.sunstone_bar.name
-		expect(has(card, `Uses 240 {bar} a min`)).toBe(true)
+		expect(has(card, `Uses 120 {Strings.items.prism_ore.name} a min`)).toBe(true)
 		expect(has(card, `Uses 120 {Strings.items.prism_lens.name} a min`)).toBe(true)
 		expect(has(card, `Makes 120 {Strings.items.sun_prism.name} a min`)).toBe(true)
 	end)

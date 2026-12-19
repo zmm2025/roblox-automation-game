@@ -43,15 +43,15 @@ describe("the game's content", function()
 	end)
 
 	it("gives the Cracker's gems weights out of 10,000", function()
-		local total = 0
 		for _, recipe in Content.recipes do
 			if recipe.weighted then
+				local total = 0
 				for _, entry in recipe.weighted do
 					total += entry.weight
 				end
+				expect(`{recipe.id} {total}`).toBe(`{recipe.id} 10000`)
 			end
 		end
-		expect(total).toBe(10_000)
 	end)
 
 	it("at least doubles in value at every step", function()
@@ -142,9 +142,10 @@ describe("validate", function()
 		content.recipes[2].outputs = nil
 	end)
 	finds("assemble_sun_prism: prism_lens is listed twice", function(content)
-		content.recipes[5].inputs[2].item = "prism_lens"
+		content.recipes[6].inputs[2].item = "prism_lens"
 	end)
 	finds("cracker: it has no recipes", function(content)
+		table.remove(content.recipes, 4)
 		table.remove(content.recipes, 4)
 	end)
 	finds("floor 1: the node at 12, 18 overlaps the node at 11, 17", function(content)

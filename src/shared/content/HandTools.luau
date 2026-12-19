@@ -17,6 +17,8 @@ local HandTools = {
 	hyperVein = {
 		minIntervalSeconds = 240,
 		maxIntervalSeconds = 360,
+		-- One that falls due during a server event waits this long, and again if the event is still on.
+		waitSeconds = 45,
 		durationSeconds = 60,
 		-- Multiplies the ore from each hit.
 		oreMultiplier = 3,
@@ -26,9 +28,10 @@ local HandTools = {
 		overchargeSeconds = 60,
 	},
 	geode = {
-		-- Every this many hits on a geode node put one of this recipe's gems in the backpack.
+		-- Every this many hits on a geode node put one of these recipes' gems in the backpack: the first that the
+		-- player has unlocked. The last needs no unlocking.
 		hitsToCrack = 6,
-		recipe = "crack_geode",
+		recipes = { "crack_geode_rare", "crack_geode" },
 	},
 }
 

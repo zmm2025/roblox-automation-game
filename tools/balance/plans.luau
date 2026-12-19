@@ -472,24 +472,23 @@ local Plans: { { Step } } = {
 			ops = { clear(3, 18, 17, 18, 18), place("forge", 3, 18, 17, S) },
 		},
 		{
+			-- Prism Crystals from the right Forge come in at its back, and ore from the back right node at its side.
+			-- Built before the other nodes on the layer, so that building the layer again after a Recore reaches it early.
 			id = "3-crown",
-			about = "Crafter making Solar Crowns, with Sun Bars down two lifts from layer 1",
-			needs = { "3-right-forge", "1-rich-forge" },
+			about = "Crafter making Solar Crowns, with ore from the back right node",
+			needs = { "3-right-forge" },
 			ops = {
 				clear(3, 14, 20, 16, 20),
 				place("assembler", 3, 14, 20, W),
-				belt(3, { 15, 19 }, S),
-				place("lift", 2, 15, 18, S),
-				clear(1, 13, 16, 13, 21),
-				belt(1, { 13, 16, 15, 16 }, S),
-				place("lift", 1, 15, 17, S),
+				place("drill", 3, 16, 6, S),
+				belt(3, { 16, 8, 16, 19 }, S),
 			},
 		},
 		{
 			-- With its Forge at once, as its belt can lead to a Crafter, which can't use ore.
 			id = "3-back-left",
 			about = "Drill and Forge on the back left node, joining the left belt",
-			needs = { "3-left" },
+			needs = { "3-left", "3-crown" },
 			ops = { place("drill", 3, 6, 6, S), place("forge", 3, 6, 8, S), belt(3, { 7, 10, 7, 19 }, S) },
 		},
 		{
@@ -506,24 +505,10 @@ local Plans: { { Step } } = {
 				place("lift", 2, 8, 18, E),
 			},
 		},
-		mk(
-			2,
-			"3-crown",
-			"crown Crafter, and more Sun Bars for it",
-			3,
-			14,
-			20,
-			"3-crown",
-			"1-rich-drill-mk2",
-			"1-rich-forge-mk2"
-		),
-		{
-			-- With its Forge at once, as its belt can lead to a Crafter, which can't use ore.
-			id = "3-back-right",
-			about = "Drill and Forge on the back right node, joining the right belt",
-			needs = { "3-right" },
-			ops = { place("drill", 3, 16, 6, S), place("forge", 3, 16, 8, S), belt(3, { 17, 10, 17, 19 }, S) },
-		},
+		mk(2, "3-crown", "crown Crafter", 3, 14, 20, "3-crown"),
+		-- The crown Crafter waits on the right line's Prism Crystals, so that line comes first.
+		mk(2, "3-right-drill", "right Drill", 3, 18, 15, "3-right"),
+		mk(2, "3-right-forge", "right Forge", 3, 18, 17, "3-right-forge"),
 		{
 			id = "3-lantern-2",
 			about = "Second lantern Crafter, on the rich node's belt",
@@ -562,57 +547,9 @@ local Plans: { { Step } } = {
 		mk(2, "3-lantern-2", "second lantern Crafter", 3, 11, 10, "3-lantern-2"),
 		mk(2, "3-lantern-3", "third lantern Crafter", 3, 8, 10, "3-lantern-3"),
 		{
-			id = "3-crown-lanterns",
-			about = "Switch the crown Crafter to lanterns",
-			after = { 3, 5 },
-			needs = { "3-crown", "3-lantern-2", "2-right" },
-			ops = {
-				clear(1, 13, 16, 15, 17),
-				belt(1, { 13, 16, 13, 21 }, S),
-				clear(2, 15, 18),
-				clear(2, 17, 20),
-				place("splitter", 2, 17, 20, S),
-				belt(2, { 16, 20, 15, 20, 15, 19 }, N),
-				place("lift", 2, 15, 18, N),
-				clear(3, 15, 19),
-				belt(3, { 15, 17, 14, 17, 14, 19 }, S),
-			},
-		},
-		{
-			id = "3-crown-again",
-			about = "Switch a lantern Crafter back to crowns, as the quests will ask for them again",
-			recore = "before",
-			needs = { "3-crown-lanterns" },
-			ops = {
-				clear(2, 15, 18, 15, 20),
-				place("lift", 2, 15, 18, S),
-				clear(1, 13, 16, 13, 21),
-				belt(1, { 13, 16, 15, 16 }, S),
-				place("lift", 1, 15, 17, S),
-				clear(3, 14, 17, 14, 19),
-				clear(3, 15, 17),
-				belt(3, { 15, 19 }, S),
-			},
-		},
-		{
-			id = "3-lanterns-again",
-			about = "Switch the crown Crafter to lanterns again",
-			after = { 3, 5 },
-			recore = "after",
-			needs = { "3-crown-again" },
-			ops = {
-				clear(1, 13, 16, 15, 17),
-				belt(1, { 13, 16, 13, 21 }, S),
-				clear(2, 15, 18),
-				belt(2, { 15, 20, 15, 19 }, N),
-				place("lift", 2, 15, 18, N),
-				clear(3, 15, 19),
-				belt(3, { 15, 17, 14, 17, 14, 19 }, S),
-			},
-		},
-		{
 			id = "3-edge-left",
 			about = "Drill on the left edge node",
+			needs = { "3-crown" },
 			ops = { place("drill", 3, 1, 17, S), belt(3, { 2, 19, 2, 23, 9, 23 }, E) },
 		},
 		{
@@ -624,6 +561,7 @@ local Plans: { { Step } } = {
 		{
 			id = "3-edge-right",
 			about = "Drill on the right edge node",
+			needs = { "3-crown" },
 			ops = { place("drill", 3, 21, 17, S), belt(3, { 21, 19, 21, 23, 14, 23 }, W) },
 		},
 		{
@@ -635,6 +573,7 @@ local Plans: { { Step } } = {
 		{
 			id = "3-geode-right",
 			about = "Drill on the right geode node, into a Cash Portal",
+			needs = { "3-crown" },
 			ops = { place("cash_portal", 3, 20, 14, S), place("drill", 3, 20, 10, S), belt(3, { 20, 12, 20, 13 }, S) },
 		},
 		{
@@ -662,9 +601,9 @@ local Plans: { { Step } } = {
 		},
 		{
 			id = "3-corner-right",
-			about = "Drill on the far right corner node, into the back right Forge",
-			needs = { "3-back-right" },
-			ops = { place("drill", 3, 20, 3, S), belt(3, { 20, 5, 20, 8, 18, 8 }, W) },
+			about = "Drill on the far right corner node, joining the crown Crafter's ore",
+			needs = { "3-crown" },
+			ops = { place("drill", 3, 20, 3, S), belt(3, { 20, 5, 20, 8, 17, 8 }, W) },
 		},
 		mk(2, "3-rich-drill", "rich Drill", 3, 11, 3, "3-rich"),
 		mk(2, "3-rich-forge", "rich Forge", 3, 11, 5, "3-rich-forge"),
@@ -672,12 +611,9 @@ local Plans: { { Step } } = {
 		mk(2, "3-middle-forge", "middle Forge", 3, 11, 18, "3-middle-forge"),
 		mk(2, "3-left-drill", "left Drill", 3, 4, 15, "3-left"),
 		mk(2, "3-left-forge", "left Forge", 3, 4, 17, "3-left-forge"),
-		mk(2, "3-right-drill", "right Drill", 3, 18, 15, "3-right"),
-		mk(2, "3-right-forge", "right Forge", 3, 18, 17, "3-right-forge"),
 		mk(2, "3-back-left-drill", "back left Drill", 3, 6, 6, "3-back-left"),
 		mk(2, "3-back-left-forge", "back left Forge", 3, 6, 8, "3-back-left"),
-		mk(2, "3-back-right-drill", "back right Drill", 3, 16, 6, "3-back-right"),
-		mk(2, "3-back-right-forge", "back right Forge", 3, 16, 8, "3-back-right"),
+		mk(2, "3-back-right-drill", "back right Drill", 3, 16, 6, "3-crown"),
 		mk(2, "3-edge-left-drill", "edge left Drill", 3, 1, 17, "3-edge-left"),
 		mk(2, "3-edge-left-forge", "edge left Forge", 3, 1, 19, "3-edge-left-forge"),
 		mk(2, "3-edge-right-drill", "edge right Drill", 3, 21, 17, "3-edge-right"),
@@ -696,7 +632,6 @@ local Plans: { { Step } } = {
 		mk(3, "3-back-left-drill", "back left Drill", 3, 6, 6, "3-back-left-drill-mk2"),
 		mk(3, "3-back-left-forge", "back left Forge", 3, 6, 8, "3-back-left-forge-mk2"),
 		mk(3, "3-back-right-drill", "back right Drill", 3, 16, 6, "3-back-right-drill-mk2"),
-		mk(3, "3-back-right-forge", "back right Forge", 3, 16, 8, "3-back-right-forge-mk2"),
 		mk(3, "3-edge-left-drill", "edge left Drill", 3, 1, 17, "3-edge-left-drill-mk2"),
 		mk(3, "3-edge-right-drill", "edge right Drill", 3, 21, 17, "3-edge-right-drill-mk2"),
 		mk(3, "3-corner-left-drill", "corner left Drill", 3, 2, 3, "3-corner-left-drill-mk2"),

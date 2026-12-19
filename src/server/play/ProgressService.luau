@@ -58,8 +58,9 @@ local function finishQuest(player: Player, data: PlayerData.Data, event: any)
 			EconomyService.upgraded:Fire(player, unlock.id)
 		elseif unlock.kind == "recipe" then
 			-- Progress has it already. The plot's machines need telling too.
+			-- A quest claimed again after a Recore has unlocked it already.
 			local plotIndex = PlotService.getPlot(player)
-			if plotIndex then
+			if plotIndex and not SimService.world():hasRecipe(plotIndex, unlock.id) then
 				SimService.issue(plotIndex, { kind = "UnlockRecipe", recipeId = unlock.id })
 			end
 		end

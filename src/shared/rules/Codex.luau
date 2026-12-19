@@ -195,14 +195,26 @@ local function dug(itemId: string): (boolean, boolean)
 	return isDug, byHand
 end
 
--- How an item is made, by its plain recipe: what a drill digs or a machine makes, and the pickaxe when it can too.
+-- How an item is made, by its plain recipe, or a boosted one if only that makes it (the rarer gems): what a drill digs
+-- or a machine makes, and the pickaxe when it can too.
 function Codex.maker(itemId: string): Maker
 	local isDug, byHand = dug(itemId)
 	if isDug then
 		return { by = if byHand then { "drill", "pickaxe" } else { "drill" }, inputs = {} }
 	end
+	for _, boosted in { false, true } do
+		local found = Codex.makerFrom(itemId, boosted)
+		if found then
+			return found
+		end
+	end
+	return { by = {}, inputs = {} }
+end
+
+-- The maker of an item among the plain recipes, or among the boosted ones.
+function Codex.makerFrom(itemId: string, boosted: boolean): Maker?
 	for _, recipe in Content.recipes do
-		if not recipe.boosted then
+		if (recipe.boosted == true) == boosted then
 			local makes = false
 			for _, output in recipe.outputs or {} :: { { item: string, count: number } } do
 				makes = makes or output.item == itemId
@@ -217,7 +229,7 @@ function Codex.maker(itemId: string): Maker
 			end
 		end
 	end
-	return { by = {}, inputs = {} }
+	return nil
 end
 
 local function cardOf(state: State, item: Types.ItemDef): Card
@@ -275,13 +287,21 @@ end
 
 -- Families ------------------------------------------------------------------------------------------------------------
 
--- What each item is made from, by the first recipe that makes it: boosted recipes don't count. Items that nothing makes
--- are dug.
+-- What each item is made from, by the first recipe that makes it: boosted recipes don't count, except for gems that only a
+-- boosted recipe holds. Items that nothing makes are dug.
 local madeFrom: { [string]: { string } } = {}
+local recipes = {}
 for _, recipe in Content.recipes do
-	if recipe.boosted then
-		continue
+	if not recipe.boosted then
+		table.insert(recipes, recipe)
 	end
+end
+for _, recipe in Content.recipes do
+	if recipe.boosted and recipe.weighted then
+		table.insert(recipes, recipe)
+	end
+end
+for _, recipe in recipes do
 	local outputs = {}
 	if recipe.outputs then
 		for _, output in recipe.outputs do
@@ -345,7 +365,12 @@ function Codex.familyOf(item: string): string
 		end
 		only = root
 	end
-	local layer = Lookup.items[item] and Lookup.items[item].layer
+	local def = Lookup.items[item]
+	local layer = def and def.layer
+	-- Gems stay with the Geode, also on a deeper layer.
+	if only ~= nil and def and def.kind == "gem" then
+		return only
+	end
 	if only == nil or Lookup.items[only] == nil or Lookup.items[only].layer ~= layer then
 		return "made"
 	end
