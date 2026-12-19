@@ -28,8 +28,10 @@ function GoalCard.fate(about: About, now: Now): Fate
 end
 
 -- A card's lines without the one that says what is next.
-function GoalCard.withoutNext<T>(parts: { T & { next: boolean? } }): { T & { next: boolean? } }
-	local kept = {}
+export type Line = { icon: string, text: string, next: boolean? }
+
+function GoalCard.withoutNext(parts: { Line }): { Line }
+	local kept: { Line } = {}
 	for _, part in parts do
 		if not part.next then
 			table.insert(kept, part)
