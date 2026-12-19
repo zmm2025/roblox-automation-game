@@ -63,8 +63,8 @@ local play = {
 	action("OpenSettings", on(Key.P), on(Key.DPadDown)),
 	-- In build mode, C copies and Y upgrades instead.
 	action("OpenCodex", on(Key.C), on(Key.ButtonY)),
-	-- Outside build mode: starts it with the upgrade tool, and upgrades the building pointed at.
-	action("UpgradeHere", on(Key.F)),
+	-- Outside build mode: the Upgrade button on the card that is up, else into build mode with the Upgrade tool on.
+	action("UpgradeHere", on(Key.F), on(Key.DPadRight)),
 }
 -- Picking a part starts build mode.
 for index, key in SLOT_KEYS do

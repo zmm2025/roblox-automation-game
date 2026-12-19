@@ -184,3 +184,47 @@ describe("Codex", function()
 		end)
 	end)
 end)
+
+describe("Codex.families", function()
+	local function layer(number: number): { string }
+		local items = {}
+		for _, item in Content.items do
+			if item.layer == number then
+				table.insert(items, item.id)
+			end
+		end
+		return items
+	end
+
+	it("puts an ore with what is made from it, and the Geode with its gems", function()
+		local families = Codex.families(layer(2))
+		expect(#families).toBe(2)
+		expect(families[1]).toEqual({ "sporeglass_ore", "glowglass" })
+		expect(families[2][1]).toBe("geode")
+		expect(#families[2]).toBe(8)
+	end)
+
+	it("puts what is made from several ores, or from other layers, together last", function()
+		expect(Codex.families(layer(3))).toEqual({ { "prism_ore", "prism_lens" }, { "sun_prism", "glow_lantern" } })
+		expect(Codex.familyOf("magma_cell")).toBe("ember_ore")
+		expect(Codex.familyOf("heat_engine")).toBe("made")
+	end)
+
+	it("puts what a vein gives besides its ore with that ore", function()
+		expect(Codex.familyOf("bolt_crystal")).toBe("voltite_ore")
+		expect(Codex.familyOf("volt_coil")).toBe("voltite_ore")
+	end)
+
+	it("never moves an item: the families, one after another, are the layer's items in order", function()
+		for number = 1, #Content.floors do
+			local items = layer(number)
+			local joined = {}
+			for _, family in Codex.families(items) do
+				for _, item in family do
+					table.insert(joined, item)
+				end
+			end
+			expect(joined).toEqual(items)
+		end
+	end)
+end)

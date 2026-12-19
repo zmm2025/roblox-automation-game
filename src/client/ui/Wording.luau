@@ -154,4 +154,12 @@ function Wording.reward(key: string): (string, string)
 	return Wording.building(key), key
 end
 
+-- What the Giant Geode's crew line says for this many players hitting it: nothing until someone has.
+function Wording.crew(count: number): string
+	if count <= 0 then
+		return ""
+	end
+	return Text.fill(if count == 1 then Strings.events.crewOne else Strings.events.crew, { count = count })
+end
+
 return Wording

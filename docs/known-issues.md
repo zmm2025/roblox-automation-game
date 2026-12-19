@@ -12,13 +12,13 @@ What is still open in v1, as of December 2026. Remove an entry when it is fixed 
 - **Casual layer 3 has a slow goal:** the casual simulated player's third quest on layer 3 takes up to 261 s, so the pacing check allows 270 s deeper than layer 1, up from 240 s. Taking a few seconds to claim each quest changes the order it builds in, and it builds the Assemblers before enough Forges.
 - **The part card can cover the edge of a ghost on a phone:** in build mode on the phone layout, the card sits between the tools and the middle of the screen, so a ghost right in the middle can sit partly behind its right edge. It never covers the HUD.
 - **A long first trip still shows Needs input:** a new machine shows no Needs badge for its first 10 s, but on a long line its first item can take longer. In a playtest, a Forge six belts from a new Level 1 Drill showed "Needs input" for about 3 s before its first Sunstone arrived.
-- **Belt drag ghosts are dark:** the drag preview's belts are solid so cells don't show seams, but the belt model's vertex colours can't be tinted, so the bed stays dark and only the rails and arrows turn green or red.
 - **Small label overlaps:** the quest panel can clip the Item Lift's "Exit blocked" sign at one angle.
 - **Three unit tests may be flaky:** `play/Server > the pickaxe > can't hit what it can't reach`, `play/Server > a factory > earns by itself and counts towards quests` and `play/Server > the Codex > can be given a variant to find, for testing` have each failed once in CI and passed on the next run. The last expected `Ok` and got `NotUnlocked`: it places a Drill 0.3 seconds after completing a quest, so the unlock may not have landed yet.
 - **The guide's first-time notes come back each session:** what the guide has explained once (the first Sparkling item, Hyper Vein, layer travel) and its once-a-quest suggestions are only remembered for the session, so a returning player sees the layer-travel note again.
 - **Ore nodes sit in the same pattern on each layer:** each layer now dresses, turns and sizes its nodes its own way, but the nodes stand where they always did, in a mirrored pattern around the middle that is much the same from layer to layer. Moving them means re-laying that layer's factory in `tools/balance/plans.luau` and passing the balance check again; it is left to the economy and pacing work.
 - **Some icons are still drawn in code:** the meteor, crown, coin, Collection, backpack, clock and the build tools are drawn from rounded shapes rather than art. They are flat and outlined like the art, but have no highlight or shade.
 
+- **Build closing by itself (unconfirmed cause):** in the 18 December playtest Build backed out two steps in half a second while the camera was being turned. Quick right-drags of the camera are no longer taken for right-click taps (the mouse's own movement is measured, since Roblox holds the pointer still while the right button is down), but this is the likely cause, not a confirmed one: scripted input in Studio can't make a real right-drag.
 - **Returning players land on their deepest layer:** the floor a player was last on isn't saved, so the arrival after the title takes a returning player to their deepest layer instead.
 
 ## Planned, not built
@@ -28,7 +28,8 @@ What is still open in v1, as of December 2026. Remove an entry when it is fixed 
 ## Not tested
 
 - **Sound by ear:** levels were set from measurements. Nobody has listened to the game.
+- **The card's Upgrade button by touch and gamepad:** it was pressed by mouse and by F in Studio, and laid out in the phone layout with `pretend`, but no real tap or D-pad Right press has been tried.
 - **Gamepad and touch input,** including Play on the title with gamepad A and a tap.
-- **Real multiplayer play:** only scripted two-player event tests have run. The title on joining has only been seen with one player in the server.
+- **Real multiplayer play:** only scripted two-player event tests have run. The title on joining has only been seen with one player in the server. The Giant Geode's crew line, and the pink glow and "+1" over others hitting it, have only been seen with stand-ins made by the `crew` test command, not with real players.
 - **Saving between sessions:** real saving is off until the place is published privately, which needs the owner's approval. The steps are in [pull request 20](https://github.com/zmm2025/roblox-automation-game/pull/20).
 - **The last round of fixes in play:** each fix in [pull request 34](https://github.com/zmm2025/roblox-automation-game/pull/34) was checked in Studio by its author, but no separate playtest has confirmed them.

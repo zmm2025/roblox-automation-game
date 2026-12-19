@@ -1,14 +1,22 @@
 --!strict
 --# selene: allow(mixed_table)
 -- The one small card that says what something is: a building's name, Level and rates, a part's use and keys, an item's
--- name and rarity. See build/Inspect for when it shows and where.
+-- name and rarity. A building of the player's own that has Levels also gets an Upgrade button, with its price and what
+-- the next Level gives, that works by click, tap or key. See build/Inspect for when it shows and where.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Facts = require("../../build/Facts")
 local Icon = require("../components/Icon")
+local KeyHint = require("../components/KeyHint")
 local Label = require("../components/Label")
 local New = require("../New")
+local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
+local Pressable = require("../components/Pressable")
 local Shape = require("../components/Shape")
+local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Theme = require("../Theme")
+local UpgradeOffer = require("../../build/UpgradeOffer")
 local Viewport = require("../Viewport")
 
 -- In design pixels: it goes in a ScalingRoot. Narrow enough to sit at the left edge under the cash while building.
@@ -20,8 +28,18 @@ local LINE_ICON = 20
 local MOST_LINES = 7
 -- Smaller on a phone, where the card would otherwise cover much of the screen.
 local COMPACT_SCALE = 0.7
+-- The Upgrade button: as tall as a finger needs on a phone, after the scale above.
+local BUTTON = 62
 
-return function(card: () -> Facts.Card?): Frame
+-- `offer` is what the Upgrade button offers, or nil for no button; `onUpgrade` is what pressing it does.
+return function(card: () -> Facts.Card?, offer: (() -> UpgradeOffer.Offer?)?, onUpgrade: (() -> ())?): Frame
+	local function shownOffer(): UpgradeOffer.Offer?
+		return if offer and card() then offer() else nil
+	end
+	local function offerState(): UpgradeOffer.State?
+		local current = shownOffer()
+		return if current then current.state else nil
+	end
 	local function line(index: number): Facts.Line?
 		local current = card()
 		return if current then current.lines[index] else nil
@@ -203,6 +221,108 @@ return function(card: () -> Facts.Card?): Frame
 			}),
 		}),
 		rows,
+		-- Upgrade, with its price and what it gives: pink like the Upgrade tool when it can be bought, plain when it
+		-- needs more cash or an unlock (a press then says why), and grey at the top Level.
+		Pressable({
+			Name = "Upgrade",
+			LayoutOrder = 100,
+			Size = UDim2.new(1, 0, 0, BUTTON),
+			radius = Theme.radius.medium,
+			lip = 5,
+			fill = function()
+				return if offerState() == "buy" then Theme.fills.pink else Theme.fills.panel
+			end,
+			disabled = function()
+				return offerState() == "top"
+			end,
+			breathe = function()
+				return offerState() == "buy"
+			end,
+			Visible = function()
+				return shownOffer() ~= nil
+			end,
+			onActivated = function()
+				if onUpgrade then
+					onUpgrade()
+				end
+			end,
+			New("UIPadding")({
+				PaddingLeft = UDim.new(0, 10),
+				PaddingRight = UDim.new(0, 10),
+				PaddingTop = UDim.new(0, 4),
+				PaddingBottom = UDim.new(0, 4),
+			}),
+			Icon({
+				name = "upgrade",
+				size = 34,
+				AnchorPoint = Vector2.new(0, 0.5),
+				Position = UDim2.fromScale(0, 0.5),
+			}),
+			Label({
+				Name = "Title",
+				size = 22,
+				Text = function()
+					local current = shownOffer()
+					return if current and current.state == "top"
+						then Strings.build.offer.top
+						else Strings.build.offer.button
+				end,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				Position = UDim2.fromOffset(42, 0),
+				Size = UDim2.new(1, -42, 0.55, 0),
+			}),
+			Label({
+				Name = "Price",
+				size = 24,
+				TextXAlignment = Enum.TextXAlignment.Right,
+				Size = UDim2.fromScale(1, 0.55),
+				Visible = function()
+					local current = shownOffer()
+					return current ~= nil and current.state ~= "top"
+				end,
+				Text = function()
+					local current = shownOffer()
+					return if current then NumberFormat.cash(current.price) else ""
+				end,
+				color = function()
+					local state = offerState()
+					if state == "short" then
+						return Theme.colors.danger
+					end
+					return if state == "locked" then Theme.colors.muted else Theme.colors.gold
+				end,
+			}),
+			Label({
+				Name = "Gives",
+				size = 15,
+				font = "bodyHeavy",
+				TextXAlignment = Enum.TextXAlignment.Left,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+				Position = UDim2.new(0, 42, 0.55, 0),
+				Size = UDim2.new(1, -42, 0.45, 0),
+				Text = function()
+					local current = shownOffer()
+					if current == nil then
+						return ""
+					end
+					-- Short of cash, the red price says so and the line still says what it would give.
+					return if current.state == "locked" and current.why then current.why else current.gives
+				end,
+				color = function()
+					return if offerState() == "locked" then Theme.colors.danger else Theme.colors.white
+				end,
+			}),
+			KeyHint({
+				action = "UpgradeHere",
+				size = 20,
+				Position = UDim2.fromOffset(-16, -12),
+				ZIndex = 6,
+				Visible = function()
+					local state = offerState()
+					return state ~= nil and state ~= "top"
+				end,
+			}),
+		}),
 		Label({
 			Name = "Foot",
 			size = 14,

@@ -20,7 +20,8 @@
 -- A Studio test can invoke ServerStorage.PlayDebug with one of these names, a player, and what follows it. It also has
 -- "ore", an item and a count, to fill a backpack; "place", buildings or the name of a DebugLayouts factory, to put a
 -- factory on their plot for nothing; "clear", to take everything off it; "state", for what the server knows about a
--- player; "events", for the server's events and what they brought to mine; and "expireRush", to run a player's Rush
+-- player; "events", for the server's events and what they brought to mine; "crew", a count and seconds, for stand-ins
+-- for other players hitting the Giant Geode; and "expireRush", to run a player's Rush
 -- Quest out of time. "beacons", a tier and a number of Recores, gives every plot a Star Beacon of that tier and a Core
 -- Drill grown that much, for measuring.
 --
@@ -117,6 +118,66 @@ local commands: { [string]: (player: Player, ...any) -> any } = {
 			return EventService.finish()
 		end
 		return EventService.force(name or "goldRush", player)
+	end,
+	-- Stand-ins for other players at the Giant Geode: `count` copies of the player's character, each in its own colours,
+	-- round the rock, hitting it now and then for `seconds`. Real players can't be had in a single-player test.
+	crew = function(player, count, seconds)
+		local centre, size = EventService.geode()
+		local character = player.Character
+		if centre == nil or size == nil or character == nil then
+			return false
+		end
+		local many = math.clamp(whole(count, 3), 1, 5)
+		local colours = { "#ff4fd8", "#4de8ff", "#ffe14d", "#43e56b", "#ff8a1f" }
+		local stage = Vector3.new(centre.X, centre.Y - size / 2, centre.Z)
+		local outward = Vector3.new(centre.X, 0, centre.Z).Unit
+		local made: { Model } = {}
+		character.Archivable = true
+		for index = 1, many do
+			local copy = character:Clone() :: Model
+			copy.Name = `StandIn{index}`
+			for _, thing in copy:GetDescendants() do
+				if thing:IsA("Shirt") or thing:IsA("Pants") or thing:IsA("ShirtGraphic") or thing:IsA("Script") then
+					thing:Destroy()
+				elseif thing:IsA("BasePart") then
+					thing.Anchored = thing.Name == "HumanoidRootPart"
+				end
+			end
+			local body = copy:FindFirstChildOfClass("BodyColors")
+			if body then
+				local colour = Color3.fromHex(colours[index])
+				body.TorsoColor3 = colour
+				body.LeftArmColor3, body.RightArmColor3 = colour, colour
+			end
+			local humanoid = copy:FindFirstChildOfClass("Humanoid")
+			if humanoid then
+				humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+			end
+			-- Round the side of the rock that faces the shaft, a step back from it.
+			local angle = (index - (many + 1) / 2) * 0.55
+			local away = CFrame.fromAxisAngle(Vector3.yAxis, angle):VectorToWorldSpace(-outward)
+			local foot = stage + away * (size / 2 + 3)
+			copy:PivotTo(CFrame.lookAt(foot + Vector3.yAxis * 3, Vector3.new(centre.X, foot.Y + 3, centre.Z)))
+			copy.Parent = workspace
+			table.insert(made, copy)
+		end
+		character.Archivable = false
+		task.spawn(function()
+			local deadline = os.clock() + whole(seconds, 20)
+			local turn = 0
+			while os.clock() < deadline do
+				turn += 1
+				local copy = made[turn % #made + 1]
+				if not EventService.standInHit(-1000 - (turn % #made), copy:GetPivot().Position) then
+					break
+				end
+				task.wait(0.9 / #made)
+			end
+			for _, copy in made do
+				copy:Destroy()
+			end
+		end)
+		return true
 	end,
 	hyper = function(player)
 		return VeinService.begin(player)

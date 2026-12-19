@@ -410,6 +410,8 @@ function FactoryView.ghost(
 		config = config,
 	})
 	local solid = SOLID_GHOSTS[Kinds.of[typeId]] == true
+	-- Every way in shows at full strength on a ghost.
+	Mouths.wake(drawn.model, true)
 	for _, part in drawn.parts do
 		-- The ways in and out stay bright, so that which way it faces can't be missed.
 		local isOpening = part:GetAttribute(Mouths.ATTRIBUTE) == true and part.Material == Enum.Material.Neon

@@ -147,7 +147,7 @@ Server events trigger every 10 minutes, last 60-90 s, and keep a countdown visib
 1. **Meteor Shower:** glowing meteors fall on public ledges and plots; hand-mine them for ore bursts and gems. They never land on a building or a belt, and go when it ends.
 2. **Gold Rush:** variant luck x5 for everyone. The shaft takes a gold tint and belts sparkle.
 3. **Overdrive:** after a short charge, doubles drills and machines only (sets `speedPermille` to `2000`); belts do not change speed.
-4. **Giant Geode:** appears on the event stage on the Top Rim; everyone hits it against a shared meter, and when it cracks the event ends and everyone who hit it gets a gem reveal and Sparks. If it runs out first, they are told it got away.
+4. **Giant Geode:** appears on the event stage on the Top Rim; everyone hits it against a shared meter, and when it cracks the event ends and everyone who hit it gets a gem reveal and Sparks. If it runs out first, they are told it got away. It shows that it is done together: under its meter a pink line counts the miners who have hit it ("3 miners smashing!"), and each time another player hits it they glow pink for a moment, pink sparks fly off the rock on their side, and a "+1" rises over them.
 
 A new player also gets a meteor of their own about 5 minutes in, when no server event is due.
 

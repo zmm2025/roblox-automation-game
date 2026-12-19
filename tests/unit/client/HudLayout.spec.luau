@@ -466,4 +466,15 @@ describe("the HUD's layout", function()
 			end
 		end
 	end)
+
+	it("keeps the Stop button on the line over the build bar clear of the slots, and easy to hit", function()
+		for _, compact in { false, true } do
+			local bar = HudLayout.of(compact).bar
+			-- It stands out past the line by the same amount above and below, never as far as the slots.
+			expect((bar.stop.height - bar.tip) / 2 <= bar.tipGap).toBe(true)
+			expect(bar.stop.height >= bar.tip).toBe(true)
+			-- Wide enough for the cross, "Stop" and the key.
+			expect(bar.stop.width >= bar.stop.height * 2.5).toBe(true)
+		end
+	end)
 end)

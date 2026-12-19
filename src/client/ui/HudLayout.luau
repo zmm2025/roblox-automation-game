@@ -101,6 +101,8 @@ HudLayout.REGULAR = {
 		tip = 28,
 		tipGap = 6,
 		bottom = 10,
+		-- The Stop button at the end of that line while a tool is on: a little taller than the line, to be easy to hit.
+		stop = { width = 96, height = 32 },
 	},
 	centreShift = 0,
 }
@@ -133,6 +135,7 @@ HudLayout.COMPACT = {
 		tip = 18,
 		tipGap = 4,
 		bottom = 4,
+		stop = { width = 72, height = 26 },
 	},
 	-- Keeps the hotbar clear of the buttons beside the jump button.
 	centreShift = -34,
