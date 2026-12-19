@@ -104,6 +104,8 @@ local TRACE_TICKS = 10
 -- marked somewhere else.
 local BADGE_STUDS = Vector2.new(9.5, 2)
 local ICON_STUDS = 2
+-- How far over the top of a machine, gems and all, the foot of its status badge floats.
+local BADGE_LIFT = 0.5
 -- The arrow out of the front.
 local ARROW_SIZE = Vector3.new(0.45, 0.3, 1.7)
 local ARROW_COLOR = Color3.fromHex("#f4ff3b")
@@ -170,6 +172,8 @@ local function newBadge(): BillboardGui
 	gui.ResetOnSpawn = false
 	gui.Adornee = anchor
 	gui.Size = UDim2.fromScale(BADGE_STUDS.X, BADGE_STUDS.Y)
+	-- It stands on its anchor, so that however big it is drawn, it never reaches down into the machine.
+	gui.SizeOffset = Vector2.new(0, 0.5)
 	local pill = Instance.new("Frame")
 	pill.Name = "Pill"
 	pill.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -348,7 +352,7 @@ local function showFuel(building: Building, machine: Machine, now: number)
 	gui.Enabled = true
 	local drawn = building.drawn
 	local anchor = gui.Adornee :: Attachment
-	anchor.WorldPosition = (drawn.origin * CFrame.new(0, drawn.height + FUEL_ART.studs * 0.7, 0)).Position
+	anchor.WorldPosition = (drawn.origin * CFrame.new(0, drawn.crown + FUEL_ART.studs * 0.7, 0)).Position
 	local beat = 0.5 + 0.5 * math.sin(now * 6 + building.key)
 	local studs = FUEL_ART.studs * (0.9 + 0.2 * beat)
 	WorldLabels.resize(gui, studs, studs)
@@ -569,6 +573,7 @@ function Machines.tick(world: Sim.World, plotIndex: number)
 			end
 			-- The simulation names an item it can't use whatever it is doing, and one it is short of only when idle.
 			local idle = status == "IdleNoInput"
+			local placedAt = building.placedAt
 			Stall.step(machine.watch, {
 				kind = building.kind,
 				status = machine.status,
@@ -576,6 +581,7 @@ function Machines.tick(world: Sim.World, plotIndex: number)
 				taken = machine.taken,
 				refused = if idle then nil else item,
 				needs = if idle then item else nil,
+				new = placedAt ~= nil and os.clock() - placedAt < Content.tuning.newMachineQuietSeconds,
 			})
 			local shown = machine.ticked > STATUS_TICKS
 			machine.reason = if shown then machine.watch.reason else nil
@@ -715,7 +721,8 @@ local function showBadge(building: Building, machine: Machine, now: number, comp
 	local drawn = building.drawn
 	local bob = math.sin(now * 3 + building.key) * 0.15
 	local anchor = gui.Adornee :: Attachment
-	anchor.WorldPosition = (drawn.origin * CFrame.new(0, drawn.height + 1.6 + bob, 0)).Position
+	-- Over the gems of an upgraded one, so that nothing of the machine's covers its words.
+	anchor.WorldPosition = (drawn.origin * CFrame.new(0, drawn.crown + BADGE_LIFT + bob, 0)).Position
 	local beat = 0.5 + 0.5 * math.sin(now * 5 + building.key);
 	(pill:FindFirstChild("Ring") :: UIStroke).Thickness = 2 + 2 * beat
 end
@@ -844,7 +851,8 @@ function Machines.frame(now: number, dt: number, alphaOf: (plotIndex: number) ->
 				if boost > 1 then
 					level += BOOST_GLOW * (0.8 + 0.2 * math.sin(now * BOOST_BREATH + building.key))
 					local beat = (now + building.key * 0.13) % BOOST_SPARK_SECONDS
-					if beat < dt then
+					-- Not while it says why it has stopped: the sparks would fly through its words.
+					if beat < dt and machine.reason == nil then
 						Effects.burst(drawn.origin.Position + Vector3.yAxis * (drawn.height + 0.5), BOOST_SPARK, 5)
 					end
 				end

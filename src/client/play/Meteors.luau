@@ -23,6 +23,7 @@ local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Strikes = require(ReplicatedStorage.Shared.rules.Strikes)
 local Text = require(ReplicatedStorage.Shared.util.Text)
 local Theme = require("../ui/Theme")
+local WorldLabels = require("../ui/WorldLabels")
 local Visuals = require(ReplicatedStorage.Shared.content.Visuals)
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
 local Wording = require("../ui/Wording")
@@ -132,6 +133,8 @@ local function newLabel(parent: Instance, height: number, withBar: boolean): (Te
 	billboard.LightInfluence = 0
 	billboard.MaxDistance = if withBar then 400 else 120
 	billboard.Parent = parent
+	-- Not drawn behind the HUD, such as the guide's line or the quest card.
+	WorldLabels.keepClear(billboard)
 	local label = Instance.new("TextLabel")
 	label.BackgroundTransparency = 1
 	label.Size = UDim2.fromScale(1, if withBar then GEODE_LABEL.name else 1)

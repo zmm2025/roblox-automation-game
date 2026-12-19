@@ -161,3 +161,22 @@ describe("duration", function()
 		})
 	end)
 end)
+
+describe("chance", function()
+	it("tells the rarest finds apart, to two significant figures", function()
+		cases(NumberFormat.chance, {
+			{ 600_000, "60" },
+			{ 250_000, "25" },
+			{ 40_000, "4" },
+			{ 9_000, "0.9" },
+			{ 900, "0.09" },
+			{ 100, "0.01" },
+			{ 123_456, "12" },
+			{ 12_345, "1.2" },
+		})
+	end)
+
+	it("never says a chance is nothing", function()
+		cases(NumberFormat.chance, { { 0, "0.0001" }, { 1, "0.0001" } })
+	end)
+end)

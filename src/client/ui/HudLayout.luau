@@ -253,6 +253,8 @@ function HudLayout.place(input: Input): Placed
 	-- as on a phone: then it goes over the line for the few seconds it is up.
 	local bannerTop = strip.height + look.banner.gap
 	local bannerBottom = bannerTop + look.banner.height
+	-- It drops in from over the top of the screen, so on the right it keeps clear of anything on its way down too, such
+	-- as the slim quest card while building, which sits higher than the banner ends up.
 	local function across(withGuide: boolean): (number, number)
 		local leftEdge, rightEdge = 0, width
 		for _, one in { cash, bag, rail } do
@@ -265,7 +267,7 @@ function HudLayout.place(input: Input): Placed
 			else nil
 		local guides: { Rect? } = if withGuide then { guide, pointer } else {}
 		for _, one in { gear, gauge, order, rush, guides[1], guides[2] } :: { Rect? } do
-			if one and one.top < bannerBottom and bannerTop < one.bottom then
+			if one and one.top < bannerBottom then
 				rightEdge = math.min(rightEdge, one.left - gap)
 			end
 		end
@@ -393,6 +395,44 @@ function HudLayout.rects(placed: Placed): { [string]: Rect }
 		rects[name] = one :: Rect
 	end
 	return rects
+end
+
+-- Where words floating in the world aren't drawn, so that none sits behind the HUD: the top strip, the cash and the
+-- bag, the layer buttons, the menu while it shows, the quest card and the guide's line under it, and the Rush card.
+function HudLayout.keepOut(placed: Placed, width: number, strip: Strip, building: boolean): { Rect }
+	local rects: { Rect } = { rect(0, 0, width, strip.height), placed.cash, placed.bag, placed.gauge, placed.gear }
+	local maybe: { Rect? } = { placed.order, placed.guide, placed.rush, if building then placed.tools else placed.rail }
+	for _, one in maybe do
+		if one then
+			table.insert(rects, one)
+		end
+	end
+	return rects
+end
+
+-- A chip along the top, as shares of its height: the padding at each end, the gap between the things in it, and, for a
+-- button at its end such as the event chip's Home, the extra room before the button, which keeps the button's outline
+-- off the words before it, and the room round the button's word.
+HudLayout.CHIP = { padLeft = 0.22, padRight = 0.42, gap = 0.18, outline = 4, buttonGap = 0.16, buttonPad = 0.6 }
+
+-- How wide a button at the end of a chip is, round a word that wide.
+function HudLayout.chipButton(height: number, word: number): number
+	return math.ceil(word + height * HudLayout.CHIP.buttonPad)
+end
+
+-- How wide a chip of some height is round things that wide, and a button round a word `button` wide at its end, if it
+-- has one: its padding, the gaps between them, and its outline.
+function HudLayout.chipWidth(height: number, widths: { number }, button: number?): number
+	local look = HudLayout.CHIP
+	local wide = height * (look.padLeft + look.padRight)
+	local all = table.clone(widths)
+	if button then
+		table.insert(all, height * look.buttonGap + HudLayout.chipButton(height, button))
+	end
+	for index, width in all do
+		wide += width + (if index > 1 then height * look.gap else 0)
+	end
+	return math.ceil(wide + look.outline)
 end
 
 function HudLayout.overlaps(a: Rect, b: Rect): boolean
