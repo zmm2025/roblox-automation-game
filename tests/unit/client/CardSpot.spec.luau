@@ -39,6 +39,18 @@ local function hudFor(screen: Screen, building: boolean): CardSpot.Hud
 	local scaling = Scaling.compute(screen.width, screen.height, screen.touch)
 	local scale = scaling.scale
 	local width, height = screen.width / scale, screen.height / scale
+	-- Roblox's jump button by touch: 70 pixels on a phone and 120 on a tablet, in the bottom right corner.
+	local jump: HudLayout.Rect? = nil
+	if screen.touch then
+		local size = if screen.height < 600 then 70 else 120
+		local right, bottom = screen.width - (if screen.height < 600 then 25 else 50), screen.height - 20
+		jump = {
+			left = (right - size) / scale,
+			top = (bottom - size) / scale,
+			right = right / scale,
+			bottom = bottom / scale,
+		}
+	end
 	local placed = HudLayout.place({
 		compact = scaling.compact,
 		width = width,
@@ -49,11 +61,14 @@ local function hudFor(screen: Screen, building: boolean): CardSpot.Hud
 		rush = true,
 		building = building,
 		touch = screen.touch,
+		jump = jump,
 		railButtons = 4,
 	})
 	return {
 		placed = placed,
 		screen = { x = width, y = height },
+		compact = scaling.compact,
+		jump = jump,
 		laneWidth = if scaling.compact then LANE.compact else LANE.regular,
 	}
 end
@@ -71,6 +86,11 @@ local function coveredBy(hud: CardSpot.Hud, spot: CardSpot.Spot, size: Point): {
 	named.guide = hud.placed.guide
 	local lane = hud.placed.lane
 	named.lane = { left = lane.right - hud.laneWidth, top = lane.top, right = lane.right, bottom = lane.bottom }
+	local look = HudLayout.of(hud.compact)
+	if hud.jump == nil then
+		local x, y = hud.screen.x - look.margin, hud.screen.y - look.margin
+		named.hammer = { left = x - look.hammer, top = y - look.hammer, right = x, bottom = y }
+	end
 	-- The menu slides away while building.
 	if hud.placed.bar then
 		named.rail = nil
@@ -102,12 +122,14 @@ describe("CardSpot", function()
 			local hud = hudFor(screen, false)
 			local size = sizeOf(hud, POINTED)
 			local banner = hud.placed.banner
-			-- The middle of the screen, and just under the banner, where an event's banner drops in over a vein.
+			-- The middle of the screen, just under the banner, where an event's banner drops in over a vein, low down, and
+			-- in the bottom-right corner by the hammer.
 			for _, point in
 				{
 					{ x = hud.screen.x / 2, y = hud.screen.y / 2 },
 					{ x = (banner.left + banner.right) / 2, y = banner.bottom + 20 },
 					{ x = hud.screen.x * 0.4, y = hud.screen.y * 0.7 },
+					{ x = hud.screen.x * 0.88, y = hud.screen.y * 0.92 },
 				}
 			do
 				local spot = CardSpot.beside(hud, size, point)

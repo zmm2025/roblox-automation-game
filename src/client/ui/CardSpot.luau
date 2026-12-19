@@ -22,8 +22,16 @@ export type Point = { x: number, y: number }
 
 type Rect = HudLayout.Rect
 
--- The HUD the card keeps clear of: where everything is, the size of the screen, and how wide the notice lane is.
-export type Hud = { placed: HudLayout.Placed, screen: Point, laneWidth: number }
+-- The HUD the card keeps clear of: where everything is, the size of the screen, which layout it is, how wide the notice
+-- lane is, Roblox's jump button if there is one, and anything else that is up, such as the card for something new.
+export type Hud = {
+	placed: HudLayout.Placed,
+	screen: Point,
+	compact: boolean,
+	laneWidth: number,
+	jump: Rect?,
+	extra: { Rect }?,
+}
 
 local function rect(left: number, top: number, size: Point): Rect
 	return { left = left, top = top, right = left + size.x, bottom = top + size.y }

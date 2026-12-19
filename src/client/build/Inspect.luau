@@ -266,8 +266,20 @@ end
 -- Where the HUD is now, for the card to keep clear of.
 local function hudNow(): CardSpot.Hud
 	local size = Viewport.size()
-	local lane = if Viewport.compact() then Lane.COMPACT else Lane.REGULAR
-	return { placed = Placed.now(), screen = { x = size.X, y = size.Y }, laneWidth = lane.width }
+	local compact = Viewport.compact()
+	local lane = if compact then Lane.COMPACT else Lane.REGULAR
+	local jump = Viewport.jumpButton()
+	local newCard = Lane.newCard(size, compact)
+	return {
+		placed = Placed.now(),
+		screen = { x = size.X, y = size.Y },
+		compact = compact,
+		laneWidth = lane.width,
+		jump = if jump
+			then { left = jump.left, top = jump.top, right = jump.left + jump.width, bottom = jump.top + jump.height }
+			else nil,
+		extra = if newCard then { newCard } else nil,
+	}
 end
 
 -- In design pixels, like the HUD: the card is in a ScalingRoot of its own.
