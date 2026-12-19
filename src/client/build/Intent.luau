@@ -125,7 +125,15 @@ end
 
 -- The sides of a building that take things in and send them out: a word over each side, and with `arrows`, an arrow
 -- beside each cell.
-local function addFlow(intent: Intent, floor: number, typeId: string, x: number, z: number, rot: number, arrows: boolean)
+local function addFlow(
+	intent: Intent,
+	floor: number,
+	typeId: string,
+	x: number,
+	z: number,
+	rot: number,
+	arrows: boolean
+)
 	local sides: { [number]: { x: number, z: number, count: number, way: Openings.Way } } = {}
 	for _, opening in Openings.of(typeId, rot) do
 		local dir = opening.dir

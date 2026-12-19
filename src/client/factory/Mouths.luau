@@ -235,11 +235,8 @@ function Mouths.build(
 		local dir = opening.dir
 		ways[dir] = opening.way
 		-- Which cell along the side this is, counted the way addSide counts them.
-		local middle = Vector3.new(
-			(opening.x + 0.5) * CELL - width * CELL / 2,
-			0,
-			(opening.z + 0.5) * CELL - depth * CELL / 2
-		)
+		local middle =
+			Vector3.new((opening.x + 0.5) * CELL - width * CELL / 2, 0, (opening.z + 0.5) * CELL - depth * CELL / 2)
 		local along = if dir % 2 == 0 then width else depth
 		local across = turn(dir):VectorToObjectSpace(middle).X
 		local index = math.round((across + along * CELL / 2) / CELL + 0.5)
