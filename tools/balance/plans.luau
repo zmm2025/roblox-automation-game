@@ -487,7 +487,7 @@ local Plans: { { Step } } = {
 			-- With its Forge at once, as its belt can lead to a Crafter, which can't use ore.
 			id = "3-back-left",
 			about = "Drill and Forge on the back left node, joining the left belt",
-			needs = { "3-left" },
+			needs = { "3-left", "3-crown" },
 			ops = { place("drill", 3, 6, 6, S), place("forge", 3, 6, 8, S), belt(3, { 7, 10, 7, 19 }, S) },
 		},
 		{
@@ -548,6 +548,7 @@ local Plans: { { Step } } = {
 		{
 			id = "3-edge-left",
 			about = "Drill on the left edge node",
+			needs = { "3-crown" },
 			ops = { place("drill", 3, 1, 17, S), belt(3, { 2, 19, 2, 23, 9, 23 }, E) },
 		},
 		{

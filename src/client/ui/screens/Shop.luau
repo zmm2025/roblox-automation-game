@@ -431,6 +431,13 @@ return function(): any
 		})
 	end
 
+	-- Whether rows are hidden below the bottom edge, so a row cut off there reads as "scroll for more".
+	local more = Vide.source(false)
+	local function measure(frame: ScrollingFrame)
+		more(frame.CanvasPosition.Y + frame.AbsoluteWindowSize.Y < frame.AbsoluteCanvasSize.Y - 4)
+	end
+	local fade = layout.row * 0.6
+
 	return New("Frame")({
 		Name = "Shop",
 		BackgroundTransparency = 1,
@@ -472,6 +479,41 @@ return function(): any
 				Padding = UDim.new(0, layout.gap),
 			}),
 			rows,
+			Vide.action(function(frame: ScrollingFrame)
+				for _, property in { "CanvasPosition", "AbsoluteWindowSize", "AbsoluteCanvasSize" } do
+					frame:GetPropertyChangedSignal(property):Connect(function()
+						measure(frame)
+					end)
+				end
+				measure(frame)
+			end),
+		}),
+		New("Frame")({
+			Name = "More",
+			AnchorPoint = Vector2.new(0, 1),
+			Position = UDim2.new(0, 0, 1, -6),
+			Size = UDim2.new(1, -12, 0, fade),
+			BackgroundColor3 = Theme.fills.panel.bottom,
+			BorderSizePixel = 0,
+			ZIndex = 5,
+			Visible = more,
+			New("UIGradient")({
+				Rotation = 90,
+				Transparency = NumberSequence.new({
+					NumberSequenceKeypoint.new(0, 1),
+					NumberSequenceKeypoint.new(0.7, 0.1),
+					NumberSequenceKeypoint.new(1, 0),
+				}),
+			}),
+			Label({
+				Text = Strings.shop.more,
+				size = layout.effect,
+				color = Theme.colors.muted,
+				AnchorPoint = Vector2.new(0.5, 1),
+				Position = UDim2.new(0.5, 0, 1, -2),
+				Size = UDim2.new(1, 0, 0, layout.effect + 4),
+				ZIndex = 6,
+			}),
 		}),
 	})
 end

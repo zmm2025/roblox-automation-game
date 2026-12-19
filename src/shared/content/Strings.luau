@@ -787,6 +787,8 @@ return {
 		-- Buys as many levels as there is cash for. It shows only when that is two or more: what it buys, over what they
 		-- cost in all.
 		buyMax = "Max",
+		-- Over the bottom of the list while more rows are hidden below.
+		more = "Scroll for more",
 		maxLevels = "Buy {count}",
 		maxSparks = "{count} Sparks",
 		boughtMany = "+{count} levels!",

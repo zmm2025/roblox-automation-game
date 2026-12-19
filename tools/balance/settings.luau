@@ -136,7 +136,8 @@ local Settings = {
 	-- Building again after a Recore, what costs less than this much income comes first.
 	cheapSeconds = 20,
 	-- How much further along than the others the deepest floor may get, as a share of each floor, while building again.
-	rebuildLead = 0.3,
+	-- Half, so that a Crafter the goal needs comes back before the floors above are whole.
+	rebuildLead = 0.5,
 	-- Even a player who doesn't mine does, when a quest gets nowhere for this long.
 	stuckSeconds = 30,
 	-- A backpack with room for fewer hits than this is too small.
