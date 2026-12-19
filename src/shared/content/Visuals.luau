@@ -284,8 +284,8 @@ local Visuals = {
 
 	-- Where things go into a machine and where they come out, the same on every machine, the Core and the ghosts: a
 	-- dark slot for each cell, framed in `take`, and an open gate in `give`. Blue and amber stay apart for colour-blind players.
-	-- `quiet` is the rim of a way in that nothing feeds yet.
-	openings = { take = "#3d9bff", give = "#ffb224", throat = "#140a24", quiet = "#264a86" },
+	-- `quiet` is the rim of a way in that nothing feeds yet, and `lit` the rim of one that something does.
+	openings = { take = "#3d9bff", give = "#ffb224", throat = "#140a24", quiet = "#264a86", lit = "#7cc6ff" },
 	-- What floats over a machine that can't put down what it made.
 	blocked = "#ffb020",
 	-- The ring round the badge over a stopped drill or machine, by why it stopped. Needing an item uses the item's colour.

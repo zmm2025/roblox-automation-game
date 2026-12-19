@@ -26,7 +26,8 @@ local Mouths = {}
 Mouths.TAKE = Colors.of(Visuals.openings.take)
 Mouths.GIVE = Colors.of(Visuals.openings.give)
 -- A way in's rim, lit and quiet.
-Mouths.TAKE_GLOW = Colors.glow(Visuals.openings.take)
+-- Lit, a little paler than `take`, so that it still stands out on the blue floors of the deeper layers.
+Mouths.TAKE_GLOW = Colors.scale(Colors.of(Visuals.openings.lit), 0.85)
 Mouths.TAKE_QUIET = Colors.of(Visuals.openings.quiet)
 -- On every part made here, so that a ghost's tint leaves the two colours alone.
 Mouths.ATTRIBUTE = "Opening"
