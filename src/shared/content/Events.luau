@@ -28,7 +28,7 @@ local Events = {
 
 	goldRush = {
 		-- Times as many rare variants, for everyone.
-		luckPermille = 5_000,
+		luckPermille = 3_000,
 	},
 
 	overdrive = {
@@ -68,8 +68,8 @@ local Events = {
 
 	giantGeode = {
 		-- The shared meter: hits needed for each player in the server, and at least this many.
-		hitsPerPlayer = 40,
-		leastHits = 40,
+		hitsPerPlayer = 60,
+		leastHits = 100,
 		-- Gems for each player who hit it, sold for them on the spot. The same weights as the Geode Cracker.
 		gems = 3,
 		-- On top of the event's own Sparks, when it cracks.

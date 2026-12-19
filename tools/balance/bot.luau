@@ -490,7 +490,8 @@ local function onProgress(self: Bot, event: Progress.Event)
 		noteGoal(self, event.layer, event.quest, #Progress.goals(self.progress, event.layer, event.quest), true)
 		for _, unlock in event.unlocks do
 			Upgrades.grant(self.levels, unlock)
-			if unlock.kind == "recipe" then
+			-- A quest claimed again after a Recore unlocks nothing new.
+			if unlock.kind == "recipe" and not self.world:hasRecipe(PLOT, unlock.id) then
 				self.world:apply(PLOT, { kind = "UnlockRecipe", recipeId = unlock.id })
 			elseif unlock.kind == "recore" then
 				self.recoring = true

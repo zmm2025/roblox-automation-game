@@ -15,8 +15,8 @@ local HandTools = {
 		sellRangeStuds = 12,
 	},
 	hyperVein = {
-		minIntervalSeconds = 240,
-		maxIntervalSeconds = 360,
+		minIntervalSeconds = 300,
+		maxIntervalSeconds = 420,
 		durationSeconds = 60,
 		-- Multiplies the ore from each hit.
 		oreMultiplier = 3,
