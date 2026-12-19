@@ -10,6 +10,7 @@ local RunService = game:GetService("RunService")
 
 local Colors = require(script.Parent.Parent.factory.Colors)
 local Content = require(ReplicatedStorage.Shared.content.Content)
+local Crew = require("./Crew")
 local Cues = require("./Cues")
 local Effects = require(script.Parent.Parent.factory.Effects)
 local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
@@ -24,6 +25,7 @@ local Text = require(ReplicatedStorage.Shared.util.Text)
 local Theme = require("../ui/Theme")
 local Visuals = require(ReplicatedStorage.Shared.content.Visuals)
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
+local Wording = require("../ui/Wording")
 
 -- What the server says about one.
 export type Wired = {
@@ -41,6 +43,8 @@ export type Wired = {
 	mini: boolean,
 	-- When it goes if it isn't mined, on the server's clock, or 0.
 	endsAt: number,
+	-- The Giant Geode's: how many players have hit it.
+	crew: number?,
 }
 
 type Set = { parts: { BasePart }, pieces: { Pieces.Piece } }
@@ -57,6 +61,8 @@ type Drawn = {
 	ring: Part?,
 	label: TextLabel,
 	bar: Frame?,
+	-- Under the Giant Geode's meter, how many are hitting it.
+	crewLabel: TextLabel?,
 	sparks: ParticleEmitter,
 	-- Falling until this time on os.clock().
 	landsAt: number,
@@ -114,9 +120,13 @@ local function isMine(wired: Wired): boolean
 	return wired.floor <= Store.deepestFloor()
 end
 
-local function newLabel(parent: Instance, height: number, withBar: boolean): (TextLabel, Frame?)
+-- The Giant Geode's label: its name and hits, its meter, and its crew under that, in shares of its height.
+local GEODE_LABEL = { wide = 260, high = 104, name = 0.37, bar = { 0.43, 0.26 }, crew = { 0.73, 0.27 } }
+
+local function newLabel(parent: Instance, height: number, withBar: boolean): (TextLabel, Frame?, TextLabel?)
 	local billboard = Instance.new("BillboardGui")
-	billboard.Size = UDim2.fromOffset(if withBar then 260 else 140, if withBar then 76 else 34)
+	billboard.Size =
+		UDim2.fromOffset(if withBar then GEODE_LABEL.wide else 140, if withBar then GEODE_LABEL.high else 34)
 	billboard.StudsOffsetWorldSpace = Vector3.new(0, height, 0)
 	billboard.AlwaysOnTop = true
 	billboard.LightInfluence = 0
@@ -124,7 +134,7 @@ local function newLabel(parent: Instance, height: number, withBar: boolean): (Te
 	billboard.Parent = parent
 	local label = Instance.new("TextLabel")
 	label.BackgroundTransparency = 1
-	label.Size = UDim2.fromScale(1, if withBar then 0.5 else 1)
+	label.Size = UDim2.fromScale(1, if withBar then GEODE_LABEL.name else 1)
 	label.FontFace = Theme.fonts.display
 	label.TextScaled = true
 	label.TextColor3 = Theme.colors.white
@@ -134,12 +144,12 @@ local function newLabel(parent: Instance, height: number, withBar: boolean): (Te
 	stroke.Parent = label
 	label.Parent = billboard
 	if not withBar then
-		return label, nil
+		return label, nil, nil
 	end
 	local track = Instance.new("Frame")
 	track.BackgroundColor3 = Theme.colors.track
-	track.Position = UDim2.fromScale(0.05, 0.58)
-	track.Size = UDim2.fromScale(0.9, 0.36)
+	track.Position = UDim2.fromScale(0.05, GEODE_LABEL.bar[1])
+	track.Size = UDim2.fromScale(0.9, GEODE_LABEL.bar[2])
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(1, 0)
 	corner.Parent = track
@@ -153,7 +163,15 @@ local function newLabel(parent: Instance, height: number, withBar: boolean): (Te
 	corner:Clone().Parent = bar
 	bar.Parent = track
 	track.Parent = billboard
-	return label, bar
+	-- Its crew, in the Geode's pink, so that it reads as something everyone is doing together.
+	local crew = label:Clone()
+	crew.Name = "Crew"
+	crew.Position = UDim2.fromScale(0, GEODE_LABEL.crew[1])
+	crew.Size = UDim2.fromScale(1, GEODE_LABEL.crew[2])
+	crew.TextColor3 = Colors.glow(Visuals.events.giantGeode)
+	crew.Text = ""
+	crew.Parent = billboard
+	return label, bar, crew
 end
 
 local function newSparks(parent: Instance, color: Color3): ParticleEmitter
@@ -180,7 +198,7 @@ local function newDrawn(isGeode: boolean): Drawn
 	light.Range = if isGeode then 40 else 16
 	light.Brightness = if isGeode then 3 else 2
 	light.Parent = carrier
-	local label, bar = newLabel(carrier, if isGeode then 14 else 4, isGeode)
+	local label, bar, crewLabel = newLabel(carrier, if isGeode then 14 else 4, isGeode)
 	local ring: Part? = nil
 	if not isGeode then
 		local made = Pieces.block(Vector3.one, Color3.new(1, 1, 1), Enum.Material.Neon)
@@ -198,6 +216,7 @@ local function newDrawn(isGeode: boolean): Drawn
 		ring = ring,
 		label = label,
 		bar = bar,
+		crewLabel = crewLabel,
 		sparks = newSparks(carrier, glow),
 		landsAt = 0,
 		fallFrom = Vector3.zero,
@@ -342,6 +361,9 @@ local function setLabel(one: Drawn)
 		if one.bar then
 			one.bar.Size = UDim2.fromScale(1 - wired.left / math.max(wired.needed, 1), 1)
 		end
+		if one.crewLabel then
+			one.crewLabel.Text = Wording.crew(wired.crew or 0)
+		end
 		return
 	end
 	local left = if (wired.endsAt or 0) > 0 then wired.endsAt - workspace:GetServerTimeNow() else math.huge
@@ -453,12 +475,18 @@ local function crack(one: Drawn, big: boolean)
 	Cues.play(if big and one.isGeode then "GeodeCrack" else "Crack", centre)
 end
 
-local function struck(id: number, left: number)
+local function struck(id: number, left: number, crew: number?, hitters: { Crew.Hitter }?)
 	local one = drawn[id]
 	if one == nil then
 		return
 	end
 	one.wired.left = left
+	if one.isGeode then
+		one.wired.crew = math.max(crew or 0, one.wired.crew or 0)
+		if hitters and #hitters > 0 then
+			Crew.hits(hitters, centreOf(one.wired), one.wired.size)
+		end
+	end
 	one.shook = os.clock() + SHAKE_SECONDS
 	one.moved = true
 	setLabel(one)
@@ -529,7 +557,7 @@ function Meteors.hear(message: any)
 			add(wired, not message.all)
 		end
 	elseif message.kind == "Struck" then
-		struck(message.id, message.left)
+		struck(message.id, message.left, message.crew, message.hitters)
 	elseif message.kind == "StrikeGone" then
 		gone(message.id, message.mined)
 	end

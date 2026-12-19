@@ -18,6 +18,13 @@ export type Rect = {
 
 local LabelLayout = {}
 
+-- How much each kind of label matters, when two would overlap: the higher keeps its place. A machine's badge or icon
+-- comes before a lift or pad sign, so a sign moves out of the way rather than sitting across a machine's status.
+LabelLayout.BREAK = 4
+LabelLayout.BADGE = 3
+LabelLayout.ICON = 2
+LabelLayout.SIGN = 1
+
 -- The least height of a label on the screen, in pixels, where it can still be read.
 LabelLayout.MIN_HEIGHT = 26
 -- The most, in design pixels: the caller makes it pixels with the UI's scale. Close up, a label is no bigger than the

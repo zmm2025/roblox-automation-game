@@ -14,11 +14,11 @@ local Viewport = require("./Viewport")
 
 local WorldLabels = {}
 
--- How much each kind of label matters, when two would overlap: the higher keeps its place.
-WorldLabels.BREAK = 4
-WorldLabels.SIGN = 3
-WorldLabels.BADGE = 2
-WorldLabels.ICON = 1
+-- How much each kind of label matters, when two would overlap: see LabelLayout.
+WorldLabels.BREAK = LabelLayout.BREAK
+WorldLabels.BADGE = LabelLayout.BADGE
+WorldLabels.ICON = LabelLayout.ICON
+WorldLabels.SIGN = LabelLayout.SIGN
 
 -- The most each kind is drawn, in design pixels high.
 local MOST_HEIGHT: { [number]: number } = {

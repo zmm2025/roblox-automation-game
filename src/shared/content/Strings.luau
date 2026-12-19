@@ -932,6 +932,11 @@ return {
 		-- Where a meteor was, when its time ran out before it was mined.
 		meteorFaded = "Meteor faded away",
 		geodeStage = "GIANT GEODE",
+		-- Under the Giant Geode's meter: how many players have hit it, so it reads as done together.
+		crew = "{count} miners smashing!",
+		crewOne = "1 miner smashing!",
+		-- Over another player each time they hit the Giant Geode.
+		crewHit = "+1",
 		-- On the event chip, while the event is on the Top Rim and the player isn't.
 		go = "Go",
 		geodeCracked = "Giant Geode cracked!",

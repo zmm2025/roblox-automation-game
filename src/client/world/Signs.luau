@@ -3,6 +3,10 @@
 -- a button for each floor next to it ("Up to Layer 1", "Down to Layer 3") rides there when tapped. Over the pad on the
 -- Top Rim, a button rides home. Each Item Lift says, as plain words that are no button, where it sends items, or that
 -- its far end can't take any more.
+--
+-- Signs are part of the world: whatever stands in front of one hides it, and a machine's status badge always wins over
+-- a sign, both in what is drawn on top and in where it goes when the two would overlap on the screen (see WorldLabels).
+-- So a sign never sits across a machine and reads as that machine's label.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -74,8 +78,8 @@ local function newSign(): Sign
 	gui.MaxDistance = REACH_STUDS
 	gui.ResetOnSpawn = false
 	gui.Adornee = anchor
-	-- Over the tube and anything else in front of it.
-	gui.AlwaysOnTop = true
+	-- In the world, not over it: a machine in front of a sign hides it, so a sign is never read as that machine's.
+	gui.AlwaysOnTop = false
 	local back = Instance.new("Frame")
 	back.Name = "Back"
 	back.Size = UDim2.fromScale(1, 1)
@@ -140,7 +144,8 @@ local function newPadSign(): PadSign
 	gui.MaxDistance = REACH_STUDS
 	gui.ResetOnSpawn = false
 	gui.Adornee = anchor
-	gui.AlwaysOnTop = true
+	-- Like the Item Lifts' signs, hidden by what stands in front of it.
+	gui.AlwaysOnTop = false
 	gui.Active = true
 	local list = Instance.new("UIListLayout")
 	list.SortOrder = Enum.SortOrder.LayoutOrder
