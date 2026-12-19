@@ -37,6 +37,8 @@ local DOOR_TOP, LINTEL = 2.45, 0.4
 local CHEEK_TOP = 1.7
 local ARROW = 0.62
 local ARROW_THICK = 0.1
+-- A way out's arrowhead: how far past the cheeks it starts, and how far over a belt's deck it floats.
+local OUT_ARROW_GAP, OUT_ARROW_LIFT = 0.08, 0.12
 
 -- Turns a wedge so that its square corner points north, lying flat.
 local DIAGONAL = math.sqrt(0.5)
@@ -135,8 +137,17 @@ local function addSide(list: { Made }, side: CFrame, cells: number, way: Opening
 		end
 		for i = 1, cells do
 			local x = -half + (i - 0.5) * CELL
-			-- Pointing out, on the deck just inside the edge.
-			arrowhead(list, glow, side * CFrame.new(x, LanePath.DECK + 0.1 + ARROW_THICK / 2, 0.55))
+			-- Pointing out, just past the cheeks and over a belt's deck: inside the edge, the building's body hides it.
+			arrowhead(
+				list,
+				glow,
+				side
+					* CFrame.new(
+						x,
+						LanePath.DECK + OUT_ARROW_LIFT + ARROW_THICK / 2,
+						-(PROUD + OUT_ARROW_GAP + ARROW / 2)
+					)
+			)
 		end
 	end
 end
