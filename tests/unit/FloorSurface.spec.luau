@@ -13,7 +13,8 @@ local APART = 0.004
 type Slab = FloorSurface.Slab
 
 local function topOf(slab: Slab): number
-	return slab.y + slab.sizeY / 2
+	-- A crooked one's high edge.
+	return slab.y + slab.sizeY / 2 + math.abs(math.sin(slab.tilt or 0)) * slab.sizeZ / 2
 end
 
 -- The box round a slab's footprint, as x0, z0, x1, z1.
@@ -94,7 +95,7 @@ describe("a floor's surface", function()
 		forEachFloor(function(plot, floor, list)
 			local flat = {}
 			for _, slab in list do
-				if slab.shape ~= "wedge" and (slab.yaw == 0 or slab.shape == "cylinder") then
+				if slab.shape ~= "wedge" and slab.tilt == nil and (slab.yaw == 0 or slab.shape == "cylinder") then
 					table.insert(flat, slab)
 				end
 			end
@@ -150,7 +151,7 @@ describe("a floor's surface", function()
 
 	it("stays within a few hundred parts a floor", function()
 		forEachFloor(function(_, floor, list)
-			expect(`{floor} {#list <= 400}`).toBe(`{floor} true`)
+			expect(`{floor} {#list <= 500}`).toBe(`{floor} true`)
 		end)
 	end)
 end)

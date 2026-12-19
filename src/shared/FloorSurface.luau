@@ -28,6 +28,8 @@ export type Slab = {
 	sizeZ: number,
 	yaw: number,
 	flip: boolean?,
+	-- Leans it about its own x axis after turning it, in radians: a plate laid a little crooked.
+	tilt: number?,
 	-- One of the layer's colours ("floor", "wall", "glow" and so on), "below" for the rock of the layer below, or
 	-- "#rrggbb".
 	color: string,
@@ -121,7 +123,24 @@ local function box(
 	table.insert(list, slab("block", (x0 + x1) / 2, (z0 + z1) / 2, top, x1 - x0, thick, z1 - z0, look))
 end
 
--- A plate filling a rectangle of the grid less half a seam on each side: a darker body, with a cap set in from its edge.
+-- Two or three clear steps of shade between neighbouring plates, so the floor reads as laid, not painted.
+local TONES = { -0.13, 0, 0.13 }
+local function tone(random: (number, number) -> number): number
+	return TONES[math.floor(random(1, #TONES + 0.999))] + random(-0.03, 0.03)
+end
+
+export type PlateExtra = {
+	-- Sunk this far, at its highest corner.
+	top: number?,
+	-- Laid crooked by this many radians about x; its high edge stays at `top`.
+	tilt: number?,
+	-- Its +x +z corner broken off, this many studs along each edge.
+	chip: number?,
+}
+
+-- A plate filling a rectangle of the grid less half a seam on each side: a pale body that catches the light, with a cap
+-- set into it further from the body's -x and -z edges than from the others, so each plate has a lit bevel on two sides
+-- and a dark seam round it.
 local function plate(
 	list: { Slab },
 	x0: number,
@@ -130,15 +149,36 @@ local function plate(
 	z1: number,
 	seam: number,
 	look: any,
-	top: number?
+	extra: PlateExtra?
 )
-	local capTop = top or 0
+	local more: PlateExtra = extra or {}
+	local tilt = more.tilt or 0
+	-- How far the low edge drops, so the high one stays at `top`.
+	local drop = math.abs(math.sin(tilt)) * (z1 - z0) / 2
+	local capTop = (more.top or 0) - drop
 	local half = seam / 2
 	local body = table.clone(look)
-	body.shade = (look.shade or 0) - 0.16
-	box(list, x0 + half, z0 + half, x1 - half, z1 - half, capTop + BODY_TOP, 0.3, body)
-	local inset = half + BEVEL
-	box(list, x0 + inset, z0 + inset, x1 - inset, z1 - inset, capTop, CAP, look)
+	body.shade = (look.shade or 0) + 0.16
+	local parts = {}
+	box(parts, x0 + half, z0 + half, x1 - half, z1 - half, capTop + BODY_TOP, 0.3, body)
+	local cx0, cz0 = x0 + half + BEVEL * 1.5, z0 + half + BEVEL * 1.5
+	local cx1, cz1 = x1 - half - BEVEL * 0.5, z1 - half - BEVEL * 0.5
+	local chip = more.chip
+	if chip and tilt == 0 then
+		box(parts, cx0, cz0, cx1 - chip, cz1, capTop, CAP, look)
+		box(parts, cx1 - chip, cz0, cx1, cz1 - chip, capTop, CAP, look)
+		local corner = slab("wedge", cx1 - chip / 2, cz1 - chip / 2, capTop, chip, CAP, chip, look)
+		corner.flip = true
+		table.insert(parts, corner)
+	else
+		box(parts, cx0, cz0, cx1, cz1, capTop, CAP, look)
+	end
+	for _, one in parts do
+		if tilt ~= 0 then
+			one.tilt = tilt
+		end
+		table.insert(list, one)
+	end
 end
 
 -- A line laid on the floor from one point to another, its top at `top`.
@@ -167,7 +207,7 @@ end
 -- Darker towards the walls and lighter in the middle, so the floor has a soft pool of light where the factory is.
 local function falloff(x: number, z: number): number
 	local dx, dz = (x - SIZE / 2) / (SIZE / 2), (z - SIZE * 0.55) / (SIZE / 2)
-	return 0.06 - 0.14 * math.min(dx * dx + dz * dz, 1.4)
+	return 0.1 - 0.24 * math.min(dx * dx + dz * dz, 1.3)
 end
 
 -- What must keep clear of marks: each ore node, the Core and the lift pad, in studs, with `margin` round each.
@@ -229,6 +269,7 @@ end
 local function flagstones(list: { Slab }, random: (number, number) -> number, rects: { Rect })
 	local course = 2 * CELL
 	local widths = { 2 * CELL, 3 * CELL, 3 * CELL, 4 * CELL }
+	local stones = {}
 	for row = 0, SIZE / course - 1 do
 		local z0 = row * course
 		local x = 0
@@ -241,39 +282,35 @@ local function flagstones(list: { Slab }, random: (number, number) -> number, re
 				first = false
 			end
 			local x1 = math.min(x + width, SIZE)
-			local worn = random(0, 1) < 0.12
-			local shade = random(-0.07, 0.07) + falloff((x + x1) / 2, z0 + course / 2) - (if worn then 0.08 else 0)
-			plate(
-				list,
-				x,
-				z0,
-				x1,
-				z0 + course,
-				0.5,
-				{ color = "floor", shade = shade, mix = "wall", mixBy = random(0, 0.25) },
-					-- Laid a little unevenly: some stones sit lower than their neighbours.
-				-0.035 * math.floor(random(0, 2.999))
-			)
+			local roll = random(0, 1)
+			-- Laid a little unevenly: some stones sunk, a few crooked, a few with a corner broken off.
+			local extra: PlateExtra = { top = -0.04 * math.floor(random(0, 2.999)) }
+			if roll < 0.1 then
+				extra.tilt = random(0.012, 0.02) * (if random(0, 1) < 0.5 then 1 else -1)
+			elseif roll < 0.25 then
+				extra.chip = random(1.2, 2)
+			end
+			local shade = tone(random) + falloff((x + x1) / 2, z0 + course / 2)
+			plate(list, x, z0, x1, z0 + course, 0.5, {
+				color = "floor",
+				shade = shade,
+				mix = "wall",
+				mixBy = random(0, 0.3),
+			}, extra)
+			table.insert(stones, { x0 = x, z0 = z0, x1 = x1, z1 = z0 + course })
 			x = x1
 		end
 	end
-	-- Veins of sunstone in cracks across a few stones: thin, warm, and broken where they would cross a node.
+	-- A few joints glow with sunstone from below, down in the seam rather than on the stones, and broken where they
+	-- would pass under a node.
+	local look = { color = "glow", mix = "floor", mixBy = 0.25, material = "Neon", transparency = 0.2, fade = 0.8 }
 	local veins = 0
-	local tries = 0
-	while veins < 6 and tries < 60 do
-		tries += 1
-		local x, z = random(8, SIZE - 8), random(8, SIZE - 8)
-		if isClear(rects, x, z, 6) then
+	for _ = 1, 40 do
+		local stone = stones[math.floor(random(1, #stones + 0.999))]
+		if veins < 4 and stone.z1 < SIZE and stone.x1 < SIZE and stone.x0 > 0 then
 			veins += 1
-			local angle = random(0, math.pi * 2)
-			local look = { color = "glow", material = "Neon", transparency = 0.25, fade = 0.8 }
-			for _ = 1, 3 do
-				local length = random(2.5, 4.5)
-				local nx, nz = x + math.cos(angle) * length, z + math.sin(angle) * length
-				clearLine(list, rects, x, z, nx, nz, 0.22, 0.03, look)
-				x, z = nx, nz
-				angle += random(-0.9, 0.9)
-			end
+			clearLine(list, rects, stone.x0, stone.z1, stone.x1, stone.z1, 0.3, -0.12, look)
+			clearLine(list, rects, stone.x1, stone.z0, stone.x1, stone.z1, 0.3, -0.12, look)
 		end
 	end
 end
@@ -341,7 +378,7 @@ local function facets(list: { Slab }, random: (number, number) -> number, rects:
 		for j = 0, SIZE / tile - 1 do
 			local x, z = (i + 0.5) * tile, (j + 0.5) * tile
 			local side = tile - seam
-			local base = random(-0.06, 0.08) + falloff(x, z)
+			local base = tone(random) + falloff(x, z)
 			box(list, x - side / 2, z - side / 2, x + side / 2, z + side / 2, -0.12, 0.3, {
 				color = "floor",
 				shade = base - 0.2,
@@ -363,7 +400,7 @@ local function facets(list: { Slab }, random: (number, number) -> number, rects:
 	end
 	-- Cracks of light bursting from one point, each forking once.
 	local cx, cz = 34, 42
-	local look = { color = "accent", material = "Neon", transparency = 0.15, fade = 0.75 }
+	local look = { color = "accent", mix = "floor", mixBy = 0.2, material = "Neon", transparency = 0.35, fade = 0.75 }
 	for i = 0, 6 do
 		local angle = i * math.pi * 2 / 7 + random(-0.2, 0.2)
 		local reach = random(28, 46)
@@ -488,7 +525,7 @@ local function deck(list: { Slab }, random: (number, number) -> number, rects: {
 		for j = 0, SIZE / panel - 1 do
 			local x0, z0 = i * panel, j * panel
 			local which = math.floor(x0 / great) + 2 * math.floor(z0 / great)
-			local shade = (if which % 3 == 0 then 0.05 else -0.03) + random(-0.03, 0.03) + falloff(x0 + 6, z0 + 6)
+			local shade = (if which % 3 == 0 then 0.08 else -0.05) + tone(random) * 0.6 + falloff(x0 + 6, z0 + 6)
 			local look = { color = "#8fa3c0", shade = shade, mix = "floor", mixBy = 0.35, material = "DiamondPlate" }
 			local middleX, middleZ = x0 + panel / 2, z0 + panel / 2
 			local isGrate = grates < 6 and random(0, 1) < 0.14 and isClear(rects, middleX, middleZ, panel / 2 + 1)
@@ -582,15 +619,15 @@ local function starTiles(list: { Slab }, random: (number, number) -> number, rec
 			end
 			plate(list, x0, z0, x0 + tile, z0 + tile, 0.4, {
 				color = "floor",
-				shade = random(-0.06, 0.06) + falloff(x, z),
+				shade = tone(random) + falloff(x, z),
 				mix = "accent2",
 				mixBy = math.max(nebula, 0) * 0.45 + random(0, 0.06),
-			}, if (i + j) % 2 == 0 then 0 else -0.04)
+			}, { top = if (i + j) % 2 == 0 then 0 else -0.05 })
 		end
 	end
 	local cx, cz, radius = 48, 44, 34
 	local count = 24
-	local ring = { color = "glow", material = "Neon", transparency = 0.3, fade = 0.75 }
+	local ring = { color = "glow", mix = "floor", mixBy = 0.2, material = "Neon", transparency = 0.45, fade = 0.75 }
 	for i = 0, count - 1 do
 		local a, b = i * math.pi * 2 / count, (i + 1) * math.pi * 2 / count
 		clearLine(
@@ -610,7 +647,7 @@ local function starTiles(list: { Slab }, random: (number, number) -> number, rec
 		{ { 62, 56 }, { 72, 48 }, { 80, 58 }, { 74, 70 }, { 62, 56 } },
 		{ { 22, 62 }, { 30, 72 }, { 42, 66 } },
 	}
-	local line = { color = "accent", material = "Neon", transparency = 0.4, fade = 0.75 }
+	local line = { color = "accent", material = "Neon", transparency = 0.55, fade = 0.75 }
 	local star = { color = "accent", material = "Neon", fade = 0.75 }
 	for _, constellation in stars do
 		for i, one in constellation do
@@ -669,6 +706,32 @@ function FloorSurface.build(plotIndex: number, floor: number): { Slab }
 	if mirrored then
 		for _, rect in rects do
 			rect.x0, rect.x1 = SIZE - rect.x1, SIZE - rect.x0
+		end
+	end
+	-- Rubble and chips of the layer's stone gathered along the kerb, on the gallery side, where nothing is built.
+	for _, side in { "back", "west", "east" } do
+		local length = if side == "back" then SIZE + 2 * KERB_WIDTH else SIZE - 4
+		local along = random(0, 3)
+		while along < length do
+			local out = KERB_WIDTH + random(0.3, 1.6)
+			local size = random(0.5, 1.3)
+			local x, z
+			if side == "back" then
+				x, z = -KERB_WIDTH + along, -out
+			elseif side == "west" then
+				x, z = -out, along
+			else
+				x, z = SIZE + out, along
+			end
+			local chip = random(0, 1) < 0.25
+			local one =
+				slab("block", x, z, size * random(0.35, 0.6), size, size * random(0.35, 0.6), size * random(0.7, 1.1), {
+					color = if chip then "wall" else "rock",
+					shade = if chip then random(0.1, 0.3) else random(-0.15, 0.05),
+				})
+			one.yaw = random(0, math.pi)
+			table.insert(list, one)
+			along += random(2.5, 6)
 		end
 	end
 	local lay = LAYERS[floor]

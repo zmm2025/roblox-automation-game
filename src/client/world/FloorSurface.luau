@@ -59,6 +59,9 @@ local function draw(parent: Instance, plotIndex: number, floor: number)
 	for _, slab in FloorSurface.build(plotIndex, floor) do
 		local part: BasePart
 		local at = origin * CFrame.new(slab.x, slab.y, slab.z) * CFrame.Angles(0, slab.yaw, 0)
+		if slab.tilt then
+			at *= CFrame.Angles(slab.tilt, 0, 0)
+		end
 		if slab.shape == "wedge" then
 			-- Laid flat: its sloped face turned to one side, so its top is a right triangle.
 			part = Instance.new("WedgePart")
