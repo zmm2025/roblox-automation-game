@@ -285,7 +285,11 @@ return function(card: () -> Facts.Card?, offer: (() -> UpgradeOffer.Offer?)?, on
 					return if current then NumberFormat.cash(current.price) else ""
 				end,
 				color = function()
-					return if offerState() == "short" then Theme.colors.danger else Theme.colors.gold
+					local state = offerState()
+					if state == "short" then
+						return Theme.colors.danger
+					end
+					return if state == "locked" then Theme.colors.muted else Theme.colors.gold
 				end,
 			}),
 			Label({

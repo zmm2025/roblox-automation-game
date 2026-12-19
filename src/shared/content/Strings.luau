@@ -618,6 +618,8 @@ return {
 			-- The next Level and what it changes: "Level 2: 30 to 60/min".
 			gives = "{level}: {change}",
 			top = "Top Level",
+			-- Under Top Level, where the next Level would be.
+			full = "Fully upgraded",
 		},
 		goToPlot = "Go to your mine to build",
 		nothingToUndo = "Nothing to undo",

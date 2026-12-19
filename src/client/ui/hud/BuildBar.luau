@@ -414,7 +414,7 @@ function BuildBar.View(props: Props): any
 			New("UIListLayout")({
 				FillDirection = Enum.FillDirection.Horizontal,
 				VerticalAlignment = Enum.VerticalAlignment.Center,
-				Padding = UDim.new(0, look.tip * 0.2),
+				Padding = UDim.new(0, math.max(look.tip * 0.2, 6)),
 				SortOrder = Enum.SortOrder.LayoutOrder,
 			}),
 			Icon({

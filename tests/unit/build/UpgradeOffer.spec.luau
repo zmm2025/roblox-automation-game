@@ -54,6 +54,7 @@ describe("UpgradeOffer.of", function()
 		expect(offer.price).toBe(0)
 		expect(offer.level).toBe(3)
 		expect(offer.why).toBe(Strings.build.offer.top)
+		expect(offer.gives).toBe(Strings.build.offer.full)
 	end)
 
 	it("has no button for a building with one Level, or for belts, which get faster in the Shop", function()

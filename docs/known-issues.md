@@ -19,6 +19,7 @@ What is still open in v1, as of December 2026. Remove an entry when it is fixed 
 - **Ore nodes sit in the same pattern on each layer:** each layer now dresses, turns and sizes its nodes its own way, but the nodes stand where they always did, in a mirrored pattern around the middle that is much the same from layer to layer. Moving them means re-laying that layer's factory in `tools/balance/plans.luau` and passing the balance check again; it is left to the economy and pacing work.
 - **Some icons are still drawn in code:** the meteor, crown, coin, Collection, backpack, clock and the build tools are drawn from rounded shapes rather than art. They are flat and outlined like the art, but have no highlight or shade.
 
+- **Build closing by itself (unconfirmed cause):** in the 18 December playtest Build backed out two steps in half a second while the camera was being turned. Quick right-drags of the camera are no longer taken for right-click taps (the mouse's own movement is measured, since Roblox holds the pointer still while the right button is down), but this is the likely cause, not a confirmed one: scripted input in Studio can't make a real right-drag.
 - **Returning players land on their deepest layer:** the floor a player was last on isn't saved, so the arrival after the title takes a returning player to their deepest layer instead.
 
 ## Planned, not built
@@ -28,6 +29,7 @@ What is still open in v1, as of December 2026. Remove an entry when it is fixed 
 ## Not tested
 
 - **Sound by ear:** levels were set from measurements. Nobody has listened to the game.
+- **The card's Upgrade button by touch and gamepad:** it was pressed by mouse and by F in Studio, and laid out in the phone layout with `pretend`, but no real tap or D-pad Right press has been tried.
 - **Gamepad and touch input,** including Play on the title with gamepad A and a tap.
 - **Real multiplayer play:** only scripted two-player event tests have run. The title on joining has only been seen with one player in the server.
 - **Saving between sessions:** real saving is off until the place is published privately, which needs the owner's approval. The steps are in [pull request 20](https://github.com/zmm2025/roblox-automation-game/pull/20).
