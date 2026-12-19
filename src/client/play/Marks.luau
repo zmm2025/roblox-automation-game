@@ -190,7 +190,9 @@ local function newMark(name: string, color: Color3, text: string): Mark
 	billboard.AlwaysOnTop = true
 	billboard.LightInfluence = 0
 	billboard.MaxDistance = LABEL_STUDS
-	billboard.Adornee = ring
+	-- On the beam's foot, which isn't turned: the ring is turned on its side, which would turn this offset with it and
+	-- leave the word lying beside the node.
+	billboard.Adornee = base
 	billboard.Parent = folder
 	-- On a dark pill with a ring in its colour, so that it reads on any layer's floor.
 	local pill = Instance.new("Frame")
