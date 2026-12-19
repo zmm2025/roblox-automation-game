@@ -161,7 +161,9 @@ describe("Hyper Veins", function()
 		local player, heard = join(session)
 		dataOf(session, player).progress.veinRate = 2
 		local veins = server(session, "VeinService")
-		session:run(Content.handTools.hyperVein.maxIntervalSeconds + 1)
+		-- Long enough for one, even if it waits out a server event.
+		local vein = Content.handTools.hyperVein
+		session:run(vein.maxIntervalSeconds + 90 + vein.waitSeconds + 1)
 		session:run(Content.handTools.hyperVein.durationSeconds)
 		-- The next one is due in at most half the longest wait.
 		expect(veins.state(player).nextIn <= Content.handTools.hyperVein.maxIntervalSeconds / 2).toBe(true)

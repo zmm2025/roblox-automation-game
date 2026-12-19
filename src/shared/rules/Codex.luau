@@ -287,13 +287,21 @@ end
 
 -- Families ------------------------------------------------------------------------------------------------------------
 
--- What each item is made from, by the first recipe that makes it: boosted recipes don't count. Items that nothing makes
--- are dug.
+-- What each item is made from, by the first recipe that makes it: boosted recipes don't count, except for gems that only a
+-- boosted recipe holds. Items that nothing makes are dug.
 local madeFrom: { [string]: { string } } = {}
+local recipes = {}
 for _, recipe in Content.recipes do
-	if recipe.boosted then
-		continue
+	if not recipe.boosted then
+		table.insert(recipes, recipe)
 	end
+end
+for _, recipe in Content.recipes do
+	if recipe.boosted and recipe.weighted then
+		table.insert(recipes, recipe)
+	end
+end
+for _, recipe in recipes do
 	local outputs = {}
 	if recipe.outputs then
 		for _, output in recipe.outputs do
@@ -357,7 +365,12 @@ function Codex.familyOf(item: string): string
 		end
 		only = root
 	end
-	local layer = Lookup.items[item] and Lookup.items[item].layer
+	local def = Lookup.items[item]
+	local layer = def and def.layer
+	-- Gems stay with the Geode, also on a deeper layer.
+	if only ~= nil and def and def.kind == "gem" then
+		return only
+	end
 	if only == nil or Lookup.items[only] == nil or Lookup.items[only].layer ~= layer then
 		return "made"
 	end
