@@ -19,6 +19,8 @@ What is still open in v1, as of December 2026. Remove an entry when it is fixed 
 - **Some icons are still drawn in code:** the meteor, crown, coin, Collection, backpack, clock and the build tools are drawn from rounded shapes rather than art. They are flat and outlined like the art, but have no highlight or shade.
 
 - **Build closing by itself (unconfirmed cause):** in the 18 December playtest Build backed out two steps in half a second while the camera was being turned. Quick right-drags of the camera are no longer taken for right-click taps (the mouse's own movement is measured, since Roblox holds the pointer still while the right button is down), but this is the likely cause, not a confirmed one: scripted input in Studio can't make a real right-drag.
+- **Only some event cash is told apart:** the Giant Geode's prize and meteor ore sold count as the event's, on its chip and in what it paid. What Gold Rush (more rare finds) and Overdrive (a faster factory) add comes through the factory's sales and is not split out, and meteor ore still in the bag when its event ends pops as the event's when sold but isn't in the total already said.
+- **"Away" is a guess:** rewards in the notices wait while the game's window is in the background or nothing has been pressed, moved or touched for 15 s. A player who watches without touching anything for longer sees them wait until they do, and a scripted Studio playtest with no input holds them for good unless the `presence` test command says the player is there.
 - **Returning players land on their deepest layer:** the floor a player was last on isn't saved, so the arrival after the title takes a returning player to their deepest layer instead.
 
 ## Planned, not built

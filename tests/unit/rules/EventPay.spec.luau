@@ -61,3 +61,31 @@ describe("EventPay.atEnd", function()
 		expect(count(EventPay.atEnd(ending({ kind = "meteorShower", takers = { z = true } })))).toBe(0)
 	end)
 end)
+
+describe("an event's share of a sale", function()
+	local Lookup = require("../../../src/shared/rules/Lookup")
+	local PLAIN = Lookup.PLAIN
+
+	it("is all of it when everything sold came from the event", function()
+		local counts = { sunstone_ore = { [PLAIN] = 8 } }
+		expect(EventPay.share(64, counts, counts)).toBe(64)
+	end)
+
+	it("is the event's part by value, in whole dollars", function()
+		local meteor = { sunstone_ore = { [PLAIN] = 3 } }
+		local sold = { sunstone_ore = { [PLAIN] = 3 }, sunstone_bar = { [PLAIN] = 1 } }
+		-- 6 of 14 worth came from the meteor.
+		expect(EventPay.share(100, meteor, sold)).toBe(42)
+	end)
+
+	it("is nothing when nothing came from the event, or nothing was paid", function()
+		local sold = { sunstone_ore = { [PLAIN] = 3 } }
+		expect(EventPay.share(100, {}, sold)).toBe(0)
+		expect(EventPay.share(0, sold, sold)).toBe(0)
+	end)
+
+	it("is never more than the sale", function()
+		local sold = { sunstone_ore = { [PLAIN] = 1 } }
+		expect(EventPay.share(10, { sunstone_ore = { [PLAIN] = 5 } }, sold)).toBe(10)
+	end)
+end)
