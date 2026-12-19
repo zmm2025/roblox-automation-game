@@ -19,7 +19,7 @@ const MINUTE = 60;
 /** The middle gap between purchases on each layer, in seconds. */
 export const GAP_LIMITS = [20, 30, 45, 45, 45, 45];
 /** How long each layer should take the active player, at least and at most, in seconds. */
-export const LAYER_LIMITS = [[3, 5], [8, 12], [15, 22], [25, 35], [35, 45], [45, 60]].map((range) =>
+export const LAYER_LIMITS = [[3, 5], [11, 16], [16, 24], [25, 35], [35, 45], [45, 60]].map((range) =>
 	range.map((minutes) => minutes * MINUTE),
 );
 
@@ -145,7 +145,7 @@ const TARGETS = [
 		show: seconds,
 		always: true,
 	},
-	...perLayer("Middle time a goal takes", [60, 100, 150, 150, 150, 150].map((max) => [0, max]), seconds, ({ active }, layer) =>
+	...perLayer("Middle time a goal takes", [60, 120, 150, 150, 150, 150].map((max) => [0, max]), seconds, ({ active }, layer) =>
 		middle(goalsOn(active, layer)),
 	),
 	{

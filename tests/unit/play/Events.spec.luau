@@ -94,7 +94,9 @@ describe("Hyper Veins", function()
 	it("come on their own after a few minutes, on the owner's floor", function()
 		local session = start()
 		local player, heard = join(session)
-		session:run(Content.handTools.hyperVein.maxIntervalSeconds + 1)
+		-- One that falls due while the first server event is on waits until after it.
+		local tools = Content.handTools.hyperVein
+		session:run(tools.maxIntervalSeconds + 90 + tools.waitSeconds + 1)
 		local vein = last(heard.world, "Vein")
 		expect(vein ~= nil).toBe(true)
 		expect(vein.plot).toBe(session.plots.getPlot(player))
@@ -159,7 +161,9 @@ describe("Hyper Veins", function()
 		local player, heard = join(session)
 		dataOf(session, player).progress.veinRate = 2
 		local veins = server(session, "VeinService")
-		session:run(Content.handTools.hyperVein.maxIntervalSeconds + 1)
+		-- Long enough for one, even if it waits out a server event.
+		local vein = Content.handTools.hyperVein
+		session:run(vein.maxIntervalSeconds + 90 + vein.waitSeconds + 1)
 		session:run(Content.handTools.hyperVein.durationSeconds)
 		-- The next one is due in at most half the longest wait.
 		expect(veins.state(player).nextIn <= Content.handTools.hyperVein.maxIntervalSeconds / 2).toBe(true)

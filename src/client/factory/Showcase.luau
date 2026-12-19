@@ -207,14 +207,11 @@ function Showcase.layout(): { Building }
 	belts(1, 2, E, { { 4, 14 }, { 9, 14 } })
 	belts(1, 2, S, { { 8, 15 }, { 8, 20 } })
 
-	-- On the right, bars and lenses to something better.
-	put("assembler", 1, 15, 10, W, 2)
+	-- On the right, Solar Crowns up from floor 3, sold.
+	put("cash_portal", 1, 15, 10, W)
 	put("splitter", 1, 16, 14, W, 2)
 	belts(1, 2, W, { { 19, 14 }, { 16, 14 } })
 	belts(1, 2, S, { { 16, 15 }, { 15, 15 }, { 15, 20 } })
-	for z = 10, 12 do
-		belts(1, 2, W, { { 14, z } })
-	end
 
 	-- Floor 2: geodes up to the left, lenses up to the right, and glowglass up both lifts in the middle.
 	put("drill", 2, 7, 3, W, 2)
@@ -232,11 +229,14 @@ function Showcase.layout(): { Building }
 	belts(2, 1, S, { { 11, 18 }, { 11, 21 } })
 	belts(2, 1, S, { { 12, 18 }, { 12, 21 } })
 
-	-- Floor 3: lenses.
+	-- Floor 3: Solar Crowns from one Drill. Half its ore goes straight into the Crafter, and the other half through a
+	-- Forge and in at the Crafter's other side as Prism Crystals. The crowns go up the lifts.
 	put("drill", 3, 11, 3, E, 3)
+	put("assembler", 3, 14, 3, N, 2)
 	belts(3, 2, E, { { 13, 3 } })
-	belts(3, 2, E, { { 13, 4 } })
-	put("forge", 3, 14, 3, N, 3)
+	belts(3, 2, S, { { 13, 4 }, { 13, 6 } })
+	put("forge", 3, 13, 7, E, 2)
+	belts(3, 2, N, { { 15, 8 }, { 15, 6 } })
 	belts(3, 2, E, { { 14, 2 }, { 16, 2 } })
 	put("lift", 3, 17, 2, E, 2, UP)
 	put("drill", 3, 11, 16, S, 3)
@@ -276,9 +276,9 @@ function Showcase.layout(): { Building }
 	buildSide(list, taken, false)
 	buildSide(list, taken, true)
 
-	-- The rest of the way over the bridges to the right.
+	-- The rest of the way over the bridges to the right, and down to the Core.
 	belts(1, 2, E, { { 11, 14 }, { 12, 14 } })
-	belts(1, 2, N, { { 14, 14 }, { 15, 14 }, { 15, 13 } })
+	belts(1, 2, S, { { 15, 14 }, { 14, 14 }, { 14, 21 } })
 	return list
 end
 
