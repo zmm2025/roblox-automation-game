@@ -83,6 +83,8 @@ local function addDebugCommands()
 	SimDebugClient.add("build", function(active: boolean)
 		Store.setBuildActive(active)
 	end)
+	-- Picks a part to place, as the build bar does.
+	SimDebugClient.add("hold", Store.holdPart)
 	SimDebugClient.add("toast", function(text: string)
 		Store.toast(text, "rare", "sparkle")
 	end)
