@@ -6,7 +6,9 @@
 --   pointed at (its name, Level and rates a minute). The card sits low on the left, where the menu was.
 --   Otherwise: a building, an item on a belt or an ore rock, pointed at with the mouse for a moment, tapped, or aimed at
 --   with a gamepad for a moment. The card sits beside it, and goes when the player points away, or a few seconds after
---   a tap.
+--   a tap. A building of the player's own that has Levels gets an Upgrade button on its card (see UpgradeOffer): a
+--   click, a tap, F or the d-pad's right buys the next Level, with the same request as the Upgrade tool. The card stays
+--   while the mouse goes over to it and rests on it.
 --
 -- Either way it keeps clear of the HUD: see CardSpot.
 --
@@ -24,6 +26,7 @@ local BuildMode = require(script.Parent.BuildMode)
 local Content = require(ReplicatedStorage.Shared.content.Content)
 local FactoryView = require(script.Parent.Parent.factory.FactoryView)
 local Facts = require(script.Parent.Facts)
+local Input = require("../input/Input")
 local InspectCard = require("../ui/hud/InspectCard")
 local Items = require(script.Parent.Parent.factory.Items)
 local Kinds = require(script.Parent.Parent.factory.Kinds)
@@ -34,6 +37,7 @@ local Quote = require(script.Parent.Quote)
 local ScalingRoot = require("../ui/components/ScalingRoot")
 local Store = require("../state/Store")
 local Theme = require("../ui/Theme")
+local UpgradeOffer = require(script.Parent.UpgradeOffer)
 local Vide = require(ReplicatedStorage.Packages.Vide)
 local Viewport = require("../ui/Viewport")
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
@@ -48,6 +52,8 @@ local TAP_SECONDS = 5
 local ITEM_REACH = 1.4
 -- How often the card's words are worked out again.
 local REFRESH_SECONDS = 0.25
+-- How long a card with an Upgrade button stays once the mouse is off what it is about, so the mouse can get to it.
+local REACH_SECONDS = 0.6
 
 -- What the card is about.
 type Subject = {
@@ -55,9 +61,14 @@ type Subject = {
 	make: () -> Facts.Card?,
 	-- Where it is, for a card beside it; nil for a card by the build bar.
 	at: Vector3?,
+	-- The building it is about, if it is one of the player's own.
+	building: number?,
 }
 
 local card = Vide.source(nil :: Facts.Card?)
+local offer = Vide.source(nil :: UpgradeOffer.Offer?)
+-- When the mouse was last on what the card shown is about, or on the card.
+local onShownAt = -math.huge
 local frame: Frame? = nil
 
 local shown: Subject? = nil
@@ -110,6 +121,7 @@ local function buildingSubject(id: number): Subject?
 	return {
 		key = `building {id}`,
 		at = at,
+		building = id,
 		make = function(): Facts.Card?
 			local now = Orders.preview()
 			local here = if now then now:building(id) else nil
@@ -230,8 +242,44 @@ local function whileBuilding(): Subject?
 	local subject = if id then buildingSubject(id) else nil
 	if subject then
 		subject.at = nil
+		-- The tools are how a building is upgraded while building.
+		subject.building = nil
 	end
 	return subject
+end
+
+-- What the Upgrade button on a building's card offers now.
+local function offerFor(id: number): UpgradeOffer.Offer?
+	local preview = Orders.preview()
+	local building = if preview and id > 0 then preview:building(id) else nil
+	if building == nil then
+		return nil
+	end
+	local unlocks = { buildings = Store.unlocks(), tiers = Store.tiers(), levels = Store.upgrades() }
+	return UpgradeOffer.of({
+		typeId = building.typeId,
+		tier = building.tier,
+		levels = #Kinds.def[building.typeId].tiers,
+		price = Quote.upgrade(building),
+		nextUnlocked = Quote.isUnlocked(unlocks, building.typeId, building.tier + 1),
+		cash = Store.cash() - Orders.owed(),
+	})
+end
+
+-- Whether a point, in the viewport's pixels, is on the card.
+local function isOnCard(point: Vector2): boolean
+	local shownFrame = frame
+	local gui = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
+	if shownFrame == nil or gui == nil or not shownFrame.Visible then
+		return false
+	end
+	local at = point - GuiService:GetGuiInset()
+	for _, object in gui:GetGuiObjectsAtPosition(at.X, at.Y) do
+		if object == shownFrame or object:IsDescendantOf(shownFrame) then
+			return true
+		end
+	end
+	return false
 end
 
 -- Outside build mode: what the mouse rests on, or a gamepad aims at, or the player tapped.
@@ -245,9 +293,15 @@ local function pointedAt(now: number): Subject?
 		return nil
 	end
 	local point = if mode == "mouse" then Aim.mouse() else Aim.centre()
+	-- A card with a button stays while the mouse is on it, and for a moment while the mouse goes over to it.
+	local hasButton = shown ~= nil and offer() ~= nil
+	if mode == "mouse" and hasButton and isOnCard(point) then
+		onShownAt = now
+		return shown
+	end
 	if mode == "mouse" and Aim.isOverUi(point) then
 		candidate = nil
-		return nil
+		return if hasButton and now - onShownAt < REACH_SECONDS then shown else nil
 	end
 	local found = along(Aim.ray(point))
 	if found == nil or candidate == nil or candidate.key ~= found.key then
@@ -258,7 +312,13 @@ local function pointedAt(now: number): Subject?
 		candidate.at = found.at
 	end
 	if candidate and (now - candidateSince >= REST_SECONDS or (shown and shown.key == candidate.key)) then
+		if shown and candidate.key == shown.key then
+			onShownAt = now
+		end
 		return candidate
+	end
+	if mode == "mouse" and hasButton and now - onShownAt < REACH_SECONDS then
+		return shown
 	end
 	return nil
 end
@@ -303,6 +363,10 @@ local function place(subject: Subject)
 	shownFrame.Position = UDim2.fromOffset(spot.left, spot.top + size.y)
 end
 
+local function isSameOffer(a: UpgradeOffer.Offer, b: UpgradeOffer.Offer): boolean
+	return a.state == b.state and a.price == b.price and a.level == b.level and a.gives == b.gives and a.why == b.why
+end
+
 local function frameStep()
 	local now = os.clock()
 	local subject: Subject? = nil
@@ -320,15 +384,40 @@ local function frameStep()
 		if shown then
 			shown = nil
 			card(nil)
+			offer(nil)
 		end
 		return
+	end
+	if shown == nil or shown.key ~= subject.key then
+		onShownAt = now
 	end
 	if shown == nil or shown.key ~= subject.key or now - refreshedAt > REFRESH_SECONDS then
 		refreshedAt = now
 		card(subject.make())
+		local id = subject.building
+		local fresh = if id then offerFor(id) else nil
+		if fresh == nil or offer() == nil or not isSameOffer(fresh, offer() :: UpgradeOffer.Offer) then
+			offer(fresh)
+		end
 	end
 	shown = subject
 	place(subject)
+end
+
+-- The Upgrade button on the card that is up: the same request as the Upgrade tool. Says whether there was one.
+local function upgradeShown(): boolean
+	local subject = shown
+	local id = if subject then subject.building else nil
+	if id == nil or offer() == nil or Store.buildActive() then
+		return false
+	end
+	BuildMode.buyUpgrade(id)
+	-- The card stays up to show the next Level, a tap's card for as long again.
+	refreshedAt = 0
+	if tapped and subject and tapped.key == subject.key then
+		tappedAt = os.clock()
+	end
+	return true
 end
 
 -- A tap on the world outside build mode says what was tapped.
@@ -349,13 +438,22 @@ end
 
 function Inspect.start()
 	Vide.mount(function()
-		frame = InspectCard(card)
+		frame = InspectCard(card, offer, function()
+			upgradeShown()
+		end)
 		return ScalingRoot({ name = "Inspect", zIndex = Theme.zIndex.overlay, frame })
 	end, Players.LocalPlayer:WaitForChild("PlayerGui"))
 	UserInputService.TouchTapInWorld:Connect(function(position, isTaken)
 		onTap({ position }, isTaken)
 	end)
 	RunService.PreRender:Connect(frameStep)
+	-- F, or the d-pad's right, outside build mode: the card's Upgrade button while one is up, else into build mode with
+	-- the Upgrade tool on.
+	Input.onPressed("UpgradeHere", function()
+		if not upgradeShown() then
+			BuildMode.upgradeHere()
+		end
+	end)
 end
 
 return Inspect

@@ -3,8 +3,10 @@
 -- Build mode's bar, in one row along the bottom: the tools beside the hotbar, and over them one line saying what's
 -- selected. On a phone the tools go in the menu's place instead (BuildBar.Tools), so the bar stays one short row. A tool
 -- that is on is unmistakable: its button takes the tool's colour with a white outline while the others stay plain, the
--- line over the bar takes the same colour, names the tool and says how to put it away, and with a mouse a small tag in
--- that colour follows the pointer (see BuildCursor). HudLayout says how big it all is.
+-- line over the bar takes the same colour and names the tool, with a Stop button at its end, and with a mouse a small
+-- tag in that colour follows the pointer (see BuildCursor). Every tool goes on and off the same way: its button or key
+-- turns it on, and the same again, Stop, right-click, Q or B turns it off (see build/ToolKeys). HudLayout says how big
+-- it all is.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -73,16 +75,6 @@ function BuildBar.mode(): ToolButton?
 	return nil
 end
 
--- How to put a tool away, for whatever the player is using.
-local function leave(mode: ToolButton): string
-	local input = Store.inputMode()
-	local words = Strings.build.leave
-	if input == "touch" then
-		return Text.fill(words.touch, { tool = mode.label })
-	end
-	return if input == "gamepad" then words.gamepad else words.mouse
-end
-
 -- What the line over the bar says.
 local function status(): string
 	local part, target = Store.buildPart(), Store.buildTarget()
@@ -94,7 +86,7 @@ local function status(): string
 			then Strings.build.removeHint
 			elseif mode.tool == "move" then Strings.build.moveHint
 			else Strings.build.upgradeHint
-		return Text.fill(Strings.build.modeLine, { tool = mode.label, hint = hint, leave = leave(mode) })
+		return Text.fill(Strings.build.modeLine, { tool = mode.label, hint = hint })
 	elseif part == "belt" then
 		return Strings.build.beltDragHint
 	elseif part then
@@ -111,7 +103,7 @@ local function targetLabel(action: string, target: Store.BuildTarget): string?
 		if target.upgrade then
 			return NumberFormat.cash(target.upgrade)
 		end
-		return if Upgrades.isLane(target.typeId) then nil else Strings.selection.maxTier
+		return if Upgrades.isLane(target.typeId) then nil else Strings.build.offer.top
 	elseif action == "Remove" and target.refund > 0 then
 		return `+{NumberFormat.cash(target.refund)}`
 	elseif action == "Rotate" then
@@ -422,7 +414,7 @@ function BuildBar.View(props: Props): any
 			New("UIListLayout")({
 				FillDirection = Enum.FillDirection.Horizontal,
 				VerticalAlignment = Enum.VerticalAlignment.Center,
-				Padding = UDim.new(0, look.tip * 0.2),
+				Padding = UDim.new(0, math.max(look.tip * 0.2, 6)),
 				SortOrder = Enum.SortOrder.LayoutOrder,
 			}),
 			Icon({
@@ -439,6 +431,43 @@ function BuildBar.View(props: Props): any
 				AutomaticSize = Enum.AutomaticSize.X,
 				Size = UDim2.fromScale(0, 1),
 				LayoutOrder = 2,
+			}),
+			-- The way out of a tool, the same for every tool and every input.
+			Pressable({
+				Name = "Stop",
+				LayoutOrder = 3,
+				Size = UDim2.fromOffset(look.stop.width, look.stop.height),
+				radius = look.stop.height / 2,
+				lip = 2,
+				fill = Theme.fills.panelDeep,
+				strokeColor = Theme.colors.white,
+				Visible = function()
+					return BuildBar.mode() ~= nil or Store.buildCarry() ~= nil
+				end,
+				onActivated = function()
+					Input.press("Cancel")
+				end,
+				modifier = Anchors.set("tool_stop"),
+				New("UIPadding")({
+					PaddingLeft = UDim.new(0, look.tip * 0.3),
+					PaddingRight = UDim.new(0, look.tip * 0.3),
+				}),
+				New("UIListLayout")({
+					FillDirection = Enum.FillDirection.Horizontal,
+					HorizontalAlignment = Enum.HorizontalAlignment.Center,
+					VerticalAlignment = Enum.VerticalAlignment.Center,
+					Padding = UDim.new(0, 4),
+					SortOrder = Enum.SortOrder.LayoutOrder,
+				}),
+				Icon({ name = "cross", size = look.stop.height * 0.45, LayoutOrder = 1 }),
+				Label({
+					Text = Strings.build.stop,
+					size = layout.status - 2,
+					AutomaticSize = Enum.AutomaticSize.X,
+					Size = UDim2.fromScale(0, 1),
+					LayoutOrder = 2,
+				}),
+				KeyHint({ action = "Cancel", size = layout.key - 4, LayoutOrder = 3 }),
 			}),
 		}),
 

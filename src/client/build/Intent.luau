@@ -20,7 +20,7 @@ local Spot = require(script.Parent.Spot)
 local Types = require(ReplicatedStorage.Shared.sim.Types)
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Text = require(ReplicatedStorage.Shared.util.Text)
-local Throughput = require(ReplicatedStorage.Shared.rules.Throughput)
+local UpgradeOffer = require(script.Parent.UpgradeOffer)
 local Upgrades = require(ReplicatedStorage.Shared.rules.Upgrades)
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
 
@@ -35,8 +35,13 @@ export type Intent = {
 	-- Where to put the price, and which way a single building ends up facing.
 	at: Vector3?,
 	rot: number?,
-	-- What it changes, said under the price: "30 to 60 a minute".
+	-- What it changes, said under the price: "Level 2: 30 to 60/min".
 	note: string?,
+	-- Where the spot is taken, what is in it ("Drill is here"), and what to do instead ("Try an empty spot").
+	blocker: string?,
+	hint: string?,
+	-- Whether what is in the way is one just like it, in the same spot: nothing is drawn in red then.
+	isTwin: boolean?,
 }
 
 -- What the player has in hand, and where they're pointing.
@@ -84,9 +89,14 @@ local function newIntent(hand: Hand): Intent
 			tags = {},
 			targets = {},
 			outlines = {},
+			woken = {},
 		},
 		at = nil,
 		rot = nil,
+		note = nil,
+		blocker = nil,
+		hint = nil,
+		isTwin = nil,
 	}
 end
 
@@ -122,6 +132,95 @@ local function addArrow(intent: Intent, floor: number, x: number, z: number, dir
 	})
 end
 
+-- The sides of a building that take things in and send them out: a word over each side, and with `arrows`, an arrow
+-- beside each cell.
+local function addFlow(
+	intent: Intent,
+	floor: number,
+	typeId: string,
+	x: number,
+	z: number,
+	rot: number,
+	arrows: boolean
+)
+	local sides: { [number]: { x: number, z: number, count: number, way: Openings.Way } } = {}
+	for _, opening in Openings.of(typeId, rot) do
+		local dir = opening.dir
+		local besideX, besideZ = x + opening.x + Grid.DX[dir + 1], z + opening.z + Grid.DZ[dir + 1]
+		if Grid.inBounds(besideX, besideZ) then
+			if arrows then
+				table.insert(intent.scene.arrows, {
+					floor = floor,
+					x = besideX,
+					z = besideZ,
+					dir = if opening.way == "out" then dir else Grid.opposite(dir),
+					color = if opening.way == "out" then Mouths.GIVE else Mouths.TAKE,
+				})
+			end
+			local side = sides[dir] or { x = 0, z = 0, count = 0, way = opening.way }
+			sides[dir] = side
+			side.x += besideX
+			side.z += besideZ
+			side.count += 1
+		end
+	end
+	for _, side in sides do
+		table.insert(intent.scene.tags, {
+			floor = floor,
+			x = side.x / side.count,
+			z = side.z / side.count,
+			text = if side.way == "out" then Strings.build.flowOut else Strings.build.flowIn,
+			color = if side.way == "out" then Mouths.GIVE else Mouths.TAKE,
+		})
+	end
+end
+
+-- Wakes the machines and sellers next to some cells, so that their ways in show at full strength with a word over
+-- each side, while something is built there. `except` is a building not to wake, such as one being moved.
+local function wakeAround(
+	intent: Intent,
+	preview: Preview.Preview,
+	floor: number,
+	cells: { { x: number, z: number } },
+	except: number?
+)
+	local seen: { [number]: boolean } = {}
+	for _, cell in cells do
+		for dir = 0, 3 do
+			local near = preview:at(floor, cell.x + Grid.DX[dir + 1], cell.z + Grid.DZ[dir + 1])
+			if near and near.id > 0 and near.id ~= except and not seen[near.id] and near.floor == floor then
+				seen[near.id] = true
+				local takes = Openings.has(near.typeId)
+				if takes then
+					table.insert(intent.scene.woken, near.id)
+					addFlow(intent, floor, near.typeId, near.x, near.z, near.rot, false)
+				end
+			end
+		end
+	end
+end
+
+-- While what is in hand can't go where it is, the reason says so in the middle of it: no IN or OUT words over it to
+-- cover that, and nothing next to it woken. The ghost's own ways in are drawn quiet (see Ghosts).
+local function hushIfRefused(intent: Intent)
+	if intent.reason ~= Reason.Ok then
+		intent.scene.tags = {}
+		intent.scene.woken = {}
+	end
+end
+
+-- The cells of a footprint.
+local function cellsOf(typeId: string, x: number, z: number, rot: number): { { x: number, z: number } }
+	local width, depth = Kinds.size(typeId, rot)
+	local cells = {}
+	for cellZ = z, z + depth - 1 do
+		for cellX = x, x + width - 1 do
+			table.insert(cells, { x = cellX, z = cellZ })
+		end
+	end
+	return cells
+end
+
 -- One building, with its footprint and the way things come out of it.
 local function drawBuilding(
 	intent: Intent,
@@ -146,41 +245,12 @@ local function drawBuilding(
 	})
 	table.insert(intent.scene.plates, Ghosts.footprint(typeId, floor, x, z, rot, colorOf(intent), 0.8))
 
-	local openings = Openings.of(typeId, rot)
-	if #openings == 0 then
+	if #Openings.of(typeId, rot) == 0 then
 		-- Part of a line: one arrow, the way it sends things.
 		addArrow(intent, farFloor or floor, x, z, rot)
 	end
-	-- Every side that takes things in and every side that sends them out, before anything is paid for: an arrow
-	-- beside each cell, and a word over each side.
-	local sides: { [number]: { x: number, z: number, count: number, way: Openings.Way } } = {}
-	for _, opening in openings do
-		local dir = opening.dir
-		local besideX, besideZ = x + opening.x + Grid.DX[dir + 1], z + opening.z + Grid.DZ[dir + 1]
-		if Grid.inBounds(besideX, besideZ) then
-			table.insert(intent.scene.arrows, {
-				floor = floor,
-				x = besideX,
-				z = besideZ,
-				dir = if opening.way == "out" then dir else Grid.opposite(dir),
-				color = if opening.way == "out" then Mouths.GIVE else Mouths.TAKE,
-			})
-			local side = sides[dir] or { x = 0, z = 0, count = 0, way = opening.way }
-			sides[dir] = side
-			side.x += besideX
-			side.z += besideZ
-			side.count += 1
-		end
-	end
-	for _, side in sides do
-		table.insert(intent.scene.tags, {
-			floor = floor,
-			x = side.x / side.count,
-			z = side.z / side.count,
-			text = if side.way == "out" then Strings.build.flowOut else Strings.build.flowIn,
-			color = if side.way == "out" then Mouths.GIVE else Mouths.TAKE,
-		})
-	end
+	-- Every side that takes things in and every side that sends them out, before anything is paid for.
+	addFlow(intent, floor, typeId, x, z, rot, true)
 	intent.at = over(hand, typeId, x, z, rot)
 	intent.rot = rot
 end
@@ -221,6 +291,51 @@ local function takeUp(intent: Intent, buildings: { Preview.Building })
 	end
 end
 
+-- Where a building can't go because something is in the spot: says what is in it and what to do instead, rings what
+-- is in it in red, and leaves out the ghost of a building that would stand exactly where one like it already does (just
+-- placed, say), so that a red copy doesn't sit over the real one as if it had failed.
+local function explainTaken(
+	intent: Intent,
+	preview: Preview.Preview,
+	building: { typeId: string, x: number, z: number, rot: number },
+	floor: number,
+	ignoreId: number?
+): boolean
+	local reason = intent.reason
+	if reason ~= Reason.Occupied and reason ~= Reason.Blocked then
+		return false
+	end
+	local typeId = building.typeId
+	intent.hint = if Kinds.of[typeId] == "drill" then Strings.build.reasons.tryNode else Strings.build.reasons.tryEmpty
+	local width, depth = Kinds.size(typeId, building.rot)
+	local seen: { [number]: boolean } = {}
+	local isTwin = false
+	for cellZ = building.z, building.z + depth - 1 do
+		for cellX = building.x, building.x + width - 1 do
+			local there = preview:at(floor, cellX, cellZ)
+			if there and there.id ~= ignoreId and not seen[there.id] then
+				seen[there.id] = true
+				if intent.blocker == nil then
+					local name = (Strings.buildings :: any)[there.typeId]
+					intent.blocker = Text.fill(
+						Strings.build.reasons.occupiedBy,
+						{ name = if name then name.name else Strings.build.reasons.occupied }
+					)
+				end
+				local same = there.typeId == typeId and there.x == building.x and there.z == building.z
+				if there.id > 0 then
+					table.insert(
+						intent.scene.outlines,
+						{ id = there.id, color = if same then Ghosts.WHITE else Ghosts.BAD }
+					)
+				end
+				isTwin = isTwin or same
+			end
+		end
+	end
+	return isTwin
+end
+
 -- Placing a building.
 function Intent.place(preview: Preview.Preview, hand: Hand, typeId: string): Intent
 	local intent = newIntent(hand)
@@ -252,7 +367,19 @@ function Intent.place(preview: Preview.Preview, hand: Hand, typeId: string): Int
 	if Kinds.of[typeId] == "drill" then
 		drawNodes(intent, preview, floor, x, z)
 	end
+	local isTwin = explainTaken(intent, preview, { typeId = typeId, x = x, z = z, rot = rot }, floor, nil)
 	drawBuilding(intent, hand, { typeId = typeId, tier = tier, config = config, x = x, z = z, rot = rot })
+	wakeAround(intent, preview, floor, cellsOf(typeId, x, z, rot))
+	if isTwin then
+		intent.isTwin = true
+		intent.scene.ghosts = {}
+		intent.scene.arrows = {}
+		intent.scene.tags = {}
+		intent.scene.plates = {}
+		intent.scene.targets = {}
+		intent.scene.woken = {}
+	end
+	hushIfRefused(intent)
 	return intent
 end
 
@@ -272,6 +399,7 @@ function Intent.move(preview: Preview.Preview, hand: Hand, building: Preview.Bui
 	if Kinds.of[typeId] == "drill" then
 		drawNodes(intent, preview, floor, x, z)
 	end
+	explainTaken(intent, preview, { typeId = typeId, x = x, z = z, rot = rot }, floor, building.id)
 	drawBuilding(
 		intent,
 		hand,
@@ -280,6 +408,8 @@ function Intent.move(preview: Preview.Preview, hand: Hand, building: Preview.Bui
 	if building.floor == floor then
 		table.insert(intent.scene.outlines, { id = building.id, color = Ghosts.BLUE })
 	end
+	wakeAround(intent, preview, floor, cellsOf(typeId, x, z, rot), building.id)
+	hushIfRefused(intent)
 	return intent
 end
 
@@ -434,6 +564,8 @@ function Intent.belts(preview: Preview.Preview, hand: Hand, drag: Drag?): Intent
 	if plan.changes > 0 then
 		addArrow(intent, floor, last.x, last.z, last.rot)
 	end
+	wakeAround(intent, preview, floor, plan.steps :: any)
+	hushIfRefused(intent)
 	return intent
 end
 
@@ -485,10 +617,11 @@ function Intent.remove(preview: Preview.Preview, hand: Hand, drag: Drag?, pointe
 	return intent
 end
 
--- What upgrading these buildings by a Mk changes, when they are all the same kind at the same Mk.
+-- What upgrading these buildings by a Level gives, when they are all the same kind at the same Level: the same words as
+-- the Upgrade button on a building's card (see UpgradeOffer).
 local function upgradeNote(buildings: { Preview.Building }): string?
 	local first = buildings[1]
-	if first == nil then
+	if first == nil or Upgrades.isLane(first.typeId) then
 		return nil
 	end
 	for _, building in buildings do
@@ -496,13 +629,7 @@ local function upgradeNote(buildings: { Preview.Building }): string?
 			return nil
 		end
 	end
-	local kind, now = Throughput.of(first.typeId, first.tier)
-	local _, after = Throughput.of(first.typeId, first.tier + 1)
-	if kind == nil or after <= now then
-		return nil
-	end
-	local template = if kind == "boost" then Strings.selection.upgradeBoost else Strings.selection.upgradeRate
-	return Text.fill(template, { from = now, to = after })
+	return if Quote.upgrade(first) then UpgradeOffer.gives(first.typeId, first.tier) else nil
 end
 
 -- Upgrades one building by a Mk, or everything in a drag that can be and that there's cash for.

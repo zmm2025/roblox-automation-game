@@ -126,6 +126,16 @@ describe("LabelLayout.stack", function()
 		expect(lifts).toEqual({ 1, 0 })
 	end)
 
+	it("keeps a machine's badge or icon in place and moves a lift or pad sign out of its way", function()
+		expect(LabelLayout.BADGE > LabelLayout.SIGN).toBe(true)
+		expect(LabelLayout.ICON > LabelLayout.SIGN).toBe(true)
+		local lifts = LabelLayout.stack({
+			{ x = 100, y = 100, width = 120, height = 24, priority = LabelLayout.SIGN },
+			{ x = 130, y = 104, width = 120, height = 24, priority = LabelLayout.BADGE },
+		})
+		expect(lifts).toEqual({ 1, 0 })
+	end)
+
 	it("stacks several in one place so that none overlap", function()
 		local rects = {}
 		for i = 1, 3 do

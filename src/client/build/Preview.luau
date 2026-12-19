@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Grid = require(ReplicatedStorage.Shared.sim.Grid)
 local Kinds = require(script.Parent.Parent.factory.Kinds)
 local Layout = require(script.Parent.Parent.factory.Layout)
+local Openings = require(script.Parent.Parent.factory.Openings)
 local Placement = require(ReplicatedStorage.Shared.sim.Placement)
 local Prices = require(ReplicatedStorage.Shared.rules.Prices)
 local Sim = require(ReplicatedStorage.Shared.sim.Sim)
@@ -59,6 +60,7 @@ function Preview.new(world: Sim.World, plotIndex: number): Preview
 				return Placement.at(placement, floor, x, z)
 			end,
 			kinds = Kinds.of,
+			openings = Openings.of :: any,
 			crossing = function(bridge)
 				return bridge.cross or world:crossing(plotIndex, bridge.id)
 			end,

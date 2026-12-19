@@ -36,6 +36,7 @@ local Text = require(ReplicatedStorage.Shared.util.Text)
 local Theme = require("../Theme")
 local Vide = require(ReplicatedStorage.Packages.Vide)
 local Viewport = require("../Viewport")
+local Visuals = require(ReplicatedStorage.Shared.content.Visuals)
 local Wording = require("../Wording")
 
 local REGULAR = {
@@ -110,6 +111,13 @@ local COMPACT = {
 -- A card that has nothing to show yet.
 local DARK: Theme.Fill =
 	{ top = Color3.fromHex("#2a2050"), bottom = Color3.fromHex("#1b1438"), lip = Color3.fromHex("#0f0a24") }
+-- How see-through a family's strip is, and its edge: enough to group the cards, not enough to compete with them.
+local FAMILY_FILL = 0.72
+local FAMILY_EDGE = 0.15
+-- Room round a family's cards, in pixels, with more on top for the reward tag that sits over a card's corner.
+local FAMILY_INSET = 10
+local FAMILY_TOP = 18
+
 -- A layer that hasn't been reached.
 local LOCKED: Theme.Fill =
 	{ top = Color3.fromHex("#3d3263"), bottom = Color3.fromHex("#271f45"), lip = Color3.fromHex("#150A2B") }
@@ -756,9 +764,64 @@ return function(): any
 		local function isOpen(): boolean
 			return current().open
 		end
+		-- Its cards, family by family: an ore with what is made from it, the Geode with its gems, and what is made from
+		-- several things. Each family sits on a strip of its first item's colour, without words, so the families show
+		-- at a glance. A layer with one family has no strip.
+		local items = {}
+		for _, card in page.cards do
+			table.insert(items, card.item)
+		end
+		local families = Codex.families(items)
+		local grouped = #families > 1
 		local list = {}
-		for index, card in page.cards do
-			table.insert(list, Card(card.item, index))
+		local index = 0
+		for number, family in families do
+			local familyCards = {}
+			for _, item in family do
+				index += 1
+				table.insert(familyCards, Card(item, index))
+			end
+			local art = Visuals.items[family[1]]
+			local tint = if art then Color3.fromHex(art.color) else Theme.colors.muted
+			local inset = if grouped then FAMILY_INSET else 0
+			local children: { any } = {
+				New("UIPadding")({
+					PaddingLeft = UDim.new(0, inset),
+					PaddingRight = UDim.new(0, inset),
+					PaddingTop = UDim.new(0, if grouped then FAMILY_TOP else 0),
+					PaddingBottom = UDim.new(0, inset),
+				}),
+				New("UIGridLayout")({
+					CellSize = UDim2.fromOffset(layout.card, layout.cardHeight),
+					CellPadding = UDim2.fromOffset(layout.gap + 2, layout.gap + 4),
+					SortOrder = Enum.SortOrder.LayoutOrder,
+				}),
+				familyCards,
+			}
+			if grouped then
+				table.insert(children, Shape.corner(layout.card * 0.22))
+				table.insert(
+					children,
+					New("UIStroke")({
+						ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+						Color = tint,
+						Transparency = FAMILY_EDGE,
+						Thickness = 3,
+					})
+				)
+			end
+			table.insert(
+				list,
+				New("Frame")({
+					Name = `Family{number}`,
+					LayoutOrder = number,
+					BackgroundColor3 = tint,
+					BackgroundTransparency = if grouped then FAMILY_FILL else 1,
+					AutomaticSize = Enum.AutomaticSize.Y,
+					Size = UDim2.fromScale(1, 0),
+					children,
+				})
+			)
 		end
 		local name = Strings.layers[layer] and Strings.layers[layer].name or ""
 		local palette = Theme.layers[layer] or Theme.layers[1]
@@ -910,10 +973,9 @@ return function(): any
 				Visible = isOpen,
 				-- Room above the cards for what claiming one pays, clear of the layer's name.
 				New("UIPadding")({ PaddingTop = UDim.new(0, 10), PaddingRight = UDim.new(0, 8) }),
-				New("UIGridLayout")({
-					CellSize = UDim2.fromOffset(layout.card, layout.cardHeight),
-					CellPadding = UDim2.fromOffset(layout.gap + 2, layout.gap + 4),
+				New("UIListLayout")({
 					SortOrder = Enum.SortOrder.LayoutOrder,
+					Padding = UDim.new(0, layout.gap),
 				}),
 				list,
 			}),

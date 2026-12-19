@@ -312,7 +312,7 @@ function BuildingModel.new(options: Options): BuildingModel
 	self.height = topOf(self)
 	-- Where things go in and come out, on whichever sides the simulation takes them and gives them.
 	local across, along = Kinds.size(typeId, look.turn)
-	for _, made in Mouths.of(typeId, look.turn, across, along) do
+	for _, made in Mouths.of(typeId, look.turn, across, along, look.fed) do
 		add(self, made.part, made.offset)
 	end
 	if options.tier > 1 then

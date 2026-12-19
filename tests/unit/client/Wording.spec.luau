@@ -23,6 +23,12 @@ local function named(name: string)
 end
 
 describe("Wording", function()
+	it("counts the Giant Geode's crew, and says nothing before anyone has hit it", function()
+		expect(Wording.crew(0)).toBe("")
+		expect(Wording.crew(1)).toBe("1 miner smashing!")
+		expect(Wording.crew(4)).toBe("4 miners smashing!")
+	end)
+
 	it("calls the Collection reward what it unlocks, luck, not the Collection itself", function()
 		local name = Wording.reward(Wording.rewardKey({ kind = "codexLuck" }))
 		expect(name).toBe("Luck from your Collection")

@@ -69,6 +69,8 @@ local cracked = false
 -- The plots made to run at Overdrive's speed.
 local fast: { [number]: boolean } = {}
 local meterDirty: { [number]: boolean } = {}
+-- Who hit the Giant Geode since its meter was last sent, by strike id.
+local hittersOf: { [number]: { Strikes.Hitter } } = {}
 local sinceMeter = 0
 -- What drills dig up. A rare variant is found when one of these comes out with it, and not again as it is made into
 -- something else.
@@ -165,6 +167,7 @@ end
 local function remove(strike: Strike, mined: boolean)
 	strikes[strike.id] = nil
 	meterDirty[strike.id] = nil
+	hittersOf[strike.id] = nil
 	Net.WorldEvent.fireAll({ kind = "StrikeGone", id = strike.id, mined = mined } :: any)
 end
 
@@ -490,6 +493,13 @@ local function hit(player: Player, id: number)
 	if strike.event ~= "miniMeteor" then
 		takers[player] = true
 	end
+	if geode then
+		local position = positionOf(player)
+		if position then
+			hittersOf[id] = hittersOf[id] or {}
+			Strikes.noteHitter(hittersOf[id], player.UserId, position.X, position.Y, position.Z)
+		end
+	end
 	if meteor and Strikes.isMinedOut(meteor) then
 		remove(strike, true)
 	elseif geode and didCrack then
@@ -516,10 +526,18 @@ local function sendMeters()
 	for id in meterDirty do
 		local strike = strikes[id]
 		if strike then
-			Net.WorldEvent.fireAll({ kind = "Struck", id = id, left = leftOf(strike) } :: any)
+			local geode = strike.geode
+			Net.WorldEvent.fireAll({
+				kind = "Struck",
+				id = id,
+				left = leftOf(strike),
+				crew = if geode then math.min(Strikes.crew(geode), 255) else 0,
+				hitters = hittersOf[id] or {},
+			} :: any)
 		end
 	end
 	table.clear(meterDirty)
+	table.clear(hittersOf)
 end
 
 local function checkMinis(now: number)
@@ -586,6 +604,42 @@ function EventService.force(kind: string, player: Player?): boolean
 end
 
 -- Ends the event running now, for testing.
+-- For Studio tests only: a hit on the Giant Geode from someone who isn't a player, such as a stand-in on the stage, by
+-- a made-up UserId and where they stand. It counts like a player's hit, and they are part of its crew. Returns whether
+-- there was a Giant Geode to hit.
+function EventService.standInHit(user: number, position: Vector3): boolean
+	if not RunService:IsStudio() then
+		return false
+	end
+	for id, strike in strikes do
+		local geode = strike.geode
+		if geode and not geode.cracked then
+			geode.hits += 1
+			geode.takers[user] = (geode.takers[user] or 0) + 1
+			hittersOf[id] = hittersOf[id] or {}
+			Strikes.noteHitter(hittersOf[id], user, position.X, position.Y, position.Z)
+			if geode.hits >= geode.needed then
+				geode.cracked = true
+				crack(strike, geode)
+			else
+				meterDirty[id] = true
+			end
+			return true
+		end
+	end
+	return false
+end
+
+-- Where the Giant Geode stands, and how big it is, while there is one.
+function EventService.geode(): (Vector3?, number?)
+	for _, strike in strikes do
+		if strike.geode then
+			return Vector3.new(strike.x, strike.y, strike.z), strike.size
+		end
+	end
+	return nil, nil
+end
+
 function EventService.finish(): boolean
 	local change = Schedule.endNow(schedule, os.clock())
 	if change == nil then

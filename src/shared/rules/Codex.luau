@@ -285,4 +285,102 @@ function Codex.pages(state: State, reached: number): { Page }
 	return list
 end
 
+-- Families ------------------------------------------------------------------------------------------------------------
+
+-- What each item is made from, by the first recipe that makes it: boosted recipes don't count. Items that nothing makes
+-- are dug.
+local madeFrom: { [string]: { string } } = {}
+for _, recipe in Content.recipes do
+	if recipe.boosted then
+		continue
+	end
+	local outputs = {}
+	if recipe.outputs then
+		for _, output in recipe.outputs do
+			table.insert(outputs, output.item)
+		end
+	end
+	if recipe.weighted then
+		for _, output in recipe.weighted do
+			table.insert(outputs, output.item)
+		end
+	end
+	for _, item in outputs do
+		if madeFrom[item] == nil then
+			local inputs = {}
+			for _, input in recipe.inputs do
+				table.insert(inputs, input.item)
+			end
+			madeFrom[item] = inputs
+		end
+	end
+end
+
+-- What a node gives besides its own ore, such as the Bolt Crystals in a Storm Vault vein: the node's ore.
+local veinOf: { [string]: string } = {}
+for _, floor in Content.floors do
+	for _, node in floor.nodes do
+		for _, item in (node :: any).cycle or {} do
+			if item ~= node.item and veinOf[item] == nil then
+				veinOf[item] = node.item
+			end
+		end
+	end
+end
+
+-- The dug items an item comes from, in the end.
+local function rootsOf(item: string, into: { [string]: boolean }, seen: { [string]: boolean })
+	if seen[item] then
+		return
+	end
+	seen[item] = true
+	local inputs = madeFrom[item]
+	if inputs == nil then
+		into[veinOf[item] or item] = true
+		return
+	end
+	for _, input in inputs do
+		rootsOf(input, into, seen)
+	end
+end
+
+-- An item's family on its layer: the dug item it all comes from, when that is one thing found on the same layer, such as
+-- Sunstone for a Sun Bar or the Geode for its gems. Items made from several, or from other layers, are a family of
+-- their own, "made".
+function Codex.familyOf(item: string): string
+	local roots: { [string]: boolean } = {}
+	rootsOf(item, roots, {})
+	local only: string? = nil
+	for root in roots do
+		if only ~= nil then
+			return "made"
+		end
+		only = root
+	end
+	local layer = Lookup.items[item] and Lookup.items[item].layer
+	if only == nil or Lookup.items[only] == nil or Lookup.items[only].layer ~= layer then
+		return "made"
+	end
+	return only
+end
+
+-- A layer's items in their families, for the Collection to show together. Each family keeps the items' own order, and
+-- families come in the order of their first item, so the items never change places, only where the gaps between them
+-- fall.
+function Codex.families(items: { string }): { { string } }
+	local list: { { string } } = {}
+	local byKey: { [string]: { string } } = {}
+	for _, item in items do
+		local key = Codex.familyOf(item)
+		local family = byKey[key]
+		if family == nil then
+			family = {}
+			byKey[key] = family
+			table.insert(list, family)
+		end
+		table.insert(family, item)
+	end
+	return list
+end
+
 return Codex
