@@ -608,13 +608,19 @@ return {
 		moveHint = "Pick a building to move",
 		putDownHint = "Pick a new spot",
 		upgradeHint = "Pick a building to upgrade",
-		-- The line over the build bar while a tool is on: the tool, what to do with it, and how to put it away.
-		modeLine = "{tool}: {hint} · {leave}",
-		leave = { mouse = "Right-click or Q to stop", gamepad = "B to stop", touch = "Tap {tool} again to stop" },
-		-- Under an upgrade's price, with what it changes if that's known: the key that buys it.
-		upgradeBuy = "{key} again to buy",
-		upgradeBuyWith = "{change} · {key} again to buy",
-		upgradeKeys = { mouse = "F", gamepad = "Y" },
+		-- The line over the build bar while a tool is on: the tool, and what to do with it. The Stop button beside it puts
+		-- the tool away, as do right-click, Q and B.
+		modeLine = "{tool}: {hint}",
+		stop = "Stop",
+		-- The Upgrade button on a building's card, and the tip over a building in the Upgrade tool: the same words.
+		offer = {
+			button = "Upgrade",
+			-- The next Level and what it changes: "Level 2: 30 to 60/min".
+			gives = "{level}: {change}",
+			top = "Top Level",
+			-- Under Top Level, where the next Level would be.
+			full = "Fully upgraded",
+		},
 		goToPlot = "Go to your mine to build",
 		nothingToUndo = "Nothing to undo",
 		beltDragHint = "Drag to lay belts",
@@ -657,6 +663,10 @@ return {
 		},
 		reasons = {
 			occupied = "Spot is taken",
+			-- Over the ghost when a building is in the spot: what is there, and what to do instead.
+			occupiedBy = "{name} is here",
+			tryEmpty = "Try an empty spot",
+			tryNode = "Try a gold ore spot",
 			needsNode = "Needs an ore node",
 			locked = "Unlock this first",
 			cantAfford = "Not enough cash",

@@ -62,7 +62,8 @@ export type Rebuild = { floor: number, price: number, changes: number, left: num
 export type Power = { boost: number, max: number }
 
 -- What to say about whatever is being lined up: what it costs (less than 0 pays back), and what is wrong with it.
-export type BuildTip = { price: number?, text: string?, ok: boolean }
+-- `hint` goes under `text`, smaller: what to do instead, where it can't be done.
+export type BuildTip = { price: number?, text: string?, hint: string?, ok: boolean }
 
 export type HotbarSlot = { buildingId: string, cost: number, unlocked: boolean }
 

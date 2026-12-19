@@ -32,6 +32,7 @@ local Store = require("../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Text = require(ReplicatedStorage.Shared.util.Text)
 local Theme = require("../ui/Theme")
+local ToolKeys = require(script.Parent.ToolKeys)
 local UpgradeKey = require(script.Parent.UpgradeKey)
 local Vide = require(ReplicatedStorage.Packages.Vide)
 
@@ -86,12 +87,6 @@ local restingAt: string? = nil
 local lastCell = ""
 -- The building that's pointed at.
 local pointed: number? = nil
--- Upgrade is being held, and this is the last building it upgraded.
-local isSweeping = false
-local swept: number? = nil
--- The building whose upgrade is showing over it, with its price, and since when.
-local quoted: number? = nil
-local quotedAt = 0
 -- A building just upgraded. Its next price stays put away until the player points at something else or asks again, so
 -- that the upgrade says one thing: that it worked.
 local upgradedRest: number? = nil
@@ -112,10 +107,11 @@ local refreshAt = 0
 -- When to look at the channel numbers again: at once after a tube is picked or set.
 local tagsAt = 0
 
-local function refuse(reason: string)
+-- `text` says it instead of the reason's usual words, such as what is in the way.
+local function refuse(reason: string, text: string?)
 	Ghosts.shake()
 	Cues.play("Refused")
-	Store.toast(Reasons.text(reason), "warning", "cross")
+	Store.toast(text or Reasons.text(reason), "warning", "cross")
 end
 
 local function unlocks(): Quote.Unlocks
@@ -345,7 +341,7 @@ local function commit(ready: Intent.Intent?): boolean
 	if ready == nil then
 		return false
 	elseif ready.reason ~= "Ok" then
-		refuse(ready.reason)
+		refuse(ready.reason, ready.blocker)
 		return false
 	end
 	if #ready.commands > 0 then
@@ -372,7 +368,8 @@ local function useOn(id: number, make: typeof(Intent.remove))
 	end
 end
 
--- Upgrades one building, saying one thing: the "Mk 2!" that it worked, or the one reason it can't be.
+-- Upgrades one building by a Level, saying one thing: the "Level 2!" that it worked, or the one reason it can't be. The
+-- same request whether it comes from the Upgrade tool, the picked building's button or the Upgrade button on its card.
 local function buyUpgrade(id: number)
 	local plotIndex = Aim.standing()
 	local preview = Orders.preview()
@@ -382,12 +379,6 @@ local function buyUpgrade(id: number)
 	end
 	local hand = handAt(plotIndex, building.floor, building.x + 0.5, building.z + 0.5)
 	local ready = Intent.upgrade(preview, hand, nil, id)
-	if ready.reason ~= "Ok" and quoted == id then
-		-- The reason is already over it.
-		Ghosts.shake()
-		Cues.play("Refused")
-		return
-	end
 	-- Where it stands, taken before the preview draws it again.
 	local spot = spotOfBuilding(id) or ""
 	if commit(ready) and #ready.commands > 0 then
@@ -395,18 +386,11 @@ local function buyUpgrade(id: number)
 		upgradedSpot = spot
 		upgradedAway = nil
 		upgradedAt = os.clock()
-		quoted = nil
 	end
 end
 
--- Takes up the upgrade tool, so that the building pointed at shows its price and what changes, for nothing.
-local function showUpgrade()
-	if Store.buildTool() ~= "upgrade" then
-		Store.setBuildTool("upgrade")
-	end
-	upgradedRest = nil
-	intentKey = ""
-end
+-- The Upgrade button on a building's card.
+BuildMode.buyUpgrade = buyUpgrade
 
 -- Picks a building, so that the toolbar is about it.
 local function pick(id: number?)
@@ -559,7 +543,6 @@ local function endDrag()
 			upgradedSpot = spot
 			upgradedAway = nil
 			upgradedAt = os.clock()
-			quoted = nil
 		end
 	end
 end
@@ -668,57 +651,61 @@ local function cancel()
 	pinned = nil
 end
 
-local function remove()
+-- Turns a tool on or off, the same way for every tool.
+local function switchTool(tool: Store.Tool, on: boolean)
+	Store.setBuildTool(if on then tool else "place")
+	upgradedRest = nil
+	intentKey = ""
+end
+
+-- A tool's key or its button: see ToolKeys. `act` uses the tool on the picked building.
+local function useTool(tool: Store.Tool, act: (id: number) -> ())
 	local target = Store.buildTarget()
-	local id = if target then target.id elseif Store.inputMode() == "gamepad" then pointed else nil
-	if id then
-		useOn(id, Intent.remove)
-		Store.buildTarget(nil)
+	local decision = ToolKeys.decide({
+		tool = Store.buildTool(),
+		key = tool,
+		target = if target then target.id else nil,
+	})
+	if decision == "act" and target then
+		act(target.id)
 	else
-		Store.toggleBuildTool("remove")
+		switchTool(tool, decision == "on")
 	end
 end
 
--- F, or Y on a gamepad: see UpgradeKey.
-local function upgrade()
-	local target = Store.buildTarget()
-	local decision, id = UpgradeKey.decide({
-		tool = Store.buildTool(),
-		target = if target then target.id else nil,
-		pointed = pointed,
-		shown = quoted,
-		shownFor = os.clock() - quotedAt,
-	})
-	if decision == "buy" and id then
-		isSweeping = target == nil
-		swept = id
-		buyUpgrade(id)
-	elseif decision == "show" then
-		showUpgrade()
-	else
-		Store.toggleBuildTool("upgrade")
+local function remove()
+	-- Holding L2 with R2 is a gamepad's click in Remove: it takes what it aims at.
+	if Store.inputMode() == "gamepad" and Store.buildTarget() == nil and pointed then
+		useOn(pointed, Intent.remove)
+		return
 	end
+	useTool("remove", function(id)
+		useOn(id, Intent.remove)
+		Store.buildTarget(nil)
+	end)
+end
+
+-- F, or Y on a gamepad.
+local function upgrade()
+	useTool("upgrade", buyUpgrade)
 end
 
 local function move()
-	local id = subject()
 	if carried then
 		dropCarried()
-	elseif id then
-		pickUp(id)
-	else
-		Store.toggleBuildTool("move")
+		return
 	end
+	useTool("move", pickUp)
 end
 
--- F outside build mode: into it with the upgrade tool, showing the price of what's pointed at. Nothing is spent until
--- the player presses again or clicks.
-local function upgradeHere()
+-- F outside build mode, with no card offering an upgrade: into build mode with the Upgrade tool on, as the Build button
+-- and then the Upgrade button would. Nothing is spent until the player clicks a building.
+function BuildMode.upgradeHere()
 	if Store.buildActive() or Store.screen() ~= nil then
 		return
 	end
 	if enter() then
-		showUpgrade()
+		switchTool("upgrade", true)
 	end
 end
 
@@ -827,8 +814,10 @@ local function touchEnded(input: InputObject)
 	end
 end
 
--- Tapping the right mouse button cancels; holding it turns the camera.
-local rightAt, rightFrom = 0, Vector2.zero
+-- Tapping the right mouse button cancels; holding it turns the camera. While it is held Roblox keeps the pointer where
+-- it is, so a quick turn of the camera is told from a tap by how far the mouse itself moved, not the pointer.
+local rightAt, rightFrom, rightMoved = 0, Vector2.zero, 0
+local isRightDown = false
 
 -- A click or tap on a Sorter outside build mode starts it with the Sorter picked, so its filter can be set.
 local function openSorter(point: Vector2)
@@ -854,19 +843,24 @@ local function listen()
 		elseif input.UserInputType == Enum.UserInputType.Touch then
 			touchBegan(input, isTaken)
 		elseif input.UserInputType == Enum.UserInputType.MouseButton2 then
-			rightAt, rightFrom = os.clock(), Aim.mouse()
+			rightAt, rightFrom, rightMoved = os.clock(), Aim.mouse(), 0
+			isRightDown = true
 		end
 	end)
 	UserInputService.InputChanged:Connect(function(input)
 		if input.UserInputType == Enum.UserInputType.Touch then
 			touchMoved(input)
+		elseif isRightDown and input.UserInputType == Enum.UserInputType.MouseMovement then
+			rightMoved += input.Delta.Magnitude
 		end
 	end)
 	UserInputService.InputEnded:Connect(function(input)
 		if input.UserInputType == Enum.UserInputType.Touch then
 			touchEnded(input)
 		elseif input.UserInputType == Enum.UserInputType.MouseButton2 then
-			local isTap = os.clock() - rightAt < TAP_SECONDS and (Aim.mouse() - rightFrom).Magnitude < TAP_PIXELS
+			isRightDown = false
+			local moved = math.max(rightMoved, (Aim.mouse() - rightFrom).Magnitude)
+			local isTap = os.clock() - rightAt < TAP_SECONDS and moved < TAP_PIXELS
 			if isTap and Store.buildActive() and Store.screen() == nil then
 				cancel()
 			end
@@ -886,9 +880,6 @@ local function listen()
 	Input.onPressed("Remove", remove)
 	Input.onPressed("Move", move)
 	Input.onPressed("Upgrade", upgrade)
-	Input.onReleased("Upgrade", function()
-		isSweeping = false
-	end)
 	Input.onPressed("Copy", function()
 		local id = subject()
 		if id then
@@ -896,7 +887,6 @@ local function listen()
 		end
 	end)
 	Input.onPressed("Undo", Orders.undo)
-	Input.onPressed("UpgradeHere", upgradeHere)
 
 	Orders.refused:Connect(function(reason)
 		-- The ghost comes back, so that there's something to shake.
@@ -948,37 +938,25 @@ end
 -- What to say over the ghost.
 local function tipFor(ready: Intent.Intent): Store.BuildTip?
 	if ready.reason ~= "Ok" then
-		return { price = ready.price, text = Reasons.text(ready.reason), ok = false }
+		-- A spot that is taken says what is in it and what to do instead, with no price to read as a cost.
+		if ready.blocker then
+			return { price = 0, text = ready.blocker, hint = ready.hint, ok = ready.isTwin == true }
+		end
+		return { price = ready.price, text = Reasons.text(ready.reason), hint = nil, ok = false }
 	end
 	local part = Store.buildPart()
 	local text: string? = ready.note
 	if part and Kinds.of[part] == "lift" then
 		text = if liftConfig == UP then Strings.build.liftUp else Strings.build.liftDown
 	end
-	local key = (Strings.build.upgradeKeys :: any)[Store.inputMode()]
-	if Store.buildTool() == "upgrade" and key and drag == nil and ready.price > 0 then
-		-- One press showed the price: the same again buys it.
-		text = if text
-			then Text.fill(Strings.build.upgradeBuyWith, { change = text, key = key })
-			else Text.fill(Strings.build.upgradeBuy, { key = key })
-	end
-	return if ready.price ~= 0 or text then { price = ready.price, text = text, ok = true } else nil
+	return if ready.price ~= 0 or text then { price = ready.price, text = text, hint = nil, ok = true } else nil
 end
 
 local function isSameTip(a: Store.BuildTip?, b: Store.BuildTip?): boolean
 	if a == nil or b == nil then
 		return a == b
 	end
-	return a.price == b.price and a.text == b.text and a.ok == b.ok
-end
-
--- Which building's upgrade is showing, and since when.
-local function noteQuote()
-	local id = if drawn and drawn.at and drag == nil and Store.buildTool() == "upgrade" then pointed else nil
-	if id ~= quoted then
-		quoted = id
-		quotedAt = os.clock()
-	end
+	return a.price == b.price and a.text == b.text and a.hint == b.hint and a.ok == b.ok
 end
 
 local function draw()
@@ -1005,9 +983,7 @@ local function tidy()
 	nothing()
 	carried = nil
 	pinned = nil
-	isSweeping = false
 	upgradedRest = nil
-	quoted = nil
 	lastPart = nil
 	isAuto = true
 	draw()
@@ -1095,20 +1071,6 @@ local function frame(dt: number)
 		lineUp()
 	end
 	draw()
-	noteQuote()
-	if isSweeping and pointed and pointed ~= swept then
-		local canSweep = UpgradeKey.canSweep({
-			tool = Store.buildTool(),
-			target = nil,
-			pointed = pointed,
-			shown = quoted,
-			shownFor = os.clock() - quotedAt,
-		})
-		if canSweep then
-			swept = pointed
-			buyUpgrade(pointed)
-		end
-	end
 	Ghosts.frame(now, dt)
 end
 

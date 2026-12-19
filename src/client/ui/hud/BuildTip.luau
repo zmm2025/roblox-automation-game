@@ -1,6 +1,7 @@
 --!strict
 --# selene: allow(mixed_table)
--- What floats over whatever is being built: its price, or why it can't be done. An upgrade's price goes over every card.
+-- What floats over whatever is being built: its price, or why it can't be done and what to do instead. An upgrade's
+-- price goes over every card.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -13,7 +14,7 @@ local Viewport = require("../Viewport")
 local WorldGui = require("../components/WorldGui")
 
 local WIDTH = 420
-local HEIGHT = 84
+local HEIGHT = 112
 
 -- `at` says where in the world it floats.
 return function(at: () -> Vector3): any
@@ -32,7 +33,7 @@ return function(at: () -> Vector3): any
 		Enabled = function()
 			return Store.buildTip() ~= nil
 		end,
-		-- An upgrade's price waits for a second press to buy it, so nothing may cover it.
+		-- An upgrade's price is what a click buys, so nothing may cover it.
 		order = function()
 			return if Store.buildTool() == "upgrade" then Theme.zIndex.preview else Theme.zIndex.world
 		end,
@@ -84,6 +85,21 @@ return function(at: () -> Vector3): any
 					local tip = Store.buildTip()
 					return if tip and tip.ok then Theme.colors.white else Theme.colors.danger
 				end,
+			}),
+			Label({
+				Name = "Hint",
+				size = 20,
+				Size = UDim2.new(1, 0, 0, 24),
+				LayoutOrder = 3,
+				Visible = function()
+					local tip = Store.buildTip()
+					return tip ~= nil and tip.hint ~= nil
+				end,
+				Text = function()
+					local tip = Store.buildTip()
+					return if tip and tip.hint then tip.hint else ""
+				end,
+				color = Theme.colors.white,
 			}),
 		}),
 	})
