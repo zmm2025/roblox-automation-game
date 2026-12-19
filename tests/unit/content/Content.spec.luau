@@ -24,6 +24,11 @@ describe("the game's content", function()
 		expect(Content.validate(Content, Content.quests)).toEqual({})
 	end)
 
+	it("gives a new machine about ten seconds before it says it needs anything", function()
+		local quiet = Content.tuning.newMachineQuietSeconds
+		expect(quiet >= 8 and quiet <= 12).toBe(true)
+	end)
+
 	it("runs in the simulation", function()
 		local world = Sim.new(Content)
 		world:addPlot(1, 1)

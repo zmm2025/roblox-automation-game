@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Anchors = require("../Anchors")
 local Chip = require("../components/Chip")
 local FixedDigits = require("../components/FixedDigits")
+local HudLayout = require("../HudLayout")
 local Icon = require("../components/Icon")
 local Label = require("../components/Label")
 local Measure = require("../Measure")
@@ -44,8 +45,8 @@ local ICONS: { [string]: string } = {
 
 -- The events that happen on the Top Rim.
 local ON_RIM: { [string]: boolean } = { giantGeode = true }
--- How wide the Go button is, as a share of the chip's height.
-EventChip.GO_WIDTH = 1.5
+-- The size of the button's word, as a share of the chip's height.
+local GO_TEXT = 0.45
 
 local function kind(): string?
 	local event = Store.event()
@@ -63,6 +64,12 @@ end
 -- time.
 function EventChip.hasGo(): boolean
 	return goesToEvent() or Travel.isAway()
+end
+
+-- How wide the button's word is: room for the longer of Go and Home, so that the chip is the same width for both.
+local function goWord(height: number): number
+	local size = height * GO_TEXT
+	return math.ceil(math.max(Measure.text(Strings.events.go, size), Measure.text(Strings.travel.home, size)))
 end
 
 -- What it says, in each part, in a form.
@@ -95,10 +102,8 @@ function EventChip.forms(height: number): { TopRow.Form }
 		if time then
 			table.insert(widths, Measure.fixed(time, height * 0.5))
 		end
-		if go then
-			table.insert(widths, height * EventChip.GO_WIDTH)
-		end
-		forms[form] = { width = Measure.chip(height, widths), height = height }
+		forms[form] =
+			{ width = HudLayout.chipWidth(height, widths, if go then goWord(height) else nil), height = height }
 	end
 	return forms
 end
@@ -141,43 +146,55 @@ function EventChip.View(props: Props): any
 				return name ~= nil
 			end,
 		}),
-		New("TextButton")({
-			Name = "Go",
-			Text = "",
-			AutoButtonColor = false,
+		-- The button, at the right end, with a little more room before it than between the rest, so that its outline
+		-- keeps off the time.
+		New("Frame")({
+			Name = "GoRoom",
+			BackgroundTransparency = 1,
 			LayoutOrder = 4,
-			Size = UDim2.fromOffset(height * EventChip.GO_WIDTH, height * 0.8),
-			BackgroundColor3 = Theme.colors.white,
+			Size = UDim2.fromOffset(
+				height * HudLayout.CHIP.buttonGap + HudLayout.chipButton(height, goWord(height)),
+				height * 0.8
+			),
 			Visible = function()
 				Store.event()
 				return EventChip.hasGo()
 			end,
-			Activated = function()
-				if goesToEvent() then
-					Travel.go(Travel.RIM, true)
-				else
-					Travel.home()
-				end
-			end,
-			Anchors.set("eventGo"),
-			Tooltip.attach(function()
-				Store.event()
-				return if goesToEvent() then nil else Strings.travel.homeTip
-			end),
-			Shape.corner(Theme.radius.round),
-			Shape.fill(function()
-				Store.event()
-				return if goesToEvent() then Theme.fills.green else Theme.fills.blue
-			end),
-			Shape.outline(Theme.stroke.thin),
-			Label({
-				Text = function()
-					Store.event()
-					return if goesToEvent() then Strings.events.go else Strings.travel.home
+			New("TextButton")({
+				Name = "Go",
+				Text = "",
+				AutoButtonColor = false,
+				AnchorPoint = Vector2.new(1, 0),
+				Position = UDim2.fromScale(1, 0),
+				Size = UDim2.fromOffset(HudLayout.chipButton(height, goWord(height)), height * 0.8),
+				BackgroundColor3 = Theme.colors.white,
+				Activated = function()
+					if goesToEvent() then
+						Travel.go(Travel.RIM, true)
+					else
+						Travel.home()
+					end
 				end,
-				size = height * 0.45,
-				fit = true,
-				Size = UDim2.fromScale(1, 1),
+				Anchors.set("eventGo"),
+				Tooltip.attach(function()
+					Store.event()
+					return if goesToEvent() then nil else Strings.travel.homeTip
+				end),
+				Shape.corner(Theme.radius.round),
+				Shape.fill(function()
+					Store.event()
+					return if goesToEvent() then Theme.fills.green else Theme.fills.blue
+				end),
+				Shape.outline(Theme.stroke.thin),
+				Label({
+					Text = function()
+						Store.event()
+						return if goesToEvent() then Strings.events.go else Strings.travel.home
+					end,
+					size = height * GO_TEXT,
+					fit = true,
+					Size = UDim2.fromScale(1, 1),
+				}),
 			}),
 		}),
 		FixedDigits({
