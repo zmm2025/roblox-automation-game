@@ -57,7 +57,7 @@ export type State = {
 
 -- Something in the world to point at: where to mine, the Core, where a drill or a forge goes, where a belt goes, a
 -- building to upgrade; or for gems, a Geode rock to mine, one for a Drill, where a Geode Cracker goes, the Cracker, or
--- where a belt from the Cracker goes.
+-- where a belt from the Cracker goes; or a machine that holds up the Drills behind it.
 export type Target =
 	"ore"
 	| "core"
@@ -70,6 +70,7 @@ export type Target =
 	| "crackerSpot"
 	| "cracker"
 	| "crackerPath"
+	| "bottleneck"
 
 export type Step = {
 	-- What to say: an entry in Strings.tutorial.

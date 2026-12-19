@@ -153,7 +153,7 @@ end
 -- Layer 3, with prism lenses made on the spot, glowglass coming down from layer 2, and gems crossing a belt of ore.
 do
 	local layout: Layout = {}
-	-- Prism ore is split between three Forges. They can't keep up, so they pass some of it through.
+	-- Prism ore is split between three Forges. They can't keep up, so the belt backs up to the Drill.
 	put(layout, "drill", 3, 11, 3, S, 2)
 	belts(layout, 3, 12, 5, 12, 5)
 	put(layout, "splitter", 3, 12, 6, S)
@@ -196,10 +196,10 @@ do
 	put(layout, "drill", 3, 11, 16, S, 2)
 	belts(layout, 3, 12, 18, 12, 21)
 
-	-- Geodes passing through a Forge that can't use them.
+	-- Geodes cracked on the way to the Core.
 	put(layout, "drill", 3, 20, 10, W)
 	put(layout, "belt", 3, 19, 11, W)
-	put(layout, "forge", 3, 17, 11, S)
+	put(layout, "cracker", 3, 17, 11, S)
 	belts(layout, 3, 18, 13, 20, 13)
 	belts(layout, 3, 21, 13, 21, 21)
 	belts(layout, 3, 21, 22, 14, 22)
@@ -230,12 +230,15 @@ do
 	local layout: Layout = {}
 	local ore = { item = "sunstone_ore" }
 	local content = column(layout, { ore, ore, ore, ore }, 1)
-	put(layout, "forge", 1, 12, 10, S)
-	belts(layout, 1, 12, 12, 12, 14)
-	put(layout, "forge", 1, 12, 15, S)
-	belts(layout, 1, 12, 17, 12, 21)
+	put(layout, "splitter", 1, 12, 10, S)
+	put(layout, "forge", 1, 12, 11, S)
+	belts(layout, 1, 12, 13, 12, 21)
+	put(layout, "belt", 1, 11, 10, W)
+	put(layout, "belt", 1, 10, 10, S)
+	put(layout, "forge", 1, 9, 11, S)
+	belts(layout, 1, 10, 13, 10, 21)
 	scenarios.forges = {
-		about = "Two Forges in a row, with ore for four",
+		about = "Two Forges behind a Splitter, with ore for four",
 		content = content,
 		floors = 1,
 		layout = layout,
@@ -251,7 +254,7 @@ do
 	put(layout, "assembler", 1, 11, 10, S)
 	belts(layout, 1, 12, 13, 12, 21, 2)
 	scenarios.crafter = {
-		about = "A Crafter on a belt with five bars for every lens",
+		about = "A Crafter on a belt with five bars for every lens, so it waits on lenses",
 		content = content,
 		floors = 1,
 		layout = layout,

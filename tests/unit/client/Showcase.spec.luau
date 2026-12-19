@@ -4,6 +4,7 @@ local Content = require("../../../src/shared/content/Content")
 local Showcase = require("../../../src/client/factory/Showcase")
 local Sim = require("../../../src/shared/sim/Sim")
 local harness = require("../../harness")
+local simkit = require("../../simkit")
 
 local describe, it, expect = harness.describe, harness.it, harness.expect
 
@@ -38,13 +39,18 @@ describe("the showcase factory", function()
 	end)
 
 	it("makes and sells things from every layer", function()
-		local items = { "sunstone_ore", "sunstone_bar", "glowglass", "prism_lens", "sun_prism", "gem_common" }
+		-- Every Prism Crystal goes into a Solar Crown.
+		local items = { "sunstone_ore", "sunstone_bar", "glowglass", "prism_ore", "sun_prism", "gem_common" }
 		for _, item in { "ember_ingot", "voltite_ore", "bolt_crystal", "stardust" } do
 			table.insert(items, item)
 		end
 		for _, item in items do
 			expect(`{item} {stats.soldCount[item] ~= nil}`).toBe(`{item} true`)
 		end
+	end)
+
+	it("never has a machine stuck on something it can't use", function()
+		expect(simkit.refusing(world)).toEqual({})
 	end)
 
 	it("keeps its Generator fuelled and sends Stardust through its tubes", function()

@@ -23,9 +23,8 @@ local Model = {
 	CHANNELS = 8,
 	-- How long an item is inside a tube, in ticks.
 	TUBE_TICKS = 10,
-	-- How long a machine keeps what it can't finish a craft with, in ticks, once it has passed on something else it
-	-- could use.
-	STALE_TICKS = 50,
+	-- How many crafts' worth of each input a machine holds.
+	CRAFTS_HELD = 3,
 }
 
 -- Something that feeds a lane or station, and the entry it feeds it through.
@@ -100,19 +99,17 @@ export type Station = Node & {
 	inCount: { [number]: number },
 	-- How many different items are waiting.
 	inTypes: number,
-	-- The recipes it may use, boosted ones first. Shared by every machine of its type on the plot.
+	-- The recipes it may use, boosted ones first, and how many of each item it holds at most: none of an item that none
+	-- of them use. Shared by every machine of its type on the plot.
 	recipes: { Catalog.Recipe },
+	caps: { [number]: number },
 	recipe: Catalog.Recipe?,
 	lastRecipe: Catalog.Recipe?,
 	-- The variant of the craft under way.
 	variant: number,
 	crafts: number,
-	-- How long it has been holding on to inputs since it passed on something it could have used instead, or 0.
-	stale: number,
-	-- Something that fits no recipe is waiting to get in.
-	wrong: boolean,
-	-- Not part of the state: the items passed through so far.
-	passed: number,
+	-- Not part of the state: an item it has no use for that was refused at its input this tick, or 0.
+	refused: number,
 
 	-- Generators. `boost` is what one adds to the plot's speed.
 	burnLeft: number,
@@ -146,8 +143,10 @@ export type Plot = {
 	nextId: number,
 	-- The boosted recipes in use, by their position in the content.
 	unlocked: { [number]: boolean },
-	-- The recipes each type of machine may use, by its position in the content. See Station.recipes.
+	-- The recipes each type of machine may use, and how much of each item it holds, by its position in the content. See
+	-- Station.recipes.
 	recipes: { [number]: { Catalog.Recipe } },
+	caps: { [number]: { [number]: number } },
 	channels: { Channel },
 	-- By floor, then cell key: the building there, or false.
 	grid: { { any } },
@@ -169,7 +168,6 @@ export type Plot = {
 	sold: { [number]: number },
 	soldValue: number,
 	produced: { [number]: number },
-	passed: { [number]: number },
 	events: { Types.Event },
 
 	-- Not part of the state: the last number given to an item.
@@ -275,13 +273,12 @@ local function newStation(plot: Plot, building: Building, op: number): Station
 		inCount = {},
 		inTypes = 0,
 		recipes = plot.recipes[def.index] or {},
+		caps = plot.caps[def.index] or {},
 		recipe = nil,
 		lastRecipe = nil,
 		variant = 1,
 		crafts = 0,
-		stale = 0,
-		wrong = false,
-		passed = 0,
+		refused = 0,
 		burnLeft = 0,
 		burnTotal = 0,
 		boost = 0,
@@ -314,19 +311,25 @@ function Model.laneKey(lane: Lane): number
 	return lane.floor * Grid.CELLS + lane.building.cell
 end
 
--- Works out which recipes each machine may use.
+-- Works out which recipes each machine may use, and how many of each item it holds: three crafts' worth, of the recipe
+-- that needs most. Each input has room of its own, so a pile of one never keeps out another.
 local function listRecipes(plot: Plot)
 	for index, def in plot.catalog.buildings do
-		local list = plot.recipes[index]
+		local list, caps = plot.recipes[index], plot.caps[index]
 		if list == nil then
-			list = {}
+			list, caps = {}, {}
 			plot.recipes[index] = list
+			plot.caps[index] = caps
 		end
 		table.clear(list)
+		table.clear(caps)
 		for _, boosted in { true, false } do
 			for _, recipe in def.recipes do
 				if recipe.boosted == boosted and (not boosted or plot.unlocked[recipe.index]) then
 					table.insert(list, recipe)
+					for _, input in recipe.inputs do
+						caps[input.item] = math.max(caps[input.item] or 0, Model.CRAFTS_HELD * input.count)
+					end
 				end
 			end
 		end
@@ -461,6 +464,7 @@ function Model.newPlot(catalog: Catalog.Catalog, seed: number): Plot
 		nextId = 1,
 		unlocked = {},
 		recipes = {},
+		caps = {},
 		channels = {},
 		grid = {},
 		byId = {},
@@ -474,7 +478,6 @@ function Model.newPlot(catalog: Catalog.Catalog, seed: number): Plot
 		sold = {},
 		soldValue = 0,
 		produced = {},
-		passed = {},
 		events = {},
 		lastUid = 0,
 	}
@@ -510,7 +513,6 @@ function Model.clearItems(plot: Plot)
 			station.inTypes = 0
 			station.recipe = nil
 			station.lastRecipe = nil
-			station.stale = 0
 			station.burnLeft = 0
 		end
 	end

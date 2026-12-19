@@ -115,8 +115,9 @@ end
 
 Quote.PINS = 7
 
--- The ones to leave off first when there isn't room for everything. Dragging a belt places bridges by itself.
-local UNPINNED = { "bridge", "cash_portal" }
+-- The ones to leave off first when there isn't room for everything. Dragging a belt places bridges by itself, and a
+-- Sorter comes early but is wanted less often than the Crafters that come after it.
+local UNPINNED = { "bridge", "cash_portal", "sorter" }
 
 -- Every building a player can place, in the order they're unlocked.
 Quote.parts = (function(): { string }

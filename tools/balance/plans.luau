@@ -105,18 +105,28 @@ type Line = {
 	-- Whether the forge gets as much ore as two drills dig, so that it needs each Mk as soon as they do.
 	busy: boolean?,
 	needs: { string }?,
+	-- On a vein that gives more than one thing: a Sorter in front of the drill that sends the ore straight on, to the
+	-- forge, at x, z and facing. A forge can't use anything else.
+	sort: { at: { number }, ore: string }?,
+	-- What else goes with the drill, such as what takes away what the Sorter sends aside.
+	extra: { Op }?,
 }
 
 -- The step that places a line's drill and belt.
 local function drillStep(floor: number, from: Line): Step
+	local ops = { place("drill", floor, from.drill[1], from.drill[2], from.drill[3]) }
+	local sort = from.sort
+	if sort then
+		table.insert(ops, place("sorter", floor, sort.at[1], sort.at[2], sort.at[3], sort.ore))
+	end
+	local extra = from.extra or {}
+	table.move(extra, 1, #extra, #ops + 1, ops)
+	table.insert(ops, belt(floor, from.belt, from.last))
 	return {
 		id = `{floor}-{from.id}`,
 		about = `Drill on the {from.what} node on layer {floor}`,
 		needs = from.needs,
-		ops = {
-			place("drill", floor, from.drill[1], from.drill[2], from.drill[3]),
-			belt(floor, from.belt, from.last),
-		},
+		ops = ops,
 	}
 end
 
@@ -464,7 +474,7 @@ local Plans: { { Step } } = {
 		{
 			id = "3-crown",
 			about = "Crafter making Solar Crowns, with Sun Bars down two lifts from layer 1",
-			needs = { "3-right", "1-rich-forge" },
+			needs = { "3-right-forge", "1-rich-forge" },
 			ops = {
 				clear(3, 14, 20, 16, 20),
 				place("assembler", 3, 14, 20, W),
@@ -476,21 +486,16 @@ local Plans: { { Step } } = {
 			},
 		},
 		{
+			-- With its Forge at once, as its belt can lead to a Crafter, which can't use ore.
 			id = "3-back-left",
-			about = "Drill on the back left node, joining the left belt",
+			about = "Drill and Forge on the back left node, joining the left belt",
 			needs = { "3-left" },
-			ops = { place("drill", 3, 6, 6, S), belt(3, { 7, 8, 7, 19 }, S) },
-		},
-		{
-			id = "3-back-left-forge",
-			about = "Forge for the back left Drill",
-			needs = { "3-back-left" },
-			ops = { clear(3, 7, 8, 7, 9), place("forge", 3, 6, 8, S) },
+			ops = { place("drill", 3, 6, 6, S), place("forge", 3, 6, 8, S), belt(3, { 7, 10, 7, 19 }, S) },
 		},
 		{
 			id = "3-lantern-1",
 			about = "Crafter making Prism Lanterns, with Glowglass split off to a lift on layer 2",
-			needs = { "3-left", "2-left-forge" },
+			needs = { "3-left-forge", "2-left-forge" },
 			ops = {
 				clear(3, 7, 20, 9, 20),
 				place("assembler", 3, 7, 20, E),
@@ -513,16 +518,11 @@ local Plans: { { Step } } = {
 			"1-rich-forge-mk2"
 		),
 		{
+			-- With its Forge at once, as its belt can lead to a Crafter, which can't use ore.
 			id = "3-back-right",
-			about = "Drill on the back right node, joining the right belt",
+			about = "Drill and Forge on the back right node, joining the right belt",
 			needs = { "3-right" },
-			ops = { place("drill", 3, 16, 6, S), belt(3, { 17, 8, 17, 19 }, S) },
-		},
-		{
-			id = "3-back-right-forge",
-			about = "Forge for the back right Drill",
-			needs = { "3-back-right" },
-			ops = { clear(3, 17, 8, 17, 9), place("forge", 3, 16, 8, S) },
+			ops = { place("drill", 3, 16, 6, S), place("forge", 3, 16, 8, S), belt(3, { 17, 10, 17, 19 }, S) },
 		},
 		{
 			id = "3-lantern-2",
@@ -539,13 +539,28 @@ local Plans: { { Step } } = {
 		},
 		mk(2, "3-lantern-1", "first lantern Crafter", 3, 7, 20, "3-lantern-1"),
 		{
+			-- Beside the second, with Splitters taking it Prism Crystals and Glowglass of its own. A Crafter after
+			-- another gets only its lanterns. The two feeds cross on a Bridge, and its lanterns join the second's.
 			id = "3-lantern-3",
-			about = "Third lantern Crafter, after the second, with all of layer 2's rich node's Glowglass",
+			about = "Third lantern Crafter, beside the second, with all of layer 2's rich node's Glowglass",
 			needs = { "3-lantern-2" },
-			ops = { clear(3, 13, 13, 13, 15), place("assembler", 3, 11, 13, S), clear(2, 13, 15) },
+			ops = {
+				clear(3, 12, 8),
+				place("splitter", 3, 12, 8, S),
+				belt(3, { 11, 8, 9, 8, 9, 9 }, S),
+				clear(3, 15, 11),
+				place("splitter", 3, 15, 11, N),
+				belt(3, { 15, 10, 15, 9, 13, 9 }, W),
+				belt(3, { 11, 9, 10, 9 }, S),
+				clear(3, 12, 9),
+				place("bridge", 3, 12, 9, S),
+				place("assembler", 3, 8, 10, S),
+				belt(3, { 10, 13, 12, 13 }, E),
+				clear(2, 13, 15),
+			},
 		},
 		mk(2, "3-lantern-2", "second lantern Crafter", 3, 11, 10, "3-lantern-2"),
-		mk(2, "3-lantern-3", "third lantern Crafter", 3, 11, 13, "3-lantern-3"),
+		mk(2, "3-lantern-3", "third lantern Crafter", 3, 8, 10, "3-lantern-3"),
 		{
 			id = "3-crown-lanterns",
 			about = "Switch the crown Crafter to lanterns",
@@ -642,13 +657,13 @@ local Plans: { { Step } } = {
 		{
 			id = "3-corner-left",
 			about = "Drill on the far left corner node, into the back left Forge",
-			needs = { "3-back-left-forge" },
+			needs = { "3-back-left" },
 			ops = { place("drill", 3, 2, 3, S), belt(3, { 3, 5, 3, 8, 5, 8 }, E) },
 		},
 		{
 			id = "3-corner-right",
 			about = "Drill on the far right corner node, into the back right Forge",
-			needs = { "3-back-right-forge" },
+			needs = { "3-back-right" },
 			ops = { place("drill", 3, 20, 3, S), belt(3, { 20, 5, 20, 8, 18, 8 }, W) },
 		},
 		mk(2, "3-rich-drill", "rich Drill", 3, 11, 3, "3-rich"),
@@ -660,9 +675,9 @@ local Plans: { { Step } } = {
 		mk(2, "3-right-drill", "right Drill", 3, 18, 15, "3-right"),
 		mk(2, "3-right-forge", "right Forge", 3, 18, 17, "3-right-forge"),
 		mk(2, "3-back-left-drill", "back left Drill", 3, 6, 6, "3-back-left"),
-		mk(2, "3-back-left-forge", "back left Forge", 3, 6, 8, "3-back-left-forge"),
+		mk(2, "3-back-left-forge", "back left Forge", 3, 6, 8, "3-back-left"),
 		mk(2, "3-back-right-drill", "back right Drill", 3, 16, 6, "3-back-right"),
-		mk(2, "3-back-right-forge", "back right Forge", 3, 16, 8, "3-back-right-forge"),
+		mk(2, "3-back-right-forge", "back right Forge", 3, 16, 8, "3-back-right"),
 		mk(2, "3-edge-left-drill", "edge left Drill", 3, 1, 17, "3-edge-left"),
 		mk(2, "3-edge-left-forge", "edge left Forge", 3, 1, 19, "3-edge-left-forge"),
 		mk(2, "3-edge-right-drill", "edge right Drill", 3, 21, 17, "3-edge-right"),
@@ -798,13 +813,20 @@ local FOUR_LINES = {
 
 local GENERATORS = 7
 
--- Generators in a row along the back, fed by the one before.
+-- Where Generators go along the back, with the belt of Magma Cells in front of them: x, and z is 0.
+local function generatorX(index: number): number
+	return 4 + 2 * index
+end
+
+-- A Generator along the back, and the Splitter that takes it Magma Cells from the belt in front. A Generator takes only
+-- fuel and keeps it, so each needs a Splitter of its own.
 local function generatorStep(index: number): Step
+	local x = generatorX(index)
 	return {
 		id = `4-generator-{index}`,
 		about = `Generator {index}`,
 		needs = { if index == 2 then "4-power" else `4-generator-{index - 1}` },
-		ops = { place("generator", 4, 3 + 2 * index, 0, E) },
+		ops = { place("generator", 4, x, 0, E), clear(4, x, 2), place("splitter", 4, x, 2, E) },
 	}
 end
 
@@ -825,8 +847,11 @@ local four: { Step } = {
 		ops = {
 			place("drill", 4, 2, 5, N),
 			place("assembler", 4, 2, 2, N),
-			belt(4, { 2, 1, 4, 1 }, E),
-			place("generator", 4, 5, 0, E),
+			belt(4, { 2, 1, 5, 1, 5, 2 }, E),
+			belt(4, { 6, 2, 19, 2 }, E),
+			place("generator", 4, generatorX(1), 0, E),
+			clear(4, generatorX(1), 2),
+			place("splitter", 4, generatorX(1), 2, E),
 		},
 	},
 	drillStep(4, FOUR.left),
@@ -842,7 +867,7 @@ local four: { Step } = {
 		ops = {
 			clear(3, 13, 16),
 			place("lift", 3, 13, 16, S),
-			belt(4, { 13, 17, 13, 19 }, W),
+			belt(4, { 13, 17, 13, 18 }, W),
 			clear(4, 10, 18, 12, 20),
 			place("assembler", 4, 10, 18, S),
 			belt(4, { 11, 21 }, S),
@@ -861,28 +886,22 @@ local four: { Step } = {
 	drillStep(4, FOUR.cornerRight),
 	generatorStep(4),
 	mk(3, "3-lantern-2", "second lantern Crafter", 3, 11, 10, "3-lantern-2-mk2"),
-	mk(3, "3-lantern-3", "third lantern Crafter", 3, 11, 13, "3-lantern-3-mk2"),
+	mk(3, "3-lantern-3", "third lantern Crafter", 3, 8, 10, "3-lantern-3-mk2"),
 	{
+		-- South of the lift's belt, which a Splitter shares between the two. It sends its engines straight into the
+		-- Core.
 		id = "4-engine-2",
-		about = "Second engine Crafter, with ingots from the right",
+		about = "Second engine Crafter, with ingots from the right and half the lanterns",
 		needs = { "4-engine-mk2", "4-right-forge", "4-back-right-forge" },
 		ops = {
-			clear(4, 13, 17, 13, 19),
-			place("assembler", 4, 13, 17, S),
-			belt(4, { 14, 20, 13, 20 }, W),
+			clear(4, 13, 18, 15, 21),
+			place("splitter", 4, 13, 18, S),
+			place("assembler", 4, 13, 19, S),
 			clear(4, 16, 19),
 			place("splitter", 4, 16, 19, S),
 		},
 	},
-	mk(2, "4-engine-2", "second engine Crafter", 4, 13, 17, "4-engine-2"),
-	{
-		id = "4-engine-bypass",
-		-- What the first engine Crafter passes on could block its way out, and with it the second one's, which brings
-		-- it lanterns.
-		about = "Belt that takes the rich node's ingots around the first engine Crafter",
-		needs = { "4-engine-2", "4-back-left" },
-		ops = { clear(4, 10, 17), belt(4, { 10, 17, 9, 17, 9, 21 }, S) },
-	},
+	mk(2, "4-engine-2", "second engine Crafter", 4, 13, 19, "4-engine-2"),
 	generatorStep(5),
 	generatorStep(6),
 	generatorStep(7),
@@ -901,7 +920,7 @@ for level = 2, 3 do
 	if level == 2 then
 		splice(four, {
 			mk(3, "4-engine", "engine Crafter", 4, 10, 18, "4-engine-mk2"),
-			mk(3, "4-engine-2", "second engine Crafter", 4, 13, 17, "4-engine-2-mk2"),
+			mk(3, "4-engine-2", "second engine Crafter", 4, 13, 19, "4-engine-2-mk2"),
 		})
 	end
 end
@@ -910,90 +929,111 @@ for level = 2, 3 do
 	for index = 1, GENERATORS do
 		local id = if index == 1 then "4-power" else `4-generator-{index}`
 		local earlier = if level == 2 then id else `{id}-power-mk{level - 1}`
-		table.insert(four, mk(level, `{id}-power`, `Generator {index}`, 4, 3 + 2 * index, 0, earlier))
+		table.insert(four, mk(level, `{id}-power`, `Generator {index}`, 4, generatorX(index), 0, earlier))
 	end
 end
 Plans[4] = four
 
 -- Storm Vault -----------------------------------------------------------------------------------------------------
 
+-- Every node here gives a Bolt Crystal for every three Voltite. A Sorter in front of each Forge sends the Bolt Crystals
+-- aside, to a Cash Portal or around the Forge, as a Forge can't use them.
+local VOLTITE = "voltite_ore"
 local FIVE: { [string]: Line } = {
 	middle = {
 		id = "middle",
 		what = "middle",
 		drill = { 11, 15, S },
-		belt = { 12, 17, 12, 21 },
+		-- Clear of the cell under the lift that brings Blaze Engines up.
+		belt = { 12, 18, 12, 20, 11, 20, 11, 21 },
 		last = S,
-		forge = { 11, 17, S },
+		forge = { 11, 18, S },
+		sort = { at = { 12, 17, S }, ore = VOLTITE },
+		extra = { place("cash_portal", 5, 13, 17, S) },
 	},
 	rich = {
 		id = "rich",
 		what = "rich",
-		drill = { 11, 7, W },
-		belt = { 10, 7, 10, 21 },
+		drill = { 11, 7, S },
+		belt = { 11, 10, 11, 11, 10, 11, 10, 21 },
 		last = S,
-		forge = { 10, 9, S },
+		forge = { 10, 10, S },
 		busy = true,
+		needs = { "5-bolt-portal" },
+		sort = { at = { 11, 9, S }, ore = VOLTITE },
+		extra = { belt(5, { 10, 9 }, W) },
 	},
 	backRight = {
 		id = "back-right",
 		what = "back right",
 		drill = { 16, 4, S },
-		belt = { 16, 6, 16, 22, 14, 22 },
+		belt = { 16, 7, 16, 22, 14, 22 },
 		last = W,
-		forge = { 16, 6, S },
+		forge = { 16, 7, S },
 		busy = true,
+		sort = { at = { 16, 6, S }, ore = VOLTITE },
+		extra = { place("cash_portal", 5, 14, 8, S), belt(5, { 15, 6, 15, 7 }, S) },
 	},
 	right = {
 		id = "right",
 		what = "right",
-		drill = { 19, 10, W },
-		belt = { 18, 10, 17, 10 },
+		drill = { 19, 10, S },
+		belt = { 19, 13, 19, 15, 17, 15 },
 		last = W,
-		forge = { 17, 10, W },
+		forge = { 19, 13, S },
 		needs = { "5-back-right" },
+		sort = { at = { 19, 12, S }, ore = VOLTITE },
+		extra = { place("cash_portal", 5, 17, 12, S) },
 	},
+	-- Sells what it digs as it is, in a Cash Portal of its own.
 	cornerRight = {
 		id = "corner-right",
 		what = "right corner",
 		drill = { 20, 3, S },
-		belt = { 20, 5, 20, 7, 18, 7 },
-		last = W,
-		needs = { "5-back-right-forge" },
+		belt = { 20, 5, 20, 6 },
+		last = S,
+		extra = { place("cash_portal", 5, 20, 7, S) },
 	},
 	backLeft = {
 		id = "back-left",
 		what = "back left",
 		drill = { 6, 4, S },
-		belt = { 7, 6, 7, 22, 9, 22 },
+		belt = { 7, 7, 7, 22, 9, 22 },
 		last = E,
-		forge = { 6, 6, S },
+		forge = { 6, 7, S },
 		busy = true,
+		needs = { "5-bolt-portal" },
+		sort = { at = { 7, 6, S }, ore = VOLTITE },
+		extra = { belt(5, { 8, 6, 8, 7 }, S) },
 	},
 	left = {
 		id = "left",
 		what = "left",
-		drill = { 3, 10, E },
-		belt = { 5, 10, 6, 10 },
+		drill = { 3, 10, S },
+		belt = { 4, 13, 4, 16, 6, 16 },
 		last = E,
-		forge = { 5, 10, E },
+		forge = { 3, 13, S },
 		needs = { "5-back-left" },
+		sort = { at = { 4, 12, S }, ore = VOLTITE },
+		extra = { place("cash_portal", 5, 5, 12, S) },
 	},
 	cornerLeft = {
 		id = "corner-left",
 		what = "left corner",
 		drill = { 2, 3, S },
-		belt = { 3, 5, 3, 7, 5, 7 },
-		last = E,
-		needs = { "5-back-left-forge" },
+		belt = { 3, 5, 3, 6 },
+		last = S,
+		extra = { place("cash_portal", 5, 2, 7, S) },
 	},
 	edgeRight = {
 		id = "edge-right",
 		what = "right edge",
 		drill = { 20, 15, S },
-		belt = { 20, 17, 20, 23, 14, 23 },
+		belt = { 20, 18, 20, 23, 14, 23 },
 		last = W,
-		forge = { 20, 17, S },
+		forge = { 20, 18, S },
+		sort = { at = { 20, 17, S }, ore = VOLTITE },
+		extra = { belt(5, { 19, 17, 19, 20 }, E) },
 	},
 	-- Its ore goes to a Crafter making Volt Coils two at a time.
 	edgeLeft = { id = "edge-left", what = "left edge", drill = { 2, 15, S }, belt = { 3, 17, 3, 23, 9, 23 }, last = E },
@@ -1023,22 +1063,27 @@ local five: { Step } = {
 	forgeStep(5, FIVE.middle, { 5, 1 }),
 	drillStep(5, FIVE.right),
 	forgeStep(5, FIVE.right),
+	{
+		id = "5-bolt-portal",
+		about = "Cash Portal for the rich and back left Drills' Bolt Crystals",
+		ops = { place("cash_portal", 5, 8, 8, S) },
+	},
 	drillStep(5, FIVE.rich),
 	forgeStep(5, FIVE.rich),
 	{
+		-- A Splitter in front of the first engine Crafter sends half its engines up a lift beside it, and the rest to
+		-- the Core. The second's all go to the Core.
 		id = "5-battery",
 		about = "Crafter making Storm Batteries, with Blaze Engines down a lift from layer 4",
 		after = { 5, 1 },
-		needs = { "5-right-forge", "4-engine-2" },
+		needs = { "5-right-forge", "5-back-right-forge", "4-engine-2" },
 		ops = {
 			clear(4, 10, 21, 12, 21),
-			belt(4, { 10, 21, 11, 21 }, E),
-			place("sorter", 4, 12, 21, E, "heat_engine"),
-			belt(4, { 13, 21, 15, 21 }, N),
-			place("lift", 4, 15, 20, N),
-			clear(5, 16, 14, 16, 16),
+			place("splitter", 4, 11, 21, S),
+			place("lift", 4, 12, 21, E),
+			clear(5, 16, 14, 18, 16),
 			place("assembler", 5, 16, 14, S),
-			belt(5, { 15, 19, 15, 15 }, E),
+			belt(5, { 13, 21, 14, 21, 14, 19, 15, 19, 15, 15 }, E),
 		},
 	},
 	mk(2, "5-battery", "battery Crafter", 5, 16, 14, "5-battery"),
@@ -1052,32 +1097,24 @@ local five: { Step } = {
 	forgeStep(5, FIVE.edgeRight),
 	drillStep(5, FIVE.edgeLeft),
 	{
+		-- The Crafter takes one Voltite for each Bolt Crystal, straight from the Drill. A Sorter sends the Voltite left
+		-- over to the Forge, and Bolt Crystals to the Crafter, or to a Cash Portal when it is full of them.
 		id = "5-edge-left-coils",
 		about = "Crafter making two Volt Coils at a time, with a Forge for what is left",
 		after = { 5, 2 },
 		needs = { "5-edge-left" },
 		ops = {
-			clear(5, 3, 17, 3, 22),
-			place("assembler", 5, 1, 17, S),
-			belt(5, { 1, 20, 3, 20 }, S),
-			place("forge", 5, 2, 21, S),
-			belt(5, { 2, 23 }, E),
+			clear(5, 3, 18, 3, 22),
+			place("sorter", 5, 3, 18, S, VOLTITE),
+			place("cash_portal", 5, 4, 17, S),
+			place("forge", 5, 3, 19, S),
+			belt(5, { 3, 21, 3, 22 }, S),
+			place("assembler", 5, 0, 17, S),
+			belt(5, { 2, 20, 2, 23 }, E),
 		},
 	},
-	{
-		id = "5-battery-2",
-		about = "Second battery Crafter, after the first",
-		needs = { "5-battery-mk3", "5-corner-right" },
-		ops = {
-			clear(5, 16, 17, 16, 19),
-			place("assembler", 5, 16, 17, S),
-			belt(5, { 18, 20, 17, 20 }, W),
-		},
-	},
-	mk(2, "5-battery-2", "second battery Crafter", 5, 16, 17, "5-battery-2"),
-	mk(3, "5-battery-2", "second battery Crafter", 5, 16, 17, "5-battery-2-mk2"),
 	drillStep(5, FIVE.cornerLeft),
-	mk(2, "5-edge-left-coils", "coil Crafter", 5, 1, 17, "5-edge-left-coils"),
+	mk(2, "5-edge-left-coils", "coil Crafter", 5, 0, 17, "5-edge-left-coils"),
 }
 for _, geode in FIVE_GEODES do
 	splice(five, geodeSteps(5, geode.id, geode.rot, geode.spots))
@@ -1091,6 +1128,18 @@ for level = 2, 3 do
 		splice(five, geodeTier(5, geode.id, geode.spots, level))
 	end
 end
+-- The last quests, and layer 6's star Crafters, need more Storm Batteries, so the first engine Crafter sends all its
+-- engines up from here.
+table.insert(five, {
+	id = "5-engines-up",
+	about = "Belts in place of the Splitter, so every engine from the first engine Crafter goes up the lift",
+	after = { 5, 6 },
+	needs = { "5-battery-mk3" },
+	ops = {
+		clear(4, 11, 21),
+		belt(4, { 10, 21, 11, 21 }, E),
+	},
+})
 Plans[5] = five
 
 -- Star Core -------------------------------------------------------------------------------------------------------
@@ -1211,7 +1260,7 @@ local six: { Step } = {
 		id = "6-star",
 		about = "Crafter making Pocket Stars, with Storm Batteries down a tube from layer 5",
 		after = { 6, 1 },
-		needs = { "6-right-forge", "5-battery-2" },
+		needs = { "6-right-forge", "5-battery-mk3" },
 		ops = {
 			clear(5, 16, 21, 16, 22),
 			place("sorter", 5, 16, 21, S, "storm_battery"),
@@ -1233,17 +1282,25 @@ local six: { Step } = {
 	drillStep(6, SIX.left),
 	forgeStep(6, SIX.left),
 	{
+		-- Beside the first, with Starsteel split off the main belt and Storm Batteries split off on layer 5 and sent
+		-- through a tube of their own. A Crafter after another gets only its Pocket Stars.
 		id = "6-star-2",
-		about = "Second star Crafter, after the first",
+		about = "Second star Crafter, beside the first",
 		needs = { "6-star-mk3" },
 		ops = {
-			clear(6, 16, 17, 16, 19),
-			place("assembler", 6, 16, 17, S),
-			belt(6, { 18, 20, 17, 20 }, W),
+			clear(5, 16, 20),
+			place("splitter", 5, 16, 20, S),
+			tube("tube_in", 4, 5, 15, 20, W),
+			place("assembler", 6, 19, 14, S),
+			tube("tube_out", 4, 6, 22, 15, W),
+			clear(6, 16, 10),
+			place("splitter", 6, 16, 10, S),
+			belt(6, { 17, 10, 21, 10, 21, 13 }, S),
+			belt(6, { 19, 17, 19, 20, 17, 20 }, W),
 		},
 	},
-	mk(2, "6-star-2", "second star Crafter", 6, 16, 17, "6-star-2"),
-	mk(3, "6-star-2", "second star Crafter", 6, 16, 17, "6-star-2-mk2"),
+	mk(2, "6-star-2", "second star Crafter", 6, 19, 14, "6-star-2"),
+	mk(3, "6-star-2", "second star Crafter", 6, 19, 14, "6-star-2-mk2"),
 	drillStep(6, SIX.lowLeft),
 	forgeStep(6, SIX.lowLeft),
 	drillStep(6, SIX.edgeRight),
@@ -1254,11 +1311,11 @@ local six: { Step } = {
 		id = "5-battery-3",
 		about = "Third battery Crafter, across the floor, with Blaze Engines through a tube",
 		after = { 6, 1 },
-		needs = { "5-battery-2", "5-left-forge" },
+		needs = { "5-battery-mk3", "5-left-forge" },
 		ops = {
-			clear(5, 15, 17),
-			place("splitter", 5, 15, 17, N),
-			tube("tube_in", 2, 5, 14, 17, W),
+			clear(5, 15, 16),
+			place("splitter", 5, 15, 16, N),
+			tube("tube_in", 2, 5, 14, 16, W),
 			clear(5, 7, 14, 7, 16),
 			place("assembler", 5, 7, 14, S),
 			tube("tube_out", 2, 5, 6, 15, E),
@@ -1281,15 +1338,26 @@ local six: { Step } = {
 	mk(2, "5-battery-3", "third battery Crafter", 5, 7, 14, "5-battery-3"),
 	mk(2, "6-star-3", "third star Crafter", 6, 7, 14, "6-star-3"),
 	{
+		-- Beside the third, fed the way the second is.
 		id = "6-star-4",
-		about = "Fourth star Crafter, after the third",
+		about = "Fourth star Crafter, beside the third",
 		needs = { "6-star-3-mk2" },
-		ops = { clear(6, 7, 17, 7, 19), place("assembler", 6, 7, 17, S) },
+		ops = {
+			clear(5, 7, 19),
+			place("splitter", 5, 7, 19, S),
+			tube("tube_in", 5, 5, 6, 19, W),
+			place("assembler", 6, 2, 14, S),
+			tube("tube_out", 5, 6, 1, 15, E),
+			clear(6, 7, 9),
+			place("splitter", 6, 7, 9, S),
+			belt(6, { 6, 9, 2, 9, 2, 13 }, S),
+			belt(6, { 4, 17, 6, 17 }, E),
+		},
 	},
 	mk(3, "5-battery-3", "third battery Crafter", 5, 7, 14, "5-battery-3-mk2"),
 	mk(3, "6-star-3", "third star Crafter", 6, 7, 14, "6-star-3-mk2"),
-	mk(2, "6-star-4", "fourth star Crafter", 6, 7, 17, "6-star-4"),
-	mk(3, "6-star-4", "fourth star Crafter", 6, 7, 17, "6-star-4-mk2"),
+	mk(2, "6-star-4", "fourth star Crafter", 6, 2, 14, "6-star-4"),
+	mk(3, "6-star-4", "fourth star Crafter", 6, 2, 14, "6-star-4-mk2"),
 }
 for _, geode in SIX_GEODES do
 	splice(six, geodeSteps(6, geode.id, geode.rot, geode.spots))
