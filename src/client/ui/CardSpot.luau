@@ -78,7 +78,7 @@ function CardSpot.obstacles(hud: Hud): { Rect }
 			bottom = height - look.margin,
 		})
 	end
-	for _, one in hud.extra or {} do
+	for _, one in (hud.extra or {}) :: { Rect } do
 		table.insert(rects, one)
 	end
 	return rects
