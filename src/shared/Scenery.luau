@@ -57,6 +57,9 @@ export type Trim = {
 	transparency: number?,
 	-- Pulses with the world's glow.
 	pulse: boolean?,
+	-- For the build floor's pattern: how far it fades while the build grid shows, from 0 (not at all) to 1 (away). The
+	-- grid decides when it is left out.
+	fade: number?,
 }
 
 type Heroes = {
@@ -502,8 +505,8 @@ local function core(d: Dresser, floor: number)
 	-- The star of star_shards_l is about this high over its foot, as modelled.
 	local middle = 12 * STAR_SCALE
 	-- Two halos on different axes, so they cross round the star and never line up into one ring: a big one leaning
-	-- out from the wall to face the floor, and a smaller one turned well round and laid back like an orbit.
-	for _, halo in { { 0, 1.2, 1.5, 0.5 }, { 0.95, 1.0, 1.0, -0.35 } } do
+	-- out from the wall to face the floor, and one a little smaller, turned well round, so it stands clear of the star.
+	for _, halo in { { 0, 1.2, 1.5, 0.5 }, { 0.8, 1.4, 1.3, -0.35 } } do
 		local ring = d.on("back", "star_ring", 64, 10, middle, halo[1], halo[3])
 		ring.tilt = halo[2]
 		ring.spin = halo[4]
@@ -577,6 +580,7 @@ local function block(x: number, y: number, z: number, sizeX: number, sizeY: numb
 		material = look.material or "SmoothPlastic",
 		transparency = look.transparency,
 		pulse = look.pulse,
+		fade = look.fade,
 	}
 end
 
@@ -785,7 +789,8 @@ function Scenery.ground(plotIndex: number, floor: number): { Trim }
 		-- shaft side.
 		local plate = SIZE / 2
 		local steel = { color = "#8fa3c0", material = "DiamondPlate", transparency = 0.35 }
-		local rivet = { color = "#d9e2f0", material = "Metal", y = 0.02 }
+		-- The rivets and stripes fade less than the plates in Build mode, so the deck still shows under the grid.
+		local rivet = { color = "#d9e2f0", material = "Metal", y = 0.02, fade = 0.35 }
 		for i = 0, 1 do
 			for j = 0, 1 do
 				local x, z = (i + 0.5) * plate, (j + 0.5) * plate
@@ -801,7 +806,7 @@ function Scenery.ground(plotIndex: number, floor: number): { Trim }
 				end
 			end
 		end
-		local stripe = { color = "#ffc629", transparency = 0.15 }
+		local stripe = { color = "#ffc629", transparency = 0.15, fade = 0.35 }
 		for _, z in { 1.8, SIZE - 1.8 } do
 			for x = 2, SIZE - 2, 4 do
 				local one = block(x, 0.01, z, 1.3, 0.1, 3, stripe)

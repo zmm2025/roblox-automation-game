@@ -67,7 +67,8 @@ function FloorGrid.start()
 	local patterns: { BasePart } = {}
 	local function shade(part: BasePart, at: number)
 		local shown = part:GetAttribute("Shown") :: number? or 0
-		part.Transparency = shown + (1 - shown) * PATTERN_FADE * at
+		local fade = part:GetAttribute("Fade") :: number? or PATTERN_FADE
+		part.Transparency = shown + (1 - shown) * fade * at
 	end
 	local function show(plotIndex: number, floor: number)
 		if plotIndex == shownPlot and floor == shownFloor then

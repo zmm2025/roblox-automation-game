@@ -128,6 +128,7 @@ local function buildTrim(parent: Instance, origin: CFrame, layer: number, trims:
 			part:SetAttribute("Plot", plot)
 			part:SetAttribute("Floor", layer)
 			part:SetAttribute("Shown", part.Transparency)
+			part:SetAttribute("Fade", trim.fade)
 			CollectionService:AddTag(part, PATTERN_TAG)
 		end
 	end
