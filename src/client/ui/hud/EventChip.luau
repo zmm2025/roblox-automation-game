@@ -89,6 +89,21 @@ function EventChip.texts(form: number): (string?, string?)
 	return name, Text.fill(template, { time = time })
 end
 
+-- What the running event has earned the player so far, while it has earned anything, in forms 1 and 2: "+$12.4K".
+function EventChip.tally(form: number): string?
+	local tally = Store.eventTally()
+	local event = Store.event()
+	if tally == nil or event == nil or event.kind ~= tally.event or form >= 3 then
+		return nil
+	end
+	return Text.fill(Strings.hud.earned.eventTally, { cash = NumberFormat.cash(tally.total) })
+end
+
+-- How wide the tally's pill is, as text and padding, at a chip's height.
+local function tallyWidth(text: string, height: number): number
+	return math.ceil(Measure.text(text, height * 0.45)) + height * 0.5
+end
+
 -- How big it is in each form, for TopRow.
 function EventChip.forms(height: number): { TopRow.Form }
 	local go = EventChip.hasGo()
@@ -101,6 +116,10 @@ function EventChip.forms(height: number): { TopRow.Form }
 		end
 		if time then
 			table.insert(widths, Measure.fixed(time, height * 0.5))
+		end
+		local tally = EventChip.tally(form)
+		if tally then
+			table.insert(widths, tallyWidth(tally, height))
 		end
 		forms[form] =
 			{ width = HudLayout.chipWidth(height, widths, if go then goWord(height) else nil), height = height }
@@ -151,7 +170,7 @@ function EventChip.View(props: Props): any
 		New("Frame")({
 			Name = "GoRoom",
 			BackgroundTransparency = 1,
-			LayoutOrder = 4,
+			LayoutOrder = 5,
 			Size = UDim2.fromOffset(
 				height * HudLayout.CHIP.buttonGap + HudLayout.chipButton(height, goWord(height)),
 				height * 0.8
@@ -195,6 +214,30 @@ function EventChip.View(props: Props): any
 					fit = true,
 					Size = UDim2.fromScale(1, 1),
 				}),
+			}),
+		}),
+		-- What the event has earned the player so far: theirs, apart from what the factory earns.
+		New("Frame")({
+			Name = "Tally",
+			LayoutOrder = 4,
+			BackgroundColor3 = Theme.colors.white,
+			Size = function()
+				local tally = EventChip.tally(form())
+				return UDim2.fromOffset(if tally then tallyWidth(tally, height) else 0, height * 0.72)
+			end,
+			Visible = function()
+				return EventChip.tally(form()) ~= nil
+			end,
+			Shape.corner(Theme.radius.round),
+			Shape.fill(Theme.fills.gold),
+			Shape.outline(Theme.stroke.thin),
+			New("UIScale")({ Motion.popWhen(Store.eventTally, 1.25) }),
+			Label({
+				Text = function()
+					return EventChip.tally(form()) or ""
+				end,
+				size = height * 0.45,
+				Size = UDim2.fromScale(1, 1),
 			}),
 		}),
 		FixedDigits({

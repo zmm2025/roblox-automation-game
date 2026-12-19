@@ -72,6 +72,11 @@ local FOLDERS: { [string]: { [string]: string } } = {
 -- Every file and folder that can be required: true for a file. Found up front, because looking for one can yield, which
 -- an __index function may not.
 local paths: { [string]: boolean } = {}
+-- The source of every script, read up front too. Reading a file yields, and the game's code runs in coroutines that
+-- this file resumes itself: a script first required inside one would hand control back half loaded, and Lune would
+-- finish loading it whenever the read was done, by the clock on the wall. Then the rest of whatever required it ran at
+-- a different point in the test each time, or after the test had finished.
+local sources: { [string]: string } = {}
 
 local function scan(folder: string)
 	paths[folder] = false
@@ -81,6 +86,9 @@ local function scan(folder: string)
 			scan(path)
 		else
 			paths[path] = true
+			if string.match(entry, "%.luau?$") then
+				sources[path] = fs.readFile(path)
+			end
 		end
 	end
 end
@@ -168,7 +176,8 @@ local function loader(globals: { [string]: any }, stubs: { [string]: any }?): (p
 			environment.require = function(target)
 				return requireFrom(file, target)
 			end
-			result = luau.load(fs.readFile(file), { debugName = file, environment = environment })()
+			local source = assert(sources[file], `{file} isn't a script`)
+			result = luau.load(source, { debugName = file, environment = environment })()
 			loaded[file] = result
 		end
 		return result
@@ -212,12 +221,42 @@ local function taskFor(now: () -> number, sleep: (thread: thread, at: number) ->
 	return virtual
 end
 
--- The globals for one side of the game. `services` are the ones it uses, and what is in them.
+-- Numbers between 0 and 1 from a seed, the same ones every run. A Park-Miller generator, which a double holds exactly.
+local function numbersFrom(seed: number): () -> number
+	local state = seed % 2147483646 + 1
+	return function()
+		state = state * 16807 % 2147483647
+		return state / 2147483647
+	end
+end
+
+-- A math library whose math.random gives the same numbers every run, from `seed`. Lune's own starts from a different
+-- seed each time, which made the game's luck, events and mining different in every test run.
+local function mathFrom(seed: number): any
+	local next = numbersFrom(seed)
+	local library = setmetatable({}, { __index = math :: any })
+	function library.random(low: number?, high: number?): number
+		local roll = next()
+		if low == nil then
+			return roll
+		end
+		local from, to = if high == nil then 1 else low, if high == nil then low else high :: number
+		assert(from <= to, "math.random: interval is empty")
+		return from + math.floor(roll * (to - from + 1))
+	end
+	function library.randomseed(newSeed: number)
+		next = numbersFrom(newSeed)
+	end
+	return library
+end
+
+-- The globals for one side of the game. `services` are the ones it uses, and what is in them. `seed` starts math.random.
 local function globalsFor(
 	services: { [string]: any },
 	workspace: any,
 	now: () -> number,
-	virtualTask: any?
+	virtualTask: any?,
+	seed: number?
 ): { [string]: any }
 	for service, folders in FOLDERS do
 		local found = services[service] or {}
@@ -244,6 +283,7 @@ local function globalsFor(
 			end,
 		}, { __index = os :: any }),
 		task = virtualTask or task,
+		math = mathFrom(seed or 1),
 		_G = {},
 		-- For modules that only work colours out, such as the HUD's icons.
 		Color3 = (roblox :: any).Color3,
@@ -275,6 +315,8 @@ export type Options = {
 	cloud: any?,
 	-- Leaves out the server's warnings.
 	quiet: boolean?,
+	-- Starts math.random on the server and each client. The same seed gives the same game every run.
+	seed: number?,
 }
 
 -- The services to run, in the same order as Main.server.
@@ -293,7 +335,8 @@ local SERVICES = {
 	"PlayerData",
 }
 
-type Message = { at: number, deliver: () -> () }
+-- `order` keeps messages due at the same time in the order they were sent.
+type Message = { at: number, order: number, deliver: () -> () }
 
 export type Player = {
 	UserId: number,
@@ -323,6 +366,8 @@ export type Session = typeof(setmetatable(
 		now: number,
 		options: Options,
 		messages: { Message },
+		-- How many messages have been sent.
+		posted: number,
 		-- Threads that are waiting.
 		sleepers: { { at: number, thread: thread } },
 		task: any,
@@ -350,7 +395,8 @@ local function delivery(session: Session): number
 end
 
 local function post(session: Session, at: number, deliver: () -> ())
-	table.insert(session.messages, { at = at, deliver = deliver })
+	session.posted += 1
+	table.insert(session.messages, { at = at, order = session.posted, deliver = deliver })
 end
 
 -- Starts the server.
@@ -360,6 +406,7 @@ function place.start(options: Options?): Session
 		now = (options and options.now) or 0,
 		options = options or {} :: Options,
 		messages = {},
+		posted = 0,
 		sleepers = {},
 		task = nil :: any,
 		closers = {},
@@ -512,7 +559,7 @@ function place.start(options: Options?): Session
 			end,
 		}
 	end
-	local globals = globalsFor(services, { GetServerTimeNow = now }, now, session.task)
+	local globals = globalsFor(services, { GetServerTimeNow = now }, now, session.task, session.options.seed or 1)
 	globals.print = function() end
 	if session.options.quiet then
 		globals.warn = globals.print
@@ -625,7 +672,7 @@ function Session.join(self: Session, userId: number?): Player
 				return { Position = player.camera }
 			end,
 		}),
-	}, now, self.task)
+	}, now, self.task, (self.options.seed or 1) + id)
 	player.client = loader(globals)
 
 	local simClient = player.client("src/client/sim/SimClient")
@@ -692,8 +739,9 @@ function Session.run(self: Session, seconds: number, everyFrame: (() -> ())?)
 				table.insert(due, 1, table.remove(self.messages, i) :: Message)
 			end
 		end
+		-- table.sort isn't stable, so without `order` it could swap two messages sent in the same frame.
 		table.sort(due, function(a, b)
-			return a.at < b.at
+			return if a.at == b.at then a.order < b.order else a.at < b.at
 		end)
 		for _, message in due do
 			message.deliver()

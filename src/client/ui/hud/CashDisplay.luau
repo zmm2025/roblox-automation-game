@@ -15,6 +15,7 @@ local Motion = require("../Motion")
 local New = require("../New")
 local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
 local Props = require("../Props")
+local Shape = require("../components/Shape")
 local Store = require("../../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Text = require(ReplicatedStorage.Shared.util.Text)
@@ -27,6 +28,17 @@ export type Props = {
 }
 
 local POPUP_SECONDS = 0.9
+-- Cash from an event stays longer, in the event chip's pink with the event's icon, so it reads apart from the factory's.
+local EVENT_POPUP_SECONDS = 2.2
+-- A jump in the cash this soon after event cash is that cash, already shown.
+local EVENT_COVERS_SECONDS = 1.5
+local EVENT_ICONS: { [string]: string } = {
+	meteorShower = "meteor",
+	miniMeteor = "meteor",
+	goldRush = "coin",
+	overdrive = "bolt",
+	giantGeode = "geode",
+}
 
 -- "+$1.2K" rising past the cash when it jumps.
 local function popup(amount: number, size: number): any
@@ -49,6 +61,49 @@ local function popup(amount: number, size: number): any
 	return label
 end
 
+-- "+$12.4K" with the event's icon, in a pink pill rising past the cash.
+local function eventPopup(event: string, amount: number, size: number): any
+	local pill = New("Frame")({
+		Name = "EventPopup",
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(1, 10, 0.5, 10),
+		AutomaticSize = Enum.AutomaticSize.X,
+		Size = UDim2.fromOffset(0, size * 1.5),
+		BackgroundColor3 = Theme.colors.white,
+		Shape.corner(size),
+		Shape.fill(Theme.fills.pink),
+		Shape.outline(Theme.stroke.thin),
+		New("UIPadding")({ PaddingLeft = UDim.new(0, size * 0.2), PaddingRight = UDim.new(0, size * 0.45) }),
+		New("UIListLayout")({
+			FillDirection = Enum.FillDirection.Horizontal,
+			VerticalAlignment = Enum.VerticalAlignment.Center,
+			Padding = UDim.new(0, size * 0.2),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+		}),
+		New("UIScale")({ Scale = 1 }),
+		Icon({ name = EVENT_ICONS[event] or "star", size = size * 1.25, LayoutOrder = 1 }),
+		Label({
+			Text = Text.fill(Strings.hud.salePopup, { cash = NumberFormat.cash(amount) }),
+			size = size,
+			AutomaticSize = Enum.AutomaticSize.X,
+			Size = UDim2.fromScale(0, 1),
+			LayoutOrder = 2,
+		}),
+	})
+	local scale = pill:FindFirstChildOfClass("UIScale") :: UIScale
+	scale.Scale = 0.4
+	Motion.tween(scale, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 })
+	local rise = TweenInfo.new(EVENT_POPUP_SECONDS, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	Motion.tween(pill, rise, { Position = UDim2.new(1, 10, 0.5, -14) })
+	task.delay(EVENT_POPUP_SECONDS - 0.35, function()
+		if scale.Parent then
+			Motion.tween(scale, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Scale = 0 })
+		end
+	end)
+	task.delay(EVENT_POPUP_SECONDS, pill.Destroy, pill)
+	return pill
+end
+
 return function(props: Props): any
 	local compact = props.compact
 	local look = HudLayout.of(compact).cash
@@ -67,10 +122,22 @@ return function(props: Props): any
 	})
 	local best = 0
 	local last = Store.cash()
+	local eventAt = -math.huge
+	local lastEvent = Vide.untrack(Store.eventCash)
+	Vide.effect(function()
+		local earned = Store.eventCash()
+		if earned == nil or earned == lastEvent then
+			return
+		end
+		lastEvent = earned
+		eventAt = os.clock()
+		eventPopup(earned.event, earned.cash, size * 0.5).Parent = numberArea
+	end)
 	Vide.effect(function()
 		local cash = Store.cash()
 		local gained = cash - last
-		if gained > math.max(last * 0.08, 1) and last > 0 then
+		local covered = os.clock() - eventAt < EVENT_COVERS_SECONDS
+		if gained > math.max(last * 0.08, 1) and last > 0 and not covered then
 			popup(gained, size * 0.55).Parent = numberArea
 		end
 		last = cash

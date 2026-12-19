@@ -91,6 +91,14 @@ function Wording.orderTitle(order: Goal): string
 	return Text.fill(Strings.orders.sell, { count = order.goal, item = lookUp(Strings.items, order.itemId).name })
 end
 
+-- What was done to meet a goal: "Sold 140x Prism Crystal".
+function Wording.orderDone(order: Goal): string
+	if order.titleKey == "sellTag" then
+		return Text.fill(Strings.orders.soldTag, { count = order.goal, tag = lookUp(Strings.tags, order.itemId) })
+	end
+	return Text.fill(Strings.orders.sold, { count = order.goal, item = lookUp(Strings.items, order.itemId).name })
+end
+
 -- How to find an item not found yet: "Crack Geodes to find this!"
 function Wording.findHint(id: string): string
 	return CodexHints.text(id)

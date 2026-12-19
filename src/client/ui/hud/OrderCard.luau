@@ -200,7 +200,10 @@ return function(props: Props): any
 				-- With which part it's on, for a quest that has several.
 				Text = function()
 					local order = Store.order()
-					if order == nil or order.parts <= 1 then
+					if order and order.claimable and not celebrating() then
+						-- The title says what was done.
+						return Strings.orders.met
+					elseif order == nil or order.parts <= 1 then
 						return Strings.orders.title
 					end
 					return Text.fill(Strings.orders.titlePart, { count = order.part, target = order.parts })
@@ -220,7 +223,8 @@ return function(props: Props): any
 				elseif order.ready then
 					return Text.fill(Strings.orders.layerDone, { layer = Store.deepestFloor() })
 				elseif order.claimable then
-					return Strings.orders.met
+					-- What the player did, so one who was away knows what it was for.
+					return Wording.orderDone(order)
 				end
 				return Wording.orderTitle(order)
 			end),

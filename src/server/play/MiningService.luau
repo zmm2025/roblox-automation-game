@@ -9,6 +9,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 local Content = require(ReplicatedStorage.Shared.content.Content)
 local EconomyService = require(script.Parent.EconomyService)
+local EventPay = require(ReplicatedStorage.Shared.rules.EventPay)
 local Grid = require(ReplicatedStorage.Shared.sim.Grid)
 local Lookup = require(ReplicatedStorage.Shared.rules.Lookup)
 local Mining = require(ReplicatedStorage.Shared.rules.Mining)
@@ -29,6 +30,8 @@ type Miner = {
 	tools: Mining.State,
 	limit: TokenBucket.TokenBucket,
 	swings: number,
+	-- What is in the backpack that an event brought, by event: meteor ore. Its part of a sale is the event's.
+	fromEvent: { [string]: { [string]: number } },
 }
 
 -- Something that sells: its floor and its first cell.
@@ -41,6 +44,9 @@ local SWINGS = "PickaxeSwings"
 local MiningService = {}
 
 local miners: { [Player]: Miner } = {}
+
+-- Told the cash an event's things earned in a sale: see MiningService.onEventCash.
+local eventCash: ((player: Player, event: string, cash: number) -> ())? = nil
 
 local function positionOf(player: Player): Vector3?
 	local character = player.Character
@@ -129,10 +135,12 @@ local function mine(player: Player, floor: number, index: number, plot: number?)
 end
 
 -- A hit on something that isn't a node, such as a meteor. `strike` decides what it does with the player's pickaxe and
--- backpack, and the hit doesn't count if it says TooSoon. Returns the hit, or nil if it didn't count.
+-- backpack, and the hit doesn't count if it says TooSoon. What it puts in the backpack is `event`'s, when it is sold.
+-- Returns the hit, or nil if it didn't count.
 function MiningService.strike(
 	player: Player,
-	strike: (tools: Mining.State, levels: Upgrades.Levels) -> Mining.Hit
+	strike: (tools: Mining.State, levels: Upgrades.Levels) -> Mining.Hit,
+	event: string?
 ): Mining.Hit?
 	local miner, data = miners[player], PlayerData.get(player)
 	if miner == nil or data == nil or not miner.limit:take(os.clock()) then
@@ -144,7 +152,18 @@ function MiningService.strike(
 		return nil
 	end
 	landed(player, miner, hit)
+	local got: any = hit
+	if event and (got.kind == "Ore" or got.kind == "Gem") then
+		local carried = miner.fromEvent[event] or {}
+		miner.fromEvent[event] = carried
+		carried[got.item] = (carried[got.item] or 0) + (got.count or 1)
+	end
 	return hit
+end
+
+-- Says who to tell when what an event put in a backpack is sold, and what it earned.
+function MiningService.onEventCash(tell: (player: Player, event: string, cash: number) -> ())
+	eventCash = tell
 end
 
 -- A player's pickaxe and backpack, for prizes that roll gems. Nil if they have none.
@@ -195,6 +214,20 @@ local function sell(player: Player, miner: Miner)
 	local cash = EconomyService.sellByHand(player, counts)
 	Net.BagSold.fire(player, { cash = cash, items = items, floor = seller.floor, x = seller.x, z = seller.z })
 	tellBackpack(player)
+	for event, carried in miner.fromEvent do
+		local fromEvent: Types.Counts = {}
+		for item, count in carried do
+			local sold = counts[item] and counts[item][Lookup.PLAIN] or 0
+			if sold > 0 then
+				fromEvent[item] = { [Lookup.PLAIN] = math.min(count, sold) }
+			end
+		end
+		local share = EventPay.share(cash, fromEvent, counts)
+		if share > 0 and eventCash then
+			eventCash(player, event, share)
+		end
+	end
+	table.clear(miner.fromEvent)
 end
 
 local sinceSold = 0
@@ -234,6 +267,7 @@ function MiningService.init()
 			tools = Mining.new(math.random(0, 2 ^ 31 - 1)),
 			limit = TokenBucket.new(SyncConfig.MINE_LIMIT, os.clock()),
 			swings = 0,
+			fromEvent = {},
 		}
 		tellBackpack(player)
 	end)
@@ -244,6 +278,7 @@ function MiningService.init()
 		local miner = miners[player]
 		if miner then
 			Mining.sell(miner.tools)
+			table.clear(miner.fromEvent)
 			tellBackpack(player)
 		end
 	end)
