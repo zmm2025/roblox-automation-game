@@ -35,8 +35,9 @@ local PROUD, DEEP = 0.18, 0.6
 local DOOR_TOP, LINTEL = 2.45, 0.4
 -- A spout's cheeks are a little taller than a belt's rails.
 local CHEEK_TOP = 1.7
-local ARROW = 0.62
-local ARROW_THICK = 0.1
+-- Big enough to read as an arrow from where the camera usually is, not a speck.
+local ARROW = 1.1
+local ARROW_THICK = 0.14
 -- A way out's arrowhead: how far past the cheeks it starts, and how far over a belt's deck it floats.
 local OUT_ARROW_GAP, OUT_ARROW_LIFT = 0.08, 0.12
 
