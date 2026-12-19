@@ -20,7 +20,8 @@ function GoalCard.fate(about: About, now: Now): Fate
 	if now.layer ~= about.layer or now.quest ~= about.quest then
 		return "drop"
 	end
-	if now.met or now.part ~= about.part + 1 then
+	-- A message from before the goal was done can still arrive after the card: that isn't news.
+	if now.met or now.part > about.part + 1 then
 		return "noNext"
 	end
 	return "keep"

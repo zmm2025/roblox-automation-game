@@ -12,6 +12,10 @@ describe("a waiting card about a finished goal", function()
 		expect(GoalCard.fate(ABOUT, { layer = 3, quest = 4, part = 2, met = false })).toBe("keep")
 	end)
 
+	it("isn't changed by word of the goal it is about, from before it was done", function()
+		expect(GoalCard.fate(ABOUT, { layer = 3, quest = 4, part = 1, met = false })).toBe("keep")
+	end)
+
 	it("drops what was next once the whole quest is met and waits to be claimed", function()
 		expect(GoalCard.fate(ABOUT, { layer = 3, quest = 4, part = 2, met = true })).toBe("noNext")
 	end)
