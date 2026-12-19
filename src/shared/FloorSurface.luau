@@ -615,34 +615,41 @@ end
 -- cyan up through glassy tiles, and a star chart set faintly into them: a ring, and stars joined into constellations.
 local function starTiles(list: { Slab }, random: (number, number) -> number, rects: { Rect })
 	local tile = 3 * CELL
-	-- Two clouds of nebula, magenta and cyan, glowing up through glassy tiles, brightest in the middle.
+	-- Two clouds of nebula, violet-magenta and violet-cyan, lighting the tiles from under the glass: a soft tint that
+	-- fades across several tiles, so no single tile stands out like a chosen build cell.
 	local clouds = {
-		{ x = 24, z = 30, radius = 26, glow = "glow" },
-		{ x = 72, z = 66, radius = 30, glow = "#3fe0ff" },
+		{ x = 24, z = 30, radius = 34, tint = "#d65cff" },
+		{ x = 72, z = 66, radius = 38, tint = "#6fb4ff" },
 	}
 	for i = 0, SIZE / tile - 1 do
 		for j = 0, SIZE / tile - 1 do
 			local x0, z0 = i * tile, j * tile
 			local x, z = x0 + tile / 2, z0 + tile / 2
-			local nebula, glow = 0, "glow"
+			local nebula, tint = 0, "#d65cff"
 			for _, cloud in clouds do
-				local d = math.sqrt((x - cloud.x) ^ 2 + (z - cloud.z) ^ 2) / cloud.radius
-				if 1 - d > nebula then
-					nebula, glow = 1 - d, cloud.glow
+				local d = math.min(math.sqrt((x - cloud.x) ^ 2 + (z - cloud.z) ^ 2) / cloud.radius, 1)
+				-- Smooth falloff: full in the middle, easing to nothing at the edge.
+				local strength = 1 - d * d * (3 - 2 * d)
+				if strength > nebula then
+					nebula, tint = strength, cloud.tint
 				end
 			end
+			-- Clear steps of shade, lifted toward a pale lilac at random so dark tiles still show their neighbours.
+			local shade = tone(random) * 2.2 + 0.18 + falloff(x, z) + 0.2 * nebula
 			local look = {
 				color = "floor",
-				shade = tone(random) * 1.5 + 0.1 + falloff(x, z),
-				mix = "accent2",
-				mixBy = math.max(nebula, 0) * 0.35 + random(0, 0.08),
+				shade = shade,
+				mix = tint,
+				mixBy = 0.45 * nebula,
 			}
-			local extra: PlateExtra = { top = if (i + j) % 2 == 0 then 0 else -0.05 }
-			if nebula > 0.25 and isClear(rects, x, z, tile / 2) then
-				-- Mostly the tile, with the glow showing faintly through it and round its bevel.
-				look.transparency = 0.08 + 0.22 * nebula
-				extra.body = { color = glow, mix = "floor", mixBy = 0.6 - 0.3 * nebula, material = "Neon" }
+			if nebula < 0.2 then
+				look.mix = "#b9a8ff"
+				look.mixBy = random(0, 0.14)
 			end
+			local body = table.clone(look)
+			body.shade = shade + 0.4
+			body.mixBy = (look.mixBy or 0) + 0.08
+			local extra: PlateExtra = { top = if (i + j) % 2 == 0 then 0 else -0.05, body = body }
 			plate(list, x0, z0, x0 + tile, z0 + tile, 0.4, look, extra)
 		end
 	end
