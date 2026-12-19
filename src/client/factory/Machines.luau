@@ -202,13 +202,16 @@ local function newBadge(): BillboardGui
 	art.Size = UDim2.fromScale(0.9, 0.9)
 	art.ScaleType = Enum.ScaleType.Fit
 	art.Parent = spot
+	-- A pause sign: two chunky rounded bars, as wide apart as they are wide.
 	for i = 1, 2 do
 		local bar = Instance.new("Frame")
 		bar.Name = "Bar" .. i
 		bar.AnchorPoint = Vector2.new(0.5, 0.5)
 		bar.Position = UDim2.fromScale(if i == 1 then 0.36 else 0.64, 0.5)
-		bar.Size = UDim2.fromScale(0.16, 0.5)
+		bar.Size = UDim2.fromScale(0.18, 0.54)
 		bar.BackgroundColor3 = Color3.fromHex("#2a1440")
+		bar.BorderSizePixel = 0
+		round(bar, UDim.new(0.4, 0))
 		bar.Parent = spot
 	end
 	-- White with a dark edge, so it reads on the spot's colour.
