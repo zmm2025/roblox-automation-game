@@ -166,6 +166,8 @@ local function tint(model: Model, ok: boolean)
 	for _, entry in tinted[model] do
 		entry.part.Color = entry.color:Lerp(color, if ok then GOOD_TINT else BAD_TINT)
 	end
+	-- A ghost that can't be placed doesn't call out where things go in.
+	Mouths.wake(model, ok)
 end
 
 local function release(looks: string, model: Model)
