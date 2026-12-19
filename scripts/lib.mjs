@@ -26,6 +26,7 @@ export function run(command, args, { cwd = ROOT } = {}) {
 	const result = spawnSync(command, args, { cwd, stdio: "inherit", env: { ...env, PATH } });
 	if (result.error?.code === "ENOENT") throw new ScriptError(`${command} isn't installed. Run: rokit install`);
 	if (result.error) throw result.error;
+	if (result.signal) throw new ScriptError(`${command} was stopped by ${result.signal}.`);
 	if (result.status !== 0) throw new ScriptError(`${command} failed (exit code ${result.status}).`);
 }
 
