@@ -47,9 +47,9 @@ describe("a floor's surface", function()
 				if isOverGrid(slab) then
 					local limit = if slab.fade then FloorSurface.MARK_TOP else 0
 					local top = topOf(slab)
-					expect(`{plot} {floor} {slab.shape} at {slab.x} {slab.z} top {top} <= {limit}: {top <= limit + 1e-9}`).toBe(
-						`{plot} {floor} {slab.shape} at {slab.x} {slab.z} top {top} <= {limit}: true`
-					)
+					expect(
+						`{plot} {floor} {slab.shape} at {slab.x} {slab.z} top {top} <= {limit}: {top <= limit + 1e-9}`
+					).toBe(`{plot} {floor} {slab.shape} at {slab.x} {slab.z} top {top} <= {limit}: true`)
 				end
 			end
 		end)
@@ -77,7 +77,10 @@ describe("a floor's surface", function()
 					for _, rect in FloorSurface.keepOut(floor, 0) do
 						local x0, z0, x1, z1 = footprint(slab)
 						-- A little give at the corners of turned pieces, whose box is bigger than they are.
-						local under = x1 > rect.x0 + 0.6 and x0 < rect.x1 - 0.6 and z1 > rect.z0 + 0.6 and z0 < rect.z1 - 0.6
+						local under = x1 > rect.x0 + 0.6
+							and x0 < rect.x1 - 0.6
+							and z1 > rect.z0 + 0.6
+							and z0 < rect.z1 - 0.6
 						expect(`{plot} {floor} glow at {slab.x} {slab.z} under a node: {under}`).toBe(
 							`{plot} {floor} glow at {slab.x} {slab.z} under a node: false`
 						)

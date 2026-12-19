@@ -76,7 +76,16 @@ local function randomOf(seed: number): (low: number, high: number) -> number
 	end
 end
 
-local function slab(shape: "block" | "cylinder" | "wedge", x: number, z: number, top: number, sizeX: number, sizeY: number, sizeZ: number, look: any): Slab
+local function slab(
+	shape: "block" | "cylinder" | "wedge",
+	x: number,
+	z: number,
+	top: number,
+	sizeX: number,
+	sizeY: number,
+	sizeZ: number,
+	look: any
+): Slab
 	return {
 		shape = shape,
 		x = x,
@@ -98,12 +107,30 @@ local function slab(shape: "block" | "cylinder" | "wedge", x: number, z: number,
 end
 
 -- A box from one corner to the other, its top at `top`.
-local function box(list: { Slab }, x0: number, z0: number, x1: number, z1: number, top: number, thick: number, look: any)
+local function box(
+	list: { Slab },
+	x0: number,
+	z0: number,
+	x1: number,
+	z1: number,
+	top: number,
+	thick: number,
+	look: any
+)
 	table.insert(list, slab("block", (x0 + x1) / 2, (z0 + z1) / 2, top, x1 - x0, thick, z1 - z0, look))
 end
 
 -- A plate filling a rectangle of the grid less half a seam on each side: a darker body, with a cap set in from its edge.
-local function plate(list: { Slab }, x0: number, z0: number, x1: number, z1: number, seam: number, look: any, top: number?)
+local function plate(
+	list: { Slab },
+	x0: number,
+	z0: number,
+	x1: number,
+	z1: number,
+	seam: number,
+	look: any,
+	top: number?
+)
 	local capTop = top or 0
 	local half = seam / 2
 	local body = table.clone(look)
@@ -114,7 +141,17 @@ local function plate(list: { Slab }, x0: number, z0: number, x1: number, z1: num
 end
 
 -- A line laid on the floor from one point to another, its top at `top`.
-local function segment(list: { Slab }, ax: number, az: number, bx: number, bz: number, width: number, top: number, thick: number, look: any)
+local function segment(
+	list: { Slab },
+	ax: number,
+	az: number,
+	bx: number,
+	bz: number,
+	width: number,
+	top: number,
+	thick: number,
+	look: any
+)
 	local dx, dz = bx - ax, bz - az
 	local length = math.sqrt(dx * dx + dz * dz)
 	local one = slab("block", (ax + bx) / 2, (az + bz) / 2, top, width, thick, length + width * 0.6, look)
@@ -205,7 +242,15 @@ local function flagstones(list: { Slab }, random: (number, number) -> number, re
 			local x1 = math.min(x + width, SIZE)
 			local worn = random(0, 1) < 0.12
 			local shade = random(-0.07, 0.07) + falloff((x + x1) / 2, z0 + course / 2) - (if worn then 0.08 else 0)
-			plate(list, x, z0, x1, z0 + course, 0.5, { color = "floor", shade = shade, mix = "wall", mixBy = random(0, 0.25) })
+			plate(
+				list,
+				x,
+				z0,
+				x1,
+				z0 + course,
+				0.5,
+				{ color = "floor", shade = shade, mix = "wall", mixBy = random(0, 0.25) }
+			)
 			x = x1
 		end
 	end
@@ -300,12 +345,13 @@ local function facets(list: { Slab }, random: (number, number) -> number, rects:
 			})
 			local turned = random(0, 1) < 0.5
 			for half = 0, 1 do
-				local one = slab("wedge", x, z, if half == 0 then 0 else -0.06, side - 2 * BEVEL, CAP, side - 2 * BEVEL, {
-					color = "floor",
-					shade = base + (if half == 0 then 0.07 else -0.05),
-					mix = if half == 0 then "accent2" else "glow",
-					mixBy = random(0.06, 0.2),
-				})
+				local one =
+					slab("wedge", x, z, if half == 0 then 0 else -0.06, side - 2 * BEVEL, CAP, side - 2 * BEVEL, {
+						color = "floor",
+						shade = base + (if half == 0 then 0.07 else -0.05),
+						mix = if half == 0 then "accent2" else "glow",
+						mixBy = random(0.06, 0.2),
+					})
 				one.flip = half == 1
 				one.yaw = if turned then math.pi / 2 else 0
 				table.insert(list, one)
@@ -427,13 +473,20 @@ local function deck(list: { Slab }, random: (number, number) -> number, rects: {
 			local shade = (if which % 3 == 0 then 0.05 else -0.03) + random(-0.03, 0.03) + falloff(x0 + 6, z0 + 6)
 			local look = { color = "#8fa3c0", shade = shade, mix = "floor", mixBy = 0.35, material = "DiamondPlate" }
 			local middleX, middleZ = x0 + panel / 2, z0 + panel / 2
-			local isGrate = grates < 6
-				and random(0, 1) < 0.14
-				and isClear(rects, middleX, middleZ, panel / 2 + 1)
+			local isGrate = grates < 6 and random(0, 1) < 0.14 and isClear(rects, middleX, middleZ, panel / 2 + 1)
 			if isGrate then
 				grates += 1
 				-- A dark bed with slats across it, and its frame.
-				box(list, x0 + 0.3, z0 + 0.3, x0 + panel - 0.3, z0 + panel - 0.3, -0.26, 0.1, { color = "#1d2a33", shade = 0 })
+				box(
+					list,
+					x0 + 0.3,
+					z0 + 0.3,
+					x0 + panel - 0.3,
+					z0 + panel - 0.3,
+					-0.26,
+					0.1,
+					{ color = "#1d2a33", shade = 0 }
+				)
 				for s = 1, 5 do
 					local sz = z0 + 1.2 + (s - 0.5) * (panel - 2.4) / 5
 					box(list, x0 + 1.2, sz - 0.45, x0 + panel - 1.2, sz + 0.45, -0.04, 0.2, {
@@ -444,8 +497,24 @@ local function deck(list: { Slab }, random: (number, number) -> number, rects: {
 						material = "Metal",
 					})
 				end
-				for _, edge in { { 0, 0, panel, 1.2 }, { 0, panel - 1.2, panel, panel }, { 0, 1.2, 1.2, panel - 1.2 }, { panel - 1.2, 1.2, panel, panel - 1.2 } } do
-					box(list, x0 + edge[1] + 0.25, z0 + edge[2] + 0.25, x0 + edge[3] - 0.25, z0 + edge[4] - 0.25, 0, 0.3, look)
+				for _, edge in
+					{
+						{ 0, 0, panel, 1.2 },
+						{ 0, panel - 1.2, panel, panel },
+						{ 0, 1.2, 1.2, panel - 1.2 },
+						{ panel - 1.2, 1.2, panel, panel - 1.2 },
+					}
+				do
+					box(
+						list,
+						x0 + edge[1] + 0.25,
+						z0 + edge[2] + 0.25,
+						x0 + edge[3] - 0.25,
+						z0 + edge[4] - 0.25,
+						0,
+						0.3,
+						look
+					)
 				end
 			else
 				plate(list, x0, z0, x0 + panel, z0 + panel, 0.4, look)
@@ -506,7 +575,17 @@ local function starTiles(list: { Slab }, random: (number, number) -> number, rec
 	local ring = { color = "glow", material = "Neon", transparency = 0.3, fade = 0.75 }
 	for i = 0, count - 1 do
 		local a, b = i * math.pi * 2 / count, (i + 1) * math.pi * 2 / count
-		clearLine(list, rects, cx + math.cos(a) * radius, cz + math.sin(a) * radius, cx + math.cos(b) * radius, cz + math.sin(b) * radius, 0.3, 0.03, ring)
+		clearLine(
+			list,
+			rects,
+			cx + math.cos(a) * radius,
+			cz + math.sin(a) * radius,
+			cx + math.cos(b) * radius,
+			cz + math.sin(b) * radius,
+			0.3,
+			0.03,
+			ring
+		)
 	end
 	local stars = {
 		{ { 20, 20 }, { 32, 26 }, { 40, 18 }, { 52, 24 } },
