@@ -12,7 +12,8 @@ local Theme = require("../Theme")
 local Viewport = require("../Viewport")
 
 -- In design pixels.
-local WIDTH = 330
+-- Narrow enough to sit beside the build bar on a regular screen, at its left edge.
+local WIDTH = 300
 local ICON = 40
 local LINE = 22
 local LINE_ICON = 20
