@@ -492,8 +492,9 @@ return function(): any
 		New("Frame")({
 			Name = "More",
 			AnchorPoint = Vector2.new(0, 1),
-			Position = UDim2.new(0, 0, 1, -6),
-			Size = UDim2.new(1, -12, 0, fade),
+			-- Inside the window's rounded corners.
+			Position = UDim2.new(0, layout.pad, 1, -10),
+			Size = UDim2.new(1, -layout.pad * 2 - 8, 0, fade),
 			BackgroundColor3 = Theme.fills.panel.bottom,
 			BorderSizePixel = 0,
 			ZIndex = 5,
