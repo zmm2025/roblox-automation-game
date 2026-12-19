@@ -246,8 +246,9 @@ function FloorProps.new(plotIndex: number, floor: number, parent: Instance): Flo
 	end
 	local core = Content.core
 	local coreAt = middle(core.x, core.z, core.width, core.depth)
-	-- The Core takes things in on every side a belt can reach, marked the same way as a machine's ways in.
-	for _, made in Mouths.build(Openings.core(), core.width, core.depth) do
+	-- The Core takes things in on every side a belt can reach, marked the same way as a machine's ways in, and always
+	-- loud, as it is where everything is sold.
+	for _, made in Mouths.build(Openings.core(), core.width, core.depth, nil, true) do
 		made.part.CFrame = coreAt * made.offset
 		made.part.Parent = model
 	end

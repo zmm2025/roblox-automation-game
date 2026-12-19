@@ -37,7 +37,12 @@ export type View = {
 	kinds: { [string]: string },
 	-- The way a bridge's crossing lane goes, if it's been worked out.
 	crossing: (bridge: any) -> number?,
+	-- Where a building takes items in and sends them out (see Openings). Without it, no side counts as fed.
+	openings: ((typeId: string, rot: number) -> { Opening })?,
 }
+
+-- One side of one cell of a footprint, counted from its north-west corner once it's turned.
+export type Opening = { x: number, z: number, dir: number, way: string }
 
 export type Bend = "straight" | "left" | "right"
 export type Open = "left" | "right" | "both"
@@ -53,6 +58,8 @@ export type Look = {
 	-- A straight belt fed from the side as well has no rail on that side, so the two read as joined: "left", "right"
 	-- or "both", as seen going along the belt. Nil for none.
 	open: Open?,
+	-- Machines and sellers only: the ways in that something sends items into, by Layout.slot.
+	fed: { [string]: boolean }?,
 	-- The same for two looks that are drawn alike.
 	key: string,
 }
@@ -135,19 +142,49 @@ local function bendOf(view: View, belt: Building): Bend
 	return if fromLeft == fromRight then "straight" elseif fromLeft then "left" else "right"
 end
 
+-- The name of one side of one cell of a footprint, for Look.fed.
+function Layout.slot(opening: Opening): string
+	return `{opening.x},{opening.z},{opening.dir}`
+end
+
+-- The ways in of a building that something next to it sends items into, and a key that is the same for the same ones.
+function Layout.fed(view: View, building: Building): ({ [string]: boolean }?, string)
+	local openingsOf = view.openings
+	if openingsOf == nil then
+		return nil, ""
+	end
+	local fed: { [string]: boolean } = {}
+	local any = false
+	local key = ""
+	for _, opening in openingsOf(building.typeId, building.rot) do
+		if opening.way == "in" then
+			local x, z = building.x + opening.x, building.z + opening.z
+			if fedFrom(view, building.floor, x, z, opening.dir) then
+				local slot = Layout.slot(opening)
+				fed[slot] = true
+				any = true
+				key ..= `f{slot}`
+			end
+		end
+	end
+	return if any then fed else nil, key
+end
+
 function Layout.look(view: View, building: Building): Look
 	local kind = view.kinds[building.typeId]
 	if kind == "bridge" then
 		local turn = Layout.bridgeTurn(view, building)
 		return { bend = "straight", turn = turn, downFrom = {}, up = false, open = nil, key = tostring(turn) }
 	elseif kind ~= "belt" then
+		local fed, key = Layout.fed(view, building)
 		return {
 			bend = "straight",
 			turn = building.rot,
 			downFrom = {},
 			up = false,
 			open = nil,
-			key = tostring(building.rot),
+			fed = fed,
+			key = `{building.rot}{key}`,
 		}
 	end
 

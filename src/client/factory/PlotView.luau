@@ -11,6 +11,7 @@ local Grid = require(ReplicatedStorage.Shared.sim.Grid)
 local GridRay = require(script.Parent.GridRay)
 local Kinds = require(script.Parent.Kinds)
 local Layout = require(script.Parent.Layout)
+local Openings = require(script.Parent.Openings)
 local Pops = require(script.Parent.Pops)
 local Settings = require(ReplicatedStorage.Shared.rules.Settings)
 local Sim = require(ReplicatedStorage.Shared.sim.Sim)
@@ -103,6 +104,7 @@ function PlotView.new(plotIndex: number, parent: Instance, world: Sim.World, hoo
 				return self.world:buildingAt(plotIndex, floor, x, z)
 			end,
 			kinds = Kinds.of,
+			openings = Openings.of :: any,
 			crossing = function(bridge)
 				return self.world:crossing(plotIndex, bridge.id)
 			end,

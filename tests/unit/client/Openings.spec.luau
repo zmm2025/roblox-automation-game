@@ -6,12 +6,33 @@ local place = require("../../place")
 
 local Content = place.load("src/shared/content/Content")
 local Grid = place.load("src/shared/sim/Grid")
+local Layout = require("../../../src/client/factory/Layout")
 local Openings = place.load("src/client/factory/Openings")
 local Sim = place.load("src/shared/sim/Sim")
 
 local describe, it, expect = harness.describe, harness.it, harness.expect
 
 local AT_X, AT_Z = 10, 10
+
+local kinds: { [string]: string } = {}
+for _, def in Content.buildings do
+	kinds[def.id] = def.kind
+end
+
+-- The ways in that the marks on the building at (10, 10) draw as fed, by Layout.slot.
+local function fedOf(world: any): { [string]: boolean }?
+	local view: Layout.View = {
+		at = function(floor, x, z)
+			return world:buildingAt(1, floor, x, z)
+		end,
+		kinds = kinds,
+		crossing = function(bridge)
+			return world:crossing(1, bridge.id)
+		end,
+		openings = Openings.of,
+	}
+	return Layout.look(view, view.at(1, AT_X, AT_Z)).fed
+end
 
 local function count(list: { any }, way: string, dir: number?): number
 	local total = 0
@@ -24,8 +45,8 @@ local function count(list: { any }, way: string, dir: number?): number
 end
 
 -- Puts a building at (10, 10), with a Drill feeding one belt into one side of one of its cells, and runs it. Returns
--- how many Sun Bars were made and how many things were sold.
-local function feed(typeId: string, rot: number, opening: any): (number, number)
+-- how many Sun Bars were made, how many things were sold, and which of its ways in its marks draw as fed.
+local function feed(typeId: string, rot: number, opening: any): (number, number, { [string]: boolean }?)
 	local dir = opening.dir
 	local back = Grid.opposite(dir)
 	local beltX = AT_X + opening.x + Grid.DX[dir + 1]
@@ -71,7 +92,7 @@ local function feed(typeId: string, rot: number, opening: any): (number, number)
 			end
 		end
 	end
-	return made, sold
+	return made, sold, fedOf(world)
 end
 
 describe("Openings.of", function()
@@ -111,11 +132,14 @@ describe("Openings.of", function()
 	it("matches what a Forge really takes, on every side and facing every way", function()
 		for rot = 0, 3 do
 			for _, opening in Openings.of("forge", rot) do
-				local made = feed("forge", rot, opening)
+				local made, _, fed = feed("forge", rot, opening)
 				if opening.way == "in" then
 					expect(made > 0).toBe(true)
+					-- Lit where the belt goes in, and nowhere else.
+					expect(fed).toEqual({ [Layout.slot(opening)] = true })
 				else
 					expect(made).toBe(0)
+					expect(fed).toBe(nil)
 				end
 			end
 		end
@@ -123,8 +147,59 @@ describe("Openings.of", function()
 
 	it("matches what a Cash Portal really takes, on every side", function()
 		for _, opening in Openings.of("cash_portal", 0) do
-			local _, sold = feed("cash_portal", 0, opening)
+			local _, sold, fed = feed("cash_portal", 0, opening)
 			expect(sold > 0).toBe(true)
+			expect(fed).toEqual({ [Layout.slot(opening)] = true })
+		end
+	end)
+end)
+
+-- Puts a building at (10, 10) and a belt beside one of its cells, going the way `beltRot` says. Returns which of its
+-- ways in its marks draw as fed.
+local function beside(typeId: string, rot: number, opening: any, beltRot: number): { [string]: boolean }?
+	local dir = opening.dir
+	local world = Sim.new(Content)
+	world:addPlot(1, 1)
+	local commands: { any } = { { kind = "Place", typeId = typeId, floor = 1, x = AT_X, z = AT_Z, rot = rot } }
+	if beltRot >= 0 then
+		table.insert(commands, {
+			kind = "Place",
+			typeId = "belt",
+			floor = 1,
+			x = AT_X + opening.x + Grid.DX[dir + 1],
+			z = AT_Z + opening.z + Grid.DZ[dir + 1],
+			rot = beltRot,
+		})
+	end
+	for _, command in commands do
+		world:apply(1, command)
+	end
+	world:step()
+	for _, event in world:drainStats(1).events do
+		if event.kind == "Rejected" then
+			error(`{event.command.typeId} was refused: {event.reason}`)
+		end
+	end
+	return fedOf(world)
+end
+
+describe("the marks on a way in", function()
+	it("light up only where a belt goes in, on every machine facing every way", function()
+		for _, typeId in { "forge", "cracker", "assembler", "generator", "cash_portal" } do
+			for rot = 0, 3 do
+				for _, opening in Openings.of(typeId, rot) do
+					local dir = opening.dir
+					-- Nothing beside it, a belt going past, and a belt going in.
+					expect(beside(typeId, rot, opening, -1)).toBe(nil)
+					expect(beside(typeId, rot, opening, (dir + 1) % 4)).toBe(nil)
+					local fed = beside(typeId, rot, opening, Grid.opposite(dir))
+					if opening.way == "in" then
+						expect(fed).toEqual({ [Layout.slot(opening)] = true })
+					else
+						expect(fed).toBe(nil)
+					end
+				end
+			end
 		end
 	end)
 end)

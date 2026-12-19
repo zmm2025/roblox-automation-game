@@ -84,6 +84,7 @@ local function newIntent(hand: Hand): Intent
 			tags = {},
 			targets = {},
 			outlines = {},
+			woken = {},
 		},
 		at = nil,
 		rot = nil,
@@ -122,6 +123,78 @@ local function addArrow(intent: Intent, floor: number, x: number, z: number, dir
 	})
 end
 
+-- The sides of a building that take things in and send them out: a word over each side, and with `arrows`, an arrow
+-- beside each cell.
+local function addFlow(intent: Intent, floor: number, typeId: string, x: number, z: number, rot: number, arrows: boolean)
+	local sides: { [number]: { x: number, z: number, count: number, way: Openings.Way } } = {}
+	for _, opening in Openings.of(typeId, rot) do
+		local dir = opening.dir
+		local besideX, besideZ = x + opening.x + Grid.DX[dir + 1], z + opening.z + Grid.DZ[dir + 1]
+		if Grid.inBounds(besideX, besideZ) then
+			if arrows then
+				table.insert(intent.scene.arrows, {
+					floor = floor,
+					x = besideX,
+					z = besideZ,
+					dir = if opening.way == "out" then dir else Grid.opposite(dir),
+					color = if opening.way == "out" then Mouths.GIVE else Mouths.TAKE,
+				})
+			end
+			local side = sides[dir] or { x = 0, z = 0, count = 0, way = opening.way }
+			sides[dir] = side
+			side.x += besideX
+			side.z += besideZ
+			side.count += 1
+		end
+	end
+	for _, side in sides do
+		table.insert(intent.scene.tags, {
+			floor = floor,
+			x = side.x / side.count,
+			z = side.z / side.count,
+			text = if side.way == "out" then Strings.build.flowOut else Strings.build.flowIn,
+			color = if side.way == "out" then Mouths.GIVE else Mouths.TAKE,
+		})
+	end
+end
+
+-- Wakes the machines and sellers next to some cells, so that their ways in show at full strength with a word over
+-- each side, while something is built there. `except` is a building not to wake, such as one being moved.
+local function wakeAround(
+	intent: Intent,
+	preview: Preview.Preview,
+	floor: number,
+	cells: { { x: number, z: number } },
+	except: number?
+)
+	local seen: { [number]: boolean } = {}
+	for _, cell in cells do
+		for dir = 0, 3 do
+			local near = preview:at(floor, cell.x + Grid.DX[dir + 1], cell.z + Grid.DZ[dir + 1])
+			if near and near.id > 0 and near.id ~= except and not seen[near.id] and near.floor == floor then
+				seen[near.id] = true
+				local takes = Openings.has(near.typeId)
+				if takes then
+					table.insert(intent.scene.woken, near.id)
+					addFlow(intent, floor, near.typeId, near.x, near.z, near.rot, false)
+				end
+			end
+		end
+	end
+end
+
+-- The cells of a footprint.
+local function cellsOf(typeId: string, x: number, z: number, rot: number): { { x: number, z: number } }
+	local width, depth = Kinds.size(typeId, rot)
+	local cells = {}
+	for cellZ = z, z + depth - 1 do
+		for cellX = x, x + width - 1 do
+			table.insert(cells, { x = cellX, z = cellZ })
+		end
+	end
+	return cells
+end
+
 -- One building, with its footprint and the way things come out of it.
 local function drawBuilding(
 	intent: Intent,
@@ -146,41 +219,12 @@ local function drawBuilding(
 	})
 	table.insert(intent.scene.plates, Ghosts.footprint(typeId, floor, x, z, rot, colorOf(intent), 0.8))
 
-	local openings = Openings.of(typeId, rot)
-	if #openings == 0 then
+	if #Openings.of(typeId, rot) == 0 then
 		-- Part of a line: one arrow, the way it sends things.
 		addArrow(intent, farFloor or floor, x, z, rot)
 	end
-	-- Every side that takes things in and every side that sends them out, before anything is paid for: an arrow
-	-- beside each cell, and a word over each side.
-	local sides: { [number]: { x: number, z: number, count: number, way: Openings.Way } } = {}
-	for _, opening in openings do
-		local dir = opening.dir
-		local besideX, besideZ = x + opening.x + Grid.DX[dir + 1], z + opening.z + Grid.DZ[dir + 1]
-		if Grid.inBounds(besideX, besideZ) then
-			table.insert(intent.scene.arrows, {
-				floor = floor,
-				x = besideX,
-				z = besideZ,
-				dir = if opening.way == "out" then dir else Grid.opposite(dir),
-				color = if opening.way == "out" then Mouths.GIVE else Mouths.TAKE,
-			})
-			local side = sides[dir] or { x = 0, z = 0, count = 0, way = opening.way }
-			sides[dir] = side
-			side.x += besideX
-			side.z += besideZ
-			side.count += 1
-		end
-	end
-	for _, side in sides do
-		table.insert(intent.scene.tags, {
-			floor = floor,
-			x = side.x / side.count,
-			z = side.z / side.count,
-			text = if side.way == "out" then Strings.build.flowOut else Strings.build.flowIn,
-			color = if side.way == "out" then Mouths.GIVE else Mouths.TAKE,
-		})
-	end
+	-- Every side that takes things in and every side that sends them out, before anything is paid for.
+	addFlow(intent, floor, typeId, x, z, rot, true)
 	intent.at = over(hand, typeId, x, z, rot)
 	intent.rot = rot
 end
@@ -253,6 +297,7 @@ function Intent.place(preview: Preview.Preview, hand: Hand, typeId: string): Int
 		drawNodes(intent, preview, floor, x, z)
 	end
 	drawBuilding(intent, hand, { typeId = typeId, tier = tier, config = config, x = x, z = z, rot = rot })
+	wakeAround(intent, preview, floor, cellsOf(typeId, x, z, rot))
 	return intent
 end
 
@@ -280,6 +325,7 @@ function Intent.move(preview: Preview.Preview, hand: Hand, building: Preview.Bui
 	if building.floor == floor then
 		table.insert(intent.scene.outlines, { id = building.id, color = Ghosts.BLUE })
 	end
+	wakeAround(intent, preview, floor, cellsOf(typeId, x, z, rot), building.id)
 	return intent
 end
 
@@ -434,6 +480,7 @@ function Intent.belts(preview: Preview.Preview, hand: Hand, drag: Drag?): Intent
 	if plan.changes > 0 then
 		addArrow(intent, floor, last.x, last.z, last.rot)
 	end
+	wakeAround(intent, preview, floor, plan.steps :: any)
 	return intent
 end
 
