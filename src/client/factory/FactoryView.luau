@@ -13,6 +13,7 @@ local Eye = require(script.Parent.Eye)
 local FloorProps = require(script.Parent.FloorProps)
 local GridRay = require(script.Parent.GridRay)
 local Items = require(script.Parent.Items)
+local Kinds = require(script.Parent.Kinds)
 local LanePath = require(script.Parent.LanePath)
 local Layout = require(script.Parent.Layout)
 local Machines = require(script.Parent.Machines)
@@ -67,6 +68,9 @@ local CORE_SECONDS = 1
 local PULSE_STUDS = 160
 local PLAIN = "none"
 local GHOST_TRANSPARENCY = 0.35
+-- Belt ghosts are solid: through a see-through one, the ends of each cell's belt show as dark lines across a dragged
+-- run, where a solid run reads as one belt.
+local SOLID_GHOSTS: { [string]: boolean } = { belt = true }
 -- Between one building and the next, when several are placed at once, and for all of them at the most.
 local WAVE_STEP_SECONDS = 0.018
 local WAVE_SECONDS = 0.22
@@ -405,12 +409,13 @@ function FactoryView.ghost(
 		drop = drop,
 		config = config,
 	})
+	local solid = SOLID_GHOSTS[Kinds.of[typeId]] == true
 	-- Every way in shows at full strength on a ghost.
 	Mouths.wake(drawn.model, true)
 	for _, part in drawn.parts do
 		-- The ways in and out stay bright, so that which way it faces can't be missed.
 		local isOpening = part:GetAttribute(Mouths.ATTRIBUTE) == true and part.Material == Enum.Material.Neon
-		part.Transparency = if isOpening then 0 else GHOST_TRANSPARENCY
+		part.Transparency = if isOpening or solid then 0 else GHOST_TRANSPARENCY
 		part.CanCollide = false
 		part.CanQuery = false
 		part.CanTouch = false

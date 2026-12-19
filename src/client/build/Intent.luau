@@ -85,6 +85,7 @@ local function newIntent(hand: Hand): Intent
 			plotIndex = hand.plotIndex,
 			ghosts = {},
 			plates = {},
+			slabs = {},
 			arrows = {},
 			tags = {},
 			targets = {},
@@ -414,6 +415,42 @@ function Intent.move(preview: Preview.Preview, hand: Hand, building: Preview.Bui
 end
 
 -- Laying belts. Without a drag, it's one belt.
+-- Lays a belt's cell into the slabs over a drag: onto the last straight run when it carries straight on from it in the
+-- same colour, or else as a slab of its own.
+local function addSlab(intent: Intent, floor: number, x: number, z: number, rot: number, corner: boolean, ok: boolean)
+	local list = intent.scene.slabs :: { Ghosts.Slab }
+	local color = if ok then Ghosts.GOOD else Ghosts.BAD
+	local alongX = rot % 2 == 1
+	local run = list[#list]
+	if run and not corner and not run.corner and run.color == color and run.floor == floor then
+		if
+			alongX == run.alongX
+			and alongX
+			and run.depth == 1
+			and z == run.z
+			and (x == run.x - 1 or x == run.x + run.width)
+		then
+			run.x = math.min(run.x, x)
+			run.width += 1
+			return
+		elseif
+			alongX == run.alongX
+			and not alongX
+			and run.width == 1
+			and x == run.x
+			and (z == run.z - 1 or z == run.z + run.depth)
+		then
+			run.z = math.min(run.z, z)
+			run.depth += 1
+			return
+		end
+	end
+	table.insert(
+		list,
+		{ floor = floor, x = x, z = z, width = 1, depth = 1, color = color, corner = corner, alongX = alongX }
+	)
+end
+
 function Intent.belts(preview: Preview.Preview, hand: Hand, drag: Drag?): Intent
 	local intent = newIntent(hand)
 	local floor, rot = hand.floor, hand.rot
@@ -483,6 +520,9 @@ function Intent.belts(preview: Preview.Preview, hand: Hand, drag: Drag?): Intent
 				-- A belt that is turned, or bridged over, is drawn as it will be, in place of how it is.
 				replaces = if step.existing and step.existing.id > 0 then step.existing.id else nil,
 			})
+			if there.typeId == "belt" then
+				addSlab(intent, floor, step.x, step.z, there.rot, look.bend ~= "straight", isOk)
+			end
 		end
 		if step.action ~= "keep" or not isOk then
 			-- One strip for each straight run of the same colour, so that the line reads as one piece with no joins.

@@ -358,8 +358,7 @@ local function Layout(compact: boolean): any
 end
 
 return function(): any
-	-- Words floating in the world aren't drawn under the top strip, the cash, the bag, the layer buttons or the menu
-	-- buttons.
+	-- Words floating in the world aren't drawn under the HUD: see HudLayout.keepOut.
 	Vide.effect(function()
 		if Store.cinematic() ~= nil then
 			WorldLabels.setKeepOut({})
@@ -368,12 +367,7 @@ return function(): any
 		local now = Placed.now()
 		local scale, size, strip = Viewport.scale(), Viewport.size(), Viewport.strip()
 		local areas = {}
-		local under = { { left = 0, top = 0, right = size.X, bottom = strip.height }, now.cash, now.bag, now.gauge }
-		-- The menu buttons are away while building.
-		if not Store.buildActive() then
-			table.insert(under, now.rail)
-		end
-		for _, rect in under do
+		for _, rect in HudLayout.keepOut(now, size.X, strip, Store.buildActive()) do
 			table.insert(areas, {
 				left = rect.left * scale,
 				top = rect.top * scale,
