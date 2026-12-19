@@ -39,7 +39,11 @@ local RAIL_X, RAIL_THICK = 1.66, 0.42
 -- How far the frame stands out past the edge of the footprint, and how deep it is.
 local PROUD, DEEP = 0.18, 0.6
 -- A way in: how tall its mouth is, how thick the rim over it, and the lit strip along its floor.
-local SLOT_TOP, RIM, SILL = 2.2, 0.3, 0.1
+local SLOT_TOP, RIM, SILL = 1.75, 0.24, 0.1
+-- How deep a way in's rim is: shallower than a gate, so that a quiet one sits close to the wall.
+local SLOT_DEEP = 0.36
+-- The inside of a lit way in: a deep blue glow, so that the mouth reads as open.
+local THROAT_LIT = Colors.scale(Colors.of(Visuals.openings.take), 0.32)
 -- A way out's gate: its cheeks carry on a belt's rails, up to a lintel that clears anything riding the belt.
 local GATE_TOP, GATE_LINTEL = 2.1, 0.32
 -- Big enough to read as an arrow from where the camera usually is, not a speck.
@@ -93,6 +97,9 @@ local function paint(part: BasePart, state: State)
 	if role == "rim" then
 		part.Material = if isLit then Enum.Material.Neon else Enum.Material.SmoothPlastic
 		part.Color = if isLit then Mouths.TAKE_GLOW else Mouths.TAKE_QUIET
+	elseif role == "mouth" then
+		part.Material = if isLit then Enum.Material.Neon else Enum.Material.SmoothPlastic
+		part.Color = if isLit then THROAT_LIT else THROAT
 	elseif role == "sill" then
 		part.Transparency = if isLit then 0 else 1
 	elseif role == "arrow" then
@@ -115,7 +122,7 @@ end
 -- of the belt's deck; loud, an arrowhead on its lintel points in. `at` is at the middle of the cell's edge on the
 -- floor, looking out.
 local function addSlot(list: { Made }, at: CFrame, state: State)
-	local middle = PROUD - DEEP / 2
+	local middle = PROUD - SLOT_DEEP / 2
 	local outer = (RAIL_X + RAIL_THICK / 2) * 2
 	-- The dark inside, just proud of the building's wall.
 	slotPart(
@@ -128,7 +135,7 @@ local function addSlot(list: { Made }, at: CFrame, state: State)
 	for _, side in { -1, 1 } do
 		slotPart(
 			list,
-			Pieces.block(Vector3.new(RAIL_THICK, SLOT_TOP, DEEP), Mouths.TAKE_QUIET),
+			Pieces.block(Vector3.new(RAIL_THICK, SLOT_TOP, SLOT_DEEP), Mouths.TAKE_QUIET),
 			"rim",
 			state,
 			at * CFrame.new(side * RAIL_X, SLOT_TOP / 2, -middle)
@@ -136,14 +143,14 @@ local function addSlot(list: { Made }, at: CFrame, state: State)
 	end
 	slotPart(
 		list,
-		Pieces.block(Vector3.new(outer, RIM, DEEP), Mouths.TAKE_QUIET),
+		Pieces.block(Vector3.new(outer, RIM, SLOT_DEEP), Mouths.TAKE_QUIET),
 		"rim",
 		state,
 		at * CFrame.new(0, SLOT_TOP + RIM / 2, -middle)
 	)
 	slotPart(
 		list,
-		Pieces.block(Vector3.new(RAIL_X * 2 - RAIL_THICK, SILL, DEEP + 0.1), Mouths.TAKE_GLOW, Enum.Material.Neon),
+		Pieces.block(Vector3.new(RAIL_X * 2 - RAIL_THICK, SILL, SLOT_DEEP + 0.1), Mouths.TAKE_GLOW, Enum.Material.Neon),
 		"sill",
 		state,
 		at * CFrame.new(0, LanePath.DECK - SILL / 2, -middle - 0.05)
