@@ -1,7 +1,7 @@
 --!strict
 -- Draws the open floors of the layer the player is in with the relief src/shared/FloorSurface lays out: stones, turf,
--- facets, column tops, panels or tiles with seams between them. While a floor is drawn, the server's flat slab and its
--- flat pattern are hidden on this client only; they stay as they are everywhere else and still take the player's feet,
+-- facets, column tops, panels or tiles with seams between them. While a floor is drawn, the server's flat floor, the slab
+-- under it and its flat pattern are hidden on this client only; they stay as they are everywhere else and still take the player's feet,
 -- clicks and the build tools' rays, as none of these parts can be hit. Only for show, so each client has its own.
 
 local CollectionService = game:GetService("CollectionService")
@@ -34,8 +34,13 @@ local function named(layer: number, name: string): Color3
 	return colors[name] or Color3.fromHex(name)
 end
 
+-- How light the slab between two floors is, as the server builds it.
+local SLAB_SHADE = 0.35
+
 local function colorOf(layer: number, slab: FloorSurface.Slab): Color3
-	local color = named(layer, slab.color)
+	local color = if slab.color == "below"
+		then Kit.rock(math.min(layer + 1, WorldConfig.LAYER_COUNT), SLAB_SHADE)
+		else named(layer, slab.color)
 	if slab.mix and slab.mixBy then
 		color = color:Lerp(named(layer, slab.mix), slab.mixBy)
 	end
@@ -98,12 +103,13 @@ local function draw(parent: Instance, plotIndex: number, floor: number)
 	end
 end
 
--- Whether a part of the server's floor model is one this replaces: the flat slab, or the flat pattern over the grid.
+-- Whether a part of the server's floor model is one this replaces: the flat floor, the slab under it, or the flat
+-- pattern over the grid.
 local function isReplaced(child: Instance): boolean
 	if not child:IsA("BasePart") then
 		return false
 	end
-	if child.Name == "Floor" then
+	if child.Name == "Floor" or child.Name == "Slab" then
 		return true
 	end
 	return CollectionService:HasTag(child, PATTERN_TAG) and child:GetAttribute("Plot") ~= nil

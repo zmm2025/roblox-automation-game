@@ -28,7 +28,8 @@ export type Slab = {
 	sizeZ: number,
 	yaw: number,
 	flip: boolean?,
-	-- One of the layer's colours ("floor", "wall", "glow" and so on), or "#rrggbb".
+	-- One of the layer's colours ("floor", "wall", "glow" and so on), "below" for the rock of the layer below, or
+	-- "#rrggbb".
 	color: string,
 	-- How much lighter (more than 0) or darker (less than 0) than `color`, from -1 to 1.
 	shade: number,
@@ -640,6 +641,12 @@ function FloorSurface.build(plotIndex: number, floor: number): { Slab }
 	local list: { Slab } = {}
 	local random = randomOf(plotIndex * 100 + floor + 90)
 	local style = GALLERY[floor] or GALLERY[1]
+	-- The slab under the floor, as the server's, which this hides as its top is over the grout. It is the colour of the
+	-- rock of the layer below, as it is that layer's ceiling.
+	box(list, -OVERHANG, -OVERHANG, SIZE + OVERHANG, SIZE, BOTTOM, WorldConfig.SLAB_THICKNESS + BOTTOM, {
+		color = "below",
+		material = "Slate",
+	})
 	-- The grout under the build grid, which shows in the seams.
 	box(list, 0, 0, SIZE, SIZE, GROUT, GROUT - BOTTOM, { color = "floor", shade = -0.42 })
 	-- The gallery round three sides, flat at the floor's height.
