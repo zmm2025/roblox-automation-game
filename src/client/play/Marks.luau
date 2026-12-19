@@ -201,11 +201,11 @@ local function newMark(name: string, color: Color3, text: string): Mark
 	local round = Instance.new("UICorner")
 	round.CornerRadius = UDim.new(1, 0)
 	round.Parent = pill
-	local ring = Instance.new("UIStroke")
-	ring.Color = color
-	ring.Thickness = 2
-	ring.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	ring.Parent = pill
+	local edge = Instance.new("UIStroke")
+	edge.Color = color
+	edge.Thickness = 2
+	edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	edge.Parent = pill
 	pill.Parent = billboard
 	local label = Instance.new("TextLabel")
 	label.BackgroundTransparency = 1

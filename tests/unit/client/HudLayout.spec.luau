@@ -3,6 +3,7 @@
 -- of the screen stays clear, and whatever stays up in the top centre ends within the top 12% of the screen (18% on a
 -- phone).
 
+local EdgeAim = require("../../../src/client/ui/EdgeAim")
 local HudLayout = require("../../../src/client/ui/HudLayout")
 local Scaling = require("../../../src/client/ui/Scaling")
 local TopRow = require("../../../src/client/ui/TopRow")
@@ -341,6 +342,79 @@ describe("the HUD's layout", function()
 			local bar = building.bar :: HudLayout.Rect
 			expect(bar.bottom - bar.top <= laid.height * 0.22).toBe(true)
 			expect(bar.bottom <= laid.height).toBe(true)
+		end
+	end)
+
+	it("slides the banner in without passing over the cards, the gear or the layer buttons", function()
+		for _, screen in SCREENS do
+			for _, shown in STATES do
+				local placed, laid = place(screen, shown)
+				local banner = placed.banner
+				-- All the way it travels: from over the top of the screen down to where it stops.
+				local path = { left = banner.left, top = -laid.height, right = banner.right, bottom = banner.bottom }
+				local rects: { [string]: HudLayout.Rect? } =
+					{ order = placed.order, rush = placed.rush, gear = placed.gear, gauge = placed.gauge }
+				if not laid.compact then
+					rects.guide = placed.guide
+				end
+				for name, rect in rects do
+					if rect and HudLayout.overlaps(path, rect) then
+						error(`the banner passes over the {name} on {screen.name}`)
+					end
+				end
+			end
+		end
+	end)
+
+	it("keeps words floating in the world from behind the cards and the guide's line", function()
+		for _, screen in SCREENS do
+			for _, shown in STATES do
+				local placed, laid = place(screen, shown)
+				local out = HudLayout.keepOut(placed, laid.width, laid.strip, shown.building)
+				for _, wanted in
+					{ placed.order, placed.guide, placed.rush, placed.cash, placed.gauge } :: { HudLayout.Rect? }
+				do
+					if wanted and table.find(out, wanted) == nil then
+						error(`a label can sit behind part of the HUD on {screen.name}`)
+					end
+				end
+				-- And the strip along the top.
+				expect(out[1].bottom).toBe(laid.strip.height)
+			end
+		end
+	end)
+
+	it("keeps the pointers at the edge of the screen clear of everything on the HUD", function()
+		local half = 29
+		for _, screen in SCREENS do
+			for _, shown in STATES do
+				local placed, laid = place(screen, shown)
+				local box = EdgeAim.clearOf(placed, { x = laid.width, y = laid.height }, shown.building, 10, half)
+				local rects: { [string]: HudLayout.Rect? } = HudLayout.rects(placed)
+				rects.guide = placed.guide
+				if shown.building then
+					rects.rail = nil
+				end
+				-- Each corner of the box, and the middle of each side, as a pointer would sit there.
+				local xs = { box.left, (box.left + box.right) / 2, box.right }
+				local ys = { box.top, (box.top + box.bottom) / 2, box.bottom }
+				for _, x in xs do
+					for _, y in ys do
+						local badge = { left = x - half, top = y - half, right = x + half, bottom = y + half }
+						for name, rect in rects do
+							if rect and HudLayout.overlaps(badge, rect) then
+								error(`a pointer at ({x}, {y}) covers the {name} on {screen.name}`)
+							end
+						end
+						expect(badge.left >= 0 and badge.right <= laid.width).toBe(true)
+						expect(badge.top >= 0 and badge.bottom <= laid.height).toBe(true)
+					end
+				end
+				-- And there is room for it to move along each edge.
+				if box.bottom - box.top <= 2 * half then
+					error(`no room for a pointer to move along the edges on {screen.name}`)
+				end
+			end
 		end
 	end)
 end)

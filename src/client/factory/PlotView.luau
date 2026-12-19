@@ -217,7 +217,10 @@ local function draw(self: PlotView, info: Types.BuildingInfo, change: Change)
 		centre = drawn.origin.Position + Vector3.yAxis * 2,
 		-- It may be the same one, looking a little different.
 		machine = if before and before.id == info.id then before.machine else nil,
-		placedAt = if change == "placed" then os.clock() elseif before and before.id == info.id then before.placedAt else nil,
+		placedAt = if change == "placed"
+			then os.clock()
+			elseif before and before.id == info.id then before.placedAt
+			else nil,
 	}
 	if building.machine then
 		-- The new model's lights are on.

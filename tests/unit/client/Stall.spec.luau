@@ -118,4 +118,23 @@ describe("Stall", function()
 		expect(run(Stall.watch(), 200, { kind = "seller", status = "BlockedOutput" }).reason).toBe(nil)
 		expect(run(Stall.watch(), 200, { kind = "splitter", refused = "geode" }).reason).toBe(nil)
 	end)
+
+	it("says nothing about needing anything while a machine is new, however long it waits", function()
+		local watch = run(Stall.watch(), Stall.IDLE_TICKS * 2, { needs = "sunstone_bar", new = true })
+		expect(watch.reason).toBe(nil)
+		expect(watch.item).toBe(nil)
+		-- Once it isn't new, and still has nothing, it says so.
+		run(watch, 1, { needs = "sunstone_bar" })
+		expect(watch.reason).toBe("needsItem")
+		expect(watch.item).toBe("sunstone_bar")
+	end)
+
+	it("says at once that a new machine's output is jammed, or that it can't use something", function()
+		expect(run(Stall.watch(), 1, { kind = "drill", status = "BlockedOutput", new = true }).reason).toBe(
+			"outputBlocked"
+		)
+		local watch = run(Stall.watch(), Stall.REFUSED_TICKS, { refused = "geode", new = true })
+		expect(watch.reason).toBe("wrongItem")
+		expect(watch.item).toBe("geode")
+	end)
 end)

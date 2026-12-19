@@ -113,27 +113,41 @@ function EdgeAim.clearOf(
 	gap: number,
 	half: number
 ): Box
-	local leftSide = if building then placed.tools else placed.rail
 	local left = placed.cash.left
 	local top = math.max(placed.cash.bottom, placed.bag.bottom)
+	local right = placed.gauge.left
+	local bottom = math.min(if building and placed.bar then placed.bar.top else placed.lane.bottom, size.y)
+	-- Each thing in a top corner keeps it under that thing where that leaves room to move up and down the edges, as on a
+	-- monitor, and otherwise, as on a phone, in from its side: the menu or the tools on the left, and the cards on the
+	-- right.
+	local leftSide = if building then placed.tools else placed.rail
+	local function room(from: number): boolean
+		return bottom - from - 2 * (gap + half) >= 4 * half
+	end
 	if leftSide then
-		-- A column down the left edge keeps it in from the edge; a row, as on a phone, keeps it under the row.
-		if leftSide.bottom - leftSide.top >= leftSide.right - leftSide.left then
-			left = leftSide.right
-		else
+		local column = leftSide.bottom - leftSide.top >= leftSide.right - leftSide.left
+		if not column and room(math.max(top, leftSide.bottom)) then
 			top = math.max(top, leftSide.bottom)
+		else
+			left = leftSide.right
 		end
 	end
-	left += gap + half
-	local right = placed.gauge.left - gap - half
+	local under, beside = top, right
 	for _, card in { placed.order, placed.guide, placed.rush } :: { Box? } do
 		if card then
-			top = math.max(top, card.bottom)
+			under = math.max(under, card.bottom)
+			beside = math.min(beside, card.left)
 		end
 	end
+	if room(under) then
+		top = under
+	else
+		right = beside
+	end
+	left += gap + half
+	right -= gap + half
+	bottom -= gap + half
 	top += gap + half
-	local bottom = (if building and placed.bar then placed.bar.top else placed.lane.bottom) - gap - half
-	bottom = math.min(bottom, size.y - gap - half)
 	return { left = left, top = top, right = math.max(right, left), bottom = math.max(bottom, top) }
 end
 

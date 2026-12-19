@@ -58,4 +58,29 @@ describe("EdgeAim.place", function()
 			expect(placed.side ~= "bottom" :: any).toBe(true)
 		end
 	end)
+
+	it("points at something behind the camera along a side edge, at mid height, never low in the middle", function()
+		local middle = { x = 640, y = 332 }
+		-- Behind and below, a little to the left: its mirrored spot on the screen would be low and to the right.
+		local way = EdgeAim.way({ x = -3, y = -20, z = 40 }, nil, middle)
+		expect(way.x).toBe(-1)
+		expect(way.y).toBe(0)
+		local placed = EdgeAim.place({
+			width = 1280,
+			height = 664,
+			way = way,
+			box = { left = 120, top = 150, right = 1160, bottom = 540 },
+		})
+		expect(placed.side).toBe("left")
+		expect(placed.x).toBe(120)
+		expect(placed.y).toBe((150 + 540) / 2)
+		-- Straight behind goes to the right.
+		expect(EdgeAim.way({ x = 0, y = 0, z = 10 }, nil, middle).x).toBe(1)
+	end)
+
+	it("points at something in front but off the screen from the middle towards it", function()
+		local way = EdgeAim.way({ x = 50, y = 0, z = -10 }, { x = 1600, y = 332 }, { x = 640, y = 332 })
+		expect(way.x).toBe(1)
+		expect(way.y).toBe(0)
+	end)
 end)
