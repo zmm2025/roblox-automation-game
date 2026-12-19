@@ -90,7 +90,7 @@ local Quests: { { Quest } } = {
 		sell("prism_lens", 140, { kind = "building", id = "assembler" }),
 		sell("sun_prism", 40, { kind = "tier", id = "assembler", tier = 2 }),
 		chain({ { "glow_lantern", 100 }, { "glow_lantern", 190 } }, { kind = "tier", id = "drill", tier = 3 }),
-		sell("sun_prism", 110, { kind = "tier", id = "forge", tier = 3 }, { kind = "recipe", id = "crack_geode_rare" }),
+		sell("sun_prism", 100, { kind = "tier", id = "forge", tier = 3 }, { kind = "recipe", id = "crack_geode_rare" }),
 		chain({ { "glow_lantern", 300 }, { "glow_lantern", 300 } }, { kind = "track", id = "belt_speed", level = 3 }),
 		chain({ { "glow_lantern", 420 }, { "glow_lantern", 420 } }, { kind = "breakthrough", layer = 4 }),
 	},
