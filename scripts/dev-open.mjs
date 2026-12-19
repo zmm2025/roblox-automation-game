@@ -1,11 +1,15 @@
-// Builds the place and opens it in the connected Studio. Options: --studio <id|name>
+// Builds the place and opens it in Studio. Options: --force
 //
-// Closes what is open first, but only when nothing can be lost: an earlier build of this place, or a new place nobody
-// has put anything in.
+// Studio is stopped and started again on the new build, with its window off screen and muted. It is never asked to
+// close a place, because that can bring up its "Save changes?" prompt, and a close request that met that prompt has
+// hung Studio and frozen the PC (see tools/studio/process.mjs). Stopping Studio loses whatever was open, so this only
+// does it when nothing can be lost: an earlier build of this place, or a new place nobody has put anything in.
+// --force skips that check.
 
 import path from "node:path";
 
-import { StudioSession } from "../tools/studio/session.mjs";
+import { isRunning, studioPids } from "../tools/studio/process.mjs";
+import { StudioSession, startOn } from "../tools/studio/session.mjs";
 import { PLACE, ScriptError, buildPlace, main } from "./lib.mjs";
 
 // Returns the full name of something added to a new place, or nil.
@@ -29,35 +33,47 @@ for _, container in game:GetService("StarterPlayer"):GetChildren() do
 end
 return nil`;
 
-async function closeCurrent(session) {
-	const current = await session.refresh();
-	if (!current || current.mode === "Unavailable") return;
-	const isOurs = current.file !== undefined && path.basename(current.file) === path.basename(PLACE);
-	const isUntitled = current.file === undefined && current.persistedToCloud === false;
-	if (!isOurs && !isUntitled) {
-		throw new ScriptError(`Studio has "${current.name}" open. Close it first; this script won't risk its changes.`);
-	}
-	if (current.mode !== "Edit") await session.setPlaying(false);
-	if (isUntitled) {
-		const work = await session.luau(FIND_WORK);
-		if (work !== "nil") {
-			throw new ScriptError(`Studio has an unsaved place with something in it (${work}). Save or close it first.`);
-		}
-	}
-	await session.closePlace({ discard: true });
-}
-
-await main(async () => {
-	const at = process.argv.indexOf("--studio");
-	buildPlace();
-	const session = await StudioSession.open({ studio: at > 0 ? process.argv[at + 1] : undefined });
+// Throws if stopping Studio could lose someone's work.
+async function checkNothingToLose() {
+	// A hung Studio can't be saved by anyone, and is about to be killed anyway.
+	if (!isRunning() || studioPids({ onlyHung: true }).length > 0) return;
+	let session;
 	try {
-		await closeCurrent(session);
-		// Closing can save the old place over the file just built (see closePlace), so build it again.
-		buildPlace();
-		await session.openPlace(PLACE);
-		console.log(`Opened ${PLACE}`);
+		session = await StudioSession.open({ select: false, waitMs: 20000 });
+	} catch {
+		throw new ScriptError(
+			"Studio is running but not connected, so what it has open can't be checked. Close it, or pass --force to stop it.",
+		);
+	}
+	try {
+		for (const studio of await session.client.studios()) {
+			// The server and clients of a multiplayer test have no name, and a Studio between places has nothing open.
+			if (!studio.name || studio.mode === "Unavailable") continue;
+			const isOurs = studio.file !== undefined && path.basename(studio.file) === path.basename(PLACE);
+			const isUntitled = studio.file === undefined && studio.persistedToCloud === false;
+			if (!isOurs && !isUntitled) {
+				throw new ScriptError(`Studio has "${studio.name}" open. Close it first; this script won't risk its changes.`);
+			}
+			if (isUntitled) {
+				if (studio.mode !== "Edit") {
+					throw new ScriptError("Studio is playtesting an unsaved place. Stop the playtest and save or close it first.");
+				}
+				session.studio = studio;
+				const work = await session.luau(FIND_WORK);
+				if (work !== "nil") {
+					throw new ScriptError(`Studio has an unsaved place with something in it (${work}). Save or close it first.`);
+				}
+			}
+		}
 	} finally {
 		await session.close();
 	}
+}
+
+await main(async () => {
+	buildPlace();
+	if (!process.argv.includes("--force")) await checkNothingToLose();
+	const session = await startOn(PLACE);
+	await session.close();
+	console.log(`Opened ${PLACE}`);
 });

@@ -46,5 +46,8 @@ jobs:
       - name: Check the pacing
         run: node scripts/check.mjs balance
 
+      - name: Test the tools
+        run: node scripts/check.mjs tools
+
       - name: Build the place
         run: node scripts/check.mjs build
