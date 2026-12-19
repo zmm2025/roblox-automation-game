@@ -75,6 +75,19 @@ await main(async () => {
 	if (unknown.length > 0) {
 		throw new ScriptError(`No step called ${unknown.join(", ")}. Steps: ${Object.keys(steps).join(", ")}`);
 	}
-	for (const name of names) await steps[name]();
+	for (const [index, name] of names.entries()) {
+		console.log(`\n== ${name} (${index + 1} of ${names.length})`);
+		try {
+			await steps[name]();
+		} catch (error) {
+			// Name the step, whatever went wrong in it, so a failure is never hidden in the output above.
+			const passed = names.slice(0, index);
+			if (!(error instanceof ScriptError)) console.error(error);
+			const reason = error instanceof Error ? error.message : String(error);
+			throw new ScriptError(
+				`The ${name} step failed: ${reason}` + (passed.length > 0 ? ` Passed before it: ${passed.join(", ")}.` : ""),
+			);
+		}
+	}
 	console.log(`\nPassed: ${names.join(", ")}`);
 });

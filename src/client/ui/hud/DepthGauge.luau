@@ -153,6 +153,9 @@ return function(props: Props): any
 			Label({
 				Text = tostring(number),
 				size = layout.number,
+				-- Held by its middle, so the number stays in the middle of its button when it grows.
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(0.5, 0.5),
 				Size = UDim2.fromScale(1, 1),
 				Visible = function()
 					return unlocked(number) or number == Quests.readyLayer()

@@ -7,7 +7,10 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Colors = require(script.Parent.Parent.factory.Colors)
+local EdgeAim = require("../ui/EdgeAim")
+local Placed = require("../ui/hud/Placed")
 local Store = require("../state/Store")
+local Vide = require(ReplicatedStorage.Packages.Vide)
 local Theme = require("../ui/Theme")
 local Veins = require("./Veins")
 local Viewport = require("../ui/Viewport")
@@ -15,12 +18,9 @@ local Visuals = require(ReplicatedStorage.Shared.content.Visuals)
 
 local EdgePointer = {}
 
+-- How big it is, and how far it keeps from the HUD, in design pixels.
 local BADGE = 58
--- Where on the screen it may go, as shares of it: clear of the buttons, cards and meters in the HUD's corners.
-local SAFE_FROM = Vector2.new(0.16, 0.32)
-local SAFE_TO = Vector2.new(0.84, 0.8)
--- In build mode the build bar takes more of the bottom.
-local SAFE_TO_BUILDING = Vector2.new(0.84, 0.56)
+local GAP = 10
 -- The chevron, as shares of the badge: its tip, how long each arm is, and how far each turns from pointing straight.
 local CHEVRON_TIP = Vector2.new(0.7, 0.5)
 local CHEVRON_ARM = 0.42
@@ -81,7 +81,8 @@ local function newBadge(name: string, color: Color3): Pointer
 	}
 end
 
-local function place(pointer: Pointer)
+-- `taken` has where the badges placed before it this frame went: it moves along its edge, off any of them.
+local function place(pointer: Pointer, taken: { Vector2 })
 	local badge = pointer.badge
 	local camera = workspace.CurrentCamera
 	local target = pointer.target()
@@ -95,30 +96,54 @@ local function place(pointer: Pointer)
 		badge.Visible = false
 		return
 	end
-	-- From the middle of the space it may use towards it; behind the camera, the other way.
-	local from, to = size * SAFE_FROM, size * (if Store.buildActive() then SAFE_TO_BUILDING else SAFE_TO)
-	local middle = (from + to) / 2
-	local toward = Vector2.new(point.X, point.Y) - middle
-	if point.Z < 0 then
-		toward = -toward
+	-- Along the edges of the screen, clear of the HUD, as the guide's arrow goes: see EdgeAim.
+	local scale = Viewport.scale()
+	local building = Store.buildActive()
+	local box = Vide.untrack(function()
+		return EdgeAim.clearOf(Placed.now(), { x = size.X / scale, y = size.Y / scale }, building, GAP, BADGE / 2)
+	end)
+	local relative = camera.CFrame:PointToObjectSpace(target)
+	local way = EdgeAim.way(
+		{ x = relative.X, y = relative.Y, z = relative.Z },
+		if point.Z > 0 then { x = point.X, y = point.Y } else nil,
+		{ x = size.X / 2, y = size.Y / 2 }
+	)
+	local placed = EdgeAim.place({
+		width = size.X,
+		height = size.Y,
+		way = way,
+		box = {
+			left = box.left * scale,
+			top = box.top * scale,
+			right = box.right * scale,
+			bottom = box.bottom * scale,
+		},
+	})
+	local at = Vector2.new(placed.x, placed.y)
+	local px = BADGE * scale
+	local along = if placed.side == "top" then Vector2.new(1, 0) else Vector2.new(0, 1)
+	for _, other in taken do
+		if (other - at).Magnitude < px + GAP * scale then
+			at = other + along * (px + GAP * scale)
+		end
 	end
-	if toward.Magnitude < 1 then
-		toward = Vector2.new(0, 1)
-	end
-	local half = (to - from) / 2
-	local stretch = math.min(half.X / math.max(math.abs(toward.X), 1e-3), half.Y / math.max(math.abs(toward.Y), 1e-3))
-	local at = middle + toward * stretch
-	local px = BADGE * Viewport.scale()
+	table.insert(taken, at)
 	badge.Size = UDim2.fromOffset(px, px)
 	badge.Position = UDim2.fromOffset(at.X, at.Y)
-	pointer.turn.Rotation = math.deg(math.atan2(toward.Y, toward.X))
+	pointer.turn.Rotation = math.deg(math.atan2(way.y, way.x))
 	pointer.pulse.Scale = 1 + 0.08 * math.sin(os.clock() * 8)
 	badge.Visible = true
 end
 
 local function frame()
+	local taken: { Vector2 } = {}
+	-- The guide's arrow, if it is on the edge now, goes first.
+	local guide = EdgeAim.guide
+	if guide and os.clock() - guide.at < 0.1 then
+		table.insert(taken, Vector2.new(guide.x, guide.y))
+	end
 	for _, pointer in pointers do
-		place(pointer)
+		place(pointer, taken)
 	end
 end
 

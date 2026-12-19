@@ -34,14 +34,15 @@ describe("RecipeBook", function()
 		expect(way.kind).toBe("crack")
 		expect(way.by[1]).toBe("cracker")
 		expect(way.inputs[1].item).toBe("geode")
-		expect(way.chance).toBe(630)
-		-- Until a quest unlocks the rarer gems, theirs is the chance they will have.
-		expect(RecipeBook.page("gem_secret").ways[1].chance).toBe(1)
+		expect(way.chance).toBe(630_000)
+		-- Until a quest unlocks the rarer gems, theirs is the chance they will have, fine enough to tell Ruby and Opal apart.
+		expect(RecipeBook.page("gem_mythic").ways[1].chance).toBe(900)
+		expect(RecipeBook.page("gem_secret").ways[1].chance).toBe(100)
 		expect(#RecipeBook.page("gem_secret").ways).toBe(1)
 		-- Once it has, only the one chance shows.
 		local unlocked = { crack_geode_rare = true }
 		expect(#RecipeBook.page("gem_common", unlocked).ways).toBe(1)
-		expect(RecipeBook.page("gem_common", unlocked).ways[1].chance).toBe(600)
+		expect(RecipeBook.page("gem_common", unlocked).ways[1].chance).toBe(600_000)
 	end)
 
 	it("leaves boosted recipes out until they are unlocked", function()

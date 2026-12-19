@@ -200,16 +200,35 @@ local function hearPrize(message: any)
 	end
 end
 
--- Sparks for taking part, in the notices, where it stays long enough to read.
+-- What an event's name is, in a sentence.
+local function eventName(kind: string): string
+	local words = (Strings.events :: any)[kind]
+	return if words then words.name else kind
+end
+
+-- Sparks for taking part, and the cash the player's part earned them, in the notices, where it stays until they have
+-- been there to read it.
 local function hearThanks(message: any)
-	if message.sparks <= 0 then
+	local cash = message.cash or 0
+	if message.sparks <= 0 and cash <= 0 then
 		return
 	end
 	local earned = Strings.hud.earned
 	local title = if message.escaped then earned.geodeEscaped else earned.event
-	Store.showSummary(title, "sparks", {
-		{ icon = "sparks", text = Text.fill(earned.sparks, { count = message.sparks }) },
-	})
+	local parts: { Store.SummaryPart } = {}
+	if cash > 0 then
+		local words = Text.fill(earned.eventCash, { cash = NumberFormat.cash(cash), event = eventName(message.event) })
+		table.insert(parts, { icon = "coin", text = words })
+	end
+	if message.sparks > 0 then
+		table.insert(parts, { icon = "sparks", text = Text.fill(earned.sparks, { count = message.sparks }) })
+	end
+	Store.showSummary(title, ICONS[message.event] or "sparks", parts)
+end
+
+-- Cash that the player's part in an event earned them, as it comes.
+local function hearEventCash(message: any)
+	Store.earnInEvent(message.event, message.cash, message.total)
 end
 
 local function hearRareFind(message: any)
@@ -259,6 +278,8 @@ local function hearWorld(message: any)
 		hearPrize(message)
 	elseif kind == "Thanks" then
 		hearThanks(message)
+	elseif kind == "EventCash" then
+		hearEventCash(message)
 	elseif kind == "RareFind" then
 		hearRareFind(message)
 	elseif kind == "BeaconLit" then

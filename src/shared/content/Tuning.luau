@@ -10,6 +10,9 @@ local Tuning = {
 	friendLuckPermille = 100,
 	friendLuckMaxPermille = 300,
 	eventIntervalSeconds = 600,
+	-- A machine put down this recently doesn't yet say it needs anything, while its first items are on their way. Saying
+	-- its output is jammed or that it can't use something is not held back.
+	newMachineQuietSeconds = 10,
 	-- Each drill already owned on a layer multiplies the price of its next one by this.
 	drillCostGrowth = 1.15,
 	-- What going up to each Mk costs, times the building's base price.

@@ -8,7 +8,9 @@ local CardRoute = require("./CardRoute")
 local Comfort = require("./Comfort")
 local Codex = require(ReplicatedStorage.Shared.rules.Codex)
 local MomentQueue = require("./MomentQueue")
+local GoalCard = require("./GoalCard")
 local NoticeQueue = require("./NoticeQueue")
+local Presence = require("./Presence")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Text = require(ReplicatedStorage.Shared.util.Text)
 local Vide = require(ReplicatedStorage.Packages.Vide)
@@ -109,8 +111,14 @@ export type Toast = {
 
 -- What was just earned, in the notices: an event's prize or a Rush Quest's. Each part is an icon and an amount, such
 -- as a coin and "+$1.48K". It stays long enough to read, or until it's tapped.
-export type SummaryPart = { icon: string, text: string }
-export type Summary = { id: number, title: string, icon: string, parts: { SummaryPart } }
+-- `next` marks the line that says what comes next, which goes once it isn't true. `about` is the quest goal a card is
+-- about, if it is one: see GoalCard.
+export type SummaryPart = { icon: string, text: string, next: boolean? }
+export type Summary = { id: number, title: string, icon: string, parts: { SummaryPart }, about: GoalCard.About? }
+
+-- What the player's part in an event earned them: each amount as it comes, which pops by the cash in the event's
+-- colour, and what the event has earned them in all so far, on its chip while it runs (0 once it has ended).
+export type EventCash = { id: number, event: string, cash: number, total: number }
 
 export type InputMode = "mouse" | "gamepad" | "touch"
 
@@ -248,6 +256,9 @@ local Store = {
 	vein = source(nil :: Vein?),
 	overcharge = source(nil :: Overcharge?),
 	rush = source(nil :: Rush?),
+	eventCash = source(nil :: EventCash?),
+	-- What the running event has earned the player so far, for its chip.
+	eventTally = source(nil :: { event: string, total: number }?),
 	-- Goes up by one each time a Rush Quest is done in time.
 	rushesWon = source(0),
 	ticker = source({} :: { TickerLine }),
@@ -279,6 +290,8 @@ local Store = {
 	lastScreen = source("shop" :: Screen),
 
 	inputMode = source("mouse" :: InputMode),
+	-- Whether the player is there to see what happens. See Presence.
+	here = source(true),
 }
 
 function Store.setCash(amount: number)
@@ -578,6 +591,23 @@ end
 
 function Store.setEvent(event: Event?)
 	Store.event(event)
+	local tally = Store.eventTally()
+	if tally and (event == nil or event.kind ~= tally.event) then
+		-- Its total has been said in what it paid.
+		Store.eventTally(nil)
+	end
+end
+
+local lastEventCash = 0
+
+-- Cash that the player's part in an event just earned them.
+function Store.earnInEvent(event: string, cash: number, total: number)
+	lastEventCash += 1
+	Store.eventCash(table.freeze({ id = lastEventCash, event = event, cash = cash, total = total }))
+	local running = Store.event()
+	if total > 0 and running and running.kind == event then
+		Store.eventTally(table.freeze({ event = event, total = total }))
+	end
 end
 
 local TICKER_LINES = 3
@@ -1011,7 +1041,8 @@ end
 
 -- What was just earned ------------------------------------------------------------------------------------------------
 
--- How long a summary stays in sight, unless it's tapped away. Time under an open screen or a cinematic doesn't count.
+-- How long a summary stays in sight, unless it's tapped away. Time under an open screen or a cinematic doesn't count,
+-- nor does time the player is away (see Presence), so what came while they were gone waits for them.
 local SUMMARY_SECONDS = 7
 local SUMMARY_GAP_SECONDS = 0.4
 local SUMMARY_STEP_SECONDS = 0.25
@@ -1032,9 +1063,8 @@ local function showNextSummary()
 		if turn ~= summaryTurn then
 			return
 		end
-		if Store.screen() == nil and Store.cinematic() == nil and Store.reveal() == nil then
-			left -= SUMMARY_STEP_SECONDS
-		end
+		local covered = Store.screen() ~= nil or Store.cinematic() ~= nil or Store.reveal() ~= nil
+		left = Presence.countdown(left, SUMMARY_STEP_SECONDS, Store.here(), covered)
 		if left <= 0 then
 			Store.dismissSummary()
 		else
@@ -1046,10 +1076,43 @@ end
 
 -- Says what was just earned, once everything before it has had its turn: a title, an icon, and each amount with its
 -- icon.
-function Store.showSummary(title: string, icon: string, parts: { SummaryPart })
+function Store.showSummary(title: string, icon: string, parts: { SummaryPart }, about: GoalCard.About?)
 	lastSummary += 1
-	table.insert(summaries, table.freeze({ id = lastSummary, title = title, icon = icon, parts = table.freeze(parts) }))
+	table.insert(
+		summaries,
+		table.freeze({ id = lastSummary, title = title, icon = icon, parts = table.freeze(parts), about = about })
+	)
 	showNextSummary()
+end
+
+-- The player's quests have moved on: a card about a goal that is waiting, or showing, never names as next a goal that
+-- is done, and goes once its quest is claimed. See GoalCard.
+function Store.reviseGoalCards(now: GoalCard.Now)
+	for index = #summaries, 1, -1 do
+		local summary = summaries[index]
+		local about = summary.about
+		if about then
+			local fate = GoalCard.fate(about, now)
+			if fate == "drop" then
+				if index == 1 and Store.summary() == summary then
+					Store.dismissSummary()
+				else
+					table.remove(summaries, index)
+				end
+			elseif fate == "noNext" then
+				local parts = GoalCard.withoutNext(summary.parts)
+				if #parts < #summary.parts then
+					local revised = table.clone(summary)
+					revised.parts = table.freeze(parts)
+					table.freeze(revised)
+					summaries[index] = revised
+					if Store.summary() == summary then
+						Store.summary(revised)
+					end
+				end
+			end
+		end
+	end
 end
 
 function Store.dismissSummary()

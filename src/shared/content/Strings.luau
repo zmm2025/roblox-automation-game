@@ -50,7 +50,7 @@ return {
 		},
 		sunstone_bar = {
 			name = "Sun Bar",
-			desc = "Melted bright gold worth way more cash.",
+			desc = "Smelted Sunstone, worth way more cash.",
 		},
 		sporeglass_ore = {
 			name = "Glowspore",
@@ -292,7 +292,14 @@ return {
 		titlePart = "Core Quest · Part {count} of {target}",
 		-- The bar on the small card, which has no heading, for a quest with several goals.
 		progressPart = "{count}/{target} · {part}/{parts}",
-		partComplete = "Part done! +{count} Sparks",
+		-- In the notices when one goal of a quest with several is done, until the player has seen it: what they did, and
+		-- what it paid.
+		partDone = "Part {count} of {target} done!",
+		-- What was done, on the notice above and on the card while a quest waits to be claimed.
+		sold = "Sold {count}x {item}",
+		soldTag = "Sold {count}x any {tag}",
+		-- The next goal, under it.
+		partNext = "Next: {goal}",
 		-- What the unlocks that aren't buildings or upgrades are called. Boosted recipes go by their id.
 		rewards = {
 			boost_volt_coil = "Double Volt Coils",
@@ -470,7 +477,7 @@ return {
 		-- A quest for gems. Before the Geode Cracker is unlocked, by hand: what it's for, and how far along. {sold} and
 		-- {goal} are the quest's.
 		gem_by_hand = {
-			prompt = "Gems {sold}/{goal}: hit a Geode 6 times to crack one",
+			prompt = "Your quest needs Gems ({sold}/{goal}): hit a Geode 6 times",
 		},
 		leave_build_geode = {
 			prompt = "Close Build to mine a Geode",
@@ -569,6 +576,10 @@ return {
 			geodeEscaped = "Giant Geode got away",
 			rush = "Rush Quest done!",
 			rushSold = "{count}x {item} sold in time",
+			-- What the player's part in an event earned them, apart from their factory's cash: in what it paid at its end,
+			-- and on its chip while it runs.
+			eventCash = "+{cash} from the {event}",
+			eventTally = "+{cash}",
 		},
 		depthGauge = {
 			label = "Layer {layer}",

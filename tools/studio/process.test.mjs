@@ -1,11 +1,24 @@
-// Tests for the hang watchdog. Studio itself is stood in for, so these run anywhere.
+// Tests for the hang watchdog. Studio itself is stood in for, so these run anywhere. Time is Node's mock clock, so a
+// busy computer can't make a poll late and change what the watchdog sees.
 
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { afterEach, beforeEach, mock, test } from "node:test";
 
 import { watchForHang } from "./process.mjs";
 
-const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+beforeEach(() => mock.timers.enable({ apis: ["setInterval", "setTimeout", "Date"], now: 0 }));
+afterEach(() => mock.timers.reset());
+
+/** A pause on the mock clock, for the stand-ins for Studio. */
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Moves the mock clock on a millisecond at a time, letting the watchdog's awaits finish after each step. */
+async function wait(ms) {
+	for (let passed = 0; passed < ms; passed++) {
+		mock.timers.tick(1);
+		await new Promise((resolve) => setImmediate(resolve));
+	}
+}
 
 function watch(hungPids, options = {}) {
 	const seen = { kills: 0, records: [], hangs: [] };
@@ -24,7 +37,6 @@ function watch(hungPids, options = {}) {
 	});
 	return { seen, stop };
 }
-
 test("a Studio that keeps answering is left alone", async () => {
 	const { seen, stop } = watch(async () => []);
 	await wait(150);
@@ -85,7 +97,7 @@ test("a ping that times out counts as silence too, and pinging goes on", async (
 	const { seen, stop } = watch(async () => [], {
 		ping: async () => {
 			pings++;
-			await wait(15);
+			await sleep(15);
 			return false;
 		},
 	});
@@ -99,7 +111,7 @@ test("a Studio that answers its pings is left alone, even when an answer is slow
 	let pings = 0;
 	const { seen, stop } = watch(async () => [], {
 		ping: async () => {
-			await wait(pings++ % 3 === 0 ? 45 : 1);
+			await sleep(pings++ % 3 === 0 ? 45 : 1);
 			return true;
 		},
 	});

@@ -2,6 +2,7 @@
 -- Starts the client's side of mining, selling and quests.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
 
 local CodexState = require("./CodexState")
 local EdgePointer = require("./EdgePointer")
@@ -12,6 +13,7 @@ local Mixer = require("../juice/Mixer")
 local Pickaxe = require("./Pickaxe")
 local PlayerState = require("./PlayerState")
 local PowerWatch = require("./PowerWatch")
+local Presence = require("../state/Presence")
 local Reveals = require("./Reveals")
 local Sales = require("./Sales")
 local SorterTags = require("./SorterTags")
@@ -30,6 +32,10 @@ local Play = {}
 
 -- How often it looks at whether Hide Other Items is on.
 local HIDE_CHECK_SECONDS = 0.5
+-- How often it looks at whether the player is there.
+local PRESENCE_SECONDS = 0.5
+
+local presence = Presence.new(os.clock())
 
 -- For Studio tests.
 local function addDebugCommands()
@@ -140,6 +146,12 @@ local function addDebugCommands()
 		Viewport.pretendTouch(touch == true)
 		Viewport.pretend(if width and height then Vector2.new(width, height) else nil)
 	end)
+	-- Holds the player away (false) or there (true), whatever they do, or with nil goes back to watching them.
+	SimDebugClient.add("presence", function(here: boolean?)
+		presence.forced = here
+		Store.here(Presence.here(presence, os.clock()))
+		return Store.here()
+	end)
 	SimDebugClient.add("claimAll", function()
 		Net.ClaimAllRewards.fire()
 	end)
@@ -158,8 +170,34 @@ local function followHideOthers()
 	end)
 end
 
+-- Whether the player is there to see what happens: see Presence.
+local function followPresence()
+	local function did()
+		Presence.input(presence, os.clock())
+	end
+	UserInputService.InputBegan:Connect(did)
+	UserInputService.InputChanged:Connect(did)
+	UserInputService.TouchStarted:Connect(did)
+	UserInputService.WindowFocused:Connect(function()
+		Presence.focus(presence, true, os.clock())
+	end)
+	UserInputService.WindowFocusReleased:Connect(function()
+		Presence.focus(presence, false, os.clock())
+	end)
+	task.spawn(function()
+		while true do
+			local here = Presence.here(presence, os.clock())
+			if here ~= Vide.untrack(Store.here) then
+				Store.here(here)
+			end
+			task.wait(PRESENCE_SECONDS)
+		end
+	end)
+end
+
 function Play.start()
 	followHideOthers()
+	followPresence()
 	PlayerState.start()
 	Pickaxe.start()
 	Sales.start()

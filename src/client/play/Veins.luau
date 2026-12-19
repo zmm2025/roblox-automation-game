@@ -23,7 +23,8 @@ local Text = require(ReplicatedStorage.Shared.util.Text)
 local Visuals = require(ReplicatedStorage.Shared.content.Visuals)
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
 
-type Vein = { floor: number, node: number, endsAt: number, hits: number, mark: Marks.Mark? }
+-- `heardAt` is when this client heard of it, by os.clock: its mark's word is big for a few seconds from then.
+type Vein = { floor: number, node: number, endsAt: number, hits: number, heardAt: number, mark: Marks.Mark? }
 type Overcharge = { floor: number, endsAt: number }
 
 local Veins = {}
@@ -105,13 +106,19 @@ local function hearVein(message: any)
 	local at = Veins.nodeCentre(message.plot, message.floor, message.node)
 	if before == nil or before.floor ~= message.floor or before.node ~= message.node then
 		endVein(message.plot)
-		veins[message.plot] =
-			{ floor = message.floor, node = message.node, endsAt = message.endsAt, hits = message.hits, mark = nil }
+		veins[message.plot] = {
+			floor = message.floor,
+			node = message.node,
+			endsAt = message.endsAt,
+			hits = message.hits,
+			heardAt = os.clock(),
+			mark = nil,
+		}
 		-- One that is already being hit is only news if it's new to this player.
 		if isOwn and message.hits == 0 then
 			-- The first one says what it does.
 			if not Veins.explain() then
-				Store.toast(Strings.pickaxe.richVein.spawn, "rare", "sparkle")
+				Store.toast(Strings.pickaxe.richVein.spawn, "rare", "pickaxe")
 			end
 			Cues.play("VeinSpawn", at)
 		end
@@ -204,6 +211,8 @@ local function frame()
 			local def = Content.floors[vein.floor].nodes[vein.node]
 			local art = Visuals.items[def.item]
 			mark:tint(if art then Colors.of(art.color) else Colors.of(Visuals.hyperVein))
+			-- Big only as news: coming back to its floor later finds it small.
+			mark.since = vein.heardAt
 			vein.mark = mark
 		elseif not seen and vein.mark then
 			marksOf():give(vein.mark :: Marks.Mark)

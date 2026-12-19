@@ -24,6 +24,9 @@ export type Ending<K> = {
 	prized: { [K]: any },
 }
 
+local Types = require("../sim/Types")
+local Wallet = require("./Wallet")
+
 local EventPay = {}
 
 -- The events that everyone who is there takes part in.
@@ -45,6 +48,21 @@ function EventPay.atEnd<K>(ending: Ending<K>): { [K]: Pay }
 		end
 	end
 	return paid
+end
+
+-- The part of a sale's cash that an event's things earned: the share of what was sold that came from the event, by
+-- value, in whole dollars. A bag that holds meteor ore with ore mined at home pays the meteor's part to the event.
+--   EventPay.share(100, { ore = { plain = 3 } }, { ore = { plain = 4 } })  --> 75
+function EventPay.share(cash: number, fromEvent: Types.Counts, sold: Types.Counts): number
+	if cash <= 0 or next(fromEvent) == nil then
+		return 0
+	end
+	local part = Wallet.value(fromEvent)
+	local whole = Wallet.value(sold)
+	if whole <= 0 then
+		return 0
+	end
+	return math.min(cash, cash * math.min(part, whole) // whole)
 end
 
 return EventPay
