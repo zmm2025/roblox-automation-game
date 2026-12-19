@@ -39,6 +39,8 @@ local BLOCKED_COLOR = Color3.fromHex("#ff4d5e")
 local BUTTON_COLOR = Color3.fromHex("#1c84ff")
 local BUTTON_RING = Color3.fromHex("#5fd8ff")
 local BUTTON_GAP_STUDS = 0.4
+-- The most each button is drawn, in design pixels high: big enough to tap, and no bigger however close.
+local BUTTON_MOST_PIXELS = 40
 -- How high over the Rim's pad its button is.
 local RIM_PAD_HEIGHT = 6
 local RIM_PAD = "RimSpawn"
@@ -125,8 +127,6 @@ local function ride(floor: number)
 		Travel.home()
 		return
 	end
-	local words = Strings.layers[floor]
-	Store.toast(Text.fill(Strings.travel.going, { name = if words then words.name else "" }), "info", "lift")
 	Travel.go(floor)
 end
 
@@ -201,6 +201,7 @@ local function showPad(at: Vector3?, rides: { { floor: number, text: string } })
 	if sign.count ~= #rides then
 		sign.count = #rides
 		WorldLabels.resize(sign.gui, SIGN_STUDS.X, high)
+		WorldLabels.setRows(sign.gui, #rides, BUTTON_MOST_PIXELS)
 		sign.list.Padding = UDim.new(BUTTON_GAP_STUDS / high, 0)
 	end
 	for index, button in sign.buttons do

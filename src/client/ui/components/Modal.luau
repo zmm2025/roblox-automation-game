@@ -1,6 +1,8 @@
 --!strict
 --# selene: allow(mixed_table)
--- The window every screen goes in: a title, a close button and a dimmed background. Clicking outside closes it.
+-- The window every screen goes in: a title, a close button and a dimmed background. Clicking outside closes it. It sits
+-- in the middle of the whole screen, Roblox's top bar included, and is drawn smaller when the screen is too short for
+-- it, so that it always fits: see PanelFit.
 -- Use it in a Vide switch, and return Modal.CLOSE_SECONDS too so it has time to leave:
 --   shop = function(present) return Modal.View { present = present, ... }, Modal.CLOSE_SECONDS end
 
@@ -13,6 +15,7 @@ local Label = require("./Label")
 local Motion = require("../Motion")
 local New = require("../New")
 local Panel = require("./Panel")
+local PanelFit = require("../PanelFit")
 local Props = require("../Props")
 local Shape = require("./Shape")
 local Store = require("../../state/Store")
@@ -34,9 +37,11 @@ export type Props = {
 
 -- The window's size, on phones and on bigger screens.
 local SIZES = {
-	normal = { compact = UDim2.fromOffset(560, 272), regular = UDim2.fromOffset(780, 520) },
-	wide = { compact = UDim2.fromOffset(728, 290), regular = UDim2.fromOffset(1060, 590) },
+	normal = { compact = { width = 560, height = 272 }, regular = { width = 780, height = 520 } },
+	wide = { compact = { width = 728, height = 290 }, regular = { width = 1060, height = 590 } },
 }
+-- Kept clear above and below the window: the close button stands a little above its top edge.
+local MARGIN = { compact = 6, regular = 16 }
 
 -- A Vide action for what a gamepad should select when the modal opens. Puts the selection back when it closes.
 local function takeFocus(present: () -> boolean): any
@@ -69,6 +74,33 @@ function Modal.View(props: Props): any
 	local compact = Vide.untrack(Viewport.compact)
 	local titleHeight = if compact then 42 else 64
 	local radius = if compact then 18 else 26
+	local size = (if props.wide then SIZES.wide else SIZES.normal)[if compact then "compact" else "regular"]
+	local fit = Vide.derive(function(): PanelFit.Fit
+		local screen = Viewport.size()
+		return PanelFit.place({
+			width = screen.X,
+			height = screen.Y,
+			strip = Viewport.strip(),
+			panel = size,
+			margin = if compact then MARGIN.compact else MARGIN.regular,
+		})
+	end)
+	-- For the notices, which keep clear of the window.
+	local mine = {}
+	local function forget()
+		local panel = Vide.untrack(Viewport.panel)
+		if panel and panel.owner == mine then
+			Viewport.panel(nil)
+		end
+	end
+	Vide.effect(function()
+		if props.present() then
+			Viewport.panel({ owner = mine, top = fit().top })
+		else
+			forget()
+		end
+	end)
+	Vide.cleanup(forget)
 
 	return New("Frame")({
 		Name = "Modal",
@@ -100,8 +132,10 @@ function Modal.View(props: Props): any
 		Panel({
 			Name = "Window",
 			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = if compact then UDim2.new(0.5, 0, 0.5, 4) else UDim2.fromScale(0.5, 0.5),
-			Size = (if props.wide then SIZES.wide else SIZES.normal)[if compact then "compact" else "regular"],
+			Position = function()
+				return UDim2.new(0.5, 0, 0, fit().middle)
+			end,
+			Size = UDim2.fromOffset(size.width, size.height),
 			-- Stops clicks on the window reaching the backdrop.
 			Active = true,
 			ZIndex = 2,
@@ -110,7 +144,7 @@ function Modal.View(props: Props): any
 			modifier = New("UIScale")({
 				Motion.animate({
 					Scale = function()
-						return if props.present() then 1 else 0.7
+						return fit().scale * (if props.present() then 1 else 0.7)
 					end,
 				}, function()
 					return if props.present() then Theme.motion.panelIn else Theme.motion.panelOut

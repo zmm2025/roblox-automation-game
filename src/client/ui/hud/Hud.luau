@@ -1,14 +1,18 @@
 --!strict
 --# selene: allow(mixed_table)
--- The heads-up display: cash top left, the menu on the left edge, events top centre, the order and the
--- depth gauge on the right, and build mode along the bottom.
+-- The heads-up display. Everything that stays on the screen keeps to its edges and to the free part of Roblox's top bar,
+-- so that the middle is clear: the cash and the bag top left under Roblox's buttons, the menu down the left edge, a row
+-- of status chips along the top, the Core Quest and Rush cards top right with the gear in the corner and the layer
+-- buttons under it, and build mode's bar along the bottom. HudLayout says where each thing goes and TopRow places the
+-- chips; this draws them there.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local TextService = game:GetService("TextService")
 
+local BagMeter = require("./BagMeter")
 local BoostChips = require("./BoostChips")
 local BuildBar = require("./BuildBar")
 local BuildButtons = require("./BuildButtons")
+local BuildCursor = require("./BuildCursor")
 local BuildMode = require("../../build/BuildMode")
 local Button = require("../components/Button")
 local ConfigPicker = require("./ConfigPicker")
@@ -17,11 +21,14 @@ local DepthGauge = require("./DepthGauge")
 local EventChip = require("./EventChip")
 local FuelHint = require("./FuelHint")
 local Guide = require("../../guide/Guide")
+local HudLayout = require("../HudLayout")
 local IconButton = require("../components/IconButton")
 local Motion = require("../Motion")
 local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
 local New = require("../New")
 local OrderCard = require("./OrderCard")
+local OrderSlim = require("./OrderSlim")
+local Placed = require("./Placed")
 local PowerMeter = require("./PowerMeter")
 local RecipeBook = require(ReplicatedStorage.Shared.rules.RecipeBook)
 local Rail = require("./Rail")
@@ -29,77 +36,12 @@ local RushCard = require("./RushCard")
 local Settings = require(ReplicatedStorage.Shared.rules.Settings)
 local Store = require("../../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
-local StuckChip = require("./StuckChip")
 local Text = require(ReplicatedStorage.Shared.util.Text)
 local Theme = require("../Theme")
 local TopRow = require("../TopRow")
 local Vide = require(ReplicatedStorage.Packages.Vide)
 local Viewport = require("../Viewport")
-
-local REGULAR = {
-	margin = 18,
-	top = 8,
-	railTop = 168,
-	gear = 60,
-	-- Below the order card, which the marker for layer 1 would overlap.
-	gaugeTop = 158,
-	gaugeGap = 18,
-	gaugeWidth = 124,
-	orderRight = 94,
-	orderHeight = 132,
-	-- The Rush Quest card sits under the order card, clear of the depth gauge.
-	rushRight = 152,
-	power = 40,
-	boost = 34,
-	event = 42,
-	fuel = 30,
-	stuck = 46,
-	barBottom = 18,
-	-- How tall the build bar is.
-	barHeight = 214,
-	centreShift = 0,
-}
-local COMPACT = {
-	margin = 8,
-	top = 2,
-	railTop = 72,
-	gear = 0,
-	gaugeTop = 4,
-	gaugeGap = 8,
-	gaugeWidth = 78,
-	orderRight = 96,
-	orderHeight = 74,
-	rushRight = 96,
-	power = 26,
-	boost = 24,
-	event = 28,
-	fuel = 22,
-	stuck = 30,
-	barBottom = 4,
-	barHeight = 135,
-	-- Keeps things in the middle clear of those on the right, which stick out further than those on the left.
-	centreShift = -34,
-}
-
--- The top middle: what is in the way there comes from TopRow, and these are the widths of its chips, from their words.
-local POWER_WIDTH = { compact = 182, regular = 296 }
-local ROW_GAP = 6
--- How big the Rush card is drawn in build mode.
-local RUSH_BUILDING_SCALE = 0.75
-
-local function textWidth(text: string, size: number): number
-	return TextService:GetTextSize(text, size, Enum.Font.FredokaOne, Vector2.new(4000, 400)).X
-end
-
--- As Chip lays it out: padding, an icon, and its words at half its height.
-local function chipWidth(height: number, texts: { string }): number
-	local width = height * (0.22 + 0.42 + 0.82)
-	for _, text in texts do
-		width += height * 0.18 + textWidth(text, height * 0.5)
-	end
-	-- For the outline.
-	return math.ceil(width + 4)
-end
+local WorldLabels = require("../WorldLabels")
 
 -- A full-size layer that slides off towards `away` while it isn't shown.
 local function sliding(name: string, shown: () -> boolean, away: Vector2, child: any): any
@@ -120,8 +62,7 @@ local function sliding(name: string, shown: () -> boolean, away: Vector2, child:
 end
 
 local function Layout(compact: boolean): any
-	local layout = if compact then COMPACT else REGULAR
-	local margin, top = layout.margin, layout.top
+	local look = HudLayout.of(compact)
 
 	local function building(): boolean
 		return Store.buildActive()
@@ -130,148 +71,118 @@ local function Layout(compact: boolean): any
 		return not Store.buildActive()
 	end
 
-	-- Where the event chip, the power meter and the boost chips go, and in which form.
-	local topRow = Vide.derive(function(): { [string]: TopRow.Placed }
-		local size = Viewport.size()
+	local placed = Vide.derive(Placed.now)
+
+	-- Where the chips along the top go, and in which form: the event, the Hyper Vein, the overcharged floor, the power
+	-- meter and the fuel hint, side by side.
+	local chips = Vide.derive(function(): { [string]: TopRow.Placed }
+		local now = placed()
 		local items: { TopRow.Item } = {}
 		if Store.event() then
-			local forms = {}
-			for form = 1, 3 do
-				local name, time = EventChip.texts(form)
-				local texts = {}
-				if name then
-					table.insert(texts, name)
-				end
-				if time then
-					table.insert(texts, time)
-				end
-				local go = if EventChip.hasGo() then layout.event * (EventChip.GO_WIDTH + 0.18) else 0
-				table.insert(forms, { width = chipWidth(layout.event, texts) + go, height = layout.event })
-			end
-			table.insert(items, { id = "event", forms = forms })
+			table.insert(items, { id = "event", forms = EventChip.forms(look.chip) })
+		end
+		if Store.vein() then
+			table.insert(items, { id = "vein", forms = BoostChips.veinForms(look.chip) })
+		end
+		if Store.overcharge() then
+			table.insert(items, { id = "overcharge", forms = BoostChips.chargeForms(look.chip) })
 		end
 		if Store.power() then
-			local width = if compact then POWER_WIDTH.compact else POWER_WIDTH.regular
-			table.insert(items, { id = "power", forms = { { width = width, height = layout.power } } })
+			table.insert(items, { id = "power", forms = PowerMeter.forms(compact) })
 			if FuelHint.isShown() then
-				local fuelWidth = chipWidth(layout.fuel, FuelHint.texts()) + FuelHint.extraWidth(layout.fuel)
-				local form = { width = fuelWidth, height = layout.fuel }
-				table.insert(items, { id = "fuel", forms = { form } })
+				table.insert(items, { id = "fuel", forms = FuelHint.forms(look.chip) })
 			end
 		end
-		local vein, charge = BoostChips.texts()
-		local widths = {}
-		for _, texts in { vein, charge } :: { { string }? } do
-			if texts then
-				table.insert(widths, chipWidth(layout.boost, texts))
+		return HudLayout.placeChips(compact, Viewport.size().X, now, items)
+	end)
+	local function chipAt(id: string): () -> UDim2
+		-- Where it last was, for a chip that is on its way out.
+		local last = UDim2.fromOffset(0, look.top)
+		return function()
+			local chip = chips()[id]
+			if chip then
+				last = UDim2.fromOffset(chip.x, chip.y)
 			end
-		end
-		if #widths == 2 then
-			table.insert(items, {
-				id = "boosts",
-				forms = {
-					{ width = widths[1] + 8 + widths[2], height = layout.boost },
-					{ width = math.max(widths[1], widths[2]), height = layout.boost * 2 + 6 },
-				},
-			})
-		elseif #widths == 1 then
-			table.insert(items, { id = "boosts", forms = { { width = widths[1], height = layout.boost } } })
-		end
-		if StuckChip.isShown() then
-			local width = chipWidth(layout.stuck, StuckChip.texts())
-			table.insert(items, { id = "stuck", forms = { { width = width, height = layout.stuck } } })
-		end
-		local shown = {
-			order = not Store.buildActive() and Store.order() ~= nil,
-			rush = not Store.buildActive() and Store.rush() ~= nil,
-			gauge = true,
-		}
-		return TopRow.place({
-			width = size.X,
-			centre = size.X / 2 + layout.centreShift,
-			top = top,
-			gap = ROW_GAP,
-			obstacles = TopRow.obstacles(compact, size.X, size.Y, shown),
-			items = items,
-		})
-	end)
-	Vide.effect(function()
-		local bottom = 0
-		for _, placed in topRow() do
-			bottom = math.max(bottom, placed.y + placed.height)
-		end
-		Viewport.topRowBottom(bottom)
-	end)
-	local function placedAt(id: string): () -> UDim2
-		return function()
-			local placed = topRow()[id]
-			return if placed then UDim2.fromOffset(placed.x, placed.y) else UDim2.fromOffset(0, top)
-		end
-	end
-	-- The top middle of where something goes, for what grows from there as it comes in.
-	local function placedMiddle(id: string): () -> UDim2
-		return function()
-			local placed = topRow()[id]
-			return if placed then UDim2.fromOffset(placed.x + placed.width / 2, placed.y) else UDim2.fromOffset(0, top)
+			return last
 		end
 	end
 	local function formOf(id: string): () -> number
 		return function()
-			local placed = topRow()[id]
-			return if placed then placed.form else 1
+			local chip = chips()[id]
+			return if chip then chip.form else 1
 		end
 	end
 
-	-- The depth gauge stops above the buttons in the corner.
-	local function gaugeHeight(): number
-		local jump = Viewport.jumpButton()
-		local buttons = if jump then jump.top else Viewport.size().Y - margin - BuildButtons.size(compact)
-		return buttons - layout.gaugeGap - layout.gaugeTop
+	local function at(rect: () -> HudLayout.Rect?, fallback: UDim2): () -> UDim2
+		local last = fallback
+		return function()
+			local found = rect()
+			if found then
+				last = UDim2.fromOffset(found.left, found.top)
+			end
+			return last
+		end
 	end
+	-- The top right corner of where the cards go.
+	local function cardCorner(): UDim2
+		return UDim2.fromOffset(placed().lane.right, look.top)
+	end
+	local barHeight = look.bar.tip + look.bar.tipGap + look.bar.slotHeight
+	local overBar = UDim2.new(0.5, look.centreShift, 1, -look.bar.bottom - barHeight - 10)
 
 	return New("Frame")({
 		Name = if compact then "Compact" else "Regular",
 		BackgroundTransparency = 1,
 		Size = UDim2.fromScale(1, 1),
 
-		CashDisplay({ compact = compact, Position = UDim2.fromOffset(margin, top) }),
+		CashDisplay({
+			compact = compact,
+			Position = function()
+				local cash = placed().cash
+				return UDim2.fromOffset(cash.left, cash.top)
+			end,
+		}),
+		BagMeter({
+			width = look.bag.width,
+			height = look.bag.height,
+			Position = function()
+				local bag = placed().bag
+				return UDim2.fromOffset(bag.left, bag.top)
+			end,
+		}),
 
 		sliding(
 			"RailSlide",
 			notBuilding,
-			Vector2.new(-260, 0),
-			Rail({ compact = compact, Position = UDim2.fromOffset(margin, layout.railTop) })
+			Vector2.new(-320, 0),
+			Rail.View({
+				compact = compact,
+				Position = function()
+					local rail = placed().rail
+					return UDim2.fromOffset(rail.left, rail.top)
+				end,
+			})
 		),
+		-- On a phone the tools go where the menu was.
+		if compact
+			then sliding(
+				"ToolsSlide",
+				building,
+				Vector2.new(-320, 0),
+				BuildBar.Tools({
+					compact = compact,
+					Position = at(function()
+						return placed().tools
+					end, UDim2.fromOffset(look.margin, 120)),
+				})
+			)
+			else nil,
 
-		EventChip.View({
-			height = layout.event,
-			form = formOf("event"),
-			Position = placedAt("event"),
-		}),
-
-		PowerMeter({
-			compact = compact,
-			Position = placedAt("power"),
-		}),
-
-		FuelHint.View({
-			height = layout.fuel,
-			Position = placedAt("fuel"),
-		}),
-
-		BoostChips.View({
-			height = layout.boost,
-			stacked = function()
-				return formOf("boosts")() == 2
-			end,
-			Position = placedAt("boosts"),
-		}),
-
-		StuckChip.View({
-			height = layout.stuck,
-			AnchorPoint = Vector2.new(0.5, 0),
-			Position = placedMiddle("stuck"),
-		}),
+		EventChip.View({ height = look.chip, form = formOf("event"), Position = chipAt("event") }),
+		BoostChips.Vein({ height = look.chip, form = formOf("vein"), Position = chipAt("vein") }),
+		BoostChips.Overcharge({ height = look.chip, form = formOf("overcharge"), Position = chipAt("overcharge") }),
+		PowerMeter.View({ compact = compact, form = formOf("power"), Position = chipAt("power") }),
+		FuelHint.View({ height = look.chip, form = formOf("fuel"), Position = chipAt("fuel") }),
 
 		-- Still there, smaller, in build mode: a Rush runs on while the player builds.
 		sliding(
@@ -285,14 +196,22 @@ local function Layout(compact: boolean): any
 				BackgroundTransparency = 1,
 				AnchorPoint = Vector2.new(1, 0),
 				AutomaticSize = Enum.AutomaticSize.XY,
-				Position = function()
-					local below = if Store.order() and notBuilding() then top + layout.orderHeight + 8 else top
-					return UDim2.new(1, -layout.rushRight, 0, below)
-				end,
+				Motion.animate({
+					Position = (function()
+						local last = UDim2.fromOffset(0, look.top)
+						return function()
+							local rush = placed().rush
+							if rush then
+								last = UDim2.fromOffset(rush.right, rush.top)
+							end
+							return last
+						end
+					end)(),
+				}, Theme.motion.travel),
 				New("UIScale")({
 					Motion.animate({
 						Scale = function()
-							return if building() then RUSH_BUILDING_SCALE else 1
+							return placed().rushScale
 						end,
 					}, Theme.motion.travel),
 				}),
@@ -319,7 +238,7 @@ local function Layout(compact: boolean): any
 			OrderCard({
 				compact = compact,
 				AnchorPoint = Vector2.new(1, 0),
-				Position = UDim2.new(1, -layout.orderRight, 0, top),
+				Position = cardCorner,
 				-- While the quest is on: the Collection, at how to make what it asks for. Once it's done: points at what
 				-- is holding it up.
 				onActivated = function()
@@ -332,21 +251,35 @@ local function Layout(compact: boolean): any
 				end,
 			})
 		),
-
-		if layout.gear > 0
-			then IconButton({
-				Name = "Settings",
-				icon = "gear",
-				size = layout.gear,
-				fill = Theme.fills.blue,
-				tooltip = Strings.hud.settings,
+		-- The quest stays in sight while building, as one slim line.
+		sliding(
+			"OrderSlimSlide",
+			function()
+				return building() and Store.order() ~= nil
+			end,
+			Vector2.new(520, 0),
+			OrderSlim({
+				compact = compact,
 				AnchorPoint = Vector2.new(1, 0),
-				Position = UDim2.new(1, -margin, 0, top),
-				onActivated = function()
-					Store.toggleScreen("settings")
-				end,
+				Position = cardCorner,
+				onActivated = Guide.track,
 			})
-			else nil,
+		),
+
+		IconButton({
+			Name = "Settings",
+			icon = "gear",
+			size = look.gear,
+			fill = Theme.fills.blue,
+			tooltip = Strings.hud.settings,
+			Position = function()
+				local gear = placed().gear
+				return UDim2.fromOffset(gear.left, gear.top)
+			end,
+			onActivated = function()
+				Store.toggleScreen("settings")
+			end,
+		}),
 
 		-- The buttons for building by touch need its space.
 		sliding(
@@ -357,10 +290,13 @@ local function Layout(compact: boolean): any
 			Vector2.new(160, 0),
 			DepthGauge({
 				compact = compact,
-				AnchorPoint = Vector2.new(1, 0),
-				Position = UDim2.new(1, -margin, 0, layout.gaugeTop),
+				Position = function()
+					local gauge = placed().gauge
+					return UDim2.fromOffset(gauge.left, gauge.top)
+				end,
 				Size = function()
-					return UDim2.fromOffset(layout.gaugeWidth, gaugeHeight())
+					local gauge = placed().gauge
+					return UDim2.fromOffset(gauge.right - gauge.left, math.max(gauge.bottom - gauge.top, 0))
 				end,
 			})
 		),
@@ -369,10 +305,10 @@ local function Layout(compact: boolean): any
 			"BuildSlide",
 			building,
 			Vector2.new(0, 320),
-			BuildBar({
+			BuildBar.View({
 				compact = compact,
 				AnchorPoint = Vector2.new(0.5, 1),
-				Position = UDim2.new(0.5, layout.centreShift, 1, -layout.barBottom),
+				Position = UDim2.new(0.5, look.centreShift, 1, -look.bar.bottom),
 			})
 		),
 
@@ -380,7 +316,7 @@ local function Layout(compact: boolean): any
 			compact = compact,
 			onPick = BuildMode.configure,
 			AnchorPoint = Vector2.new(0.5, 1),
-			Position = UDim2.new(0.5, layout.centreShift, 1, -layout.barBottom - layout.barHeight - 10),
+			Position = overBar,
 		}),
 
 		-- After a Recore: build this floor again from its blueprint.
@@ -411,16 +347,42 @@ local function Layout(compact: boolean): any
 				return Store.buildActive() and Store.rebuild() ~= nil and not picking
 			end,
 			AnchorPoint = Vector2.new(0.5, 1),
-			Position = UDim2.new(0.5, layout.centreShift, 1, -layout.barBottom - layout.barHeight - 10),
+			Position = overBar,
 			Size = UDim2.fromOffset(if compact then 220 else 320, if compact then 46 else 66),
 			onActivated = BuildMode.rebuild,
 		}),
 
-		BuildButtons.View({ compact = compact, margin = margin }),
+		BuildButtons.View({ compact = compact, margin = look.margin }),
+		BuildCursor(),
 	})
 end
 
 return function(): any
+	-- Words floating in the world aren't drawn under the top strip, the cash, the bag, the layer buttons or the menu
+	-- buttons.
+	Vide.effect(function()
+		if Store.cinematic() ~= nil then
+			WorldLabels.setKeepOut({})
+			return
+		end
+		local now = Placed.now()
+		local scale, size, strip = Viewport.scale(), Viewport.size(), Viewport.strip()
+		local areas = {}
+		local under = { { left = 0, top = 0, right = size.X, bottom = strip.height }, now.cash, now.bag, now.gauge }
+		-- The menu buttons are away while building.
+		if not Store.buildActive() then
+			table.insert(under, now.rail)
+		end
+		for _, rect in under do
+			table.insert(areas, {
+				left = rect.left * scale,
+				top = rect.top * scale,
+				right = rect.right * scale,
+				bottom = rect.bottom * scale,
+			})
+		end
+		WorldLabels.setKeepOut(areas)
+	end)
 	return New("Frame")({
 		Name = "All",
 		BackgroundTransparency = 1,

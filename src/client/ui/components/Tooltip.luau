@@ -3,7 +3,10 @@
 -- A small label beside whatever the mouse is over or the gamepad has selected. Pressable attaches it to buttons, and
 -- one Tooltip.View shows it.
 
+local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 
 local Label = require("./Label")
 local New = require("../New")
@@ -14,9 +17,12 @@ local Vide = require(ReplicatedStorage.Packages.Vide)
 local Viewport = require("../Viewport")
 
 -- The text is kept as given, so one worked out from the game stays up to date while it shows.
-type Target = { text: string | () -> string?, instance: GuiObject }
+-- `mouse` is whether the mouse brought it up, rather than a gamepad's selection.
+type Target = { text: string | () -> string?, instance: GuiObject, mouse: boolean }
 
 local GAP = 12
+-- How far outside its target the mouse can be before the tooltip goes, in pixels.
+local SLACK = 6
 
 local Tooltip = {}
 
@@ -30,10 +36,10 @@ function Tooltip.attach(text: (string | () -> string?)?): any
 		end
 		local instance = object :: GuiObject
 
-		local function show()
+		local function show(mouse: boolean)
 			local value = if type(text) == "function" then text() else text
 			if value and Store.inputMode() ~= "touch" then
-				current({ text = text, instance = instance })
+				current({ text = text, instance = instance, mouse = mouse })
 			end
 		end
 		local function hide()
@@ -43,17 +49,58 @@ function Tooltip.attach(text: (string | () -> string?)?): any
 			end
 		end
 
-		instance.MouseEnter:Connect(show)
+		instance.MouseEnter:Connect(function()
+			show(true)
+		end)
 		instance.MouseLeave:Connect(hide)
-		instance.SelectionGained:Connect(show)
+		instance.SelectionGained:Connect(function()
+			show(false)
+		end)
 		instance.SelectionLost:Connect(hide)
 		Vide.cleanup(hide)
 	end)
 end
 
+-- Whether an instance is drawn: it and everything it is in are visible.
+local function isDrawn(instance: GuiObject): boolean
+	local at: Instance? = instance
+	while at do
+		if at:IsA("GuiObject") and not at.Visible then
+			return false
+		elseif at:IsA("LayerCollector") then
+			return at.Enabled
+		end
+		at = at.Parent
+	end
+	return false
+end
+
+-- Whether the mouse is still over an instance. A button that slides out from under a still mouse gets no MouseLeave.
+local function isUnderMouse(instance: GuiObject): boolean
+	-- The mouse's place counts Roblox's top bar, and AbsolutePosition doesn't.
+	local mouse = UserInputService:GetMouseLocation() - GuiService:GetGuiInset()
+	local from = instance.AbsolutePosition
+	local to = from + instance.AbsoluteSize
+	return mouse.X >= from.X - SLACK
+		and mouse.X <= to.X + SLACK
+		and mouse.Y >= from.Y - SLACK
+		and mouse.Y <= to.Y + SLACK
+end
+
 -- Shows the tooltip, beside its target on the side with more room. Goes in a ScalingRoot.
 function Tooltip.View(): any
 	local root: GuiObject
+
+	-- A target that has gone, or has moved away from the mouse, takes its tooltip with it.
+	local watching = RunService.PreRender:Connect(function()
+		local target = current()
+		if target and (not isDrawn(target.instance) or (target.mouse and not isUnderMouse(target.instance))) then
+			current(nil)
+		end
+	end)
+	Vide.cleanup(function()
+		watching:Disconnect()
+	end)
 
 	local function place(): (number, number, number)
 		local target = current()

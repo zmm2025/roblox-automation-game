@@ -50,7 +50,7 @@ end
 
 local function placed(): DevLayout.Placed
 	local size = Viewport.size()
-	return DevLayout.place(Viewport.compact(), size.X, size.Y)
+	return DevLayout.place(Viewport.compact(), size.X, size.Y, Viewport.strip())
 end
 
 local function at(rect: DevLayout.Rect): (UDim2, UDim2)

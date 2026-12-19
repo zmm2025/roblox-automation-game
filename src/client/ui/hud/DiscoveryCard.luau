@@ -12,6 +12,7 @@ local CodexState = require(script.Parent.Parent.Parent.play.CodexState)
 local Icon = require("../components/Icon")
 local Label = require("../components/Label")
 local Lookup = require(ReplicatedStorage.Shared.rules.Lookup)
+local Lane = require("./Lane")
 local Motion = require("../Motion")
 local New = require("../New")
 local Progress = require(ReplicatedStorage.Shared.rules.Progress)
@@ -259,8 +260,7 @@ return function(): any
 		BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = function()
-			local lift = if not Store.buildActive() then 24 elseif Viewport.compact() then 150 else 250
-			return UDim2.new(0.5, 0, 1, -lift)
+			return UDim2.new(0.5, 0, 1, -Lane.cardLift("discovery"))
 		end,
 		Size = UDim2.fromOffset(WIDTH, HEIGHT),
 		Visible = Motion.linger(present, Theme.motion.slideOut.Time),
