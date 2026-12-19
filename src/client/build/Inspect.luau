@@ -1,11 +1,14 @@
 --!strict
+--# selene: allow(mixed_table)
 -- Says what something is, on one small card: whatever the player points at, taps, or has in hand.
 --
 --   Building: the part in hand (what it's for, where it goes, its rates and keys), or else the building picked or
---   pointed at (its name, Level and rates a minute). The card sits beside the build bar, at the screen's left edge.
+--   pointed at (its name, Level and rates a minute). The card sits low on the left, where the menu was.
 --   Otherwise: a building, an item on a belt or an ore rock, pointed at with the mouse for a moment, tapped, or aimed at
 --   with a gamepad for a moment. The card sits beside it, and goes when the player points away, or a few seconds after
 --   a tap.
+--
+-- Either way it keeps clear of the HUD: see CardSpot.
 --
 -- Nothing here is hover-only: a tap does what pointing does.
 
@@ -16,6 +19,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Aim = require(script.Parent.Aim)
+local CardSpot = require("../ui/CardSpot")
 local BuildMode = require(script.Parent.BuildMode)
 local Content = require(ReplicatedStorage.Shared.content.Content)
 local FactoryView = require(script.Parent.Parent.factory.FactoryView)
@@ -23,8 +27,11 @@ local Facts = require(script.Parent.Facts)
 local InspectCard = require("../ui/hud/InspectCard")
 local Items = require(script.Parent.Parent.factory.Items)
 local Kinds = require(script.Parent.Parent.factory.Kinds)
+local Lane = require("../ui/hud/Lane")
 local Orders = require(script.Parent.Orders)
+local Placed = require("../ui/hud/Placed")
 local Quote = require(script.Parent.Quote)
+local ScalingRoot = require("../ui/components/ScalingRoot")
 local Store = require("../state/Store")
 local Theme = require("../ui/Theme")
 local Vide = require(ReplicatedStorage.Packages.Vide)
@@ -41,9 +48,6 @@ local TAP_SECONDS = 5
 local ITEM_REACH = 1.4
 -- How often the card's words are worked out again.
 local REFRESH_SECONDS = 0.25
--- Pixels between the card and what it is about, or the build bar.
-local GAP = 18
-local EDGE = 8
 
 -- What the card is about.
 type Subject = {
@@ -55,7 +59,6 @@ type Subject = {
 
 local card = Vide.source(nil :: Facts.Card?)
 local frame: Frame? = nil
-local ownGui: ScreenGui? = nil
 
 local shown: Subject? = nil
 local candidate: Subject? = nil
@@ -260,65 +263,32 @@ local function pointedAt(now: number): Subject?
 	return nil
 end
 
--- The ScreenGui the build bar is in, and the bar, when it is on screen.
-local function findBar(): (ScreenGui?, GuiObject?)
-	local playerGui = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
-	local bar = playerGui and playerGui:FindFirstChild("BuildBar", true)
-	if bar and bar:IsA("GuiObject") and bar.Visible and bar.AbsoluteSize.X > 0 then
-		return bar:FindFirstAncestorOfClass("ScreenGui"), bar
-	end
-	return nil, nil
+-- Where the HUD is now, for the card to keep clear of.
+local function hudNow(): CardSpot.Hud
+	local size = Viewport.size()
+	local lane = if Viewport.compact() then Lane.COMPACT else Lane.REGULAR
+	return { placed = Placed.now(), screen = { x = size.X, y = size.Y }, laneWidth = lane.width }
 end
 
--- The size of the screen that the HUD lays itself out in: all of it, or the part a Studio capture pretends is the
--- screen.
-local function hudSize(): Vector2
-	return Viewport.pretend() or (ownGui :: ScreenGui).AbsoluteSize
-end
-
+-- In design pixels, like the HUD: the card is in a ScalingRoot of its own.
 local function place(subject: Subject)
 	local shownFrame = frame :: Frame
-	local size = shownFrame.AbsoluteSize
+	local scale = Viewport.scale()
+	local size = { x = shownFrame.AbsoluteSize.X / scale, y = shownFrame.AbsoluteSize.Y / scale }
+	local hud = hudNow()
+	local spot
 	local at = subject.at
 	if at == nil then
-		-- Beside the build bar at the screen's left edge, where the left rail was, so that it never covers the ghost it
-		-- is about in the middle. Where the bar leaves no room beside it, over the bar's left end instead. In the bar's
-		-- own ScreenGui, so that the two line up whatever its insets.
-		local gui, bar = findBar()
-		if gui and bar then
-			if shownFrame.Parent ~= gui then
-				shownFrame.Parent = gui
-			end
-			local corner = bar.AbsolutePosition - gui.AbsolutePosition
-			if corner.X - EDGE * 2 >= size.X then
-				shownFrame.Position = UDim2.fromOffset(EDGE, corner.Y + bar.AbsoluteSize.Y)
-			else
-				shownFrame.Position = UDim2.fromOffset(math.max(EDGE, corner.X), corner.Y - GAP)
-			end
-			return
-		end
-		-- No bar to go over: the bottom middle of the screen.
-		if shownFrame.Parent ~= ownGui then
-			shownFrame.Parent = ownGui
-		end
-		local screen = hudSize()
-		shownFrame.Position = UDim2.fromOffset(screen.X / 2 - size.X / 2, screen.Y - GAP * 6)
-		return
+		-- Low on the left, clear of the ghost it is about in the middle.
+		spot = CardSpot.building(hud, size)
+	else
+		local viewport = workspace.CurrentCamera:WorldToViewportPoint(at)
+		local root = shownFrame.Parent :: GuiObject
+		local point = (Vector2.new(viewport.X, viewport.Y) - GuiService:GetGuiInset() - root.AbsolutePosition) / scale
+		spot = CardSpot.beside(hud, size, { x = point.X, y = point.Y })
 	end
-	if shownFrame.Parent ~= ownGui then
-		shownFrame.Parent = ownGui
-	end
-	-- Beside it: on its right if there's room, else on its left, and never off the screen.
-	local viewport = workspace.CurrentCamera:WorldToViewportPoint(at)
-	local point = Vector2.new(viewport.X, viewport.Y) - GuiService:GetGuiInset()
-	local screen = hudSize()
-	local left = point.X + GAP
-	if left + size.X > screen.X - EDGE then
-		left = point.X - GAP - size.X
-	end
-	left = math.clamp(left, EDGE, math.max(EDGE, screen.X - size.X - EDGE))
-	local bottom = math.clamp(point.Y + size.Y / 2, size.Y + EDGE, screen.Y - EDGE)
-	shownFrame.Position = UDim2.fromOffset(left, bottom)
+	-- The card hangs from its bottom-left corner, so that it grows upwards.
+	shownFrame.Position = UDim2.fromOffset(spot.left, spot.top + size.y)
 end
 
 local function frameStep()
@@ -366,16 +336,10 @@ local function onTap(positions: { Vector2 }, isTaken: boolean)
 end
 
 function Inspect.start()
-	local gui = Instance.new("ScreenGui")
-	gui.Name = "Inspect"
-	gui.ResetOnSpawn = false
-	gui.DisplayOrder = Theme.zIndex.overlay
-	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
-	ownGui = gui
 	Vide.mount(function()
 		frame = InspectCard(card)
-		return frame
-	end, gui)
+		return ScalingRoot({ name = "Inspect", zIndex = Theme.zIndex.overlay, frame })
+	end, Players.LocalPlayer:WaitForChild("PlayerGui"))
 	UserInputService.TouchTapInWorld:Connect(function(position, isTaken)
 		onTap({ position }, isTaken)
 	end)

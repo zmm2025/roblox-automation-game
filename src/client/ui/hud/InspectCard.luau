@@ -11,8 +11,7 @@ local Shape = require("../components/Shape")
 local Theme = require("../Theme")
 local Viewport = require("../Viewport")
 
--- In design pixels.
--- Narrow enough to sit beside the build bar on a regular screen, at its left edge.
+-- In design pixels: it goes in a ScalingRoot. Narrow enough to sit at the left edge under the cash while building.
 local WIDTH = 300
 local ICON = 40
 local LINE = 22
@@ -109,7 +108,7 @@ return function(card: () -> Facts.Card?): Frame
 		Shape.outline(Theme.stroke.medium),
 		New("UIScale")({
 			Scale = function()
-				return Viewport.scale() * (if Viewport.compact() then COMPACT_SCALE else 1)
+				return if Viewport.compact() then COMPACT_SCALE else 1
 			end,
 		}),
 		New("UIPadding")({

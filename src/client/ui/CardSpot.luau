@@ -1,0 +1,166 @@
+--!strict
+-- Where the card that says what something is goes (see build/Inspect), so that it never covers the HUD: the cash, the
+-- menu, the Core Quest and Rush cards, the notice lane, the banner and the chips along the top, or the build bar. Pure,
+-- so that it can be tested. In design pixels, from HudLayout.
+--   local hud = { placed = placed, screen = Viewport.size(), laneWidth = 330 }
+--   local spot = CardSpot.building(hud, { x = 300, y = 200 })
+--   local spot = CardSpot.beside(hud, { x = 300, y = 120 }, { x = 640, y = 300 })
+--   spot.left, spot.top
+
+local HudLayout = require("./HudLayout")
+
+local CardSpot = {}
+
+-- Between the card and what it is about, or the HUD.
+CardSpot.GAP = 18
+-- From the edges of the screen, and from the HUD.
+CardSpot.EDGE = 8
+
+export type Spot = { left: number, top: number }
+-- A point or a size.
+export type Point = { x: number, y: number }
+
+type Rect = HudLayout.Rect
+
+-- The HUD the card keeps clear of: where everything is, the size of the screen, and how wide the notice lane is.
+export type Hud = { placed: HudLayout.Placed, screen: Point, laneWidth: number }
+
+local function rect(left: number, top: number, size: Point): Rect
+	return { left = left, top = top, right = left + size.x, bottom = top + size.y }
+end
+
+-- Everything the card keeps clear of. The banner's place is kept clear even while no banner shows, so that a card that
+-- is up does not cover one when it comes. The menu slides away while building.
+function CardSpot.obstacles(hud: Hud): { Rect }
+	local placed = hud.placed
+	local rects: { Rect } = {}
+	for name, one in HudLayout.rects(placed) do
+		if not (name == "rail" and placed.bar) then
+			table.insert(rects, one)
+		end
+	end
+	for _, one in { placed.guide, placed.beyond, placed.banner } :: { Rect? } do
+		if one then
+			table.insert(rects, one)
+		end
+	end
+	local lane = placed.lane
+	if lane.bottom > lane.top then
+		table.insert(
+			rects,
+			{ left = lane.right - hud.laneWidth, top = lane.top, right = lane.right, bottom = lane.bottom }
+		)
+	end
+	return rects
+end
+
+-- How much of a and b overlap, in square pixels, counting the room kept round b.
+local function covered(a: Rect, b: Rect): number
+	local edge = CardSpot.EDGE
+	local wide = math.min(a.right, b.right + edge) - math.max(a.left, b.left - edge)
+	local tall = math.min(a.bottom, b.bottom + edge) - math.max(a.top, b.top - edge)
+	return if wide > 0 and tall > 0 then wide * tall else 0
+end
+
+-- The first of the places that covers nothing, else the one that covers least. Each is kept on the screen, under the
+-- chips along the top.
+local function pick(hud: Hud, obstacles: { Rect }, size: Point, places: { Point }): Spot
+	local placed = hud.placed
+	local width, height = hud.screen.x, hud.screen.y
+	local topmost = math.max(placed.chips.top + placed.chips.height, placed.banner.bottom) + CardSpot.EDGE
+	local edge = CardSpot.EDGE
+	local best: Spot? = nil
+	local least = math.huge
+	for _, place in places do
+		local left = math.clamp(place.x, edge, math.max(edge, width - edge - size.x))
+		local top = math.clamp(place.y, topmost, math.max(topmost, height - edge - size.y))
+		local spot = rect(left, top, size)
+		local cover = 0
+		for _, one in obstacles do
+			cover += covered(spot, one)
+		end
+		if cover < least then
+			least = cover
+			best = { left = left, top = top }
+			if cover == 0 then
+				break
+			end
+		end
+	end
+	return best :: Spot
+end
+
+-- What is down the left of the screen while building: the cash and the bag, and the tools on a phone. How far down it
+-- reaches, and how far right it reaches beside a card from `top` to `bottom`.
+local function leftColumn(placed: HudLayout.Placed, top: number, bottom: number): (number, number)
+	local right, lowest = 0, 0
+	for _, one in { placed.cash, placed.bag, placed.tools } :: { Rect? } do
+		if one then
+			lowest = math.max(lowest, one.bottom)
+			if one.top < bottom and top < one.bottom then
+				right = math.max(right, one.right)
+			end
+		end
+	end
+	return lowest, right
+end
+
+-- While building, for the part in hand or the building picked: low on the left, clear of the middle where the ghost
+-- is. In the bottom-left corner where there's room beside the build bar, else at the left edge where the menu was, else
+-- just right of what is down the left, over the bar.
+function CardSpot.building(hud: Hud, size: Point): Spot
+	local placed = hud.placed
+	local edge, gap = CardSpot.EDGE, CardSpot.GAP
+	local height = hud.screen.y
+	local barTop = if placed.bar then placed.bar.top else height
+	local overBar = barTop - edge - size.y
+	local columnBottom, besideBar = leftColumn(placed, overBar, overBar + size.y)
+	local barLeft = if placed.bar then placed.bar.left else besideBar + gap
+	return pick(hud, CardSpot.obstacles(hud), size, {
+		{ x = edge, y = height - edge - size.y },
+		{ x = edge, y = columnBottom + gap },
+		{ x = besideBar + gap, y = overBar },
+		{ x = barLeft, y = overBar },
+	})
+end
+
+-- Beside a point on the screen: on its right, else its left, else under or over it, else at a corner of it, else as near
+-- it as there's room, slid along clear of the HUD. Never over the point itself.
+function CardSpot.beside(hud: Hud, size: Point, point: Point): Spot
+	local gap, edge = CardSpot.GAP, CardSpot.EDGE
+	local obstacles = CardSpot.obstacles(hud)
+	local half = gap / 2
+	table.insert(
+		obstacles,
+		{ left = point.x - half, top = point.y - half, right = point.x + half, bottom = point.y + half }
+	)
+	local right, left, middle = point.x + gap, point.x - gap - size.x, point.x - size.x / 2
+	local below, above, level = point.y + gap, point.y - gap - size.y, point.y - size.y / 2
+	local places: { Point } = {
+		{ x = right, y = level },
+		{ x = left, y = level },
+		{ x = middle, y = below },
+		{ x = middle, y = above },
+		{ x = right, y = below },
+		{ x = left, y = below },
+		{ x = right, y = above },
+		{ x = left, y = above },
+	}
+	local slid: { Point } = {}
+	for _, one in obstacles do
+		for _, y in { level, below, above } do
+			table.insert(slid, { x = one.right + edge, y = y })
+			table.insert(slid, { x = one.left - edge - size.x, y = y })
+		end
+	end
+	local function distance(place: Point): number
+		return math.abs(place.x + size.x / 2 - point.x) + math.abs(place.y + size.y / 2 - point.y)
+	end
+	table.sort(slid, function(a: Point, b: Point): boolean
+		return distance(a) < distance(b)
+	end)
+	table.move(slid, 1, #slid, #places + 1, places)
+	return pick(hud, obstacles, size, places)
+end
+
+return CardSpot

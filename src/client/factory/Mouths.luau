@@ -3,7 +3,8 @@
 -- on the Core and on the ghosts, from what the simulation takes on each side (see Openings).
 --
 -- A way in is a dark doorway as wide as a belt, framed in blue, with an arrowhead on its lintel pointing in. A way out
--- is a spout: amber cheeks that carry on a belt's rails, with an arrowhead on the deck pointing out.
+-- is an open amber gate a little lower, with an arrowhead on its lintel pointing out, high over the belt where no
+-- belt's chevrons can be taken for it, and another on the deck just past it.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -33,8 +34,8 @@ local RAIL_X, RAIL_THICK = 1.66, 0.42
 local PROUD, DEEP = 0.18, 0.6
 -- The doorway: from the belt's deck up to the lintel.
 local DOOR_TOP, LINTEL = 2.45, 0.4
--- A spout's cheeks are a little taller than a belt's rails.
-local CHEEK_TOP = 1.7
+-- A way out's gate: its cheeks carry on a belt's rails, up to a lintel that clears anything riding the belt.
+local GATE_TOP, GATE_LINTEL = 2.1, 0.32
 -- Big enough to read as an arrow from where the camera usually is, not a speck.
 local ARROW = 1.1
 local ARROW_THICK = 0.14
@@ -130,15 +131,28 @@ local function addSide(list: { Made }, side: CFrame, cells: number, way: Opening
 			end
 			block(
 				list,
-				Vector3.new(wide, CHEEK_TOP, DEEP),
+				Vector3.new(wide, GATE_TOP, DEEP),
 				glow,
 				Enum.Material.Neon,
-				side * CFrame.new(x, CHEEK_TOP / 2, -middle)
+				side * CFrame.new(x, GATE_TOP / 2, -middle)
 			)
 		end
+		block(
+			list,
+			Vector3.new(cells * CELL - 0.3, GATE_LINTEL, DEEP),
+			glow,
+			Enum.Material.Neon,
+			side * CFrame.new(0, GATE_TOP + GATE_LINTEL / 2, -middle)
+		)
 		for i = 1, cells do
 			local x = -half + (i - 0.5) * CELL
-			-- Pointing out, just past the cheeks and over a belt's deck: inside the edge, the building's body hides it.
+			-- Pointing out, on the lintel.
+			arrowhead(
+				list,
+				Color3.new(1, 1, 1),
+				side * CFrame.new(x, GATE_TOP + GATE_LINTEL + ARROW_THICK / 2, -middle)
+			)
+			-- And just past the cheeks, over a belt's deck: inside the edge, the building's body hides it.
 			arrowhead(
 				list,
 				glow,

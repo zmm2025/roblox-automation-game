@@ -1,0 +1,124 @@
+--!strict
+-- Where the card that says what something is goes: never over the HUD, on any screen the HUD is meant for, while
+-- building and while not.
+
+local CardSpot = require("../../../src/client/ui/CardSpot")
+local HudLayout = require("../../../src/client/ui/HudLayout")
+local Scaling = require("../../../src/client/ui/Scaling")
+local harness = require("../../harness")
+
+type Point = CardSpot.Point
+
+local describe, it, expect = harness.describe, harness.it, harness.expect
+
+type Screen = { name: string, width: number, height: number, touch: boolean }
+
+-- Roblox's top bar, as measured in Studio.
+local ROBLOX_BUTTONS, TOP_BAR = 164, 58
+
+local SCREENS: { Screen } = {
+	{ name = "the owner's Studio viewport", width = 1528, height = 546, touch = false },
+	{ name = "a Studio capture", width = 1350, height = 692, touch = false },
+	{ name = "1080p", width = 1920, height = 1080, touch = false },
+	{ name = "a laptop", width = 1366, height = 768, touch = false },
+	{ name = "720p", width = 1280, height = 720, touch = false },
+	{ name = "a tablet", width = 1180, height = 820, touch = true },
+	{ name = "a phone", width = 844, height = 390, touch = true },
+	{ name = "a small phone", width = 667, height = 375, touch = true },
+}
+
+-- The notice lane's width: see hud/Lane.
+local LANE = { regular = 330, compact = 220 }
+-- The card at its tallest while building (a part with every line), and a card for something pointed at, both as drawn:
+-- 0.7 times as big on a phone. See hud/InspectCard.
+local PART = { x = 300, y = 236 }
+local POINTED = { x = 300, y = 130 }
+local COMPACT = 0.7
+
+local function hudFor(screen: Screen, building: boolean): CardSpot.Hud
+	local scaling = Scaling.compute(screen.width, screen.height, screen.touch)
+	local scale = scaling.scale
+	local width, height = screen.width / scale, screen.height / scale
+	local placed = HudLayout.place({
+		compact = scaling.compact,
+		width = width,
+		height = height,
+		strip = { left = ROBLOX_BUTTONS / scale, right = width, height = TOP_BAR / scale },
+		order = true,
+		guide = true,
+		rush = true,
+		building = building,
+		touch = screen.touch,
+		railButtons = 4,
+	})
+	return {
+		placed = placed,
+		screen = { x = width, y = height },
+		laneWidth = if scaling.compact then LANE.compact else LANE.regular,
+	}
+end
+
+local function sizeOf(hud: CardSpot.Hud, size: Point): Point
+	return if hud.laneWidth == LANE.compact then { x = size.x * COMPACT, y = size.y * COMPACT } else size
+end
+
+-- What the card at a spot covers, by name.
+local function coveredBy(hud: CardSpot.Hud, spot: CardSpot.Spot, size: Point): { string }
+	local card = { left = spot.left, top = spot.top, right = spot.left + size.x, bottom = spot.top + size.y }
+	local names = {}
+	local named: { [string]: HudLayout.Rect? } = HudLayout.rects(hud.placed)
+	named.banner = hud.placed.banner
+	named.guide = hud.placed.guide
+	local lane = hud.placed.lane
+	named.lane = { left = lane.right - hud.laneWidth, top = lane.top, right = lane.right, bottom = lane.bottom }
+	-- The menu slides away while building.
+	if hud.placed.bar then
+		named.rail = nil
+	end
+	for name, one in named do
+		if one and HudLayout.overlaps(card, one) then
+			table.insert(names, name)
+		end
+	end
+	table.sort(names)
+	return names
+end
+
+local function onScreen(hud: CardSpot.Hud, spot: CardSpot.Spot, size: Point): boolean
+	return spot.left >= 0 and spot.top >= 0 and spot.left + size.x <= hud.screen.x and spot.top + size.y <= hud.screen.y
+end
+
+describe("CardSpot", function()
+	for _, screen in SCREENS do
+		it(`keeps the part card clear of the HUD while building, on {screen.name}`, function()
+			local hud = hudFor(screen, true)
+			local size = sizeOf(hud, PART)
+			local spot = CardSpot.building(hud, size)
+			expect(table.concat(coveredBy(hud, spot, size), ", ")).toBe("")
+			expect(onScreen(hud, spot, size)).toBe(true)
+		end)
+
+		it(`keeps a card beside something clear of the HUD and of the thing, on {screen.name}`, function()
+			local hud = hudFor(screen, false)
+			local size = sizeOf(hud, POINTED)
+			local banner = hud.placed.banner
+			-- The middle of the screen, and just under the banner, where an event's banner drops in over a vein.
+			for _, point in
+				{
+					{ x = hud.screen.x / 2, y = hud.screen.y / 2 },
+					{ x = (banner.left + banner.right) / 2, y = banner.bottom + 20 },
+					{ x = hud.screen.x * 0.4, y = hud.screen.y * 0.7 },
+				}
+			do
+				local spot = CardSpot.beside(hud, size, point)
+				expect(table.concat(coveredBy(hud, spot, size), ", ")).toBe("")
+				expect(onScreen(hud, spot, size)).toBe(true)
+				local inside = point.x >= spot.left
+					and point.x <= spot.left + size.x
+					and point.y >= spot.top
+					and point.y <= spot.top + size.y
+				expect(inside).toBe(false)
+			end
+		end)
+	end
+end)

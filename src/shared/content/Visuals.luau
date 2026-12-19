@@ -283,7 +283,7 @@ local Visuals = {
 	beltDeck = "#3a3358",
 
 	-- Where things go into a machine and where they come out, the same on every machine, the Core and the ghosts: a
-	-- dark doorway framed in `take`, and a spout edged in `give`. Blue and amber stay apart for colour-blind players.
+	-- dark doorway framed in `take`, and an open gate in `give`. Blue and amber stay apart for colour-blind players.
 	openings = { take = "#3d9bff", give = "#ffb224", throat = "#140a24" },
 	-- What floats over a machine that can't put down what it made.
 	blocked = "#ffb020",
