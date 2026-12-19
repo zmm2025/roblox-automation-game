@@ -31,7 +31,7 @@ local function fedOf(world: any): { [string]: boolean }?
 		end,
 		openings = Openings.of,
 	}
-	return Layout.look(view, view.at(1, AT_X, AT_Z)).fed
+	return Layout.look(view, view.at(1, AT_X, AT_Z) :: any).fed
 end
 
 local function count(list: { any }, way: string, dir: number?): number

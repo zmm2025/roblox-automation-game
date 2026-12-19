@@ -42,7 +42,7 @@ export type View = {
 }
 
 -- One side of one cell of a footprint, counted from its north-west corner once it's turned.
-export type Opening = { x: number, z: number, dir: number, way: string }
+export type Opening = { x: number, z: number, dir: number, way: "in" | "out" }
 
 export type Bend = "straight" | "left" | "right"
 export type Open = "left" | "right" | "both"
