@@ -148,7 +148,7 @@ local function addTreasure(model: Model, at: CFrame, parts: { BasePart }): Treas
 end
 
 -- Glints of an ore rising slowly off its node, in the ore's colour: the node's motion, which no machine or player has.
-local GLINT_RATE = 2.2
+local GLINT_RATE = 4
 local function addGlints(at: CFrame, item: string, parent: Instance): ParticleEmitter?
 	local art = Visuals.items[item]
 	if art == nil then
@@ -171,7 +171,7 @@ local function addGlints(at: CFrame, item: string, parent: Instance): ParticleEm
 	glints.Color = ColorSequence.new(color:Lerp(WHITE, 0.45), color)
 	glints.Size = NumberSequence.new({
 		NumberSequenceKeypoint.new(0, 0),
-		NumberSequenceKeypoint.new(0.35, 0.5),
+		NumberSequenceKeypoint.new(0.35, 0.9),
 		NumberSequenceKeypoint.new(1, 0),
 	})
 	glints.Lifetime = NumberRange.new(1.2, 1.8)

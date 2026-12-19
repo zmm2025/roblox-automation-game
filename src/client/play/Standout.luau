@@ -1,6 +1,6 @@
 --!strict
--- Makes the player's own character stand out from the Drills, machines and ore nodes round it on every layer: a bright
--- outline round its whole shape, and a ring of light on the floor under its feet, in colours no layer, machine or ore
+-- Makes the player's own character stand out from the Drills, machines and ore nodes round it on every layer: a white
+-- outline and a faint white wash over its whole shape, and a pool of light on the floor under its feet, in colours no layer, machine or ore
 -- uses. Only the parts of it in sight are outlined, so it never shows through walls. Other players who are hitting the
 -- Giant Geode with it are outlined in the Geode's pink instead: see Crew.
 
@@ -14,6 +14,8 @@ local OUTLINE = Color3.fromHex("#ffffff")
 local RING = Color3.fromHex("#ffffff")
 -- How see-through the outline is: a little, so it reads as light round the shape rather than a drawn line.
 local OUTLINE_SEEN = 0.15
+-- A faint white wash over it too, so it looks lit against the darker and busier layers.
+local FILL_SEEN = 0.8
 -- The ring under the feet: across, thick, and how see-through, breathing slowly between the two.
 local RING_STUDS = 4.2
 local RING_THICK = 0.08
@@ -48,7 +50,8 @@ end
 local function dress(character: Model)
 	local made = outline or Instance.new("Highlight")
 	made.Name = "YouOutline"
-	made.FillTransparency = 1
+	made.FillColor = OUTLINE
+	made.FillTransparency = FILL_SEEN
 	made.OutlineColor = OUTLINE
 	made.OutlineTransparency = OUTLINE_SEEN
 	made.DepthMode = Enum.HighlightDepthMode.Occluded
