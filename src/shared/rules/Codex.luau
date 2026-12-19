@@ -283,11 +283,15 @@ for _, recipe in Content.recipes do
 		continue
 	end
 	local outputs = {}
-	for _, output in recipe.outputs or {} do
-		table.insert(outputs, output.item)
+	if recipe.outputs then
+		for _, output in recipe.outputs do
+			table.insert(outputs, output.item)
+		end
 	end
-	for _, output in recipe.weighted or {} do
-		table.insert(outputs, output.item)
+	if recipe.weighted then
+		for _, output in recipe.weighted do
+			table.insert(outputs, output.item)
+		end
 	end
 	for _, item in outputs do
 		if madeFrom[item] == nil then
