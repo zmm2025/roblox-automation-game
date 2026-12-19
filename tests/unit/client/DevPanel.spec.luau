@@ -6,7 +6,7 @@ local fs = require("@lune/fs")
 
 local Content = require("../../../src/shared/content/Content")
 local DevCommands = require("../../../src/shared/dev/DevCommands")
-local TopRow = require("../../../src/client/ui/TopRow")
+local HudLayout = require("../../../src/client/ui/HudLayout")
 local harness = require("../../harness")
 local place = require("../../place")
 
@@ -251,63 +251,52 @@ describe("DevCommands", function()
 end)
 
 describe("DevLayout", function()
-	local function overlaps(a: TopRow.Rect, b: TopRow.Rect): boolean
-		return a.left < b.right and b.left < a.right and a.top < b.bottom and b.top < a.bottom
-	end
-
-	-- The menu buttons on the left, from Hud and Rail.
-	local function rail(compact: boolean): TopRow.Rect
-		if compact then
-			return { left = 8, top = 72, right = 8 + 108, bottom = 72 + 108 }
-		end
-		return { left = 18, top = 168, right = 18 + 78, bottom = 168 + 78 * 4 + 14 * 3 }
-	end
-
-	-- The hammer in the bottom right corner, from BuildButtons.
-	local function hammer(compact: boolean, width: number, height: number): TopRow.Rect
-		local margin, size = if compact then 8 else 18, if compact then 62 else 88
-		return {
-			left = width - margin - size,
-			top = height - margin - size,
-			right = width - margin,
-			bottom = height - margin,
-		}
-	end
-
+	-- Screens in design pixels, with Roblox's top bar as it is at that size.
 	local SCREENS = {
-		{ compact = false, width = 1280, height = 664 },
-		{ compact = false, width = 1280, height = 820 },
-		{ compact = false, width = 1600, height = 664 },
-		{ compact = false, width = 1060, height = 800 },
-		{ compact = true, width = 752, height = 304 },
-		{ compact = true, width = 752, height = 371 },
-		{ compact = true, width = 840, height = 340 },
+		{ compact = false, width = 1280, height = 720, strip = { left = 164, right = 1280, height = 58 } },
+		{ compact = false, width = 1679, height = 600, strip = { left = 180, right = 1679, height = 64 } },
+		{ compact = false, width = 1280, height = 889, strip = { left = 178, right = 1280, height = 63 } },
+		{ compact = true, width = 779, height = 360, strip = { left = 151, right = 779, height = 54 } },
+		{ compact = true, width = 741, height = 417, strip = { left = 182, right = 741, height = 64 } },
 	}
 
-	it("keeps the tab clear of the HUD", function()
+	local function hud(screen, building: boolean): HudLayout.Placed
+		return HudLayout.place({
+			compact = screen.compact,
+			width = screen.width,
+			height = screen.height,
+			strip = screen.strip,
+			order = true,
+			guide = true,
+			rush = true,
+			building = building,
+			touch = false,
+			railButtons = 4,
+		})
+	end
+
+	it("keeps the tab clear of the HUD, playing and building", function()
 		for _, screen in SCREENS do
-			local placed = DevLayout.place(screen.compact, screen.width, screen.height)
-			local shown = { order = true, rush = true, gauge = true }
-			local things = TopRow.obstacles(screen.compact, screen.width, screen.height, shown)
-			table.insert(things, rail(screen.compact))
-			table.insert(things, hammer(screen.compact, screen.width, screen.height))
-			for _, thing in things do
-				if overlaps(placed.tab, thing) then
-					error(`tab overlaps the HUD at {screen.width}x{screen.height}`)
+			local placed = DevLayout.place(screen.compact, screen.width, screen.height, screen.strip)
+			for _, building in { false, true } do
+				for name, thing in HudLayout.rects(hud(screen, building)) do
+					if HudLayout.overlaps(placed.tab, thing) then
+						error(`tab overlaps the {name} at {screen.width}x{screen.height}`)
+					end
 				end
 			end
 		end
 	end)
 
-	it("keeps the tab on a screen edge, and the panel on the screen beside it", function()
+	it("keeps the tab on the left edge, and the panel on the screen beside it", function()
 		for _, screen in SCREENS do
-			local placed = DevLayout.place(screen.compact, screen.width, screen.height)
+			local placed = DevLayout.place(screen.compact, screen.width, screen.height, screen.strip)
 			local tab, panel = placed.tab, placed.panel
-			local edge = if screen.compact then tab.left else screen.width - tab.right
-			expect(edge <= 18).toBe(true)
-			expect(overlaps(tab, panel)).toBe(false)
+			expect(tab.left <= 18).toBe(true)
+			expect(tab.bottom <= screen.height).toBe(true)
+			expect(HudLayout.overlaps(tab, panel)).toBe(false)
 			expect(panel.left >= 0 and panel.right <= screen.width).toBe(true)
-			expect(panel.top >= 0 and panel.bottom <= screen.height).toBe(true)
+			expect(panel.top >= screen.strip.height and panel.bottom <= screen.height).toBe(true)
 			expect(panel.right - panel.left >= 300).toBe(true)
 			expect(panel.bottom - panel.top >= 280).toBe(true)
 		end

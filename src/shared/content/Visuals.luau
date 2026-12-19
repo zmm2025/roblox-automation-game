@@ -99,6 +99,22 @@ local Visuals = {
 		voltite_ore = "node_storm_vein",
 		stardust = "node_stardust",
 	} :: { [string]: string },
+	-- So that a layer's nodes don't all look alike, each is turned a quarter turn at a time plus up to `nodeJitter`
+	-- radians either way, and sized from `nodeScale[1]` to `nodeScale[2]` (but Geode rocks keep their size, for their
+	-- cracks), the same for everyone.
+	nodeJitter = 0.25,
+	nodeScale = { 0.88, 1.1 },
+	-- What each layer adds round its nodes on the player's own plot, by layer, so they have a shape of their own on each:
+	-- `count` of `model` at `scale`, `out` studs from the node's middle and `up` over the floor; `vent` lays a pool of
+	-- the ore's glow under it. A Drill on the node covers all but floating ones.
+	nodeDress = {
+		{ model = "sunstone_cluster_s", count = 2, scale = 0.6, out = 3.2, up = 0 },
+		{ model = "glowcap_s", count = 3, scale = 0.5, out = 3.4, up = 0 },
+		{ model = "prism_spire_s", count = 2, scale = 1, out = 3, up = 0 },
+		{ model = "basalt_columns", count = 1, scale = 0.24, out = 3.2, up = 0, vent = true },
+		{ model = "storm_rod_s", count = 2, scale = 0.6, out = 3.3, up = 0 },
+		{ model = "star_shards_s", count = 2, scale = 0.55, out = 2.4, up = 9.6 },
+	} :: { { model: string, count: number, scale: number, out: number, up: number, vent: boolean? } },
 
 	-- The ring that runs across a floor when its power reaches the most.
 	surge = "#ffe14d",
@@ -271,7 +287,7 @@ local Visuals = {
 	stalls = {
 		notConnected = "#ff4d5e",
 		outputBlocked = "#ffb020",
-		noInput = "#c3cedc",
+		noInput = "#4f7dff",
 		wrongItem = "#ff4d5e",
 	},
 	-- The pulsing ring on the first cell where a line stops.

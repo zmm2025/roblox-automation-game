@@ -202,6 +202,22 @@ function simkit.world(content: Types.Content, layout: { Types.LayoutBuilding }, 
 	return world
 end
 
+-- Every machine or generator on a plot that is refusing something it has no use for: a factory that can never work as
+-- built. Each as "typeId on floor at x, z can't use item".
+function simkit.refusing(world: Sim.World, plotId: any?): { string }
+	local found = {}
+	local plot = plotId or 1
+	world:forEachBuilding(plot, function(building)
+		local status, _, _, _, item = world:view(plot, building.id)
+		local station = (world.plots[plot].byId[building.id] :: any).station
+		if status == "WrongItem" or (station and station.refused ~= 0) then
+			table.insert(found, `{building.typeId} on {building.floor} at {building.x}, {building.z} can't use {item}`)
+		end
+	end)
+	table.sort(found)
+	return found
+end
+
 -- The id of the building on a cell.
 function simkit.id(world: Sim.World, x: number, z: number, floor: number?): number
 	local building = world:buildingAt(1, floor or 1, x, z)
@@ -346,10 +362,8 @@ function simkit.broken(world: Sim.World): string?
 			end
 			local total = 0
 			for item, count in station.inCount do
-				local cap = 2
-				for _, recipe in station.recipes do
-					cap = math.max(cap, 2 * (recipe.need[item] or 0))
-				end
+				-- A generator holds two fuel items in all; a machine, some crafts' worth of what its recipes use.
+				local cap = if kind == "generator" then 2 else station.caps[item] or 0
 				total += count
 				if count < 1 or count > cap then
 					problem = `building {id} holds {count} of item {item}`

@@ -100,7 +100,6 @@ local function write(plot: Plot, forHash: boolean, put: (value: number, bytes: n
 				put(if station.lastRecipe then station.lastRecipe.index else 0, 1)
 				put(station.variant, 1)
 				put(station.crafts, 4)
-				put(station.stale, 1)
 				put(station.burnLeft, 4)
 				put(station.burnTotal, 4)
 			end
@@ -216,7 +215,6 @@ function State.load(catalog: Catalog.Catalog, data: buffer): Plot
 				station.lastRecipe = catalog.recipes[take(1)]
 				station.variant = take(1)
 				station.crafts = take(4)
-				station.stale = take(1)
 				station.burnLeft = take(4)
 				station.burnTotal = take(4)
 			end

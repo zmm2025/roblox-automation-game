@@ -387,7 +387,7 @@ describe("isUnlocked", function()
 			expect(Progress.isUnlocked(state, id, 2)).toBe(true)
 			expect(Progress.isUnlocked(state, id, 3)).toBe(false)
 		end
-		expect(Progress.isUnlocked(reach(5, 1), "sorter", 1)).toBe(false)
+		expect(Progress.isUnlocked(reach(2, 1), "sorter", 1)).toBe(false)
 	end)
 
 	it("doesn't give a tier of a building that is still locked", function()

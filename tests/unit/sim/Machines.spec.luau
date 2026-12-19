@@ -68,7 +68,7 @@ describe("recipes", function()
 		expect(world:drainStats(1).soldCount).toEqual({ alloy = { none = 1 } })
 	end)
 
-	it("keep to the one that ran last while it can run", function()
+	it("start with the one that uses what has waited longest", function()
 		local content = simkit.content()
 		table.insert(content.recipes, 1, {
 			id = "coal_bar",
@@ -89,32 +89,29 @@ describe("recipes", function()
 				table.insert(order, event.item)
 			end
 		end
-		expect(order).toEqual({ "bar", "bar", "gem_a" })
+		-- The coal came before the second ore.
+		expect(order).toEqual({ "bar", "gem_a", "bar" })
 	end)
 end)
 
 describe("inputs", function()
-	it("are refused by a machine that doesn't pass things through", function()
+	it("are refused when no recipe uses them, and the belt waits", function()
 		local layout = join({ put("drill", 11, 6, S), put("forge", 12, 10, S) }, run(12, 8, S, 2), run(13, 12, S, 10))
-		local content = simkit.content({ { x = 11, z = 6, item = "coal" } })
-		content.buildings = table.clone(content.buildings)
-		for index, def in content.buildings do
-			if def.id == "forge" then
-				content.buildings[index] = table.clone(def)
-				content.buildings[index].passThrough = false
-			end
-		end
-		local world = simkit.world(content, layout)
+		local world = simkit.world(simkit.content({ { x = 11, z = 6, item = "coal" } }), layout)
 		simkit.steps(world, 300)
-		local status, progress, waiting, leaving = world:view(1, simkit.id(world, 12, 10))
+		local status, progress, waiting, leaving, item = world:view(1, simkit.id(world, 12, 10))
 		expect(status).toBe("WrongItem")
+		expect(item).toBe("coal")
 		expect(progress).toBe(0)
 		expect(waiting).toBe(0)
 		expect(leaving).toBe(0)
+		-- Two to a cell, and one more waiting in the drill.
 		expect(simkit.riding(world, "coal")).toBe(4)
+		expect(world:drainStats(1).soldCount).toEqual({})
+		expect((world:view(1, simkit.id(world, 11, 6)))).toBe("BlockedOutput")
 	end)
 
-	it("are held up to twice what a recipe needs", function()
+	it("are held up to three crafts' worth", function()
 		local nodes = { { x = 6, z = 10, item = "ore" }, { x = 6, z = 14, item = "coal" } }
 		local layout = join(
 			{ put("drill", 6, 10, E), put("forge", 10, 10, E), put("assembler", 14, 10, E), put("drill", 6, 14, E) },
@@ -126,11 +123,11 @@ describe("inputs", function()
 		local world = simkit.world(simkit.content(nodes), layout)
 		simkit.steps(world, 1500)
 		local assembler = simkit.id(world, 14, 10)
-		expect(world:inputCount(1, assembler, "bar")).toBe(4)
-		expect(world:inputCount(1, assembler, "coal")).toBe(2)
+		expect(world:inputCount(1, assembler, "bar")).toBe(6)
+		expect(world:inputCount(1, assembler, "coal")).toBe(3)
 		local status, _, waiting, leaving = world:view(1, assembler)
 		expect(status).toBe("BlockedOutput")
-		expect(waiting).toBe(6)
+		expect(waiting).toBe(9)
 		expect(leaving).toBe(2)
 	end)
 
@@ -196,7 +193,7 @@ describe("outputs", function()
 		local id = simkit.id(world, 12, 10)
 		local status, _, waiting, leaving = world:view(1, id)
 		expect(status).toBe("BlockedOutput")
-		expect(waiting).toBe(2)
+		expect(waiting).toBe(3)
 		expect(leaving).toBe(2)
 		expect(simkit.riding(world)).toBe(4)
 		expect(simkit.total(world:drainStats(1).produced, "bar")).toBe(2)
@@ -271,10 +268,10 @@ describe("outputs", function()
 	end)
 end)
 
-describe("passing through", function()
+describe("backing up", function()
 	-- Drills along a belt that runs south to z = 9, and what is below it.
 	local COLUMN = 12
-	local function column(drills: { { item: string, tier: number? } }, tier: number, below: { any })
+	local function column(drills: { { item: string, tier: number? } }, tier: number, below: { any }, unlock: string?)
 		local nodes, layout = {}, run(COLUMN, 2, S, 8, 1, tier)
 		for index, drill in drills do
 			local left = index % 2 == 1
@@ -283,132 +280,275 @@ describe("passing through", function()
 			table.insert(nodes, { x = x, z = z, item = drill.item })
 			table.insert(layout, put("drill", x, z, if left then E else W, { tier = drill.tier }))
 		end
-		return simkit.world(simkit.content(nodes), join(layout, below))
+		local world = simkit.world(simkit.content(nodes), join(layout, below))
+		if unlock then
+			world:apply(1, { kind = "UnlockRecipe", recipeId = unlock })
+			world:step()
+		end
+		return world
 	end
 
-	it("keeps a belt of mixed items moving", function()
-		-- The assembler uses 2 bars and 1 coal every 20 ticks.
-		local below = join({ put("assembler", 11, 10, S) }, run(12, 13, S, 9, 1, 2))
-		for _, case in
-			{
-				-- Every 20 ticks: 5 bars and 1 coal, or the other way around.
-				{ many = "bar", few = "coal", alloy = 5, spare = 15 },
-				{ many = "coal", few = "bar", alloy = 2.5, spare = 22.5 },
-			}
-		do
-			local many, few = case.many, case.few
-			local world = column(
-				{ { item = many, tier = 2 }, { item = many, tier = 2 }, { item = many }, { item = few } },
-				2,
-				below
-			)
-			simkit.steps(world, 400)
-			world:drainStats(1)
-			for _ = 1, 15 do
-				simkit.steps(world, 200)
-				local sold = world:drainStats(1).soldCount
-				expect(simkit.total(sold, "alloy")).toBe(case.alloy * 2)
-				expect(simkit.total(sold, many)).toBe(case.spare * 2)
-				expect(simkit.total(sold, few)).toBe(0)
-			end
+	-- What is left of each item that was made: sold, used, or somewhere on the plot. All 0.
+	local function unaccounted(world: Sim.World, made: Types.Counts, sold: Types.Counts, used: { [string]: number })
+		local result = {}
+		for _, def in world.catalog.content.items do
+			local id = def.id
+			local held = simkit.held(world, id)
+			local left = simkit.riding(world, id) + held.waiting + held.working + held.leaving
+			result[id] = simkit.total(made, id) - simkit.total(sold, id) - left - (used[id] or 0)
 		end
-	end)
+		return result
+	end
 
-	it("makes more the more machines there are along a belt", function()
-		-- Four drills make 4 ore every 20 ticks, and each forge turns one of them into a bar.
-		for forges = 0, 4 do
-			local below = {}
-			for i = 0, 3 do
-				local z = 10 + i * 3
-				below = join(
-					below,
-					if i < forges then { put("forge", 12, z, S) } else run(12, z, S, 2),
-					run(12, z + 2, S, 1)
-				)
-			end
-			local world = column({ { item = "ore" }, { item = "ore" }, { item = "ore" }, { item = "ore" } }, 1, below)
-			simkit.steps(world, 600)
-			world:drainStats(1)
-			local passedOre, passedBars = 0, 0
-			for _ = 1, 100 do
-				simkit.steps(world, 20)
-				local stats = world:drainStats(1)
-				expect(simkit.total(stats.soldCount, "bar")).toBe(forges)
-				expect(simkit.total(stats.soldCount, "ore")).toBe(4 - forges)
-				expect(stats.soldValue).toBe(forges * 8 + (4 - forges) * 2)
-				expect(simkit.sum(stats.produced)).toBe(4 + forges)
-				passedOre += simkit.total(stats.passed, "ore")
-				passedBars += simkit.total(stats.passed, "bar")
-			end
-			-- The first forge passes 3 of the ore, the second 2, and so on. Each also passes the bars made before it.
-			expect(passedOre).toBe(100 * ({ 0, 3, 5, 6, 6 })[forges + 1])
-			expect(passedBars).toBe(100 * forges * (forges - 1) / 2)
-		end
-	end)
-
-	it("leaves an item as it was", function()
-		local world = column({ { item = "geode" } }, 1, join({ put("forge", 12, 10, S) }, run(13, 12, S, 10)))
-		simkit.steps(world, 300)
-		world:drainStats(1)
+	it("sends nothing out but what the machine makes", function()
+		local world =
+			column({ { item = "ore" }, { item = "geode" } }, 1, join({ put("forge", 12, 10, S) }, run(12, 12, S, 10)))
 		local forge = simkit.id(world, 12, 10)
-		local before = world:passedCount(1, forge)
-		world:apply(1, { kind = "SetNextVariant", drillId = simkit.id(world, 10, 2), variant = "golden" })
-		local uids: { [number]: boolean } = {}
-		local seenAbove, seenBelow = false, false
-		for _ = 1, 400 do
+		local made, sold = {}, {}
+		for _ = 1, 600 do
 			world:step()
-			world:forEachItem(1, 1, function(lane, _, item, variant, uid)
-				expect(world:itemId(item)).toBe("geode")
-				if world:variantId(variant) == "golden" then
-					uids[uid] = true
-					seenAbove = seenAbove or lane.z < 10
-					seenBelow = seenBelow or lane.z > 11
-				end
-			end)
-			local status = world:view(1, forge)
-			expect(status).toBe("IdleNoInput")
-		end
-		expect(seenAbove and seenBelow).toBe(true)
-		local count = 0
-		for _ in uids do
-			count += 1
-		end
-		expect(count).toBe(1)
-		local stats = world:drainStats(1)
-		expect(stats.soldCount).toEqual({ geode = { none = 19, golden = 1 } })
-		expect(stats.passed).toEqual({ geode = { none = 19, golden = 1 } })
-		expect(stats.produced).toEqual({ geode = { none = 19, golden = 1 } })
-		expect(world:passedCount(1, forge) - before).toBe(20)
-	end)
-
-	it("stops when nothing can leave, and carries on once it can", function()
-		local drills = { { item = "ore" }, { item = "ore" }, { item = "geode" }, { item = "ore" } }
-		local world = column(drills, 1, join({ put("forge", 12, 10, S) }, run(12, 12, S, 5)))
-		local made: Types.Counts = {}
-		local function check()
 			local stats = world:drainStats(1)
 			for item, variants in stats.produced do
 				made[item] = { none = simkit.total(made, item) + variants.none }
 			end
-			return stats
+			for item, variants in stats.soldCount do
+				sold[item] = { none = simkit.total(sold, item) + variants.none }
+			end
+			-- No geode gets past the forge.
+			world:forEachItem(1, 1, function(lane, _, item)
+				if world:itemId(item) == "geode" then
+					expect(lane.z < 10).toBe(true)
+				end
+			end)
 		end
+		expect(simkit.total(sold, "geode")).toBe(0)
+		expect(simkit.total(sold, "ore")).toBe(0)
+		-- Once a geode reaches it, nothing else can either.
+		local status, _, _, _, item = world:view(1, forge)
+		expect(status).toBe("WrongItem")
+		expect(item).toBe("geode")
+		local left = unaccounted(world, made, sold, { ore = simkit.total(made, "bar") })
+		expect(left).toEqual({ ore = 0, coal = 0, bar = 0, alloy = 0, geode = 0, gem_a = 0, gem_b = 0, bolt = 0 })
+		local hash = world:hash(1)
+		simkit.steps(world, 100)
+		world.plots[1].tick -= 100
+		expect(world:hash(1)).toBe(hash)
+	end)
+
+	it("backs up to the drills when a machine is too slow, and a second machine behind a splitter fixes it", function()
+		-- Four drills make 4 ore every 20 ticks, and a forge makes 1 bar in that time.
+		local function rate(below: { any }): (number, number)
+			local world = column({ { item = "ore" }, { item = "ore" }, { item = "ore" }, { item = "ore" } }, 2, below)
+			simkit.steps(world, 1000)
+			world:drainStats(1)
+			simkit.steps(world, 400)
+			local stats = world:drainStats(1)
+			expect(simkit.total(stats.soldCount, "ore")).toBe(0)
+			local jammed = 0
+			for _, x in { 10, 13 } do
+				for _, z in { 2, 4 } do
+					local status = world:view(1, simkit.id(world, x, z))
+					jammed += if status == "BlockedOutput" then 1 else 0
+				end
+			end
+			return simkit.total(stats.soldCount, "bar"), jammed
+		end
+		local one, jammedOne = rate(join({ put("forge", 12, 10, S) }, run(12, 12, S, 10, 1, 2)))
+		expect(one).toBe(20)
+		expect(jammedOne > 0).toBe(true)
+		-- A splitter sends every other ore to a second forge beside the first.
+		local two, jammedTwo = rate(
+			join(
+				{ put("splitter", 12, 10, S), put("forge", 12, 11, S), put("forge", 14, 11, S) },
+				run(13, 10, E, 1, 1, 2),
+				run(14, 10, S, 1, 1, 2),
+				run(12, 13, S, 9, 1, 2),
+				run(14, 13, W, 1, 1, 2),
+				run(13, 13, S, 9, 1, 2)
+			)
+		)
+		expect(two).toBe(40)
+		expect(jammedTwo > 0).toBe(true)
+	end)
+
+	it("aren't marked as refusing what a splitter sends another way", function()
+		local world = column(
+			{ { item = "ore" }, { item = "geode" } },
+			1,
+			join({ put("splitter", 12, 10, S), put("forge", 13, 10, S) }, run(12, 11, S, 11), run(13, 12, S, 10))
+		)
+		local refused = 0
+		for _ = 1, 400 do
+			world:step()
+			local forge = world.plots[1].byId[simkit.id(world, 13, 10)].station :: any
+			refused += if forge.refused ~= 0 then 1 else 0
+		end
+		expect(refused).toBe(0)
+		expect(simkit.refusing(world)).toEqual({})
+		local stats = world:drainStats(1)
+		expect(simkit.total(stats.soldCount, "geode") > 0).toBe(true)
+		expect(simkit.total(stats.soldCount, "bar") > 0).toBe(true)
+	end)
+
+	for _, case in
+		{
+			-- The assembler takes 2 bars and 1 coal every 20 ticks.
+			{ name = "at 2:1", drills = { "bar", "coal", "bar" }, alloy = 20 },
+			{ name = "at 2:1, two to one belt and one from the side", drills = { "bar", "bar", "coal" }, alloy = 20 },
+		}
+	do
+		it(`keeps a mixed belt moving when it is the recipe's mix, {case.name}`, function()
+			local drills = {}
+			for i, item in case.drills do
+				drills[i] = { item = item }
+			end
+			local world = column(drills, 2, join({ put("assembler", 11, 10, S) }, run(12, 13, S, 9, 1, 2)))
+			simkit.steps(world, 1000)
+			world:drainStats(1)
+			for _ = 1, 10 do
+				simkit.steps(world, 400)
+				local sold = world:drainStats(1).soldCount
+				expect(simkit.total(sold, "alloy")).toBe(case.alloy)
+			end
+			expect(simkit.held(world, "bar").waiting <= 4).toBe(true)
+			expect(simkit.held(world, "coal").waiting <= 2).toBe(true)
+		end)
+	end
+
+	for _, case in
+		{
+			{ name = "as fast as it works", drills = { "ore", "bolt" } },
+			{ name = "faster than it works, so that the belt backs up", drills = { "ore", "bolt", "ore", "bolt" } },
+			{ name = "faster than it works, in another order", drills = { "ore", "bolt", "bolt", "ore" } },
+		}
+	do
+		it(`keeps a mixed belt moving at 1:1, for a recipe that takes one of each, {case.name}`, function()
+			local drills = {}
+			for i, item in case.drills do
+				drills[i] = { item = item }
+			end
+			local world = column(drills, 2, join({ put("assembler", 11, 10, S) }, run(12, 13, S, 9, 1, 2)), "bars")
+			simkit.steps(world, 1000)
+			world:drainStats(1)
+			for _ = 1, 10 do
+				simkit.steps(world, 400)
+				-- One ore and one bolt make 2 bars, every 20 ticks.
+				expect(simkit.total(world:drainStats(1).soldCount, "bar")).toBe(40)
+			end
+		end)
+	end
+
+	it("says what it needs when a belt brings far too much of one thing", function()
+		for _, case in
+			{
+				{ many = "bar", few = "coal" },
+				{ many = "coal", few = "bar" },
+			}
+		do
+			local drills = {}
+			for i = 1, 5 do
+				drills[i] = { item = case.many }
+			end
+			drills[6] = { item = case.few }
+			local world = column(drills, 2, join({ put("assembler", 11, 10, S) }, run(12, 13, S, 9, 1, 2)))
+			local assembler = simkit.id(world, 11, 10)
+			simkit.steps(world, 3000)
+			world:drainStats(1)
+			simkit.steps(world, 400)
+			-- Stuck behind a full load of the one it has too many of, waiting for the other.
+			expect(world:drainStats(1).soldCount).toEqual({})
+			local status, _, _, _, item = world:view(1, assembler)
+			expect(status).toBe("IdleNoInput")
+			expect(item).toBe(case.few)
+			expect(simkit.broken(world)).toBe(nil)
+		end
+	end)
+
+	it("takes each input from a side of its own at full speed", function()
+		local nodes = {
+			{ x = 4, z = 4, item = "bar" },
+			{ x = 4, z = 7, item = "bar" },
+			{ x = 12, z = 0, item = "coal" },
+		}
+		local layout = join({
+			put("drill", 4, 4, E),
+			put("drill", 4, 7, E),
+			put("drill", 12, 0, S),
+			put("assembler", 12, 4, S),
+		}, run(6, 5, E, 6), run(6, 7, N, 2), run(12, 2, S, 2), run(13, 7, S, 15))
+		local world = simkit.world(simkit.content(nodes), layout)
+		simkit.steps(world, 1000)
+		world:drainStats(1)
+		simkit.steps(world, 400)
+		expect(simkit.total(world:drainStats(1).soldCount, "alloy")).toBe(20)
+	end)
+
+	it("switches recipe when what comes in changes, and keeps what it can't use yet", function()
+		local world = simkit.world(simkit.content(), join({ put("assembler", 12, 4, S) }, run(13, 7, S, 15)))
+		world:apply(1, { kind = "UnlockRecipe", recipeId = "bars" })
+		world:step()
+		-- A bar left over from making alloy, then ore and bolts for the boosted bars.
+		feed(world, 12, 4, "bar")
+		simkit.steps(world, 30)
+		for _ = 1, 2 do
+			feed(world, 12, 4, "ore")
+			feed(world, 12, 4, "bolt")
+		end
+		simkit.steps(world, 45)
+		local stats = world:drainStats(1)
+		expect(simkit.total(stats.produced, "bar")).toBe(4)
+		expect(station(world, 12, 4).inCount[world.catalog.itemIndex.bar]).toBe(1)
+		-- Coal comes after all, and the bar is used.
+		feed(world, 12, 4, "bar")
+		feed(world, 12, 4, "coal")
+		simkit.steps(world, 21)
+		expect(simkit.total(world:drainStats(1).produced, "alloy")).toBe(1)
+	end)
+
+	it("takes an input of another recipe while it holds some of one that can't run", function()
+		-- Holding a bar and coal for an alloy, it still takes the bolt that makes three alloys out of that bar.
+		local world = simkit.world(simkit.content(), { put("assembler", 12, 4, S), put("belt", 13, 3, S) })
+		world:apply(1, { kind = "UnlockRecipe", recipeId = "alloys" })
+		world:step()
+		feed(world, 12, 4, "bar")
+		feed(world, 12, 4, "coal")
+		local belt = world.plots[1].byId[simkit.id(world, 13, 3)]
+		Model.pushItem(world.plots[1], belt.lanes[1], 200, world.catalog.itemIndex.bolt + 1024)
+		simkit.steps(world, 30)
+		expect(simkit.riding(world)).toBe(0)
+		expect(simkit.total(world:drainStats(1).produced, "alloy")).toBe(3)
+		expect(station(world, 12, 4).inCount[world.catalog.itemIndex.coal]).toBe(1)
+	end)
+
+	it("holds three crafts' worth of each input that its recipes use, and none of anything else", function()
+		local world = simkit.world(simkit.content(), { put("assembler", 12, 4, S) })
+		world:apply(1, { kind = "UnlockRecipe", recipeId = "alloys" })
+		world:step()
+		local caps = station(world, 12, 4).caps
+		local index = world.catalog.itemIndex
+		expect(caps[index.bar]).toBe(6)
+		expect(caps[index.coal]).toBe(3)
+		expect(caps[index.bolt]).toBe(3)
+		expect(caps[index.ore]).toBe(nil)
+		expect(caps[index.geode]).toBe(nil)
+	end)
+
+	it("stops when nothing can leave, and carries on once it can", function()
+		local drills = { { item = "ore" }, { item = "ore" }, { item = "ore" } }
+		local world = column(drills, 1, join({ put("forge", 12, 10, S) }, run(12, 12, S, 5)))
 		simkit.steps(world, 1500)
-		check()
+		world:drainStats(1)
 		local forge = simkit.id(world, 12, 10)
 		local status, _, waiting, leaving = world:view(1, forge)
 		expect(status).toBe("BlockedOutput")
-		expect(waiting).toBe(2)
+		expect(waiting).toBe(3)
 		expect(leaving).toBe(2)
-		expect(simkit.riding(world)).toBe(2 * (8 + 5))
 		local hash = world:hash(1)
 		for _ = 1, 200 do
 			world:step()
 			expect(simkit.broken(world)).toBe(nil)
 		end
-		local stats = check()
-		expect(stats.passed).toEqual({})
-		expect(stats.produced).toEqual({})
-		expect(simkit.riding(world)).toBe(2 * (8 + 5))
+		expect(world:drainStats(1).produced).toEqual({})
 		-- Only the tick has changed.
 		world.plots[1].tick -= 200
 		expect(world:hash(1)).toBe(hash)
@@ -416,80 +556,97 @@ describe("passing through", function()
 
 		world:apply(1, { kind = "LoadLayout", buildings = run(12, 17, S, 5) })
 		simkit.steps(world, 400)
-		stats = check()
-		local sold = stats.soldCount
-		for _, item in { "ore", "geode", "bar" } do
-			local held = simkit.held(world, item)
-			local left = simkit.riding(world, item) + held.waiting + held.working + held.leaving
-			local used = if item == "ore" then simkit.total(made, "bar") else 0
-			expect(simkit.total(made, item) - simkit.total(sold, item) - left - used).toBe(0)
-		end
+		world:drainStats(1)
 		for _ = 1, 10 do
 			simkit.steps(world, 20)
-			sold = world:drainStats(1).soldCount
-			expect(simkit.sum(sold)).toBe(4)
+			local sold = world:drainStats(1).soldCount
+			expect(simkit.sum(sold)).toBe(1)
 			expect(simkit.total(sold, "bar")).toBe(1)
 		end
 	end)
 
-	it("doesn't hold up what the machine makes", function()
-		-- More ore than the belt below can take.
-		local drills = { { item = "ore", tier = 3 }, { item = "ore", tier = 3 } }
-		local world = column(drills, 3, join({ put("forge", 12, 10, S) }, run(12, 12, S, 10)))
-		simkit.steps(world, 500)
-		world:drainStats(1)
-		simkit.steps(world, 1000)
-		local sold = world:drainStats(1).soldCount
-		expect(simkit.total(sold, "bar")).toBe(50)
-		expect(simkit.total(sold, "ore")).toBe(150)
-	end)
-
-	it("goes one machine at a time around a loop", function()
-		-- Four forges, each in front of another.
-		local ring = {
-			put("drill", 6, 8, E),
-			put("forge", 8, 8, E),
-			put("forge", 10, 8, S),
-			put("forge", 10, 10, W),
-			put("forge", 8, 10, N),
-		}
-		local world = simkit.world(simkit.content({ { x = 6, z = 8, item = "geode" } }), ring)
-		local made, passed = 0, 0
-		for _ = 1, 400 do
-			world:step()
-			expect(simkit.broken(world)).toBe(nil)
-			local stats = world:drainStats(1)
-			made += simkit.sum(stats.produced)
-			passed += simkit.sum(stats.passed)
-			-- Each forge and the drill can only hand on one.
-			expect(simkit.sum(stats.passed) <= 5).toBe(true)
-			expect(simkit.held(world, "geode").leaving).toBe(made)
-		end
-		expect(made > 4).toBe(true)
-		expect(passed > 400).toBe(true)
-	end)
-
-	it("works for a generator", function()
+	it("lets a generator take only fuel, from any side", function()
 		local drills = { { item = "coal" }, { item = "ore" } }
-		local world = column(drills, 1, join({ put("generator", 12, 10, S) }, run(13, 12, S, 10)))
+		local world = column(drills, 1, { put("generator", 12, 10, S) })
+		local generator = simkit.id(world, 12, 10)
 		simkit.steps(world, 500)
-		world:drainStats(1)
-		for _ = 1, 10 do
-			simkit.steps(world, 100)
-			local stats = world:drainStats(1)
-			-- With power, each drill makes 6. Two of the coal are burned.
-			expect(simkit.total(stats.passed, "ore") >= 5).toBe(true)
-			expect(simkit.total(stats.passed, "coal") >= 3).toBe(true)
-			local status = world:view(1, simkit.id(world, 12, 10))
-			expect(status).toBe("Working")
-		end
+		local status, _, _, leaving, item = world:view(1, generator)
+		expect(leaving).toBe(0)
+		expect(world:drainStats(1).soldCount).toEqual({})
+		-- The ore is stuck at its side, with the coal behind it.
+		expect(status).toBe("WrongItem")
+		expect(item).toBe("ore")
 
-		-- It takes nothing in through its front.
+		-- Its front takes fuel like any other side.
 		world = simkit.world(simkit.content(), { put("generator", 12, 10, S), put("belt", 12, 12, N) })
 		local belt = world.plots[1].byId[simkit.id(world, 12, 12)]
 		Model.pushItem(world.plots[1], belt.lanes[1], 200, world.catalog.itemIndex.coal + 1024)
 		simkit.steps(world, 10)
-		expect(simkit.riding(world)).toBe(1)
+		expect(simkit.riding(world)).toBe(0)
+		expect((world:view(1, simkit.id(world, 12, 10)))).toBe("Working")
+	end)
+
+	it("never refuses anything at the Core or a Cash Portal", function()
+		local nodes = { { x = 11, z = 20, item = "geode" }, { x = 16, z = 4, item = "coal" } }
+		local world = simkit.world(
+			simkit.content(nodes),
+			join(
+				{ put("drill", 11, 20, S, { tier = 3 }), put("drill", 16, 4, S, { tier = 3 }), put("portal", 16, 8, S) },
+				run(16, 6, S, 2, 1, 3)
+			)
+		)
+		simkit.steps(world, 400)
+		world:drainStats(1)
+		simkit.steps(world, 400)
+		local sold = world:drainStats(1).soldCount
+		expect(simkit.total(sold, "geode")).toBe(80)
+		expect(simkit.total(sold, "coal")).toBe(80)
+	end)
+end)
+
+describe("status", function()
+	it("names the input an idle machine waits for", function()
+		local world = simkit.world(simkit.content(), {
+			put("assembler", 4, 4, S),
+			put("forge", 12, 4, S),
+			put("cracker", 16, 4, S),
+		})
+		world:step()
+		local function needs(x: number, z: number): string?
+			local _, _, _, _, item = world:view(1, simkit.id(world, x, z))
+			return item
+		end
+		-- With nothing, only one that takes a single thing can tell.
+		expect(needs(4, 4)).toBe(nil)
+		expect(needs(12, 4)).toBe("ore")
+		expect(needs(16, 4)).toBe("geode")
+		feed(world, 4, 4, "bar")
+		feed(world, 4, 4, "bar")
+		world:step()
+		expect(needs(4, 4)).toBe("coal")
+		feed(world, 4, 4, "coal")
+		simkit.steps(world, 25)
+		-- Done with what it had: it asks for what the recipe it ran last starts with.
+		expect(needs(4, 4)).toBe("bar")
+		feed(world, 4, 4, "coal")
+		world:step()
+		expect(needs(4, 4)).toBe("bar")
+		expect((world:view(1, simkit.id(world, 4, 4)))).toBe("IdleNoInput")
+	end)
+
+	it("names what it can't use while it works on something else", function()
+		local nodes = { { x = 4, z = 4, item = "ore" }, { x = 12, z = 0, item = "geode" } }
+		local layout = join(
+			{ put("drill", 4, 4, E, { tier = 3 }), put("drill", 12, 0, S), put("forge", 12, 4, S) },
+			run(6, 5, E, 6),
+			run(12, 2, S, 2),
+			run(13, 6, S, 16)
+		)
+		local world = simkit.world(simkit.content(nodes), layout)
+		simkit.steps(world, 400)
+		local status, _, _, _, item = world:view(1, simkit.id(world, 12, 4))
+		expect(status).toBe("Working")
+		expect(item).toBe("geode")
 	end)
 end)
 
@@ -798,7 +955,7 @@ describe("boosted recipes", function()
 		expect(station(world, 10, 4).inN).toBe(0)
 		unlock(world, "alloys")
 		simkit.steps(world, 300)
-		expect(station(world, 10, 4).inN).toBe(2)
+		expect(station(world, 10, 4).inN).toBe(3)
 	end)
 
 	it("go first when there is everything for them", function()
@@ -886,83 +1043,6 @@ describe("boosted recipes", function()
 			expect(made(each, "alloy")).toBe(6)
 		end
 		expect(copy:hash(1)).toBe(world:hash(1))
-	end)
-end)
-
-describe("leftovers", function()
-	-- A belt of bars and coal past an assembler that could also use ore and bolts.
-	local content = simkit.content({ { x = 4, z = 4, item = "bar" }, { x = 4, z = 7, item = "coal" } })
-	local layout = join(
-		{ put("drill", 4, 4, E, { tier = 2 }), put("drill", 4, 7, E), put("assembler", 12, 4, E) },
-		run(6, 5, E, 6),
-		run(6, 7, N, 2),
-		run(15, 5, E, 8),
-		run(23, 5, S, 1)
-	)
-
-	local function start(): Sim.World
-		local world = simkit.world(content, layout)
-		world:apply(1, { kind = "UnlockRecipe", recipeId = "bars" })
-		world:step()
-		return world
-	end
-
-	it("are sent on when all they do is keep other things out", function()
-		local world = start()
-		-- Nothing brings the bolt that goes with it.
-		feed(world, 12, 4, "ore")
-		simkit.steps(world, 40)
-		expect(station(world, 12, 4).inCount[world.catalog.itemIndex.ore]).toBe(1)
-		simkit.steps(world, 100)
-		expect(station(world, 12, 4).inCount[world.catalog.itemIndex.ore]).toBe(nil)
-		local stats = world:drainStats(1)
-		expect(simkit.total(stats.passed, "ore")).toBe(1)
-		simkit.steps(world, 300)
-		expect(simkit.total(world:drainStats(1).produced, "alloy") > 5).toBe(true)
-	end)
-
-	it("are kept for five seconds first", function()
-		local world = start()
-		feed(world, 12, 4, "ore")
-		local machine = station(world, 12, 4)
-		repeat
-			world:step()
-		until machine.stale > 0
-		simkit.steps(world, 48)
-		expect(machine.inN).toBe(1)
-		-- It may have to wait for room among what is passing through.
-		simkit.steps(world, 10)
-		expect(machine.inCount[world.catalog.itemIndex.ore]).toBe(nil)
-	end)
-
-	it("are kept when nothing else is waiting on them", function()
-		local alone = simkit.world(simkit.content(), { put("assembler", 12, 4, E) })
-		feed(alone, 12, 4, "bar")
-		simkit.steps(alone, 500)
-		expect(station(alone, 12, 4).inN).toBe(1)
-
-		-- Bars go past, but it only wants coal to go with the four it has.
-		local bars = simkit.world(
-			simkit.content({ { x = 4, z = 4, item = "bar" } }),
-			join({ put("drill", 4, 4, E), put("assembler", 12, 4, E) }, run(6, 5, E, 6), run(15, 5, E, 8))
-		)
-		simkit.steps(bars, 500)
-		expect(station(bars, 12, 4).inN).toBe(4)
-	end)
-
-	it("carry on being counted through a snapshot", function()
-		local world = start()
-		feed(world, 12, 4, "ore")
-		repeat
-			world:step()
-		until station(world, 12, 4).stale > 10
-		local copy = Sim.new(content)
-		copy:restore(1, world:snapshot(1))
-		for _ = 1, 200 do
-			world:step()
-			copy:step()
-			expect(copy:hash(1)).toBe(world:hash(1))
-		end
 	end)
 end)
 

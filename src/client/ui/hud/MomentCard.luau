@@ -10,6 +10,7 @@ local TweenService = game:GetService("TweenService")
 local Comfort = require("../../state/Comfort")
 local Icon = require("../components/Icon")
 local Label = require("../components/Label")
+local Lane = require("./Lane")
 local Motion = require("../Motion")
 local New = require("../New")
 local Shape = require("../components/Shape")
@@ -96,8 +97,7 @@ return function(): any
 		Name = "Moment",
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = function()
-			local lift = if not Store.buildActive() then 70 elseif Viewport.compact() then 150 else 250
-			return UDim2.new(0.5, 0, 1, -lift)
+			return UDim2.new(0.5, 0, 1, -Lane.cardLift("moment"))
 		end,
 		Size = UDim2.fromOffset(520, 210),
 		BackgroundTransparency = 1,

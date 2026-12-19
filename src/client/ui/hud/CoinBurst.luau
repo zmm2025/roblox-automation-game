@@ -1,7 +1,10 @@
 --!strict
 -- Coins that fly to the cash: from the order card when an order is finished, and from wherever Store.coins says, which
--- can also send Sparks to another anchor. Goes in a ScalingRoot.
+-- can also send Sparks to another anchor. And ore that flies from the player into the bag as it is mined by hand. They
+-- fly over the HUD, except while a screen is open: then they fly under it, so that nothing crosses the screen's panel.
+-- `CoinBurst.Over` goes in the overlay's ScalingRoot and `CoinBurst.Under` in the HUD's.
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
@@ -15,6 +18,8 @@ local Vide = require(ReplicatedStorage.Packages.Vide)
 local Viewport = require("../Viewport")
 
 local COINS = 12
+-- The most ore that flies into the bag for one swing.
+local MOST_ORE = 3
 -- The most in the air at once.
 local MOST = 44
 local SIZE = 36
@@ -33,7 +38,7 @@ end
 
 local flying = 0
 
-local function fly(root: GuiObject, from: Vector2, to: Vector2, delay: number, icon: string)
+local function fly(root: GuiObject, from: Vector2, to: Vector2, delay: number, icon: string, anchor: string)
 	if flying >= MOST then
 		return
 	end
@@ -54,7 +59,11 @@ local function fly(root: GuiObject, from: Vector2, to: Vector2, delay: number, i
 		home.Completed:Once(function()
 			flying -= 1
 			coin:Destroy()
-			if icon == "coin" then
+			if anchor == "bag" then
+				-- The pickaxe has already made its own sound.
+				Store.landBag()
+				return
+			elseif icon == "coin" then
 				Store.landCoin()
 			else
 				Store.landSpark()
@@ -65,12 +74,39 @@ local function fly(root: GuiObject, from: Vector2, to: Vector2, delay: number, i
 	end)
 end
 
-return function(): any
-	local root: Frame = New("Frame")({
-		Name = "Coins",
+local CoinBurst = {}
+
+local function layer(name: string): Frame
+	return New("Frame")({
+		Name = name,
 		BackgroundTransparency = 1,
 		Size = UDim2.fromScale(1, 1),
 	})
+end
+
+local under: Frame? = nil
+
+-- The layer under the screens. Goes in the HUD's ScalingRoot.
+function CoinBurst.Under(): any
+	local made = layer("CoinsUnder")
+	under = made
+	return made
+end
+
+-- Where the player's character is on the screen, in the pixels that AbsolutePosition counts in.
+local function characterOnScreen(): Vector2?
+	local character = Players.LocalPlayer.Character
+	local camera = workspace.CurrentCamera
+	local root = if character then character.PrimaryPart else nil
+	if root == nil or camera == nil then
+		return nil
+	end
+	local point, visible = camera:WorldToScreenPoint(root.Position)
+	return if visible then Vector2.new(point.X, point.Y) else nil
+end
+
+function CoinBurst.Over(): any
+	local over = layer("Coins")
 
 	local function throw(from: Vector2, count: number, icon: string?, anchor: string?)
 		local to = Anchors.get(anchor or "cash")
@@ -78,9 +114,10 @@ return function(): any
 			return
 		end
 		Vide.untrack(function()
+			local root = if Store.screen() ~= nil and under then under else over
 			local start, finish = inside(root, from), inside(root, centre(to))
 			for index = 1, count do
-				fly(root, start, finish, index * 0.03, icon or "coin")
+				fly(root, start, finish, index * 0.03, icon or "coin", anchor or "cash")
 			end
 			return nil
 		end)
@@ -105,5 +142,24 @@ return function(): any
 		end
 	end)
 
-	return root
+	-- Ore into the bag, each time it gets fuller.
+	local carried = Vide.untrack(Store.backpack).count
+	Vide.effect(function()
+		local count = Store.backpack().count
+		local gained = count - carried
+		carried = count
+		if gained <= 0 then
+			return
+		end
+		local from = characterOnScreen()
+		if from then
+			throw(from, math.min(gained, MOST_ORE), "ore", "bag")
+		else
+			Store.landBag()
+		end
+	end)
+
+	return over
 end
+
+return CoinBurst

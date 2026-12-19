@@ -1,5 +1,6 @@
 --!strict
--- Keeps the world moving: the pulse of everything tagged WorldPulse, dust in the air, and the lift's whoosh.
+-- Keeps the world moving: the pulse of everything tagged WorldPulse, what floats in each layer's air, and the lift's
+-- whoosh.
 
 local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
@@ -65,10 +66,11 @@ local function startPulses()
 	end)
 end
 
--- Glowing dust around the camera. Returns a function that recolours it for a layer.
-local function startDust(): (layer: number) -> ()
+-- What floats in the air around the camera: dust in the mine, spores in the hollow, glints in the rift, embers in the
+-- furnace, sparks in the vault and stars in the core. Returns a function that sets it for a layer.
+local function startAir(): (layer: number) -> ()
 	local part = Instance.new("Part")
-	part.Name = "Dust"
+	part.Name = "Air"
 	part.Anchored = true
 	part.CanCollide = false
 	part.CanQuery = false
@@ -76,18 +78,10 @@ local function startDust(): (layer: number) -> ()
 	part.Transparency = 1
 	part.Size = Vector3.new(90, 40, 90)
 
-	local dust = Instance.new("ParticleEmitter")
-	dust.LightEmission = 1
-	dust.Lifetime = NumberRange.new(4, 7)
-	dust.Rate = 26
-	dust.Speed = NumberRange.new(0.5, 2)
-	dust.SpreadAngle = Vector2.new(180, 180)
-	dust.Size = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0),
-		NumberSequenceKeypoint.new(0.3, 0.45),
-		NumberSequenceKeypoint.new(1, 0),
-	})
-	dust.Parent = part
+	local air = Instance.new("ParticleEmitter")
+	air.LightEmission = 1
+	air.SpreadAngle = Vector2.new(180, 180)
+	air.Parent = part
 	part.Parent = workspace
 
 	RunService.Heartbeat:Connect(function()
@@ -97,8 +91,23 @@ local function startDust(): (layer: number) -> ()
 		end
 	end)
 	return function(layer)
-		local palette = LayerPalettes[layer]
-		dust.Color = ColorSequence.new(Color3.fromHex(palette.glow), Color3.fromHex(palette.accent))
+		local look = LayerPalettes[layer].air
+		air.Color = ColorSequence.new(Color3.fromHex(look.from), Color3.fromHex(look.to))
+		air.Rate = look.rate
+		air.Lifetime = NumberRange.new(look.life[1], look.life[2])
+		air.Speed = NumberRange.new(look.speed[1], look.speed[2])
+		air.Acceleration = Vector3.new(0, look.rise, 0)
+		air.Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0),
+			NumberSequenceKeypoint.new(0.3, look.size),
+			NumberSequenceKeypoint.new(1, 0),
+		})
+		air.Orientation = if look.streak > 0
+			then Enum.ParticleOrientation.VelocityParallel
+			else Enum.ParticleOrientation.FacingCamera
+		air.Squash = NumberSequence.new(-look.streak)
+		air.RotSpeed = NumberRange.new(-look.turn, look.turn)
+		air.Rotation = NumberRange.new(0, if look.turn > 0 then 360 else 0)
 	end
 end
 
@@ -132,7 +141,7 @@ end
 function WorldEffects.start(liftRode: RemoteEvent): (layer: number) -> ()
 	startPulses()
 	liftRode.OnClientEvent:Connect(whoosh)
-	return startDust()
+	return startAir()
 end
 
 return WorldEffects

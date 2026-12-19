@@ -1,10 +1,12 @@
 --!strict
 --# selene: allow(mixed_table)
--- The menu buttons on the left edge. A column, or two by two on phones so the thumbstick has room.
+-- The menu buttons on the left edge, under the cash and the bag. A column, or one row on phones so the thumbstick has
+-- room under it. HudLayout says how big they are.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Anchors = require("../Anchors")
+local HudLayout = require("../HudLayout")
 local IconButton = require("../components/IconButton")
 local New = require("../New")
 local Props = require("../Props")
@@ -23,10 +25,15 @@ local BUTTONS: { { screen: Store.Screen, icon: string, label: string, fill: Them
 	{ screen = "recore", icon = "recore", label = Strings.hud.recore, fill = Theme.fills.pink },
 }
 
-return function(props: Props): any
+local Rail = {}
+
+-- How many buttons it has, for HudLayout.
+Rail.COUNT = #BUTTONS
+
+function Rail.View(props: Props): any
 	local compact = props.compact
-	local size = if compact then 50 else 78
-	local gap = if compact then 8 else 14
+	local look = HudLayout.of(compact).rail
+	local size, gap = look.size, look.gap
 
 	local buttons = {}
 	for index, button in BUTTONS do
@@ -37,7 +44,7 @@ return function(props: Props): any
 				icon = button.icon,
 				size = size,
 				label = button.label,
-				labelSize = if compact then 14 else 20,
+				labelSize = if compact then 14 else 18,
 				fill = button.fill,
 				LayoutOrder = index,
 				-- The Codex counts what there is to claim, as the server tells it.
@@ -59,14 +66,19 @@ return function(props: Props): any
 	return New("Frame")(Props.forward(props, {
 		Name = "Rail",
 		BackgroundTransparency = 1,
-		Size = if compact
-			then UDim2.fromOffset(size * 2 + gap, size * 2 + gap)
-			else UDim2.fromOffset(size, size * #BUTTONS + gap * (#BUTTONS - 1)),
+		Size = UDim2.fromOffset(
+			size * look.columns + gap * (look.columns - 1),
+			size * math.ceil(#BUTTONS / look.columns) + gap * (math.ceil(#BUTTONS / look.columns) - 1)
+		),
 		New("UIGridLayout")({
 			CellSize = UDim2.fromOffset(size, size),
 			CellPadding = UDim2.fromOffset(gap, gap),
+			FillDirectionMaxCells = look.columns,
+			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
 		buttons,
 		Props.children(props),
 	}))
 end
+
+return Rail

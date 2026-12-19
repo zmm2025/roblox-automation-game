@@ -63,13 +63,12 @@ export function layers(reports) {
 				clock(Math.max(0, ...lengths)),
 				cash(sum(waits.map((wait) => wait.couldMine))),
 				`${Math.round(100 * (1 - layer.soldRaw / layer.dug))}%`,
-				layer.passed,
 			]);
 		}
 	}
 	return {
 		title: "Layers",
-		heads: ["", "time", "earned", "income", "by hand", "waits >20 s", "waiting", "longest", "could mine", "processed", "passed"],
+		heads: ["", "time", "earned", "income", "by hand", "waits >20 s", "waiting", "longest", "could mine", "processed"],
 		rows,
 	};
 }

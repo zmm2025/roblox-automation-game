@@ -92,36 +92,52 @@ end
 
 -- Layers 4 to 6. Each of these starts at the mixed vein in front of floor 5's Core, so only one fits at a time.
 
--- Seven Generators at Mk 3, in a row, fed Bolt Crystals by a Mk 3 drill. They reach the most power in about 40 s.
+-- Seven Generators at Mk 3 in a row, each fed Bolt Crystals by a Splitter on the belt above it. A Sorter takes the
+-- Bolt Crystals out of a Mk 3 drill's mixed vein, and sends the Voltite to the Core. They reach the most power in about
+-- 40 s, and the Bolt Crystals they have no room for go on to the Core.
 do
 	local layout: Layout = {}
 	put(layout, "drill", 3, 10, S, 3, 5)
 	put(layout, "belt", 4, 12, E, nil, 5)
+	put(layout, "sorter", 5, 12, E, nil, 5, Settings.filterConfig("bolt_crystal"))
+	for z = 13, 20 do
+		put(layout, "belt", 5, z, S, nil, 5)
+	end
+	for x = 5, 9 do
+		put(layout, "belt", x, 21, E, nil, 5)
+	end
+	put(layout, "belt", 10, 21, S, nil, 5)
 	for k = 0, 6 do
-		put(layout, "generator", 5 + 2 * k, 12, E, 3, 5)
+		put(layout, "splitter", 6 + 2 * k, 12, E, nil, 5)
+		put(layout, "belt", 7 + 2 * k, 12, E, nil, 5)
+		put(layout, "generator", 6 + 2 * k, 13, E, 3, 5)
 	end
+	-- Round the rock at 20, 15.
+	put(layout, "belt", 20, 12, E, nil, 5)
+	put(layout, "belt", 21, 12, E, nil, 5)
 	for z = 12, 20 do
-		put(layout, "belt", 19, z, S, nil, 5)
+		put(layout, "belt", 22, z, S, nil, 5)
 	end
-	for x = 19, 14, -1 do
+	for x = 22, 14, -1 do
 		put(layout, "belt", x, 21, W, nil, 5)
 	end
 	put(layout, "belt", 13, 21, S, nil, 5)
 	DebugLayouts.power = layout
 end
 
--- A Sorter that sends Voltite straight into a Generator and everything else round it, so the Generator stays cold
--- until the filter is changed to Bolt Crystals.
+-- A Sorter that sends Bolt Crystals to a Splitter beside a Generator, and the Voltite round it to the Core. Whatever
+-- the Generator has no room for goes on to the Core too. With the filter changed to Voltite, the Generator gets none
+-- and goes cold.
 do
 	local layout: Layout = {}
 	put(layout, "drill", 11, 15, S, nil, 5)
 	put(layout, "belt", 12, 17, S, nil, 5)
-	put(layout, "sorter", 12, 18, S, nil, 5, Settings.filterConfig("voltite_ore"))
-	put(layout, "generator", 11, 19, S, nil, 5)
+	put(layout, "sorter", 12, 18, S, nil, 5, Settings.filterConfig("bolt_crystal"))
+	put(layout, "splitter", 12, 19, S, nil, 5)
+	put(layout, "belt", 12, 20, S, nil, 5)
 	put(layout, "belt", 12, 21, S, nil, 5)
-	put(layout, "belt", 11, 18, W, nil, 5)
+	put(layout, "generator", 10, 19, S, nil, 5)
 	for z = 18, 21 do
-		put(layout, "belt", 10, z, S, nil, 5)
 		put(layout, "belt", 13, z, S, nil, 5)
 	end
 	DebugLayouts.sorter = layout
@@ -144,14 +160,20 @@ do
 	DebugLayouts.tubes = layout
 end
 
--- An Assembler on a mixed vein, which only makes Volt Coils once the boosted recipe is unlocked. Until then it passes
--- the ore through.
+-- A Crafter that makes Volt Coils two at a time from a mixed vein, once the boosted recipe is unlocked. A Sorter sends
+-- it the Bolt Crystals, and a Splitter as much Voltite as it takes; the rest of the Voltite goes on to the Core. Until
+-- the recipe is unlocked the Crafter can't use Bolt Crystals, and says so.
 do
 	local layout: Layout = {}
 	put(layout, "drill", 11, 15, S, nil, 5)
 	put(layout, "belt", 12, 17, S, nil, 5)
-	put(layout, "assembler", 11, 18, S, nil, 5)
-	put(layout, "belt", 12, 21, S, nil, 5)
+	put(layout, "sorter", 12, 18, S, nil, 5, Settings.filterConfig("bolt_crystal"))
+	put(layout, "assembler", 11, 19, S, nil, 5)
+	put(layout, "belt", 11, 18, W, nil, 5)
+	put(layout, "belt", 10, 18, S, nil, 5)
+	put(layout, "splitter", 10, 19, S, nil, 5)
+	put(layout, "belt", 10, 20, S, nil, 5)
+	put(layout, "belt", 10, 21, S, nil, 5)
 	DebugLayouts.boost = layout
 end
 

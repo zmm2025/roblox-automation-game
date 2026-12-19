@@ -17,13 +17,13 @@ local Input = require("../input/Input")
 local JumpButton = require("./JumpButton")
 local LoadingNote = require("./hud/LoadingNote")
 local MomentCard = require("./hud/MomentCard")
+local Notices = require("./hud/Notices")
 local RevealView = require("./hud/RevealView")
 local ScalingRoot = require("./components/ScalingRoot")
 local Store = require("../state/Store")
 local Screens = require("./screens/Screens")
 local Theme = require("./Theme")
 local Ticker = require("./hud/Ticker")
-local ToastStack = require("./hud/ToastStack")
 local Tooltip = require("./components/Tooltip")
 local VaultScreen = require("./screens/VaultScreen")
 local Vide = require(ReplicatedStorage.Packages.Vide)
@@ -35,7 +35,7 @@ function App.start()
 	configureCoreGui()
 	Vide.mount(function()
 		Input.start()
-		local hud = ScalingRoot({ name = "Hud", zIndex = Theme.zIndex.hud, measure = true, Hud() })
+		local hud = ScalingRoot({ name = "Hud", zIndex = Theme.zIndex.hud, measure = true, Hud(), CoinBurst.Under() })
 		JumpButton(hud)
 		return {
 			hud,
@@ -58,11 +58,12 @@ function App.start()
 				FinaleView(),
 				MomentCard(),
 				DiscoveryCard(),
-				Banner(),
 				Ticker(),
 				GuideView(),
-				CoinBurst(),
-				ToastStack(),
+				-- Over the guide's line, which it covers on a phone for the few seconds it is up.
+				Banner(),
+				CoinBurst.Over(),
+				Notices(),
 				Tooltip.View(),
 			}),
 		}

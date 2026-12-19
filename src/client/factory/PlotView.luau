@@ -236,6 +236,15 @@ local function draw(self: PlotView, info: Types.BuildingInfo, change: Change)
 	celebrate(self, drawn, info.typeId, info.tier, change)
 end
 
+-- Lets each floor hide what dresses its nodes where something is built on them.
+local function coverNodes(self: PlotView, world: Sim.World)
+	for floor, props in self.floors do
+		FloorProps.cover(props, function(x, z)
+			return world:buildingAt(self.plotIndex, floor, x, z) ~= nil
+		end)
+	end
+end
+
 -- Draws everything in a world's plot. Leaves alone what is already right.
 function PlotView.load(self: PlotView, world: Sim.World, live: boolean)
 	self.world = world
@@ -255,6 +264,7 @@ function PlotView.load(self: PlotView, world: Sim.World, live: boolean)
 			erase(self, building, false)
 		end
 	end
+	coverNodes(self, world)
 end
 
 -- Draws a tick's changes.
@@ -331,6 +341,7 @@ function PlotView.apply(self: PlotView, world: Sim.World, events: { Types.Event 
 		draw(self, info, "none")
 		self.hooks.disturbed(plotIndex, id)
 	end
+	coverNodes(self, world)
 end
 
 -- Ahead of time -------------------------------------------------------------------------------------------------------

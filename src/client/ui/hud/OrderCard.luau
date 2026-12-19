@@ -259,11 +259,12 @@ return function(props: Props): any
 			end),
 		}),
 
-		-- In place of the bar while it waits: the button to press. The whole card presses it.
+		-- In place of the bar while it waits: the button to press. The whole card presses it. It starts at the bar's top
+		-- and stays in from the card's edge, so that breathing it never reaches the title or the edge.
 		New("Frame")({
 			Name = "Claim",
-			Position = UDim2.fromOffset(right + 2, barTop - 2),
-			Size = UDim2.new(1, -right - pad - 4, 0, layout.bar + 4),
+			Position = UDim2.fromOffset(right + 4, barTop),
+			Size = UDim2.new(1, -right - pad - 8, 0, layout.bar + 2),
 			BackgroundColor3 = Theme.colors.white,
 			Visible = waiting,
 			Anchors.set("orderClaim"),

@@ -9,11 +9,11 @@ return {
 
 	-- The title on joining, and the arrival at the player's plot.
 	opening = {
-		tagline = "Dig. Build. Sell. Break through.",
+		tagline = "Dig. Build. Sell. Go deeper.",
 		play = "Play",
 		loading = "Loading...",
 		-- Over the player as the camera lands behind them.
-		yourMine = "Your mine!",
+		yourMine = "This is your mine!",
 	},
 
 	layers = {
@@ -315,8 +315,6 @@ return {
 			start = "Sell {count}x {item} in {time}",
 			-- What it asks for when any of a kind will do.
 			anyTag = "any {tag}",
-			-- What it asked for, and what it paid.
-			win = "Rush Quest done: {count}x {item} sold in time! +{cash}",
 			expired = "Rush Quest time ran out",
 			progress = "{count}/{target}",
 			reward = "+{cash} and {sparks} Sparks",
@@ -385,6 +383,14 @@ return {
 		second_drill = {
 			prompt = "Quest going slow? Another Drill mines more",
 			why = "the quest goes faster",
+		},
+		-- A machine that can't keep up, so the Drills behind it stop.
+		bottleneck_more = {
+			prompt = "This {part} can't keep up: Upgrade it, or add a second one with a Splitter",
+		},
+		-- A machine that takes two things, fed both on one belt, waiting for one while the belt is full of the other.
+		bottleneck_sides = {
+			prompt = "This {part} needs {item}: bring each input in from its own side",
 		},
 		second_forge = {
 			prompt = "Put a Forge here: Sun Bars sell for 4x",
@@ -531,6 +537,23 @@ return {
 		recore = "Recore",
 		settings = "Settings",
 		salePopup = "+{cash}",
+		-- The bag beside the cash: what it holds, what it says when it can't hold more, and its tooltip.
+		bag = {
+			count = "{count}/{target}",
+			full = "Bag full!",
+			tip = "Your bag. Walk to the Core to sell what's in it",
+		},
+		-- What was just earned, on a card in the notices that stays long enough to read: a title, and each amount on its
+		-- own line.
+		earned = {
+			cash = "+{cash}",
+			gemCash = "+{cash} from {count} gems",
+			sparks = "+{count} Sparks",
+			event = "Event reward",
+			geodeEscaped = "Giant Geode got away",
+			rush = "Rush Quest done!",
+			rushSold = "{count}x {item} sold in time",
+		},
 		depthGauge = {
 			label = "Layer {layer}",
 			short = "L{layer}",
@@ -571,6 +594,9 @@ return {
 		moveHint = "Pick a building to move",
 		putDownHint = "Pick a new spot",
 		upgradeHint = "Pick a building to upgrade",
+		-- The line over the build bar while a tool is on: the tool, what to do with it, and how to put it away.
+		modeLine = "{tool}: {hint} · {leave}",
+		leave = { mouse = "Right-click or Q to stop", gamepad = "B to stop", touch = "Tap {tool} again to stop" },
 		-- Under an upgrade's price, with what it changes if that's known: the key that buys it.
 		upgradeBuy = "{key} again to buy",
 		upgradeBuyWith = "{change} · {key} again to buy",
@@ -630,14 +656,25 @@ return {
 	status = {
 		noInput = "Needs input",
 		outputBlocked = "Output jammed",
-		wrongItem = "Wrong item",
+		-- Over a machine refusing what is at the front of its belt.
+		wrongItem = "Can't use {item}",
 		working = "Running",
 		boosted = "Overcharged!",
 		notConnected = "Not connected",
 		needsItem = "Needs {item}",
-		-- What a machine that only passes other things through needs, where the plain one reads badly.
-		needs = {
-			geode = "Needs Geodes",
+		-- The {item} in the two above, where it isn't the item's name.
+		many = {
+			sunstone_bar = "Sun Bars",
+			geode = "Geodes",
+			prism_lens = "Prism Crystals",
+			sun_prism = "Solar Crowns",
+			glow_lantern = "Prism Lanterns",
+			ember_ingot = "Ember Ingots",
+			magma_cell = "Magma Cells",
+			heat_engine = "Blaze Engines",
+			bolt_crystal = "Bolt Crystals",
+			volt_coil = "Volt Coils",
+			storm_battery = "Storm Batteries",
 		},
 		-- On the first cell where a line stops.
 		breaks = {
@@ -743,6 +780,10 @@ return {
 		fuelOr = "{first} or {second}",
 		-- The meter: what power adds now, against the most it can.
 		meter = "+{percent}% · Max +{cap}%",
+		-- The same where there's only room for a short bar, and what the fuel hint says there.
+		short = "+{percent}%",
+		fullShort = "Max!",
+		fuelShort = "No fuel",
 		surge = "MAX POWER! Everything runs faster!",
 	},
 
@@ -751,13 +792,11 @@ return {
 		goDown = "Go Down",
 		toRim = "Top Rim",
 		lockedFloor = "Locked",
-		-- On the rail: what tapping a layer or the Rim does, and what it says when it does it.
+		-- On the layer buttons: what tapping a layer or the Rim does.
 		goTo = "{name}: tap to go",
 		here = "{name}: you are here",
 		rimShort = "Rim",
 		rimTip = "Top Rim: tap to go up",
-		going = "Off to {name}!",
-		goingRim = "Up to the Top Rim!",
 		-- Over an Item Lift, where it sends items, and on the buttons over a lift pad, where each rides to.
 		downTo = "Down to Layer {layer}",
 		upTo = "Up to Layer {layer}",
@@ -790,6 +829,8 @@ return {
 			neighborHelp = "Helped {player}! Bonus ore!",
 			-- The chip while one is up: how many hits of the five, and the time left.
 			chip = "Hyper Vein {count}/{target}",
+			-- The same where there's no room for its name.
+			chipShort = "{count}/{target}",
 			-- Over the vein itself.
 			marker = "HYPER VEIN",
 			-- To its owner, when someone else hits it.
@@ -810,9 +851,6 @@ return {
 		nextIn = "Next event in {time}",
 		active = "{time} left",
 		rewardClaimed = "Event reward! +{cash}",
-		sparkReward = "Event reward! +{count} Sparks",
-		-- Sparks for helping with the Giant Geode, when it ran out of time before it cracked.
-		geodeEscaped = "Giant Geode got away. +{count} Sparks for helping",
 		-- While Overdrive powers up.
 		charging = "Charging up...",
 		-- Over a meteor or the Giant Geode: the hits it still needs.
@@ -825,7 +863,6 @@ return {
 		-- On the event chip, while the event is on the Top Rim and the player isn't.
 		go = "Go",
 		geodeCracked = "Giant Geode cracked!",
-		geodePrize = "+{cash} from {count} gems, +{sparks} Sparks",
 		-- A new player's own meteor.
 		miniMeteor = "A meteor landed on your plot! Mine it for loot!",
 		meteorShower = {

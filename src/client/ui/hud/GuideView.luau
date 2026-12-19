@@ -1,7 +1,9 @@
 --!strict
 --# selene: allow(mixed_table)
--- What the guide says, on a banner at the top of the screen, and what it points at: a button, or whatever is in the
--- world but out of view.
+-- What the guide says, and what it points at: a button, or whatever is in the world but out of view. What it says is
+-- one slim line hanging under the Core Quest card, on the right edge: the quest says what to get done and the line says
+-- the next step towards it, so they read as one thing, and the middle of the screen stays clear. HudLayout says where
+-- it goes. A line too long for its place is drawn smaller.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -10,11 +12,15 @@ local Comfort = require("../../state/Comfort")
 local Actions = require("../../input/Actions")
 local Anchors = require("../Anchors")
 local EdgeAim = require("../EdgeAim")
+local HudLayout = require("../HudLayout")
 local Icon = require("../components/Icon")
 local KeyHint = require("../components/KeyHint")
 local Label = require("../components/Label")
+local Measure = require("../Measure")
 local Motion = require("../Motion")
 local New = require("../New")
+local NoticeLane = require("../NoticeLane")
+local Placed = require("./Placed")
 local Pointer = require(script.Parent.Parent.Parent.guide.Pointer)
 local Reachable = require("../Reachable")
 local Shape = require("../components/Shape")
@@ -23,9 +29,9 @@ local Theme = require("../Theme")
 local Vide = require(ReplicatedStorage.Packages.Vide)
 local Viewport = require("../Viewport")
 
-local REGULAR = { height = 58, text = 30, top = 76, shift = 0, buildTop = 22, buildShift = 0, gap = 8 }
--- Below what is in the corners, which nearly meet.
-local COMPACT = { height = 34, text = 18, top = 80, shift = -34, buildTop = 34, buildShift = 40, gap = 6 }
+-- The size of the line's words, and the smallest they are drawn to fit.
+local TEXT = { regular = 19, compact = 14 }
+local SMALLEST = 0.7
 
 local ARROW = 64
 local BOB = 12
@@ -34,8 +40,8 @@ local BOB_SECONDS = 0.45
 -- gauge on the right, the menu on the left while it shows, the cash and quest card at the top, and the buttons and
 -- hotbar at the bottom. See EdgeAim.
 local EDGES = {
-	regular = { side = 170, rail = 230, top = 190, bottom = 160, buildBottom = 262 },
-	compact = { side = 110, rail = 140, top = 100, bottom = 100, buildBottom = 165 },
+	regular = { side = 120, rail = 130, top = 150, bottom = 120, buildBottom = 150 },
+	compact = { side = 80, rail = 80, top = 130, bottom = 90, buildBottom = 100 },
 }
 -- From the sides while building by touch, which has buttons there.
 local BUTTONS_EDGE = 250
@@ -44,7 +50,11 @@ local LABEL_GAP = 12
 
 local KEY = "{key}"
 
-local function Banner(layout: typeof(REGULAR)): any
+local RING_ROUND = Placed.RING_ROUND
+
+local function Line(compact: boolean): any
+	local look = HudLayout.of(compact).guide
+	local fullText = if compact then TEXT.compact else TEXT.regular
 	local shown = Vide.source(nil :: Store.Guide?)
 	Vide.effect(function()
 		local guide = Store.guide()
@@ -52,19 +62,31 @@ local function Banner(layout: typeof(REGULAR)): any
 			shown(guide)
 		end
 	end)
-	local function present(): boolean
-		-- One thing at a time.
-		return Store.guide() ~= nil
-			and Store.screen() == nil
-			and Store.moment() == nil
-			and Store.banner() == nil
-			and Store.cinematic() == nil
-			and Store.reveal() == nil
+	-- With the Shop open, the line names the row the guide's hand is on. It goes along the top, over the dimmed HUD
+	-- and clear of the Shop's window, where a toast goes: one of them at a time, and the toast first.
+	local function over(): NoticeLane.Lane?
+		if
+			Store.guide() == nil
+			or Store.screen() ~= "shop"
+			or Store.cinematic() ~= nil
+			or Store.banner() ~= nil
+			or #Store.toasts() > 0
+		then
+			return nil
+		end
+		local panel = Viewport.panel()
+		local lane = NoticeLane.overScreen(HudLayout.of(compact).top, look.height, if panel then panel.top - 2 else 0)
+		return if lane.hidden then nil else lane
 	end
+	local function present(): boolean
+		return Placed.guideShown() or over() ~= nil
+	end
+	-- How big it is drawn where it is: smaller where there is little room over the Shop's window.
+	local fit = Vide.source(1)
 	local scale: UIScale = New("UIScale")({
 		Motion.animate({
 			Scale = function()
-				return if present() then 1 else 0
+				return if present() then fit() else 0
 			end,
 		}, function()
 			return if present() then Theme.motion.panelIn else Theme.motion.panelOut
@@ -90,13 +112,29 @@ local function Banner(layout: typeof(REGULAR)): any
 		return (string.gsub(string.sub(guide.text, 1, from - 1), "%s+$", "")),
 			(string.gsub(string.sub(guide.text, to + 1), "^%s+", ""))
 	end
+	local function action(): string?
+		local guide = shown()
+		return if guide and string.find(guide.text, KEY, 1, true) then guide.action else nil
+	end
+	local pad = look.height * 0.45
+	-- How big the words are drawn, so that the line is no wider than its place.
+	local function textSize(): number
+		local before, after = words()
+		local wide = Measure.text(before, fullText) + Measure.text(after, fullText)
+		if action() then
+			wide += fullText * 2.4
+		end
+		local room = look.widest - 2 * pad
+		return math.floor(fullText * math.clamp(room / math.max(wide, 1), SMALLEST, 1))
+	end
 	local function part(index: number): any
 		local function text(): string
 			return (select(index, words()))
 		end
 		return Label({
 			Text = text,
-			size = layout.text,
+			size = fullText,
+			TextSize = textSize,
 			AutomaticSize = Enum.AutomaticSize.X,
 			Size = UDim2.fromScale(0, 1),
 			LayoutOrder = index * 2,
@@ -107,53 +145,55 @@ local function Banner(layout: typeof(REGULAR)): any
 	end
 	local hints: { [string]: () -> any } = {}
 	for _, context in Actions.contexts do
-		for _, action in context.actions do
-			hints[action.name] = function()
-				return KeyHint({ action = action.name, size = layout.text * 1.15, LayoutOrder = 3 })
+		for _, one in context.actions do
+			hints[one.name] = function()
+				return KeyHint({ action = one.name, size = fullText * 1.1, LayoutOrder = 3 })
 			end
 		end
 	end
-	local function action(): string?
-		local guide = shown()
-		return if guide and string.find(guide.text, KEY, 1, true) then guide.action else nil
-	end
 
-	local function topOf(): number
-		local isBuilding = Store.buildActive()
-		-- And below the event chip, the power meter and the chips under it, however many there are.
-		return math.max(if isBuilding then layout.buildTop else layout.top, Viewport.topRowBottom() + layout.gap)
-	end
-	-- For the notices, which go below it.
+	-- Where it hangs from: the last place the layout gave it, which it keeps while it leaves. Under the card by its
+	-- right corner, or along the top by its middle.
+	local corner = Vide.source(Vector2.zero)
+	local anchor = Vide.source(Vector2.new(1, 0))
 	Vide.effect(function()
-		Viewport.guideBottom(if present() then topOf() + layout.height else 0)
-	end)
-	Vide.cleanup(function()
-		Viewport.guideBottom(0)
+		local lane = over()
+		local guide = Placed.now().guide
+		if lane then
+			anchor(Vector2.new(0.5, 0))
+			corner(Vector2.new(Viewport.size().X / 2, lane.tops[1]))
+			fit(lane.scale)
+		elseif guide then
+			anchor(Vector2.new(1, 0))
+			corner(Vector2.new(guide.right, guide.top))
+			fit(1)
+		end
 	end)
 
 	return New("Frame")({
-		Name = "Banner",
-		AnchorPoint = Vector2.new(0.5, 0),
+		Name = "GuideLine",
+		AnchorPoint = anchor,
 		Position = function()
-			local shift = if Store.buildActive() then layout.buildShift else layout.shift
-			return UDim2.new(0.5, shift, 0, topOf())
+			local at = corner()
+			return UDim2.fromOffset(at.X, at.Y)
 		end,
 		AutomaticSize = Enum.AutomaticSize.X,
-		Size = UDim2.fromOffset(0, layout.height),
+		Size = UDim2.fromOffset(0, look.height),
 		BackgroundColor3 = Theme.colors.white,
 		Visible = Motion.linger(present, Theme.motion.panelOut.Time),
 		scale,
-		Shape.corner(Theme.radius.round),
+		Shape.corner(look.height * 0.42),
 		Shape.fill(Theme.fills.purple),
-		Shape.outline(Theme.stroke.thick),
+		Shape.outline(Theme.stroke.medium),
 		New("UIPadding")({
-			PaddingLeft = UDim.new(0, layout.height * 0.5),
-			PaddingRight = UDim.new(0, layout.height * 0.5),
+			PaddingLeft = UDim.new(0, pad),
+			PaddingRight = UDim.new(0, pad),
 		}),
 		New("UIListLayout")({
 			FillDirection = Enum.FillDirection.Horizontal,
 			VerticalAlignment = Enum.VerticalAlignment.Center,
-			Padding = UDim.new(0, layout.text * 0.4),
+			Padding = UDim.new(0, fullText * 0.35),
+			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
 		part(1),
 		Vide.switch(action :: any)(hints :: any),
@@ -216,6 +256,7 @@ local function Finger(): any
 		Visible = false,
 		ZIndex = 8,
 	})
+	local ringStroke = ring:FindFirstChildOfClass("UIStroke") :: UIStroke
 	local root: Frame = New("Frame")({
 		Name = "Finger",
 		BackgroundTransparency = 1,
@@ -245,14 +286,26 @@ local function Finger(): any
 		local isBusy = Vide.untrack(Store.cinematic) ~= nil or Vide.untrack(Store.reveal) ~= nil
 		if anchor and not isBusy and isSeen(anchor, size + corner) then
 			local scale = Viewport.scale()
+			local around = if name and RING_ROUND[name] then Anchors.get(RING_ROUND[name]) else nil
+			local whole = around ~= nil and isSeen(around, size + corner)
+			if around and whole then
+				anchor = around
+			end
 			local at, span = anchor.AbsolutePosition - corner, anchor.AbsoluteSize
 			local middle = at + span / 2
 			ring.Position = UDim2.fromOffset(middle.X / scale, middle.Y / scale)
-			local grow = 10 + 8 * beat
+			-- Closer and thinner on a phone, where what is beside the target is close to it.
+			local compact = Vide.untrack(Viewport.compact)
+			-- Round a whole card it stays close, inside the room HudLayout leaves over the guide's line.
+			local grow = if whole then 2 + 4 * beat elseif compact then 4 + 4 * beat else 10 + 8 * beat
 			ring.Size = UDim2.fromOffset(span.X / scale + grow, span.Y / scale + grow)
+			ringStroke.Thickness = if compact then 3 else 5
 			ring.Visible = true
 			if middle.X < size.X * 0.2 then
 				aim(at.X + span.X, middle.Y, 90, beat)
+			elseif middle.X > size.X * 0.6 and middle.Y < size.Y * 0.4 then
+				-- The cards in the top right corner have the guide's line and the notices under them: from the left.
+				aim(at.X, middle.Y, -90, beat)
 			elseif middle.Y > size.Y * 0.4 then
 				aim(middle.X, at.Y, 0, beat)
 			else
@@ -290,7 +343,7 @@ local function Finger(): any
 		local side = if isBuilding and Vide.untrack(Store.inputMode) == "touch"
 			then math.max(edges.side, BUTTONS_EDGE)
 			else edges.side
-		local top = math.max(edges.top, Vide.untrack(Viewport.topRowBottom), Vide.untrack(Viewport.guideBottom))
+		local top = edges.top
 		local placed = EdgeAim.place({
 			width = size.X,
 			height = size.Y,
@@ -330,10 +383,10 @@ return function(): any
 	return {
 		Vide.switch(Viewport.compact)({
 			[true] = function()
-				return Banner(COMPACT)
+				return Line(true)
 			end,
 			[false] = function()
-				return Banner(REGULAR)
+				return Line(false)
 			end,
 		}),
 		Finger(),

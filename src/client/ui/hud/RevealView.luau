@@ -260,8 +260,11 @@ end
 
 local function LookChip(): any
 	local function present(): boolean
-		return Store.look() ~= nil and Store.cinematic() == nil and not Lane.current().hidden
+		local now = Lane.current()
+		return Store.look() ~= nil and Store.cinematic() == nil and now.look ~= nil and not now.hidden
 	end
+	-- Where it last was in the lane, which it keeps while it leaves.
+	local top = 0
 	local shown = Vide.source(nil :: Store.Look?)
 	Vide.effect(function()
 		local look = Store.look()
@@ -276,10 +279,12 @@ local function LookChip(): any
 
 	return New("Frame")({
 		Name = "Look",
-		AnchorPoint = Vector2.new(0.5, 0),
-		-- Under the toasts, in the lane they share.
+		AnchorPoint = Vector2.new(1, 0),
+		-- In the lane the notices share, on the right edge.
 		Position = function()
-			return UDim2.new(0.5, Lane.layout().centreShift, 0, Lane.current().chipTop)
+			local now = Lane.current()
+			top = now.look or top
+			return UDim2.fromOffset(now.right, top)
 		end,
 		AutomaticSize = Enum.AutomaticSize.X,
 		Size = UDim2.fromOffset(0, 60),
@@ -297,7 +302,7 @@ local function LookChip(): any
 		New("UIScale")({
 			Motion.animate({
 				Scale = function()
-					return if not present() then 0 else Lane.layout().chipScale * Lane.current().scale
+					return if not present() then 0 else Lane.layout().look / 60 * Lane.current().scale
 				end,
 			}, function()
 				return if present() then Theme.motion.panelIn else Theme.motion.panelOut
