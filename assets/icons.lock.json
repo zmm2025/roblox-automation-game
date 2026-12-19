@@ -41,8 +41,8 @@
 				"core_boost",
 				"ember_ingot"
 			],
-			"sha256": "f3d8540244439f4f776475e3df45700abe4534e2e3ebcceb3cb3c7ce8b4c28ff",
-			"assetId": "127289742028292"
+			"sha256": "6a0df6e392ac85f50a23a4cc067fb3d3a3ae80fe96902f3273d9f982a534cd3f",
+			"assetId": "108644266391618"
 		},
 		{
 			"icons": [
@@ -63,8 +63,17 @@
 				"volt_coil",
 				"voltite_ore"
 			],
-			"sha256": "000bb67cce69f370471dafd13459aa5e5ffe3f602246be7705ee4bbf21f40951",
-			"assetId": "134279875333444"
+			"sha256": "a0d81f282a99e07395381c8cc86ebdb5dd80882d0e947ff13406c5c86a1b9f63",
+			"assetId": "99855740867687"
+		},
+		{
+			"icons": [
+				"shop",
+				"sparkle",
+				"sparks"
+			],
+			"sha256": "efce1bd0c06570a427ab2c56ed50c12a3841742bfac59a26e7984aaac29b10ce",
+			"assetId": "103455542568284"
 		}
 	]
 }

@@ -327,4 +327,4 @@ Everything in the factory, the caves and the menus has its own model or icon. Th
 
 Nothing is built from plain parts any more. The Star Beacon is stacked from three models (base, one segment per tier, and the crown with the star), tinted with its tier's colour; the meteors, the Giant Geode's three stages and the event stage have their own models too (kit 5). The crown that stood over a Hyper Vein (`hyper_vein_fx`) is no longer used: the vein now shows on the node itself.
 
-Some interface icons are still drawn from shapes because there is no art for them yet: `star`, `meteor` and `sparkle` (used for Any Rare and for Sparks). The `bolt` icon uses the `power` art.
+Some interface icons are still drawn from shapes because there is no art for them yet: `star` and `meteor`. The `bolt` icon uses the `power` art. Sparks have their own icon (`sparks`, a blue four-point star shard); the Sparkling mark (`sparkle`, an eight-ray starburst, also used for Any Rare) is drawn in greys so it takes the colour it is shown in.
