@@ -31,21 +31,46 @@ local RIM_STUDS = 2
 -- What is on show, by plot or corner, and layer.
 type Shown = { folder: Folder, near: boolean }
 
+-- Where a piece stands, turned, leaned and hung as it says.
+local function frameOf(origin: CFrame, piece: Scenery.Piece): CFrame
+	local at = origin * CFrame.new(piece.x, piece.y, piece.z) * CFrame.Angles(0, piece.yaw, 0)
+	if piece.tilt then
+		at *= CFrame.Angles(piece.tilt, 0, 0)
+	end
+	if piece.flip then
+		at *= CFrame.Angles(math.pi, 0, 0)
+	end
+	if piece.roll then
+		at *= CFrame.Angles(0, 0, math.pi)
+	end
+	return at
+end
+
 local function draw(parent: Instance, origin: CFrame, layer: number, pieces: { Scenery.Piece }, near: boolean)
 	for _, piece in pieces do
 		if near or not piece.near then
-			local parts = Kit.place(
-				parent,
-				piece.model,
-				origin * CFrame.new(piece.x, piece.y, piece.z) * CFrame.Angles(0, piece.yaw, 0),
-				{
-					scale = Vector3.new(piece.scaleX, piece.scaleY, piece.scaleZ),
-					tint = Kit.rock(layer, piece.shade),
-				}
-			)
+			local at = frameOf(origin, piece)
+			local parts = Kit.place(parent, piece.model, at, {
+				scale = Vector3.new(piece.scaleX, piece.scaleY, piece.scaleZ),
+				tint = Kit.rock(layer, piece.shade),
+			})
 			local floating = parts.Bob
 			if floating then
 				CollectionService:AddTag(floating, "WorldBob")
+			end
+			for _, part in parts do
+				if piece.spin then
+					-- About the piece's own up axis, through its origin.
+					part.PivotOffset = part.CFrame:ToObjectSpace(at)
+					part:SetAttribute("SpinSpeed", piece.spin)
+					part:SetAttribute("SpinAxis", Vector3.yAxis)
+					CollectionService:AddTag(part, "WorldSpin")
+				elseif piece.bob and part ~= floating then
+					part:SetAttribute("BobAxis", part.CFrame:VectorToObjectSpace(Vector3.yAxis))
+					part:SetAttribute("BobMin", -piece.bob)
+					part:SetAttribute("BobMax", piece.bob)
+					CollectionService:AddTag(part, "WorldBob")
+				end
 			end
 			local lit = parts.Glow
 			-- Lights only matter close up, and each one costs an instance.

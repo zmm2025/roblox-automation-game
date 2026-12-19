@@ -16,6 +16,24 @@ export type Lighting = {
 	bloom: number,
 }
 
+-- What floats in a layer's air, round the camera.
+export type Air = {
+	-- Its two colours, which each mote fades between.
+	from: string,
+	to: string,
+	-- Motes a second, how big at the most, in studs, and how long each lasts, in seconds.
+	rate: number,
+	size: number,
+	life: { number },
+	-- How fast they set off, in studs a second, and how fast they speed up upwards, or down if less than 0.
+	speed: { number },
+	rise: number,
+	-- How far each stretches along the way it goes: 0 for round motes, more for streaks.
+	streak: number,
+	-- How fast each turns, in degrees a second, at the most.
+	turn: number,
+}
+
 export type Palette = {
 	-- Surfaces. Rock is shaded between `rock` and `wall`, the ledges are `wall`, and the ground is `floor`.
 	rock: string,
@@ -26,6 +44,7 @@ export type Palette = {
 	accent: string,
 	accent2: string,
 	lighting: Lighting,
+	air: Air,
 }
 
 local LayerPalettes: { Palette } = {
@@ -50,6 +69,17 @@ local LayerPalettes: { Palette } = {
 			contrast = 0.06,
 			bloom = 0.5,
 		},
+		air = {
+			from = "#ffb02e",
+			to = "#18c4ff",
+			rate = 22,
+			size = 0.45,
+			life = { 4, 7 },
+			speed = { 0.5, 2 },
+			rise = 0,
+			streak = 0,
+			turn = 0,
+		},
 	},
 	-- Glowcap Hollow
 	{
@@ -71,6 +101,17 @@ local LayerPalettes: { Palette } = {
 			saturation = 0.22,
 			contrast = 0.06,
 			bloom = 0.5,
+		},
+		air = {
+			from = "#7dffc0",
+			to = "#ff6bd6",
+			rate = 16,
+			size = 0.9,
+			life = { 6, 10 },
+			speed = { 0.2, 0.8 },
+			rise = 0.5,
+			streak = 0,
+			turn = 40,
 		},
 	},
 	-- Prism Rift
@@ -94,6 +135,17 @@ local LayerPalettes: { Palette } = {
 			contrast = 0.06,
 			bloom = 0.55,
 		},
+		air = {
+			from = "#ffffff",
+			to = "#4de8ff",
+			rate = 36,
+			size = 0.35,
+			life = { 0.8, 1.8 },
+			speed = { 0, 0.3 },
+			rise = 0,
+			streak = 0,
+			turn = 0,
+		},
 	},
 	-- Magma Falls
 	{
@@ -115,6 +167,17 @@ local LayerPalettes: { Palette } = {
 			saturation = 0.2,
 			contrast = 0.06,
 			bloom = 0.55,
+		},
+		air = {
+			from = "#ffde58",
+			to = "#ff5229",
+			rate = 30,
+			size = 0.3,
+			life = { 2, 4 },
+			speed = { 1, 3 },
+			rise = 3,
+			streak = 1.5,
+			turn = 0,
 		},
 	},
 	-- Storm Vault
@@ -138,6 +201,17 @@ local LayerPalettes: { Palette } = {
 			contrast = 0.08,
 			bloom = 0.55,
 		},
+		air = {
+			from = "#fff7a3",
+			to = "#ffe846",
+			rate = 18,
+			size = 0.22,
+			life = { 0.4, 0.9 },
+			speed = { 8, 14 },
+			rise = -12,
+			streak = 3,
+			turn = 0,
+		},
 	},
 	-- Star Core
 	{
@@ -159,6 +233,17 @@ local LayerPalettes: { Palette } = {
 			saturation = 0.28,
 			contrast = 0.06,
 			bloom = 0.65,
+		},
+		air = {
+			from = "#ff5acb",
+			to = "#b8ffeb",
+			rate = 14,
+			size = 0.8,
+			life = { 6, 9 },
+			speed = { 0.2, 0.6 },
+			rise = 0,
+			streak = 0,
+			turn = 90,
 		},
 	},
 }

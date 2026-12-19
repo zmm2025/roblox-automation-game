@@ -111,9 +111,11 @@ local function buildLayer(parent: Instance, layer: number)
 			Vector3.new(CORNER_WIDTH, height, 8),
 			{ name = "Pillar", color = colors.rock, material = SLATE, solid = true }
 		)
+		-- Some of them upside down, so that the corners' cracks don't repeat all the way down the shaft.
+		local upended = (index * 5 + layer * 3) % 4 < 2
 		rockWall(
 			parent,
-			face,
+			if upended then face * CFrame.new(0, height, 0) * CFrame.Angles(0, 0, math.pi) else face,
 			Vector3.new(CORNER_WIDTH, height, 1.4),
 			if (index + layer) % 2 == 0 then "rock_wall_a" else "rock_wall_b",
 			Kit.rock(layer, 0.6)

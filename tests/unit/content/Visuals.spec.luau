@@ -87,9 +87,21 @@ describe("the visuals", function()
 		for _, name in Visuals.nodes do
 			checkModel(name)
 		end
+		for _, dress in Visuals.nodeDress do
+			checkModel(dress.model)
+		end
 		checkModel(Visuals.core)
 		checkModel(Visuals.liftPad)
 		expect(missing).toEqual({})
+	end)
+
+	it("dress each layer's nodes in a model of their own", function()
+		local seen = {}
+		for _, dress in Visuals.nodeDress do
+			expect(seen[dress.model]).toBe(nil)
+			seen[dress.model] = true
+		end
+		expect(#Visuals.nodeDress).toBe(#Content.floors)
 	end)
 
 	it("dim what glows as much as the models do", function()

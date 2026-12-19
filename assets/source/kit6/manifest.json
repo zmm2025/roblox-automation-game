@@ -1,0 +1,541 @@
+{
+  "units": "studs",
+  "front": "-Y",
+  "up": "+Z",
+  "assets": [
+    {
+      "id": "mine_frame",
+      "files": {
+        "fbx": "export/mine_frame.fbx"
+      },
+      "preview": "renders/mine_frame.png",
+      "footprint_studs": [
+        14,
+        4
+      ],
+      "bounds_studs": {
+        "min": [
+          -6.8,
+          -1.5044,
+          0.0
+        ],
+        "max": [
+          6.8,
+          1.25,
+          14.34
+        ],
+        "size": [
+          13.6,
+          2.7544,
+          14.34
+        ]
+      },
+      "objects": {
+        "Body": {
+          "triangles": 360,
+          "role": "static vertex-painted mesh",
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "Glow": {
+          "triangles": 28,
+          "role": "vertex-painted neon",
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "palette": [
+        "#19D3C5",
+        "#302642",
+        "#3DE0FF",
+        "#514665",
+        "#BEFFF1",
+        "#FFBF32",
+        "#FFF19C"
+      ],
+      "glow_tint": "#FFFFFF",
+      "triangle_budget": 460
+    },
+    {
+      "id": "hanging_vines",
+      "files": {
+        "fbx": "export/hanging_vines.fbx"
+      },
+      "preview": "renders/hanging_vines.png",
+      "footprint_studs": [
+        8,
+        5
+      ],
+      "bounds_studs": {
+        "min": [
+          -3.15339,
+          -2.25208,
+          -19.53
+        ],
+        "max": [
+          3.75322,
+          2.25208,
+          0.0
+        ],
+        "size": [
+          6.90661,
+          4.50417,
+          19.53
+        ]
+      },
+      "objects": {
+        "Tint": {
+          "triangles": 24,
+          "role": "painted neutral for runtime tint",
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "Body": {
+          "triangles": 262,
+          "role": "static vertex-painted mesh",
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "Glow": {
+          "triangles": 196,
+          "role": "vertex-painted neon",
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "palette": [
+        "#66F7B1",
+        "#8FD0C4",
+        "#91FFCD",
+        "#969696",
+        "#98DBCE",
+        "#9e9e9e",
+        "#ACEDD2",
+        "#B6FFDC",
+        "#C2F9DB",
+        "#E83292",
+        "#EF389A",
+        "#FF58A4",
+        "#FF67A7",
+        "#a0a0a0",
+        "#a6a6a6",
+        "#acacac",
+        "#b0b0b0",
+        "#b5b5b5",
+        "#e2e2e2"
+      ],
+      "glow_tint": "#FFFFFF",
+      "triangle_budget": 520
+    },
+    {
+      "id": "basalt_columns",
+      "files": {
+        "fbx": "export/basalt_columns.fbx"
+      },
+      "preview": "renders/basalt_columns.png",
+      "footprint_studs": [
+        13,
+        12
+      ],
+      "bounds_studs": {
+        "min": [
+          -6.29881,
+          -5.6384,
+          0.0
+        ],
+        "max": [
+          5.27491,
+          2.862,
+          16.23613
+        ],
+        "size": [
+          11.57372,
+          8.5004,
+          16.23613
+        ]
+      },
+      "objects": {
+        "Tint": {
+          "triangles": 296,
+          "role": "painted neutral for runtime tint",
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "Glow": {
+          "triangles": 146,
+          "role": "vertex-painted neon",
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "palette": [
+        "#898989",
+        "#8b8b8b",
+        "#8c8c8c",
+        "#8e8e8e",
+        "#909090",
+        "#919191",
+        "#939393",
+        "#949494",
+        "#959595",
+        "#969696",
+        "#979797",
+        "#989898",
+        "#999999",
+        "#9a9a9a",
+        "#9b9b9b",
+        "#9d9d9d",
+        "#9f9f9f",
+        "#F64B2A",
+        "#FF5229",
+        "#FF6821",
+        "#FF851E",
+        "#FFC636",
+        "#FFDE58",
+        "#a0a0a0",
+        "#a1a1a1",
+        "#a2a2a2",
+        "#a3a3a3",
+        "#a5a5a5",
+        "#a6a6a6",
+        "#a8a8a8",
+        "#a9a9a9",
+        "#aaaaaa",
+        "#acacac",
+        "#adadad",
+        "#aeaeae",
+        "#afafaf",
+        "#b0b0b0",
+        "#bababa",
+        "#bdbdbd",
+        "#bfbfbf",
+        "#c1c1c1",
+        "#c2c2c2",
+        "#c3c3c3",
+        "#c4c4c4",
+        "#c5c5c5",
+        "#c6c6c6",
+        "#c7c7c7",
+        "#c8c8c8",
+        "#c9c9c9",
+        "#cacaca",
+        "#cbcbcb",
+        "#cccccc",
+        "#cecece",
+        "#cfcfcf",
+        "#d0d0d0",
+        "#d1d1d1",
+        "#d2d2d2",
+        "#d3d3d3",
+        "#d4d4d4",
+        "#d5d5d5",
+        "#d7d7d7",
+        "#d8d8d8",
+        "#d9d9d9",
+        "#dadada",
+        "#dbdbdb",
+        "#dcdcdc",
+        "#dddddd",
+        "#dedede",
+        "#dfdfdf",
+        "#e2e2e2",
+        "#e4e4e4",
+        "#e9e9e9",
+        "#ececec",
+        "#eeeeee",
+        "#f1f1f1"
+      ],
+      "glow_tint": "#FFFFFF",
+      "triangle_budget": 460
+    },
+    {
+      "id": "vault_rib",
+      "files": {
+        "fbx": "export/vault_rib.fbx"
+      },
+      "preview": "renders/vault_rib.png",
+      "footprint_studs": [
+        5,
+        24
+      ],
+      "bounds_studs": {
+        "min": [
+          -2.1,
+          -12.0,
+          0.0
+        ],
+        "max": [
+          2.1,
+          1.75,
+          42.0
+        ],
+        "size": [
+          4.2,
+          13.75,
+          42.0
+        ]
+      },
+      "objects": {
+        "Body": {
+          "triangles": 168,
+          "role": "static vertex-painted mesh",
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "Glow": {
+          "triangles": 108,
+          "role": "vertex-painted neon",
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "palette": [
+        "#302642",
+        "#507C81",
+        "#514665",
+        "#F2FFF8",
+        "#FFBF32",
+        "#FFDA31",
+        "#FFE846",
+        "#FFF19C"
+      ],
+      "glow_tint": "#FFFFFF",
+      "triangle_budget": 420
+    },
+    {
+      "id": "storm_cloud",
+      "files": {
+        "fbx": "export/storm_cloud.fbx"
+      },
+      "preview": "renders/storm_cloud.png",
+      "footprint_studs": [
+        17,
+        10
+      ],
+      "bounds_studs": {
+        "min": [
+          -8.324,
+          -4.79856,
+          -5.2
+        ],
+        "max": [
+          8.46076,
+          4.71045,
+          0.0
+        ],
+        "size": [
+          16.78476,
+          9.50902,
+          5.2
+        ]
+      },
+      "objects": {
+        "Tint": {
+          "triangles": 230,
+          "role": "painted neutral for runtime tint",
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "palette": [
+        "#777777",
+        "#787878",
+        "#7a7a7a",
+        "#7b7b7b",
+        "#7e7e7e",
+        "#808080",
+        "#818181",
+        "#828282",
+        "#848484",
+        "#858585",
+        "#868686",
+        "#878787",
+        "#898989",
+        "#8a8a8a",
+        "#8b8b8b",
+        "#8c8c8c",
+        "#8d8d8d",
+        "#8e8e8e",
+        "#8f8f8f",
+        "#929292",
+        "#939393",
+        "#949494",
+        "#969696",
+        "#a2a2a2",
+        "#a3a3a3",
+        "#a4a4a4",
+        "#a6a6a6",
+        "#a8a8a8",
+        "#a9a9a9",
+        "#ababab",
+        "#adadad",
+        "#aeaeae",
+        "#b1b1b1",
+        "#b2b2b2",
+        "#b4b4b4",
+        "#b5b5b5",
+        "#b6b6b6",
+        "#b9b9b9",
+        "#bbbbbb",
+        "#bdbdbd",
+        "#bfbfbf",
+        "#c0c0c0",
+        "#c1c1c1",
+        "#c3c3c3",
+        "#c4c4c4",
+        "#cccccc",
+        "#cdcdcd",
+        "#cfcfcf",
+        "#d1d1d1",
+        "#d2d2d2",
+        "#d4d4d4",
+        "#d5d5d5",
+        "#d7d7d7",
+        "#d8d8d8",
+        "#d9d9d9",
+        "#dbdbdb",
+        "#dddddd",
+        "#dfdfdf",
+        "#e0e0e0",
+        "#e2e2e2",
+        "#e3e3e3",
+        "#e4e4e4",
+        "#e5e5e5",
+        "#e6e6e6",
+        "#e7e7e7",
+        "#e8e8e8",
+        "#eaeaea",
+        "#ebebeb"
+      ],
+      "glow_tint": null,
+      "triangle_budget": 420
+    },
+    {
+      "id": "storm_bolt",
+      "files": {
+        "fbx": "export/storm_bolt.fbx"
+      },
+      "preview": "renders/storm_bolt.png",
+      "footprint_studs": [
+        4,
+        1
+      ],
+      "bounds_studs": {
+        "min": [
+          -1.83,
+          -0.3,
+          -5.79
+        ],
+        "max": [
+          1.86,
+          0.3,
+          0.0
+        ],
+        "size": [
+          3.69,
+          0.6,
+          5.79
+        ]
+      },
+      "objects": {
+        "Glow": {
+          "triangles": 38,
+          "role": "vertex-painted neon",
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "palette": [
+        "#F2FFF8",
+        "#FFDA31",
+        "#FFE846"
+      ],
+      "glow_tint": "#FFFFFF",
+      "triangle_budget": 60
+    },
+    {
+      "id": "star_ring",
+      "files": {
+        "fbx": "export/star_ring.fbx"
+      },
+      "preview": "renders/star_ring.png",
+      "footprint_studs": [
+        17,
+        17
+      ],
+      "bounds_studs": {
+        "min": [
+          -8.25708,
+          -8.25708,
+          -1.15
+        ],
+        "max": [
+          8.25708,
+          8.33916,
+          1.15
+        ],
+        "size": [
+          16.51415,
+          16.59624,
+          2.3
+        ]
+      },
+      "objects": {
+        "Glow": {
+          "triangles": 240,
+          "role": "vertex-painted neon",
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "palette": [
+        "#93FFE0",
+        "#B658C5",
+        "#BEFFF1",
+        "#E397F6",
+        "#EB63C4",
+        "#F3CEFF",
+        "#F5FBFF",
+        "#FFD8FF"
+      ],
+      "glow_tint": "#FFFFFF",
+      "triangle_budget": 320
+    }
+  ]
+}
