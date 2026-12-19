@@ -479,7 +479,8 @@ return function(): any
 				Padding = UDim.new(0, layout.gap),
 			}),
 			rows,
-			Vide.action(function(frame: ScrollingFrame)
+			Vide.action(function(instance: Instance)
+				local frame = instance :: ScrollingFrame
 				for _, property in { "CanvasPosition", "AbsoluteWindowSize", "AbsoluteCanvasSize" } do
 					frame:GetPropertyChangedSignal(property):Connect(function()
 						measure(frame)

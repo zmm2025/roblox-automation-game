@@ -190,7 +190,7 @@ describe("hitting a geode", function()
 		expect(total.gem_uncommon / 2_000).toBeCloseTo(0.265, 0.03)
 		expect(total.gem_rare / 2_000).toBeCloseTo(0.105, 0.02)
 		expect(total.gem_epic).toBe(nil)
-		expect(Mining.gem(state).item ~= "gem_secret").toBe(true)
+		expect((Mining.gem(state) :: any).item ~= "gem_secret").toBe(true)
 	end)
 
 	it("follows the Geode Cracker's weights", function()

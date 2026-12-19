@@ -130,7 +130,7 @@ function Wording.upgradeNext(id: string, level: number, cashPerSecond: number): 
 		)
 	elseif next.beltTier then
 		local lanes = Lookup.buildings.belt.tiers
-		local times = lanes[next.beltTier].speed // lanes[1].speed
+		local times = (lanes[next.beltTier].speed :: number) // (lanes[1].speed :: number)
 		return Text.fill(words.beltSpeed, { times = times })
 	elseif next.salePermille and now.salePermille then
 		local step = (next.salePermille - now.salePermille) // 10
