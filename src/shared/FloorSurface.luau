@@ -250,7 +250,9 @@ local function flagstones(list: { Slab }, random: (number, number) -> number, re
 				x1,
 				z0 + course,
 				0.5,
-				{ color = "floor", shade = shade, mix = "wall", mixBy = random(0, 0.25) }
+				{ color = "floor", shade = shade, mix = "wall", mixBy = random(0, 0.25) },
+					-- Laid a little unevenly: some stones sit lower than their neighbours.
+				-0.035 * math.floor(random(0, 2.999))
 			)
 			x = x1
 		end
