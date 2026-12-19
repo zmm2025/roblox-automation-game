@@ -50,7 +50,7 @@ return {
 		},
 		sunstone_bar = {
 			name = "Sun Bar",
-			desc = "Melted bright gold worth way more cash.",
+			desc = "Smelted Sunstone, worth way more cash.",
 		},
 		sporeglass_ore = {
 			name = "Glowspore",

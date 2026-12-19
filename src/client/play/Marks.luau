@@ -1,10 +1,13 @@
 --!strict
 -- Marks on things in the world worth walking over to, drawn on the thing itself rather than on a model over it: a ring
 -- of light on the ground round it, a beam of light rising out of it that shows from across the shaft, sparks spitting
--- off it, a light, and a word over it all that shows through walls. Their colour breathes between the mark's own and
--- the colour it's tinted, slowly enough never to flash. Each kind keeps its own few and moves them around.
+-- off it, a light, and a word over it all that shows through walls. The word comes up big, as news, and after a few
+-- seconds shrinks to a small tag that stays on the thing, so that it never sits large in the middle of the view. Their
+-- colour breathes between the mark's own and the colour it's tinted, slowly enough never to flash. Each kind keeps its
+-- own few and moves them around.
 --   local marks = Marks.pool("HyperVein", color, text, 6)
 --   local mark = marks:take()   mark:tint(oreColor)   mark:place(foot, clock)   marks:give(mark)
+-- `mark.since` is when its word came up, by os.clock: set it back to one that has been up a while, so it is small.
 
 local Comfort = require("../state/Comfort")
 local Theme = require("../ui/Theme")
@@ -21,6 +24,9 @@ export type Mark = {
 	beam: Beam,
 	light: PointLight,
 	label: TextLabel,
+	billboard: BillboardGui,
+	-- When its word came up, by os.clock.
+	since: number,
 	sparks: ParticleEmitter,
 	color: Color3,
 	tinted: Color3,
@@ -41,6 +47,15 @@ local LABEL_STUDS = 260
 local RING_STUDS = 11
 local BEAM_STUDS = 30
 local LABEL_HEIGHT = 9
+-- The word's size in pixels: big as it comes up, and small once it has been up a while.
+local LABEL_BIG = Vector2.new(250, 48)
+local LABEL_SMALL = Vector2.new(128, 26)
+-- How long it stays big, and how long it takes to shrink.
+local BIG_SECONDS = 3
+local SHRINK_SECONDS = 0.6
+-- A small pop as it comes up.
+local POP_SECONDS = 0.35
+local POP = 1.2
 local SPOUT_HEIGHT = 5
 -- How long one breath of colour takes. Well under three a second, so it never reads as a flash.
 local BREATH_SECONDS = 1.4
@@ -67,8 +82,26 @@ function Marks.breath(clock: number, still: boolean): number
 	return 0.5 + 0.5 * math.sin(clock / BREATH_SECONDS * 2 * math.pi)
 end
 
+-- How big the word is drawn, in pixels, `age` seconds after it came up.
+function Marks.labelSize(age: number): Vector2
+	if age < POP_SECONDS then
+		local through = math.max(age, 0) / POP_SECONDS
+		-- Out past its size and back.
+		return LABEL_BIG * (1 + (POP - 1) * math.sin(through * math.pi))
+	end
+	local shrink = math.clamp((age - BIG_SECONDS) / SHRINK_SECONDS, 0, 1)
+	local eased = shrink * shrink * (3 - 2 * shrink)
+	return LABEL_BIG:Lerp(LABEL_SMALL, eased)
+end
+
 local function place(self: Mark, foot: Vector3, clock: number)
 	local beat = Marks.breath(clock, Comfort.still())
+	local size = Marks.labelSize(os.clock() - self.since)
+	local wanted = UDim2.fromOffset(math.round(size.X), math.round(size.Y))
+	if self.billboard.Size ~= wanted then
+		self.billboard.Size = wanted
+		WorldLabels.setFixed(self.billboard, wanted)
+	end
 	local color = self.color:Lerp(self.tinted, beat)
 	self.ring.CFrame = CFrame.new(foot + Vector3.yAxis * 0.08) * CFrame.Angles(0, 0, math.pi / 2)
 	self.ring.Color = color
@@ -152,25 +185,44 @@ local function newMark(name: string, color: Color3, text: string): Mark
 	sparks.Parent = spout
 
 	local billboard = Instance.new("BillboardGui")
-	billboard.Size = UDim2.fromOffset(220, 40)
+	billboard.Size = UDim2.fromOffset(LABEL_SMALL.X, LABEL_SMALL.Y)
 	billboard.StudsOffsetWorldSpace = Vector3.new(0, LABEL_HEIGHT, 0)
 	billboard.AlwaysOnTop = true
 	billboard.LightInfluence = 0
 	billboard.MaxDistance = LABEL_STUDS
-	billboard.Adornee = ring
+	-- On the beam's foot, which isn't turned: the ring is turned on its side, which would turn this offset with it and
+	-- leave the word lying beside the node.
+	billboard.Adornee = base
 	billboard.Parent = folder
+	-- On a dark pill with a ring in its colour, so that it reads on any layer's floor.
+	local pill = Instance.new("Frame")
+	pill.Name = "Pill"
+	pill.Size = UDim2.fromScale(1, 1)
+	pill.BackgroundColor3 = Theme.colors.ink
+	pill.BackgroundTransparency = 0.15
+	local round = Instance.new("UICorner")
+	round.CornerRadius = UDim.new(1, 0)
+	round.Parent = pill
+	local edge = Instance.new("UIStroke")
+	edge.Color = color
+	edge.Thickness = 2
+	edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	edge.Parent = pill
+	pill.Parent = billboard
 	local label = Instance.new("TextLabel")
 	label.BackgroundTransparency = 1
-	label.Size = UDim2.fromScale(1, 1)
+	label.AnchorPoint = Vector2.new(0.5, 0.5)
+	label.Position = UDim2.fromScale(0.5, 0.5)
+	label.Size = UDim2.fromScale(0.86, 0.74)
 	label.FontFace = Theme.fonts.display
 	label.TextScaled = true
-	label.TextColor3 = color:Lerp(Color3.new(1, 1, 1), 0.45)
+	label.TextColor3 = color:Lerp(Color3.new(1, 1, 1), 0.55)
 	label.Text = text
 	local stroke = Instance.new("UIStroke")
 	stroke.Color = Theme.colors.ink
-	stroke.Thickness = 3
+	stroke.Thickness = 2
 	stroke.Parent = label
-	label.Parent = billboard
+	label.Parent = pill
 	-- Not drawn under the cash or the HUD's top strip.
 	WorldLabels.keepClear(billboard)
 
@@ -183,6 +235,8 @@ local function newMark(name: string, color: Color3, text: string): Mark
 		beam = beam,
 		light = light,
 		label = label,
+		billboard = billboard,
+		since = os.clock(),
 		sparks = sparks,
 		color = color,
 		tinted = color,
@@ -211,6 +265,7 @@ function Marks.pool(name: string, color: Color3, text: string, most: number): Po
 			mark = newMark(name, color, text)
 		end
 		local taken = mark :: Mark
+		taken.since = os.clock()
 		show(taken, true)
 		return taken
 	end

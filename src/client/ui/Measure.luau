@@ -5,6 +5,8 @@
 
 local TextService = game:GetService("TextService")
 
+local HudLayout = require("./HudLayout")
+
 local Measure = {}
 
 -- A digit's cell, as a share of the text's size: as wide as the widest digit.
@@ -63,11 +65,7 @@ end
 
 -- How wide a Chip of some height is around things that wide: its padding, the gaps between them, and its outline.
 function Measure.chip(height: number, widths: { number }): number
-	local wide = height * (0.22 + 0.42)
-	for index, width in widths do
-		wide += width + (if index > 1 then height * 0.18 else 0)
-	end
-	return math.ceil(wide + 4)
+	return HudLayout.chipWidth(height, widths)
 end
 
 return Measure

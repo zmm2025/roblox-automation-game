@@ -1,7 +1,8 @@
 --!strict
 -- Coins that fly to the cash: from the order card when an order is finished, and from wherever Store.coins says, which
 -- can also send Sparks to another anchor. And ore that flies from the player into the bag as it is mined by hand. They
--- fly over the HUD, except while a screen is open: then they fly under it, so that nothing crosses the screen's panel.
+-- fly over the HUD, except while a screen is open: then they fly under it, so that nothing crosses the screen's panel,
+-- and those that were already flying over it aren't drawn until it closes.
 -- `CoinBurst.Over` goes in the overlay's ScalingRoot and `CoinBurst.Under` in the HUD's.
 
 local Players = game:GetService("Players")
@@ -107,6 +108,10 @@ end
 
 function CoinBurst.Over(): any
 	local over = layer("Coins")
+	-- Coins already in the air when a screen opens would cross its panel: they are hidden, and still land.
+	Vide.effect(function()
+		over.Visible = Store.screen() == nil
+	end)
 
 	local function throw(from: Vector2, count: number, icon: string?, anchor: string?)
 		local to = Anchors.get(anchor or "cash")

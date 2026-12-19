@@ -226,7 +226,7 @@ local function questMet()
 	Cues.play("Unlock")
 	-- The card is put away while building, so the notices say so instead.
 	if Store.buildActive() then
-		Store.toast(Strings.orders.claimWhileBuilding, "success", "sparkle")
+		Store.toast(Strings.orders.claimWhileBuilding, "success", "trophy")
 	end
 end
 
