@@ -136,6 +136,8 @@ export type PlateExtra = {
 	tilt: number?,
 	-- Its +x +z corner broken off, this many studs along each edge.
 	chip: number?,
+	-- How its body looks, if not a paler shade of its cap.
+	body: any?,
 }
 
 -- A plate filling a rectangle of the grid less half a seam on each side: a pale body that catches the light, with a cap
@@ -157,8 +159,11 @@ local function plate(
 	local drop = math.abs(math.sin(tilt)) * (z1 - z0) / 2
 	local capTop = (more.top or 0) - drop
 	local half = seam / 2
-	local body = table.clone(look)
-	body.shade = (look.shade or 0) + 0.16
+	local body = more.body
+	if body == nil then
+		body = table.clone(look)
+		body.shade = (look.shade or 0) + 0.16
+	end
 	local parts = {}
 	box(parts, x0 + half, z0 + half, x1 - half, z1 - half, capTop + BODY_TOP, 0.3, body)
 	local cx0, cz0 = x0 + half + BEVEL * 1.5, z0 + half + BEVEL * 1.5
@@ -513,42 +518,48 @@ local function basalt(list: { Slab }, random: (number, number) -> number, rects:
 	end
 end
 
--- Layer 5, the vault: a deck of steel panels, four to each great plate, each great plate riveted at its corners, with
--- a few sunken grates and hazard stripes along the back and the shaft side.
+-- Layer 5, the vault: a deck of bevelled steel panels in bright, mid and dark steel, four great plates of them with rows
+-- of rivets along their seams, sunken grates glowing yellow from beneath, and hazard stripes along the back and the
+-- shaft side.
 local function deck(list: { Slab }, random: (number, number) -> number, rects: { Rect })
 	local panel = 3 * CELL
 	local great = SIZE / 2
+	-- Bright green steel, mid steel and dark steel. Each great plate is bright or mid, with a few panels of another.
+	local tones = { 0.34, 0.12, -0.14 }
 	local grates = 0
 	for i = 0, SIZE / panel - 1 do
 		for j = 0, SIZE / panel - 1 do
 			local x0, z0 = i * panel, j * panel
-			local which = math.floor(x0 / great) + 2 * math.floor(z0 / great)
-			local shade = (if which % 3 == 0 then 0.08 else -0.05) + tone(random) * 0.6 + falloff(x0 + 6, z0 + 6)
-			local look =
-				{ color = "floor", shade = shade + 0.12, mix = "#8fa3c0", mixBy = 0.3, material = "DiamondPlate" }
+			local base = if (math.floor(x0 / great) + math.floor(z0 / great)) % 2 == 0 then 1 else 2
+			local roll = random(0, 1)
+			local which = if roll < 0.12 then 3 elseif roll < 0.24 then 3 - base else base
+			local look = {
+				color = "floor",
+				shade = tones[which] + random(-0.03, 0.03) + falloff(x0 + 6, z0 + 6) * 0.5,
+				mix = "#8fa3c0",
+				mixBy = 0.2,
+			}
 			local middleX, middleZ = x0 + panel / 2, z0 + panel / 2
-			local isGrate = grates < 6 and random(0, 1) < 0.14 and isClear(rects, middleX, middleZ, panel / 2 + 1)
+			local isGrate = grates < 9 and random(0, 1) < 0.18 and isClear(rects, middleX, middleZ, panel / 2 + 1)
 			if isGrate then
 				grates += 1
-				-- A dark bed with slats across it, and its frame.
-				box(
-					list,
-					x0 + 0.3,
-					z0 + 0.3,
-					x0 + panel - 0.3,
-					z0 + panel - 0.3,
-					-0.26,
-					0.1,
-					{ color = "#1d2a33", shade = 0 }
-				)
-				for s = 1, 5 do
-					local sz = z0 + 1.2 + (s - 0.5) * (panel - 2.4) / 5
-					box(list, x0 + 1.2, sz - 0.45, x0 + panel - 1.2, sz + 0.45, -0.04, 0.2, {
-						color = "#596686",
-						shade = 0,
-						mix = "floor",
-						mixBy = 0.3,
-						material = "Metal",
+				-- A sunken grate with the layer's light glowing up between its slats, in a frame.
+				box(list, x0 + 0.3, z0 + 0.3, x0 + panel - 0.3, z0 + panel - 0.3, -0.24, 0.06, {
+					color = "glow",
+					mix = "floor",
+					mixBy = 0.25,
+					material = "Neon",
+					transparency = 0.3,
+					pulse = true,
+					fade = 0.6,
+				})
+				for slat = 1, 5 do
+					local sz = z0 + 1.2 + (slat - 0.5) * (panel - 2.4) / 5
+					box(list, x0 + 1.2, sz - 0.4, x0 + panel - 1.2, sz + 0.4, -0.04, 0.2, {
+						color = "floor",
+						shade = -0.35,
+						mix = "#596686",
+						mixBy = 0.4,
 					})
 				end
 				for _, edge in
@@ -575,17 +586,13 @@ local function deck(list: { Slab }, random: (number, number) -> number, rects: {
 			end
 		end
 	end
-	-- Rivets round each great plate.
-	local rivet = { color = "#d9e2f0", material = "Metal", fade = 0.35 }
-	for i = 0, 1 do
-		for j = 0, 1 do
-			local x, z = (i + 0.5) * great, (j + 0.5) * great
-			local inset = great / 2 - 1.6
-			for a = -1, 1 do
-				for b = -1, 1 do
-					if (a ~= 0 or b ~= 0) and isClear(rects, x + a * inset, z + b * inset, 0.6) then
-						disc(list, x + a * inset, z + b * inset, 0.9, 0.04, 0.06, rivet)
-					end
+	-- Rows of rivets along the seams between the great plates.
+	local rivet = { color = "#e4ecf6", fade = 0.35 }
+	for along = 3, SIZE - 3, 6 do
+		for _, side in { -1.4, 1.4 } do
+			for _, spot in { { great + side, along }, { along, great + side } } do
+				if isClear(rects, spot[1], spot[2], 0.6) then
+					disc(list, spot[1], spot[2], 0.7, 0.04, 0.06, rivet)
 				end
 			end
 		end
@@ -602,31 +609,40 @@ local function deck(list: { Slab }, random: (number, number) -> number, rects: {
 	end
 end
 
--- Layer 6, the core: polished tiles of night sky, drifting violet in two clouds of nebula, with a star chart inlaid:
--- a ring, and stars joined into constellations.
+-- Layer 6, the core: polished tiles of night sky in clear steps of shade, with two clouds of nebula glowing magenta and
+-- cyan up through glassy tiles, and a star chart set faintly into them: a ring, and stars joined into constellations.
 local function starTiles(list: { Slab }, random: (number, number) -> number, rects: { Rect })
 	local tile = 3 * CELL
-	local clouds = { { 24, 30, 26 }, { 72, 66, 30 } }
+	-- Two clouds of nebula, magenta and cyan, glowing up through glassy tiles, brightest in the middle.
+	local clouds = { { 24, 30, 26, "glow" }, { 72, 66, 30, "#3fe0ff" } }
 	for i = 0, SIZE / tile - 1 do
 		for j = 0, SIZE / tile - 1 do
 			local x0, z0 = i * tile, j * tile
 			local x, z = x0 + tile / 2, z0 + tile / 2
-			local nebula = 0
+			local nebula, glow = 0, "glow"
 			for _, cloud in clouds do
 				local d = math.sqrt((x - cloud[1]) ^ 2 + (z - cloud[2]) ^ 2) / cloud[3]
-				nebula = math.max(nebula, 1 - d)
+				if 1 - d > nebula then
+					nebula, glow = 1 - d, cloud[4]
+				end
 			end
-			plate(list, x0, z0, x0 + tile, z0 + tile, 0.4, {
+			local look = {
 				color = "floor",
-				shade = tone(random) + falloff(x, z),
+				shade = tone(random) * 1.5 + 0.1 + falloff(x, z),
 				mix = "accent2",
-				mixBy = math.max(nebula, 0) * 0.45 + random(0, 0.06),
-			}, { top = if (i + j) % 2 == 0 then 0 else -0.05 })
+				mixBy = math.max(nebula, 0) * 0.35 + random(0, 0.08),
+			}
+			local extra: PlateExtra = { top = if (i + j) % 2 == 0 then 0 else -0.05 }
+			if nebula > 0.25 and isClear(rects, x, z, tile / 2) then
+				look.transparency = 0.2 + 0.4 * nebula
+				extra.body = { color = glow, mix = "floor", mixBy = 0.3 - 0.25 * nebula, material = "Neon" }
+			end
+			plate(list, x0, z0, x0 + tile, z0 + tile, 0.4, look, extra)
 		end
 	end
 	local cx, cz, radius = 48, 44, 34
 	local count = 24
-	local ring = { color = "glow", mix = "floor", mixBy = 0.3, material = "Neon", transparency = 0.55, fade = 0.75 }
+	local ring = { color = "glow", mix = "floor", mixBy = 0.5, material = "Neon", transparency = 0.65, fade = 0.75 }
 	for i = 0, count - 1 do
 		local a, b = i * math.pi * 2 / count, (i + 1) * math.pi * 2 / count
 		clearLine(
@@ -646,12 +662,12 @@ local function starTiles(list: { Slab }, random: (number, number) -> number, rec
 		{ { 62, 56 }, { 72, 48 }, { 80, 58 }, { 74, 70 }, { 62, 56 } },
 		{ { 22, 62 }, { 30, 72 }, { 42, 66 } },
 	}
-	local line = { color = "accent", mix = "floor", mixBy = 0.3, material = "Neon", transparency = 0.65, fade = 0.75 }
-	local star = { color = "accent", mix = "glow", mixBy = 0.3, material = "Neon", transparency = 0.35, fade = 0.75 }
+	local line = { color = "accent", mix = "floor", mixBy = 0.5, material = "Neon", transparency = 0.72, fade = 0.75 }
+	local star = { color = "accent", mix = "floor", mixBy = 0.4, material = "Neon", transparency = 0.5, fade = 0.75 }
 	for _, constellation in stars do
 		for i, one in constellation do
 			if isClear(rects, one[1], one[2], 1) then
-				disc(list, one[1], one[2], 1.2, 0.05, 0.05, star)
+				disc(list, one[1], one[2], 1, 0.05, 0.05, star)
 			end
 			local nextStar = constellation[i + 1]
 			if nextStar then
