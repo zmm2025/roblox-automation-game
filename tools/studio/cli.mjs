@@ -8,7 +8,8 @@ import { StudioError } from "./client.mjs";
 import { runHold, stopHold } from "./hold.mjs";
 import { saveImage } from "./image.mjs";
 import { keyActions, mouseActions, navigationTarget } from "./input.mjs";
-import { StudioSession } from "./session.mjs";
+import { killStudio, moveWindow } from "./process.mjs";
+import { StudioSession, startOn } from "./session.mjs";
 
 const USAGE = `usage: node tools/studio/cli.mjs <command> [--studio <id|name>] [--timeout <ms>]
 
@@ -22,7 +23,10 @@ const USAGE = `usage: node tools/studio/cli.mjs <command> [--studio <id|name>] [
   key <shorthand | JSON | @file>          key press E     key hold W 1500 then press Space
   mouse <shorthand | JSON | @file>        mouse click 400 300     mouse click LocalPlayer.PlayerGui.Hud.Button
   navigate <x> <y> <z> | <path> [--speed N]
-  open <path.rbxl>    close [--discard]    save
+  open <path.rbxl>                        stop Studio and start it again on this place (nothing is saved)
+  close                                   stop Studio (nothing is saved)
+  save
+  window park | show | status             move Studio's window off every screen, or back onto the main one
   call <tool> [<JSON> | @file | -]        call any Studio tool
   tools                                   list Studio's tools
   test-multiplayer --players N [--args <JSON | @file>]
@@ -213,16 +217,31 @@ const commands = {
 		},
 	},
 
+	// A place is never closed from inside Studio, which can bring up its "Save changes?" prompt: see process.mjs.
 	open: {
-		run: async (session, [file]) => {
+		connect: false,
+		run: async (session, [file], flags) => {
 			if (!file) throw new UsageError("open needs the path of a .rbxl file.");
 			if (!existsSync(file)) throw new StudioError(`${path.resolve(file)} does not exist.`);
-			console.log(await session.openPlace(path.resolve(file)));
+			const opened = await startOn(path.resolve(file), {
+				...(flags.timeout && { callTimeoutMs: positiveNumber(flags.timeout, "--timeout") }),
+			});
+			await opened.close();
+			console.log(`Opened ${path.resolve(file)}`);
 		},
 	},
 
 	close: {
-		run: async (session, words, flags) => console.log(await session.closePlace({ discard: flags.discard === true })),
+		connect: false,
+		run: async () => console.log((await killStudio()) > 0 ? "Stopped Studio." : "Studio was not running."),
+	},
+
+	window: {
+		connect: false,
+		run: async (session, [action]) => {
+			if (!["park", "show", "status"].includes(action)) throw new UsageError("window needs park, show or status.");
+			console.log(moveWindow(action));
+		},
 	},
 
 	save: { run: async (session) => console.log((await session.tool("save_place")).text) },
@@ -230,6 +249,9 @@ const commands = {
 	call: {
 		run: async (session, [tool, json]) => {
 			if (!tool) throw new UsageError("call needs a tool name. List them with: tools");
+			if (tool === "close_place" || tool === "open_place") {
+				throw new UsageError(`${tool} can leave Studio stuck on its "Save changes?" prompt. Use open or close.`);
+			}
 			const result = await session.tool(tool, json === undefined ? {} : readJson(json));
 			if (result.text) console.log(result.text);
 			result.images.forEach((image, i) => console.log(saveImage(image, `${tool}-${Date.now()}-${i}.png`)));
@@ -262,6 +284,7 @@ async function main() {
 
 	const command = Object.hasOwn(commands, name) ? commands[name] : null;
 	if (!command) throw new UsageError(`Unknown command "${name}".`);
+	if (command.connect === false) return command.run(null, words, flags);
 	const session = await StudioSession.open({
 		studio: flags.studio,
 		select: command.select !== false,
