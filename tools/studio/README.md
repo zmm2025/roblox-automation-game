@@ -125,6 +125,7 @@ The scripts in [tests/studio](../../tests/studio) run inside a playtest and prin
 
 - `exec` prints only the first value returned. A table with both list items and named keys loses the named keys.
 - `exec` gets its own copy of every module it requires, so reading or changing a service from `exec` does not touch the running game. Go through `ServerStorage.PlayDebug` or `SimDebug` instead.
+- `exec` in a playtest sets the camera back to `Custom` when it returns, so a view that a script sets up is gone by the time `capture` runs. `capture` is a call of its own, not part of the script, so give it the view with `--camera` and `--look`, which set it for that frame.
 - PowerShell treats a bare `@file` as splatting, so quote it: `'@args.json'`.
 - `hold` keeps running the code it started with. After changing it, run `hold --stop`.
 - `capture` takes about 2.8 seconds a frame, so a clip made from captures is a time-lapse. The follow camera often faces the character; use `--camera` and `--look`.

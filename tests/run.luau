@@ -23,6 +23,10 @@ local function findSpecs(dir: string, found: { string }): { string }
 	return found
 end
 
+local seedText = process.env.TEST_SEED
+if seedText then
+	math.randomseed(tonumber(seedText) :: number)
+end
 local filter: string? = process.args[1]
 local specs = findSpecs(ROOT, {})
 table.sort(specs)
