@@ -22,6 +22,9 @@ What is still open in v1, as of December 2026. Remove an entry when it is fixed 
 - **"Away" is a guess:** rewards in the notices wait while the game's window is in the background or nothing has been pressed, moved or touched for 15 s. A player who watches without touching anything for longer sees them wait until they do, and a scripted Studio playtest with no input holds them for good unless the `presence` test command says the player is there.
 - **Returning players land on their deepest layer:** the floor a player was last on isn't saved, so the arrival after the title takes a returning player to their deepest layer instead.
 
+- **Other layers' floors are flat from afar:** only the open floors of the layer the player is in are drawn with relief. Floors on other layers, glimpsed across or down the shaft, keep the server's flat floor and pattern.
+- **Studio hung once with a playtest idle:** with every layer open, a factory on each and the relief drawn, Studio stopped answering for 20 s while nothing was being run, and the watchdog killed it. It did not happen again in the next playtest. The cause is not known.
+
 ## Planned, not built
 
 - Server leaderboards.

@@ -18,7 +18,7 @@ local FloorGrid = {}
 local LINE_WIDTH = 0.14
 -- Every this many cells, a thicker line.
 local MAJOR = 4
--- Over the build floor's pattern (see Scenery.ground), which is no more than 0.07 up.
+-- Over the build floor's pattern (see Scenery.ground and FloorSurface), which is no more than 0.07 up.
 local LIFT = 0.1
 -- How far the build floor's pattern fades towards nothing while the grid shows, so the grid, the ghost and the marks
 -- read over it.
@@ -99,6 +99,18 @@ function FloorGrid.start()
 			line.part.Color = if line.major then major else minor
 		end
 	end
+
+	-- The client draws some of a floor's pattern itself, see FloorSurface, and does it after arriving on its layer.
+	CollectionService:GetInstanceAddedSignal("BuildFloorPattern"):Connect(function(instance: Instance)
+		if not instance:IsA("BasePart") then
+			return
+		end
+		local part = instance :: BasePart
+		if part:GetAttribute("Plot") == shownPlot and part:GetAttribute("Floor") == shownFloor then
+			table.insert(patterns, part)
+			shade(part, level)
+		end
+	end)
 
 	local function fade(to: number)
 		level = to
