@@ -49,6 +49,20 @@ export type Plate = {
 -- north-west cell, and `size` how many cells it is across.
 export type Target = { floor: number, x: number, z: number, size: number, color: Color3, loud: boolean }
 
+-- A see-through sheet laid over the deck of a dragged line of belts, so the line reads as one green or red piece. `x`
+-- and `z` are its north-west cell; `width` and `depth` are in cells. A straight run is as narrow as a belt's deck across
+-- it, and a corner covers its whole cell.
+export type Slab = {
+	floor: number,
+	x: number,
+	z: number,
+	width: number,
+	depth: number,
+	color: Color3,
+	corner: boolean,
+	alongX: boolean,
+}
+
 export type Arrow = { floor: number, x: number, z: number, dir: number, color: Color3 }
 
 -- A word over a place on the floor. `x` and `z` are in cells, with fractions.
@@ -60,6 +74,7 @@ export type Scene = {
 	plotIndex: number,
 	ghosts: { Ghost },
 	plates: { Plate },
+	slabs: { Slab }?,
 	arrows: { Arrow },
 	tags: { Tag },
 	targets: { Target },
@@ -92,6 +107,11 @@ local MOST_SPARE = 60
 -- Roblox only draws so many at once.
 local MOST_OUTLINES = 24
 local PLATE_HEIGHT = 0.12
+-- A slab lies just over a belt's deck and under its arrows, as wide as the deck.
+local SLAB_LIFT = 0.82
+local SLAB_HEIGHT = 0.04
+local SLAB_ACROSS = 3
+local SLAB_TRANSPARENCY = 0.45
 -- How much of the colour for good or bad a ghost takes on.
 local GOOD_TINT = 0.45
 local BAD_TINT = 0.9
@@ -113,6 +133,7 @@ local shown: { [string]: Shown } = {}
 local spare: { [string]: { Model } } = {}
 local spareCount = 0
 local plates: { Part } = {}
+local slabs: { Part } = {}
 local arrows: { ArrowParts } = {}
 local tags: { BillboardGui } = {}
 type TargetParts = { bars: { Part }, beam: Part }
@@ -248,6 +269,35 @@ local function showPlates(plotIndex: number, list: { Plate })
 	end
 	for i = #list + 1, #plates do
 		plates[i].Parent = nil
+	end
+end
+
+local function newSlab(): Part
+	local part = Pieces.block(Vector3.one, Color3.new(1, 1, 1), Enum.Material.SmoothPlastic)
+	part.Name = "Slab"
+	part.CastShadow = false
+	return part
+end
+
+local function showSlabs(plotIndex: number, list: { Slab })
+	for i, slab in list do
+		local part: Part = slabs[i] or newSlab()
+		slabs[i] = part
+		local x, z = slab.x + (slab.width - 1) / 2, slab.z + (slab.depth - 1) / 2
+		local alongX = slab.alongX
+		local long = math.max(slab.width, slab.depth) * CELL
+		local across = if slab.corner then CELL else SLAB_ACROSS
+		part.Size = if slab.corner
+			then Vector3.new(CELL, SLAB_HEIGHT, CELL)
+			elseif alongX then Vector3.new(long, SLAB_HEIGHT, across)
+			else Vector3.new(across, SLAB_HEIGHT, long)
+		part.CFrame = WorldConfig.cellToWorld(plotIndex, slab.floor, x, z) * CFrame.new(0, SLAB_LIFT, 0)
+		part.Color = slab.color
+		part.Transparency = SLAB_TRANSPARENCY
+		part.Parent = folder
+	end
+	for i = #list + 1, #slabs do
+		slabs[i].Parent = nil
 	end
 end
 
@@ -482,6 +532,7 @@ function Ghosts.show(wanted: Scene?)
 	local plotIndex = if wanted then wanted.plotIndex else 0
 	showGhosts(plotIndex, if wanted then wanted.ghosts else {})
 	showPlates(plotIndex, if wanted then wanted.plates else {})
+	showSlabs(plotIndex, if wanted and wanted.slabs then wanted.slabs else {})
 	showArrows(if wanted then wanted.arrows else {})
 	showTags(plotIndex, if wanted then wanted.tags else {})
 	showTargets(if wanted then wanted.targets else {})
