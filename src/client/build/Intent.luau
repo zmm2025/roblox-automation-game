@@ -20,7 +20,7 @@ local Spot = require(script.Parent.Spot)
 local Types = require(ReplicatedStorage.Shared.sim.Types)
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Text = require(ReplicatedStorage.Shared.util.Text)
-local Throughput = require(ReplicatedStorage.Shared.rules.Throughput)
+local UpgradeOffer = require(script.Parent.UpgradeOffer)
 local Upgrades = require(ReplicatedStorage.Shared.rules.Upgrades)
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
 
@@ -35,8 +35,13 @@ export type Intent = {
 	-- Where to put the price, and which way a single building ends up facing.
 	at: Vector3?,
 	rot: number?,
-	-- What it changes, said under the price: "30 to 60 a minute".
+	-- What it changes, said under the price: "Level 2: 30 to 60/min".
 	note: string?,
+	-- Where the spot is taken, what is in it ("Drill is here"), and what to do instead ("Try an empty spot").
+	blocker: string?,
+	hint: string?,
+	-- Whether what is in the way is one just like it, in the same spot: nothing is drawn in red then.
+	isTwin: boolean?,
 }
 
 -- What the player has in hand, and where they're pointing.
@@ -87,6 +92,10 @@ local function newIntent(hand: Hand): Intent
 		},
 		at = nil,
 		rot = nil,
+		note = nil,
+		blocker = nil,
+		hint = nil,
+		isTwin = nil,
 	}
 end
 
@@ -221,6 +230,51 @@ local function takeUp(intent: Intent, buildings: { Preview.Building })
 	end
 end
 
+-- Where a building can't go because something is in the spot: says what is in it and what to do instead, rings what
+-- is in it in red, and leaves out the ghost of a building that would stand exactly where one like it already does (just
+-- placed, say), so that a red copy doesn't sit over the real one as if it had failed.
+local function explainTaken(
+	intent: Intent,
+	preview: Preview.Preview,
+	building: { typeId: string, x: number, z: number, rot: number },
+	floor: number,
+	ignoreId: number?
+): boolean
+	local reason = intent.reason
+	if reason ~= Reason.Occupied and reason ~= Reason.Blocked then
+		return false
+	end
+	local typeId = building.typeId
+	intent.hint = if Kinds.of[typeId] == "drill" then Strings.build.reasons.tryNode else Strings.build.reasons.tryEmpty
+	local width, depth = Kinds.size(typeId, building.rot)
+	local seen: { [number]: boolean } = {}
+	local isTwin = false
+	for cellZ = building.z, building.z + depth - 1 do
+		for cellX = building.x, building.x + width - 1 do
+			local there = preview:at(floor, cellX, cellZ)
+			if there and there.id ~= ignoreId and not seen[there.id] then
+				seen[there.id] = true
+				if intent.blocker == nil then
+					local name = (Strings.buildings :: any)[there.typeId]
+					intent.blocker = Text.fill(
+						Strings.build.reasons.occupiedBy,
+						{ name = if name then name.name else Strings.build.reasons.occupied }
+					)
+				end
+				local same = there.typeId == typeId and there.x == building.x and there.z == building.z
+				if there.id > 0 then
+					table.insert(
+						intent.scene.outlines,
+						{ id = there.id, color = if same then Ghosts.WHITE else Ghosts.BAD }
+					)
+				end
+				isTwin = isTwin or same
+			end
+		end
+	end
+	return isTwin
+end
+
 -- Placing a building.
 function Intent.place(preview: Preview.Preview, hand: Hand, typeId: string): Intent
 	local intent = newIntent(hand)
@@ -252,7 +306,16 @@ function Intent.place(preview: Preview.Preview, hand: Hand, typeId: string): Int
 	if Kinds.of[typeId] == "drill" then
 		drawNodes(intent, preview, floor, x, z)
 	end
+	local isTwin = explainTaken(intent, preview, { typeId = typeId, x = x, z = z, rot = rot }, floor, nil)
 	drawBuilding(intent, hand, { typeId = typeId, tier = tier, config = config, x = x, z = z, rot = rot })
+	if isTwin then
+		intent.isTwin = true
+		intent.scene.ghosts = {}
+		intent.scene.arrows = {}
+		intent.scene.tags = {}
+		intent.scene.plates = {}
+		intent.scene.targets = {}
+	end
 	return intent
 end
 
@@ -272,6 +335,7 @@ function Intent.move(preview: Preview.Preview, hand: Hand, building: Preview.Bui
 	if Kinds.of[typeId] == "drill" then
 		drawNodes(intent, preview, floor, x, z)
 	end
+	explainTaken(intent, preview, { typeId = typeId, x = x, z = z, rot = rot }, floor, building.id)
 	drawBuilding(
 		intent,
 		hand,
@@ -485,10 +549,11 @@ function Intent.remove(preview: Preview.Preview, hand: Hand, drag: Drag?, pointe
 	return intent
 end
 
--- What upgrading these buildings by a Mk changes, when they are all the same kind at the same Mk.
+-- What upgrading these buildings by a Level gives, when they are all the same kind at the same Level: the same words as
+-- the Upgrade button on a building's card (see UpgradeOffer).
 local function upgradeNote(buildings: { Preview.Building }): string?
 	local first = buildings[1]
-	if first == nil then
+	if first == nil or Upgrades.isLane(first.typeId) then
 		return nil
 	end
 	for _, building in buildings do
@@ -496,13 +561,7 @@ local function upgradeNote(buildings: { Preview.Building }): string?
 			return nil
 		end
 	end
-	local kind, now = Throughput.of(first.typeId, first.tier)
-	local _, after = Throughput.of(first.typeId, first.tier + 1)
-	if kind == nil or after <= now then
-		return nil
-	end
-	local template = if kind == "boost" then Strings.selection.upgradeBoost else Strings.selection.upgradeRate
-	return Text.fill(template, { from = now, to = after })
+	return if Quote.upgrade(first) then UpgradeOffer.gives(first.typeId, first.tier) else nil
 end
 
 -- Upgrades one building by a Mk, or everything in a drag that can be and that there's cash for.
