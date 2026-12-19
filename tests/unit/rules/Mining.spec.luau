@@ -329,7 +329,7 @@ describe("Hyper Veins", function()
 			simkit.put("belt", 11, 20, 2),
 			simkit.put("belt", 11, 21, 2),
 			simkit.put("forge", 4, 4, 2),
-			simkit.put("drill", 11, 16, 2, { floor = 2 }),
+			simkit.put("drill", 8, 12, 2, { floor = 2 }),
 			simkit.put("forge", 4, 4, 2, { floor = 2 }),
 		}
 		world:apply(1, { kind = "LoadLayout", buildings = layout })

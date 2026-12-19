@@ -118,10 +118,10 @@ describe("coming back", function()
 		local player = join(session)
 		savekit.reach(session, player, 2)
 		savekit.build(session, player, {
-			{ typeId = "sorter", floor = 1, x = 2, z = 12, rot = 0, tier = 2, filter = "sunstone_bar" },
-			{ typeId = "sorter", floor = 1, x = 3, z = 12, rot = 0, tier = 1, filter = "any_variant" },
-			{ typeId = "lift", floor = 1, x = 4, z = 12, rot = 1, tier = 3, config = 0 },
-			{ typeId = "lift", floor = 2, x = 5, z = 12, rot = 1, tier = 1, config = 1 },
+			{ typeId = "sorter", floor = 1, x = 2, z = 15, rot = 0, tier = 2, filter = "sunstone_bar" },
+			{ typeId = "sorter", floor = 1, x = 3, z = 15, rot = 0, tier = 1, filter = "any_variant" },
+			{ typeId = "lift", floor = 1, x = 4, z = 15, rot = 1, tier = 3, config = 0 },
+			{ typeId = "lift", floor = 2, x = 5, z = 15, rot = 1, tier = 1, config = 1 },
 		})
 		local before = layoutOf(session, player)
 		expect(before[1].filter).toBe("sunstone_bar")

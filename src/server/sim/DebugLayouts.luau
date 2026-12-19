@@ -66,24 +66,23 @@ end
 -- About 260 buildings and 500 items, for measuring.
 do
 	local layout: Layout = {}
-	put(layout, "drill", 11, 5, N, 3)
+	put(layout, "drill", 12, 4, N, 3)
 	belts(layout, {
-		{ 12, 4 },
-		{ 0, 4 },
-		{ 0, 3 },
-		{ 22, 3 },
+		{ 13, 3 },
+		{ 3, 3 },
+		{ 3, 2 },
 		{ 22, 2 },
-		{ 0, 2 },
-		{ 0, 1 },
 		{ 22, 1 },
-		{ 22, 0 },
+		{ 0, 1 },
+		{ 0, 0 },
 		{ 23, 0 },
 		{ 23, 21 },
 		{ 13, 21 },
 	}, S)
-	put(layout, "drill", 4, 9, S, 3)
-	put(layout, "drill", 18, 9, S, 3)
-	belts(layout, { { 0, 11 }, { 21, 11 }, { 21, 12 }, { 0, 12 }, { 0, 13 }, { 21, 13 }, { 21, 14 }, { 0, 14 } }, S)
+	put(layout, "drill", 3, 10, S, 3)
+	put(layout, "drill", 19, 7, S, 3)
+	belts(layout, { { 19, 9 }, { 19, 11 } }, S)
+	belts(layout, { { 21, 12 }, { 0, 12 }, { 0, 13 }, { 21, 13 }, { 21, 14 }, { 0, 14 } }, S)
 	belts(layout, { { 0, 15 }, { 0, 21 }, { 10, 21 } }, S)
 	put(layout, "drill", 16, 16, N, 3)
 	belts(layout, { { 17, 15 }, { 2, 15 }, { 2, 20 }, { 11, 20 }, { 11, 21 } }, S)
@@ -94,31 +93,32 @@ end
 
 -- Seven Generators at Mk 3 in a row, each fed Bolt Crystals by a Splitter on the belt above it. A Sorter takes the
 -- Bolt Crystals out of a Mk 3 drill's mixed vein, and sends the Voltite to the Core. They reach the most power in about
--- 40 s, and the Bolt Crystals they have no room for go on to the Core.
+-- 50 s, and the Bolt Crystals they have no room for go on to the Core.
 do
 	local layout: Layout = {}
 	put(layout, "drill", 3, 10, S, 3, 5)
-	put(layout, "belt", 4, 12, E, nil, 5)
-	put(layout, "sorter", 5, 12, E, nil, 5, Settings.filterConfig("bolt_crystal"))
-	for z = 13, 20 do
-		put(layout, "belt", 5, z, S, nil, 5)
+	for z = 12, 14 do
+		put(layout, "belt", 4, z, S, nil, 5)
 	end
-	for x = 5, 9 do
+	-- Voltite goes straight on to the Core, and the Bolt Crystals aside to the Generators.
+	put(layout, "sorter", 4, 15, S, nil, 5, Settings.filterConfig("voltite_ore"))
+	for z = 16, 20 do
+		put(layout, "belt", 4, z, S, nil, 5)
+	end
+	for x = 4, 9 do
 		put(layout, "belt", x, 21, E, nil, 5)
 	end
 	put(layout, "belt", 10, 21, S, nil, 5)
 	for k = 0, 6 do
-		put(layout, "splitter", 6 + 2 * k, 12, E, nil, 5)
-		put(layout, "belt", 7 + 2 * k, 12, E, nil, 5)
-		put(layout, "generator", 6 + 2 * k, 13, E, 3, 5)
+		put(layout, "splitter", 5 + 2 * k, 15, E, nil, 5)
+		put(layout, "belt", 6 + 2 * k, 15, E, nil, 5)
+		put(layout, "generator", 5 + 2 * k, 16, E, 3, 5)
 	end
-	-- Round the rock at 20, 15.
-	put(layout, "belt", 20, 12, E, nil, 5)
-	put(layout, "belt", 21, 12, E, nil, 5)
-	for z = 12, 20 do
-		put(layout, "belt", 22, z, S, nil, 5)
+	put(layout, "belt", 19, 15, S, nil, 5)
+	for z = 16, 20 do
+		put(layout, "belt", 19, z, S, nil, 5)
 	end
-	for x = 22, 14, -1 do
+	for x = 19, 14, -1 do
 		put(layout, "belt", x, 21, W, nil, 5)
 	end
 	put(layout, "belt", 13, 21, S, nil, 5)
@@ -130,7 +130,9 @@ end
 -- and goes cold.
 do
 	local layout: Layout = {}
-	put(layout, "drill", 11, 15, S, nil, 5)
+	put(layout, "drill", 11, 13, S, nil, 5)
+	put(layout, "belt", 12, 15, S, nil, 5)
+	put(layout, "belt", 12, 16, S, nil, 5)
 	put(layout, "belt", 12, 17, S, nil, 5)
 	put(layout, "sorter", 12, 18, S, nil, 5, Settings.filterConfig("bolt_crystal"))
 	put(layout, "splitter", 12, 19, S, nil, 5)
@@ -147,7 +149,9 @@ end
 -- to its Core. A second pair on another colour does the same from the other side.
 do
 	local layout: Layout = {}
-	put(layout, "drill", 11, 15, S, nil, 5)
+	put(layout, "drill", 11, 13, S, nil, 5)
+	put(layout, "belt", 12, 15, S, nil, 5)
+	put(layout, "belt", 12, 16, S, nil, 5)
 	put(layout, "tube_in", 12, 17, S, nil, 5, 3)
 	put(layout, "tube_out", 12, 19, S, nil, 6, 3)
 	put(layout, "belt", 12, 20, S, nil, 6)
@@ -165,7 +169,9 @@ end
 -- the recipe is unlocked the Crafter can't use Bolt Crystals, and says so.
 do
 	local layout: Layout = {}
-	put(layout, "drill", 11, 15, S, nil, 5)
+	put(layout, "drill", 11, 13, S, nil, 5)
+	put(layout, "belt", 12, 15, S, nil, 5)
+	put(layout, "belt", 12, 16, S, nil, 5)
 	put(layout, "belt", 12, 17, S, nil, 5)
 	put(layout, "sorter", 12, 18, S, nil, 5, Settings.filterConfig("bolt_crystal"))
 	put(layout, "assembler", 11, 19, S, nil, 5)

@@ -182,7 +182,7 @@ describe("Belt Speed", function()
 		world:addPlot(1, 1)
 		world:apply(1, { kind = "UnlockFloor", floor = 2 })
 		for index, id in lanes do
-			world:apply(1, { kind = "Place", typeId = id, floor = 1, x = 2 * index, z = 1, rot = 2, config = 0 })
+			world:apply(1, { kind = "Place", typeId = id, floor = 1, x = 2 * index, z = 0, rot = 2, config = 0 })
 		end
 		world:apply(1, { kind = "Place", typeId = "belt", floor = 2, x = 12, z = 1, rot = 2, tier = 2 })
 		world:apply(1, { kind = "Place", typeId = "forge", floor = 1, x = 15, z = 1, rot = 2 })

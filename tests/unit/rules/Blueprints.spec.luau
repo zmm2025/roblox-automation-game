@@ -25,7 +25,7 @@ local FACTORY = join(
 		put("forge", 6, 8, S),
 	},
 	run(17, 10, E, 2, 2),
-	{ put("tube_out", 14, 14, E, { floor = 2, config = 3 }), put("drill", 11, 16, S, { floor = 2 }) }
+	{ put("tube_out", 14, 14, E, { floor = 2, config = 3 }), put("drill", 8, 12, S, { floor = 2 }) }
 )
 
 local function plot(layout: { Types.LayoutBuilding }, floors: number?): Sim.World
@@ -232,11 +232,11 @@ describe("rebuild", function()
 	end)
 
 	it("lays a belt where a lift goes to a floor that is still locked", function()
-		local layout = { put("lift", 6, 4, E, { config = 0 }) }
+		local layout = { put("lift", 6, 5, E, { config = 0 }) }
 		local saved = Blueprints.capture(plot(layout):layout(1))
 		local world = plot({}, 1)
 		carryOut(world, rebuild(world, saved, 1))
-		expect((world:buildingAt(1, 1, 6, 4) :: any).typeId).toBe("belt")
+		expect((world:buildingAt(1, 1, 6, 5) :: any).typeId).toBe("belt")
 		expect(#rebuild(world, saved, 1).commands).toBe(0)
 		world:apply(1, { kind = "UnlockFloor", floor = 2 })
 		world:step()

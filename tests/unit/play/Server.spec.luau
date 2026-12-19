@@ -397,7 +397,7 @@ describe("upgrades", function()
 		economy(session).giveCash(player, 1_000_000)
 		session:run(0.3)
 		local function belt(x: number, tier: number?): any
-			return { kind = "Place", typeId = "belt", floor = 1, x = x, z = 3, rot = 1, tier = tier }
+			return { kind = "Place", typeId = "belt", floor = 1, x = x, z = 2, rot = 1, tier = tier }
 		end
 		local lift = { kind = "Place", typeId = "lift", floor = 1, x = 8, z = 20, rot = 1, config = 0 }
 		expect(build(session, player, { belt(2), belt(3, 3) })).toBe("Ok")
