@@ -201,11 +201,15 @@ describe("Codex.families", function()
 		expect(#families).toBe(2)
 		expect(families[1]).toEqual({ "sporeglass_ore", "glowglass" })
 		expect(families[2][1]).toBe("geode")
-		expect(#families[2]).toBe(8)
+		expect(families[2]).toEqual({ "geode", "gem_common", "gem_uncommon", "gem_rare" })
 	end)
 
 	it("puts what is made from several ores, or from other layers, together last", function()
-		expect(Codex.families(layer(3))).toEqual({ { "prism_ore", "prism_lens" }, { "sun_prism", "glow_lantern" } })
+		expect(Codex.families(layer(3))).toEqual({
+			{ "prism_ore", "prism_lens", "sun_prism" },
+			{ "glow_lantern" },
+			{ "gem_epic", "gem_legendary", "gem_mythic", "gem_secret" },
+		})
 		expect(Codex.familyOf("magma_cell")).toBe("ember_ore")
 		expect(Codex.familyOf("heat_engine")).toBe("made")
 	end)

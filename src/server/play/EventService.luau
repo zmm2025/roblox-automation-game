@@ -649,6 +649,11 @@ function EventService.finish(): boolean
 	return true
 end
 
+-- Whether a server event is on.
+function EventService.isRunning(): boolean
+	return schedule.running ~= nil
+end
+
 -- What is going on, for tests.
 function EventService.state(): any
 	local running = schedule.running

@@ -119,9 +119,21 @@ describe("Wording", function()
 		end
 	end)
 
+	it("says what the next level of each upgrade changes, beside what there is now", function()
+		expect(Wording.upgradeNext("pickaxe_power", 2, 0)).toBe("Next: 4 ore per hit (now 2)")
+		expect(Wording.upgradeNext("bigger_bag", 4, 0)).toBe("Next: holds 160 items (now 80)")
+		expect(Wording.upgradeNext("belt_speed", 1, 0)).toBe("Next: every belt moves 2x as fast")
+		-- Core Boost says what one more level is worth a second: a tenth of what sells at its normal price.
+		expect(Wording.upgradeNext("core_boost", 1, 100)).toBe("Next: +10% on all sales, about +$10/s")
+		expect(Wording.upgradeNext("core_boost", 11, 200)).toBe("Next: +10% on all sales, about +$10/s")
+		expect(Wording.upgradeNext("core_boost", 3, 0)).toBe("Next: +10% on all sales (now +20%)")
+		expect(Wording.upgradeNext("offline_vault", 1, 0)).toBe(nil)
+		expect(Wording.upgradeNext("pickaxe_power", #Content.upgrades.pickaxe_power, 0)).toBe(nil)
+	end)
+
 	it("puts what Gold Rush and Overdrive do on their chips", function()
 		expect(Strings.events.goldRush.chip ~= nil).toBe(true)
-		expect(string.find(Strings.events.goldRush.chip, "5x", 1, true) ~= nil).toBe(true)
+		expect(string.find(Strings.events.goldRush.chip, "3x", 1, true) ~= nil).toBe(true)
 		expect(string.find(Strings.events.overdrive.chip, "2x", 1, true) ~= nil).toBe(true)
 	end)
 end)

@@ -5,6 +5,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local CodexHints = require(ReplicatedStorage.Shared.rules.CodexHints)
 local Content = require(ReplicatedStorage.Shared.content.Content)
+local Lookup = require(ReplicatedStorage.Shared.rules.Lookup)
+local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
 local Quests = require(ReplicatedStorage.Shared.content.Quests)
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Text = require(ReplicatedStorage.Shared.util.Text)
@@ -108,6 +110,38 @@ function Wording.upgradeLevel(id: string, level: number): string
 		return levels(level)
 	end
 	return levels and levels[level] or ""
+end
+
+-- What buying the next level of an upgrade changes, beside what there is now, for the Shop. `cashPerSecond` is what the
+-- plot earns now, to say what Core Boost adds in cash. Nil for an upgrade with nothing to compare.
+function Wording.upgradeNext(id: string, level: number, cashPerSecond: number): string?
+	local levels = Content.upgrades[id]
+	local now, next = levels and levels[level], levels and levels[level + 1]
+	if now == nil or next == nil then
+		return nil
+	end
+	local words = Strings.shop.next
+	if next.orePerHit and now.orePerHit then
+		return Text.fill(words.pickaxe, { now = now.orePerHit, next = next.orePerHit })
+	elseif next.slots and now.slots then
+		return Text.fill(
+			words.backpack,
+			{ now = NumberFormat.commas(now.slots), next = NumberFormat.commas(next.slots) }
+		)
+	elseif next.beltTier then
+		local lanes = Lookup.buildings.belt.tiers
+		local times = (lanes[next.beltTier].speed :: number) // (lanes[1].speed :: number)
+		return Text.fill(words.beltSpeed, { times = times })
+	elseif next.salePermille and now.salePermille then
+		local step = (next.salePermille - now.salePermille) // 10
+		-- Everything earned is multiplied by the sale rate, so one more level adds its share of that.
+		local more = math.floor(cashPerSecond * (next.salePermille - now.salePermille) / now.salePermille)
+		if more >= 1 then
+			return Text.fill(words.coreBoost, { step = step, cash = NumberFormat.cash(more) })
+		end
+		return Text.fill(words.coreBoostIdle, { step = step, percent = now.salePermille // 10 - 100 })
+	end
+	return nil
 end
 
 -- The key of something a quest unlocks, for Wording.reward.

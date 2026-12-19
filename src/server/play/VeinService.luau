@@ -135,7 +135,9 @@ local function step(player: Player, owner: Owner, now: number)
 		Net.WorldEvent.fireAll({ kind = "Overcharge", plot = plotIndex, floor = overcharge.floor, endsAt = 0 } :: any)
 	end
 
-	local change = Mining.stepVeins(owner.veins, now, floorsFor(player, plotIndex), data.progress.veinRate)
+	-- Required here, as EventService needs this through MiningService.
+	local busy = (require(script.Parent.EventService) :: any).isRunning()
+	local change = Mining.stepVeins(owner.veins, now, floorsFor(player, plotIndex), data.progress.veinRate, busy)
 	if change and change.kind == "VeinStarted" then
 		owner.node = table.find(Content.floors[change.vein.floor].nodes, change.vein.node)
 		tellVein(plotIndex, owner)

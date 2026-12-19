@@ -79,20 +79,20 @@ local Quests: { { Quest } } = {
 		sell("sporeglass_ore", 40, { kind = "building", id = "sorter" }),
 		sell("glowglass", 80, { kind = "building", id = "cracker" }),
 		sellTag("gem", 8, { kind = "tier", id = "drill", tier = 2 }),
-		sell("glowglass", 260, { kind = "building", id = "cash_portal" }),
-		sellTag("gem", 40, { kind = "codexLuck" }, { kind = "track", id = "belt_speed", level = 2 }),
-		sell("glowglass", 600, { kind = "tier", id = "cracker", tier = 2 }),
+		sell("glowglass", 420, { kind = "building", id = "cash_portal" }),
+		sellTag("gem", 50, { kind = "codexLuck" }, { kind = "track", id = "belt_speed", level = 2 }),
+		sell("glowglass", 950, { kind = "tier", id = "cracker", tier = 2 }),
 		-- Starts with a different job to the one before: it puts the Geode Crackers it just raised to Mk 2 to work.
-		chain({ { GEM, 60 }, { "glowglass", 500 } }, { kind = "breakthrough", layer = 3 }),
+		chain({ { GEM, 70 }, { "glowglass", 800 } }, { kind = "breakthrough", layer = 3 }),
 	},
 	{
 		sell("prism_ore", 60, { kind = "building", id = "lift" }),
 		sell("prism_lens", 140, { kind = "building", id = "assembler" }),
 		sell("sun_prism", 40, { kind = "tier", id = "assembler", tier = 2 }),
-		chain({ { "glow_lantern", 80 }, { "glow_lantern", 160 } }, { kind = "tier", id = "drill", tier = 3 }),
-		sell("sun_prism", 180, { kind = "tier", id = "forge", tier = 3 }),
-		chain({ { "glow_lantern", 250 }, { "glow_lantern", 250 } }, { kind = "track", id = "belt_speed", level = 3 }),
-		chain({ { "glow_lantern", 350 }, { "glow_lantern", 350 } }, { kind = "breakthrough", layer = 4 }),
+		chain({ { "glow_lantern", 100 }, { "glow_lantern", 190 } }, { kind = "tier", id = "drill", tier = 3 }),
+		sell("sun_prism", 100, { kind = "tier", id = "forge", tier = 3 }, { kind = "recipe", id = "crack_geode_rare" }),
+		chain({ { "glow_lantern", 300 }, { "glow_lantern", 300 } }, { kind = "track", id = "belt_speed", level = 3 }),
+		chain({ { "glow_lantern", 420 }, { "glow_lantern", 420 } }, { kind = "breakthrough", layer = 4 }),
 	},
 	{
 		sell("ember_ore", 100, { kind = "building", id = "generator" }),
@@ -157,7 +157,7 @@ local Quests: { { Quest } } = {
 			{ kind = "hyperVein", rate = 2 }
 		),
 		chain(
-			{ { "pocket_star", 530 }, { "starsteel", 4_200 }, { "pocket_star", 530 } },
+			{ { "pocket_star", 530 }, { "starsteel", 4_000 }, { "pocket_star", 530 } },
 			{ kind = "tier", id = "generator", tier = 3 }
 		),
 		chain(

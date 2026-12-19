@@ -5,6 +5,7 @@
 
 local Content = require("../content/Content")
 local Lookup = require("./Lookup")
+local Mining = require("./Mining")
 local Types = require("../sim/Types")
 
 export type Ingredient = { item: string, count: number }
@@ -69,9 +70,26 @@ local function makes(recipe: Types.RecipeDef, itemId: string): (number, number?)
 	return 0, nil
 end
 
--- Every way to get an item. Boosted recipes are left out until `unlocked` has them.
+-- The Geode Cracker's recipe that shows an item's chance: the one geodes crack by now, or for a gem they can't hold
+-- yet, the first that has it, as a quest will unlock it.
+local function crackRecipe(itemId: string, unlocked: { [string]: boolean }?): string?
+	local now = Mining.geodeRecipe(unlocked)
+	if (makes(Lookup.recipes[now], itemId)) > 0 then
+		return now
+	end
+	for _, id in Content.handTools.geode.recipes do
+		if (makes(Lookup.recipes[id], itemId)) > 0 then
+			return id
+		end
+	end
+	return nil
+end
+
+-- Every way to get an item. Boosted recipes are left out until `unlocked` has them. Of the Geode Cracker's, only one
+-- shows: see crackRecipe.
 function RecipeBook.page(itemId: string, unlocked: { [string]: boolean }?): Page
 	local ways: { Way } = {}
+	local cracks = crackRecipe(itemId, unlocked)
 	local isDug, byHand = dug(itemId)
 	if isDug then
 		table.insert(ways, {
@@ -83,7 +101,11 @@ function RecipeBook.page(itemId: string, unlocked: { [string]: boolean }?): Page
 		})
 	end
 	for _, recipe in Content.recipes do
-		if recipe.boosted and not (unlocked and unlocked[recipe.id]) then
+		if recipe.weighted then
+			if recipe.id ~= cracks then
+				continue
+			end
+		elseif recipe.boosted and not (unlocked and unlocked[recipe.id]) then
 			continue
 		end
 		local count, chance = makes(recipe, itemId)
@@ -95,7 +117,7 @@ function RecipeBook.page(itemId: string, unlocked: { [string]: boolean }?): Page
 				inputs = recipe.inputs,
 				count = count,
 				chance = chance,
-				boosted = recipe.boosted == true,
+				boosted = recipe.boosted == true and not recipe.weighted,
 				recipe = recipe.id,
 			})
 		end
