@@ -386,7 +386,7 @@ local function basalt(list: { Slab }, random: (number, number) -> number, rects:
 		local x, z = start, 0
 		local points = { { x, z } }
 		while z < SIZE - 8 do
-			z = math.min(z + 12, SIZE)
+			z = math.min(z + 12, SIZE - 1.6)
 			-- Winds, steering round the nodes.
 			local best = math.clamp(x + random(-7, 7), 6, SIZE - 6)
 			for _ = 1, 8 do
@@ -400,37 +400,48 @@ local function basalt(list: { Slab }, random: (number, number) -> number, rects:
 		end
 		table.insert(rivers, points)
 	end
-	local function nearRiver(x: number, z: number, reach: number): boolean
-		for _, points in rivers do
-			for i = 1, #points - 1 do
-				local a, b = points[i], points[i + 1]
-				local dx, dz = b[1] - a[1], b[2] - a[2]
-				local t = math.clamp(((x - a[1]) * dx + (z - a[2]) * dz) / (dx * dx + dz * dz), 0, 1)
-				local px, pz = a[1] + dx * t, a[2] + dz * t
-				if (x - px) ^ 2 + (z - pz) ^ 2 < reach * reach then
-					return true
+	-- In pieces, leaving out those that would cross a node: the lava runs on under the rock.
+	local pieces = {}
+	for _, points in rivers do
+		for i = 1, #points - 1 do
+			local a, b = points[i], points[i + 1]
+			local length = math.sqrt((b[1] - a[1]) ^ 2 + (b[2] - a[2]) ^ 2)
+			local count = math.max(math.round(length / 4), 1)
+			for k = 0, count - 1 do
+				local t0, t1 = k / count, (k + 1) / count
+				local ax, az = a[1] + (b[1] - a[1]) * t0, a[2] + (b[2] - a[2]) * t0
+				local bx, bz = a[1] + (b[1] - a[1]) * t1, a[2] + (b[2] - a[2]) * t1
+				if isClear(rects, (ax + bx) / 2, (az + bz) / 2, 1.3 + length / count / 2) then
+					table.insert(pieces, { ax, az, bx, bz })
 				end
+			end
+		end
+	end
+	local function nearRiver(x: number, z: number, reach: number): boolean
+		for _, piece in pieces do
+			local ax, az = piece[1], piece[2]
+			local dx, dz = piece[3] - ax, piece[4] - az
+			local t = math.clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0, 1)
+			if (x - ax - dx * t) ^ 2 + (z - az - dz * t) ^ 2 < reach * reach then
+				return true
 			end
 		end
 		return false
 	end
-	for _, points in rivers do
-		for i = 1, #points - 1 do
-			local a, b = points[i], points[i + 1]
-			-- Glowing lava down in the channel, under the columns' tops.
-			segment(list, a[1], a[2], b[1], b[2], 2.6, -0.2, 0.08, {
-				color = "glow",
-				material = "Neon",
-				transparency = 0.05,
-				pulse = true,
-				fade = 0.6,
-			})
-			segment(list, a[1], a[2], b[1], b[2], 1, -0.18, 0.06, {
-				color = "accent",
-				material = "Neon",
-				fade = 0.6,
-			})
-		end
+	for _, piece in pieces do
+		-- Glowing lava down in the channel, under the columns' tops, with a hotter line down its middle.
+		segment(list, piece[1], piece[2], piece[3], piece[4], 2.6, -0.2, 0.08, {
+			color = "glow",
+			material = "Neon",
+			transparency = 0.05,
+			pulse = true,
+			fade = 0.6,
+		})
+		segment(list, piece[1], piece[2], piece[3], piece[4], 1, -0.18, 0.06, {
+			color = "accent",
+			material = "Neon",
+			fade = 0.6,
+		})
 	end
 	local step = 8.6
 	local rowStep = step * math.sqrt(3) / 2
@@ -446,6 +457,10 @@ local function basalt(list: { Slab }, random: (number, number) -> number, rects:
 			local radius = size / 2
 			if jz + radius <= SIZE - 0.2 and not nearRiver(jx, jz, radius + 1.2) then
 				local level = math.floor(random(1, #heights + 0.999))
+				-- One that runs on under the gallery is sunk a little, so its top never meets the gallery's.
+				if jx - radius < 0 or jx + radius > SIZE or jz - radius < 0 then
+					level = math.max(level, 2)
+				end
 				disc(list, jx, jz, size, heights[level], 0.4, {
 					color = "floor",
 					shade = 0.06 - level * 0.07 + random(-0.05, 0.05) + falloff(jx, jz),
