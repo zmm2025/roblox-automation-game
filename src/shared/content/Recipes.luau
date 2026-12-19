@@ -33,9 +33,9 @@ local Recipes: { Types.RecipeDef } = {
 		machine = "cracker",
 		inputs = { { item = "geode", count = 1 } },
 		weighted = {
-			{ item = "gem_common", weight = 6_000 },
-			{ item = "gem_uncommon", weight = 2_500 },
-			{ item = "gem_rare", weight = 1_000 },
+			{ item = "gem_common", weight = 6_300 },
+			{ item = "gem_uncommon", weight = 2_650 },
+			{ item = "gem_rare", weight = 1_050 },
 		},
 		ticks = 10,
 	},

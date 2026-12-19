@@ -23,8 +23,8 @@ describe("RecipeBook", function()
 		expect(way.by[1]).toBe("assembler")
 		expect(#way.inputs).toBe(2)
 		expect(way.inputs[1].item).toBe("prism_lens")
-		expect(way.inputs[2].item).toBe("sunstone_bar")
-		expect(way.inputs[2].count).toBe(2)
+		expect(way.inputs[2].item).toBe("prism_ore")
+		expect(way.inputs[2].count).toBe(1)
 		expect(way.count).toBe(1)
 	end)
 
@@ -34,8 +34,14 @@ describe("RecipeBook", function()
 		expect(way.kind).toBe("crack")
 		expect(way.by[1]).toBe("cracker")
 		expect(way.inputs[1].item).toBe("geode")
-		expect(way.chance).toBe(600)
+		expect(way.chance).toBe(630)
+		-- Until a quest unlocks the rarer gems, theirs is the chance they will have.
 		expect(RecipeBook.page("gem_secret").ways[1].chance).toBe(1)
+		expect(#RecipeBook.page("gem_secret").ways).toBe(1)
+		-- Once it has, only the one chance shows.
+		local unlocked = { crack_geode_rare = true }
+		expect(#RecipeBook.page("gem_common", unlocked).ways).toBe(1)
+		expect(RecipeBook.page("gem_common", unlocked).ways[1].chance).toBe(600)
 	end)
 
 	it("leaves boosted recipes out until they are unlocked", function()

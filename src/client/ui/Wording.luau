@@ -124,7 +124,10 @@ function Wording.upgradeNext(id: string, level: number, cashPerSecond: number): 
 	if next.orePerHit and now.orePerHit then
 		return Text.fill(words.pickaxe, { now = now.orePerHit, next = next.orePerHit })
 	elseif next.slots and now.slots then
-		return Text.fill(words.backpack, { now = NumberFormat.commas(now.slots), next = NumberFormat.commas(next.slots) })
+		return Text.fill(
+			words.backpack,
+			{ now = NumberFormat.commas(now.slots), next = NumberFormat.commas(next.slots) }
+		)
 	elseif next.beltTier then
 		local lanes = Lookup.buildings.belt.tiers
 		local times = lanes[next.beltTier].speed // lanes[1].speed

@@ -177,8 +177,25 @@ describe("hitting a geode", function()
 		expect(first.bag).never.toEqual(other.bag)
 	end)
 
+	it("holds only the three commonest gems until a quest unlocks the rest", function()
+		local state = Mining.new(11)
+		local total: { [string]: number } = {}
+		for _ = 1, 50 do
+			hits(state, "geode", 240, levels(1, 3))
+			for item, variants in Mining.sell(state) do
+				total[item] = (total[item] or 0) + variants.none
+			end
+		end
+		expect(total.gem_common / 2_000).toBeCloseTo(0.63, 0.03)
+		expect(total.gem_uncommon / 2_000).toBeCloseTo(0.265, 0.03)
+		expect(total.gem_rare / 2_000).toBeCloseTo(0.105, 0.02)
+		expect(total.gem_epic).toBe(nil)
+		expect(Mining.gem(state).item ~= "gem_secret").toBe(true)
+	end)
+
 	it("follows the Geode Cracker's weights", function()
 		local state = Mining.new(11)
+		state.recipes = { crack_geode_rare = true }
 		local total: { [string]: number } = {}
 		for _ = 1, 250 do
 			hits(state, "geode", 240, levels(1, 3))

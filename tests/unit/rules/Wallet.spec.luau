@@ -21,8 +21,8 @@ describe("value", function()
 			sunstone_ore = { none = 3, shiny = 1 },
 			glowglass = { golden = 2 },
 		})
-		expect(full).toBe(3 * 2 + 2 * 10 + 32 * 50 * 2)
-		expect(plain).toBe(4 * 2 + 2 * 32)
+		expect(full).toBe(3 * 2 + 2 * 10 + 16 * 50 * 2)
+		expect(plain).toBe(4 * 2 + 2 * 16)
 	end)
 
 	it("is nothing for nothing", function()
