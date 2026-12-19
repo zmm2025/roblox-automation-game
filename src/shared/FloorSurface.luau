@@ -325,10 +325,11 @@ local function moss(list: { Slab }, random: (number, number) -> number, rects: {
 			table.insert(pools, { x = x, z = z, radius = size / 2 })
 			disc(list, x, z, size, -0.2, 0.06, {
 				color = "glow",
+				mix = "floor",
+				mixBy = 0.35,
 				material = "Neon",
-				transparency = 0.45,
+				transparency = 0.55,
 				fade = 0.75,
-				pulse = true,
 			})
 			-- Pale stones round the edge.
 			local count = math.floor(size * 0.6)
@@ -388,7 +389,7 @@ local function facets(list: { Slab }, random: (number, number) -> number, rects:
 				local one =
 					slab("wedge", x, z, if half == 0 then 0 else -0.06, side - 2 * BEVEL, CAP, side - 2 * BEVEL, {
 						color = "floor",
-						shade = base + (if half == 0 then 0.07 else -0.05),
+						shade = base + (if half == 0 then 0.1 else -0.1),
 						mix = if half == 0 then "accent2" else "glow",
 						mixBy = random(0.06, 0.2),
 					})
@@ -400,18 +401,18 @@ local function facets(list: { Slab }, random: (number, number) -> number, rects:
 	end
 	-- Cracks of light bursting from one point, each forking once.
 	local cx, cz = 34, 42
-	local look = { color = "accent", mix = "floor", mixBy = 0.2, material = "Neon", transparency = 0.35, fade = 0.75 }
+	local look = { color = "accent", mix = "floor", mixBy = 0.3, material = "Neon", transparency = 0.55, fade = 0.75 }
 	for i = 0, 6 do
 		local angle = i * math.pi * 2 / 7 + random(-0.2, 0.2)
 		local reach = random(28, 46)
 		local ex = math.clamp(cx + math.cos(angle) * reach, 2, SIZE - 2)
 		local ez = math.clamp(cz + math.sin(angle) * reach, 2, SIZE - 2)
-		clearLine(list, rects, cx, cz, ex, ez, 0.35, 0.03, look)
+		clearLine(list, rects, cx, cz, ex, ez, 0.3, 0.03, look)
 		local mx, mz = (cx + ex) / 2, (cz + ez) / 2
 		local fork = angle + (if i % 2 == 0 then 0.6 else -0.6)
 		local fx = math.clamp(mx + math.cos(fork) * reach * 0.4, 2, SIZE - 2)
 		local fz = math.clamp(mz + math.sin(fork) * reach * 0.4, 2, SIZE - 2)
-		clearLine(list, rects, mx, mz, fx, fz, 0.25, 0.03, look)
+		clearLine(list, rects, mx, mz, fx, fz, 0.2, 0.03, look)
 	end
 	if isClear(rects, cx, cz, 3) then
 		disc(list, cx, cz, 4.5, 0.04, 0.04, { color = "accent", material = "Neon", transparency = 0.2, fade = 0.75 })
@@ -469,17 +470,14 @@ local function basalt(list: { Slab }, random: (number, number) -> number, rects:
 		return false
 	end
 	for _, piece in pieces do
-		-- Glowing lava down in the channel, under the columns' tops, with a hotter line down its middle.
-		segment(list, piece[1], piece[2], piece[3], piece[4], 2.6, -0.2, 0.08, {
+		-- Glowing lava down in the channel, under the columns' tops.
+		segment(list, piece[1], piece[2], piece[3], piece[4], 2.4, -0.2, 0.08, {
 			color = "glow",
+			mix = "accent2",
+			mixBy = 0.3,
 			material = "Neon",
-			transparency = 0.05,
+			transparency = 0.25,
 			pulse = true,
-			fade = 0.6,
-		})
-		segment(list, piece[1], piece[2], piece[3], piece[4], 1, -0.18, 0.06, {
-			color = "accent",
-			material = "Neon",
 			fade = 0.6,
 		})
 	end
@@ -503,9 +501,9 @@ local function basalt(list: { Slab }, random: (number, number) -> number, rects:
 				end
 				disc(list, jx, jz, size, heights[level], 0.4, {
 					color = "floor",
-					shade = 0.06 - level * 0.07 + random(-0.05, 0.05) + falloff(jx, jz),
+					shade = 0.2 - level * 0.06 + random(-0.05, 0.05) + falloff(jx, jz),
 					mix = "rock",
-					mixBy = random(0.1, 0.4),
+					mixBy = random(0.05, 0.25),
 				})
 			end
 			x += step
@@ -526,7 +524,8 @@ local function deck(list: { Slab }, random: (number, number) -> number, rects: {
 			local x0, z0 = i * panel, j * panel
 			local which = math.floor(x0 / great) + 2 * math.floor(z0 / great)
 			local shade = (if which % 3 == 0 then 0.08 else -0.05) + tone(random) * 0.6 + falloff(x0 + 6, z0 + 6)
-			local look = { color = "#8fa3c0", shade = shade, mix = "floor", mixBy = 0.35, material = "DiamondPlate" }
+			local look =
+				{ color = "floor", shade = shade + 0.12, mix = "#8fa3c0", mixBy = 0.3, material = "DiamondPlate" }
 			local middleX, middleZ = x0 + panel / 2, z0 + panel / 2
 			local isGrate = grates < 6 and random(0, 1) < 0.14 and isClear(rects, middleX, middleZ, panel / 2 + 1)
 			if isGrate then
@@ -627,7 +626,7 @@ local function starTiles(list: { Slab }, random: (number, number) -> number, rec
 	end
 	local cx, cz, radius = 48, 44, 34
 	local count = 24
-	local ring = { color = "glow", mix = "floor", mixBy = 0.2, material = "Neon", transparency = 0.45, fade = 0.75 }
+	local ring = { color = "glow", mix = "floor", mixBy = 0.3, material = "Neon", transparency = 0.55, fade = 0.75 }
 	for i = 0, count - 1 do
 		local a, b = i * math.pi * 2 / count, (i + 1) * math.pi * 2 / count
 		clearLine(
@@ -647,12 +646,12 @@ local function starTiles(list: { Slab }, random: (number, number) -> number, rec
 		{ { 62, 56 }, { 72, 48 }, { 80, 58 }, { 74, 70 }, { 62, 56 } },
 		{ { 22, 62 }, { 30, 72 }, { 42, 66 } },
 	}
-	local line = { color = "accent", material = "Neon", transparency = 0.55, fade = 0.75 }
-	local star = { color = "accent", material = "Neon", fade = 0.75 }
+	local line = { color = "accent", mix = "floor", mixBy = 0.3, material = "Neon", transparency = 0.65, fade = 0.75 }
+	local star = { color = "accent", mix = "glow", mixBy = 0.3, material = "Neon", transparency = 0.35, fade = 0.75 }
 	for _, constellation in stars do
 		for i, one in constellation do
 			if isClear(rects, one[1], one[2], 1) then
-				disc(list, one[1], one[2], 1.6, 0.05, 0.05, star)
+				disc(list, one[1], one[2], 1.2, 0.05, 0.05, star)
 			end
 			local nextStar = constellation[i + 1]
 			if nextStar then
