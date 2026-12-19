@@ -447,7 +447,7 @@ local function furnace(d: Dresser, floor: number)
 	rubble(d, 3)
 end
 
--- Layer 5, the vault: machined ribs up the walls and over to the roof, with storm clouds hanging between them.
+-- Layer 5, the vault: machined ribs up the walls and over to the roof, with lightning crackling down between them.
 local RIB_OUT = 12.4
 local RIB_SCALE = 0.9
 
@@ -471,16 +471,21 @@ local function vault(d: Dresser, floor: number)
 		rib.scaleY = CEILING / 42
 		rib.near = spot[1] ~= "back"
 	end
-	local clouds: { { any } } =
-		{ { "back", 48, false }, { "back", 76, true }, { "west", 32, true }, { "east", 66, true } }
-	for _, spot in clouds do
-		local scale = 0.85
-		local cloud = d.on(spot[1], "storm_cloud", spot[2], 7, CEILING + 0.6, d.random(-0.3, 0.3), scale)
-		cloud.near = spot[3]
-		-- In the layer's palest rock, so it stands out from the roof.
-		cloud.shade = 0
-		local bolt = d.on(spot[1], "storm_bolt", spot[2] + 1.5, 7, CEILING + 0.6 - 5 * scale, 0, 1)
-		bolt.near = true
+	-- Lightning crackling down from the roof between the ribs.
+	local bolts: { { any } } = {
+		{ "back", 20, 1.4 },
+		{ "back", 48, 1.7 },
+		{ "back", 76, 1.4 },
+		{ "west", 28, 1.3 },
+		{ "west", 66, 1.5 },
+		{ "east", 32, 1.5 },
+		{ "east", 70, 1.3 },
+	}
+	for _, spot in bolts do
+		local scale = spot[3]
+		-- Each bolt is modelled hanging down from its top, which sits in the roof.
+		local bolt = d.on(spot[1], "storm_bolt", spot[2], 7, CEILING + 0.4, d.random(-0.5, 0.5), scale)
+		bolt.near = spot[1] ~= "back"
 		bolt.light, bolt.range = "glow", 30
 	end
 end
@@ -496,12 +501,12 @@ local function core(d: Dresser, floor: number)
 	star.light, star.range = "glow", 48
 	-- The star of star_shards_l is about this high over its foot, as modelled.
 	local middle = 12 * STAR_SCALE
-	-- Stood up to face the floor, so each halo frames the star and stays off the grid.
-	-- Both lean out from the wall, crossed, so neither is lost in the rock.
-	for i, lean in { 1.2, 1.45 } do
-		local ring = d.on("back", "star_ring", 64, 10, middle, (i - 1.5) * 0.7, 1.5)
-		ring.tilt = lean
-		ring.spin = if i == 1 then 0.5 else -0.35
+	-- Two halos on different axes, so they cross round the star and never line up into one ring: a big one leaning
+	-- out from the wall to face the floor, and a smaller one turned well round and laid back like an orbit.
+	for _, halo in { { 0, 1.2, 1.5, 0.5 }, { 0.95, 1.0, 1.0, -0.35 } } do
+		local ring = d.on("back", "star_ring", 64, 10, middle, halo[1], halo[3])
+		ring.tilt = halo[2]
+		ring.spin = halo[4]
 	end
 	local floating: { { any } } = {
 		{ "back", "meteor_l", 30, 9.5, 22, 1.6 },
@@ -776,12 +781,32 @@ function Scenery.ground(plotIndex: number, floor: number): { Trim }
 			end
 		end
 	elseif floor == 5 then
-		-- Steel deck plates, with dark seams between them.
-		local plate = 24
-		for i = 0, SIZE / plate - 1 do
-			for j = 0, SIZE / plate - 1 do
-				local look = { color = "#8fa3c0", material = "DiamondPlate", transparency = 0.35 }
-				table.insert(list, block((i + 0.5) * plate, 0, (j + 0.5) * plate, plate - 1, 0.1, plate - 1, look))
+		-- A steel deck of four great plates, riveted round their edges, with hazard stripes along the back and the
+		-- shaft side.
+		local plate = SIZE / 2
+		local steel = { color = "#8fa3c0", material = "DiamondPlate", transparency = 0.35 }
+		local rivet = { color = "#d9e2f0", material = "Metal", y = 0.02 }
+		for i = 0, 1 do
+			for j = 0, 1 do
+				local x, z = (i + 0.5) * plate, (j + 0.5) * plate
+				table.insert(list, block(x, 0, z, plate - 1.6, 0.1, plate - 1.6, steel))
+				-- A rivet at each corner of the plate and halfway along each edge.
+				local inset = plate / 2 - 2.2
+				for a = -1, 1 do
+					for b = -1, 1 do
+						if a ~= 0 or b ~= 0 then
+							table.insert(list, disc(x + a * inset, z + b * inset, 1, rivet))
+						end
+					end
+				end
+			end
+		end
+		local stripe = { color = "#ffc629", transparency = 0.15 }
+		for _, z in { 1.8, SIZE - 1.8 } do
+			for x = 2, SIZE - 2, 4 do
+				local one = block(x, 0.01, z, 1.3, 0.1, 3, stripe)
+				one.yaw = math.pi / 4
+				table.insert(list, one)
 			end
 		end
 	elseif floor == 6 then
@@ -856,8 +881,7 @@ function Scenery.corner(layer: number, index: number): { Piece }
 	elseif layer == 4 then
 		table.insert(list, piece("basalt_columns", -side * 7, 10, -3, random(-0.4, 0.4), 0.6))
 	elseif layer == 5 then
-		table.insert(list, piece("storm_cloud", -side * 5, top, -3, random(-0.3, 0.3), 0.7))
-		table.insert(list, piece("storm_bolt", -side * 4, top - 3.6, -3, 0, 0.9))
+		table.insert(list, piece("storm_bolt", -side * 4, top, -3, random(-0.5, 0.5), 1.1))
 	elseif layer == 6 then
 		local ring = piece("star_ring", side * 5, 19.7 + 6.4, -3, 0, 0.5)
 		ring.tilt, ring.spin = 0.5, 0.4

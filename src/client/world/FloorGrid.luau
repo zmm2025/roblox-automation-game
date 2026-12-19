@@ -2,6 +2,7 @@
 -- Draws the build grid on whichever floor the local player is on, in build mode only (see GridShow). One set of lines,
 -- moved from floor to floor.
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -17,7 +18,11 @@ local FloorGrid = {}
 local LINE_WIDTH = 0.14
 -- Every this many cells, a thicker line.
 local MAJOR = 4
-local LIFT = 0.03
+-- Over the build floor's pattern (see Scenery.ground), which is no more than 0.07 up.
+local LIFT = 0.1
+-- How far the build floor's pattern fades towards nothing while the grid shows, so the grid, the ghost and the marks
+-- read over it.
+local PATTERN_FADE = 0.75
 
 type Line = { part: Part, offset: CFrame, major: boolean }
 
@@ -57,11 +62,32 @@ function FloorGrid.start()
 	local lines = buildLines(folder)
 
 	local shownPlot: number?, shownFloor: number?
+	local level = 0
+	-- The parts of the shown floor's pattern.
+	local patterns: { BasePart } = {}
+	local function shade(part: BasePart, at: number)
+		local shown = part:GetAttribute("Shown") :: number? or 0
+		part.Transparency = shown + (1 - shown) * PATTERN_FADE * at
+	end
 	local function show(plotIndex: number, floor: number)
 		if plotIndex == shownPlot and floor == shownFloor then
 			return
 		end
 		shownPlot, shownFloor = plotIndex, floor
+		for _, part in patterns do
+			shade(part, 0)
+		end
+		table.clear(patterns)
+		for _, part in CollectionService:GetTagged("BuildFloorPattern") do
+			if
+				part:IsA("BasePart")
+				and part:GetAttribute("Plot") == plotIndex
+				and part:GetAttribute("Floor") == floor
+			then
+				table.insert(patterns, part)
+				shade(part, level)
+			end
+		end
 		local origin = WorldConfig.floorOrigin(plotIndex, floor)
 		local palette = LayerPalettes[floor]
 		local base = Color3.fromHex(palette.floor)
@@ -73,11 +99,13 @@ function FloorGrid.start()
 		end
 	end
 
-	local level = 0
 	local function fade(to: number)
 		level = to
 		for _, line in lines do
 			line.part.Transparency = 1 - level
+		end
+		for _, part in patterns do
+			shade(part, level)
 		end
 		folder.Parent = if level > 0 then workspace else nil
 	end

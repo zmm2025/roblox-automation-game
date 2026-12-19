@@ -39,6 +39,11 @@ type Node = {
 	charged: Color3?,
 	-- A Geode's cracks, one list of parts for each hit it takes, made at its first hit.
 	cracks: { { BasePart } }?,
+	-- Its corner cell, and what its layer adds round it, with how see-through each part is when shown.
+	x: number,
+	z: number,
+	dress: { { part: BasePart, shown: number } },
+	covered: boolean,
 }
 
 export type FloorProps = {
@@ -165,9 +170,10 @@ function FloorProps.new(plotIndex: number, floor: number, parent: Instance): Flo
 	local dress = Visuals.nodeDress[floor]
 	local tint = Kit.rock(floor, 0.5)
 	-- What the layer adds round a node, on the player's own plot.
-	local function dressNode(at: CFrame, random: Random)
+	local function dressNode(at: CFrame, random: Random): { { part: BasePart, shown: number } }
+		local added: { { part: BasePart, shown: number } } = {}
 		if dress == nil then
-			return
+			return added
 		end
 		local start = random:NextNumber(0, 2 * math.pi)
 		for i = 1, dress.count do
@@ -180,6 +186,9 @@ function FloorProps.new(plotIndex: number, floor: number, parent: Instance): Flo
 			if parts.Bob then
 				CollectionService:AddTag(parts.Bob, "WorldBob")
 			end
+			for _, part in parts do
+				table.insert(added, { part = part, shown = part.Transparency })
+			end
 		end
 		if dress.vent then
 			local pool = Pieces.block(Vector3.new(0.1, 8.4, 8.4), Kit.colors(floor).glow, Enum.Material.Neon)
@@ -188,7 +197,9 @@ function FloorProps.new(plotIndex: number, floor: number, parent: Instance): Flo
 			pool.Transparency = 0.45
 			pool.CFrame = at * CFrame.new(0, 0.04, 0) * CFrame.Angles(0, 0, math.pi / 2)
 			pool.Parent = model
+			table.insert(added, { part = pool, shown = pool.Transparency })
 		end
+		return added
 	end
 
 	local def = Content.floors[floor]
@@ -207,9 +218,7 @@ function FloorProps.new(plotIndex: number, floor: number, parent: Instance): Flo
 				then 1
 				else random:NextNumber(Visuals.nodeScale[1], Visuals.nodeScale[2])
 			local glows, parts = place(model, name, at, grow)
-			if isOwn then
-				dressNode(at, random)
-			end
+			local dressed = if isOwn then dressNode(at, random) else {}
 			local homes = {}
 			for _, part in parts do
 				table.insert(homes, { part = part, frame = part.CFrame })
@@ -219,8 +228,18 @@ function FloorProps.new(plotIndex: number, floor: number, parent: Instance): Flo
 					and #parts > 0
 				then addTreasure(model, at, parts)
 				else nil
-			nodes[index] =
-				{ at = at, parts = homes, glows = glows, hitAt = 0, tip = Vector3.xAxis, treasure = treasure }
+			nodes[index] = {
+				at = at,
+				parts = homes,
+				glows = glows,
+				hitAt = 0,
+				tip = Vector3.xAxis,
+				treasure = treasure,
+				x = node.x,
+				z = node.z,
+				dress = dressed,
+				covered = false,
+			}
 		end
 	end
 	local core = Content.core
@@ -236,6 +255,28 @@ function FloorProps.new(plotIndex: number, floor: number, parent: Instance): Flo
 		mouth = coreAt * Vector3.new(0, 3.2, -4),
 		warmth = Warmth.new(),
 	}
+end
+
+-- Hides what a layer adds round a node while something is built on it, so that it never pokes through a Drill, and
+-- shows it again once the node is clear. `isBuilt` says whether a cell of this floor has a building on it.
+function FloorProps.cover(self: FloorProps, isBuilt: (x: number, z: number) -> boolean)
+	local size = Content.nodeSize
+	for _, node in self.nodes do
+		if #node.dress > 0 then
+			local covered = false
+			for dx = 0, size - 1 do
+				for dz = 0, size - 1 do
+					covered = covered or isBuilt(node.x + dx, node.z + dz)
+				end
+			end
+			if covered ~= node.covered then
+				node.covered = covered
+				for _, one in node.dress do
+					one.part.Transparency = if covered then 1 else one.shown
+				end
+			end
+		end
+	end
 end
 
 -- Something went into the Core: its glow warms up a little.

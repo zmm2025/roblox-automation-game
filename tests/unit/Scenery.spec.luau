@@ -131,10 +131,7 @@ describe("the caves", function()
 		forEachFloor(function(plot, floor)
 			for _, piece in Scenery.props(plot, floor) do
 				local box = boxOf(piece)
-				if piece.model == "storm_bolt" then
-					-- Under a cloud.
-					expect(box.y0 > 6).toBe(true)
-				elseif piece.flip or table.find({ "hanging_vines", "storm_cloud" }, piece.model) then
+				if piece.flip or table.find({ "hanging_vines", "storm_bolt" }, piece.model) then
 					-- What hangs reaches up into the rock and stays over the heads of the players.
 					expect(`{piece.model} {box.y1 >= Scenery.CEILING}`).toBe(`{piece.model} true`)
 					expect(`{piece.model} {box.y0 > 6}`).toBe(`{piece.model} true`)

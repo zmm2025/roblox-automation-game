@@ -99,7 +99,10 @@ local function buildRock(parent: Instance, origin: CFrame, layer: number, pieces
 end
 
 -- What is laid on the gallery's floor, which differs from layer to layer.
-local function buildTrim(parent: Instance, origin: CFrame, layer: number, trims: { Scenery.Trim })
+-- The build floor's pattern is tagged, with its plot and floor, so that build mode can fade it under the grid.
+local PATTERN_TAG = "BuildFloorPattern"
+
+local function buildTrim(parent: Instance, origin: CFrame, layer: number, trims: { Scenery.Trim }, plot: number?)
 	local colors: { [string]: Color3 } = Kit.colors(layer) :: any
 	for _, trim in trims do
 		local look: Shapes.Look = {
@@ -121,6 +124,12 @@ local function buildTrim(parent: Instance, origin: CFrame, layer: number, trims:
 		if trim.pulse then
 			pulse(part)
 		end
+		if plot then
+			part:SetAttribute("Plot", plot)
+			part:SetAttribute("Floor", layer)
+			part:SetAttribute("Shown", part.Transparency)
+			CollectionService:AddTag(part, PATTERN_TAG)
+		end
 	end
 end
 
@@ -140,7 +149,7 @@ local function buildCave(parent: Instance, origin: CFrame, plotIndex: number, la
 	)
 	buildRock(parent, origin, layer, Scenery.walls(plotIndex, layer))
 	buildTrim(parent, origin, layer, Scenery.trim(plotIndex, layer))
-	buildTrim(parent, origin, layer, Scenery.ground(plotIndex, layer))
+	buildTrim(parent, origin, layer, Scenery.ground(plotIndex, layer), plotIndex)
 end
 
 -- The Core's parts go straight into the floor's model, as do the lift pad's, to keep the world's instances down.
