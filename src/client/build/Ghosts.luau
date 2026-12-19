@@ -97,7 +97,7 @@ local GOOD_TINT = 0.45
 local BAD_TINT = 0.9
 local ARROW_SPEED = 7
 -- The words over a ghost's sides, in studs, how high over the floor they float, and how far off they can be read.
-local TAG_STUDS = Vector2.new(3.2, 1.5)
+local TAG_STUDS = Vector2.new(2.4, 1.1)
 local TAG_HEIGHT = 3.4
 local TAG_REACH_STUDS = 160
 -- How fast a target breathes, in radians a second, and how tall the beam of light over the loud one is.

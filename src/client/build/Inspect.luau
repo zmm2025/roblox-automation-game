@@ -2,7 +2,7 @@
 -- Says what something is, on one small card: whatever the player points at, taps, or has in hand.
 --
 --   Building: the part in hand (what it's for, where it goes, its rates and keys), or else the building picked or
---   pointed at (its name, Level and rates a minute). The card sits over the build bar.
+--   pointed at (its name, Level and rates a minute). The card sits beside the build bar, at the screen's left edge.
 --   Otherwise: a building, an item on a belt or an ore rock, pointed at with the mouse for a moment, tapped, or aimed at
 --   with a gamepad for a moment. The card sits beside it, and goes when the player points away, or a few seconds after
 --   a tap.
@@ -48,7 +48,7 @@ local EDGE = 8
 type Subject = {
 	key: string,
 	make: () -> Facts.Card?,
-	-- Where it is, for a card beside it; nil for a card over the build bar.
+	-- Where it is, for a card beside it; nil for a card by the build bar.
 	at: Vector3?,
 }
 
@@ -159,17 +159,24 @@ local function rockSubject(plotIndex: number, floor: number, node: any): Subject
 	}
 end
 
--- What a ray points at: an item on a belt first, as it rides over everything, then a building, the Core, or a rock.
+-- What a ray points at: an item on a belt, unless a building is in front of it, else a building, the Core, or a rock.
 local function along(ray: Ray): Subject?
+	local plotIndex, floor = Aim.standing()
+	local id, hitAlong = nil, math.huge
+	if plotIndex and floor then
+		id, hitAlong = FactoryView.buildingFromRay(plotIndex, floor, ray)
+	end
+	-- An item wins when it is in front of the building the ray meets, not when it is hidden behind it.
 	local itemId, variantId, itemAt = Items.nearestTo(ray, ITEM_REACH)
 	if itemId and variantId and itemAt then
-		return itemSubject(itemId, variantId, itemAt)
+		local itemAlong = (itemAt - ray.Origin):Dot(ray.Direction) / ray.Direction:Dot(ray.Direction)
+		if itemAlong <= hitAlong then
+			return itemSubject(itemId, variantId, itemAt)
+		end
 	end
-	local plotIndex, floor = Aim.standing()
 	if plotIndex == nil or floor == nil then
 		return nil
 	end
-	local id = FactoryView.buildingFromRay(plotIndex, floor, ray)
 	if id then
 		return buildingSubject(id)
 	end
@@ -267,14 +274,20 @@ local function place(subject: Subject)
 	local size = shownFrame.AbsoluteSize
 	local at = subject.at
 	if at == nil then
-		-- Over the build bar, in its middle, in the bar's own ScreenGui so that the two line up whatever its insets.
+		-- Beside the build bar at the screen's left edge, where the left rail was, so that it never covers the ghost it
+		-- is about in the middle. Where the bar leaves no room beside it, over the bar's left end instead. In the bar's
+		-- own ScreenGui, so that the two line up whatever its insets.
 		local gui, bar = findBar()
 		if gui and bar then
 			if shownFrame.Parent ~= gui then
 				shownFrame.Parent = gui
 			end
-			local top = bar.AbsolutePosition - gui.AbsolutePosition
-			shownFrame.Position = UDim2.fromOffset(top.X + bar.AbsoluteSize.X / 2 - size.X / 2, top.Y - GAP)
+			local corner = bar.AbsolutePosition - gui.AbsolutePosition
+			if corner.X - EDGE * 2 >= size.X then
+				shownFrame.Position = UDim2.fromOffset(EDGE, corner.Y + bar.AbsoluteSize.Y)
+			else
+				shownFrame.Position = UDim2.fromOffset(math.max(EDGE, corner.X), corner.Y - GAP)
+			end
 			return
 		end
 		-- No bar to go over: the bottom middle of the screen.

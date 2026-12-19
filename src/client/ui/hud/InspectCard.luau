@@ -144,7 +144,11 @@ return function(card: () -> Facts.Card?): Frame
 					Name = "Title",
 					size = 22,
 					TextXAlignment = Enum.TextXAlignment.Left,
-					Size = UDim2.fromScale(1, 0.55),
+					-- The whole height, in the middle, when there's no tag under it.
+					Size = function()
+						local current = card()
+						return UDim2.fromScale(1, if current and current.tag then 0.55 else 1)
+					end,
 					TextTruncate = Enum.TextTruncate.AtEnd,
 					Text = function()
 						local current = card()
