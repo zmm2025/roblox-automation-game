@@ -66,6 +66,17 @@ describe("Stall", function()
 		expect(watch.reason).toBe(nil)
 	end)
 
+	it("stops saying so once one Drill keeps it going, however little of the time it works", function()
+		local watch = run(Stall.watch(), Stall.IDLE_TICKS, { needs = "sunstone_bar" })
+		-- A Mk 3 Forge fed by one Mk 1 Drill: 3 ticks of work every 20.
+		for _ = 1, 6 do
+			run(watch, 3, { status = "Working", working = true })
+			run(watch, 17, { needs = "sunstone_bar" })
+		end
+		expect(watch.reason).toBe(nil)
+		expect(watch.item).toBe(nil)
+	end)
+
 	it("waits before it names a different item", function()
 		local watch = run(Stall.watch(), Stall.IDLE_TICKS, { needs = "sunstone_bar" })
 		run(watch, Stall.ITEM_TICKS - 1, { needs = "prism_lens" })

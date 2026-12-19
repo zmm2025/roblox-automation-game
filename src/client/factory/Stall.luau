@@ -27,6 +27,8 @@ export type Watch = {
 	sinceWork: number,
 	-- How much of the time it has been working lately, from 0 to 1.
 	busy: number,
+	-- Ticks since it last went Stall.GAP_TICKS without working.
+	fedFor: number,
 	-- The item it has been refusing, for how long, and how long since it last did.
 	refused: string?,
 	refusedFor: number,
@@ -51,9 +53,12 @@ Stall.REFUSED_TICKS = 20
 Stall.REFUSED_GONE_TICKS = 10
 -- How long it is short of a different item before it says so.
 Stall.ITEM_TICKS = 20
--- Once it says it needs something, it keeps saying so until it is working this much of the time. Items trickling in
--- keep it working now and then, and the badge shouldn't blink each time.
-Stall.BUSY = 0.5
+-- Once it says it needs something, it keeps saying so while it still goes this long without working now and then.
+-- Items trickling in keep it working now and then, and the badge shouldn't blink each time. A Drill feeding a faster
+-- machine leaves shorter gaps, so a machine fed steadily stops saying it, however little of the time it works.
+Stall.GAP_TICKS = 30
+-- How long it goes without such a gap before it stops saying it needs something.
+Stall.FED_TICKS = 50
 -- How quickly `busy` follows what it is doing: about the last 60 ticks count.
 local BUSY_RATE = 1 / 60
 
@@ -61,6 +66,7 @@ function Stall.watch(): Watch
 	return {
 		sinceWork = 0,
 		busy = 0,
+		fedFor = 0,
 		refused = nil,
 		refusedFor = 0,
 		refusedGone = 0,
@@ -79,6 +85,7 @@ end
 local function decide(watch: Watch, facts: Facts)
 	watch.sinceWork = if facts.working then 0 else watch.sinceWork + 1
 	watch.busy += ((if facts.working then 1 else 0) - watch.busy) * BUSY_RATE
+	watch.fedFor = if watch.sinceWork >= Stall.GAP_TICKS then 0 else watch.fedFor + 1
 	if facts.refused then
 		if facts.refused == watch.refused then
 			watch.refusedFor += 1
@@ -123,7 +130,7 @@ local function decide(watch: Watch, facts: Facts)
 		return
 	end
 
-	local starved = watch.sinceWork >= Stall.IDLE_TICKS or (hungry(watch.reason) and watch.busy < Stall.BUSY)
+	local starved = watch.sinceWork >= Stall.IDLE_TICKS or (hungry(watch.reason) and watch.fedFor < Stall.FED_TICKS)
 	if not starved then
 		watch.reason, watch.item = nil, nil
 		watch.nextNeeds, watch.nextFor = nil, 0
