@@ -101,12 +101,12 @@ function FloorGrid.start()
 	end
 
 	-- The client draws some of a floor's pattern itself, see FloorSurface, and does it after arriving on its layer.
-	CollectionService:GetInstanceAddedSignal("BuildFloorPattern"):Connect(function(part)
-		if
-			part:IsA("BasePart")
-			and part:GetAttribute("Plot") == shownPlot
-			and part:GetAttribute("Floor") == shownFloor
-		then
+	CollectionService:GetInstanceAddedSignal("BuildFloorPattern"):Connect(function(instance: Instance)
+		if not instance:IsA("BasePart") then
+			return
+		end
+		local part = instance :: BasePart
+		if part:GetAttribute("Plot") == shownPlot and part:GetAttribute("Floor") == shownFloor then
 			table.insert(patterns, part)
 			shade(part, level)
 		end

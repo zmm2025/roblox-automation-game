@@ -159,8 +159,10 @@ local function plate(
 	local drop = math.abs(math.sin(tilt)) * (z1 - z0) / 2
 	local capTop = (more.top or 0) - drop
 	local half = seam / 2
-	local body = more.body
-	if body == nil then
+	local body: any
+	if more.body ~= nil then
+		body = more.body
+	else
 		body = table.clone(look)
 		body.shade = (look.shade or 0) + 0.16
 	end
@@ -614,16 +616,19 @@ end
 local function starTiles(list: { Slab }, random: (number, number) -> number, rects: { Rect })
 	local tile = 3 * CELL
 	-- Two clouds of nebula, magenta and cyan, glowing up through glassy tiles, brightest in the middle.
-	local clouds = { { 24, 30, 26, "glow" }, { 72, 66, 30, "#3fe0ff" } }
+	local clouds = {
+		{ x = 24, z = 30, radius = 26, glow = "glow" },
+		{ x = 72, z = 66, radius = 30, glow = "#3fe0ff" },
+	}
 	for i = 0, SIZE / tile - 1 do
 		for j = 0, SIZE / tile - 1 do
 			local x0, z0 = i * tile, j * tile
 			local x, z = x0 + tile / 2, z0 + tile / 2
 			local nebula, glow = 0, "glow"
 			for _, cloud in clouds do
-				local d = math.sqrt((x - cloud[1]) ^ 2 + (z - cloud[2]) ^ 2) / cloud[3]
+				local d = math.sqrt((x - cloud.x) ^ 2 + (z - cloud.z) ^ 2) / cloud.radius
 				if 1 - d > nebula then
-					nebula, glow = 1 - d, cloud[4]
+					nebula, glow = 1 - d, cloud.glow
 				end
 			end
 			local look = {
