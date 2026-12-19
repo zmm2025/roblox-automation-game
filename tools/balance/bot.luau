@@ -796,7 +796,8 @@ local function step(self: Bot)
 		end
 	end
 	-- Veins come where the player is.
-	local vein = Mining.stepVeins(self.veins, now, { self.at.floor }, self.progress.veinRate)
+	local vein =
+		Mining.stepVeins(self.veins, now, { self.at.floor }, self.progress.veinRate, self.schedule.running ~= nil)
 	if vein and vein.kind == "VeinStarted" then
 		table.insert(report.veins, now)
 		self.ignored = if chance(self, 1, self.veins.count, self.persona.veinShare) then nil else vein.vein

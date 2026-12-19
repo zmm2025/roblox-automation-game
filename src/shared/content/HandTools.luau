@@ -15,8 +15,10 @@ local HandTools = {
 		sellRangeStuds = 12,
 	},
 	hyperVein = {
-		minIntervalSeconds = 300,
-		maxIntervalSeconds = 420,
+		minIntervalSeconds = 240,
+		maxIntervalSeconds = 360,
+		-- One that falls due during a server event waits this long, and again if the event is still on.
+		waitSeconds = 45,
 		durationSeconds = 60,
 		-- Multiplies the ore from each hit.
 		oreMultiplier = 3,

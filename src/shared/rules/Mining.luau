@@ -203,8 +203,9 @@ function Mining.newVeins(seed: number, now: number): Veins
 end
 
 -- Starts a vein when one is due, and ends it when its time is up. Call it at least once a second. `floors` are the
--- floors it may be on, and `rate` is how many times as often as usual they come.
-function Mining.stepVeins(veins: Veins, now: number, floors: { number }, rate: number?): VeinEvent?
+-- floors it may be on, and `rate` is how many times as often as usual they come. While `busy` (a server event is on),
+-- one that falls due waits, and comes a while after, so that they don't pile up.
+function Mining.stepVeins(veins: Veins, now: number, floors: { number }, rate: number?, busy: boolean?): VeinEvent?
 	local active = veins.active
 	if active then
 		if now < active.endsAt then
@@ -213,6 +214,9 @@ function Mining.stepVeins(veins: Veins, now: number, floors: { number }, rate: n
 		veins.active = nil
 		return { kind = "VeinEnded", vein = active }
 	elseif now < veins.nextAt then
+		return nil
+	elseif busy then
+		veins.nextAt = now + Content.handTools.hyperVein.waitSeconds
 		return nil
 	end
 
