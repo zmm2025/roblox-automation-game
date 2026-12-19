@@ -58,9 +58,10 @@ function App.start()
 				FinaleView(),
 				MomentCard(),
 				DiscoveryCard(),
-				Banner(),
 				Ticker(),
 				GuideView(),
+				-- Over the guide's line, which it covers on a phone for the few seconds it is up.
+				Banner(),
 				CoinBurst.Over(),
 				Notices(),
 				Tooltip.View(),

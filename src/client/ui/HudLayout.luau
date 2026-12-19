@@ -245,19 +245,27 @@ function HudLayout.place(input: Input): Placed
 	end
 
 	-- The banner: in the middle where it fits, and moved aside and narrowed where the cash or the cards would be in its
-	-- way, so it never covers them.
+	-- way, so it never covers them. It keeps clear of the guide's line too, unless that would leave it too narrow to read,
+	-- as on a phone: then it goes over the line for the few seconds it is up.
 	local bannerTop = strip.height + look.banner.gap
 	local bannerBottom = bannerTop + look.banner.height
-	local leftEdge, rightEdge = 0, width
-	for _, one in { cash, bag, rail } do
-		if one.top < bannerBottom and bannerTop < one.bottom then
-			leftEdge = math.max(leftEdge, one.right + gap)
+	local function across(withGuide: boolean): (number, number)
+		local leftEdge, rightEdge = 0, width
+		for _, one in { cash, bag, rail } do
+			if one.top < bannerBottom and bannerTop < one.bottom then
+				leftEdge = math.max(leftEdge, one.right + gap)
+			end
 		end
+		for _, one in { gear, gauge, order, rush, if withGuide then guide else nil } :: { Rect? } do
+			if one and one.top < bannerBottom and bannerTop < one.bottom then
+				rightEdge = math.min(rightEdge, one.left - gap)
+			end
+		end
+		return leftEdge, rightEdge
 	end
-	for _, one in { gear, gauge, order, guide, rush } :: { Rect? } do
-		if one and one.top < bannerBottom and bannerTop < one.bottom then
-			rightEdge = math.min(rightEdge, one.left - gap)
-		end
+	local leftEdge, rightEdge = across(true)
+	if rightEdge - leftEdge < look.banner.width * 0.6 then
+		leftEdge, rightEdge = across(false)
 	end
 	local bannerWidth = math.max(0, math.min(look.banner.width, rightEdge - leftEdge))
 	local bannerLeft = math.clamp(width / 2 - bannerWidth / 2, leftEdge, math.max(leftEdge, rightEdge - bannerWidth))
