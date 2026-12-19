@@ -634,8 +634,9 @@ local function starTiles(list: { Slab }, random: (number, number) -> number, rec
 			}
 			local extra: PlateExtra = { top = if (i + j) % 2 == 0 then 0 else -0.05 }
 			if nebula > 0.25 and isClear(rects, x, z, tile / 2) then
-				look.transparency = 0.2 + 0.4 * nebula
-				extra.body = { color = glow, mix = "floor", mixBy = 0.3 - 0.25 * nebula, material = "Neon" }
+				-- Mostly the tile, with the glow showing faintly through it and round its bevel.
+				look.transparency = 0.08 + 0.22 * nebula
+				extra.body = { color = glow, mix = "floor", mixBy = 0.6 - 0.3 * nebula, material = "Neon" }
 			end
 			plate(list, x0, z0, x0 + tile, z0 + tile, 0.4, look, extra)
 		end
