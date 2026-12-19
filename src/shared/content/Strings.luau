@@ -9,11 +9,11 @@ return {
 
 	-- The title on joining, and the arrival at the player's plot.
 	opening = {
-		tagline = "Dig. Build. Sell. Break through.",
+		tagline = "Dig. Build. Sell. Go deeper.",
 		play = "Play",
 		loading = "Loading...",
 		-- Over the player as the camera lands behind them.
-		yourMine = "Your mine!",
+		yourMine = "This is your mine!",
 	},
 
 	layers = {

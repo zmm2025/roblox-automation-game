@@ -203,7 +203,7 @@ local function showMarker(landing: CFrame)
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "YourMine"
 	gui.Adornee = anchor
-	gui.Size = UDim2.fromOffset(200, 76)
+	gui.Size = UDim2.fromOffset(330, 76)
 	-- Standing on the point just over their head.
 	gui.SizeOffset = Vector2.new(0, 0.5)
 	gui.LightInfluence = 0
