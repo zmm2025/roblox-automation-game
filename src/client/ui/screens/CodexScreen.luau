@@ -112,8 +112,11 @@ local COMPACT = {
 local DARK: Theme.Fill =
 	{ top = Color3.fromHex("#2a2050"), bottom = Color3.fromHex("#1b1438"), lip = Color3.fromHex("#0f0a24") }
 -- How see-through a family's strip is, and its edge: enough to group the cards, not enough to compete with them.
-local FAMILY_FILL = 0.84
-local FAMILY_EDGE = 0.45
+local FAMILY_FILL = 0.72
+local FAMILY_EDGE = 0.15
+-- Room round a family's cards, in pixels, with more on top for the reward tag that sits over a card's corner.
+local FAMILY_INSET = 10
+local FAMILY_TOP = 18
 
 -- A layer that hasn't been reached.
 local LOCKED: Theme.Fill =
@@ -780,12 +783,12 @@ return function(): any
 			end
 			local art = Visuals.items[family[1]]
 			local tint = if art then Color3.fromHex(art.color) else Theme.colors.muted
-			local inset = if grouped then layout.gap * 0.6 else 0
+			local inset = if grouped then FAMILY_INSET else 0
 			local children: { any } = {
 				New("UIPadding")({
 					PaddingLeft = UDim.new(0, inset),
 					PaddingRight = UDim.new(0, inset),
-					PaddingTop = UDim.new(0, inset),
+					PaddingTop = UDim.new(0, if grouped then FAMILY_TOP else 0),
 					PaddingBottom = UDim.new(0, inset),
 				}),
 				New("UIGridLayout")({
@@ -803,7 +806,7 @@ return function(): any
 						ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
 						Color = tint,
 						Transparency = FAMILY_EDGE,
-						Thickness = 2,
+						Thickness = 3,
 					})
 				)
 			end
