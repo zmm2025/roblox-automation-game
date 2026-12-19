@@ -82,7 +82,8 @@ HudLayout.REGULAR = {
 	bag = { width = 214, height = 40, gap = 4, beside = false },
 	rail = { size = 72, gap = 10, columns = 1 },
 	order = { width = 316, height = 132, slim = 50 },
-	guide = { height = 34, widest = 440, tuck = 4, clear = 10 },
+	-- `pointer`: how far out from the card the guide's arrow reaches while the guide rings the card.
+	guide = { height = 34, widest = 440, tuck = 4, clear = 10, pointer = 88 },
 	rush = { width = 258, height = 104, building = 0.75 },
 	banner = { width = 520, height = 64, gap = 8 },
 	gauge = { width = 68 },
@@ -115,7 +116,7 @@ HudLayout.COMPACT = {
 	-- One row, so that the thumbstick has the room under it.
 	rail = { size = 50, gap = 8, columns = 4 },
 	order = { width = 206, height = 74, slim = 34 },
-	guide = { height = 24, widest = 300, tuck = 3, clear = 7 },
+	guide = { height = 24, widest = 300, tuck = 3, clear = 7, pointer = 88 },
 	rush = { width = 206, height = 62, building = 0.75 },
 	banner = { width = 360, height = 42, gap = 4 },
 	gauge = { width = 46 },
@@ -256,7 +257,11 @@ function HudLayout.place(input: Input): Placed
 				leftEdge = math.max(leftEdge, one.right + gap)
 			end
 		end
-		for _, one in { gear, gauge, order, rush, if withGuide then guide else nil } :: { Rect? } do
+		local pointer = if input.ringed and order
+			then rect(order.left - look.guide.pointer, order.top, look.guide.pointer, order.bottom - order.top)
+			else nil
+		local guides: { Rect? } = if withGuide then { guide, pointer } else {}
+		for _, one in { gear, gauge, order, rush, guides[1], guides[2] } :: { Rect? } do
 			if one and one.top < bannerBottom and bannerTop < one.bottom then
 				rightEdge = math.min(rightEdge, one.left - gap)
 			end

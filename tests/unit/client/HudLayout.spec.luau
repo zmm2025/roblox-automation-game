@@ -323,6 +323,10 @@ describe("the HUD's layout", function()
 			local order, guide = placed.order :: HudLayout.Rect, placed.guide :: HudLayout.Rect
 			expect(guide.top - order.bottom).toBe(HudLayout.of(laid.compact).guide.clear)
 			expect(guide.bottom <= placed.lane.top).toBe(true)
+			if not laid.compact then
+				-- And the banner keeps clear of the guide's arrow, which comes at the card from the left.
+				expect(placed.banner.right <= order.left - HudLayout.REGULAR.guide.pointer).toBe(true)
+			end
 		end
 	end)
 
