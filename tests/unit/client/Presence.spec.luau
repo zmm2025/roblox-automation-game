@@ -1,0 +1,65 @@
+--!strict
+
+local Presence = require("../../../src/client/state/Presence")
+local harness = require("../../harness")
+
+local describe, it, expect = harness.describe, harness.it, harness.expect
+
+describe("whether the player is there", function()
+	it("is, while they keep doing things", function()
+		local presence = Presence.new(0)
+		expect(Presence.here(presence, Presence.AWAY_SECONDS - 1)).toBe(true)
+		Presence.input(presence, 30)
+		expect(Presence.here(presence, 30 + Presence.AWAY_SECONDS - 1)).toBe(true)
+	end)
+
+	it("isn't, once they have done nothing for a while", function()
+		local presence = Presence.new(0)
+		expect(Presence.here(presence, Presence.AWAY_SECONDS)).toBe(false)
+		Presence.input(presence, 100)
+		expect(Presence.here(presence, 101)).toBe(true)
+	end)
+
+	it("isn't while the game's window is in the background, and is as soon as it comes back", function()
+		local presence = Presence.new(0)
+		Presence.focus(presence, false, 1)
+		expect(Presence.here(presence, 2)).toBe(false)
+		Presence.input(presence, 3)
+		expect(Presence.here(presence, 3)).toBe(false)
+		Presence.focus(presence, true, 500)
+		expect(Presence.here(presence, 501)).toBe(true)
+	end)
+
+	it("can be held either way, for testing", function()
+		local presence = Presence.new(0)
+		presence.forced = false
+		expect(Presence.here(presence, 1)).toBe(false)
+		presence.forced = true
+		expect(Presence.here(presence, 9999)).toBe(true)
+	end)
+end)
+
+describe("something waiting to be seen", function()
+	it("counts down only while the player is there and nothing covers it", function()
+		expect(Presence.countdown(7, 0.25, true, false)).toBe(6.75)
+		expect(Presence.countdown(7, 0.25, false, false)).toBe(7)
+		expect(Presence.countdown(7, 0.25, true, true)).toBe(7)
+	end)
+
+	it("waits however long the player is away, then still gets its full time", function()
+		local presence = Presence.new(0)
+		local left = 7
+		-- A reward lands a minute after the player last did anything, and they are gone for ten minutes.
+		for now = 60, 660, 0.25 do
+			left = Presence.countdown(left, 0.25, Presence.here(presence, now), false)
+		end
+		expect(left).toBe(7)
+		Presence.input(presence, 661)
+		local now = 661
+		while left > 0 do
+			now += 0.25
+			left = Presence.countdown(left, 0.25, Presence.here(presence, now), false)
+		end
+		expect(now - 661).toBe(7)
+	end)
+end)

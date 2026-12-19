@@ -9,6 +9,7 @@ local Comfort = require("./Comfort")
 local Codex = require(ReplicatedStorage.Shared.rules.Codex)
 local MomentQueue = require("./MomentQueue")
 local NoticeQueue = require("./NoticeQueue")
+local Presence = require("./Presence")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Text = require(ReplicatedStorage.Shared.util.Text)
 local Vide = require(ReplicatedStorage.Packages.Vide)
@@ -111,6 +112,10 @@ export type Toast = {
 -- as a coin and "+$1.48K". It stays long enough to read, or until it's tapped.
 export type SummaryPart = { icon: string, text: string }
 export type Summary = { id: number, title: string, icon: string, parts: { SummaryPart } }
+
+-- What the player's part in an event earned them: each amount as it comes, which pops by the cash in the event's
+-- colour, and what the event has earned them in all so far, on its chip while it runs (0 once it has ended).
+export type EventCash = { id: number, event: string, cash: number, total: number }
 
 export type InputMode = "mouse" | "gamepad" | "touch"
 
@@ -248,6 +253,9 @@ local Store = {
 	vein = source(nil :: Vein?),
 	overcharge = source(nil :: Overcharge?),
 	rush = source(nil :: Rush?),
+	eventCash = source(nil :: EventCash?),
+	-- What the running event has earned the player so far, for its chip.
+	eventTally = source(nil :: { event: string, total: number }?),
 	-- Goes up by one each time a Rush Quest is done in time.
 	rushesWon = source(0),
 	ticker = source({} :: { TickerLine }),
@@ -279,6 +287,8 @@ local Store = {
 	lastScreen = source("shop" :: Screen),
 
 	inputMode = source("mouse" :: InputMode),
+	-- Whether the player is there to see what happens. See Presence.
+	here = source(true),
 }
 
 function Store.setCash(amount: number)
@@ -578,6 +588,23 @@ end
 
 function Store.setEvent(event: Event?)
 	Store.event(event)
+	local tally = Store.eventTally()
+	if tally and (event == nil or event.kind ~= tally.event) then
+		-- Its total has been said in what it paid.
+		Store.eventTally(nil)
+	end
+end
+
+local lastEventCash = 0
+
+-- Cash that the player's part in an event just earned them.
+function Store.earnInEvent(event: string, cash: number, total: number)
+	lastEventCash += 1
+	Store.eventCash(table.freeze({ id = lastEventCash, event = event, cash = cash, total = total }))
+	local running = Store.event()
+	if total > 0 and running and running.kind == event then
+		Store.eventTally(table.freeze({ event = event, total = total }))
+	end
 end
 
 local TICKER_LINES = 3
@@ -1011,7 +1038,8 @@ end
 
 -- What was just earned ------------------------------------------------------------------------------------------------
 
--- How long a summary stays in sight, unless it's tapped away. Time under an open screen or a cinematic doesn't count.
+-- How long a summary stays in sight, unless it's tapped away. Time under an open screen or a cinematic doesn't count,
+-- nor does time the player is away (see Presence), so what came while they were gone waits for them.
 local SUMMARY_SECONDS = 7
 local SUMMARY_GAP_SECONDS = 0.4
 local SUMMARY_STEP_SECONDS = 0.25
@@ -1032,9 +1060,8 @@ local function showNextSummary()
 		if turn ~= summaryTurn then
 			return
 		end
-		if Store.screen() == nil and Store.cinematic() == nil and Store.reveal() == nil then
-			left -= SUMMARY_STEP_SECONDS
-		end
+		local covered = Store.screen() ~= nil or Store.cinematic() ~= nil or Store.reveal() ~= nil
+		left = Presence.countdown(left, SUMMARY_STEP_SECONDS, Store.here(), covered)
 		if left <= 0 then
 			Store.dismissSummary()
 		else
