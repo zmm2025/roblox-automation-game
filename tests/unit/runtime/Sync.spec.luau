@@ -344,7 +344,7 @@ describe("somebody else's plot", function()
 		session:run(1)
 		local layouts = watch(simB.layoutChanged)
 		for x = 1, 20 do
-			buildA.place(put("belt", x, 8, E))
+			buildA.place(put("belt", x, 2, E))
 			session:run(0.5)
 		end
 		session:run(3)

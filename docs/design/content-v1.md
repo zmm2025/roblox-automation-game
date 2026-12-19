@@ -82,14 +82,14 @@ Variants are rolled by the server on a per-plot clock (exponential waiting times
 
 Each floor is 24 x 24 cells. The Core Drill (`core`, also called the Core) occupies `x` `10..13`, `z` `22..23`. The player lift pad occupies `x` `0..1`, `z` `22..23` (unbuildable).
 
-Node layouts (2 x 2 each, origin cell listed), arranged so the first node sits a short straight belt away from the Core Drill:
+Node layouts (2 x 2 each, origin cell listed; the positions live in `src/shared/content/Floors.luau`). Each layer has its own arrangement, in keeping with its theme and how its factory is built, so arriving on a new layer doesn't look like the last room recoloured. Layer 1 keeps the first node a short straight belt from the Core Drill; on deeper layers, the node in front of the Core stands at least six clear rows back from it, so there is room to put machines in.
 
-- **Floor 1 (Sunstone Caves):** Sunstone (`sunstone_ore`) at `(11, 17)` [tutorial node, directly in front of the Core Drill], `(6, 16)`, `(16, 16)`, `(4, 9)`, `(18, 9)`, `(11, 5, rich)`, `(2, 5)`, `(20, 5)`.
-- **Floor 2 (Glowcap Hollow):** Glowspore (`sporeglass_ore`) at `(11, 16)`, `(5, 14)`, `(17, 14)`, `(3, 6)`, `(19, 6)`, `(11, 9, rich)`, `(1, 14)`, `(21, 14)`; Geode (`geode`) at `(7, 3)`, `(15, 3)`, `(11, 3)`.
-- **Floor 3 (Prism Rift):** Prism Ore (`prism_ore`) at `(11, 16)`, `(4, 15)`, `(18, 15)`, `(6, 6)`, `(16, 6)`, `(11, 3, rich)`, `(1, 17)`, `(21, 17)`, `(2, 3)`, `(20, 3)`; Geode (`geode`) at `(2, 10)`, `(20, 10)`.
-- **Floor 4 (Magma Falls):** Emberstone (`ember_ore`) at `(11, 14)`, `(11, 8, rich)`, `(5, 14)`, `(17, 14)`, `(6, 6)`, `(16, 6)`, `(1, 16)`, `(21, 16)`, `(2, 5)`, `(20, 5)`; Geode (`geode`) at `(1, 12)`, `(21, 12)`.
-- **Floor 5 (Storm Vault):** mixed veins (`voltite_ore` and `bolt_crystal`) at `(11, 15)`, `(11, 7, rich)`, `(3, 10)`, `(19, 10)`, `(6, 4)`, `(16, 4)`, `(2, 15)`, `(20, 15)`, `(2, 3)`, `(20, 3)`; Geode (`geode`) at `(9, 1)`, `(13, 1)`.
-- **Floor 6 (Star Core):** Stardust (`stardust`) at `(11, 16)`, `(11, 10, rich)`, `(3, 7)`, `(19, 7)`, `(3, 12)`, `(19, 12)`, `(6, 1)`, `(16, 1)`, `(1, 17)`, `(21, 17)`; Geode (`geode`) at `(1, 1)`, `(21, 1)`.
+- **Floor 1 (Sunstone Caves), an open fan:** Sunstone (`sunstone_ore`) at `(11, 17)` [tutorial node, directly in front of the Core Drill], `(6, 16)`, `(16, 16)`, `(3, 10)`, `(19, 7)`, `(12, 4, rich)`, `(1, 3)`, `(21, 3)`.
+- **Floor 2 (Glowcap Hollow), groves:** a grove halfway down the left wall, another at the back right, and the geodes in an arc across the back. Glowspore (`sporeglass_ore`) at `(8, 12)`, `(5, 11)`, `(16, 8)`, `(2, 7)`, `(19, 4)`, `(13, 5, rich)`, `(0, 13)`, `(21, 10)`; Geode (`geode`) at `(6, 3)`, `(16, 1)`, `(10, 1)`.
+- **Floor 3 (Prism Rift), a jagged rift:** nodes step down each wall at uneven heights, with the rich node in the back corner of the middle and the middle node pulled back from the Core. Prism Ore (`prism_ore`) at `(11, 14)`, `(4, 13)`, `(18, 12)`, `(4, 5)`, `(17, 4)`, `(9, 1, rich)`, `(1, 17)`, `(21, 17)`, `(0, 2)`, `(20, 1)`; Geode (`geode`) at `(1, 10)`, `(21, 10)`.
+- **Floor 4 (Magma Falls), falls:** a zig-zag cascade down the left wall and a tight column down the right, with the Generators' row along the back left clear. Emberstone (`ember_ore`) at `(11, 11)`, `(12, 7, rich)`, `(3, 12)`, `(19, 14)`, `(7, 6)`, `(16, 6)`, `(0, 14)`, `(21, 16)`, `(2, 5)`, `(21, 5)`; Geode (`geode`) at `(0, 8)`, `(21, 12)`.
+- **Floor 5 (Storm Vault), a ring:** the veins stand in a ring around the rich one, with the geodes at its top and the two side veins out against the walls. Mixed veins (`voltite_ore` and `bolt_crystal`) at `(11, 13)`, `(11, 7, rich)`, `(3, 10)`, `(19, 10)`, `(6, 4)`, `(16, 4)`, `(2, 15)`, `(20, 15)`, `(0, 6)`, `(22, 6)`; Geode (`geode`) at `(9, 1)`, `(13, 1)`.
+- **Floor 6 (Star Core), a scattered constellation:** no two sides alike. Stardust (`stardust`) at `(13, 9)`, `(8, 5, rich)`, `(2, 6)`, `(21, 7)`, `(3, 11)`, `(19, 12)`, `(6, 1)`, `(16, 1)`, `(1, 17)`, `(22, 18)`; Geode (`geode`) at `(0, 2)`, `(19, 1)`.
 
 ## 5. Core Quests
 
@@ -108,7 +108,7 @@ Node layouts (2 x 2 each, origin cell listed), arranged so the first node sits a
 | 2 | 4 | Sell 420 `glowglass` | Cash Portal |
 | 2 | 5 | Sell 50 gems (any) | Collection luck bonus, Belt Speed level 2 goes on sale |
 | 2 | 6 | Sell 950 `glowglass` | Geode Cracker Level 2 |
-| 2 | 7 | Sell 70 gems (any) with the Level 2 Geode Crackers, then 800 `glowglass` | **Breakthrough to layer 3** |
+| 2 | 7 | Sell 70 gems (any) with the Level 2 Geode Crackers, then 900 `glowglass` | **Breakthrough to layer 3** |
 | 3 | 1 | Sell 60 `prism_ore` | Item Lift |
 | 3 | 2 | Sell 140 `prism_lens` | Crafter |
 | 3 | 3 | Sell 40 `sun_prism` | Crafter Level 2 |
@@ -128,14 +128,14 @@ Node layouts (2 x 2 each, origin cell listed), arranged so the first node sits a
 | 5 | 3 | Sell 750 `volt_coil`, then 1,100 more, then 430 `bolt_crystal` | 70 more Core Boost levels go on sale |
 | 5 | 4 | Sell 750 gems (any), then 65 `storm_battery`, then 220 more | Boosted recipe: triple Magma Cells |
 | 5 | 5 | Sell 2,400 `volt_coil`, then 300 `storm_battery`, then 860 `bolt_crystal` | Pickaxe Power level 7 goes on sale |
-| 5 | 6 | Sell 360 `storm_battery`, then 3,000 `volt_coil`, then 360 `storm_battery` | Offline Vault level 4 goes on sale |
+| 5 | 6 | Sell 340 `storm_battery`, then 3,000 `volt_coil`, then 340 `storm_battery` | Offline Vault level 4 goes on sale |
 | 5 | 7 | Sell 430 `storm_battery`, then 3,600 `volt_coil`, then 430 `storm_battery` | **Breakthrough to layer 6** |
 | 6 | 1 | Sell 210 `stardust`, then 370 `starsteel`, then 950 more | Cargo Tubes |
 | 6 | 2 | Sell 1,050 `starsteel`, then 65 `pocket_star`, then 1,050 `starsteel`, then 160 `pocket_star` | Pickaxe Power level 8 goes on sale |
 | 6 | 3 | Sell 420 `pocket_star`, then 1,250 gems (any), then 2,300 `starsteel` | 130 more Core Boost levels go on sale |
-| 6 | 4 | Sell 530 `pocket_star`, then 3,200 `starsteel`, then 530 `pocket_star` | Hyper Veins twice as often |
-| 6 | 5 | Sell 530 `pocket_star`, then 4,000 `starsteel`, then 530 `pocket_star` | Generator Level 3 |
-| 6 | 6 | Sell 530 `pocket_star`, then 4,800 `starsteel`, then 530 `pocket_star`, then 1,600 gems (any) | Offline Vault level 5 goes on sale |
+| 6 | 4 | Sell 490 `pocket_star`, then 3,200 `starsteel`, then 490 `pocket_star` | Hyper Veins twice as often |
+| 6 | 5 | Sell 490 `pocket_star`, then 3,700 `starsteel`, then 490 `pocket_star` | Generator Level 3 |
+| 6 | 6 | Sell 490 `pocket_star`, then 4,800 `starsteel`, then 490 `pocket_star`, then 1,600 gems (any) | Offline Vault level 5 goes on sale |
 | 6 | 7 | Sell 540 `pocket_star`, then 5,000 `starsteel`, then 540 `pocket_star`, then 520 more | **Finale** |
 
 Each breakthrough also pays Cash once: 4,550~ on reaching layer 2, 17,700~ on layer 3, 111,000~ on layer 4, 780,000~ on layer 5, and 7,200,000~ on layer 6. It buys two Drills and a Forge there. After a Recore, the breakthroughs pay again.

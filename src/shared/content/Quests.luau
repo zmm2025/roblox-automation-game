@@ -83,7 +83,7 @@ local Quests: { { Quest } } = {
 		sellTag("gem", 50, { kind = "codexLuck" }, { kind = "track", id = "belt_speed", level = 2 }),
 		sell("glowglass", 950, { kind = "tier", id = "cracker", tier = 2 }),
 		-- Starts with a different job to the one before: it puts the Geode Crackers it just raised to Mk 2 to work.
-		chain({ { GEM, 70 }, { "glowglass", 800 } }, { kind = "breakthrough", layer = 3 }),
+		chain({ { GEM, 70 }, { "glowglass", 900 } }, { kind = "breakthrough", layer = 3 }),
 	},
 	{
 		sell("prism_ore", 60, { kind = "building", id = "lift" }),
@@ -130,7 +130,7 @@ local Quests: { { Quest } } = {
 			{ kind = "track", id = "pickaxe_power", level = 7 }
 		),
 		chain(
-			{ { "storm_battery", 360 }, { "volt_coil", 3_000 }, { "storm_battery", 360 } },
+			{ { "storm_battery", 340 }, { "volt_coil", 3_000 }, { "storm_battery", 340 } },
 			{ kind = "track", id = "offline_vault", level = 4 }
 		),
 		chain(
@@ -153,15 +153,15 @@ local Quests: { { Quest } } = {
 			{ kind = "track", id = "core_boost", level = 251 }
 		),
 		chain(
-			{ { "pocket_star", 530 }, { "starsteel", 3_200 }, { "pocket_star", 530 } },
+			{ { "pocket_star", 490 }, { "starsteel", 3_200 }, { "pocket_star", 490 } },
 			{ kind = "hyperVein", rate = 2 }
 		),
 		chain(
-			{ { "pocket_star", 530 }, { "starsteel", 4_000 }, { "pocket_star", 530 } },
+			{ { "pocket_star", 490 }, { "starsteel", 3_700 }, { "pocket_star", 490 } },
 			{ kind = "tier", id = "generator", tier = 3 }
 		),
 		chain(
-			{ { "pocket_star", 530 }, { "starsteel", 4_800 }, { "pocket_star", 530 }, { "gem", 1_600 } },
+			{ { "pocket_star", 490 }, { "starsteel", 4_800 }, { "pocket_star", 490 }, { "gem", 1_600 } },
 			{ kind = "track", id = "offline_vault", level = 5 }
 		),
 		chain(

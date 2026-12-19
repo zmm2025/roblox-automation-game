@@ -306,7 +306,7 @@ describe("the factories for testing layers 4 to 6", function()
 
 	it("reach the most power and stay there", function()
 		local world = worldOf("power")
-		run(world, 500)
+		run(world, 600)
 		local boost, most = world:power(1)
 		expect(boost).toBe(most)
 		run(world, 500)
