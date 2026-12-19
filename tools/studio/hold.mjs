@@ -1,6 +1,7 @@
 // Studio only stays connected while some proxy process is alive, and needs several seconds to connect to a new one. The
 // hold process keeps a proxy open, so other commands find Studio at once. It listens on a named pipe, which is how the
-// CLI tells whether one is running: the pipe goes away with the process, so there is no stale state to clean up.
+// CLI tells whether one is running: the pipe goes away with the process, so there is no stale state to clean up. It
+// also kills a Studio that has hung (see process.mjs).
 
 import { spawn } from "node:child_process";
 import net from "node:net";
@@ -8,6 +9,7 @@ import os from "node:os";
 import { fileURLToPath } from "node:url";
 
 import { StudioClient, StudioError, sleep } from "./client.mjs";
+import { pingStudio, watchForHang } from "./process.mjs";
 
 const PIPE = `\\\\.\\pipe\\deepbelt-studio-hold-${os.userInfo().username}`;
 const CHECK_MS = 15000;
@@ -38,7 +40,13 @@ export async function stopHold() {
 
 /** Starts a detached hold process unless one is running. Returns true if it started one. */
 export async function ensureHold() {
-	if (await holdPid()) return false;
+	const reply = await ask("watching");
+	if (reply?.startsWith("watching")) return false;
+	if (reply) {
+		// A hold process from before it watched for hangs. It answers any word with its pid, and stops when told to.
+		await ask("stop");
+		for (let i = 0; i < 50 && (await holdPid()); i++) await sleep(100);
+	}
 	const cli = fileURLToPath(new URL("./cli.mjs", import.meta.url));
 	// Runs from the home folder, because a process's working directory can't be deleted and this one outlives worktrees.
 	spawn(process.execPath, [cli, "hold"], {
@@ -69,7 +77,7 @@ export async function runHold(log) {
 		socket.setEncoding("utf8");
 		socket.on("error", () => {});
 		socket.once("data", (word) => {
-			socket.end(`${process.pid}\n`);
+			socket.end(word.trim() === "watching" ? `watching ${process.pid}\n` : `${process.pid}\n`);
 			if (word.trim() === "stop") socket.once("close", stop);
 		});
 	});
@@ -83,13 +91,27 @@ export async function runHold(log) {
 	process.on("SIGTERM", stop);
 	log(`Holding the Studio connection open (pid ${process.pid}). Ctrl+C to stop.`);
 
+	// This process outlives every command, so it is also the one that catches a Studio that hangs between commands.
+	let pingId = null;
+	const watch = () =>
+		watchForHang(
+			(what) => {
+				log(what);
+				watch();
+			},
+			{ ping: () => pingStudio(client?.closed ? null : client, pingId) },
+		);
+	watch();
+
 	let connected = [];
 	while (!stopping) {
 		try {
 			client = await StudioClient.start();
 			let misses = 0;
 			while (!stopping && !client.closed && misses < CHECKS_BEFORE_RESTART) {
-				const names = (await client.studios()).map((studio) => studio.name ?? "(no place open)");
+				const studios = await client.studios();
+				pingId = studios.find((studio) => studio.name)?.id ?? null;
+				const names = studios.map((studio) => studio.name ?? "(no place open)");
 				if (names.join() !== connected.join()) {
 					log(names.length > 0 ? `Connected: ${names.join(", ")}` : "No Studio connected.");
 					connected = names;
