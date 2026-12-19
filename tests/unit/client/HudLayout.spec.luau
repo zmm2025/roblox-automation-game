@@ -417,4 +417,53 @@ describe("the HUD's layout", function()
 			end
 		end
 	end)
+
+	it("makes room in the event chip for its Home button, clear of the time before it", function()
+		for _, compact in { false, true } do
+			local h = HudLayout.of(compact).chip
+			local widths = { h * 0.82, 120 }
+			local word = h * 1.2
+			local without = HudLayout.chipWidth(h, widths)
+			local with = HudLayout.chipWidth(h, widths, word)
+			-- The button itself, its usual gap, and the extra room before it.
+			local button = HudLayout.chipButton(h, word)
+			expect(button >= word + h * 0.5).toBe(true)
+			expect(with - without >= button + h * (HudLayout.CHIP.gap + HudLayout.CHIP.buttonGap) - 1).toBe(true)
+		end
+	end)
+
+	it("keeps the event chip with its Home button clear of the chips beside it and of the cards, at the Rim", function()
+		for _, screen in SCREENS do
+			local placed, laid = place(screen, EVERYTHING)
+			local h = HudLayout.of(laid.compact).chip
+			local word = h * 1.25
+			local items = chips(laid.compact)
+			-- At the Rim with no event on: the clock, "Next event in 9:59" and Home.
+			items[1] = {
+				id = "event",
+				forms = {
+					{ width = HudLayout.chipWidth(h, { h * 0.82, h * 0.5 * 9 }, word), height = h },
+					{ width = HudLayout.chipWidth(h, { h * 0.82, h * 0.5 * 2.4 }, word), height = h },
+					{ width = HudLayout.chipWidth(h, { h * 0.82 }, word), height = h },
+				},
+			}
+			local placedChips = HudLayout.placeChips(laid.compact, laid.width, placed, items)
+			local boxes: { [string]: HudLayout.Rect } = {}
+			for id, chip in placedChips do
+				boxes[id] = { left = chip.x, top = chip.y, right = chip.x + chip.width, bottom = chip.y + chip.height }
+			end
+			for id, box in boxes do
+				for other, otherBox in boxes do
+					if id < other and HudLayout.overlaps(box, otherBox) then
+						error(`the {id} chip overlaps the {other} chip on {screen.name}`)
+					end
+				end
+				for _, obstacle in HudLayout.obstacles(placed) do
+					if HudLayout.overlaps(box, obstacle) then
+						error(`the {id} chip overlaps the HUD on {screen.name}`)
+					end
+				end
+			end
+		end
+	end)
 end)
