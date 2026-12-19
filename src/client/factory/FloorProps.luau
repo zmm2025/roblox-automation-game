@@ -12,6 +12,8 @@ local Colors = require(script.Parent.Colors)
 local Content = require(ReplicatedStorage.Shared.content.Content)
 local Kit = require(ReplicatedStorage.Shared.Kit)
 local CrackPaths = require(ReplicatedStorage.Shared.CrackPaths)
+local Mouths = require(script.Parent.Mouths)
+local Openings = require(script.Parent.Openings)
 local Pieces = require(script.Parent.Pieces)
 local Visuals = require(ReplicatedStorage.Shared.content.Visuals)
 local Warmth = require(script.Parent.Warmth)
@@ -244,6 +246,11 @@ function FloorProps.new(plotIndex: number, floor: number, parent: Instance): Flo
 	end
 	local core = Content.core
 	local coreAt = middle(core.x, core.z, core.width, core.depth)
+	-- The Core takes things in on every side a belt can reach, marked the same way as a machine's ways in.
+	for _, made in Mouths.build(Openings.core(), core.width, core.depth) do
+		made.part.CFrame = coreAt * made.offset
+		made.part.Parent = model
+	end
 	model.Parent = parent
 	return {
 		plotIndex = plotIndex,

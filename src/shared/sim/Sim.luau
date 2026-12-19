@@ -206,6 +206,15 @@ function World.buildingAt(self: World, plotId: PlotId, floor: number, x: number,
 	return Placement.at(plotOf(self, plotId) :: any, floor, x, z)
 end
 
+-- The recipe a machine is making, or made last, by id. Nil for anything else, and for a machine that has made nothing
+-- yet. Only for showing: nothing in the simulation depends on it.
+function World.making(self: World, plotId: PlotId, id: number): string?
+	local building = plotOf(self, plotId).byId[id]
+	local station = building and building.station
+	local recipe = station and (station.recipe or station.lastRecipe)
+	return if recipe then recipe.id else nil
+end
+
 function World.crossing(self: World, plotId: PlotId, id: number): number?
 	local plot = plotOf(self, plotId)
 	if plot.dirty then

@@ -90,7 +90,7 @@ function Lane.cardLift(kind: "moment" | "discovery"): number
 	return if kind == "moment" then MOMENT.lift else DISCOVERY.lift
 end
 
--- The card for something new, if one is up.
+-- The card for something new, if one is up. In design pixels.
 local function cardOf(size: Vector2, compact: boolean): { left: number, right: number, top: number, bottom: number }?
 	local kind: ("moment" | "discovery")? = if Store.moment()
 		then "moment"
@@ -109,6 +109,8 @@ local function cardOf(size: Vector2, compact: boolean): { left: number, right: n
 		bottom = bottom,
 	}
 end
+
+Lane.newCard = cardOf
 
 -- The toast showing, if one is.
 function Lane.toast(): Store.Toast?

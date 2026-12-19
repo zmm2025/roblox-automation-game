@@ -54,6 +54,8 @@ function Pieces.still(part: BasePart, color: Color3, material: Enum.Material?)
 	part.CanQuery = false
 	part.CanTouch = false
 	part.CastShadow = false
+	-- So that pointing at it in a Studio playtest doesn't draw Studio's own selection box round it.
+	part.Locked = true
 	part.Color = color
 	part.Material = material or Enum.Material.SmoothPlastic
 end

@@ -127,7 +127,8 @@ export type Moment = {
 }
 
 -- What the guide says: a line of text, with "{key}" where the button for `action` goes.
-export type Guide = { text: string, action: string? }
+-- `part` is the building it is about, if any, so that what's said about that part can tell an ask from an unlock.
+export type Guide = { text: string, action: string?, part: string? }
 
 -- A layer that is opening, or the finale, for as long as it takes. The rest of the UI keeps out of the way.
 export type Cinematic = {
@@ -756,7 +757,11 @@ function Store.setGuide(guide: Guide?, anchor: string?)
 	local before = Store.guide()
 	if
 		(before == nil) ~= (guide == nil)
-		or (before and guide and (before.text ~= guide.text or before.action ~= guide.action))
+		or (
+			before
+			and guide
+			and (before.text ~= guide.text or before.action ~= guide.action or before.part ~= guide.part)
+		)
 	then
 		Store.guide(if guide then table.freeze(guide) else nil)
 	end

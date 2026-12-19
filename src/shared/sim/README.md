@@ -40,6 +40,7 @@ world:step()
 | `crossing(plotId, id)` | The way a bridge's second lane goes, or nil for anything else. |
 | `view(plotId, id)` | `status, progress, inputs, outputs, item`: progress is out of 1,000, inputs and outputs are item counts, and `item` is the id of what the machine can't use, or else of what an idle one needs (see [Machines](#machines)). |
 | `inputCount(plotId, id, itemId)` | How many of an item a machine has waiting. |
+| `making(plotId, id)` | The id of the recipe a machine is making, or made last; nil for anything else. Only for showing. |
 | `forEachItem(plotId, floor?, visit)` | Calls `visit(lane, pos, item, variant, uid, side)` for each item on a lane. |
 | `itemId(item)`, `variantId(variant)` | The ids of the numbers `forEachItem` gives. |
 | `hasRecipe(plotId, recipeId)` | Whether the plot's machines may use a recipe. False for a boosted one that isn't unlocked. |
