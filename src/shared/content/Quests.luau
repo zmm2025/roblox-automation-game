@@ -157,7 +157,7 @@ local Quests: { { Quest } } = {
 			{ kind = "hyperVein", rate = 2 }
 		),
 		chain(
-			{ { "pocket_star", 530 }, { "starsteel", 4_200 }, { "pocket_star", 530 } },
+			{ { "pocket_star", 530 }, { "starsteel", 4_000 }, { "pocket_star", 530 } },
 			{ kind = "tier", id = "generator", tier = 3 }
 		),
 		chain(

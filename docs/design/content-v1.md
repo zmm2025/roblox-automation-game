@@ -134,7 +134,7 @@ Node layouts (2 x 2 each, origin cell listed), arranged so the first node sits a
 | 6 | 2 | Sell 1,050 `starsteel`, then 65 `pocket_star`, then 1,050 `starsteel`, then 160 `pocket_star` | Pickaxe Power level 8 goes on sale |
 | 6 | 3 | Sell 420 `pocket_star`, then 1,250 gems (any), then 2,300 `starsteel` | 130 more Core Boost levels go on sale |
 | 6 | 4 | Sell 530 `pocket_star`, then 3,200 `starsteel`, then 530 `pocket_star` | Hyper Veins twice as often |
-| 6 | 5 | Sell 530 `pocket_star`, then 4,200 `starsteel`, then 530 `pocket_star` | Generator Level 3 |
+| 6 | 5 | Sell 530 `pocket_star`, then 4,000 `starsteel`, then 530 `pocket_star` | Generator Level 3 |
 | 6 | 6 | Sell 530 `pocket_star`, then 4,800 `starsteel`, then 530 `pocket_star`, then 1,600 gems (any) | Offline Vault level 5 goes on sale |
 | 6 | 7 | Sell 540 `pocket_star`, then 5,000 `starsteel`, then 540 `pocket_star`, then 520 more | **Finale** |
 

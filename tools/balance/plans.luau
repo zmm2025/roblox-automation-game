@@ -473,6 +473,7 @@ local Plans: { { Step } } = {
 		},
 		{
 			-- Prism Crystals from the right Forge come in at its back, and ore from the back right node at its side.
+			-- Built before the other nodes on the layer, so that building the layer again after a Recore reaches it early.
 			id = "3-crown",
 			about = "Crafter making Solar Crowns, with ore from the back right node",
 			needs = { "3-right-forge" },
@@ -560,6 +561,7 @@ local Plans: { { Step } } = {
 		{
 			id = "3-edge-right",
 			about = "Drill on the right edge node",
+			needs = { "3-crown" },
 			ops = { place("drill", 3, 21, 17, S), belt(3, { 21, 19, 21, 23, 14, 23 }, W) },
 		},
 		{
@@ -571,6 +573,7 @@ local Plans: { { Step } } = {
 		{
 			id = "3-geode-right",
 			about = "Drill on the right geode node, into a Cash Portal",
+			needs = { "3-crown" },
 			ops = { place("cash_portal", 3, 20, 14, S), place("drill", 3, 20, 10, S), belt(3, { 20, 12, 20, 13 }, S) },
 		},
 		{
