@@ -82,7 +82,10 @@ local function buildRock(parent: Instance, origin: CFrame, layer: number, pieces
 		Kit.place(
 			parent,
 			piece.model,
-			origin * CFrame.new(piece.x, piece.y, piece.z) * CFrame.Angles(0, piece.yaw, 0),
+			origin
+				* CFrame.new(piece.x, piece.y, piece.z)
+				* CFrame.Angles(0, piece.yaw, 0)
+				* (if piece.roll then CFrame.Angles(0, 0, math.pi) else CFrame.identity),
 			{
 				name = "Rock",
 				scale = Vector3.new(piece.scaleX, piece.scaleY, piece.scaleZ),
@@ -92,6 +95,42 @@ local function buildRock(parent: Instance, origin: CFrame, layer: number, pieces
 				shadow = true,
 			}
 		)
+	end
+end
+
+-- What is laid on the gallery's floor, which differs from layer to layer.
+-- The build floor's pattern is tagged, with its plot and floor, so that build mode can fade it under the grid.
+local PATTERN_TAG = "BuildFloorPattern"
+
+local function buildTrim(parent: Instance, origin: CFrame, layer: number, trims: { Scenery.Trim }, plot: number?)
+	local colors: { [string]: Color3 } = Kit.colors(layer) :: any
+	for _, trim in trims do
+		local look: Shapes.Look = {
+			name = "Trim",
+			color = colors[trim.color] or Color3.fromHex(trim.color),
+			material = (Enum.Material :: any)[trim.material],
+			transparency = trim.transparency,
+		}
+		local at = origin * CFrame.new(trim.x, trim.y, trim.z) * CFrame.Angles(0, trim.yaw, 0)
+		local part
+		if trim.shape == "cylinder" then
+			part = Shapes.cylinder(parent, at, trim.sizeX, trim.sizeY, look)
+		else
+			part = Shapes.block(parent, at, Vector3.new(trim.sizeX, trim.sizeY, trim.sizeZ), look)
+			if trim.shape == "ball" then
+				part.Shape = Enum.PartType.Ball
+			end
+		end
+		if trim.pulse then
+			pulse(part)
+		end
+		if plot then
+			part:SetAttribute("Plot", plot)
+			part:SetAttribute("Floor", layer)
+			part:SetAttribute("Shown", part.Transparency)
+			part:SetAttribute("Fade", trim.fade)
+			CollectionService:AddTag(part, PATTERN_TAG)
+		end
 	end
 end
 
@@ -110,6 +149,8 @@ local function buildCave(parent: Instance, origin: CFrame, plotIndex: number, la
 		{ name = "Lip", color = Kit.colors(layer).glow, material = NEON }
 	)
 	buildRock(parent, origin, layer, Scenery.walls(plotIndex, layer))
+	buildTrim(parent, origin, layer, Scenery.trim(plotIndex, layer))
+	buildTrim(parent, origin, layer, Scenery.ground(plotIndex, layer), plotIndex)
 end
 
 -- The Core's parts go straight into the floor's model, as do the lift pad's, to keep the world's instances down.

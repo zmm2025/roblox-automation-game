@@ -1,9 +1,9 @@
 --!strict
 --# selene: allow(mixed_table)
--- Store.stuck: a chip across the top, under the event chip, saying that a line on the floor in sight is stuck. Pressing
--- it points at where the line breaks. TopRow places it with the chips around it, so it never covers them, the quest
--- card or the middle of the screen. It stays away in build mode, where the break's own marker says it, and before the
--- player's first line has reached the Core, when the tutorial says what to do.
+-- Store.stuck: a chip in the notices' lane, on the right edge, saying that a line on the floor in sight is stuck.
+-- Pressing it points at where the line breaks. Lane places it with the notices around it, so it never covers them, the
+-- quest card or the middle of the screen. It stays away in build mode, where the break's own marker says it, and before
+-- the player's first line has reached the Core, when the tutorial says what to do.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -22,6 +22,8 @@ local Visuals = require(ReplicatedStorage.Shared.content.Visuals)
 
 export type Props = {
 	height: number,
+	-- How big the lane draws it. 1 if not given.
+	scale: (() -> number)?,
 	[any]: any,
 }
 
@@ -39,7 +41,6 @@ function StuckChip.isShown(): boolean
 	})
 end
 
--- What it says, for TopRow to measure.
 function StuckChip.texts(): { string }
 	local words = Strings.hud.stuckLine
 	return { if Store.inputMode() == "touch" then words.touch else words.other }
@@ -84,11 +85,11 @@ function StuckChip.View(props: Props): any
 		New("UIScale")({
 			Motion.animate({
 				Scale = function()
-					return if StuckChip.isShown() then 1 else 0
+					local scale = props.scale
+					return if not StuckChip.isShown() then 0 elseif scale then scale() else 1
 				end,
 			}, info),
 		}),
-		-- As Chip lays out, so that TopRow measures it right.
 		New("UIPadding")({
 			PaddingLeft = UDim.new(0, height * 0.22),
 			PaddingRight = UDim.new(0, height * 0.42),

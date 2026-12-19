@@ -8,6 +8,7 @@ local CardRoute = require("./CardRoute")
 local Comfort = require("./Comfort")
 local Codex = require(ReplicatedStorage.Shared.rules.Codex)
 local MomentQueue = require("./MomentQueue")
+local NoticeQueue = require("./NoticeQueue")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Text = require(ReplicatedStorage.Shared.util.Text)
 local Vide = require(ReplicatedStorage.Packages.Vide)
@@ -88,7 +89,7 @@ export type Rush = {
 -- One line about something someone else found.
 export type TickerLine = { id: number, text: string, icon: string }
 
--- Big words across the middle of the screen for a moment: an event starting, or someone's very rare find.
+-- Words across the top of the screen for a moment: an event starting, or someone's very rare find.
 export type Banner = { id: number, title: string, text: string, icon: string, fill: string }
 
 export type ToastTone = "info" | "success" | "rare" | "warning"
@@ -104,6 +105,11 @@ export type Toast = {
 	-- A rare find's variant, which gives it that variant's colour and size.
 	variant: string?,
 }
+
+-- What was just earned, in the notices: an event's prize or a Rush Quest's. Each part is an icon and an amount, such
+-- as a coin and "+$1.48K". It stays long enough to read, or until it's tapped.
+export type SummaryPart = { icon: string, text: string }
+export type Summary = { id: number, title: string, icon: string, parts: { SummaryPart } }
 
 export type InputMode = "mouse" | "gamepad" | "touch"
 
@@ -162,8 +168,6 @@ export type Flash = { id: number, color: Color3, strength: number }
 
 export type Screen = "shop" | "codex" | "recore" | "settings" | "build"
 
-local MAX_TOASTS = 2
-local TOAST_SECONDS = 3.5
 local MOMENT_SECONDS = 2.6
 -- Between two moments.
 local MOMENT_GAP_SECONDS = 0.3
@@ -190,6 +194,8 @@ local Store = {
 	backpack = source({ count = 0, capacity = 10 }),
 	-- How many of what's in the backpack are gems, as far as this client has seen them go in.
 	bagGems = source(0),
+	-- Goes up by one with each piece of ore that flies into the bag's readout.
+	bagLanded = source(0),
 
 	buildActive = source(false),
 	buildTool = source("place" :: Tool),
@@ -245,7 +251,9 @@ local Store = {
 	rushesWon = source(0),
 	ticker = source({} :: { TickerLine }),
 	banner = source(nil :: Banner?),
+	-- The toast that is showing: one at a time, the rest wait their turn. See NoticeQueue.
 	toasts = source({} :: { [number]: Toast }),
+	summary = source(nil :: Summary?),
 	moment = source(nil :: Moment?),
 	coins = source(nil :: Coins?),
 	-- Goes up by one with each coin that gets to the cash.
@@ -573,7 +581,11 @@ end
 
 local TICKER_LINES = 3
 local TICKER_SECONDS = 6
-local BANNER_SECONDS = 4
+-- A banner is brief, however long it is asked to stay.
+local BANNER_SECONDS = 2.6
+local BANNER_MOST_SECONDS = 3.5
+-- One waiting its turn gives up after this long: what it announces is old news by then.
+local BANNER_STALE_SECONDS = 20
 local lastLine = 0
 local lastBanner = 0
 
@@ -598,19 +610,28 @@ function Store.tick(text: string, icon: string, seconds: number?)
 	end)
 end
 
--- How often something waiting for a rare find's reveal to be over looks again.
+-- How often something waiting its turn looks again.
 local REVEAL_WAIT_SECONDS = 0.3
 
--- Shows a banner across the screen. `fill` is one of Theme.fills. It waits for a rare find's reveal to be over.
-function Store.showBanner(title: string, text: string, icon: string, fill: string, seconds: number?)
-	if Store.reveal() then
-		task.delay(REVEAL_WAIT_SECONDS, Store.showBanner, title, text, icon, fill, seconds)
+-- Shows a banner across the top of the screen. `fill` is one of Theme.fills. One thing at a time: it waits for a rare
+-- find's reveal, a card for something new, or the banner before it to be over.
+function Store.showBanner(title: string, text: string, icon: string, fill: string, seconds: number?, askedAt: number?)
+	local asked = askedAt or os.clock()
+	local isBusy = Store.reveal() ~= nil
+		or Store.moment() ~= nil
+		or Store.discovery() ~= nil
+		or Store.banner() ~= nil
+		or Store.cinematic() ~= nil
+	if isBusy then
+		if os.clock() - asked < BANNER_STALE_SECONDS then
+			task.delay(REVEAL_WAIT_SECONDS, Store.showBanner, title, text, icon, fill, seconds, asked)
+		end
 		return
 	end
 	lastBanner += 1
 	local id = lastBanner
 	Store.banner(table.freeze({ id = id, title = title, text = text, icon = icon, fill = fill }))
-	task.delay(seconds or BANNER_SECONDS, function()
+	task.delay(math.min(seconds or BANNER_SECONDS, BANNER_MOST_SECONDS), function()
 		local banner = Store.banner()
 		if banner and banner.id == id then
 			Store.banner(nil)
@@ -679,9 +700,10 @@ function showNextMoment()
 		or route == "wait"
 		or Store.finaleReward() ~= nil
 		or Store.vault() ~= nil
+		or Store.banner() ~= nil
 	if isBusy then
 		-- Not over whatever they're looking at, a rare find's moment, the finale's reward, or the Vault waiting to be
-		-- claimed.
+		-- claimed; and not while a banner is up: one thing at a time.
 		task.delay(MOMENT_GAP_SECONDS, showNextMoment)
 	elseif route == "lane" then
 		-- Building: a line in the notices, not over what's being built.
@@ -762,10 +784,12 @@ end
 -- Toasts for when the cinematic is over.
 local heldToasts: { { text: string, tone: ToastTone?, icon: string?, variant: string? } } = {}
 
+local clearToasts: () -> ()
+
 function Store.setCinematic(cinematic: Cinematic?)
 	if cinematic then
 		if Store.cinematic() == nil then
-			Store.toasts({})
+			clearToasts()
 		end
 		Store.setBuildActive(false)
 		Store.screen(nil)
@@ -818,6 +842,10 @@ function Store.landCoin()
 	Store.coinsLanded(Store.coinsLanded() + 1)
 end
 
+function Store.landBag()
+	Store.bagLanded(Store.bagLanded() + 1)
+end
+
 function Store.setInputMode(mode: InputMode)
 	Store.inputMode(mode)
 end
@@ -853,90 +881,184 @@ function Store.toggleScreen(screen: Screen)
 	end
 end
 
-local lastToast = 0
-local expiry: { [number]: number } = {}
+-- The toasts, one at a time: see NoticeQueue.
+local notices = NoticeQueue.new()
+-- Goes up each time the toast showing gets a new time to go, so that an older timer can tell it has been replaced.
+local toastTurn = 0
+-- When the toast showing came up, and when it is due to go.
+local toastShownAt = 0
+local toastDue = 0
 -- Whether the toasts are waiting for room on the screen, and so stay up until they get it.
 local toastsHeld = false
 
-function Store.dismissToast(id: number)
-	expiry[id] = nil
-	if Store.toasts()[id] then
-		local toasts = table.clone(Store.toasts())
-		toasts[id] = nil
-		Store.toasts(toasts)
+local showNextToast: () -> ()
+
+local function publishToast()
+	local showing = notices.showing
+	if showing == nil then
+		Store.toasts({})
+		return
 	end
+	Store.toasts({
+		[showing.id] = table.freeze({
+			id = showing.id,
+			text = showing.text,
+			tone = showing.tone :: ToastTone,
+			icon = showing.icon,
+			count = showing.count,
+			variant = showing.variant,
+		}),
+	})
 end
 
--- Takes down a toast that says something, if one is up: such as "Bag full" once the bag is sold.
-function Store.dismissToastText(text: string)
-	for id, toast in Store.toasts() do
-		if toast.text == text then
-			Store.dismissToast(id)
-		end
+local function endToast(id: number)
+	local showing = notices.showing
+	if showing == nil or showing.id ~= id then
+		return
 	end
+	NoticeQueue.finish(notices)
+	toastTurn += 1
+	publishToast()
+	task.delay(NoticeQueue.GAP_SECONDS, showNextToast)
 end
 
-local function dismissLater(id: number)
-	local due = os.clock() + TOAST_SECONDS
-	expiry[id] = due
-	task.delay(TOAST_SECONDS, function()
-		if expiry[id] == due and not toastsHeld then
-			Store.dismissToast(id)
+-- Takes the toast showing down after a while, unless it gets a new time to go first.
+local function endToastIn(seconds: number)
+	local showing = notices.showing
+	if showing == nil then
+		return
+	end
+	toastTurn += 1
+	toastDue = os.clock() + seconds
+	local turn, id = toastTurn, showing.id
+	task.delay(seconds, function()
+		if turn == toastTurn and not toastsHeld then
+			endToast(id)
 		end
 	end)
 end
 
--- Keeps the toasts up while there's no room to show them, such as under a big panel on a small screen. Once there is,
--- each gets its full time again.
+function showNextToast()
+	if notices.showing ~= nil or Store.cinematic() ~= nil then
+		return
+	end
+	if NoticeQueue.next(notices) then
+		toastShownAt = os.clock()
+		publishToast()
+		endToastIn(NoticeQueue.seconds(notices))
+	end
+end
+
+function clearToasts()
+	NoticeQueue.clear(notices)
+	toastTurn += 1
+	publishToast()
+end
+
+function Store.dismissToast(id: number)
+	endToast(id)
+end
+
+-- Takes back a toast that says something, whether it is up or waiting: such as "Bag full" once the bag is sold.
+function Store.dismissToastText(text: string)
+	local showing = notices.showing
+	if NoticeQueue.unsay(notices, text) and showing then
+		endToast(showing.id)
+	end
+end
+
+-- Keeps the toast up while there's no room to show it, such as under a card on a small screen. Once there is, it gets
+-- its full time again.
 function Store.holdToasts(held: boolean)
 	if held == toastsHeld then
 		return
 	end
 	toastsHeld = held
 	if not held then
-		for id in Store.toasts() do
-			dismissLater(id)
-		end
+		toastShownAt = os.clock()
+		endToastIn(NoticeQueue.seconds(notices))
 	end
 end
 
--- Shows a toast for a few seconds. Repeating one that's still showing counts up instead of adding another. `variant`
--- is for a rare find's, which looks like its variant.
+-- Says something in the notices for a few seconds. One shows at a time and the rest wait their turn; saying the same
+-- thing again counts up on the one that says it; and when too many wait, the least important are dropped. `variant` is
+-- for a rare find's, which looks like its variant.
 function Store.toast(text: string, tone: ToastTone?, icon: string?, variant: string?)
 	if Store.cinematic() then
 		table.insert(heldToasts, { text = text, tone = tone, icon = icon, variant = variant })
 		return
 	end
-	local toasts = table.clone(Store.toasts())
-	local oldest, count = math.huge, 0
-	for id, toast in toasts do
-		if toast.text == text then
-			local updated = table.clone(toast)
-			updated.count += 1
-			toasts[id] = table.freeze(updated)
-			Store.toasts(toasts)
-			dismissLater(id)
+	local added, cut = NoticeQueue.add(notices, { text = text, tone = tone or "info", icon = icon, variant = variant })
+	if added == "bumped" then
+		publishToast()
+		endToastIn(NoticeQueue.seconds(notices))
+	elseif added == "queued" then
+		if notices.showing == nil then
+			showNextToast()
+		elseif not toastsHeld then
+			-- The one showing makes way sooner now that something waits behind it, and at once for a warning.
+			local now = os.clock()
+			local wanted = if cut
+				then NoticeQueue.CUT_SECONDS
+				else math.max(toastShownAt + NoticeQueue.BUSY_SECONDS - now, NoticeQueue.CUT_SECONDS)
+			if now + wanted < toastDue then
+				endToastIn(wanted)
+			end
+		end
+	end
+end
+
+-- What was just earned ------------------------------------------------------------------------------------------------
+
+-- How long a summary stays in sight, unless it's tapped away. Time under an open screen or a cinematic doesn't count.
+local SUMMARY_SECONDS = 7
+local SUMMARY_GAP_SECONDS = 0.4
+local SUMMARY_STEP_SECONDS = 0.25
+local summaries: { Summary } = {}
+local lastSummary = 0
+local summaryTurn = 0
+
+local function showNextSummary()
+	local summary = summaries[1]
+	if summary == nil or Store.summary() ~= nil then
+		return
+	end
+	Store.summary(summary)
+	summaryTurn += 1
+	local turn = summaryTurn
+	local left = SUMMARY_SECONDS
+	local function step()
+		if turn ~= summaryTurn then
 			return
 		end
-		oldest = math.min(oldest, id)
-		count += 1
+		if Store.screen() == nil and Store.cinematic() == nil and Store.reveal() == nil then
+			left -= SUMMARY_STEP_SECONDS
+		end
+		if left <= 0 then
+			Store.dismissSummary()
+		else
+			task.delay(SUMMARY_STEP_SECONDS, step)
+		end
 	end
-	if count >= MAX_TOASTS then
-		toasts[oldest] = nil
-		expiry[oldest] = nil
-	end
+	task.delay(SUMMARY_STEP_SECONDS, step)
+end
 
-	lastToast += 1
-	toasts[lastToast] = table.freeze({
-		id = lastToast,
-		text = text,
-		tone = tone or "info" :: ToastTone,
-		icon = icon,
-		count = 1,
-		variant = variant,
-	})
-	Store.toasts(toasts)
-	dismissLater(lastToast)
+-- Says what was just earned, once everything before it has had its turn: a title, an icon, and each amount with its
+-- icon.
+function Store.showSummary(title: string, icon: string, parts: { SummaryPart })
+	lastSummary += 1
+	table.insert(summaries, table.freeze({ id = lastSummary, title = title, icon = icon, parts = table.freeze(parts) }))
+	showNextSummary()
+end
+
+function Store.dismissSummary()
+	if Store.summary() == nil then
+		return
+	end
+	table.remove(summaries, 1)
+	Store.summary(nil)
+	summaryTurn += 1
+	task.delay(SUMMARY_GAP_SECONDS, showNextSummary)
 end
 
 return Store

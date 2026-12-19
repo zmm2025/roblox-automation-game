@@ -8,6 +8,7 @@
 
 local Comfort = require("../state/Comfort")
 local Theme = require("../ui/Theme")
+local WorldLabels = require("../ui/WorldLabels")
 
 export type Mark = {
 	folder: Folder,
@@ -170,6 +171,8 @@ local function newMark(name: string, color: Color3, text: string): Mark
 	stroke.Thickness = 3
 	stroke.Parent = label
 	label.Parent = billboard
+	-- Not drawn under the cash or the HUD's top strip.
+	WorldLabels.keepClear(billboard)
 
 	local mark = {
 		folder = folder,

@@ -86,6 +86,17 @@ local function addDebugCommands()
 	SimDebugClient.add("toast", function(text: string)
 		Store.toast(text, "rare", "sparkle")
 	end)
+	-- What the notices show for a reward and for an event starting.
+	SimDebugClient.add("summary", function(title: string, cash: string, sparks: string?)
+		local parts: { Store.SummaryPart } = { { icon = "coin", text = cash } }
+		if sparks then
+			table.insert(parts, { icon = "sparks", text = sparks })
+		end
+		Store.showSummary(title, "trophy", parts)
+	end)
+	SimDebugClient.add("banner", function(title: string, text: string)
+		Store.showBanner(title, text, "star", "pink")
+	end)
 	SimDebugClient.add("skipFinale", Store.skipFinale)
 	-- A debug command's answer.
 	SimDebugClient.add("tell", function(text: string)
@@ -121,8 +132,9 @@ local function addDebugCommands()
 	end)
 	SimDebugClient.add("closeScreen", Store.closeScreen)
 	SimDebugClient.add("dismissMoment", Store.dismissMoment)
-	-- Lays the UI out as if the screen were this size, for captures of both layouts.
-	SimDebugClient.add("pretend", function(width: number?, height: number?)
+	-- Lays the UI out as if the screen were this size, and a touch screen if `touch`, for captures of both layouts.
+	SimDebugClient.add("pretend", function(width: number?, height: number?, touch: boolean?)
+		Viewport.pretendTouch(touch == true)
 		Viewport.pretend(if width and height then Vector2.new(width, height) else nil)
 	end)
 	SimDebugClient.add("claimAll", function()

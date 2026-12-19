@@ -1,11 +1,16 @@
 --!strict
--- Keeps the words that float in the world readable: each label registered here is drawn at least LabelLayout's least
--- height on the screen, however far away, and moved up when it would overlap a more important one. Status badges,
--- break markers, fuel icons and the lift and pad signs all use it.
+-- Keeps the words that float in the world readable and out of the way: each label registered here is drawn at least
+-- LabelLayout's least height on the screen, however far away, and no bigger than its most close up; it is moved up when
+-- it would overlap a more important one; and it isn't drawn where it would sit under the HUD's top strip or the cash.
+-- Status badges, break markers, fuel icons and the lift and pad signs all use it. Of the status badges and the break
+-- markers' labels, only the few nearest the camera and the one under the pointer have their words: see
+-- WorldLabels.wordy.
 
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 
 local LabelLayout = require("./LabelLayout")
+local Viewport = require("./Viewport")
 
 local WorldLabels = {}
 
@@ -15,6 +20,14 @@ WorldLabels.SIGN = 3
 WorldLabels.BADGE = 2
 WorldLabels.ICON = 1
 
+-- The most each kind is drawn, in design pixels high.
+local MOST_HEIGHT: { [number]: number } = {
+	[WorldLabels.BREAK] = 36,
+	[WorldLabels.SIGN] = 28,
+	[WorldLabels.BADGE] = 28,
+	[WorldLabels.ICON] = 30,
+}
+
 type Entry = {
 	-- Its size in studs, as if it were sized by Scale.
 	wide: number,
@@ -23,10 +36,23 @@ type Entry = {
 	minHeight: number?,
 	-- Its own SizeOffset, before any lift.
 	base: Vector2,
+	-- How many rows it has, such as buttons one over the other: its least and most heights are for each.
+	rows: number,
+	-- The most each row is drawn, in design pixels high, if not its kind's.
+	most: number?,
+	-- Whether it asks WorldLabels.wordy: it has its words only when it's one of the nearest that do.
+	asks: boolean,
+	-- For a label that keeps its own size in pixels, and is only kept off the HUD: that size.
+	fixed: UDim2?,
 }
 
 local entries: { [BillboardGui]: Entry } = {}
 local started = false
+-- The badges that have their words this frame.
+local wordy: { [BillboardGui]: boolean } = {}
+-- Where the HUD is, in pixels.
+local keepOut: { LabelLayout.Area } = {}
+local HIDDEN = UDim2.fromOffset(0, 0)
 
 -- Where a label is drawn from.
 local function anchorOf(gui: BillboardGui): Vector3?
@@ -47,11 +73,15 @@ local function frame()
 	end
 	local screenHeight = camera.ViewportSize.Y
 	local from = camera.CFrame.Position
+	local scale = Viewport.scale()
 	local shown: { BillboardGui } = {}
 	local rects: { LabelLayout.Rect } = {}
+	local badgeGuis: { BillboardGui } = {}
+	local badges: { LabelLayout.Badge } = {}
 	for gui, entry in entries do
 		if gui.Parent == nil then
 			entries[gui] = nil
+			wordy[gui] = nil
 			continue
 		end
 		local at = if gui.Enabled then anchorOf(gui) else nil
@@ -62,17 +92,45 @@ local function frame()
 		if point.Z <= 0 then
 			continue
 		end
-		local width, height =
-			LabelLayout.pixels(entry.wide, entry.high, point.Z, camera.FieldOfView, screenHeight, entry.minHeight)
-		gui.Size = UDim2.fromOffset(width, height)
-		table.insert(shown, gui)
-		table.insert(rects, {
+		local fixed = entry.fixed
+		local width, height
+		if fixed then
+			width, height = fixed.X.Offset, fixed.Y.Offset
+		else
+			local most = (entry.most or MOST_HEIGHT[entry.priority] or LabelLayout.MAX_HEIGHT) * scale * entry.rows
+			width, height = LabelLayout.pixels(
+				entry.wide,
+				entry.high,
+				point.Z,
+				camera.FieldOfView,
+				screenHeight,
+				(entry.minHeight or LabelLayout.MIN_HEIGHT) * entry.rows,
+				most
+			)
+		end
+		local rect = {
 			x = point.X + entry.base.X * width,
 			y = point.Y - entry.base.Y * height,
 			width = width,
 			height = height,
 			priority = entry.priority,
-		})
+		}
+		if LabelLayout.covered(rect, keepOut) then
+			-- Under the HUD: not drawn until it's clear of it.
+			gui.Size = HIDDEN
+			continue
+		end
+		if fixed then
+			gui.Size = fixed
+			continue
+		end
+		gui.Size = UDim2.fromOffset(width, height)
+		table.insert(shown, gui)
+		table.insert(rects, rect)
+		if entry.asks then
+			table.insert(badgeGuis, gui)
+			table.insert(badges, { x = rect.x, y = rect.y, height = height, depth = point.Z })
+		end
 	end
 	local lifts = LabelLayout.stack(rects)
 	for index, gui in shown do
@@ -80,6 +138,17 @@ local function frame()
 		local offset = entry.base + Vector2.new(0, lifts[index])
 		if gui.SizeOffset ~= offset then
 			gui.SizeOffset = offset
+		end
+	end
+	local pointer = nil
+	if UserInputService.MouseEnabled then
+		local mouse = UserInputService:GetMouseLocation()
+		pointer = { x = mouse.X, y = mouse.Y }
+	end
+	table.clear(wordy)
+	for index, has in LabelLayout.wordy(badges, pointer) do
+		if has then
+			wordy[badgeGuis[index]] = true
 		end
 	end
 end
@@ -95,8 +164,45 @@ end
 -- LabelLayout's.
 function WorldLabels.add(gui: BillboardGui, wide: number, high: number, priority: number, minHeight: number?)
 	start()
-	entries[gui] = { wide = wide, high = high, priority = priority, minHeight = minHeight, base = gui.SizeOffset }
-	gui.Size = UDim2.fromOffset(0, 0)
+	entries[gui] = {
+		wide = wide,
+		high = high,
+		priority = priority,
+		minHeight = minHeight,
+		base = gui.SizeOffset,
+		rows = 1,
+		asks = false,
+	}
+	gui.Size = HIDDEN
+end
+
+-- For a label that keeps its own size in pixels: only keeps it out from under the HUD.
+function WorldLabels.keepClear(gui: BillboardGui)
+	start()
+	entries[gui] = {
+		wide = 0,
+		high = 0,
+		priority = 0,
+		base = gui.SizeOffset,
+		rows = 1,
+		asks = false,
+		fixed = gui.Size,
+	}
+end
+
+-- Whether a label is drawn with its words now: of the labels that ask this, it is one of the few nearest the camera, or
+-- it is under the pointer. The rest are drawn without, so that a floor full of them doesn't fill the view with words.
+function WorldLabels.wordy(gui: BillboardGui): boolean
+	local entry = entries[gui]
+	if entry then
+		entry.asks = true
+	end
+	return wordy[gui] == true
+end
+
+-- Where the HUD is on the screen, in pixels: labels aren't drawn under these.
+function WorldLabels.setKeepOut(areas: { LabelLayout.Area })
+	keepOut = areas
 end
 
 -- A label's new size in studs, or how much it matters.
@@ -107,6 +213,16 @@ function WorldLabels.resize(gui: BillboardGui, wide: number, high: number, prior
 		if priority then
 			entry.priority = priority
 		end
+	end
+end
+
+-- How many rows a label has, such as buttons one over the other, and the most each is drawn, in design pixels high, if
+-- not its kind's. Its least and most heights are for each row.
+function WorldLabels.setRows(gui: BillboardGui, rows: number, most: number?)
+	local entry = entries[gui]
+	if entry then
+		entry.rows = math.max(rows, 1)
+		entry.most = most
 	end
 end
 

@@ -1,18 +1,21 @@
 --!strict
 --# selene: allow(mixed_table)
--- Right edge: the mine shaft, one cell per layer, with a stop for the Top Rim over it. A pin marks the player's floor,
--- and the Core Drill bores down as the layer's Core Quests are done. Layers below it are dark. Tapping an open layer, or
--- the Rim, rides there. Under it, which of the layer's quests is under way. Once they are all claimed the next layer
--- pulses, and tapping it breaks through.
+-- Right edge, under the gear: the mine shaft, one button per layer, with a button for the Top Rim over them and, under
+-- them, which of the layer's Core Quests is under way. Each open layer is a button in its own colours that rides there.
+-- The layer the player is on is outlined in white with an arrow pointing at it. A layer not reached yet is grey with a
+-- lock and says only "Locked": its name is for when it's reached. Once a layer's quests are all claimed the next layer
+-- pulses, and tapping it breaks through. HudLayout says how wide the gauge is.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Anchors = require("../Anchors")
 local Content = require(ReplicatedStorage.Shared.content.Content)
+local HudLayout = require("../HudLayout")
 local Icon = require("../components/Icon")
 local Label = require("../components/Label")
 local Motion = require("../Motion")
 local New = require("../New")
+local Pressable = require("../components/Pressable")
 local Props = require("../Props")
 local Quests = require(script.Parent.Parent.Parent.play.Quests)
 local Shape = require("../components/Shape")
@@ -32,44 +35,34 @@ export type Props = {
 local COUNT = #Theme.layers
 
 local REGULAR = {
-	width = 124,
-	shaft = 64,
-	beam = 14,
-	drill = 38,
-	number = 26,
-	gap = 5,
-	inset = 6,
-	pinWidth = 52,
-	pinHeight = 34,
-	pinText = 21,
-	foot = 62,
-	footGap = 14,
-	footText = 24,
-	caption = 14,
-	radius = 20,
-	rim = 30,
-	rimText = 16,
+	number = 24,
+	gap = 4,
+	inset = 5,
+	lip = 4,
+	arrow = 16,
+	foot = 58,
+	footGap = 8,
+	footIcon = 22,
+	footText = 15,
+	radius = 18,
+	rim = 34,
+	rimText = 17,
 	hintWidth = 220,
-	hintHeight = 62,
+	hintHeight = 58,
 	hintText = 16,
 }
 local COMPACT = {
-	width = 78,
-	shaft = 38,
-	beam = 9,
-	drill = 22,
 	number = 14,
-	gap = 3,
-	inset = 4,
-	pinWidth = 34,
-	pinHeight = 22,
-	pinText = 14,
-	foot = 26,
-	footGap = 8,
-	footText = 15,
-	caption = 0,
-	radius = 13,
-	rim = 20,
+	gap = 2,
+	inset = 3,
+	lip = 2,
+	arrow = 11,
+	foot = 30,
+	footGap = 5,
+	footIcon = 0,
+	footText = 11,
+	radius = 12,
+	rim = 22,
 	rimText = 11,
 	hintWidth = 190,
 	hintHeight = 40,
@@ -93,7 +86,7 @@ local function nameOf(number: number): string
 	return Strings.layers[number].name
 end
 
--- Rides to a layer, saying so. The layer that is ready to break through to breaks through.
+-- Rides to a layer. The ride itself shows where it's going. The layer that is ready to break through to breaks through.
 local function goTo(number: number)
 	if number == Quests.readyLayer() then
 		Quests.breakThrough()
@@ -101,7 +94,6 @@ local function goTo(number: number)
 	elseif not unlocked(number) or number == Store.currentFloor() then
 		return
 	end
-	Store.toast(Text.fill(Strings.travel.going, { name = nameOf(number) }), "info", "lift")
 	Travel.go(number)
 end
 
@@ -109,84 +101,78 @@ local function goToRim()
 	if Travel.onRim() then
 		return
 	end
-	Store.toast(Strings.travel.goingRim, "info", "lift")
 	Travel.go(Travel.RIM)
 end
 
 return function(props: Props): any
 	local layout = if props.compact then COMPACT else REGULAR
+	local width = HudLayout.of(props.compact).gauge.width
 	local cellRadius = layout.radius - layout.inset
-	local beamSpace = layout.beam + 2
-	local pinRadius = layout.pinHeight * 0.36
 
-	-- How far down the shaft the drill is, 0 to 1.
-	local function depth(): number
-		return (Store.deepestFloor() - 1 + Store.coreCharge()) / COUNT
-	end
-
-	local function floorColor(): Color3
-		return Theme.layers[math.clamp(Store.currentFloor(), 1, COUNT)].accent
+	local function isHere(number: number): boolean
+		return number == Store.currentFloor()
 	end
 
 	local function cell(number: number): any
 		local layer = Theme.layers[number]
-		local open: Theme.Fill = { top = layer.glow, bottom = layer.wall, lip = layer.wall }
-		local shut: Theme.Fill = {
-			top = layer.wall:Lerp(Theme.colors.ink, 0.5),
-			bottom = layer.wall:Lerp(Theme.colors.ink, 0.78),
-			lip = layer.wall,
-		}
-		return New("TextButton")({
+		local open: Theme.Fill =
+			{ top = layer.glow, bottom = layer.wall, lip = layer.wall:Lerp(Theme.colors.ink, 0.45) }
+		return Pressable({
 			Name = `Layer{number}`,
-			Text = "",
-			AutoButtonColor = false,
-			Selectable = false,
 			LayoutOrder = number,
 			Size = UDim2.new(1, 0, 1 / COUNT, -layout.gap * (COUNT - 1) / COUNT),
-			BackgroundColor3 = Theme.colors.white,
-			Active = true,
-			Activated = function()
-				goTo(number)
+			Selectable = false,
+			radius = cellRadius,
+			lip = layout.lip,
+			stroke = Theme.stroke.medium,
+			strokeColor = function()
+				return if isHere(number) then Theme.colors.white else Theme.colors.ink
+			end,
+			fill = open,
+			disabled = function()
+				return not unlocked(number) and number ~= Quests.readyLayer()
+			end,
+			-- The layer that waits for the player to break through.
+			breathe = function()
+				return number == Quests.readyLayer()
 			end,
 			-- For the guide, which points out that these go to each layer.
-			Anchors.set(`floor{number}`),
-			Tooltip.attach(function()
+			modifier = Anchors.set(`floor{number}`),
+			tooltip = function()
 				if number == Quests.readyLayer() then
 					return Text.fill(Strings.hud.depthGauge.breakThroughTip, { name = nameOf(number) })
 				elseif not unlocked(number) then
-					return nameOf(number)
+					return Strings.travel.lockedFloor
 				end
-				local template = if number == Store.currentFloor() then Strings.travel.here else Strings.travel.goTo
+				local template = if isHere(number) then Strings.travel.here else Strings.travel.goTo
 				return Text.fill(template, { name = nameOf(number) })
-			end),
-			Shape.corner(cellRadius),
-			Shape.fill(function()
-				return if unlocked(number) or number == Quests.readyLayer() then open else shut
-			end),
-			Shape.bevel(cellRadius, 0.5),
-			-- The layer that waits for the player to break through.
-			New("UIScale")({
-				Motion.breathe(function()
-					return number == Quests.readyLayer()
-				end, 1.12),
-			}),
+			end,
+			onActivated = function()
+				goTo(number)
+			end,
 			Label({
 				Text = tostring(number),
 				size = layout.number,
-				Position = UDim2.fromOffset(beamSpace, 0),
-				Size = UDim2.new(1, -beamSpace, 1, 0),
+				Size = UDim2.fromScale(1, 1),
 				Visible = function()
-					return unlocked(number)
+					return unlocked(number) or number == Quests.readyLayer()
 				end,
+				New("UIScale")({
+					Motion.animate({
+						Scale = function()
+							return if isHere(number) then 1.2 else 1
+						end,
+					}, Theme.motion.release),
+				}),
 			}),
 			Icon({
 				name = "lock",
 				size = layout.number,
 				color = Theme.colors.muted,
 				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = UDim2.new(0.5, beamSpace / 2, 0.5, 0),
+				Position = UDim2.fromScale(0.5, 0.5),
 				Visible = function()
-					return not unlocked(number)
+					return not unlocked(number) and number ~= Quests.readyLayer()
 				end,
 			}),
 		})
@@ -197,97 +183,25 @@ return function(props: Props): any
 		table.insert(cells, cell(number))
 	end
 
-	local drill = {
-		New("Frame")({
-			Name = "Beam",
-			AnchorPoint = Vector2.new(0.5, 0),
-			Position = UDim2.fromOffset(beamSpace / 2, 0),
-			BackgroundColor3 = Theme.colors.white,
-			ZIndex = 2,
-			Motion.animate({
-				Size = function()
-					return UDim2.new(0, layout.beam, depth(), 0)
-				end,
-			}, Theme.motion.travel),
-			Shape.corner(Theme.radius.round),
-			Shape.fill(Theme.fills.white),
-			Shape.outline(Theme.stroke.thin),
-		}),
-		New("Frame")({
-			Name = "Drill",
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Size = UDim2.fromOffset(layout.drill, layout.drill),
-			BackgroundTransparency = 1,
-			ZIndex = 3,
-			Motion.animate({
-				Position = function()
-					return UDim2.new(0, beamSpace / 2, depth(), 0)
-				end,
-			}, Theme.motion.travel),
-			Icon({
-				name = "core",
-				size = layout.drill,
-				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = UDim2.fromScale(0.5, 0.5),
-				New("UIScale")({ Motion.popWhen(Store.coreCharge, 1.2) }),
-			}),
-		}),
-	}
-
-	-- The player's floor. It points at the shaft from outside it.
-	local pin = New("Frame")({
-		Name = "Pin",
-		AnchorPoint = Vector2.new(1, 0.5),
-		Size = UDim2.fromOffset(layout.pinWidth, layout.pinHeight),
-		BackgroundTransparency = 1,
-		ZIndex = 4,
+	-- A plain arrow at the shaft's edge, pointing at the layer the player is on.
+	local arrow = New("Frame")({
+		Name = "Here",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Size = UDim2.fromOffset(layout.arrow, layout.arrow),
+		Rotation = 45,
+		BackgroundColor3 = Theme.colors.white,
 		Motion.animate({
 			Position = function()
-				local y = (Store.currentFloor() - 0.5) / COUNT
-				return UDim2.new(0, -layout.inset - layout.pinHeight * 0.3, y, 0)
+				local y = (math.clamp(Store.currentFloor(), 1, COUNT) - 0.5) / COUNT
+				return UDim2.new(0, -layout.inset - 1, y, 0)
 			end,
 		}, Theme.motion.travel),
-		New("UIScale")({ Motion.popWhen(Store.currentFloor, 1.3) }),
-		New("Frame")({
-			Name = "Arrow",
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.new(1, -layout.pinHeight * 0.06, 0.5, 0),
-			Size = UDim2.fromOffset(layout.pinHeight * 0.55, layout.pinHeight * 0.55),
-			Rotation = 45,
-			BackgroundColor3 = floorColor,
-			Shape.corner(3),
-			Shape.outline(Theme.stroke.medium),
-		}),
-		New("Frame")({
-			Name = "Body",
-			Size = UDim2.fromScale(1, 1),
-			BackgroundColor3 = floorColor,
-			ZIndex = 2,
-			Shape.corner(pinRadius),
-			Shape.outline(Theme.stroke.medium),
-			Shape.gloss(pinRadius),
-		}),
-		-- Covers the outline between the body and the arrow.
-		New("Frame")({
-			Name = "Join",
-			AnchorPoint = Vector2.new(1, 0.5),
-			Position = UDim2.new(1, layout.pinHeight * 0.12, 0.5, 0),
-			Size = UDim2.fromOffset(layout.pinHeight * 0.3, layout.pinHeight * 0.4),
-			BackgroundColor3 = floorColor,
-			BorderSizePixel = 0,
-			ZIndex = 3,
-		}),
-		Label({
-			Text = function()
-				return Text.fill(Strings.hud.depthGauge.short, { layer = Store.currentFloor() })
-			end,
-			size = layout.pinText,
-			Size = UDim2.fromScale(1, 1),
-			ZIndex = 4,
-		}),
+		Shape.corner(3),
+		Shape.outline(Theme.stroke.thin),
+		New("UIScale")({ Motion.popWhen(Store.currentFloor, 1.5) }),
 	})
 
-	-- The first time the bar is seen filling, and when it's tapped, a few words beside it say what it is.
+	-- The first time the count is seen filling, and when it's tapped, a few words beside it say what it is.
 	local hint = Vide.source(false)
 	local hintTurn = 0
 	local function showHint()
@@ -301,6 +215,7 @@ return function(props: Props): any
 		end)
 	end
 
+	local barRoom = 8
 	local charge = New("TextButton")({
 		Name = "Charge",
 		Text = "",
@@ -308,7 +223,7 @@ return function(props: Props): any
 		Selectable = false,
 		AnchorPoint = Vector2.new(1, 1),
 		Position = UDim2.fromScale(1, 1),
-		Size = UDim2.fromOffset(layout.width, layout.foot),
+		Size = UDim2.fromOffset(width, layout.foot),
 		BackgroundColor3 = Theme.colors.white,
 		Active = true,
 		Activated = showHint,
@@ -326,31 +241,26 @@ return function(props: Props): any
 				return Store.coreCharge() >= 1
 			end, 1.07),
 		}),
-		if layout.caption > 0
-			then Label({
-				Text = function()
-					return Text.fill(Strings.hud.depthGauge.quests, { layer = Store.deepestFloor() })
-				end,
-				size = layout.caption,
-				font = "bodyHeavy",
-				color = Theme.colors.muted,
-				fit = true,
-				Position = UDim2.fromOffset(4, 6),
-				Size = UDim2.new(1, -8, 0, layout.caption + 2),
-			})
-			else nil,
+		-- In a frame of their own: the bevel is a child of the foot, and a list would lay it out too.
 		New("Frame")({
-			Name = "Row",
+			Name = "Words",
 			BackgroundTransparency = 1,
-			Position = UDim2.fromOffset(4, if layout.caption > 0 then layout.caption + 6 else 0),
-			Size = UDim2.new(1, -8, 1, if layout.caption > 0 then -layout.caption - 12 else -5),
+			Position = UDim2.fromOffset(3, 0),
+			Size = UDim2.new(1, -6, 1, -barRoom),
 			New("UIListLayout")({
-				FillDirection = Enum.FillDirection.Horizontal,
 				HorizontalAlignment = Enum.HorizontalAlignment.Center,
 				VerticalAlignment = Enum.VerticalAlignment.Center,
-				Padding = UDim.new(0, 4),
+				SortOrder = Enum.SortOrder.LayoutOrder,
+				Padding = UDim.new(0, 0),
 			}),
-			if layout.caption > 0 then Icon({ name = "core", size = layout.footText * 1.1, LayoutOrder = 1 }) else nil,
+			if layout.footIcon > 0
+				then Icon({
+					name = "core",
+					size = layout.footIcon,
+					LayoutOrder = 1,
+					New("UIScale")({ Motion.popWhen(Store.coreCharge, 1.2) }),
+				})
+				else nil,
 			Label({
 				Text = function()
 					local total = questTotal()
@@ -362,15 +272,15 @@ return function(props: Props): any
 				end,
 				size = layout.footText,
 				fit = true,
-				Size = UDim2.new(1, if layout.caption > 0 then -layout.footText * 1.1 - 4 else 0, 1, 0),
+				Size = UDim2.new(1, 0, 0, layout.footText + 3),
 				LayoutOrder = 2,
 			}),
 		}),
-		-- How far through the layer's quests: the same share as the drill down the shaft.
+		-- How far through the layer's quests.
 		New("Frame")({
 			Name = "Bar",
 			AnchorPoint = Vector2.new(0, 1),
-			Position = UDim2.new(0, layout.radius * 0.6, 1, -4),
+			Position = UDim2.new(0, layout.radius * 0.6, 1, -5),
 			Size = UDim2.new(1, -layout.radius * 1.2, 0, 4),
 			BackgroundColor3 = Theme.colors.ink,
 			BackgroundTransparency = 0.4,
@@ -400,7 +310,7 @@ return function(props: Props): any
 		Name = "ChargeHint",
 		-- Level with the bottom of the bar's foot, and taller than it if the words need two lines.
 		AnchorPoint = Vector2.new(1, 1),
-		Position = UDim2.new(1, -layout.width - 8, 1, 0),
+		Position = UDim2.new(1, -width - 8, 1, 0),
 		Size = UDim2.fromOffset(layout.hintWidth, layout.hintHeight),
 		BackgroundColor3 = Theme.colors.white,
 		Visible = hint,
@@ -419,20 +329,20 @@ return function(props: Props): any
 		}),
 	})
 
-	local rimStop = New("TextButton")({
+	local rimStop = Pressable({
 		Name = "Rim",
-		Text = "",
-		AutoButtonColor = false,
 		Selectable = false,
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.fromScale(1, 0),
-		Size = UDim2.fromOffset(layout.shaft, layout.rim),
-		BackgroundColor3 = Theme.colors.white,
-		Activated = goToRim,
-		Tooltip.attach(Strings.travel.rimTip),
-		Shape.corner(layout.radius * 0.7),
-		Shape.fill(Theme.fills.blue),
-		Shape.outline(Theme.stroke.medium),
+		Size = UDim2.new(1, 0, 0, layout.rim),
+		radius = layout.rim * 0.4,
+		lip = layout.lip,
+		stroke = Theme.stroke.medium,
+		strokeColor = function()
+			Store.currentFloor()
+			return if Travel.onRim() then Theme.colors.white else Theme.colors.ink
+		end,
+		fill = Theme.fills.blue,
+		tooltip = Strings.travel.rimTip,
+		onActivated = goToRim,
 		Label({
 			Text = Strings.travel.rimShort,
 			size = layout.rimText,
@@ -440,18 +350,18 @@ return function(props: Props): any
 		}),
 	})
 
+	local shaftTop = layout.rim + layout.gap + 2
 	return New("Frame")(Props.forward(props, {
 		Name = "DepthGauge",
 		BackgroundTransparency = 1,
-		Size = UDim2.new(0, layout.width, 1, 0),
+		Size = UDim2.new(0, width, 1, 0),
 
 		rimStop,
 		chargeHint,
 		New("Frame")({
 			Name = "Shaft",
-			AnchorPoint = Vector2.new(1, 0),
-			Position = UDim2.new(1, 0, 0, layout.rim + layout.gap),
-			Size = UDim2.new(0, layout.shaft, 1, -layout.foot - layout.footGap - layout.rim - layout.gap),
+			Position = UDim2.fromOffset(0, shaftTop),
+			Size = UDim2.new(1, 0, 1, -layout.foot - layout.footGap - shaftTop),
 			BackgroundColor3 = Theme.colors.white,
 			Shape.corner(layout.radius),
 			Shape.fill(Theme.fills.panelDeep),
@@ -466,11 +376,10 @@ return function(props: Props): any
 					Name = "Layers",
 					BackgroundTransparency = 1,
 					Size = UDim2.fromScale(1, 1),
-					New("UIListLayout")({ Padding = UDim.new(0, layout.gap) }),
+					New("UIListLayout")({ Padding = UDim.new(0, layout.gap), SortOrder = Enum.SortOrder.LayoutOrder }),
 					cells,
 				}),
-				drill,
-				pin,
+				arrow,
 			}),
 		}),
 		charge,

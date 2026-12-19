@@ -1,0 +1,346 @@
+--!strict
+-- Where the HUD puts everything: nothing persistent overlaps anything else on any screen it is meant for, the middle
+-- of the screen stays clear, and whatever stays up in the top centre ends within the top 12% of the screen (18% on a
+-- phone).
+
+local HudLayout = require("../../../src/client/ui/HudLayout")
+local Scaling = require("../../../src/client/ui/Scaling")
+local TopRow = require("../../../src/client/ui/TopRow")
+local harness = require("../../harness")
+
+local describe, it, expect = harness.describe, harness.it, harness.expect
+
+type Screen = { name: string, width: number, height: number, touch: boolean }
+
+-- Roblox's top bar, as measured in Studio: its own buttons end 164 pixels in, and it is 58 pixels tall.
+local ROBLOX_BUTTONS, TOP_BAR = 164, 58
+
+local SCREENS: { Screen } = {
+	{ name = "the owner's Studio viewport", width = 1528, height = 546, touch = false },
+	{ name = "the same window, shorter", width = 1528, height = 488, touch = false },
+	{ name = "1080p", width = 1920, height = 1080, touch = false },
+	{ name = "a laptop", width = 1366, height = 768, touch = false },
+	{ name = "720p", width = 1280, height = 720, touch = false },
+	{ name = "a tablet", width = 1180, height = 820, touch = true },
+	{ name = "a phone", width = 844, height = 390, touch = true },
+	{ name = "a small phone", width = 667, height = 375, touch = true },
+}
+
+type Laid = {
+	compact: boolean,
+	width: number,
+	height: number,
+	strip: HudLayout.Strip,
+	jump: HudLayout.Rect?,
+}
+
+-- A screen in design pixels, with Roblox's top bar and, by touch, its jump button.
+local function lay(screen: Screen): Laid
+	local scaling = Scaling.compute(screen.width, screen.height, screen.touch)
+	local scale = scaling.scale
+	local width, height = screen.width / scale, screen.height / scale
+	local jump: HudLayout.Rect? = nil
+	if screen.touch then
+		-- Roblox's jump button: 70 pixels on a phone and 120 on a tablet, in the bottom right corner.
+		local size = if screen.height < 600 then 70 else 120
+		local right, bottom = screen.width - (if screen.height < 600 then 25 else 50), screen.height - 20
+		jump = {
+			left = (right - size) / scale,
+			top = (bottom - size) / scale,
+			right = right / scale,
+			bottom = bottom / scale,
+		}
+	end
+	return {
+		compact = scaling.compact,
+		width = width,
+		height = height,
+		strip = { left = ROBLOX_BUTTONS / scale, right = width, height = TOP_BAR / scale },
+		jump = jump,
+	}
+end
+
+type Shown = { order: boolean, guide: boolean, rush: boolean, building: boolean }
+
+local function place(screen: Screen, shown: Shown): (HudLayout.Placed, Laid)
+	local laid = lay(screen)
+	local placed = HudLayout.place({
+		compact = laid.compact,
+		width = laid.width,
+		height = laid.height,
+		strip = laid.strip,
+		order = shown.order,
+		guide = shown.guide,
+		rush = shown.rush,
+		building = shown.building,
+		touch = screen.touch,
+		jump = laid.jump,
+		railButtons = 4,
+	})
+	return placed, laid
+end
+
+local EVERYTHING: Shown = { order = true, guide = true, rush = true, building = false }
+local STATES: { Shown } = {
+	EVERYTHING,
+	{ order = true, guide = true, rush = false, building = false },
+	{ order = true, guide = false, rush = false, building = false },
+	{ order = false, guide = false, rush = false, building = false },
+	{ order = true, guide = true, rush = true, building = true },
+	{ order = true, guide = false, rush = false, building = true },
+}
+
+-- The part of the screen that counts as its middle, across: the middle third, or the middle quarter on a phone, where
+-- the cards on the right take a bigger share of a narrow screen.
+local function middleOf(laid: Laid): (number, number)
+	local share = if laid.compact then 1 / 8 else 1 / 6
+	return laid.width * (0.5 - share), laid.width * (0.5 + share)
+end
+
+-- Every chip at once, as wide as Hud measures them at their longest: the event, the Hyper Vein, the overcharged
+-- floor, the power meter and the fuel hint. From fullest to smallest.
+local function chips(compact: boolean): { TopRow.Item }
+	local h = HudLayout.of(compact).chip
+	local function form(width: number): TopRow.Form
+		return { width = math.ceil(width), height = h }
+	end
+	return {
+		{ id = "event", forms = { form(h * 8.2), form(h * 3.1), form(h * 1.6) } },
+		{ id = "vein", forms = { form(h * 6.3), form(h * 3.9) } },
+		{ id = "overcharge", forms = { form(h * 5.6), form(h * 2.9) } },
+		{ id = "power", forms = { form(if compact then 153 else 240), form(if compact then 81 else 128) } },
+		{ id = "fuel", forms = { form(h * 9.5), form(h * 5.4), form(h * 2.6) } },
+	}
+end
+
+describe("the HUD's layout", function()
+	it("uses the regular layout for a mouse and the phone layout for a phone", function()
+		for _, screen in SCREENS do
+			local laid = lay(screen)
+			local phone = screen.touch and screen.height < 600
+			if laid.compact ~= phone then
+				error(`wrong layout for {screen.name}`)
+			end
+		end
+	end)
+
+	it("keeps everything on the screen", function()
+		for _, screen in SCREENS do
+			for _, shown in STATES do
+				local placed, laid = place(screen, shown)
+				for name, rect in HudLayout.rects(placed) do
+					local inside = rect.left >= 0
+						and rect.top >= 0
+						and rect.right <= laid.width + 0.001
+						and rect.bottom <= laid.height + 0.001
+					if not inside then
+						error(`{name} is off the screen on {screen.name}`)
+					end
+				end
+			end
+		end
+	end)
+
+	it("overlaps nothing with anything else", function()
+		for _, screen in SCREENS do
+			for _, shown in STATES do
+				local placed, laid = place(screen, shown)
+				local rects: { [string]: HudLayout.Rect? } = HudLayout.rects(placed)
+				if shown.building then
+					-- The menu slides away while building.
+					rects.rail = nil
+				end
+				if shown.building and (laid.compact or screen.touch) then
+					-- And so do the layer buttons, where building by touch needs their room.
+					rects.gauge = nil
+				end
+				rects.guide = placed.guide :: HudLayout.Rect
+				if laid.compact then
+					-- On a phone the bag sits inside the cash's own space, beside what it earns each second.
+					expect(HudLayout.overlaps(placed.bag, placed.cash)).toBe(true)
+					expect(placed.bag.top >= placed.cash.top + HudLayout.COMPACT.cash.coin).toBe(true)
+					rects.bag = nil
+				end
+				local names = {}
+				for name in rects do
+					table.insert(names, name)
+				end
+				table.sort(names)
+				for index, name in names do
+					for other = index + 1, #names do
+						-- The guide's line hangs from the card, tucked a little under it.
+						local hangs = (name == "guide" and names[other] == "order")
+							or (name == "order" and names[other] == "guide")
+						if
+							not hangs
+							and HudLayout.overlaps(rects[name] :: HudLayout.Rect, rects[names[other]] :: HudLayout.Rect)
+						then
+							error(`{name} overlaps {names[other]} on {screen.name}`)
+						end
+					end
+				end
+			end
+		end
+	end)
+
+	it("puts the cash under Roblox's buttons and the gear in the top right corner, in both layouts", function()
+		for _, screen in SCREENS do
+			local placed, laid = place(screen, EVERYTHING)
+			expect(placed.cash.top >= laid.strip.height).toBe(true)
+			expect(placed.cash.left < laid.strip.left).toBe(true)
+			expect(placed.gear.right > laid.width - 20).toBe(true)
+			expect(placed.gear.top < 10).toBe(true)
+			-- The Core Quest card is beside it, at the top.
+			local order = placed.order :: HudLayout.Rect
+			expect(order.top < 10).toBe(true)
+			expect(order.right < placed.gauge.left).toBe(true)
+		end
+	end)
+
+	it("leaves the middle of the screen clear", function()
+		for _, screen in SCREENS do
+			local placed, laid = place(screen, EVERYTHING)
+			-- From a fifth of the way down to where the build bar goes.
+			local left, right = middleOf(laid)
+			local middle = { left = left, right = right, top = laid.height * 0.2, bottom = laid.height * 0.75 }
+			for name, rect in HudLayout.rects(placed) do
+				if HudLayout.overlaps(rect, middle) then
+					error(`{name} is in the middle of the screen on {screen.name}`)
+				end
+			end
+			-- The guide's line hangs from the card on the right: at its longest it stays on the right half of the
+			-- screen, and in the top third.
+			local guide = placed.guide :: HudLayout.Rect
+			expect(guide.left > laid.width / 2).toBe(true)
+			expect(guide.bottom < laid.height / 3).toBe(true)
+		end
+	end)
+
+	it("ends everything in the top centre within the top 12% of the screen, or 18% on a phone", function()
+		for _, screen in SCREENS do
+			for _, shown in STATES do
+				local placed, laid = place(screen, shown)
+				local limit = laid.height * (if laid.compact then 0.18 else 0.12)
+				local placedChips = HudLayout.placeChips(laid.compact, laid.width, placed, chips(laid.compact))
+				local obstacles = HudLayout.obstacles(placed)
+				if TopRow.overlapping(placedChips, obstacles) then
+					error(`a chip overlaps the HUD on {screen.name}`)
+				end
+				for id, chip in placedChips do
+					if chip.y + chip.height > limit + 0.001 then
+						error(`the {id} chip ends too low on {screen.name}`)
+					end
+					if chip.x < 0 or chip.x + chip.width > laid.width then
+						error(`the {id} chip is off the screen on {screen.name}`)
+					end
+				end
+				-- Nothing else that stays up is under them, in the middle.
+				local left, right = middleOf(laid)
+				local under = { left = left, right = right, top = limit, bottom = laid.height / 2 }
+				for name, rect in HudLayout.rects(placed) do
+					if HudLayout.overlaps(rect, under) then
+						error(`{name} is under the top centre on {screen.name}`)
+					end
+				end
+			end
+		end
+	end)
+
+	it("puts every chip in one row on a monitor, even with all of them up", function()
+		for _, screen in SCREENS do
+			local placed, laid = place(screen, EVERYTHING)
+			if not laid.compact then
+				for id, chip in HudLayout.placeChips(false, laid.width, placed, chips(false)) do
+					if chip.row ~= 1 then
+						error(`the {id} chip is not in the first row on {screen.name}`)
+					end
+				end
+			end
+		end
+	end)
+
+	it("keeps the chips in the top bar where it is tall enough", function()
+		local placed, laid = place(SCREENS[1], EVERYTHING)
+		for _, chip in HudLayout.placeChips(false, laid.width, placed, chips(false)) do
+			expect(chip.y >= 0 and chip.y + chip.height <= laid.strip.height).toBe(true)
+		end
+	end)
+
+	it("leaves the notices a lane under the cards, clear of the corner below", function()
+		for _, screen in SCREENS do
+			if screen.touch and screen.height < 600 then
+				continue
+			end
+			local placed, laid = place(screen, EVERYTHING)
+			local rush = placed.rush :: HudLayout.Rect
+			expect(placed.lane.top >= rush.bottom).toBe(true)
+			expect(placed.lane.right <= placed.gauge.left).toBe(true)
+			-- Room for what was earned and a toast.
+			expect(placed.lane.bottom - placed.lane.top >= 150).toBe(true)
+			expect(placed.lane.bottom <= laid.height).toBe(true)
+		end
+	end)
+
+	it("drops the banner in under the top bar without covering the cash or the cards", function()
+		for _, screen in SCREENS do
+			for _, shown in STATES do
+				local placed, laid = place(screen, shown)
+				local banner = placed.banner
+				expect(banner.top >= laid.strip.height).toBe(true)
+				expect(banner.left >= 0 and banner.right <= laid.width).toBe(true)
+				-- Wide enough to read: the phone's banner is 360 at most, the regular one 520.
+				expect(banner.right - banner.left >= (if laid.compact then 200 else 380)).toBe(true)
+				local rects: { [string]: HudLayout.Rect? } = HudLayout.rects(placed)
+				if not laid.compact then
+					-- On a phone it may go over the guide's line, which leaves it too little room.
+					rects.guide = placed.guide
+				end
+				for name, rect in rects do
+					if HudLayout.overlaps(banner, rect :: HudLayout.Rect) then
+						error(`the banner covers the {name} on {screen.name}`)
+					end
+				end
+			end
+		end
+	end)
+
+	it("drops the guide's line clear of the card while the guide rings the card", function()
+		for _, screen in SCREENS do
+			local laid = lay(screen)
+			local placed = HudLayout.place({
+				compact = laid.compact,
+				width = laid.width,
+				height = laid.height,
+				strip = laid.strip,
+				order = true,
+				guide = true,
+				ringed = true,
+				rush = false,
+				building = false,
+				touch = screen.touch,
+				jump = laid.jump,
+			})
+			local order, guide = placed.order :: HudLayout.Rect, placed.guide :: HudLayout.Rect
+			expect(guide.top - order.bottom).toBe(HudLayout.of(laid.compact).guide.clear)
+			expect(guide.bottom <= placed.lane.top).toBe(true)
+			if not laid.compact then
+				-- And the banner keeps clear of the guide's arrow, which comes at the card from the left.
+				expect(placed.banner.right <= order.left - HudLayout.REGULAR.guide.pointer).toBe(true)
+			end
+		end
+	end)
+
+	it("keeps the Core Quest in sight as one slim line while building", function()
+		for _, screen in SCREENS do
+			local playing = place(screen, { order = true, guide = false, rush = false, building = false })
+			local building, laid = place(screen, { order = true, guide = false, rush = false, building = true })
+			local card, slim = playing.order :: HudLayout.Rect, building.order :: HudLayout.Rect
+			expect(slim.bottom - slim.top < (card.bottom - card.top) / 2).toBe(true)
+			expect(slim.right).toBe(card.right)
+			-- The bar is one short row along the bottom.
+			local bar = building.bar :: HudLayout.Rect
+			expect(bar.bottom - bar.top <= laid.height * 0.22).toBe(true)
+			expect(bar.bottom <= laid.height).toBe(true)
+		end
+	end)
+end)

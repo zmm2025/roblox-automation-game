@@ -1,16 +1,18 @@
 --!strict
 --# selene: allow(mixed_table)
--- Top centre: the server event that's running, or how long until the next one. Where there isn't room it shows only its
--- time, and then only its icon (see TopRow). While an event on the Top Rim is on and the player isn't up there, it has a
--- Go button that rides there. While the player is away from their own mine, up there or anywhere else, the same button
--- says Home and rides them back.
+-- First in the row of chips along the top: the server event that's running, or how long until the next one. Where there
+-- isn't room it shows only its time, and then only its icon (see TopRow). While an event on the Top Rim is on and the
+-- player isn't up there, it has a Go button that rides there. While the player is away from their own mine, up there or
+-- anywhere else, the same button says Home and rides them back.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Anchors = require("../Anchors")
 local Chip = require("../components/Chip")
+local FixedDigits = require("../components/FixedDigits")
 local Icon = require("../components/Icon")
 local Label = require("../components/Label")
+local Measure = require("../Measure")
 local Motion = require("../Motion")
 local New = require("../New")
 local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
@@ -20,6 +22,7 @@ local Store = require("../../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Text = require(ReplicatedStorage.Shared.util.Text)
 local Theme = require("../Theme")
+local TopRow = require("../TopRow")
 local Tooltip = require("../components/Tooltip")
 local Travel = require(script.Parent.Parent.Parent.play.Travel)
 
@@ -79,6 +82,27 @@ function EventChip.texts(form: number): (string?, string?)
 	return name, Text.fill(template, { time = time })
 end
 
+-- How big it is in each form, for TopRow.
+function EventChip.forms(height: number): { TopRow.Form }
+	local go = EventChip.hasGo()
+	local forms: { TopRow.Form } = {}
+	for form = 1, 3 do
+		local name, time = EventChip.texts(form)
+		local widths = { height * 0.82 }
+		if name then
+			table.insert(widths, math.ceil(Measure.text(name, height * 0.5)) + 1)
+		end
+		if time then
+			table.insert(widths, Measure.fixed(time, height * 0.5))
+		end
+		if go then
+			table.insert(widths, height * EventChip.GO_WIDTH)
+		end
+		forms[form] = { width = Measure.chip(height, widths), height = height }
+	end
+	return forms
+end
+
 function EventChip.View(props: Props): any
 	local height = props.height
 	local form = props.form or function()
@@ -130,7 +154,6 @@ function EventChip.View(props: Props): any
 			end,
 			Activated = function()
 				if goesToEvent() then
-					Store.toast(Strings.travel.goingRim, "info", "lift")
 					Travel.go(Travel.RIM, true)
 				else
 					Travel.home()
@@ -157,13 +180,11 @@ function EventChip.View(props: Props): any
 				Size = UDim2.fromScale(1, 1),
 			}),
 		}),
-		Label({
+		FixedDigits({
 			size = height * 0.5,
 			color = Theme.colors.gold,
-			AutomaticSize = Enum.AutomaticSize.X,
-			Size = UDim2.fromScale(0, 1),
 			LayoutOrder = 3,
-			Text = function()
+			text = function()
 				local _, time = EventChip.texts(form())
 				return time or ""
 			end,

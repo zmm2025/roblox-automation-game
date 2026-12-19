@@ -194,7 +194,8 @@ return function(props: Props): any
 				end),
 				size = layout.reward,
 				color = Theme.colors.mint,
-				Position = UDim2.fromOffset(pad + 2, pad + tile + 2),
+				-- Under the bar as well as the picture: it is wider than the picture and would run over the bar's end.
+				Position = UDim2.fromOffset(pad + 2, math.max(pad + tile + 2, barTop + layout.bar + 1)),
 				Size = UDim2.new(1, -pad * 2, 0, layout.reward + 2),
 				TextXAlignment = Enum.TextXAlignment.Left,
 			})
