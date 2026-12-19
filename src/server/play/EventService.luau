@@ -65,6 +65,8 @@ local lastId = 0
 local takers: { [Player]: boolean } = {}
 -- Who has been paid the Giant Geode's prize, and whether it cracked, in the event running.
 local prized: { [Player]: boolean } = {}
+-- The cash each player's part in the running event has earned them so far.
+local earned: { [Player]: number } = {}
 local cracked = false
 -- The plots made to run at Overdrive's speed.
 local fast: { [number]: boolean } = {}
@@ -370,14 +372,18 @@ local function payTakers(kind: string)
 	for player, pay in paid do
 		if PlayerData.get(player) then
 			EconomyService.giveSparks(player, pay.sparks)
-			Net.WorldEvent.fire(
-				player,
-				{ kind = "Thanks", event = kind, sparks = pay.sparks, escaped = pay.escaped } :: any
-			)
+			Net.WorldEvent.fire(player, {
+				kind = "Thanks",
+				event = kind,
+				sparks = pay.sparks,
+				cash = earned[player] or 0,
+				escaped = pay.escaped,
+			} :: any)
 		end
 	end
 	table.clear(takers)
 	table.clear(prized)
+	table.clear(earned)
 	cracked = false
 end
 
@@ -386,6 +392,7 @@ local function handle(change: Schedule.Change)
 	if change.kind == "Started" then
 		table.clear(takers)
 		table.clear(prized)
+		table.clear(earned)
 		cracked = false
 		if running.kind == "meteorShower" then
 			startShower()
@@ -404,6 +411,21 @@ local function handle(change: Schedule.Change)
 		payTakers(running.kind)
 	end
 	Net.WorldEvent.fireAll(scheduleMessage())
+end
+
+-- Cash a player's part in an event earned them, told to them as it comes so it reads apart from their factory's. It
+-- counts towards the event's total while that event runs.
+local function credit(player: Player, event: string, cash: number)
+	if cash <= 0 then
+		return
+	end
+	local running = schedule.running
+	local total = 0
+	if running and running.kind == event then
+		total = (earned[player] or 0) + cash
+		earned[player] = total
+	end
+	Net.WorldEvent.fire(player, { kind = "EventCash", event = event, cash = cash, total = total } :: any)
 end
 
 -- Hitting strikes ------------------------------------------------------------------------------------------------------
@@ -433,6 +455,7 @@ local function crack(strike: Strike, geode: Strikes.Geode)
 					gems = gems,
 				} :: any
 			)
+			credit(player, "giantGeode", cash)
 		end
 	end
 	remove(strike, true)
@@ -485,7 +508,7 @@ local function hit(player: Player, id: number)
 		end
 		local left = leftOf(strike)
 		return { kind = "Crack", left = math.clamp(left, 0, 255) }
-	end)
+	end, strike.event)
 	if result == nil then
 		return
 	end
@@ -720,6 +743,7 @@ function EventService.init()
 		present[player] = nil
 		takers[player] = nil
 		prized[player] = nil
+		earned[player] = nil
 		tidy(os.clock())
 	end)
 	-- A plot that is new, or emptied by a Recore, runs at normal speed until Overdrive catches up with it.
@@ -732,6 +756,7 @@ function EventService.init()
 end
 
 function EventService.start()
+	MiningService.onEventCash(credit)
 	Net.StrikeHit.on(function(player, message)
 		hit(player, message.id)
 	end)

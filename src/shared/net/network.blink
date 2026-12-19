@@ -432,9 +432,12 @@ enum WorldEventKind = "kind" {
 	RareFind { player: string(..32), item: string(..32), variant: string(..32) },
 	-- What the player got from cracking the Giant Geode: its gems, sold for `cash`, and Sparks.
 	Prize { event: string(..32), sparks: u32, cash: f64, gems: string(..32)[..8] },
-	-- Sparks for taking part in an event that has ended, never sent with nothing in it. `escaped` is set when the Giant
-	-- Geode ran out of time before it cracked.
-	Thanks { event: string(..32), sparks: u32, escaped: boolean }
+	-- Sparks for taking part in an event that has ended, and the cash it earned the player, never sent with nothing in
+	-- it. `escaped` is set when the Giant Geode ran out of time before it cracked.
+	Thanks { event: string(..32), sparks: u32, cash: f64, escaped: boolean },
+	-- Cash the player's part in an event just earned them: the Giant Geode's prize, or meteor ore sold. `total` is all
+	-- the event has earned them so far while it runs, or 0 once it has ended.
+	EventCash { event: string(..32), cash: f64, total: f64 }
 }
 
 event WorldEvent {
