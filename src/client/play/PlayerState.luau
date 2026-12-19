@@ -123,6 +123,7 @@ local function hearProgress(state: Progress)
 	Store.quest(state.quest)
 	Store.setFloors(Store.currentFloor(), state.layer)
 	Store.setCoreCharge(state.coreCharge)
+	Store.reviseGoalCards({ layer = state.layer, quest = state.quest, part = state.part, met = state.met })
 	showOrder()
 end
 
@@ -210,12 +211,13 @@ local function finishGoal(reward: any)
 	table.insert(parts, { icon = "sparks", text = Text.fill(Strings.hud.earned.sparks, { count = reward.sparks }) })
 	if after then
 		local line = Text.fill(Strings.orders.partNext, { goal = Wording.orderTitle(after) })
-		table.insert(parts, { icon = after.itemId, text = line })
+		table.insert(parts, { icon = after.itemId, text = line, next = true })
 	end
 	Store.showSummary(
 		Text.fill(Strings.orders.partDone, { count = reward.part, target = reward.parts }),
 		"trophy",
-		parts
+		parts,
+		{ layer = reward.layer, quest = reward.quest, part = reward.part }
 	)
 end
 
