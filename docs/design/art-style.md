@@ -33,7 +33,7 @@ Run [plates.py](../../assets/source/kit5/scripts/plates.py) in Blender 4.3 with 
 
 ## Build floors
 
-The build floors are not models: [FloorSurface](../../src/shared/FloorSurface.luau) lays them out of plain parts, drawn on the client for the layer the player is in. They follow the same rules: flat faces, one colour to a face, relief from geometry and shade rather than textures. A plate is a pale body with a cap set into it, so two of its sides show a lit bevel, over grout a darker shade of the layer's own floor colour, never another hue. Neighbouring plates differ by a clear step of shade. Glowing marks are mixed towards the floor colour and see-through, so they read as light in the floor, quieter than belt arrows, items and ore. They use only plastic and Neon, no other `Material`.
+The build floors are not models: [FloorSurface](../../src/shared/FloorSurface.luau) lays them out of plain parts, drawn on the client for the layer the player is in. They follow the same rules: flat faces, one colour to a face, relief from geometry and shade rather than textures. A plate is a pale body with a cap set into it, so two of its sides show a lit bevel, over grout a darker shade of the layer's own floor colour, never another hue. Neighbouring plates differ by a clear step of shade. Glowing marks are mixed towards the floor colour and see-through, so they read as light in the floor, quieter than belt arrows, items and ore. No single plate is ever lit on its own: glow under a floor spreads across many plates and fades out, so a lit plate is never mistaken for a selected build cell. They use only plastic and Neon, no other `Material`.
 
 ## Interface icons
 

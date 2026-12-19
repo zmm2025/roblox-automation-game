@@ -618,14 +618,14 @@ local function starTiles(list: { Slab }, random: (number, number) -> number, rec
 	-- Two clouds of nebula, violet-magenta and violet-cyan, lighting the tiles from under the glass: a soft tint that
 	-- fades across several tiles, so no single tile stands out like a chosen build cell.
 	local clouds = {
-		{ x = 24, z = 30, radius = 34, tint = "#d65cff" },
-		{ x = 72, z = 66, radius = 38, tint = "#6fb4ff" },
+		{ x = 24, z = 30, radius = 34, tint = "#e040ff" },
+		{ x = 72, z = 66, radius = 38, tint = "#4a86ff" },
 	}
 	for i = 0, SIZE / tile - 1 do
 		for j = 0, SIZE / tile - 1 do
 			local x0, z0 = i * tile, j * tile
 			local x, z = x0 + tile / 2, z0 + tile / 2
-			local nebula, tint = 0, "#d65cff"
+			local nebula, tint = 0, "#e040ff"
 			for _, cloud in clouds do
 				local d = math.min(math.sqrt((x - cloud.x) ^ 2 + (z - cloud.z) ^ 2) / cloud.radius, 1)
 				-- Smooth falloff: full in the middle, easing to nothing at the edge.
@@ -635,7 +635,7 @@ local function starTiles(list: { Slab }, random: (number, number) -> number, rec
 				end
 			end
 			-- Clear steps of shade, lifted toward a pale lilac at random so dark tiles still show their neighbours.
-			local shade = tone(random) * 2.2 + 0.18 + falloff(x, z) + 0.2 * nebula
+			local shade = tone(random) * 2.2 + 0.18 + falloff(x, z) + 0.1 * nebula
 			local look = {
 				color = "floor",
 				shade = shade,
@@ -643,7 +643,7 @@ local function starTiles(list: { Slab }, random: (number, number) -> number, rec
 				mixBy = 0.45 * nebula,
 			}
 			if nebula < 0.2 then
-				look.mix = "#b9a8ff"
+				look.mix = "#a98cff"
 				look.mixBy = random(0, 0.14)
 			end
 			local body = table.clone(look)
