@@ -20,6 +20,9 @@ export type Facts = {
 	refused: string?,
 	-- The item it is short of, when it is idle and that is known.
 	needs: string?,
+	-- It was put down so recently that its first items may still be on their way: it doesn't say yet that it needs
+	-- anything. Whether it is stuck says so at once.
+	new: boolean?,
 }
 
 export type Watch = {
@@ -127,6 +130,13 @@ local function decide(watch: Watch, facts: Facts)
 	if kind == "generator" then
 		-- Running out of fuel has its own icon.
 		watch.reason, watch.item = nil, nil
+		return
+	end
+
+	if facts.new then
+		-- Too soon to say it needs anything.
+		watch.reason, watch.item = nil, nil
+		watch.nextNeeds, watch.nextFor = nil, 0
 		return
 	end
 

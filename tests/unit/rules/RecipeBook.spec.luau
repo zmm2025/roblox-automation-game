@@ -34,8 +34,10 @@ describe("RecipeBook", function()
 		expect(way.kind).toBe("crack")
 		expect(way.by[1]).toBe("cracker")
 		expect(way.inputs[1].item).toBe("geode")
-		expect(way.chance).toBe(600)
-		expect(RecipeBook.page("gem_secret").ways[1].chance).toBe(1)
+		expect(way.chance).toBe(600_000)
+		-- Ruby and Opal, the rarest two, are told apart.
+		expect(RecipeBook.page("gem_mythic").ways[1].chance).toBe(900)
+		expect(RecipeBook.page("gem_secret").ways[1].chance).toBe(100)
 	end)
 
 	it("leaves boosted recipes out until they are unlocked", function()

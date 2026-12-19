@@ -66,4 +66,75 @@ function EdgeAim.place(input: Input): Placed
 	}
 end
 
+-- Which way something out of view is, as seen on the screen, from where it is in the camera's space (x right, y up, z
+-- behind) and, when it is in front, where it lands on the screen and the screen's middle, in pixels. Something behind
+-- the camera is pointed at along the left or right edge, the way to turn, and never along the bottom: its spot on the
+-- screen is mirrored there and would say the wrong thing. A unit vector, x right and y down.
+function EdgeAim.way(
+	relative: { x: number, y: number, z: number },
+	screen: { x: number, y: number }?,
+	middle: { x: number, y: number }
+): { x: number, y: number }
+	local x, y
+	if relative.z > 0 then
+		-- Behind: turn towards its side, or to the right when it is straight behind.
+		x, y = if relative.x < -1e-3 then -1 else 1, 0
+	elseif screen then
+		x, y = screen.x - middle.x, screen.y - middle.y
+	else
+		x, y = relative.x, -relative.y
+	end
+	local length = math.sqrt(x * x + y * y)
+	if length < 1e-6 then
+		return { x = 0, y = 1 }
+	end
+	return { x = x / length, y = y / length }
+end
+
+-- The box that a pointer at the edge of the screen keeps its middle in, so that all of it stays clear of the HUD: in
+-- from the menu or the tools on the left and the layer buttons on the right, under the cash and the cards at the top,
+-- and over the Build button or the build bar at the bottom. `half` is half the pointer's size. All in one unit, such as
+-- design pixels.
+function EdgeAim.clearOf(
+	placed: {
+		cash: Box,
+		bag: Box,
+		rail: Box,
+		gauge: Box,
+		order: Box?,
+		guide: Box?,
+		rush: Box?,
+		bar: Box?,
+		tools: Box?,
+		lane: { top: number, bottom: number, right: number },
+	},
+	size: { x: number, y: number },
+	building: boolean,
+	gap: number,
+	half: number
+): Box
+	local leftSide = if building then placed.tools else placed.rail
+	local left = placed.cash.left
+	local top = math.max(placed.cash.bottom, placed.bag.bottom)
+	if leftSide then
+		-- A column down the left edge keeps it in from the edge; a row, as on a phone, keeps it under the row.
+		if leftSide.bottom - leftSide.top >= leftSide.right - leftSide.left then
+			left = leftSide.right
+		else
+			top = math.max(top, leftSide.bottom)
+		end
+	end
+	left += gap + half
+	local right = placed.gauge.left - gap - half
+	for _, card in { placed.order, placed.guide, placed.rush } :: { Box? } do
+		if card then
+			top = math.max(top, card.bottom)
+		end
+	end
+	top += gap + half
+	local bottom = (if building and placed.bar then placed.bar.top else placed.lane.bottom) - gap - half
+	bottom = math.min(bottom, size.y - gap - half)
+	return { left = left, top = top, right = math.max(right, left), bottom = math.max(bottom, top) }
+end
+
 return EdgeAim

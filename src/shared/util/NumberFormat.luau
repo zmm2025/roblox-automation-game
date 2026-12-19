@@ -129,4 +129,15 @@ function NumberFormat.duration(seconds: number): string
 	return if left > 0 then `{text} {Text.fill(small, { count = left })}` else text
 end
 
+-- A chance in parts per million, as a percentage to two significant figures, so that the rarest finds are told apart:
+-- "60", "0.9", "0.09", "0.01". Rounds down, and never to nothing.
+function NumberFormat.chance(perMillion: number): string
+	local value = math.max(perMillion, 1) / 10_000
+	local decimals = if value >= 10 then 0 elseif value >= 1 then 1 elseif value >= 0.1 then 2 elseif value >= 0.01 then 3 else 4
+	local scale = 10 ^ decimals
+	-- A little over, so that a value such as 0.09 that floats a hair under itself isn't rounded down a step.
+	local shown = math.floor(value * scale + 1e-6) / scale
+	return trimZeros(string.format(`%.{decimals}f`, shown))
+end
+
 return table.freeze(NumberFormat)

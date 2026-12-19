@@ -881,7 +881,7 @@ local function sayOnce(id: string, values: { [string]: string | number }?, tone:
 	end
 	said[id] = true
 	local text = Strings.tutorial[id].prompt
-	Store.toast(if values then Text.fill(text, values) else text, (tone or "info") :: any, icon or "sparkle")
+	Store.toast(if values then Text.fill(text, values) else text, (tone or "info") :: any, icon or "book")
 end
 
 -- The first Sparkling item, while the arrow is on it.
@@ -933,7 +933,7 @@ function Guide.firstVein(): boolean
 		"first_vein",
 		{ hits = tuning.hitsToOvercharge, times = tuning.overchargePermille // 1000 } :: Values,
 		"rare",
-		"sparkle"
+		"pickaxe"
 	)
 	return true
 end
@@ -989,7 +989,7 @@ local function refresh()
 		values = { layer = gems.geodeLayer or 2, goal = order.goal, sold = order.progress }
 		if gems.crackerOpen and gems.hasGeodes and gems.geodeDrills > 0 and gems.line == "broken" then
 			-- What they tripped on: the Drill sends whole Geodes, not gems.
-			sayOnce("geodes_whole")
+			sayOnce("geodes_whole", nil, nil, "cracker")
 		end
 	elseif Store.deepestFloor() == Steps.LAYER then
 		survey = Flow.survey(preview, FLOOR)

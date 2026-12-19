@@ -16,7 +16,7 @@ export type Way = {
 	inputs: { Ingredient },
 	-- How many of the item one go gives.
 	count: number,
-	-- For a crack, the chance of this item from one Geode, in permille.
+	-- For a crack, the chance of this item from one Geode, in parts per million: fine enough for the rarest gem.
 	chance: number?,
 	-- A boosted recipe, and its id.
 	boosted: boolean,
@@ -63,7 +63,7 @@ local function makes(recipe: Types.RecipeDef, itemId: string): (number, number?)
 			end
 		end
 		if mine > 0 then
-			return 1, math.max(mine * 1000 // total, 1)
+			return 1, math.max(mine * 1_000_000 // total, 1)
 		end
 	end
 	return 0, nil

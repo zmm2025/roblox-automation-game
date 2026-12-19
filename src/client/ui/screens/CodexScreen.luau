@@ -134,11 +134,6 @@ local function variantName(variant: string): string
 	return (Strings.variants :: any)[variant].name
 end
 
--- A chance in permille, as a percentage: "60" or "0.9".
-local function percentOf(permille: number): string
-	return if permille % 10 == 0 then tostring(permille // 10) else string.format("%.1f", permille / 10)
-end
-
 -- Where Codex luck is unlocked: a layer, and a quest on it.
 local function luckQuest(): (number, number)
 	for layer, quests in Content.quests do
@@ -1262,7 +1257,7 @@ return function(): any
 		if way.kind == "dig" then
 			note = Text.fill(Strings.recipes.dig, { layer = Lookup.items[item].layer })
 		elseif way.kind == "crack" then
-			note = Text.fill(Strings.recipes.chance, { percent = percentOf(way.chance or 0) })
+			note = Text.fill(Strings.recipes.chance, { percent = NumberFormat.chance(way.chance or 0) })
 		else
 			note = Text.fill(Strings.recipes.madeIn, { machine = Wording.building(way.by[1]) })
 		end

@@ -36,6 +36,8 @@ export type BuildingModel = {
 	origin: CFrame,
 	-- How tall it is, not counting a lift's tube.
 	height: number,
+	-- How high anything floating over it reaches, such as the gems over an upgraded one: labels over it go above this.
+	crown: number,
 	parts: { BasePart },
 	-- Where each part goes from the origin, and how big it is.
 	offsets: { CFrame },
@@ -242,6 +244,8 @@ local function addTrim(self: BuildingModel, kind: string, look: Layout.Look, wid
 		end
 		-- A gem for each Mk, over the top.
 		local top = topOf(self) + TIER_GEM.lift
+		-- A gem is turned onto its corner, so it reaches out half its diagonal.
+		self.crown = math.max(self.crown, top + TIER_GEM.size * math.sqrt(3) / 2)
 		for index = 1, tier do
 			local along = (index - (tier + 1) / 2) * TIER_GEM.gap
 			add(
@@ -277,6 +281,7 @@ function BuildingModel.new(options: Options): BuildingModel
 		model = model,
 		origin = options.origin,
 		height = 0,
+		crown = 0,
 		parts = {},
 		offsets = {},
 		sizes = {},
@@ -310,6 +315,7 @@ function BuildingModel.new(options: Options): BuildingModel
 	end
 	-- How tall the building itself is, before the gems that float over an upgraded one.
 	self.height = topOf(self)
+	self.crown = self.height
 	-- Where things go in and come out, on whichever sides the simulation takes them and gives them.
 	local across, along = Kinds.size(typeId, look.turn)
 	for _, made in Mouths.of(typeId, look.turn, across, along) do

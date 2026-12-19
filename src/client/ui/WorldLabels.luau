@@ -190,6 +190,14 @@ function WorldLabels.keepClear(gui: BillboardGui)
 	}
 end
 
+-- A new size in pixels for a label that keeps its own size.
+function WorldLabels.setFixed(gui: BillboardGui, size: UDim2)
+	local entry = entries[gui]
+	if entry then
+		entry.fixed = size
+	end
+end
+
 -- Whether a label is drawn with its words now: of the labels that ask this, it is one of the few nearest the camera, or
 -- it is under the pointer. The rest are drawn without, so that a floor full of them doesn't fill the view with words.
 function WorldLabels.wordy(gui: BillboardGui): boolean

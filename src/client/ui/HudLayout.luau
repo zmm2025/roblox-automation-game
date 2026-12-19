@@ -250,6 +250,8 @@ function HudLayout.place(input: Input): Placed
 	-- as on a phone: then it goes over the line for the few seconds it is up.
 	local bannerTop = strip.height + look.banner.gap
 	local bannerBottom = bannerTop + look.banner.height
+	-- It drops in from over the top of the screen, so on the right it keeps clear of anything on its way down too, such
+	-- as the slim quest card while building, which sits higher than the banner ends up.
 	local function across(withGuide: boolean): (number, number)
 		local leftEdge, rightEdge = 0, width
 		for _, one in { cash, bag, rail } do
@@ -262,7 +264,7 @@ function HudLayout.place(input: Input): Placed
 			else nil
 		local guides: { Rect? } = if withGuide then { guide, pointer } else {}
 		for _, one in { gear, gauge, order, rush, guides[1], guides[2] } :: { Rect? } do
-			if one and one.top < bannerBottom and bannerTop < one.bottom then
+			if one and one.top < bannerBottom then
 				rightEdge = math.min(rightEdge, one.left - gap)
 			end
 		end
@@ -388,6 +390,19 @@ function HudLayout.rects(placed: Placed): { [string]: Rect }
 	}
 	for name, one in maybe do
 		rects[name] = one :: Rect
+	end
+	return rects
+end
+
+-- Where words floating in the world aren't drawn, so that none sits behind the HUD: the top strip, the cash and the
+-- bag, the layer buttons, the menu while it shows, the quest card and the guide's line under it, and the Rush card.
+function HudLayout.keepOut(placed: Placed, width: number, strip: Strip, building: boolean): { Rect }
+	local rects: { Rect } = { rect(0, 0, width, strip.height), placed.cash, placed.bag, placed.gauge, placed.gear }
+	local maybe: { Rect? } = { placed.order, placed.guide, placed.rush, if building then placed.tools else placed.rail }
+	for _, one in maybe do
+		if one then
+			table.insert(rects, one)
+		end
 	end
 	return rects
 end
