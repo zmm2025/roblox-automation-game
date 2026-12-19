@@ -64,6 +64,8 @@ export type Scene = {
 	tags: { Tag },
 	targets: { Target },
 	outlines: { Outline },
+	-- Real buildings next to what is being built, by id, whose ways in show at full strength.
+	woken: { number },
 }
 
 type ArrowParts = { left: Part, right: Part }
@@ -119,6 +121,8 @@ type TargetParts = { bars: { Part }, beam: Part }
 local targets: { TargetParts } = {}
 -- The real buildings that are hidden while a ghost stands in for them, by model.
 local hidden: { [Model]: boolean } = {}
+-- The real buildings whose ways in are drawn loud, by model.
+local woken: { [Model]: boolean } = {}
 local scene: Scene? = nil
 local shakenAt = -math.huge
 
@@ -162,6 +166,8 @@ local function tint(model: Model, ok: boolean)
 	for _, entry in tinted[model] do
 		entry.part.Color = entry.color:Lerp(color, if ok then GOOD_TINT else BAD_TINT)
 	end
+	-- A ghost that can't be placed doesn't call out where things go in.
+	Mouths.wake(model, ok)
 end
 
 local function release(looks: string, model: Model)
@@ -393,6 +399,30 @@ local function hideReplaced(plotIndex: number, list: { Ghost })
 	end
 end
 
+-- Wakes the ways in of each building in the list, and puts back the rest. A building's model changes when the
+-- building does, so this is looked at every frame too.
+local function wakeNear(plotIndex: number, list: { number })
+	local wanted: { [Model]: boolean } = {}
+	for _, id in list do
+		local model = FactoryView.buildingModel(plotIndex, id)
+		if model then
+			wanted[model] = true
+			if not woken[model] then
+				woken[model] = true
+				Mouths.wake(model, true)
+			end
+		end
+	end
+	for model in woken do
+		if not wanted[model] then
+			woken[model] = nil
+			if model.Parent then
+				Mouths.wake(model, false)
+			end
+		end
+	end
+end
+
 -- Tags ----------------------------------------------------------------------------------------------------------------
 
 local function newTag(): BillboardGui
@@ -488,6 +518,7 @@ function Ghosts.show(wanted: Scene?)
 	hideReplaced(plotIndex, if wanted then wanted.ghosts else {})
 	moveTargets(os.clock())
 	showOutlines(plotIndex, if wanted then wanted.outlines else {})
+	wakeNear(plotIndex, if wanted then wanted.woken else {})
 end
 
 -- Shakes the ghosts, for something that can't be done.
@@ -525,6 +556,7 @@ function Ghosts.frame(now: number, dt: number)
 	-- A building's model changes when the building does.
 	showOutlines(current.plotIndex, current.outlines)
 	hideReplaced(current.plotIndex, current.ghosts)
+	wakeNear(current.plotIndex, current.woken)
 end
 
 -- The cells that a building covers.
