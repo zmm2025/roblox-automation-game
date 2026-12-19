@@ -292,7 +292,14 @@ return {
 		titlePart = "Core Quest · Part {count} of {target}",
 		-- The bar on the small card, which has no heading, for a quest with several goals.
 		progressPart = "{count}/{target} · {part}/{parts}",
-		partComplete = "Part done! +{count} Sparks",
+		-- In the notices when one goal of a quest with several is done, until the player has seen it: what they did, and
+		-- what it paid.
+		partDone = "Part {count} of {target} done!",
+		-- What was done, on the notice above and on the card while a quest waits to be claimed.
+		sold = "Sold {count}x {item}",
+		soldTag = "Sold {count}x any {tag}",
+		-- The next goal, under it.
+		partNext = "Next: {goal}",
 		-- What the unlocks that aren't buildings or upgrades are called. Boosted recipes go by their id.
 		rewards = {
 			boost_volt_coil = "Double Volt Coils",
@@ -567,6 +574,10 @@ return {
 			geodeEscaped = "Giant Geode got away",
 			rush = "Rush Quest done!",
 			rushSold = "{count}x {item} sold in time",
+			-- What the player's part in an event earned them, apart from their factory's cash: in what it paid at its end,
+			-- and on its chip while it runs.
+			eventCash = "+{cash} from the {event}",
+			eventTally = "+{cash}",
 		},
 		depthGauge = {
 			label = "Layer {layer}",

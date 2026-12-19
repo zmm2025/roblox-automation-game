@@ -170,10 +170,42 @@ local function finishQuest(layer: number, number: number, sparks: number)
 	task.delay(UNLOCK_SECONDS, showUnlocks, if quest then saidOf(layer, quest.unlocks) else {}, note)
 end
 
--- One goal of a quest that has several is done, and the next is under way.
-local function finishGoal(sparks: number)
+-- What a goal of a quest asked for, as the card shows it, or nil if there is no such goal.
+local function goalOf(layer: number, number: number, part: number): Store.Order?
+	local quests = Content.quests[layer]
+	local quest = quests and quests[number]
+	if quest == nil then
+		return nil
+	end
+	local goal: any = if part == 1 then quest.goal else (quest.more or {})[part - 1]
+	if goal == nil then
+		return nil
+	end
+	local count = goal.count
+	local order = Store.order()
+	if order and order.part == part and order.titleKey == goal.kind then
+		-- After a Recore the server's count is less, and the card has it.
+		count = order.goal
+	end
+	return { titleKey = goal.kind, itemId = goal.item or goal.tag, progress = count, goal = count, part = part, parts = 1 }
+end
+
+-- One goal of a quest that has several is done, and the next is under way. The notices say what was done, what it
+-- paid and what is next, and keep saying it until the player has been there to see it.
+local function finishGoal(reward: any)
 	Cues.play("Unlock")
-	Store.toast(Text.fill(Strings.orders.partComplete, { count = sparks }), "success", "sparks")
+	local done = goalOf(reward.layer, reward.quest, reward.part)
+	local after = goalOf(reward.layer, reward.quest, reward.part + 1)
+	local parts: { Store.SummaryPart } = {}
+	if done then
+		table.insert(parts, { icon = done.itemId, text = Wording.orderDone(done) })
+	end
+	table.insert(parts, { icon = "sparks", text = Text.fill(Strings.hud.earned.sparks, { count = reward.sparks }) })
+	if after then
+		local line = Text.fill(Strings.orders.partNext, { goal = Wording.orderTitle(after) })
+		table.insert(parts, { icon = after.itemId, text = line })
+	end
+	Store.showSummary(Text.fill(Strings.orders.partDone, { count = reward.part, target = reward.parts }), "trophy", parts)
 end
 
 -- A quest's target is met: the card turns to Claim. Nothing else happens until the player claims it.
@@ -191,7 +223,7 @@ local function hearReward(reward: any)
 	elseif reward.kind == "Quest" then
 		finishQuest(reward.layer, reward.quest, reward.sparks)
 	elseif reward.kind == "Goal" then
-		finishGoal(reward.sparks)
+		finishGoal(reward)
 	elseif reward.kind == "Finale" then
 		task.delay(UNLOCK_SECONDS, Finale.play, reward.sparks, reward.beacon)
 	elseif reward.kind == "Recored" then
