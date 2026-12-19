@@ -475,7 +475,7 @@ return {
 		-- A quest for gems. Before the Geode Cracker is unlocked, by hand: what it's for, and how far along. {sold} and
 		-- {goal} are the quest's.
 		gem_by_hand = {
-			prompt = "Gems {sold}/{goal}: hit a Geode 6 times to crack one",
+			prompt = "Your quest needs Gems ({sold}/{goal}): hit a Geode 6 times",
 		},
 		leave_build_geode = {
 			prompt = "Close Build to mine a Geode",
