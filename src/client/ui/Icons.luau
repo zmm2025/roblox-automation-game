@@ -298,18 +298,19 @@ add("trash", WHITE, function(main, dark)
 	}
 end)
 
+-- Four arrows out from the middle, with heads set apart from each other so the outline doesn't fill them in.
 add("move", WHITE, function(main)
 	return {
-		box(50, 50, 13, 70, main),
-		box(50, 50, 70, 13, main),
-		line(50, 10, 38, 24, 13, main),
-		line(50, 10, 62, 24, 13, main),
-		line(50, 90, 38, 76, 13, main),
-		line(50, 90, 62, 76, 13, main),
-		line(10, 50, 24, 38, 13, main),
-		line(10, 50, 24, 62, 13, main),
-		line(90, 50, 76, 38, 13, main),
-		line(90, 50, 76, 62, 13, main),
+		box(50, 50, 14, 62, main),
+		box(50, 50, 62, 14, main),
+		line(50, 7, 37, 21, 15, main),
+		line(50, 7, 63, 21, 15, main),
+		line(50, 93, 37, 79, 15, main),
+		line(50, 93, 63, 79, 15, main),
+		line(7, 50, 21, 37, 15, main),
+		line(7, 50, 21, 63, 15, main),
+		line(93, 50, 79, 37, 15, main),
+		line(93, 50, 79, 63, 15, main),
 	}
 end)
 

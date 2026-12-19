@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+		<defs><clipPath id="light"><path d="M0 0 H256 L0 256 Z"/></clipPath><clipPath id="shade"><path d="M256 0 V256 H0 Z"/></clipPath></defs>
+		<g fill="#150A2B" stroke="#150A2B" stroke-width="22" stroke-linejoin="round" stroke-linecap="round"><rect x="98" y="128" width="60" height="84" rx="10"/><rect x="58" y="200" width="140" height="38" rx="12"/><path d="M128 8 L146.8 56.1 L198.4 59.1 L158.4 91.9 L171.5 141.9 L128 114 L84.5 141.9 L97.6 91.9 L57.6 59.1 L109.2 56.1 Z"/></g>
+		<g fill="#19D3C5"><rect x="98" y="128" width="60" height="84" rx="10"/><rect x="58" y="200" width="140" height="38" rx="12"/></g>
+		<rect x="132" y="128" width="26" height="84" rx="10" fill="#0E9C92"/>
+		<rect x="58" y="218" width="140" height="20" rx="10" fill="#514665"/>
+		<rect x="58" y="200" width="140" height="22" rx="11" fill="#7A6E92"/>
+		<path d="M128 8 L146.8 56.1 L198.4 59.1 L158.4 91.9 L171.5 141.9 L128 114 L84.5 141.9 L97.6 91.9 L57.6 59.1 L109.2 56.1 Z" fill="#FFC931"/>
+		<path d="M128 8 L146.8 56.1 L198.4 59.1 L158.4 91.9 L171.5 141.9 L128 114 L84.5 141.9 L97.6 91.9 L57.6 59.1 L109.2 56.1 Z" fill="#FFE070" clip-path="url(#light)"/>
+		<path d="M128 8 L146.8 56.1 L198.4 59.1 L158.4 91.9 L171.5 141.9 L128 114 L84.5 141.9 L97.6 91.9 L57.6 59.1 L109.2 56.1 Z" fill="#E78A19" clip-path="url(#shade)"/></svg>

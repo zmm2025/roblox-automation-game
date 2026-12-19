@@ -49,10 +49,29 @@ local function ringStroke(color: Color3, thickness: number): any
 	})
 end
 
--- Names that go by another one in the art. "star" and "meteor" have no art yet, so they're drawn.
-local ART: { [string]: string } = { gem = "gem_rare", bolt = "power" }
+-- Names that go by another one in the art. "meteor", "crown" and the build tools have no art, so they're drawn.
+local ART: { [string]: string } = {
+	gem = "gem_rare",
+	bolt = "power",
+	circle = "mark_circle",
+	triangle = "mark_triangle",
+	diamond = "mark_diamond",
+	hexagon = "mark_hexagon",
+	star = "mark_star",
+	burst = "mark_burst",
+	heart = "mark_heart",
+}
 -- Art drawn in greys, so it takes the colour it's given (white becomes that colour exactly), or else its own from Icons.
-local TINTED: { [string]: boolean } = { sparkle = true }
+local TINTED: { [string]: boolean } = {
+	sparkle = true,
+	mark_circle = true,
+	mark_triangle = true,
+	mark_diamond = true,
+	mark_hexagon = true,
+	mark_star = true,
+	mark_burst = true,
+	mark_heart = true,
+}
 
 local function picture(name: string, tint: (Color3 | () -> Color3)?): any
 	local art = Atlas.get(name)

@@ -15,7 +15,7 @@ What is still open in v1, as of December 2026. Remove an entry when it is fixed 
 - **The guide's first-time notes come back each session:** what the guide has explained once (the first Sparkling item, Hyper Vein, layer travel) and its once-a-quest suggestions are only remembered for the session, so a returning player sees the layer-travel note again.
 - **Rare gem chances are rounded:** a gem's page says its chance from a Geode to the nearest 0.1%, at least 0.1%, so Ruby (0.09%) and Opal (0.01%) both read 0.1%.
 - **Ore nodes sit in the same pattern on each layer:** each layer now dresses, turns and sizes its nodes its own way, but the nodes stand where they always did, in a mirrored pattern around the middle that is much the same from layer to layer. Moving them means re-laying that layer's factory in `tools/balance/plans.luau` and passing the balance check again; it is left to the economy and pacing work.
-- **Two icons are drawn in code:** the star and meteor icons are not in the icon atlas yet.
+- **Some icons are still drawn in code:** the meteor, crown, coin, Collection, backpack, clock and the build tools are drawn from rounded shapes rather than art. They are flat and outlined like the art, but have no highlight or shade.
 
 - **Returning players land on their deepest layer:** the floor a player was last on isn't saved, so the arrival after the title takes a returning player to their deepest layer instead.
 
