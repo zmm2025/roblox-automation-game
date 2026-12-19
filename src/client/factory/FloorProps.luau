@@ -46,6 +46,9 @@ type Node = {
 	z: number,
 	dress: { { part: BasePart, shown: number } },
 	covered: boolean,
+	-- Glints of its ore rising off it, so it reads as something to mine rather than a machine or a rock. Off while a
+	-- building covers it.
+	glints: ParticleEmitter?,
 }
 
 export type FloorProps = {
@@ -144,6 +147,42 @@ local function addTreasure(model: Model, at: CFrame, parts: { BasePart }): Treas
 	return { glints = glints, light = light, sparkles = sparkles }
 end
 
+-- Glints of an ore rising slowly off its node, in the ore's colour: the node's motion, which no machine or player has.
+local GLINT_RATE = 4
+local function addGlints(at: CFrame, item: string, parent: Instance): ParticleEmitter?
+	local art = Visuals.items[item]
+	if art == nil then
+		return nil
+	end
+	local host = Instance.new("Part")
+	host.Name = "Glints"
+	host.Anchored = true
+	host.CanCollide = false
+	host.CanQuery = false
+	host.CanTouch = false
+	host.Transparency = 1
+	host.Size = Vector3.new(3, 0.2, 3)
+	host.CFrame = at * CFrame.new(0, 0.6, 0)
+	host.Parent = parent
+	local color = Colors.glow(art.color)
+	local glints = Instance.new("ParticleEmitter")
+	glints.LightEmission = 1
+	glints.LightInfluence = 0
+	glints.Color = ColorSequence.new(color:Lerp(WHITE, 0.45), color)
+	glints.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0),
+		NumberSequenceKeypoint.new(0.35, 0.9),
+		NumberSequenceKeypoint.new(1, 0),
+	})
+	glints.Lifetime = NumberRange.new(1.2, 1.8)
+	glints.Speed = NumberRange.new(1.5, 2.5)
+	glints.SpreadAngle = Vector2.new(20, 20)
+	glints.EmissionDirection = Enum.NormalId.Top
+	glints.Rate = GLINT_RATE
+	glints.Parent = host
+	return glints
+end
+
 -- Adds a model, `scale` times its size, and returns its glowing parts, and all of them.
 local function place(parent: Instance, name: string, at: CFrame, scale: number?): ({ Glow }, { BasePart })
 	local glows: { Glow } = {}
@@ -230,6 +269,8 @@ function FloorProps.new(plotIndex: number, floor: number, parent: Instance): Flo
 					and #parts > 0
 				then addTreasure(model, at, parts)
 				else nil
+			-- A Geode rock has its own sparkle.
+			local glints = if isOwn and treasure == nil then addGlints(at, node.item, model) else nil
 			nodes[index] = {
 				at = at,
 				parts = homes,
@@ -241,6 +282,7 @@ function FloorProps.new(plotIndex: number, floor: number, parent: Instance): Flo
 				z = node.z,
 				dress = dressed,
 				covered = false,
+				glints = glints,
 			}
 		end
 	end
@@ -270,7 +312,7 @@ end
 function FloorProps.cover(self: FloorProps, isBuilt: (x: number, z: number) -> boolean)
 	local size = Content.nodeSize
 	for _, node in self.nodes do
-		if #node.dress > 0 then
+		if #node.dress > 0 or node.glints then
 			local covered = false
 			for dx = 0, size - 1 do
 				for dz = 0, size - 1 do
@@ -281,6 +323,9 @@ function FloorProps.cover(self: FloorProps, isBuilt: (x: number, z: number) -> b
 				node.covered = covered
 				for _, one in node.dress do
 					one.part.Transparency = if covered then 1 else one.shown
+				end
+				if node.glints then
+					node.glints.Enabled = not covered
 				end
 			end
 		end

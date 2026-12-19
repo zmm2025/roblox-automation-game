@@ -131,6 +131,34 @@ function Strikes.hitGeode(geode: Geode, userId: number, tools: Mining.State, now
 	return true, false
 end
 
+-- How many players have hit it so far: the crew its meter shows, so that it reads as something done together.
+function Strikes.crew(geode: Geode): number
+	local count = 0
+	for _ in geode.takers do
+		count += 1
+	end
+	return count
+end
+
+-- Who hit it since the meter was last sent, and where they stood, in whole studs: one entry for each player, the latest
+-- hit's, and no more than `Strikes.MOST_HITTERS` of them, the earliest dropped first. Each client shows the others' hits.
+export type Hitter = { user: number, x: number, y: number, z: number }
+
+Strikes.MOST_HITTERS = 8
+
+function Strikes.noteHitter(hitters: { Hitter }, user: number, x: number, y: number, z: number)
+	for index, hitter in hitters do
+		if hitter.user == user then
+			table.remove(hitters, index)
+			break
+		end
+	end
+	table.insert(hitters, { user = user, x = math.round(x), y = math.round(y), z = math.round(z) })
+	while #hitters > Strikes.MOST_HITTERS do
+		table.remove(hitters, 1)
+	end
+end
+
 -- Which of `stages` of breaking a strike shows, from 1, after `hits` of the `needed`: the next one at each equal share of
 -- them. Meteors break down this way as well.
 function Strikes.stageOf(hits: number, needed: number, stages: number): number
