@@ -137,6 +137,11 @@ end
 
 local function frame()
 	local taken: { Vector2 } = {}
+	-- The guide's arrow, if it is on the edge now, goes first.
+	local guide = EdgeAim.guide
+	if guide and os.clock() - guide.at < 0.1 then
+		table.insert(taken, Vector2.new(guide.x, guide.y))
+	end
 	for _, pointer in pointers do
 		place(pointer, taken)
 	end

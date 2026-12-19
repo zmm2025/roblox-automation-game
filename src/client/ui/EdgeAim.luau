@@ -8,6 +8,10 @@
 
 local EdgeAim = {}
 
+-- Where the guide's arrow last stood on the edge of the screen, in pixels, and when: other pointers on the edge move
+-- along it, off the arrow.
+EdgeAim.guide = nil :: { x: number, y: number, at: number }?
+
 -- The steepest the arrow turns from flat on the left and right edges, in degrees.
 EdgeAim.STEEPEST = 50
 
