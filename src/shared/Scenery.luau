@@ -505,8 +505,8 @@ local function core(d: Dresser, floor: number)
 	-- The star of star_shards_l is about this high over its foot, as modelled.
 	local middle = 12 * STAR_SCALE
 	-- Two halos on different axes, so they cross round the star and never line up into one ring: a big one leaning
-	-- out from the wall to face the floor, and one a little smaller, turned well round, so it stands clear of the star.
-	for _, halo in { { 0, 1.2, 1.5, 0.5 }, { 0.8, 1.4, 1.3, -0.35 } } do
+	-- out from the wall to face the floor, and a smaller one laid back like an orbit, crossing in front of the star.
+	for _, halo in { { 0, 1.2, 1.5, 0.5 }, { 0.2, 0.6, 1.0, -0.35 } } do
 		local ring = d.on("back", "star_ring", 64, 10, middle, halo[1], halo[3])
 		ring.tilt = halo[2]
 		ring.spin = halo[4]
