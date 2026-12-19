@@ -8,8 +8,10 @@ local LIFT_PAD: Types.Rect = { x = 0, z = 22, width = 2, depth = 2 }
 -- What a mixed vein on layer 5 gives, over and over.
 local STORM_VEIN = { "voltite_ore", "voltite_ore", "voltite_ore", "bolt_crystal" }
 
--- One per layer, from the top.
+-- One per layer, from the top. Each layer's nodes have an arrangement of their own; the floor dressing keeps clear of
+-- them.
 local Floors: { Types.FloorDef } = {
+	-- Sunstone Caves: an open fan.
 	{
 		nodes = {
 			-- The tutorial's, in front of the Core.
@@ -24,6 +26,7 @@ local Floors: { Types.FloorDef } = {
 		},
 		blocked = { LIFT_PAD },
 	},
+	-- Glowcap Hollow: a grove on the left, another at the back right, and the geodes in an arc.
 	{
 		nodes = {
 			{ x = 8, z = 12, item = "sporeglass_ore" },
@@ -40,6 +43,7 @@ local Floors: { Types.FloorDef } = {
 		},
 		blocked = { LIFT_PAD },
 	},
+	-- Prism Rift: a jagged rift down each wall.
 	{
 		nodes = {
 			{ x = 11, z = 14, item = "prism_ore" },
@@ -57,6 +61,7 @@ local Floors: { Types.FloorDef } = {
 		},
 		blocked = { LIFT_PAD },
 	},
+	-- Magma Falls: a cascade down the left wall and a column down the right.
 	{
 		nodes = {
 			{ x = 11, z = 11, item = "ember_ore" },
@@ -74,6 +79,7 @@ local Floors: { Types.FloorDef } = {
 		},
 		blocked = { LIFT_PAD },
 	},
+	-- Storm Vault: a ring round the rich vein.
 	{
 		nodes = {
 			{ x = 11, z = 13, item = "voltite_ore", cycle = STORM_VEIN },
@@ -91,6 +97,7 @@ local Floors: { Types.FloorDef } = {
 		},
 		blocked = { LIFT_PAD },
 	},
+	-- Star Core: a scattered constellation.
 	{
 		nodes = {
 			{ x = 13, z = 9, item = "stardust" },
