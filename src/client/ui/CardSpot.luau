@@ -59,6 +59,28 @@ function CardSpot.obstacles(hud: Hud): { Rect }
 			{ left = lane.right - hud.laneWidth, top = lane.top, right = lane.right, bottom = lane.bottom }
 		)
 	end
+	-- The bottom-right corner: the hammer, or by touch the jump button and the buttons that fan out round it.
+	local look = HudLayout.of(hud.compact)
+	local width, height = hud.screen.x, hud.screen.y
+	local jump = hud.jump
+	if jump then
+		table.insert(rects, {
+			left = jump.left - look.gap - look.hammer,
+			top = jump.top - 2 * (look.hammer + look.gap + 4),
+			right = width,
+			bottom = height,
+		})
+	else
+		table.insert(rects, {
+			left = width - look.margin - look.hammer,
+			top = height - look.margin - look.hammer,
+			right = width - look.margin,
+			bottom = height - look.margin,
+		})
+	end
+	for _, one in hud.extra or {} do
+		table.insert(rects, one)
+	end
 	return rects
 end
 

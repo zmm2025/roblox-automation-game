@@ -33,6 +33,8 @@ local LANE = { regular = 330, compact = 220 }
 -- 0.7 times as big on a phone. See hud/InspectCard.
 local PART = { x = 300, y = 236 }
 local POINTED = { x = 300, y = 130 }
+-- An ore rock's card, the shortest.
+local SHORT = { x = 300, y = 84 }
 local COMPACT = 0.7
 
 local function hudFor(screen: Screen, building: boolean): CardSpot.Hud
@@ -120,26 +122,29 @@ describe("CardSpot", function()
 
 		it(`keeps a card beside something clear of the HUD and of the thing, on {screen.name}`, function()
 			local hud = hudFor(screen, false)
-			local size = sizeOf(hud, POINTED)
 			local banner = hud.placed.banner
 			-- The middle of the screen, just under the banner, where an event's banner drops in over a vein, low down, and
-			-- in the bottom-right corner by the hammer.
+			-- in the bottom-right corner by the hammer, and past it, for a rock that is mostly off the screen.
 			for _, point in
 				{
 					{ x = hud.screen.x / 2, y = hud.screen.y / 2 },
 					{ x = (banner.left + banner.right) / 2, y = banner.bottom + 20 },
 					{ x = hud.screen.x * 0.4, y = hud.screen.y * 0.7 },
 					{ x = hud.screen.x * 0.88, y = hud.screen.y * 0.92 },
+					{ x = hud.screen.x + 40, y = hud.screen.y - 10 },
 				}
 			do
-				local spot = CardSpot.beside(hud, size, point)
-				expect(table.concat(coveredBy(hud, spot, size), ", ")).toBe("")
-				expect(onScreen(hud, spot, size)).toBe(true)
-				local inside = point.x >= spot.left
-					and point.x <= spot.left + size.x
-					and point.y >= spot.top
-					and point.y <= spot.top + size.y
-				expect(inside).toBe(false)
+				for _, card in { POINTED, SHORT } do
+					local size = sizeOf(hud, card)
+					local spot = CardSpot.beside(hud, size, point)
+					expect(table.concat(coveredBy(hud, spot, size), ", ")).toBe("")
+					expect(onScreen(hud, spot, size)).toBe(true)
+					local inside = point.x >= spot.left
+						and point.x <= spot.left + size.x
+						and point.y >= spot.top
+						and point.y <= spot.top + size.y
+					expect(inside).toBe(false)
+				end
 			end
 		end)
 	end
