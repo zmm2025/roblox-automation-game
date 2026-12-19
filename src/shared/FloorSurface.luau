@@ -1,0 +1,590 @@
+--!strict
+-- The surface of an open floor, with relief: the build grid laid in stones, turf, crystal facets, basalt column tops,
+-- deck panels or polished tiles, one look per layer, with seams between them, and the gallery round it. Plain numbers,
+-- so it also runs outside Roblox, and the same for everyone. Clients draw it, see src/client/world/FloorSurface.
+--
+-- Offsets are in a plot's own axes, as in Scenery: x 0 to 96 is west to east and z 0 to 96 is the back wall to the
+-- shaft. The floor players walk on and build on stays flat at y 0, so the relief only goes down from there: tops are
+-- at 0 or a little under, and the seams between them sink to the grout. Only the layer's own marks (veins, cracks,
+-- rivers, stars, rivets and stripes) sit a few hundredths of a stud over 0, and they fade under the build grid.
+--
+-- Everything that stands out (a pool, a crack, a river, a grate) keeps off the ore nodes, the Core and the lift pad,
+-- so nothing glows under a node or a Drill.
+
+local Content = require("./content/Content")
+local Scenery = require("./Scenery")
+local WorldConfig = require("./WorldConfig")
+
+export type Slab = {
+	-- A wedge is a flat right triangle: half of its sizeX by sizeZ box, the half with the +x +z corner, or the -x -z one
+	-- if `flip`.
+	shape: "block" | "cylinder" | "wedge",
+	-- The middle of it.
+	x: number,
+	y: number,
+	z: number,
+	sizeX: number,
+	sizeY: number,
+	sizeZ: number,
+	yaw: number,
+	flip: boolean?,
+	-- One of the layer's colours ("floor", "wall", "glow" and so on), or "#rrggbb".
+	color: string,
+	-- How much lighter (more than 0) or darker (less than 0) than `color`, from -1 to 1.
+	shade: number,
+	-- Another of the layer's colours it is mixed towards, and how far.
+	mix: string?,
+	mixBy: number?,
+	-- An Enum.Material name.
+	material: string,
+	transparency: number?,
+	-- Pulses with the world's glow.
+	pulse: boolean?,
+	-- One of the layer's marks: how far it fades while the build grid shows, from 0 (not at all) to 1 (away).
+	fade: number?,
+}
+
+type Rect = { x0: number, z0: number, x1: number, z1: number }
+
+local FloorSurface = {}
+
+local SIZE = WorldConfig.FLOOR_SIZE
+local CELL = WorldConfig.CELL
+-- How far the floor reaches past the build grid on the three walled sides, as the server's slab does.
+FloorSurface.OVERHANG = Scenery.GALLERY + 2
+local OVERHANG = FloorSurface.OVERHANG
+-- The bottom of the floor, as the server's.
+local BOTTOM = -1
+-- The top of the grout in the seams.
+FloorSurface.GROUT = -0.32
+local GROUT = FloorSurface.GROUT
+-- A plate is a body with a cap on it, the cap set in from the body's edge, so each one has a stepped, bevelled edge.
+local BODY_TOP = -0.1
+local BEVEL = 0.35
+local CAP = 0.22
+-- The highest a mark rises over the floor.
+FloorSurface.MARK_TOP = 0.05
+-- The kerb round the three walled sides of the build grid, just outside it.
+local KERB_WIDTH = 1.2
+local KERB_TOP = 0.2
+
+local function randomOf(seed: number): (low: number, high: number) -> number
+	local state = seed * 7919 + 104729
+	return function(low, high)
+		state = state * 16807 % 2147483647
+		return low + (high - low) * (state / 2147483647)
+	end
+end
+
+local function slab(shape: "block" | "cylinder" | "wedge", x: number, z: number, top: number, sizeX: number, sizeY: number, sizeZ: number, look: any): Slab
+	return {
+		shape = shape,
+		x = x,
+		y = top - sizeY / 2,
+		z = z,
+		sizeX = sizeX,
+		sizeY = sizeY,
+		sizeZ = sizeZ,
+		yaw = 0,
+		color = look.color or "floor",
+		shade = look.shade or 0,
+		mix = look.mix,
+		mixBy = look.mixBy,
+		material = look.material or "SmoothPlastic",
+		transparency = look.transparency,
+		pulse = look.pulse,
+		fade = look.fade,
+	}
+end
+
+-- A box from one corner to the other, its top at `top`.
+local function box(list: { Slab }, x0: number, z0: number, x1: number, z1: number, top: number, thick: number, look: any)
+	table.insert(list, slab("block", (x0 + x1) / 2, (z0 + z1) / 2, top, x1 - x0, thick, z1 - z0, look))
+end
+
+-- A plate filling a rectangle of the grid less half a seam on each side: a darker body, with a cap set in from its edge.
+local function plate(list: { Slab }, x0: number, z0: number, x1: number, z1: number, seam: number, look: any, top: number?)
+	local capTop = top or 0
+	local half = seam / 2
+	local body = table.clone(look)
+	body.shade = (look.shade or 0) - 0.16
+	box(list, x0 + half, z0 + half, x1 - half, z1 - half, capTop + BODY_TOP, 0.3, body)
+	local inset = half + BEVEL
+	box(list, x0 + inset, z0 + inset, x1 - inset, z1 - inset, capTop, CAP, look)
+end
+
+-- A line laid on the floor from one point to another, its top at `top`.
+local function segment(list: { Slab }, ax: number, az: number, bx: number, bz: number, width: number, top: number, thick: number, look: any)
+	local dx, dz = bx - ax, bz - az
+	local length = math.sqrt(dx * dx + dz * dz)
+	local one = slab("block", (ax + bx) / 2, (az + bz) / 2, top, width, thick, length + width * 0.6, look)
+	one.yaw = math.atan2(-dx, -dz)
+	table.insert(list, one)
+end
+
+local function disc(list: { Slab }, x: number, z: number, size: number, top: number, thick: number, look: any)
+	table.insert(list, slab("cylinder", x, z, top, size, thick, size, look))
+end
+
+-- Darker towards the walls and lighter in the middle, so the floor has a soft pool of light where the factory is.
+local function falloff(x: number, z: number): number
+	local dx, dz = (x - SIZE / 2) / (SIZE / 2), (z - SIZE * 0.55) / (SIZE / 2)
+	return 0.06 - 0.14 * math.min(dx * dx + dz * dz, 1.4)
+end
+
+-- What must keep clear of marks: each ore node, the Core and the lift pad, in studs, with `margin` round each.
+local function keepOut(floor: number, margin: number): { Rect }
+	local rects: { Rect } = {}
+	local function add(x: number, z: number, width: number, depth: number)
+		table.insert(rects, {
+			x0 = x * CELL - margin,
+			z0 = z * CELL - margin,
+			x1 = (x + width) * CELL + margin,
+			z1 = (z + depth) * CELL + margin,
+		})
+	end
+	local def = Content.floors[floor]
+	for _, node in (if def then def.nodes else {}) :: { any } do
+		add(node.x, node.z, Content.nodeSize, Content.nodeSize)
+	end
+	local core = Content.core
+	add(core.x, core.z, core.width, core.depth)
+	local pad = WorldConfig.LIFT_PAD
+	add(pad.x0, pad.z0, pad.x1 - pad.x0 + 1, pad.z1 - pad.z0 + 1)
+	return rects
+end
+
+local function isClear(rects: { Rect }, x: number, z: number, reach: number): boolean
+	for _, rect in rects do
+		if x + reach > rect.x0 and x - reach < rect.x1 and z + reach > rect.z0 and z - reach < rect.z1 then
+			return false
+		end
+	end
+	return true
+end
+
+-- Lays a line from one point to another in pieces about `step` long, leaving out the pieces that would cross a node.
+local function clearLine(
+	list: { Slab },
+	rects: { Rect },
+	ax: number,
+	az: number,
+	bx: number,
+	bz: number,
+	width: number,
+	top: number,
+	look: any
+)
+	local length = math.sqrt((bx - ax) ^ 2 + (bz - az) ^ 2)
+	local count = math.max(math.round(length / 4), 1)
+	for i = 0, count - 1 do
+		local t0, t1 = i / count, (i + 1) / count
+		local px, pz = ax + (bx - ax) * t0, az + (bz - az) * t0
+		local qx, qz = ax + (bx - ax) * t1, az + (bz - az) * t1
+		if isClear(rects, (px + qx) / 2, (pz + qz) / 2, width / 2 + length / count / 2) then
+			segment(list, px, pz, qx, qz, width, top, 0.04, look)
+		end
+	end
+end
+
+-- Layer 1, the old mine: flagstones in courses, each its own shade, some with a vein of sunstone glowing in a crack.
+local function flagstones(list: { Slab }, random: (number, number) -> number, rects: { Rect })
+	local course = 2 * CELL
+	local widths = { 2 * CELL, 3 * CELL, 3 * CELL, 4 * CELL }
+	for row = 0, SIZE / course - 1 do
+		local z0 = row * course
+		local x = 0
+		-- Courses start staggered, so the joints don't line up.
+		local first = true
+		while x < SIZE do
+			local width = widths[math.floor(random(1, #widths + 0.999))]
+			if first then
+				width = CELL * math.floor(random(1, 3.999))
+				first = false
+			end
+			local x1 = math.min(x + width, SIZE)
+			local worn = random(0, 1) < 0.12
+			local shade = random(-0.07, 0.07) + falloff((x + x1) / 2, z0 + course / 2) - (if worn then 0.08 else 0)
+			plate(list, x, z0, x1, z0 + course, 0.5, { color = "floor", shade = shade, mix = "wall", mixBy = random(0, 0.25) })
+			x = x1
+		end
+	end
+	-- Veins of sunstone in cracks across a few stones: thin, warm, and broken where they would cross a node.
+	local veins = 0
+	local tries = 0
+	while veins < 6 and tries < 60 do
+		tries += 1
+		local x, z = random(8, SIZE - 8), random(8, SIZE - 8)
+		if isClear(rects, x, z, 6) then
+			veins += 1
+			local angle = random(0, math.pi * 2)
+			local look = { color = "glow", material = "Neon", transparency = 0.25, fade = 0.8 }
+			for _ = 1, 3 do
+				local length = random(2.5, 4.5)
+				local nx, nz = x + math.cos(angle) * length, z + math.sin(angle) * length
+				clearLine(list, rects, x, z, nx, nz, 0.22, 0.03, look)
+				x, z = nx, nz
+				angle += random(-0.9, 0.9)
+			end
+		end
+	end
+end
+
+-- Layer 2, the hollow: mounds of moss over dark earth, at different heights, round sunken pools of glowing water with
+-- pale stones at their edge.
+local function moss(list: { Slab }, random: (number, number) -> number, rects: { Rect })
+	local pools = {}
+	for _, pool in { { 14, 30, 16 }, { 70, 18, 18 }, { 40, 64, 20 }, { 84, 66, 13 }, { 18, 84, 12 }, { 56, 40, 10 } } do
+		local x, z, size = pool[1], pool[2], pool[3]
+		if isClear(rects, x, z, size / 2 + 1) then
+			table.insert(pools, { x = x, z = z, radius = size / 2 })
+			disc(list, x, z, size, -0.2, 0.06, {
+				color = "glow",
+				material = "Neon",
+				transparency = 0.45,
+				fade = 0.75,
+				pulse = true,
+			})
+			-- Pale stones round the edge.
+			local count = math.floor(size * 0.6)
+			for i = 1, count do
+				local angle = (i + random(-0.3, 0.3)) / count * math.pi * 2
+				local reach = size / 2 + random(-0.2, 0.5)
+				disc(list, x + math.cos(angle) * reach, z + math.sin(angle) * reach, random(1.1, 2), -0.02, 0.2, {
+					color = "wall",
+					shade = random(0.05, 0.25),
+				})
+			end
+		end
+	end
+	local step = 9
+	local heights = { -0.04, -0.08, -0.12, -0.16 }
+	for i = 0, SIZE / step do
+		for j = 0, SIZE / step do
+			local x = (i + 0.5) * step + random(-2, 2)
+			local z = (j + 0.5) * step + random(-2, 2)
+			local size = random(8.5, 13.5)
+			local radius = size / 2
+			-- Not over the shaft's edge, nor into a pool.
+			local fits = z + radius <= SIZE - 0.3 and x > -radius + 2 and x < SIZE + radius - 2
+			for _, pool in pools do
+				fits = fits and math.sqrt((x - pool.x) ^ 2 + (z - pool.z) ^ 2) > radius + pool.radius + 0.8
+			end
+			if fits then
+				-- Mounds that can overlap are never at the same height, or they would flicker.
+				local level = 1 + i % 2 + 2 * (j % 2)
+				disc(list, x, z, size, heights[level], 0.18, {
+					color = "floor",
+					shade = 0.12 - level * 0.05 + random(-0.04, 0.04) + falloff(x, z),
+					mix = "glow",
+					mixBy = random(0.05, 0.22),
+				})
+			end
+		end
+	end
+end
+
+-- Layer 3, the crystal rift: square plates each cut corner to corner into two facets at slightly different heights,
+-- with a burst of cracks of light across them.
+local function facets(list: { Slab }, random: (number, number) -> number, rects: { Rect })
+	local tile = 3 * CELL
+	local seam = 0.35
+	for i = 0, SIZE / tile - 1 do
+		for j = 0, SIZE / tile - 1 do
+			local x, z = (i + 0.5) * tile, (j + 0.5) * tile
+			local side = tile - seam
+			local base = random(-0.06, 0.08) + falloff(x, z)
+			box(list, x - side / 2, z - side / 2, x + side / 2, z + side / 2, -0.12, 0.3, {
+				color = "floor",
+				shade = base - 0.2,
+			})
+			local turned = random(0, 1) < 0.5
+			for half = 0, 1 do
+				local one = slab("wedge", x, z, if half == 0 then 0 else -0.06, side - 2 * BEVEL, CAP, side - 2 * BEVEL, {
+					color = "floor",
+					shade = base + (if half == 0 then 0.07 else -0.05),
+					mix = if half == 0 then "accent2" else "glow",
+					mixBy = random(0.06, 0.2),
+				})
+				one.flip = half == 1
+				one.yaw = if turned then math.pi / 2 else 0
+				table.insert(list, one)
+			end
+		end
+	end
+	-- Cracks of light bursting from one point, each forking once.
+	local cx, cz = 34, 42
+	local look = { color = "accent", material = "Neon", transparency = 0.15, fade = 0.75 }
+	for i = 0, 6 do
+		local angle = i * math.pi * 2 / 7 + random(-0.2, 0.2)
+		local reach = random(28, 46)
+		local ex = math.clamp(cx + math.cos(angle) * reach, 2, SIZE - 2)
+		local ez = math.clamp(cz + math.sin(angle) * reach, 2, SIZE - 2)
+		clearLine(list, rects, cx, cz, ex, ez, 0.35, 0.03, look)
+		local mx, mz = (cx + ex) / 2, (cz + ez) / 2
+		local fork = angle + (if i % 2 == 0 then 0.6 else -0.6)
+		local fx = math.clamp(mx + math.cos(fork) * reach * 0.4, 2, SIZE - 2)
+		local fz = math.clamp(mz + math.sin(fork) * reach * 0.4, 2, SIZE - 2)
+		clearLine(list, rects, mx, mz, fx, fz, 0.25, 0.03, look)
+	end
+	if isClear(rects, cx, cz, 3) then
+		disc(list, cx, cz, 4.5, 0.04, 0.04, { color = "accent", material = "Neon", transparency = 0.2, fade = 0.75 })
+	end
+end
+
+-- Layer 4, the furnace: the tops of basalt columns, packed close and stepped, with two rivers of lava winding between
+-- them in sunken channels.
+local function basalt(list: { Slab }, random: (number, number) -> number, rects: { Rect })
+	local rivers = {}
+	for _, start in { 26, 70 } do
+		local x, z = start, 0
+		local points = { { x, z } }
+		while z < SIZE - 8 do
+			z = math.min(z + 12, SIZE)
+			-- Winds, steering round the nodes.
+			local best = math.clamp(x + random(-7, 7), 6, SIZE - 6)
+			for _ = 1, 8 do
+				if isClear(rects, best, z, 3.5) and isClear(rects, (x + best) / 2, z - 6, 3.5) then
+					break
+				end
+				best = math.clamp(x + random(-14, 14), 6, SIZE - 6)
+			end
+			x = best
+			table.insert(points, { x, z })
+		end
+		table.insert(rivers, points)
+	end
+	local function nearRiver(x: number, z: number, reach: number): boolean
+		for _, points in rivers do
+			for i = 1, #points - 1 do
+				local a, b = points[i], points[i + 1]
+				local dx, dz = b[1] - a[1], b[2] - a[2]
+				local t = math.clamp(((x - a[1]) * dx + (z - a[2]) * dz) / (dx * dx + dz * dz), 0, 1)
+				local px, pz = a[1] + dx * t, a[2] + dz * t
+				if (x - px) ^ 2 + (z - pz) ^ 2 < reach * reach then
+					return true
+				end
+			end
+		end
+		return false
+	end
+	for _, points in rivers do
+		for i = 1, #points - 1 do
+			local a, b = points[i], points[i + 1]
+			-- Glowing lava down in the channel, under the columns' tops.
+			segment(list, a[1], a[2], b[1], b[2], 2.6, -0.2, 0.08, {
+				color = "glow",
+				material = "Neon",
+				transparency = 0.05,
+				pulse = true,
+				fade = 0.6,
+			})
+			segment(list, a[1], a[2], b[1], b[2], 1, -0.18, 0.06, {
+				color = "accent",
+				material = "Neon",
+				fade = 0.6,
+			})
+		end
+	end
+	local step = 8.6
+	local rowStep = step * math.sqrt(3) / 2
+	local heights = { 0, -0.05, -0.1, -0.15 }
+	local row = 0
+	local z = rowStep / 2
+	while z < SIZE do
+		local x = if row % 2 == 0 then step / 2 else 0
+		while x < SIZE + step / 2 do
+			-- Never touching, so no two tops overlap.
+			local jx, jz = x + random(-0.3, 0.3), z + random(-0.3, 0.3)
+			local size = random(7.2, 7.9)
+			local radius = size / 2
+			if jz + radius <= SIZE - 0.2 and not nearRiver(jx, jz, radius + 1.2) then
+				local level = math.floor(random(1, #heights + 0.999))
+				disc(list, jx, jz, size, heights[level], 0.4, {
+					color = "floor",
+					shade = 0.06 - level * 0.07 + random(-0.05, 0.05) + falloff(jx, jz),
+					mix = "rock",
+					mixBy = random(0.1, 0.4),
+				})
+			end
+			x += step
+		end
+		z += rowStep
+		row += 1
+	end
+end
+
+-- Layer 5, the vault: a deck of steel panels, four to each great plate, each great plate riveted at its corners, with
+-- a few sunken grates and hazard stripes along the back and the shaft side.
+local function deck(list: { Slab }, random: (number, number) -> number, rects: { Rect })
+	local panel = 3 * CELL
+	local great = SIZE / 2
+	local grates = 0
+	for i = 0, SIZE / panel - 1 do
+		for j = 0, SIZE / panel - 1 do
+			local x0, z0 = i * panel, j * panel
+			local which = math.floor(x0 / great) + 2 * math.floor(z0 / great)
+			local shade = (if which % 3 == 0 then 0.05 else -0.03) + random(-0.03, 0.03) + falloff(x0 + 6, z0 + 6)
+			local look = { color = "#8fa3c0", shade = shade, mix = "floor", mixBy = 0.35, material = "DiamondPlate" }
+			local middleX, middleZ = x0 + panel / 2, z0 + panel / 2
+			local isGrate = grates < 6
+				and random(0, 1) < 0.14
+				and isClear(rects, middleX, middleZ, panel / 2 + 1)
+			if isGrate then
+				grates += 1
+				-- A dark bed with slats across it, and its frame.
+				box(list, x0 + 0.3, z0 + 0.3, x0 + panel - 0.3, z0 + panel - 0.3, -0.26, 0.1, { color = "#1d2a33", shade = 0 })
+				for s = 1, 5 do
+					local sz = z0 + 1.2 + (s - 0.5) * (panel - 2.4) / 5
+					box(list, x0 + 1.2, sz - 0.45, x0 + panel - 1.2, sz + 0.45, -0.04, 0.2, {
+						color = "#596686",
+						shade = 0,
+						mix = "floor",
+						mixBy = 0.3,
+						material = "Metal",
+					})
+				end
+				for _, edge in { { 0, 0, panel, 1.2 }, { 0, panel - 1.2, panel, panel }, { 0, 1.2, 1.2, panel - 1.2 }, { panel - 1.2, 1.2, panel, panel - 1.2 } } do
+					box(list, x0 + edge[1] + 0.25, z0 + edge[2] + 0.25, x0 + edge[3] - 0.25, z0 + edge[4] - 0.25, 0, 0.3, look)
+				end
+			else
+				plate(list, x0, z0, x0 + panel, z0 + panel, 0.4, look)
+			end
+		end
+	end
+	-- Rivets round each great plate.
+	local rivet = { color = "#d9e2f0", material = "Metal", fade = 0.35 }
+	for i = 0, 1 do
+		for j = 0, 1 do
+			local x, z = (i + 0.5) * great, (j + 0.5) * great
+			local inset = great / 2 - 1.6
+			for a = -1, 1 do
+				for b = -1, 1 do
+					if (a ~= 0 or b ~= 0) and isClear(rects, x + a * inset, z + b * inset, 0.6) then
+						disc(list, x + a * inset, z + b * inset, 0.9, 0.04, 0.06, rivet)
+					end
+				end
+			end
+		end
+	end
+	local stripe = { color = "#ffc629", fade = 0.35 }
+	for _, z in { 1.6, SIZE - 1.6 } do
+		for x = 2, SIZE - 2, 4 do
+			if isClear(rects, x, z, 1.5) then
+				local one = slab("block", x, z, 0.03, 1.2, 0.04, 2.6, stripe)
+				one.yaw = math.pi / 4
+				table.insert(list, one)
+			end
+		end
+	end
+end
+
+-- Layer 6, the core: polished tiles of night sky, drifting violet in two clouds of nebula, with a star chart inlaid:
+-- a ring, and stars joined into constellations.
+local function starTiles(list: { Slab }, random: (number, number) -> number, rects: { Rect })
+	local tile = 3 * CELL
+	local clouds = { { 24, 30, 26 }, { 72, 66, 30 } }
+	for i = 0, SIZE / tile - 1 do
+		for j = 0, SIZE / tile - 1 do
+			local x0, z0 = i * tile, j * tile
+			local x, z = x0 + tile / 2, z0 + tile / 2
+			local nebula = 0
+			for _, cloud in clouds do
+				local d = math.sqrt((x - cloud[1]) ^ 2 + (z - cloud[2]) ^ 2) / cloud[3]
+				nebula = math.max(nebula, 1 - d)
+			end
+			plate(list, x0, z0, x0 + tile, z0 + tile, 0.4, {
+				color = "floor",
+				shade = random(-0.06, 0.06) + falloff(x, z),
+				mix = "accent2",
+				mixBy = math.max(nebula, 0) * 0.45 + random(0, 0.06),
+			}, if (i + j) % 2 == 0 then 0 else -0.04)
+		end
+	end
+	local cx, cz, radius = 48, 44, 34
+	local count = 24
+	local ring = { color = "glow", material = "Neon", transparency = 0.3, fade = 0.75 }
+	for i = 0, count - 1 do
+		local a, b = i * math.pi * 2 / count, (i + 1) * math.pi * 2 / count
+		clearLine(list, rects, cx + math.cos(a) * radius, cz + math.sin(a) * radius, cx + math.cos(b) * radius, cz + math.sin(b) * radius, 0.3, 0.03, ring)
+	end
+	local stars = {
+		{ { 20, 20 }, { 32, 26 }, { 40, 18 }, { 52, 24 } },
+		{ { 62, 56 }, { 72, 48 }, { 80, 58 }, { 74, 70 }, { 62, 56 } },
+		{ { 22, 62 }, { 30, 72 }, { 42, 66 } },
+	}
+	local line = { color = "accent", material = "Neon", transparency = 0.4, fade = 0.75 }
+	local star = { color = "accent", material = "Neon", fade = 0.75 }
+	for _, constellation in stars do
+		for i, one in constellation do
+			if isClear(rects, one[1], one[2], 1) then
+				disc(list, one[1], one[2], 1.6, 0.05, 0.05, star)
+			end
+			local nextStar = constellation[i + 1]
+			if nextStar then
+				clearLine(list, rects, one[1], one[2], nextStar[1], nextStar[2], 0.2, 0.02, line)
+			end
+		end
+	end
+end
+
+local LAYERS = { flagstones, moss, facets, basalt, deck, starTiles }
+
+-- What each layer's kerb and gallery are made of.
+local GALLERY = {
+	{ kerb = "wall", kerbShade = 0.1, ground = -0.08 },
+	{ kerb = "wall", kerbShade = -0.1, ground = -0.12 },
+	{ kerb = "accent2", kerbShade = -0.2, ground = -0.1 },
+	{ kerb = "rock", kerbShade = -0.15, ground = -0.12 },
+	-- Lower, so the glowing line along the deck's edge (see Scenery.trim) shows over it.
+	{ kerb = "#596686", kerbShade = 0, ground = -0.1, kerbTop = 0.1 },
+	{ kerb = "wall", kerbShade = 0.1, ground = -0.1 },
+}
+
+-- The whole surface of an open floor, in place of the server's flat slab.
+function FloorSurface.build(plotIndex: number, floor: number): { Slab }
+	local list: { Slab } = {}
+	local random = randomOf(plotIndex * 100 + floor + 90)
+	local style = GALLERY[floor] or GALLERY[1]
+	-- The grout under the build grid, which shows in the seams.
+	box(list, 0, 0, SIZE, SIZE, GROUT, GROUT - BOTTOM, { color = "floor", shade = -0.42 })
+	-- The gallery round three sides, flat at the floor's height.
+	local ground = { color = "floor", shade = style.ground }
+	box(list, -OVERHANG, -OVERHANG, SIZE + OVERHANG, 0, 0, -BOTTOM, ground)
+	box(list, -OVERHANG, 0, 0, SIZE, 0, -BOTTOM, ground)
+	box(list, SIZE, 0, SIZE + OVERHANG, SIZE, 0, -BOTTOM, ground)
+	-- A low kerb round the build grid, just outside it.
+	local kerb = { color = style.kerb, shade = style.kerbShade }
+	local top = style.kerbTop or KERB_TOP
+	box(list, -KERB_WIDTH, -KERB_WIDTH, SIZE + KERB_WIDTH, 0, top, 0.4, kerb)
+	box(list, -KERB_WIDTH, 0, 0, SIZE, top + 0.01, 0.4, kerb)
+	box(list, SIZE, 0, SIZE + KERB_WIDTH, SIZE, top + 0.01, 0.4, kerb)
+	-- Mirrored on every other plot, as Scenery's pattern is, but the nodes are not, so what keeps clear of them is
+	-- mirrored first.
+	local mirrored = (plotIndex + floor) % 2 == 1
+	local rects = keepOut(floor, 1)
+	if mirrored then
+		for _, rect in rects do
+			rect.x0, rect.x1 = SIZE - rect.x1, SIZE - rect.x0
+		end
+	end
+	local lay = LAYERS[floor]
+	if lay then
+		lay(list, random, rects)
+	end
+	if mirrored then
+		-- A mirrored wedge covers the other diagonal.
+		for _, one in list do
+			one.x = SIZE - one.x
+			one.yaw = -one.yaw
+			if one.shape == "wedge" then
+				one.yaw -= math.pi / 2
+			end
+		end
+	end
+	return list
+end
+
+FloorSurface.keepOut = keepOut
+
+return FloorSurface
