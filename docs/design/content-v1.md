@@ -108,7 +108,7 @@ Node layouts (2 x 2 each, origin cell listed; the positions live in `src/shared/
 | 2 | 4 | Sell 420 `glowglass` | Cash Portal |
 | 2 | 5 | Sell 50 gems (any) | Collection luck bonus, Belt Speed level 2 goes on sale |
 | 2 | 6 | Sell 950 `glowglass` | Geode Cracker Level 2 |
-| 2 | 7 | Sell 70 gems (any) with the Level 2 Geode Crackers, then 800 `glowglass` | **Breakthrough to layer 3** |
+| 2 | 7 | Sell 70 gems (any) with the Level 2 Geode Crackers, then 900 `glowglass` | **Breakthrough to layer 3** |
 | 3 | 1 | Sell 60 `prism_ore` | Item Lift |
 | 3 | 2 | Sell 140 `prism_lens` | Crafter |
 | 3 | 3 | Sell 40 `sun_prism` | Crafter Level 2 |
@@ -128,14 +128,14 @@ Node layouts (2 x 2 each, origin cell listed; the positions live in `src/shared/
 | 5 | 3 | Sell 750 `volt_coil`, then 1,100 more, then 430 `bolt_crystal` | 70 more Core Boost levels go on sale |
 | 5 | 4 | Sell 750 gems (any), then 65 `storm_battery`, then 220 more | Boosted recipe: triple Magma Cells |
 | 5 | 5 | Sell 2,400 `volt_coil`, then 300 `storm_battery`, then 860 `bolt_crystal` | Pickaxe Power level 7 goes on sale |
-| 5 | 6 | Sell 360 `storm_battery`, then 3,000 `volt_coil`, then 360 `storm_battery` | Offline Vault level 4 goes on sale |
+| 5 | 6 | Sell 340 `storm_battery`, then 3,000 `volt_coil`, then 340 `storm_battery` | Offline Vault level 4 goes on sale |
 | 5 | 7 | Sell 430 `storm_battery`, then 3,600 `volt_coil`, then 430 `storm_battery` | **Breakthrough to layer 6** |
 | 6 | 1 | Sell 210 `stardust`, then 370 `starsteel`, then 950 more | Cargo Tubes |
 | 6 | 2 | Sell 1,050 `starsteel`, then 65 `pocket_star`, then 1,050 `starsteel`, then 160 `pocket_star` | Pickaxe Power level 8 goes on sale |
 | 6 | 3 | Sell 420 `pocket_star`, then 1,250 gems (any), then 2,300 `starsteel` | 130 more Core Boost levels go on sale |
-| 6 | 4 | Sell 530 `pocket_star`, then 3,200 `starsteel`, then 530 `pocket_star` | Hyper Veins twice as often |
-| 6 | 5 | Sell 530 `pocket_star`, then 4,000 `starsteel`, then 530 `pocket_star` | Generator Level 3 |
-| 6 | 6 | Sell 530 `pocket_star`, then 4,800 `starsteel`, then 530 `pocket_star`, then 1,600 gems (any) | Offline Vault level 5 goes on sale |
+| 6 | 4 | Sell 490 `pocket_star`, then 3,200 `starsteel`, then 490 `pocket_star` | Hyper Veins twice as often |
+| 6 | 5 | Sell 490 `pocket_star`, then 4,000 `starsteel`, then 490 `pocket_star` | Generator Level 3 |
+| 6 | 6 | Sell 490 `pocket_star`, then 4,800 `starsteel`, then 490 `pocket_star`, then 1,600 gems (any) | Offline Vault level 5 goes on sale |
 | 6 | 7 | Sell 540 `pocket_star`, then 5,000 `starsteel`, then 540 `pocket_star`, then 520 more | **Finale** |
 
 Each breakthrough also pays Cash once: 4,550~ on reaching layer 2, 17,700~ on layer 3, 111,000~ on layer 4, 780,000~ on layer 5, and 7,200,000~ on layer 6. It buys two Drills and a Forge there. After a Recore, the breakthroughs pay again.
