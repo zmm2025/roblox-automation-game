@@ -207,7 +207,7 @@ local function draw(
 		for _, front in Placement.outputs(def, building.x, building.z, dir) do
 			arrow(front.x + 0.5 + DX[dir + 1] * 0.36, front.z + 0.5 + DZ[dir + 1] * 0.36, dir, 0.2, 'fill="#fff"')
 		end
-		local status, progress, inputs, outputs = world:view(plotId, building.id)
+		local status, progress, inputs, outputs, item = world:view(plotId, building.id)
 		local middleX, middleZ = building.x + w / 2, building.z + d / 2
 		local name = string.gsub(building.typeId, "_", " ")
 		if kind == "seller" then
@@ -229,9 +229,9 @@ local function draw(
 			label = `{inputs} in, {outputs} out`
 		end
 		text(middleX, middleZ + 0.2, 0.31, label or "", `fill="{color}" font-weight="600"`)
-		local passed = world:passedCount(plotId, building.id)
-		if passed > 0 then
-			text(middleX, middleZ + 0.54, 0.31, `{passed} passed`, 'fill="#fff" font-weight="600"')
+		if item then
+			local verb = if status == "IdleNoInput" then "needs" else "can't use"
+			text(middleX, middleZ + 0.54, 0.31, `{verb} {item}`, 'fill="#fff" font-weight="600"')
 		end
 	end
 

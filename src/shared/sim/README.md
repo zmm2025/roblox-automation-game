@@ -34,14 +34,13 @@ world:step()
 | `hash(plotId)` | 32-bit hash of the plot's state. |
 | `snapshot(plotId)`, `restore(plotId, snapshot)` | The plot as a buffer, and back. Only for the same version of the game. Commands still queued aren't included. |
 | `layout(plotId)` | The plot's buildings as a list to save, in the order they were placed. `LoadLayout` and `measureRate` take it. |
-| `drainStats(plotId)` | `{ soldCount, soldValue, produced, passed, events }` since the last call. |
+| `drainStats(plotId)` | `{ soldCount, soldValue, produced, events }` since the last call. |
 | `building(plotId, id)`, `buildingAt(plotId, floor, x, z)` | A building, or nil. Don't change it. |
 | `forEachBuilding(plotId, visit)` | Calls `visit(building)` for each building, in no particular order. |
 | `crossing(plotId, id)` | The way a bridge's second lane goes, or nil for anything else. |
-| `view(plotId, id)` | `status, progress, inputs, outputs`: progress is out of 1,000, and the rest are item counts. |
+| `view(plotId, id)` | `status, progress, inputs, outputs, item`: progress is out of 1,000, inputs and outputs are item counts, and `item` is the id of what the machine can't use, or else of what an idle one needs (see [Machines](#machines)). |
 | `inputCount(plotId, id, itemId)` | How many of an item a machine has waiting. |
 | `making(plotId, id)` | The id of the recipe a machine is making, or made last; nil for anything else. Only for showing. |
-| `passedCount(plotId, id)` | How many items a machine has passed through. For drawing: it goes back to 0 when a snapshot is restored. |
 | `forEachItem(plotId, floor?, visit)` | Calls `visit(lane, pos, item, variant, uid, side)` for each item on a lane. |
 | `itemId(item)`, `variantId(variant)` | The ids of the numbers `forEachItem` gives. |
 | `hasRecipe(plotId, recipeId)` | Whether the plot's machines may use a recipe. False for a boosted one that isn't unlocked. |
@@ -53,22 +52,22 @@ The Core counts as a building on each floor, with the id `-floor`. `layout` and 
 
 `status` can be wrong for a single tick between crafts, so wait a moment before showing it.
 
-### Passing through
+### Machines
 
-When a machine or generator can't use an item right now, it puts it in its output buffer as it is, to leave by its front.
-It only refuses one when that is full, and then the belt waits. With `passThrough = false` in its content, it always
-refuses, and its `status` is `WrongItem` while something it has no use for is waiting. A generator then has no front.
+A machine only takes an item that one of its recipes uses, and only while it has room for it: three crafts' worth of
+each input. Otherwise it refuses, and the belt waits. A generator only takes fuel. The Core and Cash Portals take
+everything. Nothing goes through a machine unchanged.
 
-- `stats.passed` counts these by item and variant, once for each machine an item passes through.
-- An item is passed through if `passedCount` has gone up since you last looked.
+- `item` names an item that the machine or generator has no use for, while it waits for it with nowhere else to go. An
+  item that a Splitter sends another way doesn't count. If it is idle as well, `status` is `WrongItem`.
+- Otherwise an idle machine's `item` is the input it is short of, for the recipe it is closest to starting.
 
 ### Items
 
 - `lane` is the same table for as long as the lane is unchanged, so it can be a key for a cached path.
 - `pos` runs from 0 to `lane.length`.
 - `side` is the side of the cell the item came in from, for drawing corners and merges.
-- `uid` stays with an item from lane to lane, and through a machine it only passes through. A machine gives what it
-  makes a new one, and so does restoring a snapshot.
+- `uid` stays with an item from lane to lane. A machine gives what it makes a new one, and so does restoring a snapshot.
 - A lift's items are listed on the floor they came from.
 - A Tube Launcher's lane is longer than its cell. An item whose `pos` is over `Grid.CELL_UNITS` is in the tube, and takes
   10 ticks to get to the end. It next turns up on a Tube Catcher's lane, with the same `uid`, or stays at the end while

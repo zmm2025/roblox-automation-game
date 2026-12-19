@@ -6,6 +6,7 @@ local kit = require("./kit")
 local place = require("../../place")
 
 local Content = place.load("src/shared/content/Content")
+local Feeds = place.load("src/client/build/Feeds")
 local History = place.load("src/client/build/History")
 local Orient = place.load("src/client/build/Orient")
 local Placement = place.load("src/shared/sim/Placement")
@@ -75,6 +76,13 @@ describe("Orient", function()
 		expect(Orient.best(touching, "drill", 1, 11, 17, S)).toBe(W)
 	end)
 
+	it("doesn't join a drill to a line that ends at a machine that can't use its ore", function()
+		local toForge = kit.preview({ { "belt", 10, 17, N }, { "belt", 10, 16, N }, { "forge", 9, 14, N } })
+		expect(Orient.best(toForge, "drill", 1, 11, 17, S)).toBe(W)
+		local toCracker = kit.preview({ { "belt", 10, 17, N }, { "belt", 10, 16, N }, { "cracker", 9, 14, N } })
+		expect(Orient.best(toCracker, "drill", 1, 11, 17, S)).never.toBe(W)
+	end)
+
 	it("turns a machine's front away from the belt that feeds it", function()
 		for rot, feeder in { [E] = { 9, 10, E }, [W] = { 12, 10, W }, [S] = { 10, 9, S }, [N] = { 10, 12, N } } do
 			local preview = kit.preview({ { "belt", feeder[1], feeder[2], feeder[3] } })
@@ -94,6 +102,24 @@ describe("Orient", function()
 		for rot = 0, 3 do
 			expect(Orient.best(kit.preview({}), "forge", 1, 8, 12, rot)).toBe(rot)
 		end
+	end)
+end)
+
+describe("Feeds", function()
+	it("knows what each machine and the Generator take", function()
+		expect(Feeds.takes("forge", "sunstone_ore")).toBe(true)
+		expect(Feeds.takes("forge", "geode")).toBe(false)
+		expect(Feeds.takes("cracker", "geode")).toBe(true)
+		expect(Feeds.takes("generator", "magma_cell")).toBe(true)
+		expect(Feeds.takes("generator", "sunstone_ore")).toBe(false)
+		expect(Feeds.takes("cash_portal", "geode")).toBe(true)
+	end)
+
+	it("counts what goes to a machine that can't use it, following items through the machines on the way", function()
+		expect(Feeds.clashes(kit.preview({ { "drill", 11, 17, S }, { "forge", 11, 19, S } }), 1)).toBe(0)
+		expect(Feeds.clashes(kit.preview({ { "drill", 11, 17, S }, { "cracker", 11, 19, S } }), 1) > 0).toBe(true)
+		local barsToCracker = kit.preview({ { "drill", 16, 16, S }, { "forge", 16, 18, S }, { "cracker", 16, 20, S } })
+		expect(Feeds.clashes(barsToCracker, 1) > 0).toBe(true)
 	end)
 end)
 

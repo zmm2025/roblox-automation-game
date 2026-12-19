@@ -291,7 +291,7 @@ local Visuals = {
 	stalls = {
 		notConnected = "#ff4d5e",
 		outputBlocked = "#ffb020",
-		noInput = "#c3cedc",
+		noInput = "#4f7dff",
 		wrongItem = "#ff4d5e",
 	},
 	-- The pulsing ring on the first cell where a line stops.

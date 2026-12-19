@@ -175,12 +175,10 @@ function World.drainStats(self: World, plotId: PlotId): Types.Stats
 		soldCount = byId(self.catalog, plot.sold),
 		soldValue = plot.soldValue,
 		produced = byId(self.catalog, plot.produced),
-		passed = byId(self.catalog, plot.passed),
 		events = plot.events,
 	}
 	table.clear(plot.sold)
 	table.clear(plot.produced)
-	table.clear(plot.passed)
 	plot.soldValue = 0
 	plot.events = {}
 	return stats
@@ -235,15 +233,66 @@ function World.forEachBuilding(self: World, plotId: PlotId, visit: (building: Ty
 	end
 end
 
-function World.view(self: World, plotId: PlotId, id: number): (Types.Status, number, number, number)
+-- What an idle machine waits for most: an input of the recipe that it is nearest to having everything for, out of
+-- those that use something it holds. With nothing at all, an input of the recipe it ran last, or of every recipe it has
+-- when they all take the same one. Nil when that can't be told.
+local function needOf(station: Model.Station): number?
+	local recipes = station.recipes
+	local inCount = station.inCount
+	if station.inN == 0 then
+		local recipe = station.lastRecipe
+		if recipe then
+			return recipe.inputs[1].item
+		end
+		local only: number? = nil
+		for _, each in recipes do
+			if #each.inputs ~= 1 or (only and only ~= each.inputs[1].item) then
+				return nil
+			end
+			only = each.inputs[1].item
+		end
+		return only
+	end
+	local best: Catalog.Recipe? = nil
+	local bestMissing, bestHave = math.huge, 0
+	for _, recipe in recipes do
+		local missing, have = 0, 0
+		for _, input in recipe.inputs do
+			local count = inCount[input.item] or 0
+			if count > 0 then
+				have += 1
+			end
+			if count < input.count then
+				missing += input.count - count
+			end
+		end
+		local better = missing < bestMissing
+			or (missing == bestMissing and have > bestHave)
+			or (missing == bestMissing and have == bestHave and recipe == station.lastRecipe)
+		if have > 0 and missing > 0 and better then
+			best, bestMissing, bestHave = recipe, missing, have
+		end
+	end
+	if best then
+		for _, input in best.inputs do
+			if (inCount[input.item] or 0) < input.count then
+				return input.item
+			end
+		end
+	end
+	return nil
+end
+
+function World.view(self: World, plotId: PlotId, id: number): (Types.Status, number, number, number, string?)
 	local plot = plotOf(self, plotId)
 	local building = plot.byId[id]
 	local station = building and building.station
 	if station == nil or station.op == Model.SELLER then
-		return "None", 0, 0, 0
+		return "None", 0, 0, 0, nil
 	end
 	local status: Types.Status = "IdleNoInput"
 	local progress = 0
+	local item: number? = nil
 	local recipe = station.recipe
 	if station.op == Model.DRILL then
 		status = if station.outN > 0 then "BlockedOutput" else "Working"
@@ -255,24 +304,23 @@ function World.view(self: World, plotId: PlotId, id: number): (Types.Status, num
 		status = "Working"
 		progress = station.work * 1000 // recipe.goal
 	elseif station.outN >= Catalog.OUTPUT_CAPACITY then
-		-- Less than that can be an item on its way through.
 		status = "BlockedOutput"
-	elseif station.wrong then
+	elseif station.refused ~= 0 then
 		status = "WrongItem"
+	elseif station.op == Model.MACHINE then
+		item = needOf(station)
 	end
-	return status, progress, station.inN, station.outN
+	if station.op ~= Model.DRILL and station.refused ~= 0 then
+		item = station.refused
+	end
+	local items = self.catalog.content.items
+	return status, progress, station.inN, station.outN, if item then items[item].id else nil
 end
 
 function World.inputCount(self: World, plotId: PlotId, id: number, itemId: string): number
 	local building = plotOf(self, plotId).byId[id]
 	local station = building and building.station
 	return if station then station.inCount[self.catalog.itemIndex[itemId]] or 0 else 0
-end
-
-function World.passedCount(self: World, plotId: PlotId, id: number): number
-	local building = plotOf(self, plotId).byId[id]
-	local station = building and building.station
-	return if station then station.passed else 0
 end
 
 type ItemVisit = (lane: Types.LaneRef, pos: number, item: number, variant: number, uid: number, side: number) -> ()

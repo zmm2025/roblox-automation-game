@@ -21,9 +21,7 @@ local SPACING = Grid.SPACING
 local LANE, SPLITTER = Model.LANE, Model.SPLITTER
 local DRILL, MACHINE, GENERATOR, SELLER = Model.DRILL, Model.MACHINE, Model.GENERATOR, Model.SELLER
 local CHANNEL = Model.CHANNEL
-local OUTPUT_CAPACITY = Catalog.OUTPUT_CAPACITY
 local GENERATOR_CAPACITY = Model.GENERATOR_CAPACITY
-local STALE_TICKS = Model.STALE_TICKS
 
 -- The most that the plot's speed, power and boosts can come to together.
 local MAX_SPEED = 8000
@@ -35,64 +33,25 @@ local Step = {}
 
 -- Stations --------------------------------------------------------------------------------------------------------
 
--- How many of an item a machine can hold, going by the recipes that use it with everything already waiting. 0 when none
--- do.
-local function inputCapacity(machine: Station, item: number): number
-	local capacity = 0
-	local inCount = machine.inCount
-	for _, recipe in machine.recipes do
-		local need = recipe.need[item]
-		if need then
-			local matched = 0
-			for _, input in recipe.inputs do
-				if (inCount[input.item] or 0) > 0 then
-					matched += 1
-				end
-			end
-			if matched == machine.inTypes then
-				capacity = math.max(capacity, 2 * need)
-			end
-		end
-	end
-	return capacity
-end
-
--- Whether a station has a use for an item right now.
+-- Whether a station has room for an item now. A machine takes only what one of its recipes uses, up to a couple of
+-- crafts' worth of each item (see Model.listRecipes); a generator, only fuel; a seller, anything.
 local function canUse(station: Station, kind: number): boolean
 	local op = station.op
 	local item = kind % VARIANT
 	if op == MACHINE then
-		-- One clearing out what it holds takes nothing more until it has.
-		return station.stale < STALE_TICKS and (station.inCount[item] or 0) < inputCapacity(station, item)
+		return (station.inCount[item] or 0) < (station.caps[item] or 0)
 	elseif op == GENERATOR then
 		return station.inN < GENERATOR_CAPACITY and station.building.def.fuels[item] ~= nil
 	end
 	return op == SELLER
 end
 
--- Whether a station can pass an item through right now. The craft under way keeps its place in the output buffer.
-local function canPass(station: Station): boolean
-	if not station.building.def.passThrough then
-		return false
+-- Whether a machine or generator has any use for an item at all.
+local function hasUse(station: Station, item: number): boolean
+	if station.op == GENERATOR then
+		return station.building.def.fuels[item] ~= nil
 	end
-	local recipe = station.recipe
-	if recipe then
-		return station.outN + recipe.outputCount < recipe.room
-	end
-	return station.outN < OUTPUT_CAPACITY
-end
-
--- Whether a machine has stopped with inputs that only rule out an item it could otherwise use.
-local function isStuck(machine: Station, item: number): boolean
-	if machine.recipe or machine.inN == 0 or inputCapacity(machine, item) > 0 then
-		return false
-	end
-	for _, recipe in machine.recipes do
-		if recipe.need[item] then
-			return true
-		end
-	end
-	return false
+	return station.caps[item] ~= nil
 end
 
 -- Takes out the `count` items of a kind that have waited longest. Returns their highest variant.
@@ -141,11 +100,6 @@ local function countProduced(plot: Plot, kind: number)
 	plot.produced[kind] = (plot.produced[kind] or 0) + 1
 end
 
-local function countPassed(plot: Plot, station: Station, kind: number)
-	plot.passed[kind] = (plot.passed[kind] or 0) + 1
-	station.passed += 1
-end
-
 -- Handing items on ------------------------------------------------------------------------------------------------
 
 local function accepts(target: Node, kind: number): boolean
@@ -153,8 +107,7 @@ local function accepts(target: Node, kind: number): boolean
 		local lane: Lane = target :: any
 		return lane.n == 0 or lane.pos[lane.n] > SPACING
 	end
-	local station: Station = target :: any
-	return canUse(station, kind) or canPass(station)
+	return canUse(target :: any, kind)
 end
 
 -- What something with several exits sorts by, or 0.
@@ -272,30 +225,29 @@ local function deliver(
 		countSale(plot, station, kind)
 		return true
 	end
-	local use = canUse(station, kind)
-	if not use and not canPass(station) then
-		if op == GENERATOR then
-			station.wrong = station.wrong or station.building.def.fuels[kind % VARIANT] == nil
-		else
-			station.wrong = station.wrong or inputCapacity(station, kind % VARIANT) == 0
-		end
+	if not canUse(station, kind) then
+		-- Refused: for now when it is full of that item, and for good when it has no use for it. See markRefused.
 		return false
 	end
 	if station.contested and shouldYield(target, port, turn) then
 		return false
 	end
 	station.last = port
-	if use then
-		Model.addInput(station, kind)
-		station.stale = 0
-	else
-		if op == MACHINE and station.stale == 0 and isStuck(station, kind % VARIANT) then
-			station.stale = 1
-		end
-		Model.addOutput(station, kind, uid)
-		countPassed(plot, station, kind)
-	end
+	Model.addInput(station, kind)
 	return true
+end
+
+-- Marks a machine or generator that has no use for an item that has to wait for it, so that it can say so. Only once
+-- the item has nowhere else to go: a splitter that sends it another way hasn't jammed anything.
+local function markRefused(target: Node, kind: number)
+	local op = target.op
+	if op > SPLITTER and op ~= SELLER then
+		local station: Station = target :: any
+		local item = kind % VARIANT
+		if not hasUse(station, item) then
+			station.refused = item
+		end
+	end
 end
 
 -- Tries to give an item to the first of several exits that will take it, starting after the one used last.
@@ -313,6 +265,12 @@ local function deliverToExit(plot: Plot, node: Node, kind: number, uid: number, 
 				end
 				return true
 			end
+		end
+	end
+	for index = 0, count - 1 do
+		local exit = node.exits[index + 1]
+		if exit and exitAllowed(filter, index, kind) then
+			markRefused(exit.target, kind)
 		end
 	end
 	return false
@@ -355,11 +313,14 @@ local function stepLane(plot: Plot, lane: Lane)
 	local over = lane.pos[1] + lane.speed - length
 	local target = lane.target
 	if over > 0 and target then
-		if deliver(plot, target, lane.port, lane.turn, lane.dat[1] % SIDE, lane.uid[1], over) then
+		local kind = lane.dat[1] % SIDE
+		if deliver(plot, target, lane.port, lane.turn, kind, lane.uid[1], over) then
 			removeLead(lane)
 			if lane.n == 0 then
 				return
 			end
+		else
+			markRefused(target, kind)
 		end
 	end
 	local limit = length
@@ -447,23 +408,39 @@ local function canStart(machine: Station, recipe: Catalog.Recipe): boolean
 	return true
 end
 
--- Takes the inputs for an idle machine's next craft, if they are all there. Returns its recipe.
+-- Takes the inputs for an idle machine's next craft, if they are all there. Returns its recipe. A boosted recipe goes
+-- first; otherwise the one that uses whatever has waited longest, so that no input sits there while others come and go.
 local function start(machine: Station): Catalog.Recipe?
 	if machine.inN == 0 then
 		return nil
 	end
-	-- The first that it can, though the one it ran last goes before others that are boosted or not like it.
 	local chosen: Catalog.Recipe? = nil
-	local last = machine.lastRecipe
+	local startable = 0
 	for _, recipe in machine.recipes do
-		if chosen and (recipe ~= last or chosen.boosted ~= recipe.boosted) then
-			continue
-		elseif canStart(machine, recipe) then
-			chosen = recipe
+		if canStart(machine, recipe) then
+			startable += 1
+			if chosen == nil then
+				chosen = recipe
+			end
+		end
+	end
+	if startable > 1 and not (chosen :: Catalog.Recipe).boosted then
+		chosen = nil
+		local inputs = machine.inputs
+		for i = 1, machine.inN do
+			local item = inputs[i] % VARIANT
+			for _, recipe in machine.recipes do
+				if recipe.need[item] and canStart(machine, recipe) then
+					chosen = recipe
+					break
+				end
+			end
+			if chosen then
+				break
+			end
 		end
 	end
 	if chosen then
-		machine.stale = 0
 		local variant = 1
 		for _, input in chosen.inputs do
 			variant = math.max(variant, takeInputs(machine, input.item, input.count))
@@ -498,36 +475,11 @@ local function finish(plot: Plot, machine: Station, recipe: Catalog.Recipe)
 	end
 end
 
--- Sends an item that a machine can't use after all out with what it makes.
-local function giveBack(plot: Plot, machine: Station)
-	local kind = machine.inputs[1]
-	takeInputs(machine, kind % VARIANT, 1)
-	Model.addOutput(machine, kind, 0)
-	countPassed(plot, machine, kind)
-end
-
--- Runs while a machine can't start a craft.
-local function idle(plot: Plot, machine: Station)
-	if machine.stale == 0 then
-		return
-	elseif machine.inN == 0 then
-		machine.stale = 0
-	elseif machine.stale < STALE_TICKS then
-		machine.stale += 1
-	elseif machine.outN < OUTPUT_CAPACITY then
-		giveBack(plot, machine)
-		if machine.inN == 0 then
-			machine.stale = 0
-		end
-	end
-end
-
 local function stepMachine(plot: Plot, machine: Station, speed: number)
-	machine.wrong = false
+	machine.refused = 0
 	local pushed = machine.outN > 0 and pushOut(plot, machine)
 	local recipe = machine.recipe or start(machine)
 	if recipe == nil then
-		idle(plot, machine)
 		return
 	end
 	local work = machine.work + workDone(machine, speed, plot.tick)
@@ -549,7 +501,7 @@ end
 local function stepPower(plot: Plot): number
 	local power = 0
 	for _, generator in plot.generators do
-		generator.wrong = false
+		generator.refused = 0
 		if generator.burnLeft == 0 and generator.inN > 0 then
 			local item = generator.inputs[1] % VARIANT
 			takeInputs(generator, item, 1)
@@ -624,11 +576,6 @@ function Step.run(plot: Plot)
 			stepDrill(plot, node :: any, speed)
 		elseif op == MACHINE then
 			stepMachine(plot, node :: any, speed)
-		elseif op == GENERATOR then
-			local generator: Station = node :: any
-			if generator.outN > 0 then
-				pushOut(plot, generator)
-			end
 		end
 	end
 	plot.tick += 1

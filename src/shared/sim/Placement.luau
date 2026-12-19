@@ -61,11 +61,11 @@ end
 
 -- Whether items come out of a building's front edge. Nothing goes in there.
 function Placement.hasFront(def: Catalog.Building): boolean
-	return def.kind == "drill" or def.kind == "machine" or def.passThrough
+	return def.kind == "drill" or def.kind == "machine"
 end
 
--- The cells items come out of, from left to right as seen from behind. They leave in the direction `rot`. Only drills,
--- machines and generators have any.
+-- The cells items come out of, from left to right as seen from behind. They leave in the direction `rot`. Only drills
+-- and machines have any.
 function Placement.outputs(def: Catalog.Building, x: number, z: number, rot: number): { { x: number, z: number } }
 	local cells = {}
 	if Placement.hasFront(def) then

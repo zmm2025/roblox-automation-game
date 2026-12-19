@@ -65,7 +65,7 @@ function Travel.go(floor: number, toStage: boolean?)
 		if floor == Travel.RIM and not toldHome then
 			toldHome = true
 			task.delay(1.5, function()
-				Store.toast(Strings.travel.rimArrived, "info", "lift")
+				Store.toast(Strings.travel.rimArrived, "info", "travel")
 			end)
 		end
 	end
@@ -73,7 +73,7 @@ end
 
 -- Rides home to the player's own mine, saying so.
 function Travel.home()
-	Store.toast(Strings.travel.goingHome, "info", "lift")
+	Store.toast(Strings.travel.goingHome, "info", "travel")
 	Travel.go(Travel.HOME)
 end
 

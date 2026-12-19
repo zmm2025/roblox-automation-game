@@ -2,8 +2,9 @@
 
 local Types = require("../sim/Types")
 
--- A machine starts the first of its recipes that it has everything for. All of them take half as long as a Drill takes
--- for an ore, so a machine keeps up with two Drills of its own Mk.
+-- A machine takes only what its recipes use, and starts one that it has everything for: a boosted one first, or else the
+-- one that uses what has waited longest. All of them take half as long as a Drill takes for an ore, so a machine keeps
+-- up with two Drills of its own Mk.
 local Recipes: { Types.RecipeDef } = {
 	{
 		id = "forge_sunstone_bar",

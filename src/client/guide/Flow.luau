@@ -4,6 +4,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Content = require(ReplicatedStorage.Shared.content.Content)
+local Feeds = require(script.Parent.Parent.build.Feeds)
 local Grid = require(ReplicatedStorage.Shared.sim.Grid)
 local Kinds = require(script.Parent.Parent.factory.Kinds)
 local Layout = require(script.Parent.Parent.factory.Layout)
@@ -215,12 +216,14 @@ local function copy(preview: Preview.Preview): Preview.Preview
 end
 
 -- The best place for a forge: on a belt that carries ore, so that the ore comes in and the bars go on to the Core. One
--- that already goes through a forge doesn't need another.
+-- that already goes through a forge doesn't need another, and one that carries something a Forge can't use is left
+-- alone, as that would jam it.
 -- Returns the cell of its north-west corner.
 function Flow.forgeSpot(preview: Preview.Preview, floor: number): Cell?
 	local width, depth = Kinds.size(FORGE, SOUTH)
 	local tried: { [number]: boolean } = {}
 	local before = Flow.survey(preview, floor)
+	local clashes = Feeds.clashes(preview, floor)
 	local best: Cell?, bestScore = nil, 0
 	preview:each(function(building)
 		if building.floor ~= floor or Kinds.of[building.typeId] ~= "belt" or building.id < 0 then
@@ -249,7 +252,7 @@ function Flow.forgeSpot(preview: Preview.Preview, floor: number): Cell?
 					else 0
 				-- The position breaks ties, as buildings come in no particular order.
 				score -= (x + z * Grid.SIZE) * 1e-5
-				if score > bestScore then
+				if score > bestScore and Feeds.clashes(trial, floor) <= clashes then
 					best, bestScore = { x = x, z = z }, score
 				end
 			end
@@ -259,8 +262,9 @@ function Flow.forgeSpot(preview: Preview.Preview, floor: number): Cell?
 end
 
 -- The best place for a Geode Cracker: on the line from a Drill on a Geode rock, so that the Geodes go through it, and
--- best of all where they then go on to be sold. On one of the line's belts, or in front of the Drill. `drills` are the
--- ids of the Drills on Geode rocks. Returns the cell of its north-west corner.
+-- best of all where they then go on to be sold. On one of the line's belts, or in front of the Drill, but never where
+-- anything else would come in too. `drills` are the ids of the Drills on Geode rocks. Returns the cell of its north-west
+-- corner.
 function Flow.crackerSpot(preview: Preview.Preview, floor: number, drills: { number }): Cell?
 	local width, depth = Kinds.size(CRACKER, SOUTH)
 	local cells: { Cell } = {}
@@ -286,6 +290,7 @@ function Flow.crackerSpot(preview: Preview.Preview, floor: number, drills: { num
 		end
 	end
 	local tried: { [number]: boolean } = {}
+	local clashes = Feeds.clashes(preview, floor)
 	local best: Cell?, bestScore = nil, 0
 	for _, cell in cells do
 		for x = cell.x - width + 1, cell.x do
@@ -315,7 +320,7 @@ function Flow.crackerSpot(preview: Preview.Preview, floor: number, drills: { num
 				end
 				-- Nearer the Drill is better, and the position breaks ties.
 				score -= (math.abs(x - cell.x) + math.abs(z - cell.z)) * 1e-3 + (x + z * Grid.SIZE) * 1e-7
-				if score > bestScore then
+				if score > bestScore and Feeds.clashes(trial, floor) <= clashes then
 					best, bestScore = { x = x, z = z }, score
 				end
 			end

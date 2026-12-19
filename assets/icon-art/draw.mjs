@@ -78,7 +78,7 @@ function sparkle() {
 		${outline(`<path d="${burst}"/>`)}
 		<path d="${burst}" fill="#F0F0F0"/>
 		<path d="${burst}" fill="#FFFFFF" clip-path="url(#light)"/>
-		<path d="${burst}" fill="#C8C8C8" clip-path="url(#shade)"/>`);
+		<path d="${burst}" fill="#D4D4D4" clip-path="url(#shade)"/>`);
 }
 
 // The Shop: a little storefront under a striped awning.
@@ -132,17 +132,22 @@ function recore() {
 		polar(c, c, radius + 2, base + 54),
 	];
 	const headPath = `M${head.map(([x, y]) => `${x} ${y}`).join(" L")} Z`;
-	// The Core Drill, face on: a gold casing with the cyan window, over bands narrowing to the drill tip.
-	const casing = `<rect x="92" y="66" width="72" height="66" rx="16"/>`;
-	const bands = `<rect x="100" y="128" width="56" height="22" rx="6"/><rect x="110" y="146" width="36" height="20" rx="6"/>`;
-	const tip = `<path d="M116 162 H140 L128 190 Z"/>`;
 	return svg(`
 		<defs>${LIGHT_CLIP}${SHADE_CLIP}</defs>
 		${outline(`<path d="${arc}" fill="none" stroke-width="${width + OUTLINE}"/><path d="${headPath}"/>`)}
 		<path d="${arc}" fill="none" stroke="#FFFFFF" stroke-width="${width}" stroke-linecap="round"/>
 		<path d="${arc}" fill="none" stroke="#D9D2F0" stroke-width="${width}" stroke-linecap="round" clip-path="url(#shade)"/>
 		<path d="${headPath}" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="4" stroke-linejoin="round"/>
-		<g transform="translate(128 128) scale(1.08) translate(-128 -128)">
+		${coreDrill(1.08)}`);
+}
+
+// The Core Drill, face on: a gold casing with the cyan window, over bands narrowing to the drill tip. Centred, and
+// `scale` times its size inside the Recore loop.
+function coreDrill(scale) {
+	const casing = `<rect x="92" y="66" width="72" height="66" rx="16"/>`;
+	const bands = `<rect x="100" y="128" width="56" height="22" rx="6"/><rect x="110" y="146" width="36" height="20" rx="6"/>`;
+	const tip = `<path d="M116 162 H140 L128 190 Z"/>`;
+	return `<g transform="translate(128 128) scale(${scale}) translate(-128 -128)">
 		${outline(`${casing}${bands}${tip}`, 18)}
 		<g fill="#B6CBE0">${tip}</g>
 		<g fill="#596686">${bands}</g>
@@ -154,7 +159,12 @@ function recore() {
 		<rect x="104" y="84" width="48" height="38" rx="10" fill="${INK}"/>
 		<rect x="110" y="90" width="36" height="26" rx="7" fill="#3DE0FF"/>
 		<path d="M116 112 L132 92 H140 L124 112 Z" fill="#FFFFFF" opacity="0.85"/>
-		</g>`);
+		</g>`;
+}
+
+// The Core, alone: the Core Drill face on, as the depth gauge and a finished quest show it.
+function core() {
+	return svg(coreDrill(1.72));
 }
 
 // Core Boost: a gold coin seen face on, with a green arrow up out of it.
@@ -176,7 +186,145 @@ function coreBoost() {
 		<path d="M186 30 L150 76 H160 L186 44 Z" fill="#B6FFC6"/>`);
 }
 
-const DRAW = { sparks, sparkle, shop, recore, core_boost: coreBoost };
+// A mark the game tints (a rarity or variant symbol): one shape in greys, lit from the top left. White becomes the
+// colour it is shown in.
+function tinted(shape) {
+	return svg(`
+		<defs>${LIGHT_CLIP}${SHADE_CLIP}</defs>
+		${outline(shape)}
+		<g fill="#F0F0F0">${shape}</g>
+		<g fill="#FFFFFF" clip-path="url(#light)">${shape}</g>
+		<g fill="#D4D4D4" clip-path="url(#shade)">${shape}</g>`);
+}
+
+const markCircle = () => tinted(`<circle cx="128" cy="128" r="92"/>`);
+const markTriangle = () => tinted(`<path d="M128 30 L232 212 H24 Z"/>`);
+const markDiamond = () => tinted(`<path d="M128 18 L226 128 L128 238 L30 128 Z"/>`);
+const markHexagon = () => tinted(`<path d="${starPath(128, 128, 3, [108], 108, 0)}"/>`);
+const markStar = () => tinted(`<path d="${starPath(128, 136, 5, [118], 52)}"/>`);
+const markBurst = () => tinted(`<path d="${starPath(128, 128, 12, [116], 82)}"/>`);
+const markHeart = () =>
+	tinted(`<path d="M128 228 C70 186 22 148 22 96 C22 58 50 32 84 32 C104 32 120 44 128 60 C136 44 152 32 172 32 C206 32 234 58 234 96 C234 148 186 186 128 228 Z"/>`);
+
+// Pickaxe Power: a steel pick on a wooden handle, the handle down to the right.
+function pickaxe() {
+	const handle = `<rect x="114" y="70" width="28" height="172" rx="13"/>`;
+	const head = `<path d="M18 118 Q128 -28 238 118 Q128 64 18 118 Z"/>`;
+	const collar = `<rect x="104" y="62" width="48" height="40" rx="10"/>`;
+	return svg(`
+		<g transform="translate(128 128) rotate(-40) scale(0.9) translate(-128 -128)">
+		${outline(`${handle}${head}${collar}`)}
+		<g fill="#C9813F">${handle}</g>
+		<rect x="128" y="70" width="14" height="172" rx="7" fill="#8E5426"/>
+		<rect x="119" y="104" width="7" height="120" rx="3.5" fill="#E9A86A"/>
+		<g fill="#B9C3E6">${head}</g>
+		<path d="M34 112 Q128 76 222 112 Q128 66 34 112 Z" fill="#6E7AA8"/>
+		<path d="M44 92 Q128 6 212 92 Q128 26 44 92 Z" fill="#F4F0FF"/>
+		<g fill="#FFC931">${collar}</g>
+		<rect x="136" y="62" width="16" height="40" rx="8" fill="#E78A19"/>
+		</g>`);
+}
+
+// Belt Speed: a belt seen from above with two gold chevrons running up it, between teal rails.
+function beltSpeed() {
+	const deck = `<rect x="44" y="20" width="168" height="216" rx="22"/>`;
+	const chevron = (y) => `M64 ${y + 50} L128 ${y} L192 ${y + 50} L192 ${y + 86} L128 ${y + 36} L64 ${y + 86} Z`;
+	return svg(`
+		${outline(deck)}
+		<g fill="#3A3358">${deck}</g>
+		<rect x="44" y="20" width="26" height="216" rx="13" fill="#19D3C5"/>
+		<rect x="186" y="20" width="26" height="216" rx="13" fill="#0E9C92"/>
+		<rect x="50" y="34" width="9" height="188" rx="4.5" fill="#9CFFF5"/>
+		${outline(`<path d="${chevron(44)}"/><path d="${chevron(122)}"/>`, 12)}
+		<path d="${chevron(44)}" fill="#FFD23D"/>
+		<path d="${chevron(122)}" fill="#FFD23D"/>
+		<path d="M128 44 L192 94 L192 130 L128 80 Z" fill="#E78A19"/>
+		<path d="M128 122 L192 172 L192 208 L128 158 Z" fill="#E78A19"/>
+		<path d="M70 92 L128 48 L128 60 L70 104 Z" fill="#FFF1A8"/>`);
+}
+
+// Power: a fat lightning bolt.
+function power() {
+	const bolt = "M160 12 L56 144 H118 L92 244 L204 102 H140 L176 12 Z";
+	return svg(`
+		<defs>${LIGHT_CLIP}${SHADE_CLIP}</defs>
+		${outline(`<path d="${bolt}"/>`)}
+		<path d="${bolt}" fill="#FFC931"/>
+		<path d="${bolt}" fill="#FFE070" clip-path="url(#light)"/>
+		<path d="${bolt}" fill="#F29A1F" clip-path="url(#shade)"/>`);
+}
+
+// The Star Beacon: a gold star over a teal pillar on a stepped base.
+function starBeacon() {
+	const pillar = `<rect x="98" y="128" width="60" height="84" rx="10"/><rect x="58" y="200" width="140" height="38" rx="12"/>`;
+	const star = starPath(128, 82, 5, [74], 32);
+	return svg(`
+		<defs>${LIGHT_CLIP}${SHADE_CLIP}</defs>
+		${outline(`${pillar}<path d="${star}"/>`)}
+		<g fill="#19D3C5">${pillar}</g>
+		<rect x="132" y="128" width="26" height="84" rx="10" fill="#0E9C92"/>
+		<rect x="58" y="218" width="140" height="20" rx="10" fill="#514665"/>
+		<rect x="58" y="200" width="140" height="22" rx="11" fill="#7A6E92"/>
+		<path d="${star}" fill="#FFC931"/>
+		<path d="${star}" fill="#FFE070" clip-path="url(#light)"/>
+		<path d="${star}" fill="#E78A19" clip-path="url(#shade)"/>`);
+}
+
+// Travel between layers: a lift cabin with an arrow up and an arrow down.
+function travel() {
+	const cabin = `<rect x="34" y="22" width="188" height="212" rx="28"/>`;
+	const up = "M90 66 L130 118 H106 V170 H74 V118 H50 Z";
+	const down = "M166 190 L206 138 H182 V86 H150 V138 H126 Z";
+	return svg(`
+		${outline(cabin)}
+		<g fill="#2B9CFF">${cabin}</g>
+		<rect x="128" y="22" width="94" height="212" rx="28" fill="#1C6FD6"/>
+		<rect x="128" y="22" width="40" height="212" fill="#1C6FD6"/>
+		<rect x="48" y="34" width="160" height="14" rx="7" fill="#8FD6FF"/>
+		${outline(`<path d="${up}"/><path d="${down}"/>`, 12)}
+		<path d="${up}" fill="#FFD23D"/>
+		<path d="${down}" fill="#FFFFFF"/>`);
+}
+
+// A stuck line: a belt seen from above with a red stop badge on it.
+function stuck() {
+	const deck = `<rect x="14" y="70" width="200" height="116" rx="20"/>`;
+	const chevron = "M60 100 L104 128 L60 156 L60 136 L78 128 L60 120 Z";
+	return svg(`
+		${outline(deck)}
+		<g fill="#3A3358">${deck}</g>
+		<rect x="14" y="70" width="200" height="22" rx="11" fill="#19D3C5"/>
+		<rect x="14" y="164" width="200" height="22" rx="11" fill="#0E9C92"/>
+		<path d="${chevron}" fill="#FFD23D"/>
+		<path d="M118 100 L162 128 L118 156 L118 136 L136 128 L118 120 Z" fill="#FFD23D"/>
+		${outline(`<circle cx="190" cy="74" r="52"/>`)}
+		<circle cx="190" cy="74" r="52" fill="#FF4D5E"/>
+		<path d="M190 22 A52 52 0 0 1 242 74 A52 52 0 0 1 190 126 A60 60 0 0 0 190 22 Z" fill="#C61F3B"/>
+		<rect x="181" y="42" width="18" height="40" rx="9" fill="#FFFFFF"/>
+		<circle cx="190" cy="100" r="10" fill="#FFFFFF"/>`);
+}
+
+const DRAW = {
+	sparks,
+	sparkle,
+	shop,
+	recore,
+	core_boost: coreBoost,
+	core,
+	pickaxe,
+	belt_speed: beltSpeed,
+	power,
+	star_beacon: starBeacon,
+	travel,
+	stuck,
+	mark_circle: markCircle,
+	mark_triangle: markTriangle,
+	mark_diamond: markDiamond,
+	mark_hexagon: markHexagon,
+	mark_star: markStar,
+	mark_burst: markBurst,
+	mark_heart: markHeart,
+};
 
 function edge() {
 	const candidates = [

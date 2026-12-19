@@ -54,14 +54,14 @@ Variants are rolled by the server on a per-plot clock (exponential waiting times
 | `belt` | Belt | 1 x 1 | free | L1 quest 1 | Faster with [Belt Speed](#7-upgrade-tracks) |
 | `drill` | Drill | 2 x 2 on node | L1 10, L2 3,400, L3 20,000, L4 120,000, L5 1,000,000, L6 9,000,000, each x1.15 per drill already owned on that layer | L1 quest 1 | Level 2 at L2 quest 3, Level 3 at L3 quest 4 |
 | `forge` | Forge | 2 x 2 | L1 40, L2 1,700, L3 9,000, L4 50,000, L5 400,000, L6 3,600,000 | L1 quest 2 | 10 ticks per item at Level 1 (keeps up with two Level 1 Drills); Level 2 at L1 quest 6, Level 3 at L3 quest 5 |
+| `splitter` | Splitter | 1 x 1 | free | L1 quest 4 | Shares a belt between two or three ways out, such as a second machine when one can't keep up |
 | `bridge` | Bridge | 1 x 1 | free | L1 quest 5 | Also auto-placed by belt drags |
-| `splitter` | Splitter | 1 x 1 | free | L2 quest 1 | |
+| `sorter` | Sorter | 1 x 1 | free | L2 quest 1 | Sends filtered item straight ahead; others split left/right. Takes out of a belt what the machine on it can't use |
 | `cracker` | Geode Cracker | 2 x 2 | L1-L2 6,000, L3 20,000, L4 60,000, L5 600,000, L6 4,000,000 | L2 quest 2 | 10 ticks per geode at Level 1 (keeps up with two Level 1 Drills); Level 2 at L2 quest 6, Level 3 at L4 quest 4 |
 | `cash_portal` | Cash Portal | 2 x 2 | 6,000 | L2 quest 4 | Extra seller |
 | `lift` | Item Lift | 1 x 1 (two floors) | 5,000 | L3 quest 1 | Up or down |
 | `assembler` | Crafter | 3 x 3 | L1-L3 65,000, L4 100,000, L5 1,200,000, L6 8,000,000 | L3 quest 2 | 10 ticks per craft at Level 1; Level 2 at L3 quest 3, Level 3 at L4 quest 3 |
 | `generator` | Generator | 2 x 2 | 100,000 | L4 quest 1 | Burns fuel for a fixed plot-wide power boost; Level 2 at L4 quest 6, Level 3 at L6 quest 5 |
-| `sorter` | Sorter | 1 x 1 | free | L5 quest 1 | Sends filtered item straight ahead; others split left/right |
 | `tube_in` | Tube Launcher | 1 x 1 | 1,000,000 | L6 quest 1 | Cargo Tube entrance; sends items on one of 8 colour channels |
 | `tube_out` | Tube Catcher | 1 x 1 | 1,000,000 | L6 quest 1 | Cargo Tube exit; delivers items on matching colour channel (1 s transit) |
 
@@ -71,7 +71,7 @@ Variants are rolled by the server on a per-plot clock (exponential waiting times
 
 **Output edge:** A Drill or machine pushes its output along its whole front edge: the target in front of any front-row cell is a valid output (two cells for a 2 x 2 building, three for a 3 x 3). When several front targets exist, the building serves them round-robin with a persistent pointer, skipping targets that refuse this tick. Models show this as a tray along the front edge with one chevron per front cell. A centred chute on an even-width building cannot line up with a cell, and letting any front cell work is more forgiving for new players.
 
-**Pass-through:** A machine passes along whatever it cannot use right now, out of its front edge. The content flag `passThrough` controls this per building type. It is on by default, so it applies to every machine in v1: Forge, Geode Cracker, Crafter, and Generator. Setting it to `false` makes a machine refuse the item instead.
+**Machines back up:** A machine takes only what one of its recipes uses, and only while it has room for it: three crafts' worth of each input. Anything else waits on the belt, and so does the line behind it, back to the Drills, which say **Output jammed**. A Generator takes only fuel; the Core and Cash Portals take everything. A stopped machine says why, in words and with the item's picture: **Can't use** an item, or **Needs** an input. The fixes are a Splitter and a second machine, or a higher Level, for one that can't keep up, and a Sorter for a belt that carries something the machine can't use. The full rules are in [sim-spec](sim-spec.md#3-machines-and-recipes).
 
 **Refunds:** removing any building refunds: for a type with scaling price (Drills), the current price of the last unit owned (price at `owned - 1`), so remove-then-rebuy is always free; for every other type, its price on that layer; plus every Level upgrade price paid on that building (nothing for logistics, as Belt Speed pays for all of theirs at once). No per-building price paid is stored. Downgrades do not exist; upgrades are refunded only by removing the building.
 
@@ -95,11 +95,11 @@ Node layouts (2 x 2 each, origin cell listed), arranged so the first node sits a
 | 1 | 1 | Sell 5 `sunstone_ore` | Drill, Belt |
 | 1 | 2 | Sell 7 `sunstone_ore` | Forge |
 | 1 | 3 | Sell 8 `sunstone_bar` | Pickaxe Power goes on sale |
-| 1 | 4 | Sell 40 `sunstone_bar` | Core Boost goes on sale |
+| 1 | 4 | Sell 40 `sunstone_bar` | Core Boost goes on sale, Splitter |
 | 1 | 5 | Sell 80 `sunstone_bar` | Bridge, Bigger Bag level 2 |
 | 1 | 6 | Sell 130 `sunstone_bar` | Forge Level 2 |
 | 1 | 7 | Sell 200 `sunstone_bar` | **Breakthrough to layer 2** |
-| 2 | 1 | Sell 40 `sporeglass_ore` | Splitter |
+| 2 | 1 | Sell 40 `sporeglass_ore` | Sorter |
 | 2 | 2 | Sell 80 `glowglass` | Geode Cracker |
 | 2 | 3 | Sell 8 gems (any) | Drill Level 2 |
 | 2 | 4 | Sell 260 `glowglass` | Cash Portal |
@@ -120,7 +120,7 @@ Node layouts (2 x 2 each, origin cell listed), arranged so the first node sits a
 | 4 | 5 | Sell 1,250 `ember_ingot`, then 300 `heat_engine` | 20 more Core Boost levels go on sale |
 | 4 | 6 | Sell 350 `heat_engine`, then 2,300 `ember_ingot` | Generator Level 2 |
 | 4 | 7 | Sell 350 `heat_engine`, then 2,800 `ember_ingot`, then 350 `heat_engine` | **Recore**. Once there has been one, **Breakthrough to layer 5** instead |
-| 5 | 1 | Sell 140 `voltite_ore`, then 170 `bolt_crystal` | Sorter |
+| 5 | 1 | Sell 140 `voltite_ore`, then 170 `bolt_crystal` | 10 more Core Boost levels go on sale |
 | 5 | 2 | Sell 460 `volt_coil`, then 340 `bolt_crystal` | Boosted recipe: double Volt Coils |
 | 5 | 3 | Sell 750 `volt_coil`, then 1,100 more, then 430 `bolt_crystal` | 70 more Core Boost levels go on sale |
 | 5 | 4 | Sell 750 gems (any), then 65 `storm_battery`, then 220 more | Boosted recipe: triple Magma Cells |
@@ -129,7 +129,7 @@ Node layouts (2 x 2 each, origin cell listed), arranged so the first node sits a
 | 5 | 7 | Sell 430 `storm_battery`, then 3,600 `volt_coil`, then 430 `storm_battery` | **Breakthrough to layer 6** |
 | 6 | 1 | Sell 210 `stardust`, then 370 `starsteel`, then 950 more | Cargo Tubes |
 | 6 | 2 | Sell 1,050 `starsteel`, then 65 `pocket_star`, then 1,050 `starsteel`, then 160 `pocket_star` | Pickaxe Power level 8 goes on sale |
-| 6 | 3 | Sell 420 `pocket_star`, then 1,250 gems (any), then 2,300 `starsteel` | 140 more Core Boost levels go on sale |
+| 6 | 3 | Sell 420 `pocket_star`, then 1,250 gems (any), then 2,300 `starsteel` | 130 more Core Boost levels go on sale |
 | 6 | 4 | Sell 530 `pocket_star`, then 3,200 `starsteel`, then 530 `pocket_star` | Hyper Veins twice as often |
 | 6 | 5 | Sell 530 `pocket_star`, then 4,200 `starsteel`, then 530 `pocket_star` | Generator Level 3 |
 | 6 | 6 | Sell 530 `pocket_star`, then 4,800 `starsteel`, then 530 `pocket_star`, then 1,600 gems (any) | Offline Vault level 5 goes on sale |
@@ -196,8 +196,9 @@ The numbers are in `content/Events.luau`.
 | Core Boost | 1 | Everything sells at its normal price | start |
 | Core Boost | 2 to 21 | +10% on everything sold for each level, up to +200% | see below, on sale from layer 1 Core Quest 4 |
 | Core Boost | 22 to 41 | 20 more, up to +400% | on sale from layer 4 Core Quest 5 |
-| Core Boost | 42 to 111 | 70 more, up to +1,100% | on sale from layer 5 Core Quest 3 |
-| Core Boost | 112 to 251 | 140 more, up to +2,500% | on sale from layer 6 Core Quest 3 |
+| Core Boost | 42 to 51 | 10 more, up to +500% | on sale from layer 5 Core Quest 1 |
+| Core Boost | 52 to 121 | 70 more, up to +1,200% | on sale from layer 5 Core Quest 3 |
+| Core Boost | 122 to 251 | 130 more, up to +2,500% | on sale from layer 6 Core Quest 3 |
 | Offline Vault | 1 | 50% rate, 8 h cap | start |
 | Offline Vault | 2 | 60% rate, 10 h cap | 50 Sparks |
 | Offline Vault | 3 | 75% rate, 12 h cap | 200 Sparks |
@@ -207,8 +208,8 @@ The numbers are in `content/Events.luau`.
 - **Belt Speed** is bought once for the whole plot. It brings every Belt, Bridge, Splitter, Sorter, Item Lift, and Cargo Tube (`tube_in`, `tube_out`) up to its Level, and new ones start at that Level. Belts are never upgraded one by one.
 - **Core Boost** adds to itself (level 4 is +30%), then multiplies with Core Shards, Friend Boost, and events. It counts towards the offline rate. The prices are in [Upgrades.luau](../../src/shared/content/Upgrades.luau). Its 20 prices for layers 1 to 3, in Cash~: 100, 170, 290, 490, 830, 1,400, 2,300, 3,700, 6,000, 10,000, 15,000, 22,000, 32,000, 45,000, 65,000, 90,000, 130,000, 180,000, 250,000, and 350,000. Each later lot climbs from where the last one stopped, and faster at its end, so that a lucky rare find doesn't buy it all and leave nothing to save for:
   - **Layer 4:** 20 levels, from 400,000 to 3,500,000 Cash~
-  - **Layer 5:** 70 levels, from 4 million to 50 million Cash~, most of them a few percent apart
-  - **Layer 6:** 140 levels, from 50.1 million to 220 million Cash~, a little apart, and then the last ten from 250 million to 1 billion
+  - **Layer 5:** 80 levels, from 4 million to 54.1 million Cash~, most of them a few percent apart. The last ten are the first ten of the layer 6 lot below.
+  - **Layer 6:** 140 levels, from 50.1 million to 220 million Cash~, a little apart, and then the last ten from 250 million to 1 billion. Its first ten go on sale with layer 5's.
   
   Layers 5 and 6 have so many because their goals take minutes each: with a level always a few seconds of income away, there is always something to buy.
 - **Pickaxe Power** stops doubling at level 5. If it went on, mining by hand would soon earn more than the factory.
@@ -253,7 +254,7 @@ Principles carried over from layers 1-3:
 | `heat_engine` | Blaze Engine | product | 1,500 | Crafter: 2 `ember_ingot` + 1 `glow_lantern` |
 
 - **Recipes:** Forge melts 1 `ember_ore` into 1 `ember_ingot`. Crafter makes 1 `magma_cell` from 2 `ember_ore` (made on layer 4 itself so the first fuel needs no upper-floor feed; the cross-floor dependency sits in `heat_engine`, which needs Prism Lanterns (`glow_lantern`) brought down by Item Lift).
-- **New building — Generator (`generator`, 2 x 2):** takes fuel from any side like a machine and passes everything else out of its front edge. Each Generator that currently holds fuel adds a fixed speed boost to every Drill and machine on the plot, summed and capped at `+100%`. The HUD power meter shows the current boost against the cap; building more of the factory never lowers it, and power never slows anything. Three tiers (each raises its boost instead of speed): Level 1 from layer 4 quest 1, Level 2 from layer 4 quest 6, Level 3 from layer 6 quest 5.
+- **New building — Generator (`generator`, 2 x 2):** takes fuel from any side, and nothing else. Each Generator that currently holds fuel adds a fixed speed boost to every Drill and machine on the plot, summed and capped at `+100%`. The HUD power meter shows the current boost against the cap; building more of the factory never lowers it, and power never slows anything. Three tiers (each raises its boost instead of speed): Level 1 from layer 4 quest 1, Level 2 from layer 4 quest 6, Level 3 from layer 6 quest 5.
   - Numbers (`~`): cost `100,000`; per-Generator boost Level 1 `+5%`, Level 2 `+10%`, Level 3 `+15%` (cap `+100%`); `magma_cell` burns `20 s` (`200` ticks).
   - No Core Quest asks for Magma Cells, as a factory with enough Generators burns every one it makes. They sell for twice the ore that goes into one.
 - **Pacing target (active player):** 25 to 35 min for layer 4; Recore 1 back to layer 4 in 20 min or less.
@@ -267,8 +268,8 @@ Principles carried over from layers 1-3:
 | `volt_coil` | Volt Coil | part | 600 | Forge: 1 `voltite_ore` |
 | `storm_battery` | Storm Battery | product | 6,000 | Crafter: 2 `volt_coil` + 1 `heat_engine` |
 
-- **Mixed veins:** layer 5's headline for every player is mixed veins and Bolt Crystal boosted recipes. Storm Vault ore nodes output a repeating cycle of three Voltite (`voltite_ore`) followed by one Bolt Crystal (`bolt_crystal`). Hand mining a mixed vein follows the same pattern (every fourth hit gives Bolt Crystals instead of Voltite). A variant roll lands on the drill's next item whatever it is, so a Bolt Crystal can be Sparkling. Because machines pass along what they cannot use, a mixed belt works without a Sorter.
-- **New building — Sorter (`sorter`, 1 x 1, free):** the optional control tool that lets a player decide where Bolt Crystals go (boosted Crafters, Generators, or the Core) instead of whichever machine meets them first. Sends one chosen filtered item (or `any_variant`) straight ahead and splits everything else left and right round-robin. Configured via a filter picker in build mode. Shares belt tiers.
+- **Mixed veins:** layer 5's headline for every player is mixed veins and Bolt Crystal boosted recipes. Storm Vault ore nodes output a repeating cycle of three Voltite (`voltite_ore`) followed by one Bolt Crystal (`bolt_crystal`). Hand mining a mixed vein follows the same pattern (every fourth hit gives Bolt Crystals instead of Voltite). A variant roll lands on the drill's next item whatever it is, so a Bolt Crystal can be Sparkling. A Forge can't use Bolt Crystals, so a mixed belt into a Forge stops at the first one, and the Forge says it **can't use** them. A Sorter set to Voltite in front of it sends the Voltite on and the Bolt Crystals aside, to a Generator, a boosted Crafter, or a Cash Portal. A Crafter making double Volt Coils uses both, so a mixed belt can feed it directly.
+- **Sorter (`sorter`, 1 x 1, free, from layer 2 quest 1):** decides where Bolt Crystals go (boosted Crafters, Generators, or the Core). Sends one chosen filtered item (or `any_variant`) straight ahead and splits everything else left and right round-robin. Configured via a filter picker in build mode. Shares belt tiers.
 - **Boosted recipes:** recipes that spend Bolt Crystals (`bolt_crystal`) to boost output. They are locked until unlocked by their Core Quest (tracked in a per-plot unlocked-recipe set in the sim). When a machine has all inputs for an unlocked boosted recipe, it prefers that recipe over the plain one.
   - Crafter: 1 `voltite_ore` + 1 `bolt_crystal` -> 2 `volt_coil` (double Volt Coils, layer 5 quest 2)
   - Crafter: 1 `ember_ore` + 1 `bolt_crystal` -> 3 `magma_cell` (triple Magma Cells, layer 5 quest 4)
@@ -327,4 +328,4 @@ Everything in the factory, the caves and the menus has its own model or icon. Th
 
 Nothing is built from plain parts any more. The Star Beacon is stacked from three models (base, one segment per tier, and the crown with the star), tinted with its tier's colour; the meteors, the Giant Geode's three stages and the event stage have their own models too (kit 5). The crown that stood over a Hyper Vein (`hyper_vein_fx`) is no longer used: the vein now shows on the node itself.
 
-Some interface icons are still drawn from shapes because there is no art for them yet: `star` and `meteor`. The `bolt` icon uses the `power` art. Sparks have their own icon (`sparks`, a blue four-point star shard); the Sparkling mark (`sparkle`, an eight-ray starburst, also used for Any Rare) is drawn in greys so it takes the colour it is shown in.
+Every interface icon that is not an item or a building is flat, in the style in [Interface icons](art-style.md#interface-icons): the pickaxe, Belt Speed, Core Boost, power (`bolt`), the Core, the Star Beacon, Shop, Recore, travel (layer travel notices) and the stuck line chip. Some are still drawn from shapes: the meteor, crown, coin and the build tools. Sparks have their own icon (`sparks`, a blue four-point star shard). The rarity and variant marks (`circle`, `triangle`, `diamond`, `hexagon`, `star`, `burst`, `heart` and the Sparkling `sparkle`, also used for Any Rare) are art drawn in greys, so they take the colour they are shown in.

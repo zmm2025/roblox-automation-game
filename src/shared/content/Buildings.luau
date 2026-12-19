@@ -7,8 +7,8 @@ local DRILL_TIERS: { Types.TierDef } = { { period = 20 }, { period = 10 }, { per
 local GENERATOR_TIERS: { Types.TierDef } = { { boostPermille = 50 }, { boostPermille = 100 }, { boostPermille = 150 } }
 local MACHINE_TIERS: { Types.TierDef } = { { speed = 1 }, { speed = 2 }, { speed = 4 } }
 
--- Quests.luau says what unlocks each one. A cost of 0 is free. Machines and generators pass through what they can't use,
--- unless `passThrough` is false.
+-- Quests.luau says what unlocks each one. A cost of 0 is free. A machine takes only what its recipes use, and a
+-- generator only fuel: anything else waits on its belt.
 local Buildings: { Types.BuildingDef } = {
 	{ id = "belt", kind = "belt", width = 1, depth = 1, tiers = LANE_TIERS, cost = 0 },
 	{

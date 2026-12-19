@@ -5,16 +5,21 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Aim = require(script.Parent.Parent.build.Aim)
+local Bottleneck = require(script.Parent.Bottleneck)
 local BuildMode = require(script.Parent.Parent.build.BuildMode)
 local Content = require(ReplicatedStorage.Shared.content.Content)
 local Cues = require("../play/Cues")
+local Feeds = require(script.Parent.Parent.build.Feeds)
 local FloorProps = require(script.Parent.Parent.factory.FloorProps)
 local Flow = require(script.Parent.Flow)
 local Kinds = require(script.Parent.Parent.factory.Kinds)
 local Leads = require(script.Parent.Leads)
+local Machines = require(script.Parent.Parent.factory.Machines)
 local Orders = require(script.Parent.Parent.build.Orders)
 local Pace = require(script.Parent.Pace)
+local Placement = require(ReplicatedStorage.Shared.sim.Placement)
 local Pointer = require(script.Parent.Pointer)
+local Ports = require(script.Parent.Parent.build.Ports)
 local Preview = require(script.Parent.Parent.build.Preview)
 local Prices = require(ReplicatedStorage.Shared.rules.Prices)
 local Quote = require(script.Parent.Parent.build.Quote)
@@ -521,6 +526,73 @@ local function buildingSpot(plotIndex: number, building: Preview.Building): Poin
 	return found
 end
 
+-- Machines with a recipe that takes more than one input.
+local MIXES: { [string]: boolean } = {}
+for _, recipe in Content.recipes do
+	if #recipe.inputs > 1 then
+		MIXES[recipe.machine] = true
+	end
+end
+
+-- The machine that the bottleneck suggestion is about.
+local slowMachine: Preview.Building? = nil
+
+-- A Drill on a floor whose output has been jammed for a while by a machine that can't keep up, and what to suggest.
+local function bottleneckStep(
+	plotIndex: number,
+	preview: Preview.Preview,
+	floor: number
+): (Steps.Step?, { [string]: string | number })
+	local found: Steps.Step? = nil
+	local values: { [string]: string | number } = {}
+	local canSplit = Store.unlocks().splitter == true
+	preview:each(function(building)
+		if found or building.floor ~= floor or Kinds.of[building.typeId] ~= "drill" or building.id < 0 then
+			return
+		end
+		local watch = Machines.watchOf(plotIndex, building.id)
+		local def = preview.placement.catalog.byId[building.typeId]
+		if watch == nil or watch.reason ~= "outputBlocked" or def == nil then
+			return
+		end
+		for _, cell in Placement.outputs(def, building.x, building.z, building.rot) do
+			local toX, toZ = Ports.beside(cell.x, cell.z, building.rot)
+			for _, there in Feeds.ends(preview, floor, toX, toZ, building.rot) do
+				local seen = if found == nil
+						and there.id >= 0
+						and Kinds.of[there.typeId] == "machine"
+					then Machines.watchOf(plotIndex, there.id)
+					else nil
+				local advice = seen
+					and Bottleneck.advice({
+						jammedTicks = watch.held,
+						busy = seen.busy,
+						reason = seen.reason,
+						mixes = MIXES[there.typeId] == true,
+						canSplit = canSplit,
+					})
+				if seen and advice then
+					found = {
+						id = advice,
+						target = "bottleneck",
+						pick = nil,
+						part = there.typeId,
+						anchor = nil,
+						patient = true,
+						once = true,
+					}
+					slowMachine = there
+					local item = seen.item
+					if item then
+						values.item = (Strings.status.many :: any)[item] or (Strings.items :: any)[item].name
+					end
+				end
+			end
+		end
+	end)
+	return found, values
+end
+
 local function spotOf(
 	target: Steps.Target,
 	plotIndex: number,
@@ -550,6 +622,8 @@ local function spotOf(
 		end
 		local cracker = geodes.fed[1] or geodes.crackers[1]
 		return if cracker then buildingSpot(plotIndex, cracker) else nil
+	elseif target == "bottleneck" then
+		return if slowMachine then buildingSpot(plotIndex, slowMachine :: Preview.Building) else nil
 	elseif survey == nil then
 		return nil
 	elseif target == "drillSpot" then
@@ -923,6 +997,13 @@ local function refresh()
 		step = Steps.next(state)
 		if state.offer then
 			values = upgradeValues(state.offer)
+		end
+	end
+	if step == nil and standingOn then
+		-- On any layer: a machine that holds up the Drills behind it.
+		local slow, slowValues = bottleneckStep(plotIndex, preview, standingOn)
+		if slow then
+			step, floor, values = slow, standingOn, slowValues
 		end
 	end
 

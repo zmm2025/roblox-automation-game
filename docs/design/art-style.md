@@ -33,7 +33,7 @@ Run [plates.py](../../assets/source/kit5/scripts/plates.py) in Blender 4.3 with 
 
 ## Interface icons
 
-Screen icons are flat, not renders: a thick dark `#150A2B` outline around the whole silhouette (11 px on the 256 px canvas), flat saturated fills, one highlight on the top left and one shade on the bottom right, and one simple silhouette that still reads at 20 px. Building and item icons are renders of their models, with the same dark outline.
+Screen icons are flat, not renders: a thick dark `#150A2B` outline around the whole silhouette (11 px on the 256 px canvas), flat saturated fills, one highlight on the top left and one shade on the bottom right, and one simple silhouette that still reads at 20 px. Every icon for an idea (an upgrade, a currency, a screen, a notice, a rarity) is drawn this way, even when it shows an object such as the pickaxe or a belt. Only items and buildings, in the build bar, the Collection and quest cards, are renders of their models, with the same dark outline. A notice about a building (layer travel, a stuck line) gets its own flat icon instead of the building render.
 
 Draw new flat icons in [draw.mjs](../../assets/icon-art/draw.mjs), which writes the SVG beside it and renders each to a 256 x 256 PNG in `assets/source/icons` with headless Edge; then upload them with `node scripts/assets.mjs icons`. An icon the game tints, such as the Sparkling mark, is drawn in greys: white becomes the colour it is given.
 
