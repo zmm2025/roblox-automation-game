@@ -197,7 +197,7 @@ function FloorProps.new(plotIndex: number, floor: number, parent: Instance): Flo
 			pool.Transparency = 0.45
 			pool.CFrame = at * CFrame.new(0, 0.04, 0) * CFrame.Angles(0, 0, math.pi / 2)
 			pool.Parent = model
-			table.insert(added, { part = pool, shown = pool.Transparency })
+			table.insert(added, { part = pool :: BasePart, shown = pool.Transparency })
 		end
 		return added
 	end

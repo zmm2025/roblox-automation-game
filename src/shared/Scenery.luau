@@ -715,8 +715,8 @@ local function disc(x: number, z: number, size: number, look: any): Trim
 end
 
 -- What is laid over an open floor's build grid, so that each layer's floor has its own pattern: flagstones in the
--- mine, pools of moss in the hollow, a burst of cracks in the rift, rivers of lava in the furnace, deck plates in the
--- vault, and a star chart in the core. All of it is flat, no more than 0.06 studs over the floor, and never solid.
+-- mine, pools of moss in the hollow, a burst of cracks in the rift, rivers of lava in the furnace, riveted deck plates in the
+-- vault, and a star chart in the core. All of it is flat, no more than 0.07 studs over the floor, and never solid.
 function Scenery.ground(plotIndex: number, floor: number): { Trim }
 	local random = randomOf(seedOf(plotIndex, floor) + 70)
 	local list: { Trim } = {}

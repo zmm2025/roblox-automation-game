@@ -47,10 +47,10 @@ Version 1 ships six layers. Every layer keeps machines the same colours; only th
 | 2 | Giant glowcap shelves climbing the back wall | Vines hanging from the roof; glowing moss | Pools of moss | A ring of small mushrooms | Spores that drift up and turn |
 | 3 | A prism arch almost to the roof | Crystal spires hanging from the roof; a zigzag crack of light | A burst of glowing cracks | Tall prisms | Quick white glints |
 | 4 | A lava fall twice the usual size, and tall basalt columns | A lava channel on dark basalt | Two rivers of lava | A glowing vent and a basalt stump | Embers rising in streaks |
-| 5 | Ribbed buttresses from floor to roof | Storm clouds dropping lightning; a steel deck with a hazard line | Steel deck plates | Small storm coils | Sparks falling in streaks |
-| 6 | A great star with two halos turning round it, and a field of floating shards | Glowing meteors floating; stars sunk in the floor | A star chart | Star shards floating over them | Turning stars |
+| 5 | Ribbed buttresses from floor to roof | Lightning crackling down from the roof between the ribs; a steel deck with a hazard line | Four great riveted steel plates, with hazard stripes along the back and the shaft side | Small storm coils | Sparks falling in streaks |
+| 6 | A great star with two halos turning round it on different axes, and a field of floating shards | Glowing meteors floating; stars sunk in the floor | A star chart | Star shards floating over them | Turning stars |
 
-Each node is also turned and sized its own way from a fixed seed, so two neighbours never match. The shaft's rock walls vary from plot to plot and layer to layer, some tiles upside down and odd layers with wider tiles, so their cracks don't repeat.
+Each node is also turned and sized its own way from a fixed seed, so two neighbours never match. A node's dressing hides while a building stands on any of its cells, so it never pokes through a Drill. The shaft's rock walls vary from plot to plot and layer to layer, some tiles upside down and odd layers with wider tiles, so their cracks don't repeat.
 
 Layers 5 and 6 require the first rebirth (see [Rebirth](#8-rebirth-recore)).
 

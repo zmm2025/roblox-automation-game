@@ -250,6 +250,54 @@ describe("the caves", function()
 		expect(kinds).toBe(WorldConfig.LAYER_COUNT)
 	end)
 
+	it("deck layer 5 in a few great plates, riveted, with hazard stripes", function()
+		local plates, rivets, stripes = 0, 0, 0
+		for _, trim in Scenery.ground(1, 5) do
+			if trim.material == "DiamondPlate" then
+				plates += 1
+				-- Far bigger than the build grid's cells or layer 1's flagstones.
+				expect(trim.sizeX > 40 and trim.sizeZ > 40).toBe(true)
+			elseif trim.shape == "cylinder" then
+				rivets += 1
+			elseif trim.yaw ~= 0 then
+				stripes += 1
+			end
+		end
+		expect(plates).toBe(4)
+		expect(rivets >= 4 * plates).toBe(true)
+		expect(stripes >= 20).toBe(true)
+	end)
+
+	it("hang lightning from layer 5's roof, with no clouds", function()
+		forEachFloor(function(plot, floor)
+			for _, piece in Scenery.props(plot, floor) do
+				expect(piece.model).never.toBe("storm_cloud")
+			end
+		end)
+		for index = 1, 4 do
+			for _, piece in Scenery.corner(5, index) do
+				expect(piece.model).never.toBe("storm_cloud")
+			end
+		end
+	end)
+
+	it("turn layer 6's two halos on different axes, so they never line up into one ring", function()
+		for plot = 1, WorldConfig.PLOT_COUNT do
+			local normals = {}
+			for _, piece in Scenery.props(plot, 6) do
+				if piece.model == "star_ring" then
+					-- The ring lies flat in its own axes, so its own up is the way it faces.
+					table.insert(normals, { turned(piece, 0, 1, 0) })
+				end
+			end
+			expect(#normals).toBe(2)
+			local a, b = normals[1], normals[2]
+			local dot = math.abs(a[1] * b[1] + a[2] * b[2] + a[3] * b[3])
+			-- More than 30 degrees apart, from any side.
+			expect(dot < math.cos(math.rad(30))).toBe(true)
+		end
+	end)
+
 	it("wall off the whole height between floors", function()
 		for _, piece in Scenery.walls(1, 1) do
 			local box = boxOf(piece)
