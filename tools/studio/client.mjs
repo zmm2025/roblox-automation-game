@@ -104,7 +104,9 @@ export class StudioClient {
 		return new Promise((resolve, reject) => {
 			const timer = setTimeout(() => {
 				this.#pending.delete(id);
-				reject(new StudioError(`Studio did not answer ${params.name ?? method} within ${timeoutMs / 1000} s.`));
+				const error = new StudioError(`Studio did not answer ${params.name ?? method} within ${timeoutMs / 1000} s.`);
+				error.timedOut = true;
+				reject(error);
 			}, timeoutMs);
 			const settle = (fn) => (value) => {
 				clearTimeout(timer);

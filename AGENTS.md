@@ -43,7 +43,7 @@ Needs [Rokit](https://github.com/rojo-rbx/rokit) and Node 20 or newer. Run `roki
 | Command | What it does |
 | --- | --- |
 | `node scripts/build.mjs` | Builds `build/Deepbelt.rbxl`. |
-| `node scripts/dev-open.mjs` | Builds the place and opens it in the running Studio. |
+| `node scripts/dev-open.mjs` | Builds the place and restarts Studio on it, muted and off screen. |
 | `node scripts/test.mjs` | Lints and runs the unit tests. |
 | `node scripts/check.mjs` | Runs everything CI runs. |
 | `node scripts/assets.mjs all` | Uploads and imports 3D models. See [its reference](assets/README.md). |
@@ -64,7 +64,8 @@ Needs [Rokit](https://github.com/rojo-rbx/rokit) and Node 20 or newer. Run `roki
 - Rojo silently drops `Position` on parts; use `CFrame`.
 - The place is built as `.rbxl`.
 - Keep `Lighting.Technology = Unified` in the project file; changing it triggers a Studio migration dialog.
-- Only one Roblox Studio runs on the dev PC and it is shared. Take the lock before driving it and mute it before any playtest (see [Taking turns](tools/studio/README.md#taking-turns) and [Keeping Studio quiet](tools/studio/README.md#keeping-studio-quiet)). Stop playtests when finished, and do not leave unsaved edits you care about in the open place (`dev-open.mjs` discards them).
+- Only one Roblox Studio runs on the dev PC and it is shared. Take the lock before driving it and mute it before any playtest (see [Taking turns](tools/studio/README.md#taking-turns) and [Keeping Studio quiet](tools/studio/README.md#keeping-studio-quiet)). Stop playtests when finished, and do not leave unsaved edits you care about in the open place: `dev-open.mjs` restarts Studio, which discards them.
+- Never close a place from inside Studio or answer its "Save changes?" prompt by script: that has frozen the whole PC. The tools restart Studio instead, and kill it if it hangs for 20 seconds (see [Opening and closing](tools/studio/README.md#opening-and-closing) and [Hangs](tools/studio/README.md#hangs)).
 - More Studio pitfalls, and the chat commands that skip ahead in a playtest, are in the [Studio CLI reference](tools/studio/README.md#testing-shortcuts).
 
 ## Design principles
