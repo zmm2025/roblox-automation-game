@@ -493,7 +493,7 @@ return function(): any
 			Name = "More",
 			AnchorPoint = Vector2.new(0, 1),
 			-- Inside the window's rounded corners.
-			Position = UDim2.new(0, layout.pad, 1, -10),
+			Position = UDim2.new(0, layout.pad, 1, -4),
 			Size = UDim2.new(1, -layout.pad * 2 - 8, 0, fade),
 			BackgroundColor3 = Theme.fills.panel.bottom,
 			BorderSizePixel = 0,
