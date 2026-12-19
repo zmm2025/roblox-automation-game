@@ -187,7 +187,14 @@ local function goalOf(layer: number, number: number, part: number): Store.Order?
 		-- After a Recore the server's count is less, and the card has it.
 		count = order.goal
 	end
-	return { titleKey = goal.kind, itemId = goal.item or goal.tag, progress = count, goal = count, part = part, parts = 1 }
+	return {
+		titleKey = goal.kind,
+		itemId = goal.item or goal.tag,
+		progress = count,
+		goal = count,
+		part = part,
+		parts = 1,
+	}
 end
 
 -- One goal of a quest that has several is done, and the next is under way. The notices say what was done, what it
@@ -205,7 +212,11 @@ local function finishGoal(reward: any)
 		local line = Text.fill(Strings.orders.partNext, { goal = Wording.orderTitle(after) })
 		table.insert(parts, { icon = after.itemId, text = line })
 	end
-	Store.showSummary(Text.fill(Strings.orders.partDone, { count = reward.part, target = reward.parts }), "trophy", parts)
+	Store.showSummary(
+		Text.fill(Strings.orders.partDone, { count = reward.part, target = reward.parts }),
+		"trophy",
+		parts
+	)
 end
 
 -- A quest's target is met: the card turns to Claim. Nothing else happens until the player claims it.

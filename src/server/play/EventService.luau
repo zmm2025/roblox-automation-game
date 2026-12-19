@@ -372,13 +372,16 @@ local function payTakers(kind: string)
 	for player, pay in paid do
 		if PlayerData.get(player) then
 			EconomyService.giveSparks(player, pay.sparks)
-			Net.WorldEvent.fire(player, {
-				kind = "Thanks",
-				event = kind,
-				sparks = pay.sparks,
-				cash = earned[player] or 0,
-				escaped = pay.escaped,
-			} :: any)
+			Net.WorldEvent.fire(
+				player,
+				{
+					kind = "Thanks",
+					event = kind,
+					sparks = pay.sparks,
+					cash = earned[player] or 0,
+					escaped = pay.escaped,
+				} :: any
+			)
 		end
 	end
 	table.clear(takers)
