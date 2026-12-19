@@ -505,6 +505,9 @@ local Plans: { { Step } } = {
 			},
 		},
 		mk(2, "3-crown", "crown Crafter", 3, 14, 20, "3-crown"),
+		-- The crown Crafter waits on the right line's Prism Crystals, so that line comes first.
+		mk(2, "3-right-drill", "right Drill", 3, 18, 15, "3-right"),
+		mk(2, "3-right-forge", "right Forge", 3, 18, 17, "3-right-forge"),
 		{
 			id = "3-lantern-2",
 			about = "Second lantern Crafter, on the rich node's belt",
@@ -604,8 +607,6 @@ local Plans: { { Step } } = {
 		mk(2, "3-middle-forge", "middle Forge", 3, 11, 18, "3-middle-forge"),
 		mk(2, "3-left-drill", "left Drill", 3, 4, 15, "3-left"),
 		mk(2, "3-left-forge", "left Forge", 3, 4, 17, "3-left-forge"),
-		mk(2, "3-right-drill", "right Drill", 3, 18, 15, "3-right"),
-		mk(2, "3-right-forge", "right Forge", 3, 18, 17, "3-right-forge"),
 		mk(2, "3-back-left-drill", "back left Drill", 3, 6, 6, "3-back-left"),
 		mk(2, "3-back-left-forge", "back left Forge", 3, 6, 8, "3-back-left"),
 		mk(2, "3-back-right-drill", "back right Drill", 3, 16, 6, "3-crown"),

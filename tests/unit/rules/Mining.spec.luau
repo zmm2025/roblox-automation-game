@@ -276,6 +276,15 @@ describe("Hyper Veins", function()
 		expect(assert(Mining.stepVeins(veins, 1_001, { 1 })).kind).toBe("VeinStarted")
 	end)
 
+	it("wait while a server event is on, and come a while after", function()
+		local veins = Mining.newVeins(1, 0)
+		local due = veins.nextAt
+		expect(Mining.stepVeins(veins, due, { 1 }, nil, true)).toBe(nil)
+		expect(veins.nextAt).toBe(due + Content.handTools.hyperVein.waitSeconds)
+		expect(Mining.stepVeins(veins, due + 1, { 1 })).toBe(nil)
+		expect(assert(Mining.stepVeins(veins, veins.nextAt, { 1 })).kind).toBe("VeinStarted")
+	end)
+
 	it("are the same for the same seed", function()
 		expect(run(Mining.newVeins(5, 0), 2_000, { 1, 2, 3 })).toEqual(run(Mining.newVeins(5, 0), 2_000, { 1, 2, 3 }))
 	end)

@@ -948,9 +948,9 @@ return {
 		goldRush = {
 			name = "Gold Rush",
 			-- On the chip at the top while it runs, so that what it does stays in sight after the banner.
-			chip = "Gold Rush: 5x luck",
-			banner = "Gold Rush! 5x rare luck!",
-			desc = "Every drill gets 5x luck for rare drops!",
+			chip = "Gold Rush: 3x luck",
+			banner = "Gold Rush! 3x rare luck!",
+			desc = "Every drill gets 3x luck for rare drops!",
 		},
 		overdrive = {
 			name = "Overdrive",
