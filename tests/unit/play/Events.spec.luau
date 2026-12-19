@@ -94,7 +94,9 @@ describe("Hyper Veins", function()
 	it("come on their own after a few minutes, on the owner's floor", function()
 		local session = start()
 		local player, heard = join(session)
-		session:run(Content.handTools.hyperVein.maxIntervalSeconds + 1)
+		-- One that falls due while the first server event is on waits until after it.
+		local tools = Content.handTools.hyperVein
+		session:run(tools.maxIntervalSeconds + 90 + tools.waitSeconds + 1)
 		local vein = last(heard.world, "Vein")
 		expect(vein ~= nil).toBe(true)
 		expect(vein.plot).toBe(session.plots.getPlot(player))

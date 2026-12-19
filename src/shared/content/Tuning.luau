@@ -15,7 +15,7 @@ local Tuning = {
 	-- What going up to each Mk costs, times the building's base price.
 	tierCostMultipliers = { [2] = 3, [3] = 8 },
 	-- Cash for opening each layer. Enough for its first two drills and a forge.
-	breakthroughCash = { [2] = 4_550, [3] = 17_700, [4] = 93_000, [5] = 780_000, [6] = 7_200_000 },
+	breakthroughCash = { [2] = 4_550, [3] = 17_700, [4] = 111_000, [5] = 780_000, [6] = 7_200_000 },
 	-- The most that power can add to a factory's speed.
 	powerBoostMaxPermille = 1_000,
 	-- What generators burn, and for how many ticks.
