@@ -19,6 +19,8 @@ local LINE = 22
 local LINE_ICON = 20
 -- The most lines it shows. Facts never makes more.
 local MOST_LINES = 7
+-- Smaller on a phone, where the card would otherwise cover much of the screen.
+local COMPACT_SCALE = 0.7
 
 return function(card: () -> Facts.Card?): Frame
 	local function line(index: number): Facts.Line?
@@ -107,7 +109,7 @@ return function(card: () -> Facts.Card?): Frame
 		Shape.outline(Theme.stroke.medium),
 		New("UIScale")({
 			Scale = function()
-				return Viewport.scale()
+				return Viewport.scale() * (if Viewport.compact() then COMPACT_SCALE else 1)
 			end,
 		}),
 		New("UIPadding")({

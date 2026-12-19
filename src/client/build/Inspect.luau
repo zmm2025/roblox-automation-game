@@ -28,6 +28,7 @@ local Quote = require(script.Parent.Quote)
 local Store = require("../state/Store")
 local Theme = require("../ui/Theme")
 local Vide = require(ReplicatedStorage.Packages.Vide)
+local Viewport = require("../ui/Viewport")
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
 
 local Inspect = {}
@@ -269,6 +270,12 @@ local function findBar(): (ScreenGui?, GuiObject?)
 	return nil, nil
 end
 
+-- The size of the screen that the HUD lays itself out in: all of it, or the part a Studio capture pretends is the
+-- screen.
+local function hudSize(): Vector2
+	return Viewport.pretend() or (ownGui :: ScreenGui).AbsoluteSize
+end
+
 local function place(subject: Subject)
 	local shownFrame = frame :: Frame
 	local size = shownFrame.AbsoluteSize
@@ -294,7 +301,7 @@ local function place(subject: Subject)
 		if shownFrame.Parent ~= ownGui then
 			shownFrame.Parent = ownGui
 		end
-		local screen = (ownGui :: ScreenGui).AbsoluteSize
+		local screen = hudSize()
 		shownFrame.Position = UDim2.fromOffset(screen.X / 2 - size.X / 2, screen.Y - GAP * 6)
 		return
 	end
@@ -304,7 +311,7 @@ local function place(subject: Subject)
 	-- Beside it: on its right if there's room, else on its left, and never off the screen.
 	local viewport = workspace.CurrentCamera:WorldToViewportPoint(at)
 	local point = Vector2.new(viewport.X, viewport.Y) - GuiService:GetGuiInset()
-	local screen = (ownGui :: ScreenGui).AbsoluteSize
+	local screen = hudSize()
 	local left = point.X + GAP
 	if left + size.X > screen.X - EDGE then
 		left = point.X - GAP - size.X
