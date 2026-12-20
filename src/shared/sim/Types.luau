@@ -120,6 +120,8 @@ export type LayoutBuilding = {
 	tier: number?,
 	config: number?,
 	filter: string?,
+	-- A drill, machine or generator that is paused.
+	paused: boolean?,
 }
 
 export type Command =
@@ -144,6 +146,10 @@ export type Command =
 	| { kind: "Boost", buildingIds: { number }, permille: number, untilTick: number }
 	| { kind: "SetNextVariant", drillId: number, variant: string }
 	| { kind: "ClearItems" }
+	-- Empties a belt of its items: with `whole`, every belt joined to it in one run (see Model.run).
+	| { kind: "ClearBelt", id: number, whole: boolean }
+	-- A paused drill, machine or generator takes nothing in and starts nothing new.
+	| { kind: "Pause", id: number, paused: boolean }
 	| { kind: "LoadLayout", buildings: { LayoutBuilding } }
 
 -- Results ---------------------------------------------------------------------------------------------------------
@@ -172,7 +178,8 @@ export type Rate = {
 
 -- What a drill, machine or generator is doing. A machine or generator is `WrongItem` while it is idle and something it
 -- has no use for is waiting to get in.
-export type Status = "None" | "Working" | "IdleNoInput" | "BlockedOutput" | "WrongItem"
+-- `Paused` is one the player paused, though it may still be finishing what it started.
+export type Status = "None" | "Working" | "IdleNoInput" | "BlockedOutput" | "WrongItem" | "Paused"
 
 -- A placed building. Read only.
 export type BuildingInfo = {
@@ -184,6 +191,7 @@ export type BuildingInfo = {
 	rot: number,
 	tier: number,
 	config: number,
+	paused: boolean,
 }
 
 -- A track that items move along. Read only. The same track is always the same table, and its fields never change, so
