@@ -8,7 +8,6 @@ local CardRoute = require("./CardRoute")
 local Comfort = require("./Comfort")
 local Codex = require(ReplicatedStorage.Shared.rules.Codex)
 local MomentQueue = require("./MomentQueue")
-local GoalCard = require("./GoalCard")
 local NoticeQueue = require("./NoticeQueue")
 local Presence = require("./Presence")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
@@ -18,15 +17,17 @@ local Vide = require(ReplicatedStorage.Packages.Vide)
 local source = Vide.source
 
 export type Order = {
-	-- How to word it: an entry in Strings.orders.
-	titleKey: "sell" | "sellTag",
-	-- The item to sell, or the tag for "sellTag".
+	-- What kind of goal it is, which says how to word it: "sell", "sellTag", "have", or "recore" when the layer's quests
+	-- are all claimed and the next layer needs a Recore first.
+	titleKey: "sell" | "sellTag" | "have" | "recore",
+	-- The item to sell, the tag for "sellTag", or the building for "have". Its icon is the card's.
 	itemId: string,
 	progress: number,
 	goal: number,
-	-- Which of the quest's goals this is, and how many it has.
-	part: number,
-	parts: number,
+	-- Only what a belt brings to the Core Drill counts, not what the player carries there.
+	by: "belt"?,
+	-- The Level that buildings must be at, for a "have" goal.
+	tier: number?,
 	-- What it unlocks: a building id, a building and tier ("drill_mk2"), or a layer ("layer_2"). See Wording.rewardKey.
 	rewardKey: string?,
 	-- Its target is met, and it waits for the player to claim it.
@@ -34,6 +35,8 @@ export type Order = {
 	-- The layer's quests are all claimed, and the next layer, `nextLayer`, waits for the player to break through.
 	ready: boolean?,
 	nextLayer: number?,
+	-- The layer's quests are all claimed, and the next layer needs a Recore first: the card opens the Recore screen.
+	recore: boolean?,
 }
 
 export type Tool = "place" | "remove" | "move" | "upgrade"
@@ -111,10 +114,9 @@ export type Toast = {
 
 -- What was just earned, in the notices: an event's prize or a Rush Quest's. Each part is an icon and an amount, such
 -- as a coin and "+$1.48K". It stays long enough to read, or until it's tapped.
--- `next` marks the line that says what comes next, which goes once it isn't true. `about` is the quest goal a card is
--- about, if it is one: see GoalCard.
+-- `next` marks the line that says what comes next.
 export type SummaryPart = { icon: string, text: string, next: boolean? }
-export type Summary = { id: number, title: string, icon: string, parts: { SummaryPart }, about: GoalCard.About? }
+export type Summary = { id: number, title: string, icon: string, parts: { SummaryPart } }
 
 -- What the player's part in an event earned them: each amount as it comes, which pops by the cash in the event's
 -- colour, and what the event has earned them in all so far, on its chip while it runs (0 once it has ended).
@@ -1076,43 +1078,10 @@ end
 
 -- Says what was just earned, once everything before it has had its turn: a title, an icon, and each amount with its
 -- icon.
-function Store.showSummary(title: string, icon: string, parts: { SummaryPart }, about: GoalCard.About?)
+function Store.showSummary(title: string, icon: string, parts: { SummaryPart })
 	lastSummary += 1
-	table.insert(
-		summaries,
-		table.freeze({ id = lastSummary, title = title, icon = icon, parts = table.freeze(parts), about = about })
-	)
+	table.insert(summaries, table.freeze({ id = lastSummary, title = title, icon = icon, parts = table.freeze(parts) }))
 	showNextSummary()
-end
-
--- The player's quests have moved on: a card about a goal that is waiting, or showing, never names as next a goal that
--- is done, and goes once its quest is claimed. See GoalCard.
-function Store.reviseGoalCards(now: GoalCard.Now)
-	for index = #summaries, 1, -1 do
-		local summary = summaries[index]
-		local about = summary.about
-		if about then
-			local fate = GoalCard.fate(about, now)
-			if fate == "drop" then
-				if index == 1 and Store.summary() == summary then
-					Store.dismissSummary()
-				else
-					table.remove(summaries, index)
-				end
-			elseif fate == "noNext" then
-				local parts = GoalCard.withoutNext(summary.parts)
-				if #parts < #summary.parts then
-					local revised = table.clone(summary)
-					revised.parts = table.freeze(parts)
-					table.freeze(revised)
-					summaries[index] = revised
-					if Store.summary() == summary then
-						Store.summary(revised)
-					end
-				end
-			end
-		end
-	end
 end
 
 function Store.dismissSummary()

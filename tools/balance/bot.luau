@@ -88,7 +88,8 @@ export type Report = {
 	errors: { string },
 	firstSale: number?,
 	firstAutoSale: number?,
-	-- Each goal done. A quest with several has one of these for each, and only the last of them ends it.
+	-- Each quest done. `part` is always 1 and `last` always true: they are kept for older reports, from when a quest
+	-- could have several goals.
 	quests: {
 		{
 			run: number,
@@ -449,17 +450,17 @@ local function claim(self: Bot, sold: Types.Counts)
 end
 
 -- Notes down a goal that was just done.
-local function noteGoal(self: Bot, layer: number, quest: number, part: number, last: boolean)
+local function noteGoal(self: Bot, layer: number, quest: number)
 	self.goalAt = self:now()
-	local goal = Progress.goals(self.progress, layer, quest)[part]
+	local goal = Progress.goal(self.progress, layer, quest)
 	table.insert(self.report.quests, {
 		run = runOf(self),
 		layer = layer,
 		quest = quest,
-		part = part,
-		last = last,
+		part = 1,
+		last = true,
 		time = self:now(),
-		goal = if goal.kind == "sell" then goal.item else goal.tag,
+		goal = if goal.kind == "sell" then goal.item elseif goal.kind == "sellTag" then goal.tag else `have {goal.id}`,
 		count = goal.count,
 	})
 end
@@ -478,16 +479,13 @@ local function onProgress(self: Bot, event: Progress.Event)
 		self.descendAt = now + self.persona.claimSeconds
 	elseif event.kind == "ForceVariant" then
 		giveVariant(self, event.variant)
-	elseif event.kind == "GoalComplete" then
-		self.wallet.sparks += event.sparks
-		noteGoal(self, event.layer, event.quest, event.part, false)
 	elseif event.kind == "QuestComplete" then
 		self.wallet.sparks += event.sparks
 		self.unread = true
 		self.open = nil
 		-- Something new is worth a look.
 		self.breakUntil = 0
-		noteGoal(self, event.layer, event.quest, #Progress.goals(self.progress, event.layer, event.quest), true)
+		noteGoal(self, event.layer, event.quest)
 		for _, unlock in event.unlocks do
 			Upgrades.grant(self.levels, unlock)
 			-- A quest claimed again after a Recore unlocks nothing new.
@@ -667,8 +665,18 @@ local function sell(self: Bot, sold: Types.Counts, byHand: boolean)
 	if self.rush then
 		heardRush(self, Rush.count(self.rush, sold))
 	end
-	for _, event in Progress.applySales(self.progress, sold) do
+	for _, event in Progress.applySales(self.progress, sold, byHand) do
 		onProgress(self, event)
+	end
+end
+
+-- Counts what stands on the plot towards a `have` goal, when the quest under way has one, as the server does.
+local function countHave(self: Bot)
+	local goal = Progress.haveGoal(self.progress)
+	if goal then
+		for _, event in Progress.applyHave(self.progress, Progress.countHave(goal, buildings(self))) do
+			onProgress(self, event)
+		end
 	end
 end
 
@@ -770,6 +778,7 @@ local function step(self: Bot)
 
 	if world:tick(PLOT) % 10 == 0 then
 		checkJams(self, now)
+		countHave(self)
 	end
 
 	local layer = layerReport(self)
@@ -1388,7 +1397,7 @@ local function questNode(self: Bot): string?
 	if active and not active.met then
 		for _, node in Content.floors[active.layer].nodes do
 			for _, item in givesOf(node) do
-				if Progress.counts(active.goal, item) then
+				if Progress.counts(active.goal, item, true) then
 					-- One Geode Cracker outdoes the pickaxe, which does better on ore.
 					return if node.item == "geode" and self.cracks then nil else node.item
 				end
@@ -1483,7 +1492,7 @@ local function shouldSell(self: Bot, target: number?, vein: Mining.Vein?): boole
 	local value, wanted = 0, 0
 	for item, held in mining.bag do
 		value += Lookup.items[item].value * held
-		if active and Progress.counts(active.goal, item) then
+		if active and Progress.counts(active.goal, item, true) then
 			wanted += held
 		end
 	end

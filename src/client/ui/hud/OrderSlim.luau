@@ -71,6 +71,8 @@ return function(props: Props): any
 				Quests.claim()
 			elseif ready() then
 				Quests.breakThrough()
+			elseif Quests.isRecore() then
+				Quests.recore()
 			else
 				props.onActivated()
 			end

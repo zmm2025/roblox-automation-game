@@ -283,23 +283,40 @@ return {
 	orders = {
 		title = "Core Quest",
 		sell = "Sell {count}x {item}",
+		-- Only what a belt brings counts, not what the player carries.
+		sellBelt = "Sell {count}x {item} from a Drill",
 		sellTag = "Sell {count}x any {tag}",
+		-- So many of a building on the plot, such as "4 Drills", and at a Level.
+		have = "Run {what}",
+		haveTier = "Upgrade {what} to {tier}",
+		-- Every quest on the layer is claimed, and the next layer needs a Recore first. The card opens it.
+		recore = "Recore to go deeper",
 		complete = "Quest Complete!",
 		reward = "Unlocks {item}",
-		-- Which goal of a quest that has several.
-		part = "Part {count} of {target}",
-		-- The card's heading, for a quest with several goals.
-		titlePart = "Core Quest · Part {count} of {target}",
-		-- The bar on the small card, which has no heading, for a quest with several goals.
-		progressPart = "{count}/{target} · {part}/{parts}",
-		-- In the notices when one goal of a quest with several is done, until the player has seen it: what they did, and
-		-- what it paid.
-		partDone = "Part {count} of {target} done!",
-		-- What was done, on the notice above and on the card while a quest waits to be claimed.
-		sold = "Sold {count}x {item}",
-		soldTag = "Sold {count}x any {tag}",
-		-- The next goal, under it.
-		partNext = "Next: {goal}",
+		-- What was done, on the card while a quest waits to be claimed.
+		done = {
+			sell = "Sold {count}x {item}",
+			sellBelt = "Sold {count}x {item} from a Drill",
+			sellTag = "Sold {count}x any {tag}",
+			have = "{what} running",
+			haveTier = "{what} at {tier}",
+		},
+		-- More than one of a building, for "have" goals.
+		plural = {
+			belt = "Belts",
+			drill = "Drills",
+			forge = "Forges",
+			bridge = "Bridges",
+			splitter = "Splitters",
+			cracker = "Geode Crackers",
+			cash_portal = "Cash Portals",
+			lift = "Item Lifts",
+			assembler = "Crafters",
+			generator = "Generators",
+			sorter = "Sorters",
+			tube_in = "Tube Launchers",
+			tube_out = "Tube Catchers",
+		},
 		-- What the unlocks that aren't buildings or upgrades are called. Boosted recipes go by their id.
 		rewards = {
 			boost_volt_coil = "Double Volt Coils",

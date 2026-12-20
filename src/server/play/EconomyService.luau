@@ -58,8 +58,9 @@ EconomyService.Reason = table.freeze({
 	MaxedOut = "MaxedOut",
 })
 
--- Fires with (player, counts) when their factory or they themselves have sold something, after it's paid for.
-EconomyService.sold = (Signal.new() :: any) :: Event<Player, Types.Counts>
+-- Fires with (player, counts, byHand) when their factory or they themselves have sold something, after it's paid for.
+-- `byHand` is set when the player carried it to the seller.
+EconomyService.sold = (Signal.new() :: any) :: Event<Player, Types.Counts, boolean>
 -- Fires with (player, id) when they get a level of an upgrade.
 EconomyService.upgraded = (Signal.new() :: any) :: Event<Player, string>
 
@@ -82,7 +83,7 @@ local function payForSales(plotIndex: number, stats: Types.Stats)
 	local now = os.clock()
 	Wallet.record(account.rate, now, steady, TICK_SECONDS, now < account.boostedUntil)
 	if next(stats.soldCount) then
-		EconomyService.sold:Fire(player, stats.soldCount)
+		EconomyService.sold:Fire(player, stats.soldCount, false)
 	end
 end
 
@@ -93,7 +94,7 @@ function EconomyService.sellByHand(player: Player, counts: Types.Counts): number
 		return 0
 	end
 	local paid = Wallet.earn(data.wallet, counts, boosts(player, data))
-	EconomyService.sold:Fire(player, counts)
+	EconomyService.sold:Fire(player, counts, true)
 	return paid
 end
 

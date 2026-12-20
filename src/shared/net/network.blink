@@ -149,8 +149,8 @@ struct UpgradeLevel { id: string(..32), level: u8 }
 
 struct ItemCount { item: string(..32), count: u16 }
 
--- How far the player has got. `quest` is past the layer's last one when they are all done. `part` is the goal being
--- worked on, of `parts`, and `count` is how many it asks for, which is less on a layer that was cleared before a Recore.
+-- How far the player has got. `quest` is past the layer's last one when they are all done. `sold` is how far its goal has
+-- got, and `count` is how many it asks for, which is less on a layer that was cleared before a Recore.
 -- `met` says the quest's target is met and it waits for ClaimQuest. `ready` is the layer that BreakThrough opens, or 0.
 event Progress {
 	From: Server,
@@ -160,8 +160,6 @@ event Progress {
 		layer: u8,
 		quest: u8,
 		sold: u32,
-		part: u8,
-		parts: u8,
 		count: u32,
 		coreCharge: f32,
 		met: boolean,
@@ -199,8 +197,6 @@ enum RewardKind = "kind" {
 	QuestMet { layer: u8, quest: u8 },
 	-- A Core Quest was claimed.
 	Quest { layer: u8, quest: u8, sparks: u32 },
-	-- A goal of a quest that has more to come.
-	Goal { layer: u8, quest: u8, part: u8, parts: u8, sparks: u32 },
 	-- The last quest of all. `sparks` is 0 after the first time.
 	Finale { sparks: u32, beacon: u8 },
 	-- A Recore is done, and paid this many Core Shards.

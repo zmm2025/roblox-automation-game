@@ -252,6 +252,21 @@ local function checkTracks(quests: { { Quests.Quest } }, report: Report)
 	end
 end
 
+-- The steps that the guide knows how to show.
+local STEPS: { [string]: boolean } = {
+	mine = true,
+	drill = true,
+	belt = true,
+	forge = true,
+	watch = true,
+	upgrade = true,
+	cracker = true,
+	crafter = true,
+	lift = true,
+	generator = true,
+	floor = true,
+}
+
 local function checkQuests(
 	quests: { { Quests.Quest } },
 	content: Types.Content,
@@ -272,29 +287,54 @@ local function checkQuests(
 		end
 	end
 	local unlocked: { [string]: boolean } = {}
+	-- The highest tier of each building unlocked by the quests so far.
+	local tiers: { [string]: number } = {}
+	local before: string? = nil
 	for layer, list in quests do
 		for number, quest in list do
 			local function problem(message: string)
 				report(`layer {layer} quest {number}: {message}`)
 			end
-			local goals = { quest.goal }
-			for _, goal in each(quest.more) do
-				table.insert(goals, goal)
+			local goal = quest.goal
+			if (quest :: any).more ~= nil then
+				problem("it has more than one goal")
 			end
-			for _, goal in goals do
-				if not isWhole(goal.count, 1) then
-					problem("it asks for nothing")
+			if not isWhole(goal.count, 1) then
+				problem("it asks for nothing")
+			end
+			local asks: string
+			if goal.kind == "sell" then
+				asks = goal.item
+				if items[goal.item] == nil then
+					problem(`no item is called {goal.item}`)
 				end
-				if goal.kind == "sell" then
-					if items[goal.item] == nil then
-						problem(`no item is called {goal.item}`)
-					end
-				elseif not tags[goal.tag] then
+				if goal.by ~= nil and goal.by ~= "belt" then
+					problem(`nothing is sold by {goal.by}`)
+				end
+			elseif goal.kind == "sellTag" then
+				asks = goal.tag
+				if not tags[goal.tag] then
 					problem(`no item is tagged {goal.tag}`)
 				end
+			else
+				asks = `{goal.id} {goal.tier or 1}`
+				local def = buildings[goal.id]
+				if def == nil then
+					problem(`no building is called {goal.id}`)
+				elseif not unlocked[goal.id] then
+					problem(`{goal.id} isn't unlocked yet`)
+				elseif (goal.tier or 1) > (tiers[goal.id] or 1) then
+					problem(`{goal.id} tier {goal.tier} isn't unlocked yet`)
+				end
 			end
-			if #quest.unlocks == 0 then
-				problem("it unlocks nothing")
+			if asks == before then
+				problem(`it asks for {asks} again`)
+			end
+			before = asks
+			for _, step in each(quest.steps) do
+				if not STEPS[step] then
+					problem(`no step is called {step}`)
+				end
 			end
 			for _, unlock in quest.unlocks do
 				if unlock.kind == "building" then
@@ -307,6 +347,7 @@ local function checkQuests(
 					if def == nil or def.tiers[unlock.tier] == nil then
 						problem(`{unlock.id} has no tier {unlock.tier}`)
 					end
+					tiers[unlock.id] = math.max(tiers[unlock.id] or 1, unlock.tier)
 				elseif unlock.kind == "upgrade" then
 					local levels = Upgrades[unlock.id]
 					if levels == nil or levels[unlock.level] == nil then

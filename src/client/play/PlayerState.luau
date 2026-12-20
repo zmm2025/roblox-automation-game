@@ -21,14 +21,12 @@ local Upgrades = require(ReplicatedStorage.Shared.rules.Upgrades)
 local Wording = require("../ui/Wording")
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
 
--- `part` is which of the quest's goals is under way, of `parts`, and `count` how many that goal needs now (less after a
--- Recore). `met` is a quest waiting to be claimed, and `ready` the layer waiting to be broken through to, or 0.
+-- `count` is how many the quest's goal needs now (less after a Recore). `met` is a quest waiting to be claimed, and
+-- `ready` the layer waiting to be broken through to, or 0.
 type Progress = {
 	layer: number,
 	quest: number,
 	sold: number,
-	part: number,
-	parts: number,
 	count: number,
 	coreCharge: number,
 	met: boolean,
@@ -81,35 +79,39 @@ function PlayerState.orderOf(state: Progress): Store.Order?
 	local quest = quests and quests[state.quest]
 	if quest == nil and state.ready > 0 and quests then
 		-- Every quest is claimed, and the card offers the way down. It keeps the last quest's goal, done.
-		local last = quests[#quests]
-		local goal: any = if last.more then last.more[#last.more] else last.goal
+		local goal: any = quests[#quests].goal
 		return {
 			titleKey = goal.kind,
-			itemId = goal.item or goal.tag,
+			itemId = goal.item or goal.tag or goal.id,
 			progress = 1,
 			goal = 1,
-			part = 1,
-			parts = 1,
 			ready = true,
 			nextLayer = state.ready,
 		}
+	elseif quest == nil and quests and #quests > 0 and PlayerState.needsRecore(state.layer) then
+		-- Every quest is claimed, and the way down needs a Recore first: the card says so, and opens it.
+		return { titleKey = "recore", itemId = "recore", progress = 1, goal = 1, recore = true }
 	elseif quest == nil then
 		return nil
 	end
-	local part = math.clamp(state.part, 1, 1 + #(quest.more or {}))
-	local goal: any = if part == 1 then quest.goal else (quest.more :: { any })[part - 1]
+	local goal: any = quest.goal
 	local headline = saidOf(state.layer, quest.unlocks)[1]
 	return {
 		titleKey = goal.kind,
-		itemId = goal.item or goal.tag,
+		itemId = goal.item or goal.tag or goal.id,
 		progress = state.sold,
 		-- The server's count is right after a Recore.
 		goal = if state.count > 0 then state.count else goal.count,
-		part = part,
-		parts = math.max(state.parts, 1),
+		by = goal.by,
+		tier = goal.tier,
 		rewardKey = if headline then Wording.rewardKey(headline) else nil,
 		claimable = state.met,
 	}
+end
+
+-- Whether the layer after this one stays shut until the player has done another Recore.
+function PlayerState.needsRecore(layer: number): boolean
+	return Store.recore().count < (Content.tuning.recore.needed[layer + 1] or 0)
 end
 
 local function showOrder()
@@ -123,7 +125,6 @@ local function hearProgress(state: Progress)
 	Store.quest(state.quest)
 	Store.setFloors(Store.currentFloor(), state.layer)
 	Store.setCoreCharge(state.coreCharge)
-	Store.reviseGoalCards({ layer = state.layer, quest = state.quest, part = state.part, met = state.met })
 	showOrder()
 end
 
@@ -171,56 +172,6 @@ local function finishQuest(layer: number, number: number, sparks: number)
 	task.delay(UNLOCK_SECONDS, showUnlocks, if quest then saidOf(layer, quest.unlocks) else {}, note)
 end
 
--- What a goal of a quest asked for, as the card shows it, or nil if there is no such goal.
-local function goalOf(layer: number, number: number, part: number): Store.Order?
-	local quests = Content.quests[layer]
-	local quest = quests and quests[number]
-	if quest == nil then
-		return nil
-	end
-	local goal: any = if part == 1 then quest.goal else (quest.more or {})[part - 1]
-	if goal == nil then
-		return nil
-	end
-	local count = goal.count
-	local order = Store.order()
-	if order and order.part == part and order.titleKey == goal.kind then
-		-- After a Recore the server's count is less, and the card has it.
-		count = order.goal
-	end
-	return {
-		titleKey = goal.kind,
-		itemId = goal.item or goal.tag,
-		progress = count,
-		goal = count,
-		part = part,
-		parts = 1,
-	}
-end
-
--- One goal of a quest that has several is done, and the next is under way. The notices say what was done, what it
--- paid and what is next, and keep saying it until the player has been there to see it.
-local function finishGoal(reward: any)
-	Cues.play("Unlock")
-	local done = goalOf(reward.layer, reward.quest, reward.part)
-	local after = goalOf(reward.layer, reward.quest, reward.part + 1)
-	local parts: { Store.SummaryPart } = {}
-	if done then
-		table.insert(parts, { icon = done.itemId, text = Wording.orderDone(done) })
-	end
-	table.insert(parts, { icon = "sparks", text = Text.fill(Strings.hud.earned.sparks, { count = reward.sparks }) })
-	if after then
-		local line = Text.fill(Strings.orders.partNext, { goal = Wording.orderTitle(after) })
-		table.insert(parts, { icon = after.itemId, text = line, next = true })
-	end
-	Store.showSummary(
-		Text.fill(Strings.orders.partDone, { count = reward.part, target = reward.parts }),
-		"trophy",
-		parts,
-		{ layer = reward.layer, quest = reward.quest, part = reward.part }
-	)
-end
-
 -- A quest's target is met: the card turns to Claim. Nothing else happens until the player claims it.
 local function questMet()
 	Cues.play("Unlock")
@@ -235,8 +186,6 @@ local function hearReward(reward: any)
 		questMet()
 	elseif reward.kind == "Quest" then
 		finishQuest(reward.layer, reward.quest, reward.sparks)
-	elseif reward.kind == "Goal" then
-		finishGoal(reward)
 	elseif reward.kind == "Finale" then
 		task.delay(UNLOCK_SECONDS, Finale.play, reward.sparks, reward.beacon)
 	elseif reward.kind == "Recored" then

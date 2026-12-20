@@ -125,6 +125,8 @@ return function(props: Props): any
 			Quests.claim()
 		elseif ready() then
 			Quests.breakThrough()
+		elseif Quests.isRecore() then
+			Quests.recore()
 		else
 			props.onActivated()
 		end
@@ -197,16 +199,13 @@ return function(props: Props): any
 		if layout.heading > 0
 			then Label({
 				Name = "Heading",
-				-- With which part it's on, for a quest that has several.
 				Text = function()
 					local order = Store.order()
 					if order and order.claimable and not celebrating() then
 						-- The title says what was done.
 						return Strings.orders.met
-					elseif order == nil or order.parts <= 1 then
-						return Strings.orders.title
 					end
-					return Text.fill(Strings.orders.titlePart, { count = order.part, target = order.parts })
+					return Strings.orders.title
 				end,
 				size = layout.heading,
 				color = Theme.colors.gold,
@@ -252,13 +251,6 @@ return function(props: Props): any
 			end,
 			text = text(function(order)
 				local count = math.min(order.progress, order.goal)
-				-- Without the heading, the part goes here.
-				if layout.heading == 0 and order.parts > 1 then
-					return Text.fill(
-						Strings.orders.progressPart,
-						{ count = count, target = order.goal, part = order.part, parts = order.parts }
-					)
-				end
 				return Text.fill(Strings.hud.orderCard.progress, { count = count, target = order.goal })
 			end),
 		}),
