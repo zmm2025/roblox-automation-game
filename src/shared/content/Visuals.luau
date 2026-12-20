@@ -97,12 +97,15 @@ local Visuals = {
 
 	core = "core_intake_rollers",
 	liftPad = "player_pad",
+	guidePointer = "guide_pointer",
+	titleConveyor = "title_conveyor",
+	titleCleat = "title_cleat",
 
 	-- By the ore that comes out. The Storm Vault's veins give Bolt Crystals too, and show both.
 	nodes = {
 		sunstone_ore = "node_sunstone",
-		sporeglass_ore = "node_glowspore",
-		geode = "node_geode",
+		sporeglass_ore = "node_mint_caps",
+		geode = "node_crystal_hollow",
 		prism_ore = "node_prism",
 		ember_ore = "node_emberstone",
 		voltite_ore = "node_storm_vein",

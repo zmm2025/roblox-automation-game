@@ -94,10 +94,10 @@ describe("CrackPaths", function()
 	end)
 
 	it("follows the top of a Geode rock", function()
-		expect(CrackPaths.geodeTop(0)).toBeCloseTo(0.72)
-		expect(CrackPaths.geodeTop(2.63)).toBeCloseTo(1.07)
+		expect(CrackPaths.geodeTop(0)).toBeCloseTo(1.04)
+		expect(CrackPaths.geodeTop(2.45)).toBeCloseTo(2.8)
 		-- Between two rings it is a straight line.
-		expect(CrackPaths.geodeTop((2.63 + 3.68) / 2)).toBeCloseTo((1.07 + 0.85) / 2)
+		expect(CrackPaths.geodeTop((2.45 + 3.05) / 2)).toBeCloseTo((2.8 + 2.55) / 2)
 		expect(CrackPaths.geodeTop(5)).toBe(0)
 	end)
 end)
