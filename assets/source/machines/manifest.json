@@ -10,7 +10,7 @@
       },
       "objects": {
         "Body": {
-          "triangles": 1028,
+          "triangles": 1052,
           "origin_studs": [
             0.0,
             0.0,
@@ -153,7 +153,7 @@
       },
       "objects": {
         "Body": {
-          "triangles": 1686,
+          "triangles": 1782,
           "origin_studs": [
             0.0,
             0.0,
@@ -296,7 +296,7 @@
       },
       "objects": {
         "Body": {
-          "triangles": 1394,
+          "triangles": 1490,
           "origin_studs": [
             0.0,
             0.0,
@@ -443,7 +443,7 @@
       },
       "objects": {
         "Body": {
-          "triangles": 1734,
+          "triangles": 1910,
           "origin_studs": [
             0.0,
             0.0,
@@ -587,7 +587,7 @@
       },
       "objects": {
         "Body": {
-          "triangles": 2220,
+          "triangles": 2316,
           "origin_studs": [
             0.0,
             0.0,
@@ -726,7 +726,7 @@
       },
       "objects": {
         "Body": {
-          "triangles": 1562,
+          "triangles": 1658,
           "origin_studs": [
             0.0,
             0.0,
@@ -787,7 +787,7 @@
       },
       "objects": {
         "Body": {
-          "triangles": 1500,
+          "triangles": 1612,
           "origin_studs": [
             0.0,
             0.0,
@@ -806,7 +806,7 @@
       "bounds_studs": {
         "min": [
           -8.0,
-          -4.02,
+          -4.0,
           0.0
         ],
         "max": [
@@ -816,7 +816,7 @@
         ],
         "size": [
           16.0,
-          8.02,
+          8.0,
           14.0
         ]
       },
