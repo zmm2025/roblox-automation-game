@@ -195,6 +195,25 @@ describe("CardSpot", function()
 		end
 	end)
 
+	it("keeps a pointed-at card off the hammer that starts build mode", function()
+		for _, screen in SCREENS do
+			local hud = hudFor(screen, false)
+			local hammer = HudLayout.hammer(hud.compact, hud.screen.x, hud.screen.y, hud.jump)
+			hud.extra = { hammer }
+			local size = sizeOf(hud, POINTED)
+			for x = 0, hud.screen.x, 40 do
+				for y = hud.screen.y / 2, hud.screen.y, 20 do
+					local spot = CardSpot.pointer(hud, size, { x = x, y = y })
+					local card =
+						{ left = spot.left, top = spot.top, right = spot.left + size.x, bottom = spot.top + size.y }
+					if HudLayout.overlaps(card, hammer) then
+						error(`{screen.name}: the card at {x},{y} covers the hammer`)
+					end
+				end
+			end
+		end
+	end)
+
 	it("waits for the pointer on its way to the card, and only then", function()
 		local size = { x = 300, y = 130 }
 		local from = { x = 400, y = 300 }
