@@ -8,7 +8,7 @@ local harness = require("../../harness")
 local simkit = require("../../simkit")
 
 local describe, it, expect = harness.describe, harness.it, harness.expect
-local N, E, S, W = simkit.N, simkit.E, simkit.S, simkit.W
+local E, S, W = simkit.E, simkit.S, simkit.W
 local put, run, join = simkit.put, simkit.run, simkit.join
 
 local function outcome(world: Sim.World, command: Types.Command): string
@@ -142,9 +142,7 @@ describe("clearing a belt", function()
 			"UnknownBuilding"
 		)
 		expect(outcome(world, { kind = "ClearBelt", id = 999, whole = true })).toBe("UnknownBuilding")
-		expect(outcome(world, { kind = "ClearBelt", id = simkit.id(world, 5, 2), whole = 1 :: any })).toBe(
-			"BadCommand"
-		)
+		expect(outcome(world, { kind = "ClearBelt", id = simkit.id(world, 5, 2), whole = 1 :: any })).toBe("BadCommand")
 	end)
 
 	it("lists the lanes it would clear", function()
@@ -163,10 +161,13 @@ end)
 
 describe("pausing", function()
 	local function line(): Sim.World
-		return simkit.world(simkit.content({ { x = 11, z = 2, item = "ore" } }), join({
-			put("drill", 11, 2, S, { tier = 3 }),
-			put("forge", 12, 8, S),
-		}, run(12, 4, S, 4), run(12, 10, S, 12)))
+		return simkit.world(
+			simkit.content({ { x = 11, z = 2, item = "ore" } }),
+			join({
+				put("drill", 11, 2, S, { tier = 3 }),
+				put("forge", 12, 8, S),
+			}, run(12, 4, S, 4), run(12, 10, S, 12))
+		)
 	end
 
 	it("stops a drill digging while its line drains", function()
