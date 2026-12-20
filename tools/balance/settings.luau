@@ -12,6 +12,8 @@ export type Persona = {
 	about: string,
 	-- Mines by hand after the first drill is running.
 	mines: boolean,
+	-- Raises buildings a Level. A player who doesn't still raises what a quest asks for.
+	upgrades: boolean,
 	-- Multiplies every time below.
 	slowness: number,
 	-- Builds no more than one forge for this many drills on a floor, until a goal has taken longer than that.
@@ -40,6 +42,7 @@ local personas: { [string]: Persona } = {
 	active = {
 		about = "Builds, and mines by hand while saving up. Goes for Hyper Veins, Rush Quests and events",
 		mines = true,
+		upgrades = true,
 		slowness = 1,
 		veinShare = 1,
 		rushShare = 1,
@@ -51,6 +54,7 @@ local personas: { [string]: Persona } = {
 	casual = {
 		about = "Plays like a typical new player: slower, with too few Forges, and not always buying or mining",
 		mines = true,
+		upgrades = true,
 		slowness = 1.4,
 		drillsPerForge = 2.5,
 		stalledSeconds = 75,
@@ -65,8 +69,9 @@ local personas: { [string]: Persona } = {
 		claimSeconds = 6,
 	},
 	idle = {
-		about = "Builds, and waits while saving up. Has nothing to do with Hyper Veins, Rush Quests or events",
+		about = "Builds new lines and waits while saving up. Never raises a building's Level unless a quest asks, and has nothing to do with Hyper Veins, Rush Quests or events",
 		mines = false,
+		upgrades = false,
 		slowness = 1,
 		veinShare = 0,
 		rushShare = 0,

@@ -160,6 +160,14 @@ describe("applySales", function()
 		expect(events).toEqual({ { kind = "QuestProgress", layer = 1, quest = 2, sold = 5, count = goal.count } })
 	end)
 
+	it("counts what the player carries for it after a Recore", function()
+		local state = reach(1, 2)
+		state.cleared = 4
+		local goal = assert(Progress.active(state)).goal :: any
+		expect(goal.by).toBe(nil)
+		expect(#Progress.applySales(state, { [goal.item] = { none = 1 } }, true)).toBe(1)
+	end)
+
 	it("counts what the player carries for any other goal", function()
 		local state = Progress.new()
 		expect(#Progress.applySales(state, { sunstone_ore = { none = 2 } }, true)).toBe(1)

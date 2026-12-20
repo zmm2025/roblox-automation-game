@@ -97,6 +97,9 @@ function Progress.goal(state: State, layer: number, number: number): Quests.Goal
 	if layer <= state.cleared and goal.kind ~= "have" then
 		local smaller = table.clone(goal)
 		smaller.count = math.ceil(goal.count * Content.tuning.recore.questPermille / 1000)
+		-- A belt-only goal teaches the first Drill. After a Recore the floor is built again with its Forges, which turn
+		-- all the ore into bars, so ore carried to the Core counts too.
+		smaller.by = nil
 		return smaller
 	end
 	return goal

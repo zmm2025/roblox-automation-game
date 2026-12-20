@@ -17,6 +17,7 @@ local Recore = require("../../src/shared/rules/Recore")
 local Rush = require("../../src/shared/rules/Rush")
 local Schedule = require("../../src/shared/rules/Schedule")
 local Settings = require("./settings")
+local Sources = require("../../src/shared/rules/Sources")
 local Sim = require("../../src/shared/sim/Sim")
 local Strikes = require("../../src/shared/rules/Strikes")
 local Types = require("../../src/shared/sim/Types")
@@ -100,6 +101,14 @@ export type Report = {
 			time: number,
 			goal: string,
 			count: number,
+			-- Cash in hand once it was claimed, and the dearest thing that could be bought then: a step of the plan or
+			-- a Shop upgrade.
+			cash: number?,
+			dearest: number?,
+			dearestWhat: string?,
+			-- For a goal of something an earlier layer makes: how long that floor took to make it, a second, when the
+			-- player left it, and how long the goal took.
+			leftRate: number?,
 		}
 	},
 	unlocks: { { time: number, what: string } },
@@ -227,6 +236,13 @@ export type Bot = typeof(setmetatable(
 		salesAt: { number },
 		-- Since when there has been nothing to buy.
 		idleSince: number?,
+		-- How many of each item have been sold in all, every few seconds, and how many a second each floor made of what
+		-- it makes when the player left it.
+		madeAt: { { time: number, counts: { [string]: number } } },
+		-- The quest just claimed, by its place in the report, for what could be bought then. See noteChoice.
+		claimed: number?,
+		made: { [string]: number },
+		leftRates: { [string]: number },
 		report: Report,
 	},
 	Bot
@@ -367,6 +383,10 @@ function Bot.new(personaName: string, seed: number, lastLayer: number?): Bot
 		sales = 0,
 		salesAt = {} :: { number },
 		idleSince = nil :: number?,
+		claimed = nil :: number?,
+		madeAt = {},
+		made = {},
+		leftRates = {},
 		report = report,
 	}, Bot)
 	-- Which gems a geode holds depends on the recipes the quests have unlocked.
@@ -435,6 +455,9 @@ local function giveVariant(self: Bot, variant: string)
 	end
 end
 
+-- Defined below, with what can be bought.
+local noteChoice: (self: Bot) -> ()
+
 -- Claims whatever is new for the Codex.
 local function claim(self: Bot, sold: Types.Counts)
 	for item, variants in sold do
@@ -460,9 +483,40 @@ local function noteGoal(self: Bot, layer: number, quest: number)
 		part = 1,
 		last = true,
 		time = self:now(),
-		goal = if goal.kind == "sell" then goal.item elseif goal.kind == "sellTag" then goal.tag else `have {goal.id}`,
+		goal = if goal.kind == "sell"
+			then goal.item
+			elseif goal.kind == "sellTag" then goal.tag
+			else `have {goal.id}{if goal.tier then ` Mk {goal.tier}` else ""}`,
 		count = goal.count,
+		leftRate = if goal.kind == "sell" then self.leftRates[goal.item] else nil,
 	})
+end
+
+-- How many of each item a floor's own factory made a second, over the last minute, as the player leaves it for the
+-- next layer: what an earlier-floor goal is measured against.
+local LEFT_SECONDS = 60
+local function noteLeaving(self: Bot, floor: number)
+	local samples = self.madeAt
+	local last = samples[#samples]
+	if last == nil then
+		return
+	end
+	local from = samples[1]
+	for index = #samples, 1, -1 do
+		if last.time - samples[index].time >= LEFT_SECONDS then
+			from = samples[index]
+			break
+		end
+	end
+	local seconds = last.time - from.time
+	if seconds <= 0 then
+		return
+	end
+	for item, count in last.counts do
+		if Sources.layerOf(item) == floor then
+			self.leftRates[item] = (count - (from.counts[item] or 0)) / seconds
+		end
+	end
 end
 
 local function onProgress(self: Bot, event: Progress.Event)
@@ -496,7 +550,10 @@ local function onProgress(self: Bot, event: Progress.Event)
 			end
 			table.insert(report.unlocks, { time = now, what = describe(unlock) })
 		end
+		self.claimed = #report.quests
+		noteChoice(self)
 	elseif event.kind == "Breakthrough" then
+		noteLeaving(self, event.layer - 1)
 		layerReport(self).finish = now
 		layerReport(self).done = true
 		table.insert(report.breakthroughs, { run = runOf(self), layer = event.layer, time = now })
@@ -649,6 +706,13 @@ local function sell(self: Bot, sold: Types.Counts, byHand: boolean)
 		return
 	end
 	local now = self:now()
+	if not byHand then
+		for item, variants in sold do
+			for _, count in variants do
+				self.made[item] = (self.made[item] or 0) + count
+			end
+		end
+	end
 	local paid, steady = Wallet.earn(self.wallet, sold, { levels = self.levels })
 	local layer = layerReport(self)
 	layer.earned += paid
@@ -843,6 +907,7 @@ local function step(self: Bot)
 			if offer then
 				table.insert(report.paybacks, { time = second, seconds = offer.payback })
 			end
+			table.insert(self.madeAt, { time = second, counts = table.clone(self.made) })
 		end
 	end
 end
@@ -1048,16 +1113,65 @@ local function seemsNeedless(self: Bot, plan: Step): boolean
 	return false
 end
 
+-- Whether a step only raises buildings a Level.
+local function isTierOnly(plan: Step): boolean
+	for _, op in plan.ops do
+		if op.kind ~= "tier" then
+			return false
+		end
+	end
+	return true
+end
+
+-- Whether a persona who doesn't upgrade leaves a step out: one that only raises a Level, unless the quest under way asks
+-- for that building at that Level.
+local function isSkipped(self: Bot, plan: Step): boolean
+	if self.persona.upgrades or not isTierOnly(plan) then
+		return false
+	end
+	local goal = Progress.haveGoal(self.progress) :: any
+	if goal == nil or goal.tier == nil then
+		return true
+	end
+	for _, op in plan.ops do
+		local building = op.kind == "tier" and self.world:buildingAt(PLOT, op.floor, op.x, op.z)
+		if not building or building.typeId ~= goal.id or (op :: any).tier > goal.tier then
+			return true
+		end
+	end
+	return false
+end
+
+-- The layers whose lists come first: the deepest, and before it, the one that makes what the quest under way asks for,
+-- when that is an earlier one.
+local function layerOrder(self: Bot): { number }
+	local order = {}
+	local active = Progress.active(self.progress)
+	local item = active and (active.goal :: any).item
+	local from = if item then Sources.layerOf(item) else nil
+	if from and from < self.progress.deepest then
+		table.insert(order, from)
+	end
+	for layer = self.progress.deepest, 1, -1 do
+		if layer ~= from or #order == 0 then
+			table.insert(order, layer)
+		end
+	end
+	return order
+end
+
 -- What to build next. If that is nothing, the first thing that is still locked.
 local function nextStep(self: Bot): (Step?, Step?)
 	local locked: Step?, needless: Step? = nil, nil
-	for layer = self.progress.deepest, 1, -1 do
+	for _, layer in layerOrder(self) do
 		for _, plan in Plans[layer] do
 			if self.done[plan.id] then
 				continue
 			end
 			local first = firstNeed(self, plan)
-			if not (isUnlocked(self, plan) and isUnlocked(self, first)) then
+			if isSkipped(self, plan) or isSkipped(self, first) then
+				continue
+			elseif not (isUnlocked(self, plan) and isUnlocked(self, first)) then
 				locked = locked or first
 			elseif first == plan and seemsNeedless(self, first) then
 				-- Something that a later step needs isn't needless.
@@ -1077,7 +1191,12 @@ local function openSteps(self: Bot): { Open }
 		list = {} :: { Open }
 		for layer = 1, self.progress.deepest do
 			for _, plan in Plans[layer] do
-				if not self.done[plan.id] and firstNeed(self, plan) == plan and isUnlocked(self, plan) then
+				if
+					not self.done[plan.id]
+					and firstNeed(self, plan) == plan
+					and isUnlocked(self, plan)
+					and not isSkipped(self, plan)
+				then
 					table.insert(list :: { Open }, { plan = plan, price = (stepPrice(self, plan)) })
 				end
 			end
@@ -1784,6 +1903,30 @@ local function smashGeode(self: Bot)
 	end
 	spend(self, "mine", Settings.rimTripSeconds)
 	self.at = { floor = self.progress.deepest, x = PAD_X, z = PAD_Z }
+end
+
+-- Notes down, for the quest just claimed, the cash in hand and the dearest thing worth buying then: a step of the plan,
+-- which is a new building or a Level, or a Shop upgrade.
+function noteChoice(self: Bot)
+	local entry: any = self.claimed and self.report.quests[self.claimed]
+	self.claimed = nil
+	if entry == nil then
+		return
+	end
+	local most, what = 0, nil
+	for _, open in openSteps(self) do
+		if open.price > most then
+			most, what = open.price, open.plan.id
+		end
+	end
+	for _, offer in offers(self) do
+		if offer.price > most then
+			most, what = offer.price, offer.id
+		end
+	end
+	entry.cash = self.wallet.cash
+	entry.dearest = most
+	entry.dearestWhat = what
 end
 
 local function think(self: Bot)

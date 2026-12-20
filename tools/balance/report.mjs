@@ -11,6 +11,10 @@ const NAMES = {
 	starsteel: "Starsteel", pocket_star: "Pocket Stars",
 };
 
+/** What a quest asked for, in a table. */
+const goalName = (goal, count) =>
+	goal.startsWith("have ") ? `Have ${count} ${goal.slice(5)}` : `Sell ${count} ${NAMES[goal] ?? goal}`;
+
 /** A layer's name in a table: the second time round says so. */
 const nameOf = ({ layer, run }) => (run > 1 && layer <= 4 ? `layer ${layer} again` : `layer ${layer}`);
 
@@ -27,7 +31,7 @@ export function timeline(reports) {
 		const unlocks = last ? reports[0].unlocks.filter((unlock) => unlock.time === time) : [];
 		const gives = unlocks.map((unlock) => unlock.what.replaceAll("_", " ")).join(", ");
 		rows.push([
-			`${layer}.${quest}  Sell ${count} ${NAMES[goal] ?? goal}${gives && ` > ${gives}`}`,
+			`${layer}.${quest}  ${goalName(goal, count)}${gives && ` > ${gives}`}`,
 			...when((r) => r.quests.find((q) => q.run === run && q.layer === layer && q.quest === quest && q.part === part)?.time),
 		]);
 		if (last && gives.includes("recore")) {
@@ -40,6 +44,49 @@ export function timeline(reports) {
 	rows.push(["Cash earned in all", ...reports.map((report) => cash(report.lifetime))]);
 	rows.push(["Purchases", ...reports.map((report) => report.purchases.length)]);
 	return { title: "Timeline", heads: ["", ...reports.map((report) => report.persona)], rows };
+}
+
+/** The quests of the first time through, each with how long it took. */
+const firstQuests = (report) =>
+	report.quests
+		.filter((quest) => quest.run === 1 || quest.layer > 4)
+		.map((quest, i, all) => ({ ...quest, took: quest.time - (all[i - 1]?.time ?? 0) }));
+
+/** Cash in hand at each claim, next to the dearest thing worth buying then. */
+export function claims(report) {
+	const rows = firstQuests(report).map(({ layer, quest, goal, count, cash: inHand, dearest, dearestWhat }) => [
+		`${layer}.${quest}  ${goalName(goal, count)}`,
+		cash(inHand ?? 0),
+		cash(dearest ?? 0),
+		dearest ? `${((inHand ?? 0) / dearest).toFixed(1)}x` : "-",
+		dearestWhat ?? "",
+	]);
+	return {
+		title: `Cash at each claim, ${report.persona}`,
+		heads: ["", "cash", "dearest", "cash / dearest", "dearest is"],
+		rows,
+	};
+}
+
+/** Goals for what an earlier layer makes: how long the factory as the player left it would take, and how long it took. */
+export function earlier(reports) {
+	const rows = [];
+	for (const report of reports) {
+		for (const { layer, quest, goal, count, leftRate, took } of firstQuests(report)) {
+			if (leftRate === undefined) continue;
+			rows.push([
+				`${report.persona}, ${layer}.${quest}  ${goalName(goal, count)}`,
+				`${(leftRate * 60).toFixed(0)}/min`,
+				leftRate > 0 ? clock(count / leftRate) : "never",
+				clock(took),
+			]);
+		}
+	}
+	return {
+		title: "Earlier-floor goals",
+		heads: ["", "made when left", "as left", "took"],
+		rows,
+	};
 }
 
 /** How each layer went: waiting, mining, and what became of the ore. */

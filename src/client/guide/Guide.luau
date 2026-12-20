@@ -27,6 +27,7 @@ local Preview = require(script.Parent.Parent.build.Preview)
 local Prices = require(ReplicatedStorage.Shared.rules.Prices)
 local Quote = require(script.Parent.Parent.build.Quote)
 local Reveals = require("../play/Reveals")
+local Sources = require(ReplicatedStorage.Shared.rules.Sources)
 local Spotlight = require(script.Parent.Spotlight)
 local Steps = require(script.Parent.Steps)
 local Store = require("../state/Store")
@@ -130,41 +131,6 @@ local function offer(): string?
 	return nil
 end
 
--- The floor that makes an item: one whose rocks give it, or for something made, the deepest that one of what it is made
--- from comes from. Nil for a tag, or what no floor makes.
-local floorMemo: { [string]: number | false } = {}
-local function floorOf(item: string): number?
-	local known = floorMemo[item]
-	if known ~= nil then
-		return if known == false then nil else known :: number
-	end
-	floorMemo[item] = false
-	local found: number? = nil
-	for number, floor in Content.floors do
-		for _, node in floor.nodes :: { any } do
-			if node.item == item or (node.cycle and table.find(node.cycle, item)) then
-				found = found or number
-			end
-		end
-	end
-	if found == nil then
-		for _, recipe: any in Content.recipes do
-			for _, output in recipe.outputs or {} do
-				if output.item == item and not recipe.boosted then
-					for _, input in recipe.inputs do
-						local from = floorOf(input.item)
-						if from and (found == nil or from > (found :: number)) then
-							found = from
-						end
-					end
-				end
-			end
-		end
-	end
-	floorMemo[item] = found or false
-	return found
-end
-
 -- The Crafter recipe that makes an item, and the names of what goes in, for the step that feeds one.
 local function inputsOf(item: string): string
 	for _, recipe: any in Content.recipes do
@@ -238,7 +204,7 @@ local function standing(preview: Preview.Preview, survey: Flow.Survey, goal: any
 	local plotIndex, floor = Aim.standing()
 	local forgePrice = if unlocks.forge then Quote.place("forge", FLOOR, owned) else nil
 	local item = goal.item
-	local itemFloor = if item then floorOf(item) else nil
+	local itemFloor = if item then Sources.layerOf(item) else nil
 	return {
 		goal = goal,
 		left = if order then math.max(order.goal - order.progress, 0) else 0,

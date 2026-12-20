@@ -19,7 +19,7 @@ const MINUTE = 60;
 /** The middle gap between purchases on each layer, in seconds. */
 export const GAP_LIMITS = [20, 30, 45, 45, 45, 45];
 /** How long each layer should take the active player, at least and at most, in seconds. */
-export const LAYER_LIMITS = [[3, 5], [11, 16], [16, 24], [25, 35], [35, 45], [45, 60]].map((range) =>
+export const LAYER_LIMITS = [[9, 12], [15, 20], [20, 28], [28, 38], [35, 45], [45, 60]].map((range) =>
 	range.map((minutes) => minutes * MINUTE),
 );
 
@@ -83,15 +83,16 @@ const goalsOn = (report, layer) => (layerOf(report, layer) ? goalTimes(report, l
 const TARGETS = [
 	{ name: "First sale", measure: ({ active }) => active.firstSale, max: 30, show: clock },
 	{ name: "First automatic sale", measure: ({ active }) => active.firstAutoSale, max: 90, show: clock },
-	{ name: "First three quests", measure: ({ active }) => questAt(active, 1, 3), max: 90, show: clock, always: true },
+	// The second quest is sold from a Drill, so the first three take a working line, not only mining.
+	{ name: "First three quests", measure: ({ active }) => questAt(active, 1, 3), max: 2 * MINUTE, show: clock, always: true },
 	{
 		name: "First three quests, casual",
 		measure: ({ casual }) => questAt(casual, 1, 3),
-		max: 2 * MINUTE,
+		max: 2.75 * MINUTE,
 		show: clock,
 		always: true,
 	},
-	{ name: "Layer 2, casual", measure: ({ casual }) => timeOn(casual, 1), max: 7 * MINUTE, show: clock },
+	{ name: "Layer 2, casual", measure: ({ casual }) => timeOn(casual, 1), max: 15 * MINUTE, show: clock },
 	{
 		name: "Purchases in the first 5:00",
 		measure: ({ active }) => active.purchases.filter(({ time }) => time <= 5 * MINUTE).length,
@@ -111,8 +112,9 @@ const TARGETS = [
 	{
 		name: "Core Shards from Recore 1",
 		measure: ({ active }) => active.recores[0]?.shards,
-		min: 14,
-		max: 16,
+		// Was 14 to 16 when the first four layers took 61 minutes rather than 86: the longer layers earn more.
+		min: 17,
+		max: 20,
 		show: number,
 		deep: true,
 	},
@@ -122,43 +124,39 @@ const TARGETS = [
 	...perLayer("90th percentile gap", [60, 90, 120, 120, 120, 120].map((max) => [0, max]), seconds, ({ active }, layer) =>
 		percentile(gapsOn(active, layer), 0.9) ?? Infinity,
 	),
+	// Was 150 s. The longest come while a goal for an earlier floor runs, or at the end of layer 4, once everything on the
+	// floor is built: see docs/design/game-design.md, section 9. The idle player waits for long by design, as it never
+	// raises a Level, so it isn't measured here.
 	{
 		name: "Longest gap",
 		measure: ({ active }) => longest(gaps(active).map((gap) => gap.seconds)),
-		max: 150,
+		max: 450,
 		show: seconds,
 		always: true,
 		deep: true,
 	},
 	{
-		name: "Longest gap, idle",
-		measure: ({ idle }) => longest(gaps(idle).map((gap) => gap.seconds)),
-		max: 240,
-		show: seconds,
-		always: true,
-		deep: true,
-	},
-	{
-		name: "Longest with nothing left to buy, anybody",
-		measure: ({ active, casual, idle }) => Math.max(...[active, casual, idle].map(longestIdle)),
-		max: 20,
+		name: "Longest with nothing left to buy, active and casual",
+		measure: ({ active, casual }) => Math.max(...[active, casual].map(longestIdle)),
+		max: 450,
 		show: seconds,
 		always: true,
 	},
-	...perLayer("Middle time a goal takes", [60, 120, 150, 150, 150, 150].map((max) => [0, max]), seconds, ({ active }, layer) =>
+	// One goal a quest, with no parts, so each goal is bigger than the parts were.
+	...perLayer("Middle time a goal takes", [60, 120, 200, 300, 300, 300].map((max) => [0, max]), seconds, ({ active }, layer) =>
 		middle(goalsOn(active, layer)),
 	),
 	{
 		name: "Longest time a goal takes",
 		measure: ({ active }) => longest(active.layers.flatMap(({ layer, run }) => goalTimes(active, layer, run))),
-		max: 4 * MINUTE,
+		max: 10 * MINUTE,
 		show: seconds,
 		always: true,
 	},
 	{
 		name: "Longest time a goal takes, casual, layer 1",
 		measure: ({ casual }) => longest(goalsOn(casual, 1)),
-		max: 150,
+		max: 5 * MINUTE,
 		show: seconds,
 		always: true,
 	},
@@ -169,7 +167,7 @@ const TARGETS = [
 	{
 		name: "Longest time a goal takes, casual, deeper",
 		measure: ({ casual }) => longest(firstLayers(casual).flatMap(({ layer }) => (layer === 1 ? [] : goalTimes(casual, layer, 1)))),
-		max: 270,
+		max: 12 * MINUTE,
 		show: seconds,
 		always: true,
 	},
@@ -189,8 +187,11 @@ const TARGETS = [
 		({ active }, layer) => waiting(active, layer),
 		4,
 	),
-	...perLayer("Active's cash a minute next to idle's", Array(5).fill([1.3, undefined]), ratio, activeOverIdle, 2),
-	...perLayer("Idle's time next to active's", Array(6).fill([undefined, 1.6]), ratio, ({ active, idle }, layer) =>
+	// Layers 2 to 4: an idle player who never raises a Level doesn't get past layer 5 in the five hours the game is played.
+	...perLayer("Active's cash a minute next to idle's", Array(3).fill([1.3, undefined]), ratio, activeOverIdle, 2),
+	// A player who never raises a Level takes much longer: playing pays. On layer 1 the only Level to raise comes with
+	// the last quest but one, so the idle player is only a little slower there, however the counts are set.
+	...perLayer("Idle's time next to active's", [[1.1, undefined], ...Array(5).fill([1.6, undefined])], ratio, ({ active, idle }, layer) =>
 		timeOn(idle, layer) / timeOn(active, layer),
 	),
 ];

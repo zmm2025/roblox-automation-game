@@ -102,7 +102,8 @@ function PlayerState.orderOf(state: Progress): Store.Order?
 		progress = state.sold,
 		-- The server's count is right after a Recore.
 		goal = if state.count > 0 then state.count else goal.count,
-		by = goal.by,
+		-- After a Recore the server counts any sale for a belt-only goal: see Progress.goal.
+		by = if state.count > 0 and state.count ~= goal.count then nil else goal.by,
 		tier = goal.tier,
 		rewardKey = if headline then Wording.rewardKey(headline) else nil,
 		claimable = state.met,
