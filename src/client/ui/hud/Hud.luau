@@ -33,6 +33,7 @@ local PowerMeter = require("./PowerMeter")
 local RecipeBook = require(ReplicatedStorage.Shared.rules.RecipeBook)
 local Rail = require("./Rail")
 local RushCard = require("./RushCard")
+local RushSlim = require("./RushSlim")
 local Settings = require(ReplicatedStorage.Shared.rules.Settings)
 local Store = require("../../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
@@ -44,12 +45,35 @@ local Viewport = require("../Viewport")
 local WorldLabels = require("../WorldLabels")
 
 -- A full-size layer that slides off towards `away` while it isn't shown.
-local function sliding(name: string, shown: () -> boolean, away: Vector2, child: any): any
+local function sliding(name: string, shown: () -> boolean, away: Vector2 | () -> Vector2, child: any): any
 	return New("Frame")({
 		Name = name,
 		BackgroundTransparency = 1,
 		Size = UDim2.fromScale(1, 1),
 		Visible = Motion.linger(shown, Theme.motion.slideOut.Time),
+		Motion.animate({
+			Position = function()
+				local offset = if type(away) == "function" then away() else away
+				return if shown() then UDim2.fromOffset(0, 0) else UDim2.fromOffset(offset.X, offset.Y)
+			end,
+		}, function()
+			return if shown() then Theme.motion.slideIn else Theme.motion.slideOut
+		end),
+		child,
+	})
+end
+
+-- One of a card's two forms, full or slim, that slides in from `away` while `shown`. When the other form comes it goes
+-- at once, so that the two are never both on the screen; it slides off only when the card itself goes.
+local function swapping(name: string, shown: () -> boolean, other: () -> boolean, away: Vector2, child: any): any
+	local lingering = Motion.linger(shown, Theme.motion.slideOut.Time)
+	return New("Frame")({
+		Name = name,
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(1, 1),
+		Visible = function()
+			return shown() or (lingering() and not other())
+		end,
 		Motion.animate({
 			Position = function()
 				return if shown() then UDim2.fromOffset(0, 0) else UDim2.fromOffset(away.X, away.Y)
@@ -125,7 +149,25 @@ local function Layout(compact: boolean): any
 	end
 	-- The top right corner of where the cards go.
 	local function cardCorner(): UDim2
-		return UDim2.fromOffset(placed().lane.right, look.top)
+		local order = placed().order
+		return UDim2.fromOffset(if order then order.right else placed().lane.right, look.top)
+	end
+	-- The top right corner of where the Rush card goes, under the Core Quest.
+	local lastRush = UDim2.fromOffset(0, look.top)
+	local function rushCorner(): UDim2
+		local rush = placed().rush
+		if rush then
+			lastRush = UDim2.fromOffset(rush.right, rush.top)
+		end
+		return lastRush
+	end
+	-- The Collection, at how to make what the Rush Quest asks for.
+	local function openRush()
+		local rush = Store.rush()
+		local item = if rush and not (rush.won or rush.missed) then RecipeBook.itemFor(rush.item) else nil
+		if item then
+			Store.openCodex(item)
+		end
 	end
 	local barHeight = look.bar.tip + look.bar.tipGap + look.bar.slotHeight
 	local overBar = UDim2.new(0.5, look.centreShift, 1, -look.bar.bottom - barHeight - 10)
@@ -163,20 +205,23 @@ local function Layout(compact: boolean): any
 				end,
 			})
 		),
-		-- On a phone the tools go where the menu was.
-		if compact
-			then sliding(
-				"ToolsSlide",
-				building,
-				Vector2.new(-320, 0),
-				BuildBar.Tools({
-					compact = compact,
-					Position = at(function()
-						return placed().tools
-					end, UDim2.fromOffset(look.margin, 120)),
-				})
-			)
-			else nil,
+		-- The build tools: by touch and on a phone where the menu was, and otherwise in the bottom-right corner, where the
+		-- hammer was. They slide in from that side.
+		sliding(
+			"ToolsSlide",
+			building,
+			function()
+				return if HudLayout.toolsLeft(compact, Store.inputMode() == "touch")
+					then Vector2.new(-320, 0)
+					else Vector2.new(320, 0)
+			end,
+			BuildBar.Tools({
+				compact = compact,
+				Position = at(function()
+					return placed().tools
+				end, UDim2.fromOffset(look.margin, 120)),
+			})
+		),
 
 		EventChip.View({ height = look.chip, form = formOf("event"), Position = chipAt("event") }),
 		BoostChips.Vein({ height = look.chip, form = formOf("vein"), Position = chipAt("vein") }),
@@ -184,55 +229,47 @@ local function Layout(compact: boolean): any
 		PowerMeter.View({ compact = compact, form = formOf("power"), Position = chipAt("power") }),
 		FuelHint.View({ height = look.chip, form = formOf("fuel"), Position = chipAt("fuel") }),
 
-		-- Still there, smaller, in build mode: a Rush runs on while the player builds.
-		sliding(
+		-- The Rush Quest under the Core Quest: its card, or its slim line while building, as the Core Quest goes slim too.
+		swapping(
 			"RushSlide",
 			function()
-				return Store.rush() ~= nil
+				return notBuilding() and Store.rush() ~= nil
+			end,
+			function()
+				return building() and Store.rush() ~= nil
 			end,
 			Vector2.new(520, 0),
-			New("Frame")({
-				Name = "Rush",
-				BackgroundTransparency = 1,
+			RushCard({
+				compact = compact,
 				AnchorPoint = Vector2.new(1, 0),
-				AutomaticSize = Enum.AutomaticSize.XY,
-				Motion.animate({
-					Position = (function()
-						local last = UDim2.fromOffset(0, look.top)
-						return function()
-							local rush = placed().rush
-							if rush then
-								last = UDim2.fromOffset(rush.right, rush.top)
-							end
-							return last
-						end
-					end)(),
-				}, Theme.motion.travel),
-				New("UIScale")({
-					Motion.animate({
-						Scale = function()
-							return placed().rushScale
-						end,
-					}, Theme.motion.travel),
-				}),
-				RushCard({
-					compact = compact,
-					-- The Collection, at how to make what it asks for.
-					onActivated = function()
-						local rush = Store.rush()
-						local item = if rush and not rush.won then RecipeBook.itemFor(rush.item) else nil
-						if item then
-							Store.openCodex(item)
-						end
-					end,
-				}),
+				Position = rushCorner,
+				onActivated = openRush,
+			})
+		),
+		swapping(
+			"RushSlimSlide",
+			function()
+				return building() and Store.rush() ~= nil
+			end,
+			function()
+				return notBuilding() and Store.rush() ~= nil
+			end,
+			Vector2.new(520, 0),
+			RushSlim({
+				compact = compact,
+				AnchorPoint = Vector2.new(1, 0),
+				Position = rushCorner,
+				onActivated = openRush,
 			})
 		),
 
-		sliding(
+		swapping(
 			"OrderSlide",
 			function()
 				return notBuilding() and Store.order() ~= nil
+			end,
+			function()
+				return building() and Store.order() ~= nil
 			end,
 			Vector2.new(520, 0),
 			OrderCard({
@@ -252,10 +289,13 @@ local function Layout(compact: boolean): any
 			})
 		),
 		-- The quest stays in sight while building, as one slim line.
-		sliding(
+		swapping(
 			"OrderSlimSlide",
 			function()
 				return building() and Store.order() ~= nil
+			end,
+			function()
+				return notBuilding() and Store.order() ~= nil
 			end,
 			Vector2.new(520, 0),
 			OrderSlim({

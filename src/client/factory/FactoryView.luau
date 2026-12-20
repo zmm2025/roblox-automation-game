@@ -415,7 +415,9 @@ function FactoryView.ghost(
 	for _, part in drawn.parts do
 		-- The ways in and out stay bright, so that which way it faces can't be missed.
 		local isOpening = part:GetAttribute(Mouths.ATTRIBUTE) == true and part.Material == Enum.Material.Neon
-		part.Transparency = if isOpening or solid then 0 else GHOST_TRANSPARENCY
+		if part.Transparency < 1 then
+			part.Transparency = if isOpening or solid then 0 else GHOST_TRANSPARENCY
+		end
 		part.CanCollide = false
 		part.CanQuery = false
 		part.CanTouch = false

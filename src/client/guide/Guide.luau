@@ -29,6 +29,7 @@ local Steps = require(script.Parent.Steps)
 local Store = require("../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Text = require(ReplicatedStorage.Shared.util.Text)
+local Tips = require("../state/Tips")
 local Trace = require(script.Parent.Trace)
 local Travel = require(script.Parent.Parent.play.Travel)
 local Upgrades = require(ReplicatedStorage.Shared.rules.Upgrades)
@@ -686,10 +687,27 @@ end
 
 -- Showing it ----------------------------------------------------------------------------------------------------------
 
+-- The guide's suggestions that are tips: optional advice goes on the chip at the bottom of the screen (see Tips), not
+-- under the quest card and never with an arrow. A suggestion with no tip of its own isn't shown.
+local TIP_OF: { [string]: string } = {
+	upgrade_part = "upgrade_part",
+	join_drill = "join_drill",
+}
+-- The guide's tip that is up, if any: it goes once the suggestion no longer fits.
+local tipShown: string? = nil
+
+local function endTip()
+	if tipShown then
+		Tips.hide(tipShown)
+		tipShown = nil
+	end
+end
+
 local function nothing()
 	pointingFor = nil
 	Pointer.show(nil)
 	Store.setGuide(nil, nil)
+	endTip()
 end
 
 -- Drills on the floor the player is standing on.
@@ -732,8 +750,7 @@ local function showTravel(now: number): boolean
 			travelDone = true
 			return false
 		end
-		local other = if Store.currentFloor() == 1 then 2 else 1
-		Store.setGuide(lineFor("travel", nil, nil), `floor{other}`)
+		Tips.show("travel")
 		return true
 	end
 	local _, floor = Aim.standing()
@@ -769,7 +786,9 @@ local function showSpotlight(now: number)
 			Store.setGuide(lineFor("buy_upgrade", nil, nil, upgradeValues(id)), `buy_{id}`)
 			return
 		elseif screen == nil then
-			Store.setGuide(lineFor("open_shop", nil, nil, upgradeValues(id)), "menu")
+			-- Something new to buy is a suggestion: a tip, with the Shop button's dot.
+			Store.setGuide(nil, nil)
+			Tips.show("shop_upgrade", { name = Wording.upgrade(id) })
 			return
 		end
 	end
@@ -789,6 +808,22 @@ local function show(
 	geodes: GeodeSurvey?
 )
 	local id = step.id
+	if step.patient then
+		-- A suggestion: a tip, if it has one, and nothing under the quest card or in the world.
+		pointingFor = nil
+		Pointer.show(nil)
+		Store.setGuide(nil, nil)
+		local tip = TIP_OF[id]
+		if tip ~= tipShown then
+			endTip()
+		end
+		if tip then
+			tipShown = tip
+			Tips.show(tip, { part = if step.part then Wording.building(step.part) else "" })
+		end
+		return
+	end
+	endTip()
 	if id == "open_shop" and step.anchor ~= "menu" then
 		id = "buy_upgrade"
 	end
@@ -1031,6 +1066,7 @@ local function refresh()
 			return
 		end
 		lastId = nil
+		endTip()
 		showSpotlight(now)
 	else
 		travelSince = nil

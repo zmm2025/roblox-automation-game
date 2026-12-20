@@ -5,12 +5,14 @@
 -- between where they were a tick ago and where they are now. Parts are reused from one item to the next.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Budget = require(script.Parent.Budget)
 local Colors = require(script.Parent.Colors)
 local Eye = require(script.Parent.Eye)
 local Grid = require(ReplicatedStorage.Shared.sim.Grid)
 local ItemMover = require(script.Parent.ItemMover)
+local LanePath = require(script.Parent.LanePath)
 local Lanes = require(script.Parent.Lanes)
 local Layout = require(script.Parent.Layout)
 local Motion = require(script.Parent.Motion)
@@ -435,7 +437,11 @@ local function sendIn(record: Record)
 	plot.records[record.uid] = nil
 	record.leaving = LEAVING_TICKS
 	record.before = record.after
-	record.after = record.after * CFrame.new(0, -0.1, -2)
+	-- Meet the middle of the actual rail ends, even on a bend or a lift.
+	-- Extending the last item's wobble steered it into the side of the hopper.
+	record.after = WorldConfig.cellToWorld(plot.plotIndex, ref.exitFloor, ref.x, ref.z)
+		* CFrame.Angles(0, -ref.dir * math.pi / 2, 0)
+		* CFrame.new(0, LanePath.DECK, -Grid.CELL_STUDS / 2)
 	startScaling(record)
 end
 
@@ -518,8 +524,9 @@ function Items.tick(plotIndex: number, world: Sim.World)
 			local record = take(plot, lane, world:itemId(item), world:variantId(variant), uid, at)
 			if record then
 				if settled and pos <= START_UNITS and band <= SCALING_BAND and lane.outOfMachine[side] then
-					-- Out of the back of a machine, or down out of a tube, where the lane itself drops.
-					record.before = if lane.catches then at else at * CFrame.new(0, 0, 1.6)
+					-- Start on the rollers, centred on the receiving lane's entrance.
+					record.before = if lane.catches then at else path.frames[1] * CFrame.new(0, 0, 1.06)
+					setScale(record, Motion.itemOut(0))
 					startScaling(record)
 					if lane.catches then
 						Items.caught(lane.cell.Position, lane.channel)
@@ -569,6 +576,9 @@ function Items.tick(plotIndex: number, world: Sim.World)
 				record.before = record.after
 				if record.leaving == 0 then
 					drop(record)
+				else
+					-- The second tick crosses the three rollers while the item shrinks.
+					record.after = record.before * CFrame.new(0, 0, -1.21)
 				end
 			elseif record.lane.intoMachine and record.pos > record.lane.ref.length - END_UNITS then
 				sendIn(record)
@@ -694,6 +704,38 @@ function Items.nearestTo(ray: Ray, reach: number): (string?, string?, Vector3?)
 	return bestId, bestVariant, bestAt
 end
 
+-- The drawn item on a plot nearest a point, across the floor, within `reach` studs of it: its uid, item id, variant id
+-- and where it is. For picking an item on a belt by pointing anywhere near it.
+function Items.nearestAt(plotIndex: number, at: Vector3, reach: number): (number?, string?, string?, Vector3?)
+	local plot = plots[plotIndex]
+	if plot == nil then
+		return nil, nil, nil, nil
+	end
+	local bestUid, bestId, bestVariant, bestAt, bestDistance = nil, nil, nil, nil, reach
+	for uid, record in plot.records do
+		if record.leaving == 0 then
+			local where = record.before:Lerp(record.after, plot.alpha).Position
+			local flat = Vector3.new(where.X - at.X, 0, where.Z - at.Z).Magnitude
+			if flat <= bestDistance and math.abs(where.Y - at.Y) < 3 then
+				bestUid, bestId, bestAt, bestDistance = uid, record.kind.id, where, flat
+				bestVariant = if record.aura then record.aura.variant else PLAIN
+			end
+		end
+	end
+	return bestUid, bestId, bestVariant, bestAt
+end
+
+-- What a drawn item is and where it is now: its item id, variant id and place, or nil once it isn't drawn.
+function Items.info(plotIndex: number, uid: number): (string?, string?, Vector3?)
+	local plot = plots[plotIndex]
+	local record = plot and plot.records[uid]
+	if plot == nil or record == nil or record.leaving > 0 then
+		return nil, nil, nil
+	end
+	local variant = if record.aura then record.aura.variant else PLAIN
+	return record.kind.id, variant, record.before:Lerp(record.after, plot.alpha).Position
+end
+
 -- A drawn rare item of a variant on a plot: the nearest to `near`, or any. Its uid and where it is.
 function Items.findRare(plotIndex: number, variantId: string, near: Vector3?): (number?, Vector3?)
 	local plot = plots[plotIndex]
@@ -712,6 +754,58 @@ function Items.findRare(plotIndex: number, variantId: string, near: Vector3?): (
 		end
 	end
 	return bestUid, bestAt
+end
+
+-- A copy of an item, bigger, turning slowly in the air at `at` and glowing in a colour, for `seconds`: so that a rare
+-- find that has just sold stays in sight for its reveal. Not part of the belts: nothing else sees it.
+function Items.ghost(itemId: string, at: Vector3, glow: Color3, seconds: number)
+	if Visuals.items[itemId] == nil or host == nil then
+		return
+	end
+	local kind = kindOf(itemId)
+	local scale = 1.6
+	local made: { { part: BasePart, offset: CFrame } } = {}
+	for index, piece in kind.pieces do
+		local part = piece.part:Clone()
+		part.Name = "Ghost"
+		part.Anchored = true
+		part.CanCollide = false
+		part.CanQuery = false
+		part.CanTouch = false
+		part.CastShadow = false
+		part.Color = kind.colors[index]
+		part.Size = piece.size * scale
+		part.Parent = host
+		table.insert(made, { part = part, offset = scaled(piece, scale) })
+	end
+	if #made == 0 then
+		return
+	end
+	local light = Instance.new("PointLight")
+	light.Color = glow
+	light.Range = 10
+	light.Brightness = 3
+	light.Shadows = false
+	light.Parent = made[1].part
+	local started = os.clock()
+	local turning: RBXScriptConnection
+	turning = RunService.Heartbeat:Connect(function()
+		local age = os.clock() - started
+		if age >= seconds then
+			turning:Disconnect()
+			for _, one in made do
+				one.part:Destroy()
+			end
+			return
+		end
+		-- In and out with a little pop, bobbing gently as it turns.
+		local grow = math.min(age / 0.2, 1) * math.min((seconds - age) / 0.25, 1)
+		local frame = CFrame.new(at + Vector3.yAxis * math.sin(age * 3) * 0.3) * CFrame.Angles(0, age * 2.4, 0)
+		for _, one in made do
+			local offset = one.offset
+			one.part.CFrame = frame * (offset.Rotation + offset.Position * grow)
+		end
+	end)
 end
 
 -- Plots ---------------------------------------------------------------------------------------------------------------

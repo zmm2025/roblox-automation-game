@@ -34,7 +34,9 @@ local Shape = require("../components/Shape")
 local Store = require("../../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Text = require(ReplicatedStorage.Shared.util.Text)
+local SparkShop = require("../SparkShop")
 local Theme = require("../Theme")
+local Tooltip = require("../components/Tooltip")
 local Vide = require(ReplicatedStorage.Packages.Vide)
 local Viewport = require("../Viewport")
 local Visuals = require(ReplicatedStorage.Shared.content.Visuals)
@@ -525,14 +527,18 @@ return function(): any
 			TextXAlignment = Enum.TextXAlignment.Left,
 		}),
 
-		-- Sparks, and claiming everything.
-		New("Frame")({
+		-- Sparks, and claiming everything. Tapping the Sparks opens the Shop at what they buy.
+		New("TextButton")({
 			Name = "Sparks",
+			Text = "",
+			AutoButtonColor = false,
 			AnchorPoint = Vector2.new(1, 0.5),
 			Position = UDim2.new(1, -layout.claimAll - 14, 0.5, 0),
 			AutomaticSize = Enum.AutomaticSize.X,
 			Size = UDim2.fromOffset(0, layout.funds),
 			BackgroundTransparency = 1,
+			Activated = SparkShop.open,
+			Tooltip.attach(SparkShop.tooltip),
 			Anchors.set("codexSparks"),
 			New("UIListLayout")({
 				FillDirection = Enum.FillDirection.Horizontal,

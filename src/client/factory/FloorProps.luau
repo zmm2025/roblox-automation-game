@@ -16,6 +16,7 @@ local CrackPaths = require(ReplicatedStorage.Shared.CrackPaths)
 local Mouths = require(script.Parent.Mouths)
 local Openings = require(script.Parent.Openings)
 local Pieces = require(script.Parent.Pieces)
+local Surface = require(script.Parent.Parent.world.FloorSurface)
 local Visuals = require(ReplicatedStorage.Shared.content.Visuals)
 local Warmth = require(script.Parent.Warmth)
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
@@ -58,6 +59,7 @@ export type FloorProps = {
 	model: Model,
 	-- By their place in the content.
 	nodes: { [number]: Node },
+	mushrooms: { { x: number, z: number, parts: { [string]: BasePart } } },
 	-- The glowing part of the Core's intake, once the server has built it, and its colour.
 	core: BasePart?,
 	coreColor: Color3,
@@ -291,6 +293,16 @@ function FloorProps.new(plotIndex: number, floor: number, parent: Instance): Flo
 			}
 		end
 	end
+	-- Sink the stems to the grout and leave the spotted domes above the moss.
+	local mushrooms = {}
+	for _, pair in FloorSurface.mushrooms(plotIndex, floor) do
+		local at = middle(pair.x, pair.z, 1, 1) * CFrame.new(0, FloorSurface.GROUT, 0) * CFrame.Angles(0, pair.yaw, 0)
+		local parts = Kit.place(model, "moss_glowcaps", at, { name = "Mushroom", scale = Vector3.new(1, 1.2, 1) })
+		for _, part in parts do
+			Surface.pattern(part, plotIndex, floor, 1)
+		end
+		table.insert(mushrooms, { x = pair.x, z = pair.z, parts = parts })
+	end
 	local core = Content.core
 	local coreAt = middle(core.x, core.z, core.width, core.depth)
 	-- The Core takes things in on every side a belt can reach, marked the same way as a machine's ways in, and always
@@ -305,6 +317,7 @@ function FloorProps.new(plotIndex: number, floor: number, parent: Instance): Flo
 		floor = floor,
 		model = model,
 		nodes = nodes,
+		mushrooms = mushrooms,
 		core = nil,
 		coreColor = WHITE,
 		mouth = coreAt * Vector3.new(0, 3.2, -4),
@@ -315,6 +328,13 @@ end
 -- Hides what a layer adds round a node while something is built on it, so that it never pokes through a Drill, and
 -- shows it again once the node is clear. `isBuilt` says whether a cell of this floor has a building on it.
 function FloorProps.cover(self: FloorProps, isBuilt: (x: number, z: number) -> boolean)
+	for _, pair in self.mushrooms do
+		-- Independent of the grid fade, so leaving Build cannot reveal a pair under a machine.
+		local hidden = if isBuilt(pair.x, pair.z) then 1 else 0
+		for _, part in pair.parts do
+			part.LocalTransparencyModifier = hidden
+		end
+	end
 	local size = Content.nodeSize
 	for _, node in self.nodes do
 		if #node.dress > 0 or node.glints then

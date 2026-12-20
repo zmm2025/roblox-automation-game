@@ -9,6 +9,10 @@ def apron(a,width):
 def generator():
     a=Model('generator',1800,'#FFFFFF',output_cells_x_studs=[-2,2],tray_deck_z_studs=.74)
     apron(a,8)
+    turbine(a)
+    return a
+
+def turbine(a):
     # A low open cradle carries the turbine above both output lanes.
     for x in (-2.40,2.40):
         box(a,1.04,4.9,1.47,.18,EDGE,transform(x,.16,.74),cap=BLUE)
@@ -39,7 +43,6 @@ def generator():
     # Square fill hopper at the rear, with a recessed throat.
     m=transform(-2.63,1.22,2.08)
     band(a,[(0,.50),(.95,1.23),(1.12,1.23),(1.12,.94),(.23,.36)],[BLUE,GOLD,PALE,EDGE,F],m,n=4)
-    return a
 
 def sorter():
     a=Model('sorter',850,'#FFFFFF',tray_deck_z_studs=.74,output_cells_x_studs=[0])

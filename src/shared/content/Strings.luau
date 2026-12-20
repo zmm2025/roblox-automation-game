@@ -282,6 +282,13 @@ return {
 
 	orders = {
 		title = "Core Quest",
+		-- In the card's heading: which of the layer's quests this is. Tapping it opens the quest list.
+		count = "Quest {count}/{total}",
+		countTip = "See all of this layer's quests",
+		-- The layer's quests are all claimed and the next layer needs a Recore first: the card says so, with a button.
+		recoreTitle = "Recore to reach Layer {layer}",
+		recoreButton = "Recore",
+		recoreTip = "Tap to open the Recore",
 		sell = "Sell {count}x {item}",
 		sellTag = "Sell {count}x any {tag}",
 		complete = "Quest Complete!",
@@ -315,6 +322,7 @@ return {
 		-- On the unlock card for a boosted recipe.
 		recipeCard = "Boosted Recipe!",
 		sparkReward = "Quest reward! +{count} Sparks",
+		sparkRewardOne = "Quest reward! +{count} Spark",
 		-- A quest whose target is met waits on the card for the player to claim it.
 		met = "Quest done!",
 		claim = "Claim!",
@@ -341,7 +349,12 @@ return {
 			expired = "Rush Quest time ran out",
 			progress = "{count}/{target}",
 			reward = "+{cash} and {sparks} Sparks",
+			rewardOne = "+{cash} and 1 Spark",
 			sparks = "+{count} Sparks",
+			-- What the card says for a few seconds when it ends, in place of what it asked for.
+			won = "Rush Quest done!",
+			missed = "Rush Quest missed",
+			missedNote = "Out of time",
 		},
 	},
 
@@ -572,6 +585,7 @@ return {
 			cash = "+{cash}",
 			gemCash = "+{cash} from {count} gems",
 			sparks = "+{count} Sparks",
+			spark = "+{count} Spark",
 			event = "Event reward",
 			geodeEscaped = "Giant Geode got away",
 			rush = "Rush Quest done!",
@@ -589,8 +603,12 @@ return {
 			questCount = "Quest {count}/{total}",
 			-- When they are all done and the next layer waits for the player.
 			questsDone = "Ready!",
-			-- Shown once beside the bar, and again when it is tapped.
+			-- When they are all done but the next layer stays shut until a Recore.
+			recoreNeeded = "Recore needed",
+			-- The tooltip on the meter under the shaft, which opens the quest list.
 			questsHint = "Finish all {total} Core Quests to break through to the next layer",
+			recoreHint = "Recore to reach Layer {layer}",
+			listHint = "Tap to see this layer's quests",
 			-- Tapping the next layer while it is ready breaks through.
 			breakThroughTip = "{name}: tap to break through",
 		},
@@ -603,7 +621,6 @@ return {
 	},
 
 	build = {
-		hotbarHint = "Pick a part to build",
 		-- When a line first gets a drill's items to the Core.
 		connected = "Connected!",
 		place = "Place",
@@ -621,10 +638,9 @@ return {
 		moveHint = "Pick a building to move",
 		putDownHint = "Pick a new spot",
 		upgradeHint = "Pick a building to upgrade",
-		-- The line over the build bar while a tool is on: the tool, and what to do with it. The Stop button beside it puts
-		-- the tool away, as do right-click, Q and B.
+		-- The line over the build bar while a tool is on: the tool, and what to do with it. The tool's own key or button
+		-- again puts the tool away, as do right-click, Esc and B.
 		modeLine = "{tool}: {hint}",
-		stop = "Stop",
 		-- The Upgrade button on a building's card, and the tip over a building in the Upgrade tool: the same words.
 		offer = {
 			button = "Upgrade",
@@ -730,41 +746,35 @@ return {
 	inspect = {
 		-- A building's Level, beside its name.
 		level = "Level {tier}",
-		-- A building's numbers, each a minute at the speed the factory runs now.
-		digs = "Digs {count} {item} a min",
-		uses = "Uses {count} {item} a min",
-		makes = "Makes {count} {item} a min",
-		makesGems = "Makes {count} random Gems a min",
-		burns = "Burns {count} {item} a min",
-		boost = "Speeds up your factory +{percent}%",
-		carries = "Carries {count} items a min",
+		-- A building's numbers, each a minute at the speed the factory runs now, beside the item's picture.
+		rate = "{count}/min",
+		-- Between what goes into a building and what comes out.
+		arrow = "→",
+		-- What a Power Generator adds to the factory's speed, beside the power picture.
+		boost = "+{percent}%",
 		sells = "Sells anything you belt into it",
-		-- What a machine is making, or can make.
-		making = "Making {item}",
-		canMake = "Can make {items}",
-		-- Joins two names, and the last of several.
-		["and"] = "{first} + {second}",
-		["or"] = "{first} or {second}",
+		-- Under a Geode Cracker's rates: what comes out is a surprise.
+		randomGems = "Random Gems",
+		-- Before the pictures of what a machine can make, before it has made anything.
+		canMake = "Makes",
 		-- Whether the guide is asking for this part now, or it's only been unlocked.
 		asked = "Do this now",
 		unlocked = "Unlocked",
-		-- The keys for the part in hand, by input.
-		keys = {
-			mouse = "R turns it · Click to place · Right-click to put it away",
-			touch = "Tap a spot · Turn button · Tick to place",
-			gamepad = "X turns it · R2 places · B puts it away",
+		-- The keycaps for the part in hand, each beside a picture of what it does.
+		caps = {
+			r = "R",
+			click = "Click",
+			rightClick = "Right-click",
+			tap = "Tap",
+			drag = "Drag",
+			x = "X",
+			r2 = "R2",
+			b = "B",
 		},
-		beltKeys = {
-			mouse = "Hold and drag to lay a line",
-			touch = "Drag from the glowing spot to lay a line",
-			gamepad = "Hold R2 and move to lay a line",
-		},
-		-- An ore rock.
+		-- An ore rock: mined by hand or with a Drill, twice as fast on a rich one.
 		rock = "Ore rock",
-		rockDigs = "Mine it by hand, or put a Drill on it",
-		rich = "Rich rock: Drills dig twice as fast",
-		-- An item on a belt: its rarity or variant, and what it is worth before any boosts.
-		sellsFor = "Worth {cash}",
+		rich = "Rich rock",
+		twice = "2x",
 		geode = "Crack it for a random Gem",
 		gem = "{rarity} Gem",
 	},
@@ -1060,12 +1070,44 @@ return {
 	},
 
 	-- A rare find, as it happens.
+	-- Optional advice, on the chip at the bottom of the screen: five words at most. See state/Tips.
+	tips = {
+		upgrade_part = "Upgrade a {part}",
+		join_drill = "Belt your loose Drill",
+		shop_upgrade = "{name} in the Shop",
+		travel = "Tap a layer to ride",
+		spend_sparks = "Spend Sparks in the Shop",
+	},
+	tipChip = {
+		dismiss = "Tap to hide",
+	},
+	-- The Sparks counter's tooltip: what Sparks are for, or when the first thing they buy goes on sale.
+	sparks = {
+		spend = "Spend Sparks in the Shop",
+		locked = "Sparks buy upgrades from Layer {layer}, Quest {quest}",
+	},
+
+	-- The list of a layer's Core Quests, opened from the count on the quest card.
+	questList = {
+		title = "Core Quests",
+		layer = "Layer {layer}",
+		progress = "{count}/{target}",
+		done = "Done",
+		breakThrough = "Break through",
+		recore = "Recore",
+	},
+
 	reveals = {
 		look = "Look!",
 		slam = "{variant} {item}!",
 		slamUnknown = "{variant}!",
 		multiplier = "{count}x CASH!",
 		salePopup = "+{cash} ({count}x!)",
+		-- On the card at the bottom of the screen that names a rare find while the camera is on it: its variant and item
+		-- (or only its variant when the item isn't known), and what it multiplies its price by.
+		findTitle = "{variant} {item}!",
+		findUnknown = "{variant} find!",
+		findWorth = "{count}x cash",
 		-- Over a rare item as it sells: its variant's name, in the variant's colour, and what it fetched.
 		saleNamed = "{variant}! +{cash} ({count}x!)",
 	},
