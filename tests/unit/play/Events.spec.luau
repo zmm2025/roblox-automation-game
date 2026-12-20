@@ -25,9 +25,20 @@ local function standAt(player: any, x: number, y: number, z: number)
 	player.Character = { PrimaryPart = { Position = { X = x, Y = y, Z = z } } }
 end
 
--- Joins, and keeps what the server tells the player.
-local function join(session: any): (any, Table)
+local function server(session: any, name: string): any
+	return session.server(`src/server/play/{name}`)
+end
+
+-- Joins, and keeps what the server tells the player. Unless `isNew`, the player has their first line running already,
+-- past the quest that keeps a new player's surprises back (see rules/Calm).
+local function join(session: any, isNew: boolean?): (any, Table)
 	local player = session:join()
+	if not isNew then
+		local progress = server(session, "ProgressService")
+		for _ = 1, Content.events.calm.quest do
+			progress.completeQuest(player)
+		end
+	end
 	local heard: Table = { world = {}, rush = {}, hits = {}, strikes = {}, Wallet = nil }
 	local net = player.client("build/net/Client")
 	net.Wallet.on(function(message: any)
@@ -46,10 +57,6 @@ local function join(session: any): (any, Table)
 	stand(session, player, 2, 2)
 	session:run(0.5)
 	return player, heard
-end
-
-local function server(session: any, name: string): any
-	return session.server(`src/server/play/{name}`)
 end
 
 local function dataOf(session: any, player: any): any
@@ -90,13 +97,47 @@ local function reach(session: any, player: any, layer: number)
 	session:run(0.5)
 end
 
+describe("a new player", function()
+	it("gets no Hyper Vein, meteor of their own or event banner while they lay their first line", function()
+		local session = start()
+		local player, heard = join(session, true)
+		local events = server(session, "EventService")
+		session:run(Content.handTools.hyperVein.maxIntervalSeconds + Content.events.miniMeteor.atSeconds)
+		expect(#find(heard.world, "Vein")).toBe(0)
+		expect(dataOf(session, player).progress.miniMeteor).toBe(false)
+		-- The server's events still run, but they aren't told.
+		local told = false
+		for _, message in find(heard.world, "Schedule") do
+			told = told or message.event ~= nil
+		end
+		expect(told).toBe(false)
+		expect(events.state() ~= nil).toBe(true)
+	end)
+
+	it("hears about the next event once past the first quests", function()
+		local session = start()
+		local player, heard = join(session, true)
+		for _ = 1, Content.events.calm.quest do
+			server(session, "ProgressService").completeQuest(player)
+		end
+		session:run(Content.events.server.firstSeconds + 2)
+		local told = false
+		for _, message in find(heard.world, "Schedule") do
+			told = told or message.event ~= nil
+		end
+		-- Unless a Hyper Vein of theirs started just before, which keeps the banner back.
+		expect(told or #find(heard.world, "Vein") > 0).toBe(true)
+	end)
+end)
+
 describe("Hyper Veins", function()
 	it("come on their own after a few minutes, on the owner's floor", function()
 		local session = start()
 		local player, heard = join(session)
-		-- One that falls due while the first server event is on waits until after it.
+		-- One that falls due while the first server event is on waits until after it, and a while longer.
 		local tools = Content.handTools.hyperVein
-		session:run(tools.maxIntervalSeconds + 90 + tools.waitSeconds + 1)
+		local calm = Content.events.calm
+		session:run(tools.maxIntervalSeconds + 90 + tools.waitSeconds + calm.veinAfterEventSeconds + calm.gapSeconds)
 		local vein = last(heard.world, "Vein")
 		expect(vein ~= nil).toBe(true)
 		expect(vein.plot).toBe(session.plots.getPlot(player))
@@ -161,9 +202,10 @@ describe("Hyper Veins", function()
 		local player, heard = join(session)
 		dataOf(session, player).progress.veinRate = 2
 		local veins = server(session, "VeinService")
-		-- Long enough for one, even if it waits out a server event.
+		-- Long enough for one, even if it waits out a server event and a while after.
 		local vein = Content.handTools.hyperVein
-		session:run(vein.maxIntervalSeconds + 90 + vein.waitSeconds + 1)
+		local calm = Content.events.calm
+		session:run(vein.maxIntervalSeconds + 90 + vein.waitSeconds + calm.veinAfterEventSeconds + calm.gapSeconds)
 		session:run(Content.handTools.hyperVein.durationSeconds)
 		-- The next one is due in at most half the longest wait.
 		expect(veins.state(player).nextIn <= Content.handTools.hyperVein.maxIntervalSeconds / 2).toBe(true)
