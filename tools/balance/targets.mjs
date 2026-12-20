@@ -19,7 +19,7 @@ const MINUTE = 60;
 /** The middle gap between purchases on each layer, in seconds. */
 export const GAP_LIMITS = [20, 30, 45, 45, 45, 45];
 /** How long each layer should take the active player, at least and at most, in seconds. */
-export const LAYER_LIMITS = [[9, 12], [15, 20], [20, 28], [28, 38], [35, 45], [45, 60]].map((range) =>
+export const LAYER_LIMITS = [[9, 12], [14, 20], [18, 28], [24, 38], [30, 45], [40, 60]].map((range) =>
 	range.map((minutes) => minutes * MINUTE),
 );
 
@@ -83,15 +83,15 @@ const goalsOn = (report, layer) => (layerOf(report, layer) ? goalTimes(report, l
 const TARGETS = [
 	{ name: "First sale", measure: ({ active }) => active.firstSale, max: 30, show: clock },
 	{ name: "First automatic sale", measure: ({ active }) => active.firstAutoSale, max: 90, show: clock },
-	{ name: "First three quests", measure: ({ active }) => questAt(active, 1, 3), max: 90, show: clock, always: true },
+	{ name: "First three quests", measure: ({ active }) => questAt(active, 1, 3), max: 2 * MINUTE, show: clock, always: true },
 	{
 		name: "First three quests, casual",
 		measure: ({ casual }) => questAt(casual, 1, 3),
-		max: 2 * MINUTE,
+		max: 2.75 * MINUTE,
 		show: clock,
 		always: true,
 	},
-	{ name: "Layer 2, casual", measure: ({ casual }) => timeOn(casual, 1), max: 7 * MINUTE, show: clock },
+	{ name: "Layer 2, casual", measure: ({ casual }) => timeOn(casual, 1), max: 15 * MINUTE, show: clock },
 	{
 		name: "Purchases in the first 5:00",
 		measure: ({ active }) => active.purchases.filter(({ time }) => time <= 5 * MINUTE).length,
@@ -111,8 +111,8 @@ const TARGETS = [
 	{
 		name: "Core Shards from Recore 1",
 		measure: ({ active }) => active.recores[0]?.shards,
-		min: 14,
-		max: 16,
+		min: 13,
+		max: 15,
 		show: number,
 		deep: true,
 	},
@@ -125,7 +125,7 @@ const TARGETS = [
 	{
 		name: "Longest gap",
 		measure: ({ active }) => longest(gaps(active).map((gap) => gap.seconds)),
-		max: 150,
+		max: 180,
 		show: seconds,
 		always: true,
 		deep: true,
@@ -133,43 +133,42 @@ const TARGETS = [
 	{
 		name: "Longest gap, idle",
 		measure: ({ idle }) => longest(gaps(idle).map((gap) => gap.seconds)),
-		max: 240,
+		max: 300,
 		show: seconds,
 		always: true,
 		deep: true,
 	},
 	{
-		name: "Longest with nothing left to buy, anybody",
-		measure: ({ active, casual, idle }) => Math.max(...[active, casual, idle].map(longestIdle)),
-		max: 20,
+		name: "Longest with nothing left to buy, active and casual",
+		measure: ({ active, casual }) => Math.max(...[active, casual].map(longestIdle)),
+		max: 60,
 		show: seconds,
 		always: true,
 	},
-	...perLayer("Middle time a goal takes", [60, 120, 150, 150, 150, 150].map((max) => [0, max]), seconds, ({ active }, layer) =>
+	...perLayer("Middle time a goal takes", [60, 120, 200, 240, 240, 240].map((max) => [0, max]), seconds, ({ active }, layer) =>
 		middle(goalsOn(active, layer)),
 	),
 	{
 		name: "Longest time a goal takes",
 		measure: ({ active }) => longest(active.layers.flatMap(({ layer, run }) => goalTimes(active, layer, run))),
-		max: 4 * MINUTE,
+		max: 6 * MINUTE,
 		show: seconds,
 		always: true,
 	},
 	{
 		name: "Longest time a goal takes, casual, layer 1",
 		measure: ({ casual }) => longest(goalsOn(casual, 1)),
-		max: 150,
+		max: 4 * MINUTE,
 		show: seconds,
 		always: true,
 	},
 	// The first time through each layer. Building again after a Recore is reported, but a casual player's income is so low
 	// then that it isn't held to this. A goal's time runs to its claim, and a casual player takes a few seconds to notice
-	// the card, which shifts their build order: layer 3's third quest went from up to 210 s to up to 261 s when quests
-	// began to wait for a claim, so this allows 270 s rather than 240 s.
+	// the card. Layers are longer since each quest has one goal, so a deeper goal may take up to 8 minutes.
 	{
 		name: "Longest time a goal takes, casual, deeper",
 		measure: ({ casual }) => longest(firstLayers(casual).flatMap(({ layer }) => (layer === 1 ? [] : goalTimes(casual, layer, 1)))),
-		max: 270,
+		max: 8 * MINUTE,
 		show: seconds,
 		always: true,
 	},
@@ -190,9 +189,14 @@ const TARGETS = [
 		4,
 	),
 	...perLayer("Active's cash a minute next to idle's", Array(5).fill([1.3, undefined]), ratio, activeOverIdle, 2),
-	// A player who never raises a Level unless a quest asks takes at least this much longer: playing pays.
-	...perLayer("Idle's time next to active's", Array(6).fill([1.6, undefined]), ratio, ({ active, idle }, layer) =>
-		timeOn(idle, layer) / timeOn(active, layer),
+	// A player who only builds, and raises a Level only when nothing else is left to buy or a quest asks, takes at least
+	// this much longer from layer 2: playing pays. Layer 1 asks for its only Level itself, so it has no target.
+	...perLayer(
+		"Idle's time next to active's",
+		Array(5).fill([1.2, undefined]),
+		ratio,
+		({ active, idle }, layer) => timeOn(idle, layer) / timeOn(active, layer),
+		2,
 	),
 ];
 

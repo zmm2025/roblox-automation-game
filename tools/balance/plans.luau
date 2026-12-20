@@ -1274,7 +1274,8 @@ local six: { Step } = {
 	{
 		id = "6-star-3",
 		about = "Third star Crafter, with Storm Batteries from the third battery Crafter",
-		needs = { "5-battery-3", "6-star-2", "6-left-forge" },
+		-- The low left line's belt runs into the column that feeds it: without its Forge, raw Stardust would reach it.
+		needs = { "5-battery-3", "6-star-2", "6-left-forge", "6-low-left-forge" },
 		ops = {
 			clear(5, 7, 20, 9, 22),
 			place("sorter", 5, 7, 20, S, "storm_battery"),

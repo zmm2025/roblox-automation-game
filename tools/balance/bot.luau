@@ -1124,9 +1124,9 @@ local function isTierOnly(plan: Step): boolean
 end
 
 -- Whether a persona who doesn't upgrade leaves a step out: one that only raises a Level, unless the quest under way asks
--- for that building at that Level.
-local function isSkipped(self: Bot, plan: Step): boolean
-	if self.persona.upgrades or not isTierOnly(plan) then
+-- for that building at that Level, or `levels` says nothing else is left to buy.
+local function isSkipped(self: Bot, plan: Step, levels: boolean?): boolean
+	if self.persona.upgrades or levels or not isTierOnly(plan) then
 		return false
 	end
 	local goal = Progress.haveGoal(self.progress) :: any
@@ -1160,8 +1160,9 @@ local function layerOrder(self: Bot): { number }
 	return order
 end
 
--- What to build next. If that is nothing, the first thing that is still locked.
-local function nextStep(self: Bot): (Step?, Step?)
+-- What to build next. If that is nothing, the first thing that is still locked. A persona who doesn't upgrade looks at
+-- the Levels only when there is nothing else (`levels`).
+local function nextStep(self: Bot, levels: boolean?): (Step?, Step?)
 	local locked: Step?, needless: Step? = nil, nil
 	for _, layer in layerOrder(self) do
 		for _, plan in Plans[layer] do
@@ -1169,7 +1170,7 @@ local function nextStep(self: Bot): (Step?, Step?)
 				continue
 			end
 			local first = firstNeed(self, plan)
-			if isSkipped(self, plan) or isSkipped(self, first) then
+			if isSkipped(self, plan, levels) or isSkipped(self, first, levels) then
 				continue
 			elseif not (isUnlocked(self, plan) and isUnlocked(self, first)) then
 				locked = locked or first
@@ -1179,6 +1180,12 @@ local function nextStep(self: Bot): (Step?, Step?)
 			else
 				return first, nil
 			end
+		end
+	end
+	if needless == nil and not levels and not self.persona.upgrades then
+		local level = nextStep(self, true)
+		if level then
+			return level, locked
 		end
 	end
 	return needless, locked

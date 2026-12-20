@@ -12,7 +12,8 @@ export type Persona = {
 	about: string,
 	-- Mines by hand after the first drill is running.
 	mines: boolean,
-	-- Raises buildings a Level. A player who doesn't still raises what a quest asks for.
+	-- Raises buildings a Level whenever it pays. A player who doesn't still raises what a quest asks for, and raises
+	-- Levels when nothing else is left to buy.
 	upgrades: boolean,
 	-- Multiplies every time below.
 	slowness: number,
@@ -69,7 +70,7 @@ local personas: { [string]: Persona } = {
 		claimSeconds = 6,
 	},
 	idle = {
-		about = "Builds new lines and waits while saving up. Never raises a building's Level unless a quest asks, and has nothing to do with Hyper Veins, Rush Quests or events",
+		about = "Never mines by hand and builds new lines. Raises a building's Level only when nothing else is left to buy or a quest asks, and has nothing to do with Hyper Veins, Rush Quests or events",
 		mines = false,
 		upgrades = false,
 		slowness = 1,
