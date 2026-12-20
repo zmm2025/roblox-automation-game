@@ -173,6 +173,9 @@ function Lane.tipShown(): boolean
 	return Store.tip() ~= nil and Store.screen() == nil and Store.cinematic() == nil
 end
 
+-- How much of the screen's height the bars that close in for a rare find's reveal take, at the top and at the bottom.
+Lane.REVEAL_BARS = 0.11
+
 -- Where the column stands, and how high it may reach, on a screen this size. Pure, for the tests.
 function Lane.bounds(
 	placed: HudLayout.Placed,
@@ -271,6 +274,10 @@ function Lane.current(): Now
 		add("toast", toastTall)
 	end
 	local top, bottom, centre = Lane.bounds(placed, size, look, building, compact)
+	if Store.reveal() then
+		-- Clear of the bar that closes in at the bottom of the screen for a rare find, so its card shows whole.
+		bottom = math.min(bottom, size.Y * (1 - Lane.REVEAL_BARS) - look.gap)
+	end
 	local lane = NoticeLane.place({ top = top, bottom = bottom, gap = look.gap, rows = rows })
 	if lane.hidden and toast and not waiting then
 		-- No room at the bottom: the toast goes along the top, under Roblox's bar, and the rest wait.

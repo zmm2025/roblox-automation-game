@@ -33,7 +33,7 @@ local FADE = TweenInfo.new(0.55, Enum.EasingStyle.Quad, Enum.EasingDirection.Out
 local SLAM = TweenInfo.new(0.32, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 local RAYS = 14
 local SPIN_DEGREES = 40
-local BARS = 0.11 -- of the screen's height
+local BARS = Lane.REVEAL_BARS
 local RAINBOW_SECONDS = 1.6
 
 local function colorOf(variant: string?): Color3
