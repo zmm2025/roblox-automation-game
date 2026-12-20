@@ -27,6 +27,7 @@ export type Mark = {
 	beam: Beam,
 	light: PointLight,
 	label: TextLabel,
+	icon: ImageLabel?,
 	billboard: BillboardGui,
 	-- When its word came up, by os.clock.
 	since: number,
@@ -35,6 +36,8 @@ export type Mark = {
 	tinted: Color3,
 	-- How much wider than usual its word is drawn: more than 1 for one with an icon and a few words.
 	wide: number,
+	-- How much taller than usual its word is drawn, for the lines it has.
+	tall: number,
 	tint: (self: Mark, color: Color3) -> (),
 	place: (self: Mark, foot: Vector3, clock: number) -> (),
 	-- Changes its word.
@@ -101,9 +104,20 @@ function Marks.labelSize(age: number): Vector2
 	return LABEL_BIG:Lerp(LABEL_SMALL, eased)
 end
 
+-- How much of the word's height the icon takes on a word of one line.
+local ICON_SHARE = 0.9
+-- How much taller the word is drawn for each line after the first.
+local LINE_TALL = 0.75
+
+-- How much taller than usual a word is drawn, for the lines it has: one line is drawn as usual.
+function Marks.tallFor(text: string): number
+	local _, breaks = string.gsub(text, "\n", "")
+	return 1 + LINE_TALL * breaks
+end
+
 local function place(self: Mark, foot: Vector3, clock: number)
 	local beat = Marks.breath(clock, Comfort.still())
-	local size = Marks.labelSize(os.clock() - self.since) * Vector2.new(self.wide, 1)
+	local size = Marks.labelSize(os.clock() - self.since) * Vector2.new(self.wide, self.tall)
 	local wanted = UDim2.fromOffset(math.round(size.X), math.round(size.Y))
 	if self.billboard.Size ~= wanted then
 		self.billboard.Size = wanted
@@ -129,6 +143,11 @@ end
 local function say(self: Mark, text: string)
 	if self.label.Text ~= text then
 		self.label.Text = text
+		self.tall = Marks.tallFor(text)
+		if self.icon then
+			-- As big as on a word of one line, however many lines this one has.
+			self.icon.Size = UDim2.fromScale(ICON_SHARE / self.tall, ICON_SHARE / self.tall)
+		end
 	end
 end
 
@@ -244,7 +263,7 @@ local function newMark(name: string, color: Color3, text: string, icon: string?,
 		art.BackgroundTransparency = 1
 		art.AnchorPoint = Vector2.new(0, 0.5)
 		art.Position = UDim2.fromScale(0.03, 0.5)
-		art.Size = UDim2.fromScale(0.9, 0.9)
+		art.Size = UDim2.fromScale(ICON_SHARE, ICON_SHARE)
 		art.SizeConstraint = Enum.SizeConstraint.RelativeYY
 		art.Image = picture.Image
 		art.ImageRectOffset = picture.ImageRectOffset
@@ -267,12 +286,14 @@ local function newMark(name: string, color: Color3, text: string, icon: string?,
 		beam = beam,
 		light = light,
 		label = label,
+		icon = pill:FindFirstChild("Icon") :: ImageLabel?,
 		billboard = billboard,
 		since = os.clock(),
 		sparks = sparks,
 		color = color,
 		tinted = color,
 		wide = wide or 1,
+		tall = Marks.tallFor(text),
 		tint = tint,
 		place = place,
 		say = say,

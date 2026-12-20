@@ -43,6 +43,24 @@ describe("the notices' column", function()
 		expect(placed.tops[#rows] >= 420 - 0.001).toBe(true)
 	end)
 
+	it("keeps a card's glow clear of the rows above and below it, and of the bar", function()
+		-- A tip, a find's card with its glow, and a toast, over a build bar whose top is at 700.
+		local rows, pads = { 36, 96, 40 }, { 0, 17, 0 }
+		for _, top in { 300, 520 } do
+			local placed = NoticeLane.place({ top = top, bottom = 692, gap = 8, rows = rows, pads = pads })
+			local s = placed.scale
+			local glowTop, glowBottom = placed.tops[2] - 17 * s, placed.tops[2] + (96 + 17) * s
+			-- The tip's top is below the glow, and the toast's bottom above it, by the gap.
+			expect(placed.tops[1] - glowBottom >= 8 * s - 0.001).toBe(true)
+			expect(glowTop - (placed.tops[3] + 40 * s) >= 8 * s - 0.001).toBe(true)
+			expect(placed.tops[1] + 36 * s <= 692 + 0.001).toBe(true)
+			expect(placed.tops[3] >= top - 0.001).toBe(true)
+		end
+		-- With the card at the bottom, its glow stays above the bar.
+		local alone = NoticeLane.place({ top = 300, bottom = 692, gap = 8, rows = { 96 }, pads = { 17 } })
+		expect(alone.tops[1] + 96 + 17 <= 692).toBe(true)
+	end)
+
 	it("waits when there isn't room even at its smallest", function()
 		local placed = NoticeLane.place({ top = 170, bottom = 190, gap = 4, rows = { 28, 28 } })
 		expect(placed.hidden).toBe(true)

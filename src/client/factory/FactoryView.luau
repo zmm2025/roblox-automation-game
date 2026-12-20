@@ -187,7 +187,8 @@ local function showSale(view: PlotView.PlotView, event: any)
 	if art then
 		local color = Colors.of(art.color)
 		Effects.burst(at, color, art.burst, true)
-		Effects.ring(position, color, 10)
+		-- A soft pool of its colour on the floor, never a ring with an edge.
+		Effects.glow(position, color, 10)
 	else
 		Effects.burst(at, Colors.of(Visuals.items[event.item].color), 5)
 	end

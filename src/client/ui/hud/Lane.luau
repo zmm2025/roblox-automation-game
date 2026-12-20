@@ -72,6 +72,10 @@ Lane.COMPACT = {
 -- How much bigger a rare find's toast is, by its variant: a little, so that a better find looks it without taking over.
 Lane.VARIANT_SCALE = { shiny = 1, golden = 1.12, prismatic = 1.2, voidheart = 1.26 } :: { [string]: number }
 
+-- How far a find's card glows out past its edge, on every side: its glow is 7 wider than the card each way, with a
+-- 10 thick stroke outside that (see hud/Notices). Kept clear of the rest of the column.
+Lane.CARD_GLOW = 17
+
 -- The cards for something new, at the bottom in the middle: how wide and tall they are drawn, and how big on a phone.
 local MOMENT = { width = 520, height = 142, compactScale = 0.62 }
 Lane.MOMENT_HEIGHT = MOMENT.height
@@ -252,17 +256,19 @@ function Lane.current(): Now
 	local placed = Placed.now()
 	local building = Store.buildActive()
 	local rows: { number } = {}
+	local pads: { number } = {}
 	local names: { string } = {}
-	local function add(name: string, height: number)
+	local function add(name: string, height: number, pad: number?)
 		table.insert(names, name)
 		table.insert(rows, height)
+		table.insert(pads, pad or 0)
 	end
 	if Lane.tipShown() and not waiting then
 		add("tip", look.tip)
 	end
 	local kind = Lane.cardKind()
 	if kind then
-		add("card", cardHeight(kind, look))
+		add("card", cardHeight(kind, look), if kind == "summary" then Lane.CARD_GLOW else 0)
 	end
 	if Store.look() and not waiting then
 		add("look", look.look)
@@ -278,7 +284,7 @@ function Lane.current(): Now
 		-- Clear of the bar that closes in at the bottom of the screen for a rare find, so its card shows whole.
 		bottom = math.min(bottom, size.Y * (1 - Lane.REVEAL_BARS) - look.gap)
 	end
-	local lane = NoticeLane.place({ top = top, bottom = bottom, gap = look.gap, rows = rows })
+	local lane = NoticeLane.place({ top = top, bottom = bottom, gap = look.gap, rows = rows, pads = pads })
 	if lane.hidden and toast and not waiting then
 		-- No room at the bottom: the toast goes along the top, under Roblox's bar, and the rest wait.
 		return along(math.max(Viewport.strip().height, hud.top) + 2, size.Y)

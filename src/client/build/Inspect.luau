@@ -34,6 +34,7 @@ local InspectCard = require("../ui/hud/InspectCard")
 local ItemPick = require(script.Parent.ItemPick)
 local Items = require(script.Parent.Parent.factory.Items)
 local Kinds = require(script.Parent.Parent.factory.Kinds)
+local HudLayout = require("../ui/HudLayout")
 local Lane = require("../ui/hud/Lane")
 local Orders = require(script.Parent.Orders)
 local Placed = require("../ui/hud/Placed")
@@ -51,6 +52,9 @@ local Inspect = {}
 
 -- How long a card shown by a tap stays.
 local TAP_SECONDS = 5
+-- On the mouse's way over to a card's button, something else under it takes the card only once the mouse rests on it
+-- this long, so a belt or an item it passes over doesn't snatch the card away.
+local PASS_SECONDS = 0.4
 -- How near a ray an item that isn't on a belt has to be, in studs.
 local ITEM_REACH = 1.4
 -- How often the card's words are worked out again.
@@ -91,6 +95,8 @@ local lastSpot: CardSpot.Spot? = nil
 local lastFrom: CardSpot.Point? = nil
 -- Set while the card is kept up for the mouse on its way over to it, or on it.
 local isHeld = false
+-- What else the mouse is over on its way to the card, and since when.
+local passing: { key: string, since: number }? = nil
 
 -- The plot's speed for drills and machines, with what power adds.
 local function speedOf(plotIndex: number): number
@@ -422,11 +428,23 @@ local function pointedAt(now: number): Subject?
 	if mode == "mouse" and hasButton and (isOnCard(point) or isOnTheWay(point)) then
 		local found = if isOnCard(point) then nil else along(Aim.ray(point), point)
 		if found == nil or (shown and found.key == shown.key) then
+			passing = nil
 			isHeld = found == nil
 			return if found then found else shown
 		end
+		local over = passing
+		if over == nil or over.key ~= found.key then
+			over = { key = found.key, since = now }
+			passing = over
+		end
+		if now - (over :: { key: string, since: number }).since < PASS_SECONDS then
+			isHeld = true
+			return shown
+		end
+		passing = nil
 		return found
 	end
+	passing = nil
 	if mode == "mouse" and Aim.isOverUi(point) then
 		return nil
 	end
@@ -440,15 +458,24 @@ local function hudNow(): CardSpot.Hud
 	local lane = if compact then Lane.COMPACT else Lane.REGULAR
 	local jump = Viewport.jumpButton()
 	local newCard = Lane.newCard(size, compact)
+	local jumpRect = if jump
+		then { left = jump.left, top = jump.top, right = jump.left + jump.width, bottom = jump.top + jump.height }
+		else nil
+	local extra = {}
+	if newCard then
+		table.insert(extra, newCard)
+	end
+	if not Store.buildActive() then
+		-- The hammer, which the tools replace while building.
+		table.insert(extra, HudLayout.hammer(compact, size.X, size.Y, jumpRect))
+	end
 	return {
 		placed = Placed.now(),
 		screen = { x = size.X, y = size.Y },
 		compact = compact,
 		laneWidth = lane.width,
-		jump = if jump
-			then { left = jump.left, top = jump.top, right = jump.left + jump.width, bottom = jump.top + jump.height }
-			else nil,
-		extra = if newCard then { newCard } else nil,
+		jump = jumpRect,
+		extra = extra,
 	}
 end
 
