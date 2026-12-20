@@ -65,6 +65,8 @@ local liftConfig = 0
 local keepRot = false
 -- The building that is being moved.
 local carried: number? = nil
+-- The tool whose key took the player into build mode from play, if one did. Putting that tool away takes them back out.
+local fromPlay: Store.Tool? = nil
 
 -- A drag that is under way, and the touch that's doing it.
 local drag: Intent.Drag? = nil
@@ -585,6 +587,7 @@ local function chooseSlot(index: number)
 	elseif slot and screen == nil and Store.buildPart() == slot.buildingId then
 		Store.selectSlot(nil)
 	elseif Store.buildActive() or enter() then
+		fromPlay = nil
 		Store.selectSlot(index)
 	end
 end
@@ -642,22 +645,32 @@ local function rotate()
 	end
 end
 
+-- Turns a tool on or off, the same way for every tool. Off, a tool that a key brought the player into build mode with
+-- takes them back out, to where they were.
+local function switchTool(tool: Store.Tool, on: boolean)
+	if not on and fromPlay == tool and Store.buildTool() == tool then
+		fromPlay = nil
+		Store.setBuildActive(false)
+		return
+	end
+	fromPlay = nil
+	Store.setBuildTool(if on then tool else "place")
+	upgradedRest = nil
+	intentKey = ""
+end
+
 local function cancel()
+	local tool = Store.buildTool()
 	if drag or moveTouch then
 		letGo()
 	elseif carried then
 		dropCarried()
+	elseif tool ~= "place" then
+		switchTool(tool, false)
 	else
 		Store.cancelBuild()
 	end
 	pinned = nil
-end
-
--- Turns a tool on or off, the same way for every tool.
-local function switchTool(tool: Store.Tool, on: boolean)
-	Store.setBuildTool(if on then tool else "place")
-	upgradedRest = nil
-	intentKey = ""
 end
 
 -- A tool's key or its button: see ToolKeys. `act` uses the tool on the picked building.
@@ -700,15 +713,21 @@ local function move()
 	useTool("move", pickUp)
 end
 
--- F outside build mode, with no card offering an upgrade: into build mode with the Upgrade tool on, as the Build button
--- and then the Upgrade button would. Nothing is spent until the player clicks a building.
-function BuildMode.upgradeHere()
+-- A tool's key outside build mode (X, F or G): into build mode with that tool on, as the Build button and then the
+-- tool's button would. Nothing happens until the player clicks a building, and the same key again goes back out.
+function BuildMode.toolHere(tool: Store.Tool)
 	if Store.buildActive() or Store.screen() ~= nil then
 		return
 	end
 	if enter() then
-		switchTool("upgrade", true)
+		switchTool(tool, true)
+		fromPlay = tool
 	end
+end
+
+-- F outside build mode, with no card offering an upgrade.
+function BuildMode.upgradeHere()
+	BuildMode.toolHere("upgrade")
 end
 
 -- Touch ---------------------------------------------------------------------------------------------------------------
@@ -882,6 +901,12 @@ local function listen()
 	Input.onPressed("Remove", remove)
 	Input.onPressed("Move", move)
 	Input.onPressed("Upgrade", upgrade)
+	Input.onPressed("RemoveHere", function()
+		BuildMode.toolHere("remove")
+	end)
+	Input.onPressed("MoveHere", function()
+		BuildMode.toolHere("move")
+	end)
 	Input.onPressed("Copy", function()
 		local id = subject()
 		if id then
@@ -1047,6 +1072,7 @@ local function frame(dt: number)
 		wasActive = isActive
 		refreshAt = 0
 		if not isActive then
+			fromPlay = nil
 			tidy()
 			Links.hide()
 			ChannelTags.hide()
