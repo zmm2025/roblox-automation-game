@@ -50,6 +50,20 @@ local LABEL_GAP = 12
 
 local KEY = "{key}"
 
+-- The glow round what the guide points at: how far past its edges each of its two layers reaches, in design pixels,
+-- and how see-through each is at the faint and the bright end of a beat. It is a child of what it points at, so it
+-- grows and shrinks with it as one piece, and it has no outline.
+local GLOW = {
+	regular = { outer = 24, inner = 10 },
+	compact = { outer = 14, inner = 6 },
+	outerFaint = 0.82,
+	outerBright = 0.6,
+	innerFaint = 0.62,
+	innerBright = 0.32,
+}
+-- How far the arrow's point keeps from what it points at, at the near end of its bob.
+local POINT_GAP = 6
+
 local RING_ROUND = Placed.RING_ROUND
 
 local function Line(compact: boolean): any
@@ -239,15 +253,6 @@ local function Finger(): any
 		Visible = false,
 		ZIndex = 8,
 	})
-	local ring: Frame = New("Frame")({
-		Name = "Ring",
-		BackgroundTransparency = 1,
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Visible = false,
-		ZIndex = 7,
-		Shape.corner(18),
-		Shape.outline(5, Theme.colors.gold),
-	})
 	local note: TextLabel = Label({
 		Name = "Note",
 		Text = "",
@@ -256,22 +261,75 @@ local function Finger(): any
 		Visible = false,
 		ZIndex = 8,
 	})
-	local ringStroke = ring:FindFirstChildOfClass("UIStroke") :: UIStroke
 	local root: Frame = New("Frame")({
 		Name = "Finger",
 		BackgroundTransparency = 1,
 		Size = UDim2.fromScale(1, 1),
 		arrow,
-		ring,
 		note,
 	})
+
+	-- The glow, and what it is in.
+	local glowOn: GuiObject? = nil
+	local glow: Frame? = nil
+	local outer: Frame? = nil
+	local inner: Frame? = nil
+	-- A button's glow goes in the part of it that breathes, behind its face, so that it keeps with the button as it
+	-- breathes and squashes. Anything else gets it as its first child, behind what is in it.
+	local function hostOf(target: GuiObject): (Instance, UDim)
+		local body = target:FindFirstChild("Body")
+		local breathing = if body then body:FindFirstChild("Breathing") else nil
+		local lip = if breathing then breathing:FindFirstChild("Lip") else nil
+		local corner = if lip then lip:FindFirstChildOfClass("UICorner") else target:FindFirstChildOfClass("UICorner")
+		return breathing or target, if corner then corner.CornerRadius else UDim.new(0, 16)
+	end
+	local function layer(name: string, grow: number, corner: UDim): Frame
+		return New("Frame")({
+			Name = name,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.new(1, grow, 1, grow),
+			BackgroundColor3 = Theme.colors.gold,
+			BackgroundTransparency = 1,
+			New("UICorner")({
+				CornerRadius = if corner.Scale > 0 then corner else UDim.new(0, corner.Offset + grow / 2),
+			}),
+		})
+	end
+	local function glowAt(target: GuiObject?)
+		if target == glowOn then
+			return
+		end
+		if glow then
+			glow:Destroy()
+		end
+		glow, outer, inner, glowOn = nil, nil, nil, target
+		if target then
+			local host, corner = hostOf(target)
+			local look = if Vide.untrack(Viewport.compact) then GLOW.compact else GLOW.regular
+			outer = layer("Outer", look.outer, corner)
+			inner = layer("Inner", look.inner, corner)
+			glow = New("Frame")({
+				Name = "GuideGlow",
+				BackgroundTransparency = 1,
+				Size = UDim2.fromScale(1, 1),
+				ZIndex = 0,
+				outer,
+				inner,
+			});
+			(glow :: Frame).Parent = host
+		end
+	end
+	Vide.cleanup(function()
+		glowAt(nil)
+	end)
 
 	-- Puts the arrow's point somewhere, in pixels from the root's corner. `turn` is which way it points: 0 is down.
 	local function aim(x: number, y: number, turn: number, beat: number)
 		local scale = Viewport.scale()
 		local back = math.rad(turn)
 		-- Away from what it points at.
-		local out = Vector2.new(math.sin(back), -math.cos(back)) * (ARROW / 2 + 4 + BOB * beat)
+		local out = Vector2.new(math.sin(back), -math.cos(back)) * (ARROW / 2 + POINT_GAP + BOB * beat)
 		arrow.AnchorPoint = Vector2.new(0.5, 0.5)
 		arrow.Position = UDim2.fromOffset(x / scale + out.X, y / scale + out.Y)
 		arrow.Rotation = turn
@@ -285,7 +343,6 @@ local function Finger(): any
 		local anchor = if name then Anchors.get(name) else nil
 		local isBusy = Vide.untrack(Store.cinematic) ~= nil or Vide.untrack(Store.reveal) ~= nil
 		if anchor and not isBusy and isSeen(anchor, size + corner) then
-			local scale = Viewport.scale()
 			local around = if name and RING_ROUND[name] then Anchors.get(RING_ROUND[name]) else nil
 			local whole = around ~= nil and isSeen(around, size + corner)
 			if around and whole then
@@ -293,14 +350,12 @@ local function Finger(): any
 			end
 			local at, span = anchor.AbsolutePosition - corner, anchor.AbsoluteSize
 			local middle = at + span / 2
-			ring.Position = UDim2.fromOffset(middle.X / scale, middle.Y / scale)
-			-- Closer and thinner on a phone, where what is beside the target is close to it.
-			local compact = Vide.untrack(Viewport.compact)
-			-- Round a whole card it stays close, inside the room HudLayout leaves over the guide's line.
-			local grow = if whole then 2 + 4 * beat elseif compact then 4 + 4 * beat else 10 + 8 * beat
-			ring.Size = UDim2.fromOffset(span.X / scale + grow, span.Y / scale + grow)
-			ringStroke.Thickness = if compact then 3 else 5
-			ring.Visible = true
+			-- One soft glow, brighter and fainter with the beat; its size keeps with what it is in.
+			glowAt(anchor)
+			if outer and inner then
+				outer.BackgroundTransparency = GLOW.outerFaint + (GLOW.outerBright - GLOW.outerFaint) * beat
+				inner.BackgroundTransparency = GLOW.innerFaint + (GLOW.innerBright - GLOW.innerFaint) * beat
+			end
 			if middle.X < size.X * 0.2 then
 				aim(at.X + span.X, middle.Y, 90, beat)
 			elseif middle.X > size.X * 0.6 and middle.Y < size.Y * 0.4 then
@@ -313,7 +368,7 @@ local function Finger(): any
 			end
 			return
 		end
-		ring.Visible = false
+		glowAt(nil)
 		arrow.Visible = false
 		note.Visible = false
 

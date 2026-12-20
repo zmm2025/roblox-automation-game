@@ -36,13 +36,15 @@ function Shape.outline(thickness: number, color: (Color3 | () -> Color3)?): any
 	})
 end
 
--- A light edge just inside the shape, brightest at the top, so it looks raised.
-function Shape.bevel(radius: number, strength: number?): any
+-- A light edge just inside the shape, brightest at the top, so it looks raised. It goes over what is drawn in the
+-- shape unless given a lower `zIndex`: a shape whose children reach its edge, such as a window's title bar and the
+-- icon and close button that stand out of it, keeps it under them.
+function Shape.bevel(radius: number, strength: number?, zIndex: number?): any
 	return New("Frame")({
 		Name = "Bevel",
 		BackgroundTransparency = 1,
 		Size = UDim2.fromScale(1, 1),
-		ZIndex = 5,
+		ZIndex = zIndex or 5,
 		Shape.corner(radius),
 		New("UIStroke")({
 			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,

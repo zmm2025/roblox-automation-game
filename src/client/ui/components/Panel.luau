@@ -28,7 +28,8 @@ return function(props: Props): any
 		Shape.corner(radius),
 		Shape.fill(props.fill or Theme.fills.panel),
 		Shape.outline(props.stroke or Theme.stroke.thick),
-		Shape.bevel(radius, 0.35),
+		-- Under the contents, so that nothing in the panel that reaches its edge is crossed by the bevel's line.
+		Shape.bevel(radius, 0.35, 1),
 		props.modifier,
 
 		New("Frame")({

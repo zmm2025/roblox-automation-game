@@ -14,6 +14,7 @@ local New = require("../New")
 local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
 local Pressable = require("../components/Pressable")
 local Progress = require(ReplicatedStorage.Shared.rules.Progress)
+local ScrollBox = require("../components/ScrollBox")
 local Shape = require("../components/Shape")
 local Store = require("../../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
@@ -458,19 +459,28 @@ return function(): any
 				return NumberFormat.commas(Store.sparks())
 			end, "sparks", 2),
 		}),
-		New("ScrollingFrame")({
-			Name = "Upgrades",
-			BackgroundTransparency = 1,
-			BorderSizePixel = 0,
-			Position = UDim2.fromOffset(0, layout.funds + layout.pad),
-			Size = UDim2.new(1, 0, 1, -layout.funds - layout.pad - 6),
-			CanvasSize = UDim2.new(),
-			AutomaticCanvasSize = Enum.AutomaticSize.Y,
-			ScrollBarThickness = 8,
-			ScrollBarImageColor3 = Theme.colors.muted,
+		-- Set in from the window's edges, so that the rows it clips and its scroll bar stay inside the window's rounded
+		-- corners.
+		ScrollBox.View({
+			Name = "UpgradesBox",
+			radius = layout.pad,
+			thickness = 6,
+			Position = UDim2.fromOffset(layout.pad - ScrollBox.inset(layout.pad), layout.funds + layout.pad),
+			Size = UDim2.new(1, -(layout.pad - ScrollBox.inset(layout.pad)) * 2, 1, -layout.funds - layout.pad * 2),
+			frame = {
+				Name = "Upgrades",
+				Vide.action(function(instance: Instance)
+					local frame = instance :: ScrollingFrame
+					for _, property in { "CanvasPosition", "AbsoluteWindowSize", "AbsoluteCanvasSize" } do
+						frame:GetPropertyChangedSignal(property):Connect(function()
+							measure(frame)
+						end)
+					end
+					measure(frame)
+				end),
+			},
 			New("UIPadding")({
-				PaddingLeft = UDim.new(0, layout.pad),
-				PaddingRight = UDim.new(0, layout.pad),
+				PaddingRight = UDim.new(0, 4),
 				PaddingTop = UDim.new(0, 6),
 				PaddingBottom = UDim.new(0, 10),
 			}),
@@ -479,22 +489,13 @@ return function(): any
 				Padding = UDim.new(0, layout.gap),
 			}),
 			rows,
-			Vide.action(function(instance: Instance)
-				local frame = instance :: ScrollingFrame
-				for _, property in { "CanvasPosition", "AbsoluteWindowSize", "AbsoluteCanvasSize" } do
-					frame:GetPropertyChangedSignal(property):Connect(function()
-						measure(frame)
-					end)
-				end
-				measure(frame)
-			end),
 		}),
 		New("Frame")({
 			Name = "More",
 			AnchorPoint = Vector2.new(0, 1),
-			-- Inside the window's rounded corners.
-			Position = UDim2.new(0, layout.pad, 1, -4),
-			Size = UDim2.new(1, -layout.pad * 2 - 8, 0, fade),
+			-- Over the bottom of the list, inside the window's rounded corners and clear of the scroll bar.
+			Position = UDim2.new(0, layout.pad, 1, -layout.pad),
+			Size = UDim2.new(1, -layout.pad * 2 - 12, 0, fade),
 			BackgroundColor3 = Theme.fills.panel.bottom,
 			BorderSizePixel = 0,
 			ZIndex = 5,

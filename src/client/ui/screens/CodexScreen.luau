@@ -29,6 +29,7 @@ local Pressable = require("../components/Pressable")
 local Progress = require(ReplicatedStorage.Shared.rules.Progress)
 local RecipeBook = require(ReplicatedStorage.Shared.rules.RecipeBook)
 local ProgressBar = require("../components/ProgressBar")
+local ScrollBox = require("../components/ScrollBox")
 local Shape = require("../components/Shape")
 local Store = require("../../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
@@ -1058,26 +1059,29 @@ return function(): any
 		table.insert(pageFrames, Page(page))
 	end
 
-	grid = New("ScrollingFrame")({
-		Name = "Grid",
-		BackgroundTransparency = 1,
-		BorderSizePixel = 0,
-		Position = UDim2.fromOffset(0, layout.header + layout.pad),
-		Size = UDim2.new(1, -layout.pane - layout.pad, 1, -layout.header - layout.pad - 4),
-		CanvasSize = UDim2.new(),
-		AutomaticCanvasSize = Enum.AutomaticSize.Y,
-		ScrollBarThickness = if layout == COMPACT then 6 else 8,
-		ScrollBarImageColor3 = Theme.colors.muted,
-		ScrollingDirection = Enum.ScrollingDirection.Y,
+	-- Set in from the window's edges like the page beside it, so that nothing it clips reaches into the window's
+	-- rounded corner, and its scroll bar stays clear of the layers.
+	local gridBox = ScrollBox.View({
+		Name = "GridBox",
+		radius = layout.card * 0.22,
+		thickness = if layout == COMPACT then 5 else 6,
+		Position = UDim2.fromOffset(layout.pad, layout.header + layout.pad),
+		Size = UDim2.new(1, -layout.pane - layout.pad * 3, 1, -layout.header - layout.pad * 2),
+		frame = {
+			Name = "Grid",
+			Selectable = true,
+			Vide.action(function(instance)
+				grid = instance :: ScrollingFrame
+			end),
+		},
 		New("UIPadding")({
-			PaddingLeft = UDim.new(0, layout.pad),
-			PaddingRight = UDim.new(0, layout.pad),
+			PaddingRight = UDim.new(0, 4),
 			PaddingTop = UDim.new(0, 10),
-			PaddingBottom = UDim.new(0, 12),
+			PaddingBottom = UDim.new(0, 4),
 		}),
 		New("UIListLayout")({ SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, layout.gap + 4) }),
 		pageFrames,
-	}) :: any
+	})
 
 	-- The page --------------------------------------------------------------------------------------------------------
 
@@ -1590,30 +1594,26 @@ return function(): any
 		return backWidth() + layout.big + layout.gap
 	end
 
-	local pane = New("ScrollingFrame")({
-		Name = "Pane",
+	-- Its scroll bar runs inside the rounded box, top to bottom, and what scrolls is clipped inside its corners.
+	local pane = ScrollBox.View({
+		Name = "PaneBox",
+		radius = layout.card * 0.22,
+		fill = Theme.fills.panelDeep,
+		thickness = 4,
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, -layout.pad, 0, layout.header + layout.pad),
 		Size = UDim2.new(0, layout.pane, 1, -layout.header - layout.pad * 2),
-		BackgroundColor3 = Theme.colors.white,
-		BorderSizePixel = 0,
-		CanvasSize = UDim2.new(),
-		AutomaticCanvasSize = Enum.AutomaticSize.Y,
-		ScrollBarThickness = 4,
-		ScrollBarImageColor3 = Theme.colors.muted,
-		ScrollingDirection = Enum.ScrollingDirection.Y,
-		Selectable = false,
-		Shape.corner(layout.card * 0.22),
-		Shape.fill(Theme.fills.panelDeep),
-		Shape.outline(Theme.stroke.medium),
-		Vide.action(function(instance)
-			paneFrame = instance :: ScrollingFrame
-		end),
+		frame = {
+			Name = "Pane",
+			Vide.action(function(instance)
+				paneFrame = instance :: ScrollingFrame
+			end),
+		},
 		New("UIPadding")({
-			PaddingLeft = UDim.new(0, layout.gap),
-			PaddingRight = UDim.new(0, layout.gap),
-			PaddingTop = UDim.new(0, layout.gap),
-			PaddingBottom = UDim.new(0, layout.gap),
+			PaddingLeft = UDim.new(0, 3),
+			PaddingRight = UDim.new(0, 3),
+			PaddingTop = UDim.new(0, 3),
+			PaddingBottom = UDim.new(0, 3),
 		}),
 		New("UIListLayout")({
 			SortOrder = Enum.SortOrder.LayoutOrder,
@@ -1713,7 +1713,7 @@ return function(): any
 		BackgroundTransparency = 1,
 		Size = UDim2.fromScale(1, 1),
 		header,
-		grid,
+		gridBox,
 		pane,
 	})
 
