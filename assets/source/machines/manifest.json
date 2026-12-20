@@ -10,7 +10,7 @@
       },
       "objects": {
         "Body": {
-          "triangles": 1168,
+          "triangles": 1028,
           "origin_studs": [
             0.0,
             0.0,
@@ -153,7 +153,7 @@
       },
       "objects": {
         "Body": {
-          "triangles": 2246,
+          "triangles": 1686,
           "origin_studs": [
             0.0,
             0.0,
@@ -296,7 +296,7 @@
       },
       "objects": {
         "Body": {
-          "triangles": 1954,
+          "triangles": 1394,
           "origin_studs": [
             0.0,
             0.0,
@@ -443,7 +443,7 @@
       },
       "objects": {
         "Body": {
-          "triangles": 2574,
+          "triangles": 1734,
           "origin_studs": [
             0.0,
             0.0,
@@ -587,7 +587,7 @@
       },
       "objects": {
         "Body": {
-          "triangles": 2780,
+          "triangles": 2220,
           "origin_studs": [
             0.0,
             0.0,
@@ -608,7 +608,7 @@
           ]
         },
         "Glow": {
-          "triangles": 68,
+          "triangles": 188,
           "origin_studs": [
             0.0,
             0.0,
@@ -726,7 +726,7 @@
       },
       "objects": {
         "Body": {
-          "triangles": 2122,
+          "triangles": 1562,
           "origin_studs": [
             0.0,
             0.0,
@@ -787,7 +787,7 @@
       },
       "objects": {
         "Body": {
-          "triangles": 2000,
+          "triangles": 1500,
           "origin_studs": [
             0.0,
             0.0,
@@ -795,7 +795,7 @@
           ]
         },
         "Glow": {
-          "triangles": 28,
+          "triangles": 64,
           "origin_studs": [
             0.0,
             0.0,
@@ -806,7 +806,7 @@
       "bounds_studs": {
         "min": [
           -8.0,
-          -4.0,
+          -4.02,
           0.0
         ],
         "max": [
@@ -816,7 +816,7 @@
         ],
         "size": [
           16.0,
-          8.0,
+          8.02,
           14.0
         ]
       },
@@ -845,19 +845,19 @@
       },
       "bounds_studs": {
         "min": [
-          -1.15,
-          0.10123,
-          3.02189
+          -1.18,
+          0.11831,
+          3.07541
         ],
         "max": [
-          1.15,
-          0.67877,
-          3.34811
+          1.18,
+          0.80603,
+          3.60213
         ],
         "size": [
-          2.3,
-          0.57754,
-          0.32622
+          2.36,
+          0.68772,
+          0.52672
         ]
       },
       "glow_tint": null,
@@ -884,19 +884,19 @@
       },
       "bounds_studs": {
         "min": [
-          -1.15,
-          0.10123,
-          3.02189
+          -1.18,
+          0.09397,
+          3.05787
         ],
         "max": [
-          1.15,
-          0.67877,
-          3.34811
+          1.18,
+          0.78169,
+          3.58459
         ],
         "size": [
-          2.3,
-          0.57754,
-          0.32622
+          2.36,
+          0.68772,
+          0.52672
         ]
       },
       "glow_tint": null,
