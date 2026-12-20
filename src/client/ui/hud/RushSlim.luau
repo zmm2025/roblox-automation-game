@@ -109,7 +109,7 @@ return function(props: Props): any
 				)
 			end,
 			size = textSize,
-			fit = true,
+			shrink = width - left - bar - pad * 2,
 			AnchorPoint = Vector2.new(0, 0.5),
 			Position = UDim2.new(0, left, 0.5, 0),
 			Size = function()

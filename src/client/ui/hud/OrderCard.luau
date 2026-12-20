@@ -295,7 +295,8 @@ return function(props: Props): any
 				return Wording.orderTitle(order)
 			end),
 			size = layout.title,
-			fit = true,
+			-- Smaller to fit, and smoothly so as the card breathes.
+			shrink = layout.width - right - pad,
 			Position = UDim2.fromOffset(right, titleTop),
 			Size = UDim2.new(1, -right - pad, 0, layout.title + 3),
 			TextXAlignment = Enum.TextXAlignment.Left,
@@ -353,7 +354,8 @@ return function(props: Props): any
 					return if ready() then Strings.orders.breakThrough else Strings.orders.claim
 				end,
 				size = layout.barText + 2,
-				fit = true,
+				-- Sized from its words, not by TextScaled, so that it grows and shrinks smoothly as it breathes.
+				shrink = layout.width - right - pad - 20,
 				Size = UDim2.fromScale(1, 1),
 			}),
 		}),
@@ -397,7 +399,7 @@ return function(props: Props): any
 				size = layout.reward,
 				color = Theme.colors.mint,
 				-- Smaller, rather than longer than the card.
-				fit = true,
+				shrink = layout.width - rewardLeft - pad - layout.reward - 9,
 				TextXAlignment = Enum.TextXAlignment.Left,
 				Size = UDim2.new(1, -(layout.reward + 4) - 5, 1, 0),
 				LayoutOrder = 2,

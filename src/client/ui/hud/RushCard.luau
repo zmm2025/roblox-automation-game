@@ -180,7 +180,7 @@ return function(props: Props): any
 				)
 			end),
 			size = layout.title,
-			fit = true,
+			shrink = layout.width - right - pad,
 			Position = function()
 				-- Where the heading was, once it has ended: the result goes under it.
 				return UDim2.fromOffset(right, if ended() then pad else titleTop)
