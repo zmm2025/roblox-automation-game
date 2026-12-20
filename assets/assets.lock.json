@@ -221,6 +221,11 @@
 			}
 		]
 	},
+	"cash_portal_rollers": {
+		"kit": "machines",
+		"sha256": "15144c774ae30dc1026410add27933b561f663a2dfeb1e0be91e6368e2f870ee",
+		"assetId": "123788429788354"
+	},
 	"core_column": {
 		"kit": "kit3",
 		"sha256": "318226379ee8d4377d98457f183ee15787c09681951a7e1aeb0e5e9fa8fd0f3a",
@@ -315,6 +320,11 @@
 			}
 		]
 	},
+	"core_intake_rollers": {
+		"kit": "machines",
+		"sha256": "698778b959ed5a4aab4f9d92771ba753339e458c26271fbc97251c7ed6913dff",
+		"assetId": "139721965243844"
+	},
 	"cracker": {
 		"kit": "kit2",
 		"sha256": "83c903e6c11ba0084065faa9cca0d10a75259b71fc4d66ec49f4c382805401a4",
@@ -339,6 +349,21 @@
 				"cframe": [0, 2.195, -0.47, 1, 0, 0, 0, 1, 0, 0, 0, 1]
 			}
 		]
+	},
+	"cracker_level_2": {
+		"kit": "machines",
+		"sha256": "41dada87bd8a344e50d6b4bfcd114ba9b3cd6992e4e972ca16aaf7651ca69337",
+		"assetId": "74863441129274"
+	},
+	"cracker_level_3": {
+		"kit": "machines",
+		"sha256": "fe71a7bffbcd4b7e7c3b14bb31ab9c81779f1a2e4be53693072057d02dae9da0",
+		"assetId": "103545825168223"
+	},
+	"cracker_rollers": {
+		"kit": "machines",
+		"sha256": "0157f7c01bb939bd552efb0ec5657d72c747673878abe0bc52060d826624dd44",
+		"assetId": "104772583507052"
 	},
 	"crafter": {
 		"kit": "kit2",
@@ -365,6 +390,21 @@
 			}
 		]
 	},
+	"crafter_level_2": {
+		"kit": "machines",
+		"sha256": "b9f9209199eeeec53ff630ae464105cc4c508a9a40a30196ede5b4da80244e5f",
+		"assetId": "138072079264566"
+	},
+	"crafter_level_3": {
+		"kit": "machines",
+		"sha256": "ca86b2b7ed5649fa4264226bb627ece6c3fcc316d7621533e47b0031e798fd60",
+		"assetId": "101745289010971"
+	},
+	"crafter_rollers": {
+		"kit": "machines",
+		"sha256": "0dfa12ebbcc854d2edb8bd8b16a839f8a951860ff50c338493dfd10f59b86c0b",
+		"assetId": "130870922315583"
+	},
 	"drill": {
 		"kit": "kit1",
 		"sha256": "2795cdb7be7f7449b4a68426f2898336c869a4c56c8f36b1ab4ae019b5317065",
@@ -389,6 +429,21 @@
 				"cframe": [0, 3.405, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1]
 			}
 		]
+	},
+	"drill_level_2": {
+		"kit": "machines",
+		"sha256": "40e8e992fd35679323bc125ce64aea7ef82296ce7496b3ba5091ba4c5ca9823a",
+		"assetId": "103610305713567"
+	},
+	"drill_level_3": {
+		"kit": "machines",
+		"sha256": "35f458610fc6b42aa8b0dfc9f0064f0d610e3dc5644505a3695e9d8799ea2a6f",
+		"assetId": "122070741074364"
+	},
+	"drill_rollers": {
+		"kit": "machines",
+		"sha256": "0dbe05c76e352fe9a177a093dcab359f06bcfe8b6cbef643b086eeddfa80d4aa",
+		"assetId": "74819206991246"
 	},
 	"event_stage": {
 		"kit": "kit5",
@@ -440,6 +495,21 @@
 			}
 		]
 	},
+	"forge_level_2": {
+		"kit": "machines",
+		"sha256": "29f11706442db25a5af8cfeaa15ad36473db85d20ccb0d071d0a3daf827ca39c",
+		"assetId": "86813756132944"
+	},
+	"forge_level_3": {
+		"kit": "machines",
+		"sha256": "9882a3ddd4800969394ecb4df42b1e4b0f486f32353b0fe22f4d97f27f75eb36",
+		"assetId": "124499120425469"
+	},
+	"forge_rollers": {
+		"kit": "machines",
+		"sha256": "c811f0af0c7955570090907fe464a6c172149dad72c956052b1d0a74c2efcd20",
+		"assetId": "97397441371861"
+	},
 	"generator": {
 		"kit": "kit4",
 		"sha256": "0c4414ba63a8c5c161a48c6b0664f990ab05680baa523db4983d7455cc8a21bd",
@@ -464,6 +534,21 @@
 				"cframe": [0, 3.42, -1.505, 1, 0, 0, 0, 1, 0, 0, 0, 1]
 			}
 		]
+	},
+	"generator_level_2": {
+		"kit": "machines",
+		"sha256": "2d7315f8360efe2d268bfa01f9d23fdb8104e5a8cb8641cc1ff0a6380b5b5fbf",
+		"assetId": "101347151020831"
+	},
+	"generator_level_3": {
+		"kit": "machines",
+		"sha256": "1ff5f31c505d04c1703aa62ec2edbe0b87892050b6f1c21102b13bd9c89c84ac",
+		"assetId": "80900977166367"
+	},
+	"generator_rollers": {
+		"kit": "machines",
+		"sha256": "a9fb0551580beb70e4acd8b2fa5c2b305a39245b84cc54bd21c68fb8b24b0b25",
+		"assetId": "76364460521034"
 	},
 	"giant_geode_1": {
 		"kit": "kit5",
@@ -622,6 +707,11 @@
 				"cframe": [-0.1733, -0.4, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1]
 			}
 		]
+	},
+	"hopper_light": {
+		"kit": "machines",
+		"sha256": "7582d53a3aef7d92ced7c50748d0e57a8e086fb681b629984acdfa9220e9269b",
+		"assetId": "93456512943184"
 	},
 	"hyper_vein_fx": {
 		"kit": "kit5",
@@ -1421,6 +1511,16 @@
 				"cframe": [0.22422, 2.06335, -0.26814, 1, 0, 0, 0, 1, 0, 0, 0, 1]
 			}
 		]
+	},
+	"outfeed_light": {
+		"kit": "machines",
+		"sha256": "06527431184e0a57eb70182d80d0896d4ff18d8425d7e019e47269f230b9b4f4",
+		"assetId": "109410112675357"
+	},
+	"outfeed_shutter": {
+		"kit": "machines",
+		"sha256": "27998c3b7269004f327c441bae07122b03869255e4a1fd18466fafdbfc36f27e",
+		"assetId": "105976059988136"
 	},
 	"pickaxe": {
 		"kit": "kit2",
