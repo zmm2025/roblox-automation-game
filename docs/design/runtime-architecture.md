@@ -23,7 +23,7 @@ Factory rules live in [Simulation spec](sim-spec.md); item, building, quest, and
 | `EconomyService` | Wallet, prices, purchases and refunds, multipliers, drained sale stats | The only writer of Cash |
 | `ProgressService` | Core Quest progress, unlock set, breakthrough, Collection discoveries | Consumes drained stats |
 | `RecoreService` | Recore (rebirth), blueprint saving, and floor rebuilds | Handles `Recore` and `RebuildFloor` |
-| `BeaconService` | Star Beacon monuments and Core Drill crowns on the Top Rim | Broadcasts `BeaconLit` |
+| `BeaconService` | Star Beacon monuments and Core Drill crowns on the Top Level | Broadcasts `BeaconLit` |
 | `VeinService` | Each plot's Hyper Vein timer, its hits, and the overcharge | Its owner and neighbours hit it through `MiningService` |
 | `MiningService` | Pickaxe hits, backpack, auto-sell near sellers | Not part of the sim. Also hits for `EventService`'s meteors and Giant Geode |
 | `RushService` | Each player's Rush Quests: what their factory sells, the offer, and its payout | Counts belt and hand sales from `EconomyService.sold` |

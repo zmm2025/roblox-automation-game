@@ -321,14 +321,13 @@ add("rotate", WHITE, function(main)
 	return curvedArrow(50, 53, 32, 20, 300, 16, main)
 end)
 
--- Points down.
+-- Points down: a shaft, and a head that is one square turned on its corner, so that its point is sharp and nothing
+-- crosses inside it. The point is at the very bottom edge.
 add("pointer", GOLD, function(main, _, light)
 	return {
-		box(50, 30, 34, 50, main, 0, 0.2),
-		line(50, 88, 18, 56, 24, main),
-		line(50, 88, 82, 56, 24, main),
-		box(50, 62, 40, 30, main, 45, 0.1),
-		box(42, 26, 8, 30, light, 0, 0.5),
+		box(50, 26, 32, 44, main, 0, 0.2),
+		box(50, 64, 48, 48, main, 45, 0.06),
+		box(42, 24, 8, 28, light, 0, 0.5),
 	}
 end)
 

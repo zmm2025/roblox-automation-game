@@ -9,6 +9,7 @@ local Label = require("../components/Label")
 local New = require("../New")
 local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
 local Pressable = require("../components/Pressable")
+local ScrollBox = require("../components/ScrollBox")
 local Quote = require(script.Parent.Parent.Parent.build.Quote)
 local Store = require("../../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
@@ -129,21 +130,25 @@ return function(): any
 		)
 	end
 
-	return New("ScrollingFrame")({
-		Name = "BuildMenu",
-		BackgroundTransparency = 1,
-		BorderSizePixel = 0,
-		Size = UDim2.fromScale(1, 1),
-		CanvasSize = UDim2.new(),
-		AutomaticCanvasSize = Enum.AutomaticSize.Y,
-		ScrollingDirection = Enum.ScrollingDirection.Y,
-		ScrollBarThickness = 8,
-		ScrollBarImageColor3 = Theme.colors.gold,
+	-- Set in from the window's edges by its own padding, so that the scroll bar and what it clips stay inside the
+	-- window's rounded corners.
+	local inset = ScrollBox.inset(layout.padding)
+	local edge = layout.padding - inset
+	return ScrollBox.View({
+		Name = "BuildMenuBox",
+		radius = layout.padding,
+		thickness = 6,
+		barColor = Theme.colors.gold,
+		-- The window's own colour where the box's edges are.
+		fade = {
+			top = Theme.fills.panel.top:Lerp(Theme.fills.panel.bottom, 0.15),
+			bottom = Theme.fills.panel.bottom:Lerp(Theme.fills.panel.top, 0.05),
+		},
+		Position = UDim2.fromOffset(edge, edge),
+		Size = UDim2.new(1, -edge * 2, 1, -edge * 2),
+		frame = { Name = "BuildMenu" },
 		New("UIPadding")({
-			PaddingTop = UDim.new(0, layout.padding),
-			PaddingBottom = UDim.new(0, layout.padding),
-			PaddingLeft = UDim.new(0, layout.padding),
-			PaddingRight = UDim.new(0, layout.padding),
+			PaddingRight = UDim.new(0, 4),
 		}),
 		New("UIListLayout")({
 			SortOrder = Enum.SortOrder.LayoutOrder,

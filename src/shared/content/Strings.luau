@@ -9,7 +9,7 @@ return {
 
 	-- The title on joining, and the arrival at the player's plot.
 	opening = {
-		tagline = "Dig. Build. Sell. Go deeper.",
+		tagline = "How deep can your factory go?",
 		play = "Play",
 		loading = "Loading...",
 		-- Over the player as the camera lands behind them.
@@ -481,7 +481,7 @@ return {
 		},
 		-- During the Giant Geode, instead of sending the player home.
 		join_event = {
-			prompt = "Giant Geode on the Top Rim! Tap Go",
+			prompt = "Giant Geode on the Top Level! Tap Go",
 		},
 		-- A quest's target is met, and the quest card waits for a tap.
 		claim_quest = {
@@ -615,7 +615,7 @@ return {
 		orderCard = {
 			progress = "{count}/{target}",
 			-- Tapping the card while the quest is on opens the Collection at how to make what it asks for.
-			hint = "Tap: how to make it",
+			hint = "Tap to view recipe",
 			rewardLabel = "Unlocks",
 		},
 	},
@@ -801,15 +801,14 @@ return {
 	-- How to get an item, on its page in the Collection.
 	recipes = {
 		madeIn = "Make it in a {machine}",
-		-- How an ore, a Geode or Bolt Crystals are got.
-		dig = "Mine or Drill it on Layer {layer}",
 		-- A gem's chance from each Geode a Cracker opens, or that the pickaxe cracks.
 		chance = "Crack Geodes: {percent}% chance",
 		boosted = "Boosted",
 		usedIn = "Goes into",
 		back = "Back",
-		-- Under an ingredient from another layer.
-		fromLayer = "Layer {layer}",
+		-- A layer's badge, in its colour: under the Drill and pickaxe for what is dug there, and under an ingredient from
+		-- another layer.
+		fromLayer = "L{layer}",
 		-- When the recipe can't be shown yet: the item is on a layer not reached.
 		later = "Reach Layer {layer} to see how",
 	},
@@ -905,23 +904,23 @@ return {
 	travel = {
 		goUp = "Go Up",
 		goDown = "Go Down",
-		toRim = "Top Rim",
+		toRim = "Top Level",
 		lockedFloor = "Locked",
-		-- On the layer buttons: what tapping a layer or the Rim does.
+		-- On the layer buttons: what tapping a layer or the Top Level does.
 		goTo = "{name}: tap to go",
 		here = "{name}: you are here",
-		rimShort = "Rim",
-		rimTip = "Top Rim: tap to go up",
+		rimShort = "Top Level",
+		rimTip = "Top Level: tap to go up",
 		-- Over an Item Lift, where it sends items, and on the buttons over a lift pad, where each rides to.
 		downTo = "Down to Layer {layer}",
 		upTo = "Up to Layer {layer}",
-		-- Back to the player's own plot, from the Top Rim or anywhere else: the button on the event chip, what it says
-		-- over the pad on the Rim, and what it says when it goes.
+		-- Back to the player's own plot, from the Top Level or anywhere else: the button on the event chip, what it says
+		-- over the pad on the Top Level, and what it says when it goes.
 		home = "Home",
 		homeTip = "Back to my mine",
 		homePad = "To my mine",
 		goingHome = "Back to your mine!",
-		-- When they arrive on the Top Rim.
+		-- When they arrive on the Top Level.
 		rimArrived = "Tap Home, top middle, to go back to your mine",
 		-- After a breakthrough: the floor they left is still theirs, and still earning.
 		stillRunning = "Layer {layer} is still yours and still earning. Tap {layer} on the right to go back",
@@ -985,8 +984,8 @@ return {
 		crewOne = "1 miner smashing!",
 		-- Over another player each time they hit the Giant Geode.
 		crewHit = "+1",
-		-- On the event chip, while the event is on the Top Rim and the player isn't.
-		go = "Go",
+		-- On the event chip, while the event is on the Top Level and the player isn't.
+		go = "Go to Top Level",
 		geodeCracked = "Giant Geode cracked!",
 		-- A new player's own meteor.
 		miniMeteor = "A meteor landed on your plot! Mine it for loot!",
@@ -1011,7 +1010,7 @@ return {
 		giantGeode = {
 			name = "Giant Geode",
 			banner = "Giant Geode! Smash it together!",
-			desc = "Team up on the Top Rim to crack a huge geode!",
+			desc = "Team up on the Top Level to crack a huge geode!",
 		},
 	},
 
@@ -1061,9 +1060,12 @@ return {
 		collection = "{count}/{target}",
 		luckNext = "{count} more for +{percent}% luck",
 		luckNextOne = "1 more for +{percent}% luck",
-		luckNow = "+{percent}% luck",
-		luckNone = "0% luck",
-		luckLocked = "Finds raise your luck from Layer {layer}, Quest {quest}",
+		-- Once Collection luck is open: the luck so far, and how many claimed finds it comes from.
+		luckNow = "Luck +{percent}% from {count} finds",
+		luckNowOne = "Luck +{percent}% from 1 find",
+		-- Before it opens: when it does, and that what is claimed before then counts too.
+		luckLocked = "Unlocks at Layer {layer}, Quest {quest}",
+		luckEveryFind = "Every find counts",
 		lockedLayer = "Layer {layer}",
 		lockedHint = "{count} things to find",
 		value = "Sells for {cash}",
@@ -1173,7 +1175,7 @@ return {
 
 	finale = {
 		title = "Star Core Lit!",
-		body = "Your Star Beacon shines on the Top Rim for everyone to see.",
+		body = "Your Star Beacon shines on the Top Level for everyone to see.",
 		sparkReward = "Finale reward! +{count} Sparks",
 		beaconRaised = "Your Star Beacon grew to level {level}!",
 		recoreOffer = "Recore again to grow your Star Beacon!",

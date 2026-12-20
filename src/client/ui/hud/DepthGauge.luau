@@ -35,6 +35,11 @@ export type Props = {
 
 local COUNT = #Theme.layers
 
+-- Each layer's own sign on its button: the flat layer icons drawn in assets/icon-art.
+local function signOf(number: number): string
+	return `layer_{number}`
+end
+
 local REGULAR = {
 	number = 24,
 	gap = 4,
@@ -159,23 +164,37 @@ return function(props: Props): any
 			onActivated = function()
 				goTo(number)
 			end,
-			Label({
-				Text = tostring(number),
-				size = layout.number,
-				-- Held by its middle, so the number stays in the middle of its button when it grows.
+			-- The layer's sign, held by its middle so that it stays in the middle of its button when it grows, and its
+			-- number small in the corner.
+			Icon({
+				Name = "Sign",
+				name = signOf(number),
+				size = layout.number * 1.5,
 				AnchorPoint = Vector2.new(0.5, 0.5),
 				Position = UDim2.fromScale(0.5, 0.5),
-				Size = UDim2.fromScale(1, 1),
 				Visible = function()
 					return unlocked(number) or number == Quests.readyLayer()
 				end,
 				New("UIScale")({
 					Motion.animate({
 						Scale = function()
-							return if isHere(number) then 1.2 else 1
+							return if isHere(number) then 1.15 else 1
 						end,
 					}, Theme.motion.release),
 				}),
+			}),
+			Label({
+				Name = "Number",
+				Text = tostring(number),
+				size = layout.number * 0.72,
+				AnchorPoint = Vector2.new(1, 1),
+				Position = UDim2.new(1, -2, 1, 1),
+				Size = UDim2.fromOffset(layout.number * 0.72, layout.number * 0.72),
+				TextXAlignment = Enum.TextXAlignment.Right,
+				ZIndex = 2,
+				Visible = function()
+					return unlocked(number) or number == Quests.readyLayer()
+				end,
 			}),
 			Icon({
 				name = "lock",
@@ -339,10 +358,16 @@ return function(props: Props): any
 		fill = Theme.fills.blue,
 		tooltip = Strings.travel.rimTip,
 		onActivated = goToRim,
+		-- Two words in a narrow button: on two lines if they need them, and never past its edges.
 		Label({
 			Text = Strings.travel.rimShort,
 			size = layout.rimText,
-			Size = UDim2.fromScale(1, 1),
+			fit = true,
+			TextWrapped = true,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.new(1, -8, 1, -4),
+			New("UITextSizeConstraint")({ MaxTextSize = layout.rimText }),
 		}),
 	})
 

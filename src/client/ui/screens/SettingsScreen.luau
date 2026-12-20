@@ -208,13 +208,16 @@ local function ChoiceRow(
 				onActivated = function()
 					onPick(index)
 				end,
+				-- Clear of the button's edges with its outline, and no bigger than the rest, so that a short word such as
+				-- "Full" isn't drawn bigger than "Minimal" beside it.
 				Label({
 					Text = option,
 					size = layout.name * 0.75,
 					fit = true,
 					AnchorPoint = Vector2.new(0.5, 0.5),
 					Position = UDim2.fromScale(0.5, 0.5),
-					Size = UDim2.fromScale(0.88, 0.6),
+					Size = UDim2.fromScale(0.76, 0.52),
+					New("UITextSizeConstraint")({ MaxTextSize = layout.name * 0.75 }),
 				}),
 			})
 		)

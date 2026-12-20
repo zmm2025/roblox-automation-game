@@ -55,15 +55,15 @@ describe("the queue of toasts", function()
 		local queue = NoticeQueue.new()
 		say(queue, "showing")
 		NoticeQueue.next(queue)
-		say(queue, "Sparkling find", "rare", "shiny")
+		say(queue, "Shiny find", "rare", "shiny")
 		say(queue, "Quest done", "success")
 		say(queue, "Golden find", "rare", "golden")
 		expect(#queue.waiting).toBe(NoticeQueue.MOST_WAITING)
-		-- One more: the Sparkling find, the lowest variant, goes.
+		-- One more: the Shiny find, the lowest variant, goes.
 		expect((say(queue, "New recipe", "success"))).toBe("queued")
 		expect(#queue.waiting).toBe(NoticeQueue.MOST_WAITING)
 		for _, waiting in queue.waiting do
-			expect(waiting.text ~= "Sparkling find").toBe(true)
+			expect(waiting.text ~= "Shiny find").toBe(true)
 		end
 		-- And something worth no more than anything waiting is dropped itself.
 		expect((say(queue, "By the way"))).toBe("dropped")
