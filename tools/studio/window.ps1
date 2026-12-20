@@ -1,14 +1,17 @@
 # Starts Roblox Studio and places its window, without taking focus from whatever the owner is doing.
 #
 #   window.ps1 launch -Place <file.rbxl>   starts Studio on a place, with its window parked off every screen
+#   window.ps1 launch -Place <file> -Show  starts Studio the ordinary way, on screen, for the owner to use
 #   window.ps1 park                        moves the window off every screen (it keeps drawing there)
 #   window.ps1 show                        puts the window on the main screen, for the owner to use
+#   window.ps1 rescue                      maximises the window on the main screen, if it does not fit on a screen
 #   window.ps1 status                      prints where the window is
 #
 # The window is parked, not minimised, because a minimised Studio draws nothing and its captures come back blank.
 param(
-	[Parameter(Mandatory, Position = 0)] [ValidateSet('launch', 'park', 'show', 'status')] [string] $Action,
+	[Parameter(Mandatory, Position = 0)] [ValidateSet('launch', 'park', 'show', 'rescue', 'status')] [string] $Action,
 	[string] $Place,
+	[switch] $Show,
 	[int] $Width = 1920,
 	[int] $Height = 1200,
 	[int] $TimeoutSeconds = 90
@@ -30,6 +33,10 @@ public static class StudioWindow {
 	[DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr window, out Rect rect);
 	[DllImport("user32.dll")] static extern bool IsIconic(IntPtr window);
 	[DllImport("user32.dll")] static extern int GetSystemMetrics(int index);
+	[StructLayout(LayoutKind.Sequential)] public struct ScreenInfo { public int Size; public Rect Screen, Work; public uint Flags; }
+	[DllImport("user32.dll")] static extern IntPtr MonitorFromRect(ref Rect rect, uint flags);
+	[DllImport("user32.dll")] static extern bool GetMonitorInfo(IntPtr screen, ref ScreenInfo info);
+	[DllImport("user32.dll")] static extern bool IsZoomed(IntPtr window);
 	[DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
 	[DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
 
@@ -60,6 +67,38 @@ public static class StudioWindow {
 			+ " size=" + (rect.Right - rect.Left) + "x" + (rect.Bottom - rect.Top);
 	}
 
+	// True if the window is maximised, or the place it sits (or goes back to when it is restored) is wholly on one
+	// screen. Studio remembers its last place and size, which can be off every screen or bigger than one.
+	public static bool Fits(IntPtr window) {
+		if (IsZoomed(window)) return true;
+		Placement placement = new Placement();
+		placement.Length = Marshal.SizeOf(typeof(Placement));
+		GetWindowPlacement(window, ref placement);
+		Rect rect = placement.Normal;
+		// MONITOR_DEFAULTTONULL: no screen is returned for a rectangle that touches none.
+		IntPtr screen = MonitorFromRect(ref rect, 0);
+		if (screen == IntPtr.Zero) return false;
+		ScreenInfo info = new ScreenInfo();
+		info.Size = Marshal.SizeOf(typeof(ScreenInfo));
+		GetMonitorInfo(screen, ref info);
+		// A window's invisible resize border may hang a few pixels over the edge.
+		const int Slack = 16;
+		return rect.Left >= info.Work.Left - Slack && rect.Top >= info.Work.Top - Slack
+			&& rect.Right <= info.Work.Right + Slack && rect.Bottom <= info.Work.Bottom + Slack;
+	}
+
+	// Maximises the window on the main screen. For the owner, who asked for the window.
+	public static void Maximise(IntPtr window, int w, int h) {
+		Placement placement = new Placement();
+		placement.Length = Marshal.SizeOf(typeof(Placement));
+		GetWindowPlacement(window, ref placement);
+		placement.Flags = 0;
+		placement.ShowCmd = 3; // SW_SHOWMAXIMIZED
+		placement.Normal.Left = 40; placement.Normal.Top = 40;
+		placement.Normal.Right = 40 + w; placement.Normal.Bottom = 40 + h;
+		SetWindowPlacement(window, ref placement);
+	}
+
 	public static bool IsParked(IntPtr window, int x) {
 		Rect rect;
 		GetWindowRect(window, out rect);
@@ -88,10 +127,13 @@ if ($Action -eq 'launch') {
 	$start.Arguments = '"' + (Resolve-Path $Place).Path + '"'
 	$start.UseShellExecute = $true
 	# Minimised and not activated, so it never comes up over the owner's work. It is parked as soon as it has a window.
-	$start.WindowStyle = [System.Diagnostics.ProcessWindowStyle]::Minimized
+	# For the owner it starts the ordinary way and is left where Studio puts it.
+	if (-not $Show) { $start.WindowStyle = [System.Diagnostics.ProcessWindowStyle]::Minimized }
 	[System.Diagnostics.Process]::Start($start) | Out-Null
 
 	$deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+	while ($Show -and (Get-Date) -lt $deadline -and (Get-StudioWindow) -eq [IntPtr]::Zero) { Start-Sleep -Milliseconds 400 }
+	if ($Show) { $deadline = Get-Date }
 	$parkedSince = $null
 	while ((Get-Date) -lt $deadline) {
 		Start-Sleep -Milliseconds 400
@@ -116,5 +158,6 @@ $window = Get-StudioWindow
 if ($window -eq [IntPtr]::Zero) { 'no Roblox Studio window'; exit 1 }
 if ($Action -eq 'park') { [StudioWindow]::Move($window, $parkedX, 0, $Width, $Height) }
 if ($Action -eq 'show') { [StudioWindow]::Move($window, 40, 40, $Width - 200, $Height - 200) }
+if ($Action -eq 'rescue' -and -not [StudioWindow]::Fits($window)) { [StudioWindow]::Maximise($window, 1280, 720) }
 Start-Sleep -Milliseconds 300
 "$([StudioWindow]::Describe($window)) focusKept=$($front -eq [StudioWindow]::GetForegroundWindow())"

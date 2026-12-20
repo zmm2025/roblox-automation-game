@@ -39,7 +39,9 @@ Unsaved edits in the open place are lost, which costs nothing for a place built 
 
 Studio starts muted, with its window parked off every screen and without taking focus. Leave it parked: a minimised Studio captures a blank picture, so do not minimise it.
 
-The owner gets Studio on screen and with sound from `scripts/dev-open.mjs --show`, which is what the "Open in Roblox Studio" button runs. `window show` and `audio.ps1 unmute` do the same to a Studio that is already running.
+The owner gets Studio on screen and with sound from `scripts/dev-open.mjs --show`, which is what the "Open in Roblox Studio" button runs. That Studio starts the ordinary way and is never parked; if the place it remembers does not fit on a screen, it is maximised on the main one. `window show` and `audio.ps1 unmute` bring back a Studio that tests left parked and muted.
+
+T3 Code keeps its own copy of the button's command and does not read `t3.json` again, so a change to the command has to be made in the project's settings there too.
 
 ## Hangs
 
