@@ -62,6 +62,8 @@ export type Quest = {
 	unlocks: { Unlock },
 	-- What to do for it, in order. Left out when it only takes time, or the player has done it all before.
 	steps: { Step }?,
+	-- It asks for the same as the quest before, on purpose. No quest does that otherwise.
+	again: boolean?,
 }
 
 -- Builds a quest. `steps` may be left out.
@@ -115,7 +117,9 @@ local Quests: { { Quest } } = {
 		quest(sell("sunstone_ore", 5), { building("drill"), building("belt") }, { "mine" }),
 		quest(byBelt("sunstone_ore", 20), { building("forge") }, { "drill", "belt", "watch" }),
 		quest(sell("sunstone_bar", 10), { track("pickaxe_power", 5) }, { "forge", "watch" }),
-		quest(sell("sunstone_bar", 50), { track("core_boost", 21) }),
+		-- The one place the same thing is asked for twice in a row: the new Forge line, five times over, to settle the money
+		-- loop before the factory grows.
+		{ goal = sell("sunstone_bar", 50), unlocks = { track("core_boost", 21) }, again = true },
 		-- Four Drills are more than one Forge can take: the Splitter comes next.
 		quest(have("drill", 4), { building("splitter") }),
 		quest(have("forge", 2), { { kind = "upgrade", id = "bigger_bag", level = 2 } }, { "forge" }),

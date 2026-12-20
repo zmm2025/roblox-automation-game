@@ -38,12 +38,36 @@ export type Migration = (data: any) -> ()
 local SaveShape = {
 	-- Goes up by one when old saves need changing to fit. Anything that is only new doesn't need that: it's filled in
 	-- from `blank`.
-	VERSION = 1,
+	VERSION = 2,
 }
+
+-- How many Core Quests each layer had before version 2.
+local SEVEN_QUESTS = { 7, 7, 7, 7, 7, 7 }
 
 -- The one at [1] takes a save from version 1 to version 2, and so on. Never change or remove one. When a building
 -- leaves the game, take it out of `factory` in one of these and pay for it there, as its price will be gone.
-local MIGRATIONS: { Migration } = {}
+local MIGRATIONS: { Migration } = {
+	-- Every quest has one goal now, and the layers have other quests: see Progress.refit.
+	function(data)
+		local progress = data.progress
+		if type(progress) ~= "table" or type(progress.layers) ~= "table" then
+			return
+		end
+		for key, value in Progress.new() :: any do
+			if progress[key] == nil then
+				progress[key] = SaveShape.copy(value)
+			end
+		end
+		for _, layer in progress.layers do
+			layer.quest = layer.quest or 1
+			layer.sold = layer.sold or 0
+		end
+		data.upgrades = data.upgrades or Upgrades.new()
+		for _, unlock in Progress.refit(progress, SEVEN_QUESTS) do
+			Upgrades.grant(data.upgrades, unlock)
+		end
+	end,
+}
 
 -- Why a save can't be used.
 SaveShape.Reason = table.freeze({

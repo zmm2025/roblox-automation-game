@@ -1,5 +1,5 @@
 --!strict
--- Layers 4 to 6 on the server: quests with several goals, boosted recipes, settings, the Recore, blueprints and the
+-- Layers 4 to 6 on the server: quest goals, boosted recipes, settings, the Recore, blueprints and the
 -- finale.
 
 local Content = require("../../../src/shared/content/Content")
@@ -93,20 +93,50 @@ local function layoutOf(session: any, player: any): { any }
 	return server(session, "sim/SimService").layout(plotOf(session, player))
 end
 
-describe("quests with several goals", function()
-	it("say which part is under way, and pay Sparks for each", function()
+describe("quest goals", function()
+	it("count the buildings that stand on the plot, and go down when one goes", function()
 		local session = start()
 		local player, heard = join(session)
-		reach(session, player, 4, 2)
-		local quest = Content.quests[4][2]
-		expect(heard.Progress.part).toBe(1)
-		expect(heard.Progress.parts).toBe(1 + #(quest.more :: any))
-		expect(heard.Progress.count).toBe(quest.goal.count)
-		server(session, "play/ProgressService").completeQuest(player)
+		local number = 0
+		for index, quest in Content.quests[1] do
+			if quest.goal.kind == "have" and quest.goal.id == "drill" then
+				number = index
+				break
+			end
+		end
+		reach(session, player, 1, number)
+		local goal = Content.quests[1][number].goal
+		server(session, "play/EconomyService").giveCash(player, 1_000_000)
+		local drills = {}
+		for index = 1, goal.count do
+			local node = Content.floors[1].nodes[index]
+			table.insert(drills, { kind = "Place", typeId = "drill", floor = 1, x = node.x, z = node.z, rot = 2 })
+		end
+		expect(build(session, player, drills)).toBe("Ok")
+		session:run(1)
+		expect(heard.Progress.quest).toBe(number)
+		expect(heard.Progress.sold).toBe(goal.count)
+		expect(heard.Progress.met).toBe(true)
+		local last = Content.floors[1].nodes[goal.count]
+		local world = server(session, "sim/SimService").world()
+		local drill = world:buildingAt(plotOf(session, player), 1, last.x, last.z)
+		expect(build(session, player, { { kind = "Remove", id = drill.id } })).toBe("Ok")
+		session:run(1)
+		expect(heard.Progress.sold).toBe(goal.count - 1)
+		expect(heard.Progress.met).toBe(false)
+		expect(server(session, "play/ProgressService").claimQuest(player)).toBe(false)
+	end)
+
+	it("for what a belt brings don't count what the player sells by hand", function()
+		local session = start()
+		local player, heard = join(session)
+		reach(session, player, 1, 2)
+		local goal = Content.quests[1][2].goal :: any
+		expect(goal.by).toBe("belt")
+		server(session, "play/EconomyService").sellByHand(player, { [goal.item] = { none = 10 } })
 		session:run(0.5)
-		expect(heard.Progress.part).toBe(2)
-		expect(heard.Progress.count).toBe((quest.more :: any)[1].count)
-		expect(count(heard.rewards, "Goal") > 0).toBe(true)
+		expect(heard.Progress.quest).toBe(2)
+		expect(heard.Progress.sold).toBe(0)
 	end)
 end)
 

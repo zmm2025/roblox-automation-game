@@ -6,6 +6,7 @@ local serde = require("@lune/serde")
 
 local describe, it, expect = harness.describe, harness.it, harness.expect
 
+local Progress = require("../../../src/shared/rules/Progress")
 local SaveShape = place.load("src/server/save/SaveShape")
 
 type Table = { [string]: any }
@@ -43,7 +44,7 @@ describe("SaveShape", function()
 	end)
 
 	it("fills in what is new, at every depth", function()
-		local saved: Table = { version = 1, wallet = { cash = 55 }, progress = { deepest = 2, layers = { {}, {} } } }
+		local saved: Table = { version = 2, wallet = { cash = 55 }, progress = { deepest = 2, layers = { {}, {} } } }
 		local data = SaveShape.read(saved)
 		expect(data.wallet.cash).toBe(55)
 		expect(data.wallet.sparks).toBe(0)
@@ -57,7 +58,7 @@ describe("SaveShape", function()
 	-- A save from before layers 4 to 6 were played: no Core Shards, Recores, Star Beacon, recipes or blueprints.
 	it("gives an old save what layers 4 to 6 need", function()
 		local saved: Table = {
-			version = 1,
+			version = 2,
 			wallet = { cash = 900, sparks = 12, carry = 0 },
 			progress = {
 				deepest = 3,
@@ -140,6 +141,31 @@ describe("SaveShape", function()
 		local data, reason = SaveShape.read({ version = 1 })
 		expect(reason).toBe(nil)
 		expect(data.version).toBe(SaveShape.VERSION)
+	end)
+
+	-- A save from when each layer had seven quests, some with several goals.
+	it("keeps an old save's quest numbers and unlocks", function()
+		local saved: Table = {
+			version = 1,
+			progress = {
+				deepest = 2,
+				layers = { { quest = 8, sold = 0 }, { quest = 3, sold = 6, part = 2, met = true } },
+				buildings = { drill = true, belt = true, forge = true, bridge = true, sorter = true },
+				tiers = { forge = 2 },
+			},
+		}
+		local data = assert(SaveShape.read(trip(saved)))
+		local layers = data.progress.layers
+		expect(Progress.isLayerDone(data.progress, 1)).toBe(true)
+		expect(layers[2]).toEqual({ quest = 3, sold = 0 })
+		-- What layer 1's quests unlock now, and what layer 2's first two do.
+		expect(data.progress.buildings.splitter).toBe(true)
+		expect(data.progress.buildings.cracker).toBe(true)
+		expect(data.progress.tiers.drill).toBe(2)
+		expect(data.upgrades.bigger_bag).toBe(2)
+		-- Nothing is taken away.
+		expect(data.progress.buildings.sorter).toBe(true)
+		expect(data.progress.tiers.forge).toBe(2)
 	end)
 
 	it("refuses what it can't understand", function()

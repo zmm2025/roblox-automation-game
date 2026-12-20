@@ -63,23 +63,36 @@ describe("Wording", function()
 	it("words every goal of every quest", function()
 		for _, quests in Content.quests do
 			for _, quest in quests do
-				local goals: { any } = { quest.goal }
-				for _, goal in (quest.more or {}) :: { any } do
-					table.insert(goals, goal)
-				end
-				for index, goal in goals do
-					local order = {
-						titleKey = goal.kind,
-						itemId = goal.item or goal.tag,
-						progress = 0,
-						goal = goal.count,
-						part = index,
-						parts = #goals,
-					}
-					named(Wording.orderTitle(order))
-				end
+				local goal = quest.goal :: any
+				local order = {
+					titleKey = goal.kind,
+					itemId = goal.item or goal.tag or goal.id,
+					progress = 0,
+					goal = goal.count,
+					by = goal.by,
+					tier = goal.tier,
+				}
+				named(Wording.orderTitle(order))
+				named(Wording.orderDone(order))
 			end
 		end
+	end)
+
+	it("words the new kinds of goal plainly", function()
+		local function order(kind: string, id: string, count: number, more: { [string]: any }?): any
+			local made: any = { titleKey = kind, itemId = id, progress = 0, goal = count }
+			for key, value in more or {} do
+				made[key] = value
+			end
+			return made
+		end
+		expect(Wording.orderTitle(order("sell", "sunstone_ore", 20, { by = "belt" }))).toBe(
+			"Sell 20x Sunstone from a Drill"
+		)
+		expect(Wording.orderTitle(order("have", "drill", 4))).toBe("Run 4 Drills")
+		expect(Wording.orderTitle(order("have", "generator", 1))).toBe("Run 1 Generator")
+		expect(Wording.orderTitle(order("have", "forge", 2, { tier = 2 }))).toBe("Upgrade 2 Forges to Level 2")
+		expect(Wording.orderTitle(order("recore", "recore", 1))).toBe("Recore to go deeper")
 	end)
 
 	it("names and pictures every item and building", function()

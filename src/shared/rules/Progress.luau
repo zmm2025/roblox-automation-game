@@ -405,7 +405,7 @@ end
 
 -- Fits progress saved when layers had other quests to the ones there are now, which may be more or fewer. `lengths[layer]`
 -- is how many quests each layer had then. A layer whose quests were all done stays done; otherwise the player stays on
--- the same quest number, as far as the layer has, with its goal started again. Nothing unlocked is taken away, and
+-- the same quest number, or the layer's last if it has fewer now, with its goal started again. Nothing unlocked is taken away, and
 -- whatever the quests before that number unlock now is given too. Returns the "upgrade" unlocks among those, which are
 -- left to Upgrades.grant.
 function Progress.refit(state: State, lengths: { number }): { Quests.Unlock }
@@ -413,13 +413,14 @@ function Progress.refit(state: State, lengths: { number }): { Quests.Unlock }
 	for number, layer in state.layers do
 		local quests = questsOf(number)
 		local wasDone = layer.quest > (lengths[number] or #quests)
-		local fitted = if wasDone then #quests + 1 else math.clamp(layer.quest, 1, #quests + 1)
-		if fitted ~= layer.quest or (layer :: any).part ~= nil then
+		local fitted = if wasDone then #quests + 1 else math.clamp(layer.quest, 1, math.max(#quests, 1))
+		if not wasDone then
 			layer.sold = 0
 			layer.met = nil
 		end
-		layer.quest = fitted;
-		(layer :: any).part = nil
+		layer.quest = fitted
+		local saved: any = layer
+		saved.part = nil
 		for index = 1, fitted - 1 do
 			local given: { Quests.Unlock } = {}
 			for _, entry in quests[index].unlocks do

@@ -107,7 +107,10 @@ local function goalWords(order: Goal, done: boolean): string
 	elseif order.titleKey == "have" then
 		local tier = order.tier or 1
 		local line = if tier > 1 then words.haveTier else words.have
-		return Text.fill(line, { what = buildings(order.itemId, order.goal), tier = lookUp(Strings.tiers, tier :: any) })
+		return Text.fill(
+			line,
+			{ what = buildings(order.itemId, order.goal), tier = lookUp(Strings.tiers, tier :: any) }
+		)
 	end
 	local line = if order.by == "belt" then words.sellBelt else words.sell
 	return Text.fill(line, { count = order.goal, item = lookUp(Strings.items, order.itemId).name })

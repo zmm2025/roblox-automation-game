@@ -304,7 +304,7 @@ local function checkQuests(
 			end
 			local asks: string
 			if goal.kind == "sell" then
-				asks = goal.item
+				asks = if goal.by then `{goal.item} by {goal.by}` else goal.item
 				if items[goal.item] == nil then
 					problem(`no item is called {goal.item}`)
 				end
@@ -327,8 +327,10 @@ local function checkQuests(
 					problem(`{goal.id} tier {goal.tier} isn't unlocked yet`)
 				end
 			end
-			if asks == before then
+			if asks == before and not quest.again then
 				problem(`it asks for {asks} again`)
+			elseif asks ~= before and quest.again then
+				problem("it says it asks for the same as the quest before, but doesn't")
 			end
 			before = asks
 			for _, step in each(quest.steps) do
