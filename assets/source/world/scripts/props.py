@@ -2,11 +2,11 @@
 import sys
 from pathlib import Path
 sys.dont_write_bytecode = True
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT.parent/'kit6/scripts'))
+WORLD = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(WORLD.parent/'kit6/scripts'))
 import build as exporter
 from forms6 import *
-exporter.ROOT = ROOT
+exporter.ROOT = WORLD
 
 def geode():
     a = Model('node_crystal_hollow', 660, WHITE)
@@ -47,7 +47,7 @@ def cap(a,x,y,z,s,turn,small=False):
     lathe(a,[(2.09,.23),(2.15,.19)],['#F8FFD6'],m,G,6)
 
 def grove():
-    a = Model('node_mint_caps', 760, WHITE)
+    a = Model('node_mint_caps', 860, WHITE)
     for x,y,s,t in [(-1.5,.87,1.61,.2),(1.64,.44,1.32,-.3),(-.16,-1.94,1.02,.8)]:
         lathe(a,[(0,1.44),(.27,1.6),(.62,.98)],['#14585B','#228866'],transform(x,y),B,7)
         cap(a,x,y,.4,s,t)
@@ -135,7 +135,7 @@ def cleat():
     return a
 
 if __name__=='__main__':
-    path = ROOT/'manifest.json'
+    path = WORLD/'manifest.json'
     if 'verify' not in sys.argv:
         records = [exporter.export(make()) for make in (geode,grove,moss,buttons,crust,pointer,conveyor,cleat)]
         for record in records:
