@@ -304,6 +304,93 @@ function stuck() {
 		<circle cx="190" cy="100" r="10" fill="#FFFFFF"/>`);
 }
 
+// The six layers, for the layer travel buttons: each layer's own sign in its colour.
+
+// Layer 1, Sunstone Caves: three sun-yellow crystals standing on a rock shelf.
+function layer1() {
+	const shelf = `<rect x="20" y="178" width="216" height="56" rx="22"/>`;
+	const crystal = (x, top, w) => `M${x - w} 182 V${top + w} L${x} ${top} L${x + w} ${top + w} V182 Z`;
+	const crystals = [crystal(80, 86, 30), crystal(136, 30, 36), crystal(190, 104, 26)];
+	return svg(`
+		${outline(`${shelf}${crystals.map((d) => `<path d="${d}"/>`).join("")}`)}
+		${crystals.map((d) => `<path d="${d}" fill="#FFC82E"/>`).join("")}
+		<path d="M136 30 L172 66 V182 H136 Z" fill="#E8961A"/>
+		<path d="M80 86 L110 116 V182 H80 Z" fill="#E8961A"/>
+		<path d="M190 104 L216 130 V182 H190 Z" fill="#E8961A"/>
+		<path d="M118 70 L136 52 V150 L118 160 Z" fill="#FFF1A8"/>
+		<rect x="20" y="178" width="216" height="56" rx="22" fill="#6A2BD9"/>
+		<rect x="20" y="206" width="216" height="28" rx="14" fill="#4A1BA3"/>`);
+}
+
+// Layer 2, the fungal cave: a glowing mint mushroom with spots.
+function layer2() {
+	const cap = "M20 134 Q20 30 128 26 Q236 30 236 134 Q236 150 218 150 H38 Q20 150 20 134 Z";
+	const stalk = `<rect x="94" y="140" width="68" height="94" rx="26"/>`;
+	return svg(`
+		<defs>${LIGHT_CLIP}${SHADE_CLIP}</defs>
+		${outline(`<path d="${cap}"/>${stalk}`)}
+		<g fill="#FFF3D6">${stalk}</g>
+		<rect x="136" y="140" width="26" height="94" rx="13" fill="#E3CFA6"/>
+		<path d="${cap}" fill="#3FE0A8"/>
+		<path d="${cap}" fill="#8BFFD2" clip-path="url(#light)"/>
+		<path d="${cap}" fill="#18B884" clip-path="url(#shade)"/>
+		<circle cx="84" cy="88" r="18" fill="#FFFFFF"/>
+		<circle cx="160" cy="70" r="14" fill="#FFFFFF"/>
+		<circle cx="190" cy="116" r="11" fill="#FFFFFF"/>`);
+}
+
+// Layer 3, the crystal cave: a prism, one face lit and one in shade.
+function layer3() {
+	const prism = "M128 18 L232 206 L128 240 L24 206 Z";
+	return svg(`
+		${outline(`<path d="${prism}"/>`)}
+		<path d="M128 18 L128 240 L24 206 Z" fill="#7FEFFF"/>
+		<path d="M128 18 L232 206 L128 240 Z" fill="#2E8BFF"/>
+		<path d="M128 18 L128 240" stroke="#1A4FC2" stroke-width="6"/>
+		<path d="M110 70 L72 170 L90 176 Z" fill="#FFFFFF" opacity="0.9"/>
+		<path d="M150 120 L196 196 L176 202 Z" fill="#FF6FC8" opacity="0.85"/>`);
+}
+
+// Layer 4, Magma Falls: a drop of lava.
+function layer4() {
+	const drop = "M128 14 Q206 112 206 162 A78 78 0 0 1 50 162 Q50 112 128 14 Z";
+	return svg(`
+		<defs>${LIGHT_CLIP}${SHADE_CLIP}</defs>
+		${outline(`<path d="${drop}"/>`)}
+		<path d="${drop}" fill="#FF6A1A"/>
+		<path d="${drop}" fill="#FFB03A" clip-path="url(#light)"/>
+		<path d="${drop}" fill="#D9341F" clip-path="url(#shade)"/>
+		<path d="M92 150 Q92 118 116 88" stroke="#FFF1A8" stroke-width="16" stroke-linecap="round" fill="none"/>
+		<circle cx="150" cy="190" r="12" fill="#FFD93B"/>`);
+}
+
+// Layer 5, the Storm Vault: a lightning bolt out of a storm cloud. Not the power icon, which is a bolt alone.
+function layer5() {
+	const cloud = "M48 118 A40 40 0 0 1 80 60 A52 52 0 0 1 176 52 A42 42 0 0 1 214 116 Q214 136 194 136 H66 Q48 136 48 118 Z";
+	const bolt = "M140 112 L88 186 H124 L106 244 L170 160 H134 L156 112 Z";
+	return svg(`
+		${outline(`<path d="${cloud}"/><path d="${bolt}"/>`)}
+		<path d="${cloud}" fill="#A45CFF"/>
+		<path d="M66 136 H194 Q214 136 214 116 Q214 128 192 128 H70 Q52 128 48 118 Q48 136 66 136 Z" fill="#6E2FD0"/>
+		<path d="M86 66 A50 50 0 0 1 150 50" stroke="#D6B8FF" stroke-width="12" stroke-linecap="round" fill="none"/>
+		<path d="${bolt}" fill="#F4FF3B"/>
+		<path d="M140 112 L156 112 L134 160 L124 160 Z" fill="#FFFFFF" opacity="0.8"/>`);
+}
+
+// Layer 6, the starry deep: a magenta star with two small twinkles.
+function layer6() {
+	const star = starPath(118, 140, 5, [106], 46);
+	const twinkle = (x, y, r) => `M${x} ${y - r} Q${x + 4} ${y - 4} ${x + r} ${y} Q${x + 4} ${y + 4} ${x} ${y + r} Q${x - 4} ${y + 4} ${x - r} ${y} Q${x - 4} ${y - 4} ${x} ${y - r} Z`;
+	const twinkles = [twinkle(212, 46, 32), twinkle(222, 196, 20)];
+	return svg(`
+		<defs>${LIGHT_CLIP}${SHADE_CLIP}</defs>
+		${outline(`<path d="${star}"/>${twinkles.map((d) => `<path d="${d}"/>`).join("")}`, 16)}
+		<path d="${star}" fill="#FF45E0"/>
+		<path d="${star}" fill="#FF9BF2" clip-path="url(#light)"/>
+		<path d="${star}" fill="#C21FB0" clip-path="url(#shade)"/>
+		${twinkles.map((d) => `<path d="${d}" fill="#DFFFF2"/>`).join("")}`);
+}
+
 const DRAW = {
 	sparks,
 	sparkle,
@@ -324,6 +411,12 @@ const DRAW = {
 	mark_star: markStar,
 	mark_burst: markBurst,
 	mark_heart: markHeart,
+	layer_1: layer1,
+	layer_2: layer2,
+	layer_3: layer3,
+	layer_4: layer4,
+	layer_5: layer5,
+	layer_6: layer6,
 };
 
 function edge() {

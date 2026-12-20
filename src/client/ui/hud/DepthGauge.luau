@@ -9,6 +9,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Anchors = require("../Anchors")
+local Atlas = require(ReplicatedStorage.Shared.Icons)
 local Content = require(ReplicatedStorage.Shared.content.Content)
 local HudLayout = require("../HudLayout")
 local Icon = require("../components/Icon")
@@ -33,6 +34,14 @@ export type Props = {
 }
 
 local COUNT = #Theme.layers
+
+-- Each layer's own sign on its button: the flat layer icons once they are in the icon atlas (see assets/icon-art), and
+-- until then the art of what the layer is known for.
+local SIGN_BEFORE_ATLAS = { "sunstone_ore", "sporeglass_ore", "prism_ore", "ember_ore", "bolt_crystal", "pocket_star" }
+local function signOf(number: number): string
+	local flat = `layer_{number}`
+	return if Atlas.has(flat) then flat else SIGN_BEFORE_ATLAS[number] or flat
+end
 
 local REGULAR = {
 	number = 24,
@@ -150,23 +159,37 @@ return function(props: Props): any
 			onActivated = function()
 				goTo(number)
 			end,
-			Label({
-				Text = tostring(number),
-				size = layout.number,
-				-- Held by its middle, so the number stays in the middle of its button when it grows.
+			-- The layer's sign, held by its middle so that it stays in the middle of its button when it grows, and its
+			-- number small in the corner.
+			Icon({
+				Name = "Sign",
+				name = signOf(number),
+				size = layout.number * 1.5,
 				AnchorPoint = Vector2.new(0.5, 0.5),
 				Position = UDim2.fromScale(0.5, 0.5),
-				Size = UDim2.fromScale(1, 1),
 				Visible = function()
 					return unlocked(number) or number == Quests.readyLayer()
 				end,
 				New("UIScale")({
 					Motion.animate({
 						Scale = function()
-							return if isHere(number) then 1.2 else 1
+							return if isHere(number) then 1.15 else 1
 						end,
 					}, Theme.motion.release),
 				}),
+			}),
+			Label({
+				Name = "Number",
+				Text = tostring(number),
+				size = layout.number * 0.72,
+				AnchorPoint = Vector2.new(1, 1),
+				Position = UDim2.new(1, -2, 1, 1),
+				Size = UDim2.fromOffset(layout.number * 0.72, layout.number * 0.72),
+				TextXAlignment = Enum.TextXAlignment.Right,
+				ZIndex = 2,
+				Visible = function()
+					return unlocked(number) or number == Quests.readyLayer()
+				end,
 			}),
 			Icon({
 				name = "lock",
