@@ -55,7 +55,7 @@ local MIGRATIONS: { Migration } = {
 		end
 		for key, value in Progress.new() :: any do
 			if progress[key] == nil then
-				progress[key] = SaveShape.copy(value)
+				progress[key] = (SaveShape :: any).copy(value)
 			end
 		end
 		for _, layer in progress.layers do

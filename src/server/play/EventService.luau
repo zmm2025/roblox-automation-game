@@ -126,7 +126,10 @@ end
 -- Whether something may start for a player now: never for one who is still new, and not too soon after the last.
 local function mayStart(player: Player, kind: Calm.Kind): boolean
 	local data, calm = PlayerData.get(player), calms[player]
-	return data ~= nil and calm ~= nil and not Calm.isNew(data.progress) and Calm.canStart(calm, os.clock(), kind)
+	return data ~= nil
+		and calm ~= nil
+		and not Calm.isNew(data.progress :: any)
+		and Calm.canStart(calm, os.clock(), kind)
 end
 
 local function noteStart(player: Player)

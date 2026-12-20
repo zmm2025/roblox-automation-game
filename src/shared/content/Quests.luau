@@ -67,8 +67,8 @@ export type Quest = {
 }
 
 -- Builds a quest. `steps` may be left out.
-local function quest(goal: Goal, unlocks: { Unlock }, steps: { Step }?): Quest
-	return { goal = goal, unlocks = unlocks, steps = steps }
+local function quest(goal: Goal, unlocks: { Unlock }, steps: { string }?): Quest
+	return { goal = goal, unlocks = unlocks, steps = steps :: any }
 end
 
 local function sell(item: string, count: number): Goal

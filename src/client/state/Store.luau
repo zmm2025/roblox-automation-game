@@ -141,6 +141,11 @@ export type Moment = {
 -- `part` is the building it is about, if any, so that what's said about that part can tell an ask from an unlock.
 export type Guide = { text: string, action: string?, part: string? }
 
+-- Something the player might like to do but doesn't have to, such as upgrading a machine that holds a line up: a small
+-- chip at the bottom of the screen, one at a time, never with an arrow in the world. `id` is its entry in
+-- Strings.tutorial, `text` what it says, and `icon` its picture.
+export type Tip = { id: string, text: string, icon: string? }
+
 -- A layer that is opening, or the finale, for as long as it takes. The rest of the UI keeps out of the way.
 export type Cinematic = {
 	layer: number,
@@ -274,6 +279,8 @@ local Store = {
 	coinsLanded = source(0),
 
 	guide = source(nil :: Guide?),
+	-- See Tip. Nil when there's nothing worth suggesting.
+	tip = source(nil :: Tip?),
 	-- The part of the HUD that the guide points at: one of ui/Anchors.
 	guideAnchor = source(nil :: string?),
 	cinematic = source(nil :: Cinematic?),
@@ -783,6 +790,13 @@ function Store.dismissMoment()
 	local moment = Store.moment()
 	if moment then
 		endMoment(moment.id)
+	end
+end
+
+function Store.setTip(tip: Tip?)
+	local before = Store.tip()
+	if (before == nil) ~= (tip == nil) or (before and tip and (before.id ~= tip.id or before.text ~= tip.text)) then
+		Store.tip(if tip then table.freeze(tip) else nil)
 	end
 end
 
