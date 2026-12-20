@@ -170,7 +170,8 @@ local function Card(look: Lane.Look): any
 		BackgroundColor3 = Theme.colors.white,
 		Visible = Motion.linger(present, Theme.motion.panelOut.Time),
 		Activated = Store.dismissSummary,
-		ZIndex = 4,
+		-- Over a rare find's rays, which it names while they turn.
+		ZIndex = 6,
 		-- Grows from its top edge, where it is placed.
 		New("UIScale")({
 			Motion.animate({

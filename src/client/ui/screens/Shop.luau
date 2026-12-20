@@ -488,9 +488,18 @@ return function(): any
 					local first = SparkShop.ids()[1]
 					local index = if first then table.find(ids(), first) else nil
 					if index then
-						-- Every row is as tall as the next, so where it starts is known before it is laid out.
-						task.defer(function()
-							frame.CanvasPosition = Vector2.new(0, (index - 1) * (layout.row + layout.gap))
+						-- Every row is as tall as the next, so where it starts is known before it is laid out. The canvas
+						-- grows over the first frames, and holds the scroll to what fits until then, so it is set again
+						-- until it stays.
+						local wanted = (index - 1) * (layout.row + layout.gap)
+						task.spawn(function()
+							for _ = 1, 30 do
+								task.wait()
+								frame.CanvasPosition = Vector2.new(0, wanted)
+								if math.abs(frame.CanvasPosition.Y - wanted) < 1 then
+									break
+								end
+							end
 						end)
 					end
 				end

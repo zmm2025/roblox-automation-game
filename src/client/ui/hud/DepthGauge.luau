@@ -276,6 +276,10 @@ return function(props: Props): any
 					return if recoreFirst() then "recore" else "list"
 				end,
 				size = if layout.footIcon > 0 then layout.footIcon else layout.footText + 2,
+				-- On a phone the foot has room for the icon or the words, not both.
+				Visible = function()
+					return layout.footIcon > 0 or not done()
+				end,
 				LayoutOrder = 1,
 				New("UIScale")({ Motion.popWhen(Store.coreCharge, 1.2) }),
 			}),
@@ -290,7 +294,9 @@ return function(props: Props): any
 				size = layout.footText,
 				fit = true,
 				TextWrapped = true,
-				Size = UDim2.new(1, 0, 0, layout.footText * 2 + 2),
+				Size = if layout.footIcon > 0
+					then UDim2.new(1, 0, 0, layout.footText * 2 + 2)
+					else UDim2.fromScale(1, 1),
 				LayoutOrder = 2,
 				New("UITextSizeConstraint")({ MaxTextSize = layout.footText }),
 			}),
