@@ -14,6 +14,8 @@ export type Aura = {
 	parts: { BasePart },
 	offsets: { CFrame },
 	sparkles: ParticleEmitter,
+	-- The beam of light over it, and the soft glow round that.
+	beams: { Beam },
 	light: PointLight?,
 	trail: Trail?,
 	-- Puts the rainbow ones out of step.
@@ -24,7 +26,23 @@ local Variants = {}
 
 -- How high up an item its middle is.
 local MIDDLE = 0.75
-local BEAM_WIDTH = 0.5
+-- The beam is widest at the item and narrows a little as it fades to nothing at the top, so it reads as light and
+-- never ends in a cut. The glow round it is wider and fainter.
+-- How much taller than the variant's own beam length, as it fades for most of the way.
+local BEAM_STRETCH = 2.4
+local BEAM_WIDTH = 0.55
+local BEAM_TOP_WIDTH = 0.3
+local GLOW_WIDTH = 1.6
+local BEAM_FADE = NumberSequence.new({
+	NumberSequenceKeypoint.new(0, 0.3),
+	NumberSequenceKeypoint.new(0.35, 0.55),
+	NumberSequenceKeypoint.new(1, 1),
+})
+local GLOW_FADE = NumberSequence.new({
+	NumberSequenceKeypoint.new(0, 0.75),
+	NumberSequenceKeypoint.new(0.5, 0.9),
+	NumberSequenceKeypoint.new(1, 1),
+})
 local RAINBOW_SECONDS = 1.6
 local HIDDEN = CFrame.new(0, 10_000, 0)
 
@@ -88,6 +106,34 @@ local function newTrail(parent: Instance, colors: ColorSequence): Trail
 	return trail
 end
 
+-- A shaft of light from an item straight up, `height` studs, fading out as it goes.
+local function newBeams(parent: Instance, color: Color3, height: number): { Beam }
+	local bottom = Instance.new("Attachment")
+	bottom.Name = "BeamBottom"
+	bottom.Parent = parent
+	local top = Instance.new("Attachment")
+	top.Name = "BeamTop"
+	top.Position = Vector3.new(0, height, 0)
+	top.Parent = parent
+	local function beam(width0: number, width1: number, fade: NumberSequence): Beam
+		local made = Instance.new("Beam")
+		made.Attachment0 = bottom
+		made.Attachment1 = top
+		made.Color = ColorSequence.new(color)
+		made.FaceCamera = true
+		made.LightEmission = 1
+		made.LightInfluence = 0
+		made.Brightness = 2
+		made.Segments = 16
+		made.Transparency = fade
+		made.Width0 = width0
+		made.Width1 = width1
+		made.Parent = parent
+		return made
+	end
+	return { beam(BEAM_WIDTH, BEAM_TOP_WIDTH, BEAM_FADE), beam(GLOW_WIDTH, GLOW_WIDTH * 0.6, GLOW_FADE) }
+end
+
 local function rainbowSequence(): ColorSequence
 	local keys = {}
 	for i = 0, 6 do
@@ -106,29 +152,20 @@ local function newAura(variant: string): Aura
 	bubble.Transparency = 0.1
 	bubble.CFrame = HIDDEN
 
-	local beam = Pieces.block(Vector3.new(art.beam, BEAM_WIDTH, BEAM_WIDTH), color, Enum.Material.Neon)
-	beam.Name = "Beam"
-	beam.Shape = Enum.PartType.Cylinder
-	beam.Transparency = 0.55
-	beam.CFrame = HIDDEN
-
 	local trailColors = if art.rainbow then rainbowSequence() else ColorSequence.new(color)
 	local aura: Aura = {
 		variant = variant,
 		art = art,
-		parts = { bubble, beam },
-		offsets = {
-			CFrame.new(0, MIDDLE, 0),
-			CFrame.new(0, MIDDLE + art.beam / 2, 0) * CFrame.Angles(0, 0, math.pi / 2),
-		},
+		parts = { bubble },
+		offsets = { CFrame.new(0, MIDDLE, 0) },
 		sparkles = newSparkles(bubble, color, art.sparkles),
+		beams = newBeams(bubble, color, art.beam * BEAM_STRETCH),
 		light = if art.light then newLight(bubble, color, art.light) else nil,
 		trail = if art.trail then newTrail(bubble, trailColors) else nil,
 		hue = hues,
 	}
 	hues = (hues + 0.37) % 1
 	bubble.Parent = host
-	beam.Parent = host
 	return aura
 end
 
@@ -188,6 +225,10 @@ function Variants.frame(now: number)
 			local color = Variants.rainbow(aura, now)
 			for _, part in aura.parts do
 				part.Color = color
+			end
+			local sequence = ColorSequence.new(color)
+			for _, beam in aura.beams do
+				beam.Color = sequence
 			end
 		end
 	end
