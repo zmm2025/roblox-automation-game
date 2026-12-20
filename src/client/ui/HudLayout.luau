@@ -240,12 +240,11 @@ function HudLayout.place(input: Input): Placed
 	local rushScale = 1
 	if input.rush then
 		local rushTop = if below > top then below + gap else top
-		if input.building then
-			rush = rect(cardRight - look.order.width, rushTop, look.order.width, look.order.slim)
-		else
-			rush = rect(cardRight - look.rush.width, rushTop, look.rush.width, look.rush.height)
-		end
-		below = rush.bottom
+		local placed = if input.building
+			then rect(cardRight - look.order.width, rushTop, look.order.width, look.order.slim)
+			else rect(cardRight - look.rush.width, rushTop, look.rush.width, look.rush.height)
+		rush = placed
+		below = placed.bottom
 	end
 
 	-- The banner: in the middle where it fits, and moved aside and narrowed where the cash or the cards would be in its

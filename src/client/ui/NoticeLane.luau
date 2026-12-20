@@ -82,9 +82,12 @@ function NoticeLane.bounds(room: Room): (number, number, number)
 	end
 	local top = math.max(room.height * room.reach, room.banner.bottom + room.gap)
 	local centre = room.width / 2 + (if bar then room.centreShift else 0)
-	for _, one in room.above or {} do
-		if one.left < centre + room.columnWidth / 2 and one.right > centre - room.columnWidth / 2 then
-			top = math.max(top, one.bottom + room.gap)
+	local above = room.above
+	if above then
+		for _, one in above do
+			if one.left < centre + room.columnWidth / 2 and one.right > centre - room.columnWidth / 2 then
+				top = math.max(top, one.bottom + room.gap)
+			end
 		end
 	end
 	return top, bottom, centre

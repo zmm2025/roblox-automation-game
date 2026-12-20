@@ -125,7 +125,7 @@ function Lane.cardScale(kind: "moment" | "discovery" | "summary"): number
 	return if kind == "moment" then MOMENT.compactScale elseif kind == "discovery" then DISCOVERY.compactScale else 1
 end
 
-local function cardHeight(kind: "moment" | "discovery" | "summary", look: Look): number
+local function cardHeight(kind: string, look: Look): number
 	if kind == "moment" then
 		return MOMENT.height * Lane.cardScale(kind)
 	elseif kind == "discovery" then

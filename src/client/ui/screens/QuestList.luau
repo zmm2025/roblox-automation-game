@@ -283,7 +283,8 @@ return function(): any
 				Store.quest()
 				Store.order()
 				local rows = {}
-				for number, quest in Content.quests[layer] or {} do
+				local quests: { any } = Content.quests[layer] or {}
+				for number, quest in quests do
 					table.insert(
 						rows,
 						Vide.untrack(function()

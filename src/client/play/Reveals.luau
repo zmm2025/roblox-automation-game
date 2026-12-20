@@ -161,9 +161,10 @@ local function lasting(follow: () -> Vector3?, item: string?, variant: string): 
 		end
 		local left = endsAt - os.clock()
 		if last and item and left > 0.3 then
-			ghost = (last :: Vector3) + Vector3.yAxis * GHOST_LIFT
-			Items.ghost(item, ghost :: Vector3, colorOf(variant), left)
-			return ghost
+			local over = (last :: Vector3) + Vector3.yAxis * GHOST_LIFT
+			ghost = over
+			Items.ghost(item, over, colorOf(variant), left)
+			return over
 		end
 		return last
 	end

@@ -32,7 +32,7 @@ local lastShown: { [string]: number } = {}
 local turn = 0
 
 -- The words for a tip, or nil if it has none.
-function Tips.text(id: string, values: { [string]: string | number }?): string?
+function Tips.text(id: string, values: { [string]: any }?): string?
 	local words = (Strings.tips :: any)[id]
 	if type(words) ~= "string" then
 		return nil
@@ -89,7 +89,7 @@ end
 
 -- Asks for a tip. Does nothing if it is up or waiting already, was done or tapped away this visit, or went by itself
 -- not long ago.
-function Tips.show(id: string, values: { [string]: string | number }?)
+function Tips.show(id: string, values: { [string]: any }?)
 	if finished[id] then
 		return
 	end
