@@ -12,6 +12,7 @@ local Icon = require("../components/Icon")
 local Label = require("../components/Label")
 local Motion = require("../Motion")
 local New = require("../New")
+local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
 local Pressable = require("../components/Pressable")
 local ProgressBar = require("../components/ProgressBar")
 local Props = require("../Props")
@@ -308,7 +309,10 @@ return function(props: Props): any
 			end,
 			text = text(function(order)
 				local count = math.min(order.progress, order.goal)
-				return Text.fill(Strings.hud.orderCard.progress, { count = count, target = order.goal })
+				return Text.fill(
+					Strings.hud.orderCard.progress,
+					{ count = NumberFormat.commas(count), target = NumberFormat.commas(order.goal) }
+				)
 			end),
 		}),
 

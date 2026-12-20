@@ -18,6 +18,7 @@ local Flow = require(script.Parent.Flow)
 local Kinds = require(script.Parent.Parent.factory.Kinds)
 local Leads = require(script.Parent.Leads)
 local Machines = require(script.Parent.Parent.factory.Machines)
+local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
 local Orders = require(script.Parent.Parent.build.Orders)
 local Pace = require(script.Parent.Pace)
 local Placement = require(ReplicatedStorage.Shared.sim.Placement)
@@ -952,7 +953,11 @@ local function refresh()
 			geodes = geodeSurvey(preview, geodeLayer(standingOn) or standingOn)
 			local gems = gemState(preview, standingOn, geodes :: GeodeSurvey)
 			step = Leads.gem(gems, if Store.buildActive() then Store.buildPart() else nil)
-			values = { layer = gems.geodeLayer or 2, goal = order.goal, sold = order.progress }
+			values = {
+				layer = gems.geodeLayer or 2,
+				goal = NumberFormat.commas(order.goal),
+				sold = NumberFormat.commas(order.progress),
+			}
 			if gems.crackerOpen and gems.hasGeodes and gems.geodeDrills > 0 and gems.line == "broken" then
 				-- What they tripped on: the Drill sends whole Geodes, not gems.
 				sayOnce("geodes_whole", nil, nil, "cracker")

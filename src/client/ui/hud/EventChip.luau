@@ -8,6 +8,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Anchors = require("../Anchors")
+local Calm = require(ReplicatedStorage.Shared.rules.Calm)
 local Chip = require("../components/Chip")
 local FixedDigits = require("../components/FixedDigits")
 local HudLayout = require("../HudLayout")
@@ -51,6 +52,18 @@ local GO_TEXT = 0.45
 local function kind(): string?
 	local event = Store.event()
 	return if event then event.kind else nil
+end
+
+-- Whether the chip is up. A new player isn't told of events until their first line runs (see rules/Calm), so they
+-- aren't counted down to one either.
+function EventChip.isShown(): boolean
+	local event = Store.event()
+	if event == nil then
+		return false
+	end
+	local progress =
+		{ deepest = Store.deepestFloor(), recores = Store.recore().count, layers = { { quest = Store.quest() } } }
+	return event.kind ~= nil or not Calm.isNew(progress)
 end
 
 -- Whether its button rides up to an event: one on the Rim is on, and the player isn't there.
@@ -138,9 +151,7 @@ function EventChip.View(props: Props): any
 		fill = function()
 			return if kind() then Theme.fills.pink else Theme.fills.panel
 		end,
-		Visible = function()
-			return Store.event() ~= nil
-		end,
+		Visible = EventChip.isShown,
 
 		New("UIScale")({ Motion.popWhen(kind, 1.25) }),
 		Icon({

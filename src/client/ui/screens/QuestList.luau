@@ -185,10 +185,10 @@ return function(): any
 						if now == nil then
 							return ""
 						end
-						return Text.fill(
-							Strings.questList.progress,
-							{ count = math.min(now.progress, now.goal), target = now.goal }
-						)
+						return Text.fill(Strings.questList.progress, {
+							count = NumberFormat.commas(math.min(now.progress, now.goal)),
+							target = NumberFormat.commas(now.goal),
+						})
 					end,
 				})
 			)

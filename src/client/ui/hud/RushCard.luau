@@ -204,10 +204,10 @@ return function(props: Props): any
 				return if rush then rush.sold / math.max(rush.count, 1) else 0
 			end,
 			text = text(function(rush)
-				return Text.fill(
-					Strings.orders.rush.progress,
-					{ count = math.min(rush.sold, rush.count), target = rush.count }
-				)
+				return Text.fill(Strings.orders.rush.progress, {
+					count = NumberFormat.commas(math.min(rush.sold, rush.count)),
+					target = NumberFormat.commas(rush.count),
+				})
 			end),
 		}),
 		-- How it ended: what it paid, a pill each, or that the time ran out.

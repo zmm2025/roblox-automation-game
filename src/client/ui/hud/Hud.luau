@@ -102,7 +102,7 @@ local function Layout(compact: boolean): any
 	local chips = Vide.derive(function(): { [string]: TopRow.Placed }
 		local now = placed()
 		local items: { TopRow.Item } = {}
-		if Store.event() then
+		if EventChip.isShown() then
 			table.insert(items, { id = "event", forms = EventChip.forms(look.chip) })
 		end
 		if Store.vein() then
