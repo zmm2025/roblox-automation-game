@@ -104,7 +104,7 @@ local TRACE_TICKS = 10
 -- marked somewhere else.
 local BADGE_STUDS = Vector2.new(9.5, 2)
 local ICON_STUDS = 2
--- How far over the top of a machine, gems and all, the foot of its status badge floats.
+-- How far over the top of a machine, including hardware, the foot of its status badge floats.
 local BADGE_LIFT = 0.5
 -- The arrow out of the front.
 local ARROW_SIZE = Vector3.new(0.45, 0.3, 1.7)
@@ -721,7 +721,7 @@ local function showBadge(building: Building, machine: Machine, now: number, comp
 	local drawn = building.drawn
 	local bob = math.sin(now * 3 + building.key) * 0.15
 	local anchor = gui.Adornee :: Attachment
-	-- Over the gems of an upgraded one, so that nothing of the machine's covers its words.
+	-- Above the highest part of the upgraded machine.
 	anchor.WorldPosition = (drawn.origin * CFrame.new(0, drawn.crown + BADGE_LIFT + bob, 0)).Position
 	local beat = 0.5 + 0.5 * math.sin(now * 5 + building.key);
 	(pill:FindFirstChild("Ring") :: UIStroke).Thickness = 2 + 2 * beat

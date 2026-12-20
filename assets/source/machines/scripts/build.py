@@ -73,7 +73,7 @@ def verify(e):
             for x in range(2-length//2,length//2,4):
                 m = transform(rz=side*pi/2) @ transform(x,-across/2)
                 for s in (-1,1):
-                    for pt in [(s*1.61,0,1.01),(s*1.51,0,.93),(s*1.2,.24,DECK_Z)]:
+                    for pt in [(s*1.61,0,1.01),(s*1.51,0,.93),(s*1.23,.13,DECK_Z)]:
                         assert tuple(round(v,3) for v in m@Vector(pt)) in verts,(e['id'],side,x,pt)
 
 

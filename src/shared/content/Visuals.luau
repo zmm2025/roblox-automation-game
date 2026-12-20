@@ -4,6 +4,7 @@
 
 export type Building = {
 	model: string,
+	hardware: { [number]: string }?,
 	-- How fast its moving part turns, in radians per second.
 	spin: number?,
 	-- Belts that turn: to the left or right as seen going along the belt.
@@ -63,16 +64,24 @@ local Visuals = {
 		belt = { model = "belt_straight", left = "belt_corner", right = "belt_corner_left" },
 		bridge = { model = "bridge" },
 		splitter = { model = "splitter" },
-		drill = { model = "drill", spin = 7 },
-		forge = { model = "forge", spin = 9 },
-		cracker = { model = "cracker" },
-		assembler = { model = "crafter", spin = 2.6 },
-		cash_portal = { model = "cash_portal", spin = 1.4 },
+		drill = { model = "drill_rollers", hardware = { [2] = "drill_level_2", [3] = "drill_level_3" }, spin = 7 },
+		forge = { model = "forge_rollers", hardware = { [2] = "forge_level_2", [3] = "forge_level_3" }, spin = 9 },
+		cracker = { model = "cracker_rollers", hardware = { [2] = "cracker_level_2", [3] = "cracker_level_3" } },
+		assembler = {
+			model = "crafter_rollers",
+			hardware = { [2] = "crafter_level_2", [3] = "crafter_level_3" },
+			spin = 2.6,
+		},
+		cash_portal = { model = "cash_portal_rollers", spin = 1.4 },
 		lift = { model = "lift_base", segment = "lift_segment", top = "lift_top" },
 		-- Its lens takes the colour of the item it picks out. See sorterNone and sorterAnyVariant.
 		sorter = { model = "sorter" },
 		-- Its flywheel turns and its core glows while it has fuel.
-		generator = { model = "generator", spin = 5 },
+		generator = {
+			model = "generator_rollers",
+			hardware = { [2] = "generator_level_2", [3] = "generator_level_3" },
+			spin = 5,
+		},
 		-- Their rings take the colour of their channel. See channels.
 		tube_in = { model = "tube_in" },
 		tube_out = { model = "tube_out" },
@@ -86,7 +95,7 @@ local Visuals = {
 	-- The cargo tubes' channels, numbered from 1, in the order of Strings.channels.
 	channels = { "#ff3b4e", "#ff8a1f", "#ffe14d", "#43e56b", "#4de8ff", "#3d6bff", "#a259ff", "#ff4df0" },
 
-	core = "core_intake",
+	core = "core_intake_rollers",
 	liftPad = "player_pad",
 
 	-- By the ore that comes out. The Storm Vault's veins give Bolt Crystals too, and show both.
@@ -278,14 +287,21 @@ local Visuals = {
 	} :: { [string]: Variant },
 
 	-- The arrows that run along a belt, by its Mk, and the trim on anything better than Mk 1.
-	tierColors = { "#ffd23d", "#3de0ff", "#ff4df0" },
+	tierColors = { "#ffd23d", "#3de0ff", "#ffc53d" },
+	beltColors = { "#ffd23d", "#3de0ff", "#ff4df0" },
 	-- The belt surface, where the running arrows cover the modelled one.
 	beltDeck = "#3a3358",
 
-	-- Where things go into a machine and where they come out, the same on every machine, the Core and the ghosts: a
-	-- dark slot for each cell, framed in `take`, and an open gate in `give`. Blue and amber stay apart for colour-blind players.
-	-- `quiet` is the rim of a way in that nothing feeds yet, and `lit` the rim of one that something does.
-	openings = { take = "#3d9bff", give = "#ffb224", throat = "#140a24", quiet = "#264a86", lit = "#7cc6ff" },
+	-- The inserts in the roller cowls, also used on placement ghosts.
+	openings = {
+		hopper = "hopper_light",
+		outfeed = "outfeed_light",
+		shutter = "outfeed_shutter",
+		take = "#3d9bff",
+		give = "#ffb224",
+		quiet = "#264a86",
+		lit = "#7cc6ff",
+	},
 	-- What floats over a machine that can't put down what it made.
 	blocked = "#ffb020",
 	-- The ring round the badge over a stopped drill or machine, by why it stopped. Needing an item uses the item's colour.

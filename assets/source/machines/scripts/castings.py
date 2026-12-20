@@ -31,39 +31,54 @@ def case(a, levels, colors, cap=None, m=Z, role=B):
 
 def throat(a, m, out, paint):
     body, trim, shade = paint
-    # The rails begin on the same section as belt_straight. The input flares
-    # towards the belt. The output has a short, square-ended projecting nose.
-    def section(y, outer, inner, bevel, top):
-        side = [(outer,.68),(outer,2.65),(outer-.26,top),(inner-bevel,top),
-                (inner-bevel,2.84),(inner,2.84-bevel),(inner,.68)]
-        return xf([(sign*x,y,z) for x,z in (side if sign>0 else reversed(side))],m)
-    width = 1.28 if out else 1.57
-    cut = .17 if out else .43
+    # The walls flare towards the belt. The two walls that meet at a
+    # corner share a mitre, so you cannot see through the adjoining intake.
+    def panel(pts,color):
+        a.face(B, xf(pts,m),color)
+
+    width = 1.26 if out else 1.60
+    bevel = .18 if out else .48
     for sign in (-1,1):
-        # Short enough for two adjacent mouths to share a corner post.
-        loops = [section(.60,1.71,1.26,.22,3.25),
-                 section(.23,1.88,width,cut,3.10),
-                 section(.09,1.81,width,cut,3.04)]
-        a.loft(B, loops, [body,trim if out else shade], cap=body)
-    # The armoured hood has a sloping enamel seat for the direction light.
-    span = 1.32 if out else 1.44
-    profile = [(.08,2.83),(1.02,2.83),(1.02,3.32),(.69,3.32),(.08,3.04)]
-    a.loft(B, [xf([(x,y,z) for y,z in profile],m) for x in (-span,span)],
-           [FRAME,shade,body,body,trim if out else STEEL])
-    # Rails run up into the cheeks. Three faceted steel rollers sit flush
-    # with the landing. Only the exposed half of each roller is drawn.
+        def strip(left,right,color):
+            pts = [left[0],right[0],right[1],left[1]]
+            panel([(sign*x,y,z) for x,y,z in (pts if sign>0 else reversed(pts))],color)
+
+        outer = [(1.92,.16,.64),(1.92,.16,2.64)]
+        face = [(width,.06,.64),(width,.06,2.83-bevel)]
+        inset = [(1.18,.47,.64),(1.18,.47,2.51)]
+        back = [(.48,1.52,.64),(.48,1.52,2.56)]
+        strip(face,outer,body)
+        strip(inset,face,trim if out else STEEL)
+        strip(back,inset,shade)
+        strip(outer,[(1.72,.62,.64),(1.72,.62,2.94)],shade)
+        shoulder = [(width-bevel,.06,2.83),(1.42,.16,3.12)]
+        strip(shoulder,[face[1],outer[1]],body)
+        strip(shoulder,[(1.12,.86,3.48),(1.54,.7,3.55)],body)
+        strip([outer[1],(1.72,.62,2.94)],[shoulder[1],(1.54,.7,3.55)],shade)
+        strip([inset[1],back[1]],[(1.0,.47,2.83),(.37,1.52,2.83)],FRAME)
+        strip([face[1],inset[1]],[shoulder[0],(1.0,.47,2.83)],trim if out else STEEL)
+        # Section matches the top of a straight belt, including its bevels.
+        rail = [(1.51,.64),(1.51,.93),(1.61,1.01),(1.82,1.01),(1.94,.93),(1.98,.75),(1.98,.64)]
+        for (x,z),(u,h) in zip(rail,rail[1:]):
+            strip([(x,0,z),(x,.19,z)],[(u,0,h),(u,.19,h)],TEAL)
+        panel([(sign*x,0,z) for x,z in (rail if sign<0 else reversed(rail))],TEAL)
+    # A continuous sloping seat for the enamel light. At the back a
+    # faceted pickup cylinder catches the cargo between the two cheeks.
+    span = 1.43 if out else 1.61
+    panel([(-span,.055,2.82),(span,.055,2.82),(span,.055,3.04),(-span,.055,3.04)],trim if out else STEEL)
+    panel([(-span,.055,3.04),(span,.055,3.04),(1.28,.86,3.62),(-1.28,.86,3.62)],body)
+    panel([(-span,.055,2.82),(-.56,1.56,2.82),(.56,1.56,2.82),(span,.055,2.82)],FRAME)
     for s in (-1,1):
-        edge = [(1.51,.69),(1.98,.69),(1.98,.75),(1.94,.93),
-                (1.82,1.01),(1.61,1.01),(1.51,.93)]
-        if s < 0:
-            edge = [(-x,z) for x,z in reversed(edge)]
-        a.loft(B,[xf([(x,y,z) for x,z in edge],m) for y in (.22,0)],
-               [TEAL],cap=TEAL)
+        side = [(s*span,.055,2.82),(s*1.28,.86,2.82),(s*1.28,.86,3.62),(s*span,.055,3.04)]
+        panel(side if s>0 else side[::-1],shade)
+    panel([(-.5,1.51,.64),(.5,1.51,.64),(.5,1.51,2.84),(-.5,1.51,2.84)],shade)
+    # Only the upper facets of the rollers show above the bed.
     for i in range(3):
         y = .24+i*.44
-        arc = [(y+.208,.61),(y+.13,.715),(y,.74),(y-.13,.715),(y-.208,.61)]
-        a.loft(B,[xf([(x,v,z) for v,z in arc],m) for x in (-1.2,1.2)],
-               [[STEEL,SILVER,WHITE,STEEL,FRAME]],bottom=False,top=False)
+        r = 1.23-i*.19
+        arc = [(y+.208,.64),(y+.11,.74),(y-.11,.74),(y-.208,.64)]
+        for (v,z),(u,h),c in zip(arc,arc[1:],(STEEL,SILVER,EDGE)):
+            panel([(-r,v,z),(-r,u,h),(r,u,h),(r,v,z)],c)
 
 
 def foundation(a, name):
@@ -80,8 +95,8 @@ def foundation(a, name):
     if is_drill:
         case(a,[(.58,7.2,.45,.14),(3.17,7.2,.45,.14)],
              [shade],m=transform(0,-2.28))
-        case(a,[(2.89,7.3,1.6,.2),(3.35,7.64,1.7,.23),(3.51,7.26,1.54,.2)],
-             [FRAME,body],m=transform(0,-2.94))
+        case(a,[(2.89,7.3,.98,.2),(3.35,7.64,1.06,.23),(3.61,7.26,.98,.2)],
+             [FRAME,body],m=transform(0,-2.67))
     else:
         # A common recessed drum behind the portals keeps the two throats
         # at each corner open to one another.
@@ -89,8 +104,8 @@ def foundation(a, name):
                 (1.31,w-3.5,d-3.5,.72),(2.41,w-3.5,d-3.5,.72),
                 (2.62,w-3.1,d-3.1,.6),(3.05,w-3.1,d-3.1,.6)],
              [STEEL,trim,shade,trim,FRAME])
-        case(a,[(2.86,w-1.34,d-1.34,.43),(3.18,w-.60,d-.60,.58),
-                (3.42,w-.6,d-.6,.58),(3.62,w-1.1,d-1.1,.62)],
+        case(a,[(2.86,w-1.67,d-1.67,.43),(3.18,w-1.37,d-1.37,.58),
+                (3.42,w-1.53,d-1.53,.58),(3.62,w-1.79,d-1.79,.62)],
              [FRAME,body,body],cap=body)
     for side in range(4):
         if (is_drill and side != 0) or (name == 'core_intake' and side == 2):
@@ -119,6 +134,11 @@ def machine(name):
              [kit.GOLD,kit.GOLD,kit.WHITE])
         case(a,[(3.88,15.44,7.3,1.3),(5.12,15.44,7.3,1.3)],
              [WHITE],role=G)
+        for x in (-4,0,4):
+            m = transform(x,-3.61,4.5,rx=pi/2,rz=0)
+            prism(a,[(0,-.91),(.72,0),(0,.91),(-.72,0)],[(0,1),(.24,1),(.33,.84)],
+                  [core.HONEY,kit.GOLD],m,cap=kit.GOLD)
+            prism(a,[(0,-.52),(.44,0),(0,.52),(-.44,0)],[(.32,1),(.41,.86)],[WHITE],m,G)
     elif name == 'generator':
         a.tint = '#FFFFFF'
         machines.turbine(a)
@@ -126,6 +146,8 @@ def machine(name):
         for role,faces in a.faces.items():
             a.faces[role] = [([(x,y,z+2.28) for x,y,z in pts],c) for pts,c in faces]
         a.pivots[S] = (0,-1.43,5.70)
+        for x in (-2.4,2.4):
+            box(a,.4,1.81,.26,.06,ICE,transform(x,-1.11,4.27),G)
     else:
         src = {'drill':drill,'forge':forge,'crafter':crafter,
                'cracker':cracker,'cash_portal':cash_portal}[name].parts()
@@ -153,12 +175,12 @@ def machine(name):
 def signal(out):
     a = Model('outfeed_light' if out else 'hopper_light',100,footprint_studs=[4,4])
     # Chevron and two end bars set into the sloping face of the cowl.
-    m = transform(0,.39,3.185,rx=atan(.28/.60))
-    chevron = [(-.78,.04),(0,-.30),(.78,.04),(.78,.30),(0,-.035),(-.78,.30)]
+    m = transform(0,.45,3.33,rx=atan(.58/.805))
+    chevron = [(-.78,-.01),(0,-.41),(.78,-.01),(.78,.38),(0,-.02),(-.78,.38)]
     prism(a,chevron,[(-.04,1),(.04,1)],['#FFFFFF'],m @ transform(rz=0 if out else pi),T)
     for s in (-1,1):
         prism(a,[(-.12,-.23),(.12,-.23),(.12,.23),(-.12,.23)],
-              [(-.04,1),(.04,1)],['#FFFFFF'],m @ transform(s*1.03,0),T)
+              [(-.04,1),(.04,1)],['#FFFFFF'],m @ transform(s*1.06,0),T)
     return a
 
 

@@ -167,7 +167,7 @@ local function assign(run: Run, building: Building, view: PlotView.PlotView)
 	local cell = WorldConfig.cellToWorld(view.plotIndex, building.floor, building.x, building.z)
 	run.path = Lanes.path(route, cell, Grid.CELL_UNITS)
 
-	local color = Colors.glow(Visuals.tierColors[math.min(building.tier, #Visuals.tierColors)])
+	local color = Colors.glow(Visuals.beltColors[math.min(building.tier, #Visuals.beltColors)])
 	for _, arrow in run.arrows do
 		arrow.Color = color
 	end
