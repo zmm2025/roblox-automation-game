@@ -735,12 +735,28 @@
 	"generator_level_2": {
 		"kit": "machines",
 		"sha256": "ff721df8ffbd154e7801f6d3e64e31abc8c43e6b7f510080fa7880f6bf97e083",
-		"assetId": "127031358767816"
+		"assetId": "127031358767816",
+		"parts": [
+			{
+				"name": "Body",
+				"meshId": "rbxassetid://123263703731229",
+				"size": [5.00201, 5.271, 3.99],
+				"cframe": [0, 5.8345, 0.365, 1, 0, 0, 0, 1, 0, 0, 0, 1]
+			}
+		]
 	},
 	"generator_level_3": {
 		"kit": "machines",
 		"sha256": "0c91b39b95bfb3ce9c5819a8b1fdc17f2d8c879b0281161800aeb0c77467b5db",
-		"assetId": "76707775025590"
+		"assetId": "76707775025590",
+		"parts": [
+			{
+				"name": "Body",
+				"meshId": "rbxassetid://77798908229662",
+				"size": [7.12267, 5.271, 3.99],
+				"cframe": [0, 5.8345, 0.365, 1, 0, 0, 0, 1, 0, 0, 0, 1]
+			}
+		]
 	},
 	"generator_rollers": {
 		"kit": "machines",
