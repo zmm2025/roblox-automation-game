@@ -54,7 +54,7 @@ local function colorOf(layer: number, slab: FloorSurface.Slab): Color3
 	return color
 end
 
-local function pattern(part: BasePart, plotIndex: number, floor: number, fade: number)
+function Surface.pattern(part: BasePart, plotIndex: number, floor: number, fade: number)
 	part:SetAttribute("Plot", plotIndex)
 	part:SetAttribute("Floor", floor)
 	part:SetAttribute("Shown", part.Transparency)
@@ -68,16 +68,15 @@ local function draw(parent: Instance, plotIndex: number, floor: number)
 		local part: BasePart
 		local at = origin * CFrame.new(slab.x, slab.y, slab.z) * CFrame.Angles(0, slab.yaw, 0)
 		if slab.model then
-			local caps = slab.model == "moss_glowcaps"
-			local width = slab.sizeX / (if caps then 3 else 8)
-			local height = slab.sizeY / (if caps then 1.677 else 0.4)
+			local width = slab.sizeX / 8
+			local height = slab.sizeY / 0.4
 			local pieces = Kit.place(parent, slab.model, at * CFrame.new(0, -slab.sizeY / 2, 0), {
 				tint = colorOf(floor, slab),
 				scale = Vector3.new(width, height, width),
 			})
 			if pieces.Glow then
 				if slab.fade then
-					pattern(pieces.Glow, plotIndex, floor, slab.fade)
+					Surface.pattern(pieces.Glow, plotIndex, floor, slab.fade)
 				else
 					pieces.Glow:Destroy()
 				end
@@ -120,7 +119,7 @@ local function draw(parent: Instance, plotIndex: number, floor: number)
 		end
 		part.Parent = parent
 		if slab.fade then
-			pattern(part, plotIndex, floor, slab.fade)
+			Surface.pattern(part, plotIndex, floor, slab.fade)
 		end
 	end
 end
