@@ -11,7 +11,6 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Anchors = require("../Anchors")
-local Atlas = require(ReplicatedStorage.Shared.Icons)
 local Content = require(ReplicatedStorage.Shared.content.Content)
 local HudLayout = require("../HudLayout")
 local Icon = require("../components/Icon")
@@ -36,12 +35,9 @@ export type Props = {
 
 local COUNT = #Theme.layers
 
--- Each layer's own sign on its button: the flat layer icons once they are in the icon atlas (see assets/icon-art), and
--- until then the art of what the layer is known for.
-local SIGN_BEFORE_ATLAS = { "sunstone_ore", "sporeglass_ore", "prism_ore", "ember_ore", "bolt_crystal", "pocket_star" }
+-- Each layer's own sign on its button: the flat layer icons drawn in assets/icon-art.
 local function signOf(number: number): string
-	local flat = `layer_{number}`
-	return if Atlas.has(flat) then flat else SIGN_BEFORE_ATLAS[number] or flat
+	return `layer_{number}`
 end
 
 local REGULAR = {
