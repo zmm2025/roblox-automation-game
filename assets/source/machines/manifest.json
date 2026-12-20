@@ -1,0 +1,949 @@
+{
+  "units": "studs",
+  "front": "-Y",
+  "up": "+Z",
+  "assets": [
+    {
+      "id": "drill_rollers",
+      "files": {
+        "fbx": "export/drill_rollers.fbx"
+      },
+      "objects": {
+        "Body": {
+          "triangles": 1168,
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "Glow": {
+          "triangles": 68,
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "Spin": {
+          "triangles": 348,
+          "origin_studs": [
+            0.0,
+            0.0,
+            4.5
+          ],
+          "spin_axis_local": [
+            0,
+            0,
+            1
+          ]
+        }
+      },
+      "bounds_studs": {
+        "min": [
+          -3.98,
+          -4.0,
+          0.0
+        ],
+        "max": [
+          3.98,
+          3.55354,
+          8.92
+        ],
+        "size": [
+          7.96,
+          7.55354,
+          8.92
+        ]
+      },
+      "glow_tint": "#19D3C5",
+      "triangle_budget": 3200,
+      "footprint_studs": [
+        8,
+        8
+      ],
+      "tray_deck_z_studs": 0.74,
+      "output_cells_x_studs": [
+        -2,
+        2
+      ]
+    },
+    {
+      "id": "drill_level_2",
+      "files": {
+        "fbx": "export/drill_level_2.fbx"
+      },
+      "objects": {
+        "Body": {
+          "triangles": 136,
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "bounds_studs": {
+        "min": [
+          -2.48,
+          -2.28,
+          6.1
+        ],
+        "max": [
+          2.48,
+          2.28,
+          8.78
+        ],
+        "size": [
+          4.96,
+          4.56,
+          2.68
+        ]
+      },
+      "glow_tint": null,
+      "triangle_budget": 850,
+      "footprint_studs": [
+        8,
+        8
+      ]
+    },
+    {
+      "id": "drill_level_3",
+      "files": {
+        "fbx": "export/drill_level_3.fbx"
+      },
+      "objects": {
+        "Body": {
+          "triangles": 492,
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "bounds_studs": {
+        "min": [
+          -2.70204,
+          -2.28,
+          6.1
+        ],
+        "max": [
+          2.70204,
+          2.28,
+          9.26
+        ],
+        "size": [
+          5.40408,
+          4.56,
+          3.16
+        ]
+      },
+      "glow_tint": null,
+      "triangle_budget": 850,
+      "footprint_studs": [
+        8,
+        8
+      ]
+    },
+    {
+      "id": "forge_rollers",
+      "files": {
+        "fbx": "export/forge_rollers.fbx"
+      },
+      "objects": {
+        "Body": {
+          "triangles": 2246,
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "Glow": {
+          "triangles": 116,
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "Spin": {
+          "triangles": 120,
+          "origin_studs": [
+            0.45,
+            -0.12,
+            7.569
+          ],
+          "spin_axis_local": [
+            0,
+            0,
+            1
+          ]
+        }
+      },
+      "bounds_studs": {
+        "min": [
+          -4.0,
+          -4.0,
+          0.0
+        ],
+        "max": [
+          4.0,
+          4.0,
+          8.622
+        ],
+        "size": [
+          8.0,
+          8.0,
+          8.622
+        ]
+      },
+      "glow_tint": "#FF9B2E",
+      "triangle_budget": 3200,
+      "footprint_studs": [
+        8,
+        8
+      ],
+      "tray_deck_z_studs": 0.74,
+      "output_cells_x_studs": [
+        -2,
+        2
+      ]
+    },
+    {
+      "id": "forge_level_2",
+      "files": {
+        "fbx": "export/forge_level_2.fbx"
+      },
+      "objects": {
+        "Body": {
+          "triangles": 200,
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "bounds_studs": {
+        "min": [
+          -3.495,
+          -2.705,
+          6.55
+        ],
+        "max": [
+          3.495,
+          2.705,
+          8.87
+        ],
+        "size": [
+          6.99,
+          5.41,
+          2.32
+        ]
+      },
+      "glow_tint": null,
+      "triangle_budget": 850,
+      "footprint_studs": [
+        8,
+        8
+      ]
+    },
+    {
+      "id": "forge_level_3",
+      "files": {
+        "fbx": "export/forge_level_3.fbx"
+      },
+      "objects": {
+        "Body": {
+          "triangles": 492,
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "bounds_studs": {
+        "min": [
+          -3.495,
+          -2.705,
+          6.55
+        ],
+        "max": [
+          3.495,
+          2.705,
+          9.41
+        ],
+        "size": [
+          6.99,
+          5.41,
+          2.86
+        ]
+      },
+      "glow_tint": null,
+      "triangle_budget": 850,
+      "footprint_studs": [
+        8,
+        8
+      ]
+    },
+    {
+      "id": "cracker_rollers",
+      "files": {
+        "fbx": "export/cracker_rollers.fbx"
+      },
+      "objects": {
+        "Body": {
+          "triangles": 1954,
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "Glow": {
+          "triangles": 140,
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "Bob": {
+          "triangles": 244,
+          "origin_studs": [
+            0.0,
+            -0.47,
+            5.6482
+          ],
+          "bob_axis_local": [
+            0,
+            0,
+            1
+          ],
+          "bob_offset_range_studs": [
+            -1.56,
+            0
+          ]
+        }
+      },
+      "bounds_studs": {
+        "min": [
+          -4.0,
+          -4.0,
+          0.0
+        ],
+        "max": [
+          4.0,
+          4.0,
+          9.0334
+        ],
+        "size": [
+          8.0,
+          8.0,
+          9.0334
+        ]
+      },
+      "glow_tint": "#5BFFB0",
+      "triangle_budget": 3200,
+      "footprint_studs": [
+        8,
+        8
+      ],
+      "tray_deck_z_studs": 0.74,
+      "output_cells_x_studs": [
+        -2,
+        2
+      ]
+    },
+    {
+      "id": "cracker_level_2",
+      "files": {
+        "fbx": "export/cracker_level_2.fbx"
+      },
+      "objects": {
+        "Body": {
+          "triangles": 180,
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "bounds_studs": {
+        "min": [
+          -2.625,
+          -2.06,
+          7.49
+        ],
+        "max": [
+          2.625,
+          3.105,
+          9.16
+        ],
+        "size": [
+          5.25,
+          5.165,
+          1.67
+        ]
+      },
+      "glow_tint": null,
+      "triangle_budget": 850,
+      "footprint_studs": [
+        8,
+        8
+      ]
+    },
+    {
+      "id": "cracker_level_3",
+      "files": {
+        "fbx": "export/cracker_level_3.fbx"
+      },
+      "objects": {
+        "Body": {
+          "triangles": 484,
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "bounds_studs": {
+        "min": [
+          -3.08574,
+          -2.06,
+          3.53
+        ],
+        "max": [
+          3.08574,
+          3.105,
+          9.16
+        ],
+        "size": [
+          6.17148,
+          5.165,
+          5.63
+        ]
+      },
+      "glow_tint": null,
+      "triangle_budget": 850,
+      "footprint_studs": [
+        8,
+        8
+      ]
+    },
+    {
+      "id": "crafter_rollers",
+      "files": {
+        "fbx": "export/crafter_rollers.fbx"
+      },
+      "objects": {
+        "Body": {
+          "triangles": 2574,
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "Glow": {
+          "triangles": 44,
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "Spin": {
+          "triangles": 340,
+          "origin_studs": [
+            0.0,
+            0.3,
+            8.38
+          ],
+          "spin_axis_local": [
+            0,
+            0,
+            1
+          ]
+        }
+      },
+      "bounds_studs": {
+        "min": [
+          -6.0,
+          -6.0,
+          0.0
+        ],
+        "max": [
+          6.0,
+          6.0,
+          11.1
+        ],
+        "size": [
+          12.0,
+          12.0,
+          11.1
+        ]
+      },
+      "glow_tint": "#4DE8FF",
+      "triangle_budget": 3200,
+      "footprint_studs": [
+        12,
+        12
+      ],
+      "tray_deck_z_studs": 0.74,
+      "output_cells_x_studs": [
+        -4,
+        0,
+        4
+      ]
+    },
+    {
+      "id": "crafter_level_2",
+      "files": {
+        "fbx": "export/crafter_level_2.fbx"
+      },
+      "objects": {
+        "Body": {
+          "triangles": 212,
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "bounds_studs": {
+        "min": [
+          -5.06,
+          -4.305,
+          7.12
+        ],
+        "max": [
+          5.06,
+          4.305,
+          8.4
+        ],
+        "size": [
+          10.12,
+          8.61,
+          1.28
+        ]
+      },
+      "glow_tint": null,
+      "triangle_budget": 850,
+      "footprint_studs": [
+        12,
+        12
+      ]
+    },
+    {
+      "id": "crafter_level_3",
+      "files": {
+        "fbx": "export/crafter_level_3.fbx"
+      },
+      "objects": {
+        "Body": {
+          "triangles": 772,
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "bounds_studs": {
+        "min": [
+          -5.06,
+          -4.305,
+          7.12
+        ],
+        "max": [
+          5.06,
+          4.305,
+          9.55
+        ],
+        "size": [
+          10.12,
+          8.61,
+          2.43
+        ]
+      },
+      "glow_tint": null,
+      "triangle_budget": 850,
+      "footprint_studs": [
+        12,
+        12
+      ]
+    },
+    {
+      "id": "generator_rollers",
+      "files": {
+        "fbx": "export/generator_rollers.fbx"
+      },
+      "objects": {
+        "Body": {
+          "triangles": 2780,
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "Spin": {
+          "triangles": 228,
+          "origin_studs": [
+            0.0,
+            -1.43,
+            5.7
+          ],
+          "spin_axis_local": [
+            0,
+            -1,
+            0
+          ]
+        },
+        "Glow": {
+          "triangles": 68,
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "bounds_studs": {
+        "min": [
+          -4.0,
+          -4.0,
+          0.0
+        ],
+        "max": [
+          4.0,
+          4.0,
+          8.31
+        ],
+        "size": [
+          8.0,
+          8.0,
+          8.31
+        ]
+      },
+      "glow_tint": "#FFFFFF",
+      "triangle_budget": 3200,
+      "footprint_studs": [
+        8,
+        8
+      ],
+      "tray_deck_z_studs": 0.74
+    },
+    {
+      "id": "generator_level_2",
+      "files": {
+        "fbx": "export/generator_level_2.fbx"
+      },
+      "objects": {
+        "Body": {
+          "triangles": 376,
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "bounds_studs": {
+        "min": [
+          -2.501,
+          -1.63,
+          3.199
+        ],
+        "max": [
+          2.501,
+          2.36,
+          8.31
+        ],
+        "size": [
+          5.002,
+          3.99,
+          5.111
+        ]
+      },
+      "glow_tint": null,
+      "triangle_budget": 850,
+      "footprint_studs": [
+        8,
+        8
+      ]
+    },
+    {
+      "id": "generator_level_3",
+      "files": {
+        "fbx": "export/generator_level_3.fbx"
+      },
+      "objects": {
+        "Body": {
+          "triangles": 808,
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "bounds_studs": {
+        "min": [
+          -3.56134,
+          -1.63,
+          3.199
+        ],
+        "max": [
+          3.56134,
+          2.36,
+          8.31
+        ],
+        "size": [
+          7.12268,
+          3.99,
+          5.111
+        ]
+      },
+      "glow_tint": null,
+      "triangle_budget": 850,
+      "footprint_studs": [
+        8,
+        8
+      ]
+    },
+    {
+      "id": "cash_portal_rollers",
+      "files": {
+        "fbx": "export/cash_portal_rollers.fbx"
+      },
+      "objects": {
+        "Body": {
+          "triangles": 2122,
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "Glow": {
+          "triangles": 236,
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "Spin": {
+          "triangles": 264,
+          "origin_studs": [
+            0.0,
+            0.16,
+            3.8719
+          ],
+          "spin_axis_local": [
+            0,
+            0,
+            1
+          ]
+        }
+      },
+      "bounds_studs": {
+        "min": [
+          -4.0,
+          -4.0,
+          0.0
+        ],
+        "max": [
+          4.0,
+          4.0,
+          9.03152
+        ],
+        "size": [
+          8.0,
+          8.0,
+          9.03152
+        ]
+      },
+      "glow_tint": "#49FF93",
+      "triangle_budget": 3200,
+      "footprint_studs": [
+        8,
+        8
+      ],
+      "tray_deck_z_studs": 0.74
+    },
+    {
+      "id": "core_intake_rollers",
+      "files": {
+        "fbx": "export/core_intake_rollers.fbx"
+      },
+      "objects": {
+        "Body": {
+          "triangles": 2000,
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "Glow": {
+          "triangles": 28,
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "bounds_studs": {
+        "min": [
+          -8.0,
+          -4.0,
+          0.0
+        ],
+        "max": [
+          8.0,
+          4.0,
+          14.0
+        ],
+        "size": [
+          16.0,
+          8.0,
+          14.0
+        ]
+      },
+      "glow_tint": "#FF4DF0",
+      "triangle_budget": 3200,
+      "footprint_studs": [
+        16,
+        8
+      ],
+      "tray_deck_z_studs": 0.74
+    },
+    {
+      "id": "hopper_light",
+      "files": {
+        "fbx": "export/hopper_light.fbx"
+      },
+      "objects": {
+        "Tint": {
+          "triangles": 44,
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "bounds_studs": {
+        "min": [
+          -1.15,
+          0.10123,
+          3.02189
+        ],
+        "max": [
+          1.15,
+          0.67877,
+          3.34811
+        ],
+        "size": [
+          2.3,
+          0.57754,
+          0.32622
+        ]
+      },
+      "glow_tint": null,
+      "triangle_budget": 100,
+      "footprint_studs": [
+        4,
+        4
+      ]
+    },
+    {
+      "id": "outfeed_light",
+      "files": {
+        "fbx": "export/outfeed_light.fbx"
+      },
+      "objects": {
+        "Tint": {
+          "triangles": 44,
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "bounds_studs": {
+        "min": [
+          -1.15,
+          0.10123,
+          3.02189
+        ],
+        "max": [
+          1.15,
+          0.67877,
+          3.34811
+        ],
+        "size": [
+          2.3,
+          0.57754,
+          0.32622
+        ]
+      },
+      "glow_tint": null,
+      "triangle_budget": 100,
+      "footprint_studs": [
+        4,
+        4
+      ]
+    },
+    {
+      "id": "outfeed_shutter",
+      "files": {
+        "fbx": "export/outfeed_shutter.fbx"
+      },
+      "objects": {
+        "Body": {
+          "triangles": 64,
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "bounds_studs": {
+        "min": [
+          -1.34,
+          0.26,
+          0.68
+        ],
+        "max": [
+          1.34,
+          0.49,
+          2.92
+        ],
+        "size": [
+          2.68,
+          0.23,
+          2.24
+        ]
+      },
+      "glow_tint": null,
+      "triangle_budget": 120,
+      "footprint_studs": [
+        4,
+        4
+      ]
+    }
+  ]
+}
