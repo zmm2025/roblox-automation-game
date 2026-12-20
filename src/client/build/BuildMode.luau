@@ -660,7 +660,7 @@ local function switchTool(tool: Store.Tool, on: boolean)
 end
 
 local function cancel()
-	local tool = Store.buildTool()
+	local tool: Store.Tool = Store.buildTool() :: any
 	if drag or moveTouch then
 		letGo()
 	elseif carried then
@@ -951,8 +951,9 @@ local function refreshParts()
 		lastParts = known
 		local hotbar: { Store.HotbarSlot } = {}
 		-- Each building keeps the slot it had: see Quote.pins.
-		pinIds = Quote.pins(unlocked, pinIds)
-		for _, id in pinIds do
+		local pins = Quote.pins(unlocked, pinIds)
+		pinIds = pins
+		for _, id in pins do
 			table.insert(hotbar, byId[id])
 		end
 		Store.setParts(parts, hotbar)

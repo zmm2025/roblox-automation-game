@@ -193,4 +193,29 @@ function CardSpot.beside(hud: Hud, size: Point, point: Point): Spot
 	return pick(hud, obstacles, size, places)
 end
 
+-- How far down and to the right of the pointer the card sits, outside build mode.
+CardSpot.POINTER = { x = 22, y = 24 }
+
+-- Outside build mode: always at the same place by the pointer, down and to the right of it, and slid along to stay on
+-- the screen, under the chips along the top. It never jumps to another side, so it is always where the eye expects it.
+function CardSpot.pointer(hud: Hud, size: Point, point: Point): Spot
+	local placed = hud.placed
+	local edge = CardSpot.EDGE
+	local topmost = placed.chips.top + placed.chips.height + edge
+	local left = math.clamp(point.x + CardSpot.POINTER.x, edge, math.max(edge, hud.screen.x - edge - size.x))
+	local top = math.clamp(point.y + CardSpot.POINTER.y, topmost, math.max(topmost, hud.screen.y - edge - size.y))
+	return { left = left, top = top }
+end
+
+-- Whether the pointer is on its way to a card with a button, so that the card waits for it: inside the box from where
+-- the pointer was when it last pointed at what the card is about to the card's far corner.
+function CardSpot.onTheWay(point: Point, from: Point, spot: Spot, size: Point): boolean
+	local edge = CardSpot.EDGE
+	local left = math.min(from.x, spot.left) - edge
+	local top = math.min(from.y, spot.top) - edge
+	local right = math.max(from.x, spot.left + size.x) + edge
+	local bottom = math.max(from.y, spot.top + size.y) + edge
+	return point.x >= left and point.x <= right and point.y >= top and point.y <= bottom
+end
+
 return CardSpot

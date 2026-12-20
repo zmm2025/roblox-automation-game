@@ -305,9 +305,11 @@ function HudLayout.place(input: Input): Placed
 		if HudLayout.toolsLeft(input.compact, input.touch) then
 			tools = rect(margin, railTop, toolsWidth, toolsHeight)
 		else
-			tools = rect(width - margin - toolsWidth, height - look.bar.bottom - toolsHeight, toolsWidth, toolsHeight)
+			local inCorner =
+				rect(width - margin - toolsWidth, height - look.bar.bottom - toolsHeight, toolsWidth, toolsHeight)
+			tools = inCorner
 			-- The layer buttons stop above them.
-			gauge.bottom = math.min(gauge.bottom, tools.top - gap)
+			gauge.bottom = math.min(gauge.bottom, inCorner.top - gap)
 		end
 	end
 
