@@ -346,10 +346,16 @@ return function(props: Props): any
 		fill = Theme.fills.blue,
 		tooltip = Strings.travel.rimTip,
 		onActivated = goToRim,
+		-- Two words in a narrow button: on two lines if they need them, and never past its edges.
 		Label({
 			Text = Strings.travel.rimShort,
 			size = layout.rimText,
-			Size = UDim2.fromScale(1, 1),
+			fit = true,
+			TextWrapped = true,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.new(1, -8, 1, -4),
+			New("UITextSizeConstraint")({ MaxTextSize = layout.rimText }),
 		}),
 	})
 

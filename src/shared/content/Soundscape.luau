@@ -7,11 +7,19 @@ export type Loop = {
 	asset: string,
 	volume: number,
 	speed: number,
+	-- Seconds of quiet after each time through, for a loop that would be too busy played back to back.
+	rest: number?,
+	-- Left out under the title on joining, before Play.
+	notOnTitle: boolean?,
 }
 
 local function loop(asset: string, volume: number, speed: number?): Loop
 	return { asset = asset, volume = volume, speed = speed or 1 }
 end
+
+-- The dripping in the top cave: half as often as played back to back, and 6 dB quieter than it was (0.3), and not
+-- under the title at all.
+local DRIPS: Loop = { asset = "dripTunnel", volume = 0.15, speed = 1, rest = 9, notOnTitle = true }
 
 local Soundscape = {
 	machines = {
@@ -39,7 +47,7 @@ local Soundscape = {
 	ambience = {
 		fadeSeconds = 2.5,
 		layers = {
-			{ loop("dripTunnel", 0.3), loop("caveHum", 0.08) },
+			{ DRIPS, loop("caveHum", 0.08) },
 			{ loop("windChimes", 0.14), loop("shimmer", 0.06), loop("caveTrickle", 0.12) },
 			{ loop("spaceCricket", 0.1, 0.8), loop("caveTrickle", 0.18, 0.85), loop("caveHum", 0.06, 1.1) },
 			{ loop("thickBubbles", 0.22, 0.8), loop("deepRoomTone", 0.2, 0.8) },
