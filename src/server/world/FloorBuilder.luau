@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 local CrackPaths = require(ReplicatedStorage.Shared.CrackPaths)
+local FloorSurface = require(ReplicatedStorage.Shared.FloorSurface)
 local Kit = require(ReplicatedStorage.Shared.Kit)
 local Scenery = require(ReplicatedStorage.Shared.Scenery)
 local Shapes = require(script.Parent.Shapes)
@@ -196,7 +197,8 @@ local function buildDrillTip(parent: Instance, origin: CFrame)
 end
 
 local function buildLiftPad(pad: Instance, origin: CFrame, color: Color3)
-	local centre = origin * CFrame.new(PAD)
+	-- Reach the grout even across a deep seam. The inset rings remain above the highest mark.
+	local centre = origin * CFrame.new(PAD + Vector3.yAxis * FloorSurface.GROUT)
 	Kit.place(pad, Visuals.liftPad, centre, { name = "Pad", glow = color })
 end
 

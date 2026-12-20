@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Colors = require(script.Parent.Colors)
 local Content = require(ReplicatedStorage.Shared.content.Content)
+local FloorSurface = require(ReplicatedStorage.Shared.FloorSurface)
 local Kit = require(ReplicatedStorage.Shared.Kit)
 local CrackPaths = require(ReplicatedStorage.Shared.CrackPaths)
 local Mouths = require(script.Parent.Mouths)
@@ -258,9 +259,12 @@ function FloorProps.new(plotIndex: number, floor: number, parent: Instance): Flo
 			local grow = if node.item == "geode"
 				then 1
 				else random:NextNumber(Visuals.nodeScale[1], Visuals.nodeScale[2])
-			local glows, parts = place(model, name, at, grow)
+			-- Root the shell and mushroom stems in the grout, even across the lowest seams.
+			local rooted = node.item == "geode" or node.item == "sporeglass_ore"
+			local base = if rooted then at * CFrame.new(0, FloorSurface.GROUT, 0) else at
+			local glows, parts = place(model, name, base, grow)
 			-- The crystal hollow has the same bare outline in every cave.
-			local dressed = if isOwn and node.item ~= "geode" then dressNode(at, random) else {}
+			local dressed = if isOwn and node.item ~= "geode" then dressNode(base, random) else {}
 			local homes = {}
 			for _, part in parts do
 				table.insert(homes, { part = part, frame = part.CFrame })
