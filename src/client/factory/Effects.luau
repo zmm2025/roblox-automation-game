@@ -75,7 +75,6 @@ local function newGlow(): Glow
 	return { part = part, circles = circles, at = CFrame.identity, size = 1, startedAt = 0, seconds = GLOW_SECONDS }
 end
 
-
 local perSecond = 8
 local allowance = 0
 
