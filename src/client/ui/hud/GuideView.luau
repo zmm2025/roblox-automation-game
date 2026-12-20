@@ -269,7 +269,8 @@ local function makeGlow(): Frame
 		Position = UDim2.fromScale(0.5, 0.5),
 		-- Just outside the button's own outline.
 		Size = UDim2.new(1, GLOW_OUTSIDE * 2, 1, GLOW_OUTSIDE * 2),
-		ZIndex = 1,
+		-- Under everything else in the button, keycap included.
+		ZIndex = 0,
 		bands,
 	})
 end
@@ -288,15 +289,18 @@ local function glowOn(target: GuiObject?, beat: number, compact: boolean)
 		end
 		return
 	end
-	if current == nil or not pcall(function()
+	local shown: Frame
+	if current and pcall(function()
 		current.Parent = target
 	end) then
-		current = makeGlow()
-		current.Parent = target
-		glow = current
+		shown = current
+	else
+		shown = makeGlow()
+		shown.Parent = target
+		glow = shown
 	end
 	for index, band in GLOW_BANDS do
-		local holder = current:FindFirstChild(`Band{index}`)
+		local holder = shown:FindFirstChild(`Band{index}`)
 		local stroke = if holder then holder:FindFirstChildOfClass("UIStroke") else nil
 		if stroke then
 			stroke.Thickness = if compact then band.thickness * 0.6 else band.thickness
