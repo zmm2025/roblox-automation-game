@@ -209,6 +209,18 @@ function World.buildingAt(self: World, plotId: PlotId, floor: number, x: number,
 	return Placement.at(plotOf(self, plotId) :: any, floor, x, z)
 end
 
+-- The item a Drill digs next, by id: on a mixed vein, the next in its cycle. Nil for anything else.
+function World.digs(self: World, plotId: PlotId, id: number): string?
+	local building = plotOf(self, plotId).byId[id]
+	local station = building and building.station
+	if station == nil or station.op ~= Model.DRILL then
+		return nil
+	end
+	local cycle = station.cycle
+	local item = if cycle then cycle[station.step] else station.item
+	return World.itemId(self, item)
+end
+
 -- The recipe a machine is making, or made last, by id. Nil for anything else, and for a machine that has made nothing
 -- yet. Only for showing: nothing in the simulation depends on it.
 function World.making(self: World, plotId: PlotId, id: number): string?

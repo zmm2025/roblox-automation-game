@@ -1,5 +1,6 @@
 --!strict
--- Short-lived effects: bursts of sparks, dust, and rings that spread out. All of them reuse the same few instances.
+-- Short-lived effects: bursts of sparks, dust, rings that spread out, and soft pools of light on the floor. All of them
+-- reuse the same few instances.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -17,12 +18,63 @@ local RING_SECONDS = 0.35
 local REACH_STUDS = 160
 
 type Ring = { part: Part, at: CFrame, size: number, startedAt: number, seconds: number }
+-- A soft pool of light: circles, one inside the next, each faint, so that it is brightest in the middle and has no edge.
+type Glow = { part: Part, circles: { Frame }, at: CFrame, size: number, startedAt: number, seconds: number }
 
 local host: Part? = nil
 local sparks: { ParticleEmitter } = {}
 local dusts: { ParticleEmitter } = {}
 local rings: { Ring } = {}
-local nextSpark, nextDust, nextRing = 1, 1, 1
+local glows: { Glow } = {}
+local nextSpark, nextDust, nextRing, nextGlow = 1, 1, 1, 1
+
+local GLOWS = 6
+local GLOW_SECONDS = 0.6
+-- How many circles make one, and how see-through each is at its brightest: the outer ones the faintest.
+local GLOW_CIRCLES = 6
+local GLOW_FAINT = 0.93
+local GLOW_STRONG = 0.8
+-- Over the floor, so that it never flickers into it.
+local GLOW_LIFT = 0.08
+
+-- How see-through a glow's circle is, from 1 (the middle) to GLOW_CIRCLES (the outside), `t` of the way through it.
+function Effects.glowSeen(circle: number, t: number): number
+	local share = (circle - 1) / math.max(GLOW_CIRCLES - 1, 1)
+	local base = GLOW_STRONG + (GLOW_FAINT - GLOW_STRONG) * share
+	return base + (1 - base) * math.clamp(t, 0, 1) ^ 2
+end
+
+local function newGlow(): Glow
+	local part = Pieces.block(Vector3.new(1, 0.05, 1), Color3.new(1, 1, 1))
+	part.Name = "Glow"
+	part.Transparency = 1
+	local surface = Instance.new("SurfaceGui")
+	surface.Face = Enum.NormalId.Top
+	surface.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
+	surface.CanvasSize = Vector2.new(100, 100)
+	surface.LightInfluence = 0
+	surface.Brightness = 2
+	surface.Parent = part
+	local circles = {}
+	for circle = 1, GLOW_CIRCLES do
+		-- The middle one is smallest. Drawn from the outside in, so each sits on the one round it.
+		local across = circle / GLOW_CIRCLES
+		local disc = Instance.new("Frame")
+		disc.AnchorPoint = Vector2.new(0.5, 0.5)
+		disc.Position = UDim2.fromScale(0.5, 0.5)
+		disc.Size = UDim2.fromScale(across, across)
+		disc.BorderSizePixel = 0
+		disc.BackgroundTransparency = 1
+		disc.ZIndex = GLOW_CIRCLES - circle + 1
+		local round = Instance.new("UICorner")
+		round.CornerRadius = UDim.new(0.5, 0)
+		round.Parent = disc
+		disc.Parent = surface
+		circles[circle] = disc
+	end
+	return { part = part, circles = circles, at = CFrame.identity, size = 1, startedAt = 0, seconds = GLOW_SECONDS }
+end
+
 
 local perSecond = 8
 local allowance = 0
@@ -125,12 +177,46 @@ function Effects.ring(position: Vector3, color: Color3, size: number, seconds: n
 	ring.part.Parent = host
 end
 
+-- A soft pool of light on the floor, `size` studs across, in `color`, that spreads a little and fades. Brightest in the
+-- middle with no edge to it, unlike a ring: for what is laid on the floor under a rare item.
+function Effects.glow(position: Vector3, color: Color3, size: number, seconds: number?)
+	if #glows == 0 or not isSeen(position) then
+		return
+	end
+	local glow = glows[nextGlow]
+	nextGlow = nextGlow % #glows + 1
+	glow.at = CFrame.new(position + Vector3.yAxis * GLOW_LIFT)
+	glow.size = size
+	glow.startedAt = os.clock()
+	glow.seconds = seconds or GLOW_SECONDS
+	for _, disc in glow.circles do
+		disc.BackgroundColor3 = color
+	end
+	glow.part.Parent = host
+end
+
 function Effects.setRate(burstsPerSecond: number)
 	perSecond = burstsPerSecond
 end
 
 function Effects.frame(now: number, dt: number)
 	allowance = math.min(allowance + perSecond * dt, perSecond / 2)
+	for _, glow in glows do
+		local part = glow.part
+		if part.Parent then
+			local t = (now - glow.startedAt) / glow.seconds
+			if t >= 1 then
+				part.Parent = nil
+			else
+				local size = glow.size * (0.7 + 0.3 * (1 - (1 - t) ^ 2))
+				part.Size = Vector3.new(size, 0.05, size)
+				part.CFrame = glow.at
+				for circle, disc in glow.circles do
+					disc.BackgroundTransparency = Effects.glowSeen(circle, t)
+				end
+			end
+		end
+	end
 	for _, ring in rings do
 		local part = ring.part
 		if part.Parent then
@@ -164,11 +250,17 @@ function Effects.start(parent: Instance)
 		ring.Shape = Enum.PartType.Cylinder
 		rings[i] = { part = ring, at = CFrame.identity, size = 1, startedAt = 0, seconds = RING_SECONDS }
 	end
+	for i = 1, GLOWS do
+		glows[i] = newGlow()
+	end
 end
 
 function Effects.stop()
 	for _, ring in rings do
 		ring.part:Destroy()
+	end
+	for _, glow in glows do
+		glow.part:Destroy()
 	end
 	if host then
 		host:Destroy()
@@ -177,7 +269,8 @@ function Effects.stop()
 	table.clear(sparks)
 	table.clear(dusts)
 	table.clear(rings)
-	nextSpark, nextDust, nextRing = 1, 1, 1
+	table.clear(glows)
+	nextSpark, nextDust, nextRing, nextGlow = 1, 1, 1, 1
 end
 
 return Effects

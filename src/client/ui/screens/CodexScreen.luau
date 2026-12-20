@@ -18,7 +18,6 @@ local Codex = require(ReplicatedStorage.Shared.rules.Codex)
 local Content = require(ReplicatedStorage.Shared.content.Content)
 local Cues = require("../../play/Cues")
 local Icon = require("../components/Icon")
-local ItemModel = require("../components/ItemModel")
 local Label = require("../components/Label")
 local Lookup = require(ReplicatedStorage.Shared.rules.Lookup)
 local Motion = require("../Motion")
@@ -393,9 +392,9 @@ return function(): any
 	-- Header --------------------------------------------------------------------------------------------------------
 
 	local luckLayer, luckNumber = luckQuest()
+	-- Every find counts, claimed or not: the same number as the count beside it.
 	local function luck(): Codex.Luck
-		local _, claimed = counts()
-		return Codex.luck(claimed)
+		return Codex.luck(Codex.luckEntries(Store.codexBook()))
 	end
 	local function luckOpen(): boolean
 		return Store.unlocks().codexLuck == true
@@ -496,9 +495,9 @@ return function(): any
 			Icon({ name = "star", size = layout.bar, LayoutOrder = 1 }),
 			Label({
 				Text = function()
-					local _, claimed = counts()
-					local template = if claimed == 1 then Strings.codex.luckNowOne else Strings.codex.luckNow
-					return Text.fill(template, { percent = luck().percent, count = claimed })
+					local entries = Codex.luckEntries(Store.codexBook())
+					local template = if entries == 1 then Strings.codex.luckNowOne else Strings.codex.luckNow
+					return Text.fill(template, { percent = luck().percent, count = entries })
 				end,
 				size = layout.small,
 				AutomaticSize = Enum.AutomaticSize.X,
@@ -510,7 +509,7 @@ return function(): any
 			}),
 		}),
 
-		-- Before luck opens: everything claimed until then counts the moment it does (see LuckService's luckOf).
+		-- Before luck opens: everything found until then counts the moment it does (see LuckService's luckOf).
 		Label({
 			Name = "EveryFind",
 			Text = Strings.codex.luckEveryFind,
@@ -1580,29 +1579,21 @@ return function(): any
 		return list
 	end
 
-	local spin = Vide.source(0)
-	-- The picture for each item: its model once found, or its dark shape.
+	-- The picture for each item: the same shaded art as its tile once found, or its dark shape.
 	local pictures = setmetatable({}, {
 		__index = function(made: { [string]: () -> any }, key: string)
 			local item, state = string.match(key, "^(.*)|(%a+)$")
 			local function picture(): any
-				if state == "known" then
-					return ItemModel({ item = item :: string, size = layout.big, turn = spin })
-				end
-				return Icon({ name = item :: string, size = layout.big, imageColor = SILHOUETTE })
+				return Icon({
+					name = item :: string,
+					size = layout.big,
+					imageColor = if state == "known" then nil else SILHOUETTE,
+				})
 			end
 			made[key] = picture
 			return picture
 		end,
 	}) :: any
-	Vide.effect(function()
-		local connection = RunService.PreRender:Connect(function(dt)
-			spin(Vide.untrack(spin) + dt)
-		end)
-		Vide.cleanup(function()
-			connection:Disconnect()
-		end)
-	end)
 
 	-- How far in from the left the picture is: past Back, when there's somewhere to go back to.
 	local function backWidth(): number

@@ -945,11 +945,12 @@ return {
 			chip = "Hyper Vein {count}/{target}",
 			-- The same where there's no room for its name.
 			chipShort = "{count}/{target}",
-			-- Over the vein itself, after a pickaxe: the hits still to go, what they win, and the time left.
+			-- Over the vein itself, after a pickaxe: the hits still to go, what they win, and the time left. A line break
+			-- makes the label taller.
 			marker = "HYPER VEIN",
-			markerLine = "{hits} hits = {times}x floor  {time}",
+			markerLine = "{hits} hits = {times}x speed\non this floor  {time}",
 			-- The same over a rock with a Drill on it: it is still hit by hand.
-			markerDrill = "Hit the Drill! {hits} = {times}x floor  {time}",
+			markerDrill = "Hit the Drill!\n{hits} hits = {times}x speed\non this floor  {time}",
 			-- Once the floor is overcharged: what each hit gives now.
 			markerDone = "{ore}x ore  {time}",
 			-- To its owner, when someone else hits it.
