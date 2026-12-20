@@ -829,12 +829,15 @@ function Intent.clear(preview: Preview.Preview, hand: Hand, pointed: number?, wh
 	return intent
 end
 
--- Just pointing at a building.
-function Intent.point(preview: Preview.Preview, hand: Hand, pointed: number?, color: Color3): Intent
+-- Just pointing at a building: tinted in a tool's colour, or with none, left to the gold square and glow every pointed-at
+-- building gets (HoverMark).
+function Intent.point(preview: Preview.Preview, hand: Hand, pointed: number?, color: Color3?): Intent
 	local intent = newIntent(hand)
 	local building = if pointed then preview:building(pointed) else nil
 	if building then
-		table.insert(intent.scene.outlines, { id = building.id, color = color })
+		if color then
+			table.insert(intent.scene.outlines, { id = building.id, color = color })
+		end
 		if Kinds.of[building.typeId] == "bridge" then
 			local cross = Layout.crossing(preview.layout, building :: any)
 			addBridgeArrows(intent, building.floor, building.x, building.z, building.rot, cross)

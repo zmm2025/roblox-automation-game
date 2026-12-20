@@ -228,6 +228,23 @@ function Wording.reward(key: string): (string, string)
 	return Wording.building(key), key
 end
 
+-- The line on a quest's card that says what it unlocks: every unlock when there are two, and the first two and how many
+-- more when there are more.
+function Wording.unlocks(keys: { string }): string
+	if #keys == 0 then
+		return ""
+	end
+	local first = (Wording.reward(keys[1]))
+	if #keys == 1 then
+		return Text.fill(Strings.orders.reward, { item = first })
+	end
+	local second = (Wording.reward(keys[2]))
+	if #keys == 2 then
+		return Text.fill(Strings.orders.rewardBoth, { first = first, second = second })
+	end
+	return Text.fill(Strings.orders.rewardMore, { first = first, second = second, count = #keys - 2 })
+end
+
 -- What the Giant Geode's crew line says for this many players hitting it: nothing until someone has.
 function Wording.crew(count: number): string
 	if count <= 0 then

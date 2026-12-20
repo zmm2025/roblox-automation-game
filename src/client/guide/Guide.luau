@@ -586,7 +586,8 @@ local function spotOf(
 	elseif target == "core" then
 		local core = Content.core
 		local found = Pointer.cells(plotIndex, floor, core.x, core.z, core.width, core.depth)
-		found.height = 9
+		-- Just over its intake: the arrow hangs beside the column, which is too tall to float over.
+		found.height = 5
 		return found
 	elseif target == "geode" or target == "geodeSpot" then
 		return geodeSpot(plotIndex, floor, preview, target == "geodeSpot")

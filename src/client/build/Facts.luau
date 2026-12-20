@@ -255,8 +255,9 @@ function Facts.part(part: Part): Card
 	end
 	return {
 		title = buildingName(part.typeId),
-		tag = if part.asked then inspect.asked else inspect.unlocked,
-		tagColor = if part.asked then "#ffd64a" else "#7dffb2",
+		-- Only when the guide is asking for it: a part in hand is unlocked, so "Unlocked" would say nothing.
+		tag = if part.asked then inspect.asked else nil,
+		tagColor = if part.asked then "#ffd64a" else nil,
 		rarity = nil,
 		icon = part.typeId,
 		lines = lines,

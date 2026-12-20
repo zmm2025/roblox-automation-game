@@ -108,7 +108,12 @@ function PlayerState.orderOf(state: Progress, recores: number?): Store.Order?
 		return nil
 	end
 	local goal: any = quest.goal
-	local headline = saidOf(state.layer, quest.unlocks)[1]
+	local said = saidOf(state.layer, quest.unlocks)
+	local headline = said[1]
+	local keys = {}
+	for _, unlock in said do
+		table.insert(keys, Wording.rewardKey(unlock))
+	end
 	return {
 		titleKey = goal.kind,
 		itemId = goal.item or goal.tag or goal.id,
@@ -119,6 +124,7 @@ function PlayerState.orderOf(state: Progress, recores: number?): Store.Order?
 		by = if state.count > 0 and state.count ~= goal.count then nil else goal.by,
 		tier = goal.tier,
 		rewardKey = if headline then Wording.rewardKey(headline) else nil,
+		rewardKeys = keys,
 		claimable = state.met,
 		number = state.quest,
 		total = total,

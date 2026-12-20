@@ -4,7 +4,8 @@
 -- a square of light round it at once (HoverMark), in and out of build mode, so which thing the card means is plain.
 --
 --   Building: the part in hand (what it's for, its rates and keys), or else the building picked or pointed at (its
---   name, Level and rates a minute). The card sits low on the left, where the menu was, clear of the HUD (CardSpot).
+--   name, Level and rates a minute). The part's card and a picked building's sit low on the left, clear of the HUD
+--   (CardSpot); a building pointed at, with no part in hand, gets its card beside the pointer as outside build mode.
 --   Otherwise: a building, an item on a belt or an ore rock, pointed at with the mouse, tapped, or aimed at with a
 --   gamepad. The card shows in the same frame, at the same place down and to the right of the pointer, and goes the
 --   frame the pointer leaves. On a belt, the item nearest the pointer is picked and stays picked while the pointer
@@ -333,8 +334,12 @@ local function whileBuilding(): Subject?
 	local id = if target then target.id else BuildMode.pointed()
 	local subject = if id then buildingSubject(id) else nil
 	if subject then
-		subject.at = nil
-		-- The tools are how a building is upgraded while building.
+		if target then
+			-- A building picked stays docked low on the left, as the part card does.
+			subject.at = nil
+		end
+		-- Pointed at, it sits beside the pointer, as outside build mode. The tools are how a building is upgraded while
+		-- building.
 		subject.building = nil
 	end
 	return subject

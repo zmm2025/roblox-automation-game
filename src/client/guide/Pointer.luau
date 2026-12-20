@@ -40,6 +40,14 @@ local CHEVRON_SPEED = 9
 -- There's no trail from a player who is nearer than this.
 local NEAR_STUDS = 12
 local FLOAT_STUDS = 0.35
+-- How far over the floor to look for what's under the arrow, how much room to leave over its top, and how often to look.
+local CLEAR_REACH = 16
+local CLEAR_GAP = 0.6
+local MEASURE_SECONDS = 0.25
+-- Past the edge of something too tall to float over, such as the Core's column, by this much.
+local SIDE_GAP = 2
+-- About how wide the arrow is: anything this close under it counts, so it clears what stands beside a small spot too.
+local ARROW_STUDS = 5
 
 type Chevron = { left: BasePart, right: BasePart }
 
@@ -50,6 +58,10 @@ local chevrons: { Chevron } = {}
 
 local shown: Spot? = nil
 local shownAt = 0
+-- What stands on the spot: how high its top is over the floor, and whether it's too tall to float over.
+local clearTop: number? = nil
+local tooTall = false
+local measuredAt = -math.huge
 
 local function newPart(parent: Instance, size: Vector3, color: Color3): Part
 	local part = Pieces.block(size, color, Enum.Material.Neon)
@@ -69,13 +81,7 @@ local function build(): Folder
 		part.Parent = model
 		table.insert(arrow, { part = part, offset = piece.offset })
 	end
-	-- So it shows up against anything, and through it.
-	local outline = Instance.new("Highlight")
-	outline.OutlineColor = Theme.colors.ink
-	outline.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-	outline.FillColor = GOLD
-	outline.FillTransparency = 0.72
-	outline.Parent = model
+	-- No highlight or outline: it floats clear over what it points at, so nothing it points at hides it.
 	model.Parent = made
 
 	for side = 1, 4 do
@@ -88,9 +94,67 @@ local function build(): Folder
 	return made
 end
 
+-- The highest top over the floor of anything standing on the spot, other than this and the players. Nil for nothing.
+local function measure(spot: Spot): (number?, boolean)
+	local params = OverlapParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local skip: { Instance } = {}
+	if folder then
+		table.insert(skip, folder)
+	end
+	for _, player in Players:GetPlayers() do
+		if player.Character then
+			table.insert(skip, player.Character)
+		end
+	end
+	params.FilterDescendantsInstances = skip
+	local floorY = spot.frame.Position.Y
+	-- A little inside a big spot, so the walls and things in the next cells don't count, but as wide as the arrow at
+	-- least, so it clears a building beside a single cell that it points at.
+	local size =
+		Vector3.new(math.max(spot.width * 0.8, ARROW_STUDS), CLEAR_REACH, math.max(spot.depth * 0.8, ARROW_STUDS))
+	local box = CFrame.new(spot.frame.Position + Vector3.yAxis * (0.3 + CLEAR_REACH / 2))
+	local top: number? = nil
+	local tall = false
+	for _, part in workspace:GetPartBoundsInBox(box, size, params) do
+		if part.Transparency >= 0.95 then
+			continue
+		end
+		local frame, extent = part.CFrame, part.Size
+		local half = 0.5
+			* (
+				math.abs(frame.RightVector.Y) * extent.X
+				+ math.abs(frame.UpVector.Y) * extent.Y
+				+ math.abs(frame.LookVector.Y) * extent.Z
+			)
+		local over = frame.Position.Y + half - floorY
+		if over > CLEAR_REACH then
+			tall = true
+		elseif over > (top or 0) then
+			top = over
+		end
+	end
+	return top, tall
+end
+
 local function placeArrow(spot: Spot, clock: number)
 	local camera = workspace.CurrentCamera
-	local tip = spot.frame.Position + Vector3.yAxis * spot.height
+	if clock - measuredAt >= MEASURE_SECONDS or clock < measuredAt then
+		measuredAt = clock
+		clearTop, tooTall = measure(spot)
+	end
+	local base = spot.frame.Position
+	local height = spot.height
+	if tooTall then
+		-- Beside it instead, at its own height, on the side towards the camera.
+		local away = (camera.CFrame.Position - base) * Vector3.new(1, 0, 1)
+		if away.Magnitude > 0.1 then
+			base += away.Unit * (math.max(spot.width, spot.depth) / 2 + SIDE_GAP)
+		end
+	elseif clearTop then
+		height = clearTop + CLEAR_GAP
+	end
+	local tip = base + Vector3.yAxis * height
 	local bob = if Comfort.still() then 0.5 else math.abs(math.sin(clock / BOB_SECONDS * math.pi))
 	local at = tip + Vector3.yAxis * (0.8 + BOB_STUDS * bob)
 	-- Square on to the camera, upright as far as it can be, so it reads as an arrow from any angle.
@@ -210,6 +274,7 @@ end
 function Pointer.show(spot: Spot?)
 	if spot and (shown == nil or (shown.frame.Position - spot.frame.Position).Magnitude > 0.5) then
 		shownAt = os.clock()
+		measuredAt = -math.huge
 	end
 	shown = spot
 	local made = folder

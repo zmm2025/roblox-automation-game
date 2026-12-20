@@ -98,8 +98,30 @@ function Tooltip.View(): any
 			current(nil)
 		end
 	end)
+	-- A click or tap anywhere puts it away: it has done its job, and it mustn't sit over what the click opened. It comes
+	-- back only when the mouse comes onto something again.
+	local clicked = UserInputService.InputBegan:Connect(function(input)
+		local kind = input.UserInputType
+		if
+			kind == Enum.UserInputType.MouseButton1
+			or kind == Enum.UserInputType.MouseButton2
+			or kind == Enum.UserInputType.Touch
+			or input.KeyCode == Enum.KeyCode.ButtonA
+		then
+			current(nil)
+		end
+	end)
 	Vide.cleanup(function()
 		watching:Disconnect()
+		clicked:Disconnect()
+	end)
+	-- Nor does it stay up as a panel opens.
+	Vide.effect(function()
+		if Store.screen() ~= nil then
+			Vide.untrack(function()
+				current(nil)
+			end)
+		end
 	end)
 
 	local function place(): (number, number, number)

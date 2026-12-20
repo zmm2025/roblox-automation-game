@@ -18,6 +18,7 @@ local Codex = require(ReplicatedStorage.Shared.rules.Codex)
 local Content = require(ReplicatedStorage.Shared.content.Content)
 local Cues = require("../../play/Cues")
 local Icon = require("../components/Icon")
+local ItemModel = require("../components/ItemModel")
 local Label = require("../components/Label")
 local Lookup = require(ReplicatedStorage.Shared.rules.Lookup)
 local Motion = require("../Motion")
@@ -987,17 +988,17 @@ return function(): any
 						Size = UDim2.fromScale(0, 1),
 						LayoutOrder = 1,
 					}),
-					-- One tick when every item is found, a second when every variant is.
+					-- A tick only when the count beside it is full, and a trophy when every variant is found.
 					Icon({
 						name = "check",
 						size = layout.layerTitle,
 						LayoutOrder = 2,
 						Visible = function()
-							return current().discovered
+							return current().found >= current().total
 						end,
 						New("UIScale")({
 							Motion.popWhen(function()
-								return current().discovered
+								return current().found >= current().total
 							end, 1.6),
 						}),
 					}),
@@ -1579,21 +1580,29 @@ return function(): any
 		return list
 	end
 
-	-- The picture for each item: the same shaded art as its tile once found, or its dark shape.
+	local spin = Vide.source(0)
+	-- The picture for each item: its model turning, shaded like its tile, once found, or its dark shape.
 	local pictures = setmetatable({}, {
 		__index = function(made: { [string]: () -> any }, key: string)
 			local item, state = string.match(key, "^(.*)|(%a+)$")
 			local function picture(): any
-				return Icon({
-					name = item :: string,
-					size = layout.big,
-					imageColor = if state == "known" then nil else SILHOUETTE,
-				})
+				if state == "known" then
+					return ItemModel({ item = item :: string, size = layout.big, turn = spin })
+				end
+				return Icon({ name = item :: string, size = layout.big, imageColor = SILHOUETTE })
 			end
 			made[key] = picture
 			return picture
 		end,
 	}) :: any
+	Vide.effect(function()
+		local connection = RunService.PreRender:Connect(function(dt)
+			spin(Vide.untrack(spin) + dt)
+		end)
+		Vide.cleanup(function()
+			connection:Disconnect()
+		end)
+	end)
 
 	-- How far in from the left the picture is: past Back, when there's somewhere to go back to.
 	local function backWidth(): number

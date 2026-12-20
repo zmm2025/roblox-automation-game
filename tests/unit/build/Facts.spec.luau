@@ -145,7 +145,8 @@ describe("Facts.part", function()
 	it("says what a part is for in one line, with its rates and keys in pictures", function()
 		local card = Facts.part({ typeId = "forge", tier = 1, speed = 1000, asked = false, input = "mouse" })
 		expect(card.title).toBe(Strings.buildings.forge.name)
-		expect(card.tag).toBe(Strings.inspect.unlocked)
+		-- A part in hand is unlocked, so it has no tag saying so.
+		expect(card.tag).toBe(nil)
 		expect(has(card, Strings.buildings.forge.desc)).toBe(true)
 		expect(wordLines(card)).toBe(1)
 		-- Its first recipe's rates, as pictures with numbers.
