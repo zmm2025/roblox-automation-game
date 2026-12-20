@@ -1,5 +1,8 @@
 --!strict
--- Shows a new player what to do next. It only watches and points: nothing here stops them doing something else.
+-- Shows a player the one thing they must do next for their Core Quest: a line under the quest on the card, and an arrow
+-- at where to do it. The quest lists its steps (see Steps); a quest that only needs time has none, and then there is no
+-- line and no arrow. Anything the player might like to do but doesn't have to is a tip, said apart (Store.tip), with no
+-- arrow. It only watches and points: nothing here stops them doing something else.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -15,6 +18,7 @@ local Flow = require(script.Parent.Flow)
 local Kinds = require(script.Parent.Parent.factory.Kinds)
 local Leads = require(script.Parent.Leads)
 local Machines = require(script.Parent.Parent.factory.Machines)
+local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
 local Orders = require(script.Parent.Parent.build.Orders)
 local Pace = require(script.Parent.Pace)
 local Placement = require(ReplicatedStorage.Shared.sim.Placement)
@@ -24,6 +28,7 @@ local Preview = require(script.Parent.Parent.build.Preview)
 local Prices = require(ReplicatedStorage.Shared.rules.Prices)
 local Quote = require(script.Parent.Parent.build.Quote)
 local Reveals = require("../play/Reveals")
+local Sources = require(ReplicatedStorage.Shared.rules.Sources)
 local Spotlight = require(script.Parent.Spotlight)
 local Steps = require(script.Parent.Steps)
 local Store = require("../state/Store")
@@ -31,7 +36,6 @@ local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Text = require(ReplicatedStorage.Shared.util.Text)
 local Tips = require("../state/Tips")
 local Trace = require(script.Parent.Trace)
-local Travel = require(script.Parent.Parent.play.Travel)
 local Upgrades = require(ReplicatedStorage.Shared.rules.Upgrades)
 local Veins = require("../play/Veins")
 local Wording = require("../ui/Wording")
@@ -44,11 +48,11 @@ type Values = { [string]: string | number }
 
 local STEP_SECONDS = 0.15
 
--- How often where to point is worked out again.
+-- How often what is built is looked at again.
 local LOOK_SECONDS = 0.5
 
 local FLOOR = Steps.LAYER
--- The upgrades to point out, in this order.
+-- The upgrades a tip suggests, in this order.
 local OFFERS = { "pickaxe_power", "core_boost" }
 
 -- The buttons that go in place of {key}.
@@ -58,7 +62,6 @@ local ACTIONS: { [string]: string } = {
 	draw_belt = "Place",
 	leave_build = "ToggleBuild",
 	leave_build_geode = "ToggleBuild",
-	shop_from_build = "ToggleBuild",
 	upgrade_part = "Upgrade",
 }
 
@@ -66,28 +69,18 @@ local ACTIONS: { [string]: string } = {
 local TRACK_SECONDS = 8
 -- The tag a gem quest asks for.
 local GEM_TAG = "gem"
--- The server event that is up on the Top Rim.
-local RIM_EVENT = "giantGeode"
 
--- When to say what Steps and Leads want said.
+-- Keeps the step steady while the player does it.
 local pace = Pace.new()
 local lastId: string? = nil
 
--- How long a quest has to have been going before the guide judges how fast it's going.
-local RATE_SECONDS = 20
--- How long the arrow stays on the first Sparkling item.
-local FIND_SECONDS = 6
--- How long the layer numbers are pointed at, and how long the guide has had nothing to say before they are.
+-- How long the layer numbers are suggested, and how long the guide has had nothing to say before they are.
 local TRAVEL_SECONDS = 8
 local TRAVEL_IDLE_SECONDS = 3
--- An upgrade a quest has just put on sale stays pointed at this long, and for as long as the Shop is open for it.
-local UPGRADE_SECONDS = 10
 
--- What in the world the guide's step points at, if it does.
-local pointingFor: Steps.Target? = nil
-
+-- Where the arrow is, for the step it is for: worked out once for each step, so that it stays put while the player
+-- moves about or looks away, and again only when the step, or what is built, changes.
 local spotFor: string? = nil
-local spotAt = 0
 local spot: Pointer.Spot? = nil
 
 -- Until when a press on the quest card is pointing at what's holding it up.
@@ -98,22 +91,29 @@ local breakUntil = 0
 
 -- How things stand ----------------------------------------------------------------------------------------------------
 
--- The buildings a quest can let go up a Mk, in the order to point them out.
-local UPGRADES = { "drill", "forge" }
-
--- The ones of a kind that are still Mk 1.
-local function mkOnes(survey: Flow.Survey, kind: string): { Preview.Building }
+-- The buildings of a kind on the plot that are below a Level: what to upgrade.
+local function lowerOf(preview: Preview.Preview, typeId: string, tier: number): { Preview.Building }
 	local found: { Preview.Building } = {}
-	local all = survey.drills
-	if kind == "forge" then
-		all = survey.forges
-	end
-	for _, building in all do
-		if building.tier == 1 then
+	preview:each(function(building)
+		if building.typeId == typeId and building.tier < tier and building.id >= 0 then
 			table.insert(found, building)
 		end
-	end
+	end)
+	table.sort(found, function(a, b)
+		return if a.floor ~= b.floor then a.floor < b.floor else a.id < b.id
+	end)
 	return found
+end
+
+-- How many of a kind of building there are on the plot.
+local function countOf(preview: Preview.Preview, typeId: string): number
+	local count = 0
+	preview:each(function(building)
+		if building.typeId == typeId then
+			count += 1
+		end
+	end)
+	return count
 end
 
 -- Whether an upgrade can be bought now.
@@ -122,6 +122,7 @@ local function canBuy(id: string): boolean
 	return Upgrades.canBuy(Store.upgrades(), id, funds, { tracks = Store.tracks() } :: any)
 end
 
+-- An upgrade they can pay for, if they've never bought one.
 local function offer(): string?
 	local levels = Store.upgrades()
 	for _, id in OFFERS do
@@ -132,27 +133,20 @@ local function offer(): string?
 	return nil
 end
 
--- How fast the quest is going: about how many seconds it has left, measured from when it began. Nil until it has been
--- going a while.
-local rateFor: string? = nil
-local rateFrom, rateAt = 0, 0
-local function questSeconds(now: number): number?
-	local order = Store.order()
-	if order == nil then
-		return nil
+-- The Crafter recipe that makes an item, and the names of what goes in, for the step that feeds one.
+local function inputsOf(item: string): string
+	for _, recipe: any in Content.recipes do
+		for _, output in recipe.outputs or {} do
+			if output.item == item and recipe.machine == "assembler" and not recipe.boosted then
+				local names = {}
+				for _, input in recipe.inputs do
+					table.insert(names, Wording.item(input.item))
+				end
+				return table.concat(names, " + ")
+			end
+		end
 	end
-	local key = `{Store.deepestFloor()} {Store.quest()} {order.part}`
-	if key ~= rateFor or order.progress < rateFrom then
-		rateFor, rateFrom, rateAt = key, order.progress, now
-		return nil
-	end
-	local span = now - rateAt
-	if span < RATE_SECONDS then
-		return nil
-	end
-	local rate = (order.progress - rateFrom) / span
-	local left = math.max(order.goal - order.progress, 0)
-	return if rate > 0 then left / rate else math.huge
+	return ""
 end
 
 -- Places worked out from the buildings, which only change when something is built: so worked out again only then.
@@ -202,26 +196,21 @@ local function beltPathOf(preview: Preview.Preview, survey: Flow.Survey): { Flow
 	end)
 end
 
-local function standing(preview: Preview.Preview, survey: Flow.Survey): Steps.State
+-- How things stand, for Steps. `survey` is floor 1's, for layer 1's steps.
+local function standing(preview: Preview.Preview, survey: Flow.Survey, goal: any): Steps.State
 	local unlocks = Store.unlocks()
 	local owned = preview:owned()
 	local cash = Store.cash() - Orders.owed()
 	local order = Store.order()
 	local backpack = Store.backpack()
 	local plotIndex, floor = Aim.standing()
-
-	local upgrade = nil
-	for _, kind in UPGRADES do
-		if (Store.tiers()[kind] or 1) >= 2 and #mkOnes(survey, kind) > 0 and Prices.upgrade(kind, FLOOR, 2) <= cash then
-			upgrade = kind
-			break
-		end
-	end
 	local forgePrice = if unlocks.forge then Quote.place("forge", FLOOR, owned) else nil
+	local item = goal.item
+	local itemFloor = if item then Sources.layerOf(item) else nil
 	return {
-		layer = Store.deepestFloor(),
-		quest = Store.quest(),
+		goal = goal,
 		left = if order then math.max(order.goal - order.progress, 0) else 0,
+		progress = if order then order.progress else 0,
 		bag = backpack.count,
 		bagSize = backpack.capacity,
 		cash = cash,
@@ -230,29 +219,20 @@ local function standing(preview: Preview.Preview, survey: Flow.Survey): Steps.St
 			else nil,
 		forgePrice = forgePrice,
 		forgeSpot = forgePrice ~= nil and forgeAt(preview) ~= nil,
-		beltPath = survey.loose > 0 and beltPathOf(preview, survey) ~= nil,
-		questSeconds = questSeconds(os.clock()),
 		isHome = plotIndex ~= nil and floor == FLOOR,
+		standing = if plotIndex then floor else nil,
 		isBuilding = Store.buildActive(),
 		part = Store.buildPart(),
-		screen = Store.screen(),
 		drills = #survey.drills,
+		forges = #survey.forges,
 		ore = survey.ore,
 		bars = survey.bars,
-		loose = survey.loose,
-		raw = survey.raw,
-		offer = offer(),
-		upgrade = upgrade,
-		rimEvent = Guide.isRimEvent(),
-		onRim = Travel.onRim(),
-		claimable = order ~= nil and order.claimable == true,
+		lower = if goal.kind == "have" then #lowerOf(preview, goal.id, goal.tier or 1) else 0,
+		crafters = countOf(preview, "assembler"),
+		lifts = countOf(preview, "lift"),
+		generators = countOf(preview, "generator"),
+		itemFloor = if itemFloor and itemFloor < Store.deepestFloor() then itemFloor else nil,
 	}
-end
-
--- Whether the Giant Geode is up on the Top Rim, where everyone is meant to go.
-function Guide.isRimEvent(): boolean
-	local event = Store.event()
-	return event ~= nil and event.kind == RIM_EVENT
 end
 
 -- Gems ----------------------------------------------------------------------------------------------------------------
@@ -375,8 +355,7 @@ local crackedFor: string? = nil
 local crackedGems = 0
 local hasCracked = false
 local function crackedByHand(): boolean
-	local order = Store.order()
-	local key = `{Store.deepestFloor()} {Store.quest()} {order and order.part}`
+	local key = `{Store.deepestFloor()} {Store.quest()}`
 	local gems = Store.bagGems()
 	if key ~= crackedFor then
 		crackedFor, crackedGems, hasCracked = key, gems, false
@@ -535,17 +514,11 @@ for _, recipe in Content.recipes do
 	end
 end
 
--- The machine that the bottleneck suggestion is about.
-local slowMachine: Preview.Building? = nil
-
--- A Drill on a floor whose output has been jammed for a while by a machine that can't keep up, and what to suggest.
-local function bottleneckStep(
-	plotIndex: number,
-	preview: Preview.Preview,
-	floor: number
-): (Steps.Step?, { [string]: string | number })
-	local found: Steps.Step? = nil
-	local values: { [string]: string | number } = {}
+-- A Drill on a floor whose output has been jammed for a while by a machine that can't keep up: what to suggest, and the
+-- item it waits for.
+local function bottleneckTip(plotIndex: number, preview: Preview.Preview, floor: number): (string?, Values)
+	local found: string? = nil
+	local values: Values = {}
 	local canSplit = Store.unlocks().splitter == true
 	preview:each(function(building)
 		if found or building.floor ~= floor or Kinds.of[building.typeId] ~= "drill" or building.id < 0 then
@@ -573,16 +546,8 @@ local function bottleneckStep(
 						canSplit = canSplit,
 					})
 				if seen and advice then
-					found = {
-						id = advice,
-						target = "bottleneck",
-						pick = nil,
-						part = there.typeId,
-						anchor = nil,
-						patient = true,
-						once = true,
-					}
-					slowMachine = there
+					found = advice
+					values.part = Wording.building(there.typeId)
 					local item = seen.item
 					if item then
 						values.item = (Strings.status.many :: any)[item] or (Strings.items :: any)[item].name
@@ -594,15 +559,28 @@ local function bottleneckStep(
 	return found, values
 end
 
+-- The first building of a kind on a floor, or anywhere.
+local function firstOf(preview: Preview.Preview, typeId: string, floor: number?): Preview.Building?
+	local found: Preview.Building? = nil
+	preview:each(function(building)
+		if building.typeId == typeId and building.id >= 0 and (floor == nil or building.floor == floor) then
+			if found == nil or building.id < (found :: Preview.Building).id then
+				found = building
+			end
+		end
+	end)
+	return found
+end
+
 local function spotOf(
-	target: Steps.Target,
+	step: Steps.Step,
 	plotIndex: number,
 	floor: number,
 	preview: Preview.Preview,
 	survey: Flow.Survey?,
-	part: string?,
 	geodes: GeodeSurvey?
 ): Pointer.Spot?
+	local target = step.target
 	if target == "ore" then
 		return oreSpot(plotIndex, preview)
 	elseif target == "core" then
@@ -623,8 +601,13 @@ local function spotOf(
 		end
 		local cracker = geodes.fed[1] or geodes.crackers[1]
 		return if cracker then buildingSpot(plotIndex, cracker) else nil
-	elseif target == "bottleneck" then
-		return if slowMachine then buildingSpot(plotIndex, slowMachine :: Preview.Building) else nil
+	elseif target == "crafter" then
+		local crafter = firstOf(preview, "assembler", floor) or firstOf(preview, "assembler")
+		return if crafter then buildingSpot(plotIndex, crafter) else nil
+	elseif target == "upgrade" then
+		local order = Store.order()
+		local building = lowerOf(preview, step.part or "forge", if order and order.tier then order.tier else 2)[1]
+		return if building then buildingSpot(plotIndex, building) else nil
 	elseif survey == nil then
 		return nil
 	elseif target == "drillSpot" then
@@ -633,10 +616,9 @@ local function spotOf(
 		local at = forgeAt(preview)
 		return if at then Pointer.cells(plotIndex, FLOOR, at.x, at.z, 2, 2) else nil
 	elseif target == "beltPath" then
-		return pathSpot(plotIndex, FLOOR, Flow.path(preview, FLOOR, survey))
+		return pathSpot(plotIndex, FLOOR, beltPathOf(preview, survey))
 	end
-	local building = mkOnes(survey, part or "drill")[1]
-	return if building then buildingSpot(plotIndex, building) else nil
+	return nil
 end
 
 -- The part of the HUD that gets a building in hand.
@@ -651,7 +633,7 @@ local function anchorOf(part: string): string
 	return "build"
 end
 
-local function lineFor(id: string, action: string?, part: string?, values: { [string]: string | number }?): Store.Guide?
+local function lineFor(id: string, action: string?, part: string?, values: Values?): Store.Guide?
 	local line = Strings.tutorial[id]
 	if line == nil then
 		return nil
@@ -680,21 +662,11 @@ local function slotAction(part: string): string
 	return "ToggleBuild"
 end
 
--- An upgrade's name, and what it is good for.
-local function upgradeValues(id: string): { [string]: string | number }
-	return { name = Wording.upgrade(id), why = Strings.upgradeWhy[id] or "" }
-end
-
 -- Showing it ----------------------------------------------------------------------------------------------------------
 
--- The guide's suggestions that are tips: optional advice goes on the chip at the bottom of the screen (see Tips), not
--- under the quest card and never with an arrow. A suggestion with no tip of its own isn't shown.
-local TIP_OF: { [string]: string } = {
-	upgrade_part = "upgrade_part",
-	join_drill = "join_drill",
-}
--- The guide's tip that is up, if any: it goes once the suggestion no longer fits.
+-- The guide's tip that is up, if any, and with what: it goes once the suggestion no longer fits. See Tips.
 local tipShown: string? = nil
+local tipValues = ""
 
 local function endTip()
 	if tipShown then
@@ -703,99 +675,24 @@ local function endTip()
 	end
 end
 
+-- Asks for a tip, or none, in place of the one that is up.
+local function showTip(id: string?, values: Values?)
+	local key = if values then table.concat({ values.part or "", values.item or "", values.name or "" }, "|") else ""
+	if id ~= tipShown or key ~= tipValues then
+		endTip()
+	end
+	if id then
+		tipShown = id
+		tipValues = key
+		Tips.show(id, values)
+	end
+end
+
 local function nothing()
-	pointingFor = nil
+	spotFor = nil
 	Pointer.show(nil)
 	Store.setGuide(nil, nil)
 	endTip()
-end
-
--- Drills on the floor the player is standing on.
-local function drillsHere(preview: Preview.Preview, floor: number): number
-	local count = 0
-	preview:each(function(building)
-		if building.floor == floor and Kinds.of[building.typeId] == "drill" then
-			count += 1
-		end
-	end)
-	return count
-end
-
--- With a Drill in hand on a floor with none yet: a free ore node for it (see freeRock). Nil otherwise: after the first,
--- where Drills go is up to the player.
-local function nodeSpot(): Pointer.Spot?
-	local part = Store.buildPart()
-	if not Store.buildActive() or part == nil or Kinds.of[part] ~= "drill" then
-		return nil
-	end
-	local plotIndex, floor = Aim.standing()
-	local preview = Orders.preview()
-	if plotIndex == nil or floor == nil or preview == nil or drillsHere(preview, floor) > 0 then
-		return nil
-	end
-	return freeRock(plotIndex, floor, preview)
-end
-
--- Once a second layer is open, the numbers on the right that go to each are pointed out, once: the first time the guide
--- has had nothing to say for a moment.
-local travelDone = false
-local travelSince: number? = nil
-local travelUntil = 0
-
-local function showTravel(now: number): boolean
-	if travelDone or Store.deepestFloor() < 2 then
-		return false
-	elseif travelUntil > 0 then
-		if now >= travelUntil then
-			travelDone = true
-			return false
-		end
-		Tips.show("travel")
-		return true
-	end
-	local _, floor = Aim.standing()
-	if Store.screen() ~= nil or Store.buildActive() or floor == nil then
-		travelSince = nil
-		return false
-	end
-	travelSince = travelSince or now
-	if now - (travelSince :: number) >= TRAVEL_IDLE_SECONDS then
-		travelUntil = now + TRAVEL_SECONDS
-		Cues.play("Step")
-		return showTravel(now)
-	end
-	return false
-end
-
--- With nothing to teach, there may still be something new to point at: an upgrade a quest has just put on sale, or the
--- way between layers.
-local function showSpotlight(now: number)
-	pointingFor = nil
-	Pointer.show(nodeSpot())
-	local id = Spotlight.current()
-	if id and ((Store.upgrades()[id] or 1) > Spotlight.level() or not canBuy(id)) then
-		-- Bought, or not something to buy after all: nothing to point at in the Shop.
-		Spotlight.stop()
-		id = nil
-	end
-	if id and not Store.buildActive() then
-		local screen = Store.screen()
-		if screen == "shop" then
-			-- Once there, the row to buy, and what it does. Up for as long as the Shop is.
-			Spotlight.keep(UPGRADE_SECONDS)
-			Store.setGuide(lineFor("buy_upgrade", nil, nil, upgradeValues(id)), `buy_{id}`)
-			return
-		elseif screen == nil then
-			-- Something new to buy is a suggestion: a tip, with the Shop button's dot.
-			Store.setGuide(nil, nil)
-			Tips.show("shop_upgrade", { name = Wording.upgrade(id) })
-			return
-		end
-	end
-	if showTravel(now) then
-		return
-	end
-	Store.setGuide(nil, nil)
 end
 
 local function show(
@@ -804,41 +701,25 @@ local function show(
 	floor: number,
 	preview: Preview.Preview,
 	survey: Flow.Survey?,
-	values: { [string]: string | number },
+	values: Values,
 	geodes: GeodeSurvey?
 )
 	local id = step.id
-	if step.patient then
-		-- A suggestion: a tip, if it has one, and nothing under the quest card or in the world.
-		pointingFor = nil
-		Pointer.show(nil)
-		Store.setGuide(nil, nil)
-		local tip = TIP_OF[id]
-		if tip ~= tipShown then
-			endTip()
-		end
-		if tip then
-			tipShown = tip
-			Tips.show(tip, { part = if step.part then Wording.building(step.part) else "" })
-		end
-		return
-	end
-	endTip()
-	if id == "open_shop" and step.anchor ~= "menu" then
-		id = "buy_upgrade"
-	end
 	if step.pick then
 		local isBuilding = Store.buildActive()
-		-- With what it's for, where the step has a reason.
-		local why = Strings.tutorial[id] and Strings.tutorial[id].why
-		local line = (if isBuilding then "pick_part_building" else "pick_part") .. (if why then "_why" else "")
+		-- The step's own words, with the key that picks the part, where the step has words of its own.
+		local own = Strings.tutorial[id] and Strings.tutorial[id].prompt
+		local line = if own
+			then (if isBuilding then "pick_step_building" else "pick_step")
+			else (if isBuilding then "pick_part_building" else "pick_part")
 		-- Pressing the key gets it in hand at once. Anyone else has to find the button. With a keyboard the words say
 		-- which key, so nothing points at the Build button, which would be another key.
 		local anchor: string? = anchorOf(step.pick)
 		if not isBuilding and Store.inputMode() == "mouse" then
 			anchor = nil
 		end
-		Store.setGuide(lineFor(line, slotAction(step.pick), step.pick, { why = why or "" } :: Values), anchor)
+		local said = if own then Text.fill(Text.fill(own, { part = Wording.building(step.pick) }), values) else ""
+		Store.setGuide(lineFor(line, slotAction(step.pick), step.pick, { step = said } :: Values), anchor)
 	else
 		local anchor = step.anchor
 		if anchor == "done" and Store.inputMode() == "touch" then
@@ -846,15 +727,12 @@ local function show(
 		end
 		Store.setGuide(lineFor(id, ACTIONS[id], step.part, values), anchor)
 	end
-	-- Where it goes is marked while it's being picked, too.
-	pointingFor = step.target
+	-- Where it goes is marked while it's being picked, too. Worked out once for the step: see `spotFor`.
 	if step.target and Store.screen() == nil then
-		local drills = if survey then #survey.drills else 0
-		local forges = if survey then #survey.forges else 0
-		local key = `{step.target} {step.part} {floor} {Orders.version} {drills} {forges}`
-		if key ~= spotFor or os.clock() - spotAt > LOOK_SECONDS then
-			spotFor, spotAt = key, os.clock()
-			spot = spotOf(step.target, plotIndex, floor, preview, survey, step.part, geodes)
+		local key = `{Pace.keyOf(step)} {floor} {Orders.version}`
+		if key ~= spotFor then
+			spotFor = key
+			spot = spotOf(step, plotIndex, floor, preview, survey, geodes)
 		end
 		Pointer.show(spot)
 	else
@@ -873,8 +751,8 @@ local function isScreenInTheWay(): boolean
 	return screen ~= nil and screen ~= "shop" and screen ~= "build"
 end
 
--- What a press on the quest card points at when the guide has nothing else: the first place on this floor where a line
--- stops. Returns whether there was one.
+-- What a press on the quest card points at when there is no step: the first place on this floor where a line stops.
+-- Returns whether there was one.
 local function showBottleneck(plotIndex: number, preview: Preview.Preview): boolean
 	local _, floor = Aim.standing()
 	if floor == nil then
@@ -895,7 +773,7 @@ local function showBottleneck(plotIndex: number, preview: Preview.Preview): bool
 		return false
 	end
 	local broken = found :: Trace.Break
-	pointingFor = nil
+	spotFor = nil
 	Store.setGuide(lineFor("track_broken", nil, nil), nil)
 	Pointer.show(brokenSpot(plotIndex, broken))
 	if lastId ~= "track_broken" then
@@ -905,12 +783,80 @@ local function showBottleneck(plotIndex: number, preview: Preview.Preview): bool
 	return true
 end
 
+-- Tips ----------------------------------------------------------------------------------------------------------------
+
+-- Once a second layer is open, the numbers on the right that go to each are suggested, once: the first time there has
+-- been nothing else to suggest for a moment.
+local travelDone = false
+local travelSince: number? = nil
+local travelUntil = 0
+
+local function travelTip(now: number): boolean
+	if travelDone or Store.deepestFloor() < 2 then
+		return false
+	elseif travelUntil > 0 then
+		if now >= travelUntil then
+			travelDone = true
+			return false
+		end
+		return true
+	end
+	local _, floor = Aim.standing()
+	if Store.screen() ~= nil or Store.buildActive() or floor == nil then
+		travelSince = nil
+		return false
+	end
+	travelSince = travelSince or now
+	if now - (travelSince :: number) >= TRAVEL_IDLE_SECONDS then
+		travelUntil = now + TRAVEL_SECONDS
+		return true
+	end
+	return false
+end
+
+-- The one thing worth suggesting now, if any, as a tip (Strings.tips) and what to fill it with: a machine that holds a
+-- line up, a building a quest has just let go up a Level, an upgrade on sale, or the way between layers. Never the same
+-- as the step.
+local function pickTip(now: number, plotIndex: number, preview: Preview.Preview, step: Steps.Step?): (string?, Values?)
+	local _, standingOn = Aim.standing()
+	if standingOn then
+		local advice, values = bottleneckTip(plotIndex, preview, standingOn)
+		if advice then
+			return advice, values
+		end
+	end
+	if step == nil or step.id ~= "upgrade_part" then
+		local cash = Store.cash() - Orders.owed()
+		for _, kind in { "drill", "forge" } do
+			local tier = Store.tiers()[kind] or 1
+			local lower = if tier >= 2 then lowerOf(preview, kind, tier)[1] else nil
+			if lower and Prices.upgrade(kind, lower.floor, lower.tier + 1) <= cash then
+				return "upgrade_part", { part = Wording.building(kind) } :: Values
+			end
+		end
+	end
+	local id = Spotlight.current()
+	if id and ((Store.upgrades()[id] or 1) > Spotlight.level() or not canBuy(id)) then
+		-- Bought, or not something to buy after all.
+		Spotlight.stop()
+		id = nil
+	end
+	id = id or offer()
+	if id then
+		return "shop_upgrade", { name = Wording.upgrade(id) } :: Values
+	end
+	if step == nil and travelTip(now) then
+		return "travel", nil
+	end
+	return nil, nil
+end
+
 -- First times ---------------------------------------------------------------------------------------------------------
 
 -- What has been explained, in a notice, this session.
 local said: { [string]: boolean } = {}
 
-local function sayOnce(id: string, values: { [string]: string | number }?, tone: string?, icon: string?)
+local function sayOnce(id: string, values: Values?, tone: string?, icon: string?)
 	if said[id] then
 		return
 	end
@@ -919,11 +865,7 @@ local function sayOnce(id: string, values: { [string]: string | number }?, tone:
 	Store.toast(if values then Text.fill(text, values) else text, (tone or "info") :: any, icon or "book")
 end
 
--- The first Sparkling item, while the arrow is on it.
-local find: Pointer.Spot? = nil
-local findUntil = 0
-
-local function sparklingTimes(): number
+local function shinyTimes(): number
 	for _, variant in Content.variants do
 		if variant.id == "shiny" then
 			return variant.multiplier
@@ -932,30 +874,10 @@ local function sparklingTimes(): number
 	return 10
 end
 
--- The first Sparkling item has come up on a belt, or not been seen in time: says what it is, and points at it.
-local function firstSparkling(follow: (() -> Vector3?)?)
-	sayOnce("first_shiny", { times = sparklingTimes() } :: Values, "rare", "sparkle")
-	local at = if follow then follow() else nil
-	if follow and at then
-		find = { frame = CFrame.new(at), width = 3, depth = 3, height = 2, follow = follow }
-		findUntil = os.clock() + FIND_SECONDS
-	end
-end
-
-local function showFind(): boolean
-	local current = find
-	if current == nil then
-		return false
-	end
-	local follow = current.follow
-	if os.clock() > findUntil or follow == nil or follow() == nil then
-		find = nil
-		return false
-	end
-	pointingFor = nil
-	Store.setGuide(nil, nil)
-	Pointer.show(current)
-	return true
+-- The first Shiny item has come up on a belt: says what it is, in a notice. The arrow is only ever for a step, so it
+-- doesn't go after the item.
+local function firstShiny(_follow: (() -> Vector3?)?)
+	sayOnce("first_shiny", { times = shinyTimes() } :: Values, "rare", "sparkle")
 end
 
 -- Says once what a Hyper Vein is, the first time one comes up on the player's plot. Returns whether it did.
@@ -975,6 +897,16 @@ end
 
 -- Working out what to say ---------------------------------------------------------------------------------------------
 
+-- The quest under way, if it has one to do: not while it waits to be claimed, or for the way down.
+local function questNow(): any
+	local order = Store.order()
+	if order == nil or order.claimable or order.ready or order.recore then
+		return nil
+	end
+	local quests = Content.quests[Store.deepestFloor()]
+	return quests and quests[Store.quest()]
+end
+
 local function refresh()
 	local now = os.clock()
 	local plotIndex = workspace:GetAttribute("UiDemo") == nil and Players.LocalPlayer:GetAttribute("PlotIndex")
@@ -984,8 +916,14 @@ local function refresh()
 		nothing()
 		return
 	end
+	local preview = Orders.preview()
+	if preview == nil then
+		nothing()
+		return
+	end
 	local asked = askedBreak
 	if asked and now < breakUntil and asked.plotIndex == plotIndex then
+		spotFor = nil
 		Store.setGuide(lineFor("track_broken", nil, nil), nil)
 		Pointer.show(brokenSpot(plotIndex, asked :: any))
 		if lastId ~= "track_broken" then
@@ -994,119 +932,81 @@ local function refresh()
 		end
 		return
 	end
-	if showFind() then
-		return
-	end
 	local isTracking = now < trackUntil
-	local preview = Orders.preview()
-	if preview == nil then
-		nothing()
-		return
-	end
 
 	local _, standingOn = Aim.standing()
+	local quest = questNow()
 	local step: Steps.Step? = nil
 	local floor = FLOOR
 	local survey: Flow.Survey? = nil
 	local geodes: GeodeSurvey? = nil
-	local values: { [string]: string | number } = {}
+	local values: Values = {}
 	local order = Store.order()
-	if isGems and standingOn and order then
-		-- A gem quest, on any layer.
-		floor = standingOn
-		geodes = geodeSurvey(preview, geodeLayer(standingOn) or standingOn)
-		local gems = gemState(preview, standingOn, geodes :: GeodeSurvey)
-		step = Leads.gem(gems, if Store.buildActive() then Store.buildPart() else nil)
-		if step == nil and isTracking and #(geodes :: GeodeSurvey).fed > 0 then
-			-- Gems are on their way: show where they come from.
-			step = { id = "gems_coming", target = "cracker", pick = nil, part = nil, anchor = nil, patient = false }
-		end
-		values = { layer = gems.geodeLayer or 2, goal = order.goal, sold = order.progress }
-		if gems.crackerOpen and gems.hasGeodes and gems.geodeDrills > 0 and gems.line == "broken" then
-			-- What they tripped on: the Drill sends whole Geodes, not gems.
-			sayOnce("geodes_whole", nil, nil, "cracker")
-		end
-	elseif Store.deepestFloor() == Steps.LAYER then
+	if quest and quest.steps and order then
 		survey = Flow.survey(preview, FLOOR)
-		local state = standing(preview, survey :: Flow.Survey)
-		step = Steps.next(state)
-		if state.offer then
-			values = upgradeValues(state.offer)
-		end
-	end
-	if step == nil and standingOn then
-		-- On any layer: a machine that holds up the Drills behind it.
-		local slow, slowValues = bottleneckStep(plotIndex, preview, standingOn)
-		if slow then
-			step, floor, values = slow, standingOn, slowValues
+		local state = standing(preview, survey :: Flow.Survey, quest.goal)
+		local name, made = Steps.current(quest.steps, state)
+		step = made
+		if name == "cracker" and isGems and standingOn then
+			-- A gem quest: Leads knows the Geode rocks, on whichever layer has them.
+			floor = standingOn
+			geodes = geodeSurvey(preview, geodeLayer(standingOn) or standingOn)
+			local gems = gemState(preview, standingOn, geodes :: GeodeSurvey)
+			step = Leads.gem(gems, if Store.buildActive() then Store.buildPart() else nil)
+			values = {
+				layer = gems.geodeLayer or 2,
+				goal = NumberFormat.commas(order.goal),
+				sold = NumberFormat.commas(order.progress),
+			}
+			if gems.crackerOpen and gems.hasGeodes and gems.geodeDrills > 0 and gems.line == "broken" then
+				-- What they tripped on: the Drill sends whole Geodes, not gems.
+				sayOnce("geodes_whole", nil, nil, "cracker")
+			end
+		elseif step and step.target == "crafter" then
+			floor = standingOn or FLOOR
+			values = { inputs = inputsOf(quest.goal.item or "") }
+		elseif step and step.id == "go_floor" then
+			values = { layer = state.itemFloor or 1 }
+		elseif step and (step.id == "place_crafter" or step.id == "place_lift") then
+			values = { item = Wording.item(quest.goal.item or "sunstone_ore") }
 		end
 	end
 
 	local isBuilding = Store.buildActive()
 	local part = Store.buildPart()
-	local busy = `{Orders.version} {isBuilding} {part} {Store.screen()}`
-	-- Going somewhere else counts too: what comes up there waits until they've had a look.
-	local acts = `{busy} {Store.backpack().count} {Store.bagGems()} {Store.quest()} {standingOn}`
-	for _, id in OFFERS do
-		acts ..= ` {Store.upgrades()[id]}`
-	end
 	local shown = pace:update({
 		now = now,
 		step = step,
-		acts = acts,
-		busy = busy,
 		built = Orders.version,
 		held = if isBuilding then part else nil,
 		dragging = BuildMode.isDragging(),
-		quest = `{Store.deepestFloor()} {Store.quest()}`,
-		forced = isTracking,
 	})
+	showTip(pickTip(now, plotIndex, preview, shown))
 	if shown == nil then
+		lastId = nil
 		if isTracking and showBottleneck(plotIndex, preview) then
 			return
 		end
-		lastId = nil
-		endTip()
-		showSpotlight(now)
+		nothing()
+	elseif isScreenInTheWay() then
+		nothing()
 	else
 		travelSince = nil
-		if isScreenInTheWay() then
-			nothing()
-		else
-			show(shown, plotIndex, floor, preview, survey, values, geodes)
-		end
-	end
-end
-
--- With a Drill in hand on a floor with no Drill yet, and no free rock in view, the way to one comes first: the arrow at
--- the edge of the screen points there, saying so, instead of at a button for something else, such as the Shop.
-local function update()
-	refresh()
-	if Store.cinematic() or (askedBreak and os.clock() < breakUntil) or find then
-		return
-	end
-	local rock = nodeSpot()
-	local rockInView = rock ~= nil and inView(rock.frame.Position)
-	if Steps.rockFirst(rock ~= nil, rockInView, pointingFor, 0) then
-		pointingFor = nil
-		Store.setGuide(nil, nil)
-		Pointer.show(rock)
+		show(shown, plotIndex, floor, preview, survey, values, geodes)
 	end
 end
 
 -- Points at whatever is holding up the quest for a few seconds: what a press on the quest card does.
 function Guide.track()
 	trackUntil = os.clock() + TRACK_SECONDS
-	Spotlight.stop()
-	update()
+	refresh()
 end
 
 -- Points at where a line breaks for a few seconds, wherever it is: what a press on the stuck-line chip does.
 function Guide.showBreak(plotIndex: number, floor: number, x: number, z: number)
 	askedBreak = { plotIndex = plotIndex, floor = floor, x = x, z = z }
 	breakUntil = os.clock() + TRACK_SECONDS
-	Spotlight.stop()
-	update()
+	refresh()
 end
 
 -- Stops pointing at a break that showBreak pointed at: it has been mended.
@@ -1114,17 +1014,17 @@ function Guide.endBreak()
 	if askedBreak then
 		askedBreak = nil
 		breakUntil = 0
-		update()
+		refresh()
 	end
 end
 
 function Guide.start()
 	Pointer.start()
-	Reveals.onFirstSparkling = firstSparkling
+	Reveals.onFirstSparkling = firstShiny
 	Veins.explain = Guide.firstVein
 	task.spawn(function()
 		while true do
-			update()
+			refresh()
 			task.wait(STEP_SECONDS)
 		end
 	end)

@@ -42,8 +42,8 @@ export type GemState = {
 
 local Leads = {}
 
-local function step(id: string, target: Steps.Target?, patient: boolean?): Steps.Step
-	return { id = id, target = target, pick = nil, part = nil, anchor = nil, patient = patient == true }
+local function step(id: string, target: Steps.Target?): Steps.Step
+	return { id = id, target = target, pick = nil, part = nil, anchor = nil }
 end
 
 local function build(id: string, part: string, target: Steps.Target): Steps.Step
@@ -66,7 +66,7 @@ function Leads.gem(state: GemState, held: string?): Steps.Step?
 	elseif state.line == "whole" then
 		return nil
 	elseif not state.hasGeodes then
-		local made = step("find_geodes", nil, true)
+		local made = step("find_geodes")
 		made.anchor = if state.geodeLayer then `floor{state.geodeLayer}` else nil
 		return made
 	elseif state.crackerOpen then
@@ -74,7 +74,7 @@ function Leads.gem(state: GemState, held: string?): Steps.Step?
 			if state.drillPrice and state.cash >= state.drillPrice then
 				return pick(build("gem_drill", "drill", "geodeSpot"))
 			end
-			return step("gem_save", nil, true)
+			return step("gem_save")
 		elseif state.line == "broken" then
 			if state.crackers > 0 then
 				-- One is built already: join the Geodes up to it rather than buy another.
@@ -82,7 +82,7 @@ function Leads.gem(state: GemState, held: string?): Steps.Step?
 			elseif state.crackerPrice and state.cash >= state.crackerPrice and state.crackerSpot then
 				return pick(build("gem_cracker", "cracker", "crackerSpot"))
 			elseif state.crackerPrice and state.cash < state.crackerPrice then
-				return step("gem_save", nil, true)
+				return step("gem_save")
 			end
 			-- Nowhere to show for one: nothing to say that would help.
 			return nil
@@ -96,7 +96,7 @@ function Leads.gem(state: GemState, held: string?): Steps.Step?
 		-- They know how now. The quest card says how far along they are.
 		return nil
 	elseif state.isBuilding then
-		local made = step("leave_build_geode", nil, true)
+		local made = step("leave_build_geode")
 		made.anchor = "done"
 		return made
 	end

@@ -23,8 +23,6 @@ local function newOrder(progress: number)
 		itemId = "glowglass",
 		progress = progress,
 		goal = ORDER_GOAL,
-		part = 1,
-		parts = 1,
 		rewardKey = "cracker",
 	})
 end

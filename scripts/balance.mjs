@@ -64,7 +64,9 @@ async function show(seed) {
 	const layers = report.layers(reports);
 	const pace = report.pace(reports);
 	const results = report.results(judged);
-	for (const each of [timeline, layers, pace, ...reports.map(report.waits), results]) print(each);
+	const claims = report.claims(reports[0]);
+	const earlier = report.earlier(reports);
+	for (const each of [timeline, layers, pace, claims, earlier, ...reports.map(report.waits), results]) print(each);
 	console.log("");
 	for (const each of reports) await save(path.join(FOLDER, `${each.persona}.svg`), chart(each));
 	// Most of the game comes after layer 3.

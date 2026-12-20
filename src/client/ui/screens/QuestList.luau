@@ -28,18 +28,16 @@ local COMPACT = { row = 36, gap = 4, icon = 26, text = 15, small = 12, badge = 2
 
 type State = "done" | "now" | "later"
 
--- What a goal asks for: its item's icon, or a gem for any gem.
+-- What a goal asks for: its item's icon, a gem for any gem, or the building a `have` goal counts.
 local function goalIcon(goal: any): string
-	return goal.item or (if goal.tag == "gem" then "gem" else goal.tag)
+	return goal.item or goal.id or (if goal.tag == "gem" then "gem" else goal.tag)
 end
 
--- A quest's goals, one after another.
-local function goalsOf(quest: any): { any }
-	local goals = { quest.goal }
-	for _, more in quest.more or {} do
-		table.insert(goals, more)
-	end
-	return goals
+-- How many a goal asks for, and at what Level for a `have` goal that says one.
+local function goalCount(goal: any): string
+	local count = `{NumberFormat.commas(goal.count)}x`
+	local tier = if goal.tier then (Strings.tiers :: any)[goal.tier] else nil
+	return if tier then `{count} {tier}` else count
 end
 
 -- The icons of what a quest unlocks. A Recore is only said where the layer under stays shut, so it isn't here.
@@ -103,7 +101,8 @@ return function(): any
 	local function row(layer: number, number: number, quest: any): any
 		local state = stateOf(layer, number)
 		local order = Store.order()
-		local goals = goalsOf(quest)
+		-- One goal a quest.
+		local goals = { quest.goal }
 		local fill = if state == "now"
 			then Theme.fills.gold
 			elseif state == "done" then Theme.fills.panelDeep
@@ -157,7 +156,7 @@ return function(): any
 					}),
 					Icon({ name = goalIcon(goal), size = layout.icon, LayoutOrder = 1 }),
 					Label({
-						Text = `{NumberFormat.commas(goal.count)}x`,
+						Text = goalCount(goal),
 						size = layout.text,
 						color = textColor,
 						AutomaticSize = Enum.AutomaticSize.X,
@@ -186,10 +185,10 @@ return function(): any
 						if now == nil then
 							return ""
 						end
-						return Text.fill(
-							Strings.questList.progress,
-							{ count = math.min(now.progress, now.goal), target = now.goal }
-						)
+						return Text.fill(Strings.questList.progress, {
+							count = NumberFormat.commas(math.min(now.progress, now.goal)),
+							target = NumberFormat.commas(now.goal),
+						})
 					end,
 				})
 			)

@@ -290,23 +290,38 @@ return {
 		recoreButton = "Recore",
 		recoreTip = "Tap to open the Recore",
 		sell = "Sell {count}x {item}",
+		-- Only what a belt brings counts, not what the player carries.
+		sellBelt = "Sell {count}x {item} from a Drill",
 		sellTag = "Sell {count}x any {tag}",
+		-- So many of a building on the plot, such as "4 Drills", and at a Level.
+		have = "Run {what}",
+		haveTier = "Upgrade {what} to {tier}",
 		complete = "Quest Complete!",
 		reward = "Unlocks {item}",
-		-- Which goal of a quest that has several.
-		part = "Part {count} of {target}",
-		-- The card's heading, for a quest with several goals.
-		titlePart = "Core Quest · Part {count} of {target}",
-		-- The bar on the small card, which has no heading, for a quest with several goals.
-		progressPart = "{count}/{target} · {part}/{parts}",
-		-- In the notices when one goal of a quest with several is done, until the player has seen it: what they did, and
-		-- what it paid.
-		partDone = "Part {count} of {target} done!",
-		-- What was done, on the notice above and on the card while a quest waits to be claimed.
-		sold = "Sold {count}x {item}",
-		soldTag = "Sold {count}x any {tag}",
-		-- The next goal, under it.
-		partNext = "Next: {goal}",
+		-- What was done, on the card while a quest waits to be claimed.
+		done = {
+			sell = "Sold {count}x {item}",
+			sellBelt = "Sold {count}x {item} from a Drill",
+			sellTag = "Sold {count}x any {tag}",
+			have = "{what} running",
+			haveTier = "{what} at {tier}",
+		},
+		-- More than one of a building, for "have" goals.
+		plural = {
+			belt = "Belts",
+			drill = "Drills",
+			forge = "Forges",
+			bridge = "Bridges",
+			splitter = "Splitters",
+			cracker = "Geode Crackers",
+			cash_portal = "Cash Portals",
+			lift = "Item Lifts",
+			assembler = "Crafters",
+			generator = "Generators",
+			sorter = "Sorters",
+			tube_in = "Tube Launchers",
+			tube_out = "Tube Catchers",
+		},
 		-- What the unlocks that aren't buildings or upgrades are called. Boosted recipes go by their id.
 		rewards = {
 			boost_volt_coil = "Double Volt Coils",
@@ -370,8 +385,7 @@ return {
 		first_sale = {
 			prompt = "Walk to the Core to sell",
 		},
-		-- Getting a part in hand: from outside build mode, and in it. The `_why` ones say what it's for, from the step's
-		-- `why`.
+		-- Getting a part in hand: from outside build mode, and in it.
 		pick_part = {
 			prompt = "Pick a {part}",
 			keyboard = "Press {key} to pick a {part}",
@@ -384,41 +398,31 @@ return {
 			touch = "Tap the {part}",
 			gamepad = "Press {key} to pick a {part}",
 		},
-		pick_part_why = {
-			prompt = "Pick a {part}: {why}",
-			keyboard = "Press {key} for a {part}: {why}",
-			touch = "Tap Build for a {part}: {why}",
-			gamepad = "Press {key} for a {part}: {why}",
+		-- A step that needs a part in hand first: the step's own words, {step}, and the key or button that picks the part,
+		-- such as "Place a Drill on a Sunstone rock [1]".
+		pick_step = {
+			prompt = "{step}",
+			keyboard = "{step} {key}",
+			touch = "{step}: tap Build",
+			gamepad = "{step} {key}",
 		},
-		pick_part_building_why = {
-			prompt = "Pick a {part}: {why}",
-			keyboard = "Press {key} for a {part}: {why}",
-			touch = "Tap the {part}: {why}",
-			gamepad = "Press {key} for a {part}: {why}",
+		pick_step_building = {
+			prompt = "{step}",
+			keyboard = "{step} {key}",
+			touch = "{step}: tap the {part}",
+			gamepad = "{step} {key}",
 		},
 		place_drill = {
-			prompt = "Place Drill on the glowing rock",
-			keyboard = "Click the glowing rock to place",
-			touch = "Tap glowing rock, then green check",
-			gamepad = "Aim at glowing rock, press {key}",
-			why = "it mines for you",
+			prompt = "Place a Drill on a Sunstone rock",
+			keyboard = "Click a Sunstone rock to place a Drill",
+			touch = "Tap a Sunstone rock, then the green check",
+			gamepad = "Aim at a Sunstone rock, press {key}",
 		},
 		draw_belt = {
-			prompt = "Drag a Belt to the Core",
-			keyboard = "Drag a Belt to the Core",
-			touch = "Drag a Belt to the Core",
-			gamepad = "Hold {key}, drag Belt to the Core",
-			why = "it carries ore to sell",
-		},
-		-- A suggestion, for a Drill whose ore goes nowhere: what they have comes before anything new.
-		join_drill = {
-			prompt = "Belt this Drill to the Core to sell its ore",
-			why = "this Drill's ore goes nowhere",
-		},
-		-- A suggestion, only when the quest is going slowly and they have plenty of Cash.
-		second_drill = {
-			prompt = "Quest going slow? Another Drill mines more",
-			why = "the quest goes faster",
+			prompt = "Drag a Belt from the Drill to the Core Drill",
+			keyboard = "Drag a Belt from the Drill to the Core Drill",
+			touch = "Drag a Belt from the Drill to the Core Drill",
+			gamepad = "Hold {key}, drag a Belt to the Core Drill",
 		},
 		-- A machine that can't keep up, so the Drills behind it stop.
 		bottleneck_more = {
@@ -428,17 +432,11 @@ return {
 		bottleneck_sides = {
 			prompt = "This {part} needs {item}: bring each input in from its own side",
 		},
-		second_forge = {
-			prompt = "Put a Forge here: Sun Bars sell for 4x",
-			why = "Sun Bars sell for 4x",
-		},
 		place_forge = {
-			prompt = "Put a Forge here: Sun Bars sell for 4x",
-			why = "Sun Bars sell for 4x",
+			prompt = "Place a Forge on the Belt",
 		},
 		join_forge = {
 			prompt = "Belt the Forge to the Core",
-			why = "to sell its Sun Bars",
 		},
 		save_drill = {
 			prompt = "Mine more Sunstone to buy a Drill",
@@ -446,8 +444,9 @@ return {
 		save_forge = {
 			prompt = "Mine more to buy a Forge",
 		},
-		mine_more = {
-			prompt = "Keep mining for extra Cash",
+		-- Once things sell by themselves: the last step of a quest that only needs time.
+		watch = {
+			prompt = "Watch it sell!",
 		},
 		leave_build = {
 			prompt = "Close Build to mine again",
@@ -455,37 +454,35 @@ return {
 			touch = "Tap Done to mine again",
 			gamepad = "Press {key} to mine again",
 		},
-		-- {part} is the building a quest has just let go up a Level.
+		-- {part} is the building a quest asks for at a Level.
 		upgrade_part = {
-			prompt = "Upgrade a {part} to Level 2: it runs 2x",
-			keyboard = "Point at a {part}, press {key}: it runs 2x",
-			touch = "Tap a {part}, then Upgrade: it runs 2x",
-			gamepad = "Aim at a {part}, press {key}: it runs 2x",
+			prompt = "Upgrade a {part}",
+			keyboard = "Upgrade a {part} {key}",
+			touch = "Tap a {part}, then Upgrade",
+			gamepad = "Aim at a {part}, press {key} to Upgrade",
 		},
-		-- An upgrade worth buying. {name} is the upgrade, and {why} what it does, from `upgradeWhy`.
-		open_shop = {
-			prompt = "Open the Shop for {name}",
+		-- A quest asks for more of a building than there are.
+		place_part = {
+			prompt = "Place another {part}",
 		},
-		buy_upgrade = {
-			prompt = "{name}: {why}",
+		place_crafter = {
+			prompt = "Place a Crafter to make {item}",
+		},
+		feed_crafter = {
+			prompt = "Belt {inputs} into the Crafter",
+		},
+		place_lift = {
+			prompt = "Place a Lift to send {item} up a floor",
+		},
+		place_generator = {
+			prompt = "Place a Generator to power your machines",
+		},
+		-- A quest for something an earlier layer makes. {layer} is that layer.
+		go_floor = {
+			prompt = "Go to Layer {layer} to make more",
 		},
 		go_home = {
 			prompt = "Head back to your mine",
-		},
-		-- The Shop's button is hidden while building.
-		shop_from_build = {
-			prompt = "Close Build, then open the Shop",
-			keyboard = "Press {key}, then open the Shop",
-			touch = "Tap Done, then open the Shop",
-			gamepad = "Press {key}, then open the Shop",
-		},
-		-- During the Giant Geode, instead of sending the player home.
-		join_event = {
-			prompt = "Giant Geode on the Top Level! Tap Go",
-		},
-		-- A quest's target is met, and the quest card waits for a tap.
-		claim_quest = {
-			prompt = "Quest done! Tap Claim to get your reward",
 		},
 		-- A quest for gems. Before the Geode Cracker is unlocked, by hand: what it's for, and how far along. {sold} and
 		-- {goal} are the quest's.
@@ -501,15 +498,12 @@ return {
 		-- Once the Geode Cracker is unlocked: a Drill on a Geode rock, a Cracker on its belt, and a belt on to the Core.
 		gem_drill = {
 			prompt = "Sell {goal} Gems: put a Drill on a Geode",
-			why = "Gems come from Geodes",
 		},
 		gem_cracker = {
 			prompt = "Put a Geode Cracker here: it turns Geodes into Gems",
-			why = "it turns Geodes into Gems",
 		},
 		gem_join = {
 			prompt = "Belt the Cracker to the Core to sell Gems",
-			why = "to sell its Gems",
 		},
 		gem_save = {
 			prompt = "Save up for a Geode Cracker: it makes Gems",
@@ -532,7 +526,7 @@ return {
 		},
 		-- Said once, as a notice, the first time each comes up. {times} is what it sells for.
 		first_shiny = {
-			prompt = "A Shiny find! It sells for {times}x. See the arrow",
+			prompt = "A Shiny find! It sells for {times}x",
 		},
 		first_vein = {
 			prompt = "Hyper Vein! Hit it {hits} times: this floor runs {times}x faster",
@@ -543,11 +537,7 @@ return {
 		first_meteor = {
 			prompt = "A meteor landed! Mine it for loot",
 		},
-		-- Once a second layer is open, pointing at the layer numbers on the right.
-		travel = {
-			prompt = "Tap a layer number to travel there",
-		},
-	} :: { [string]: { prompt: string, keyboard: string?, touch: string?, gamepad: string?, why: string? } },
+	} :: { [string]: { prompt: string, keyboard: string?, touch: string?, gamepad: string? } },
 
 	-- What the guide says an upgrade in the Shop is good for, beside its name.
 	upgradeWhy = {
@@ -1090,6 +1080,10 @@ return {
 		shop_upgrade = "{name} in the Shop",
 		travel = "Tap a layer to ride",
 		spend_sparks = "Spend Sparks in the Shop",
+		-- A machine that holds its Drills up: see the guide's `bottleneck_more`.
+		bottleneck_more = "Add a second {part}",
+		-- A machine fed two things on one belt: see the guide's `bottleneck_sides`.
+		bottleneck_sides = "Feed inputs from separate sides",
 		-- Once, when a run of Belts into a machine stays full though the machine works flat out. On a phone, the second.
 		belt_backed_up = "Belt backed up? Press Z and click it to clear",
 		belt_backed_up_touch = "Belt backed up? Tap Clear, then the Belt",

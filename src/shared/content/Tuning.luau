@@ -16,9 +16,9 @@ local Tuning = {
 	-- Each drill already owned on a layer multiplies the price of its next one by this.
 	drillCostGrowth = 1.15,
 	-- What going up to each Mk costs, times the building's base price.
-	tierCostMultipliers = { [2] = 3, [3] = 8 },
+	tierCostMultipliers = { [2] = 3, [3] = 10 },
 	-- Cash for opening each layer. Enough for its first two drills and a forge.
-	breakthroughCash = { [2] = 4_550, [3] = 17_700, [4] = 111_000, [5] = 780_000, [6] = 7_200_000 },
+	breakthroughCash = { [2] = 4_550, [3] = 34_000, [4] = 111_000, [5] = 780_000, [6] = 8_000_000 },
 	-- The most that power can add to a factory's speed.
 	powerBoostMaxPermille = 1_000,
 	-- What generators burn, and for how many ticks.
@@ -32,8 +32,8 @@ local Tuning = {
 		layer = 4,
 		-- The Recores it takes to open each layer. The others take none.
 		needed = { [5] = 1, [6] = 1 } :: { [number]: number },
-		-- Core Shards are `shards` times the cube root of all the cash ever earned over `cash`. `cash` is set so the first
-		-- Recore pays about 15.
+		-- Core Shards are `shards` times the cube root of all the cash ever earned over `cash`. The first Recore pays about
+		-- 14.
 		shards = 10,
 		cash = 5_800_000,
 		-- What's left of each quest's goals on the layers cleared before it.

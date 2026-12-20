@@ -106,21 +106,18 @@ local function run()
 	local a = Players:GetPlayers()[1]
 	local plotIndex = a:GetAttribute("PlotIndex") :: number
 
-	-- Layer 4, and a quest with several goals.
+	-- Layer 4, and a quest that asks for a building.
 	playDebug:Invoke("layer", a, 4)
+	playDebug:Invoke("quest", a)
 	playDebug:Invoke("quest", a)
 	task.wait(2)
 	local order = shown(a).order
-	local quest = Quests[4][2]
+	local quest = Quests[4][3]
 	check(state(a).floors == 4 and shown(a).deepestFloor == 4, "layer 4 is open")
 	check(
-		order and order.parts == 1 + #(quest.more :: any) and order.part == 1,
-		`the card shows part {order and order.part} of {order and order.parts}`
+		order and order.titleKey == "have" and order.itemId == (quest.goal :: any).id,
+		`the card asks for {order and order.goal} {order and order.itemId}`
 	)
-	playDebug:Invoke("quest", a)
-	task.wait(2)
-	order = shown(a).order
-	check(order and order.part == 2, `and part {order and order.part} after its first goal`)
 
 	-- The Recore.
 	finishLayer(a)

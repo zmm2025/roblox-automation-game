@@ -118,7 +118,8 @@ local function endVein(plotIndex: number, owner: Owner)
 	Net.WorldEvent.fireAll({ kind = "VeinEnded", plot = plotIndex } :: any)
 end
 
-local function step(player: Player, owner: Owner, now: number)
+-- `forced` starts one even where it would wait: for testing.
+local function step(player: Player, owner: Owner, now: number, forced: boolean?)
 	local data, plotIndex = PlayerData.get(player), PlotService.getPlot(player)
 	if data == nil or plotIndex == nil then
 		return
@@ -135,10 +136,13 @@ local function step(player: Player, owner: Owner, now: number)
 		Net.WorldEvent.fireAll({ kind = "Overcharge", plot = plotIndex, floor = overcharge.floor, endsAt = 0 } :: any)
 	end
 
-	-- Required here, as EventService needs this through MiningService.
-	local busy = (require(script.Parent.EventService) :: any).isRunning()
+	-- Required here, as EventService needs this through MiningService. A vein waits while a server event runs, for a
+	-- new player, and for one who had something else just now.
+	local events = require(script.Parent.EventService) :: any
+	local busy = not forced and (events.isRunning() or not events.mayStartVein(player))
 	local change = Mining.stepVeins(owner.veins, now, floorsFor(player, plotIndex), data.progress.veinRate, busy)
 	if change and change.kind == "VeinStarted" then
+		events.veinStarted(player)
 		owner.node = table.find(Content.floors[change.vein.floor].nodes, change.vein.node)
 		tellVein(plotIndex, owner)
 	elseif change and change.kind == "VeinEnded" then
@@ -201,7 +205,7 @@ function VeinService.begin(player: Player): boolean
 		return false
 	end
 	owner.veins.nextAt = os.clock()
-	step(player, owner, os.clock())
+	step(player, owner, os.clock(), true)
 	return owner.veins.active ~= nil
 end
 

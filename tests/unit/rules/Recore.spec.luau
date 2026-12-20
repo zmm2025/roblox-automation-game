@@ -139,7 +139,7 @@ describe("apply", function()
 		end
 		local last = #Content.quests[4]
 		-- Met, but not claimed.
-		progress.layers[4] = { quest = last, sold = 0, part = #Progress.goals(progress, 4, last), met = true }
+		progress.layers[4] = { quest = last, sold = 0, met = true }
 		expect(Recore.isAvailable(progress)).toBe(false)
 		Progress.claim(progress)
 		expect(Progress.readyLayer(progress)).toBe(5)

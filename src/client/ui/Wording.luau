@@ -88,21 +88,47 @@ function Wording.layer(number: number): string
 end
 
 -- What a quest's goal asks for: the Store's Order.
-type Goal = { titleKey: "sell" | "sellTag", itemId: string, goal: number, [string]: any }
+type Goal = {
+	titleKey: "sell" | "sellTag" | "have" | "recore",
+	itemId: string,
+	goal: number,
+	by: string?,
+	tier: number?,
+	[string]: any,
+}
 
-function Wording.orderTitle(order: Goal): string
-	if order.titleKey == "sellTag" then
-		return Text.fill(Strings.orders.sellTag, { count = order.goal, tag = lookUp(Strings.tags, order.itemId) })
-	end
-	return Text.fill(Strings.orders.sell, { count = order.goal, item = lookUp(Strings.items, order.itemId).name })
+-- A number of a building: "1 Drill", "4 Drills".
+local function buildings(id: string, count: number): string
+	local name = if count == 1 then Wording.building(id) else lookUp(Strings.orders.plural, id)
+	return `{count} {name}`
 end
 
--- What was done to meet a goal: "Sold 140x Prism Crystal".
-function Wording.orderDone(order: Goal): string
+-- The words for a goal: what to do, or with `done`, what was done.
+local function goalWords(order: Goal, done: boolean): string
+	local words = if done then Strings.orders.done else Strings.orders
+	local count = NumberFormat.commas(order.goal)
 	if order.titleKey == "sellTag" then
-		return Text.fill(Strings.orders.soldTag, { count = order.goal, tag = lookUp(Strings.tags, order.itemId) })
+		return Text.fill(words.sellTag, { count = count, tag = lookUp(Strings.tags, order.itemId) })
+	elseif order.titleKey == "have" then
+		local tier = order.tier or 1
+		local line = if tier > 1 then words.haveTier else words.have
+		return Text.fill(
+			line,
+			{ what = buildings(order.itemId, order.goal), tier = lookUp(Strings.tiers, tier :: any) }
+		)
 	end
-	return Text.fill(Strings.orders.sold, { count = order.goal, item = lookUp(Strings.items, order.itemId).name })
+	local line = if order.by == "belt" then words.sellBelt else words.sell
+	return Text.fill(line, { count = count, item = lookUp(Strings.items, order.itemId).name })
+end
+
+-- What a goal asks for: "Sell 20x Sunstone from a Drill", "Run 4 Drills", "Upgrade 2 Forges to Level 2".
+function Wording.orderTitle(order: Goal): string
+	return goalWords(order, false)
+end
+
+-- What was done to meet a goal: "Sold 140x Prism Crystal", "4 Drills running".
+function Wording.orderDone(order: Goal): string
+	return goalWords(order, true)
 end
 
 -- How to find an item not found yet: "Crack Geodes to find this!"

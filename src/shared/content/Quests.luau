@@ -19,155 +19,171 @@ export type Unlock =
 	-- Lights the Star Beacon.
 	| { kind: "finale" }
 
-export type Goal = { kind: "sell", item: string, count: number } | { kind: "sellTag", tag: string, count: number }
+-- What a quest asks for:
+--   - `sell`: so many of an item sold. With `by = "belt"`, only what reaches a seller on a belt counts, not what the
+--     player carries there.
+--   - `sellTag`: so many sold of anything with the tag, such as any gem.
+--   - `have`: so many of a building on the plot, on any floor, at `tier` or higher. It counts what stands now, so it can
+--     go down again until the quest is claimed.
+export type Goal =
+	{ kind: "sell", item: string, count: number, by: "belt"? }
+	| { kind: "sellTag", tag: string, count: number }
+	| { kind: "have", id: string, count: number, tier: number? }
+
+-- Something the player has to do to get on with a quest, which the quest card says, and the arrow points at, until the
+-- game shows it done. See client/guide/Steps.
+--   - `mine`: mine the ore by hand and sell it at the Core Drill.
+--   - `drill`: put a Drill on a free rock.
+--   - `belt`: join the Drills up to the Core Drill.
+--   - `forge`: put a Forge on the line, and join it up.
+--   - `watch`: nothing left to do but let it sell.
+--   - `upgrade`: raise one of the goal's buildings to the goal's tier.
+--   - `cracker`: get gems out of the Geode rocks with a Geode Cracker.
+--   - `crafter`: put a Crafter down and feed it both its inputs.
+--   - `lift`: put an Item Lift down, to bring something from another floor.
+--   - `generator`: put a Generator down and feed it fuel.
+--   - `floor`: go to the floor that makes what the goal asks for.
+export type Step =
+	"mine"
+	| "drill"
+	| "belt"
+	| "forge"
+	| "watch"
+	| "upgrade"
+	| "cracker"
+	| "crafter"
+	| "lift"
+	| "generator"
+	| "floor"
 
 export type Quest = {
 	goal: Goal,
-	-- What to do after that, one after another.
-	more: { Goal }?,
+	-- Nothing, for one that only pays Sparks.
 	unlocks: { Unlock },
+	-- What to do for it, in order. Left out when it only takes time, or the player has done it all before.
+	steps: { Step }?,
+	-- It asks for the same as the quest before, on purpose. No quest does that otherwise.
+	again: boolean?,
 }
 
-local function sell(item: string, count: number, ...: Unlock): Quest
-	return { goal = { kind = "sell", item = item, count = count }, unlocks = { ... } }
+-- Builds a quest. `steps` may be left out.
+local function quest(goal: Goal, unlocks: { Unlock }, steps: { string }?): Quest
+	return { goal = goal, unlocks = unlocks, steps = steps :: any }
 end
 
-local function sellTag(tag: string, count: number, ...: Unlock): Quest
-	return { goal = { kind = "sellTag", tag = tag, count = count }, unlocks = { ... } }
+local function sell(item: string, count: number): Goal
+	return { kind = "sell", item = item, count = count }
 end
 
-local GEM: string = "gem"
-
--- One with several goals, as an item and a count each. The item "gem" is any gem.
-local function chain(goals: { { any } }, ...: Unlock): Quest
-	local list: { Goal } = {}
-	for _, entry in goals do
-		local id: string, count: number = entry[1], entry[2]
-		if id == GEM then
-			table.insert(list, { kind = "sellTag", tag = id, count = count })
-		else
-			table.insert(list, { kind = "sell", item = id, count = count })
-		end
-	end
-	local first = table.remove(list, 1) :: Goal
-	return { goal = first, more = list, unlocks = { ... } }
+-- Only what a belt brings to a seller counts.
+local function byBelt(item: string, count: number): Goal
+	return { kind = "sell", item = item, count = count, by = "belt" }
 end
 
--- Quests[layer] is that layer's, in the order they are done. Any variant counts. The deeper layers take longer, so
--- their quests have several goals, to keep each one short.
+local function gems(count: number): Goal
+	return { kind = "sellTag", tag = "gem", count = count }
+end
+
+local function have(id: string, count: number, tier: number?): Goal
+	return { kind = "have", id = id, count = count, tier = tier }
+end
+
+local function building(id: string): Unlock
+	return { kind = "building", id = id }
+end
+
+local function tier(id: string, level: number): Unlock
+	return { kind = "tier", id = id, tier = level }
+end
+
+local function track(id: string, level: number): Unlock
+	return { kind = "track", id = id, level = level }
+end
+
+local function recipe(id: string): Unlock
+	return { kind = "recipe", id = id }
+end
+
+local function down(layer: number): Unlock
+	return { kind = "breakthrough", layer = layer }
+end
+
+-- Quests[layer] is that layer's, in the order they are done. Any variant counts. Each asks for one thing, never the same
+-- thing as the quest before, and each machine comes just after the player has met the problem it solves. From layer 2,
+-- every layer sends the player back once to grow a floor above: a goal for something only that floor makes, sized so
+-- that the factory they left there has to be upgraded to make it in good time.
 local Quests: { { Quest } } = {
 	{
-		sell("sunstone_ore", 5, { kind = "building", id = "drill" }, { kind = "building", id = "belt" }),
-		sell("sunstone_ore", 7, { kind = "building", id = "forge" }),
-		sell("sunstone_bar", 8, { kind = "track", id = "pickaxe_power", level = 5 }),
-		sell(
-			"sunstone_bar",
-			40,
-			{ kind = "track", id = "core_boost", level = 21 },
-			{ kind = "building", id = "splitter" }
-		),
-		sell(
-			"sunstone_bar",
-			80,
-			{ kind = "building", id = "bridge" },
-			{ kind = "upgrade", id = "bigger_bag", level = 2 }
-		),
-		sell("sunstone_bar", 130, { kind = "tier", id = "forge", tier = 2 }),
-		sell("sunstone_bar", 200, { kind = "breakthrough", layer = 2 }),
+		quest(sell("sunstone_ore", 5), { building("drill"), building("belt") }, { "mine" }),
+		quest(byBelt("sunstone_ore", 20), { building("forge") }, { "drill", "belt", "watch" }),
+		quest(sell("sunstone_bar", 10), { track("pickaxe_power", 5) }, { "forge", "watch" }),
+		-- The one place the same thing is asked for twice in a row: the new Forge line, five times over, to settle the money
+		-- loop before the factory grows.
+		{ goal = sell("sunstone_bar", 100), unlocks = { track("core_boost", 21) }, again = true },
+		-- Four Drills are more than one Forge can take: the Splitter comes next.
+		quest(have("drill", 4), { building("splitter") }),
+		quest(have("forge", 2), { { kind = "upgrade", id = "bigger_bag", level = 2 } }, { "forge" }),
+		quest(sell("sunstone_bar", 550), { tier("forge", 2) }),
+		quest(have("forge", 2, 2), { tier("drill", 2) }, { "upgrade" }),
+		quest(sell("sunstone_bar", 1_500), { down(2) }),
 	},
 	{
-		sell("sporeglass_ore", 40, { kind = "building", id = "sorter" }),
-		sell("glowglass", 80, { kind = "building", id = "cracker" }),
-		sellTag("gem", 8, { kind = "tier", id = "drill", tier = 2 }),
-		sell("glowglass", 420, { kind = "building", id = "cash_portal" }),
-		sellTag("gem", 50, { kind = "codexLuck" }, { kind = "track", id = "belt_speed", level = 2 }),
-		sell("glowglass", 950, { kind = "tier", id = "cracker", tier = 2 }),
-		-- Starts with a different job to the one before: it puts the Geode Crackers it just raised to Mk 2 to work.
-		chain({ { GEM, 70 }, { "glowglass", 900 } }, { kind = "breakthrough", layer = 3 }),
+		-- Belts from the Glowspore rocks have to cross here: the Bridge comes next.
+		quest(sell("sporeglass_ore", 40), { building("bridge") }),
+		quest(sell("glowglass", 200), { building("cracker") }),
+		-- Geodes and Glowspore share the belts: the Sorter comes next.
+		quest(gems(10), { building("sorter") }, { "cracker" }),
+		quest(sell("sunstone_bar", 1_800), { building("cash_portal") }, { "floor" }),
+		quest(sell("glowglass", 2_600), { { kind = "codexLuck" }, track("belt_speed", 2) }),
+		quest(gems(180), { tier("cracker", 2) }),
+		quest(sell("glowglass", 500), { down(3) }),
 	},
 	{
-		sell("prism_ore", 60, { kind = "building", id = "lift" }),
-		sell("prism_lens", 140, { kind = "building", id = "assembler" }),
-		sell("sun_prism", 40, { kind = "tier", id = "assembler", tier = 2 }),
-		chain({ { "glow_lantern", 100 }, { "glow_lantern", 190 } }, { kind = "tier", id = "drill", tier = 3 }),
-		sell("sun_prism", 100, { kind = "tier", id = "forge", tier = 3 }, { kind = "recipe", id = "crack_geode_rare" }),
-		chain({ { "glow_lantern", 300 }, { "glow_lantern", 300 } }, { kind = "track", id = "belt_speed", level = 3 }),
-		chain({ { "glow_lantern", 420 }, { "glow_lantern", 420 } }, { kind = "breakthrough", layer = 4 }),
+		quest(sell("prism_ore", 60), { track("belt_speed", 3) }),
+		quest(sell("prism_lens", 150), { building("assembler") }),
+		-- Prism Lanterns need Glowglass from the floor above: the Item Lift comes next.
+		quest(sell("sun_prism", 100), { building("lift") }, { "crafter" }),
+		quest(sell("glow_lantern", 120), { tier("assembler", 2) }, { "lift" }),
+		quest(sell("sunstone_bar", 1_000), { tier("drill", 3) }, { "floor" }),
+		quest(sell("sun_prism", 200), { tier("forge", 3), recipe("crack_geode_rare") }),
+		quest(gems(150), {}),
+		quest(sell("glow_lantern", 800), { down(4) }),
 	},
 	{
-		sell("ember_ore", 100, { kind = "building", id = "generator" }),
-		chain(
-			{ { "ember_ingot", 260 }, { "ember_ingot", 330 } },
-			{ kind = "track", id = "pickaxe_power", level = 6 },
-			{ kind = "track", id = "bigger_bag", level = 8 }
-		),
-		chain({ { "ember_ingot", 520 }, { "ember_ingot", 650 } }, { kind = "tier", id = "assembler", tier = 3 }),
-		chain(
-			{ { "gem", 300 }, { "heat_engine", 60 }, { "heat_engine", 150 } },
-			{ kind = "tier", id = "cracker", tier = 3 }
-		),
-		chain({ { "ember_ingot", 1_250 }, { "heat_engine", 300 } }, { kind = "track", id = "core_boost", level = 41 }),
-		chain({ { "heat_engine", 350 }, { "ember_ingot", 2_300 } }, { kind = "tier", id = "generator", tier = 2 }),
-		chain(
-			{ { "heat_engine", 350 }, { "ember_ingot", 2_800 }, { "heat_engine", 350 } },
-			{ kind = "recore" },
-			{ kind = "breakthrough", layer = 5 }
-		),
+		quest(sell("ember_ore", 150), { track("pickaxe_power", 6), track("bigger_bag", 8) }),
+		quest(sell("ember_ingot", 780), { building("generator") }),
+		quest(have("generator", 1), { tier("assembler", 3) }, { "generator" }),
+		quest(sell("heat_engine", 600), { tier("cracker", 3) }),
+		quest(sell("glowglass", 5_000), { track("core_boost", 41) }, { "floor" }),
+		quest(sell("ember_ingot", 4_200), { tier("generator", 2) }),
+		quest(gems(600), {}),
+		quest(sell("heat_engine", 900), { { kind = "recore" }, down(5) }),
 	},
 	{
-		chain({ { "voltite_ore", 140 }, { "bolt_crystal", 170 } }, { kind = "track", id = "core_boost", level = 51 }),
-		chain({ { "volt_coil", 460 }, { "bolt_crystal", 340 } }, { kind = "recipe", id = "boost_volt_coil" }),
-		chain(
-			{ { "volt_coil", 750 }, { "volt_coil", 1_100 }, { "bolt_crystal", 430 } },
-			{ kind = "track", id = "core_boost", level = 121 }
-		),
-		chain(
-			{ { "gem", 750 }, { "storm_battery", 65 }, { "storm_battery", 220 } },
-			{ kind = "recipe", id = "boost_magma_cell" }
-		),
-		chain(
-			{ { "volt_coil", 2_400 }, { "storm_battery", 300 }, { "bolt_crystal", 860 } },
-			{ kind = "track", id = "pickaxe_power", level = 7 }
-		),
-		chain(
-			{ { "storm_battery", 340 }, { "volt_coil", 3_000 }, { "storm_battery", 340 } },
-			{ kind = "track", id = "offline_vault", level = 4 }
-		),
-		chain(
-			{ { "storm_battery", 430 }, { "volt_coil", 3_600 }, { "storm_battery", 430 } },
-			{ kind = "breakthrough", layer = 6 }
-		),
+		quest(sell("voltite_ore", 140), { track("core_boost", 51) }),
+		quest(sell("bolt_crystal", 380), { recipe("boost_volt_coil") }),
+		quest(sell("volt_coil", 1_900), { track("core_boost", 121) }),
+		quest(gems(750), { recipe("boost_magma_cell") }),
+		quest(sell("storm_battery", 180), { track("pickaxe_power", 7) }),
+		quest(sell("bolt_crystal", 1_290), { track("offline_vault", 4) }),
+		quest(sell("volt_coil", 4_600), {}),
+		quest(sell("glow_lantern", 1_300), {}, { "floor" }),
+		quest(sell("storm_battery", 800), {}),
+		quest(sell("volt_coil", 3_600), { down(6) }),
 	},
 	{
-		chain(
-			{ { "stardust", 210 }, { "starsteel", 370 }, { "starsteel", 950 } },
-			{ kind = "building", id = "tube_in" },
-			{ kind = "building", id = "tube_out" }
-		),
-		chain(
-			{ { "starsteel", 1_050 }, { "pocket_star", 65 }, { "starsteel", 1_050 }, { "pocket_star", 160 } },
-			{ kind = "track", id = "pickaxe_power", level = 8 }
-		),
-		chain(
-			{ { "pocket_star", 420 }, { "gem", 1_250 }, { "starsteel", 2_300 } },
-			{ kind = "track", id = "core_boost", level = 251 }
-		),
-		chain(
-			{ { "pocket_star", 490 }, { "starsteel", 3_200 }, { "pocket_star", 490 } },
-			{ kind = "hyperVein", rate = 2 }
-		),
-		chain(
-			{ { "pocket_star", 490 }, { "starsteel", 3_700 }, { "pocket_star", 490 } },
-			{ kind = "tier", id = "generator", tier = 3 }
-		),
-		chain(
-			{ { "pocket_star", 490 }, { "starsteel", 4_800 }, { "pocket_star", 490 }, { "gem", 1_600 } },
-			{ kind = "track", id = "offline_vault", level = 5 }
-		),
-		chain(
-			{ { "pocket_star", 540 }, { "starsteel", 5_000 }, { "pocket_star", 540 }, { "pocket_star", 520 } },
-			{ kind = "finale" }
-		),
+		quest(sell("stardust", 210), { building("tube_in"), building("tube_out") }),
+		quest(sell("starsteel", 1_200), { track("pickaxe_power", 8) }),
+		quest(sell("pocket_star", 225), { track("core_boost", 251) }),
+		quest(gems(2_000), { { kind = "hyperVein", rate = 2 } }),
+		quest(sell("starsteel", 1_800), {}),
+		quest(sell("pocket_star", 750), { tier("generator", 3) }),
+		quest(sell("sunstone_bar", 5_000), {}, { "floor" }),
+		quest(sell("starsteel", 6_500), { track("offline_vault", 5) }),
+		quest(gems(2_400), {}),
+		quest(sell("pocket_star", 1_050), {}),
+		quest(sell("starsteel", 7_500), {}),
+		quest(sell("pocket_star", 900), { { kind = "finale" } }),
 	},
 }
 

@@ -24,13 +24,13 @@ describe("place", function()
 		end
 		expect(prices).toEqual({ 10, 11, 13, 15, 17, 20 })
 		expect(Prices.place("drill", 2, 0)).toBe(1_700)
-		expect(Prices.place("drill", 3, 7)).toBe(17_822)
+		expect(Prices.place("drill", 3, 7)).toBe(35_000)
 	end)
 
 	it("costs the same for every machine on a floor", function()
 		expect(Prices.place("forge", 1, 0)).toBe(40)
 		expect(Prices.place("forge", 1, 40)).toBe(40)
-		expect(Prices.place("forge", 3, 40)).toBe(3_000)
+		expect(Prices.place("forge", 3, 40)).toBe(6_000)
 		expect(Prices.place("cash_portal", 1, 4)).toBe(Prices.place("cash_portal", 3, 0))
 	end)
 
@@ -52,12 +52,12 @@ describe("place", function()
 end)
 
 describe("upgrade", function()
-	it("costs 3 times the base price for Mk 2, and 8 times for Mk 3", function()
+	it("costs 3 times the base price for Mk 2, and 10 times for Mk 3", function()
 		expect(Prices.upgrade("drill", 1, 2)).toBe(30)
-		expect(Prices.upgrade("drill", 1, 3)).toBe(80)
-		expect(Prices.upgrade("drill", 3, 2)).toBe(20_100)
-		expect(Prices.upgrade("forge", 2, 3)).toBe(6_800)
-		expect(Prices.upgrades("forge", 2, 3)).toBe(9_350)
+		expect(Prices.upgrade("drill", 1, 3)).toBe(100)
+		expect(Prices.upgrade("drill", 3, 2)).toBe(39_000)
+		expect(Prices.upgrade("forge", 2, 3)).toBe(8_500)
+		expect(Prices.upgrades("forge", 2, 3)).toBe(11_100)
 		expect(Prices.upgrades("forge", 2, 1)).toBe(0)
 	end)
 
@@ -102,7 +102,7 @@ describe("refund", function()
 			{ typeId = "forge", floor = 1 },
 		}
 		local paid = Prices.placeAll(batch, owned)
-		expect(paid).toBe(13 + (15 + 30) + 1_955 + 40)
+		expect(paid).toBe(13 + (15 + 30) + 2_000 + 40)
 		for _, building in batch do
 			Prices.adjust(owned, building, 1)
 		end
@@ -132,7 +132,7 @@ describe("move", function()
 		local owned: Prices.Owned = { drill = { [1] = 1, [3] = 2 } }
 		local drill: Prices.Building = { typeId = "drill", floor = 1, tier = 2 }
 		local there = Prices.move(drill, 3, owned)
-		expect(there).toBe(8_860 + 20_100 - 10 - 30)
+		expect(there).toBe(17_000 + 39_000 - 10 - 30)
 		Prices.adjust(owned, drill, -1)
 		Prices.adjust(owned, { typeId = "drill", floor = 3 }, 1)
 		expect(Prices.move({ typeId = "drill", floor = 3, tier = 2 }, 1, owned)).toBe(-there)

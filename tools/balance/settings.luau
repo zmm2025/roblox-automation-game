@@ -12,6 +12,9 @@ export type Persona = {
 	about: string,
 	-- Mines by hand after the first drill is running.
 	mines: boolean,
+	-- Raises buildings a Level whenever it pays. A player who doesn't still raises what a quest asks for, and raises
+	-- Levels when nothing else is left to buy.
+	upgrades: boolean,
 	-- Multiplies every time below.
 	slowness: number,
 	-- Builds no more than one forge for this many drills on a floor, until a goal has taken longer than that.
@@ -40,6 +43,7 @@ local personas: { [string]: Persona } = {
 	active = {
 		about = "Builds, and mines by hand while saving up. Goes for Hyper Veins, Rush Quests and events",
 		mines = true,
+		upgrades = true,
 		slowness = 1,
 		veinShare = 1,
 		rushShare = 1,
@@ -51,6 +55,7 @@ local personas: { [string]: Persona } = {
 	casual = {
 		about = "Plays like a typical new player: slower, with too few Forges, and not always buying or mining",
 		mines = true,
+		upgrades = true,
 		slowness = 1.4,
 		drillsPerForge = 2.5,
 		stalledSeconds = 75,
@@ -65,8 +70,9 @@ local personas: { [string]: Persona } = {
 		claimSeconds = 6,
 	},
 	idle = {
-		about = "Builds, and waits while saving up. Has nothing to do with Hyper Veins, Rush Quests or events",
+		about = "Never mines by hand and builds new lines. Raises a building's Level only when nothing else is left to buy or a quest asks, and has nothing to do with Hyper Veins, Rush Quests or events",
 		mines = false,
+		upgrades = false,
 		slowness = 1,
 		veinShare = 0,
 		rushShare = 0,
@@ -105,10 +111,11 @@ local Settings = {
 	readSeconds = 5,
 	-- Pressing a Core Quest's Claim or Break through button, once seen.
 	pressSeconds = 1,
-	-- How long the player takes to claim a Core Quest when the guide points at the Claim button, as it does for layer 1's
-	-- first quests (see guide/Steps), at most. The persona's own `claimSeconds` is for the rest.
+	-- How long the player takes to claim a Core Quest when the guide points at the Claim button, at most, and for how many
+	-- of layer 1's first quests it does. The guide no longer points at a Claim: the card says it. The persona's own
+	-- `claimSeconds` is for every claim.
 	pointedClaimSeconds = 3,
-	pointedClaims = 2,
+	pointedClaims = 0,
 	-- The ride down to a new layer, from game-design.md.
 	breakthroughSeconds = 3,
 	-- The lift between floors is instant, so this is for stepping onto the pad and looking round.

@@ -54,6 +54,17 @@ local Events = {
 		tries = 40,
 	},
 
+	-- Keeping a player's own meteor, their Hyper Veins and the banners of server events apart. See rules/Calm.
+	calm = {
+		-- None of them for a new player until they claim this quest of layer 1: they have a line of Drills and a Forge
+		-- running by then. A server event still runs, but they aren't told.
+		quest = 4,
+		-- At least this long between the starts of any two, for one player.
+		gapSeconds = 90,
+		-- No Hyper Vein starts within this long after a server event ends.
+		veinAfterEventSeconds = 60,
+	},
+
 	-- A small meteor of a new player's own, once in their first game, if no server event is about to start.
 	miniMeteor = {
 		-- After this much time in the game since they joined.

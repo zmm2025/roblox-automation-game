@@ -75,16 +75,6 @@ local function handle(player: Player, data: PlayerData.Data, pending: News, even
 		pending.progress = true
 		if event.kind == "ForceVariant" then
 			ProgressService.variantForced:Fire(player, event.variant)
-		elseif event.kind == "GoalComplete" then
-			EconomyService.giveSparks(player, event.sparks)
-			Net.Reward.fire(player, {
-				kind = "Goal",
-				layer = event.layer,
-				quest = event.quest,
-				part = event.part,
-				parts = event.parts,
-				sparks = event.sparks,
-			})
 		elseif event.kind == "Finale" then
 			EconomyService.giveSparks(player, event.sparks)
 			Net.Reward.fire(player, { kind = "Finale", sparks = event.sparks, beacon = event.beacon })
@@ -110,13 +100,35 @@ local function handle(player: Player, data: PlayerData.Data, pending: News, even
 	end
 end
 
-local function countSales(player: Player, counts: Types.Counts)
+local function countSales(player: Player, counts: Types.Counts, byHand: boolean?)
 	local data, pending = PlayerData.get(player), news[player]
 	if data == nil or pending == nil then
 		return
 	end
 	ProgressService.discover(player, counts)
-	handle(player, data, pending, Progress.applySales(data.progress, counts))
+	handle(player, data, pending, Progress.applySales(data.progress, counts, byHand))
+end
+
+-- What stands on a player's plot, for a `have` goal.
+local function standingOf(player: Player): { Progress.Standing }
+	local plotIndex = PlotService.getPlot(player)
+	local found: { Progress.Standing } = {}
+	if plotIndex and SimService.hasPlot(plotIndex) then
+		SimService.world():forEachBuilding(plotIndex, function(building)
+			table.insert(found, { typeId = building.typeId, tier = building.tier })
+		end)
+	end
+	return found
+end
+
+-- Counts what stands on the plot towards a `have` goal, when the quest under way has one.
+local function countHave(player: Player)
+	local data, pending = PlayerData.get(player), news[player]
+	local goal = data and Progress.haveGoal(data.progress)
+	if data == nil or pending == nil or goal == nil then
+		return
+	end
+	handle(player, data, pending, Progress.applyHave(data.progress, Progress.countHave(goal, standingOf(player))))
 end
 
 -- Claims a player's Core Quest, if its target is met. Asked for by the player; anything else is ignored. Returns whether
@@ -171,8 +183,22 @@ local function claimAll(player: Player)
 	end
 end
 
--- Meets a player's current quest, as if they had sold the rest of every goal, and leaves it for them to claim. One that
--- is met already is claimed. For testing. Returns whether they had one.
+-- Meets the active quest's goal, as if the player had sold the rest of it, or built the rest of what it asks for.
+local function meetGoal(player: Player, data: PlayerData.Data, pending: News, active: Progress.Active)
+	if active.goal.kind == "have" then
+		handle(player, data, pending, Progress.applyHave(data.progress, active.goal.count))
+		return
+	end
+	for id in Lookup.items do
+		if Progress.counts(active.goal, id) then
+			countSales(player, { [id] = { [Lookup.PLAIN] = active.goal.count - active.sold } })
+			break
+		end
+	end
+end
+
+-- Meets a player's current quest, as if they had sold the rest of its goal, and leaves it for them to claim. One that is
+-- met already is claimed. For testing. Returns whether they had one.
 function ProgressService.meetQuest(player: Player): boolean
 	local data, pending = PlayerData.get(player), news[player]
 	local active = data and Progress.active(data.progress)
@@ -183,24 +209,12 @@ function ProgressService.meetQuest(player: Player): boolean
 		handle(player, data, pending, Progress.claim(data.progress))
 		return true
 	end
-	for _ = active.part, active.parts do
-		local now = Progress.active(data.progress)
-		if now == nil or now.met then
-			break
-		end
-		for id in Lookup.items do
-			if Progress.counts(now.goal, id) then
-				countSales(player, { [id] = { [Lookup.PLAIN] = now.goal.count - now.sold } })
-				break
-			end
-		end
-	end
+	meetGoal(player, data, pending, active)
 	return true
 end
 
--- Finishes the goal under way of a player's current quest, as if they had sold the rest of it. If that meets the quest,
--- it is claimed, and if that makes a layer ready, they break through: as if they had pressed every button. For testing.
--- Returns whether they had a quest.
+-- Finishes a player's current quest, as if they had sold the rest of its goal: it is claimed, and if that makes a layer
+-- ready, they break through, as if they had pressed every button. For testing. Returns whether they had a quest.
 function ProgressService.completeQuest(player: Player): boolean
 	local data, pending = PlayerData.get(player), news[player]
 	local active = data and Progress.active(data.progress)
@@ -208,12 +222,7 @@ function ProgressService.completeQuest(player: Player): boolean
 		return false
 	end
 	if not active.met then
-		for id in Lookup.items do
-			if Progress.counts(active.goal, id) then
-				countSales(player, { [id] = { [Lookup.PLAIN] = active.goal.count - active.sold } })
-				break
-			end
-		end
+		meetGoal(player, data, pending, active)
 	end
 	local now = Progress.active(data.progress)
 	if now and now.met then
@@ -233,8 +242,6 @@ local function tellProgress(player: Player, data: PlayerData.Data)
 		layer = progress.deepest,
 		quest = layer.quest,
 		sold = layer.sold,
-		part = if active then active.part else 1,
-		parts = if active then active.parts else 1,
 		count = if active then active.goal.count else 0,
 		coreCharge = Progress.coreCharge(progress),
 		met = active ~= nil and active.met,
@@ -297,6 +304,7 @@ local function step(dt: number)
 	end
 	sinceTold = 0
 	for player, pending in news do
+		countHave(player)
 		local data = PlayerData.get(player)
 		if data and pending.unlocks then
 			pending.unlocks = false

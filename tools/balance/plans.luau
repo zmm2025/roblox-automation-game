@@ -282,6 +282,19 @@ local Plans: { { Step } } = {
 		mk(2, "1-corner-left-drill", "corner left Drill on layer 1", 1, 1, 3, "1-corner-left"),
 		mk(2, "1-corner-right-drill", "corner right Drill on layer 1", 1, 21, 3, "1-corner-right"),
 		mk(2, "1-corner-left-forge", "corner left Forge on layer 1", 1, 1, 5, "1-corner-left-forge"),
+		-- Once layer 3 lets them go up to Level 3: for the later goals of Sun Bars.
+		mk(3, "1-middle-forge", "middle Forge on layer 1", 1, 11, 20, "1-middle-forge-mk2"),
+		mk(3, "1-right-forge", "right Forge on layer 1", 1, 15, 22, "1-right-forge-mk2"),
+		mk(3, "1-rich-forge", "rich Forge on layer 1", 1, 14, 9, "1-rich-forge-mk2"),
+		mk(3, "1-corner-left-forge", "corner left Forge on layer 1", 1, 1, 5, "1-corner-left-forge-mk2"),
+		mk(3, "1-rich-drill", "rich Drill on layer 1", 1, 12, 4, "1-rich-drill-mk2"),
+		mk(3, "1-middle-drill", "middle Drill on layer 1", 1, 11, 17, "1-middle-drill-mk2"),
+		mk(3, "1-right-drill", "right Drill on layer 1", 1, 16, 16, "1-right-drill-mk2"),
+		mk(3, "1-left-drill", "left Drill on layer 1", 1, 6, 16, "1-left-drill-mk2"),
+		mk(3, "1-far-left-drill", "far left Drill on layer 1", 1, 3, 10, "1-far-left-drill-mk2"),
+		mk(3, "1-far-right-drill", "far right Drill on layer 1", 1, 19, 7, "1-far-right-drill-mk2"),
+		mk(3, "1-corner-left-drill", "corner left Drill on layer 1", 1, 1, 3, "1-corner-left-drill-mk2"),
+		mk(3, "1-corner-right-drill", "corner right Drill on layer 1", 1, 21, 3, "1-corner-right-drill-mk2"),
 	},
 
 	-- Glowcap Hollow
@@ -421,6 +434,18 @@ local Plans: { { Step } } = {
 		mk(2, "2-geode-right-drill", "right geode Drill on layer 2", 2, 16, 1, "2-geode-right"),
 		mk(2, "2-geode-middle-cracker", "middle Geode Cracker", 2, 10, 3, "2-geode-middle-cracker"),
 		mk(2, "2-geode-middle-drill", "middle geode Drill on layer 2", 2, 10, 1, "2-geode-middle"),
+		-- Once layer 3 lets them go up to Level 3: for layer 4's goal of Glowglass.
+		mk(3, "2-rich-drill", "rich Drill on layer 2", 2, 13, 5, "2-rich-drill-mk2"),
+		mk(3, "2-rich-forge", "rich Forge on layer 2", 2, 13, 13, "2-rich-forge-mk2"),
+		mk(3, "2-middle-drill", "middle Drill on layer 2", 2, 8, 12, "2-middle-drill-mk2"),
+		mk(3, "2-left-drill", "left Drill on layer 2", 2, 5, 11, "2-left-drill-mk2"),
+		mk(3, "2-left-forge", "left Forge on layer 2", 2, 5, 16, "2-left-forge-mk2"),
+		mk(3, "2-right-drill", "right Drill on layer 2", 2, 16, 8, "2-right-drill-mk2"),
+		mk(3, "2-right-forge", "right Forge on layer 2", 2, 17, 16, "2-right-forge-mk2"),
+		mk(3, "2-far-left-drill", "far left Drill on layer 2", 2, 2, 7, "2-far-left-drill-mk2"),
+		mk(3, "2-far-right-drill", "far right Drill on layer 2", 2, 19, 4, "2-far-right-drill-mk2"),
+		mk(3, "2-edge-left-drill", "edge left Drill on layer 2", 2, 0, 13, "2-edge-left-drill-mk2"),
+		mk(3, "2-edge-right-drill", "edge right Drill on layer 2", 2, 21, 10, "2-edge-right-drill-mk2"),
 	},
 
 	-- Prism Rift
@@ -638,17 +663,6 @@ local Plans: { { Step } } = {
 		mk(3, "3-corner-right-drill", "corner right Drill", 3, 20, 1, "3-corner-right-drill-mk2"),
 		mk(3, "3-geode-right-drill", "right geode Drill", 3, 21, 10, "3-geode-right-drill-mk2"),
 		mk(3, "3-geode-left-drill", "left geode Drill", 3, 1, 10, "3-geode-left-drill-mk2"),
-		mk(3, "2-rich-drill", "rich Drill on layer 2", 2, 13, 5, "2-rich-drill-mk2"),
-		mk(3, "2-rich-forge", "rich Forge on layer 2", 2, 13, 13, "2-rich-forge-mk2"),
-		mk(3, "2-middle-drill", "middle Drill on layer 2", 2, 8, 12, "2-middle-drill-mk2"),
-		mk(3, "2-left-drill", "left Drill on layer 2", 2, 5, 11, "2-left-drill-mk2"),
-		mk(3, "2-left-forge", "left Forge on layer 2", 2, 5, 16, "2-left-forge-mk2"),
-		mk(3, "2-right-drill", "right Drill on layer 2", 2, 16, 8, "2-right-drill-mk2"),
-		mk(3, "2-right-forge", "right Forge on layer 2", 2, 17, 16, "2-right-forge-mk2"),
-		mk(3, "2-far-left-drill", "far left Drill on layer 2", 2, 2, 7, "2-far-left-drill-mk2"),
-		mk(3, "2-far-right-drill", "far right Drill on layer 2", 2, 19, 4, "2-far-right-drill-mk2"),
-		mk(3, "2-edge-left-drill", "edge left Drill on layer 2", 2, 0, 13, "2-edge-left-drill-mk2"),
-		mk(3, "2-edge-right-drill", "edge right Drill on layer 2", 2, 21, 10, "2-edge-right-drill-mk2"),
 	},
 }
 
@@ -1191,11 +1205,14 @@ local six: { Step } = {
 	forgeStep(6, SIX.middle, { 6, 1 }),
 	drillStep(6, SIX.right),
 	forgeStep(6, SIX.right),
+	-- Before the Crafter on the same belt, so that no Stardust gets to it before this line's Forge is in.
+	drillStep(6, SIX.lowRight),
+	forgeStep(6, SIX.lowRight),
 	{
 		id = "6-star",
 		about = "Crafter making Pocket Stars, with Storm Batteries down a tube from layer 5",
 		after = { 6, 1 },
-		needs = { "6-right-forge", "5-battery-mk3" },
+		needs = { "6-right-forge", "6-low-right-forge", "5-battery-mk3" },
 		ops = {
 			clear(5, 16, 21, 16, 22),
 			place("sorter", 5, 16, 21, S, "storm_battery"),
@@ -1206,8 +1223,6 @@ local six: { Step } = {
 			place("tube_out", 6, 15, 15, E),
 		},
 	},
-	drillStep(6, SIX.lowRight),
-	forgeStep(6, SIX.lowRight),
 	mk(2, "6-star", "star Crafter", 6, 16, 14, "6-star"),
 	drillStep(6, SIX.rich),
 	forgeStep(6, SIX.rich),
@@ -1259,7 +1274,8 @@ local six: { Step } = {
 	{
 		id = "6-star-3",
 		about = "Third star Crafter, with Storm Batteries from the third battery Crafter",
-		needs = { "5-battery-3", "6-star-2", "6-left-forge" },
+		-- The low left line's belt runs into the column that feeds it: without its Forge, raw Stardust would reach it.
+		needs = { "5-battery-3", "6-star-2", "6-left-forge", "6-low-left-forge" },
 		ops = {
 			clear(5, 7, 20, 9, 22),
 			place("sorter", 5, 7, 20, S, "storm_battery"),

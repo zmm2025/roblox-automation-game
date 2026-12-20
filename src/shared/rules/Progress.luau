@@ -9,10 +9,10 @@ local Types = require("../sim/Types")
 
 type Quest = Quests.Quest
 
--- How far through a layer's quests a player is. `quest` is past the last one when they are all done. `part` is the goal
--- of a quest that has several, and left out for the first. `met` is set when the quest's last goal is met and it waits
--- for the player to claim it, and left out until then.
-export type Layer = { quest: number, sold: number, part: number?, met: boolean? }
+-- How far through a layer's quests a player is. `quest` is past the last one when they are all done. `sold` is how far
+-- the quest's goal has got: how many sold, or for a `have` goal, how many of the building there are. `met` is set when
+-- the goal is met and the quest waits for the player to claim it, and left out until then.
+export type Layer = { quest: number, sold: number, met: boolean? }
 
 -- Plain data, to be saved as it is.
 export type State = {
@@ -44,10 +44,7 @@ export type State = {
 export type Active = {
 	layer: number,
 	number: number,
-	-- The goal being worked on: number `part` of the quest's `parts`.
 	goal: Quests.Goal,
-	part: number,
-	parts: number,
 	-- What finishing the quest would unlock.
 	unlocks: { Quests.Unlock },
 	sold: number,
@@ -57,10 +54,8 @@ export type Active = {
 
 export type Event =
 	{ kind: "QuestProgress", layer: number, quest: number, sold: number, count: number }
-	-- A quest's last goal is met. Nothing more counts until the player claims it.
+	-- A quest's goal is met. Nothing more counts until the player claims it.
 	| { kind: "QuestMet", layer: number, quest: number }
-	-- A goal of a quest that has more to come.
-	| { kind: "GoalComplete", layer: number, quest: number, part: number, parts: number, sparks: number }
 	-- Give a drill's next item this variant.
 	| { kind: "ForceVariant", variant: string }
 	| { kind: "QuestComplete", layer: number, quest: number, sparks: number, unlocks: { Quests.Unlock } }
@@ -95,21 +90,19 @@ local function questsOf(layer: number): { Quest }
 	return Content.quests[layer] or {}
 end
 
--- A quest's goals, in the order they are done. They are smaller on a layer that was cleared before a Recore.
-function Progress.goals(state: State, layer: number, number: number): { Quests.Goal }
-	local quest = questsOf(layer)[number]
-	local goals: { Quests.Goal } = { quest.goal }
-	if quest.more then
-		table.move(quest.more, 1, #quest.more, 2, goals)
+-- A quest's goal. It sells less on a layer that was cleared before a Recore. A `have` goal stays as it is: the plot is
+-- built again from its blueprints.
+function Progress.goal(state: State, layer: number, number: number): Quests.Goal
+	local goal = questsOf(layer)[number].goal
+	if layer <= state.cleared and goal.kind ~= "have" then
+		local smaller = table.clone(goal)
+		smaller.count = math.ceil(goal.count * Content.tuning.recore.questPermille / 1000)
+		-- A belt-only goal teaches the first Drill. After a Recore the floor is built again with its Forges, which turn
+		-- all the ore into bars, so ore carried to the Core counts too.
+		smaller.by = nil
+		return smaller
 	end
-	if layer <= state.cleared then
-		for index, goal in goals do
-			local smaller = table.clone(goal)
-			smaller.count = math.ceil(goal.count * Content.tuning.recore.questPermille / 1000)
-			goals[index] = smaller
-		end
-	end
-	return goals
+	return goal
 end
 
 -- Whether a layer still needs more Recores than there have been.
@@ -148,14 +141,10 @@ function Progress.active(state: State): Active?
 	if quest == nil then
 		return nil
 	end
-	local goals = Progress.goals(state, state.deepest, layer.quest)
-	local part = math.min(layer.part or 1, #goals)
 	return {
 		layer = state.deepest,
 		number = layer.quest,
-		goal = goals[part],
-		part = part,
-		parts = #goals,
+		goal = Progress.goal(state, state.deepest, layer.quest),
 		unlocks = unlocksOf(state, quest),
 		sold = layer.sold,
 		met = layer.met == true,
@@ -181,7 +170,7 @@ function Progress.readyLayer(state: State): number?
 end
 
 -- How full the Core's meter is, from 0 to 1: the share of the deepest layer's quests done. Each one fills the same
--- amount, whatever its size, and the one under way fills its amount as its goals go. 0 if the layer has no quests.
+-- amount, whatever its size, and the one under way fills its amount as its goal goes. 0 if the layer has no quests.
 function Progress.coreCharge(state: State): number
 	local quests = questsOf(state.deepest)
 	if #quests == 0 then
@@ -191,8 +180,7 @@ function Progress.coreCharge(state: State): number
 	if active == nil then
 		return 1
 	end
-	local done = (active.part - 1 + active.sold / active.goal.count) / active.parts
-	return (active.number - 1 + done) / #quests
+	return (active.number - 1 + math.min(active.sold / active.goal.count, 1)) / #quests
 end
 
 -- Whether a building, at a tier, may be placed or upgraded to.
@@ -226,13 +214,40 @@ function Progress.variantsOpen(state: State): boolean
 	return state.firstShiny
 end
 
--- Whether selling an item counts towards a goal.
-function Progress.counts(goal: Quests.Goal, itemId: string): boolean
+-- Whether selling an item counts towards a goal. Nothing sold counts towards a `have` goal. With `byHand`, the player
+-- carried it to the seller, which a goal for what a belt brings doesn't count.
+function Progress.counts(goal: Quests.Goal, itemId: string, byHand: boolean?): boolean
 	if goal.kind == "sell" then
-		return itemId == goal.item
+		return itemId == goal.item and not (byHand and goal.by == "belt")
+	elseif goal.kind == "have" then
+		return false
 	end
 	local item = Lookup.items[itemId]
 	return item ~= nil and item.tags ~= nil and table.find(item.tags, goal.tag) ~= nil
+end
+
+-- What a building on the plot is, for a `have` goal: its type and tier.
+export type Standing = { typeId: string, tier: number }
+
+-- How many of some buildings count towards a `have` goal: those of its type, at its tier or higher. 0 for any other
+-- kind of goal.
+function Progress.countHave(goal: Quests.Goal, buildings: { Standing }): number
+	if goal.kind ~= "have" then
+		return 0
+	end
+	local count = 0
+	for _, building in buildings do
+		if building.typeId == goal.id and building.tier >= (goal.tier or 1) then
+			count += 1
+		end
+	end
+	return count
+end
+
+-- What the active quest's goal is, if it is a `have` goal, or nil: what the plot is checked for.
+function Progress.haveGoal(state: State): Quests.Goal?
+	local active = Progress.active(state)
+	return if active and active.goal.kind == "have" then active.goal else nil
 end
 
 -- Gives what a quest unlocks. A breakthrough waits for the player: see Progress.breakThrough.
@@ -256,10 +271,10 @@ local function unlock(state: State, unlocks: { Quests.Unlock })
 	end
 end
 
--- Counts items sold, by belt or by hand, towards the active quest's goal. What is sold past its end is not carried into
--- the next goal. Meeting the last goal only marks the quest met: nothing more counts until Progress.claim, so the next
--- quest starts counting at the claim.
-function Progress.applySales(state: State, soldCounts: Types.Counts): { Event }
+-- Counts items sold towards the active quest's goal. `byHand` says the player carried them to the seller, rather than a
+-- belt bringing them. What is sold past the goal is not carried into the next quest. Meeting the goal only marks the
+-- quest met: nothing more counts until Progress.claim, so the next quest starts counting at the claim.
+function Progress.applySales(state: State, soldCounts: Types.Counts, byHand: boolean?): { Event }
 	local events: { Event } = {}
 	local active = Progress.active(state)
 	if active == nil or active.met then
@@ -268,7 +283,7 @@ function Progress.applySales(state: State, soldCounts: Types.Counts): { Event }
 	local goal = active.goal
 	local added = 0
 	for item, variants in soldCounts do
-		if Progress.counts(goal, item) then
+		if Progress.counts(goal, item, byHand) then
 			for _, count in variants do
 				added += count
 			end
@@ -299,20 +314,40 @@ function Progress.applySales(state: State, soldCounts: Types.Counts): { Event }
 		table.insert(events, { kind = "ForceVariant", variant = first.variant })
 	end
 
-	if layer.sold >= goal.count and active.part < active.parts then
-		layer.part = active.part + 1
-		layer.sold = 0
-		table.insert(events, {
-			kind = "GoalComplete",
-			layer = active.layer,
-			quest = active.number,
-			part = active.part,
-			parts = active.parts,
-			sparks = Content.tuning.sparks.goal,
-		})
-	elseif layer.sold >= goal.count then
+	if layer.sold >= goal.count then
 		layer.met = true
 		table.insert(events, { kind = "QuestMet", layer = active.layer, quest = active.number })
+	end
+	return events
+end
+
+-- Sets how many of the building a `have` goal asks for the plot has now. The count can go down as well as up, and a
+-- quest met this way is no longer met if it goes back under, until it is claimed. Does nothing for any other goal.
+function Progress.applyHave(state: State, count: number): { Event }
+	local events: { Event } = {}
+	local active = Progress.active(state)
+	if active == nil or active.goal.kind ~= "have" then
+		return events
+	end
+	local goal = active.goal
+	local layer = state.layers[active.layer]
+	local now = math.min(count, goal.count)
+	if now == active.sold then
+		return events
+	end
+	layer.sold = now
+	table.insert(events, {
+		kind = "QuestProgress",
+		layer = active.layer,
+		quest = active.number,
+		sold = now,
+		count = goal.count,
+	})
+	if now >= goal.count and not active.met then
+		layer.met = true
+		table.insert(events, { kind = "QuestMet", layer = active.layer, quest = active.number })
+	elseif now < goal.count and active.met then
+		layer.met = nil
 	end
 	return events
 end
@@ -333,7 +368,6 @@ function Progress.claim(state: State): { Event }
 	local layer = state.layers[active.layer]
 	layer.quest += 1
 	layer.sold = 0
-	layer.part = nil
 	layer.met = nil
 	unlock(state, active.unlocks)
 	table.insert(events, {
@@ -370,6 +404,39 @@ function Progress.breakThrough(state: State): { Event }
 	state.layers[ready] = { quest = 1, sold = 0 }
 	local cash = (Content.tuning.breakthroughCash :: { [number]: number })[ready] or 0
 	return { { kind = "Breakthrough", layer = ready, cash = cash } }
+end
+
+-- Fits progress saved when layers had other quests to the ones there are now, which may be more or fewer. `lengths[layer]`
+-- is how many quests each layer had then. A layer whose quests were all done stays done; otherwise the player stays on
+-- the same quest number, or the layer's last if it has fewer now, with its goal started again. Nothing unlocked is taken away, and
+-- whatever the quests before that number unlock now is given too. Returns the "upgrade" unlocks among those, which are
+-- left to Upgrades.grant.
+function Progress.refit(state: State, lengths: { number }): { Quests.Unlock }
+	local upgrades: { Quests.Unlock } = {}
+	for number, layer in state.layers do
+		local quests = questsOf(number)
+		local wasDone = layer.quest > (lengths[number] or #quests)
+		local fitted = if wasDone then #quests + 1 else math.clamp(layer.quest, 1, math.max(#quests, 1))
+		if not wasDone then
+			layer.sold = 0
+			layer.met = nil
+		end
+		layer.quest = fitted
+		local saved: any = layer
+		saved.part = nil
+		for index = 1, fitted - 1 do
+			local given: { Quests.Unlock } = {}
+			for _, entry in quests[index].unlocks do
+				if entry.kind == "upgrade" then
+					table.insert(upgrades, entry)
+				elseif entry.kind ~= "finale" then
+					table.insert(given, entry)
+				end
+			end
+			unlock(state, given)
+		end
+	end
+	return upgrades
 end
 
 -- The Sparks for claiming an item in the Codex, or one of its variants.

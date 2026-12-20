@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
 
+local Calm = require(ReplicatedStorage.Shared.rules.Calm)
 local Content = require(ReplicatedStorage.Shared.content.Content)
 local EconomyService = require(script.Parent.EconomyService)
 local EventPay = require(ReplicatedStorage.Shared.rules.EventPay)
@@ -59,6 +60,10 @@ local EventService = {}
 local schedule = Schedule.new(math.random(0, 2 ^ 31 - 1), os.clock())
 -- When each player who is here arrived, on os.clock().
 local present: { [Player]: number } = {}
+-- Keeps each player's surprises apart. See rules/Calm.
+local calms: { [Player]: Calm.State } = {}
+-- The players told about the event that is running. A new player isn't, and nor is one who just had something else.
+local told: { [Player]: boolean } = {}
 local strikes: { [number]: Strike } = {}
 local lastId = 0
 -- Who took part in the event running: hit one of its meteors, or the Giant Geode.
@@ -103,8 +108,12 @@ end
 
 -- Telling players ------------------------------------------------------------------------------------------------------
 
-local function scheduleMessage(): any
+-- What a player is told about the events: the one running, unless they weren't told about it, and when the next is due.
+local function scheduleMessage(player: Player?): any
 	local running = schedule.running
+	if running and player and not told[player] then
+		running = nil
+	end
 	return {
 		kind = "Schedule",
 		event = if running then running.kind else nil,
@@ -112,6 +121,29 @@ local function scheduleMessage(): any
 		endsAt = if running then serverTime(running.endsAt) else 0,
 		nextAt = serverTime(schedule.nextAt),
 	}
+end
+
+-- Whether something may start for a player now: never for one who is still new, and not too soon after the last.
+local function mayStart(player: Player, kind: Calm.Kind): boolean
+	local data, calm = PlayerData.get(player), calms[player]
+	return data ~= nil
+		and calm ~= nil
+		and not Calm.isNew(data.progress :: any)
+		and Calm.canStart(calm, os.clock(), kind)
+end
+
+local function noteStart(player: Player)
+	local calm = calms[player]
+	if calm then
+		Calm.started(calm, os.clock())
+	end
+end
+
+-- Tells each player about the event, or not: see `told`.
+local function tellSchedule()
+	for player in present do
+		Net.WorldEvent.fire(player, scheduleMessage(player))
+	end
 end
 
 local function leftOf(strike: Strike): number
@@ -274,7 +306,8 @@ local function startShower()
 	local deepest = 0
 	for player in present do
 		local plotIndex = PlotService.getPlot(player)
-		if plotIndex then
+		-- Not on the plot of a player who wasn't told.
+		if plotIndex and told[player] then
 			local unlocked = math.min(PlotService.getUnlocked(plotIndex), #Content.floors)
 			deepest = math.max(deepest, unlocked)
 			for floor = unlocked, math.max(1, unlocked - tuning.floors + 1), -1 do
@@ -327,6 +360,7 @@ local function dropMini(player: Player): boolean
 		strike.endsAt = os.clock() + Content.events.miniMeteor.lifeSeconds
 	end
 	data.progress.miniMeteor = true
+	noteStart(player)
 	tellStrikes(made, false)
 	return #made > 0
 end
@@ -390,13 +424,22 @@ local function payTakers(kind: string)
 	cracked = false
 end
 
-local function handle(change: Schedule.Change)
+-- A change to the schedule. A forced one, for testing, tells everyone.
+local function handle(change: Schedule.Change, forced: boolean?)
 	local running = change.running
+	local now = os.clock()
 	if change.kind == "Started" then
 		table.clear(takers)
 		table.clear(prized)
 		table.clear(earned)
+		table.clear(told)
 		cracked = false
+		for player in present do
+			if forced or mayStart(player, "event") then
+				told[player] = true
+				noteStart(player)
+			end
+		end
 		if running.kind == "meteorShower" then
 			startShower()
 		elseif running.kind == "giantGeode" then
@@ -412,8 +455,12 @@ local function handle(change: Schedule.Change)
 			end
 		end
 		payTakers(running.kind)
+		table.clear(told)
+		for _, calm in calms do
+			Calm.eventEnded(calm, now)
+		end
 	end
-	Net.WorldEvent.fireAll(scheduleMessage())
+	tellSchedule()
 end
 
 -- Cash a player's part in an event earned them, told to them as it comes so it reads apart from their factory's. It
@@ -578,6 +625,7 @@ local function checkMinis(now: number)
 			and progress.deepest <= tuning.maxLayer
 			and now - since >= tuning.atSeconds
 			and not Schedule.isNear(schedule, now, tuning.clearSeconds)
+			and mayStart(player, "meteor")
 		then
 			dropMini(player)
 		end
@@ -616,6 +664,16 @@ function EventService.luckPermille(): number
 	return if running and running.kind == "goldRush" then Content.events.goldRush.luckPermille else 1000
 end
 
+-- Whether a Hyper Vein may start for a player now. See rules/Calm.
+function EventService.mayStartVein(player: Player): boolean
+	return mayStart(player, "vein")
+end
+
+-- A Hyper Vein started for a player.
+function EventService.veinStarted(player: Player)
+	noteStart(player)
+end
+
 -- Starts an event now, for testing: one of Content.events.server.kinds, or "miniMeteor" to drop a player's own meteor.
 function EventService.force(kind: string, player: Player?): boolean
 	if kind == "miniMeteor" then
@@ -624,7 +682,7 @@ function EventService.force(kind: string, player: Player?): boolean
 		return false
 	end
 	for _, change in Schedule.force(schedule, os.clock(), kind) do
-		handle(change)
+		handle(change, true)
 	end
 	return true
 end
@@ -744,11 +802,19 @@ end
 function EventService.init()
 	PlayerData.loaded:Connect(function(player)
 		present[player] = os.clock()
-		Net.WorldEvent.fire(player, scheduleMessage())
+		calms[player] = Calm.new()
+		-- One who joins while an event runs is told about it, unless they are new.
+		if schedule.running and mayStart(player, "event") then
+			told[player] = true
+			noteStart(player)
+		end
+		Net.WorldEvent.fire(player, scheduleMessage(player))
 		tellStrikes(allStrikes(), true, player)
 	end)
 	PlayerData.released:Connect(function(player)
 		present[player] = nil
+		calms[player] = nil
+		told[player] = nil
 		takers[player] = nil
 		prized[player] = nil
 		earned[player] = nil

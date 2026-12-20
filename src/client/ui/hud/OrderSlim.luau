@@ -12,6 +12,7 @@ local Icon = require("../components/Icon")
 local Label = require("../components/Label")
 local Motion = require("../Motion")
 local New = require("../New")
+local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
 local Pressable = require("../components/Pressable")
 local ProgressBar = require("../components/ProgressBar")
 local Props = require("../Props")
@@ -154,10 +155,10 @@ return function(props: Props): any
 				if order == nil then
 					return ""
 				end
-				return Text.fill(
-					Strings.hud.orderCard.progress,
-					{ count = math.min(order.progress, order.goal), target = order.goal }
-				)
+				return Text.fill(Strings.hud.orderCard.progress, {
+					count = NumberFormat.commas(math.min(order.progress, order.goal)),
+					target = NumberFormat.commas(order.goal),
+				})
 			end,
 		}),
 		-- What pressing it does, once the quest or the layer is done.

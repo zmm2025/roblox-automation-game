@@ -1,5 +1,7 @@
 --!strict
 
+local Round = require("../util/Round")
+
 export type Price = { currency: "cash" | "sparks", amount: number }
 
 export type Level = {
@@ -61,7 +63,8 @@ local function coreBoost(): { Level }
 	for bought, price in BOOST_PRICES do
 		table.insert(levels, {
 			salePermille = 1_000 + bought * BOOST_PERMILLE,
-			price = { currency = "cash", amount = price },
+			-- Two significant figures, as every price of 1,000 or more is.
+			price = { currency = "cash", amount = Round.price(price) },
 			locked = true,
 		})
 	end

@@ -1,8 +1,11 @@
 --!strict
 
 local Content = require("../../../src/shared/content/Content")
+local Prices = require("../../../src/shared/rules/Prices")
+local Round = require("../../../src/shared/util/Round")
 local Sim = require("../../../src/shared/sim/Sim")
 local Types = require("../../../src/shared/sim/Types")
+local Upgrades = require("../../../src/shared/content/Upgrades")
 local harness = require("../../harness")
 local simkit = require("../../simkit")
 
@@ -116,8 +119,8 @@ describe("validate", function()
 	finds("lift: its tiers don't match those of belt", function(content)
 		content.buildings[1].tiers = { { speed = 24 } }
 	end)
-	finds("layer 1 quest 5: bigger_bag has no level 9", function(content)
-		content.quests[1][5].unlocks[2].level = 9
+	finds("layer 1 quest 6: bigger_bag has no level 9", function(content)
+		content.quests[1][6].unlocks[1].level = 9
 	end)
 	finds("layer 1 quest 4: no upgrade is called core_bost", function(content)
 		content.quests[1][4].unlocks[1].id = "core_bost"
@@ -171,11 +174,11 @@ describe("validate", function()
 	finds("layer 1 quest 2: no building is called fordge", function(content)
 		content.quests[1][2].unlocks[1].id = "fordge"
 	end)
-	finds("layer 2 quest 3: drill has no tier 4", function(content)
-		content.quests[2][3].unlocks[1].tier = 4
+	finds("layer 1 quest 8: drill has no tier 4", function(content)
+		content.quests[1][8].unlocks[1].tier = 4
 	end)
-	finds("layer 1 quest 7: it opens layer 3", function(content)
-		content.quests[1][7].unlocks[1].layer = 3
+	finds("layer 1 quest 9: it opens layer 3", function(content)
+		content.quests[1][9].unlocks[1].layer = 3
 	end)
 
 	finds("floor 5: no item is called bolt", function(content)
@@ -206,10 +209,40 @@ describe("validate", function()
 		table.insert(content.recipes, recipe)
 	end)
 	finds("layer 4 quest 1: no item is tagged stone", function(content)
-		content.quests[4][1].more = { { kind = "sellTag", tag = "stone", count = 5 } }
+		content.quests[4][1].goal = { kind = "sellTag", tag = "stone", count = 5 }
 	end)
 	finds("layer 4 quest 1: it asks for nothing", function(content)
-		content.quests[4][1].more = { { kind = "sell", item = "ember_ore", count = 0 } }
+		content.quests[4][1].goal.count = 0
+	end)
+	finds("layer 4 quest 1: it has more than one goal", function(content)
+		content.quests[4][1].more = { { kind = "sell", item = "ember_ore", count = 5 } }
+	end)
+	finds("layer 3 quest 2: it asks for prism_ore again", function(content)
+		content.quests[3][2].goal = { kind = "sell", item = "prism_ore", count = 5 }
+	end)
+	finds("layer 2 quest 1: it asks for sunstone_bar again", function(content)
+		content.quests[2][1].goal = { kind = "sell", item = "sunstone_bar", count = 5 }
+	end)
+	finds("layer 1 quest 7: it asks for sunstone_bar again", function(content)
+		content.quests[1][6].goal = { kind = "sell", item = "sunstone_bar", count = 5 }
+	end)
+	finds("layer 1 quest 5: it says it asks for the same as the quest before, but doesn't", function(content)
+		content.quests[1][5].again = true
+	end)
+	finds("layer 1 quest 2: nothing is sold by hand", function(content)
+		content.quests[1][2].goal.by = "hand"
+	end)
+	finds("layer 1 quest 2: cracker isn't unlocked yet", function(content)
+		content.quests[1][2].goal = { kind = "have", id = "cracker", count = 1 }
+	end)
+	finds("layer 1 quest 2: drill tier 2 isn't unlocked yet", function(content)
+		content.quests[1][2].goal = { kind = "have", id = "drill", count = 1, tier = 2 }
+	end)
+	finds("layer 1 quest 2: no building is called drll", function(content)
+		content.quests[1][2].goal = { kind = "have", id = "drll", count = 1 }
+	end)
+	finds("layer 1 quest 2: no step is called dance", function(content)
+		content.quests[1][2].steps = { "drill", "dance" }
 	end)
 	finds("layer 5 quest 1: it isn't the last quest", function(content)
 		table.insert(content.quests[5][1].unlocks, { kind = "finale" })
@@ -219,6 +252,56 @@ describe("validate", function()
 	end)
 	finds("layer 6 quest 1: core_boost is already on sale to level 2", function(content)
 		table.insert(content.quests[6][1].unlocks, { kind = "track", id = "core_boost", level = 2 })
+	end)
+
+	it("never asks for the same thing two quests in a row, on any layer", function()
+		local before: string? = nil
+		for layer, list in Content.quests do
+			for number, quest in list do
+				local goal = quest.goal :: any
+				local asks = `{goal.kind} {goal.item or goal.tag or goal.id} {goal.tier or 1} {goal.by}`
+				-- Layer 1's fourth quest is the one that does, on purpose.
+				if asks == before and not (layer == 1 and number == 4 and quest.again) then
+					error(`layer {layer} quest {number} asks for {asks} again`)
+				end
+				before = asks
+				expect((quest :: any).more).toBe(nil)
+			end
+		end
+	end)
+
+	it("rounds every price of 1,000 or more to two significant figures", function()
+		local function check(what: string, amount: number)
+			if not Round.isRound(amount) then
+				error(`{what} costs {amount}`)
+			end
+		end
+		for id, levels in Upgrades do
+			for level, stats in levels do
+				if stats.price then
+					check(`{id} level {level}`, stats.price.amount)
+				end
+			end
+		end
+		for _, def in Content.buildings do
+			for floor = 1, #Content.floors do
+				local ok = pcall(Prices.place, def.id, floor, 0)
+				if ok then
+					for owned = 0, 30 do
+						check(`{def.id} number {owned + 1} on floor {floor}`, Prices.place(def.id, floor, owned))
+					end
+					for tier = 2, #def.tiers do
+						if not def.tiersWith and def.kind ~= "belt" then
+							check(`{def.id} Level {tier} on floor {floor}`, Prices.upgrade(def.id, floor, tier))
+						end
+					end
+				end
+			end
+		end
+		expect(Round.price(65_100)).toBe(65_000)
+		expect(Round.price(1_155_000)).toBe(1_200_000)
+		expect(Round.price(999)).toBe(999)
+		expect(Round.price(1_955)).toBe(2_000)
 	end)
 
 	it("wants every level of an upgrade put on sale", function()

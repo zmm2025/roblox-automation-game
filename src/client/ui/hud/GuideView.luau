@@ -356,7 +356,11 @@ local function Finger(): any
 				outer.BackgroundTransparency = GLOW.outerFaint + (GLOW.outerBright - GLOW.outerFaint) * beat
 				inner.BackgroundTransparency = GLOW.innerFaint + (GLOW.innerBright - GLOW.innerFaint) * beat
 			end
-			if middle.X < size.X * 0.2 then
+			if name and string.match(name, "^floor%d+$") then
+				-- A layer button on the right edge: an arrow from the left would sit on the guide's line, which says
+				-- which layer already. The glow is enough.
+				arrow.Visible = false
+			elseif middle.X < size.X * 0.2 then
 				aim(at.X + span.X, middle.Y, 90, beat)
 			elseif middle.X > size.X * 0.6 and middle.Y < size.Y * 0.4 then
 				-- The cards in the top right corner have the guide's line and the notices under them: from the left.

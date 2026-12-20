@@ -12,6 +12,7 @@ local Icon = require("../components/Icon")
 local Label = require("../components/Label")
 local Motion = require("../Motion")
 local New = require("../New")
+local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
 local Pressable = require("../components/Pressable")
 local ProgressBar = require("../components/ProgressBar")
 local Props = require("../Props")
@@ -258,18 +259,7 @@ return function(props: Props): any
 					then Icon({ name = "list", size = layout.heading + 2, LayoutOrder = 1, ZIndex = 31 })
 					else nil,
 				Label({
-					Text = function()
-						local order = Store.order()
-						local said = questCount()
-						-- With which part it's on, for a quest that has several.
-						if layout.heading > 0 and order and order.parts > 1 and not order.ready then
-							said ..= " · " .. Text.fill(
-								Strings.orders.part,
-								{ count = order.part, target = order.parts }
-							)
-						end
-						return said
-					end,
+					Text = questCount,
 					size = if layout.heading > 0 then layout.heading else 11,
 					color = Theme.colors.gold,
 					AutomaticSize = Enum.AutomaticSize.X,
@@ -319,14 +309,10 @@ return function(props: Props): any
 			end,
 			text = text(function(order)
 				local count = math.min(order.progress, order.goal)
-				-- Without the heading, the part goes here.
-				if layout.heading == 0 and order.parts > 1 then
-					return Text.fill(
-						Strings.orders.progressPart,
-						{ count = count, target = order.goal, part = order.part, parts = order.parts }
-					)
-				end
-				return Text.fill(Strings.hud.orderCard.progress, { count = count, target = order.goal })
+				return Text.fill(
+					Strings.hud.orderCard.progress,
+					{ count = NumberFormat.commas(count), target = NumberFormat.commas(order.goal) }
+				)
 			end),
 		}),
 
