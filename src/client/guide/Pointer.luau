@@ -9,6 +9,7 @@ local RunService = game:GetService("RunService")
 local Comfort = require("../state/Comfort")
 local Pieces = require(script.Parent.Parent.factory.Pieces)
 local Theme = require("../ui/Theme")
+local Visuals = require(ReplicatedStorage.Shared.content.Visuals)
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
 
 export type Spot = {
@@ -31,10 +32,6 @@ local Pointer = {}
 local GOLD = Theme.colors.gold
 local CHEVRON = Color3.fromHex("#fff27a")
 
--- The arrow's head and shaft, in studs, and how thick it is.
-local HEAD_STUDS, HEAD_WIDTH = 2.4, 4.8
-local SHAFT_STUDS, SHAFT_WIDTH = 2.3, 2.1
-local THICK = 0.6
 local BOB_STUDS, BOB_SECONDS = 1.1, 0.8
 local LINE_STUDS = 0.5
 local CHEVRONS = 9
@@ -64,44 +61,20 @@ local function build(): Folder
 	local made = Instance.new("Folder")
 	made.Name = "Guide"
 
-	-- A fat arrow pointing down, seen from the front: a shaft, and a head of two wedges that meet down the middle. Its
-	-- point is at the origin, and it is turned to face the camera every frame, so it never shows its edge. It is one
-	-- flat shape and nothing else: a second copy behind it, for depth, showed as a second set of corners, and a beam
-	-- of light through it hid its shaft.
+	-- One continuous bevel follows the HUD pointer. The pivot is the bottom of its tip.
 	local model = Instance.new("Model")
 	model.Name = "Arrow"
-	local function add(part: BasePart, offset: CFrame)
-		part.Name = "Arrow"
+	for _, piece in Pieces.of(Visuals.guidePointer) do
+		local part = piece.part:Clone()
 		part.Parent = model
-		table.insert(arrow, { part = part, offset = offset })
-	end
-	add(
-		Pieces.block(Vector3.new(SHAFT_WIDTH, SHAFT_STUDS, THICK), GOLD, Enum.Material.Neon),
-		CFrame.new(0, HEAD_STUDS + SHAFT_STUDS / 2, 0)
-	)
-	for _, side in { -1, 1 } do
-		-- Half of the head: a wedge with its square corner at the top of the head, in the middle. A wedge is full
-		-- height at its back (+z) and slopes down to nothing at its front, so its back edge goes up the middle of
-		-- the arrow and its slope runs from the point out to the side.
-		local wedge = Instance.new("WedgePart")
-		Pieces.still(wedge, GOLD, Enum.Material.Neon)
-		wedge.Size = Vector3.new(THICK, HEAD_STUDS, HEAD_WIDTH / 2)
-		add(
-			wedge,
-			CFrame.fromMatrix(
-				Vector3.new(side * HEAD_WIDTH / 4, HEAD_STUDS / 2, 0),
-				Vector3.new(0, 0, -side),
-				Vector3.new(0, -1, 0),
-				Vector3.new(-side, 0, 0)
-			)
-		)
+		table.insert(arrow, { part = part, offset = piece.offset })
 	end
 	-- So it shows up against anything, and through it.
 	local outline = Instance.new("Highlight")
 	outline.OutlineColor = Theme.colors.ink
 	outline.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
 	outline.FillColor = GOLD
-	outline.FillTransparency = 0.15
+	outline.FillTransparency = 0.72
 	outline.Parent = model
 	model.Parent = made
 
@@ -127,7 +100,7 @@ local function placeArrow(spot: Spot, clock: number)
 		then CFrame.lookAt(at, at + toCamera)
 		else CFrame.lookAt(at, at + toCamera, camera.CFrame.UpVector)
 	for _, piece in arrow do
-		piece.part.CFrame = frame * piece.offset
+		piece.part.CFrame = frame * CFrame.Angles(0, math.rad(13), 0) * piece.offset
 	end
 end
 

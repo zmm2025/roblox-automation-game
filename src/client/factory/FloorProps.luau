@@ -83,7 +83,7 @@ local WARMEST = 0.35
 local GLINT_GEMS = { "gem_rare", "gem_legendary", "gem_epic", "gem_uncommon" }
 local GLINT_STUDS = 0.7
 local GLINT_RING = 1.6
-local GLINT_HEIGHT = 3.4
+local GLINT_HEIGHT = 4.05
 -- The light and sparkle, as usual and while a quest wants gems, when the rocks should be the brightest thing about.
 local CALM = { light = 0.9, range = 11, rate = 2, glint = 1 }
 local CALLING = { light = 2.6, range = 18, rate = 9, glint = 1.5 }
@@ -259,7 +259,8 @@ function FloorProps.new(plotIndex: number, floor: number, parent: Instance): Flo
 				then 1
 				else random:NextNumber(Visuals.nodeScale[1], Visuals.nodeScale[2])
 			local glows, parts = place(model, name, at, grow)
-			local dressed = if isOwn then dressNode(at, random) else {}
+			-- The crystal hollow has the same bare outline in every cave.
+			local dressed = if isOwn and node.item ~= "geode" then dressNode(at, random) else {}
 			local homes = {}
 			for _, part in parts do
 				table.insert(homes, { part = part, frame = part.CFrame })
@@ -367,7 +368,7 @@ end
 local CRACK_REACH = 3.3
 local CRACK_STUDS = 0.22
 -- Just above the rock, so the cracks show where its top is uneven.
-local CRACK_LIFT = 0.12
+local CRACK_LIFT = 0.045
 local CRACK_COLOR = Color3.fromHex(Visuals.items.geode.color):Lerp(WHITE, 0.35)
 
 -- Lays a Geode's cracks on the top of its rock.
@@ -384,7 +385,7 @@ local function makeCracks(self: FloorProps, node: Node, index: number, total: nu
 	end
 	local cracks: { { BasePart } } = {}
 	local seed = self.plotIndex * 1000 + self.floor * 50 + index
-	for _, crack in CrackPaths.make(seed, total) do
+	for _, crack in CrackPaths.make(seed, total, 0.64) do
 		local parts: { BasePart } = {}
 		for _, line in crack.lines do
 			local last = onRock(line[1].x, line[1].y)

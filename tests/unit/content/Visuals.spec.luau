@@ -92,6 +92,9 @@ describe("the visuals", function()
 		end
 		checkModel(Visuals.core)
 		checkModel(Visuals.liftPad)
+		checkModel(Visuals.guidePointer)
+		checkModel(Visuals.titleConveyor)
+		checkModel(Visuals.titleCleat)
 		expect(missing).toEqual({})
 	end)
 
