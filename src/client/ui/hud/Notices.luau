@@ -15,6 +15,7 @@ local Measure = require("../Measure")
 local Motion = require("../Motion")
 local New = require("../New")
 local Shape = require("../components/Shape")
+local SparkShop = require("../SparkShop")
 local Store = require("../../state/Store")
 local StuckChip = require("./StuckChip")
 local Theme = require("../Theme")
@@ -325,6 +326,8 @@ local function Layer(look: Lane.Look): any
 end
 
 return function(): any
+	-- The first time something priced in Sparks can be paid for, a tip says where.
+	SparkShop.watch()
 	Vide.effect(function()
 		local now = Lane.current()
 		Store.holdToasts(now.hidden or (Lane.toast() ~= nil and now.toast == nil))

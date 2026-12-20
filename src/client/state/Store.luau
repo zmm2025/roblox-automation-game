@@ -287,6 +287,8 @@ local Store = {
 	toasts = source({} :: { [number]: Toast }),
 	summary = source(nil :: Summary?),
 	tip = source(nil :: Tip?),
+	-- What the Shop opens at: "sparks" for what Sparks buy. Cleared once it has.
+	shopFocus = source(nil :: string?),
 	-- Which layer's quests the quest list shows, while it is open.
 	questsLayer = source(1),
 	moment = source(nil :: Moment?),
@@ -920,6 +922,12 @@ function Store.openScreen(screen: Screen)
 		momentTurn += 1
 		task.delay(MOMENT_GAP_SECONDS, showNextMoment)
 	end
+end
+
+-- Opens the Shop at what something buys: "sparks".
+function Store.openShopAt(focus: string)
+	Store.shopFocus(focus)
+	Store.openScreen("shop")
 end
 
 -- Opens the list of a layer's Core Quests.

@@ -15,6 +15,7 @@ local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
 local Pressable = require("../components/Pressable")
 local Progress = require(ReplicatedStorage.Shared.rules.Progress)
 local Shape = require("../components/Shape")
+local SparkShop = require("../SparkShop")
 local Store = require("../../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Text = require(ReplicatedStorage.Shared.util.Text)
@@ -481,6 +482,18 @@ return function(): any
 			rows,
 			Vide.action(function(instance: Instance)
 				local frame = instance :: ScrollingFrame
+				-- Opened at what Sparks buy: scrolled to the first row priced in them, once it is laid out.
+				if Vide.untrack(Store.shopFocus) == "sparks" then
+					Store.shopFocus(nil)
+					local first = SparkShop.ids()[1]
+					local index = if first then table.find(ids(), first) else nil
+					if index then
+						-- Every row is as tall as the next, so where it starts is known before it is laid out.
+						task.defer(function()
+							frame.CanvasPosition = Vector2.new(0, (index - 1) * (layout.row + layout.gap))
+						end)
+					end
+				end
 				for _, property in { "CanvasPosition", "AbsoluteWindowSize", "AbsoluteCanvasSize" } do
 					frame:GetPropertyChangedSignal(property):Connect(function()
 						measure(frame)

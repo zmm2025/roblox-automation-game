@@ -1087,6 +1087,11 @@ return {
 	tipChip = {
 		dismiss = "Tap to hide",
 	},
+	-- The Sparks counter's tooltip: what Sparks are for, or when the first thing they buy goes on sale.
+	sparks = {
+		spend = "Spend Sparks in the Shop",
+		locked = "Sparks buy upgrades from Layer {layer}, Quest {quest}",
+	},
 
 	-- The list of a layer's Core Quests, opened from the count on the quest card.
 	questList = {
