@@ -143,7 +143,7 @@ HudLayout.COMPACT = {
 
 -- How many of the hotbar's slots there are, and how many tools the bar shows with a mouse and by touch.
 HudLayout.SLOTS = 8
-HudLayout.TOOLS = { mouse = 6, touch = 5 }
+HudLayout.TOOLS = { mouse = 7, touch = 6 }
 -- The tools' grid on a phone.
 HudLayout.TOOL_COLUMNS = 3
 

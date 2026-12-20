@@ -235,6 +235,8 @@ local function change(self: Draft, command: Types.Command): string
 		and command.kind ~= "Move"
 		and command.kind ~= "SetTier"
 		and command.kind ~= "Configure"
+		and command.kind ~= "ClearBelt"
+		and command.kind ~= "Pause"
 	then
 		return Reason.Ok
 	end
@@ -244,6 +246,10 @@ local function change(self: Draft, command: Types.Command): string
 		return Reason.UnknownBuilding
 	end
 	local def = self.view.catalog.byId[before.typeId]
+	if command.kind == "ClearBelt" or command.kind == "Pause" then
+		-- The simulation refuses one on the wrong kind of building, at no cost.
+		return Reason.Ok
+	end
 	if command.kind == "Remove" then
 		cover(self, before, false)
 		count(self, before.typeId, before.floor, -1)

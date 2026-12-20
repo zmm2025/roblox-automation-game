@@ -313,6 +313,8 @@ local Visuals = {
 		outputBlocked = "#ffb020",
 		noInput = "#4f7dff",
 		wrongItem = "#ff4d5e",
+		-- Paused by the player: not a fault, so not the amber of a jam.
+		paused = "#b07cff",
 	},
 	-- The pulsing ring on the first cell where a line stops.
 	lineBreak = "#ff4d5e",

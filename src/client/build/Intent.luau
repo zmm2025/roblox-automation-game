@@ -14,6 +14,7 @@ local Openings = require(script.Parent.Parent.factory.Openings)
 local Orders = require(script.Parent.Orders)
 local Orient = require(script.Parent.Orient)
 local Placement = require(ReplicatedStorage.Shared.sim.Placement)
+local Ports = require(script.Parent.Ports)
 local Preview = require(script.Parent.Preview)
 local Quote = require(script.Parent.Quote)
 local Spot = require(script.Parent.Spot)
@@ -70,6 +71,8 @@ local NOT_UNLOCKED = "NotUnlocked"
 local BAD_TIER = "BadTier"
 -- Belts are only upgraded in the shop.
 local BELT_SPEED = "BeltSpeed"
+-- The Clear tool only empties belts.
+local NOT_A_BELT = "NotABelt"
 
 -- How far over a building its price goes.
 local TIP_STUDS = 5
@@ -699,6 +702,45 @@ function Intent.upgrade(preview: Preview.Preview, hand: Hand, drag: Drag?, point
 	end
 	intent.note = upgradeNote(if #upgraded > 0 then upgraded else buildings)
 	drawChosen(intent, hand, drag, if #upgraded > 0 then upgraded else buildings, Ghosts.PINK)
+	return intent
+end
+
+-- Throws away the items on the run of belts pointed at, or with `whole` false on just that belt. Draws every cell that
+-- it empties. Machines and what is in them are left alone.
+function Intent.clear(preview: Preview.Preview, hand: Hand, pointed: number?, whole: boolean): Intent
+	local intent = newIntent(hand)
+	local building = if pointed and pointed > 0 then preview:building(pointed) else nil
+	local kind = building and Kinds.of[building.typeId]
+	if building == nil or kind == nil or Ports.solid[kind] or kind == "drill" then
+		if building then
+			table.insert(intent.scene.outlines, { id = building.id, color = Ghosts.BAD })
+		end
+		intent.reason = NOT_A_BELT
+		return intent
+	end
+	local lanes = if whole then preview.world:run(preview.plotIndex, building.id) else {}
+	local seen: { [string]: boolean } = {}
+	local function mark(floor: number, x: number, z: number)
+		local key = `{floor},{x},{z}`
+		if floor == hand.floor and not seen[key] then
+			seen[key] = true
+			table.insert(intent.scene.plates, {
+				floor = floor,
+				x = x,
+				z = z,
+				width = 1,
+				depth = 1,
+				color = Ghosts.BLUE,
+				strength = 0.8,
+			})
+		end
+	end
+	mark(building.floor, building.x, building.z)
+	for _, lane in lanes do
+		mark(lane.floor, lane.x, lane.z)
+	end
+	intent.commands = { { kind = "ClearBelt", id = building.id, whole = whole } }
+	intent.at = over(hand, building.typeId, building.x, building.z, building.rot)
 	return intent
 end
 

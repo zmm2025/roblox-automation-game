@@ -47,6 +47,8 @@ local build = {
 	action("Remove", on(Key.X), on(Key.ButtonR2, Key.ButtonL2)),
 	action("Upgrade", on(Key.F), on(Key.ButtonY)),
 	action("Move", on(Key.G), on(Key.DPadRight)),
+	-- Ctrl+Z is Undo.
+	action("Clear", on(Key.Z)),
 	action("Copy", { { key = Key.C }, { key = Key.MouseMiddleButton } }, on(Key.DPadDown)),
 	action("Undo", {
 		{ key = Key.Z, modifier = Key.LeftControl },

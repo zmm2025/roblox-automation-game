@@ -36,7 +36,7 @@ export type Order = {
 	nextLayer: number?,
 }
 
-export type Tool = "place" | "remove" | "move" | "upgrade"
+export type Tool = "place" | "remove" | "move" | "upgrade" | "clear"
 
 -- A building that the player has picked. `upgrade` is what its next Mk costs, or nil at its last. `config` is a Sorter's
 -- filter or a tube's channel.

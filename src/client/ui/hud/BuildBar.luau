@@ -55,6 +55,7 @@ local TOOLS: { ToolButton } = {
 	{ action = "Move", icon = "move", label = Strings.build.move, fill = Theme.fills.blue, tool = "move" },
 	{ action = "Upgrade", icon = "upgrade", label = Strings.build.upgrade, fill = Theme.fills.pink, tool = "upgrade" },
 	{ action = "Remove", icon = "trash", label = Strings.build.remove, fill = Theme.fills.red, tool = "remove" },
+	{ action = "Clear", icon = "broom", label = Strings.build.clear, fill = Theme.fills.blue, tool = "clear" },
 	{ action = "Undo", icon = "undo", label = Strings.build.undo, fill = Theme.fills.purple },
 	{ action = "ToggleBuild", icon = "check", label = Strings.build.done, fill = Theme.fills.green },
 }
@@ -85,6 +86,7 @@ local function status(): string
 		local hint = if mode.tool == "remove"
 			then Strings.build.removeHint
 			elseif mode.tool == "move" then Strings.build.moveHint
+			elseif mode.tool == "clear" then Strings.build.clearHint
 			else Strings.build.upgradeHint
 		return Text.fill(Strings.build.modeLine, { tool = mode.label, hint = hint })
 	elseif part == "belt" then

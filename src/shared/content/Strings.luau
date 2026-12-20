@@ -621,6 +621,9 @@ return {
 		moveHint = "Pick a building to move",
 		putDownHint = "Pick a new spot",
 		upgradeHint = "Pick a building to upgrade",
+		-- The Clear tool throws away the items on a whole run of belts; with Shift, on one belt.
+		clear = "Clear",
+		clearHint = "Pick a belt to empty",
 		-- The line over the build bar while a tool is on: the tool, and what to do with it. The Stop button beside it puts
 		-- the tool away, as do right-click, Q and B.
 		modeLine = "{tool}: {hint}",
@@ -690,6 +693,7 @@ return {
 			outputSide = "Items come out here",
 			floorFull = "This floor is full",
 			beltSpeed = "Buy Belt Speed in Shop",
+			notABelt = "Only belts can be cleared",
 			gone = "That's already gone",
 			badConfig = "That setting won't work here",
 		},
@@ -704,6 +708,7 @@ return {
 		boosted = "Overcharged!",
 		notConnected = "Not connected",
 		needsItem = "Needs {item}",
+		paused = "Paused",
 		-- The {item} in the two above, where it isn't the item's name.
 		many = {
 			sunstone_bar = "Sun Bars",

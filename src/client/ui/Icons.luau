@@ -298,6 +298,32 @@ add("trash", WHITE, function(main, dark)
 	}
 end)
 
+-- A broom: a slanted handle, a band, and a fan of bristles.
+add("broom", WHITE, function(main, dark)
+	return {
+		line(78, 10, 52, 52, 10, main),
+		box(46, 58, 30, 12, dark, -32, 0.3),
+		line(42, 62, 14, 90, 9, main),
+		line(46, 64, 26, 94, 9, main),
+		line(50, 66, 40, 96, 9, main),
+		line(38, 60, 8, 80, 9, main),
+	}
+end)
+
+add("pause", WHITE, function(main)
+	return { box(34, 50, 20, 64, main, 0, 0.3), box(66, 50, 20, 64, main, 0, 0.3) }
+end)
+
+-- A triangle pointing right.
+add("play", WHITE, function(main)
+	return {
+		line(30, 18, 30, 82, 18, main),
+		line(30, 18, 80, 50, 18, main),
+		line(30, 82, 80, 50, 18, main),
+		box(44, 50, 26, 40, main, 0, 0.2),
+	}
+end)
+
 -- Four arrows out from the middle, with heads set apart from each other so the outline doesn't fill them in.
 add("move", WHITE, function(main)
 	return {

@@ -30,9 +30,20 @@ local MOST_LINES = 7
 local COMPACT_SCALE = 0.7
 -- The Upgrade button: as tall as a finger needs on a phone, after the scale above.
 local BUTTON = 62
+local PAUSE = 48
 
--- `offer` is what the Upgrade button offers, or nil for no button; `onUpgrade` is what pressing it does.
-return function(card: () -> Facts.Card?, offer: (() -> UpgradeOffer.Offer?)?, onUpgrade: (() -> ())?): Frame
+-- `offer` is what the Upgrade button offers, or nil for no button; `onUpgrade` is what pressing it does. `paused` is
+-- whether the machine is paused, or nil for no Pause button, which `onPause` toggles.
+return function(
+	card: () -> Facts.Card?,
+	offer: (() -> UpgradeOffer.Offer?)?,
+	onUpgrade: (() -> ())?,
+	paused: (() -> boolean?)?,
+	onPause: (() -> ())?
+): Frame
+	local function pauseState(): boolean?
+		return if paused and card() then paused() else nil
+	end
 	local function shownOffer(): UpgradeOffer.Offer?
 		return if offer and card() then offer() else nil
 	end
@@ -321,6 +332,33 @@ return function(card: () -> Facts.Card?, offer: (() -> UpgradeOffer.Offer?)?, on
 					local state = offerState()
 					return state ~= nil and state ~= "top"
 				end,
+			}),
+		}),
+		-- Pause and Resume: an icon only. Amber while it is paused, the colour of its badge over the machine.
+		Pressable({
+			Name = "Pause",
+			LayoutOrder = 101,
+			Size = UDim2.fromOffset(PAUSE, PAUSE),
+			radius = Theme.radius.medium,
+			lip = 4,
+			fill = function()
+				return if pauseState() then Theme.fills.gold else Theme.fills.blue
+			end,
+			Visible = function()
+				return pauseState() ~= nil
+			end,
+			onActivated = function()
+				if onPause then
+					onPause()
+				end
+			end,
+			Icon({
+				name = function()
+					return if pauseState() then "play" else "pause"
+				end,
+				size = 30,
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(0.5, 0.5),
 			}),
 		}),
 		Label({
