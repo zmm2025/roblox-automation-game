@@ -1,16 +1,17 @@
 --!strict
 --# selene: allow(mixed_table)
--- Says what something is, on one small card: whatever the player points at, taps, or has in hand.
+-- Says what something is, on one small card: whatever the player points at, taps, or has in hand. What it is about gets
+-- a square of light round it at once (HoverMark), in and out of build mode, so which thing the card means is plain.
 --
---   Building: the part in hand (what it's for, where it goes, its rates and keys), or else the building picked or
---   pointed at (its name, Level and rates a minute). The card sits low on the left, where the menu was.
---   Otherwise: a building, an item on a belt or an ore rock, pointed at with the mouse for a moment, tapped, or aimed at
---   with a gamepad for a moment. The card sits beside it, and goes when the player points away, or a few seconds after
---   a tap. A building of the player's own that has Levels gets an Upgrade button on its card (see UpgradeOffer): a
---   click, a tap, F or the d-pad's right buys the next Level, with the same request as the Upgrade tool. The card stays
---   while the mouse goes over to it and rests on it.
---
--- Either way it keeps clear of the HUD: see CardSpot.
+--   Building: the part in hand (what it's for, its rates and keys), or else the building picked or pointed at (its
+--   name, Level and rates a minute). The card sits low on the left, where the menu was, clear of the HUD (CardSpot).
+--   Otherwise: a building, an item on a belt or an ore rock, pointed at with the mouse, tapped, or aimed at with a
+--   gamepad. The card shows in the same frame, at the same place down and to the right of the pointer, and goes the
+--   frame the pointer leaves. On a belt, the item nearest the pointer is picked and stays picked while the pointer
+--   follows it (ItemPick). A tap's card stays a few seconds, and a tap elsewhere puts it away. A building of the
+--   player's own that has Levels gets an Upgrade button on its card (see UpgradeOffer): a click, a tap, F or the
+--   d-pad's right buys the next Level, with the same request as the Upgrade tool. The card waits while the mouse is on
+--   its way over to it.
 --
 -- Nothing here is hover-only: a tap does what pointing does.
 
@@ -22,13 +23,15 @@ local UserInputService = game:GetService("UserInputService")
 
 local Aim = require(script.Parent.Aim)
 local BuildClient = require(script.Parent.Parent.sim.BuildClient)
-local CardSpot = require("../ui/CardSpot")
 local BuildMode = require(script.Parent.BuildMode)
+local CardSpot = require("../ui/CardSpot")
 local Content = require(ReplicatedStorage.Shared.content.Content)
 local FactoryView = require(script.Parent.Parent.factory.FactoryView)
 local Facts = require(script.Parent.Facts)
+local HoverMark = require(script.Parent.HoverMark)
 local Input = require("../input/Input")
 local InspectCard = require("../ui/hud/InspectCard")
+local ItemPick = require(script.Parent.ItemPick)
 local Items = require(script.Parent.Parent.factory.Items)
 local Kinds = require(script.Parent.Parent.factory.Kinds)
 local Lane = require("../ui/hud/Lane")
@@ -38,6 +41,7 @@ local Quote = require(script.Parent.Quote)
 local ScalingRoot = require("../ui/components/ScalingRoot")
 local Store = require("../state/Store")
 local Theme = require("../ui/Theme")
+local Upgrades = require(ReplicatedStorage.Shared.rules.Upgrades)
 local UpgradeOffer = require(script.Parent.UpgradeOffer)
 local Vide = require(ReplicatedStorage.Packages.Vide)
 local Viewport = require("../ui/Viewport")
@@ -45,43 +49,48 @@ local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
 
 local Inspect = {}
 
--- How long the mouse or a gamepad's aim has to rest on something before the card shows, outside build mode.
-local REST_SECONDS = 0.25
 -- How long a card shown by a tap stays.
 local TAP_SECONDS = 5
--- How near a ray an item on a belt has to be, in studs.
+-- How near a ray an item that isn't on a belt has to be, in studs.
 local ITEM_REACH = 1.4
 -- How often the card's words are worked out again.
 local REFRESH_SECONDS = 0.25
--- How long a card with an Upgrade button stays once the mouse is off what it is about, so the mouse can get to it.
-local REACH_SECONDS = 0.6
 
 -- What the card is about.
 type Subject = {
 	key: string,
 	make: () -> Facts.Card?,
-	-- Where it is, for a card beside it; nil for a card by the build bar.
+	-- Where it is; nil for a card by the build bar.
 	at: Vector3?,
 	-- The building it is about, if it is one of the player's own.
 	building: number?,
 	-- The same, for a drill, machine or generator, which can be paused: also while building.
 	machine: number?,
+	-- What gets the square of light round it: a building's cells, or an item on a belt by its plot and uid.
+	cells: HoverMark.Cells?,
+	item: { plotIndex: number, uid: number }?,
 }
 
 local card = Vide.source(nil :: Facts.Card?)
 local offer = Vide.source(nil :: UpgradeOffer.Offer?)
 -- Whether the machine the card is about is paused, or nil for no Pause button.
 local paused = Vide.source(nil :: boolean?)
--- When the mouse was last on what the card shown is about, or on the card.
-local onShownAt = -math.huge
 local frame: Frame? = nil
 
 local shown: Subject? = nil
-local candidate: Subject? = nil
-local candidateSince = 0
 local tapped: Subject? = nil
 local tappedAt = -math.huge
+-- Where the tap was, in the viewport's pixels.
+local tapPoint = Vector2.zero
 local refreshedAt = 0
+-- The item on a belt that is picked: see ItemPick.
+local itemPick = ItemPick.new()
+-- Where the card was put last outside build mode, and where the pointer was then, in design pixels: a card with a
+-- button waits there while the pointer is on its way to it.
+local lastSpot: CardSpot.Spot? = nil
+local lastFrom: CardSpot.Point? = nil
+-- Set while the card is kept up for the mouse on its way over to it, or on it.
+local isHeld = false
 
 -- The plot's speed for drills and machines, with what power adds.
 local function speedOf(plotIndex: number): number
@@ -130,6 +139,15 @@ local function buildingSubject(id: number): Subject?
 		at = at,
 		building = id,
 		machine = if id > 0 and isMachine then id else nil,
+		cells = {
+			plotIndex = plotIndex,
+			floor = building.floor,
+			x = building.x,
+			z = building.z,
+			width = width,
+			depth = depth,
+		},
+		item = nil,
 		make = function(): Facts.Card?
 			local now = Orders.preview()
 			local here = if now then now:building(id) else nil
@@ -156,16 +174,23 @@ local function coreSubject(plotIndex: number, floor: number): Subject
 	return {
 		key = `core {floor}`,
 		at = at,
+		building = nil,
+		cells = { plotIndex = plotIndex, floor = floor, x = core.x, z = core.z, width = core.width, depth = core.depth },
+		item = nil,
 		make = function(): Facts.Card?
 			return Facts.building({ typeId = "core", tier = 1, speed = 1000 })
 		end,
 	}
 end
 
-local function itemSubject(itemId: string, variantId: string, at: Vector3): Subject
+-- `uid` is the item's on its plot, when it is on a belt and picked by ItemPick.
+local function itemSubject(itemId: string, variantId: string, at: Vector3, plotIndex: number?, uid: number?): Subject
 	return {
-		key = `item {itemId} {variantId}`,
+		key = if uid then `item {plotIndex} {uid}` else `item {itemId} {variantId}`,
 		at = at,
+		building = nil,
+		cells = nil,
+		item = if plotIndex and uid then { plotIndex = plotIndex, uid = uid } else nil,
 		make = function(): Facts.Card?
 			return Facts.item(itemId, variantId)
 		end,
@@ -177,25 +202,75 @@ local function rockSubject(plotIndex: number, floor: number, node: any): Subject
 	return {
 		key = `rock {floor} {node.x} {node.z}`,
 		at = at,
+		building = nil,
+		cells = {
+			plotIndex = plotIndex,
+			floor = floor,
+			x = node.x,
+			z = node.z,
+			width = Content.nodeSize,
+			depth = Content.nodeSize,
+		},
+		item = nil,
 		make = function(): Facts.Card?
 			return Facts.rock(node.item, node.rich == true)
 		end,
 	}
 end
 
--- What a ray points at: an item on a belt, unless a building is in front of it, else a building, the Core, or a rock.
-local function along(ray: Ray): Subject?
+-- The item on a belt that the pointer picks, where the ray meets a belt: see ItemPick. Picking nothing off a belt.
+local function beltItem(plotIndex: number, ray: Ray, hitAlong: number, onBelt: boolean, point: Vector2): Subject?
+	local cell = WorldConfig.CELL
+	local hit = ray.Origin + ray.Direction * hitAlong
+	local away: number? = nil
+	local picked = itemPick.uid
+	if picked and onBelt then
+		local _, _, pickedAt = Items.info(plotIndex, picked)
+		if pickedAt then
+			away = Vector3.new(pickedAt.X - hit.X, 0, pickedAt.Z - hit.Z).Magnitude / cell
+		end
+	end
+	local nearest = if onBelt then Items.nearestAt(plotIndex, hit, ItemPick.REACH * cell) else nil
+	local uid = ItemPick.step(itemPick, {
+		now = os.clock(),
+		point = { x = point.X, y = point.Y },
+		onBelt = onBelt,
+		pickedAway = away,
+		nearest = nearest,
+	})
+	if uid == nil then
+		return nil
+	end
+	local itemId, variantId, at = Items.info(plotIndex, uid)
+	if itemId == nil or variantId == nil or at == nil then
+		return nil
+	end
+	return itemSubject(itemId, variantId, at, plotIndex, uid)
+end
+
+-- What a ray points at: on a belt, the item nearest the pointer on it (ItemPick); else an item in front of what the ray
+-- meets, a building, the Core, or a rock. `point` is where the pointer is on the screen.
+local function along(ray: Ray, point: Vector2): Subject?
 	local plotIndex, floor = Aim.standing()
 	local id, hitAlong = nil, math.huge
 	if plotIndex and floor then
 		id, hitAlong = FactoryView.buildingFromRay(plotIndex, floor, ray)
+	end
+	local preview = Orders.preview()
+	local hitBuilding = if preview and id then preview:building(id) else nil
+	local onBelt = hitBuilding ~= nil and Upgrades.isLane(hitBuilding.typeId)
+	if plotIndex then
+		local onItem = beltItem(plotIndex, ray, hitAlong, onBelt, point)
+		if onItem then
+			return onItem
+		end
 	end
 	-- An item wins when it is in front of the building the ray meets, not when it is hidden behind it.
 	local itemId, variantId, itemAt = Items.nearestTo(ray, ITEM_REACH)
 	if itemId and variantId and itemAt then
 		local itemAlong = (itemAt - ray.Origin):Dot(ray.Direction) / ray.Direction:Dot(ray.Direction)
 		if itemAlong <= hitAlong then
-			return itemSubject(itemId, variantId, itemAt)
+			return itemSubject(itemId, variantId, itemAt, nil, nil)
 		end
 	end
 	if plotIndex == nil or floor == nil then
@@ -223,6 +298,9 @@ local function whileBuilding(): Subject?
 		return {
 			key = `part {part}`,
 			at = nil,
+			building = nil,
+			cells = nil,
+			item = nil,
 			make = function(): Facts.Card?
 				local plotIndex = Aim.standing()
 				local preview = Orders.preview()
@@ -290,9 +368,47 @@ local function isOnCard(point: Vector2): boolean
 	return false
 end
 
--- Outside build mode: what the mouse rests on, or a gamepad aims at, or the player tapped.
+-- The pointer outside build mode, in the viewport's pixels: the mouse, a gamepad's aim at the middle, or the last tap.
+local function pointer(): Vector2
+	local mode = Store.inputMode()
+	if mode == "mouse" then
+		return Aim.mouse()
+	elseif mode == "gamepad" then
+		return Aim.centre()
+	end
+	return tapPoint
+end
+
+-- A point in the viewport's pixels, in the card's design pixels.
+local function design(point: Vector2): CardSpot.Point
+	local shownFrame = frame :: Frame
+	local root = shownFrame.Parent :: GuiObject
+	local at = (point - GuiService:GetGuiInset() - root.AbsolutePosition) / Viewport.scale()
+	return { x = at.X, y = at.Y }
+end
+
+-- Whether the mouse is on its way from what the card is about over to the card: see CardSpot.onTheWay.
+local function isOnTheWay(point: Vector2): boolean
+	if frame == nil or lastSpot == nil or lastFrom == nil then
+		return false
+	end
+	local scale = Viewport.scale()
+	local size = { x = (frame :: Frame).AbsoluteSize.X / scale, y = (frame :: Frame).AbsoluteSize.Y / scale }
+	return CardSpot.onTheWay(design(point), lastFrom, lastSpot, size)
+end
+
+-- Outside build mode: what the mouse is on, or a gamepad aims at, or the player tapped. At once, with no wait.
 local function pointedAt(now: number): Subject?
 	if tapped and now - tappedAt < TAP_SECONDS then
+		if tapped.item then
+			-- A tapped item stays picked as it moves along.
+			local itemId, variantId, at = Items.info(tapped.item.plotIndex, tapped.item.uid)
+			if itemId == nil or variantId == nil or at == nil then
+				tapped = nil
+				return nil
+			end
+			tapped.at = at
+		end
 		return tapped
 	end
 	tapped = nil
@@ -300,35 +416,21 @@ local function pointedAt(now: number): Subject?
 	if mode == "touch" then
 		return nil
 	end
-	local point = if mode == "mouse" then Aim.mouse() else Aim.centre()
-	-- A card with a button stays while the mouse is on it, and for a moment while the mouse goes over to it.
+	local point = pointer()
 	local hasButton = shown ~= nil and (offer() ~= nil or paused() ~= nil)
-	if mode == "mouse" and hasButton and isOnCard(point) then
-		onShownAt = now
-		return shown
+	-- A card with a button stays while the mouse is on it, or on its way over to it.
+	if mode == "mouse" and hasButton and (isOnCard(point) or isOnTheWay(point)) then
+		local found = if isOnCard(point) then nil else along(Aim.ray(point), point)
+		if found == nil or (shown and found.key == shown.key) then
+			isHeld = found == nil
+			return if found then found else shown
+		end
+		return found
 	end
 	if mode == "mouse" and Aim.isOverUi(point) then
-		candidate = nil
-		return if hasButton and now - onShownAt < REACH_SECONDS then shown else nil
+		return nil
 	end
-	local found = along(Aim.ray(point))
-	if found == nil or candidate == nil or candidate.key ~= found.key then
-		candidate = found
-		candidateSince = now
-	elseif candidate then
-		-- Keep where the newest look found it, for an item that moves.
-		candidate.at = found.at
-	end
-	if candidate and (now - candidateSince >= REST_SECONDS or (shown and shown.key == candidate.key)) then
-		if shown and candidate.key == shown.key then
-			onShownAt = now
-		end
-		return candidate
-	end
-	if mode == "mouse" and hasButton and now - onShownAt < REACH_SECONDS then
-		return shown
-	end
-	return nil
+	return along(Aim.ray(point), point)
 end
 
 -- Where the HUD is now, for the card to keep clear of.
@@ -350,24 +452,31 @@ local function hudNow(): CardSpot.Hud
 	}
 end
 
--- In design pixels, like the HUD: the card is in a ScalingRoot of its own.
-local function place(subject: Subject)
+-- In design pixels, like the HUD: the card is in a ScalingRoot of its own. `held` keeps it where it is, while the mouse
+-- is on its way over to it.
+local function place(subject: Subject, held: boolean)
 	local shownFrame = frame :: Frame
 	local scale = Viewport.scale()
 	local size = { x = shownFrame.AbsoluteSize.X / scale, y = shownFrame.AbsoluteSize.Y / scale }
 	local hud = hudNow()
 	local spot
-	local at = subject.at
-	if at == nil then
+	if subject.at == nil then
 		-- Low on the left, clear of the ghost it is about in the middle.
 		spot = CardSpot.building(hud, size)
+		lastSpot, lastFrom = nil, nil
+	elseif held and lastSpot then
+		spot = lastSpot
 	else
-		local viewport = workspace.CurrentCamera:WorldToViewportPoint(at)
-		local root = shownFrame.Parent :: GuiObject
-		local point = (Vector2.new(viewport.X, viewport.Y) - GuiService:GetGuiInset() - root.AbsolutePosition) / scale
-		spot = CardSpot.beside(hud, size, { x = point.X, y = point.Y })
+		local from = design(pointer())
+		if Store.inputMode() == "touch" and subject.at then
+			-- By the thing tapped, as the camera moves.
+			local viewport = workspace.CurrentCamera:WorldToViewportPoint(subject.at)
+			from = design(Vector2.new(viewport.X, viewport.Y))
+		end
+		spot = CardSpot.pointer(hud, size, from)
+		lastSpot, lastFrom = spot, from
 	end
-	-- The card hangs from its bottom-left corner, so that it grows upwards.
+	-- The card hangs from its bottom-left corner.
 	shownFrame.Position = UDim2.fromOffset(spot.left, spot.top + size.y)
 end
 
@@ -393,6 +502,23 @@ local function togglePause()
 	end
 end
 
+-- The square of light round what the card is about, in the same frame.
+local function mark(subject: Subject?)
+	if subject and subject.item then
+		local _, _, at = Items.info(subject.item.plotIndex, subject.item.uid)
+		if at then
+			HoverMark.item(at)
+			return
+		end
+	elseif subject and subject.cells then
+		local cells = subject.cells
+		local model = if subject.building then FactoryView.buildingModel(cells.plotIndex, subject.building) else nil
+		HoverMark.cells(cells, model)
+		return
+	end
+	HoverMark.hide()
+end
+
 local function isSameOffer(a: UpgradeOffer.Offer, b: UpgradeOffer.Offer): boolean
 	return a.state == b.state and a.price == b.price and a.level == b.level and a.gives == b.gives and a.why == b.why
 end
@@ -403,13 +529,15 @@ local function frameStep()
 	local screen = Store.screen()
 	if Store.buildActive() then
 		tapped = nil
-		candidate = nil
 		if screen == nil then
 			subject = whileBuilding()
 		end
 	elseif screen == nil and Store.cinematic() == nil then
+		isHeld = false
 		subject = pointedAt(now)
 	end
+	-- In build mode, only what is pointed at or picked gets the square: a part in hand has its ghost.
+	mark(if subject and (subject.at ~= nil or subject.cells ~= nil) and Store.buildPart() == nil then subject else nil)
 	if subject == nil then
 		if shown then
 			shown = nil
@@ -417,11 +545,11 @@ local function frameStep()
 			offer(nil)
 			paused(nil)
 		end
+		lastSpot, lastFrom = nil, nil
 		return
 	end
-	if shown == nil or shown.key ~= subject.key then
-		onShownAt = now
-	end
+	local held = isHeld
+	isHeld = false
 	if shown == nil or shown.key ~= subject.key or now - refreshedAt > REFRESH_SECONDS then
 		refreshedAt = now
 		card(subject.make())
@@ -433,7 +561,7 @@ local function frameStep()
 		paused(pausedOf(subject.machine))
 	end
 	shown = subject
-	place(subject)
+	place(subject, held)
 end
 
 -- The Upgrade button on the card that is up: the same request as the Upgrade tool. Says whether there was one.
@@ -458,7 +586,10 @@ local function onTap(positions: { Vector2 }, isTaken: boolean)
 		return
 	end
 	local point = positions[1] + GuiService:GetGuiInset()
-	local found = along(Aim.ray(point))
+	tapPoint = point
+	-- A tap picks afresh, as a new look would.
+	itemPick = ItemPick.new()
+	local found = along(Aim.ray(point), point)
 	if found and tapped and tapped.key == found.key then
 		-- A second tap on the same thing puts it away.
 		tapped = nil

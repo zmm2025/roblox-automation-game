@@ -48,9 +48,13 @@ return function(props: Props): any
 		local order = Store.order()
 		return order ~= nil and order.claimable == true
 	end
-	-- Waiting for the player: to claim it, or to break through.
+	local function recore(): boolean
+		local order = Store.order()
+		return order ~= nil and order.recore == true
+	end
+	-- Waiting for the player: to claim it, to break through, or to Recore.
 	local function waiting(): boolean
-		return claimable() or ready()
+		return claimable() or ready() or recore()
 	end
 	local function nextName(): string
 		local order = Store.order()
@@ -71,6 +75,8 @@ return function(props: Props): any
 				Quests.claim()
 			elseif ready() then
 				Quests.breakThrough()
+			elseif recore() then
+				Store.openScreen("recore")
 			else
 				props.onActivated()
 			end
@@ -84,6 +90,8 @@ return function(props: Props): any
 		tooltip = function(): string?
 			if claimable() then
 				return Strings.orders.claimTip
+			elseif recore() then
+				return Strings.orders.recoreTip
 			elseif ready() then
 				return Text.fill(Strings.orders.breakThroughTip, { name = nextName() })
 			end
@@ -96,7 +104,7 @@ return function(props: Props): any
 				if order == nil then
 					return "gem"
 				end
-				return if order.ready then "core" else order.itemId
+				return if order.recore then "recore" elseif order.ready then "core" else order.itemId
 			end,
 			size = icon,
 			AnchorPoint = Vector2.new(0, 0.5),
@@ -109,7 +117,9 @@ return function(props: Props): any
 				if order == nil then
 					return ""
 				end
-				if order.ready then
+				if order.recore then
+					return Text.fill(Strings.orders.recoreTitle, { layer = order.nextLayer or 0 })
+				elseif order.ready then
 					return Text.fill(Strings.orders.layerDone, { layer = Store.deepestFloor() })
 				elseif order.claimable then
 					return Strings.orders.met
@@ -117,7 +127,7 @@ return function(props: Props): any
 				return Wording.orderTitle(order)
 			end,
 			size = textSize,
-			fit = true,
+			shrink = width - left - bar - pad * 2,
 			AnchorPoint = Vector2.new(0, 0.5),
 			Position = UDim2.new(0, left, 0.5, 0),
 			Size = UDim2.new(1, -left - bar - pad * 2, 0, textSize + 4),
@@ -160,15 +170,18 @@ return function(props: Props): any
 			Visible = waiting,
 			Shape.corner(Theme.radius.round),
 			Shape.fill(function()
-				return if ready() then Theme.fills.pink else Theme.fills.green
+				return if ready() or recore() then Theme.fills.pink else Theme.fills.green
 			end),
 			Shape.outline(Theme.stroke.thin),
 			Label({
 				Text = function()
+					if recore() then
+						return Strings.orders.recoreButton
+					end
 					return if ready() then Strings.orders.breakThrough else Strings.orders.claim
 				end,
 				size = textSize,
-				fit = true,
+				shrink = bar - 10,
 				Position = UDim2.fromOffset(4, 0),
 				Size = UDim2.new(1, -8, 1, 0),
 			}),

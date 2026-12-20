@@ -43,7 +43,8 @@ local build = {
 	action("NextSlot", {}, on(Key.ButtonR1)),
 	action("Place", on(Key.MouseLeftButton), on(Key.ButtonR2)),
 	action("Rotate", on(Key.R), on(Key.ButtonX)),
-	action("Cancel", on(Key.Q), on(Key.ButtonB)),
+	-- No key of its own: a tool's own key again, a right-click tap, Esc (see Input) or B put a tool away.
+	action("Cancel", {}, on(Key.ButtonB)),
 	action("Remove", on(Key.X), on(Key.ButtonR2, Key.ButtonL2)),
 	action("Upgrade", on(Key.F), on(Key.ButtonY)),
 	action("Move", on(Key.G), on(Key.DPadRight)),
@@ -60,13 +61,19 @@ local play = {
 	action("ToggleBuild", on(Key.B), on(Key.DPadUp)),
 	-- The mouse and touch do this too, where they point.
 	action("Mine", on(Key.E), on(Key.ButtonX)),
-	action("OpenMenu", on(Key.M), on(Key.ButtonSelect)),
-	-- Only opens it on a gamepad, as the d-pad moves around inside screens.
-	action("OpenSettings", on(Key.P), on(Key.DPadDown)),
+	-- The last menu used: a gamepad's way into the menus. The keyboard has a key for each.
+	action("OpenMenu", {}, on(Key.ButtonSelect)),
+	-- Only on a gamepad, as the d-pad moves around inside screens. With a mouse, the gear button.
+	action("OpenSettings", {}, on(Key.DPadDown)),
 	-- In build mode, C copies and Y upgrades instead.
 	action("OpenCodex", on(Key.C), on(Key.ButtonY)),
+	action("OpenShop", on(Key.V)),
 	-- Outside build mode: the Upgrade button on the card that is up, else into build mode with the Upgrade tool on.
 	action("UpgradeHere", on(Key.F), on(Key.DPadRight)),
+	-- Outside build mode: into build mode with that tool on. The same key again goes back out (see BuildMode).
+	action("RemoveHere", on(Key.X)),
+	action("MoveHere", on(Key.G)),
+	action("ClearHere", on(Key.Z)),
 }
 -- Picking a part starts build mode.
 for index, key in SLOT_KEYS do

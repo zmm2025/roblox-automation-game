@@ -23,6 +23,29 @@ local function has(card: any, text: string): boolean
 	return table.find(texts(card), text) ~= nil
 end
 
+-- The number by a picture on the card, going in or coming out: nil when that picture isn't there.
+local function rate(card: any, side: "inputs" | "outputs", icon: string): number?
+	for _, line in card.lines do
+		for _, one in (if line.flow then line.flow[side] else {}) :: { any } do
+			if one.icon == icon then
+				return one.count
+			end
+		end
+	end
+	return nil
+end
+
+-- How many lines of words a card has. A word before a line of pictures, such as "Makes", doesn't count.
+local function wordLines(card: any): number
+	local count = 0
+	for _, line in card.lines do
+		if line.flow == nil then
+			count += 1
+		end
+	end
+	return count
+end
+
 -- How many Sun Bars a Forge of a Level sells a minute, fed by enough Drills, measured by running the simulation.
 local function measuredForge(tier: number): number
 	local content = table.clone(Content)
@@ -68,21 +91,16 @@ describe("Facts.building", function()
 		local card = Facts.building({ typeId = "forge", tier = 2, speed = 1000, making = "forge_sunstone_bar" })
 		expect(card.title).toBe("Forge")
 		expect(card.tag).toBe("Level 2")
-		expect(has(card, "Making Sun Bar")).toBe(true)
-		expect(has(card, "Uses 120 Sunstone a min")).toBe(true)
-		expect(has(card, "Makes 120 Sun Bar a min")).toBe(true)
+		expect(rate(card, "inputs", "sunstone_ore")).toBe(120)
+		expect(rate(card, "outputs", "sunstone_bar")).toBe(120)
+		expect(card.lines[1].flow.outputs[1].text).toBe("120/min")
+		expect(wordLines(card)).toBe(0)
 	end)
 
 	it("matches what the simulation does", function()
 		for tier = 1, 2 do
 			local card = Facts.building({ typeId = "forge", tier = tier, speed = 1000, making = "forge_sunstone_bar" })
-			local said = 0
-			for _, text in texts(card) do
-				local count = string.match(text, "^Makes (%d+)")
-				if count then
-					said = tonumber(count) :: number
-				end
-			end
+			local said = rate(card, "outputs", "sunstone_bar") :: number
 			local measured = measuredForge(tier)
 			expect(math.abs(measured - said) <= 1).toBe(true)
 		end
@@ -90,50 +108,61 @@ describe("Facts.building", function()
 
 	it("counts both of a Crafter's inputs and the speed of the factory", function()
 		local card = Facts.building({ typeId = "assembler", tier = 1, speed = 2000, making = "assemble_sun_prism" })
-		expect(has(card, `Uses 120 {Strings.items.prism_ore.name} a min`)).toBe(true)
-		expect(has(card, `Uses 120 {Strings.items.prism_lens.name} a min`)).toBe(true)
-		expect(has(card, `Makes 120 {Strings.items.sun_prism.name} a min`)).toBe(true)
+		expect(rate(card, "inputs", "prism_ore")).toBe(120)
+		expect(rate(card, "inputs", "prism_lens")).toBe(120)
+		expect(rate(card, "outputs", "sun_prism")).toBe(120)
 	end)
 
 	it("says what a machine can make before it has made anything", function()
 		local card = Facts.building({ typeId = "cracker", tier = 1, speed = 1000 })
-		expect(has(card, "Makes 60 random Gems a min")).toBe(true)
-		expect(has(card, "Uses 60 Geode a min")).toBe(true)
+		expect(rate(card, "outputs", "gem_common")).toBe(60)
+		expect(has(card, Strings.inspect.randomGems)).toBe(true)
+		expect(rate(card, "inputs", "geode")).toBe(60)
+		expect(wordLines(card)).toBe(1)
 	end)
 
 	it("gives a Drill's rate, halved on a rich rock", function()
 		local plain = Facts.building({ typeId = "drill", tier = 1, speed = 1000, digs = "sunstone_ore" })
-		expect(has(plain, "Digs 30 Sunstone a min")).toBe(true)
+		expect(rate(plain, "outputs", "sunstone_ore")).toBe(30)
 		local rich = Facts.building({ typeId = "drill", tier = 1, speed = 1000, digs = "sunstone_ore", rich = true })
-		expect(has(rich, "Digs 60 Sunstone a min")).toBe(true)
+		expect(rate(rich, "outputs", "sunstone_ore")).toBe(60)
 	end)
 
 	it("gives what a belt carries, a Generator burns and a seller does", function()
-		expect(has(Facts.building({ typeId = "belt", tier = 1, speed = 1000 }), "Carries 120 items a min")).toBe(true)
-		expect(has(Facts.building({ typeId = "belt", tier = 3, speed = 1000 }), "Carries 480 items a min")).toBe(true)
+		expect(rate(Facts.building({ typeId = "belt", tier = 1, speed = 1000 }), "outputs", "belt")).toBe(120)
+		expect(rate(Facts.building({ typeId = "belt", tier = 3, speed = 1000 }), "outputs", "belt")).toBe(480)
 		local generator = Facts.building({ typeId = "generator", tier = 2, speed = 1000 })
-		expect(has(generator, "Speeds up your factory +10%")).toBe(true)
-		expect(has(generator, `Burns 3 {Strings.items.magma_cell.name} a min`)).toBe(true)
+		expect(rate(generator, "outputs", "power")).toBe(10)
+		expect(rate(generator, "inputs", "magma_cell")).toBe(3)
 		expect(has(Facts.building({ typeId = "core", tier = 1, speed = 1000 }), Strings.inspect.sells)).toBe(true)
+		-- A Cash Portal's sales count for quests, as the Core's do: the second playtest asked at 48:56.
+		local portal = Facts.building({ typeId = "cash_portal", tier = 1, speed = 1000 })
+		expect(has(portal, Strings.inspect.countsForQuests)).toBe(true)
 	end)
 end)
 
 describe("Facts.part", function()
-	it("says what a part is for, where it goes, and its keys", function()
-		local card = Facts.part({ typeId = "cash_portal", tier = 1, speed = 1000, asked = false, input = "mouse" })
-		expect(card.title).toBe(Strings.buildings.cash_portal.name)
+	it("says what a part is for in one line, with its rates and keys in pictures", function()
+		local card = Facts.part({ typeId = "forge", tier = 1, speed = 1000, asked = false, input = "mouse" })
+		expect(card.title).toBe(Strings.buildings.forge.name)
 		expect(card.tag).toBe(Strings.inspect.unlocked)
-		expect(has(card, Strings.buildings.cash_portal.desc)).toBe(true)
-		expect(has(card, Strings.buildings.cash_portal.how)).toBe(true)
-		-- Its sales count for quests, as the Core's do: the second playtest asked at 48:56.
-		expect(has(card, Strings.inspect.countsForQuests)).toBe(true)
-		expect(card.foot).toBe(Strings.inspect.keys.mouse)
+		expect(has(card, Strings.buildings.forge.desc)).toBe(true)
+		expect(wordLines(card)).toBe(1)
+		-- Its first recipe's rates, as pictures with numbers.
+		local recipe = card.lines[#card.lines].flow
+		expect(recipe.inputs[1].count > 0).toBe(true)
+		expect(recipe.outputs[1].count > 0).toBe(true)
+		expect(card.keys[1].key).toBe(Strings.inspect.caps.r)
+		expect(card.keys[1].icon).toBe("rotate")
 	end)
 
 	it("tells an order from an unlock, and gives each input its keys", function()
 		local asked = Facts.part({ typeId = "belt", tier = 1, speed = 1000, asked = true, input = "touch" })
 		expect(asked.tag).toBe(Strings.inspect.asked)
-		expect(asked.foot).toBe(Strings.inspect.beltKeys.touch)
+		expect(asked.keys[1].key).toBe(Strings.inspect.caps.drag)
+		for _, input in { "mouse", "touch", "gamepad" } do
+			expect(#Facts.keys("forge", input) > 0).toBe(true)
+		end
 	end)
 
 	it("has a placement line for every building", function()
@@ -156,13 +185,15 @@ describe("Facts.item", function()
 	it("puts a variant first, and what it sells for", function()
 		local card = Facts.item("sunstone_ore", "prismatic")
 		expect(card.tag).toBe(Strings.variants.prismatic.name)
-		expect(has(card, "Worth $1K")).toBe(true)
+		expect(rate(card, "outputs", "coin")).toBe(1000)
+		expect(card.lines[#card.lines].flow.outputs[1].text).toBe("$1K")
 	end)
 end)
 
 describe("Facts.rock", function()
 	it("says a rich rock digs faster", function()
-		expect(has(Facts.rock("sunstone_ore", true), Strings.inspect.rich)).toBe(true)
-		expect(has(Facts.rock("sunstone_ore", false), Strings.inspect.rich)).toBe(false)
+		expect(Facts.rock("sunstone_ore", true).tag).toBe(Strings.inspect.rich)
+		expect(Facts.rock("sunstone_ore", false).tag).toBe(Strings.inspect.rock)
+		expect(Facts.rock("sunstone_ore", true).lines[1].flow.outputs[2].text).toBe(Strings.inspect.twice)
 	end)
 end)

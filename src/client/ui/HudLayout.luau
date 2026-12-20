@@ -9,7 +9,7 @@
 --   [Shop]                                                                       |
 --   [Collection]              (clear)                                         [charge]
 --   [Recore]                                                                  [Build]
---                      [ tools | build hotbar ]
+--                         [ build hotbar ]                    [tools]
 --
 -- Hud draws from this, TopRow and NoticeLane place the chips and notices in the room it leaves, and the tests check
 -- that nothing overlaps at any screen size. Pure, so it runs under Lune.
@@ -55,7 +55,7 @@ export type Placed = {
 	-- The guide's line, under the card: as tall as this, and as wide as its words up to this.
 	guide: Rect?,
 	rush: Rect?,
-	-- How big the Rush card is drawn.
+	-- How big the Rush card is drawn: always 1, as it goes slim while building instead of smaller.
 	rushScale: number,
 	gauge: Rect,
 	-- The lane for notices: from `top` down to `bottom`, with its right edge at `right`.
@@ -64,9 +64,9 @@ export type Placed = {
 	chips: { top: number, height: number },
 	-- Where the banner drops in under the top bar, between the cash on the left and the cards on the right.
 	banner: Rect,
-	-- The build bar, while building.
+	-- The build bar, while building: the line that says what is selected, over the hotbar.
 	bar: Rect?,
-	-- The tools, when they are not on the bar: in the menu's place on a phone.
+	-- The build tools, while building: in the bottom-right corner, or by touch or on a phone in the menu's place.
 	tools: Rect?,
 }
 
@@ -90,19 +90,18 @@ HudLayout.REGULAR = {
 	hammer = 88,
 	chip = 40,
 	chipGap = 6,
-	-- The build bar: its slots, its tools beside them, and the line over both that says what is selected.
+	-- The build bar: its slots, the line over them that says what is selected, and the tools apart from them.
 	bar = {
 		slot = 72,
 		slotHeight = 80,
 		slotGap = 8,
 		tool = 56,
 		toolGap = 8,
-		split = 18,
+		-- Over each row of tools, for the keycaps on their corners, so that a keycap never covers an icon.
+		keyRoom = 15,
 		tip = 28,
 		tipGap = 6,
 		bottom = 10,
-		-- The Stop button at the end of that line while a tool is on: a little taller than the line, to be easy to hit.
-		stop = { width = 96, height = 32 },
 	},
 	centreShift = 0,
 }
@@ -131,21 +130,20 @@ HudLayout.COMPACT = {
 		slotGap = 4,
 		tool = 44,
 		toolGap = 6,
-		split = 0,
+		keyRoom = 10,
 		tip = 18,
 		tipGap = 4,
 		bottom = 4,
-		stop = { width = 72, height = 26 },
 	},
 	-- Keeps the hotbar clear of the buttons beside the jump button.
 	centreShift = -34,
 }
 
--- How many of the hotbar's slots there are, and how many tools the bar shows with a mouse and by touch.
+-- How many of the hotbar's slots there are, and how many tools there are with a mouse and by touch.
 HudLayout.SLOTS = 8
 HudLayout.TOOLS = { mouse = 7, touch = 6 }
--- The tools' grid on a phone.
-HudLayout.TOOL_COLUMNS = 3
+-- The tools' grid: four across, in two rows.
+HudLayout.TOOL_COLUMNS = 4
 
 local function rect(left: number, top: number, width: number, height: number): Rect
 	return { left = left, top = top, right = left + width, bottom = top + height }
@@ -155,15 +153,31 @@ function HudLayout.of(compact: boolean): typeof(HudLayout.REGULAR)
 	return if compact then HudLayout.COMPACT else HudLayout.REGULAR
 end
 
--- How wide the build bar is.
-function HudLayout.barWidth(compact: boolean, touch: boolean): number
+-- How wide the build bar is: its slots, and nothing else, so that they are in the middle of the screen.
+function HudLayout.barWidth(compact: boolean): number
 	local bar = HudLayout.of(compact).bar
-	local slots = bar.slot * HudLayout.SLOTS + bar.slotGap * (HudLayout.SLOTS - 1)
-	if compact then
-		return slots
-	end
-	local tools = if touch then HudLayout.TOOLS.touch else HudLayout.TOOLS.mouse
-	return slots + bar.split + bar.tool * tools + bar.toolGap * (tools - 1)
+	return bar.slot * HudLayout.SLOTS + bar.slotGap * (HudLayout.SLOTS - 1)
+end
+
+-- How big the tools' grid is.
+function HudLayout.toolsSize(compact: boolean, touch: boolean): (number, number)
+	local bar = HudLayout.of(compact).bar
+	local count = if touch then HudLayout.TOOLS.touch else HudLayout.TOOLS.mouse
+	local rows = math.ceil(count / HudLayout.TOOL_COLUMNS)
+	return bar.tool * HudLayout.TOOL_COLUMNS + bar.toolGap * (HudLayout.TOOL_COLUMNS - 1),
+		(bar.tool + bar.keyRoom) * rows
+end
+
+-- The tools while they are in the menu's place, down the left of the screen; nil while they are in the corner.
+function HudLayout.leftTools(placed: Placed): Rect?
+	local tools = placed.tools
+	return if tools and tools.left <= placed.cash.right then tools else nil
+end
+
+-- Whether the tools go in the menu's place, as by touch and on a phone, rather than in the bottom-right corner, where
+-- the jump button and the buttons round it are by touch.
+function HudLayout.toolsLeft(compact: boolean, touch: boolean): boolean
+	return compact or touch
 end
 
 function HudLayout.place(input: Input): Placed
@@ -235,17 +249,16 @@ function HudLayout.place(input: Input): Placed
 		guide = rect(cardRight - look.guide.widest, guideTop, look.guide.widest, look.guide.height)
 		below = guideTop + look.guide.height
 	end
+	-- While building, the Rush card goes slim along with the Core Quest card: one line each, the same width.
 	local rush: Rect? = nil
-	local rushScale = if input.building then look.rush.building else 1
+	local rushScale = 1
 	if input.rush then
 		local rushTop = if below > top then below + gap else top
-		rush = rect(
-			cardRight - look.rush.width * rushScale,
-			rushTop,
-			look.rush.width * rushScale,
-			look.rush.height * rushScale
-		)
-		below = rushTop + look.rush.height * rushScale
+		local placed = if input.building
+			then rect(cardRight - look.order.width, rushTop, look.order.width, look.order.slim)
+			else rect(cardRight - look.rush.width, rushTop, look.rush.width, look.rush.height)
+		rush = placed
+		below = placed.bottom
 	end
 
 	-- The banner: in the middle where it fits, and moved aside and narrowed where the cash or the cards would be in its
@@ -281,23 +294,24 @@ function HudLayout.place(input: Input): Placed
 	local bannerLeft = math.clamp(width / 2 - bannerWidth / 2, leftEdge, math.max(leftEdge, rightEdge - bannerWidth))
 	local banner = rect(bannerLeft, bannerTop, bannerWidth, look.banner.height)
 
-	-- Bottom: the build bar, in one row, with its tools beside the hotbar or in the menu's place on a phone.
+	-- Bottom: the build bar, in one row in the middle, and its tools apart from it: in the bottom-right corner where the
+	-- hammer was, or by touch and on a phone in the menu's place. They never push the slots aside.
 	local bar: Rect? = nil
 	local tools: Rect? = nil
 	if input.building then
-		local barWidth = HudLayout.barWidth(input.compact, input.touch)
+		local barWidth = HudLayout.barWidth(input.compact)
 		local barHeight = look.bar.tip + look.bar.tipGap + look.bar.slotHeight
 		local left = width / 2 + look.centreShift - barWidth / 2
 		bar = rect(left, height - look.bar.bottom - barHeight, barWidth, barHeight)
-		if input.compact then
-			local count = if input.touch then HudLayout.TOOLS.touch else HudLayout.TOOLS.mouse
-			local toolRows = math.ceil(count / HudLayout.TOOL_COLUMNS)
-			tools = rect(
-				margin,
-				railTop,
-				look.bar.tool * HudLayout.TOOL_COLUMNS + look.bar.toolGap * (HudLayout.TOOL_COLUMNS - 1),
-				look.bar.tool * toolRows + look.bar.toolGap * (toolRows - 1)
-			)
+		local toolsWidth, toolsHeight = HudLayout.toolsSize(input.compact, input.touch)
+		if HudLayout.toolsLeft(input.compact, input.touch) then
+			tools = rect(margin, railTop, toolsWidth, toolsHeight)
+		else
+			local inCorner =
+				rect(width - margin - toolsWidth, height - look.bar.bottom - toolsHeight, toolsWidth, toolsHeight)
+			tools = inCorner
+			-- The layer buttons stop above them.
+			gauge.bottom = math.min(gauge.bottom, inCorner.top - gap)
 		end
 	end
 
@@ -308,7 +322,7 @@ function HudLayout.place(input: Input): Placed
 			-- The buttons that place, cancel and rotate, in two rows over the jump button.
 			laneBottom = jump.top - 2 * (look.hammer + gap + 4) - gap
 		elseif bar then
-			laneBottom = bar.top - gap
+			laneBottom = math.min(bar.top, if tools and tools.left > bar.left then tools.top else bar.top) - gap
 		end
 	elseif not jump then
 		laneBottom = height - margin - look.hammer - gap
@@ -375,6 +389,19 @@ function HudLayout.placeChips(
 	return chips
 end
 
+-- What is drawn in the top right of the screen: the area right of the middle and above the layer buttons' foot. Only
+-- the quest cards (and the Core Quest's step line under its card) may be there: see NoticeLane.TOP_RIGHT.
+function HudLayout.topRight(placed: Placed, width: number): { [string]: Rect }
+	local found: { [string]: Rect } = {}
+	local maybe: { [string]: Rect? } = { order = placed.order, guide = placed.guide, rush = placed.rush }
+	for name, one in maybe do
+		if one and one.right > width / 2 and one.top < placed.gauge.bottom * 0.6 then
+			found[name] = one
+		end
+	end
+	return found
+end
+
 -- Everything persistent that it places, by name, for the tests.
 function HudLayout.rects(placed: Placed): { [string]: Rect }
 	local rects: { [string]: Rect } = {
@@ -413,7 +440,7 @@ end
 -- A chip along the top, as shares of its height: the padding at each end, the gap between the things in it, and, for a
 -- button at its end such as the event chip's Home, the extra room before the button, which keeps the button's outline
 -- off the words before it, and the room round the button's word.
-HudLayout.CHIP = { padLeft = 0.22, padRight = 0.42, gap = 0.18, outline = 4, buttonGap = 0.16, buttonPad = 0.6 }
+HudLayout.CHIP = { padLeft = 0.22, padRight = 0.42, gap = 0.18, outline = 4, buttonGap = 0.34, buttonPad = 0.6 }
 
 -- How wide a button at the end of a chip is, round a word that wide.
 function HudLayout.chipButton(height: number, word: number): number

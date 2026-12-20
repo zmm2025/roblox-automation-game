@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Anchors = require("../Anchors")
 local HudLayout = require("../HudLayout")
 local IconButton = require("../components/IconButton")
+local KeyHint = require("../components/KeyHint")
 local New = require("../New")
 local Props = require("../Props")
 local Store = require("../../state/Store")
@@ -19,10 +20,11 @@ export type Props = {
 	[any]: any,
 }
 
-local BUTTONS: { { screen: Store.Screen, icon: string, label: string, fill: Theme.Fill } } = {
-	{ screen = "shop", icon = "shop", label = Strings.hud.shop, fill = Theme.fills.gold },
-	{ screen = "codex", icon = "codex", label = Strings.hud.codex, fill = Theme.fills.purple },
-	{ screen = "recore", icon = "recore", label = Strings.hud.recore, fill = Theme.fills.pink },
+-- `action` is the key that opens it, shown on its corner as the Build button's is.
+local BUTTONS: { { screen: Store.Screen, icon: string, label: string, fill: Theme.Fill, action: string? } } = {
+	{ screen = "shop", icon = "shop", label = Strings.hud.shop, fill = Theme.fills.gold, action = "OpenShop" },
+	{ screen = "codex", icon = "codex", label = Strings.hud.codex, fill = Theme.fills.purple, action = "OpenCodex" },
+	{ screen = "recore", icon = "recore", label = Strings.hud.recore, fill = Theme.fills.pink, action = nil },
 }
 
 local Rail = {}
@@ -59,6 +61,14 @@ function Rail.View(props: Props): any
 					Store.toggleScreen(button.screen)
 				end,
 				modifier = if index == 1 then Anchors.set("menu") else nil,
+				if button.action
+					then KeyHint({
+						action = button.action,
+						size = if compact then 18 else 24,
+						Position = UDim2.fromOffset(-7, -7),
+						ZIndex = 6,
+					})
+					else nil,
 			})
 		)
 	end

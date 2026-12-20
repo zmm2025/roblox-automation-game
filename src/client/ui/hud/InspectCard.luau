@@ -1,8 +1,10 @@
 --!strict
 --# selene: allow(mixed_table)
 -- The one small card that says what something is: a building's name, Level and rates, a part's use and keys, an item's
--- name and rarity. A building of the player's own that has Levels also gets an Upgrade button, with its price and what
--- the next Level gives, that works by click, tap or key. See build/Inspect for when it shows and where.
+-- name and rarity. Pictures and numbers more than words: what goes in, an arrow, and what comes out, each with its rate
+-- a minute, and keycaps beside pictures of what they do. A building of the player's own that has Levels also gets an
+-- Upgrade button, with its price and what the next Level gives, that works by click, tap or key. See build/Inspect for
+-- when it shows and where.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -24,18 +26,26 @@ local WIDTH = 300
 local ICON = 40
 local LINE = 22
 local LINE_ICON = 20
+-- The pictures in a line of what goes in and comes out, and the most of each it shows.
+local FLOW_ICON = 26
+local MOST_RATES = 3
+-- The keycaps for a part in hand.
+local KEY = 22
+local MOST_KEYS = 3
 -- The most lines it shows. Facts never makes more.
-local MOST_LINES = 7
+local MOST_LINES = 5
 -- Smaller on a phone, where the card would otherwise cover much of the screen.
 local COMPACT_SCALE = 0.7
--- The Upgrade button: as tall as a finger needs on a phone, after the scale above.
+-- The Upgrade button: as tall as a finger needs on a phone, after the scale above. Its key sits at its left, in this much
+-- room before the arrow.
 local BUTTON = 62
+local KEY_ROOM = 26
+-- The Pause button beside Upgrade, and the gap between them.
 local PAUSE = 52
--- Between the buttons.
 local GAP = 6
 
--- `offer` is what the Upgrade button offers, or nil for no button; `onUpgrade` is what pressing it does. `paused` is
--- whether the machine is paused, or nil for no Pause button, which `onPause` toggles.
+-- `offer` is what the Upgrade button offers, or nil for no button; `onUpgrade` is what pressing it does.
+-- `paused` is whether the machine is paused, or nil for no Pause button, which `onPause` toggles.
 return function(
 	card: () -> Facts.Card?,
 	offer: (() -> UpgradeOffer.Offer?)?,
@@ -58,8 +68,69 @@ return function(
 		return if current then current.lines[index] else nil
 	end
 
+	-- A picture and its number, the `index`th going in or coming out on a line.
+	local function rateSlot(index: number, side: "inputs" | "outputs", slot: number): any
+		local function one(): Facts.Rate?
+			local current = line(index)
+			local flow = if current then current.flow else nil
+			return if flow then flow[side][slot] else nil
+		end
+		return New("Frame")({
+			Name = `{side}{slot}`,
+			BackgroundTransparency = 1,
+			LayoutOrder = (if side == "inputs" then 10 else 30) + slot,
+			AutomaticSize = Enum.AutomaticSize.X,
+			Size = UDim2.fromOffset(0, FLOW_ICON),
+			Visible = function()
+				return one() ~= nil
+			end,
+			New("UIListLayout")({
+				FillDirection = Enum.FillDirection.Horizontal,
+				VerticalAlignment = Enum.VerticalAlignment.Center,
+				Padding = UDim.new(0, 3),
+				SortOrder = Enum.SortOrder.LayoutOrder,
+			}),
+			Icon({
+				name = function()
+					local current = one()
+					return if current then current.icon else "coin"
+				end,
+				size = FLOW_ICON,
+				LayoutOrder = 1,
+			}),
+			Label({
+				Name = "Number",
+				size = 18,
+				LayoutOrder = 2,
+				AutomaticSize = Enum.AutomaticSize.X,
+				Size = UDim2.fromScale(0, 1),
+				Visible = function()
+					local current = one()
+					return current ~= nil and current.text ~= ""
+				end,
+				Text = function()
+					local current = one()
+					return if current then current.text else ""
+				end,
+				TextColor3 = function()
+					local current = line(index)
+					return if current and current.color then Color3.fromHex(current.color) else Theme.colors.white
+				end,
+			}),
+		})
+	end
+
 	local rows = {}
 	for index = 1, MOST_LINES do
+		local function flowOf(): Facts.Flow?
+			local current = line(index)
+			return if current then current.flow else nil
+		end
+		local rateSlots = {}
+		for slot = 1, MOST_RATES do
+			table.insert(rateSlots, rateSlot(index, "inputs", slot))
+			table.insert(rateSlots, rateSlot(index, "outputs", slot))
+		end
 		table.insert(
 			rows,
 			New("Frame")({
@@ -71,44 +142,162 @@ return function(
 				Visible = function()
 					return line(index) ~= nil
 				end,
+				-- Words.
+				New("Frame")({
+					Name = "Words",
+					BackgroundTransparency = 1,
+					AutomaticSize = Enum.AutomaticSize.Y,
+					Size = UDim2.new(1, 0, 0, LINE),
+					Visible = function()
+						return flowOf() == nil
+					end,
+					New("UIListLayout")({
+						FillDirection = Enum.FillDirection.Horizontal,
+						VerticalAlignment = Enum.VerticalAlignment.Center,
+						Padding = UDim.new(0, 6),
+					}),
+					Icon({
+						name = function()
+							local current = line(index)
+							return if current and current.item then current.item else "coin"
+						end,
+						size = LINE_ICON,
+						LayoutOrder = 1,
+						Visible = function()
+							local current = line(index)
+							return current ~= nil and current.item ~= nil
+						end,
+					}),
+					Label({
+						Name = "Words",
+						size = 17,
+						font = "body",
+						LayoutOrder = 2,
+						TextXAlignment = Enum.TextXAlignment.Left,
+						TextWrapped = true,
+						AutomaticSize = Enum.AutomaticSize.Y,
+						Size = function()
+							local current = line(index)
+							local beside = if current and current.item then LINE_ICON + 6 else 0
+							return UDim2.new(1, -beside, 0, LINE)
+						end,
+						Text = function()
+							local current = line(index)
+							return if current then current.text else ""
+						end,
+						TextColor3 = function()
+							local current = line(index)
+							return if current and current.color
+								then Color3.fromHex(current.color)
+								else Theme.colors.white
+						end,
+					}),
+				}),
+				-- What goes in, an arrow, and what comes out, each picture with its number.
+				New("Frame")({
+					Name = "Flow",
+					BackgroundTransparency = 1,
+					Size = UDim2.new(1, 0, 0, FLOW_ICON + 4),
+					Visible = function()
+						return flowOf() ~= nil
+					end,
+					New("UIListLayout")({
+						FillDirection = Enum.FillDirection.Horizontal,
+						VerticalAlignment = Enum.VerticalAlignment.Center,
+						Padding = UDim.new(0, 8),
+						SortOrder = Enum.SortOrder.LayoutOrder,
+					}),
+					Label({
+						Name = "Before",
+						size = 17,
+						font = "bodyHeavy",
+						LayoutOrder = 1,
+						AutomaticSize = Enum.AutomaticSize.X,
+						Size = UDim2.fromScale(0, 1),
+						Visible = function()
+							local current = line(index)
+							return current ~= nil and current.text ~= ""
+						end,
+						Text = function()
+							local current = line(index)
+							return if current then current.text else ""
+						end,
+					}),
+					Label({
+						Name = "Arrow",
+						Text = Strings.inspect.arrow,
+						size = 22,
+						LayoutOrder = 20,
+						AutomaticSize = Enum.AutomaticSize.X,
+						Size = UDim2.fromScale(0, 1),
+						color = Theme.colors.muted,
+						Visible = function()
+							local flow = flowOf()
+							return flow ~= nil and #flow.inputs > 0 and #flow.outputs > 0
+						end,
+					}),
+					rateSlots,
+				}),
+			})
+		)
+	end
+
+	-- The keys for a part in hand: a keycap, then a picture of what it does.
+	local function key(index: number): Facts.Key?
+		local current = card()
+		return if current and current.keys then current.keys[index] else nil
+	end
+	local keys = {}
+	for index = 1, MOST_KEYS do
+		table.insert(
+			keys,
+			New("Frame")({
+				Name = `Key{index}`,
+				BackgroundTransparency = 1,
+				LayoutOrder = index,
+				AutomaticSize = Enum.AutomaticSize.X,
+				Size = UDim2.fromOffset(0, KEY + 4),
+				Visible = function()
+					return key(index) ~= nil
+				end,
 				New("UIListLayout")({
 					FillDirection = Enum.FillDirection.Horizontal,
 					VerticalAlignment = Enum.VerticalAlignment.Center,
-					Padding = UDim.new(0, 6),
+					Padding = UDim.new(0, 4),
+					SortOrder = Enum.SortOrder.LayoutOrder,
+				}),
+				New("Frame")({
+					Name = "Cap",
+					LayoutOrder = 1,
+					AutomaticSize = Enum.AutomaticSize.X,
+					Size = UDim2.fromOffset(KEY, KEY),
+					BackgroundColor3 = Theme.colors.white,
+					Visible = function()
+						local current = key(index)
+						return current ~= nil and current.key ~= nil
+					end,
+					Shape.corner(KEY * 0.3),
+					Shape.outline(2),
+					New("UIPadding")({ PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6) }),
+					Label({
+						size = KEY * 0.72,
+						font = "bodyHeavy",
+						color = Theme.colors.ink,
+						AutomaticSize = Enum.AutomaticSize.X,
+						Size = UDim2.fromScale(0, 1),
+						Text = function()
+							local current = key(index)
+							return if current and current.key then current.key else ""
+						end,
+					}),
 				}),
 				Icon({
 					name = function()
-						local current = line(index)
-						return if current and current.item then current.item else "coin"
+						local current = key(index)
+						return if current then current.icon else "circle"
 					end,
-					size = LINE_ICON,
-					LayoutOrder = 1,
-					Visible = function()
-						local current = line(index)
-						return current ~= nil and current.item ~= nil
-					end,
-				}),
-				Label({
-					Name = "Words",
-					size = 17,
-					font = "body",
+					size = KEY + 2,
 					LayoutOrder = 2,
-					TextXAlignment = Enum.TextXAlignment.Left,
-					TextWrapped = true,
-					AutomaticSize = Enum.AutomaticSize.Y,
-					Size = function()
-						local current = line(index)
-						local beside = if current and current.item then LINE_ICON + 6 else 0
-						return UDim2.new(1, -beside, 0, LINE)
-					end,
-					Text = function()
-						local current = line(index)
-						return if current then current.text else ""
-					end,
-					TextColor3 = function()
-						local current = line(index)
-						return if current and current.color then Color3.fromHex(current.color) else Theme.colors.white
-					end,
 				}),
 			})
 		)
@@ -284,11 +473,23 @@ return function(
 					PaddingTop = UDim.new(0, 4),
 					PaddingBottom = UDim.new(0, 4),
 				}),
+				-- The key, inside the button at its left, so that it covers nothing on the line above.
+				KeyHint({
+					action = "UpgradeHere",
+					size = 20,
+					AnchorPoint = Vector2.new(0, 0.5),
+					Position = UDim2.fromScale(0, 0.5),
+					ZIndex = 6,
+					Visible = function()
+						local state = offerState()
+						return state ~= nil and state ~= "top"
+					end,
+				}),
 				Icon({
 					name = "upgrade",
 					size = 34,
 					AnchorPoint = Vector2.new(0, 0.5),
-					Position = UDim2.fromScale(0, 0.5),
+					Position = UDim2.new(0, KEY_ROOM, 0.5, 0),
 				}),
 				Label({
 					Name = "Title",
@@ -300,8 +501,8 @@ return function(
 							else Strings.build.offer.button
 					end,
 					TextXAlignment = Enum.TextXAlignment.Left,
-					Position = UDim2.fromOffset(42, 0),
-					Size = UDim2.new(1, -42, 0.55, 0),
+					Position = UDim2.fromOffset(KEY_ROOM + 42, 0),
+					Size = UDim2.new(1, -KEY_ROOM - 42, 0.55, 0),
 				}),
 				Label({
 					Name = "Price",
@@ -330,8 +531,8 @@ return function(
 					font = "bodyHeavy",
 					TextXAlignment = Enum.TextXAlignment.Left,
 					TextTruncate = Enum.TextTruncate.AtEnd,
-					Position = UDim2.new(0, 42, 0.55, 0),
-					Size = UDim2.new(1, -42, 0.45, 0),
+					Position = UDim2.new(0, KEY_ROOM + 42, 0.55, 0),
+					Size = UDim2.new(1, -KEY_ROOM - 42, 0.45, 0),
 					Text = function()
 						local current = shownOffer()
 						if current == nil then
@@ -344,16 +545,6 @@ return function(
 						return if offerState() == "locked" then Theme.colors.danger else Theme.colors.white
 					end,
 				}),
-				KeyHint({
-					action = "UpgradeHere",
-					size = 20,
-					Position = UDim2.fromOffset(-16, -12),
-					ZIndex = 6,
-					Visible = function()
-						local state = offerState()
-						return state ~= nil and state ~= "top"
-					end,
-				}),
 			}),
 			-- Pause and Resume: an icon only, beside Upgrade. Gold while it is paused, to say a press starts it again.
 			Pressable({
@@ -361,7 +552,7 @@ return function(
 				LayoutOrder = 2,
 				Size = UDim2.fromOffset(PAUSE, BUTTON),
 				radius = Theme.radius.medium,
-				lip = 4,
+				lip = 5,
 				fill = function()
 					return if pauseState() then Theme.fills.gold else Theme.fills.blue
 				end,
@@ -383,24 +574,22 @@ return function(
 				}),
 			}),
 		}),
-		Label({
-			Name = "Foot",
-			size = 14,
-			font = "body",
+		New("Frame")({
+			Name = "Keys",
+			BackgroundTransparency = 1,
 			LayoutOrder = 99,
-			TextWrapped = true,
-			AutomaticSize = Enum.AutomaticSize.Y,
-			Size = UDim2.new(1, 0, 0, 18),
-			TextXAlignment = Enum.TextXAlignment.Left,
-			TextColor3 = Theme.colors.muted,
+			Size = UDim2.new(1, 0, 0, KEY + 6),
 			Visible = function()
 				local current = card()
-				return current ~= nil and current.foot ~= nil
+				return current ~= nil and current.keys ~= nil and #current.keys > 0
 			end,
-			Text = function()
-				local current = card()
-				return if current and current.foot then current.foot else ""
-			end,
+			New("UIListLayout")({
+				FillDirection = Enum.FillDirection.Horizontal,
+				VerticalAlignment = Enum.VerticalAlignment.Center,
+				Padding = UDim.new(0, 12),
+				SortOrder = Enum.SortOrder.LayoutOrder,
+			}),
+			keys,
 		}),
 	}) :: Frame
 end

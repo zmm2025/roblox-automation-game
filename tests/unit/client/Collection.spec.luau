@@ -66,7 +66,7 @@ describe("the Collection", function()
 		expect(names.gem_mythic).toBe("Ruby")
 		expect(names.gem_secret).toBe("Opal")
 		expect(names.prism_lens).toBe("Prism Crystal")
-		expect(Strings.variants.shiny.name).toBe("Sparkling")
+		expect(Strings.variants.shiny.name).toBe("Shiny")
 		expect(Strings.variants.voidheart.name).toBe("Cosmic")
 		expect(Strings.variants.golden.name).toBe("Golden")
 		expect(Strings.variants.prismatic.name).toBe("Prismatic")
@@ -77,7 +77,7 @@ describe("the Collection", function()
 	it("never shows the old names", function()
 		local old = {
 			"Codex",
-			"Shiny",
+			"Sparkling",
 			"Voidheart",
 			"VOIDHEART",
 			"Mk ",

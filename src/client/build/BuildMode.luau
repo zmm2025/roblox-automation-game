@@ -71,6 +71,8 @@ local liftConfig = 0
 local keepRot = false
 -- The building that is being moved.
 local carried: number? = nil
+-- The tool whose key took the player into build mode from play, if one did. Putting that tool away takes them back out.
+local fromPlay: Store.Tool? = nil
 
 -- A drag that is under way, and the touch that's doing it.
 local drag: Intent.Drag? = nil
@@ -85,8 +87,11 @@ local frozenCamera: Enum.CameraType? = nil
 -- What clicking would do, and what that was worked out from.
 local intent: Intent.Intent? = nil
 local intentKey = ""
--- What has just been placed, and where. Its ghost keeps out of the way until the player points somewhere else.
+-- What has just been placed, and where, and the cell pointed at when it was. The ghost for the next one keeps out of
+-- the way until the player points at another cell: otherwise it would jump straight to a free spot beside it, red when
+-- there isn't the cash for another, as if the one just bought had failed.
 local placedSpot: string? = nil
+local placedCell = ""
 -- The cell a drag that built something ended on, and the cell pointed at last. Nothing is drawn there until the player
 -- points somewhere else, so the end of a line that worked doesn't say it can't go there.
 local restingAt: string? = nil
@@ -107,6 +112,8 @@ local drawn: Intent.Intent? = nil
 local tipAt = Vector3.zero
 local lastPart: string? = nil
 local lastParts = ""
+-- The buildings on the hotbar, slot by slot, as last worked out.
+local pinIds: { string }? = nil
 local wasActive = false
 local awayAt: number? = nil
 local refreshAt = 0
@@ -290,7 +297,7 @@ local function lineUp(now: boolean?)
 		ready = Intent.point(preview, hand, if target then target.id else pointed, Ghosts.WHITE)
 	end
 	intent = ready
-	if placedSpot ~= spotOf(ready) then
+	if placedSpot and placedSpot ~= spotOf(ready) and lastCell ~= placedCell then
 		placedSpot = nil
 	end
 	if isAuto and ready.rot then
@@ -371,6 +378,11 @@ local function commit(ready: Intent.Intent?): boolean
 end
 
 -- A puff over every belt that a clear empties, then the clear itself. Its items are thrown away.
+-- Z is Clear, and Ctrl+Z is Undo.
+local function isCtrlDown(): boolean
+	return UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) or UserInputService:IsKeyDown(Enum.KeyCode.RightControl)
+end
+
 local function clearAt(id: number, whole: boolean)
 	local preview = Orders.preview()
 	local building = preview and preview:building(id)
@@ -553,6 +565,7 @@ local function place()
 		return
 	end
 	placedSpot = spotOf(ready)
+	placedCell = lastCell
 	if Store.inputMode() == "touch" and pinned then
 		local after: typeof(pinned) = nil
 		if Store.buildPart() == "belt" and ready.rot then
@@ -629,6 +642,7 @@ local function chooseSlot(index: number)
 	elseif slot and screen == nil and Store.buildPart() == slot.buildingId then
 		Store.selectSlot(nil)
 	elseif Store.buildActive() or enter() then
+		fromPlay = nil
 		Store.selectSlot(index)
 	end
 end
@@ -690,22 +704,32 @@ local function rotate()
 	end
 end
 
+-- Turns a tool on or off, the same way for every tool. Off, a tool that a key brought the player into build mode with
+-- takes them back out, to where they were.
+local function switchTool(tool: Store.Tool, on: boolean)
+	if not on and fromPlay == tool and Store.buildTool() == tool then
+		fromPlay = nil
+		Store.setBuildActive(false)
+		return
+	end
+	fromPlay = nil
+	Store.setBuildTool(if on then tool else "place")
+	upgradedRest = nil
+	intentKey = ""
+end
+
 local function cancel()
+	local tool: Store.Tool = Store.buildTool() :: any
 	if drag or moveTouch then
 		letGo()
 	elseif carried then
 		dropCarried()
+	elseif tool ~= "place" then
+		switchTool(tool, false)
 	else
 		Store.cancelBuild()
 	end
 	pinned = nil
-end
-
--- Turns a tool on or off, the same way for every tool.
-local function switchTool(tool: Store.Tool, on: boolean)
-	Store.setBuildTool(if on then tool else "place")
-	upgradedRest = nil
-	intentKey = ""
 end
 
 -- A tool's key or its button: see ToolKeys. `act` uses the tool on the picked building.
@@ -748,15 +772,21 @@ local function move()
 	useTool("move", pickUp)
 end
 
--- F outside build mode, with no card offering an upgrade: into build mode with the Upgrade tool on, as the Build button
--- and then the Upgrade button would. Nothing is spent until the player clicks a building.
-function BuildMode.upgradeHere()
+-- A tool's key outside build mode (X, F or G): into build mode with that tool on, as the Build button and then the
+-- tool's button would. Nothing happens until the player clicks a building, and the same key again goes back out.
+function BuildMode.toolHere(tool: Store.Tool)
 	if Store.buildActive() or Store.screen() ~= nil then
 		return
 	end
 	if enter() then
-		switchTool("upgrade", true)
+		switchTool(tool, true)
+		fromPlay = tool
 	end
+end
+
+-- F outside build mode, with no card offering an upgrade.
+function BuildMode.upgradeHere()
+	BuildMode.toolHere("upgrade")
 end
 
 -- Touch ---------------------------------------------------------------------------------------------------------------
@@ -943,12 +973,21 @@ local function listen()
 	Input.onPressed("Move", move)
 	Input.onPressed("Upgrade", upgrade)
 	Input.onPressed("Clear", function()
-		-- Ctrl+Z is Undo.
-		if
-			not UserInputService:IsKeyDown(Enum.KeyCode.LeftControl)
-			and not UserInputService:IsKeyDown(Enum.KeyCode.RightControl)
-		then
-			switchTool("clear", Store.buildTool() ~= "clear")
+		if not isCtrlDown() then
+			useTool("clear", function(id)
+				clearAt(id, true)
+			end)
+		end
+	end)
+	Input.onPressed("RemoveHere", function()
+		BuildMode.toolHere("remove")
+	end)
+	Input.onPressed("MoveHere", function()
+		BuildMode.toolHere("move")
+	end)
+	Input.onPressed("ClearHere", function()
+		if not isCtrlDown() then
+			BuildMode.toolHere("clear")
 		end
 	end)
 	Input.onPressed("Copy", function()
@@ -994,7 +1033,10 @@ local function refreshParts()
 	if known ~= lastParts then
 		lastParts = known
 		local hotbar: { Store.HotbarSlot } = {}
-		for _, id in Quote.pins(unlocked) do
+		-- Each building keeps the slot it had: see Quote.pins.
+		local pins = Quote.pins(unlocked, pinIds)
+		pinIds = pins
+		for _, id in pins do
 			table.insert(hotbar, byId[id])
 		end
 		Store.setParts(parts, hotbar)
@@ -1114,6 +1156,7 @@ local function frame(dt: number)
 		wasActive = isActive
 		refreshAt = 0
 		if not isActive then
+			fromPlay = nil
 			tidy()
 			Links.hide()
 			ChannelTags.hide()
