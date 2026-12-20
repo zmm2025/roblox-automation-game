@@ -44,8 +44,9 @@ function DevLayout.place(compact: boolean, width: number, height: number, strip:
 	end
 	local playing, building = hud(false), hud(true)
 	local under = playing.rail.bottom
-	if building.tools then
-		under = math.max(under, building.tools.bottom)
+	local tools = HudLayout.leftTools(building)
+	if tools then
+		under = math.max(under, tools.bottom)
 	end
 	local tab = rect(look.margin, under + size.gap, size.tabWidth, size.tabHeight)
 	local left = tab.right + size.gap

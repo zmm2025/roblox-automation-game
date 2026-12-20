@@ -144,9 +144,18 @@ function Input.start()
 		Store.toggleScreen("codex")
 	end)
 
+	Input.onPressed("OpenShop", function()
+		Store.toggleScreen("shop")
+	end)
+
 	Input.onPressed("CloseMenu", Store.closeScreen)
-	-- Escape opens Roblox's own menu, so ours gets out of its way.
-	GuiService.MenuOpened:Connect(Store.closeScreen)
+	-- Escape opens Roblox's own menu, so ours gets out of its way, and a tool that is on goes away.
+	GuiService.MenuOpened:Connect(function()
+		Store.closeScreen()
+		if Store.buildActive() and (Store.buildTool() ~= "place" or Store.buildCarry() ~= nil) then
+			Input.press("Cancel")
+		end
+	end)
 
 	Input.onPressed("PreviousSlot", function()
 		Store.stepSlot(-1)
