@@ -432,10 +432,12 @@ local function pointedAt(now: number): Subject?
 			isHeld = found == nil
 			return if found then found else shown
 		end
-		if passing == nil or passing.key ~= found.key then
-			passing = { key = found.key, since = now }
+		local over = passing
+		if over == nil or over.key ~= found.key then
+			over = { key = found.key, since = now }
+			passing = over
 		end
-		if now - passing.since < PASS_SECONDS then
+		if now - (over :: { key: string, since: number }).since < PASS_SECONDS then
 			isHeld = true
 			return shown
 		end
