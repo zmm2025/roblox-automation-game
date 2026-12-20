@@ -91,7 +91,7 @@ return function(): any
 			end,
 			LayoutOrder = if by < 0 then 1 else 3,
 			Icon({
-				name = "pointer",
+				name = "next",
 				size = layout.arrow * 0.7,
 				Rotation = rotation,
 				AnchorPoint = Vector2.new(0.5, 0.5),
@@ -200,9 +200,8 @@ return function(): any
 			table.insert(
 				children,
 				Icon({
-					name = "pointer",
+					name = "next",
 					size = layout.reward * 0.7,
-					Rotation = 90,
 					LayoutOrder = 30,
 					color = textColor,
 				})
@@ -245,7 +244,7 @@ return function(): any
 				Padding = UDim.new(0, layout.gap * 3),
 				SortOrder = Enum.SortOrder.LayoutOrder,
 			}),
-			arrow("Up", -1, -90),
+			arrow("Back", -1, 180),
 			Label({
 				Name = "Layer",
 				Text = function()
@@ -259,7 +258,7 @@ return function(): any
 				Size = UDim2.fromScale(0, 1),
 				LayoutOrder = 2,
 			}),
-			arrow("Down", 1, 90),
+			arrow("On", 1, 0),
 		}),
 		New("ScrollingFrame")({
 			Name = "Quests",

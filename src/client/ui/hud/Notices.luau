@@ -184,12 +184,24 @@ local function Card(look: Lane.Look): any
 		Shape.corner(22),
 		Shape.fill(Theme.fills.panel),
 		Shape.bevel(22, 0.5),
-		New("UIStroke")({
-			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-			Thickness = 5,
-			Color = function()
-				return if variant() then accent() else Theme.colors.ink
+		Shape.outline(5),
+		-- A find glows softly in its variant's colour, outside the card's usual dark outline: never a coloured ring.
+		New("Frame")({
+			Name = "Glow",
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.new(1, 14, 1, 14),
+			BackgroundTransparency = 1,
+			Visible = function()
+				return variant() ~= nil
 			end,
+			Shape.corner(29),
+			New("UIStroke")({
+				ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+				Thickness = 10,
+				Transparency = 0.6,
+				Color = accent,
+			}),
 		}),
 		New("Frame")({
 			Name = "Well",

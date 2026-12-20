@@ -297,6 +297,16 @@ add("list", WHITE, function(main)
 	}
 end)
 
+-- Points right: what a quest leads to, and the next layer.
+add("next", GOLD, function(main, _, light)
+	return {
+		box(40, 50, 46, 22, main, 0, 0.3),
+		line(54, 22, 80, 50, 22, main),
+		line(80, 50, 54, 78, 22, main),
+		box(36, 45, 30, 6, light, 0, 0.5),
+	}
+end)
+
 -- Two chevrons, for skipping ahead.
 add("skip", WHITE, function(main)
 	return {
