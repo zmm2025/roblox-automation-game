@@ -139,6 +139,11 @@ return function(): any
 		radius = layout.padding,
 		thickness = 6,
 		barColor = Theme.colors.gold,
+		-- The window's own colour where the box's edges are.
+		fade = {
+			top = Theme.fills.panel.top:Lerp(Theme.fills.panel.bottom, 0.15),
+			bottom = Theme.fills.panel.bottom:Lerp(Theme.fills.panel.top, 0.05),
+		},
 		Position = UDim2.fromOffset(edge, edge),
 		Size = UDim2.new(1, -edge * 2, 1, -edge * 2),
 		frame = { Name = "BuildMenu" },

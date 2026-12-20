@@ -54,12 +54,12 @@ local KEY = "{key}"
 -- and how see-through each is at the faint and the bright end of a beat. It is a child of what it points at, so it
 -- grows and shrinks with it as one piece, and it has no outline.
 local GLOW = {
-	regular = { outer = 24, inner = 10 },
-	compact = { outer = 14, inner = 6 },
-	outerFaint = 0.82,
-	outerBright = 0.6,
-	innerFaint = 0.62,
-	innerBright = 0.32,
+	regular = { outer = 36, inner = 18 },
+	compact = { outer = 22, inner = 12 },
+	outerFaint = 0.8,
+	outerBright = 0.5,
+	innerFaint = 0.55,
+	innerBright = 0.2,
 }
 -- How far the arrow's point keeps from what it points at, at the near end of its bob.
 local POINT_GAP = 6
