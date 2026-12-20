@@ -69,7 +69,10 @@ mouse scroll up 3
 ```
 
 Key names are Roblox `KeyCode` names. Digits and `enter`, `esc`, `shift`, `ctrl`, `alt` work too. Mouse coordinates are
-pixels in the viewport.
+GUI pixels, the same as a `GuiObject`'s `AbsolutePosition`: they start under Roblox's top bar, so a button in the top
+bar has a negative `y`. They are not the pixels of a `capture`, which is at the display's scale (1.25 times as big on
+this PC). A click at `x y` often does nothing on a button the pointer
+wasn't already over, so click an instance path instead: that works every time.
 
 ## Multiplayer tests
 
