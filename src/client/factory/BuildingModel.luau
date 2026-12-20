@@ -11,6 +11,7 @@ local Layout = require(script.Parent.Layout)
 local Mouths = require(script.Parent.Mouths)
 local Pieces = require(script.Parent.Pieces)
 local Settings = require(ReplicatedStorage.Shared.rules.Settings)
+local SpareOutlets = require(script.Parent.SpareOutlets)
 local Visuals = require(ReplicatedStorage.Shared.content.Visuals)
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
 
@@ -291,9 +292,10 @@ function BuildingModel.new(options: Options): BuildingModel
 	self.crown = self.height
 	-- Where things go in and come out, on whichever sides the simulation takes them and gives them.
 	local across, along = Kinds.size(typeId, look.turn)
-	for _, made in Mouths.of(typeId, look.turn, across, along, look.fed) do
+	for _, made in Mouths.of(typeId, look.turn, across, along, look.fed, look.sent) do
 		add(self, made.part, made.offset)
 	end
+	SpareOutlets.settle(model)
 	model.WorldPivot = options.origin * turn
 	return self
 end
