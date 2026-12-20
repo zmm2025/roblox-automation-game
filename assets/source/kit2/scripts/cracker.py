@@ -1,14 +1,13 @@
 from trays import *
 
 
-def build():
+def parts():
     pivot=(0,-.47,4.20)
     a=Kit('cracker',[8,8],MINT,{'Bob':pivot})
     a.travel=2.0
     a.case([(0,6.32,5.64,.92),(.20,6.74,6,.99),(.62,6.74,6,.99),
             (.82,6.54,5.85,.90),(1.28,6.68,5.84,.91),(1.56,6.20,5.37,.86)],
            [FRAME,FRAME,PURPLE,PURPLE,PURPLE],steps=1)
-    output_apron(a)
     # Upright C casting keeps the daylight between the hammer and the bowl.
     m=transform(0,1.64)
     a.case([(1.40,4.71,2.32,.67),(1.87,4.54,2.24,.63),(5.89,3.57,1.93,.54),
@@ -34,5 +33,11 @@ def build():
                m @ transform(x,-1.36,1.12,rx=FRONT),steps=1)
     smile=[(-.36,.11),(0,-.02),(.36,.11),(.27,-.12),(0,-.23),(-.27,-.12)]
     enamel(a,smile,[(0,1),(.15,1)],[FRAME],m @ transform(0,-1.36,1.08,rx=FRONT),'Bob')
+    return a
+
+
+def build():
+    a=parts()
+    output_apron(a)
     socket_openings(a)
     return a.finish()
