@@ -21,7 +21,21 @@
 	"basalt_crust": {
 		"kit": "world",
 		"sha256": "d4e860764a7363b5df3f1109b9433f58e98ae2027f4da7813f3bb2f923a3b0f3",
-		"assetId": "80686487866018"
+		"assetId": "80686487866018",
+		"parts": [
+			{
+				"name": "Glow",
+				"meshId": "rbxassetid://134828000642641",
+				"size": [6.53223, 0.19402, 6.65607],
+				"cframe": [0.26074, 0.16, -0.33469, 1, 0, 0, 0, 1, 0, 0, 0, 1]
+			},
+			{
+				"name": "Tint",
+				"meshId": "rbxassetid://79722838829638",
+				"size": [7.78, 0.4, 7.76],
+				"cframe": [0.01, 0.2, 0.02, 1, 0, 0, 0, 1, 0, 0, 0, 1]
+			}
+		]
 	},
 	"beacon_base": {
 		"kit": "kit5",
@@ -606,7 +620,21 @@
 	"guide_pointer": {
 		"kit": "world",
 		"sha256": "3ef8cce5a6388506ed4c4a4045d66bf409791cea124938e7a7a789975848800d",
-		"assetId": "128330248524669"
+		"assetId": "128330248524669",
+		"parts": [
+			{
+				"name": "Body",
+				"meshId": "rbxassetid://71855266468774",
+				"size": [4.8, 4.7, 1.44],
+				"cframe": [0, 2.35, -0.06, 1, 0, 0, 0, 1, 0, 0, 0, 1]
+			},
+			{
+				"name": "Glow",
+				"meshId": "rbxassetid://138698733463735",
+				"size": [0.3, 1.27, 0.07],
+				"cframe": [0.36, 3.41, -0.795, 1, 0, 0, 0, 1, 0, 0, 0, 1]
+			}
+		]
 	},
 	"hanging_vines": {
 		"kit": "kit6",
@@ -1302,17 +1330,53 @@
 	"moss_bank": {
 		"kit": "world",
 		"sha256": "b8531e0571f1c9f7bf394427bdf2a90a8fd71113aa485146f61aa58d423e39e3",
-		"assetId": "116232000360704"
+		"assetId": "116232000360704",
+		"parts": [
+			{
+				"name": "Tint",
+				"meshId": "rbxassetid://100517159164000",
+				"size": [7.75889, 0.4, 7.36074],
+				"cframe": [-0.02388, 0.2, -0.22867, 1, 0, 0, 0, 1, 0, 0, 0, 1]
+			}
+		]
 	},
 	"moss_glowcaps": {
 		"kit": "world",
 		"sha256": "d34fb6fa0ccfc395540d0eaef0ddaedaaacf507496b71383d171f26b27aaa5fe",
-		"assetId": "109177830847990"
+		"assetId": "109177830847990",
+		"parts": [
+			{
+				"name": "Body",
+				"meshId": "rbxassetid://104289742656652",
+				"size": [2.42958, 1.6536, 2.12959],
+				"cframe": [0.03887, 0.8268, 0.01887, 1, 0, 0, 0, 1, 0, 0, 0, 1]
+			},
+			{
+				"name": "Glow",
+				"meshId": "rbxassetid://120390521720619",
+				"size": [2.42958, 1.11585, 2.12959],
+				"cframe": [0.03887, 1.11908, 0.01887, 1, 0, 0, 0, 1, 0, 0, 0, 1]
+			}
+		]
 	},
 	"node_crystal_hollow": {
 		"kit": "world",
 		"sha256": "2c328adc07c87fee418714528987929d05bb715b7f3b274add555dcc24e51c66",
-		"assetId": "98505301632325"
+		"assetId": "98505301632325",
+		"parts": [
+			{
+				"name": "Body",
+				"meshId": "rbxassetid://137019034762227",
+				"size": [7.6, 2.8, 7.6],
+				"cframe": [0, 1.4, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1]
+			},
+			{
+				"name": "Glow",
+				"meshId": "rbxassetid://80022177846644",
+				"size": [7.6, 2.104, 7.6],
+				"cframe": [0, 1.97428, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1]
+			}
+		]
 	},
 	"node_emberstone": {
 		"kit": "kit4",
@@ -1374,7 +1438,21 @@
 	"node_mint_caps": {
 		"kit": "world",
 		"sha256": "0d3956ef8328fd719084e1f4234ecee4fd97bfc9871530ea98013982a019966f",
-		"assetId": "132074272609140"
+		"assetId": "132074272609140",
+		"parts": [
+			{
+				"name": "Body",
+				"meshId": "rbxassetid://138162560223838",
+				"size": [6.64239, 3.26709, 6.32204],
+				"cframe": [0.09085, 1.63354, -0.37898, 1, 0, 0, 0, 1, 0, 0, 0, 1]
+			},
+			{
+				"name": "Glow",
+				"meshId": "rbxassetid://125880578992601",
+				"size": [6.64239, 1.78954, 5.86907],
+				"cframe": [0.09085, 2.41289, -0.15249, 1, 0, 0, 0, 1, 0, 0, 0, 1]
+			}
+		]
 	},
 	"node_prism": {
 		"kit": "kit2",
@@ -1930,12 +2008,28 @@
 	"title_cleat": {
 		"kit": "world",
 		"sha256": "aa074d77ff225709862ccfbb654b4f024969e2516fa3d97412bb5129d1c26ee7",
-		"assetId": "77470085556104"
+		"assetId": "77470085556104",
+		"parts": [
+			{
+				"name": "Body",
+				"meshId": "rbxassetid://85854295576357",
+				"size": [1.04, 0.26, 1.88],
+				"cframe": [-0.02, 0.13, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1]
+			}
+		]
 	},
 	"title_conveyor": {
 		"kit": "world",
 		"sha256": "3f6ce9643823d9ad7ae6b013cb53dfe8be473d4a0c28a060ebd84b81185ead01",
-		"assetId": "79758527594898"
+		"assetId": "79758527594898",
+		"parts": [
+			{
+				"name": "Body",
+				"meshId": "rbxassetid://132348017738126",
+				"size": [31.75, 1.085, 3.01],
+				"cframe": [0, 0.5425, -0.075, 1, 0, 0, 0, 1, 0, 0, 0, 1]
+			}
+		]
 	},
 	"tube_in": {
 		"kit": "kit4",
