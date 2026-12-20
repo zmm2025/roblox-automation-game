@@ -63,7 +63,8 @@ export type Slab = {
 	alongX: boolean,
 }
 
-export type Arrow = { floor: number, x: number, z: number, dir: number, color: Color3 }
+-- `lift` raises it, in studs: a bridge's two lanes each get one, at their own height.
+export type Arrow = { floor: number, x: number, z: number, dir: number, color: Color3, lift: number? }
 
 -- A word over a place on the floor. `x` and `z` are in cells, with fractions.
 export type Tag = { floor: number, x: number, z: number, text: string, color: Color3 }
@@ -328,7 +329,7 @@ local function moveArrows(now: number)
 		local parts = arrows[i]
 		local at = WorldConfig.cellToWorld(current.plotIndex, arrow.floor, arrow.x, arrow.z)
 			* CFrame.Angles(0, -arrow.dir * math.pi / 2, 0)
-			* CFrame.new(0, 1.6, bob)
+			* CFrame.new(0, 1.6 + (arrow.lift or 0), bob)
 		parts.left.CFrame = at * CFrame.new(-0.55, 0, 0) * CFrame.Angles(0, -math.pi / 4, 0)
 		parts.right.CFrame = at * CFrame.new(0.55, 0, 0) * CFrame.Angles(0, math.pi / 4, 0)
 	end

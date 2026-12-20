@@ -52,6 +52,29 @@ describe("Trace.follow", function()
 		expect(brokenAt(line)).toBe("beltEnds 8,9")
 	end)
 
+	-- At 39:43 and 40:22 in the second playtest, "Belt ends here" stood on the empty ends of a bridge's other lane, with
+	-- nothing on it, while its loaded lane went on to the Core.
+	it("only follows the lane of a bridge that its items go over on", function()
+		for _, rot in { S, E, W } do
+			local line = follow({
+				{ "drill", 11, 17, S },
+				{ "belt", 11, 19, S },
+				{ "belt", 11, 20, S },
+				{ "bridge", 11, 21, rot },
+			}, 11, 17)
+			expect(line.sold).toBe(true)
+			expect(line.broken).toBe(nil)
+		end
+		-- On the bridge's crossing lane instead, with its main lane empty.
+		local line = follow({
+			{ "drill", 4, 9, E },
+			{ "belt", 6, 9, E },
+			{ "bridge", 7, 9, N },
+			{ "belt", 8, 9, E },
+		}, 4, 9)
+		expect(brokenAt(line)).toBe("beltEnds 9,9")
+	end)
+
 	it("finds a belt that faces the wrong way", function()
 		local line = follow({ { "drill", 11, 17, E }, { "belt", 13, 17, W } }, 11, 17)
 		expect(line.taken).toBe(false)

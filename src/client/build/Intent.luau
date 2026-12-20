@@ -74,6 +74,10 @@ local BELT_SPEED = "BeltSpeed"
 -- The Clear tool only empties belts.
 local NOT_A_BELT = "NotABelt"
 
+-- How high over a bridge's cell the arrows for its two lanes float, on top of an arrow's usual height.
+local BRIDGE_UPPER_LIFT = 2.6
+local BRIDGE_LOWER_LIFT = -0.9
+
 -- How far over a building its price goes.
 local TIP_STUDS = 5
 
@@ -134,6 +138,36 @@ local function addArrow(intent: Intent, floor: number, x: number, z: number, dir
 		dir = dir,
 		color = colorOf(intent),
 	})
+end
+
+-- A bridge's two lanes, each as an arrow the way its items go, at its own height: the upper one over its raised deck and
+-- the lower one under it, so that how the two cross can be told by looking. `cross` is the way the crossing lane goes.
+local function addBridgeArrows(intent: Intent, floor: number, x: number, z: number, rot: number, cross: number)
+	local upper = if cross == (rot + 3) % 4 then cross else rot
+	for _, dir in { rot, cross } do
+		local isUpper = dir == upper
+		table.insert(intent.scene.arrows, {
+			floor = floor,
+			-- Set back along the lane, so the two don't sit on top of each other.
+			x = x - Grid.DX[dir + 1] * 0.15,
+			z = z - Grid.DZ[dir + 1] * 0.15,
+			dir = dir,
+			color = if isUpper then Mouths.GIVE else Mouths.TAKE,
+			lift = if isUpper then BRIDGE_UPPER_LIFT else BRIDGE_LOWER_LIFT,
+		})
+	end
+end
+
+-- Which way a bridge's crossing lane will go, as the simulation decides it (see sim/Links): away from whatever feeds it
+-- from one side, and else to the right of its main lane.
+local function crossingAt(preview: Preview.Preview, floor: number, x: number, z: number, rot: number): number
+	local right, left = (rot + 1) % 4, (rot + 3) % 4
+	local fromLeft = Ports.fedFrom(preview.layout, floor, x, z, left)
+	local fromRight = Ports.fedFrom(preview.layout, floor, x, z, right)
+	if fromLeft ~= fromRight then
+		return if fromLeft then right else left
+	end
+	return right
 end
 
 -- The sides of a building that take things in and send them out: a word over each side, and with `arrows`, an arrow
@@ -229,7 +263,15 @@ end
 local function drawBuilding(
 	intent: Intent,
 	hand: Hand,
-	building: { typeId: string, tier: number, config: number?, x: number, z: number, rot: number }
+	building: {
+		typeId: string,
+		tier: number,
+		config: number?,
+		x: number,
+		z: number,
+		rot: number,
+		cross: number?,
+	}
 )
 	local typeId, x, z, rot = building.typeId, building.x, building.z, building.rot
 	local floor = hand.floor
@@ -249,7 +291,9 @@ local function drawBuilding(
 	})
 	table.insert(intent.scene.plates, Ghosts.footprint(typeId, floor, x, z, rot, colorOf(intent), 0.8))
 
-	if #Openings.of(typeId, rot) == 0 then
+	if def.kind == "bridge" then
+		addBridgeArrows(intent, floor, x, z, rot, building.cross or (rot + 1) % 4)
+	elseif #Openings.of(typeId, rot) == 0 then
 		-- Part of a line: one arrow, the way it sends things.
 		addArrow(intent, farFloor or floor, x, z, rot)
 	end
@@ -372,7 +416,12 @@ function Intent.place(preview: Preview.Preview, hand: Hand, typeId: string): Int
 		drawNodes(intent, preview, floor, x, z)
 	end
 	local isTwin = explainTaken(intent, preview, { typeId = typeId, x = x, z = z, rot = rot }, floor, nil)
-	drawBuilding(intent, hand, { typeId = typeId, tier = tier, config = config, x = x, z = z, rot = rot })
+	local cross = if Kinds.of[typeId] == "bridge" then crossingAt(preview, floor, x, z, rot) else nil
+	drawBuilding(
+		intent,
+		hand,
+		{ typeId = typeId, tier = tier, config = config, x = x, z = z, rot = rot, cross = cross }
+	)
 	wakeAround(intent, preview, floor, cellsOf(typeId, x, z, rot))
 	if isTwin then
 		intent.isTwin = true
@@ -604,6 +653,12 @@ function Intent.belts(preview: Preview.Preview, hand: Hand, drag: Drag?): Intent
 			end
 		end
 	end
+	for _, step in plan.steps do
+		local there = scratch:at(floor, step.x, step.z)
+		if step.action == "bridge" and there then
+			addBridgeArrows(intent, floor, step.x, step.z, there.rot, step.rot)
+		end
+	end
 	if plan.changes > 0 then
 		addArrow(intent, floor, last.x, last.z, last.rot)
 	end
@@ -750,6 +805,10 @@ function Intent.point(preview: Preview.Preview, hand: Hand, pointed: number?, co
 	local building = if pointed then preview:building(pointed) else nil
 	if building then
 		table.insert(intent.scene.outlines, { id = building.id, color = color })
+		if Kinds.of[building.typeId] == "bridge" then
+			local cross = Layout.crossing(preview.layout, building :: any)
+			addBridgeArrows(intent, building.floor, building.x, building.z, building.rot, cross)
+		end
 	end
 	return intent
 end
