@@ -258,7 +258,11 @@ describe("Quote", function()
 		for _, quests in Content.quests do
 			for _, quest in quests do
 				for _, unlock in quest.unlocks do
-					if unlock.kind == "building" and table.find(Quote.parts, unlock.id) and not table.find(order, unlock.id) then
+					if
+						unlock.kind == "building"
+						and table.find(Quote.parts, unlock.id)
+						and not table.find(order, unlock.id)
+					then
 						table.insert(order, unlock.id)
 					end
 				end

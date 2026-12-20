@@ -467,14 +467,24 @@ describe("the HUD's layout", function()
 		end
 	end)
 
-	it("keeps the Stop button on the line over the build bar clear of the slots, and easy to hit", function()
-		for _, compact in { false, true } do
-			local bar = HudLayout.of(compact).bar
-			-- It stands out past the line by the same amount above and below, never as far as the slots.
-			expect((bar.stop.height - bar.tip) / 2 <= bar.tipGap).toBe(true)
-			expect(bar.stop.height >= bar.tip).toBe(true)
-			-- Wide enough for the cross, "Stop" and the key.
-			expect(bar.stop.width >= bar.stop.height * 2.5).toBe(true)
+	it("puts the building slots in the middle of the screen, with the tools apart from them", function()
+		for _, screen in SCREENS do
+			local placed, laid = place(screen, { order = true, guide = false, rush = false, building = true })
+			local bar, tools = placed.bar :: HudLayout.Rect, placed.tools :: HudLayout.Rect
+			local look = HudLayout.of(laid.compact)
+			-- In the middle by themselves, but for the shift that keeps a phone's slots clear of its jump buttons.
+			expect(math.abs((bar.left + bar.right) / 2 - (laid.width / 2 + look.centreShift)) < 0.5).toBe(true)
+			expect(math.abs(bar.right - bar.left - HudLayout.barWidth(laid.compact)) < 0.01).toBe(true)
+			if HudLayout.overlaps(bar, tools) then
+				error(`the tools cover the slots on {screen.name}`)
+			end
+			if screen.touch then
+				expect(HudLayout.leftTools(placed) ~= nil).toBe(true)
+			else
+				-- In the bottom-right corner, clear of the layer buttons above them.
+				expect(tools.right).toBe(laid.width - look.margin)
+				expect(placed.gauge.bottom <= tools.top).toBe(true)
+			end
 		end
 	end)
 end)

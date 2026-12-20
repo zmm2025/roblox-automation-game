@@ -124,7 +124,7 @@ end
 -- reaches, and how far right it reaches beside a card from `top` to `bottom`.
 local function leftColumn(placed: HudLayout.Placed, top: number, bottom: number): (number, number)
 	local right, lowest = 0, 0
-	for _, one in { placed.cash, placed.bag, placed.tools } :: { Rect? } do
+	for _, one in { placed.cash, placed.bag, HudLayout.leftTools(placed) } :: { Rect? } do
 		if one then
 			lowest = math.max(lowest, one.bottom)
 			if one.top < bottom and top < one.bottom then
