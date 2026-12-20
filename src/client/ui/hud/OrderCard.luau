@@ -1,8 +1,9 @@
 --!strict
 --# selene: allow(mixed_table)
--- The current Core Order: what to sell, how far along it is, and what it unlocks. Once its target is met it waits,
--- pulsing, for a tap that claims it; after a layer's last one, a tap breaks through to the next layer. Until then a tap
--- shows how to make it (`onActivated`).
+-- The current Core Order: which of the layer's quests it is ("Quest 3/9", which opens the list of them), what to sell,
+-- how far along it is, and what it unlocks. Once its target is met it waits, pulsing, for a tap that claims it; after a
+-- layer's last one, a tap breaks through to the next layer, or, where that layer needs a Recore first, opens the Recore.
+-- Until then a tap shows how to make it (`onActivated`).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -20,6 +21,7 @@ local Store = require("../../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Text = require(ReplicatedStorage.Shared.util.Text)
 local Theme = require("../Theme")
+local Tooltip = require("../components/Tooltip")
 local Vide = require(ReplicatedStorage.Packages.Vide)
 local Wording = require("../Wording")
 
@@ -107,9 +109,25 @@ return function(props: Props): any
 		return order ~= nil and order.claimable == true
 	end
 
-	-- Waiting for the player: to claim it, or to break through.
+	-- The layer's quests are all done, and the way on is a Recore.
+	local function recore(): boolean
+		local order = Store.order()
+		return order ~= nil and order.recore == true
+	end
+
+	-- Waiting for the player: to claim it, to break through, or to Recore.
 	local function waiting(): boolean
-		return (claimable() or ready()) and not celebrating()
+		return (claimable() or ready() or recore()) and not celebrating()
+	end
+
+	-- "Quest 3/9", for the heading or the badge.
+	local function questCount(): string
+		local order = Store.order()
+		if order == nil or order.total == nil or order.total == 0 then
+			return ""
+		end
+		local number = math.clamp(order.number or 1, 1, order.total)
+		return Text.fill(Strings.orders.count, { count = number, total = order.total })
 	end
 
 	-- The name of the layer that is ready, and what is said for it.
@@ -125,8 +143,8 @@ return function(props: Props): any
 			Quests.claim()
 		elseif ready() then
 			Quests.breakThrough()
-		elseif Quests.isRecore() then
-			Quests.recore()
+		elseif recore() then
+			Store.openScreen("recore")
 		else
 			props.onActivated()
 		end
@@ -164,6 +182,8 @@ return function(props: Props): any
 		tooltip = function(): string?
 			if claimable() then
 				return Strings.orders.claimTip
+			elseif recore() then
+				return Strings.orders.recoreTip
 			elseif ready() then
 				return Text.fill(Strings.orders.breakThroughTip, { name = nextName() })
 			end
@@ -188,7 +208,7 @@ return function(props: Props): any
 					if order == nil then
 						return "gem"
 					end
-					return if order.ready then "core" else order.itemId
+					return if order.recore then "recore" elseif order.ready then "core" else order.itemId
 				end,
 				size = tile * 0.8,
 				AnchorPoint = Vector2.new(0.5, 0.5),
@@ -196,29 +216,65 @@ return function(props: Props): any
 			}),
 		}),
 
-		if layout.heading > 0
-			then Label({
-				Name = "Heading",
-				Text = function()
-					local order = Store.order()
-					if order and order.claimable and not celebrating() then
-						-- The title says what was done.
-						return Strings.orders.met
-					end
-					return Strings.orders.title
-				end,
-				size = layout.heading,
-				color = Theme.colors.gold,
-				Position = UDim2.fromOffset(right, pad - 2),
-				Size = UDim2.new(1, -right - pad, 0, layout.heading + 4),
-				TextXAlignment = Enum.TextXAlignment.Left,
-			})
-			else nil,
+		-- Which of the layer's quests this is. A button of its own, over the card: it opens the list of them all.
+		New("TextButton")({
+			Name = "Count",
+			Text = "",
+			AutoButtonColor = false,
+			Selectable = false,
+			BackgroundTransparency = 1,
+			Position = if layout.heading > 0
+				then UDim2.fromOffset(right - 4, pad - 4)
+				else UDim2.fromOffset(pad - 3, pad + tile - 13),
+			AutomaticSize = Enum.AutomaticSize.X,
+			Size = UDim2.fromOffset(0, if layout.heading > 0 then layout.heading + 8 else 16),
+			ZIndex = 30,
+			Visible = function()
+				return questCount() ~= ""
+			end,
+			Activated = function()
+				Store.openQuests(Store.deepestFloor())
+			end,
+			Tooltip.attach(Strings.orders.countTip),
+			New("Frame")({
+				Name = "Chip",
+				AutomaticSize = Enum.AutomaticSize.X,
+				Size = UDim2.fromScale(0, 1),
+				BackgroundColor3 = Theme.colors.ink,
+				BackgroundTransparency = 0.35,
+				ZIndex = 30,
+				Shape.corner(Theme.radius.round),
+				New("UIPadding")({
+					PaddingLeft = UDim.new(0, 4),
+					PaddingRight = UDim.new(0, if layout.heading > 0 then 8 else 5),
+				}),
+				New("UIListLayout")({
+					FillDirection = Enum.FillDirection.Horizontal,
+					VerticalAlignment = Enum.VerticalAlignment.Center,
+					Padding = UDim.new(0, 3),
+					SortOrder = Enum.SortOrder.LayoutOrder,
+				}),
+				if layout.heading > 0
+					then Icon({ name = "list", size = layout.heading + 2, LayoutOrder = 1, ZIndex = 31 })
+					else nil,
+				Label({
+					Text = questCount,
+					size = if layout.heading > 0 then layout.heading else 11,
+					color = Theme.colors.gold,
+					AutomaticSize = Enum.AutomaticSize.X,
+					Size = UDim2.fromScale(0, 1),
+					LayoutOrder = 2,
+					ZIndex = 31,
+				}),
+			}),
+		}),
 		Label({
 			Name = "Title",
 			Text = text(function(order)
 				if celebrating() then
 					return Strings.orders.complete
+				elseif order.recore then
+					return Text.fill(Strings.orders.recoreTitle, { layer = order.nextLayer or 0 })
 				elseif order.ready then
 					return Text.fill(Strings.orders.layerDone, { layer = Store.deepestFloor() })
 				elseif order.claimable then
@@ -228,7 +284,8 @@ return function(props: Props): any
 				return Wording.orderTitle(order)
 			end),
 			size = layout.title,
-			fit = true,
+			-- Smaller to fit, and smoothly so as the card breathes.
+			shrink = layout.width - right - pad,
 			Position = UDim2.fromOffset(right, titleTop),
 			Size = UDim2.new(1, -right - pad, 0, layout.title + 3),
 			TextXAlignment = Enum.TextXAlignment.Left,
@@ -266,17 +323,21 @@ return function(props: Props): any
 			Anchors.set("orderClaim"),
 			Shape.corner(Theme.radius.round),
 			Shape.fill(function()
-				return if ready() then Theme.fills.pink else Theme.fills.green
+				return if ready() or recore() then Theme.fills.pink else Theme.fills.green
 			end),
 			Shape.outline(Theme.stroke.thin),
 			-- Gently, as the card breathes too, so it stays inside it.
 			New("UIScale")({ Motion.breathe(waiting, 1.04) }),
 			Label({
 				Text = function()
+					if recore() then
+						return Strings.orders.recoreButton
+					end
 					return if ready() then Strings.orders.breakThrough else Strings.orders.claim
 				end,
 				size = layout.barText + 2,
-				fit = true,
+				-- Sized from its words, not by TextScaled, so that it grows and shrinks smoothly as it breathes.
+				shrink = layout.width - right - pad - 20,
 				Size = UDim2.fromScale(1, 1),
 			}),
 		}),
@@ -295,7 +356,9 @@ return function(props: Props): any
 			Icon({
 				name = function()
 					local order = Store.order()
-					if order and order.ready then
+					if order and order.recore then
+						return "recore"
+					elseif order and order.ready then
 						return "core"
 					elseif order == nil or order.rewardKey == nil then
 						return "lock"
@@ -308,7 +371,7 @@ return function(props: Props): any
 			}),
 			Label({
 				Text = text(function(order)
-					if order.ready then
+					if order.ready or order.recore then
 						return Text.fill(Strings.orders.breakThroughTo, { name = nextName() })
 					elseif order.rewardKey == nil then
 						return ""
@@ -318,7 +381,7 @@ return function(props: Props): any
 				size = layout.reward,
 				color = Theme.colors.mint,
 				-- Smaller, rather than longer than the card.
-				fit = true,
+				shrink = layout.width - rewardLeft - pad - layout.reward - 9,
 				TextXAlignment = Enum.TextXAlignment.Left,
 				Size = UDim2.new(1, -(layout.reward + 4) - 5, 1, 0),
 				LayoutOrder = 2,

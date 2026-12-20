@@ -5,6 +5,7 @@
 -- between where they were a tick ago and where they are now. Parts are reused from one item to the next.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Budget = require(script.Parent.Budget)
 local Colors = require(script.Parent.Colors)
@@ -753,6 +754,58 @@ function Items.findRare(plotIndex: number, variantId: string, near: Vector3?): (
 		end
 	end
 	return bestUid, bestAt
+end
+
+-- A copy of an item, bigger, turning slowly in the air at `at` and glowing in a colour, for `seconds`: so that a rare
+-- find that has just sold stays in sight for its reveal. Not part of the belts: nothing else sees it.
+function Items.ghost(itemId: string, at: Vector3, glow: Color3, seconds: number)
+	if Visuals.items[itemId] == nil or host == nil then
+		return
+	end
+	local kind = kindOf(itemId)
+	local scale = 1.6
+	local made: { { part: BasePart, offset: CFrame } } = {}
+	for index, piece in kind.pieces do
+		local part = piece.part:Clone()
+		part.Name = "Ghost"
+		part.Anchored = true
+		part.CanCollide = false
+		part.CanQuery = false
+		part.CanTouch = false
+		part.CastShadow = false
+		part.Color = kind.colors[index]
+		part.Size = piece.size * scale
+		part.Parent = host
+		table.insert(made, { part = part, offset = scaled(piece, scale) })
+	end
+	if #made == 0 then
+		return
+	end
+	local light = Instance.new("PointLight")
+	light.Color = glow
+	light.Range = 10
+	light.Brightness = 3
+	light.Shadows = false
+	light.Parent = made[1].part
+	local started = os.clock()
+	local turning: RBXScriptConnection
+	turning = RunService.Heartbeat:Connect(function()
+		local age = os.clock() - started
+		if age >= seconds then
+			turning:Disconnect()
+			for _, one in made do
+				one.part:Destroy()
+			end
+			return
+		end
+		-- In and out with a little pop, bobbing gently as it turns.
+		local grow = math.min(age / 0.2, 1) * math.min((seconds - age) / 0.25, 1)
+		local frame = CFrame.new(at + Vector3.yAxis * math.sin(age * 3) * 0.3) * CFrame.Angles(0, age * 2.4, 0)
+		for _, one in made do
+			local offset = one.offset
+			one.part.CFrame = frame * (offset.Rotation + offset.Position * grow)
+		end
+	end)
 end
 
 -- Plots ---------------------------------------------------------------------------------------------------------------

@@ -43,12 +43,12 @@ Everything here is data, not code: items, buildings, recipes, nodes, quests, and
 | Variant | Multiplier~ | Base mean time between~ |
 | --- | --- | --- |
 | none | 1 | - |
-| `shiny` (Sparkling) | 10 | 90 s |
+| `shiny` (Shiny) | 10 | 90 s |
 | `golden` (Golden) | 50 | 10 min |
 | `prismatic` (Prismatic) | 500 | 100 min |
 | `voidheart` (Cosmic) | 5,000 | 17 h |
 
-Variants are rolled by the server on a per-plot clock (exponential waiting times scaled by the player's luck) and applied to a random active drill's next item (whatever it produces next, including a Bolt Crystal on a mixed vein). The guaranteed first Sparkling is forced onto the next ore when layer-1 Core Quest 3 reaches 5 of 10 Sun Bars (`sunstone_bar`), so the player sees it ride through the Forge and keep its shine.
+Variants are rolled by the server on a per-plot clock (exponential waiting times scaled by the player's luck) and applied to a random active drill's next item (whatever it produces next, including a Bolt Crystal on a mixed vein). The guaranteed first Shiny is forced onto the next ore when layer-1 Core Quest 3 reaches 5 of 10 Sun Bars (`sunstone_bar`), so the player sees it ride through the Forge and keep its shine.
 
 ## 3. Buildings
 
@@ -238,9 +238,8 @@ Currencies use three ids: `cash` (Cash), `sparks` (Sparks, play-earned), and `sh
 | Source | Amount |
 | --- | --- |
 | First discovery of an item (Collection claim) | 5 Sparks |
-| First Sparkling / Golden / Prismatic / Cosmic of an item (Collection claim) | 5 / 15 / 50 / 250 Sparks |
+| First Shiny / Golden / Prismatic / Cosmic of an item (Collection claim) | 5 / 15 / 50 / 250 Sparks |
 | Core Quest complete | 3 Sparks (10 for a layer's last quest) |
-| Each goal but the last of a Core Quest that has several | 1 Spark |
 | Finale | 500 Sparks, the first time only |
 | Rush Quest complete | 3 Sparks, plus Cash equal to 150 s of current income |
 | Giant Geode cracked | 5 Sparks, plus 3 gems |
@@ -250,7 +249,7 @@ Currencies use three ids: `cash` (Cash), `sparks` (Sparks, play-earned), and `sh
 
 ## 9. Layers 4-6
 
-The ideas behind the last three layers. Their Core Quests, node layouts, and prices are in the sections above. Display names are chosen to avoid clashes with currencies (Sparks, Core Shards) and variants (Sparkling).
+The ideas behind the last three layers. Their Core Quests, node layouts, and prices are in the sections above. Display names are chosen to avoid clashes with currencies (Sparks, Core Shards) and variants (Shiny).
 
 Principles carried over from layers 1-3:
 
@@ -283,7 +282,7 @@ Principles carried over from layers 1-3:
 | `volt_coil` | Volt Coil | part | 150 | Forge: 1 `voltite_ore` |
 | `storm_battery` | Storm Battery | product | 1,500 | Crafter: 2 `volt_coil` + 1 `heat_engine` |
 
-- **Mixed veins:** layer 5's headline for every player is mixed veins and Bolt Crystal boosted recipes. Storm Vault ore nodes output a repeating cycle of three Voltite (`voltite_ore`) followed by one Bolt Crystal (`bolt_crystal`). Hand mining a mixed vein follows the same pattern (every fourth hit gives Bolt Crystals instead of Voltite). A variant roll lands on the drill's next item whatever it is, so a Bolt Crystal can be Sparkling. A Forge can't use Bolt Crystals, so a mixed belt into a Forge stops at the first one, and the Forge says it **can't use** them. A Sorter set to Voltite in front of it sends the Voltite on and the Bolt Crystals aside, to a Generator, a boosted Crafter, or a Cash Portal. A Crafter making double Volt Coils uses both, so a mixed belt can feed it directly.
+- **Mixed veins:** layer 5's headline for every player is mixed veins and Bolt Crystal boosted recipes. Storm Vault ore nodes output a repeating cycle of three Voltite (`voltite_ore`) followed by one Bolt Crystal (`bolt_crystal`). Hand mining a mixed vein follows the same pattern (every fourth hit gives Bolt Crystals instead of Voltite). A variant roll lands on the drill's next item whatever it is, so a Bolt Crystal can be Shiny. A Forge can't use Bolt Crystals, so a mixed belt into a Forge stops at the first one, and the Forge says it **can't use** them. A Sorter set to Voltite in front of it sends the Voltite on and the Bolt Crystals aside, to a Generator, a boosted Crafter, or a Cash Portal. A Crafter making double Volt Coils uses both, so a mixed belt can feed it directly.
 - **Sorter (`sorter`, 1 x 1, free, from layer 2 quest 1):** decides where Bolt Crystals go (boosted Crafters, Generators, or the Core). Sends one chosen filtered item (or `any_variant`) straight ahead and splits everything else left and right round-robin. Configured via a filter picker in build mode. Shares belt tiers.
 - **Boosted recipes:** recipes that spend Bolt Crystals (`bolt_crystal`) to boost output. They are locked until unlocked by their Core Quest (tracked in a per-plot unlocked-recipe set in the sim). When a machine has all inputs for an unlocked boosted recipe, it prefers that recipe over the plain one.
   - Crafter: 1 `voltite_ore` + 1 `bolt_crystal` -> 2 `volt_coil` (double Volt Coils, layer 5 quest 2)
@@ -343,4 +342,4 @@ Everything in the factory, the caves and the menus has its own model or icon. Th
 
 Nothing is built from plain parts any more. The Star Beacon is stacked from three models (base, one segment per tier, and the crown with the star), tinted with its tier's colour; the meteors, the Giant Geode's three stages and the event stage have their own models too (kit 5). The crown that stood over a Hyper Vein (`hyper_vein_fx`) is no longer used: the vein now shows on the node itself.
 
-Every interface icon that is not an item or a building is flat, in the style in [Interface icons](art-style.md#interface-icons): the pickaxe, Belt Speed, Core Boost, power (`bolt`), the Core, the Star Beacon, Shop, Recore, travel (layer travel notices) and the stuck line chip. Some are still drawn from shapes: the meteor, crown, coin and the build tools. Sparks have their own icon (`sparks`, a blue four-point star shard). The rarity and variant marks (`circle`, `triangle`, `diamond`, `hexagon`, `star`, `burst`, `heart` and the Sparkling `sparkle`, also used for Any Rare) are art drawn in greys, so they take the colour they are shown in.
+Every interface icon that is not an item or a building is flat, in the style in [Interface icons](art-style.md#interface-icons): the pickaxe, Belt Speed, Core Boost, power (`bolt`), the Core, the Star Beacon, Shop, Recore, travel (layer travel notices) and the stuck line chip. Some are still drawn from shapes: the meteor, crown, coin and the build tools. Sparks have their own icon (`sparks`, a blue four-point star shard). The rarity and variant marks (`circle`, `triangle`, `diamond`, `hexagon`, `star`, `burst`, `heart` and the Shiny `sparkle`, also used for Any Rare) are art drawn in greys, so they take the colour they are shown in.

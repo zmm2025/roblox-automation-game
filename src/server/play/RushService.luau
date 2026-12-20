@@ -137,6 +137,17 @@ function RushService.expire(player: Player): boolean
 	return true
 end
 
+-- Finishes a player's Rush Quest now, as if the rest had just sold. For testing.
+function RushService.win(player: Player): boolean
+	local runner = runners[player]
+	local active = runner and runner.rush.active
+	if runner == nil or active == nil then
+		return false
+	end
+	handle(player, Rush.count(runner.rush, { [active.item] = { plain = active.count - active.sold } }))
+	return true
+end
+
 local sinceStepped = 0
 
 function RushService.init()

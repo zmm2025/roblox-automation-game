@@ -161,8 +161,8 @@ return {
 
 	variants = {
 		shiny = {
-			name = "Sparkling",
-			banner = "Sparkling drop! 10x cash",
+			name = "Shiny",
+			banner = "Shiny drop! 10x cash",
 		},
 		golden = {
 			name = "Golden",
@@ -282,6 +282,13 @@ return {
 
 	orders = {
 		title = "Core Quest",
+		-- In the card's heading: which of the layer's quests this is. Tapping it opens the quest list.
+		count = "Quest {count}/{total}",
+		countTip = "See all of this layer's quests",
+		-- The layer's quests are all claimed and the next layer needs a Recore first: the card says so, with a button.
+		recoreTitle = "Recore to reach Layer {layer}",
+		recoreButton = "Recore",
+		recoreTip = "Tap to open the Recore",
 		sell = "Sell {count}x {item}",
 		-- Only what a belt brings counts, not what the player carries.
 		sellBelt = "Sell {count}x {item} from a Drill",
@@ -332,6 +339,7 @@ return {
 		-- On the unlock card for a boosted recipe.
 		recipeCard = "Boosted Recipe!",
 		sparkReward = "Quest reward! +{count} Sparks",
+		sparkRewardOne = "Quest reward! +{count} Spark",
 		-- A quest whose target is met waits on the card for the player to claim it.
 		met = "Quest done!",
 		claim = "Claim!",
@@ -358,7 +366,12 @@ return {
 			expired = "Rush Quest time ran out",
 			progress = "{count}/{target}",
 			reward = "+{cash} and {sparks} Sparks",
+			rewardOne = "+{cash} and 1 Spark",
 			sparks = "+{count} Sparks",
+			-- What the card says for a few seconds when it ends, in place of what it asked for.
+			won = "Rush Quest done!",
+			missed = "Rush Quest missed",
+			missedNote = "Out of time",
 		},
 	},
 
@@ -453,10 +466,6 @@ return {
 			touch = "Tap a {part}, then Upgrade",
 			gamepad = "Aim at a {part}, press {key} to Upgrade",
 		},
-		-- A tip: a building that can go up a Level, and they can pay for it. Plain words, not "it runs 2x" (G118 to G120).
-		upgrade_tip = {
-			prompt = "Upgrade a {part}",
-		},
 		-- A quest asks for more of a building than there are.
 		place_part = {
 			prompt = "Place another {part}",
@@ -476,10 +485,6 @@ return {
 		-- A quest for something an earlier layer makes. {layer} is that layer.
 		go_floor = {
 			prompt = "Go to Layer {layer} to make more",
-		},
-		-- An upgrade worth buying. {name} is the upgrade, and {why} what it does, from `upgradeWhy`.
-		open_shop = {
-			prompt = "Open the Shop for {name}",
 		},
 		go_home = {
 			prompt = "Head back to your mine",
@@ -529,7 +534,7 @@ return {
 		},
 		-- Said once, as a notice, the first time each comes up. {times} is what it sells for.
 		first_shiny = {
-			prompt = "A Sparkling find! It sells for {times}x",
+			prompt = "A Shiny find! It sells for {times}x",
 		},
 		first_vein = {
 			prompt = "Hyper Vein! Hit it {hits} times: this floor runs {times}x faster",
@@ -539,10 +544,6 @@ return {
 		},
 		first_meteor = {
 			prompt = "A meteor landed! Mine it for loot",
-		},
-		-- Once a second layer is open, pointing at the layer numbers on the right.
-		travel = {
-			prompt = "Tap a layer number to travel there",
 		},
 	} :: { [string]: { prompt: string, keyboard: string?, touch: string?, gamepad: string?, why: string? } },
 
@@ -582,6 +583,7 @@ return {
 			cash = "+{cash}",
 			gemCash = "+{cash} from {count} gems",
 			sparks = "+{count} Sparks",
+			spark = "+{count} Spark",
 			event = "Event reward",
 			geodeEscaped = "Giant Geode got away",
 			rush = "Rush Quest done!",
@@ -599,8 +601,12 @@ return {
 			questCount = "Quest {count}/{total}",
 			-- When they are all done and the next layer waits for the player.
 			questsDone = "Ready!",
-			-- Shown once beside the bar, and again when it is tapped.
+			-- When they are all done but the next layer stays shut until a Recore.
+			recoreNeeded = "Recore needed",
+			-- The tooltip on the meter under the shaft, which opens the quest list.
 			questsHint = "Finish all {total} Core Quests to break through to the next layer",
+			recoreHint = "Recore to reach Layer {layer}",
+			listHint = "Tap to see this layer's quests",
 			-- Tapping the next layer while it is ready breaks through.
 			breakThroughTip = "{name}: tap to break through",
 		},
@@ -1060,12 +1066,48 @@ return {
 	},
 
 	-- A rare find, as it happens.
+	-- Optional advice, on the chip at the bottom of the screen: five words at most. See state/Tips.
+	tips = {
+		upgrade_part = "Upgrade a {part}",
+		join_drill = "Belt your loose Drill",
+		shop_upgrade = "{name} in the Shop",
+		travel = "Tap a layer to ride",
+		spend_sparks = "Spend Sparks in the Shop",
+		-- A machine that holds its Drills up: see the guide's `bottleneck_more`.
+		bottleneck_more = "Add a second {part}",
+		-- A machine fed two things on one belt: see the guide's `bottleneck_sides`.
+		bottleneck_sides = "Feed inputs from separate sides",
+	},
+	tipChip = {
+		dismiss = "Tap to hide",
+	},
+	-- The Sparks counter's tooltip: what Sparks are for, or when the first thing they buy goes on sale.
+	sparks = {
+		spend = "Spend Sparks in the Shop",
+		locked = "Sparks buy upgrades from Layer {layer}, Quest {quest}",
+	},
+
+	-- The list of a layer's Core Quests, opened from the count on the quest card.
+	questList = {
+		title = "Core Quests",
+		layer = "Layer {layer}",
+		progress = "{count}/{target}",
+		done = "Done",
+		breakThrough = "Break through",
+		recore = "Recore",
+	},
+
 	reveals = {
 		look = "Look!",
 		slam = "{variant} {item}!",
 		slamUnknown = "{variant}!",
 		multiplier = "{count}x CASH!",
 		salePopup = "+{cash} ({count}x!)",
+		-- On the card at the bottom of the screen that names a rare find while the camera is on it: its variant and item
+		-- (or only its variant when the item isn't known), and what it multiplies its price by.
+		findTitle = "{variant} {item}!",
+		findUnknown = "{variant} find!",
+		findWorth = "{count}x cash",
 		-- Over a rare item as it sells: its variant's name, in the variant's colour, and what it fetched.
 		saleNamed = "{variant}! +{cash} ({count}x!)",
 	},

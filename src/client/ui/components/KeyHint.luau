@@ -20,14 +20,16 @@ export type Props = {
 	[any]: any,
 }
 
--- For keys whose own name is too long.
+-- For keys whose own name is too long, or blank: Space's own string is a space, which drew an empty keycap.
 local SHORT: { [Enum.KeyCode]: string } = {
 	[Enum.KeyCode.LeftControl] = "Ctrl",
 	[Enum.KeyCode.Escape] = "Esc",
+	[Enum.KeyCode.Space] = "Space",
+	[Enum.KeyCode.Return] = "Enter",
 }
 
 local function keyName(key: Enum.KeyCode): string
-	local name = SHORT[key] or UserInputService:GetStringForKeyCode(key)
+	local name = SHORT[key] or (string.gsub(UserInputService:GetStringForKeyCode(key), "%s", ""))
 	return if name ~= "" then name else key.Name
 end
 

@@ -86,8 +86,6 @@ local function coveredBy(hud: CardSpot.Hud, spot: CardSpot.Spot, size: Point): {
 	local named: { [string]: HudLayout.Rect? } = HudLayout.rects(hud.placed)
 	named.banner = hud.placed.banner
 	named.guide = hud.placed.guide
-	local lane = hud.placed.lane
-	named.lane = { left = lane.right - hud.laneWidth, top = lane.top, right = lane.right, bottom = lane.bottom }
 	local look = HudLayout.of(hud.compact)
 	if hud.jump == nil then
 		local x, y = hud.screen.x - look.margin, hud.screen.y - look.margin

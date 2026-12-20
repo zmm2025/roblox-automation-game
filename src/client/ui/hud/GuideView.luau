@@ -52,6 +52,13 @@ local KEY = "{key}"
 
 local RING_ROUND = Placed.RING_ROUND
 
+-- The soft glow round what the guide points at, from the inside out: each band wider and fainter.
+local GLOW_BANDS = {
+	{ thickness = 4, transparency = 0.25 },
+	{ thickness = 10, transparency = 0.6 },
+	{ thickness = 18, transparency = 0.82 },
+}
+
 local function Line(compact: boolean): any
 	local look = HudLayout.of(compact).guide
 	local fullText = if compact then TEXT.compact else TEXT.regular
@@ -239,14 +246,40 @@ local function Finger(): any
 		Visible = false,
 		ZIndex = 8,
 	})
+	-- What it points at glows softly in gold round its edge, as a find's card does: bands that fade outwards, which
+	-- breathe in strength but never in size, so the thing never seems to move. Never a hard ring (BRIEF: no outline
+	-- rings), and see-through enough that a keycap on the button's corner still reads through it.
+	local glows: { UIStroke } = {}
+	local bands: { any } = {}
+	for index, band in GLOW_BANDS do
+		local stroke = New("UIStroke")({
+			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+			Color = Theme.colors.gold,
+			Thickness = band.thickness,
+			Transparency = band.transparency,
+		})
+		table.insert(glows, stroke)
+		table.insert(
+			bands,
+			New("Frame")({
+				Name = `Glow{index}`,
+				BackgroundTransparency = 1,
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(0.5, 0.5),
+				Size = UDim2.fromScale(1, 1),
+				ZIndex = 7,
+				Shape.corner(14),
+				stroke,
+			})
+		)
+	end
 	local ring: Frame = New("Frame")({
 		Name = "Ring",
 		BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Visible = false,
 		ZIndex = 7,
-		Shape.corner(18),
-		Shape.outline(5, Theme.colors.gold),
+		bands,
 	})
 	local note: TextLabel = Label({
 		Name = "Note",
@@ -256,7 +289,6 @@ local function Finger(): any
 		Visible = false,
 		ZIndex = 8,
 	})
-	local ringStroke = ring:FindFirstChildOfClass("UIStroke") :: UIStroke
 	local root: Frame = New("Frame")({
 		Name = "Finger",
 		BackgroundTransparency = 1,
@@ -296,10 +328,14 @@ local function Finger(): any
 			ring.Position = UDim2.fromOffset(middle.X / scale, middle.Y / scale)
 			-- Closer and thinner on a phone, where what is beside the target is close to it.
 			local compact = Vide.untrack(Viewport.compact)
-			-- Round a whole card it stays close, inside the room HudLayout leaves over the guide's line.
-			local grow = if whole then 2 + 4 * beat elseif compact then 4 + 4 * beat else 10 + 8 * beat
-			ring.Size = UDim2.fromOffset(span.X / scale + grow, span.Y / scale + grow)
-			ringStroke.Thickness = if compact then 3 else 5
+			-- It sits on the edge of what it points at and stays that size: only its strength breathes.
+			ring.Size = UDim2.fromOffset(span.X / scale, span.Y / scale)
+			for index, stroke in glows do
+				local band = GLOW_BANDS[index]
+				local thickness = if compact then band.thickness * 0.6 else band.thickness
+				stroke.Thickness = thickness
+				stroke.Transparency = band.transparency + (1 - band.transparency) * 0.35 * (1 - beat)
+			end
 			ring.Visible = true
 			if middle.X < size.X * 0.2 then
 				aim(at.X + span.X, middle.Y, 90, beat)

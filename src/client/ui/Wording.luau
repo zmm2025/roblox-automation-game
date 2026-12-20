@@ -68,6 +68,12 @@ function Wording.building(id: string): string
 	return lookUp(Strings.buildings, id).name
 end
 
+-- What some Sparks earned are said as: "+1 Spark", "+3 Sparks".
+function Wording.sparks(count: number): string
+	local earned = Strings.hud.earned
+	return Text.fill(if count == 1 then earned.spark else earned.sparks, { count = count })
+end
+
 function Wording.item(id: string): string
 	return lookUp(Strings.items, id).name
 end

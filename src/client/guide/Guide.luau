@@ -33,6 +33,7 @@ local Steps = require(script.Parent.Steps)
 local Store = require("../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Text = require(ReplicatedStorage.Shared.util.Text)
+local Tips = require("../state/Tips")
 local Trace = require(script.Parent.Trace)
 local Upgrades = require(ReplicatedStorage.Shared.rules.Upgrades)
 local Veins = require("../play/Veins")
@@ -660,17 +661,37 @@ local function slotAction(part: string): string
 	return "ToggleBuild"
 end
 
--- An upgrade's name, and what it is good for.
-local function upgradeValues(id: string): Values
-	return { name = Wording.upgrade(id), why = Strings.upgradeWhy[id] or "" }
+-- Showing it ----------------------------------------------------------------------------------------------------------
+
+-- The guide's tip that is up, if any, and with what: it goes once the suggestion no longer fits. See Tips.
+local tipShown: string? = nil
+local tipValues = ""
+
+local function endTip()
+	if tipShown then
+		Tips.hide(tipShown)
+		tipShown = nil
+	end
 end
 
--- Showing it ----------------------------------------------------------------------------------------------------------
+-- Asks for a tip, or none, in place of the one that is up.
+local function showTip(id: string?, values: Values?)
+	local key = if values then table.concat({ values.part or "", values.item or "", values.name or "" }, "|") else ""
+	if id ~= tipShown or key ~= tipValues then
+		endTip()
+	end
+	if id then
+		tipShown = id
+		tipValues = key
+		Tips.show(id, values)
+	end
+end
 
 local function nothing()
 	spotFor = nil
 	Pointer.show(nil)
 	Store.setGuide(nil, nil)
+	endTip()
 end
 
 local function show(
@@ -790,19 +811,15 @@ local function travelTip(now: number): boolean
 	return false
 end
 
-local function tipOf(id: string, values: Values?, icon: string?): Store.Tip?
-	local line = lineFor(id, nil, nil, values)
-	return if line then { id = id, text = line.text, icon = icon } else nil
-end
-
--- The one thing worth suggesting now, if any: a machine that holds a line up, a building a quest has just let go up a
--- Level, an upgrade on sale, or the way between layers. Never the same as the step.
-local function pickTip(now: number, plotIndex: number, preview: Preview.Preview, step: Steps.Step?): Store.Tip?
+-- The one thing worth suggesting now, if any, as a tip (Strings.tips) and what to fill it with: a machine that holds a
+-- line up, a building a quest has just let go up a Level, an upgrade on sale, or the way between layers. Never the same
+-- as the step.
+local function pickTip(now: number, plotIndex: number, preview: Preview.Preview, step: Steps.Step?): (string?, Values?)
 	local _, standingOn = Aim.standing()
 	if standingOn then
 		local advice, values = bottleneckTip(plotIndex, preview, standingOn)
 		if advice then
-			return tipOf(advice, values, "bolt")
+			return advice, values
 		end
 	end
 	if step == nil or step.id ~= "upgrade_part" then
@@ -811,7 +828,7 @@ local function pickTip(now: number, plotIndex: number, preview: Preview.Preview,
 			local tier = Store.tiers()[kind] or 1
 			local lower = if tier >= 2 then lowerOf(preview, kind, tier)[1] else nil
 			if lower and Prices.upgrade(kind, lower.floor, lower.tier + 1) <= cash then
-				return tipOf("upgrade_tip", { part = Wording.building(kind) } :: Values, kind)
+				return "upgrade_part", { part = Wording.building(kind) } :: Values
 			end
 		end
 	end
@@ -823,12 +840,12 @@ local function pickTip(now: number, plotIndex: number, preview: Preview.Preview,
 	end
 	id = id or offer()
 	if id then
-		return tipOf("open_shop", upgradeValues(id), "upgrade")
+		return "shop_upgrade", { name = Wording.upgrade(id) } :: Values
 	end
 	if step == nil and travelTip(now) then
-		return tipOf("travel", nil, "layers")
+		return "travel", nil
 	end
-	return nil
+	return nil, nil
 end
 
 -- First times ---------------------------------------------------------------------------------------------------------
@@ -894,13 +911,11 @@ local function refresh()
 	FloorProps.setTreasure(isGems)
 	if Store.cinematic() or Store.quest() == 0 or type(plotIndex) ~= "number" then
 		nothing()
-		Store.setTip(nil)
 		return
 	end
 	local preview = Orders.preview()
 	if preview == nil then
 		nothing()
-		Store.setTip(nil)
 		return
 	end
 	local asked = askedBreak
@@ -959,7 +974,7 @@ local function refresh()
 		held = if isBuilding then part else nil,
 		dragging = BuildMode.isDragging(),
 	})
-	Store.setTip(pickTip(now, plotIndex, preview, shown))
+	showTip(pickTip(now, plotIndex, preview, shown))
 	if shown == nil then
 		lastId = nil
 		if isTracking and showBottleneck(plotIndex, preview) then
