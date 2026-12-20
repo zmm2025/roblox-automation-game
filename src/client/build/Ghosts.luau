@@ -1,6 +1,7 @@
 --!strict
 -- What build mode draws in the world: see-through buildings, coloured cells, arrows, and an outline round a building.
 
+local GeometryService = game:GetService("GeometryService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Colors = require(script.Parent.Parent.factory.Colors)
@@ -61,6 +62,9 @@ export type Slab = {
 	color: Color3,
 	corner: boolean,
 	alongX: boolean,
+	-- A corner's way out, and the side of its cell that items come in at.
+	rot: number?,
+	from: number?,
 	-- Lit up, for a highlight that has to stand out over items and belts, such as the run the Clear tool would empty.
 	glow: boolean?,
 }
@@ -114,7 +118,8 @@ local MOST_OUTLINES = 24
 local PLATE_HEIGHT = 0.12
 -- A slab lies just over a belt's deck and under its arrows, as wide as the deck.
 local SLAB_LIFT = 0.82
-local SLAB_HEIGHT = 0.04
+-- Thin enough that the ends of two slabs that meet never show as a line between them.
+local SLAB_HEIGHT = 0.004
 local SLAB_ACROSS = 3
 local SLAB_TRANSPARENCY = 0.45
 local GLOW_TRANSPARENCY = 0.25
@@ -140,6 +145,10 @@ local spare: { [string]: { Model } } = {}
 local spareCount = 0
 local plates: { Part } = {}
 local slabs: { Part } = {}
+-- A corner's slab is the deck's own L, round on the outside like the belt, so nothing of it shows past the rails. Made
+-- once, in two hands: the one that comes in from +z and the one from -z, both going out to +x.
+local cornerTemplates: { [boolean]: BasePart } = {}
+local corners: { BasePart } = {}
 local arrows: { ArrowParts } = {}
 local tags: { BillboardGui } = {}
 type TargetParts = { bars: { Part }, beam: Part }
@@ -151,11 +160,15 @@ local woken: { [Model]: boolean } = {}
 local scene: Scene? = nil
 local shakenAt = -math.huge
 
+-- Made further down, with the other slabs.
+local makeCorners: () -> ()
+
 function Ghosts.start()
 	local made = Instance.new("Folder")
 	made.Name = "Ghosts"
 	made.Parent = workspace
 	folder = made
+	makeCorners()
 end
 
 -- Models --------------------------------------------------------------------------------------------------------------
@@ -289,10 +302,103 @@ local function newSlab(): Part
 	return part
 end
 
+-- Makes the corner slabs' shapes from a straight piece in, one out and a round outer corner, in the background.
+function makeCorners()
+	-- Made thick, as the engine joins thin parts poorly, then pressed flat when used.
+	local thick = 0.4
+	for _, fromPlusZ in { true, false } do
+		task.spawn(function()
+			local side = if fromPlusZ then 1 else -1
+			local into = Pieces.block(Vector3.new(SLAB_ACROSS, thick, CELL / 2), Color3.new(1, 1, 1))
+			into.CFrame = CFrame.new(0, 0, side * CELL / 4)
+			local out = Pieces.block(Vector3.new(CELL / 2, thick, SLAB_ACROSS), Color3.new(1, 1, 1))
+			out.CFrame = CFrame.new(CELL / 4, 0, 0)
+			local round = Pieces.block(Vector3.new(thick, SLAB_ACROSS, SLAB_ACROSS), Color3.new(1, 1, 1))
+			round.Shape = Enum.PartType.Cylinder
+			round.CFrame = CFrame.Angles(0, 0, math.pi / 2)
+			local ok, made = pcall(function(): any
+				return GeometryService:UnionAsync(into, { out, round }, {
+					CollisionFidelity = Enum.CollisionFidelity.Box,
+					RenderFidelity = Enum.RenderFidelity.Precise,
+					SplitApart = false,
+				})
+			end)
+			local piece: any = ok and made[1]
+			if piece then
+				piece.Name = "Slab"
+				piece.UsePartColor = true
+				piece.Anchored = true
+				piece.CanCollide = false
+				piece.CanQuery = false
+				piece.CanTouch = false
+				piece.CastShadow = false
+				piece:SetAttribute("Thick", thick)
+				-- The piece's middle isn't the cell's: keep where the cell's middle is from it.
+				piece:SetAttribute("Centre", piece.CFrame:PointToObjectSpace(Vector3.zero))
+				cornerTemplates[fromPlusZ] = piece
+			end
+			into:Destroy()
+			out:Destroy()
+			round:Destroy()
+		end)
+	end
+end
+
+-- The rotation that turns +x to the way `dir` goes: 0 north (-z), 1 east (+x), 2 south (+z), 3 west (-x).
+local function yawOf(dir: number): CFrame
+	return CFrame.Angles(0, (1 - dir) * math.pi / 2, 0)
+end
+
+-- Lays a corner's slab as the deck's L. False if the shapes aren't made yet.
+local function showCorner(plotIndex: number, index: number, slab: Slab): boolean
+	local rot, from = slab.rot, slab.from
+	if rot == nil or from == nil then
+		return false
+	end
+	local yaw = yawOf(rot)
+	-- Where +z goes once turned, to pick the hand that comes in from the right side.
+	local plusZ = yaw:VectorToWorldSpace(Vector3.zAxis)
+	local fromX, fromZ = ({ 0, 1, 0, -1 })[from + 1], ({ -1, 0, 1, 0 })[from + 1]
+	local fromPlusZ = math.abs(plusZ.X - fromX) + math.abs(plusZ.Z - fromZ) < 0.5
+	local template: BasePart? = cornerTemplates[fromPlusZ]
+	if not template then
+		return false
+	end
+	local old: BasePart? = corners[index]
+	local part: BasePart
+	if old and old:GetAttribute("FromPlusZ") == fromPlusZ then
+		part = old
+	else
+		if old then
+			old:Destroy()
+		end
+		part = template:Clone()
+		part:SetAttribute("FromPlusZ", fromPlusZ)
+		corners[index] = part
+	end
+	local thick = template:GetAttribute("Thick") :: number
+	local centre = template:GetAttribute("Centre") :: Vector3
+	local size = template.Size
+	part.Size = Vector3.new(size.X, size.Y * SLAB_HEIGHT / thick, size.Z)
+	-- The cell's middle, turned, then back from there to where the piece's own middle is.
+	local cell = WorldConfig.cellToWorld(plotIndex, slab.floor, slab.x, slab.z) * CFrame.new(0, SLAB_LIFT, 0) * yaw
+	part.CFrame = cell * CFrame.new(-centre.X, 0, -centre.Z)
+	part.Color = slab.color
+	part.Transparency = SLAB_TRANSPARENCY
+	part.Parent = folder
+	return true
+end
+
 local function showSlabs(plotIndex: number, list: { Slab })
+	local cornerCount = 0
 	for i, slab in list do
 		local part: Part = slabs[i] or newSlab()
 		slabs[i] = part
+		if slab.corner and showCorner(plotIndex, cornerCount + 1, slab) then
+			cornerCount += 1
+			part.Parent = nil
+			continue
+		end
 		local x, z = slab.x + (slab.width - 1) / 2, slab.z + (slab.depth - 1) / 2
 		local alongX = slab.alongX
 		local long = math.max(slab.width, slab.depth) * CELL
@@ -309,6 +415,9 @@ local function showSlabs(plotIndex: number, list: { Slab })
 	end
 	for i = #list + 1, #slabs do
 		slabs[i].Parent = nil
+	end
+	for i = cornerCount + 1, #corners do
+		corners[i].Parent = nil
 	end
 end
 

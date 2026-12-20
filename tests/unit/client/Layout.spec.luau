@@ -267,6 +267,61 @@ describe("roller mouths", function()
 	end)
 end)
 
+describe("spare ways out", function()
+	-- A forge facing north has two ways out along its north edge.
+	local OUTS: { Layout.Opening } = {
+		{ x = 0, z = 0, dir = N, way = "out" },
+		{ x = 1, z = 0, dir = N, way = "out" },
+	}
+
+	it("counts a way out as used only where something takes from it", function()
+		local _, view = plotWith({ { "forge", 12, 12, N }, { "belt", 12, 11, N } })
+		view.openings = function()
+			return OUTS
+		end
+		local sent, key = Layout.sent(view, view.at(1, 12, 12) :: Layout.Building)
+		expect(sent and sent["0,0,0"]).toBe(true)
+		expect(sent and sent["1,0,0"]).toBe(nil)
+		expect(key).toBe("s0,0,0")
+	end)
+
+	it("does not count a belt that points back into it", function()
+		local _, view = plotWith({ { "forge", 12, 12, N }, { "belt", 13, 11, S } })
+		view.openings = function()
+			return OUTS
+		end
+		local sent = Layout.sent(view, view.at(1, 12, 12) :: Layout.Building)
+		expect(sent and sent["1,0,0"]).toBe(nil)
+	end)
+
+	it("counts a belt that runs past it across its front", function()
+		local _, view = plotWith({ { "forge", 12, 12, N }, { "belt", 13, 11, E } })
+		view.openings = function()
+			return OUTS
+		end
+		local sent = Layout.sent(view, view.at(1, 12, 12) :: Layout.Building)
+		expect(sent and sent["1,0,0"]).toBe(true)
+	end)
+
+	it("knows nothing without the openings, so every way out counts as used", function()
+		local _, view = plotWith({ { "forge", 12, 12, N } })
+		local sent = Layout.sent(view, view.at(1, 12, 12) :: Layout.Building)
+		expect(sent).toBe(nil)
+	end)
+
+	it("puts what is used in the look's key, so the model is drawn again when it changes", function()
+		local _, alone = plotWith({ { "forge", 12, 12, N } })
+		local _, joined = plotWith({ { "forge", 12, 12, N }, { "belt", 12, 11, N } })
+		alone.openings = function()
+			return OUTS
+		end
+		joined.openings = alone.openings
+		local a = Layout.look(alone, alone.at(1, 12, 12) :: any)
+		local b = Layout.look(joined, joined.at(1, 12, 12) :: any)
+		expect(a.key == b.key).toBe(false)
+	end)
+end)
+
 describe("around", function()
 	it("visits a footprint and the cells next to it, but not the corners", function()
 		local seen: { string } = {}

@@ -475,7 +475,17 @@ end
 -- Laying belts. Without a drag, it's one belt.
 -- Lays a belt's cell into the slabs over a drag: onto the last straight run when it carries straight on from it in the
 -- same colour, or else as a slab of its own.
-local function addSlab(intent: Intent, floor: number, x: number, z: number, rot: number, corner: boolean, ok: boolean)
+-- `from` is the side of a corner's cell that items come in at.
+local function addSlab(
+	intent: Intent,
+	floor: number,
+	x: number,
+	z: number,
+	rot: number,
+	corner: boolean,
+	ok: boolean,
+	from: number?
+)
 	local list = intent.scene.slabs :: { Ghosts.Slab }
 	local color = if ok then Ghosts.GOOD else Ghosts.BAD
 	local alongX = rot % 2 == 1
@@ -503,10 +513,18 @@ local function addSlab(intent: Intent, floor: number, x: number, z: number, rot:
 			return
 		end
 	end
-	table.insert(
-		list,
-		{ floor = floor, x = x, z = z, width = 1, depth = 1, color = color, corner = corner, alongX = alongX }
-	)
+	table.insert(list, {
+		floor = floor,
+		x = x,
+		z = z,
+		width = 1,
+		depth = 1,
+		color = color,
+		corner = corner,
+		alongX = alongX,
+		rot = rot,
+		from = if corner then from else nil,
+	})
 end
 
 function Intent.belts(preview: Preview.Preview, hand: Hand, drag: Drag?): Intent
@@ -579,7 +597,9 @@ function Intent.belts(preview: Preview.Preview, hand: Hand, drag: Drag?): Intent
 				replaces = if step.existing and step.existing.id > 0 then step.existing.id else nil,
 			})
 			if there.typeId == "belt" then
-				addSlab(intent, floor, step.x, step.z, there.rot, look.bend ~= "straight", isOk)
+				-- A belt that bends left is fed from its left, and one that bends right from its right.
+				local from = if look.bend == "left" then (there.rot + 3) % 4 else (there.rot + 1) % 4
+				addSlab(intent, floor, step.x, step.z, there.rot, look.bend ~= "straight", isOk, from)
 			end
 		end
 		if step.action ~= "keep" or not isOk then
