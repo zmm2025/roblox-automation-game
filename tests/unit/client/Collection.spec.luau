@@ -77,7 +77,9 @@ describe("the Collection", function()
 	it("never shows the old names", function()
 		local old = {
 			"Codex",
-			"Shiny",
+			"Sparkling",
+			"Top Rim",
+			"Dig. Build. Sell.",
 			"Voidheart",
 			"VOIDHEART",
 			"Mk ",
