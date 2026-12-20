@@ -55,20 +55,20 @@ Variants are rolled by the server on a per-plot clock (exponential waiting times
 | Id | Display name | Footprint | Cost~ | Unlock | Notes |
 | --- | --- | --- | --- | --- | --- |
 | `belt` | Belt | 1 x 1 | free | L1 quest 1 | Faster with [Belt Speed](#7-upgrade-tracks) |
-| `drill` | Drill | 2 x 2 on node | L1 10, L2 1,700, L3 6,700, L4 43,000, L5 300,000, L6 2,700,000, each x1.15 per drill already owned on that layer | L1 quest 1 | Level 2 at L1 quest 8, Level 3 at L3 quest 5 |
-| `forge` | Forge | 2 x 2 | L1 40, L2 850, L3 3,000, L4 18,000, L5 120,000, L6 1,100,000 | L1 quest 2 | 10 ticks per item at Level 1 (keeps up with two Level 1 Drills); Level 2 at L1 quest 7, Level 3 at L3 quest 6 |
+| `drill` | Drill | 2 x 2 on node | L1 10, L2 1,700, L3 13,000, L4 43,000, L5 300,000, L6 3,100,000, each x1.15 per drill already owned on that layer | L1 quest 1 | Level 2 at L1 quest 8, Level 3 at L3 quest 5 |
+| `forge` | Forge | 2 x 2 | L1 40, L2 850, L3 6,000, L4 18,000, L5 120,000, L6 1,300,000 | L1 quest 2 | 10 ticks per item at Level 1 (keeps up with two Level 1 Drills); Level 2 at L1 quest 7, Level 3 at L3 quest 6 |
 | `splitter` | Splitter | 1 x 1 | free | L1 quest 5 | Shares a belt between two or three ways out, such as a second machine when one can't keep up |
 | `bridge` | Bridge | 1 x 1 | free | L2 quest 1 | Also auto-placed by belt drags |
 | `sorter` | Sorter | 1 x 1 | free | L2 quest 3 | Sends filtered item straight ahead; others split left/right. Takes out of a belt what the machine on it can't use |
-| `cracker` | Geode Cracker | 2 x 2 | L1-L2 3,000, L3 6,700, L4 22,000, L5 180,000, L6 1,200,000 | L2 quest 2 | 10 ticks per geode at Level 1 (keeps up with two Level 1 Drills); Level 2 at L2 quest 6, Level 3 at L4 quest 4 |
+| `cracker` | Geode Cracker | 2 x 2 | L1-L2 3,000, L3 13,000, L4 22,000, L5 180,000, L6 1,400,000 | L2 quest 2 | 10 ticks per geode at Level 1 (keeps up with two Level 1 Drills); Level 2 at L2 quest 6, Level 3 at L4 quest 4 |
 | `cash_portal` | Cash Portal | 2 x 2 | 3,000 | L2 quest 4 | Extra seller |
 | `lift` | Item Lift | 1 x 1 (two floors) | 1,700 | L3 quest 3 | Up or down |
-| `assembler` | Crafter | 3 x 3 | L1-L3 22,000, L4 36,000, L5 360,000, L6 2,400,000 | L3 quest 2 | 10 ticks per craft at Level 1; Level 2 at L3 quest 4, Level 3 at L4 quest 3 |
+| `assembler` | Crafter | 3 x 3 | L1-L3 32,000, L4 36,000, L5 360,000, L6 2,800,000 | L3 quest 2 | 10 ticks per craft at Level 1; Level 2 at L3 quest 4, Level 3 at L4 quest 3 |
 | `generator` | Generator | 2 x 2 | 36,000 | L4 quest 2 | Burns fuel for a fixed plot-wide power boost; Level 2 at L4 quest 6, Level 3 at L6 quest 6 |
 | `tube_in` | Tube Launcher | 1 x 1 | 300,000 | L6 quest 1 | Cargo Tube entrance; sends items on one of 8 colour channels |
 | `tube_out` | Tube Catcher | 1 x 1 | 300,000 | L6 quest 1 | Cargo Tube exit; delivers items on matching colour channel (1 s transit) |
 
-**Level upgrades:** going up to Level 2 costs 3x the building's base price, and from Level 2 to Level 3 costs 8x. Each doubles its speed, except Generators, whose tiers raise their power boost instead. The base price is the first one's on that layer, however many are owned.
+**Level upgrades:** going up to Level 2 costs 3x the building's base price, and from Level 2 to Level 3 costs 10x. Each doubles its speed, except Generators, whose tiers raise their power boost instead. The base price is the first one's on that layer, however many are owned.
 
 **Logistics tiers:** Belt (`belt`), Splitter (`splitter`), Sorter (`sorter`), Bridge (`bridge`), Item Lift (`lift`), and Cargo Tubes (`tube_in`, `tube_out`) all share the belt tiers and speeds (Level 1 `24`, Level 2 `48`, Level 3 `96` units per tick) and change together, with [Belt Speed](#7-upgrade-tracks).
 
@@ -98,63 +98,63 @@ Node layouts (2 x 2 each, origin cell listed; the positions live in `src/shared/
 | 1 | 1 | Sell 5 `sunstone_ore` | Drill, Belt | mine |
 | 1 | 2 | Sell 20 `sunstone_ore` from a Drill (what the player carries doesn't count) | Forge | drill, belt, watch |
 | 1 | 3 | Sell 10 `sunstone_bar` | Pickaxe Power goes on sale | forge, watch |
-| 1 | 4 | Sell 80 `sunstone_bar` | Core Boost goes on sale |  |
+| 1 | 4 | Sell 100 `sunstone_bar` | Core Boost goes on sale |  |
 | 1 | 5 | Have 4 `drill` on the plot | Splitter |  |
 | 1 | 6 | Have 2 `forge` on the plot | Bigger Bag level 2 | forge |
-| 1 | 7 | Sell 500 `sunstone_bar` | Forge Level 2 |  |
+| 1 | 7 | Sell 550 `sunstone_bar` | Forge Level 2 |  |
 | 1 | 8 | Have 2 `forge` at Level 2 or higher on the plot | Drill Level 2 | upgrade |
-| 1 | 9 | Sell 1,800 `sunstone_bar` | **Breakthrough to layer 2** |  |
+| 1 | 9 | Sell 1,500 `sunstone_bar` | **Breakthrough to layer 2** |  |
 | 2 | 1 | Sell 40 `sporeglass_ore` | Bridge |  |
 | 2 | 2 | Sell 200 `glowglass` | Geode Cracker |  |
 | 2 | 3 | Sell 10 gems (any) | Sorter | cracker |
-| 2 | 4 | Sell 2,000 `sunstone_bar` | Cash Portal | floor |
-| 2 | 5 | Sell 1,500 `glowglass` | Collection luck bonus, Belt Speed level 2 goes on sale |  |
-| 2 | 6 | Sell 80 gems (any) | Geode Cracker Level 2 |  |
-| 2 | 7 | Sell 3,500 `glowglass` | **Breakthrough to layer 3** |  |
+| 2 | 4 | Sell 1,800 `sunstone_bar` | Cash Portal | floor |
+| 2 | 5 | Sell 2,600 `glowglass` | Collection luck bonus, Belt Speed level 2 goes on sale |  |
+| 2 | 6 | Sell 180 gems (any) | Geode Cracker Level 2 |  |
+| 2 | 7 | Sell 500 `glowglass` | **Breakthrough to layer 3** |  |
 | 3 | 1 | Sell 60 `prism_ore` | Belt Speed level 3 goes on sale |  |
 | 3 | 2 | Sell 150 `prism_lens` | Crafter |  |
 | 3 | 3 | Sell 100 `sun_prism` | Item Lift | crafter |
 | 3 | 4 | Sell 120 `glow_lantern` | Crafter Level 2 | lift |
-| 3 | 5 | Sell 2,000 `sunstone_bar` | Drill Level 3 | floor |
-| 3 | 6 | Sell 500 `sun_prism` | Forge Level 3, rarer gems in Geodes |  |
+| 3 | 5 | Sell 1,000 `sunstone_bar` | Drill Level 3 | floor |
+| 3 | 6 | Sell 200 `sun_prism` | Forge Level 3, rarer gems in Geodes |  |
 | 3 | 7 | Sell 150 gems (any) | (Sparks only) |  |
-| 3 | 8 | Sell 1,700 `glow_lantern` | **Breakthrough to layer 4** |  |
+| 3 | 8 | Sell 800 `glow_lantern` | **Breakthrough to layer 4** |  |
 | 4 | 1 | Sell 150 `ember_ore` | Pickaxe Power level 6 and Bigger Bag levels 7 and 8 go on sale |  |
-| 4 | 2 | Sell 1,700 `ember_ingot` | Generator |  |
+| 4 | 2 | Sell 780 `ember_ingot` | Generator |  |
 | 4 | 3 | Have 1 `generator` on the plot | Crafter Level 3 | generator |
-| 4 | 4 | Sell 700 `heat_engine` | Geode Cracker Level 3 |  |
+| 4 | 4 | Sell 600 `heat_engine` | Geode Cracker Level 3 |  |
 | 4 | 5 | Sell 5,000 `glowglass` | 20 more Core Boost levels go on sale | floor |
-| 4 | 6 | Sell 7,000 `ember_ingot` | Generator Level 2 |  |
+| 4 | 6 | Sell 4,200 `ember_ingot` | Generator Level 2 |  |
 | 4 | 7 | Sell 600 gems (any) | (Sparks only) |  |
-| 4 | 8 | Sell 2,000 `heat_engine` | **Recore**. Once there has been one, **Breakthrough to layer 5** instead |  |
+| 4 | 8 | Sell 900 `heat_engine` | **Recore**. Once there has been one, **Breakthrough to layer 5** instead |  |
 | 5 | 1 | Sell 140 `voltite_ore` | 10 more Core Boost levels go on sale |  |
-| 5 | 2 | Sell 510 `bolt_crystal` | Boosted recipe: double Volt Coils |  |
-| 5 | 3 | Sell 2,310 `volt_coil` | 70 more Core Boost levels go on sale |  |
+| 5 | 2 | Sell 380 `bolt_crystal` | Boosted recipe: double Volt Coils |  |
+| 5 | 3 | Sell 1,900 `volt_coil` | 70 more Core Boost levels go on sale |  |
 | 5 | 4 | Sell 750 gems (any) | Boosted recipe: triple Magma Cells |  |
-| 5 | 5 | Sell 585 `storm_battery` | Pickaxe Power level 7 goes on sale |  |
+| 5 | 5 | Sell 180 `storm_battery` | Pickaxe Power level 7 goes on sale |  |
 | 5 | 6 | Sell 1,290 `bolt_crystal` | Offline Vault level 4 goes on sale |  |
-| 5 | 7 | Sell 5,400 `volt_coil` | (Sparks only) |  |
-| 5 | 8 | Sell 1,500 `glow_lantern` | (Sparks only) | floor |
-| 5 | 9 | Sell 1,540 `storm_battery` | (Sparks only) |  |
+| 5 | 7 | Sell 4,600 `volt_coil` | (Sparks only) |  |
+| 5 | 8 | Sell 1,300 `glow_lantern` | (Sparks only) | floor |
+| 5 | 9 | Sell 800 `storm_battery` | (Sparks only) |  |
 | 5 | 10 | Sell 3,600 `volt_coil` | **Breakthrough to layer 6** |  |
 | 6 | 1 | Sell 210 `stardust` | Cargo Tubes |  |
-| 6 | 2 | Sell 2,370 `starsteel` | Pickaxe Power level 8 goes on sale |  |
+| 6 | 2 | Sell 1,200 `starsteel` | Pickaxe Power level 8 goes on sale |  |
 | 6 | 3 | Sell 225 `pocket_star` | 130 more Core Boost levels go on sale |  |
-| 6 | 4 | Sell 1,250 gems (any) | Hyper Veins twice as often |  |
-| 6 | 5 | Sell 3,350 `starsteel` | (Sparks only) |  |
-| 6 | 6 | Sell 1,400 `pocket_star` | Generator Level 3 |  |
-| 6 | 7 | Sell 4,000 `sunstone_bar` | (Sparks only) | floor |
-| 6 | 8 | Sell 6,900 `starsteel` | Offline Vault level 5 goes on sale |  |
-| 6 | 9 | Sell 1,600 gems (any) | (Sparks only) |  |
-| 6 | 10 | Sell 1,980 `pocket_star` | (Sparks only) |  |
-| 6 | 11 | Sell 9,800 `starsteel` | (Sparks only) |  |
-| 6 | 12 | Sell 1,580 `pocket_star` | **Finale** |  |
+| 6 | 4 | Sell 2,000 gems (any) | Hyper Veins twice as often |  |
+| 6 | 5 | Sell 1,800 `starsteel` | (Sparks only) |  |
+| 6 | 6 | Sell 750 `pocket_star` | Generator Level 3 |  |
+| 6 | 7 | Sell 5,000 `sunstone_bar` | (Sparks only) | floor |
+| 6 | 8 | Sell 6,500 `starsteel` | Offline Vault level 5 goes on sale |  |
+| 6 | 9 | Sell 2,400 gems (any) | (Sparks only) |  |
+| 6 | 10 | Sell 1,050 `pocket_star` | (Sparks only) |  |
+| 6 | 11 | Sell 7,500 `starsteel` | (Sparks only) |  |
+| 6 | 12 | Sell 900 `pocket_star` | **Finale** |  |
 
-Each breakthrough also pays Cash once: 4,550~ on reaching layer 2, 17,700~ on layer 3, 111,000~ on layer 4, 780,000~ on layer 5, and 7,200,000~ on layer 6. It buys two Drills and a Forge there. After a Recore, the breakthroughs pay again.
+Each breakthrough also pays Cash once: 4,550~ on reaching layer 2, 34,000~ on layer 3, 111,000~ on layer 4, 780,000~ on layer 5, and 8,000,000~ on layer 6. It buys two Drills and a Forge there. After a Recore, the breakthroughs pay again.
 
 Each quest has one goal: `sell {item, count, by?}` (with `by = "belt"`, only what reaches a seller on a belt counts), `sellTag {tag, count}` (used for "any gem"), or `have {id, count, tier?}` (that many of a building on the plot, on any floor, at that Level or higher; it counts what stands now, so it can go down again until the quest is claimed). Any variant counts. Quests are strictly sequential within a layer, and only the deepest layer's quests are active. No quest asks for the same item as the one before it, except layer 1's fourth, which says so (`again`). **Steps** are what the quest card's line says, in order, until the game shows each done: see [the guide](ux-spec.md).
 
-**Earlier floors:** from layer 2, each layer has one goal for something an earlier floor makes, sized so that floor as the player left it needs at least 4 minutes for it.
+**Earlier floors:** from layer 2, each layer has one goal for something an earlier floor makes, sized so the player is still buying or upgrading for most of it: once that floor is fully built, a bigger goal is only waiting.
 
 **After a Recore:** the goals on layers that were done before it are 30%~ of their size, rounded up, and a belt-only goal counts what the player carries too. A `have` goal stays the same size. The factory has to be bought again, so at full size the way back to layer 4 would take far longer than the 20 minutes it should; at 30% it takes about 15.
 
@@ -322,10 +322,10 @@ Principles carried over from layers 1-3:
 | Rush Quest | every 270-330 s, 180 s long, 95% of the last minute's pace, pays 150 s of income |
 | Drill cost growth per owned drill on layer | 1.15 |
 | Level upgrade cost multiplier | Level 2 3, Level 3 8 |
-| Breakthrough Cash | Layer 2 4,550, layer 3 17,700, layer 4 111,000, layer 5 780,000, layer 6 7,200,000 |
+| Breakthrough Cash | Layer 2 4,550, layer 3 34,000, layer 4 111,000, layer 5 780,000, layer 6 8,000,000 |
 | Power boost cap | +100% |
 | Fuel | `magma_cell` 200 ticks, `bolt_crystal` 400 ticks |
-| Recore shard constant `K` | 5,800,000, so that the first Recore gives about 15 Core Shards |
+| Recore shard constant `K` | 5,800,000, so that the first Recore gives about 14 Core Shards |
 | Recores needed | 1 for layers 5 and 6 |
 | Core Quest goals on layers done before a Recore | 30% of their size |
 
