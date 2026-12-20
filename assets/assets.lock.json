@@ -18,6 +18,11 @@
 			}
 		]
 	},
+	"basalt_crust": {
+		"kit": "world",
+		"sha256": "d4e860764a7363b5df3f1109b9433f58e98ae2027f4da7813f3bb2f923a3b0f3",
+		"assetId": "80686487866018"
+	},
 	"beacon_base": {
 		"kit": "kit5",
 		"sha256": "e8aacdc79f802caa8de24a16cfd3ceb4cc8d0d0a115cb2ebd8c6c7ebc14c98d7",
@@ -597,6 +602,11 @@
 				"cframe": [0, 0.03629, -1.58554, 1, 0, 0, 0, 1, 0, 0, 0, 1]
 			}
 		]
+	},
+	"guide_pointer": {
+		"kit": "world",
+		"sha256": "3ef8cce5a6388506ed4c4a4045d66bf409791cea124938e7a7a789975848800d",
+		"assetId": "128330248524669"
 	},
 	"hanging_vines": {
 		"kit": "kit6",
@@ -1289,6 +1299,21 @@
 			}
 		]
 	},
+	"moss_bank": {
+		"kit": "world",
+		"sha256": "b8531e0571f1c9f7bf394427bdf2a90a8fd71113aa485146f61aa58d423e39e3",
+		"assetId": "116232000360704"
+	},
+	"moss_glowcaps": {
+		"kit": "world",
+		"sha256": "d34fb6fa0ccfc395540d0eaef0ddaedaaacf507496b71383d171f26b27aaa5fe",
+		"assetId": "109177830847990"
+	},
+	"node_crystal_hollow": {
+		"kit": "world",
+		"sha256": "2c328adc07c87fee418714528987929d05bb715b7f3b274add555dcc24e51c66",
+		"assetId": "98505301632325"
+	},
 	"node_emberstone": {
 		"kit": "kit4",
 		"sha256": "843d145b576d3f900cac0395a9ee9815cabefba4ede76b1ec5af7202cbfb0d0d",
@@ -1345,6 +1370,11 @@
 				"cframe": [0.40124, 2.22988, -0.12506, 1, 0, 0, 0, 1, 0, 0, 0, 1]
 			}
 		]
+	},
+	"node_mint_caps": {
+		"kit": "world",
+		"sha256": "0d3956ef8328fd719084e1f4234ecee4fd97bfc9871530ea98013982a019966f",
+		"assetId": "132074272609140"
 	},
 	"node_prism": {
 		"kit": "kit2",
@@ -1896,6 +1926,16 @@
 				"cframe": [0.43734, 2.15, 0.24274, 1, 0, 0, 0, 1, 0, 0, 0, 1]
 			}
 		]
+	},
+	"title_cleat": {
+		"kit": "world",
+		"sha256": "aa074d77ff225709862ccfbb654b4f024969e2516fa3d97412bb5129d1c26ee7",
+		"assetId": "77470085556104"
+	},
+	"title_conveyor": {
+		"kit": "world",
+		"sha256": "3f6ce9643823d9ad7ae6b013cb53dfe8be473d4a0c28a060ebd84b81185ead01",
+		"assetId": "79758527594898"
 	},
 	"tube_in": {
 		"kit": "kit4",
