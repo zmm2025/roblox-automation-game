@@ -265,6 +265,11 @@ local function reveal(variant: string, item: string?, follow: (() -> Vector3?)?,
 end
 
 -- From the server: a variant is on its way from one of the player's drills. `said` when something else has said so.
+-- The find's card at the bottom of the screen alone, for captures of it.
+function Reveals.card(variant: string, item: string?)
+	banner(variant, item)
+end
+
 function Reveals.announce(variant: string, said: boolean?)
 	if #pending >= MOST_PENDING then
 		-- Too many at once to give each its own moment.
