@@ -5,6 +5,7 @@ local serde = require("@lune/serde")
 
 local Content = require("../../../src/shared/content/Content")
 local Grid = require("../../../src/shared/sim/Grid")
+local LanePath = require("../../../src/client/factory/LanePath")
 local Placement = require("../../../src/shared/sim/Placement")
 local Sim = require("../../../src/shared/sim/Sim")
 local Visuals = require("../../../src/shared/content/Visuals")
@@ -27,6 +28,27 @@ local function checkModel(name: string?)
 end
 
 describe("the visuals", function()
+	it("keep the pointer tip at its pivot and the new ore inside two cells", function()
+		local models = serde.decode("json", fs.readFile("assets/source/world/manifest.json"))
+		local bounds: { [string]: any } = {}
+		for _, model in models.assets do
+			bounds[model.id] = model.bounds_studs
+		end
+		local pointer = bounds[Visuals.guidePointer]
+		expect(pointer.min[3]).toBe(0)
+		expect(pointer.size[1]).toBeCloseTo(4.8)
+		expect(pointer.size[3]).toBeCloseTo(4.7)
+		expect(pointer.size[2] > 1).toBe(true)
+		for _, item in { "sporeglass_ore", "geode" } do
+			local ore = bounds[Visuals.nodes[item]]
+			local scale = if item == "geode" then 1 else Visuals.nodeScale[2]
+			expect(ore.min[3]).toBe(0)
+			for axis = 1, 2 do
+				expect(math.max(-ore.min[axis], ore.max[axis]) * scale <= 4).toBe(true)
+			end
+		end
+	end)
+
 	it("cover every building", function()
 		for _, def in Content.buildings do
 			local art = Visuals.buildings[def.id]
@@ -73,7 +95,26 @@ describe("the visuals", function()
 		end
 	end)
 
+	it("have distinct fitted hardware at every machine upgrade", function()
+		for _, def in Content.buildings do
+			local art = Visuals.buildings[def.id]
+			if def.width > 1 and #def.tiers > 1 then
+				local hardware = assert(art.hardware, `Missing upgrade hardware for {def.id}`)
+				for level = 2, #def.tiers do
+					local name = assert(hardware[level], `Missing {def.id} Level {level}`)
+					expect(name ~= hardware[level - 1] and name ~= art.model).toBe(true)
+					expect(lock[name] ~= nil).toBe(true)
+				end
+			else
+				expect(art.hardware == nil).toBe(true)
+			end
+		end
+	end)
+
 	it("only name things that exist", function()
+		checkModel(Visuals.openings.hopper)
+		checkModel(Visuals.openings.shutter)
+		checkModel(Visuals.openings.outfeed)
 		for _, art in Visuals.buildings do
 			checkModel(art.model)
 			checkModel(art.left)
@@ -92,6 +133,9 @@ describe("the visuals", function()
 		end
 		checkModel(Visuals.core)
 		checkModel(Visuals.liftPad)
+		checkModel(Visuals.guidePointer)
+		checkModel(Visuals.titleConveyor)
+		checkModel(Visuals.titleCleat)
 		expect(missing).toEqual({})
 	end)
 
@@ -111,14 +155,51 @@ describe("the visuals", function()
 end)
 
 describe("a building's model", function()
+	local function readModel(name: string): any
+		return serde.decode("json", fs.readFile(`assets/models/{name}.model.json`))
+	end
+
+	local function bodyTop(name: string): number
+		for _, part in readModel(name).children do
+			if part.name == "Body" then
+				return part.properties.CFrame[2] + part.properties.Size[2] / 2
+			end
+		end
+		error(`Missing body in {name}`)
+	end
+
+	it("keeps the Generator caps above the brass posts at both upgrade levels", function()
+		local art = Visuals.buildings.generator
+		local hardware = assert(art.hardware, "Missing Generator upgrades")
+		for tier = 2, 3 do
+			local cap = assert(hardware[tier], `Missing Generator Level {tier}`)
+			expect(bodyTop(cap) > bodyTop(art.model) + 0.1).toBe(true)
+		end
+	end)
+
+	it("seats the roller decks at Belt height and keeps the Core stack joint", function()
+		for _, def in Content.buildings do
+			if def.width > 1 then
+				local data = readModel(Visuals.buildings[def.id].model)
+				expect(data.attributes.TrayDeckY).toBe(LanePath.DECK)
+				expect(data.attributes.FootprintX).toBe(def.width)
+				expect(data.attributes.FootprintZ).toBe(def.depth)
+				expect(data.attributes.OutputCellsX ~= nil).toBe(def.kind == "machine" or def.kind == "drill")
+			end
+		end
+		local core = readModel(Visuals.core)
+		expect(core.attributes.TrayDeckY).toBe(LanePath.DECK)
+		expect(bodyTop(Visuals.core) + readModel("core_column").attributes.StackHeight).toBe(LanePath.FLOOR_HEIGHT)
+	end)
+
 	-- Checks the trays of everything that has one, turned each way.
 	it("has its trays where things come out", function()
 		local catalog = Sim.new(Content).catalog
 		local checked = 0
 		for _, info in catalog.byId do
 			local art = Visuals.buildings[info.id]
-			local path = `assets/models/{art.model}.model.json`
-			local model = if art.model then serde.decode("json", fs.readFile(path)) else nil
+
+			local model = if art.model then readModel(art.model) else nil
 			local offsets: string? = model and model.attributes.OutputCellsX
 			if offsets and Placement.hasFront(info) then
 				checked += 1

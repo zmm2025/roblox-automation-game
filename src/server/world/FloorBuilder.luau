@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 local CrackPaths = require(ReplicatedStorage.Shared.CrackPaths)
+local FloorSurface = require(ReplicatedStorage.Shared.FloorSurface)
 local Kit = require(ReplicatedStorage.Shared.Kit)
 local Scenery = require(ReplicatedStorage.Shared.Scenery)
 local Shapes = require(script.Parent.Shapes)
@@ -113,7 +114,20 @@ local function buildTrim(parent: Instance, origin: CFrame, layer: number, trims:
 		}
 		local at = origin * CFrame.new(trim.x, trim.y, trim.z) * CFrame.Angles(0, trim.yaw, 0)
 		local part
-		if trim.shape == "cylinder" then
+		if trim.shape == "moss" then
+			local scale = trim.sizeX / 8
+			Kit.place(parent, "moss_bank", at * CFrame.new(0, -trim.sizeY / 2, 0), {
+				tint = colors.floor:Lerp(colors.glow, 0.32),
+				scale = Vector3.new(scale, trim.sizeY / 0.4, scale),
+			})
+			if trim.sizeX > 5 then
+				-- Root both stems on the gallery floor, even where the bank has a gap.
+				Kit.place(parent, "moss_glowcaps", at * CFrame.new(0, -trim.y, 0), {
+					scale = Vector3.new(scale, 1, scale),
+				})
+			end
+			continue
+		elseif trim.shape == "cylinder" then
 			part = Shapes.cylinder(parent, at, trim.sizeX, trim.sizeY, look)
 		else
 			part = Shapes.block(parent, at, Vector3.new(trim.sizeX, trim.sizeY, trim.sizeZ), look)
@@ -186,24 +200,9 @@ local function buildDrillTip(parent: Instance, origin: CFrame)
 end
 
 local function buildLiftPad(pad: Instance, origin: CFrame, color: Color3)
-	local centre = origin * CFrame.new(PAD)
+	-- Reach the grout even across a deep seam. The inset rings remain above the highest mark.
+	local centre = origin * CFrame.new(PAD + Vector3.yAxis * FloorSurface.GROUT)
 	Kit.place(pad, Visuals.liftPad, centre, { name = "Pad", glow = color })
-	Shapes.cylinder(
-		pad,
-		centre * CFrame.new(0, 6, 0),
-		5.6,
-		12,
-		{ name = "PadShine", color = color, material = NEON, transparency = 0.85 }
-	)
-	-- A chevron pointing down.
-	for _, side in { -1, 1 } do
-		Shapes.block(
-			pad,
-			centre * CFrame.new(side * 0.7, 9, 0) * CFrame.Angles(0, 0, side * math.rad(45)),
-			Vector3.new(2.4, 0.6, 0.6),
-			{ name = "PadChevron", color = Color3.new(1, 1, 1), material = NEON }
-		)
-	end
 end
 
 local function buildSeal(parent: Instance, origin: CFrame, plotIndex: number, layer: number)
@@ -299,12 +298,12 @@ function FloorBuilder.open(model: Model, plotIndex: number, floor: number, quiet
 	end
 end
 
--- Lights an open floor's lift pad up, or leaves it dark when there is nowhere to go.
+-- Shows an open floor's lift pad, or hides it when there is nowhere to go.
 function FloorBuilder.setLiftActive(model: Model, active: boolean)
 	for _, part in model:GetChildren() do
-		local isPad = string.sub(part.Name, 1, 3) == "Pad" and part.Name ~= "PadBody"
+		local isPad = part.Name == "PadBody" or part.Name == "PadGlow"
 		if isPad and part:IsA("BasePart") then
-			part.Transparency = if not active then 1 elseif part.Name == "PadShine" then 0.85 else 0
+			part.Transparency = if active then 0 else 1
 		end
 	end
 end

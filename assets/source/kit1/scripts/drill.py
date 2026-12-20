@@ -2,7 +2,7 @@ import math
 from trays import *
 
 
-def build():
+def parts():
     a = Kit('drill',[8,8],TEAL,{'Spin':(0,0,4.5)})
     # Three splayed runners leave the stone and the auger visible between them.
     for angle in (-math.pi/6,7*math.pi/6,math.pi/2):
@@ -47,5 +47,10 @@ def build():
             loop.append((r*math.cos(ang),r*math.sin(ang),1.06+t*4.04))
         rings.append(loop)
     a.solid(rings,[([SILVER,SILVER,FRAME,SILVER,SILVER]*2)]*12,'Spin')
+    return a
+
+
+def build():
+    a=parts()
     output_apron(a, open_centre=True)
     return a.finish()

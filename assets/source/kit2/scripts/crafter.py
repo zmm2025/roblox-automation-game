@@ -1,7 +1,7 @@
 from trays import *
 
 
-def build():
+def parts():
     a=Kit('crafter',[12,12],ICE,{'Spin':(0,.30,6.16)})
     a.case([(0,9.58,8.12,1.25),(.25,10.22,8.69,1.44),(.77,10.22,8.69,1.44),
             (1.14,9.68,8.24,1.37),(1.56,9.96,8.34,1.44),
@@ -16,7 +16,6 @@ def build():
     for s in (-1,1):
         a.case([(.682,.47,.89,.22),(.76,.43,.82,.20)],[FRAME],
                mat=m @ transform(s*1.61,.09),steps=1)
-    output_apron(a)
     a.drum([(5.8,2.79),(6.02,2.91),(6.16,2.68)],[FRAME,'#FFFFFF'],mat=transform(0,.30),n=12)
     m=transform(0,.30)
     a.drum([(6.16,2.58),(6.40,2.71),(6.64,2.46)],[BLUE,BLUE],'Spin',m,12)
@@ -33,5 +32,11 @@ def build():
         for t in (-1,1):
             enamel(a,[(t*x,y) for x,y in claw],[(0,1),(.43,1)],['#FFFFFF'],
                    mount @ transform(3.56,.20,1.72,rx=FRONT),'Spin')
+    return a
+
+
+def build():
+    a=parts()
+    output_apron(a)
     socket_openings(a)
     return a.finish()

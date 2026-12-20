@@ -42,6 +42,62 @@ local function forEachFloor(visit: (plot: number, floor: number, list: { Slab })
 end
 
 describe("a floor's surface", function()
+	it("keeps modelled relief sunk into grout and large discs off every floor", function()
+		for plot = 1, WorldConfig.PLOT_COUNT do
+			for floor = 1, WorldConfig.LAYER_COUNT do
+				local seen = {}
+				for _, slab in FloorSurface.build(plot, floor) do
+					expect(slab.shape == "cylinder" and slab.sizeX > 1).toBe(false)
+					if slab.model then
+						seen[slab.model] = true
+						expect(topOf(slab) <= 0.0001).toBe(true)
+						expect(slab.y - slab.sizeY / 2 <= FloorSurface.GROUT).toBe(true)
+						if slab.fade then
+							local x0, z0, x1, z1 = footprint(slab)
+							for _, rect in FloorSurface.keepOut(floor, 0) do
+								expect(x0 >= rect.x1 or x1 <= rect.x0 or z0 >= rect.z1 or z1 <= rect.z0).toBe(true)
+							end
+						end
+					end
+				end
+				if floor == 2 then
+					expect(seen.moss_bank).toBe(true)
+					expect(seen.moss_glowcaps).toBe(nil)
+				elseif floor == 4 then
+					expect(seen.basalt_crust).toBe(true)
+				end
+			end
+		end
+	end)
+
+	it("gives each mushroom pair its own build cell away from deposits, the lift and the Core", function()
+		for plot = 1, WorldConfig.PLOT_COUNT do
+			for floor = 1, WorldConfig.LAYER_COUNT do
+				local pairs = FloorSurface.mushrooms(plot, floor)
+				expect(#pairs > 0).toBe(floor == 2)
+				expect(FloorSurface.mushrooms(plot, floor)).toEqual(pairs)
+				local cells = {}
+				for _, pair in pairs do
+					local x, z = pair.x, pair.z
+					expect(x % 1 == 0 and x >= 0 and x < WorldConfig.GRID).toBe(true)
+					expect(z % 1 == 0 and z >= 0 and z < WorldConfig.GRID).toBe(true)
+					local key = x + z * WorldConfig.GRID
+					expect(cells[key]).toBe(nil)
+					cells[key] = true
+					local cell = WorldConfig.CELL
+					for _, rect in FloorSurface.keepOut(floor, cell) do
+						expect(
+							x * cell >= rect.x1
+								or (x + 1) * cell <= rect.x0
+								or z * cell >= rect.z1
+								or (z + 1) * cell <= rect.z0
+						).toBe(true)
+					end
+				end
+			end
+		end
+	end)
+
 	it("never rises over the floor where things are built, but for the layer's flat marks", function()
 		forEachFloor(function(plot, floor, list)
 			for _, slab in list do

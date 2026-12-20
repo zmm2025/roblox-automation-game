@@ -36,7 +36,7 @@ export type BuildingModel = {
 	origin: CFrame,
 	-- How tall it is, not counting a lift's tube.
 	height: number,
-	-- How high anything floating over it reaches, such as the gems over an upgraded one: labels over it go above this.
+	-- Clearance for labels above the machine.
 	crown: number,
 	parts: { BasePart },
 	-- Where each part goes from the origin, and how big it is.
@@ -63,11 +63,6 @@ local CELL = WorldConfig.CELL
 -- The belts' colours, for the slopes.
 local RAIL = Color3.fromHex("#19d3c5")
 local DECK = Colors.of(Visuals.beltDeck)
--- The gems over an upgraded building: how big, how far apart, and how high over its top.
-local TIER_GEM = { size = 1.1, gap = 1.7, lift = 1.2 }
--- How tall the glowing band round an upgraded building's foot is.
-local BAND_STUDS = 1
-
 local BuildingModel = {}
 
 -- Belts with a rail cut away, where another belt joins from the side, by which rails and model: see prepareCuts. Until
@@ -210,49 +205,23 @@ local function topOf(self: BuildingModel): number
 	return top
 end
 
--- Glowing trim in the colour of the building's Mk. A bigger building gets a band right round its foot, and a glowing
--- gem for each Mk floating over it, so that an upgraded one reads at a glance from across the floor.
-local function addTrim(self: BuildingModel, kind: string, look: Layout.Look, width: number, depth: number, tier: number)
-	local color = Colors.glow(Visuals.tierColors[math.min(tier, #Visuals.tierColors)])
+-- Belt Speed marks for the single-cell logistics pieces.
+local function addTrim(self: BuildingModel, kind: string, look: Layout.Look, tier: number)
+	local color = Colors.glow(Visuals.beltColors[math.min(tier, #Visuals.beltColors)])
 	local function strip(size: Vector3, offset: CFrame)
 		add(self, Pieces.block(size, color, Enum.Material.Neon), BuildingModel.turn(look.turn) * offset)
 	end
-	if width == 1 and depth == 1 then
-		if look.bend == "straight" and (kind == "belt" or kind == "bridge") then
-			for _, x in { -1.72, 1.72 } do
-				strip(Vector3.new(0.2, 0.08, 4), CFrame.new(x, 1.02, 0))
-			end
-		else
-			-- One stud in each corner that has a post.
-			for _, x in { -1.75, 1.75 } do
-				strip(Vector3.new(0.44, 0.14, 0.44), CFrame.new(x, 1.03, -1.75))
-				if look.bend == "straight" or (look.bend == "left") == (x < 0) then
-					strip(Vector3.new(0.44, 0.14, 0.44), CFrame.new(x, 1.03, 1.75))
-				end
-			end
+	if look.bend == "straight" and (kind == "belt" or kind == "bridge") then
+		for _, x in { -1.72, 1.72 } do
+			strip(Vector3.new(0.2, 0.08, 4), CFrame.new(x, 1.02, 0))
 		end
 	else
-		local x = width * CELL / 2 - 0.3
-		for _, side in { -x, x } do
-			strip(Vector3.new(0.3, 0.16, depth * CELL - 2.2), CFrame.new(side, 0.82, 0.5))
-		end
-		-- The band round its foot: tall and thick enough to read from across the floor.
-		local halfX, halfZ = width * CELL / 2 - 0.2, depth * CELL / 2 - 0.2
-		for _, side in { -1, 1 } do
-			strip(Vector3.new(0.5, BAND_STUDS, depth * CELL - 0.2), CFrame.new(side * halfX, BAND_STUDS / 2, 0))
-			strip(Vector3.new(width * CELL - 0.2, BAND_STUDS, 0.5), CFrame.new(0, BAND_STUDS / 2, side * halfZ))
-		end
-		-- A gem for each Mk, over the top.
-		local top = topOf(self) + TIER_GEM.lift
-		-- A gem is turned onto its corner, so it reaches out half its diagonal.
-		self.crown = math.max(self.crown, top + TIER_GEM.size * math.sqrt(3) / 2)
-		for index = 1, tier do
-			local along = (index - (tier + 1) / 2) * TIER_GEM.gap
-			add(
-				self,
-				Pieces.block(Vector3.one * TIER_GEM.size, color, Enum.Material.Neon),
-				CFrame.new(along, top, 0) * CFrame.Angles(0, math.pi / 4, math.pi / 4)
-			)
+		-- One stud in each corner that has a post.
+		for _, x in { -1.75, 1.75 } do
+			strip(Vector3.new(0.44, 0.14, 0.44), CFrame.new(x, 1.03, -1.75))
+			if look.bend == "straight" or (look.bend == "left") == (x < 0) then
+				strip(Vector3.new(0.44, 0.14, 0.44), CFrame.new(x, 1.03, 1.75))
+			end
 		end
 	end
 end
@@ -291,7 +260,6 @@ function BuildingModel.new(options: Options): BuildingModel
 		destroyed = false,
 	}
 	local turn = BuildingModel.turn(look.turn)
-	local width, depth = def.width, def.depth
 
 	if def.kind == "lift" then
 		addLift(self, art, look.turn, options.drop or 1)
@@ -313,16 +281,18 @@ function BuildingModel.new(options: Options): BuildingModel
 			addSlope(self, (look.turn + way) % 4)
 		end
 	end
-	-- How tall the building itself is, before the gems that float over an upgraded one.
+	local hardware = art.hardware and art.hardware[options.tier]
+	if hardware then
+		addModel(self, hardware, turn)
+	elseif options.tier > 1 and def.width == 1 and def.depth == 1 then
+		addTrim(self, def.kind, look, options.tier)
+	end
 	self.height = topOf(self)
 	self.crown = self.height
 	-- Where things go in and come out, on whichever sides the simulation takes them and gives them.
 	local across, along = Kinds.size(typeId, look.turn)
 	for _, made in Mouths.of(typeId, look.turn, across, along, look.fed) do
 		add(self, made.part, made.offset)
-	end
-	if options.tier > 1 then
-		addTrim(self, def.kind, look, width, depth, options.tier)
 	end
 	model.WorldPivot = options.origin * turn
 	return self

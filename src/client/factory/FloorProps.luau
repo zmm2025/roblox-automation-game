@@ -10,11 +10,13 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Colors = require(script.Parent.Colors)
 local Content = require(ReplicatedStorage.Shared.content.Content)
+local FloorSurface = require(ReplicatedStorage.Shared.FloorSurface)
 local Kit = require(ReplicatedStorage.Shared.Kit)
 local CrackPaths = require(ReplicatedStorage.Shared.CrackPaths)
 local Mouths = require(script.Parent.Mouths)
 local Openings = require(script.Parent.Openings)
 local Pieces = require(script.Parent.Pieces)
+local Surface = require(script.Parent.Parent.world.FloorSurface)
 local Visuals = require(ReplicatedStorage.Shared.content.Visuals)
 local Warmth = require(script.Parent.Warmth)
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
@@ -57,6 +59,7 @@ export type FloorProps = {
 	model: Model,
 	-- By their place in the content.
 	nodes: { [number]: Node },
+	mushrooms: { { x: number, z: number, parts: { [string]: BasePart } } },
 	-- The glowing part of the Core's intake, once the server has built it, and its colour.
 	core: BasePart?,
 	coreColor: Color3,
@@ -83,7 +86,7 @@ local WARMEST = 0.35
 local GLINT_GEMS = { "gem_rare", "gem_legendary", "gem_epic", "gem_uncommon" }
 local GLINT_STUDS = 0.7
 local GLINT_RING = 1.6
-local GLINT_HEIGHT = 3.4
+local GLINT_HEIGHT = 4.05
 -- The light and sparkle, as usual and while a quest wants gems, when the rocks should be the brightest thing about.
 local CALM = { light = 0.9, range = 11, rate = 2, glint = 1 }
 local CALLING = { light = 2.6, range = 18, rate = 9, glint = 1.5 }
@@ -258,8 +261,12 @@ function FloorProps.new(plotIndex: number, floor: number, parent: Instance): Flo
 			local grow = if node.item == "geode"
 				then 1
 				else random:NextNumber(Visuals.nodeScale[1], Visuals.nodeScale[2])
-			local glows, parts = place(model, name, at, grow)
-			local dressed = if isOwn then dressNode(at, random) else {}
+			-- Root the shell and mushroom stems in the grout, even across the lowest seams.
+			local rooted = node.item == "geode" or node.item == "sporeglass_ore"
+			local base = if rooted then at * CFrame.new(0, FloorSurface.GROUT, 0) else at
+			local glows, parts = place(model, name, base, grow)
+			-- The crystal hollow has the same bare outline in every cave.
+			local dressed = if isOwn and node.item ~= "geode" then dressNode(base, random) else {}
 			local homes = {}
 			for _, part in parts do
 				table.insert(homes, { part = part, frame = part.CFrame })
@@ -286,6 +293,16 @@ function FloorProps.new(plotIndex: number, floor: number, parent: Instance): Flo
 			}
 		end
 	end
+	-- Sink the stems to the grout and leave the spotted domes above the moss.
+	local mushrooms = {}
+	for _, pair in FloorSurface.mushrooms(plotIndex, floor) do
+		local at = middle(pair.x, pair.z, 1, 1) * CFrame.new(0, FloorSurface.GROUT, 0) * CFrame.Angles(0, pair.yaw, 0)
+		local parts = Kit.place(model, "moss_glowcaps", at, { name = "Mushroom", scale = Vector3.new(1, 1.2, 1) })
+		for _, part in parts do
+			Surface.pattern(part, plotIndex, floor, 1)
+		end
+		table.insert(mushrooms, { x = pair.x, z = pair.z, parts = parts })
+	end
 	local core = Content.core
 	local coreAt = middle(core.x, core.z, core.width, core.depth)
 	-- The Core takes things in on every side a belt can reach, marked the same way as a machine's ways in, and always
@@ -300,6 +317,7 @@ function FloorProps.new(plotIndex: number, floor: number, parent: Instance): Flo
 		floor = floor,
 		model = model,
 		nodes = nodes,
+		mushrooms = mushrooms,
 		core = nil,
 		coreColor = WHITE,
 		mouth = coreAt * Vector3.new(0, 3.2, -4),
@@ -310,6 +328,13 @@ end
 -- Hides what a layer adds round a node while something is built on it, so that it never pokes through a Drill, and
 -- shows it again once the node is clear. `isBuilt` says whether a cell of this floor has a building on it.
 function FloorProps.cover(self: FloorProps, isBuilt: (x: number, z: number) -> boolean)
+	for _, pair in self.mushrooms do
+		-- Independent of the grid fade, so leaving Build cannot reveal a pair under a machine.
+		local hidden = if isBuilt(pair.x, pair.z) then 1 else 0
+		for _, part in pair.parts do
+			part.LocalTransparencyModifier = hidden
+		end
+	end
 	local size = Content.nodeSize
 	for _, node in self.nodes do
 		if #node.dress > 0 or node.glints then
@@ -367,7 +392,7 @@ end
 local CRACK_REACH = 3.3
 local CRACK_STUDS = 0.22
 -- Just above the rock, so the cracks show where its top is uneven.
-local CRACK_LIFT = 0.12
+local CRACK_LIFT = 0.045
 local CRACK_COLOR = Color3.fromHex(Visuals.items.geode.color):Lerp(WHITE, 0.35)
 
 -- Lays a Geode's cracks on the top of its rock.
@@ -384,7 +409,7 @@ local function makeCracks(self: FloorProps, node: Node, index: number, total: nu
 	end
 	local cracks: { { BasePart } } = {}
 	local seed = self.plotIndex * 1000 + self.floor * 50 + index
-	for _, crack in CrackPaths.make(seed, total) do
+	for _, crack in CrackPaths.make(seed, total, 0.64) do
 		local parts: { BasePart } = {}
 		for _, line in crack.lines do
 			local last = onRock(line[1].x, line[1].y)
