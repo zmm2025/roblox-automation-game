@@ -1,6 +1,6 @@
 --!strict
 -- Where the card that says what something is goes (see build/Inspect), so that it never covers the HUD: the cash, the
--- menu, the Core Quest and Rush cards, the notice lane, the banner and the chips along the top, or the build bar. Pure,
+-- menu, the Core Quest and Rush cards, the notices, the banner and the chips along the top, or the build bar. Pure,
 -- so that it can be tested. In design pixels, from HudLayout.
 --   local hud = { placed = placed, screen = Viewport.size(), laneWidth = 330 }
 --   local spot = CardSpot.building(hud, { x = 300, y = 200 })
@@ -52,13 +52,7 @@ function CardSpot.obstacles(hud: Hud): { Rect }
 			table.insert(rects, one)
 		end
 	end
-	local lane = placed.lane
-	if lane.bottom > lane.top then
-		table.insert(
-			rects,
-			{ left = lane.right - hud.laneWidth, top = lane.top, right = lane.right, bottom = lane.bottom }
-		)
-	end
+	-- The notices are at the bottom in the middle now, and come in as `extra` while they show (see Lane.newCard).
 	-- The bottom-right corner: the hammer, or by touch the jump button and the buttons that fan out round it.
 	local look = HudLayout.of(hud.compact)
 	local width, height = hud.screen.x, hud.screen.y

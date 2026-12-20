@@ -55,7 +55,7 @@ export type Placed = {
 	-- The guide's line, under the card: as tall as this, and as wide as its words up to this.
 	guide: Rect?,
 	rush: Rect?,
-	-- How big the Rush card is drawn.
+	-- How big the Rush card is drawn: always 1, as it goes slim while building instead of smaller.
 	rushScale: number,
 	gauge: Rect,
 	-- The lane for notices: from `top` down to `bottom`, with its right edge at `right`.
@@ -249,17 +249,16 @@ function HudLayout.place(input: Input): Placed
 		guide = rect(cardRight - look.guide.widest, guideTop, look.guide.widest, look.guide.height)
 		below = guideTop + look.guide.height
 	end
+	-- While building, the Rush card goes slim along with the Core Quest card: one line each, the same width.
 	local rush: Rect? = nil
-	local rushScale = if input.building then look.rush.building else 1
+	local rushScale = 1
 	if input.rush then
 		local rushTop = if below > top then below + gap else top
-		rush = rect(
-			cardRight - look.rush.width * rushScale,
-			rushTop,
-			look.rush.width * rushScale,
-			look.rush.height * rushScale
-		)
-		below = rushTop + look.rush.height * rushScale
+		local placed = if input.building
+			then rect(cardRight - look.order.width, rushTop, look.order.width, look.order.slim)
+			else rect(cardRight - look.rush.width, rushTop, look.rush.width, look.rush.height)
+		rush = placed
+		below = placed.bottom
 	end
 
 	-- The banner: in the middle where it fits, and moved aside and narrowed where the cash or the cards would be in its
@@ -390,6 +389,19 @@ function HudLayout.placeChips(
 	return chips
 end
 
+-- What is drawn in the top right of the screen: the area right of the middle and above the layer buttons' foot. Only
+-- the quest cards (and the Core Quest's step line under its card) may be there: see NoticeLane.TOP_RIGHT.
+function HudLayout.topRight(placed: Placed, width: number): { [string]: Rect }
+	local found: { [string]: Rect } = {}
+	local maybe: { [string]: Rect? } = { order = placed.order, guide = placed.guide, rush = placed.rush }
+	for name, one in maybe do
+		if one and one.right > width / 2 and one.top < placed.gauge.bottom * 0.6 then
+			found[name] = one
+		end
+	end
+	return found
+end
+
 -- Everything persistent that it places, by name, for the tests.
 function HudLayout.rects(placed: Placed): { [string]: Rect }
 	local rects: { [string]: Rect } = {
@@ -428,7 +440,7 @@ end
 -- A chip along the top, as shares of its height: the padding at each end, the gap between the things in it, and, for a
 -- button at its end such as the event chip's Home, the extra room before the button, which keeps the button's outline
 -- off the words before it, and the room round the button's word.
-HudLayout.CHIP = { padLeft = 0.22, padRight = 0.42, gap = 0.18, outline = 4, buttonGap = 0.16, buttonPad = 0.6 }
+HudLayout.CHIP = { padLeft = 0.22, padRight = 0.42, gap = 0.18, outline = 4, buttonGap = 0.34, buttonPad = 0.6 }
 
 -- How wide a button at the end of a chip is, round a word that wide.
 function HudLayout.chipButton(height: number, word: number): number
