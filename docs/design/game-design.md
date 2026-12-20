@@ -84,7 +84,7 @@ The simulated player's times, when it mines by hand. A new player takes a little
 | 0:37 | Place the first Drill on the highlighted node, and drag the first Belt to the Core Drill: **first automatic sale**, fanfare, "+$/s" appears. |
 | 0:40 | Core Quest 2 claimed (7 Sunstone sold): **Forge** unlocks. |
 | 1:00 | Place the first Forge; Sunstone becomes Sun Bars (`sunstone_bar`) worth 4x, visibly. One Forge keeps up with two Drills. |
-| 1:05 | **Guaranteed first Sparkling:** forced onto the next ore when Core Quest 3 reaches 5 of 8 Sun Bars, so the player sees it ride through the Forge and keep its shine. |
+| 1:05 | **Guaranteed first Shiny:** forced onto the next ore when Core Quest 3 reaches 5 of 8 Sun Bars, so the player sees it ride through the Forge and keep its shine. |
 | 1:18 | Core Quest 3 claimed (8 Sun Bars): **Pickaxe Power** goes on sale, with a cheap first level. |
 | 2:01 | Core Quest 4 claimed (40 Sun Bars): **Core Boost** goes on sale. From here there is always something to save up for. |
 | 2:56 | Core Quest 5 claimed (80 Sun Bars): **Bridge** and **Bigger Bag** unlock. |
@@ -123,7 +123,7 @@ The active simulated player reaches layer 2 at ~4:45, layer 3 at ~17 min, and la
 - **Core Boost:** +10% on everything sold for each level, multiplying with Core Shards. The first few levels pay for themselves within a minute or so and the last take several minutes, so there is always something worth saving for. Layers 5 and 6 put many cheap levels on sale, so there is something to buy every few seconds while a long goal fills.
 - **Breakthrough Cash:** each breakthrough pays enough for two Drills and a Forge on the new layer, so nobody arrives unable to build.
 - **Core Quests:** paid in items sold, not cash, so money alone never skips a layer. Quest size is about 0.5-2.5 minutes of the target output for that stage. From layer 4, most quests have several goals of that size, done one after another.
-- **Rare variants:** rolled on a **time basis per plot**, not per item, so big factories do not make them worthless. At base luck: Sparkling every ~90 s (x10 value), Golden every ~10 min (x50), Prismatic every ~100 min (x500), Cosmic every ~17 h (x5,000). The chosen drill's next item carries the variant (whatever it produces next, including Bolt Crystals on mixed veins), and it survives every machine (highest input wins). Luck multiplies the rates and comes from the Collection (+1% variant luck per 10 Collection entries claimed, unlocked at layer 2 quest 5), friends, and events, never from purchases.
+- **Rare variants:** rolled on a **time basis per plot**, not per item, so big factories do not make them worthless. At base luck: Shiny every ~90 s (x10 value), Golden every ~10 min (x50), Prismatic every ~100 min (x500), Cosmic every ~17 h (x5,000). The chosen drill's next item carries the variant (whatever it produces next, including Bolt Crystals on mixed veins), and it survives every machine (highest input wins). Luck multiplies the rates and comes from the Collection (+1% variant luck per 10 Collection entries claimed, unlocked at layer 2 quest 5), friends, and events, never from purchases.
 - **Gems from Geodes:** separate items with their own rarity ladder (Common to Secret), sold for Cash and counted toward gem Core Quests. On layer 2 a Geode only holds Common, Uncommon or Rare Gems, so the first gems are few and easy to learn; layer 3 quest 5 unlocks Rarer Gems, and from then on Geodes can hold all seven.
 - **Offline earnings:** when a player leaves, the server measures the factory's steady rate and banks `rate x 50% x min(time away, 8 h)`. The return screen opens the Offline Vault and counts it up. Offline Vault upgrades (bought with Sparks) raise it to 60% / 10 h and 75% / 12 h, with levels 4 and 5 unlocked on layers 5 and 6. No variants and no quest progress happen offline.
 - **Monetisation:** no monetisation in v1. Never sell cash or luck in any future version.
@@ -155,7 +155,7 @@ A new player also gets a meteor of their own about 5 minutes in, when no server 
 
 ## 10. Social
 
-- **Rare finds:** Sparkling plays a local beam and sting only. Golden triggers a local flash and camera push-in for the owner, plus one line in a small server ticker for everyone else (no banner). Prismatic and Cosmic show a full server banner (not chat).
+- **Rare finds:** Shiny plays a local beam and sting only. Golden triggers a local flash and camera push-in for the owner, plus one line in a small server ticker for everyone else (no banner). Prismatic and Cosmic show a full server banner (not chat).
 - **Friend Boost:** +10% cash and +10% variant luck per friend in the server, each up to +30%.
 - Server-local leaderboards on the Top Rim are planned, not built yet.
 - **Help drill:** hitting a neighbour's Hyper Vein benefits both players.
