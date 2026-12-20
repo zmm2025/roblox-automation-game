@@ -55,7 +55,8 @@ function ScrollBox.View(props: Props): any
 		Selectable = false,
 		Props.children(props),
 	}
-	for key, value in props.frame or {} do
+	local extra: { [any]: any } = props.frame or {}
+	for key, value in extra do
 		if type(key) == "number" then
 			table.insert(frame, value)
 		else
