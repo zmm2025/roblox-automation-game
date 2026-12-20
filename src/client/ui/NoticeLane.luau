@@ -1,12 +1,12 @@
 --!strict
--- Where the notices go: a lane down the right edge of the screen, under the Core Quest and Rush cards and beside the
--- layer buttons, never in the middle. From the top it holds what was just earned, the chip that asks to look at a rare
--- find, the chip for a stuck line, and one toast. It never runs into the buttons in the corner below it, the build bar,
--- or a card for something new: when there isn't room for all of it, all of it gets smaller, and when there isn't room
--- even at its smallest it waits. While a screen is open the side belongs to that screen, so a toast goes along the
--- very top instead, over the middle of the screen's title bar, where nothing is. Pure, so that it can be tested. In
--- design pixels.
---   local lane = NoticeLane.place({ top = 250, bottom = 480, gap = 8, rows = { 40, 40 } })
+-- Where the notices go: a column at the bottom of the screen, in the middle, stacked upwards from just above the build
+-- bar (or the bottom edge). The top right is for the quest cards only, so nothing here ever goes there. From the bottom
+-- the column holds a tip, the card for a find, a reward or something new, the chip that asks to look at a rare find, the
+-- chip for a stuck line, and one toast. It never reaches above `top`: when there isn't room for all of it, all of it
+-- gets smaller, and when there isn't room even at its smallest it waits. While a screen is open the screen has the
+-- bottom, so a toast goes along the very top instead, over the middle of the screen's title bar, where nothing is.
+-- Pure, so that it can be tested. In design pixels.
+--   local lane = NoticeLane.place({ top = 300, bottom = 700, gap = 8, rows = { 34, 96 } })
 --   lane.tops[1], lane.scale, lane.hidden
 
 local NoticeLane = {}
@@ -14,20 +14,22 @@ local NoticeLane = {}
 -- Never smaller than this, so it can still be read.
 NoticeLane.SMALLEST = 0.6
 
+-- What may be drawn in the top right of the screen: the Core Quest card (full or slim), the step line under it that
+-- belongs to it, and the Rush Quest card. Nothing else goes there. See HudLayout.topRight, and its test.
+NoticeLane.TOP_RIGHT = { "order", "guide", "rush" }
+
 export type Input = {
-	-- Where the lane starts, under the cards, and how far down it may reach.
+	-- How high the column may reach, and where it stands.
 	top: number,
 	bottom: number,
 	-- Kept clear between rows.
 	gap: number,
-	-- How tall each thing showing is, from the top.
+	-- How tall each thing showing is, from the bottom up.
 	rows: { number },
-	-- Something in the lane's way, such as the card for something new: the lane stops above it.
-	card: { top: number, bottom: number }?,
 }
 
 export type Lane = {
-	-- Where each row starts, and how big they are all drawn.
+	-- Where each row starts (its top edge), and how big they are all drawn.
 	tops: { number },
 	scale: number,
 	-- Whether it waits, because there's no room.
@@ -39,12 +41,7 @@ function NoticeLane.place(input: Input): Lane
 	for index, row in input.rows do
 		tall += row + (if index > 1 then input.gap else 0)
 	end
-	local bottom = input.bottom
-	local card = input.card
-	if card and card.top < bottom and card.bottom > input.top then
-		bottom = card.top - input.gap
-	end
-	local room = bottom - input.top
+	local room = input.bottom - input.top
 	local scale = 1
 	local hidden = false
 	if tall > 0 then
@@ -52,15 +49,15 @@ function NoticeLane.place(input: Input): Lane
 		hidden = room < tall * NoticeLane.SMALLEST
 	end
 	local tops: { number } = {}
-	local y = input.top
+	local y = input.bottom
 	for index, row in input.rows do
-		tops[index] = y
-		y += (row + input.gap) * scale
+		tops[index] = y - row * scale
+		y = tops[index] - input.gap * scale
 	end
 	return { tops = tops, scale = scale, hidden = hidden }
 end
 
--- Where a toast goes when it can't go in the lane, such as while a screen is open: along the top, in the middle, from
+-- Where a toast goes when it can't go in the column, such as while a screen is open: along the top, in the middle, from
 -- `top` down. It stops above `below`, the top of whatever is under it, such as the screen's window: it is drawn
 -- smaller to fit, and waits when it can't.
 function NoticeLane.overScreen(top: number, row: number, below: number): Lane

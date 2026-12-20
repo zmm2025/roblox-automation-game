@@ -76,11 +76,23 @@ local function saidOf(layer: number, unlocks: { any }): { any }
 	return said
 end
 
-function PlayerState.orderOf(state: Progress): Store.Order?
+-- Whether a layer, once its quests are all claimed, still needs a Recore before the one under it opens.
+function PlayerState.needsRecore(layer: number, recores: number): boolean
+	return Content.quests[layer + 1] ~= nil and (Content.tuning.recore.needed[layer + 1] or 0) > recores
+end
+
+function PlayerState.orderOf(state: Progress, recores: number?): Store.Order?
 	local quests = Content.quests[state.layer]
 	local quest = quests and quests[state.quest]
-	if quest == nil and state.ready > 0 and quests then
-		-- Every quest is claimed, and the card offers the way down. It keeps the last quest's goal, done.
+	local total = if quests then #quests else 0
+	local shut = quest == nil
+		and state.ready == 0
+		and quests ~= nil
+		and state.quest > total
+		and PlayerState.needsRecore(state.layer, recores or 0)
+	if quest == nil and (state.ready > 0 or shut) and quests then
+		-- Every quest is claimed, and the card offers the way down: or, while the layer under stays shut, the Recore
+		-- that opens it. It keeps the last quest's goal, done.
 		local last = quests[#quests]
 		local goal: any = if last.more then last.more[#last.more] else last.goal
 		return {
@@ -90,8 +102,11 @@ function PlayerState.orderOf(state: Progress): Store.Order?
 			goal = 1,
 			part = 1,
 			parts = 1,
-			ready = true,
-			nextLayer = state.ready,
+			ready = not shut,
+			recore = shut,
+			nextLayer = if shut then state.layer + 1 else state.ready,
+			number = total,
+			total = total,
 		}
 	elseif quest == nil then
 		return nil
@@ -109,12 +124,14 @@ function PlayerState.orderOf(state: Progress): Store.Order?
 		parts = math.max(state.parts, 1),
 		rewardKey = if headline then Wording.rewardKey(headline) else nil,
 		claimable = state.met,
+		number = state.quest,
+		total = total,
 	}
 end
 
 local function showOrder()
 	if progress and os.clock() >= finishedUntil then
-		Store.setOrder(PlayerState.orderOf(progress))
+		Store.setOrder(PlayerState.orderOf(progress, Store.recore().count))
 	end
 end
 
@@ -167,7 +184,7 @@ local function finishQuest(layer: number, number: number, sparks: number)
 
 	local quests = Content.quests[layer]
 	local quest = quests and quests[number]
-	local note = Text.fill(Strings.orders.sparkReward, { count = sparks })
+	local note = Text.fill(if sparks == 1 then Strings.orders.sparkRewardOne else Strings.orders.sparkReward, { count = sparks })
 	task.delay(UNLOCK_SECONDS, showUnlocks, if quest then saidOf(layer, quest.unlocks) else {}, note)
 end
 
@@ -208,7 +225,7 @@ local function finishGoal(reward: any)
 	if done then
 		table.insert(parts, { icon = done.itemId, text = Wording.orderDone(done) })
 	end
-	table.insert(parts, { icon = "sparks", text = Text.fill(Strings.hud.earned.sparks, { count = reward.sparks }) })
+	table.insert(parts, { icon = "sparks", text = Wording.sparks(reward.sparks) })
 	if after then
 		local line = Text.fill(Strings.orders.partNext, { goal = Wording.orderTitle(after) })
 		table.insert(parts, { icon = after.itemId, text = line, next = true })
@@ -252,9 +269,9 @@ local function hearReward(reward: any)
 	elseif reward.kind == "Discovery" then
 		-- Its card makes the sound.
 		CodexState.discovered(reward.item, reward.variant)
-	elseif reward.kind == "Claimed" then
-		Store.toast(Text.fill(Strings.codex.rewardClaimed, { count = reward.sparks }), "success", "sparks")
 	end
+	-- A Collection claim ("Claimed") says nothing here: the Sparks fly to their count in the Collection, where it was
+	-- claimed, and the Collection button's badge says when there is more to claim.
 end
 
 -- The rest ------------------------------------------------------------------------------------------------------------
@@ -282,7 +299,12 @@ local function hearUnlocks(message: any)
 	end
 	Store.setRecipes(recipes)
 	local wasReady = Store.recore().ready
+	local recoresBefore = Store.recore().count
 	Store.setRecore({ count = message.recores, ready = message.recoreReady, beacon = message.beacon })
+	if message.recores ~= recoresBefore then
+		-- Whether the next layer needs a Recore may have changed what the quest card says.
+		showOrder()
+	end
 	if message.recoreReady and not wasReady then
 		Store.setDot("recore", true)
 	end

@@ -1,9 +1,11 @@
 --!strict
 -- Rare finds on the player's own plot, as they happen. The server says a variant is on its way; when its item first
 -- shows up on a belt, it gets its moment there. A Shiny gets a sting and a burst, a Golden a soft flash and the camera
--- pushing in to look, and a Prismatic or a Voidheart the whole screen. Effects are pooled, flashes and camera moves are
--- spaced out, and the big moments queue, so a rush of them still reads well. While one of those has the screen, the
--- rest waits for it to be over: the notices, the cards and the button to go and look.
+-- pushing in to look, and a Prismatic or a Voidheart the whole screen. Each names itself on the card at the bottom of the
+-- screen while the camera is on it. A reveal lasts at least REVEAL_SECONDS: if the find gets to a seller sooner, a copy
+-- of it turns in the air over the seller's intake until then, so it is never gone before it has been seen. Effects are
+-- pooled, flashes and camera moves are spaced out, and the big moments queue, so a rush of them still reads well. While
+-- one of those has the screen, the rest waits for it to be over: the notices, the cards and the button to go and look.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -13,13 +15,17 @@ local Cues = require("./Cues")
 local Effects = require(script.Parent.Parent.factory.Effects)
 local Items = require(script.Parent.Parent.factory.Items)
 local LookAt = require(script.Parent.Parent.juice.LookAt)
+local Lookup = require(ReplicatedStorage.Shared.rules.Lookup)
+local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
 local Shake = require(script.Parent.Parent.juice.Shake)
 local SimClient = require(script.Parent.Parent.sim.SimClient)
 local SlowMo = require(script.Parent.Parent.juice.SlowMo)
 local Store = require("../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
+local Text = require(ReplicatedStorage.Shared.util.Text)
 local Theme = require("../ui/Theme")
 local Visuals = require(ReplicatedStorage.Shared.content.Visuals)
+local Wording = require("../ui/Wording")
 
 local Reveals = {}
 
@@ -40,8 +46,12 @@ local MOST_MOMENTS = 3
 -- The least time between two flashes, and between two camera moves.
 local FLASH_GAP = 1
 local PUSH_GAP = 5
-local PUSH_SECONDS = 2.2
+-- A Golden's look: in, held on the find for at least REVEAL_SECONDS, and back.
+local PUSH_SECONDS = 3.2
 local BIG_PUSH_SECONDS = 3.2
+-- The least time a reveal keeps the find in sight, and how far over where it sold its copy turns.
+local REVEAL_SECONDS = 2.5
+local GHOST_LIFT = 2.5
 -- The big moment: how long the world holds still, and how long the words stay up.
 local HOLD_SECONDS = 0.7
 local MOMENT_SECONDS = 3.2
@@ -119,11 +129,43 @@ local function offerLook(variant: string, near: Vector3?)
 	Store.setLook(variant)
 end
 
-local function banner(variant: string)
+-- Names the find on the card at the bottom of the screen: its variant and item in the variant's colour, and what it
+-- multiplies its price by.
+local function banner(variant: string, item: string?)
 	local words = (Strings.variants :: any)[variant]
-	if words then
-		local mark = Theme.variants[variant]
-		Store.toast(words.banner, "rare", if mark then mark.symbol else "sparkle", variant)
+	if words == nil then
+		return
+	end
+	local def = Lookup.variants[variant]
+	local times = NumberFormat.commas(if def then def.multiplier else 1)
+	local title = if item
+		then Text.fill(Strings.reveals.findTitle, { variant = words.name, item = Wording.item(item) })
+		else Text.fill(Strings.reveals.findUnknown, { variant = words.name })
+	Store.showFind(variant, item, title, Text.fill(Strings.reveals.findWorth, { count = times }))
+end
+
+-- Follows a find for its reveal. If it is gone before REVEAL_SECONDS are up, such as into a seller on a short belt, a
+-- copy of it turns over where it went until then, and the camera stays on that.
+local function lasting(follow: () -> Vector3?, item: string?, variant: string): () -> Vector3?
+	local endsAt = os.clock() + REVEAL_SECONDS + 0.5
+	local last: Vector3? = nil
+	local ghost: Vector3? = nil
+	return function()
+		if ghost then
+			return ghost
+		end
+		local at = follow()
+		if at then
+			last = at
+			return at
+		end
+		local left = endsAt - os.clock()
+		if last and item and left > 0.3 then
+			ghost = (last :: Vector3) + Vector3.yAxis * GHOST_LIFT
+			Items.ghost(item, ghost :: Vector3, colorOf(variant), left)
+			return ghost
+		end
+		return last
 	end
 end
 
@@ -149,7 +191,9 @@ local function playMoment(moment: Moment)
 	Store.setReveal(variant, moment.item)
 	Cues.play("RareMoment")
 	SlowMo.play(color, HOLD_SECONDS)
-	local follow = moment.follow
+	-- Named at once, at the bottom, while the camera is on it.
+	banner(variant, moment.item)
+	local follow = if moment.follow then lasting(moment.follow :: () -> Vector3?, moment.item, variant) else nil
 	local pushed = false
 	if follow and mayPush() then
 		pushed = true
@@ -187,7 +231,7 @@ local function reveal(variant: string, item: string?, follow: (() -> Vector3?)?,
 		if #moments < MOST_MOMENTS then
 			table.insert(moments, { variant = variant, item = item, follow = follow })
 		else
-			banner(variant)
+			banner(variant, item)
 		end
 		return
 	end
@@ -205,15 +249,17 @@ local function reveal(variant: string, item: string?, follow: (() -> Vector3?)?,
 	if variant == "golden" then
 		flash(variant, 0.3)
 		if follow and at and mayPush() and Store.reveal() == nil then
-			push(follow, PUSH_SECONDS)
-			banner(variant)
+			-- Named as the camera goes in, not after.
+			banner(variant, item)
+			push(lasting(follow, item, variant), PUSH_SECONDS)
 		elseif at then
+			banner(variant, item)
 			offerLook(variant, at)
 		else
-			banner(variant)
+			banner(variant, item)
 		end
 	else
-		banner(variant)
+		banner(variant, item)
 	end
 end
 

@@ -34,6 +34,11 @@ export type Order = {
 	-- The layer's quests are all claimed, and the next layer, `nextLayer`, waits for the player to break through.
 	ready: boolean?,
 	nextLayer: number?,
+	-- The layer's quests are all claimed, but `nextLayer` stays shut until the player Recores: the card says so.
+	recore: boolean?,
+	-- Which of the layer's quests this is, and how many the layer has.
+	number: number?,
+	total: number?,
 }
 
 export type Tool = "place" | "remove" | "move" | "upgrade"
@@ -85,8 +90,11 @@ export type Rush = {
 	seconds: number,
 	cash: number,
 	sparks: number,
-	-- Set when it's done, for the moment it shows that.
+	-- Set when it's done, for the few seconds the card shows that: won with what it paid, or missed.
 	won: boolean?,
+	missed: boolean?,
+	paidCash: number?,
+	paidSparks: number?,
 }
 
 -- One line about something someone else found.
@@ -113,8 +121,17 @@ export type Toast = {
 -- as a coin and "+$1.48K". It stays long enough to read, or until it's tapped.
 -- `next` marks the line that says what comes next, which goes once it isn't true. `about` is the quest goal a card is
 -- about, if it is one: see GoalCard.
+-- A rare find's card has `variant`, and `item` when it is known: it names the find in its variant's colour.
 export type SummaryPart = { icon: string, text: string, next: boolean? }
-export type Summary = { id: number, title: string, icon: string, parts: { SummaryPart }, about: GoalCard.About? }
+export type Summary = {
+	id: number,
+	title: string,
+	icon: string,
+	parts: { SummaryPart },
+	about: GoalCard.About?,
+	variant: string?,
+	item: string?,
+}
 
 -- What the player's part in an event earned them: each amount as it comes, which pops by the cash in the event's
 -- colour, and what the event has earned them in all so far, on its chip while it runs (0 once it has ended).
@@ -175,7 +192,10 @@ export type Stuck = { plotIndex: number, floor: number, x: number, z: number, at
 -- A soft flash over the whole screen.
 export type Flash = { id: number, color: Color3, strength: number }
 
-export type Screen = "shop" | "codex" | "recore" | "settings" | "build"
+-- A tip: a few words of optional advice, at the bottom of the screen. See Tips.
+export type Tip = { id: string, text: string }
+
+export type Screen = "shop" | "codex" | "recore" | "settings" | "build" | "quests"
 
 local MOMENT_SECONDS = 2.6
 -- Between two moments.
@@ -266,6 +286,9 @@ local Store = {
 	-- The toast that is showing: one at a time, the rest wait their turn. See NoticeQueue.
 	toasts = source({} :: { [number]: Toast }),
 	summary = source(nil :: Summary?),
+	tip = source(nil :: Tip?),
+	-- Which layer's quests the quest list shows, while it is open.
+	questsLayer = source(1),
 	moment = source(nil :: Moment?),
 	coins = source(nil :: Coins?),
 	-- Goes up by one with each coin that gets to the cash.
@@ -899,6 +922,12 @@ function Store.openScreen(screen: Screen)
 	end
 end
 
+-- Opens the list of a layer's Core Quests.
+function Store.openQuests(layer: number)
+	Store.questsLayer(layer)
+	Store.openScreen("quests")
+end
+
 function Store.closeScreen()
 	Store.screen(nil)
 end
@@ -1044,11 +1073,27 @@ end
 -- How long a summary stays in sight, unless it's tapped away. Time under an open screen or a cinematic doesn't count,
 -- nor does time the player is away (see Presence), so what came while they were gone waits for them.
 local SUMMARY_SECONDS = 7
+-- A rare find's card is quicker: it is up while the camera looks at the find.
+local FIND_SECONDS = 4.5
+-- The most finds' cards waiting at once: past that, a Shiny isn't shown.
+local MOST_FINDS = 3
 local SUMMARY_GAP_SECONDS = 0.4
 local SUMMARY_STEP_SECONDS = 0.25
 local summaries: { Summary } = {}
 local lastSummary = 0
 local summaryTurn = 0
+
+-- Whether the card that's up is out of sight for now, and its time stands still: under an open screen or a cinematic,
+-- or while a card for something new has the same place at the bottom. A rare find's card shows over its own reveal.
+function Store.summaryCovered(): boolean
+	local summary = Store.summary()
+	local find = summary ~= nil and summary.variant ~= nil
+	return Store.screen() ~= nil
+		or Store.cinematic() ~= nil
+		or (Store.reveal() ~= nil and not find)
+		or Store.moment() ~= nil
+		or Store.discovery() ~= nil
+end
 
 local function showNextSummary()
 	local summary = summaries[1]
@@ -1058,12 +1103,12 @@ local function showNextSummary()
 	Store.summary(summary)
 	summaryTurn += 1
 	local turn = summaryTurn
-	local left = SUMMARY_SECONDS
+	local left = if summary.variant then FIND_SECONDS else SUMMARY_SECONDS
 	local function step()
 		if turn ~= summaryTurn then
 			return
 		end
-		local covered = Store.screen() ~= nil or Store.cinematic() ~= nil or Store.reveal() ~= nil
+		local covered = Vide.untrack(Store.summaryCovered)
 		left = Presence.countdown(left, SUMMARY_STEP_SECONDS, Store.here(), covered)
 		if left <= 0 then
 			Store.dismissSummary()
@@ -1082,6 +1127,50 @@ function Store.showSummary(title: string, icon: string, parts: { SummaryPart }, 
 		summaries,
 		table.freeze({ id = lastSummary, title = title, icon = icon, parts = table.freeze(parts), about = about })
 	)
+	showNextSummary()
+end
+
+-- Names a rare find on the card at the bottom of the screen. A Golden or better goes at once, while the camera is on it:
+-- ahead of anything waiting, and a card that is up makes way and has its turn again after it. A Shiny waits its turn.
+-- `item` is the find's item, when it is known.
+function Store.showFind(variant: string, item: string?, title: string, multiplier: string)
+	lastSummary += 1
+	local find: Summary = table.freeze({
+		id = lastSummary,
+		title = title,
+		icon = item or "sparkle",
+		parts = table.freeze({ table.freeze({ icon = "coin", text = multiplier }) }),
+		variant = variant,
+		item = item,
+	})
+	local showing = Store.summary()
+	if variant == "shiny" then
+		-- The commonest: it waits its turn like anything else, and one of the same is enough.
+		local finds = 0
+		for _, waiting in summaries do
+			if waiting.variant then
+				finds += 1
+				if waiting.variant == variant and waiting.item == item then
+					return
+				end
+			end
+		end
+		if finds < MOST_FINDS then
+			table.insert(summaries, find)
+			showNextSummary()
+		end
+		return
+	end
+	if showing and showing.variant == nil then
+		-- Back in the queue, behind the find, with its full time again when it comes back.
+		Store.summary(nil)
+		summaryTurn += 1
+		table.insert(summaries, 1, find)
+		showNextSummary()
+		return
+	end
+	-- After the find that is up, if one is, and ahead of everything else.
+	table.insert(summaries, if showing then 2 else 1, find)
 	showNextSummary()
 end
 

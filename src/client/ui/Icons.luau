@@ -272,6 +272,41 @@ add("cross", WHITE, function(main)
 	return { line(26, 26, 74, 74, 20, main), line(74, 26, 26, 74, 20, main) }
 end)
 
+-- A light bulb, for a tip.
+add("bulb", GOLD, function(main, dark, light)
+	return {
+		disc(50, 42, 70, main),
+		box(50, 74, 30, 22, main, 0, 0.3),
+		disc(38, 32, 20, light),
+		box(50, 84, 32, 8, SLATE, 0, 0.5),
+		box(50, 94, 22, 8, COAL, 0, 0.5),
+		line(44, 66, 50, 50, 5, dark),
+		line(56, 66, 50, 50, 5, dark),
+	}
+end)
+
+-- A list, for the quest list.
+add("list", WHITE, function(main)
+	return {
+		disc(20, 26, 16, GREEN),
+		box(62, 26, 56, 12, main, 0, 0.5),
+		disc(20, 50, 16, GOLD),
+		box(62, 50, 56, 12, main, 0, 0.5),
+		disc(20, 74, 16, SLATE),
+		box(62, 74, 56, 12, main, 0, 0.5),
+	}
+end)
+
+-- Two chevrons, for skipping ahead.
+add("skip", WHITE, function(main)
+	return {
+		line(22, 24, 46, 50, 15, main),
+		line(46, 50, 22, 76, 15, main),
+		line(52, 24, 76, 50, 15, main),
+		line(76, 50, 52, 76, 15, main),
+	}
+end)
+
 add("rotate", WHITE, function(main)
 	return curvedArrow(50, 53, 32, 20, 300, 16, main)
 end)

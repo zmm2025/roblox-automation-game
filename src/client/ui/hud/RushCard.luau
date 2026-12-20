@@ -1,8 +1,9 @@
 --!strict
 --# selene: allow(mixed_table)
 -- Under the Core Quest: the Rush Quest, if there is one. What to sell and how many, how far along it is, a bar of the
--- time left that drains, and the reward. Done in time, it bursts green; out of time, it just goes. Tapping it shows how
--- to make what it asks for.
+-- time left that drains, and the reward. When it ends the card itself turns into the result for a few seconds: done in
+-- time, it bursts green with what it paid; out of time, it goes grey and says so. Then it goes. There is never a second
+-- box for the result. Tapping it shows how to make what it asks for.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -93,6 +94,14 @@ return function(props: Props): any
 		local rush = shown()
 		return rush ~= nil and rush.won == true
 	end
+	local function missed(): boolean
+		local rush = shown()
+		return rush ~= nil and rush.missed == true
+	end
+	-- Showing how it ended, in place of what it asked for.
+	local function ended(): boolean
+		return won() or missed()
+	end
 
 	local flash: Frame = New("Frame")({
 		Name = "Flash",
@@ -115,7 +124,7 @@ return function(props: Props): any
 		BackgroundColor3 = Theme.colors.white,
 		Shape.corner(layout.radius),
 		Shape.fill(function()
-			return if won() then Theme.fills.green else Theme.fills.orange
+			return if won() then Theme.fills.green elseif missed() then Theme.fills.disabled else Theme.fills.orange
 		end),
 		Shape.outline(Theme.stroke.medium),
 		New("UIScale")({ Motion.popWhen(won, 1.15) }),
@@ -131,7 +140,11 @@ return function(props: Props): any
 			Icon({
 				name = function()
 					local rush = shown()
-					return if rush == nil then "clock" elseif rush.won then "trophy" else rush.item
+					return if rush == nil
+						then "clock"
+						elseif rush.won then "trophy"
+						elseif rush.missed then "clock"
+						else rush.item
 				end,
 				size = tile * 0.8,
 				AnchorPoint = Vector2.new(0.5, 0.5),
@@ -143,6 +156,9 @@ return function(props: Props): any
 			then Label({
 				Name = "Heading",
 				Text = Strings.orders.rush.title,
+				Visible = function()
+					return not ended()
+				end,
 				size = layout.heading,
 				color = Theme.colors.gold,
 				Position = UDim2.fromOffset(right, pad - 2),
@@ -153,6 +169,11 @@ return function(props: Props): any
 		Label({
 			Name = "Title",
 			Text = text(function(rush)
+				if rush.won then
+					return Strings.orders.rush.won
+				elseif rush.missed then
+					return Strings.orders.rush.missed
+				end
 				return Text.fill(
 					Strings.orders.rush.start,
 					{ count = rush.count, item = nameOf(rush.item), time = NumberFormat.time(rush.secondsLeft) }
@@ -160,7 +181,10 @@ return function(props: Props): any
 			end),
 			size = layout.title,
 			fit = true,
-			Position = UDim2.fromOffset(right, titleTop),
+			Position = function()
+				-- Where the heading was, once it has ended: the result goes under it.
+				return UDim2.fromOffset(right, if ended() then pad else titleTop)
+			end,
 			Size = UDim2.new(1, -right - pad, 0, layout.title + 2),
 			TextXAlignment = Enum.TextXAlignment.Left,
 		}),
@@ -168,6 +192,9 @@ return function(props: Props): any
 			Name = "Progress",
 			Position = UDim2.fromOffset(right + 2, barTop),
 			Size = UDim2.new(1, -right - pad - 4, 0, layout.bar),
+			Visible = function()
+				return not ended()
+			end,
 			textSize = layout.barText,
 			fill = function()
 				return if won() then Theme.fills.green else Theme.fills.progress
@@ -183,14 +210,76 @@ return function(props: Props): any
 				)
 			end),
 		}),
+		-- How it ended: what it paid, a pill each, or that the time ran out.
+		New("Frame")({
+			Name = "Result",
+			BackgroundTransparency = 1,
+			Position = UDim2.fromOffset(right, if layout.heading > 0 then pad + layout.title + 8 else barTop - 2),
+			Size = UDim2.new(1, -right - pad, 0, layout.bar + 4),
+			Visible = ended,
+			New("UIListLayout")({
+				FillDirection = Enum.FillDirection.Horizontal,
+				VerticalAlignment = Enum.VerticalAlignment.Center,
+				Padding = UDim.new(0, 5),
+				SortOrder = Enum.SortOrder.LayoutOrder,
+			}),
+			function()
+				local rush = shown()
+				if rush == nil or not (rush.won or rush.missed) then
+					return {}
+				end
+				local pills: { { icon: string, text: string } } = {}
+				if rush.won then
+					table.insert(pills, { icon = "coin", text = NumberFormat.cash(rush.paidCash or rush.cash) })
+					local sparks = rush.paidSparks or rush.sparks
+					if sparks > 0 then
+						table.insert(pills, { icon = "sparks", text = `+{sparks}` })
+					end
+				else
+					table.insert(pills, { icon = "clock", text = Strings.orders.rush.missedNote })
+				end
+				local made = {}
+				for index, pill in pills do
+					table.insert(
+						made,
+						New("Frame")({
+							Name = "Pill",
+							LayoutOrder = index,
+							AutomaticSize = Enum.AutomaticSize.X,
+							Size = UDim2.new(0, 0, 1, 0),
+							BackgroundColor3 = Theme.colors.ink,
+							BackgroundTransparency = 0.45,
+							Shape.corner(Theme.radius.round),
+							New("UIPadding")({ PaddingLeft = UDim.new(0, 3), PaddingRight = UDim.new(0, 8) }),
+							New("UIListLayout")({
+								FillDirection = Enum.FillDirection.Horizontal,
+								VerticalAlignment = Enum.VerticalAlignment.Center,
+								Padding = UDim.new(0, 3),
+								SortOrder = Enum.SortOrder.LayoutOrder,
+							}),
+							Icon({ name = pill.icon, size = layout.bar, LayoutOrder = 1 }),
+							Label({
+								Text = pill.text,
+								size = layout.barText + 1,
+								AutomaticSize = Enum.AutomaticSize.X,
+								Size = UDim2.fromScale(0, 1),
+								LayoutOrder = 2,
+							}),
+						})
+					)
+				end
+				return made
+			end,
+		}),
 		if layout.reward > 0
 			then Label({
 				Name = "Reward",
+				Visible = function()
+					return not ended()
+				end,
 				Text = text(function(rush)
-					return Text.fill(
-						Strings.orders.rush.reward,
-						{ cash = NumberFormat.cash(rush.cash), sparks = rush.sparks }
-					)
+					local template = if rush.sparks == 1 then Strings.orders.rush.rewardOne else Strings.orders.rush.reward
+					return Text.fill(template, { cash = NumberFormat.cash(rush.cash), sparks = rush.sparks })
 				end),
 				size = layout.reward,
 				color = Theme.colors.mint,
@@ -204,6 +293,9 @@ return function(props: Props): any
 		-- The time left, draining from the right.
 		New("Frame")({
 			Name = "Timer",
+			Visible = function()
+				return not ended()
+			end,
 			BackgroundColor3 = Theme.colors.track,
 			Position = UDim2.fromOffset(pad, timerTop),
 			Size = UDim2.new(1, -pad * 2, 0, layout.timer),
@@ -236,7 +328,7 @@ return function(props: Props): any
 				ZIndex = 20,
 				Activated = props.onActivated,
 				Tooltip.attach(function()
-					return if won() then nil else Strings.hud.orderCard.hint
+					return if ended() then nil else Strings.hud.orderCard.hint
 				end),
 			})
 			else nil,

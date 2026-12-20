@@ -26,6 +26,7 @@ local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Text = require(ReplicatedStorage.Shared.util.Text)
 local Veins = require("./Veins")
 local Visuals = require(ReplicatedStorage.Shared.content.Visuals)
+local Wording = require("../ui/Wording")
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
 
 type Schedule = { event: string?, startedAt: number, endsAt: number, nextAt: number }
@@ -193,7 +194,7 @@ local function hearPrize(message: any)
 		table.insert(parts, { icon = "coin", text = words })
 	end
 	if message.sparks > 0 then
-		table.insert(parts, { icon = "sparks", text = Text.fill(earned.sparks, { count = message.sparks }) })
+		table.insert(parts, { icon = "sparks", text = Wording.sparks(message.sparks) })
 	end
 	if #parts > 0 then
 		Store.showSummary(Strings.events.geodeCracked, "geode", parts)
@@ -221,7 +222,7 @@ local function hearThanks(message: any)
 		table.insert(parts, { icon = "coin", text = words })
 	end
 	if message.sparks > 0 then
-		table.insert(parts, { icon = "sparks", text = Text.fill(earned.sparks, { count = message.sparks }) })
+		table.insert(parts, { icon = "sparks", text = Wording.sparks(message.sparks) })
 	end
 	Store.showSummary(title, ICONS[message.event] or "sparks", parts)
 end
@@ -290,6 +291,21 @@ end
 -- Rush Quests ----------------------------------------------------------------------------------------------------------
 
 local rushEndsAt = 0
+-- How long the card shows how a Rush Quest ended before it goes.
+local RESULT_SECONDS = 3
+-- Goes up with each Rush Quest offered, so that a result's timer can tell its card has been replaced.
+local rushTurn = 0
+
+-- Takes the card down after a while, unless a new Rush Quest has taken its place.
+local function endRushIn(seconds: number)
+	local turn = rushTurn
+	task.delay(seconds, function()
+		local rush = Store.rush()
+		if turn == rushTurn and rush and (rush.won or rush.missed) then
+			Store.rush(nil)
+		end
+	end)
+end
 
 local function setRush(change: { [string]: any })
 	local rush = Store.rush()
@@ -305,6 +321,7 @@ end
 
 local function hearRush(message: any)
 	if message.kind == "Offered" then
+		rushTurn += 1
 		rushEndsAt = message.endsAt
 		rushSeconds = math.max(math.ceil(message.endsAt - now()), 1)
 		Store.rush(table.freeze({
@@ -321,46 +338,31 @@ local function hearRush(message: any)
 		setRush({ sold = message.sold })
 	elseif message.kind == "Won" then
 		local rush = Store.rush()
-		setRush({ won = true, sold = if rush then rush.count else 0 })
+		-- The card turns into what it paid, for a few seconds, then goes. Nothing else says it.
+		setRush({
+			won = true,
+			sold = if rush then rush.count else 0,
+			paidCash = message.cash,
+			paidSparks = message.sparks or 0,
+		})
 		Store.rushesWon(Store.rushesWon() + 1)
 		Cues.play("RushWin")
-		-- What it asked for, and what it paid.
-		local tag = rush and (Strings.tags :: any)[rush.item]
-		local item = if tag
-			then Text.fill(Strings.orders.rush.anyTag, { tag = tag })
-			elseif rush then nameOf(rush.item)
-			else ""
-		local earned = Strings.hud.earned
-		local parts: { Store.SummaryPart } = {
-			{
-				icon = "check",
-				text = Text.fill(earned.rushSold, { count = if rush then rush.count else 0, item = item }),
-			},
-			{ icon = "coin", text = Text.fill(earned.cash, { cash = NumberFormat.cash(message.cash) }) },
-		}
-		if (message.sparks or 0) > 0 then
-			table.insert(parts, { icon = "sparks", text = Text.fill(earned.sparks, { count = message.sparks }) })
-		end
-		Store.showSummary(earned.rush, "trophy", parts)
-		task.delay(2.5, function()
-			local after = Store.rush()
-			if after and after.won then
-				Store.rush(nil)
-			end
-		end)
+		endRushIn(RESULT_SECONDS)
 	elseif message.kind == "Missed" then
-		-- Quietly, with nothing said.
-		Store.rush(nil)
+		-- Quietly: the card says it ran out of time, then goes.
+		setRush({ missed = true })
+		endRushIn(RESULT_SECONDS)
 	end
 end
 
 local function updateRush()
 	local rush = Store.rush()
-	if rush and not rush.won then
+	if rush and not rush.won and not rush.missed then
 		local left = math.max(math.ceil(rushEndsAt - now()), 0)
 		if left == 0 and now() >= rushEndsAt + RUSH_GRACE_SECONDS then
 			-- Its time is up and the server hasn't said it was won: it's over, whatever became of the message.
-			Store.rush(nil)
+			setRush({ missed = true })
+			endRushIn(RESULT_SECONDS)
 		elseif left ~= rush.secondsLeft then
 			setRush({ secondsLeft = left })
 		end
