@@ -219,6 +219,7 @@ local function numbers(info: Building, hasRecipe: ((string) -> boolean)?): { Lin
 		)
 	elseif def.kind == "seller" then
 		table.insert(lines, { text = inspect.sells, item = nil, color = nil })
+		table.insert(lines, { text = inspect.countsForQuests, item = "trophy", color = "#ffd64a" })
 	elseif level.speed then
 		-- A belt, or anything else that carries items along a lane.
 		table.insert(lines, {

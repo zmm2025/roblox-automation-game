@@ -744,6 +744,8 @@ return {
 		boost = "Speeds up your factory +{percent}%",
 		carries = "Carries {count} items a min",
 		sells = "Sells anything you belt into it",
+		-- On a Cash Portal's card, with the quest icon: its sales count as the Core's do.
+		countsForQuests = "Counts for quests",
 		-- What a machine is making, or can make.
 		making = "Making {item}",
 		canMake = "Can make {items}",
@@ -934,8 +936,13 @@ return {
 			chip = "Hyper Vein {count}/{target}",
 			-- The same where there's no room for its name.
 			chipShort = "{count}/{target}",
-			-- Over the vein itself.
+			-- Over the vein itself, after a pickaxe: the hits still to go, what they win, and the time left.
 			marker = "HYPER VEIN",
+			markerLine = "{hits} hits = {times}x floor  {time}",
+			-- The same over a rock with a Drill on it: it is still hit by hand.
+			markerDrill = "Hit the Drill! {hits} = {times}x floor  {time}",
+			-- Once the floor is overcharged: what each hit gives now.
+			markerDone = "{ore}x ore  {time}",
 			-- To its owner, when someone else hits it.
 			helped = "{player} is helping mine your Hyper Vein!",
 			overchargeChip = "Floor {floor} 3x",

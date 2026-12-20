@@ -12,6 +12,7 @@ local Content = require(ReplicatedStorage.Shared.content.Content)
 local Cues = require("./Cues")
 local Effects = require(script.Parent.Parent.factory.Effects)
 local FactoryView = require(script.Parent.Parent.factory.FactoryView)
+local Kinds = require(script.Parent.Parent.factory.Kinds)
 local Machines = require(script.Parent.Parent.factory.Machines)
 local Marks = require("./Marks")
 local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
@@ -42,6 +43,8 @@ local NODE_STUDS = Content.nodeSize * WorldConfig.CELL
 local veins: { [number]: Vein } = {}
 local overcharges: { [number]: Overcharge } = {}
 local marks: Marks.Pool? = nil
+-- How much wider than other marks the vein's is, for its hits, prize and time.
+local MARK_WIDE = 1.75
 
 local function now(): number
 	return workspace:GetServerTimeNow()
@@ -50,9 +53,32 @@ end
 local function marksOf(): Marks.Pool
 	if marks == nil then
 		local color = Colors.glow(Visuals.hyperVein)
-		marks = Marks.pool("HyperVein", color, Strings.pickaxe.richVein.marker, 6)
+		marks = Marks.pool("HyperVein", color, Strings.pickaxe.richVein.marker, 6, "pickaxe", MARK_WIDE)
 	end
 	return marks :: Marks.Pool
+end
+
+-- What the vein's mark says: the hits still to go and the prize, or once that is won the extra ore, and the time left.
+-- On a rock with a Drill on it, that the Drill's rock is still hit by hand.
+local function markWords(plotIndex: number, vein: Vein, time: number): string
+	local words = Strings.pickaxe.richVein
+	local left = math.max(TUNING.hitsToOvercharge - vein.hits, 0)
+	local values = {
+		hits = left,
+		times = TUNING.overchargePermille // 1000,
+		ore = TUNING.oreMultiplier,
+		time = NumberFormat.time(math.max(math.ceil(vein.endsAt - time), 0)),
+	}
+	if left == 0 then
+		return Text.fill(words.markerDone, values)
+	end
+	local def = Content.floors[vein.floor].nodes[vein.node]
+	local world = SimClient.world()
+	local there = if SimClient.isSubscribed(plotIndex)
+		then world:buildingAt(plotIndex, vein.floor, def.x, def.z)
+		else nil
+	local drilled = there ~= nil and Kinds.of[there.typeId] == "drill"
+	return Text.fill(if drilled then words.markerDrill else words.markerLine, values)
 end
 
 -- How far a node's middle is over the floor.
@@ -228,6 +254,7 @@ local function frame()
 		if vein.mark and at then
 			-- Standing on the floor round the node.
 			vein.mark:place(at - Vector3.yAxis * NODE_FOOT, clock)
+			vein.mark:say(markWords(plotIndex, vein, time))
 		end
 	end
 	for plotIndex, overcharge in overcharges do

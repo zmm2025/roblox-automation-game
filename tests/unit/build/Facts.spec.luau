@@ -125,6 +125,8 @@ describe("Facts.part", function()
 		expect(card.tag).toBe(Strings.inspect.unlocked)
 		expect(has(card, Strings.buildings.cash_portal.desc)).toBe(true)
 		expect(has(card, Strings.buildings.cash_portal.how)).toBe(true)
+		-- Its sales count for quests, as the Core's do: the second playtest asked at 48:56.
+		expect(has(card, Strings.inspect.countsForQuests)).toBe(true)
 		expect(card.foot).toBe(Strings.inspect.keys.mouse)
 	end)
 
