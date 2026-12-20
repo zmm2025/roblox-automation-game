@@ -44,7 +44,7 @@ local Viewport = require("../Viewport")
 local WorldLabels = require("../WorldLabels")
 
 -- A full-size layer that slides off towards `away` while it isn't shown.
-local function sliding(name: string, shown: () -> boolean, away: Vector2, child: any): any
+local function sliding(name: string, shown: () -> boolean, away: Vector2 | () -> Vector2, child: any): any
 	return New("Frame")({
 		Name = name,
 		BackgroundTransparency = 1,
@@ -52,7 +52,8 @@ local function sliding(name: string, shown: () -> boolean, away: Vector2, child:
 		Visible = Motion.linger(shown, Theme.motion.slideOut.Time),
 		Motion.animate({
 			Position = function()
-				return if shown() then UDim2.fromOffset(0, 0) else UDim2.fromOffset(away.X, away.Y)
+				local offset = if type(away) == "function" then away() else away
+				return if shown() then UDim2.fromOffset(0, 0) else UDim2.fromOffset(offset.X, offset.Y)
 			end,
 		}, function()
 			return if shown() then Theme.motion.slideIn else Theme.motion.slideOut
@@ -163,20 +164,23 @@ local function Layout(compact: boolean): any
 				end,
 			})
 		),
-		-- On a phone the tools go where the menu was.
-		if compact
-			then sliding(
-				"ToolsSlide",
-				building,
-				Vector2.new(-320, 0),
-				BuildBar.Tools({
-					compact = compact,
-					Position = at(function()
-						return placed().tools
-					end, UDim2.fromOffset(look.margin, 120)),
-				})
-			)
-			else nil,
+		-- The build tools: by touch and on a phone where the menu was, and otherwise in the bottom-right corner, where the
+		-- hammer was. They slide in from that side.
+		sliding(
+			"ToolsSlide",
+			building,
+			function()
+				return if HudLayout.toolsLeft(compact, Store.inputMode() == "touch")
+					then Vector2.new(-320, 0)
+					else Vector2.new(320, 0)
+			end,
+			BuildBar.Tools({
+				compact = compact,
+				Position = at(function()
+					return placed().tools
+				end, UDim2.fromOffset(look.margin, 120)),
+			})
+		),
 
 		EventChip.View({ height = look.chip, form = formOf("event"), Position = chipAt("event") }),
 		BoostChips.Vein({ height = look.chip, form = formOf("vein"), Position = chipAt("vein") }),

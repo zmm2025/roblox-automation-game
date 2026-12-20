@@ -406,10 +406,35 @@ function PlotView.unvanish(self: PlotView, id: number)
 	end
 end
 
+-- How far along a ray it first meets one of a model's parts that can be seen, or nil.
+local function partsAlong(model: Model, ray: Ray): number?
+	local nearest: number? = nil
+	for _, part in model:GetDescendants() do
+		if part:IsA("BasePart") and part.Transparency < 0.95 then
+			local size = part.Size
+			local corner = part.CFrame * CFrame.new(-size.X / 2, -size.Y / 2, -size.Z / 2)
+			local along = GridRay.box(
+				corner:PointToObjectSpace(ray.Origin) :: any,
+				corner:VectorToObjectSpace(ray.Direction) :: any,
+				size :: any
+			)
+			if along and (nearest == nil or along < nearest) then
+				nearest = along
+			end
+		end
+	end
+	return nearest
+end
+
 -- The building on a floor that a ray meets first, and how far along.
 function PlotView.hit(self: PlotView, floor: number, ray: Ray): (Building?, number)
+	-- Each building's box first, then the parts of the ones it meets: a building's box takes in the gaps in it, such as
+	-- between a Drill's legs, and what shows through a gap is what the pointer is on. A ray that meets only gaps falls
+	-- back on the nearest box, so pointing between a Drill's legs with nothing behind still finds the Drill.
 	local best: Building? = nil
 	local bestAlong = math.huge
+	local boxed: Building? = nil
+	local boxedAlong = math.huge
 	for _, building in self.buildings do
 		if building.floor == floor then
 			local width, depth = Kinds.size(building.typeId, building.rot)
@@ -420,10 +445,19 @@ function PlotView.hit(self: PlotView, floor: number, ray: Ray): (Building?, numb
 				corner:VectorToObjectSpace(ray.Direction) :: any,
 				size :: any
 			)
+			if along and along < boxedAlong then
+				boxed, boxedAlong = building, along
+			end
 			if along and along < bestAlong then
-				best, bestAlong = building, along
+				local onPart = partsAlong(building.drawn.model, ray)
+				if onPart and onPart < bestAlong then
+					best, bestAlong = building, onPart
+				end
 			end
 		end
+	end
+	if best == nil then
+		return boxed, boxedAlong
 	end
 	return best, bestAlong
 end

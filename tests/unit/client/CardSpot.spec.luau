@@ -148,4 +148,38 @@ describe("CardSpot", function()
 			end
 		end)
 	end
+
+	it("keeps the card by the pointer at the same offset, sliding along at the edges and never flipping", function()
+		for _, screen in SCREENS do
+			local hud = hudFor(screen, false)
+			local size = sizeOf(hud, POINTED)
+			local middle = { x = hud.screen.x / 2, y = hud.screen.y / 2 }
+			local spot = CardSpot.pointer(hud, size, middle)
+			expect(spot.left - middle.x).toBe(CardSpot.POINTER.x)
+			expect(spot.top - middle.y).toBe(CardSpot.POINTER.y)
+			-- Near the right and bottom edges it slides back on, still to the right of and below where it can be.
+			local corner = { x = hud.screen.x - 10, y = hud.screen.y - 10 }
+			local slid = CardSpot.pointer(hud, size, corner)
+			expect(slid.left + size.x <= hud.screen.x).toBe(true)
+			expect(slid.top + size.y <= hud.screen.y).toBe(true)
+			-- Moving across the screen, it moves with the pointer and never jumps to its other side.
+			local last = CardSpot.pointer(hud, size, { x = 20, y = middle.y })
+			for x = 40, hud.screen.x, 20 do
+				local next = CardSpot.pointer(hud, size, { x = x, y = middle.y })
+				expect(next.left >= last.left).toBe(true)
+				expect(next.top).toBe(last.top)
+				last = next
+			end
+		end
+	end)
+
+	it("waits for the pointer on its way to the card, and only then", function()
+		local size = { x = 300, y = 130 }
+		local from = { x = 400, y = 300 }
+		local spot = { left = from.x + CardSpot.POINTER.x, top = from.y + CardSpot.POINTER.y }
+		expect(CardSpot.onTheWay({ x = 450, y = 340 }, from, spot, size)).toBe(true)
+		expect(CardSpot.onTheWay({ x = 600, y = 400 }, from, spot, size)).toBe(true)
+		expect(CardSpot.onTheWay({ x = 360, y = 300 }, from, spot, size)).toBe(false)
+		expect(CardSpot.onTheWay({ x = 450, y = 260 }, from, spot, size)).toBe(false)
+	end)
 end)

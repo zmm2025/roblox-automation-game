@@ -4,6 +4,8 @@ What is still open in v1, as of December 2026. Remove an entry when it is fixed 
 
 ## Open
 
+- **Pointing past a Drill can pick the Drill:** inspect tells which building is pointed at from each part's box, since building models can't be ray-tested as they look (their collision is a box). A building made of one mesh, such as a Drill, has a box wider than its legs and housing, so a Forge or Geode Cracker that shows round the edge of a Drill in front of it reads as the Drill there. The card and the glow always agree, so the player can see which one is meant; pointing at the part of the Forge clear of the Drill picks the Forge. A fix needs a closer hit shape for each model from the asset pipeline.
+- **Hotbar slots are not saved:** a building keeps its slot for the whole session, but after rejoining the row is laid out again in unlock order. That is the same order unless a building was unlocked out of turn.
 - **Machine shutters:** each output has a separate shutter. The Build visibility change still needs to switch unused outlets between open and closed.
 
 - **Server falls behind now and then:** the server logs a few "fell behind" warnings in a session, each skipping 1 to 13 simulation ticks. They were seen at startup and around a Recore and a Shop click. The cause is not known.

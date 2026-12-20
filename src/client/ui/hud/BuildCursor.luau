@@ -41,7 +41,7 @@ return function(): any
 			local mode = BuildBar.mode()
 			return if mode then mode.fill else Theme.fills.panel
 		end),
-		Shape.outline(Theme.stroke.thin, Theme.colors.white),
+		Shape.outline(Theme.stroke.thin),
 		Icon({
 			name = function()
 				local mode = BuildBar.mode()

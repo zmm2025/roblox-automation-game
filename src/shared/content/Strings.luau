@@ -613,7 +613,6 @@ return {
 	},
 
 	build = {
-		hotbarHint = "Pick a part to build",
 		-- When a line first gets a drill's items to the Core.
 		connected = "Connected!",
 		place = "Place",
@@ -631,10 +630,9 @@ return {
 		moveHint = "Pick a building to move",
 		putDownHint = "Pick a new spot",
 		upgradeHint = "Pick a building to upgrade",
-		-- The line over the build bar while a tool is on: the tool, and what to do with it. The Stop button beside it puts
-		-- the tool away, as do right-click, Q and B.
+		-- The line over the build bar while a tool is on: the tool, and what to do with it. The tool's own key or button
+		-- again puts the tool away, as do right-click, Esc and B.
 		modeLine = "{tool}: {hint}",
-		stop = "Stop",
 		-- The Upgrade button on a building's card, and the tip over a building in the Upgrade tool: the same words.
 		offer = {
 			button = "Upgrade",
@@ -740,41 +738,35 @@ return {
 	inspect = {
 		-- A building's Level, beside its name.
 		level = "Level {tier}",
-		-- A building's numbers, each a minute at the speed the factory runs now.
-		digs = "Digs {count} {item} a min",
-		uses = "Uses {count} {item} a min",
-		makes = "Makes {count} {item} a min",
-		makesGems = "Makes {count} random Gems a min",
-		burns = "Burns {count} {item} a min",
-		boost = "Speeds up your factory +{percent}%",
-		carries = "Carries {count} items a min",
+		-- A building's numbers, each a minute at the speed the factory runs now, beside the item's picture.
+		rate = "{count}/min",
+		-- Between what goes into a building and what comes out.
+		arrow = "→",
+		-- What a Power Generator adds to the factory's speed, beside the power picture.
+		boost = "+{percent}%",
 		sells = "Sells anything you belt into it",
-		-- What a machine is making, or can make.
-		making = "Making {item}",
-		canMake = "Can make {items}",
-		-- Joins two names, and the last of several.
-		["and"] = "{first} + {second}",
-		["or"] = "{first} or {second}",
+		-- Under a Geode Cracker's rates: what comes out is a surprise.
+		randomGems = "Random Gems",
+		-- Before the pictures of what a machine can make, before it has made anything.
+		canMake = "Makes",
 		-- Whether the guide is asking for this part now, or it's only been unlocked.
 		asked = "Do this now",
 		unlocked = "Unlocked",
-		-- The keys for the part in hand, by input.
-		keys = {
-			mouse = "R turns it · Click to place · Right-click to put it away",
-			touch = "Tap a spot · Turn button · Tick to place",
-			gamepad = "X turns it · R2 places · B puts it away",
+		-- The keycaps for the part in hand, each beside a picture of what it does.
+		caps = {
+			r = "R",
+			click = "Click",
+			rightClick = "Right-click",
+			tap = "Tap",
+			drag = "Drag",
+			x = "X",
+			r2 = "R2",
+			b = "B",
 		},
-		beltKeys = {
-			mouse = "Hold and drag to lay a line",
-			touch = "Drag from the glowing spot to lay a line",
-			gamepad = "Hold R2 and move to lay a line",
-		},
-		-- An ore rock.
+		-- An ore rock: mined by hand or with a Drill, twice as fast on a rich one.
 		rock = "Ore rock",
-		rockDigs = "Mine it by hand, or put a Drill on it",
-		rich = "Rich rock: Drills dig twice as fast",
-		-- An item on a belt: its rarity or variant, and what it is worth before any boosts.
-		sellsFor = "Worth {cash}",
+		rich = "Rich rock",
+		twice = "2x",
 		geode = "Crack it for a random Gem",
 		gem = "{rarity} Gem",
 	},

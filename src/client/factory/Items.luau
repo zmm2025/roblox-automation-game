@@ -703,6 +703,38 @@ function Items.nearestTo(ray: Ray, reach: number): (string?, string?, Vector3?)
 	return bestId, bestVariant, bestAt
 end
 
+-- The drawn item on a plot nearest a point, across the floor, within `reach` studs of it: its uid, item id, variant id
+-- and where it is. For picking an item on a belt by pointing anywhere near it.
+function Items.nearestAt(plotIndex: number, at: Vector3, reach: number): (number?, string?, string?, Vector3?)
+	local plot = plots[plotIndex]
+	if plot == nil then
+		return nil, nil, nil, nil
+	end
+	local bestUid, bestId, bestVariant, bestAt, bestDistance = nil, nil, nil, nil, reach
+	for uid, record in plot.records do
+		if record.leaving == 0 then
+			local where = record.before:Lerp(record.after, plot.alpha).Position
+			local flat = Vector3.new(where.X - at.X, 0, where.Z - at.Z).Magnitude
+			if flat <= bestDistance and math.abs(where.Y - at.Y) < 3 then
+				bestUid, bestId, bestAt, bestDistance = uid, record.kind.id, where, flat
+				bestVariant = if record.aura then record.aura.variant else PLAIN
+			end
+		end
+	end
+	return bestUid, bestId, bestVariant, bestAt
+end
+
+-- What a drawn item is and where it is now: its item id, variant id and place, or nil once it isn't drawn.
+function Items.info(plotIndex: number, uid: number): (string?, string?, Vector3?)
+	local plot = plots[plotIndex]
+	local record = plot and plot.records[uid]
+	if plot == nil or record == nil or record.leaving > 0 then
+		return nil, nil, nil
+	end
+	local variant = if record.aura then record.aura.variant else PLAIN
+	return record.kind.id, variant, record.before:Lerp(record.after, plot.alpha).Position
+end
+
 -- A drawn rare item of a variant on a plot: the nearest to `near`, or any. Its uid and where it is.
 function Items.findRare(plotIndex: number, variantId: string, near: Vector3?): (number?, Vector3?)
 	local plot = plots[plotIndex]
