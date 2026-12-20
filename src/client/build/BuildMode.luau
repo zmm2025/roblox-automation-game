@@ -8,6 +8,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Actions = require("../input/Actions")
 local Aim = require(script.Parent.Aim)
+local BackedUpTip = require("../play/BackedUpTip")
 local BuildTip = require("../ui/hud/BuildTip")
 local ChannelTags = require(script.Parent.ChannelTags)
 local BuildClient = require(script.Parent.Parent.sim.BuildClient)
@@ -411,6 +412,8 @@ local function clearAt(id: number, whole: boolean)
 	BuildClient.clearBelt(id, whole):onAnswer(function(ok, reason)
 		if not ok then
 			refuse(reason)
+		else
+			BackedUpTip.cleared()
 		end
 	end)
 end

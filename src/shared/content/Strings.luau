@@ -1090,6 +1090,9 @@ return {
 		shop_upgrade = "{name} in the Shop",
 		travel = "Tap a layer to ride",
 		spend_sparks = "Spend Sparks in the Shop",
+		-- Once, when a run of Belts into a machine stays full though the machine works flat out. On a phone, the second.
+		belt_backed_up = "Belt backed up? Press Z and click it to clear",
+		belt_backed_up_touch = "Belt backed up? Tap Clear, then the Belt",
 	},
 	tipChip = {
 		dismiss = "Tap to hide",

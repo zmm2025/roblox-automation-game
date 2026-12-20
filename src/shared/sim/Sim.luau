@@ -3,6 +3,7 @@
 
 local Catalog = require("./Catalog")
 local Commands = require("./Commands")
+local Grid = require("./Grid")
 local Links = require("./Links")
 local Model = require("./Model")
 local Placement = require("./Placement")
@@ -238,6 +239,34 @@ function World.crossing(self: World, plotId: PlotId, id: number): number?
 	local building = plot.byId[id]
 	local lane = building and building.lanes[2]
 	return if lane then lane.dir else nil
+end
+
+-- Whether a run of belts that feeds a machine, by id, is backed up: it holds as many items as it has room for, give or
+-- take one. Only for showing: a machine taking items as fast as they come keeps such a queue standing for good.
+function World.fedFull(self: World, plotId: PlotId, id: number): boolean
+	local plot = plotOf(self, plotId)
+	if plot.dirty then
+		Links.rebuild(plot)
+	end
+	local building = plot.byId[id]
+	local station = building and building.station
+	if station == nil or station.op ~= Model.MACHINE then
+		return false
+	end
+	for _, feeder in station.feeders do
+		local node = feeder.node
+		if node.op == Model.LANE then
+			local items, room = 0, 0
+			for _, lane in Model.run(node.building) do
+				items += lane.n
+				room += lane.length // Grid.SPACING
+			end
+			if room > 0 and items >= room - 1 then
+				return true
+			end
+		end
+	end
+	return false
 end
 
 -- The lanes of the run of belts that a building is on, as ClearBelt with `whole` empties them. Empty for anything
