@@ -188,22 +188,6 @@ end
 local function buildLiftPad(pad: Instance, origin: CFrame, color: Color3)
 	local centre = origin * CFrame.new(PAD)
 	Kit.place(pad, Visuals.liftPad, centre, { name = "Pad", glow = color })
-	Shapes.cylinder(
-		pad,
-		centre * CFrame.new(0, 6, 0),
-		5.6,
-		12,
-		{ name = "PadShine", color = color, material = NEON, transparency = 0.85 }
-	)
-	-- A chevron pointing down.
-	for _, side in { -1, 1 } do
-		Shapes.block(
-			pad,
-			centre * CFrame.new(side * 0.7, 9, 0) * CFrame.Angles(0, 0, side * math.rad(45)),
-			Vector3.new(2.4, 0.6, 0.6),
-			{ name = "PadChevron", color = Color3.new(1, 1, 1), material = NEON }
-		)
-	end
 end
 
 local function buildSeal(parent: Instance, origin: CFrame, plotIndex: number, layer: number)
@@ -299,12 +283,12 @@ function FloorBuilder.open(model: Model, plotIndex: number, floor: number, quiet
 	end
 end
 
--- Lights an open floor's lift pad up, or leaves it dark when there is nowhere to go.
+-- Shows an open floor's lift pad, or hides it when there is nowhere to go.
 function FloorBuilder.setLiftActive(model: Model, active: boolean)
 	for _, part in model:GetChildren() do
-		local isPad = string.sub(part.Name, 1, 3) == "Pad" and part.Name ~= "PadBody"
+		local isPad = part.Name == "PadBody" or part.Name == "PadGlow"
 		if isPad and part:IsA("BasePart") then
-			part.Transparency = if not active then 1 elseif part.Name == "PadShine" then 0.85 else 0
+			part.Transparency = if active then 0 else 1
 		end
 	end
 end
