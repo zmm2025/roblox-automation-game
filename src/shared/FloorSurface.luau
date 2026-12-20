@@ -342,7 +342,7 @@ local function relief(
 	table.insert(list, one)
 end
 
--- Layer 2: overlapping banks, with flush clusters of little pink caps growing out of gaps between them.
+-- Layer 2: overlapping banks with occasional hollows.
 local function moss(list: { Slab }, random: (number, number) -> number, rects: { Rect })
 	for i = 0, 11 do
 		for j = 0, 11 do
@@ -351,14 +351,14 @@ local function moss(list: { Slab }, random: (number, number) -> number, rects: {
 			local size = math.min(random(8.8, 11), 2 * (SIZE - z - 0.1))
 			local level = i % 2 + 2 * (j % 2)
 			local yaw = math.floor(random(0, 4)) * math.pi / 2
-			local sprout = random(0, 1) < 0.14 and isClear(rects, x, z, 3)
+			local hollow = random(0, 1) < 0.14 and isClear(rects, x, z, 3)
 			relief(
 				list,
 				"moss_bank",
 				x,
 				z,
 				size,
-				if sprout then -0.22 - level * 0.01 else -0.018 - level * 0.024,
+				if hollow then -0.22 - level * 0.01 else -0.018 - level * 0.024,
 				yaw,
 				{
 					color = "floor",
@@ -367,14 +367,31 @@ local function moss(list: { Slab }, random: (number, number) -> number, rects: {
 					mixBy = random(0.06, 0.28),
 				}
 			)
-			if sprout then
-				local caps = slab("block", x, z, 0, 4.5, 0.32, 4.5, { fade = 0.75 })
-				caps.model = "moss_glowcaps"
-				caps.yaw = yaw
-				table.insert(list, caps)
+		end
+	end
+end
+
+-- A pair fits inside one cell, so FloorProps can hide the whole thing when that cell is built on.
+-- Keep an extra cell clear around deposits, the pad and the Core.
+function FloorSurface.mushrooms(plotIndex: number, floor: number): { { x: number, z: number, yaw: number } }
+	local pairs = {}
+	if floor == 2 then
+		local random = randomOf(plotIndex * 20 + floor)
+		local rects = keepOut(floor, CELL)
+		for i = 0, WorldConfig.GRID - 1, 2 do
+			for j = 0, WorldConfig.GRID - 1, 2 do
+				if random(0, 1) < 0.16 then
+					local x = i + math.floor(random(0, 2))
+					local z = j + math.floor(random(0, 2))
+					local yaw = math.floor(random(0, 4)) * math.pi / 2
+					if isClear(rects, (x + 0.5) * CELL, (z + 0.5) * CELL, CELL / 2) then
+						table.insert(pairs, { x = x, z = z, yaw = yaw })
+					end
+				end
 			end
 		end
 	end
+	return pairs
 end
 
 -- Layer 3, the crystal rift: square plates each cut corner to corner into two facets at slightly different heights,
