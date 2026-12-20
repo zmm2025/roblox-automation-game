@@ -113,7 +113,17 @@ local function buildTrim(parent: Instance, origin: CFrame, layer: number, trims:
 		}
 		local at = origin * CFrame.new(trim.x, trim.y, trim.z) * CFrame.Angles(0, trim.yaw, 0)
 		local part
-		if trim.shape == "cylinder" then
+		if trim.shape == "moss" then
+			local scale = trim.sizeX / 8
+			Kit.place(parent, "moss_bank", at * CFrame.new(0, -trim.sizeY / 2, 0), {
+				tint = colors.floor:Lerp(colors.glow, 0.32),
+				scale = Vector3.new(scale, trim.sizeY / 0.4, scale),
+			})
+			if trim.sizeX > 5 then
+				Kit.place(parent, "moss_glowcaps", at, { scale = Vector3.one * scale })
+			end
+			continue
+		elseif trim.shape == "cylinder" then
 			part = Shapes.cylinder(parent, at, trim.sizeX, trim.sizeY, look)
 		else
 			part = Shapes.block(parent, at, Vector3.new(trim.sizeX, trim.sizeY, trim.sizeZ), look)

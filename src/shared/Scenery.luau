@@ -44,7 +44,7 @@ export type Piece = {
 -- A plain shape laid on a floor's gallery, outside the build grid: the walkway's boards, moss, a crack of light and so
 -- on. `color` is one of the layer's colours or "#rrggbb", and `material` an Enum.Material name.
 export type Trim = {
-	shape: "block" | "ball" | "cylinder",
+	shape: "block" | "ball" | "cylinder" | "moss",
 	x: number,
 	y: number,
 	z: number,
@@ -634,19 +634,18 @@ function Scenery.trim(plotIndex: number, floor: number): { Trim }
 		end
 	elseif floor == 2 then
 		for _, point in along(5, 13, random) do
-			local size = random(3, 6)
+			local size = random(4, 6)
 			table.insert(list, {
-				shape = "cylinder",
-				x = point[1] + random(-1.5, 1.5),
-				y = 0.06,
+				shape = "moss",
+				x = point[1] + random(-1, 1),
+				y = 0.13,
 				z = point[2],
 				sizeX = size,
-				sizeY = 0.16,
+				sizeY = 0.3,
 				sizeZ = size,
 				yaw = 0,
-				color = "glow",
-				material = "Neon",
-				transparency = 0.45,
+				color = "floor",
+				material = "SmoothPlastic",
 			})
 		end
 	elseif floor == 3 then
@@ -719,7 +718,7 @@ local function disc(x: number, z: number, size: number, look: any): Trim
 end
 
 -- What is laid over an open floor's build grid, so that each layer's floor has its own pattern: flagstones in the
--- mine, pools of moss in the hollow, a burst of cracks in the rift, rivers of lava in the furnace, riveted deck plates in the
+-- mine, leaves in the hollow, a burst of cracks in the rift, rivers of lava in the furnace, riveted deck plates in the
 -- vault, and a star chart in the core. All of it is flat, no more than 0.07 studs over the floor, and never solid.
 function Scenery.ground(plotIndex: number, floor: number): { Trim }
 	local random = randomOf(seedOf(plotIndex, floor) + 70)
@@ -736,12 +735,18 @@ function Scenery.ground(plotIndex: number, floor: number): { Trim }
 			end
 		end
 	elseif floor == 2 then
-		-- Pools of moss, with a paler rim.
-		local pools = { { 14, 30, 22 }, { 70, 18, 26 }, { 40, 64, 30 }, { 84, 66, 18 }, { 18, 84, 16 }, { 56, 40, 14 } }
-		for _, pool in pools do
-			local x, z, size = pool[1], pool[2], pool[3]
-			table.insert(list, disc(x, z, size + 2, { color = "accent", transparency = 0.85 }))
-			table.insert(list, disc(x, z, size, { color = "glow", transparency = 0.72, y = 0.01 }))
+		-- From another layer, just the angled tips of leaves against the green floor.
+		for _, patch in { { 14, 30 }, { 70, 18 }, { 40, 64 }, { 84, 66 }, { 18, 84 }, { 56, 40 } } do
+			local x, z = patch[1], patch[2]
+			for dx = -1, 1 do
+				table.insert(
+					list,
+					segment(x + dx * 3, z, x + dx * 5, z + 5 - math.abs(dx) * 2, 2, {
+						color = "glow",
+						transparency = 0.83,
+					})
+				)
+			end
 		end
 	elseif floor == 3 then
 		-- Straight cracks of light bursting out from one point, each forking once.
@@ -759,7 +764,6 @@ function Scenery.ground(plotIndex: number, floor: number): { Trim }
 			local fz = math.clamp(mz + math.sin(fork) * reach * 0.4, 2, SIZE - 2)
 			table.insert(list, segment(mx, mz, fx, fz, 0.3, look))
 		end
-		table.insert(list, disc(cx, cz, 5, { color = "accent", material = "Neon", transparency = 0.3, y = 0.02 }))
 	elseif floor == 4 then
 		-- Two rivers of lava winding from the back towards the shaft, in banks of dark basalt.
 		for _, start in { 26, 70 } do
