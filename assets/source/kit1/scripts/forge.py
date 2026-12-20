@@ -2,7 +2,7 @@ import math
 from trays import *
 
 
-def build():
+def parts():
     pivot=(.45,-.12,5.83)
     a=Kit('forge',[8,8],FIRE,{'Spin':pivot})
     a.case([(0,6.40,5.10,.96),(.22,6.87,5.49,1.04),(.64,6.87,5.49,1.04),
@@ -29,15 +29,6 @@ def build():
             m=transform(side*3.31,y,2.77,ry=side*math.pi/2)
             a.case([(0,1.48,.62,.28),(.25,1.39,.54,.25),(.29,1.18,.38,.17)],
                    [ROSE,FRAME],mat=m,steps=1,cap=FRAME)
-    output_apron(a)
-    # The flared charging hopper has a recessed bowl and an open rim.
-    bowl=[]
-    for z,w,d,r,slope in ((.14,3.10,1.10,.24,0),(.60,3.33,1.30,.30,.25),
-            (1.69,4.32,2.11,.43,.96),(1.86,4.43,2.22,.46,1.00),
-            (1.92,4.30,2.09,.41,1.03),(1.92,3.76,1.61,.35,1.03),
-            (.74,2.84,.86,.20,.30)):
-        bowl.append([(x,y,z-slope*y) for x,y in rounded(w,d,r,1)])
-    a.solid(bowl,[FRAME,ROSE,YELLOW,YELLOW,YELLOW,FRAME],mat=transform(0,2.40),cap=BELT)
     a.drum([(5.34,.73),(6.47,.65),(6.55,.89),(6.87,.89),(7.00,.78),
             (7.00,.51),(6.50,.47)],[FRAME,FRAME,YELLOW,YELLOW,YELLOW,FRAME],
            mat=transform(-1.85,.97),n=10,cap=FRAME)
@@ -48,6 +39,20 @@ def build():
         a.profile([(.215,blade),(.37,[(x*.98,y*.98) for x,y in blade])],[YELLOW],
                   'Spin',m@transform(rz=i*math.pi/2))
     a.drum([(.22,.49),(.42,.51),(.55,.37)],[FRAME,ROSE],'Spin',m,10)
+    return a
+
+
+def build():
+    a=parts()
+    output_apron(a)
     socket_openings(a)
+    # The flared charging hopper has a recessed bowl and an open rim.
+    bowl=[]
+    for z,w,d,r,slope in ((.14,3.10,1.10,.24,0),(.60,3.33,1.30,.30,.25),
+            (1.69,4.32,2.11,.43,.96),(1.86,4.43,2.22,.46,1.00),
+            (1.92,4.30,2.09,.41,1.03),(1.92,3.76,1.61,.35,1.03),
+            (.74,2.84,.86,.20,.30)):
+        bowl.append([(x,y,z-slope*y) for x,y in rounded(w,d,r,1)])
+    a.solid(bowl,[FRAME,ROSE,YELLOW,YELLOW,YELLOW,FRAME],mat=transform(0,2.40),cap=BELT)
     return a.finish()
 

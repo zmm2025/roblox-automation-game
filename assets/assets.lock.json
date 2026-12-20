@@ -240,6 +240,31 @@
 			}
 		]
 	},
+	"cash_portal_rollers": {
+		"kit": "machines",
+		"sha256": "15144c774ae30dc1026410add27933b561f663a2dfeb1e0be91e6368e2f870ee",
+		"assetId": "123788429788354",
+		"parts": [
+			{
+				"name": "Body",
+				"meshId": "rbxassetid://120531865443176",
+				"size": [8, 9.03152, 8],
+				"cframe": [0, 4.51576, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1]
+			},
+			{
+				"name": "Glow",
+				"meshId": "rbxassetid://113300407959400",
+				"size": [4.62, 4.0194, 1.07],
+				"cframe": [0, 6.2818, 0.545, 1, 0, 0, 0, 1, 0, 0, 0, 1]
+			},
+			{
+				"name": "Spin",
+				"meshId": "rbxassetid://91176395900195",
+				"size": [6.19187, 0.95557, 5.41682],
+				"cframe": [-0.12953, 4.38693, -0.40551, 1, 0, 0, 0, 1, 0, 0, 0, 1]
+			}
+		]
+	},
 	"core_column": {
 		"kit": "kit3",
 		"sha256": "318226379ee8d4377d98457f183ee15787c09681951a7e1aeb0e5e9fa8fd0f3a",
@@ -334,6 +359,25 @@
 			}
 		]
 	},
+	"core_intake_rollers": {
+		"kit": "machines",
+		"sha256": "698778b959ed5a4aab4f9d92771ba753339e458c26271fbc97251c7ed6913dff",
+		"assetId": "139721965243844",
+		"parts": [
+			{
+				"name": "Body",
+				"meshId": "rbxassetid://77055757085892",
+				"size": [16, 14, 8],
+				"cframe": [0, 7, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1]
+			},
+			{
+				"name": "Glow",
+				"meshId": "rbxassetid://104654416287919",
+				"size": [14.94, 1.24, 6.62],
+				"cframe": [0, 4.5, -0.17, 1, 0, 0, 0, 1, 0, 0, 0, 1]
+			}
+		]
+	},
 	"cracker": {
 		"kit": "kit2",
 		"sha256": "83c903e6c11ba0084065faa9cca0d10a75259b71fc4d66ec49f4c382805401a4",
@@ -356,6 +400,57 @@
 				"meshId": "rbxassetid://83239684241642",
 				"size": [4.1142, 0.11, 4.22],
 				"cframe": [0, 2.195, -0.47, 1, 0, 0, 0, 1, 0, 0, 0, 1]
+			}
+		]
+	},
+	"cracker_level_2": {
+		"kit": "machines",
+		"sha256": "41dada87bd8a344e50d6b4bfcd114ba9b3cd6992e4e972ca16aaf7651ca69337",
+		"assetId": "74863441129274",
+		"parts": [
+			{
+				"name": "Body",
+				"meshId": "rbxassetid://90603244464579",
+				"size": [5.25, 1.67, 5.165],
+				"cframe": [0, 8.325, 0.5225, 1, 0, 0, 0, 1, 0, 0, 0, 1]
+			}
+		]
+	},
+	"cracker_level_3": {
+		"kit": "machines",
+		"sha256": "fe71a7bffbcd4b7e7c3b14bb31ab9c81779f1a2e4be53693072057d02dae9da0",
+		"assetId": "103545825168223",
+		"parts": [
+			{
+				"name": "Body",
+				"meshId": "rbxassetid://139250969328182",
+				"size": [6.17148, 5.63, 5.165],
+				"cframe": [0, 6.345, 0.5225, 1, 0, 0, 0, 1, 0, 0, 0, 1]
+			}
+		]
+	},
+	"cracker_rollers": {
+		"kit": "machines",
+		"sha256": "0157f7c01bb939bd552efb0ec5657d72c747673878abe0bc52060d826624dd44",
+		"assetId": "104772583507052",
+		"parts": [
+			{
+				"name": "Bob",
+				"meshId": "rbxassetid://115666485006818",
+				"size": [3.63, 3.2994, 2.96],
+				"cframe": [0, 7.2979, -0.5, 1, 0, 0, 0, 1, 0, 0, 0, 1]
+			},
+			{
+				"name": "Body",
+				"meshId": "rbxassetid://95575112963917",
+				"size": [8, 9.0334, 8],
+				"cframe": [0, 4.5167, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1]
+			},
+			{
+				"name": "Glow",
+				"meshId": "rbxassetid://84476493377443",
+				"size": [4.1142, 0.0858, 4.22],
+				"cframe": [0, 4.0843, -0.47, 1, 0, 0, 0, 1, 0, 0, 0, 1]
 			}
 		]
 	},
@@ -384,6 +479,57 @@
 			}
 		]
 	},
+	"crafter_level_2": {
+		"kit": "machines",
+		"sha256": "b9f9209199eeeec53ff630ae464105cc4c508a9a40a30196ede5b4da80244e5f",
+		"assetId": "138072079264566",
+		"parts": [
+			{
+				"name": "Body",
+				"meshId": "rbxassetid://102014399639722",
+				"size": [10.12, 1.28, 8.61],
+				"cframe": [0, 7.76, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1]
+			}
+		]
+	},
+	"crafter_level_3": {
+		"kit": "machines",
+		"sha256": "ca86b2b7ed5649fa4264226bb627ece6c3fcc316d7621533e47b0031e798fd60",
+		"assetId": "101745289010971",
+		"parts": [
+			{
+				"name": "Body",
+				"meshId": "rbxassetid://107067404528564",
+				"size": [10.12, 2.43, 8.61],
+				"cframe": [0, 8.335, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1]
+			}
+		]
+	},
+	"crafter_rollers": {
+		"kit": "machines",
+		"sha256": "0dfa12ebbcc854d2edb8bd8b16a839f8a951860ff50c338493dfd10f59b86c0b",
+		"assetId": "130870922315583",
+		"parts": [
+			{
+				"name": "Body",
+				"meshId": "rbxassetid://100642073014703",
+				"size": [12, 8.38, 12],
+				"cframe": [0, 4.19, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1]
+			},
+			{
+				"name": "Glow",
+				"meshId": "rbxassetid://135301926158359",
+				"size": [6.02, 2.25, 0.12],
+				"cframe": [0, 5.76, -4.56, 1, 0, 0, 0, 1, 0, 0, 0, 1]
+			},
+			{
+				"name": "Spin",
+				"meshId": "rbxassetid://103052513199159",
+				"size": [8.96, 2.72, 5.23532],
+				"cframe": [0, 9.74, 0.3, 1, 0, 0, 0, 1, 0, 0, 0, 1]
+			}
+		]
+	},
 	"drill": {
 		"kit": "kit1",
 		"sha256": "2795cdb7be7f7449b4a68426f2898336c869a4c56c8f36b1ab4ae019b5317065",
@@ -404,6 +550,57 @@
 			{
 				"name": "Spin",
 				"meshId": "rbxassetid://128617862370947",
+				"size": [2.65635, 4.69, 2.64543],
+				"cframe": [0, 3.405, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1]
+			}
+		]
+	},
+	"drill_level_2": {
+		"kit": "machines",
+		"sha256": "40e8e992fd35679323bc125ce64aea7ef82296ce7496b3ba5091ba4c5ca9823a",
+		"assetId": "103610305713567",
+		"parts": [
+			{
+				"name": "Body",
+				"meshId": "rbxassetid://123670939430608",
+				"size": [4.96, 2.68, 4.56],
+				"cframe": [0, 7.44, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1]
+			}
+		]
+	},
+	"drill_level_3": {
+		"kit": "machines",
+		"sha256": "35f458610fc6b42aa8b0dfc9f0064f0d610e3dc5644505a3695e9d8799ea2a6f",
+		"assetId": "122070741074364",
+		"parts": [
+			{
+				"name": "Body",
+				"meshId": "rbxassetid://71438599851318",
+				"size": [5.40409, 3.16, 4.56],
+				"cframe": [0, 7.68, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1]
+			}
+		]
+	},
+	"drill_rollers": {
+		"kit": "machines",
+		"sha256": "0dbe05c76e352fe9a177a093dcab359f06bcfe8b6cbef643b086eeddfa80d4aa",
+		"assetId": "74819206991246",
+		"parts": [
+			{
+				"name": "Body",
+				"meshId": "rbxassetid://98693845969397",
+				"size": [7.96, 8.92, 7.55354],
+				"cframe": [0, 4.46, -0.22323, 1, 0, 0, 0, 1, 0, 0, 0, 1]
+			},
+			{
+				"name": "Glow",
+				"meshId": "rbxassetid://130815892673231",
+				"size": [1.3523, 1.3523, 0.13],
+				"cframe": [0, 7.2, -2.555, 1, 0, 0, 0, 1, 0, 0, 0, 1]
+			},
+			{
+				"name": "Spin",
+				"meshId": "rbxassetid://131947662950379",
 				"size": [2.65635, 4.69, 2.64543],
 				"cframe": [0, 3.405, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1]
 			}
@@ -459,6 +656,57 @@
 			}
 		]
 	},
+	"forge_level_2": {
+		"kit": "machines",
+		"sha256": "29f11706442db25a5af8cfeaa15ad36473db85d20ccb0d071d0a3daf827ca39c",
+		"assetId": "86813756132944",
+		"parts": [
+			{
+				"name": "Body",
+				"meshId": "rbxassetid://72971629578039",
+				"size": [6.99, 2.32, 5.41],
+				"cframe": [0, 7.71, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1]
+			}
+		]
+	},
+	"forge_level_3": {
+		"kit": "machines",
+		"sha256": "9882a3ddd4800969394ecb4df42b1e4b0f486f32353b0fe22f4d97f27f75eb36",
+		"assetId": "124499120425469",
+		"parts": [
+			{
+				"name": "Body",
+				"meshId": "rbxassetid://102980002642266",
+				"size": [6.99, 2.86, 5.41],
+				"cframe": [0, 7.98, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1]
+			}
+		]
+	},
+	"forge_rollers": {
+		"kit": "machines",
+		"sha256": "c811f0af0c7955570090907fe464a6c172149dad72c956052b1d0a74c2efcd20",
+		"assetId": "97397441371861",
+		"parts": [
+			{
+				"name": "Body",
+				"meshId": "rbxassetid://136077909365349",
+				"size": [8, 8.622, 8],
+				"cframe": [0, 4.311, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1]
+			},
+			{
+				"name": "Glow",
+				"meshId": "rbxassetid://134944331631203",
+				"size": [3.56, 1.944, 0.16],
+				"cframe": [0, 4.689, -3.24, 1, 0, 0, 0, 1, 0, 0, 0, 1]
+			},
+			{
+				"name": "Spin",
+				"meshId": "rbxassetid://80503587693008",
+				"size": [2.64, 0.3015, 2.64],
+				"cframe": [-0.45, 7.91325, -0.12, 1, 0, 0, 0, 1, 0, 0, 0, 1]
+			}
+		]
+	},
 	"generator": {
 		"kit": "kit4",
 		"sha256": "0c4414ba63a8c5c161a48c6b0664f990ab05680baa523db4983d7455cc8a21bd",
@@ -481,6 +729,57 @@
 				"meshId": "rbxassetid://70524573183209",
 				"size": [3.74, 3.74, 0.39],
 				"cframe": [0, 3.42, -1.505, 1, 0, 0, 0, 1, 0, 0, 0, 1]
+			}
+		]
+	},
+	"generator_level_2": {
+		"kit": "machines",
+		"sha256": "ff721df8ffbd154e7801f6d3e64e31abc8c43e6b7f510080fa7880f6bf97e083",
+		"assetId": "127031358767816",
+		"parts": [
+			{
+				"name": "Body",
+				"meshId": "rbxassetid://123263703731229",
+				"size": [5.00201, 5.271, 3.99],
+				"cframe": [0, 5.8345, 0.365, 1, 0, 0, 0, 1, 0, 0, 0, 1]
+			}
+		]
+	},
+	"generator_level_3": {
+		"kit": "machines",
+		"sha256": "0c91b39b95bfb3ce9c5819a8b1fdc17f2d8c879b0281161800aeb0c77467b5db",
+		"assetId": "76707775025590",
+		"parts": [
+			{
+				"name": "Body",
+				"meshId": "rbxassetid://77798908229662",
+				"size": [7.12267, 5.271, 3.99],
+				"cframe": [0, 5.8345, 0.365, 1, 0, 0, 0, 1, 0, 0, 0, 1]
+			}
+		]
+	},
+	"generator_rollers": {
+		"kit": "machines",
+		"sha256": "a9fb0551580beb70e4acd8b2fa5c2b305a39245b84cc54bd21c68fb8b24b0b25",
+		"assetId": "76364460521034",
+		"parts": [
+			{
+				"name": "Body",
+				"meshId": "rbxassetid://94192683793713",
+				"size": [8, 8.31, 8],
+				"cframe": [0, 4.155, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1]
+			},
+			{
+				"name": "Glow",
+				"meshId": "rbxassetid://87359964882174",
+				"size": [5.3, 1.82733, 2.8566],
+				"cframe": [-0.05, 5.13407, -0.5867, 1, 0, 0, 0, 1, 0, 0, 0, 1]
+			},
+			{
+				"name": "Spin",
+				"meshId": "rbxassetid://106416654815681",
+				"size": [3.74, 3.74, 0.39],
+				"cframe": [0, 5.7, -1.505, 1, 0, 0, 0, 1, 0, 0, 0, 1]
 			}
 		]
 	},
@@ -658,6 +957,19 @@
 				"meshId": "rbxassetid://101979623037933",
 				"size": [6.65339, 0.8, 4.50417],
 				"cframe": [-0.1733, -0.4, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1]
+			}
+		]
+	},
+	"hopper_light": {
+		"kit": "machines",
+		"sha256": "7582d53a3aef7d92ced7c50748d0e57a8e086fb681b629984acdfa9220e9269b",
+		"assetId": "93456512943184",
+		"parts": [
+			{
+				"name": "Tint",
+				"meshId": "rbxassetid://74077160800579",
+				"size": [2.36, 0.52672, 0.68773],
+				"cframe": [0, 3.33877, 0.46217, 1, 0, 0, 0, 1, 0, 0, 0, 1]
 			}
 		]
 	},
@@ -1527,6 +1839,32 @@
 				"meshId": "rbxassetid://121139571160564",
 				"size": [7.46405, 3.63038, 6.17283],
 				"cframe": [0.22422, 2.06335, -0.26814, 1, 0, 0, 0, 1, 0, 0, 0, 1]
+			}
+		]
+	},
+	"outfeed_light": {
+		"kit": "machines",
+		"sha256": "06527431184e0a57eb70182d80d0896d4ff18d8425d7e019e47269f230b9b4f4",
+		"assetId": "109410112675357",
+		"parts": [
+			{
+				"name": "Tint",
+				"meshId": "rbxassetid://74464475377804",
+				"size": [2.36, 0.52672, 0.68773],
+				"cframe": [0, 3.32123, 0.43783, 1, 0, 0, 0, 1, 0, 0, 0, 1]
+			}
+		]
+	},
+	"outfeed_shutter": {
+		"kit": "machines",
+		"sha256": "27998c3b7269004f327c441bae07122b03869255e4a1fd18466fafdbfc36f27e",
+		"assetId": "105976059988136",
+		"parts": [
+			{
+				"name": "Body",
+				"meshId": "rbxassetid://116549933985913",
+				"size": [2.68, 2.24, 0.23],
+				"cframe": [0, 1.8, 0.375, 1, 0, 0, 0, 1, 0, 0, 0, 1]
 			}
 		]
 	},

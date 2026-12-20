@@ -246,6 +246,27 @@ describe("route", function()
 	end)
 end)
 
+describe("roller mouths", function()
+	it("takes fuel on the front too and never draws a Generator as a feeder", function()
+		for rot = 0, 3 do
+			local world, view = plotWith({ { "generator", 12, 12, rot }, { "belt", 12, 11, S } })
+			local lane = (world:buildingAt(1, 1, 12, 11) :: any).lanes[1]
+			expect(Layout.endsInside(view, lane)).toBe(true)
+			expect(Layout.startsInside(view, lane, S)).toBe(false)
+			expect(Layout.sends(view, view.at(1, 12, 12), 1, rot)).toBe(false)
+		end
+	end)
+
+	it("lights the hopper facing a Tube Catcher", function()
+		local _, view = plotWith({ { "tube_out", 12, 11, S }, { "forge", 12, 12, S } })
+		view.openings = function()
+			return { { x = 0, z = 0, dir = N, way = "in" } }
+		end
+		local fed = Layout.fed(view, view.at(1, 12, 12) :: Layout.Building)
+		expect(fed and fed["0,0,0"]).toBe(true)
+	end)
+end)
+
 describe("around", function()
 	it("visits a footprint and the cells next to it, but not the corners", function()
 		local seen: { string } = {}

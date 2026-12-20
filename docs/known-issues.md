@@ -4,6 +4,8 @@ What is still open in v1, as of December 2026. Remove an entry when it is fixed 
 
 ## Open
 
+- **Machine shutters:** each output has a separate shutter. The Build visibility change still needs to switch unused outlets between open and closed.
+
 - **Server falls behind now and then:** the server logs a few "fell behind" warnings in a session, each skipping 1 to 13 simulation ticks. They were seen at startup and around a Recore and a Shop click. The cause is not known.
 - **Layer 5 can run out of things to buy:** once machines stopped passing items on, the pacing check's active player earned more on layer 5 and bought every Core Boost level before its last goal, then had nothing to buy for up to 98 s (the limit is 20 s). Layer 5's third quest now puts ten more levels on sale (up to 121), and the check passes. With quests claimed 2 s after they're met rather than 3 s, it once had nothing to buy for 89 s; that case hasn't been run again.
 - **One shared belt can stop a two-input machine:** a Crafter fed both its inputs on one belt stops if the belt brings more of one than the recipe uses, or more than the Crafter can keep up with. The extra fills its room, waits at the head of the belt, and keeps out the other input. The Crafter says what it needs, and the guide suggests bringing each input in from a side of its own. This is the rule working as designed: see [sim-spec](design/sim-spec.md#3-machines-and-recipes).

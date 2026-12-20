@@ -1,12 +1,11 @@
 from forms import *
 
 
-def build():
+def parts():
     a=Kit('cash_portal',[8,8],'#49FF93',{'Spin':(0,.16,1.98)})
     a.case([(0,6.65,5.42,.95),(.21,7.29,5.98,1.11),(.61,7.29,5.98,1.11),
             (.83,7.05,5.74,1.08),(1.38,6.93,5.56,1.05),(1.69,6.39,5.10,1.01)],
            [FRAME,GOLD,GOLD,WHITE,WHITE])
-    tray(a,3.85,2.20,transform(0,-2.89),GOLD)
     a.case([(1.61,4.70,2.03,.48),(1.90,4.90,2.15,.53),(2.38,4.24,1.70,.44)],
            [FRAME,GOLD],mat=transform(0,.42))
     m=transform(0,.48,4.75,rx=FRONT)
@@ -30,4 +29,10 @@ def build():
                'Spin',coin,10,cap=GOLD)
         enamel(a,[(-.22,0),(0,-.30),(.22,0),(0,.30)],[(.16,1),(.24,.91)],
                [WHITE],coin,'Spin')
+    return a
+
+
+def build():
+    a=parts()
+    tray(a,3.85,2.20,transform(0,-2.89),GOLD)
     return a.finish()
