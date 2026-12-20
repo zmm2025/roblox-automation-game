@@ -30,7 +30,9 @@ local MOST_LINES = 7
 local COMPACT_SCALE = 0.7
 -- The Upgrade button: as tall as a finger needs on a phone, after the scale above.
 local BUTTON = 62
-local PAUSE = 48
+local PAUSE = 52
+-- Between the buttons.
+local GAP = 6
 
 -- `offer` is what the Upgrade button offers, or nil for no button; `onUpgrade` is what pressing it does. `paused` is
 -- whether the machine is paused, or nil for no Pause button, which `onPause` toggles.
@@ -232,133 +234,153 @@ return function(
 			}),
 		}),
 		rows,
-		-- Upgrade, with its price and what it gives: pink like the Upgrade tool when it can be bought, plain when it
-		-- needs more cash or an unlock (a press then says why), and grey at the top Level.
-		Pressable({
-			Name = "Upgrade",
+		-- The buttons, side by side.
+		New("Frame")({
+			Name = "Buttons",
 			LayoutOrder = 100,
+			BackgroundTransparency = 1,
 			Size = UDim2.new(1, 0, 0, BUTTON),
-			radius = Theme.radius.medium,
-			lip = 5,
-			fill = function()
-				return if offerState() == "buy" then Theme.fills.pink else Theme.fills.panel
-			end,
-			disabled = function()
-				return offerState() == "top"
-			end,
-			breathe = function()
-				return offerState() == "buy"
-			end,
 			Visible = function()
-				return shownOffer() ~= nil
+				return shownOffer() ~= nil or pauseState() ~= nil
 			end,
-			onActivated = function()
-				if onUpgrade then
-					onUpgrade()
-				end
-			end,
-			New("UIPadding")({
-				PaddingLeft = UDim.new(0, 10),
-				PaddingRight = UDim.new(0, 10),
-				PaddingTop = UDim.new(0, 4),
-				PaddingBottom = UDim.new(0, 4),
+			New("UIListLayout")({
+				FillDirection = Enum.FillDirection.Horizontal,
+				SortOrder = Enum.SortOrder.LayoutOrder,
+				HorizontalAlignment = Enum.HorizontalAlignment.Right,
+				Padding = UDim.new(0, GAP),
 			}),
-			Icon({
-				name = "upgrade",
-				size = 34,
-				AnchorPoint = Vector2.new(0, 0.5),
-				Position = UDim2.fromScale(0, 0.5),
-			}),
-			Label({
-				Name = "Title",
-				size = 22,
-				Text = function()
-					local current = shownOffer()
-					return if current and current.state == "top"
-						then Strings.build.offer.top
-						else Strings.build.offer.button
+			-- Upgrade, with its price and what it gives: pink like the Upgrade tool when it can be bought, plain when it
+			-- needs more cash or an unlock (a press then says why), and grey at the top Level.
+			Pressable({
+				Name = "Upgrade",
+				LayoutOrder = 1,
+				Size = function()
+					return if pauseState() ~= nil
+						then UDim2.new(1, -PAUSE - GAP, 0, BUTTON)
+						else UDim2.new(1, 0, 0, BUTTON)
 				end,
-				TextXAlignment = Enum.TextXAlignment.Left,
-				Position = UDim2.fromOffset(42, 0),
-				Size = UDim2.new(1, -42, 0.55, 0),
-			}),
-			Label({
-				Name = "Price",
-				size = 24,
-				TextXAlignment = Enum.TextXAlignment.Right,
-				Size = UDim2.fromScale(1, 0.55),
+				radius = Theme.radius.medium,
+				lip = 5,
+				fill = function()
+					return if offerState() == "buy" then Theme.fills.pink else Theme.fills.panel
+				end,
+				disabled = function()
+					return offerState() == "top"
+				end,
+				breathe = function()
+					return offerState() == "buy"
+				end,
 				Visible = function()
-					local current = shownOffer()
-					return current ~= nil and current.state ~= "top"
+					return shownOffer() ~= nil
 				end,
-				Text = function()
-					local current = shownOffer()
-					return if current then NumberFormat.cash(current.price) else ""
-				end,
-				color = function()
-					local state = offerState()
-					if state == "short" then
-						return Theme.colors.danger
+				onActivated = function()
+					if onUpgrade then
+						onUpgrade()
 					end
-					return if state == "locked" then Theme.colors.muted else Theme.colors.gold
 				end,
+				New("UIPadding")({
+					PaddingLeft = UDim.new(0, 10),
+					PaddingRight = UDim.new(0, 10),
+					PaddingTop = UDim.new(0, 4),
+					PaddingBottom = UDim.new(0, 4),
+				}),
+				Icon({
+					name = "upgrade",
+					size = 34,
+					AnchorPoint = Vector2.new(0, 0.5),
+					Position = UDim2.fromScale(0, 0.5),
+				}),
+				Label({
+					Name = "Title",
+					size = 22,
+					Text = function()
+						local current = shownOffer()
+						return if current and current.state == "top"
+							then Strings.build.offer.top
+							else Strings.build.offer.button
+					end,
+					TextXAlignment = Enum.TextXAlignment.Left,
+					Position = UDim2.fromOffset(42, 0),
+					Size = UDim2.new(1, -42, 0.55, 0),
+				}),
+				Label({
+					Name = "Price",
+					size = 24,
+					TextXAlignment = Enum.TextXAlignment.Right,
+					Size = UDim2.fromScale(1, 0.55),
+					Visible = function()
+						local current = shownOffer()
+						return current ~= nil and current.state ~= "top"
+					end,
+					Text = function()
+						local current = shownOffer()
+						return if current then NumberFormat.cash(current.price) else ""
+					end,
+					color = function()
+						local state = offerState()
+						if state == "short" then
+							return Theme.colors.danger
+						end
+						return if state == "locked" then Theme.colors.muted else Theme.colors.gold
+					end,
+				}),
+				Label({
+					Name = "Gives",
+					size = 15,
+					font = "bodyHeavy",
+					TextXAlignment = Enum.TextXAlignment.Left,
+					TextTruncate = Enum.TextTruncate.AtEnd,
+					Position = UDim2.new(0, 42, 0.55, 0),
+					Size = UDim2.new(1, -42, 0.45, 0),
+					Text = function()
+						local current = shownOffer()
+						if current == nil then
+							return ""
+						end
+						-- Short of cash, the red price says so and the line still says what it would give.
+						return if current.state == "locked" and current.why then current.why else current.gives
+					end,
+					color = function()
+						return if offerState() == "locked" then Theme.colors.danger else Theme.colors.white
+					end,
+				}),
+				KeyHint({
+					action = "UpgradeHere",
+					size = 20,
+					Position = UDim2.fromOffset(-16, -12),
+					ZIndex = 6,
+					Visible = function()
+						local state = offerState()
+						return state ~= nil and state ~= "top"
+					end,
+				}),
 			}),
-			Label({
-				Name = "Gives",
-				size = 15,
-				font = "bodyHeavy",
-				TextXAlignment = Enum.TextXAlignment.Left,
-				TextTruncate = Enum.TextTruncate.AtEnd,
-				Position = UDim2.new(0, 42, 0.55, 0),
-				Size = UDim2.new(1, -42, 0.45, 0),
-				Text = function()
-					local current = shownOffer()
-					if current == nil then
-						return ""
-					end
-					-- Short of cash, the red price says so and the line still says what it would give.
-					return if current.state == "locked" and current.why then current.why else current.gives
+			-- Pause and Resume: an icon only, beside Upgrade. Gold while it is paused, to say a press starts it again.
+			Pressable({
+				Name = "Pause",
+				LayoutOrder = 2,
+				Size = UDim2.fromOffset(PAUSE, BUTTON),
+				radius = Theme.radius.medium,
+				lip = 4,
+				fill = function()
+					return if pauseState() then Theme.fills.gold else Theme.fills.blue
 				end,
-				color = function()
-					return if offerState() == "locked" then Theme.colors.danger else Theme.colors.white
-				end,
-			}),
-			KeyHint({
-				action = "UpgradeHere",
-				size = 20,
-				Position = UDim2.fromOffset(-16, -12),
-				ZIndex = 6,
 				Visible = function()
-					local state = offerState()
-					return state ~= nil and state ~= "top"
+					return pauseState() ~= nil
 				end,
-			}),
-		}),
-		-- Pause and Resume: an icon only. Amber while it is paused, the colour of its badge over the machine.
-		Pressable({
-			Name = "Pause",
-			LayoutOrder = 101,
-			Size = UDim2.fromOffset(PAUSE, PAUSE),
-			radius = Theme.radius.medium,
-			lip = 4,
-			fill = function()
-				return if pauseState() then Theme.fills.gold else Theme.fills.blue
-			end,
-			Visible = function()
-				return pauseState() ~= nil
-			end,
-			onActivated = function()
-				if onPause then
-					onPause()
-				end
-			end,
-			Icon({
-				name = function()
-					return if pauseState() then "play" else "pause"
+				onActivated = function()
+					if onPause then
+						onPause()
+					end
 				end,
-				size = 30,
-				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = UDim2.fromScale(0.5, 0.5),
+				Icon({
+					name = function()
+						return if pauseState() then "play" else "pause"
+					end,
+					size = 30,
+					AnchorPoint = Vector2.new(0.5, 0.5),
+					Position = UDim2.fromScale(0.5, 0.5),
+				}),
 			}),
 		}),
 		Label({

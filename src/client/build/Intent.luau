@@ -76,7 +76,9 @@ local NOT_A_BELT = "NotABelt"
 
 -- How high over a bridge's cell the arrows for its two lanes float, on top of an arrow's usual height.
 local BRIDGE_UPPER_LIFT = 2.6
-local BRIDGE_LOWER_LIFT = -0.9
+local BRIDGE_LOWER_LIFT = -0.8
+-- How far along its lane, in cells, the lower arrow sits from the bridge's middle.
+local BRIDGE_LOWER_OUT = 0.6
 
 -- How far over a building its price goes.
 local TIP_STUDS = 5
@@ -146,11 +148,13 @@ local function addBridgeArrows(intent: Intent, floor: number, x: number, z: numb
 	local upper = if cross == (rot + 3) % 4 then cross else rot
 	for _, dir in { rot, cross } do
 		local isUpper = dir == upper
+		-- The upper one over the middle of the deck; the lower one where its lane comes out from under the arch, as
+		-- the deck would hide it in the middle.
+		local along = if isUpper then -0.15 else BRIDGE_LOWER_OUT
 		table.insert(intent.scene.arrows, {
 			floor = floor,
-			-- Set back along the lane, so the two don't sit on top of each other.
-			x = x - Grid.DX[dir + 1] * 0.15,
-			z = z - Grid.DZ[dir + 1] * 0.15,
+			x = x + Grid.DX[dir + 1] * along,
+			z = z + Grid.DZ[dir + 1] * along,
 			dir = dir,
 			color = if isUpper then Mouths.GIVE else Mouths.TAKE,
 			lift = if isUpper then BRIDGE_UPPER_LIFT else BRIDGE_LOWER_LIFT,
@@ -775,18 +779,21 @@ function Intent.clear(preview: Preview.Preview, hand: Hand, pointed: number?, wh
 	end
 	local lanes: { Types.LaneRef } = if whole then preview.world:run(preview.plotIndex, building.id) else {}
 	local seen: { [string]: boolean } = {}
+	-- A blue sheet over the deck of each cell, so the run shows over its belts and items.
+	local slabs = intent.scene.slabs :: { Ghosts.Slab }
 	local function mark(floor: number, x: number, z: number)
 		local key = `{floor},{x},{z}`
 		if floor == hand.floor and not seen[key] then
 			seen[key] = true
-			table.insert(intent.scene.plates, {
+			table.insert(slabs, {
 				floor = floor,
 				x = x,
 				z = z,
 				width = 1,
 				depth = 1,
 				color = Ghosts.BLUE,
-				strength = 0.8,
+				corner = true,
+				alongX = false,
 			})
 		end
 	end
