@@ -16,7 +16,7 @@
 		"Kit": "machines",
 		"FootprintX": 2,
 		"FootprintZ": 2,
-		"SourceHash": "2d7315f8360efe2d268bfa01f9d23fdb8104e5a8cb8641cc1ff0a6380b5b5fbf"
+		"SourceHash": "ff721df8ffbd154e7801f6d3e64e31abc8c43e6b7f510080fa7880f6bf97e083"
 	},
 	"children": [
 		{
@@ -24,18 +24,18 @@
 			"className": "MeshPart",
 			"properties": {
 				"Anchored": true,
-				"CFrame": [0, 5.7545, 0.365, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+				"CFrame": [0, 5.8345, 0.365, 1, 0, 0, 0, 1, 0, 0, 0, 1],
 				"CanCollide": false,
 				"CanQuery": false,
 				"CanTouch": false,
 				"CastShadow": true,
 				"CollisionFidelity": "Box",
-				"InitialSize": [5.00201, 5.111, 3.99],
+				"InitialSize": [5.00201, 5.271, 3.99],
 				"Color": [1, 1, 1],
 				"Material": "SmoothPlastic",
-				"MeshId": "rbxassetid://77318634525501",
+				"MeshId": "rbxassetid://123263703731229",
 				"RenderFidelity": "Automatic",
-				"Size": [5.00201, 5.111, 3.99]
+				"Size": [5.00201, 5.271, 3.99]
 			},
 			"attributes": {
 				"Role": "Body"
