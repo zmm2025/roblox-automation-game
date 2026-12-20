@@ -7,6 +7,7 @@ local harness = require("../../harness")
 local describe, it, expect = harness.describe, harness.it, harness.expect
 
 local tuning = Content.events.calm
+local KINDS: { Calm.Kind } = { "meteor", "vein", "event" }
 
 local function progress(layer: number, quest: number, recores: number?): any
 	local layers = {}
@@ -32,7 +33,7 @@ end)
 describe("canStart", function()
 	it("lets the first surprise start at once", function()
 		local state = Calm.new()
-		for _, kind in { "meteor", "vein", "event" } :: { Calm.Kind } do
+		for _, kind: any in KINDS do
 			expect(Calm.canStart(state, 0, kind)).toBe(true)
 		end
 	end)
@@ -40,7 +41,7 @@ describe("canStart", function()
 	it("keeps any two surprises apart", function()
 		local state = Calm.new()
 		Calm.started(state, 100)
-		for _, kind in { "meteor", "vein", "event" } :: { Calm.Kind } do
+		for _, kind: any in KINDS do
 			expect(Calm.canStart(state, 100 + tuning.gapSeconds - 1, kind)).toBe(false)
 			expect(Calm.canStart(state, 100 + tuning.gapSeconds, kind)).toBe(true)
 		end

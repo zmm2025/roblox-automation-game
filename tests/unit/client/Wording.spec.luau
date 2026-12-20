@@ -81,7 +81,7 @@ describe("Wording", function()
 	it("words the new kinds of goal plainly", function()
 		local function order(kind: string, id: string, count: number, more: { [string]: any }?): any
 			local made: any = { titleKey = kind, itemId = id, progress = 0, goal = count }
-			for key, value in more or {} do
+			for key, value in (more or {}) :: { [string]: any } do
 				made[key] = value
 			end
 			return made

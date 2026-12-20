@@ -738,7 +738,7 @@ end
 local function countHave(self: Bot)
 	local goal = Progress.haveGoal(self.progress)
 	if goal then
-		for _, event in Progress.applyHave(self.progress, Progress.countHave(goal, buildings(self))) do
+		for _, event in Progress.applyHave(self.progress, Progress.countHave(goal, buildings(self) :: any)) do
 			onProgress(self, event)
 		end
 	end
@@ -1134,8 +1134,8 @@ local function isSkipped(self: Bot, plan: Step): boolean
 		return true
 	end
 	for _, op in plan.ops do
-		local building = op.kind == "tier" and self.world:buildingAt(PLOT, op.floor, op.x, op.z)
-		if not building or building.typeId ~= goal.id or (op :: any).tier > goal.tier then
+		local building = if op.kind == "tier" then self.world:buildingAt(PLOT, op.floor, op.x, op.z) else nil
+		if building == nil or building.typeId ~= goal.id or (op :: any).tier > goal.tier then
 			return true
 		end
 	end

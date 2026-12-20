@@ -110,10 +110,11 @@ local Settings = {
 	readSeconds = 5,
 	-- Pressing a Core Quest's Claim or Break through button, once seen.
 	pressSeconds = 1,
-	-- How long the player takes to claim a Core Quest when the guide points at the Claim button, as it does for layer 1's
-	-- first quests (see guide/Steps), at most. The persona's own `claimSeconds` is for the rest.
+	-- How long the player takes to claim a Core Quest when the guide points at the Claim button, at most, and for how many
+	-- of layer 1's first quests it does. The guide no longer points at a Claim: the card says it. The persona's own
+	-- `claimSeconds` is for every claim.
 	pointedClaimSeconds = 3,
-	pointedClaims = 2,
+	pointedClaims = 0,
 	-- The ride down to a new layer, from game-design.md.
 	breakthroughSeconds = 3,
 	-- The lift between floors is instant, so this is for stepping onto the pad and looking round.
