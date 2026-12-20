@@ -7,10 +7,16 @@
 --   ScrollBox { radius = 20, fill = Theme.fills.panelDeep, Size = ..., frame = { Name = "Grid" }, children... }
 -- Children go in the ScrollingFrame; `frame` holds more of its properties, such as a Vide action to keep hold of it.
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
 local New = require("../New")
 local Props = require("../Props")
 local Shape = require("./Shape")
 local Theme = require("../Theme")
+local Vide = require(ReplicatedStorage.Packages.Vide)
+
+-- How tall a fade is, in design pixels.
+local FADE = 22
 
 export type Props = {
 	-- The box's corner radius. Use the radius of the window around it when the box has no fill of its own and sits in
@@ -24,6 +30,9 @@ export type Props = {
 	barColor: Color3?,
 	-- More properties for the ScrollingFrame.
 	frame: { [any]: any }?,
+	-- The colours behind the box at its top and bottom edges, for the fades there that show while there is more to
+	-- scroll to that way, so that a row cut off there fades out rather than ending in a hard line.
+	fade: { top: Color3, bottom: Color3 }?,
 	[any]: any,
 }
 
@@ -55,6 +64,23 @@ function ScrollBox.View(props: Props): any
 		Selectable = false,
 		Props.children(props),
 	}
+	-- Whether there is more above and below what shows.
+	local above, below = Vide.source(false), Vide.source(false)
+	table.insert(
+		frame,
+		Vide.action(function(instance: Instance)
+			local scroller = instance :: ScrollingFrame
+			local function measure()
+				local top = scroller.CanvasPosition.Y
+				above(top > 2)
+				below(top + scroller.AbsoluteWindowSize.Y < scroller.AbsoluteCanvasSize.Y - 2)
+			end
+			for _, property in { "CanvasPosition", "AbsoluteWindowSize", "AbsoluteCanvasSize" } do
+				scroller:GetPropertyChangedSignal(property):Connect(measure)
+			end
+			task.defer(measure)
+		end)
+	)
 	local extra: { [any]: any } = props.frame or {}
 	for key, value in extra do
 		if type(key) == "number" then
@@ -64,6 +90,30 @@ function ScrollBox.View(props: Props): any
 		end
 	end
 	local fill = props.fill
+	local fade = props.fade
+	local function fadeAt(bottom: boolean, shown: () -> boolean): any
+		if fade == nil then
+			return nil
+		end
+		return New("Frame")({
+			Name = if bottom then "FadeBottom" else "FadeTop",
+			AnchorPoint = Vector2.new(0, if bottom then 1 else 0),
+			Position = UDim2.new(0, inset, if bottom then 1 else 0, if bottom then -inset else inset),
+			-- Clear of the scroll bar.
+			Size = UDim2.new(1, -inset * 2 - (props.thickness or 6) - 2, 0, FADE),
+			BackgroundColor3 = if bottom then fade.bottom else fade.top,
+			BorderSizePixel = 0,
+			ZIndex = 5,
+			Visible = shown,
+			New("UIGradient")({
+				Rotation = if bottom then 90 else 270,
+				Transparency = NumberSequence.new({
+					NumberSequenceKeypoint.new(0, 1),
+					NumberSequenceKeypoint.new(1, 0),
+				}),
+			}),
+		})
+	end
 	return New("Frame")(Props.forward(props, {
 		Name = "ScrollBox",
 		BackgroundColor3 = Theme.colors.white,
@@ -72,6 +122,8 @@ function ScrollBox.View(props: Props): any
 		if fill then Shape.fill(fill) else nil,
 		if fill then Shape.outline(props.stroke or Theme.stroke.medium) else nil,
 		New("ScrollingFrame")(frame),
+		fadeAt(false, above),
+		fadeAt(true, below),
 	}))
 end
 

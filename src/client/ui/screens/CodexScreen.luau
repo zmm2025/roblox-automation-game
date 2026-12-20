@@ -650,7 +650,7 @@ return function(): any
 					return if glowing() then 1 + PULSE_GROW * pulse() else 1
 				end,
 			}),
-			glowDisc(2.1, 0.9, 0.72),
+			glowDisc(1.85, 0.88, 0.7),
 			glowDisc(1.5, GLOW_FAINT, GLOW_BRIGHT),
 			New("Frame")({
 				Name = "Mark",
@@ -1065,6 +1065,11 @@ return function(): any
 		Name = "GridBox",
 		radius = layout.card * 0.22,
 		thickness = if layout == COMPACT then 5 else 6,
+		-- The window's own colour where the box's edges are.
+		fade = {
+			top = Theme.fills.panel.top:Lerp(Theme.fills.panel.bottom, 0.3),
+			bottom = Theme.fills.panel.bottom:Lerp(Theme.fills.panel.top, 0.05),
+		},
 		Position = UDim2.fromOffset(layout.pad, layout.header + layout.pad),
 		Size = UDim2.new(1, -layout.pane - layout.pad * 3, 1, -layout.header - layout.pad * 2),
 		frame = {
@@ -1290,6 +1295,33 @@ return function(): any
 				})
 			)
 		end
+		-- A layer's badge, in that layer's colour, as a sticker on the tile's top corner: where a Drill or the pickaxe
+		-- digs it, or the layer an ingredient comes from when it is another one, such as the Sun Bars from Layer 1 in a
+		-- Solar Crown.
+		if spec.from then
+			table.insert(
+				face,
+				New("Frame")({
+					Name = "Layer",
+					AnchorPoint = Vector2.new(0, 0),
+					Position = UDim2.fromOffset(-6, -6),
+					AutomaticSize = Enum.AutomaticSize.X,
+					Size = UDim2.fromOffset(0, layout.partName + 8),
+					BackgroundColor3 = (Theme.layers[spec.from] or Theme.layers[1]).glow,
+					ZIndex = 8,
+					Shape.corner(Theme.radius.round),
+					Shape.outline(2),
+					New("UIPadding")({ PaddingLeft = UDim.new(0, 5), PaddingRight = UDim.new(0, 5) }),
+					Label({
+						Text = Text.fill(Strings.recipes.fromLayer, { layer = spec.from }),
+						size = layout.partName + 2,
+						AutomaticSize = Enum.AutomaticSize.X,
+						Size = UDim2.fromScale(0, 1),
+						ZIndex = 8,
+					}),
+				})
+			)
+		end
 		if spec.count > 1 then
 			table.insert(
 				face,
@@ -1361,26 +1393,6 @@ return function(): any
 				TextYAlignment = Enum.TextYAlignment.Top,
 				New("UITextSizeConstraint")({ MaxTextSize = layout.partName }),
 			}),
-			-- A layer's badge, in that layer's colour: where a Drill or the pickaxe digs it, or the layer an ingredient
-			-- comes from when it is another one, such as the Sun Bars from Layer 1 in a Solar Crown.
-			if spec.from
-				then New("Frame")({
-					Name = "Layer",
-					LayoutOrder = 3,
-					BackgroundColor3 = (Theme.layers[spec.from] or Theme.layers[1]).glow,
-					AutomaticSize = Enum.AutomaticSize.X,
-					Size = UDim2.fromOffset(0, layout.partName + 8),
-					Shape.corner(Theme.radius.round),
-					Shape.outline(2),
-					New("UIPadding")({ PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6) }),
-					Label({
-						Text = Text.fill(Strings.recipes.fromLayer, { layer = spec.from }),
-						size = layout.partName + 2,
-						AutomaticSize = Enum.AutomaticSize.X,
-						Size = UDim2.fromScale(0, 1),
-					}),
-				})
-				else nil,
 		})
 	end
 
@@ -1600,6 +1612,7 @@ return function(): any
 		radius = layout.card * 0.22,
 		fill = Theme.fills.panelDeep,
 		thickness = 4,
+		fade = { top = Theme.fills.panelDeep.top, bottom = Theme.fills.panelDeep.bottom },
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, -layout.pad, 0, layout.header + layout.pad),
 		Size = UDim2.new(0, layout.pane, 1, -layout.header - layout.pad * 2),
