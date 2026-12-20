@@ -116,6 +116,9 @@ local commands: { [string]: (player: Player, ...any) -> any } = {
 		if type(item) ~= "string" or Lookup.items[item] == nil then
 			return false
 		end
+		if variant ~= nil and (type(variant) ~= "string" or Lookup.variants[variant] == nil) then
+			return false
+		end
 		ProgressService.discover(player, { [item] = { [variant or Lookup.PLAIN] = 1 } })
 		return true
 	end,
