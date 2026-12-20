@@ -17,6 +17,7 @@ What is still open in v1, as of December 2026. Remove an entry when it is fixed 
 - **Pacing is measured by simulated players only:** the slower climb of December 2026 (about $10K at 6 minutes, $100K at 27 and $1M at 57, against 5, 16 and 32 before) comes from the pacing check. No person has played it through yet.
 - **A rare find's camera push ends on any key:** the push for a Golden or better skips on any key press, movement keys included, so a player walking when it starts cuts it short. Input is never locked, as designed; the find card and the turning copy still show for their full time.
 - **A toast and the reward card can show together:** the notices column has a row for each, so a toast pill can sit over a find or reward card. They never overlap, but two things can be up at once.
+- **A rare find out of sight isn't named:** when a Golden or better comes from a Drill on a floor the player can't see, the client never learns its item, so its card says "Golden find!" without the item. The server's variant message carries only the variant.
 - **The quest count still says the part:** the Core Quest card's chip reads "Quest 3/9 · Part 1 of 2" while a quest has several goals. Quests with one goal each are another change; the chip drops the part when that lands.
 - **Some icons are still drawn in code:** the meteor, crown, coin, Collection, backpack, clock and the build tools are drawn from rounded shapes rather than art. They are flat and outlined like the art, but have no highlight or shade.
 
