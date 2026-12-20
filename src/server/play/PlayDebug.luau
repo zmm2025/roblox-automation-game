@@ -259,8 +259,21 @@ local commands: { [string]: (player: Player, ...any) -> any } = {
 }
 
 -- The ones that make sense in the chat.
-local CHAT =
-	{ "cash", "sparks", "quest", "layer", "recore", "rebuild", "away", "factory", "variant", "event", "hyper", "rush" }
+local CHAT = {
+	"cash",
+	"sparks",
+	"quest",
+	"layer",
+	"recore",
+	"rebuild",
+	"away",
+	"factory",
+	"variant",
+	"event",
+	"hyper",
+	"rush",
+	"find",
+}
 
 -- Answers the developer panel: checks what it asks for, runs that command, and says whether it worked and why not.
 local function startPanelRemote()
