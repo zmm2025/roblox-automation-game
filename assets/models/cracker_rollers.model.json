@@ -1,0 +1,97 @@
+{
+	"className": "Model",
+	"properties": {
+		"WorldPivotData": {
+			"OptionalCFrame": {
+				"position": [0, 0, 0],
+				"orientation": [
+					[1, 0, 0],
+					[0, 1, 0],
+					[0, 0, 1]
+				]
+			}
+		}
+	},
+	"attributes": {
+		"Kit": "machines",
+		"FootprintX": 2,
+		"FootprintZ": 2,
+		"SourceHash": "0157f7c01bb939bd552efb0ec5657d72c747673878abe0bc52060d826624dd44",
+		"OutputCellsX": "-2,2",
+		"TrayDeckY": 0.74
+	},
+	"children": [
+		{
+			"name": "Bob",
+			"className": "MeshPart",
+			"properties": {
+				"Anchored": true,
+				"CFrame": [0, 7.2979, -0.5, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+				"CanCollide": false,
+				"CanQuery": false,
+				"CanTouch": false,
+				"CastShadow": true,
+				"CollisionFidelity": "Box",
+				"InitialSize": [3.63, 3.2994, 2.96],
+				"Color": [1, 1, 1],
+				"Material": "SmoothPlastic",
+				"MeshId": "rbxassetid://115666485006818",
+				"RenderFidelity": "Automatic",
+				"Size": [3.63, 3.2994, 2.96],
+				"PivotOffset": [0, -1.6497, 0.03, 1, 0, 0, 0, 1, 0, 0, 0, 1]
+			},
+			"attributes": {
+				"Role": "Bob",
+				"BobAxis": {
+					"Vector3": [0, 1, 0]
+				},
+				"BobMin": -1.56,
+				"BobMax": 0
+			}
+		},
+		{
+			"name": "Body",
+			"className": "MeshPart",
+			"properties": {
+				"Anchored": true,
+				"CFrame": [0, 4.5167, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+				"CanCollide": false,
+				"CanQuery": false,
+				"CanTouch": false,
+				"CastShadow": true,
+				"CollisionFidelity": "Box",
+				"InitialSize": [8, 9.0334, 8],
+				"Color": [1, 1, 1],
+				"Material": "SmoothPlastic",
+				"MeshId": "rbxassetid://95575112963917",
+				"RenderFidelity": "Automatic",
+				"Size": [8, 9.0334, 8]
+			},
+			"attributes": {
+				"Role": "Body"
+			}
+		},
+		{
+			"name": "Glow",
+			"className": "MeshPart",
+			"properties": {
+				"Anchored": true,
+				"CFrame": [0, 4.0843, -0.47, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+				"CanCollide": false,
+				"CanQuery": false,
+				"CanTouch": false,
+				"CastShadow": false,
+				"CollisionFidelity": "Box",
+				"InitialSize": [4.1142, 0.0858, 4.22],
+				"Color": [0.21412, 0.6, 0.41412],
+				"Material": "Neon",
+				"MeshId": "rbxassetid://84476493377443",
+				"RenderFidelity": "Automatic",
+				"Size": [4.1142, 0.0858, 4.22]
+			},
+			"attributes": {
+				"Role": "Glow"
+			}
+		}
+	]
+}

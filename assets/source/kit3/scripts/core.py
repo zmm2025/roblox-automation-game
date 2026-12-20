@@ -127,6 +127,11 @@ def intake():
             color = "#" + "".join(f"{round(v*255):02X}" for v in rgb[:3])
             m.face(ob.name, pts, color)
     mesh.reset()
+    coupling(m)
+    return m
+
+
+def coupling(m):
     casting(m, [(5.48,5.35,2.73), (6.45,6.28,3.15), (7.45,6.28,3.15),
                 (8.25,5.48,2.85), (10.4,5.48,2.85), (11.7,6.32,3.62),
                 (12.55,6.32,3.62),(13.4,*JOIN),(14,*JOIN)],
@@ -142,7 +147,6 @@ def intake():
         outline = [(-1.95,.9),(0,.25),(1.95,.9),(1.95,.06),(0,-.72),(-1.95,.06)]
         loop = [(x*scale,y,9.22+z*scale) for x,z in reversed(outline)]
         m.face("Body",loop,col)
-    return m
 
 
 def tip():

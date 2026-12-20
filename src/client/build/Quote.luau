@@ -115,10 +115,6 @@ end
 
 Quote.PINS = 7
 
--- The ones to leave off first when there isn't room for everything. Dragging a belt places bridges by itself, and a
--- Sorter comes early but is wanted less often than the Crafters that come after it.
-local UNPINNED = { "bridge", "cash_portal", "sorter" }
-
 -- Every building a player can place, in the order they're unlocked.
 Quote.parts = (function(): { string }
 	local list: { string } = {}
@@ -143,29 +139,42 @@ Quote.parts = (function(): { string }
 	return list
 end)()
 
--- The buildings on the hotbar: the ones that are unlocked, then the next ones to be.
-function Quote.pins(unlocks: Unlocks): { string }
-	local pins: { string } = {}
-	for _, id in Quote.parts do
-		if unlocks.buildings[id] then
-			table.insert(pins, id)
+-- The buildings on the hotbar, slot by slot: the ones that are unlocked, then the next ones to be. A building keeps the
+-- slot it had in `previous` for good, a newly unlocked one takes the first slot that isn't one of those, and once every
+-- slot holds an unlocked building the rest go to More. So an unlock never moves a building the player already had.
+function Quote.pins(unlocks: Unlocks, previous: { string }?): { string }
+	local pins: { [number]: string } = {}
+	local taken: { [string]: boolean } = {}
+	for index, id in (previous or {}) :: { string } do
+		if index <= Quote.PINS and unlocks.buildings[id] and not taken[id] then
+			pins[index] = id
+			taken[id] = true
 		end
 	end
-	for _, id in UNPINNED do
-		local at = table.find(pins, id)
-		if at and #pins > Quote.PINS then
-			table.remove(pins, at)
+	local function fill(id: string)
+		for index = 1, Quote.PINS do
+			if pins[index] == nil then
+				pins[index] = id
+				taken[id] = true
+				return
+			end
 		end
 	end
-	for _, id in Quote.parts do
-		if #pins < Quote.PINS and not unlocks.buildings[id] then
-			table.insert(pins, id)
+	-- Unlocked ones first, in the order they're unlocked, then the next ones to be.
+	for _, wanted in { true, false } do
+		for _, id in Quote.parts do
+			if not taken[id] and (unlocks.buildings[id] == true) == wanted then
+				fill(id)
+			end
 		end
 	end
-	for i = #pins, Quote.PINS + 1, -1 do
-		pins[i] = nil
+	local list: { string } = {}
+	for index = 1, Quote.PINS do
+		if pins[index] then
+			table.insert(list, pins[index])
+		end
 	end
-	return pins
+	return list
 end
 
 -- The build menu's groups, by Strings.build.menu.

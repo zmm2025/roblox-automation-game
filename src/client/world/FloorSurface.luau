@@ -54,11 +54,35 @@ local function colorOf(layer: number, slab: FloorSurface.Slab): Color3
 	return color
 end
 
+function Surface.pattern(part: BasePart, plotIndex: number, floor: number, fade: number)
+	part:SetAttribute("Plot", plotIndex)
+	part:SetAttribute("Floor", floor)
+	part:SetAttribute("Shown", part.Transparency)
+	part:SetAttribute("Fade", fade)
+	CollectionService:AddTag(part, PATTERN_TAG)
+end
+
 local function draw(parent: Instance, plotIndex: number, floor: number)
 	local origin = WorldConfig.floorOrigin(plotIndex, floor)
 	for _, slab in FloorSurface.build(plotIndex, floor) do
 		local part: BasePart
 		local at = origin * CFrame.new(slab.x, slab.y, slab.z) * CFrame.Angles(0, slab.yaw, 0)
+		if slab.model then
+			local width = slab.sizeX / 8
+			local height = slab.sizeY / 0.4
+			local pieces = Kit.place(parent, slab.model, at * CFrame.new(0, -slab.sizeY / 2, 0), {
+				tint = colorOf(floor, slab),
+				scale = Vector3.new(width, height, width),
+			})
+			if pieces.Glow then
+				if slab.fade then
+					Surface.pattern(pieces.Glow, plotIndex, floor, slab.fade)
+				else
+					pieces.Glow:Destroy()
+				end
+			end
+			continue
+		end
 		if slab.tilt then
 			at *= CFrame.Angles(slab.tilt, 0, 0)
 		end
@@ -93,15 +117,9 @@ local function draw(parent: Instance, plotIndex: number, floor: number)
 		if slab.pulse then
 			CollectionService:AddTag(part, PULSE_TAG)
 		end
-		if slab.fade then
-			part:SetAttribute("Plot", plotIndex)
-			part:SetAttribute("Floor", floor)
-			part:SetAttribute("Shown", part.Transparency)
-			part:SetAttribute("Fade", slab.fade)
-		end
 		part.Parent = parent
 		if slab.fade then
-			CollectionService:AddTag(part, PATTERN_TAG)
+			Surface.pattern(part, plotIndex, floor, slab.fade)
 		end
 	end
 end

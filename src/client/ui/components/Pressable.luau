@@ -29,6 +29,9 @@ export type Props = {
 	disabled: (() -> boolean)?,
 	-- Draws the eye to the button while true.
 	breathe: (() -> boolean)?,
+	-- Never grows, shrinks or breathes: its face only sinks while it is pressed. For buttons that are used over and
+	-- over, such as the build bar's.
+	still: boolean?,
 	tooltip: (string | () -> string?)?,
 	-- For the button itself rather than its face, such as a Vide action.
 	modifier: any,
@@ -166,11 +169,13 @@ return function(props: Props): any
 
 			New("UIScale")({
 				Name = "Squash",
-				Motion.animate({
-					Scale = function()
-						return if pressed() then PRESSED elseif hovered() then HOVERED else 1
-					end,
-				}, info),
+				if props.still
+					then nil
+					else Motion.animate({
+						Scale = function()
+							return if pressed() then PRESSED elseif hovered() then HOVERED else 1
+						end,
+					}, info),
 			}),
 
 			New("Frame")({
@@ -180,7 +185,9 @@ return function(props: Props): any
 				Size = UDim2.fromScale(1, 1),
 				BackgroundTransparency = 1,
 
-				if props.breathe then New("UIScale")({ Motion.breathe(props.breathe, 1.05) }) else nil,
+				if props.breathe and not props.still
+					then New("UIScale")({ Motion.breathe(props.breathe, 1.05) })
+					else nil,
 
 				New("Frame")({
 					Name = "Lip",

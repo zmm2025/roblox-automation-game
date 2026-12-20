@@ -12,6 +12,7 @@ local Colors = require(script.Parent.Colors)
 local Eye = require(script.Parent.Eye)
 local Grid = require(ReplicatedStorage.Shared.sim.Grid)
 local ItemMover = require(script.Parent.ItemMover)
+local LanePath = require(script.Parent.LanePath)
 local Lanes = require(script.Parent.Lanes)
 local Layout = require(script.Parent.Layout)
 local Motion = require(script.Parent.Motion)
@@ -436,7 +437,11 @@ local function sendIn(record: Record)
 	plot.records[record.uid] = nil
 	record.leaving = LEAVING_TICKS
 	record.before = record.after
-	record.after = record.after * CFrame.new(0, -0.1, -2)
+	-- Meet the middle of the actual rail ends, even on a bend or a lift.
+	-- Extending the last item's wobble steered it into the side of the hopper.
+	record.after = WorldConfig.cellToWorld(plot.plotIndex, ref.exitFloor, ref.x, ref.z)
+		* CFrame.Angles(0, -ref.dir * math.pi / 2, 0)
+		* CFrame.new(0, LanePath.DECK, -Grid.CELL_STUDS / 2)
 	startScaling(record)
 end
 
@@ -519,8 +524,9 @@ function Items.tick(plotIndex: number, world: Sim.World)
 			local record = take(plot, lane, world:itemId(item), world:variantId(variant), uid, at)
 			if record then
 				if settled and pos <= START_UNITS and band <= SCALING_BAND and lane.outOfMachine[side] then
-					-- Out of the back of a machine, or down out of a tube, where the lane itself drops.
-					record.before = if lane.catches then at else at * CFrame.new(0, 0, 1.6)
+					-- Start on the rollers, centred on the receiving lane's entrance.
+					record.before = if lane.catches then at else path.frames[1] * CFrame.new(0, 0, 1.06)
+					setScale(record, Motion.itemOut(0))
 					startScaling(record)
 					if lane.catches then
 						Items.caught(lane.cell.Position, lane.channel)
@@ -570,6 +576,9 @@ function Items.tick(plotIndex: number, world: Sim.World)
 				record.before = record.after
 				if record.leaving == 0 then
 					drop(record)
+				else
+					-- The second tick crosses the three rollers while the item shrinks.
+					record.after = record.before * CFrame.new(0, 0, -1.21)
 				end
 			elseif record.lane.intoMachine and record.pos > record.lane.ref.length - END_UNITS then
 				sendIn(record)
@@ -693,6 +702,38 @@ function Items.nearestTo(ray: Ray, reach: number): (string?, string?, Vector3?)
 		end
 	end
 	return bestId, bestVariant, bestAt
+end
+
+-- The drawn item on a plot nearest a point, across the floor, within `reach` studs of it: its uid, item id, variant id
+-- and where it is. For picking an item on a belt by pointing anywhere near it.
+function Items.nearestAt(plotIndex: number, at: Vector3, reach: number): (number?, string?, string?, Vector3?)
+	local plot = plots[plotIndex]
+	if plot == nil then
+		return nil, nil, nil, nil
+	end
+	local bestUid, bestId, bestVariant, bestAt, bestDistance = nil, nil, nil, nil, reach
+	for uid, record in plot.records do
+		if record.leaving == 0 then
+			local where = record.before:Lerp(record.after, plot.alpha).Position
+			local flat = Vector3.new(where.X - at.X, 0, where.Z - at.Z).Magnitude
+			if flat <= bestDistance and math.abs(where.Y - at.Y) < 3 then
+				bestUid, bestId, bestAt, bestDistance = uid, record.kind.id, where, flat
+				bestVariant = if record.aura then record.aura.variant else PLAIN
+			end
+		end
+	end
+	return bestUid, bestId, bestVariant, bestAt
+end
+
+-- What a drawn item is and where it is now: its item id, variant id and place, or nil once it isn't drawn.
+function Items.info(plotIndex: number, uid: number): (string?, string?, Vector3?)
+	local plot = plots[plotIndex]
+	local record = plot and plot.records[uid]
+	if plot == nil or record == nil or record.leaving > 0 then
+		return nil, nil, nil
+	end
+	local variant = if record.aura then record.aura.variant else PLAIN
+	return record.kind.id, variant, record.before:Lerp(record.after, plot.alpha).Position
 end
 
 -- A drawn rare item of a variant on a plot: the nearest to `near`, or any. Its uid and where it is.

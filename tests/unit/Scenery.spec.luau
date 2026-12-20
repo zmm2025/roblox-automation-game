@@ -212,6 +212,9 @@ describe("the caves", function()
 	it("lay the gallery's floor outside the build grid, and low", function()
 		forEachFloor(function(plot, floor)
 			for _, trim in Scenery.trim(plot, floor) do
+				if floor == 2 then
+					expect(trim.shape).toBe("moss")
+				end
 				-- Its corners, as turned.
 				local cos, sin = math.cos(trim.yaw), math.sin(trim.yaw)
 				local box = emptyBox()

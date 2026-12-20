@@ -99,7 +99,7 @@ function Layout.sends(view: View, building: any?, floor: number, dir: number): b
 	end
 	local kind = view.kinds[building.typeId]
 	local rot = building.rot
-	if kind == "belt" or kind == "drill" or kind == "machine" or kind == "generator" then
+	if kind == "belt" or kind == "drill" or kind == "machine" or kind == "tube_out" then
 		return dir == rot
 	elseif kind == "splitter" or kind == "sorter" then
 		return dir ~= (rot + 2) % 4
@@ -281,14 +281,14 @@ end
 function Layout.endsInside(view: View, lane: Lane): boolean
 	local ahead = beside(view, lane.exitFloor, lane.x, lane.z, lane.dir)
 	local kind = ahead and view.kinds[ahead.typeId]
-	return kind == "seller" or ((kind == "machine" or kind == "generator") and ahead.rot ~= (lane.dir + 2) % 4)
+	return kind == "seller" or kind == "generator" or (kind == "machine" and ahead.rot ~= (lane.dir + 2) % 4)
 end
 
 -- Whether a lane's items from one side come out of a drill or a machine.
 function Layout.startsInside(view: View, lane: Lane, side: number): boolean
 	local behind = beside(view, lane.floor, lane.x, lane.z, side)
 	local kind = behind and view.kinds[behind.typeId]
-	return (kind == "drill" or kind == "machine" or kind == "generator") and behind.rot == (side + 2) % 4
+	return (kind == "drill" or kind == "machine") and behind.rot == (side + 2) % 4
 end
 
 -- Calls `visit` with each cell of a footprint and each one next to it.
