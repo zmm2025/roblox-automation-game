@@ -155,12 +155,12 @@ describe("the visuals", function()
 end)
 
 describe("a building's model", function()
-	local function model(name: string): any
+	local function readModel(name: string): any
 		return serde.decode("json", fs.readFile(`assets/models/{name}.model.json`))
 	end
 
 	local function bodyTop(name: string): number
-		for _, part in model(name).children do
+		for _, part in readModel(name).children do
 			if part.name == "Body" then
 				return part.properties.CFrame[2] + part.properties.Size[2] / 2
 			end
@@ -180,16 +180,16 @@ describe("a building's model", function()
 	it("seats the roller decks at Belt height and keeps the Core stack joint", function()
 		for _, def in Content.buildings do
 			if def.width > 1 then
-				local data = model(Visuals.buildings[def.id].model)
+				local data = readModel(Visuals.buildings[def.id].model)
 				expect(data.attributes.TrayDeckY).toBe(LanePath.DECK)
 				expect(data.attributes.FootprintX).toBe(def.width)
 				expect(data.attributes.FootprintZ).toBe(def.depth)
 				expect(data.attributes.OutputCellsX ~= nil).toBe(def.kind == "machine" or def.kind == "drill")
 			end
 		end
-		local core = model(Visuals.core)
+		local core = readModel(Visuals.core)
 		expect(core.attributes.TrayDeckY).toBe(LanePath.DECK)
-		expect(bodyTop(Visuals.core) + model("core_column").attributes.StackHeight).toBe(LanePath.FLOOR_HEIGHT)
+		expect(bodyTop(Visuals.core) + readModel("core_column").attributes.StackHeight).toBe(LanePath.FLOOR_HEIGHT)
 	end)
 
 	-- Checks the trays of everything that has one, turned each way.
@@ -198,8 +198,8 @@ describe("a building's model", function()
 		local checked = 0
 		for _, info in catalog.byId do
 			local art = Visuals.buildings[info.id]
-			local path = `assets/models/{art.model}.model.json`
-			local model = if art.model then serde.decode("json", fs.readFile(path)) else nil
+
+			local model = if art.model then readModel(art.model) else nil
 			local offsets: string? = model and model.attributes.OutputCellsX
 			if offsets and Placement.hasFront(info) then
 				checked += 1
