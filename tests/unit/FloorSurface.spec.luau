@@ -42,6 +42,33 @@ local function forEachFloor(visit: (plot: number, floor: number, list: { Slab })
 end
 
 describe("a floor's surface", function()
+	it("keeps modelled relief sunk into grout and large discs off every floor", function()
+		for plot = 1, WorldConfig.PLOT_COUNT do
+			for floor = 1, WorldConfig.LAYER_COUNT do
+				local seen = {}
+				for _, slab in FloorSurface.build(plot, floor) do
+					expect(slab.shape == "cylinder" and slab.sizeX > 1).toBe(false)
+					if slab.model then
+						seen[slab.model] = true
+						expect(topOf(slab) <= 0.0001).toBe(true)
+						expect(slab.y - slab.sizeY / 2 <= FloorSurface.GROUT).toBe(true)
+						if slab.fade then
+							local x0, z0, x1, z1 = footprint(slab)
+							for _, rect in FloorSurface.keepOut(floor, 0) do
+								expect(x0 >= rect.x1 or x1 <= rect.x0 or z0 >= rect.z1 or z1 <= rect.z0).toBe(true)
+							end
+						end
+					end
+				end
+				if floor == 2 then
+					expect(seen.moss_bank and seen.moss_glowcaps).toBe(true)
+				elseif floor == 4 then
+					expect(seen.basalt_crust).toBe(true)
+				end
+			end
+		end
+	end)
+
 	it("never rises over the floor where things are built, but for the layer's flat marks", function()
 		forEachFloor(function(plot, floor, list)
 			for _, slab in list do

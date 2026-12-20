@@ -16,6 +16,9 @@ local Scenery = require("./Scenery")
 local WorldConfig = require("./WorldConfig")
 
 export type Slab = {
+	-- Recessed relief meshes share an eight-stud footprint. Only their luminous parts fade.
+	model: string?,
+
 	-- A wedge is a flat right triangle: half of its sizeX by sizeZ box, the half with the +x +z corner, or the -x -z one
 	-- if `flip`.
 	shape: "block" | "cylinder" | "wedge",
@@ -322,56 +325,53 @@ local function flagstones(list: { Slab }, random: (number, number) -> number, re
 	end
 end
 
--- Layer 2, the hollow: mounds of moss over dark earth, at different heights, round sunken pools of glowing water with
--- pale stones at their edge.
+-- Relief has its origin on its underside, forty hundredths of a stud below the highest point.
+local function relief(
+	list: { Slab },
+	name: string,
+	x: number,
+	z: number,
+	size: number,
+	top: number,
+	yaw: number,
+	look: any
+)
+	local one = slab("block", x, z, top, size, 0.4, size, look)
+	one.model = name
+	one.yaw = yaw
+	table.insert(list, one)
+end
+
+-- Layer 2: overlapping banks, with flush clusters of little pink caps growing out of gaps between them.
 local function moss(list: { Slab }, random: (number, number) -> number, rects: { Rect })
-	local pools = {}
-	for _, pool in { { 14, 30, 16 }, { 70, 18, 18 }, { 40, 64, 20 }, { 84, 66, 13 }, { 18, 84, 12 }, { 56, 40, 10 } } do
-		local x, z, size = pool[1], pool[2], pool[3]
-		if isClear(rects, x, z, size / 2 + 1) then
-			table.insert(pools, { x = x, z = z, radius = size / 2 })
-			disc(list, x, z, size, -0.2, 0.06, {
-				color = "glow",
-				mix = "floor",
-				mixBy = 0.35,
-				material = "Neon",
-				transparency = 0.55,
-				fade = 0.75,
-			})
-			-- Pale stones round the edge.
-			local count = math.floor(size * 0.6)
-			for i = 1, count do
-				local angle = (i + random(-0.3, 0.3)) / count * math.pi * 2
-				local reach = size / 2 + random(-0.2, 0.5)
-				disc(list, x + math.cos(angle) * reach, z + math.sin(angle) * reach, random(1.1, 2), -0.02, 0.2, {
-					color = "wall",
-					shade = random(0.05, 0.25),
-				})
-			end
-		end
-	end
-	local step = 9
-	local heights = { -0.04, -0.08, -0.12, -0.16 }
-	for i = 0, SIZE / step do
-		for j = 0, SIZE / step do
-			local x = (i + 0.5) * step + random(-2, 2)
-			local z = (j + 0.5) * step + random(-2, 2)
-			local size = random(8.5, 13.5)
-			local radius = size / 2
-			-- Not over the shaft's edge, nor into a pool.
-			local fits = z + radius <= SIZE - 0.3 and x > -radius + 2 and x < SIZE + radius - 2
-			for _, pool in pools do
-				fits = fits and math.sqrt((x - pool.x) ^ 2 + (z - pool.z) ^ 2) > radius + pool.radius + 0.8
-			end
-			if fits then
-				-- Mounds that can overlap are never at the same height, or they would flicker.
-				local level = 1 + i % 2 + 2 * (j % 2)
-				disc(list, x, z, size, heights[level], 0.18, {
+	for i = 0, 11 do
+		for j = 0, 11 do
+			local x = (i + 0.5) * 8 + random(-0.6, 0.6)
+			local z = (j + 0.5) * 8 + random(-0.6, 0.6)
+			local size = math.min(random(8.8, 11), 2 * (SIZE - z - 0.1))
+			local level = i % 2 + 2 * (j % 2)
+			local yaw = math.floor(random(0, 4)) * math.pi / 2
+			local sprout = random(0, 1) < 0.14 and isClear(rects, x, z, 3)
+			relief(
+				list,
+				"moss_bank",
+				x,
+				z,
+				size,
+				if sprout then -0.22 - level * 0.01 else -0.018 - level * 0.024,
+				yaw,
+				{
 					color = "floor",
-					shade = 0.12 - level * 0.05 + random(-0.04, 0.04) + falloff(x, z),
+					shade = 0.29 - level * 0.055 + falloff(x, z),
 					mix = "glow",
-					mixBy = random(0.05, 0.22),
-				})
+					mixBy = random(0.06, 0.28),
+				}
+			)
+			if sprout then
+				local caps = slab("block", x, z, 0, 4.5, 0.32, 4.5, { fade = 0.75 })
+				caps.model = "moss_glowcaps"
+				caps.yaw = yaw
+				table.insert(list, caps)
 			end
 		end
 	end
@@ -420,9 +420,6 @@ local function facets(list: { Slab }, random: (number, number) -> number, rects:
 		local fx = math.clamp(mx + math.cos(fork) * reach * 0.4, 2, SIZE - 2)
 		local fz = math.clamp(mz + math.sin(fork) * reach * 0.4, 2, SIZE - 2)
 		clearLine(list, rects, mx, mz, fx, fz, 0.2, 0.03, look)
-	end
-	if isClear(rects, cx, cz, 3) then
-		disc(list, cx, cz, 4.5, 0.04, 0.04, { color = "accent", material = "Neon", transparency = 0.2, fade = 0.75 })
 	end
 end
 
@@ -489,7 +486,8 @@ local function basalt(list: { Slab }, random: (number, number) -> number, rects:
 		})
 	end
 	local step = 8.6
-	local rowStep = step * math.sqrt(3) / 2
+	-- Slabs have corners, so stagger their centres but leave a full width between rows.
+	local rowStep = step
 	local heights = { 0, -0.05, -0.1, -0.15 }
 	local row = 0
 	local z = rowStep / 2
@@ -506,9 +504,11 @@ local function basalt(list: { Slab }, random: (number, number) -> number, rects:
 				if jx - radius < 0 or jx + radius > SIZE or jz - radius < 0 then
 					level = math.max(level, 2)
 				end
-				disc(list, jx, jz, size, heights[level], 0.4, {
+				local yaw = math.floor(random(0, 4)) * math.pi / 2
+				relief(list, "basalt_crust", jx, jz, size, heights[level], yaw, {
+					fade = if isClear(rects, jx, jz, radius) then 0.75 else nil,
 					color = "floor",
-					shade = 0.2 - level * 0.06 + random(-0.05, 0.05) + falloff(jx, jz),
+					shade = 0.32 - level * 0.06 + random(-0.05, 0.05) + falloff(jx, jz),
 					mix = "rock",
 					mixBy = random(0.05, 0.25),
 				})
