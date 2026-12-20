@@ -1,7 +1,9 @@
 --!strict
 --# selene: allow(mixed_table)
 -- Right edge, under the gear: the mine shaft, one button per layer, with a button for the Top Rim over them and, under
--- them, which of the layer's Core Quests is under way. Each open layer is a button in its own colours that rides there.
+-- them, a meter of how far through the layer's Core Quests the player is, which opens the list of them. Which quest it
+-- is says on the quest card itself. Once they are all done the meter says "Ready!", or "Recore needed" when the next
+-- layer stays shut until a Recore. Each open layer is a button in its own colours that rides there.
 -- The layer the player is on is outlined in white with an arrow pointing at it. A layer not reached yet is grey with a
 -- lock and says only "Locked": its name is for when it's reached. Once a layer's quests are all claimed the next layer
 -- pulses, and tapping it breaks through. HudLayout says how wide the gauge is.
@@ -25,7 +27,6 @@ local Text = require(ReplicatedStorage.Shared.util.Text)
 local Theme = require("../Theme")
 local Tooltip = require("../components/Tooltip")
 local Travel = require(script.Parent.Parent.Parent.play.Travel)
-local Vide = require(ReplicatedStorage.Packages.Vide)
 
 export type Props = {
 	compact: boolean,
@@ -68,10 +69,6 @@ local COMPACT = {
 	hintHeight = 40,
 	hintText = 12,
 }
--- How long the quest count says what it is: the first time it's seen filling, and when it's tapped.
-local HINT_SECONDS = 8
-local hinted = false
-
 -- How many Core Quests the deepest layer has.
 local function questTotal(): number
 	local quests = Content.quests[Store.deepestFloor()]
@@ -86,10 +83,20 @@ local function nameOf(number: number): string
 	return Strings.layers[number].name
 end
 
--- Rides to a layer. The ride itself shows where it's going. The layer that is ready to break through to breaks through.
+-- The layer that stays shut until the player Recores, once the quests above it are all done, or nil.
+local function recoreLayer(): number?
+	local order = Store.order()
+	return if order and order.recore then order.nextLayer else nil
+end
+
+-- Rides to a layer. The ride itself shows where it's going. The layer that is ready to break through to breaks through,
+-- and the one that needs a Recore first opens the Recore.
 local function goTo(number: number)
 	if number == Quests.readyLayer() then
 		Quests.breakThrough()
+		return
+	elseif number == recoreLayer() then
+		Store.openScreen("recore")
 		return
 	elseif not unlocked(number) or number == Store.currentFloor() then
 		return
@@ -130,7 +137,7 @@ return function(props: Props): any
 			end,
 			fill = open,
 			disabled = function()
-				return not unlocked(number) and number ~= Quests.readyLayer()
+				return not unlocked(number) and number ~= Quests.readyLayer() and number ~= recoreLayer()
 			end,
 			-- The layer that waits for the player to break through.
 			breathe = function()
@@ -141,6 +148,8 @@ return function(props: Props): any
 			tooltip = function()
 				if number == Quests.readyLayer() then
 					return Text.fill(Strings.hud.depthGauge.breakThroughTip, { name = nameOf(number) })
+				elseif number == recoreLayer() then
+					return Text.fill(Strings.hud.depthGauge.recoreHint, { layer = number })
 				elseif not unlocked(number) then
 					return Strings.travel.lockedFloor
 				end
@@ -204,18 +213,13 @@ return function(props: Props): any
 		New("UIScale")({ Motion.popWhen(Store.currentFloor, 1.5) }),
 	})
 
-	-- The first time the count is seen filling, and when it's tapped, a few words beside it say what it is.
-	local hint = Vide.source(false)
-	local hintTurn = 0
-	local function showHint()
-		hintTurn += 1
-		local turn = hintTurn
-		hint(true)
-		task.delay(HINT_SECONDS, function()
-			if hintTurn == turn then
-				hint(false)
-			end
-		end)
+	-- The layer's quests are all done, and what comes next: breaking through, or a Recore first.
+	local function done(): boolean
+		return Store.coreCharge() >= 1
+	end
+	local function recoreFirst(): boolean
+		local order = Store.order()
+		return order ~= nil and order.recore == true
 	end
 
 	local barRoom = 8
@@ -229,19 +233,30 @@ return function(props: Props): any
 		Size = UDim2.fromOffset(width, layout.foot),
 		BackgroundColor3 = Theme.colors.white,
 		Active = true,
-		Activated = showHint,
+		Activated = function()
+			Store.openQuests(Store.deepestFloor())
+		end,
+		-- One tooltip, and nothing else drawn beside it.
 		Tooltip.attach(function()
-			return Text.fill(Strings.hud.depthGauge.questsHint, { total = questTotal() })
+			local words = Strings.hud.depthGauge
+			if recoreFirst() then
+				local order = Store.order()
+				return Text.fill(words.recoreHint, { layer = if order then order.nextLayer or 0 else 0 })
+			end
+			return Text.fill(words.questsHint, { total = questTotal() }) .. "\n" .. words.listHint
 		end),
 		Shape.corner(layout.radius),
 		Shape.fill(function()
-			return if Store.coreCharge() >= 1 then Theme.fills.gold else Theme.fills.panel
+			if recoreFirst() then
+				return Theme.fills.pink
+			end
+			return if done() then Theme.fills.gold else Theme.fills.panel
 		end),
 		Shape.outline(Theme.stroke.thick),
 		Shape.bevel(layout.radius, 0.35),
 		New("UIScale")({
 			Motion.breathe(function()
-				return Store.coreCharge() >= 1
+				return done() and not recoreFirst()
 			end, 1.07),
 		}),
 		-- In a frame of their own: the bevel is a child of the foot, and a list would lay it out too.
@@ -256,27 +271,28 @@ return function(props: Props): any
 				SortOrder = Enum.SortOrder.LayoutOrder,
 				Padding = UDim.new(0, 0),
 			}),
-			if layout.footIcon > 0
-				then Icon({
-					name = "core",
-					size = layout.footIcon,
-					LayoutOrder = 1,
-					New("UIScale")({ Motion.popWhen(Store.coreCharge, 1.2) }),
-				})
-				else nil,
+			Icon({
+				name = function()
+					return if recoreFirst() then "recore" else "list"
+				end,
+				size = if layout.footIcon > 0 then layout.footIcon else layout.footText + 2,
+				LayoutOrder = 1,
+				New("UIScale")({ Motion.popWhen(Store.coreCharge, 1.2) }),
+			}),
 			Label({
 				Text = function()
-					local total = questTotal()
-					if Store.coreCharge() >= 1 then
-						return Strings.hud.depthGauge.questsDone
+					if recoreFirst() then
+						return Strings.hud.depthGauge.recoreNeeded
 					end
-					local count = math.clamp(Store.quest(), 1, math.max(total, 1))
-					return Text.fill(Strings.hud.depthGauge.questCount, { count = count, total = total })
+					return if done() then Strings.hud.depthGauge.questsDone else ""
 				end,
+				Visible = done,
 				size = layout.footText,
 				fit = true,
-				Size = UDim2.new(1, 0, 0, layout.footText + 3),
+				TextWrapped = true,
+				Size = UDim2.new(1, 0, 0, layout.footText * 2 + 2),
 				LayoutOrder = 2,
+				New("UITextSizeConstraint")({ MaxTextSize = layout.footText }),
 			}),
 		}),
 		-- How far through the layer's quests.
@@ -300,35 +316,6 @@ return function(props: Props): any
 				}, Theme.motion.travel),
 				Shape.corner(Theme.radius.round),
 			}),
-		}),
-	})
-
-	Vide.effect(function()
-		if not hinted and Store.coreCharge() > 0 then
-			hinted = true
-			Vide.untrack(showHint)
-		end
-	end)
-	local chargeHint = New("Frame")({
-		Name = "ChargeHint",
-		-- Level with the bottom of the bar's foot, and taller than it if the words need two lines.
-		AnchorPoint = Vector2.new(1, 1),
-		Position = UDim2.new(1, -width - 8, 1, 0),
-		Size = UDim2.fromOffset(layout.hintWidth, layout.hintHeight),
-		BackgroundColor3 = Theme.colors.white,
-		Visible = hint,
-		Shape.corner(layout.radius),
-		Shape.fill(Theme.fills.panel),
-		Shape.outline(Theme.stroke.medium),
-		Label({
-			Text = function()
-				return Text.fill(Strings.hud.depthGauge.questsHint, { total = questTotal() })
-			end,
-			size = layout.hintText,
-			fit = true,
-			TextWrapped = true,
-			Position = UDim2.fromOffset(8, 2),
-			Size = UDim2.new(1, -16, 1, -4),
 		}),
 	})
 
@@ -360,7 +347,6 @@ return function(props: Props): any
 		Size = UDim2.new(0, width, 1, 0),
 
 		rimStop,
-		chargeHint,
 		New("Frame")({
 			Name = "Shaft",
 			Position = UDim2.fromOffset(0, shaftTop),
