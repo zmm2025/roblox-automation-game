@@ -3,7 +3,7 @@
 	"scripts": [
 		{
 			"name": "Open in Roblox Studio",
-			"command": "npm run dev-open",
+			"command": "npm run dev-open -- --show",
 			"runOnWorktreeCreate": false,
 			"autoOpenPreview": false
 		}

@@ -82,6 +82,11 @@ export function mute() {
 	return powershell(AUDIO_SCRIPT, ["mute"], 20000).text;
 }
 
+/** Unmutes Studio in the Windows mixer. Returns what audio.ps1 printed. */
+export function unmute() {
+	return powershell(AUDIO_SCRIPT, ["unmute"], 20000).text;
+}
+
 /** Starts Studio on a place file, muted, with its window parked off every screen and without taking focus. */
 export function launchStudio(file) {
 	const started = powershell(WINDOW_SCRIPT, ["launch", "-Place", path.resolve(file)], 120000);
