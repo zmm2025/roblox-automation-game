@@ -1,0 +1,292 @@
+--!strict
+--# selene: allow(mixed_table)
+-- A layer's Core Quests, in the order they come: each as a row of icons and numbers, not sentences. Those done are
+-- ticked, the one under way is lit with how far along it is, and those to come show what they ask for and what they
+-- unlock. Arrows at the top go to the other layers that are open. Opened from the count on the Core Quest card and from
+-- the meter under the layer buttons (Store.openQuests).
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Content = require(ReplicatedStorage.Shared.content.Content)
+local Icon = require("../components/Icon")
+local Label = require("../components/Label")
+local New = require("../New")
+local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
+local Pressable = require("../components/Pressable")
+local ProgressBar = require("../components/ProgressBar")
+local Shape = require("../components/Shape")
+local Store = require("../../state/Store")
+local Strings = require(ReplicatedStorage.Shared.content.Strings)
+local Text = require(ReplicatedStorage.Shared.util.Text)
+local Theme = require("../Theme")
+local Vide = require(ReplicatedStorage.Packages.Vide)
+local Viewport = require("../Viewport")
+local Wording = require("../Wording")
+
+local REGULAR = { row = 56, gap = 6, icon = 40, text = 22, small = 17, badge = 34, arrow = 44, head = 48, reward = 34 }
+local COMPACT = { row = 36, gap = 4, icon = 26, text = 15, small = 12, badge = 22, arrow = 30, head = 32, reward = 22 }
+
+type State = "done" | "now" | "later"
+
+-- What a goal asks for: its item's icon, or a gem for any gem.
+local function goalIcon(goal: any): string
+	return goal.item or (if goal.tag == "gem" then "gem" else goal.tag)
+end
+
+-- A quest's goals, one after another.
+local function goalsOf(quest: any): { any }
+	local goals = { quest.goal }
+	for _, more in quest.more or {} do
+		table.insert(goals, more)
+	end
+	return goals
+end
+
+-- The icons of what a quest unlocks. A Recore is only said where the layer under stays shut, so it isn't here.
+local function rewardIcons(quest: any): { string }
+	local icons = {}
+	for _, unlock in quest.unlocks do
+		if unlock.kind ~= "recore" then
+			local _, icon = Wording.reward(Wording.rewardKey(unlock))
+			table.insert(icons, icon)
+		end
+	end
+	return icons
+end
+
+-- Whether each quest of a layer is done, under way or to come.
+local function stateOf(layer: number, number: number): State
+	local deepest = Store.deepestFloor()
+	if layer < deepest then
+		return "done"
+	end
+	local current = Store.quest()
+	if number < current then
+		return "done"
+	end
+	return if number == current then "now" else "later"
+end
+
+return function(): any
+	local layout = if Vide.untrack(Viewport.compact) then COMPACT else REGULAR
+
+	local function step(by: number)
+		local layer = math.clamp(Store.questsLayer() + by, 1, Store.deepestFloor())
+		Store.questsLayer(layer)
+	end
+
+	local function arrow(name: string, by: number, rotation: number): any
+		return Pressable({
+			Name = name,
+			Size = UDim2.fromOffset(layout.arrow, layout.arrow),
+			fill = Theme.fills.blue,
+			radius = layout.arrow * 0.3,
+			lip = 4,
+			disabled = function()
+				local layer = Store.questsLayer() + by
+				return layer < 1 or layer > Store.deepestFloor()
+			end,
+			onActivated = function()
+				step(by)
+			end,
+			LayoutOrder = if by < 0 then 1 else 3,
+			Icon({
+				name = "pointer",
+				size = layout.arrow * 0.7,
+				Rotation = rotation,
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(0.5, 0.5),
+			}),
+		})
+	end
+
+	local function row(layer: number, number: number, quest: any): any
+		local state = stateOf(layer, number)
+		local order = Store.order()
+		local goals = goalsOf(quest)
+		local fill = if state == "now" then Theme.fills.gold elseif state == "done" then Theme.fills.panelDeep else Theme.fills.panel
+		local textColor = if state == "done" then Theme.colors.muted else Theme.colors.white
+		local children: { any } = {
+			New("UIPadding")({
+				PaddingLeft = UDim.new(0, layout.gap * 2),
+				PaddingRight = UDim.new(0, layout.gap * 2),
+			}),
+			New("UIListLayout")({
+				FillDirection = Enum.FillDirection.Horizontal,
+				VerticalAlignment = Enum.VerticalAlignment.Center,
+				Padding = UDim.new(0, layout.gap * 2),
+				SortOrder = Enum.SortOrder.LayoutOrder,
+			}),
+			-- Its number, or a tick once it's done.
+			New("Frame")({
+				Name = "Number",
+				Size = UDim2.fromOffset(layout.badge, layout.badge),
+				BackgroundColor3 = Theme.colors.white,
+				LayoutOrder = 1,
+				Shape.corner(Theme.radius.round),
+				Shape.fill(if state == "done" then Theme.fills.green else Theme.fills.panelDeep),
+				Shape.outline(Theme.stroke.thin),
+				if state == "done"
+					then Icon({
+						name = "check",
+						size = layout.badge * 0.8,
+						AnchorPoint = Vector2.new(0.5, 0.5),
+						Position = UDim2.fromScale(0.5, 0.5),
+					})
+					else Label({ Text = tostring(number), size = layout.small, Size = UDim2.fromScale(1, 1) }),
+			}),
+		}
+		-- What it asks for: each goal's icon and count.
+		for index, goal in goals do
+			table.insert(
+				children,
+				New("Frame")({
+					Name = "Goal",
+					BackgroundTransparency = 1,
+					AutomaticSize = Enum.AutomaticSize.X,
+					Size = UDim2.fromOffset(0, layout.row - 8),
+					LayoutOrder = 1 + index,
+					New("UIListLayout")({
+						FillDirection = Enum.FillDirection.Horizontal,
+						VerticalAlignment = Enum.VerticalAlignment.Center,
+						Padding = UDim.new(0, 4),
+						SortOrder = Enum.SortOrder.LayoutOrder,
+					}),
+					Icon({ name = goalIcon(goal), size = layout.icon, LayoutOrder = 1 }),
+					Label({
+						Text = `{NumberFormat.commas(goal.count)}x`,
+						size = layout.text,
+						color = textColor,
+						AutomaticSize = Enum.AutomaticSize.X,
+						Size = UDim2.fromScale(0, 1),
+						LayoutOrder = 2,
+					}),
+				})
+			)
+		end
+		-- How far along the one under way is.
+		if state == "now" and order and not order.ready and not order.recore then
+			table.insert(
+				children,
+				ProgressBar({
+					Name = "Progress",
+					Size = UDim2.fromOffset(layout.row * 2.6, layout.row * 0.5),
+					LayoutOrder = 20,
+					textSize = layout.small,
+					fill = Theme.fills.green,
+					progress = function()
+						local now = Store.order()
+						return if now then now.progress / math.max(now.goal, 1) else 0
+					end,
+					text = function()
+						local now = Store.order()
+						if now == nil then
+							return ""
+						end
+						return Text.fill(
+							Strings.questList.progress,
+							{ count = math.min(now.progress, now.goal), target = now.goal }
+						)
+					end,
+				})
+			)
+		end
+		-- What it unlocks, after an arrow.
+		local icons = rewardIcons(quest)
+		if #icons > 0 then
+			table.insert(
+				children,
+				Icon({
+					name = "pointer",
+					size = layout.reward * 0.7,
+					Rotation = 90,
+					LayoutOrder = 30,
+					color = textColor,
+				})
+			)
+			for index, icon in icons do
+				table.insert(children, Icon({ name = icon, size = layout.reward, LayoutOrder = 30 + index }))
+			end
+		end
+		return New("Frame")({
+			Name = `Quest{number}`,
+			LayoutOrder = number,
+			Size = UDim2.new(1, -14, 0, layout.row),
+			BackgroundColor3 = Theme.colors.white,
+			Shape.corner(layout.row * 0.3),
+			Shape.fill(fill),
+			Shape.outline(Theme.stroke.thin),
+			children,
+		})
+	end
+
+	return New("Frame")({
+		Name = "QuestList",
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(1, 1),
+		New("UIListLayout")({
+			HorizontalAlignment = Enum.HorizontalAlignment.Center,
+			Padding = UDim.new(0, layout.gap),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+		}),
+		-- The layer, with arrows to the others that are open.
+		New("Frame")({
+			Name = "Layers",
+			BackgroundTransparency = 1,
+			Size = UDim2.new(1, 0, 0, layout.head),
+			LayoutOrder = 1,
+			New("UIListLayout")({
+				FillDirection = Enum.FillDirection.Horizontal,
+				HorizontalAlignment = Enum.HorizontalAlignment.Center,
+				VerticalAlignment = Enum.VerticalAlignment.Center,
+				Padding = UDim.new(0, layout.gap * 3),
+				SortOrder = Enum.SortOrder.LayoutOrder,
+			}),
+			arrow("Up", -1, -90),
+			Label({
+				Name = "Layer",
+				Text = function()
+					local layer = Store.questsLayer()
+					local words = Strings.layers[layer]
+					local name = if words then words.name else ""
+					return `{Text.fill(Strings.questList.layer, { layer = layer })} · {name}`
+				end,
+				size = layout.text,
+				AutomaticSize = Enum.AutomaticSize.X,
+				Size = UDim2.fromScale(0, 1),
+				LayoutOrder = 2,
+			}),
+			arrow("Down", 1, 90),
+		}),
+		New("ScrollingFrame")({
+			Name = "Quests",
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			LayoutOrder = 2,
+			Size = UDim2.new(1, 0, 1, -layout.head - layout.gap),
+			CanvasSize = UDim2.new(),
+			AutomaticCanvasSize = Enum.AutomaticSize.Y,
+			ScrollBarThickness = 8,
+			ScrollBarImageColor3 = Theme.colors.muted,
+			ScrollingDirection = Enum.ScrollingDirection.Y,
+			New("UIPadding")({ PaddingTop = UDim.new(0, 2), PaddingBottom = UDim.new(0, 4) }),
+			New("UIListLayout")({
+				Padding = UDim.new(0, layout.gap),
+				SortOrder = Enum.SortOrder.LayoutOrder,
+			}),
+			function()
+				local layer = Store.questsLayer()
+				-- Redrawn as the quests move on.
+				Store.quest()
+				Store.order()
+				local rows = {}
+				for number, quest in Content.quests[layer] or {} do
+					table.insert(rows, Vide.untrack(function()
+						return row(layer, number, quest)
+					end))
+				end
+				return rows
+			end,
+		}),
+	})
+end

@@ -74,6 +74,7 @@ Lane.VARIANT_SCALE = { shiny = 1, golden = 1.12, prismatic = 1.2, voidheart = 1.
 
 -- The cards for something new, at the bottom in the middle: how wide and tall they are drawn, and how big on a phone.
 local MOMENT = { width = 520, height = 142, compactScale = 0.62 }
+Lane.MOMENT_HEIGHT = MOMENT.height
 local DISCOVERY = { width = 380, height = 96, compactScale = 0.7 }
 
 export type Now = {
@@ -188,6 +189,29 @@ function Lane.bounds(
 	local top = math.max(size.Y * look.reach, placed.banner.bottom + look.gap)
 	local centre = size.X / 2 + (if building then HudLayout.of(compact).centreShift else 0)
 	return top, bottom, centre
+end
+
+-- The part of the screen the notices' column takes now, if anything is in it: for what must keep clear of it, such as
+-- the card that says what something is. As wide as the widest thing in it can be.
+function Lane.newCard(size: Vector2, compact: boolean): HudLayout.Rect?
+	local now = Lane.current()
+	if now.over or now.hidden then
+		return nil
+	end
+	local top: number? = nil
+	for _, one in { now.tip, now.card, now.look, now.stuck, now.toast } :: { number? } do
+		if one and (top == nil or one < top) then
+			top = one
+		end
+	end
+	if top == nil then
+		return nil
+	end
+	local look = if compact then Lane.COMPACT else Lane.REGULAR
+	local placed = Placed.now()
+	local _, bottom, centre = Lane.bounds(placed, size, look, Store.buildActive(), compact)
+	local width = math.max(look.width, MOMENT.width * Lane.cardScale("moment")) * now.scale
+	return { left = centre - width / 2, right = centre + width / 2, top = top :: number, bottom = bottom }
 end
 
 -- Read inside a Vide effect or property, so that it is worked out again when what it reads changes.

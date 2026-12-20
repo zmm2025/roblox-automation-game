@@ -22,7 +22,6 @@ local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Text = require(ReplicatedStorage.Shared.util.Text)
 local Theme = require("../Theme")
 local Vide = require(ReplicatedStorage.Packages.Vide)
-local Viewport = require("../Viewport")
 local Wording = require("../Wording")
 
 local WIDTH, HEIGHT = 380, 96
@@ -207,6 +206,8 @@ return function(): any
 		}),
 	})
 
+	local at = UDim2.new(0.5, 0, 1, -24)
+
 	-- Plays the flip each time a new card comes.
 	Vide.effect(function()
 		local discovery = Store.discovery()
@@ -259,8 +260,14 @@ return function(): any
 		Selectable = false,
 		BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(0.5, 1),
+		-- At the foot of the card's place in the notices' column; where it last was while it leaves.
 		Position = function()
-			return UDim2.new(0.5, 0, 1, -Lane.cardLift("discovery"))
+			local now = Lane.current()
+			if now.card and Lane.cardKind() == "discovery" then
+				local scale = Lane.cardScale("discovery") * now.scale
+				at = UDim2.fromOffset(now.centre, now.card + HEIGHT * scale)
+			end
+			return at
 		end,
 		Size = UDim2.fromOffset(WIDTH, HEIGHT),
 		Visible = Motion.linger(present, Theme.motion.slideOut.Time),
@@ -268,7 +275,7 @@ return function(): any
 		New("UIScale")({
 			Motion.animate({
 				Scale = function()
-					return if not present() then 0.3 elseif Viewport.compact() then 0.7 else 1
+					return if not present() then 0.3 else Lane.cardScale("discovery") * Lane.current().scale
 				end,
 			}, function()
 				return if present() then Theme.motion.slideIn else Theme.motion.slideOut

@@ -17,9 +17,10 @@ local Shape = require("../components/Shape")
 local Store = require("../../state/Store")
 local Theme = require("../Theme")
 local Vide = require(ReplicatedStorage.Packages.Vide)
-local Viewport = require("../Viewport")
 
 local RAYS = 10
+-- How far the note hangs under the plate.
+local NOTE_BELOW = 28
 -- The icons, when there's one and when there are two.
 local ONE, TWO = 124, 104
 local SPIN_DEGREES = 25 -- a second
@@ -93,11 +94,21 @@ return function(): any
 		end
 	end)
 
+	-- Where it last was in the notices' column, which it keeps while it leaves.
+	local at = UDim2.new(0.5, 0, 1, -70)
+	local function scale(): number
+		return Lane.cardScale("moment") * Lane.current().scale
+	end
 	return New("Frame")({
 		Name = "Moment",
 		AnchorPoint = Vector2.new(0.5, 1),
+		-- Its plate's foot, with the note hanging under it, at the foot of the card's place in the column.
 		Position = function()
-			return UDim2.new(0.5, 0, 1, -Lane.cardLift("moment"))
+			local now = Lane.current()
+			if now.card and Lane.cardKind() == "moment" then
+				at = UDim2.fromOffset(now.centre, now.card + (Lane.MOMENT_HEIGHT - NOTE_BELOW) * scale())
+			end
+			return at
 		end,
 		Size = UDim2.fromOffset(520, 210),
 		BackgroundTransparency = 1,
@@ -106,7 +117,7 @@ return function(): any
 		New("UIScale")({
 			Motion.animate({
 				Scale = function()
-					return if not present() then 0 elseif Viewport.compact() then 0.62 else 1
+					return if not present() then 0 else scale()
 				end,
 			}, function()
 				return if present() then Theme.motion.panelIn else Theme.motion.panelOut

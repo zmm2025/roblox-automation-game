@@ -2,7 +2,8 @@
 --# selene: allow(mixed_table)
 -- What a rare find puts on the screen: a soft flash in its colour (Store.flash), the name and multiplier of a Prismatic
 -- or Voidheart slammed across the middle with bars closing in at the top and bottom (Store.reveal), and a button to go
--- and look at a find the camera couldn't go to by itself (Store.look).
+-- and look at a find the camera couldn't go to by itself (Store.look), in the notices' column at the bottom. The card
+-- that names the find is Notices'.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -263,8 +264,9 @@ local function LookChip(): any
 		local now = Lane.current()
 		return Store.look() ~= nil and Store.cinematic() == nil and now.look ~= nil and not now.hidden
 	end
-	-- Where it last was in the lane, which it keeps while it leaves.
+	-- Where it last was in the column, which it keeps while it leaves.
 	local top = 0
+	local centre = 0
 	local shown = Vide.source(nil :: Store.Look?)
 	Vide.effect(function()
 		local look = Store.look()
@@ -279,12 +281,13 @@ local function LookChip(): any
 
 	return New("Frame")({
 		Name = "Look",
-		AnchorPoint = Vector2.new(1, 0),
-		-- In the lane the notices share, on the right edge.
+		AnchorPoint = Vector2.new(0.5, 0),
+		-- In the column the notices share, at the bottom in the middle.
 		Position = function()
 			local now = Lane.current()
 			top = now.look or top
-			return UDim2.fromOffset(now.right, top)
+			centre = if now.look then now.centre else centre
+			return UDim2.fromOffset(centre, top)
 		end,
 		AutomaticSize = Enum.AutomaticSize.X,
 		Size = UDim2.fromOffset(0, 60),
