@@ -46,6 +46,8 @@ local CLEAR_GAP = 0.6
 local MEASURE_SECONDS = 0.25
 -- Past the edge of something too tall to float over, such as the Core's column, by this much.
 local SIDE_GAP = 2
+-- About how wide the arrow is: anything this close under it counts, so it clears what stands beside a small spot too.
+local ARROW_STUDS = 5
 
 type Chevron = { left: BasePart, right: BasePart }
 
@@ -107,8 +109,13 @@ local function measure(spot: Spot): (number?, boolean)
 	end
 	params.FilterDescendantsInstances = skip
 	local floorY = spot.frame.Position.Y
-	-- A little inside the spot, so the walls and things in the next cells don't count.
-	local size = Vector3.new(spot.width * 0.8, CLEAR_REACH, spot.depth * 0.8)
+	-- A little inside a big spot, so the walls and things in the next cells don't count, but as wide as the arrow at
+	-- least, so it clears a building beside a single cell that it points at.
+	local size = Vector3.new(
+		math.max(spot.width * 0.8, ARROW_STUDS),
+		CLEAR_REACH,
+		math.max(spot.depth * 0.8, ARROW_STUDS)
+	)
 	local box = CFrame.new(spot.frame.Position + Vector3.yAxis * (0.3 + CLEAR_REACH / 2))
 	local top: number? = nil
 	local tall = false

@@ -58,7 +58,14 @@ return function(props: Props): any
 		part.CFrame = piece.offset
 		part.Color = colorOf(art, piece)
 		if part.Material == Enum.Material.Neon or part.Material == Enum.Material.ForceField then
+			-- Neon brightens a colour as it glows; plain, it needs that brightness put back to look like its tile.
 			part.Material = Enum.Material.SmoothPlastic
+			local color, lift = part.Color, 1 / Visuals.glowBrightness
+			part.Color = Color3.new(
+				math.min(color.R * lift, 1),
+				math.min(color.G * lift, 1),
+				math.min(color.B * lift, 1)
+			)
 		end
 		part.Parent = model
 	end
@@ -90,8 +97,8 @@ return function(props: Props): any
 		Size = UDim2.fromOffset(props.size, props.size),
 		CurrentCamera = camera,
 		-- The light comes from up and to the left of the viewer, as on the icons.
-		Ambient = Color3.fromRGB(105, 98, 130),
-		LightColor = Color3.new(1, 0.97, 0.92),
+		Ambient = Color3.fromRGB(140, 135, 150),
+		LightColor = Color3.new(1, 1, 1),
 		LightDirection = Vector3.new(0.7, -1, -0.6),
 		camera,
 		model,
