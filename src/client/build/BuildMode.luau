@@ -81,8 +81,11 @@ local frozenCamera: Enum.CameraType? = nil
 -- What clicking would do, and what that was worked out from.
 local intent: Intent.Intent? = nil
 local intentKey = ""
--- What has just been placed, and where. Its ghost keeps out of the way until the player points somewhere else.
+-- What has just been placed, and where, and the cell pointed at when it was. The ghost for the next one keeps out of
+-- the way until the player points at another cell: otherwise it would jump straight to a free spot beside it, red when
+-- there isn't the cash for another, as if the one just bought had failed.
 local placedSpot: string? = nil
+local placedCell = ""
 -- The cell a drag that built something ended on, and the cell pointed at last. Nothing is drawn there until the player
 -- points somewhere else, so the end of a line that worked doesn't say it can't go there.
 local restingAt: string? = nil
@@ -281,7 +284,7 @@ local function lineUp(now: boolean?)
 		ready = Intent.point(preview, hand, if target then target.id else pointed, Ghosts.WHITE)
 	end
 	intent = ready
-	if placedSpot ~= spotOf(ready) then
+	if placedSpot and placedSpot ~= spotOf(ready) and lastCell ~= placedCell then
 		placedSpot = nil
 	end
 	if isAuto and ready.rot then
@@ -511,6 +514,7 @@ local function place()
 		return
 	end
 	placedSpot = spotOf(ready)
+	placedCell = lastCell
 	if Store.inputMode() == "touch" and pinned then
 		local after: typeof(pinned) = nil
 		if Store.buildPart() == "belt" and ready.rot then
