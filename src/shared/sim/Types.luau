@@ -135,6 +135,7 @@ export type Command =
 		tier: number?,
 		config: number?,
 		filter: string?,
+		paused: boolean?,
 	}
 	| { kind: "Remove", id: number }
 	| { kind: "Move", id: number, floor: number, x: number, z: number, rot: number }

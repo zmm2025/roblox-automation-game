@@ -97,8 +97,9 @@ function Trace.follow(preview: Preview.Preview, from: Preview.Building): Line
 	while nextUp <= #queue do
 		local building = queue[nextUp]
 		local way = ways[nextUp]
+		local came: number? = if type(way) == "number" then way else nil
 		nextUp += 1
-		for _, start in Trace.ahead(preview, building, if way then way else nil) do
+		for _, start in Trace.ahead(preview, building, came) do
 			local there = if Grid.inBounds(start.x, start.z) then preview:at(start.floor, start.x, start.z) else nil
 			local stop: BreakKind? = nil
 			if there == nil then

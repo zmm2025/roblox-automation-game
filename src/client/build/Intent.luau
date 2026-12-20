@@ -773,7 +773,7 @@ function Intent.clear(preview: Preview.Preview, hand: Hand, pointed: number?, wh
 		intent.reason = NOT_A_BELT
 		return intent
 	end
-	local lanes = if whole then preview.world:run(preview.plotIndex, building.id) else {}
+	local lanes: { Types.LaneRef } = if whole then preview.world:run(preview.plotIndex, building.id) else {}
 	local seen: { [string]: boolean } = {}
 	local function mark(floor: number, x: number, z: number)
 		local key = `{floor},{x},{z}`

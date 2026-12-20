@@ -63,7 +63,7 @@ end
 local function markWords(plotIndex: number, vein: Vein, time: number): string
 	local words = Strings.pickaxe.richVein
 	local left = math.max(TUNING.hitsToOvercharge - vein.hits, 0)
-	local values = {
+	local values: { [string]: string | number } = {
 		hits = left,
 		times = TUNING.overchargePermille // 1000,
 		ore = TUNING.oreMultiplier,

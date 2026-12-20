@@ -235,7 +235,8 @@ local function clearBelt(plot: Plot, id: number, whole: boolean): string
 	if plot.dirty then
 		Links.rebuild(plot)
 	end
-	for _, lane in if whole then Model.run(building) else building.lanes do
+	local lanes: { Model.Lane } = if whole then Model.run(building) else building.lanes
+	for _, lane in lanes do
 		lane.n = 0
 	end
 	return OK
