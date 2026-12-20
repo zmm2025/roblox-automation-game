@@ -736,7 +736,7 @@ function Scenery.ground(plotIndex: number, floor: number): { Trim }
 		end
 	elseif floor == 2 then
 		-- From another layer, just the angled tips of leaves against the green floor.
-		for _, patch in { { 14, 30 }, { 70, 18 }, { 40, 64 }, { 84, 66 }, { 18, 84 }, { 56, 40 } } do
+		for _, patch in { { 14, 30 }, { 70, 18 }, { 40, 64 }, { 84, 66 }, { 18, 84 }, { 56, 40 }, { 76, 78 } } do
 			local x, z = patch[1], patch[2]
 			for dx = -1, 1 do
 				table.insert(

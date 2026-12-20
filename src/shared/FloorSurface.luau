@@ -486,7 +486,8 @@ local function basalt(list: { Slab }, random: (number, number) -> number, rects:
 		})
 	end
 	local step = 8.6
-	local rowStep = step * math.sqrt(3) / 2
+	-- Slabs have corners, so stagger their centres but leave a full width between rows.
+	local rowStep = step
 	local heights = { 0, -0.05, -0.1, -0.15 }
 	local row = 0
 	local z = rowStep / 2
