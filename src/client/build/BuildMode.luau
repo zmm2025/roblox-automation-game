@@ -101,6 +101,8 @@ local drawn: Intent.Intent? = nil
 local tipAt = Vector3.zero
 local lastPart: string? = nil
 local lastParts = ""
+-- The buildings on the hotbar, slot by slot, as last worked out.
+local pinIds: { string }? = nil
 local wasActive = false
 local awayAt: number? = nil
 local refreshAt = 0
@@ -923,7 +925,9 @@ local function refreshParts()
 	if known ~= lastParts then
 		lastParts = known
 		local hotbar: { Store.HotbarSlot } = {}
-		for _, id in Quote.pins(unlocked) do
+		-- Each building keeps the slot it had: see Quote.pins.
+		pinIds = Quote.pins(unlocked, pinIds)
+		for _, id in pinIds do
 			table.insert(hotbar, byId[id])
 		end
 		Store.setParts(parts, hotbar)
