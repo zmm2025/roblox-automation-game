@@ -31,6 +31,12 @@ Measure `Glow` as its triangle area divided by total exported surface area, incl
 
 Run [plates.py](../../assets/source/kit5/scripts/plates.py) in Blender 4.3 with `-- stats` to measure, or with no arguments to render. It imports FBXs through [photos.Set](../../assets/source/kit3/scripts/photos.py) at emission 0.65. Renders use the kit group rig, a 5-stud capsule, orthographic view (0.24, −1, 0.46), 10% margin, a violet background, three area lights, Cycles at 20 samples and Khronos PBR Neutral. [Kit 6](../../assets/source/kit6/scripts/caves6.py) holds the layer landmarks (pit prop, hanging vines, basalt columns, vault rib, storm cloud and bolt, star ring) and builds on kit 4's helpers and palette; its [plates.py](../../assets/source/kit6/scripts/plates.py) sets each beside its nearest kit 1 to 4 relatives. Compare the Beacon, geode and meteor plates written to `assets/source/kit5/renders/` (untracked) at matching scale.
 
+## Machine connections and upgrades
+
+The [machine castings](../../assets/source/machines/scripts/castings.py) reuse the original upper bodies and moving assemblies. Each Belt joins a 4-stud bay. Match the Belt's 0.74-stud deck and 1.01-stud rail tops. Flare the input cheeks and pull the output cheeks in. Seat each direction light in the sloping hood. Keep the shutter separate so each outlet can close on its own.
+
+Add [level hardware](../../assets/source/machines/scripts/upgrades.py) as one mesh around the moving assembly, in cyan `#3DE0FF` at Level 2 and gold `#FFC53D` at Level 3. Check [comparison plates](../../assets/source/machines/scripts/plates.py) from left to right against the original, with the unchanged reference at the right.
+
 ## Build floors
 
 The build floors are not models: [FloorSurface](../../src/shared/FloorSurface.luau) lays them out of plain parts, drawn on the client for the layer the player is in. They follow the same rules: flat faces, one colour to a face, relief from geometry and shade rather than textures. A plate is a pale body with a cap set into it, so two of its sides show a lit bevel, over grout a darker shade of the layer's own floor colour, never another hue. Neighbouring plates differ by a clear step of shade. Glowing marks are mixed towards the floor colour and see-through, so they read as light in the floor, quieter than belt arrows, items and ore. No single plate is ever lit on its own: glow under a floor spreads across many plates and fades out, so a lit plate is never mistaken for a selected build cell. They use only plastic and Neon, no other `Material`.
