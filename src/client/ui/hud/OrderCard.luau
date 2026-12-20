@@ -380,7 +380,7 @@ return function(props: Props): any
 					elseif order.rewardKey == nil then
 						return ""
 					end
-					return Text.fill(Strings.orders.reward, { item = (Wording.reward(order.rewardKey)) })
+					return Wording.unlocks(order.rewardKeys or { order.rewardKey })
 				end),
 				size = layout.reward,
 				color = Theme.colors.mint,

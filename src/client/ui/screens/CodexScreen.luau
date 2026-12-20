@@ -988,17 +988,17 @@ return function(): any
 						Size = UDim2.fromScale(0, 1),
 						LayoutOrder = 1,
 					}),
-					-- One tick when every item is found, a second when every variant is.
+					-- A tick only when the count beside it is full, and a trophy when every variant is found.
 					Icon({
 						name = "check",
 						size = layout.layerTitle,
 						LayoutOrder = 2,
 						Visible = function()
-							return current().discovered
+							return current().found >= current().total
 						end,
 						New("UIScale")({
 							Motion.popWhen(function()
-								return current().discovered
+								return current().found >= current().total
 							end, 1.6),
 						}),
 					}),

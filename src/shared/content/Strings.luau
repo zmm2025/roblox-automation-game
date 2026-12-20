@@ -298,6 +298,9 @@ return {
 		haveTier = "Upgrade {what} to {tier}",
 		complete = "Quest Complete!",
 		reward = "Unlocks {item}",
+		-- When a quest unlocks two things, and when it unlocks more: the first two and how many more.
+		rewardBoth = "Unlocks {first} and {second}",
+		rewardMore = "Unlocks {first}, {second} +{count}",
 		-- What was done, on the card while a quest waits to be claimed.
 		done = {
 			sell = "Sold {count}x {item}",
@@ -754,9 +757,8 @@ return {
 		randomGems = "Random Gems",
 		-- Before the pictures of what a machine can make, before it has made anything.
 		canMake = "Makes",
-		-- Whether the guide is asking for this part now, or it's only been unlocked.
+		-- Over a part in hand when the guide is asking for it now. A part in hand is unlocked, so it says nothing else.
 		asked = "Do this now",
-		unlocked = "Unlocked",
 		-- The keycaps for the part in hand, each beside a picture of what it does.
 		caps = {
 			r = "R",

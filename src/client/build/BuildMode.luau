@@ -295,7 +295,7 @@ local function lineUp(now: boolean?)
 	elseif part then
 		ready = Intent.place(preview, hand, part)
 	else
-		ready = Intent.point(preview, hand, if target then target.id else pointed, Ghosts.WHITE)
+		ready = Intent.point(preview, hand, if target then target.id else pointed, nil)
 	end
 	intent = ready
 	if placedSpot and placedSpot ~= spotOf(ready) and lastCell ~= placedCell then

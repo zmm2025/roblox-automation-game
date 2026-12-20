@@ -645,9 +645,11 @@ end
 
 -- Outlines ------------------------------------------------------------------------------------------------------------
 
+-- A soft tint over the whole building, with no edge line round it: no outline rings.
 local function newOutline(): Highlight
 	local highlight = Instance.new("Highlight")
 	highlight.FillTransparency = 0.6
+	highlight.OutlineTransparency = 1
 	highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
 	highlight.Parent = folder
 	return highlight

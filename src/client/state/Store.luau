@@ -29,6 +29,8 @@ export type Order = {
 	tier: number?,
 	-- What it unlocks: a building id, a building and tier ("drill_mk2"), or a layer ("layer_2"). See Wording.rewardKey.
 	rewardKey: string?,
+	-- Everything it unlocks, the same way, `rewardKey` first.
+	rewardKeys: { string }?,
 	-- Its target is met, and it waits for the player to claim it.
 	claimable: boolean?,
 	-- The layer's quests are all claimed, and the next layer, `nextLayer`, waits for the player to break through.
