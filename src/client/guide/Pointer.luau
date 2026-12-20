@@ -111,11 +111,8 @@ local function measure(spot: Spot): (number?, boolean)
 	local floorY = spot.frame.Position.Y
 	-- A little inside a big spot, so the walls and things in the next cells don't count, but as wide as the arrow at
 	-- least, so it clears a building beside a single cell that it points at.
-	local size = Vector3.new(
-		math.max(spot.width * 0.8, ARROW_STUDS),
-		CLEAR_REACH,
-		math.max(spot.depth * 0.8, ARROW_STUDS)
-	)
+	local size =
+		Vector3.new(math.max(spot.width * 0.8, ARROW_STUDS), CLEAR_REACH, math.max(spot.depth * 0.8, ARROW_STUDS))
 	local box = CFrame.new(spot.frame.Position + Vector3.yAxis * (0.3 + CLEAR_REACH / 2))
 	local top: number? = nil
 	local tall = false

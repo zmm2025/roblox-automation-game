@@ -61,11 +61,8 @@ return function(props: Props): any
 			-- Neon brightens a colour as it glows; plain, it needs that brightness put back to look like its tile.
 			part.Material = Enum.Material.SmoothPlastic
 			local color, lift = part.Color, 1 / Visuals.glowBrightness
-			part.Color = Color3.new(
-				math.min(color.R * lift, 1),
-				math.min(color.G * lift, 1),
-				math.min(color.B * lift, 1)
-			)
+			part.Color =
+				Color3.new(math.min(color.R * lift, 1), math.min(color.G * lift, 1), math.min(color.B * lift, 1))
 		end
 		part.Parent = model
 	end
