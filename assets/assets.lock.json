@@ -734,29 +734,13 @@
 	},
 	"generator_level_2": {
 		"kit": "machines",
-		"sha256": "2d7315f8360efe2d268bfa01f9d23fdb8104e5a8cb8641cc1ff0a6380b5b5fbf",
-		"assetId": "101347151020831",
-		"parts": [
-			{
-				"name": "Body",
-				"meshId": "rbxassetid://77318634525501",
-				"size": [5.00201, 5.111, 3.99],
-				"cframe": [0, 5.7545, 0.365, 1, 0, 0, 0, 1, 0, 0, 0, 1]
-			}
-		]
+		"sha256": "ff721df8ffbd154e7801f6d3e64e31abc8c43e6b7f510080fa7880f6bf97e083",
+		"assetId": "127031358767816"
 	},
 	"generator_level_3": {
 		"kit": "machines",
-		"sha256": "1ff5f31c505d04c1703aa62ec2edbe0b87892050b6f1c21102b13bd9c89c84ac",
-		"assetId": "80900977166367",
-		"parts": [
-			{
-				"name": "Body",
-				"meshId": "rbxassetid://113288067573409",
-				"size": [7.12267, 5.111, 3.99],
-				"cframe": [0, 5.7545, 0.365, 1, 0, 0, 0, 1, 0, 0, 0, 1]
-			}
-		]
+		"sha256": "0c91b39b95bfb3ce9c5819a8b1fdc17f2d8c879b0281161800aeb0c77467b5db",
+		"assetId": "76707775025590"
 	},
 	"generator_rollers": {
 		"kit": "machines",
