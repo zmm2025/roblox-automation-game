@@ -35,21 +35,21 @@ def geode():
 def cap(a,x,y,z,s,turn,small=False):
     m = transform(x,y,z,rz=turn) @ Matrix.Scale(s,4)
     # Flared stem, gills, luminous edge, round spotted crown.
-    lathe(a,[(0,.38),(.2,.44),(1,.26),(1.19,.49)],['#157C7D','#84DEB8','#E2FFBC'],m,B,7)
+    lathe(a,[(0,.38),(.2,.44),(1,.26),(1.19,.49)],['#157C7D','#84DEB8','#E2FFBC'],m,B,6)
     lathe(a,[(1.02,.36),(1.19,1.14),(1.31,1.18)],
-          [['#FFD391','#FFA58E'],'#FFF1CA'],m,B,10)
-    lathe(a,[(1.305,1.18),(1.46,1.21)],['#7DFFD1' if not small else '#FF85BF'],m,G,10)
+          [['#FFD391','#FFA58E'],'#FFF1CA'],m,B,8)
+    lathe(a,[(1.305,1.18),(1.46,1.21)],['#7DFFD1' if not small else '#FF85BF'],m,G,8)
     lathe(a,[(1.455,1.21),(1.82,.99),(2.06,.58),(2.12,.29)],
-          ['#079B87','#16D78F','#5BFFB0'] if not small else ['#BF2D76','#EB448D','#FF72A3'],m,B,10)
+          ['#079B87','#16D78F','#5BFFB0'] if not small else ['#BF2D76','#EB448D','#FF72A3'],m,B,8)
     for t in (0,2.1,4.2):
         spot = m @ transform(.79*cos(t),.79*sin(t),1.925,rz=t,ry=.53)
-        lathe(a,[(-.115,.21),(.045,.185)],['#FFF298'],spot,G if not small else B,6)
-    lathe(a,[(2.09,.23),(2.15,.19)],['#F8FFD6'],m,G,6)
+        lathe(a,[(-.115,.21),(.045,.185)],['#FFF298'],spot,G if not small else B,5)
+    lathe(a,[(2.09,.23),(2.15,.19)],['#F8FFD6'],m,G,5)
 
 def grove():
-    a = Model('node_mint_caps', 860, WHITE)
+    a = Model('node_mint_caps', 840, WHITE)
     for x,y,s,t in [(-1.5,.87,1.61,.2),(1.64,.44,1.32,-.3),(-.16,-1.94,1.02,.8)]:
-        lathe(a,[(0,1.44),(.27,1.6),(.62,.98)],['#14585B','#228866'],transform(x,y),B,7)
+        lathe(a,[(0,1.44),(.27,1.6),(.62,.98)],['#14585B','#228866'],transform(x,y),B,6)
         cap(a,x,y,.4,s,t)
     return a
 
@@ -62,13 +62,13 @@ def moss():
     return a
 
 def buttons():
-    a = Model('moss_glowcaps', 500, WHITE)
+    a = Model('moss_glowcaps', 540, WHITE)
     for x,y,z,s,t in [(-.35,.18,0,.78,.1),(.68,-.55,0,.43,.7)]:
         cap(a,x,y,z,s,t,True)
     return a
 
 def crust():
-    a = Model('basalt_crust', 160, WHITE)
+    a = Model('basalt_crust', 210, WHITE)
     # Three torn plates fit together around a fork, with a tapered hot vein in the gap.
     chunks = [
         [(-3.9,-1.4),(-2.5,-3.65),(-.34,-3.85),(.24,-1.86),(-.8,-1.2),(-.18,.33),(-3.67,1.57)],
@@ -125,7 +125,7 @@ def conveyor():
         r = .54 if end else .405
         m = transform((i-6)*2.56,0,.54,rx=pi/2)
         lathe(a,[(-1.43,r),(1.43,r),(1.5,r*.83),(1.53,r*.52),(1.58,r*.42)],
-              [F,'#87A0C9','#342549',GOLD],m,B,10 if end else 8,PALE)
+              [F,'#87A0C9','#342549',GOLD],m,B,8 if end else 8,PALE)
     return a
 
 def cleat():
