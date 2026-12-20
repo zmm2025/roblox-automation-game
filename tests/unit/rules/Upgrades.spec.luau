@@ -137,11 +137,12 @@ describe("Core Boost", function()
 		end
 	end)
 
-	it("always costs more than the level before", function()
+	-- Rounded to two significant figures, a level can cost the same as the one before, but never less.
+	it("never costs less than the level before", function()
 		local last = 0
 		for level = 2, #Tracks.core_boost do
 			local price = assert(Tracks.core_boost[level].price).amount
-			expect(price > last).toBe(true)
+			expect(price >= last).toBe(true)
 			last = price
 		end
 	end)

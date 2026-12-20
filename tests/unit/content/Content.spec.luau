@@ -1,8 +1,11 @@
 --!strict
 
 local Content = require("../../../src/shared/content/Content")
+local Prices = require("../../../src/shared/rules/Prices")
+local Round = require("../../../src/shared/util/Round")
 local Sim = require("../../../src/shared/sim/Sim")
 local Types = require("../../../src/shared/sim/Types")
+local Upgrades = require("../../../src/shared/content/Upgrades")
 local harness = require("../../harness")
 local simkit = require("../../simkit")
 
@@ -265,6 +268,40 @@ describe("validate", function()
 				expect((quest :: any).more).toBe(nil)
 			end
 		end
+	end)
+
+	it("rounds every price of 1,000 or more to two significant figures", function()
+		local function check(what: string, amount: number)
+			if not Round.isRound(amount) then
+				error(`{what} costs {amount}`)
+			end
+		end
+		for id, levels in Upgrades do
+			for level, stats in levels do
+				if stats.price then
+					check(`{id} level {level}`, stats.price.amount)
+				end
+			end
+		end
+		for _, def in Content.buildings do
+			for floor = 1, #Content.floors do
+				local ok = pcall(Prices.place, def.id, floor, 0)
+				if ok then
+					for owned = 0, 30 do
+						check(`{def.id} number {owned + 1} on floor {floor}`, Prices.place(def.id, floor, owned))
+					end
+					for tier = 2, #def.tiers do
+						if not def.tiersWith and def.kind ~= "belt" then
+							check(`{def.id} Level {tier} on floor {floor}`, Prices.upgrade(def.id, floor, tier))
+						end
+					end
+				end
+			end
+		end
+		expect(Round.price(65_100)).toBe(65_000)
+		expect(Round.price(1_155_000)).toBe(1_200_000)
+		expect(Round.price(999)).toBe(999)
+		expect(Round.price(1_955)).toBe(2_000)
 	end)
 
 	it("wants every level of an upgrade put on sale", function()

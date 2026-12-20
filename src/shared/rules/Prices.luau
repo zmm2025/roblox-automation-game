@@ -1,8 +1,10 @@
 --!strict
--- What buildings cost, and what removing one pays back. A building on floor N costs what it does on layer N.
+-- What buildings cost, and what removing one pays back. A building on floor N costs what it does on layer N. Every price of
+-- 1,000 or more is rounded to two significant figures (see util/Round), so the Shop, the Build bar and the server agree.
 
 local Content = require("../content/Content")
 local Lookup = require("./Lookup")
+local Round = require("../util/Round")
 local Types = require("../sim/Types")
 local Upgrades = require("./Upgrades")
 
@@ -37,16 +39,16 @@ function Prices.place(typeId: string, floor: number, owned: number): number
 	local base = basePrice(typeId, floor)
 	if defOf(typeId).kind == "drill" then
 		-- The sliver stops a price that comes to a whole number, such as 2,645, from being cut to the one below.
-		return math.floor(base * Content.tuning.drillCostGrowth ^ owned + 1e-6)
+		return Round.price(math.floor(base * Content.tuning.drillCostGrowth ^ owned + 1e-6))
 	end
-	return base
+	return Round.price(base)
 end
 
 -- Taking one up to `tier` from the tier below.
 function Prices.upgrade(typeId: string, floor: number, tier: number): number
 	local tiers = #defOf(typeId).tiers
 	assert(tier >= 2 and tier <= tiers, `{typeId} can't be upgraded to tier {tier}`)
-	return basePrice(typeId, floor) * Content.tuning.tierCostMultipliers[tier]
+	return Round.price(basePrice(typeId, floor) * Content.tuning.tierCostMultipliers[tier])
 end
 
 -- Every upgrade on a building of this tier. Nothing for lanes, as Belt Speed pays for all of theirs at once.
