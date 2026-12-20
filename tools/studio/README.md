@@ -37,7 +37,9 @@ A place is never closed from inside Studio. Closing one with unsaved changes bri
 
 Unsaved edits in the open place are lost, which costs nothing for a place built from source. `dev-open.mjs` refuses to go on if Studio has some other place open with work in it, or cannot be asked; `--force` skips that check.
 
-Studio starts muted, with its window parked off every screen and without taking focus. Leave it parked: a minimised Studio captures a blank picture, so do not minimise it. `window show` brings it back for the owner.
+Studio starts muted, with its window parked off every screen and without taking focus. Leave it parked: a minimised Studio captures a blank picture, so do not minimise it.
+
+The owner gets Studio on screen and with sound from `scripts/dev-open.mjs --show`, which is what the "Open in Roblox Studio" button runs. `window show` and `audio.ps1 unmute` do the same to a Studio that is already running.
 
 ## Hangs
 
