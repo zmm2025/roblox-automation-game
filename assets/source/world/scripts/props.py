@@ -85,3 +85,61 @@ def crust():
         for p,q in zip(line,line[1:]):
             beam(a,(*p,.16),(*q,.16),.102,'#FF7022',G,5)
     return a
+
+def pointer():
+    a = Model('guide_pointer', 360, WHITE)
+    # Continuous profile, from the centre of the tip to the centre of the crown.
+    half = [(0,0),(.18,.055),(.32,.16),(2.27,2.11),(2.4,2.38),(2.35,2.68),
+            (2.17,2.86),(1.93,2.92),(1.69,2.85),(1.04,2.22),(1.04,4.34),
+            (.94,4.57),(.72,4.7)]
+    outline = half + [(-x,z) for x,z in reversed(half[1:])]
+    def profile(d,b):
+        # Slide each edge in along its normal, intersecting the neighbours at each corner.
+        points = []
+        for i,p in enumerate(outline):
+            v = Vector(p)
+            u = (v-Vector(outline[i-1])).normalized()
+            w = (Vector(outline[(i+1)%len(outline)])-v).normalized()
+            x,z = v + Vector((-u.y-w.y,u.x+w.x))*b/(1+u.dot(w))
+            points.append((x,-d,z))
+        return points
+    rim = [profile(d,b) for d,b in [(-.66,.17),(-.49,0),(.33,0),(.42,.14),(.56,.18),(.78,.37)]]
+    bevel = []
+    for p,q in zip(outline,outline[1:]+outline[:1]):
+        bevel.append('#FFE999' if q[0]<p[0] else '#FF9C18' if q[1]>p[1] else '#E66E12')
+    a.loft(B,rim,['#301542','#461D50','#150A2B','#FF8D17',bevel],cap='#FFC931')
+    # Inlaid highlight on the left of the shaft.
+    prism(a,rounded(.3,1.27,.14,2),[(0,1),(.07,.94)],['#FFF7AD'],transform(-.36,-.76,3.41,rx=pi/2),G)
+    return a
+
+def conveyor():
+    a = Model('title_conveyor', 1600)
+    # Front bearings sit proud of the rail, with a recessed tyre and a bright hub.
+    box(a,31.6,2.64,.68,.1,F,transform(0,0,.11))
+    box(a,31.3,2.24,.25,.06,EDGE,transform(0,0,.63),cap=DECK)
+    for side in (-1,1):
+        box(a,31.75,.29,.34,.06,BLUE,transform(0,side*1.26,.55),cap=TEAL)
+        box(a,31.7,.3,.115,.03,TEAL,transform(0,side*1.26,.83),cap='#69FFEC')
+    for i in range(13):
+        end = i in (0,12)
+        r = .54 if end else .405
+        m = transform((i-6)*2.56,0,.54,rx=pi/2)
+        lathe(a,[(-1.43,r),(1.43,r),(1.5,r*.83),(1.53,r*.52),(1.58,r*.42)],
+              [F,'#87A0C9','#342549',GOLD],m,B,10 if end else 8,PALE)
+    return a
+
+def cleat():
+    a = Model('title_cleat', 96)
+    prism(a,[(-.5,-.94),(-.02,-.94),(.54,0),(-.02,.94),(-.5,.94),(.06,0)],
+          [(0,1),(.19,1),(.26,.91)],['#B85C17',PALE],cap='#FFD23D')
+    return a
+
+if __name__=='__main__':
+    path = ROOT/'manifest.json'
+    if 'verify' not in sys.argv:
+        records = [exporter.export(make()) for make in (geode,grove,moss,buttons,crust,pointer,conveyor,cleat)]
+        for record in records:
+            if record['id'].startswith('node_'):
+                record['footprint_studs'] = [8,8]
+        path.write_text(json.dumps(dict(units='studs',front='-Y',up='+Z',assets=records),indent=2)+'\n')
+    exporter.verify(json.loads(path.read_text())['assets'])
