@@ -92,7 +92,7 @@ describe("Wording", function()
 		expect(Wording.orderTitle(order("have", "drill", 4))).toBe("Run 4 Drills")
 		expect(Wording.orderTitle(order("have", "generator", 1))).toBe("Run 1 Generator")
 		expect(Wording.orderTitle(order("have", "forge", 2, { tier = 2 }))).toBe("Upgrade 2 Forges to Level 2")
-		expect(Wording.orderTitle(order("recore", "recore", 1))).toBe("Recore to go deeper")
+		expect(Wording.orderTitle(order("sell", "sunstone_bar", 2000))).toBe("Sell 2,000x Sun Bar")
 	end)
 
 	it("names and pictures every item and building", function()

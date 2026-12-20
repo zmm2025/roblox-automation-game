@@ -106,10 +106,9 @@ end
 -- The words for a goal: what to do, or with `done`, what was done.
 local function goalWords(order: Goal, done: boolean): string
 	local words = if done then Strings.orders.done else Strings.orders
-	if order.titleKey == "recore" then
-		return Strings.orders.recore
-	elseif order.titleKey == "sellTag" then
-		return Text.fill(words.sellTag, { count = order.goal, tag = lookUp(Strings.tags, order.itemId) })
+	local count = NumberFormat.commas(order.goal)
+	if order.titleKey == "sellTag" then
+		return Text.fill(words.sellTag, { count = count, tag = lookUp(Strings.tags, order.itemId) })
 	elseif order.titleKey == "have" then
 		local tier = order.tier or 1
 		local line = if tier > 1 then words.haveTier else words.have
@@ -119,7 +118,7 @@ local function goalWords(order: Goal, done: boolean): string
 		)
 	end
 	local line = if order.by == "belt" then words.sellBelt else words.sell
-	return Text.fill(line, { count = order.goal, item = lookUp(Strings.items, order.itemId).name })
+	return Text.fill(line, { count = count, item = lookUp(Strings.items, order.itemId).name })
 end
 
 -- What a goal asks for: "Sell 20x Sunstone from a Drill", "Run 4 Drills", "Upgrade 2 Forges to Level 2".

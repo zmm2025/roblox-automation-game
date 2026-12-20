@@ -296,8 +296,6 @@ return {
 		-- So many of a building on the plot, such as "4 Drills", and at a Level.
 		have = "Run {what}",
 		haveTier = "Upgrade {what} to {tier}",
-		-- Every quest on the layer is claimed, and the next layer needs a Recore first. The card opens it.
-		recore = "Recore to go deeper",
 		complete = "Quest Complete!",
 		reward = "Unlocks {item}",
 		-- What was done, on the card while a quest waits to be claimed.
