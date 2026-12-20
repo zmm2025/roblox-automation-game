@@ -453,9 +453,9 @@ return {
 			touch = "Tap a {part}, then Upgrade",
 			gamepad = "Aim at a {part}, press {key} to Upgrade",
 		},
-		-- A tip: a building that can go up a Level, and they can pay for it.
+		-- A tip: a building that can go up a Level, and they can pay for it. Plain words, not "it runs 2x" (G118 to G120).
 		upgrade_tip = {
-			prompt = "Upgrade a {part}: it runs 2x",
+			prompt = "Upgrade a {part}",
 		},
 		-- A quest asks for more of a building than there are.
 		place_part = {
