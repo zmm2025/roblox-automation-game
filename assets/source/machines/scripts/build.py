@@ -84,7 +84,11 @@ def verify(e):
 
 path = ROOT/'manifest.json'
 if 'verify' not in sys.argv:
-    records = [export(a) for a in models()]
+    # Re-export individual pieces without changing the other approved FBX files.
+    only = set(sys.argv[sys.argv.index('--')+1:]) if '--' in sys.argv else set()
+    old = {e['id']:e for e in json.loads(path.read_text())['assets']} if only else {}
+    records = [export(a) if not only or a.name in only else old[a.name] for a in models()]
+    assert only.issubset({e['id'] for e in records})
     path.write_text(json.dumps(dict(units='studs',front='-Y',up='+Z',assets=records),indent=2)+'\n')
 for entry in json.loads(path.read_text())['assets']:
     verify(entry)

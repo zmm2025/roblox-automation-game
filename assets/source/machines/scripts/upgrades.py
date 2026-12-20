@@ -63,7 +63,8 @@ def hardware(name, tier):
                 (.37,2.07),(.19,2.02),(-.29,2.02)],
              [edge,paint,high,paint,edge,FRAME,edge],face,n=16)
         for s in (-1,1):
-            collar(s*1.58,1.72,7.56,.64,.75)
+            # The bronze posts end at 8.31. Keep the painted caps clear of them.
+            collar(s*1.58,1.72,7.56,.64,.91)
         if gold:
             for s in (-1,1):
                 stack(s*2.81,-.64,3.52,4.13,.67)
