@@ -426,7 +426,7 @@ end
 -- A chip along the top, as shares of its height: the padding at each end, the gap between the things in it, and, for a
 -- button at its end such as the event chip's Home, the extra room before the button, which keeps the button's outline
 -- off the words before it, and the room round the button's word.
-HudLayout.CHIP = { padLeft = 0.22, padRight = 0.42, gap = 0.18, outline = 4, buttonGap = 0.16, buttonPad = 0.6 }
+HudLayout.CHIP = { padLeft = 0.22, padRight = 0.42, gap = 0.18, outline = 4, buttonGap = 0.34, buttonPad = 0.6 }
 
 -- How wide a button at the end of a chip is, round a word that wide.
 function HudLayout.chipButton(height: number, word: number): number
