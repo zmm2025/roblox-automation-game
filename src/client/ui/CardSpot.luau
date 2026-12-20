@@ -1,6 +1,6 @@
 --!strict
 -- Where the card that says what something is goes (see build/Inspect), so that it never covers the HUD: the cash, the
--- menu, the Core Quest and Rush cards, the notice lane, the banner and the chips along the top, or the build bar. Pure,
+-- menu, the Core Quest and Rush cards, the notices, the banner and the chips along the top, or the build bar. Pure,
 -- so that it can be tested. In design pixels, from HudLayout.
 --   local hud = { placed = placed, screen = Viewport.size(), laneWidth = 330 }
 --   local spot = CardSpot.building(hud, { x = 300, y = 200 })
@@ -52,13 +52,7 @@ function CardSpot.obstacles(hud: Hud): { Rect }
 			table.insert(rects, one)
 		end
 	end
-	local lane = placed.lane
-	if lane.bottom > lane.top then
-		table.insert(
-			rects,
-			{ left = lane.right - hud.laneWidth, top = lane.top, right = lane.right, bottom = lane.bottom }
-		)
-	end
+	-- The notices are at the bottom in the middle now, and come in as `extra` while they show (see Lane.newCard).
 	-- The bottom-right corner: the hammer, or by touch the jump button and the buttons that fan out round it.
 	local look = HudLayout.of(hud.compact)
 	local width, height = hud.screen.x, hud.screen.y
@@ -124,7 +118,7 @@ end
 -- reaches, and how far right it reaches beside a card from `top` to `bottom`.
 local function leftColumn(placed: HudLayout.Placed, top: number, bottom: number): (number, number)
 	local right, lowest = 0, 0
-	for _, one in { placed.cash, placed.bag, placed.tools } :: { Rect? } do
+	for _, one in { placed.cash, placed.bag, HudLayout.leftTools(placed) } :: { Rect? } do
 		if one then
 			lowest = math.max(lowest, one.bottom)
 			if one.top < bottom and top < one.bottom then
@@ -191,6 +185,31 @@ function CardSpot.beside(hud: Hud, size: Point, point: Point): Spot
 	end)
 	table.move(slid, 1, #slid, #places + 1, places)
 	return pick(hud, obstacles, size, places)
+end
+
+-- How far down and to the right of the pointer the card sits, outside build mode.
+CardSpot.POINTER = { x = 22, y = 24 }
+
+-- Outside build mode: always at the same place by the pointer, down and to the right of it, and slid along to stay on
+-- the screen, under the chips along the top. It never jumps to another side, so it is always where the eye expects it.
+function CardSpot.pointer(hud: Hud, size: Point, point: Point): Spot
+	local placed = hud.placed
+	local edge = CardSpot.EDGE
+	local topmost = placed.chips.top + placed.chips.height + edge
+	local left = math.clamp(point.x + CardSpot.POINTER.x, edge, math.max(edge, hud.screen.x - edge - size.x))
+	local top = math.clamp(point.y + CardSpot.POINTER.y, topmost, math.max(topmost, hud.screen.y - edge - size.y))
+	return { left = left, top = top }
+end
+
+-- Whether the pointer is on its way to a card with a button, so that the card waits for it: inside the box from where
+-- the pointer was when it last pointed at what the card is about to the card's far corner.
+function CardSpot.onTheWay(point: Point, from: Point, spot: Spot, size: Point): boolean
+	local edge = CardSpot.EDGE
+	local left = math.min(from.x, spot.left) - edge
+	local top = math.min(from.y, spot.top) - edge
+	local right = math.max(from.x, spot.left + size.x) + edge
+	local bottom = math.max(from.y, spot.top + size.y) + edge
+	return point.x >= left and point.x <= right and point.y >= top and point.y <= bottom
 end
 
 return CardSpot

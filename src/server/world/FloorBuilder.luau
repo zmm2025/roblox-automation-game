@@ -121,7 +121,10 @@ local function buildTrim(parent: Instance, origin: CFrame, layer: number, trims:
 				scale = Vector3.new(scale, trim.sizeY / 0.4, scale),
 			})
 			if trim.sizeX > 5 then
-				Kit.place(parent, "moss_glowcaps", at, { scale = Vector3.one * scale })
+				-- Root both stems on the gallery floor, even where the bank has a gap.
+				Kit.place(parent, "moss_glowcaps", at * CFrame.new(0, -trim.y, 0), {
+					scale = Vector3.new(scale, 1, scale),
+				})
 			end
 			continue
 		elseif trim.shape == "cylinder" then

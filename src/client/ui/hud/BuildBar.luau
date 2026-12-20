@@ -1,12 +1,13 @@
 --!strict
 --# selene: allow(mixed_table)
--- Build mode's bar, in one row along the bottom: the tools beside the hotbar, and over them one line saying what's
--- selected. On a phone the tools go in the menu's place instead (BuildBar.Tools), so the bar stays one short row. A tool
--- that is on is unmistakable: its button takes the tool's colour with a white outline while the others stay plain, the
--- line over the bar takes the same colour and names the tool, with a Stop button at its end, and with a mouse a small
--- tag in that colour follows the pointer (see BuildCursor). Every tool goes on and off the same way: its button or key
--- turns it on, and the same again, Stop, right-click, Q or B turns it off (see build/ToolKeys). HudLayout says how big
--- it all is.
+-- Build mode's bar: the building slots in one row in the middle of the screen, and over them one line saying what's
+-- selected. The tools are apart from it (BuildBar.Tools), in the bottom-right corner, or by touch and on a phone in the
+-- menu's place, so they never push the slots aside. Nothing on it grows, shrinks or pulses, and a building keeps its
+-- slot for good (see build/Quote.pins). A tool that is on is unmistakable: its button fills with the tool's colour while
+-- the others stay plain, the line over the slots takes the same colour and names the tool, and with a mouse a small tag
+-- in that colour follows the pointer (see BuildCursor). Every tool goes on and off the same way: its button or key turns
+-- it on, and the same again, right-click, Esc, picking a building or B turns it off (see build/ToolKeys). HudLayout
+-- says how big it all is.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -18,7 +19,6 @@ local IconButton = require("../components/IconButton")
 local Input = require("../../input/Input")
 local KeyHint = require("../components/KeyHint")
 local Label = require("../components/Label")
-local Motion = require("../Motion")
 local New = require("../New")
 local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
 local Pressable = require("../components/Pressable")
@@ -50,11 +50,12 @@ type ToolButton = {
 	tool: Store.Tool?,
 }
 
+-- In the grid's order, three across: the tools that stay on over the ones that act at once, with Done in the corner.
 local TOOLS: { ToolButton } = {
-	{ action = "Rotate", icon = "rotate", label = Strings.build.rotate, fill = Theme.fills.blue },
 	{ action = "Move", icon = "move", label = Strings.build.move, fill = Theme.fills.blue, tool = "move" },
 	{ action = "Upgrade", icon = "upgrade", label = Strings.build.upgrade, fill = Theme.fills.pink, tool = "upgrade" },
 	{ action = "Remove", icon = "trash", label = Strings.build.remove, fill = Theme.fills.red, tool = "remove" },
+	{ action = "Rotate", icon = "rotate", label = Strings.build.rotate, fill = Theme.fills.blue },
 	{ action = "Undo", icon = "undo", label = Strings.build.undo, fill = Theme.fills.purple },
 	{ action = "ToggleBuild", icon = "check", label = Strings.build.done, fill = Theme.fills.green },
 }
@@ -75,7 +76,7 @@ function BuildBar.mode(): ToolButton?
 	return nil
 end
 
--- What the line over the bar says.
+-- What the line over the slots says: nothing while nothing is selected.
 local function status(): string
 	local part, target = Store.buildPart(), Store.buildTarget()
 	local mode = BuildBar.mode()
@@ -94,7 +95,7 @@ local function status(): string
 	elseif target then
 		return Wording.tier(target.typeId, target.tier)
 	end
-	return Strings.build.hotbarHint
+	return ""
 end
 
 -- What a tool's button says when a building has been picked.
@@ -121,92 +122,89 @@ local function toolButtons(compact: boolean): { any }
 			local mode = BuildBar.mode()
 			return mode ~= nil and mode.action == tool.action
 		end
+		-- Each button has a cell of its own that is always there, so that one that hides moves none of the others.
 		table.insert(
 			tools,
-			IconButton({
+			New("Frame")({
 				Name = tool.action,
-				icon = function()
-					return if tool.action == "Rotate" and Store.buildTarget() then "copy" else tool.icon
-				end,
-				size = look.tool,
-				label = function()
-					local target = Store.buildTarget()
-					local special = if target then targetLabel(tool.action, target) else nil
-					return special or (if compact then "" else tool.label)
-				end,
-				labelSize = layout.label,
+				BackgroundTransparency = 1,
 				LayoutOrder = index,
-				modifier = {
-					Anchors.set(if tool.action == "ToggleBuild" then "done" else `tool_{tool.action}`),
-					-- The tool that is on stands out from the rest.
-					New("UIScale")({
-						Motion.animate({
-							Scale = function()
-								return if isOn() then 1.14 else 1
-							end,
-						}, Theme.motion.release),
-					}),
-				},
-				-- Plain until it is on, so that the one that is on is the only one in colour. Done is always green.
-				fill = function()
-					if tool.action == "ToggleBuild" or isOn() then
-						return tool.fill
-					end
-					return Theme.fills.panel
-				end,
-				strokeColor = function()
-					return if isOn() then Theme.colors.white else Theme.colors.ink
-				end,
-				breathe = isOn,
-				onActivated = function()
-					Input.press(if tool.action == "Rotate" and Store.buildTarget() then "Copy" else tool.action)
-				end,
-				Visible = function()
-					if Store.inputMode() ~= "touch" then
-						return true
-					end
-					-- On touch the hammer turns into Done, and there's a bigger button to rotate with.
-					return tool.action ~= "ToggleBuild" and (tool.action ~= "Rotate" or Store.buildTarget() ~= nil)
-				end,
-				KeyHint({
-					action = tool.action,
-					size = layout.key - 2,
-					Position = UDim2.fromOffset(-6, -8),
-					ZIndex = 6,
-					Visible = function()
-						return tool.action ~= "Rotate" or Store.buildTarget() == nil
+				IconButton({
+					Name = "Button",
+					icon = function()
+						return if tool.action == "Rotate" and Store.buildTarget() then "copy" else tool.icon
 					end,
-				}),
-				if tool.action == "Rotate"
-					then KeyHint({
-						action = "Copy",
+					size = look.tool,
+					label = function()
+						local target = Store.buildTarget()
+						local special = if target then targetLabel(tool.action, target) else nil
+						return special or (if compact then "" else tool.label)
+					end,
+					labelSize = layout.label,
+					still = true,
+					modifier = Anchors.set(if tool.action == "ToggleBuild" then "done" else `tool_{tool.action}`),
+					-- Plain until it is on, so that the one that is on is the only one in colour. Done is always green.
+					fill = function()
+						if tool.action == "ToggleBuild" or isOn() then
+							return tool.fill
+						end
+						return Theme.fills.panel
+					end,
+					onActivated = function()
+						Input.press(if tool.action == "Rotate" and Store.buildTarget() then "Copy" else tool.action)
+					end,
+					Visible = function()
+						if Store.inputMode() ~= "touch" then
+							return true
+						end
+						-- On touch the hammer turns into Done, and there's a bigger button to rotate with.
+						return tool.action ~= "ToggleBuild" and (tool.action ~= "Rotate" or Store.buildTarget() ~= nil)
+					end,
+					KeyHint({
+						action = tool.action,
 						size = layout.key - 2,
-						Position = UDim2.fromOffset(-6, -8),
+						-- Over the button's corner, in the room over its row, clear of its icon.
+						AnchorPoint = Vector2.new(0, 1),
+						Position = UDim2.fromOffset(-6, 6),
 						ZIndex = 6,
 						Visible = function()
-							return Store.buildTarget() ~= nil
+							return tool.action ~= "Rotate" or Store.buildTarget() == nil
 						end,
-					})
-					else nil,
+					}),
+					if tool.action == "Rotate"
+						then KeyHint({
+							action = "Copy",
+							size = layout.key - 2,
+							AnchorPoint = Vector2.new(0, 1),
+							Position = UDim2.fromOffset(-6, 6),
+							ZIndex = 6,
+							Visible = function()
+								return Store.buildTarget() ~= nil
+							end,
+						})
+						else nil,
+				}),
 			})
 		)
 	end
 	return tools
 end
 
--- The tools in a grid, for a phone, where they go in the menu's place.
+-- The tools in a grid, three across: in the bottom-right corner, or by touch and on a phone in the menu's place.
 function BuildBar.Tools(props: Props): any
 	local look = HudLayout.of(props.compact).bar
 	return New("Frame")(Props.forward(props, {
 		Name = "BuildTools",
 		BackgroundTransparency = 1,
-		Size = UDim2.fromOffset(
-			look.tool * HudLayout.TOOL_COLUMNS + look.toolGap * (HudLayout.TOOL_COLUMNS - 1),
-			look.tool * 2 + look.toolGap
-		),
+		Size = function()
+			local width, height = HudLayout.toolsSize(props.compact, Store.inputMode() == "touch")
+			return UDim2.fromOffset(width, height)
+		end,
+		-- Room over each row for the keycaps on the buttons' corners.
+		New("UIPadding")({ PaddingTop = UDim.new(0, look.keyRoom) }),
 		New("UIGridLayout")({
 			CellSize = UDim2.fromOffset(look.tool, look.tool),
-			CellPadding = UDim2.fromOffset(look.toolGap, look.toolGap),
+			CellPadding = UDim2.fromOffset(look.toolGap, look.keyRoom),
 			FillDirectionMaxCells = HudLayout.TOOL_COLUMNS,
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
@@ -226,6 +224,7 @@ function BuildBar.View(props: Props): any
 			LayoutOrder = SLOTS,
 			radius = look.slot * 0.2,
 			lip = if compact then 4 else 6,
+			still = true,
 			fill = function()
 				return if Store.buildSlot() == SLOTS then Theme.fills.gold else Theme.fills.blue
 			end,
@@ -278,23 +277,13 @@ function BuildBar.View(props: Props): any
 			LayoutOrder = index,
 			radius = look.slot * 0.2,
 			lip = if compact then 4 else 6,
-			breathe = function()
-				local current = slot()
-				return current ~= nil
-					and current.unlocked
-					and current.cost <= Store.cash()
-					and Store.buildActive()
-					and Store.buildPart() == nil
-					and Store.buildTool() == "place"
-			end,
+			still = true,
+			-- The one picked is filled gold: no outline, and nothing grows.
 			fill = function()
 				if locked() then
 					return Theme.fills.disabled
 				end
 				return if selected() then Theme.fills.gold else Theme.fills.panel
-			end,
-			strokeColor = function()
-				return if selected() then Theme.colors.white else Theme.colors.ink
 			end,
 			tooltip = function()
 				local current = slot()
@@ -311,13 +300,6 @@ function BuildBar.View(props: Props): any
 				AnchorPoint = Vector2.new(0.5, 0.5),
 				Position = UDim2.new(0.5, 0, 0.5, -layout.cost * 0.4),
 				Size = UDim2.fromOffset(layout.icon, layout.icon),
-				New("UIScale")({
-					Motion.animate({
-						Scale = function()
-							return if selected() then 1.15 else 1
-						end,
-					}, Theme.motion.release),
-				}),
 				Icon({
 					name = function()
 						local current = slot()
@@ -363,22 +345,6 @@ function BuildBar.View(props: Props): any
 	end
 	table.insert(slots, moreSlot())
 
-	local function row(name: string, height: number, gap: number, rowProps: { [any]: any }): any
-		return New("Frame")(Props.forward(rowProps, {
-			Name = name,
-			BackgroundTransparency = 1,
-			AutomaticSize = Enum.AutomaticSize.X,
-			Size = UDim2.fromOffset(0, height),
-			New("UIListLayout")({
-				FillDirection = Enum.FillDirection.Horizontal,
-				VerticalAlignment = Enum.VerticalAlignment.Bottom,
-				Padding = UDim.new(0, gap),
-				SortOrder = Enum.SortOrder.LayoutOrder,
-			}),
-			Props.children(rowProps),
-		}))
-	end
-
 	local function fill(): Theme.Fill
 		local mode = BuildBar.mode()
 		return if mode then mode.fill else Theme.fills.panelDeep
@@ -388,25 +354,23 @@ function BuildBar.View(props: Props): any
 	return New("Frame")(Props.forward(props, {
 		Name = "BuildBar",
 		BackgroundTransparency = 1,
-		Size = function()
-			return UDim2.fromOffset(HudLayout.barWidth(compact, Store.inputMode() == "touch"), height)
-		end,
+		Size = UDim2.fromOffset(HudLayout.barWidth(compact), height),
 
-		-- What's selected. In a tool's colour while the tool is on. It sits over the tools, or over the last slots on a
-		-- phone, where the tools are elsewhere: the guide's arrow bounces over the first slots, and would cover it.
+		-- What's selected, in the middle over the slots, and only while something is. In a tool's colour while the tool
+		-- is on.
 		New("Frame")({
 			Name = "Status",
-			AnchorPoint = Vector2.new(if compact then 1 else 0, 0),
-			Position = UDim2.fromScale(if compact then 1 else 0, 0),
+			AnchorPoint = Vector2.new(0.5, 0),
+			Position = UDim2.fromScale(0.5, 0),
 			AutomaticSize = Enum.AutomaticSize.X,
 			Size = UDim2.fromOffset(0, look.tip),
 			BackgroundColor3 = Theme.colors.white,
+			Visible = function()
+				return status() ~= ""
+			end,
 			Shape.corner(Theme.radius.round),
 			Shape.fill(fill),
-			Shape.outline(Theme.stroke.thin, function()
-				return if BuildBar.mode() then Theme.colors.white else Theme.colors.ink
-			end),
-			New("UIScale")({ Motion.popWhen(Store.buildTool, 1.15) }),
+			Shape.outline(Theme.stroke.thin),
 			New("UIPadding")({
 				PaddingLeft = UDim.new(0, look.tip * 0.3),
 				PaddingRight = UDim.new(0, look.tip * 0.5),
@@ -432,47 +396,10 @@ function BuildBar.View(props: Props): any
 				Size = UDim2.fromScale(0, 1),
 				LayoutOrder = 2,
 			}),
-			-- The way out of a tool, the same for every tool and every input.
-			Pressable({
-				Name = "Stop",
-				LayoutOrder = 3,
-				Size = UDim2.fromOffset(look.stop.width, look.stop.height),
-				radius = look.stop.height / 2,
-				lip = 2,
-				fill = Theme.fills.panelDeep,
-				strokeColor = Theme.colors.white,
-				Visible = function()
-					return BuildBar.mode() ~= nil or Store.buildCarry() ~= nil
-				end,
-				onActivated = function()
-					Input.press("Cancel")
-				end,
-				modifier = Anchors.set("tool_stop"),
-				New("UIPadding")({
-					PaddingLeft = UDim.new(0, look.tip * 0.3),
-					PaddingRight = UDim.new(0, look.tip * 0.3),
-				}),
-				New("UIListLayout")({
-					FillDirection = Enum.FillDirection.Horizontal,
-					HorizontalAlignment = Enum.HorizontalAlignment.Center,
-					VerticalAlignment = Enum.VerticalAlignment.Center,
-					Padding = UDim.new(0, 4),
-					SortOrder = Enum.SortOrder.LayoutOrder,
-				}),
-				Icon({ name = "cross", size = look.stop.height * 0.45, LayoutOrder = 1 }),
-				Label({
-					Text = Strings.build.stop,
-					size = layout.status - 2,
-					AutomaticSize = Enum.AutomaticSize.X,
-					Size = UDim2.fromScale(0, 1),
-					LayoutOrder = 2,
-				}),
-				KeyHint({ action = "Cancel", size = layout.key - 4, LayoutOrder = 3 }),
-			}),
 		}),
 
 		New("Frame")({
-			Name = "Row",
+			Name = "Slots",
 			BackgroundTransparency = 1,
 			Position = UDim2.fromOffset(0, look.tip + look.tipGap),
 			Size = UDim2.new(1, 0, 0, look.slotHeight),
@@ -480,11 +407,10 @@ function BuildBar.View(props: Props): any
 				FillDirection = Enum.FillDirection.Horizontal,
 				HorizontalAlignment = Enum.HorizontalAlignment.Center,
 				VerticalAlignment = Enum.VerticalAlignment.Bottom,
-				Padding = UDim.new(0, look.split),
+				Padding = UDim.new(0, look.slotGap),
 				SortOrder = Enum.SortOrder.LayoutOrder,
 			}),
-			if compact then nil else row("Tools", look.tool, look.toolGap, { LayoutOrder = 1, toolButtons(compact) }),
-			row("Slots", look.slotHeight, look.slotGap, { LayoutOrder = 2, slots }),
+			slots,
 		}),
 	}))
 end

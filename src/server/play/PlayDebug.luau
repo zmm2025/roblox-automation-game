@@ -21,9 +21,9 @@
 -- "ore", an item and a count, to fill a backpack; "place", buildings or the name of a DebugLayouts factory, to put a
 -- factory on their plot for nothing; "clear", to take everything off it; "state", for what the server knows about a
 -- player; "events", for the server's events and what they brought to mine; "crew", a count and seconds, for stand-ins
--- for other players hitting the Giant Geode; and "expireRush", to run a player's Rush
--- Quest out of time. "beacons", a tier and a number of Recores, gives every plot a Star Beacon of that tier and a Core
--- Drill grown that much, for measuring.
+-- for other players hitting the Giant Geode; "expireRush", to run a player's Rush Quest out of time; and "winRush", to
+-- finish it as if the rest had sold. "beacons", a tier and a number of Recores, gives every plot a Star Beacon of that
+-- tier and a Core Drill grown that much, for measuring.
 --
 -- Studio's developer panel (client/ui/dev/DevPanel) has buttons for these. It asks for them through the DevPanel
 -- RemoteFunction in ReplicatedStorage, which only exists in Studio, and only for the commands and arguments that
@@ -187,6 +187,9 @@ local commands: { [string]: (player: Player, ...any) -> any } = {
 	end,
 	expireRush = function(player)
 		return RushService.expire(player)
+	end,
+	winRush = function(player)
+		return RushService.win(player)
 	end,
 	events = function()
 		return EventService.state()

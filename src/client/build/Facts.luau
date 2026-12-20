@@ -1,8 +1,11 @@
 --!strict
 -- What the inspect card says about a building, a part in hand, an item or an ore rock: its name, and its real numbers
--- a minute at the speed the factory runs now. Pure, so the tests run it under Lune.
+-- a minute at the speed the factory runs now, as pictures and numbers more than words: what goes in, an arrow, and
+-- what comes out, each with its rate. At most one short line of words. Pure, so the tests run it under Lune.
 --   Facts.building({ typeId = "forge", tier = 2, speed = 1000, making = "forge_sunstone_bar" })
---     --> { title = "Forge", tag = "Level 2", lines = { "Uses 120 Sunstone a min", "Makes 120 Sun Bar a min" } }
+--     --> { title = "Forge", tag = "Level 2",
+--           lines = { { flow = { inputs = { { icon = "sunstone_ore", text = "120/min" } },
+--                                outputs = { { icon = "sunstone_bar", text = "120/min" } } } } } }
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -14,8 +17,18 @@ local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Text = require(ReplicatedStorage.Shared.util.Text)
 local Types = require(ReplicatedStorage.Shared.sim.Types)
 
--- One line of the card. `item` puts that item's picture in front of it, and `color` is a "#rrggbb" for its words.
-export type Line = { text: string, item: string?, color: string? }
+-- A picture with a number by it, such as an item and its rate a minute. `count` is the number in it, for the tests.
+export type Rate = { icon: string, text: string, count: number? }
+
+-- What goes in and what comes out, with an arrow between them when there are both.
+export type Flow = { inputs: { Rate }, outputs: { Rate } }
+
+-- One line of the card: words, or a flow with `text` before it if there is any. `item` puts that item's picture in
+-- front of words, and `color` is a "#rrggbb" for them.
+export type Line = { text: string, item: string?, color: string?, flow: Flow? }
+
+-- A key and what it does, as a keycap and a picture. A key of nil is just the picture, for a button on screen.
+export type Key = { key: string?, icon: string }
 
 export type Card = {
 	title: string,
@@ -27,8 +40,8 @@ export type Card = {
 	-- A picture for the title: an item's or a building's icon id.
 	icon: string?,
 	lines: { Line },
-	-- Under the lines, smaller: the keys for a part in hand.
-	foot: string?,
+	-- Under the lines: the keys for a part in hand.
+	keys: { Key }?,
 }
 
 export type Building = {
@@ -76,20 +89,22 @@ local function buildingName(id: string): string
 	return if entry then entry.name else id
 end
 
--- "A", "A or B", "A, B or C".
-local function either(names: { string }): string
-	local text = names[1] or ""
-	for i = 2, #names do
-		local joiner = if i == #names then inspect["or"] else "{first}, {second}"
-		text = Text.fill(joiner, { first = text, second = names[i] })
-	end
-	return text
-end
-
 -- How many of something a minute, for something that does it once every `ticks` at `speed` permille: whole numbers,
 -- rounded down.
 local function perMinute(count: number, ticks: number, speed: number): number
 	return count * TICKS_PER_MINUTE * math.min(speed, MOST_SPEED) // (ticks * 1000)
+end
+
+local function rate(icon: string, count: number): Rate
+	return { icon = icon, text = Text.fill(inspect.rate, { count = count }), count = count }
+end
+
+local function flowLine(inputs: { Rate }, outputs: { Rate }, text: string?, color: string?): Line
+	return { text = text or "", item = nil, color = color, flow = { inputs = inputs, outputs = outputs } }
+end
+
+local function words(text: string, color: string?): Line
+	return { text = text, item = nil, color = color, flow = nil }
 end
 
 local function recipesOf(typeId: string, hasRecipe: ((string) -> boolean)?): { Types.RecipeDef }
@@ -102,58 +117,45 @@ local function recipesOf(typeId: string, hasRecipe: ((string) -> boolean)?): { T
 	return list
 end
 
--- What a machine uses and makes running one recipe.
+-- What a machine uses and makes running one recipe, a minute: one line, in pictures. Random Gems say so in words.
 local function recipeLines(recipe: Types.RecipeDef, tier: number, speed: number, lines: { Line })
 	local def = Lookup.buildings[recipe.machine]
 	local level = def.tiers[math.clamp(tier, 1, #def.tiers)]
 	local ticks = recipe.ticks
 	local times = level.speed or 1
+	local inputs: { Rate } = {}
 	for _, input in recipe.inputs do
-		table.insert(lines, {
-			text = Text.fill(
-				inspect.uses,
-				{ count = perMinute(input.count * times, ticks, speed), item = itemName(input.item) }
-			),
-			item = input.item,
-			color = nil,
-		})
+		table.insert(inputs, rate(input.item, perMinute(input.count * times, ticks, speed)))
 	end
+	local outputs: { Rate } = {}
 	if recipe.weighted then
-		table.insert(lines, {
-			text = Text.fill(inspect.makesGems, { count = perMinute(times, ticks, speed) }),
-			item = recipe.weighted[1].item,
-			color = nil,
-		})
+		table.insert(outputs, rate(recipe.weighted[1].item, perMinute(times, ticks, speed)))
 	else
 		for _, output in (recipe.outputs or {}) :: { { count: number, item: string } } do
-			table.insert(lines, {
-				text = Text.fill(
-					inspect.makes,
-					{ count = perMinute(output.count * times, ticks, speed), item = itemName(output.item) }
-				),
-				item = output.item,
-				color = nil,
-			})
+			table.insert(outputs, rate(output.item, perMinute(output.count * times, ticks, speed)))
 		end
+	end
+	table.insert(lines, flowLine(inputs, outputs, nil, nil))
+	if recipe.weighted then
+		table.insert(lines, words(inspect.randomGems, nil))
 	end
 end
 
--- What a building can make, when it hasn't made anything yet.
+-- What a building can make, when it hasn't made anything yet: their pictures, after a word.
 local function canMake(typeId: string, hasRecipe: ((string) -> boolean)?): Line?
-	local names: { string } = {}
+	local outputs: { Rate } = {}
 	local seen: { [string]: boolean } = {}
 	for _, recipe in recipesOf(typeId, hasRecipe) do
-		local made = if recipe.weighted then nil else (recipe.outputs or {})[1]
-		local name = if made then itemName(made.item) else Strings.tags.gem
-		if not seen[name] then
-			seen[name] = true
-			table.insert(names, name)
+		local made = if recipe.weighted then recipe.weighted[1] else (recipe.outputs or {})[1]
+		if made and not seen[made.item] then
+			seen[made.item] = true
+			table.insert(outputs, { icon = made.item, text = "", count = nil })
 		end
 	end
-	if #names == 0 then
+	if #outputs < 2 then
 		return nil
 	end
-	return { text = Text.fill(inspect.canMake, { items = either(names) }), item = nil, color = nil }
+	return flowLine({}, outputs, inspect.canMake, nil)
 end
 
 -- The numbers that say what a building does, a minute.
@@ -162,7 +164,7 @@ local function numbers(info: Building, hasRecipe: ((string) -> boolean)?): { Lin
 	local lines: { Line } = {}
 	if def == nil then
 		-- The Core.
-		table.insert(lines, { text = inspect.sells, item = nil, color = nil })
+		table.insert(lines, words(inspect.sells, nil))
 		return lines
 	end
 	local level = def.tiers[math.clamp(info.tier, 1, #def.tiers)]
@@ -172,18 +174,13 @@ local function numbers(info: Building, hasRecipe: ((string) -> boolean)?): { Lin
 			period = (period + 1) // 2
 		end
 		local item = info.digs or "sunstone_ore"
-		table.insert(lines, {
-			text = Text.fill(inspect.digs, { count = perMinute(1, period, info.speed), item = itemName(item) }),
-			item = item,
-			color = nil,
-		})
+		table.insert(lines, flowLine({}, { rate(item, perMinute(1, period, info.speed)) }, nil, nil))
+		if info.rich then
+			table.insert(lines, words(inspect.rich, "#ffd64a"))
+		end
 	elseif def.kind == "machine" then
 		local recipe = if info.making then Lookup.recipes[info.making] else nil
 		if recipe then
-			table.insert(
-				lines,
-				{ text = Text.fill(inspect.making, { item = Facts.makes(recipe) }), item = nil, color = nil }
-			)
 			recipeLines(recipe, info.tier, info.speed, lines)
 		else
 			local recipes = recipesOf(info.typeId, hasRecipe)
@@ -197,35 +194,23 @@ local function numbers(info: Building, hasRecipe: ((string) -> boolean)?): { Lin
 			end
 		end
 	elseif def.kind == "generator" then
-		local fuels: { string } = {}
+		local fuels: { Rate } = {}
 		for _, item in Content.items do
 			if Content.fuels[item.id] then
-				table.insert(fuels, item.id)
+				table.insert(fuels, rate(item.id, perMinute(1, Content.fuels[item.id], 1000)))
 			end
 		end
-		for _, fuel in fuels do
-			table.insert(lines, {
-				text = Text.fill(
-					inspect.burns,
-					{ count = perMinute(1, Content.fuels[fuel], 1000), item = itemName(fuel) }
-				),
-				item = fuel,
-				color = nil,
-			})
-		end
-		table.insert(
-			lines,
-			{ text = Text.fill(inspect.boost, { percent = (level.boostPermille or 0) // 10 }), item = nil, color = nil }
-		)
+		local percent = (level.boostPermille or 0) // 10
+		local boost = { icon = "power", text = Text.fill(inspect.boost, { percent = percent }), count = percent }
+		table.insert(lines, flowLine(fuels, { boost }, nil, nil))
 	elseif def.kind == "seller" then
-		table.insert(lines, { text = inspect.sells, item = nil, color = nil })
+		table.insert(lines, words(inspect.sells, nil))
 	elseif level.speed then
 		-- A belt, or anything else that carries items along a lane.
-		table.insert(lines, {
-			text = Text.fill(inspect.carries, { count = level.speed * TICKS_PER_MINUTE // Grid.SPACING }),
-			item = nil,
-			color = nil,
-		})
+		table.insert(
+			lines,
+			flowLine({}, { rate(info.typeId, level.speed * TICKS_PER_MINUTE // Grid.SPACING) }, nil, nil)
+		)
 	end
 	return lines
 end
@@ -248,7 +233,7 @@ function Facts.building(info: Building): Card
 		rarity = nil,
 		icon = info.typeId,
 		lines = numbers(info, nil),
-		foot = nil,
+		keys = nil,
 	}
 end
 
@@ -256,17 +241,16 @@ end
 function Facts.part(part: Part): Card
 	local strings = (Strings.buildings :: any)[part.typeId] or {}
 	local lines: { Line } = {}
+	-- One short line of words: what it is for. The ghost's IN and OUT tags show which side takes what.
 	if strings.desc then
-		table.insert(lines, { text = strings.desc, item = nil, color = nil })
-	end
-	if strings.how then
-		table.insert(lines, { text = strings.how, item = nil, color = nil })
+		table.insert(lines, words(strings.desc, nil))
 	end
 	local info: Building = { typeId = part.typeId, tier = part.tier, speed = part.speed, making = nil }
 	for _, line in numbers(info, part.hasRecipe) do
-		table.insert(lines, line)
+		if line.flow then
+			table.insert(lines, line)
+		end
 	end
-	local keys = if part.typeId == "belt" then inspect.beltKeys else inspect.keys
 	return {
 		title = buildingName(part.typeId),
 		tag = if part.asked then inspect.asked else inspect.unlocked,
@@ -274,7 +258,25 @@ function Facts.part(part: Part): Card
 		rarity = nil,
 		icon = part.typeId,
 		lines = lines,
-		foot = (keys :: any)[part.input] or keys.mouse,
+		keys = Facts.keys(part.typeId, part.input),
+	}
+end
+
+-- The keys for a part in hand, by input: keycaps with what each does in a picture.
+function Facts.keys(typeId: string, input: string): { Key }
+	local caps = inspect.caps
+	if typeId == "belt" then
+		local drag = if input == "gamepad" then caps.r2 else caps.drag
+		return { { key = drag, icon = "belt" } }
+	elseif input == "touch" then
+		return { { key = caps.tap, icon = "pointer" }, { key = nil, icon = "rotate" }, { key = nil, icon = "check" } }
+	elseif input == "gamepad" then
+		return { { key = caps.x, icon = "rotate" }, { key = caps.r2, icon = "check" }, { key = caps.b, icon = "cross" } }
+	end
+	return {
+		{ key = caps.r, icon = "rotate" },
+		{ key = caps.click, icon = "check" },
+		{ key = caps.rightClick, icon = "cross" },
 	}
 end
 
@@ -298,17 +300,16 @@ function Facts.item(itemId: string, variantId: string?): Card
 		rarity = nil
 	end
 	if def and def.kind == "geode" then
-		table.insert(lines, { text = inspect.geode, item = nil, color = nil })
+		table.insert(lines, words(inspect.geode, nil))
 	elseif strings.desc then
-		table.insert(lines, { text = strings.desc, item = nil, color = nil })
+		table.insert(lines, words(strings.desc, nil))
 	end
 	if def then
 		local value = def.value * (if variant then variant.multiplier else 1)
-		table.insert(lines, {
-			text = Text.fill(inspect.sellsFor, { cash = NumberFormat.cash(value) }),
-			item = nil,
-			color = "#7dffb2",
-		})
+		table.insert(
+			lines,
+			flowLine({}, { { icon = "coin", text = NumberFormat.cash(value), count = value } }, nil, nil)
+		)
 	end
 	return {
 		title = itemName(itemId),
@@ -317,24 +318,27 @@ function Facts.item(itemId: string, variantId: string?): Card
 		rarity = rarity,
 		icon = itemId,
 		lines = lines,
-		foot = nil,
+		keys = nil,
 	}
 end
 
 -- An ore rock: what it gives, and whether it is rich.
 function Facts.rock(itemId: string, rich: boolean): Card
-	local lines: { Line } = { { text = inspect.rockDigs, item = nil, color = nil } }
-	if rich then
-		table.insert(lines, { text = inspect.rich, item = nil, color = "#ffd64a" })
-	end
+	-- Mine it by hand, or put a Drill on it: twice as fast on a rich one.
+	local lines: { Line } = {
+		flowLine({}, {
+			{ icon = "pickaxe", text = "", count = nil },
+			{ icon = "drill", text = if rich then inspect.twice else "", count = nil },
+		}, nil, if rich then "#ffd64a" else nil),
+	}
 	return {
 		title = itemName(itemId),
-		tag = inspect.rock,
-		tagColor = nil,
+		tag = if rich then inspect.rich else inspect.rock,
+		tagColor = if rich then "#ffd64a" else nil,
 		rarity = nil,
 		icon = itemId,
 		lines = lines,
-		foot = nil,
+		keys = nil,
 	}
 end
 

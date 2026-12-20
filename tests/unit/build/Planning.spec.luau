@@ -249,15 +249,63 @@ describe("Quote", function()
 		expect(#pins).toBe(Quote.PINS)
 		expect(pins[1]).toBe("drill")
 		expect(pins[3]).toBe("forge")
-		local all: { [string]: boolean } = {}
-		for _, id in Quote.parts do
-			all[id] = true
+	end)
+
+	-- Unlocks one building at a time, in the order the quests give them, with the hotbar carried over from each unlock
+	-- to the next as the game does. Reads the order from the quests, so it holds whatever order they unlock in.
+	it("keeps every building in the slot it got, and sends later unlocks to More once the row is full", function()
+		local order: { string } = {}
+		for _, quests in Content.quests do
+			for _, quest in quests do
+				for _, unlock in quest.unlocks do
+					if
+						unlock.kind == "building"
+						and table.find(Quote.parts, unlock.id)
+						and not table.find(order, unlock.id)
+					then
+						table.insert(order, unlock.id)
+					end
+				end
+			end
 		end
-		local full = Quote.pins({ buildings = all, tiers = {}, levels = {} })
-		expect(#full).toBe(Quote.PINS)
-		expect(table.find(full, "bridge")).toBe(nil)
-		expect(table.find(full, "cash_portal")).toBe(nil)
-		expect(table.find(full, "assembler") ~= nil).toBe(true)
+		expect(#order > Quote.PINS).toBe(true)
+		local buildings: { [string]: boolean } = {}
+		local slots: { [string]: number } = {}
+		local pins = Quote.pins({ buildings = buildings, tiers = {}, levels = {} })
+		local filled = 0
+		for _, id in order do
+			buildings[id] = true
+			pins = Quote.pins({ buildings = buildings, tiers = {}, levels = {} }, pins)
+			for had, slot in slots do
+				expect(pins[slot]).toBe(had)
+			end
+			if filled < Quote.PINS then
+				filled += 1
+				local at = table.find(pins, id)
+				expect(at ~= nil).toBe(true)
+				slots[id] = at :: number
+			else
+				-- In More, not on the row.
+				expect(table.find(pins, id)).toBe(nil)
+			end
+		end
+	end)
+
+	it("never moves a building already on the row for one unlocked out of order", function()
+		local unlocks: any = { buildings = {}, tiers = {}, levels = {} }
+		for i = 1, Quote.PINS do
+			unlocks.buildings[Quote.parts[i]] = true
+		end
+		local before = Quote.pins(unlocks)
+		unlocks.buildings[Quote.parts[Quote.PINS + 1]] = true
+		local after = Quote.pins(unlocks, before)
+		expect(after).toEqual(before)
+		-- Taking one away frees its slot for the next, and leaves the rest where they were.
+		unlocks.buildings[Quote.parts[2]] = nil
+		local freed = Quote.pins(unlocks, after)
+		expect(freed[2]).toBe(Quote.parts[Quote.PINS + 1])
+		expect(freed[1]).toBe(before[1])
+		expect(freed[3]).toBe(before[3])
 	end)
 
 	it("places belts, and what goes with them, at the Mk that Belt Speed gives", function()

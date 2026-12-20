@@ -121,10 +121,18 @@ function EdgeAim.clearOf(
 	local top = math.max(placed.cash.bottom, placed.bag.bottom)
 	local right = placed.gauge.left
 	local bottom = math.min(if building and placed.bar then placed.bar.top else placed.lane.bottom, size.y)
+	-- The tools in the bottom-right corner, while building with a mouse.
+	if building and placed.tools and placed.tools.left > placed.cash.right then
+		bottom = math.min(bottom, placed.tools.top)
+	end
 	-- Each thing in a top corner keeps it under that thing where that leaves room to move up and down the edges, as on a
 	-- monitor, and otherwise, as on a phone, in from its side: the menu or the tools on the left, and the cards on the
 	-- right.
-	local leftSide = if building then placed.tools else placed.rail
+	local tools = placed.tools
+	local leftSide = if not building
+		then placed.rail
+		elseif tools and tools.left <= placed.cash.right then tools
+		else nil
 	local function room(from: number): boolean
 		return bottom - from - 2 * (gap + half) >= 4 * half
 	end

@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local BuildMenu = require("./BuildMenu")
 local CodexScreen = require("./CodexScreen")
 local Modal = require("../components/Modal")
+local QuestList = require("./QuestList")
 local RecoreScreen = require("./RecoreScreen")
 local SettingsScreen = require("./SettingsScreen")
 local Shop = require("./Shop")
@@ -50,6 +51,12 @@ local SCREENS: { [Store.Screen]: Screen } = {
 		icon = "gear",
 		fill = Theme.fills.blue,
 		view = SettingsScreen,
+	},
+	quests = {
+		title = Strings.questList.title,
+		icon = "list",
+		fill = Theme.fills.gold,
+		view = QuestList,
 	},
 	build = {
 		title = Strings.build.menu.title,

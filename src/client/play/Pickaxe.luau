@@ -280,7 +280,14 @@ local function show(hit: any, top: Vector3, isNode: boolean?)
 		end
 		local color = Theme.rarities[rarity or "common"].color
 		local label = (Strings.rarities :: any)[rarity or "common"]
-		Popups.show(top, Text.fill(Strings.geode.result, { rarity = label, item = nameOf(hit.item) }), color, 3)
+		local said = Text.fill(Strings.geode.result, { rarity = label, item = nameOf(hit.item) })
+		if isNode then
+			Popups.show(top, said, color, 3)
+		else
+			-- A meteor's gem: in the notices at the bottom, so it never lands on the hit count and the ore over the
+			-- meteor.
+			Store.toast(said, "success", hit.item)
+		end
 		Effects.burst(top, color, 34, true)
 		Effects.ring(top - Vector3.yAxis * 3, color, 9)
 		Cues.play("Gem", top)

@@ -61,9 +61,38 @@ describe("a floor's surface", function()
 					end
 				end
 				if floor == 2 then
-					expect(seen.moss_bank and seen.moss_glowcaps).toBe(true)
+					expect(seen.moss_bank).toBe(true)
+					expect(seen.moss_glowcaps).toBe(nil)
 				elseif floor == 4 then
 					expect(seen.basalt_crust).toBe(true)
+				end
+			end
+		end
+	end)
+
+	it("gives each mushroom pair its own build cell away from deposits, the lift and the Core", function()
+		for plot = 1, WorldConfig.PLOT_COUNT do
+			for floor = 1, WorldConfig.LAYER_COUNT do
+				local pairs = FloorSurface.mushrooms(plot, floor)
+				expect(#pairs > 0).toBe(floor == 2)
+				expect(FloorSurface.mushrooms(plot, floor)).toEqual(pairs)
+				local cells = {}
+				for _, pair in pairs do
+					local x, z = pair.x, pair.z
+					expect(x % 1 == 0 and x >= 0 and x < WorldConfig.GRID).toBe(true)
+					expect(z % 1 == 0 and z >= 0 and z < WorldConfig.GRID).toBe(true)
+					local key = x + z * WorldConfig.GRID
+					expect(cells[key]).toBe(nil)
+					cells[key] = true
+					local cell = WorldConfig.CELL
+					for _, rect in FloorSurface.keepOut(floor, cell) do
+						expect(
+							x * cell >= rect.x1
+								or (x + 1) * cell <= rect.x0
+								or z * cell >= rect.z1
+								or (z + 1) * cell <= rect.z0
+						).toBe(true)
+					end
 				end
 			end
 		end
