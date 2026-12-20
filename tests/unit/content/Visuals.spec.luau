@@ -155,10 +155,29 @@ describe("the visuals", function()
 end)
 
 describe("a building's model", function()
-	it("seats the roller decks at Belt height and keeps the Core stack joint", function()
-		local function model(name: string): any
-			return serde.decode("json", fs.readFile(`assets/models/{name}.model.json`))
+	local function model(name: string): any
+		return serde.decode("json", fs.readFile(`assets/models/{name}.model.json`))
+	end
+
+	local function bodyTop(name: string): number
+		for _, part in model(name).children do
+			if part.name == "Body" then
+				return part.properties.CFrame[2] + part.properties.Size[2] / 2
+			end
 		end
+		error(`Missing body in {name}`)
+	end
+
+	it("keeps the Generator caps above the brass posts at both upgrade levels", function()
+		local art = Visuals.buildings.generator
+		local hardware = assert(art.hardware, "Missing Generator upgrades")
+		for tier = 2, 3 do
+			local cap = assert(hardware[tier], `Missing Generator Level {tier}`)
+			expect(bodyTop(cap) > bodyTop(art.model) + 0.1).toBe(true)
+		end
+	end)
+
+	it("seats the roller decks at Belt height and keeps the Core stack joint", function()
 		for _, def in Content.buildings do
 			if def.width > 1 then
 				local data = model(Visuals.buildings[def.id].model)
@@ -170,13 +189,7 @@ describe("a building's model", function()
 		end
 		local core = model(Visuals.core)
 		expect(core.attributes.TrayDeckY).toBe(LanePath.DECK)
-		for _, part in core.children do
-			if part.name == "Body" then
-				expect(part.properties.Size[2] + model("core_column").attributes.StackHeight).toBe(
-					LanePath.FLOOR_HEIGHT
-				)
-			end
-		end
+		expect(bodyTop(Visuals.core) + model("core_column").attributes.StackHeight).toBe(LanePath.FLOOR_HEIGHT)
 	end)
 
 	-- Checks the trays of everything that has one, turned each way.
