@@ -163,7 +163,9 @@ local function toolButtons(compact: boolean): { any }
 					KeyHint({
 						action = tool.action,
 						size = layout.key - 2,
-						Position = UDim2.fromOffset(-6, -8),
+						-- Over the button's corner, in the room over its row, clear of its icon.
+						AnchorPoint = Vector2.new(0, 1),
+						Position = UDim2.fromOffset(-6, 6),
 						ZIndex = 6,
 						Visible = function()
 							return tool.action ~= "Rotate" or Store.buildTarget() == nil
@@ -173,7 +175,8 @@ local function toolButtons(compact: boolean): { any }
 						then KeyHint({
 							action = "Copy",
 							size = layout.key - 2,
-							Position = UDim2.fromOffset(-6, -8),
+							AnchorPoint = Vector2.new(0, 1),
+							Position = UDim2.fromOffset(-6, 6),
 							ZIndex = 6,
 							Visible = function()
 								return Store.buildTarget() ~= nil
@@ -197,9 +200,11 @@ function BuildBar.Tools(props: Props): any
 			local width, height = HudLayout.toolsSize(props.compact, Store.inputMode() == "touch")
 			return UDim2.fromOffset(width, height)
 		end,
+		-- Room over each row for the keycaps on the buttons' corners.
+		New("UIPadding")({ PaddingTop = UDim.new(0, look.keyRoom) }),
 		New("UIGridLayout")({
 			CellSize = UDim2.fromOffset(look.tool, look.tool),
-			CellPadding = UDim2.fromOffset(look.toolGap, look.toolGap),
+			CellPadding = UDim2.fromOffset(look.toolGap, look.keyRoom),
 			FillDirectionMaxCells = HudLayout.TOOL_COLUMNS,
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),

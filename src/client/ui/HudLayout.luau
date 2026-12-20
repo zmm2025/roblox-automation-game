@@ -97,6 +97,8 @@ HudLayout.REGULAR = {
 		slotGap = 8,
 		tool = 56,
 		toolGap = 8,
+		-- Over each row of tools, for the keycaps on their corners, so that a keycap never covers an icon.
+		keyRoom = 15,
 		tip = 28,
 		tipGap = 6,
 		bottom = 10,
@@ -128,6 +130,7 @@ HudLayout.COMPACT = {
 		slotGap = 4,
 		tool = 44,
 		toolGap = 6,
+		keyRoom = 10,
 		tip = 18,
 		tipGap = 4,
 		bottom = 4,
@@ -162,7 +165,7 @@ function HudLayout.toolsSize(compact: boolean, touch: boolean): (number, number)
 	local count = if touch then HudLayout.TOOLS.touch else HudLayout.TOOLS.mouse
 	local rows = math.ceil(count / HudLayout.TOOL_COLUMNS)
 	return bar.tool * HudLayout.TOOL_COLUMNS + bar.toolGap * (HudLayout.TOOL_COLUMNS - 1),
-		bar.tool * rows + bar.toolGap * (rows - 1)
+		(bar.tool + bar.keyRoom) * rows
 end
 
 -- The tools while they are in the menu's place, down the left of the screen; nil while they are in the corner.
