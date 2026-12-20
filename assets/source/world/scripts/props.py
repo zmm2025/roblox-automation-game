@@ -116,16 +116,16 @@ def conveyor():
     a = Model('title_conveyor', 1600)
     # Front bearings sit proud of the rail, with a recessed tyre and a bright hub.
     box(a,31.6,2.64,.68,.1,F,transform(0,0,.11))
-    box(a,31.3,2.24,.25,.06,EDGE,transform(0,0,.63),cap=DECK)
+    box(a,31.3,2.24,.39,.06,EDGE,transform(0,0,.63),cap=DECK)
     for side in (-1,1):
-        box(a,31.75,.29,.34,.06,BLUE,transform(0,side*1.26,.55),cap=TEAL)
-        box(a,31.7,.3,.115,.03,TEAL,transform(0,side*1.26,.83),cap='#69FFEC')
+        box(a,31.75,.29,.48,.06,BLUE,transform(0,side*1.26,.55),cap=TEAL)
+        box(a,31.7,.3,.115,.03,TEAL,transform(0,side*1.26,.97),cap='#69FFEC')
     for i in range(13):
         end = i in (0,12)
         r = .54 if end else .405
         m = transform((i-6)*2.56,0,.54,rx=pi/2)
         lathe(a,[(-1.43,r),(1.43,r),(1.5,r*.83),(1.53,r*.52),(1.58,r*.42)],
-              [F,'#87A0C9','#342549',GOLD],m,B,8 if end else 8,PALE)
+              [F,'#87A0C9','#342549',GOLD],m,B,10 if end else 8,PALE)
     return a
 
 def cleat():
