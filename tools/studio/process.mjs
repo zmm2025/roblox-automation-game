@@ -72,7 +72,10 @@ function powershell(script, args, timeoutMs) {
 	return { ok: result.status === 0, text: `${result.stdout ?? ""}${result.stderr ?? ""}`.trim() };
 }
 
-/** Moves Studio's window: "park" puts it off every screen, "show" puts it on the main one. Never takes focus. */
+/**
+ * Moves Studio's window: "park" puts it off every screen and "show" puts it on the main one, neither taking focus.
+ * "rescue" is for the owner: it maximises the window on the main screen if it does not fit on a screen.
+ */
 export function moveWindow(action) {
 	return powershell(WINDOW_SCRIPT, [action], 20000).text;
 }
@@ -87,11 +90,15 @@ export function unmute() {
 	return powershell(AUDIO_SCRIPT, ["unmute"], 20000).text;
 }
 
-/** Starts Studio on a place file, muted, with its window parked off every screen and without taking focus. */
-export function launchStudio(file) {
-	const started = powershell(WINDOW_SCRIPT, ["launch", "-Place", path.resolve(file)], 120000);
+/**
+ * Starts Studio on a place file, muted, with its window parked off every screen and without taking focus. With `show`
+ * it starts the ordinary way instead, on screen and with its sound left alone, for the owner to use.
+ */
+export function launchStudio(file, { show = false } = {}) {
+	const args = ["launch", "-Place", path.resolve(file), ...(show ? ["-Show"] : [])];
+	const started = powershell(WINDOW_SCRIPT, args, 120000);
 	if (!started.ok) throw new StudioError(`Could not start Studio: ${started.text}`);
-	mute();
+	if (!show) mute();
 	return started.text;
 }
 

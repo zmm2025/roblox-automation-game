@@ -149,14 +149,14 @@ export class StudioSession {
 const sameFile = (a, b) => path.basename(a).toLowerCase() === path.basename(b).toLowerCase();
 
 /**
- * Stops any Studio that is running and starts a new one on a place file, muted and off screen. With `show`, it ends up
- * on the main screen with its sound on instead, for the owner to use: it still loads off screen. Resolves to a session
+ * Stops any Studio that is running and starts a new one on a place file, muted and off screen. With `show`, it starts
+ * the ordinary way instead, on screen and with its sound on, for the owner to use. Resolves to a session
  * on it once the place is open in Edit mode. Whatever was open is not saved: there is no "Save changes?" prompt to
  * answer this way, which is the point (see process.mjs).
  */
 export async function startOn(file, { waitMs = 150000, callTimeoutMs, show = false } = {}) {
 	await killStudio();
-	launchStudio(file);
+	launchStudio(file, { show });
 	const session = await StudioSession.open({ select: false, waitMs, ...(callTimeoutMs && { callTimeoutMs }) });
 	try {
 		const deadline = Date.now() + waitMs;
@@ -172,7 +172,8 @@ export async function startOn(file, { waitMs = 150000, callTimeoutMs, show = fal
 			await sleep(500);
 		}
 		// Studio places itself again as it loads, and makes its audio session late.
-		moveWindow(show ? "show" : "park");
+		// The owner's Studio stays where it opened, unless it remembered a place that does not fit on a screen.
+		moveWindow(show ? "rescue" : "park");
 		if (show) unmute();
 		else mute();
 		return session;
