@@ -15,6 +15,7 @@
 --   /event goldRush   starts a server event now: goldRush, overdrive, meteorShower or giantGeode, or miniMeteor for
 --                     a new player's own meteor. "/event end" ends the one running
 --   /hyper            starts a Hyper Vein on your plot
+--   /find glowglass golden   adds a variant of an item to the Collection, found and not claimed yet
 --   /rush             offers you a Rush Quest
 --
 -- A Studio test can invoke ServerStorage.PlayDebug with one of these names, a player, and what follows it. It also has
@@ -37,6 +38,7 @@ local TextChatService = game:GetService("TextChatService")
 
 local BeaconService = require(script.Parent.BeaconService)
 local Content = require(ReplicatedStorage.Shared.content.Content)
+local Lookup = require(ReplicatedStorage.Shared.rules.Lookup)
 local EconomyService = require(script.Parent.EconomyService)
 local EventService = require(script.Parent.EventService)
 local LuckService = require(script.Parent.LuckService)
@@ -109,6 +111,13 @@ local commands: { [string]: (player: Player, ...any) -> any } = {
 		warn(text)
 		pcall(SimDebug.tell, player, text)
 		return false
+	end,
+	find = function(player, item, variant)
+		if type(item) ~= "string" or Lookup.items[item] == nil then
+			return false
+		end
+		ProgressService.discover(player, { [item] = { [variant or Lookup.PLAIN] = 1 } })
+		return true
 	end,
 	variant = function(player, kind, item)
 		return LuckService.force(player, kind or "shiny", item)
