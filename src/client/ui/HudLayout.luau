@@ -142,8 +142,6 @@ HudLayout.COMPACT = {
 -- How many of the hotbar's slots there are, and how many tools there are with a mouse and by touch.
 HudLayout.SLOTS = 8
 HudLayout.TOOLS = { mouse = 7, touch = 6 }
--- The tools' grid: four across, in two rows.
-HudLayout.TOOL_COLUMNS = 4
 
 local function rect(left: number, top: number, width: number, height: number): Rect
 	return { left = left, top = top, right = left + width, bottom = top + height }
@@ -159,13 +157,19 @@ function HudLayout.barWidth(compact: boolean): number
 	return bar.slot * HudLayout.SLOTS + bar.slotGap * (HudLayout.SLOTS - 1)
 end
 
+-- How many tools across the grid is: four in the bottom-right corner, in two rows, and three in the menu's place,
+-- where the notices need the width.
+function HudLayout.toolColumns(compact: boolean, touch: boolean): number
+	return if HudLayout.toolsLeft(compact, touch) then 3 else 4
+end
+
 -- How big the tools' grid is.
 function HudLayout.toolsSize(compact: boolean, touch: boolean): (number, number)
 	local bar = HudLayout.of(compact).bar
 	local count = if touch then HudLayout.TOOLS.touch else HudLayout.TOOLS.mouse
-	local rows = math.ceil(count / HudLayout.TOOL_COLUMNS)
-	return bar.tool * HudLayout.TOOL_COLUMNS + bar.toolGap * (HudLayout.TOOL_COLUMNS - 1),
-		(bar.tool + bar.keyRoom) * rows
+	local columns = HudLayout.toolColumns(compact, touch)
+	local rows = math.ceil(count / columns)
+	return bar.tool * columns + bar.toolGap * (columns - 1), (bar.tool + bar.keyRoom) * rows
 end
 
 -- The tools while they are in the menu's place, down the left of the screen; nil while they are in the corner.

@@ -50,7 +50,7 @@ type ToolButton = {
 	tool: Store.Tool?,
 }
 
--- In the grid's order, four across: the tools that stay on over the ones that act at once, with Done in the corner.
+-- In the grid's order, four across in the corner and three in the menu's place: the tools that stay on over the ones that act at once, with Done in the corner.
 local TOOLS: { ToolButton } = {
 	{ action = "Move", icon = "move", label = Strings.build.move, fill = Theme.fills.blue, tool = "move" },
 	{ action = "Upgrade", icon = "upgrade", label = Strings.build.upgrade, fill = Theme.fills.pink, tool = "upgrade" },
@@ -192,7 +192,8 @@ local function toolButtons(compact: boolean): { any }
 	return tools
 end
 
--- The tools in a grid, four across: in the bottom-right corner, or by touch and on a phone in the menu's place.
+-- The tools in a grid: four across in the bottom-right corner, or three across by touch and on a phone in the menu's
+-- place.
 function BuildBar.Tools(props: Props): any
 	local look = HudLayout.of(props.compact).bar
 	return New("Frame")(Props.forward(props, {
@@ -207,7 +208,9 @@ function BuildBar.Tools(props: Props): any
 		New("UIGridLayout")({
 			CellSize = UDim2.fromOffset(look.tool, look.tool),
 			CellPadding = UDim2.fromOffset(look.toolGap, look.keyRoom),
-			FillDirectionMaxCells = HudLayout.TOOL_COLUMNS,
+			FillDirectionMaxCells = function()
+				return HudLayout.toolColumns(props.compact, Store.inputMode() == "touch")
+			end,
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
 		toolButtons(props.compact),
