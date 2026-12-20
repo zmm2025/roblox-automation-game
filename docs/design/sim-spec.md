@@ -126,6 +126,8 @@ All state mutations go through tick-stamped commands applied at the start of the
 - `Boost`
 - `SetNextVariant`
 - `ClearItems` (rebirth)
+- `ClearBelt {id, whole}` empties the lanes of a belt-type building (Belt, Bridge, Item Lift, Splitter, Sorter, Cargo Tube). With `whole`, it empties the whole run: every plain lane (not a Splitter, Sorter or Tube) joined to it through lane links, front and back. The items are deleted, never sold. A building with no lanes is refused.
+- `Pause {id, paused}` pauses or resumes a Drill, machine or Generator; a seller is refused. A paused building accepts nothing, starts no new craft, drill step or fuel, and still finishes and outputs what it had started. Its status is `Paused`. Paused is part of the plot's state (a bit in the cell word of snapshots and hashes) and of saved layouts, and a `Place` copies it from a moved or copied building.
 - `LoadLayout {buildings}` (join and blueprint restore; adds to what is already there, skips each building that does not fit, and reports it)
 
 Removing or moving a building deletes the items inside it. The server refunds nothing for lost items; building refunds are handled outside the sim (current price at `owned - 1` for scaling-price types, flat price for flat-priced types, plus every Level upgrade price paid on that building; no downgrades). Items on other lanes are untouched.
@@ -168,3 +170,4 @@ All tests run under Lune:
 13. **Boosted recipes:** never used while locked, take in nothing of their own until unlocked, and are preferred once unlocked.
 14. **Cargo Tubes:** one second at every tier, across floors, with channels kept apart; Launchers and Catchers take turns, full Catchers are skipped, and nothing is lost while all of them are full.
 15. **Fuzz:** random valid layouts and commands for 10,000 ticks with invariants checked every tick (spacing, bounds, buffer caps).
+16. **Clearing and pausing:** a whole run clears through corners, Bridges and Lifts and stops at machines; one cell clears alone; cleared items are not sold; a paused Drill lets its line drain, a paused machine finishes its craft, a paused Generator lights no new fuel; paused survives snapshots and saved layouts. Two Level 2 Drills merged into a Level 2 Forge sell `120` a minute on Level 1 and Level 2 belts.

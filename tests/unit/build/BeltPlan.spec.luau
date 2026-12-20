@@ -296,6 +296,40 @@ describe("bridges", function()
 		expect(drag(preview, { 6, 2 }, { 6, 8 }).reason).toBe("Occupied")
 	end)
 
+	-- At 38:44 in the second playtest a line ended against the side of another, and dragging it on across that one
+	-- wouldn't bridge: the belt it was carrying on from counted as something else coming in from the side.
+	it("carry on a line that ends against the side of another, in every direction", function()
+		for _, dir in { N, E, S, W } do
+			local dx, dz = ({ 0, 1, 0, -1 })[dir + 1], ({ -1, 0, 1, 0 })[dir + 1]
+			-- The line in the way runs across the drag, through (10, 10).
+			local cross = (dir + 1) % 4
+			local cx, cz = ({ 0, 1, 0, -1 })[cross + 1], ({ -1, 0, 1, 0 })[cross + 1]
+			local entries: kit.Entries = {}
+			for k = -2, 2 do
+				local entry: { any } = { "belt", 10 + cx * k, 10 + cz * k, cross }
+				table.insert(entries, entry)
+			end
+			-- The line being carried on: three belts that end against its side.
+			for k = 1, 3 do
+				local entry: { any } = { "belt", 10 - dx * k, 10 - dz * k, dir }
+				table.insert(entries, entry)
+			end
+			for _, start in { 1, 3 } do
+				local preview = kit.preview(entries)
+				local from = { 10 - dx * start, 10 - dz * start }
+				local plan = drag(preview, from, { 10 + dx * 3, 10 + dz * 3 }, { sideways = dir % 2 == 1 })
+				expect(plan.reason).toBe("Ok")
+				local world = preview.world
+				kit.apply(world, BeltPlan.commands(plan, 1, 1))
+				local bridge = world:buildingAt(1, 1, 10, 10)
+				expect(bridge.typeId).toBe("bridge")
+				expect(bridge.rot).toBe(cross)
+				expect(world:crossing(1, bridge.id)).toBe(dir)
+				expect(world:buildingAt(1, 1, 10 + dx * 3, 10 + dz * 3).rot).toBe(dir)
+			end
+		end
+	end)
+
 	it("can be gone over again in the same direction", function()
 		local preview = across()
 		local world = preview.world

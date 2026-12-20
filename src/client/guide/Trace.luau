@@ -48,8 +48,9 @@ function Trace.isSolid(preview: Preview.Preview, building: Preview.Building): bo
 	return Ports.solid[kindOf(preview, building) :: string] == true
 end
 
--- The cells a building sends items into, with the way they go. A lift sends them out on its other floor.
-function Trace.ahead(preview: Preview.Preview, building: Preview.Building): { Start }
+-- The cells a building sends items into, with the way they go. A lift sends them out on its other floor. Items that
+-- came into a bridge going one way only go on that way, on the lane they came in on: `came` says which, when known.
+function Trace.ahead(preview: Preview.Preview, building: Preview.Building, came: number?): { Start }
 	local starts: { Start } = {}
 	local def = preview.placement.catalog.byId[building.typeId]
 	local function add(floor: number, x: number, z: number, dir: number)
@@ -66,8 +67,9 @@ function Trace.ahead(preview: Preview.Preview, building: Preview.Building): { St
 	if kindOf(preview, building) == "lift" then
 		floor = Layout.liftFloor(building :: any)
 	end
+	local isBridge = kindOf(preview, building) == "bridge"
 	for dir = 0, 3 do
-		if Layout.sends(preview.layout, building, floor, dir) then
+		if Layout.sends(preview.layout, building, floor, dir) and not (isBridge and came and dir ~= came) then
 			add(floor, building.x, building.z, dir)
 		end
 	end
@@ -81,6 +83,8 @@ end
 -- Follows everything that comes out of `from`, nearest first.
 function Trace.follow(preview: Preview.Preview, from: Preview.Building): Line
 	local reached: { [Preview.Building]: boolean } = {}
+	-- A bridge's two lanes are two ways through it, each followed once.
+	local lanesDone: { [Preview.Building]: { [number]: boolean } } = {}
 	local cameFrom: { [Preview.Building]: Preview.Building } = {}
 	-- Where it stops, nearest first, and what sends something on somewhere.
 	local stops: { Break } = {}
@@ -88,11 +92,14 @@ function Trace.follow(preview: Preview.Preview, from: Preview.Building): Line
 	local seller: Preview.Building? = nil
 	local taken = false
 	local queue = { from }
+	local ways: { number | false } = { false }
 	local nextUp = 1
 	while nextUp <= #queue do
 		local building = queue[nextUp]
+		local way = ways[nextUp]
+		local came: number? = if type(way) == "number" then way else nil
 		nextUp += 1
-		for _, start in Trace.ahead(preview, building) do
+		for _, start in Trace.ahead(preview, building, came) do
 			local there = if Grid.inBounds(start.x, start.z) then preview:at(start.floor, start.x, start.z) else nil
 			local stop: BreakKind? = nil
 			if there == nil then
@@ -120,15 +127,29 @@ function Trace.follow(preview: Preview.Preview, from: Preview.Building): Line
 			if building == from then
 				taken = true
 			end
-			if reached[found] or found == from then
+			if found == from then
 				continue
 			end
+			local isBridge = kindOf(preview, found) == "bridge"
+			if isBridge then
+				local done = lanesDone[found] or {}
+				lanesDone[found] = done
+				if done[start.dir] then
+					continue
+				end
+				done[start.dir] = true
+			elseif reached[found] then
+				continue
+			end
+			if not reached[found] then
+				cameFrom[found] = building
+			end
 			reached[found] = true
-			cameFrom[found] = building
 			if isSeller(preview, found) then
 				seller = seller or found
 			else
 				table.insert(queue, found)
+				table.insert(ways, if isBridge then start.dir else false)
 			end
 		end
 	end

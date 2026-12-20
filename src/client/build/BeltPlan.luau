@@ -90,11 +90,12 @@ local function trace(from: Cell, to: Cell, sideways: boolean): { Cell }
 end
 
 -- Whether a belt can be crossed by a line going in a direction: it has to go straight on itself, and nothing may come
--- in from the sides.
-local function canCross(preview: Preview.Preview, floor: number, cell: Cell, dir: number): boolean
+-- in from the sides. `fromLine` is when what comes in from behind is the line itself: a belt the player is carrying on
+-- from, which ends against the side of the one in the way. Its items go over on the bridge instead of joining.
+local function canCross(preview: Preview.Preview, floor: number, cell: Cell, dir: number, fromLine: boolean): boolean
 	local view = preview.layout
 	return not Ports.fedFrom(view, floor, cell.x, cell.z, dir)
-		and not Ports.fedFrom(view, floor, cell.x, cell.z, Grid.opposite(dir))
+		and (fromLine or not Ports.fedFrom(view, floor, cell.x, cell.z, Grid.opposite(dir)))
 end
 
 -- Whether a bridge carries items straight on in a direction.
@@ -114,7 +115,8 @@ local function reuse(
 	cell: Cell,
 	existing: Preview.Building,
 	came: number?,
-	leave: number?
+	leave: number?,
+	fromLine: boolean
 ): ("bridge" | "turn" | "keep", string)
 	local kind = Ports.kindOf(preview.layout, existing)
 	local rot = existing.rot
@@ -124,13 +126,13 @@ local function reuse(
 		elseif leave == rot then
 			return "keep", Reason.Ok
 		elseif came == leave and leave % 2 ~= rot % 2 then
-			if not canCross(preview, drag.floor, cell, leave) then
+			if not canCross(preview, drag.floor, cell, leave, fromLine) then
 				return "bridge", Reason.Occupied
 			end
 			return "bridge", if drag.bridges then Reason.Ok else BeltPlan.BRIDGE_LOCKED
 		elseif came == nil and leave == Grid.opposite(rot) then
 			-- Back the way its items come from.
-			return "turn", if canCross(preview, drag.floor, cell, rot) then Reason.Ok else Reason.Occupied
+			return "turn", if canCross(preview, drag.floor, cell, rot, false) then Reason.Ok else Reason.Occupied
 		end
 		return "turn", Reason.Ok
 	end
@@ -225,7 +227,9 @@ local function lay(
 					step.reason = Reason.Occupied
 				end
 			else
-				step.action, step.reason = reuse(preview, drag, cell, existing, came, leave)
+				local before = plan.steps[i - 1]
+				local fromLine = before ~= nil and before.rot == came
+				step.action, step.reason = reuse(preview, drag, cell, existing, came, leave, fromLine)
 			end
 			if step.action == "keep" then
 				step.rot = existing.rot

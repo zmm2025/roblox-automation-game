@@ -10,7 +10,9 @@ local Actions = require("../input/Actions")
 local Aim = require(script.Parent.Aim)
 local BuildTip = require("../ui/hud/BuildTip")
 local ChannelTags = require(script.Parent.ChannelTags)
+local BuildClient = require(script.Parent.Parent.sim.BuildClient)
 local Cues = require("../play/Cues")
+local Effects = require(script.Parent.Parent.factory.Effects)
 local FactoryView = require(script.Parent.Parent.factory.FactoryView)
 local Ghosts = require(script.Parent.Ghosts)
 local Grid = require(ReplicatedStorage.Shared.sim.Grid)
@@ -22,6 +24,7 @@ local Links = require(script.Parent.Links)
 local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
 local Orders = require(script.Parent.Orders)
 local Popups = require(script.Parent.Popups)
+local Ports = require(script.Parent.Ports)
 local Prices = require(ReplicatedStorage.Shared.rules.Prices)
 local Quote = require(script.Parent.Quote)
 local Reasons = require(script.Parent.Reasons)
@@ -35,6 +38,7 @@ local Theme = require("../ui/Theme")
 local ToolKeys = require(script.Parent.ToolKeys)
 local UpgradeKey = require(script.Parent.UpgradeKey)
 local Vide = require(ReplicatedStorage.Packages.Vide)
+local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
 
 local BuildMode = {}
 
@@ -56,6 +60,8 @@ local SOUTH = 2
 local UP = 1
 -- How many coins fly to the cash when something is sold back.
 local REFUND_COINS = 5
+-- The most puffs one clear makes.
+local PUFFS = 24
 
 -- The way round of what is in hand. Until the player turns it, it goes by what's around.
 local rot = SOUTH
@@ -113,6 +119,11 @@ local awayAt: number? = nil
 local refreshAt = 0
 -- When to look at the channel numbers again: at once after a tube is picked or set.
 local tagsAt = 0
+
+-- Shift with the Clear tool empties one belt rather than its whole run.
+local function isShiftDown(): boolean
+	return UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) or UserInputService:IsKeyDown(Enum.KeyCode.RightShift)
+end
 
 -- `text` says it instead of the reason's usual words, such as what is in the way.
 local function refuse(reason: string, text: string?)
@@ -272,6 +283,8 @@ local function lineUp(now: boolean?)
 		ready = Intent.move(preview, hand, building)
 	elseif tool == "remove" then
 		ready = Intent.remove(preview, hand, drag, pointed)
+	elseif tool == "clear" then
+		ready = Intent.clear(preview, hand, pointed, not isShiftDown())
 	elseif tool == "upgrade" then
 		ready = Intent.upgrade(preview, hand, drag, pointed)
 	elseif tool == "move" then
@@ -362,6 +375,44 @@ local function commit(ready: Intent.Intent?): boolean
 		end
 	end
 	return true
+end
+
+-- A puff over every belt that a clear empties, then the clear itself. Its items are thrown away.
+-- Z is Clear, and Ctrl+Z is Undo.
+local function isCtrlDown(): boolean
+	return UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) or UserInputService:IsKeyDown(Enum.KeyCode.RightControl)
+end
+
+local function clearAt(id: number, whole: boolean)
+	local preview = Orders.preview()
+	local building = preview and preview:building(id)
+	local kind = building and Kinds.of[building.typeId]
+	if preview == nil or building == nil or kind == nil or Ports.solid[kind] then
+		refuse("NotABelt")
+		return
+	end
+	local world = preview.world
+	local puffs = 0
+	for _, lane in world:run(preview.plotIndex, id) do
+		if (whole or lane.buildingId == id) and puffs < PUFFS then
+			local count = 0
+			world:forEachItem(preview.plotIndex, lane.floor, function(on)
+				if on == lane then
+					count += 1
+				end
+			end)
+			if count > 0 then
+				puffs += 1
+				local at = WorldConfig.cellToWorld(preview.plotIndex, lane.floor, lane.x, lane.z).Position
+				Effects.dust(at + Vector3.yAxis, 6 + 3 * count)
+			end
+		end
+	end
+	BuildClient.clearBelt(id, whole):onAnswer(function(ok, reason)
+		if not ok then
+			refuse(reason)
+		end
+	end)
 end
 
 -- Uses a tool on one building.
@@ -618,6 +669,10 @@ local function press()
 		end
 	elseif part == nil and tool == "place" then
 		pick(pointed)
+	elseif tool == "clear" then
+		if pointed then
+			clearAt(pointed, not isShiftDown())
+		end
 	elseif tool ~= "place" or (part == "belt" and mode ~= "touch") then
 		startDrag()
 	else
@@ -802,6 +857,8 @@ local function tap(point: Vector2)
 		return
 	elseif tool == "remove" then
 		useOn(id, Intent.remove)
+	elseif tool == "clear" then
+		clearAt(id, true)
 	elseif tool == "upgrade" then
 		buyUpgrade(id)
 	else
@@ -816,7 +873,17 @@ local function touchEnded(input: InputObject)
 	end
 	touches[input] = nil
 	local point = Aim.touch(input)
-	local isTap = os.clock() - touch.at < TAP_SECONDS and (point - touch.from).Magnitude < TAP_PIXELS
+	local isStill = (point - touch.from).Magnitude < TAP_PIXELS
+	local isTap = os.clock() - touch.at < TAP_SECONDS and isStill
+	if not isTap and isStill and Store.buildActive() and Store.buildTool() == "clear" then
+		-- A long press with the Clear tool empties just the belt under the finger.
+		local plotIndex, floor = Aim.standing()
+		local id = if plotIndex and floor then FactoryView.buildingFromRay(plotIndex, floor, Aim.ray(point)) else nil
+		if id then
+			clearAt(id, false)
+		end
+		return
+	end
 	if isTap then
 		if input == dragTouch or input == moveTouch then
 			letGo()
@@ -905,11 +972,23 @@ local function listen()
 	Input.onPressed("Remove", remove)
 	Input.onPressed("Move", move)
 	Input.onPressed("Upgrade", upgrade)
+	Input.onPressed("Clear", function()
+		if not isCtrlDown() then
+			useTool("clear", function(id)
+				clearAt(id, true)
+			end)
+		end
+	end)
 	Input.onPressed("RemoveHere", function()
 		BuildMode.toolHere("remove")
 	end)
 	Input.onPressed("MoveHere", function()
 		BuildMode.toolHere("move")
+	end)
+	Input.onPressed("ClearHere", function()
+		if not isCtrlDown() then
+			BuildMode.toolHere("clear")
+		end
 	end)
 	Input.onPressed("Copy", function()
 		local id = subject()

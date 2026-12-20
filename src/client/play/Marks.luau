@@ -9,7 +9,10 @@
 --   local mark = marks:take()   mark:tint(oreColor)   mark:place(foot, clock)   marks:give(mark)
 -- `mark.since` is when its word came up, by os.clock: set it back to one that has been up a while, so it is small.
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
 local Comfort = require("../state/Comfort")
+local Icons = require(ReplicatedStorage.Shared.Icons)
 local Theme = require("../ui/Theme")
 local WorldLabels = require("../ui/WorldLabels")
 
@@ -30,8 +33,12 @@ export type Mark = {
 	sparks: ParticleEmitter,
 	color: Color3,
 	tinted: Color3,
+	-- How much wider than usual its word is drawn: more than 1 for one with an icon and a few words.
+	wide: number,
 	tint: (self: Mark, color: Color3) -> (),
 	place: (self: Mark, foot: Vector3, clock: number) -> (),
+	-- Changes its word.
+	say: (self: Mark, text: string) -> (),
 }
 
 export type Pool = {
@@ -96,7 +103,7 @@ end
 
 local function place(self: Mark, foot: Vector3, clock: number)
 	local beat = Marks.breath(clock, Comfort.still())
-	local size = Marks.labelSize(os.clock() - self.since)
+	local size = Marks.labelSize(os.clock() - self.since) * Vector2.new(self.wide, 1)
 	local wanted = UDim2.fromOffset(math.round(size.X), math.round(size.Y))
 	if self.billboard.Size ~= wanted then
 		self.billboard.Size = wanted
@@ -119,7 +126,14 @@ local function tint(self: Mark, color: Color3)
 	self.tinted = color
 end
 
-local function newMark(name: string, color: Color3, text: string): Mark
+local function say(self: Mark, text: string)
+	if self.label.Text ~= text then
+		self.label.Text = text
+	end
+end
+
+-- `icon` goes at the start of its word, and `wide` makes room for more words.
+local function newMark(name: string, color: Color3, text: string, icon: string?, wide: number?): Mark
 	local folder = Instance.new("Folder")
 	folder.Name = name
 
@@ -223,6 +237,24 @@ local function newMark(name: string, color: Color3, text: string): Mark
 	stroke.Thickness = 2
 	stroke.Parent = label
 	label.Parent = pill
+	if icon then
+		local picture = Icons.get(icon)
+		local art = Instance.new("ImageLabel")
+		art.Name = "Icon"
+		art.BackgroundTransparency = 1
+		art.AnchorPoint = Vector2.new(0, 0.5)
+		art.Position = UDim2.fromScale(0.03, 0.5)
+		art.Size = UDim2.fromScale(0.9, 0.9)
+		art.SizeConstraint = Enum.SizeConstraint.RelativeYY
+		art.Image = picture.Image
+		art.ImageRectOffset = picture.ImageRectOffset
+		art.ImageRectSize = picture.ImageRectSize
+		art.ScaleType = Enum.ScaleType.Fit
+		art.Parent = pill
+		label.AnchorPoint = Vector2.new(1, 0.5)
+		label.Position = UDim2.fromScale(0.96, 0.5)
+		label.Size = UDim2.fromScale(0.78, 0.74)
+	end
 	-- Not drawn under the cash or the HUD's top strip.
 	WorldLabels.keepClear(billboard)
 
@@ -240,8 +272,10 @@ local function newMark(name: string, color: Color3, text: string): Mark
 		sparks = sparks,
 		color = color,
 		tinted = color,
+		wide = wide or 1,
 		tint = tint,
 		place = place,
+		say = say,
 	}
 	return (mark :: any) :: Mark
 end
@@ -254,7 +288,7 @@ local function show(mark: Mark, shown: boolean)
 end
 
 -- A pool of marks of one colour, with the same word on each, which makes no more than `most`.
-function Marks.pool(name: string, color: Color3, text: string, most: number): Pool
+function Marks.pool(name: string, color: Color3, text: string, most: number, icon: string?, wide: number?): Pool
 	local spare: { Mark } = {}
 	local pool = { made = 0 }
 	function pool.take(self: Pool): Mark
@@ -262,7 +296,7 @@ function Marks.pool(name: string, color: Color3, text: string, most: number): Po
 		if mark == nil then
 			assert(self.made < most, `Too many {name} marks`)
 			self.made += 1
-			mark = newMark(name, color, text)
+			mark = newMark(name, color, text, icon, wide)
 		end
 		local taken = mark :: Mark
 		taken.since = os.clock()

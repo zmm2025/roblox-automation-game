@@ -23,6 +23,7 @@ local TEXT: { [string]: string } = {
 	OutputSide = reasons.outputSide,
 	UnknownBuilding = reasons.gone,
 	BeltSpeed = reasons.beltSpeed,
+	NotABelt = reasons.notABelt,
 	BadTier = Strings.selection.maxTier,
 	RateLimited = Strings.errors.tooFast,
 }
