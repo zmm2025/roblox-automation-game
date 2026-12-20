@@ -3,7 +3,10 @@ import sys
 from pathlib import Path
 sys.dont_write_bytecode = True
 sys.path.insert(0,str(Path(__file__).resolve().parent))
+import json
 from upgrades import hardware
+import bpy
+from mesh import reset
 from castings import *
 
 
@@ -61,6 +64,8 @@ def verify(e):
     assert triangles<=e['triangle_budget'],e['id']
     if 'tray_deck_z_studs' in e:
         assert e['bounds_studs']['min'][2]==0
+        assert all(abs(v)<=s/2+.0001 for key in ('min','max') for v,s in
+                   zip(e['bounds_studs'][key], e['footprint_studs']))
         if e['id']=='core_intake_rollers':
             assert e['bounds_studs']['max'][2]==14
         # Check actual roller crowns and rail tips on every exposed grid edge.
@@ -73,7 +78,7 @@ def verify(e):
             for x in range(2-length//2,length//2,4):
                 m = transform(rz=side*pi/2) @ transform(x,-across/2)
                 for s in (-1,1):
-                    for pt in [(s*1.61,0,1.01),(s*1.51,0,.93),(s*1.23,.13,DECK_Z)]:
+                    for pt in [(s*1.51,0,.74),(s*1.61,0,1.01),(s*1.51,0,.93),(s*1.23,.13,DECK_Z)]:
                         assert tuple(round(v,3) for v in m@Vector(pt)) in verts,(e['id'],side,x,pt)
 
 

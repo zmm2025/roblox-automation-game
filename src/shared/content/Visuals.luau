@@ -286,7 +286,7 @@ local Visuals = {
 		},
 	} :: { [string]: Variant },
 
-	-- The arrows that run along a belt, by its Mk, and the trim on anything better than Mk 1.
+	-- Machine badges and upgrade sparks match the fitted trim. Belt arrows keep their own colours.
 	tierColors = { "#ffd23d", "#3de0ff", "#ffc53d" },
 	beltColors = { "#ffd23d", "#3de0ff", "#ff4df0" },
 	-- The belt surface, where the running arrows cover the modelled one.

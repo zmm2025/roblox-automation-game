@@ -6,8 +6,7 @@ sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT.parent
 sys.path[:0] = [str(SOURCE/f'kit{k}/scripts') for k in (3, 4, 2, 1)]
-from forms6 import *
-ROOT = Path(__file__).resolve().parents[1]
+from forms6 import band, lathe, B, G, S, T, Z, BLUE, EDGE, DECK, GOLD, ICE, TEAL, WHITE, Model, Vector, box, kit, pi, prism, rounded, transform, xf
 import core, machines, drill, forge, cracker, crafter, cash_portal
 
 FRAME, STEEL, SILVER = kit.FRAME, core.STEEL, core.SILVER
@@ -62,16 +61,18 @@ def throat(a, m, out, paint):
         for (x,z),(u,h) in zip(rail,rail[1:]):
             strip([(x,0,z),(x,.19,z)],[(u,0,h),(u,.19,h)],TEAL)
         panel([(sign*x,0,z) for x,z in (rail if sign<0 else reversed(rail))],TEAL)
-    # A continuous sloping seat for the enamel light. At the back a
-    # faceted pickup cylinder catches the cargo between the two cheeks.
+    # A continuous sloping seat for the enamel light.
     span = 1.43 if out else 1.61
     panel([(-span,.055,2.82),(span,.055,2.82),(span,.055,3.04),(-span,.055,3.04)],trim if out else STEEL)
-    panel([(-span,.055,3.04),(span,.055,3.04),(1.28,.86,3.62),(-1.28,.86,3.62)],body)
+    panel([(-span,.055,3.04),(span,.055,3.04),(1.28,.86,3.62),(-1.28,.86,3.62)],shade if out else FRAME)
     panel([(-span,.055,2.82),(-.56,1.56,2.82),(.56,1.56,2.82),(span,.055,2.82)],FRAME)
     for s in (-1,1):
         side = [(s*span,.055,2.82),(s*1.28,.86,2.82),(s*1.28,.86,3.62),(s*span,.055,3.04)]
         panel(side if s>0 else side[::-1],shade)
     panel([(-.5,1.51,.64),(.5,1.51,.64),(.5,1.51,2.84),(-.5,1.51,2.84)],shade)
+    # Finish the landing flush with the belt right up to the first roller.
+    panel([(-1.51,0,.74),(1.51,0,.74),(1.23,.115,.74),(-1.23,.115,.74)],DECK)
+    panel([(-1.51,0,.53),(1.51,0,.53),(1.51,0,.74),(-1.51,0,.74)],FRAME)
     # Only the upper facets of the rollers show above the bed.
     for i in range(3):
         y = .24+i*.44
@@ -98,8 +99,7 @@ def foundation(a, name):
         case(a,[(2.89,7.3,.98,.2),(3.35,7.64,1.06,.23),(3.61,7.26,.98,.2)],
              [FRAME,body],m=transform(0,-2.67))
     else:
-        # A common recessed drum behind the portals keeps the two throats
-        # at each corner open to one another.
+        # The recessed drum supports the upper casing between the hoppers.
         case(a,[(.6,w-3.1,d-3.1,.6),(1.09,w-3.1,d-3.1,.6),
                 (1.31,w-3.5,d-3.5,.72),(2.41,w-3.5,d-3.5,.72),
                 (2.62,w-3.1,d-3.1,.6),(3.05,w-3.1,d-3.1,.6)],
@@ -115,6 +115,12 @@ def foundation(a, name):
         for x in range(2-length//2,length//2,4):
             m = transform(rz=side*pi/2) @ transform(x,-across/2)
             throat(a,m,out,paint)
+        for x in range(4-length//2,length//2,4):
+            # The spine between two hoods carries the weight down to the floor.
+            m = transform(rz=side*pi/2) @ transform(x,-across/2)
+            profile = [(.20,.62),(1.31,.62),(1.31,3.58),(.78,3.58),(.20,2.94)]
+            a.loft(B,[xf([(u,y,z) for y,z in profile],m) for u in (-.59,.59)],
+                   [FRAME,shade,body,body,shade])
     if name == 'core_intake':
         case(a,[(.6,15.3,1.63,.33),(3.25,15.3,1.63,.33)],
              [STEEL],m=transform(0,3.12))
@@ -129,13 +135,13 @@ def machine(name):
     if name == 'core_intake':
         a.tint = kit.PINK
         core.coupling(a)
-        case(a,[(3.51,14.85,6.68,1.2),(3.83,15.34,7.19,1.3),
-                (5.19,15.34,7.19,1.3),(5.58,14.28,6.65,1.3)],
+        case(a,[(3.51,14.65,6.06,1.2),(3.83,14.84,6.18,1.3),
+                (5.19,14.84,6.18,1.3),(5.58,14.28,6.06,1.3)],
              [kit.GOLD,kit.GOLD,kit.WHITE])
-        case(a,[(3.88,15.44,7.3,1.3),(5.12,15.44,7.3,1.3)],
+        case(a,[(3.88,14.94,6.28,1.3),(5.12,14.94,6.28,1.3)],
              [WHITE],role=G)
         for x in (-4,0,4):
-            m = transform(x,-3.61,4.5,rx=pi/2,rz=0)
+            m = transform(x,-3.07,4.5,rx=pi/2,rz=0)
             prism(a,[(0,-.91),(.72,0),(0,.91),(-.72,0)],[(0,1),(.24,1),(.33,.84)],
                   [core.HONEY,kit.GOLD],m,cap=kit.GOLD)
             prism(a,[(0,-.52),(.44,0),(0,.52),(-.44,0)],[(.32,1),(.41,.86)],[WHITE],m,G)

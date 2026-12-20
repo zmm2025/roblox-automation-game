@@ -73,7 +73,26 @@ describe("the visuals", function()
 		end
 	end)
 
+	it("have distinct fitted hardware at every machine upgrade", function()
+		for _, def in Content.buildings do
+			local art = Visuals.buildings[def.id]
+			if def.width > 1 and #def.tiers > 1 then
+				local hardware = assert(art.hardware)
+				for level = 2, #def.tiers do
+					local name = assert(hardware[level])
+					expect(name ~= hardware[level - 1] and name ~= art.model).toBe(true)
+					expect(lock[name] ~= nil).toBe(true)
+				end
+			else
+				expect(art.hardware == nil).toBe(true)
+			end
+		end
+	end)
+
 	it("only name things that exist", function()
+		checkModel(Visuals.openings.hopper)
+		checkModel(Visuals.openings.shutter)
+		checkModel(Visuals.openings.outfeed)
 		for _, art in Visuals.buildings do
 			checkModel(art.model)
 			checkModel(art.left)

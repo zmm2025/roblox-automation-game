@@ -653,7 +653,7 @@ local function swing(building: Building, machine: Machine, alpha: number)
 		if not machine.slammed and machine.power > 0.5 then
 			machine.slammed = true
 			machine.flash = SLAM_FLASH
-			Effects.burst(building.drawn.origin * Vector3.new(0, 2.6, 0), Colors.of("#5bffb0"), 9)
+			Effects.burst(building.drawn.origin * Vector3.new(0, 4.4, -0.47), Colors.of("#5bffb0"), 9)
 		end
 	elseif through > 0.5 then
 		machine.slammed = false

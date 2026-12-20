@@ -4,7 +4,8 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from castings import *
-import photos
+import bpy, photos
+from forms6 import entries
 
 args = sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
 out = ROOT/'renders'
