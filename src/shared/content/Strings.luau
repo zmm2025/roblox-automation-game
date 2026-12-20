@@ -603,7 +603,6 @@ return {
 	},
 
 	build = {
-		hotbarHint = "Pick a part to build",
 		-- When a line first gets a drill's items to the Core.
 		connected = "Connected!",
 		place = "Place",
@@ -621,10 +620,9 @@ return {
 		moveHint = "Pick a building to move",
 		putDownHint = "Pick a new spot",
 		upgradeHint = "Pick a building to upgrade",
-		-- The line over the build bar while a tool is on: the tool, and what to do with it. The Stop button beside it puts
-		-- the tool away, as do right-click, Q and B.
+		-- The line over the build bar while a tool is on: the tool, and what to do with it. The tool's own key or button
+		-- again puts the tool away, as do right-click, Esc and B.
 		modeLine = "{tool}: {hint}",
-		stop = "Stop",
 		-- The Upgrade button on a building's card, and the tip over a building in the Upgrade tool: the same words.
 		offer = {
 			button = "Upgrade",

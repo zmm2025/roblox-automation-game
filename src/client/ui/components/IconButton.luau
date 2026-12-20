@@ -23,6 +23,8 @@ export type Props = {
 	tooltip: (string | () -> string?)?,
 	disabled: (() -> boolean)?,
 	breathe: (() -> boolean)?,
+	-- See Pressable.
+	still: boolean?,
 	radius: number?,
 	strokeColor: (Color3 | () -> Color3)?,
 	modifier: any,
@@ -43,6 +45,7 @@ return function(props: Props): any
 		lip = lip,
 		disabled = props.disabled,
 		breathe = props.breathe,
+		still = props.still,
 		tooltip = props.tooltip,
 		modifier = props.modifier,
 
