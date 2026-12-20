@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Comfort = require("../state/Comfort")
 local Eye = require(script.Parent.Eye)
 local Pieces = require(script.Parent.Pieces)
+local SoftGlow = require(script.Parent.SoftGlow)
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
 
 local Effects = {}
@@ -18,8 +19,8 @@ local RING_SECONDS = 0.35
 local REACH_STUDS = 160
 
 type Ring = { part: Part, at: CFrame, size: number, startedAt: number, seconds: number }
--- A soft pool of light: circles, one inside the next, each faint, so that it is brightest in the middle and has no edge.
-type Glow = { part: Part, circles: { Frame }, at: CFrame, size: number, startedAt: number, seconds: number }
+-- A soft pool of light on the floor (see SoftGlow), spreading a little as it fades.
+type Glow = { glow: SoftGlow.Glow, at: CFrame, size: number, startedAt: number, seconds: number }
 
 local host: Part? = nil
 local sparks: { ParticleEmitter } = {}
@@ -30,50 +31,8 @@ local nextSpark, nextDust, nextRing, nextGlow = 1, 1, 1, 1
 
 local GLOWS = 6
 local GLOW_SECONDS = 0.6
--- How many circles make one, and how see-through each is at its brightest: the outer ones the faintest.
-local GLOW_CIRCLES = 16
-local GLOW_FAINT = 0.975
-local GLOW_STRONG = 0.84
 -- Over the floor, so that it never flickers into it.
 local GLOW_LIFT = 0.08
-
--- How see-through a glow's circle is, from 1 (the middle) to GLOW_CIRCLES (the outside), `t` of the way through it.
-function Effects.glowSeen(circle: number, t: number): number
-	local share = (circle - 1) / math.max(GLOW_CIRCLES - 1, 1)
-	local base = GLOW_STRONG + (GLOW_FAINT - GLOW_STRONG) * share
-	return base + (1 - base) * math.clamp(t, 0, 1) ^ 2
-end
-
-local function newGlow(): Glow
-	local part = Pieces.block(Vector3.new(1, 0.05, 1), Color3.new(1, 1, 1))
-	part.Name = "Glow"
-	part.Transparency = 1
-	local surface = Instance.new("SurfaceGui")
-	surface.Face = Enum.NormalId.Top
-	surface.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
-	surface.CanvasSize = Vector2.new(100, 100)
-	surface.LightInfluence = 0
-	surface.Brightness = 2
-	surface.Parent = part
-	local circles = {}
-	for circle = 1, GLOW_CIRCLES do
-		-- The middle one is smallest. Drawn from the outside in, so each sits on the one round it.
-		local across = circle / GLOW_CIRCLES
-		local disc = Instance.new("Frame")
-		disc.AnchorPoint = Vector2.new(0.5, 0.5)
-		disc.Position = UDim2.fromScale(0.5, 0.5)
-		disc.Size = UDim2.fromScale(across, across)
-		disc.BorderSizePixel = 0
-		disc.BackgroundTransparency = 1
-		disc.ZIndex = GLOW_CIRCLES - circle + 1
-		local round = Instance.new("UICorner")
-		round.CornerRadius = UDim.new(0.5, 0)
-		round.Parent = disc
-		disc.Parent = surface
-		circles[circle] = disc
-	end
-	return { part = part, circles = circles, at = CFrame.identity, size = 1, startedAt = 0, seconds = GLOW_SECONDS }
-end
 
 local perSecond = 8
 local allowance = 0
@@ -188,10 +147,8 @@ function Effects.glow(position: Vector3, color: Color3, size: number, seconds: n
 	glow.size = size
 	glow.startedAt = os.clock()
 	glow.seconds = seconds or GLOW_SECONDS
-	for _, disc in glow.circles do
-		disc.BackgroundColor3 = color
-	end
-	glow.part.Parent = host
+	glow.glow:tint(color)
+	glow.glow.part.Parent = host
 end
 
 function Effects.setRate(burstsPerSecond: number)
@@ -201,18 +158,16 @@ end
 function Effects.frame(now: number, dt: number)
 	allowance = math.min(allowance + perSecond * dt, perSecond / 2)
 	for _, glow in glows do
-		local part = glow.part
+		local part = glow.glow.part
 		if part.Parent then
 			local t = (now - glow.startedAt) / glow.seconds
 			if t >= 1 then
 				part.Parent = nil
 			else
 				local size = glow.size * (0.7 + 0.3 * (1 - (1 - t) ^ 2))
-				part.Size = Vector3.new(size, 0.05, size)
+				part.Size = Vector3.new(size, SoftGlow.THICK, size)
 				part.CFrame = glow.at
-				for circle, disc in glow.circles do
-					disc.BackgroundTransparency = Effects.glowSeen(circle, t)
-				end
+				glow.glow:fade(t)
 			end
 		end
 	end
@@ -250,7 +205,13 @@ function Effects.start(parent: Instance)
 		rings[i] = { part = ring, at = CFrame.identity, size = 1, startedAt = 0, seconds = RING_SECONDS }
 	end
 	for i = 1, GLOWS do
-		glows[i] = newGlow()
+		glows[i] = {
+			glow = SoftGlow.new(Color3.new(1, 1, 1)),
+			at = CFrame.identity,
+			size = 1,
+			startedAt = 0,
+			seconds = GLOW_SECONDS,
+		}
 	end
 end
 
@@ -259,7 +220,7 @@ function Effects.stop()
 		ring.part:Destroy()
 	end
 	for _, glow in glows do
-		glow.part:Destroy()
+		glow.glow.part:Destroy()
 	end
 	if host then
 		host:Destroy()
