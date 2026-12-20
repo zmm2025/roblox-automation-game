@@ -61,6 +61,8 @@ export type Slab = {
 	color: Color3,
 	corner: boolean,
 	alongX: boolean,
+	-- Lit up, for a highlight that has to stand out over items and belts, such as the run the Clear tool would empty.
+	glow: boolean?,
 }
 
 -- `lift` raises it, in studs: a bridge's two lanes each get one, at their own height.
@@ -115,6 +117,7 @@ local SLAB_LIFT = 0.82
 local SLAB_HEIGHT = 0.04
 local SLAB_ACROSS = 3
 local SLAB_TRANSPARENCY = 0.45
+local GLOW_TRANSPARENCY = 0.25
 -- How much of the colour for good or bad a ghost takes on.
 local GOOD_TINT = 0.45
 local BAD_TINT = 0.9
@@ -300,7 +303,8 @@ local function showSlabs(plotIndex: number, list: { Slab })
 			else Vector3.new(across, SLAB_HEIGHT, long)
 		part.CFrame = WorldConfig.cellToWorld(plotIndex, slab.floor, x, z) * CFrame.new(0, SLAB_LIFT, 0)
 		part.Color = slab.color
-		part.Transparency = SLAB_TRANSPARENCY
+		part.Material = if slab.glow then Enum.Material.Neon else Enum.Material.SmoothPlastic
+		part.Transparency = if slab.glow then GLOW_TRANSPARENCY else SLAB_TRANSPARENCY
 		part.Parent = folder
 	end
 	for i = #list + 1, #slabs do

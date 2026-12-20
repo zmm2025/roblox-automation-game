@@ -77,7 +77,7 @@ local NOT_A_BELT = "NotABelt"
 -- How high over a bridge's cell the arrows for its two lanes float, on top of an arrow's usual height.
 local BRIDGE_UPPER_LIFT = 2.6
 local BRIDGE_LOWER_LIFT = -0.8
--- How far along its lane, in cells, the lower arrow sits from the bridge's middle.
+-- How far along its lane, in cells, the lower lane's arrows sit from the bridge's middle.
 local BRIDGE_LOWER_OUT = 0.6
 
 -- How far over a building its price goes.
@@ -146,20 +146,22 @@ end
 -- the lower one under it, so that how the two cross can be told by looking. `cross` is the way the crossing lane goes.
 local function addBridgeArrows(intent: Intent, floor: number, x: number, z: number, rot: number, cross: number)
 	local upper = if cross == (rot + 3) % 4 then cross else rot
-	for _, dir in { rot, cross } do
-		local isUpper = dir == upper
-		-- The upper one over the middle of the deck; the lower one where its lane comes out from under the arch, as
-		-- the deck would hide it in the middle.
-		local along = if isUpper then -0.15 else BRIDGE_LOWER_OUT
+	local lower = if upper == rot then cross else rot
+	local function add(dir: number, along: number, color: Color3, lift: number)
 		table.insert(intent.scene.arrows, {
 			floor = floor,
 			x = x + Grid.DX[dir + 1] * along,
 			z = z + Grid.DZ[dir + 1] * along,
 			dir = dir,
-			color = if isUpper then Mouths.GIVE else Mouths.TAKE,
-			lift = if isUpper then BRIDGE_UPPER_LIFT else BRIDGE_LOWER_LIFT,
+			color = color,
+			lift = lift,
 		})
 	end
+	-- The upper lane's over the middle of the deck. The deck hides the middle of the lower lane, so its arrows sit
+	-- where it goes in under the arch and where it comes out, and one of them shows from any side.
+	add(upper, -0.15, Mouths.GIVE, BRIDGE_UPPER_LIFT)
+	add(lower, -BRIDGE_LOWER_OUT, Mouths.TAKE, BRIDGE_LOWER_LIFT)
+	add(lower, BRIDGE_LOWER_OUT, Mouths.TAKE, BRIDGE_LOWER_LIFT)
 end
 
 -- Which way a bridge's crossing lane will go, as the simulation decides it (see sim/Links): away from whatever feeds it
@@ -794,6 +796,7 @@ function Intent.clear(preview: Preview.Preview, hand: Hand, pointed: number?, wh
 				color = Ghosts.BLUE,
 				corner = true,
 				alongX = false,
+				glow = true,
 			})
 		end
 	end
