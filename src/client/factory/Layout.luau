@@ -60,6 +60,9 @@ export type Look = {
 	open: Open?,
 	-- Machines and sellers only: the ways in that something sends items into, by Layout.slot.
 	fed: { [string]: boolean }?,
+	-- Machines only: the ways out that something takes items from, by Layout.slot. Nil when it isn't known, and then
+	-- every way out counts as used.
+	sent: { [string]: boolean }?,
 	-- The same for two looks that are drawn alike.
 	key: string,
 }
@@ -170,6 +173,69 @@ function Layout.fed(view: View, building: Building): ({ [string]: boolean }?, st
 	return if any then fed else nil, key
 end
 
+-- Whether what is on a cell takes in items that come from the cell on its side `from`. The same as Links.receiver.
+function Layout.takes(view: View, building: any?, floor: number, x: number, z: number, from: number): boolean
+	if building == nil then
+		return false
+	end
+	local kind = view.kinds[building.typeId]
+	local rot = building.rot
+	-- The way the items are going.
+	local dir = (from + 2) % 4
+	if kind == "belt" then
+		return from ~= rot
+	elseif kind == "splitter" or kind == "sorter" then
+		return dir == rot
+	elseif kind == "lift" then
+		return dir == rot and floor == building.floor
+	elseif kind == "tube_in" then
+		return true
+	elseif kind == "bridge" then
+		return dir == rot or dir == Layout.crossing(view, building)
+	elseif kind == "drill" or kind == "tube_out" then
+		return false
+	end
+	local openingsOf = view.openings
+	if openingsOf == nil then
+		return false
+	end
+	for _, opening in openingsOf(building.typeId, rot) do
+		if
+			opening.way == "in"
+			and opening.dir == from
+			and building.x + opening.x == x
+			and building.z + opening.z == z
+		then
+			return true
+		end
+	end
+	return false
+end
+
+-- The ways out of a building that something next to it takes items from, and a key that is the same for the same ones.
+-- Nil when the view doesn't know where a building's ways out are.
+function Layout.sent(view: View, building: Building): ({ [string]: boolean }?, string)
+	local openingsOf = view.openings
+	if openingsOf == nil then
+		return nil, ""
+	end
+	local sent: { [string]: boolean } = {}
+	local key = ""
+	for _, opening in openingsOf(building.typeId, building.rot) do
+		if opening.way == "out" then
+			local x = building.x + opening.x + DX[opening.dir + 1]
+			local z = building.z + opening.z + DZ[opening.dir + 1]
+			local other = view.at(building.floor, x, z)
+			if Layout.takes(view, other, building.floor, x, z, (opening.dir + 2) % 4) then
+				local slot = Layout.slot(opening)
+				sent[slot] = true
+				key ..= `s{slot}`
+			end
+		end
+	end
+	return sent, key
+end
+
 function Layout.look(view: View, building: Building): Look
 	local kind = view.kinds[building.typeId]
 	if kind == "bridge" then
@@ -177,6 +243,7 @@ function Layout.look(view: View, building: Building): Look
 		return { bend = "straight", turn = turn, downFrom = {}, up = false, open = nil, key = tostring(turn) }
 	elseif kind ~= "belt" then
 		local fed, key = Layout.fed(view, building)
+		local sent, sentKey = Layout.sent(view, building)
 		return {
 			bend = "straight",
 			turn = building.rot,
@@ -184,7 +251,8 @@ function Layout.look(view: View, building: Building): Look
 			up = false,
 			open = nil,
 			fed = fed,
-			key = `{building.rot}{key}`,
+			sent = sent,
+			key = `{building.rot}{key}{sentKey}`,
 		}
 	end
 

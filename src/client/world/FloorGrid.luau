@@ -9,22 +9,33 @@ local RunService = game:GetService("RunService")
 
 local Comfort = require("../state/Comfort")
 local GridShow = require(script.Parent.GridShow)
-local LayerPalettes = require(ReplicatedStorage.Shared.LayerPalettes)
 local Store = require("../state/Store")
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
 
 local FloorGrid = {}
 
-local LINE_WIDTH = 0.14
+-- A blueprint over the floor, not part of it: thin, see-through, faintly glowing lines in one cool colour on every
+-- layer, the thicker ones every few cells a little brighter.
+local MINOR_WIDTH = 0.1
+local MAJOR_WIDTH = 0.18
+-- How much of a line shows when the grid is fully in: about 20% for the thin ones and 45% for the thick ones.
+local MINOR_SEEN = 0.2
+local MAJOR_SEEN = 0.45
+local MINOR_COLOR = Color3.fromHex("#8fe3ff")
+local MAJOR_COLOR = Color3.fromHex("#4fd2ff")
 -- Every this many cells, a thicker line.
 local MAJOR = 4
--- Over the build floor's pattern (see Scenery.ground and FloorSurface), which is no more than 0.07 up.
-local LIFT = 0.1
+-- The lines are flat, a hundredth of a stud thick, so no side of one shows from any angle. They lie just over the
+-- floor's marks (FloorSurface.MARK_TOP, 0.05), so nothing on the floor cuts through them, and the lines that run one
+-- way sit a hundredth under the lines that cross them, so the two never fight where they meet.
+local THICK = 0.01
+local LIFT = 0.07
+local CROSS_DROP = 0.01
 -- How far the build floor's pattern fades towards nothing while the grid shows, so the grid, the ghost and the marks
 -- read over it.
 local PATTERN_FADE = 0.75
 
-type Line = { part: Part, offset: CFrame, major: boolean }
+type Line = { part: Part, offset: CFrame, seen: number }
 
 local function buildLines(parent: Instance): { Line }
 	local lines = {}
@@ -32,7 +43,7 @@ local function buildLines(parent: Instance): { Line }
 	for i = 1, WorldConfig.GRID - 1 do
 		local major = i % MAJOR == 0
 		local along = i * WorldConfig.CELL
-		local width = if major then LINE_WIDTH * 2 else LINE_WIDTH
+		local width = if major then MAJOR_WIDTH else MINOR_WIDTH
 		for _, turned in { false, true } do
 			local part = Instance.new("Part")
 			part.Name = "GridLine"
@@ -41,15 +52,16 @@ local function buildLines(parent: Instance): { Line }
 			part.CanQuery = false
 			part.CanTouch = false
 			part.CastShadow = false
-			part.Material = Enum.Material.SmoothPlastic
-			part.Size = Vector3.new(width, 0.05, size)
+			part.Material = Enum.Material.Neon
+			part.Color = if major then MAJOR_COLOR else MINOR_COLOR
+			part.Size = Vector3.new(width, THICK, size)
 			part.Parent = parent
 			table.insert(lines, {
 				part = part,
 				offset = if turned
-					then CFrame.new(size / 2, LIFT - 0.02, along) * CFrame.Angles(0, math.pi / 2, 0)
+					then CFrame.new(size / 2, LIFT - CROSS_DROP, along) * CFrame.Angles(0, math.pi / 2, 0)
 					else CFrame.new(along, LIFT, size / 2),
-				major = major,
+				seen = if major then MAJOR_SEEN else MINOR_SEEN,
 			})
 		end
 	end
@@ -90,13 +102,8 @@ function FloorGrid.start()
 			end
 		end
 		local origin = WorldConfig.floorOrigin(plotIndex, floor)
-		local palette = LayerPalettes[floor]
-		local base = Color3.fromHex(palette.floor)
-		local minor = base:Lerp(Color3.new(1, 1, 1), 0.25)
-		local major = base:Lerp(Color3.fromHex(palette.accent), 0.6)
 		for _, line in lines do
 			line.part.CFrame = origin * line.offset
-			line.part.Color = if line.major then major else minor
 		end
 	end
 
@@ -115,7 +122,7 @@ function FloorGrid.start()
 	local function fade(to: number)
 		level = to
 		for _, line in lines do
-			line.part.Transparency = 1 - level
+			line.part.Transparency = 1 - level * line.seen
 		end
 		for _, part in patterns do
 			shade(part, level)

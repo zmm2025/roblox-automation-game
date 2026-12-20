@@ -2,6 +2,7 @@
 -- The rollers and the flared castings are part of the machine mesh. Only their
 -- moving shutters and independently lit direction inserts need separate parts.
 
+local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Colors = require(script.Parent.Colors)
@@ -17,6 +18,9 @@ local Mouths = {}
 Mouths.TAKE = Colors.of(Visuals.openings.take)
 Mouths.GIVE = Colors.of(Visuals.openings.give)
 Mouths.ATTRIBUTE = "Opening"
+-- A way out that nothing takes from. It is shut outside build mode, so a working machine never looks like it is
+-- missing a Belt, and open in it, as a place a Belt could go. See SpareOutlets.
+Mouths.SPARE = "SpareOutlet"
 
 local CELL = WorldConfig.CELL
 local LIT = Colors.scale(Colors.of(Visuals.openings.lit), 0.85)
@@ -28,13 +32,15 @@ local function light(part: BasePart, on: boolean)
 	part.Color = if on then LIT else QUIET
 end
 
--- Each insert has its origin at the middle of the grid edge, looking out.
+-- Each insert has its origin at the middle of the grid edge, looking out. `sent` has the ways out that something takes
+-- from (see Layout.sent); without it, every way out counts as used.
 function Mouths.build(
 	openings: { Openings.Opening },
 	width: number,
 	depth: number,
 	fed: { [string]: boolean }?,
-	loud: boolean?
+	loud: boolean?,
+	sent: { [string]: boolean }?
 ): { Made }
 	local list: { Made } = {}
 	for _, opening in openings do
@@ -62,13 +68,23 @@ function Mouths.build(
 			lamp.Color = AMBER
 			lamp.Material = Enum.Material.Neon
 			insert(Visuals.openings.shutter, "OutfeedShutter").Transparency = 1
+			if sent ~= nil and not sent[slot] then
+				CollectionService:AddTag(lamp, Mouths.SPARE)
+			end
 		end
 	end
 	return list
 end
 
-function Mouths.of(typeId: string, rot: number, width: number, depth: number, fed: { [string]: boolean }?): { Made }
-	return Mouths.build(Openings.of(typeId, rot), width, depth, fed)
+function Mouths.of(
+	typeId: string,
+	rot: number,
+	width: number,
+	depth: number,
+	fed: { [string]: boolean }?,
+	sent: { [string]: boolean }?
+): { Made }
+	return Mouths.build(Openings.of(typeId, rot), width, depth, fed, nil, sent)
 end
 
 -- Build mode can expose a spare outlet independently of its neighbours.
