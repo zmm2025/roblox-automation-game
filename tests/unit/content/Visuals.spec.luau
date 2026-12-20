@@ -27,6 +27,27 @@ local function checkModel(name: string?)
 end
 
 describe("the visuals", function()
+	it("keep the pointer tip at its pivot and the new ore inside two cells", function()
+		local models = serde.decode("json", fs.readFile("assets/source/world/manifest.json"))
+		local bounds: { [string]: any } = {}
+		for _, model in models.assets do
+			bounds[model.id] = model.bounds_studs
+		end
+		local pointer = bounds[Visuals.guidePointer]
+		expect(pointer.min[3]).toBe(0)
+		expect(pointer.size[1]).toBeCloseTo(4.8)
+		expect(pointer.size[3]).toBeCloseTo(4.7)
+		expect(pointer.size[2] > 1).toBe(true)
+		for _, item in { "sporeglass_ore", "geode" } do
+			local ore = bounds[Visuals.nodes[item]]
+			local scale = if item == "geode" then 1 else Visuals.nodeScale[2]
+			expect(ore.min[3]).toBe(0)
+			for axis = 1, 2 do
+				expect(math.max(-ore.min[axis], ore.max[axis]) * scale <= 4).toBe(true)
+			end
+		end
+	end)
+
 	it("cover every building", function()
 		for _, def in Content.buildings do
 			local art = Visuals.buildings[def.id]
@@ -92,6 +113,9 @@ describe("the visuals", function()
 		end
 		checkModel(Visuals.core)
 		checkModel(Visuals.liftPad)
+		checkModel(Visuals.guidePointer)
+		checkModel(Visuals.titleConveyor)
+		checkModel(Visuals.titleCleat)
 		expect(missing).toEqual({})
 	end)
 

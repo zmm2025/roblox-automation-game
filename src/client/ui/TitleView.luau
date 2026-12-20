@@ -12,12 +12,14 @@ local TweenService = game:GetService("TweenService")
 local Button = require("./components/Button")
 local Comfort = require("../state/Comfort")
 local Icon = require("./components/Icon")
+local Kit = require(ReplicatedStorage.Shared.Kit)
 local Label = require("./components/Label")
 local Motion = require("./Motion")
 local New = require("./New")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Theme = require("./Theme")
 local Vide = require(ReplicatedStorage.Packages.Vide)
+local Visuals = require(ReplicatedStorage.Shared.content.Visuals)
 local Viewport = require("./Viewport")
 
 export type Props = {
@@ -182,28 +184,32 @@ end
 
 -- A short belt under the name, with finds riding along it.
 local function Belt(sizes: Sizes): any
-	local slats: { Frame } = {}
 	local riders: { GuiObject } = {}
-	local track: Frame = New("Frame")({
+	-- Look slightly down across the front bearings. A distant camera keeps the two ends the same size.
+	local camera = Instance.new("Camera")
+	local focus = Vector3.new(0, 0.54, 0)
+	camera.CFrame = CFrame.lookAt(focus + Vector3.new(0, 38, 100), focus)
+	local height = sizes.belt.X * 2.6 / 33
+	camera.FieldOfView = math.deg(2 * math.atan(1.3 / (camera.CFrame.Position - focus).Magnitude))
+	local track: ViewportFrame = New("ViewportFrame")({
 		Name = "Track",
-		BackgroundColor3 = Theme.fills.panelDeep.bottom,
-		Size = UDim2.fromScale(1, 1),
-		ClipsDescendants = true,
-		New("UICorner")({ CornerRadius = UDim.new(0, Theme.radius.small) }),
-		New("UIStroke")({ Color = Theme.colors.ink, Thickness = Theme.stroke.thick }),
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(sizes.belt.X, height),
+		CurrentCamera = camera,
+		Ambient = Color3.fromRGB(205, 201, 232),
+		LightColor = Color3.fromRGB(255, 240, 214),
+		LightDirection = Vector3.new(0.45, -1, -0.6),
+		camera,
 	})
+	local front = CFrame.Angles(0, math.pi, 0)
+	Kit.place(track, Visuals.titleConveyor, front)
+	local slats: { BasePart } = {}
 	for index = 1, SLATS do
-		local slat = New("Frame")({
-			Name = `Slat{index}`,
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0, 0.5),
-			Size = UDim2.fromScale(0.012, 0.62),
-			Rotation = 18,
-			BorderSizePixel = 0,
-			BackgroundColor3 = if index % 2 == 0 then Theme.layers[1].glow else Theme.layers[1].accent,
-		})
-		slat.Parent = track
-		table.insert(slats, slat)
+		local cleat = Kit.place(track, Visuals.titleCleat, front).Body
+		cleat.Name = `Slat{index}`
+		table.insert(slats, cleat)
 	end
 	local frame: Frame = New("Frame")({
 		Name = "Belt",
@@ -230,7 +236,11 @@ local function Belt(sizes: Sizes): any
 		local width = sizes.belt.X
 		for index, slat in slats do
 			local x = ((index - 1) / SLATS * width + moved) % width
-			slat.Position = UDim2.new(0, x, 0.5, 0)
+			-- Wrap down around the two end rollers rather than popping off the top.
+			local along = (x / width - 0.5) * 33
+			local axle = math.clamp(along, -15.36, 15.36)
+			local angle = math.clamp((along - axle) / 0.49, -math.pi / 2, math.pi / 2)
+			slat.CFrame = CFrame.new(axle, 0.54, 0) * CFrame.Angles(0, 0, -angle) * CFrame.new(0, 0.47, 0) * front
 		end
 		local gap = width / #riders
 		for index, rider in riders do
