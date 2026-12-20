@@ -481,7 +481,9 @@ local function mark(subject: Subject?)
 			return
 		end
 	elseif subject and subject.cells then
-		HoverMark.cells(subject.cells)
+		local cells = subject.cells
+		local model = if subject.building then FactoryView.buildingModel(cells.plotIndex, subject.building) else nil
+		HoverMark.cells(cells, model)
 		return
 	end
 	HoverMark.hide()

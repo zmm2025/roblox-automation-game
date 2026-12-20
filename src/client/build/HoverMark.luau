@@ -1,7 +1,9 @@
 --!strict
 -- The square round what the inspect card is about: four still bars of light round a building's cells, in the look of
 -- build mode's square round the spot to build on, or a small one round an item on a belt that moves along with it. So
--- which thing the card is about is plain without reading it. Drawn in the same frame as the pointer arrives.
+-- which thing the card is about is plain without reading it. Drawn in the same frame as the pointer arrives. A
+-- building also gets a soft glow of the same gold over itself, so the highlight still shows when something in front
+-- hides the square on the floor.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -25,8 +27,37 @@ local ITEM_STUDS = 2.4
 local ITEM_DROP = 0.45
 local TRANSPARENCY = 0.15
 
+-- How see-through the glow over a building is.
+local GLOW = 0.72
+
 local bars: { Part } = {}
 local folder: Folder? = nil
+local glow: Highlight? = nil
+
+local function glowOn(model: Model?)
+	if model == nil then
+		if glow then
+			glow.Adornee = nil
+			glow.Enabled = false
+		end
+		return
+	end
+	local made: Highlight
+	if glow then
+		made = glow
+	else
+		made = Instance.new("Highlight")
+		made.Name = "HoverGlow"
+		made.FillColor = COLOR
+		made.FillTransparency = GLOW
+		made.OutlineTransparency = 1
+		made.DepthMode = Enum.HighlightDepthMode.Occluded
+		made.Parent = folder
+		glow = made
+	end
+	made.Adornee = model
+	made.Enabled = true
+end
 
 local function ready(): { Part }
 	if folder == nil then
@@ -61,7 +92,8 @@ local function frame(middle: CFrame, across: number, deep: number, thick: number
 	end
 end
 
-function HoverMark.cells(cells: Cells)
+-- `model`, when given, is the building's own model, which gets the glow.
+function HoverMark.cells(cells: Cells, model: Model?)
 	local middle = WorldConfig.cellToWorld(
 		cells.plotIndex,
 		cells.floor,
@@ -69,16 +101,19 @@ function HoverMark.cells(cells: Cells)
 		cells.z + (cells.depth - 1) / 2
 	) * CFrame.new(0, LIFT, 0)
 	frame(middle, cells.width * CELL + MARGIN, cells.depth * CELL + MARGIN, THICK)
+	glowOn(model)
 end
 
 function HoverMark.item(at: Vector3)
 	frame(CFrame.new(at - Vector3.yAxis * ITEM_DROP), ITEM_STUDS, ITEM_STUDS, THICK * 0.7)
+	glowOn(nil)
 end
 
 function HoverMark.hide()
 	for _, bar in bars do
 		bar.Parent = nil
 	end
+	glowOn(nil)
 end
 
 return HoverMark
