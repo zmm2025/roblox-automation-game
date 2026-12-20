@@ -41,8 +41,8 @@ local function tint(self: Glow, color: Color3)
 	end
 end
 
--- `onTop` draws it over whatever stands in front of it, such as a machine.
-function SoftGlow.new(color: Color3, onTop: boolean?): Glow
+-- Never drawn always on top: a SurfaceGui like this one set so isn't drawn at all, as seen in Studio.
+function SoftGlow.new(color: Color3): Glow
 	local part = Pieces.block(Vector3.new(1, SoftGlow.THICK, 1), Color3.new(1, 1, 1))
 	part.Name = "Glow"
 	part.Transparency = 1
@@ -52,7 +52,6 @@ function SoftGlow.new(color: Color3, onTop: boolean?): Glow
 	surface.CanvasSize = Vector2.new(100, 100)
 	surface.LightInfluence = 0
 	surface.Brightness = 2
-	surface.AlwaysOnTop = onTop == true
 	surface.Parent = part
 	local circles = {}
 	for circle = 1, SoftGlow.CIRCLES do

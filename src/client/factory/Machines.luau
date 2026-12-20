@@ -247,7 +247,7 @@ end
 -- A soft pool of light on the floor and a few words over it, pulsing, where a line stops. It shows through the Core and
 -- the machines in front of it, and has no edge: never a ring with a line round it.
 local function newBreak(): BreakMark
-	local glow = SoftGlow.new(Colors.of(Visuals.lineBreak), true)
+	local glow = SoftGlow.new(Colors.of(Visuals.lineBreak))
 	local ring = glow.part
 	ring.Name = "LineBreak"
 	ring.CFrame = HIDDEN
