@@ -935,11 +935,12 @@ return {
 			chip = "Hyper Vein {count}/{target}",
 			-- The same where there's no room for its name.
 			chipShort = "{count}/{target}",
-			-- Over the vein itself, after a pickaxe: the hits still to go, what they win, and the time left.
+			-- Over the vein itself, after a pickaxe: the hits still to go, what they win, and the time left. A line break
+			-- makes the label taller.
 			marker = "HYPER VEIN",
-			markerLine = "{hits} hits = {times}x floor  {time}",
+			markerLine = "{hits} hits = {times}x speed\non this floor  {time}",
 			-- The same over a rock with a Drill on it: it is still hit by hand.
-			markerDrill = "Hit the Drill! {hits} = {times}x floor  {time}",
+			markerDrill = "Hit the Drill!\n{hits} hits = {times}x speed\non this floor  {time}",
 			-- Once the floor is overcharged: what each hit gives now.
 			markerDone = "{ore}x ore  {time}",
 			-- To its owner, when someone else hits it.
@@ -1083,6 +1084,9 @@ return {
 		bottleneck_more = "Add a second {part}",
 		-- A machine fed two things on one belt: see the guide's `bottleneck_sides`.
 		bottleneck_sides = "Feed inputs from separate sides",
+		-- Once, when a run of Belts into a machine stays full though the machine works flat out. On a phone, the second.
+		belt_backed_up = "Belt backed up? Press Z and click it to clear",
+		belt_backed_up_touch = "Belt backed up? Tap Clear, then the Belt",
 	},
 	tipChip = {
 		dismiss = "Tap to hide",

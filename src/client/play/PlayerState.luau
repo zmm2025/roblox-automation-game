@@ -209,7 +209,7 @@ local function hearReward(reward: any)
 		-- which points at it.
 		local isFirst = reward.variant == "shiny" and not hasSeenShiny
 		hasSeenShiny = hasSeenShiny or isFirst
-		Reveals.announce(reward.variant, isFirst)
+		Reveals.announce(reward.variant, isFirst, reward.item)
 	elseif reward.kind == "Discovery" then
 		-- Its card makes the sound.
 		CodexState.discovered(reward.item, reward.variant)

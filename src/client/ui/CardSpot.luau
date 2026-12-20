@@ -190,14 +190,45 @@ end
 -- How far down and to the right of the pointer the card sits, outside build mode.
 CardSpot.POINTER = { x = 22, y = 24 }
 
--- Outside build mode: always at the same place by the pointer, down and to the right of it, and slid along to stay on
--- the screen, under the chips along the top. It never jumps to another side, so it is always where the eye expects it.
+-- Always at the same place by the pointer, down and to the right of it, and slid along to stay on the screen, under the
+-- chips along the top. It never jumps to another side, so it is always where the eye expects it. Near the bottom of
+-- the screen it slides up clear of the build bar, the tools and the notices, so that it never covers them.
 function CardSpot.pointer(hud: Hud, size: Point, point: Point): Spot
 	local placed = hud.placed
 	local edge = CardSpot.EDGE
 	local topmost = placed.chips.top + placed.chips.height + edge
 	local left = math.clamp(point.x + CardSpot.POINTER.x, edge, math.max(edge, hud.screen.x - edge - size.x))
 	local top = math.clamp(point.y + CardSpot.POINTER.y, topmost, math.max(topmost, hud.screen.y - edge - size.y))
+	local below: { Rect } = {}
+	for _, one in { placed.bar, placed.tools } :: { Rect? } do
+		if one then
+			table.insert(below, one)
+		end
+	end
+	for _, one in (hud.extra or {}) :: { Rect } do
+		table.insert(below, one)
+	end
+	-- Up past one of them, or right past it where that is the shorter way, as past the tools down the left of a phone.
+	-- Each slide can bring it onto another of them: a few passes settle it.
+	local rightmost = hud.screen.x - edge - size.x
+	for _ = 1, #below + 1 do
+		local moved = false
+		for _, one in below do
+			if covered(rect(left, top, size), one) > 0 then
+				local lifted = math.max(topmost, one.top - edge - size.y)
+				local pushed = one.right + edge
+				local canPush = pushed <= rightmost and pushed > left
+				if canPush and (lifted >= top or pushed - left < top - lifted) then
+					left, moved = pushed, true
+				elseif lifted < top then
+					top, moved = lifted, true
+				end
+			end
+		end
+		if not moved then
+			break
+		end
+	end
 	return { left = left, top = top }
 end
 

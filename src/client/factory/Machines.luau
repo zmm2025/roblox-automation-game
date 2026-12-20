@@ -20,6 +20,7 @@ local Kinds = require(script.Parent.Kinds)
 local Preview = require(script.Parent.Parent.build.Preview)
 local Sim = require(ReplicatedStorage.Shared.sim.Sim)
 local Stall = require(script.Parent.Stall)
+local SoftGlow = require(script.Parent.SoftGlow)
 local Store = require("../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Text = require(ReplicatedStorage.Shared.util.Text)
@@ -109,8 +110,8 @@ local BADGE_LIFT = 0.5
 -- The arrow out of the front.
 local ARROW_SIZE = Vector3.new(0.45, 0.3, 1.7)
 local ARROW_COLOR = Color3.fromHex("#f4ff3b")
--- The ring where a line stops.
-local BREAK_STUDS = 3.6
+-- The soft pool of light where a line stops, across. Wider than a ring was, as its edge fades away.
+local BREAK_STUDS = 5
 local MOST_BREAKS = 4
 -- The words over it, in studs. It can be seen from anywhere on the floor, through anything.
 local BREAK_LABEL = Vector2.new(9, 1.7)
@@ -128,7 +129,7 @@ local spareFuel: { BillboardGui } = {}
 local spareTags: { BillboardGui } = {}
 -- The Mk over an upgraded building in build mode, in studs.
 local TAG_STUDS = Vector2.new(3.4, 1.5)
-type BreakMark = { ring: BasePart, gui: BillboardGui }
+type BreakMark = { glow: SoftGlow.Glow, gui: BillboardGui }
 local breakMarks: { BreakMark } = {}
 -- Where the lines of the player's own stopped machines stop, on the floor in sight, as of the last frame.
 export type Shown = { plotIndex: number, floor: number, x: number, z: number, at: Vector3 }
@@ -243,19 +244,12 @@ local function newArrow(): { BasePart }
 	return arrow
 end
 
--- A ring on the floor and a few words over it, pulsing, where a line stops.
+-- A soft pool of light on the floor and a few words over it, pulsing, where a line stops. It shows through the Core and
+-- the machines in front of it, and has no edge: never a ring with a line round it.
 local function newBreak(): BreakMark
-	local ring = Instance.new("Part")
+	local glow = SoftGlow.new(Colors.of(Visuals.lineBreak))
+	local ring = glow.part
 	ring.Name = "LineBreak"
-	ring.Shape = Enum.PartType.Cylinder
-	ring.Anchored = true
-	ring.CanCollide = false
-	ring.CanQuery = false
-	ring.CanTouch = false
-	ring.CastShadow = false
-	ring.Material = Enum.Material.Neon
-	ring.Color = Colors.of(Visuals.lineBreak)
-	ring.Size = Vector3.new(0.2, BREAK_STUDS, BREAK_STUDS)
 	ring.CFrame = HIDDEN
 	ring.Parent = folder
 	local gui = Instance.new("BillboardGui")
@@ -279,17 +273,7 @@ local function newBreak(): BreakMark
 	words.Size = UDim2.fromScale(0.9, 0.8)
 	gui.Parent = folder
 	WorldLabels.add(gui, BREAK_LABEL.X, BREAK_LABEL.Y, WorldLabels.BREAK, BREAK_MIN_PIXELS)
-	-- The ring shows through the Core and the machines in front of it.
-	local glow = Instance.new("Highlight")
-	glow.Name = "ThroughWalls"
-	glow.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-	glow.FillColor = Colors.of(Visuals.lineBreak)
-	glow.FillTransparency = 0.25
-	glow.OutlineColor = Color3.new(1, 1, 1)
-	glow.Adornee = ring
-	glow.Enabled = false
-	glow.Parent = ring
-	return { ring = ring, gui = gui }
+	return { glow = glow, gui = gui }
 end
 
 local function newFuel(): BillboardGui
@@ -769,17 +753,14 @@ local function showBreaks(now: number)
 				local beat = 0.5 + 0.5 * math.sin(now * 6)
 				local at = WorldConfig.cellToWorld(machine.plotIndex, broken.floor, broken.x, broken.z)
 				local studs = BREAK_STUDS * (0.85 + 0.3 * beat)
-				mark.ring.Size = Vector3.new(0.2, studs, studs)
-				-- Solid, so that its Highlight shows it through what is in front: Highlights skip see-through parts.
-				mark.ring.Transparency = 0
-				move(mark.ring, at * CFrame.new(0, 0.35, 0) * CFrame.Angles(0, 0, math.pi / 2))
+				mark.glow.part.Size = Vector3.new(studs, SoftGlow.THICK, studs)
+				move(mark.glow.part, at * CFrame.new(0, 0.35, 0))
 				local back = mark.gui:FindFirstChild("Back") :: Frame
 				local words = back:FindFirstChild("Words") :: TextLabel
 				words.Text = (Strings.status.breaks :: any)[broken.kind]
 				-- Only the nearest few say what is wrong: the rest keep their ring.
 				back.Visible = WorldLabels.wordy(mark.gui)
 				mark.gui.Enabled = true
-				(mark.ring:FindFirstChild("ThroughWalls") :: Highlight).Enabled = true
 				table.insert(shownBreaks, {
 					plotIndex = machine.plotIndex,
 					floor = broken.floor,
@@ -794,8 +775,7 @@ local function showBreaks(now: number)
 		local mark = breakMarks[i]
 		if mark.gui.Enabled then
 			mark.gui.Enabled = false
-			(mark.ring:FindFirstChild("ThroughWalls") :: Highlight).Enabled = false
-			move(mark.ring, HIDDEN)
+			move(mark.glow.part, HIDDEN)
 		end
 	end
 end

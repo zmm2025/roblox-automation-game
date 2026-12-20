@@ -84,9 +84,8 @@ end
 
 -- How lucky a player is, in permille.
 local function luckOf(player: Player, data: PlayerData.Data): number
-	local _, claimed = Codex.count(data.codex)
 	return Luck.permille({
-		codexEntries = if data.progress.codexLuck then claimed else 0,
+		codexEntries = if data.progress.codexLuck then Codex.luckEntries(data.codex) else 0,
 		friends = Friends.count(player),
 		eventPermille = EventService.luckPermille(),
 	})
@@ -106,8 +105,10 @@ local function roll(player: Player, fortune: Fortune, data: PlayerData.Data, plo
 	fortune.waiting = {}
 	for _, due in waiting do
 		local drillId = pickDrill(plotIndex, fortune, drills, due.item)
+		-- Named now, while the drill has yet to dig it: a find the player can't see still says what it is.
+		local item = SimService.world():digs(plotIndex, drillId)
 		if SimService.issue(plotIndex, { kind = "SetNextVariant", drillId = drillId, variant = due.variant }) then
-			Net.Reward.fire(player, { kind = "Variant", variant = due.variant })
+			Net.Reward.fire(player, { kind = "Variant", variant = due.variant, item = item })
 		end
 	end
 end

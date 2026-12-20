@@ -245,7 +245,7 @@ Currencies use three ids: `cash` (Cash), `sparks` (Sparks, play-earned), and `sh
 | Giant Geode cracked | 5 Sparks, plus 3 gems |
 | Taking part in a server event | 5 Sparks (not on top of the Giant Geode's) |
 
-**Collection luck:** `+1%` variant luck per 10 Collection entries claimed (unlocked at layer 2 Core Quest 5).
+**Collection luck:** `+1%` variant luck per 10 Collection entries found, claimed or not: the same number as the Collection's `N/135` count (unlocked at layer 2 Core Quest 5). Claiming an entry pays Sparks only.
 
 ## 9. Layers 4-6
 
@@ -313,7 +313,7 @@ Principles carried over from layers 1-3:
 | Offline earnings rate (base) | 50% |
 | Offline earnings cap (base) | 8 h |
 | Offline Vault minimum away time | 60 s |
-| Collection luck bonus | +1% variant luck per 10 Collection entries claimed |
+| Collection luck bonus | +1% variant luck per 10 Collection entries found |
 | Friend Boost per friend | +10% cash and +10% variant luck |
 | Friend Boost maximum | +30% cash and +30% variant luck |
 | Server event interval | 600 s |

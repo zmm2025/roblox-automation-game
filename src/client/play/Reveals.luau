@@ -34,7 +34,7 @@ local Reveals = {}
 Reveals.onFirstSparkling = nil :: ((follow: (() -> Vector3?)?) -> ())?
 
 -- A variant the server has put on a drill, waiting for its item to be seen.
-type Pending = { variant: string, at: number, said: boolean }
+type Pending = { variant: string, at: number, said: boolean, item: string? }
 -- A big moment, waiting for its turn.
 type Moment = { variant: string, item: string?, follow: (() -> Vector3?)? }
 
@@ -176,7 +176,7 @@ local function burst(variant: string, position: Vector3, waves: number)
 	for wave = 1, waves do
 		task.delay((wave - 1) * 0.15, function()
 			Effects.burst(position + Vector3.yAxis, color, art.burst, true)
-			Effects.ring(position, color, art.beam * (1 + wave * 0.4))
+			Effects.glow(position, color, art.beam * (1 + wave * 0.4))
 		end)
 	end
 end
@@ -270,13 +270,14 @@ function Reveals.card(variant: string, item: string?)
 	banner(variant, item)
 end
 
-function Reveals.announce(variant: string, said: boolean?)
+-- `item` is what the drill digs it on, as the server says, for naming a find that is never seen.
+function Reveals.announce(variant: string, said: boolean?, item: string?)
 	if #pending >= MOST_PENDING then
 		-- Too many at once to give each its own moment.
-		banner(variant)
+		banner(variant, item)
 		return
 	end
-	table.insert(pending, { variant = variant, at = os.clock(), said = said == true })
+	table.insert(pending, { variant = variant, at = os.clock(), said = said == true, item = item })
 end
 
 -- Goes and looks at what the Look button is for.
@@ -339,7 +340,7 @@ local function step()
 		if now - waiting.at > UNSEEN_SECONDS then
 			table.remove(pending, index)
 			-- Somewhere out of sight. It still gets its moment, without the world.
-			reveal(waiting.variant, nil, nil, waiting.said)
+			reveal(waiting.variant, waiting.item, nil, waiting.said)
 		end
 	end
 	if Store.look() and Store.reveal() then

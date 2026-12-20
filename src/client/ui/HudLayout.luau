@@ -353,6 +353,22 @@ function HudLayout.place(input: Input): Placed
 	}
 end
 
+-- Where the hammer that starts build mode is, on a screen `width` by `height`: in the bottom-right corner, or by touch
+-- just left of the jump button. Its key hint sits on its top-left corner, so that is kept clear too.
+function HudLayout.hammer(compact: boolean, width: number, height: number, jump: Rect?): Rect
+	local look = HudLayout.of(compact)
+	local size = look.hammer
+	local gap = if compact then 10 else 16
+	local x, y
+	if jump then
+		x, y = jump.left - gap - size / 2, (jump.top + jump.bottom) / 2
+	else
+		x, y = width - look.margin - size / 2, height - look.margin - size / 2
+	end
+	local hint = math.floor(size * 0.15)
+	return { left = x - size / 2 - hint, top = y - size / 2 - hint, right = x + size / 2, bottom = y + size / 2 }
+end
+
 -- What the chips along the top have to keep clear of.
 function HudLayout.obstacles(placed: Placed): { Rect }
 	local rects: { Rect } = { placed.cash, placed.gear, placed.gauge }

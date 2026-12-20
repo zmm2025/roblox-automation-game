@@ -42,7 +42,7 @@ export type Page = {
 	complete: boolean,
 }
 
--- How far the player is to the next step of Codex luck: `into` of `step` claims, `left` to go, and the bonus so far.
+-- How far the player is to the next step of Codex luck: `into` of `step` finds, `left` to go, and the bonus so far.
 export type Luck = { percent: number, into: number, step: number, left: number }
 
 local Codex = {}
@@ -165,12 +165,19 @@ function Codex.unpack(list: { Packed }): State
 	return state
 end
 
--- What Codex luck the claims give, and how far it is to the next step of it.
-function Codex.luck(claimed: number): Luck
+-- How many entries count towards Codex luck: every one found, claimed or not, the same number as the Collection's
+-- count. Claiming one pays Sparks only.
+function Codex.luckEntries(state: State): number
+	local found = Codex.count(state)
+	return found
+end
+
+-- What Codex luck that many entries give, and how far it is to the next step of it.
+function Codex.luck(entries: number): Luck
 	local tuning = Content.tuning.codexLuck
-	local into = claimed % tuning.entries
+	local into = entries % tuning.entries
 	return {
-		percent = claimed // tuning.entries * tuning.permille / 10,
+		percent = entries // tuning.entries * tuning.permille / 10,
 		into = into,
 		step = tuning.entries,
 		left = tuning.entries - into,

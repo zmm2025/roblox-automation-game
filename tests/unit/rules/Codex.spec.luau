@@ -71,6 +71,15 @@ describe("Codex", function()
 		expect(Codex.unpack({ { item = "sunstone_ore", found = 0, claimed = 0 } })).toEqual({})
 	end)
 
+	it("counts every find towards luck, claimed or not", function()
+		local codex = Codex.new()
+		expect(Codex.luckEntries(codex)).toBe(0)
+		codex.sunstone_ore = { none = true, shiny = false }
+		codex.sunstone_bar = { none = false }
+		expect(Codex.luckEntries(codex)).toBe(3)
+		expect(Codex.luckEntries(codex)).toBe((Codex.count(codex)))
+	end)
+
 	it("counts to the next step of luck", function()
 		expect(Codex.luck(0)).toEqual({ percent = 0, into = 0, step = 10, left = 10 })
 		expect(Codex.luck(7)).toEqual({ percent = 0, into = 7, step = 10, left = 3 })
