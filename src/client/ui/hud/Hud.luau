@@ -226,26 +226,38 @@ local function Layout(compact: boolean): any
 		FuelHint.View({ height = look.chip, form = formOf("fuel"), Position = chipAt("fuel") }),
 
 		-- The Rush Quest under the Core Quest: its card, or its slim line while building, as the Core Quest goes slim too.
-		swapping("RushSlide", function()
-			return notBuilding() and Store.rush() ~= nil
-		end, function()
-			return building() and Store.rush() ~= nil
-		end, Vector2.new(520, 0), RushCard({
-			compact = compact,
-			AnchorPoint = Vector2.new(1, 0),
-			Position = rushCorner,
-			onActivated = openRush,
-		})),
-		swapping("RushSlimSlide", function()
-			return building() and Store.rush() ~= nil
-		end, function()
-			return notBuilding() and Store.rush() ~= nil
-		end, Vector2.new(520, 0), RushSlim({
-			compact = compact,
-			AnchorPoint = Vector2.new(1, 0),
-			Position = rushCorner,
-			onActivated = openRush,
-		})),
+		swapping(
+			"RushSlide",
+			function()
+				return notBuilding() and Store.rush() ~= nil
+			end,
+			function()
+				return building() and Store.rush() ~= nil
+			end,
+			Vector2.new(520, 0),
+			RushCard({
+				compact = compact,
+				AnchorPoint = Vector2.new(1, 0),
+				Position = rushCorner,
+				onActivated = openRush,
+			})
+		),
+		swapping(
+			"RushSlimSlide",
+			function()
+				return building() and Store.rush() ~= nil
+			end,
+			function()
+				return notBuilding() and Store.rush() ~= nil
+			end,
+			Vector2.new(520, 0),
+			RushSlim({
+				compact = compact,
+				AnchorPoint = Vector2.new(1, 0),
+				Position = rushCorner,
+				onActivated = openRush,
+			})
+		),
 
 		swapping(
 			"OrderSlide",

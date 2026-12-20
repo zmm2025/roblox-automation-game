@@ -51,7 +51,7 @@ Lane.REGULAR = {
 	card = 96,
 	cardWidth = 420,
 	lift = 18,
-	reach = 0.45,
+	reach = 0.42,
 } :: Look
 Lane.COMPACT = {
 	width = 340,
@@ -181,14 +181,18 @@ function Lane.bounds(
 	building: boolean,
 	compact: boolean
 ): (number, number, number)
-	local bottom = size.Y - look.lift
-	local bar = placed.bar
-	if building and bar then
-		bottom = bar.top - look.gap
-	end
-	local top = math.max(size.Y * look.reach, placed.banner.bottom + look.gap)
-	local centre = size.X / 2 + (if building then HudLayout.of(compact).centreShift else 0)
-	return top, bottom, centre
+	return NoticeLane.bounds({
+		width = size.X,
+		height = size.Y,
+		lift = look.lift,
+		reach = look.reach,
+		gap = look.gap,
+		bar = if building then placed.bar else nil,
+		banner = placed.banner,
+		centreShift = HudLayout.of(compact).centreShift,
+		columnWidth = look.width,
+		above = { placed.order, placed.guide, placed.rush, placed.cash, placed.bag, placed.rail, placed.tools } :: any,
+	})
 end
 
 -- The part of the screen the notices' column takes now, if anything is in it: for what must keep clear of it, such as

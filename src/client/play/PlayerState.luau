@@ -184,7 +184,8 @@ local function finishQuest(layer: number, number: number, sparks: number)
 
 	local quests = Content.quests[layer]
 	local quest = quests and quests[number]
-	local note = Text.fill(if sparks == 1 then Strings.orders.sparkRewardOne else Strings.orders.sparkReward, { count = sparks })
+	local note =
+		Text.fill(if sparks == 1 then Strings.orders.sparkRewardOne else Strings.orders.sparkReward, { count = sparks })
 	task.delay(UNLOCK_SECONDS, showUnlocks, if quest then saidOf(layer, quest.unlocks) else {}, note)
 end
 

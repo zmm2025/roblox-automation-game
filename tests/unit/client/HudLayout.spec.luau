@@ -5,6 +5,7 @@
 
 local EdgeAim = require("../../../src/client/ui/EdgeAim")
 local HudLayout = require("../../../src/client/ui/HudLayout")
+local NoticeLane = require("../../../src/client/ui/NoticeLane")
 local Scaling = require("../../../src/client/ui/Scaling")
 local TopRow = require("../../../src/client/ui/TopRow")
 local harness = require("../../harness")
@@ -60,6 +61,13 @@ local function lay(screen: Screen): Laid
 		jump = jump,
 	}
 end
+
+-- The notices' column, as Lane draws it: as wide as a toast may be, how far over the bottom edge it stands, and how high
+-- it may reach.
+local NOTICES = {
+	regular = { width = 520, lift = 18, reach = 0.42 },
+	compact = { width = 340, lift = 6, reach = 0.3 },
+}
 
 type Shown = { order: boolean, guide: boolean, rush: boolean, building: boolean }
 
@@ -267,18 +275,84 @@ describe("the HUD's layout", function()
 		end
 	end)
 
-	it("leaves the notices a lane under the cards, clear of the corner below", function()
+	it("leaves the top right to the quest cards alone", function()
+		local allowed: { [string]: boolean } = {}
+		for _, name in NoticeLane.TOP_RIGHT do
+			allowed[name] = true
+		end
 		for _, screen in SCREENS do
-			if screen.touch and screen.height < 600 then
-				continue
+			for _, shown in STATES do
+				local placed, laid = place(screen, shown)
+				for name in HudLayout.topRight(placed, laid.width) do
+					if not allowed[name] then
+						error(`{name} is in the top right on {screen.name}`)
+					end
+				end
 			end
-			local placed, laid = place(screen, EVERYTHING)
-			local rush = placed.rush :: HudLayout.Rect
-			expect(placed.lane.top >= rush.bottom).toBe(true)
-			expect(placed.lane.right <= placed.gauge.left).toBe(true)
-			-- Room for what was earned and a toast.
-			expect(placed.lane.bottom - placed.lane.top >= 150).toBe(true)
-			expect(placed.lane.bottom <= laid.height).toBe(true)
+		end
+	end)
+
+	it("puts the notices at the bottom in the middle, clear of the cards and the build bar", function()
+		for _, screen in SCREENS do
+			for _, shown in STATES do
+				local placed, laid = place(screen, shown)
+				local look = if laid.compact then NOTICES.compact else NOTICES.regular
+				local top, bottom, centre = NoticeLane.bounds({
+					width = laid.width,
+					height = laid.height,
+					lift = look.lift,
+					reach = look.reach,
+					gap = 8,
+					bar = placed.bar,
+					banner = placed.banner,
+					centreShift = HudLayout.of(laid.compact).centreShift,
+					columnWidth = look.width,
+					above = {
+						placed.order,
+						placed.guide,
+						placed.rush,
+						placed.cash,
+						placed.bag,
+						placed.rail,
+						placed.tools,
+					} :: any,
+				})
+				-- Below the middle of the screen's height, in the middle across, and room for a card and a toast.
+				expect(top >= laid.height * 0.29).toBe(true)
+				expect(math.abs(centre - laid.width / 2) <= 40).toBe(true)
+				if bottom - top < (if laid.compact then 90 else 200) then
+					error(
+						`only {bottom - top} for the notices on {screen.name}, from {top} to {bottom} of {laid.height}`
+					)
+				end
+				local bar = placed.bar
+				if bar then
+					expect(bottom <= bar.top).toBe(true)
+				end
+				local column = {
+					left = centre - look.width / 2,
+					right = centre + look.width / 2,
+					top = top,
+					bottom = bottom,
+				}
+				for _, name in { "order", "rush", "gauge", "gear", "cash" } do
+					local rect = (placed :: any)[name]
+					if rect and HudLayout.overlaps(column, rect) then
+						error(`the notices cover the {name} on {screen.name}`)
+					end
+				end
+			end
+		end
+	end)
+
+	it("makes the Rush card slim along with the Core Quest card while building", function()
+		for _, screen in SCREENS do
+			local building = place(screen, { order = true, guide = false, rush = true, building = true })
+			local order, rush = building.order :: HudLayout.Rect, building.rush :: HudLayout.Rect
+			expect(rush.bottom - rush.top).toBe(order.bottom - order.top)
+			expect(rush.right).toBe(order.right)
+			expect(rush.left).toBe(order.left)
+			expect(rush.top > order.bottom).toBe(true)
 		end
 	end)
 
@@ -323,7 +397,6 @@ describe("the HUD's layout", function()
 			})
 			local order, guide = placed.order :: HudLayout.Rect, placed.guide :: HudLayout.Rect
 			expect(guide.top - order.bottom).toBe(HudLayout.of(laid.compact).guide.clear)
-			expect(guide.bottom <= placed.lane.top).toBe(true)
 			if not laid.compact then
 				-- And the banner keeps clear of the guide's arrow, which comes at the card from the left.
 				expect(placed.banner.right <= order.left - HudLayout.REGULAR.guide.pointer).toBe(true)

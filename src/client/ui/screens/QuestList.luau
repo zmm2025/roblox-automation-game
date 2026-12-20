@@ -104,7 +104,10 @@ return function(): any
 		local state = stateOf(layer, number)
 		local order = Store.order()
 		local goals = goalsOf(quest)
-		local fill = if state == "now" then Theme.fills.gold elseif state == "done" then Theme.fills.panelDeep else Theme.fills.panel
+		local fill = if state == "now"
+			then Theme.fills.gold
+			elseif state == "done" then Theme.fills.panelDeep
+			else Theme.fills.panel
 		local textColor = if state == "done" then Theme.colors.muted else Theme.colors.white
 		local children: { any } = {
 			New("UIPadding")({
@@ -281,9 +284,12 @@ return function(): any
 				Store.order()
 				local rows = {}
 				for number, quest in Content.quests[layer] or {} do
-					table.insert(rows, Vide.untrack(function()
-						return row(layer, number, quest)
-					end))
+					table.insert(
+						rows,
+						Vide.untrack(function()
+							return row(layer, number, quest)
+						end)
+					)
 				end
 				return rows
 			end,

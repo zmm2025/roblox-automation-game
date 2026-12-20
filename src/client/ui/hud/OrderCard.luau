@@ -121,7 +121,7 @@ return function(props: Props): any
 	end
 
 	-- "Quest 3/9", for the heading or the badge.
-	local function count(): string
+	local function questCount(): string
 		local order = Store.order()
 		if order == nil or order.total == nil or order.total == 0 then
 			return ""
@@ -230,7 +230,7 @@ return function(props: Props): any
 			Size = UDim2.fromOffset(0, if layout.heading > 0 then layout.heading + 8 else 16),
 			ZIndex = 30,
 			Visible = function()
-				return count() ~= ""
+				return questCount() ~= ""
 			end,
 			Activated = function()
 				Store.openQuests(Store.deepestFloor())
@@ -260,10 +260,13 @@ return function(props: Props): any
 				Label({
 					Text = function()
 						local order = Store.order()
-						local said = count()
+						local said = questCount()
 						-- With which part it's on, for a quest that has several.
 						if layout.heading > 0 and order and order.parts > 1 and not order.ready then
-							said ..= " · " .. Text.fill(Strings.orders.part, { count = order.part, target = order.parts })
+							said ..= " · " .. Text.fill(
+								Strings.orders.part,
+								{ count = order.part, target = order.parts }
+							)
 						end
 						return said
 					end,

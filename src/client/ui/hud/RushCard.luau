@@ -246,7 +246,7 @@ return function(props: Props): any
 							Name = "Pill",
 							LayoutOrder = index,
 							AutomaticSize = Enum.AutomaticSize.X,
-							Size = UDim2.new(0, 0, 1, 0),
+							Size = UDim2.fromScale(0, 1),
 							BackgroundColor3 = Theme.colors.ink,
 							BackgroundTransparency = 0.45,
 							Shape.corner(Theme.radius.round),
@@ -278,7 +278,9 @@ return function(props: Props): any
 					return not ended()
 				end,
 				Text = text(function(rush)
-					local template = if rush.sparks == 1 then Strings.orders.rush.rewardOne else Strings.orders.rush.reward
+					local template = if rush.sparks == 1
+						then Strings.orders.rush.rewardOne
+						else Strings.orders.rush.reward
 					return Text.fill(template, { cash = NumberFormat.cash(rush.cash), sparks = rush.sparks })
 				end),
 				size = layout.reward,

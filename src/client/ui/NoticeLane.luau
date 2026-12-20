@@ -57,6 +57,39 @@ function NoticeLane.place(input: Input): Lane
 	return { tops = tops, scale = scale, hidden = hidden }
 end
 
+-- Where the column stands: its foot, just above the build bar while building or `lift` above the bottom edge, the
+-- highest it may reach, under the banner, no higher than `reach` of the screen's height and under anything in `above`
+-- that it would run into (the quest cards, on a narrow screen), and its middle, across. `columnWidth` is how wide it
+-- can be.
+export type Room = {
+	width: number,
+	height: number,
+	lift: number,
+	reach: number,
+	gap: number,
+	bar: { top: number }?,
+	banner: { bottom: number },
+	centreShift: number,
+	columnWidth: number,
+	above: { { left: number, right: number, bottom: number } }?,
+}
+
+function NoticeLane.bounds(room: Room): (number, number, number)
+	local bottom = room.height - room.lift
+	local bar = room.bar
+	if bar then
+		bottom = bar.top - room.gap
+	end
+	local top = math.max(room.height * room.reach, room.banner.bottom + room.gap)
+	local centre = room.width / 2 + (if bar then room.centreShift else 0)
+	for _, one in room.above or {} do
+		if one.left < centre + room.columnWidth / 2 and one.right > centre - room.columnWidth / 2 then
+			top = math.max(top, one.bottom + room.gap)
+		end
+	end
+	return top, bottom, centre
+end
+
 -- Where a toast goes when it can't go in the column, such as while a screen is open: along the top, in the middle, from
 -- `top` down. It stops above `below`, the top of whatever is under it, such as the screen's window: it is drawn
 -- smaller to fit, and waits when it can't.

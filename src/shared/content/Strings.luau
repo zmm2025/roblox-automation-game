@@ -532,7 +532,7 @@ return {
 		},
 		-- Said once, as a notice, the first time each comes up. {times} is what it sells for.
 		first_shiny = {
-			prompt = "A Sparkling find! It sells for {times}x. See the arrow",
+			prompt = "A Shiny find! It sells for {times}x. See the arrow",
 		},
 		first_vein = {
 			prompt = "Hyper Vein! Hit it {hits} times: this floor runs {times}x faster",

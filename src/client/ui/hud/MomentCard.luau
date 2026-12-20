@@ -96,7 +96,7 @@ return function(): any
 
 	-- Where it last was in the notices' column, which it keeps while it leaves.
 	local at = UDim2.new(0.5, 0, 1, -70)
-	local function scale(): number
+	local function cardScale(): number
 		return Lane.cardScale("moment") * Lane.current().scale
 	end
 	return New("Frame")({
@@ -106,7 +106,7 @@ return function(): any
 		Position = function()
 			local now = Lane.current()
 			if now.card and Lane.cardKind() == "moment" then
-				at = UDim2.fromOffset(now.centre, now.card + (Lane.MOMENT_HEIGHT - NOTE_BELOW) * scale())
+				at = UDim2.fromOffset(now.centre, now.card + (Lane.MOMENT_HEIGHT - NOTE_BELOW) * cardScale())
 			end
 			return at
 		end,
@@ -117,7 +117,7 @@ return function(): any
 		New("UIScale")({
 			Motion.animate({
 				Scale = function()
-					return if not present() then 0 else scale()
+					return if not present() then 0 else cardScale()
 				end,
 			}, function()
 				return if present() then Theme.motion.panelIn else Theme.motion.panelOut
