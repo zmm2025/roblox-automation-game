@@ -14,6 +14,7 @@ local Openings = require(script.Parent.Parent.factory.Openings)
 local Orders = require(script.Parent.Orders)
 local Orient = require(script.Parent.Orient)
 local Placement = require(ReplicatedStorage.Shared.sim.Placement)
+local Ports = require(script.Parent.Ports)
 local Preview = require(script.Parent.Preview)
 local Quote = require(script.Parent.Quote)
 local Spot = require(script.Parent.Spot)
@@ -70,6 +71,14 @@ local NOT_UNLOCKED = "NotUnlocked"
 local BAD_TIER = "BadTier"
 -- Belts are only upgraded in the shop.
 local BELT_SPEED = "BeltSpeed"
+-- The Clear tool only empties belts.
+local NOT_A_BELT = "NotABelt"
+
+-- How high over a bridge's cell the arrows for its two lanes float, on top of an arrow's usual height.
+local BRIDGE_UPPER_LIFT = 2.6
+local BRIDGE_LOWER_LIFT = -0.8
+-- How far along its lane, in cells, the lower lane's arrows sit from the bridge's middle.
+local BRIDGE_LOWER_OUT = 0.6
 
 -- How far over a building its price goes.
 local TIP_STUDS = 5
@@ -131,6 +140,40 @@ local function addArrow(intent: Intent, floor: number, x: number, z: number, dir
 		dir = dir,
 		color = colorOf(intent),
 	})
+end
+
+-- A bridge's two lanes, each as an arrow the way its items go, at its own height: the upper one over its raised deck and
+-- the lower one under it, so that how the two cross can be told by looking. `cross` is the way the crossing lane goes.
+local function addBridgeArrows(intent: Intent, floor: number, x: number, z: number, rot: number, cross: number)
+	local upper = if cross == (rot + 3) % 4 then cross else rot
+	local lower = if upper == rot then cross else rot
+	local function add(dir: number, along: number, color: Color3, lift: number)
+		table.insert(intent.scene.arrows, {
+			floor = floor,
+			x = x + Grid.DX[dir + 1] * along,
+			z = z + Grid.DZ[dir + 1] * along,
+			dir = dir,
+			color = color,
+			lift = lift,
+		})
+	end
+	-- The upper lane's over the middle of the deck. The deck hides the middle of the lower lane, so its arrows sit
+	-- where it goes in under the arch and where it comes out, and one of them shows from any side.
+	add(upper, -0.15, Mouths.GIVE, BRIDGE_UPPER_LIFT)
+	add(lower, -BRIDGE_LOWER_OUT, Mouths.TAKE, BRIDGE_LOWER_LIFT)
+	add(lower, BRIDGE_LOWER_OUT, Mouths.TAKE, BRIDGE_LOWER_LIFT)
+end
+
+-- Which way a bridge's crossing lane will go, as the simulation decides it (see sim/Links): away from whatever feeds it
+-- from one side, and else to the right of its main lane.
+local function crossingAt(preview: Preview.Preview, floor: number, x: number, z: number, rot: number): number
+	local right, left = (rot + 1) % 4, (rot + 3) % 4
+	local fromLeft = Ports.fedFrom(preview.layout, floor, x, z, left)
+	local fromRight = Ports.fedFrom(preview.layout, floor, x, z, right)
+	if fromLeft ~= fromRight then
+		return if fromLeft then right else left
+	end
+	return right
 end
 
 -- The sides of a building that take things in and send them out: a word over each side, and with `arrows`, an arrow
@@ -226,7 +269,15 @@ end
 local function drawBuilding(
 	intent: Intent,
 	hand: Hand,
-	building: { typeId: string, tier: number, config: number?, x: number, z: number, rot: number }
+	building: {
+		typeId: string,
+		tier: number,
+		config: number?,
+		x: number,
+		z: number,
+		rot: number,
+		cross: number?,
+	}
 )
 	local typeId, x, z, rot = building.typeId, building.x, building.z, building.rot
 	local floor = hand.floor
@@ -246,7 +297,9 @@ local function drawBuilding(
 	})
 	table.insert(intent.scene.plates, Ghosts.footprint(typeId, floor, x, z, rot, colorOf(intent), 0.8))
 
-	if #Openings.of(typeId, rot) == 0 then
+	if def.kind == "bridge" then
+		addBridgeArrows(intent, floor, x, z, rot, building.cross or (rot + 1) % 4)
+	elseif #Openings.of(typeId, rot) == 0 then
 		-- Part of a line: one arrow, the way it sends things.
 		addArrow(intent, farFloor or floor, x, z, rot)
 	end
@@ -369,7 +422,12 @@ function Intent.place(preview: Preview.Preview, hand: Hand, typeId: string): Int
 		drawNodes(intent, preview, floor, x, z)
 	end
 	local isTwin = explainTaken(intent, preview, { typeId = typeId, x = x, z = z, rot = rot }, floor, nil)
-	drawBuilding(intent, hand, { typeId = typeId, tier = tier, config = config, x = x, z = z, rot = rot })
+	local cross = if Kinds.of[typeId] == "bridge" then crossingAt(preview, floor, x, z, rot) else nil
+	drawBuilding(
+		intent,
+		hand,
+		{ typeId = typeId, tier = tier, config = config, x = x, z = z, rot = rot, cross = cross }
+	)
 	wakeAround(intent, preview, floor, cellsOf(typeId, x, z, rot))
 	if isTwin then
 		intent.isTwin = true
@@ -621,6 +679,12 @@ function Intent.belts(preview: Preview.Preview, hand: Hand, drag: Drag?): Intent
 			end
 		end
 	end
+	for _, step in plan.steps do
+		local there = scratch:at(floor, step.x, step.z)
+		if step.action == "bridge" and there then
+			addBridgeArrows(intent, floor, step.x, step.z, there.rot, step.rot)
+		end
+	end
 	if plan.changes > 0 then
 		addArrow(intent, floor, last.x, last.z, last.rot)
 	end
@@ -722,12 +786,59 @@ function Intent.upgrade(preview: Preview.Preview, hand: Hand, drag: Drag?, point
 	return intent
 end
 
+-- Throws away the items on the run of belts pointed at, or with `whole` false on just that belt. Draws every cell that
+-- it empties. Machines and what is in them are left alone.
+function Intent.clear(preview: Preview.Preview, hand: Hand, pointed: number?, whole: boolean): Intent
+	local intent = newIntent(hand)
+	local building = if pointed and pointed > 0 then preview:building(pointed) else nil
+	local kind = building and Kinds.of[building.typeId]
+	if building == nil or kind == nil or Ports.solid[kind] or kind == "drill" then
+		if building then
+			table.insert(intent.scene.outlines, { id = building.id, color = Ghosts.BAD })
+		end
+		intent.reason = NOT_A_BELT
+		return intent
+	end
+	local lanes: { Types.LaneRef } = if whole then preview.world:run(preview.plotIndex, building.id) else {}
+	local seen: { [string]: boolean } = {}
+	-- A blue sheet over the deck of each cell, so the run shows over its belts and items.
+	local slabs = intent.scene.slabs :: { Ghosts.Slab }
+	local function mark(floor: number, x: number, z: number)
+		local key = `{floor},{x},{z}`
+		if floor == hand.floor and not seen[key] then
+			seen[key] = true
+			table.insert(slabs, {
+				floor = floor,
+				x = x,
+				z = z,
+				width = 1,
+				depth = 1,
+				color = Ghosts.BLUE,
+				corner = true,
+				alongX = false,
+				glow = true,
+			})
+		end
+	end
+	mark(building.floor, building.x, building.z)
+	for _, lane in lanes do
+		mark(lane.floor, lane.x, lane.z)
+	end
+	intent.commands = { { kind = "ClearBelt", id = building.id, whole = whole } }
+	intent.at = over(hand, building.typeId, building.x, building.z, building.rot)
+	return intent
+end
+
 -- Just pointing at a building.
 function Intent.point(preview: Preview.Preview, hand: Hand, pointed: number?, color: Color3): Intent
 	local intent = newIntent(hand)
 	local building = if pointed then preview:building(pointed) else nil
 	if building then
 		table.insert(intent.scene.outlines, { id = building.id, color = color })
+		if Kinds.of[building.typeId] == "bridge" then
+			local cross = Layout.crossing(preview.layout, building :: any)
+			addBridgeArrows(intent, building.floor, building.x, building.z, building.rot, cross)
+		end
 	end
 	return intent
 end

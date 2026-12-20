@@ -5,7 +5,8 @@
 --   Stall.step(watch, { kind = "machine", status = "IdleNoInput", working = false, needs = "sunstone_bar" })
 --   -- after Stall.IDLE_TICKS of that: watch.reason == "needsItem", watch.item == "sunstone_bar"
 
-export type Reason = "notConnected" | "outputBlocked" | "noInput" | "needsItem" | "wrongItem"
+-- "paused" is one the player paused.
+export type Reason = "notConnected" | "outputBlocked" | "noInput" | "needsItem" | "wrongItem" | "paused"
 
 export type Facts = {
 	-- "drill", "machine", "generator" or anything else.
@@ -111,6 +112,10 @@ local function decide(watch: Watch, facts: Facts)
 		return
 	end
 	local isDrill = kind == "drill"
+	if facts.status == "Paused" then
+		watch.reason, watch.item = "paused", nil
+		return
+	end
 	if facts.status == "BlockedOutput" and kind ~= "generator" then
 		watch.reason = if facts.taken == false then "notConnected" else "outputBlocked"
 		watch.item = nil

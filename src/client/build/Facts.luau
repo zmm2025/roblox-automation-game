@@ -205,6 +205,8 @@ local function numbers(info: Building, hasRecipe: ((string) -> boolean)?): { Lin
 		table.insert(lines, flowLine(fuels, { boost }, nil, nil))
 	elseif def.kind == "seller" then
 		table.insert(lines, words(inspect.sells, nil))
+		-- Its sales count for quests, as the Core's do: the second playtest asked at 48:56.
+		table.insert(lines, { text = inspect.countsForQuests, item = "trophy", color = "#ffd64a", flow = nil })
 	elseif level.speed then
 		-- A belt, or anything else that carries items along a lane.
 		table.insert(

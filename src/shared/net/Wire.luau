@@ -38,10 +38,13 @@ export type Command =
 	| { kind: "Boost", buildingIds: { number }, permille: number, untilTick: number }
 	| { kind: "SetNextVariant", drillId: number, variant: number }
 	| { kind: "ClearItems" }
+	| { kind: "ClearBelt", id: number, whole: boolean }
+	| { kind: "Pause", id: number, paused: boolean }
 	| { kind: "LoadLayout", buildings: { Building } }
 
 -- What a player's build request can hold.
-local PLAYER_KINDS = { Place = true, Remove = true, Move = true, SetTier = true, Configure = true }
+local PLAYER_KINDS =
+	{ Place = true, Remove = true, Move = true, SetTier = true, Configure = true, ClearBelt = true, Pause = true }
 
 local U8, U16, U32 = 0xFF, 0xFFFF, 0xFFFFFFFF
 
@@ -214,6 +217,14 @@ function Wire.pack(self: Wire, command: Types.Command): Command?
 		end
 	elseif command.kind == "ClearItems" then
 		return { kind = "ClearItems" }
+	elseif command.kind == "ClearBelt" then
+		if fits(command.id, U32) and type(command.whole) == "boolean" then
+			return { kind = "ClearBelt", id = command.id, whole = command.whole }
+		end
+	elseif command.kind == "Pause" then
+		if fits(command.id, U32) and type(command.paused) == "boolean" then
+			return { kind = "Pause", id = command.id, paused = command.paused }
+		end
 	elseif command.kind == "LoadLayout" then
 		if #command.buildings <= U16 then
 			local buildings = {}

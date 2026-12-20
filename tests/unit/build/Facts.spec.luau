@@ -135,6 +135,9 @@ describe("Facts.building", function()
 		expect(rate(generator, "outputs", "power")).toBe(10)
 		expect(rate(generator, "inputs", "magma_cell")).toBe(3)
 		expect(has(Facts.building({ typeId = "core", tier = 1, speed = 1000 }), Strings.inspect.sells)).toBe(true)
+		-- A Cash Portal's sales count for quests, as the Core's do: the second playtest asked at 48:56.
+		local portal = Facts.building({ typeId = "cash_portal", tier = 1, speed = 1000 })
+		expect(has(portal, Strings.inspect.countsForQuests)).toBe(true)
 	end)
 end)
 

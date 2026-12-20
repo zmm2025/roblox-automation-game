@@ -23,6 +23,7 @@ type Building = {
 	tier: number?,
 	config: number?,
 	filter: string?,
+	paused: boolean?,
 }
 
 local Showcase = {

@@ -638,6 +638,9 @@ return {
 		moveHint = "Pick a building to move",
 		putDownHint = "Pick a new spot",
 		upgradeHint = "Pick a building to upgrade",
+		-- The Clear tool throws away the items on a whole run of belts; with Shift, on one belt.
+		clear = "Clear",
+		clearHint = "Pick a belt to empty",
 		-- The line over the build bar while a tool is on: the tool, and what to do with it. The tool's own key or button
 		-- again puts the tool away, as do right-click, Esc and B.
 		modeLine = "{tool}: {hint}",
@@ -706,6 +709,7 @@ return {
 			outputSide = "Items come out here",
 			floorFull = "This floor is full",
 			beltSpeed = "Buy Belt Speed in Shop",
+			notABelt = "Only belts can be cleared",
 			gone = "That's already gone",
 			badConfig = "That setting won't work here",
 		},
@@ -720,6 +724,7 @@ return {
 		boosted = "Overcharged!",
 		notConnected = "Not connected",
 		needsItem = "Needs {item}",
+		paused = "Paused",
 		-- The {item} in the two above, where it isn't the item's name.
 		many = {
 			sunstone_bar = "Sun Bars",
@@ -753,6 +758,8 @@ return {
 		-- What a Power Generator adds to the factory's speed, beside the power picture.
 		boost = "+{percent}%",
 		sells = "Sells anything you belt into it",
+		-- On a Cash Portal's card, with the quest icon: its sales count as the Core's do.
+		countsForQuests = "Counts for quests",
 		-- Under a Geode Cracker's rates: what comes out is a surprise.
 		randomGems = "Random Gems",
 		-- Before the pictures of what a machine can make, before it has made anything.
@@ -938,8 +945,13 @@ return {
 			chip = "Hyper Vein {count}/{target}",
 			-- The same where there's no room for its name.
 			chipShort = "{count}/{target}",
-			-- Over the vein itself.
+			-- Over the vein itself, after a pickaxe: the hits still to go, what they win, and the time left.
 			marker = "HYPER VEIN",
+			markerLine = "{hits} hits = {times}x floor  {time}",
+			-- The same over a rock with a Drill on it: it is still hit by hand.
+			markerDrill = "Hit the Drill! {hits} = {times}x floor  {time}",
+			-- Once the floor is overcharged: what each hit gives now.
+			markerDone = "{ore}x ore  {time}",
 			-- To its owner, when someone else hits it.
 			helped = "{player} is helping mine your Hyper Vein!",
 			overchargeChip = "Floor {floor} 3x",

@@ -433,6 +433,7 @@ function Model.add(
 		rot = rot,
 		tier = tier,
 		config = config,
+		paused = false,
 		def = def,
 		cell = 0,
 		lanes = {},
@@ -516,6 +517,47 @@ function Model.clearItems(plot: Plot)
 			station.burnLeft = 0
 		end
 	end
+end
+
+-- The run of belts that a building's lanes belong to: every lane joined to them, ahead or behind, through bends, bridges
+-- and lifts. A run stops at anything that isn't a plain lane: machines, sellers, splitters, sorters and tubes. A
+-- splitter or sorter is a run of its own. The plot's links must be up to date. In the order found, which only depends
+-- on the layout.
+local function isPlain(node: Node): boolean
+	local kind = node.op == Model.LANE and node.building.def.kind
+	return kind ~= false and kind ~= "tube_in" and kind ~= "tube_out"
+end
+
+function Model.run(building: Building): { Lane }
+	local found: { Lane } = {}
+	local seen: { [Lane]: boolean } = {}
+	local function add(lane: Lane)
+		if not seen[lane] then
+			seen[lane] = true
+			table.insert(found, lane)
+		end
+	end
+	for _, lane in building.lanes do
+		add(lane)
+	end
+	if #found == 0 or not isPlain(found[1]) then
+		return found
+	end
+	local at = 1
+	while at <= #found do
+		local lane = found[at]
+		at += 1
+		local ahead = lane.target
+		if ahead and isPlain(ahead) then
+			add(ahead :: any)
+		end
+		for _, feeder in lane.feeders do
+			if isPlain(feeder.node) then
+				add(feeder.node :: any)
+			end
+		end
+	end
+	return found
 end
 
 -- Adds an item to what a machine or generator has waiting.

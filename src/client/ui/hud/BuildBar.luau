@@ -50,11 +50,12 @@ type ToolButton = {
 	tool: Store.Tool?,
 }
 
--- In the grid's order, three across: the tools that stay on over the ones that act at once, with Done in the corner.
+-- In the grid's order, four across in the corner and three in the menu's place: the tools that stay on over the ones that act at once, with Done in the corner.
 local TOOLS: { ToolButton } = {
 	{ action = "Move", icon = "move", label = Strings.build.move, fill = Theme.fills.blue, tool = "move" },
 	{ action = "Upgrade", icon = "upgrade", label = Strings.build.upgrade, fill = Theme.fills.pink, tool = "upgrade" },
 	{ action = "Remove", icon = "trash", label = Strings.build.remove, fill = Theme.fills.red, tool = "remove" },
+	{ action = "Clear", icon = "broom", label = Strings.build.clear, fill = Theme.fills.blue, tool = "clear" },
 	{ action = "Rotate", icon = "rotate", label = Strings.build.rotate, fill = Theme.fills.blue },
 	{ action = "Undo", icon = "undo", label = Strings.build.undo, fill = Theme.fills.purple },
 	{ action = "ToggleBuild", icon = "check", label = Strings.build.done, fill = Theme.fills.green },
@@ -86,6 +87,7 @@ local function status(): string
 		local hint = if mode.tool == "remove"
 			then Strings.build.removeHint
 			elseif mode.tool == "move" then Strings.build.moveHint
+			elseif mode.tool == "clear" then Strings.build.clearHint
 			else Strings.build.upgradeHint
 		return Text.fill(Strings.build.modeLine, { tool = mode.label, hint = hint })
 	elseif part == "belt" then
@@ -190,7 +192,8 @@ local function toolButtons(compact: boolean): { any }
 	return tools
 end
 
--- The tools in a grid, three across: in the bottom-right corner, or by touch and on a phone in the menu's place.
+-- The tools in a grid: four across in the bottom-right corner, or three across by touch and on a phone in the menu's
+-- place.
 function BuildBar.Tools(props: Props): any
 	local look = HudLayout.of(props.compact).bar
 	return New("Frame")(Props.forward(props, {
@@ -205,7 +208,9 @@ function BuildBar.Tools(props: Props): any
 		New("UIGridLayout")({
 			CellSize = UDim2.fromOffset(look.tool, look.tool),
 			CellPadding = UDim2.fromOffset(look.toolGap, look.keyRoom),
-			FillDirectionMaxCells = HudLayout.TOOL_COLUMNS,
+			FillDirectionMaxCells = function()
+				return HudLayout.toolColumns(props.compact, Store.inputMode() == "touch")
+			end,
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
 		toolButtons(props.compact),

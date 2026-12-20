@@ -35,10 +35,13 @@ local Step = {}
 
 -- Whether a station has room for an item now. A machine takes only what one of its recipes uses, up to a couple of
 -- crafts' worth of each item (see Model.listRecipes); a generator, only fuel; a seller, anything.
+-- A paused one takes nothing.
 local function canUse(station: Station, kind: number): boolean
 	local op = station.op
 	local item = kind % VARIANT
-	if op == MACHINE then
+	if op ~= SELLER and station.building.paused then
+		return false
+	elseif op == MACHINE then
 		return (station.inCount[item] or 0) < (station.caps[item] or 0)
 	elseif op == GENERATOR then
 		return station.inN < GENERATOR_CAPACITY and station.building.def.fuels[item] ~= nil
@@ -374,6 +377,10 @@ end
 
 local function stepDrill(plot: Plot, drill: Station, speed: number)
 	local pushed = drill.outN > 0 and pushOut(plot, drill)
+	if drill.building.paused then
+		-- Sends on what it has dug, and digs no more.
+		return
+	end
 	local goal = drill.goal
 	local work = drill.work + workDone(drill, speed, plot.tick)
 	if work >= goal and drill.outN == 0 then
@@ -478,7 +485,9 @@ end
 local function stepMachine(plot: Plot, machine: Station, speed: number)
 	machine.refused = 0
 	local pushed = machine.outN > 0 and pushOut(plot, machine)
-	local recipe = machine.recipe or start(machine)
+	-- A paused one finishes what it started and sends it on, but starts nothing new.
+	local paused = machine.building.paused
+	local recipe = machine.recipe or (if paused then nil else start(machine))
 	if recipe == nil then
 		return
 	end
@@ -488,7 +497,7 @@ local function stepMachine(plot: Plot, machine: Station, speed: number)
 		machine.recipe = nil
 		work -= recipe.goal
 		-- Work left over only counts if there is something to carry on with.
-		local nextRecipe = start(machine)
+		local nextRecipe = if paused then nil else start(machine)
 		work = if nextRecipe then math.min(work, nextRecipe.goal) else 0
 		if not pushed then
 			pushOut(plot, machine)
@@ -502,7 +511,7 @@ local function stepPower(plot: Plot): number
 	local power = 0
 	for _, generator in plot.generators do
 		generator.refused = 0
-		if generator.burnLeft == 0 and generator.inN > 0 then
+		if generator.burnLeft == 0 and generator.inN > 0 and not generator.building.paused then
 			local item = generator.inputs[1] % VARIANT
 			takeInputs(generator, item, 1)
 			generator.burnTotal = generator.building.def.fuels[item]
