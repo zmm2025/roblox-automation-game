@@ -26,6 +26,8 @@ export type Input = {
 	gap: number,
 	-- How tall each thing showing is, from the bottom up.
 	rows: { number },
+	-- How far each thing's glow reaches out past it, above and below, if it has one: kept clear of the rest too.
+	pads: { number }?,
 }
 
 export type Lane = {
@@ -37,9 +39,10 @@ export type Lane = {
 }
 
 function NoticeLane.place(input: Input): Lane
+	local pads = input.pads or {}
 	local tall = 0
 	for index, row in input.rows do
-		tall += row + (if index > 1 then input.gap else 0)
+		tall += row + 2 * (pads[index] or 0) + (if index > 1 then input.gap else 0)
 	end
 	local room = input.bottom - input.top
 	local scale = 1
@@ -51,8 +54,9 @@ function NoticeLane.place(input: Input): Lane
 	local tops: { number } = {}
 	local y = input.bottom
 	for index, row in input.rows do
-		tops[index] = y - row * scale
-		y = tops[index] - input.gap * scale
+		local pad = (pads[index] or 0) * scale
+		tops[index] = y - pad - row * scale
+		y = tops[index] - pad - input.gap * scale
 	end
 	return { tops = tops, scale = scale, hidden = hidden }
 end

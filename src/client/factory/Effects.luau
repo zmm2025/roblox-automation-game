@@ -31,9 +31,9 @@ local nextSpark, nextDust, nextRing, nextGlow = 1, 1, 1, 1
 local GLOWS = 6
 local GLOW_SECONDS = 0.6
 -- How many circles make one, and how see-through each is at its brightest: the outer ones the faintest.
-local GLOW_CIRCLES = 6
-local GLOW_FAINT = 0.93
-local GLOW_STRONG = 0.8
+local GLOW_CIRCLES = 16
+local GLOW_FAINT = 0.975
+local GLOW_STRONG = 0.84
 -- Over the floor, so that it never flickers into it.
 local GLOW_LIFT = 0.08
 
