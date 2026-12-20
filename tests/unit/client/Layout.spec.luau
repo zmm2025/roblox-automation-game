@@ -262,7 +262,7 @@ describe("roller mouths", function()
 		view.openings = function()
 			return { { x = 0, z = 0, dir = N, way = "in" } }
 		end
-		local fed = Layout.fed(view, view.at(1, 12, 12))
+		local fed = Layout.fed(view, view.at(1, 12, 12) :: Layout.Building)
 		expect(fed and fed["0,0,0"]).toBe(true)
 	end)
 end)
