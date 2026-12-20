@@ -22,6 +22,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Aim = require(script.Parent.Aim)
+local BuildClient = require(script.Parent.Parent.sim.BuildClient)
 local BuildMode = require(script.Parent.BuildMode)
 local CardSpot = require("../ui/CardSpot")
 local Content = require(ReplicatedStorage.Shared.content.Content)
@@ -63,6 +64,8 @@ type Subject = {
 	at: Vector3?,
 	-- The building it is about, if it is one of the player's own.
 	building: number?,
+	-- The same, for a drill, machine or generator, which can be paused: also while building.
+	machine: number?,
 	-- What gets the square of light round it: a building's cells, or an item on a belt by its plot and uid.
 	cells: HoverMark.Cells?,
 	item: { plotIndex: number, uid: number }?,
@@ -70,6 +73,8 @@ type Subject = {
 
 local card = Vide.source(nil :: Facts.Card?)
 local offer = Vide.source(nil :: UpgradeOffer.Offer?)
+-- Whether the machine the card is about is paused, or nil for no Pause button.
+local paused = Vide.source(nil :: boolean?)
 local frame: Frame? = nil
 
 local shown: Subject? = nil
@@ -127,10 +132,13 @@ local function buildingSubject(id: number): Subject?
 		building.x + (width - 1) / 2,
 		building.z + (depth - 1) / 2
 	).Position
+	local kind = Kinds.of[building.typeId]
+	local isMachine = kind == "drill" or kind == "machine" or kind == "generator"
 	return {
 		key = `building {id}`,
 		at = at,
 		building = id,
+		machine = if id > 0 and isMachine then id else nil,
 		cells = {
 			plotIndex = plotIndex,
 			floor = building.floor,
@@ -409,7 +417,7 @@ local function pointedAt(now: number): Subject?
 		return nil
 	end
 	local point = pointer()
-	local hasButton = shown ~= nil and offer() ~= nil
+	local hasButton = shown ~= nil and (offer() ~= nil or paused() ~= nil)
 	-- A card with a button stays while the mouse is on it, or on its way over to it.
 	if mode == "mouse" and hasButton and (isOnCard(point) or isOnTheWay(point)) then
 		local found = if isOnCard(point) then nil else along(Aim.ray(point), point)
@@ -472,6 +480,28 @@ local function place(subject: Subject, held: boolean)
 	shownFrame.Position = UDim2.fromOffset(spot.left, spot.top + size.y)
 end
 
+-- Whether a machine of the player's own is paused, or nil when it isn't one.
+local function pausedOf(id: number?): boolean?
+	local preview = Orders.preview()
+	local building = if preview and id then preview.world:building(preview.plotIndex, id) else nil
+	return if building then building.paused else nil
+end
+
+-- The Pause button on the card that is up.
+local function togglePause()
+	local id = if shown then shown.machine else nil
+	local now = pausedOf(id)
+	if id and now ~= nil then
+		BuildClient.pause(id, not now)
+		-- Shows the new state at once, and again once the server has it.
+		paused(not now)
+		refreshedAt = os.clock()
+		if tapped and shown and tapped.key == shown.key then
+			tappedAt = os.clock()
+		end
+	end
+end
+
 -- The square of light round what the card is about, in the same frame.
 local function mark(subject: Subject?)
 	if subject and subject.item then
@@ -513,6 +543,7 @@ local function frameStep()
 			shown = nil
 			card(nil)
 			offer(nil)
+			paused(nil)
 		end
 		lastSpot, lastFrom = nil, nil
 		return
@@ -527,6 +558,7 @@ local function frameStep()
 		if fresh == nil or offer() == nil or not isSameOffer(fresh, offer() :: UpgradeOffer.Offer) then
 			offer(fresh)
 		end
+		paused(pausedOf(subject.machine))
 	end
 	shown = subject
 	place(subject, held)
@@ -571,7 +603,7 @@ function Inspect.start()
 	Vide.mount(function()
 		frame = InspectCard(card, offer, function()
 			upgradeShown()
-		end)
+		end, paused, togglePause)
 		return ScalingRoot({ name = "Inspect", zIndex = Theme.zIndex.overlay, frame })
 	end, Players.LocalPlayer:WaitForChild("PlayerGui"))
 	UserInputService.TouchTapInWorld:Connect(function(position, isTaken)

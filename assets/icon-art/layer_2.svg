@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+		<defs><clipPath id="light"><path d="M0 0 H256 L0 256 Z"/></clipPath><clipPath id="shade"><path d="M256 0 V256 H0 Z"/></clipPath></defs>
+		<g fill="#150A2B" stroke="#150A2B" stroke-width="22" stroke-linejoin="round" stroke-linecap="round"><path d="M20 134 Q20 30 128 26 Q236 30 236 134 Q236 150 218 150 H38 Q20 150 20 134 Z"/><rect x="94" y="140" width="68" height="94" rx="26"/></g>
+		<g fill="#FFF3D6"><rect x="94" y="140" width="68" height="94" rx="26"/></g>
+		<rect x="136" y="140" width="26" height="94" rx="13" fill="#E3CFA6"/>
+		<path d="M20 134 Q20 30 128 26 Q236 30 236 134 Q236 150 218 150 H38 Q20 150 20 134 Z" fill="#3FE0A8"/>
+		<path d="M20 134 Q20 30 128 26 Q236 30 236 134 Q236 150 218 150 H38 Q20 150 20 134 Z" fill="#8BFFD2" clip-path="url(#light)"/>
+		<path d="M20 134 Q20 30 128 26 Q236 30 236 134 Q236 150 218 150 H38 Q20 150 20 134 Z" fill="#18B884" clip-path="url(#shade)"/>
+		<circle cx="84" cy="88" r="18" fill="#FFFFFF"/>
+		<circle cx="160" cy="70" r="14" fill="#FFFFFF"/>
+		<circle cx="190" cy="116" r="11" fill="#FFFFFF"/></svg>

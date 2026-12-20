@@ -140,6 +140,36 @@ local IconAtlas: { [string]: Entry } = {
 		rectOffset = { x = 512, y = 0 },
 		rectSize = { x = 256, y = 256 },
 	},
+	layer_1 = {
+		image = "rbxassetid://109357450456973",
+		rectOffset = { x = 0, y = 768 },
+		rectSize = { x = 256, y = 256 },
+	},
+	layer_2 = {
+		image = "rbxassetid://109357450456973",
+		rectOffset = { x = 256, y = 768 },
+		rectSize = { x = 256, y = 256 },
+	},
+	layer_3 = {
+		image = "rbxassetid://109357450456973",
+		rectOffset = { x = 512, y = 768 },
+		rectSize = { x = 256, y = 256 },
+	},
+	layer_4 = {
+		image = "rbxassetid://109357450456973",
+		rectOffset = { x = 768, y = 768 },
+		rectSize = { x = 256, y = 256 },
+	},
+	layer_5 = {
+		image = "rbxassetid://108915987373047",
+		rectOffset = { x = 0, y = 0 },
+		rectSize = { x = 256, y = 256 },
+	},
+	layer_6 = {
+		image = "rbxassetid://108915987373047",
+		rectOffset = { x = 256, y = 0 },
+		rectSize = { x = 256, y = 256 },
+	},
 	lift = {
 		image = "rbxassetid://105724060352705",
 		rectOffset = { x = 512, y = 0 },
@@ -151,37 +181,37 @@ local IconAtlas: { [string]: Entry } = {
 		rectSize = { x = 256, y = 256 },
 	},
 	mark_burst = {
-		image = "rbxassetid://82022698569885",
+		image = "rbxassetid://109357450456973",
 		rectOffset = { x = 768, y = 0 },
 		rectSize = { x = 256, y = 256 },
 	},
 	mark_circle = {
-		image = "rbxassetid://82022698569885",
+		image = "rbxassetid://109357450456973",
 		rectOffset = { x = 0, y = 256 },
 		rectSize = { x = 256, y = 256 },
 	},
 	mark_diamond = {
-		image = "rbxassetid://82022698569885",
+		image = "rbxassetid://109357450456973",
 		rectOffset = { x = 256, y = 256 },
 		rectSize = { x = 256, y = 256 },
 	},
 	mark_heart = {
-		image = "rbxassetid://82022698569885",
+		image = "rbxassetid://109357450456973",
 		rectOffset = { x = 512, y = 256 },
 		rectSize = { x = 256, y = 256 },
 	},
 	mark_hexagon = {
-		image = "rbxassetid://82022698569885",
+		image = "rbxassetid://109357450456973",
 		rectOffset = { x = 768, y = 256 },
 		rectSize = { x = 256, y = 256 },
 	},
 	mark_star = {
-		image = "rbxassetid://82022698569885",
+		image = "rbxassetid://109357450456973",
 		rectOffset = { x = 0, y = 512 },
 		rectSize = { x = 256, y = 256 },
 	},
 	mark_triangle = {
-		image = "rbxassetid://82022698569885",
+		image = "rbxassetid://109357450456973",
 		rectOffset = { x = 256, y = 512 },
 		rectSize = { x = 256, y = 256 },
 	},
@@ -216,7 +246,7 @@ local IconAtlas: { [string]: Entry } = {
 		rectSize = { x = 256, y = 256 },
 	},
 	shop = {
-		image = "rbxassetid://82022698569885",
+		image = "rbxassetid://109357450456973",
 		rectOffset = { x = 0, y = 0 },
 		rectSize = { x = 256, y = 256 },
 	},
@@ -226,12 +256,12 @@ local IconAtlas: { [string]: Entry } = {
 		rectSize = { x = 256, y = 256 },
 	},
 	sparkle = {
-		image = "rbxassetid://82022698569885",
+		image = "rbxassetid://109357450456973",
 		rectOffset = { x = 256, y = 0 },
 		rectSize = { x = 256, y = 256 },
 	},
 	sparks = {
-		image = "rbxassetid://82022698569885",
+		image = "rbxassetid://109357450456973",
 		rectOffset = { x = 512, y = 0 },
 		rectSize = { x = 256, y = 256 },
 	},
@@ -266,7 +296,7 @@ local IconAtlas: { [string]: Entry } = {
 		rectSize = { x = 256, y = 256 },
 	},
 	stuck = {
-		image = "rbxassetid://82022698569885",
+		image = "rbxassetid://109357450456973",
 		rectOffset = { x = 512, y = 512 },
 		rectSize = { x = 256, y = 256 },
 	},
@@ -286,7 +316,7 @@ local IconAtlas: { [string]: Entry } = {
 		rectSize = { x = 256, y = 256 },
 	},
 	travel = {
-		image = "rbxassetid://82022698569885",
+		image = "rbxassetid://109357450456973",
 		rectOffset = { x = 768, y = 512 },
 		rectSize = { x = 256, y = 256 },
 	},

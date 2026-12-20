@@ -4,6 +4,7 @@
 
 local Catalog = require("./Catalog")
 local Grid = require("./Grid")
+local Links = require("./Links")
 local Model = require("./Model")
 local Placement = require("./Placement")
 local Types = require("./Types")
@@ -81,7 +82,8 @@ local function place(plot: Plot, from: Types.LayoutBuilding): string
 	end
 	local id = plot.nextId
 	plot.nextId += 1
-	Model.add(plot, id, def, from.floor, from.x, from.z, from.rot, tier, config)
+	local building = Model.add(plot, id, def, from.floor, from.x, from.z, from.rot, tier, config)
+	building.paused = from.paused == true and building.station ~= nil and building.station.op ~= Model.SELLER
 	note(plot, "Placed", id)
 	return OK
 end
@@ -206,6 +208,40 @@ local function setNextVariant(plot: Plot, id: number, variantId: string): string
 	return OK
 end
 
+-- Pausing a drill, machine or generator, or letting it go again.
+local function pause(plot: Plot, id: number, paused: boolean): string
+	local building = placed(plot, id)
+	local station = building and building.station
+	if type(paused) ~= "boolean" then
+		return Reason.BadCommand
+	elseif building == nil or id < 1 or station == nil or station.op == Model.SELLER then
+		return Reason.UnknownBuilding
+	end
+	if building.paused ~= paused then
+		building.paused = paused
+		note(plot, "Changed", id)
+	end
+	return OK
+end
+
+-- Throws away the items on a belt, or on its whole run. They are gone: not sold and not counted.
+local function clearBelt(plot: Plot, id: number, whole: boolean): string
+	local building = placed(plot, id)
+	if type(whole) ~= "boolean" then
+		return Reason.BadCommand
+	elseif building == nil or #building.lanes == 0 then
+		return Reason.UnknownBuilding
+	end
+	if plot.dirty then
+		Links.rebuild(plot)
+	end
+	local lanes: { Model.Lane } = if whole then Model.run(building) else building.lanes
+	for _, lane in lanes do
+		lane.n = 0
+	end
+	return OK
+end
+
 local function reject(plot: Plot, command: Types.Command, reason: string)
 	table.insert(plot.events, { kind = "Rejected", command = command, reason = reason } :: any)
 end
@@ -306,6 +342,10 @@ local function run(plot: Plot, command: Types.Command): string
 	elseif command.kind == "ClearItems" then
 		Model.clearItems(plot)
 		return OK
+	elseif command.kind == "ClearBelt" then
+		return clearBelt(plot, command.id, command.whole)
+	elseif command.kind == "Pause" then
+		return pause(plot, command.id, command.paused)
 	elseif command.kind == "LoadLayout" then
 		return loadLayout(plot, command.buildings)
 	end

@@ -30,6 +30,8 @@ enum Command = "kind" {
 	Boost { buildingIds: u32[], permille: u32, untilTick: u32 },
 	SetNextVariant { drillId: u32, variant: u8 },
 	ClearItems {},
+	ClearBelt { id: u32, whole: boolean },
+	Pause { id: u32, paused: boolean },
 	LoadLayout { buildings: Building[] }
 }
 
@@ -39,7 +41,9 @@ enum BuildAction = "kind" {
 	Remove { id: u32 },
 	Move { id: u32, floor: u8, x: u8, z: u8, rot: u8 },
 	SetTier { id: u32, tier: u8 },
-	Configure { id: u32, config: u16 }
+	Configure { id: u32, config: u16 },
+	ClearBelt { id: u32, whole: boolean },
+	Pause { id: u32, paused: boolean }
 }
 
 -- Who has a plot. To everyone, when they join and when it changes.

@@ -140,6 +140,9 @@ function World.layout(self: World, plotId: PlotId): { Types.LayoutBuilding }
 			tier = building.tier,
 			config = config,
 		}
+		if building.paused then
+			entry.paused = true
+		end
 		if building.def.kind == "sorter" then
 			if config == Catalog.ANY_VARIANT then
 				entry.filter = Catalog.ANY_VARIANT_FILTER
@@ -225,6 +228,17 @@ function World.crossing(self: World, plotId: PlotId, id: number): number?
 	return if lane then lane.dir else nil
 end
 
+-- The lanes of the run of belts that a building is on, as ClearBelt with `whole` empties them. Empty for anything
+-- without lanes.
+function World.run(self: World, plotId: PlotId, id: number): { Types.LaneRef }
+	local plot = plotOf(self, plotId)
+	if plot.dirty then
+		Links.rebuild(plot)
+	end
+	local building = plot.byId[id]
+	return if building then Model.run(building) :: any else {}
+end
+
 function World.forEachBuilding(self: World, plotId: PlotId, visit: (building: Types.BuildingInfo) -> ())
 	for id, building in plotOf(self, plotId).byId do
 		if id > 0 then
@@ -294,7 +308,10 @@ function World.view(self: World, plotId: PlotId, id: number): (Types.Status, num
 	local progress = 0
 	local item: number? = nil
 	local recipe = station.recipe
-	if station.op == Model.DRILL then
+	if building.paused then
+		status = "Paused"
+		progress = if recipe then station.work * 1000 // recipe.goal else 0
+	elseif station.op == Model.DRILL then
 		status = if station.outN > 0 then "BlockedOutput" else "Working"
 		progress = station.work * 1000 // station.goal
 	elseif station.burnLeft > 0 then

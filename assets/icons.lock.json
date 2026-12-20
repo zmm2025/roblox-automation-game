@@ -79,10 +79,22 @@
 				"mark_star",
 				"mark_triangle",
 				"stuck",
-				"travel"
+				"travel",
+				"layer_1",
+				"layer_2",
+				"layer_3",
+				"layer_4"
 			],
-			"sha256": "acb6a1f238a6d61ca285dc6b5aa2f12b3c5b2eda07065d46381c94ce445232fb",
-			"assetId": "82022698569885"
+			"sha256": "fab06709cef88157969bb965b6f806db58a6f87347ce9ccf466ca42ab9302079",
+			"assetId": "109357450456973"
+		},
+		{
+			"icons": [
+				"layer_5",
+				"layer_6"
+			],
+			"sha256": "2ac8eb461016b7c9cfb87c400f454eb4b9c85903b80bda1b8e294de20e870f33",
+			"assetId": "108915987373047"
 		}
 	]
 }

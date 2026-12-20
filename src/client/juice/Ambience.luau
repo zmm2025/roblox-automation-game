@@ -9,13 +9,17 @@ local SoundService = game:GetService("SoundService")
 local Mixer = require(script.Parent.Mixer)
 local SoundPlayer = require(script.Parent.SoundPlayer)
 local Soundscape = require(ReplicatedStorage.Shared.content.Soundscape)
+local Store = require(script.Parent.Parent.state.Store)
 local Viewer = require(script.Parent.Parent.camera.Viewer)
 
 local Ambience = {}
 
 local SETTINGS = Soundscape.ambience
 
-type Bed = { sounds: { Sound }, volumes: { number }, level: number }
+type Bed = { sounds: { Sound }, volumes: { number }, loops: { Soundscape.Loop }, level: number }
+
+-- When a loop that rests between times through may play again, by sound.
+local restUntil: { [Sound]: number } = {}
 
 local beds: { [number]: Bed } = {}
 local current = 0
@@ -24,18 +28,25 @@ local function bedOf(layer: number): Bed?
 	local bed = beds[layer]
 	local loops = SETTINGS.layers[layer]
 	if bed == nil and loops then
-		local made: Bed = { sounds = {}, volumes = {}, level = 0 }
+		local made: Bed = { sounds = {}, volumes = {}, loops = {}, level = 0 }
 		for index, loop in loops do
 			local sound = Instance.new("Sound")
 			sound.Name = `Ambience{layer}_{index}`
 			sound.SoundId = SoundPlayer.soundId(loop.asset)
 			sound.PlaybackSpeed = loop.speed
-			sound.Looped = true
+			sound.Looped = loop.rest == nil
 			sound.Volume = 0
 			sound.SoundGroup = Mixer.group("Effects")
 			sound.Parent = SoundService
+			if loop.rest then
+				local rest = loop.rest
+				sound.Ended:Connect(function()
+					restUntil[sound] = os.clock() + rest
+				end)
+			end
 			table.insert(made.sounds, sound)
 			table.insert(made.volumes, loop.volume)
+			table.insert(made.loops, loop)
 		end
 		beds[layer] = made
 		return made
@@ -52,16 +63,20 @@ local function frame(dt: number)
 	end
 	local step = dt / SETTINGS.fadeSeconds
 	local duck = Mixer.ducked()
+	local title = Store.opening()
+	local now = os.clock()
 	for layer, bed in beds do
 		local target = if layer == current then 1 else 0
 		local gap = target - bed.level
 		bed.level = if math.abs(gap) <= step then target else bed.level + math.sign(gap) * step
 		for index, sound in bed.sounds do
-			sound.Volume = bed.volumes[index] * bed.level * duck
-			if bed.level > 0 and not sound.Playing then
-				sound.TimePosition = math.random() * 3
+			local loop = bed.loops[index]
+			local quiet = title and loop.notOnTitle == true
+			sound.Volume = if quiet then 0 else bed.volumes[index] * bed.level * duck
+			if bed.level > 0 and not quiet and not sound.Playing and now >= (restUntil[sound] or 0) then
+				sound.TimePosition = if loop.rest then 0 else math.random() * 3
 				sound:Play()
-			elseif bed.level == 0 and sound.Playing then
+			elseif (bed.level == 0 or quiet) and sound.Playing then
 				sound:Stop()
 			end
 		end

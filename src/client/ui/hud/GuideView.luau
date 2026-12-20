@@ -50,16 +50,21 @@ local LABEL_GAP = 12
 
 local KEY = "{key}"
 
-local RING_ROUND = Placed.RING_ROUND
-
--- The soft glow round what the guide points at, from the inside out: each band wider and fainter. See makeGlow.
-local GLOW_BANDS = {
-	{ thickness = 5, transparency = 0.5 },
-	{ thickness = 11, transparency = 0.72 },
-	{ thickness = 19, transparency = 0.86 },
+-- The glow round what the guide points at: how far past its edges each of its two layers reaches, in design pixels,
+-- and how see-through each is at the faint and the bright end of a beat. It is a child of what it points at, so it
+-- grows and shrinks with it as one piece, and it has no outline.
+local GLOW = {
+	regular = { outer = 36, inner = 18 },
+	compact = { outer = 22, inner = 12 },
+	outerFaint = 0.8,
+	outerBright = 0.5,
+	innerFaint = 0.55,
+	innerBright = 0.2,
 }
-local GLOW_CORNER = 16
-local GLOW_OUTSIDE = 3
+-- How far the arrow's point keeps from what it points at, at the near end of its bob.
+local POINT_GAP = 6
+
+local RING_ROUND = Placed.RING_ROUND
 
 local function Line(compact: boolean): any
 	local look = HudLayout.of(compact).guide
@@ -240,75 +245,6 @@ local function isSeen(object: GuiObject, screen: Vector2): boolean
 	})
 end
 
--- What the guide points at glows softly in gold round its edge, as a find's card does: bands that fade outwards, just
--- outside its dark outline, which breathe in strength but never in size, so the button never seems to move. Never a
--- hard ring. The glow goes inside the button itself, under its own keycap and words, so it never covers them.
-local function makeGlow(): Frame
-	local bands = {}
-	for index, band in GLOW_BANDS do
-		table.insert(
-			bands,
-			New("Frame")({
-				Name = `Band{index}`,
-				BackgroundTransparency = 1,
-				Size = UDim2.fromScale(1, 1),
-				Shape.corner(GLOW_CORNER),
-				New("UIStroke")({
-					ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-					Color = Theme.colors.gold,
-					Thickness = band.thickness,
-					Transparency = band.transparency,
-				}),
-			})
-		)
-	end
-	return New("Frame")({
-		Name = "GuideGlow",
-		BackgroundTransparency = 1,
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		-- Just outside the button's own outline.
-		Size = UDim2.new(1, GLOW_OUTSIDE * 2, 1, GLOW_OUTSIDE * 2),
-		-- Under everything else in the button, keycap included.
-		ZIndex = 0,
-		bands,
-	})
-end
-
-local glow: Frame? = nil
-
--- Puts the glow on `target`, or takes it away with nil. `beat` is how far through its breath it is, 0 to 1.
-local function glowOn(target: GuiObject?, beat: number, compact: boolean)
-	local current = glow
-	if target == nil then
-		if current then
-			-- A glow inside a button that has gone has gone with it, and can't be moved.
-			pcall(function()
-				current.Parent = nil
-			end)
-		end
-		return
-	end
-	local shown: Frame
-	if current and pcall(function()
-		current.Parent = target
-	end) then
-		shown = current
-	else
-		shown = makeGlow()
-		shown.Parent = target
-		glow = shown
-	end
-	for index, band in GLOW_BANDS do
-		local holder = shown:FindFirstChild(`Band{index}`)
-		local stroke = if holder then holder:FindFirstChildOfClass("UIStroke") else nil
-		if stroke then
-			stroke.Thickness = if compact then band.thickness * 0.6 else band.thickness
-			stroke.Transparency = band.transparency + (1 - band.transparency) * 0.35 * (1 - beat)
-		end
-	end
-end
-
 local function Finger(): any
 	local arrow: Frame = Icon({
 		name = "pointer",
@@ -316,14 +252,6 @@ local function Finger(): any
 		AnchorPoint = Vector2.new(0.5, 1),
 		Visible = false,
 		ZIndex = 8,
-	})
-	-- Only where the arrow goes: what it points at glows instead, see `glowOn`.
-	local ring: Frame = New("Frame")({
-		Name = "Ring",
-		BackgroundTransparency = 1,
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Visible = false,
-		ZIndex = 7,
 	})
 	local note: TextLabel = Label({
 		Name = "Note",
@@ -338,16 +266,70 @@ local function Finger(): any
 		BackgroundTransparency = 1,
 		Size = UDim2.fromScale(1, 1),
 		arrow,
-		ring,
 		note,
 	})
+
+	-- The glow, and what it is in.
+	local glowOn: GuiObject? = nil
+	local glow: Frame? = nil
+	local outer: Frame? = nil
+	local inner: Frame? = nil
+	-- A button's glow goes in the part of it that breathes, behind its face, so that it keeps with the button as it
+	-- breathes and squashes. Anything else gets it as its first child, behind what is in it.
+	local function hostOf(target: GuiObject): (Instance, UDim)
+		local body = target:FindFirstChild("Body")
+		local breathing = if body then body:FindFirstChild("Breathing") else nil
+		local lip = if breathing then breathing:FindFirstChild("Lip") else nil
+		local corner = if lip then lip:FindFirstChildOfClass("UICorner") else target:FindFirstChildOfClass("UICorner")
+		return breathing or target, if corner then corner.CornerRadius else UDim.new(0, 16)
+	end
+	local function layer(name: string, grow: number, corner: UDim): Frame
+		return New("Frame")({
+			Name = name,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.new(1, grow, 1, grow),
+			BackgroundColor3 = Theme.colors.gold,
+			BackgroundTransparency = 1,
+			New("UICorner")({
+				CornerRadius = if corner.Scale > 0 then corner else UDim.new(0, corner.Offset + grow / 2),
+			}),
+		})
+	end
+	local function glowAt(target: GuiObject?)
+		if target == glowOn then
+			return
+		end
+		if glow then
+			glow:Destroy()
+		end
+		glow, outer, inner, glowOn = nil, nil, nil, target
+		if target then
+			local host, corner = hostOf(target)
+			local look = if Vide.untrack(Viewport.compact) then GLOW.compact else GLOW.regular
+			outer = layer("Outer", look.outer, corner)
+			inner = layer("Inner", look.inner, corner)
+			glow = New("Frame")({
+				Name = "GuideGlow",
+				BackgroundTransparency = 1,
+				Size = UDim2.fromScale(1, 1),
+				ZIndex = 0,
+				outer,
+				inner,
+			});
+			(glow :: Frame).Parent = host
+		end
+	end
+	Vide.cleanup(function()
+		glowAt(nil)
+	end)
 
 	-- Puts the arrow's point somewhere, in pixels from the root's corner. `turn` is which way it points: 0 is down.
 	local function aim(x: number, y: number, turn: number, beat: number)
 		local scale = Viewport.scale()
 		local back = math.rad(turn)
 		-- Away from what it points at.
-		local out = Vector2.new(math.sin(back), -math.cos(back)) * (ARROW / 2 + 4 + BOB * beat)
+		local out = Vector2.new(math.sin(back), -math.cos(back)) * (ARROW / 2 + POINT_GAP + BOB * beat)
 		arrow.AnchorPoint = Vector2.new(0.5, 0.5)
 		arrow.Position = UDim2.fromOffset(x / scale + out.X, y / scale + out.Y)
 		arrow.Rotation = turn
@@ -361,7 +343,6 @@ local function Finger(): any
 		local anchor = if name then Anchors.get(name) else nil
 		local isBusy = Vide.untrack(Store.cinematic) ~= nil or Vide.untrack(Store.reveal) ~= nil
 		if anchor and not isBusy and isSeen(anchor, size + corner) then
-			local scale = Viewport.scale()
 			local around = if name and RING_ROUND[name] then Anchors.get(RING_ROUND[name]) else nil
 			local whole = around ~= nil and isSeen(around, size + corner)
 			if around and whole then
@@ -369,11 +350,12 @@ local function Finger(): any
 			end
 			local at, span = anchor.AbsolutePosition - corner, anchor.AbsoluteSize
 			local middle = at + span / 2
-			ring.Position = UDim2.fromOffset(middle.X / scale, middle.Y / scale)
-			-- Closer and thinner on a phone, where what is beside the target is close to it.
-			local compact = Vide.untrack(Viewport.compact)
-			glowOn(anchor, beat, compact)
-			ring.Visible = true
+			-- One soft glow, brighter and fainter with the beat; its size keeps with what it is in.
+			glowAt(anchor)
+			if outer and inner then
+				outer.BackgroundTransparency = GLOW.outerFaint + (GLOW.outerBright - GLOW.outerFaint) * beat
+				inner.BackgroundTransparency = GLOW.innerFaint + (GLOW.innerBright - GLOW.innerFaint) * beat
+			end
 			if name and string.match(name, "^floor%d+$") then
 				-- A layer button on the right edge: an arrow from the left would sit on the guide's line, which says
 				-- which layer already. The glow is enough.
@@ -390,8 +372,7 @@ local function Finger(): any
 			end
 			return
 		end
-		ring.Visible = false
-		glowOn(nil, 0, false)
+		glowAt(nil)
 		arrow.Visible = false
 		note.Visible = false
 

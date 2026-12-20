@@ -708,7 +708,7 @@ local function showBadge(building: Building, machine: Machine, now: number, comp
 			art.ImageRectOffset = icon.ImageRectOffset
 			art.ImageRectSize = icon.ImageRectSize
 		end
-		local jammed = reason == "outputBlocked"
+		local jammed = reason == "outputBlocked" or reason == "paused"
 		(spot:FindFirstChild("Bar1") :: Frame).Visible = jammed;
 		(spot:FindFirstChild("Bar2") :: Frame).Visible = jammed
 		local mark = spot:FindFirstChild("Mark") :: TextLabel

@@ -6,7 +6,8 @@ local Catalog = require("../sim/Catalog")
 local Lookup = require("./Lookup")
 local Types = require("../sim/Types")
 
--- typeId, x, z, rot, tier, and last its setting, unless that is 0: a sorter's filter, or else a config.
+-- typeId, x, z, rot, tier, and last its setting, unless that is 0: a sorter's filter, or else a config. A paused
+-- building has its setting, 0 or not, and then 1.
 export type Building = { any }
 
 -- The buildings on each floor, in the order they were placed. Plain data, to be saved as it is.
@@ -24,8 +25,11 @@ function SavedLayout.pack(layout: { Types.LayoutBuilding }): Floors
 		end
 		local building: Building = { entry.typeId, entry.x, entry.z, entry.rot, entry.tier or 1 }
 		local setting: any = entry.filter or entry.config or 0
-		if setting ~= 0 then
+		if setting ~= 0 or entry.paused then
 			table.insert(building, setting)
+		end
+		if entry.paused then
+			table.insert(building, 1)
 		end
 		table.insert(floors[entry.floor], building)
 	end
@@ -61,8 +65,11 @@ function SavedLayout.unpack(floors: Floors): { Types.LayoutBuilding }
 					if setting == Catalog.ANY_VARIANT_FILTER or Lookup.items[setting] then
 						entry.filter = setting
 					end
-				elseif isWhole(setting, 0) then
+				elseif isWhole(setting, 1) then
 					entry.config = setting
+				end
+				if building[7] == 1 then
+					entry.paused = true
 				end
 				table.insert(layout, entry)
 			end

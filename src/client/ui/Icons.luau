@@ -321,14 +321,13 @@ add("rotate", WHITE, function(main)
 	return curvedArrow(50, 53, 32, 20, 300, 16, main)
 end)
 
--- Points down.
+-- Points down: a shaft, and a head that is one square turned on its corner, so that its point is sharp and nothing
+-- crosses inside it. The point is at the very bottom edge.
 add("pointer", GOLD, function(main, _, light)
 	return {
-		box(50, 30, 34, 50, main, 0, 0.2),
-		line(50, 88, 18, 56, 24, main),
-		line(50, 88, 82, 56, 24, main),
-		box(50, 62, 40, 30, main, 45, 0.1),
-		box(42, 26, 8, 30, light, 0, 0.5),
+		box(50, 26, 32, 44, main, 0, 0.2),
+		box(50, 64, 48, 48, main, 45, 0.06),
+		box(42, 24, 8, 28, light, 0, 0.5),
 	}
 end)
 
@@ -340,6 +339,32 @@ add("trash", WHITE, function(main, dark)
 		box(37, 64, 8, 38, dark, 0, 0.5),
 		box(50, 64, 8, 38, dark, 0, 0.5),
 		box(63, 64, 8, 38, dark, 0, 0.5),
+	}
+end)
+
+-- A broom: a slanted handle, a band, and a fan of bristles.
+add("broom", WHITE, function(main, dark)
+	return {
+		line(78, 10, 52, 52, 10, main),
+		box(46, 58, 30, 12, dark, -32, 0.3),
+		line(42, 62, 14, 90, 9, main),
+		line(46, 64, 26, 94, 9, main),
+		line(50, 66, 40, 96, 9, main),
+		line(38, 60, 8, 80, 9, main),
+	}
+end)
+
+add("pause", WHITE, function(main)
+	return { box(34, 50, 20, 64, main, 0, 0.3), box(66, 50, 20, 64, main, 0, 0.3) }
+end)
+
+-- A triangle pointing right.
+add("play", WHITE, function(main)
+	return {
+		line(30, 18, 30, 82, 18, main),
+		line(30, 18, 80, 50, 18, main),
+		line(30, 82, 80, 50, 18, main),
+		box(44, 50, 26, 40, main, 0, 0.2),
 	}
 end)
 

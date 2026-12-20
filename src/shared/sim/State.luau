@@ -16,8 +16,9 @@ type Plot = Model.Plot
 
 local SIDE = Catalog.SIDE
 
--- Added to a building's cell when its config follows.
+-- Added to a building's cell when its config follows, and when it is paused.
 local CONFIGURED = 1024
+local PAUSED = 2048
 
 local State = {}
 
@@ -52,7 +53,7 @@ local function write(plot: Plot, forHash: boolean, put: (value: number, bytes: n
 		put(def.index, 1)
 		put(building.floor * 16 + building.rot * 4 + building.tier - 1, 1)
 		local configured = building.config ~= 0
-		put(building.cell + (if configured then CONFIGURED else 0), 2)
+		put(building.cell + (if configured then CONFIGURED else 0) + (if building.paused then PAUSED else 0), 2)
 		if configured then
 			put(building.config, 2)
 		end
@@ -175,10 +176,13 @@ function State.load(catalog: Catalog.Catalog, data: buffer): Plot
 		local def = catalog.buildings[take(1)]
 		local packed = take(1)
 		local cell = take(2)
+		local paused = cell >= PAUSED
+		cell %= PAUSED
 		local config = if cell > CONFIGURED then take(2) else 0
 		local x, z = Grid.at(cell % CONFIGURED)
 		local id = take(4)
 		local building = Model.add(plot, id, def, packed // 16, x, z, packed // 4 % 4, packed % 4 + 1, config)
+		building.paused = paused
 		for slot, lane in building.lanes do
 			local pointers = take(1)
 			local dir = pointers // 32

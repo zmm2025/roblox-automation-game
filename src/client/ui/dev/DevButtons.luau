@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local DevCommands = require(ReplicatedStorage.Shared.dev.DevCommands)
 local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
+local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Text = require(ReplicatedStorage.Shared.util.Text)
 
 export type Button = {
@@ -111,7 +112,9 @@ function DevButtons.list(context: Context): { Button }
 	add("Events", "Offer Rush Quest", "rush")
 
 	for _, id in DevCommands.variants() do
-		add("Rare finds", `Next item {words(id)}`, "variant", { id })
+		-- By the name players see, such as Shiny and Cosmic, not the id.
+		local named = (Strings.variants :: any)[id]
+		add("Rare finds", `Next item {if named then named.name else words(id)}`, "variant", { id })
 	end
 
 	for _, away in AWAY do

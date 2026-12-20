@@ -107,7 +107,7 @@ local function checkApplied()
 end
 
 -- Does several things, in order, or none of them if any can't be done. The commands can only be ones that players may
--- use: Place, Remove, Move, SetTier and Configure. `plotIndex` is the player's own plot: the server refuses any other.
+-- use: Place, Remove, Move, SetTier, Configure, ClearBelt and Pause. `plotIndex` is the player's own plot: the server refuses any other.
 function BuildClient.batch(commands: { Types.Command }, plotIndex: number?): Request
 	lastId += 1
 	local index = plotIndex or SimClient.localPlot()
@@ -180,6 +180,15 @@ end
 -- `filter` is a sorter's: an item id or "any_variant".
 function BuildClient.configure(id: number, config: number?, filter: string?): Request
 	return BuildClient.batch({ { kind = "Configure", id = id, config = config, filter = filter } })
+end
+
+-- Throws away the items on a belt, or with `whole` on its whole run.
+function BuildClient.clearBelt(id: number, whole: boolean): Request
+	return BuildClient.batch({ { kind = "ClearBelt", id = id, whole = whole } })
+end
+
+function BuildClient.pause(id: number, paused: boolean): Request
+	return BuildClient.batch({ { kind = "Pause", id = id, paused = paused } })
 end
 
 function BuildClient.init()
