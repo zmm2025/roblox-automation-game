@@ -706,17 +706,19 @@ local function show(
 	local id = step.id
 	if step.pick then
 		local isBuilding = Store.buildActive()
-		-- With what it's for, where the step has a reason.
-		local why = Strings.tutorial[id] and Strings.tutorial[id].why
-		local line = (if isBuilding then "pick_part_building" else "pick_part") .. (if why then "_why" else "")
+		-- The step's own words, with the key that picks the part, where the step has words of its own.
+		local own = Strings.tutorial[id] and Strings.tutorial[id].prompt
+		local line = if own
+			then (if isBuilding then "pick_step_building" else "pick_step")
+			else (if isBuilding then "pick_part_building" else "pick_part")
 		-- Pressing the key gets it in hand at once. Anyone else has to find the button. With a keyboard the words say
 		-- which key, so nothing points at the Build button, which would be another key.
 		local anchor: string? = anchorOf(step.pick)
 		if not isBuilding and Store.inputMode() == "mouse" then
 			anchor = nil
 		end
-		local filled = if why then Text.fill(why, values) else ""
-		Store.setGuide(lineFor(line, slotAction(step.pick), step.pick, { why = filled } :: Values), anchor)
+		local said = if own then Text.fill(Text.fill(own, { part = Wording.building(step.pick) }), values) else ""
+		Store.setGuide(lineFor(line, slotAction(step.pick), step.pick, { step = said } :: Values), anchor)
 	else
 		local anchor = step.anchor
 		if anchor == "done" and Store.inputMode() == "touch" then

@@ -387,8 +387,7 @@ return {
 		first_sale = {
 			prompt = "Walk to the Core to sell",
 		},
-		-- Getting a part in hand: from outside build mode, and in it. The `_why` ones say what it's for, from the step's
-		-- `why`.
+		-- Getting a part in hand: from outside build mode, and in it.
 		pick_part = {
 			prompt = "Pick a {part}",
 			keyboard = "Press {key} to pick a {part}",
@@ -401,31 +400,31 @@ return {
 			touch = "Tap the {part}",
 			gamepad = "Press {key} to pick a {part}",
 		},
-		pick_part_why = {
-			prompt = "Pick a {part}: {why}",
-			keyboard = "Press {key} for a {part}: {why}",
-			touch = "Tap Build for a {part}: {why}",
-			gamepad = "Press {key} for a {part}: {why}",
+		-- A step that needs a part in hand first: the step's own words, {step}, and the key or button that picks the part,
+		-- such as "Place a Drill on a Sunstone rock [1]".
+		pick_step = {
+			prompt = "{step}",
+			keyboard = "{step} {key}",
+			touch = "{step}: tap Build",
+			gamepad = "{step} {key}",
 		},
-		pick_part_building_why = {
-			prompt = "Pick a {part}: {why}",
-			keyboard = "Press {key} for a {part}: {why}",
-			touch = "Tap the {part}: {why}",
-			gamepad = "Press {key} for a {part}: {why}",
+		pick_step_building = {
+			prompt = "{step}",
+			keyboard = "{step} {key}",
+			touch = "{step}: tap the {part}",
+			gamepad = "{step} {key}",
 		},
 		place_drill = {
 			prompt = "Place a Drill on a Sunstone rock",
 			keyboard = "Click a Sunstone rock to place a Drill",
 			touch = "Tap a Sunstone rock, then the green check",
 			gamepad = "Aim at a Sunstone rock, press {key}",
-			why = "it mines for you",
 		},
 		draw_belt = {
 			prompt = "Drag a Belt from the Drill to the Core Drill",
 			keyboard = "Drag a Belt from the Drill to the Core Drill",
 			touch = "Drag a Belt from the Drill to the Core Drill",
 			gamepad = "Hold {key}, drag a Belt to the Core Drill",
-			why = "it carries ore to sell",
 		},
 		-- A machine that can't keep up, so the Drills behind it stop.
 		bottleneck_more = {
@@ -437,11 +436,9 @@ return {
 		},
 		place_forge = {
 			prompt = "Place a Forge on the Belt",
-			why = "Sun Bars sell for 4x",
 		},
 		join_forge = {
 			prompt = "Belt the Forge to the Core",
-			why = "to sell its Sun Bars",
 		},
 		save_drill = {
 			prompt = "Mine more Sunstone to buy a Drill",
@@ -503,15 +500,12 @@ return {
 		-- Once the Geode Cracker is unlocked: a Drill on a Geode rock, a Cracker on its belt, and a belt on to the Core.
 		gem_drill = {
 			prompt = "Sell {goal} Gems: put a Drill on a Geode",
-			why = "Gems come from Geodes",
 		},
 		gem_cracker = {
 			prompt = "Put a Geode Cracker here: it turns Geodes into Gems",
-			why = "it turns Geodes into Gems",
 		},
 		gem_join = {
 			prompt = "Belt the Cracker to the Core to sell Gems",
-			why = "to sell its Gems",
 		},
 		gem_save = {
 			prompt = "Save up for a Geode Cracker: it makes Gems",
@@ -545,7 +539,7 @@ return {
 		first_meteor = {
 			prompt = "A meteor landed! Mine it for loot",
 		},
-	} :: { [string]: { prompt: string, keyboard: string?, touch: string?, gamepad: string?, why: string? } },
+	} :: { [string]: { prompt: string, keyboard: string?, touch: string?, gamepad: string? } },
 
 	-- What the guide says an upgrade in the Shop is good for, beside its name.
 	upgradeWhy = {
