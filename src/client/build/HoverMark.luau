@@ -22,9 +22,9 @@ local CELL = WorldConfig.CELL
 local MARGIN = 0.6
 local THICK = 0.3
 local LIFT = 0.25
--- Round an item: how wide the square is, and how far under the item's middle it sits.
-local ITEM_STUDS = 2.4
-local ITEM_DROP = 0.45
+-- Round an item: how wide the square is, and how far over the item's middle it floats, to clear a Belt's rails.
+local ITEM_STUDS = 3
+local ITEM_LIFT = 0.25
 local TRANSPARENCY = 0.15
 
 -- How see-through the glow over a building is.
@@ -105,7 +105,7 @@ function HoverMark.cells(cells: Cells, model: Model?)
 end
 
 function HoverMark.item(at: Vector3)
-	frame(CFrame.new(at - Vector3.yAxis * ITEM_DROP), ITEM_STUDS, ITEM_STUDS, THICK * 0.7)
+	frame(CFrame.new(at + Vector3.yAxis * ITEM_LIFT), ITEM_STUDS, ITEM_STUDS, THICK)
 	glowOn(nil)
 end
 
