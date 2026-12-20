@@ -1,0 +1,87 @@
+"""World props, in studs. Uses the same exporter and round-trip checks as the cave landmarks."""
+import sys
+from pathlib import Path
+sys.dont_write_bytecode = True
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT.parent/'kit6/scripts'))
+import build as exporter
+from forms6 import *
+exporter.ROOT = ROOT
+
+def geode():
+    a = Model('node_crystal_hollow', 660, WHITE)
+    # One continuous broken shell. Match the lip and basin to CrackPaths.geodeTop.
+    shell = ['#205677','#296689','#1F5F73','#234769']
+    loops = []
+    for z,r in [(0,2.96),(.48,3.6),(1.32,3.8),(1.5,3.8),(2,3.56),
+                (2.55,3.05),(2.8,2.45),(2.72,2.14),(1.36,1.62),(1.04,1.08)]:
+        pts = ring(16,r,z)
+        if z in (1.32,1.5):
+            pts = [(x,y,h+(.32 if i%2 else -.28)+.13*sin(i*2)) for i,(x,y,h) in enumerate(pts)]
+        loops.append(pts)
+    for i,paint in enumerate([F,shell,'#5BFFB0',shell,shell,['#38849B','#3E7495'],
+                              '#FF83DC',['#662F98','#543488','#3F247F'],'#361D65']):
+        a.loft(G if i==2 else B, loops[i:i+2], [paint], bottom=i==0, top=i==8)
+    for i in range(9):
+        t = tau*i/9
+        h = [1.9,1.35,1.65,2.04,1.48,1.8,1.31,1.42,1.6][i]
+        m = transform(1.52*cos(t),1.52*sin(t),1.04,rz=t,ry=-.23)
+        lathe(a,[(0,.36),(.52,.52),(h-.42,.45),(h,0)],
+              ['#8736D0',['#CC48FF','#FD56D7','#8D4DF5'],['#FFABF5','#FA74ED','#C574FF']],m,G,5)
+    lathe(a,[(1,.35),(1.65,.62),(2.12,.54),(2.75,0)],
+          ['#7434CB','#B339FF',['#EA9EFF','#FFEDFF','#D965FF']],role=G,n=5)
+    return a
+
+def cap(a,x,y,z,s,turn,small=False):
+    m = transform(x,y,z,rz=turn) @ Matrix.Scale(s,4)
+    # Flared stem, gills, luminous edge, round spotted crown.
+    lathe(a,[(0,.38),(.2,.44),(1,.26),(1.19,.49)],['#157C7D','#84DEB8','#E2FFBC'],m,B,7)
+    lathe(a,[(1.02,.36),(1.19,1.14),(1.31,1.18)],
+          [['#FFD391','#FFA58E'],'#FFF1CA'],m,B,10)
+    lathe(a,[(1.305,1.18),(1.46,1.21)],['#7DFFD1' if not small else '#FF85BF'],m,G,10)
+    lathe(a,[(1.455,1.21),(1.82,.99),(2.06,.58),(2.12,.29)],
+          ['#079B87','#16D78F','#5BFFB0'] if not small else ['#BF2D76','#EB448D','#FF72A3'],m,B,10)
+    for t in (0,2.1,4.2):
+        spot = m @ transform(.79*cos(t),.79*sin(t),1.925,rz=t,ry=.53)
+        lathe(a,[(-.115,.21),(.045,.185)],['#FFF298'],spot,G if not small else B,6)
+    lathe(a,[(2.09,.23),(2.15,.19)],['#F8FFD6'],m,G,6)
+
+def grove():
+    a = Model('node_mint_caps', 760, WHITE)
+    for x,y,s,t in [(-1.5,.87,1.61,.2),(1.64,.44,1.32,-.3),(-.16,-1.94,1.02,.8)]:
+        lathe(a,[(0,1.44),(.27,1.6),(.62,.98)],['#14585B','#228866'],transform(x,y),B,7)
+        cap(a,x,y,.4,s,t)
+    return a
+
+def moss():
+    a = Model('moss_bank', 200)
+    for x,y,r,h,t in [(-1,.55,2.98,.4,.29),(2.1,-1.31,1.84,.34,-.2),(-1.66,-2.46,1.45,.31,.56),
+                       (2.52,2.11,1.37,.33,-.32)]:
+        loops = [ring(7,r*k,z,x,y,angle=t) for k,z in [(1,0),(.93,h-.145),(.67,h-.035),(.36,h)]]
+        a.loft(T,loops,[grey(134),[grey(199),grey(183),grey(219)],grey(239)],cap=grey(253))
+    return a
+
+def buttons():
+    a = Model('moss_glowcaps', 500, WHITE)
+    for x,y,z,s,t in [(-.35,.18,0,.78,.1),(.68,-.55,0,.43,.7)]:
+        cap(a,x,y,z,s,t,True)
+    return a
+
+def crust():
+    a = Model('basalt_crust', 160, WHITE)
+    # Three torn plates fit together around a fork, with a tapered hot vein in the gap.
+    chunks = [
+        [(-3.9,-1.4),(-2.5,-3.65),(-.34,-3.85),(.24,-1.86),(-.8,-1.2),(-.18,.33),(-3.67,1.57)],
+        [(-3.6,1.82),(-.11,.59),(1.01,1.52),(2.74,3.04),(.04,3.9),(-2.26,3.34)],
+        [(-.11,-3.86),(2.1,-3.43),(3.88,-1.02),(3.36,2.73),(1.2,1.36),(.12,.36),(-.49,-1.13),(.54,-1.71)]
+    ]
+    for i,points in enumerate(chunks):
+        x,y = (sum(p[j] for p in points)/len(points) for j in [0,1])
+        h = [.39,.32,.4][i]
+        prism(a,[(px-x,py-y) for px,py in points],[(0,1),(.19,.98),(h,.84)],
+              [grey(100),[grey(225),grey(172),grey(198)]],transform(x,y),T,grey([182,167,195][i]))
+    for line in [[(-.22,-3.63),(.4,-1.8),(-.65,-1.16),(-.03,.45),(2.94,2.93)],
+                 [(-.1,.46),(-3.5,1.63)]]:
+        for p,q in zip(line,line[1:]):
+            beam(a,(*p,.16),(*q,.16),.102,'#FF7022',G,5)
+    return a
