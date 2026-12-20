@@ -493,10 +493,9 @@ return function(): any
 			Icon({ name = "star", size = layout.bar, LayoutOrder = 1 }),
 			Label({
 				Text = function()
-					local percent = luck().percent
-					return if percent > 0
-						then Text.fill(Strings.codex.luckNow, { percent = percent })
-						else Strings.codex.luckNone
+					local _, claimed = counts()
+					local template = if claimed == 1 then Strings.codex.luckNowOne else Strings.codex.luckNow
+					return Text.fill(template, { percent = luck().percent, count = claimed })
 				end,
 				size = layout.small,
 				AutomaticSize = Enum.AutomaticSize.X,
@@ -506,6 +505,23 @@ return function(): any
 					return luck().percent
 				end, 1.4) }),
 			}),
+		}),
+
+		-- Before luck opens: everything claimed until then counts the moment it does (see LuckService's luckOf).
+		Label({
+			Name = "EveryFind",
+			Text = Strings.codex.luckEveryFind,
+			size = layout.small,
+			font = "bodyHeavy",
+			color = Theme.colors.mint,
+			Visible = function()
+				return not luckOpen()
+			end,
+			AnchorPoint = Vector2.new(0, 1),
+			Position = UDim2.new(0, layout.barWidth + 12, 1, 0),
+			AutomaticSize = Enum.AutomaticSize.X,
+			Size = UDim2.fromOffset(0, layout.bar + 6),
+			TextXAlignment = Enum.TextXAlignment.Left,
 		}),
 
 		-- Sparks, and claiming everything.
@@ -1341,21 +1357,21 @@ return function(): any
 				TextYAlignment = Enum.TextYAlignment.Top,
 				New("UITextSizeConstraint")({ MaxTextSize = layout.partName }),
 			}),
-			-- From another layer, such as the Sun Bars from Layer 1 in a Solar Crown.
+			-- A layer's badge, in that layer's colour: where a Drill or the pickaxe digs it, or the layer an ingredient
+			-- comes from when it is another one, such as the Sun Bars from Layer 1 in a Solar Crown.
 			if spec.from
 				then New("Frame")({
 					Name = "Layer",
 					LayoutOrder = 3,
-					BackgroundColor3 = Theme.colors.white,
+					BackgroundColor3 = (Theme.layers[spec.from] or Theme.layers[1]).glow,
 					AutomaticSize = Enum.AutomaticSize.X,
-					Size = UDim2.fromOffset(0, layout.partName + 6),
+					Size = UDim2.fromOffset(0, layout.partName + 8),
 					Shape.corner(Theme.radius.round),
-					Shape.fill(Theme.fills.blue),
 					Shape.outline(2),
-					New("UIPadding")({ PaddingLeft = UDim.new(0, 5), PaddingRight = UDim.new(0, 5) }),
+					New("UIPadding")({ PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6) }),
 					Label({
 						Text = Text.fill(Strings.recipes.fromLayer, { layer = spec.from }),
-						size = layout.partName,
+						size = layout.partName + 2,
 						AutomaticSize = Enum.AutomaticSize.X,
 						Size = UDim2.fromScale(0, 1),
 					}),
@@ -1405,8 +1421,17 @@ return function(): any
 				return Sign("→", at)
 			end)
 		end
+		-- What is dug says where with a layer badge under the Drill, in place of words.
+		local digLayer = if way.kind == "dig" then Lookup.items[item].layer else nil
 		add(function(at)
-			return Part({ kind = "machine", by = way.by, count = 1, order = at, size = layout.wayIcon })
+			return Part({
+				kind = "machine",
+				by = way.by,
+				count = 1,
+				from = digLayer,
+				order = at,
+				size = layout.wayIcon,
+			})
 		end)
 		add(function(at)
 			return Sign("→", at)
@@ -1417,14 +1442,14 @@ return function(): any
 
 		local note: string
 		if way.kind == "dig" then
-			note = Text.fill(Strings.recipes.dig, { layer = Lookup.items[item].layer })
+			note = ""
 		elseif way.kind == "crack" then
 			note = Text.fill(Strings.recipes.chance, { percent = NumberFormat.chance(way.chance or 0) })
 		else
 			note = Text.fill(Strings.recipes.madeIn, { machine = Wording.building(way.by[1]) })
 		end
 		if way.boosted then
-			note = `{Strings.recipes.boosted} · {note}`
+			note = if note == "" then Strings.recipes.boosted else `{Strings.recipes.boosted} · {note}`
 		end
 
 		return New("Frame")({
@@ -1442,17 +1467,19 @@ return function(): any
 				PaddingRight = UDim.new(0, 4),
 			}),
 			New("UIListLayout")({ SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 4) }),
-			Label({
-				Name = "Note",
-				LayoutOrder = 1,
-				Text = note,
-				size = layout.wayNote,
-				color = if way.boosted then Theme.colors.gold else Theme.colors.mint,
-				fit = true,
-				Size = UDim2.new(1, 0, 0, layout.wayNote + 4),
-				TextXAlignment = Enum.TextXAlignment.Left,
-				New("UITextSizeConstraint")({ MaxTextSize = layout.wayNote }),
-			}),
+			if note == ""
+				then nil
+				else Label({
+					Name = "Note",
+					LayoutOrder = 1,
+					Text = note,
+					size = layout.wayNote,
+					color = if way.boosted then Theme.colors.gold else Theme.colors.mint,
+					fit = true,
+					Size = UDim2.new(1, 0, 0, layout.wayNote + 4),
+					TextXAlignment = Enum.TextXAlignment.Left,
+					New("UITextSizeConstraint")({ MaxTextSize = layout.wayNote }),
+				}),
 			New("Frame")({
 				Name = "Row",
 				LayoutOrder = 2,

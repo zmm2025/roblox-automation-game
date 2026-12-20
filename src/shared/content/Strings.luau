@@ -784,15 +784,14 @@ return {
 	-- How to get an item, on its page in the Collection.
 	recipes = {
 		madeIn = "Make it in a {machine}",
-		-- How an ore, a Geode or Bolt Crystals are got.
-		dig = "Mine or Drill it on Layer {layer}",
 		-- A gem's chance from each Geode a Cracker opens, or that the pickaxe cracks.
 		chance = "Crack Geodes: {percent}% chance",
 		boosted = "Boosted",
 		usedIn = "Goes into",
 		back = "Back",
-		-- Under an ingredient from another layer.
-		fromLayer = "Layer {layer}",
+		-- A layer's badge, in its colour: under the Drill and pickaxe for what is dug there, and under an ingredient from
+		-- another layer.
+		fromLayer = "L{layer}",
 		-- When the recipe can't be shown yet: the item is on a layer not reached.
 		later = "Reach Layer {layer} to see how",
 	},
@@ -1039,9 +1038,12 @@ return {
 		collection = "{count}/{target}",
 		luckNext = "{count} more for +{percent}% luck",
 		luckNextOne = "1 more for +{percent}% luck",
-		luckNow = "+{percent}% luck",
-		luckNone = "0% luck",
-		luckLocked = "Finds raise your luck from Layer {layer}, Quest {quest}",
+		-- Once Collection luck is open: the luck so far, and how many claimed finds it comes from.
+		luckNow = "Luck +{percent}% from {count} finds",
+		luckNowOne = "Luck +{percent}% from 1 find",
+		-- Before it opens: when it does, and that what is claimed before then counts too.
+		luckLocked = "Unlocks at Layer {layer}, Quest {quest}",
+		luckEveryFind = "Every find counts",
 		lockedLayer = "Layer {layer}",
 		lockedHint = "{count} things to find",
 		value = "Sells for {cash}",
