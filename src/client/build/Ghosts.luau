@@ -356,14 +356,17 @@ local function showCorner(plotIndex: number, index: number, slab: Slab): boolean
 	local plusZ = yaw:VectorToWorldSpace(Vector3.zAxis)
 	local fromX, fromZ = ({ 0, 1, 0, -1 })[from + 1], ({ -1, 0, 1, 0 })[from + 1]
 	local fromPlusZ = math.abs(plusZ.X - fromX) + math.abs(plusZ.Z - fromZ) < 0.5
-	local template = cornerTemplates[fromPlusZ]
-	if template == nil then
+	local template: BasePart? = cornerTemplates[fromPlusZ]
+	if not template then
 		return false
 	end
-	local part = corners[index]
-	if part == nil or part:GetAttribute("FromPlusZ") ~= fromPlusZ then
-		if part then
-			part:Destroy()
+	local old: BasePart? = corners[index]
+	local part: BasePart
+	if old and old:GetAttribute("FromPlusZ") == fromPlusZ then
+		part = old
+	else
+		if old then
+			old:Destroy()
 		end
 		part = template:Clone()
 		part:SetAttribute("FromPlusZ", fromPlusZ)

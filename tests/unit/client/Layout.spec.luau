@@ -269,7 +269,7 @@ end)
 
 describe("spare ways out", function()
 	-- A forge facing north has two ways out along its north edge.
-	local OUTS = {
+	local OUTS: { Layout.Opening } = {
 		{ x = 0, z = 0, dir = N, way = "out" },
 		{ x = 1, z = 0, dir = N, way = "out" },
 	}
@@ -305,7 +305,8 @@ describe("spare ways out", function()
 
 	it("knows nothing without the openings, so every way out counts as used", function()
 		local _, view = plotWith({ { "forge", 12, 12, N } })
-		expect(Layout.sent(view, view.at(1, 12, 12) :: Layout.Building)).toBe(nil)
+		local sent = Layout.sent(view, view.at(1, 12, 12) :: Layout.Building)
+		expect(sent).toBe(nil)
 	end)
 
 	it("puts what is used in the look's key, so the model is drawn again when it changes", function()
