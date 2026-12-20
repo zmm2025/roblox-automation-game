@@ -52,12 +52,14 @@ local KEY = "{key}"
 
 local RING_ROUND = Placed.RING_ROUND
 
--- The soft glow round what the guide points at, from the inside out: each band wider and fainter.
+-- The soft glow round what the guide points at, from the inside out: each band wider and fainter. See makeGlow.
 local GLOW_BANDS = {
-	{ thickness = 4, transparency = 0.25 },
-	{ thickness = 10, transparency = 0.6 },
-	{ thickness = 18, transparency = 0.82 },
+	{ thickness = 5, transparency = 0.5 },
+	{ thickness = 11, transparency = 0.72 },
+	{ thickness = 19, transparency = 0.86 },
 }
+local GLOW_CORNER = 16
+local GLOW_OUTSIDE = 3
 
 local function Line(compact: boolean): any
 	local look = HudLayout.of(compact).guide
@@ -238,6 +240,71 @@ local function isSeen(object: GuiObject, screen: Vector2): boolean
 	})
 end
 
+-- What the guide points at glows softly in gold round its edge, as a find's card does: bands that fade outwards, just
+-- outside its dark outline, which breathe in strength but never in size, so the button never seems to move. Never a
+-- hard ring. The glow goes inside the button itself, under its own keycap and words, so it never covers them.
+local function makeGlow(): Frame
+	local bands = {}
+	for index, band in GLOW_BANDS do
+		table.insert(
+			bands,
+			New("Frame")({
+				Name = `Band{index}`,
+				BackgroundTransparency = 1,
+				Size = UDim2.fromScale(1, 1),
+				Shape.corner(GLOW_CORNER),
+				New("UIStroke")({
+					ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+					Color = Theme.colors.gold,
+					Thickness = band.thickness,
+					Transparency = band.transparency,
+				}),
+			})
+		)
+	end
+	return New("Frame")({
+		Name = "GuideGlow",
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		-- Just outside the button's own outline.
+		Size = UDim2.new(1, GLOW_OUTSIDE * 2, 1, GLOW_OUTSIDE * 2),
+		ZIndex = 1,
+		bands,
+	})
+end
+
+local glow: Frame? = nil
+
+-- Puts the glow on `target`, or takes it away with nil. `beat` is how far through its breath it is, 0 to 1.
+local function glowOn(target: GuiObject?, beat: number, compact: boolean)
+	local current = glow
+	if target == nil then
+		if current then
+			-- A glow inside a button that has gone has gone with it, and can't be moved.
+			pcall(function()
+				current.Parent = nil
+			end)
+		end
+		return
+	end
+	if current == nil or not pcall(function()
+		current.Parent = target
+	end) then
+		current = makeGlow()
+		current.Parent = target
+		glow = current
+	end
+	for index, band in GLOW_BANDS do
+		local holder = current:FindFirstChild(`Band{index}`)
+		local stroke = if holder then holder:FindFirstChildOfClass("UIStroke") else nil
+		if stroke then
+			stroke.Thickness = if compact then band.thickness * 0.6 else band.thickness
+			stroke.Transparency = band.transparency + (1 - band.transparency) * 0.35 * (1 - beat)
+		end
+	end
+end
+
 local function Finger(): any
 	local arrow: Frame = Icon({
 		name = "pointer",
@@ -246,40 +313,13 @@ local function Finger(): any
 		Visible = false,
 		ZIndex = 8,
 	})
-	-- What it points at glows softly in gold round its edge, as a find's card does: bands that fade outwards, which
-	-- breathe in strength but never in size, so the thing never seems to move. Never a hard ring (BRIEF: no outline
-	-- rings), and see-through enough that a keycap on the button's corner still reads through it.
-	local glows: { UIStroke } = {}
-	local bands: { any } = {}
-	for index, band in GLOW_BANDS do
-		local stroke = New("UIStroke")({
-			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-			Color = Theme.colors.gold,
-			Thickness = band.thickness,
-			Transparency = band.transparency,
-		})
-		table.insert(glows, stroke)
-		table.insert(
-			bands,
-			New("Frame")({
-				Name = `Glow{index}`,
-				BackgroundTransparency = 1,
-				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = UDim2.fromScale(0.5, 0.5),
-				Size = UDim2.fromScale(1, 1),
-				ZIndex = 7,
-				Shape.corner(14),
-				stroke,
-			})
-		)
-	end
+	-- Only where the arrow goes: what it points at glows instead, see `glowOn`.
 	local ring: Frame = New("Frame")({
 		Name = "Ring",
 		BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Visible = false,
 		ZIndex = 7,
-		bands,
 	})
 	local note: TextLabel = Label({
 		Name = "Note",
@@ -328,14 +368,7 @@ local function Finger(): any
 			ring.Position = UDim2.fromOffset(middle.X / scale, middle.Y / scale)
 			-- Closer and thinner on a phone, where what is beside the target is close to it.
 			local compact = Vide.untrack(Viewport.compact)
-			-- It sits on the edge of what it points at and stays that size: only its strength breathes.
-			ring.Size = UDim2.fromOffset(span.X / scale, span.Y / scale)
-			for index, stroke in glows do
-				local band = GLOW_BANDS[index]
-				local thickness = if compact then band.thickness * 0.6 else band.thickness
-				stroke.Thickness = thickness
-				stroke.Transparency = band.transparency + (1 - band.transparency) * 0.35 * (1 - beat)
-			end
+			glowOn(anchor, beat, compact)
 			ring.Visible = true
 			if middle.X < size.X * 0.2 then
 				aim(at.X + span.X, middle.Y, 90, beat)
@@ -350,6 +383,7 @@ local function Finger(): any
 			return
 		end
 		ring.Visible = false
+		glowOn(nil, 0, false)
 		arrow.Visible = false
 		note.Visible = false
 
