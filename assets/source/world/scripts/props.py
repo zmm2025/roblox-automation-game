@@ -33,7 +33,7 @@ def geode():
     return a
 
 def cap(a,x,y,z,s,turn,small=False):
-    m = transform(x,y,z,rz=turn) @ Matrix.Scale(s,4)
+    m = transform(x,y,z,rz=turn) @ Matrix.Diagonal((s,s,s if small else s*.84,1))
     # Flared stem, gills, luminous edge, round spotted crown.
     lathe(a,[(0,.38),(.2,.44),(1,.26),(1.19,.49)],['#157C7D','#84DEB8','#E2FFBC'],m,B,6)
     lathe(a,[(1.02,.36),(1.19,1.14),(1.31,1.18)],
@@ -57,7 +57,7 @@ def moss():
     a = Model('moss_bank', 200)
     for x,y,r,h,t in [(-1,.55,2.98,.4,.29),(2.1,-1.31,1.84,.34,-.2),(-1.66,-2.46,1.45,.31,.56),
                        (2.52,2.11,1.37,.33,-.32)]:
-        loops = [ring(7,r*k,z,x,y,angle=t) for k,z in [(1,0),(.93,h-.145),(.67,h-.035),(.36,h)]]
+        loops = [ring(6,r*k,z,x,y,angle=t) for k,z in [(1,0),(.93,h-.145),(.67,h-.035),(.36,h)]]
         a.loft(T,loops,[grey(134),[grey(199),grey(183),grey(219)],grey(239)],cap=grey(253))
     return a
 
