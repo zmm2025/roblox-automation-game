@@ -23,7 +23,7 @@ Factory rules live in [Simulation spec](sim-spec.md); item, building, quest, and
 | `EconomyService` | Wallet, prices, purchases and refunds, multipliers, drained sale stats | The only writer of Cash |
 | `ProgressService` | Core Quest progress, unlock set, breakthrough, Collection discoveries | Consumes drained stats |
 | `RecoreService` | Recore (rebirth), blueprint saving, and floor rebuilds | Handles `Recore` and `RebuildFloor` |
-| `BeaconService` | Star Beacon monuments and Core Drill crowns on the Top Rim | Broadcasts `BeaconLit` |
+| `BeaconService` | Star Beacon monuments and Core Drill crowns on the Top Level | Broadcasts `BeaconLit` |
 | `VeinService` | Each plot's Hyper Vein timer, its hits, and the overcharge | Its owner and neighbours hit it through `MiningService` |
 | `MiningService` | Pickaxe hits, backpack, auto-sell near sellers | Not part of the sim. Also hits for `EventService`'s meteors and Giant Geode |
 | `RushService` | Each player's Rush Quests: what their factory sells, the offer, and its payout | Counts belt and hand sales from `EconomyService.sold` |
@@ -80,7 +80,7 @@ Batches (a belt drag, a blueprint paste, or an undo) are validated all-or-nothin
 
 - `LuckService` keeps, per plot and per variant, a countdown drawn from an exponential distribution using the content mean divided by the player's luck (combining Collection luck at `+1%` per `10` claimed Collection entries once unlocked, Friend Boost or other luck sources, and server events).
 - When a countdown fires and the plot has an active Drill (`drill`) (one that produced an item in the last `5` seconds), `LuckService` issues `SetNextVariant` through `SimService.issue` on a random active Drill. If no Drill is active, the roll is held until one is. Rolls never run for offline players.
-- During layer-1 onboarding, the guaranteed first Sparkling (`shiny`) is forced onto the next ore when layer-1 Core Quest 3 reaches `5` of `8` Sun Bars (`sunstone_bar`).
+- During layer-1 onboarding, the guaranteed first Shiny (`shiny`) is forced onto the next ore when layer-1 Core Quest 3 reaches `5` of `8` Sun Bars (`sunstone_bar`).
 
 ## 3. Network contract (`src/shared/net`, generated with Blink)
 

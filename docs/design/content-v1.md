@@ -43,12 +43,12 @@ Everything here is data, not code: items, buildings, recipes, nodes, quests, and
 | Variant | Multiplier~ | Base mean time between~ |
 | --- | --- | --- |
 | none | 1 | - |
-| `shiny` (Sparkling) | 10 | 90 s |
+| `shiny` (Shiny) | 10 | 90 s |
 | `golden` (Golden) | 50 | 10 min |
 | `prismatic` (Prismatic) | 500 | 100 min |
 | `voidheart` (Cosmic) | 5,000 | 17 h |
 
-Variants are rolled by the server on a per-plot clock (exponential waiting times scaled by the player's luck) and applied to a random active drill's next item (whatever it produces next, including a Bolt Crystal on a mixed vein). The guaranteed first Sparkling is forced onto the next ore when layer-1 Core Quest 3 reaches 5 of 8 Sun Bars (`sunstone_bar`), so the player sees it ride through the Forge and keep its shine.
+Variants are rolled by the server on a per-plot clock (exponential waiting times scaled by the player's luck) and applied to a random active drill's next item (whatever it produces next, including a Bolt Crystal on a mixed vein). The guaranteed first Shiny is forced onto the next ore when layer-1 Core Quest 3 reaches 5 of 8 Sun Bars (`sunstone_bar`), so the player sees it ride through the Forge and keep its shine.
 
 ## 3. Buildings
 
@@ -168,7 +168,7 @@ The numbers are in `content/Events.luau`.
 | Gold Rush | 60-90 s | Variant luck x3 for everyone; the shaft tints gold and belts sparkle |
 | Overdrive | 60-90 s | After a `3 s` charge, every drill and machine runs x2 (`speedPermille` `2000`); belts don't change |
 | Meteor Shower | 75-90 s | `2` meteors on each of a plot's `3` deepest floors, for its owner, and `2` on each ledge down to the deepest any player has reached. A meteor takes `8` hits; each pays 4x the pickaxe's ore of the layer's ore, and every fourth a gem. They never land on a building, node, Core or lift pad, and go when it ends; in a meteor's last `15 s` its label counts down, and it goes in a puff that says it faded |
-| Giant Geode | 75-90 s | A geode on the event stage on the Top Rim that needs `60` hits for each player in the server, and at least `100`, so that it takes most of a minute alone and less a head in a crowd. It breaks open in `3` stages, a new one at each third of its meter, with a crack burst at each. When it cracks the event ends for everyone, and everyone who hit it gets `3` gems, sold on the spot, and `5` Sparks more. If time runs out first, those who hit it are told it got away, with their `5` Sparks for taking part |
+| Giant Geode | 75-90 s | A geode on the event stage on the Top Level that needs `60` hits for each player in the server, and at least `100`, so that it takes most of a minute alone and less a head in a crowd. It breaks open in `3` stages, a new one at each third of its meter, with a crack burst at each. When it cracks the event ends for everyone, and everyone who hit it gets `3` gems, sold on the spot, and `5` Sparks more. If time runs out first, those who hit it are told it got away, with their `5` Sparks for taking part |
 
 - **How meteors look:** each falls as a burning rock, lands large, and breaks down to medium and then small as it's mined, one stage per third of its hits; its shards take the colour of its layer's ore. A new player's own starts medium.
 - **A new player's meteor:** `300 s` into their first game, if they are no deeper than layer 2 and no server event is due within `60 s`, one meteor lands on their deepest floor for `120 s`. Once. Its label counts down its last `15 s`, so it doesn't vanish unexplained.
@@ -226,7 +226,7 @@ Currencies use three ids: `cash` (Cash), `sparks` (Sparks, play-earned), and `sh
 | Source | Amount |
 | --- | --- |
 | First discovery of an item (Collection claim) | 5 Sparks |
-| First Sparkling / Golden / Prismatic / Cosmic of an item (Collection claim) | 5 / 15 / 50 / 250 Sparks |
+| First Shiny / Golden / Prismatic / Cosmic of an item (Collection claim) | 5 / 15 / 50 / 250 Sparks |
 | Core Quest complete | 3 Sparks (10 for a layer's last quest) |
 | Each goal but the last of a Core Quest that has several | 1 Spark |
 | Finale | 500 Sparks, the first time only |
@@ -238,7 +238,7 @@ Currencies use three ids: `cash` (Cash), `sparks` (Sparks, play-earned), and `sh
 
 ## 9. Layers 4-6
 
-The ideas behind the last three layers. Their Core Quests, node layouts, and prices are in the sections above. Display names are chosen to avoid clashes with currencies (Sparks, Core Shards) and variants (Sparkling).
+The ideas behind the last three layers. Their Core Quests, node layouts, and prices are in the sections above. Display names are chosen to avoid clashes with currencies (Sparks, Core Shards) and variants (Shiny).
 
 Principles carried over from layers 1-3:
 
@@ -271,7 +271,7 @@ Principles carried over from layers 1-3:
 | `volt_coil` | Volt Coil | part | 150 | Forge: 1 `voltite_ore` |
 | `storm_battery` | Storm Battery | product | 1,500 | Crafter: 2 `volt_coil` + 1 `heat_engine` |
 
-- **Mixed veins:** layer 5's headline for every player is mixed veins and Bolt Crystal boosted recipes. Storm Vault ore nodes output a repeating cycle of three Voltite (`voltite_ore`) followed by one Bolt Crystal (`bolt_crystal`). Hand mining a mixed vein follows the same pattern (every fourth hit gives Bolt Crystals instead of Voltite). A variant roll lands on the drill's next item whatever it is, so a Bolt Crystal can be Sparkling. A Forge can't use Bolt Crystals, so a mixed belt into a Forge stops at the first one, and the Forge says it **can't use** them. A Sorter set to Voltite in front of it sends the Voltite on and the Bolt Crystals aside, to a Generator, a boosted Crafter, or a Cash Portal. A Crafter making double Volt Coils uses both, so a mixed belt can feed it directly.
+- **Mixed veins:** layer 5's headline for every player is mixed veins and Bolt Crystal boosted recipes. Storm Vault ore nodes output a repeating cycle of three Voltite (`voltite_ore`) followed by one Bolt Crystal (`bolt_crystal`). Hand mining a mixed vein follows the same pattern (every fourth hit gives Bolt Crystals instead of Voltite). A variant roll lands on the drill's next item whatever it is, so a Bolt Crystal can be Shiny. A Forge can't use Bolt Crystals, so a mixed belt into a Forge stops at the first one, and the Forge says it **can't use** them. A Sorter set to Voltite in front of it sends the Voltite on and the Bolt Crystals aside, to a Generator, a boosted Crafter, or a Cash Portal. A Crafter making double Volt Coils uses both, so a mixed belt can feed it directly.
 - **Sorter (`sorter`, 1 x 1, free, from layer 2 quest 1):** decides where Bolt Crystals go (boosted Crafters, Generators, or the Core). Sends one chosen filtered item (or `any_variant`) straight ahead and splits everything else left and right round-robin. Configured via a filter picker in build mode. Shares belt tiers.
 - **Boosted recipes:** recipes that spend Bolt Crystals (`bolt_crystal`) to boost output. They are locked until unlocked by their Core Quest (tracked in a per-plot unlocked-recipe set in the sim). When a machine has all inputs for an unlocked boosted recipe, it prefers that recipe over the plain one.
   - Crafter: 1 `voltite_ore` + 1 `bolt_crystal` -> 2 `volt_coil` (double Volt Coils, layer 5 quest 2)
@@ -289,9 +289,9 @@ Principles carried over from layers 1-3:
 | `pocket_star` | Pocket Star | product (finale) | 6,250 | Crafter: 2 `starsteel` + 1 `storm_battery` |
 
 - **New buildings — Cargo Tubes (`tube_in` Tube Launcher and `tube_out` Tube Catcher, each 1 x 1):** each building is set to one of eight colour channels (**Red**, **Orange**, **Yellow**, **Green**, **Cyan**, **Blue**, **Purple**, **Pink**); the ring on the model takes the channel colour. The Tube Launcher sucks an item up its glass tube with a whoosh, and it drops out of a Tube Catcher's tube on the same channel `1 s` (`10` ticks) later on any floor of the plot; nothing is drawn between them. Exits are served round-robin between a channel's Catchers, skipping any that cannot take the item this tick (like a Splitter); if none can, the item waits in the Launcher. Shares belt tiers for throughput, replacing multi-floor Item Lift chains. Each costs 300,000~.
-- **Finale (layer 6 quest 7):** lights the player's personal **Star Beacon** monument on the Top Rim (visible to everyone in the server), plays the biggest effect in the game, awards 500 Sparks~, and offers Recore 2 (more Core Shards, a bigger Core Drill, and each Recore after the finale raises the Star Beacon a tier — taller, brighter, new colour — for the whole server to see; no new layers in v1). The seven tiers are in `StarBeacon.luau`: height and width in studs, brightness, and colour. Each is a stocky tower, 40 studs high and 20 wide at tier 1 (2:1) up to 140 by 35 at tier 7 (4:1), and coloured all over: the glow is only an accent, the star stays gold, and tier 7 slowly cycles through the rainbow. Finishing layer 6 again after a Recore pays no more Sparks.
-- **How the finale plays (about 11 s):** the Core Drill surges, the camera rises up the shaft to the Top Rim, the Beacon comes up out of its base a segment at a time, and the star ignites with a shockwave and a burst of every gem colour. Everyone else in the server sees the Beacon rise and a banner naming the player. The camera comes back, and a card counts up the Sparks and offers Recore again; it goes by itself and never blocks anything. The finale can be skipped after 2 s, and with reduced motion the camera stays put and everything happens at once. A Recore plays a shorter one (about 7 s): the Core Drill's crown grows, and the Beacon grows one segment and takes its new colour. A tier-k Beacon has k segments.
-- **The bigger Core Drill:** each of the first `5` Recores grows the Core Drill's crown on the Top Rim a visible step (to 1.12, 1.22, 1.31, 1.39 and 1.46 times its size) and gives its glowing parts a new colour, with a collar of light around its foot (`Visuals.coreRecore`). It stands over the shaft, so it never covers a cell or the lift.
+- **Finale (layer 6 quest 7):** lights the player's personal **Star Beacon** monument on the Top Level (visible to everyone in the server), plays the biggest effect in the game, awards 500 Sparks~, and offers Recore 2 (more Core Shards, a bigger Core Drill, and each Recore after the finale raises the Star Beacon a tier — taller, brighter, new colour — for the whole server to see; no new layers in v1). The seven tiers are in `StarBeacon.luau`: height and width in studs, brightness, and colour. Each is a stocky tower, 40 studs high and 20 wide at tier 1 (2:1) up to 140 by 35 at tier 7 (4:1), and coloured all over: the glow is only an accent, the star stays gold, and tier 7 slowly cycles through the rainbow. Finishing layer 6 again after a Recore pays no more Sparks.
+- **How the finale plays (about 11 s):** the Core Drill surges, the camera rises up the shaft to the Top Level, the Beacon comes up out of its base a segment at a time, and the star ignites with a shockwave and a burst of every gem colour. Everyone else in the server sees the Beacon rise and a banner naming the player. The camera comes back, and a card counts up the Sparks and offers Recore again; it goes by itself and never blocks anything. The finale can be skipped after 2 s, and with reduced motion the camera stays put and everything happens at once. A Recore plays a shorter one (about 7 s): the Core Drill's crown grows, and the Beacon grows one segment and takes its new colour. A tier-k Beacon has k segments.
+- **The bigger Core Drill:** each of the first `5` Recores grows the Core Drill's crown on the Top Level a visible step (to 1.12, 1.22, 1.31, 1.39 and 1.46 times its size) and gives its glowing parts a new colour, with a collar of light around its foot (`Visuals.coreRecore`). It stands over the shaft, so it never covers a cell or the lift.
 - **Pacing target (active player):** 45 to 60 min.
 
 ## 10. Tuning constants
@@ -331,4 +331,4 @@ Everything in the factory, the caves and the menus has its own model or icon. Th
 
 Nothing is built from plain parts any more. The Star Beacon is stacked from three models (base, one segment per tier, and the crown with the star), tinted with its tier's colour; the meteors, the Giant Geode's three stages and the event stage have their own models too (kit 5). The crown that stood over a Hyper Vein (`hyper_vein_fx`) is no longer used: the vein now shows on the node itself.
 
-Every interface icon that is not an item or a building is flat, in the style in [Interface icons](art-style.md#interface-icons): the pickaxe, Belt Speed, Core Boost, power (`bolt`), the Core, the Star Beacon, Shop, Recore, travel (layer travel notices) and the stuck line chip. Some are still drawn from shapes: the meteor, crown, coin and the build tools. Sparks have their own icon (`sparks`, a blue four-point star shard). The rarity and variant marks (`circle`, `triangle`, `diamond`, `hexagon`, `star`, `burst`, `heart` and the Sparkling `sparkle`, also used for Any Rare) are art drawn in greys, so they take the colour they are shown in.
+Every interface icon that is not an item or a building is flat, in the style in [Interface icons](art-style.md#interface-icons): the pickaxe, Belt Speed, Core Boost, power (`bolt`), the Core, the Star Beacon, Shop, Recore, travel (layer travel notices) and the stuck line chip. Some are still drawn from shapes: the meteor, crown, coin and the build tools. Sparks have their own icon (`sparks`, a blue four-point star shard). The rarity and variant marks (`circle`, `triangle`, `diamond`, `hexagon`, `star`, `burst`, `heart` and the Shiny `sparkle`, also used for Any Rare) are art drawn in greys, so they take the colour they are shown in.
