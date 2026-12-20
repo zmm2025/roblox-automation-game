@@ -190,13 +190,14 @@ const TARGETS = [
 	),
 	...perLayer("Active's cash a minute next to idle's", Array(5).fill([1.3, undefined]), ratio, activeOverIdle, 2),
 	// A player who only builds, and raises a Level only when nothing else is left to buy or a quest asks, takes at least
-	// this much longer from layer 2: playing pays. Layer 1 asks for its only Level itself, so it has no target.
+	// this much longer from layer 3: playing pays. Layer 1 asks for its only Level itself, and layer 2's build waits on
+	// its unlocks, not on cash, so neither has a target; layer 2 is held to the cash-a-minute target above instead.
 	...perLayer(
 		"Idle's time next to active's",
-		Array(5).fill([1.2, undefined]),
+		Array(4).fill([1.2, undefined]),
 		ratio,
 		({ active, idle }, layer) => timeOn(idle, layer) / timeOn(active, layer),
-		2,
+		3,
 	),
 ];
 
