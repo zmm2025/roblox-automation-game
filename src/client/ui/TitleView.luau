@@ -129,6 +129,7 @@ local function Logo(sizes: Sizes): any
 				color = Theme.colors.ink,
 				TextTransparency = 0.15,
 				AnchorPoint = Vector2.new(0.5, 0.5),
+				-- offset: a drop shadow, drawn below the letter on purpose.
 				Position = UDim2.new(0.5, 0, 0.5, math.floor(textSize * 0.08)),
 				Size = UDim2.fromScale(1, 1),
 			}),
