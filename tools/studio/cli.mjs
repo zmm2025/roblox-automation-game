@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 
 import { TOLERANCE, describe, findFaults } from "./align.mjs";
 import { StudioError } from "./client.mjs";
+import { LeftAloneError, leaveOwnersStudioAlone } from "./desktop.mjs";
 import { runHold, stopHold } from "./hold.mjs";
 import { saveImage } from "./image.mjs";
 import { keyActions, mouseActions, navigationTarget } from "./input.mjs";
@@ -28,11 +29,14 @@ const USAGE = `usage: node tools/studio/cli.mjs <command> [--studio <id|name>] [
   open <path.rbxl>                        stop Studio and start it again on this place (nothing is saved)
   close                                   stop Studio (nothing is saved)
   save
-  window park | show | status             where Studio's window is; park and show place it
+  window park | status                    where Studio's window is; park gives a hidden one its size again
   call <tool> [<JSON> | @file | -]        call any Studio tool
   tools                                   list Studio's tools
   test-multiplayer --players N [--args <JSON | @file>]
   align [--tolerance <px>] [--out <file.json>]  list icons and labels off the centre line they should share
+
+While a Studio is on the owner's screen, only studios, state, tools, console and window status do anything. The rest
+leave it alone and exit with code 4.
 
 Details: tools/studio/README.md`;
 
@@ -121,15 +125,19 @@ local ok, result = pcall(function()
 end)
 return HttpService:JSONEncode({ ok = ok, result = if ok then result else tostring(result) })`;
 
+// A command does nothing while a Studio is on the owner's screen, unless it says it only reads. One with connect:
+// false has no session to see to that, so it checks for itself.
 const commands = {
 	studios: {
+		reads: true,
 		select: false,
 		run: async (session) => console.log(JSON.stringify(await session.client.studios(), null, 2)),
 	},
 
-	state: { run: async (session) => console.log((await session.tool("get_studio_state")).text) },
+	state: { reads: true, run: async (session) => console.log((await session.tool("get_studio_state")).text) },
 
 	tools: {
+		reads: true,
 		select: false,
 		run: async (session) => console.log((await session.client.toolNames()).sort().join("\n")),
 	},
@@ -155,6 +163,7 @@ const commands = {
 	},
 
 	console: {
+		reads: true,
 		run: async (session, words, flags) => {
 			let lines = (await session.tool("get_console_output")).text.split(/\r?\n/);
 			if (flags.grep !== undefined) {
@@ -236,13 +245,17 @@ const commands = {
 
 	close: {
 		connect: false,
-		run: async () => console.log((await killStudio()) > 0 ? "Stopped Studio." : "Studio was not running."),
+		run: async () => {
+			await leaveOwnersStudioAlone();
+			console.log((await killStudio()) > 0 ? "Stopped Studio." : "Studio was not running.");
+		},
 	},
 
 	window: {
 		connect: false,
 		run: async (session, [action]) => {
-			if (!["park", "show", "status"].includes(action)) throw new UsageError("window needs park, show or status.");
+			if (action !== "park" && action !== "status") throw new UsageError("window needs park or status.");
+			if (action === "park") await leaveOwnersStudioAlone();
 			console.log(moveWindow(action));
 		},
 	},
@@ -303,6 +316,7 @@ async function main() {
 	const session = await StudioSession.open({
 		studio: flags.studio,
 		select: command.select !== false,
+		ownersToo: command.reads === true,
 		...(flags.timeout && { callTimeoutMs: positiveNumber(flags.timeout, "--timeout") }),
 	});
 	try {
@@ -318,6 +332,9 @@ try {
 	if (error instanceof UsageError) {
 		console.error(`${error.message}\n\n${USAGE}`);
 		process.exitCode = 2;
+	} else if (error instanceof LeftAloneError) {
+		console.error(error.message);
+		process.exitCode = error.exitCode;
 	} else if (error instanceof StudioError) {
 		console.error(`error: ${error.message}`);
 		process.exitCode = 1;

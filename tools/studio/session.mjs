@@ -3,6 +3,7 @@
 import path from "node:path";
 
 import { StudioClient, StudioError, sleep } from "./client.mjs";
+import { LeftAloneError, OWNER_EXIT_CODE, OWNER_LINE, findStudios, leaveOwnersStudioAlone } from "./desktop.mjs";
 import { ensureHold } from "./hold.mjs";
 import {
 	killStudio,
@@ -18,7 +19,6 @@ import {
 
 /** The exit code of a command that had to kill a hung Studio. */
 export const HUNG_EXIT_CODE = 3;
-
 
 const describe = (studios) => studios.map((studio) => `  ${studio.id}  ${studio.name ?? "(no place open)"}`).join("\n");
 
@@ -41,12 +41,14 @@ function choose(studios, wanted) {
 export class StudioSession {
 	#stopWatching;
 
-	constructor(client, callTimeoutMs, fresh = false) {
+	constructor(client, callTimeoutMs, { fresh = false, ownersToo = false } = {}) {
 		this.client = client;
 		this.callTimeoutMs = callTimeoutMs;
 		this.studio = null;
 		// Nothing here ever sits waiting on a hung Studio: it is killed, the lock is freed, and the command ends.
 		this.#stopWatching = watchForHang((what) => this.#hung(what), {
+			// The owner may open Studio in the middle of a command, which stops the hidden one it was using.
+			onOwner: ownersToo ? null : () => this.#owners(fresh),
 			ping: () => pingStudio(this.client, this.studio?.id),
 			fresh,
 		});
@@ -55,12 +57,25 @@ export class StudioSession {
 	/**
 	 * Connects, waiting up to waitMs for a Studio. Pass select: false to leave this.studio unset, and fresh: true for a
 	 * Studio that was started a moment ago, so it gets its time to load before it can count as hung.
+	 *
+	 * Throws LeftAloneError if a Studio is on the owner's screen. ownersToo skips that. It is for commands that only
+	 * read, and for the owner's own button.
 	 */
-	static async open({ studio, select = true, waitMs = 30000, callTimeoutMs = 120000, fresh = false } = {}) {
+	static async open({
+		studio,
+		select = true,
+		waitMs = 30000,
+		callTimeoutMs = 120000,
+		fresh = false,
+		ownersToo = false,
+	} = {}) {
+		const before = ownersToo ? null : await leaveOwnersStudioAlone();
 		await ensureHold();
-		const session = new StudioSession(await StudioClient.start(), callTimeoutMs, fresh);
+		const session = new StudioSession(await StudioClient.start(), callTimeoutMs, { fresh, ownersToo });
 		try {
 			const studios = await session.waitForStudios(waitMs);
+			// The Studio that connected after a wait may be one the owner opened in that time.
+			if (before && before.hidden.length === 0) await leaveOwnersStudioAlone();
 			if (select) session.studio = choose(studios, studio);
 		} catch (error) {
 			await session.close();
@@ -102,8 +117,20 @@ export class StudioSession {
 	// even if its window still answers Windows (a dialog waiting for a click does that).
 	async #killIfSilent(what) {
 		if ((await pingStudio(this.client, this.studio?.id)) !== false) return;
-		await killStudio().catch(() => {});
+		// One whose window still answers Windows gets longer, and the watch in the hold process sees to it.
+		const { hidden, owners } = await findStudios({ answers: true });
+		if (owners.length > 0 || hidden.every((studio) => studio.answers === true)) return;
+		if ((await killStudio().catch(() => 0)) === 0) return;
 		this.#hung(recordHang(`${what} It did not answer a ping either and was killed.`));
+	}
+
+	async #owners(stopHidden) {
+		console.error(OWNER_LINE);
+		this.#stopWatching();
+		this.client.close();
+		// A Studio this command had just started would go on running unseen beside the owner's.
+		if (stopHidden) await killStudio().catch(() => {});
+		process.exit(OWNER_EXIT_CODE);
 	}
 
 	#hung(what) {
@@ -164,17 +191,23 @@ const sameFile = (a, b) => path.basename(a).toLowerCase() === path.basename(b).t
  * the ordinary way instead, on screen and with its sound on, for the owner to use. Resolves to a session
  * on it once the place is open in Edit mode. Whatever was open is not saved: there is no "Save changes?" prompt to
  * answer this way, which is the point (see process.mjs).
+ *
+ * Without `show`, throws LeftAloneError and touches nothing if a Studio is on the owner's screen. With it, this is the
+ * owner's own button and stops every Studio, a test's included.
  */
 export async function startOn(file, { waitMs = 150000, callTimeoutMs, show = false } = {}) {
-	await killStudio();
-	launchStudio(file, { show });
-	const session = await StudioSession.open({
-		select: false,
-		waitMs,
-		fresh: true,
-		...(callTimeoutMs && { callTimeoutMs }),
-	});
+	if (!show) await leaveOwnersStudioAlone();
+	await killStudio({ ownersToo: show });
+	await launchStudio(file, { show });
+	let session = null;
 	try {
+		session = await StudioSession.open({
+			select: false,
+			waitMs,
+			fresh: true,
+			ownersToo: show,
+			...(callTimeoutMs && { callTimeoutMs }),
+		});
 		const deadline = Date.now() + waitMs;
 		for (;;) {
 			const opened = (await session.client.studios()).find(
@@ -192,9 +225,12 @@ export async function startOn(file, { waitMs = 150000, callTimeoutMs, show = fal
 		moveWindow(show ? "rescue" : "park");
 		if (show) unmute();
 		else mute();
+		// The owner may have opened Studio while this one was starting.
+		if (!show) await leaveOwnersStudioAlone();
 		return session;
 	} catch (error) {
-		await session.close();
+		await session?.close();
+		if (error instanceof LeftAloneError) await killStudio().catch(() => {});
 		throw error;
 	}
 }
