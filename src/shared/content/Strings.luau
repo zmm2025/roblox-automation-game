@@ -1155,7 +1155,7 @@ return {
 		resets = "Cash, buildings, quests, and Cash upgrades. Back to Layer 1.",
 		confirm = "Recore Now",
 		cancel = "Not Yet",
-		locked = "Beat Layer 4 to unlock Recore",
+		locked = "Finish Layer 4 to unlock Recore",
 		done = "Recore done! Core Shards boost every sale",
 		-- When the Core Drill got bigger too, which it does for the first few.
 		doneGrew = "Recore done! Your Core Drill grew",

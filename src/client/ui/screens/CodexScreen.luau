@@ -1473,13 +1473,10 @@ return function(): any
 			return Part({ kind = "out", item = item, count = way.count, order = at, size = layout.wayIcon })
 		end)
 
-		local note: string
-		if way.kind == "dig" then
-			note = ""
-		elseif way.kind == "crack" then
+		-- The pictures say how it is dug or made, with the machine's name under it. Only a gem's chance needs words.
+		local note = ""
+		if way.kind == "crack" then
 			note = Text.fill(Strings.recipes.chance, { percent = NumberFormat.chance(way.chance or 0) })
-		else
-			note = Text.fill(Strings.recipes.madeIn, { machine = Wording.building(way.by[1]) })
 		end
 		if way.boosted then
 			note = if note == ""
