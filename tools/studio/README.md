@@ -95,7 +95,13 @@ node tools/studio/lock.mjs release <name>
 node tools/studio/lock.mjs status
 ```
 
-`acquire` waits until Studio is free. Chain `acquire` with your first Studio command using `&&` so nothing runs without the lock. Run `touch` every few minutes while working: a lock not touched for 12 minutes can be taken over. Stop the playtest before `release`. If Studio hangs and is killed, the lock is released for you: take it again before starting Studio.
+`acquire` waits its turn: sessions get Studio in the order they asked, and `release` hands it straight to the next in line. `status` prints the holder and then the line. Add `--first` to `acquire` only for a turn that other sessions are waiting on.
+
+- **Nothing runs without the lock:** chain `acquire` with your first Studio command using `&&`. In a script, run `status` before every Studio step, and stop if it does not name you. A session that restarts Studio without holding the lock breaks the turn of the one that does: the hang watchdog then kills Studio and frees the lock, and the next session does the same.
+- **Keep it alive:** run `touch` every few minutes while working. A lock not touched for 12 minutes goes to the next in line.
+- **Have the turn ready:** write the whole run before asking for the lock, and keep a turn to about 12 minutes. Fix what it finds after `release`, not while holding Studio.
+- **Finish cleanly:** stop the playtest before `release`.
+- **After a hang:** if Studio hangs and is killed, the lock is released for you. Take it again before starting Studio.
 
 ## Keeping Studio quiet
 
