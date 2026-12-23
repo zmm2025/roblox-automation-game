@@ -167,7 +167,7 @@ All tests run under Lune:
 10. **Power and boosts:** speeds match the formulas in [Plot modifiers](#5-plot-modifiers) exactly.
 11. **Loops:** a closed belt loop neither crashes nor loses items.
 12. **Mixed veins:** a Drill gives a node's cycle in order, through upgrades and snapshots.
-13. **Boosted recipes:** never used while locked, take in nothing of their own until unlocked, and are preferred once unlocked.
+13. **Boosted recipes:** never used while locked, take in nothing of their own until unlocked, and are preferred once unlocked. A Crafter fed Prism Crystals, Prism Ore and Sun Bars from three sides, the Sun Bars through two Item Lifts from two floors up, makes Double Solar Crowns at full speed and never jams.
 14. **Cargo Tubes:** one second at every tier, across floors, with channels kept apart; Launchers and Catchers take turns, full Catchers are skipped, and nothing is lost while all of them are full.
 15. **Fuzz:** random valid layouts and commands for 10,000 ticks with invariants checked every tick (spacing, bounds, buffer caps).
 16. **Clearing and pausing:** a whole run clears through corners, Bridges and Lifts and stops at machines; one cell clears alone; cleared items are not sold; a paused Drill lets its line drain, a paused machine finishes its craft, a paused Generator lights no new fuel; paused survives snapshots and saved layouts. Two Level 2 Drills merged into a Level 2 Forge sell `120` a minute on Level 1 and Level 2 belts.
