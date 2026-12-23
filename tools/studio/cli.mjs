@@ -33,7 +33,7 @@ const USAGE = `usage: node tools/studio/cli.mjs <command> [--studio <id|name>] [
   window park | status                    where Studio's window is; park gives a hidden one its size again
   call <tool> [<JSON> | @file | -]        call any Studio tool
   tools                                   list Studio's tools
-  test-multiplayer --players N [--args <JSON | @file>]
+  test-multiplayer --players N [--args <JSON | @file>] [--title]
   align [--tolerance <px>] [--out <file.json>]  list icons and labels off the centre line they should share
 
 While a Studio is on the owner's screen, only studios, state, tools, console and window status do anything. The rest
@@ -281,7 +281,7 @@ const commands = {
 			const players = Math.floor(positiveNumber(flags.players, "--players"));
 			const args = flags.args === undefined ? {} : readJson(flags.args);
 			const testMs = flags.timeout === undefined ? undefined : positiveNumber(flags.timeout, "--timeout");
-			const result = await runMultiplayerTest(session, players, args, { testMs });
+			const result = await runMultiplayerTest(session, players, args, { title: flags.title, testMs });
 			console.log(JSON.stringify(result, null, 2));
 		},
 	},

@@ -33,11 +33,12 @@ const WAITING = "waiting";
 
 // These run inside Studio, in Edit mode. The test's result is left in an attribute and fetched from there, because a
 // call to Studio that takes minutes can lose its answer. JSON keeps the arguments and result readable on both sides.
-const startScript = (players, argsJson) => `
+const startScript = (players, argsJson, title) => `
 local HttpService = game:GetService("HttpService")
 local ServerStorage = game:GetService("ServerStorage")
 local args = HttpService:JSONDecode(${JSON.stringify(argsJson)})
 ServerStorage:SetAttribute("${RESULT}", nil)
+workspace:SetAttribute("SkipTitle", ${title ? "nil" : "true"})
 task.spawn(function()
 	local ok, result = pcall(function()
 		return game:GetService("StudioTestService"):ExecuteMultiplayerTestAsync(${players}, args)
@@ -49,7 +50,9 @@ task.spawn(function()
 end)
 return "started"`;
 const READ_SCRIPT = `return game:GetService("ServerStorage"):GetAttribute("${RESULT}") or "${WAITING}"`;
-const CLEAR_SCRIPT = `game:GetService("ServerStorage"):SetAttribute("${RESULT}", nil)`;
+const CLEAR_SCRIPT = `
+game:GetService("ServerStorage"):SetAttribute("${RESULT}", nil)
+workspace:SetAttribute("SkipTitle", nil)`;
 
 /** Starts guard.ps1 over the hidden Studios with these process ids. Resolves once it has looked and found no fault. */
 export async function startGuard(pids, log = console.error) {
@@ -118,17 +121,27 @@ export async function startGuard(pids, log = console.error) {
 	return guard;
 }
 
-/** Runs a test with this many players in the session's Studio. Resolves to what the test passed to EndTest. */
+/**
+ * Runs a test with this many players in the session's Studio. Resolves to what the test passed to EndTest. The clients
+ * skip the title on joining, as in `play start`, unless title is set.
+ */
 export async function runMultiplayerTest(
 	session,
 	players,
 	args,
-	{ testMs = TEST_MS, lookMs = LOOK_MS, closeMs = CLOSE_MS, find = leaveOwnersStudioAlone, guardWith = startGuard } = {},
+	{
+		title = false,
+		testMs = TEST_MS,
+		lookMs = LOOK_MS,
+		closeMs = CLOSE_MS,
+		find = leaveOwnersStudioAlone,
+		guardWith = startGuard,
+	} = {},
 ) {
 	const { hidden } = await find();
 	const guard = await guardWith(hidden.map((studio) => studio.pid));
 	try {
-		const result = await play(session, players, args, guard, { testMs, lookMs, closeMs });
+		const result = await play(session, players, args, guard, { title, testMs, lookMs, closeMs });
 		await guard.end();
 		return result;
 	} catch (error) {
@@ -138,7 +151,7 @@ export async function runMultiplayerTest(
 	}
 }
 
-async function play(session, players, args, guard, { testMs, lookMs, closeMs }) {
+async function play(session, players, args, guard, { title, testMs, lookMs, closeMs }) {
 	const luau = (code) => session.luau(code, "Edit");
 	const silence = (mode) => luau(`local mode = "${mode}"\n${SILENCE}`);
 
@@ -147,7 +160,7 @@ async function play(session, players, args, guard, { testMs, lookMs, closeMs }) 
 	// The Studios that start are loading, and the one that starts them may answer nothing meanwhile.
 	markLoading();
 	guard.check();
-	await luau(startScript(players, JSON.stringify(args)));
+	await luau(startScript(players, JSON.stringify(args), title));
 
 	const deadline = Date.now() + testMs;
 	let text = WAITING;
