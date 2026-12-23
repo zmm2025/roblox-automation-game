@@ -41,7 +41,8 @@ function Remembered.isTold(id: string): boolean
 end
 
 function Remembered.tell(id: string)
-	if not Rules.isTold(state, id) and #state.told < Rules.MOST_TOLD then
+	-- A tip with a key of its own, such as one for each boosted recipe, isn't kept: the server would drop it.
+	if Rules.isSayable(id) and not Rules.isTold(state, id) and #state.told < Rules.MOST_TOLD then
 		table.insert(state.told, id)
 		changed()
 	end
