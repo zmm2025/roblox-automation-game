@@ -5,7 +5,7 @@
 // tree is killed and Studio is started again. The place files are built from source, so nothing is lost.
 
 import { execFile, spawnSync } from "node:child_process";
-import { appendFileSync, rmSync } from "node:fs";
+import { appendFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -19,6 +19,9 @@ const AUDIO_SCRIPT = fileURLToPath(new URL("./audio.ps1", import.meta.url));
 /** The lock that shares Studio between sessions (see lock.mjs), and the record of hangs beside it. */
 export const LOCK_DIR = path.join(os.tmpdir(), "deepbelt-studio.lock");
 export const HANG_LOG = path.join(os.tmpdir(), "deepbelt-studio-hangs.log");
+// A file whose time says when Studio was last told to do something that keeps it silent for a while: to start, or to
+// start a playtest. Every watcher reads it, so the one in the hold process hears of it too.
+const LOADING_MARK = path.join(os.tmpdir(), "deepbelt-studio.loading");
 
 /** How long Studio may stay silent before it counts as hung. */
 export const HANG_MS = 20000;
@@ -36,8 +39,8 @@ const PING_TIMEOUT_MS = 15000;
 // a Studio that cannot be pinged.
 const LOOK_MS = 15000;
 const WINDOW_MS = 12000;
-// A Studio that has just started is busy loading its place and may answer nothing for a while, most of all on a busy
-// PC. It is not watched until it has had this long.
+// A Studio that has just started, or just been told to start a playtest, is busy loading and may answer nothing for a
+// while, most of all on a busy PC. It is not watched until it has had this long.
 const START_MS = 60000;
 
 function parsePids(output) {
@@ -108,6 +111,7 @@ export function unmute() {
  * it starts the ordinary way instead, on screen and with its sound left alone, for the owner to use.
  */
 export function launchStudio(file, { show = false } = {}) {
+	markLoading();
 	const args = ["launch", "-Place", path.resolve(file), ...(show ? ["-Show"] : [])];
 	const started = powershell(WINDOW_SCRIPT, args, 120000);
 	if (!started.ok) throw new StudioError(`Could not start Studio: ${started.text}`);
@@ -127,6 +131,21 @@ export function recordHang(what, { free = true } = {}) {
 	} catch {}
 	if (free) rmSync(LOCK_DIR, { recursive: true, force: true });
 	return line;
+}
+
+/** Tells every watcher that Studio is about to be busy loading, so that it is left alone for START_MS. */
+export function markLoading() {
+	try {
+		writeFileSync(LOADING_MARK, new Date().toISOString());
+	} catch {}
+}
+
+function loadingMarkedAt() {
+	try {
+		return statSync(LOADING_MARK).mtimeMs;
+	} catch {
+		return 0;
+	}
 }
 
 /** Whether a process is still running. Asks Windows directly, without starting a program. */
@@ -187,8 +206,10 @@ export async function pingStudio(client, studioId) {
  * vanished was killed by another command: that ends this watch too, but leaves the lock alone, because the other
  * command may be the lock's holder starting Studio again.
  *
- * A Studio that has just started is given START_MS to load before it is watched. A start is seen as a process id that
- * was not there at the last look. Pass fresh: true when the Studio about to be watched is known to be new.
+ * A Studio that has just started is given START_MS to load before it is watched, and so is one that was just told to
+ * start a playtest. Both are announced with markLoading, which every watcher hears of. A start is also seen as a
+ * process id that was not there at the last look. Pass fresh: true when the Studio about to be watched is known to be
+ * new.
  *
  * While Studio answers its pings, no program is started: a ping goes over the open connection, and whether the known
  * Studio is still running is asked of Windows directly. Processes are listed only on the first look, when a known
@@ -212,6 +233,7 @@ export function watchForHang(
 		hungPids = () => studioPidsAsync(true),
 		allPids = () => studioPidsAsync(false),
 		alive = pidAlive,
+		markedAt = loadingMarkedAt,
 		meter = cpuMeter,
 		kill = killStudio,
 		record = recordHang,
@@ -287,9 +309,10 @@ export function watchForHang(
 				silentSince = null;
 				return;
 			}
-			if (Date.now() < loadingUntil) {
+			if (Date.now() < Math.max(loadingUntil, markedAt() + startMs)) {
 				hungSince = null;
-				silentSince = null;
+				// A ping still out is counted from the end of the loading time, not from when it was sent.
+				silentSince = pinging ? Date.now() : null;
 				windowAt = null;
 				return;
 			}

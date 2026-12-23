@@ -43,6 +43,7 @@ function watch(hungPids, options = {}) {
 			return allPids();
 		},
 		alive: () => true,
+		markedAt: () => -1e9,
 		meter: () => () => 0,
 		kill: () => (seen.kills += 1),
 		record: (what, { free = true } = {}) => {
@@ -142,6 +143,19 @@ test("a watch told its Studio is new gives it the same time to load", async () =
 	await wait(180);
 	assert.equal(seen.kills, 0);
 	await wait(200);
+	stop();
+	assert.equal(seen.kills, 1);
+});
+
+test("a Studio that was just told to start a playtest gets the same time, whichever watch hears of it", async () => {
+	// The mark is a file every watcher reads, so the one that did not start the playtest leaves Studio alone too.
+	let marked = -1e9;
+	const { seen, stop } = watch(async () => [], { ping: never, startMs: 200, markedAt: () => marked });
+	await wait(40);
+	marked = Date.now();
+	await wait(190);
+	assert.equal(seen.kills, 0);
+	await wait(120);
 	stop();
 	assert.equal(seen.kills, 1);
 });

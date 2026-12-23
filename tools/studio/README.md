@@ -50,7 +50,7 @@ Nothing waits on a hung Studio. While any command runs, and between commands in 
 Three cases get more time or are left alone:
 
 - **A busy PC:** when the processors were at least 85% busy over the silence, Studio gets 60 seconds instead of 20. A healthy Studio that is only waiting for its turn at the processors answers within that. 60 seconds is the upper limit, so a Studio that is really frozen is still killed.
-- **A Studio that has just started:** it gets 60 seconds to load its place before it is watched.
+- **A Studio that has just started, or just been told to start a playtest:** it gets 60 seconds to load before it is watched. `play start` itself waits up to 120 seconds for the playtest to begin.
 - **A hung Studio that the lock's holder restarts:** when `dev-open.mjs` kills a hung Studio, the watchers see it vanish. They write the hang down and end, but they do not release the lock, so the holder keeps its turn.
 
 The watch is cheap on purpose. While Studio answers, no program is started: the ping goes over the connection that is already open, and whether Studio is still running is asked of Windows directly. `tasklist` runs only on a watch's first look, when a Studio has gone or a new one shows up, and every 12 seconds for a Studio that is running but not connected, whose window is then watched instead.
