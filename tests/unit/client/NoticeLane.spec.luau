@@ -168,7 +168,7 @@ describe("a line in the strip over an open screen", function()
 	it("stays in the middle, or as near it as what is beside it lets it", function()
 		expect(NoticeLane.across(640, 400, 150, 1200)).toBe(640)
 		expect(NoticeLane.across(370, 500, 190, 733)).toBe(440)
-		expect(NoticeLane.across(640, 900, 150, 973)).toBe(523)
+		expect(NoticeLane.across(640, 800, 150, 973)).toBe(573)
 		-- Wider than its room: in the middle of that.
 		expect(NoticeLane.across(370, 900, 190, 733)).toBe(461.5)
 	end)
