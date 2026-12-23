@@ -37,6 +37,13 @@ local MOST_KEYS = 3
 local MOST_LINES = 5
 -- Smaller on a phone, where the card would otherwise cover much of the screen.
 local COMPACT_SCALE = 0.7
+
+-- The smallest words, drawn bigger on a phone so they still read at the scale above.
+local function small(size: number): () -> number
+	return function()
+		return if Viewport.compact() then math.ceil(size * 1.2) else size
+	end
+end
 -- The Upgrade button: as tall as a finger needs on a phone, after the scale above. Its key sits at its left, in this much
 -- room before the arrow.
 local BUTTON = 62
@@ -56,7 +63,8 @@ return function(
 	offer: (() -> UpgradeOffer.Offer?)?,
 	onUpgrade: (() -> ())?,
 	paused: (() -> boolean?)?,
-	onPause: (() -> ())?
+	onPause: (() -> ())?,
+	aside: (() -> boolean)?
 ): Frame
 	local function pauseState(): boolean?
 		return if paused and card() then paused() else nil
@@ -208,6 +216,7 @@ return function(
 					Label({
 						Name = "Words",
 						size = 17,
+						TextSize = small(17),
 						font = "body",
 						LayoutOrder = 2,
 						TextXAlignment = Enum.TextXAlignment.Left,
@@ -252,6 +261,7 @@ return function(
 					Label({
 						Name = "Before",
 						size = 17,
+						TextSize = small(17),
 						font = "bodyHeavy",
 						LayoutOrder = 1,
 						AutomaticSize = Enum.AutomaticSize.X,
@@ -323,6 +333,7 @@ return function(
 					New("UIPadding")({ PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6) }),
 					Label({
 						size = KEY * 0.72,
+						TextSize = small(KEY * 0.72),
 						font = "bodyHeavy",
 						color = Theme.colors.ink,
 						AutomaticSize = Enum.AutomaticSize.X,
@@ -401,8 +412,9 @@ return function(
 		AutomaticSize = Enum.AutomaticSize.Y,
 		-- Never in the way of a click or a tap on the world.
 		Active = false,
+		-- `aside` while it steps out of the way of something that matters more for now.
 		Visible = function()
-			return card() ~= nil
+			return card() ~= nil and not (aside and aside())
 		end,
 		Shape.corner(Theme.radius.medium),
 		Shape.fill(Theme.fills.panelDeep),
@@ -494,6 +506,7 @@ return function(
 					Label({
 						Name = "Words",
 						size = 15,
+						TextSize = small(15),
 						font = "bodyHeavy",
 						LayoutOrder = 2,
 						AutomaticSize = Enum.AutomaticSize.X,
@@ -622,6 +635,7 @@ return function(
 				Label({
 					Name = "Gives",
 					size = 15,
+					TextSize = small(15),
 					font = "bodyHeavy",
 					TextXAlignment = Enum.TextXAlignment.Left,
 					TextTruncate = Enum.TextTruncate.AtEnd,

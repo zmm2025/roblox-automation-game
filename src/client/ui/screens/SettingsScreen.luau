@@ -11,6 +11,7 @@ local Mixer = require("../../juice/Mixer")
 local Motion = require("../Motion")
 local New = require("../New")
 local Pressable = require("../components/Pressable")
+local ScrollBox = require("../components/ScrollBox")
 local Shape = require("../components/Shape")
 local SoundPlayer = require("../../juice/SoundPlayer")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
@@ -22,7 +23,8 @@ local VisualFx = require(ReplicatedStorage.Shared.rules.VisualFx)
 local Volumes = require(ReplicatedStorage.Shared.rules.Volumes)
 
 local REGULAR = { row = 84, gap = 14, name = 28, width = 640, label = 190, button = 64, pip = 22, mute = 72, pad = 20 }
-local COMPACT = { row = 52, gap = 8, name = 18, width = 420, label = 116, button = 42, pip = 13, mute = 48, pad = 10 }
+-- On a phone the rows keep this size and scroll, so the words stay readable and every button a thumb's width.
+local COMPACT = { row = 58, gap = 8, name = 19, width = 470, label = 120, button = 50, pip = 13, mute = 52, pad = 10 }
 
 local ROWS: { { group: Volumes.Group, label: string, preview: string? } } = {
 	{ group = "music", label = Strings.settings.music },
@@ -170,7 +172,7 @@ local function Row(row: typeof(ROWS[1]), order: number, layout: typeof(REGULAR))
 				Text = function()
 					return Text.fill(Strings.settings.level, { count = level(), target = Volumes.STEPS })
 				end,
-				size = layout.name * 0.7,
+				size = math.max(layout.name * 0.7, 15),
 				font = "bodyHeavy",
 				color = Theme.colors.muted,
 				Size = UDim2.fromOffset(layout.name * 2, layout.row),
@@ -269,7 +271,8 @@ local function ChoiceRow(
 end
 
 return function(): any
-	local layout = if Vide.untrack(Viewport.compact) then COMPACT else REGULAR
+	local compact = Vide.untrack(Viewport.compact)
+	local layout = if compact then COMPACT else REGULAR
 	local rows: { any } = {}
 	for index, row in ROWS do
 		table.insert(rows, Row(row, index, layout))
@@ -309,6 +312,68 @@ return function(): any
 		Size = UDim2.fromOffset(0, height + layout.pad * 2),
 	})
 
+	local muteAll = Pressable({
+		Name = "MuteAll",
+		LayoutOrder = #ROWS + 1,
+		Size = UDim2.fromOffset(layout.width * 0.5, layout.mute),
+		radius = layout.mute * 0.27,
+		lip = math.floor(layout.mute * 0.09 + 0.5),
+		fill = function()
+			return if muted() then Theme.fills.green else Theme.fills.red
+		end,
+		onActivated = function()
+			local volumes = table.clone(Vide.untrack(Mixer.volumes))
+			volumes.muted = not volumes.muted
+			Mixer.set(volumes)
+		end,
+		Label({
+			Text = function()
+				return if muted() then Strings.settings.unmuteAll else Strings.settings.muteAll
+			end,
+			size = layout.name,
+			Size = UDim2.fromScale(1, 1),
+		}),
+	})
+
+	if compact then
+		-- A phone: the rows at their own size in a list that scrolls, not shrunk to fit the short window.
+		local inset = ScrollBox.inset(layout.pad * 2)
+		return ScrollBox.View({
+			Name = "Settings",
+			radius = layout.pad * 2,
+			thickness = 6,
+			barColor = Theme.colors.gold,
+			fade = {
+				top = Theme.fills.panel.top:Lerp(Theme.fills.panel.bottom, 0.15),
+				bottom = Theme.fills.panel.bottom:Lerp(Theme.fills.panel.top, 0.05),
+			},
+			Position = UDim2.fromOffset(layout.pad * 2 - inset, 0),
+			Size = UDim2.new(1, -(layout.pad * 2 - inset) * 2, 1, -layout.pad * 0.5),
+			frame = { Name = "Sound" },
+			New("UIPadding")({
+				PaddingTop = UDim.new(0, layout.pad),
+				PaddingBottom = UDim.new(0, layout.pad),
+			}),
+			New("UIListLayout")({
+				SortOrder = Enum.SortOrder.LayoutOrder,
+				HorizontalAlignment = Enum.HorizontalAlignment.Center,
+				Padding = UDim.new(0, layout.gap),
+			}),
+			New("Frame")({
+				Name = "Rows",
+				BackgroundTransparency = 1,
+				Size = UDim2.fromOffset(layout.width, height),
+				New("UIListLayout")({
+					SortOrder = Enum.SortOrder.LayoutOrder,
+					HorizontalAlignment = Enum.HorizontalAlignment.Center,
+					Padding = UDim.new(0, layout.gap),
+				}),
+				rows,
+				muteAll,
+			}),
+		})
+	end
+
 	local window: Frame = New("Frame")({
 		Name = "Settings",
 		BackgroundTransparency = 1,
@@ -328,28 +393,7 @@ return function(): any
 				Padding = UDim.new(0, layout.gap),
 			}),
 			rows,
-			Pressable({
-				Name = "MuteAll",
-				LayoutOrder = #ROWS + 1,
-				Size = UDim2.fromOffset(layout.width * 0.5, layout.mute),
-				radius = layout.mute * 0.27,
-				lip = math.floor(layout.mute * 0.09 + 0.5),
-				fill = function()
-					return if muted() then Theme.fills.green else Theme.fills.red
-				end,
-				onActivated = function()
-					local volumes = table.clone(Vide.untrack(Mixer.volumes))
-					volumes.muted = not volumes.muted
-					Mixer.set(volumes)
-				end,
-				Label({
-					Text = function()
-						return if muted() then Strings.settings.unmuteAll else Strings.settings.muteAll
-					end,
-					size = layout.name,
-					Size = UDim2.fromScale(1, 1),
-				}),
-			}),
+			muteAll,
 		}),
 	})
 

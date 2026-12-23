@@ -39,7 +39,7 @@ export type Props = {
 local SLOTS = Actions.slotCount
 
 local REGULAR = { status = 17, icon = 46, cost = 16, key = 22, label = 12 }
-local COMPACT = { status = 12, icon = 28, cost = 11, key = 13, label = 11 }
+local COMPACT = { status = 13, icon = 28, cost = 13, key = 13, label = 13 }
 
 type ToolButton = {
 	action: string,
