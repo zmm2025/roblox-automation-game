@@ -232,6 +232,17 @@ function WorldLabels.setKeepOut(areas: { LabelLayout.Area })
 	keepOut = areas
 end
 
+-- Whether an area of the screen, in pixels, is under the HUD, for words in the world that place themselves.
+function WorldLabels.underHud(area: LabelLayout.Area): boolean
+	local rect = {
+		x = (area.left + area.right) / 2,
+		y = (area.top + area.bottom) / 2,
+		width = area.right - area.left,
+		height = area.bottom - area.top,
+	}
+	return LabelLayout.covered(rect :: any, keepOut)
+end
+
 -- A label's new size in studs, or how much it matters.
 function WorldLabels.resize(gui: BillboardGui, wide: number, high: number, priority: number?)
 	local entry = entries[gui]
