@@ -49,8 +49,9 @@ local function ringStroke(color: Color3, thickness: number): any
 	})
 end
 
--- Names that go by another one in the art. "meteor", "crown" and the build tools have no art, so they're drawn.
+-- Names that go by another one in the art.
 local ART: { [string]: string } = {
+	book = "codex",
 	gem = "gem_rare",
 	bolt = "power",
 	circle = "mark_circle",

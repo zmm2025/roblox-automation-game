@@ -24,3 +24,13 @@ it("gives every icon its own place on a sheet", function()
 	end
 	expect(count > 0).toBe(true)
 end)
+
+it("includes the object art and every rock used on a build floor", function()
+	local visuals = require("../../src/shared/content/Visuals")
+	for _, name in visuals.nodes do
+		expect(IconAtlas[name] ~= nil).toBe(true)
+	end
+	for _, name in { "meteor", "crown", "coin", "codex", "backpack", "clock", "broom" } do
+		expect(IconAtlas[name] ~= nil).toBe(true)
+	end
+end)
