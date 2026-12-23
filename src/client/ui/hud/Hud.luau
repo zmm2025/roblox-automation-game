@@ -24,6 +24,7 @@ local Guide = require("../../guide/Guide")
 local HudLayout = require("../HudLayout")
 local IconButton = require("../components/IconButton")
 local KeyHint = require("../components/KeyHint")
+local Lane = require("./Lane")
 local Motion = require("../Motion")
 local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
 local New = require("../New")
@@ -120,6 +121,15 @@ local function Layout(compact: boolean): any
 		end
 		return HudLayout.placeChips(compact, Viewport.size().X, now, items)
 	end)
+	-- For the pointers at the edge of the screen, which keep under the row.
+	Vide.effect(function()
+		Placed.chipsFoot(TopRow.bottom(chips()))
+	end)
+	-- While a screen is open, the guide's line or a toast goes where the row of chips is: the row is hidden then, so that
+	-- its ends don't stick out behind, and back at once when that goes, where it was.
+	local function chipsShown(): boolean
+		return not (Placed.guideOver() or Lane.toastOverScreen())
+	end
 	local function chipAt(id: string): () -> UDim2
 		-- Where it last was, for a chip that is on its way out.
 		local last = UDim2.fromOffset(0, look.top)
@@ -224,11 +234,21 @@ local function Layout(compact: boolean): any
 			})
 		),
 
-		EventChip.View({ height = look.chip, form = formOf("event"), Position = chipAt("event") }),
-		BoostChips.Vein({ height = look.chip, form = formOf("vein"), Position = chipAt("vein") }),
-		BoostChips.Overcharge({ height = look.chip, form = formOf("overcharge"), Position = chipAt("overcharge") }),
-		PowerMeter.View({ compact = compact, form = formOf("power"), Position = chipAt("power") }),
-		FuelHint.View({ height = look.chip, form = formOf("fuel"), Position = chipAt("fuel") }),
+		New("Frame")({
+			Name = "Chips",
+			BackgroundTransparency = 1,
+			Size = UDim2.fromScale(1, 1),
+			Visible = chipsShown,
+			EventChip.View({ height = look.chip, form = formOf("event"), Position = chipAt("event") }),
+			BoostChips.Vein({ height = look.chip, form = formOf("vein"), Position = chipAt("vein") }),
+			BoostChips.Overcharge({
+				height = look.chip,
+				form = formOf("overcharge"),
+				Position = chipAt("overcharge"),
+			}),
+			PowerMeter.View({ compact = compact, form = formOf("power"), Position = chipAt("power") }),
+			FuelHint.View({ height = look.chip, form = formOf("fuel"), Position = chipAt("fuel") }),
+		}),
 
 		-- The Rush Quest under the Core Quest: its card, or its slim line while building, as the Core Quest goes slim too.
 		swapping(

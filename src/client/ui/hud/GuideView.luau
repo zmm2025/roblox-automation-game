@@ -33,20 +33,15 @@ local FrameProbe = require("../../FrameProbe")
 -- The size of the line's words, and the smallest they are drawn to fit.
 local TEXT = { regular = 19, compact = 14 }
 local SMALLEST = 0.7
+-- The smallest its words are drawn over an open screen, in pixels, and how far it keeps from what is beside it there.
+local LEAST_PIXELS = 12
+local BESIDE = 8
 
 local ARROW = 64
 local BOB = 12
 local BOB_SECONDS = 0.45
--- For something out of view, where the arrow's point keeps to, in design pixels from the edges: clear of the depth
--- gauge on the right, the menu on the left while it shows, the cash and quest card at the top, and the buttons and
--- hotbar at the bottom. See EdgeAim.
-local EDGES = {
-	regular = { side = 120, rail = 130, top = 150, bottom = 120, buildBottom = 150 },
-	compact = { side = 80, rail = 80, top = 130, bottom = 90, buildBottom = 100 },
-}
--- From the sides while building by touch, which has buttons there.
-local BUTTONS_EDGE = 250
--- Between the arrow's point and what it says.
+-- For something out of view: how far the arrow keeps from the HUD, and between the arrow and what it says.
+local EDGE_GAP = 12
 local LABEL_GAP = 12
 
 local KEY = "{key}"
@@ -68,6 +63,8 @@ local GLOW = {
 }
 -- How far the arrow's point keeps from what it points at, at the near end of its bob.
 local POINT_GAP = 6
+-- The room the arrow takes up at the edge of the screen, from its middle, as it bobs.
+local ARROW_HALF = (ARROW + BOB) / 2
 
 local RING_ROUND = Placed.RING_ROUND
 
@@ -94,8 +91,31 @@ local function Line(compact: boolean): any
 			return nil
 		end
 		local panel = Viewport.panel()
-		local lane = NoticeLane.overScreen(HudLayout.of(compact).top, look.height, if panel then panel.top - 2 else 0)
+		if panel == nil then
+			return nil
+		end
+		local lane = NoticeLane.overScreen({
+			top = HudLayout.of(compact).top,
+			row = look.height,
+			outline = Theme.stroke.medium,
+			below = panel.top,
+			smallest = LEAST_PIXELS / (fullText * Viewport.scale()),
+		})
 		return if lane.hidden then nil else lane
+	end
+	-- From where to where it may reach across, over an open screen: past Roblox's buttons, and up to the screen's close
+	-- button where the line reaches down beside it.
+	local function between(lane: NoticeLane.Lane): (number, number)
+		local size, strip, panel = Viewport.size(), Viewport.strip(), Viewport.panel()
+		local left, right = BESIDE, size.X - BESIDE
+		if strip.height > 0 then
+			left, right = strip.left + BESIDE, strip.right - BESIDE
+		end
+		local foot = lane.tops[1] + (look.height + Theme.stroke.medium) * lane.scale
+		if panel and foot > panel.close.top - NoticeLane.CLEAR then
+			right = math.min(right, panel.close.left - BESIDE)
+		end
+		return left, right
 	end
 	local function present(): boolean
 		return Placed.guideShown() or over() ~= nil
@@ -108,14 +128,26 @@ local function Line(compact: boolean): any
 				return if present() then fit() else 0
 			end,
 		}, function()
-			return if present() then Theme.motion.panelIn else Theme.motion.panelOut
+			-- Over an open screen it doesn't swing past its size, so that it never touches the window.
+			return if over() ~= nil
+				then Theme.motion.fade
+				elseif present() then Theme.motion.panelIn
+				else Theme.motion.panelOut
 		end),
 	})
 	Vide.effect(function()
 		Store.guide()
-		if Vide.untrack(present) then
+		-- Not over an open screen, where it has no room to grow.
+		if Vide.untrack(Placed.guideShown) then
 			Motion.pop(scale, 1.12)
 		end
+	end)
+	-- Whether it is over an open screen, for the row of chips that would be behind it.
+	Vide.effect(function()
+		Placed.guideOver(over() ~= nil)
+	end)
+	Vide.cleanup(function()
+		Placed.guideOver(false)
 	end)
 
 	-- The words before the button, and after it.
@@ -136,15 +168,23 @@ local function Line(compact: boolean): any
 		return if guide and string.find(guide.text, KEY, 1, true) then guide.action else nil
 	end
 	local pad = look.height * 0.45
-	-- How big the words are drawn, so that the line is no wider than its place.
-	local function textSize(): number
+	-- How wide the words are at full size, with the button among them.
+	local function wordsWidth(): number
 		local before, after = words()
 		local wide = Measure.text(before, fullText) + Measure.text(after, fullText)
-		if action() then
-			wide += fullText * 2.4
+		return math.max(if action() then wide + fullText * 2.4 else wide, 1)
+	end
+	-- How big the words are drawn, so that the line is no wider than its place.
+	local function textSize(): number
+		local wide = wordsWidth()
+		local lane = over()
+		if lane then
+			local left, right = between(lane)
+			local room = (right - left) / lane.scale - 2 * pad
+			local least = math.min(LEAST_PIXELS / (lane.scale * Viewport.scale()), fullText)
+			return math.max(math.floor(fullText * math.min(room / wide, 1)), least)
 		end
-		local room = look.widest - 2 * pad
-		return math.floor(fullText * math.clamp(room / math.max(wide, 1), SMALLEST, 1))
+		return math.floor(fullText * math.clamp((look.widest - 2 * pad) / wide, SMALLEST, 1))
 	end
 	local function part(index: number): any
 		local function text(): string
@@ -179,8 +219,10 @@ local function Line(compact: boolean): any
 		local lane = over()
 		local guide = Placed.now().guide
 		if lane then
+			local left, right = between(lane)
+			local width = (wordsWidth() * textSize() / fullText + 2 * pad) * lane.scale
 			anchor(Vector2.new(0.5, 0))
-			corner(Vector2.new(Viewport.size().X / 2, lane.tops[1]))
+			corner(Vector2.new(NoticeLane.across(Viewport.size().X / 2, width, left, right), lane.tops[1]))
 			fit(lane.scale)
 		elseif guide then
 			anchor(Vector2.new(1, 0))
@@ -411,31 +453,27 @@ local function Finger(): any
 			way = Vector2.new(point.X, point.Y) - camera.ViewportSize / 2
 		end
 		way = if way.Magnitude > 0.001 then way.Unit else Vector2.new(0, 1)
+		-- Clear of the HUD, as every pointer at the edge goes: see EdgeAim.
 		local scale = Viewport.scale()
-		local edges = if Vide.untrack(Viewport.compact) then EDGES.compact else EDGES.regular
-		local isBuilding = Vide.untrack(Store.buildActive)
-		local side = if isBuilding and Vide.untrack(Store.inputMode) == "touch"
-			then math.max(edges.side, BUTTONS_EDGE)
-			else edges.side
-		local top = edges.top
-		local placed = EdgeAim.place({
-			width = size.X,
-			height = size.Y,
-			way = { x = way.X, y = way.Y },
-			box = {
-				left = (if isBuilding then side else math.max(side, edges.rail)) * scale,
-				top = (top + LABEL_GAP) * scale,
-				right = size.X - side * scale,
-				bottom = size.Y - (if isBuilding then edges.buildBottom else edges.bottom) * scale,
-			},
-		})
-		aim(placed.x, placed.y, placed.turn, beat)
-		EdgeAim.guide = { x = placed.x, y = placed.y, at = os.clock() }
+		local free = Vide.untrack(function()
+			return Placed.free(EDGE_GAP, ARROW_HALF)
+		end)
+		local placed = EdgeAim.place({ x = way.X, y = way.Y }, free)
+		-- `placed` is where the arrow's middle goes, and `aim` takes where its point does: ahead of it.
+		local ahead = math.rad(placed.turn)
+		local reach = ARROW / 2 + POINT_GAP + BOB / 2
+		aim(
+			(placed.x - math.sin(ahead) * reach) * scale,
+			(placed.y + math.cos(ahead) * reach) * scale,
+			placed.turn,
+			beat
+		)
+		EdgeAim.guide = { x = placed.x * scale, y = placed.y * scale, at = os.clock() }
 		local label = Pointer.label()
 		if label then
 			-- On the inside of the arrow, away from the edge.
-			local x, y = placed.x / scale, placed.y / scale
-			local out = ARROW + LABEL_GAP
+			local x, y = placed.x, placed.y
+			local out = ARROW_HALF + LABEL_GAP
 			if placed.side == "left" then
 				note.AnchorPoint = Vector2.new(0, 0.5)
 				note.Position = UDim2.fromOffset(x + out, y)

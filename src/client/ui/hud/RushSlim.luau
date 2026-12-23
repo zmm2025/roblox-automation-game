@@ -21,6 +21,7 @@ local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Text = require(ReplicatedStorage.Shared.util.Text)
 local Theme = require("../Theme")
 local Vide = require(ReplicatedStorage.Packages.Vide)
+local Wording = require("../Wording")
 
 export type Props = {
 	compact: boolean,
@@ -30,16 +31,6 @@ export type Props = {
 
 -- The timer turns red near the end.
 local HURRY_SECONDS = 30
-
--- What it asks for: an item, or any of a kind, such as any Gem.
-local function nameOf(item: string): string
-	local tag = (Strings.tags :: any)[item]
-	if tag then
-		return Text.fill(Strings.orders.rush.anyTag, { tag = tag })
-	end
-	local strings = (Strings.items :: any)[item]
-	return if strings then strings.name else item
-end
 
 return function(props: Props): any
 	local look = HudLayout.of(props.compact).order
@@ -103,10 +94,7 @@ return function(props: Props): any
 				elseif rush.missed then
 					return Strings.orders.rush.missed
 				end
-				return Text.fill(
-					Strings.orders.rush.start,
-					{ count = rush.count, item = nameOf(rush.item), time = NumberFormat.time(rush.secondsLeft) }
-				)
+				return Wording.rushTitle(rush.item, rush.count, rush.secondsLeft)
 			end,
 			size = textSize,
 			shrink = width - left - bar - pad * 2,

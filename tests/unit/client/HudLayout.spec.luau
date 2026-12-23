@@ -457,35 +457,78 @@ describe("the HUD's layout", function()
 		end
 	end)
 
-	it("keeps the pointers at the edge of the screen clear of everything on the HUD", function()
-		local half = 29
+	it(
+		"keeps the pointers at the edge of the screen clear of everything on the HUD, whichever way they point",
+		function()
+			for _, screen in SCREENS do
+				for _, shown in STATES do
+					-- The badges, and the guide's arrow, which is bigger.
+					for _, size in { { half = 29, gap = 18 }, { half = 38, gap = 12 } } do
+						local half = size.half
+						local placed, laid = place(screen, shown)
+						local buttons: { left: number, top: number }? = nil
+						if shown.building and laid.jump then
+							local hammer = HudLayout.hammer(laid.compact, laid.width, laid.height, laid.jump)
+							buttons = { left = hammer.left, top = placed.lane.bottom }
+						end
+						local chipsAt = HudLayout.placeChips(laid.compact, laid.width, placed, chips(laid.compact))
+						local free = EdgeAim.clearOf(placed, {
+							width = laid.width,
+							height = laid.height,
+							building = shown.building,
+							chips = TopRow.bottom(chipsAt),
+							buttons = buttons,
+						}, size.gap, half)
+						local rects: { [string]: HudLayout.Rect? } = HudLayout.rects(placed)
+						rects.guide = placed.guide
+						if shown.building then
+							rects.rail = nil
+						end
+						for id, chip in chipsAt do
+							rects[`{id} chip`] = {
+								left = chip.x,
+								top = chip.y,
+								right = chip.x + chip.width,
+								bottom = chip.y + chip.height,
+							}
+						end
+						if buttons then
+							rects.buttons =
+								{ left = buttons.left, top = buttons.top, right = laid.width, bottom = laid.height }
+						end
+						for angle = 0, 359 do
+							local way = { x = math.cos(math.rad(angle)), y = math.sin(math.rad(angle)) }
+							local at = EdgeAim.place(way, free)
+							local badge =
+								{ left = at.x - half, top = at.y - half, right = at.x + half, bottom = at.y + half }
+							for name, rect in rects do
+								if rect and HudLayout.overlaps(badge, rect) then
+									error(`a pointer at ({at.x}, {at.y}), {angle}, covers the {name} on {screen.name}`)
+								end
+							end
+							expect(badge.left >= 0 and badge.right <= laid.width).toBe(true)
+							expect(badge.top >= 0 and badge.bottom <= laid.height).toBe(true)
+						end
+					end
+				end
+			end
+		end
+	)
+
+	it("keeps a pointer to something above off the character's head", function()
 		for _, screen in SCREENS do
 			for _, shown in STATES do
 				local placed, laid = place(screen, shown)
-				local box = EdgeAim.clearOf(placed, { x = laid.width, y = laid.height }, shown.building, 10, half)
-				local rects: { [string]: HudLayout.Rect? } = HudLayout.rects(placed)
-				rects.guide = placed.guide
-				if shown.building then
-					rects.rail = nil
-				end
-				-- Each corner of the box, and the middle of each side, as a pointer would sit there.
-				local xs = { box.left, (box.left + box.right) / 2, box.right }
-				local ys = { box.top, (box.top + box.bottom) / 2, box.bottom }
-				for _, x in xs do
-					for _, y in ys do
-						local badge = { left = x - half, top = y - half, right = x + half, bottom = y + half }
-						for name, rect in rects do
-							if rect and HudLayout.overlaps(badge, rect) then
-								error(`a pointer at ({x}, {y}) covers the {name} on {screen.name}`)
-							end
-						end
-						expect(badge.left >= 0 and badge.right <= laid.width).toBe(true)
-						expect(badge.top >= 0 and badge.bottom <= laid.height).toBe(true)
-					end
-				end
-				-- And there is room for it to move along each edge.
-				if box.bottom - box.top <= 2 * half then
-					error(`no room for a pointer to move along the edges on {screen.name}`)
+				local free = EdgeAim.clearOf(
+					placed,
+					{ width = laid.width, height = laid.height, building = shown.building },
+					18,
+					29
+				)
+				local at = EdgeAim.place({ x = 0, y = -1 }, free)
+				-- Just under the row of chips: the character's head is about 35% down.
+				if at.y + 29 > laid.height * 0.35 then
+					error(`the pointer reaches {(at.y + 29) / laid.height} of the way down {screen.name}`)
 				end
 			end
 		end

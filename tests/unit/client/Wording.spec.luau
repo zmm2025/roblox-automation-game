@@ -29,6 +29,12 @@ describe("Wording", function()
 		expect(Wording.crew(4)).toBe("4 miners smashing!")
 	end)
 
+	it("groups the digits of a Rush Quest's count, as the bar under it does", function()
+		expect(Wording.rushTitle("sunstone_bar", 1700, 145)).toBe("Sell 1,700x Sun Bar in 2:25")
+		expect(Wording.rushTitle("sunstone_bar", 40, 60)).toBe("Sell 40x Sun Bar in 1:00")
+		expect(Wording.sparks(1200)).toBe("+1,200 Sparks")
+	end)
+
 	it("calls the Collection reward what it unlocks, luck, not the Collection itself", function()
 		local name = Wording.reward(Wording.rewardKey({ kind = "codexLuck" }))
 		expect(name).toBe("Luck from your Collection")

@@ -97,9 +97,8 @@ local function place(pointer: Pointer, taken: { Vector2 })
 	end
 	-- Along the edges of the screen, clear of the HUD, as the guide's arrow goes: see EdgeAim.
 	local scale = Viewport.scale()
-	local building = Store.buildActive()
-	local box = Vide.untrack(function()
-		return EdgeAim.clearOf(Placed.now(), { x = size.X / scale, y = size.Y / scale }, building, GAP, BADGE / 2)
+	local free = Vide.untrack(function()
+		return Placed.free(GAP, BADGE / 2)
 	end)
 	local relative = camera.CFrame:PointToObjectSpace(target)
 	local way = EdgeAim.way(
@@ -107,18 +106,8 @@ local function place(pointer: Pointer, taken: { Vector2 })
 		if point.Z > 0 then { x = point.X, y = point.Y } else nil,
 		{ x = size.X / 2, y = size.Y / 2 }
 	)
-	local placed = EdgeAim.place({
-		width = size.X,
-		height = size.Y,
-		way = way,
-		box = {
-			left = box.left * scale,
-			top = box.top * scale,
-			right = box.right * scale,
-			bottom = box.bottom * scale,
-		},
-	})
-	local at = Vector2.new(placed.x, placed.y)
+	local placed = EdgeAim.place(way, free)
+	local at = Vector2.new(placed.x, placed.y) * scale
 	local px = BADGE * scale
 	local along = if placed.side == "top" then Vector2.new(1, 0) else Vector2.new(0, 1)
 	for _, other in taken do

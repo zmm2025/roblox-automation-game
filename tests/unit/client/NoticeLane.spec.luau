@@ -1,6 +1,8 @@
 --!strict
 
 local NoticeLane = require("../../../src/client/ui/NoticeLane")
+local PanelFit = require("../../../src/client/ui/PanelFit")
+local Scaling = require("../../../src/client/ui/Scaling")
 local harness = require("../../harness")
 
 local describe, it, expect = harness.describe, harness.it, harness.expect
@@ -78,22 +80,96 @@ describe("the notices' column", function()
 	end)
 end)
 
-describe("a toast along the top", function()
+describe("a line in the strip over an open screen", function()
+	-- The guide's line at each layout's size, and a toast, over a window whose outline starts at `below`.
+	local ROWS =
+		{ { top = 6, row = 34, outline = 3 }, { top = 2, row = 24, outline = 3 }, { top = 6, row = 40, outline = 3 } }
+
+	local function over(
+		row: { top: number, row: number, outline: number },
+		below: number,
+		smallest: number?
+	): NoticeLane.Lane
+		return NoticeLane.overScreen({
+			top = row.top,
+			row = row.row,
+			outline = row.outline,
+			below = below,
+			smallest = smallest,
+		})
+	end
+
 	it("goes at the top at full size when the screen's window is well below it", function()
-		local placed = NoticeLane.overScreen(6, 40, 63)
+		local placed = over(ROWS[1], 96)
 		expect(placed.tops).toEqual({ 6 })
 		expect(placed.scale).toBe(1)
 		expect(placed.hidden).toBe(false)
 	end)
 
+	it("keeps all of it, outline too, on the screen and off the window", function()
+		for _, row in ROWS do
+			for below = 20, 120 do
+				local placed = over(row, below)
+				if not placed.hidden then
+					local outline = row.outline * placed.scale
+					expect(placed.tops[1] - outline >= NoticeLane.CLEAR - 1e-6).toBe(true)
+					local foot = placed.tops[1] + row.row * placed.scale + outline
+					expect(foot <= below - NoticeLane.CLEAR + 1e-6).toBe(true)
+				end
+			end
+		end
+	end)
+
 	it("is drawn smaller rather than over the window", function()
-		local placed = NoticeLane.overScreen(6, 40, 38)
+		-- The Shop on a 1080p monitor's Studio viewport: 40 from the top, with its outline over that.
+		local placed = over(ROWS[1], 36)
 		expect(placed.hidden).toBe(false)
 		expect(placed.scale).toBeCloseTo(0.8, 0.001)
-		expect(placed.tops[1] + 40 * placed.scale <= 38).toBe(true)
 	end)
 
 	it("waits when the window leaves it no room", function()
-		expect(NoticeLane.overScreen(6, 40, 20).hidden).toBe(true)
+		expect(over(ROWS[1], 20).hidden).toBe(true)
+		-- Or when it would be smaller there than it may be.
+		expect(over(ROWS[1], 36, 0.85).hidden).toBe(true)
+	end)
+
+	it("keeps the guide's words at 12 pixels or more over the Shop, on every screen it is meant for", function()
+		for _, screen in
+			{
+				{ width = 1530, height = 692, touch = false },
+				{ width = 1528, height = 546, touch = false },
+				{ width = 1528, height = 488, touch = false },
+				{ width = 1920, height = 1080, touch = false },
+				{ width = 1366, height = 768, touch = false },
+				{ width = 1280, height = 720, touch = false },
+				{ width = 1180, height = 820, touch = true },
+				{ width = 844, height = 390, touch = true },
+				{ width = 667, height = 375, touch = true },
+			}
+		do
+			local scaling = Scaling.compute(screen.width, screen.height, screen.touch)
+			local scale, compact = scaling.scale, scaling.compact
+			local fit = PanelFit.place({
+				width = screen.width / scale,
+				height = screen.height / scale,
+				strip = { left = 164 / scale, right = screen.width / scale, height = 58 / scale },
+				panel = if compact then { width = 560, height = 272 } else { width = 780, height = 520 },
+				margin = if compact then 6 else 16,
+			})
+			local text = if compact then 14 else 19
+			local placed = over(ROWS[if compact then 2 else 1], fit.top - 4 * fit.scale, 12 / (text * scale))
+			if placed.hidden then
+				error(`the guide's line has no room over the Shop at {screen.width} by {screen.height}`)
+			end
+			expect(text * placed.scale * scale >= 12 - 1e-6).toBe(true)
+		end
+	end)
+
+	it("stays in the middle, or as near it as what is beside it lets it", function()
+		expect(NoticeLane.across(640, 400, 150, 1200)).toBe(640)
+		expect(NoticeLane.across(370, 500, 190, 733)).toBe(440)
+		expect(NoticeLane.across(640, 900, 150, 973)).toBe(523)
+		-- Wider than its room: in the middle of that.
+		expect(NoticeLane.across(370, 900, 190, 733)).toBe(461.5)
 	end)
 end)

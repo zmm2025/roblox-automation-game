@@ -71,7 +71,19 @@ end
 -- What some Sparks earned are said as: "+1 Spark", "+3 Sparks".
 function Wording.sparks(count: number): string
 	local earned = Strings.hud.earned
-	return Text.fill(if count == 1 then earned.spark else earned.sparks, { count = count })
+	return Text.fill(if count == 1 then earned.spark else earned.sparks, { count = NumberFormat.commas(count) })
+end
+
+-- What a Rush Quest asks for: "Sell 1,700x Sun Bar in 2:25", or any of a kind, such as any Gem.
+function Wording.rushTitle(item: string, count: number, secondsLeft: number): string
+	local words = Strings.orders.rush
+	local tag = (Strings.tags :: any)[item]
+	local strings = (Strings.items :: any)[item]
+	return Text.fill(words.start, {
+		count = NumberFormat.commas(count),
+		item = if tag then Text.fill(words.anyTag, { tag = tag }) elseif strings then strings.name else item,
+		time = NumberFormat.time(secondsLeft),
+	})
 end
 
 function Wording.item(id: string): string

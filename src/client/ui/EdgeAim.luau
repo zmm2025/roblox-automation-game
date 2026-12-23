@@ -1,9 +1,11 @@
 --!strict
--- Where the guide's arrow goes for something out of view: on the left or right edge of the screen, or along the top
--- when it's above, and never along the bottom, where the hotbar and the build buttons are. It keeps inside a box clear
--- of the HUD, and points the way to turn, never more than steeply up or down, so that it never reads as pointing at a
--- button. Pure, so that it can be tested. In pixels.
---   local placed = EdgeAim.place({ width = 1280, height = 664, way = { x = 0, y = 1 }, box = { ... } })
+-- Where a pointer goes for something out of view, such as the guide's arrow: on the left or right edge of the screen, or
+-- along the top when it's above, and never along the bottom, where the hotbar and the build buttons are. It keeps clear
+-- of the HUD that is really at its place: along the top it rides just under the row of chips in the middle of the
+-- screen, under the cash and the bag on the left, and beside the quest cards on the right. It points the way to turn,
+-- never more than steeply up or down, so that it never reads as pointing at a button. Pure, so that it can be tested.
+--   local free = EdgeAim.clearOf(HudLayout.place(...), now, 18, 29)
+--   local placed = EdgeAim.place({ x = 0, y = 1 }, free)
 --   placed.x, placed.y, placed.turn, placed.side
 
 local EdgeAim = {}
@@ -17,17 +19,26 @@ EdgeAim.STEEPEST = 50
 
 export type Box = { left: number, top: number, right: number, bottom: number }
 
-export type Input = {
-	width: number,
-	height: number,
-	-- Which way it is from the middle of the screen, as seen on it: x to the right and y down.
-	way: { x: number, y: number },
-	-- Where the arrow's point may go, kept clear of the HUD: from the left edge to `right`, the top to `bottom`.
-	box: Box,
+-- Where the middle of a pointer may go on the left or right edge: how far across, and from where down to where.
+export type Side = { x: number, top: number, bottom: number }
+
+-- Where the middle of a pointer may go, so that all of it stays clear of the HUD. In one unit, such as design pixels.
+export type Free = {
+	left: Side,
+	right: Side,
+	-- Along the top it goes from the left side's edge to the right side's, as high as it can for where it is across:
+	-- under or beside each of these.
+	middle: number,
+	top: number,
+	bottom: number,
+	under: { Box },
+	beside: { Box },
+	-- How far its middle keeps from each of them: half of it, and the gap.
+	keep: number,
 }
 
 export type Placed = {
-	-- Where the arrow points from, and which way it points in degrees: 0 is down, 90 is left.
+	-- Where the pointer's middle is, and which way it points in degrees: 0 is down, 90 is left.
 	x: number,
 	y: number,
 	turn: number,
@@ -39,32 +50,64 @@ local function turnOf(angle: number): number
 	return angle - 90
 end
 
-function EdgeAim.place(input: Input): Placed
-	local box = input.box
-	local way = input.way
-	local middleX, middleY = (box.left + box.right) / 2, (box.top + box.bottom) / 2
+-- Whether a pointer with its middle there would touch something, or come closer to it than it keeps.
+local function touches(one: Box, x: number, y: number, keep: number): boolean
+	return x > one.left - keep and x < one.right + keep and y > one.top - keep and y < one.bottom + keep
+end
+
+-- Where along the top a pointer goes that would rather be `x` across: as high as it can there, under what is over it on
+-- the left and in the middle, and beside what is there on the right.
+local function along(free: Free, x: number): (number, number)
+	local keep = free.keep
+	local y = free.top
+	x = math.clamp(x, math.min(free.left.x, free.right.x), math.max(free.left.x, free.right.x))
+	-- Each thing moves it at most once each way, so this many looks are enough for it to settle.
+	for _ = 1, 2 * (#free.under + #free.beside) + 1 do
+		local moved = false
+		for _, one in free.beside do
+			if touches(one, x, y, keep) then
+				x, y, moved = one.left - keep, free.top, true
+			end
+		end
+		for _, one in free.under do
+			if touches(one, x, y, keep) then
+				moved = true
+				if one.bottom + keep <= free.bottom then
+					y = one.bottom + keep
+				else
+					-- No room under it: past it.
+					x, y = one.right + keep, free.top
+				end
+			end
+		end
+		if not moved then
+			break
+		end
+	end
+	return x, y
+end
+
+-- `way` is which way the thing is from the middle of the screen, as seen on it: x to the right and y down.
+function EdgeAim.place(way: { x: number, y: number }, free: Free): Placed
 	-- Up, and more up than across: along the top.
 	if way.y < 0 and math.abs(way.x) <= -way.y then
-		local across = way.x / -way.y * (middleY - box.top)
-		return {
-			x = math.clamp(middleX + across, box.left, box.right),
-			y = box.top,
-			turn = turnOf(math.deg(math.atan2(way.y, way.x))),
-			side = "top",
-		}
+		local across = way.x / -way.y * (free.bottom - free.top) / 2
+		local x, y = along(free, free.middle + across)
+		return { x = x, y = y, turn = turnOf(math.deg(math.atan2(way.y, way.x))), side = "top" }
 	end
 	local isLeft = way.x < 0
+	local side = if isLeft then free.left else free.right
 	-- Down, or straight behind: down the side, pointing the way to turn.
 	-- How far down it goes for each pixel across. Straight up went along the top, so this is straight down.
 	local slope = if math.abs(way.x) > 1e-6 then way.y / math.abs(way.x) else math.huge
-	local half = (box.right - box.left) / 2
-	local y = if slope == math.huge then box.bottom else middleY + slope * half
+	local half = (free.right.x - free.left.x) / 2
+	local y = if slope == math.huge then side.bottom else (side.top + side.bottom) / 2 + slope * half
 	local steepest = math.rad(EdgeAim.STEEPEST)
 	local tilt = math.clamp(math.atan(slope), -steepest, steepest)
 	local angle = if isLeft then 180 - math.deg(tilt) else math.deg(tilt)
 	return {
-		x = if isLeft then box.left else box.right,
-		y = math.clamp(y, box.top, math.max(box.bottom, box.top)),
+		x = side.x,
+		y = math.clamp(y, side.top, math.max(side.bottom, side.top)),
 		turn = turnOf(angle),
 		side = if isLeft then "left" else "right",
 	}
@@ -95,72 +138,113 @@ function EdgeAim.way(
 	return { x = x / length, y = y / length }
 end
 
--- The box that a pointer at the edge of the screen keeps its middle in, so that all of it stays clear of the HUD: in
--- from the menu or the tools on the left and the layer buttons on the right, under the cash and the cards at the top,
--- and over the Build button or the build bar at the bottom. `half` is half the pointer's size. All in one unit, such as
--- design pixels.
-function EdgeAim.clearOf(
-	placed: {
-		cash: Box,
-		bag: Box,
-		rail: Box,
-		gauge: Box,
-		order: Box?,
-		guide: Box?,
-		rush: Box?,
-		bar: Box?,
-		tools: Box?,
-		lane: { top: number, bottom: number, right: number },
-	},
-	size: { x: number, y: number },
+-- What HudLayout says of where the HUD is: a HudLayout.Placed.
+export type Hud = {
+	cash: Box,
+	bag: Box,
+	rail: Box,
+	gear: Box,
+	gauge: Box,
+	order: Box?,
+	guide: Box?,
+	rush: Box?,
+	bar: Box?,
+	tools: Box?,
+	lane: { top: number, bottom: number, right: number },
+	chips: { top: number, height: number },
+}
+
+-- What it doesn't say.
+export type Now = {
+	-- How tall the screen is, and how wide.
+	width: number,
+	height: number,
 	building: boolean,
-	gap: number,
-	half: number
-): Box
-	local left = placed.cash.left
-	local top = math.max(placed.cash.bottom, placed.bag.bottom)
-	local right = placed.gauge.left
-	local bottom = math.min(if building and placed.bar then placed.bar.top else placed.lane.bottom, size.y)
-	-- The tools in the bottom-right corner, while building with a mouse.
-	if building and placed.tools and placed.tools.left > placed.cash.right then
-		bottom = math.min(bottom, placed.tools.top)
-	end
-	-- Each thing in a top corner keeps it under that thing where that leaves room to move up and down the edges, as on a
-	-- monitor, and otherwise, as on a phone, in from its side: the menu or the tools on the left, and the cards on the
-	-- right.
-	local tools = placed.tools
-	local leftSide = if not building
-		then placed.rail
-		elseif tools and tools.left <= placed.cash.right then tools
-		else nil
-	local function room(from: number): boolean
-		return bottom - from - 2 * (gap + half) >= 4 * half
-	end
-	if leftSide then
-		local column = leftSide.bottom - leftSide.top >= leftSide.right - leftSide.left
-		if not column and room(math.max(top, leftSide.bottom)) then
-			top = math.max(top, leftSide.bottom)
-		else
-			left = leftSide.right
-		end
-	end
-	local under, beside = top, right
-	for _, card in { placed.order, placed.guide, placed.rush } :: { Box? } do
+	-- How far down the row of chips along the top reaches, where that is further than one row.
+	chips: number?,
+	-- The banner under the chips, while it is up.
+	banner: Box?,
+	-- The buttons for building by touch, round the jump button, while building by touch.
+	buttons: { left: number, top: number }?,
+}
+
+-- Where a pointer may go to stay clear of all of the HUD. `half` is half the pointer's size, and `gap` is kept between
+-- them. All in one unit, such as design pixels.
+function EdgeAim.clearOf(hud: Hud, now: Now, gap: number, half: number): Free
+	local keep = gap + half
+	local top = math.max(hud.chips.top + hud.chips.height, now.chips or 0) + keep
+	local foot = if now.building and hud.bar then hud.bar.top else hud.lane.bottom
+	local bottom = math.min(foot, now.height) - keep
+	local tools = if now.building then hud.tools else nil
+	local inCorner = tools ~= nil and tools.left > hud.cash.right
+	-- The menu, or the build tools in its place.
+	local leftSide = if not now.building then hud.rail elseif inCorner then nil else tools
+	-- The build tools in the bottom-right corner, or the buttons for building by touch there.
+	local corner: { left: number, top: number }? = if inCorner then tools :: any else now.buttons
+	local cards: { Box } = {}
+	for _, card in { hud.order, hud.guide, hud.rush } :: { Box? } do
 		if card then
-			under = math.max(under, card.bottom)
-			beside = math.min(beside, card.left)
+			table.insert(cards, card)
 		end
 	end
-	if room(under) then
-		top = under
-	else
-		right = beside
+	-- Room to move up and down an edge between two heights, for a pointer's middle.
+	local function room(from: number, to: number): boolean
+		return to - from >= 4 * half
 	end
-	left += gap + half
-	right -= gap + half
-	bottom -= gap + half
-	top += gap + half
-	return { left = left, top = top, right = math.max(right, left), bottom = math.max(bottom, top) }
+
+	-- The left: under the cash and the bag, and in from the menu, or under it where it is a row with room under it.
+	local left: Side =
+		{ x = hud.cash.left + keep, top = math.max(hud.cash.bottom, hud.bag.bottom) + keep, bottom = bottom }
+	local under = { hud.cash, hud.bag }
+	if leftSide then
+		table.insert(under, leftSide)
+		local column = leftSide.bottom - leftSide.top >= leftSide.right - leftSide.left
+		if not column and room(math.max(left.top, leftSide.bottom + keep), bottom) then
+			left.top = math.max(left.top, leftSide.bottom + keep)
+		else
+			left.x = leftSide.right + keep
+		end
+	end
+	if now.banner then
+		table.insert(under, now.banner)
+	end
+
+	-- The right: in from the layer buttons, and under the cards where that leaves room to move, as on a monitor, and
+	-- otherwise, as on a phone, beside them. The same goes for what is in the corner below.
+	local right: Side = { x = hud.gauge.left - keep, top = top, bottom = bottom }
+	if corner then
+		if room(right.top, corner.top - keep) then
+			right.bottom = math.min(right.bottom, corner.top - keep)
+		else
+			right.x = math.min(right.x, corner.left - keep)
+		end
+	end
+	local below, beside = right.top, right.x
+	for _, card in cards do
+		below = math.max(below, card.bottom + keep)
+		beside = math.min(beside, card.left - keep)
+	end
+	if room(below, right.bottom) then
+		right.top = below
+	else
+		right.x = beside
+	end
+	left.bottom = math.max(left.bottom, left.top)
+	right.bottom = math.max(right.bottom, right.top)
+	right.x = math.max(right.x, left.x)
+
+	table.insert(cards, hud.gear)
+	table.insert(cards, hud.gauge)
+	return {
+		left = left,
+		right = right,
+		middle = now.width / 2,
+		top = top,
+		bottom = math.max(bottom, top),
+		under = under,
+		beside = cards,
+		keep = keep,
+	}
 end
 
 return EdgeAim

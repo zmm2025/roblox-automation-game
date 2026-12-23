@@ -326,7 +326,7 @@ local function hearRefund(message: any)
 	local words = Strings.save.refunded
 	local template = if message.count == 1 then words.one else words.many
 	local cash = NumberFormat.cash(message.cash)
-	Store.toast(Text.fill(template, { count = message.count, cash = cash }), "info", "coin")
+	Store.toast(Text.fill(template, { count = NumberFormat.commas(message.count), cash = cash }), "info", "coin")
 end
 
 local function followFloor()

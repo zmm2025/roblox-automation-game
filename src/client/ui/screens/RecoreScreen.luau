@@ -135,7 +135,7 @@ return function(): any
 			Name = "Gain",
 			Visible = ready,
 			Text = function()
-				return Text.fill(Strings.recore.gain, { count = gain() })
+				return Text.fill(Strings.recore.gain, { count = NumberFormat.commas(gain()) })
 			end,
 			size = layout.gain,
 			gradient = Theme.fills.gold,
