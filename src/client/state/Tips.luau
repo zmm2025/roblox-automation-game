@@ -5,7 +5,7 @@
 -- (Tips.done), or when it's tapped away. Anything may ask for one:
 --   Tips.show("spend_sparks")                         -- words from Strings.tips
 --   Tips.show("upgrade_part", { part = "Forge" })     -- with values filled in
---   Tips.show("boost_recipe", { name = "Double Solar Crowns" }, line, "boost_recipe_x")  -- with a recipe in pictures
+--   Tips.show("boost_recipe", { name = "Solar Crowns" }, line, "boost_recipe_x")  -- with a recipe in pictures
 --                                                     (Store.TipLine), and a key of its own so it counts apart
 --   Tips.done("upgrade_part")                         -- the player did it: it goes, if it's up
 -- A tip that was tapped away or done isn't shown again, this visit or the next (state/Remembered); one that just timed

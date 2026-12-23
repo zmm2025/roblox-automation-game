@@ -360,7 +360,10 @@ local WARN_SECONDS = 15
 local function setLabel(one: Drawn)
 	local wired = one.wired
 	if one.isGeode then
-		one.label.Text = `{Strings.events.geodeStage}  {wired.needed - wired.left} / {wired.needed}`
+		one.label.Text = Text.fill(
+			Strings.events.geodeHits,
+			{ name = Strings.events.geodeStage, count = wired.needed - wired.left, target = wired.needed }
+		)
 		if one.bar then
 			one.bar.Size = UDim2.fromScale(1 - wired.left / math.max(wired.needed, 1), 1)
 		end

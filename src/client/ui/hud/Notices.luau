@@ -17,7 +17,9 @@ local New = require("../New")
 local Shape = require("../components/Shape")
 local SparkShop = require("../SparkShop")
 local Store = require("../../state/Store")
+local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local StuckChip = require("./StuckChip")
+local Text = require(ReplicatedStorage.Shared.util.Text)
 local Theme = require("../Theme")
 local TipChip = require("./TipChip")
 local Vide = require(ReplicatedStorage.Packages.Vide)
@@ -107,7 +109,7 @@ local function Toast(toast: () -> Store.Toast, look: Lane.Look, present: () -> b
 		}),
 		Label({
 			Text = function()
-				return `×{toast().count}`
+				return Text.fill(Strings.hud.repeated, { count = toast().count })
 			end,
 			size = look.toastText,
 			color = Theme.colors.mint,

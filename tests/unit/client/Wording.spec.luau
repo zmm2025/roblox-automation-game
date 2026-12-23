@@ -42,6 +42,19 @@ describe("Wording", function()
 		expect(voltIcon).toBe("volt_coil")
 	end)
 
+	it("says what a boosted recipe makes without its count, for the tip that shows the count", function()
+		expect(Wording.made("boost_sun_prism")).toBe("Solar Crowns")
+		for _, recipe in Content.recipes do
+			if recipe.boosted then
+				local made = Wording.made(recipe.id)
+				named(made)
+				-- The count is beside it already. A new recipe named "Double ..." fails here until it has an entry of its
+				-- own in Strings.orders.made.
+				expect(string.find(made, "Double") or string.find(made, "Triple")).toBe(nil)
+			end
+		end
+	end)
+
 	it("says Level, not Mk", function()
 		expect(Wording.tier("drill", 2)).toBe("Drill Level 2")
 		expect(Wording.reward("forge_mk3")).toBe("Forge Level 3")
@@ -143,7 +156,7 @@ describe("Wording", function()
 	it("says what the next level of each upgrade changes, beside what there is now", function()
 		expect(Wording.upgradeNext("pickaxe_power", 2, 0)).toBe("Next: 4 ore per hit (now 2)")
 		expect(Wording.upgradeNext("bigger_bag", 4, 0)).toBe("Next: holds 160 items (now 80)")
-		expect(Wording.upgradeNext("belt_speed", 1, 0)).toBe("Next: every belt moves 2x as fast")
+		expect(Wording.upgradeNext("belt_speed", 1, 0)).toBe("Next: Belts move 2x as fast")
 		-- Core Boost says what one more level is worth a second: a tenth of what sells at its normal price.
 		expect(Wording.upgradeNext("core_boost", 1, 100)).toBe("Next: +10% on all sales, about +$10/s")
 		expect(Wording.upgradeNext("core_boost", 11, 200)).toBe("Next: +10% on all sales, about +$10/s")

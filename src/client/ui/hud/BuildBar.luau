@@ -108,7 +108,7 @@ local function targetLabel(action: string, target: Store.BuildTarget): string?
 		end
 		return if Upgrades.isLane(target.typeId) then nil else Strings.build.offer.top
 	elseif action == "Remove" and target.refund > 0 then
-		return `+{NumberFormat.cash(target.refund)}`
+		return Text.fill(Strings.hud.salePopup, { cash = NumberFormat.cash(target.refund) })
 	elseif action == "Rotate" then
 		return Strings.build.copy
 	end
