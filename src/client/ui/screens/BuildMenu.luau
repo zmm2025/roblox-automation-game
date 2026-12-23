@@ -147,6 +147,8 @@ return function(): any
 		Position = UDim2.fromOffset(edge, edge),
 		Size = UDim2.new(1, -edge * 2, 1, -edge * 2),
 		pad = { right = 4 },
+		-- A heading comes first, so no button's outline reaches the top, and the scroll bar stays clear of the title.
+		bleed = { top = Theme.stroke.thick },
 		frame = { Name = "BuildMenu" },
 		New("UIListLayout")({
 			SortOrder = Enum.SortOrder.LayoutOrder,
