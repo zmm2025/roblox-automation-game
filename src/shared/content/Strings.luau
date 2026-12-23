@@ -272,6 +272,8 @@ return {
 		short = { "Lv 1", "Lv 2", "Lv 3" },
 		upgradeToast = "Upgraded to {tier}!",
 		upgradeSlam = "{tier}!",
+		-- A building with its Level: "Drill Level 2".
+		named = "{name} {tier}",
 	},
 
 	currencies = {
@@ -296,6 +298,8 @@ return {
 		-- So many of a building on the plot, such as "4 Drills", and at a Level.
 		have = "Run {what}",
 		haveTier = "Upgrade {what} to {tier}",
+		-- A number of a building, for the {what} above: "4 Drills".
+		counted = "{count} {what}",
 		complete = "Quest done!",
 		reward = "Unlocks {item}",
 		-- When a quest unlocks two things, and when it unlocks more: the first two and how many more.
@@ -369,6 +373,8 @@ return {
 			reward = "+{cash} and {sparks} Sparks",
 			rewardOne = "+{cash} and 1 Spark",
 			sparks = "+{count} Sparks",
+			-- The same beside the Sparks picture, on the card when it is won.
+			sparksShort = "+{count}",
 			-- What the card says for a few seconds when it ends, in place of what it asked for.
 			won = "Rush Quest done!",
 			missed = "Rush Quest missed",
@@ -566,6 +572,10 @@ return {
 		recore = "Recore",
 		settings = "Settings",
 		salePopup = "+{cash}",
+		-- The red dot on a button: something is waiting, and past the most it counts to.
+		badge = { alert = "!", more = "{count}+" },
+		-- After a notice that has come up more than once: how many times.
+		repeated = "×{count}",
 		-- The bag beside the cash: what it holds, what it says when it can't hold more, and its tooltip.
 		bag = {
 			count = "{count}/{target}",
@@ -590,6 +600,8 @@ return {
 		},
 		depthGauge = {
 			label = "Layer {layer}",
+			-- A layer with its name, {layer} being the label above: "Layer 1 · Sunstone Caves".
+			named = "{layer} · {name}",
 			short = "L{layer}",
 			-- The meter under the shaft: which of the layer's Core Quests is under way.
 			quests = "Layer {layer} quests",
@@ -718,6 +730,8 @@ return {
 		notConnected = "Not connected",
 		needsItem = "Needs {item}",
 		paused = "Paused",
+		-- In the badge of a machine that needs items, when there is no picture of what it needs.
+		unknown = "?",
 		-- The {item} in the two above, where it isn't the item's name.
 		many = {
 			sunstone_bar = "Sun Bars",
@@ -796,6 +810,11 @@ return {
 		-- A gem's chance from each Geode a Cracker opens, or that the pickaxe cracks.
 		chance = "Crack Geodes: {percent}% chance",
 		boosted = "Boosted",
+		-- A boosted recipe that has a note of its own: "Boosted · Make it in a Crafter".
+		boostedNote = "{boosted} · {note}",
+		-- Between two things a recipe takes, and between what it takes and what it makes.
+		plus = "+",
+		arrow = "→",
 		usedIn = "Goes into",
 		back = "Back",
 		-- A layer's badge, in its colour: under the Drill and pickaxe for what is dug there, and under an ingredient from
@@ -972,6 +991,8 @@ return {
 		-- Where a meteor was, when its time ran out before it was mined.
 		meteorFaded = "Meteor faded away",
 		geodeStage = "GIANT GEODE",
+		-- Over the Giant Geode: its name, and the hits it has had of those it needs.
+		geodeHits = "{name}  {count} / {target}",
 		-- Under the Giant Geode's meter: how many players have hit it, so it reads as done together.
 		crew = "{count} miners smashing!",
 		crewOne = "1 miner smashing!",
@@ -1104,6 +1125,9 @@ return {
 		title = "Core Quests",
 		layer = "Layer {layer}",
 		progress = "{count}/{target}",
+		-- How many a quest asks for, and at what Level for a quest that says one: "20x", "4x Level 2".
+		count = "{count}x",
+		countTier = "{count}x {tier}",
 		done = "Done",
 		breakThrough = "Break through",
 		recore = "Recore",
@@ -1213,6 +1237,15 @@ return {
 		level = "{count}/{target}",
 		muteAll = "Mute All",
 		unmuteAll = "Sound On",
+	},
+
+	-- Keys whose own names are too long for a keycap, and a key held with another: "Ctrl+Z".
+	keys = {
+		ctrl = "Ctrl",
+		esc = "Esc",
+		space = "Space",
+		enter = "Enter",
+		combo = "{modifier}+{key}",
 	},
 
 	numbers = {

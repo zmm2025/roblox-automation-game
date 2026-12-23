@@ -951,7 +951,9 @@ return function(): any
 				Label({
 					Text = function()
 						local title = Wording.layer(layer)
-						return if isOpen() then `{title} · {name}` else title
+						return if isOpen()
+							then Text.fill(Strings.hud.depthGauge.named, { layer = title, name = name })
+							else title
 					end,
 					size = layout.layerTitle,
 					Position = UDim2.fromOffset(layout.layerTitle, 0),
@@ -1432,7 +1434,7 @@ return function(): any
 		for index, input in way.inputs do
 			if index > 1 then
 				add(function(at)
-					return Sign("+", at)
+					return Sign(Strings.recipes.plus, at)
 				end)
 			end
 			add(function(at)
@@ -1448,7 +1450,7 @@ return function(): any
 		end
 		if #way.inputs > 0 then
 			add(function(at)
-				return Sign("→", at)
+				return Sign(Strings.recipes.arrow, at)
 			end)
 		end
 		-- What is dug says where with a layer badge under the Drill, in place of words.
@@ -1465,7 +1467,7 @@ return function(): any
 			})
 		end)
 		add(function(at)
-			return Sign("→", at)
+			return Sign(Strings.recipes.arrow, at)
 		end)
 		add(function(at)
 			return Part({ kind = "out", item = item, count = way.count, order = at, size = layout.wayIcon })
@@ -1480,7 +1482,9 @@ return function(): any
 			note = Text.fill(Strings.recipes.madeIn, { machine = Wording.building(way.by[1]) })
 		end
 		if way.boosted then
-			note = if note == "" then Strings.recipes.boosted else `{Strings.recipes.boosted} · {note}`
+			note = if note == ""
+				then Strings.recipes.boosted
+				else Text.fill(Strings.recipes.boostedNote, { boosted = Strings.recipes.boosted, note = note })
 		end
 
 		return New("Frame")({
