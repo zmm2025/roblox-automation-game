@@ -30,4 +30,5 @@ Needs [Rokit](https://github.com/rojo-rbx/rokit) and Node 20 or newer. Run `roki
 | `node scripts/balance.mjs compare --with <folder>` | Charts the pacing next to an earlier version's reports. |
 | `node scripts/sim.mjs bench` | Times the factory simulation. |
 | `node scripts/sim.mjs render <scenario> <out.png>` | Draws a [test factory](tools/sim/scenarios.luau) as a PNG, GIF or SVG. |
+| `node scripts/sim.mjs random [--seeds 5000] [--from 1]` | Runs random factories through the server's command path and checks the simulation's rules on every tick. It can be stopped and carries on where it got to. |
 | `node tools/studio/cli.mjs <command>` | Controls Studio. See [its reference](tools/studio/README.md). |
