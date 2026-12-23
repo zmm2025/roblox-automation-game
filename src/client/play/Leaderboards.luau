@@ -6,7 +6,7 @@
 -- gets one SurfaceGui on its outward face. Nothing is drawn per frame: the rows are made again only when new ones come.
 --
 -- A row is its place, the player's headshot, their name, and the figure, with icons before words: a layer badge, cash,
--- or the find's icon. The top row takes the board's colour, and the player's own row is tinted.
+-- or the find's icon. The top row takes the board's colour, and the player's own row has a gold edge.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -64,7 +64,8 @@ local STYLE: { [Key]: { icon: string, title: string, accent: Color3, figure: num
 		figure = 56,
 	},
 }
-local OWN_TINT = Color3.fromHex("4DE8FF")
+-- The player's own row keeps its usual fill and gets a gold edge, so that it never looks like a second winner.
+local OWN_EDGE = 3
 local ROW_COLOR = Color3.fromHex("2A1C5C")
 local DARK_TEXT = Theme.colors.ink
 
@@ -238,8 +239,8 @@ local function rowFrame(key: Key, row: Row, order: number, height: number): any
 	local style = STYLE[key]
 	local own = row.user == Players.LocalPlayer.UserId
 	local top = row.place == 1
-	local fillColor = if top then style.accent elseif own then OWN_TINT else ROW_COLOR
-	local fillTransparency = if top then 0.25 elseif own then 0.45 else 0.15
+	local fillColor = if top then style.accent else ROW_COLOR
+	local fillTransparency = if top then 0.25 else 0.15
 	local sub = detail(key, row)
 	local face = height - 12
 	return New("Frame")({
@@ -249,6 +250,14 @@ local function rowFrame(key: Key, row: Row, order: number, height: number): any
 		BackgroundColor3 = fillColor,
 		BackgroundTransparency = fillTransparency,
 		Shape.corner(CORNER),
+		if own
+			then New("UIStroke")({
+				Name = "Own",
+				ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+				Thickness = OWN_EDGE,
+				Color = Theme.colors.gold,
+			})
+			else nil,
 		Label({
 			Name = "Place",
 			Text = Text.fill(Strings.social.leaderboards.place, { place = row.place }),
