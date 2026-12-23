@@ -81,9 +81,9 @@ describe("random factories", function()
 			end
 			return paused
 		end
-		local old = { { { "drill", 11, 17, 2, 1 }, { "belt", 11, 19, 2, 1 }, { "forge", 11, 20, 2, 1 } } }
+		local old: any = { { { "drill", 11, 17, 2, 1 }, { "belt", 11, 19, 2, 1 }, { "forge", 11, 20, 2, 1 } } }
 		expect(load(old)).toEqual({ drill = false, belt = false, forge = false })
-		local new =
+		local new: any =
 			{ { { "drill", 11, 17, 2, 1, 0, 1 }, { "belt", 11, 19, 2, 1, 0, 1 }, { "forge", 11, 20, 2, 1, 0, 1 } } }
 		-- A belt can't be paused, so its flag is dropped.
 		expect(load(new)).toEqual({ drill = true, belt = false, forge = true })
