@@ -505,13 +505,13 @@ describe("the HUD's layout", function()
 		end
 	end)
 
-	it("keeps the event chip with its Home button clear of the chips beside it and of the cards, at the Rim", function()
+	it("keeps the event chip with its Home button clear of the chips beside it and of the cards, at the Top Level", function()
 		for _, screen in SCREENS do
 			local placed, laid = place(screen, EVERYTHING)
 			local h = HudLayout.of(laid.compact).chip
 			local word = h * 1.25
 			local items = chips(laid.compact)
-			-- At the Rim with no event on: the clock, "Next event in 9:59" and Home.
+			-- At the Top Level with no event on: the clock, "Next event in 9:59" and Home.
 			items[1] = {
 				id = "event",
 				forms = {

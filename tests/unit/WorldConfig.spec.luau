@@ -122,7 +122,7 @@ describe("layers", function()
 		end
 	end)
 
-	it("stay in range above the Rim and below the pool", function()
+	it("stay in range above the Top Level and below the pool", function()
 		expect(WorldConfig.layerOfY(500)).toBe(1)
 		expect(WorldConfig.layerOfY(WorldConfig.POOL_Y - 100)).toBe(WorldConfig.LAYER_COUNT)
 	end)

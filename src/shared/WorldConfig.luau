@@ -24,7 +24,7 @@ WorldConfig.FLOOR_SIZE = 96
 WorldConfig.FLOOR_HEIGHT = 48
 WorldConfig.SLAB_THICKNESS = 6
 
--- Height of floor 1's surface, of the Rim's deck, and of the pool at the bottom.
+-- Height of floor 1's surface, of the Top Level's deck, and of the pool at the bottom.
 WorldConfig.TOP_Y = 0
 WorldConfig.RIM_Y = 48
 WorldConfig.POOL_Y = -304
@@ -37,8 +37,8 @@ WorldConfig.CORNER_APOTHEM = 130
 -- The tag on each layer's public ledge, whose "Layer" attribute says which.
 WorldConfig.LEDGE_TAG = "Ledge"
 
--- The event stage on the Top Rim, where the Giant Geode stands: on the corner between plots 1 and 2, this far from the
--- shaft's axis.
+-- The event stage on the Top Level, where the Giant Geode stands: on the corner between plots 1 and 2, this far from
+-- the shaft's axis.
 WorldConfig.STAGE_TURNS = 0.5
 WorldConfig.STAGE_STUDS = 150
 
@@ -90,16 +90,16 @@ function WorldConfig.cellToWorldXYZ(plotIndex: number, floor: number, x: number,
 	return WorldConfig.plotToWorldXYZ(plotIndex, (x + 0.5) * cell, y, (z + 0.5) * cell)
 end
 
--- The floor at a height, unclamped: 0 is the Rim. A floor's space starts at the bottom of its slab, so a point that
--- rounding put just under the surface still counts.
+-- The floor at a height, unclamped: 0 is the Top Level. A floor's space starts at the bottom of its slab, so a point
+-- that rounding put just under the surface still counts.
 local function floorAt(y: number): number
 	return 1 - math.floor((y - WorldConfig.TOP_Y + WorldConfig.SLAB_THICKNESS) / WorldConfig.FLOOR_HEIGHT)
 end
 
--- The floor at a height, unclamped: 0 is the Rim, and past the last layer is the pool.
+-- The floor at a height, unclamped: 0 is the Top Level, and past the last layer is the pool.
 WorldConfig.floorOfY = floorAt
 
--- The layer at a height: 1 at the Rim and above, the deepest layer in the pool.
+-- The layer at a height: 1 at the Top Level and above, the deepest layer in the pool.
 function WorldConfig.layerOfY(y: number): number
 	return math.clamp(floorAt(y), 1, WorldConfig.LAYER_COUNT)
 end
@@ -137,7 +137,7 @@ function WorldConfig.rectCentre(rect: CellRect): (number, number)
 	return (rect.x0 + rect.x1) / 2, (rect.z0 + rect.z1) / 2
 end
 
--- The middle of the event stage, on the Rim's deck.
+-- The middle of the event stage, on the Top Level's deck.
 function WorldConfig.stageXYZ(): (number, number, number)
 	local angle = WorldConfig.STAGE_TURNS * 2 * math.pi / WorldConfig.PLOT_COUNT
 	return math.sin(angle) * WorldConfig.STAGE_STUDS, WorldConfig.RIM_Y, math.cos(angle) * WorldConfig.STAGE_STUDS

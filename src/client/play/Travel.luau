@@ -1,5 +1,5 @@
 --!strict
--- Riding straight to another of the player's floors, up to the Top Rim, or home to their own mine: from the rail, the
+-- Riding straight to another of the player's floors, up to the Top Level, or home to their own mine: from the rail, the
 -- event chip, or the buttons over a lift pad. The server moves the character and plays the same short ride as the lift
 -- pad.
 
@@ -14,7 +14,7 @@ local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
 
 local Travel = {}
 
--- The Top Rim, as a floor.
+-- The Top Level, as a floor.
 Travel.RIM = 0
 -- Home: the floor of their own plot that the player last stood on. The server works out which. See LiftService.
 Travel.HOME = -1
@@ -22,7 +22,7 @@ Travel.HOME = -1
 local WAIT_SECONDS = 1
 
 local lastAt = -math.huge
--- Told how to get back from the Rim, once.
+-- Told how to get back from the Top Level, once.
 local toldHome = false
 
 local function rootPosition(): Vector3?
@@ -31,14 +31,14 @@ local function rootPosition(): Vector3?
 	return if root then root.Position else nil
 end
 
--- Whether the player is up on the Top Rim.
+-- Whether the player is up on the Top Level.
 function Travel.onRim(): boolean
 	local position = rootPosition()
 	return position ~= nil and position.Y > WorldConfig.RIM_Y - 6
 end
 
--- Whether the player is away from their own plot: up on the Rim, on a public ledge, on someone else's plot, or down the
--- shaft.
+-- Whether the player is away from their own plot: up on the Top Level, on a public ledge, on someone else's plot, or
+-- down the shaft.
 function Travel.isAway(): boolean
 	local position = rootPosition()
 	local own = SimClient.localPlot()
@@ -49,8 +49,8 @@ function Travel.isAway(): boolean
 	return plotIndex ~= own or Travel.onRim()
 end
 
--- Rides to a floor of the player's own plot, to the Rim with Travel.RIM, or home with Travel.HOME. `toStage` is for the
--- event stage on the Rim.
+-- Rides to a floor of the player's own plot, to the Top Level with Travel.RIM, or home with Travel.HOME. `toStage` is
+-- for the event stage on the Top Level.
 function Travel.go(floor: number, toStage: boolean?)
 	local now = os.clock()
 	if now - lastAt < WAIT_SECONDS then

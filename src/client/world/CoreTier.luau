@@ -1,8 +1,8 @@
 --!strict
 -- The Core Drill grows with each Recore, on every plot, from the Recores attribute on its model: its crown on the Top
--- Rim gets bigger, a collar of light spreads around the crown's foot, and the glowing parts of its intake, column and
+-- Level gets bigger, a collar of light spreads around the crown's foot, and the glowing parts of its intake, column and
 -- crown on every floor take the colour for the number of Recores. It stops growing after Visuals.coreRecore.most of
--- them. The crown stands on the Rim over the shaft, so however big it gets it covers no cell and no lift.
+-- them. The crown stands on the Top Level over the shaft, so however big it gets it covers no cell and no lift.
 --
 -- The player's own grows when the Recore's sequence shows it (see Finale), or after a while if nothing does.
 
@@ -70,7 +70,7 @@ local function scaleOf(level: number): number
 	return scales[low] + step * (level + 1 - low)
 end
 
--- Where the crown stands, on the Rim's deck over the plot's Core.
+-- Where the crown stands, on the Top Level's deck over the plot's Core.
 local function crownFoot(plotIndex: number): Vector3
 	local x, z = WorldConfig.rectCentre(WorldConfig.CORE)
 	return WorldConfig.cellToWorld(plotIndex, 1, x, z).Position + Vector3.yAxis * WorldConfig.FLOOR_HEIGHT

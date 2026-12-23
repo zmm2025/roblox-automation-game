@@ -1,9 +1,9 @@
 --!strict
--- Getting about. A player asks to ride straight to any open floor of their own plot, up to the Top Rim, or home: from the
--- buttons over each floor's lift pad, the HUD, or the pad on the Rim. Home is the floor of their own plot they last
--- stood on. Standing on the pad on the Rim for a moment also rides home. The server works out who is standing where;
--- clients only hear about a ride to play its effect. Anyone found standing on a layer they haven't opened, after a fall
--- down the shaft, rides back up to their deepest open floor.
+-- Getting about. A player asks to ride straight to any open floor of their own plot, up to the Top Level, or home: from
+-- the buttons over each floor's lift pad, the HUD, or the pad on the Top Level. Home is the floor of their own plot
+-- they last stood on. Standing on the pad on the Top Level for a moment also rides home. The server works out who is
+-- standing where; clients only hear about a ride to play its effect. Anyone found standing on a layer they haven't
+-- opened, after a fall down the shaft, rides back up to their deepest open floor.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -22,17 +22,17 @@ local CHECK_SECONDS = 0.1
 local BOARD_SECONDS = 0.45
 -- Between two rides asked for from the HUD.
 local TRAVEL_SECONDS = 1
--- On the Rim: how far from the event stage's middle to land, along the deck, and how high to drop in from.
+-- On the Top Level: how far from the event stage's middle to land, along the deck, and how high to drop in from.
 local STAGE_SIDE = 18
 local DROP = 4
--- Over the player's own plot on the Rim, in cells from its back wall.
+-- Over the player's own plot on the Top Level, in cells from its back wall.
 local RIM_CELL_Z = 15.5
 -- How high above the pad a root part can be: standing height plus a hop.
 local REACH = 9
--- The pad on the Rim, as WorldBuilder makes it.
+-- The pad on the Top Level, as WorldBuilder makes it.
 local RIM_PAD = "RimSpawn"
 
--- Someone on the pad on the Rim.
+-- Someone on the pad on the Top Level.
 type Rider = {
 	-- When they stepped on.
 	since: number?,
@@ -48,7 +48,7 @@ local rimPad: BasePart? = nil
 -- How many checks in a row each player has been found on a layer they haven't opened. See Sealed.
 local offChecks: { [Player]: number } = {}
 
--- Whether a position is on the pad on the Rim.
+-- Whether a position is on the pad on the Top Level.
 local function onRimPad(position: Vector3): boolean
 	if rimPad == nil then
 		local found = workspace:FindFirstChild(RIM_PAD, true)
@@ -65,8 +65,8 @@ end
 
 local toPad: (player: Player, character: Model, rode: RemoteEvent, plotIndex: number, floor: number) -> ()
 
--- Notes the floor a player stands on in their own plot, and rides them home once they have stood on the Rim's pad for
--- a moment.
+-- Notes the floor a player stands on in their own plot, and rides them home once they have stood on the Top Level's pad
+-- for a moment.
 local function check(player: Player, rode: RemoteEvent)
 	local character = player.Character
 	local root = character and character.PrimaryPart
@@ -95,7 +95,7 @@ local function check(player: Player, rode: RemoteEvent)
 	toPad(player, character, rode, plotIndex, home)
 end
 
--- Where a ride to the Rim lands: beside the event stage, or over the player's own plot.
+-- Where a ride to the Top Level lands: beside the event stage, or over the player's own plot.
 local function rimFrame(plotIndex: number, toStage: boolean): CFrame
 	if toStage then
 		local x, y, z = WorldConfig.stageXYZ()
@@ -120,8 +120,8 @@ function toPad(player: Player, character: Model, rode: RemoteEvent, plotIndex: n
 	rode:FireClient(player, floor)
 end
 
--- Rides a player to a floor of their own plot, to the Rim with floor 0, or home with LiftService.HOME. Anything else is
--- ignored.
+-- Rides a player to a floor of their own plot, to the Top Level with floor 0, or home with LiftService.HOME. Anything
+-- else is ignored.
 local function travel(player: Player, rode: RemoteEvent, floor: any, toStage: any)
 	if type(floor) ~= "number" or floor ~= floor // 1 or type(toStage) ~= "boolean" then
 		return

@@ -1034,7 +1034,6 @@ return {
 		title = "Collection",
 		discovered = "New Discovery!",
 		claim = "Claim",
-		rewardClaimed = "Collection reward! +{count} Sparks",
 		completeLayer = "Layer {layer} Complete!",
 		unknown = "???",
 		progress = "{count}/{target} found",

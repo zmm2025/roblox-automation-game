@@ -32,9 +32,9 @@ type Strike = {
 	id: number,
 	-- The event it came with: one of Content.events.server.kinds, or "miniMeteor".
 	event: string,
-	-- 0 for a public ledge or the Top Rim.
+	-- 0 for a public ledge or the Top Level.
 	plot: number,
-	-- The floor or ledge's layer, or 0 on the Top Rim.
+	-- The floor or ledge's layer, or 0 on the Top Level.
 	floor: number,
 	x: number,
 	y: number,

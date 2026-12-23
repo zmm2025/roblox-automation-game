@@ -1,8 +1,8 @@
 --!strict
--- The two moments past layer 4: the finale, when the player's Star Beacon lights on the Top Rim, and each Recore.
+-- The two moments past layer 4: the finale, when the player's Star Beacon lights on the Top Level, and each Recore.
 --
 -- The first finale is the biggest thing in the game, about eleven seconds long: the Core Drill surges, the camera rises
--- up the shaft to the Top Rim, the Beacon comes up out of its base a segment at a time, and its star ignites with a
+-- up the shaft to the Top Level, the Beacon comes up out of its base a segment at a time, and its star ignites with a
 -- shockwave and a burst of every gem colour. Then the camera comes back and the Sparks it gave count up, with the way to
 -- Recore again. A Recore plays a shorter one: the Core Drill's crown grows, and the Beacon grows one segment and takes
 -- its new colour. Playing the finale again with nothing new to show just lights the star once more.
@@ -54,9 +54,9 @@ local RECORE_WAIT = 1.2
 -- How long the card with the reward stays up.
 local REWARD_SECONDS = 9
 local COINS = 40
--- Where the camera is on the Rim: this far in towards the shaft's middle from the Beacon, which keeps it on the Beacon's
--- side of the Core's crown, this far to one side, and this high, looking up at the whole Beacon with this much room over
--- its star. It widens its view, up to the most, for a tall one.
+-- Where the camera is on the Top Level: this far in towards the shaft's middle from the Beacon, which keeps it on the
+-- Beacon's side of the Core's crown, this far to one side, and this high, looking up at the whole Beacon with this much
+-- room over its star. It widens its view, up to the most, for a tall one.
 local EYE_IN = 50
 local EYE_SIDE = 36
 local EYE_UP = 10
@@ -169,7 +169,7 @@ local function widening(fieldBefore: number, field: number, t: number): number
 	return base + math.max(WIDE_FIELD_OF_VIEW - base, 0) * math.sin(math.pi * t)
 end
 
--- Where the camera looks at the Core from, over the shaft, on a floor or the Rim's crown.
+-- Where the camera looks at the Core from, over the shaft, on a floor or the Top Level's crown.
 local function coreShot(middle: Vector3): CFrame
 	local out = Vector3.new(-middle.X, 0, -middle.Z)
 	out = if out.Magnitude > 0 then out.Unit else Vector3.zAxis
@@ -374,7 +374,7 @@ local function short(plotIndex: number, from: number, to: number, withCore: bool
 		local last = start
 		Cues.play("Ride")
 		if withCore then
-			-- Up to the Core's crown on the Rim, which grows.
+			-- Up to the Core's crown on the Top Level, which grows.
 			local crown = CoreTier.crownAt(plotIndex)
 			local shot = coreShot(crown)
 			run.over(SHORT_RISE_SECONDS, function(t)

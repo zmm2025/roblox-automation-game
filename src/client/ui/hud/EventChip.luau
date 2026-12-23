@@ -1,7 +1,7 @@
 --!strict
 --# selene: allow(mixed_table)
 -- First in the row of chips along the top: the server event that's running, or how long until the next one. Where there
--- isn't room it shows only its time, and then only its icon (see TopRow). While an event on the Top Rim is on and the
+-- isn't room it shows only its time, and then only its icon (see TopRow). While an event on the Top Level is on and the
 -- player isn't up there, it has a Go button that rides there. While the player is away from their own mine, up there or
 -- anywhere else, the same button says Home and rides them back.
 
@@ -44,7 +44,7 @@ local ICONS: { [string]: string } = {
 	giantGeode = "geode",
 }
 
--- The events that happen on the Top Rim.
+-- The events that happen on the Top Level.
 local ON_RIM: { [string]: boolean } = { giantGeode = true }
 -- The size of the button's word, as a share of the chip's height.
 local GO_TEXT = 0.45
@@ -66,15 +66,15 @@ function EventChip.isShown(): boolean
 	return event.kind ~= nil or not Calm.isNew(progress)
 end
 
--- Whether its button rides up to an event: one on the Rim is on, and the player isn't there.
+-- Whether its button rides up to an event: one on the Top Level is on, and the player isn't there.
 local function goesToEvent(): boolean
 	local current = kind()
 	return current ~= nil and ON_RIM[current] == true and not Travel.onRim()
 end
 
--- Whether the chip has its button: Go, for an event on the Rim, or Home, for a player away from their own mine. Read in
--- a Vide scope, it isn't worked out again as the player moves, so the chip looks again every second with the event's
--- time.
+-- Whether the chip has its button: Go, for an event on the Top Level, or Home, for a player away from their own mine.
+-- Read in a Vide scope, it isn't worked out again as the player moves, so the chip looks again every second with the
+-- event's time.
 function EventChip.hasGo(): boolean
 	return goesToEvent() or Travel.isAway()
 end

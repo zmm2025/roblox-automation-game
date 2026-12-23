@@ -146,7 +146,7 @@ local Visuals = {
 		crownStuds = 16.5,
 		segmentWidthStuds = 10.96,
 		crownLift = 0.5,
-		-- How far in from the plot's back edge it stands on the Rim, in studs.
+		-- How far in from the plot's back edge it stands on the Top Level, in studs.
 		backStuds = 30,
 		-- How fast the star turns, in radians per second, and how long the shards take to bob up and back.
 		starSpin = 0.8,
@@ -171,7 +171,7 @@ local Visuals = {
 
 	-- The Core Drill grows with each Recore, up to `most` of them: its crown is drawn `crownScales` times as big for
 	-- 0, 1, 2 and so on Recores, a halo of light rings it, and its glowing parts take the colour for the number of
-	-- Recores. The biggest, halo and all, stays on the Rim's deck, clear of its edge over the shaft.
+	-- Recores. The biggest, halo and all, stays on the Top Level's deck, clear of its edge over the shaft.
 	coreRecore = {
 		crownScales = { 1, 1.12, 1.22, 1.31, 1.39, 1.46 },
 		most = 5,
@@ -221,7 +221,7 @@ local Visuals = {
 	},
 	-- The Giant Geode's stages, one after another as its meter fills. See Strikes.geodeStage.
 	giantGeode = { "giant_geode_1", "giant_geode_2", "giant_geode_3" },
-	-- The stage on the Top Rim that the Giant Geode stands on, and the height of its deck, in studs.
+	-- The stage on the Top Level that the Giant Geode stands on, and the height of its deck, in studs.
 	eventStage = { model = "event_stage", deckStuds = 0.72 },
 
 	items = {

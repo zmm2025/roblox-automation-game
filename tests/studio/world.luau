@@ -1,6 +1,6 @@
 --!strict
 -- Checks that nothing in the world stands where players build, and that it stays within its budgets of parts and of
--- instances with every floor of every plot open, from each floor of a plot and from the Top Rim. For the worst case,
+-- instances with every floor of every plot open, from each floor of a plot and from the Top Level. For the worst case,
 -- every plot also has a Star Beacon of the last tier and a Core Drill grown all the way, and the Giant Geode is up. In
 -- a playtest:
 --
@@ -111,7 +111,7 @@ local most, typical = 0, ""
 local mostInstances, typicalInstances = 0, ""
 local original = camera.CameraType
 camera.CameraType = Enum.CameraType.Scriptable
--- From each floor of plot 1, and then from the Top Rim, beside the event stage and looking across the shaft.
+-- From each floor of plot 1, and then from the Top Level, beside the event stage and looking across the shaft.
 local stageX, stageY, stageZ = WorldConfig.stageXYZ()
 local views: { { name: string, at: CFrame, floor: number? } } = {}
 for floor = 1, WorldConfig.LAYER_COUNT do
@@ -121,7 +121,7 @@ for floor = 1, WorldConfig.LAYER_COUNT do
 	)
 end
 table.insert(views, {
-	name = "the Top Rim",
+	name = "the Top Level",
 	at = CFrame.lookAt(Vector3.new(stageX * 1.15, stageY + 30, stageZ * 1.15), Vector3.new(0, stageY + 20, 0)),
 })
 local byView: { string } = {}

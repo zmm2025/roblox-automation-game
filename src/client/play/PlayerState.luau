@@ -211,7 +211,7 @@ local function hearReward(reward: any)
 	elseif reward.kind == "Breakthrough" then
 		task.delay(UNLOCK_SECONDS, Breakthrough.play, reward.layer, reward.cash)
 	elseif reward.kind == "Variant" then
-		-- Its moment comes when it shows up on a belt. The first Sparkling one is explained as it comes, by the guide,
+		-- Its moment comes when it shows up on a belt. The first Shiny one is explained as it comes, by the guide,
 		-- which points at it.
 		local isFirst = reward.variant == "shiny" and not hasSeenShiny
 		hasSeenShiny = hasSeenShiny or isFirst

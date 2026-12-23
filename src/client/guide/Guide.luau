@@ -1021,7 +1021,7 @@ end
 
 function Guide.start()
 	Pointer.start()
-	Reveals.onFirstSparkling = firstShiny
+	Reveals.onFirstShiny = firstShiny
 	Veins.explain = Guide.firstVein
 	task.spawn(function()
 		while true do
