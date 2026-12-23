@@ -52,7 +52,7 @@ end
 
 -- Asks for a DebugLayouts factory, or a list of buildings, as if a player had. False when there is none of that name.
 function SimDebug.build(player: Player, name: string | { Types.LayoutBuilding }): boolean
-	local layout = if type(name) == "table" then name else DebugLayouts[name]
+	local layout: { Types.LayoutBuilding }? = if type(name) == "table" then name else DebugLayouts[name :: string]
 	if layout == nil then
 		return false
 	end

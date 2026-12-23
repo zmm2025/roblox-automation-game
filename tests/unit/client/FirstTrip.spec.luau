@@ -15,17 +15,17 @@ local E, S, W = kit.E, kit.S, kit.W
 -- A Drill on the node at 4,9 facing east, then six belts east and a Forge: the Forge is at 12,9. With `long`, six more
 -- belts turn south after the first six, and the Forge is at 12,15.
 local function line(long: boolean?): kit.Entries
-	local entries: kit.Entries = { { "drill", 4, 9, E } }
+	local entries: kit.Entries = { { "drill", 4, 9, E } :: { any } }
 	for x = 6, 11 do
-		table.insert(entries, { "belt", x, 9, E })
+		table.insert(entries, { "belt", x, 9, E } :: { any })
 	end
 	if long then
 		for z = 9, 14 do
-			table.insert(entries, { "belt", 12, z, S })
+			table.insert(entries, { "belt", 12, z, S } :: { any })
 		end
-		table.insert(entries, { "forge", 12, 15, S })
+		table.insert(entries, { "forge", 12, 15, S } :: { any })
 	else
-		table.insert(entries, { "forge", 12, 9, E })
+		table.insert(entries, { "forge", 12, 9, E } :: { any })
 	end
 	return entries
 end
@@ -84,7 +84,7 @@ describe("FirstTrip", function()
 	end)
 
 	it("waits the usual ten seconds when nothing feeds it", function()
-		local world = kit.world({ { "forge", 12, 9, E }, { "belt", 11, 9, E } })
+		local world = kit.world({ { "forge", 12, 9, E } :: { any }, { "belt", 11, 9, E } })
 		expect(arrivalOf(world, 12, 9)).toBe(nil)
 		expect(FirstTrip.quietSeconds(nil)).toBe(Content.tuning.newMachineQuietSeconds)
 	end)
@@ -92,9 +92,9 @@ describe("FirstTrip", function()
 	it("goes by the nearer of two Drills", function()
 		local entries = line(true)
 		-- A second Drill, on the node at 18,9, joins the long line from the east, ten belts from the Forge.
-		table.insert(entries, { "drill", 18, 9, W })
+		table.insert(entries, { "drill", 18, 9, W } :: { any })
 		for x = 13, 17 do
-			table.insert(entries, { "belt", x, 10, W })
+			table.insert(entries, { "belt", x, 10, W } :: { any })
 		end
 		expect(arrivalOf(kit.world(entries), 12, 15)).toBe(20 + 10 * 10)
 	end)

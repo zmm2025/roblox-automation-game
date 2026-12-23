@@ -97,7 +97,7 @@ local function statusOf(preview: Preview.Preview, building: Preview.Building): s
 		-- Not in the simulation yet.
 		return "IdleNoInput"
 	end
-	local status = preview.world:view(preview.plotIndex, building.id)
+	local status: string = preview.world:view(preview.plotIndex, building.id)
 	return status
 end
 
@@ -113,8 +113,8 @@ function FirstTrip.arrivals(preview: Preview.Preview, speed: number?): { [number
 
 	preview:each(function(building)
 		local kind = Ports.kindOf(layout, building)
-		local status = if kind == "drill" or kind == "machine" then statusOf(preview, building) else nil
-		local source = (kind == "drill" and status ~= "Paused") or (kind == "machine" and status == "Working")
+		local status: string = if kind == "drill" or kind == "machine" then statusOf(preview, building) else "None"
+		local source = if kind == "drill" then status ~= "Paused" else kind == "machine" and status == "Working"
 		if source then
 			push(heap, { building = building, came = nil, ready = makeTicks(preview, building, kind, rate) })
 		end
