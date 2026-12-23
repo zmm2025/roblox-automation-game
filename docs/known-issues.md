@@ -4,7 +4,6 @@ What is still open in v1, as of December 2026. Remove an entry when it is fixed 
 
 ## Open
 
-- **Pointing past a Drill can pick the Drill:** inspect tells which building is pointed at from each part's box, since building models can't be ray-tested as they look (their collision is a box). A building made of one mesh, such as a Drill, has a box wider than its legs and housing, so a Forge or Geode Cracker that shows round the edge of a Drill in front of it reads as the Drill there. The card and the glow always agree, so the player can see which one is meant; pointing at the part of the Forge clear of the Drill picks the Forge. A fix needs a closer hit shape for each model from the asset pipeline.
 - **Hotbar slots are not saved:** a building keeps its slot for the whole session, but after rejoining the row is laid out again in unlock order. That is the same order unless a building was unlocked out of turn.
 
 - **Server falls behind now and then:** the server logs a few "fell behind" warnings in a session, each skipping 1 to 13 simulation ticks. They were seen at startup and around a Recore and a Shop click. The cause is not known.
@@ -25,8 +24,7 @@ What is still open in v1, as of December 2026. Remove an entry when it is fixed 
 - **Settings volume rows read small on a phone:** at phone size the Settings panel is scaled down to fit the screen's height, so the volume names, the 6/10 counts and Mute All come out at about 10 pixels. The Visual FX and hide-items rows fit their words to their buttons and read fine.
 - **Recipe pages have no picture of the node:** a dug item's source shows the Drill (with the pickaxe when it can be mined by hand) and a layer badge, but no node, since there is no node icon in the atlas.
 - **A backed-up line stays backed up after an upgrade:** a line that queued while its machine was too slow keeps its queue once the machine only matches its feed (two Level 2 Drills into a Forge raised to Level 2 take in and sell 120 a minute, so the queue never shrinks). Pausing a Drill from its card, or clearing the belt, drains it. The first time a run into a machine running flat out stays full for 15 s, a tip says how to clear it; like the other tips, it is remembered only for the session.
-- **Where a line stops can hide under a machine:** the soft glow on that cell is drawn on the floor, not over what stands in front of it: Studio draws nothing at all for a glow like this set to stay on top. When the cell is under or behind a machine, only the words over it show.
-- **A Paused badge can hide behind a machine's own top:** seen once on a Forge, whose violet Paused badge was behind the lamp on its top from a low angle. The card's play button still showed it paused.
+- **Where a line stops can hide behind a machine:** on an empty cell the soft glow is drawn on the floor, so a machine between it and the camera hides it, and only the words over it show (Studio draws nothing at all for a glow like this set to stay on top). When a machine stands on the cell itself, the glow is drawn over its top.
 - **Clear has no gamepad button:** the Clear tool works by key, click and touch only.
 - **Some icons are still drawn in code:** the broom, pause and play icons of the Clear tool and the Pause button, the meteor, crown, coin, Collection, backpack, clock and the build tools are drawn from rounded shapes rather than art. They are flat and outlined like the art, but have no highlight or shade.
 
