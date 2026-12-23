@@ -11,6 +11,7 @@ local SoundPlayer = require(script.Parent.SoundPlayer)
 local Soundscape = require(ReplicatedStorage.Shared.content.Soundscape)
 local Store = require(script.Parent.Parent.state.Store)
 local Viewer = require(script.Parent.Parent.camera.Viewer)
+local FrameProbe = require("../FrameProbe")
 
 local Ambience = {}
 
@@ -97,7 +98,7 @@ function Ambience.state(): (number, number)
 end
 
 function Ambience.start()
-	RunService.Heartbeat:Connect(frame)
+	RunService.Heartbeat:Connect(FrameProbe.wrap("juice.Ambience", frame))
 end
 
 return Ambience

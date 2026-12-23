@@ -11,6 +11,7 @@ local Pieces = require(script.Parent.Parent.factory.Pieces)
 local Store = require("../state/Store")
 local Visuals = require(ReplicatedStorage.Shared.content.Visuals)
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
+local FrameProbe = require("../FrameProbe")
 
 local EventStage = {}
 
@@ -92,13 +93,13 @@ end
 function EventStage.start()
 	folder = build()
 	local elapsed = CHECK_SECONDS
-	RunService.Heartbeat:Connect(function(dt)
+	RunService.Heartbeat:Connect(FrameProbe.wrap("world.EventStage", function(dt)
 		elapsed += dt
 		if elapsed >= CHECK_SECONDS then
 			elapsed = 0
 			update()
 		end
-	end)
+	end))
 end
 
 return EventStage

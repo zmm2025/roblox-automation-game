@@ -10,6 +10,7 @@ local New = require("../New")
 local Props = require("../Props")
 local Theme = require("../Theme")
 local Vide = require(ReplicatedStorage.Packages.Vide)
+local FrameProbe = require("../../FrameProbe")
 
 export type Props = {
 	name: string,
@@ -28,11 +29,11 @@ return function(props: Props): any
 		Size = UDim2.fromOffset(0, 0),
 		Props.children(props),
 	})
-	Vide.cleanup(RunService.PreRender:Connect(function()
+	Vide.cleanup(RunService.PreRender:Connect(FrameProbe.wrap("ui.components.WorldGui", function()
 		local at = workspace.CurrentCamera:WorldToViewportPoint(props.at())
 		point.Position = UDim2.fromOffset(at.X, at.Y)
 		point.Visible = at.Z > 0
-	end))
+	end)))
 	return New("ScreenGui")({
 		Name = props.name,
 		DisplayOrder = props.order or Theme.zIndex.world,

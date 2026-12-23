@@ -11,6 +11,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local LabelLayout = require("./LabelLayout")
 local Viewport = require("./Viewport")
+local FrameProbe = require("../FrameProbe")
 
 local WorldLabels = {}
 
@@ -156,7 +157,7 @@ end
 local function start()
 	if not started then
 		started = true
-		RunService.PreRender:Connect(frame)
+		RunService.PreRender:Connect(FrameProbe.wrap("ui.WorldLabels", frame))
 	end
 end
 

@@ -28,6 +28,7 @@ local WorldLabels = require("../ui/WorldLabels")
 local Visuals = require(ReplicatedStorage.Shared.content.Visuals)
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
 local Wording = require("../ui/Wording")
+local FrameProbe = require("../FrameProbe")
 
 -- What the server says about one.
 export type Wired = {
@@ -717,7 +718,7 @@ local function frame()
 end
 
 function Meteors.start()
-	RunService.Heartbeat:Connect(frame)
+	RunService.Heartbeat:Connect(FrameProbe.wrap("play.Meteors", frame))
 	Players.LocalPlayer:GetAttributeChangedSignal("PlotIndex"):Connect(function()
 		-- Another plot's meteors aren't this player's any more.
 		for id, one in drawn do

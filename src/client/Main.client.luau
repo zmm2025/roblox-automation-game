@@ -6,6 +6,9 @@ if not game:IsLoaded() then
 	game.Loaded:Wait()
 end
 
+-- Before anything it measures starts.
+require("./FrameProbe").start()
+
 -- The title first, so that it's on screen while everything else starts and the player's things load.
 local Opening = require("./opening/Opening")
 Opening.start()

@@ -28,6 +28,7 @@ local Veins = require("./Veins")
 local Visuals = require(ReplicatedStorage.Shared.content.Visuals)
 local Wording = require("../ui/Wording")
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
+local FrameProbe = require("../FrameProbe")
 
 type Schedule = { event: string?, startedAt: number, endsAt: number, nextAt: number }
 
@@ -391,7 +392,7 @@ function EventWatch.start()
 	Meteors.start()
 	Net.WorldEvent.on(hearWorld)
 	Net.Rush.on(hearRush)
-	RunService.Heartbeat:Connect(frame)
+	RunService.Heartbeat:Connect(FrameProbe.wrap("play.EventWatch", frame))
 	task.spawn(function()
 		while true do
 			updateEvent()

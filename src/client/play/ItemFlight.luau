@@ -7,6 +7,7 @@ local RunService = game:GetService("RunService")
 local Colors = require(script.Parent.Parent.factory.Colors)
 local Pieces = require(script.Parent.Parent.factory.Pieces)
 local Visuals = require(ReplicatedStorage.Shared.content.Visuals)
+local FrameProbe = require("../FrameProbe")
 
 type Flight = {
 	parts: { BasePart },
@@ -100,7 +101,7 @@ function ItemFlight.throw(
 		arrived = arrived,
 	})
 	if connection == nil then
-		connection = RunService.PreRender:Connect(frame)
+		connection = RunService.PreRender:Connect(FrameProbe.wrap("play.ItemFlight", frame))
 	end
 end
 
