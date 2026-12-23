@@ -93,13 +93,14 @@ export async function runHold(log) {
 
 	// This process outlives every command, so it is also the one that catches a Studio that hangs between commands.
 	let pingId = null;
-	const watch = () =>
+	// After a hang the Studio that was watched is gone, so the next one seen is new and gets its time to load.
+	const watch = (fresh = false) =>
 		watchForHang(
 			(what) => {
 				log(what);
-				watch();
+				watch(true);
 			},
-			{ ping: () => pingStudio(client?.closed ? null : client, pingId) },
+			{ ping: () => pingStudio(client?.closed ? null : client, pingId), fresh },
 		);
 	watch();
 
