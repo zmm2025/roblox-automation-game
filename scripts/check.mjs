@@ -76,6 +76,7 @@ const steps = {
 			"tools/studio/desktop.test.mjs",
 			"tools/studio/process.test.mjs",
 			"tools/studio/lock.test.mjs",
+			"tools/studio/multiplayer.test.mjs",
 			"tools/studio/align.test.mjs",
 			"scripts/ui-offsets.test.mjs",
 		]),

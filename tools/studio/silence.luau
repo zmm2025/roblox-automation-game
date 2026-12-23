@@ -1,0 +1,85 @@
+-- Turns the sound of the place itself off for a multiplayer test, before it starts, and back on after it. Runs in Edit
+-- mode: the Studios of the test load a copy of the place as it is then. test-multiplayer puts a line in front of this
+-- that sets `mode` to "add" or "remove".
+--
+-- The mixer's mute alone would come too late for a Studio that starts with its sound on. With this in the place there
+-- is nothing to hear from the first frame: every sound group and sound in it is at volume 0, and a script goes along
+-- that runs before the game's own. It puts every sound group the game makes under one at volume 0 (a group's volume
+-- multiplies what is under it, whatever volume the game then gives its own), and every sound without a group in it.
+
+local NAME = "TestSilence"
+local VOLUME = "TestSilenceVolume"
+
+local ReplicatedFirst = game:GetService("ReplicatedFirst")
+local ServerScriptService = game:GetService("ServerScriptService")
+local SoundService = game:GetService("SoundService")
+
+local SOURCE = [[
+local SoundService = game:GetService("SoundService")
+local silence = SoundService:WaitForChild("TestSilence")
+local function hush(instance)
+	if instance:IsA("Sound") then
+		if instance.SoundGroup == nil then
+			instance.SoundGroup = silence
+		end
+	elseif instance:IsA("SoundGroup") then
+		if instance ~= silence and not instance:IsDescendantOf(silence) then
+			instance.Parent = silence
+		end
+	elseif instance:IsA("AudioPlayer") then
+		instance.Volume = 0
+	end
+end
+game.DescendantAdded:Connect(hush)
+for _, instance in game:GetDescendants() do
+	hush(instance)
+end
+]]
+
+local PLACES = { ReplicatedFirst, ServerScriptService, SoundService }
+
+-- What an earlier test left behind goes in any case.
+for _, parent in PLACES do
+	local old = parent:FindFirstChild(NAME)
+	if old then
+		old:Destroy()
+	end
+end
+for _, instance in game:GetDescendants() do
+	local volume = instance:GetAttribute(VOLUME)
+	if volume then
+		(instance :: any).Volume = volume
+		instance:SetAttribute(VOLUME, nil)
+	end
+end
+if mode == "remove" then
+	return "The place has its sound again."
+end
+
+for _, instance in game:GetDescendants() do
+	if instance:IsA("SoundGroup") or instance:IsA("Sound") or instance:IsA("AudioPlayer") then
+		instance:SetAttribute(VOLUME, instance.Volume)
+		instance.Volume = 0
+	end
+end
+local silence = Instance.new("SoundGroup")
+silence.Name = NAME
+silence.Volume = 0
+silence.Parent = SoundService
+for className, parent in { LocalScript = ReplicatedFirst, Script = ServerScriptService } :: { [string]: Instance } do
+	local script = Instance.new(className) :: any
+	script.Name = NAME
+	script.Source = SOURCE
+	script.Parent = parent
+end
+
+-- Nothing is taken on trust.
+for _, instance in game:GetDescendants() do
+	if instance:IsA("SoundGroup") or instance:IsA("Sound") or instance:IsA("AudioPlayer") then
+		assert(instance.Volume == 0, `{instance:GetFullName()} still has its sound`)
+	end
+end
+for _, parent in PLACES do
+	assert(parent:FindFirstChild(NAME), `{parent.Name} has no {NAME}`)
+end
+return "The place is silent."

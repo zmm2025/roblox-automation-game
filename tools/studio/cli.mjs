@@ -11,6 +11,7 @@ import { LeftAloneError, leaveOwnersStudioAlone } from "./desktop.mjs";
 import { runHold, stopHold } from "./hold.mjs";
 import { saveImage } from "./image.mjs";
 import { keyActions, mouseActions, navigationTarget } from "./input.mjs";
+import { runMultiplayerTest } from "./multiplayer.mjs";
 import { killStudio, moveWindow } from "./process.mjs";
 import { StudioSession, startOn } from "./session.mjs";
 
@@ -115,15 +116,6 @@ async function skipTitle(session) {
 	}
 	throw new StudioError(`Could not skip the title: ${last?.message ?? "no answer"}`);
 }
-
-// Runs inside Studio. JSON keeps the arguments and result readable on both sides.
-const multiplayerScript = (players, argsJson) => `
-local HttpService = game:GetService("HttpService")
-local args = HttpService:JSONDecode(${JSON.stringify(argsJson)})
-local ok, result = pcall(function()
-	return game:GetService("StudioTestService"):ExecuteMultiplayerTestAsync(${players}, args)
-end)
-return HttpService:JSONEncode({ ok = ok, result = if ok then result else tostring(result) })`;
 
 // A command does nothing while a Studio is on the owner's screen, unless it says it only reads. One with connect:
 // false has no session to see to that, so it checks for itself.
@@ -288,10 +280,9 @@ const commands = {
 			if (!flags.players) throw new UsageError("test-multiplayer needs --players N.");
 			const players = Math.floor(positiveNumber(flags.players, "--players"));
 			const args = flags.args === undefined ? {} : readJson(flags.args);
-			const code = multiplayerScript(players, JSON.stringify(args));
-			const result = JSON.parse(await session.luau(code, "Edit", Math.max(session.callTimeoutMs, 600000)));
-			if (!result.ok) throw new StudioError(result.result);
-			console.log(JSON.stringify(result.result ?? null, null, 2));
+			const testMs = flags.timeout === undefined ? undefined : positiveNumber(flags.timeout, "--timeout");
+			const result = await runMultiplayerTest(session, players, args, { testMs });
+			console.log(JSON.stringify(result, null, 2));
 		},
 	},
 };
