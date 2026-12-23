@@ -37,9 +37,11 @@ function sandbox(t) {
 		job.done = new Promise((resolve) => child.on("exit", resolve));
 		return job;
 	};
+	// It also ends when the folder is gone, or after a minute, so none outlives its test.
 	const body = (name) =>
 		`const fs = require("fs"); fs.appendFileSync("log.txt", "${name} ");` +
-		`setInterval(() => fs.existsSync("end-${name}") && process.exit(7), 50)`;
+		`setInterval(() => (fs.existsSync("end-${name}") || !fs.existsSync("log.txt")) && process.exit(7), 50);` +
+		`setTimeout(() => process.exit(8), 60000)`;
 	const start = (name) => run(process.execPath, "-e", body(name));
 	const end = (name) => writeFileSync(path.join(dir, `end-${name}`), "");
 	const order = () => (existsSync(log) ? readFileSync(log, "utf8").trim() : "");
