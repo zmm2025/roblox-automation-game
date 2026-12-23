@@ -143,10 +143,18 @@ local function addDebugCommands()
 	end)
 	SimDebugClient.add("closeScreen", Store.closeScreen)
 	SimDebugClient.add("dismissMoment", Store.dismissMoment)
-	-- Lays the UI out as if the screen were this size, and a touch screen if `touch`, for captures of both layouts.
+	-- Lays the UI out as if the screen were this size, and a touch screen if `touch`, for captures of both layouts. A
+	-- touch screen also takes touch as the input, so keycaps and touch-only buttons show as they would on a phone.
 	SimDebugClient.add("pretend", function(width: number?, height: number?, touch: boolean?)
 		Viewport.pretendTouch(touch == true)
 		Viewport.pretend(if width and height then Vector2.new(width, height) else nil)
+		local preferred = UserInputService.PreferredInput
+		Store.setInputMode(
+			if touch == true or preferred == Enum.PreferredInput.Touch
+				then "touch"
+				elseif preferred == Enum.PreferredInput.Gamepad then "gamepad"
+				else "mouse"
+		)
 	end)
 	-- Holds the player away (false) or there (true), whatever they do, or with nil goes back to watching them.
 	SimDebugClient.add("presence", function(here: boolean?)

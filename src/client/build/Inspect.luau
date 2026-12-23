@@ -41,6 +41,7 @@ local Orders = require(script.Parent.Orders)
 local Placed = require("../ui/hud/Placed")
 local Quote = require(script.Parent.Quote)
 local ScalingRoot = require("../ui/components/ScalingRoot")
+local SimDebugClient = require(script.Parent.Parent.sim.SimDebugClient)
 local Store = require("../state/Store")
 local Theme = require("../ui/Theme")
 local Upgrades = require(ReplicatedStorage.Shared.rules.Upgrades)
@@ -642,6 +643,10 @@ function Inspect.start()
 		onTap({ position }, isTaken)
 	end)
 	RunService.PreRender:Connect(frameStep)
+	-- For Studio captures of a tap's card: a tap at a point in the viewport's pixels.
+	SimDebugClient.add("tap", function(x: number, y: number)
+		onTap({ Vector2.new(x, y) - GuiService:GetGuiInset() }, false)
+	end)
 	-- F, or the d-pad's right, outside build mode: the card's Upgrade button while one is up, else into build mode with
 	-- the Upgrade tool on.
 	Input.onPressed("UpgradeHere", function()
