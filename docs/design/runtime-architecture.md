@@ -159,6 +159,36 @@ Generated network code is not committed; it is produced by the build, test, and 
 - **Visible item caps:** capped by quality tier (`150` / `400` / `900`). Selection priority: the floor the camera is on, nearest lanes first, then adjacent floors. Items beyond the cap are simply not drawn. The tier adjusts automatically from measured frame time (drop a tier after `3` seconds under `40` fps; rise after `20` seconds over `55` fps) and can be forced in settings.
 - **Effects:** sale coins, variant beams, and machine puffs are triggered from the local sim's per-tick events for subscribed plots, restricted to the camera's floor and budgeted per second.
 
+### 4.2.1 Performance
+
+Measured in a Studio playtest with `tools/perf` (see its [README](../../tools/perf/README.md)): the simulated player's end-of-game factory placed on one plot, a Meteor Shower running and quality fixed at tier 3. `src/client/FrameProbe.luau` times every per-frame loop of the client by name; it only runs in Studio when `workspace.FrameProbe` is set before the playtest. The other five plots were empty, because a Studio playtest simulates one player.
+
+Where the client's script time goes, in order, on the busiest floor:
+
+1. **Factory view** (`FactoryView` frame): moving the items is most of it, then the belt arrows and the machines.
+2. **Hover card and picking** (`Inspect`): finding what the pointer is on, every frame the pointer is over the world.
+3. **Local simulation and per-tick drawing** (`SimClient`): the simulation itself is cheap; placing the items for the new tick is most of it.
+4. **World pulses** (`WorldEffects`): the glow running up every part tagged `WorldPulse`, 20 times a second.
+
+What grows with the factory is items moved, belt arrows and machine glows, all already culled to the camera's floor and the ones next to it. Rules that keep the frame cheap:
+
+- **Skip what can't be seen, when it catches up by itself.** Pulses, spinners and bobbers depend only on the time, so ones off the screen are not touched and are right again on the first frame they could be seen (`world/InView`, with `Eye.cone`'s margin for the camera turning). Pulses step 20 times a second, so after the camera cuts to another view (it moves over 16 studs or turns over 8 degrees between two steps), every pulsing part is given its colour once.
+- **No CFrame where a position will do.** Searches over every item (what the pointer is on) lerp positions, not CFrames.
+- **Budget the rest.** Items and belt arrows are capped by quality tier, and far or unseen items are moved less often (see above).
+
+Before and after the three fixes, measured back to back in one Studio turn on a loaded PC (about 94% CPU from other work), with the same scene (542 buildings on four floors, about 520 items drawn, 612 pulsing parts). The times are milliseconds of script a frame; the "after" run was about twice as loaded, so each change is given against the systems it did not touch.
+
+| On the busiest floor | Before (ms) | After (ms) | After / before, for the same load |
+| --- | ---: | ---: | ---: |
+| World pulses (`WorldEffects`) | 1.02 | 0.31 | 0.15 |
+| Spinning and bobbing props (`Spinners`) | 0.23 | 0.06 | 0.12 |
+| Items under the pointer (`Inspect`) | 0.46 | 0.52 | 0.56 |
+| Everything else | 5.02 | 10.05 | 1 (the load) |
+
+Looking straight down the shaft from the Top Level, almost every pulsing part is on screen, and these changed little (0.87, 0.98 and 0.97). On the busiest floor with Visual FX on Minimal, the spinners (0.32) and the item search (0.50) got cheaper but the pulses did not (0.97); that run is not explained yet. A Lua heap that went from 812 to 835 MB in five minutes, in one baseline run, is too little from one run to call a leak.
+
+The hover card is refreshed four times a second while it is up, and about 200 interface objects a second are made and destroyed inside it (mostly `ImageLabel`s), more than everything else put together. Its time is small (0.3 to 0.7 ms a frame), but the churn feeds the garbage collector; making the card keep its rows is the next thing to try.
+
 ### 4.3 Build mode
 
 - The client runs `Placement.canPlace` against its mirror sim for instant ghost feedback, then sends a `BuildRequest` through `BuildClient`. Each `BuildClient` request exposes `onAnswer` (fired when `BuildResult` returns the server's decision and tick) and `onApplied` (fired when the mirror sim reaches that tick and applies the change). The ghost stays visible as a pending building until `onApplied` fires (normally `0.3` to `0.5 s`); a failed `BuildResult` in `onAnswer` removes it with a shake and displays the reason.

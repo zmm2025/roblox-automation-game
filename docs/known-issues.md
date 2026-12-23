@@ -4,6 +4,7 @@ What is still open in v1, as of December 2026. Remove an entry when it is fixed 
 
 ## Open
 
+- **Not measured on a phone:** the client's frame cost was measured only in a Studio playtest on the dev PC, with one plot built on four floors (the measuring script's Recore did not open layers 5 and 6) and other work running ([Performance](design/runtime-architecture.md#421-performance)). A low-end phone, a full six-player server (up to six factories drawn) and a live server have not been measured. Which systems cost the most should hold; the absolute times will not.
 - **Pointing past a Drill can pick the Drill:** inspect tells which building is pointed at from each part's box, since building models can't be ray-tested as they look (their collision is a box). A building made of one mesh, such as a Drill, has a box wider than its legs and housing, so a Forge or Geode Cracker that shows round the edge of a Drill in front of it reads as the Drill there. The card and the glow always agree, so the player can see which one is meant; pointing at the part of the Forge clear of the Drill picks the Forge. A fix needs a closer hit shape for each model from the asset pipeline.
 - **Hotbar slots are not saved:** a building keeps its slot for the whole session, but after rejoining the row is laid out again in unlock order. That is the same order unless a building was unlocked out of turn.
 

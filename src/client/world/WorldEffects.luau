@@ -33,6 +33,10 @@ local colors: { [BasePart]: Color3 } = {}
 type Shape = { position: Vector3, radius: number }
 local shapes: { [BasePart]: Shape } = {}
 local SLACK_STUDS = 4
+-- After the camera jumps or turns this far between two steps, as it does when it cuts to another view, every part is
+-- given its colour once, so that nothing shows the colour it had when it was last on screen.
+local JUMP_STUDS = 16
+local TURN_COSINE = math.cos(math.rad(8))
 
 local function shapeOf(part: BasePart): Shape
 	return { position = part.Position, radius = part.Size.Magnitude / 2 + SLACK_STUDS }
@@ -64,6 +68,7 @@ local function startPulses()
 	end)
 
 	local elapsed = 0
+	local lastEye, lastLook = Vector3.zero, Vector3.zero
 	RunService.Heartbeat:Connect(FrameProbe.wrap("world.WorldEffects", function(dt)
 		elapsed += dt
 		if elapsed < PULSE_STEP then
@@ -73,13 +78,15 @@ local function startPulses()
 		local camera = workspace.CurrentCamera
 		local eye = if camera then camera.CFrame.Position else Eye.position
 		local look = Eye.look
+		local everything = (eye - lastEye).Magnitude > JUMP_STUDS or look:Dot(lastLook) < TURN_COSINE
+		lastEye, lastLook = eye, look
 		local clock = os.clock() / PULSE_SECONDS
 		for part, color in colors do
 			-- One that can't be on screen keeps its colour until it could be. Its colour depends only on the time, so it
 			-- is right again from the next step on.
 			local shape = shapes[part]
 			local from = shape.position - eye
-			if not InView.could(from:Dot(look), from.Magnitude, shape.radius, Eye.cone) then
+			if not everything and not InView.could(from:Dot(look), from.Magnitude, shape.radius, Eye.cone) then
 				continue
 			end
 			local wave = math.sin((clock - shape.position.Y / PULSE_STUDS) * 2 * math.pi)
