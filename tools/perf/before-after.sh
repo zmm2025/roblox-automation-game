@@ -38,7 +38,9 @@ measure() {
 	# The belts fill.
 	sleep 35
 	mine "measure"
+	node tools/perf/cpu.mjs 3
 	$CLI exec --dm Client --file tools/perf/measure.luau --timeout 240000 > build/perf/$tag-1.json
+	node tools/perf/cpu.mjs 3
 	$LOCK touch "$owner"
 	mine "capture"
 	$CLI capture --out build/perf/$tag-floor.png
@@ -52,6 +54,7 @@ toucher=$!
 for pair in "before:$before" "after:$after"; do
 	tag=${pair%%:*}
 	git checkout "${pair#*:}" -- src
+	node tools/perf/cpu.mjs 5
 	mine "open $tag"
 	node C:/Users/zmm20/.deepbelt/heavy.mjs node scripts/dev-open.mjs || { echo "dev-open $tag failed"; break; }
 	measure "$tag"
