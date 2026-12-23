@@ -26,9 +26,14 @@ local recored = debug:Invoke("recore", player)
 task.wait(3)
 local opened = debug:Invoke("layer", player, 6)
 task.wait(3)
-local left = debug:Invoke("place", player, factory)
+-- 50 at a time, so Studio keeps answering while it builds.
+local left = 0
+for first = 1, #factory, 50 do
+	left += debug:Invoke("place", player, table.move(factory, first, math.min(first + 49, #factory), 1, {}))
+	task.wait()
+end
 debug:Invoke("event", player, "meteorShower")
--- "place" answers with how many it could not place.
+-- "place" answers with how many it could not place, which should come to 0.
 return { recored = recored, opened = opened, left = left, placed = #factory }
 `,
 );
