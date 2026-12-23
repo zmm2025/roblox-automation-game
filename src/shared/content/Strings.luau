@@ -130,7 +130,7 @@ return {
 		},
 		bolt_crystal = {
 			name = "Bolt Crystal",
-			desc = "Fuels Generators and Boosted Recipes",
+			desc = "Fuels Generators and boosted recipes",
 		},
 		volt_coil = {
 			name = "Volt Coil",
@@ -847,14 +847,14 @@ return {
 		nextLevel = "Next: {effect}",
 		-- What the next level changes, beside what there is now. {now} and {next} are numbers.
 		next = {
-			pickaxe = "Next: {next} ore per hit",
-			backpack = "Next: holds {next} items",
+			pickaxe = "Next: {next} ore per hit (now {now})",
+			backpack = "Next: holds {next} items (now {now})",
 			-- {times} is how many times as fast as belts are at the start.
 			beltSpeed = "Next: Belts move {times}x as fast",
 			-- What one more level adds to sales, in percent, and about how much more a second that is at the moment.
 			coreBoost = "Next: +{step}% on all sales, about +{cash}/s",
 			-- The same before anything sells.
-			coreBoostIdle = "Next: +{step}% on all sales",
+			coreBoostIdle = "Next: +{step}% on all sales (now +{percent}%)",
 		},
 		notEnoughSparks = "Not enough Sparks",
 		tracks = {
