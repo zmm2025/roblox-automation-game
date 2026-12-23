@@ -116,6 +116,10 @@ local function addDebugCommands()
 		Store.showBanner(title, text, "star", "pink")
 	end)
 	SimDebugClient.add("skipFinale", Store.skipFinale)
+	-- The finale's reward card, as the finale shows it, for tests of what may sit over it.
+	SimDebugClient.add("finaleReward", function(sparks: number?, tier: number?, seconds: number?)
+		Store.showFinaleReward(sparks or 50, tier or 1, seconds or 20)
+	end)
 	-- A debug command's answer.
 	SimDebugClient.add("tell", function(text: string)
 		Store.toast(text, "info")
