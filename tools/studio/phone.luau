@@ -1,5 +1,6 @@
 -- Measures the words and buttons shown inside a pretend phone screen, for `cli.mjs phone`, which decides which of them
--- are too small. Runs in the playtest's client, with WIDTH and HEIGHT put in by the command. Returns JSON.
+-- are too small. Runs in the playtest's client, with WIDTH and HEIGHT put in by the command. Returns JSON, kept short:
+-- Studio cuts a long answer off.
 
 local GuiService = game:GetService("GuiService")
 local HttpService = game:GetService("HttpService")
@@ -26,6 +27,20 @@ local function cut(box: Box, by: Box): Box
 		right = math.min(box.right, by.right),
 		bottom = math.min(box.bottom, by.bottom),
 	}
+end
+
+-- As it is sent: to a tenth of a point.
+local function sent(box: Box): Box
+	local short: any = {}
+	for side, at in box :: any do
+		short[side] = math.round(at * 10) / 10
+	end
+	return short
+end
+
+-- Whether any of it is past an edge. What it is worth saying about the rest, the buttons and words say.
+local function overEdge(box: Box): boolean
+	return box.left < 0 or box.right > WIDTH or box.bottom > HEIGHT
 end
 
 local function empty(box: Box): boolean
@@ -68,7 +83,7 @@ local function visit(object: Instance, scale: number, clip: Box?, gui: string, w
 		local onScreen = world
 			or (box.left < WIDTH and box.top < HEIGHT and box.right > 0 and box.bottom > 0 and not empty(seen))
 		if onScreen and not empty(box) then
-			local entry = { path = path(object), gui = gui, world = world, box = box, seen = seen }
+			local name = path(object)
 			if (object:IsA("TextLabel") or object:IsA("TextButton")) and object.ContentText ~= "" then
 				if object.TextTransparency < 0.9 and object.Name ~= "Shadow" then
 					local size = object.TextSize * scale
@@ -76,27 +91,20 @@ local function visit(object: Instance, scale: number, clip: Box?, gui: string, w
 						size = math.min(object.TextBounds.Y * scale, box.bottom - box.top)
 					end
 					table.insert(texts, {
-						path = entry.path,
+						path = name,
 						text = string.sub(object.ContentText, 1, 40),
-						size = size,
+						size = math.round(size * 100) / 100,
 						fits = object.TextFits or object.TextTruncate ~= Enum.TextTruncate.None,
 					})
 				end
 			end
 			if object:IsA("GuiButton") and object.Active and object.Interactable then
 				local area = object:FindFirstChild(TOUCH_AREA)
-				local touch = if area and area:IsA("GuiObject") and area.Visible then boxOf(area) else nil
-				table.insert(buttons, {
-					path = entry.path,
-					gui = gui,
-					world = world,
-					box = box,
-					seen = seen,
-					touch = touch,
-				})
+				local touch = if area and area:IsA("GuiObject") and area.Visible then sent(boxOf(area)) else nil
+				table.insert(buttons, { path = name, gui = gui, box = sent(box), seen = sent(seen), touch = touch })
 			end
-			if not world then
-				table.insert(objects, entry)
+			if not world and overEdge(seen) then
+				table.insert(objects, { path = name, seen = sent(seen) })
 			end
 		end
 		if object.ClipsDescendants or object:IsA("CanvasGroup") then

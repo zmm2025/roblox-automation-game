@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { describePhone, findPhoneFaults, measureScript } from "./phone.mjs";
 
 const box = (left, top, wide, tall) => ({ left, top, right: left + wide, bottom: top + tall });
-const button = (path, drawn, touch) => ({ path, gui: "Hud", world: false, box: drawn, seen: drawn, touch });
+const button = (path, drawn, touch) => ({ path, gui: "Hud", box: drawn, seen: drawn, touch });
 const measured = (parts) => ({ width: 667, height: 375, texts: [], buttons: [], objects: [], ...parts });
 const kinds = (parts) => findPhoneFaults(measured(parts)).map((fault) => fault.kind);
 
@@ -34,7 +34,7 @@ test("finds small and cut off words", () => {
 });
 
 test("names only the outermost thing over an edge", () => {
-	const object = (path, seen) => ({ path, gui: "Hud", world: false, box: seen, seen });
+	const object = (path, seen) => ({ path, seen });
 	const objects = [
 		object("Hud.Card", box(600, 10, 80, 20)),
 		object("Hud.Card.Label", box(620, 10, 60, 20)),
