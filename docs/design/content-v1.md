@@ -108,9 +108,9 @@ Node layouts (2 x 2 each, origin cell listed; the positions live in `src/shared/
 | 2 | 2 | Sell 200 `glowglass` | Geode Cracker |  |
 | 2 | 3 | Sell 10 gems (any) | Sorter | cracker |
 | 2 | 4 | Sell 1,800 `sunstone_bar` | Cash Portal | floor |
-| 2 | 5 | Sell 1,100 `glowglass` | Collection luck bonus, Belt Speed level 2 and 3 more Core Boost levels go on sale |  |
+| 2 | 5 | Sell 1,300 `glowglass` | Collection luck bonus, Belt Speed level 2 and 3 more Core Boost levels go on sale |  |
 | 2 | 6 | Sell 180 gems (any) | Geode Cracker Level 2 |  |
-| 2 | 7 | Sell 2,100 `glowglass` | **Breakthrough to layer 3** |  |
+| 2 | 7 | Sell 2,300 `glowglass` | **Breakthrough to layer 3** |  |
 | 3 | 1 | Sell 60 `prism_ore` | Belt Speed level 3 goes on sale |  |
 | 3 | 2 | Sell 150 `prism_lens` | Crafter |  |
 | 3 | 3 | Sell 100 `sun_prism` | Item Lift | crafter |
@@ -133,10 +133,10 @@ Node layouts (2 x 2 each, origin cell listed; the positions live in `src/shared/
 | 5 | 4 | Sell 750 gems (any) | Boosted recipe: triple Magma Cells |  |
 | 5 | 5 | Sell 180 `storm_battery` | Pickaxe Power level 7 goes on sale |  |
 | 5 | 6 | Sell 1,290 `bolt_crystal` | Offline Vault level 4 goes on sale |  |
-| 5 | 7 | Sell 4,600 `volt_coil` | (Sparks only) |  |
+| 5 | 7 | Sell 3,600 `volt_coil` | (Sparks only) |  |
 | 5 | 8 | Sell 1,300 `glow_lantern` | (Sparks only) | floor |
 | 5 | 9 | Sell 800 `storm_battery` | (Sparks only) |  |
-| 5 | 10 | Sell 3,600 `volt_coil` | **Breakthrough to layer 6** |  |
+| 5 | 10 | Sell 4,600 `volt_coil` | **Breakthrough to layer 6** |  |
 | 6 | 1 | Sell 210 `stardust` | Cargo Tubes |  |
 | 6 | 2 | Sell 1,200 `starsteel` | Pickaxe Power level 8 goes on sale |  |
 | 6 | 3 | Sell 225 `pocket_star` | 130 more Core Boost levels go on sale |  |
@@ -146,9 +146,9 @@ Node layouts (2 x 2 each, origin cell listed; the positions live in `src/shared/
 | 6 | 7 | Sell 5,000 `sunstone_bar` | (Sparks only) | floor |
 | 6 | 8 | Sell 6,500 `starsteel` | Offline Vault level 5 goes on sale |  |
 | 6 | 9 | Sell 2,400 gems (any) | (Sparks only) |  |
-| 6 | 10 | Sell 1,050 `pocket_star` | (Sparks only) |  |
+| 6 | 10 | Sell 900 `pocket_star` | (Sparks only) |  |
 | 6 | 11 | Sell 7,500 `starsteel` | (Sparks only) |  |
-| 6 | 12 | Sell 900 `pocket_star` | **Finale** |  |
+| 6 | 12 | Sell 1,100 `pocket_star` | **Finale** |  |
 
 Each breakthrough also pays Cash once: 4,550~ on reaching layer 2, 34,000~ on layer 3, 111,000~ on layer 4, 780,000~ on layer 5, and 8,000,000~ on layer 6. It buys two Drills and a Forge there. After a Recore, the breakthroughs pay again.
 
