@@ -30,9 +30,9 @@ local FrameProbe = require("../FrameProbe")
 
 local Reveals = {}
 
--- Set by the guide: called when the player's first Sparkling item comes into view, or isn't seen in time (with nil), to
+-- Set by the guide: called when the player's first Shiny item comes into view, or isn't seen in time (with nil), to
 -- say what it is and point at it.
-Reveals.onFirstSparkling = nil :: ((follow: (() -> Vector3?)?) -> ())?
+Reveals.onFirstShiny = nil :: ((follow: (() -> Vector3?)?) -> ())?
 
 -- A variant the server has put on a drill, waiting for its item to be seen.
 type Pending = { variant: string, at: number, said: boolean, item: string? }
@@ -241,7 +241,7 @@ local function reveal(variant: string, item: string?, follow: (() -> Vector3?)?,
 	if at then
 		burst(variant, at, if variant == "golden" then 2 else 1)
 	end
-	local explain = Reveals.onFirstSparkling
+	local explain = Reveals.onFirstShiny
 	if said and variant == "shiny" and explain then
 		explain(if at then follow else nil)
 	end
@@ -344,8 +344,8 @@ local function step()
 			reveal(waiting.variant, waiting.item, nil, waiting.said)
 		end
 	end
-	if Store.look() and Store.reveal() then
-		-- Its time starts once the reveal is over.
+	if Store.look() and (Store.reveal() or Store.noticeSlot() ~= "look") then
+		-- Its time starts once it is drawn: after the reveal, and after its find's card and anything else before it.
 		lookUntil = math.max(lookUntil, now + LOOK_SECONDS)
 	elseif Store.look() and now > lookUntil then
 		Store.setLook(nil)

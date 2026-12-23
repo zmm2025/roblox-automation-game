@@ -49,11 +49,14 @@ local MEASURE_SECONDS = 0.25
 local SIDE_GAP = 2
 -- About how wide the arrow is: anything this close under it counts, so it clears what stands beside a small spot too.
 local ARROW_STUDS = 5
+-- The arrow fades out as the camera comes this near it, gone at the first: a player standing at what it points at has
+-- the guide's line to say what to do, and an arrow right in front of the camera would cover the middle of the screen.
+local FADE_GONE_STUDS, FADE_FULL_STUDS = 12, 20
 
 type Chevron = { left: BasePart, right: BasePart }
 
 local folder: Folder? = nil
-local arrow: { { part: BasePart, offset: CFrame } } = {}
+local arrow: { { part: BasePart, offset: CFrame, transparency: number } } = {}
 local lines: { BasePart } = {}
 local chevrons: { Chevron } = {}
 
@@ -80,7 +83,7 @@ local function build(): Folder
 	for _, piece in Pieces.of(Visuals.guidePointer) do
 		local part = piece.part:Clone()
 		part.Parent = model
-		table.insert(arrow, { part = part, offset = piece.offset })
+		table.insert(arrow, { part = part, offset = piece.offset, transparency = part.Transparency })
 	end
 	-- No highlight or outline: it floats clear over what it points at, so nothing it points at hides it.
 	model.Parent = made
@@ -164,8 +167,10 @@ local function placeArrow(spot: Spot, clock: number)
 	local frame = if flat.Magnitude > 0.1
 		then CFrame.lookAt(at, at + toCamera)
 		else CFrame.lookAt(at, at + toCamera, camera.CFrame.UpVector)
+	local seen = math.clamp((toCamera.Magnitude - FADE_GONE_STUDS) / (FADE_FULL_STUDS - FADE_GONE_STUDS), 0, 1)
 	for _, piece in arrow do
 		piece.part.CFrame = frame * CFrame.Angles(0, math.rad(13), 0) * piece.offset
+		piece.part.Transparency = 1 - (1 - piece.transparency) * seen
 	end
 end
 

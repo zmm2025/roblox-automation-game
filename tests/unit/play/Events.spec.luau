@@ -427,7 +427,7 @@ describe("server events", function()
 		end
 	end)
 
-	it("put the Giant Geode on the Top Rim for everyone to crack together", function()
+	it("put the Giant Geode on the Top Level for everyone to crack together", function()
 		local session = start()
 		local a, aHeard = join(session)
 		local b, bHeard = join(session)

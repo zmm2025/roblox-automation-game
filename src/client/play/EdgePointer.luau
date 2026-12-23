@@ -19,9 +19,10 @@ local FrameProbe = require("../FrameProbe")
 
 local EdgePointer = {}
 
--- How big it is, and how far it keeps from the HUD, in design pixels.
+-- How big it is, and how far it keeps from the HUD, in design pixels: far enough that, as it pulses, it never touches a
+-- button beside it.
 local BADGE = 58
-local GAP = 10
+local GAP = 18
 -- The chevron, as shares of the badge: its tip, how long each arm is, and how far each turns from pointing straight.
 local CHEVRON_TIP = Vector2.new(0.7, 0.5)
 local CHEVRON_ARM = 0.42
@@ -41,10 +42,7 @@ local function newBadge(name: string, color: Color3): Pointer
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(1, 0)
 	corner.Parent = badge
-	local stroke = Instance.new("UIStroke")
-	stroke.Color = Theme.colors.ink
-	stroke.Thickness = 3
-	stroke.Parent = badge
+	-- No outline ring: a plain disc in its colour.
 	local pulse = Instance.new("UIScale")
 	pulse.Parent = badge
 

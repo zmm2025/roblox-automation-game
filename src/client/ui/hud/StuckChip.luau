@@ -24,6 +24,9 @@ export type Props = {
 	height: number,
 	-- How big the lane draws it. 1 if not given.
 	scale: (() -> number)?,
+	-- Whether it shows: the notices' place decides, as it shows one thing at a time (see hud/Lane). Its own rule if
+	-- not given.
+	shown: (() -> boolean)?,
 	[any]: any,
 }
 
@@ -52,11 +55,12 @@ end
 
 function StuckChip.View(props: Props): any
 	local height = props.height
+	local isShown = props.shown or StuckChip.isShown
 	-- The break that the chip has already come in for. Coming back for it, such as after build mode, it is just there.
 	local entered: string? = nil
 	local function info(): TweenInfo
 		local key = keyOf(Store.stuck())
-		if StuckChip.isShown() then
+		if isShown() then
 			if key == entered then
 				return INSTANT
 			end
@@ -73,7 +77,7 @@ function StuckChip.View(props: Props): any
 		AutomaticSize = Enum.AutomaticSize.X,
 		Size = UDim2.fromOffset(0, height),
 		BackgroundColor3 = Theme.colors.white,
-		Visible = Motion.linger(StuckChip.isShown, Theme.motion.panelOut.Time),
+		Visible = Motion.linger(isShown, Theme.motion.panelOut.Time),
 		Activated = StuckLine.show,
 		Shape.corner(Theme.radius.round),
 		Shape.fill(Theme.fills.panel),
@@ -86,7 +90,7 @@ function StuckChip.View(props: Props): any
 			Motion.animate({
 				Scale = function()
 					local scale = props.scale
-					return if not StuckChip.isShown() then 0 elseif scale then scale() else 1
+					return if not isShown() then 0 elseif scale then scale() else 1
 				end,
 			}, info),
 		}),

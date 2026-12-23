@@ -15,8 +15,8 @@ Sealed.CHECKS = 2
 -- How often the server looks.
 Sealed.CHECK_SECONDS = 0.5
 
--- Whether someone standing on `floor` (0 is the Rim, past the last layer is the pool) is somewhere they haven't opened.
--- `grounded` is whether they are standing on something rather than falling.
+-- Whether someone standing on `floor` (0 is the Top Level, past the last layer is the pool) is somewhere they haven't
+-- opened. `grounded` is whether they are standing on something rather than falling.
 function Sealed.isOff(floor: number, unlocked: number, grounded: boolean): boolean
 	return grounded and floor > math.max(unlocked, 1) and floor <= WorldConfig.LAYER_COUNT
 end

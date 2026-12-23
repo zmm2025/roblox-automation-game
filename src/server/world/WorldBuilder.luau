@@ -1,5 +1,5 @@
 --!strict
--- Builds the shaft everyone shares (the corner pillars, the public ledges, the Rim and the pool) and every plot's
+-- Builds the shaft everyone shares (the corner pillars, the public ledges, the Top Level and the pool) and every plot's
 -- sealed floors.
 
 local CollectionService = game:GetService("CollectionService")

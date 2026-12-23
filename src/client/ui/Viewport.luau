@@ -25,6 +25,8 @@ return {
 	jumpButton = Vide.source(nil :: Area?),
 	-- The window of the screen that's open, if it is one of Modal's: whose it is, and where its top edge is.
 	panel = Vide.source(nil :: { owner: any, top: number }?),
+	-- Studio's Dev tab, while it shows in the top bar, in design pixels: see DevLayout.
+	devTab = Vide.source(nil :: { left: number, top: number, right: number, bottom: number }?),
 	-- The screen's size in pixels.
 	screen = Vide.source(Vector2.zero),
 	-- For Studio captures: lays the UI out as if the screen were this many pixels, in its top left corner, and as if it

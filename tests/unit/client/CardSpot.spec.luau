@@ -260,6 +260,46 @@ describe("CardSpot", function()
 		end
 	end)
 
+	it("slides a pointed-at card right, clear of the cash, the bag and the menu", function()
+		for _, screen in SCREENS do
+			local hud = hudFor(screen, false)
+			local placed = hud.placed
+			local size = sizeOf(hud, POINTED)
+			for x = 0, 200, 20 do
+				for y = 0, hud.screen.y / 2, 20 do
+					local spot = CardSpot.pointer(hud, size, { x = x, y = y })
+					local card =
+						{ left = spot.left, top = spot.top, right = spot.left + size.x, bottom = spot.top + size.y }
+					for _, one in { placed.cash, placed.bag, placed.rail } do
+						if HudLayout.overlaps(card, one) then
+							error(`{screen.name}: the card at {x},{y} covers {one.left},{one.top}`)
+						end
+					end
+				end
+			end
+		end
+	end)
+
+	it("keeps a pointed-at card off the Core Quest card, the guide's line and the layer buttons", function()
+		for _, screen in SCREENS do
+			local hud = hudFor(screen, false)
+			local placed = hud.placed
+			local size = sizeOf(hud, POINTED)
+			for x = 0, hud.screen.x, 40 do
+				for y = 0, hud.screen.y / 2, 20 do
+					local spot = CardSpot.pointer(hud, size, { x = x, y = y })
+					local card =
+						{ left = spot.left, top = spot.top, right = spot.left + size.x, bottom = spot.top + size.y }
+					for _, one in { placed.order, placed.guide, placed.rush, placed.gauge } :: { HudLayout.Rect? } do
+						if one and HudLayout.overlaps(card, one) then
+							error(`{screen.name}: the card at {x},{y} covers {one.left},{one.top}`)
+						end
+					end
+				end
+			end
+		end
+	end)
+
 	it("keeps a pointed-at card off the hammer that starts build mode", function()
 		for _, screen in SCREENS do
 			local hud = hudFor(screen, false)

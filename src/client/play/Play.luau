@@ -32,6 +32,7 @@ local Tips = require("../state/Tips")
 local Travel = require("./Travel")
 local Vide = require(ReplicatedStorage.Packages.Vide)
 local Viewport = require("../ui/Viewport")
+local Lookup = require(ReplicatedStorage.Shared.rules.Lookup)
 
 local Play = {}
 
@@ -73,7 +74,7 @@ local function addDebugCommands()
 		}
 	end)
 	SimDebugClient.add("events", EventWatch.state)
-	-- What the Top Rim shows: each plot's Star Beacon and Core Drill, and how many Sorter tags are up.
+	-- What the Top Level shows: each plot's Star Beacon and Core Drill, and how many Sorter tags are up.
 	SimDebugClient.add("rim", function()
 		return { beacons = StarBeacons.state(), cores = CoreTier.state(), sorterTags = SorterTags.count() }
 	end)
@@ -97,8 +98,13 @@ local function addDebugCommands()
 	end)
 	-- Picks a part to place, as the build bar does.
 	SimDebugClient.add("hold", Store.holdPart)
-	SimDebugClient.add("toast", function(text: string)
-		Store.toast(text, "rare", "sparkle")
+	-- A toast; "warning" for one that answers something the player did.
+	SimDebugClient.add("toast", function(text: string, tone: string?)
+		if tone == "warning" then
+			Store.toast(text, "warning")
+		else
+			Store.toast(text, "rare", "sparkle")
+		end
 	end)
 	-- What the notices show for a reward and for an event starting.
 	SimDebugClient.add("summary", function(title: string, cash: string, sparks: string?)
@@ -112,6 +118,10 @@ local function addDebugCommands()
 		Store.showBanner(title, text, "star", "pink")
 	end)
 	SimDebugClient.add("skipFinale", Store.skipFinale)
+	-- The finale's reward card, as the finale shows it, for tests of what may sit over it.
+	SimDebugClient.add("finaleReward", function(sparks: number?, tier: number?, seconds: number?)
+		Store.showFinaleReward(sparks or 50, tier or 1, seconds or 20)
+	end)
 	-- A debug command's answer.
 	SimDebugClient.add("tell", function(text: string)
 		Store.toast(text, "info")
@@ -137,6 +147,10 @@ local function addDebugCommands()
 			stuck = if Store.stuck() then table.clone(Store.stuck() :: any) else nil,
 			screen = Store.screen(),
 		}
+	end)
+	-- A "New item!" card, as if the server had said the item was found for the first time.
+	SimDebugClient.add("discovered", function(item: string, variant: string?)
+		CodexState.discovered(item, variant or Lookup.PLAIN)
 	end)
 	SimDebugClient.add("openCodex", function(item: string?)
 		Store.openCodex(item)

@@ -170,7 +170,7 @@ local function run()
 	check(celebrated, "and celebrates the Recore")
 	local rim = client(a, "rim")
 	local beacon = rim and rim.beacons and rim.beacons[tostring(plotIndex)]
-	check(beacon == nil or (beacon.tier or 0) == 0, "there is no Beacon on the Rim yet")
+	check(beacon == nil or (beacon.tier or 0) == 0, "there is no Beacon on the Top Level yet")
 	task.wait(1)
 	local after = state(a).data
 	check(after.progress.deepest == 1 and state(a).floors == 1, "it went back to layer 1, with the other floors shut")
@@ -307,7 +307,7 @@ local function run()
 	check(reward ~= nil and reward.sparks > 0, "the card shows the Sparks it gave")
 	check(state(a).data.progress.beacon == 1, "the finale lit the Star Beacon")
 	local lit = beaconOf()
-	check(lit ~= nil and lit.tier == 1 and not lit.growing, "it stands lit on the Top Rim, whole even when skipped")
+	check(lit ~= nil and lit.tier == 1 and not lit.growing, "it stands lit on the Top Level, whole even when skipped")
 	check(shown(a).recore.beacon == 1, "the HUD knows")
 	local sparksAfter = state(a).data.wallet.sparks
 	check(playDebug:Invoke("quest", a) == false, "there is nothing after the finale")

@@ -1,5 +1,6 @@
 --!strict
--- A short push of the camera in towards something, following it as it moves, and back again. Any press skips it. A
+-- A short push of the camera in towards something, following it as it moves, and back again. A click, a tap, Escape,
+-- Space or a gamepad's confirm or cancel button skips it; walking and turning the camera don't (see SkipPress). A
 -- wide one, for a rare find's reveal, stays further back, so that the thing has room around it and nothing big beside
 -- it, such as the Core, fills the shot.
 
@@ -10,6 +11,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Clearing = require(script.Parent.Parent.camera.Clearing)
 local SeeThrough = require(script.Parent.Parent.camera.SeeThrough)
+local SkipPress = require(script.Parent.SkipPress)
 local ShotChoice = require(script.Parent.Parent.camera.ShotChoice)
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
 local FrameProbe = require("../FrameProbe")
@@ -34,14 +36,6 @@ local SMALL_STUDS = 2.2
 local MARGIN_STUDS = 0.6
 -- How quickly the camera follows the thing, out of 1 a frame at 60 frames a second.
 local FOLLOW = 0.2
-
-local SKIPS: { [Enum.UserInputType]: boolean } = {
-	[Enum.UserInputType.MouseButton1] = true,
-	[Enum.UserInputType.MouseButton2] = true,
-	[Enum.UserInputType.Touch] = true,
-	[Enum.UserInputType.Keyboard] = true,
-	[Enum.UserInputType.Gamepad1] = true,
-}
 
 local playing = false
 local skipped = false
@@ -153,15 +147,34 @@ function LookAt.play(follow: () -> Vector3?, seconds: number, wide: boolean?)
 	-- When it began to come back.
 	local leaving: number? = nil
 
-	local skip = UserInputService.InputBegan:Connect(function(input: InputObject)
-		if SKIPS[input.UserInputType] and input.KeyCode ~= Enum.KeyCode.Thumbstick1 then
-			skipped = true
+	-- Touches that began off the HUD's buttons and the thumbstick: where and when, to tell a tap from a drag.
+	local touches: { [InputObject]: { at: Vector3, since: number } } = {}
+	local began = UserInputService.InputBegan:Connect(function(input: InputObject, isTaken: boolean)
+		if input.UserInputType == Enum.UserInputType.Touch then
+			if not isTaken then
+				touches[input] = { at = input.Position, since = os.clock() }
+			end
+		elseif SkipPress.onBegin(input.UserInputType.Name, input.KeyCode.Name) then
+			-- Typing in the chat is not a press of Space.
+			if not (isTaken and input.KeyCode == Enum.KeyCode.Space) then
+				skipped = true
+			end
+		end
+	end)
+	local ended = UserInputService.InputEnded:Connect(function(input: InputObject)
+		local touch = touches[input]
+		if touch then
+			touches[input] = nil
+			if SkipPress.isTap((input.Position - touch.at).Magnitude, os.clock() - touch.since) then
+				skipped = true
+			end
 		end
 	end)
 
 	camera.CameraType = Enum.CameraType.Scriptable
 	local function finish()
-		skip:Disconnect()
+		began:Disconnect()
+		ended:Disconnect()
 		RunService:UnbindFromRenderStep("DeepbeltLookAt")
 		camera.FieldOfView = fieldBefore
 		fadeCharacter(0)

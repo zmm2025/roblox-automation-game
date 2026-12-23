@@ -12,7 +12,7 @@ export type Tier = {
 	rainbow: boolean?,
 }
 
--- A player's monument on the Top Rim. The finale lights the first tier, and each Recore after that raises it one.
+-- A player's monument on the Top Level. The finale lights the first tier, and each Recore after that raises it one.
 local StarBeacon: { Tier } = {
 	{ heightStuds = 40, widthStuds = 20, brightness = 0.35, color = "#ffd23d" },
 	{ heightStuds = 55, widthStuds = 23, brightness = 0.4, color = "#24dc8d" },
