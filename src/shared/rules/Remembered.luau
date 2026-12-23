@@ -27,7 +27,8 @@ for _, def in Content.buildings do
 	buildings[def.id] = true
 end
 
-local function isSayable(id: string): boolean
+-- Whether an id can be told: a note in Strings.tutorial or a tip in Strings.tips. Anything else isn't kept.
+function Remembered.isSayable(id: string): boolean
 	return (Strings.tutorial :: any)[id] ~= nil or (Strings.tips :: any)[id] ~= nil
 end
 
@@ -61,7 +62,7 @@ function Remembered.clean(raw: any): State
 		hotbar = ids(from.hotbar, function(id)
 			return buildings[id] == true
 		end, Remembered.MOST_SLOTS),
-		told = ids(from.told, isSayable, Remembered.MOST_TOLD),
+		told = ids(from.told, Remembered.isSayable, Remembered.MOST_TOLD),
 		floor = if type(floor) == "number" and floor == floor
 			then math.clamp(math.floor(floor), 0, #Content.floors)
 			else 0,

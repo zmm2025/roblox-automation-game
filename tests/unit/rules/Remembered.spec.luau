@@ -27,6 +27,8 @@ describe("Remembered", function()
 		})
 		expect(Remembered.isTold(state, "travel")).toBe(true)
 		expect(Remembered.isTold(state, "first_vein")).toBe(false)
+		expect(Remembered.isSayable("travel")).toBe(true)
+		expect(Remembered.isSayable("boost_recipe_double_crown")).toBe(false)
 	end)
 
 	it("keeps only ids from the content tables, once each, and a floor there is", function()
