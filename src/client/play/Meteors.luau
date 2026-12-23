@@ -17,6 +17,7 @@ local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
 local Pieces = require(script.Parent.Parent.factory.Pieces)
 local Popups = require("./Popups")
 local Shake = require("../juice/Shake")
+local SoftGlow = require(script.Parent.Parent.factory.SoftGlow)
 local SimClient = require(script.Parent.Parent.sim.SimClient)
 local Store = require("../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
@@ -58,8 +59,9 @@ type Drawn = {
 	-- Carries the light, the sparks and the label, on whichever model is shown.
 	carrier: Attachment,
 	light: PointLight,
-	-- The glow on the ground under a landed meteor. None for the Giant Geode, which has its stage.
-	ring: Part?,
+	-- The glow on the ground under a landed meteor, which fades out to nothing at its edge. None for the Giant Geode,
+	-- which has its stage.
+	ring: SoftGlow.Glow?,
 	label: TextLabel,
 	bar: Frame?,
 	-- Under the Giant Geode's meter, how many are hitting it.
@@ -88,7 +90,6 @@ local FALL_STUDS = 70
 local NEAR_STUDS = 150
 local SHAKE_SECONDS = 0.25
 local METEOR_ART = Visuals.meteors
-local RING_STUDS = 0.2
 -- How far above the ground the ring is, so it doesn't flicker in the floor.
 local RING_LIFT = 0.12
 local GEMS = { "gem_common", "gem_uncommon", "gem_rare", "gem_epic", "gem_legendary", "gem_mythic", "gem_secret" }
@@ -202,12 +203,11 @@ local function newDrawn(isGeode: boolean): Drawn
 	light.Brightness = if isGeode then 3 else 2
 	light.Parent = carrier
 	local label, bar, crewLabel = newLabel(carrier, if isGeode then 14 else 4, isGeode)
-	local ring: Part? = nil
+	local ring: SoftGlow.Glow? = nil
 	if not isGeode then
-		local made = Pieces.block(Vector3.one, Color3.new(1, 1, 1), Enum.Material.Neon)
-		made.Name = "MeteorRing"
-		made.Shape = Enum.PartType.Cylinder
-		made.Transparency = METEOR_ART.ring.seen
+		local made = SoftGlow.new(glow)
+		made.part.Name = "MeteorRing"
+		made:fade(METEOR_ART.ring.fade)
 		ring = made
 	end
 	return {
@@ -263,7 +263,7 @@ local function showModel(one: Drawn, model: string?)
 	local ring = one.ring
 	if ring then
 		-- Only once it has landed.
-		ring.Parent = if model ~= nil and model ~= METEOR_ART.falling then parentOf() else nil
+		ring.part.Parent = if model ~= nil and model ~= METEOR_ART.falling then parentOf() else nil
 	end
 	if model == nil then
 		one.carrier.Parent = nil
@@ -438,10 +438,10 @@ local function add(wired: Wired, falls: boolean)
 	if ring then
 		local colors = METEOR_ART.ring.colors
 		local across = wired.size * METEOR_ART.ring.across
-		ring.Color = Colors.glow(colors[math.clamp(wired.floor, 1, #colors)])
-		ring.Size = Vector3.new(RING_STUDS, across, across)
+		ring:tint(Colors.glow(colors[math.clamp(wired.floor, 1, #colors)]))
+		ring.part.Size = Vector3.new(across, SoftGlow.THICK, across)
 		local foot = centreOf(wired) - Vector3.yAxis * (wired.size / 2 - RING_LIFT)
-		ring.CFrame = CFrame.new(foot) * CFrame.Angles(0, 0, math.pi / 2)
+		ring.part.CFrame = CFrame.new(foot)
 	end
 	shown.stage = stageOf(shown)
 	-- Out of sight until it starts to fall.
@@ -526,7 +526,7 @@ local function gone(id: number, mined: boolean)
 			end
 		end
 		if one.ring then
-			one.ring.Parent = nil
+			one.ring.part.Parent = nil
 		end
 		task.delay(0.85, function()
 			if drawn[id] == nil and one.wired.id == id then
@@ -707,8 +707,8 @@ local function frame()
 		local pulse = math.sin(clock * 4 + one.wired.id)
 		one.light.Brightness = (if one.isGeode then 3 else METEOR_ART.light) + pulse
 		local ring = one.ring
-		if ring and ring.Parent then
-			ring.Transparency = METEOR_ART.ring.seen + 0.12 * (1 + pulse) / 2
+		if ring and ring.part.Parent then
+			ring:fade(METEOR_ART.ring.fade + METEOR_ART.ring.pulse * (1 + pulse) / 2)
 		end
 	end
 end

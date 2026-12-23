@@ -211,11 +211,13 @@ local Visuals = {
 		-- How far its light reaches, as a share of its size, and how bright it is.
 		lightAcross = 2.2,
 		light = 2.5,
-		-- The glow on the ground under a landed one: how wide, as a share of its size, how see-through, and its colour
-		-- on each layer's floor, chosen to stand out against it.
+		-- The soft glow on the ground under a landed one, which fades out to nothing at its edge: how wide, as a share of
+		-- its size, how far faded at rest and how much more at the dim of its pulse (0 as bright as it gets, 1 gone), and
+		-- its colour on each layer's floor, chosen to stand out against it.
 		ring = {
-			across = 1.9,
-			seen = 0.35,
+			across = 2.6,
+			fade = 0,
+			pulse = 0.25,
 			colors = { "#ff9a2e", "#ff9a2e", "#ffb02e", "#3dfaff", "#ff9a2e", "#ffd23d" },
 		},
 	},

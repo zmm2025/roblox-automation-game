@@ -6,6 +6,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local BadgeLift = require(script.Parent.BadgeLift)
 local BuildingModel = require(script.Parent.BuildingModel)
 local Icons = require(ReplicatedStorage.Shared.Icons)
 local Colors = require(script.Parent.Colors)
@@ -105,13 +106,17 @@ local TRACE_TICKS = 10
 -- marked somewhere else.
 local BADGE_STUDS = Vector2.new(9.5, 2)
 local ICON_STUDS = 2
--- How far over the top of a machine, including hardware, the foot of its status badge floats.
-local BADGE_LIFT = 0.5
+-- How far over the top of a machine, including hardware, the foot of its status badge floats, at the least: from a
+-- camera below the top it floats higher, by riseFor.
+local BADGE_LIFT = 0.8
 -- The arrow out of the front.
 local ARROW_SIZE = Vector3.new(0.45, 0.3, 1.7)
 local ARROW_COLOR = Color3.fromHex("#f4ff3b")
 -- The soft pool of light where a line stops, across. Wider than a ring was, as its edge fades away.
 local BREAK_STUDS = 5
+-- The soft square over the top of a machine that stands where a line stops, across, and how far over its top.
+local OVER_STUDS = 4
+local OVER_LIFT = 0.3
 local MOST_BREAKS = 4
 -- The words over it, in studs. It can be seen from anywhere on the floor, through anything.
 local BREAK_LABEL = Vector2.new(9, 1.7)
@@ -129,8 +134,12 @@ local spareFuel: { BillboardGui } = {}
 local spareTags: { BillboardGui } = {}
 -- The Mk over an upgraded building in build mode, in studs.
 local TAG_STUDS = Vector2.new(3.4, 1.5)
-type BreakMark = { glow: SoftGlow.Glow, gui: BillboardGui }
+-- `glow` lies on the floor; `over` is a soft square drawn just over the top of what stands on the cell, when something
+-- does, since the floor there can't be seen.
+type BreakMark = { glow: SoftGlow.Glow, over: SoftGlow.Glow, gui: BillboardGui }
 local breakMarks: { BreakMark } = {}
+-- The plots as last refreshed, to find what stands where a line stops.
+local viewsNow: { [number]: PlotView.PlotView } = {}
 -- Where the lines of the player's own stopped machines stop, on the floor in sight, as of the last frame.
 export type Shown = { plotIndex: number, floor: number, x: number, z: number, at: Vector3 }
 local shownBreaks: { Shown } = {}
@@ -252,6 +261,10 @@ local function newBreak(): BreakMark
 	ring.Name = "LineBreak"
 	ring.CFrame = HIDDEN
 	ring.Parent = folder
+	local over = SoftGlow.new(Colors.of(Visuals.lineBreak), SoftGlow.SQUARE)
+	over.part.Name = "LineBreakOver"
+	over.part.CFrame = HIDDEN
+	over.part.Parent = folder
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "LineBreak"
 	gui.LightInfluence = 0
@@ -273,7 +286,28 @@ local function newBreak(): BreakMark
 	words.Size = UDim2.fromScale(0.9, 0.8)
 	gui.Parent = folder
 	WorldLabels.add(gui, BREAK_LABEL.X, BREAK_LABEL.Y, WorldLabels.BREAK, BREAK_MIN_PIXELS)
-	return { glow = glow, gui = gui }
+	return { glow = glow, over = over, gui = gui }
+end
+
+-- How high the top of what stands on a cell is over its floor, or nil when nothing stands there.
+local function standingOn(plotIndex: number, floor: number, x: number, z: number, at: CFrame): number?
+	local view = viewsNow[plotIndex]
+	local info = if view then view.world:buildingAt(plotIndex, floor, x, z) else nil
+	local building = if view and info then PlotView.find(view, info.id) else nil
+	if building == nil then
+		return nil
+	end
+	local drawn = building.drawn
+	local top: number? = nil
+	for _, shape in drawn.shapes do
+		local space = drawn.origin * shape.at
+		local here = space:PointToObjectSpace(at.Position)
+		local over = BadgeLift.topOver(shape.boxes, here.X, here.Z, WorldConfig.CELL / 2)
+		if over then
+			top = math.max(top or 0, over + shape.at.Y)
+		end
+	end
+	return top or drawn.height
 end
 
 local function newFuel(): BillboardGui
@@ -325,6 +359,18 @@ local function hideFuel(machine: Machine)
 	end
 end
 
+-- How much higher than usual the badges over a machine float, so that none of its parts hides them from the camera.
+local function riseFor(drawn: BuildingModel.BuildingModel): number
+	local camera = workspace.CurrentCamera.CFrame.Position
+	local rise = 0
+	for _, shape in drawn.shapes do
+		local space = drawn.origin * shape.at
+		local foot = drawn.crown + BADGE_LIFT - shape.at.Y
+		rise = math.max(rise, BadgeLift.over(space:PointToObjectSpace(camera) :: any, shape.boxes, foot))
+	end
+	return rise
+end
+
 -- Over the Generator, pulsing like the stuck marker bobs.
 local function showFuel(building: Building, machine: Machine, now: number)
 	local fuel = machine.fuel
@@ -336,7 +382,7 @@ local function showFuel(building: Building, machine: Machine, now: number)
 	gui.Enabled = true
 	local drawn = building.drawn
 	local anchor = gui.Adornee :: Attachment
-	anchor.WorldPosition = (drawn.origin * CFrame.new(0, drawn.crown + FUEL_ART.studs * 0.7, 0)).Position
+	anchor.WorldPosition = (drawn.origin * CFrame.new(0, drawn.crown + riseFor(drawn) + FUEL_ART.studs * 0.7, 0)).Position
 	local beat = 0.5 + 0.5 * math.sin(now * 6 + building.key)
 	local studs = FUEL_ART.studs * (0.9 + 0.2 * beat)
 	WorldLabels.resize(gui, studs, studs)
@@ -398,7 +444,7 @@ local function showTag(building: Building, machine: Machine)
 	gui.Enabled = true
 	local drawn = building.drawn
 	local anchor = gui.Adornee :: Attachment
-	anchor.WorldPosition = (drawn.origin * CFrame.new(0, drawn.height + 3.4, 0)).Position
+	anchor.WorldPosition = (drawn.origin * CFrame.new(0, drawn.height + riseFor(drawn) + 3.4, 0)).Position
 end
 
 local function hideBadge(machine: Machine)
@@ -456,6 +502,7 @@ end
 
 -- Picks the machines to animate again.
 function Machines.refresh(views: { [number]: PlotView.PlotView })
+	viewsNow = views
 	local before = near
 	near = {}
 	local chosen: { [any]: boolean } = {}
@@ -705,8 +752,8 @@ local function showBadge(building: Building, machine: Machine, now: number, comp
 	local drawn = building.drawn
 	local bob = math.sin(now * 3 + building.key) * 0.15
 	local anchor = gui.Adornee :: Attachment
-	-- Above the highest part of the upgraded machine.
-	anchor.WorldPosition = (drawn.origin * CFrame.new(0, drawn.crown + BADGE_LIFT + bob, 0)).Position
+	-- Above the highest part of the upgraded machine, and higher from a camera below its top.
+	anchor.WorldPosition = (drawn.origin * CFrame.new(0, drawn.crown + BADGE_LIFT + riseFor(drawn) + bob, 0)).Position
 	local beat = 0.5 + 0.5 * math.sin(now * 5 + building.key);
 	(pill:FindFirstChild("Ring") :: UIStroke).Thickness = 2 + 2 * beat
 end
@@ -753,8 +800,14 @@ local function showBreaks(now: number)
 				local beat = 0.5 + 0.5 * math.sin(now * 6)
 				local at = WorldConfig.cellToWorld(machine.plotIndex, broken.floor, broken.x, broken.z)
 				local studs = BREAK_STUDS * (0.85 + 0.3 * beat)
-				mark.glow.part.Size = Vector3.new(studs, SoftGlow.THICK, studs)
-				move(mark.glow.part, at * CFrame.new(0, 0.35, 0))
+				-- On the floor, or just over the top of a machine standing there, where it can be seen.
+				local top = standingOn(machine.plotIndex, broken.floor, broken.x, broken.z, at)
+				local lit, hidden = if top then mark.over else mark.glow, if top then mark.glow else mark.over
+				local size = if top then OVER_STUDS * (0.85 + 0.3 * beat) else studs
+				lit.part.Size = Vector3.new(size, SoftGlow.THICK, size)
+				move(lit.part, at * CFrame.new(0, if top then top + OVER_LIFT else 0.35, 0))
+				move(hidden.part, HIDDEN)
+				mark.gui.Adornee = lit.part
 				local back = mark.gui:FindFirstChild("Back") :: Frame
 				local words = back:FindFirstChild("Words") :: TextLabel
 				words.Text = (Strings.status.breaks :: any)[broken.kind]
@@ -776,6 +829,7 @@ local function showBreaks(now: number)
 		if mark.gui.Enabled then
 			mark.gui.Enabled = false
 			move(mark.glow.part, HIDDEN)
+			move(mark.over.part, HIDDEN)
 		end
 	end
 end
