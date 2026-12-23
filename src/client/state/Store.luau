@@ -717,6 +717,10 @@ local momentTurn = 0
 local leaving = false
 
 local showNextMoment: () -> ()
+-- Whether a toast is up where it can be seen, and whether a card for a find or a reward is waiting its turn: the toasts
+-- and the cards take turns at the bottom of the screen, one thing at a time (see the toasts and the summaries below).
+local toastVisible: () -> boolean
+local summaryWaiting: () -> boolean
 
 -- Says a moment in the notices instead of on its card.
 local function sayMoment(moment: Moment)
@@ -757,9 +761,10 @@ function showNextMoment()
 		or Store.finaleReward() ~= nil
 		or Store.vault() ~= nil
 		or Store.banner() ~= nil
+		or (route ~= "lane" and toastVisible())
 	if isBusy then
 		-- Not over whatever they're looking at, a rare find's moment, the finale's reward, or the Vault waiting to be
-		-- claimed; and not while a banner is up: one thing at a time.
+		-- claimed; and not while a banner or a toast is up: one thing at a time.
 		task.delay(MOMENT_GAP_SECONDS, showNextMoment)
 	elseif route == "lane" then
 		-- Building: a line in the notices, not over what's being built.
@@ -960,6 +965,27 @@ local toastDue = 0
 local toastsHeld = false
 
 local showNextToast: () -> ()
+-- Whether showNextToast will look again soon, as it does while a card has the place at the bottom.
+local toastRetrying = false
+
+-- Whether a card has the toasts' place at the bottom of the screen now: a find's or a reward's, or one for something
+-- new. Not under an open screen or a cinematic, where a toast goes along the top. See Lane.cardKind.
+local function cardShown(): boolean
+	if Store.cinematic() ~= nil or Store.screen() ~= nil then
+		return false
+	end
+	if not Store.buildActive() and (Store.moment() ~= nil or Store.discovery() ~= nil) then
+		return true
+	end
+	return Store.summary() ~= nil and not Store.summaryCovered()
+end
+
+function toastVisible(): boolean
+	return notices.showing ~= nil and not toastsHeld
+end
+
+-- How many cards wait for the same place, which shortens a toast's time when there are many.
+local summariesWaiting: () -> number
 
 local function publishToast()
 	local showing = notices.showing
@@ -1007,13 +1033,24 @@ local function endToastIn(seconds: number)
 end
 
 function showNextToast()
-	if notices.showing ~= nil or Store.cinematic() ~= nil then
+	if notices.showing ~= nil or Store.cinematic() ~= nil or #notices.waiting == 0 then
+		return
+	end
+	if cardShown() or summaryWaiting() then
+		-- A card has the place, or is next: the toast waits its turn.
+		if not toastRetrying then
+			toastRetrying = true
+			task.delay(NoticeQueue.GAP_SECONDS, function()
+				toastRetrying = false
+				showNextToast()
+			end)
+		end
 		return
 	end
 	if NoticeQueue.next(notices) then
 		toastShownAt = os.clock()
 		publishToast()
-		endToastIn(NoticeQueue.seconds(notices))
+		endToastIn(NoticeQueue.seconds(notices, summariesWaiting()))
 	end
 end
 
@@ -1044,7 +1081,7 @@ function Store.holdToasts(held: boolean)
 	toastsHeld = held
 	if not held then
 		toastShownAt = os.clock()
-		endToastIn(NoticeQueue.seconds(notices))
+		endToastIn(NoticeQueue.seconds(notices, summariesWaiting()))
 	end
 end
 
@@ -1059,7 +1096,7 @@ function Store.toast(text: string, tone: ToastTone?, icon: string?, variant: str
 	local added, cut = NoticeQueue.add(notices, { text = text, tone = tone or "info", icon = icon, variant = variant })
 	if added == "bumped" then
 		publishToast()
-		endToastIn(NoticeQueue.seconds(notices))
+		endToastIn(NoticeQueue.seconds(notices, summariesWaiting()))
 	elseif added == "queued" then
 		if notices.showing == nil then
 			showNextToast()
@@ -1083,13 +1120,33 @@ end
 local SUMMARY_SECONDS = 7
 -- A rare find's card is quicker: it is up while the camera looks at the find.
 local FIND_SECONDS = 4.5
--- The most finds' cards waiting at once: past that, a Shiny isn't shown.
-local MOST_FINDS = 3
+-- Past this many waiting, toasts included, each card is up for this share of its time.
+local MOST_WAITING = NoticeQueue.MOST_WAITING
+local BUSY_SHARE = 0.5
 local SUMMARY_GAP_SECONDS = 0.4
 local SUMMARY_STEP_SECONDS = 0.25
 local summaries: { Summary } = {}
 local lastSummary = 0
 local summaryTurn = 0
+-- Whether showNextSummary will look again soon, as it does while a toast is up.
+local summaryRetrying = false
+
+function summariesWaiting(): number
+	return if Store.summary() ~= nil then #summaries - 1 else #summaries
+end
+
+-- A card waits for the toast that is up, but a Golden or better goes at once, while the camera is on its find: the
+-- toast steps aside and has its time again after it.
+local function goesAtOnce(summary: Summary): boolean
+	return summary.variant ~= nil and summary.variant ~= "shiny"
+end
+
+function summaryWaiting(): boolean
+	return summaries[1] ~= nil
+		and Store.summary() == nil
+		and Store.screen() == nil
+		and Store.cinematic() == nil
+end
 
 -- Whether the card that's up is out of sight for now, and its time stands still: under an open screen or a cinematic,
 -- or while a card for something new has the same place at the bottom. A rare find's card shows over its own reveal.
@@ -1108,10 +1165,25 @@ local function showNextSummary()
 	if summary == nil or Store.summary() ~= nil then
 		return
 	end
+	if toastVisible() and not goesAtOnce(summary) then
+		-- One thing at a time at the bottom: it has its turn once the toast is down.
+		if not summaryRetrying then
+			summaryRetrying = true
+			task.delay(SUMMARY_STEP_SECONDS, function()
+				summaryRetrying = false
+				showNextSummary()
+			end)
+		end
+		return
+	end
 	Store.summary(summary)
 	summaryTurn += 1
 	local turn = summaryTurn
 	local left = if summary.variant then FIND_SECONDS else SUMMARY_SECONDS
+	if #summaries - 1 + #notices.waiting > MOST_WAITING then
+		-- Nothing is dropped, so when many wait each has less time.
+		left *= BUSY_SHARE
+	end
 	local function step()
 		if turn ~= summaryTurn then
 			return
@@ -1151,19 +1223,13 @@ function Store.showFind(variant: string, item: string?, title: string, multiplie
 	local showing = Store.summary()
 	if variant == "shiny" then
 		-- The commonest: it waits its turn like anything else, and one of the same is enough.
-		local finds = 0
 		for _, waiting in summaries do
-			if waiting.variant then
-				finds += 1
-				if waiting.variant == variant and waiting.item == item then
-					return
-				end
+			if waiting.variant == variant and waiting.item == item then
+				return
 			end
 		end
-		if finds < MOST_FINDS then
-			table.insert(summaries, find)
-			showNextSummary()
-		end
+		table.insert(summaries, find)
+		showNextSummary()
 		return
 	end
 	if showing and showing.variant == nil then

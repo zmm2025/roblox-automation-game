@@ -2,8 +2,8 @@
 -- The column the notices share, worked out by NoticeLane from what is on the screen now: at the bottom in the middle,
 -- stacked upwards from just above the build bar, or the bottom edge. From the bottom it holds a tip, the card for a
 -- find, a reward or something new (one at a time), the chip that asks to look at a rare find, the chip for a stuck line,
--- and one toast. Read by each of them. The top right is the quest cards' alone. While a screen is open only the toast
--- shows: along the top, in the middle, under Roblox's bar.
+-- and one toast, which waits while a card is up. Read by each of them. The top right is the quest cards' alone. While a
+-- screen is open only the toast shows: along the top, in the middle, under Roblox's bar.
 
 local HudLayout = require("../HudLayout")
 local Measure = require("../Measure")
@@ -276,7 +276,9 @@ function Lane.current(): Now
 	if Lane.stuckShown() then
 		add("stuck", look.stuck)
 	end
-	if toast and not waiting then
+	-- One thing at a time in the card's place: while a card is up, the toast waits, its time standing still (see
+	-- Store.holdToasts).
+	if toast and not waiting and kind == nil then
 		add("toast", toastTall)
 	end
 	local top, bottom, centre = Lane.bounds(placed, size, look, building, compact)
@@ -285,7 +287,7 @@ function Lane.current(): Now
 		bottom = math.min(bottom, size.Y * (1 - Lane.REVEAL_BARS) - look.gap)
 	end
 	local lane = NoticeLane.place({ top = top, bottom = bottom, gap = look.gap, rows = rows, pads = pads })
-	if lane.hidden and toast and not waiting then
+	if lane.hidden and toast and not waiting and kind == nil then
 		-- No room at the bottom: the toast goes along the top, under Roblox's bar, and the rest wait.
 		return along(math.max(Viewport.strip().height, hud.top) + 2, size.Y)
 	end
