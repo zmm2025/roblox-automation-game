@@ -145,13 +145,10 @@ return function(): any
 		Label({
 			Name = "Bonus",
 			Text = function()
-				return Text.fill(
-					Strings.recore.have,
-					{
-						count = NumberFormat.commas(Store.shards() + if ready() then gain() else 0),
-						percent = NumberFormat.commas(bonusAfter()),
-					}
-				)
+				return Text.fill(Strings.recore.have, {
+					count = NumberFormat.commas(Store.shards() + if ready() then gain() else 0),
+					percent = NumberFormat.commas(bonusAfter()),
+				})
 			end,
 			size = layout.small,
 			font = "bodyHeavy",
