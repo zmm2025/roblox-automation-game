@@ -20,7 +20,7 @@ export type Spot = { left: number, top: number }
 -- A point or a size.
 export type Point = { x: number, y: number }
 
-type Rect = HudLayout.Rect
+export type Rect = HudLayout.Rect
 
 -- The HUD the card keeps clear of: where everything is, the size of the screen, which layout it is, how wide the notice
 -- lane is, Roblox's jump button if there is one, and anything else that is up, such as the card for something new.
@@ -86,18 +86,23 @@ local function covered(a: Rect, b: Rect): number
 	return if wide > 0 and tall > 0 then wide * tall else 0
 end
 
--- The first of the places that covers nothing, else the one that covers least. Each is kept on the screen, under the
--- chips along the top.
-local function pick(hud: Hud, obstacles: { Rect }, size: Point, places: { Point }): Spot
+-- Where a card at a place is kept: on the screen, under the chips along the top.
+local function kept(hud: Hud, size: Point, place: Point): (number, number)
 	local placed = hud.placed
 	local width, height = hud.screen.x, hud.screen.y
 	local topmost = math.max(placed.chips.top + placed.chips.height, placed.banner.bottom) + CardSpot.EDGE
 	local edge = CardSpot.EDGE
+	local left = math.clamp(place.x, edge, math.max(edge, width - edge - size.x))
+	local top = math.clamp(place.y, topmost, math.max(topmost, height - edge - size.y))
+	return left, top
+end
+
+-- The first of the places that covers nothing, else the one that covers least. Each is kept as `kept` says.
+local function pick(hud: Hud, obstacles: { Rect }, size: Point, places: { Point }): Spot
 	local best: Spot? = nil
 	local least = math.huge
 	for _, place in places do
-		local left = math.clamp(place.x, edge, math.max(edge, width - edge - size.x))
-		local top = math.clamp(place.y, topmost, math.max(topmost, height - edge - size.y))
+		local left, top = kept(hud, size, place)
 		local spot = rect(left, top, size)
 		local cover = 0
 		for _, one in obstacles do
@@ -132,7 +137,11 @@ end
 -- While building, for the part in hand or the building picked: low on the left, clear of the middle where the ghost
 -- is. In the bottom-left corner where there's room beside the build bar, else at the left edge where the menu was, else
 -- just right of what is down the left, over the bar.
-function CardSpot.building(hud: Hud, size: Point): Spot
+--
+-- On a phone that can still reach the ghost, so there `ghost`, where the ghost is on the screen, is kept clear before
+-- anything else: the card goes to the first of those places clear of it, else beside it, slid along clear of the HUD,
+-- covering as little of the HUD as it must. A ghost too big to clear anywhere is covered as little as can be.
+function CardSpot.building(hud: Hud, size: Point, ghost: Rect?): Spot
 	local placed = hud.placed
 	local edge, gap = CardSpot.EDGE, CardSpot.GAP
 	local height = hud.screen.y
@@ -140,12 +149,47 @@ function CardSpot.building(hud: Hud, size: Point): Spot
 	local overBar = barTop - edge - size.y
 	local columnBottom, besideBar = leftColumn(placed, overBar, overBar + size.y)
 	local barLeft = if placed.bar then placed.bar.left else besideBar + gap
-	return pick(hud, CardSpot.obstacles(hud), size, {
+	local places: { Point } = {
 		{ x = edge, y = height - edge - size.y },
 		{ x = edge, y = columnBottom + gap },
 		{ x = besideBar + gap, y = overBar },
 		{ x = barLeft, y = overBar },
-	})
+	}
+	local obstacles = CardSpot.obstacles(hud)
+	if ghost == nil or not hud.compact then
+		return pick(hud, obstacles, size, places)
+	end
+	-- Beside the ghost on each side, and slid along every edge of the HUD, nearest the usual places first.
+	local first = places[1]
+	for _, y in { overBar, ghost.top - gap - size.y, ghost.bottom + gap, first.y } do
+		table.insert(places, { x = ghost.right + gap, y = y })
+		table.insert(places, { x = ghost.left - gap - size.x, y = y })
+	end
+	for _, x in { edge, ghost.left - gap - size.x, ghost.right + gap } do
+		table.insert(places, { x = x, y = ghost.top - gap - size.y })
+		table.insert(places, { x = x, y = ghost.bottom + gap })
+	end
+	for _, one in obstacles do
+		for _, y in { overBar, one.bottom + edge, one.top - edge - size.y } do
+			table.insert(places, { x = one.right + edge, y = y })
+			table.insert(places, { x = one.left - edge - size.x, y = y })
+		end
+	end
+	-- Clear of the ghost first: the HUD it covers counts only between the places that cover least of it, which for a
+	-- ghost too big to clear is as little of it as can be.
+	local least = math.huge
+	local fewest: { Point } = {}
+	for _, place in places do
+		local left, top = kept(hud, size, place)
+		local cover = covered(rect(left, top, size), ghost)
+		if cover < least then
+			least = cover
+			fewest = { place }
+		elseif cover == least then
+			table.insert(fewest, place)
+		end
+	end
+	return pick(hud, obstacles, size, fewest)
 end
 
 -- Beside a point on the screen: on its right, else its left, else under or over it, else at a corner of it, else as near

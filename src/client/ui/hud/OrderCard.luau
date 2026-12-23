@@ -260,7 +260,7 @@ return function(props: Props): any
 					else nil,
 				Label({
 					Text = questCount,
-					size = if layout.heading > 0 then layout.heading else 11,
+					size = if layout.heading > 0 then layout.heading else 13,
 					color = Theme.colors.gold,
 					AutomaticSize = Enum.AutomaticSize.X,
 					Size = UDim2.fromScale(0, 1),

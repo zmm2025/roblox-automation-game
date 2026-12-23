@@ -62,11 +62,12 @@ return function(props: Props): any
 			Name = "Fill",
 			AnchorPoint = Vector2.new(0, 0.5),
 			Position = UDim2.new(0, barLeft, 0.5, 0),
-			Size = UDim2.fromOffset(width - barLeft - pad - 2, math.floor(height * 0.62)),
+			Size = UDim2.fromOffset(width - barLeft - pad - 2, math.max(math.floor(height * 0.62), 16)),
 			fill = function()
 				return if isFull() then Theme.fills.gold else Theme.fills.orange
 			end,
-			textSize = math.floor(height * 0.44),
+			-- Never under 13, so the count still reads on a phone.
+			textSize = math.max(math.floor(height * 0.44), 13),
 			progress = function()
 				local backpack = Store.backpack()
 				return math.clamp(backpack.count / math.max(backpack.capacity, 1), 0, 1)

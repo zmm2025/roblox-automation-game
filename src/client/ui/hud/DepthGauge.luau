@@ -66,10 +66,11 @@ local COMPACT = {
 	foot = 30,
 	footGap = 5,
 	footIcon = 0,
-	footText = 11,
+	footText = 13,
 	radius = 12,
-	rim = 22,
-	rimText = 11,
+	-- "Top Level" on two lines, so it reads on a phone.
+	rim = 30,
+	rimText = 13,
 	hintWidth = 190,
 	hintHeight = 40,
 	hintText = 12,
@@ -186,10 +187,10 @@ return function(props: Props): any
 			Label({
 				Name = "Number",
 				Text = tostring(number),
-				size = layout.number * 0.72,
+				size = math.max(layout.number * 0.72, 13),
 				AnchorPoint = Vector2.new(1, 1),
 				Position = UDim2.new(1, -2, 1, 1),
-				Size = UDim2.fromOffset(layout.number * 0.72, layout.number * 0.72),
+				Size = UDim2.fromOffset(math.max(layout.number * 0.72, 13), math.max(layout.number * 0.72, 13)),
 				TextXAlignment = Enum.TextXAlignment.Right,
 				ZIndex = 2,
 				Visible = function()
