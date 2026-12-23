@@ -21,8 +21,8 @@ local CARD = { X = 300, Y = 150 }
 -- A Forge covers cells 2 and 3 both ways from its corner.
 local FORGE = { kind = "Place", typeId = "forge", floor = 1, x = 2, z = 14, rot = 0, tier = 1 }
 local ON_FORGE = { 500, 500 }
--- The first pixel right of it is 600.
-local FORGE_EDGE = { 599, 500 }
+-- The last pixel that is on it, to the right.
+local FORGE_EDGE = { 600, 500 }
 
 local function nothing() end
 
