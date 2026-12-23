@@ -71,14 +71,14 @@ describe("topOn", function()
 	local HitShapes = require("../../../src/shared/content/HitShapes")
 	local FLOOR, CELL = 48, 4
 
-	-- A Lift's models as BuildingModel puts them together, seen from the cell on the floor `rise` studs over its
+	-- A Lift's models as BuildingModel puts them together, seen from the cell on the floor `over` studs over its
 	-- origin: going up, the base, a tube up through the floor and the top on the floor above.
-	local function liftUp(rise: number): { BadgeLift.Standing }
-		local models = { { boxes = HitShapes.lift_base, x = 0, z = 0, base = -rise } }
+	local function liftUp(over: number): { BadgeLift.Standing }
+		local models = { { boxes = HitShapes.lift_base, x = 0, z = 0, base = -over } }
 		for y = CELL, FLOOR - 2 * CELL, CELL do
-			table.insert(models, { boxes = HitShapes.lift_segment, x = 0, z = 0, base = y - rise })
+			table.insert(models, { boxes = HitShapes.lift_segment, x = 0, z = 0, base = y - over })
 		end
-		table.insert(models, { boxes = HitShapes.lift_top, x = 0, z = 0, base = FLOOR - rise })
+		table.insert(models, { boxes = HitShapes.lift_top, x = 0, z = 0, base = FLOOR - over })
 		return models
 	end
 
