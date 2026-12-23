@@ -2,6 +2,10 @@
 -- Random factories, built and run through the server's command path, with the simulation's rules checked on every
 -- tick (see tests/factorykit.luau). This is the quick version; the long one is `node scripts/sim.mjs random`.
 
+local Content = require("../../../src/shared/content/Content")
+local SavedLayout = require("../../../src/shared/rules/SavedLayout")
+local Sim = require("../../../src/shared/sim/Sim")
+local Wire = require("../../../src/shared/net/Wire")
 local factorykit = require("../../factorykit")
 local harness = require("../../harness")
 
@@ -60,6 +64,29 @@ describe("random factories", function()
 		})
 		expect(result.problem).toBe(nil)
 		expect(result.layout[1].paused).toBe(true)
+	end)
+
+	-- Saves made before paused was saved have no seventh entry, and those made since have 1 there for a paused one. Both
+	-- must load the way a rejoin loads them.
+	it("loads old and new saves through the wire", function()
+		local function load(floors: any): { [string]: boolean }
+			local world = Sim.new(Content)
+			world:addPlot(1, 1)
+			world:apply(1, { kind = "LoadLayout", buildings = SavedLayout.unpack(floors) })
+			world:step()
+			local again = factorykit.rejoin(world, 1, Wire.new(Content))
+			local paused = {}
+			for _, entry in again:layout(1) do
+				paused[entry.typeId] = entry.paused == true
+			end
+			return paused
+		end
+		local old = { { { "drill", 11, 17, 2, 1 }, { "belt", 11, 19, 2, 1 }, { "forge", 11, 20, 2, 1 } } }
+		expect(load(old)).toEqual({ drill = false, belt = false, forge = false })
+		local new =
+			{ { { "drill", 11, 17, 2, 1, 0, 1 }, { "belt", 11, 19, 2, 1, 0, 1 }, { "forge", 11, 20, 2, 1, 0, 1 } } }
+		-- A belt can't be paused, so its flag is dropped.
+		expect(load(new)).toEqual({ drill = true, belt = false, forge = true })
 	end)
 
 	it("plays a recorded run back the same", function()

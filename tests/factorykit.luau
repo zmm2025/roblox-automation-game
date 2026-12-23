@@ -21,6 +21,7 @@ local Placement = require("../src/shared/sim/Placement")
 local Prices = require("../src/shared/rules/Prices")
 local Progress = require("../src/shared/rules/Progress")
 local Recore = require("../src/shared/rules/Recore")
+local SavedLayout = require("../src/shared/rules/SavedLayout")
 local Sim = require("../src/shared/sim/Sim")
 local Tracks = require("../src/shared/content/Upgrades")
 local Types = require("../src/shared/sim/Types")
@@ -52,6 +53,7 @@ factorykit.RULES = {
 	snapshot = "a world restored from a snapshot and fed the same commands has a different hash",
 	twice = "the same seed gave a different result the second time",
 	order = "the same layout placed in another order gives a different hash",
+	rejoin = "the plot saved, loaded and placed again the way a rejoin does is not the same plot",
 	created = "a command made items",
 	deleted = "a command that deletes nothing deleted items",
 	conserve = "items were made or lost in a tick: made - sold - used is not what is on the plot",
@@ -526,7 +528,7 @@ local function play(run: Run, action: Action)
 	run.acted = true
 	if kind == "request" or kind == "foreign" or kind == "garbage" then
 		local packed = {}
-		for _, command in action.commands or {} do
+		for _, command in (action.commands or {}) :: { any } do
 			if kind == "garbage" then
 				table.insert(packed, command)
 			else
@@ -545,7 +547,7 @@ local function play(run: Run, action: Action)
 		action.note = reason
 		if reason == Intake.Reason.Ok then
 			run.accepted += 1
-			for i, command in action.commands or {} do
+			for i, command in (action.commands or {}) :: { any } do
 				if command.kind == "Place" and command.paused ~= nil then
 					run.wantPaused[run.commands[first + i]] = command.paused
 				end
@@ -557,7 +559,7 @@ local function play(run: Run, action: Action)
 			end)
 		end
 	elseif kind == "issue" then
-		for _, command in action.commands or {} do
+		for _, command in (action.commands or {}) :: { any } do
 			issue(run, resolve(run, command))
 		end
 	elseif kind == "buy" then
@@ -629,7 +631,7 @@ local function runCommands(run: Run, plot: Model.Plot)
 	end
 	local after = inventory(plot)
 	local deletes = false
-	for _, command in list do
+	for _, command: any in list do
 		deletes = deletes or DELETES[command.kind] == true
 	end
 	for item, count in after do
@@ -652,14 +654,15 @@ local function runCommands(run: Run, plot: Model.Plot)
 			rejected[event.command] = event.reason
 		end
 	end
-	for _, command in list do
+	for _, command: any in list do
 		local reason = rejected[command]
 		if reason and run.judged[command] and command.kind ~= "ClearBelt" and command.kind ~= "Pause" then
 			fail("paid", `{command.kind} {command.id or command.typeId or ""} was refused as {reason}`)
 		end
 		local building = if type(command.id) == "number" then plot.byId[command.id] else nil
 		if reason == nil and command.kind == "ClearBelt" and building then
-			for _, lane in (if command.whole then Model.run(building) else building.lanes) do
+			local lanes: { any } = if command.whole then Model.run(building) else building.lanes
+			for _, lane in lanes do
 				check(lane.n == 0, "cleared", function()
 					return `lane {lane.buildingId}/{lane.slot} holds {lane.n} after ClearBelt {command.id}`
 				end)
@@ -1319,12 +1322,15 @@ local function randomAction(run: Run)
 				tick = 0,
 				kind = "garbage",
 				commands = {
-					rngPick(rng, {
-						{ kind = "Place", typeIndex = 200, floor = 1, x = 1, z = 1, rot = 0, tier = 1, config = 0 },
-						{ kind = "UnlockFloor", floor = 6 },
-						{ kind = "LoadLayout", buildings = {} },
-						{ kind = "SetSpeed", permille = 99999 },
-					}),
+					rngPick(
+						rng,
+						{
+							{ kind = "Place", typeIndex = 200, floor = 1, x = 1, z = 1, rot = 0, tier = 1, config = 0 },
+							{ kind = "UnlockFloor", floor = 6 },
+							{ kind = "LoadLayout", buildings = {} },
+							{ kind = "SetSpeed", permille = 99999 },
+						} :: { any }
+					),
 				},
 			})
 			return
@@ -1461,6 +1467,65 @@ local function checkOrder(run: Run)
 	end)
 end
 
+-- A building as one line, for comparing layouts.
+local function describeEntry(entry: Types.LayoutBuilding, catalog: any): string
+	local config = entry.config or 0
+	if entry.filter then
+		config = if entry.filter == Catalog.ANY_VARIANT_FILTER
+			then Catalog.ANY_VARIANT
+			else catalog.itemIndex[entry.filter]
+	end
+	return `{entry.typeId} {entry.floor} {entry.x},{entry.z} turned {entry.rot} Level {entry.tier or 1} set {config}`
+		.. (if entry.paused then " paused" else "")
+end
+
+local function describeLayout(layout: { Types.LayoutBuilding }, catalog: any): { string }
+	local lines = {}
+	for _, entry in layout do
+		table.insert(lines, describeEntry(entry, catalog))
+	end
+	table.sort(lines)
+	return lines
+end
+
+-- The plot saved and loaded as FactoryService does on a rejoin: SavedLayout packs and unpacks it, and SimService.place
+-- sends each building through the wire as a Place. It must come back as it was.
+function factorykit.rejoin(world: Sim.World, plotId: any, wire: any): Sim.World
+	local saved = SavedLayout.unpack(SavedLayout.pack(world:layout(plotId)))
+	local plot = world.plots[plotId]
+	local again = Sim.new(world.catalog.content)
+	again:addPlot(plotId, plot.seed)
+	if plot.floors > 1 then
+		again:apply(plotId, { kind = "UnlockFloor", floor = plot.floors })
+	end
+	for _, entry in saved do
+		local command: any = table.clone(entry)
+		command.kind = "Place"
+		local wired = wire:pack(command)
+		local same = if wired then wire:unpack(wired) else nil
+		if same then
+			again:apply(plotId, same)
+		end
+	end
+	again:step()
+	return again
+end
+
+local function checkRejoin(run: Run)
+	local again = factorykit.rejoin(run.world, PLOT, run.wire)
+	local catalog = run.world.catalog
+	local was = table.concat(describeLayout(run.world:layout(PLOT), catalog), "\n")
+	local now = table.concat(describeLayout(again:layout(PLOT), catalog), "\n")
+	if was ~= now then
+		local before, after = string.split(was, "\n"), string.split(now, "\n")
+		local first = 1
+		while before[first] == after[first] do
+			first += 1
+		end
+		fail("rejoin", `{#before} buildings before, {#after} after; first difference: {before[first]} / {after[first]}`)
+	end
+end
+
 -- Running -----------------------------------------------------------------------------------------------------------
 
 local function describeError(problem: any): (string, string)
@@ -1505,6 +1570,7 @@ function factorykit.run(seed: number, options: Options?): Result
 				local copy = Sim.new(Content)
 				copy:restore(PLOT, run.world:snapshot(PLOT))
 				run.copy = copy
+				checkRejoin(run)
 			end
 			tick(run)
 		end
