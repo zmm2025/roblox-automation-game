@@ -183,6 +183,7 @@ local function measure(name: string): any
 	report.counts = counts()
 	report.memory = memory()
 	report.view = name
+	report.factory = HttpService:JSONDecode(probe:Invoke("factory"))
 
 	if holding then
 		holding:Disconnect()
