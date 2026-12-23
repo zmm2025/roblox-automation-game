@@ -79,7 +79,8 @@ local commands: { [string]: (player: Player, ...any) -> any } = {
 		local target = math.min(whole(layer, 2), #Content.floors)
 		local data = PlayerData.get(player)
 		while data and data.progress.deepest < target do
-			if not ProgressService.completeQuest(player) then
+			-- With every quest claimed and the layer ready, there is no quest to finish: only the button to press.
+			if not ProgressService.completeQuest(player) and not ProgressService.breakThrough(player) then
 				return false
 			end
 		end

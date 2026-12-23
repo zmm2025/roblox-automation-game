@@ -253,6 +253,9 @@ local function Row(id: string, order: number, layout: typeof(REGULAR)): any
 			color = function()
 				return if locked() then Theme.colors.muted else Theme.colors.mint
 			end,
+			-- Smaller, rather than running under the buttons, when the cash a second it names is long.
+			fit = true,
+			New("UITextSizeConstraint")({ MaxTextSize = layout.effect }),
 		}),
 		New("Frame")({
 			Name = "Level",

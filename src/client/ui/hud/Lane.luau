@@ -105,7 +105,7 @@ Lane.layout = layout
 -- The card in the column's card place, if one is: a card for something new, or a find's or a reward's. Neither card
 -- for something new shows while building: what they say goes in a toast then.
 function Lane.cardKind(): ("moment" | "discovery" | "summary")?
-	if Store.cinematic() ~= nil then
+	if Store.cinematic() ~= nil or Store.finaleReward() ~= nil then
 		return nil
 	end
 	if not Store.buildActive() then
@@ -168,7 +168,11 @@ function Lane.stuckShown(): boolean
 		stuck = Store.stuck() ~= nil,
 		joined = Store.lineJoined(),
 		building = Store.buildActive(),
-		busy = Store.look() ~= nil or Store.cinematic() ~= nil or Store.reveal() ~= nil or Store.screen() ~= nil,
+		busy = Store.look() ~= nil
+			or Store.cinematic() ~= nil
+			or Store.reveal() ~= nil
+			or Store.screen() ~= nil
+			or Store.finaleReward() ~= nil,
 	})
 end
 
@@ -234,8 +238,8 @@ function Lane.current(): Now
 	local toast = Lane.toast()
 	local toastTall = if toast then Lane.toastHeight(look, toast) else look.toast
 	-- The big reveal of a Prismatic or Voidheart has the screen: the rest of the notices wait for it to be over. The
-	-- card naming the find shows with it.
-	local waiting = Store.reveal() ~= nil or Store.cinematic() ~= nil
+	-- card naming the find shows with it. The finale's reward card has the same place to itself until it is put away.
+	local waiting = Store.reveal() ~= nil or Store.cinematic() ~= nil or Store.finaleReward() ~= nil
 
 	local function along(top: number, below: number): Now
 		local lane = NoticeLane.overScreen(top, toastTall, below)
