@@ -5,6 +5,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local FrameProbe = require(script.Parent.Parent.sim.FrameProbe)
 local SaveShape = require(script.Parent.Parent.save.SaveShape)
 local SaveTypes = require(script.Parent.Parent.save.SaveTypes)
 local Saves = require(script.Parent.Parent.save.Saves)
@@ -51,7 +52,9 @@ end
 local function saving(player: Player)
 	local session = sessions[player]
 	if session then
+		local start = os.clock()
 		PlayerData.saving:Fire(player, session.data)
+		FrameProbe.add("save.gather", os.clock() - start)
 		session.data.seenAt = PlayerData.now()
 	end
 end
@@ -107,7 +110,9 @@ function PlayerData.load(player: Player)
 	end
 	session.data = data
 	sessions[player] = session
+	local start = os.clock()
 	PlayerData.loaded:Fire(player, data)
+	FrameProbe.add("join.loaded", os.clock() - start)
 end
 
 -- Saves a player's data and lets go of it, as they leave.
