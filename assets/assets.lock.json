@@ -2,7 +2,15 @@
 	"arrow": {
 		"kit": "leaderboard",
 		"sha256": "97f4fe08d0c57171aba5f3e8242785e069f117f3f80cba03c260930465c1ccc5",
-		"assetId": "104673232026150"
+		"assetId": "104673232026150",
+		"parts": [
+			{
+				"name": "Body",
+				"meshId": "rbxassetid://128329630855008",
+				"size": [6.588, 4.675, 1.3338],
+				"cframe": [0, 0.0375, -0.1197, 1, 0, 0, 0, 1, 0, 0, 0, 1]
+			}
+		]
 	},
 	"basalt_columns": {
 		"kit": "kit6",
@@ -171,7 +179,27 @@
 	"board": {
 		"kit": "leaderboard",
 		"sha256": "6bb9a041e1466caddfefa7154d68fd167db2a903bc10a98572de96e6d3119769",
-		"assetId": "105989204706795"
+		"assetId": "105989204706795",
+		"parts": [
+			{
+				"name": "Body",
+				"meshId": "rbxassetid://126369913141481",
+				"size": [9.74, 11.805, 3.34],
+				"cframe": [0, 5.9025, -0.04, 1, 0, 0, 0, 1, 0, 0, 0, 1]
+			},
+			{
+				"name": "Glow",
+				"meshId": "rbxassetid://129420980201318",
+				"size": [9.24, 8.765, 0.22],
+				"cframe": [0, 6.5125, -0.95, 1, 0, 0, 0, 1, 0, 0, 0, 1]
+			},
+			{
+				"name": "Tint",
+				"meshId": "rbxassetid://121504650437437",
+				"size": [9.44, 11.22, 3.08],
+				"cframe": [0, 5.965, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1]
+			}
+		]
 	},
 	"boulder_a": {
 		"kit": "kit3",
@@ -278,7 +306,15 @@
 	"coins": {
 		"kit": "leaderboard",
 		"sha256": "aaae6caf7adb5c5f75b29329c822d82e0a3b89510241a7d36211f07debc0b725",
-		"assetId": "73878923603036"
+		"assetId": "73878923603036",
+		"parts": [
+			{
+				"name": "Body",
+				"meshId": "rbxassetid://74002990114633",
+				"size": [6.6612, 3.944, 2.32834],
+				"cframe": [-0.0915, -0.328, -0.07843, 1, 0, 0, 0, 1, 0, 0, 0, 1]
+			}
+		]
 	},
 	"core_column": {
 		"kit": "kit3",
@@ -725,7 +761,21 @@
 	"gem": {
 		"kit": "leaderboard",
 		"sha256": "b07d7966e6ee43083ca669f341e0b0d7edcd2283822227667ad0d2c5f8652643",
-		"assetId": "107009575992379"
+		"assetId": "107009575992379",
+		"parts": [
+			{
+				"name": "Body",
+				"meshId": "rbxassetid://82550375725520",
+				"size": [6.01889, 4.352, 2.0997],
+				"cframe": [0, -0.124, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1]
+			},
+			{
+				"name": "Glow",
+				"meshId": "rbxassetid://103706824222265",
+				"size": [2.379, 2.72, 0.4674],
+				"cframe": [-2.4522, 1.61, -0.5985, 1, 0, 0, 0, 1, 0, 0, 0, 1]
+			}
+		]
 	},
 	"generator": {
 		"kit": "kit4",

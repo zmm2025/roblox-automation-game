@@ -14,9 +14,9 @@
 	},
 	"attributes": {
 		"Kit": "leaderboard",
-		"FootprintX": 1,
+		"FootprintX": 1.75,
 		"FootprintZ": 0.75,
-		"SourceHash": "cc166dfc758f19f95b6e0367085c0ff51d36190606f6cbaab30b8a36a02f0af3"
+		"SourceHash": "aaae6caf7adb5c5f75b29329c822d82e0a3b89510241a7d36211f07debc0b725"
 	},
 	"children": [
 		{
@@ -24,18 +24,18 @@
 			"className": "MeshPart",
 			"properties": {
 				"Anchored": true,
-				"CFrame": [-0.05, -0.04, -0.0688, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+				"CFrame": [-0.0915, -0.328, -0.07843, 1, 0, 0, 0, 1, 0, 0, 0, 1],
 				"CanCollide": false,
 				"CanQuery": false,
 				"CanTouch": false,
 				"CastShadow": true,
 				"CollisionFidelity": "Box",
-				"InitialSize": [3.64, 2.32, 2.0424],
+				"InitialSize": [6.6612, 3.944, 2.32834],
 				"Color": [1, 1, 1],
 				"Material": "SmoothPlastic",
-				"MeshId": "rbxassetid://137784952988906",
+				"MeshId": "rbxassetid://74002990114633",
 				"RenderFidelity": "Automatic",
-				"Size": [3.64, 2.32, 2.0424]
+				"Size": [6.6612, 3.944, 2.32834]
 			},
 			"attributes": {
 				"Role": "Body"
