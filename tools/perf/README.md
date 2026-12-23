@@ -13,3 +13,11 @@ What drawing a full factory costs the client each frame, measured in a Studio pl
 
 `FrameProbe` (`src/client/FrameProbe.luau`) times every per-frame loop of the client by name. It does nothing unless
 the attribute is set before the playtest starts, and nothing outside Studio.
+
+## Before and after in one turn
+
+`bash tools/perf/before-after.sh <owner> <before commit> <after commit>` does all of the above for two commits back to
+back, in one Studio turn of about seven minutes, so both are measured under the same load. Then
+`node tools/perf/report.mjs` makes the tables and `node tools/perf/chart.mjs` the chart. The chart divides the after
+run by how much slower the systems neither commit changed got, so the bars compare at the same load; on a quiet PC that
+factor should be close to 1.
