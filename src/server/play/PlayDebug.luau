@@ -24,7 +24,9 @@
 -- player; "events", for the server's events and what they brought to mine; "crew", a count and seconds, for stand-ins
 -- for other players hitting the Giant Geode; "expireRush", to run a player's Rush Quest out of time; and "winRush", to
 -- finish it as if the rest had sold. "beacons", a tier and a number of Recores, gives every plot a Star Beacon of that
--- tier and a Core Drill grown that much, for measuring.
+-- tier and a Core Drill grown that much, for measuring. "leaders", a count up to 5, adds that many stand-ins for other
+-- players to the Top Level leaderboards (0 takes them away); "boards" puts plain stand-in boards on the Top Level for
+-- the leaderboards to draw on, where it has none of its own yet.
 --
 -- Studio's developer panel (client/ui/dev/DevPanel) has buttons for these. It asks for them through the DevPanel
 -- RemoteFunction in ReplicatedStorage, which only exists in Studio, and only for the commands and arguments that
@@ -47,6 +49,9 @@ local PlayerData = require(script.Parent.PlayerData)
 local PlotService = require(script.Parent.Parent.world.PlotService)
 local DebugLayouts = require(script.Parent.Parent.sim.DebugLayouts)
 local DevCommands = require(ReplicatedStorage.Shared.dev.DevCommands)
+local LeaderboardService = require(script.Parent.LeaderboardService)
+local Leaderboards = require(ReplicatedStorage.Shared.rules.Leaderboards)
+local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
 local ProgressService = require(script.Parent.ProgressService)
 local RecoreService = require(script.Parent.RecoreService)
 local RushService = require(script.Parent.RushService)
@@ -210,6 +215,56 @@ local commands: { [string]: (player: Player, ...any) -> any } = {
 		BeaconService.showAll(whole(tier, 7), whole(recores, 0))
 		return true
 	end,
+	leaders = function(_player, many)
+		LeaderboardService.pretend(whole(many, 5))
+		return true
+	end,
+	-- Three plain boards in an arc behind the spawn point, facing the shaft, with the parts the leaderboards draw on.
+	boards = function()
+		local world = workspace:FindFirstChild("World")
+		if world == nil then
+			return false
+		end
+		for _, board in Leaderboards.BOARDS do
+			if world:FindFirstChild(board.model, true) then
+				return false
+			end
+		end
+		local folder = Instance.new("Folder")
+		folder.Name = "LeaderboardStandIns"
+		local below = RaycastParams.new()
+		below.FilterDescendantsInstances = { folder }
+		for index, board in Leaderboards.BOARDS do
+			local angle = (index - 2) * 0.09
+			local x, z = math.sin(angle) * 156, math.cos(angle) * 156
+			local hit = workspace:Raycast(Vector3.new(x, WorldConfig.RIM_Y + 30, z), Vector3.new(0, -60, 0), below)
+			local floor = if hit then hit.Position.Y else WorldConfig.RIM_Y
+			local base = CFrame.lookAt(Vector3.new(x, floor, z), Vector3.new(0, floor, 0))
+			local model = Instance.new("Model")
+			model.Name = board.model
+			local function part(name: string, size: Vector3, at: CFrame, shown: boolean)
+				local made = Instance.new("Part")
+				made.Name = name
+				made.Anchored = true
+				made.CanCollide = shown
+				made.CanQuery = false
+				made.CanTouch = false
+				made.Size = size
+				made.CFrame = at
+				made.Color = Color3.fromHex("#17122F")
+				made.Material = Enum.Material.SmoothPlastic
+				made.Transparency = if shown then 0 else 1
+				made.Parent = model
+				return made
+			end
+			part("Body", Vector3.new(9, 11, 0.8), base * CFrame.new(0, 5.5, 0), true)
+			part(Leaderboards.SCREEN, Vector3.new(7, 8, 0.05), base * CFrame.new(0, 4.96, -0.45), false)
+			part(Leaderboards.HEADER, Vector3.new(7, 1.44, 0.05), base * CFrame.new(0, 9.96, -0.45), false)
+			model.Parent = folder
+		end
+		folder.Parent = world
+		return true
+	end,
 	ore = function(player, item, count)
 		MiningService.fill(player, item, count)
 		return true
@@ -279,6 +334,8 @@ local CHAT = {
 	"hyper",
 	"rush",
 	"find",
+	"leaders",
+	"boards",
 }
 
 -- Answers the developer panel: checks what it asks for, runs that command, and says whether it worked and why not.
