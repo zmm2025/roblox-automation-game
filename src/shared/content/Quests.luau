@@ -134,9 +134,9 @@ local Quests: { { Quest } } = {
 		-- Geodes and Glowspore share the belts: the Sorter comes next.
 		quest(gems(10), { building("sorter") }, { "cracker" }),
 		quest(sell("sunstone_bar", 1_800), { building("cash_portal") }, { "floor" }),
-		quest(sell("glowglass", 1_100), { { kind = "codexLuck" }, track("belt_speed", 2), track("core_boost", 24) }),
+		quest(sell("glowglass", 1_300), { { kind = "codexLuck" }, track("belt_speed", 2), track("core_boost", 24) }),
 		quest(gems(180), { tier("cracker", 2) }),
-		quest(sell("glowglass", 2_100), { down(3) }),
+		quest(sell("glowglass", 2_300), { down(3) }),
 	},
 	{
 		quest(sell("prism_ore", 60), { track("belt_speed", 3) }),

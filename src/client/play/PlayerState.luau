@@ -10,7 +10,7 @@ local CodexState = require("./CodexState")
 local Content = require(ReplicatedStorage.Shared.content.Content)
 local Cues = require("./Cues")
 local Finale = require(script.Parent.Parent.juice.Finale)
-local Lookup = require(ReplicatedStorage.Shared.rules.Lookup)
+local RecipeBook = require(ReplicatedStorage.Shared.rules.RecipeBook)
 local Net = require(ReplicatedStorage.Net)
 local Reveals = require("./Reveals")
 local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
@@ -233,22 +233,18 @@ end
 -- Whether the recipes unlocked on joining have been heard.
 local heardRecipes = false
 
--- The tip for a boosted recipe just unlocked: what goes in and what comes out, in pictures, and its name. None for one
--- that only changes chances, such as the rarer gems.
-local function tipRecipe(id: string)
-	local recipe = Lookup.recipes[id]
-	local made = recipe and recipe.outputs and recipe.outputs[1]
-	if made == nil then
-		return
-	end
-	local inputs = {}
-	for _, input in recipe.inputs do
-		table.insert(inputs, input.item)
-	end
-	local name = Wording.reward(id)
+-- The tip for a boosted recipe just unlocked: what goes in and what comes out, in pictures, and its name. Each recipe's
+-- is a tip of its own, so putting one away doesn't hide the next.
+local function tipRecipe(line: RecipeBook.Line)
+	local name = Wording.reward(line.recipe)
 	-- After the unlock card for it has come up.
 	task.delay(UNLOCK_SECONDS + TIP_AFTER_SECONDS, function()
-		Tips.show("boost_recipe", { name = name }, { inputs = inputs, output = made.item, count = made.count })
+		Tips.show(
+			"boost_recipe",
+			{ name = name },
+			{ inputs = line.inputs, output = line.output, count = line.count },
+			`boost_recipe_{line.recipe}`
+		)
 	end)
 end
 
@@ -274,13 +270,8 @@ local function hearUnlocks(message: any)
 		recipes[id] = true
 	end
 	-- A boosted recipe a quest has just unlocked is shown once, in pictures, as a tip. Not those there on joining.
-	if heardRecipes then
-		local before = Store.recipes()
-		for _, id in message.recipes do
-			if not before[id] then
-				tipRecipe(id)
-			end
-		end
+	for _, line in RecipeBook.newLines(Store.recipes(), message.recipes, not heardRecipes) do
+		tipRecipe(line)
 	end
 	heardRecipes = true
 	Store.setRecipes(recipes)

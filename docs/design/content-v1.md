@@ -108,9 +108,9 @@ Node layouts (2 x 2 each, origin cell listed; the positions live in `src/shared/
 | 2 | 2 | Sell 200 `glowglass` | Geode Cracker |  |
 | 2 | 3 | Sell 10 gems (any) | Sorter | cracker |
 | 2 | 4 | Sell 1,800 `sunstone_bar` | Cash Portal | floor |
-| 2 | 5 | Sell 1,100 `glowglass` | Collection luck bonus, Belt Speed level 2 and 3 more Core Boost levels go on sale |  |
+| 2 | 5 | Sell 1,300 `glowglass` | Collection luck bonus, Belt Speed level 2 and 3 more Core Boost levels go on sale |  |
 | 2 | 6 | Sell 180 gems (any) | Geode Cracker Level 2 |  |
-| 2 | 7 | Sell 2,100 `glowglass` | **Breakthrough to layer 3** |  |
+| 2 | 7 | Sell 2,300 `glowglass` | **Breakthrough to layer 3** |  |
 | 3 | 1 | Sell 60 `prism_ore` | Belt Speed level 3 goes on sale |  |
 | 3 | 2 | Sell 150 `prism_lens` | Crafter |  |
 | 3 | 3 | Sell 100 `sun_prism` | Item Lift | crafter |

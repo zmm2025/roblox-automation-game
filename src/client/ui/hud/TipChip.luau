@@ -135,7 +135,7 @@ return function(props: Props): any
 				SortOrder = Enum.SortOrder.LayoutOrder,
 			}),
 			Icon({ name = part(1), size = height * 0.72, LayoutOrder = 1 }),
-			sign("+", 2, function(line)
+			sign(Strings.inspect.plus, 2, function(line)
 				return #line.inputs >= 2
 			end),
 			Icon({
@@ -147,7 +147,7 @@ return function(props: Props): any
 					return line ~= nil and #line.inputs >= 2
 				end,
 			}),
-			sign("→", 4),
+			sign(Strings.inspect.arrow, 4),
 			Icon({
 				name = function()
 					local line = lineOf()

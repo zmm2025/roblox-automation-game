@@ -82,6 +82,29 @@ describe("RecipeBook", function()
 		expect(layer).toBe(3)
 	end)
 
+	-- Sun Bars go into Starsteel too, two for a Stardust, once layer 6's fifth quest, the visit back to layer 1, has
+	-- unlocked it.
+	it("shows both ways to make Starsteel, and a Sun Bar going into it once that is unlocked", function()
+		local locked = RecipeBook.page("starsteel")
+		expect(#locked.ways).toBe(2)
+		expect(locked.ways[1].recipe).toBe("forge_starsteel")
+		expect(locked.ways[2].recipe).toBe("boost_starsteel")
+		expect(locked.ways[2].locked).toBe(true)
+		expect(locked.ways[2].count).toBe(2)
+		expect(locked.ways[2].inputs[2].item).toBe("sunstone_bar")
+		expect(locked.ways[2].unlockLayer).toBe(6)
+		expect(locked.ways[2].unlockQuest).toBe(5)
+		expect(table.find(RecipeBook.page("sunstone_bar").uses, "starsteel")).toBe(nil)
+
+		local unlocked = { boost_starsteel = true }
+		expect(RecipeBook.page("starsteel", unlocked).ways[2].locked).toBe(nil)
+		expect(table.find(RecipeBook.page("sunstone_bar", unlocked).uses, "starsteel") ~= nil).toBe(true)
+		local lines = RecipeBook.newLines({}, { "boost_starsteel" }, false)
+		expect(lines[1].inputs).toEqual({ "stardust", "sunstone_bar" })
+		expect(lines[1].output).toBe("starsteel")
+		expect(lines[1].count).toBe(2)
+	end)
+
 	it("has a way to get every item", function()
 		for _, item in Content.items do
 			expect(#RecipeBook.page(item.id).ways > 0).toBe(true)
@@ -142,6 +165,19 @@ describe("RecipeBook", function()
 		expect(RecipeBook.questTarget({ itemId = "gem" })).toBe("gem_common")
 		expect(RecipeBook.questTarget({ itemId = "glowglass", ready = true })).toBe(nil)
 		expect(RecipeBook.questTarget(nil)).toBe(nil)
+	end)
+
+	it("gives a picture line for each boosted recipe a quest has just unlocked, and none on joining", function()
+		local before = { crack_geode_rare = true }
+		local now = { "crack_geode_rare", "boost_sun_prism" }
+		expect(RecipeBook.newLines(before, now, true)).toEqual({})
+		expect(RecipeBook.newLines(before, now, false)).toEqual({
+			{ recipe = "boost_sun_prism", inputs = { "prism_lens", "sunstone_bar" }, output = "sun_prism", count = 2 },
+		})
+		-- The rarer gems only change chances, so they have no line.
+		expect(RecipeBook.newLines({}, { "crack_geode_rare" }, false)).toEqual({})
+		-- Two at once give two lines.
+		expect(#RecipeBook.newLines({}, { "boost_volt_coil", "boost_magma_cell" }, false)).toBe(2)
 	end)
 
 	it("says which layer an ingredient from another layer comes from", function()
