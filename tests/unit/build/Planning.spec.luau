@@ -487,6 +487,23 @@ describe("History", function()
 		expect(world:buildingAt(1, 1, 5, 5).paused).toBe(true)
 	end)
 
+	it("puts a machine back paused when it is removed with its upgrade or its own undo still on the way", function()
+		local world = kit.world({ { "forge", 5, 5, W } })
+		local id = idAt(world, 5, 5)
+		kit.apply(world, { { kind = "Pause", id = id, paused = true } })
+		local upgraded = Preview.new(world, 1)
+		upgraded:run({ kind = "SetTier", id = id, tier = 2 })
+		local step = History.run(upgraded, { { kind = "Remove", id = id } })
+		local back = History.undo(step, upgraded)
+		expect(back[1].tier).toBe(2)
+		expect(back[1].paused).toBe(true)
+
+		local placed = Preview.new(world, 1)
+		local forge = placed:run({ kind = "Place", typeId = "forge", floor = 1, x = 8, z = 5, rot = W, paused = true })
+		step = History.run(placed, { { kind = "Remove", id = forge.id } })
+		expect(History.undo(step, placed)[1].paused).toBe(true)
+	end)
+
 	it("undoes an upgrade without changing whether the machine is paused now", function()
 		for _, paused in { true, false } do
 			local world = kit.world({ { "forge", 5, 5, W } })
