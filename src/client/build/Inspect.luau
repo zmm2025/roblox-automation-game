@@ -37,10 +37,12 @@ local Items = require(script.Parent.Parent.factory.Items)
 local Kinds = require(script.Parent.Parent.factory.Kinds)
 local HudLayout = require("../ui/HudLayout")
 local Lane = require("../ui/hud/Lane")
+local Lookup = require(ReplicatedStorage.Shared.rules.Lookup)
 local Orders = require(script.Parent.Orders)
 local Placed = require("../ui/hud/Placed")
 local Quote = require(script.Parent.Quote)
 local ScalingRoot = require("../ui/components/ScalingRoot")
+local SimDebugClient = require(script.Parent.Parent.sim.SimDebugClient)
 local Store = require("../state/Store")
 local Theme = require("../ui/Theme")
 local Upgrades = require(ReplicatedStorage.Shared.rules.Upgrades)
@@ -81,6 +83,9 @@ local card = Vide.source(nil :: Facts.Card?)
 local offer = Vide.source(nil :: UpgradeOffer.Offer?)
 -- Whether the machine the card is about is paused, or nil for no Pause button.
 local paused = Vide.source(nil :: boolean?)
+-- While building on a phone, the part card steps aside for a find or a reward in the notices' column, which matters more
+-- and is gone in a few seconds, when there is no room for both.
+local aside = Vide.source(false)
 local frame: Frame? = nil
 
 local shown: Subject? = nil
@@ -494,6 +499,49 @@ local function hudNow(): CardSpot.Hud
 	}
 end
 
+-- How many of a line's ghosts the card looks at.
+local MOST_GHOSTS = 40
+
+-- Where the ghosts are on the screen, in design pixels, for the card to keep clear of on a phone; nil when there are
+-- none, or none in front of the camera. Each ghost's footprint runs from its cell over its width and depth.
+local function ghostArea(): CardSpot.Rect?
+	local plotIndex = Aim.standing()
+	local ghosts = BuildMode.ghosts()
+	if plotIndex == nil or #ghosts == 0 then
+		return nil
+	end
+	local camera = workspace.CurrentCamera
+	local area: CardSpot.Rect? = nil
+	local half = WorldConfig.CELL / 2
+	local height = WorldConfig.CELL * 1.5
+	for index = 1, math.min(#ghosts, MOST_GHOSTS) do
+		local ghost = ghosts[index]
+		local def = Lookup.buildings[ghost.typeId]
+		-- Turned or not, the footprint is within this many cells each way.
+		local reach = if def then math.max(def.width, def.depth) else 1
+		local anchor = WorldConfig.cellToWorld(plotIndex, ghost.floor, ghost.x, ghost.z)
+		for _, x in { -half, (reach - 1) * WorldConfig.CELL + half } do
+			for _, z in { -half, (reach - 1) * WorldConfig.CELL + half } do
+				local cell = (anchor * CFrame.new(x, 0, z)).Position
+				for _, y in { 0, height } do
+					local seen = camera:WorldToViewportPoint(cell + Vector3.new(0, y, 0))
+					if seen.Z > 0 then
+						local at = design(Vector2.new(seen.X, seen.Y))
+						local now = area or { left = at.x, top = at.y, right = at.x, bottom = at.y }
+						area = {
+							left = math.min(now.left, at.x),
+							top = math.min(now.top, at.y),
+							right = math.max(now.right, at.x),
+							bottom = math.max(now.bottom, at.y),
+						}
+					end
+				end
+			end
+		end
+	end
+	return area
+end
+
 -- In design pixels, like the HUD: the card is in a ScalingRoot of its own. `held` keeps it where it is, while the mouse
 -- is on its way over to it.
 local function place(subject: Subject, held: boolean)
@@ -504,8 +552,17 @@ local function place(subject: Subject, held: boolean)
 	local spot
 	if subject.at == nil then
 		-- Low on the left, clear of the ghost it is about in the middle.
-		spot = CardSpot.building(hud, size)
+		spot = CardSpot.building(hud, size, if hud.compact then ghostArea() else nil)
 		lastSpot, lastFrom = nil, nil
+		local notices = if hud.compact then Lane.newCard(Viewport.size(), true) else nil
+		local over = notices ~= nil
+			and HudLayout.overlaps(
+				{ left = spot.left, top = spot.top, right = spot.left + size.x, bottom = spot.top + size.y },
+				notices
+			)
+		if aside() ~= over then
+			aside(over)
+		end
 	elseif held and lastSpot then
 		spot = lastSpot
 	else
@@ -517,6 +574,9 @@ local function place(subject: Subject, held: boolean)
 		end
 		spot = CardSpot.pointer(hud, size, from)
 		lastSpot, lastFrom = spot, from
+	end
+	if subject.at ~= nil and aside() then
+		aside(false)
 	end
 	-- The card hangs from its bottom-left corner.
 	shownFrame.Position = UDim2.fromOffset(spot.left, spot.top + size.y)
@@ -653,13 +713,17 @@ function Inspect.start()
 	Vide.mount(function()
 		frame = InspectCard(card, offer, function()
 			upgradeShown()
-		end, paused, togglePause)
+		end, paused, togglePause, aside)
 		return ScalingRoot({ name = "Inspect", zIndex = Theme.zIndex.overlay, frame })
 	end, Players.LocalPlayer:WaitForChild("PlayerGui"))
 	UserInputService.TouchTapInWorld:Connect(function(position, isTaken)
 		onTap({ position }, isTaken)
 	end)
 	RunService.PreRender:Connect(FrameProbe.wrap("build.Inspect", frameStep))
+	-- For Studio captures of a tap's card: a tap at a point in the viewport's pixels.
+	SimDebugClient.add("tap", function(x: number, y: number)
+		onTap({ Vector2.new(x, y) - GuiService:GetGuiInset() }, false)
+	end)
 	-- F, or the d-pad's right, outside build mode: the card's Upgrade button while one is up, else into build mode with
 	-- the Upgrade tool on.
 	Input.onPressed("UpgradeHere", function()
