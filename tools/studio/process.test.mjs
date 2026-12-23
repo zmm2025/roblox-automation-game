@@ -35,6 +35,7 @@ function watch(hungPids, options = {}) {
 		graceMs: 20,
 		lookMs: 30,
 		windowMs: 0,
+		confirmMs: 10,
 		find: async () => {
 			seen.windows += 1;
 			const hung = await hungPids();
@@ -211,25 +212,58 @@ test("while Studio answers its pings, processes are listed once and its window i
 	assert.equal(seen.windows, 0);
 });
 
-test("a silent Studio's window is only asked about once the short time is up", async () => {
+test("a silent Studio's window is not asked about before half the short time is up", async () => {
 	const { seen, stop } = watch(async () => [1], { ping: never });
-	await wait(70);
+	await wait(50);
 	assert.equal(seen.windows, 0);
 	await wait(100);
 	stop();
 	assert.equal(seen.kills, 1);
 	assert.equal(seen.lists, 1);
-	assert.equal(seen.windows, 1);
+	assert.ok(seen.windows >= 2, "asked at least twice before the kill");
 });
 
-test("a silent Studio that Windows calls hung is killed at the short time, even on a busy PC", async () => {
-	const { seen, stop } = watch(null, { ping: never, find: hiddenStudio(false), meter: () => () => 0.97 });
-	await wait(70);
-	assert.equal(seen.kills, 0);
-	await wait(50);
+/** Watches a silent Studio with one set of answers from Windows. Resolves to how long after the start it was killed. */
+async function killedAfter(find, options = {}) {
+	const { seen, stop } = watch(null, { ping: never, find, ...options });
+	const from = Date.now();
+	while (seen.kills === 0 && Date.now() - from < 600) await wait(1);
 	stop();
-	assert.equal(seen.kills, 1);
-	assert.match(seen.hangs[0], /pid 1\) did not answer a ping .*its window: not responding; processors 97% busy/);
+	return seen.kills === 0 ? null : Date.now() - from;
+}
+const BUSY = { meter: () => () => 0.97 };
+
+test("a silent Studio that Windows calls hung twice gets the short time, and never less than the busy time on a busy PC", async () => {
+	// It counts as silent about 30 after the start: the first poll at 10, and 20 of grace.
+	const quiet = await killedAfter(hiddenStudio(false));
+	const loaded = await killedAfter(hiddenStudio(false), BUSY);
+	assert.ok(quiet >= 90 && quiet <= 110, `quiet: ${quiet}`);
+	assert.ok(loaded >= 210 && loaded <= 230, `busy: ${loaded}`);
+});
+
+test("one hung answer from Windows proves nothing: only two in a row count", async () => {
+	// Every second answer is hung, so there are never two in a row, and Studio gets as long as one that answers.
+	for (const [options, least] of [[{}, 210], [BUSY, 390]]) {
+		let asked = 0;
+		const after = await killedAfter(() => hiddenStudio(asked++ % 2 === 1)(), options);
+		assert.ok(after >= least && after <= least + 20, `killed after ${after}`);
+	}
+});
+
+test("the two hung answers have to be far enough apart", async () => {
+	const times = [];
+	const find = () => {
+		times.push(Date.now());
+		return hiddenStudio(false)();
+	};
+	const after = await killedAfter(find, { confirmMs: 50 });
+	assert.ok(times[1] - times[0] >= 50, `asked at ${times}`);
+	assert.ok(after >= times[1]);
+});
+
+test("a Studio that has just started keeps its time to load, whatever Windows says", async () => {
+	const after = await killedAfter(hiddenStudio(false), { fresh: true, startMs: 200 });
+	assert.ok(after >= 260, `killed after ${after}`);
 });
 
 test("a silent Studio whose window still answers Windows gets three times as long, and longest on a busy PC", async () => {

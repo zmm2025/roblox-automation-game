@@ -14,7 +14,7 @@
 import path from "node:path";
 
 import { LeftAloneError, findStudios, leaveOwnersStudioAlone } from "../tools/studio/desktop.mjs";
-import { killStudio } from "../tools/studio/process.mjs";
+import { killStudio, studioPids } from "../tools/studio/process.mjs";
 import { StudioSession, startOn } from "../tools/studio/session.mjs";
 import { PLACE, ScriptError, buildPlace, main } from "./lib.mjs";
 
@@ -43,8 +43,12 @@ return nil`;
 
 // Throws if stopping Studio could lose someone's work.
 async function checkNothingToLose() {
-	const { hidden, owners } = await findStudios({ answers: true });
-	const running = [...hidden, ...owners];
+	const found = await findStudios({ answers: true }).catch((error) => {
+		// The owner's button works even when whose Studio is running can't be told.
+		if (!show) throw error;
+		return null;
+	});
+	const running = found ? [...found.hidden, ...found.owners] : await studioPids();
 	// A hung Studio can't be saved by anyone, and is about to be killed anyway.
 	if (running.length === 0 || running.some((studio) => studio.answers === false)) return;
 	let session;
@@ -87,7 +91,7 @@ await main(async () => {
 	if (!show) await leaveOwnersStudioAlone();
 	buildPlace();
 	// A hidden Studio holds a test's build and nothing of the owner's.
-	if (show) await killStudio();
+	if (show) await killStudio().catch(() => {});
 	if (!process.argv.includes("--force")) await checkNothingToLose();
 	const session = await startOn(PLACE, { show });
 	await session.close();

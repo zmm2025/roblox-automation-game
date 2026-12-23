@@ -40,7 +40,7 @@ The owner opens Studio on screen and plays, at any time and without warning, whi
 - **On code 4, stop.** Release the lock, then ask for it again: `acquire` waits until the owner is done. A script needs no check of its own before each step, only to stop at the first command that fails.
 - **Looking is allowed:** `studios`, `state`, `tools`, `console`, `window status` and `audio.ps1 status`.
 - **The owner's button wins.** `dev-open.mjs --show` is the one exception. It stops any Studio, a test's hidden one without asking, and opens the owner's. Never run it from a test.
-- **In doubt, Studio is the owner's.** A Studio that can't be placed on either desktop is left alone too, and so is every Studio when Windows can't be asked.
+- **In doubt, Studio is the owner's.** A Studio that can't be placed on either desktop is left alone too, and so is every Studio when Windows can't be asked. Only the owner's button goes ahead then.
 
 One function gives the answer for every script: `findStudios` in `desktop.mjs`. It asks Windows which desktop each Studio's windows are on, which takes about 0.7 seconds. `stand-in.mjs` replaces it in tests, along with everything else that starts a program, so the refusals are tested without a Studio.
 
@@ -65,21 +65,21 @@ T3 Code keeps its own copy of the button's command and does not read `t3.json` a
 
 ## Hangs
 
-Nothing waits on a hung Studio. While any command runs, and between commands in the background `hold` process, Studio is sent a ping every 4 seconds. Once a Studio has left its pings unanswered for 20 seconds, Windows is asked as well: does Studio's window still answer a message within 5 seconds? The two answers together decide how long the silence may last:
+Nothing waits on a hung Studio. While any command runs, and between commands in the background `hold` process, Studio is sent a ping every 4 seconds. Once a Studio has left its pings unanswered for 10 seconds, Windows is asked as well: does Studio's window still answer a message within 5 seconds? The two answers together decide how long the silence may last:
 
 | Studio's window | Quiet PC | Busy PC |
 | --- | --- | --- |
-| Does not answer Windows either: frozen | 20 s | 20 s |
+| Does not answer Windows either: frozen | 20 s | 60 s |
 | Windows can't say (there is no window) | 20 s | 60 s |
 | Still answers Windows: slow, or waiting on a dialog | 60 s | 120 s |
 
-A PC is busy when its processors were at least 85% busy over the silence. While the silence lasts, Windows is asked again every 12 seconds, so a Studio that freezes later is caught then. When the time is up, Studio is killed, the lock is released whoever holds it, and the command prints why and exits with code 3. Each hang is also written to `%TEMP%\deepbelt-studio-hangs.log`, with what Windows said and how busy the processors were.
+A PC is busy when its processors were at least 85% busy over the silence. When processor time runs short, Windows calls a healthy Studio hung now and then, so its "hung" only counts when it is given twice in a row, at least 5 seconds apart. Until then Studio gets as long as one that answers. While the silence lasts, Windows is asked again every 12 seconds, so a Studio that freezes later is caught then. When the time is up, Studio is killed, the lock is released whoever holds it, and the command prints why and exits with code 3. Each hang is also written to `%TEMP%\deepbelt-studio-hangs.log`, with what Windows said and how busy the processors were.
 
 Four cases get more time or are left alone:
 
 - **The owner's Studio:** it is never killed, however long it is silent. The log says it was left alone.
-- **A Studio that is not connected yet:** only its window can be asked. It gets 20 seconds of not answering, or 60 on a busy PC.
-- **A Studio that has just started, or just been told to start a playtest:** it gets 60 seconds to load before it is watched. `play start` itself waits up to 120 seconds for the playtest to begin.
+- **A Studio that is not connected yet:** only its window can be asked, and the same rule holds. It gets 20 seconds of not answering, or 60 on a busy PC.
+- **A Studio that has just started, or just been told to start a playtest:** it gets 60 seconds to load before it is watched, whatever Windows says. `play start` itself waits up to 120 seconds for the playtest to begin.
 - **A hung Studio that the lock's holder restarts:** when `dev-open.mjs` kills a hung Studio, the watchers see it vanish. They write the hang down and end, but they do not release the lock, so the holder keeps its turn.
 
 The watch is cheap on purpose. While Studio answers, no program is started: the ping goes over the connection that is already open, and whether Studio is still running is asked of Windows directly. `tasklist` runs only on a watch's first look, and when a Studio has gone or a new one shows up. `desktop.ps1`, which asks about the window, runs only for a silent Studio, and every 12 seconds for one that is running but not connected.

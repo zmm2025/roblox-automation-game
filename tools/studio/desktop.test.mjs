@@ -92,6 +92,16 @@ test("the owner's button stops a test's hidden Studio, and the owner's own, and 
 	assert.match(started[1], /^powershell\.exe window\.ps1 launch -Place .*Deepbelt\.rbxl -Show$/);
 });
 
+test("when whose Studio it is can't be told, a test leaves it alone and the owner's button still works", (t) => {
+	const { code, text, started } = run(t, ["101 error"], CLI, "close");
+	assert.deepEqual([code, started], [4, []]);
+	assert.match(text, /^Could not tell whose screen Studio is on, so it was left alone: no answer$/);
+	assert.deepEqual(start(t, ["101 error"], {}), []);
+	const button = start(t, ["101 error"], { show: true });
+	assert.equal(button[0], "taskkill /pid 101 /t /f");
+	assert.match(button[1], /launch -Place .*Deepbelt\.rbxl -Show$/);
+});
+
 test("a test's start replaces a hidden Studio with a hidden one, and none of the owner's", (t) => {
 	const started = start(t, ["202 hidden answering"], {});
 	assert.equal(started[0], "taskkill /pid 202 /t /f");

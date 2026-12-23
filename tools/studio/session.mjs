@@ -3,9 +3,10 @@
 import path from "node:path";
 
 import { StudioClient, StudioError, sleep } from "./client.mjs";
-import { LeftAloneError, OWNER_EXIT_CODE, OWNER_LINE, findStudios, leaveOwnersStudioAlone } from "./desktop.mjs";
+import { LeftAloneError, OWNER_EXIT_CODE, OWNER_LINE, leaveOwnersStudioAlone } from "./desktop.mjs";
 import { ensureHold } from "./hold.mjs";
 import {
+	LONGEST_SILENCE_MS,
 	killStudio,
 	launchStudio,
 	markLoading,
@@ -13,7 +14,6 @@ import {
 	mute,
 	unmute,
 	pingStudio,
-	recordHang,
 	watchForHang,
 } from "./process.mjs";
 
@@ -44,6 +44,7 @@ export class StudioSession {
 	constructor(client, callTimeoutMs, { fresh = false, ownersToo = false } = {}) {
 		this.client = client;
 		this.callTimeoutMs = callTimeoutMs;
+		this.ownersToo = ownersToo;
 		this.studio = null;
 		// Nothing here ever sits waiting on a hung Studio: it is killed, the lock is freed, and the command ends.
 		this.#stopWatching = watchForHang((what) => this.#hung(what), {
@@ -108,20 +109,19 @@ export class StudioSession {
 		try {
 			return await this.client.toolOk(name, this.#args(args), timeoutMs);
 		} catch (error) {
-			if (error.timedOut) await this.#killIfSilent(error.message);
+			if (error.timedOut) await this.#waitWhileSilent();
 			throw error;
 		}
 	}
 
 	// A call that timed out may only have been slow. A Studio that then cannot answer a trivial call either is stuck,
-	// even if its window still answers Windows (a dialog waiting for a click does that).
-	async #killIfSilent(what) {
-		if ((await pingStudio(this.client, this.studio?.id)) !== false) return;
-		// One whose window still answers Windows gets longer, and the watch in the hold process sees to it.
-		const { hidden, owners } = await findStudios({ answers: true });
-		if (owners.length > 0 || hidden.every((studio) => studio.answers === true)) return;
-		if ((await killStudio().catch(() => 0)) === 0) return;
-		this.#hung(recordHang(`${what} It did not answer a ping either and was killed.`));
+	// even if its window still answers Windows (a dialog waiting for a click does that). The watch decides which it is
+	// and ends this command if it kills Studio, so this only keeps the command alive until Studio answers or that is
+	// over. A command that may be looking at the owner's Studio just fails: that one is never killed.
+	async #waitWhileSilent() {
+		if (this.ownersToo) return;
+		const until = Date.now() + LONGEST_SILENCE_MS;
+		while (Date.now() < until && (await pingStudio(this.client, this.studio?.id)) === false);
 	}
 
 	async #owners(stopHidden) {

@@ -5,7 +5,7 @@
 //
 // No program is started while it is loaded: what the script tries to start is written to started.txt in the folder,
 // one line each, and answered from studios.txt there. That file holds what desktop.ps1 would print, such as
-// "101 owner", and a taskkill takes its Studios out of it. So a script that fails to leave the owner's Studio alone
+// "101 owner", and a taskkill takes its Studios out of it. "101 error" makes desktop.ps1 fail while Studio 101 runs. So a script that fails to leave the owner's Studio alone
 // shows up as a line in started.txt, and never reaches a real Studio.
 
 import childProcess from "node:child_process";
@@ -38,7 +38,8 @@ function answer(program, args) {
 }
 
 childProcess.execFile = (program, args, options, done) => {
-	setImmediate(() => done(null, answer(program, args), ""));
+	const fails = args.some((arg) => arg.endsWith("desktop.ps1")) && studios().some((line) => line.endsWith(" error"));
+	setImmediate(() => (fails ? done(new Error("no answer"), "", "") : done(null, answer(program, args), "")));
 };
 childProcess.spawnSync = (program, args) => ({ status: 0, stdout: answer(program, args), stderr: "" });
 childProcess.spawn = (program, args) => {

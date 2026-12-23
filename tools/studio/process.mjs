@@ -32,10 +32,12 @@ export const HANG_MS = 20000;
 // On a PC whose processors are all busy, a healthy Studio waits its turn and can be silent for longer than HANG_MS.
 // So while the processors are at least BUSY_LOAD busy, Studio gets this long instead.
 export const BUSY_HANG_MS = 60000;
-// Windows is asked too, once a Studio has been silent for HANG_MS. If its window still answers Windows, Studio is slow
-// or waiting on something, not frozen, and gets this many times as long. If the window does not answer either, Studio
-// is killed at HANG_MS, however busy the PC is.
+// Windows is asked too, from halfway through HANG_MS. If Studio's window still answers Windows, Studio is slow or
+// waiting on something, not frozen, and gets this many times as long.
 const ANSWERING_FACTOR = { quiet: 3, busy: 2 };
+// On a PC short of processor time Windows calls a healthy Studio hung now and then. So that only counts when Windows
+// says it twice in a row, at least this long apart. Said once, Studio is treated as if its window had answered.
+const CONFIRM_MS = 5000;
 const BUSY_LOAD = 0.85;
 const POLL_MS = 4000;
 // A ping normally comes back in a twentieth of a second. One still out after this long counts as silence.
@@ -51,7 +53,7 @@ const WINDOW_MS = 12000;
 const START_MS = 60000;
 
 /** The process ids of every Studio running, whoever it belongs to. */
-function studioPids() {
+export function studioPids() {
 	return new Promise((resolve) => {
 		const args = ["/fo", "csv", "/nh", "/fi", `imagename eq ${IMAGE}`];
 		execFile("tasklist", args, { windowsHide: true }, (error, stdout) => {
@@ -62,11 +64,11 @@ function studioPids() {
 
 /**
  * Kills every hidden Studio with its whole process tree, and waits until they are gone. Returns how many there were.
- * A Studio on the owner's screen is never touched, unless ownersToo is set, which is only for the owner's own button.
+ * A Studio on the owner's screen is never touched, unless ownersToo is set, which is only for the owner's own button:
+ * then every Studio is killed, and whose each one is isn't asked, so the button works even when that can't be told.
  */
 export async function killStudio({ ownersToo = false } = {}) {
-	const { hidden, owners } = await findStudios();
-	const pids = [...hidden, ...(ownersToo ? owners : [])].map((studio) => studio.pid);
+	const pids = ownersToo ? await studioPids() : (await findStudios()).hidden.map((studio) => studio.pid);
 	if (pids.length === 0) return 0;
 	const args = pids.flatMap((pid) => ["/pid", String(pid)]);
 	spawnSync("taskkill", [...args, "/t", "/f"], { stdio: "ignore", windowsHide: true });
@@ -139,6 +141,9 @@ export function recordHang(what, { free = true } = {}) {
 	return line;
 }
 
+/** By now a silent Studio has answered or been killed, even one that was told to load just before it went silent. */
+export const LONGEST_SILENCE_MS = START_MS + BUSY_HANG_MS * ANSWERING_FACTOR.busy + 2 * WINDOW_MS;
+
 /** Tells every watcher that Studio is about to be busy loading, so that it is left alone for START_MS. */
 export function markLoading() {
 	try {
@@ -207,13 +212,15 @@ export async function pingStudio(client, studioId) {
  *
  * How long a silent Studio gets, without a break in the silence:
  *
- *   its window does not answer Windows either   hangMs, however busy the PC is
- *   Windows can't say                           hangMs, or busyHangMs on a busy PC
+ *   its window does not answer Windows either   hangMs, or busyHangMs on a busy PC
+ *   Windows can't say                           the same
  *   its window still answers Windows            ANSWERING_FACTOR times that
  *
+ * A window counts as not answering once Windows has said so twice in a row, confirmMs or more apart. Until then it
+ * counts as answering.
+ *
  * The PC is busy when its processors were at least busyLoad busy over the silence. A Studio that cannot be pinged (none
- * is connected yet, or no ping was given) has only its window to go by, and counts as hung while that does not answer:
- * it gets hangMs, or busyHangMs on a busy PC.
+ * is connected yet, or no ping was given) has only its window to go by, under the same rule and with the same times.
  *
  * Then this kills Studio, frees the lock and calls onHang with a description, once. Returns a function that stops
  * watching. The timer does not keep the process alive. A Studio that answers again in time is left alone. A Studio
@@ -247,6 +254,7 @@ export function watchForHang(
 		startMs = START_MS,
 		lookMs = LOOK_MS,
 		windowMs = WINDOW_MS,
+		confirmMs = CONFIRM_MS,
 		fresh = false,
 		find = () => findStudios({ answers: true }),
 		allPids = studioPids,
@@ -275,9 +283,10 @@ export function watchForHang(
 		if (isNew && onOwner) await askWindows();
 	};
 
-	// What Windows last said of the hidden Studios, and when it was asked: which ones it calls hung, and whether every
-	// one of them answers it.
+	// What Windows last said of the hidden Studios, and when: which ones it calls hung, how many times in a row it has
+	// called any hung, and whether every one of them answers it.
 	let frozen = [];
+	let hungAnswers = 0;
 	let answering = false;
 	let askedAt = null;
 	// Resolves to false if there is nothing here to watch: a Studio is the owner's, or whose it is can't be told.
@@ -287,6 +296,7 @@ export function watchForHang(
 		askedAt = Date.now();
 		if (stopped) return false;
 		frozen = (found?.hidden ?? []).filter((studio) => studio.answers === false).map((studio) => studio.pid);
+		hungAnswers = frozen.length > 0 ? hungAnswers + 1 : 0;
 		answering = found !== null && found.hidden.length > 0 && found.hidden.every((studio) => studio.answers === true);
 		if (found !== null && found.owners.length === 0) {
 			saidOwner = false;
@@ -307,6 +317,13 @@ export function watchForHang(
 		loadingUntil = Date.now() + startMs;
 		return false;
 	};
+
+	const forgetWindows = () => {
+		askedAt = null;
+		hungAnswers = 0;
+	};
+	const isTimeToAsk = () =>
+		askedAt === null || Date.now() - askedAt >= (hungAnswers === 1 ? confirmMs : Math.max(windowMs, confirmMs));
 
 	// What the last ping came to (null when there was no Studio to ask), and when the oldest ping still without an
 	// answer was sent.
@@ -362,16 +379,16 @@ export function watchForHang(
 				hungSince = null;
 				// A ping still out is counted from the end of the loading time, not from when it was sent.
 				silentSince = pinging ? Date.now() : null;
-				askedAt = null;
+				forgetWindows();
 				return;
 			}
 
 			let hung = silent;
 			if (!hung && (!ping || answer === null)) {
-				if ((askedAt === null || Date.now() - askedAt >= windowMs) && !(await askWindows())) return;
+				if (isTimeToAsk() && !(await askWindows())) return;
 				hung = frozen.length > 0;
 			} else if (!hung) {
-				askedAt = null;
+				forgetWindows();
 			}
 			if (!hung) {
 				hungSince = null;
@@ -382,18 +399,18 @@ export function watchForHang(
 				hungSince = Date.now();
 				load = meter();
 				// What Windows said before the silence says nothing about it.
-				if (silent) askedAt = null;
+				if (silent) forgetWindows();
 			}
+			// Early enough for a second answer by hangMs. Asked again now and then after that, because a Studio that still
+			// answered Windows can freeze later in the silence, and one that did not can come back.
+			if (silent && Date.now() - hungSince >= hangMs / 2 && isTimeToAsk() && !(await askWindows())) return;
 			if (Date.now() - hungSince < hangMs) return;
-			// Asked again now and then, because a Studio that still answered Windows can freeze later in the silence.
-			if (silent && (askedAt === null || Date.now() - askedAt >= windowMs) && !(await askWindows())) return;
 
 			const used = load();
 			const isBusy = used >= busyLoad;
 			const base = isBusy ? busyHangMs : hangMs;
 			const factor = isBusy ? ANSWERING_FACTOR.busy : ANSWERING_FACTOR.quiet;
-			const limit = !silent ? base : frozen.length > 0 ? hangMs : answering ? base * factor : base;
-			if (Date.now() - hungSince < limit) return;
+			if (Date.now() - hungSince < (answering || hungAnswers === 1 ? base * factor : base)) return;
 
 			// A ping can come back while Windows is being asked.
 			if (silent && silentSince === null) return;
