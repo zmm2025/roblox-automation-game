@@ -477,3 +477,27 @@ event Rush {
 	Call: SingleAsync,
 	Data: RushKind
 }
+
+-- Leaderboards --------------------------------------------------------------------------------------------------------
+
+-- One row on a Top Level leaderboard: see rules/Leaderboards. `user` is a UserId, or below -1000 for a Studio stand-in.
+-- `value` is the layer, the cash earned, or the find's sell value; `extra` is the Recores on Deepest Mine. `item` and
+-- `variant` are only on Rarest Find, and missing for a player with no find yet.
+struct LeaderRow {
+	user: f64,
+	name: string(..32),
+	place: u8,
+	value: f64,
+	extra: u16,
+	item: string(..32)?,
+	variant: string(..32)?
+}
+
+-- The three boards, top row first, for the players in this server. To everyone at most every few seconds and only when
+-- they change, and to a player who has just joined.
+event Leaderboards {
+	From: Server,
+	Type: Reliable,
+	Call: SingleAsync,
+	Data: struct { deepest: LeaderRow[..6], richest: LeaderRow[..6], rarest: LeaderRow[..6] }
+}
