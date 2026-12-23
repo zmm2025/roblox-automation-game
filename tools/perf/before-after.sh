@@ -7,7 +7,7 @@
 # PERF_SHOTS, then puts src back as it was and gives Studio up. Results go to build/perf/<before|after>.json, -phone.json,
 # -card.png and -floor<N>.png; then:
 #   node tools/perf/report.mjs build/perf/before.json build/perf/after.json
-#   node tools/perf/chart.mjs build/perf/before.json build/perf/after.json build/perf/chart.html
+#   node tools/perf/chart.mjs build/perf/before.json build/perf/after.json build/perf/chart.html <systems the change touched>
 # Every Studio step checks first that <owner> still holds the lock and that no Studio is on the owner's screen, and
 # stops if not.
 owner=$1
@@ -43,7 +43,10 @@ step() {
 measure() {
 	local tag=$1
 	step "settings" $CLI exec --code 'workspace:SetAttribute("FrameProbe", true) workspace:SetAttribute("FactoryQuality", 3) workspace:SetAttribute("DevPanelHidden", true) return true'
-	pwsh -NoProfile -File tools/studio/audio.ps1 status | tee /dev/stderr | grep -q "muted=True" || { echo "Studio is not muted"; exit 1; }
+	local sound
+	sound=$(pwsh -NoProfile -File tools/studio/audio.ps1 status)
+	echo "$sound"
+	echo "$sound" | grep -q "muted=True" || { echo "Studio is not muted"; exit 1; }
 	step "play start" $CLI play start
 	sleep 6
 	step "place" $CLI exec --dm Server --file build/perf/place.luau --timeout 180000

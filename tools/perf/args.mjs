@@ -35,6 +35,6 @@ for first = 1, #factory, 50 do
 end
 debug:Invoke("event", player, "meteorShower")
 -- "place" answers with how many it could not place, which should come to 0.
-return `recored={recored} opened={opened} left={left} placed={#factory}`
+return string.format("recored=%s opened=%s left=%d placed=%d", tostring(recored), tostring(opened), left, #factory)
 `,
 );

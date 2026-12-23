@@ -47,6 +47,12 @@ for (const [index, view] of before.entries()) {
 		if (typeof value === "number") row(key, value.toFixed(1), later?.churn?.[key]?.toFixed(1) ?? "");
 		else for (const [kind, rate] of Object.entries(value)) row(`added a second: ${kind}`, rate.toFixed(1), later?.churn?.most?.[kind]?.toFixed(1) ?? "");
 	}
+	if (view.card?.found) {
+		row("hover card up (share of frames)", view.card.upShare.toFixed(2), later?.card?.upShare?.toFixed(2) ?? "");
+		row("hover card: made a second", view.card.madePerSecond.toFixed(1), later?.card?.madePerSecond?.toFixed(1) ?? "");
+		row("hover card: changes a second", view.card.changesPerSecond.toFixed(1), later?.card?.changesPerSecond?.toFixed(1) ?? "");
+		row("hover card: about", [view.card.titles].flat().join(", "), [later?.card?.titles ?? []].flat().join(", "));
+	}
 	for (const [key, value] of Object.entries(view.factory ?? {}))
 		if (typeof value === "number") row(`factory ${key}`, Number(value.toFixed(3)), later?.factory?.[key] !== undefined ? Number(later.factory[key].toFixed(3)) : "");
 	row("memory total (MB)", view.memory.total.toFixed(0), later?.memory?.total?.toFixed(0) ?? "");
