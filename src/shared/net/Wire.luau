@@ -262,7 +262,7 @@ function Wire.unpack(self: Wire, command: Command): Types.Command?
 		if building == nil then
 			return nil
 		end
-		local place: Types.Command = {
+		return {
 			kind = "Place",
 			typeId = building.typeId,
 			floor = building.floor,
@@ -271,11 +271,8 @@ function Wire.unpack(self: Wire, command: Command): Types.Command?
 			rot = building.rot,
 			tier = building.tier,
 			config = building.config,
+			paused = building.paused,
 		}
-		if building.paused then
-			place.paused = true
-		end
-		return place
 	elseif command.kind == "SetNextVariant" then
 		local variant = self.content.variants[command.variant]
 		return if variant then { kind = "SetNextVariant", drillId = command.drillId, variant = variant.id } else nil
