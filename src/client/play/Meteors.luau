@@ -90,8 +90,8 @@ local FALL_STUDS = 70
 local NEAR_STUDS = 150
 local SHAKE_SECONDS = 0.25
 local METEOR_ART = Visuals.meteors
--- How far above the ground the ring is, so it doesn't flicker in the floor.
-local RING_LIFT = 0.12
+-- How far above the ground the glow is, so it clears the floor's raised tiles, as the line-stop glow does.
+local RING_LIFT = 0.35
 local GEMS = { "gem_common", "gem_uncommon", "gem_rare", "gem_epic", "gem_legendary", "gem_mythic", "gem_secret" }
 
 local drawn: { [number]: Drawn } = {}
