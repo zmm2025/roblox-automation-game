@@ -1,6 +1,6 @@
 --!strict
--- Plays the start of the game as one player while another looks on: mining, selling, the first quest, paying for a
--- factory, what it earns, and breaking through. Needs two players, and takes a few minutes:
+-- Plays the start of the game as one player while another looks on: mining, selling, claiming the first quest,
+-- paying for a factory, what it earns, and breaking through. Needs two players, and takes a few minutes:
 --
 --   node tools/studio/cli.mjs test-multiplayer --players 2
 --   node tools/studio/cli.mjs studios                          (in another terminal, for the server's id)
@@ -64,6 +64,16 @@ local function stand(player: Player, x: number, z: number)
 	local character = player.Character or player.CharacterAdded:Wait()
 	local plotIndex = player:GetAttribute("PlotIndex") :: number
 	character:PivotTo(WorldConfig.cellToWorld(plotIndex, 1, x, z) * CFrame.new(0, 4, 0))
+end
+
+-- Presses Claim on the quest card, as the player does once a quest's target is met.
+local function claim(player: Player, what: string)
+	local offered = waitUntil(5, function()
+		return shown(player).order.claimable == true
+	end)
+	check(offered, `{what} is met, and its card asks {player.Name} to claim it`)
+	client(player, "claimQuest")
+	task.wait(1)
 end
 
 local function place(typeId: string, x: number, z: number, rot: number, floor: number?): any
@@ -136,6 +146,9 @@ local function run()
 	task.wait(3)
 	check(next(state(a).bag) == nil and shown(a).backpack.count == 0, "the backpack is empty again")
 	check(shown(a).cash == cashOf(a), `the HUD shows ${shown(a).cash}`)
+	check(state(a).data.progress.layers[1].quest == 1, "the first quest waits to be claimed")
+	check(not shown(a).unlocks.drill, "and gives nothing before that")
+	claim(a, "The first quest")
 	check(state(a).data.progress.layers[1].quest == 2, "the first quest is done")
 	check(shown(a).ordersCompleted == 1, "the HUD celebrated it")
 	check(shown(a).order.goal == (Quests[1][2].goal :: any).count, `the HUD asks for {shown(a).order.goal} next`)
@@ -208,7 +221,6 @@ local function run()
 		playDebug:Invoke("quest", a)
 	end
 	check(state(a).floors == 1, "floor 2 is still closed")
-	local beforeLast = cashOf(a)
 	local last: any = Quests[1][#Quests[1]].goal
 	local item = last.item
 	if item then
@@ -216,10 +228,15 @@ local function run()
 	else
 		playDebug:Invoke("quest", a)
 	end
+	claim(a, if item then `Selling {last.count} {item}` else "The last quest")
+	check(state(a).floors == 1, "claiming it doesn't open floor 2 by itself")
+	check(shown(a).order.ready == true, "the card offers to break through")
+	local beforeLast = cashOf(a)
+	client(a, "breakThrough")
 	local opened = waitUntil(5, function()
 		return state(a).floors == 2
 	end)
-	check(opened, `selling {last.count} {item} opened floor 2`)
+	check(opened, "Break through opened floor 2")
 	task.wait(1)
 	check(shown(a).deepestFloor == 2, "the HUD shows it")
 	local bonus = Content.tuning.breakthroughCash[2]

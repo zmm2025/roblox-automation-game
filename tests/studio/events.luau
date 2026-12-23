@@ -17,6 +17,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local StudioTestService = game:GetService("StudioTestService")
 
 local Content = require(ReplicatedStorage.Shared.content.Content)
+local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
 
 local simDebug = ServerStorage:WaitForChild("SimDebug") :: BindableFunction
@@ -192,27 +193,69 @@ local function rush(a: Player)
 	end)
 	local cash, sparksBefore = cashOf(a), sparksOf(a)
 	check(play("expireRush", a) == true, "it runs out")
-	local gone = waitUntil(3, function()
-		return shown(a).rush == nil
-	end)
-	check(gone, "the card goes quietly")
+	check(
+		waitUntil(3, function()
+			local seen = shown(a).rush
+			return seen ~= nil and seen.missed == true
+		end),
+		"the card says so"
+	)
+	check(
+		waitUntil(5, function()
+			return shown(a).rush == nil
+		end),
+		"and then goes, quietly"
+	)
 	check(cashOf(a) >= cash and sparksOf(a) == sparksBefore, "nothing was taken, and nothing paid")
 end
 
 -- Server events -----------------------------------------------------------------------------------------------------
 
+-- A banner waits its turn behind the cards for what the player has just unlocked or found, for up to this long.
+local BANNER_SECONDS = 20
+-- The banner of the event under way, looked for while the rest of the event is checked.
+local announced = { seen = false, over = true }
+
+local function watchBanner(kind: string, player: Player)
+	local watch = { seen = false, over = false }
+	announced = watch
+	local text = (Strings.events :: any)[kind].desc
+	task.spawn(function()
+		watch.seen = waitUntil(BANNER_SECONDS, function()
+			local banner = shown(player).banner
+			return banner ~= nil and banner.text == text
+		end)
+		watch.over = true
+	end)
+end
+
+-- Waits until no card, reveal or banner has been up for a second, so that an event's banner has the screen.
+local function settle(player: Player)
+	local quietSince = os.clock()
+	waitUntil(40, function()
+		if client(player, "store").busy or client(player, "codex").discovery or shown(player).banner then
+			quietSince = os.clock()
+		end
+		return os.clock() - quietSince > 1
+	end)
+end
+
 local function start(kind: string, a: Player, b: Player)
+	settle(a)
+	watchBanner(kind, a)
 	check(play("event", a, kind) == true, `{kind} starts`)
 	local seen = waitUntil(3, function()
 		local x, y = shown(a), shown(b)
 		return x.event ~= nil and x.event.kind == kind and y.event ~= nil and y.event.kind == kind
 	end)
 	check(seen, `both players' HUDs count it down`)
-	local banner = shown(a).banner
-	check(banner ~= nil, `with a banner: {banner and banner.text}`)
 end
 
 local function finish(kind: string, a: Player)
+	waitUntil(BANNER_SECONDS + 2, function()
+		return announced.over
+	end)
+	check(announced.seen, `{kind} had its banner: {(Strings.events :: any)[kind].desc}`)
 	play("event", a, "end")
 	local over = waitUntil(3, function()
 		local event = shown(a).event

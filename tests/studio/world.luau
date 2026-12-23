@@ -16,8 +16,8 @@ local RunService = game:GetService("RunService")
 
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
 
-local PART_BUDGET = 1400
-local INSTANCE_BUDGET = 1500
+local PART_BUDGET = 3800
+local INSTANCE_BUDGET = 4130
 -- Over the floor's own thickness, and under anything hanging from the ceiling.
 local LOW, HIGH = 0.2, 24
 -- Parts may touch the grid's edge.

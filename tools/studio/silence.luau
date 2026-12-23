@@ -30,9 +30,12 @@ local function hush(instance)
 		instance.Volume = 0
 	end
 end
-game.DescendantAdded:Connect(hush)
+-- Some of what Roblox itself keeps in the game may not be touched by a script. That mustn't stop the rest.
+game.DescendantAdded:Connect(function(instance)
+	pcall(hush, instance)
+end)
 for _, instance in game:GetDescendants() do
-	hush(instance)
+	pcall(hush, instance)
 end
 ]]
 
