@@ -24,4 +24,18 @@ function Icons.get(name: string): Icon
 	}
 end
 
+--- How far the middle of what the icon draws is from the middle of its square, as a share of the square: positive is
+--- right and down. Move the picture back by this to centre what is drawn.
+function Icons.offCentre(name: string): Vector2
+	local entry = IconAtlas[name]
+	if not entry then
+		error(`There is no icon called "{name}".`, 2)
+	end
+	local content, size = entry.content, entry.rectSize
+	return Vector2.new(
+		(content.x + content.width / 2) / size.x - 0.5,
+		(content.y + content.height / 2) / size.y - 0.5
+	)
+end
+
 return Icons
