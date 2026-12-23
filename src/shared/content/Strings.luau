@@ -1096,6 +1096,8 @@ return {
 		belt_backed_up_touch = "Belt backed up? Tap Clear, then the Belt",
 		-- The first time a quest unlocks a boosted recipe, after its recipe in pictures: its name, from orders.rewards.
 		boost_recipe = "{name}!",
+		-- A gamepad's buttons have other names on other pads, so the Clear tool's button shows them.
+		belt_backed_up_gamepad = "Belt backed up? Use Clear on it",
 	},
 	tipChip = {
 		dismiss = "Tap to hide",
