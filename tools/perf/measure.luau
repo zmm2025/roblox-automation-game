@@ -167,7 +167,7 @@ local function measure(name: string): any
 	local holding: RBXScriptConnection? = nil
 	if name == "top" then
 		-- Standing at the edge of the Top Level, looking down past the floors.
-		local view = CFrame.lookAt(Vector3.new(0, 70, 150), Vector3.new(0, -160, 0))
+		local view = CFrame.lookAt(Vector3.new(0, 90, 40), Vector3.new(0, -250, 0))
 		camera.CameraType = Enum.CameraType.Scriptable
 		holding = RunService.RenderStepped:Connect(function()
 			camera.CFrame = view
