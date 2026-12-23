@@ -42,9 +42,24 @@ local STAND_IN = -1000
 
 -- `figure` is how wide the figure at a row's right end may be, in pixels, which the name stops short of.
 local STYLE: { [Key]: { icon: string, title: string, accent: Color3, figure: number } } = {
-	deepest = { icon = "drill", title = Strings.social.leaderboards.deepest, accent = Color3.fromHex("3DE8D0"), figure = 104 },
-	richest = { icon = "coin", title = Strings.social.leaderboards.richest, accent = Color3.fromHex("FFC931"), figure = 132 },
-	rarest = { icon = "gem", title = Strings.social.leaderboards.rarest, accent = Color3.fromHex("FF5FB8"), figure = 56 },
+	deepest = {
+		icon = "drill",
+		title = Strings.social.leaderboards.deepest,
+		accent = Color3.fromHex("3DE8D0"),
+		figure = 104,
+	},
+	richest = {
+		icon = "coin",
+		title = Strings.social.leaderboards.richest,
+		accent = Color3.fromHex("FFC931"),
+		figure = 132,
+	},
+	rarest = {
+		icon = "gem",
+		title = Strings.social.leaderboards.rarest,
+		accent = Color3.fromHex("FF5FB8"),
+		figure = 56,
+	},
 }
 local OWN_TINT = Color3.fromHex("4DE8FF")
 local ROW_COLOR = Color3.fromHex("2A1C5C")
@@ -81,7 +96,9 @@ local function detail(key: Key, row: Row): string?
 	elseif key == "rarest" and row.item then
 		local item = Wording.item(row.item)
 		local variant = (Strings.variants :: any)[row.variant or ""]
-		return if variant then Text.fill(Strings.social.leaderboards.find, { variant = variant.name, item = item }) else item
+		return if variant
+			then Text.fill(Strings.social.leaderboards.find, { variant = variant.name, item = item })
+			else item
 	end
 	return nil
 end
@@ -111,7 +128,10 @@ local function figure(key: Key, row: Row, height: number): { any }
 	local parts: { any } = {}
 	if key == "deepest" then
 		local palette = Theme.layers[row.value] or Theme.layers[1]
-		table.insert(parts, chip(Text.fill(Strings.social.leaderboards.layer, { layer = row.value }), palette.glow, height, 1))
+		table.insert(
+			parts,
+			chip(Text.fill(Strings.social.leaderboards.layer, { layer = row.value }), palette.glow, height, 1)
+		)
 		if row.extra > 0 then
 			table.insert(parts, Icon({ name = "recore", size = height, LayoutOrder = 2 }))
 			table.insert(

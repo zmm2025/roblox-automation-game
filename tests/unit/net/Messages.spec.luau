@@ -115,11 +115,13 @@ describe("messages to the client", function()
 		local row = { user = 1, name = name, place = 1, value = 5, extra = 0 }
 		local boards = { deepest = { row }, richest = { row }, rarest = { row } }
 		expect(toClient("Leaderboards", boards)).toEqual(boards)
-		for _, event in {
-			{ kind = "Helped", player = name },
-			{ kind = "BeaconLit", plot = 1, from = 0, tier = 1, player = name },
-			{ kind = "RareFind", player = name, item = "sunstone_ore", variant = "golden" },
-		} :: { any } do
+		for _, event in
+			{
+				{ kind = "Helped", player = name },
+				{ kind = "BeaconLit", plot = 1, from = 0, tier = 1, player = name },
+				{ kind = "RareFind", player = name, item = "sunstone_ore", variant = "golden" },
+			} :: { any }
+		do
 			expect(toClient("WorldEvent", event)).toEqual(event)
 		end
 	end)
