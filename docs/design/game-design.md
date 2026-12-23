@@ -112,7 +112,7 @@ A casual player, who is slower, builds too few Forges, and stops to rest, is hel
 
 The check meets all of these but one: on layer 2 the player who only builds is barely slower, as [known issues](../known-issues.md) says.
 
-The active simulated player reaches layer 2 at ~10 min, layer 3 at ~25 min, and layer 4 at ~44 min. The first Recore comes at ~71 min, layer 5 opens at ~100 min, layer 6 at ~131 min, and the finale is at about 2 h 55 min. The casual one finishes at about 3 h 33 min. Each claims a quest and breaks through a few seconds after it can (3 s for the active one, 6 s for the casual one). Both go for Hyper Veins (the casual one for half of them) and Rush Quests, and mine event meteors; only the active one goes up to the Giant Geode. The one who only builds does none of that, and doesn't get Gold Rush or Overdrive either; it finishes at about 3 h 47 min. None of them spends Sparks.
+The active simulated player reaches layer 2 at ~10 min, layer 3 at ~26 min, and layer 4 at ~45 min. The first Recore comes at ~73 min, layer 5 opens at ~100 min, layer 6 at ~131 min, and the finale is at about 2 h 48 min. The casual one finishes at about 3 h 27 min. Each claims a quest and breaks through a few seconds after it can (3 s for the active one, 6 s for the casual one). Both go for Hyper Veins (the casual one for half of them) and Rush Quests, and mine event meteors; only the active one goes up to the Giant Geode. The one who only builds does none of that, and doesn't get Gold Rush or Overdrive either; it finishes at about 3 h 32 min. None of them spends Sparks.
 
 ## 6. Economy
 
