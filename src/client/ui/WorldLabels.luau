@@ -24,7 +24,7 @@ WorldLabels.SIGN = LabelLayout.SIGN
 local MOST_HEIGHT: { [number]: number } = {
 	[WorldLabels.BREAK] = 36,
 	[WorldLabels.SIGN] = 28,
-	[WorldLabels.BADGE] = 28,
+	[WorldLabels.BADGE] = 36,
 	[WorldLabels.ICON] = 30,
 }
 
@@ -45,6 +45,10 @@ type Entry = {
 	-- For a label that keeps its own size in pixels, and is only kept off the HUD: that size.
 	fixed: UDim2?,
 }
+
+-- A badge drawn shorter than this, in design pixels, as one far off is, shows its icon alone: its words would be too
+-- small to read.
+local WORDY_HEIGHT = 34
 
 local entries: { [BillboardGui]: Entry } = {}
 local started = false
@@ -166,7 +170,7 @@ local function frame()
 	end
 	table.clear(wordy)
 	for index, has in LabelLayout.wordy(badges, pointer) do
-		if has then
+		if has and badges[index].height >= WORDY_HEIGHT * scale then
 			wordy[badgeGuis[index]] = true
 		end
 	end
