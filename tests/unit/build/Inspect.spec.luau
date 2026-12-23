@@ -371,10 +371,10 @@ describe("The inspect card, with the mouse at rest on a machine", function()
 		game.point(ON_FORGE)
 		game.watch(2)
 		-- Two kinds of item by turns, close together and then with gaps, for 10 seconds.
-		expect(game.watch(5, function(frame)
+		expect(game.watch(5, function(frame: number)
 			game.inFront = if frame // 15 % 2 == 0 then "sunstone_ore" else "sunstone_bar"
 		end)).toBe("Forge")
-		expect(game.watch(5, function(frame)
+		expect(game.watch(5, function(frame: number)
 			game.inFront = if frame // 15 % 2 == 0 then "sunstone_ore" else nil
 		end)).toBe("Forge")
 	end)
@@ -386,7 +386,7 @@ describe("The inspect card, on the mouse's way to it", function()
 		game.point(FORGE_EDGE)
 		expect(game.watch(2)).toBe("Forge")
 		-- A pixel a frame, down and to the right, onto the card and on across it.
-		expect(game.watch(2, function(frame)
+		expect(game.watch(2, function(frame: number)
 			game.point({ FORGE_EDGE[1] + frame, FORGE_EDGE[2] + frame })
 		end)).toBe("Forge")
 		-- At rest on the card, it stays.
