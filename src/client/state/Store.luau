@@ -1142,10 +1142,7 @@ local function goesAtOnce(summary: Summary): boolean
 end
 
 function summaryWaiting(): boolean
-	return summaries[1] ~= nil
-		and Store.summary() == nil
-		and Store.screen() == nil
-		and Store.cinematic() == nil
+	return summaries[1] ~= nil and Store.summary() == nil and Store.screen() == nil and Store.cinematic() == nil
 end
 
 -- Whether the card that's up is out of sight for now, and its time stands still: under an open screen or a cinematic,

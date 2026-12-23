@@ -505,7 +505,7 @@ describe("the HUD's layout", function()
 		end
 	end)
 
-	it("keeps the event chip with its Home button clear of the chips beside it and of the cards, at the Top Level", function()
+	it("keeps the event chip and its Home button clear of the chips beside it and the cards, up top", function()
 		for _, screen in SCREENS do
 			local placed, laid = place(screen, EVERYTHING)
 			local h = HudLayout.of(laid.compact).chip

@@ -324,7 +324,8 @@ describe("DevLayout", function()
 					{ id = "power", forms = { { width = 160, height = placed.chips.height } } },
 				})
 				for id, chip in chips do
-					local area = { left = chip.x, top = chip.y, right = chip.x + chip.width, bottom = chip.y + chip.height }
+					local area =
+						{ left = chip.x, top = chip.y, right = chip.x + chip.width, bottom = chip.y + chip.height }
 					if HudLayout.overlaps(tab, area) then
 						error(`the {id} chip overlaps the tab at {screen.width}x{screen.height}`)
 					end
