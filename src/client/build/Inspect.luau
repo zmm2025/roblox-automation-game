@@ -82,6 +82,9 @@ local card = Vide.source(nil :: Facts.Card?)
 local offer = Vide.source(nil :: UpgradeOffer.Offer?)
 -- Whether the machine the card is about is paused, or nil for no Pause button.
 local paused = Vide.source(nil :: boolean?)
+-- While building on a phone, the part card steps aside for a find or a reward in the notices' column, which matters more
+-- and is gone in a few seconds, when there is no room for both.
+local aside = Vide.source(false)
 local frame: Frame? = nil
 
 local shown: Subject? = nil
@@ -541,6 +544,15 @@ local function place(subject: Subject, held: boolean)
 		-- Low on the left, clear of the ghost it is about in the middle.
 		spot = CardSpot.building(hud, size, if hud.compact then ghostArea() else nil)
 		lastSpot, lastFrom = nil, nil
+		local notices = if hud.compact then Lane.newCard(Viewport.size(), true) else nil
+		local over = notices ~= nil
+			and HudLayout.overlaps(
+				{ left = spot.left, top = spot.top, right = spot.left + size.x, bottom = spot.top + size.y },
+				notices
+			)
+		if aside() ~= over then
+			aside(over)
+		end
 	elseif held and lastSpot then
 		spot = lastSpot
 	else
@@ -552,6 +564,9 @@ local function place(subject: Subject, held: boolean)
 		end
 		spot = CardSpot.pointer(hud, size, from)
 		lastSpot, lastFrom = spot, from
+	end
+	if subject.at ~= nil and aside() then
+		aside(false)
 	end
 	-- The card hangs from its bottom-left corner.
 	shownFrame.Position = UDim2.fromOffset(spot.left, spot.top + size.y)
@@ -680,7 +695,7 @@ function Inspect.start()
 	Vide.mount(function()
 		frame = InspectCard(card, offer, function()
 			upgradeShown()
-		end, paused, togglePause)
+		end, paused, togglePause, aside)
 		return ScalingRoot({ name = "Inspect", zIndex = Theme.zIndex.overlay, frame })
 	end, Players.LocalPlayer:WaitForChild("PlayerGui"))
 	UserInputService.TouchTapInWorld:Connect(function(position, isTaken)

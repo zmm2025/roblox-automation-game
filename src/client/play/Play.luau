@@ -150,6 +150,11 @@ local function addDebugCommands()
 	end)
 	SimDebugClient.add("closeScreen", Store.closeScreen)
 	SimDebugClient.add("dismissMoment", Store.dismissMoment)
+	-- Shows the Welcome Back screen with this much cash stored over this many hours, for captures, or puts it away with
+	-- nothing claimed.
+	SimDebugClient.add("vault", function(cash: number?, hours: number?)
+		Store.setVault(if cash then { cash = cash, seconds = (hours or 4) * 3600, cap = 8 * 3600 } else nil)
+	end)
 	-- Lays the UI out as if the screen were this size, and a touch screen if `touch`, for captures of both layouts. A
 	-- touch screen also takes touch as the input, so keycaps and touch-only buttons show as they would on a phone.
 	SimDebugClient.add("pretend", function(width: number?, height: number?, touch: boolean?)
