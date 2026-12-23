@@ -29,7 +29,7 @@ export type State = {
 	stuck: boolean?,
 	tip: boolean?,
 	-- What has the place now, if anything.
-	holder: Slot?,
+	holder: string?,
 }
 
 local NoticeTurn = {}
