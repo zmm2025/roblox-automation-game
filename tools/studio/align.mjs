@@ -1,0 +1,100 @@
+// Decides which icons and labels should share a centre line, from what align.luau measured in the playtest, and lists
+// the ones that don't. See `align` in README.md.
+
+/** How far apart, in pixels at the current scale, two centres may be before it counts as a fault. */
+export const TOLERANCE = 1.5;
+// A box this close to its container's centre was meant to be centred in it.
+const CENTRED = 0.5;
+// A box this close to its container's centre, but not within CENTRED, looks nudged off it by hand.
+const NUDGE = 6;
+
+const centre = (rect, axis) => (axis === "x" ? rect.x + rect.w / 2 : rect.y + rect.h / 2);
+const start = (rect, axis) => (axis === "x" ? rect.x : rect.y);
+const extent = (rect, axis) => (axis === "x" ? rect.w : rect.h);
+const other = (axis) => (axis === "x" ? "y" : "x");
+
+/** How much two boxes overlap along an axis, as a share of the shorter. */
+function overlap(a, b, axis) {
+	const from = Math.max(start(a, axis), start(b, axis));
+	const to = Math.min(start(a, axis) + extent(a, axis), start(b, axis) + extent(b, axis));
+	return Math.max(0, to - from) / Math.max(1, Math.min(extent(a, axis), extent(b, axis)));
+}
+
+/** Whether two boxes sit side by side along an axis, without overlapping on it. */
+function apart(a, b, axis) {
+	return start(a, axis) + extent(a, axis) <= start(b, axis) + 1 || start(b, axis) + extent(b, axis) <= start(a, axis) + 1;
+}
+
+/** Whether an item is meant to be centred on this axis: text only when it's aligned to the centre on it. */
+function centres(item, axis) {
+	if (item.kind !== "text") return true;
+	return (axis === "x" ? item.alignX : item.alignY) === "Center";
+}
+
+const name = (item) => item.path.split(".").slice(-2).join(".");
+const round = (value) => Math.round(value * 10) / 10;
+
+/**
+ * The faults in one measurement: { path, axis, a, b, off, why } for each pair of things that should share a centre
+ * line and don't. Also counts the pairs it compared.
+ */
+export function findFaults(measured, tolerance = TOLERANCE) {
+	const faults = [];
+	let pairs = 0;
+	const fault = (item, axis, a, b, why) => {
+		const off = round(a - b);
+		if (Math.abs(a - b) > tolerance) faults.push({ path: item.path, axis, a: round(a), b: round(b), off, why });
+	};
+	for (const container of measured.containers) {
+		const items = container.items;
+		for (const axis of ["x", "y"]) {
+			// Things side by side along the other axis, overlapping on this one, share a centre line on this one: an
+			// icon beside its label shares their middle height.
+			for (let i = 0; i < items.length; i++) {
+				for (let j = i + 1; j < items.length; j++) {
+					const [a, b] = [items[i], items[j]];
+					if (a.kind === "text" && b.kind === "text") continue;
+					if (!apart(a.box, b.box, other(axis)) || overlap(a.box, b.box, axis) < 0.5) continue;
+					if (!centres(a, axis) || !centres(b, axis)) continue;
+					pairs++;
+					fault(a, axis, centre(a.drawn, axis), centre(b.drawn, axis), `beside ${name(b)}`);
+				}
+			}
+			// Something whose box is centred in its container draws centred in it.
+			for (const item of items) {
+				if (!centres(item, axis)) continue;
+				const box = centre(item.box, axis) - centre(container.box, axis);
+				const stacked = items.some(
+					(sibling) =>
+						sibling !== item && apart(sibling.box, item.box, axis) && overlap(sibling.box, item.box, other(axis)) > 0,
+				);
+				if (Math.abs(box) <= CENTRED) {
+					pairs++;
+					fault(item, axis, centre(item.drawn, axis), centre(container.box, axis), `in ${container.path}`);
+				} else if (
+					!stacked &&
+					Math.abs(box) <= NUDGE &&
+					Math.abs(box) > tolerance &&
+					extent(item.box, axis) >= extent(container.box, axis) / 2
+				) {
+					// Big and nearly centred, with nothing beside it on this axis: nudged off the centre by hand.
+					pairs++;
+					fault(item, axis, centre(item.drawn, axis), centre(container.box, axis), `nudged in ${container.path}`);
+				}
+			}
+		}
+	}
+	return { faults, pairs, items: measured.items, containers: measured.containers.length };
+}
+
+/** One line per fault, for the terminal. */
+export function describe({ faults, pairs, items, containers }) {
+	const lines = faults.map(
+		({ path, axis, a, b, off, why }) => `${path}: centre ${axis} ${a} vs ${b} (${off > 0 ? "+" : ""}${off} px), ${why}`,
+	);
+	lines.push(
+		`${faults.length} fault${faults.length === 1 ? "" : "s"} in ${pairs} pairs measured, ` +
+			`${items} icons and labels in ${containers} containers.`,
+	);
+	return lines.join("\n");
+}
