@@ -486,12 +486,11 @@ local function hudNow(): CardSpot.Hud
 	}
 end
 
--- How many of a line's ghosts the card looks at, and how far round them it keeps clear, in cells.
+-- How many of a line's ghosts the card looks at.
 local MOST_GHOSTS = 40
-local GHOST_ROOM = 1
 
 -- Where the ghosts are on the screen, in design pixels, for the card to keep clear of on a phone; nil when there are
--- none, or none in front of the camera.
+-- none, or none in front of the camera. Each ghost's footprint runs from its cell over its width and depth.
 local function ghostArea(): CardSpot.Rect?
 	local plotIndex = Aim.standing()
 	local ghosts = BuildMode.ghosts()
@@ -500,14 +499,17 @@ local function ghostArea(): CardSpot.Rect?
 	end
 	local camera = workspace.CurrentCamera
 	local area: CardSpot.Rect? = nil
+	local half = WorldConfig.CELL / 2
 	local height = WorldConfig.CELL * 1.5
 	for index = 1, math.min(#ghosts, MOST_GHOSTS) do
 		local ghost = ghosts[index]
 		local def = Lookup.buildings[ghost.typeId]
-		local width, depth = if def then def.width else 1, if def then def.depth else 1
-		for _, x in { ghost.x - GHOST_ROOM, ghost.x + width - 1 + GHOST_ROOM } do
-			for _, z in { ghost.z - GHOST_ROOM, ghost.z + depth - 1 + GHOST_ROOM } do
-				local cell = WorldConfig.cellToWorld(plotIndex, ghost.floor, x, z).Position
+		-- Turned or not, the footprint is within this many cells each way.
+		local reach = if def then math.max(def.width, def.depth) else 1
+		local anchor = WorldConfig.cellToWorld(plotIndex, ghost.floor, ghost.x, ghost.z)
+		for _, x in { -half, (reach - 1) * WorldConfig.CELL + half } do
+			for _, z in { -half, (reach - 1) * WorldConfig.CELL + half } do
+				local cell = (anchor * CFrame.new(x, 0, z)).Position
 				for _, y in { 0, height } do
 					local seen = camera:WorldToViewportPoint(cell + Vector3.new(0, y, 0))
 					if seen.Z > 0 then
