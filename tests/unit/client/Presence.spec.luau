@@ -30,6 +30,18 @@ describe("whether the player is there", function()
 		expect(Presence.here(presence, 501)).toBe(true)
 	end)
 
+	it("is, while they stand and watch their factory for a minute without touching anything", function()
+		local presence = Presence.new(0)
+		Presence.input(presence, 10)
+		expect(Presence.here(presence, 70)).toBe(true)
+		-- So a reward card that lands as they watch runs its time out and makes way for what waits behind it.
+		local left = 7
+		for now = 70, 78, 0.25 do
+			left = Presence.countdown(left, 0.25, Presence.here(presence, now), false)
+		end
+		expect(left <= 0).toBe(true)
+	end)
+
 	it("can be held either way, for testing", function()
 		local presence = Presence.new(0)
 		presence.forced = false
@@ -49,17 +61,17 @@ describe("something waiting to be seen", function()
 	it("waits however long the player is away, then still gets its full time", function()
 		local presence = Presence.new(0)
 		local left = 7
-		-- A reward lands a minute after the player last did anything, and they are gone for ten minutes.
-		for now = 60, 660, 0.25 do
+		-- A reward lands three minutes after the player last did anything, and they are gone for ten more.
+		for now = 180, 780, 0.25 do
 			left = Presence.countdown(left, 0.25, Presence.here(presence, now), false)
 		end
 		expect(left).toBe(7)
-		Presence.input(presence, 661)
-		local now = 661
+		Presence.input(presence, 781)
+		local now = 781
 		while left > 0 do
 			now += 0.25
 			left = Presence.countdown(left, 0.25, Presence.here(presence, now), false)
 		end
-		expect(now - 661).toBe(7)
+		expect(now - 781).toBe(7)
 	end)
 end)
