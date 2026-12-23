@@ -160,7 +160,7 @@ export class StudioSession {
 const sameFile = (a, b) => path.basename(a).toLowerCase() === path.basename(b).toLowerCase();
 
 /**
- * Stops any Studio that is running and starts a new one on a place file, muted and off screen. With `show`, it starts
+ * Stops any Studio that is running and starts a new one on a place file, muted and hidden. With `show`, it starts
  * the ordinary way instead, on screen and with its sound on, for the owner to use. Resolves to a session
  * on it once the place is open in Edit mode. Whatever was open is not saved: there is no "Save changes?" prompt to
  * answer this way, which is the point (see process.mjs).
