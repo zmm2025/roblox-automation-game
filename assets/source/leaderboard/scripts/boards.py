@@ -32,33 +32,34 @@ def plate(a, x, z, width, height, back, front, cut, edge, color, role="Body"):
 def stand(a):
     plate(a, 0, 5.85, 8.6, 10.64, -.56, .51, .54, FRAME, STEEL)
     plate(a, 0, 5.85, 7.84, 10.42, .49, .63, .31, FRAME, FRAME)
-    for z, h, paint in [(4.96, 8, DARK), (9.96, 1.44, "#282047")]:
-        plate(a, 0, z, 7.38, h+.32, .60, .73, .16, DECK, STEEL)
-        plate(a, 0, z, 7.12, h+.12, .70, .78, .09, FRAME, paint)
+    plate(a, 0, 4.96, 7.38, 8.28, .60, .73, .16, DECK, STEEL)
+    plate(a, 0, 4.96, 7.12, 8.12, .70, .78, .09, FRAME, DARK)
+    plate(a, 0, 9.96, 7.42, 1.76, .57, .74, .21, "#797979", "#FFFFFF", "Tint")
+    plate(a, 0, 9.96, 6.96, 1.50, .71, .78, .12, FRAME, "#494477")
     for side in (-1, 1):
-        x = side*4.04
-        plate(a, x, 5.68, .7, 9.9, -.66, .7, .24, FRAME, DECK)
-        plate(a, x, 5.35, .34, 7.64, .69, .78, .14, FRAME, "#FFFFFF", "Tint")
-        plate(a, x, 5.35, .14, 6.44, .77, .8, .06, kit.WHITE, kit.WHITE, "Glow")
-        for z in (1.22, 9.52):
-            plate(a, x, z, .92, .74, -.76, .87, .19, AMBER, GOLD)
+        x = side*4.16
+        plate(a, x, 5.68, 1.12, 9.9, -.83, .79, .25, "#929292", "#FFFFFF", "Tint")
+        plate(a, x, 5.35, .46, 7.64, .78, .86, .16, FRAME, DECK)
+        plate(a, x, 5.35, .23, 6.44, .84, .89, .09, kit.WHITE, kit.WHITE, "Glow")
+        for z in (1.42, 9.52):
+            plate(a, x, z, 1.19, .86, -.91, .96, .19, FRAME, STEEL)
             a.loft("Body", [[(x+u, -d, z+v) for u,v in kit.circle(6,r)]
-                            for d,r in [(.86,.21),(.92,.21),(.97,.15)]], [FRAME, STEEL], cap=SILVER)
+                            for d,r in [(.95,.29),(1.01,.29),(1.07,.21)]], [FRAME, AMBER], cap=GOLD)
         for z in (2.2, 8.48):
-            plate(a, x, z, .74, .25, -.71, .85, .08, FRAME, STEEL)
-        for z, h, w, d, edge, top in [(.32,.64,2.04,1.32,FRAME,STEEL),
-                                      (.73,.36,1.68,1.08,AMBER,GOLD),
-                                      (10.64,1.1,1.24,.92,FRAME,STEEL)]:
-            plate(a, side*(3.56 if z<1 else 3.94), z, w,h,-d,d,min(.24,h*.42),edge,top)
-        plate(a, side*3.94, 10.65, .7,.38,.9,.97,.12,FRAME,kit.WHITE,"Glow")
-    plate(a, 0, .48, 6.54,.64,-.72,.86,.2,FRAME,DECK)
-    plate(a, 0, .53, 4.62,.22,.84,.9,.09,AMBER,GOLD)
-    plate(a, 0, 11.04, 7.55,.4,-.68,.8,.14,AMBER,GOLD)
-    plate(a, 0, 11.26, 3.8,.5,-.74,.82,.22,FRAME,DECK)
+            plate(a, x, z, 1.16, .27, -.86, .94, .08, FRAME, STEEL)
+        plate(a, x, 10.64, 1.38, 1.26, -1, 1, .26, FRAME, DECK)
+        plate(a, x, 10.65, .92,.49,.99,1.06,.15,FRAME,kit.WHITE,"Glow")
+    plate(a, 0, .44, 9.74,.88,-1.51,1.51,.29,FRAME,STEEL)
+    plate(a, 0, .61, 9.42,.51,-1.54,1.54,.18,"#888888","#FFFFFF","Tint")
+    for side in (-1,1):
+        plate(a, side*3.86, .48, 1.92,.96,-1.63,1.63,.26,FRAME,DECK)
+        plate(a, side*3.86, .49, 1.35,.32,1.61,1.71,.11,AMBER,GOLD)
+    plate(a, 0, 11.18, 7.65,.79,-.88,.93,.19,"#929292","#FFFFFF","Tint")
+    plate(a, 0, 11.55, 5.36,.51,-.95,1,.19,FRAME,DECK)
 
 
-def relief(a, points, layers, paints, cap):
-    a.loft("Body", [[(x*s, -depth, z*s) for x,z in points] for depth,s in layers], paints, cap=cap)
+def relief(a, points, layers, paints, cap, role="Body"):
+    a.loft(role, [[(x*s, -depth, z*s) for x,z in points] for depth,s in layers], paints, cap=cap)
 
 
 def arrow(a):
@@ -79,10 +80,10 @@ def coins(a):
                ["#B25915",GOLD,PALE], cap=GOLD)
     face = kit.circle(16,1)
     relief(a, [(x+.75,z) for x,z in face], [(-.17,1),(.87,1)], [AMBER], GOLD)
-    for depth,r,color in [(.87,1.12,AMBER),(.98,1.04,PALE),(1,.88,GOLD)]:
+    for depth,r,color in [(.87,1.12,AMBER),(.98,1.02,PALE),(1,.83,GOLD)]:
         a.loft("Body", [[(.75+x,-d,z) for x,z in kit.circle(16,rad)]
                         for d,rad in [(depth-.16,r),(depth,r)]], [color], cap=color)
-    relief(a, [(.75,-.68),(1.28,0),(.75,.68),(.22,0)], [(.99,1),(1.09,1)], [AMBER], PALE)
+    relief(a, [(.92,-.67),(1.27,.13),(.58,.67),(.23,-.13)], [(.99,1),(1.09,1)], [AMBER], PALE)
 
 
 def gem(a):
@@ -90,7 +91,7 @@ def gem(a):
                     mesh.ring(8,1.06,1.2,aspect=.58,angle=pi/8)],
            [["#8F23DA","#D22BE7","#FF50CD","#A52BF1"],["#FF8DEE","#FA4FC7","#FFCBFD"]],cap="#FFE0FF")
     sparkle = [(0,-.8),(.16,-.19),(.65,0),(.16,.19),(0,.8),(-.16,.19),(-.65,0),(-.16,-.19)]
-    relief(a, [(x+1.34,z+.94) for x,z in sparkle], [(.4,1),(.63,1)], ["#FF8DEE"],kit.WHITE)
+    relief(a, [(x+1.34,z+.94) for x,z in sparkle], [(.32,1),(.73,1)], ["#FFAF1F"],"#FFFA65","Glow")
 
 
 assets = []
@@ -101,6 +102,11 @@ for name, build in [("board",stand),("arrow",arrow),("coins",coins),("gem",gem)]
     kit.reset()
     model = mesh.Model(name, 2500, "#FFFFFF")
     build(model)
+    if name != "board":
+        bottom = min(z for faces in model.faces.values() for points,_ in faces for _,_,z in points)
+        for role, faces in model.faces.items():
+            model.faces[role] = [([(x*1.83, y*1.14, (z-bottom)*1.7-2.3) for x,y,z in points], paint)
+                                 for points,paint in faces]
     entry = mesh.export(model.finish())
     del entry["files"]["glb"], entry["preview"]
     assets.append(entry)
@@ -112,10 +118,10 @@ for entry in assets:
 objects = []
 view = (.24,-1,.46)
 turn = Matrix.Rotation(atan(view[0]),4,"Z")
-for x, key, color in [(-20,"drill",None),(-10,"arrow",kit.TEAL),(0,"coins",GOLD),
-                      (10,"gem","#FA4FC7"),(20,"forge",None)]:
-    for part,z in ([("board",0),(key,12.7)] if color else [(key,0)]):
-        for obj in scene.put(part,(x,0,z),-.22,rock=color or kit.WHITE,glow=color,power=.65):
+for x, key, color in [(-22,"drill",None),(-11,"arrow",kit.TEAL),(0,"coins",GOLD),
+                      (11,"gem","#FA4FC7"),(22,"forge",None)]:
+    for part,z in ([("board",0),(key,14)] if color else [(key,0)]):
+        for obj in scene.put(part,(x,0,z),-.22,rock=color or kit.WHITE,glow=color if part=="board" else None,power=.65):
             obj.matrix_world = turn @ obj.matrix_world
             objects.append(obj)
 bpy.context.view_layer.update()

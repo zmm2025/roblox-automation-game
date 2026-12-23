@@ -7,7 +7,7 @@ Boards.stands = {
 	{ name = "LeaderboardRichest", badge = "coins", color = "#FFC53D", angle = 120 },
 	{ name = "LeaderboardRarest", badge = "gem", color = "#FA4FC7", angle = 96 },
 }
-Boards.badgeY = 12.7
+Boards.badgeY = 14
 Boards.spawnZ = 130
 Boards.spawnYaw = -48
 
