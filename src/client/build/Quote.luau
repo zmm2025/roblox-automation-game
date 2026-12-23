@@ -142,13 +142,17 @@ end)()
 -- The buildings on the hotbar, slot by slot: the ones that are unlocked, then the next ones to be. A building keeps the
 -- slot it had in `previous` for good, a newly unlocked one takes the first slot that isn't one of those, and once every
 -- slot holds an unlocked building the rest go to More. So an unlock never moves a building the player already had.
-function Quote.pins(unlocks: Unlocks, previous: { string }?): { string }
+-- `saved` is the row from their last visit: a building that has no slot in `previous` goes back to its slot there, if
+-- that slot is free, so the row comes back the same after rejoining.
+function Quote.pins(unlocks: Unlocks, previous: { string }?, saved: { string }?): { string }
 	local pins: { [number]: string } = {}
 	local taken: { [string]: boolean } = {}
-	for index, id in (previous or {}) :: { string } do
-		if index <= Quote.PINS and unlocks.buildings[id] and not taken[id] then
-			pins[index] = id
-			taken[id] = true
+	for _, from in { previous or {}, saved or {} } :: { { string } } do
+		for index, id in from do
+			if index <= Quote.PINS and pins[index] == nil and unlocks.buildings[id] and not taken[id] then
+				pins[index] = id
+				taken[id] = true
+			end
 		end
 	end
 	local function fill(id: string)

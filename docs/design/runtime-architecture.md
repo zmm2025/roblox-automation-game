@@ -222,7 +222,7 @@ Everything the HUD displays flows through `src/client/state/Store`. Network hand
 
 `SaveShape` has the shape, its version number, and the migrations that bring old saves up to date, in order. Anything missing from a save is filled in from a new player's, so adding something doesn't need a migration.
 
-- **Saved:** `wallet`, `progress`, `upgrades`, `codex`, `settings`, the `factory`, `blueprints` (the floors kept across a Recore, packed like the factory), the Offline Vault's contents, `offlineRate`, and `seenAt`, when the save was last written.
+- **Saved:** `wallet`, `progress`, `upgrades`, `codex`, `settings`, the `factory`, `blueprints` (the floors kept across a Recore, packed like the factory), the Offline Vault's contents, `offlineRate`, `seenAt`, when the save was last written, and `remembered` (`rules/Remembered`): the Build bar's building ids by slot, the ids of the guide's notes and tips already had, and the floor the player was last on. The client sends `remembered` (`SetRemembered`) 2 s after it changes; the server keeps only building, note and tip ids from the content tables and a floor there is, and sends it back (`Remembered`) as they arrive.
 - **The factory:** a list of buildings for each floor, in the order they were placed, as `{ typeId, x, z, rot, tier, setting }`. The setting is a Sorter's filter or another building's `config`, and left out when it's 0. Ids are strings, so the content tables can change order. 500 buildings take about 10 KB.
 - **Not saved:** items on belts, machine buffers, timed boosts, the backpack's contents, and the variant clock. A returning factory starts empty and refills within seconds.
 
