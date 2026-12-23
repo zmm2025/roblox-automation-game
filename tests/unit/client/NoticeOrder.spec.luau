@@ -43,7 +43,7 @@ describe("which goes next in the notices' place", function()
 end)
 
 describe("Shiny finds that wait together", function()
-	local cards = {
+	local cards: { { variant: string? } } = {
 		{ variant = "shiny" }, -- up now
 		{ variant = nil }, -- a reward
 		{ variant = "shiny" },
@@ -55,7 +55,8 @@ describe("Shiny finds that wait together", function()
 	end)
 
 	it("wait a turn of their own when no Shiny card waits, and never fold a rarer find", function()
-		expect(NoticeOrder.foldAt({ { variant = "shiny" }, { variant = nil } }, 2, "shiny")).toBe(nil)
+		local alone: { { variant: string? } } = { { variant = "shiny" }, { variant = nil } }
+		expect(NoticeOrder.foldAt(alone, 2, "shiny")).toBe(nil)
 		expect(NoticeOrder.foldAt(cards, 2, "golden")).toBe(nil)
 	end)
 end)

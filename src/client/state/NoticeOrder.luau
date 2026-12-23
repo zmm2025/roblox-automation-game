@@ -44,7 +44,7 @@ end
 
 -- Where a new find folds in, if it does: a Shiny joins a Shiny card that waits (from `from` on, past the one that is
 -- up), so a run of them is one card with a count rather than a card each.
-function NoticeOrder.foldAt(cards: { { variant: string? } }, from: number, variant: string): number?
+function NoticeOrder.foldAt(cards: { any }, from: number, variant: string): number?
 	if variant ~= "shiny" then
 		return nil
 	end
