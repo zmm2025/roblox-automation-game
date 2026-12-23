@@ -40,9 +40,9 @@ local SLATS = 18
 local RIDERS = { "sunstone_ore", "sunstone_bar", "glowglass", "gem_rare", "prism_ore", "gem_legendary" }
 local BELT_SPEED = 70
 -- Pairs of letters to pull together, as a share of the text size: separate labels don't kern. Each letter is as wide as
--- its drawn text plus this, so the next starts that much nearer. The L's foot slides under the T's bar without touching
--- it, so the space between their stems looks like the others.
-local KERNING: { [string]: number } = { LT = -0.16, LY = -0.15, TA = -0.1, AT = -0.1 }
+-- its drawn text plus this, so the next starts that much nearer. The L's foot slides under the T's bar, but stops short of
+-- its stem, so the two keep the same dark outline between them as every other pair.
+local KERNING: { [string]: number } = { LT = -0.08, LY = -0.15, TA = -0.1, AT = -0.1 }
 -- Sparkles drifting up the screen: how many, and the slowest and quickest rise in seconds.
 local SPARKLES = 18
 local RISE_SLOWEST, RISE_QUICKEST = 11, 6

@@ -1,9 +1,9 @@
 --!strict
 -- Whose turn it is in the notices' place at the bottom of the screen, which shows one thing at a time: the card for a
--- find, a reward or something new, the chip that asks to look at a rare find, a toast, the chip for a stuck line, or a
--- tip, in that order. While a prompt with buttons is up at the bottom, such as the finale's reward card ("Recore Again",
--- "Later") or the Offline Vault, nothing takes the place, so nothing covers its buttons; and a card waiting meanwhile
--- keeps its time for when it shows. Pure, so the tests run it under Lune. hud/Lane hands the place over.
+-- find, a reward or something new, the chip that asks to look at a rare find, a toast, a tip, or the chip for a stuck
+-- line, in that order. While a prompt with buttons is up at the bottom, such as the finale's reward card ("Recore
+-- Again", "Later") or the Offline Vault, nothing takes the place, so nothing covers its buttons; and a card waiting
+-- meanwhile keeps its time for when it shows. Pure, so the tests run it under Lune. hud/Lane hands the place over.
 --   NoticeTurn.wanted({ toast = true, stuck = true }) --> "toast"
 
 export type Slot = "moment" | "discovery" | "summary" | "look" | "toast" | "stuck" | "tip"
@@ -28,23 +28,27 @@ export type State = {
 	warning: boolean?,
 	stuck: boolean?,
 	tip: boolean?,
+	-- What has the place now, if anything.
+	holder: Slot?,
 }
 
 local NoticeTurn = {}
 
 -- Whether the card for a find or a reward is out of sight for now, and its time stands still: under an open screen,
--- a cinematic, a prompt, or another reveal, or while a card for something new has the place.
+-- a cinematic, a prompt, or another reveal, or while a card for something new has the place. During a rare find's
+-- reveal its own card goes first, and an unlock card waits.
 function NoticeTurn.summaryCovered(state: State): boolean
 	return state.screen == true
 		or state.cinematic == true
 		or state.prompt == true
 		or (state.reveal == true and not state.find)
-		or state.moment == true
+		or (state.moment == true and not state.reveal)
 		or state.discovery == true
 end
 
 -- Whether a "New item!" card waits its turn rather than coming up now: it is put back, with its full time, and comes
--- once what is up has gone.
+-- once what is up has gone. A toast that has the place, such as a warning that stepped in front, is up too: the card
+-- would play its flip and sound unseen behind it.
 function NoticeTurn.discoveryWaits(state: State): boolean
 	return state.screen == true
 		or state.cinematic == true
@@ -52,16 +56,17 @@ function NoticeTurn.discoveryWaits(state: State): boolean
 		or state.prompt == true
 		or state.moment == true
 		or state.summary == true
+		or state.holder == "toast"
 end
 
 -- The card that would like the place, if one would. Neither card for something new shows while building: what they say
--- goes in a toast then.
+-- goes in a toast then. An unlock card waits out a rare find's reveal, rather than running its time unseen under it.
 function NoticeTurn.card(state: State): ("moment" | "discovery" | "summary")?
 	if state.cinematic or state.prompt then
 		return nil
 	end
 	if not state.building then
-		if state.moment then
+		if state.moment and not state.reveal then
 			return "moment"
 		elseif state.discovery then
 			return "discovery"
@@ -101,10 +106,11 @@ function NoticeTurn.wanted(state: State): Slot?
 		return "look"
 	elseif state.toast then
 		return "toast"
+	elseif state.tip then
+		-- Before the stuck chip, which has no time limit: a tip goes after 8 s, so the chip still gets its turn.
+		return "tip"
 	elseif state.stuck then
 		return "stuck"
-	elseif state.tip then
-		return "tip"
 	end
 	return nil
 end

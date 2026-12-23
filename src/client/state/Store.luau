@@ -789,10 +789,9 @@ function showNextMoment()
 			if turn ~= momentTurn then
 				return
 			end
-			-- Its time stands still while a warning has stepped in front of it.
-			if Vide.untrack(Store.noticeSlot) ~= "toast" then
-				left -= MOMENT_STEP_SECONDS
-			end
+			-- Its time runs only while it has the place: not while a warning has stepped in front of it, a rare find's
+			-- reveal is on or a prompt is up.
+			left = NoticeTurn.countdown(left, MOMENT_STEP_SECONDS, Vide.untrack(Store.noticeSlot), "moment")
 			if left <= 0 then
 				endMoment(moment.id)
 			else
@@ -865,6 +864,7 @@ end
 -- Toasts for when the cinematic is over.
 local heldToasts: { { text: string, tone: ToastTone?, icon: string?, variant: string? } } = {}
 
+-- Takes down the toast showing for a cinematic. What waits has its turn after it: nothing is dropped.
 local clearToasts: () -> ()
 
 function Store.setCinematic(cinematic: Cinematic?)
@@ -1069,7 +1069,9 @@ function showNextToast()
 		return
 	end
 	local head = toastHead() :: NoticeOrder.Head
-	if not NoticeOrder.toastGoes(head, cardHead(), cardShown()) then
+	-- Under an open screen a toast goes along the top, so it doesn't wait for the cards, which wait for the screen.
+	local card = if Store.screen() ~= nil then nil else cardHead()
+	if not NoticeOrder.toastGoes(head, card, cardShown()) then
 		-- A card has the place, or came first: the toast waits its turn. A warning doesn't wait.
 		if not toastRetrying then
 			toastRetrying = true
@@ -1088,6 +1090,12 @@ function showNextToast()
 end
 
 function clearToasts()
+	for _, waiting in notices.waiting do
+		table.insert(
+			heldToasts,
+			{ text = waiting.text, tone = waiting.tone :: ToastTone, icon = waiting.icon, variant = waiting.variant }
+		)
+	end
 	NoticeQueue.clear(notices)
 	toastTurn += 1
 	publishToast()
@@ -1135,6 +1143,12 @@ function Store.toast(text: string, tone: ToastTone?, icon: string?, variant: str
 		endToastIn(NoticeQueue.seconds(notices, summariesWaiting()))
 	elseif added == "queued" then
 		if notices.showing == nil then
+			showNextToast()
+		elseif cut and toastsHeld then
+			-- The toast up is out of sight, held under a card: it steps back into line behind the warning, which shows now.
+			NoticeQueue.stepAside(notices)
+			toastTurn += 1
+			publishToast()
 			showNextToast()
 		elseif not toastsHeld then
 			-- The one showing makes way sooner now that something waits behind it, and at once for a warning.
@@ -1202,8 +1216,11 @@ local function showNextSummary()
 	if summary == nil or Store.summary() ~= nil then
 		return
 	end
-	if not NoticeOrder.cardGoes(cardHead() :: NoticeOrder.Head, toastHead(), toastVisible()) then
-		-- One thing at a time at the bottom: it has its turn once the toast is down, and after any toast that came first.
+	if
+		not NoticeOrder.cardGoes(cardHead() :: NoticeOrder.Head, toastHead(), toastVisible(), Store.discovery() ~= nil)
+	then
+		-- One thing at a time at the bottom: it has its turn once the toast or the card for something new is down, and
+		-- after any toast that came first.
 		if not summaryRetrying then
 			summaryRetrying = true
 			task.delay(SUMMARY_STEP_SECONDS, function()

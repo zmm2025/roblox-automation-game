@@ -344,8 +344,8 @@ local function step()
 			reveal(waiting.variant, waiting.item, nil, waiting.said)
 		end
 	end
-	if Store.look() and Store.reveal() then
-		-- Its time starts once the reveal is over.
+	if Store.look() and (Store.reveal() or Store.noticeSlot() ~= "look") then
+		-- Its time starts once it is drawn: after the reveal, and after its find's card and anything else before it.
 		lookUntil = math.max(lookUntil, now + LOOK_SECONDS)
 	elseif Store.look() and now > lookUntil then
 		Store.setLook(nil)

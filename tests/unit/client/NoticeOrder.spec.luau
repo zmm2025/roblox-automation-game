@@ -33,6 +33,16 @@ describe("which goes next in the notices' place", function()
 		expect(NoticeOrder.next(warning, { ticket = 1 })).toBe("toast")
 	end)
 
+	it(
+		"lets a card for something new finish before the next reward card, and a Golden find still go at once",
+		function()
+			-- Cards A and B queued, a "New item!" card up in the gap between them: B waits for it rather than cutting it off.
+			expect(NoticeOrder.cardGoes({ ticket = 2 }, nil, false, true)).toBe(false)
+			expect(NoticeOrder.cardGoes({ ticket = 2 }, nil, false, false)).toBe(true)
+			expect(NoticeOrder.cardGoes({ ticket = 2, urgent = true }, nil, false, true)).toBe(true)
+		end
+	)
+
 	it("puts a Golden or better find's card in front of a toast that waits", function()
 		local golden = { ticket = 9, urgent = true }
 		expect(NoticeOrder.cardGoes(golden, { ticket = 1 }, true)).toBe(true)

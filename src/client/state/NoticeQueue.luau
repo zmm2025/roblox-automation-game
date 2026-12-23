@@ -97,6 +97,22 @@ function NoticeQueue.next(queue: Queue): Notice?
 	return queue.showing
 end
 
+-- The one showing steps aside for a warning while it can't be seen, such as under a card: it goes back to the front of
+-- the line, behind the warnings, to have its full time later. Returns whether one was showing.
+function NoticeQueue.stepAside(queue: Queue): boolean
+	local showing = queue.showing
+	if showing == nil then
+		return false
+	end
+	local at = 1
+	while queue.waiting[at] and NoticeQueue.urgent(queue.waiting[at]) do
+		at += 1
+	end
+	table.insert(queue.waiting, at, showing)
+	queue.showing = nil
+	return true
+end
+
 -- The one showing is done.
 function NoticeQueue.finish(queue: Queue)
 	queue.showing = nil

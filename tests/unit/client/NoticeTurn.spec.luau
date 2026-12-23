@@ -8,12 +8,14 @@ local harness = require("../../harness")
 local describe, it, expect = harness.describe, harness.it, harness.expect
 
 describe("whose turn it is in the notices' place", function()
-	it("gives it to one thing at a time: a card, then Look, a toast, the stuck chip and a tip", function()
+	it("gives it to one thing at a time: a card, then Look, a toast, a tip and the stuck chip", function()
 		local all = { summary = true, look = true, toast = true, stuck = true, tip = true }
 		expect(NoticeTurn.wanted(all)).toBe("summary")
 		expect(NoticeTurn.wanted({ look = true, toast = true, stuck = true, tip = true })).toBe("look")
 		expect(NoticeTurn.wanted({ toast = true, stuck = true, tip = true })).toBe("toast")
-		expect(NoticeTurn.wanted({ stuck = true, tip = true })).toBe("stuck")
+		-- A tip goes before the stuck chip, which has no time limit, so a line left stuck never holds the tips back.
+		expect(NoticeTurn.wanted({ stuck = true, tip = true })).toBe("tip")
+		expect(NoticeTurn.wanted({ stuck = true })).toBe("stuck")
 		expect(NoticeTurn.wanted({ tip = true })).toBe("tip")
 		expect(NoticeTurn.wanted({})).toBe(nil)
 		-- A card for something new goes before a find's or a reward's card, which waits under it.
@@ -87,5 +89,35 @@ describe("whose turn it is in the notices' place", function()
 		expect(NoticeTurn.wanted({ summary = true, toast = true, warning = true })).toBe("toast")
 		expect(NoticeTurn.wanted({ moment = true, toast = true, warning = true })).toBe("toast")
 		expect(NoticeTurn.wanted({ prompt = true, toast = true, warning = true })).toBe(nil)
+	end)
+end)
+
+describe("a card for something new", function()
+	it("waits behind a warning that has the place, so it never plays unseen or runs out behind it", function()
+		expect(NoticeTurn.discoveryWaits({ holder = "toast" })).toBe(true)
+		expect(NoticeTurn.discoveryWaits({ holder = "discovery" })).toBe(false)
+		expect(NoticeTurn.discoveryWaits({})).toBe(false)
+	end)
+
+	it("keeps its time while it waits for the place, and spends it only once drawn", function()
+		-- Up with 4 s, then a warning has the place for 3 s, then it has the place back.
+		local left = 4
+		for _ = 1, 12 do
+			left = NoticeTurn.countdown(left, 0.25, "toast", "discovery")
+		end
+		expect(left).toBe(4)
+		for _ = 1, 16 do
+			left = NoticeTurn.countdown(left, 0.25, "discovery", "discovery")
+		end
+		expect(left).toBe(0)
+	end)
+
+	it("lets an unlock card wait out a rare find's reveal while the find's own card shows", function()
+		expect(NoticeTurn.card({ moment = true, reveal = true })).toBe(nil)
+		expect(NoticeTurn.card({ moment = true, reveal = true, summary = true, find = true })).toBe("summary")
+		expect(NoticeTurn.wanted({ moment = true, reveal = true })).toBe(nil)
+		-- Its time stands still meanwhile, and it goes once the reveal is over.
+		expect(NoticeTurn.countdown(2.6, 0.2, NoticeTurn.wanted({ moment = true, reveal = true }), "moment")).toBe(2.6)
+		expect(NoticeTurn.wanted({ moment = true })).toBe("moment")
 	end)
 end)

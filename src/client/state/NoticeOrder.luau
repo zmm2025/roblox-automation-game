@@ -35,11 +35,13 @@ function NoticeOrder.toastGoes(toast: Head, card: Head?, cardUp: boolean): boole
 end
 
 -- Whether the first card waiting shows now. `toastUp` is whether a toast is up; `toast` is the first toast waiting.
-function NoticeOrder.cardGoes(card: Head, toast: Head?, toastUp: boolean): boolean
+-- `newUp` is whether a card for something new ("New item!") is up: a card waits for it rather than cutting it off, as
+-- the two share the place, unless it is a Golden or better find's, which goes with the camera.
+function NoticeOrder.cardGoes(card: Head, toast: Head?, toastUp: boolean, newUp: boolean?): boolean
 	if card.urgent then
 		return true
 	end
-	return not toastUp and NoticeOrder.next(toast, card) == "card"
+	return not toastUp and not newUp and NoticeOrder.next(toast, card) == "card"
 end
 
 -- Where a new find folds in, if it does: a Shiny joins a Shiny card that waits (from `from` on, past the one that is
