@@ -16,6 +16,7 @@ local Pickaxe = require("./Pickaxe")
 local PlayerState = require("./PlayerState")
 local PowerWatch = require("./PowerWatch")
 local Presence = require("../state/Presence")
+local Remembered = require("../state/Remembered")
 local Reveals = require("./Reveals")
 local Sales = require("./Sales")
 local SorterTags = require("./SorterTags")
@@ -155,6 +156,28 @@ local function addDebugCommands()
 		Store.here(Presence.here(presence, os.clock()))
 		return Store.here()
 	end)
+	-- Lays the HUD out for a gamepad (or "mouse" or "touch"), for captures of its button hints.
+	SimDebugClient.add("inputMode", function(mode: any)
+		Store.setInputMode(mode)
+		return Store.inputMode()
+	end)
+	-- What the game remembers (state/Remembered) and the Build bar now; with `hotbar`, remembers that row, as if from
+	-- an earlier visit, for testing what a rejoin lays out.
+	SimDebugClient.add("remembered", function(hotbar: { string }?)
+		if hotbar then
+			Remembered.setHotbar(hotbar)
+		end
+		local row = {}
+		for _, slot in Store.hotbar() do
+			table.insert(row, slot.buildingId)
+		end
+		return {
+			row = table.concat(row, " "),
+			hotbar = table.concat(Remembered.hotbar(), " "),
+			told = table.concat(Remembered.told(), " "),
+			floor = Remembered.floor() or 0,
+		}
+	end)
 	-- A find's card, a tip and the quest list, for captures of them.
 	SimDebugClient.add("find", Reveals.card)
 	SimDebugClient.add("tip", Tips.show)
@@ -173,6 +196,18 @@ local function followHideOthers()
 			local hide = Vide.untrack(Mixer.volumes).hideOthers
 			Items.drawOnly(if hide then SimClient.localPlot() or 0 else nil)
 			task.wait(HIDE_CHECK_SECONDS)
+		end
+	end)
+end
+
+-- The floor they are on is remembered once the title is over, so that they come back to it next time.
+local function followFloor()
+	task.spawn(function()
+		while true do
+			if Remembered.isLoaded() and not Store.opening() then
+				Remembered.setFloor(Store.currentFloor())
+			end
+			task.wait(1)
 		end
 	end)
 end
@@ -205,6 +240,8 @@ end
 function Play.start()
 	followHideOthers()
 	followPresence()
+	Remembered.start()
+	followFloor()
 	PlayerState.start()
 	Pickaxe.start()
 	Sales.start()

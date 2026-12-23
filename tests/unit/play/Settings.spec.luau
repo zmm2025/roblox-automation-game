@@ -62,3 +62,52 @@ describe("volume settings", function()
 		expect(savekit.dataOf(session, player).settings.visualFx).toBe(3)
 	end)
 end)
+
+-- Joins, and keeps the last of what the game remembers that the server sends.
+local function joinRemembering(session: any, userId: number?): (any, { memory: any? })
+	local player = session:join(userId)
+	local heard: { memory: any? } = {}
+	player.client("build/net/Client").Remembered.on(function(message: any)
+		heard.memory = message
+	end)
+	session:run(1)
+	return player, heard
+end
+
+describe("what the game remembers about how a player plays", function()
+	it("tells a new player nothing is remembered", function()
+		local session = savekit.start()
+		local _, heard = joinRemembering(session)
+		expect(heard.memory).toEqual({ hotbar = {}, told = {}, floor = 0 })
+	end)
+
+	it("keeps the Build bar, the notes and tips had and the last floor after they leave and come back", function()
+		local session = savekit.start()
+		local player = joinRemembering(session)
+		local memory =
+			{ hotbar = { "drill", "splitter", "belt", "forge" }, told = { "travel", "first_shiny" }, floor = 2 }
+		player.client("build/net/Client").SetRemembered.fire(memory)
+		session:run(1)
+		expect(savekit.dataOf(session, player).remembered).toEqual(memory)
+		session:leave(player)
+		session:run(5)
+
+		local _, heard = joinRemembering(session, 1)
+		expect(heard.memory).toEqual(memory)
+	end)
+
+	it("keeps only what it can use", function()
+		local session = savekit.start()
+		local player = joinRemembering(session)
+		player.client("build/net/Client").SetRemembered.fire({
+			hotbar = { "drill", "not_a_building" },
+			told = { "travel", "anything at all" },
+			floor = 200,
+		})
+		session:run(1)
+		local remembered = savekit.dataOf(session, player).remembered
+		expect(remembered.hotbar).toEqual({ "drill" })
+		expect(remembered.told).toEqual({ "travel" })
+		expect(remembered.floor <= 6).toBe(true)
+	end)
+end)

@@ -24,6 +24,8 @@ local SyncConfig = {
 	REBUILD_LIMIT = { burst = 4, perSecond = 2 },
 	-- The client waits until the player stops changing them, so this is plenty.
 	VOLUMES_LIMIT = { burst = 5, perSecond = 1 },
+	-- The same for what the game remembers about how they play: see rules/Remembered.
+	REMEMBERED_LIMIT = { burst = 5, perSecond = 1 },
 	-- The least time between two messages about a player's cash or their progress.
 	PLAYER_SECONDS = 0.2,
 	-- The most things one build request can do. The same as in network.blink.
