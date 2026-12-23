@@ -17,6 +17,7 @@ local Leaderboards = require(ReplicatedStorage.Shared.rules.Leaderboards)
 local Net = require(ReplicatedStorage.Net)
 local New = require("../ui/New")
 local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
+local Round = require(ReplicatedStorage.Shared.util.Round)
 local Shape = require("../ui/components/Shape")
 local SimDebugClient = require(script.Parent.Parent.sim.SimDebugClient)
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
@@ -41,9 +42,9 @@ local STAND_IN = -1000
 
 -- `figure` is how wide the figure at a row's right end may be, in pixels, which the name stops short of.
 local STYLE: { [Key]: { icon: string, title: string, accent: Color3, figure: number } } = {
-	deepest = { icon = "drill", title = Strings.leaderboards.deepest, accent = Color3.fromHex("3DE8D0"), figure = 104 },
-	richest = { icon = "coin", title = Strings.leaderboards.richest, accent = Color3.fromHex("FFC931"), figure = 132 },
-	rarest = { icon = "gem", title = Strings.leaderboards.rarest, accent = Color3.fromHex("FF5FB8"), figure = 56 },
+	deepest = { icon = "drill", title = Strings.social.leaderboards.deepest, accent = Color3.fromHex("3DE8D0"), figure = 104 },
+	richest = { icon = "coin", title = Strings.social.leaderboards.richest, accent = Color3.fromHex("FFC931"), figure = 132 },
+	rarest = { icon = "gem", title = Strings.social.leaderboards.rarest, accent = Color3.fromHex("FF5FB8"), figure = 56 },
 }
 local OWN_TINT = Color3.fromHex("4DE8FF")
 local ROW_COLOR = Color3.fromHex("2A1C5C")
@@ -80,7 +81,7 @@ local function detail(key: Key, row: Row): string?
 	elseif key == "rarest" and row.item then
 		local item = Wording.item(row.item)
 		local variant = (Strings.variants :: any)[row.variant or ""]
-		return if variant then Text.fill(Strings.leaderboards.find, { variant = variant.name, item = item }) else item
+		return if variant then Text.fill(Strings.social.leaderboards.find, { variant = variant.name, item = item }) else item
 	end
 	return nil
 end
@@ -110,14 +111,14 @@ local function figure(key: Key, row: Row, height: number): { any }
 	local parts: { any } = {}
 	if key == "deepest" then
 		local palette = Theme.layers[row.value] or Theme.layers[1]
-		table.insert(parts, chip(Text.fill(Strings.leaderboards.layer, { layer = row.value }), palette.glow, height, 1))
+		table.insert(parts, chip(Text.fill(Strings.social.leaderboards.layer, { layer = row.value }), palette.glow, height, 1))
 		if row.extra > 0 then
 			table.insert(parts, Icon({ name = "recore", size = height, LayoutOrder = 2 }))
 			table.insert(
 				parts,
 				Label({
 					LayoutOrder = 3,
-					Text = Text.fill(Strings.leaderboards.recores, { count = row.extra }),
+					Text = Text.fill(Strings.social.leaderboards.recores, { count = row.extra }),
 					size = height - 4,
 					AutomaticSize = Enum.AutomaticSize.X,
 					Size = UDim2.fromOffset(0, height),
@@ -130,7 +131,8 @@ local function figure(key: Key, row: Row, height: number): { any }
 			parts,
 			Label({
 				LayoutOrder = 2,
-				Text = NumberFormat.cash(row.value),
+				-- To two significant figures from $1,000 up, as prices are: $65K.
+				Text = NumberFormat.cash(Round.price(row.value)),
 				size = height,
 				color = Theme.colors.gold,
 				AutomaticSize = Enum.AutomaticSize.X,
@@ -188,7 +190,7 @@ local function figure(key: Key, row: Row, height: number): { any }
 			parts,
 			Label({
 				LayoutOrder = 1,
-				Text = Strings.leaderboards.none,
+				Text = Strings.social.leaderboards.none,
 				size = height,
 				color = Theme.colors.muted,
 				AutomaticSize = Enum.AutomaticSize.X,
@@ -216,7 +218,7 @@ local function rowFrame(key: Key, row: Row, order: number, height: number): any
 		Shape.corner(CORNER),
 		Label({
 			Name = "Place",
-			Text = Text.fill(Strings.leaderboards.place, { place = row.place }),
+			Text = Text.fill(Strings.social.leaderboards.place, { place = row.place }),
 			size = 26,
 			color = if top then Theme.colors.white else Theme.colors.muted,
 			Position = UDim2.fromOffset(4, 0),

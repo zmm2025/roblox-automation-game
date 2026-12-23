@@ -14,8 +14,9 @@ local Strings = require(ReplicatedStorage.Shared.content.Strings)
 
 local LeaderboardService = {}
 
--- The deepest layer each player was last seen at, and when, by a count that only goes up.
-local reached: { [Player]: { deepest: number, at: number } } = {}
+-- What this server has seen of each player while they are here: see Leaderboards.remember.
+local memories: { [Player]: Leaderboards.Memory } = {}
+-- Goes up by one for each thing seen, so that lower came first.
 local count = 0
 local sent: Leaderboards.Boards? = nil
 -- Players who haven't been sent the boards yet.
@@ -23,15 +24,9 @@ local waiting: { [Player]: true } = {}
 -- For Studio: players who aren't there.
 local pretend: { Leaderboards.Standing } = {}
 
--- When a player was first seen at the layer they are at now.
-local function reachedAt(player: Player, deepest: number): number
-	local seen = reached[player]
-	if seen == nil or seen.deepest ~= deepest then
-		count += 1
-		seen = { deepest = deepest, at = count }
-		reached[player] = seen
-	end
-	return seen.at
+local function nextCount(): number
+	count += 1
+	return count
 end
 
 local function standings(): { Leaderboards.Standing }
@@ -39,11 +34,9 @@ local function standings(): { Leaderboards.Standing }
 	for _, player in Players:GetPlayers() do
 		local data = PlayerData.get(player)
 		if data then
-			local deepest = Leaderboards.reached(data.progress)
-			table.insert(
-				list,
-				Leaderboards.standing(player.UserId, player.DisplayName, data, reachedAt(player, deepest))
-			)
+			local standing = Leaderboards.standing(player.UserId, player.DisplayName, data)
+			memories[player] = Leaderboards.remember(memories[player], standing, nextCount)
+			table.insert(list, standing)
 		end
 	end
 	for _, standing in pretend do
@@ -94,6 +87,7 @@ function LeaderboardService.pretend(many: number)
 			reachedAt = -index,
 			lifetime = look.lifetime,
 			find = look.find,
+			foundAt = -index,
 		})
 	end
 	update()
@@ -109,7 +103,7 @@ function LeaderboardService.init()
 		waiting[player] = true
 	end)
 	PlayerData.released:Connect(function(player)
-		reached[player] = nil
+		memories[player] = nil
 		waiting[player] = nil
 	end)
 end

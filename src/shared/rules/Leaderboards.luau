@@ -2,7 +2,9 @@
 -- The three boards on the Top Level: Deepest Mine, Richest Miner and Rarest Find, for the players in this server only.
 -- The server works the lists out from what it knows of each player (see server/play/LeaderboardService) and sends them;
 -- clients only draw them (see client/play/Leaderboards). Nothing here is saved. Pure, so it can be tested.
---   local boards = Leaderboards.build({ Leaderboards.standing(userId, name, data, reachedAt) })
+--   local standing = Leaderboards.standing(userId, name, data)
+--   memory = Leaderboards.remember(memory, standing, nextCount)
+--   local boards = Leaderboards.build({ standing })
 
 local Content = require("../content/Content")
 local Lookup = require("./Lookup")
@@ -22,7 +24,12 @@ export type Standing = {
 	-- All the cash they have earned.
 	lifetime: number,
 	find: Find?,
+	-- When this server first saw them with `find`, by the same count.
+	foundAt: number,
 }
+
+-- What a server remembers of a player while they are in it, so that a Recore never lowers their place.
+export type Memory = { deepest: number, reachedAt: number, find: Find?, foundAt: number }
 
 -- One row on a board. `place` is shared by players who tie. `value` is the layer, the cash, or the find's sell value;
 -- `extra` is the Recores on Deepest Mine and 0 elsewhere. `item` and `variant` are only on Rarest Find, and missing for
@@ -83,16 +90,16 @@ local function counts(item: string, variant: string): boolean
 	return variant ~= Lookup.PLAIN or def.kind == "gem"
 end
 
--- Whether `a` is a rarer find than `b`: a rarer variant, then a higher sell value, then the order of the content, so
--- that the answer never depends on the order a table is walked in.
+-- Whether `a` is a better find than `b`: a higher sell value with its variant, then a rarer variant, then the order of
+-- the item ids, so that the answer never depends on the order a table is walked in.
 local function rarer(a: Find, b: Find): boolean
-	local tierA, tierB = tierOf(a.variant), tierOf(b.variant)
-	if tierA ~= tierB then
-		return tierA > tierB
-	end
 	local valueA, valueB = Leaderboards.findValue(a), Leaderboards.findValue(b)
 	if valueA ~= valueB then
 		return valueA > valueB
+	end
+	local tierA, tierB = tierOf(a.variant), tierOf(b.variant)
+	if tierA ~= tierB then
+		return tierA > tierB
 	end
 	return a.item < b.item
 end
@@ -113,18 +120,52 @@ function Leaderboards.bestFind(codex: { [string]: { [string]: boolean } }): Find
 	return best
 end
 
--- What a player's saved data says for the boards. `data` has the shape of server/save/SaveShape's Data.
-function Leaderboards.standing(user: number, name: string, data: any, reachedAt: number): Standing
+-- What a player's saved data says for the boards. `data` has the shape of server/save/SaveShape's Data. `reachedAt`
+-- and `foundAt` are 0 until `remember` fills them in.
+function Leaderboards.standing(user: number, name: string, data: any): Standing
 	local progress = data.progress
 	return {
 		user = user,
 		name = name,
 		deepest = Leaderboards.reached(progress),
 		recores = progress.recores or 0,
-		reachedAt = reachedAt,
+		reachedAt = 0,
 		lifetime = math.floor(data.wallet.lifetime or 0),
 		find = Leaderboards.bestFind(data.codex or {}),
+		foundAt = 0,
 	}
+end
+
+local function sameFind(a: Find?, b: Find?): boolean
+	if a == nil or b == nil then
+		return a == b
+	end
+	return a.item == b.item and a.variant == b.variant
+end
+
+-- Adds what this server has seen of a player to their standing, and returns what to remember next time. The deepest
+-- layer never goes down while they are here, as a Recore before a layer is done would lower what the save says.
+-- `reachedAt` and `foundAt` stay as first seen until the layer or the find changes. `nextCount` gives a number higher
+-- than any before.
+function Leaderboards.remember(memory: Memory?, standing: Standing, nextCount: () -> number): Memory
+	local kept: Memory
+	if memory == nil then
+		kept = { deepest = standing.deepest, reachedAt = nextCount(), find = standing.find, foundAt = nextCount() }
+	else
+		kept = table.clone(memory)
+		if standing.deepest > kept.deepest then
+			kept.deepest = standing.deepest
+			kept.reachedAt = nextCount()
+		end
+		if not sameFind(standing.find, kept.find) then
+			kept.find = standing.find
+			kept.foundAt = nextCount()
+		end
+	end
+	standing.deepest = kept.deepest
+	standing.reachedAt = kept.reachedAt
+	standing.foundAt = kept.foundAt
+	return kept
 end
 
 -- The deepest layer a player has reached. A Recore starts them on layer 1 again, but the layers they had done still
@@ -191,12 +232,12 @@ local function rarestFirst(a: Standing, b: Standing): boolean?
 		-- Anyone with a find is above anyone without.
 		return if findA == nil and findB == nil then nil else findA ~= nil
 	end
-	local result = compare(tierOf(findA.variant), tierOf(findB.variant), true)
+	local result = compare(Leaderboards.findValue(findA), Leaderboards.findValue(findB), true)
 	if result == nil then
-		result = compare(Leaderboards.findValue(findA), Leaderboards.findValue(findB), true)
+		result = compare(tierOf(findA.variant), tierOf(findB.variant), true)
 	end
-	if result == nil and findA.item ~= findB.item then
-		result = findA.item < findB.item
+	if result == nil then
+		result = compare(a.foundAt, b.foundAt, false)
 	end
 	return result
 end

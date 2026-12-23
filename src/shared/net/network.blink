@@ -416,7 +416,7 @@ enum WorldEventKind = "kind" {
 	-- owner.
 	Overcharge { plot: u8, floor: u8, endsAt: f64, helper: string(..32)? },
 	-- Someone else hit the player's Hyper Vein.
-	Helped { player: string(..32) },
+	Helped { player: string(..80) },
 	-- The server's event: the one running, if any, and when the next one starts.
 	Schedule { event: string(..32)?, startedAt: f64, endsAt: f64, nextAt: f64 },
 	-- Things to mine that have arrived, or all of them, when `all` is set.
@@ -427,9 +427,9 @@ enum WorldEventKind = "kind" {
 	-- It was mined out, or it went when its event ended.
 	StrikeGone { id: u16, mined: boolean },
 	-- Someone's Star Beacon on the Top Rim was lit, or grew from tier `from` to `tier`.
-	BeaconLit { plot: u8, from: u8, tier: u8, player: string(..32) },
+	BeaconLit { plot: u8, from: u8, tier: u8, player: string(..80) },
 	-- Someone else found a rare variant.
-	RareFind { player: string(..32), item: string(..32), variant: string(..32) },
+	RareFind { player: string(..80), item: string(..32), variant: string(..32) },
 	-- What the player got from cracking the Giant Geode: its gems, sold for `cash`, and Sparks.
 	Prize { event: string(..32), sparks: u32, cash: f64, gems: string(..32)[..8] },
 	-- Sparks for taking part in an event that has ended, and the cash it earned the player, never sent with nothing in
@@ -480,12 +480,14 @@ event Rush {
 
 -- Leaderboards --------------------------------------------------------------------------------------------------------
 
+-- A display name is up to 20 characters, and one in Japanese, Korean or Chinese takes 3 bytes a character, so a name
+-- has room for 80 bytes.
 -- One row on a Top Level leaderboard: see rules/Leaderboards. `user` is a UserId, or below -1000 for a Studio stand-in.
 -- `value` is the layer, the cash earned, or the find's sell value; `extra` is the Recores on Deepest Mine. `item` and
 -- `variant` are only on Rarest Find, and missing for a player with no find yet.
 struct LeaderRow {
 	user: f64,
-	name: string(..32),
+	name: string(..80),
 	place: u8,
 	value: f64,
 	extra: u16,

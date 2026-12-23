@@ -16,6 +16,7 @@ local function player(user: number, fields: { [string]: any }?): Standing
 		reachedAt = user,
 		lifetime = 0,
 		find = nil,
+		foundAt = user,
 	}
 	local given: { [string]: any } = fields or {}
 	for key, value in given do
@@ -67,17 +68,30 @@ describe("Leaderboards", function()
 		expect(places(deep.deepest)).toEqual({ 1, 1 })
 	end)
 
-	it("ranks finds by variant first, then by what they sell for", function()
+	it("ranks finds by what they sell for with their variant, so a plain Secret gem beats a Shiny", function()
 		local boards = Leaderboards.build({
 			player(1, { find = { item = "gem_secret", variant = "none" } }),
 			player(2, { find = { item = "sunstone_ore", variant = "shiny" } }),
 			player(3, { find = { item = "glowglass", variant = "shiny" } }),
 			player(4, { find = { item = "sunstone_ore", variant = "golden" } }),
 		})
-		expect(users(boards.rarest)).toEqual({ 4, 3, 2, 1 })
-		expect(boards.rarest[1].item).toBe("sunstone_ore")
-		expect(boards.rarest[1].variant).toBe("golden")
-		expect(boards.rarest[1].value).toBe(2 * 50)
+		-- 80,000, then 11 x 10 = 110, then 2 x 50 = 100, then 2 x 10 = 20.
+		expect(users(boards.rarest)).toEqual({ 1, 3, 4, 2 })
+		expect(boards.rarest[1].item).toBe("gem_secret")
+		expect(boards.rarest[1].variant).toBe("none")
+		expect(boards.rarest[1].value).toBe(80_000)
+	end)
+
+	it("breaks a tie in what finds sell for by variant, then by who found theirs first", function()
+		local boards = Leaderboards.build({
+			-- Both sell for 1,000: Emberstone x 50, and a plain Legendary gem.
+			player(1, { find = { item = "gem_legendary", variant = "none" } }),
+			player(2, { find = { item = "ember_ore", variant = "golden" } }),
+			player(3, { find = { item = "ember_ore", variant = "golden" }, foundAt = 9 }),
+			player(4, { find = { item = "ember_ore", variant = "golden" }, foundAt = 1 }),
+		})
+		expect(users(boards.rarest)).toEqual({ 4, 2, 3, 1 })
+		expect(places(boards.rarest)).toEqual({ 1, 2, 3, 4 })
 	end)
 
 	it("puts a player with no find yet last, with nothing to show", function()
@@ -143,11 +157,43 @@ describe("Leaderboards", function()
 			wallet = { lifetime = 65_100 },
 			codex = { sunstone_ore = { golden = false } },
 		}
-		local standing = Leaderboards.standing(42, "Ana", data, 3)
+		local standing = Leaderboards.standing(42, "Ana", data)
 		expect(standing.deepest).toBe(5)
 		expect(standing.recores).toBe(2)
 		expect(standing.lifetime).toBe(65_100)
 		expect(standing.find).toEqual({ item = "sunstone_ore", variant = "golden" })
 		expect(Leaderboards.reached({ deepest = 4, cleared = 0 })).toBe(4)
+	end)
+
+	it("keeps the deepest layer seen while a player is here, so a Recore never lowers it", function()
+		local count = 0
+		local function nextCount(): number
+			count += 1
+			return count
+		end
+		local function at(deepest: number, find: Leaderboards.Find?): Standing
+			return player(7, { deepest = deepest, find = find })
+		end
+		local first = at(5)
+		local memory = Leaderboards.remember(nil, first, nextCount)
+		local reachedAt = first.reachedAt
+		expect(first.deepest).toBe(5)
+		-- A Recore before layer 5 was done leaves the save saying 4.
+		local after = at(4)
+		memory = Leaderboards.remember(memory, after, nextCount)
+		expect(after.deepest).toBe(5)
+		expect(after.reachedAt).toBe(reachedAt)
+		-- Going deeper counts as getting there now.
+		local deeper = at(6)
+		memory = Leaderboards.remember(memory, deeper, nextCount)
+		expect(deeper.deepest).toBe(6)
+		expect(deeper.reachedAt > reachedAt).toBe(true)
+		-- A new best find is found now; the same one keeps its time.
+		local golden = { item = "sunstone_ore", variant = "golden" }
+		local found = at(6, golden)
+		memory = Leaderboards.remember(memory, found, nextCount)
+		local same = at(6, { item = "sunstone_ore", variant = "golden" })
+		Leaderboards.remember(memory, same, nextCount)
+		expect(same.foundAt).toBe(found.foundAt)
 	end)
 end)
