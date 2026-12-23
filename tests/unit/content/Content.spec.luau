@@ -270,6 +270,20 @@ describe("validate", function()
 		end
 	end)
 
+	-- A layer that ends on less than it has already asked for reads as a let-down.
+	it("ends every layer on the largest count of what its last quest asks for, on that layer", function()
+		for layer, list in Content.quests do
+			local last = list[#list].goal :: any
+			for number = 1, #list - 1 do
+				local goal = list[number].goal :: any
+				local same = goal.kind == last.kind and goal.item == last.item and goal.tag == last.tag
+				if same and goal.count >= last.count then
+					error(`layer {layer} quest {number} asks for {goal.count}, the last quest only {last.count}`)
+				end
+			end
+		end
+	end)
+
 	it("rounds every price of 1,000 or more to two significant figures", function()
 		local function check(what: string, amount: number)
 			if not Round.isRound(amount) then

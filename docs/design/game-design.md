@@ -99,7 +99,7 @@ Unlock cadence, for a player who mines by hand while saving up. `node scripts/ba
 
 | | Layer 1 | Layer 2 | Layer 3 | Layer 4 | Layer 5 | Layer 6 |
 | --- | --- | --- | --- | --- | --- | --- |
-| Time to finish | 9-12 min | 14-20 min | 18-28 min | 24-38 min | 30-45 min | 40-60 min |
+| Time to finish | 9-12 min | 14-20 min | 18-28 min | 24-38 min | 30-45 min | 35-60 min |
 | Middle gap between purchases | up to 20 s | up to 30 s | up to 45 s | up to 45 s | up to 45 s | up to 45 s |
 | 90th percentile gap | up to 60 s | up to 90 s | up to 120 s | up to 120 s | up to 120 s | up to 120 s |
 | Middle time a Core Quest goal takes | up to 60 s | up to 120 s | up to 200 s | up to 240 s | up to 240 s | up to 240 s |
