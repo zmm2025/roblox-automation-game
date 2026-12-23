@@ -10,7 +10,8 @@ describe("RecipeBook", function()
 	it("identifies the source rock for every drop, including the Storm Vein cycle", function()
 		for _, floor in Content.floors do
 			for _, node in floor.nodes do
-				for _, item in node.cycle or { node.item } do
+				local drops: { string } = node.cycle or { node.item }
+				for _, item in drops do
 					local way = RecipeBook.page(item).ways[1]
 					expect(way.nodeItem).toBe(node.item)
 					expect(#way.by).toBe(if item == "geode" then 1 else 2)
