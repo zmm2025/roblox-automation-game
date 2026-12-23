@@ -36,12 +36,9 @@ What is still open in v1, as of December 2026. Remove an entry when it is fixed 
 - **Other layers' floors are flat from afar:** only the open floors of the layer the player is in are drawn with relief. Floors on other layers, glimpsed across or down the shaft, keep the server's flat floor and pattern.
 - **Studio hung once with a playtest idle:** with every layer open, a factory on each and the relief drawn, Studio stopped answering for 20 s while nothing was being run, and the watchdog killed it. It did not happen again in the next playtest. The cause is not known.
 
-## Planned, not built
-
-- Server leaderboards.
-
 ## Not tested
 
+- **Leaderboards with real players:** the three Top Level boards have only been seen with one real player and pretend players from the `leaders` test command. Several real players, someone leaving, and headshots of other accounts have not been seen in play.
 - **Sound by ear:** levels were set from measurements. Nobody has listened to the game.
 - **The card's Upgrade button by touch and gamepad:** it was pressed by mouse and by F in Studio, and laid out in the phone layout with `pretend`, but no real tap or D-pad Right press has been tried.
 - **Clearing one cell by long press:** Shift-click empties one cell in Studio (one cell's 2 items, against 7 for the whole run); the long press goes through the same request but no real touch has tried it.

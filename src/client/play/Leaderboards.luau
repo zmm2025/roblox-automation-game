@@ -429,9 +429,9 @@ function LeaderboardsView.start()
 		local now = boards()
 		return {
 			drawn = shown,
-			deepest = table.clone(now.deepest),
-			richest = table.clone(now.richest),
-			rarest = table.clone(now.rarest),
+			deepest = table.clone(now["deepest" :: Key]),
+			richest = table.clone(now["richest" :: Key]),
+			rarest = table.clone(now["rarest" :: Key]),
 		}
 	end)
 end

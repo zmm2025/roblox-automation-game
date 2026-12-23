@@ -17,7 +17,8 @@ local function player(user: number, fields: { [string]: any }?): Standing
 		lifetime = 0,
 		find = nil,
 	}
-	for key, value in fields or {} do
+	local given: { [string]: any } = fields or {}
+	for key, value in given do
 		standing[key] = value
 	end
 	return standing
