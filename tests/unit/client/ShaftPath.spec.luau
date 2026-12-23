@@ -99,6 +99,18 @@ describe("ShaftPath", function()
 		end
 	end)
 
+	it("passes well away from the ledges between the two layers", function()
+		for floor = 3, WorldConfig.LAYER_COUNT do
+			local below, above = floorY(floor) + HEIGHT, WorldConfig.RIM_Y - HEIGHT
+			for step = 0, STEPS do
+				local at = ShaftPath.at(finish(coreShot(floor)), finish(BEACON), step / STEPS)
+				if at.y > below and at.y < above then
+					expect(at.z > LEDGE_Z + 25).toBe(true)
+				end
+			end
+		end
+	end)
+
 	it("never jumps", function()
 		local home: Point = { x = 20, y = floorY(6) + 9, z = 30 }
 		local last = ShaftPath.at(finish(HELD), finish(home), 0)

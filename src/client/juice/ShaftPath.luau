@@ -17,9 +17,10 @@ local SIZE = 96
 local MIDDLE = SIZE / 2
 local FLOOR_HEIGHT = 48
 local SLAB = 6
--- Out over the shaft: this far out from the cave's back wall, clear of the public ledges, and at least this far to one
--- side of the Core Drill but no nearer to the shaft's corners than the other.
-ShaftPath.SHAFT_Z = 118
+-- Out over the shaft: this far out from the cave's back wall, far enough past the public ledges that they go by as thin
+-- edges with the caves over them, and not as sheets across the view. And at least this far to one side of the Core Drill
+-- but no nearer to the shaft's corners than the other.
+ShaftPath.SHAFT_Z = 150
 local LEAST_ASIDE, MOST_ASIDE = 18, 38
 -- Anything out past this is over the shaft already.
 local OUT_Z = 112
@@ -56,7 +57,7 @@ end
 -- The point over the shaft that a way in or out of a cave goes by.
 local function gate(point: Point): Point
 	if isOut(point) then
-		return point
+		return { x = point.x, y = point.y, z = math.max(point.z, ShaftPath.SHAFT_Z) }
 	end
 	local across = point.x - MIDDLE
 	local side = if across < 0 then -1 else 1
@@ -70,8 +71,11 @@ local function gate(point: Point): Point
 	}
 end
 
--- From a cave to its gate. It rises and goes aside first, then out.
+-- From a cave to its gate. It rises and goes aside first, then out. From over the shaft it only goes out.
 local function leave(point: Point, by: Point, t: number): Point
+	if isOut(point) then
+		return { x = point.x, y = point.y, z = mix(point.z, by.z, smooth(t)) }
+	end
 	local aside = smooth(t / 0.55)
 	return {
 		x = mix(point.x, by.x, aside),
@@ -87,8 +91,8 @@ function ShaftPath.at(start: End, finish: End, t: number): Point
 	local first, last = start.place(fromGate), finish.place(toGate)
 	local starts = if isOut(from) then 0 else LEAVE_BY - OVERLAP
 	local ends = if isOut(to) then 1 else ENTER_FROM + OVERLAP
-	local out = if isOut(from) then first else start.place(leave(from, fromGate, math.min(t / LEAVE_BY, 1)))
-	local back = if isOut(to) then last else finish.place(leave(to, toGate, math.min((1 - t) / (1 - ENTER_FROM), 1)))
+	local out = start.place(leave(from, fromGate, math.min(t / LEAVE_BY, 1)))
+	local back = finish.place(leave(to, toGate, math.min((1 - t) / (1 - ENTER_FROM), 1)))
 	local along = smooth((t - starts) / (ends - starts))
 	-- Each part is how far it still is from its gate, on top of the way between the two.
 	return {

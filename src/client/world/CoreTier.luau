@@ -1,6 +1,6 @@
 --!strict
 -- The Core Drill grows with each Recore, on every plot, from the Recores attribute on its model: its crown on the Top
--- Level gets bigger, a collar of light spreads around the crown's foot, and the glowing parts of its intake, column and
+-- Level gets bigger, a collar of light spreads around its widest ring, and the glowing parts of its intake, column and
 -- crown on every floor take the colour for the number of Recores. It stops growing after Visuals.coreRecore.most of
 -- them. The crown stands on the Top Level over the shaft, so however big it gets it covers no cell and no lift.
 --
@@ -169,7 +169,9 @@ local function draw(plot: Plot, level: number, colorLevel: number?)
 	if color and width > 0 then
 		local collar = collarOf(plot, width * ART.halo)
 		collar.Color = color
-		collar.CFrame = CFrame.new(middle + Vector3.yAxis * COLLAR_STUDS / 2) * CFrame.Angles(0, 0, math.pi / 2)
+		-- Round the crown's widest ring, which hides all but its rim. The crown leans out from its foot, so on the deck
+		-- it was a bare disc lying in front of it.
+		collar.CFrame = CFrame.new(middle + Vector3.yAxis * ART.haloUp * scale) * CFrame.Angles(0, 0, math.pi / 2)
 		collar.Parent = plot.model
 	elseif plot.collar then
 		plot.collar.Parent = nil
