@@ -9,6 +9,8 @@ local Label = require("../components/Label")
 local New = require("../New")
 local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
 local Store = require("../../state/Store")
+local Strings = require(ReplicatedStorage.Shared.content.Strings)
+local Text = require(ReplicatedStorage.Shared.util.Text)
 local Theme = require("../Theme")
 local Viewport = require("../Viewport")
 local WorldGui = require("../components/WorldGui")
@@ -62,7 +64,9 @@ return function(at: () -> Vector3): any
 				end,
 				Text = function()
 					local amount = price()
-					return if amount < 0 then `+{NumberFormat.cash(-amount)}` else NumberFormat.cash(amount)
+					return if amount < 0
+						then Text.fill(Strings.hud.salePopup, { cash = NumberFormat.cash(-amount) })
+						else NumberFormat.cash(amount)
 				end,
 				color = function()
 					local amount = price()

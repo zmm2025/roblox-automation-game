@@ -143,7 +143,7 @@ describe("Wording", function()
 	it("says what the next level of each upgrade changes, beside what there is now", function()
 		expect(Wording.upgradeNext("pickaxe_power", 2, 0)).toBe("Next: 4 ore per hit (now 2)")
 		expect(Wording.upgradeNext("bigger_bag", 4, 0)).toBe("Next: holds 160 items (now 80)")
-		expect(Wording.upgradeNext("belt_speed", 1, 0)).toBe("Next: every belt moves 2x as fast")
+		expect(Wording.upgradeNext("belt_speed", 1, 0)).toBe("Next: Belts move 2x as fast")
 		-- Core Boost says what one more level is worth a second: a tenth of what sells at its normal price.
 		expect(Wording.upgradeNext("core_boost", 1, 100)).toBe("Next: +10% on all sales, about +$10/s")
 		expect(Wording.upgradeNext("core_boost", 11, 200)).toBe("Next: +10% on all sales, about +$10/s")

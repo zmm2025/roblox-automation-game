@@ -4,11 +4,15 @@
 -- "!" or one digit, and a pill just wide enough for more. Its width is worked out from what it says, not left to
 -- automatic sizing, which came out too wide inside a scaled button.
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
 local Label = require("./Label")
 local Motion = require("../Motion")
 local New = require("../New")
 local Props = require("../Props")
 local Shape = require("./Shape")
+local Strings = require(ReplicatedStorage.Shared.content.Strings)
+local Text = require(ReplicatedStorage.Shared.util.Text)
 local Theme = require("../Theme")
 
 export type Props = {
@@ -27,7 +31,11 @@ local WIDER = 9
 return function(props: Props): any
 	local function text(): string
 		local count = if props.count then props.count() else 0
-		return if count > MOST then `{MOST}+` elseif count > 0 then tostring(count) else "!"
+		local words = Strings.hud.badge
+		return if count > MOST
+			then Text.fill(words.more, { count = MOST })
+			elseif count > 0 then tostring(count)
+			else words.alert
 	end
 	return New("Frame")(Props.forward(props, {
 		Name = "Badge",
