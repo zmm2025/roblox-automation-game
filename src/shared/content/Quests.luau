@@ -152,7 +152,7 @@ local Quests: { { Quest } } = {
 	},
 	{
 		quest(sell("ember_ore", 150), { track("pickaxe_power", 6), track("bigger_bag", 8) }),
-		quest(sell("ember_ingot", 400), { building("generator") }),
+		quest(sell("ember_ingot", 700), { building("generator") }),
 		quest(have("generator", 1), { tier("assembler", 3) }, { "generator" }),
 		quest(sell("heat_engine", 600), { tier("cracker", 3) }),
 		quest(sell("glowglass", 5_000), { track("core_boost", 31) }, { "floor" }),
@@ -172,13 +172,13 @@ local Quests: { { Quest } } = {
 		quest(sell("volt_coil", 4_600), { track("core_boost", 121) }),
 		-- Solar Crowns from layer 3: nothing uses them up.
 		quest(sell("sun_prism", 600), { track("offline_vault", 4) }, { "floor" }),
-		quest(sell("storm_battery", 1_000), { down(6) }),
+		quest(sell("storm_battery", 850), { down(6) }),
 	},
 	{
 		quest(sell("stardust", 210), { building("tube_in"), building("tube_out") }),
-		quest(sell("starsteel", 1_200), { track("pickaxe_power", 8) }),
+		quest(sell("starsteel", 1_500), { track("pickaxe_power", 8) }),
 		quest(sell("pocket_star", 400), { track("core_boost", 191) }),
-		quest(gems(4_000), { { kind = "hyperVein", rate = 2 } }),
+		quest(gems(4_500), { { kind = "hyperVein", rate = 2 } }),
 		-- Sun Bars from layer 1, which the next quest's Starsteel can use.
 		quest(sell("sunstone_bar", 5_000), { recipe("boost_starsteel") }, { "floor" }),
 		quest(sell("starsteel", 3_000), { track("offline_vault", 5) }),
@@ -186,7 +186,7 @@ local Quests: { { Quest } } = {
 		quest(sell("starsteel", 6_000), { tier("generator", 3) }),
 		-- Seven Generators at Level 3 double the mine before the last goal.
 		quest(have("generator", 7, 3), { track("core_boost", 251) }, { "upgrade" }),
-		quest(sell("pocket_star", 1_200), { { kind = "finale" } }),
+		quest(sell("pocket_star", 1_100), { { kind = "finale" } }),
 	},
 }
 

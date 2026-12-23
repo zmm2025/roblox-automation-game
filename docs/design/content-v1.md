@@ -120,7 +120,7 @@ Node layouts (2 x 2 each, origin cell listed; the positions live in `src/shared/
 | 3 | 7 | Sell 300 gems (any) | Forge Level 3 |  |
 | 3 | 8 | Sell 800 `glow_lantern` | **Breakthrough to layer 4** |  |
 | 4 | 1 | Sell 150 `ember_ore` | Pickaxe Power level 6 and Bigger Bag levels 7 and 8 go on sale |  |
-| 4 | 2 | Sell 400 `ember_ingot` | Generator |  |
+| 4 | 2 | Sell 700 `ember_ingot` | Generator |  |
 | 4 | 3 | Have 1 `generator` on the plot | Crafter Level 3 | generator |
 | 4 | 4 | Sell 600 `heat_engine` | Geode Cracker Level 3 |  |
 | 4 | 5 | Sell 5,000 `glowglass` | 7 more Core Boost levels go on sale | floor |
@@ -135,17 +135,17 @@ Node layouts (2 x 2 each, origin cell listed; the positions live in `src/shared/
 | 5 | 6 | Sell 750 gems (any) | (Sparks only) |  |
 | 5 | 7 | Sell 4,600 `volt_coil` | 30 more Core Boost levels go on sale |  |
 | 5 | 8 | Sell 600 `sun_prism` | Offline Vault level 4 goes on sale | floor |
-| 5 | 9 | Sell 1,000 `storm_battery` | **Breakthrough to layer 6** |  |
+| 5 | 9 | Sell 850 `storm_battery` | **Breakthrough to layer 6** |  |
 | 6 | 1 | Sell 210 `stardust` | Cargo Tubes |  |
-| 6 | 2 | Sell 1,200 `starsteel` | Pickaxe Power level 8 goes on sale |  |
+| 6 | 2 | Sell 1,500 `starsteel` | Pickaxe Power level 8 goes on sale |  |
 | 6 | 3 | Sell 400 `pocket_star` | 70 more Core Boost levels go on sale |  |
-| 6 | 4 | Sell 4,000 gems (any) | Hyper Veins twice as often |  |
+| 6 | 4 | Sell 4,500 gems (any) | Hyper Veins twice as often |  |
 | 6 | 5 | Sell 5,000 `sunstone_bar` | Boosted recipe: Double Starsteel | floor |
 | 6 | 6 | Sell 3,000 `starsteel` | Offline Vault level 5 goes on sale |  |
 | 6 | 7 | Sell 900 `pocket_star` | 40 more Core Boost levels go on sale |  |
 | 6 | 8 | Sell 6,000 `starsteel` | Generator Level 3 |  |
 | 6 | 9 | Have 7 `generator` at Level 3 or higher on the plot | 20 more Core Boost levels go on sale | upgrade |
-| 6 | 10 | Sell 1,200 `pocket_star` | **Finale** |  |
+| 6 | 10 | Sell 1,100 `pocket_star` | **Finale** |  |
 
 Each breakthrough also pays Cash once: 4,550~ on reaching layer 2, 34,000~ on layer 3, 111,000~ on layer 4, 780,000~ on layer 5, and 8,000,000~ on layer 6. It buys two Drills and a Forge there. After a Recore, the breakthroughs pay again.
 
