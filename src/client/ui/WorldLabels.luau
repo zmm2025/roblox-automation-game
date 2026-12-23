@@ -128,8 +128,8 @@ local function frame()
 			height = height,
 			priority = entry.priority,
 		}
-		if LabelLayout.covered(rect, keepOut) then
-			-- Under the HUD: not drawn until it's clear of it.
+		if LabelLayout.covered(rect, keepOut) or LabelLayout.cutAtBottom(rect, screenHeight) then
+			-- Under the HUD, or half off the bottom: not drawn until it's clear.
 			gui.Size = HIDDEN
 			continue
 		end

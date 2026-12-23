@@ -77,6 +77,22 @@ describe("LabelLayout.covered", function()
 	end)
 end)
 
+describe("LabelLayout.cutAtBottom", function()
+	local function label(y: number): LabelLayout.Rect
+		return { x = 500, y = y, width = 190, height = 30, priority = 2 }
+	end
+
+	it("says a label half off the bottom of the screen is cut", function()
+		expect(LabelLayout.cutAtBottom(label(860), 865)).toBe(true)
+		expect(LabelLayout.cutAtBottom(label(875), 865)).toBe(true)
+	end)
+
+	it("leaves a label wholly on or wholly off the screen alone", function()
+		expect(LabelLayout.cutAtBottom(label(800), 865)).toBe(false)
+		expect(LabelLayout.cutAtBottom(label(900), 865)).toBe(false)
+	end)
+end)
+
 describe("which badges have their words", function()
 	local function badge(x: number, depth: number): LabelLayout.Badge
 		return { x = x, y = 300, height = 26, depth = depth }
