@@ -140,7 +140,7 @@ end
 --
 -- On a phone that can still reach the ghost, so there `ghost`, where the ghost is on the screen, is kept clear before
 -- anything else: the card goes to the first of those places clear of it, else beside it, slid along clear of the HUD,
--- covering as little of the HUD as it must.
+-- covering as little of the HUD as it must. A ghost too big to clear anywhere is covered as little as can be.
 function CardSpot.building(hud: Hud, size: Point, ghost: Rect?): Spot
 	local placed = hud.placed
 	local edge, gap = CardSpot.EDGE, CardSpot.GAP
@@ -175,15 +175,21 @@ function CardSpot.building(hud: Hud, size: Point, ghost: Rect?): Spot
 			table.insert(places, { x = one.left - edge - size.x, y = y })
 		end
 	end
-	-- Clear of the ghost first: the HUD it covers counts only between places that are clear of it.
-	local clear: { Point } = {}
+	-- Clear of the ghost first: the HUD it covers counts only between the places that cover least of it, which for a
+	-- ghost too big to clear is as little of it as can be.
+	local least = math.huge
+	local fewest: { Point } = {}
 	for _, place in places do
 		local left, top = kept(hud, size, place)
-		if covered(rect(left, top, size), ghost) == 0 then
-			table.insert(clear, place)
+		local cover = covered(rect(left, top, size), ghost)
+		if cover < least then
+			least = cover
+			fewest = { place }
+		elseif cover == least then
+			table.insert(fewest, place)
 		end
 	end
-	return pick(hud, obstacles, size, if #clear > 0 then clear else places)
+	return pick(hud, obstacles, size, fewest)
 end
 
 -- Beside a point on the screen: on its right, else its left, else under or over it, else at a corner of it, else as near

@@ -178,6 +178,7 @@ return function(
 					Label({
 						Name = "Words",
 						size = 17,
+						TextSize = small(17),
 						font = "body",
 						LayoutOrder = 2,
 						TextXAlignment = Enum.TextXAlignment.Left,
@@ -217,6 +218,7 @@ return function(
 					Label({
 						Name = "Before",
 						size = 17,
+						TextSize = small(17),
 						font = "bodyHeavy",
 						LayoutOrder = 1,
 						AutomaticSize = Enum.AutomaticSize.X,

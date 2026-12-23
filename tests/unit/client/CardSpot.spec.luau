@@ -142,6 +142,28 @@ describe("CardSpot", function()
 					expect(onScreen(hud, spot, size)).toBe(true)
 				end
 			end)
+
+			it(`keeps the part card off the middle of a ghost too big to clear, on {screen.name}`, function()
+				local hud = hudFor(screen, true)
+				local size = sizeOf(hud, PART)
+				local middle = { x = hud.screen.x / 2, y = hud.screen.y / 2 }
+				-- A 3 by 3 machine close to the camera, or a long belt drag, with its ring.
+				for _, ghostSize in { { x = 320, y = 200 }, { x = 420, y = 260 } } do
+					local ghost = {
+						left = middle.x - ghostSize.x / 2,
+						top = middle.y - ghostSize.y / 2,
+						right = middle.x + ghostSize.x / 2,
+						bottom = middle.y + ghostSize.y / 2,
+					}
+					local spot = CardSpot.building(hud, size, ghost)
+					local card =
+						{ left = spot.left, top = spot.top, right = spot.left + size.x, bottom = spot.top + size.y }
+					local centre =
+						{ left = middle.x - 30, top = middle.y - 30, right = middle.x + 30, bottom = middle.y + 30 }
+					expect(HudLayout.overlaps(card, centre)).toBe(false)
+					expect(onScreen(hud, spot, size)).toBe(true)
+				end
+			end)
 		end
 
 		it(`keeps a card beside something clear of the HUD and of the thing, on {screen.name}`, function()

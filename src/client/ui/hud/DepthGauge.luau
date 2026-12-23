@@ -66,7 +66,7 @@ local COMPACT = {
 	foot = 30,
 	footGap = 5,
 	footIcon = 0,
-	footText = 11,
+	footText = 13,
 	radius = 12,
 	-- "Top Level" on two lines, so it reads on a phone.
 	rim = 30,
