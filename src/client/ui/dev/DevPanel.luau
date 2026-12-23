@@ -212,7 +212,10 @@ local function Window(): any
 			radius = 0,
 			Position = UDim2.fromOffset(0, header + 8),
 			Size = UDim2.new(1, 0, 1, -header - statusHeight - 16),
-			pad = { left = 4, top = 4, right = 6, bottom = 8 },
+			pad = { left = 4, top = 4, right = 9, bottom = 8 },
+			-- The buttons are wide, so they swell further than most: under the pointer, and again while one waits for its
+			-- second press.
+			bleed = { left = 14, right = 14 },
 			frame = { Name = "Shortcuts" },
 			New("UIListLayout")({
 				SortOrder = Enum.SortOrder.LayoutOrder,
