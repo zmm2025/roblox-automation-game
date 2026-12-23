@@ -1,0 +1,45 @@
+{
+	"className": "Model",
+	"properties": {
+		"WorldPivotData": {
+			"OptionalCFrame": {
+				"position": [0, 0, 0],
+				"orientation": [
+					[1, 0, 0],
+					[0, 1, 0],
+					[0, 0, 1]
+				]
+			}
+		}
+	},
+	"attributes": {
+		"Kit": "leaderboard",
+		"FootprintX": 1,
+		"FootprintZ": 0.5,
+		"SourceHash": "45870f9a849f245acedcb8b358a8eadeb1c229e42f7ec06ad4ece63c8ef1d18a"
+	},
+	"children": [
+		{
+			"name": "Body",
+			"className": "MeshPart",
+			"properties": {
+				"Anchored": true,
+				"CFrame": [0, 0.025, -0.105, 1, 0, 0, 0, 1, 0, 0, 0, 1],
+				"CanCollide": false,
+				"CanQuery": false,
+				"CanTouch": false,
+				"CastShadow": true,
+				"CollisionFidelity": "Box",
+				"InitialSize": [3.6, 2.75, 1.17],
+				"Color": [1, 1, 1],
+				"Material": "SmoothPlastic",
+				"MeshId": "rbxassetid://115987776523571",
+				"RenderFidelity": "Automatic",
+				"Size": [3.6, 2.75, 1.17]
+			},
+			"attributes": {
+				"Role": "Body"
+			}
+		}
+	]
+}
