@@ -29,11 +29,13 @@ describe("Remembered", function()
 	end)
 
 	it("keeps only ids from the content tables, once each, and a floor there is", function()
-		local state = Remembered.clean({
-			hotbar = { "drill", "rocket", 7, "drill", "belt" },
-			told = { "travel", "say hello", false, "travel" },
+		-- What a client might send. The type checker wants a list's items to be alike.
+		local sent: any = {
+			hotbar = { "drill", "rocket", 7, "drill", "belt" } :: { any },
+			told = { "travel", "say hello", false, "travel" } :: { any },
 			floor = 99,
-		})
+		}
+		local state = Remembered.clean(sent)
 		expect(state.hotbar).toEqual({ "drill", "belt" })
 		expect(state.told).toEqual({ "travel" })
 		expect(state.floor).toBe(#Content.floors)
