@@ -27,6 +27,7 @@ node tools/studio/cli.mjs <command> [--studio <id|name>] [--timeout <ms>]
 | `call <tool> [JSON \| @file \| -]` | Calls any Studio tool. `studio_id` is filled in. |
 | `tools` | Lists the tools `call` can use. |
 | `test-multiplayer --players N [--args JSON]` | Runs a server and N clients. See below. |
+| `align [--tolerance px] [--out x.json]` | Lists every icon and label in the playtest that is off the centre line it should share. See [Checking alignment](#checking-alignment). |
 | `hold [--stop]` | Keeps the connection to Studio open. Other commands start this in the background by themselves. |
 
 Two more scripts sit beside the CLI: `lock.mjs` shares Studio between sessions, and `audio.ps1` mutes it. See below.
@@ -109,6 +110,24 @@ pwsh -NoProfile -File tools/studio/audio.ps1 watch -Minutes 30
 ```
 
 It mutes only Roblox Studio in the Windows volume mixer and prints one line per Studio, such as `12024 RobloxStudioBeta muted=True volume=1.00`. `test-multiplayer` opens new Studio windows that start unmuted, so run `watch` in the background around it: it re-mutes every Studio window every 0.4 seconds. Leave Studio muted when finished, and tell the owner it is muted.
+
+## Checking alignment
+
+`align` looks at everything shown under the player's GUI in a running playtest and lists each icon or label that is more than `1.5` pixels (or `--tolerance`) off the centre line it should share, then how many pairs it measured. It exits with 1 when it finds any. Open the screen first, with the client commands below (`openScreen`, `quests`, `find`, `tip`, `pretend` for the phone layout), then run it.
+
+```
+node tools/studio/cli.mjs align
+Modal.Window.TitleBar.Icon: centre y 37.6 vs 33.6 (+4 px), nudged in Modal.Window.TitleBar
+1 fault in 412 pairs measured, 230 icons and labels in 96 containers.
+```
+
+It measures what is drawn, not the boxes: an icon drawn from shapes by the union of its shapes and their outlines, an icon from the art by where its art is drawn on its square (`content` in `IconAtlas.luau`), and text by its line of glyphs. Within one container it expects:
+
+- an icon beside a label or another icon, overlapping it in height, to share its middle height (and likewise an icon over a label, both centred across, to share its middle across);
+- anything whose box is centred in its container to draw centred in it;
+- anything big and within `6` pixels of its container's centre, with nothing beside it on that axis, to be centred: that is a pixel nudge.
+
+Text aligned left or right is not expected to centre across. [align.luau](align.luau) measures, inside Studio, and [align.mjs](align.mjs) decides; `--out` saves what was measured.
 
 ## Testing shortcuts
 
