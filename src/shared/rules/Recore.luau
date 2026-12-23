@@ -27,6 +27,12 @@ function Recore.isAvailable(progress: Progress.State): boolean
 	return progress.deepest > layer or Progress.isLayerDone(progress, layer)
 end
 
+-- Whether the game has offered the player a Recore yet: it can be done now, or one has been. Until then the HUD and the
+-- menus keep quiet about it. `ready` is isAvailable's answer, and `recores` how many they have done.
+function Recore.isOffered(ready: boolean, recores: number): boolean
+	return ready or recores > 0
+end
+
 -- How the Star Beacon looks, or nil before the finale.
 function Recore.beacon(progress: Progress.State): StarBeacon.Tier?
 	return StarBeacon[progress.beacon]

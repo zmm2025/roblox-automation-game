@@ -1,7 +1,7 @@
 --!strict
 -- Signs over the things that take the player or their items to another floor. Over the lift pad on the player's floor,
 -- a button for each floor next to it ("Up to Layer 1", "Down to Layer 3") rides there when tapped. Over the pad on the
--- Top Rim, a button rides home. Each Item Lift says, as plain words that are no button, where it sends items, or that
+-- Top Level, a button rides home. Each Item Lift says, as plain words that are no button, where it sends items, or that
 -- its far end can't take any more.
 --
 -- Signs are part of the world: whatever stands in front of one hides it, and a machine's status badge always wins over
@@ -46,7 +46,7 @@ local BUTTON_RING = Color3.fromHex("#5fd8ff")
 local BUTTON_GAP_STUDS = 0.4
 -- The most each button is drawn, in design pixels high: big enough to tap, and no bigger however close.
 local BUTTON_MOST_PIXELS = 40
--- How high over the Rim's pad its button is.
+-- How high over the Top Level's pad its button is.
 local RIM_PAD_HEIGHT = 6
 local RIM_PAD = "RimSpawn"
 -- A button's floor that means home.
@@ -222,7 +222,7 @@ local function showPad(at: Vector3?, rides: { { floor: number, text: string } })
 	sign.gui.Enabled = true
 end
 
--- Where the button over the Rim's pad goes.
+-- Where the button over the Top Level's pad goes.
 local function rimPadTop(): Vector3?
 	if rimPad == nil or rimPad.Parent == nil then
 		local found = workspace:FindFirstChild(RIM_PAD, true)
@@ -237,7 +237,7 @@ local function look()
 	local deepest = Store.deepestFloor()
 	local here = Store.currentFloor()
 	if plotIndex and Travel.onRim() then
-		-- Up here the floors' pads are under the deck. The Rim's pad rides home.
+		-- Up here the floors' pads are under the deck. The Top Level's pad rides home.
 		showPad(rimPadTop(), { { floor = HOME, text = Strings.travel.homePad } })
 	elseif plotIndex and deepest >= 2 and here >= 1 and here <= deepest then
 		-- Only the pad on the player's floor, which offers the floors next to it: the others can't be seen from it.

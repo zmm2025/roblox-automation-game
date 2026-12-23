@@ -40,6 +40,8 @@ export type Input = {
 	jump: Rect?,
 	-- How many buttons the menu has.
 	railButtons: number?,
+	-- Studio's Dev tab, in the top bar past Roblox's buttons: everything keeps clear of it as of them (see DevLayout).
+	devTab: Rect?,
 }
 
 export type Placed = {
@@ -189,7 +191,8 @@ function HudLayout.place(input: Input): Placed
 	local width, height, strip = input.width, input.height, input.strip
 	local margin, top, gap = look.margin, look.top, look.gap
 
-	local roblox = if strip.height > 0 and strip.left > 0 then rect(0, 0, strip.left, strip.height) else nil
+	local robloxRight = if input.devTab then math.max(strip.left, input.devTab.right) else strip.left
+	local roblox = if strip.height > 0 and robloxRight > 0 then rect(0, 0, robloxRight, strip.height) else nil
 	local beyond = if strip.height > 0 and strip.right < width - 1
 		then rect(strip.right, 0, width - strip.right, strip.height)
 		else nil

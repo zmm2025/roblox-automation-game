@@ -1,5 +1,5 @@
 --!strict
--- The event stage on the Top Rim, where the Giant Geode stands. Its band takes the colour of the server event that's
+-- The event stage on the Top Level, where the Giant Geode stands. Its band takes the colour of the server event that's
 -- running. The model can't be stood on, so a flat round floor at the height of its deck goes with it. It's put away
 -- while the camera is below layer 1, where it can't be seen.
 

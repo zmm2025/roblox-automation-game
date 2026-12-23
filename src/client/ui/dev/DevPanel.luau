@@ -1,7 +1,7 @@
 --!strict
 --# selene: allow(mixed_table)
 -- Studio's developer panel: buttons for the testing shortcuts in server/play/PlayDebug, so they need no typing. Only
--- made in a Studio playtest, never in a live game. A "Dev" tab on a screen edge (see DevLayout) and the K key open and
+-- made in a Studio playtest, never in a live game. A "Dev" tab in the top bar (see DevLayout) and the K key open and
 -- close it; "Hide tab" takes the tab away until the next playtest, and so does setting workspace's DevPanelHidden
 -- attribute, for clean screenshots. The buttons are in DevButtons; the server checks each request against
 -- shared/dev/DevCommands before it runs it.
@@ -277,6 +277,12 @@ local function Tab(): any
 end
 
 local function View(): any
+	-- The HUD keeps clear of the tab in the top bar, as of Roblox's own buttons.
+	Vide.effect(function()
+		local tab = placed().tab
+		local shown = not tabHidden() and not markedHidden() and tab.bottom <= Viewport.strip().height
+		Viewport.devTab(if shown then tab else nil)
+	end)
 	return ScalingRoot({
 		name = "Dev",
 		zIndex = Theme.zIndex.dev,

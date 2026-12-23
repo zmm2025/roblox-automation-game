@@ -45,7 +45,7 @@ local Tuning = {
 	},
 	-- A plot's first Shiny comes when this many of a quest's items are sold.
 	firstShiny = { layer = 1, quest = 3, sold = 5, variant = "shiny" },
-	-- Every `entries` claimed in the Codex add this much variant luck.
+	-- Every `entries` found in the Codex, claimed or not, add this much variant luck.
 	codexLuck = { entries = 10, permille = 10 },
 
 	-- Sparks paid for each of these. The first two are for each item, when it is claimed in the Codex.

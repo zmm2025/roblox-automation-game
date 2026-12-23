@@ -37,8 +37,8 @@ return function(): any
 	end)
 
 	local function present(): boolean
-		-- A rare find's moment goes over it.
-		return Store.moment() ~= nil and not Store.buildActive() and Store.cinematic() == nil and Store.reveal() == nil
+		-- Only while it has the notices' place (see NoticeTurn). A rare find's moment goes over it.
+		return Store.moment() ~= nil and Lane.cardKind() == "moment" and Store.reveal() == nil
 	end
 
 	local function text(key: "title" | "name"): () -> string

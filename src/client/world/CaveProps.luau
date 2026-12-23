@@ -2,9 +2,9 @@
 -- Dresses the caves in view with what src/shared/Scenery lists: the layer the player is in and the ones either side of
 -- it, with the small things and the lights only on the floor the player is on. It goes by the player rather than the
 -- camera (see camera/Viewer), and a plot's small things and lights stay a little past the reach that brought them in:
--- going by the camera, as it turned, swapped them in and out and the lights went off and on. From up on the Top Rim, where the Star Beacons and the event
--- stage are, only the big things of layer 1 show, as little more of the caves can be seen from there. Only for show,
--- so each client has its own.
+-- going by the camera, as it turned, swapped them in and out and the lights went off and on. From up on the Top Level,
+-- where the Star Beacons and the event stage are, only the big things of layer 1 show, as little more of the caves can
+-- be seen from there. Only for show, so each client has its own.
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -26,7 +26,7 @@ local LANTERN_LIGHT = Color3.fromHex("#ffd071")
 -- once shown go when it's this much further.
 local PLOT_REACH = 130
 local PLOT_KEEP = 25
--- The camera is up on the Rim this far over its deck.
+-- The camera is up on the Top Level this far over its deck.
 local RIM_STUDS = 2
 
 -- What is on show, by plot or corner, and layer.
@@ -119,7 +119,7 @@ function CaveProps.start()
 	end
 
 	local function refresh(eye: Vector3)
-		-- Layer 0 is the Rim, where only layer 1 is near and nothing is close at hand.
+		-- Layer 0 is the Top Level, where only layer 1 is near and nothing is close at hand.
 		local layer = if eye.Y >= WorldConfig.RIM_Y + RIM_STUDS then 0 else WorldConfig.layerOfY(eye.Y)
 		for index = 1, WorldConfig.PLOT_COUNT do
 			local plot = plots:FindFirstChild(`Plot{index}`)

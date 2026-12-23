@@ -274,7 +274,8 @@ CardSpot.POINTER = { x = 22, y = 24 }
 
 -- Always at the same place by the pointer, down and to the right of it, and slid along to stay on the screen, under the
 -- chips along the top. It never jumps to another side, so it is always where the eye expects it. Near the bottom of
--- the screen it slides up clear of the build bar, the tools and the notices, so that it never covers them.
+-- the screen it slides up clear of the build bar, the tools and the notices, and near the left edge it slides right
+-- clear of the cash, the bag and the menu, so that it never covers them.
 function CardSpot.pointer(hud: Hud, size: Point, point: Point): Spot
 	local placed = hud.placed
 	local edge = CardSpot.EDGE
@@ -287,23 +288,89 @@ function CardSpot.pointer(hud: Hud, size: Point, point: Point): Spot
 			table.insert(below, one)
 		end
 	end
+	-- Down the left: always right past them, so the card stays at the pointer's height. The menu slides away while
+	-- building.
+	local beside: { [Rect]: boolean } = {}
+	for _, one in { placed.cash, placed.bag, if placed.bar then nil else placed.rail } :: { Rect? } do
+		if one then
+			table.insert(below, one)
+			beside[one] = true
+		end
+	end
 	for _, one in (hud.extra or {}) :: { Rect } do
 		table.insert(below, one)
 	end
+	-- Down the right: the Core Quest and Rush cards, the guide's line under them, and the layer buttons. Left past them or
+	-- down under them, whichever is the shorter way.
+	local right: { Rect } = {}
+	for _, one in { placed.order, placed.guide, placed.rush, placed.gauge } :: { Rect? } do
+		if one then
+			table.insert(right, one)
+		end
+	end
+	local lowest = hud.screen.y - edge - size.y
 	-- Up past one of them, or right past it where that is the shorter way, as past the tools down the left of a phone.
 	-- Each slide can bring it onto another of them: a few passes settle it.
 	local rightmost = hud.screen.x - edge - size.x
-	for _ = 1, #below + 1 do
+	for _ = 1, #below + #right + 1 do
 		local moved = false
 		for _, one in below do
 			if covered(rect(left, top, size), one) > 0 then
 				local lifted = math.max(topmost, one.top - edge - size.y)
 				local pushed = one.right + edge
 				local canPush = pushed <= rightmost and pushed > left
-				if canPush and (lifted >= top or pushed - left < top - lifted) then
+				if canPush and (beside[one] or lifted >= top or pushed - left < top - lifted) then
 					left, moved = pushed, true
 				elseif lifted < top then
 					top, moved = lifted, true
+				end
+			end
+		end
+		for _, one in right do
+			if covered(rect(left, top, size), one) > 0 then
+				-- Only to a place clear of everything else, so it can't slide back onto the cash or the build bar.
+				local function clear(x: number, y: number): boolean
+					for _, other in below do
+						if covered(rect(x, y, size), other) > 0 then
+							return false
+						end
+					end
+					for _, other in right do
+						if covered(rect(x, y, size), other) > 0 then
+							return false
+						end
+					end
+					return true
+				end
+				local dropped = one.bottom + edge
+				-- Left past it, down under it, or down under it and left of whatever stands beside it there.
+				local wall = left
+				for _, other in right do
+					if other.top < dropped + size.y and other.bottom > dropped then
+						wall = math.min(wall, other.left - edge - size.x)
+					end
+				end
+				local best: { x: number, y: number }? = nil
+				local bestMove = math.huge
+				for _, spot in
+					{ { x = one.left - edge - size.x, y = top }, { x = left, y = dropped }, { x = wall, y = dropped } }
+				do
+					local move = math.abs(spot.x - left) + math.abs(spot.y - top)
+					if
+						spot.x >= edge
+						and spot.y <= lowest
+						and move > 0
+						and move < bestMove
+						and clear(spot.x, spot.y)
+					then
+						best, bestMove = spot, move
+					end
+				end
+				if best then
+					left, top, moved = best.x, best.y, true
+				elseif lowest > top and clear(left, lowest) then
+					-- Nowhere clear of everything: as low as it goes, off the cards at least.
+					top, moved = lowest, true
 				end
 			end
 		end

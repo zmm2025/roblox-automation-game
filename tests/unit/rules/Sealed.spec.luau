@@ -12,7 +12,7 @@ describe("Sealed.isOff", function()
 		expect(Sealed.isOff(WorldConfig.LAYER_COUNT, 1, true)).toBe(true)
 	end)
 
-	it("leaves them be on an open layer, the Rim, in the pool, or while falling", function()
+	it("leaves them be on an open layer, the Top Level, in the pool, or while falling", function()
 		expect(Sealed.isOff(3, 3, true)).toBe(false)
 		expect(Sealed.isOff(1, 1, true)).toBe(false)
 		expect(Sealed.isOff(0, 1, true)).toBe(false)

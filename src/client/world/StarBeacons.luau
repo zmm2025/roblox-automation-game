@@ -1,11 +1,11 @@
 --!strict
--- The Star Beacons on the Top Rim, one over the plot of each player who has finished the last layer, drawn from the
+-- The Star Beacons on the Top Level, one over the plot of each player who has finished the last layer, drawn from the
 -- BeaconTier attribute on each plot's model. Each is stacked from its three models (see BeaconStack), tinted with its
 -- tier's colour, with its star turning and its shards bobbing.
 --
--- They are drawn whole while the camera is up on the Rim. From floor 1, under the Rim's deck, only the crown and one
--- stretched segment are drawn, as the base is out of sight, and that segment with its windows matte, as glowing they
--- would stretch into a beam of light; and from deeper down, nothing.
+-- They are drawn whole while the camera is up on the Top Level. From floor 1, under the Top Level's deck, only the
+-- crown and one stretched segment are drawn, as the base is out of sight, and that segment with its windows matte, as
+-- glowing they would stretch into a beam of light; and from deeper down, nothing.
 --
 -- Glow is an accent: the star, the trim and the windows, which are dimmer than other Neon as they are wide. The light
 -- only reaches the star and the top of the tower, so that the tower keeps its colours.
@@ -128,7 +128,7 @@ local function tierAttribute(plotIndex: number): number
 	return if type(tier) == "number" then math.clamp(tier, 0, #StarBeacon) else 0
 end
 
--- Where a plot's Beacon stands, on the Rim's deck, facing the middle of the shaft.
+-- Where a plot's Beacon stands, on the Top Level's deck, facing the middle of the shaft.
 function StarBeacons.groundOf(plotIndex: number): CFrame
 	local x, y, z = WorldConfig.plotToWorldXYZ(plotIndex, WorldConfig.FLOOR_SIZE / 2, WorldConfig.RIM_Y, ART.backStuds)
 	local at = Vector3.new(x, y, z)

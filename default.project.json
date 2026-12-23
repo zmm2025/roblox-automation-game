@@ -78,7 +78,7 @@
 				"CharacterMaxSlopeAngle": 89,
 				"CharacterUseJumpPower": false,
 				"CharacterWalkSpeed": 16,
-				"EnableMouseLockOption": true,
+				"EnableMouseLockOption": false,
 				"LoadCharacterAppearance": true
 			},
 			"StarterPlayerScripts": {

@@ -238,7 +238,7 @@ Everything the HUD displays flows through `src/client/state/Store`. Network hand
 - All remotes are rate limited per player.
 - Position checks for hand mining, selling, and player lifts use the server's view of the character with generous tolerances; failures are dropped silently rather than kicking the player.
 - The server never creates building or item `Instance`s, so nothing an exploiter deletes locally affects authority.
-- Developer shortcuts (`PlayDebug` and `SimDebug`) exist only behind `RunService:IsStudio()` and have no remotes in live servers. In Studio, press K or click the "Dev" tab to open the developer panel; it calls a Studio-only `DevPanel` RemoteFunction, and the server accepts only the commands and argument ranges in `shared/dev/DevCommands`. Chat commands in Studio: `/cash`, `/sparks`, `/quest`, `/layer`, `/recore`, `/rebuild`, `/away`, `/factory`, `/variant`, `/event` (including `/event end` and `miniMeteor`), `/hyper`, and `/rush`.
+- Developer shortcuts (`PlayDebug` and `SimDebug`) exist only behind `RunService:IsStudio()` and have no remotes in live servers. In Studio, press K or click the "Dev" tab in the top bar to open the developer panel; it calls a Studio-only `DevPanel` RemoteFunction, and the server accepts only the commands and argument ranges in `shared/dev/DevCommands`. Chat commands in Studio: `/cash`, `/sparks`, `/quest`, `/layer`, `/recore`, `/rebuild`, `/away`, `/factory`, `/variant`, `/event` (including `/event end` and `miniMeteor`), `/hyper`, and `/rush`.
 
 ## 7. Test plan
 
