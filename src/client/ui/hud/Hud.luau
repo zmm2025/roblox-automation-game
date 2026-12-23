@@ -320,13 +320,14 @@ local function Layout(compact: boolean): any
 			onActivated = function()
 				Store.toggleScreen("settings")
 			end,
-			-- The d-pad's down opens it on a gamepad. Under its corner: over it is Roblox's top bar.
+			-- The d-pad's down opens it on a gamepad. Small, in its bottom corner, where the round gear leaves room: over
+			-- it is Roblox's top bar, and under it the Top Level button.
 			KeyHint({
 				action = "OpenSettings",
-				size = if compact then 18 else 24,
+				size = if compact then 13 else 16,
 				gamepadOnly = true,
 				AnchorPoint = Vector2.new(0, 1),
-				Position = UDim2.new(0, -7, 1, 7),
+				Position = UDim2.new(0, -10, 1, 4),
 				ZIndex = 6,
 			}),
 		}),
