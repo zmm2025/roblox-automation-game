@@ -53,7 +53,7 @@ local boards = Vide.source({ deepest = {}, richest = {}, rarest = {} } :: { [Key
 -- The board models with SurfaceGuis on them, and how to take those away.
 local drawn: { [Model]: () -> () } = {}
 
--- The face of a flat part that looks out of its model: across its thinnest side, away from the model's middle.
+-- The face of a flat part that looks out of its model: across its thinnest side, away from a point behind it.
 function LeaderboardsView.outwardFace(part: BasePart, middle: Vector3): Enum.NormalId
 	local size = part.Size
 	local axis: Enum.NormalId, negative: Enum.NormalId, direction: Vector3
@@ -311,7 +311,8 @@ local function draw(model: Model, key: Key)
 		return
 	end
 	local style = STYLE[key]
-	local middle = (model:GetBoundingBox()).Position
+	-- The board's pivot is at its foot, behind both faces.
+	local middle = model:GetPivot().Position
 	local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
 
 	local headGui = surface(header, middle)
