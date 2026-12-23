@@ -141,6 +141,9 @@ end
 -- On a phone that can still reach the ghost, so there `ghost`, where the ghost is on the screen, is kept clear before
 -- anything else: the card goes to the first of those places clear of it, else beside it, slid along clear of the HUD,
 -- covering as little of the HUD as it must. A ghost too big to clear anywhere is covered as little as can be.
+-- How far round the middle of a ghost too big to clear the card keeps clear, in design pixels.
+local MIDDLE = 30
+
 function CardSpot.building(hud: Hud, size: Point, ghost: Rect?): Spot
 	local placed = hud.placed
 	local edge, gap = CardSpot.EDGE, CardSpot.GAP
@@ -175,21 +178,56 @@ function CardSpot.building(hud: Hud, size: Point, ghost: Rect?): Spot
 			table.insert(places, { x = one.left - edge - size.x, y = y })
 		end
 	end
-	-- Clear of the ghost first: the HUD it covers counts only between the places that cover least of it, which for a
-	-- ghost too big to clear is as little of it as can be.
-	local least = math.huge
-	local fewest: { Point } = {}
-	for _, place in places do
-		local left, top = kept(hud, size, place)
-		local cover = covered(rect(left, top, size), ghost)
-		if cover < least then
-			least = cover
-			fewest = { place }
-		elseif cover == least then
-			table.insert(fewest, place)
+	-- And in the corners the HUD leaves between any two of its pieces, for a ghost that leaves little room.
+	for _, across in obstacles do
+		for _, down in obstacles do
+			for _, y in { down.bottom + edge, down.top - edge - size.y } do
+				table.insert(places, { x = across.right + edge, y = y })
+				table.insert(places, { x = across.left - edge - size.x, y = y })
+			end
 		end
 	end
-	return pick(hud, obstacles, size, fewest)
+	-- Clear of the ghost and the HUD first. Where there is no such place, as for a big machine close to the camera, the
+	-- card covers as little of the ghost as it can and keeps off its middle, where the cell being built on is, before it
+	-- goes over the HUD's buttons, the build bar's slots most of all, which the player taps. Only where that can't be
+	-- done either does it go clear of the ghost over the least HUD, or else cover the least ghost.
+	local middle = {
+		left = (ghost.left + ghost.right) / 2 - MIDDLE,
+		top = (ghost.top + ghost.bottom) / 2 - MIDDLE,
+		right = (ghost.left + ghost.right) / 2 + MIDDLE,
+		bottom = (ghost.top + ghost.bottom) / 2 + MIDDLE,
+	}
+	local clear: { Point } = {}
+	local least, fewest = math.huge, nil :: Point?
+	local leastAny, fewestAny: { Point } = math.huge, {}
+	for _, place in places do
+		local left, top = kept(hud, size, place)
+		local spot = rect(left, top, size)
+		local cover = covered(spot, ghost)
+		local onHud = 0
+		for _, one in obstacles do
+			onHud += covered(spot, one)
+		end
+		if cover == 0 then
+			if onHud == 0 then
+				return { left = left, top = top }
+			end
+			table.insert(clear, place)
+		end
+		if onHud == 0 and cover < least and covered(spot, middle) == 0 then
+			least, fewest = cover, place
+		end
+		if cover < leastAny then
+			leastAny, fewestAny = cover, { place }
+		elseif cover == leastAny then
+			table.insert(fewestAny, place)
+		end
+	end
+	if fewest then
+		local left, top = kept(hud, size, fewest)
+		return { left = left, top = top }
+	end
+	return pick(hud, obstacles, size, if #clear > 0 then clear else fewestAny)
 end
 
 -- Beside a point on the screen: on its right, else its left, else under or over it, else at a corner of it, else as near

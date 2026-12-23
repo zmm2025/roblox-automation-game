@@ -164,6 +164,23 @@ describe("CardSpot", function()
 					expect(onScreen(hud, spot, size)).toBe(true)
 				end
 			end)
+
+			it(
+				`keeps the part card off the build bar beside a big ghost close to the camera, on {screen.name}`,
+				function()
+					local hud = hudFor(screen, true)
+					-- The Drill's card as Studio drew it on that phone, in design pixels.
+					local size = { x = 210, y = 104 }
+					local w, h = hud.screen.x, hud.screen.y
+					-- As seen in Studio at 780 by 360: a Drill's ghost from the camera's nose fills the middle and the right.
+					local ghost = { left = w * 0.36, top = 0, right = w * 0.74, bottom = h * 0.9 }
+					local spot = CardSpot.building(hud, size, ghost)
+					local card =
+						{ left = spot.left, top = spot.top, right = spot.left + size.x, bottom = spot.top + size.y }
+					expect(HudLayout.overlaps(card, hud.placed.bar :: any)).toBe(false)
+					expect(onScreen(hud, spot, size)).toBe(true)
+				end
+			)
 		end
 
 		it(`keeps a card beside something clear of the HUD and of the thing, on {screen.name}`, function()
