@@ -11,9 +11,11 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local IconAtlas = require(ReplicatedStorage.Shared.content.IconAtlas) :: any
 
--- How far below the middle of a line of text the middle of its capitals is drawn, as a share of the text size, by
--- font family. Measured in Studio from captures of each font's capitals (see docs/design/ux-spec.md).
-local FONT_CENTRE: { [string]: number } = {}
+-- How far below the middle of a line of text the middle of its capitals is drawn, as a share of the line's height, by
+-- font family. From each font's own metrics, with the line as tall as its ascender and descender: Fredoka One
+-- (ascender 974, descender 236, capitals 733 of 1000) draws them 0.0025 em low, Builder Sans (980, 280, 700) dead
+-- centre. Both are well under a pixel, so Label needs no correction.
+local FONT_CENTRE: { [string]: number } = { FredokaOne = 0.0025 / 1.21, BuilderSans = 0 }
 
 local root = Players.LocalPlayer:WaitForChild("PlayerGui")
 local screen = workspace.CurrentCamera.ViewportSize
@@ -121,8 +123,8 @@ local function glyphRect(label: TextLabel | TextButton): Rect
 		elseif label.TextYAlignment == Enum.TextYAlignment.Bottom then box.y + box.h - height
 		else box.y + (box.h - height) / 2
 	local family = string.match(label.FontFace.Family, "([%w_]+)%.json$") or label.FontFace.Family
-	local textSize = height / math.max(1, #string.split(label.ContentText, "\n"))
-	y += (FONT_CENTRE[family] or 0) * textSize
+	local lineHeight = height / math.max(1, #string.split(label.ContentText, "\n"))
+	y += (FONT_CENTRE[family] or 0) * lineHeight
 	return { x = x, y = y, w = width, h = height }
 end
 
