@@ -3,6 +3,9 @@
 // A place is never closed from inside Studio: closing can bring up Studio's "Save changes?" prompt, and a close request
 // that met that prompt has hung Studio and frozen the whole PC with it. To switch places or to end, Studio's process
 // tree is killed and Studio is started again. The place files are built from source, so nothing is lost.
+//
+// Only a hidden Studio, one that tests started, is ever killed here. A Studio on the owner's screen is stopped by
+// nothing but the owner's own button (scripts/dev-open.mjs --show).
 
 import { execFile, spawnSync } from "node:child_process";
 import { appendFileSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -11,6 +14,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { StudioError, sleep } from "./client.mjs";
+import { LeftAloneError, findStudios, leaveOwnersStudioAlone } from "./desktop.mjs";
 
 const IMAGE = "RobloxStudioBeta.exe";
 const WINDOW_SCRIPT = fileURLToPath(new URL("./window.ps1", import.meta.url));
@@ -26,9 +30,14 @@ const LOADING_MARK = path.join(os.tmpdir(), "deepbelt-studio.loading");
 /** How long Studio may stay silent before it counts as hung. */
 export const HANG_MS = 20000;
 // On a PC whose processors are all busy, a healthy Studio waits its turn and can be silent for longer than HANG_MS.
-// So while the processors are at least BUSY_LOAD busy, Studio gets this long instead. It is also the upper limit: a
-// Studio that is really frozen is killed by then however busy the PC is.
+// So while the processors are at least BUSY_LOAD busy, Studio gets this long instead.
 export const BUSY_HANG_MS = 60000;
+// Windows is asked too, from halfway through HANG_MS. If Studio's window still answers Windows, Studio is slow or
+// waiting on something, not frozen, and gets this many times as long.
+const ANSWERING_FACTOR = { quiet: 3, busy: 2 };
+// On a PC short of processor time Windows calls a healthy Studio hung now and then. So that only counts when Windows
+// says it twice in a row, at least this long apart. Said once, Studio is treated as if its window had answered.
+const CONFIRM_MS = 5000;
 const BUSY_LOAD = 0.85;
 const POLL_MS = 4000;
 // A ping normally comes back in a twentieth of a second. One still out after this long counts as silence.
@@ -43,40 +52,33 @@ const WINDOW_MS = 12000;
 // while, most of all on a busy PC. It is not watched until it has had this long.
 const START_MS = 60000;
 
-function parsePids(output) {
-	return [...output.matchAll(/^"[^"]*","(\d+)"/gm)].map((match) => Number(match[1]));
-}
-
-function tasklistArgs(onlyHung) {
-	const args = ["/fo", "csv", "/nh", "/fi", `imagename eq ${IMAGE}`];
-	if (onlyHung) args.push("/fi", "status eq not responding");
-	return args;
-}
-
-/** The process ids of every Studio running. With onlyHung, only those whose window has stopped answering Windows. */
-export function studioPids({ onlyHung = false } = {}) {
-	const result = spawnSync("tasklist", tasklistArgs(onlyHung), { encoding: "utf8", windowsHide: true });
-	return parsePids(result.stdout ?? "");
-}
-
-function studioPidsAsync(onlyHung) {
+/** The process ids of every Studio running, whoever it belongs to. */
+export function studioPids() {
 	return new Promise((resolve) => {
-		execFile("tasklist", tasklistArgs(onlyHung), { windowsHide: true }, (error, stdout) => {
-			resolve(error ? [] : parsePids(stdout));
+		const args = ["/fo", "csv", "/nh", "/fi", `imagename eq ${IMAGE}`];
+		execFile("tasklist", args, { windowsHide: true }, (error, stdout) => {
+			resolve(error ? [] : [...stdout.matchAll(/^"[^"]*","(\d+)"/gm)].map((match) => Number(match[1])));
 		});
 	});
 }
 
-export const isRunning = () => studioPids().length > 0;
-
-/** Kills every Studio with its whole process tree, and waits until they are gone. Returns how many there were. */
-export async function killStudio() {
-	const before = studioPids();
-	if (before.length === 0) return 0;
-	spawnSync("taskkill", ["/im", IMAGE, "/t", "/f"], { stdio: "ignore", windowsHide: true });
-	for (let i = 0; i < 40 && isRunning(); i++) await sleep(250);
-	if (isRunning()) throw new StudioError("Studio would not stop.");
-	return before.length;
+/**
+ * Kills Studio with its whole process tree, and waits until it is gone. Returns how many there were. Whose each one is
+ * gets asked here, right before the kill, and only those are killed:
+ *
+ *   "tests"       the hidden ones, or none at all if one is on the owner's screen: that throws LeftAloneError
+ *   "hidden"      the hidden ones, also beside the owner's, to clear away what a test started
+ *   "everyone's"  all of them. Only for the owner's own button, which has to work even when whose they are can't be told
+ */
+export async function killStudio({ whose = "tests" } = {}) {
+	const found = whose === "everyone's" ? null : await (whose === "tests" ? leaveOwnersStudioAlone() : findStudios());
+	const pids = found ? found.hidden.map((studio) => studio.pid) : await studioPids();
+	if (pids.length === 0) return 0;
+	const args = pids.flatMap((pid) => ["/pid", String(pid)]);
+	spawnSync("taskkill", [...args, "/t", "/f"], { stdio: "ignore", windowsHide: true });
+	for (let i = 0; i < 40 && pids.some(pidAlive); i++) await sleep(250);
+	if (pids.some(pidAlive)) throw new StudioError("Studio would not stop.");
+	return pids.length;
 }
 
 function powershell(script, args, timeoutMs) {
@@ -89,9 +91,8 @@ function powershell(script, args, timeoutMs) {
 }
 
 /**
- * Places Studio's window, never taking focus. "park" gives a hidden Studio's window its size again, and puts an
- * on-screen one off every screen. "show" puts a parked one on the main screen. "rescue" is for the owner: it maximises
- * the window on the main screen if it does not fit on a screen. A hidden Studio can't be shown or rescued.
+ * Places Studio's window, never taking focus. "park" gives a hidden Studio's window its size again. "rescue" is for
+ * the owner: it maximises the window on the main screen if it does not fit on a screen. "status" only looks.
  */
 export function moveWindow(action) {
 	return powershell(WINDOW_SCRIPT, [action], 20000).text;
@@ -102,9 +103,25 @@ export function mute() {
 	return powershell(AUDIO_SCRIPT, ["mute"], 20000).text;
 }
 
-/** Unmutes Studio in the Windows mixer. Returns what audio.ps1 printed. */
-export function unmute() {
-	return powershell(AUDIO_SCRIPT, ["unmute"], 20000).text;
+/** Unmutes Studio in the Windows mixer, waiting a while for a Studio that has not made a sound yet to show up there. */
+export async function unmute() {
+	for (let tries = 0; tries < 10; tries++) {
+		if (tries > 0) await sleep(1000);
+		if (!/^no Roblox Studio/.test(powershell(AUDIO_SCRIPT, ["unmute"], 20000).text)) return;
+	}
+}
+
+/** Resolves to the ids of the Studios whose windows did not answer Windows twice in a row, CONFIRM_MS apart. */
+export async function hungStudios() {
+	const hungNow = async () => {
+		const { hidden, owners } = await findStudios({ answers: true });
+		return [...hidden, ...owners].filter((studio) => studio.answers === false).map((studio) => studio.pid);
+	};
+	const first = await hungNow();
+	if (first.length === 0) return [];
+	await sleep(CONFIRM_MS);
+	const second = await hungNow();
+	return first.filter((pid) => second.includes(pid));
 }
 
 /**
@@ -112,14 +129,19 @@ export function unmute() {
  * takes focus. With `show` it starts the ordinary way instead, on screen and with its sound left alone, for the owner
  * to use.
  */
-export function launchStudio(file, { show = false } = {}) {
+export async function launchStudio(file, { show = false } = {}) {
 	markLoading();
 	const args = ["launch", "-Place", path.resolve(file), ...(show ? ["-Show"] : [])];
 	const started = powershell(WINDOW_SCRIPT, args, 120000);
 	if (!started.ok) {
-		// A Studio that did not start as asked is not left running.
-		spawnSync("taskkill", ["/im", IMAGE, "/t", "/f"], { stdio: "ignore", windowsHide: true });
-		throw new StudioError(`Could not start Studio, so it was stopped: ${started.text || "the launcher ran out of time"}`);
+		// A hidden Studio that did not start as asked is not left running. The owner may have opened Studio meanwhile,
+		// which stops a hidden one, and then that is what went wrong.
+		if (!show) {
+			await killStudio({ whose: "hidden" });
+			await leaveOwnersStudioAlone();
+		}
+		const stopped = show ? "" : ", so it was stopped";
+		throw new StudioError(`Could not start Studio${stopped}: ${started.text || "the launcher ran out of time"}`);
 	}
 	if (!show) mute();
 	return started.text;
@@ -138,6 +160,9 @@ export function recordHang(what, { free = true } = {}) {
 	if (free) rmSync(LOCK_DIR, { recursive: true, force: true });
 	return line;
 }
+
+/** By now a silent Studio has answered or been killed, even one that was told to load just before it went silent. */
+export const LONGEST_SILENCE_MS = START_MS + BUSY_HANG_MS * ANSWERING_FACTOR.busy + 2 * WINDOW_MS;
 
 /** Tells every watcher that Studio is about to be busy loading, so that it is left alone for START_MS. */
 export function markLoading() {
@@ -200,17 +225,30 @@ export async function pingStudio(client, studioId) {
 }
 
 /**
- * Watches for a hung Studio. Studio counts as hung while it leaves a ping unanswered. A Studio frozen while idle still
- * looks fine to Windows, and one waiting on a dialog still answers Windows, so the ping is the check that catches
- * those. A Studio that cannot be pinged (none is connected yet, or no ping was given) counts as hung while its window
- * does not answer Windows.
+ * Watches for a hung Studio, asking two witnesses. Studio's own answer to a ping is the first: a Studio that leaves
+ * one unanswered is silent. Windows is the second: whether Studio's window answers it. A Studio frozen while idle can
+ * look fine to Windows for a while, one waiting on a dialog always does, and a slow one goes silent without being
+ * frozen, so neither is enough alone.
  *
- * After HANG_MS of that without a break, kills Studio, frees the lock and calls onHang with a description, once. On a
- * PC whose processors were at least BUSY_LOAD busy over that time, Studio gets BUSY_HANG_MS instead, because it is
- * probably only waiting for its turn. Returns a function that stops watching. The timer does not keep the process
- * alive. A Studio that answers again in time is left alone: it is slow, not hung. A Studio that hung and then
- * vanished was killed by another command: that ends this watch too, but leaves the lock alone, because the other
- * command may be the lock's holder starting Studio again.
+ * How long a silent Studio gets, without a break in the silence:
+ *
+ *   its window does not answer Windows either   hangMs, or busyHangMs on a busy PC
+ *   Windows can't say                           the same
+ *   its window still answers Windows            ANSWERING_FACTOR times that
+ *
+ * A window counts as not answering once Windows has said so twice in a row, confirmMs or more apart. Until then it
+ * counts as answering.
+ *
+ * The PC is busy when its processors were at least busyLoad busy over the silence. A Studio that cannot be pinged (none
+ * is connected yet, or no ping was given) has only its window to go by, under the same rule and with the same times.
+ *
+ * Then this kills Studio, frees the lock and calls onHang with a description, once. Returns a function that stops
+ * watching. The timer does not keep the process alive. A Studio that answers again in time is left alone. A Studio
+ * that hung and then vanished was killed by another command: that ends this watch too, but leaves the lock alone,
+ * because the other command may be the lock's holder starting Studio again.
+ *
+ * A Studio on the owner's screen is never killed, however long it is silent. onOwner, if given, is called once when
+ * one shows up in the place of the Studio that was watched, and ends the watch; without it the watch goes on.
  *
  * A Studio that has just started is given START_MS to load before it is watched, and so is one that was just told to
  * start a playtest. Both are announced with markLoading, which every watcher hears of. A start is also seen as a
@@ -221,11 +259,12 @@ export async function pingStudio(client, studioId) {
  * Studio is still running is asked of Windows directly. Processes are listed only on the first look, when a known
  * Studio has gone, and when a Studio shows up that was not known.
  *
- * ping resolves to true, false or null (see pingStudio).
+ * ping resolves to true, false or null (see pingStudio), and find to what findStudios gives.
  */
 export function watchForHang(
 	onHang,
 	{
+		onOwner = null,
 		ping = null,
 		hangMs = HANG_MS,
 		busyHangMs = BUSY_HANG_MS,
@@ -235,9 +274,10 @@ export function watchForHang(
 		startMs = START_MS,
 		lookMs = LOOK_MS,
 		windowMs = WINDOW_MS,
+		confirmMs = CONFIRM_MS,
 		fresh = false,
-		hungPids = () => studioPidsAsync(true),
-		allPids = () => studioPidsAsync(false),
+		find = () => findStudios({ answers: true }),
+		allPids = studioPids,
 		alive = pidAlive,
 		markedAt = loadingMarkedAt,
 		meter = cpuMeter,
@@ -256,14 +296,56 @@ export function watchForHang(
 	let loadingUntil = fresh ? Date.now() + startMs : 0;
 	const look = async () => {
 		const running = await allPids();
-		if (known !== null && running.some((pid) => !known.has(pid))) loadingUntil = Date.now() + startMs;
+		const isFirst = known === null;
+		const isNew = !isFirst && running.some((pid) => !known.has(pid));
+		if (isNew) loadingUntil = Date.now() + startMs;
 		known = new Set(running);
 		lookedAt = Date.now();
+		// At the first look the owner's Studio may have taken the place of the one the command started with already.
+		if ((isFirst || isNew) && onOwner) await askWindows();
 	};
 
-	// The window of a Studio that cannot be pinged: which Studios did not answer Windows, and when that was asked.
+	// What Windows last said of the hidden Studios, and when: which ones it calls hung, how many times in a row it has
+	// called any hung, and whether every one of them answers it.
 	let frozen = [];
-	let windowAt = null;
+	let hungAnswers = 0;
+	let answering = false;
+	let askedAt = null;
+	// Resolves to false if there is nothing here to watch: a Studio is the owner's, or whose it is can't be told.
+	let saidOwner = false;
+	const askWindows = async () => {
+		const found = await find().catch(() => null);
+		askedAt = Date.now();
+		if (stopped) return false;
+		frozen = (found?.hidden ?? []).filter((studio) => studio.answers === false).map((studio) => studio.pid);
+		hungAnswers = frozen.length > 0 ? hungAnswers + 1 : 0;
+		answering = found !== null && found.hidden.length > 0 && found.hidden.every((studio) => studio.answers === true);
+		if (found !== null && found.owners.length === 0) {
+			saidOwner = false;
+			return true;
+		}
+		if (found !== null && onOwner) {
+			stopped = true;
+			clearInterval(timer);
+			onOwner();
+			return false;
+		}
+		if (hungSince !== null && !saidOwner) {
+			const why = found === null ? "whose it is could not be told" : "it is on the owner's screen";
+			record(`Studio did not answer, but ${why}: left alone.`, { free: false });
+			saidOwner = true;
+		}
+		// Not looked at again until a Studio would have had time to load.
+		loadingUntil = Date.now() + startMs;
+		return false;
+	};
+
+	const forgetWindows = () => {
+		askedAt = null;
+		hungAnswers = 0;
+	};
+	const isTimeToAsk = () =>
+		askedAt === null || Date.now() - askedAt >= (hungAnswers === 1 ? confirmMs : Math.max(windowMs, confirmMs));
 
 	// What the last ping came to (null when there was no Studio to ask), and when the oldest ping still without an
 	// answer was sent.
@@ -319,21 +401,16 @@ export function watchForHang(
 				hungSince = null;
 				// A ping still out is counted from the end of the loading time, not from when it was sent.
 				silentSince = pinging ? Date.now() : null;
-				windowAt = null;
+				forgetWindows();
 				return;
 			}
 
 			let hung = silent;
 			if (!hung && (!ping || answer === null)) {
-				if (windowAt === null || Date.now() - windowAt >= windowMs) {
-					frozen = await hungPids();
-					windowAt = Date.now();
-					if (stopped) return;
-				}
+				if (isTimeToAsk() && !(await askWindows())) return;
 				hung = frozen.length > 0;
-			} else {
-				frozen = [];
-				windowAt = null;
+			} else if (!hung) {
+				forgetWindows();
 			}
 			if (!hung) {
 				hungSince = null;
@@ -343,16 +420,35 @@ export function watchForHang(
 			if (hungSince === null) {
 				hungSince = Date.now();
 				load = meter();
+				// What Windows said before the silence says nothing about it.
+				if (silent) forgetWindows();
 			}
+			// Early enough for a second answer by hangMs. Asked again now and then after that, because a Studio that still
+			// answered Windows can freeze later in the silence, and one that did not can come back.
+			if (silent && Date.now() - hungSince >= hangMs / 2 && isTimeToAsk() && !(await askWindows())) return;
+			if (Date.now() - hungSince < hangMs) return;
+
 			const used = load();
-			if (Date.now() - hungSince < (used >= busyLoad ? busyHangMs : hangMs)) return;
-			stopped = true;
-			clearInterval(timer);
+			const isBusy = used >= busyLoad;
+			const base = isBusy ? busyHangMs : hangMs;
+			const factor = isBusy ? ANSWERING_FACTOR.busy : ANSWERING_FACTOR.quiet;
+			if (Date.now() - hungSince < (answering || hungAnswers === 1 ? base * factor : base)) return;
+
+			// A ping can come back while Windows is being asked.
+			if (silent && silentSince === null) return;
 			const seconds = Math.round((Date.now() - hungSince) / 1000);
 			const who = frozen.length > 0 ? `Studio (pid ${frozen.join(", ")})` : "Studio";
-			const how = frozen.length > 0 ? "stopped responding" : "did not answer a ping";
-			const during = `for ${seconds} s, with the processors ${Math.round(used * 100)}% busy,`;
-			const killed = await Promise.resolve(kill()).catch(() => 1);
+			const how = silent ? "did not answer a ping" : "stopped responding";
+			const windows = frozen.length > 0 ? "not responding" : answering ? "still responding" : "unknown";
+			const during = `for ${seconds} s (its window: ${windows}; processors ${Math.round(used * 100)}% busy)`;
+			let killed = 1;
+			try {
+				killed = await kill();
+			} catch (error) {
+				// Whose Studio it is could not be told after all, so nothing was killed.
+				if (error instanceof LeftAloneError) return;
+			}
+			if (stopped) return;
 			if (killed === 0) end(`${who} ${how} ${during} and another command killed it.`, { free: false });
 			else end(`${who} ${how} ${during} and was killed.`);
 		} finally {

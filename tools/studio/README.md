@@ -8,7 +8,7 @@ Needs Assistant > Manage MCP Servers > **Enable Studio as MCP server** turned on
 node tools/studio/cli.mjs <command> [--studio <id|name>] [--timeout <ms>]
 ```
 
-`--studio` is only needed when several places are open. Exit codes: 0 success, 1 failure, 2 wrong usage, 3 Studio hung and was killed (see [Hangs](#hangs)).
+`--studio` is only needed when several places are open. Exit codes: 0 success, 1 failure, 2 wrong usage, 3 Studio hung and was killed (see [Hangs](#hangs)), 4 Studio is on the owner's screen and was left alone (see [The owner's Studio](#the-owners-studio)).
 
 | Command | What it does |
 | --- | --- |
@@ -22,7 +22,7 @@ node tools/studio/cli.mjs <command> [--studio <id|name>] [--timeout <ms>]
 | `navigate <x> <y> <z>` or `navigate <path> [--speed N]` | Walks the character somewhere. |
 | `open <file.rbxl>` | Stops Studio and starts it again on this place, muted and hidden. Nothing in the old place is saved. |
 | `close` | Stops Studio. Nothing is saved. |
-| `window park` / `show` / `status` | Prints where Studio's window is and whether Studio is hidden. `park` also gives a hidden window its size again. For a Studio on the owner's screen, `park` moves it off every screen and `show` brings it back. Never takes focus. |
+| `window status` / `park` | Prints where Studio's window is and whether Studio is hidden. `park` also gives a hidden window its size again. Never takes focus. |
 | `save` | Saves the place, like Ctrl+S. |
 | `call <tool> [JSON \| @file \| -]` | Calls any Studio tool. `studio_id` is filled in. |
 | `tools` | Lists the tools `call` can use. |
@@ -32,36 +32,57 @@ node tools/studio/cli.mjs <command> [--studio <id|name>] [--timeout <ms>]
 
 Two more scripts sit beside the CLI: `lock.mjs` shares Studio between sessions, and `audio.ps1` mutes it. See below.
 
+## The owner's Studio
+
+The owner opens Studio on screen and plays, at any time and without warning, while tests run Studio hidden (see [Opening and closing](#opening-and-closing)). A test never restarts, drives or stops the owner's:
+
+- **Every command checks first,** and again once it is connected, right before it does anything. While a Studio is on the owner's screen, `dev-open.mjs` and every `cli.mjs` command that would start, drive or stop Studio does nothing, prints `Studio is on the owner's screen: left alone` and exits with **code 4**. `--force` does not change that. A command that is already running when the owner opens Studio ends the same way.
+- **On code 4, stop.** Release the lock, then ask for it again: `acquire` waits until the owner is done. A script needs no check of its own before each step, only to stop at the first command that fails.
+- **Looking is allowed:** `studios`, `state`, `tools`, `console`, `window status` and `audio.ps1 status`.
+- **The owner's button wins.** `dev-open.mjs --show` is the one exception. It stops any Studio, a test's hidden one without asking, and opens the owner's. Never run it from a test.
+- **In doubt, Studio is the owner's.** A Studio that can't be placed on either desktop is left alone too, and so is every Studio when Windows can't be asked. Only the owner's button goes ahead then.
+
+One function gives the answer for every script: `findStudios` in `desktop.mjs`. It asks Windows which desktop each Studio's windows are on, which takes about 0.6 seconds each time. It carries `desktop.ps1` along instead of reading it each time, so the `hold` process still gets an answer after the worktree it was started from is gone. `stand-in.mjs` replaces it in tests, along with everything else that starts a program, so the refusals are tested without a Studio.
+
 ## Opening and closing
 
 A place is never closed from inside Studio. Closing one with unsaved changes brings up Studio's "Save changes?" prompt, and a close request that met that prompt has hung Studio and frozen the whole PC, twice. So `open`, `close` and `scripts/dev-open.mjs` kill Studio's process tree and start Studio again. That takes about 15 seconds, and no prompt can appear. `call close_place` and `call open_place` are refused for the same reason.
 
-Unsaved edits in the open place are lost, which costs nothing for a place built from source. `dev-open.mjs` refuses to go on if Studio has some other place open with work in it, or cannot be asked; `--force` skips that check.
+Unsaved edits in the open place are lost, which costs nothing for a place built from source. `dev-open.mjs` refuses to go on if Studio has some other place open with work in it, or cannot be asked; A Studio that Windows calls hung twice, 5 seconds apart, is not checked, because nobody could save its work. `--force` skips that check, but not the one for [the owner's Studio](#the-owners-studio).
 
 Studio starts muted and hidden. Windows can hold several desktops and shows one of them; tests start Studio on another one, of its own. There it runs, draws and answers as usual, and it keeps to 60 frames a second, but nothing it opens can reach the owner's screen or take the keyboard: not its start-up picture, not its window, not a dialog.
 
 - **`window status`** prints `hidden=True`, where the window is and its size, and the title of anything else Studio has open there, such as a dialog nobody can see.
 - **`window park`** gives the hidden window its size again (1920x1200, which makes a 1913x865 capture). Do not minimise Studio: a minimised Studio captures a blank picture.
-- **A hidden Studio can't be brought to the screen.** `window show` says so. To look at Studio, start it on screen.
+- **A hidden Studio can't be brought to the screen.** To look at Studio, the owner starts it on screen.
 - **If the launch fails,** because Windows would not make the desktop or the window never took its size, the Studio it started is stopped.
 
 Moving Studio's windows off screen as they appeared was the way before, and it was not enough: a Studio that is loading does not act on a move for seconds, so its start-up picture stayed on the owner's screen.
 
-The owner gets Studio on screen and with sound from `scripts/dev-open.mjs --show`, which is what the "Open in Roblox Studio" button runs. That Studio starts the ordinary way, on the owner's desktop; if the place it remembers does not fit on a screen, it is maximised on the main one. `window park` moves that one off every screen and `window show` brings it back, and `audio.ps1 unmute` gives it its sound.
+The owner gets Studio on screen and with sound from `scripts/dev-open.mjs --show`, which is what the "Open in Roblox Studio" button runs. That Studio starts the ordinary way, on the owner's desktop; if the place it remembers does not fit on a screen, it is maximised on the main one. `audio.ps1 unmute` gives it its sound if it has none.
 
 T3 Code keeps its own copy of the button's command and does not read `t3.json` again, so a change to the command has to be made in the project's settings there too.
 
 ## Hangs
 
-Nothing waits on a hung Studio. While any command runs, and between commands in the background `hold` process, Studio is sent a ping every 4 seconds. A Studio that leaves its pings unanswered counts as hung. After 20 seconds of that, Studio is killed, the lock is released whoever holds it, and the command prints why and exits with code 3. Each hang is also written to `%TEMP%\deepbelt-studio-hangs.log`, with how busy the processors were.
+Nothing waits on a hung Studio. While any command runs, and between commands in the background `hold` process, Studio is sent a ping every 4 seconds. Once a Studio has left its pings unanswered for 10 seconds, Windows is asked as well: does Studio's window still answer a message within 5 seconds? The two answers together decide how long the silence may last:
 
-Three cases get more time or are left alone:
+| Studio's window | Quiet PC | Busy PC |
+| --- | --- | --- |
+| Does not answer Windows either: frozen | 20 s | 60 s |
+| Windows can't say (there is no window) | 20 s | 60 s |
+| Still answers Windows: slow, or waiting on a dialog | 60 s | 120 s |
 
-- **A busy PC:** when the processors were at least 85% busy over the silence, Studio gets 60 seconds instead of 20. A healthy Studio that is only waiting for its turn at the processors answers within that. 60 seconds is the upper limit, so a Studio that is really frozen is still killed.
-- **A Studio that has just started, or just been told to start a playtest:** it gets 60 seconds to load before it is watched. `play start` itself waits up to 120 seconds for the playtest to begin.
+A PC is busy when its processors were at least 85% busy over the silence. When processor time runs short, Windows calls a healthy Studio hung now and then, so its "hung" only counts when it is given twice in a row, at least 5 seconds apart. Until then Studio gets as long as one that answers. While the silence lasts, Windows is asked again every 12 seconds, so a Studio that freezes later is caught then. When the time is up, Studio is killed, the lock is released whoever holds it, and the command prints why and exits with code 3. Each hang is also written to `%TEMP%\deepbelt-studio-hangs.log`, with what Windows said and how busy the processors were.
+
+Four cases get more time or are left alone:
+
+- **The owner's Studio:** it is never killed, however long it is silent. The log says it was left alone. Whose Studio it is gets asked again right before a kill.
+- **A Studio that is not connected yet:** only its window can be asked, and the same rule holds. It gets 20 seconds of not answering, or 60 on a busy PC.
+- **A Studio that has just started, or just been told to start a playtest:** it gets 60 seconds to load before it is watched, whatever Windows says. `play start` itself waits up to 120 seconds for the playtest to begin.
 - **A hung Studio that the lock's holder restarts:** when `dev-open.mjs` kills a hung Studio, the watchers see it vanish. They write the hang down and end, but they do not release the lock, so the holder keeps its turn.
 
-The watch is cheap on purpose. While Studio answers, no program is started: the ping goes over the connection that is already open, and whether Studio is still running is asked of Windows directly. `tasklist` runs only on a watch's first look, when a Studio has gone or a new one shows up, and every 12 seconds for a Studio that is running but not connected, whose window is then watched instead.
+The watch is cheap on purpose. While Studio answers, no program is started: the ping goes over the connection that is already open, and whether Studio is still running is asked of Windows directly. `tasklist` runs only on a watch's first look, and when a Studio has gone or a new one shows up. `desktop.ps1`, which asks about the window, runs only for a silent Studio, and every 12 seconds for one that is running but not connected.
 
 After exit code 3, run `lock.mjs status`. If the lock is no longer yours, take it again, then run `scripts/dev-open.mjs`. Report a hang that keeps happening instead of retrying it.
 
@@ -111,17 +132,17 @@ node tools/studio/lock.mjs release <name>
 node tools/studio/lock.mjs status
 ```
 
-`acquire` waits its turn: sessions get Studio in the order they asked, and `release` hands it straight to the next in line. `status` prints the holder and then the line. Add `--first` to `acquire` only for a turn that other sessions are waiting on.
+`acquire` waits its turn: sessions get Studio in the order they asked, and `release` hands it straight to the next in line. While a Studio is on the owner's screen nobody gets a turn: `acquire` goes on waiting, and that time does not count towards `--wait-min`. `status` prints the holder and then the line, and while the owner has Studio it says so on the first line, above the holder. Add `--first` to `acquire` only for a turn that other sessions are waiting on.
 
-- **Nothing runs without the lock:** chain `acquire` with your first Studio command using `&&`. In a script, run `status` before every Studio step, and stop if it does not name you. A session that restarts Studio without holding the lock breaks the turn of the one that does: the hang watchdog then kills Studio and frees the lock, and the next session does the same.
-- **Keep it alive:** run `touch` every few minutes while working. A lock not touched for 12 minutes goes to the next in line.
+- **Nothing runs without the lock:** chain `acquire` with your first Studio command using `&&`. In a script, run `status` before every Studio step, and stop if its first line does not name you. A session that restarts Studio without holding the lock breaks the turn of the one that does: the hang watchdog then kills Studio and frees the lock, and the next session does the same.
+- **Keep it alive:** run `touch` every few minutes while working. A lock not touched for 12 minutes goes to the next in line. If the owner has opened Studio, `touch` says so and exits with code 4: stop and release.
 - **Have the turn ready:** write the whole run before asking for the lock, and keep a turn to about 12 minutes. Fix what it finds after `release`, not while holding Studio.
 - **Finish cleanly:** stop the playtest before `release`.
 - **After a hang:** if Studio hangs and is killed, the lock is released for you. Take it again before starting Studio.
 
 ## Keeping Studio quiet
 
-The owner uses this PC while tests run, so Studio must be muted before any playtest. `open` and `dev-open.mjs` mute it when they start it; check with `status`:
+The owner uses this PC while tests run, so Studio must be muted before any playtest. `open` and `dev-open.mjs` mute it when they start it; check with `status`. `mute` and `watch` leave the sound of a Studio on the owner's screen alone, and `mute` then exits with code 4:
 
 ```
 pwsh -NoProfile -File tools/studio/audio.ps1 mute
