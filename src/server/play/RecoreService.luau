@@ -8,6 +8,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local Blueprints = require(ReplicatedStorage.Shared.rules.Blueprints)
 local Content = require(ReplicatedStorage.Shared.content.Content)
 local EconomyService = require(script.Parent.EconomyService)
+local FrameProbe = require(script.Parent.Parent.sim.FrameProbe)
 local Net = require(ServerScriptService.Net)
 local PlayerData = require(script.Parent.PlayerData)
 local PlotService = require(script.Parent.Parent.world.PlotService)
@@ -85,11 +86,19 @@ function RecoreService.recore(player: Player): number?
 	then
 		return nil
 	end
+	local at = os.clock()
+	local function lap(stage: string)
+		local now = os.clock()
+		FrameProbe.add(stage, now - at)
+		at = now
+	end
 	local saved = Blueprints.capture(SimService.layout(plotIndex), savedOf(data))
 	data.blueprints = SavedLayout.pack(flatten(saved))
 	local shards = Recore.apply(data.wallet, data.progress, data.upgrades)
+	lap("recore.blueprints")
 
 	SimService.resetPlot(plotIndex)
+	lap("recore.reset")
 	for _, command in Progress.recipeCommands(data.progress) do
 		SimService.issue(plotIndex, command)
 	end
@@ -97,12 +106,15 @@ function RecoreService.recore(player: Player): number?
 	PlotService.sendHome(player)
 	Net.Reward.fire(player, { kind = "Recored", shards = shards, recores = data.progress.recores })
 	sendBlueprints(player, data)
+	lap("recore.tell")
 	ProgressService.refresh(player)
 	RecoreService.recored:Fire(player)
 	if data.progress.beacon > 0 then
 		ProgressService.beaconChanged:Fire(player, data.progress.beacon)
 	end
+	lap("recore.listeners")
 	PlayerData.save(player)
+	lap("recore.save")
 	return shards
 end
 
@@ -151,14 +163,14 @@ function RecoreService.init()
 end
 
 function RecoreService.start()
-	Net.Recore.on(function(player)
+	Net.Recore.on(FrameProbe.wrap("net.recore", function(player)
 		if take(player) then
 			RecoreService.recore(player)
 		end
-	end)
-	Net.RebuildFloor.on(function(player, message)
+	end))
+	Net.RebuildFloor.on(FrameProbe.wrap("net.rebuild", function(player, message)
 		answerRebuild(player, message.floor)
-	end)
+	end))
 end
 
 return RecoreService
