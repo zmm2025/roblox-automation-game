@@ -8,29 +8,47 @@ Design mobile-first: every action must work with one thumb. Use Roblox's Input A
 
 ## 1. Controls
 
+Every thing a player can do, and how, on each input. A gamepad's hints (button glyphs) show wherever a keyboard's keycaps do, and swap with them when the last input changes.
+
 | Action | Keyboard and mouse | Touch | Gamepad |
 | --- | --- | --- | --- |
-| Move, jump, camera | Roblox defaults | Defaults | Defaults |
-| Swing pickaxe / interact | Left click on target, or **E** | Tap target | X |
-| Toggle build mode | **B** | Build (hammer) button beside jump | D-pad Up |
-| Menus | Left rail buttons (**Shop**, **Collection**, **Recore**) (**Q** or **Esc** closes) | Left rail | Select opens the last menu used, the Shop at first (**B** closes) |
-| Shop | **V** opens and closes it (**Q** or **Esc** also closes); the key shows on the Shop button | Shop button on the rail | Select |
-| Collection | **C** opens and closes it (**Q** or **Esc** also closes; in build mode **C** copies instead), or click the Core Quest or Rush Quest card to open it at how to make what the quest asks for | Collection button on the rail, or tap a quest card | Y opens and closes it (**B** also closes; in build mode **Y** upgrades instead) |
-| Settings | The gear button (**Q** or **Esc** closes) | Gear button | D-pad Down opens it (**B** closes) |
+| **Title:** Play | Click **Play**, **Enter** or **Space** | Tap **Play** | **A** (its glyph is on the button) |
+| Walk, jump, camera | Roblox defaults | Defaults | Left stick, **A**, right stick |
+| Swing pickaxe | Left click on the rock, or hold **E** | Tap the rock | Hold **X** |
+| Sell what is in the bag | Walk near the Core Drill | The same | The same |
+| **The HUD's buttons** | Click them | Tap them | **Select** puts the selection on the menu (at the last menu used's button; on **More** in build mode); the d-pad or left stick moves it to any HUD button, **A** presses it, **B** or **Select** takes it off. Picking a part or a tool takes it off by itself |
+| Shop | **V** opens and closes it; the Shop button | Shop button on the rail | **Select**, then **A** on Shop (the Select glyph is on the Shop button) |
+| Collection | **C** opens and closes it (in build mode **C** copies instead), the Collection button, or a click on the Core Quest or Rush Quest card | Collection button, or tap a quest card | **Y** opens and closes it (in build mode **Y** upgrades instead), or **A** on it or a quest card from the HUD selection |
+| Settings | The gear button | Gear button | **D-pad Down** (its glyph is under the gear), or **A** on the gear |
+| Recore | The Recore button on the rail, or the Core Quest card when it asks for one | The same, by tap | **A** on the Recore button or the card, from the HUD selection |
+| Quest list | Click the quest count on the card, or the depth gauge's foot | Tap them | **A** on the depth gauge's foot, from the HUD selection |
+| Go to a layer, or Top Level | Click the layer on the depth gauge, or **Top Level** | Tap them | **A** on them from the HUD selection; it stops only on layers that can be gone to |
+| Claim a quest, break through | Click the Core Quest card | Tap it | **A** on the card, from the HUD selection |
+| Event **Home** and **Go** | Click the chip's button | Tap it | **A** on it, from the HUD selection |
+| Rebuild after a Recore, a Sorter's filter | Click the button over the build bar | Tap it | **A** on it, from the HUD selection |
+| Inside any screen | Click its buttons; **Q**, **Esc**, the cross or a click outside closes it | Tap; the cross or a tap outside closes | The selection starts on the cross; the d-pad or left stick moves it through the screen's buttons and never leaves the window; **A** presses; **B** or **Select** closes it and puts the selection back where it was |
+| Offline Vault | Click to skip, then **Collect** | Tap | It plays out by itself; the selection lands on **Collect**, **A** presses it |
+| Finale | **Space** or **Enter** skips | Skip button | **A** or **B** skips |
+| Dismiss a find, reward or Tip | Click it, or wait | Tap it, or wait | Wait: each goes by itself (a Tip after 8 s) |
 | **In build mode** | | | |
-| Choose part | **1-7** (pinned slots), click hotbar | Tap hotbar | L1 / R1 |
-| Open build menu | **8** or click slot 8 (**More**) | Tap **More** (slot 8) | Select slot 8 (**More**) |
-| Place | Left click | Tap moves the ghost, **tick** places | R2 |
-| Draw belts | Hold and drag | Drag from the ghost | Hold R2 and move |
-| Rotate | **R** | Rotate button | X |
-| Cancel / deselect | Right-click tap (a right-drag that turns the camera, however quick, is not a tap) | Cross button | B |
-| Turn a tool off | The tool's own button or key again, a right-click tap, **Esc** (which also opens Roblox's menu), or picking a building. If the tool's key started build mode, this leaves build mode too | The tool's button again | The tool's button again, or B |
-| Remove | **X** turns Remove on and off, in build mode or out of it (out of it, it starts build mode with Remove on, and **X** again goes back out); then click a building, or drag a box | Bin button, then tap or drag | **R2 + L2** turns it on; then R2, or hold L2 + R2 on what you aim at |
-| Clear | **Z** turns Clear on and off, in build mode or out of it, like **X** (Ctrl+Z stays Undo); then click a belt to empty its whole run, or Shift-click to empty one cell. With a belt picked, **Z** empties its run at once | Broom button, then tap a belt; a long press empties one cell | **L2 + X** on a belt empties its run at once, as **L2 + R2** removes; aimed at anything else it turns Clear on and off. With Clear on, R2 empties the run aimed at, and holding R2 (`0.35 s`, like a long press) empties one cell |
-| Upgrade | **F** turns Upgrade on and off; then click a building to buy its next Level, or drag a box. Outside build mode: the **Upgrade** button on a building's card, or **F** while it is up; with no card, **F** starts build mode with Upgrade on, and **F** again goes back out | Upgrade button, then tap a building; or tap a building and the **Upgrade** button on its card | Y turns it on, then R2; outside build mode, **D-pad Right** on a building's card |
-| Move building | **G** turns Move on and off, in build mode or out of it (out of it, it starts build mode with Move on, and **G** again goes back out); then click a building to pick it up | Move button, then tap a building | D-pad Right |
-| Copy building type | **C** or middle click | Tap building, then Copy | D-pad Down |
-| Undo | **Ctrl+Z** | Undo button | D-pad Left |
+| Start or end build mode (Done) | **B**, the hammer, or Done | Build (hammer) button beside jump, Done | **D-pad Up** |
+| Choose part | **1-7** (pinned slots), click hotbar | Tap hotbar | **L1** / **R1** (their glyphs are at the bar's ends) |
+| Open build menu | **8** or click slot 8 (**More**) | Tap **More** (slot 8) | **Select**, then **A** on **More** (the Select glyph is on it) |
+| Place | Left click | Tap moves the ghost, **tick** places | **R2** |
+| Draw belts | Hold and drag | Drag from the ghost | Hold **R2** and move |
+| Rotate | **R** | Rotate button | **X** |
+| Cancel / deselect | Right-click tap (a right-drag that turns the camera, however quick, is not a tap) | Cross button | **B** |
+| Turn a tool off | The tool's own button or key again, a right-click tap, **Esc** (which also opens Roblox's menu), or picking a building. If the tool's key started build mode, this leaves build mode too | The tool's button again | The tool's button again, or **B** |
+| Remove | **X** turns Remove on and off, in build mode or out of it (out of it, it starts build mode with Remove on, and **X** again goes back out); then click a building, or drag a box | Bin button, then tap or drag | **R2 + L2** turns it on; then **R2**, or hold **L2 + R2** on what you aim at |
+| Clear | **Z** turns Clear on and off, in build mode or out of it, like **X** (Ctrl+Z stays Undo); then click a belt to empty its whole run, or Shift-click to empty one cell. With a belt picked, **Z** empties its run at once | Broom button, then tap a belt; a long press empties one cell | **L2 + X** on a belt empties its run at once, as **L2 + R2** removes; aimed at anything else it turns Clear on and off. With Clear on, **R2** empties the run aimed at, and holding **R2** (`0.35 s`, like a long press) empties one cell |
+| Upgrade | **F** turns Upgrade on and off; then click a building to buy its next Level, or drag a box | Upgrade button, then tap a building | **Y** turns it on, then **R2** |
+| Move building | **G** turns Move on and off, in build mode or out of it (out of it, it starts build mode with Move on, and **G** again goes back out); then click a building to pick it up | Move button, then tap a building | **D-pad Right** |
+| Copy building type | **C** or middle click | Tap building, then Copy | **D-pad Down** |
+| Undo | **Ctrl+Z** | Undo button | **D-pad Left** |
+| **A placed building** | | | |
+| Inspect it | Rest the mouse on it | Tap it | Aim at it (the middle of the screen) |
+| Its card's **Upgrade** | Click it, or **F** while the card is up; with no card, **F** starts build mode with Upgrade on, and **F** again goes back out | Tap it | **D-pad Right** while the card is up (its glyph is in the button) |
+| Its card's **Pause** | Click it | Tap it | **D-pad Left** while the card is up (its glyph is in the button's corner) |
 
 Input rules:
 
@@ -41,6 +59,7 @@ Input rules:
 - Reserved keys never bound: `Esc`, `F9`, `F11`, `F12`, `/`, `I`, `O`, arrow keys. `Esc` stays Roblox's: when it opens Roblox's menu the game closes its own screen and puts a build tool away.
 - No key opens a menu by being the last one used, and `M` and `P` are free: each menu has its own key or button.
 - `ProximityPrompt`s are hidden while in build mode.
+- A gamepad's d-pad, **A** and **X** act on the selection while a screen or the HUD has it, never in the world: only **B**, **Select** and **Y** keep their meaning then (`input/Actions`, the `padApart` context, tested). Roblox's own selection on any button press (`AutoSelectGuiEnabled`) stays off, so the HUD is only selected when the player asks with **Select**.
 
 ## 2. Build flow
 
