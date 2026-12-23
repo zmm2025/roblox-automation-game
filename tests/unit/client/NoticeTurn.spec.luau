@@ -53,6 +53,35 @@ describe("whose turn it is in the notices' place", function()
 		expect(NoticeTurn.wanted({ screen = true, toast = true, summary = true, stuck = true })).toBe("toast")
 		expect(NoticeTurn.wanted({ screen = true, summary = true })).toBe(nil)
 	end)
+	it("gives a tip that waits behind two cards its full time once it is drawn", function()
+		-- Asked for while two "New:" cards are queued: each has the place in turn, and only then the tip.
+		local left, drawn = 8, 0
+		local state: NoticeTurn.State = { moment = true, discovery = true, tip = true }
+		for tick = 1, 400 do
+			if tick == 80 then
+				state.moment = nil
+			elseif tick == 160 then
+				state.discovery = nil
+			end
+			local slot = NoticeTurn.wanted(state)
+			if slot == "tip" then
+				drawn += 1
+			end
+			left = NoticeTurn.countdown(left, 0.25, slot, "tip")
+			if left <= 0 then
+				break
+			end
+		end
+		-- Drawn for its whole 8 s, in steps of 0.25 s.
+		expect(drawn).toBe(32)
+	end)
+
+	it("keeps a tip's time while a screen or a cinematic hides it", function()
+		expect(NoticeTurn.countdown(8, 0.25, NoticeTurn.wanted({ screen = true, tip = true }), "tip")).toBe(8)
+		expect(NoticeTurn.countdown(8, 0.25, NoticeTurn.wanted({ cinematic = true, tip = true }), "tip")).toBe(8)
+		expect(NoticeTurn.countdown(8, 0.25, NoticeTurn.wanted({ tip = true }), "tip")).toBe(7.75)
+	end)
+
 	it("puts a warning in front of a card, but never over a prompt's buttons", function()
 		expect(NoticeTurn.wanted({ summary = true, toast = true })).toBe("summary")
 		expect(NoticeTurn.wanted({ summary = true, toast = true, warning = true })).toBe("toast")

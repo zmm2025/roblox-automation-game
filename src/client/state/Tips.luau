@@ -13,15 +13,19 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local NoticeTurn = require("./NoticeTurn")
 local Remembered = require("./Remembered")
 local Store = require("./Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Text = require(ReplicatedStorage.Shared.util.Text)
+local Vide = require(ReplicatedStorage.Packages.Vide)
 
 local Tips = {}
 
--- How long one stays up, and how long before the same one can come back after it timed out.
+-- How long one stays up, counted only while it is drawn, and how long before the same one can come back after it timed
+-- out.
 Tips.SECONDS = 8
+local STEP_SECONDS = 0.25
 Tips.AGAIN_SECONDS = 90
 -- The most words a tip may have.
 Tips.MOST_WORDS = 5
@@ -86,11 +90,20 @@ function showNext()
 	Store.tip(table.freeze({ id = next.id, text = next.text, line = next.line }))
 	turn += 1
 	local mine = turn
-	task.delay(Tips.SECONDS, function()
-		if turn == mine then
-			finish(next.id, false)
+	-- Its time starts when it is drawn: not while cards, a screen or a cinematic have the notices' place.
+	local left = Tips.SECONDS
+	local function step()
+		if turn ~= mine then
+			return
 		end
-	end)
+		left = NoticeTurn.countdown(left, STEP_SECONDS, Vide.untrack(Store.noticeSlot), "tip")
+		if left <= 0 then
+			finish(next.id, false)
+		else
+			task.delay(STEP_SECONDS, step)
+		end
+	end
+	task.delay(STEP_SECONDS, step)
 end
 
 -- Asks for a tip. Does nothing if it is up or waiting already, was done or tapped away (this visit or an earlier one),
