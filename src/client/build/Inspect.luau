@@ -11,8 +11,8 @@
 --   frame the pointer leaves. On a belt, the item nearest the pointer is picked and stays picked while the pointer
 --   follows it (ItemPick). A tap's card stays a few seconds, and a tap elsewhere puts it away. A building of the
 --   player's own that has Levels gets an Upgrade button on its card (see UpgradeOffer): a click, a tap, F or the
---   d-pad's right buys the next Level, with the same request as the Upgrade tool. The card waits while the mouse is on
---   its way over to it.
+--   d-pad's right buys the next Level, with the same request as the Upgrade tool. The card waits while the mouse is
+--   moving over to it, and goes at once when its building is gone or the player is on another floor (CardStay).
 --
 -- Nothing here is hover-only: a tap does what pointing does.
 
@@ -26,6 +26,7 @@ local Aim = require(script.Parent.Aim)
 local BuildClient = require(script.Parent.Parent.sim.BuildClient)
 local BuildMode = require(script.Parent.BuildMode)
 local CardSpot = require("../ui/CardSpot")
+local CardStay = require(script.Parent.CardStay)
 local Content = require(ReplicatedStorage.Shared.content.Content)
 local FactoryView = require(script.Parent.Parent.factory.FactoryView)
 local Facts = require(script.Parent.Facts)
@@ -72,7 +73,9 @@ type Subject = {
 	at: Vector3?,
 	-- The building it is about, if it is one of the player's own.
 	building: number?,
-	-- The same, for a drill, machine or generator, which can be paused: also while building.
+	-- Whether that building is gone, or on a floor the player has left.
+	isLeft: (() -> boolean)?,
+	-- The building again, for a drill, machine or generator, which can be paused: also while building.
 	machine: number?,
 	-- What gets the square of light round it: a building's cells, or an item on a belt by its plot and uid.
 	cells: HoverMark.Cells?,
@@ -102,6 +105,8 @@ local lastSpot: CardSpot.Spot? = nil
 local lastFrom: CardSpot.Point? = nil
 -- Set while the card is kept up for the mouse on its way over to it, or on it.
 local isHeld = false
+-- Whether the mouse is moving.
+local motion = CardStay.newMotion()
 -- What else the mouse is over on its way to the card, and since when.
 local passing: { key: string, since: number }? = nil
 
@@ -151,6 +156,10 @@ local function buildingSubject(id: number): Subject?
 		key = `building {id}`,
 		at = at,
 		building = id,
+		isLeft = function(): boolean
+			local now = Orders.preview()
+			return CardStay.isLeft(building, plotIndex, if now then now:building(id) else nil, Aim.standing())
+		end,
 		machine = if id > 0 and isMachine then id else nil,
 		cells = {
 			plotIndex = plotIndex,
@@ -422,6 +431,9 @@ end
 
 -- Outside build mode: what the mouse is on, or a gamepad aims at, or the player tapped. At once, with no wait.
 local function pointedAt(now: number): Subject?
+	if tapped and tapped.isLeft and tapped.isLeft() then
+		tapped = nil
+	end
 	if tapped and now - tappedAt < TAP_SECONDS then
 		if tapped.item then
 			-- A tapped item stays picked as it moves along.
@@ -440,9 +452,10 @@ local function pointedAt(now: number): Subject?
 		return nil
 	end
 	local point = pointer()
-	local hasButton = shown ~= nil and (offer() ~= nil or paused() ~= nil)
-	-- A card with a button stays while the mouse is on it, or on its way over to it.
-	if mode == "mouse" and hasButton and (isOnCard(point) or isOnTheWay(point)) then
+	local isMoving = CardStay.isMoving(motion, now, { x = point.X, y = point.Y })
+	local hasButton = shown ~= nil and (offer() ~= nil or paused() ~= nil) and not (shown.isLeft and shown.isLeft())
+	-- A card with a button stays while the mouse is on it, or moving over to it.
+	if mode == "mouse" and hasButton and (isOnCard(point) or (isMoving and isOnTheWay(point))) then
 		local found = if isOnCard(point) then nil else along(Aim.ray(point), point)
 		if found == nil or (shown and found.key == shown.key) then
 			passing = nil

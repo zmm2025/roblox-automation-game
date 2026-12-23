@@ -298,6 +298,15 @@ end
 -- Loads modules that don't need the rest of the game running.
 place.load = loader(globalsFor({}, {}, os.clock))
 
+-- The same, with copies of its own, `stubs` standing in for modules by their file, and `globals` on top of the usual.
+function place.loader(stubs: { [string]: any }, globals: { [string]: any }): (path: string) -> any
+	local all = globalsFor({}, {}, os.clock)
+	for name, value in globals do
+		all[name] = value
+	end
+	return loader(all, stubs)
+end
+
 -- The game ------------------------------------------------------------------------------------------------------------
 
 export type Options = {

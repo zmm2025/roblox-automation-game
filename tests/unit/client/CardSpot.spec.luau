@@ -35,7 +35,7 @@ local LANE = { regular = 330, compact = 220 }
 local PART = { x = 300, y = 236 }
 local POINTED = { x = 300, y = 130 }
 -- The tallest for something pointed at: a Crafter's, with its two inputs one under the other and an Upgrade button.
-local CRAFTER = { x = 300, y = 212 }
+local CRAFTER = { x = 300, y = 214 }
 -- An ore rock's card, the shortest.
 local SHORT = { x = 300, y = 84 }
 local COMPACT = 0.7
