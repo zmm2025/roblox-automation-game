@@ -27,6 +27,7 @@ local CUES = {
 	"Coin",
 	"Place",
 	"Remove",
+	"Clear",
 	"Upgrade",
 	"Refused",
 	"Step",
@@ -200,6 +201,7 @@ local OFTEN = {
 	"Coin",
 	"Place",
 	"Remove",
+	"Clear",
 	"Upgrade",
 	"Refused",
 	"BlueprintBuild",
@@ -224,7 +226,7 @@ describe("Sounds, as measured", function()
 
 	it("keeps the money ticks quieter than mining and building", function()
 		local ticks = math.max(levelOf("Coin"), levelOf("Sale"))
-		for _, name in { "Swing", "Hit", "Crack", "Gem", "SellBag", "Place", "Remove", "Upgrade" } do
+		for _, name in { "Swing", "Hit", "Crack", "Gem", "SellBag", "Place", "Remove", "Clear", "Upgrade" } do
 			if levelOf(name) <= ticks then
 				error(`{name} ({levelOf(name)}) isn't louder than the money ticks ({ticks})`)
 			end

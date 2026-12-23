@@ -7,6 +7,7 @@ import { ensureHold } from "./hold.mjs";
 import {
 	killStudio,
 	launchStudio,
+	markLoading,
 	moveWindow,
 	mute,
 	unmute,
@@ -40,20 +41,24 @@ function choose(studios, wanted) {
 export class StudioSession {
 	#stopWatching;
 
-	constructor(client, callTimeoutMs) {
+	constructor(client, callTimeoutMs, fresh = false) {
 		this.client = client;
 		this.callTimeoutMs = callTimeoutMs;
 		this.studio = null;
 		// Nothing here ever sits waiting on a hung Studio: it is killed, the lock is freed, and the command ends.
 		this.#stopWatching = watchForHang((what) => this.#hung(what), {
 			ping: () => pingStudio(this.client, this.studio?.id),
+			fresh,
 		});
 	}
 
-	/** Connects, waiting up to waitMs for a Studio. Pass select: false to leave this.studio unset. */
-	static async open({ studio, select = true, waitMs = 30000, callTimeoutMs = 120000 } = {}) {
+	/**
+	 * Connects, waiting up to waitMs for a Studio. Pass select: false to leave this.studio unset, and fresh: true for a
+	 * Studio that was started a moment ago, so it gets its time to load before it can count as hung.
+	 */
+	static async open({ studio, select = true, waitMs = 30000, callTimeoutMs = 120000, fresh = false } = {}) {
 		await ensureHold();
-		const session = new StudioSession(await StudioClient.start(), callTimeoutMs);
+		const session = new StudioSession(await StudioClient.start(), callTimeoutMs, fresh);
 		try {
 			const studios = await session.waitForStudios(waitMs);
 			if (select) session.studio = choose(studios, studio);
@@ -96,13 +101,16 @@ export class StudioSession {
 	// A call that timed out may only have been slow. A Studio that then cannot answer a trivial call either is stuck,
 	// even if its window still answers Windows (a dialog waiting for a click does that).
 	async #killIfSilent(what) {
-		if (await pingStudio(this.client, this.studio?.id)) return;
+		if ((await pingStudio(this.client, this.studio?.id)) !== false) return;
 		await killStudio().catch(() => {});
 		this.#hung(recordHang(`${what} It did not answer a ping either and was killed.`));
 	}
 
 	#hung(what) {
-		console.error(`error: ${what} The Studio lock was released. Start again with scripts/dev-open.mjs.`);
+		console.error(
+			`error: ${what} Check the Studio lock: it was released unless its holder did the killing. ` +
+				"When it is yours, start again with scripts/dev-open.mjs.",
+		);
 		this.#stopWatching();
 		this.client.close();
 		process.exit(HUNG_EXIT_CODE);
@@ -121,11 +129,14 @@ export class StudioSession {
 
 	/** Starts or stops a playtest. Returns once Studio's mode has changed. */
 	async setPlaying(playing) {
+		// Starting a playtest loads the place twice over, and Studio may answer nothing while it does.
+		if (playing) markLoading();
 		const call = this.tool("start_stop_play", { is_start: playing });
 		let failure = null;
 		call.catch((error) => (failure = error));
 		// The tool can answer before the switch finishes, and now and then never answers, so the mode decides.
-		const deadline = Date.now() + 60000;
+		const waitMs = playing ? 120000 : 60000;
+		const deadline = Date.now() + waitMs;
 		while (Date.now() < deadline) {
 			const mode = (await this.refresh())?.mode;
 			if (mode && mode !== "Unavailable" && (mode !== "Edit") === playing) {
@@ -135,7 +146,7 @@ export class StudioSession {
 			if (failure) throw failure;
 			await sleep(500);
 		}
-		throw new StudioError(`Studio did not ${playing ? "start" : "stop"} playing within 60 s.`);
+		throw new StudioError(`Studio did not ${playing ? "start" : "stop"} playing within ${waitMs / 1000} s.`);
 	}
 
 	close() {
@@ -149,7 +160,7 @@ export class StudioSession {
 const sameFile = (a, b) => path.basename(a).toLowerCase() === path.basename(b).toLowerCase();
 
 /**
- * Stops any Studio that is running and starts a new one on a place file, muted and off screen. With `show`, it starts
+ * Stops any Studio that is running and starts a new one on a place file, muted and hidden. With `show`, it starts
  * the ordinary way instead, on screen and with its sound on, for the owner to use. Resolves to a session
  * on it once the place is open in Edit mode. Whatever was open is not saved: there is no "Save changes?" prompt to
  * answer this way, which is the point (see process.mjs).
@@ -157,7 +168,12 @@ const sameFile = (a, b) => path.basename(a).toLowerCase() === path.basename(b).t
 export async function startOn(file, { waitMs = 150000, callTimeoutMs, show = false } = {}) {
 	await killStudio();
 	launchStudio(file, { show });
-	const session = await StudioSession.open({ select: false, waitMs, ...(callTimeoutMs && { callTimeoutMs }) });
+	const session = await StudioSession.open({
+		select: false,
+		waitMs,
+		fresh: true,
+		...(callTimeoutMs && { callTimeoutMs }),
+	});
 	try {
 		const deadline = Date.now() + waitMs;
 		for (;;) {

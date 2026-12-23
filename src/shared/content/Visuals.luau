@@ -148,6 +148,10 @@ local Visuals = {
 		crownLift = 0.5,
 		-- How far in from the plot's back edge it stands on the Rim, in studs.
 		backStuds = 30,
+		-- Finale and Recore camera offsets from the foot, in studs.
+		eyeIn = 50,
+		eyeSide = 36,
+		eyeUp = 10,
 		-- How fast the star turns, in radians per second, and how long the shards take to bob up and back.
 		starSpin = 0.8,
 		bobSeconds = 2.6,
@@ -211,11 +215,16 @@ local Visuals = {
 		-- How far its light reaches, as a share of its size, and how bright it is.
 		lightAcross = 2.2,
 		light = 2.5,
-		-- The glow on the ground under a landed one: how wide, as a share of its size, how see-through, and its colour
-		-- on each layer's floor, chosen to stand out against it.
+		-- The soft glow on the ground under a landed one, which fades out to nothing at its edge: how wide, as a share of
+		-- its size, how far faded at rest and how much more at the dim of its pulse (0 as bright as it gets, 1 gone), how
+		-- see-through its middle and outer circles are at their brightest (stronger than the game's other ground glows, as
+		-- the rock covers the middle), and its colour on each layer's floor, chosen to stand out against it.
 		ring = {
-			across = 1.9,
-			seen = 0.35,
+			across = 2.6,
+			strong = 0.74,
+			faint = 0.95,
+			fade = 0,
+			pulse = 0.25,
 			colors = { "#ff9a2e", "#ff9a2e", "#ffb02e", "#3dfaff", "#ff9a2e", "#ffd23d" },
 		},
 	},

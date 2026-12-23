@@ -27,6 +27,21 @@ describe("the game's content", function()
 		expect(Content.validate(Content, Content.quests)).toEqual({})
 	end)
 
+	-- A layer never ends on a smaller version of a goal it has already asked for.
+	it("ends each layer on the most of its item that any quest on the layer asks for", function()
+		for layer, quests in Content.quests do
+			local last = quests[#quests].goal :: any
+			for number = 1, #quests - 1 do
+				local goal = quests[number].goal :: any
+				if goal.kind == last.kind and (goal.item or goal.tag) == (last.item or last.tag) then
+					if goal.count >= last.count then
+						error(`layer {layer} quest {number} asks for {goal.count}, the last for only {last.count}`)
+					end
+				end
+			end
+		end
+	end)
+
 	it("gives a new machine about ten seconds before it says it needs anything", function()
 		local quiet = Content.tuning.newMachineQuietSeconds
 		expect(quiet >= 8 and quiet <= 12).toBe(true)
