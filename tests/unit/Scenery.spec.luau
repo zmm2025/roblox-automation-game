@@ -253,6 +253,40 @@ describe("the caves", function()
 		expect(kinds).toBe(WorldConfig.LAYER_COUNT)
 	end)
 
+	it("lay nothing where the Core or the lift pad hides it, and nothing twice", function()
+		local cell = WorldConfig.CELL
+		forEachFloor(function(plot, floor)
+			local places: { [string]: boolean } = {}
+			for _, trim in Scenery.ground(plot, floor) do
+				local cos, sin = math.cos(trim.yaw), math.sin(trim.yaw)
+				local box = emptyBox()
+				for _, x in { -trim.sizeX / 2, trim.sizeX / 2 } do
+					for _, z in { -trim.sizeZ / 2, trim.sizeZ / 2 } do
+						stretch(box, trim.x + x * cos + z * sin, trim.y, trim.z - x * sin + z * cos)
+					end
+				end
+				for _, rect in { WorldConfig.CORE, WorldConfig.LIFT_PAD } do
+					local hidden = box.x0 >= rect.x0 * cell
+						and box.x1 <= (rect.x1 + 1) * cell
+						and box.z0 >= rect.z0 * cell
+						and box.z1 <= (rect.z1 + 1) * cell
+					expect(`{floor} {trim.x} {trim.z} hidden {hidden}`).toBe(`{floor} {trim.x} {trim.z} hidden false`)
+				end
+				local place = string.format(
+					"%s %.2f %.2f %.2f %.2f %.2f",
+					trim.shape,
+					trim.x,
+					trim.z,
+					trim.sizeX,
+					trim.sizeZ,
+					trim.yaw
+				)
+				expect(`{floor} {place} twice {places[place] == true}`).toBe(`{floor} {place} twice false`)
+				places[place] = true
+			end
+		end)
+	end)
+
 	it("deck layer 5 in a few great plates, riveted, with hazard stripes", function()
 		local plates, rivets, stripes = 0, 0, 0
 		for _, trim in Scenery.ground(1, 5) do

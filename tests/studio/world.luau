@@ -43,13 +43,16 @@ local function check(part: BasePart, plotIndex: number, floor: number)
 	local inFloor = WorldConfig.floorOrigin(plotIndex, floor):ToObjectSpace(part.CFrame)
 	local half = part.Size / 2
 	local right, up, back = inFloor.RightVector, inFloor.UpVector, -inFloor.LookVector
-	if CollectionService:HasTag(part, "WorldSpin") then
-		-- Round, so however far it has turned, it reaches as far.
-		right, back = Vector3.xAxis, Vector3.zAxis
-	end
+	-- What turns is round about its own up axis, so however far it has turned, it reaches as far. That axis can lean, as
+	-- the Star Core's halos do.
+	local isRound = CollectionService:HasTag(part, "WorldSpin")
 	local function reach(axis: "X" | "Y" | "Z"): number
 		local r, u, b = right :: any, up :: any, back :: any
-		return math.abs(r[axis]) * half.X + math.abs(u[axis]) * half.Y + math.abs(b[axis]) * half.Z
+		local thick = math.abs(u[axis]) * half.Y
+		if isRound then
+			return math.sqrt(math.max(1 - u[axis] ^ 2, 0)) * math.max(half.X, half.Z) + thick
+		end
+		return math.abs(r[axis]) * half.X + thick + math.abs(b[axis]) * half.Z
 	end
 	local at = inFloor.Position
 	local x0, x1 = at.X - reach("X"), at.X + reach("X")
