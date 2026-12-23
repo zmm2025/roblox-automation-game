@@ -82,6 +82,17 @@ function LabelLayout.covered(rect: Rect, areas: { Area }): boolean
 	return false
 end
 
+-- Whether a label moved up out of another's way by `lift` of its heights (as LabelLayout.stack gives) is then under the
+-- HUD, and so waits instead of being cut in half by a card.
+function LabelLayout.liftedCovered(rect: Rect, lift: number, areas: { Area }): boolean
+	if lift == 0 then
+		return false
+	end
+	local lifted = table.clone(rect)
+	lifted.y -= lift * rect.height
+	return LabelLayout.covered(lifted, areas)
+end
+
 -- Whether a label is cut by the bottom edge of a screen this many pixels high. Half off the bottom, a label reads as a
 -- stray HUD pill, so it waits until it is wholly on screen.
 function LabelLayout.cutAtBottom(rect: Rect, screenHeight: number): boolean

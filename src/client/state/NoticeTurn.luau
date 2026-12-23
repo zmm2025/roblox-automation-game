@@ -24,6 +24,8 @@ export type State = {
 	find: boolean?,
 	look: boolean?,
 	toast: boolean?,
+	-- The toast up is a warning, which answers something the player just did: it shows at once, and a card steps aside.
+	warning: boolean?,
 	stuck: boolean?,
 	tip: boolean?,
 }
@@ -79,9 +81,12 @@ function NoticeTurn.wanted(state: State): Slot?
 	if state.prompt then
 		return nil
 	end
+	if state.toast and state.warning then
+		return "toast"
+	end
 	local card = NoticeTurn.card(state)
 	if card then
-		return card
+		return card :: Slot
 	end
 	if state.reveal or state.cinematic then
 		return nil

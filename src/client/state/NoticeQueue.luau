@@ -16,6 +16,8 @@ export type Notice = {
 	variant: string?,
 	-- How many times it has been said in a row.
 	count: number,
+	-- Its place in line with the cards that share the notices' place (see NoticeOrder).
+	ticket: number,
 }
 
 export type Queue = {
@@ -52,7 +54,7 @@ end
 -- Adds something to say. Also returns whether the one showing should be cut short for it.
 function NoticeQueue.add(
 	queue: Queue,
-	said: { text: string, tone: string, icon: string?, variant: string? }
+	said: { text: string, tone: string, icon: string?, variant: string?, ticket: number? }
 ): (Added, boolean)
 	local showing = queue.showing
 	if showing and showing.text == said.text then
@@ -73,6 +75,7 @@ function NoticeQueue.add(
 		icon = said.icon,
 		variant = said.variant,
 		count = 1,
+		ticket = said.ticket or queue.lastId,
 	}
 	local urgent = NoticeQueue.urgent(notice)
 	if urgent then

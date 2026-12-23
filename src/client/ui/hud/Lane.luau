@@ -2,7 +2,8 @@
 -- The place the notices share, worked out by NoticeLane from what is on the screen now: at the bottom in the middle,
 -- just above the build bar, or the bottom edge. It shows one thing at a time: the card for a find, a reward or
 -- something new, the chip that asks to look at a rare find, a toast, the chip for a stuck line, or a tip, in that order
--- of turn (Lane.wanted). The next comes only once the last has finished leaving, so no two are ever up at once, not even
+-- of turn (Lane.wanted), save that a warning goes ahead of a card, which steps aside for it with its time standing
+-- still. Toasts and cards come up first come, first shown (Store, NoticeOrder). The next comes only once the last has finished leaving, so no two are ever up at once, not even
 -- while one grows or shrinks; what waits keeps its time (see Store.holdToasts). While a prompt with buttons is up at the
 -- bottom, such as the finale's reward or the Offline Vault, the place waits, so nothing covers its buttons. Read by
 -- each of them. The top right is the quest cards' alone. While a screen is open only a toast shows: along the top, in
@@ -117,6 +118,7 @@ Lane.layout = layout
 -- What is up or waiting now, for NoticeTurn.
 local function turnState(): NoticeTurn.State
 	local summary = Store.summary()
+	local toast = Lane.toast()
 	return {
 		screen = Store.screen() ~= nil,
 		cinematic = Store.cinematic() ~= nil,
@@ -128,7 +130,8 @@ local function turnState(): NoticeTurn.State
 		summary = summary ~= nil,
 		find = summary ~= nil and summary.variant ~= nil,
 		look = Store.look() ~= nil,
-		toast = Lane.toast() ~= nil,
+		toast = toast ~= nil,
+		warning = toast ~= nil and toast.tone == "warning",
 		stuck = Lane.stuckShown(),
 		tip = Lane.tipShown(),
 	}
@@ -142,7 +145,7 @@ end
 
 -- What has the place now, if anything.
 function Lane.slot(): Slot?
-	return slot()
+	return slot() :: Slot?
 end
 
 -- How big a card is drawn, before the column makes everything smaller to fit.

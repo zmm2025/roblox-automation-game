@@ -149,14 +149,10 @@ local function frame()
 	for index, gui in shown do
 		local entry = entries[gui]
 		local rect = rects[index]
-		if lifts[index] ~= 0 then
+		if LabelLayout.liftedCovered(rect, lifts[index], keepOut) then
 			-- Moved up out of another's way: not drawn if that puts it under the HUD.
-			local lifted = table.clone(rect)
-			lifted.y -= lifts[index] * rect.height
-			if LabelLayout.covered(lifted, keepOut) then
-				gui.Size = HIDDEN
-				continue
-			end
+			gui.Size = HIDDEN
+			continue
 		end
 		local offset = entry.base + Vector2.new(0, lifts[index])
 		if gui.SizeOffset ~= offset then

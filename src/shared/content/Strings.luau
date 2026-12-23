@@ -1118,6 +1118,8 @@ return {
 		-- (or only its variant when the item isn't known), and what it multiplies its price by.
 		findTitle = "{variant} {item}!",
 		findUnknown = "{variant} find!",
+		-- Several finds of one variant that waited together, on one card.
+		findMany = "{count} {variant} finds!",
 		findWorth = "{count}x cash",
 		-- Over a rare item as it sells: its variant's name, in the variant's colour, and what it fetched.
 		saleNamed = "{variant}! +{cash} ({count}x!)",
