@@ -5,6 +5,7 @@
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Boards = require(ReplicatedStorage.Shared.content.LeaderboardBoards)
 local FloorBuilder = require(script.Parent.FloorBuilder)
 local Kit = require(ReplicatedStorage.Shared.Kit)
 local Shapes = require(script.Parent.Shapes)
@@ -24,6 +25,7 @@ local POOL_RINGS = {
 	Color3.fromHex("#80e8ff"),
 }
 local RIM_COLOR = Color3.fromHex("#ffb020")
+local SLAB_DROP = 0.05
 
 -- How much bigger the ledges' trim is than modelled, before it's stretched along them.
 local TRIM_SCALE = Vector3.new(1, 2, 1.6)
@@ -65,7 +67,7 @@ local function buildRing(
 )
 	local inner = WorldConfig.LEDGE_APOTHEM
 	for side = 1, SIDES do
-		local top = y - (side % 2) * 0.05
+		local top = y - (side % 2) * SLAB_DROP
 		local block = Shapes.block(
 			parent,
 			around(side - 1, (inner + outer) / 2, top - thickness / 2),
@@ -149,6 +151,37 @@ local function buildPrismBeams(parent: Instance)
 	end
 end
 
+-- Both dark panels end 0.78 studs forward of the pivot. Leave the Front faces clear of the paint.
+local function panel(board: Model, at: CFrame, name: string, y: number, height: number)
+	local face = Instance.new("Part")
+	face.Name = name
+	face.Anchored = true
+	face.CanCollide = false
+	face.CanQuery = false
+	face.CanTouch = false
+	face.CastShadow = false
+	face.Transparency = 1
+	face.Size = Vector3.new(7, height, 0.02)
+	face.CFrame = at * CFrame.new(0, y, -0.8)
+	face.Parent = board
+end
+
+local function buildBoards(parent: Instance)
+	for _, stand in Boards.stands do
+		local x, z = Boards.position(stand.angle)
+		local at = CFrame.new(x, WorldConfig.RIM_Y - SLAB_DROP, z) * CFrame.Angles(0, math.rad(stand.angle), 0)
+		local board = Instance.new("Model")
+		board.Name = stand.name
+		board.WorldPivot = at
+		local color = Color3.fromHex(stand.color)
+		Kit.place(board, "board", at, { solid = true, tint = color, glow = color })
+		Kit.place(board, stand.badge, at * CFrame.new(0, Boards.badgeY, 0), { name = "Badge" })
+		panel(board, at, "Screen", 4.96, 8)
+		panel(board, at, "Header", 9.96, 1.44)
+		board.Parent = parent
+	end
+end
+
 local function buildRim(parent: Instance)
 	local colors = Kit.colors(1)
 	local y = WorldConfig.RIM_Y
@@ -207,8 +240,9 @@ local function buildRim(parent: Instance)
 	spawn.Size = Vector3.new(14, 1, 14)
 	spawn.Material = NEON
 	spawn.Color = RIM_COLOR
-	spawn.CFrame = around(0, 130, y)
+	spawn.CFrame = around(0, Boards.spawnZ, y)
 	spawn.Parent = parent
+	buildBoards(parent)
 end
 
 local function buildPool(parent: Instance)
