@@ -18,8 +18,11 @@ const MINUTE = 60;
 
 /** The middle gap between purchases on each layer, in seconds. */
 export const GAP_LIMITS = [20, 30, 45, 45, 45, 45];
-/** How long each layer should take the active player, at least and at most, in seconds. */
-export const LAYER_LIMITS = [[9, 12], [14, 20], [18, 28], [24, 38], [30, 45], [40, 60]].map((range) =>
+/**
+ * How long each layer should take the active player, at least and at most, in seconds. Layer 6's ten goals can't fill 40
+ * minutes without one of them running past the longest a goal may take, so it may take 35.
+ */
+export const LAYER_LIMITS = [[9, 12], [14, 20], [18, 28], [24, 38], [30, 45], [35, 60]].map((range) =>
 	range.map((minutes) => minutes * MINUTE),
 );
 
@@ -76,6 +79,17 @@ const activeOverIdle = ({ active, idle }, layer) => {
 };
 
 const goalsOn = (report, layer) => (layerOf(report, layer) ? goalTimes(report, layer) : []);
+
+/**
+ * The most cash in hand at a quest claim on a layer, the first time through, next to the dearest thing on sale then
+ * that the player doesn't own. A claim with nothing at all on sale isn't counted: "Longest with nothing left to buy"
+ * holds those.
+ */
+export const spareCash = (report, layer) => {
+	const claims = report.quests.filter((quest) => quest.run === 1 && quest.layer === layer && quest.dearest > 0);
+	if (claims.length === 0) return undefined;
+	return Math.max(...claims.map(({ cash = 0, dearest }) => cash / dearest));
+};
 
 // `measure` gets the reports of one seed's games: { active, casual, idle }. Luck decides a lot in one game, so the
 // middle seed has to meet a target, or every seed if it has `always`. A `deep` target goes past the short games' layers,
@@ -188,6 +202,15 @@ const TARGETS = [
 		({ active }, layer) => waiting(active, layer),
 		4,
 	),
+	// G154, G155: cash piled up at the end of layer 2 and the start of layer 3, with little worth buying.
+	...[2, 3, 4].map((layer) => ({
+		name: `Cash at a claim next to the dearest buy, layer ${layer}`,
+		measure: ({ active }) => spareCash(active, layer),
+		max: 3,
+		show: ratio,
+		always: true,
+		deep: layer > SHORT_LAYERS,
+	})),
 	...perLayer("Active's cash a minute next to idle's", Array(5).fill([1.3, undefined]), ratio, activeOverIdle, 2),
 	// A player who only builds, and raises a Level only when nothing else is left to buy or a quest asks, takes at least
 	// this much longer from layer 3: playing pays. Layer 1 asks for its only Level itself, and layer 2's build waits on

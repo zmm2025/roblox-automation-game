@@ -27,6 +27,7 @@ local Ports = require(script.Parent.Parent.build.Ports)
 local Preview = require(script.Parent.Parent.build.Preview)
 local Prices = require(ReplicatedStorage.Shared.rules.Prices)
 local Quote = require(script.Parent.Parent.build.Quote)
+local Remembered = require("../state/Remembered")
 local Reveals = require("../play/Reveals")
 local Sources = require(ReplicatedStorage.Shared.rules.Sources)
 local Spotlight = require(script.Parent.Spotlight)
@@ -103,6 +104,17 @@ local function lowerOf(preview: Preview.Preview, typeId: string, tier: number): 
 		return if a.floor ~= b.floor then a.floor < b.floor else a.id < b.id
 	end)
 	return found
+end
+
+-- The floor of the first building of a kind on the plot, or nil when there is none.
+local function floorOf(preview: Preview.Preview, typeId: string): number?
+	local floor: number? = nil
+	preview:each(function(building)
+		if building.typeId == typeId and building.id >= 0 and (floor == nil or building.floor < floor) then
+			floor = building.floor
+		end
+	end)
+	return floor
 end
 
 -- How many of a kind of building there are on the plot.
@@ -207,6 +219,12 @@ local function standing(preview: Preview.Preview, survey: Flow.Survey, goal: any
 	local forgePrice = if unlocks.forge then Quote.place("forge", FLOOR, owned) else nil
 	local item = goal.item
 	local itemFloor = if item then Sources.layerOf(item) else nil
+	local lower = if goal.kind == "have" then lowerOf(preview, goal.id, goal.tier or 1) else {}
+	-- With none of them at all, wherever the player is: what to place goes there.
+	local partFloor = if lower[1]
+		then lower[1].floor
+		elseif goal.kind == "have" then floorOf(preview, goal.id) or (if plotIndex then floor else nil)
+		else nil
 	return {
 		goal = goal,
 		left = if order then math.max(order.goal - order.progress, 0) else 0,
@@ -227,7 +245,8 @@ local function standing(preview: Preview.Preview, survey: Flow.Survey, goal: any
 		forges = #survey.forges,
 		ore = survey.ore,
 		bars = survey.bars,
-		lower = if goal.kind == "have" then #lowerOf(preview, goal.id, goal.tier or 1) else 0,
+		lower = #lower,
+		partFloor = partFloor,
 		crafters = countOf(preview, "assembler"),
 		lifts = countOf(preview, "lift"),
 		generators = countOf(preview, "generator"),
@@ -787,18 +806,19 @@ end
 
 -- Tips ----------------------------------------------------------------------------------------------------------------
 
--- Once a second layer is open, the numbers on the right that go to each are suggested, once: the first time there has
--- been nothing else to suggest for a moment.
+-- Once a second layer is open, the numbers on the right that go to each are suggested, once ever (state/Remembered):
+-- the first time there has been nothing else to suggest for a moment.
 local travelDone = false
 local travelSince: number? = nil
 local travelUntil = 0
 
 local function travelTip(now: number): boolean
-	if travelDone or Store.deepestFloor() < 2 then
+	if travelDone or Store.deepestFloor() < 2 or Remembered.isTold("travel") then
 		return false
 	elseif travelUntil > 0 then
 		if now >= travelUntil then
 			travelDone = true
+			Remembered.tell("travel")
 			return false
 		end
 		return true
@@ -855,14 +875,12 @@ end
 
 -- First times ---------------------------------------------------------------------------------------------------------
 
--- What has been explained, in a notice, this session.
-local said: { [string]: boolean } = {}
-
+-- What has been explained, in a notice, once ever: see state/Remembered.
 local function sayOnce(id: string, values: Values?, tone: string?, icon: string?)
-	if said[id] then
+	if Remembered.isTold(id) then
 		return
 	end
-	said[id] = true
+	Remembered.tell(id)
 	local text = Strings.tutorial[id].prompt
 	Store.toast(if values then Text.fill(text, values) else text, (tone or "info") :: any, icon or "book")
 end
@@ -884,7 +902,7 @@ end
 
 -- Says once what a Hyper Vein is, the first time one comes up on the player's plot. Returns whether it did.
 function Guide.firstVein(): boolean
-	if said.first_vein then
+	if Remembered.isTold("first_vein") then
 		return false
 	end
 	local tuning = Content.handTools.hyperVein
@@ -969,6 +987,8 @@ local function refresh()
 			values = { inputs = inputsOf(quest.goal.item or "") }
 		elseif step and step.id == "go_floor" then
 			values = { layer = state.itemFloor or 1 }
+		elseif step and step.id == "go_part" then
+			values = { layer = state.partFloor or 1, part = Wording.building(quest.goal.id or "forge") }
 		elseif step and (step.id == "place_crafter" or step.id == "place_lift") then
 			values = { item = Wording.item(quest.goal.item or "sunstone_ore") }
 		end

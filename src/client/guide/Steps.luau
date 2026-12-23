@@ -40,8 +40,10 @@ export type State = {
 	forges: number,
 	ore: Line,
 	bars: Line,
-	-- Of the building a `have` goal asks for, how many are below its Level.
+	-- Of the building a `have` goal asks for, how many are below its Level, and the floor of the first one of them, or
+	-- of the first one there is when none is below it.
 	lower: number,
+	partFloor: number?,
 	-- On the whole plot.
 	crafters: number,
 	lifts: number,
@@ -85,7 +87,7 @@ local Steps = {}
 -- The layer whose steps are on floor 1, where the Drills, Belts and Forges of the first quests go.
 Steps.LAYER = 1
 
--- The steps that are on floor 1 of the player's own plot.
+-- The steps that are on floor 1 of the player's own plot. Upgrading is too, unless what to upgrade is on another floor.
 local AT_HOME: { [string]: boolean } = { mine = true, drill = true, belt = true, forge = true, upgrade = true }
 
 -- The building a target is a place for.
@@ -218,6 +220,16 @@ function Steps.current(steps: { Name }?, state: State): (Name?, Step?)
 	for _, name in list do
 		local made, done = Steps.evaluate(name, state)
 		if not done then
+			-- Generators, say, are on a deeper floor: the player goes there first, at its button.
+			local away = if name == "upgrade" then state.partFloor else nil
+			if away and away ~= Steps.LAYER then
+				if state.standing ~= away then
+					local go = step("go_part")
+					go.anchor = `floor{away}`
+					return name, go
+				end
+				return name, made
+			end
 			if AT_HOME[name] and not state.isHome then
 				return name, step("go_home", "core")
 			end

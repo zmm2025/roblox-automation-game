@@ -5,6 +5,7 @@ local GeometryService = game:GetService("GeometryService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Colors = require(script.Parent.Colors)
+local HitShapes = require(ReplicatedStorage.Shared.content.HitShapes)
 local Kinds = require(script.Parent.Kinds)
 local LanePath = require(script.Parent.LanePath)
 local Layout = require(script.Parent.Layout)
@@ -46,6 +47,10 @@ export type BuildingModel = {
 	spinners: { Spinner },
 	sliders: { Slider },
 	glows: { { part: BasePart, color: Color3 } },
+	-- What the pointer is tested against: each model's boxes from HitShapes, where the model is from the origin, and
+	-- the parts they stand in for. Any other part is tested by its own box.
+	shapes: { { boxes: { HitShapes.Box }, at: CFrame } },
+	shaped: { [BasePart]: boolean },
 	destroyed: boolean,
 }
 
@@ -121,11 +126,18 @@ end
 -- Adds a model's parts. `tint` colours its Tint parts, and `body`, if there is one, stands in for its body: the same
 -- shape with something cut away, at its own offset from the model's pivot.
 local function addModel(self: BuildingModel, name: string, at: CFrame, tint: Tint?, body: BasePart?)
+	local boxes = HitShapes[name]
+	if boxes then
+		table.insert(self.shapes, { boxes = boxes, at = at })
+	end
 	for _, piece in Pieces.of(name) do
 		local isCut = body ~= nil and piece.role == "Body"
 		local part = if isCut then (body :: BasePart):Clone() else piece.part:Clone()
 		local offset = at * (if isCut then (body :: BasePart).CFrame else piece.offset)
 		add(self, part, offset)
+		if boxes then
+			self.shaped[part] = true
+		end
 		if piece.role == "Glow" then
 			table.insert(self.glows, { part = part, color = part.Color })
 		elseif piece.role == "Tint" and tint then
@@ -258,6 +270,8 @@ function BuildingModel.new(options: Options): BuildingModel
 		spinners = {},
 		sliders = {},
 		glows = {},
+		shapes = {},
+		shaped = {},
 		destroyed = false,
 	}
 	local turn = BuildingModel.turn(look.turn)

@@ -197,8 +197,10 @@ export type Stuck = { plotIndex: number, floor: number, x: number, z: number, at
 -- A soft flash over the whole screen.
 export type Flash = { id: number, color: Color3, strength: number }
 
--- A tip: a few words of optional advice, at the bottom of the screen. See Tips.
-export type Tip = { id: string, text: string }
+-- A tip: a few words of optional advice, at the bottom of the screen, and sometimes a recipe in pictures before them:
+-- what goes in, what comes out and how many. See Tips.
+export type TipLine = { inputs: { string }, output: string, count: number }
+export type Tip = { id: string, text: string, line: TipLine? }
 
 export type Screen = "shop" | "codex" | "recore" | "settings" | "build" | "quests"
 

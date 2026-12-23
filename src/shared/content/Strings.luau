@@ -326,8 +326,10 @@ return {
 		},
 		-- What the unlocks that aren't buildings or upgrades are called. Boosted recipes go by their id.
 		rewards = {
+			boost_sun_prism = "Double Solar Crowns",
 			boost_volt_coil = "Double Volt Coils",
 			boost_magma_cell = "Triple Magma Cells",
+			boost_starsteel = "Double Starsteel",
 			-- Geodes can hold Amethyst, Diamond, Ruby and Opal from then on.
 			crack_geode_rare = "Rarer Gems",
 			hyperVein = "Hyper Veins twice as often",
@@ -485,6 +487,10 @@ return {
 		},
 		go_home = {
 			prompt = "Head back to your mine",
+		},
+		-- A quest to upgrade a building that is on another floor, such as the Generators. {layer} is where they are.
+		go_part = {
+			prompt = "Go to Layer {layer} to upgrade",
 		},
 		-- A quest for gems. Before the Geode Cracker is unlocked, by hand: what it's for, and how far along. {sold} and
 		-- {goal} are the quest's.
@@ -746,8 +752,10 @@ return {
 		level = "Level {tier}",
 		-- A building's numbers, each a minute at the speed the factory runs now, beside the item's picture.
 		rate = "{count}/min",
-		-- Between what goes into a building and what comes out.
+		-- Between what goes into a building and what comes out, and between two things that go in. The Collection's
+		-- recipes and the tip for a boosted recipe use them too.
 		arrow = "→",
+		plus = "+",
 		-- What a Power Generator adds to the factory's speed, beside the power picture.
 		boost = "+{percent}%",
 		sells = "Sells anything you belt into it",
@@ -796,6 +804,9 @@ return {
 		-- A gem's chance from each Geode a Cracker opens, or that the pickaxe cracks.
 		chance = "Crack Geodes: {percent}% chance",
 		boosted = "Boosted",
+		-- A boosted recipe that a quest has yet to unlock, and that quest.
+		locked = "Locked",
+		lockedAt = "Locked: Layer {layer}, Quest {quest}",
 		usedIn = "Goes into",
 		back = "Back",
 		-- A layer's badge, in its colour: under the Drill and pickaxe for what is dug there, and under an ingredient from
@@ -1088,9 +1099,15 @@ return {
 		-- Once, when a run of Belts into a machine stays full though the machine works flat out. On a phone, the second.
 		belt_backed_up = "Belt backed up? Press Z and click it to clear",
 		belt_backed_up_touch = "Belt backed up? Tap Clear, then the Belt",
+		-- A gamepad's buttons have other names on other pads, so the Clear tool's button shows them.
+		belt_backed_up_gamepad = "Belt full? Use Clear",
+		-- The first time a quest unlocks a boosted recipe, after its recipe in pictures: its name, from orders.rewards.
+		boost_recipe = "{name}!",
 	},
 	tipChip = {
 		dismiss = "Tap to hide",
+		-- How many come out, after the last picture of a recipe.
+		count = "x{count}",
 	},
 	-- The Sparks counter's tooltip: what Sparks are for, or when the first thing they buy goes on sale.
 	sparks = {
@@ -1164,6 +1181,14 @@ return {
 			deepest = "Deepest Mine",
 			richest = "Richest Miner",
 			rarest = "Rarest Find",
+			-- A row's layer badge, and its Recores beside it.
+			layer = "L{layer}",
+			recores = "{count}",
+			place = "{place}",
+			-- A find: its variant's name and the item's.
+			find = "{variant} {item}",
+			-- A player with nothing to show on a board yet.
+			none = "—",
 		},
 	},
 
@@ -1232,5 +1257,7 @@ return {
 	-- Answers to the Studio-only debug commands.
 	debug = {
 		unknownFactory = 'No factory called "{name}". Try one of: {names}',
+		-- Stand-ins for other players on the leaderboards, in Studio.
+		pretendNames = { "Nova", "Pip", "Rook", "Juno", "Bix" },
 	},
 }

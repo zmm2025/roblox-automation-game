@@ -6,6 +6,7 @@ local BeaconService = require(script.Parent.play.BeaconService)
 local EconomyService = require(script.Parent.play.EconomyService)
 local EventService = require(script.Parent.play.EventService)
 local FactoryService = require(script.Parent.play.FactoryService)
+local LeaderboardService = require(script.Parent.play.LeaderboardService)
 local LuckService = require(script.Parent.play.LuckService)
 local MiningService = require(script.Parent.play.MiningService)
 local OfflineService = require(script.Parent.play.OfflineService)
@@ -37,6 +38,7 @@ local services: { { init: () -> (), start: () -> () } } = {
 	EventService,
 	LuckService,
 	SettingsService,
+	LeaderboardService,
 	SimDebug,
 	PlayDebug,
 	-- Last, because the others hear about each player from it.

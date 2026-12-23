@@ -122,6 +122,16 @@ local Recipes: { Types.RecipeDef } = {
 	},
 
 	-- Off until a quest unlocks them. A machine prefers these to the rest.
+	-- Sun Bars from layer 1 make twice as many Solar Crowns as Prism Ore does, once layer 3's visit back there has grown
+	-- the Sun Bar floor.
+	{
+		id = "boost_sun_prism",
+		machine = "assembler",
+		inputs = { { item = "prism_lens", count = 1 }, { item = "sunstone_bar", count = 1 } },
+		outputs = { { item = "sun_prism", count = 2 } },
+		ticks = 10,
+		boosted = true,
+	},
 	{
 		id = "boost_volt_coil",
 		machine = "assembler",
@@ -135,6 +145,16 @@ local Recipes: { Types.RecipeDef } = {
 		machine = "assembler",
 		inputs = { { item = "ember_ore", count = 1 }, { item = "bolt_crystal", count = 1 } },
 		outputs = { { item = "magma_cell", count = 3 } },
+		ticks = 10,
+		boosted = true,
+	},
+	-- Sun Bars from layer 1 make twice as much Starsteel as a Forge does from Stardust, once layer 6's visit back there has
+	-- grown the Sun Bar floor again.
+	{
+		id = "boost_starsteel",
+		machine = "assembler",
+		inputs = { { item = "stardust", count = 1 }, { item = "sunstone_bar", count = 1 } },
+		outputs = { { item = "starsteel", count = 2 } },
 		ticks = 10,
 		boosted = true,
 	},
