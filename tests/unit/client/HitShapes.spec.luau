@@ -103,7 +103,7 @@ describe("hit shapes", function()
 
 	-- Each machine is narrower at the top than its base. A ray from front to back past the side of its top is inside the
 	-- box round the whole model, which once stood for it, but misses the model.
-	for _, kind in { "drill", "forge", "cracker", "crafter", "generator", "cash_portal" } do
+	for _, kind in { "drill", "forge", "cracker", "assembler", "generator", "cash_portal" } do
 		it(`lets a ray past the top of a {kind} go by`, function()
 			local name = (Visuals.buildings :: any)[kind].model
 			local min, max = boundsOf(name)
