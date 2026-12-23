@@ -32,6 +32,7 @@ local Tips = require("../state/Tips")
 local Travel = require("./Travel")
 local Vide = require(ReplicatedStorage.Packages.Vide)
 local Viewport = require("../ui/Viewport")
+local Lookup = require(ReplicatedStorage.Shared.rules.Lookup)
 
 local Play = {}
 
@@ -146,6 +147,10 @@ local function addDebugCommands()
 			stuck = if Store.stuck() then table.clone(Store.stuck() :: any) else nil,
 			screen = Store.screen(),
 		}
+	end)
+	-- A "New item!" card, as if the server had said the item was found for the first time.
+	SimDebugClient.add("discovered", function(item: string, variant: string?)
+		CodexState.discovered(item, variant or Lookup.PLAIN)
 	end)
 	SimDebugClient.add("openCodex", function(item: string?)
 		Store.openCodex(item)

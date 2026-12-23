@@ -166,6 +166,8 @@ debug:Invoke("event", player, "giantGeode")
 
 To skip typing, press K in a playtest or click the "Dev" tab in Roblox's top bar, just right of Roblox's own buttons (the HUD keeps clear of it there). The panel has buttons for cash and Sparks, quests and layers, events, rare finds, time away, and factories. It exists only in Studio and uses a Studio-only remote, so a live game has neither. "Hide tab" removes the tab until the next playtest (K still works), and setting the `DevPanelHidden` attribute on `workspace` to true hides it for clean screenshots.
 
+Two client commands put up a card that is otherwise slow to reach: `SimDebug:Invoke("client", player, "discovered", "prism_ore")` shows a "New item!" card as if the item had just been found (a variant id as the next argument makes it "New: Shiny ..."), and `"finaleReward", 50, 1, 20` shows the finale's reward card (Sparks, Star Beacon Level, seconds), which `/quest` cannot reach because Layer 6 asks for upgraded buildings.
+
 The scripts in [tests/studio](../../tests/studio) run inside a playtest and print their results to the Output log. The first lines of each say how to run it: some with `exec --dm Server --file` or `--dm Client`, some with `test-multiplayer`.
 
 ## Gotchas
