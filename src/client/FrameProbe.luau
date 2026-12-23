@@ -16,7 +16,11 @@ local RunService = game:GetService("RunService")
 
 local FrameProbe = {}
 
-local on = RunService:IsStudio() and workspace:GetAttribute("FrameProbe") == true
+-- In a pcall because the tests stand in for RunService without IsStudio.
+local _, on = pcall(function(): boolean
+	return RunService:IsStudio() and workspace:GetAttribute("FrameProbe") == true
+end)
+on = on == true
 
 type Tally = { total: number, calls: number, worst: number }
 
