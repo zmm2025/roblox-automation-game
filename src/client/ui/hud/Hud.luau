@@ -23,6 +23,7 @@ local FuelHint = require("./FuelHint")
 local Guide = require("../../guide/Guide")
 local HudLayout = require("../HudLayout")
 local IconButton = require("../components/IconButton")
+local KeyHint = require("../components/KeyHint")
 local Motion = require("../Motion")
 local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
 local New = require("../New")
@@ -319,6 +320,16 @@ local function Layout(compact: boolean): any
 			onActivated = function()
 				Store.toggleScreen("settings")
 			end,
+			-- The d-pad's down opens it on a gamepad. Small, in its bottom corner, where the round gear leaves room: over
+			-- it is Roblox's top bar, and under it the Top Level button.
+			KeyHint({
+				action = "OpenSettings",
+				size = if compact then 13 else 16,
+				gamepadOnly = true,
+				AnchorPoint = Vector2.new(0, 1),
+				Position = UDim2.new(0, -10, 1, 4),
+				ZIndex = 6,
+			}),
 		}),
 
 		-- The buttons for building by touch need its space.

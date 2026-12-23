@@ -11,6 +11,7 @@ local Pieces = require(script.Parent.Parent.factory.Pieces)
 local Theme = require("../ui/Theme")
 local Visuals = require(ReplicatedStorage.Shared.content.Visuals)
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
+local FrameProbe = require("../FrameProbe")
 
 export type Spot = {
 	-- The middle of the outline, on the floor, and its size in studs.
@@ -310,7 +311,7 @@ end
 
 function Pointer.start()
 	folder = build()
-	RunService.PreRender:Connect(frame)
+	RunService.PreRender:Connect(FrameProbe.wrap("guide.Pointer", frame))
 end
 
 return Pointer

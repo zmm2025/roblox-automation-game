@@ -14,6 +14,7 @@ local SeeThrough = require(script.Parent.Parent.camera.SeeThrough)
 local SkipPress = require(script.Parent.SkipPress)
 local ShotChoice = require(script.Parent.Parent.camera.ShotChoice)
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
+local FrameProbe = require("../FrameProbe")
 
 local LookAt = {}
 
@@ -182,39 +183,43 @@ function LookAt.play(follow: () -> Vector3?, seconds: number, wide: boolean?)
 		playing = false
 	end
 
-	RunService:BindToRenderStep("DeepbeltLookAt", Enum.RenderPriority.Camera.Value + 1, function(dt: number)
-		local now = os.clock() - startedAt
-		local seen = follow()
-		if seen then
-			target = seen
-		end
-		smoothTarget = smoothTarget:Lerp(target, 1 - (1 - FOLLOW) ^ (dt * 60))
-
-		-- Where the camera looks from, close in, on the side chosen at the start.
-		local close = CFrame.lookAt(smoothTarget + direction * framing.near + Vector3.yAxis * above, smoothTarget)
-
-		if leaving == nil and (skipped or now >= IN_SECONDS + hold) then
-			leaving = now
-		end
-		local amount: number
-		if leaving then
-			local t = (now - leaving) / OUT_SECONDS
-			if t >= 1 then
-				camera.CFrame = from
-				finish()
-				return
+	RunService:BindToRenderStep(
+		"DeepbeltLookAt",
+		Enum.RenderPriority.Camera.Value + 1,
+		FrameProbe.wrap("juice.LookAt", function(dt: number)
+			local now = os.clock() - startedAt
+			local seen = follow()
+			if seen then
+				target = seen
 			end
-			-- Comes back from as far in as it got.
-			local reached = smooth(leaving / IN_SECONDS)
-			amount = reached * (1 - smooth(t))
-		else
-			amount = smooth(now / IN_SECONDS)
-		end
-		camera.CFrame = from:Lerp(close, amount)
-		SeeThrough.aim(if amount > 0.05 then smoothTarget else nil)
-		camera.FieldOfView = fieldBefore + (framing.field - fieldBefore) * amount
-		fadeCharacter(math.min(amount * 1.5, 1))
-	end)
+			smoothTarget = smoothTarget:Lerp(target, 1 - (1 - FOLLOW) ^ (dt * 60))
+
+			-- Where the camera looks from, close in, on the side chosen at the start.
+			local close = CFrame.lookAt(smoothTarget + direction * framing.near + Vector3.yAxis * above, smoothTarget)
+
+			if leaving == nil and (skipped or now >= IN_SECONDS + hold) then
+				leaving = now
+			end
+			local amount: number
+			if leaving then
+				local t = (now - leaving) / OUT_SECONDS
+				if t >= 1 then
+					camera.CFrame = from
+					finish()
+					return
+				end
+				-- Comes back from as far in as it got.
+				local reached = smooth(leaving / IN_SECONDS)
+				amount = reached * (1 - smooth(t))
+			else
+				amount = smooth(now / IN_SECONDS)
+			end
+			camera.CFrame = from:Lerp(close, amount)
+			SeeThrough.aim(if amount > 0.05 then smoothTarget else nil)
+			camera.FieldOfView = fieldBefore + (framing.field - fieldBefore) * amount
+			fadeCharacter(math.min(amount * 1.5, 1))
+		end)
+	)
 
 	-- If the character goes, so does this.
 	local character = Players.LocalPlayer.Character

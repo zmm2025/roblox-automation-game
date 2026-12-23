@@ -26,6 +26,7 @@ local Text = require(ReplicatedStorage.Shared.util.Text)
 local Theme = require("../ui/Theme")
 local Visuals = require(ReplicatedStorage.Shared.content.Visuals)
 local Wording = require("../ui/Wording")
+local FrameProbe = require("../FrameProbe")
 
 local Reveals = {}
 
@@ -355,7 +356,7 @@ end
 
 function Reveals.start()
 	Items.rare = seen
-	RunService.Heartbeat:Connect(step)
+	RunService.Heartbeat:Connect(FrameProbe.wrap("play.Reveals", step))
 end
 
 return Reveals

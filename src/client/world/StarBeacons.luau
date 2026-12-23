@@ -25,6 +25,7 @@ local SimClient = require(script.Parent.Parent.sim.SimClient)
 local StarBeacon = require(ReplicatedStorage.Shared.content.StarBeacon)
 local Visuals = require(ReplicatedStorage.Shared.content.Visuals)
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
+local FrameProbe = require("../FrameProbe")
 
 local StarBeacons = {}
 
@@ -693,7 +694,7 @@ function StarBeacons.start()
 		end
 	end)
 	local elapsed = CHECK_SECONDS
-	RunService.Heartbeat:Connect(function(dt)
+	RunService.Heartbeat:Connect(FrameProbe.wrap("world.StarBeacons", function(dt)
 		elapsed += dt
 		local camera = workspace.CurrentCamera
 		if elapsed >= CHECK_SECONDS and camera then
@@ -701,7 +702,7 @@ function StarBeacons.start()
 			form = formFor(camera.CFrame.Position)
 		end
 		frame(dt)
-	end)
+	end))
 end
 
 -- What is drawn, for tests: each Beacon's tier, how many segments are up, how high its star is above its base, how wide

@@ -67,7 +67,16 @@ const steps = {
 		run("lune", ["run", "tests/run"]);
 	},
 	balance: () => run("node", ["scripts/balance.mjs", "check"]),
-	tools: () => run("node", ["--test", "tools/studio/process.test.mjs", "tools/studio/lock.test.mjs"]),
+	icons: () => run("node", ["scripts/assets.mjs", "check"]),
+	offsets: () => run("node", ["scripts/ui-offsets.mjs"]),
+	tools: () =>
+		run("node", [
+			"--test",
+			"tools/studio/process.test.mjs",
+			"tools/studio/lock.test.mjs",
+			"tools/studio/align.test.mjs",
+			"scripts/ui-offsets.test.mjs",
+		]),
 	hitshapes: checkHitShapes,
 	docs: () => run("node", ["scripts/docs.mjs"]),
 	build: buildPlace,

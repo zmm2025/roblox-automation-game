@@ -11,6 +11,7 @@ local Net = require(ReplicatedStorage.Net)
 local Soundscape = require(ReplicatedStorage.Shared.content.Soundscape)
 local Vide = require(ReplicatedStorage.Packages.Vide)
 local Volumes = require(ReplicatedStorage.Shared.rules.Volumes)
+local FrameProbe = require("../FrameProbe")
 
 export type GroupName = "Music" | "Effects" | "Machines"
 
@@ -97,7 +98,7 @@ function Mixer.start()
 		Comfort.set(clean.visualFx)
 		apply()
 	end)
-	RunService.Heartbeat:Connect(function(dt: number)
+	RunService.Heartbeat:Connect(FrameProbe.wrap("juice.Mixer", function(dt: number)
 		local now = os.clock()
 		local target = if now < duckUntil then Soundscape.music.duckTo else 1
 		if duck ~= target then
@@ -109,7 +110,7 @@ function Mixer.start()
 			saveAt = nil
 			Net.SetVolumes.fire(Vide.untrack(Mixer.volumes))
 		end
-	end)
+	end))
 end
 
 return Mixer

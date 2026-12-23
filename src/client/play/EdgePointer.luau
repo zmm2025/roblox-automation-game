@@ -15,6 +15,7 @@ local Theme = require("../ui/Theme")
 local Veins = require("./Veins")
 local Viewport = require("../ui/Viewport")
 local Visuals = require(ReplicatedStorage.Shared.content.Visuals)
+local FrameProbe = require("../FrameProbe")
 
 local EdgePointer = {}
 
@@ -167,7 +168,7 @@ function EdgePointer.start()
 		pointer.badge.Parent = made
 	end
 	made.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
-	RunService.RenderStepped:Connect(frame)
+	RunService.RenderStepped:Connect(FrameProbe.wrap("play.EdgePointer", frame))
 end
 
 return EdgePointer

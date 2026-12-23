@@ -17,6 +17,7 @@ local Store = require("../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Text = require(ReplicatedStorage.Shared.util.Text)
 local Wording = require("../ui/Wording")
+local FrameProbe = require("../FrameProbe")
 
 local CodexState = {}
 
@@ -126,13 +127,13 @@ function CodexState.start()
 		Store.setCodexBook(Codex.unpack(message.items))
 	end)
 	local since = 0
-	RunService.Heartbeat:Connect(function(dt)
+	RunService.Heartbeat:Connect(FrameProbe.wrap("play.CodexState", function(dt)
 		since += dt
 		if since >= CHECK_SECONDS then
 			since = 0
 			step()
 		end
-	end)
+	end))
 end
 
 return CodexState

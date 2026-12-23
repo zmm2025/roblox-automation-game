@@ -26,6 +26,7 @@ local Trace = require(script.Parent.Parent.guide.Trace)
 local Travel = require(script.Parent.Parent.play.Travel)
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
 local WorldLabels = require("../ui/WorldLabels")
+local FrameProbe = require("../FrameProbe")
 
 local Signs = {}
 
@@ -290,13 +291,13 @@ function Signs.start()
 	folder = Instance.new("Folder")
 	folder.Name = "Signs"
 	folder.Parent = workspace
-	RunService.Heartbeat:Connect(function()
+	RunService.Heartbeat:Connect(FrameProbe.wrap("world.Signs", function()
 		local now = os.clock()
 		if now - lookedAt >= LOOK_SECONDS then
 			lookedAt = now
 			look()
 		end
-	end)
+	end))
 end
 
 return Signs

@@ -3,6 +3,7 @@
 
 local RunService = game:GetService("RunService")
 local Comfort = require("../state/Comfort")
+local FrameProbe = require("../FrameProbe")
 
 local Shake = {}
 
@@ -61,7 +62,11 @@ end
 
 function Shake.start()
 	-- After everything that moves the camera.
-	RunService:BindToRenderStep("DeepbeltShake", Enum.RenderPriority.Camera.Value + 10, frame)
+	RunService:BindToRenderStep(
+		"DeepbeltShake",
+		Enum.RenderPriority.Camera.Value + 10,
+		FrameProbe.wrap("juice.Shake", frame)
+	)
 end
 
 return Shake

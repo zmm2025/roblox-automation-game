@@ -30,6 +30,7 @@ local Types = require(ReplicatedStorage.Shared.sim.Types)
 local Variants = require(script.Parent.Variants)
 local Visuals = require(ReplicatedStorage.Shared.content.Visuals)
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
+local FrameProbe = require("../FrameProbe")
 
 export type Stats = {
 	-- Items being drawn, and parts made for items so far.
@@ -221,7 +222,10 @@ local function ticked(plotIndex: number, events: { Types.Event })
 	local startedAt = os.clock()
 	Items.tick(plotIndex, world)
 	tickMs += ((os.clock() - startedAt) * 1000 - tickMs) * 0.1
+	FrameProbe.add("sim.SimClient/factoryTick/items", startedAt)
+	local began = FrameProbe.mark()
 	Machines.tick(world, plotIndex)
+	FrameProbe.add("sim.SimClient/factoryTick/machines", began)
 	for _, event in events do
 		if event.kind == "Sold" then
 			showSale(view, event)
@@ -247,8 +251,10 @@ local function frame(dt: number)
 		seenVersion = version
 		seenEpoch = Eye.epoch
 		nearAt = now
+		local began = FrameProbe.mark()
 		Machines.refresh(views)
 		Belts.refresh(views, Visuals.quality[quality.tier].belts)
+		FrameProbe.add("factory.FactoryView/refresh", began)
 	end
 
 	if now - coreAt > CORE_SECONDS then
@@ -267,16 +273,27 @@ local function frame(dt: number)
 		end
 	end
 
+	local began = FrameProbe.mark()
 	Pops.frame(now)
+	FrameProbe.add("factory.FactoryView/pops", began)
+	began = FrameProbe.mark()
 	Machines.frame(now, dt, alphaOf)
+	FrameProbe.add("factory.FactoryView/machines", began)
+	began = FrameProbe.mark()
 	Belts.frame(dt)
+	FrameProbe.add("factory.FactoryView/belts", began)
+	began = FrameProbe.mark()
 	Variants.frame(now)
+	FrameProbe.add("factory.FactoryView/variants", began)
 	local startedAt = os.clock()
 	Items.frame(now, alphaOf)
 	local took = (os.clock() - startedAt) * 1000
 	itemMs += (took - itemMs) * 0.05
 	worstItemMs = math.max(worstItemMs, took)
+	FrameProbe.add("factory.FactoryView/items", startedAt)
+	began = FrameProbe.mark()
 	Effects.frame(now, dt)
+	FrameProbe.add("factory.FactoryView/effects", began)
 	frameMs += ((os.clock() - now) * 1000 - frameMs) * 0.05
 
 	if isAuto and QualityTier.update(quality, dt) then
@@ -517,9 +534,9 @@ function FactoryView.start(from: Source.Source)
 				show(plotIndex)
 			end
 		end),
-		from.ticked:Connect(ticked),
+		from.ticked:Connect(FrameProbe.wrap("sim.SimClient/factoryTick", ticked)),
 		workspace:GetAttributeChangedSignal(QUALITY_ATTRIBUTE):Connect(readQuality),
-		RunService.PreRender:Connect(frame),
+		RunService.PreRender:Connect(FrameProbe.wrap("factory.FactoryView", frame)),
 	}
 	for plotIndex = 1, WorldConfig.PLOT_COUNT do
 		show(plotIndex)

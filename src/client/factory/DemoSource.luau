@@ -16,6 +16,7 @@ local Sim = require(ReplicatedStorage.Shared.sim.Sim)
 local Source = require(script.Parent.Source)
 local Types = require(ReplicatedStorage.Shared.sim.Types)
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
+local FrameProbe = require("../FrameProbe")
 
 local DemoSource = {}
 
@@ -85,7 +86,7 @@ local function run(plotIndex: number)
 
 	FactoryView.start(source)
 
-	RunService.PreSimulation:Connect(function(dt: number)
+	RunService.PreSimulation:Connect(FrameProbe.wrap("factory.DemoSource", function(dt: number)
 		elapsed += dt * speed
 		local ticks = 0
 		while elapsed >= TICK and ticks < MOST_TICKS do
@@ -97,7 +98,7 @@ local function run(plotIndex: number)
 		if ticks == MOST_TICKS then
 			elapsed = 0
 		end
-	end)
+	end))
 
 	local random = Random.new(3)
 	task.spawn(function()

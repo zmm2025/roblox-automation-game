@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
+local FrameProbe = require("../FrameProbe")
 
 local PoolFlight = {}
 
@@ -90,7 +91,7 @@ local function fly(landing: Vector3)
 		flying = nil
 		stopTrail()
 	end
-	connection = RunService.Heartbeat:Connect(function(dt)
+	connection = RunService.Heartbeat:Connect(FrameProbe.wrap("world.PoolFlight", function(dt)
 		local alpha = (os.clock() - started) / SECONDS
 		if alpha >= 1 or not root:IsDescendantOf(workspace) or humanoid.Health <= 0 then
 			if root:IsDescendantOf(workspace) then
@@ -103,7 +104,7 @@ local function fly(landing: Vector3)
 		local step = math.max(dt, 1 / 60)
 		local target = pathPoint(from, to, math.min(alpha + step / SECONDS, 1))
 		root.AssemblyLinearVelocity = (target - root.Position) / step
-	end)
+	end))
 	flying = connection
 end
 

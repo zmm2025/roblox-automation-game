@@ -8,6 +8,7 @@ local BackedUpTip = require("./BackedUpTip")
 local CodexState = require("./CodexState")
 local EdgePointer = require("./EdgePointer")
 local EventWatch = require("./EventWatch")
+local Focus = require("../input/Focus")
 local Net = require(ReplicatedStorage.Net)
 local Items = require(script.Parent.Parent.factory.Items)
 local Leaderboards = require("./Leaderboards")
@@ -194,6 +195,8 @@ local function addDebugCommands()
 	SimDebugClient.add("claimAll", function()
 		Net.ClaimAllRewards.fire()
 	end)
+	-- Puts a gamepad's selection on the HUD as Select does, for checks without a controller.
+	SimDebugClient.add("focus", Focus.enter)
 end
 
 function Play.init() end

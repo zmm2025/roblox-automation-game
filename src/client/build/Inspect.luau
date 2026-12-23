@@ -48,6 +48,7 @@ local UpgradeOffer = require(script.Parent.UpgradeOffer)
 local Vide = require(ReplicatedStorage.Packages.Vide)
 local Viewport = require("../ui/Viewport")
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
+local FrameProbe = require("../FrameProbe")
 
 local Inspect = {}
 
@@ -260,20 +261,26 @@ end
 local function along(ray: Ray, point: Vector2): Subject?
 	local plotIndex, floor = Aim.standing()
 	local id, hitAlong = nil, math.huge
+	local began = FrameProbe.mark()
 	if plotIndex and floor then
 		id, hitAlong = FactoryView.buildingFromRay(plotIndex, floor, ray)
 	end
+	FrameProbe.add("build.Inspect/pick/buildings", began)
 	local preview = Orders.preview()
 	local hitBuilding = if preview and id then preview:building(id) else nil
 	local onBelt = hitBuilding ~= nil and Upgrades.isLane(hitBuilding.typeId)
 	if plotIndex then
+		began = FrameProbe.mark()
 		local onItem = beltItem(plotIndex, ray, hitAlong, onBelt, point)
+		FrameProbe.add("build.Inspect/pick/belt", began)
 		if onItem then
 			return onItem
 		end
 	end
 	-- An item wins when it is in front of the building the ray meets, not when it is hidden behind it.
+	began = FrameProbe.mark()
 	local itemId, variantId, itemAt = Items.nearestTo(ray, ITEM_REACH)
+	FrameProbe.add("build.Inspect/pick/items", began)
 	if itemId and variantId and itemAt then
 		local itemAlong = (itemAt - ray.Origin):Dot(ray.Direction) / ray.Direction:Dot(ray.Direction)
 		if itemAlong <= hitAlong then
@@ -450,7 +457,10 @@ local function pointedAt(now: number): Subject?
 		return found
 	end
 	passing = nil
-	if mode == "mouse" and Aim.isOverUi(point) then
+	local began = FrameProbe.mark()
+	local overUi = mode == "mouse" and Aim.isOverUi(point)
+	FrameProbe.add("build.Inspect/pick/ui", began)
+	if overUi then
 		return nil
 	end
 	return along(Aim.ray(point), point)
@@ -559,6 +569,7 @@ local function frameStep()
 	local now = os.clock()
 	local subject: Subject? = nil
 	local screen = Store.screen()
+	local began = FrameProbe.mark()
 	if Store.buildActive() then
 		tapped = nil
 		if screen == nil then
@@ -568,8 +579,11 @@ local function frameStep()
 		isHeld = false
 		subject = pointedAt(now)
 	end
+	FrameProbe.add("build.Inspect/pick", began)
 	-- In build mode, only what is pointed at or picked gets the square: a part in hand has its ghost.
+	began = FrameProbe.mark()
 	mark(if subject and (subject.at ~= nil or subject.cells ~= nil) and Store.buildPart() == nil then subject else nil)
+	FrameProbe.add("build.Inspect/mark", began)
 	if subject == nil then
 		if shown then
 			shown = nil
@@ -582,6 +596,7 @@ local function frameStep()
 	end
 	local held = isHeld
 	isHeld = false
+	began = FrameProbe.mark()
 	if shown == nil or shown.key ~= subject.key or now - refreshedAt > REFRESH_SECONDS then
 		refreshedAt = now
 		card(subject.make())
@@ -592,8 +607,11 @@ local function frameStep()
 		end
 		paused(pausedOf(subject.machine))
 	end
+	FrameProbe.add("build.Inspect/card", began)
 	shown = subject
+	began = FrameProbe.mark()
 	place(subject, held)
+	FrameProbe.add("build.Inspect/place", began)
 end
 
 -- The Upgrade button on the card that is up: the same request as the Upgrade tool. Says whether there was one.
@@ -641,12 +659,18 @@ function Inspect.start()
 	UserInputService.TouchTapInWorld:Connect(function(position, isTaken)
 		onTap({ position }, isTaken)
 	end)
-	RunService.PreRender:Connect(frameStep)
+	RunService.PreRender:Connect(FrameProbe.wrap("build.Inspect", frameStep))
 	-- F, or the d-pad's right, outside build mode: the card's Upgrade button while one is up, else into build mode with
 	-- the Upgrade tool on.
 	Input.onPressed("UpgradeHere", function()
 		if not upgradeShown() then
 			BuildMode.upgradeHere()
+		end
+	end)
+	-- The d-pad's left, outside build mode: the card's Pause button while one is up.
+	Input.onPressed("PauseHere", function()
+		if not Store.buildActive() and Store.screen() == nil then
+			togglePause()
 		end
 	end)
 end
