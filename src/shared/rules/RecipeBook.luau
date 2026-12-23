@@ -24,6 +24,10 @@ export type Way = {
 	-- A boosted recipe, and its id.
 	boosted: boolean,
 	recipe: string?,
+	-- A boosted recipe that a quest has yet to unlock, and that quest: its layer and number.
+	locked: boolean?,
+	unlockLayer: number?,
+	unlockQuest: number?,
 }
 
 export type Page = {
@@ -85,8 +89,23 @@ local function crackRecipe(itemId: string, unlocked: { [string]: boolean }?): st
 	return nil
 end
 
--- Every way to get an item. Boosted recipes are left out until `unlocked` has them. Of the Geode Cracker's, only one
--- shows: see crackRecipe.
+-- The quest that unlocks a boosted recipe: its layer and number. Nil when none does.
+function RecipeBook.unlockedBy(recipeId: string): (number?, number?)
+	for layer, quests in Content.quests do
+		for number, quest in quests do
+			for _, unlock: any in quest.unlocks do
+				if unlock.kind == "recipe" and unlock.id == recipeId then
+					return layer, number
+				end
+			end
+		end
+	end
+	return nil, nil
+end
+
+-- Every way to get an item. A boosted recipe that `unlocked` doesn't have yet is listed last of all, marked locked with
+-- the quest that unlocks it, and counts for nothing it goes into. Of the Geode Cracker's, only one shows: see
+-- crackRecipe.
 function RecipeBook.page(itemId: string, unlocked: { [string]: boolean }?): Page
 	local ways: { Way } = {}
 	local cracks = crackRecipe(itemId, unlocked)
@@ -102,17 +121,23 @@ function RecipeBook.page(itemId: string, unlocked: { [string]: boolean }?): Page
 			boosted = false,
 		})
 	end
+	local later: { Way } = {}
 	for _, recipe in Content.recipes do
+		local locked = false
 		if recipe.weighted then
 			if recipe.id ~= cracks then
 				continue
 			end
 		elseif recipe.boosted and not (unlocked and unlocked[recipe.id]) then
-			continue
+			locked = true
 		end
 		local count, chance = makes(recipe, itemId)
 		if count > 0 then
-			table.insert(ways, {
+			local layer, number = nil, nil
+			if locked then
+				layer, number = RecipeBook.unlockedBy(recipe.id)
+			end
+			table.insert(if locked then later else ways, {
 				kind = if chance then "crack" else "make",
 				-- A gem also comes out of a Geode's rock, by hand.
 				by = if chance then { recipe.machine, "pickaxe" } else { recipe.machine },
@@ -121,8 +146,14 @@ function RecipeBook.page(itemId: string, unlocked: { [string]: boolean }?): Page
 				chance = chance,
 				boosted = recipe.boosted == true and not recipe.weighted,
 				recipe = recipe.id,
+				locked = if locked then true else nil,
+				unlockLayer = layer,
+				unlockQuest = number,
 			})
 		end
+	end
+	for _, way in later do
+		table.insert(ways, way)
 	end
 	local uses: { string } = {}
 	local seen: { [string]: boolean } = {}
@@ -150,6 +181,30 @@ function RecipeBook.page(itemId: string, unlocked: { [string]: boolean }?): Page
 	end
 	local def = Lookup.items[itemId]
 	return { item = itemId, value = if def then def.value else 0, ways = ways, uses = uses }
+end
+
+-- A boosted recipe in pictures, for the tip when a quest unlocks it: what goes in, and what comes out and how many.
+export type Line = { recipe: string, inputs: { string }, output: string, count: number }
+
+-- The boosted recipes in `now` that weren't in `before`, as lines, in the order of `now`. None on `first`, the message on
+-- joining, as those were unlocked before. None for one that only changes chances, such as the rarer gems.
+function RecipeBook.newLines(before: { [string]: boolean }, now: { string }, first: boolean): { Line }
+	local lines: { Line } = {}
+	if first then
+		return lines
+	end
+	for _, id in now do
+		local recipe = Lookup.recipes[id]
+		local made = if recipe and recipe.outputs then recipe.outputs[1] else nil
+		if not before[id] and made then
+			local inputs = {}
+			for _, input in recipe.inputs do
+				table.insert(inputs, input.item)
+			end
+			table.insert(lines, { recipe = id, inputs = inputs, output = made.item, count = made.count })
+		end
+	end
+	return lines
 end
 
 -- What the player may see of an item in the Collection.
