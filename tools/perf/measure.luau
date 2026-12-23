@@ -1,15 +1,19 @@
 -- Measures the client for 20 seconds from each view, in a Studio playtest with the FrameProbe attribute on:
 --   node tools/studio/cli.mjs exec --dm Client --file tools/perf/measure.luau --timeout 200000
 -- The views are in workspace's PerfViews attribute, such as "floor,top,minimal" (the default "floor,top"):
---   floor     where the character stands, with the camera following it
+--   floor     on the floor in workspace's PerfFloor attribute (2 when unset) of the player's plot, with the camera
+--             following the character
 --   top       from the Top Level, looking down the shaft
 --   minimal   as floor, with Visual FX on Minimal
 -- Returns JSON: for each view, frame times, what each system took a frame, the engine's own readings, counts and memory.
 
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Stats = game:GetService("Stats")
+
+local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
 
 local SECONDS = tonumber(workspace:GetAttribute("PerfSeconds")) or 20
 local probe = Players.LocalPlayer:WaitForChild("FrameProbe", 5) :: BindableFunction
@@ -147,7 +151,17 @@ local function measure(name: string): any
 		holding = RunService.RenderStepped:Connect(function()
 			camera.CFrame = view
 		end)
-	elseif name == "minimal" then
+	else
+		-- The middle of the floor. The character's own client moves it, so this is seen by the server too.
+		local player = Players.LocalPlayer
+		local plot = player:GetAttribute("PlotIndex")
+		local floor = tonumber(workspace:GetAttribute("PerfFloor")) or 2
+		if plot and player.Character then
+			player.Character:PivotTo(WorldConfig.cellToWorld(plot, floor, 12, 12) + Vector3.new(0, 6, 0))
+		end
+	end
+	local visualFx = probe:Invoke("get", "visualFx")
+	if name == "minimal" then
 		probe:Invoke("set", "visualFx", 3)
 	end
 	task.wait(2)
@@ -190,7 +204,8 @@ local function measure(name: string): any
 		camera.CameraType = Enum.CameraType.Custom
 	end
 	if name == "minimal" then
-		probe:Invoke("set", "visualFx", 1)
+		-- Back to what it was: the mixer saves its settings.
+		probe:Invoke("set", "visualFx", visualFx)
 	end
 	return report
 end

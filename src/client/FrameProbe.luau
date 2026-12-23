@@ -7,7 +7,8 @@
 --   probe:Invoke("reset")    starts counting again from now
 --   probe:Invoke("report")   what was counted since, as a JSON string
 --   probe:Invoke("factory")  what the factory view draws, as a JSON string
---   probe:Invoke("set", "visualFx", 3)   changes a setting, as the Settings screen does
+--   probe:Invoke("get", "visualFx")      a setting as it is now
+--   probe:Invoke("set", "visualFx", 3)   changes a setting, as the Settings screen does, which saves it
 --
 -- A name with a slash in it, such as "factory/items", is part of the name before the slash and counted in it too.
 
@@ -112,10 +113,13 @@ function FrameProbe.start()
 	local probe = Instance.new("BindableFunction")
 	probe.Name = "FrameProbe"
 	probe.OnInvoke = function(command: string, key: string?, value: any): any
-		if command == "set" and key then
+		if (command == "get" or command == "set") and key then
 			-- Here and not at the top: the mixer is measured too, so it needs this first.
 			local Mixer = require("./juice/Mixer") :: any
 			local volumes = table.clone(Mixer.volumes())
+			if command == "get" then
+				return volumes[key]
+			end
 			volumes[key] = value
 			Mixer.set(volumes)
 			return true

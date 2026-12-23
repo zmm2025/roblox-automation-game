@@ -1,9 +1,10 @@
 // Turns the factory from tools/perf/factory into a server script for a Studio playtest: it opens every layer for the
-// first player, puts the factory on their plot, starts an event, and moves them to a floor.
-//   node tools/perf/args.mjs <factory.json> <out.luau> [floor]
+// first player, puts the factory on their plot and starts an event. It returns how many buildings did not fit, which
+// should be 0. tools/perf/measure.luau moves the character to the floor it measures.
+//   node tools/perf/args.mjs <factory.json> <out.luau>
 import { readFileSync, writeFileSync } from "node:fs";
 
-const [input, output, floor = "2"] = process.argv.slice(2);
+const [input, output] = process.argv.slice(2);
 const buildings = JSON.parse(readFileSync(input, "utf8"));
 const rows = buildings.map((b) => {
 	const fields = Object.entries(b).map(([key, value]) => `${key} = ${JSON.stringify(value)}`);
@@ -22,6 +23,7 @@ ${rows.join("\n")}
 local opened = debug:Invoke("layer", player, 6)
 local left = debug:Invoke("place", player, factory)
 debug:Invoke("event", player, "meteorShower")
-return { opened = opened, left = #left, placed = #factory, floor = ${Number(floor)} }
+-- "place" answers with how many it could not place.
+return { opened = opened, left = left, placed = #factory }
 `,
 );
