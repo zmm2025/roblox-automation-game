@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
+import { checkHitShapes } from "./assets/hitshapes.mjs";
 import {
 	BUILD,
 	ROOT,
@@ -67,6 +68,7 @@ const steps = {
 	},
 	balance: () => run("node", ["scripts/balance.mjs", "check"]),
 	tools: () => run("node", ["--test", "tools/studio/process.test.mjs", "tools/studio/lock.test.mjs"]),
+	hitshapes: checkHitShapes,
 	docs: () => run("node", ["scripts/docs.mjs"]),
 	build: buildPlace,
 };
