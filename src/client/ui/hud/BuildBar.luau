@@ -245,6 +245,7 @@ function BuildBar.View(props: Props): any
 				end,
 				size = layout.icon,
 				AnchorPoint = Vector2.new(0.5, 0.5),
+				-- offset: centred in the room above the caption along the bottom, like the other slots' icons.
 				Position = UDim2.new(0.5, 0, 0.5, -layout.cost * 0.4),
 			}),
 			Label({

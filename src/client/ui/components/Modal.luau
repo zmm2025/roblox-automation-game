@@ -40,6 +40,10 @@ local SIZES = {
 	normal = { compact = { width = 560, height = 272 }, regular = { width = 780, height = 520 } },
 	wide = { compact = { width = 728, height = 290 }, regular = { width = 1060, height = 590 } },
 }
+-- The title's icon, as a share of the title bar's height, and the room left of it and between it and the title.
+local TITLE_ICON = 0.9
+local TITLE_INSET = 14
+local TITLE_GAP = 10
 -- Kept clear above and below the window: the close button stands a little above its top edge.
 local MARGIN = { compact = 6, regular = 16 }
 
@@ -73,6 +77,8 @@ local Modal = {
 function Modal.View(props: Props): any
 	local compact = Vide.untrack(Viewport.compact)
 	local titleHeight = if compact then 42 else 64
+	local titleIcon = math.floor(titleHeight * TITLE_ICON + 0.5)
+	local titleText = TITLE_INSET + titleIcon + TITLE_GAP
 	local radius = if compact then 18 else 26
 	local size = (if props.wide then SIZES.wide else SIZES.normal)[if compact then "compact" else "regular"]
 	local fit = Vide.derive(function(): PanelFit.Fit
@@ -161,18 +167,21 @@ function Modal.View(props: Props): any
 				Shape.gloss(radius),
 				Shape.bevel(radius),
 				Shape.outline(Theme.stroke.thick),
+				-- The icon fits inside the bar, and it and the title are centred on the bar's middle line: Icon
+				-- centres what the icon draws, and the display font draws its letters centred in their line.
 				Icon({
 					name = props.icon,
-					size = titleHeight * 1.2,
+					size = titleIcon,
 					AnchorPoint = Vector2.new(0, 0.5),
-					Position = UDim2.new(0, 14, 0.5, -4),
+					Position = UDim2.new(0, TITLE_INSET, 0.5, 0),
 					ZIndex = 6,
 				}),
 				Label({
 					Text = props.title,
 					size = if compact then 28 else 38,
-					Position = UDim2.fromOffset(titleHeight * 1.2 + 26, 0),
-					Size = UDim2.new(1, -titleHeight * 2.6, 1, -2),
+					AnchorPoint = Vector2.new(0, 0.5),
+					Position = UDim2.new(0, titleText, 0.5, 0),
+					Size = UDim2.new(1, -(titleText + titleHeight * 1.4 - 26), 1, 0),
 					TextXAlignment = Enum.TextXAlignment.Left,
 					ZIndex = 6,
 				}),

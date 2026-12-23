@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 // Controls Roblox Studio from the command line. See README.md for the commands.
 
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
+import { TOLERANCE, describe, findFaults } from "./align.mjs";
 import { StudioError } from "./client.mjs";
 import { runHold, stopHold } from "./hold.mjs";
 import { saveImage } from "./image.mjs";
@@ -30,11 +32,12 @@ const USAGE = `usage: node tools/studio/cli.mjs <command> [--studio <id|name>] [
   call <tool> [<JSON> | @file | -]        call any Studio tool
   tools                                   list Studio's tools
   test-multiplayer --players N [--args <JSON | @file>]
+  align [--tolerance <px>] [--out <file.json>]  list icons and labels off the centre line they should share
 
 Details: tools/studio/README.md`;
 
 const VALUE_FLAGS = new Set(
-	"studio timeout dm file code tail grep out camera look speed players args".split(" ").map((name) => `--${name}`),
+	"studio timeout dm file code tail grep out camera look speed players args tolerance".split(" ").map((name) => `--${name}`),
 );
 const SWITCHES = new Set(["--stop", "--discard", "--help", "--title"]);
 
@@ -255,6 +258,18 @@ const commands = {
 			const result = await session.tool(tool, json === undefined ? {} : readJson(json));
 			if (result.text) console.log(result.text);
 			result.images.forEach((image, i) => console.log(saveImage(image, `${tool}-${Date.now()}-${i}.png`)));
+		},
+	},
+
+	align: {
+		run: async (session, words, flags) => {
+			const script = readFileSync(fileURLToPath(new URL("./align.luau", import.meta.url)), "utf8");
+			const measured = JSON.parse(await session.luau(script, "Client"));
+			if (flags.out) writeFileSync(flags.out, JSON.stringify(measured, null, "\t"));
+			const tolerance = flags.tolerance === undefined ? TOLERANCE : positiveNumber(flags.tolerance, "--tolerance");
+			const result = findFaults(measured, tolerance);
+			console.log(describe(result));
+			if (result.faults.length > 0) process.exitCode = 1;
 		},
 	},
 

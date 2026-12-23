@@ -18,6 +18,7 @@ Read [docs/vision.md](docs/vision.md) first for the project's taste and goals, t
 - **Checks:** `node scripts/check.mjs` passes locally and CI is green before a pull request merges. CI does not run on a draft pull request, so open unfinished work as a draft and mark it ready only when the check passes locally; marking it ready runs CI.
 - **Research first:** before any major decision, do current research (Roblox platform rules and APIs change often) and record what you learned in the PR `Notes` or the relevant doc.
 - **Keep the docs true:** a pull request that changes gameplay, UX or numbers updates the matching [design doc](docs/design/README.md), and [docs/known-issues.md](docs/known-issues.md) when it fixes or finds something.
+- **Line things up by layout:** icons and labels are centred by layout (a centred `UIListLayout`, or a centre anchor with no offset), never by a pixel nudge. A change that adds or moves anything in the UI runs `node tools/studio/cli.mjs align` on the screens it touched and reports the result in `Testing`.
 - **Show the work as it happens:** on a long task, post screenshots or short clips in the conversation at each milestone, not only at the end, so the owner can look in at any time and see where things stand.
 - **Stay out of the owner's way:** the owner uses this PC while work runs. Do not open new windows, take keyboard or mouse focus, or play sound when there is another way. Studio work follows [Taking turns](tools/studio/README.md#taking-turns) and [Keeping Studio quiet](tools/studio/README.md#keeping-studio-quiet).
 
