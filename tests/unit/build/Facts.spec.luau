@@ -198,3 +198,28 @@ describe("Facts.rock", function()
 		expect(Facts.rock("sunstone_ore", true).lines[1].flow.outputs[2].text).toBe(Strings.inspect.twice)
 	end)
 end)
+
+describe("Facts.same", function()
+	local function forge(tier: number, speed: number): any
+		return Facts.building({ typeId = "forge", tier = tier, speed = speed, making = "forge_sunstone_bar" })
+	end
+
+	it("knows a card that was worked out again and says the same", function()
+		expect(Facts.same(forge(2, 1000), forge(2, 1000))).toBe(true)
+		expect(Facts.same(Facts.item("gem_epic", "none"), Facts.item("gem_epic", "none"))).toBe(true)
+		expect(Facts.same(nil, nil)).toBe(true)
+	end)
+
+	it("tells cards apart by anything they say", function()
+		expect(Facts.same(forge(2, 1000), forge(3, 1000))).toBe(false)
+		-- Only a number in a line.
+		expect(Facts.same(forge(2, 1000), forge(2, 2000))).toBe(false)
+		-- Only something more on one of them.
+		local tagged = forge(2, 1000)
+		tagged.tagColor = "#ffd64a"
+		expect(Facts.same(forge(2, 1000), tagged)).toBe(false)
+		expect(Facts.same(tagged, forge(2, 1000))).toBe(false)
+		expect(Facts.same(nil, forge(2, 1000))).toBe(false)
+		expect(Facts.same(forge(2, 1000), nil)).toBe(false)
+	end)
+end)

@@ -1,5 +1,6 @@
 # Mutes or unmutes Roblox Studio in the Windows volume mixer (only Studio, nothing else).
 # Usage: pwsh -NoProfile -File tools/studio/audio.ps1 mute | unmute | status | watch [-Minutes N]
+# mute and watch only touch Studios that tests run hidden: one on the owner's screen keeps its sound.
 # watch: keeps muting every Studio window, including new ones a multiplayer test opens, for N minutes (default 30).
 param([Parameter(Mandatory = $true)][ValidateSet('mute', 'unmute', 'status', 'watch')][string]$Action, [int]$Minutes = 30)
 
@@ -61,8 +62,8 @@ namespace StudioAudio {
     }
 
     public static class Mixer {
-        // Returns one line per Studio audio session: "pid muted volume".
-        public static List<string> Apply(string processName, int action) {
+        // Returns one line per Studio audio session: "pid muted volume". Those in `leave` are only looked at.
+        public static List<string> Apply(string processName, int action, int[] leave) {
             var lines = new List<string>();
             var enumerator = (IMMDeviceEnumerator)(new MMDeviceEnumerator());
             IMMDevice device;
@@ -85,7 +86,8 @@ namespace StudioAudio {
                 if (name.IndexOf(processName, StringComparison.OrdinalIgnoreCase) < 0) continue;
                 var volume = (ISimpleAudioVolume)control;
                 Guid none = Guid.Empty;
-                if (action == 1) volume.SetMute(true, ref none);
+                bool left = Array.IndexOf(leave, (int)pid) >= 0;
+                if (action == 1 && !left) volume.SetMute(true, ref none);
                 if (action == 2) volume.SetMute(false, ref none);
                 bool muted; float level;
                 volume.GetMute(out muted);
@@ -98,16 +100,28 @@ namespace StudioAudio {
 }
 '@
 
+# The Studios on the owner's screen, and any that can't be placed. desktop.ps1 says whose each one is.
+function Get-OwnersStudios {
+    # If it can't be told, nothing gets muted.
+    $ErrorActionPreference = 'Stop'
+    [int[]]@(& "$PSScriptRoot\desktop.ps1" | Where-Object { $_ -notmatch ' hidden$' } | ForEach-Object { ($_ -split ' ')[0] })
+}
+
 if ($Action -eq 'watch') {
     $until = (Get-Date).AddMinutes($Minutes)
     while ((Get-Date) -lt $until) {
-        try { [void][StudioAudio.Mixer]::Apply('RobloxStudio', 1) } catch { }
+        try { [void][StudioAudio.Mixer]::Apply('RobloxStudio', 1, [int[]]@(Get-OwnersStudios)) } catch { }
         Start-Sleep -Milliseconds 400
     }
     Write-Output "watched for $Minutes minutes"
     return
 }
 $code = @{ status = 0; mute = 1; unmute = 2 }[$Action]
-$lines = [StudioAudio.Mixer]::Apply('RobloxStudio', $code)
+$owners = [int[]]@(if ($Action -eq 'mute') { Get-OwnersStudios })
+$lines = [StudioAudio.Mixer]::Apply('RobloxStudio', $code, $owners)
 if ($lines.Count -eq 0) { Write-Output 'no Roblox Studio audio session found (Studio not running, or it has made no sound yet)' }
 else { $lines | ForEach-Object { Write-Output $_ } }
+if ($owners.Count -gt 0) {
+    Write-Output "Studio is on the owner's screen: left alone"
+    exit 4
+}

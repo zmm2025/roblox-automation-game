@@ -1,7 +1,7 @@
 // Studio only stays connected while some proxy process is alive, and needs several seconds to connect to a new one. The
 // hold process keeps a proxy open, so other commands find Studio at once. It listens on a named pipe, which is how the
 // CLI tells whether one is running: the pipe goes away with the process, so there is no stale state to clean up. It
-// also kills a Studio that has hung (see process.mjs).
+// also kills a hidden Studio that has hung (see process.mjs).
 
 import { spawn } from "node:child_process";
 import net from "node:net";
@@ -12,6 +12,11 @@ import { StudioClient, StudioError, sleep } from "./client.mjs";
 import { pingStudio, watchForHang } from "./process.mjs";
 
 const PIPE = `\\\\.\\pipe\\deepbelt-studio-hold-${os.userInfo().username}`;
+// The word a hold process answers in kind if it watches for hangs and never kills a Studio on the owner's screen. One
+// from an older checkout answers any word it doesn't know with its pid alone, and is replaced. That checkout asks for
+// OLD_WORD, and this process answers that too, so the two don't keep replacing each other.
+const WORD = "spares-owner";
+const OLD_WORD = "watching";
 const CHECK_MS = 15000;
 // Checks in a row without a Studio before the proxy is replaced, in case it lost its connection.
 const CHECKS_BEFORE_RESTART = 3;
@@ -40,10 +45,9 @@ export async function stopHold() {
 
 /** Starts a detached hold process unless one is running. Returns true if it started one. */
 export async function ensureHold() {
-	const reply = await ask("watching");
-	if (reply?.startsWith("watching")) return false;
+	const reply = await ask(WORD);
+	if (reply?.startsWith(WORD)) return false;
 	if (reply) {
-		// A hold process from before it watched for hangs. It answers any word with its pid, and stops when told to.
 		await ask("stop");
 		for (let i = 0; i < 50 && (await holdPid()); i++) await sleep(100);
 	}
@@ -77,8 +81,9 @@ export async function runHold(log) {
 		socket.setEncoding("utf8");
 		socket.on("error", () => {});
 		socket.once("data", (word) => {
-			socket.end(word.trim() === "watching" ? `watching ${process.pid}\n` : `${process.pid}\n`);
-			if (word.trim() === "stop") socket.once("close", stop);
+			const asked = word.trim();
+			socket.end([WORD, OLD_WORD].includes(asked) ? `${asked} ${process.pid}\n` : `${process.pid}\n`);
+			if (asked === "stop") socket.once("close", stop);
 		});
 	});
 	await new Promise((resolve, reject) => {

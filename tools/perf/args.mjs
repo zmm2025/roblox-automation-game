@@ -20,8 +20,9 @@ local player = Players:GetPlayers()[1]
 local factory = {
 ${rows.join("\n")}
 }
--- Layers 5 and 6 open only after a Recore, once layer 4 is done.
-debug:Invoke("layer", player, 4)
+-- Layers 5 and 6 open only after a Recore, once layer 4 is done. Asking for layer 5 before that finishes layer 4's quests
+-- and stops there.
+debug:Invoke("layer", player, 5)
 local recored = debug:Invoke("recore", player)
 task.wait(3)
 local opened = debug:Invoke("layer", player, 6)
@@ -34,6 +35,6 @@ for first = 1, #factory, 50 do
 end
 debug:Invoke("event", player, "meteorShower")
 -- "place" answers with how many it could not place, which should come to 0.
-return { recored = recored, opened = opened, left = left, placed = #factory }
+return string.format("recored=%s opened=%s left=%d placed=%d", tostring(recored), tostring(opened), left, #factory)
 `,
 );
