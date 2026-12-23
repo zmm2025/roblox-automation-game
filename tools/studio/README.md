@@ -20,9 +20,9 @@ node tools/studio/cli.mjs <command> [--studio <id|name>] [--timeout <ms>]
 | `capture --out x.png [--camera x,y,z --look x,y,z]` | Saves a screenshot of the viewport and prints its path. It captures the player's view in a playtest and the editor's otherwise; `--dm` picks another. |
 | `key ...` / `mouse ...` | Sends input to the playtest. See below. |
 | `navigate <x> <y> <z>` or `navigate <path> [--speed N]` | Walks the character somewhere. |
-| `open <file.rbxl>` | Stops Studio and starts it again on this place, muted and off screen. Nothing in the old place is saved. |
+| `open <file.rbxl>` | Stops Studio and starts it again on this place, muted and hidden. Nothing in the old place is saved. |
 | `close` | Stops Studio. Nothing is saved. |
-| `window park` / `show` / `status` | Moves Studio's window off every screen, or back onto the main one, or prints where it is. Never takes focus. |
+| `window park` / `show` / `status` | Prints where Studio's window is and whether Studio is hidden. `park` also gives a hidden window its size again. For a Studio on the owner's screen, `park` moves it off every screen and `show` brings it back. Never takes focus. |
 | `save` | Saves the place, like Ctrl+S. |
 | `call <tool> [JSON \| @file \| -]` | Calls any Studio tool. `studio_id` is filled in. |
 | `tools` | Lists the tools `call` can use. |
@@ -37,15 +37,16 @@ A place is never closed from inside Studio. Closing one with unsaved changes bri
 
 Unsaved edits in the open place are lost, which costs nothing for a place built from source. `dev-open.mjs` refuses to go on if Studio has some other place open with work in it, or cannot be asked; `--force` skips that check.
 
-Studio starts muted, with its window parked off every screen and without taking focus. Leave it parked: a minimised Studio captures a blank picture, so do not minimise it.
+Studio starts muted and hidden. Windows can hold several desktops and shows one of them; tests start Studio on another one, of its own. There it runs, draws and answers as usual, and it keeps to 60 frames a second, but nothing it opens can reach the owner's screen or take the keyboard: not its start-up picture, not its window, not a dialog.
 
-Studio puts its start-up picture and its real window on the owner's screen before anything can move them. Three rules keep that from getting in the owner's way:
+- **`window status`** prints `hidden=True`, where the window is and its size, and the title of anything else Studio has open there, such as a dialog nobody can see.
+- **`window park`** gives the hidden window its size again (1920x1200, which makes a 1913x865 capture). Do not minimise Studio: a minimised Studio captures a blank picture.
+- **A hidden Studio can't be brought to the screen.** `window show` says so. To look at Studio, start it on screen.
+- **If the launch fails,** because Windows would not make the desktop or the window never took its size, the Studio it started is stopped.
 
-- **Not over a full-screen game:** `open` and `dev-open.mjs` refuse to start Studio while the owner has a full-screen game, app or presentation up, and say so. That is when a stray window does the most harm and when the PC is busiest. Try again when it has closed; do not work round it. `DEEPBELT_STUDIO_ANYTIME=1` turns the rule off, and is for the owner to set.
-- **Moved the moment it appears:** the launcher listens for Windows' reports of Studio's windows being made, shown or moved, and sends each one off screen at once. On a quiet PC that leaves a flicker. A window only moves when Studio gets round to it, so a Studio that is loading on a busy PC shows it for longer.
-- **Never left on screen:** if the window is still on a screen when the launcher's time is up, the launch fails and that Studio is stopped.
+Moving Studio's windows off screen as they appeared was the way before, and it was not enough: a Studio that is loading does not act on a move for seconds, so its start-up picture stayed on the owner's screen.
 
-The owner gets Studio on screen and with sound from `scripts/dev-open.mjs --show`, which is what the "Open in Roblox Studio" button runs. That Studio starts the ordinary way and is never parked; if the place it remembers does not fit on a screen, it is maximised on the main one. `window show` and `audio.ps1 unmute` bring back a Studio that tests left parked and muted.
+The owner gets Studio on screen and with sound from `scripts/dev-open.mjs --show`, which is what the "Open in Roblox Studio" button runs. That Studio starts the ordinary way, on the owner's desktop; if the place it remembers does not fit on a screen, it is maximised on the main one. `window park` moves that one off every screen and `window show` brings it back, and `audio.ps1 unmute` gives it its sound.
 
 T3 Code keeps its own copy of the button's command and does not read `t3.json` again, so a change to the command has to be made in the project's settings there too.
 
@@ -156,7 +157,7 @@ The scripts in [tests/studio](../../tests/studio) run inside a playtest and prin
 - PowerShell treats a bare `@file` as splatting, so quote it: `'@args.json'`.
 - `hold` keeps running the code it started with. After changing it, run `hold --stop`.
 - `capture` takes about 2.8 seconds a frame, so a clip made from captures is a time-lapse. The follow camera often faces the character; use `--camera` and `--look`.
-- `capture` does not draw labels set to show on top of everything, such as the break marker and the cash pop-ups. Take a screenshot of the Studio window for those.
+- `capture` does not draw labels set to show on top of everything, such as the break marker and the cash pop-ups. Those can only be seen in a Studio that is on screen.
 - `/quest` on a layer's last quest leaves the next layer ready, and nothing moves the character until the Break through button is pressed. `/layer` presses it for you and plays the breakthrough scene, which ends by moving the character to the new floor. Wait for it to finish before placing a character.
 - `test-multiplayer` can lose its printed result on a long run ("Request timeout"). Read the server's Output with `console --studio <server id>` while it runs, or run it again.
 - "The server fell behind" warnings in a playtest are usually the client: Studio runs the playtest's client and server on one thread, so a slow client frame stalls the server too. To see where the server's own time goes, set `ProbeFrames` to true on `workspace` in Edit mode before `play start` (or invoke `ServerStorage.SimDebug` with `"probe", "start"`), then `"probe", "read"` lists each frame of 0.2 s or more with the time each server stage took in it.
