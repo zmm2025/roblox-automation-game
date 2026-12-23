@@ -57,9 +57,9 @@ local COINS = 40
 -- Where the camera is on the Rim: this far in towards the shaft's middle from the Beacon, which keeps it on the Beacon's
 -- side of the Core's crown, this far to one side, and this high, looking up at the whole Beacon with this much room over
 -- its star. It widens its view, up to the most, for a tall one.
-local EYE_IN = 50
-local EYE_SIDE = 36
-local EYE_UP = 10
+local EYE_IN = Visuals.beacon.eyeIn
+local EYE_SIDE = Visuals.beacon.eyeSide
+local EYE_UP = Visuals.beacon.eyeUp
 local STAR_ROOM = 10
 local SHOT_FIELD = { least = 70, most = 92, room = 1.15 }
 -- Where it looks at the Core from: this far out over the shaft from its middle, and this high.

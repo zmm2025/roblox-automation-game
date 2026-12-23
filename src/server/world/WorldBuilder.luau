@@ -152,7 +152,7 @@ local function buildPrismBeams(parent: Instance)
 end
 
 -- Both dark panels end 0.78 studs forward of the pivot. Leave the Front faces clear of the paint.
-local function panel(board: Model, at: CFrame, name: string, y: number, height: number)
+local function panel(board: Model, at: CFrame, name: string, y: number, width: number, height: number)
 	local face = Instance.new("Part")
 	face.Name = name
 	face.Anchored = true
@@ -161,7 +161,7 @@ local function panel(board: Model, at: CFrame, name: string, y: number, height: 
 	face.CanTouch = false
 	face.CastShadow = false
 	face.Transparency = 1
-	face.Size = Vector3.new(7, height, 0.02)
+	face.Size = Vector3.new(width, height, 0.02)
 	face.CFrame = at * CFrame.new(0, y, -0.8)
 	face.Parent = board
 end
@@ -174,10 +174,10 @@ local function buildBoards(parent: Instance)
 		board.Name = stand.name
 		board.WorldPivot = at
 		local color = Color3.fromHex(stand.color)
-		Kit.place(board, "board", at, { solid = true, tint = color, glow = color })
-		Kit.place(board, stand.badge, at * CFrame.new(0, Boards.badgeY, 0), { name = "Badge" })
-		panel(board, at, "Screen", 4.96, 8)
-		panel(board, at, "Header", 9.96, 1.44)
+		Kit.place(board, "board", at, { solid = true, shadow = true, tint = color, glow = color })
+		Kit.place(board, stand.badge, at * CFrame.new(0, Boards.badgeY, 0), { name = "Badge", shadow = true })
+		panel(board, at, "Screen", 4.96, 7, 8)
+		panel(board, at, "Header", 9.96, 6.6, 1.44)
 		board.Parent = parent
 	end
 end
@@ -240,7 +240,7 @@ local function buildRim(parent: Instance)
 	spawn.Size = Vector3.new(14, 1, 14)
 	spawn.Material = NEON
 	spawn.Color = RIM_COLOR
-	spawn.CFrame = around(0, Boards.spawnZ, y)
+	spawn.CFrame = around(0, Boards.spawnZ, y) * CFrame.Angles(0, math.rad(Boards.spawnYaw), 0)
 	spawn.Parent = parent
 	buildBoards(parent)
 end
