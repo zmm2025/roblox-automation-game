@@ -40,7 +40,7 @@ export type Props = {
 -- The window's size, on phones and on bigger screens.
 local SIZES = {
 	normal = { compact = { width = 560, height = 272 }, regular = { width = 780, height = 520 } },
-	tall = { compact = { width = 600, height = 296 }, regular = { width = 780, height = 520 } },
+	tall = { compact = { width = 600, height = 324 }, regular = { width = 780, height = 520 } },
 	wide = { compact = { width = 728, height = 290 }, regular = { width = 1060, height = 590 } },
 }
 -- The title's icon, as a share of the title bar's height, and the room left of it and between it and the title.

@@ -26,7 +26,7 @@ local Viewport = require("../Viewport")
 -- How long the button stays ready for its second press.
 local ARMED_SECONDS = 4
 
--- Sized to fit the window's body: 456 design pixels high, or 254 on a phone. A column's five tiles stand in one row,
+-- Sized to fit the window's body: 456 design pixels high, or 282 on a phone. A column's five tiles stand in one row,
 -- each as wide as its longest word at `tileText`, which is 11 pixels or more on the smallest phone.
 local REGULAR = {
 	gain = 56,
@@ -59,7 +59,7 @@ local COMPACT = {
 	confirm = 260,
 	button = 44,
 	between = 10,
-	gap = 4,
+	gap = 8,
 	pad = 5,
 }
 
