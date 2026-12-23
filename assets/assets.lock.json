@@ -1,16 +1,8 @@
 {
 	"arrow": {
 		"kit": "leaderboard",
-		"sha256": "45870f9a849f245acedcb8b358a8eadeb1c229e42f7ec06ad4ece63c8ef1d18a",
-		"assetId": "106989012088971",
-		"parts": [
-			{
-				"name": "Body",
-				"meshId": "rbxassetid://115987776523571",
-				"size": [3.6, 2.75, 1.17],
-				"cframe": [0, 0.025, -0.105, 1, 0, 0, 0, 1, 0, 0, 0, 1]
-			}
-		]
+		"sha256": "97f4fe08d0c57171aba5f3e8242785e069f117f3f80cba03c260930465c1ccc5",
+		"assetId": "104673232026150"
 	},
 	"basalt_columns": {
 		"kit": "kit6",
@@ -178,28 +170,8 @@
 	},
 	"board": {
 		"kit": "leaderboard",
-		"sha256": "fe77622e3d8ad21909a107fd29b7c4bf4ab20caff1a8fe15acb82348d773f853",
-		"assetId": "128077523821080",
-		"parts": [
-			{
-				"name": "Body",
-				"meshId": "rbxassetid://71623913843800",
-				"size": [9.16, 11.51, 2.64],
-				"cframe": [0, 5.755, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1]
-			},
-			{
-				"name": "Glow",
-				"meshId": "rbxassetid://94747843119836",
-				"size": [8.58, 8.71, 0.2],
-				"cframe": [0, 6.485, -0.87, 1, 0, 0, 0, 1, 0, 0, 0, 1]
-			},
-			{
-				"name": "Tint",
-				"meshId": "rbxassetid://118569622492754",
-				"size": [8.42, 7.64, 0.09],
-				"cframe": [0, 5.35, -0.735, 1, 0, 0, 0, 1, 0, 0, 0, 1]
-			}
-		]
+		"sha256": "6bb9a041e1466caddfefa7154d68fd167db2a903bc10a98572de96e6d3119769",
+		"assetId": "105989204706795"
 	},
 	"boulder_a": {
 		"kit": "kit3",
@@ -305,16 +277,8 @@
 	},
 	"coins": {
 		"kit": "leaderboard",
-		"sha256": "cc166dfc758f19f95b6e0367085c0ff51d36190606f6cbaab30b8a36a02f0af3",
-		"assetId": "140265210096849",
-		"parts": [
-			{
-				"name": "Body",
-				"meshId": "rbxassetid://137784952988906",
-				"size": [3.64, 2.32, 2.0424],
-				"cframe": [-0.05, -0.04, -0.0688, 1, 0, 0, 0, 1, 0, 0, 0, 1]
-			}
-		]
+		"sha256": "aaae6caf7adb5c5f75b29329c822d82e0a3b89510241a7d36211f07debc0b725",
+		"assetId": "73878923603036"
 	},
 	"core_column": {
 		"kit": "kit3",
@@ -760,16 +724,8 @@
 	},
 	"gem": {
 		"kit": "leaderboard",
-		"sha256": "674fa77d4e92e8496f948578c4b31a41a57774be3a15d4b61ebfabcd5a054b5c",
-		"assetId": "105629636204613",
-		"parts": [
-			{
-				"name": "Body",
-				"meshId": "rbxassetid://117851400378723",
-				"size": [3.63451, 3.1, 1.84185],
-				"cframe": [-0.17275, 0.19, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1]
-			}
-		]
+		"sha256": "b07d7966e6ee43083ca669f341e0b0d7edcd2283822227667ad0d2c5f8652643",
+		"assetId": "107009575992379"
 	},
 	"generator": {
 		"kit": "kit4",
