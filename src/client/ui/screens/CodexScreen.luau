@@ -89,7 +89,7 @@ local COMPACT = {
 	cardHeight = 70,
 	cardIcon = 40,
 	cardName = 0,
-	chip = 17,
+	chip = 20,
 	pip = 11,
 	gap = 6,
 	strip = 34,
@@ -1205,7 +1205,7 @@ return function(): any
 						local now = state()
 						return if now and now.found then Strings.codex.found else Strings.codex.notFound
 					end,
-					size = layout.rowText * 0.9,
+					size = math.max(layout.rowText * 0.9, 12.5),
 					font = "bodyHeavy",
 					color = function()
 						local now = state()
