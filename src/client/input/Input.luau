@@ -9,6 +9,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Actions = require("./Actions")
+local Focus = require("./Focus")
 local DevCommands = require(ReplicatedStorage.Shared.dev.DevCommands)
 local Store = require("../state/Store")
 local Vide = require(ReplicatedStorage.Packages.Vide)
@@ -51,7 +52,7 @@ local function addBinding(parent: InputAction, name: string, binding: Actions.Bi
 end
 
 local function createContexts(parent: Instance)
-	for _, context in Actions.contexts do
+	for _, context in Actions.made() do
 		if context.studio and not DevCommands.enabled(RunService) then
 			continue
 		end
@@ -112,24 +113,68 @@ function Input.start()
 	readInputMode()
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(readInputMode)
 
+	-- A gamepad's selection on the HUD, with no screen open: see Focus.
+	local selected = Vide.source(GuiService.SelectedObject)
+	GuiService:GetPropertyChangedSignal("SelectedObject"):Connect(function()
+		selected(GuiService.SelectedObject)
+	end)
+	local function focused(): boolean
+		return Store.screen() == nil and Focus.isOnHud(selected())
+	end
+
 	Vide.effect(function()
-		local screenOpen = Store.screen() ~= nil
-		local opening = Store.opening()
-		-- The title on joining takes no other keys.
-		contexts.Play.Enabled = not opening
-		contexts.Title.Enabled = opening
-		contexts.Build.Enabled = Store.buildActive() and not screenOpen
-		contexts.Menu.Enabled = screenOpen
-		contexts.Cinematic.Enabled = Store.finale() ~= nil
-		if contexts.Dev then
-			contexts.Dev.Enabled = true
+		local on = Actions.enabled({
+			opening = Store.opening(),
+			screen = Store.screen() ~= nil,
+			focus = focused(),
+			building = Store.buildActive(),
+			finale = Store.finale() ~= nil,
+		})
+		for name, context in contexts do
+			context.Enabled = on[name] == true
 		end
+	end)
+
+	-- Picking a part or a tool, or leaving build mode, takes the selection off the HUD, so that the part can be placed
+	-- or the tool used straight away. So does a mouse, a key or a finger.
+	Vide.effect(function()
+		Store.buildPart()
+		Store.buildTool()
+		Store.buildActive()
+		if Vide.untrack(focused) then
+			Focus.leave()
+		end
+	end)
+	Vide.effect(function()
+		if Store.inputMode() ~= "gamepad" and Vide.untrack(focused) then
+			Focus.leave()
+		end
+	end)
+	-- A screen gives the selection back to the HUD button that opened it as it closes (see Modal), but not after a part
+	-- was picked in it, such as in the build menu.
+	local partAtOpen: string? = nil
+	local wasOpen = false
+	Vide.effect(function()
+		local open = Store.screen() ~= nil
+		local part = Vide.untrack(Store.buildPart)
+		if open and not wasOpen then
+			partAtOpen = part
+		elseif not open and wasOpen and part ~= partAtOpen then
+			task.defer(Focus.leave)
+		end
+		wasOpen = open
 	end)
 
 	Input.onPressed("Skip", Store.skipFinale)
 
 	Input.onPressed("OpenMenu", function()
-		Store.toggleScreen(Store.lastScreen() :: any)
+		if Store.screen() ~= nil then
+			Store.closeScreen()
+		elseif focused() then
+			Focus.leave()
+		else
+			Focus.enter()
+		end
 	end)
 
 	Input.onPressed("OpenSettings", function()
@@ -148,7 +193,13 @@ function Input.start()
 		Store.toggleScreen("shop")
 	end)
 
-	Input.onPressed("CloseMenu", Store.closeScreen)
+	Input.onPressed("CloseMenu", function()
+		if Store.screen() ~= nil then
+			Store.closeScreen()
+		else
+			Focus.leave()
+		end
+	end)
 	-- Escape opens Roblox's own menu, so ours gets out of its way, and a tool that is on goes away.
 	GuiService.MenuOpened:Connect(function()
 		Store.closeScreen()

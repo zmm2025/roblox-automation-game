@@ -789,7 +789,7 @@ local function showBadge(building: Building, machine: Machine, now: number, comp
 		(spot:FindFirstChild("Bar1") :: Frame).Visible = jammed;
 		(spot:FindFirstChild("Bar2") :: Frame).Visible = jammed
 		local mark = spot:FindFirstChild("Mark") :: TextLabel
-		mark.Text = if picture == nil and reason == "noInput" then "?" else ""
+		mark.Text = if picture == nil and reason == "noInput" then Strings.status.unknown else ""
 		spot.BackgroundColor3 = if picture then Color3.fromHex("#fff6e0") else color;
 		(pill:FindFirstChild("Ring") :: UIStroke).Color = color
 		words.Text = wordsFor(machine)

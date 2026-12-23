@@ -951,7 +951,9 @@ return function(): any
 				Label({
 					Text = function()
 						local title = Wording.layer(layer)
-						return if isOpen() then `{title} · {name}` else title
+						return if isOpen()
+							then Text.fill(Strings.hud.depthGauge.named, { layer = title, name = name })
+							else title
 					end,
 					size = layout.layerTitle,
 					Position = UDim2.fromOffset(layout.layerTitle, 0),
@@ -1472,26 +1474,23 @@ return function(): any
 			return Part({ kind = "out", item = item, count = way.count, order = at, size = layout.wayIcon })
 		end)
 
-		local note: string
-		if way.kind == "dig" then
-			note = ""
-		elseif way.kind == "crack" then
+		-- The pictures say how it is dug or made, with the machine's name under it. Only a gem's chance needs words.
+		local note = ""
+		if way.kind == "crack" then
 			note = Text.fill(Strings.recipes.chance, { percent = NumberFormat.chance(way.chance or 0) })
-		else
-			note = Text.fill(Strings.recipes.madeIn, { machine = Wording.building(way.by[1]) })
 		end
 		if way.boosted then
-			note = if note == "" then Strings.recipes.boosted else `{Strings.recipes.boosted} · {note}`
+			note = if note == ""
+				then Strings.recipes.boosted
+				else Text.fill(Strings.recipes.boostedNote, { boosted = Strings.recipes.boosted, note = note })
 		end
 		-- One a quest has yet to unlock is faded, and says which quest.
 		local locked = way.locked == true
 		if locked then
-			note = if way.unlockLayer
-				then `{note} · {Text.fill(Strings.recipes.lockedAt, {
-					layer = way.unlockLayer,
-					quest = way.unlockQuest or 1,
-				})}`
-				else `{note} · {Strings.recipes.locked}`
+			local when = if way.unlockLayer
+				then Text.fill(Strings.recipes.lockedAt, { layer = way.unlockLayer, quest = way.unlockQuest or 1 })
+				else Strings.recipes.locked
+			note = if note == "" then when else Text.fill(Strings.recipes.boostedNote, { boosted = note, note = when })
 		end
 
 		return New(if locked then "CanvasGroup" else "Frame")({

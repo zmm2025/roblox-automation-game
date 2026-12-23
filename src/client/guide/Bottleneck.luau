@@ -5,7 +5,7 @@
 --     --> "bottleneck_more"
 
 export type Seen = {
-	-- How long the Drill has said "Output jammed", in ticks: 10 a second.
+	-- How long the Drill has said "Jammed", in ticks: 10 a second.
 	jammedTicks: number,
 	-- The machine at the end of its line: how much of the time it is working, from 0 to 1, and why it has stopped.
 	busy: number,

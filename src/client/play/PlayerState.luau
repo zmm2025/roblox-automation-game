@@ -233,10 +233,10 @@ end
 -- Whether the recipes unlocked on joining have been heard.
 local heardRecipes = false
 
--- The tip for a boosted recipe just unlocked: what goes in and what comes out, in pictures, and its name. Each recipe's
--- is a tip of its own, so putting one away doesn't hide the next.
+-- The tip for a boosted recipe just unlocked: what goes in and what comes out, in pictures, how many, and what it makes
+-- in words. Each recipe's is a tip of its own, so putting one away doesn't hide the next.
 local function tipRecipe(line: RecipeBook.Line)
-	local name = Wording.reward(line.recipe)
+	local name = Wording.made(line.recipe)
 	-- After the unlock card for it has come up.
 	task.delay(UNLOCK_SECONDS + TIP_AFTER_SECONDS, function()
 		Tips.show(
