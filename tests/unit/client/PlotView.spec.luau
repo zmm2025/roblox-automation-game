@@ -47,6 +47,7 @@ local load = place.loader(STUBS, {
 local Content = load("src/shared/content/Content")
 local PlotView = load("src/client/factory/PlotView")
 local Sim = load("src/shared/sim/Sim")
+local WorldConfig = load("src/shared/WorldConfig")
 
 local PLOT = 1
 
@@ -125,4 +126,30 @@ it("leaves it alone when nothing changes", function()
 	end
 	expect(here.view.version).toBe(before)
 	expect(drawings).toBe(drawn)
+end)
+
+it("keeps a building under the pointer while its next Level is drawn ahead of the server", function()
+	local here = plot()
+	here.run(FORGE)
+	local id = here.idOf("forge")
+	local corner = WorldConfig.floorOrigin(PLOT, 1)
+	local function under(x: number, z: number): number?
+		local from = corner:PointToWorldSpace(roblox.Vector3.new(x * WorldConfig.CELL, 20, z * WorldConfig.CELL))
+		local building = PlotView.hit(here.view, 1, roblox.Ray.new(from, roblox.Vector3.new(0, -1, 0)))
+		return if building then building.id else nil
+	end
+	expect(under(3, 15)).toBe(id)
+	local info = table.clone(here.world:building(PLOT, id))
+	info.tier = 2
+	local look = PlotView.find(here.view, id).look
+	PlotView.vanish(here.view, id, true)
+	expect(under(3, 15)).toBe(nil)
+	PlotView.foresee(here.view, info, look, true)
+	expect(under(3, 15)).toBe(id)
+	-- Only where it stands, and only on its floor.
+	expect(under(8, 15)).toBe(nil)
+	expect((PlotView.hit(here.view, 2, roblox.Ray.new(corner.Position, roblox.Vector3.new(0, -1, 0))))).toBe(nil)
+	-- The server's answer puts the real one there.
+	here.run({ kind = "SetTier", id = id, tier = 2 })
+	expect(under(3, 15)).toBe(id)
 end)

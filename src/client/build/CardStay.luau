@@ -1,37 +1,21 @@
 --!strict
--- When the inspect card (see Inspect) lets go of the building it is about. A card with buttons waits while the mouse is
--- on its way over to it, and on its way means moving: a mouse at rest has stopped somewhere else. And no card outlives
--- its building, or stays once the player is on another floor. No Roblox APIs, so the tests run it under Lune.
---   local motion = CardStay.newMotion()
---   CardStay.isMoving(motion, now, point) -- every frame
-
-export type Point = { x: number, y: number }
-
--- Where the mouse was when it last moved, and when that was.
-export type Motion = { point: Point?, at: number }
+-- When the inspect card (see Inspect) lets go of the building it is about. While the pointer is on the building, or on
+-- the card, it stays. A card with buttons waits a moment for a mouse that has left the building and is on its way over to
+-- it. And no card outlives its building, or stays once the player is on another floor. No Roblox APIs, so the tests run it
+-- under Lune.
 
 -- A building as the card found it: which one, and where it stands.
 export type Building = { typeId: string, floor: number, x: number, z: number }
 
 local CardStay = {}
 
--- How long the mouse can rest on its way to the card before the card goes.
-CardStay.REST_SECONDS = 0.5
--- How far it has to go to count as moving, in pixels: less is a hand that trembles.
-CardStay.MOVE = 2
+-- How long the card waits for the mouse, from when it left the building.
+CardStay.WAIT_SECONDS = 0.5
 
-function CardStay.newMotion(): Motion
-	return { point = nil, at = -math.huge }
-end
-
--- Whether the mouse has moved in the last REST_SECONDS. Slow moves add up, so a slow hand is still moving.
-function CardStay.isMoving(self: Motion, now: number, point: Point): boolean
-	local last = self.point
-	if last == nil or math.max(math.abs(point.x - last.x), math.abs(point.y - last.y)) >= CardStay.MOVE then
-		self.point = { x = point.x, y = point.y }
-		self.at = now
-	end
-	return now - self.at < CardStay.REST_SECONDS
+-- Whether a card with buttons waits for a mouse that isn't on its building or on it: `leftFor` is how long ago it left
+-- the building, and `onTheWay` whether it is between that and the card (see CardSpot.onTheWay).
+function CardStay.waits(leftFor: number, onTheWay: boolean): boolean
+	return onTheWay and leftFor < CardStay.WAIT_SECONDS
 end
 
 -- Whether a card about `building`, on plot `plotIndex`, has to go: `here` is what has its id now, if anything, and

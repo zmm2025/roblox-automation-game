@@ -1,40 +1,21 @@
 --!strict
--- When the inspect card lets go of its building: the mouse at rest on the way to it, the building gone, or the player on
--- another floor.
+-- When the inspect card lets go of its building: the mouse too long on the way to it, the building gone, or the player on
+-- another floor. How that plays out frame by frame is in Inspect.spec.
 
 local CardStay = require("../../../src/client/build/CardStay")
 local harness = require("../../harness")
 
 local describe, it, expect = harness.describe, harness.it, harness.expect
 
-local FRAME = 1 / 60
-
-describe("CardStay.isMoving", function()
-	it("lets go of a mouse at rest after half a second, and not before", function()
-		local motion = CardStay.newMotion()
-		expect(CardStay.isMoving(motion, 10, { x = 100, y = 100 })).toBe(true)
-		expect(CardStay.isMoving(motion, 10.45, { x = 100, y = 100 })).toBe(true)
-		expect(CardStay.isMoving(motion, 10.5, { x = 100, y = 100 })).toBe(false)
-		-- However long it rests.
-		expect(CardStay.isMoving(motion, 60, { x = 100, y = 100 })).toBe(false)
-		expect(CardStay.isMoving(motion, 60.1, { x = 104, y = 100 })).toBe(true)
+describe("CardStay.waits", function()
+	it("waits half a second for a mouse on its way over", function()
+		expect(CardStay.waits(0, true)).toBe(true)
+		expect(CardStay.waits(0.45, true)).toBe(true)
+		expect(CardStay.waits(0.5, true)).toBe(false)
 	end)
 
-	it("counts a slow hand as moving all the way", function()
-		local motion = CardStay.newMotion()
-		for frame = 0, 600 do
-			-- 12 pixels a second: a fifth of a pixel a frame.
-			expect(CardStay.isMoving(motion, frame * FRAME, { x = frame * 0.2, y = 0 })).toBe(true)
-		end
-	end)
-
-	it("doesn't count a hand that trembles", function()
-		local motion = CardStay.newMotion()
-		local moving = true
-		for frame = 0, 60 do
-			moving = CardStay.isMoving(motion, frame * FRAME, { x = 100 + frame % 2, y = 100 })
-		end
-		expect(moving).toBe(false)
+	it("doesn't wait for one that went another way", function()
+		expect(CardStay.waits(0, false)).toBe(false)
 	end)
 end)
 

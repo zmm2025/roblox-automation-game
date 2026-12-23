@@ -298,9 +298,14 @@ end
 -- Loads modules that don't need the rest of the game running.
 place.load = loader(globalsFor({}, {}, os.clock))
 
--- The same, with copies of its own, `stubs` standing in for modules by their file, and `globals` on top of the usual.
-function place.loader(stubs: { [string]: any }, globals: { [string]: any }): (path: string) -> any
-	local all = globalsFor({}, {}, os.clock)
+-- The same, with copies of its own, `stubs` standing in for modules by their file, `globals` on top of the usual, and
+-- `services` for game:GetService to find.
+function place.loader(
+	stubs: { [string]: any },
+	globals: { [string]: any },
+	services: { [string]: any }?
+): (path: string) -> any
+	local all = globalsFor(services or {}, {}, os.clock)
 	for name, value in globals do
 		all[name] = value
 	end

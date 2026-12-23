@@ -1,0 +1,448 @@
+--!strict
+-- How long the inspect card stays up for the mouse, with the real card's rules, simulation and plot drawing. The screen,
+-- the camera, the models and the items are stand-ins, as there's no 3D world here: the camera looks straight down, and a
+-- cell is 100 pixels wide.
+
+local roblox = require("@lune/roblox") :: any
+
+local harness = require("../../harness")
+local place = require("../../place")
+
+local describe, it, expect = harness.describe, harness.it, harness.expect
+
+local PLOT = 1
+local FRAME = 1 / 60
+local PIXELS = 100
+local STUDS = 4
+-- The cell in the screen's top left corner.
+local CORNER = { x = -2, z = 10 }
+local SCREEN = { X = 1600, Y = 1000 }
+local CARD = { X = 300, Y = 150 }
+-- A Forge covers cells 2 and 3 both ways from its corner.
+local FORGE = { kind = "Place", typeId = "forge", floor = 1, x = 2, z = 14, rot = 0, tier = 1 }
+local ON_FORGE = { 500, 500 }
+-- The first pixel right of it is 600.
+local FORGE_EDGE = { 599, 500 }
+
+local function nothing() end
+
+local function source(value: any): any
+	return function(...: any): any
+		if select("#", ...) > 0 then
+			value = ...
+		end
+		return value
+	end
+end
+
+-- The game with one Forge on floor 1 and the player standing there, the mouse away from it.
+local function start(): any
+	local self = {
+		mouse = roblox.Vector2.new(50, 50),
+		-- Where the player stands.
+		floor = 1,
+		-- An item drawn in front of whatever the mouse is on, by its id.
+		inFront = nil :: string?,
+		upgrades = 0,
+		buildOpened = 0,
+	}
+	local clock = 100
+	local step: () -> ()
+	local pressed: { [string]: () -> () } = {}
+	local card: () -> any
+	-- Commands the server hasn't answered.
+	local pending: { any } = {}
+	local world: any, view: any
+	local PlotView: any, Preview: any, Layout: any, WorldConfig: any
+
+	local function preview(): any
+		local now = Preview.new(world, PLOT)
+		for _, command in pending do
+			now:run(command)
+		end
+		return now
+	end
+
+	local frame = setmetatable({ AbsoluteSize = roblox.Vector2.new(CARD.X, CARD.Y) } :: any, {
+		__index = function(_, name: string)
+			return if name == "Visible" then card() ~= nil else nil
+		end,
+	})
+	frame.IsDescendantOf = function()
+		return false
+	end
+	frame.Parent = { AbsolutePosition = roblox.Vector2.zero }
+	local playerGui = {
+		GetGuiObjectsAtPosition = function(_, x: number, y: number): { any }
+			local at = frame.Position
+			if card() == nil or at == nil then
+				return {}
+			end
+			-- It hangs from its bottom left corner.
+			local left, bottom = at.X.Offset, at.Y.Offset
+			local isOn = x >= left and x < left + CARD.X and y >= bottom - CARD.Y and y < bottom
+			return if isOn then { frame } else {}
+		end,
+	}
+
+	local Store = {
+		inputMode = source("mouse"),
+		buildActive = source(false),
+		buildPart = source(nil),
+		buildTarget = source(nil),
+		screen = source(nil),
+		cinematic = source(nil),
+		cash = source(1e9),
+		unlocks = source({ forge = true }),
+		tiers = source({ forge = 3 }),
+		upgrades = source({}),
+	}
+	self.store = Store
+
+	local stubs: { [string]: any } = {
+		["src/client/build/Aim.luau"] = {
+			standing = function(): (number, number)
+				return PLOT, self.floor
+			end,
+			mouse = function()
+				return self.mouse
+			end,
+			isOverUi = function()
+				return false
+			end,
+			ray = function(point: any): any
+				local x = (CORNER.x + point.X / PIXELS) * STUDS
+				local z = (CORNER.z + point.Y / PIXELS) * STUDS
+				local corner = WorldConfig.floorOrigin(PLOT, self.floor)
+				return roblox.Ray.new(
+					corner:PointToWorldSpace(roblox.Vector3.new(x, 20, z)),
+					roblox.Vector3.new(0, -1, 0)
+				)
+			end,
+			cell = function(_, _, _): (number, number)
+				return CORNER.x + self.mouse.X / PIXELS, CORNER.z + self.mouse.Y / PIXELS
+			end,
+		},
+		["src/client/build/BuildMode.luau"] = {
+			pointed = nothing,
+			ghosts = function()
+				return {}
+			end,
+			-- What Orders and FactoryView do with an upgrade: the old model goes and the next is drawn ahead of the server.
+			buyUpgrade = function(id: number)
+				self.upgrades += 1
+				local before = preview():building(id)
+				table.insert(pending, { kind = "SetTier", id = id, tier = before.tier + 1 })
+				local after = preview()
+				PlotView.vanish(view, id, true)
+				PlotView.foresee(view, after:building(id), Layout.look(after.layout, after:building(id)), true)
+			end,
+			upgradeHere = function()
+				self.buildOpened += 1
+			end,
+		},
+		["src/client/build/HoverMark.luau"] = { item = nothing, cells = nothing, hide = nothing },
+		["src/client/build/Orders.luau"] = {
+			preview = preview,
+			owed = function()
+				return 0
+			end,
+		},
+		["src/client/factory/FactoryView.luau"] = {
+			buildingFromRay = function(_, floor: number, ray: any): (number?, number)
+				local building, along = PlotView.hit(view, floor, ray)
+				return if building then building.id else nil, along
+			end,
+			buildingModel = nothing,
+		},
+		["src/client/factory/Items.luau"] = {
+			nearestAt = nothing,
+			info = nothing,
+			nearestTo = function(ray: any): (string?, string?, any)
+				if self.inFront then
+					return self.inFront, "plain", ray.Origin + ray.Direction
+				end
+				return nil, nil, nil
+			end,
+		},
+		["src/client/input/Input.luau"] = {
+			onPressed = function(name: string, act: () -> ())
+				pressed[name] = act
+			end,
+		},
+		["src/client/sim/BuildClient.luau"] = {},
+		["src/client/sim/SimDebugClient.luau"] = { add = nothing },
+		["src/client/state/Store.luau"] = Store,
+		["src/client/ui/Theme.luau"] = { zIndex = { overlay = 1 } },
+		["src/client/ui/Viewport.luau"] = {
+			size = function()
+				return SCREEN
+			end,
+			scale = function()
+				return 1
+			end,
+			compact = function()
+				return false
+			end,
+			jumpButton = nothing,
+		},
+		["src/client/ui/components/ScalingRoot.luau"] = nothing,
+		["src/client/ui/hud/InspectCard.luau"] = function(says: () -> any): any
+			card = says
+			return frame
+		end,
+		["src/client/ui/hud/Lane.luau"] = {
+			REGULAR = { width = 330 },
+			COMPACT = { width = 220 },
+			newCard = nothing,
+		},
+		["Packages/Vide.lua"] = {
+			source = source,
+			mount = function(make: () -> any)
+				make()
+			end,
+		},
+		["src/client/factory/BuildingModel.luau"] = {
+			new = function(props: any): any
+				return { origin = props.origin, height = 4, model = {}, shapes = {}, parts = {}, shaped = {} }
+			end,
+			origin = function()
+				return roblox.CFrame.new()
+			end,
+			cutsVersion = function()
+				return 0
+			end,
+			destroy = nothing,
+		},
+		["src/client/factory/Effects.luau"] = { dust = nothing, ring = nothing, burst = nothing },
+		["src/client/factory/Pops.luau"] = { placed = nothing, removed = nothing, upgraded = nothing },
+		["src/client/factory/FloorProps.luau"] = {
+			new = function()
+				return {}
+			end,
+			cover = nothing,
+			destroy = nothing,
+		},
+	}
+	local load: (path: string) -> any
+	stubs["src/client/ui/hud/Placed.luau"] = {
+		now = function()
+			return load("src/client/ui/HudLayout").place({
+				compact = false,
+				width = SCREEN.X,
+				height = SCREEN.Y,
+				strip = { left = 164, right = SCREEN.X, height = 58 },
+				order = true,
+				guide = false,
+				rush = false,
+				building = Store.buildActive(),
+				touch = false,
+				railButtons = 4,
+			})
+		end,
+	}
+	load = place.loader(stubs, {
+		Instance = roblox.Instance,
+		Vector2 = roblox.Vector2,
+		Vector3 = roblox.Vector3,
+		UDim2 = roblox.UDim2,
+		CFrame = roblox.CFrame,
+		Ray = roblox.Ray,
+		os = setmetatable({
+			clock = function()
+				return clock
+			end,
+		}, { __index = os :: any }),
+	}, {
+		GuiService = {
+			GetGuiInset = function()
+				return roblox.Vector2.zero
+			end,
+		},
+		Players = {
+			LocalPlayer = {
+				WaitForChild = function()
+					return playerGui
+				end,
+				FindFirstChildOfClass = function()
+					return playerGui
+				end,
+			},
+		},
+		RunService = {
+			PreRender = {
+				Connect = function(_, run: () -> ())
+					step = run
+				end,
+			},
+		},
+		UserInputService = { TouchTapInWorld = { Connect = nothing } },
+	})
+	local Sim = load("src/shared/sim/Sim")
+	PlotView = load("src/client/factory/PlotView")
+	Preview = load("src/client/build/Preview")
+	Layout = load("src/client/factory/Layout")
+	WorldConfig = load("src/shared/WorldConfig")
+	world = Sim.new(load("src/shared/content/Content"))
+	world:addPlot(PLOT, 2)
+	view = PlotView.new(PLOT, roblox.Instance.new("Folder"), world, { cue = nothing, disturbed = nothing })
+	PlotView.load(view, world, true)
+
+	local function run(command: any)
+		world:drainStats(PLOT)
+		world:apply(PLOT, command)
+		world:step()
+		PlotView.apply(view, world, world:drainStats(PLOT).events)
+	end
+	run(FORGE)
+	for id in view.keys do
+		self.forge = id
+	end
+
+	-- What the card is about in each of the frames that go by in this many seconds, as "Forge" or "Forge, nothing, Forge".
+	function self.watch(seconds: number, everyFrame: ((frame: number) -> ())?): string
+		local seen: { string } = {}
+		for index = 1, math.round(seconds / FRAME) do
+			if everyFrame then
+				everyFrame(index)
+			end
+			clock += FRAME
+			step()
+			local says = card()
+			local title = if says then says.title else "nothing"
+			if seen[#seen] ~= title then
+				table.insert(seen, title)
+			end
+		end
+		return table.concat(seen, ", ")
+	end
+	function self.point(at: { number })
+		self.mouse = roblox.Vector2.new(at[1], at[2])
+	end
+	function self.level(): string?
+		local says = card()
+		return if says then says.tag else nil
+	end
+	function self.press(name: string)
+		pressed[name]()
+	end
+	-- The server's answer to the first command that waits for one, and the real thing drawn.
+	function self.answer()
+		run(table.remove(pending, 1))
+	end
+	function self.remove()
+		run({ kind = "Remove", id = self.forge })
+	end
+	load("src/client/build/Inspect").start()
+	self.watch(0.1)
+	return self
+end
+
+describe("The inspect card, with the mouse at rest on a machine", function()
+	it("stays through an upgrade, however slow the server, and a second quick press buys the next Level", function()
+		local game = start()
+		game.point(ON_FORGE)
+		expect(game.watch(2)).toBe("Forge")
+		game.press("UpgradeHere")
+		expect(game.watch(0.1)).toBe("Forge")
+		game.press("UpgradeHere")
+		expect(game.watch(3)).toBe("Forge")
+		expect(game.level()).toBe("Level 3")
+		game.answer()
+		expect(game.watch(0.5)).toBe("Forge")
+		game.answer()
+		expect(game.watch(2)).toBe("Forge")
+		expect(game.upgrades).toBe(2)
+		expect(game.buildOpened).toBe(0)
+	end)
+
+	it("lets go of a machine being upgraded once the mouse leaves it", function()
+		local game = start()
+		game.point(ON_FORGE)
+		game.watch(1)
+		game.press("UpgradeHere")
+		game.watch(0.1)
+		game.point({ 200, 200 })
+		expect(game.watch(0.1)).toBe("nothing")
+	end)
+
+	it("doesn't flip to the items that pass in front of it", function()
+		local game = start()
+		game.point(ON_FORGE)
+		game.watch(2)
+		-- Two kinds of item by turns, close together and then with gaps, for 10 seconds.
+		expect(game.watch(5, function(frame)
+			game.inFront = if frame // 15 % 2 == 0 then "sunstone_ore" else "sunstone_bar"
+		end)).toBe("Forge")
+		expect(game.watch(5, function(frame)
+			game.inFront = if frame // 15 % 2 == 0 then "sunstone_ore" else nil
+		end)).toBe("Forge")
+	end)
+end)
+
+describe("The inspect card, on the mouse's way to it", function()
+	it("waits for a slow start from the very edge of the machine", function()
+		local game = start()
+		game.point(FORGE_EDGE)
+		expect(game.watch(2)).toBe("Forge")
+		-- A pixel a frame, down and to the right, onto the card and on across it.
+		expect(game.watch(2, function(frame)
+			game.point({ FORGE_EDGE[1] + frame, FORGE_EDGE[2] + frame })
+		end)).toBe("Forge")
+		-- At rest on the card, it stays.
+		expect(game.watch(5)).toBe("Forge")
+	end)
+
+	it("goes half a second after the mouse left the machine, at rest or moving", function()
+		for _, moves in { 0, 1 } do
+			local game = start()
+			game.point(FORGE_EDGE)
+			game.watch(2)
+			local function off(frame: number)
+				game.point({ FORGE_EDGE[1] + 5, FORGE_EDGE[2] + frame % 2 * moves })
+			end
+			expect(game.watch(0.45, off)).toBe("Forge")
+			expect(game.watch(0.1, off)).toBe("Forge, nothing")
+			expect(game.watch(2, off)).toBe("nothing")
+		end
+	end)
+
+	it("goes at once when the mouse leaves some other way", function()
+		local game = start()
+		game.point(ON_FORGE)
+		game.watch(1)
+		game.point({ 200, 500 })
+		expect(game.watch(0.1)).toBe("nothing")
+	end)
+end)
+
+describe("The inspect card, when the player or the machine has gone", function()
+	it("goes at once, with the mouse on the card", function()
+		for _, leave in { "floor", "remove" } do
+			local game = start()
+			game.point(FORGE_EDGE)
+			game.watch(1)
+			game.point({ FORGE_EDGE[1] + 60, FORGE_EDGE[2] + 60 })
+			expect(game.watch(1)).toBe("Forge")
+			if leave == "floor" then
+				game.floor = 2
+			else
+				game.remove()
+			end
+			expect(game.watch(FRAME)).toBe("nothing")
+		end
+	end)
+
+	it("goes at once for a machine picked in build mode, and the tools let go of it", function()
+		local game = start()
+		game.store.buildActive(true)
+		game.store.buildTarget({ id = game.forge })
+		expect(game.watch(2)).toBe("Forge")
+		game.floor = 2
+		expect(game.watch(FRAME)).toBe("nothing")
+		expect(game.store.buildTarget()).toBe(nil)
+		-- And it doesn't come back with the player.
+		game.floor = 1
+		expect(game.watch(1)).toBe("nothing")
+	end)
+end)

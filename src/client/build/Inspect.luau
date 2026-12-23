@@ -11,8 +11,9 @@
 --   frame the pointer leaves. On a belt, the item nearest the pointer is picked and stays picked while the pointer
 --   follows it (ItemPick). A tap's card stays a few seconds, and a tap elsewhere puts it away. A building of the
 --   player's own that has Levels gets an Upgrade button on its card (see UpgradeOffer): a click, a tap, F or the
---   d-pad's right buys the next Level, with the same request as the Upgrade tool. The card waits while the mouse is
---   moving over to it, and goes at once when its building is gone or the player is on another floor (CardStay).
+--   d-pad's right buys the next Level, with the same request as the Upgrade tool. The card stays while the mouse
+--   is on its building or on it, waits a moment while the mouse goes over to it, and goes at once when its building is
+--   gone or the player is on another floor (CardStay).
 --
 -- Nothing here is hover-only: a tap does what pointing does.
 
@@ -105,8 +106,8 @@ local lastSpot: CardSpot.Spot? = nil
 local lastFrom: CardSpot.Point? = nil
 -- Set while the card is kept up for the mouse on its way over to it, or on it.
 local isHeld = false
--- Whether the mouse is moving.
-local motion = CardStay.newMotion()
+-- When the pointer was last on the building that the card is about.
+local onItAt = -math.huge
 -- What else the mouse is over on its way to the card, and since when.
 local passing: { key: string, since: number }? = nil
 
@@ -355,6 +356,13 @@ local function whileBuilding(): Subject?
 	local id = if target then target.id else BuildMode.pointed()
 	local subject = if id then buildingSubject(id) else nil
 	if subject then
+		if subject.isLeft and subject.isLeft() then
+			-- The player has changed floor: the toolbar lets go of it too.
+			if target then
+				Store.buildTarget(nil)
+			end
+			return nil
+		end
 		if target then
 			-- A building picked stays docked low on the left, as the part card does.
 			subject.at = nil
@@ -429,6 +437,12 @@ local function isOnTheWay(point: Vector2): boolean
 	return CardSpot.onTheWay(design(point), lastFrom, lastSpot, size)
 end
 
+-- Whether a point is on a building of the player's own, whatever item is in front of it.
+local function isOnBuilding(point: Vector2, id: number): boolean
+	local plotIndex, floor = Aim.standing()
+	return plotIndex ~= nil and floor ~= nil and FactoryView.buildingFromRay(plotIndex, floor, Aim.ray(point)) == id
+end
+
 -- Outside build mode: what the mouse is on, or a gamepad aims at, or the player tapped. At once, with no wait.
 local function pointedAt(now: number): Subject?
 	if tapped and tapped.isLeft and tapped.isLeft() then
@@ -452,15 +466,25 @@ local function pointedAt(now: number): Subject?
 		return nil
 	end
 	local point = pointer()
-	local isMoving = CardStay.isMoving(motion, now, { x = point.X, y = point.Y })
 	local hasButton = shown ~= nil and (offer() ~= nil or paused() ~= nil) and not (shown.isLeft and shown.isLeft())
-	-- A card with a button stays while the mouse is on it, or moving over to it.
-	if mode == "mouse" and hasButton and (isOnCard(point) or (isMoving and isOnTheWay(point))) then
-		local found = if isOnCard(point) then nil else along(Aim.ray(point), point)
-		if found == nil or (shown and found.key == shown.key) then
+	-- A card with a button stays while the mouse is on it or on its building, and waits for one on its way over to it.
+	if mode == "mouse" and hasButton and shown then
+		if isOnCard(point) then
 			passing = nil
-			isHeld = found == nil
-			return if found then found else shown
+			isHeld = true
+			return shown
+		elseif shown.building and isOnBuilding(point, shown.building) then
+			passing = nil
+			onItAt = now
+			return buildingSubject(shown.building)
+		end
+	end
+	if mode == "mouse" and hasButton and CardStay.waits(now - onItAt, isOnTheWay(point)) then
+		local found = along(Aim.ray(point), point)
+		if found == nil then
+			passing = nil
+			isHeld = true
+			return shown
 		end
 		local over = passing
 		if over == nil or over.key ~= found.key then
@@ -481,7 +505,11 @@ local function pointedAt(now: number): Subject?
 	if overUi then
 		return nil
 	end
-	return along(Aim.ray(point), point)
+	local found = along(Aim.ray(point), point)
+	if found and found.building then
+		onItAt = now
+	end
+	return found
 end
 
 -- Where the HUD is now, for the card to keep clear of.
