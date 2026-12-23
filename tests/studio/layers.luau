@@ -259,7 +259,11 @@ local function run()
 
 	-- Layer 6, and tubes.
 	finishLayer(a)
-	playDebug:Invoke("layer", a, 6)
+	check(
+		state(a).data.progress.layers[5].quest > #Quests[5],
+		"every layer 5 quest is claimed, with Break through waiting"
+	)
+	check(playDebug:Invoke("layer", a, 6) == true, "/layer 6 presses Break through then")
 	task.wait(1)
 	check(state(a).floors == 6, "layer 6 opens")
 	stand(a, 6, 6, 20)

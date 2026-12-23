@@ -350,6 +350,11 @@ return function(props: Props): any
 			Name = "Reward",
 			BackgroundTransparency = 1,
 			Position = UDim2.fromOffset(rewardLeft, rewardTop),
+			-- Hidden for a quest that unlocks nothing, rather than a padlock with no words beside it.
+			Visible = function()
+				local order = Store.order()
+				return order ~= nil and (order.ready == true or order.recore == true or order.rewardKey ~= nil)
+			end,
 			-- Kept inside the card, so it never runs into whatever is beside it.
 			Size = UDim2.new(1, -rewardLeft - pad, 0, layout.reward + 4),
 			New("UIListLayout")({

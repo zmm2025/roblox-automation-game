@@ -1346,7 +1346,8 @@ return function(): any
 					size = layout.wayCount,
 					color = Theme.colors.gold,
 					AnchorPoint = Vector2.new(1, 1),
-					Position = UDim2.new(1, 4, 1, 2),
+					-- Inside the tile's corner, clear of its border.
+					Position = UDim2.new(1, -6, 1, -4),
 					AutomaticSize = Enum.AutomaticSize.X,
 					Size = UDim2.fromOffset(0, layout.wayCount + 2),
 					ZIndex = 8,
