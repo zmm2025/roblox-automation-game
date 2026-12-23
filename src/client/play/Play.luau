@@ -8,6 +8,7 @@ local BackedUpTip = require("./BackedUpTip")
 local CodexState = require("./CodexState")
 local EdgePointer = require("./EdgePointer")
 local EventWatch = require("./EventWatch")
+local Focus = require("../input/Focus")
 local Net = require(ReplicatedStorage.Net)
 local Items = require(script.Parent.Parent.factory.Items)
 local Mixer = require("../juice/Mixer")
@@ -168,11 +169,6 @@ local function addDebugCommands()
 		Store.here(Presence.here(presence, os.clock()))
 		return Store.here()
 	end)
-	-- Lays the HUD out for a gamepad (or "mouse" or "touch"), for captures of its button hints.
-	SimDebugClient.add("inputMode", function(mode: any)
-		Store.setInputMode(mode)
-		return Store.inputMode()
-	end)
 	-- What the game remembers (state/Remembered) and the Build bar now; with `hotbar`, remembers that row, as if from
 	-- an earlier visit, for testing what a rejoin lays out.
 	SimDebugClient.add("remembered", function(hotbar: { string }?)
@@ -197,6 +193,13 @@ local function addDebugCommands()
 	SimDebugClient.add("claimAll", function()
 		Net.ClaimAllRewards.fire()
 	end)
+	-- Draws the hints for a gamepad (or "mouse", "touch") until the input really changes, and puts a gamepad's selection
+	-- on the HUD as Select does, for captures and checks without a controller.
+	SimDebugClient.add("inputMode", function(mode: any)
+		Store.setInputMode(mode)
+		return Store.inputMode()
+	end)
+	SimDebugClient.add("focus", Focus.enter)
 end
 
 function Play.init() end

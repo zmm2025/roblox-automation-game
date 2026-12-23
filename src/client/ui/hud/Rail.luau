@@ -91,6 +91,16 @@ function Rail.View(props: Props): any
 						ZIndex = 6,
 					})
 					else nil,
+				-- A gamepad's Select puts its selection on the menu, here first.
+				if index == 1
+					then KeyHint({
+						action = "OpenMenu",
+						size = if compact then 18 else 24,
+						gamepadOnly = true,
+						Position = UDim2.fromOffset(-7, -7),
+						ZIndex = 6,
+					})
+					else nil,
 			})
 		)
 	end

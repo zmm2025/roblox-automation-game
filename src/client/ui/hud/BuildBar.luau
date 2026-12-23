@@ -262,6 +262,14 @@ function BuildBar.View(props: Props): any
 				Position = UDim2.fromOffset(-6, -6),
 				ZIndex = 4,
 			}),
+			-- A gamepad's Select puts its selection here, and A opens it.
+			KeyHint({
+				action = "OpenMenu",
+				size = layout.key,
+				gamepadOnly = true,
+				Position = UDim2.fromOffset(-6, -6),
+				ZIndex = 4,
+			}),
 		})
 	end
 
@@ -417,6 +425,22 @@ function BuildBar.View(props: Props): any
 				SortOrder = Enum.SortOrder.LayoutOrder,
 			}),
 			slots,
+		}),
+		-- L1 and R1 step through the slots on a gamepad: their buttons at either end, where the number keys show on a
+		-- keyboard.
+		KeyHint({
+			action = "PreviousSlot",
+			size = layout.key,
+			gamepadOnly = true,
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(0, -6, 1, -look.slotHeight / 2),
+		}),
+		KeyHint({
+			action = "NextSlot",
+			size = layout.key,
+			gamepadOnly = true,
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.new(1, 6, 1, -look.slotHeight / 2),
 		}),
 	}))
 end
