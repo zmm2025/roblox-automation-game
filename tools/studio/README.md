@@ -174,7 +174,7 @@ Text aligned left or right is not expected to centre across. [align.luau](align.
 
 ## Checking a phone
 
-`phone` lays the UI out as a phone in a running playtest, opens one screen after another, and lists what is too small there. It does so at 667 by 375, the smallest phone the layout is drawn for, and at 780 by 360, or at one `--size`. It exits with 1 when it finds anything, and puts the layout back afterwards.
+`phone` lays the UI out as a phone in a running playtest, opens one screen after another, and lists what is too small there. It does so at 667 by 375, the smallest phone the layout is drawn for, and at 780 by 360, or at one `--size`. A screen with something wrong is measured again a second later, so that coins flying past or a button still popping up do not count. It exits with 1 when it finds anything, and puts the layout back afterwards.
 
 ```
 node tools/studio/cli.mjs phone

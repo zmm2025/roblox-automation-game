@@ -6,7 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { TOLERANCE, describe, findFaults } from "./align.mjs";
-import { StudioError } from "./client.mjs";
+import { StudioError, sleep } from "./client.mjs";
 import { LeftAloneError, leaveOwnersStudioAlone } from "./desktop.mjs";
 import { runHold, stopHold } from "./hold.mjs";
 import { saveImage } from "./image.mjs";
@@ -17,6 +17,7 @@ import {
 	SIZES,
 	describePhone,
 	findPhoneFaults,
+	lastingFaults,
 	measureScript,
 	screenScript,
 } from "./phone.mjs";
@@ -53,6 +54,8 @@ Details: tools/studio/README.md`;
 const VALUE_FLAGS = new Set(
 	"studio timeout dm file code tail grep out camera look speed players args tolerance size".split(" ").map((name) => `--${name}`),
 );
+// How long `phone` waits before it looks again at a screen with something wrong.
+const SETTLE_MS = 1000;
 const SWITCHES = new Set(["--stop", "--discard", "--help", "--title", "--now"]);
 
 class UsageError extends Error {}
@@ -305,8 +308,15 @@ const commands = {
 			if (sizes[0].length !== 2) throw new UsageError("--size needs a width and a height, such as 667x375.");
 			const measured = {};
 			const measure = async (title, size) => {
-				const seen = JSON.parse(await session.luau(measureScript(script, size), "Client"));
-				const faults = findPhoneFaults(seen);
+				const look = async () => JSON.parse(await session.luau(measureScript(script, size), "Client"));
+				let seen = await look();
+				let faults = findPhoneFaults(seen);
+				if (faults.length > 0) {
+					// Once more, once whatever was moving has had time to stop.
+					await sleep(SETTLE_MS);
+					seen = await look();
+					faults = lastingFaults(faults, findPhoneFaults(seen));
+				}
 				measured[title] = seen;
 				console.log(`== ${title}\n${describePhone(faults, seen)}`);
 				if (faults.length > 0) process.exitCode = 1;

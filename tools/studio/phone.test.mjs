@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { describePhone, findPhoneFaults, measureScript } from "./phone.mjs";
+import { describePhone, findPhoneFaults, lastingFaults, measureScript } from "./phone.mjs";
 
 const box = (left, top, wide, tall) => ({ left, top, right: left + wide, bottom: top + tall });
 const button = (path, drawn, touch) => ({ path, gui: "Hud", box: drawn, seen: drawn, touch });
@@ -46,6 +46,16 @@ test("names only the outermost thing over an edge", () => {
 		["Hud.Card"],
 	);
 	assert.match(describePhone(faults, measured({ objects })), /OFFEDGE 600,10 80x20 Hud\.Card\n1 fault, /);
+});
+
+test("leaves out what was only passing through", () => {
+	const off = (text) => ({ kind: "OFFEDGE", path: "Hud.Coin", text });
+	const small = { kind: "SMALLBTN", path: "Hud.Go", text: "40x22" };
+	assert.deepEqual(lastingFaults([off("-15,300"), small], [off("-3,280"), { ...small, text: "40x23" }]), [
+		{ ...small, text: "40x23" },
+	]);
+	assert.deepEqual(lastingFaults([off("-15,300")], [off("-15,300")]), [off("-15,300")]);
+	assert.deepEqual(lastingFaults([], [small]), []);
 });
 
 test("the script Studio runs takes the size", () => {

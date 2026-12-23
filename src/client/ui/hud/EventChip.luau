@@ -85,6 +85,11 @@ local function goText(height: number): number
 	return math.max(height * GO_TEXT, LEAST_TEXT)
 end
 
+-- Whether that is bigger than the chip's height makes it, as on a phone.
+local function raised(height: number): boolean
+	return height * GO_TEXT < LEAST_TEXT
+end
+
 -- How wide the button's word is: room for the longer of Go and Home, so that the chip is the same width for both.
 local function goWord(height: number): number
 	local size = goText(height)
@@ -232,11 +237,12 @@ function EventChip.View(props: Props): any
 						return if goesToEvent() then Strings.events.go else Strings.travel.home
 					end,
 					size = goText(height),
-					fit = true,
+					-- The button is as wide as the word. Fitted to it, a phone's would come out a size smaller.
+					fit = not raised(height),
 					-- Inset, so that a long word such as "Go to Top Level" keeps clear of the button's edge.
 					AnchorPoint = Vector2.new(0.5, 0.5),
 					Position = UDim2.fromScale(0.5, 0.5),
-					Size = UDim2.new(1, -height * 0.4, if goText(height) > height * GO_TEXT then 1 else 0.8, 0),
+					Size = UDim2.new(1, -height * 0.4, if raised(height) then 1 else 0.8, 0),
 					New("UITextSizeConstraint")({ MaxTextSize = goText(height) }),
 				}),
 			}),

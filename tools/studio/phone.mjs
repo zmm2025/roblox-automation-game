@@ -80,6 +80,15 @@ export function findPhoneFaults(measured) {
 	return faults;
 }
 
+/**
+ * The faults that are in two measurements taken a moment apart: what was only passing through, such as coins on their
+ * way to the cash or a button still popping up, isn't one.
+ */
+export function lastingFaults(faults, later) {
+	const same = (a, b) => a.kind === b.kind && a.path === b.path && (a.kind !== "OFFEDGE" || a.text === b.text);
+	return later.filter((fault) => faults.some((before) => same(before, fault)));
+}
+
 export function describePhone(faults, measured) {
 	const lines = faults.map((fault) => `${fault.kind} ${fault.text} ${short(fault.path)}`);
 	const counted = `${measured.buttons.length} buttons and ${measured.texts.length} lines of words measured`;

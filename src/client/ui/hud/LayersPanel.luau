@@ -131,7 +131,7 @@ function LayersPanel.View(props: { [any]: any }): any
 		end
 		-- By touch nothing else would say why nothing happened: it is locked, or the player is there already.
 		local number = tonumber(string.match(button.Name, "^Layer(%d+)$"))
-		Tooltip.tell(button, if number then LayerButton.tip(number) else Strings.travel.rimTip, TELL_SECONDS)
+		Tooltip.tell(button, panel, if number then LayerButton.tip(number) else Strings.travel.rimTip, TELL_SECONDS)
 	end
 
 	local layers = {}
