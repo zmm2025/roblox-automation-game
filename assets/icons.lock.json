@@ -91,10 +91,24 @@
 		{
 			"icons": [
 				"layer_5",
-				"layer_6"
+				"layer_6",
+				"backpack",
+				"broom",
+				"clock",
+				"codex",
+				"coin",
+				"crown",
+				"meteor",
+				"node_crystal_hollow",
+				"node_emberstone",
+				"node_mint_caps",
+				"node_prism",
+				"node_stardust",
+				"node_storm_vein",
+				"node_sunstone"
 			],
-			"sha256": "2ac8eb461016b7c9cfb87c400f454eb4b9c85903b80bda1b8e294de20e870f33",
-			"assetId": "108915987373047"
+			"sha256": "0f30cf9f3046a0ca9df34782cdda746d296f238d9658a22ae65b94561fd22a95",
+			"assetId": "86962630815032"
 		}
 	]
 }
