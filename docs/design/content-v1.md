@@ -126,22 +126,22 @@ Node layouts (2 x 2 each, origin cell listed; the positions live in `src/shared/
 | 4 | 5 | Sell 5,000 `glowglass` | 7 more Core Boost levels go on sale | floor |
 | 4 | 6 | Sell 4,200 `ember_ingot` | Generator Level 2 |  |
 | 4 | 7 | Have 5 `generator` at Level 2 or higher on the plot | 10 more Core Boost levels go on sale | upgrade |
-| 4 | 8 | Sell 1,300 `heat_engine` | **Recore**. Once there has been one, **Breakthrough to layer 5** instead |  |
+| 4 | 8 | Sell 1,000 `heat_engine` | **Recore**. Once there has been one, **Breakthrough to layer 5** instead |  |
 | 5 | 1 | Sell 140 `voltite_ore` | 10 more Core Boost levels go on sale |  |
 | 5 | 2 | Sell 380 `bolt_crystal` | Boosted recipe: double Volt Coils |  |
 | 5 | 3 | Sell 1,900 `volt_coil` | 40 more Core Boost levels go on sale |  |
 | 5 | 4 | Sell 180 `storm_battery` | Boosted recipe: triple Magma Cells |  |
-| 5 | 5 | Sell 900 `magma_cell` | Pickaxe Power level 7 goes on sale | floor |
+| 5 | 5 | Sell 850 `magma_cell` | Pickaxe Power level 7 goes on sale | floor |
 | 5 | 6 | Sell 750 gems (any) | (Sparks only) |  |
-| 5 | 7 | Sell 4,600 `volt_coil` | 30 more Core Boost levels go on sale |  |
+| 5 | 7 | Sell 5,000 `volt_coil` | 30 more Core Boost levels go on sale |  |
 | 5 | 8 | Sell 600 `sun_prism` | Offline Vault level 4 goes on sale | floor |
 | 5 | 9 | Sell 850 `storm_battery` | **Breakthrough to layer 6** |  |
 | 6 | 1 | Sell 210 `stardust` | Cargo Tubes |  |
 | 6 | 2 | Sell 1,500 `starsteel` | Pickaxe Power level 8 goes on sale |  |
-| 6 | 3 | Sell 400 `pocket_star` | 70 more Core Boost levels go on sale |  |
+| 6 | 3 | Sell 450 `pocket_star` | 70 more Core Boost levels go on sale |  |
 | 6 | 4 | Sell 4,500 gems (any) | Hyper Veins twice as often |  |
 | 6 | 5 | Sell 5,000 `sunstone_bar` | Boosted recipe: Double Starsteel | floor |
-| 6 | 6 | Sell 3,000 `starsteel` | Offline Vault level 5 goes on sale |  |
+| 6 | 6 | Sell 3,300 `starsteel` | Offline Vault level 5 goes on sale |  |
 | 6 | 7 | Sell 900 `pocket_star` | 40 more Core Boost levels go on sale |  |
 | 6 | 8 | Sell 6,000 `starsteel` | Generator Level 3 |  |
 | 6 | 9 | Have 7 `generator` at Level 3 or higher on the plot | 20 more Core Boost levels go on sale | upgrade |

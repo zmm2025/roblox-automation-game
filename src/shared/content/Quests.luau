@@ -159,7 +159,7 @@ local Quests: { { Quest } } = {
 		quest(sell("ember_ingot", 4_200), { tier("generator", 2) }),
 		-- Power the player can see, just before the Recore: five Generators at Level 2.
 		quest(have("generator", 5, 2), { track("core_boost", 41) }, { "upgrade" }),
-		quest(sell("heat_engine", 1_300), { { kind = "recore" }, down(5) }),
+		quest(sell("heat_engine", 1_000), { { kind = "recore" }, down(5) }),
 	},
 	{
 		quest(sell("voltite_ore", 140), { track("core_boost", 51) }),
@@ -167,9 +167,9 @@ local Quests: { { Quest } } = {
 		quest(sell("volt_coil", 1_900), { track("core_boost", 91) }),
 		quest(sell("storm_battery", 180), { recipe("boost_magma_cell") }),
 		-- Back up to layer 4, where Bolt Crystals from here make Magma Cells three at a time.
-		quest(sell("magma_cell", 900), { track("pickaxe_power", 7) }, { "floor" }),
+		quest(sell("magma_cell", 850), { track("pickaxe_power", 7) }, { "floor" }),
 		quest(gems(750), {}),
-		quest(sell("volt_coil", 4_600), { track("core_boost", 121) }),
+		quest(sell("volt_coil", 5_000), { track("core_boost", 121) }),
 		-- Solar Crowns from layer 3: nothing uses them up.
 		quest(sell("sun_prism", 600), { track("offline_vault", 4) }, { "floor" }),
 		quest(sell("storm_battery", 850), { down(6) }),
@@ -177,11 +177,11 @@ local Quests: { { Quest } } = {
 	{
 		quest(sell("stardust", 210), { building("tube_in"), building("tube_out") }),
 		quest(sell("starsteel", 1_500), { track("pickaxe_power", 8) }),
-		quest(sell("pocket_star", 400), { track("core_boost", 191) }),
+		quest(sell("pocket_star", 450), { track("core_boost", 191) }),
 		quest(gems(4_500), { { kind = "hyperVein", rate = 2 } }),
 		-- Sun Bars from layer 1, which the next quest's Starsteel can use.
 		quest(sell("sunstone_bar", 5_000), { recipe("boost_starsteel") }, { "floor" }),
-		quest(sell("starsteel", 3_000), { track("offline_vault", 5) }),
+		quest(sell("starsteel", 3_300), { track("offline_vault", 5) }),
 		quest(sell("pocket_star", 900), { track("core_boost", 231) }),
 		quest(sell("starsteel", 6_000), { tier("generator", 3) }),
 		-- Seven Generators at Level 3 double the mine before the last goal.
