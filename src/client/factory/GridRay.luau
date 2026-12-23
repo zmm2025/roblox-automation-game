@@ -43,22 +43,70 @@ function GridRay.cell(
 	return nil, nil, nil, nil
 end
 
--- How far along a ray it gets into a box, or nil if it misses. The box goes from the origin to `size`.
-function GridRay.box(origin: Position, direction: Position, size: Position): number?
+-- How far along a ray it gets into the box from (x0, y0, z0) to (x1, y1, z1), or nil if it misses. The ray starts at
+-- (fromX, fromY, fromZ). All plain numbers, so it makes nothing: the search under the pointer asks it for every building
+-- on the floor, every frame.
+function GridRay.span(
+	fromX: number,
+	fromY: number,
+	fromZ: number,
+	alongX: number,
+	alongY: number,
+	alongZ: number,
+	x0: number,
+	y0: number,
+	z0: number,
+	x1: number,
+	y1: number,
+	z1: number
+): number?
 	local enter, leave = 0, math.huge
-	for _, axis in { "X", "Y", "Z" } do
-		local from, along, length = (origin :: any)[axis], (direction :: any)[axis], (size :: any)[axis]
-		if along == 0 then
-			if from < 0 or from > length then
-				return nil
-			end
-		else
-			local near, far = -from / along, (length - from) / along
-			enter = math.max(enter, math.min(near, far))
-			leave = math.min(leave, math.max(near, far))
+	if alongX == 0 then
+		if fromX < x0 or fromX > x1 then
+			return nil
 		end
+	else
+		local near, far = (x0 - fromX) / alongX, (x1 - fromX) / alongX
+		enter = math.max(enter, math.min(near, far))
+		leave = math.min(leave, math.max(near, far))
+	end
+	if alongY == 0 then
+		if fromY < y0 or fromY > y1 then
+			return nil
+		end
+	else
+		local near, far = (y0 - fromY) / alongY, (y1 - fromY) / alongY
+		enter = math.max(enter, math.min(near, far))
+		leave = math.min(leave, math.max(near, far))
+	end
+	if alongZ == 0 then
+		if fromZ < z0 or fromZ > z1 then
+			return nil
+		end
+	else
+		local near, far = (z0 - fromZ) / alongZ, (z1 - fromZ) / alongZ
+		enter = math.max(enter, math.min(near, far))
+		leave = math.min(leave, math.max(near, far))
 	end
 	return if enter <= leave then enter else nil
+end
+
+-- The same, for a box from the origin to `size`.
+function GridRay.box(origin: Position, direction: Position, size: Position): number?
+	return GridRay.span(
+		origin.X,
+		origin.Y,
+		origin.Z,
+		direction.X,
+		direction.Y,
+		direction.Z,
+		0,
+		0,
+		0,
+		size.X,
+		size.Y,
+		size.Z
+	)
 end
 
 -- A box from `min` to `max`, as HitShapes has them.
@@ -68,13 +116,12 @@ export type Box = { min: { number }, max: { number } }
 -- shape's own space.
 function GridRay.shape(origin: Position, direction: Position, boxes: { Box }): number?
 	local nearest: number? = nil
+	local fromX, fromY, fromZ = origin.X, origin.Y, origin.Z
+	local alongX, alongY, alongZ = direction.X, direction.Y, direction.Z
 	for _, box in boxes do
 		local min, max = box.min, box.max
-		local along = GridRay.box(
-			{ X = origin.X - min[1], Y = origin.Y - min[2], Z = origin.Z - min[3] },
-			direction,
-			{ X = max[1] - min[1], Y = max[2] - min[2], Z = max[3] - min[3] }
-		)
+		local along =
+			GridRay.span(fromX, fromY, fromZ, alongX, alongY, alongZ, min[1], min[2], min[3], max[1], max[2], max[3])
 		if along and (nearest == nil or along < nearest) then
 			nearest = along
 		end

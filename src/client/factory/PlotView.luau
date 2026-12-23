@@ -7,6 +7,7 @@ local BuildingModel = require(script.Parent.BuildingModel)
 local Colors = require(script.Parent.Colors)
 local Effects = require(script.Parent.Effects)
 local FloorProps = require(script.Parent.FloorProps)
+local Footprints = require(script.Parent.Footprints)
 local Grid = require(ReplicatedStorage.Shared.sim.Grid)
 local GridRay = require(script.Parent.GridRay)
 local Kinds = require(script.Parent.Kinds)
@@ -65,6 +66,8 @@ export type PlotView = {
 	live: boolean,
 	-- Goes up with every change.
 	version: number,
+	-- Where the buildings stand, for the pointer.
+	footprints: Footprints.Footprints,
 	hooks: Hooks,
 }
 
@@ -114,6 +117,7 @@ function PlotView.new(plotIndex: number, parent: Instance, world: Sim.World, hoo
 		world = world,
 		live = false,
 		version = 0,
+		footprints = Footprints.new(),
 		hooks = hooks,
 	}
 	return self
@@ -444,6 +448,20 @@ end
 -- How thick the floor of a footprint is taken to be, for a ray that comes down through a building's gaps onto it.
 local GROUND_STUDS = 0.05
 
+-- The box a building stands in, for Footprints. Its height never changes: one that should look different is drawn anew.
+local function boxOf(building: Building): Footprints.Box
+	local width, depth = Kinds.size(building.typeId, building.rot)
+	local cell = WorldConfig.CELL
+	return {
+		x0 = building.x * cell,
+		z0 = building.z * cell,
+		x1 = (building.x + width) * cell,
+		z1 = (building.z + depth) * cell,
+		height = math.max(building.drawn.height, GROUND_STUDS),
+		building = building,
+	}
+end
+
 -- The building on a floor that a ray meets first, and how far along. A ray that meets what can be seen of no building
 -- but comes down on the floor inside a footprint, through a gap in what stands there, is on that building.
 function PlotView.hit(self: PlotView, floor: number, ray: Ray): (Building?, number)
@@ -451,25 +469,26 @@ function PlotView.hit(self: PlotView, floor: number, ray: Ray): (Building?, numb
 	local bestAlong = math.huge
 	local ground: Building? = nil
 	local groundAlong = math.huge
-	for _, building in self.buildings do
-		if building.floor == floor then
-			local width, depth = Kinds.size(building.typeId, building.rot)
-			local size = Vector3.new(width * WorldConfig.CELL, building.drawn.height, depth * WorldConfig.CELL)
-			local corner = building.drawn.origin * CFrame.new(-size.X / 2, 0, -size.Z / 2)
-			local origin = corner:PointToObjectSpace(ray.Origin)
-			local direction = corner:VectorToObjectSpace(ray.Direction)
-			-- Each building's whole box first, so only the ones near the ray are looked at closely.
-			local along = GridRay.box(origin :: any, direction :: any, size :: any)
-			if along and along < bestAlong then
-				local onShape = shapeAlong(building.drawn, ray)
+	-- The ray in the floor's own space, where every footprint lines up with the axes.
+	local corner = WorldConfig.floorOrigin(self.plotIndex, floor)
+	local origin = corner:PointToObjectSpace(ray.Origin)
+	local direction = corner:VectorToObjectSpace(ray.Direction)
+	local fromX, fromY, fromZ = origin.X, origin.Y, origin.Z
+	local alongX, alongY, alongZ = direction.X, direction.Y, direction.Z
+	for _, box in Footprints.on(self.footprints, floor, self.version, self.buildings, boxOf) do
+		local x0, z0, x1, z1 = box.x0, box.z0, box.x1, box.z1
+		-- Each building's whole box first, so only the ones near the ray are looked at closely.
+		local along = GridRay.span(fromX, fromY, fromZ, alongX, alongY, alongZ, x0, 0, z0, x1, box.height, z1)
+		if along then
+			if along < bestAlong then
+				local onShape = shapeAlong(box.building.drawn, ray)
 				if onShape and onShape < bestAlong then
-					best, bestAlong = building, onShape
+					best, bestAlong = box.building, onShape
 				end
 			end
-			local onGround =
-				GridRay.box(origin :: any, direction :: any, Vector3.new(size.X, GROUND_STUDS, size.Z) :: any)
+			local onGround = GridRay.span(fromX, fromY, fromZ, alongX, alongY, alongZ, x0, 0, z0, x1, GROUND_STUDS, z1)
 			if onGround and onGround < groundAlong then
-				ground, groundAlong = building, onGround
+				ground, groundAlong = box.building, onGround
 			end
 		end
 	end

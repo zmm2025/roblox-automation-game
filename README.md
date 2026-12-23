@@ -4,8 +4,6 @@
 
 A Roblox factory and tycoon game set in a glowing six-player vertical shaft. Drill deeper, build wilder multi-floor belt factories, sell into the Core Drill, and smash through to richer layers.
 
-Created in [T3 Code](https://t3.codes).
-
 ## Docs
 
 - [Vision](docs/vision.md): goals, audience, and look and feel.

@@ -166,7 +166,7 @@ Measured in a Studio playtest with `tools/perf` (see its [README](../../tools/pe
 Where the client's script time goes, in order, on the busiest floor:
 
 1. **Factory view** (`FactoryView` frame): moving the items is most of it, then the belt arrows and the machines.
-2. **Hover card and picking** (`Inspect`): finding what the pointer is on, every frame the pointer is over the world.
+2. **Hover card and picking** (`Inspect`): finding what the pointer is on, every frame the pointer is over the world. Since cut by more than half (see the end of this section), which puts it third.
 3. **Local simulation and per-tick drawing** (`SimClient`): the simulation itself is cheap; placing the items for the new tick is most of it.
 4. **World pulses** (`WorldEffects`): the glow running up every part tagged `WorldPulse`, 20 times a second.
 
@@ -187,7 +187,16 @@ Before and after the three fixes, measured back to back in one Studio turn: the 
 
 An earlier pair of runs on a busier PC gave 0.15, 0.12 and 0.56 for the same three. Looking straight down the shaft from the Top Level, almost every pulsing part is on screen, and these did not change (1.00, 0.98 and 1.09). On the busiest floor with Visual FX on Minimal, the spinners (0.38) and the item search (0.68) got cheaper but the pulses hardly did (0.90, and 0.97 in the earlier pair); that is not explained yet. A Lua heap that went from 812 to 835 MB in five minutes, in one baseline run, is too little from one run to call a leak.
 
-The hover card is refreshed four times a second while it is up, and about 200 interface objects a second are made and destroyed inside it (mostly `ImageLabel`s), more than everything else put together. Its time is small (0.3 to 0.7 ms a frame), but the churn feeds the garbage collector; making the card keep its rows is the next thing to try.
+**The hover card and the search under the pointer.** The card's words are worked out again four times a second while it is up. It keeps what it shows when they say the same (`Facts.same`), and an icon is drawn again only when its name is another one, so a card resting on one machine makes nothing. The building under the pointer is searched for every frame, among boxes kept for each floor (`factory/Footprints`) and worked out again only when the plot's version goes up: a build, a removal, an upgrade or a floor opening. Measured the same way, before and after in one turn, with 828 buildings on all six floors (Layer 2 has the most, 146; Layers 5 and 6 have 143 and 141). Each figure is after / before for the same load, from everything but `Inspect`:
+
+| | Hover card at rest, layer 2 | Walking layer 2 | Layer 5 | Layer 6 |
+| --- | ---: | ---: | ---: | ---: |
+| `Inspect`, all of it | 0.45 | 0.43 | 0.39 | 0.42 |
+| Building under the pointer | 0.17 | 0.15 | 0.15 | 0.17 |
+| Refreshing the card | 0.03 | 0.04 | 0.03 | 0.02 |
+| Objects made in the card a second, before and after | 247 and 0 | 241 and 0.6 | 242 and 0 | 236 and 0 |
+
+On Layers 5 and 6 the five costliest are the factory view, the local simulation, the hover card, the spinners and the world labels, in that order: the same systems as on the other floors, and nothing new stands out. With the HUD laid out for a 667 x 375 phone there is no pointer, so the hover card costs next to nothing and neither change shows.
 
 ### 4.3 Build mode
 
