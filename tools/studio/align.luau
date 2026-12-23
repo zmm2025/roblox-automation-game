@@ -233,6 +233,8 @@ for index, object in root:GetDescendants() do
 		local parent = object.Parent :: GuiObject
 		item.path = path(object)
 		item.box = boxOf(object :: GuiObject)
+		local anchor = (object :: GuiObject).AnchorPoint
+		item.anchor = { x = anchor.X, y = anchor.Y }
 		local container = containers[parent]
 		if not container then
 			local inner = if parent:IsA("GuiObject") then boxOf(parent) else { x = 0, y = 0, w = screen.X, h = screen.Y }

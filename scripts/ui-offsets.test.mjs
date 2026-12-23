@@ -41,3 +41,11 @@ test("reads a position given by a function and an offset given by a sum", () => 
 		{ line: 4, component: "KeyHint", axis: "x", offset: "size * 0.1", reason: null },
 	]);
 });
+
+test("finds a label put a little off the middle by its scale", () => {
+	const source = `Label({
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.fromScale(0.5, 0.45),
+})`;
+	assert.deepEqual(findNudges(source), [{ line: 3, component: "Label", axis: "y", offset: "scale 0.45", reason: null }]);
+});

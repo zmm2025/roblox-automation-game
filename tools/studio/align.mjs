@@ -20,9 +20,13 @@ function overlap(a, b, axis) {
 	return Math.max(0, to - from) / Math.max(1, Math.min(extent(a, axis), extent(b, axis)));
 }
 
-/** Whether two boxes sit side by side along an axis, without overlapping on it. */
+/**
+ * Whether two boxes sit side by side along an axis: neither's centre is within the other's extent, as a caption's box
+ * often reaches a little into the icon over it.
+ */
 function apart(a, b, axis) {
-	return start(a, axis) + extent(a, axis) <= start(b, axis) + 1 || start(b, axis) + extent(b, axis) <= start(a, axis) + 1;
+	const inside = (point, rect) => point > start(rect, axis) && point < start(rect, axis) + extent(rect, axis);
+	return !inside(centre(a, axis), b) && !inside(centre(b, axis), a);
 }
 
 /** Whether an item is meant to be centred on this axis: text only when it's aligned to the centre on it. */
@@ -49,7 +53,8 @@ export function findFaults(measured, tolerance = TOLERANCE) {
 		const items = container.items;
 		for (const axis of ["x", "y"]) {
 			// Things side by side along the other axis, overlapping on this one, share a centre line on this one: an
-			// icon beside its label shares their middle height.
+			// icon beside its label shares their middle height. The other axis's overlap must be small, and this one's
+			// large.
 			for (let i = 0; i < items.length; i++) {
 				for (let j = i + 1; j < items.length; j++) {
 					const [a, b] = [items[i], items[j]];
@@ -73,6 +78,8 @@ export function findFaults(measured, tolerance = TOLERANCE) {
 					fault(item, axis, centre(item.drawn, axis), centre(container.box, axis), `in ${container.path}`);
 				} else if (
 					!stacked &&
+					// Anchored at its middle on this axis, so meant to be centred: not a badge in a corner.
+					item.anchor?.[axis] === 0.5 &&
 					Math.abs(box) <= NUDGE &&
 					Math.abs(box) > tolerance &&
 					extent(item.box, axis) >= extent(container.box, axis) / 2

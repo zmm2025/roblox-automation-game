@@ -1,5 +1,6 @@
 // Finds icons and labels nudged by hand off the line they are centred on: an Icon, IconButton, Badge, KeyHint or Label
-// whose AnchorPoint and Position scale are both 0.5 on an axis, with a pixel offset that isn't 0 on that axis. Such a
+// whose AnchorPoint is 0.5 on an axis and whose Position on it is the middle plus some pixels, or a scale a little off
+// the middle (between 0.4 and 0.6). Such a
 // nudge hides a fault somewhere else (art drawn off centre, a font that sits high) and breaks again when the size
 // changes. Centre by layout instead. A nudge that is meant, such as art that overhangs on purpose, says why in an
 // `-- offset:` comment on its line or the line above.
@@ -100,16 +101,26 @@ export function findNudges(text) {
 		if (!anchor || !position) continue;
 		const anchorArgs = calls(anchor.value, "Vector2.new(")[0]?.args;
 		if (!anchorArgs) continue;
-		for (const { args, at } of calls(position.value, "UDim2.new(")) {
-			for (const [axis, anchorValue, scale, offset] of [
-				["x", anchorArgs[0], args[0], args[1]],
-				["y", anchorArgs[1], args[2], args[3]],
+		const positions = [
+			...calls(position.value, "UDim2.new(").map(({ args, at }) => ({ at, x: [args[0], args[1]], y: [args[2], args[3]] })),
+			...calls(position.value, "UDim2.fromScale(").map(({ args, at }) => ({ at, x: [args[0], "0"], y: [args[1], "0"] })),
+		];
+		const positionLine = lineOf(text, position.at);
+		for (const { at, x, y } of positions) {
+			for (const [axis, anchorValue, [scale, offset]] of [
+				["x", anchorArgs[0], x],
+				["y", anchorArgs[1], y],
 			]) {
-				if (anchorValue !== "0.5" || scale !== "0.5" || offset === "0" || offset === undefined) continue;
+				if (anchorValue !== "0.5" || scale === undefined) continue;
+				// Nudged by pixels from the middle, or put a little off the middle by its scale (0.45 for 0.5).
+				const byPixels = scale === "0.5" && offset !== "0" && offset !== undefined;
+				const byScale = (scale.match(/\d*\.\d+/g) ?? []).map(Number).some((v) => v >= 0.4 && v <= 0.6 && v !== 0.5);
+				if (!byPixels && !byScale) continue;
 				const line = lineOf(text, position.at + at);
-				const comment = [lines[line - 1], lines[line - 2] ?? ""].find((source) => ALLOWED.test(source));
+				const near = [line, line - 1, positionLine, positionLine - 1].map((n) => lines[n - 1] ?? "");
+				const comment = near.find((source) => ALLOWED.test(source));
 				const reason = comment ? comment.slice(comment.search(ALLOWED)).replace(ALLOWED, "").trim() : null;
-				nudges.push({ line, component, axis, offset, reason });
+				nudges.push({ line, component, axis, offset: byPixels ? offset : `scale ${scale}`, reason });
 			}
 		}
 	}
@@ -135,7 +146,7 @@ function checkAll() {
 		throw new ScriptError(
 			`${faults.length} icon or label nudged by hand off the line it is centred on:\n  ${faults.join("\n  ")}\n` +
 				"Centre it by layout instead: a UIListLayout with centre alignment, or a centre anchor with no offset. " +
-				"If it is off centre because of its art or its font, fix that at the source (see docs/design/ux.md). " +
+				"If it is off centre because of its art or its font, fix that at the source (see docs/design/ux-spec.md). " +
 				"If the nudge is meant, such as art that overhangs on purpose, say why in an `-- offset:` comment on " +
 				"its line or the line above.",
 		);

@@ -1198,6 +1198,7 @@ return function(): any
 					font = "bodyHeavy",
 					color = Theme.colors.white,
 					AnchorPoint = Vector2.new(0.5, 0),
+					-- offset: the row's middle column, between the name and the status.
 					Position = UDim2.fromScale(0.54, 0),
 					Size = UDim2.fromScale(0.22, 1),
 				}),
@@ -1682,7 +1683,7 @@ return function(): any
 					size = layout.wayNote,
 					fit = true,
 					AnchorPoint = Vector2.new(0.5, 0.5),
-					Position = UDim2.fromScale(0.5, 0.45),
+					Position = UDim2.fromScale(0.5, 0.5),
 					Size = UDim2.fromScale(0.8, 0.6),
 				}),
 			}),
