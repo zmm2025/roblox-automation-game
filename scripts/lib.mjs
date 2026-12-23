@@ -8,6 +8,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { StudioError } from "../tools/studio/client.mjs";
+import { LeftAloneError } from "../tools/studio/desktop.mjs";
 
 export const ROOT = fileURLToPath(new URL("..", import.meta.url));
 export const BUILD = path.join(ROOT, "build");
@@ -66,6 +67,11 @@ export async function main(body) {
 	try {
 		await body();
 	} catch (error) {
+		if (error instanceof LeftAloneError) {
+			console.error(error.message);
+			process.exitCode = error.exitCode;
+			return;
+		}
 		if (!(error instanceof ScriptError) && !(error instanceof StudioError)) throw error;
 		console.error(`error: ${error.message}`);
 		process.exitCode = 1;
