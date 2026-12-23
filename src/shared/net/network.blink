@@ -15,7 +15,9 @@ struct Building {
 	z: u8,
 	rot: u8,
 	tier: u8,
-	config: u16
+	config: u16,
+	-- A drill, machine or generator that is paused.
+	paused: boolean
 }
 
 enum Command = "kind" {
