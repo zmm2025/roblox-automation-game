@@ -48,7 +48,8 @@ describe("Wording", function()
 			if recipe.boosted then
 				local made = Wording.made(recipe.id)
 				named(made)
-				-- The count is beside it already.
+				-- The count is beside it already. A new recipe named "Double ..." fails here until it has an entry of its
+				-- own in Strings.orders.made.
 				expect(string.find(made, "Double") or string.find(made, "Triple")).toBe(nil)
 			end
 		end

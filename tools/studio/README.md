@@ -20,9 +20,9 @@ node tools/studio/cli.mjs <command> [--studio <id|name>] [--timeout <ms>]
 | `capture --out x.png [--camera x,y,z --look x,y,z]` | Saves a screenshot of the viewport and prints its path. It captures the player's view in a playtest and the editor's otherwise; `--dm` picks another. |
 | `key ...` / `mouse ...` | Sends input to the playtest. See below. |
 | `navigate <x> <y> <z>` or `navigate <path> [--speed N]` | Walks the character somewhere. |
-| `open <file.rbxl>` | Stops Studio and starts it again on this place, muted and off screen. Nothing in the old place is saved. |
+| `open <file.rbxl>` | Stops Studio and starts it again on this place, muted and hidden. Nothing in the old place is saved. |
 | `close` | Stops Studio. Nothing is saved. |
-| `window park` / `show` / `status` | Moves Studio's window off every screen, or back onto the main one, or prints where it is. Never takes focus. |
+| `window park` / `show` / `status` | Prints where Studio's window is and whether Studio is hidden. `park` also gives a hidden window its size again. For a Studio on the owner's screen, `park` moves it off every screen and `show` brings it back. Never takes focus. |
 | `save` | Saves the place, like Ctrl+S. |
 | `call <tool> [JSON \| @file \| -]` | Calls any Studio tool. `studio_id` is filled in. |
 | `tools` | Lists the tools `call` can use. |
@@ -37,20 +37,30 @@ A place is never closed from inside Studio. Closing one with unsaved changes bri
 
 Unsaved edits in the open place are lost, which costs nothing for a place built from source. `dev-open.mjs` refuses to go on if Studio has some other place open with work in it, or cannot be asked; `--force` skips that check.
 
-Studio starts muted, with its window parked off every screen and without taking focus. Leave it parked: a minimised Studio captures a blank picture, so do not minimise it.
+Studio starts muted and hidden. Windows can hold several desktops and shows one of them; tests start Studio on another one, of its own. There it runs, draws and answers as usual, and it keeps to 60 frames a second, but nothing it opens can reach the owner's screen or take the keyboard: not its start-up picture, not its window, not a dialog.
 
-The owner gets Studio on screen and with sound from `scripts/dev-open.mjs --show`, which is what the "Open in Roblox Studio" button runs. That Studio starts the ordinary way and is never parked; if the place it remembers does not fit on a screen, it is maximised on the main one. `window show` and `audio.ps1 unmute` bring back a Studio that tests left parked and muted.
+- **`window status`** prints `hidden=True`, where the window is and its size, and the title of anything else Studio has open there, such as a dialog nobody can see.
+- **`window park`** gives the hidden window its size again (1920x1200, which makes a 1913x865 capture). Do not minimise Studio: a minimised Studio captures a blank picture.
+- **A hidden Studio can't be brought to the screen.** `window show` says so. To look at Studio, start it on screen.
+- **If the launch fails,** because Windows would not make the desktop or the window never took its size, the Studio it started is stopped.
+
+Moving Studio's windows off screen as they appeared was the way before, and it was not enough: a Studio that is loading does not act on a move for seconds, so its start-up picture stayed on the owner's screen.
+
+The owner gets Studio on screen and with sound from `scripts/dev-open.mjs --show`, which is what the "Open in Roblox Studio" button runs. That Studio starts the ordinary way, on the owner's desktop; if the place it remembers does not fit on a screen, it is maximised on the main one. `window park` moves that one off every screen and `window show` brings it back, and `audio.ps1 unmute` gives it its sound.
 
 T3 Code keeps its own copy of the button's command and does not read `t3.json` again, so a change to the command has to be made in the project's settings there too.
 
 ## Hangs
 
-Nothing waits on a hung Studio. While any command runs, and between commands in the background `hold` process, Studio counts as hung when its window stops answering Windows or when it leaves a ping unanswered. After 20 seconds of that, Studio is killed, the lock is released whoever holds it, and the command prints why and exits with code 3. Each hang is also written to `%TEMP%\deepbelt-studio-hangs.log`.
+Nothing waits on a hung Studio. While any command runs, and between commands in the background `hold` process, Studio is sent a ping every 4 seconds. A Studio that leaves its pings unanswered counts as hung. After 20 seconds of that, Studio is killed, the lock is released whoever holds it, and the command prints why and exits with code 3. Each hang is also written to `%TEMP%\deepbelt-studio-hangs.log`, with how busy the processors were.
 
-Two cases are left alone:
+Three cases get more time or are left alone:
 
-- **A Studio that has just started:** it gets 60 seconds to load its place before it is watched, because a loading Studio on a busy PC can answer nothing for a while.
+- **A busy PC:** when the processors were at least 85% busy over the silence, Studio gets 60 seconds instead of 20. A healthy Studio that is only waiting for its turn at the processors answers within that. 60 seconds is the upper limit, so a Studio that is really frozen is still killed.
+- **A Studio that has just started, or just been told to start a playtest:** it gets 60 seconds to load before it is watched. `play start` itself waits up to 120 seconds for the playtest to begin.
 - **A hung Studio that the lock's holder restarts:** when `dev-open.mjs` kills a hung Studio, the watchers see it vanish. They write the hang down and end, but they do not release the lock, so the holder keeps its turn.
+
+The watch is cheap on purpose. While Studio answers, no program is started: the ping goes over the connection that is already open, and whether Studio is still running is asked of Windows directly. `tasklist` runs only on a watch's first look, when a Studio has gone or a new one shows up, and every 12 seconds for a Studio that is running but not connected, whose window is then watched instead.
 
 After exit code 3, run `lock.mjs status`. If the lock is no longer yours, take it again, then run `scripts/dev-open.mjs`. Report a hang that keeps happening instead of retrying it.
 
@@ -125,7 +135,7 @@ It mutes only Roblox Studio in the Windows volume mixer and prints one line per 
 
 The game opens on a title, and nothing else (HUD, guide, cards) appears until Play. `play start` skips it for you by setting the `SkipTitle` attribute on the server's `workspace`; to skip it any other way (a playtest started from Studio's own button, or `test-multiplayer`), set the same attribute from a server script, or call the client's command from a server script: `ServerStorage.SimDebug:Invoke("client", player, "skipTitle")`. The `pressPlay` command presses Play, and `title` returns where it is (`phase`: loading, title, arriving or playing) and its timings. Setting `SkipTitle` in Edit mode keeps it off for every playtest of that place until the place is reopened.
 
-In a Studio playtest, chat commands skip ahead: `/quest` meets the current quest's target and leaves it waiting to be claimed (run it again to claim it), `/layer 3` finishes and claims quests and breaks through until layer 3 opens, `/event giantGeode` starts an event now, `/away 90` acts as if 90 minutes had passed. The full list is at the top of [PlayDebug.luau](../../src/server/play/PlayDebug.luau). They do nothing in a live server.
+In a Studio playtest, chat commands skip ahead: `/quest` meets the current quest's target and leaves it waiting to be claimed (run it again to claim it; a quest that asks for buildings on the plot, such as "5 Generators at Level 2", is un-met again within a second unless the buildings are really there, so place them first with `place`), `/layer 3` finishes and claims quests and breaks through until layer 3 opens, `/event giantGeode` starts an event now, `/away 90` acts as if 90 minutes had passed. The full list is at the top of [PlayDebug.luau](../../src/server/play/PlayDebug.luau). They do nothing in a live server.
 
 A script run with `exec` reaches the same commands, and a few more, through `ServerStorage.PlayDebug`:
 
@@ -147,7 +157,7 @@ The scripts in [tests/studio](../../tests/studio) run inside a playtest and prin
 - PowerShell treats a bare `@file` as splatting, so quote it: `'@args.json'`.
 - `hold` keeps running the code it started with. After changing it, run `hold --stop`.
 - `capture` takes about 2.8 seconds a frame, so a clip made from captures is a time-lapse. The follow camera often faces the character; use `--camera` and `--look`.
-- `capture` does not draw labels set to show on top of everything, such as the break marker and the cash pop-ups. Take a screenshot of the Studio window for those.
+- `capture` does not draw labels set to show on top of everything, such as the break marker and the cash pop-ups. Those can only be seen in a Studio that is on screen.
 - `/quest` on a layer's last quest leaves the next layer ready, and nothing moves the character until the Break through button is pressed. `/layer` presses it for you and plays the breakthrough scene, which ends by moving the character to the new floor. Wait for it to finish before placing a character.
 - `test-multiplayer` can lose its printed result on a long run ("Request timeout"). Read the server's Output with `console --studio <server id>` while it runs, or run it again.
 - "The server fell behind" warnings in a playtest are usually the client: Studio runs the playtest's client and server on one thread, so a slow client frame stalls the server too. To see where the server's own time goes, set `ProbeFrames` to true on `workspace` in Edit mode before `play start` (or invoke `ServerStorage.SimDebug` with `"probe", "start"`), then `"probe", "read"` lists each frame of 0.2 s or more with the time each server stage took in it.

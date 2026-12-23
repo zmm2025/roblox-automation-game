@@ -406,58 +406,75 @@ function PlotView.unvanish(self: PlotView, id: number)
 	end
 end
 
--- How far along a ray it first meets one of a model's parts that can be seen, or nil.
-local function partsAlong(model: Model, ray: Ray): number?
+-- How far along a ray it first meets what can be seen of a building, or nil: the hit boxes of each of its models (see
+-- HitShapes), which sit close round the art, and the box of each other part, which is its shape.
+local function shapeAlong(drawn: BuildingModel.BuildingModel, ray: Ray): number?
 	local nearest: number? = nil
-	for _, part in model:GetDescendants() do
-		if part:IsA("BasePart") and part.Transparency < 0.95 then
+	local function take(along: number?)
+		if along and (nearest == nil or along < nearest) then
+			nearest = along
+		end
+	end
+	for _, shape in drawn.shapes do
+		local space = drawn.origin * shape.at
+		take(
+			GridRay.shape(
+				space:PointToObjectSpace(ray.Origin) :: any,
+				space:VectorToObjectSpace(ray.Direction) :: any,
+				shape.boxes
+			)
+		)
+	end
+	for _, part in drawn.parts do
+		if not drawn.shaped[part] and part.Parent and part.Transparency < 0.95 then
 			local size = part.Size
 			local corner = part.CFrame * CFrame.new(-size.X / 2, -size.Y / 2, -size.Z / 2)
-			local along = GridRay.box(
-				corner:PointToObjectSpace(ray.Origin) :: any,
-				corner:VectorToObjectSpace(ray.Direction) :: any,
-				size :: any
+			take(
+				GridRay.box(
+					corner:PointToObjectSpace(ray.Origin) :: any,
+					corner:VectorToObjectSpace(ray.Direction) :: any,
+					size :: any
+				)
 			)
-			if along and (nearest == nil or along < nearest) then
-				nearest = along
-			end
 		end
 	end
 	return nearest
 end
 
--- The building on a floor that a ray meets first, and how far along.
+-- How thick the floor of a footprint is taken to be, for a ray that comes down through a building's gaps onto it.
+local GROUND_STUDS = 0.05
+
+-- The building on a floor that a ray meets first, and how far along. A ray that meets what can be seen of no building
+-- but comes down on the floor inside a footprint, through a gap in what stands there, is on that building.
 function PlotView.hit(self: PlotView, floor: number, ray: Ray): (Building?, number)
-	-- Each building's box first, then the parts of the ones it meets: a building's box takes in the gaps in it, such as
-	-- between a Drill's legs, and what shows through a gap is what the pointer is on. A ray that meets only gaps falls
-	-- back on the nearest box, so pointing between a Drill's legs with nothing behind still finds the Drill.
 	local best: Building? = nil
 	local bestAlong = math.huge
-	local boxed: Building? = nil
-	local boxedAlong = math.huge
+	local ground: Building? = nil
+	local groundAlong = math.huge
 	for _, building in self.buildings do
 		if building.floor == floor then
 			local width, depth = Kinds.size(building.typeId, building.rot)
 			local size = Vector3.new(width * WorldConfig.CELL, building.drawn.height, depth * WorldConfig.CELL)
 			local corner = building.drawn.origin * CFrame.new(-size.X / 2, 0, -size.Z / 2)
-			local along = GridRay.box(
-				corner:PointToObjectSpace(ray.Origin) :: any,
-				corner:VectorToObjectSpace(ray.Direction) :: any,
-				size :: any
-			)
-			if along and along < boxedAlong then
-				boxed, boxedAlong = building, along
-			end
+			local origin = corner:PointToObjectSpace(ray.Origin)
+			local direction = corner:VectorToObjectSpace(ray.Direction)
+			-- Each building's whole box first, so only the ones near the ray are looked at closely.
+			local along = GridRay.box(origin :: any, direction :: any, size :: any)
 			if along and along < bestAlong then
-				local onPart = partsAlong(building.drawn.model, ray)
-				if onPart and onPart < bestAlong then
-					best, bestAlong = building, onPart
+				local onShape = shapeAlong(building.drawn, ray)
+				if onShape and onShape < bestAlong then
+					best, bestAlong = building, onShape
 				end
+			end
+			local onGround =
+				GridRay.box(origin :: any, direction :: any, Vector3.new(size.X, GROUND_STUDS, size.Z) :: any)
+			if onGround and onGround < groundAlong then
+				ground, groundAlong = building, onGround
 			end
 		end
 	end
 	if best == nil then
-		return boxed, boxedAlong
+		return ground, groundAlong
 	end
 	return best, bestAlong
 end

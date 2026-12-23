@@ -334,6 +334,7 @@ return {
 			boost_sun_prism = "Double Solar Crowns",
 			boost_volt_coil = "Double Volt Coils",
 			boost_magma_cell = "Triple Magma Cells",
+			boost_starsteel = "Double Starsteel",
 			-- Geodes can hold Amethyst, Diamond, Ruby and Opal from then on.
 			crack_geode_rare = "Rarer Gems",
 			hyperVein = "Hyper Veins twice as often",
@@ -347,6 +348,7 @@ return {
 			boost_sun_prism = "Solar Crowns",
 			boost_volt_coil = "Volt Coils",
 			boost_magma_cell = "Magma Cells",
+			boost_starsteel = "Starsteel",
 		},
 		-- On the unlock card for a boosted recipe.
 		recipeCard = "Boosted Recipe!",
@@ -499,6 +501,10 @@ return {
 		},
 		go_home = {
 			prompt = "Head back to your mine",
+		},
+		-- A quest to upgrade a building that is on another floor, such as the Generators. {layer} is where they are.
+		go_part = {
+			prompt = "Go to Layer {layer} to upgrade",
 		},
 		-- A quest for gems. Before the Geode Cracker is unlocked, by hand: what it's for, and how far along. {sold} and
 		-- {goal} are the quest's.
@@ -1119,6 +1125,8 @@ return {
 		-- Once, when a run of Belts into a machine stays full though the machine works flat out. On a phone, the second.
 		belt_backed_up = "Belt full? Clear with Z",
 		belt_backed_up_touch = "Belt full? Tap Clear",
+		-- A gamepad's buttons have other names on other pads, so the Clear tool's button shows them.
+		belt_backed_up_gamepad = "Belt full? Use Clear",
 		-- The first time a quest unlocks a boosted recipe, after its recipe in pictures and how many it makes: what it
 		-- makes, from orders.made. With the count before it, it reads "2x Solar Crowns!".
 		boost_recipe = "{name}!",
