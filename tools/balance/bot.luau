@@ -1160,10 +1160,55 @@ local function layerOrder(self: Bot): { number }
 	return order
 end
 
+-- The floors that the plans put each kind of building on, the first one.
+local firstFloor: { [string]: number } = {}
+for _, list in Plans do
+	for _, plan in list do
+		for _, op in plan.ops do
+			if op.kind == "place" then
+				firstFloor[op.typeId] = math.min(firstFloor[op.typeId] or math.huge, op.floor)
+			end
+		end
+	end
+end
+
+-- Whether a step places or raises a building that a `have` goal asks for at a Level, when those stand below floor 1:
+-- the guide sends the player to them, so the player goes for them first. Layer 1's own goals of so many Drills and
+-- Forges are left to the order of its list.
+local function isForHave(self: Bot, plan: Step, goal: any): boolean
+	if goal == nil or goal.tier == nil or (firstFloor[goal.id] or 1) <= 1 then
+		return false
+	end
+	for _, op in plan.ops do
+		if op.kind == "place" and op.typeId == goal.id then
+			return true
+		elseif op.kind == "tier" and op.tier <= goal.tier then
+			local building = self.world:buildingAt(PLOT, op.floor, op.x, op.z)
+			if building and building.typeId == goal.id then
+				return true
+			end
+		end
+	end
+	return false
+end
+
 -- What to build next. If that is nothing, the first thing that is still locked. A persona who doesn't upgrade looks at
 -- the Levels only when there is nothing else (`levels`).
 local function nextStep(self: Bot, levels: boolean?): (Step?, Step?)
 	local locked: Step?, needless: Step? = nil, nil
+	local have = Progress.haveGoal(self.progress)
+	if have and not levels then
+		for layer = 1, self.progress.deepest do
+			for _, plan in Plans[layer] do
+				if not self.done[plan.id] and isForHave(self, plan, have) then
+					local first = firstNeed(self, plan)
+					if isUnlocked(self, plan) and isUnlocked(self, first) then
+						return first, nil
+					end
+				end
+			end
+		end
+	end
 	for _, layer in layerOrder(self) do
 		for _, plan in Plans[layer] do
 			if self.done[plan.id] then

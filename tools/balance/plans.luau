@@ -855,6 +855,41 @@ local four: { Step } = {
 	generatorStep(6),
 	generatorStep(7),
 }
+-- Layer 5's visit back here sells Magma Cells. Triple Magma Cells takes a Bolt Crystal with each Emberstone, so the
+-- back left Sorter on layer 5 sends all its Bolt Crystals west and up a lift, into the back of the Crafter that fuels the
+-- Generators, and a Cash Portal at the end of the Generators' belt sells what they don't burn. First in the list, as
+-- they wait for that quest.
+local MAGMA: { Step } = {
+	{
+		id = "4-magma",
+		about = "Bolt Crystals up a lift from layer 5 into the fuel Crafter, and a Cash Portal for its Magma Cells",
+		after = { 5, 4 },
+		needs = { "4-power", "5-back-left" },
+		ops = {
+			clear(5, 8, 6, 8, 7),
+			belt(5, { 6, 6, 4, 6 }, N),
+			{ kind = "place", typeId = "lift", floor = 5, x = 4, z = 5, rot = N, config = 1 },
+			place("cash_portal", 4, 20, 2, E),
+		},
+	},
+	{
+		id = "4-magma-crafter-mk2",
+		about = "Mk 2 for the fuel Crafter",
+		after = { 5, 4 },
+		needs = { "4-magma" },
+		ops = { tier(4, 2, 2, 2) },
+	},
+	{
+		id = "4-magma-drill-mk3",
+		about = "Mk 3 for the Drill that fuels the Generators",
+		after = { 5, 4 },
+		needs = { "4-magma", "4-power-drill-mk2" },
+		ops = { tier(4, 2, 5, 3) },
+	},
+}
+for index, step in MAGMA do
+	table.insert(four, index, step)
+end
 for _, geode in FOUR_GEODES do
 	splice(four, geodeSteps(4, geode.id, geode.rot, geode.spots))
 end
