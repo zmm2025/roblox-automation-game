@@ -572,6 +572,15 @@ return function(
 					AnchorPoint = Vector2.new(0.5, 0.5),
 					Position = UDim2.fromScale(0.5, 0.5),
 				}),
+				-- A gamepad's button for it, in its bottom corner, clear of the icon and of Upgrade. There is no key: a mouse
+				-- presses the button itself.
+				KeyHint({
+					action = "PauseHere",
+					size = 18,
+					AnchorPoint = Vector2.new(1, 1),
+					Position = UDim2.new(1, 2, 1, 2),
+					ZIndex = 6,
+				}),
 			}),
 		}),
 		New("Frame")({
