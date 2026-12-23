@@ -230,6 +230,12 @@ function Wording.reward(key: string): (string, string)
 	return Wording.building(key), key
 end
 
+-- What a boosted recipe makes, more than one of it, to go after how many: "Solar Crowns" after "2x". The recipe's own
+-- name ("Double Solar Crowns") already says how many, so it is not used there.
+function Wording.made(recipe: string): string
+	return (Strings.orders.made :: any)[recipe] or (Wording.reward(recipe))
+end
+
 -- The line on a quest's card that says what it unlocks: every unlock when there are two, and the first two and how many
 -- more when there are more.
 function Wording.unlocks(keys: { string }): string

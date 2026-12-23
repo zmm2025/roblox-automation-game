@@ -42,6 +42,18 @@ describe("Wording", function()
 		expect(voltIcon).toBe("volt_coil")
 	end)
 
+	it("says what a boosted recipe makes without its count, for the tip that shows the count", function()
+		expect(Wording.made("boost_sun_prism")).toBe("Solar Crowns")
+		for _, recipe in Content.recipes do
+			if recipe.boosted then
+				local made = Wording.made(recipe.id)
+				named(made)
+				-- The count is beside it already.
+				expect(string.find(made, "Double") or string.find(made, "Triple")).toBe(nil)
+			end
+		end
+	end)
+
 	it("says Level, not Mk", function()
 		expect(Wording.tier("drill", 2)).toBe("Drill Level 2")
 		expect(Wording.reward("forge_mk3")).toBe("Forge Level 3")
