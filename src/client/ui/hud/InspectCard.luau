@@ -58,7 +58,8 @@ return function(
 	offer: (() -> UpgradeOffer.Offer?)?,
 	onUpgrade: (() -> ())?,
 	paused: (() -> boolean?)?,
-	onPause: (() -> ())?
+	onPause: (() -> ())?,
+	aside: (() -> boolean)?
 ): Frame
 	local function pauseState(): boolean?
 		return if paused and card() then paused() else nil
@@ -330,8 +331,9 @@ return function(
 		AutomaticSize = Enum.AutomaticSize.Y,
 		-- Never in the way of a click or a tap on the world.
 		Active = false,
+		-- `aside` while it steps out of the way of something that matters more for now.
 		Visible = function()
-			return card() ~= nil
+			return card() ~= nil and not (aside and aside())
 		end,
 		Shape.corner(Theme.radius.medium),
 		Shape.fill(Theme.fills.panelDeep),
