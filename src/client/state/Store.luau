@@ -9,6 +9,7 @@ local Comfort = require("./Comfort")
 local Codex = require(ReplicatedStorage.Shared.rules.Codex)
 local MomentQueue = require("./MomentQueue")
 local NoticeQueue = require("./NoticeQueue")
+local NoticeTurn = require("./NoticeTurn")
 local Presence = require("./Presence")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Text = require(ReplicatedStorage.Shared.util.Text)
@@ -286,6 +287,8 @@ local Store = {
 	-- The toast that is showing: one at a time, the rest wait their turn. See NoticeQueue.
 	toasts = source({} :: { [number]: Toast }),
 	summary = source(nil :: Summary?),
+	-- What the notices' place at the bottom shows now, one thing at a time: see NoticeTurn and hud/Lane.
+	noticeSlot = source(nil :: NoticeTurn.Slot?),
 	tip = source(nil :: Tip?),
 	-- What the Shop opens at: "sparks" for what Sparks buy. Cleared once it has.
 	shopFocus = source(nil :: string?),
@@ -1149,12 +1152,15 @@ end
 -- or while a card for something new has the same place at the bottom. A rare find's card shows over its own reveal.
 function Store.summaryCovered(): boolean
 	local summary = Store.summary()
-	local find = summary ~= nil and summary.variant ~= nil
-	return Store.screen() ~= nil
-		or Store.cinematic() ~= nil
-		or (Store.reveal() ~= nil and not find)
-		or Store.moment() ~= nil
-		or Store.discovery() ~= nil
+	return NoticeTurn.summaryCovered({
+		screen = Store.screen() ~= nil,
+		cinematic = Store.cinematic() ~= nil,
+		reveal = Store.reveal() ~= nil,
+		prompt = Store.finaleReward() ~= nil or Store.vault() ~= nil,
+		moment = Store.moment() ~= nil,
+		discovery = Store.discovery() ~= nil,
+		find = summary ~= nil and summary.variant ~= nil,
+	})
 end
 
 local function showNextSummary()
@@ -1185,7 +1191,8 @@ local function showNextSummary()
 		if turn ~= summaryTurn then
 			return
 		end
-		local covered = Vide.untrack(Store.summaryCovered)
+		-- Its time starts when it shows: not while another thing has the notices' place.
+		local covered = Vide.untrack(Store.summaryCovered) or Vide.untrack(Store.noticeSlot) ~= "summary"
 		left = Presence.countdown(left, SUMMARY_STEP_SECONDS, Store.here(), covered)
 		if left <= 0 then
 			Store.dismissSummary()

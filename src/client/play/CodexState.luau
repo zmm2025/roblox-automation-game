@@ -12,6 +12,7 @@ local Cues = require("./Cues")
 local Discoveries = require("./Discoveries")
 local Lookup = require(ReplicatedStorage.Shared.rules.Lookup)
 local Net = require(ReplicatedStorage.Net)
+local NoticeTurn = require("../state/NoticeTurn")
 local Store = require("../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Text = require(ReplicatedStorage.Shared.util.Text)
@@ -27,8 +28,17 @@ local STAMP_SECONDS = 0.55
 local queue = Discoveries.new()
 local showingUntil = 0
 
+-- Something else has the notices' place, or a prompt with buttons is up at the bottom, such as the finale's reward
+-- card: the card waits, and comes back with its full time (see NoticeTurn).
 local function blocked(): boolean
-	return Store.cinematic() ~= nil or Store.moment() ~= nil or Store.reveal() ~= nil or Store.screen() ~= nil
+	return NoticeTurn.discoveryWaits({
+		screen = Store.screen() ~= nil,
+		cinematic = Store.cinematic() ~= nil,
+		reveal = Store.reveal() ~= nil,
+		prompt = Store.finaleReward() ~= nil or Store.vault() ~= nil,
+		moment = Store.moment() ~= nil,
+		summary = Store.summary() ~= nil,
+	})
 end
 
 local function route(): CardRoute.Route

@@ -60,6 +60,10 @@ local GLOW = {
 	outerBright = 0.5,
 	innerFaint = 0.55,
 	innerBright = 0.2,
+	-- A layer button, whose neighbours are close beside it, glows within itself instead: a gold light over its face,
+	-- this see-through, that keeps to its own edges.
+	faceFaint = 0.85,
+	faceBright = 0.55,
 }
 -- How far the arrow's point keeps from what it points at, at the near end of its bob.
 local POINT_GAP = 6
@@ -296,7 +300,8 @@ local function Finger(): any
 			}),
 		})
 	end
-	local function glowAt(target: GuiObject?)
+	local glowsInside = false
+	local function glowAt(target: GuiObject?, inside: boolean?)
 		if target == glowOn then
 			return
 		end
@@ -304,16 +309,22 @@ local function Finger(): any
 			glow:Destroy()
 		end
 		glow, outer, inner, glowOn = nil, nil, nil, target
+		glowsInside = inside == true
 		if target then
 			local host, corner = hostOf(target)
 			local look = if Vide.untrack(Viewport.compact) then GLOW.compact else GLOW.regular
-			outer = layer("Outer", look.outer, corner)
-			inner = layer("Inner", look.inner, corner)
+			if glowsInside then
+				-- Over its face, inside its edges: part of the button, and never across the ones beside it.
+				inner = layer("Face", 0, corner)
+			else
+				outer = layer("Outer", look.outer, corner)
+				inner = layer("Inner", look.inner, corner)
+			end
 			glow = New("Frame")({
 				Name = "GuideGlow",
 				BackgroundTransparency = 1,
 				Size = UDim2.fromScale(1, 1),
-				ZIndex = 0,
+				ZIndex = if glowsInside then 20 else 0,
 				outer,
 				inner,
 			});
@@ -351,8 +362,11 @@ local function Finger(): any
 			local at, span = anchor.AbsolutePosition - corner, anchor.AbsoluteSize
 			local middle = at + span / 2
 			-- One soft glow, brighter and fainter with the beat; its size keeps with what it is in.
-			glowAt(anchor)
-			if outer and inner then
+			local isFloor = name ~= nil and string.match(name, "^floor%d+$") ~= nil
+			glowAt(anchor, isFloor)
+			if glowsInside and inner then
+				inner.BackgroundTransparency = GLOW.faceFaint + (GLOW.faceBright - GLOW.faceFaint) * beat
+			elseif outer and inner then
 				outer.BackgroundTransparency = GLOW.outerFaint + (GLOW.outerBright - GLOW.outerFaint) * beat
 				inner.BackgroundTransparency = GLOW.innerFaint + (GLOW.innerBright - GLOW.innerFaint) * beat
 			end

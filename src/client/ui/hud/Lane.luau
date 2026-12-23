@@ -1,9 +1,12 @@
 --!strict
--- The column the notices share, worked out by NoticeLane from what is on the screen now: at the bottom in the middle,
--- stacked upwards from just above the build bar, or the bottom edge. From the bottom it holds a tip, the card for a
--- find, a reward or something new (one at a time), the chip that asks to look at a rare find, the chip for a stuck line,
--- and one toast, which waits while a card is up. Read by each of them. The top right is the quest cards' alone. While a
--- screen is open only the toast shows: along the top, in the middle, under Roblox's bar.
+-- The place the notices share, worked out by NoticeLane from what is on the screen now: at the bottom in the middle,
+-- just above the build bar, or the bottom edge. It shows one thing at a time: the card for a find, a reward or
+-- something new, the chip that asks to look at a rare find, a toast, the chip for a stuck line, or a tip, in that order
+-- of turn (Lane.wanted). The next comes only once the last has finished leaving, so no two are ever up at once, not even
+-- while one grows or shrinks; what waits keeps its time (see Store.holdToasts). While a prompt with buttons is up at the
+-- bottom, such as the finale's reward or the Offline Vault, the place waits, so nothing covers its buttons. Read by
+-- each of them. The top right is the quest cards' alone. While a screen is open only a toast shows: along the top, in
+-- the middle, under Roblox's bar.
 
 local HudLayout = require("../HudLayout")
 local Measure = require("../Measure")
@@ -11,9 +14,20 @@ local NoticeLane = require("../NoticeLane")
 local Placed = require("./Placed")
 local Store = require("../../state/Store")
 local Stuck = require(script.Parent.Parent.Parent.play.Stuck)
+local NoticeTurn = require("../../state/NoticeTurn")
+local Vide = require(game:GetService("ReplicatedStorage").Packages.Vide)
 local Viewport = require("../Viewport")
 
 local Lane = {}
+
+-- What the place shows now: one thing at a time (see NoticeTurn).
+export type Slot = NoticeTurn.Slot
+local slot = Store.noticeSlot
+-- How long one takes to leave, before the next comes.
+Lane.LEAVE_SECONDS = 0.3
+-- How long the place stays empty before a chip that stays up a long time, the stuck chip or a tip, takes it: so that it
+-- doesn't come up in the moment between two toasts.
+Lane.SETTLE_SECONDS = 1
 
 export type Look = {
 	-- How wide a toast may be, and the gap between rows.
@@ -72,10 +86,6 @@ Lane.COMPACT = {
 -- How much bigger a rare find's toast is, by its variant: a little, so that a better find looks it without taking over.
 Lane.VARIANT_SCALE = { shiny = 1, golden = 1.12, prismatic = 1.2, voidheart = 1.26 } :: { [string]: number }
 
--- How far a find's card glows out past its edge, on every side: its glow is 7 wider than the card each way, with a
--- 10 thick stroke outside that (see hud/Notices). Kept clear of the rest of the column.
-Lane.CARD_GLOW = 17
-
 -- The cards for something new, at the bottom in the middle: how wide and tall they are drawn, and how big on a phone.
 local MOMENT = { width = 520, height = 142, compactScale = 0.62 }
 Lane.MOMENT_HEIGHT = MOMENT.height
@@ -102,23 +112,37 @@ local function layout(): Look
 end
 Lane.layout = layout
 
--- The card in the column's card place, if one is: a card for something new, or a find's or a reward's. Neither card
--- for something new shows while building: what they say goes in a toast then.
+-- The card that wants the place, if one does: a card for something new, or a find's or a reward's. Neither card for
+-- something new shows while building: what they say goes in a toast then.
+-- What is up or waiting now, for NoticeTurn.
+local function turnState(): NoticeTurn.State
+	local summary = Store.summary()
+	return {
+		screen = Store.screen() ~= nil,
+		cinematic = Store.cinematic() ~= nil,
+		reveal = Store.reveal() ~= nil,
+		prompt = Store.finaleReward() ~= nil or Store.vault() ~= nil,
+		building = Store.buildActive(),
+		moment = Store.moment() ~= nil,
+		discovery = Store.discovery() ~= nil,
+		summary = summary ~= nil,
+		find = summary ~= nil and summary.variant ~= nil,
+		look = Store.look() ~= nil,
+		toast = Lane.toast() ~= nil,
+		stuck = Lane.stuckShown(),
+		tip = Lane.tipShown(),
+	}
+end
+
+-- The card that has the place now, if one has.
 function Lane.cardKind(): ("moment" | "discovery" | "summary")?
-	if Store.cinematic() ~= nil then
-		return nil
-	end
-	if not Store.buildActive() then
-		if Store.moment() then
-			return "moment"
-		elseif Store.discovery() then
-			return "discovery"
-		end
-	end
-	if Store.summary() and not Store.summaryCovered() then
-		return "summary"
-	end
-	return nil
+	local now = slot()
+	return if now == "moment" or now == "discovery" or now == "summary" then now else nil
+end
+
+-- What has the place now, if anything.
+function Lane.slot(): Slot?
+	return slot()
 end
 
 -- How big a card is drawn, before the column makes everything smaller to fit.
@@ -225,6 +249,53 @@ function Lane.newCard(size: Vector2, compact: boolean): HudLayout.Rect?
 	return { left = centre - width / 2, right = centre + width / 2, top = top :: number, bottom = bottom }
 end
 
+-- What has the turn now: see NoticeTurn. Read inside a Vide effect or property.
+function Lane.wanted(): Slot?
+	return NoticeTurn.wanted(turnState())
+end
+
+-- Hands the place from one thing to the next: the one up leaves, and only once it has gone does the next come. Call
+-- once, inside a Vide scope.
+function Lane.drive()
+	local turn = 0
+	local leftAt = -math.huge
+	local function settle()
+		turn += 1
+		local mine = turn
+		local want = Vide.untrack(Lane.wanted)
+		local now = Vide.untrack(slot)
+		if want == now then
+			return
+		end
+		local leaving = leftAt + Lane.LEAVE_SECONDS - os.clock()
+		if now ~= nil or leaving > 0 then
+			-- The one up leaves first, and the next waits until it has gone.
+			if now ~= nil then
+				slot(nil)
+				leftAt = os.clock()
+				leaving = Lane.LEAVE_SECONDS
+			end
+			task.delay(leaving, function()
+				if mine == turn then
+					settle()
+				end
+			end)
+		elseif want == "stuck" or want == "tip" then
+			task.delay(Lane.SETTLE_SECONDS, function()
+				if mine == turn then
+					slot(Vide.untrack(Lane.wanted))
+				end
+			end)
+		else
+			slot(want)
+		end
+	end
+	Vide.effect(function()
+		Lane.wanted()
+		settle()
+	end)
+end
+
 -- Read inside a Vide effect or property, so that it is worked out again when what it reads changes.
 function Lane.current(): Now
 	local size = Viewport.size()
@@ -233,8 +304,7 @@ function Lane.current(): Now
 	local hud = HudLayout.of(compact)
 	local toast = Lane.toast()
 	local toastTall = if toast then Lane.toastHeight(look, toast) else look.toast
-	-- The big reveal of a Prismatic or Voidheart has the screen: the rest of the notices wait for it to be over. The
-	-- card naming the find shows with it.
+	local shown = slot()
 	local waiting = Store.reveal() ~= nil or Store.cinematic() ~= nil
 
 	local function along(top: number, below: number): Now
@@ -242,7 +312,7 @@ function Lane.current(): Now
 		return {
 			over = true,
 			centre = size.X / 2,
-			toast = lane.tops[1],
+			toast = if shown == "toast" then lane.tops[1] else nil,
 			scale = lane.scale,
 			hidden = lane.hidden or waiting or Store.banner() ~= nil,
 		}
@@ -263,22 +333,17 @@ function Lane.current(): Now
 		table.insert(rows, height)
 		table.insert(pads, pad or 0)
 	end
-	if Lane.tipShown() and not waiting then
-		add("tip", look.tip)
-	end
+	-- Only the one that has the place.
 	local kind = Lane.cardKind()
 	if kind then
-		add("card", cardHeight(kind, look), if kind == "summary" then Lane.CARD_GLOW else 0)
-	end
-	if Store.look() and not waiting then
+		add("card", cardHeight(kind, look))
+	elseif shown == "tip" and Lane.tipShown() then
+		add("tip", look.tip)
+	elseif shown == "look" and Store.look() then
 		add("look", look.look)
-	end
-	if Lane.stuckShown() then
+	elseif shown == "stuck" and Lane.stuckShown() then
 		add("stuck", look.stuck)
-	end
-	-- One thing at a time in the card's place: while a card is up, the toast waits, its time standing still (see
-	-- Store.holdToasts).
-	if toast and not waiting and kind == nil then
+	elseif shown == "toast" and toast then
 		add("toast", toastTall)
 	end
 	local top, bottom, centre = Lane.bounds(placed, size, look, building, compact)
@@ -287,7 +352,7 @@ function Lane.current(): Now
 		bottom = math.min(bottom, size.Y * (1 - Lane.REVEAL_BARS) - look.gap)
 	end
 	local lane = NoticeLane.place({ top = top, bottom = bottom, gap = look.gap, rows = rows, pads = pads })
-	if lane.hidden and toast and not waiting and kind == nil then
+	if lane.hidden and shown == "toast" and toast and not waiting then
 		-- No room at the bottom: the toast goes along the top, under Roblox's bar, and the rest wait.
 		return along(math.max(Viewport.strip().height, hud.top) + 2, size.Y)
 	end

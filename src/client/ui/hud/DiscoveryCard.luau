@@ -41,12 +41,9 @@ return function(): any
 		end
 	end)
 	local function present(): boolean
-		-- Never over something waiting for an answer: the Vault's Claim, or Recore's confirmation.
-		return Store.discovery() ~= nil
-			and not Store.buildActive()
-			and Store.cinematic() == nil
-			and Store.vault() == nil
-			and Store.screen() ~= "recore"
+		-- Only while it has the notices' place, which is never over something waiting for an answer: the Vault's
+		-- Claim, the finale's reward, or Recore's confirmation (see NoticeTurn).
+		return Store.discovery() ~= nil and Lane.cardKind() == "discovery"
 	end
 	local function variant(): string
 		local discovery = shown()
