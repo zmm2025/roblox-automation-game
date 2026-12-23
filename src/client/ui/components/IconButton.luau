@@ -33,6 +33,12 @@ export type Props = {
 
 return function(props: Props): any
 	local size = props.size
+	-- Whether the caption has words now: a caption that is empty, such as a tool's on a phone, leaves the icon centred.
+	local function captioned(): boolean
+		local label = props.label
+		local said = if type(label) == "function" then label() else label
+		return said ~= nil and said ~= ""
+	end
 	local lip = math.floor(size * 0.09 + 0.5)
 	local labelSize = props.labelSize or size * 0.25
 	return Pressable(Props.forward(props, {
@@ -53,7 +59,10 @@ return function(props: Props): any
 			name = props.icon,
 			size = size * 0.64,
 			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5, if props.label then 0.43 else 0.5),
+			-- offset: centred in the room above the caption, while there is one.
+			Position = function()
+				return UDim2.fromScale(0.5, if captioned() then 0.43 else 0.5)
+			end,
 		}),
 		if props.label
 			then Label({

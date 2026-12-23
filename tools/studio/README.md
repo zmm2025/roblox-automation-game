@@ -125,7 +125,7 @@ It measures what is drawn, not the boxes: an icon drawn from shapes by the union
 
 - an icon beside a label or another icon, overlapping it in height, to share its middle height (and likewise an icon over a label, both centred across, to share its middle across);
 - anything whose box is centred in its container to draw centred in it;
-- anything big and within `6` pixels of its container's centre, with nothing beside it on that axis, to be centred: that is a pixel nudge.
+- anything big, anchored at its middle and within `6` pixels of its container's centre, with nothing beside it on that axis (such as a caption under an icon), to be centred: that is a pixel nudge.
 
 Text aligned left or right is not expected to centre across. [align.luau](align.luau) measures, inside Studio, and [align.mjs](align.mjs) decides; `--out` saves what was measured.
 
