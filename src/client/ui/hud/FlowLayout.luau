@@ -18,8 +18,8 @@ FlowLayout.ROW_GAP = 2
 FlowLayout.GAP = 8
 -- The most pictures a side shows.
 FlowLayout.MOST = 3
--- The least height of a line, for one picture a side: a little room over and under it.
-FlowLayout.LEAST = FlowLayout.ICON + 4
+-- Over and under the taller side, together.
+FlowLayout.PAD = 4
 -- Text is drawn at a whole number of pixels high, so small text can come out this much wider than it measures.
 FlowLayout.TEXT_SLACK = 1.06
 
@@ -54,9 +54,10 @@ function FlowLayout.sideHeight(numbers: { number }): number
 	return shown * FlowLayout.ICON + math.max(shown - 1, 0) * FlowLayout.ROW_GAP
 end
 
--- As tall as the taller side.
+-- As tall as the taller side, and a little room.
 local function height(widths: Widths): number
-	return math.max(FlowLayout.LEAST, FlowLayout.sideHeight(widths.inputs), FlowLayout.sideHeight(widths.outputs))
+	return math.max(FlowLayout.ICON, FlowLayout.sideHeight(widths.inputs), FlowLayout.sideHeight(widths.outputs))
+		+ FlowLayout.PAD
 end
 
 -- As wide as its widest picture and number, or as all of them side by side.

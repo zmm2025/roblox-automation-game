@@ -24,11 +24,11 @@ describe("FlowLayout", function()
 		end
 		expect(height(0, 1)).toBe(30)
 		expect(height(1, 1)).toBe(30)
-		expect(height(2, 1)).toBe(54)
-		expect(height(1, 2)).toBe(54)
-		expect(height(3, 1)).toBe(82)
+		expect(height(2, 1)).toBe(58)
+		expect(height(1, 2)).toBe(58)
+		expect(height(3, 1)).toBe(86)
 		-- No more than it shows.
-		expect(height(5, 1)).toBe(82)
+		expect(height(5, 1)).toBe(86)
 	end)
 
 	it("keeps pictures without numbers side by side, on one row", function()
