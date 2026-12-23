@@ -10,6 +10,7 @@ local Icons = require("../Icons")
 local New = require("../New")
 local Props = require("../Props")
 local Theme = require("../Theme")
+local Vide = require(ReplicatedStorage.Packages.Vide)
 
 export type Props = {
 	-- An icon from Icons, or an item or building id.
@@ -140,15 +141,24 @@ end
 
 return function(props: Props): any
 	local name = props.name
+	local drawing: any
+	if type(name) == "function" then
+		-- Drawn again only when the name is another one, not each time what it is worked out from changes: drawing makes
+		-- new Instances.
+		local current = Vide.derive(function(): string
+			return name()
+		end)
+		drawing = function()
+			return draw(current(), props.size, props.color, props.imageColor)
+		end
+	else
+		drawing = draw(name, props.size, props.color, props.imageColor)
+	end
 	return New("Frame")(Props.forward(props, {
 		Name = "Icon",
 		BackgroundTransparency = 1,
 		Size = UDim2.fromOffset(props.size, props.size),
-		if type(name) == "function"
-			then function()
-				return draw(name(), props.size, props.color, props.imageColor)
-			end
-			else draw(name, props.size, props.color, props.imageColor),
+		drawing,
 		Props.children(props),
 	}))
 end

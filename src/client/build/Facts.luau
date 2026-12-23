@@ -345,4 +345,28 @@ function Facts.rock(itemId: string, rich: boolean): Card
 	}
 end
 
+local function isAlike(a: any, b: any): boolean
+	if a == b then
+		return true
+	elseif type(a) ~= "table" or type(b) ~= "table" then
+		return false
+	end
+	for key, value in a do
+		if not isAlike(value, b[key]) then
+			return false
+		end
+	end
+	for key in b do
+		if a[key] == nil then
+			return false
+		end
+	end
+	return true
+end
+
+-- Whether two cards say the same, so that the one on screen can be left as it is.
+function Facts.same(a: Card?, b: Card?): boolean
+	return isAlike(a, b)
+end
+
 return Facts
