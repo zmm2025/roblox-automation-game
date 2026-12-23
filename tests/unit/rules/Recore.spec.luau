@@ -40,6 +40,21 @@ describe("gain", function()
 	end)
 end)
 
+describe("isOffered", function()
+	it("keeps a new player from hearing of Recore until one is offered, and remembers it was after one", function()
+		local progress = Progress.new()
+		expect(Recore.isOffered(Recore.isAvailable(progress), progress.recores)).toBe(false)
+		progress.deepest = 4
+		expect(Recore.isOffered(Recore.isAvailable(progress), progress.recores)).toBe(false)
+		progress.deepest = 5
+		expect(Recore.isOffered(Recore.isAvailable(progress), progress.recores)).toBe(true)
+		-- After one, the player is back on layer 1, and Recore stays in sight.
+		progress.deepest, progress.recores = 1, 1
+		expect(Recore.isAvailable(progress)).toBe(false)
+		expect(Recore.isOffered(Recore.isAvailable(progress), progress.recores)).toBe(true)
+	end)
+end)
+
 describe("apply", function()
 	local function ready(): (Wallet.State, Progress.State, Upgrades.Levels)
 		local wallet, progress, levels = Wallet.new(), Progress.new(), Upgrades.new()
