@@ -30,6 +30,7 @@ local Prices = require(ReplicatedStorage.Shared.rules.Prices)
 local Quote = require(script.Parent.Quote)
 local Reasons = require(script.Parent.Reasons)
 local Rebuild = require(script.Parent.Rebuild)
+local Remembered = require("../state/Remembered")
 local Settings = require(ReplicatedStorage.Shared.rules.Settings)
 local Spot = require(script.Parent.Spot)
 local Store = require("../state/Store")
@@ -125,6 +126,17 @@ local tagsAt = 0
 local function isShiftDown(): boolean
 	return UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) or UserInputService:IsKeyDown(Enum.KeyCode.RightShift)
 end
+
+-- The left trigger is held: with R2 that is Remove, and with X it is Clear, not Place or Rotate.
+local function isL2Down(): boolean
+	return Store.inputMode() == "gamepad"
+		and UserInputService:IsGamepadButtonDown(Enum.UserInputType.Gamepad1, Enum.KeyCode.ButtonL2)
+end
+
+-- R2 held on a belt with the Clear tool: let go soon and it empties the run, or hold it and it empties only that belt,
+-- like a long press on touch.
+local clearHold: { id: number, turn: number }? = nil
+local clearTurn = 0
 
 -- `text` says it instead of the reason's usual words, such as what is in the way.
 local function refuse(reason: string, text: string?)
@@ -378,7 +390,8 @@ local function commit(ready: Intent.Intent?): boolean
 	return true
 end
 
--- A puff over every belt that a clear empties, then the clear itself. Its items are thrown away.
+-- A puff over every belt that a clear empties and a soft sweep to hear, then the clear itself. Its items are thrown
+-- away.
 -- Z is Clear, and Ctrl+Z is Undo.
 local function isCtrlDown(): boolean
 	return UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) or UserInputService:IsKeyDown(Enum.KeyCode.RightControl)
@@ -394,6 +407,8 @@ local function clearAt(id: number, whole: boolean)
 	end
 	local world = preview.world
 	local puffs = 0
+	local centre = WorldConfig.cellToWorld(preview.plotIndex, building.floor, building.x, building.z).Position
+	Cues.play("Clear", centre)
 	for _, lane in world:run(preview.plotIndex, id) do
 		if (whole or lane.buildingId == id) and puffs < PUFFS then
 			local count = 0
@@ -414,6 +429,19 @@ local function clearAt(id: number, whole: boolean)
 			refuse(reason)
 		else
 			BackedUpTip.cleared()
+		end
+	end)
+end
+
+local function holdToClear(id: number)
+	clearTurn += 1
+	local turn = clearTurn
+	clearHold = { id = id, turn = turn }
+	task.delay(TAP_SECONDS, function()
+		local held = clearHold
+		if held and held.turn == turn then
+			clearHold = nil
+			clearAt(held.id, false)
 		end
 	end)
 end
@@ -655,9 +683,7 @@ local function press()
 	local mode, tool, part = Store.inputMode(), Store.buildTool(), Store.buildPart()
 	if mode == "mouse" and Aim.isOverUi(Aim.mouse()) then
 		return
-	elseif
-		mode == "gamepad" and UserInputService:IsGamepadButtonDown(Enum.UserInputType.Gamepad1, Enum.KeyCode.ButtonL2)
-	then
+	elseif isL2Down() then
 		-- With the left trigger too, it means remove.
 		return
 	end
@@ -673,7 +699,9 @@ local function press()
 	elseif part == nil and tool == "place" then
 		pick(pointed)
 	elseif tool == "clear" then
-		if pointed then
+		if pointed and mode == "gamepad" then
+			holdToClear(pointed)
+		elseif pointed then
 			clearAt(pointed, not isShiftDown())
 		end
 	elseif tool ~= "place" or (part == "belt" and mode ~= "touch") then
@@ -684,12 +712,23 @@ local function press()
 end
 
 local function release()
+	local held = clearHold
+	if held then
+		-- Let go before it was long enough: the whole run.
+		clearHold = nil
+		clearTurn += 1
+		clearAt(held.id, true)
+	end
 	if drag and dragTouch == nil then
 		endDrag()
 	end
 end
 
 local function rotate()
+	if isL2Down() then
+		-- L2 with X is Clear.
+		return
+	end
 	local part = Store.buildPart()
 	if part or carried then
 		rot = (rot + 1) % 4
@@ -976,11 +1015,21 @@ local function listen()
 	Input.onPressed("Move", move)
 	Input.onPressed("Upgrade", upgrade)
 	Input.onPressed("Clear", function()
-		if not isCtrlDown() then
-			useTool("clear", function(id)
-				clearAt(id, true)
-			end)
+		if isCtrlDown() then
+			return
 		end
+		-- L2 with X on a gamepad empties the run aimed at, as L2 with R2 removes what it aims at. Aimed at nothing that can
+		-- be cleared, it turns the tool on or off.
+		local preview = Orders.preview()
+		local building = if pointed and preview then preview:building(pointed) else nil
+		local kind = building and Kinds.of[building.typeId]
+		if Store.inputMode() == "gamepad" and Store.buildTarget() == nil and pointed and kind and not Ports.solid[kind] then
+			clearAt(pointed, true)
+			return
+		end
+		useTool("clear", function(id)
+			clearAt(id, true)
+		end)
 	end)
 	Input.onPressed("RemoveHere", function()
 		BuildMode.toolHere("remove")
@@ -1036,13 +1085,18 @@ local function refreshParts()
 	if known ~= lastParts then
 		lastParts = known
 		local hotbar: { Store.HotbarSlot } = {}
-		-- Each building keeps the slot it had: see Quote.pins.
-		local pins = Quote.pins(unlocked, pinIds)
-		pinIds = pins
+		-- Each building keeps the slot it had, this visit or the last: see Quote.pins.
+		local pins = Quote.pins(unlocked, pinIds, Remembered.hotbar())
+		-- Until the player's unlocks are here (their quest with them), the row is only a guess, and holds no slots.
+		pinIds = if Store.quest() ~= 0 then pins else nil
 		for _, id in pins do
 			table.insert(hotbar, byId[id])
 		end
 		Store.setParts(parts, hotbar)
+		-- Not while the title shows: until everything has come, the row there is only a guess.
+		if Remembered.isLoaded() and not Store.opening() then
+			Remembered.setHotbar(pins)
+		end
 	end
 
 	local target = Store.buildTarget()
@@ -1194,6 +1248,11 @@ end
 function BuildMode.start()
 	Ghosts.start()
 	Rebuild.start()
+	-- The row from the last visit comes in as they arrive: the row laid out before it was only a guess.
+	Remembered.onLoaded(function()
+		pinIds = nil
+		lastParts = ""
+	end)
 	Vide.mount(function()
 		return BuildTip(function()
 			return tipAt

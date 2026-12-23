@@ -1089,6 +1089,8 @@ return {
 		-- Once, when a run of Belts into a machine stays full though the machine works flat out. On a phone, the second.
 		belt_backed_up = "Belt backed up? Press Z and click it to clear",
 		belt_backed_up_touch = "Belt backed up? Tap Clear, then the Belt",
+		-- A gamepad's buttons have other names on other pads, so the Clear tool's button shows them.
+		belt_backed_up_gamepad = "Belt backed up? Use Clear on it",
 	},
 	tipChip = {
 		dismiss = "Tap to hide",

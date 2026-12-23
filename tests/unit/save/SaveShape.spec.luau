@@ -110,6 +110,19 @@ describe("SaveShape", function()
 		})
 	end)
 
+	-- A save from before the Build bar, the notes and tips had and the last floor were kept.
+	it("gives an old save nothing remembered, and keeps what was", function()
+		local old = trip({ version = 2, wallet = { cash = 12 }, settings = { music = 3 } })
+		local data = SaveShape.read(old)
+		expect(data.remembered).toEqual({ hotbar = {}, told = {}, floor = 0 })
+		expect(data.wallet.cash).toBe(12)
+		expect(data.settings.music).toBe(3)
+
+		local kept = SaveShape.blank()
+		kept.remembered = { hotbar = { "drill", "belt", "splitter" }, told = { "travel", "first_vein" }, floor = 4 }
+		expect((SaveShape.read(trip(kept)))).toEqual(kept)
+	end)
+
 	it("doesn't change what it reads", function()
 		local saved: Table = { version = 1, wallet = { cash = 55 } }
 		local data = SaveShape.read(saved)

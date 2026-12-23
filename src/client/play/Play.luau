@@ -15,6 +15,7 @@ local Pickaxe = require("./Pickaxe")
 local PlayerState = require("./PlayerState")
 local PowerWatch = require("./PowerWatch")
 local Presence = require("../state/Presence")
+local Remembered = require("../state/Remembered")
 local Reveals = require("./Reveals")
 local Sales = require("./Sales")
 local SorterTags = require("./SorterTags")
@@ -176,6 +177,18 @@ local function followHideOthers()
 	end)
 end
 
+-- The floor they are on is remembered once the title is over, so that they come back to it next time.
+local function followFloor()
+	task.spawn(function()
+		while true do
+			if Remembered.isLoaded() and not Store.opening() then
+				Remembered.setFloor(Store.currentFloor())
+			end
+			task.wait(1)
+		end
+	end)
+end
+
 -- Whether the player is there to see what happens: see Presence.
 local function followPresence()
 	local function did()
@@ -204,6 +217,8 @@ end
 function Play.start()
 	followHideOthers()
 	followPresence()
+	Remembered.start()
+	followFloor()
 	PlayerState.start()
 	Pickaxe.start()
 	Sales.start()

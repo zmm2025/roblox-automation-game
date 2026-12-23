@@ -308,6 +308,32 @@ describe("Quote", function()
 		expect(freed[3]).toBe(before[3])
 	end)
 
+	-- A building unlocked out of turn took a slot of its own; after rejoining the row comes back the same.
+	it("lays the row out as it was last visit", function()
+		local unlocks: any = { buildings = {}, tiers = {}, levels = {} }
+		for i = 1, 3 do
+			unlocks.buildings[Quote.parts[i]] = true
+		end
+		local outOfTurn = Quote.parts[6]
+		local row = Quote.pins(unlocks)
+		unlocks.buildings[outOfTurn] = true
+		row = Quote.pins(unlocks, row)
+		unlocks.buildings[Quote.parts[4]] = true
+		row = Quote.pins(unlocks, row)
+		-- A fresh visit with the same unlocks lays them out in unlock order.
+		local fresh = Quote.pins(unlocks)
+		expect(fresh).never.toEqual(row)
+		-- With last visit's row, it's the same row.
+		expect(Quote.pins(unlocks, nil, row)).toEqual(row)
+		-- What has a slot this visit keeps it over last visit's row.
+		expect(Quote.pins(unlocks, fresh, row)).toEqual(fresh)
+		-- A building locked again leaves its old slot to the next one, as in a visit.
+		unlocks.buildings[outOfTurn] = nil
+		local after = Quote.pins(unlocks, nil, row)
+		expect(table.find(after, outOfTurn) == nil or table.find(after, outOfTurn) > 4).toBe(true)
+		expect(after[1]).toBe(row[1])
+	end)
+
 	it("places belts, and what goes with them, at the Mk that Belt Speed gives", function()
 		local unlocks: any = { buildings = {}, tiers = {}, levels = { belt_speed = 2 } }
 		expect(Quote.tierFor(unlocks, "belt")).toBe(2)

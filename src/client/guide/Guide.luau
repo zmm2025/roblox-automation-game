@@ -27,6 +27,7 @@ local Ports = require(script.Parent.Parent.build.Ports)
 local Preview = require(script.Parent.Parent.build.Preview)
 local Prices = require(ReplicatedStorage.Shared.rules.Prices)
 local Quote = require(script.Parent.Parent.build.Quote)
+local Remembered = require("../state/Remembered")
 local Reveals = require("../play/Reveals")
 local Sources = require(ReplicatedStorage.Shared.rules.Sources)
 local Spotlight = require(script.Parent.Spotlight)
@@ -786,18 +787,19 @@ end
 
 -- Tips ----------------------------------------------------------------------------------------------------------------
 
--- Once a second layer is open, the numbers on the right that go to each are suggested, once: the first time there has
--- been nothing else to suggest for a moment.
+-- Once a second layer is open, the numbers on the right that go to each are suggested, once ever (state/Remembered):
+-- the first time there has been nothing else to suggest for a moment.
 local travelDone = false
 local travelSince: number? = nil
 local travelUntil = 0
 
 local function travelTip(now: number): boolean
-	if travelDone or Store.deepestFloor() < 2 then
+	if travelDone or Store.deepestFloor() < 2 or Remembered.isTold("travel") then
 		return false
 	elseif travelUntil > 0 then
 		if now >= travelUntil then
 			travelDone = true
+			Remembered.tell("travel")
 			return false
 		end
 		return true
@@ -854,14 +856,12 @@ end
 
 -- First times ---------------------------------------------------------------------------------------------------------
 
--- What has been explained, in a notice, this session.
-local said: { [string]: boolean } = {}
-
+-- What has been explained, in a notice, once ever: see state/Remembered.
 local function sayOnce(id: string, values: Values?, tone: string?, icon: string?)
-	if said[id] then
+	if Remembered.isTold(id) then
 		return
 	end
-	said[id] = true
+	Remembered.tell(id)
 	local text = Strings.tutorial[id].prompt
 	Store.toast(if values then Text.fill(text, values) else text, (tone or "info") :: any, icon or "book")
 end
@@ -883,7 +883,7 @@ end
 
 -- Says once what a Hyper Vein is, the first time one comes up on the player's plot. Returns whether it did.
 function Guide.firstVein(): boolean
-	if said.first_vein then
+	if Remembered.isTold("first_vein") then
 		return false
 	end
 	local tuning = Content.handTools.hyperVein

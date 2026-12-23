@@ -6,10 +6,12 @@
 --   Tips.show("spend_sparks")                         -- words from Strings.tips
 --   Tips.show("upgrade_part", { part = "Forge" })     -- with values filled in
 --   Tips.done("upgrade_part")                         -- the player did it: it goes, if it's up
--- A tip that was tapped away or done isn't shown again this visit; one that just timed out may come back after a while.
+-- A tip that was tapped away or done isn't shown again, this visit or the next (state/Remembered); one that just timed
+-- out may come back after a while.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Remembered = require("./Remembered")
 local Store = require("./Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Text = require(ReplicatedStorage.Shared.util.Text)
@@ -55,6 +57,7 @@ local function finish(id: string, forGood: boolean)
 	local tip = Store.tip()
 	if forGood then
 		finished[id] = true
+		Remembered.tell(id)
 	end
 	for index = #waiting, 1, -1 do
 		if waiting[index].id == id then
@@ -87,10 +90,10 @@ function showNext()
 	end)
 end
 
--- Asks for a tip. Does nothing if it is up or waiting already, was done or tapped away this visit, or went by itself
--- not long ago.
+-- Asks for a tip. Does nothing if it is up or waiting already, was done or tapped away (this visit or an earlier one),
+-- or went by itself not long ago.
 function Tips.show(id: string, values: { [string]: any }?)
-	if finished[id] then
+	if finished[id] or Remembered.isTold(id) then
 		return
 	end
 	local tip = Store.tip()
@@ -114,7 +117,7 @@ function Tips.show(id: string, values: { [string]: any }?)
 	showNext()
 end
 
--- The player did what it says: it goes, and isn't shown again this visit.
+-- The player did what it says: it goes, and isn't shown again.
 function Tips.done(id: string)
 	finish(id, true)
 end

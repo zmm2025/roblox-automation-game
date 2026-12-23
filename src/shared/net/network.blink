@@ -385,6 +385,25 @@ event SetVolumes {
 	Data: Loudness
 }
 
+-- What the game remembers about how a player plays: the Build bar's buildings by slot, the notes and tips already had,
+-- and the floor they were last on (0 when not known). See rules/Remembered. To a player when they arrive.
+struct Memory { hotbar: string(..32)[..16], told: string(..32)[..64], floor: u8 }
+
+event Remembered {
+	From: Server,
+	Type: Reliable,
+	Call: SingleAsync,
+	Data: Memory
+}
+
+-- It changed. Saved, and sent back when they next arrive.
+event SetRemembered {
+	From: Client,
+	Type: Reliable,
+	Call: SingleAsync,
+	Data: Memory
+}
+
 -- Events ----------------------------------------------------------------------------------------------------------------
 
 -- Something to mine that an event brought: a meteor on a plot's floor or a public ledge, or the Giant Geode. `plot` is 0
