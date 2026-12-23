@@ -288,17 +288,57 @@ describe("DevLayout", function()
 		end
 	end)
 
-	it("keeps the tab on the left edge, and the panel on the screen beside it", function()
+	it("puts the tab in the top bar past Roblox's buttons, and the panel on the screen under it", function()
 		for _, screen in SCREENS do
 			local placed = DevLayout.place(screen.compact, screen.width, screen.height, screen.strip)
 			local tab, panel = placed.tab, placed.panel
-			expect(tab.left <= 18).toBe(true)
-			expect(tab.bottom <= screen.height).toBe(true)
+			expect(tab.left >= screen.strip.left).toBe(true)
+			expect(tab.top >= 0 and tab.bottom <= screen.strip.height).toBe(true)
 			expect(HudLayout.overlaps(tab, panel)).toBe(false)
 			expect(panel.left >= 0 and panel.right <= screen.width).toBe(true)
 			expect(panel.top >= screen.strip.height and panel.bottom <= screen.height).toBe(true)
 			expect(panel.right - panel.left >= 300).toBe(true)
 			expect(panel.bottom - panel.top >= 280).toBe(true)
 		end
+	end)
+
+	it("has the chips along the top and the cards keep clear of the tab", function()
+		for _, screen in SCREENS do
+			local tab = DevLayout.place(screen.compact, screen.width, screen.height, screen.strip).tab
+			for _, building in { false, true } do
+				local placed = HudLayout.place({
+					compact = screen.compact,
+					width = screen.width,
+					height = screen.height,
+					strip = screen.strip,
+					order = true,
+					guide = true,
+					rush = true,
+					building = building,
+					touch = false,
+					railButtons = 4,
+					devTab = tab,
+				})
+				local chips = HudLayout.placeChips(screen.compact, screen.width, placed, {
+					{ id = "event", forms = { { width = 330, height = placed.chips.height } } },
+					{ id = "power", forms = { { width = 160, height = placed.chips.height } } },
+				})
+				for id, chip in chips do
+					local area = { left = chip.x, top = chip.y, right = chip.x + chip.width, bottom = chip.y + chip.height }
+					if HudLayout.overlaps(tab, area) then
+						error(`the {id} chip overlaps the tab at {screen.width}x{screen.height}`)
+					end
+				end
+				-- The card that says what something is keeps clear of Roblox's buttons, and so of the tab.
+				expect((placed.roblox :: HudLayout.Rect).right >= tab.right).toBe(true)
+			end
+		end
+	end)
+
+	it("goes on the left edge under the menu where there is no top bar", function()
+		local strip = { left = 0, right = 1280, height = 0 }
+		local placed = DevLayout.place(false, 1280, 720, strip)
+		expect(placed.tab.left <= 18).toBe(true)
+		expect(HudLayout.overlaps(placed.tab, placed.panel)).toBe(false)
 	end)
 end)

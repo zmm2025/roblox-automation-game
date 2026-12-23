@@ -14,6 +14,7 @@ local Comfort = require("../state/Comfort")
 local Icon = require("./components/Icon")
 local Kit = require(ReplicatedStorage.Shared.Kit)
 local Label = require("./components/Label")
+local Measure = require("./Measure")
 local Motion = require("./Motion")
 local New = require("./New")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
@@ -38,8 +39,10 @@ local ARRIVE = TweenInfo.new(0.6, Enum.EasingStyle.Back, Enum.EasingDirection.Ou
 local SLATS = 18
 local RIDERS = { "sunstone_ore", "sunstone_bar", "glowglass", "gem_rare", "prism_ore", "gem_legendary" }
 local BELT_SPEED = 70
--- Pairs of letters to pull together, as a share of the text size: separate labels don't kern.
-local KERNING: { [string]: number } = { LT = -0.19, LY = -0.15, TA = -0.1, AT = -0.1 }
+-- Pairs of letters to pull together, as a share of the text size: separate labels don't kern. Each letter is as wide as
+-- its own advance plus this, so the next starts that much nearer. L to T is tight: the L's foot and the T's bar leave
+-- room above and below each other, and at -0.28 the nearest ink of the two is as near as that of D and E or B and E.
+local KERNING: { [string]: number } = { LT = -0.28, LY = -0.15, TA = -0.1, AT = -0.1 }
 -- Sparkles drifting up the screen: how many, and the slowest and quickest rise in seconds.
 local SPARKLES = 18
 local RISE_SLOWEST, RISE_QUICKEST = 11, 6
@@ -114,12 +117,16 @@ local function Logo(sizes: Sizes): any
 	})
 	for index = 1, utf8.len(text) or #text do
 		local character = string.sub(text, utf8.offset(text, index) or index, (utf8.offset(text, index + 1) or 0) - 1)
+		local after =
+			string.sub(text, (utf8.offset(text, index + 1) or #text + 1), (utf8.offset(text, index + 2) or 0) - 1)
+		local advance = math.ceil(Measure.text(character, textSize))
+		-- Sized by hand, not to its text: a frame sized to its text won't shrink for a negative padding.
+		local width = advance + math.floor((KERNING[character .. after] or 0) * textSize)
 		local letter: Frame = New("Frame")({
 			Name = `Letter{index}`,
 			LayoutOrder = index,
 			BackgroundTransparency = 1,
-			AutomaticSize = Enum.AutomaticSize.X,
-			Size = UDim2.fromScale(0, 1),
+			Size = UDim2.new(0, width, 1, 0),
 			Rotation = if index % 2 == 0 then 3 else -3,
 			Label({
 				Name = "Shadow",
@@ -128,9 +135,9 @@ local function Logo(sizes: Sizes): any
 				stroke = 0,
 				color = Theme.colors.ink,
 				TextTransparency = 0.15,
-				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = UDim2.new(0.5, 0, 0.5, math.floor(textSize * 0.08)),
-				Size = UDim2.fromScale(1, 1),
+				AnchorPoint = Vector2.new(0, 0.5),
+				Position = UDim2.new(0, 0, 0.5, math.floor(textSize * 0.08)),
+				Size = UDim2.new(0, advance, 1, 0),
 			}),
 			Label({
 				Name = "Face",
@@ -142,13 +149,6 @@ local function Logo(sizes: Sizes): any
 				Size = UDim2.fromScale(0, 1),
 			}),
 		})
-		local after =
-			string.sub(text, (utf8.offset(text, index + 1) or #text + 1), (utf8.offset(text, index + 2) or 0) - 1)
-		local kern = KERNING[character .. after]
-		if kern then
-			local pad = New("UIPadding")({ PaddingRight = UDim.new(0, math.floor(kern * textSize)) })
-			pad.Parent = letter
-		end
 		letter.Parent = row
 		table.insert(letters, letter)
 	end
