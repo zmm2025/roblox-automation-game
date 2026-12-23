@@ -41,7 +41,7 @@ describe("Lens", function()
 			local fade: Lens.Fade = "none"
 			local changes = 0
 			for step = 1, 200 do
-				local now = Lens.step(fade, edge + 0.4 * math.sin(step), between)
+				local now: Lens.Fade = Lens.step(fade, edge + 0.4 * math.sin(step), between)
 				if now ~= fade and step > 10 then
 					changes += 1
 				end

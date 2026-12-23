@@ -86,7 +86,7 @@ local function drawnOf(plotIndex: number, id: number): BuildingModel.BuildingMod
 end
 
 local function add(plotIndex: number, id: number, drawn: BuildingModel.BuildingModel): Entry?
-	local first = drawn.parts[1]
+	local first: BasePart? = drawn.parts[1]
 	-- Something else hides it.
 	if first == nil or first.LocalTransparencyModifier > 0 then
 		return nil
@@ -198,7 +198,7 @@ function MachineFade.frame(dt: number)
 		local isNew = drawn ~= entry.drawn
 		if isNew then
 			-- It looks different now, such as after an upgrade: the new model takes over as faded as the old one was.
-			local fade = entry.fade
+			local fade: Lens.Fade = entry.fade
 			setFade(entry, "none")
 			entry.drawn = drawn
 			setFade(entry, fade)

@@ -407,7 +407,11 @@ end
 
 -- Marks a building's model as faded out altogether, or not any more: until it's back, the pointer goes through it.
 function FactoryView.setGone(model: Instance, isGone: boolean)
-	gone[model] = if isGone then true else nil
+	if isGone then
+		gone[model] = true
+	else
+		gone[model] = nil
+	end
 end
 
 -- Where a ghost of a building goes, to PivotTo.
