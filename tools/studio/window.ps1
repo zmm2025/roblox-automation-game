@@ -2,11 +2,12 @@
 #
 #   window.ps1 launch -Place <file.rbxl>   starts Studio on a place, on a desktop of its own that is never shown
 #   window.ps1 launch -Place <file> -Show  starts Studio the ordinary way, on screen, for the owner to use
-#   window.ps1 park                        gives a hidden Studio's window its size again; moves an on-screen one off
-#                                          every screen (it keeps drawing there)
-#   window.ps1 show                        puts a parked window on the main screen, for the owner to use
-#   window.ps1 rescue                      maximises the window on the main screen, if it does not fit on a screen
+#   window.ps1 park                        gives a hidden Studio's window its size again
+#   window.ps1 rescue                      for the owner: maximises the window on the main screen, if it does not fit
+#                                          on a screen
 #   window.ps1 status                      prints where the window is, and what else a hidden Studio has open
+#
+# A Studio on the owner's screen is only ever looked at (status), or opened and rescued by the owner's own button.
 #
 # Windows can hold several desktops and shows one. A program started on another one runs, draws and answers as usual,
 # but nothing it opens can reach the screen or take the keyboard: not its start-up picture, not its window, not a
@@ -17,7 +18,7 @@
 #
 # A hidden Studio's window is not minimised, because a minimised Studio draws nothing and its captures come back blank.
 param(
-	[Parameter(Mandatory, Position = 0)] [ValidateSet('launch', 'park', 'show', 'rescue', 'status')] [string] $Action,
+	[Parameter(Mandatory, Position = 0)] [ValidateSet('launch', 'park', 'rescue', 'status')] [string] $Action,
 	[string] $Place,
 	[switch] $Show,
 	[int] $Width = 1920,
@@ -43,7 +44,6 @@ public static class StudioWindow {
 	[DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int w, int h, uint flags);
 	[DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr window, out Rect rect);
 	[DllImport("user32.dll")] static extern bool IsIconic(IntPtr window);
-	[DllImport("user32.dll")] static extern int GetSystemMetrics(int index);
 	[StructLayout(LayoutKind.Sequential)] public struct ScreenInfo { public int Size; public Rect Screen, Work; public uint Flags; }
 	[DllImport("user32.dll")] static extern IntPtr MonitorFromRect(ref Rect rect, uint flags);
 	[DllImport("user32.dll")] static extern bool GetMonitorInfo(IntPtr screen, ref ScreenInfo info);
@@ -51,25 +51,8 @@ public static class StudioWindow {
 	[DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
 	[DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
 
-	// SW_SHOWNOACTIVATE, and SWP_NOZORDER | SWP_NOACTIVATE.
+	// SW_SHOWNOACTIVATE.
 	const int ShowNoActivate = 4;
-	const uint NoZOrderNoActivate = 0x14;
-
-	// The left edge of the leftmost screen.
-	public static int ScreensLeft() { return GetSystemMetrics(76); }
-
-	public static void Move(IntPtr window, int x, int y, int w, int h) {
-		Placement placement = new Placement();
-		placement.Length = Marshal.SizeOf(typeof(Placement));
-		GetWindowPlacement(window, ref placement);
-		placement.Flags = 0;
-		placement.ShowCmd = ShowNoActivate;
-		placement.Normal.Left = x; placement.Normal.Top = y;
-		placement.Normal.Right = x + w; placement.Normal.Bottom = y + h;
-		SetWindowPlacement(window, ref placement);
-		// Windows pulls a restored window back onto a screen, so it is put where it belongs again at once.
-		SetWindowPos(window, IntPtr.Zero, x, y, w, h, NoZOrderNoActivate);
-	}
 
 	public static string Describe(IntPtr window) {
 		Rect rect;
@@ -254,7 +237,6 @@ function Get-StudioWindow {
 	if ($studio) { $studio.MainWindowHandle } else { [IntPtr]::Zero }
 }
 
-$parkedX = [StudioWindow]::ScreensLeft() - $Width - 400
 $front = [StudioWindow]::GetForegroundWindow()
 
 if ($Action -eq 'launch') {
@@ -289,26 +271,35 @@ if ($Action -eq 'launch') {
 	exit 0
 }
 
+# desktop.ps1 says whose each Studio is. One it can't place is taken for the owner's.
+$studios = @(& "$PSScriptRoot\desktop.ps1")
+$ownersHere = @($studios | Where-Object { $_ -notmatch ' hidden$' }).Count -gt 0
+$focus = "focusKept=$($front -eq [StudioWindow]::GetForegroundWindow())"
+
+if ($ownersHere) {
+	if ($Action -eq 'park') { "Studio is on the owner's screen: left alone"; exit 4 }
+	$window = Get-StudioWindow
+	if ($window -eq [IntPtr]::Zero) { "hidden=False no window yet $focus" }
+	else {
+		if ($Action -eq 'rescue' -and -not [StudioWindow]::Fits($window)) {
+			[StudioWindow]::Maximise($window, 1280, 720)
+			Start-Sleep -Milliseconds 300
+		}
+		"hidden=False $([StudioWindow]::Describe($window)) $focus"
+	}
+}
+if ($Action -eq 'rescue') { exit 0 }
+
 $others = New-Object 'System.Collections.Generic.List[string]'
 $hidden = [StudioWindow]::HiddenWindow($others)
 if ($hidden -ne [IntPtr]::Zero) {
-	if ($Action -eq 'show' -or $Action -eq 'rescue') {
-		"Studio is running hidden, on a desktop of its own, and can't be moved to the screen. Start it on screen with: node scripts/dev-open.mjs --show"
-		exit 1
-	}
 	if ($Action -eq 'park' -and -not [StudioWindow]::IsAt($hidden, 0, 0, $Width, $Height)) {
 		[StudioWindow]::MoveLater($hidden, 0, 0, $Width, $Height)
 		Start-Sleep -Milliseconds 300
 	}
 	$also = if ($others.Count -gt 0) { " alsoOpen=" + (($others | ForEach-Object { "'$_'" }) -join ', ') } else { '' }
-	"hidden=True $([StudioWindow]::Describe($hidden)) focusKept=$($front -eq [StudioWindow]::GetForegroundWindow())$also"
-	exit 0
+	"hidden=True $([StudioWindow]::Describe($hidden)) $focus$also"
+} elseif (-not $ownersHere) {
+	'no Roblox Studio window'
+	exit 1
 }
-
-$window = Get-StudioWindow
-if ($window -eq [IntPtr]::Zero) { 'no Roblox Studio window'; exit 1 }
-if ($Action -eq 'park') { [StudioWindow]::Move($window, $parkedX, 0, $Width, $Height) }
-if ($Action -eq 'show') { [StudioWindow]::Move($window, 40, 40, $Width - 200, $Height - 200) }
-if ($Action -eq 'rescue' -and -not [StudioWindow]::Fits($window)) { [StudioWindow]::Maximise($window, 1280, 720) }
-Start-Sleep -Milliseconds 300
-"hidden=False $([StudioWindow]::Describe($window)) focusKept=$($front -eq [StudioWindow]::GetForegroundWindow())"
