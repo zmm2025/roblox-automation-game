@@ -1180,6 +1180,14 @@ return {
 			deepest = "Deepest Mine",
 			richest = "Richest Miner",
 			rarest = "Rarest Find",
+			-- A row's layer badge, and its Recores beside it.
+			layer = "L{layer}",
+			recores = "{count}",
+			place = "{place}",
+			-- A find: its variant's name and the item's.
+			find = "{variant} {item}",
+			-- A player with nothing to show on a board yet.
+			none = "—",
 		},
 	},
 
@@ -1248,5 +1256,7 @@ return {
 	-- Answers to the Studio-only debug commands.
 	debug = {
 		unknownFactory = 'No factory called "{name}". Try one of: {names}',
+		-- Stand-ins for other players on the leaderboards, in Studio.
+		pretendNames = { "Nova", "Pip", "Rook", "Juno", "Bix" },
 	},
 }
