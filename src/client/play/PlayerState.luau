@@ -10,6 +10,7 @@ local CodexState = require("./CodexState")
 local Content = require(ReplicatedStorage.Shared.content.Content)
 local Cues = require("./Cues")
 local Finale = require(script.Parent.Parent.juice.Finale)
+local RecipeBook = require(ReplicatedStorage.Shared.rules.RecipeBook)
 local Net = require(ReplicatedStorage.Net)
 local Reveals = require("./Reveals")
 local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
@@ -17,6 +18,7 @@ local Spotlight = require(script.Parent.Parent.guide.Spotlight)
 local Store = require("../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Text = require(ReplicatedStorage.Shared.util.Text)
+local Tips = require("../state/Tips")
 local Upgrades = require(ReplicatedStorage.Shared.rules.Upgrades)
 local Wording = require("../ui/Wording")
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
@@ -38,6 +40,8 @@ local PlayerState = {}
 -- How long a finished quest stays up before the next one, and what it unlocks waits to be shown.
 local FINISHED_SECONDS = 1.7
 local UNLOCK_SECONDS = 0.7
+-- How long after a quest's unlock card the tip for a boosted recipe it unlocked comes.
+local TIP_AFTER_SECONDS = 2
 local NOTE_SECONDS = 0.2
 -- The unlocks to show a card for. The server says when a layer opens.
 local HAS_CARD = {
@@ -226,6 +230,24 @@ end
 
 -- The rest ------------------------------------------------------------------------------------------------------------
 
+-- Whether the recipes unlocked on joining have been heard.
+local heardRecipes = false
+
+-- The tip for a boosted recipe just unlocked: what goes in and what comes out, in pictures, and its name. Each recipe's
+-- is a tip of its own, so putting one away doesn't hide the next.
+local function tipRecipe(line: RecipeBook.Line)
+	local name = Wording.reward(line.recipe)
+	-- After the unlock card for it has come up.
+	task.delay(UNLOCK_SECONDS + TIP_AFTER_SECONDS, function()
+		Tips.show(
+			"boost_recipe",
+			{ name = name },
+			{ inputs = line.inputs, output = line.output, count = line.count },
+			`boost_recipe_{line.recipe}`
+		)
+	end)
+end
+
 local function hearUnlocks(message: any)
 	local unlocks, tiers, upgrades, tracks = {}, {}, {}, {}
 	for _, id in message.buildings do
@@ -247,6 +269,11 @@ local function hearUnlocks(message: any)
 	for _, id in message.recipes do
 		recipes[id] = true
 	end
+	-- A boosted recipe a quest has just unlocked is shown once, in pictures, as a tip. Not those there on joining.
+	for _, line in RecipeBook.newLines(Store.recipes(), message.recipes, not heardRecipes) do
+		tipRecipe(line)
+	end
+	heardRecipes = true
 	Store.setRecipes(recipes)
 	local wasReady = Store.recore().ready
 	local recoresBefore = Store.recore().count
