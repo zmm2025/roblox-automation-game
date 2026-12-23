@@ -1,4 +1,9 @@
 {
+	"arrow": {
+		"kit": "leaderboard",
+		"sha256": "45870f9a849f245acedcb8b358a8eadeb1c229e42f7ec06ad4ece63c8ef1d18a",
+		"assetId": "106989012088971"
+	},
 	"basalt_columns": {
 		"kit": "kit6",
 		"sha256": "b7b0121fe72436aac4fdb06888eaf739b659bb7278fc948ff42181d64a41aedd",
@@ -163,6 +168,11 @@
 			}
 		]
 	},
+	"board": {
+		"kit": "leaderboard",
+		"sha256": "fe77622e3d8ad21909a107fd29b7c4bf4ab20caff1a8fe15acb82348d773f853",
+		"assetId": "128077523821080"
+	},
 	"boulder_a": {
 		"kit": "kit3",
 		"sha256": "4f58c43c0e93350dc6b5d62329504903c6b6b4b6d793cc9e8214e8d862e5599f",
@@ -264,6 +274,11 @@
 				"cframe": [-0.12953, 4.38693, -0.40551, 1, 0, 0, 0, 1, 0, 0, 0, 1]
 			}
 		]
+	},
+	"coins": {
+		"kit": "leaderboard",
+		"sha256": "cc166dfc758f19f95b6e0367085c0ff51d36190606f6cbaab30b8a36a02f0af3",
+		"assetId": "140265210096849"
 	},
 	"core_column": {
 		"kit": "kit3",
@@ -706,6 +721,11 @@
 				"cframe": [-0.45, 7.91325, -0.12, 1, 0, 0, 0, 1, 0, 0, 0, 1]
 			}
 		]
+	},
+	"gem": {
+		"kit": "leaderboard",
+		"sha256": "674fa77d4e92e8496f948578c4b31a41a57774be3a15d4b61ebfabcd5a054b5c",
+		"assetId": "105629636204613"
 	},
 	"generator": {
 		"kit": "kit4",
