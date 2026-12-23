@@ -32,6 +32,7 @@ local Reasons = require(script.Parent.Reasons)
 local Rebuild = require(script.Parent.Rebuild)
 local Remembered = require("../state/Remembered")
 local Settings = require(ReplicatedStorage.Shared.rules.Settings)
+local SimDebugClient = require(script.Parent.Parent.sim.SimDebugClient)
 local Spot = require(script.Parent.Spot)
 local Store = require("../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
@@ -1276,6 +1277,21 @@ function BuildMode.start()
 	end, Players.LocalPlayer:WaitForChild("PlayerGui"))
 	listen()
 	RunService.PreRender:Connect(FrameProbe.wrap("build.BuildMode", frame))
+	-- For Studio captures of what a picked building shows, such as a Sorter's choices: picks the first of a type on
+	-- the player's plot, in build mode.
+	SimDebugClient.add("pick", function(typeId: string): boolean
+		local preview = Orders.preview()
+		local found: number? = nil
+		if preview then
+			preview:each(function(building)
+				if building.typeId == typeId then
+					found = found or building.id
+				end
+			end)
+		end
+		pick(found)
+		return found ~= nil
+	end)
 end
 
 return BuildMode

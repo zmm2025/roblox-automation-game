@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { describe, findFaults } from "./align.mjs";
+import { describe, describeCuts, findCuts, findFaults } from "./align.mjs";
 
 const box = (x, y, w, h) => ({ x, y, w, h });
 
@@ -113,4 +113,61 @@ test("finds a lone icon raised for a caption it doesn't have", () => {
 	assert.equal(faults.length, 1);
 	assert.equal(faults[0].axis, "y");
 	assert.match(faults[0].why, /^nudged/);
+});
+
+// The Upgrade button: an arrow beside a title over what it gives.
+const twoLines = (arrowTop) => {
+	const line = (name, y, h) => ({
+		kind: "text",
+		path: `Card.Upgrade.${name}`,
+		anchor: { x: 0, y: 0 },
+		alignX: "Left",
+		alignY: "Center",
+		box: box(60, y, 180, h),
+		drawn: box(60, y, 90, h),
+	});
+	return button([
+		{ kind: "icon", path: "Card.Upgrade.Icon", anchor: { x: 0, y: 0 }, box: box(20, arrowTop, 34, 34), drawn: box(20, arrowTop, 34, 34) },
+		line("Title", 10, 28),
+		line("Gives", 40, 22),
+	]);
+};
+
+test("takes two lines beside an icon as one block, and finds an icon off its middle", () => {
+	assert.deepEqual(findFaults(twoLines(36 - 17)).faults, []);
+	const high = findFaults(twoLines(34 - 17)).faults;
+	assert.deepEqual(
+		high.map(({ off, why }) => [off, why]),
+		[[-2, "beside Upgrade.Title and Upgrade.Gives"]],
+	);
+	// Level with neither line, nor with the two of them.
+	const higher = findFaults(twoLines(31 - 17)).faults;
+	assert.deepEqual(
+		higher.map(({ off, why }) => [off, why]),
+		[[7, "beside Upgrade.Title"]],
+	);
+});
+
+test("lists the outlines each edge cuts off, and lets a hair's breadth go", () => {
+	const list = "Screens.Shop.Upgrades";
+	const measured = {
+		outlines: {
+			measured: 40,
+			lists: 1,
+			cuts: [
+				{ path: `${list}.pickaxe_power`, clip: list, edge: "left", past: 3.75 },
+				{ path: `${list}.bigger_bag`, clip: list, edge: "left", past: 3.7 },
+				{ path: `${list}.core_boost`, clip: list, edge: "right", past: 0.2 },
+			],
+		},
+	};
+	const cuts = findCuts(measured);
+	assert.deepEqual(cuts, [
+		{ clip: list, edge: "left", past: 3.8, paths: [`${list}.pickaxe_power`, `${list}.bigger_bag`] },
+	]);
+	assert.match(
+		describeCuts(cuts, measured.outlines),
+		/^Screens\.Shop\.Upgrades: cuts off 2 outlines at its left edge, by up to 3\.8 px: pickaxe_power, bigger_bag\nOutlines cut off at 1 edge, of 40 /,
+	);
+	assert.match(describeCuts([], measured.outlines), /^Outlines cut off at 0 edges/);
 });

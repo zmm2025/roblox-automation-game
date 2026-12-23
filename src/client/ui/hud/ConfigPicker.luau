@@ -11,6 +11,7 @@ local New = require("../New")
 local Panel = require("../components/Panel")
 local Pressable = require("../components/Pressable")
 local Props = require("../Props")
+local ScrollBox = require("../components/ScrollBox")
 local Settings = require(ReplicatedStorage.Shared.rules.Settings)
 local Store = require("../../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
@@ -29,6 +30,15 @@ export type Props = {
 
 local REGULAR = { button = 58, gap = 8, title = 22, pad = 12, most = 9 }
 local COMPACT = { button = 38, gap = 5, title = 15, pad = 7, most = 8 }
+-- Room round the choices for their outlines, how much bigger they get under the pointer included, and how thick the
+-- scroll bar is under a Sorter's, which don't all fit.
+local BLEED = 8
+local BAR = 4
+-- How far in the choices are from the panel's padding, and from the title over them.
+local EDGE = 4
+local TITLE_GAP = 8
+-- Kept clear under the scroll bar, so that its ends stay inside the panel's rounded corners.
+local UNDER_BAR = 9
 -- How wide an item's choice is, with its name, as a share of a plain one.
 local NAMED_WIDTH = 2
 
@@ -204,7 +214,14 @@ return function(props: Props): any
 			return kindOf() ~= nil
 		end,
 		padding = layout.pad,
-		Size = UDim2.fromOffset(rowWidth + layout.pad * 2 + 10, layout.title + layout.button + layout.pad * 2 + 14),
+		-- Taller for a Sorter's choices, with their scroll bar under them.
+		Size = function()
+			local under = if kindOf() == "sorter" then BLEED + BAR + UNDER_BAR else layout.pad + 2
+			return UDim2.fromOffset(
+				rowWidth + layout.pad * 2 + 10,
+				layout.pad + layout.title + TITLE_GAP + EDGE + layout.button + under
+			)
+		end,
 
 		Label({
 			Name = "Title",
@@ -213,23 +230,23 @@ return function(props: Props): any
 			fit = true,
 			Size = UDim2.new(1, 0, 0, layout.title + 2),
 		}),
-		New("ScrollingFrame")({
-			Name = "Choices",
-			BackgroundTransparency = 1,
-			BorderSizePixel = 0,
-			Position = UDim2.fromOffset(0, layout.title + 8),
-			Size = UDim2.new(1, 0, 0, layout.button + 8),
-			CanvasSize = UDim2.new(),
-			AutomaticCanvasSize = Enum.AutomaticSize.X,
-			ScrollingDirection = Enum.ScrollingDirection.X,
-			ScrollBarThickness = 4,
-			ScrollBarImageColor3 = Theme.colors.muted,
+		ScrollBox.View({
+			Name = "ChoicesBox",
+			radius = 0,
+			sideways = true,
+			thickness = BAR,
+			pad = { left = EDGE, top = EDGE, bottom = EDGE },
+			bleed = { left = BLEED, top = BLEED, right = BLEED, bottom = BLEED },
+			Position = UDim2.fromOffset(0, layout.title + TITLE_GAP),
+			-- As far past the right side as the left's outlines go, so that a full row of Tube colours fits without
+			-- scrolling.
+			Size = UDim2.new(1, BLEED - EDGE, 0, layout.button + EDGE * 2 + BAR),
+			frame = { Name = "Choices" },
 			New("UIListLayout")({
 				FillDirection = Enum.FillDirection.Horizontal,
 				SortOrder = Enum.SortOrder.LayoutOrder,
 				Padding = UDim.new(0, layout.gap),
 			}),
-			New("UIPadding")({ PaddingLeft = UDim.new(0, 4), PaddingTop = UDim.new(0, 4) }),
 			Vide.switch(kindOf)({
 				sorter = function()
 					-- Reached a new layer: the list is made again.

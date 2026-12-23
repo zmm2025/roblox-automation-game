@@ -21,6 +21,7 @@ local Label = require("../components/Label")
 local New = require("../New")
 local Panel = require("../components/Panel")
 local ScalingRoot = require("../components/ScalingRoot")
+local ScrollBox = require("../components/ScrollBox")
 local Store = require("../../state/Store")
 local Text = require(ReplicatedStorage.Shared.util.Text)
 local Theme = require("../Theme")
@@ -206,23 +207,13 @@ local function Window(): any
 				open(false)
 			end,
 		}),
-		New("ScrollingFrame")({
-			Name = "Shortcuts",
-			BackgroundTransparency = 1,
-			BorderSizePixel = 0,
+		ScrollBox.View({
+			Name = "ShortcutsBox",
+			radius = 0,
 			Position = UDim2.fromOffset(0, header + 8),
 			Size = UDim2.new(1, 0, 1, -header - statusHeight - 16),
-			CanvasSize = UDim2.new(),
-			AutomaticCanvasSize = Enum.AutomaticSize.Y,
-			ScrollingDirection = Enum.ScrollingDirection.Y,
-			ScrollBarThickness = 6,
-			ScrollBarImageColor3 = Theme.colors.muted,
-			New("UIPadding")({
-				PaddingLeft = UDim.new(0, 4),
-				PaddingRight = UDim.new(0, 12),
-				PaddingTop = UDim.new(0, 4),
-				PaddingBottom = UDim.new(0, 8),
-			}),
+			pad = { left = 4, top = 4, right = 6, bottom = 8 },
+			frame = { Name = "Shortcuts" },
 			New("UIListLayout")({
 				SortOrder = Enum.SortOrder.LayoutOrder,
 				Padding = UDim.new(0, if compact then 8 else 12),

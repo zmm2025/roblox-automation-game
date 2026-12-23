@@ -168,7 +168,8 @@ return function(props: Props): any
 			BackgroundTransparency = 1,
 
 			New("UIScale")({
-				Name = "Squash",
+				-- tools/studio/align.luau reads "Squash" as a face that swells under the pointer.
+				Name = if props.still then "Still" else "Squash",
 				if props.still
 					then nil
 					else Motion.animate({

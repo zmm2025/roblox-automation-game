@@ -79,13 +79,12 @@ local ART_SCALE = 1.12
 
 local function picture(name: string, tint: (Color3 | () -> Color3)?): any
 	local art = Atlas.get(name)
-	-- Centres what the art draws, not the square it's drawn in: some art sits off the middle of its square.
-	local off = Atlas.offCentre(name) * ART_SCALE
 	return New("ImageLabel")({
 		Name = "Picture",
 		BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5 - off.X, 0.5 - off.Y),
+		-- Centres what the art draws, not the square it's drawn in: some art sits off the middle of its square.
+		Position = Atlas.centred(name, ART_SCALE),
 		Size = UDim2.fromScale(ART_SCALE, ART_SCALE),
 		Image = art.Image,
 		ImageRectOffset = art.ImageRectOffset,

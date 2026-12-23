@@ -5,7 +5,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { TOLERANCE, describe, findFaults } from "./align.mjs";
+import { TOLERANCE, describe, describeCuts, findCuts, findFaults } from "./align.mjs";
 import { StudioError } from "./client.mjs";
 import { runHold, stopHold } from "./hold.mjs";
 import { saveImage } from "./image.mjs";
@@ -32,7 +32,7 @@ const USAGE = `usage: node tools/studio/cli.mjs <command> [--studio <id|name>] [
   call <tool> [<JSON> | @file | -]        call any Studio tool
   tools                                   list Studio's tools
   test-multiplayer --players N [--args <JSON | @file>]
-  align [--tolerance <px>] [--out <file.json>]  list icons and labels off the centre line they should share
+  align [--tolerance <px>] [--out <file.json>]  list icons and labels off their centre line, and outlines cut off
 
 Details: tools/studio/README.md`;
 
@@ -269,7 +269,9 @@ const commands = {
 			const tolerance = flags.tolerance === undefined ? TOLERANCE : positiveNumber(flags.tolerance, "--tolerance");
 			const result = findFaults(measured, tolerance);
 			console.log(describe(result));
-			if (result.faults.length > 0) process.exitCode = 1;
+			const cuts = findCuts(measured);
+			console.log(describeCuts(cuts, measured.outlines));
+			if (result.faults.length + cuts.length > 0) process.exitCode = 1;
 		},
 	},
 

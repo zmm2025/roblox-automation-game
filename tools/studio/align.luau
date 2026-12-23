@@ -1,9 +1,14 @@
 -- Measures what every visible icon and text label under the player's GUI draws, for `cli.mjs align`, which decides
--- which of them should share a centre line. Runs in the playtest's client. Returns JSON.
+-- which of them should share a centre line, and finds every outline that something it is in cuts off. Runs in the
+-- playtest's client. Returns JSON.
 --
 -- It measures what is drawn, not the boxes: an icon drawn from shapes by the union of its shapes' outlines, an icon
 -- from the art by where its art is drawn on the sprite (IconAtlas's `content`), and text by its glyphs: the line box
 -- from TextBounds, moved by where the font draws its capitals in that box (FONT_CENTRE).
+--
+-- An outline is cut off when it passes the edge of a list that scrolls, a CanvasGroup or anything else that clips. A
+-- list cuts rows at its ends while it is part way, so each list is scrolled to its start and to its end, and an end's
+-- edge counts only there; the sides count always. The lists are put back where they were.
 
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
@@ -76,16 +81,23 @@ local function shown(object: GuiObject): boolean
 	return box.w > 1 and box.h > 1 and box.x + box.w > 0 and box.y + box.h > 0 and box.x < screen.X and box.y < screen.Y
 end
 
--- A shape of an icon drawn from shapes: its box turned, with rounded corners, and its outline outside.
+-- How far outside its shape an outline draws, before any UIScale.
+local function outside(stroke: UIStroke?): number
+	if stroke == nil or stroke.BorderStrokePosition == Enum.BorderStrokePosition.Inner then
+		return 0
+	end
+	return if stroke.BorderStrokePosition == Enum.BorderStrokePosition.Center
+		then stroke.Thickness / 2
+		else stroke.Thickness
+end
+
+-- A shape: its box turned, with rounded corners, and its outline outside.
 local function shapeRect(frame: GuiObject, scale: number): Rect
 	local box = boxOf(frame)
 	local corner = frame:FindFirstChildOfClass("UICorner")
 	local short = math.min(box.w, box.h)
 	local radius = if corner then math.min(corner.CornerRadius.Scale * short + corner.CornerRadius.Offset, short / 2) else 0
-	local stroke = frame:FindFirstChildOfClass("UIStroke")
-	local outline = if stroke and stroke.BorderStrokePosition ~= Enum.BorderStrokePosition.Inner
-		then stroke.Thickness * scale
-		else 0
+	local outline = outside(frame:FindFirstChildOfClass("UIStroke")) * scale
 	local angle = math.rad(frame.AbsoluteRotation)
 	local cos, sin = math.abs(math.cos(angle)), math.abs(math.sin(angle))
 	local halfW, halfH = box.w / 2 - radius, box.h / 2 - radius
@@ -257,4 +269,188 @@ for index, object in root:GetDescendants() do
 	end
 end
 
-return HttpService:JSONEncode({ screen = { x = screen.X, y = screen.Y }, items = items, containers = order })
+-- Outlines cut off -------------------------------------------------------------------------------------------------
+
+-- How much a Pressable's face swells under the pointer, and again as it breathes (Pressable's HOVERED).
+local SWELL = 1.05
+
+type Edges = { left: boolean, top: boolean, right: boolean, bottom: boolean }
+
+-- Whether it, and everything it's in, is shown, wherever a list has scrolled it to.
+local function drawnAtAll(object: Instance): boolean
+	local at: Instance? = object
+	while at and at ~= root do
+		if at:IsA("GuiObject") and not at.Visible then
+			return false
+		end
+		if at:IsA("LayerCollector") and not at.Enabled then
+			return false
+		end
+		if at:IsA("CanvasGroup") and at.GroupTransparency > 0.95 then
+			return false
+		end
+		at = at.Parent
+	end
+	return true
+end
+
+-- A rectangle as big as it gets: with every button it is in swollen under the pointer.
+local function swollen(object: GuiObject, from: Rect): Rect
+	local grown = from
+	local at: Instance? = object
+	while at and at ~= root do
+		if at:IsA("GuiObject") and (at.Name == "Body" or at.Name == "Breathing") then
+			local scale = at:FindFirstChildOfClass("UIScale")
+			if scale and scale.Name ~= "Still" and scale.Scale > 0 then
+				local by = math.max(SWELL / scale.Scale, 1)
+				local box = boxOf(at)
+				local x, y = box.x + box.w / 2, box.y + box.h / 2
+				grown = {
+					x = x + (grown.x - x) * by,
+					y = y + (grown.y - y) * by,
+					w = grown.w * by,
+					h = grown.h * by,
+				}
+			end
+		end
+		at = at.Parent
+	end
+	return grown
+end
+
+-- What an outline covers, or nil when it draws nothing outside its shape.
+local function outlineRect(stroke: UIStroke): Rect?
+	local object = stroke.Parent
+	if object == nil or not object:IsA("GuiObject") or not stroke.Enabled or stroke.Transparency > 0.95 then
+		return nil
+	end
+	if outside(stroke) <= 0 or boxOf(object).w <= 1 or boxOf(object).h <= 1 then
+		return nil
+	end
+	local scale = scaleOf(object)
+	if
+		(object:IsA("TextLabel") or object:IsA("TextButton"))
+		and stroke.ApplyStrokeMode == Enum.ApplyStrokeMode.Contextual
+	then
+		if object.ContentText == "" or object.TextTransparency > 0.95 then
+			return nil
+		end
+		local text, by = glyphRect(object), stroke.Thickness * scale
+		-- Only its ink: a line's box is taller than its letters, by about this much above and below.
+		local slack = math.min(text.h * 0.12, text.h / 2)
+		return swollen(object, rect(text.x - by, text.y + slack - by, text.x + text.w + by, text.y + text.h - slack + by))
+	end
+	return swollen(object, shapeRect(object, scale))
+end
+
+-- What something clips its contents to, and which edges cut for good: all of them, but not an end that a list can
+-- still be scrolled to. nil when it doesn't clip.
+local function clipOf(at: Instance): (Rect?, Edges?)
+	local all: Edges = { left = true, top = true, right = true, bottom = true }
+	if at:IsA("SurfaceGui") and at.ClipsDescendants then
+		return { x = 0, y = 0, w = at.AbsoluteSize.X, h = at.AbsoluteSize.Y }, all
+	elseif not at:IsA("GuiObject") or math.abs(at.AbsoluteRotation) > 0.1 then
+		return nil, nil
+	elseif at:IsA("ScrollingFrame") and at.ClipsDescendants then
+		-- Without its scroll bars, which outlines keep clear of too.
+		local position, window = at.AbsolutePosition, at.AbsoluteWindowSize
+		local most, now = at.AbsoluteCanvasSize - window, at.CanvasPosition
+		return { x = position.X, y = position.Y, w = window.X, h = window.Y },
+			{
+				left = now.X <= 0.5,
+				top = now.Y <= 0.5,
+				right = now.X >= most.X - 1,
+				bottom = now.Y >= most.Y - 1,
+			}
+	elseif at:IsA("CanvasGroup") or at.ClipsDescendants then
+		return boxOf(at), all
+	end
+	return nil, nil
+end
+
+local cuts: { any } = {}
+local seenCuts: { [string]: boolean } = {}
+local outlines: { [UIStroke]: boolean } = {}
+
+local function findCuts()
+	for index, stroke in root:QueryDescendants("UIStroke") do
+		if index % 500 == 0 then
+			task.wait()
+		end
+		local stroked = stroke :: UIStroke
+		local covers = if drawnAtAll(stroked) then outlineRect(stroked) else nil
+		if covers == nil then
+			continue
+		end
+		local object = stroked.Parent :: GuiObject
+		local at: Instance? = object.Parent
+		while at and at ~= root do
+			local clip, edges = clipOf(at)
+			if clip and edges then
+				outlines[stroked] = true
+				local past = {
+					left = clip.x - covers.x,
+					top = clip.y - covers.y,
+					right = covers.x + covers.w - clip.x - clip.w,
+					bottom = covers.y + covers.h - clip.y - clip.h,
+				}
+				for edge, by in past do
+					local key = `{path(object)}|{path(at)}|{edge}`
+					if by > 0 and (edges :: any)[edge] and not seenCuts[key] then
+						seenCuts[key] = true
+						table.insert(cuts, { path = path(object), clip = path(at), edge = edge, past = by })
+					end
+				end
+				-- What is left of it to be cut by anything further out.
+				local left, top = math.max(covers.x, clip.x), math.max(covers.y, clip.y)
+				local right = math.min(covers.x + covers.w, clip.x + clip.w)
+				local bottom = math.min(covers.y + covers.h, clip.y + clip.h)
+				if right <= left or bottom <= top then
+					break
+				end
+				covers = rect(left, top, right, bottom)
+			end
+			at = at.Parent
+		end
+	end
+end
+
+local lists: { [ScrollingFrame]: Vector2 } = {}
+for _, object in root:QueryDescendants("ScrollingFrame") do
+	if drawnAtAll(object) then
+		lists[object :: ScrollingFrame] = (object :: ScrollingFrame).CanvasPosition
+	end
+end
+local function scrollAll(to: (ScrollingFrame, Vector2) -> Vector2)
+	for list, was in lists do
+		list.CanvasPosition = to(list, was)
+	end
+	-- For the layout to follow.
+	task.wait()
+	task.wait()
+end
+scrollAll(function()
+	return Vector2.zero
+end)
+findCuts()
+scrollAll(function(list)
+	return (list.AbsoluteCanvasSize - list.AbsoluteWindowSize):Max(Vector2.zero)
+end)
+findCuts()
+scrollAll(function(_, was)
+	return was
+end)
+local measured, scrolled = 0, 0
+for _ in outlines do
+	measured += 1
+end
+for _ in lists do
+	scrolled += 1
+end
+
+return HttpService:JSONEncode({
+	screen = { x = screen.X, y = screen.Y },
+	items = items,
+	containers = order,
+	outlines = { measured = measured, lists = scrolled, cuts = cuts },
+})

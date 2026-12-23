@@ -146,10 +146,8 @@ return function(): any
 		},
 		Position = UDim2.fromOffset(edge, edge),
 		Size = UDim2.new(1, -edge * 2, 1, -edge * 2),
+		pad = { right = 4 },
 		frame = { Name = "BuildMenu" },
-		New("UIPadding")({
-			PaddingRight = UDim.new(0, 4),
-		}),
 		New("UIListLayout")({
 			SortOrder = Enum.SortOrder.LayoutOrder,
 			Padding = UDim.new(0, layout.gap),

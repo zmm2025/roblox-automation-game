@@ -1,8 +1,10 @@
 // Decides which icons and labels should share a centre line, from what align.luau measured in the playtest, and lists
-// the ones that don't. See `align` in README.md.
+// the ones that don't, and the outlines that a list or anything else that clips cuts off. See `align` in README.md.
 
 /** How far apart, in pixels at the current scale, two centres may be before it counts as a fault. */
 export const TOLERANCE = 1.5;
+// How far past a clip's edge, in pixels, an outline may be before it counts as cut: less than a pixel can't be seen.
+const CUT = 0.5;
 // A box this close to its container's centre was meant to be centred in it.
 const CENTRED = 0.5;
 // A box this close to its container's centre, but not within CENTRED, looks nudged off it by hand.
@@ -55,12 +57,29 @@ export function findFaults(measured, tolerance = TOLERANCE) {
 			// Things side by side along the other axis, overlapping on this one, share a centre line on this one: an
 			// icon beside its label shares their middle height. The other axis's overlap must be small, and this one's
 			// large.
+			const beside = (a, b) =>
+				apart(a.box, b.box, other(axis)) &&
+				overlap(a.box, b.box, axis) >= 0.5 &&
+				centres(a, axis) &&
+				centres(b, axis);
+			// An icon beside two lines or more, one over the other, is centred on the block of them, not on each line.
+			const blocks = new Map();
+			for (const icon of items) {
+				if (icon.kind === "text") continue;
+				const lines = items.filter((item) => item.kind === "text" && beside(icon, item));
+				if (!lines.some((a) => lines.some((b) => a !== b && apart(a.box, b.box, axis)))) continue;
+				blocks.set(icon, lines);
+				const from = Math.min(...lines.map((line) => start(line.drawn, axis)));
+				const to = Math.max(...lines.map((line) => start(line.drawn, axis) + extent(line.drawn, axis)));
+				pairs++;
+				fault(icon, axis, centre(icon.drawn, axis), (from + to) / 2, `beside ${lines.map(name).join(" and ")}`);
+			}
 			for (let i = 0; i < items.length; i++) {
 				for (let j = i + 1; j < items.length; j++) {
 					const [a, b] = [items[i], items[j]];
 					if (a.kind === "text" && b.kind === "text") continue;
-					if (!apart(a.box, b.box, other(axis)) || overlap(a.box, b.box, axis) < 0.5) continue;
-					if (!centres(a, axis) || !centres(b, axis)) continue;
+					if (!beside(a, b)) continue;
+					if (blocks.get(a)?.includes(b) || blocks.get(b)?.includes(a)) continue;
 					pairs++;
 					fault(a, axis, centre(a.drawn, axis), centre(b.drawn, axis), `beside ${name(b)}`);
 				}
@@ -92,6 +111,37 @@ export function findFaults(measured, tolerance = TOLERANCE) {
 		}
 	}
 	return { faults, pairs, items: measured.items, containers: measured.containers.length };
+}
+
+/**
+ * The outlines cut off in one measurement, together for each edge that cuts: { clip, edge, past, paths }, with the
+ * furthest any goes past it.
+ */
+export function findCuts(measured, tolerance = CUT) {
+	const found = new Map();
+	for (const { path, clip, edge, past } of measured.outlines.cuts) {
+		if (past <= tolerance) continue;
+		const key = `${clip}|${edge}`;
+		const cut = found.get(key) ?? { clip, edge, past: 0, paths: [] };
+		cut.past = Math.max(cut.past, round(past));
+		cut.paths.push(path);
+		found.set(key, cut);
+	}
+	return [...found.values()];
+}
+
+/** One line per edge that cuts outlines off, for the terminal. */
+export function describeCuts(cuts, { measured, lists }) {
+	const lines = cuts.map(({ clip, edge, past, paths }) => {
+		const names = paths.map((path) => (path.startsWith(`${clip}.`) ? path.slice(clip.length + 1) : path));
+		const shown = names.slice(0, 5).join(", ") + (names.length > 5 ? ` and ${names.length - 5} more` : "");
+		return `${clip}: cuts off ${paths.length} outline${paths.length === 1 ? "" : "s"} at its ${edge} edge, by up to ${past} px: ${shown}`;
+	});
+	lines.push(
+		`Outlines cut off at ${cuts.length} edge${cuts.length === 1 ? "" : "s"}, of ${measured} outlines in something ` +
+			`that clips, with ${lists} list${lists === 1 ? "" : "s"} scrolled to both ends.`,
+	);
+	return lines.join("\n");
 }
 
 /** One line per fault, for the terminal. */
