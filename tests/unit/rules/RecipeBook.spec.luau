@@ -144,6 +144,19 @@ describe("RecipeBook", function()
 		expect(RecipeBook.questTarget(nil)).toBe(nil)
 	end)
 
+	it("gives a picture line for each boosted recipe a quest has just unlocked, and none on joining", function()
+		local before = { crack_geode_rare = true }
+		local now = { "crack_geode_rare", "boost_sun_prism" }
+		expect(RecipeBook.newLines(before, now, true)).toEqual({})
+		expect(RecipeBook.newLines(before, now, false)).toEqual({
+			{ recipe = "boost_sun_prism", inputs = { "prism_lens", "sunstone_bar" }, output = "sun_prism", count = 2 },
+		})
+		-- The rarer gems only change chances, so they have no line.
+		expect(RecipeBook.newLines({}, { "crack_geode_rare" }, false)).toEqual({})
+		-- Two at once give two lines.
+		expect(#RecipeBook.newLines({}, { "boost_volt_coil", "boost_magma_cell" }, false)).toBe(2)
+	end)
+
 	it("says which layer an ingredient from another layer comes from", function()
 		expect(RecipeBook.fromLayer("sunstone_bar", "sun_prism")).toBe(1)
 		expect(RecipeBook.fromLayer("prism_lens", "sun_prism")).toBe(nil)

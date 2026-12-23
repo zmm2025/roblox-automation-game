@@ -181,6 +181,30 @@ function RecipeBook.page(itemId: string, unlocked: { [string]: boolean }?): Page
 	return { item = itemId, value = if def then def.value else 0, ways = ways, uses = uses }
 end
 
+-- A boosted recipe in pictures, for the tip when a quest unlocks it: what goes in, and what comes out and how many.
+export type Line = { recipe: string, inputs: { string }, output: string, count: number }
+
+-- The boosted recipes in `now` that weren't in `before`, as lines, in the order of `now`. None on `first`, the message on
+-- joining, as those were unlocked before. None for one that only changes chances, such as the rarer gems.
+function RecipeBook.newLines(before: { [string]: boolean }, now: { string }, first: boolean): { Line }
+	local lines: { Line } = {}
+	if first then
+		return lines
+	end
+	for _, id in now do
+		local recipe = Lookup.recipes[id]
+		local made = if recipe and recipe.outputs then recipe.outputs[1] else nil
+		if not before[id] and made then
+			local inputs = {}
+			for _, input in recipe.inputs do
+				table.insert(inputs, input.item)
+			end
+			table.insert(lines, { recipe = id, inputs = inputs, output = made.item, count = made.count })
+		end
+	end
+	return lines
+end
+
 -- What the player may see of an item in the Collection.
 export type Seen = {
 	-- Its picture in colour: only once it has been found, so finding it is still a moment.

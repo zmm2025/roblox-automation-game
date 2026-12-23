@@ -1424,7 +1424,7 @@ return function(): any
 		for index, input in way.inputs do
 			if index > 1 then
 				add(function(at)
-					return Sign("+", at)
+					return Sign(Strings.inspect.plus, at)
 				end)
 			end
 			add(function(at)
@@ -1440,7 +1440,7 @@ return function(): any
 		end
 		if #way.inputs > 0 then
 			add(function(at)
-				return Sign("→", at)
+				return Sign(Strings.inspect.arrow, at)
 			end)
 		end
 		-- What is dug says where with a layer badge under the Drill, in place of words.
@@ -1456,7 +1456,7 @@ return function(): any
 			})
 		end)
 		add(function(at)
-			return Sign("→", at)
+			return Sign(Strings.inspect.arrow, at)
 		end)
 		add(function(at)
 			return Part({ kind = "out", item = item, count = way.count, order = at, size = layout.wayIcon })
