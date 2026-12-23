@@ -69,6 +69,10 @@ describe("random factories", function()
 	-- Saves made before paused was saved have no seventh entry, and those made since have 1 there for a paused one. Both
 	-- must load the way a rejoin loads them.
 	it("loads old and new saves through the wire", function()
+		-- One saved building, which mixes names and numbers.
+		local function saved(...: any): { any }
+			return { ... }
+		end
 		local function load(floors: any): { [string]: boolean }
 			local world = Sim.new(Content)
 			world:addPlot(1, 1)
@@ -81,10 +85,15 @@ describe("random factories", function()
 			end
 			return paused
 		end
-		local old: any = { { { "drill", 11, 17, 2, 1 }, { "belt", 11, 19, 2, 1 }, { "forge", 11, 20, 2, 1 } } }
+		local old = { { saved("drill", 11, 17, 2, 1), saved("belt", 11, 19, 2, 1), saved("forge", 11, 20, 2, 1) } }
 		expect(load(old)).toEqual({ drill = false, belt = false, forge = false })
-		local new: any =
-			{ { { "drill", 11, 17, 2, 1, 0, 1 }, { "belt", 11, 19, 2, 1, 0, 1 }, { "forge", 11, 20, 2, 1, 0, 1 } } }
+		local new = {
+			{
+				saved("drill", 11, 17, 2, 1, 0, 1),
+				saved("belt", 11, 19, 2, 1, 0, 1),
+				saved("forge", 11, 20, 2, 1, 0, 1),
+			},
+		}
 		-- A belt can't be paused, so its flag is dropped.
 		expect(load(new)).toEqual({ drill = true, belt = false, forge = true })
 	end)
