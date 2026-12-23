@@ -37,7 +37,7 @@ Input rules:
 - The character walks freely in build mode. Never lock movement or the camera.
 - One-finger drag on empty space is always the camera. Touches on UI never reach the world.
 - After placing, keep the same part and rotation selected.
-- Disable the default Backpack so number keys are free. Set `DevEnableMouseLock = false`. Base WalkSpeed is ~22, with no sprint.
+- Disable the default Backpack so number keys are free. Turn mouse lock off (`StarterPlayer.EnableMouseLockOption = false`), so Shift never locks the camera and Shift-click stays free for the Clear tool. Base WalkSpeed is 16, with no sprint.
 - Reserved keys never bound: `Esc`, `F9`, `F11`, `F12`, `/`, `I`, `O`, arrow keys. `Esc` stays Roblox's: when it opens Roblox's menu the game closes its own screen and puts a build tool away.
 - No key opens a menu by being the last one used, and `M` and `P` are free: each menu has its own key or button.
 - `ProximityPrompt`s are hidden while in build mode.

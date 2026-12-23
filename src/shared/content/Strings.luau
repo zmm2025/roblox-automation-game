@@ -3,7 +3,6 @@
 return {
 	game = {
 		title = "Deepbelt",
-		tagline = "Drill deeper. Build wilder. Get rich.",
 		shortDescription = "Build a glowing underground belt factory and smash through new layers.",
 	},
 
