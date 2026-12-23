@@ -37,6 +37,7 @@ local Text = require(ReplicatedStorage.Shared.util.Text)
 local SparkShop = require("../SparkShop")
 local Theme = require("../Theme")
 local Tooltip = require("../components/Tooltip")
+local TouchArea = require("../components/TouchArea")
 local Vide = require(ReplicatedStorage.Packages.Vide)
 local Viewport = require("../Viewport")
 local Visuals = require(ReplicatedStorage.Shared.content.Visuals)
@@ -57,12 +58,15 @@ local REGULAR = {
 	cardIcon = 62,
 	cardName = 14,
 	chip = 24,
+	chipText = 14.88,
 	pip = 17,
 	gap = 10,
 	strip = 54,
 	layerTitle = 24,
 	big = 96,
 	name = 30,
+	-- A variant's row: how tall it is, how tall its chip and reward are drawn as if it were, and its words.
+	rowTall = 34,
 	row = 34,
 	rowText = 18,
 	back = 40,
@@ -79,7 +83,7 @@ local COMPACT = {
 	pad = 8,
 	header = 44,
 	title = 19,
-	small = 12,
+	small = 13,
 	bar = 14,
 	barWidth = 190,
 	claimAll = 118,
@@ -90,22 +94,25 @@ local COMPACT = {
 	cardIcon = 40,
 	cardName = 0,
 	chip = 20,
+	chipText = 13,
 	pip = 11,
 	gap = 6,
 	strip = 34,
 	layerTitle = 15,
 	big = 54,
 	name = 19,
-	row = 24,
-	rowText = 12,
+	-- Tall enough for a thumb.
+	rowTall = 50,
+	row = 34,
+	rowText = 13,
 	back = 28,
 	wayIcon = 38,
 	wayColumn = 54,
 	wayGap = 2,
-	wayNote = 12,
+	wayNote = 13,
 	wayCount = 13,
 	sign = 26,
-	partName = 12,
+	partName = 13,
 	useIcon = 34,
 }
 
@@ -462,7 +469,7 @@ return function(): any
 					Name = "Locked",
 					Text = Text.fill(Strings.codex.luckLocked, { layer = luckLayer, quest = luckNumber }),
 					size = layout.small,
-					fit = true,
+					fit = not compact,
 					Visible = function()
 						return not luckOpen()
 					end,
@@ -540,21 +547,29 @@ return function(): any
 			Activated = SparkShop.open,
 			Tooltip.attach(SparkShop.tooltip),
 			Anchors.set("codexSparks"),
-			New("UIListLayout")({
-				FillDirection = Enum.FillDirection.Horizontal,
-				VerticalAlignment = Enum.VerticalAlignment.Center,
-				Padding = UDim.new(0, 6),
-			}),
+			TouchArea.attach({ onActivated = SparkShop.open }),
 			New("UIScale")({ Motion.popWhen(Store.sparksLanded, 1.25) }),
-			Icon({ name = "sparks", size = layout.funds, LayoutOrder = 1 }),
-			Label({
-				Text = function()
-					return NumberFormat.commas(Store.sparks())
-				end,
-				size = layout.funds * 0.8,
+			-- In a frame of its own, so that the area that takes touches isn't laid out with it.
+			New("Frame")({
+				Name = "Inside",
+				BackgroundTransparency = 1,
 				AutomaticSize = Enum.AutomaticSize.X,
 				Size = UDim2.fromScale(0, 1),
-				LayoutOrder = 2,
+				New("UIListLayout")({
+					FillDirection = Enum.FillDirection.Horizontal,
+					VerticalAlignment = Enum.VerticalAlignment.Center,
+					Padding = UDim.new(0, 6),
+				}),
+				Icon({ name = "sparks", size = layout.funds, LayoutOrder = 1 }),
+				Label({
+					Text = function()
+						return NumberFormat.commas(Store.sparks())
+					end,
+					size = layout.funds * 0.8,
+					AutomaticSize = Enum.AutomaticSize.X,
+					Size = UDim2.fromScale(0, 1),
+					LayoutOrder = 2,
+				}),
 			}),
 		}),
 		Pressable({
@@ -607,7 +622,8 @@ return function(): any
 
 	-- One variant of an item as a chip: its symbol in its colour once found, and a faint dark one until then. While its
 	-- reward is waiting it glows in its colour and pulses, glow and symbol as one piece, and tapping it claims that
-	-- variant alone, with the Sparks flying from it. Tapped any other time it does `otherwise`, if anything.
+	-- variant alone, with the Sparks flying from it. Tapped any other time it does `otherwise`, if anything. On a phone,
+	-- where it is far too small for a finger, it only shows: tapping the card opens the item's page, and its rows claim.
 	local function VariantChip(item: string, index: number, size: number, more: { [any]: any }): any
 		local variant = Content.variants[index]
 		local mark = markOf(variant.id)
@@ -637,16 +653,8 @@ return function(): any
 		end
 		local props: { [any]: any } = {
 			Name = variant.id,
-			Text = "",
-			AutoButtonColor = false,
 			BackgroundTransparency = 1,
-			Selectable = false,
 			Size = UDim2.fromOffset(size, size),
-			Activated = function()
-				if not claim(item, index, chip) and otherwise then
-					otherwise()
-				end
-			end,
 			Vide.action(function(instance)
 				chip = instance :: GuiObject
 			end),
@@ -691,6 +699,19 @@ return function(): any
 				props[key] = value
 			end
 		end
+		if compact then
+			return New("Frame")(props)
+		end
+		local function press()
+			if not claim(item, index, chip) and otherwise then
+				otherwise()
+			end
+		end
+		props.Text = ""
+		props.AutoButtonColor = false
+		props.Selectable = false
+		props.Activated = press
+		table.insert(props, TouchArea.attach({ onActivated = press }))
 		return New("TextButton")(props)
 	end
 
@@ -824,7 +845,7 @@ return function(): any
 						end
 						return Text.fill(Strings.codex.claimSparks, { count = sparks })
 					end,
-					size = layout.chip * 0.62,
+					size = layout.chipText,
 					AutomaticSize = Enum.AutomaticSize.X,
 					Size = UDim2.fromScale(0, 1),
 					LayoutOrder = 2,
@@ -982,7 +1003,7 @@ return function(): any
 								{ count = current().found, target = current().total }
 							)
 						end,
-						size = layout.layerTitle * 0.8,
+						size = math.max(layout.layerTitle * 0.8, 13),
 						color = function()
 							return if current().complete then Theme.colors.gold else Theme.colors.muted
 						end,
@@ -1136,7 +1157,8 @@ return function(): any
 					local now = state()
 					return if now and now.found then 0.88 else 0.95
 				end,
-				Size = UDim2.new(1, 0, 0, layout.row),
+				Size = UDim2.new(1, 0, 0, layout.rowTall),
+				TouchArea.mark(),
 				Activated = function()
 					claim(Vide.untrack(selected), index, chip)
 				end,
@@ -1208,7 +1230,7 @@ return function(): any
 						local now = state()
 						return if now and now.found then Strings.codex.found else Strings.codex.notFound
 					end,
-					size = math.max(layout.rowText * 0.9, 12.5),
+					size = math.max(layout.rowText * 0.9, 13),
 					font = "bodyHeavy",
 					color = function()
 						local now = state()
@@ -1407,7 +1429,8 @@ return function(): any
 					size = layout.partName,
 					fit = true,
 					TextWrapped = true,
-					Size = UDim2.new(1, 4, 0, layout.partName * 2 + 2),
+					-- Room for the longest word at that size, a little past a phone's narrow column.
+					Size = UDim2.new(1, if compact then 9 else 4, 0, layout.partName * 2 + 2),
 					TextYAlignment = Enum.TextYAlignment.Top,
 					New("UITextSizeConstraint")({ MaxTextSize = layout.partName }),
 				}),

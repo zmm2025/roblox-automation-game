@@ -24,7 +24,7 @@ local Viewport = require("../Viewport")
 local Wording = require("../Wording")
 
 local REGULAR = { row = 56, gap = 6, icon = 40, text = 22, small = 17, badge = 34, arrow = 44, head = 48, reward = 34 }
-local COMPACT = { row = 36, gap = 4, icon = 26, text = 15, small = 12, badge = 22, arrow = 30, head = 32, reward = 22 }
+local COMPACT = { row = 36, gap = 4, icon = 26, text = 15, small = 13, badge = 22, arrow = 30, head = 32, reward = 22 }
 
 type State = "done" | "now" | "later"
 

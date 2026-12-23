@@ -27,7 +27,7 @@ local ARMED_SECONDS = 4
 
 -- Sized to fit the window's body: 456 design pixels high, or 230 on a phone.
 local REGULAR = { gain = 56, text = 24, small = 19, column = 320, columnHeight = 128, button = 76, gap = 12, pad = 10 }
-local COMPACT = { gain = 30, text = 15, small = 12, column = 236, columnHeight = 62, button = 44, gap = 5, pad = 6 }
+local COMPACT = { gain = 30, text = 15, small = 13, column = 236, columnHeight = 62, button = 44, gap = 5, pad = 6 }
 
 local function gain(): number
 	return Recore.gain({ cash = 0, lifetime = Store.lifetime(), shards = Store.shards(), sparks = 0, carry = 0 })
