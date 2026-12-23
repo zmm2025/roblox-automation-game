@@ -297,14 +297,14 @@ add("bulb", GOLD, function(main, dark, light)
 	})
 end)
 
--- A list, for the quest list.
+-- A list, for the quest list. Its dots are all bright, as it shows on purple and navy.
 add("list", WHITE, function(main)
 	return {
 		disc(20, 26, 16, GREEN),
 		box(62, 26, 56, 12, main, 0, 0.5),
 		disc(20, 50, 16, GOLD),
 		box(62, 50, 56, 12, main, 0, 0.5),
-		disc(20, 74, 16, SLATE),
+		disc(20, 74, 16, CYAN),
 		box(62, 74, 56, 12, main, 0, 0.5),
 	}
 end)

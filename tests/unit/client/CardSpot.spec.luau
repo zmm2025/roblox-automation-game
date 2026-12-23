@@ -34,6 +34,8 @@ local LANE = { regular = 330, compact = 220 }
 -- 0.7 times as big on a phone. See hud/InspectCard.
 local PART = { x = 300, y = 236 }
 local POINTED = { x = 300, y = 130 }
+-- The tallest for something pointed at: a Crafter's, with its two inputs one under the other and an Upgrade button.
+local CRAFTER = { x = 300, y = 212 }
 -- An ore rock's card, the shortest.
 local SHORT = { x = 300, y = 84 }
 local COMPACT = 0.7
@@ -197,7 +199,7 @@ describe("CardSpot", function()
 					{ x = hud.screen.x + 40, y = hud.screen.y - 10 },
 				}
 			do
-				for _, card in { POINTED, SHORT } do
+				for _, card in { CRAFTER, POINTED, SHORT } do
 					local size = sizeOf(hud, card)
 					local spot = CardSpot.beside(hud, size, point)
 					expect(table.concat(coveredBy(hud, spot, size), ", ")).toBe("")
@@ -244,7 +246,7 @@ describe("CardSpot", function()
 			-- The find card and the tip over the bar, in the middle, as hud/Lane stacks them.
 			local notices = { left = bar.left + 40, top = bar.top - 160, right = bar.right - 40, bottom = bar.top - 8 }
 			hud.extra = { notices }
-			local size = sizeOf(hud, POINTED)
+			local size = sizeOf(hud, CRAFTER)
 			for x = 0, hud.screen.x, 40 do
 				for _, y in { bar.top - 60, bar.top - 20, (bar.top + bar.bottom) / 2 } do
 					local spot = CardSpot.pointer(hud, size, { x = x, y = y })
@@ -264,7 +266,7 @@ describe("CardSpot", function()
 		for _, screen in SCREENS do
 			local hud = hudFor(screen, false)
 			local placed = hud.placed
-			local size = sizeOf(hud, POINTED)
+			local size = sizeOf(hud, CRAFTER)
 			for x = 0, 200, 20 do
 				for y = 0, hud.screen.y / 2, 20 do
 					local spot = CardSpot.pointer(hud, size, { x = x, y = y })
@@ -284,7 +286,7 @@ describe("CardSpot", function()
 		for _, screen in SCREENS do
 			local hud = hudFor(screen, false)
 			local placed = hud.placed
-			local size = sizeOf(hud, POINTED)
+			local size = sizeOf(hud, CRAFTER)
 			for x = 0, hud.screen.x, 40 do
 				for y = 0, hud.screen.y / 2, 20 do
 					local spot = CardSpot.pointer(hud, size, { x = x, y = y })
@@ -305,7 +307,7 @@ describe("CardSpot", function()
 			local hud = hudFor(screen, false)
 			local hammer = HudLayout.hammer(hud.compact, hud.screen.x, hud.screen.y, hud.jump)
 			hud.extra = { hammer }
-			local size = sizeOf(hud, POINTED)
+			local size = sizeOf(hud, CRAFTER)
 			for x = 0, hud.screen.x, 40 do
 				for y = hud.screen.y / 2, hud.screen.y, 20 do
 					local spot = CardSpot.pointer(hud, size, { x = x, y = y })
