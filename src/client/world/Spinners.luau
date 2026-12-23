@@ -1,4 +1,3 @@
-local FrameProbe = require("../FrameProbe")
 --!strict
 -- Turns everything tagged WorldSpin, and floats everything tagged WorldBob up and down. A part's SpinSpeed attribute is in
 -- radians per second, and it turns about its pivot, along its SpinAxis. A bobbing part slides along its BobAxis, between
@@ -6,6 +5,10 @@ local FrameProbe = require("../FrameProbe")
 
 local CollectionService = game:GetService("CollectionService")
 local RunService = game:GetService("RunService")
+
+local Eye = require("../factory/Eye")
+local InView = require("./InView")
+local FrameProbe = require("../FrameProbe")
 
 local Spinners = {}
 
@@ -23,6 +26,8 @@ type Bobber = {
 	high: number,
 	-- So that they don't all go up and down together.
 	phase: number,
+	-- How far from its rest it can reach.
+	radius: number,
 }
 
 type Spinner = {
@@ -31,7 +36,14 @@ type Spinner = {
 	-- How it was built.
 	pivot: CFrame,
 	offset: CFrame,
+	-- How far from its pivot it can reach.
+	radius: number,
 }
+
+local function couldSee(at: Vector3, radius: number, eye: Vector3, look: Vector3): boolean
+	local from = at - eye
+	return InView.could(from:Dot(look), from.Magnitude, radius, Eye.cone)
+end
 
 function Spinners.start()
 	local spinners: { [BasePart]: Spinner } = {}
@@ -45,6 +57,7 @@ function Spinners.start()
 				axis = if typeof(axis) == "Vector3" then axis else Vector3.yAxis,
 				pivot = pivot,
 				offset = pivot:ToObjectSpace(instance.CFrame),
+				radius = (instance.Position - pivot.Position).Magnitude + instance.Size.Magnitude / 2,
 			}
 		end
 	end
@@ -69,6 +82,10 @@ function Spinners.start()
 				low = if type(low) == "number" then low else 0,
 				high = if type(high) == "number" then high else 0,
 				phase = (rest.X + rest.Z) * 0.1,
+				radius = instance.Size.Magnitude / 2 + math.max(
+					math.abs(if type(low) == "number" then low else 0),
+					math.abs(if type(high) == "number" then high else 0)
+				),
 			}
 		end
 	end
@@ -90,16 +107,21 @@ function Spinners.start()
 		table.clear(parts)
 		table.clear(cframes)
 		local eye = camera.CFrame.Position
+		local look = camera.CFrame.LookVector
 		local now = os.clock()
+		-- One off the screen stays where it is until it could be on it. Where it should be depends only on the time, so
+		-- it is right again from the first frame it could be seen.
 		for part, spinner in spinners do
-			if (spinner.pivot.Position - eye).Magnitude < REACH then
+			local at = spinner.pivot.Position
+			if (at - eye).Magnitude < REACH and couldSee(at, spinner.radius, eye, look) then
 				local angle = now * spinner.speed % (2 * math.pi)
 				table.insert(parts, part)
 				table.insert(cframes, spinner.pivot * CFrame.fromAxisAngle(spinner.axis, angle) * spinner.offset)
 			end
 		end
 		for part, bobber in bobbers do
-			if (bobber.rest.Position - eye).Magnitude < REACH then
+			local at = bobber.rest.Position
+			if (at - eye).Magnitude < REACH and couldSee(at, bobber.radius, eye, look) then
 				local through = 0.5 + 0.5 * math.sin(now * BOB_SPEED + bobber.phase)
 				table.insert(parts, part)
 				table.insert(

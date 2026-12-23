@@ -1,4 +1,3 @@
-local FrameProbe = require("../FrameProbe")
 --!strict
 -- Helps the player find their own character among the Drills, machines and ore nodes round it on every layer: a soft
 -- pool of white light on the floor under its feet, in a colour no layer, machine or ore uses. The character itself has
@@ -8,6 +7,8 @@ local FrameProbe = require("../FrameProbe")
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
+
+local FrameProbe = require("../FrameProbe")
 
 local Standout = {}
 

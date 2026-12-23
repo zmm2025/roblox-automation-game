@@ -680,18 +680,20 @@ function Items.where(plotIndex: number, uid: number): Vector3?
 	if plot == nil or record == nil then
 		return nil
 	end
-	return record.before:Lerp(record.after, plot.alpha).Position
+	return record.before.Position:Lerp(record.after.Position, plot.alpha)
 end
 
 -- The drawn item nearest a ray, within `reach` studs of it, on any plot: its item id, its variant id and where it is.
 -- For saying what something on a belt is.
+-- Where an item is drawn is found here from the two places alone, without the turn between them: a Vector3 costs
+-- nothing to make and a CFrame does, and these look at every item on every frame the pointer is over the world.
 function Items.nearestTo(ray: Ray, reach: number): (string?, string?, Vector3?)
 	local direction = ray.Direction.Unit
 	local bestId, bestVariant, bestAt, bestAlong = nil, nil, nil, math.huge
 	for _, plot in plots do
 		for _, record in plot.records do
 			if record.leaving == 0 then
-				local at = record.before:Lerp(record.after, plot.alpha).Position
+				local at = record.before.Position:Lerp(record.after.Position, plot.alpha)
 				local from = at - ray.Origin
 				local along = from:Dot(direction)
 				if along > 0 and along < bestAlong and (from - direction * along).Magnitude <= reach then
@@ -715,7 +717,7 @@ function Items.nearestAt(plotIndex: number, at: Vector3, reach: number): (number
 	local bestUid, bestId, bestVariant, bestAt, bestDistance = nil, nil, nil, nil, reach
 	for uid, record in plot.records do
 		if record.leaving == 0 then
-			local where = record.before:Lerp(record.after, plot.alpha).Position
+			local where = record.before.Position:Lerp(record.after.Position, plot.alpha)
 			local flat = Vector3.new(where.X - at.X, 0, where.Z - at.Z).Magnitude
 			if flat <= bestDistance and math.abs(where.Y - at.Y) < 3 then
 				bestUid, bestId, bestAt, bestDistance = uid, record.kind.id, where, flat
@@ -734,7 +736,7 @@ function Items.info(plotIndex: number, uid: number): (string?, string?, Vector3?
 		return nil, nil, nil
 	end
 	local variant = if record.aura then record.aura.variant else PLAIN
-	return record.kind.id, variant, record.before:Lerp(record.after, plot.alpha).Position
+	return record.kind.id, variant, record.before.Position:Lerp(record.after.Position, plot.alpha)
 end
 
 -- A drawn rare item of a variant on a plot: the nearest to `near`, or any. Its uid and where it is.
@@ -747,7 +749,7 @@ function Items.findRare(plotIndex: number, variantId: string, near: Vector3?): (
 	for uid, record in plot.records do
 		local aura = record.aura
 		if aura and aura.variant == variantId then
-			local at = record.before:Lerp(record.after, plot.alpha).Position
+			local at = record.before.Position:Lerp(record.after.Position, plot.alpha)
 			local distance = if near then (at - near).Magnitude else 0
 			if distance < bestDistance then
 				bestUid, bestAt, bestDistance = uid, at, distance

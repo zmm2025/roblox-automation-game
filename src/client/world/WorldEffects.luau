@@ -9,6 +9,8 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Comfort = require("../state/Comfort")
+local Eye = require("../factory/Eye")
+local InView = require("./InView")
 local LayerPalettes = require(ReplicatedStorage.Shared.LayerPalettes)
 local Visuals = require(ReplicatedStorage.Shared.content.Visuals)
 local FrameProbe = require("../FrameProbe")
@@ -25,11 +27,22 @@ local BRIGHT = Color3.new():Lerp(Color3.new(1, 1, 1), Visuals.glowBrightness)
 
 -- The colour each pulsing part was built with, or has been given since.
 local colors: { [BasePart]: Color3 } = {}
+-- Where each pulsing part is and how far it reaches from there, for telling whether it could be on screen. They are
+-- the floors and walls of the world, so they stay put, but for a Core that grows: that gives its parts a new colour
+-- too, which looks at them again. The slack covers a part that bobs or turns.
+type Shape = { position: Vector3, radius: number }
+local shapes: { [BasePart]: Shape } = {}
+local SLACK_STUDS = 4
+
+local function shapeOf(part: BasePart): Shape
+	return { position = part.Position, radius = part.Size.Magnitude / 2 + SLACK_STUDS }
+end
 
 -- Gives a pulsing part another colour to pulse from.
 function WorldEffects.setPulseColor(part: BasePart, color: Color3)
 	if colors[part] then
 		colors[part] = color
+		shapes[part] = shapeOf(part)
 	end
 	part.Color = color
 end
@@ -38,6 +51,7 @@ local function startPulses()
 	local function add(instance: Instance)
 		if instance:IsA("BasePart") then
 			colors[instance] = instance.Color
+			shapes[instance] = shapeOf(instance)
 		end
 	end
 	for _, instance in CollectionService:GetTagged(PULSE_TAG) do
@@ -46,6 +60,7 @@ local function startPulses()
 	CollectionService:GetInstanceAddedSignal(PULSE_TAG):Connect(add)
 	CollectionService:GetInstanceRemovedSignal(PULSE_TAG):Connect(function(instance)
 		colors[instance :: BasePart] = nil
+		shapes[instance :: BasePart] = nil
 	end)
 
 	local elapsed = 0
@@ -55,9 +70,19 @@ local function startPulses()
 			return
 		end
 		elapsed = 0
+		local camera = workspace.CurrentCamera
+		local eye = if camera then camera.CFrame.Position else Eye.position
+		local look = Eye.look
 		local clock = os.clock() / PULSE_SECONDS
 		for part, color in colors do
-			local wave = math.sin((clock - part.Position.Y / PULSE_STUDS) * 2 * math.pi)
+			-- One that can't be on screen keeps its colour until it could be. Its colour depends only on the time, so it
+			-- is right again from the next step on.
+			local shape = shapes[part]
+			local from = shape.position - eye
+			if not InView.could(from:Dot(look), from.Magnitude, shape.radius, Eye.cone) then
+				continue
+			end
+			local wave = math.sin((clock - shape.position.Y / PULSE_STUDS) * 2 * math.pi)
 			if wave >= 0 then
 				part.Color = color:Lerp(BRIGHT, wave * 0.6)
 			else
