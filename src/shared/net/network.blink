@@ -7,7 +7,8 @@ option ClientOutput = "../../../build/net/Client.luau"
 -- Factories -----------------------------------------------------------------------------------------------------------
 
 -- Wire.luau turns these into the simulation's commands and back. Kinds of building, items, variants and recipes are numbered
--- by their place in the content tables. `config` carries a sorter's filter.
+-- by their place in the content tables. `config` carries a sorter's filter. `paused` is set for a paused drill, machine or
+-- generator, as a saved factory or a copy of one has it.
 struct Building {
 	typeIndex: u16,
 	floor: u8,
@@ -15,7 +16,8 @@ struct Building {
 	z: u8,
 	rot: u8,
 	tier: u8,
-	config: u16
+	config: u16,
+	paused: boolean?
 }
 
 enum Command = "kind" {

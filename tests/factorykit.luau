@@ -112,6 +112,8 @@ export type Result = {
 	accepted: number,
 	refusedCount: number,
 	hash: number,
+	-- What stood on the plot at the end.
+	layout: { Types.LayoutBuilding },
 }
 
 -- Failing ---------------------------------------------------------------------------------------------------------
@@ -183,6 +185,8 @@ type Run = {
 	paused: { [any]: any },
 	recorded: { Action },
 	tick: number,
+	-- Something was done since the last tick.
+	acted: boolean,
 }
 
 local current: Run? = nil
@@ -519,6 +523,7 @@ end
 
 local function play(run: Run, action: Action)
 	local kind = action.kind
+	run.acted = true
 	if kind == "request" or kind == "foreign" or kind == "garbage" then
 		local packed = {}
 		for _, command in action.commands or {} do
@@ -527,13 +532,17 @@ local function play(run: Run, action: Action)
 			else
 				local wired = run.wire:pack(resolve(run, command))
 				-- A client can't send what it can't pack, such as a building that isn't in the content.
-				table.insert(packed, wired or { kind = "Place", typeIndex = 250, floor = 1, x = 0, z = 0, rot = 0, tier = 1 })
+				table.insert(
+					packed,
+					wired or { kind = "Place", typeIndex = 250, floor = 1, x = 0, z = 0, rot = 0, tier = 1 }
+				)
 			end
 		end
 		local before = fingerprint(run)
 		local player = if kind == "foreign" then run.stranger else run.player
 		local first = #run.commands
 		local reason = judge(run, player, run.player, packed)
+		action.note = reason
 		if reason == Intake.Reason.Ok then
 			run.accepted += 1
 			for i, command in action.commands or {} do
@@ -709,9 +718,13 @@ local function checkCapacity(plot: Model.Plot)
 	for id, building in plot.byId do
 		local station = building.station
 		if station then
-			check(station.inN >= 0 and station.outN >= 0 and station.burnLeft >= 0 and station.crafts >= 0, "negative", function()
-				return `building {id}: {station.inN} in, {station.outN} out, {station.burnLeft} burning`
-			end)
+			check(
+				station.inN >= 0 and station.outN >= 0 and station.burnLeft >= 0 and station.crafts >= 0,
+				"negative",
+				function()
+					return `building {id}: {station.inN} in, {station.outN} out, {station.burnLeft} burning`
+				end
+			)
 			if station.op == Model.GENERATOR then
 				check(station.inN <= Model.GENERATOR_CAPACITY, "capacity", function()
 					return `generator {id} holds {station.inN} fuel`
@@ -847,9 +860,13 @@ local function tick(run: Run)
 				check(station.inN <= was.inN, "paused", function()
 					return `paused {building.typeId} {building.id} took items in: {was.inN} to {station.inN}`
 				end)
-				check(was.recipe ~= nil or (station.recipe == nil and station.crafts == was.crafts), "paused", function()
-					return `paused {building.typeId} {building.id} started a craft`
-				end)
+				check(
+					was.recipe ~= nil or (station.recipe == nil and station.crafts == was.crafts),
+					"paused",
+					function()
+						return `paused {building.typeId} {building.id} started a craft`
+					end
+				)
 				check(not (was.burnLeft == 0 and station.burnLeft > 0), "paused", function()
 					return `paused generator {building.id} lit fuel`
 				end)
@@ -899,9 +916,11 @@ local function tick(run: Run)
 	handle(run, Progress.applySales(run.data.progress, stats.soldCount))
 	haveCount(run)
 	checkQuest(run)
-	if #run.commands == 0 then
+	-- Working out what the plot is worth takes a while, so only after something could have changed it, and now and then.
+	if hadCommands or run.acted or run.tick % 10 == 0 then
 		checkMoney(run)
 	end
+	run.acted = false
 
 	if run.tick % COMPARE_EVERY == 0 then
 		local hash = world:hash(PLOT)
@@ -923,7 +942,8 @@ local function rngPick<T>(rng: simkit.Rng, list: { T }): T
 end
 
 local function placeCommand(typeId: string, floor: number, x: number, z: number, rot: number, extra: any?): any
-	local command: any = { kind = "Place", typeId = typeId, floor = floor, x = x, z = z, rot = rot, tier = 1, config = 0 }
+	local command: any =
+		{ kind = "Place", typeId = typeId, floor = floor, x = x, z = z, rot = rot, tier = 1, config = 0 }
 	for key, value in extra or {} do
 		command[key] = value
 	end
@@ -944,10 +964,6 @@ local function request(run: Run, commands: { any }): boolean
 end
 
 local MACHINES = { "forge", "forge", "cracker", "assembler" }
-local ITEMS: { string } = {}
-for _, item in Content.items do
-	table.insert(ITEMS, item.id)
-end
 
 -- The way to the Core from a cell: across to it, then down into its top edge.
 local function towardCore(x: number, z: number): number
@@ -963,14 +979,24 @@ local function towardCore(x: number, z: number): number
 end
 
 -- Lays a line of buildings, starting at a cell and going one way, until it runs into something or ends.
-local function walk(run: Run, floor: number, x: number, z: number, dir: number, budget: number)
+-- What uses each item: the machine, and what it makes, if it is always the same.
+local USES: { [string]: { { machine: string, output: string? } } } = {}
+for _, recipe in Content.recipes do
+	local output = if recipe.outputs and #recipe.outputs == 1 then recipe.outputs[1].item else nil
+	for _, input in recipe.inputs do
+		USES[input.item] = USES[input.item] or {}
+		table.insert(USES[input.item], { machine = recipe.machine, output = output })
+	end
+end
+
+local function walk(run: Run, floor: number, x: number, z: number, dir: number, budget: number, carrying: string?)
 	local rng = run.rng
-	local steer = rng(1, 3) > 1
+	local steer = rng(1, 4) > 1
 	for _ = 1, budget do
 		if not Grid.inBounds(x, z) then
 			return
 		end
-		if steer and rng(1, 3) > 1 then
+		if steer and rng(1, 6) > 1 then
 			dir = towardCore(x, z)
 		elseif rng(1, 8) == 1 then
 			dir = (dir + if rng(1, 2) == 1 then 1 else 3) % 4
@@ -992,7 +1018,16 @@ local function walk(run: Run, floor: number, x: number, z: number, dir: number, 
 				z += DZ[dir + 1] * length
 			else
 				if not request(run, { placeCommand("belt", floor, x, z, dir) }) then
-					return
+					-- Runs into another line and joins it, or goes round what is in the way, back one cell.
+					if Placement.at(draftOf(run).view, floor, x, z) ~= nil then
+						return
+					end
+					x -= DX[dir + 1]
+					z -= DZ[dir + 1]
+					dir = (dir + if rng(1, 2) == 1 then 1 else 3) % 4
+					if not request(run, { placeCommand("belt", floor, x, z, dir) }) then
+						return
+					end
 				end
 				x += DX[dir + 1]
 				z += DZ[dir + 1]
@@ -1003,7 +1038,12 @@ local function walk(run: Run, floor: number, x: number, z: number, dir: number, 
 			if isSorter and rng(1, 4) > 1 then
 				config = if rng(1, 5) == 1 then Catalog.ANY_VARIANT else rng(1, #Content.items)
 			end
-			if not request(run, { placeCommand(if isSorter then "sorter" else "splitter", floor, x, z, dir, { config = config }) }) then
+			if
+				not request(
+					run,
+					{ placeCommand(if isSorter then "sorter" else "splitter", floor, x, z, dir, { config = config }) }
+				)
+			then
 				return
 			end
 			-- Carries on out of one side, and maybe another line out of a second.
@@ -1011,7 +1051,7 @@ local function walk(run: Run, floor: number, x: number, z: number, dir: number, 
 			local out = (dir + rngPick(rng, turns)) % 4
 			if rng(1, 3) == 1 then
 				local side = (dir + rngPick(rng, turns)) % 4
-				walk(run, floor, x + DX[side + 1], z + DZ[side + 1], side, budget // 3)
+				walk(run, floor, x + DX[side + 1], z + DZ[side + 1], side, budget // 3, carrying)
 			end
 			dir = out
 			x += DX[dir + 1]
@@ -1054,6 +1094,14 @@ local function walk(run: Run, floor: number, x: number, z: number, dir: number, 
 		elseif roll <= 95 then
 			-- A machine that the line runs into, facing any way.
 			local typeId = rngPick(rng, MACHINES)
+			local uses = carrying and USES[carrying]
+			if uses and rng(1, 4) > 1 then
+				local use = rngPick(rng, uses)
+				typeId = use.machine
+				carrying = use.output
+			else
+				carrying = nil
+			end
 			local def = run.world.catalog.byId[typeId]
 			local rot = rng(0, 3)
 			local width, depth = Grid.size(def.width, def.depth, rot)
@@ -1075,6 +1123,32 @@ local function walk(run: Run, floor: number, x: number, z: number, dir: number, 
 	end
 end
 
+-- A straight drag of belts from a cell to the Core: across, then down into its top edge. False if it doesn't fit.
+local function lineToCore(run: Run, floor: number, x: number, z: number): boolean
+	local goalX, goalZ = CORE_X + run.rng(0, Content.core.width - 1), CORE_Z - 1
+	if z > goalZ then
+		return false
+	end
+	local cells = {}
+	while x ~= goalX do
+		local dir = if x < goalX then 1 else 3
+		table.insert(cells, { x = x, z = z, dir = dir })
+		x += DX[dir + 1]
+	end
+	while true do
+		table.insert(cells, { x = x, z = z, dir = 2 })
+		if z == goalZ then
+			break
+		end
+		z += 1
+	end
+	local list = {}
+	for _, cell in cells do
+		table.insert(list, placeCommand("belt", floor, cell.x, cell.z, cell.dir))
+	end
+	return request(run, list)
+end
+
 -- A Drill on a node, and a line from it.
 local function newLine(run: Run)
 	local rng = run.rng
@@ -1090,7 +1164,10 @@ local function newLine(run: Run)
 	end
 	local outs = Placement.outputs(run.world.catalog.byId.drill, node.x, node.z, rot)
 	local cell = rngPick(rng, outs)
-	walk(run, floor, cell.x + DX[rot + 1], cell.z + DZ[rot + 1], rot, rng(4, 30))
+	if rng(1, 3) == 1 and lineToCore(run, floor, cell.x + DX[rot + 1], cell.z + DZ[rot + 1]) then
+		return
+	end
+	walk(run, floor, cell.x + DX[rot + 1], cell.z + DZ[rot + 1], rot, rng(4, 40), if node.cycle then nil else node.item)
 end
 
 -- A building on the plot, as a cell, or nil.
@@ -1114,11 +1191,21 @@ local function randomAction(run: Run)
 	local rng = run.rng
 	local pick = rng(1, 100)
 	local ref, building = someBuilding(run)
-	if pick <= 22 or ref == nil then
+	-- A player claims a quest that is done, and a new one sells by hand until they can afford to build.
+	local active = Progress.active(run.data.progress)
+	if active and active.met and rng(1, 2) == 1 then
+		act(run, { tick = 0, kind = if rng(1, 4) == 1 then "claimTwice" else "claim" })
+		return
+	elseif run.data.wallet.cash < 1000 and rng(1, 3) == 1 then
+		local node = rngPick(rng, Content.floors[run.data.progress.deepest].nodes)
+		act(run, { tick = 0, kind = "sell", item = node.item, count = rng(1, 40) })
+		return
+	end
+	if pick <= 30 or ref == nil then
 		newLine(run)
-	elseif pick <= 28 then
-		request(run, { { kind = "Remove", ref = ref } })
 	elseif pick <= 33 then
+		request(run, { { kind = "Remove", ref = ref } })
+	elseif pick <= 36 then
 		local floors = run.world:floors(PLOT)
 		local floor = if rng(1, 4) == 1 then rng(1, floors) else building.floor
 		request(run, {
@@ -1134,7 +1221,14 @@ local function randomAction(run: Run)
 	elseif pick <= 38 then
 		-- Turning it round where it stands.
 		request(run, {
-			{ kind = "Move", ref = ref, floor = building.floor, x = building.x, z = building.z, rot = (building.rot + rng(1, 3)) % 4 },
+			{
+				kind = "Move",
+				ref = ref,
+				floor = building.floor,
+				x = building.x,
+				z = building.z,
+				rot = (building.rot + rng(1, 3)) % 4,
+			},
 		})
 	elseif pick <= 45 then
 		local tier = if rng(1, 5) == 1 then rng(0, 5) else building.tier + 1
@@ -1152,10 +1246,11 @@ local function randomAction(run: Run)
 	elseif pick <= 61 then
 		-- A copy of a building, paused or not, next to it.
 		local floor = building.floor
-		local copyOf = placeCommand(building.typeId, floor, building.x + rng(-4, 4), building.z + rng(-4, 4), building.rot, {
-			config = building.config,
-			paused = building.paused or rng(1, 2) == 1,
-		})
+		local copyOf =
+			placeCommand(building.typeId, floor, building.x + rng(-4, 4), building.z + rng(-4, 4), building.rot, {
+				config = building.config,
+				paused = building.paused or rng(1, 2) == 1,
+			})
 		request(run, { copyOf })
 	elseif pick <= 66 then
 		local ids = {}
@@ -1307,6 +1402,7 @@ local function newRun(seed: number, start: string): Run
 		paused = {},
 		recorded = {},
 		tick = 0,
+		acted = false,
 	}
 	return run
 end
@@ -1446,6 +1542,7 @@ function factorykit.run(seed: number, options: Options?): Result
 		accepted = run.accepted,
 		refusedCount = run.refusedCount,
 		hash = if hashOk then hash else 0,
+		layout = run.world:layout(PLOT),
 	}
 end
 

@@ -2,9 +2,11 @@
 //
 //   node scripts/sim.mjs bench [scenario...]
 //   node scripts/sim.mjs render <scenario> <out.svg|png|gif> [--floor 1] [--tick 600] [--frames 60] [--cell 40]
+//   node scripts/sim.mjs random [--seeds 5000] [--from 1] [--ticks 3000] [--fresh]
 //
 // The scenarios are in tools/sim/scenarios.luau. A PNG or GIF needs Edge or Chrome, and a GIF also needs ffmpeg. A GIF
-// plays one tick per frame, in real time.
+// plays one tick per frame, in real time. `random` runs random factories through the server's command path and checks
+// the simulation's rules on every tick (see tests/factorykit.luau). It can be stopped and carries on where it got to.
 
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -13,10 +15,11 @@ import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 
-import { BUILD, ScriptError, main, run } from "./lib.mjs";
+import { BUILD, ScriptError, generateNet, installPackages, main, run } from "./lib.mjs";
 
 const USAGE = `usage: node scripts/sim.mjs bench [scenario...]
-       node scripts/sim.mjs render <scenario> <out.svg|png|gif> [--floor N] [--tick N] [--frames N] [--cell N]`;
+       node scripts/sim.mjs render <scenario> <out.svg|png|gif> [--floor N] [--tick N] [--frames N] [--cell N]
+       node scripts/sim.mjs random [--seeds N] [--from N] [--ticks N] [--fresh]`;
 
 const BROWSERS = [
 	"C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
@@ -84,5 +87,10 @@ await main(async () => {
 	const [command, ...args] = process.argv.slice(2);
 	if (command === "bench") run("lune", ["run", "tools/sim/bench", ...args]);
 	else if (command === "render") await render(args);
+	else if (command === "random") {
+		installPackages();
+		generateNet();
+		run("lune", ["run", "tools/sim/random", ...args]);
+	}
 	else throw new ScriptError(USAGE);
 });

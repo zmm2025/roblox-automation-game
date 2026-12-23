@@ -14,6 +14,8 @@ export type Building = {
 	rot: number,
 	tier: number,
 	config: number,
+	-- A drill, machine or generator that is paused.
+	paused: boolean?,
 }
 
 -- The same as network.blink's.
@@ -27,6 +29,7 @@ export type Command =
 		rot: number,
 		tier: number,
 		config: number,
+		paused: boolean?,
 	}
 	| { kind: "Remove", id: number }
 	| { kind: "Move", id: number, floor: number, x: number, z: number, rot: number }
@@ -119,6 +122,7 @@ local function packBuilding(self: Wire, from: Types.LayoutBuilding): Building?
 			rot = from.rot,
 			tier = tier,
 			config = config,
+			paused = if from.paused == true then true else nil,
 		}
 	end
 	return nil
@@ -137,6 +141,7 @@ local function unpackBuilding(self: Wire, from: Building): Types.LayoutBuilding?
 		rot = from.rot,
 		tier = from.tier,
 		config = from.config,
+		paused = if from.paused == true then true else nil,
 	}
 end
 
@@ -154,6 +159,7 @@ function Wire.pack(self: Wire, command: Types.Command): Command?
 				rot = building.rot,
 				tier = building.tier,
 				config = building.config,
+				paused = building.paused,
 			}
 		end
 	elseif command.kind == "Remove" then
@@ -262,6 +268,7 @@ function Wire.unpack(self: Wire, command: Command): Types.Command?
 			rot = building.rot,
 			tier = building.tier,
 			config = building.config,
+			paused = building.paused,
 		}
 	elseif command.kind == "SetNextVariant" then
 		local variant = self.content.variants[command.variant]
