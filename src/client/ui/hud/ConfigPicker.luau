@@ -27,10 +27,10 @@ export type Props = {
 	[any]: any,
 }
 
-local REGULAR = { button = 58, gap = 8, title = 22, pad = 12, most = 9 }
-local COMPACT = { button = 38, gap = 5, title = 15, pad = 7, most = 8 }
--- How wide an item's choice is, with its name, as a share of a plain one.
-local NAMED_WIDTH = 2
+-- `named`: how wide an item's choice is, with its name, as a share of a plain one.
+local REGULAR = { button = 58, gap = 8, title = 22, pad = 12, most = 9, named = 2 }
+-- Buttons big enough for a thumb, a gap apart: 44 points on the smallest phone, counting the gap (see TouchRule).
+local COMPACT = { button = 44, gap = 5, title = 15, pad = 5, most = 8, named = 2.5 }
 
 local function kindOf(): string?
 	local target = Store.buildTarget()
@@ -65,7 +65,7 @@ return function(props: Props): any
 		return Pressable({
 			Name = `Choice{config}`,
 			LayoutOrder = order,
-			Size = UDim2.fromOffset(if wide then layout.button * NAMED_WIDTH else layout.button, layout.button),
+			Size = UDim2.fromOffset(if wide then layout.button * layout.named else layout.button, layout.button),
 			radius = layout.button * 0.24,
 			lip = if props.compact then 3 else 5,
 			fill = fill,

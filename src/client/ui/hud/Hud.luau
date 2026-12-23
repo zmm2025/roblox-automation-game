@@ -24,6 +24,7 @@ local Guide = require("../../guide/Guide")
 local HudLayout = require("../HudLayout")
 local IconButton = require("../components/IconButton")
 local KeyHint = require("../components/KeyHint")
+local LayersPanel = require("./LayersPanel")
 local Motion = require("../Motion")
 local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
 local New = require("../New")
@@ -351,6 +352,17 @@ local function Layout(compact: boolean): any
 				end,
 			})
 		),
+
+		-- On a phone, the panel of layers that the button there opens, beside it.
+		if compact
+			then LayersPanel.View({
+				Position = function()
+					local layers = placed().layers :: HudLayout.Rect
+					return UDim2.fromOffset(layers.right, layers.top)
+				end,
+				Size = UDim2.fromOffset(HudLayout.layersSize(true)),
+			})
+			else nil,
 
 		sliding(
 			"BuildSlide",

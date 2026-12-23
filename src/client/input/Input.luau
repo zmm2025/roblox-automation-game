@@ -171,6 +171,7 @@ function Input.start()
 		if Store.screen() ~= nil then
 			Store.closeScreen()
 		elseif focused() then
+			Store.layersOpen(false)
 			Focus.leave()
 		else
 			Focus.enter()
@@ -196,6 +197,9 @@ function Input.start()
 	Input.onPressed("CloseMenu", function()
 		if Store.screen() ~= nil then
 			Store.closeScreen()
+		elseif Store.layersOpen() then
+			-- The selection goes back to the button that opened it.
+			Store.layersOpen(false)
 		else
 			Focus.leave()
 		end

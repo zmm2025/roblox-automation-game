@@ -626,6 +626,9 @@ return {
 			questsHint = "Finish {total} Core Quests to break through",
 			recoreHint = "Recore to reach Layer {layer}",
 			listHint = "Tap to see quests",
+			-- On a phone, the button that opens the panel of layers.
+			layers = "Layers",
+			layersTip = "Go to another layer",
 			-- Tapping the next layer while it is ready breaks through.
 			breakThroughTip = "{name}: tap to break through",
 		},
@@ -950,6 +953,8 @@ return {
 		rimArrived = "Tap Home to go back",
 		-- After a breakthrough: the floor they left is still theirs, and still earning.
 		stillRunning = "Layer {layer} is still yours and still earning. Tap {layer} on the right to go back",
+		-- The same on a phone, where the layers are behind one button.
+		stillRunningPhone = "Layer {layer} is still yours and still earning. Tap Layers to go back",
 		-- Over an Item Lift whose far end can't take anything.
 		blocked = "Exit blocked",
 		-- After a fall onto a layer they haven't opened: they're put back on their deepest open floor, this layer.

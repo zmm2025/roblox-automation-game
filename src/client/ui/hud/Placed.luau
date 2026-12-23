@@ -4,6 +4,7 @@
 
 local HudLayout = require("../HudLayout")
 local Rail = require("./Rail")
+local SlimGoals = require("./SlimGoals")
 local Store = require("../../state/Store")
 local Viewport = require("../Viewport")
 
@@ -36,6 +37,7 @@ function Placed.now(): HudLayout.Placed
 			then { left = jump.left, top = jump.top, right = jump.left + jump.width, bottom = jump.top + jump.height }
 			else nil,
 		railButtons = Rail.count(),
+		slimWidth = if Store.buildActive() and Viewport.compact() then SlimGoals.needed() else nil,
 		devTab = Viewport.devTab(),
 	})
 end

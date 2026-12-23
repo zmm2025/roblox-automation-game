@@ -26,7 +26,11 @@ local SCREENS: { Screen } = {
 	{ name = "a tablet", width = 1180, height = 820, touch = true },
 	{ name = "a phone", width = 844, height = 390, touch = true },
 	{ name = "a small phone", width = 667, height = 375, touch = true },
+	{ name = "a wide phone with a short screen", width = 780, height = 360, touch = true },
 }
+
+-- The least a finger needs, in points: see TouchRule.
+local THUMB = 44
 
 type Laid = {
 	compact: boolean,
@@ -69,7 +73,8 @@ local NOTICES = {
 	compact = { width = 340, lift = 6, reach = 0.3 },
 }
 
-type Shown = { order: boolean, guide: boolean, rush: boolean, building: boolean }
+-- `slim` is how wide the goals need the slim quest cards to be, on a phone.
+type Shown = { order: boolean, guide: boolean, rush: boolean, building: boolean, slim: number? }
 
 local function place(screen: Screen, shown: Shown): (HudLayout.Placed, Laid)
 	local laid = lay(screen)
@@ -85,6 +90,7 @@ local function place(screen: Screen, shown: Shown): (HudLayout.Placed, Laid)
 		touch = screen.touch,
 		jump = laid.jump,
 		railButtons = 4,
+		slimWidth = shown.slim,
 	})
 	return placed, laid
 end
@@ -409,12 +415,108 @@ describe("the HUD's layout", function()
 			local playing = place(screen, { order = true, guide = false, rush = false, building = false })
 			local building, laid = place(screen, { order = true, guide = false, rush = false, building = true })
 			local card, slim = playing.order :: HudLayout.Rect, building.order :: HudLayout.Rect
-			expect(slim.bottom - slim.top < (card.bottom - card.top) / 2).toBe(true)
+			if laid.compact then
+				-- Tall enough for a thumb, and for the goal over its bar, and still less than the card.
+				expect(slim.bottom - slim.top < card.bottom - card.top - 20).toBe(true)
+			else
+				expect(slim.bottom - slim.top < (card.bottom - card.top) / 2).toBe(true)
+			end
 			expect(slim.right).toBe(card.right)
 			-- The bar is one short row along the bottom.
 			local bar = building.bar :: HudLayout.Rect
 			expect(bar.bottom - bar.top <= laid.height * 0.22).toBe(true)
 			expect(bar.bottom <= laid.height).toBe(true)
+		end
+	end)
+
+	it("makes the slim cards on a phone as wide as the goal needs, up to 46% of the screen", function()
+		for _, screen in SCREENS do
+			local laid = lay(screen)
+			for _, needed in { 0, 150, 206, 230, 262, 300, 1000 } do
+				local wide = HudLayout.slimWidth(laid.compact, laid.width, needed)
+				if not laid.compact then
+					-- Nothing changes off a phone, whatever the goal.
+					expect(wide).toBe(HudLayout.REGULAR.order.width)
+					continue
+				end
+				expect(wide <= laid.width * 0.46).toBe(true)
+				expect(wide >= HudLayout.COMPACT.order.width).toBe(true)
+				if needed <= laid.width * 0.46 - 1 then
+					expect(wide >= needed).toBe(true)
+				end
+				-- Both cards, the same width, clear of the cash and of the gear.
+				local placed =
+					place(screen, { order = true, guide = true, rush = true, building = true, slim = needed })
+				local order, rush = placed.order :: HudLayout.Rect, placed.rush :: HudLayout.Rect
+				expect(math.abs(order.right - order.left - wide) < 0.001).toBe(true)
+				expect(math.abs(rush.left - order.left) < 0.001).toBe(true)
+				expect(HudLayout.overlaps(rush, placed.cash)).toBe(false)
+				expect(order.right < placed.gear.left).toBe(true)
+				-- And the chips along the top and the banner still find room.
+				local placedChips = HudLayout.placeChips(true, laid.width, placed, chips(true))
+				expect(TopRow.overlapping(placedChips, HudLayout.obstacles(placed))).toBe(false)
+				local banner = placed.banner
+				expect(banner.right - banner.left >= 200).toBe(true)
+				local others: { [string]: HudLayout.Rect } =
+					{ order = order, rush = rush, cash = placed.cash, tools = placed.tools :: HudLayout.Rect }
+				for name, rect in others do
+					if HudLayout.overlaps(banner, rect) then
+						error(`the banner covers the {name} on {screen.name}, with cards {wide} wide`)
+					end
+				end
+			end
+		end
+	end)
+
+	it("makes everything down the right edge of a phone big enough for a thumb", function()
+		for _, screen in SCREENS do
+			local laid = lay(screen)
+			if not laid.compact then
+				continue
+			end
+			local points = Scaling.compute(screen.width, screen.height, true).scale
+			local look = HudLayout.COMPACT
+			local sizes: { [string]: number } = {
+				gear = look.gear,
+				width = look.gauge.width,
+				button = look.gauge.button,
+				meter = look.gauge.meter,
+				slim = look.order.slim,
+				rim = look.layers.rim,
+				layerWidth = look.layers.width,
+				layerHeight = look.layers.height,
+			}
+			for name, size in sizes do
+				if size * points < THUMB then
+					error(`{name} is only {size * points} points on {screen.name}`)
+				end
+			end
+			-- And there is the height for all of it, over the jump button.
+			local placed = place(screen, EVERYTHING)
+			local needed = look.gauge.button + look.gauge.gap + look.gauge.meter
+			expect(placed.gauge.bottom - placed.gauge.top).toBe(needed)
+			expect(placed.gauge.bottom <= (laid.jump :: HudLayout.Rect).top).toBe(true)
+		end
+	end)
+
+	it("opens the panel of layers beside its button on a phone, on the screen and towards the middle", function()
+		for _, screen in SCREENS do
+			local placed, laid = place(screen, EVERYTHING)
+			local panel = placed.layers
+			if not laid.compact then
+				-- The layer buttons are always out.
+				expect(panel).toBe(nil)
+				continue
+			end
+			local at = panel :: HudLayout.Rect
+			expect(at.right < placed.gauge.left).toBe(true)
+			expect(at.top).toBe(placed.gauge.top)
+			expect(at.left >= 0 and at.bottom <= laid.height).toBe(true)
+			for _, other in { placed.gear, placed.gauge, placed.rail, laid.jump :: HudLayout.Rect } do
+				expect(HudLayout.overlaps(at, other)).toBe(false)
+			end
+			-- The hammer stays in reach under it.
+			expect(HudLayout.overlaps(at, HudLayout.hammer(true, laid.width, laid.height, laid.jump))).toBe(false)
 		end
 	end)
 

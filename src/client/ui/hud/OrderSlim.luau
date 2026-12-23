@@ -1,9 +1,9 @@
 --!strict
 --# selene: allow(mixed_table)
--- The Core Quest in one slim line, where the card is while building: what to sell, and how far along it is. Build mode
--- needs the room the whole card takes, but the quest is what the building is for, so it stays in sight. Pressing it
--- does what pressing the card does: claims a quest that is done, breaks through when the layer is, and otherwise
--- `onActivated`.
+-- The Core Quest in one slim line, where the card is while building: what to sell, and how far along it is, which on a
+-- phone is under it, so that the goal has room to be read. Build mode needs the room the whole card takes, but the quest
+-- is what the building is for, so it stays in sight. Pressing it does what pressing the card does: claims a quest that is
+-- done, breaks through when the layer is, and otherwise `onActivated`.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -18,11 +18,11 @@ local ProgressBar = require("../components/ProgressBar")
 local Props = require("../Props")
 local Quests = require(script.Parent.Parent.Parent.play.Quests)
 local Shape = require("../components/Shape")
+local SlimGoals = require("./SlimGoals")
 local Store = require("../../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Text = require(ReplicatedStorage.Shared.util.Text)
 local Theme = require("../Theme")
-local Wording = require("../Wording")
 
 export type Props = {
 	compact: boolean,
@@ -33,13 +33,17 @@ export type Props = {
 return function(props: Props): any
 	local look = HudLayout.of(props.compact).order
 	local width, height = look.width, look.slim
-	local lip = if props.compact then 3 else 4
+	-- On a phone the goal has the line to itself, over the bar, and the card is as wide as the goal needs: see SlimGoals.
+	local tall = if props.compact then SlimGoals.COMPACT else nil
+	local lip = if tall then tall.lip else 4
 	local face = height - lip
-	local icon = math.floor(face * 0.8)
-	local pad = math.floor(face * 0.14)
+	local icon = if tall then tall.icon else math.floor(face * 0.8)
+	local pad = if tall then tall.pad else math.floor(face * 0.14)
 	local bar = math.floor(width * 0.34)
-	local textSize = if props.compact then 13 else 18
+	local textSize = if tall then tall.text else 18
 	local left = pad + icon + pad
+	local barAt = if tall then UDim2.fromOffset(left + 2, tall.bar) else UDim2.new(1, -pad, 0.5, 0)
+	local barAnchor = if tall then Vector2.zero else Vector2.new(1, 0.5)
 
 	local function ready(): boolean
 		local order = Store.order()
@@ -70,7 +74,11 @@ return function(props: Props): any
 
 	return Pressable(Props.forward(props, {
 		Name = "OrderSlim",
-		Size = UDim2.fromOffset(width, height),
+		Size = if tall
+			then function()
+				return UDim2.fromOffset(SlimGoals.width(), height)
+			end
+			else UDim2.fromOffset(width, height),
 		onActivated = function()
 			if claimable() then
 				Quests.claim()
@@ -114,33 +122,30 @@ return function(props: Props): any
 		Label({
 			Name = "Title",
 			Text = function()
-				local order = Store.order()
-				if order == nil then
-					return ""
-				end
-				if order.recore then
-					return Text.fill(Strings.orders.recoreTitle, { layer = order.nextLayer or 0 })
-				elseif order.ready then
-					return Text.fill(Strings.orders.layerDone, { layer = Store.deepestFloor() })
-				elseif order.claimable then
-					return Strings.orders.met
-				end
-				return Wording.orderTitle(order)
+				return SlimGoals.order(Store.order())
 			end,
 			size = textSize,
-			shrink = width - left - bar - pad * 2,
-			AnchorPoint = Vector2.new(0, 0.5),
-			Position = UDim2.new(0, left, 0.5, 0),
-			Size = UDim2.new(1, -left - bar - pad * 2, 0, textSize + 4),
+			shrink = if tall
+				then function()
+					return SlimGoals.width() - left - pad
+				end
+				else width - left - bar - pad * 2,
+			AnchorPoint = if tall then Vector2.zero else Vector2.new(0, 0.5),
+			Position = if tall then UDim2.fromOffset(left, tall.title) else UDim2.new(0, left, 0.5, 0),
+			Size = if tall
+				then UDim2.new(1, -left - pad, 0, textSize + 4)
+				else UDim2.new(1, -left - bar - pad * 2, 0, textSize + 4),
 			TextXAlignment = Enum.TextXAlignment.Left,
 			New("UITextSizeConstraint")({ MaxTextSize = textSize }),
 		}),
 		ProgressBar({
 			Name = "Progress",
-			AnchorPoint = Vector2.new(1, 0.5),
-			Position = UDim2.new(1, -pad, 0.5, 0),
-			Size = UDim2.fromOffset(bar, math.floor(face * 0.6)),
-			textSize = if props.compact then 12 else 16,
+			AnchorPoint = barAnchor,
+			Position = barAt,
+			Size = if tall
+				then UDim2.new(1, -left - pad - 4, 0, tall.barHeight)
+				else UDim2.fromOffset(bar, math.floor(face * 0.6)),
+			textSize = if tall then tall.barText else 16,
 			fill = Theme.fills.progress,
 			Visible = function()
 				return not waiting()
@@ -164,9 +169,11 @@ return function(props: Props): any
 		-- What pressing it does, once the quest or the layer is done.
 		New("Frame")({
 			Name = "Claim",
-			AnchorPoint = Vector2.new(1, 0.5),
-			Position = UDim2.new(1, -pad, 0.5, 0),
-			Size = UDim2.fromOffset(bar, math.floor(face * 0.7)),
+			AnchorPoint = barAnchor,
+			Position = barAt,
+			Size = if tall
+				then UDim2.new(1, -left - pad - 4, 0, tall.barHeight + 2)
+				else UDim2.fromOffset(bar, math.floor(face * 0.7)),
 			BackgroundColor3 = Theme.colors.white,
 			Visible = waiting,
 			Shape.corner(Theme.radius.round),
@@ -182,7 +189,11 @@ return function(props: Props): any
 					return if ready() then Strings.orders.breakThrough else Strings.orders.claim
 				end,
 				size = textSize,
-				shrink = bar - 10,
+				shrink = if tall
+					then function()
+						return SlimGoals.width() - left - pad - 14
+					end
+					else bar - 10,
 				Position = UDim2.fromOffset(4, 0),
 				Size = UDim2.new(1, -8, 1, 0),
 			}),

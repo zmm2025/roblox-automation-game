@@ -20,6 +20,7 @@ local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Text = require(ReplicatedStorage.Shared.util.Text)
 local Theme = require("../Theme")
 local Tooltip = require("../components/Tooltip")
+local TouchArea = require("../components/TouchArea")
 local Vide = require(ReplicatedStorage.Packages.Vide)
 
 export type Props = {
@@ -332,6 +333,7 @@ return function(props: Props): any
 				Size = UDim2.fromScale(1, 1),
 				ZIndex = 20,
 				Activated = props.onActivated,
+				TouchArea.mark(),
 				Tooltip.attach(function()
 					return if ended() then nil else Strings.hud.orderCard.hint
 				end),

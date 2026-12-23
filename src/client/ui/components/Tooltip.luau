@@ -62,6 +62,17 @@ function Tooltip.attach(text: (string | () -> string?)?): any
 	end)
 end
 
+-- Says something beside a button for a moment, after it was pressed: by touch too, where nothing else brings one up.
+function Tooltip.tell(instance: GuiObject, text: string, seconds: number)
+	local target: Target = { text = text, instance = instance, mouse = false }
+	current(target)
+	task.delay(seconds, function()
+		if Vide.untrack(current) == target then
+			current(nil)
+		end
+	end)
+end
+
 -- Whether an instance is drawn: it and everything it is in are visible.
 local function isDrawn(instance: GuiObject): boolean
 	local at: Instance? = instance

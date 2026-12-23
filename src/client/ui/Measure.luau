@@ -63,6 +63,12 @@ function Measure.fixed(text: string, size: number): number
 	return wide
 end
 
+-- How wide words are at the most while the numbers in them change: every digit counts as the widest one.
+function Measure.steady(text: string, size: number): number
+	local words, digits = string.gsub(text, "%d", "")
+	return math.ceil(Measure.text(words, size) + digits * size * DIGIT)
+end
+
 -- How wide a Chip of some height is around things that wide: its padding, the gaps between them, and its outline.
 function Measure.chip(height: number, widths: { number }): number
 	return HudLayout.chipWidth(height, widths)

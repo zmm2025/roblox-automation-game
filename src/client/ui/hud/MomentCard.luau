@@ -16,6 +16,7 @@ local New = require("../New")
 local Shape = require("../components/Shape")
 local Store = require("../../state/Store")
 local Theme = require("../Theme")
+local TouchArea = require("../components/TouchArea")
 local Vide = require(ReplicatedStorage.Packages.Vide)
 
 local RAYS = 10
@@ -132,6 +133,7 @@ return function(): any
 			-- A gamepad would stop on it. It goes by itself soon enough.
 			Selectable = false,
 			Activated = Store.dismissMoment,
+			TouchArea.mark(),
 			AnchorPoint = Vector2.new(0.5, 1),
 			Position = UDim2.fromScale(0.5, 1),
 			Size = UDim2.fromOffset(440, 118),

@@ -353,6 +353,10 @@ local function Finger(): any
 		local size, corner = root.AbsoluteSize, root.AbsolutePosition
 		local name = Vide.untrack(Store.guideAnchor)
 		local anchor = if name then Anchors.get(name) else nil
+		if name and string.match(name, "^floor%d+$") and not Vide.untrack(Store.layersOpen) then
+			-- On a phone the layers are behind one button.
+			anchor = Anchors.get("layers") or anchor
+		end
 		local isBusy = Vide.untrack(Store.cinematic) ~= nil or Vide.untrack(Store.reveal) ~= nil
 		if anchor and not isBusy and isSeen(anchor, size + corner) then
 			local around = if name and RING_ROUND[name] then Anchors.get(RING_ROUND[name]) else nil

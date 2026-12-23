@@ -1,7 +1,7 @@
 --!strict
 --# selene: allow(mixed_table)
 -- The Rush Quest in one slim line while building, under the Core Quest's slim line and as wide: what it asks for, how
--- far along it is, and the time left draining along its foot. It goes slim and comes back with the Core Quest card, so
+-- far along it is, on a phone under it, and the time left draining along its foot. It goes slim and comes back with the Core Quest card, so
 -- the two always match. When it ends it shows how, as the card does. Pressing it does what pressing the card does.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -16,6 +16,7 @@ local Pressable = require("../components/Pressable")
 local ProgressBar = require("../components/ProgressBar")
 local Props = require("../Props")
 local Shape = require("../components/Shape")
+local SlimGoals = require("./SlimGoals")
 local Store = require("../../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Text = require(ReplicatedStorage.Shared.util.Text)
@@ -31,26 +32,20 @@ export type Props = {
 -- The timer turns red near the end.
 local HURRY_SECONDS = 30
 
--- What it asks for: an item, or any of a kind, such as any Gem.
-local function nameOf(item: string): string
-	local tag = (Strings.tags :: any)[item]
-	if tag then
-		return Text.fill(Strings.orders.rush.anyTag, { tag = tag })
-	end
-	local strings = (Strings.items :: any)[item]
-	return if strings then strings.name else item
-end
-
 return function(props: Props): any
 	local look = HudLayout.of(props.compact).order
 	local width, height = look.width, look.slim
-	local lip = if props.compact then 3 else 4
+	-- On a phone the goal has the line to itself, over the bar, and the card is as wide as the goal needs: see SlimGoals.
+	local tall = if props.compact then SlimGoals.COMPACT else nil
+	local lip = if tall then tall.lip else 4
 	local face = height - lip
-	local icon = math.floor(face * 0.8)
-	local pad = math.floor(face * 0.14)
+	local icon = if tall then tall.icon else math.floor(face * 0.8)
+	local pad = if tall then tall.pad else math.floor(face * 0.14)
 	local bar = math.floor(width * 0.34)
-	local textSize = if props.compact then 13 else 18
+	local textSize = if tall then tall.text else 18
 	local left = pad + icon + pad
+	local barAt = if tall then UDim2.fromOffset(left + 2, tall.bar) else UDim2.new(1, -pad, 0.5, 0)
+	local barAnchor = if tall then Vector2.zero else Vector2.new(1, 0.5)
 
 	-- The last one, which stays while the line goes.
 	local shown = Vide.source(nil :: Store.Rush?)
@@ -71,7 +66,11 @@ return function(props: Props): any
 
 	return Pressable(Props.forward(props, {
 		Name = "RushSlim",
-		Size = UDim2.fromOffset(width, height),
+		Size = if tall
+			then function()
+				return UDim2.fromOffset(SlimGoals.width(), height)
+			end
+			else UDim2.fromOffset(width, height),
 		onActivated = props.onActivated,
 		radius = face * 0.4,
 		lip = lip,
@@ -95,25 +94,25 @@ return function(props: Props): any
 		Label({
 			Name = "Title",
 			Text = function()
-				local rush = shown()
-				if rush == nil then
-					return ""
-				elseif rush.won then
-					return Strings.orders.rush.won
-				elseif rush.missed then
-					return Strings.orders.rush.missed
-				end
-				return Text.fill(
-					Strings.orders.rush.start,
-					{ count = rush.count, item = nameOf(rush.item), time = NumberFormat.time(rush.secondsLeft) }
-				)
+				return SlimGoals.rush(shown())
 			end,
 			size = textSize,
-			shrink = width - left - bar - pad * 2,
-			AnchorPoint = Vector2.new(0, 0.5),
-			Position = UDim2.new(0, left, 0.5, 0),
+			shrink = if tall
+				then function()
+					return SlimGoals.width() - left - pad
+				end
+				else width - left - bar - pad * 2,
+			-- On a phone over its bar, and in the middle once it has ended and there is no bar.
+			AnchorPoint = function()
+				return if tall and not (won() or missed()) then Vector2.zero else Vector2.new(0, 0.5)
+			end,
+			Position = function()
+				return if tall and not (won() or missed())
+					then UDim2.fromOffset(left, tall.title)
+					else UDim2.new(0, left, 0.5, 0)
+			end,
 			Size = function()
-				local room = if won() or missed() then pad else bar + pad * 2
+				local room = if tall or won() or missed() then pad else bar + pad * 2
 				return UDim2.new(1, -left - room, 0, textSize + 4)
 			end,
 			TextXAlignment = Enum.TextXAlignment.Left,
@@ -121,10 +120,13 @@ return function(props: Props): any
 		}),
 		ProgressBar({
 			Name = "Progress",
-			AnchorPoint = Vector2.new(1, 0.5),
-			Position = UDim2.new(1, -pad, 0.5, 0),
-			Size = UDim2.fromOffset(bar, math.floor(face * 0.6)),
-			textSize = if props.compact then 12 else 16,
+			AnchorPoint = barAnchor,
+			Position = barAt,
+			-- A little shorter than the Core Quest's, for the time under it.
+			Size = if tall
+				then UDim2.new(1, -left - pad - 4, 0, tall.barHeight - 1)
+				else UDim2.fromOffset(bar, math.floor(face * 0.6)),
+			textSize = if tall then tall.barText else 16,
 			fill = Theme.fills.progress,
 			Visible = function()
 				return not (won() or missed())
@@ -149,8 +151,8 @@ return function(props: Props): any
 			Name = "Timer",
 			BackgroundColor3 = Theme.colors.track,
 			AnchorPoint = Vector2.new(0, 1),
-			Position = UDim2.new(0, face * 0.4, 1, -2),
-			Size = UDim2.new(1, -face * 0.8, 0, if props.compact then 3 else 4),
+			Position = if tall then UDim2.new(0, left + 2, 1, -2) else UDim2.new(0, face * 0.4, 1, -2),
+			Size = if tall then UDim2.new(1, -left - pad - 4, 0, 3) else UDim2.new(1, -face * 0.8, 0, 4),
 			Visible = function()
 				return not (won() or missed())
 			end,

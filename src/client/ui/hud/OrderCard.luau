@@ -23,6 +23,7 @@ local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Text = require(ReplicatedStorage.Shared.util.Text)
 local Theme = require("../Theme")
 local Tooltip = require("../components/Tooltip")
+local TouchArea = require("../components/TouchArea")
 local Vide = require(ReplicatedStorage.Packages.Vide)
 local Wording = require("../Wording")
 
@@ -167,6 +168,67 @@ return function(props: Props): any
 		Shape.corner(layout.radius),
 	})
 
+	-- Which of the layer's quests this is. A button of its own, over the card: it opens the list of them all. On a phone
+	-- it only says it: it is far too small for a finger, and the button under the layers opens the list there.
+	local which = {
+		Name = "Count",
+		BackgroundTransparency = 1,
+		Position = if layout.heading > 0
+			then UDim2.fromOffset(right - 4, pad - 4)
+			else UDim2.fromOffset(pad - 3, pad + tile - 13),
+		AutomaticSize = Enum.AutomaticSize.X,
+		Size = UDim2.fromOffset(0, if layout.heading > 0 then layout.heading + 8 else 16),
+		ZIndex = 30,
+		Visible = function()
+			return questCount() ~= ""
+		end,
+		New("Frame")({
+			Name = "Chip",
+			AutomaticSize = Enum.AutomaticSize.X,
+			Size = UDim2.fromScale(0, 1),
+			BackgroundColor3 = Theme.colors.ink,
+			BackgroundTransparency = 0.35,
+			ZIndex = 30,
+			Shape.corner(Theme.radius.round),
+			New("UIPadding")({
+				PaddingLeft = UDim.new(0, 4),
+				PaddingRight = UDim.new(0, if layout.heading > 0 then 8 else 5),
+			}),
+			New("UIListLayout")({
+				FillDirection = Enum.FillDirection.Horizontal,
+				VerticalAlignment = Enum.VerticalAlignment.Center,
+				Padding = UDim.new(0, 3),
+				SortOrder = Enum.SortOrder.LayoutOrder,
+			}),
+			if layout.heading > 0
+				then Icon({ name = "list", size = layout.heading + 2, LayoutOrder = 1, ZIndex = 31 })
+				else nil,
+			Label({
+				Text = questCount,
+				size = if layout.heading > 0 then layout.heading else 13,
+				color = Theme.colors.gold,
+				AutomaticSize = Enum.AutomaticSize.X,
+				Size = UDim2.fromScale(0, 1),
+				LayoutOrder = 2,
+				ZIndex = 31,
+			}),
+		}),
+	} :: { [any]: any }
+	if props.compact then
+		which = New("Frame")(which)
+	else
+		local function openQuests()
+			Store.openQuests(Store.deepestFloor())
+		end
+		which.Text = ""
+		which.AutoButtonColor = false
+		which.Selectable = false
+		which.Activated = openQuests
+		table.insert(which, Tooltip.attach(Strings.orders.countTip))
+		table.insert(which, TouchArea.attach({ onActivated = openQuests }))
+		which = New("TextButton")(which)
+	end
+
 	return Pressable(Props.forward(props, {
 		Name = "OrderCard",
 		Size = UDim2.fromOffset(layout.width, layout.height),
@@ -217,58 +279,7 @@ return function(props: Props): any
 			}),
 		}),
 
-		-- Which of the layer's quests this is. A button of its own, over the card: it opens the list of them all.
-		New("TextButton")({
-			Name = "Count",
-			Text = "",
-			AutoButtonColor = false,
-			Selectable = false,
-			BackgroundTransparency = 1,
-			Position = if layout.heading > 0
-				then UDim2.fromOffset(right - 4, pad - 4)
-				else UDim2.fromOffset(pad - 3, pad + tile - 13),
-			AutomaticSize = Enum.AutomaticSize.X,
-			Size = UDim2.fromOffset(0, if layout.heading > 0 then layout.heading + 8 else 16),
-			ZIndex = 30,
-			Visible = function()
-				return questCount() ~= ""
-			end,
-			Activated = function()
-				Store.openQuests(Store.deepestFloor())
-			end,
-			Tooltip.attach(Strings.orders.countTip),
-			New("Frame")({
-				Name = "Chip",
-				AutomaticSize = Enum.AutomaticSize.X,
-				Size = UDim2.fromScale(0, 1),
-				BackgroundColor3 = Theme.colors.ink,
-				BackgroundTransparency = 0.35,
-				ZIndex = 30,
-				Shape.corner(Theme.radius.round),
-				New("UIPadding")({
-					PaddingLeft = UDim.new(0, 4),
-					PaddingRight = UDim.new(0, if layout.heading > 0 then 8 else 5),
-				}),
-				New("UIListLayout")({
-					FillDirection = Enum.FillDirection.Horizontal,
-					VerticalAlignment = Enum.VerticalAlignment.Center,
-					Padding = UDim.new(0, 3),
-					SortOrder = Enum.SortOrder.LayoutOrder,
-				}),
-				if layout.heading > 0
-					then Icon({ name = "list", size = layout.heading + 2, LayoutOrder = 1, ZIndex = 31 })
-					else nil,
-				Label({
-					Text = questCount,
-					size = if layout.heading > 0 then layout.heading else 13,
-					color = Theme.colors.gold,
-					AutomaticSize = Enum.AutomaticSize.X,
-					Size = UDim2.fromScale(0, 1),
-					LayoutOrder = 2,
-					ZIndex = 31,
-				}),
-			}),
-		}),
+		which,
 		Label({
 			Name = "Title",
 			Text = text(function(order)

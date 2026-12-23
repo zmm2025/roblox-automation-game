@@ -2,7 +2,8 @@
 --# selene: allow(mixed_table)
 -- The base of every button: a chunky face on a darker lip. It sinks and squashes when pressed, swells on hover, gets
 -- an outline when selected with a gamepad, and can have a tooltip. Children go on the face. With `onHold`, holding it
--- down does that again and again, faster and faster, with any mouse button, touch or gamepad button.
+-- down does that again and again, faster and faster, with any mouse button, touch or gamepad button. By touch, one drawn
+-- too small for a finger takes touches over 44 by 44 points: see TouchArea.
 --   Pressable { fill = Theme.fills.green, onActivated = fn, Size = ..., children... }
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -14,6 +15,7 @@ local Props = require("../Props")
 local Shape = require("./Shape")
 local Theme = require("../Theme")
 local Tooltip = require("./Tooltip")
+local TouchArea = require("./TouchArea")
 local Vide = require(ReplicatedStorage.Packages.Vide)
 
 export type Props = {
@@ -27,6 +29,8 @@ export type Props = {
 	-- How far the face stands up. 0 for flat.
 	lip: number?,
 	disabled: (() -> boolean)?,
+	-- Called when it's pressed while disabled, to say why it is.
+	onRefused: (() -> ())?,
 	-- Draws the eye to the button while true.
 	breathe: (() -> boolean)?,
 	-- Never grows, shrinks or breathes: its face only sinks while it is pressed. For buttons that are used over and
@@ -106,6 +110,8 @@ return function(props: Props): any
 	local lip = props.lip or 6
 	local baseFill: any = props.fill or Theme.fills.blue
 	local state = Vide.source(Enum.GuiState.Idle)
+	-- The same for the area round it that takes touches.
+	local areaState = Vide.source(Enum.GuiState.Idle)
 
 	local function disabled(): boolean
 		return props.disabled ~= nil and props.disabled()
@@ -118,8 +124,12 @@ return function(props: Props): any
 		return if type(baseFill) == "function" then baseFill() else baseFill
 	end
 
+	local function isDown(): boolean
+		return state() == Enum.GuiState.Press or areaState() == Enum.GuiState.Press
+	end
+
 	local function pressed(): boolean
-		return state() == Enum.GuiState.Press and not disabled()
+		return isDown() and not disabled()
 	end
 
 	local function hovered(): boolean
@@ -130,7 +140,27 @@ return function(props: Props): any
 	local didHold = false
 
 	local function info(): TweenInfo
-		return if state() == Enum.GuiState.Press then Theme.motion.press else Theme.motion.release
+		return if isDown() then Theme.motion.press else Theme.motion.release
+	end
+
+	local function activate()
+		if didHold then
+			didHold = false
+		elseif not disabled() then
+			props.onActivated()
+		elseif props.onRefused then
+			props.onRefused()
+		end
+	end
+
+	local function began(input: InputObject)
+		local onHold = props.onHold
+		if onHold and isPress(input) and not disabled() then
+			didHold = false
+			task.spawn(repeatWhileHeld, input, onHold, disabled, function()
+				didHold = true
+			end)
+		end
 	end
 
 	return New("TextButton")(Props.forward(props, {
@@ -139,25 +169,12 @@ return function(props: Props): any
 		Text = "",
 		SelectionImageObject = selectionImage(radius),
 
-		Activated = function()
-			if didHold then
-				didHold = false
-			elseif not disabled() then
-				props.onActivated()
-			end
-		end,
-		InputBegan = function(input: InputObject)
-			local onHold = props.onHold
-			if onHold and isPress(input) and not disabled() then
-				didHold = false
-				task.spawn(repeatWhileHeld, input, onHold, disabled, function()
-					didHold = true
-				end)
-			end
-		end,
+		Activated = activate,
+		InputBegan = began,
 
 		Vide.changed("GuiState", state),
 		Tooltip.attach(props.tooltip),
+		TouchArea.attach({ onActivated = activate, onBegan = began, onState = areaState }),
 		props.modifier,
 
 		New("Frame")({
