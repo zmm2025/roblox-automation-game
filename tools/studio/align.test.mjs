@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { describe, describeCuts, findCuts, findFaults } from "./align.mjs";
+import { describe, describeCovered, describeCuts, findCovered, findCuts, findFaults } from "./align.mjs";
 
 const box = (x, y, w, h) => ({ x, y, w, h });
 
@@ -156,6 +156,50 @@ test("takes two lines beside an icon as one block, and finds an icon off its mid
 	assert.deepEqual(
 		higher.map(({ off, why }) => [off, why]),
 		[[7, "beside Upgrade.Title"]],
+	);
+});
+
+// The finale's reward: a star beside a title and what it pays, which are in a frame of their own.
+const finale = (off, alignY = "Center") => {
+	const measured = button([
+		{ kind: "icon", path: "Reward.Head.Icon", anchor: { x: 0, y: 0 }, box: box(0, 8 + off, 60, 60), drawn: box(2, 10 + off, 56, 56) },
+	]);
+	measured.containers[0].path = "Reward.Head";
+	measured.containers[0].lines = [
+		{ kind: "lines", path: "Reward.Head.Lines", alignX: "Left", alignY, box: box(72, 0, 300, 76), drawn: box(72, 1, 180, 75) },
+	];
+	return measured;
+};
+
+test("finds an icon off the middle of lines that are in a frame of their own", () => {
+	const passed = findFaults(finale(0));
+	assert.deepEqual(passed.faults, []);
+	assert.ok(passed.pairs > 0);
+	for (const off of [3, 8, 17]) {
+		assert.deepEqual(
+			findFaults(finale(off)).faults.map((fault) => [fault.axis, fault.off, fault.why]),
+			[["y", off - 0.5, "beside Head.Lines"]],
+		);
+	}
+	// Lines that start at the top were never meant to be level with it.
+	assert.equal(findFaults(finale(8, "Top")).pairs, 0);
+});
+
+test("lists the fades painted over an outline", () => {
+	const measured = {
+		outlines: {
+			fades: 4,
+			covered: [
+				{ path: "Window.QuestsBox.FadeBottom", over: "Window", past: 3.04 },
+				{ path: "Window.QuestsBox.FadeTop", over: "Window.Back", past: 0.3 },
+			],
+		},
+	};
+	const covered = findCovered(measured);
+	assert.deepEqual(covered, [{ path: "Window.QuestsBox.FadeBottom", over: "Window", past: 3 }]);
+	assert.equal(
+		describeCovered(covered, measured.outlines),
+		"Window.QuestsBox.FadeBottom: painted over the outline of Window, by 3 px\n1 of 4 fades painted over an outline.",
 	);
 });
 

@@ -5,7 +5,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { TOLERANCE, describe, describeCuts, findCuts, findFaults } from "./align.mjs";
+import { TOLERANCE, describe, describeCovered, describeCuts, findCovered, findCuts, findFaults } from "./align.mjs";
 import { StudioError } from "./client.mjs";
 import { LeftAloneError, leaveOwnersStudioAlone } from "./desktop.mjs";
 import { runHold, stopHold } from "./hold.mjs";
@@ -281,7 +281,9 @@ const commands = {
 			console.log(describe(result));
 			const cuts = findCuts(measured);
 			console.log(describeCuts(cuts, measured.outlines));
-			if (result.faults.length + cuts.length > 0) process.exitCode = 1;
+			const covered = findCovered(measured);
+			console.log(describeCovered(covered, measured.outlines));
+			if (result.faults.length + cuts.length + covered.length > 0) process.exitCode = 1;
 		},
 	},
 
