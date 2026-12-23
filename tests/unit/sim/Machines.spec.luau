@@ -1122,20 +1122,19 @@ describe("Double Solar Crowns", function()
 	end
 
 	local function hold(world: Sim.World, item: string): number
-		local plot = world.plots[1]
-		local station = plot.byId[simkit.id(world, 12, 9, 3)].station :: Model.Station
-		return station.inCount[world.catalog.itemIndex[item]] or 0
+		local machine = world.plots[1].byId[simkit.id(world, 12, 9, 3)].station :: Model.Station
+		return machine.inCount[world.catalog.itemIndex[item]] or 0
 	end
 
 	local function give(world: Sim.World, item: string)
-		local station = world.plots[1].byId[simkit.id(world, 12, 9, 3)].station :: Model.Station
-		Model.addInput(station, world.catalog.itemIndex[item] + 1024)
+		local machine = world.plots[1].byId[simkit.id(world, 12, 9, 3)].station :: Model.Station
+		Model.addInput(machine, world.catalog.itemIndex[item] + 1024)
 	end
 
 	it("is locked until a quest unlocks it, and the Crafter has no room for Sun Bars until then", function()
 		local world = crafter()
-		local station = world.plots[1].byId[simkit.id(world, 12, 9, 3)].station :: Model.Station
-		expect(station.caps[world.catalog.itemIndex.sunstone_bar]).toBe(nil)
+		local machine = world.plots[1].byId[simkit.id(world, 12, 9, 3)].station :: Model.Station
+		expect(machine.caps[world.catalog.itemIndex.sunstone_bar]).toBe(nil)
 		give(world, "prism_lens")
 		give(world, "sunstone_bar")
 		simkit.steps(world, 40)
@@ -1143,7 +1142,7 @@ describe("Double Solar Crowns", function()
 
 		world:apply(1, { kind = "UnlockRecipe", recipeId = "boost_sun_prism" })
 		world:step()
-		expect(station.caps[world.catalog.itemIndex.sunstone_bar]).toBe(3)
+		expect(machine.caps[world.catalog.itemIndex.sunstone_bar]).toBe(3)
 		simkit.steps(world, 40)
 		expect(made(world)).toBe(2)
 	end)
