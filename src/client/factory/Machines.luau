@@ -118,8 +118,11 @@ local ARROW_SIZE = Vector3.new(0.45, 0.3, 1.7)
 local ARROW_COLOR = Color3.fromHex("#f4ff3b")
 -- The soft pool of light where a line stops, across. Wider than a ring was, as its edge fades away.
 local BREAK_STUDS = 5
--- The soft square over the top of a machine that stands where a line stops, across, and how far over its top.
-local OVER_STUDS = 4
+-- The soft square over the top of a machine that stands where a line stops, across, how far over its top, and how
+-- see-through its middle and outer circles are: stronger than the floor's, as it lies on bright paint, not the floor.
+local OVER_STUDS = 5
+local OVER_STRONG = 0.55
+local OVER_FAINT = 0.88
 local OVER_LIFT = 0.3
 -- Taller than any machine: what stands higher, such as a Lift's tube, has no top a mark could be seen on.
 local OVER_MOST = 16
@@ -267,7 +270,7 @@ local function newBreak(): BreakMark
 	ring.Name = "LineBreak"
 	ring.CFrame = HIDDEN
 	ring.Parent = folder
-	local over = SoftGlow.new(Colors.of(Visuals.lineBreak), SoftGlow.SQUARE)
+	local over = SoftGlow.new(Colors.of(Visuals.lineBreak), SoftGlow.SQUARE, OVER_STRONG, OVER_FAINT)
 	over.part.Name = "LineBreakOver"
 	over.part.CFrame = HIDDEN
 	over.part.Parent = folder
