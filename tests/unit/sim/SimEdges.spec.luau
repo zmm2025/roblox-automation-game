@@ -136,7 +136,10 @@ describe("Placement", function()
 		it("fits a footprint against the far edge, and not one cell over it", function()
 			local placement = view()
 			expect(pack(Placement.canPlace(placement, "forge", 1, Grid.SIZE - 2, 0, N))).toEqual({ true, "Ok" })
-			expect(pack(Placement.canPlace(placement, "forge", 1, Grid.SIZE - 1, 0, N))).toEqual({ false, "OutOfBounds" })
+			expect(pack(Placement.canPlace(placement, "forge", 1, Grid.SIZE - 1, 0, N))).toEqual({
+				false,
+				"OutOfBounds",
+			})
 			-- A 3 x 3 Crafter, turned, is still 3 x 3.
 			expect(pack(Placement.canPlace(placement, "assembler", 1, Grid.SIZE - 3, 0, E))).toEqual({ true, "Ok" })
 		end)
@@ -289,8 +292,14 @@ describe("commands", function()
 				{ "UnknownFloor", { kind = "UnlockFloor", floor = 0 } },
 				{ "UnknownFloor", { kind = "UnlockFloor", floor = 1.5 } },
 				{ "BadCommand", { kind = "LoadLayout", buildings = "all" } },
-				{ "BadCommand", { kind = "LoadLayout", buildings = { { typeId = "belt", floor = 1, x = 1, z = 1, rot = 4 } } } },
-				{ "BadCommand", { kind = "LoadLayout", buildings = { { typeId = "belt", floor = 1, x = 25, z = 1, rot = 0 } } } },
+				{
+					"BadCommand",
+					{ kind = "LoadLayout", buildings = { { typeId = "belt", floor = 1, x = 1, z = 1, rot = 4 } } },
+				},
+				{
+					"BadCommand",
+					{ kind = "LoadLayout", buildings = { { typeId = "belt", floor = 1, x = 25, z = 1, rot = 0 } } },
+				},
 			} :: { { any } }
 		do
 			local got = (outcome(made, case[2]))
@@ -301,28 +310,34 @@ describe("commands", function()
 		expect(made:layout(1)).toEqual(before)
 	end)
 
-	it("let a whole layout through when every entry fits the grid, and report each that doesn't fit the plot", function()
-		local made = simkit.world(simkit.content(NODES, 2), { put("belt", 5, 5, N) })
-		made:drainStats(1)
-		made:apply(1, {
-			kind = "LoadLayout",
-			buildings = { put("belt", 5, 5, N), put("belt", 6, 5, N), put("belt", Grid.SIZE, 5, N) },
-		})
-		made:step()
-		local reasons = {}
-		for _, event in made:drainStats(1).events do
-			if event.kind == "Rejected" then
-				table.insert(reasons, event.reason)
+	it(
+		"let a whole layout through when every entry fits the grid, and report each that doesn't fit the plot",
+		function()
+			local made = simkit.world(simkit.content(NODES, 2), { put("belt", 5, 5, N) })
+			made:drainStats(1)
+			made:apply(1, {
+				kind = "LoadLayout",
+				buildings = { put("belt", 5, 5, N), put("belt", 6, 5, N), put("belt", Grid.SIZE, 5, N) },
+			})
+			made:step()
+			local reasons = {}
+			for _, event in made:drainStats(1).events do
+				if event.kind == "Rejected" then
+					table.insert(reasons, event.reason)
+				end
 			end
+			table.sort(reasons)
+			expect(reasons).toEqual({ "Occupied", "OutOfBounds" })
+			expect(#made:layout(1)).toBe(2)
 		end
-		table.sort(reasons)
-		expect(reasons).toEqual({ "Occupied", "OutOfBounds" })
-		expect(#made:layout(1)).toBe(2)
-	end)
+	)
 
 	it("accept a move to where the building already is, without changing it", function()
 		local made, id = world()
-		expect(pack(outcome(made, { kind = "Move", id = id.belt, floor = 1, x = 5, z = 5, rot = N }))).toEqual({ "Ok", false })
+		expect(pack(outcome(made, { kind = "Move", id = id.belt, floor = 1, x = 5, z = 5, rot = N }))).toEqual({
+			"Ok",
+			false,
+		})
 	end)
 
 	it("let a tier skip straight to the last", function()

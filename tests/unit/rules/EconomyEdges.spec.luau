@@ -186,15 +186,27 @@ describe("Upgrades", function()
 		end
 
 		it("buys nothing when asked for none", function()
-			expect(pack(Upgrades.maxBuy(Upgrades.new(), "core_boost", funds(1e12), onSale(), 0))).toEqual({ 0, 0, "cash" })
+			expect(pack(Upgrades.maxBuy(Upgrades.new(), "core_boost", funds(1e12), onSale(), 0))).toEqual({
+				0,
+				0,
+				"cash",
+			})
 		end)
 
 		it("buys exactly what the cash covers, one short of the next", function()
 			local first = Content.upgrades.core_boost[2].price.amount
 			local second = Content.upgrades.core_boost[3].price.amount
 			local progress = onSale()
-			expect(pack(Upgrades.maxBuy(Upgrades.new(), "core_boost", funds(first - 1), progress, 500))).toEqual({ 0, 0, "cash" })
-			expect(pack(Upgrades.maxBuy(Upgrades.new(), "core_boost", funds(first), progress, 500))).toEqual({ 1, first, "cash" })
+			expect(pack(Upgrades.maxBuy(Upgrades.new(), "core_boost", funds(first - 1), progress, 500))).toEqual({
+				0,
+				0,
+				"cash",
+			})
+			expect(pack(Upgrades.maxBuy(Upgrades.new(), "core_boost", funds(first), progress, 500))).toEqual({
+				1,
+				first,
+				"cash",
+			})
 			expect(pack(Upgrades.maxBuy(Upgrades.new(), "core_boost", funds(first + second - 1), progress, 500))).toEqual({
 				1,
 				first,

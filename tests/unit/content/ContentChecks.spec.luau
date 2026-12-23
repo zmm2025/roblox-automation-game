@@ -26,9 +26,8 @@ local function idsOf(list: { any }): Set
 	return set
 end
 
-local ITEMS, BUILDINGS, RECIPES, VARIANTS = idsOf(Content.items), idsOf(Content.buildings), idsOf(Content.recipes), idsOf(
-	Content.variants
-)
+local ITEMS, BUILDINGS, RECIPES, VARIANTS =
+	idsOf(Content.items), idsOf(Content.buildings), idsOf(Content.recipes), idsOf(Content.variants)
 local PLAIN = Content.variants[1].id
 
 local byId: { [string]: any } = {}
@@ -77,7 +76,8 @@ describe("every id the content names", function()
 				for _, unlock in quest.unlocks :: { any } do
 					local known = if unlock.kind == "building" or unlock.kind == "tier"
 						then BUILDINGS[unlock.id]
-						elseif unlock.kind == "upgrade" or unlock.kind == "track" then Content.upgrades[unlock.id] ~= nil
+						elseif unlock.kind == "upgrade" or unlock.kind == "track" then Content.upgrades[unlock.id]
+							~= nil
 						elseif unlock.kind == "recipe" then RECIPES[unlock.id]
 						else true
 					if not known then
@@ -497,7 +497,11 @@ describe("every quest", function()
 				local elsewhere = from ~= nil and from < layer
 				local says = table.find(quest.steps or {}, "floor") ~= nil
 				if elsewhere ~= says then
-					report(`layer {layer} quest {number} asks for {goal.item or goal.kind}; it {if says then "does" else "doesn't"} say to go to another floor`)
+					report(
+						`layer {layer} quest {number} asks for {goal.item or goal.kind}; it {if says
+							then "does"
+							else "doesn't"} say to go to another floor`
+					)
 				end
 			end
 		end

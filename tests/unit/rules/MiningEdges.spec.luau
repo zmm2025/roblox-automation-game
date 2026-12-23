@@ -100,7 +100,11 @@ end)
 describe("give", function()
 	it("puts it all in when it fits", function()
 		local state = Mining.new(1)
-		expect(Mining.give(state, "sunstone_ore", 3, levels(1, 1))).toEqual({ kind = "Ore", item = "sunstone_ore", count = 3 })
+		expect(Mining.give(state, "sunstone_ore", 3, levels(1, 1))).toEqual({
+			kind = "Ore",
+			item = "sunstone_ore",
+			count = 3,
+		})
 		expect(state.bag.sunstone_ore).toBe(3)
 	end)
 
