@@ -41,11 +41,29 @@ describe("Top Level leaderboard stands", function()
 		local yaw = math.rad(Boards.spawnYaw)
 		for _, stand in Boards.stands do
 			local x, z = Boards.position(stand.angle)
-			local forward = -x * math.sin(yaw) - (z - Boards.spawnZ) * math.cos(yaw)
+			local forward = -(x - Boards.spawnX) * math.sin(yaw) - (z - Boards.spawnZ) * math.cos(yaw)
 			expect(forward > 20).toBe(true)
 		end
 	end)
 
+	it("looks past the Core crown from the fallback arrival camera", function()
+		-- Opening.endShot follows the pad facing at 12.5 studs and a 22 degree pitch.
+		local back = 12.5 * math.cos(math.rad(22))
+		local ex = Boards.spawnX + back * math.sin(math.rad(Boards.spawnYaw))
+		local ez = Boards.spawnZ + back * math.cos(math.rad(Boards.spawnYaw))
+		local coreZ = WorldConfig.SHAFT_APOTHEM + WorldConfig.CELL
+		for _, stand in Boards.stands do
+			local x, z = Boards.position(stand.angle)
+			local yaw = math.rad(stand.angle)
+			for _, edge in { -3.5, 3.5 } do
+				local dx = x + edge * math.cos(yaw) - ex
+				local dz = z - edge * math.sin(yaw) - ez
+				-- Perpendicular clearance from the camera ray to the crown's centre.
+				local gap = math.abs(dx * (coreZ - ez) + dz * ex) / math.sqrt(dx ^ 2 + dz ^ 2)
+				expect(gap > 6.34).toBe(true)
+			end
+		end
+	end)
 	it("seats every badge on its plinth and both feet on the deck", function()
 		expect(bounds.board.min[3]).toBe(0)
 		for _, stand in Boards.stands do

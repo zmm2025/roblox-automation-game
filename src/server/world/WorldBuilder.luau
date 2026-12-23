@@ -240,7 +240,7 @@ local function buildRim(parent: Instance)
 	spawn.Size = Vector3.new(14, 1, 14)
 	spawn.Material = NEON
 	spawn.Color = RIM_COLOR
-	spawn.CFrame = around(0, Boards.spawnZ, y) * CFrame.Angles(0, math.rad(Boards.spawnYaw), 0)
+	spawn.CFrame = CFrame.new(Boards.spawnX, y, Boards.spawnZ) * CFrame.Angles(0, math.rad(Boards.spawnYaw), 0)
 	spawn.Parent = parent
 	buildBoards(parent)
 end
