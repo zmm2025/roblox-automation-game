@@ -47,7 +47,12 @@ T3 Code keeps its own copy of the button's command and does not read `t3.json` a
 
 Nothing waits on a hung Studio. While any command runs, and between commands in the background `hold` process, Studio counts as hung when its window stops answering Windows or when it leaves a ping unanswered. After 20 seconds of that, Studio is killed, the lock is released whoever holds it, and the command prints why and exits with code 3. Each hang is also written to `%TEMP%\deepbelt-studio-hangs.log`.
 
-After exit code 3, take the lock again and run `scripts/dev-open.mjs`. Report a hang that keeps happening instead of retrying it.
+Two cases are left alone:
+
+- **A Studio that has just started:** it gets 60 seconds to load its place before it is watched, because a loading Studio on a busy PC can answer nothing for a while.
+- **A hung Studio that the lock's holder restarts:** when `dev-open.mjs` kills a hung Studio, the watchers see it vanish. They write the hang down and end, but they do not release the lock, so the holder keeps its turn.
+
+After exit code 3, run `lock.mjs status`. If the lock is no longer yours, take it again, then run `scripts/dev-open.mjs`. Report a hang that keeps happening instead of retrying it.
 
 A script that keeps Studio busy for 20 seconds without yielding looks the same as a hang and gets Studio killed. Put `task.wait()` in long loops.
 
