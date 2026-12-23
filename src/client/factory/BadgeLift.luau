@@ -50,4 +50,24 @@ function BadgeLift.topOver(boxes: { Box }, x: number, z: number, half: number): 
 	return top
 end
 
+-- One of a building's models, as seen from a cell: its hit shape, the cell's middle in the model's own space, and how
+-- high the model's origin is over the cell's floor.
+export type Standing = { boxes: { Box }, x: number, z: number, base: number }
+
+-- How high what stands on a cell reaches over its floor, from the building's models: only those that start on this
+-- floor, below `reach`, count, so a Lift's tube and its top on another floor don't. Nil when nothing does, or when it
+-- reaches higher than `most`, as a Lift's tube up to the ceiling does: no mark over it could be seen.
+function BadgeLift.topOn(models: { Standing }, half: number, reach: number, most: number): number?
+	local top: number? = nil
+	for _, model in models do
+		if model.base > -0.01 and model.base < reach then
+			local over = BadgeLift.topOver(model.boxes, model.x, model.z, half)
+			if over then
+				top = math.max(top or 0, over + model.base)
+			end
+		end
+	end
+	return if top and top <= most then top else nil
+end
+
 return BadgeLift

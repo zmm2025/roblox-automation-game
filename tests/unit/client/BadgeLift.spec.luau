@@ -3,7 +3,7 @@
 local BadgeLift = require("../../../src/client/factory/BadgeLift")
 local harness = require("../../harness")
 
-local it, expect = harness.it, harness.expect
+local describe, it, expect = harness.describe, harness.it, harness.expect
 
 -- A machine 8 studs across and 6 tall, with a lamp 2 across standing 3 higher at its front.
 local BODY = { min = { -4, 0, -4 }, max = { 4, 6, 4 } }
@@ -65,4 +65,51 @@ it("tells how high a machine stands over a square of floor", function()
 	expect(BadgeLift.topOver(SHAPE, 0, -2, 2)).toBe(9)
 	expect(BadgeLift.topOver(SHAPE, 2, 2, 1.5)).toBe(6)
 	expect(BadgeLift.topOver(SHAPE, 8, 0, 2)).toBe(nil)
+end)
+
+describe("topOn", function()
+	local HitShapes = require("../../../src/shared/content/HitShapes")
+	local FLOOR, CELL = 48, 4
+
+	-- A Lift's models as BuildingModel puts them together, seen from the cell on the floor `rise` studs over its
+	-- origin: going up, the base, a tube up through the floor and the top on the floor above.
+	local function liftUp(rise: number): { BadgeLift.Standing }
+		local models = { { boxes = HitShapes.lift_base, x = 0, z = 0, base = -rise } }
+		for y = CELL, FLOOR - 2 * CELL, CELL do
+			table.insert(models, { boxes = HitShapes.lift_segment, x = 0, z = 0, base = y - rise })
+		end
+		table.insert(models, { boxes = HitShapes.lift_top, x = 0, z = 0, base = FLOOR - rise })
+		return models
+	end
+
+	local function top(models: { BadgeLift.Standing }): number?
+		return BadgeLift.topOn(models, CELL / 2, FLOOR / 2, 16)
+	end
+
+	it("is the top of a machine on the cell", function()
+		local forge = { { boxes = HitShapes.forge_rollers, x = 0, z = 0, base = 0 } }
+		expect(top(forge)).toBe(8.62)
+	end)
+
+	it("adds a Level's hardware, which stands on the same origin", function()
+		local forge = {
+			{ boxes = HitShapes.forge_rollers, x = 0, z = 0, base = 0 },
+			{ boxes = HitShapes.forge_level_3, x = 0, z = 0, base = 0 },
+		}
+		expect((top(forge) :: number) > 8.62).toBe(true)
+	end)
+
+	it("has nothing to stand a mark on over a Lift's tube going up to the ceiling", function()
+		expect(top(liftUp(0))).toBe(nil)
+	end)
+
+	it("stands a mark on a Lift's top, on the floor above", function()
+		local over = top(liftUp(FLOOR)) :: number
+		expect(over ~= nil and over < 4).toBe(true)
+	end)
+
+	it("counts nothing on another floor", function()
+		expect(top({ { boxes = HitShapes.forge_rollers, x = 0, z = 0, base = -FLOOR } })).toBe(nil)
+		expect(top({ { boxes = HitShapes.forge_rollers, x = 0, z = 0, base = FLOOR } })).toBe(nil)
+	end)
 end)

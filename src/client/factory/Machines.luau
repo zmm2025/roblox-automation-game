@@ -117,6 +117,8 @@ local BREAK_STUDS = 5
 -- The soft square over the top of a machine that stands where a line stops, across, and how far over its top.
 local OVER_STUDS = 4
 local OVER_LIFT = 0.3
+-- Taller than any machine: what stands higher, such as a Lift's tube, has no top a mark could be seen on.
+local OVER_MOST = 16
 local MOST_BREAKS = 4
 -- The words over it, in studs. It can be seen from anywhere on the floor, through anything.
 local BREAK_LABEL = Vector2.new(9, 1.7)
@@ -289,7 +291,8 @@ local function newBreak(): BreakMark
 	return { glow = glow, over = over, gui = gui }
 end
 
--- How high the top of what stands on a cell is over its floor, or nil when nothing stands there.
+-- How high the top of what stands on a cell is over its floor, or nil when nothing stands there that a mark over it
+-- could be seen on. `at` is the cell's middle on its floor.
 local function standingOn(plotIndex: number, floor: number, x: number, z: number, at: CFrame): number?
 	local view = viewsNow[plotIndex]
 	local info = if view then view.world:buildingAt(plotIndex, floor, x, z) else nil
@@ -298,16 +301,14 @@ local function standingOn(plotIndex: number, floor: number, x: number, z: number
 		return nil
 	end
 	local drawn = building.drawn
-	local top: number? = nil
+	-- How high the cell's floor is over the building's origin: a Lift's origin can be on its other floor.
+	local rise = at.Position.Y - drawn.origin.Position.Y
+	local models: { BadgeLift.Standing } = {}
 	for _, shape in drawn.shapes do
-		local space = drawn.origin * shape.at
-		local here = space:PointToObjectSpace(at.Position)
-		local over = BadgeLift.topOver(shape.boxes, here.X, here.Z, WorldConfig.CELL / 2)
-		if over then
-			top = math.max(top or 0, over + shape.at.Y)
-		end
+		local here = (drawn.origin * shape.at):PointToObjectSpace(at.Position)
+		table.insert(models, { boxes = shape.boxes, x = here.X, z = here.Z, base = shape.at.Y - rise })
 	end
-	return top or drawn.height
+	return BadgeLift.topOn(models, WorldConfig.CELL / 2, WorldConfig.FLOOR_HEIGHT / 2, OVER_MOST)
 end
 
 local function newFuel(): BillboardGui
