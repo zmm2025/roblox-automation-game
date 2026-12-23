@@ -21,7 +21,7 @@ async function wait(ms) {
 }
 
 function watch(hungPids, options = {}) {
-	const seen = { kills: 0, records: [], hangs: [] };
+	const seen = { kills: 0, records: [], freed: [], hangs: [] };
 	const stop = watchForHang((what) => seen.hangs.push(what), {
 		hangMs: 60,
 		pollMs: 10,
@@ -29,8 +29,9 @@ function watch(hungPids, options = {}) {
 		hungPids,
 		allPids: async () => [1],
 		kill: () => (seen.kills += 1),
-		record: (what) => {
+		record: (what, { free = true } = {}) => {
 			seen.records.push(what);
+			seen.freed.push(free);
 			return what;
 		},
 		...options,
@@ -53,6 +54,7 @@ test("a Studio that stops answering for the whole time is killed once, and the h
 	assert.equal(seen.hangs.length, 1);
 	assert.match(seen.hangs[0], /pid 4242/);
 	assert.deepEqual(seen.records, seen.hangs);
+	assert.deepEqual(seen.freed, [true]);
 });
 
 test("a Studio that is only slow for a moment is not killed", async () => {
@@ -80,6 +82,39 @@ test("a Studio that hung and was killed by another watcher still ends this one, 
 	assert.equal(seen.kills, 0);
 	assert.equal(seen.hangs.length, 1);
 	assert.match(seen.hangs[0], /another command killed it/);
+});
+
+test("a kill by another command leaves the lock alone, because that command may be the holder restarting Studio", async () => {
+	let polls = 0;
+	const { seen, stop } = watch(async () => (polls++ < 2 ? [7] : []), { allPids: async () => [] });
+	await wait(150);
+	stop();
+	assert.deepEqual(seen.freed, [false]);
+});
+
+test("a Studio that has just started is left to load, then watched like any other", async () => {
+	// Studio 1 is replaced by Studio 2 on the third look, and Studio 2 never answers.
+	let looks = 0;
+	const { seen, stop } = watch(async () => [2], {
+		startMs: 200,
+		allPids: async () => (looks++ < 2 ? [1] : [2]),
+		hungPids: async () => (looks > 2 ? [2] : []),
+	});
+	await wait(180);
+	assert.equal(seen.kills, 0);
+	await wait(200);
+	stop();
+	assert.equal(seen.kills, 1);
+	assert.deepEqual(seen.freed, [true]);
+});
+
+test("a watch told its Studio is new gives it the same time to load", async () => {
+	const { seen, stop } = watch(async () => [7], { startMs: 200, fresh: true });
+	await wait(180);
+	assert.equal(seen.kills, 0);
+	await wait(200);
+	stop();
+	assert.equal(seen.kills, 1);
 });
 
 const never = () => new Promise(() => {});
