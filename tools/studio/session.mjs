@@ -40,20 +40,24 @@ function choose(studios, wanted) {
 export class StudioSession {
 	#stopWatching;
 
-	constructor(client, callTimeoutMs) {
+	constructor(client, callTimeoutMs, fresh = false) {
 		this.client = client;
 		this.callTimeoutMs = callTimeoutMs;
 		this.studio = null;
 		// Nothing here ever sits waiting on a hung Studio: it is killed, the lock is freed, and the command ends.
 		this.#stopWatching = watchForHang((what) => this.#hung(what), {
 			ping: () => pingStudio(this.client, this.studio?.id),
+			fresh,
 		});
 	}
 
-	/** Connects, waiting up to waitMs for a Studio. Pass select: false to leave this.studio unset. */
-	static async open({ studio, select = true, waitMs = 30000, callTimeoutMs = 120000 } = {}) {
+	/**
+	 * Connects, waiting up to waitMs for a Studio. Pass select: false to leave this.studio unset, and fresh: true for a
+	 * Studio that was started a moment ago, so it gets its time to load before it can count as hung.
+	 */
+	static async open({ studio, select = true, waitMs = 30000, callTimeoutMs = 120000, fresh = false } = {}) {
 		await ensureHold();
-		const session = new StudioSession(await StudioClient.start(), callTimeoutMs);
+		const session = new StudioSession(await StudioClient.start(), callTimeoutMs, fresh);
 		try {
 			const studios = await session.waitForStudios(waitMs);
 			if (select) session.studio = choose(studios, studio);
@@ -102,7 +106,10 @@ export class StudioSession {
 	}
 
 	#hung(what) {
-		console.error(`error: ${what} The Studio lock was released. Start again with scripts/dev-open.mjs.`);
+		console.error(
+			`error: ${what} Check the Studio lock: it was released unless its holder did the killing. ` +
+				"When it is yours, start again with scripts/dev-open.mjs.",
+		);
 		this.#stopWatching();
 		this.client.close();
 		process.exit(HUNG_EXIT_CODE);
@@ -157,7 +164,12 @@ const sameFile = (a, b) => path.basename(a).toLowerCase() === path.basename(b).t
 export async function startOn(file, { waitMs = 150000, callTimeoutMs, show = false } = {}) {
 	await killStudio();
 	launchStudio(file, { show });
-	const session = await StudioSession.open({ select: false, waitMs, ...(callTimeoutMs && { callTimeoutMs }) });
+	const session = await StudioSession.open({
+		select: false,
+		waitMs,
+		fresh: true,
+		...(callTimeoutMs && { callTimeoutMs }),
+	});
 	try {
 		const deadline = Date.now() + waitMs;
 		for (;;) {
