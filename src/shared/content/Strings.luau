@@ -1190,18 +1190,20 @@ return {
 		have = "{count} Core Shards total · +{percent}% cash forever",
 		keepsTitle = "You keep",
 		resetsTitle = "Starts over",
-		-- Under the pictures of what is kept and what starts over: one or two words each.
+		-- Under the pictures of what is kept and what starts over: one or two words each, or
+		-- two short lines.
 		tiles = {
 			blueprints = "Blueprints",
 			unlocks = "Unlocks",
 			collection = "Collection",
 			sparks = "Sparks",
-			sparkUpgrades = "Spark upgrades",
+			sparkUpgrades = "Spark\nupgrades",
 			cash = "Cash",
+			bag = "Bag",
 			buildings = "Buildings",
 			quests = "Quests",
-			cashUpgrades = "Cash upgrades",
-			layer = "Layer 1",
+			cashUpgrades = "Cash\nupgrades",
+			layer = "Back to\nLayer 1",
 		},
 		opensLayers = "Unlocks Layers 5 and 6!",
 		raisesBeacon = "Grows your Star Beacon!",

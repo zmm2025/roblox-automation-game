@@ -8,6 +8,8 @@ export type Tile = {
 	icon: string,
 	-- The fill of Theme's that an icon drawn from shapes takes its colour from, instead of its own.
 	tint: string?,
+	-- With a green arrow up over its top right, as Core Boost's picture has.
+	boosted: boolean?,
 }
 
 local keeps: { Tile } = {
@@ -17,12 +19,14 @@ local keeps: { Tile } = {
 	{ id = "unlocks", icon = "hammer" },
 	{ id = "collection", icon = "codex" },
 	{ id = "sparks", icon = "sparks" },
-	-- The Offline Vault's icon in the Shop: it is all that Sparks buy.
-	{ id = "sparkUpgrades", icon = "clock" },
+	-- The pair of the picture for Cash upgrades.
+	{ id = "sparkUpgrades", icon = "sparks", boosted = true },
 }
 
 local resets: { Tile } = {
 	{ id = "cash", icon = "coin" },
+	-- What is in it, which is lost, and the Bigger Bag with it (see MiningService).
+	{ id = "bag", icon = "backpack" },
 	{ id = "buildings", icon = "forge" },
 	{ id = "quests", icon = "list" },
 	-- Core Boost's icon in the Shop, a coin with an arrow up, for all four that cash buys.
@@ -31,4 +35,23 @@ local resets: { Tile } = {
 	{ id = "layer", icon = "layer_1" },
 }
 
-return { keeps = keeps, resets = resets }
+local RecoreTiles = { keeps = keeps, resets = resets }
+
+-- Shares `room` between the two boxes, by what each holds: the gap between tiles, the same in both, and each box's
+-- width. `first` and `second` are how wide their tiles are, and `pad` is kept clear at both ends of a box.
+function RecoreTiles.share(first: { number }, second: { number }, room: number, pad: number): (number, number, number)
+	local function sum(widths: { number }): number
+		local total = 0
+		for _, width in widths do
+			total += width
+		end
+		return total
+	end
+	local gap = (room - pad * 4 - sum(first) - sum(second)) // (#first + #second - 2)
+	local function box(widths: { number }): number
+		return sum(widths) + gap * (#widths - 1) + pad * 2
+	end
+	return gap, box(first), box(second)
+end
+
+return RecoreTiles

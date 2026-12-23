@@ -405,6 +405,27 @@ add("upgrade", WHITE, function(main)
 	}
 end)
 
+-- The green arrow in Core Boost's art, to put over another picture: a solid head on a shaft, light on the left half and
+-- dark on the right. The head is rows of boxes between its two slanted edges, so that it has no holes.
+add("boost_arrow", GREEN, function(main, _, light)
+	local shade = hex("1FA845")
+	return {
+		line(48.6, 11, 23.5, 42.4, 4, main),
+		box(36.5, 41.5, 27, 6, main, 0, 0.2),
+		box(39.5, 35, 21, 9, main, 0, 0.1),
+		box(42.5, 27.5, 15, 10, main, 0, 0.1),
+		box(46, 19.5, 8, 9, main, 0, 0.1),
+		box(43.5, 66, 13, 51, main, 0, 0.08),
+		line(51.4, 11, 76.5, 42.4, 4, shade),
+		box(63.5, 41.5, 27, 6, shade, 0, 0.2),
+		box(60.5, 35, 21, 9, shade, 0, 0.1),
+		box(57.5, 27.5, 15, 10, shade, 0, 0.1),
+		box(54, 19.5, 8, 9, shade, 0, 0.1),
+		box(56.5, 66, 13, 51, shade, 0, 0.08),
+		line(45.5, 21.5, 34, 35.5, 4, light),
+	}
+end)
+
 add("undo", WHITE, function(main)
 	return move(1, -4, curvedArrow(54, 54, 30, 100, -150, 16, main))
 end)

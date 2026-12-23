@@ -10,6 +10,7 @@ local Cues = require("../../play/Cues")
 local Icon = require("../components/Icon")
 local Content = require(ReplicatedStorage.Shared.content.Content)
 local Label = require("../components/Label")
+local Measure = require("../Measure")
 local Net = require(ReplicatedStorage.Net)
 local New = require("../New")
 local Panel = require("../components/Panel")
@@ -26,16 +27,15 @@ local Viewport = require("../Viewport")
 -- How long the button stays ready for its second press.
 local ARMED_SECONDS = 4
 
--- Sized to fit the window's body: 456 design pixels high, or 282 on a phone. A column's five tiles stand in one row,
--- each as wide as its longest word at `tileText`, which is 11 pixels or more on the smallest phone.
+-- Sized to fit the window's body: 456 design pixels high, or 282 on a phone. The two boxes share `room`, by how much
+-- each holds. `tileText` is 11 pixels or more on the smallest phone.
 local REGULAR = {
 	gain = 56,
 	text = 24,
 	small = 19,
-	column = 356,
+	room = 736,
 	columnHeight = 138,
 	columnGap = 6,
-	tile = 66,
 	picture = 44,
 	tileText = 16,
 	cancel = 256,
@@ -49,10 +49,9 @@ local COMPACT = {
 	gain = 30,
 	text = 15,
 	small = 12,
-	column = 284,
+	room = 570,
 	columnHeight = 92,
 	columnGap = 2,
-	tile = 54,
 	picture = 34,
 	tileText = 13,
 	cancel = 189,
@@ -83,8 +82,56 @@ local function extra(): string
 	return ""
 end
 
+-- A picture with a green arrow up over its top right, in the places Core Boost's art has its coin and its arrow. The
+-- arrow is narrower than its square, so it stands centred in a box as wide as it is drawn.
+local function boosted(name: string, size: number, order: number): any
+	return New("Frame")({
+		Name = "Icon",
+		BackgroundTransparency = 1,
+		LayoutOrder = order,
+		Size = UDim2.fromOffset(size, size),
+		Icon({
+			name = name,
+			size = size * 0.9,
+			AnchorPoint = Vector2.new(0, 1),
+			Position = UDim2.fromScale(0, 1),
+		}),
+		New("Frame")({
+			Name = "Arrow",
+			BackgroundTransparency = 1,
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.fromScale(1.05, -0.02),
+			Size = UDim2.fromScale(0.55, 0.74),
+			ZIndex = 2,
+			Icon({
+				name = "boost_arrow",
+				size = size * 0.78,
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(0.5, 0.5),
+			}),
+		}),
+	})
+end
+
+-- How wide each tile is: as its label needs, or as its picture does. The art is drawn a little past its box.
+local function widthsOf(entries: { RecoreTiles.Tile }, picture: number, size: number): { number }
+	local widths = {}
+	for _, entry in entries do
+		local wide = picture * 1.12
+		for _, line in string.split((Strings.recore.tiles :: any)[entry.id], "\n") do
+			wide = math.max(wide, Measure.text(line, size, "body"))
+		end
+		-- And a pixel each side, for a label drawn at another scale.
+		table.insert(widths, math.ceil(wide) + 2)
+	end
+	return widths
+end
+
 return function(): any
 	local layout = if Vide.untrack(Viewport.compact) then COMPACT else REGULAR
+	local kept = widthsOf(RecoreTiles.keeps, layout.picture, layout.tileText)
+	local reset = widthsOf(RecoreTiles.resets, layout.picture, layout.tileText)
+	local tileGap, keptWidth, resetWidth = RecoreTiles.share(kept, reset, layout.room, layout.pad)
 	local armedAt = Vide.source(nil :: number?)
 
 	local function ready(): boolean
@@ -92,28 +139,29 @@ return function(): any
 	end
 
 	-- A picture with a word or two under it. Two lines of room, so that the pictures of a row are level.
-	local function tile(entry: RecoreTiles.Tile, order: number): any
+	local function tile(entry: RecoreTiles.Tile, width: number, order: number): any
 		return New("Frame")({
 			Name = entry.id,
 			BackgroundTransparency = 1,
 			LayoutOrder = order,
-			Size = UDim2.fromOffset(layout.tile, layout.picture + 2 + layout.tileText * 2),
+			Size = UDim2.fromOffset(width, layout.picture + 2 + layout.tileText * 2),
 			New("UIListLayout")({
 				HorizontalAlignment = Enum.HorizontalAlignment.Center,
 				Padding = UDim.new(0, 2),
 				SortOrder = Enum.SortOrder.LayoutOrder,
 			}),
-			Icon({
-				name = entry.icon,
-				size = layout.picture,
-				color = if entry.tint then (Theme.fills :: any)[entry.tint].bottom else nil,
-				LayoutOrder = 1,
-			}),
+			if entry.boosted
+				then boosted(entry.icon, layout.picture, 1)
+				else Icon({
+					name = entry.icon,
+					size = layout.picture,
+					color = if entry.tint then (Theme.fills :: any)[entry.tint].bottom else nil,
+					LayoutOrder = 1,
+				}),
 			Label({
 				Text = (Strings.recore.tiles :: any)[entry.id],
 				size = layout.tileText,
 				font = "body",
-				TextWrapped = true,
 				TextYAlignment = Enum.TextYAlignment.Top,
 				LayoutOrder = 2,
 				Size = UDim2.new(1, 0, 0, layout.tileText * 2),
@@ -126,19 +174,21 @@ return function(): any
 		icon: string,
 		color: Color3?,
 		entries: { RecoreTiles.Tile },
+		widths: { number },
+		width: number,
 		fill: Theme.Fill,
 		order: number
 	): any
 		local tiles = {}
 		for index, entry in entries do
-			table.insert(tiles, tile(entry, index))
+			table.insert(tiles, tile(entry, widths[index], index))
 		end
 		return Panel({
 			Name = title,
 			LayoutOrder = order,
 			fill = fill,
 			padding = layout.pad,
-			Size = UDim2.fromOffset(layout.column, layout.columnHeight),
+			Size = UDim2.fromOffset(width, layout.columnHeight),
 			New("UIListLayout")({
 				HorizontalAlignment = Enum.HorizontalAlignment.Center,
 				VerticalAlignment = Enum.VerticalAlignment.Center,
@@ -175,6 +225,7 @@ return function(): any
 					FillDirection = Enum.FillDirection.Horizontal,
 					HorizontalAlignment = Enum.HorizontalAlignment.Center,
 					SortOrder = Enum.SortOrder.LayoutOrder,
+					Padding = UDim.new(0, tileGap),
 				}),
 				tiles,
 			}),
@@ -266,7 +317,7 @@ return function(): any
 			Visible = ready,
 			BackgroundTransparency = 1,
 			LayoutOrder = 6,
-			Size = UDim2.fromOffset(layout.column * 2 + layout.between, layout.columnHeight),
+			Size = UDim2.fromOffset(keptWidth + layout.between + resetWidth, layout.columnHeight),
 			New("UIListLayout")({
 				FillDirection = Enum.FillDirection.Horizontal,
 				HorizontalAlignment = Enum.HorizontalAlignment.Center,
@@ -278,10 +329,21 @@ return function(): any
 				"check",
 				Theme.fills.green.bottom,
 				RecoreTiles.keeps,
+				kept,
+				keptWidth,
 				Theme.fills.panelDeep,
 				1
 			),
-			column(Strings.recore.resetsTitle, "recore", nil, RecoreTiles.resets, Theme.fills.panelDeep, 2),
+			column(
+				Strings.recore.resetsTitle,
+				"recore",
+				nil,
+				RecoreTiles.resets,
+				reset,
+				resetWidth,
+				Theme.fills.panelDeep,
+				2
+			),
 		}),
 		-- With the Star Beacon beside it, when that is what grows.
 		New("Frame")({
@@ -322,7 +384,7 @@ return function(): any
 			Visible = ready,
 			BackgroundTransparency = 1,
 			LayoutOrder = 8,
-			Size = UDim2.fromOffset(layout.column * 2 + layout.gap, layout.button),
+			Size = UDim2.fromOffset(layout.cancel + layout.gap + layout.confirm, layout.button),
 			New("UIListLayout")({
 				FillDirection = Enum.FillDirection.Horizontal,
 				HorizontalAlignment = Enum.HorizontalAlignment.Center,
