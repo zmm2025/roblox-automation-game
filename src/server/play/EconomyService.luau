@@ -6,6 +6,7 @@ local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local BuildPolicy = require(script.Parent.Parent.sim.BuildPolicy)
+local FrameProbe = require(script.Parent.Parent.sim.FrameProbe)
 local Friends = require(script.Parent.Friends)
 local Grid = require(ReplicatedStorage.Shared.sim.Grid)
 local Net = require(ServerScriptService.Net)
@@ -341,10 +342,10 @@ end
 
 function EconomyService.start()
 	Friends.start()
-	Net.BuyUpgrade.on(function(player, message)
+	Net.BuyUpgrade.on(FrameProbe.wrap("net.buyUpgrade", function(player, message)
 		answerBuy(player, message.id, message.max == true)
-	end)
-	RunService.Heartbeat:Connect(step)
+	end))
+	RunService.Heartbeat:Connect(FrameProbe.wrap("economy", step))
 end
 
 return EconomyService

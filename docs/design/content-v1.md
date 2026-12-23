@@ -222,8 +222,8 @@ The numbers are in `content/Events.luau`.
 
 - **Belt Speed** is bought once for the whole plot. It brings every Belt, Bridge, Splitter, Sorter, Item Lift, and Cargo Tube (`tube_in`, `tube_out`) up to its Level, and new ones start at that Level. Belts are never upgraded one by one.
 - **Core Boost** adds to itself (level 4 is +30%), then multiplies with Core Shards, Friend Boost, and events. It counts towards the offline rate. The prices are in [Upgrades.luau](../../src/shared/content/Upgrades.luau). Its 20 prices for layers 1 to 3, in Cash~: 100, 170, 260, 400, 600, 900, 1,300, 1,800, 2,600, 4,000, 5,500, 7,500, 10,000, 13,000, 17,000, 22,000, 30,000, 40,000, 55,000, and 75,000. Each later lot climbs from where the last one stopped, and faster at its end, so that a lucky rare find doesn't buy it all and leave nothing to save for:
-  - **Layer 4:** 20 levels, from 132,000 to 1,155,000 Cash~
-  - **Layer 5:** 80 levels, from 1.2 million to 16.2 million Cash~, most of them a few percent apart. The last ten are the first ten of the layer 6 lot below.
+  - **Layer 4:** 20 levels, from 130,000 to 1.2 million Cash~
+  - **Layer 5:** 80 levels, from 1.2 million to 16 million Cash~, most of them a few percent apart. The last ten are the first ten of the layer 6 lot below.
   - **Layer 6:** 140 levels, from 15 million to 66 million Cash~, a little apart, and then the last ten from 75 million to 300 million. Its first ten go on sale with layer 5's.
   
   Layers 5 and 6 have so many because their goals take minutes each: with a level always a few seconds of income away, there is always something to buy.
@@ -255,7 +255,7 @@ Principles carried over from layers 1-3:
 
 - One new verb per layer: **power** (layer 4), **by-products and boosted recipes** (layer 5), **cargo tubes** (layer 6).
 - Each layer's headline product consumes the previous layer's headline product, keeping upper floors active and making Item Lifts and Cargo Tubes matter.
-- Seven Core Quests per layer, each unlocking something; ratios stay 1:1 and 2:1; raw ore always sells.
+- Eight, ten and twelve Core Quests, most of them unlocking something; ratios stay 1:1 and 2:1; raw ore always sells.
 - Geode nodes appear on every floor so the Geode Cracker stays relevant.
 
 ### 9.1 Layer 4: Magma Falls — power
@@ -268,10 +268,10 @@ Principles carried over from layers 1-3:
 | `heat_engine` | Blaze Engine | product | 375 | Crafter: 2 `ember_ingot` + 1 `glow_lantern` |
 
 - **Recipes:** Forge melts 1 `ember_ore` into 1 `ember_ingot`. Crafter makes 1 `magma_cell` from 2 `ember_ore` (made on layer 4 itself so the first fuel needs no upper-floor feed; the cross-floor dependency sits in `heat_engine`, which needs Prism Lanterns (`glow_lantern`) brought down by Item Lift).
-- **New building — Generator (`generator`, 2 x 2):** takes fuel from any side, and nothing else. Each Generator that currently holds fuel adds a fixed speed boost to every Drill and machine on the plot, summed and capped at `+100%`. The HUD power meter shows the current boost against the cap; building more of the factory never lowers it, and power never slows anything. Three tiers (each raises its boost instead of speed): Level 1 from layer 4 quest 1, Level 2 from layer 4 quest 6, Level 3 from layer 6 quest 5.
+- **New building — Generator (`generator`, 2 x 2):** takes fuel from any side, and nothing else. Each Generator that currently holds fuel adds a fixed speed boost to every Drill and machine on the plot, summed and capped at `+100%`. The HUD power meter shows the current boost against the cap; building more of the factory never lowers it, and power never slows anything. Three tiers (each raises its boost instead of speed): Level 1 from layer 4 quest 2, Level 2 from layer 4 quest 6, Level 3 from layer 6 quest 6.
   - Numbers (`~`): cost `36,000`; per-Generator boost Level 1 `+5%`, Level 2 `+10%`, Level 3 `+15%` (cap `+100%`); `magma_cell` burns `20 s` (`200` ticks).
   - No Core Quest asks for Magma Cells, as a factory with enough Generators burns every one it makes. They sell for twice the ore that goes into one.
-- **Pacing target (active player):** 25 to 35 min for layer 4; Recore 1 back to layer 4 in 20 min or less.
+- **Pacing target (active player):** 24 to 38 min for layer 4; Recore 1 back to layer 4 in 20 min or less.
 
 ### 9.2 Layer 5: Storm Vault (needs Recore 1) — by-products and boosted recipes
 
@@ -283,13 +283,13 @@ Principles carried over from layers 1-3:
 | `storm_battery` | Storm Battery | product | 1,500 | Crafter: 2 `volt_coil` + 1 `heat_engine` |
 
 - **Mixed veins:** layer 5's headline for every player is mixed veins and Bolt Crystal boosted recipes. Storm Vault ore nodes output a repeating cycle of three Voltite (`voltite_ore`) followed by one Bolt Crystal (`bolt_crystal`). Hand mining a mixed vein follows the same pattern (every fourth hit gives Bolt Crystals instead of Voltite). A variant roll lands on the drill's next item whatever it is, so a Bolt Crystal can be Shiny. A Forge can't use Bolt Crystals, so a mixed belt into a Forge stops at the first one, and the Forge says it **can't use** them. A Sorter set to Voltite in front of it sends the Voltite on and the Bolt Crystals aside, to a Generator, a boosted Crafter, or a Cash Portal. A Crafter making double Volt Coils uses both, so a mixed belt can feed it directly.
-- **Sorter (`sorter`, 1 x 1, free, from layer 2 quest 1):** decides where Bolt Crystals go (boosted Crafters, Generators, or the Core). Sends one chosen filtered item (or `any_variant`) straight ahead and splits everything else left and right round-robin. Configured via a filter picker in build mode. Shares belt tiers.
+- **Sorter (`sorter`, 1 x 1, free, from layer 2 quest 3):** decides where Bolt Crystals go (boosted Crafters, Generators, or the Core). Sends one chosen filtered item (or `any_variant`) straight ahead and splits everything else left and right round-robin. Configured via a filter picker in build mode. Shares belt tiers.
 - **Boosted recipes:** recipes that spend Bolt Crystals (`bolt_crystal`) to boost output. They are locked until unlocked by their Core Quest (tracked in a per-plot unlocked-recipe set in the sim). When a machine has all inputs for an unlocked boosted recipe, it prefers that recipe over the plain one.
   - Crafter: 1 `voltite_ore` + 1 `bolt_crystal` -> 2 `volt_coil` (double Volt Coils, layer 5 quest 2)
   - Crafter: 1 `ember_ore` + 1 `bolt_crystal` -> 3 `magma_cell` (triple Magma Cells, layer 5 quest 4)
   - A Bolt Crystal is worth 85, so that both recipes at least double what goes in, like every other.
 - **Generator fuel:** `bolt_crystal` burns `40 s` (`400` ticks)~ in any Generator.
-- **Pacing target (active player):** 35 to 45 min.
+- **Pacing target (active player):** 30 to 45 min.
 
 ### 9.3 Layer 6: Star Core (needs Recore 1) — cargo tubes and the finale
 
@@ -300,10 +300,10 @@ Principles carried over from layers 1-3:
 | `pocket_star` | Pocket Star | product (finale) | 6,250 | Crafter: 2 `starsteel` + 1 `storm_battery` |
 
 - **New buildings — Cargo Tubes (`tube_in` Tube Launcher and `tube_out` Tube Catcher, each 1 x 1):** each building is set to one of eight colour channels (**Red**, **Orange**, **Yellow**, **Green**, **Cyan**, **Blue**, **Purple**, **Pink**); the ring on the model takes the channel colour. The Tube Launcher sucks an item up its glass tube with a whoosh, and it drops out of a Tube Catcher's tube on the same channel `1 s` (`10` ticks) later on any floor of the plot; nothing is drawn between them. Exits are served round-robin between a channel's Catchers, skipping any that cannot take the item this tick (like a Splitter); if none can, the item waits in the Launcher. Shares belt tiers for throughput, replacing multi-floor Item Lift chains. Each costs 300,000~.
-- **Finale (layer 6 quest 7):** lights the player's personal **Star Beacon** monument on the Top Level (visible to everyone in the server), plays the biggest effect in the game, awards 500 Sparks~, and offers Recore 2 (more Core Shards, a bigger Core Drill, and each Recore after the finale raises the Star Beacon a tier — taller, brighter, new colour — for the whole server to see; no new layers in v1). The seven tiers are in `StarBeacon.luau`: height and width in studs, brightness, and colour. Each is a stocky tower, 40 studs high and 20 wide at tier 1 (2:1) up to 140 by 35 at tier 7 (4:1), and coloured all over: the glow is only an accent, the star stays gold, and tier 7 slowly cycles through the rainbow. Finishing layer 6 again after a Recore pays no more Sparks.
+- **Finale (layer 6 quest 12):** lights the player's personal **Star Beacon** monument on the Top Level (visible to everyone in the server), plays the biggest effect in the game, awards 500 Sparks~, and offers Recore 2 (more Core Shards, a bigger Core Drill, and each Recore after the finale raises the Star Beacon a tier — taller, brighter, new colour — for the whole server to see; no new layers in v1). The seven tiers are in `StarBeacon.luau`: height and width in studs, brightness, and colour. Each is a stocky tower, 40 studs high and 20 wide at tier 1 (2:1) up to 140 by 35 at tier 7 (4:1), and coloured all over: the glow is only an accent, the star stays gold, and tier 7 slowly cycles through the rainbow. Finishing layer 6 again after a Recore pays no more Sparks.
 - **How the finale plays (about 11 s):** the Core Drill surges, the camera rises up the shaft to the Top Level, the Beacon comes up out of its base a segment at a time, and the star ignites with a shockwave and a burst of every gem colour. Everyone else in the server sees the Beacon rise and a banner naming the player. The camera comes back, and a card counts up the Sparks and offers Recore again; it goes by itself and never blocks anything. The finale can be skipped after 2 s, and with reduced motion the camera stays put and everything happens at once. A Recore plays a shorter one (about 7 s): the Core Drill's crown grows, and the Beacon grows one segment and takes its new colour. A tier-k Beacon has k segments.
 - **The bigger Core Drill:** each of the first `5` Recores grows the Core Drill's crown on the Top Level a visible step (to 1.12, 1.22, 1.31, 1.39 and 1.46 times its size) and gives its glowing parts a new colour, with a collar of light around its foot (`Visuals.coreRecore`). It stands over the shaft, so it never covers a cell or the lift.
-- **Pacing target (active player):** 45 to 60 min.
+- **Pacing target (active player):** 40 to 60 min.
 
 ## 10. Tuning constants
 
@@ -321,7 +321,7 @@ Principles carried over from layers 1-3:
 | Hyper Vein overcharge | x3 for 60 s |
 | Rush Quest | every 270-330 s, 180 s long, 95% of the last minute's pace, pays 150 s of income |
 | Drill cost growth per owned drill on layer | 1.15 |
-| Level upgrade cost multiplier | Level 2 3, Level 3 8 |
+| Level upgrade cost multiplier | Level 2 3, Level 3 10 |
 | Breakthrough Cash | Layer 2 4,550, layer 3 34,000, layer 4 111,000, layer 5 780,000, layer 6 8,000,000 |
 | Power boost cap | +100% |
 | Fuel | `magma_cell` 200 ticks, `bolt_crystal` 400 ticks |
@@ -342,4 +342,4 @@ Everything in the factory, the caves and the menus has its own model or icon. Th
 
 Nothing is built from plain parts any more. The Star Beacon is stacked from three models (base, one segment per tier, and the crown with the star), tinted with its tier's colour; the meteors, the Giant Geode's three stages and the event stage have their own models too (kit 5). The crown that stood over a Hyper Vein (`hyper_vein_fx`) is no longer used: the vein now shows on the node itself.
 
-Every interface icon that is not an item or a building is flat, in the style in [Interface icons](art-style.md#interface-icons): the pickaxe, Belt Speed, Core Boost, power (`bolt`), the Core, the Star Beacon, Shop, Recore, travel (layer travel notices) and the stuck line chip. Some are still drawn from shapes: the meteor, crown, coin and the build tools. Sparks have their own icon (`sparks`, a blue four-point star shard). The rarity and variant marks (`circle`, `triangle`, `diamond`, `hexagon`, `star`, `burst`, `heart` and the Shiny `sparkle`, also used for Any Rare) are art drawn in greys, so they take the colour they are shown in.
+Every interface icon that is not an item or a building is flat, in the style in [Interface icons](art-style.md#interface-icons): the pickaxe, Belt Speed, Core Boost, power (`bolt`), the Core, the Star Beacon, Shop, Recore, travel (layer travel notices) and the stuck line chip. The meteor, crown and coin are shaded renders now; only the build tools' glyphs are still drawn from shapes. Sparks have their own icon (`sparks`, a blue four-point star shard). The rarity and variant marks (`circle`, `triangle`, `diamond`, `hexagon`, `star`, `burst`, `heart` and the Shiny `sparkle`, also used for Any Rare) are art drawn in greys, so they take the colour they are shown in.

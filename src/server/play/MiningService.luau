@@ -10,6 +10,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local Content = require(ReplicatedStorage.Shared.content.Content)
 local EconomyService = require(script.Parent.EconomyService)
 local EventPay = require(ReplicatedStorage.Shared.rules.EventPay)
+local FrameProbe = require(script.Parent.Parent.sim.FrameProbe)
 local Grid = require(ReplicatedStorage.Shared.sim.Grid)
 local Lookup = require(ReplicatedStorage.Shared.rules.Lookup)
 local Mining = require(ReplicatedStorage.Shared.rules.Mining)
@@ -291,7 +292,7 @@ function MiningService.start()
 	Net.MineHit.on(function(player, message)
 		mine(player, message.floor, message.node, message.plot)
 	end)
-	RunService.Heartbeat:Connect(step)
+	RunService.Heartbeat:Connect(FrameProbe.wrap("mining", step))
 end
 
 return MiningService

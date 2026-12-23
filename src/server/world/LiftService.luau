@@ -9,6 +9,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local FrameProbe = require(script.Parent.Parent.sim.FrameProbe)
 local PlotService = require(script.Parent.PlotService)
 local Sealed = require(ReplicatedStorage.Shared.rules.Sealed)
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
@@ -179,7 +180,7 @@ function LiftService.start(rode: RemoteEvent, travelTo: RemoteEvent, keptOut: Re
 		travel(player, rode, floor, toStage)
 	end)
 	local elapsed, sinceGuard = 0, 0
-	RunService.Heartbeat:Connect(function(dt)
+	RunService.Heartbeat:Connect(FrameProbe.wrap("lifts", function(dt)
 		elapsed += dt
 		sinceGuard += dt
 		if elapsed < CHECK_SECONDS then
@@ -196,7 +197,7 @@ function LiftService.start(rode: RemoteEvent, travelTo: RemoteEvent, keptOut: Re
 				keepOut(player, rode, keptOut)
 			end
 		end
-	end)
+	end))
 	Players.PlayerRemoving:Connect(function(player)
 		riders[player] = nil
 		travelledAt[player] = nil
