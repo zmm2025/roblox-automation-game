@@ -118,3 +118,30 @@ describe("packLayout", function()
 		expect(buffer.len(wire:packLayout(layout))).toBe(4 * 4 + 2 * 2)
 	end)
 end)
+
+describe("a paused building", function()
+	-- The server puts a saved factory back as Place commands that go through the wire (SimService.place), and sends
+	-- a layout as LoadLayout and packLayout. A paused machine must still be paused at the end of each.
+	local forge: Types.LayoutBuilding =
+		{ typeId = "forge", floor = 1, x = 4, z = 4, rot = 0, tier = 1, config = 0, paused = true }
+
+	it("stays paused through a Place", function()
+		local place: any = table.clone(forge)
+		place.kind = "Place"
+		local sent: any = wire:unpack(wire:pack(place) :: any)
+		expect(sent.paused).toBe(true)
+		local world = simkit.world(content, {})
+		world:apply(1, sent)
+		world:step()
+		expect((world:view(1, 1))).toBe("Paused")
+	end)
+
+	it("stays paused through a LoadLayout", function()
+		local sent: any = wire:unpack(wire:pack({ kind = "LoadLayout", buildings = { forge } }) :: any)
+		expect(sent.buildings[1].paused).toBe(true)
+	end)
+
+	it("stays paused through packLayout", function()
+		expect(wire:unpackLayout(wire:packLayout({ forge }))[1].paused).toBe(true)
+	end)
+end)
