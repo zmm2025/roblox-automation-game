@@ -36,6 +36,9 @@ local PIXELS_PER_STUD = 50
 -- Further than this, a board isn't drawn: from across the Top Level it would be too small to read anyway.
 local MOST_STUDS = 260
 local ROW_GAP = 6
+-- The soft glow round a rare find: how far each layer reaches past the well, in pixels, and how see-through it is.
+local GLOW_SPREAD = { 16, 10, 4 }
+local GLOW_FADE = { 0.86, 0.74, 0.58 }
 local CORNER = 12
 -- Below this, a UserId is a Studio stand-in, which shows the player's own face.
 local STAND_IN = -1000
@@ -162,47 +165,57 @@ local function figure(key: Key, row: Row, height: number): { any }
 	elseif row.item then
 		local mark = Theme.variants[row.variant or ""]
 		local well = height + 14
+		-- A rare variant glows softly in its colour behind the well, fading outwards, as the find's card does: never a
+		-- ring.
+		local glow: { any } = {}
+		if mark then
+			for index, spread in GLOW_SPREAD do
+				table.insert(
+					glow,
+					New("Frame")({
+						Name = `Glow{index}`,
+						AnchorPoint = Vector2.new(0.5, 0.5),
+						Position = UDim2.fromScale(0.5, 0.5),
+						Size = UDim2.new(1, spread, 1, spread),
+						BackgroundColor3 = mark.color,
+						BackgroundTransparency = GLOW_FADE[index],
+						ZIndex = 1,
+						Shape.corner(CORNER + spread // 2),
+					})
+				)
+			end
+		end
 		table.insert(
 			parts,
 			New("Frame")({
 				Name = "Find",
 				LayoutOrder = 1,
 				Size = UDim2.fromOffset(well, well),
-				BackgroundColor3 = Theme.colors.track,
-				Shape.corner(CORNER),
-				-- A rare variant glows softly in its colour, as the find's card does: never a ring.
-				if mark
-					then New("Frame")({
-						Name = "Glow",
+				BackgroundTransparency = 1,
+				glow,
+				New("Frame")({
+					Name = "Well",
+					Size = UDim2.fromScale(1, 1),
+					BackgroundColor3 = Theme.colors.track,
+					ZIndex = 2,
+					Shape.corner(CORNER),
+					Icon({
+						name = row.item,
+						size = height + 4,
 						AnchorPoint = Vector2.new(0.5, 0.5),
 						Position = UDim2.fromScale(0.5, 0.5),
-						Size = UDim2.new(1, 8, 1, 8),
-						BackgroundTransparency = 1,
-						Shape.corner(CORNER + 4),
-						New("UIStroke")({
-							ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-							Thickness = 6,
-							Transparency = 0.45,
-							Color = mark.color,
-						}),
-					})
-					else nil,
-				Icon({
-					name = row.item,
-					size = height + 4,
-					AnchorPoint = Vector2.new(0.5, 0.5),
-					Position = UDim2.fromScale(0.5, 0.5),
+					}),
+					if mark
+						then Icon({
+							name = mark.symbol,
+							size = 20,
+							color = mark.color,
+							AnchorPoint = Vector2.new(0.5, 0.5),
+							Position = UDim2.new(1, -3, 0, 3),
+							ZIndex = 3,
+						})
+						else nil,
 				}),
-				if mark
-					then Icon({
-						name = mark.symbol,
-						size = 20,
-						color = mark.color,
-						AnchorPoint = Vector2.new(0.5, 0.5),
-						Position = UDim2.new(1, -3, 0, 3),
-						ZIndex = 3,
-					})
-					else nil,
 			})
 		)
 	else
@@ -319,6 +332,7 @@ local function surface(part: BasePart, middle: Vector3): SurfaceGui
 	gui.MaxDistance = MOST_STUDS
 	gui.ResetOnSpawn = false
 	gui.ClipsDescendants = true
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	return gui
 end
 
