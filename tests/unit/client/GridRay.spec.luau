@@ -67,3 +67,32 @@ describe("box", function()
 		expect(hit({ -6, 1, 4 }, { 1, 0, 2 })).toBe(nil)
 	end)
 end)
+
+describe("span", function()
+	it("is the same as a box moved to the origin, wherever the box is", function()
+		math.randomseed(7)
+		local function between(low: number, high: number): number
+			return low + math.random() * (high - low)
+		end
+		for _ = 1, 500 do
+			local x, y, z = between(-20, 20), between(-20, 20), between(-20, 20)
+			local wide, tall, deep = between(1, 8), between(1, 8), between(1, 8)
+			local fromX, fromY, fromZ = between(-40, 40), between(-40, 40), between(-40, 40)
+			-- Some of the rays run along an axis.
+			local alongX = if math.random() < 0.2 then 0 else between(-1, 1)
+			local alongY = if math.random() < 0.2 then 0 else between(-1, 1)
+			local alongZ = between(-1, 1)
+			local there =
+				GridRay.span(fromX, fromY, fromZ, alongX, alongY, alongZ, x, y, z, x + wide, y + tall, z + deep)
+			local here = GridRay.box(
+				{ X = fromX - x, Y = fromY - y, Z = fromZ - z },
+				{ X = alongX, Y = alongY, Z = alongZ },
+				{ X = wide, Y = tall, Z = deep }
+			)
+			expect(there == nil).toBe(here == nil)
+			if there and here then
+				expect(there).toBeCloseTo(here, 1e-6)
+			end
+		end
+	end)
+end)

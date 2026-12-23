@@ -1,11 +1,16 @@
 -- Measures the client for 20 seconds from each view, in a Studio playtest with the FrameProbe attribute on:
 --   node tools/studio/cli.mjs exec --dm Client --file tools/perf/measure.luau --timeout 200000
 -- The views are in workspace's PerfViews attribute, such as "floor,top,minimal" (the default "floor,top"):
---   floor     on the floor in workspace's PerfFloor attribute (2 when unset) of the player's plot, with the camera
---             following the character
+--   floor     on a floor of the player's plot, with the camera following the character
 --   top       from the Top Level, looking down the shaft
 --   minimal   as floor, with Visual FX on Minimal
--- Returns JSON: for each view, frame times, what each system took a frame, the engine's own readings, counts and memory.
+--   hover     the pointer resting on one machine of the floor, so its card is up: move the mouse to the middle of the
+--             screen first (cli mouse move)
+--   walk      walking a lap of the floor
+-- A number after the name is the floor, such as "floor5"; without one it is workspace's PerfFloor, or 2.
+-- Returns JSON: for each view, frame times, what each system took a frame, the engine's own readings, counts and memory,
+-- and what the hover card did: how much of the time it was up, what it was about, and how many Instances and property
+-- changes it made a second.
 
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
@@ -162,10 +167,132 @@ local function churn(seconds: number): { [string]: any }
 	return { addedPerSecond = added / seconds, removedPerSecond = removed / seconds, most = most }
 end
 
-local function measure(name: string): any
+-- What the hover card does until `stop` is called: see the top of this file.
+local function watchCard(): () -> { [string]: any }
+	local gui = Players.LocalPlayer.PlayerGui
+	local card = gui:FindFirstChild("InspectCard", true) :: Frame?
+	if card == nil then
+		return function()
+			return { found = false }
+		end
+	end
+	local made, changed, frames, up = 0, 0, 0, 0
+	local titles: { [string]: boolean } = {}
+	local title = (card :: any).Head.Names.Title :: TextLabel
+	local began = os.clock()
+	local watching = {
+		card.DescendantAdded:Connect(function()
+			made += 1
+		end),
+		RunService.Heartbeat:Connect(function()
+			frames += 1
+			if card.Visible then
+				up += 1
+				titles[title.Text] = true
+			end
+		end),
+	}
+	for _, instance in card:GetDescendants() do
+		table.insert(
+			watching,
+			instance.Changed:Connect(function()
+				changed += 1
+			end)
+		)
+	end
+	return function()
+		for _, connection in watching do
+			connection:Disconnect()
+		end
+		local seconds = os.clock() - began
+		local list = {}
+		for text in titles do
+			table.insert(list, text)
+		end
+		table.sort(list)
+		return {
+			found = true,
+			upShare = up / math.max(frames, 1),
+			madePerSecond = made / seconds,
+			changesPerSecond = changed / seconds,
+			titles = list,
+		}
+	end
+end
+
+-- The machine drawn on a floor that is nearest its middle, so the same one is picked every time.
+local function machineOn(plot: number, floor: number): Model
+	local middle = WorldConfig.cellToWorld(plot, floor, 12, 12).Position
+	local best, bestDistance: Model?, number = nil, math.huge
+	for _, folder in workspace:GetDescendants() do
+		if
+			folder:IsA("Folder")
+			and folder.Name == `Floor{floor}`
+			and folder.Parent
+			and folder.Parent.Name == `Plot{plot}`
+		then
+			for _, model in folder:GetChildren() do
+				if model:IsA("Model") and (model.Name == "forge" or model.Name == "assembler") then
+					local at = model:GetPivot().Position
+					-- The little that breaks a tie keeps two just as near from taking turns.
+					local distance = (at - middle).Magnitude + at.X * 1e-4 + at.Z * 1e-5
+					if distance < bestDistance then
+						best, bestDistance = model, distance
+					end
+				end
+			end
+		end
+	end
+	assert(best, `no Forge or Crafter is drawn on floor {floor}`)
+	return best
+end
+
+local function measure(view: string): any
 	local camera = workspace.CurrentCamera
 	local holding: RBXScriptConnection? = nil
-	if name == "top" then
+	local name, digits = string.match(view, "^(%a+)(%d*)$")
+	assert(name, `no view {view}`)
+	local player = Players.LocalPlayer
+	local plot = player:GetAttribute("PlotIndex") :: number
+	local floor = tonumber(digits) or tonumber(workspace:GetAttribute("PerfFloor")) or 2
+	local character = player.Character :: Model
+	if name == "hover" then
+		local pivot = machineOn(plot, floor):GetPivot()
+		local target = pivot.Position + Vector3.yAxis * 3
+		-- From the south, clear of the machine, with the character out of the way behind the camera.
+		local facing = WorldConfig.floorOrigin(plot, floor).Rotation
+		local from = target + facing * Vector3.new(0, 15, 12)
+		character:PivotTo(CFrame.new(pivot.Position + facing * Vector3.new(0, 3, 26)))
+		camera.CameraType = Enum.CameraType.Scriptable
+		camera.CFrame = CFrame.lookAt(from, target)
+		task.wait(0.5)
+		-- Turned so that the ray through the pointer, wherever it is, goes through the machine.
+		local mouse = game:GetService("UserInputService"):GetMouseLocation()
+		local along = camera.CFrame:VectorToObjectSpace(camera:ViewportPointToRay(mouse.X, mouse.Y).Direction)
+		local still = CFrame.lookAt(from, target) * CFrame.lookAt(Vector3.zero, along):Inverse()
+		holding = RunService.RenderStepped:Connect(function()
+			camera.CameraType = Enum.CameraType.Scriptable
+			camera.CFrame = still
+		end)
+	elseif name == "walk" then
+		-- Round the floor at a walk, by the clock, so it is the same lap every time whatever stands in the way.
+		local corners = { { 4, 4 }, { 19, 4 }, { 19, 19 }, { 4, 19 } }
+		local side = 15 * WorldConfig.CELL
+		local began = os.clock()
+		holding = RunService.Heartbeat:Connect(function()
+			local gone = (os.clock() - began) * 16 % (side * 4)
+			local leg = gone // side
+			local a, b = corners[leg + 1], corners[(leg + 1) % 4 + 1]
+			local from = WorldConfig.cellToWorld(plot, floor, a[1], a[2]).Position
+			local to = WorldConfig.cellToWorld(plot, floor, b[1], b[2]).Position
+			local at = from:Lerp(to, gone % side / side) + Vector3.yAxis * 3
+			character:PivotTo(CFrame.lookAt(at, at + to - from))
+			local root = character.PrimaryPart
+			if root then
+				root.AssemblyLinearVelocity = (to - from).Unit * 16
+			end
+		end)
+	elseif name == "top" then
 		-- Standing at the edge of the Top Level, looking down past the floors.
 		local view = CFrame.lookAt(Vector3.new(0, 90, 40), Vector3.new(0, -250, 0))
 		camera.CameraType = Enum.CameraType.Scriptable
@@ -174,11 +301,8 @@ local function measure(name: string): any
 		end)
 	else
 		-- The middle of the floor. The character's own client moves it, so this is seen by the server too.
-		local player = Players.LocalPlayer
-		local plot = player:GetAttribute("PlotIndex")
-		local floor = tonumber(workspace:GetAttribute("PerfFloor")) or 2
-		if plot and player.Character then
-			player.Character:PivotTo(WorldConfig.cellToWorld(plot, floor, 12, 12) + Vector3.new(0, 6, 0))
+		if plot and character then
+			character:PivotTo(WorldConfig.cellToWorld(plot, floor, 12, 12) + Vector3.new(0, 6, 0))
 		end
 	end
 	local visualFx = probe:Invoke("get", "visualFx")
@@ -189,6 +313,7 @@ local function measure(name: string): any
 
 	local engine: { [string]: number } = {}
 	local samples = 0
+	local cardOf = watchCard()
 	probe:Invoke("reset")
 	local churned
 	local sampling = task.spawn(function()
@@ -214,11 +339,12 @@ local function measure(name: string): any
 		engine[reading] = total / samples
 	end
 	report.engine = engine
+	report.card = cardOf()
 	report.churn = churned
 	report.counts = counts()
 	report.counts.worldPulse = #game:GetService("CollectionService"):GetTagged("WorldPulse")
 	report.memory = memory()
-	report.view = name
+	report.view = view
 	report.factory = HttpService:JSONDecode(probe:Invoke("factory"))
 
 	if holding then
@@ -232,9 +358,13 @@ local function measure(name: string): any
 	return report
 end
 
+-- A pretend phone is told apart by what it is measured as.
+local label = tostring(workspace:GetAttribute("PerfLabel") or "")
 local views = string.split(tostring(workspace:GetAttribute("PerfViews") or "floor,top"), ",")
 local results = {}
 for _, name in views do
-	table.insert(results, measure(name))
+	local result = measure(name)
+	result.view = label .. result.view
+	table.insert(results, result)
 end
 return HttpService:JSONEncode(results)

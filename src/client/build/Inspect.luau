@@ -659,7 +659,10 @@ local function frameStep()
 	began = FrameProbe.mark()
 	if shown == nil or shown.key ~= subject.key or now - refreshedAt > REFRESH_SECONDS then
 		refreshedAt = now
-		card(subject.make())
+		local says = subject.make()
+		if not Facts.same(says, card()) then
+			card(says)
+		end
 		local id = subject.building
 		local fresh = if id then offerFor(id) else nil
 		if fresh == nil or offer() == nil or not isSameOffer(fresh, offer() :: UpgradeOffer.Offer) then
