@@ -4,7 +4,7 @@ return {
 	game = {
 		title = "Deepbelt",
 		tagline = "Drill deeper. Build wilder. Get rich.",
-		shortDescription = "Build a glowing underground belt factory and smash through new layers.",
+		shortDescription = "Build a glowing underground belt factory and smash through new layers",
 	},
 
 	-- The title on joining, and the arrival at the player's plot.
@@ -192,7 +192,7 @@ return {
 		belt = {
 			name = "Belt",
 			desc = "Carries items the way it points",
-			how = "Drag it from a Drill or machine to where the items should go.",
+			how = "Drag it from a Drill or machine to where the items should go",
 		},
 		drill = {
 			name = "Drill",
@@ -207,7 +207,7 @@ return {
 		bridge = {
 			name = "Bridge",
 			desc = "Carries one Belt over another",
-			how = "Drag a belt across another belt and a Bridge goes in by itself.",
+			how = "Drag a Belt across another Belt and a Bridge goes in by itself",
 		},
 		splitter = {
 			name = "Splitter",
@@ -222,7 +222,7 @@ return {
 		cash_portal = {
 			name = "Cash Portal",
 			desc = "Sells any item on the spot",
-			how = "Belt anything into any side to sell it, far from the Core.",
+			how = "Belt anything into any side to sell it, far from the Core Drill",
 		},
 		lift = {
 			name = "Item Lift",
@@ -236,13 +236,13 @@ return {
 		},
 		generator = {
 			name = "Generator",
-			desc = "Burns Magma Cells or Bolt Crystals to speed up your whole factory.",
-			how = "Belt Magma Cells or Bolt Crystals into any side to burn them.",
+			desc = "Burns Magma Cells or Bolt Crystals to speed up your whole factory",
+			how = "Belt Magma Cells or Bolt Crystals into any side to burn them",
 		},
 		sorter = {
 			name = "Sorter",
 			desc = "One item goes straight, the rest turn",
-			how = "Tap it after placing to pick which item goes straight ahead.",
+			how = "Tap it after placing to pick which item goes straight ahead",
 		},
 		tube_in = {
 			name = "Tube Launcher",
@@ -251,13 +251,13 @@ return {
 		},
 		tube_out = {
 			name = "Tube Catcher",
-			desc = "Catches items from matching-color Tube Launchers.",
-			how = "Give it a colour, and belt away what comes out of its front.",
+			desc = "Catches items from matching-color Tube Launchers",
+			how = "Give it a colour, and belt away what comes out of its front",
 		},
 		core = {
 			name = "Core Drill",
-			desc = "Buys your items and smashes into deeper layers.",
-			how = "Belt anything into a blue side to sell it.",
+			desc = "Buys your items and smashes into deeper layers",
+			how = "Belt anything into a blue side to sell it",
 		},
 	},
 
@@ -439,7 +439,7 @@ return {
 		},
 		-- A machine that takes two things, fed both on one belt, waiting for one while the belt is full of the other.
 		bottleneck_sides = {
-			prompt = "This {part} needs {item}: bring each input in from its own side",
+			prompt = "This {part} needs {item}: bring each item in from its own side",
 		},
 		place_forge = {
 			prompt = "Place a Forge on the Belt",
@@ -1150,8 +1150,8 @@ return {
 
 	recore = {
 		title = "Recore",
-		pitch = "Supercharge your Core Drill for +{count} Core Shards.",
-		keeps = "Blueprints, unlocks, Collection, Sparks, and Spark upgrades.",
+		pitch = "Supercharge your Core Drill for +{count} Core Shards",
+		keeps = "Blueprints, unlocks, Collection, Sparks, and Spark upgrades",
 		resets = "Cash, buildings, quests, and Cash upgrades. Back to Layer 1.",
 		confirm = "Recore Now",
 		cancel = "Not Yet",
@@ -1199,7 +1199,7 @@ return {
 
 	finale = {
 		title = "Star Core Lit!",
-		body = "Your Star Beacon shines on the Top Level for everyone to see.",
+		body = "Your Star Beacon shines on the Top Level for everyone to see",
 		sparkReward = "Finale reward! +{count} Sparks",
 		beaconRaised = "Your Star Beacon grew to Level {level}!",
 		recoreOffer = "Recore again to grow your Star Beacon",
