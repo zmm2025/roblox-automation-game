@@ -15,6 +15,11 @@ local IconAtlas: { [string]: Entry } = {
 		rectOffset = { x = 0, y = 0 },
 		rectSize = { x = 256, y = 256 },
 	},
+	backpack = {
+		image = "rbxassetid://86962630815032",
+		rectOffset = { x = 512, y = 0 },
+		rectSize = { x = 256, y = 256 },
+	},
 	belt = {
 		image = "rbxassetid://137542146471692",
 		rectOffset = { x = 256, y = 0 },
@@ -35,6 +40,11 @@ local IconAtlas: { [string]: Entry } = {
 		rectOffset = { x = 512, y = 0 },
 		rectSize = { x = 256, y = 256 },
 	},
+	broom = {
+		image = "rbxassetid://86962630815032",
+		rectOffset = { x = 768, y = 0 },
+		rectSize = { x = 256, y = 256 },
+	},
 	cargo_channel_dot = {
 		image = "rbxassetid://105724060352705",
 		rectOffset = { x = 256, y = 768 },
@@ -43,6 +53,21 @@ local IconAtlas: { [string]: Entry } = {
 	cash_portal = {
 		image = "rbxassetid://137542146471692",
 		rectOffset = { x = 768, y = 0 },
+		rectSize = { x = 256, y = 256 },
+	},
+	clock = {
+		image = "rbxassetid://86962630815032",
+		rectOffset = { x = 0, y = 256 },
+		rectSize = { x = 256, y = 256 },
+	},
+	codex = {
+		image = "rbxassetid://86962630815032",
+		rectOffset = { x = 256, y = 256 },
+		rectSize = { x = 256, y = 256 },
+	},
+	coin = {
+		image = "rbxassetid://86962630815032",
+		rectOffset = { x = 512, y = 256 },
 		rectSize = { x = 256, y = 256 },
 	},
 	core = {
@@ -58,6 +83,11 @@ local IconAtlas: { [string]: Entry } = {
 	cracker = {
 		image = "rbxassetid://137542146471692",
 		rectOffset = { x = 256, y = 256 },
+		rectSize = { x = 256, y = 256 },
+	},
+	crown = {
+		image = "rbxassetid://86962630815032",
+		rectOffset = { x = 768, y = 256 },
 		rectSize = { x = 256, y = 256 },
 	},
 	drill = {
@@ -161,12 +191,12 @@ local IconAtlas: { [string]: Entry } = {
 		rectSize = { x = 256, y = 256 },
 	},
 	layer_5 = {
-		image = "rbxassetid://108915987373047",
+		image = "rbxassetid://86962630815032",
 		rectOffset = { x = 0, y = 0 },
 		rectSize = { x = 256, y = 256 },
 	},
 	layer_6 = {
-		image = "rbxassetid://108915987373047",
+		image = "rbxassetid://86962630815032",
 		rectOffset = { x = 256, y = 0 },
 		rectSize = { x = 256, y = 256 },
 	},
@@ -213,6 +243,46 @@ local IconAtlas: { [string]: Entry } = {
 	mark_triangle = {
 		image = "rbxassetid://109357450456973",
 		rectOffset = { x = 256, y = 512 },
+		rectSize = { x = 256, y = 256 },
+	},
+	meteor = {
+		image = "rbxassetid://86962630815032",
+		rectOffset = { x = 0, y = 512 },
+		rectSize = { x = 256, y = 256 },
+	},
+	node_crystal_hollow = {
+		image = "rbxassetid://86962630815032",
+		rectOffset = { x = 256, y = 512 },
+		rectSize = { x = 256, y = 256 },
+	},
+	node_emberstone = {
+		image = "rbxassetid://86962630815032",
+		rectOffset = { x = 512, y = 512 },
+		rectSize = { x = 256, y = 256 },
+	},
+	node_mint_caps = {
+		image = "rbxassetid://86962630815032",
+		rectOffset = { x = 768, y = 512 },
+		rectSize = { x = 256, y = 256 },
+	},
+	node_prism = {
+		image = "rbxassetid://86962630815032",
+		rectOffset = { x = 0, y = 768 },
+		rectSize = { x = 256, y = 256 },
+	},
+	node_stardust = {
+		image = "rbxassetid://86962630815032",
+		rectOffset = { x = 256, y = 768 },
+		rectSize = { x = 256, y = 256 },
+	},
+	node_storm_vein = {
+		image = "rbxassetid://86962630815032",
+		rectOffset = { x = 512, y = 768 },
+		rectSize = { x = 256, y = 256 },
+	},
+	node_sunstone = {
+		image = "rbxassetid://86962630815032",
+		rectOffset = { x = 768, y = 768 },
 		rectSize = { x = 256, y = 256 },
 	},
 	pickaxe = {

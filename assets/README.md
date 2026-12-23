@@ -26,6 +26,10 @@ In the game, the models are in `ReplicatedStorage.Assets.Models`. Get a copy of 
 4. Run `node scripts/assets.mjs all`.
 5. Commit the lock file and the models.
 
+For the ore nodes and small HUD props, render into an empty scratch folder with Blender 4.3
+(`blender -b -P assets/icon-art/objects.py -- <folder>`). Run `python assets/icon-art/finish_objects.py <folder>`
+with Pillow to outline and resize those renders into `source/icons`.
+
 For icons, add or replace files in `source/icons` and do the same. Studio isn't needed.
 
 | Command | What it does | Needs |
