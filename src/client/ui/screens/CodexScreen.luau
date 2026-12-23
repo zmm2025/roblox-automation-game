@@ -1433,7 +1433,7 @@ return function(): any
 		for index, input in way.inputs do
 			if index > 1 then
 				add(function(at)
-					return Sign("+", at)
+					return Sign(Strings.inspect.plus, at)
 				end)
 			end
 			add(function(at)
@@ -1449,7 +1449,7 @@ return function(): any
 		end
 		if #way.inputs > 0 then
 			add(function(at)
-				return Sign("→", at)
+				return Sign(Strings.inspect.arrow, at)
 			end)
 		end
 		-- What is dug says where with a layer badge under the Drill, in place of words.
@@ -1466,7 +1466,7 @@ return function(): any
 			})
 		end)
 		add(function(at)
-			return Sign("→", at)
+			return Sign(Strings.inspect.arrow, at)
 		end)
 		add(function(at)
 			return Part({ kind = "out", item = item, count = way.count, order = at, size = layout.wayIcon })
@@ -1483,9 +1483,20 @@ return function(): any
 		if way.boosted then
 			note = if note == "" then Strings.recipes.boosted else `{Strings.recipes.boosted} · {note}`
 		end
+		-- One a quest has yet to unlock is faded, and says which quest.
+		local locked = way.locked == true
+		if locked then
+			note = if way.unlockLayer
+				then `{note} · {Text.fill(Strings.recipes.lockedAt, {
+					layer = way.unlockLayer,
+					quest = way.unlockQuest or 1,
+				})}`
+				else `{note} · {Strings.recipes.locked}`
+		end
 
-		return New("Frame")({
+		return New(if locked then "CanvasGroup" else "Frame")({
 			Name = `Way{order}`,
+			GroupTransparency = if locked then 0.45 else nil,
 			LayoutOrder = 10 + order,
 			BackgroundColor3 = Theme.colors.white,
 			BackgroundTransparency = 0.9,

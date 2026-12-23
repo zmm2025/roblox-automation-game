@@ -1,9 +1,11 @@
 // Runs the checks CI runs. Give step names to run only those: node scripts/check.mjs format lint
+// "quick" runs every step but the pacing check: node scripts/check.mjs quick
 
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
+import { checkHitShapes } from "./assets/hitshapes.mjs";
 import {
 	BUILD,
 	ROOT,
@@ -68,13 +70,23 @@ const steps = {
 	icons: () => run("node", ["scripts/assets.mjs", "check"]),
 	offsets: () => run("node", ["scripts/ui-offsets.mjs"]),
 	tools: () =>
-		run("node", ["--test", "tools/studio/process.test.mjs", "tools/studio/align.test.mjs", "scripts/ui-offsets.test.mjs"]),
+		run("node", [
+			"--test",
+			"tools/studio/process.test.mjs",
+			"tools/studio/lock.test.mjs",
+			"tools/studio/align.test.mjs",
+			"scripts/ui-offsets.test.mjs",
+		]),
+	hitshapes: checkHitShapes,
 	docs: () => run("node", ["scripts/docs.mjs"]),
 	build: buildPlace,
 };
 
 await main(async () => {
-	const names = process.argv.length > 2 ? process.argv.slice(2) : Object.keys(steps);
+	// "quick" is every step but the pacing check, which takes most of the time and only a balance change can break.
+	const quick = Object.keys(steps).filter((name) => name !== "balance");
+	const asked = process.argv.slice(2).flatMap((name) => (name === "quick" ? quick : [name]));
+	const names = asked.length > 0 ? asked : Object.keys(steps);
 	const unknown = names.filter((name) => !Object.hasOwn(steps, name));
 	if (unknown.length > 0) {
 		throw new ScriptError(`No step called ${unknown.join(", ")}. Steps: ${Object.keys(steps).join(", ")}`);

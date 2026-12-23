@@ -58,6 +58,9 @@ jobs:
       - name: Test the tools
         run: node scripts/check.mjs tools
 
+      - name: Check the hit shapes match the models
+        run: node scripts/check.mjs hitshapes
+
       - name: Check the links in the docs
         run: node scripts/check.mjs docs
 

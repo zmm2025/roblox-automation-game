@@ -15,7 +15,8 @@ Read [docs/vision.md](docs/vision.md) first for the project's taste and goals, t
 ## Workflow
 
 - **One change, one pull request:** work in an isolated git worktree on its own branch. Changes reach `main` through a pull request, and the repo only allows squash merges.
-- **Checks:** `node scripts/check.mjs` passes locally and CI is green before a pull request merges. CI does not run on a draft pull request, so open unfinished work as a draft and mark it ready only when the check passes locally; marking it ready runs CI.
+- **Checks:** the check passes locally and CI is green before a pull request merges. A change to balance (content numbers, quests, prices, recipes, tuning, or `tools/balance`) runs the full `node scripts/check.mjs`. Any other change runs `node scripts/check.mjs quick`, which leaves out the pacing check: that step takes most of the time, and CI runs it on every pull request anyway. CI does not run on a draft pull request, so open unfinished work as a draft and mark it ready only when the check passes locally; marking it ready runs CI.
+- **Few Studio streams at once:** there is one Studio, and each turn in it takes minutes. When work is split across parallel sessions, plan for about four to six that need Studio, and give any others work that does not.
 - **Research first:** before any major decision, do current research (Roblox platform rules and APIs change often) and record what you learned in the PR `Notes` or the relevant doc.
 - **Keep the docs true:** a pull request that changes gameplay, UX or numbers updates the matching [design doc](docs/design/README.md), and [docs/known-issues.md](docs/known-issues.md) when it fixes or finds something.
 - **Line things up by layout:** icons and labels are centred by layout (a centred `UIListLayout`, or a centre anchor with no offset), never by a pixel nudge. A change that adds or moves anything in the UI runs `node tools/studio/cli.mjs align` on the screens it touched and reports the result in `Testing`.
@@ -44,9 +45,9 @@ Needs [Rokit](https://github.com/rojo-rbx/rokit) and Node 20 or newer. Run `roki
 | Command | What it does |
 | --- | --- |
 | `node scripts/build.mjs` | Builds `build/Deepbelt.rbxl`. |
-| `node scripts/dev-open.mjs` | Builds the place and restarts Studio on it, muted and off screen. `--show` is for the owner: on screen, with sound. |
+| `node scripts/dev-open.mjs` | Builds the place and restarts Studio on it, muted and hidden. `--show` is for the owner: on screen, with sound. |
 | `node scripts/test.mjs` | Lints and runs the unit tests. |
-| `node scripts/check.mjs` | Runs everything CI runs. |
+| `node scripts/check.mjs` | Runs everything CI runs. `quick` leaves out the pacing check. |
 | `node scripts/assets.mjs all` | Uploads and imports 3D models. See [its reference](assets/README.md). |
 | `node scripts/pr-evidence.mjs <pr> <files...>` | Adds screenshots or clips to a pull request. |
 | `node tools/studio/cli.mjs <command>` | Controls Studio. See [its reference](tools/studio/README.md). |
@@ -66,7 +67,7 @@ Needs [Rokit](https://github.com/rojo-rbx/rokit) and Node 20 or newer. Run `roki
 - The place is built as `.rbxl`.
 - Keep `Lighting.Technology = Unified` in the project file; changing it triggers a Studio migration dialog.
 - Only one Roblox Studio runs on the dev PC and it is shared. Take the lock before driving it and mute it before any playtest (see [Taking turns](tools/studio/README.md#taking-turns) and [Keeping Studio quiet](tools/studio/README.md#keeping-studio-quiet)). Stop playtests when finished, and do not leave unsaved edits you care about in the open place: `dev-open.mjs` restarts Studio, which discards them.
-- Never close a place from inside Studio or answer its "Save changes?" prompt by script: that has frozen the whole PC. The tools restart Studio instead, and kill it if it hangs for 20 seconds (see [Opening and closing](tools/studio/README.md#opening-and-closing) and [Hangs](tools/studio/README.md#hangs)).
+- Never close a place from inside Studio or answer its "Save changes?" prompt by script: that has frozen the whole PC. The tools restart Studio instead, and kill it if it hangs for 20 seconds, or 60 on a busy PC (see [Opening and closing](tools/studio/README.md#opening-and-closing) and [Hangs](tools/studio/README.md#hangs)).
 - More Studio pitfalls, and the chat commands that skip ahead in a playtest, are in the [Studio CLI reference](tools/studio/README.md#testing-shortcuts).
 
 ## Design principles

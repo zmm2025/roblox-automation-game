@@ -28,7 +28,7 @@ const USAGE = `usage: node tools/studio/cli.mjs <command> [--studio <id|name>] [
   open <path.rbxl>                        stop Studio and start it again on this place (nothing is saved)
   close                                   stop Studio (nothing is saved)
   save
-  window park | show | status             move Studio's window off every screen, or back onto the main one
+  window park | show | status             where Studio's window is; park and show place it
   call <tool> [<JSON> | @file | -]        call any Studio tool
   tools                                   list Studio's tools
   test-multiplayer --players N [--args <JSON | @file>]

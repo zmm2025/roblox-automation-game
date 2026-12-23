@@ -2,7 +2,7 @@
 --# selene: allow(mixed_table)
 -- The opening on joining. The title shows as soon as the client can draw, over a slow drift high in the shaft, while
 -- the player's things load behind it. Play sweeps the camera down to their plot and settles it behind their character,
--- and then the HUD and the guide appear. A returning player gets a shorter arrival on their deepest layer; reduced
+-- and then the HUD and the guide appear. A returning player gets a shorter arrival on the floor they were last on; reduced
 -- motion cuts instead. Once per join: a LocalScript in PlayerScripts runs once, not on each respawn.
 --
 -- While it shows, the Store's cinematic is the "title" stage, so the HUD, the guide, cards and notices wait, and
@@ -19,6 +19,7 @@ local TweenService = game:GetService("TweenService")
 local Comfort = require("../state/Comfort")
 local Flow = require("./Flow")
 local Input = require("../input/Input")
+local Remembered = require("../state/Remembered")
 local ScalingRoot = require("../ui/components/ScalingRoot")
 local SimClient = require("../sim/SimClient")
 local SimDebugClient = require("../sim/SimDebugClient")
@@ -309,7 +310,8 @@ local function placeCharacter(landing: CFrame)
 end
 
 local function isReady(): boolean
-	return Store.loaded() and Store.quest() ~= 0 and plotIndex() ~= nil and rootOf() ~= nil
+	-- The floor they were last on comes with what the game remembers.
+	return Store.loaded() and Store.quest() ~= 0 and Remembered.isLoaded() and plotIndex() ~= nil and rootOf() ~= nil
 end
 
 -- Hands over: the camera follows the player again, they can move, and the HUD and the guide come up.
@@ -403,7 +405,7 @@ function Opening.press()
 		}),
 		deepest = deepest,
 		open = openFloors(index),
-		last = nil,
+		last = Remembered.floor(),
 		still = Comfort.still(),
 	}
 	local chosen = Flow.arrival(visit)
