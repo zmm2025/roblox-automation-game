@@ -1257,6 +1257,7 @@ return function(): any
 		kind: "go" | "machine" | "out",
 		item: string?,
 		by: { string }?,
+		node: string?,
 		count: number,
 		from: number?,
 		order: number,
@@ -1275,7 +1276,12 @@ return function(): any
 		end
 
 		local face: { [any]: any } = {}
+		local width = size
 		if spec.kind == "machine" then
+			if spec.node then
+				width = size * (1 + #(spec.by :: { string }) * 0.7)
+				table.insert(face, Icon({ name = spec.node, size = size, LayoutOrder = 0 }))
+			end
 			for index, by in spec.by :: { string } do
 				table.insert(face, Icon({ name = by, size = size * 0.7, LayoutOrder = index }))
 			end
@@ -1285,7 +1291,7 @@ return function(): any
 					FillDirection = Enum.FillDirection.Horizontal,
 					HorizontalAlignment = Enum.HorizontalAlignment.Center,
 					VerticalAlignment = Enum.VerticalAlignment.Center,
-					Padding = UDim.new(0, -size * 0.12),
+					Padding = UDim.new(0, if spec.node then 0 else -size * 0.12),
 					SortOrder = Enum.SortOrder.LayoutOrder,
 				})
 			)
@@ -1301,32 +1307,32 @@ return function(): any
 				})
 			)
 		end
-		-- A layer's badge, in that layer's colour, as a sticker on the tile's top corner: where a Drill or the pickaxe
-		-- digs it, or the layer an ingredient comes from when it is another one, such as the Sun Bars from Layer 1 in a
-		-- Solar Crown.
+		-- Keep the badge below the digging tools and on the corner of cross-layer ingredients.
+		local badge: any
 		if spec.from then
-			table.insert(
-				face,
-				New("Frame")({
-					Name = "Layer",
-					AnchorPoint = Vector2.new(0, 0),
-					Position = UDim2.fromOffset(-6, -6),
+			badge = New("Frame")({
+				LayoutOrder = 2,
+				Name = "Layer",
+				AnchorPoint = Vector2.new(0, 0),
+				Position = UDim2.fromOffset(-6, -6),
+				AutomaticSize = Enum.AutomaticSize.X,
+				Size = UDim2.fromOffset(0, layout.partName + 8),
+				BackgroundColor3 = (Theme.layers[spec.from] or Theme.layers[1]).glow,
+				ZIndex = 8,
+				Shape.corner(Theme.radius.round),
+				Shape.outline(2),
+				New("UIPadding")({ PaddingLeft = UDim.new(0, 5), PaddingRight = UDim.new(0, 5) }),
+				Label({
+					Text = Text.fill(Strings.recipes.fromLayer, { layer = spec.from }),
+					size = layout.partName + 2,
 					AutomaticSize = Enum.AutomaticSize.X,
-					Size = UDim2.fromOffset(0, layout.partName + 8),
-					BackgroundColor3 = (Theme.layers[spec.from] or Theme.layers[1]).glow,
+					Size = UDim2.fromScale(0, 1),
 					ZIndex = 8,
-					Shape.corner(Theme.radius.round),
-					Shape.outline(2),
-					New("UIPadding")({ PaddingLeft = UDim.new(0, 5), PaddingRight = UDim.new(0, 5) }),
-					Label({
-						Text = Text.fill(Strings.recipes.fromLayer, { layer = spec.from }),
-						size = layout.partName + 2,
-						AutomaticSize = Enum.AutomaticSize.X,
-						Size = UDim2.fromScale(0, 1),
-						ZIndex = 8,
-					}),
-				})
-			)
+				}),
+			})
+			if not spec.node then
+				table.insert(face, badge)
+			end
 		end
 		if spec.count > 1 then
 			table.insert(
@@ -1346,7 +1352,7 @@ return function(): any
 		end
 
 		local tile: any
-		local tileSize = UDim2.fromOffset(size, size)
+		local tileSize = UDim2.fromOffset(width, size)
 		if spec.kind == "go" then
 			face.Name = "Tile"
 			face.LayoutOrder = 1
@@ -1381,24 +1387,26 @@ return function(): any
 			LayoutOrder = spec.order,
 			BackgroundTransparency = 1,
 			AutomaticSize = Enum.AutomaticSize.Y,
-			Size = UDim2.fromOffset(math.max(size, layout.wayColumn), 0),
+			Size = UDim2.fromOffset(math.max(width, layout.wayColumn), 0),
 			New("UIListLayout")({
 				HorizontalAlignment = Enum.HorizontalAlignment.Center,
 				SortOrder = Enum.SortOrder.LayoutOrder,
 				Padding = UDim.new(0, 2),
 			}),
 			tile,
-			Label({
-				Name = "Name",
-				LayoutOrder = 2,
-				Text = name,
-				size = layout.partName,
-				fit = true,
-				TextWrapped = true,
-				Size = UDim2.new(1, 4, 0, layout.partName * 2 + 2),
-				TextYAlignment = Enum.TextYAlignment.Top,
-				New("UITextSizeConstraint")({ MaxTextSize = layout.partName }),
-			}),
+			if spec.node
+				then badge
+				else Label({
+					Name = "Name",
+					LayoutOrder = 2,
+					Text = name,
+					size = layout.partName,
+					fit = true,
+					TextWrapped = true,
+					Size = UDim2.new(1, 4, 0, layout.partName * 2 + 2),
+					TextYAlignment = Enum.TextYAlignment.Top,
+					New("UITextSizeConstraint")({ MaxTextSize = layout.partName }),
+				}),
 		})
 	end
 
@@ -1449,6 +1457,7 @@ return function(): any
 			return Part({
 				kind = "machine",
 				by = way.by,
+				node = if way.nodeItem then Visuals.nodes[way.nodeItem] else nil,
 				count = 1,
 				from = digLayer,
 				order = at,

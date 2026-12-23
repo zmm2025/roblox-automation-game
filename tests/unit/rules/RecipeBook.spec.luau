@@ -7,6 +7,19 @@ local harness = require("../../harness")
 local describe, it, expect = harness.describe, harness.it, harness.expect
 
 describe("RecipeBook", function()
+	it("identifies the source rock for every drop, including the Storm Vein cycle", function()
+		for _, floor in Content.floors do
+			for _, node in floor.nodes do
+				local drops: { string } = node.cycle or { node.item }
+				for _, item in drops do
+					local way = RecipeBook.page(item).ways[1]
+					expect(way.nodeItem).toBe(node.item)
+					expect(#way.by).toBe(if item == "geode" then 1 else 2)
+				end
+			end
+		end
+	end)
+
 	it("says an ore is dug by a Drill or the pickaxe, and what it goes into", function()
 		local page = RecipeBook.page("sunstone_ore")
 		expect(#page.ways).toBe(1)

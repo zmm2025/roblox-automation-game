@@ -14,6 +14,8 @@ export type Way = {
 	kind: "dig" | "make" | "crack",
 	-- The buildings or tools that do it: a machine, or a Drill and the pickaxe.
 	by: { string },
+	-- The primary ore identifies the rock even for a secondary drop in its cycle.
+	nodeItem: string?,
 	inputs: { Ingredient },
 	-- How many of the item one go gives.
 	count: number,
@@ -39,17 +41,15 @@ export type Page = {
 local RecipeBook = {}
 
 -- The nodes' items, and whether the pickaxe gets them too: a Geode's rock gives the pickaxe a gem instead.
-local function dug(itemId: string): (boolean, boolean)
-	local isDug, byHand = false, false
+local function dug(itemId: string): string?
 	for _, floor in Content.floors do
 		for _, node in floor.nodes do
 			if node.item == itemId or (node.cycle ~= nil and table.find(node.cycle, itemId) ~= nil) then
-				isDug = true
-				byHand = byHand or Lookup.items[itemId].kind ~= "geode"
+				return node.item
 			end
 		end
 	end
-	return isDug, byHand
+	return nil
 end
 
 local function makes(recipe: Types.RecipeDef, itemId: string): (number, number?)
@@ -109,10 +109,12 @@ end
 function RecipeBook.page(itemId: string, unlocked: { [string]: boolean }?): Page
 	local ways: { Way } = {}
 	local cracks = crackRecipe(itemId, unlocked)
-	local isDug, byHand = dug(itemId)
-	if isDug then
+	local nodeItem = dug(itemId)
+	if nodeItem then
+		local byHand = Lookup.items[itemId].kind ~= "geode"
 		table.insert(ways, {
 			kind = "dig",
+			nodeItem = nodeItem,
 			by = if byHand then { "drill", "pickaxe" } else { "drill" },
 			inputs = {},
 			count = 1,
