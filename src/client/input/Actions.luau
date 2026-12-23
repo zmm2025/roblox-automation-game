@@ -63,11 +63,12 @@ local build = {
 	action("Rotate", on(Key.R), on(Key.ButtonX)),
 	-- No key of its own: a tool's own key again, a right-click tap, Esc (see Input) or B put a tool away.
 	action("Cancel", {}, on(Key.ButtonB)),
+	-- L2 is the gamepad's hand for taking things away: with R2 it removes, with X it clears.
 	action("Remove", on(Key.X), on(Key.ButtonR2, Key.ButtonL2)),
 	action("Upgrade", on(Key.F), on(Key.ButtonY)),
 	action("Move", on(Key.G), on(Key.DPadRight)),
 	-- Ctrl+Z is Undo.
-	action("Clear", on(Key.Z)),
+	action("Clear", on(Key.Z), on(Key.ButtonX, Key.ButtonL2)),
 	action("Copy", { { key = Key.C }, { key = Key.MouseMiddleButton } }, on(Key.DPadDown)),
 	action("Undo", {
 		{ key = Key.Z, modifier = Key.LeftControl },

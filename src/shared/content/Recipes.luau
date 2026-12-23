@@ -148,6 +148,16 @@ local Recipes: { Types.RecipeDef } = {
 		ticks = 10,
 		boosted = true,
 	},
+	-- Sun Bars from layer 1 make twice as much Starsteel as a Forge does from Stardust, once layer 6's visit back there has
+	-- grown the Sun Bar floor again.
+	{
+		id = "boost_starsteel",
+		machine = "assembler",
+		inputs = { { item = "stardust", count = 1 }, { item = "sunstone_bar", count = 1 } },
+		outputs = { { item = "starsteel", count = 2 } },
+		ticks = 10,
+		boosted = true,
+	},
 }
 
 return Recipes

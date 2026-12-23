@@ -42,9 +42,7 @@ local OTHER_WAYS: { [string]: string } = {
 	-- Build mode's own buttons: R2 + L2, and D-pad Right.
 	RemoveHere = "D-pad Up, then R2 + L2",
 	MoveHere = "D-pad Up, then D-pad Right",
-	-- The Clear tool's gamepad button is being added separately.
-	ClearHere = "not yet",
-	Clear = "not yet",
+	ClearHere = "D-pad Up, then L2 + X",
 }
 
 describe("gamepad", function()
@@ -90,6 +88,7 @@ describe("gamepad", function()
 		local building = with({ building = true })
 		expect(fires(building, Key.ButtonR2)).toBe("Place")
 		expect(fires(building, Key.ButtonR2, Key.ButtonL2)).toBe("Remove")
+		expect(fires(building, Key.ButtonX, Key.ButtonL2)).toBe("Clear")
 		expect(fires(building, Key.ButtonX)).toBe("Rotate")
 		expect(fires(building, Key.ButtonY)).toBe("Upgrade")
 		expect(fires(building, Key.ButtonB)).toBe("Cancel")
