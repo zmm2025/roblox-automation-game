@@ -121,8 +121,8 @@ local function widthsOf(entries: { RecoreTiles.Tile }, picture: number, size: nu
 		for _, line in string.split((Strings.recore.tiles :: any)[entry.id], "\n") do
 			wide = math.max(wide, Measure.text(line, size, "body"))
 		end
-		-- And a pixel each side, for a label drawn at another scale.
-		table.insert(widths, math.ceil(wide) + 2)
+		-- And a little over: at some scales text comes out a few percent wider than it measures.
+		table.insert(widths, math.ceil(wide * 1.05) + 2)
 	end
 	return widths
 end

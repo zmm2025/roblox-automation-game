@@ -406,23 +406,24 @@ add("upgrade", WHITE, function(main)
 end)
 
 -- The green arrow in Core Boost's art, to put over another picture: a solid head on a shaft, light on the left half and
--- dark on the right. The head is rows of boxes between its two slanted edges, so that it has no holes.
+-- dark on the right. The head is rows of boxes inside its two slanted edges: none reaches past an edge.
 add("boost_arrow", GREEN, function(main, _, light)
 	local shade = hex("1FA845")
 	return {
-		line(48.6, 11, 23.5, 42.4, 4, main),
-		box(36.5, 41.5, 27, 6, main, 0, 0.2),
-		box(39.5, 35, 21, 9, main, 0, 0.1),
-		box(42.5, 27.5, 15, 10, main, 0, 0.1),
-		box(46, 19.5, 8, 9, main, 0, 0.1),
-		box(43.5, 66, 13, 51, main, 0, 0.08),
-		line(51.4, 11, 76.5, 42.4, 4, shade),
-		box(63.5, 41.5, 27, 6, shade, 0, 0.2),
-		box(60.5, 35, 21, 9, shade, 0, 0.1),
-		box(57.5, 27.5, 15, 10, shade, 0, 0.1),
-		box(54, 19.5, 8, 9, shade, 0, 0.1),
-		box(56.5, 66, 13, 51, shade, 0, 0.08),
-		line(45.5, 21.5, 34, 35.5, 4, light),
+		line(50, 12.4, 25.5, 42.3, 5, main),
+		line(50, 12.4, 74.5, 42.3, 5, shade),
+		box(48.4, 15.5, 3.2, 5, main, 0, 0),
+		box(46.75, 20.25, 6.5, 7, main, 0, 0),
+		box(44, 27.25, 12, 8, main, 0, 0),
+		box(41, 34.5, 18, 7.5, main, 0, 0),
+		box(38.25, 41.25, 23.5, 7, main, 0, 0),
+		box(43.5, 67, 13, 49, main, 0, 0.08),
+		box(53.25, 20.25, 6.5, 7, shade, 0, 0),
+		box(56, 27.25, 12, 8, shade, 0, 0),
+		box(59, 34.5, 18, 7.5, shade, 0, 0),
+		box(61.75, 41.25, 23.5, 7, shade, 0, 0),
+		box(56.5, 67, 13, 49, shade, 0, 0.08),
+		line(45, 21.5, 33, 36, 4, light),
 	}
 end)
 
