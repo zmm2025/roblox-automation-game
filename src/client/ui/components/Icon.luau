@@ -22,7 +22,7 @@ export type Props = {
 	[any]: any,
 }
 
-local OUTLINE = 0.06 -- of the icon's size
+local OUTLINE = Icons.OUTLINE / 100 -- of the icon's size
 
 local function shapeFrame(shape: Icons.Shape, color: Color3, outline: number, children: { any }): any
 	local isRing = shape.kind == "ring"

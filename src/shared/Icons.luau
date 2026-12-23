@@ -32,10 +32,7 @@ function Icons.offCentre(name: string): Vector2
 		error(`There is no icon called "{name}".`, 2)
 	end
 	local content, size = entry.content, entry.rectSize
-	return Vector2.new(
-		(content.x + content.width / 2) / size.x - 0.5,
-		(content.y + content.height / 2) / size.y - 0.5
-	)
+	return Vector2.new((content.x + content.width / 2) / size.x - 0.5, (content.y + content.height / 2) / size.y - 0.5)
 end
 
 return Icons
