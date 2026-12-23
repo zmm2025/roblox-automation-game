@@ -167,7 +167,7 @@ All tests run under Lune:
 10. **Power and boosts:** speeds match the formulas in [Plot modifiers](#5-plot-modifiers) exactly.
 11. **Loops:** a closed belt loop neither crashes nor loses items.
 12. **Mixed veins:** a Drill gives a node's cycle in order, through upgrades and snapshots.
-13. **Boosted recipes:** never used while locked, take in nothing of their own until unlocked, and are preferred once unlocked.
+13. **Boosted recipes:** never used while locked, take in nothing of their own until unlocked, and are preferred once unlocked. A Crafter fed Prism Crystals, Prism Ore and Sun Bars from three sides, the Sun Bars through two Item Lifts from two floors up, makes Double Solar Crowns at full speed and never jams.
 14. **Cargo Tubes:** one second at every tier, across floors, with channels kept apart; Launchers and Catchers take turns, full Catchers are skipped, and nothing is lost while all of them are full.
 15. **Fuzz:** random valid layouts and commands for 10,000 ticks with invariants checked every tick (spacing, bounds, buffer caps).
     - **Random factories:** [factorykit](../../tests/factorykit.luau) builds a factory from a seed, with the game's own content. It places Drills on nodes and lines of every logistics building, with turns, merges, loops and dead ends, and machines that may have nothing to do. Then it runs a few thousand ticks of random commands: place, remove, move, turn, upgrade, pause, clear, configure, buy, claim, break through and Recore, plus commands that must be refused.
