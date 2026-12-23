@@ -8,6 +8,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local Codex = require(ReplicatedStorage.Shared.rules.Codex)
 local Content = require(ReplicatedStorage.Shared.content.Content)
 local EventService = require(script.Parent.EventService)
+local FrameProbe = require(script.Parent.Parent.sim.FrameProbe)
 local Friends = require(script.Parent.Friends)
 local Lookup = require(ReplicatedStorage.Shared.rules.Lookup)
 local Luck = require(ReplicatedStorage.Shared.rules.Luck)
@@ -156,7 +157,7 @@ function LuckService.force(player: Player, variant: string, item: string?): bool
 end
 
 function LuckService.start()
-	RunService.Heartbeat:Connect(step)
+	RunService.Heartbeat:Connect(FrameProbe.wrap("luck", step))
 end
 
 return LuckService
