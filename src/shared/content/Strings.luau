@@ -342,6 +342,12 @@ return {
 			-- From then on, claiming what the Collection has found raises the chance of rare finds.
 			codexLuck = "Luck from your Collection",
 		},
+		-- What a boosted recipe makes, more than one of it, for its tip after the count: "2x Solar Crowns!".
+		made = {
+			boost_sun_prism = "Solar Crowns",
+			boost_volt_coil = "Volt Coils",
+			boost_magma_cell = "Magma Cells",
+		},
 		-- On the unlock card for a boosted recipe.
 		recipeCard = "Boosted Recipe!",
 		sparkReward = "Quest reward! +{count} Sparks",
@@ -1113,7 +1119,8 @@ return {
 		-- Once, when a run of Belts into a machine stays full though the machine works flat out. On a phone, the second.
 		belt_backed_up = "Belt full? Clear with Z",
 		belt_backed_up_touch = "Belt full? Tap Clear",
-		-- The first time a quest unlocks a boosted recipe, after its recipe in pictures: its name, from orders.rewards.
+		-- The first time a quest unlocks a boosted recipe, after its recipe in pictures and how many it makes: what it
+		-- makes, from orders.made. With the count before it, it reads "2x Solar Crowns!".
 		boost_recipe = "{name}!",
 	},
 	tipChip = {
