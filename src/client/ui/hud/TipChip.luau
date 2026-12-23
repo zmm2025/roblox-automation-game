@@ -14,6 +14,7 @@ local Props = require("../Props")
 local Shape = require("../components/Shape")
 local Store = require("../../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
+local Text = require(ReplicatedStorage.Shared.util.Text)
 local Theme = require("../Theme")
 local Tips = require("../../state/Tips")
 local Vide = require(ReplicatedStorage.Packages.Vide)
@@ -47,6 +48,45 @@ return function(props: Props): any
 	local function present(): boolean
 		return props.scale() > 0
 	end
+	local function lineOf(): Store.TipLine?
+		local tip = shown()
+		return if tip then tip.line else nil
+	end
+	-- The picture of what goes in first or second.
+	local function part(index: number): () -> string
+		return function()
+			local line = lineOf()
+			return if line and line.inputs[index] then line.inputs[index] else "bulb"
+		end
+	end
+	-- A + or arrow between the pictures, or the count after the last one, shown when `when` says so.
+	local function sign(
+		text: string | (Store.TipLine) -> string,
+		order: number,
+		when: ((Store.TipLine) -> boolean)?
+	): any
+		return Label({
+			Name = "Sign",
+			Text = function()
+				local line = lineOf()
+				if line == nil then
+					return ""
+				end
+				return if type(text) == "function" then text(line) else text
+			end,
+			size = props.text,
+			color = Theme.colors.ink,
+			stroke = 0,
+			font = "bodyHeavy",
+			AutomaticSize = Enum.AutomaticSize.X,
+			Size = UDim2.fromScale(0, 1),
+			LayoutOrder = order,
+			Visible = function()
+				local line = lineOf()
+				return line ~= nil and (when == nil or when(line))
+			end,
+		})
+	end
 	return New("TextButton")(Props.forward(props, {
 		Name = "Tip",
 		Text = "",
@@ -77,6 +117,55 @@ return function(props: Props): any
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
 		Icon({ name = "bulb", size = height * 0.8, LayoutOrder = 1 }),
+		-- A recipe in pictures, when it has one: what goes in, then what comes out and how many.
+		New("Frame")({
+			Name = "Line",
+			BackgroundTransparency = 1,
+			AutomaticSize = Enum.AutomaticSize.X,
+			Size = UDim2.fromScale(0, 1),
+			LayoutOrder = 2,
+			Visible = function()
+				local tip = shown()
+				return tip ~= nil and tip.line ~= nil
+			end,
+			New("UIListLayout")({
+				FillDirection = Enum.FillDirection.Horizontal,
+				VerticalAlignment = Enum.VerticalAlignment.Center,
+				Padding = UDim.new(0, height * 0.06),
+				SortOrder = Enum.SortOrder.LayoutOrder,
+			}),
+			Icon({ name = part(1), size = height * 0.72, LayoutOrder = 1 }),
+			sign("+", 2, function(line)
+				return #line.inputs >= 2
+			end),
+			Icon({
+				name = part(2),
+				size = height * 0.72,
+				LayoutOrder = 3,
+				Visible = function()
+					local line = lineOf()
+					return line ~= nil and #line.inputs >= 2
+				end,
+			}),
+			sign("→", 4),
+			Icon({
+				name = function()
+					local line = lineOf()
+					return if line then line.output else "bulb"
+				end,
+				size = height * 0.72,
+				LayoutOrder = 5,
+			}),
+			sign(
+				function(line)
+					return Text.fill(Strings.tipChip.count, { count = line.count })
+				end,
+				6,
+				function(line)
+					return line.count > 1
+				end
+			),
+		}),
 		Label({
 			Name = "Words",
 			Text = function()
@@ -89,14 +178,14 @@ return function(props: Props): any
 			font = "bodyHeavy",
 			AutomaticSize = Enum.AutomaticSize.X,
 			Size = UDim2.fromScale(0, 1),
-			LayoutOrder = 2,
+			LayoutOrder = 3,
 		}),
 		-- Puts it away.
 		Icon({
 			name = "cross",
 			size = height * 0.5,
 			color = Theme.colors.ink,
-			LayoutOrder = 3,
+			LayoutOrder = 4,
 			New("UIScale")({ Scale = 0.9 }),
 		}),
 		Props.children(props),

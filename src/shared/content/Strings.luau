@@ -327,6 +327,7 @@ return {
 		},
 		-- What the unlocks that aren't buildings or upgrades are called. Boosted recipes go by their id.
 		rewards = {
+			boost_sun_prism = "Double Solar Crowns",
 			boost_volt_coil = "Double Volt Coils",
 			boost_magma_cell = "Triple Magma Cells",
 			-- Geodes can hold Amethyst, Diamond, Ruby and Opal from then on.
@@ -796,6 +797,9 @@ return {
 		-- A gem's chance from each Geode a Cracker opens, or that the pickaxe cracks.
 		chance = "Crack Geodes: {percent}% chance",
 		boosted = "Boosted",
+		-- A boosted recipe that a quest has yet to unlock, and that quest.
+		locked = "Locked",
+		lockedAt = "Locked: Layer {layer}, Quest {quest}",
 		usedIn = "Goes into",
 		back = "Back",
 		-- A layer's badge, in its colour: under the Drill and pickaxe for what is dug there, and under an ingredient from
@@ -1089,9 +1093,13 @@ return {
 		-- Once, when a run of Belts into a machine stays full though the machine works flat out. On a phone, the second.
 		belt_backed_up = "Belt backed up? Press Z and click it to clear",
 		belt_backed_up_touch = "Belt backed up? Tap Clear, then the Belt",
+		-- The first time a quest unlocks a boosted recipe, after its recipe in pictures: its name, from orders.rewards.
+		boost_recipe = "{name}!",
 	},
 	tipChip = {
 		dismiss = "Tap to hide",
+		-- How many come out, after the last picture of a recipe.
+		count = "x{count}",
 	},
 	-- The Sparks counter's tooltip: what Sparks are for, or when the first thing they buy goes on sale.
 	sparks = {

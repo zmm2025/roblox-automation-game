@@ -222,8 +222,10 @@ function Wording.reward(key: string): (string, string)
 	elseif UPGRADES[key] then
 		return Wording.upgrade(key)
 	elseif (Strings.orders.rewards :: any)[key] then
-		-- The rest are boosted recipes.
-		return lookUp(Strings.orders.rewards, key), REWARD_ICONS[key] or "bolt"
+		-- The rest are boosted recipes, pictured by what they make.
+		local recipe = Lookup.recipes[key]
+		local made = recipe and recipe.outputs and recipe.outputs[1]
+		return lookUp(Strings.orders.rewards, key), REWARD_ICONS[key] or (if made then made.item else "bolt")
 	end
 	return Wording.building(key), key
 end

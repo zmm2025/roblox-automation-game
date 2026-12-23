@@ -134,9 +134,9 @@ local Quests: { { Quest } } = {
 		-- Geodes and Glowspore share the belts: the Sorter comes next.
 		quest(gems(10), { building("sorter") }, { "cracker" }),
 		quest(sell("sunstone_bar", 1_800), { building("cash_portal") }, { "floor" }),
-		quest(sell("glowglass", 2_600), { { kind = "codexLuck" }, track("belt_speed", 2) }),
+		quest(sell("glowglass", 1_000), { { kind = "codexLuck" }, track("belt_speed", 2), track("core_boost", 24) }),
 		quest(gems(180), { tier("cracker", 2) }),
-		quest(sell("glowglass", 500), { down(3) }),
+		quest(sell("glowglass", 2_000), { down(3) }),
 	},
 	{
 		quest(sell("prism_ore", 60), { track("belt_speed", 3) }),
@@ -144,7 +144,7 @@ local Quests: { { Quest } } = {
 		-- Prism Lanterns need Glowglass from the floor above: the Item Lift comes next.
 		quest(sell("sun_prism", 100), { building("lift") }, { "crafter" }),
 		quest(sell("glow_lantern", 120), { tier("assembler", 2) }, { "lift" }),
-		quest(sell("sunstone_bar", 1_000), { tier("drill", 3) }, { "floor" }),
+		quest(sell("sunstone_bar", 1_000), { tier("drill", 3), recipe("boost_sun_prism") }, { "floor" }),
 		quest(sell("sun_prism", 200), { tier("forge", 3), recipe("crack_geode_rare") }),
 		quest(gems(150), {}),
 		quest(sell("glow_lantern", 800), { down(4) }),

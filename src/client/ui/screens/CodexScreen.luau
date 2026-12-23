@@ -1473,9 +1473,20 @@ return function(): any
 		if way.boosted then
 			note = if note == "" then Strings.recipes.boosted else `{Strings.recipes.boosted} · {note}`
 		end
+		-- One a quest has yet to unlock is faded, and says which quest.
+		local locked = way.locked == true
+		if locked then
+			note = if way.unlockLayer
+				then `{note} · {Text.fill(Strings.recipes.lockedAt, {
+					layer = way.unlockLayer,
+					quest = way.unlockQuest or 1,
+				})}`
+				else `{note} · {Strings.recipes.locked}`
+		end
 
-		return New("Frame")({
+		return New(if locked then "CanvasGroup" else "Frame")({
 			Name = `Way{order}`,
+			GroupTransparency = if locked then 0.45 else nil,
 			LayoutOrder = 10 + order,
 			BackgroundColor3 = Theme.colors.white,
 			BackgroundTransparency = 0.9,

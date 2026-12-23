@@ -34,6 +34,13 @@ describe("Wording", function()
 		expect(name).toBe("Luck from your Collection")
 	end)
 
+	it("names a boosted recipe and pictures it by what it makes", function()
+		local name, icon = Wording.reward(Wording.rewardKey({ kind = "recipe", id = "boost_sun_prism" }))
+		expect(name).toBe("Double Solar Crowns")
+		expect(icon).toBe("sun_prism")
+		expect(select(2, Wording.reward("boost_volt_coil"))).toBe("volt_coil")
+	end)
+
 	it("says Level, not Mk", function()
 		expect(Wording.tier("drill", 2)).toBe("Drill Level 2")
 		expect(Wording.reward("forge_mk3")).toBe("Forge Level 3")
