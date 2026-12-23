@@ -61,4 +61,25 @@ function GridRay.box(origin: Position, direction: Position, size: Position): num
 	return if enter <= leave then enter else nil
 end
 
+-- A box from `min` to `max`, as HitShapes has them.
+export type Box = { min: { number }, max: { number } }
+
+-- How far along a ray it first gets into one of a shape's boxes, or nil if it misses them all. The ray is in the
+-- shape's own space.
+function GridRay.shape(origin: Position, direction: Position, boxes: { Box }): number?
+	local nearest: number? = nil
+	for _, box in boxes do
+		local min, max = box.min, box.max
+		local along = GridRay.box(
+			{ X = origin.X - min[1], Y = origin.Y - min[2], Z = origin.Z - min[3] },
+			direction,
+			{ X = max[1] - min[1], Y = max[2] - min[2], Z = max[3] - min[3] }
+		)
+		if along and (nearest == nil or along < nearest) then
+			nearest = along
+		end
+	end
+	return nearest
+end
+
 return GridRay
