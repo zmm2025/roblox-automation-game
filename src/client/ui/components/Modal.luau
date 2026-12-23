@@ -32,12 +32,15 @@ export type Props = {
 	present: () -> boolean,
 	-- Nearly as big as the screen, for a screen with a lot in it.
 	wide: boolean?,
+	-- A little bigger on a phone, for a screen that needs the height.
+	tall: boolean?,
 	[any]: any,
 }
 
 -- The window's size, on phones and on bigger screens.
 local SIZES = {
 	normal = { compact = { width = 560, height = 272 }, regular = { width = 780, height = 520 } },
+	tall = { compact = { width = 600, height = 296 }, regular = { width = 780, height = 520 } },
 	wide = { compact = { width = 728, height = 290 }, regular = { width = 1060, height = 590 } },
 }
 -- The title's icon, as a share of the title bar's height, and the room left of it and between it and the title.
@@ -80,7 +83,9 @@ function Modal.View(props: Props): any
 	local titleIcon = math.floor(titleHeight * TITLE_ICON + 0.5)
 	local titleText = TITLE_INSET + titleIcon + TITLE_GAP
 	local radius = if compact then 18 else 26
-	local size = (if props.wide then SIZES.wide else SIZES.normal)[if compact then "compact" else "regular"]
+	local size = (if props.wide then SIZES.wide elseif props.tall then SIZES.tall else SIZES.normal)[if compact
+		then "compact"
+		else "regular"]
 	local fit = Vide.derive(function(): PanelFit.Fit
 		local screen = Viewport.size()
 		return PanelFit.place({

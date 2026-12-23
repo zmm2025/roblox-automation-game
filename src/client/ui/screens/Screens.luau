@@ -24,6 +24,8 @@ type Screen = {
 	view: () -> any,
 	-- A bigger window.
 	wide: boolean?,
+	-- One a little bigger on a phone.
+	tall: boolean?,
 }
 
 local SCREENS: { [Store.Screen]: Screen } = {
@@ -45,6 +47,7 @@ local SCREENS: { [Store.Screen]: Screen } = {
 		icon = "recore",
 		fill = Theme.fills.pink,
 		view = RecoreScreen,
+		tall = true,
 	},
 	settings = {
 		title = Strings.hud.settings,
@@ -76,6 +79,7 @@ return function(): any
 				fill = screen.fill,
 				present = present,
 				wide = screen.wide,
+				tall = screen.tall,
 				onClose = Store.closeScreen,
 				screen.view(),
 			})
