@@ -100,7 +100,7 @@ it("raises it when a building is removed", function()
 	local here = plot()
 	here.run(FORGE)
 	expect(here.run({ kind = "Remove", id = here.idOf("forge") }) > 0).toBe(true)
-	expect(next(here.view.buildings)).toBe(nil)
+	expect((next(here.view.buildings))).toBe(nil)
 end)
 
 it("raises it when a building is taken down ahead of time, and when it is put back", function()
