@@ -34,6 +34,25 @@ describe("Wording", function()
 		expect(name).toBe("Luck from your Collection")
 	end)
 
+	it("says less and less of what a quest unlocks, for a card with little room", function()
+		local function same(keys: { string }, wanted: { string })
+			expect(table.concat(Wording.unlockLines(keys), " | ")).toBe(table.concat(wanted, " | "))
+		end
+		same({}, { "" })
+		same({ "drill" }, { "Unlocks Drill", "Drill" })
+		same({ "pickaxe_power", "bigger_bag" }, {
+			"Unlocks Pickaxe Power and Bigger Bag",
+			"Pickaxe Power and Bigger Bag",
+			"Unlocks Pickaxe Power +1",
+			"Pickaxe Power +1",
+		})
+		same({ "codex", "belt_speed", "core_boost" }, {
+			"Unlocks Luck from your Collection, Belt Speed +1",
+			"Unlocks Luck from your Collection +2",
+			"Luck from your Collection +2",
+		})
+	end)
+
 	it("names a boosted recipe and pictures it by what it makes", function()
 		local name, icon = Wording.reward(Wording.rewardKey({ kind = "recipe", id = "boost_sun_prism" }))
 		expect(name).toBe("Double Solar Crowns")

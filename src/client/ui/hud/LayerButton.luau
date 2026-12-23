@@ -29,6 +29,8 @@ export type Look = {
 	sign: number,
 	lock: number,
 	number: number,
+	-- Whether the player is on the Top Level, which currentFloor doesn't say, for a button that shows it.
+	onRim: (() -> boolean)?,
 }
 
 local LayerButton = {}
@@ -72,7 +74,10 @@ function LayerButton.tip(number: number): string
 	elseif not LayerButton.unlocked(number) then
 		return Strings.travel.lockedFloor
 	end
-	return Text.fill(if LayerButton.isHere(number) then Strings.travel.here else Strings.travel.goTo, { name = name })
+	return Text.fill(
+		if LayerButton.isHere(number) and not Travel.onRim() then Strings.travel.here else Strings.travel.goTo,
+		{ name = name }
+	)
 end
 
 -- Rides to a layer, and says whether it did anything. The ride itself shows where it's going. The layer that is ready to
@@ -84,7 +89,8 @@ function LayerButton.goTo(number: number): boolean
 	elseif number == LayerButton.recoreLayer() then
 		Store.openScreen("recore")
 		return true
-	elseif not LayerButton.unlocked(number) or number == Store.currentFloor() then
+	elseif not LayerButton.unlocked(number) or (number == Store.currentFloor() and not Travel.onRim()) then
+		-- On the Top Level the floor is still said to be 1.
 		return false
 	end
 	Travel.go(number)
@@ -102,6 +108,9 @@ end
 -- `after` is called once it has been tapped, with its button and whether that did anything.
 function LayerButton.Layer(number: number, look: Look, after: ((GuiObject, boolean) -> ())?): any
 	local button: GuiObject
+	local function isHere(): boolean
+		return LayerButton.isHere(number) and not (look.onRim ~= nil and look.onRim())
+	end
 	local function shown(): boolean
 		return LayerButton.unlocked(number) or number == Quests.readyLayer()
 	end
@@ -117,7 +126,7 @@ function LayerButton.Layer(number: number, look: Look, after: ((GuiObject, boole
 		lip = look.lip,
 		stroke = Theme.stroke.medium,
 		strokeColor = function()
-			return if LayerButton.isHere(number) then Theme.colors.white else Theme.colors.ink
+			return if isHere() then Theme.colors.white else Theme.colors.ink
 		end,
 		fill = LayerButton.fillOf(number),
 		disabled = function()
@@ -155,7 +164,7 @@ function LayerButton.Layer(number: number, look: Look, after: ((GuiObject, boole
 			New("UIScale")({
 				Motion.animate({
 					Scale = function()
-						return if LayerButton.isHere(number) then 1.15 else 1
+						return if isHere() then 1.15 else 1
 					end,
 				}, Theme.motion.release),
 			}),
@@ -185,7 +194,14 @@ function LayerButton.Layer(number: number, look: Look, after: ((GuiObject, boole
 	return button
 end
 
-export type RimLook = { size: UDim2, position: UDim2?, radius: number, lip: number, text: number }
+export type RimLook = {
+	size: UDim2,
+	position: UDim2?,
+	radius: number,
+	lip: number,
+	text: number,
+	onRim: (() -> boolean)?,
+}
 
 function LayerButton.Rim(look: RimLook, after: ((GuiObject, boolean) -> ())?): any
 	local button: GuiObject
@@ -197,6 +213,10 @@ function LayerButton.Rim(look: RimLook, after: ((GuiObject, boolean) -> ())?): a
 		lip = look.lip,
 		stroke = Theme.stroke.medium,
 		strokeColor = function()
+			local onRim = look.onRim
+			if onRim then
+				return if onRim() then Theme.colors.white else Theme.colors.ink
+			end
 			Store.currentFloor()
 			return if Travel.onRim() then Theme.colors.white else Theme.colors.ink
 		end,

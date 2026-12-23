@@ -253,6 +253,26 @@ function Wording.unlocks(keys: { string }): string
 	return Text.fill(Strings.orders.rewardMore, { first = first, second = second, count = #keys - 2 })
 end
 
+-- Shorter and shorter ways to say what a quest unlocks, longest first, for a card with little room: its picture beside
+-- them says that they are something it gives.
+function Wording.unlockLines(keys: { string }): { string }
+	if #keys == 0 then
+		return { "" }
+	end
+	local first = (Wording.reward(keys[1]))
+	if #keys == 1 then
+		return { Wording.unlocks(keys), first }
+	end
+	local more = Text.fill(Strings.orders.rewardFirst, { first = first, count = #keys - 1 })
+	local lines = { Wording.unlocks(keys) }
+	if #keys == 2 then
+		table.insert(lines, Text.fill(Strings.orders.rewardPair, { first = first, second = (Wording.reward(keys[2])) }))
+	end
+	table.insert(lines, Text.fill(Strings.orders.reward, { item = more }))
+	table.insert(lines, more)
+	return lines
+end
+
 -- What the Giant Geode's crew line says for this many players hitting it: nothing until someone has.
 function Wording.crew(count: number): string
 	if count <= 0 then

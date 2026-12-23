@@ -90,11 +90,16 @@ local function visit(object: Instance, scale: number, clip: Box?, gui: string, w
 					if object.TextScaled then
 						size = math.min(object.TextBounds.Y * scale, box.bottom - box.top)
 					end
+					-- Studio also says that words a fraction of a point over don't fit, which nobody sees.
+					local over = object.TextBounds * scale - object.AbsoluteSize
+					local fits = object.TextFits
+						or object.TextTruncate ~= Enum.TextTruncate.None
+						or (not object.TextScaled and over.X <= 1.5 and over.Y <= 1.5)
 					table.insert(texts, {
 						path = name,
 						text = string.sub(object.ContentText, 1, 40),
 						size = math.round(size * 100) / 100,
-						fits = object.TextFits or object.TextTruncate ~= Enum.TextTruncate.None,
+						fits = fits,
 					})
 				end
 			end

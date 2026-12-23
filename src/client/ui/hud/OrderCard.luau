@@ -8,6 +8,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Anchors = require("../Anchors")
+local CardGoals = require("./CardGoals")
 local Icon = require("../components/Icon")
 local Label = require("../components/Label")
 local Motion = require("../Motion")
@@ -50,18 +51,22 @@ local REGULAR = {
 local COMPACT = {
 	width = 206,
 	height = 74,
-	pad = 6,
-	tile = 42,
+	pad = CardGoals.FULL.pad,
+	tile = CardGoals.FULL.tile,
 	heading = 0,
-	title = 15,
+	title = CardGoals.FULL.title,
 	bar = 17,
 	barText = 13,
-	reward = 13,
+	reward = CardGoals.FULL.reward,
 	radius = 14,
 }
 
 return function(props: Props): any
 	local layout = if props.compact then COMPACT else REGULAR
+	-- On a phone it is as wide as its goal needs.
+	local function wide(): number
+		return if props.compact then CardGoals.width(false) else layout.width
+	end
 	local pad, tile = layout.pad, layout.tile
 	local right = tile + pad * 2 -- where the column beside the tile starts
 	local titleTop = pad + (if layout.heading > 0 then layout.heading + 2 else 0)
@@ -231,7 +236,11 @@ return function(props: Props): any
 
 	return Pressable(Props.forward(props, {
 		Name = "OrderCard",
-		Size = UDim2.fromOffset(layout.width, layout.height),
+		Size = if props.compact
+			then function()
+				return UDim2.fromOffset(wide(), layout.height)
+			end
+			else UDim2.fromOffset(layout.width, layout.height),
 		onActivated = activate,
 		radius = layout.radius,
 		lip = if props.compact then 5 else 7,
@@ -285,19 +294,14 @@ return function(props: Props): any
 			Text = text(function(order)
 				if celebrating() then
 					return Strings.orders.complete
-				elseif order.recore then
-					return Text.fill(Strings.orders.recoreTitle, { layer = order.nextLayer or 0 })
-				elseif order.ready then
-					return Text.fill(Strings.orders.layerDone, { layer = Store.deepestFloor() })
-				elseif order.claimable then
-					-- What the player did, so one who was away knows what it was for.
-					return Wording.orderDone(order)
 				end
-				return Wording.orderTitle(order)
+				return CardGoals.title(order)
 			end),
 			size = layout.title,
 			-- Smaller to fit, and smoothly so as the card breathes.
-			shrink = layout.width - right - pad,
+			shrink = function()
+				return wide() - right - pad
+			end,
 			Position = UDim2.fromOffset(right, titleTop),
 			Size = UDim2.new(1, -right - pad, 0, layout.title + 3),
 			TextXAlignment = Enum.TextXAlignment.Left,
@@ -352,7 +356,9 @@ return function(props: Props): any
 				end,
 				size = layout.barText + 2,
 				-- Sized from its words, not by TextScaled, so that it grows and shrinks smoothly as it breathes.
-				shrink = layout.width - right - pad - 20,
+				shrink = function()
+					return wide() - right - pad - 20
+				end,
 				Size = UDim2.fromScale(1, 1),
 			}),
 		}),
@@ -391,7 +397,9 @@ return function(props: Props): any
 			}),
 			Label({
 				Text = text(function(order)
-					if order.ready or order.recore then
+					if props.compact then
+						return CardGoals.reward(order)
+					elseif order.ready or order.recore then
 						return Text.fill(Strings.orders.breakThroughTo, { name = nextName() })
 					elseif order.rewardKey == nil then
 						return ""
@@ -401,7 +409,9 @@ return function(props: Props): any
 				size = layout.reward,
 				color = Theme.colors.mint,
 				-- Smaller, rather than longer than the card.
-				shrink = layout.width - rewardLeft - pad - layout.reward - 9,
+				shrink = function()
+					return wide() - rewardLeft - pad - layout.reward - 9
+				end,
 				TextXAlignment = Enum.TextXAlignment.Left,
 				Size = UDim2.new(1, -(layout.reward + 4) - 5, 1, 0),
 				LayoutOrder = 2,

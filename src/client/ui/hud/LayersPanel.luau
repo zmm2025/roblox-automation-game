@@ -146,6 +146,7 @@ function LayersPanel.View(props: { [any]: any }): any
 				sign = 32,
 				lock = 24,
 				number = 15,
+				onRim = onRim,
 			}, after)
 		)
 	end
@@ -242,6 +243,7 @@ function LayersPanel.View(props: { [any]: any }): any
 			radius = RADIUS,
 			lip = 4,
 			text = TEXT,
+			onRim = onRim,
 		}, after),
 		New("Frame")({
 			Name = "Layers",

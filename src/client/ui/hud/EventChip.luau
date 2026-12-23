@@ -236,7 +236,7 @@ function EventChip.View(props: Props): any
 					-- Inset, so that a long word such as "Go to Top Level" keeps clear of the button's edge.
 					AnchorPoint = Vector2.new(0.5, 0.5),
 					Position = UDim2.fromScale(0.5, 0.5),
-					Size = UDim2.new(1, -height * 0.4, 0.8, 0),
+					Size = UDim2.new(1, -height * 0.4, if goText(height) > height * GO_TEXT then 1 else 0.8, 0),
 					New("UITextSizeConstraint")({ MaxTextSize = goText(height) }),
 				}),
 			}),

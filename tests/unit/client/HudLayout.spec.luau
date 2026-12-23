@@ -90,7 +90,7 @@ local function place(screen: Screen, shown: Shown): (HudLayout.Placed, Laid)
 		touch = screen.touch,
 		jump = laid.jump,
 		railButtons = 4,
-		slimWidth = shown.slim,
+		cardWidth = shown.slim,
 	})
 	return placed, laid
 end
@@ -429,11 +429,11 @@ describe("the HUD's layout", function()
 		end
 	end)
 
-	it("makes the slim cards on a phone as wide as the goal needs, up to 46% of the screen", function()
+	it("makes the quest cards on a phone as wide as the goal needs, up to 46% of the screen", function()
 		for _, screen in SCREENS do
 			local laid = lay(screen)
 			for _, needed in { 0, 150, 206, 230, 262, 300, 1000 } do
-				local wide = HudLayout.slimWidth(laid.compact, laid.width, needed)
+				local wide = HudLayout.cardWidth(laid.compact, laid.width, needed)
 				if not laid.compact then
 					-- Nothing changes off a phone, whatever the goal.
 					expect(wide).toBe(HudLayout.REGULAR.order.width)
@@ -444,6 +444,19 @@ describe("the HUD's layout", function()
 				if needed <= laid.width * 0.46 - 1 then
 					expect(wide >= needed).toBe(true)
 				end
+				local full = place(screen, { order = true, guide = true, rush = true, building = false, slim = needed })
+				for _, card in { full.order :: HudLayout.Rect, full.rush :: HudLayout.Rect } do
+					expect(math.abs(card.right - card.left - wide) < 0.001).toBe(true)
+					for _, other in { full.cash, full.bag, full.gear, full.gauge } do
+						expect(HudLayout.overlaps(card, other)).toBe(false)
+					end
+				end
+				expect(
+					TopRow.overlapping(
+						HudLayout.placeChips(true, laid.width, full, chips(true)),
+						HudLayout.obstacles(full)
+					)
+				).toBe(false)
 				-- Both cards, the same width, clear of the cash and of the gear.
 				local placed =
 					place(screen, { order = true, guide = true, rush = true, building = true, slim = needed })

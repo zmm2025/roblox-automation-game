@@ -43,8 +43,8 @@ export type Input = {
 	jump: Rect?,
 	-- How many buttons the menu has.
 	railButtons: number?,
-	-- How wide the slim quest cards have to be for what they say, on a phone: see SlimGoals.
-	slimWidth: number?,
+	-- How wide the quest cards have to be for what they say, on a phone, slim or full: see CardGoals.
+	cardWidth: number?,
 	-- Studio's Dev tab, in the top bar past Roblox's buttons: everything keeps clear of it as of them (see DevLayout).
 	devTab: Rect?,
 }
@@ -93,7 +93,7 @@ HudLayout.REGULAR = {
 	cash = { width = 330, coin = 56, text = 48, rate = 24, rateHeight = 28 },
 	bag = { width = 214, height = 40, gap = 4, beside = false },
 	rail = { size = 72, gap = 10, columns = 1 },
-	-- `share`: the most of the screen's width its slim form takes to say the whole goal. None keeps to `width`.
+	-- `share`: the most of the screen's width it takes to say the whole goal. None keeps to `width`.
 	order = { width = 316, height = 132, slim = 50, share = 0 },
 	-- `pointer`: how far out from the card the guide's arrow reaches while the guide rings the card.
 	guide = { height = 34, widest = 440, tuck = 4, clear = 10, pointer = 88 },
@@ -176,8 +176,8 @@ function HudLayout.of(compact: boolean): typeof(HudLayout.REGULAR)
 	return if compact then HudLayout.COMPACT else HudLayout.REGULAR
 end
 
--- How wide the slim quest cards are on a screen that wide: as wide as the goals need, up to a share of the screen.
-function HudLayout.slimWidth(compact: boolean, width: number, needed: number?): number
+-- How wide the quest cards are on a screen that wide: as wide as the goals need, up to a share of the screen.
+function HudLayout.cardWidth(compact: boolean, width: number, needed: number?): number
 	local order = HudLayout.of(compact).order
 	return math.clamp(needed or 0, order.width, math.max(order.width, math.floor(width * order.share)))
 end
@@ -283,14 +283,13 @@ function HudLayout.place(input: Input): Placed
 		local wide, tall = HudLayout.layersSize(input.compact)
 		layers = rect(gauge.left - gap - wide, gauge.top, wide, tall)
 	end
-	local slimWidth = HudLayout.slimWidth(input.compact, width, input.slimWidth)
+	local cardWidth = HudLayout.cardWidth(input.compact, width, input.cardWidth)
 	local cardRight = gauge.left - gap - (if input.compact then 1 else 2)
 	local below = top
 	local order: Rect? = nil
 	if input.order then
-		local wide = if input.building then slimWidth else look.order.width
 		local tall = if input.building then look.order.slim else look.order.height
-		order = rect(cardRight - wide, top, wide, tall)
+		order = rect(cardRight - cardWidth, top, cardWidth, tall)
 		below = top + tall
 	end
 	local guide: Rect? = nil
@@ -307,9 +306,10 @@ function HudLayout.place(input: Input): Placed
 	local rushScale = 1
 	if input.rush then
 		local rushTop = if below > top then below + gap else top
-		local placed = if input.building
-			then rect(cardRight - slimWidth, rushTop, slimWidth, look.order.slim)
-			else rect(cardRight - look.rush.width, rushTop, look.rush.width, look.rush.height)
+		-- On a phone it is always as wide as the Core Quest card.
+		local wide = if input.building or input.compact then cardWidth else look.rush.width
+		local tall = if input.building then look.order.slim else look.rush.height
+		local placed = rect(cardRight - wide, rushTop, wide, tall)
 		rush = placed
 		below = placed.bottom
 	end
