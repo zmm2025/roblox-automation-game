@@ -73,6 +73,8 @@ const steps = {
 	tools: () =>
 		run("node", [
 			"--test",
+			"tools/heavy.test.mjs",
+			"tools/studio/desktop.test.mjs",
 			"tools/studio/process.test.mjs",
 			"tools/studio/lock.test.mjs",
 			"tools/studio/align.test.mjs",
