@@ -149,7 +149,7 @@ It measures what is drawn, not the boxes: an icon drawn from shapes by the union
 - anything whose box is centred in its container to draw centred in it;
 - anything big, anchored at its middle and within `6` pixels of its container's centre, with nothing beside it on that axis (such as a caption under an icon), to be centred: that is a pixel nudge.
 
-Text aligned left or right is not expected to centre across. Coins, Sparks and ore in flight (`CoinBurst`) are left out: two that pass each other were never meant to line up.
+Text aligned left or right is not expected to centre across. Coins, Sparks and ore in flight (`CoinBurst`) are left out: two that pass each other were never meant to line up. So are labels that a list has scrolled off the screen, as Roblox stops updating where those are.
 
 It then looks for outlines that are cut off. An outline draws outside its frame, so anything that clips (a list that scrolls, a `CanvasGroup`, `ClipsDescendants`) cuts it off when the frame is too near its edge. For each visible outline it works out what the outline covers, with a button swollen as it is under the pointer, and lists the ones that pass an edge by more than half a pixel:
 

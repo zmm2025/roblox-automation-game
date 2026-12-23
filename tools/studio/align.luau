@@ -62,6 +62,10 @@ local function scaleOf(object: Instance): number
 	return scale
 end
 
+local function onScreen(box: Rect): boolean
+	return box.w > 1 and box.h > 1 and box.x + box.w > 0 and box.y + box.h > 0 and box.x < screen.X and box.y < screen.Y
+end
+
 -- Whether it, and everything it's in, is shown, and it's at least partly on the screen.
 local function shown(object: GuiObject): boolean
 	local at: Instance? = object
@@ -77,8 +81,14 @@ local function shown(object: GuiObject): boolean
 		end
 		at = at.Parent
 	end
-	local box = boxOf(object)
-	return box.w > 1 and box.h > 1 and box.x + box.w > 0 and box.y + box.h > 0 and box.x < screen.X and box.y < screen.Y
+	return onScreen(boxOf(object))
+end
+
+-- Whether what it is in is on the screen too. Roblox stops working out where things are once a list has scrolled them
+-- away, so a label there can still say it is where it was.
+local function placed(object: GuiObject): boolean
+	local parent = object.Parent
+	return parent == nil or not parent:IsA("GuiObject") or onScreen(boxOf(parent))
 end
 
 -- How far outside its shape an outline draws, before any UIScale.
@@ -220,7 +230,7 @@ for index, object in root:GetDescendants() do
 		task.wait()
 	end
 	local item: any = nil
-	if isIcon(object) and shown(object :: GuiObject) then
+	if isIcon(object) and shown(object :: GuiObject) and placed(object :: GuiObject) then
 		local drawn = iconRect(object :: GuiObject)
 		if drawn then
 			item = { kind = "icon", drawn = drawn }
@@ -232,6 +242,7 @@ for index, object in root:GetDescendants() do
 		and object.Name ~= "Shadow"
 		and not insideIcon(object)
 		and shown(object)
+		and placed(object)
 	then
 		local label = object :: TextLabel
 		item = {
