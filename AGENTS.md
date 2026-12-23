@@ -15,7 +15,7 @@ Read [docs/vision.md](docs/vision.md) first for the project's taste and goals, t
 ## Workflow
 
 - **One change, one pull request:** work in an isolated git worktree on its own branch. Changes reach `main` through a pull request, and the repo only allows squash merges.
-- **Checks:** `node scripts/check.mjs` passes locally and CI is green before a pull request merges.
+- **Checks:** `node scripts/check.mjs` passes locally and CI is green before a pull request merges. CI does not run on a draft pull request, so open unfinished work as a draft and mark it ready only when the check passes locally; marking it ready runs CI.
 - **Research first:** before any major decision, do current research (Roblox platform rules and APIs change often) and record what you learned in the PR `Notes` or the relevant doc.
 - **Keep the docs true:** a pull request that changes gameplay, UX or numbers updates the matching [design doc](docs/design/README.md), and [docs/known-issues.md](docs/known-issues.md) when it fixes or finds something.
 - **Show the work as it happens:** on a long task, post screenshots or short clips in the conversation at each milestone, not only at the end, so the owner can look in at any time and see where things stand.

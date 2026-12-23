@@ -12,11 +12,11 @@ local Icons = require(ReplicatedStorage.Shared.Icons)
 local Colors = require(script.Parent.Colors)
 local Effects = require(script.Parent.Effects)
 local Eye = require(script.Parent.Eye)
+local FirstTrip = require(script.Parent.FirstTrip)
 local Motion = require(script.Parent.Motion)
 local Pieces = require(script.Parent.Pieces)
 local PlotView = require(script.Parent.PlotView)
 local Pops = require(script.Parent.Pops)
-local Content = require(ReplicatedStorage.Shared.content.Content)
 local Kinds = require(script.Parent.Kinds)
 local Preview = require(script.Parent.Parent.build.Preview)
 local Sim = require(ReplicatedStorage.Shared.sim.Sim)
@@ -65,6 +65,10 @@ type Machine = {
 	taken: boolean?,
 	broken: Trace.Break?,
 	tracedTick: number,
+	-- It says nothing about needing input until this os.clock(), while its first items may still be on their way: it was
+	-- put down or joined to a line not long ago. Whether anything fed it when its line was last looked at, if it was.
+	quietUntil: number,
+	fed: boolean?,
 }
 
 local Machines = {}
@@ -495,10 +499,44 @@ local function machineOf(building: Building, plotIndex: number): Machine
 			taken = nil,
 			broken = nil,
 			tracedTick = -TRACE_TICKS,
+			quietUntil = 0,
+			fed = nil,
 		}
 		building.machine = machine
 	end
 	return machine :: Machine
+end
+
+-- The layout version of each plot whose lines were last looked at for how soon their machines' first items come.
+local tripVersions: { [number]: number } = {}
+
+-- Looks again at how soon the first items of the machines in sight can come, on plots built on since the last look.
+local function lookAtLines(views: { [number]: PlotView.PlotView })
+	local now = os.clock()
+	for _, view in views do
+		local unknown = false
+		for _, building in near do
+			local machine: Machine? = building.machine
+			if
+				machine
+				and machine.plotIndex == view.plotIndex
+				and building.kind == "machine"
+				and machine.fed == nil
+			then
+				unknown = true
+			end
+		end
+		if view.live and (unknown or tripVersions[view.plotIndex] ~= view.version) then
+			tripVersions[view.plotIndex] = view.version
+			local arrivals = FirstTrip.arrivals(Preview.new(view.world, view.plotIndex))
+			for _, building in near do
+				local machine: Machine? = building.machine
+				if machine and machine.plotIndex == view.plotIndex and building.kind == "machine" then
+					FirstTrip.hold(machine, building.placedAt, arrivals[building.id], now)
+				end
+			end
+		end
+	end
 end
 
 -- Picks the machines to animate again.
@@ -523,6 +561,7 @@ function Machines.refresh(views: { [number]: PlotView.PlotView })
 			end
 		end
 	end
+	lookAtLines(views)
 	for _, building in before do
 		if building.machine and not chosen[building.machine] then
 			hideBadge(building.machine)
@@ -605,7 +644,10 @@ function Machines.tick(world: Sim.World, plotIndex: number)
 			end
 			-- The simulation names an item it can't use whatever it is doing, and one it is short of only when idle.
 			local idle = status == "IdleNoInput"
-			local placedAt = building.placedAt
+			if status == "Working" then
+				-- Its first items are here.
+				machine.quietUntil = 0
+			end
 			Stall.step(machine.watch, {
 				kind = building.kind,
 				status = machine.status,
@@ -613,7 +655,7 @@ function Machines.tick(world: Sim.World, plotIndex: number)
 				taken = machine.taken,
 				refused = if idle then nil else item,
 				needs = if idle then item else nil,
-				new = placedAt ~= nil and os.clock() - placedAt < Content.tuning.newMachineQuietSeconds,
+				new = os.clock() < machine.quietUntil,
 			})
 			local shown = machine.ticked > STATUS_TICKS
 			machine.reason = if shown then machine.watch.reason else nil

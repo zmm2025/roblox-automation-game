@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local FloorBuilder = require(script.Parent.FloorBuilder)
+local FrameProbe = require(script.Parent.Parent.sim.FrameProbe)
 local Signal = require(ReplicatedStorage.Packages.Signal)
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
 
@@ -264,7 +265,7 @@ function PlotService.start(plotModels: Instance)
 		end
 	end
 
-	Players.PlayerAdded:Connect(PlotService.assign)
+	Players.PlayerAdded:Connect(FrameProbe.wrap("join.assign", PlotService.assign))
 	for _, player in Players:GetPlayers() do
 		PlotService.assign(player)
 	end
