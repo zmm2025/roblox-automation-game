@@ -30,6 +30,8 @@ local LEAST_STUDS = 3
 local LENS_STUDS = 30
 -- How far short of a shot's target the line stops, so that what the target sits on, such as a belt, stays.
 local AIM_SHORT_STUDS = 3
+-- Zoomed in nearer than this the camera is as good as in the player's head, and no machine is between them.
+local HEAD_STUDS = 3
 -- The start of the names of the Core Drill's parts, which is what the cinematic shots are of, so they never fade in one.
 local CORE_PARTS = { "Core", "Crown", "Column", "Intake", "Tip" }
 
@@ -158,8 +160,9 @@ local function look()
 	local ends: { Vector3 } = if aim
 		then { aim + (from - aim).Unit * AIM_SHORT_STUDS }
 		else { root.Position + Vector3.yAxis * 1.5, root.Position - Vector3.yAxis * 1.5 }
+	local apart = aim ~= nil or (from - root.Position).Magnitude > HEAD_STUDS
 	for _, to in ends do
-		if SimClient.isSubscribed(plotIndex) then
+		if apart and SimClient.isSubscribed(plotIndex) then
 			MachineFade.between(plotIndex, floor, from, to)
 		end
 		for _, prop in props do

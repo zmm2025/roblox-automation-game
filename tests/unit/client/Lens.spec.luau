@@ -12,7 +12,7 @@ describe("Lens", function()
 	it("counts the room between a Drill's legs as inside it", function()
 		-- Beside the shaft, under the body: in none of the Drill's own boxes.
 		expect(Lens.distance(drill, 3, 5, 1)).toBe(0)
-		expect(Lens.step("none", Lens.distance(drill, 3, 5, 1), false)).toBe("gone")
+		expect(Lens.step("none", Lens.distance(drill, 3, 5, 1), "no")).toBe("gone")
 	end)
 
 	it("measures from the nearest face", function()
@@ -25,23 +25,32 @@ describe("Lens", function()
 	end)
 
 	it("leaves a machine beside the camera alone", function()
-		expect(Lens.step("none", Lens.ENTER + 0.1, false)).toBe("none")
+		expect(Lens.step("none", Lens.ENTER + 0.1, "no")).toBe("none")
+	end)
+
+	it("keeps a machine that a player stands against in first person", function()
+		expect(Lens.step("none", 1, "no")).toBe("none")
+		expect(Lens.step("gone", 1, "no")).toBe("none")
+	end)
+
+	it("only makes a ghost of one the line to the player runs along", function()
+		expect(Lens.step("none", 1, "beside")).toBe("ghost")
 	end)
 
 	it("only makes a ghost of one further off between the camera and the player", function()
-		expect(Lens.step("none", Lens.FILL_ENTER + 1, true)).toBe("ghost")
-		expect(Lens.step("none", Lens.FILL_ENTER - 1, true)).toBe("gone")
-		expect(Lens.step("gone", 20, true)).toBe("ghost")
-		expect(Lens.step("ghost", 20, false)).toBe("none")
+		expect(Lens.step("none", Lens.FILL_ENTER + 1, "across")).toBe("ghost")
+		expect(Lens.step("none", Lens.FILL_ENTER - 1, "across")).toBe("gone")
+		expect(Lens.step("gone", 20, "across")).toBe("ghost")
+		expect(Lens.step("ghost", 20, "no")).toBe("none")
 	end)
 
 	it("doesn't flicker for a camera resting at either edge", function()
-		for _, between in { false, true } do
-			local edge = if between then Lens.FILL_ENTER else Lens.ENTER
+		for _, between: Lens.Between in { "no" :: Lens.Between, "across" } do
+			local edge = if between == "across" then Lens.FILL_ENTER else Lens.ENTER
 			local fade: Lens.Fade = "none"
 			local changes = 0
 			for step = 1, 200 do
-				local now: Lens.Fade = Lens.step(fade, edge + 0.4 * math.sin(step), between)
+				local now: Lens.Fade = Lens.step(fade, edge + 0.2 * math.sin(step), between)
 				if now ~= fade and step > 10 then
 					changes += 1
 				end

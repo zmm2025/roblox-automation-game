@@ -6,12 +6,14 @@
 
 export type Box = { min: { number }, max: { number } }
 export type Fade = "none" | "ghost" | "gone"
+export type Between = "no" | "beside" | "across"
 
 local Lens = {}
 
--- How near the camera comes to a machine before it is as good as inside, and how far it has to go for that to end.
-Lens.ENTER = 1.5
-Lens.LEAVE = 2.75
+-- How near the camera comes to a machine before it is as good as inside, and how far it has to go for that to end. Both
+-- are less than a player standing against a machine has, so one looked at in first person stays.
+Lens.ENTER = 0.4
+Lens.LEAVE = 0.9
 -- The same for a machine that stands between the camera and the player: any nearer and it fills the view.
 Lens.FILL_ENTER = 6
 Lens.FILL_LEAVE = 7.5
@@ -44,16 +46,17 @@ function Lens.distance(box: Box, x: number, y: number, z: number): number
 	return math.sqrt(dx * dx + dy * dy + dz * dz)
 end
 
--- What a machine does now, from what it did a moment ago, how far the camera is from it, and whether it stands between
--- the camera and the player.
-function Lens.step(was: Fade, distance: number, between: boolean): Fade
+-- What a machine does now, from what it did a moment ago, how far the camera is from it, and how it stands to the line
+-- from the camera to the player: beside it, close enough to hide some of them, or right across it.
+function Lens.step(was: Fade, distance: number, between: Between): Fade
 	local wasGone = was == "gone"
 	if distance <= (if wasGone then Lens.LEAVE else Lens.ENTER) then
 		return "gone"
-	elseif not between then
+	elseif between == "no" then
 		return "none"
 	end
-	return if distance <= (if wasGone then Lens.FILL_LEAVE else Lens.FILL_ENTER) then "gone" else "ghost"
+	local near = distance <= (if wasGone then Lens.FILL_LEAVE else Lens.FILL_ENTER)
+	return if near and between == "across" then "gone" else "ghost"
 end
 
 -- Whether a view looks down steeply enough to be a top-down one. `down` is how far down the look vector points.

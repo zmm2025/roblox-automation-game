@@ -25,9 +25,11 @@ local BASE_STUDS = 1.4
 -- A part no bigger than this can't hide the player, and nothing that's built is taller than the other.
 local LOW_STUDS = 2.2
 local TALL_STUDS = 16
--- How near to the line from the camera to the player counts as in the way, and as still in the way.
-local MARGIN = 1.2
-local MARGIN_KEEP = 1.8
+-- How near to the line from the camera to the player counts as beside it, and as right across it, and how much further
+-- off still counts for one that is fading.
+local BESIDE = 1.2
+local ACROSS = 0.2
+local KEEP = 0.6
 -- From one point along the line to the next, looking for machines.
 local STRIDE = 2
 -- What lies flat on the floor never fades.
@@ -38,8 +40,8 @@ type Entry = {
 	id: number,
 	drawn: BuildingModel.BuildingModel,
 	fade: Lens.Fade,
-	-- Whether it stands between the camera and the player.
-	between: boolean,
+	-- How it stands to the line from the camera to the player.
+	between: Lens.Between,
 	-- How see-through it is drawn now, from 0 to 1.
 	shown: number,
 }
@@ -91,7 +93,7 @@ local function add(plotIndex: number, id: number, drawn: BuildingModel.BuildingM
 	if first == nil or first.LocalTransparencyModifier > 0 then
 		return nil
 	end
-	local entry: Entry = { plotIndex = plotIndex, id = id, drawn = drawn, fade = "none", between = false, shown = 0 }
+	local entry: Entry = { plotIndex = plotIndex, id = id, drawn = drawn, fade = "none", between = "no", shown = 0 }
 	entries[keyOf(plotIndex, id)] = entry
 	return entry
 end
@@ -122,7 +124,7 @@ end
 -- Nothing is between the camera and the player any more, until `between` says so.
 function MachineFade.clear()
 	for _, entry in entries do
-		entry.between = false
+		entry.between = "no"
 	end
 end
 
@@ -147,10 +149,11 @@ function MachineFade.between(plotIndex: number, floor: number, from: Vector3, to
 				return
 			end
 			local entry: Entry? = entries[keyOf(plotIndex, id)]
-			if blocks(drawn, from, to, if entry then MARGIN_KEEP else MARGIN) then
+			local keep = if entry then KEEP else 0
+			if blocks(drawn, from, to, BESIDE + keep) then
 				entry = entry or add(plotIndex, id, drawn)
-				if entry then
-					entry.between = true
+				if entry and entry.between ~= "across" then
+					entry.between = if blocks(drawn, from, to, ACROSS + keep) then "across" else "beside"
 				end
 			end
 		end)
@@ -203,7 +206,7 @@ function MachineFade.frame(dt: number)
 			entry.drawn = drawn
 			setFade(entry, fade)
 		end
-		setFade(entry, Lens.step(entry.fade, distanceTo(drawn, eye), entry.between and not topDown))
+		setFade(entry, Lens.step(entry.fade, distanceTo(drawn, eye), if topDown then "no" else entry.between))
 		local goal = if entry.fade == "gone" then 1 elseif entry.fade == "ghost" then GHOST else 0
 		local step = dt / FADE_SECONDS
 		local shown = entry.shown + math.clamp(goal - entry.shown, -step, step)

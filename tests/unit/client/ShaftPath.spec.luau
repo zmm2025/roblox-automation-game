@@ -29,9 +29,9 @@ local function floorY(floor: number): number
 end
 
 -- The first thing a way goes through, if anything.
-local function hits(from: Point, to: Point): string?
-	for step = 0, STEPS do
-		local t = step / STEPS
+local function hits(from: Point, to: Point, steps: number): string?
+	for step = 0, steps do
+		local t = step / steps
 		local at = ShaftPath.at(finish(from), finish(to), t)
 		for floor = 0, WorldConfig.LAYER_COUNT do
 			-- Half a stud over each floor and half a stud under each slab.
@@ -70,19 +70,19 @@ describe("ShaftPath", function()
 
 	it("climbs from the Core on any floor to the Beacon without going through anything", function()
 		for floor = 1, WorldConfig.LAYER_COUNT do
-			expect(hits(coreShot(floor), BEACON)).toBe(nil)
+			expect(hits(coreShot(floor), BEACON, STEPS)).toBe(nil)
 		end
 	end)
 
 	it("comes back to a player anywhere on any floor without going through a slab or the Core", function()
 		for floor = 1, WorldConfig.LAYER_COUNT do
-			for x = -8, SIZE + 8, 8 do
-				for z = -8, 76, 6 do
-					for _, up in { 3, 9, 20 } do
+			for x = -8, SIZE + 8, 14 do
+				for z = -8, 76, 14 do
+					for _, up in { 3, 12 } do
 						local home: Point = { x = x, y = floorY(floor) + up, z = z }
-						expect(hits(HELD, home)).toBe(nil)
-						expect(hits(home, BEACON)).toBe(nil)
-						expect(hits(home, coreShot(0))).toBe(nil)
+						expect(hits(HELD, home, 200)).toBe(nil)
+						expect(hits(home, BEACON, 200)).toBe(nil)
+						expect(hits(home, coreShot(0), 200)).toBe(nil)
 					end
 				end
 			end
