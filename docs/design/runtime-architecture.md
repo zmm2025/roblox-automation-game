@@ -176,16 +176,16 @@ What grows with the factory is items moved, belt arrows and machine glows, all a
 - **No CFrame where a position will do.** Searches over every item (what the pointer is on) lerp positions, not CFrames.
 - **Budget the rest.** Items and belt arrows are capped by quality tier, and far or unseen items are moved less often (see above).
 
-Before and after the three fixes, measured back to back in one Studio turn on a loaded PC (about 94% CPU from other work), with the same scene (542 buildings on four floors, about 520 items drawn, 612 pulsing parts). The times are milliseconds of script a frame; the "after" run was about twice as loaded, so each change is given against the systems it did not touch.
+Before and after the three fixes, measured back to back in one Studio turn: the same code with and without them, the same scene (542 buildings on four floors, about 520 items drawn, 612 pulsing parts), Studio on a hidden desktop and the processors 20 to 31% busy from other work just before each run. The times are milliseconds of script a frame. Other work still came and went during the runs, so each change is given against the systems it did not touch (the load).
 
 | On the busiest floor | Before (ms) | After (ms) | After / before, for the same load |
 | --- | ---: | ---: | ---: |
-| World pulses (`WorldEffects`) | 1.02 | 0.31 | 0.15 |
-| Spinning and bobbing props (`Spinners`) | 0.23 | 0.06 | 0.12 |
-| Items under the pointer (`Inspect`) | 0.46 | 0.52 | 0.56 |
-| Everything else | 5.02 | 10.05 | 1 (the load) |
+| World pulses (`WorldEffects`) | 1.55 | 0.17 | 0.14 |
+| Spinning and bobbing props (`Spinners`) | 0.27 | 0.04 | 0.17 |
+| Items under the pointer (`Inspect`) | 0.62 | 0.40 | 0.79 |
+| Everything else | 8.54 | 7.06 | 1 (the load, 0.83) |
 
-Looking straight down the shaft from the Top Level, almost every pulsing part is on screen, and these changed little (0.87, 0.98 and 0.97). On the busiest floor with Visual FX on Minimal, the spinners (0.32) and the item search (0.50) got cheaper but the pulses did not (0.97); that run is not explained yet. A Lua heap that went from 812 to 835 MB in five minutes, in one baseline run, is too little from one run to call a leak.
+An earlier pair of runs on a busier PC gave 0.15, 0.12 and 0.56 for the same three. Looking straight down the shaft from the Top Level, almost every pulsing part is on screen, and these did not change (1.00, 0.98 and 1.09). On the busiest floor with Visual FX on Minimal, the spinners (0.38) and the item search (0.68) got cheaper but the pulses hardly did (0.90, and 0.97 in the earlier pair); that is not explained yet. A Lua heap that went from 812 to 835 MB in five minutes, in one baseline run, is too little from one run to call a leak.
 
 The hover card is refreshed four times a second while it is up, and about 200 interface objects a second are made and destroyed inside it (mostly `ImageLabel`s), more than everything else put together. Its time is small (0.3 to 0.7 ms a frame), but the churn feeds the garbage collector; making the card keep its rows is the next thing to try.
 

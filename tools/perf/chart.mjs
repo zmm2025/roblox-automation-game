@@ -47,5 +47,5 @@ h2{font-size:16px;margin:16px 0 2px} .sub{color:#666;font-size:12px;margin:0 0 8
 span{font-variant-numeric:tabular-nums;font-size:12px;text-align:right}
 .key{font-size:13px;margin-bottom:4px} .key i{display:inline-block;width:12px;height:9px;margin:0 4px 0 12px;border-radius:2px}
 </style></head><body><h1>Client script time per frame, ms (mean over 20 s)</h1>
-<p class="lede">Same scene (542 buildings, about 520 items, 612 pulsing parts) in a Studio playtest; before and after measured back to back on a PC at about 94% CPU from other work.</p>
+<p class="lede">Same scene (542 buildings, about 520 items, 612 pulsing parts) in a Studio playtest; this branch without and with its three fixes, measured back to back in one turn, Studio on a hidden desktop, processors 20 to 31% busy just before each run.</p>
 <div class="key"><i style="background:#9aa3b5"></i>before<i style="background:#2a7de1"></i>after, at the before run's load</div>${panels}</body></html>`);
