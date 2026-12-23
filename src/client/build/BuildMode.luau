@@ -366,7 +366,8 @@ local function celebrate(done: Intent.Intent)
 		local name = (Strings.tiers :: any)[tier]
 		Popups.show(Text.fill(Strings.tiers.upgradeSlam, { tier = name }), done.at, Theme.colors.gold, true)
 	elseif done.at and done.price < 0 then
-		Popups.show(`+{NumberFormat.cash(-done.price)}`, done.at, Theme.colors.mint)
+		local back = Text.fill(Strings.hud.salePopup, { cash = NumberFormat.cash(-done.price) })
+		Popups.show(back, done.at, Theme.colors.mint)
 		local point, visible = workspace.CurrentCamera:WorldToScreenPoint(done.at)
 		if visible then
 			Store.throwCoins(Vector2.new(point.X, point.Y), REFUND_COINS)

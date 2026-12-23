@@ -382,7 +382,7 @@ describe("Reasons", function()
 		do
 			expect(Reasons.text(reason)).never.toBe(Strings.errors.generic)
 		end
-		expect(Reasons.text("NotOnNode")).toBe("Needs an ore node")
+		expect(Reasons.text("NotOnNode")).toBe("Needs an ore rock")
 		expect(Reasons.text("CannotAfford")).toBe("Not enough cash")
 		expect(Reasons.text("Something new")).toBe(Strings.errors.generic)
 	end)
