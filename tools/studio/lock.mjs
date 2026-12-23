@@ -55,6 +55,17 @@ function read() {
 }
 
 const hold = (name) => writeFileSync(INFO, JSON.stringify({ owner: name, at: Date.now() }));
+
+/** Says this session still holds the lock. False if it does not: the hang watch can free it at any moment. */
+function keep() {
+	if (read()?.owner !== owner) return false;
+	try {
+		hold(owner);
+		return true;
+	} catch {
+		return false;
+	}
+}
 const place = (name) => join(LINE, `${name.replace(/[^\w.-]/g, "_")}.json`);
 
 /** Writes this session's place in line. The file is swapped in whole, so a reader never sees half of it. */
@@ -97,8 +108,12 @@ function take() {
 	} catch {
 		return false;
 	}
-	hold(owner);
-	return true;
+	try {
+		hold(owner);
+		return true;
+	} catch {
+		return false;
+	}
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -199,18 +214,14 @@ if (cmd === "status") {
 		lastTime = Date.now();
 
 		// Handed over by the last holder, or already held.
-		const mine = read()?.owner === owner;
-		if (mine) hold(owner);
+		const mine = keep();
 		atFront = line()[0]?.owner === owner ? atFront + 1 : 0;
 		// Two checks in a row, so a place file caught between two writes cannot let someone jump the line.
 		const isTurn = mine || (atFront >= 2 && unheld());
 		const owners = isTurn ? await ownersStudio() : null;
 		if (isTurn && !owners) {
-			if (mine) {
-				hold(owner);
-				break;
-			}
-			// Looked at again, because asking took a moment.
+			// Looked at again, because asking took a moment. A lock that was freed in it is taken like any other.
+			if (mine && keep()) break;
 			if (unheld()) {
 				rmSync(DIR, { recursive: true, force: true });
 				if (take()) break;
@@ -233,9 +244,7 @@ if (cmd === "status") {
 	leave();
 	console.log(`acquired by ${owner}`);
 } else if (cmd === "touch") {
-	const info = read();
-	if (info && info.owner === owner) {
-		hold(owner);
+	if (keep()) {
 		console.log("touched");
 		const owners = await ownersStudio();
 		if (owners) {

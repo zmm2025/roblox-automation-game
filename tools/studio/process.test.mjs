@@ -339,6 +339,15 @@ test("a command hears of it when the owner's Studio takes the place of the one i
 	assert.deepEqual(seen.hangs, []);
 });
 
+test("a command hears of it too when the owner's Studio was there before the watch first looked", async () => {
+	let told = 0;
+	const { seen, stop } = watch(null, { ping: never, find: ownersStudio, onOwner: () => (told += 1), allPids: async () => [9] });
+	await wait(30);
+	stop();
+	assert.equal(told, 1);
+	assert.equal(seen.kills, 0);
+});
+
 test("with no Studio connected to ping, the window is what is watched", async () => {
 	const { seen, stop } = watch(async () => [7], { ping: async () => null });
 	await wait(250);

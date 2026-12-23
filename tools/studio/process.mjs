@@ -63,12 +63,16 @@ export function studioPids() {
 }
 
 /**
- * Kills every hidden Studio with its whole process tree, and waits until they are gone. Returns how many there were.
- * A Studio on the owner's screen is never touched, unless ownersToo is set, which is only for the owner's own button:
- * then every Studio is killed, and whose each one is isn't asked, so the button works even when that can't be told.
+ * Kills Studio with its whole process tree, and waits until it is gone. Returns how many there were. Whose each one is
+ * gets asked here, right before the kill, and only those are killed:
+ *
+ *   "tests"       the hidden ones, or none at all if one is on the owner's screen: that throws LeftAloneError
+ *   "hidden"      the hidden ones, also beside the owner's, to clear away what a test started
+ *   "everyone's"  all of them. Only for the owner's own button, which has to work even when whose they are can't be told
  */
-export async function killStudio({ ownersToo = false } = {}) {
-	const pids = ownersToo ? await studioPids() : (await findStudios()).hidden.map((studio) => studio.pid);
+export async function killStudio({ whose = "tests" } = {}) {
+	const found = whose === "everyone's" ? null : await (whose === "tests" ? leaveOwnersStudioAlone() : findStudios());
+	const pids = found ? found.hidden.map((studio) => studio.pid) : await studioPids();
 	if (pids.length === 0) return 0;
 	const args = pids.flatMap((pid) => ["/pid", String(pid)]);
 	spawnSync("taskkill", [...args, "/t", "/f"], { stdio: "ignore", windowsHide: true });
@@ -99,9 +103,25 @@ export function mute() {
 	return powershell(AUDIO_SCRIPT, ["mute"], 20000).text;
 }
 
-/** Unmutes Studio in the Windows mixer. Returns what audio.ps1 printed. */
-export function unmute() {
-	return powershell(AUDIO_SCRIPT, ["unmute"], 20000).text;
+/** Unmutes Studio in the Windows mixer, waiting a while for a Studio that has not made a sound yet to show up there. */
+export async function unmute() {
+	for (let tries = 0; tries < 10; tries++) {
+		if (tries > 0) await sleep(1000);
+		if (!/^no Roblox Studio/.test(powershell(AUDIO_SCRIPT, ["unmute"], 20000).text)) return;
+	}
+}
+
+/** Resolves to the ids of the Studios whose windows did not answer Windows twice in a row, CONFIRM_MS apart. */
+export async function hungStudios() {
+	const hungNow = async () => {
+		const { hidden, owners } = await findStudios({ answers: true });
+		return [...hidden, ...owners].filter((studio) => studio.answers === false).map((studio) => studio.pid);
+	};
+	const first = await hungNow();
+	if (first.length === 0) return [];
+	await sleep(CONFIRM_MS);
+	const second = await hungNow();
+	return first.filter((pid) => second.includes(pid));
 }
 
 /**
@@ -117,7 +137,7 @@ export async function launchStudio(file, { show = false } = {}) {
 		// A hidden Studio that did not start as asked is not left running. The owner may have opened Studio meanwhile,
 		// which stops a hidden one, and then that is what went wrong.
 		if (!show) {
-			await killStudio();
+			await killStudio({ whose: "hidden" });
 			await leaveOwnersStudioAlone();
 		}
 		const stopped = show ? "" : ", so it was stopped";
@@ -276,11 +296,13 @@ export function watchForHang(
 	let loadingUntil = fresh ? Date.now() + startMs : 0;
 	const look = async () => {
 		const running = await allPids();
-		const isNew = known !== null && running.some((pid) => !known.has(pid));
+		const isFirst = known === null;
+		const isNew = !isFirst && running.some((pid) => !known.has(pid));
 		if (isNew) loadingUntil = Date.now() + startMs;
 		known = new Set(running);
 		lookedAt = Date.now();
-		if (isNew && onOwner) await askWindows();
+		// At the first look the owner's Studio may have taken the place of the one the command started with already.
+		if ((isFirst || isNew) && onOwner) await askWindows();
 	};
 
 	// What Windows last said of the hidden Studios, and when: which ones it calls hung, how many times in a row it has

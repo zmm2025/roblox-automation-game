@@ -2,11 +2,11 @@
 // which says what Studio is running and writes down every program the script tries to start.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const CLI = "tools/studio/cli.mjs";
@@ -15,10 +15,16 @@ const LINE = "Studio is on the owner's screen: left alone";
 
 /** Runs a script while these Studios are running. started is what it tried to start. */
 function run(t, studios, ...args) {
+	return runWith(t, { studios }, ...args);
+}
+
+/** The same, with more files for the stand-in's folder: { name: text }. */
+function runWith(t, { studios, files = {} }, ...args) {
 	const dir = mkdtempSync(path.join(os.tmpdir(), "deepbelt-desktop-test-"));
 	t.after(() => rmSync(dir, { recursive: true, force: true }));
 	writeFileSync(path.join(dir, "studios.txt"), studios.join("\n"));
 	writeFileSync(path.join(dir, "started.txt"), "");
+	for (const [name, text] of Object.entries(files)) writeFileSync(path.join(dir, name), text);
 	const env = { ...process.env, STAND_IN: dir, TEMP: dir, TMP: dir, TMPDIR: dir };
 	const done = spawnSync(process.execPath, ["--import", "./tools/studio/stand-in.mjs", ...args], {
 		cwd: ROOT,
@@ -61,11 +67,9 @@ test("the owner's Studio is left alone beside a hidden one too, and so is one th
 });
 
 test("commands that only read are not refused", (t) => {
-	// They get as far as connecting, which the stand-in does not do.
 	for (const name of ["studios", "state", "tools", "console"]) {
 		const { code, text } = run(t, ["101 owner answering"], CLI, name);
-		assert.notEqual(code, 4, text);
-		assert.doesNotMatch(text, /left alone/);
+		assert.equal(code, 0, text);
 	}
 	assert.deepEqual(run(t, ["101 owner answering"], CLI, "window", "status").started, ["powershell.exe window.ps1 status"]);
 });
@@ -76,15 +80,94 @@ test("a hidden Studio is stopped as before, by its process id", (t) => {
 	assert.equal(run(t, [], CLI, "close").text, "Studio was not running.");
 });
 
-/** What startOn, which dev-open.mjs opens Studio with, does to these Studios. */
-const start = (t, studios, options) =>
+test("a command does nothing to a Studio the owner opens after the first look", (t) => {
+	// The owner's button stops the hidden Studio, and the owner's is the only one left to connect to.
+	const swapped = ["202 hidden answering", "---", "101 owner answering"];
+	for (const args of [["exec", "--code", "return 1"], ["key", "press", "E"], ["save"], ["play", "start"]]) {
+		assert.deepEqual(run(t, swapped, CLI, ...args), { code: 4, text: LINE, started: [] });
+		assert.deepEqual(run(t, ["---", "101 owner answering"], CLI, ...args), { code: 4, text: LINE, started: [] });
+	}
+	// Without the owner, the same commands do reach the hidden one.
+	const hidden = run(t, ["202 hidden answering"], CLI, "exec", "--code", "return 1");
+	assert.deepEqual(hidden, { code: 0, text: "done", started: ["202 execute_luau"] });
+});
+
+test("a kill asks whose Studio it is right before, and leaves the owner's", (t) => {
+	const kill = (studios, whose) =>
+		run(
+			t,
+			studios,
+			"--input-type=module",
+			"--eval",
+			`import { killStudio } from "./tools/studio/process.mjs"; console.log(await killStudio(${JSON.stringify(whose)}));`,
+		);
+	const both = ["202 hidden answering", "101 owner answering"];
+	const refused = kill(both);
+	assert.match(refused.text, /left alone/);
+	assert.deepEqual(refused.started, []);
+	assert.deepEqual(kill(both, { whose: "hidden" }).started, ["taskkill /pid 202 /t /f"]);
+	// startOn asks once, with nothing between that and the kill.
+	assert.deepEqual(start(t, both, {}), []);
+});
+
+test("whose Studio it is can still be told after the worktree is gone", (t) => {
+	const dir = mkdtempSync(path.join(os.tmpdir(), "deepbelt-worktree-"));
+	t.after(() => rmSync(dir, { recursive: true, force: true }));
+	for (const name of ["desktop.mjs", "desktop.ps1"]) copyFileSync(path.join(ROOT, "tools/studio", name), path.join(dir, name));
+	const { code, text } = run(
+		t,
+		["202 hidden answering"],
+		"--input-type=module",
+		"--eval",
+		`import { rmSync } from "node:fs";
+		const { findStudios } = await import(${JSON.stringify(pathToFileURL(path.join(dir, "desktop.mjs")).href)});
+		rmSync(${JSON.stringify(dir)}, { recursive: true });
+		console.log(JSON.stringify(await findStudios()));`,
+	);
+	assert.deepEqual([code, text], [0, '{"hidden":[{"pid":202,"answers":null}],"owners":[]}']);
+});
+
+/** What the check for unsaved work says, with the owner's button pressed. Empty if nothing would be lost. */
+const lost = (t, studios) =>
 	run(
 		t,
 		studios,
 		"--input-type=module",
 		"--eval",
-		`import { startOn } from "./tools/studio/session.mjs"; await startOn("Deepbelt.rbxl", ${JSON.stringify(options)});`,
-	).started;
+		`import { checkNothingToLose } from "./scripts/nothing-to-lose.mjs";
+		await checkNothingToLose({ show: true }).catch((error) => console.log(error.message));`,
+	).text;
+
+test("the owner's button checks for unsaved work unless Windows calls every Studio hung twice", (t) => {
+	const other = /^Studio has "Other\.rbxl" open\./;
+	const hung = "101 owner hung Other.rbxl";
+	const fine = "101 owner answering Other.rbxl";
+	assert.match(lost(t, [fine]), other);
+	assert.match(lost(t, [hung, "---", fine]), other);
+	assert.match(lost(t, ["202 hidden hung", fine]), other);
+	assert.equal(lost(t, [hung]), "");
+	assert.equal(lost(t, []), "");
+});
+
+test("the owner's Studio gets its sound back even when a later step fails", (t) => {
+	const { started } = startWith(t, { studios: [], files: { "offline.txt": "" } }, { show: true });
+	assert.match(started[0], /launch .* -Show$/);
+	assert.equal(started.at(-1), "powershell.exe audio.ps1 unmute");
+	// A test's Studio is never unmuted.
+	const test = startWith(t, { studios: [], files: { "offline.txt": "" } }, {});
+	assert.ok(!test.started.some((line) => line.includes("unmute")));
+});
+
+/** What startOn, which dev-open.mjs opens Studio with, does to these Studios. */
+const start = (t, studios, options) => startWith(t, { studios }, options).started;
+const startWith = (t, setup, options) =>
+	runWith(
+		t,
+		setup,
+		"--input-type=module",
+		"--eval",
+		`import { startOn } from "./tools/studio/session.mjs"; await startOn("Deepbelt.rbxl", ${JSON.stringify({ waitMs: 1000, ...options })});`,
+	);
 
 test("the owner's button stops a test's hidden Studio, and the owner's own, and opens Studio on screen", (t) => {
 	const started = start(t, ["202 hidden answering", "101 owner answering"], { show: true });

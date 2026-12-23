@@ -2,7 +2,7 @@
 // waits for, or holds up, the real line.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -49,14 +49,14 @@ function sandbox(t) {
 		const line = path.join(dir, "deepbelt-heavy.line");
 		return existsSync(line) ? readdirSync(line).length : 0;
 	};
-	const until = async (what, ready) => {
-		for (let i = 0; i < 300; i++) {
+	const until = async (what, ready, waitMs = 15000) => {
+		for (let i = 0; i < waitMs / 50; i++) {
 			if (ready()) return;
 			await new Promise((r) => setTimeout(r, 50));
 		}
 		assert.fail(`${what} never happened. Ran: ${order()}; ${places()} in line`);
 	};
-	return { run, start, end, order, places, until };
+	return { dir, run, start, end, order, places, until };
 }
 
 test("three waiting commands run in the order they came, each told where it stands", async (t) => {
@@ -100,6 +100,34 @@ test("one that dies waiting leaves the line, and a turn left by one that died is
 	end("C");
 	assert.equal(await c.done, 7);
 	assert.equal(places(), 0);
+});
+
+test("a place and a turn left behind don't count when their process id is another program's now", async (t) => {
+	// This test's own process stands for that program: it runs, and has nothing to do with the line.
+	const left = JSON.stringify({ pid: process.pid, cwd: "gone", command: "left behind", beat: 5 });
+	const waiting = sandbox(t);
+	mkdirSync(path.join(waiting.dir, "deepbelt-heavy.line"));
+	writeFileSync(path.join(waiting.dir, "deepbelt-heavy.line", `1000000000000-${process.pid}.json`), left);
+	const running = sandbox(t);
+	mkdirSync(path.join(running.dir, "deepbelt-heavy.lock"));
+	writeFileSync(path.join(running.dir, "deepbelt-heavy.lock", "owner.json"), left);
+
+	const from = Date.now();
+	for (const { start } of [waiting, running]) start("A");
+	for (const { until, order } of [waiting, running]) await until("A", () => order() === "A", 40000);
+	assert.ok(Date.now() - from > 15000, "a file is given time before it counts as left behind");
+});
+
+test("a command that runs for long keeps its turn", async (t) => {
+	const { start, end, order, until } = sandbox(t);
+	start("A");
+	await until("A", () => order() === "A");
+	start("B");
+	await new Promise((r) => setTimeout(r, 25000));
+	assert.equal(order(), "A");
+	end("A");
+	await until("B", () => order() === "A B");
+	end("B");
 });
 
 test("opening Studio does not wait", async (t) => {

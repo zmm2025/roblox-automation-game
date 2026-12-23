@@ -30,6 +30,7 @@ public static class StudioDesktop {
 	[DllImport("user32.dll", CharSet = CharSet.Unicode)]
 	static extern bool GetUserObjectInformation(IntPtr thing, int what, StringBuilder text, int size, out int needed);
 	[DllImport("user32.dll")] static extern bool EnumDesktopWindows(IntPtr desktop, EachWindow each, IntPtr unused);
+	[DllImport("user32.dll")] static extern bool IsWindow(IntPtr window);
 	[DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
 	[DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint process);
 	[DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr window, out Rect rect);
@@ -73,7 +74,9 @@ public static class StudioDesktop {
 		if (best == IntPtr.Zero) return "silent";
 		IntPtr result;
 		// WM_NULL, with SMTO_ABORTIFHUNG.
-		return SendMessageTimeout(best, 0, IntPtr.Zero, IntPtr.Zero, 2, AnswerMs, out result) != IntPtr.Zero ? "answering" : "hung";
+		if (SendMessageTimeout(best, 0, IntPtr.Zero, IntPtr.Zero, 2, AnswerMs, out result) != IntPtr.Zero) return "answering";
+		// A window that was closed while it was asked can't answer either.
+		return IsWindow(best) ? "hung" : "silent";
 	}
 
 	public static List<string> Find(bool answers) {

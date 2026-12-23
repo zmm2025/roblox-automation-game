@@ -118,6 +118,17 @@ test("nobody gets a turn while Studio is on the owner's screen, and waiting for 
 	assert.equal(now("release", "B").text, "released");
 });
 
+test("a lock freed while its new holder asks whose Studio is running does not end the wait", async (t) => {
+	const { dir, now, later } = sandbox(t);
+	const lock = path.join(dir, "deepbelt-studio.lock");
+	mkdirSync(lock);
+	writeFileSync(path.join(lock, "owner.json"), JSON.stringify({ owner: "A", at: Date.now() }));
+	// The hang watch frees it in just that moment.
+	writeFileSync(path.join(dir, "remove-on-ask.txt"), lock);
+	assert.deepEqual(await later("acquire", "A", "--wait-min", "1"), { code: 0, text: "acquired by A" });
+	assert.match(now("status").text, /^held by A for/);
+});
+
 test("a free lock stays free while Studio is on the owner's screen", async (t) => {
 	const { now, later, waitFor, studios } = sandbox(t);
 	studios("101 owner");

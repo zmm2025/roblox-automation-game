@@ -70,14 +70,15 @@ export class StudioSession {
 		fresh = false,
 		ownersToo = false,
 	} = {}) {
-		const before = ownersToo ? null : await leaveOwnersStudioAlone();
+		if (!ownersToo) await leaveOwnersStudioAlone();
 		await ensureHold();
 		const session = new StudioSession(await StudioClient.start(), callTimeoutMs, { fresh, ownersToo });
 		try {
 			const studios = await session.waitForStudios(waitMs);
-			// The Studio that connected after a wait may be one the owner opened in that time.
-			if (before && before.hidden.length === 0) await leaveOwnersStudioAlone();
 			if (select) session.studio = choose(studios, studio);
+			// The one chosen may be the owner's, opened since the first look. After this no command can reach the owner's:
+			// it goes to the Studio with the chosen id, and an id is never used again.
+			if (!ownersToo) await leaveOwnersStudioAlone();
 		} catch (error) {
 			await session.close();
 			throw error;
@@ -129,7 +130,7 @@ export class StudioSession {
 		this.#stopWatching();
 		this.client.close();
 		// A Studio this command had just started would go on running unseen beside the owner's.
-		if (stopHidden) await killStudio().catch(() => {});
+		if (stopHidden) await killStudio({ whose: "hidden" }).catch(() => {});
 		process.exit(OWNER_EXIT_CODE);
 	}
 
@@ -196,11 +197,10 @@ const sameFile = (a, b) => path.basename(a).toLowerCase() === path.basename(b).t
  * owner's own button and stops every Studio, a test's included.
  */
 export async function startOn(file, { waitMs = 150000, callTimeoutMs, show = false } = {}) {
-	if (!show) await leaveOwnersStudioAlone();
-	await killStudio({ ownersToo: show });
-	await launchStudio(file, { show });
+	await killStudio({ whose: show ? "everyone's" : "tests" });
 	let session = null;
 	try {
+		await launchStudio(file, { show });
 		session = await StudioSession.open({
 			select: false,
 			waitMs,
@@ -223,14 +223,16 @@ export async function startOn(file, { waitMs = 150000, callTimeoutMs, show = fal
 		// Studio places itself again as it loads, and makes its audio session late.
 		// The owner's Studio stays where it opened, unless it remembered a place that does not fit on a screen.
 		moveWindow(show ? "rescue" : "park");
-		if (show) unmute();
-		else mute();
+		if (!show) mute();
 		// The owner may have opened Studio while this one was starting.
 		if (!show) await leaveOwnersStudioAlone();
 		return session;
 	} catch (error) {
 		await session?.close();
-		if (error instanceof LeftAloneError) await killStudio().catch(() => {});
+		if (error instanceof LeftAloneError) await killStudio({ whose: "hidden" }).catch(() => {});
 		throw error;
+	} finally {
+		// Windows remembers a mute from the last test. Whatever went wrong since, the owner's Studio is on screen by now.
+		if (show) await unmute();
 	}
 }

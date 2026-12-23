@@ -245,10 +245,7 @@ const commands = {
 
 	close: {
 		connect: false,
-		run: async () => {
-			await leaveOwnersStudioAlone();
-			console.log((await killStudio()) > 0 ? "Stopped Studio." : "Studio was not running.");
-		},
+		run: async () => console.log((await killStudio()) > 0 ? "Stopped Studio." : "Studio was not running."),
 	},
 
 	window: {

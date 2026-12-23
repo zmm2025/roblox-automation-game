@@ -5,9 +5,12 @@
 // the shared copy of lock.mjs keeps copies of them beside it.
 
 import { execFile } from "node:child_process";
-import { fileURLToPath } from "node:url";
+import { readFileSync } from "node:fs";
 
-const SCRIPT = fileURLToPath(new URL("./desktop.ps1", import.meta.url));
+// Read once and carried along, because the hold process goes on asking after the worktree it came from is gone. It is
+// handed to PowerShell in this environment variable.
+const SCRIPT = readFileSync(new URL("./desktop.ps1", import.meta.url), "utf8");
+const RUN_SCRIPT = "& ([scriptblock]::Create($env:STUDIO_DESKTOP_SCRIPT))";
 // The answer takes under a second, but a busy PC can take many times as long to start PowerShell.
 const WAIT_MS = 60000;
 
@@ -30,10 +33,10 @@ export class LeftAloneError extends Error {
  * Windows, and null for a Studio without a window. Throws LeftAloneError if Windows could not be asked.
  */
 export async function findStudios({ answers = false } = {}) {
-	const args = ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", SCRIPT];
-	if (answers) args.push("-Answers");
+	const args = ["-NoProfile", "-NonInteractive", "-Command", answers ? `${RUN_SCRIPT} -Answers` : RUN_SCRIPT];
+	const env = { ...process.env, STUDIO_DESKTOP_SCRIPT: SCRIPT };
 	const text = await new Promise((resolve, reject) => {
-		execFile("powershell.exe", args, { windowsHide: true, timeout: WAIT_MS }, (error, stdout, stderr) => {
+		execFile("powershell.exe", args, { env, windowsHide: true, timeout: WAIT_MS }, (error, stdout, stderr) => {
 			// PowerShell can print an error and still exit with 0.
 			if (!error && !stderr) return resolve(stdout);
 			const reason = (stderr || error.message).trim().split(/\r?\n/)[0];

@@ -36,19 +36,19 @@ Two more scripts sit beside the CLI: `lock.mjs` shares Studio between sessions, 
 
 The owner opens Studio on screen and plays, at any time and without warning, while tests run Studio hidden (see [Opening and closing](#opening-and-closing)). A test never restarts, drives or stops the owner's:
 
-- **Every command checks first.** While a Studio is on the owner's screen, `dev-open.mjs` and every `cli.mjs` command that would start, drive or stop Studio does nothing, prints `Studio is on the owner's screen: left alone` and exits with **code 4**. `--force` does not change that. A command that is already running when the owner opens Studio ends the same way.
+- **Every command checks first,** and again once it is connected, right before it does anything. While a Studio is on the owner's screen, `dev-open.mjs` and every `cli.mjs` command that would start, drive or stop Studio does nothing, prints `Studio is on the owner's screen: left alone` and exits with **code 4**. `--force` does not change that. A command that is already running when the owner opens Studio ends the same way.
 - **On code 4, stop.** Release the lock, then ask for it again: `acquire` waits until the owner is done. A script needs no check of its own before each step, only to stop at the first command that fails.
 - **Looking is allowed:** `studios`, `state`, `tools`, `console`, `window status` and `audio.ps1 status`.
 - **The owner's button wins.** `dev-open.mjs --show` is the one exception. It stops any Studio, a test's hidden one without asking, and opens the owner's. Never run it from a test.
 - **In doubt, Studio is the owner's.** A Studio that can't be placed on either desktop is left alone too, and so is every Studio when Windows can't be asked. Only the owner's button goes ahead then.
 
-One function gives the answer for every script: `findStudios` in `desktop.mjs`. It asks Windows which desktop each Studio's windows are on, which takes about 0.7 seconds. `stand-in.mjs` replaces it in tests, along with everything else that starts a program, so the refusals are tested without a Studio.
+One function gives the answer for every script: `findStudios` in `desktop.mjs`. It asks Windows which desktop each Studio's windows are on, which takes about 0.6 seconds each time. It carries `desktop.ps1` along instead of reading it each time, so the `hold` process still gets an answer after the worktree it was started from is gone. `stand-in.mjs` replaces it in tests, along with everything else that starts a program, so the refusals are tested without a Studio.
 
 ## Opening and closing
 
 A place is never closed from inside Studio. Closing one with unsaved changes brings up Studio's "Save changes?" prompt, and a close request that met that prompt has hung Studio and frozen the whole PC, twice. So `open`, `close` and `scripts/dev-open.mjs` kill Studio's process tree and start Studio again. That takes about 15 seconds, and no prompt can appear. `call close_place` and `call open_place` are refused for the same reason.
 
-Unsaved edits in the open place are lost, which costs nothing for a place built from source. `dev-open.mjs` refuses to go on if Studio has some other place open with work in it, or cannot be asked; `--force` skips that check, but not the one for [the owner's Studio](#the-owners-studio).
+Unsaved edits in the open place are lost, which costs nothing for a place built from source. `dev-open.mjs` refuses to go on if Studio has some other place open with work in it, or cannot be asked; A Studio that Windows calls hung twice, 5 seconds apart, is not checked, because nobody could save its work. `--force` skips that check, but not the one for [the owner's Studio](#the-owners-studio).
 
 Studio starts muted and hidden. Windows can hold several desktops and shows one of them; tests start Studio on another one, of its own. There it runs, draws and answers as usual, and it keeps to 60 frames a second, but nothing it opens can reach the owner's screen or take the keyboard: not its start-up picture, not its window, not a dialog.
 
@@ -77,7 +77,7 @@ A PC is busy when its processors were at least 85% busy over the silence. When p
 
 Four cases get more time or are left alone:
 
-- **The owner's Studio:** it is never killed, however long it is silent. The log says it was left alone.
+- **The owner's Studio:** it is never killed, however long it is silent. The log says it was left alone. Whose Studio it is gets asked again right before a kill.
 - **A Studio that is not connected yet:** only its window can be asked, and the same rule holds. It gets 20 seconds of not answering, or 60 on a busy PC.
 - **A Studio that has just started, or just been told to start a playtest:** it gets 60 seconds to load before it is watched, whatever Windows says. `play start` itself waits up to 120 seconds for the playtest to begin.
 - **A hung Studio that the lock's holder restarts:** when `dev-open.mjs` kills a hung Studio, the watchers see it vanish. They write the hang down and end, but they do not release the lock, so the holder keeps its turn.
