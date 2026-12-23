@@ -5,6 +5,8 @@
 -- (Tips.done), or when it's tapped away. Anything may ask for one:
 --   Tips.show("spend_sparks")                         -- words from Strings.tips
 --   Tips.show("upgrade_part", { part = "Forge" })     -- with values filled in
+--   Tips.show("boost_recipe", { name = "Double Solar Crowns" }, line, "boost_recipe_x")  -- with a recipe in pictures
+--                                                     (Store.TipLine), and a key of its own so it counts apart
 --   Tips.done("upgrade_part")                         -- the player did it: it goes, if it's up
 -- A tip that was tapped away or done isn't shown again this visit; one that just timed out may come back after a while.
 
@@ -22,7 +24,8 @@ Tips.AGAIN_SECONDS = 90
 -- The most words a tip may have.
 Tips.MOST_WORDS = 5
 
-type Waiting = { id: string, text: string }
+-- `id` is the tip's key: the words' id, or the key given for it.
+type Waiting = { id: string, text: string, line: Store.TipLine? }
 
 local waiting: { Waiting } = {}
 -- Tapped away or done: not again this visit.
@@ -77,7 +80,7 @@ function showNext()
 	if next == nil then
 		return
 	end
-	Store.tip(table.freeze({ id = next.id, text = next.text }))
+	Store.tip(table.freeze({ id = next.id, text = next.text, line = next.line }))
 	turn += 1
 	local mine = turn
 	task.delay(Tips.SECONDS, function()
@@ -89,7 +92,8 @@ end
 
 -- Asks for a tip. Does nothing if it is up or waiting already, was done or tapped away this visit, or went by itself
 -- not long ago.
-function Tips.show(id: string, values: { [string]: any }?)
+function Tips.show(words: string, values: { [string]: any }?, line: Store.TipLine?, key: string?)
+	local id = key or words
 	if finished[id] then
 		return
 	end
@@ -106,11 +110,11 @@ function Tips.show(id: string, values: { [string]: any }?)
 	if last and os.clock() - last < Tips.AGAIN_SECONDS then
 		return
 	end
-	local text = Tips.text(id, values)
+	local text = Tips.text(words, values)
 	if text == nil then
 		return
 	end
-	table.insert(waiting, { id = id, text = text })
+	table.insert(waiting, { id = id, text = text, line = line })
 	showNext()
 end
 

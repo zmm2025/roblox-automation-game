@@ -134,9 +134,9 @@ local Quests: { { Quest } } = {
 		-- Geodes and Glowspore share the belts: the Sorter comes next.
 		quest(gems(10), { building("sorter") }, { "cracker" }),
 		quest(sell("sunstone_bar", 1_800), { building("cash_portal") }, { "floor" }),
-		quest(sell("glowglass", 2_600), { { kind = "codexLuck" }, track("belt_speed", 2) }),
+		quest(sell("glowglass", 1_300), { { kind = "codexLuck" }, track("belt_speed", 2), track("core_boost", 24) }),
 		quest(gems(180), { tier("cracker", 2) }),
-		quest(sell("glowglass", 500), { down(3) }),
+		quest(sell("glowglass", 2_300), { down(3) }),
 	},
 	{
 		quest(sell("prism_ore", 60), { track("belt_speed", 3) }),
@@ -144,7 +144,7 @@ local Quests: { { Quest } } = {
 		-- Prism Lanterns need Glowglass from the floor above: the Item Lift comes next.
 		quest(sell("sun_prism", 100), { building("lift") }, { "crafter" }),
 		quest(sell("glow_lantern", 120), { tier("assembler", 2) }, { "lift" }),
-		quest(sell("sunstone_bar", 1_000), { tier("drill", 3) }, { "floor" }),
+		quest(sell("sunstone_bar", 1_000), { tier("drill", 3), recipe("boost_sun_prism") }, { "floor" }),
 		quest(sell("sun_prism", 200), { tier("forge", 3), recipe("crack_geode_rare") }),
 		quest(gems(150), {}),
 		quest(sell("glow_lantern", 800), { down(4) }),
@@ -166,10 +166,10 @@ local Quests: { { Quest } } = {
 		quest(gems(750), { recipe("boost_magma_cell") }),
 		quest(sell("storm_battery", 180), { track("pickaxe_power", 7) }),
 		quest(sell("bolt_crystal", 1_290), { track("offline_vault", 4) }),
-		quest(sell("volt_coil", 4_600), {}),
+		quest(sell("volt_coil", 3_600), {}),
 		quest(sell("glow_lantern", 1_300), {}, { "floor" }),
 		quest(sell("storm_battery", 800), {}),
-		quest(sell("volt_coil", 3_600), { down(6) }),
+		quest(sell("volt_coil", 4_600), { down(6) }),
 	},
 	{
 		quest(sell("stardust", 210), { building("tube_in"), building("tube_out") }),
@@ -181,9 +181,9 @@ local Quests: { { Quest } } = {
 		quest(sell("sunstone_bar", 5_000), {}, { "floor" }),
 		quest(sell("starsteel", 6_500), { track("offline_vault", 5) }),
 		quest(gems(2_400), {}),
-		quest(sell("pocket_star", 1_050), {}),
+		quest(sell("pocket_star", 900), {}),
 		quest(sell("starsteel", 7_500), {}),
-		quest(sell("pocket_star", 900), { { kind = "finale" } }),
+		quest(sell("pocket_star", 1_100), { { kind = "finale" } }),
 	},
 }
 

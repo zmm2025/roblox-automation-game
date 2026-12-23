@@ -26,6 +26,9 @@ const POLL_MS = 4000;
 // A ping normally comes back in a twentieth of a second. One still out after this long counts as silence.
 const PING_GRACE_MS = 3000;
 const PING_TIMEOUT_MS = 8000;
+// A Studio that has just started is busy loading its place and may answer nothing for a while, most of all on a busy
+// PC. It is not watched until it has had this long.
+const START_MS = 60000;
 
 function parsePids(output) {
 	return [...output.matchAll(/^"[^"]*","(\d+)"/gm)].map((match) => Number(match[1]));
@@ -102,13 +105,17 @@ export function launchStudio(file, { show = false } = {}) {
 	return started.text;
 }
 
-/** Frees the Studio lock whoever holds it, and writes down why. For when Studio had to be killed under its holder. */
-export function recordHang(what) {
+/**
+ * Writes down a hang, and frees the Studio lock whoever holds it: for when Studio had to be killed under its holder.
+ * Pass free: false when this process did not do the killing. Whoever did has freed the lock already, unless it was
+ * the holder restarting Studio, whose lock must stay.
+ */
+export function recordHang(what, { free = true } = {}) {
 	const line = `${new Date().toISOString()} ${what}`;
 	try {
 		appendFileSync(HANG_LOG, line + "\n");
 	} catch {}
-	rmSync(LOCK_DIR, { recursive: true, force: true });
+	if (free) rmSync(LOCK_DIR, { recursive: true, force: true });
 	return line;
 }
 
@@ -132,7 +139,11 @@ export async function pingStudio(client, studioId) {
  * Windows, so the ping is the check that catches those. After HANG_MS of that without a break, kills Studio, frees the
  * lock and calls onHang with a description, once. Returns a function that stops watching. The timer does not keep the
  * process alive. A Studio that answers again before HANG_MS is up is left alone: it is slow, not hung. A Studio that
- * hung and then vanished was killed by another watcher, and counts the same.
+ * hung and then vanished was killed by another command: that ends this watch too, but leaves the lock alone, because
+ * the other command may be the lock's holder starting Studio again.
+ *
+ * A Studio that has just started is given START_MS to load before it is watched. A start is seen as a process id that
+ * was not there at the last look. Pass fresh: true when the Studio about to be watched is known to be new.
  *
  * ping resolves to false when Studio stayed silent (see pingStudio). Without one, only the window is watched.
  */
@@ -143,6 +154,8 @@ export function watchForHang(
 		hangMs = HANG_MS,
 		pollMs = POLL_MS,
 		graceMs = PING_GRACE_MS,
+		startMs = START_MS,
+		fresh = false,
 		hungPids = () => studioPidsAsync(true),
 		allPids = () => studioPidsAsync(false),
 		kill = killStudio,
@@ -152,6 +165,10 @@ export function watchForHang(
 	let hungSince = null;
 	let busy = false;
 	let stopped = false;
+
+	// The Studios seen at the last look, and until when a new one is left to load.
+	let known = null;
+	let loadingUntil = fresh ? Date.now() + startMs : 0;
 
 	// When the oldest ping still without an answer was sent.
 	let silentSince = null;
@@ -178,18 +195,28 @@ export function watchForHang(
 		if (busy || stopped) return;
 		busy = true;
 		try {
+			const running = await allPids();
+			if (stopped) return;
+			if (known !== null && running.some((pid) => !known.has(pid))) loadingUntil = Date.now() + startMs;
+			known = new Set(running);
+			if (Date.now() < loadingUntil && running.length > 0) {
+				hungSince = null;
+				silentSince = null;
+				return;
+			}
+
 			sendPing();
 			const frozen = await hungPids();
 			if (stopped) return;
 			const silent = silentSince !== null && Date.now() - silentSince >= graceMs;
 			if (frozen.length === 0 && !silent) {
 				// Several commands can be watching at once. The one that loses the race to kill still has to end.
-				const killedElsewhere = hungSince !== null && (await allPids()).length === 0;
+				const killedElsewhere = hungSince !== null && running.length === 0;
 				hungSince = null;
 				if (killedElsewhere && !stopped) {
 					stopped = true;
 					clearInterval(timer);
-					onHang(record("Studio stopped responding and another command killed it."));
+					onHang(record("Studio stopped responding and another command killed it.", { free: false }));
 				}
 				return;
 			}
