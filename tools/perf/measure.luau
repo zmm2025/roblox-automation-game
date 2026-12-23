@@ -117,19 +117,29 @@ local function memory(): { [string]: number }
 	return result
 end
 
--- Made and destroyed each second, by watching Workspace and PlayerGui.
-local function churn(seconds: number): { [string]: number }
+-- Made and destroyed (or put in and taken out) each second, by watching Workspace and PlayerGui, with the most common
+-- kinds and where they went: the class and the first folder or model under Workspace or PlayerGui.
+local function churn(seconds: number): { [string]: any }
 	local added, removed = 0, 0
+	local kinds: { [string]: number } = {}
+	local function where(instance: Instance): string
+		local top = instance
+		while top.Parent and top.Parent ~= workspace and top.Parent ~= Players.LocalPlayer.PlayerGui do
+			top = top.Parent
+		end
+		return `{instance.ClassName} in {top.Name}`
+	end
+	local function add(instance: Instance)
+		added += 1
+		local key = where(instance)
+		kinds[key] = (kinds[key] or 0) + 1
+	end
 	local watching = {
-		workspace.DescendantAdded:Connect(function()
-			added += 1
-		end),
+		workspace.DescendantAdded:Connect(add),
 		workspace.DescendantRemoving:Connect(function()
 			removed += 1
 		end),
-		Players.LocalPlayer.PlayerGui.DescendantAdded:Connect(function()
-			added += 1
-		end),
+		Players.LocalPlayer.PlayerGui.DescendantAdded:Connect(add),
 		Players.LocalPlayer.PlayerGui.DescendantRemoving:Connect(function()
 			removed += 1
 		end),
@@ -138,7 +148,18 @@ local function churn(seconds: number): { [string]: number }
 	for _, connection in watching do
 		connection:Disconnect()
 	end
-	return { addedPerSecond = added / seconds, removedPerSecond = removed / seconds }
+	local list = {}
+	for key, count in kinds do
+		table.insert(list, { key = key, perSecond = count / seconds })
+	end
+	table.sort(list, function(a, b)
+		return a.perSecond > b.perSecond
+	end)
+	local most = {}
+	for i = 1, math.min(8, #list) do
+		most[list[i].key] = list[i].perSecond
+	end
+	return { addedPerSecond = added / seconds, removedPerSecond = removed / seconds, most = most }
 end
 
 local function measure(name: string): any
@@ -195,6 +216,7 @@ local function measure(name: string): any
 	report.engine = engine
 	report.churn = churned
 	report.counts = counts()
+	report.counts.worldPulse = #game:GetService("CollectionService"):GetTagged("WorldPulse")
 	report.memory = memory()
 	report.view = name
 	report.factory = HttpService:JSONDecode(probe:Invoke("factory"))

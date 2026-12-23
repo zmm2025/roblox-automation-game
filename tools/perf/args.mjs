@@ -20,10 +20,15 @@ local player = Players:GetPlayers()[1]
 local factory = {
 ${rows.join("\n")}
 }
+-- Layers 5 and 6 open only after a Recore, once layer 4 is done.
+debug:Invoke("layer", player, 4)
+local recored = debug:Invoke("recore", player)
+task.wait(3)
 local opened = debug:Invoke("layer", player, 6)
+task.wait(3)
 local left = debug:Invoke("place", player, factory)
 debug:Invoke("event", player, "meteorShower")
 -- "place" answers with how many it could not place.
-return { opened = opened, left = left, placed = #factory }
+return { recored = recored, opened = opened, left = left, placed = #factory }
 `,
 );
