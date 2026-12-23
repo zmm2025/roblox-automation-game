@@ -14,6 +14,7 @@ local SimClient = require(script.Parent.Parent.sim.SimClient)
 local Store = require("../state/Store")
 local Sight = require(script.Parent.Sight)
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
+local FrameProbe = require("../FrameProbe")
 
 local SeeThrough = {}
 
@@ -254,7 +255,7 @@ function SeeThrough.aim(target: Vector3?)
 end
 
 function SeeThrough.start()
-	RunService.PreRender:Connect(frame)
+	RunService.PreRender:Connect(FrameProbe.wrap("camera.SeeThrough", frame))
 end
 
 return SeeThrough

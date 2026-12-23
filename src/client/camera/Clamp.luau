@@ -14,6 +14,7 @@ local CaveBox = require(script.Parent.CaveBox)
 local Scenery = require(ReplicatedStorage.Shared.Scenery)
 local Store = require("../state/Store")
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
+local FrameProbe = require("../FrameProbe")
 
 local Clamp = {}
 
@@ -69,7 +70,11 @@ local function clamp()
 end
 
 function Clamp.start()
-	RunService:BindToRenderStep("DeepbeltCameraClamp", Enum.RenderPriority.Camera.Value + 1, clamp)
+	RunService:BindToRenderStep(
+		"DeepbeltCameraClamp",
+		Enum.RenderPriority.Camera.Value + 1,
+		FrameProbe.wrap("camera.Clamp", clamp)
+	)
 end
 
 return Clamp

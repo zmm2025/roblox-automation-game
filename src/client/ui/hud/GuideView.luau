@@ -28,6 +28,7 @@ local Store = require("../../state/Store")
 local Theme = require("../Theme")
 local Vide = require(ReplicatedStorage.Packages.Vide)
 local Viewport = require("../Viewport")
+local FrameProbe = require("../../FrameProbe")
 
 -- The size of the line's words, and the smallest they are drawn to fit.
 local TEXT = { regular = 19, compact = 14 }
@@ -435,7 +436,7 @@ local function Finger(): any
 			note.Visible = true
 		end
 	end
-	Vide.cleanup(RunService.PreRender:Connect(frame))
+	Vide.cleanup(RunService.PreRender:Connect(FrameProbe.wrap("ui.hud.GuideView", frame)))
 	return root
 end
 

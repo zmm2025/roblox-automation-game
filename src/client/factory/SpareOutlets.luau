@@ -7,6 +7,7 @@ local RunService = game:GetService("RunService")
 
 local Mouths = require(script.Parent.Mouths)
 local Store = require("../state/Store")
+local FrameProbe = require("../FrameProbe")
 
 local SpareOutlets = {}
 
@@ -22,7 +23,7 @@ function SpareOutlets.settle(model: Model)
 end
 
 function SpareOutlets.start()
-	RunService.Heartbeat:Connect(function()
+	RunService.Heartbeat:Connect(FrameProbe.wrap("factory.SpareOutlets", function()
 		local wanted = Store.buildActive()
 		if wanted == shown then
 			return
@@ -34,7 +35,7 @@ function SpareOutlets.start()
 				Mouths.setOpen(model, part:GetAttribute("OpeningSlot") :: string, shown)
 			end
 		end
-	end)
+	end))
 end
 
 return SpareOutlets

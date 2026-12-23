@@ -54,6 +54,8 @@ local REGULAR = {
 	bar = { x = 0, y = 178, width = 380, height = 30, size = 20 },
 	claim = { x = 0, y = 244, width = 330, height = 88, size = 44 },
 	hint = { x = 0, y = 308, size = 22 },
+	-- How far it reaches up or down from the middle, the title's words and the hint's included.
+	reach = 326,
 }
 local COMPACT = {
 	vault = { x = -205, y = 8, size = 180 },
@@ -65,7 +67,11 @@ local COMPACT = {
 	bar = { x = 110, y = 20, width = 300, height = 24, size = 16 },
 	claim = { x = 110, y = 78, width = 260, height = 62, size = 34 },
 	hint = { x = 110, y = 130, size = 16 },
+	reach = 148,
 }
+
+-- The room it keeps from the top and bottom edges, in design pixels, when it is scaled down to fit a short window.
+local EDGE = 10
 
 -- Where the coins in the vault are, as shares of its size.
 local PILE = {
@@ -392,8 +398,10 @@ local function View(vault: Store.Vault, present: () -> boolean): any
 			ZIndex = 2,
 			New("UIScale")({
 				Motion.animate({
+					-- Smaller when the window is too short for all of it, as the other moments that fill the screen.
 					Scale = function()
-						return if present() then 1 else 0
+						local fit = math.min((Viewport.size().Y / 2 - EDGE) / layout.reach, 1)
+						return if present() then math.max(fit, 0.1) else 0
 					end,
 				}, Theme.motion.panelOut),
 			}),

@@ -14,6 +14,7 @@ local Kit = require(ReplicatedStorage.Shared.Kit)
 local Scenery = require(ReplicatedStorage.Shared.Scenery)
 local Viewer = require(script.Parent.Parent.camera.Viewer)
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
+local FrameProbe = require("../FrameProbe")
 
 local CaveProps = {}
 
@@ -146,14 +147,14 @@ function CaveProps.start()
 	end
 
 	local elapsed = CHECK_SECONDS
-	RunService.Heartbeat:Connect(function(dt)
+	RunService.Heartbeat:Connect(FrameProbe.wrap("world.CaveProps", function(dt)
 		elapsed += dt
 		local eye = Viewer.point()
 		if elapsed >= CHECK_SECONDS and eye then
 			elapsed = 0
 			refresh(eye)
 		end
-	end)
+	end))
 end
 
 return CaveProps

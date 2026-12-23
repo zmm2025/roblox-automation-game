@@ -142,11 +142,14 @@ return function(): any
 			LayoutOrder = 4,
 			Size = UDim2.new(0.9, 0, 0, layout.gain + 6),
 		}),
+		-- The total after this Recore. Not while it is locked: the percent counts what a Recore would pay, which a player
+		-- who can't Recore yet doesn't have (it read "0 Core Shards total · +45% cash forever").
 		Label({
 			Name = "Bonus",
+			Visible = ready,
 			Text = function()
 				return Text.fill(Strings.recore.have, {
-					count = NumberFormat.commas(Store.shards() + if ready() then gain() else 0),
+					count = NumberFormat.commas(Store.shards() + gain()),
 					percent = NumberFormat.commas(bonusAfter()),
 				})
 			end,

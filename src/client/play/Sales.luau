@@ -23,6 +23,7 @@ local Text = require(ReplicatedStorage.Shared.util.Text)
 local Theme = require("../ui/Theme")
 local Tills = require("./Tills")
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
+local FrameProbe = require("../FrameProbe")
 
 local Sales = {}
 
@@ -160,7 +161,7 @@ end
 function Sales.start()
 	Net.BagSold.on(hearBagSold)
 	FactoryView.sold:Connect(hearSold)
-	RunService.Heartbeat:Connect(showTills)
+	RunService.Heartbeat:Connect(FrameProbe.wrap("play.Sales", showTills))
 end
 
 return Sales

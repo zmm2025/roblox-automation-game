@@ -4,7 +4,7 @@ return {
 	game = {
 		title = "Deepbelt",
 		tagline = "Drill deeper. Build wilder. Get rich.",
-		shortDescription = "Build a glowing underground belt factory and smash through new layers.",
+		shortDescription = "Build a glowing underground belt factory and smash through new layers",
 	},
 
 	-- The title on joining, and the arrival at the player's plot.
@@ -13,144 +13,144 @@ return {
 		play = "Play",
 		loading = "Loading...",
 		-- Over the player as the camera lands behind them.
-		yourMine = "This is your mine!",
+		yourMine = "This is your mine",
 	},
 
 	layers = {
 		[1] = {
 			name = "Sunstone Caves",
-			subtitle = "Bright gold caves packed with fresh ore.",
+			subtitle = "Gold caves full of fresh ore",
 		},
 		[2] = {
 			name = "Glowcap Hollow",
-			subtitle = "Neon mushrooms, glowing glass, and hidden geodes.",
+			subtitle = "Neon mushrooms and hidden Geodes",
 		},
 		[3] = {
 			name = "Prism Rift",
-			subtitle = "Blazing crystal beams and two-part crafts.",
+			subtitle = "Blazing crystals and two-part recipes",
 		},
 		[4] = {
 			name = "Magma Falls",
-			subtitle = "Lava rivers that supercharge your whole factory.",
+			subtitle = "Lava rivers that power your factory",
 		},
 		[5] = {
 			name = "Storm Vault",
-			subtitle = "Crackling lightning and veins packed with Bolt Crystals.",
+			subtitle = "Crackling lightning and Bolt Crystals",
 		},
 		[6] = {
 			name = "Star Core",
-			subtitle = "The glowing cosmic heart of the world.",
+			subtitle = "The glowing heart of the world",
 		},
 	},
 
 	items = {
 		sunstone_ore = {
 			name = "Sunstone",
-			desc = "Warm golden ore fresh from the rock.",
+			desc = "Golden ore fresh from the rock",
 		},
 		sunstone_bar = {
 			name = "Sun Bar",
-			desc = "Smelted Sunstone, worth way more cash.",
+			desc = "Melted Sunstone, worth more cash",
 		},
 		sporeglass_ore = {
 			name = "Glowspore",
-			desc = "Glowing neon ore from giant cave caps.",
+			desc = "Neon ore from giant mushrooms",
 		},
 		glowglass = {
 			name = "Glowglass",
-			desc = "Clear neon glass panes that shine bright.",
+			desc = "Neon glass that shines bright",
 		},
 		geode = {
 			name = "Geode",
-			desc = "Crack it open for a surprise gem.",
+			desc = "Crack it for a random Gem",
 		},
 		gem_common = {
 			name = "Quartz",
-			desc = "A neat silver crystal found inside Geodes.",
+			desc = "A silver crystal from Geodes",
 		},
 		gem_uncommon = {
 			name = "Jade",
-			desc = "A bright mint stone with a soft shine.",
+			desc = "A bright mint-green stone",
 		},
 		gem_rare = {
 			name = "Sapphire",
-			desc = "A deep blue gem sparkling with light.",
+			desc = "A deep blue, sparkling gem",
 		},
 		gem_epic = {
 			name = "Amethyst",
-			desc = "A bold purple crystal bursting with energy.",
+			desc = "A bold purple crystal",
 		},
 		gem_legendary = {
 			name = "Diamond",
-			desc = "A dazzling golden gem worth huge cash.",
+			desc = "A golden gem worth huge cash",
 		},
 		gem_mythic = {
 			name = "Ruby",
-			desc = "A blazing red jewel pulsing with heat.",
+			desc = "A blazing red jewel",
 		},
 		gem_secret = {
 			name = "Opal",
-			desc = "An ultra-rare rainbow gem crowned in light.",
+			desc = "The rarest rainbow gem",
 		},
 		prism_ore = {
 			name = "Prism Ore",
-			desc = "Raw crystal chunks full of bright color.",
+			desc = "Crystal chunks full of color",
 		},
 		prism_lens = {
 			name = "Prism Crystal",
-			desc = "A polished crystal that splits light into rainbows.",
+			desc = "Splits light into rainbows",
 		},
 		sun_prism = {
 			name = "Solar Crown",
-			desc = "A gleaming golden trophy fused with prism light.",
+			desc = "A golden crown of prism light",
 		},
 		glow_lantern = {
 			name = "Prism Lantern",
-			desc = "A dazzling neon lamp prized across the shaft.",
+			desc = "A dazzling neon lamp",
 		},
 		ember_ore = {
 			name = "Emberstone",
-			desc = "Sizzling lava rock that glows bright orange.",
+			desc = "Sizzling lava rock that glows orange",
 		},
 		ember_ingot = {
 			name = "Ember Ingot",
-			desc = "A red-hot bar forged from pure magma.",
+			desc = "A red-hot bar of magma",
 		},
 		magma_cell = {
 			name = "Magma Cell",
-			desc = "Bottled lava fuel that boosts your factory.",
+			desc = "Lava fuel for Generators",
 		},
 		heat_engine = {
 			name = "Blaze Engine",
-			desc = "A roaring lava machine built for top cash.",
+			desc = "A roaring engine worth top cash",
 		},
 		voltite_ore = {
 			name = "Voltite",
-			desc = "Zappy yellow ore humming with static.",
+			desc = "Zappy yellow ore that hums",
 		},
 		bolt_crystal = {
 			name = "Bolt Crystal",
-			desc = "A charged crystal that fuels Generators or powers boosted recipes.",
+			desc = "Fuels Generators and boosted recipes",
 		},
 		volt_coil = {
 			name = "Volt Coil",
-			desc = "A glowing electric ring crackling with sparks.",
+			desc = "A glowing ring of electricity",
 		},
 		storm_battery = {
 			name = "Storm Battery",
-			desc = "Trapped lightning packed for huge payouts.",
+			desc = "Trapped lightning worth huge cash",
 		},
 		stardust = {
 			name = "Stardust",
-			desc = "Shimmering cosmic dust mined near the core.",
+			desc = "Shimmering dust from the stars",
 		},
 		starsteel = {
 			name = "Starsteel",
-			desc = "A razor-bright bar of forged starlight.",
+			desc = "A bar of forged starlight",
 		},
 		pocket_star = {
 			name = "Pocket Star",
-			desc = "A tiny glowing sun you made yourself.",
+			desc = "A tiny sun you made yourself",
 		},
 	},
 
@@ -162,7 +162,7 @@ return {
 	variants = {
 		shiny = {
 			name = "Shiny",
-			banner = "Shiny drop! 10x cash",
+			banner = "Shiny find! 10x cash!",
 		},
 		golden = {
 			name = "Golden",
@@ -174,7 +174,7 @@ return {
 		},
 		voidheart = {
 			name = "Cosmic",
-			banner = "COSMIC! 5,000x CASH DROP!",
+			banner = "COSMIC! 5,000x cash!",
 		},
 	},
 
@@ -191,73 +191,73 @@ return {
 	buildings = {
 		belt = {
 			name = "Belt",
-			desc = "Carries items where you want them to go.",
-			how = "Drag it from a Drill or machine to where the items should go.",
+			desc = "Carries items the way it points",
+			how = "Drag it from a Drill or machine to where the items should go",
 		},
 		drill = {
 			name = "Drill",
-			desc = "Place on ore nodes to mine nonstop.",
+			desc = "Mines an ore rock nonstop",
 			how = "Put it on an ore rock. Ore comes out of its orange side.",
 		},
 		forge = {
 			name = "Forge",
-			desc = "Melts raw ore into much pricier parts.",
+			desc = "Melts ore into pricier items",
 			how = "Belt ore into a blue side. Bars come out of the orange side.",
 		},
 		bridge = {
 			name = "Bridge",
-			desc = "Hops one belt cleanly over another.",
-			how = "Drag a belt across another belt and a Bridge goes in by itself.",
+			desc = "Carries one Belt over another",
+			how = "Drag a Belt across another Belt and a Bridge goes in by itself",
 		},
 		splitter = {
 			name = "Splitter",
-			desc = "Splits one belt evenly into two lines.",
+			desc = "Splits a Belt into two or three",
 			how = "Feed it from behind. Items go out of the front, left and right in turn.",
 		},
 		cracker = {
 			name = "Geode Cracker",
-			desc = "Smashes geodes open for surprise gems.",
+			desc = "Cracks Geodes into random Gems",
 			how = "Belt Geodes into a blue side. Gems come out of the orange side.",
 		},
 		cash_portal = {
 			name = "Cash Portal",
-			desc = "Sells any item right on the spot.",
-			how = "Belt anything into any side to sell it, far from the Core.",
+			desc = "Sells any item on the spot",
+			how = "Belt anything into any side to sell it, far from the Core Drill",
 		},
 		lift = {
 			name = "Item Lift",
-			desc = "Sends items zooming between cave floors.",
+			desc = "Sends items to the next layer",
 			how = "Feed it from behind. Items come out on the next floor.",
 		},
 		assembler = {
 			name = "Crafter",
-			desc = "Combines two parts into top-value prizes.",
+			desc = "Crafts two items into one",
 			how = "Belt both parts into the blue sides. The prize comes out of the orange side.",
 		},
 		generator = {
 			name = "Generator",
-			desc = "Burns Magma Cells or Bolt Crystals to speed up your whole factory.",
-			how = "Belt Magma Cells or Bolt Crystals into any side to burn them.",
+			desc = "Burns Magma Cells or Bolt Crystals to speed up your whole factory",
+			how = "Belt Magma Cells or Bolt Crystals into any side to burn them",
 		},
 		sorter = {
 			name = "Sorter",
-			desc = "Sends one chosen item straight ahead, and the rest left and right.",
-			how = "Tap it after placing to pick which item goes straight ahead.",
+			desc = "One item goes straight, the rest turn",
+			how = "Tap it after placing to pick which item goes straight ahead",
 		},
 		tube_in = {
 			name = "Tube Launcher",
-			desc = "Shoots items to a matching-color Tube Catcher on any floor.",
+			desc = "Shoots items to a matching-color Tube Catcher on any layer",
 			how = "Belt items in. They pop out of every Tube Catcher of its colour.",
 		},
 		tube_out = {
 			name = "Tube Catcher",
-			desc = "Catches items from matching-color Tube Launchers.",
-			how = "Give it a colour, and belt away what comes out of its front.",
+			desc = "Catches items from matching-color Tube Launchers",
+			how = "Give it a colour, and belt away what comes out of its front",
 		},
 		core = {
 			name = "Core Drill",
-			desc = "Buys your items and smashes into deeper layers.",
-			how = "Belt anything into a blue side to sell it.",
+			desc = "Buys your items and smashes into deeper layers",
+			how = "Belt anything into a blue side to sell it",
 		},
 	},
 
@@ -272,6 +272,8 @@ return {
 		short = { "Lv 1", "Lv 2", "Lv 3" },
 		upgradeToast = "Upgraded to {tier}!",
 		upgradeSlam = "{tier}!",
+		-- A building with its Level: "Drill Level 2".
+		named = "{name} {tier}",
 	},
 
 	currencies = {
@@ -284,11 +286,11 @@ return {
 		title = "Core Quest",
 		-- In the card's heading: which of the layer's quests this is. Tapping it opens the quest list.
 		count = "Quest {count}/{total}",
-		countTip = "See all of this layer's quests",
+		countTip = "Tap to see quests",
 		-- The layer's quests are all claimed and the next layer needs a Recore first: the card says so, with a button.
 		recoreTitle = "Recore to reach Layer {layer}",
 		recoreButton = "Recore",
-		recoreTip = "Tap to open the Recore",
+		recoreTip = "Tap to open Recore",
 		sell = "Sell {count}x {item}",
 		-- Only what a belt brings counts, not what the player carries.
 		sellBelt = "Sell {count}x {item} from a Drill",
@@ -296,7 +298,9 @@ return {
 		-- So many of a building on the plot, such as "4 Drills", and at a Level.
 		have = "Run {what}",
 		haveTier = "Upgrade {what} to {tier}",
-		complete = "Quest Complete!",
+		-- A number of a building, for the {what} above: "4 Drills".
+		counted = "{count} {what}",
+		complete = "Quest done!",
 		reward = "Unlocks {item}",
 		-- When a quest unlocks two things, and when it unlocks more: the first two and how many more.
 		rewardBoth = "Unlocks {first} and {second}",
@@ -330,6 +334,7 @@ return {
 			boost_sun_prism = "Double Solar Crowns",
 			boost_volt_coil = "Double Volt Coils",
 			boost_magma_cell = "Triple Magma Cells",
+			boost_starsteel = "Double Starsteel",
 			-- Geodes can hold Amethyst, Diamond, Ruby and Opal from then on.
 			crack_geode_rare = "Rarer Gems",
 			hyperVein = "Hyper Veins twice as often",
@@ -338,6 +343,13 @@ return {
 			-- From then on, claiming what the Collection has found raises the chance of rare finds.
 			codexLuck = "Luck from your Collection",
 		},
+		-- What a boosted recipe makes, more than one of it, for its tip after the count: "2x Solar Crowns!".
+		made = {
+			boost_sun_prism = "Solar Crowns",
+			boost_volt_coil = "Volt Coils",
+			boost_magma_cell = "Magma Cells",
+			boost_starsteel = "Starsteel",
+		},
 		-- On the unlock card for a boosted recipe.
 		recipeCard = "Boosted Recipe!",
 		sparkReward = "Quest reward! +{count} Sparks",
@@ -345,14 +357,14 @@ return {
 		-- A quest whose target is met waits on the card for the player to claim it.
 		met = "Quest done!",
 		claim = "Claim!",
-		claimTip = "Tap to claim your reward",
+		claimTip = "Tap to claim",
 		-- While building, the card is put away, so the notices say it.
-		claimWhileBuilding = "Core Quest done! Claim it on the quest card",
+		claimWhileBuilding = "Core Quest done! Tap it to claim",
 		-- Every quest on the layer is claimed. The card's button opens the next one when the player is ready.
 		layerDone = "Layer {layer} done!",
 		breakThrough = "Break through!",
 		breakThroughTo = "Down to {name}",
-		breakThroughTip = "Tap when you're ready to break through to {name}",
+		breakThroughTip = "Tap to break through to {name}",
 		unlockCard = {
 			title = "New Unlock!",
 			both = "{first} + {second}",
@@ -370,6 +382,8 @@ return {
 			reward = "+{cash} and {sparks} Sparks",
 			rewardOne = "+{cash} and 1 Spark",
 			sparks = "+{count} Sparks",
+			-- The same beside the Sparks picture, on the card when it is won.
+			sparksShort = "+{count}",
 			-- What the card says for a few seconds when it ends, in place of what it asked for.
 			won = "Rush Quest done!",
 			missed = "Rush Quest missed",
@@ -387,7 +401,7 @@ return {
 			gamepad = "Hold {key} to mine Sunstone",
 		},
 		first_sale = {
-			prompt = "Walk to the Core to sell",
+			prompt = "Walk to the Core Drill to sell",
 		},
 		-- Getting a part in hand: from outside build mode, and in it.
 		pick_part = {
@@ -434,13 +448,13 @@ return {
 		},
 		-- A machine that takes two things, fed both on one belt, waiting for one while the belt is full of the other.
 		bottleneck_sides = {
-			prompt = "This {part} needs {item}: bring each input in from its own side",
+			prompt = "This {part} needs {item}: bring each item in from its own side",
 		},
 		place_forge = {
 			prompt = "Place a Forge on the Belt",
 		},
 		join_forge = {
-			prompt = "Belt the Forge to the Core",
+			prompt = "Belt the Forge to the Core Drill",
 		},
 		save_drill = {
 			prompt = "Mine more Sunstone to buy a Drill",
@@ -450,7 +464,7 @@ return {
 		},
 		-- Once things sell by themselves: the last step of a quest that only needs time.
 		watch = {
-			prompt = "Watch it sell!",
+			prompt = "Watch it sell",
 		},
 		leave_build = {
 			prompt = "Close Build to mine again",
@@ -462,8 +476,8 @@ return {
 		upgrade_part = {
 			prompt = "Upgrade a {part}",
 			keyboard = "Upgrade a {part} {key}",
-			touch = "Tap a {part}, then Upgrade",
-			gamepad = "Aim at a {part}, press {key} to Upgrade",
+			touch = "Upgrade a {part}",
+			gamepad = "Upgrade a {part} {key}",
 		},
 		-- A quest asks for more of a building than there are.
 		place_part = {
@@ -476,10 +490,10 @@ return {
 			prompt = "Belt {inputs} into the Crafter",
 		},
 		place_lift = {
-			prompt = "Place a Lift to send {item} up a floor",
+			prompt = "Place an Item Lift to send {item} up",
 		},
 		place_generator = {
-			prompt = "Place a Generator to power your machines",
+			prompt = "Place a Generator",
 		},
 		-- A quest for something an earlier layer makes. {layer} is that layer.
 		go_floor = {
@@ -488,10 +502,14 @@ return {
 		go_home = {
 			prompt = "Head back to your mine",
 		},
+		-- A quest to upgrade a building that is on another floor, such as the Generators. {layer} is where they are.
+		go_part = {
+			prompt = "Go to Layer {layer} to upgrade",
+		},
 		-- A quest for gems. Before the Geode Cracker is unlocked, by hand: what it's for, and how far along. {sold} and
 		-- {goal} are the quest's.
 		gem_by_hand = {
-			prompt = "Your quest needs Gems ({sold}/{goal}): hit a Geode 6 times",
+			prompt = "Hit a Geode 6 times for a Gem",
 		},
 		leave_build_geode = {
 			prompt = "Close Build to mine a Geode",
@@ -501,42 +519,42 @@ return {
 		},
 		-- Once the Geode Cracker is unlocked: a Drill on a Geode rock, a Cracker on its belt, and a belt on to the Core.
 		gem_drill = {
-			prompt = "Sell {goal} Gems: put a Drill on a Geode",
+			prompt = "Place a Drill on a Geode rock",
 		},
 		gem_cracker = {
-			prompt = "Put a Geode Cracker here: it turns Geodes into Gems",
+			prompt = "Place a Geode Cracker on the Belt",
 		},
 		gem_join = {
-			prompt = "Belt the Cracker to the Core to sell Gems",
+			prompt = "Belt the Geode Cracker to the Core Drill",
 		},
 		gem_save = {
-			prompt = "Save up for a Geode Cracker: it makes Gems",
+			prompt = "Save up for a Geode Cracker",
 		},
 		geode_line = {
-			prompt = "Belt your Geode Drill into the Cracker",
+			prompt = "Belt the Drill into the Geode Cracker",
 		},
 		find_geodes = {
-			prompt = "Geodes are on Layer {layer}. Tap {layer} on the right",
+			prompt = "Go to Layer {layer} for Geodes",
 		},
 		sell_gems = {
-			prompt = "Walk to the Core to sell your Gems",
+			prompt = "Walk to the Core Drill to sell Gems",
 		},
 		gems_coming = {
 			prompt = "Your Cracker is making Gems!",
 		},
 		-- A press on the quest card, for a line that stops somewhere.
 		track_broken = {
-			prompt = "This line stops here. Fix it to sell more!",
+			prompt = "This line stops here: fix it",
 		},
 		-- Said once, as a notice, the first time each comes up. {times} is what it sells for.
 		first_shiny = {
-			prompt = "A Shiny find! It sells for {times}x",
+			prompt = "Shiny find! Sells for {times}x",
 		},
 		first_vein = {
-			prompt = "Hyper Vein! Hit it {hits} times: this floor runs {times}x faster",
+			prompt = "Hyper Vein! {hits} hits for {times}x speed",
 		},
 		geodes_whole = {
-			prompt = "Drills send out whole Geodes. A Geode Cracker, or 6 hits, makes a Gem",
+			prompt = "Drills dig whole Geodes. Crack them for Gems",
 		},
 		first_meteor = {
 			prompt = "A meteor landed! Mine it for loot",
@@ -547,7 +565,7 @@ return {
 	upgradeWhy = {
 		pickaxe_power = "more ore every hit",
 		core_boost = "everything sells for more",
-		belt_speed = "belts carry items faster",
+		belt_speed = "Belts carry items faster",
 		bigger_bag = "carry more before selling",
 		offline_vault = "earn more while away",
 	} :: { [string]: string },
@@ -567,17 +585,21 @@ return {
 		recore = "Recore",
 		settings = "Settings",
 		salePopup = "+{cash}",
+		-- The red dot on a button: something is waiting, and past the most it counts to.
+		badge = { alert = "!", more = "{count}+" },
+		-- After a notice that has come up more than once: how many times.
+		repeated = "×{count}",
 		-- The bag beside the cash: what it holds, what it says when it can't hold more, and its tooltip.
 		bag = {
 			count = "{count}/{target}",
-			full = "Bag full!",
-			tip = "Your bag. Walk to the Core to sell what's in it",
+			full = "Bag full",
+			tip = "Sell your bag at the Core Drill",
 		},
 		-- What was just earned, on a card in the notices that stays long enough to read: a title, and each amount on its
 		-- own line.
 		earned = {
 			cash = "+{cash}",
-			gemCash = "+{cash} from {count} gems",
+			gemCash = "+{cash} from {count} Gems",
 			sparks = "+{count} Sparks",
 			spark = "+{count} Spark",
 			event = "Event reward",
@@ -591,6 +613,8 @@ return {
 		},
 		depthGauge = {
 			label = "Layer {layer}",
+			-- A layer with its name, {layer} being the label above: "Layer 1 · Sunstone Caves".
+			named = "{layer} · {name}",
 			short = "L{layer}",
 			-- The meter under the shaft: which of the layer's Core Quests is under way.
 			quests = "Layer {layer} quests",
@@ -600,9 +624,9 @@ return {
 			-- When they are all done but the next layer stays shut until a Recore.
 			recoreNeeded = "Recore needed",
 			-- The tooltip on the meter under the shaft, which opens the quest list.
-			questsHint = "Finish all {total} Core Quests to break through to the next layer",
+			questsHint = "Finish {total} Core Quests to break through",
 			recoreHint = "Recore to reach Layer {layer}",
-			listHint = "Tap to see this layer's quests",
+			listHint = "Tap to see quests",
 			-- Tapping the next layer while it is ready breaks through.
 			breakThroughTip = "{name}: tap to break through",
 		},
@@ -634,7 +658,7 @@ return {
 		upgradeHint = "Pick a building to upgrade",
 		-- The Clear tool throws away the items on a whole run of belts; with Shift, on one belt.
 		clear = "Clear",
-		clearHint = "Pick a belt to empty",
+		clearHint = "Pick a Belt to clear",
 		-- The line over the build bar while a tool is on: the tool, and what to do with it. The tool's own key or button
 		-- again puts the tool away, as do right-click, Esc and B.
 		modeLine = "{tool}: {hint}",
@@ -643,24 +667,24 @@ return {
 			button = "Upgrade",
 			-- The next Level and what it changes: "Level 2: 30 to 60/min".
 			gives = "{level}: {change}",
-			top = "Top Level",
+			top = "Max Level",
 			-- Under Top Level, where the next Level would be.
 			full = "Fully upgraded",
 		},
 		goToPlot = "Go to your mine to build",
 		nothingToUndo = "Nothing to undo",
-		beltDragHint = "Drag to lay belts",
-		liftUp = "Goes up a floor",
-		liftDown = "Goes down a floor",
+		beltDragHint = "Drag to lay Belts",
+		liftUp = "Goes up a layer",
+		liftDown = "Goes down a layer",
 		-- Over the sides of a building about to be placed: where things go into it, and where they come out.
 		flowIn = "IN",
 		flowOut = "OUT",
 		-- Under a Drill's price once it has snapped onto a free ore node.
-		drillHere = "Dig here!",
+		drillHere = "Dig here",
 		-- Picking what a Sorter sends straight ahead, and a tube's colour.
 		config = {
 			filterTitle = "Straight ahead: {item}",
-			anyRare = "Any Rare",
+			anyRare = "Rare finds",
 			clear = "Clear",
 			nothing = "Nothing",
 			-- With how many other tubes share its channel.
@@ -672,19 +696,19 @@ return {
 		},
 		-- Building a floor again from its blueprint.
 		rebuild = {
-			button = "Rebuild Floor",
+			button = "Rebuild Layer",
 			price = "Rebuild {cash}",
 			-- When there's only cash for some of it now: `left` is what the rest will cost.
 			partial = "Rebuild {cash} (+{left} later)",
-			done = "Rebuilt {count} parts for {cash}!",
-			nothing = "This floor is all built!",
+			done = "Rebuilt {count} buildings for {cash}",
+			nothing = "This layer is all built",
 			cantAfford = "Not enough cash to rebuild",
 		},
 		moreSlot = "More",
 		menu = {
 			title = "Build Menu",
-			logistics = "Logistics",
-			production = "Production",
+			logistics = "Move items",
+			production = "Make items",
 			special = "Special",
 		},
 		reasons = {
@@ -692,26 +716,26 @@ return {
 			-- Over the ghost when a building is in the spot: what is there, and what to do instead.
 			occupiedBy = "{name} is here",
 			tryEmpty = "Try an empty spot",
-			tryNode = "Try a gold ore spot",
-			needsNode = "Needs an ore node",
+			tryNode = "Try an ore rock",
+			needsNode = "Needs an ore rock",
 			locked = "Unlock this first",
 			cantAfford = "Not enough cash",
-			outOfBounds = "Outside your plot",
-			wrongFloor = "Wrong cave floor",
-			bridgeLocked = "Unlock Bridge to cross belts",
-			onNode = "Only Drills fit on ore",
+			outOfBounds = "Outside your mine",
+			wrongFloor = "Wrong layer",
+			bridgeLocked = "Unlock Bridge to cross Belts",
+			onNode = "Only Drills go on ore rocks",
 			outputSide = "Items come out here",
-			floorFull = "This floor is full",
-			beltSpeed = "Buy Belt Speed in Shop",
-			notABelt = "Only belts can be cleared",
+			floorFull = "This layer is full",
+			beltSpeed = "Buy Belt Speed in the Shop",
+			notABelt = "Only Belts can be cleared",
 			gone = "That's already gone",
 			badConfig = "That setting won't work here",
 		},
 	},
 
 	status = {
-		noInput = "Needs input",
-		outputBlocked = "Output jammed",
+		noInput = "Needs items",
+		outputBlocked = "Jammed",
 		-- Over a machine refusing what is at the front of its belt.
 		wrongItem = "Can't use {item}",
 		working = "Running",
@@ -719,6 +743,8 @@ return {
 		notConnected = "Not connected",
 		needsItem = "Needs {item}",
 		paused = "Paused",
+		-- In the badge of a machine that needs items, when there is no picture of what it needs.
+		unknown = "?",
 		-- The {item} in the two above, where it isn't the item's name.
 		many = {
 			sunstone_bar = "Sun Bars",
@@ -735,7 +761,7 @@ return {
 		},
 		-- On the first cell where a line stops.
 		breaks = {
-			needsBelt = "Needs a belt",
+			needsBelt = "Needs a Belt",
 			beltEnds = "Belt ends here",
 			wrongWay = "Wrong way",
 		},
@@ -790,7 +816,7 @@ return {
 		upgradeRate = "{from} to {to}/min",
 		upgradeBoost = "Boost +{from}% to +{to}%",
 		refund = "Refund +{cash}",
-		maxTier = "Max Tier",
+		maxTier = "Max Level",
 	},
 
 	-- How to get an item, on its page in the Collection.
@@ -799,9 +825,11 @@ return {
 		-- A gem's chance from each Geode a Cracker opens, or that the pickaxe cracks.
 		chance = "Crack Geodes: {percent}% chance",
 		boosted = "Boosted",
+		-- Two notes on one recipe: "Boosted · Unlocks at Layer 3, Quest 5".
+		boostedNote = "{boosted} · {note}",
 		-- A boosted recipe that a quest has yet to unlock, and that quest.
 		locked = "Locked",
-		lockedAt = "Locked: Layer {layer}, Quest {quest}",
+		lockedAt = "Unlocks at Layer {layer}, Quest {quest}",
 		usedIn = "Goes into",
 		back = "Back",
 		-- A layer's badge, in its colour: under the Drill and pickaxe for what is dug there, and under an ingredient from
@@ -837,7 +865,7 @@ return {
 			pickaxe = "Next: {next} ore per hit (now {now})",
 			backpack = "Next: holds {next} items (now {now})",
 			-- {times} is how many times as fast as belts are at the start.
-			beltSpeed = "Next: every belt moves {times}x as fast",
+			beltSpeed = "Next: Belts move {times}x as fast",
 			-- What one more level adds to sales, in percent, and about how much more a second that is at the moment.
 			coreBoost = "Next: +{step}% on all sales, about +{cash}/s",
 			-- The same before anything sells.
@@ -866,18 +894,18 @@ return {
 				[8] = "Holds 1,280 items",
 			},
 			beltSpeed = {
-				[1] = "All your belts are Level 1",
-				[2] = "All your belts are Level 2",
-				[3] = "All your belts are Level 3",
+				[1] = "All Belts are Level 1",
+				[2] = "All Belts are Level 2",
+				[3] = "All Belts are Level 3",
 			},
 			-- Every level: 0% to start with.
 			coreBoost = "Everything sells for {percent}% more",
 			offlineVault = {
-				[1] = "50% offline rate, 8h cap",
-				[2] = "60% offline rate, 10h cap",
-				[3] = "75% offline rate, 12h cap",
-				[4] = "85% offline rate, 16h cap",
-				[5] = "100% offline rate, 24h cap",
+				[1] = "50% cash, up to 8h away",
+				[2] = "60% cash, up to 10h away",
+				[3] = "75% cash, up to 12h away",
+				[4] = "85% cash, up to 16h away",
+				[5] = "100% cash, up to 24h away",
 			},
 		},
 	},
@@ -915,11 +943,11 @@ return {
 		-- Back to the player's own plot, from the Top Level or anywhere else: the button on the event chip, what it says
 		-- over the pad on the Top Level, and what it says when it goes.
 		home = "Home",
-		homeTip = "Back to my mine",
-		homePad = "To my mine",
-		goingHome = "Back to your mine!",
+		homeTip = "Back to your mine",
+		homePad = "To your mine",
+		goingHome = "Back to your mine",
 		-- When they arrive on the Top Level.
-		rimArrived = "Tap Home, top middle, to go back to your mine",
+		rimArrived = "Tap Home to go back",
 		-- After a breakthrough: the floor they left is still theirs, and still earning.
 		stillRunning = "Layer {layer} is still yours and still earning. Tap {layer} on the right to go back",
 		-- Over an Item Lift whose far end can't take anything.
@@ -929,15 +957,15 @@ return {
 	},
 
 	pickaxe = {
-		backpackFull = "Bag full. Walk to Core to sell",
+		backpackFull = "Bag full: sell at the Core Drill",
 		-- Over a Geode being cracked by hand, once it cracks open. Until then it says Strings.geode.hitsLeft.
 		geodeCracked = "Cracked!",
 		sold = "Sold bag for +{cash}",
 		hit = "+{count} {item}",
 		richVein = {
-			spawn = "Hyper Vein on your plot! Mine it!",
+			spawn = "Hyper Vein in your mine! Hit it",
 			hit = "+{count} {item}",
-			overcharge = "This whole floor runs 3x faster for {time}!",
+			overcharge = "This layer runs 3x faster for {time}!",
 			neighborHelp = "Helped {player}! Bonus ore!",
 			-- The chip while one is up: how many hits of the five, and the time left.
 			chip = "Hyper Vein {count}/{target}",
@@ -946,15 +974,15 @@ return {
 			-- Over the vein itself, after a pickaxe: the hits still to go, what they win, and the time left. A line break
 			-- makes the label taller.
 			marker = "HYPER VEIN",
-			markerLine = "{hits} hits = {times}x speed\non this floor  {time}",
+			markerLine = "{hits} hits = {times}x speed\non this layer  {time}",
 			-- The same over a rock with a Drill on it: it is still hit by hand.
-			markerDrill = "Hit the Drill!\n{hits} hits = {times}x speed\non this floor  {time}",
+			markerDrill = "Hit the Drill!\n{hits} hits = {times}x speed\non this layer  {time}",
 			-- Once the floor is overcharged: what each hit gives now.
 			markerDone = "{ore}x ore  {time}",
 			-- To its owner, when someone else hits it.
 			helped = "{player} is helping mine your Hyper Vein!",
-			overchargeChip = "Floor {floor} 3x",
-			overchargedBy = "{player} overcharged your floor!",
+			overchargeChip = "Layer {floor} 3x",
+			overchargedBy = "{player} overcharged your layer!",
 		},
 	},
 
@@ -978,6 +1006,8 @@ return {
 		-- Where a meteor was, when its time ran out before it was mined.
 		meteorFaded = "Meteor faded away",
 		geodeStage = "GIANT GEODE",
+		-- Over the Giant Geode: its name, and the hits it has had of those it needs.
+		geodeHits = "{name}  {count} / {target}",
 		-- Under the Giant Geode's meter: how many players have hit it, so it reads as done together.
 		crew = "{count} miners smashing!",
 		crewOne = "1 miner smashing!",
@@ -987,29 +1017,29 @@ return {
 		go = "Go to Top Level",
 		geodeCracked = "Giant Geode cracked!",
 		-- A new player's own meteor.
-		miniMeteor = "A meteor landed on your plot! Mine it for loot!",
+		miniMeteor = "Meteor in your mine! Hit it for loot",
 		meteorShower = {
 			name = "Meteor Shower",
 			banner = "Meteor Shower! Mine falling rocks!",
-			desc = "Mine falling meteors for bonus ore and gems!",
+			desc = "Mine meteors for ore and Gems",
 		},
 		goldRush = {
 			name = "Gold Rush",
 			-- On the chip at the top while it runs, so that what it does stays in sight after the banner.
 			chip = "Gold Rush: 3x luck",
 			banner = "Gold Rush! 3x rare luck!",
-			desc = "Every drill gets 3x luck for rare drops!",
+			desc = "Drills get 3x luck for rare finds",
 		},
 		overdrive = {
 			name = "Overdrive",
 			chip = "Overdrive: 2x speed",
 			banner = "Overdrive! Drills and machines run 2x!",
-			desc = "Every drill and machine runs twice as fast!",
+			desc = "Drills and machines run 2x as fast",
 		},
 		giantGeode = {
 			name = "Giant Geode",
 			banner = "Giant Geode! Smash it together!",
-			desc = "Team up on the Top Level to crack a huge geode!",
+			desc = "Crack it together on the Top Level",
 		},
 	},
 
@@ -1018,7 +1048,7 @@ return {
 		earned = "Your factory earned",
 		away = "while you were away for {time}",
 		claim = "Claim",
-		upgradeHint = "Upgrade your Vault to store even more offline cash.",
+		upgradeHint = "Upgrade the Offline Vault to earn more",
 		-- How long the Vault took to fill, and the most it can hold: "3h 20m / 8h".
 		stored = "{time} / {cap}",
 		full = "Vault full! {cap} / {cap}",
@@ -1027,12 +1057,12 @@ return {
 	save = {
 		loading = "Loading your factory...",
 		-- Shown as the player has to leave.
-		loadFailed = "Couldn't load your factory right now. Your save is safe! Please rejoin.",
-		tooNew = "This server is on an older version. Your save is safe! Please rejoin.",
-		ended = "Your game was saved. Please rejoin to keep playing.",
+		loadFailed = "Couldn't load your factory. Your save is safe. Rejoin to try again.",
+		tooNew = "This server is out of date. Your save is safe. Rejoin to play.",
+		ended = "Your game is saved. Rejoin to keep playing.",
 		refunded = {
-			one = "1 machine didn't fit. You got {cash} back!",
-			many = "{count} machines didn't fit. You got {cash} back!",
+			one = "1 building didn't fit. You got {cash} back",
+			many = "{count} buildings didn't fit. You got {cash} back",
 		},
 	},
 
@@ -1091,17 +1121,20 @@ return {
 		-- A machine that holds its Drills up: see the guide's `bottleneck_more`.
 		bottleneck_more = "Add a second {part}",
 		-- A machine fed two things on one belt: see the guide's `bottleneck_sides`.
-		bottleneck_sides = "Feed inputs from separate sides",
+		bottleneck_sides = "One side for each item",
 		-- Once, when a run of Belts into a machine stays full though the machine works flat out. On a phone, the second.
-		belt_backed_up = "Belt backed up? Press Z and click it to clear",
-		belt_backed_up_touch = "Belt backed up? Tap Clear, then the Belt",
-		-- The first time a quest unlocks a boosted recipe, after its recipe in pictures: its name, from orders.rewards.
+		belt_backed_up = "Belt full? Clear with Z",
+		belt_backed_up_touch = "Belt full? Tap Clear",
+		-- A gamepad's buttons have other names on other pads, so the Clear tool's button shows them.
+		belt_backed_up_gamepad = "Belt full? Use Clear",
+		-- The first time a quest unlocks a boosted recipe, after its recipe in pictures and how many it makes: what it
+		-- makes, from orders.made. With the count before it, it reads "2x Solar Crowns!".
 		boost_recipe = "{name}!",
 	},
 	tipChip = {
 		dismiss = "Tap to hide",
 		-- How many come out, after the last picture of a recipe.
-		count = "x{count}",
+		count = "{count}x",
 	},
 	-- The Sparks counter's tooltip: what Sparks are for, or when the first thing they buy goes on sale.
 	sparks = {
@@ -1114,6 +1147,9 @@ return {
 		title = "Core Quests",
 		layer = "Layer {layer}",
 		progress = "{count}/{target}",
+		-- How many a quest asks for, and at what Level for a quest that says one: "20x", "4x Level 2".
+		count = "{count}x",
+		countTier = "{count}x {tier}",
 		done = "Done",
 		breakThrough = "Break through",
 		recore = "Recore",
@@ -1136,15 +1172,15 @@ return {
 
 	recore = {
 		title = "Recore",
-		pitch = "Supercharge your Core Drill for +{count} Core Shards.",
-		keeps = "Blueprints, unlocks, Collection, Sparks, and Spark upgrades.",
-		resets = "Cash, machines, quests, and Cash upgrades. Back to Layer 1.",
+		pitch = "Supercharge your Core Drill for +{count} Core Shards",
+		keeps = "Blueprints, unlocks, Collection, Sparks, and Spark upgrades",
+		resets = "Cash, buildings, quests, and Cash upgrades. Back to Layer 1.",
 		confirm = "Recore Now",
 		cancel = "Not Yet",
-		locked = "Beat Layer 4 to unlock Recore",
-		done = "Recore Complete! Your Core Shards boost every sale.",
+		locked = "Finish Layer 4 to unlock Recore",
+		done = "Recore done! Core Shards boost every sale",
 		-- When the Core Drill got bigger too, which it does for the first few.
-		doneGrew = "Recore Complete! Your Core Drill grew. Core Shards boost every sale.",
+		doneGrew = "Recore done! Your Core Drill grew",
 		coreGrew = "Your Core Drill grew stronger!",
 		rebuildBlueprint = "Rebuild Floor",
 		rebuildCost = "Rebuild for {cash}",
@@ -1157,22 +1193,30 @@ return {
 		resetsTitle = "Starts over",
 		opensLayers = "Unlocks Layers 5 and 6!",
 		raisesBeacon = "Grows your Star Beacon!",
-		confirmAgain = "Tap again to Recore!",
+		confirmAgain = "Tap again to Recore",
 		count = "Recore {count}",
-		blueprintsReady = "Blueprints saved! Rebuild any floor in Build mode.",
+		blueprintsReady = "Blueprints saved! Rebuild any layer in Build",
 	},
 
 	social = {
 		rareFindBanner = "{player} found a {variant} {item}!",
 		goldenFindTicker = "{player} found a Golden {item}!",
 		-- Under a banner for the rarest finds.
-		rareFindNote = "Somewhere in the shaft...",
+		rareFindNote = "Somewhere in the caves...",
 		friendBoost = "Friend Boost +{count}%",
 		visitPlot = "{player}'s Mine",
 		leaderboards = {
 			deepest = "Deepest Mine",
 			richest = "Richest Miner",
 			rarest = "Rarest Find",
+			-- A row's layer badge, and its Recores beside it.
+			layer = "L{layer}",
+			recores = "{count}",
+			place = "{place}",
+			-- A find: its variant's name and the item's.
+			find = "{variant} {item}",
+			-- A player with nothing to show on a board yet.
+			none = "—",
 		},
 	},
 
@@ -1185,10 +1229,10 @@ return {
 
 	finale = {
 		title = "Star Core Lit!",
-		body = "Your Star Beacon shines on the Top Level for everyone to see.",
+		body = "Your Star Beacon shines on the Top Level for everyone to see",
 		sparkReward = "Finale reward! +{count} Sparks",
-		beaconRaised = "Your Star Beacon grew to level {level}!",
-		recoreOffer = "Recore again to grow your Star Beacon!",
+		beaconRaised = "Your Star Beacon grew to Level {level}!",
+		recoreOffer = "Recore again to grow your Star Beacon",
 		skip = "Skip",
 		-- Over the screen when the star lights, and under it.
 		litTitle = "STAR CORE LIT!",
@@ -1197,7 +1241,7 @@ return {
 		-- For everyone else in the server.
 		bannerTitle = "Star Beacon!",
 		litBanner = "{player} lit a Star Beacon!",
-		grewBanner = "{player}'s Star Beacon grew to level {level}!",
+		grewBanner = "{player}'s Star Beacon grew to Level {level}!",
 		-- The card after it.
 		rewardTitle = "Star Beacon Level {level}",
 		rewardSparks = "+{count} Sparks",
@@ -1225,6 +1269,15 @@ return {
 		unmuteAll = "Sound On",
 	},
 
+	-- Keys whose own names are too long for a keycap, and a key held with another: "Ctrl+Z".
+	keys = {
+		ctrl = "Ctrl",
+		esc = "Esc",
+		space = "Space",
+		enter = "Enter",
+		combo = "{modifier}+{key}",
+	},
+
 	numbers = {
 		suffixes = { "K", "M", "B", "T", "Qa", "Qi" },
 		-- A length of time.
@@ -1234,12 +1287,14 @@ return {
 	},
 
 	errors = {
-		generic = "Something went wrong. Please try again.",
-		tooFast = "Whoa, slow down a second.",
+		generic = "Something went wrong. Try again.",
+		tooFast = "Slow down a little",
 	},
 
 	-- Answers to the Studio-only debug commands.
 	debug = {
 		unknownFactory = 'No factory called "{name}". Try one of: {names}',
+		-- Stand-ins for other players on the leaderboards, in Studio.
+		pretendNames = { "Nova", "Pip", "Rook", "Juno", "Bix" },
 	},
 }

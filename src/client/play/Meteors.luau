@@ -28,6 +28,7 @@ local WorldLabels = require("../ui/WorldLabels")
 local Visuals = require(ReplicatedStorage.Shared.content.Visuals)
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
 local Wording = require("../ui/Wording")
+local FrameProbe = require("../FrameProbe")
 
 -- What the server says about one.
 export type Wired = {
@@ -360,7 +361,10 @@ local WARN_SECONDS = 15
 local function setLabel(one: Drawn)
 	local wired = one.wired
 	if one.isGeode then
-		one.label.Text = `{Strings.events.geodeStage}  {wired.needed - wired.left} / {wired.needed}`
+		one.label.Text = Text.fill(
+			Strings.events.geodeHits,
+			{ name = Strings.events.geodeStage, count = wired.needed - wired.left, target = wired.needed }
+		)
 		if one.bar then
 			one.bar.Size = UDim2.fromScale(1 - wired.left / math.max(wired.needed, 1), 1)
 		end
@@ -714,7 +718,7 @@ local function frame()
 end
 
 function Meteors.start()
-	RunService.Heartbeat:Connect(frame)
+	RunService.Heartbeat:Connect(FrameProbe.wrap("play.Meteors", frame))
 	Players.LocalPlayer:GetAttributeChangedSignal("PlotIndex"):Connect(function()
 		-- Another plot's meteors aren't this player's any more.
 		for id, one in drawn do

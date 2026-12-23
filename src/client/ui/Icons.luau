@@ -20,7 +20,10 @@ export type Shape = {
 -- Draws an icon in shades of one colour.
 type Draw = (main: Color3, dark: Color3, light: Color3) -> { Shape }
 
-local Icons = {}
+local Icons = {
+	-- Every shape is outlined this thick, in the canvas's units, outside its edge.
+	OUTLINE = 6,
+}
 
 local function hex(code: string): Color3
 	return Color3.fromHex(code)
@@ -89,6 +92,15 @@ local function line(x1: number, y1: number, x2: number, y2: number, thickness: n
 	return box((x1 + x2) / 2, (y1 + y2) / 2, length, thickness, color, angle, 0.4)
 end
 
+-- Moves every shape by the same amount, to centre an icon whose drawing isn't: see Icons.bounds.
+local function move(dx: number, dy: number, shapes: { Shape }): { Shape }
+	for _, shape in shapes do
+		shape.x += dx
+		shape.y += dy
+	end
+	return shapes
+end
+
 -- An arrow curving around a point, from one angle to another. Angles are in degrees, clockwise from the right.
 local function curvedArrow(
 	x: number,
@@ -128,21 +140,21 @@ end
 -- Templates that items share, in each item's own colour.
 
 local function ore(main: Color3, dark: Color3, light: Color3): { Shape }
-	return {
+	return move(-0.3, -2.1, {
 		box(66, 60, 44, 44, dark, 32),
 		box(34, 64, 46, 42, main, -18),
 		box(52, 42, 48, 48, light, 12),
 		box(46, 36, 16, 12, WHITE, 12, 0.5),
-	}
+	})
 end
 
 local function bar(main: Color3, dark: Color3, light: Color3): { Shape }
-	return {
+	return move(0.5, -4.5, {
 		box(62, 70, 62, 28, dark, 0, 0.28),
 		box(34, 70, 56, 28, main, 0, 0.28),
 		box(50, 40, 64, 30, light, 0, 0.28),
 		box(44, 34, 34, 8, WHITE, 0, 0.5),
-	}
+	})
 end
 
 local function glass(main: Color3, dark: Color3, light: Color3): { Shape }
@@ -203,14 +215,14 @@ add("coin", GOLD, function(main, dark, light)
 end)
 
 add("shop", RED, function(main)
-	return {
+	return move(0, -2.5, {
 		box(50, 64, 72, 56, CREAM, 0, 0.12),
 		box(50, 76, 24, 34, SLATE, 0, 0.12),
 		box(22, 32, 24, 40, main, 0, 0.3),
 		box(41, 32, 20, 40, WHITE, 0, 0.3),
 		box(59, 32, 20, 40, main, 0, 0.3),
 		box(78, 32, 24, 40, WHITE, 0, 0.3),
-	}
+	})
 end)
 
 add("codex", BLUE, function(main, dark)
@@ -247,25 +259,25 @@ add("gear", STEEL, function(main, dark)
 end)
 
 add("hammer", STEEL, function(main, dark)
-	return {
+	return move(-5, 6, {
 		line(22, 84, 66, 34, 17, WOOD),
 		box(62, 30, 66, 34, main, 48, 0.24),
 		box(78, 48, 18, 34, dark, 48, 0.24),
-	}
+	})
 end)
 
 add("pickaxe", STEEL, function(main, dark, light)
-	return {
+	return move(0, -3, {
 		box(50, 58, 14, 72, WOOD, 0, 0.4),
 		box(28, 30, 42, 16, dark, -24, 0.4),
 		box(72, 30, 42, 16, dark, 24, 0.4),
 		box(50, 22, 34, 20, main, 0, 0.3),
 		box(46, 18, 14, 6, light),
-	}
+	})
 end)
 
 add("check", WHITE, function(main)
-	return { line(20, 54, 42, 76, 20, main), line(42, 76, 82, 28, 20, main) }
+	return move(-1, -2, { line(20, 54, 42, 76, 20, main), line(42, 76, 82, 28, 20, main) })
 end)
 
 add("cross", WHITE, function(main)
@@ -274,7 +286,7 @@ end)
 
 -- A light bulb, for a tip.
 add("bulb", GOLD, function(main, dark, light)
-	return {
+	return move(0, -2.5, {
 		disc(50, 42, 70, main),
 		box(50, 74, 30, 22, main, 0, 0.3),
 		disc(38, 32, 20, light),
@@ -282,7 +294,7 @@ add("bulb", GOLD, function(main, dark, light)
 		box(50, 94, 22, 8, COAL, 0, 0.5),
 		line(44, 66, 50, 50, 5, dark),
 		line(56, 66, 50, 50, 5, dark),
-	}
+	})
 end)
 
 -- A list, for the quest list.
@@ -299,12 +311,12 @@ end)
 
 -- Points right: what a quest leads to, and the next layer.
 add("next", GOLD, function(main, _, light)
-	return {
+	return move(-3, 0, {
 		box(40, 50, 46, 22, main, 0, 0.3),
 		line(54, 22, 80, 50, 22, main),
 		line(80, 50, 54, 78, 22, main),
 		box(36, 45, 30, 6, light, 0, 0.5),
-	}
+	})
 end)
 
 -- Two chevrons, for skipping ahead.
@@ -318,7 +330,7 @@ add("skip", WHITE, function(main)
 end)
 
 add("rotate", WHITE, function(main)
-	return curvedArrow(50, 53, 32, 20, 300, 16, main)
+	return move(1.3, 3.1, curvedArrow(50, 53, 32, 20, 300, 16, main))
 end)
 
 -- Points down: a shaft, and a head that is one square turned on its corner, so that its point is sharp and nothing
@@ -344,14 +356,14 @@ end)
 
 -- A broom: a slanted handle, a band, and a fan of bristles.
 add("broom", WHITE, function(main, dark)
-	return {
+	return move(6.5, -2.7, {
 		line(78, 10, 52, 52, 10, main),
 		box(46, 58, 30, 12, dark, -32, 0.3),
 		line(42, 62, 14, 90, 9, main),
 		line(46, 64, 26, 94, 9, main),
 		line(50, 66, 40, 96, 9, main),
 		line(38, 60, 8, 80, 9, main),
-	}
+	})
 end)
 
 add("pause", WHITE, function(main)
@@ -360,12 +372,12 @@ end)
 
 -- A triangle pointing right.
 add("play", WHITE, function(main)
-	return {
+	return move(-3.8, 0, {
 		line(30, 18, 30, 82, 18, main),
 		line(30, 18, 80, 50, 18, main),
 		line(30, 82, 80, 50, 18, main),
 		box(44, 50, 26, 40, main, 0, 0.2),
-	}
+	})
 end)
 
 -- Four arrows out from the middle, with heads set apart from each other so the outline doesn't fill them in.
@@ -394,7 +406,7 @@ add("upgrade", WHITE, function(main)
 end)
 
 add("undo", WHITE, function(main)
-	return curvedArrow(54, 54, 30, 100, -150, 16, main)
+	return move(1, -4, curvedArrow(54, 54, 30, 100, -150, 16, main))
 end)
 
 add("copy", WHITE, function(main, dark)
@@ -453,7 +465,7 @@ add("trophy", GOLD, function(main, dark, light)
 end)
 
 add("book", GREEN, function(main, dark)
-	return {
+	return move(0, -2.9, {
 		box(50, 56, 90, 66, dark, 0, 0.14),
 		box(29, 50, 42, 64, CREAM, -4, 0.1),
 		box(71, 50, 42, 64, WHITE, 4, 0.1),
@@ -461,7 +473,7 @@ add("book", GREEN, function(main, dark)
 		line(18, 54, 38, 52, 6, main),
 		line(62, 38, 82, 40, 6, main),
 		line(62, 52, 82, 54, 6, main),
-	}
+	})
 end)
 
 -- Rarity symbols ------------------------------------------------------------
@@ -541,7 +553,7 @@ end)
 -- Buildings -----------------------------------------------------------------
 
 add("drill", ORANGE, function(main, dark, light)
-	return {
+	return move(0, -3.2, {
 		box(50, 90, 14, 20, STEEL, 45, 0.1),
 		box(50, 78, 28, 16, SLATE),
 		box(50, 66, 44, 16, STEEL),
@@ -549,33 +561,37 @@ add("drill", ORANGE, function(main, dark, light)
 		box(50, 28, 70, 44, dark),
 		box(50, 24, 70, 38, main),
 		box(40, 20, 26, 12, light, 0, 0.5),
-	}
+	})
 end)
 
 add("belt", SLATE, function(main, _, light)
-	return {
+	return move(0, -4, {
 		box(50, 70, 96, 36, main, 0, 0.5),
 		disc(20, 70, 18, light),
 		disc(50, 70, 18, light),
 		disc(80, 70, 18, light),
 		box(50, 36, 34, 32, GOLD),
 		box(44, 30, 14, 8, CREAM, 0, 0.5),
-	}
+	})
 end)
 
 add("forge", RED, function(main, dark)
-	return with(
-		{ box(74, 18, 20, 36, SLATE) },
-		with(machineBlock(main, dark), {
-			box(50, 62, 48, 44, INK, 0, 0.3),
-			box(50, 68, 36, 30, ORANGE, 0, 0.4),
-			box(50, 74, 20, 18, GOLD, 0, 0.4),
-		})
+	return move(
+		0,
+		4,
+		with(
+			{ box(74, 18, 20, 36, SLATE) },
+			with(machineBlock(main, dark), {
+				box(50, 62, 48, 44, INK, 0, 0.3),
+				box(50, 68, 36, 30, ORANGE, 0, 0.4),
+				box(50, 74, 20, 18, GOLD, 0, 0.4),
+			})
+		)
 	)
 end)
 
 add("bridge", PURPLE, function(main, dark, light)
-	return {
+	return move(0, -9, {
 		box(50, 78, 34, 30, SLATE),
 		box(16, 66, 22, 52, dark),
 		box(84, 66, 22, 52, dark),
@@ -583,7 +599,7 @@ add("bridge", PURPLE, function(main, dark, light)
 		line(36, 40, 60, 40, 9, light),
 		line(52, 32, 62, 40, 8, light),
 		line(52, 48, 62, 40, 8, light),
-	}
+	})
 end)
 
 add("splitter", BLUE, function(main, _, light)
@@ -598,9 +614,13 @@ add("splitter", BLUE, function(main, _, light)
 end)
 
 add("cracker", PURPLE, function(main, dark, light)
-	return with(
-		geode(PINK, main, light),
-		{ line(46, 14, 56, 34, 8, INK), line(56, 34, 46, 46, 8, INK), box(50, 10, 40, 14, dark) }
+	return move(
+		0,
+		3,
+		with(
+			geode(PINK, main, light),
+			{ line(46, 14, 56, 34, 8, INK), line(56, 34, 46, 46, 8, INK), box(50, 10, 40, 14, dark) }
+		)
 	)
 end)
 
@@ -620,42 +640,50 @@ add("lift", CYAN, function(main, dark)
 end)
 
 add("assembler", PINK, function(main, dark)
-	return with(machineBlock(main, dark), {
-		box(50, 50, 16, 56, GOLD),
-		box(50, 50, 16, 56, GOLD, 60),
-		box(50, 50, 16, 56, GOLD, 120),
-		disc(50, 50, 40, GOLD),
-		disc(50, 50, 18, INK),
-	})
+	return move(
+		0,
+		-5,
+		with(machineBlock(main, dark), {
+			box(50, 50, 16, 56, GOLD),
+			box(50, 50, 16, 56, GOLD, 60),
+			box(50, 50, 16, 56, GOLD, 120),
+			disc(50, 50, 40, GOLD),
+			disc(50, 50, 18, INK),
+		})
+	)
 end)
 
 add("generator", GOLD, function(main, dark)
-	return with(
-		machineBlock(COAL, SLATE),
-		{ line(58, 22, 42, 50, 14, main), line(42, 50, 60, 50, 14, main), line(58, 52, 44, 80, 14, dark) }
+	return move(
+		0,
+		-4.5,
+		with(
+			machineBlock(COAL, SLATE),
+			{ line(58, 22, 42, 50, 14, main), line(42, 50, 60, 50, 14, main), line(58, 52, 44, 80, 14, dark) }
+		)
 	)
 end)
 
 add("sorter", MINT, function(main, dark)
-	return {
+	return move(0, -4, {
 		line(20, 22, 50, 54, 20, main),
 		line(80, 22, 50, 54, 20, main),
 		box(50, 24, 76, 20, main, 0, 0.5),
 		line(50, 54, 50, 88, 20, dark),
-	}
+	})
 end)
 
 -- A tube end: a ring with an arrow into it (in) or out of it (out).
 local function tube(isIn: boolean): Draw
 	return function(main, dark, light)
 		local tip, tail = if isIn then 30 else 14, if isIn then 86 else 64
-		return {
+		return move(0, if isIn then 7.1 else 18.1, {
 			ring(50, 30, 70, 14, main),
 			disc(50, 30, 34, dark),
 			line(50, tail, 50, tip + 20, 16, light),
 			line(50, tip, 34, tip + 18, 14, light),
 			line(50, tip, 66, tip + 18, 14, light),
-		}
+		})
 	end
 end
 
@@ -663,15 +691,15 @@ add("tube_in", PURPLE, tube(true))
 add("tube_out", PINK, tube(false))
 
 add("core", GOLD, function(main, dark, light)
-	return {
-		box(50, 92, 16, 16, light, 45, 0.1),
+	return move(0, -1.6, {
+		box(50, 90, 16, 16, light, 45, 0.1),
 		box(50, 80, 26, 16, dark),
 		box(50, 68, 42, 16, main),
 		box(50, 56, 58, 16, dark),
 		box(50, 26, 78, 48, main),
 		box(50, 26, 50, 26, INK, 0, 0.5),
 		box(50, 26, 38, 14, CYAN, 0, 0.5),
-	}
+	})
 end)
 
 -- Items ---------------------------------------------------------------------
@@ -697,9 +725,13 @@ local ITEMS: { [string]: { draw: Draw, color: string } } = {
 	prism_lens = { draw = lens, color = "3FE0FF" },
 	sun_prism = {
 		draw = function(main, dark, light)
-			return with(
-				gem(CYAN, BLUE, WHITE),
-				{ box(50, 84, 70, 18, main), box(50, 92, 50, 10, dark), box(40, 82, 20, 6, light) }
+			return move(
+				0,
+				-3.6,
+				with(
+					gem(CYAN, BLUE, WHITE),
+					{ box(50, 84, 70, 18, main), box(50, 92, 50, 10, dark), box(40, 82, 20, 6, light) }
+				)
 			)
 		end,
 		color = "FFC931",
@@ -755,6 +787,54 @@ end
 
 function Icons.exists(name: string): boolean
 	return icons[name] ~= nil
+end
+
+-- Every icon drawn from shapes, by name, sorted.
+function Icons.names(): { string }
+	local names = {}
+	for name in icons do
+		table.insert(names, name)
+	end
+	table.sort(names)
+	return names
+end
+
+export type Bounds = { left: number, top: number, right: number, bottom: number }
+
+-- The box around what one shape draws, on the canvas, with `outline` added all round. Text isn't measured: how big a
+-- glyph is drawn depends on the font, so a text shape counts as nothing.
+function Icons.shapeBounds(shape: Shape, outline: number): Bounds?
+	if shape.kind == "text" then
+		return nil
+	end
+	-- A box with rounded corners, turned: its straight middle turns, and the corners add their radius all round.
+	local radius = math.min(shape.corner, 0.5) * math.min(shape.width, shape.height)
+	local angle = math.rad(shape.rotation)
+	local cos, sin = math.abs(math.cos(angle)), math.abs(math.sin(angle))
+	local halfWidth, halfHeight = shape.width / 2 - radius, shape.height / 2 - radius
+	local reachX = cos * halfWidth + sin * halfHeight + radius + outline
+	local reachY = sin * halfWidth + cos * halfHeight + radius + outline
+	return { left = shape.x - reachX, top = shape.y - reachY, right = shape.x + reachX, bottom = shape.y + reachY }
+end
+
+-- The box around everything an icon draws, on its 100 x 100 canvas, with `outline` added all round (0 for the fills
+-- alone, Icons.OUTLINE with their outline). nil when it's only text.
+function Icons.bounds(name: string, outline: number): Bounds?
+	local all: Bounds? = nil
+	for _, shape in Icons.get(name) do
+		local one = Icons.shapeBounds(shape, outline)
+		if one then
+			all = if all
+				then {
+					left = math.min(all.left, one.left),
+					top = math.min(all.top, one.top),
+					right = math.max(all.right, one.right),
+					bottom = math.max(all.bottom, one.bottom),
+				}
+				else one
+		end
+	end
+	return all
 end
 
 return Icons

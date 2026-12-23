@@ -12,6 +12,7 @@ local TweenService = game:GetService("TweenService")
 local Button = require("./components/Button")
 local Comfort = require("../state/Comfort")
 local Icon = require("./components/Icon")
+local KeyHint = require("./components/KeyHint")
 local Kit = require(ReplicatedStorage.Shared.Kit)
 local Label = require("./components/Label")
 local Motion = require("./Motion")
@@ -129,6 +130,7 @@ local function Logo(sizes: Sizes): any
 				color = Theme.colors.ink,
 				TextTransparency = 0.15,
 				AnchorPoint = Vector2.new(0.5, 0.5),
+				-- offset: a drop shadow, drawn below the letter on purpose.
 				Position = UDim2.new(0.5, 0, 0.5, math.floor(textSize * 0.08)),
 				Size = UDim2.fromScale(1, 1),
 			}),
@@ -347,6 +349,13 @@ return function(props: Props): any
 				Position = UDim2.fromScale(0.5, 0.78),
 				Size = UDim2.fromOffset(sizes.button.X, sizes.button.Y),
 				onActivated = props.onPlay,
+				-- A on a gamepad, before the word. The keyboard's Enter and Space need no keycap.
+				KeyHint({
+					action = "Start",
+					size = math.floor(sizes.buttonText * 1.1),
+					gamepadOnly = true,
+					LayoutOrder = -1,
+				}),
 			}),
 		})
 	end

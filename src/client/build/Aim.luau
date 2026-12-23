@@ -9,6 +9,7 @@ local UserInputService = game:GetService("UserInputService")
 local Grid = require(ReplicatedStorage.Shared.sim.Grid)
 local GridRay = require(script.Parent.Parent.factory.GridRay)
 local SimClient = require(script.Parent.Parent.sim.SimClient)
+local Viewport = require("../ui/Viewport")
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
 
 -- Further than this from the player, they're looking at the horizon rather than the floor.
@@ -36,7 +37,9 @@ end
 
 -- The middle of the screen, and the mouse, in the viewport's pixels.
 function Aim.centre(): Vector2
-	return workspace.CurrentCamera.ViewportSize / 2
+	-- A Studio capture that lays the UI out for a smaller screen in the top left aims at the middle of that.
+	local pretend = Viewport.pretend()
+	return if pretend then pretend / 2 else workspace.CurrentCamera.ViewportSize / 2
 end
 
 function Aim.mouse(): Vector2

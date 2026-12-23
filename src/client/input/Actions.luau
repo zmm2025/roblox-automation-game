@@ -13,6 +13,8 @@ export type Action = {
 	-- The first binding in each list is the one shown to players.
 	keyboard: { Binding },
 	gamepad: { Binding },
+	-- Its gamepad buttons work while a gamepad's selection is on a screen or the HUD, too. See `padApart`.
+	menus: boolean?,
 }
 
 export type Context = {
@@ -23,7 +25,23 @@ export type Context = {
 	sink: boolean,
 	-- Only made in Studio, for developers: never in a live game.
 	studio: boolean?,
+	-- Its gamepad buttons, but for the actions with `menus`, go in a context of their own (its name and "Pad"), which
+	-- is off while a gamepad's selection is on a screen or the HUD: the d-pad moves the selection then, and nothing in
+	-- the world.
+	padApart: boolean?,
 	actions: { Action },
+}
+
+-- What is on the screen, for which contexts are on.
+export type State = {
+	-- The title on joining.
+	opening: boolean,
+	-- A screen is open.
+	screen: boolean,
+	-- A gamepad's selection is on the HUD, with no screen open.
+	focus: boolean,
+	building: boolean,
+	finale: boolean,
 }
 
 local Key = Enum.KeyCode
@@ -45,11 +63,12 @@ local build = {
 	action("Rotate", on(Key.R), on(Key.ButtonX)),
 	-- No key of its own: a tool's own key again, a right-click tap, Esc (see Input) or B put a tool away.
 	action("Cancel", {}, on(Key.ButtonB)),
+	-- L2 is the gamepad's hand for taking things away: with R2 it removes, with X it clears.
 	action("Remove", on(Key.X), on(Key.ButtonR2, Key.ButtonL2)),
 	action("Upgrade", on(Key.F), on(Key.ButtonY)),
 	action("Move", on(Key.G), on(Key.DPadRight)),
 	-- Ctrl+Z is Undo.
-	action("Clear", on(Key.Z)),
+	action("Clear", on(Key.Z), on(Key.ButtonX, Key.ButtonL2)),
 	action("Copy", { { key = Key.C }, { key = Key.MouseMiddleButton } }, on(Key.DPadDown)),
 	action("Undo", {
 		{ key = Key.Z, modifier = Key.LeftControl },
@@ -57,19 +76,27 @@ local build = {
 	}, on(Key.DPadLeft)),
 }
 
+local function inMenus(entry: Action): Action
+	entry.menus = true
+	return entry
+end
+
 local play = {
 	action("ToggleBuild", on(Key.B), on(Key.DPadUp)),
 	-- The mouse and touch do this too, where they point.
 	action("Mine", on(Key.E), on(Key.ButtonX)),
-	-- The last menu used: a gamepad's way into the menus. The keyboard has a key for each.
-	action("OpenMenu", {}, on(Key.ButtonSelect)),
-	-- Only on a gamepad, as the d-pad moves around inside screens. With a mouse, the gear button.
+	-- A gamepad's way to the HUD's buttons: puts its selection on the menu, at the button of the last menu used (on the
+	-- build bar's More in build mode), and takes it off again. In a screen, closes it. The keyboard has a key for each.
+	inMenus(action("OpenMenu", {}, on(Key.ButtonSelect))),
+	-- Only on a gamepad. With a mouse, the gear button.
 	action("OpenSettings", {}, on(Key.DPadDown)),
 	-- In build mode, C copies and Y upgrades instead.
-	action("OpenCodex", on(Key.C), on(Key.ButtonY)),
+	inMenus(action("OpenCodex", on(Key.C), on(Key.ButtonY))),
 	action("OpenShop", on(Key.V)),
 	-- Outside build mode: the Upgrade button on the card that is up, else into build mode with the Upgrade tool on.
 	action("UpgradeHere", on(Key.F), on(Key.DPadRight)),
+	-- Outside build mode: the Pause button on the card that is up. A mouse or a finger presses the button itself.
+	action("PauseHere", {}, on(Key.DPadLeft)),
 	-- Outside build mode: into build mode with that tool on. The same key again goes back out (see BuildMode).
 	action("RemoveHere", on(Key.X)),
 	action("MoveHere", on(Key.G)),
@@ -83,11 +110,12 @@ end
 local Actions = {}
 
 Actions.contexts = {
-	-- Always on.
-	{ name = "Play", priority = 1000, sink = false, actions = play },
-	-- On in build mode.
+	-- On but for the title.
+	{ name = "Play", priority = 1000, sink = false, padApart = true, actions = play },
+	-- On in build mode, while the gamepad's selection is not on the HUD.
 	{ name = "Build", priority = 2000, sink = true, actions = build },
-	-- On while a screen is open.
+	-- On while a screen is open, or a gamepad's selection is on the HUD: B closes the screen, or takes the selection
+	-- off the HUD.
 	{
 		name = "Menu",
 		priority = 3000,
@@ -140,6 +168,91 @@ end
 
 function Actions.find(name: string): Action
 	return byName[name] or error(`No input action called "{name}"`)
+end
+
+-- The contexts as Input makes them, with the gamepad buttons of a `padApart` context in one of their own.
+function Actions.made(): { Context }
+	local made = {}
+	for _, context in Actions.contexts do
+		if not context.padApart then
+			table.insert(made, context)
+			continue
+		end
+		local main, pad = {}, {}
+		for _, entry in context.actions do
+			if entry.menus then
+				table.insert(main, entry)
+			else
+				table.insert(main, { name = entry.name, keyboard = entry.keyboard, gamepad = {} })
+				if #entry.gamepad > 0 then
+					table.insert(pad, { name = entry.name, keyboard = {}, gamepad = entry.gamepad })
+				end
+			end
+		end
+		table.insert(
+			made,
+			table.freeze({
+				name = context.name,
+				priority = context.priority,
+				sink = context.sink,
+				studio = context.studio,
+				actions = main,
+			}) :: any
+		)
+		table.insert(
+			made,
+			table.freeze({
+				name = `{context.name}Pad`,
+				priority = context.priority,
+				sink = context.sink,
+				actions = pad,
+			}) :: any
+		)
+	end
+	return made
+end
+
+-- Which of the contexts Input makes are on.
+function Actions.enabled(state: State): { [string]: boolean }
+	local selecting = state.screen or state.focus
+	return {
+		Play = not state.opening,
+		PlayPad = not state.opening and not selecting,
+		Title = state.opening,
+		Build = state.building and not selecting,
+		Menu = selecting,
+		Cinematic = state.finale,
+		Dev = true,
+	}
+end
+
+-- The actions a gamepad button (held with `modifier`, if any) sets off, highest priority first, as Roblox's input
+-- actions would. Empty when nothing takes it, such as the d-pad while it moves a selection. For tests.
+function Actions.resolve(state: State, key: Enum.KeyCode, modifier: Enum.KeyCode?): { string }
+	local live = Actions.enabled(state)
+	local made = Actions.made()
+	table.sort(made, function(a, b)
+		return a.priority > b.priority
+	end)
+	local fired = {}
+	for _, context in made do
+		if not live[context.name] then
+			continue
+		end
+		local took = false
+		for _, entry in context.actions do
+			for _, binding in entry.gamepad do
+				if binding.key == key and binding.modifier == modifier then
+					table.insert(fired, entry.name)
+					took = true
+				end
+			end
+		end
+		if took and context.sink then
+			break
+		end
+	end
+	return fired
 end
 
 return Actions

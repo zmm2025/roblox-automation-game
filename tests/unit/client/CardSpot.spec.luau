@@ -25,6 +25,7 @@ local SCREENS: { Screen } = {
 	{ name = "a tablet", width = 1180, height = 820, touch = true },
 	{ name = "a phone", width = 844, height = 390, touch = true },
 	{ name = "a small phone", width = 667, height = 375, touch = true },
+	{ name = "a wide phone with a short screen", width = 780, height = 360, touch = true },
 }
 
 -- The notice lane's width: see hud/Lane.
@@ -117,6 +118,70 @@ describe("CardSpot", function()
 			expect(table.concat(coveredBy(hud, spot, size), ", ")).toBe("")
 			expect(onScreen(hud, spot, size)).toBe(true)
 		end)
+
+		if screen.touch and screen.height < 600 then
+			it(`keeps the part card off the ghost and on the screen while building, on {screen.name}`, function()
+				local hud = hudFor(screen, true)
+				local size = sizeOf(hud, PART)
+				local middle = { x = hud.screen.x / 2, y = hud.screen.y / 2 }
+				-- A Forge's ghost, with a cell round it, in the middle where a touch aims, and where a tap may pin one: low,
+				-- left of the middle, and right, by the cards.
+				for _, at in
+					{
+						middle,
+						{ x = hud.screen.x * 0.35, y = hud.screen.y * 0.65 },
+						{ x = hud.screen.x * 0.62, y = hud.screen.y * 0.4 },
+						{ x = hud.screen.x * 0.3, y = hud.screen.y * 0.4 },
+					}
+				do
+					local ghost = { left = at.x - 60, top = at.y - 50, right = at.x + 60, bottom = at.y + 50 }
+					local spot = CardSpot.building(hud, size, ghost)
+					local card =
+						{ left = spot.left, top = spot.top, right = spot.left + size.x, bottom = spot.top + size.y }
+					expect(HudLayout.overlaps(card, ghost)).toBe(false)
+					expect(onScreen(hud, spot, size)).toBe(true)
+				end
+			end)
+
+			it(`keeps the part card off the middle of a ghost too big to clear, on {screen.name}`, function()
+				local hud = hudFor(screen, true)
+				local size = sizeOf(hud, PART)
+				local middle = { x = hud.screen.x / 2, y = hud.screen.y / 2 }
+				-- A 3 by 3 machine close to the camera, or a long belt drag, with its ring.
+				for _, ghostSize in { { x = 320, y = 200 }, { x = 420, y = 260 } } do
+					local ghost = {
+						left = middle.x - ghostSize.x / 2,
+						top = middle.y - ghostSize.y / 2,
+						right = middle.x + ghostSize.x / 2,
+						bottom = middle.y + ghostSize.y / 2,
+					}
+					local spot = CardSpot.building(hud, size, ghost)
+					local card =
+						{ left = spot.left, top = spot.top, right = spot.left + size.x, bottom = spot.top + size.y }
+					local centre =
+						{ left = middle.x - 30, top = middle.y - 30, right = middle.x + 30, bottom = middle.y + 30 }
+					expect(HudLayout.overlaps(card, centre)).toBe(false)
+					expect(onScreen(hud, spot, size)).toBe(true)
+				end
+			end)
+
+			it(
+				`keeps the part card off the build bar beside a big ghost close to the camera, on {screen.name}`,
+				function()
+					local hud = hudFor(screen, true)
+					-- The Drill's card as Studio drew it on that phone, in design pixels.
+					local size = { x = 210, y = 104 }
+					local w, h = hud.screen.x, hud.screen.y
+					-- As seen in Studio at 780 by 360: a Drill's ghost from the camera's nose fills the middle and the right.
+					local ghost = { left = w * 0.36, top = 0, right = w * 0.74, bottom = h * 0.9 }
+					local spot = CardSpot.building(hud, size, ghost)
+					local card =
+						{ left = spot.left, top = spot.top, right = spot.left + size.x, bottom = spot.top + size.y }
+					expect(HudLayout.overlaps(card, hud.placed.bar :: any)).toBe(false)
+					expect(onScreen(hud, spot, size)).toBe(true)
+				end
+			)
+		end
 
 		it(`keeps a card beside something clear of the HUD and of the thing, on {screen.name}`, function()
 			local hud = hudFor(screen, false)

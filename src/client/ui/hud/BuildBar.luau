@@ -39,7 +39,7 @@ export type Props = {
 local SLOTS = Actions.slotCount
 
 local REGULAR = { status = 17, icon = 46, cost = 16, key = 22, label = 12 }
-local COMPACT = { status = 12, icon = 28, cost = 11, key = 13, label = 11 }
+local COMPACT = { status = 13, icon = 28, cost = 13, key = 13, label = 13 }
 
 type ToolButton = {
 	action: string,
@@ -108,7 +108,7 @@ local function targetLabel(action: string, target: Store.BuildTarget): string?
 		end
 		return if Upgrades.isLane(target.typeId) then nil else Strings.build.offer.top
 	elseif action == "Remove" and target.refund > 0 then
-		return `+{NumberFormat.cash(target.refund)}`
+		return Text.fill(Strings.hud.salePopup, { cash = NumberFormat.cash(target.refund) })
 	elseif action == "Rotate" then
 		return Strings.build.copy
 	end
@@ -245,6 +245,7 @@ function BuildBar.View(props: Props): any
 				end,
 				size = layout.icon,
 				AnchorPoint = Vector2.new(0.5, 0.5),
+				-- offset: centred in the room above the caption along the bottom, like the other slots' icons.
 				Position = UDim2.new(0.5, 0, 0.5, -layout.cost * 0.4),
 			}),
 			Label({
@@ -258,6 +259,14 @@ function BuildBar.View(props: Props): any
 			KeyHint({
 				action = `Slot{SLOTS}`,
 				size = layout.key,
+				Position = UDim2.fromOffset(-6, -6),
+				ZIndex = 4,
+			}),
+			-- A gamepad's Select puts its selection here, and A opens it.
+			KeyHint({
+				action = "OpenMenu",
+				size = layout.key,
+				gamepadOnly = true,
 				Position = UDim2.fromOffset(-6, -6),
 				ZIndex = 4,
 			}),
@@ -416,6 +425,22 @@ function BuildBar.View(props: Props): any
 				SortOrder = Enum.SortOrder.LayoutOrder,
 			}),
 			slots,
+		}),
+		-- L1 and R1 step through the slots on a gamepad: their buttons at either end, where the number keys show on a
+		-- keyboard.
+		KeyHint({
+			action = "PreviousSlot",
+			size = layout.key,
+			gamepadOnly = true,
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(0, -6, 1, -look.slotHeight / 2),
+		}),
+		KeyHint({
+			action = "NextSlot",
+			size = layout.key,
+			gamepadOnly = true,
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.new(1, 6, 1, -look.slotHeight / 2),
 		}),
 	}))
 end

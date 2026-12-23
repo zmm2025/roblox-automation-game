@@ -287,6 +287,8 @@ local function globalsFor(
 		_G = {},
 		-- For modules that only work colours out, such as the HUD's icons.
 		Color3 = (roblox :: any).Color3,
+		-- For modules that name keys and buttons, such as the input actions.
+		Enum = (roblox :: any).Enum,
 		warn = function(...)
 			print("warning:", ...)
 		end,

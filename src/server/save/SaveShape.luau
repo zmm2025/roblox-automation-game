@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Codex = require(ReplicatedStorage.Shared.rules.Codex)
 local Progress = require(ReplicatedStorage.Shared.rules.Progress)
+local Remembered = require(ReplicatedStorage.Shared.rules.Remembered)
 local SavedLayout = require(ReplicatedStorage.Shared.rules.SavedLayout)
 local Tracks = require(ReplicatedStorage.Shared.content.Upgrades)
 local Upgrades = require(ReplicatedStorage.Shared.rules.Upgrades)
@@ -30,6 +31,8 @@ export type Data = {
 	offlineRate: number,
 	seenAt: number,
 	vault: Vault.State,
+	-- The Build bar's order, the notes and tips already had, and the floor they were last on: see rules/Remembered.
+	remembered: Remembered.State,
 }
 
 -- Changes a save from one version into the next. Errors if it can't.
@@ -90,6 +93,7 @@ function SaveShape.blank(): Data
 		offlineRate = 0,
 		seenAt = 0,
 		vault = Vault.new(),
+		remembered = Remembered.new(),
 	}
 end
 

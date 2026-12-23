@@ -47,4 +47,6 @@ Flat screen icons use a thick dark `#150A2B` outline around the whole silhouette
 
 Draw new flat icons in [draw.mjs](../../assets/icon-art/draw.mjs), which writes the SVG beside it and renders each to a 256 x 256 PNG in `assets/source/icons` with headless Edge; then upload them with `node scripts/assets.mjs icons`. An icon the game tints, such as the Shiny mark, is drawn in greys: white becomes the colour it is given.
 
+Centre what an icon draws on its canvas. The atlas records each icon's drawn box, and the game centres that box rather than the canvas, so art drawn off centre still shows centred; `node scripts/assets.mjs check` (part of `check.mjs`) fails when an icon's drawing is more than 3% of the canvas off centre and nothing records it.
+
 Check a new icon at 20, 32 and 64 px on a dark (`#24125C`) and a mid (`#8A6FD6`) panel beside the icons near it. Two icons that mean different things never share a shape: Sparks is a four-point star shard and the Shiny mark an eight-ray starburst. The layer signs on the layer buttons (`layer_1` to `layer_6`) are a crystal shelf, a mushroom, a prism, a lava drop, a storm cloud with a bolt (not the bare bolt of power) and a star with twinkles (not the plain star of the Golden mark), each in its layer's colours.

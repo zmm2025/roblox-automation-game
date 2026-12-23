@@ -80,7 +80,7 @@ end
 
 -- A building with its Level: "Drill Level 2".
 function Wording.tier(id: string, tier: number): string
-	return `{Wording.building(id)} {lookUp(Strings.tiers, tier :: any)}`
+	return Text.fill(Strings.tiers.named, { name = Wording.building(id), tier = lookUp(Strings.tiers, tier :: any) })
 end
 
 function Wording.layer(number: number): string
@@ -100,7 +100,7 @@ type Goal = {
 -- A number of a building: "1 Drill", "4 Drills".
 local function buildings(id: string, count: number): string
 	local name = if count == 1 then Wording.building(id) else lookUp(Strings.orders.plural, id)
-	return `{count} {name}`
+	return Text.fill(Strings.orders.counted, { count = count, what = name })
 end
 
 -- The words for a goal: what to do, or with `done`, what was done.
@@ -214,7 +214,7 @@ function Wording.reward(key: string): (string, string)
 	end
 	local building, tier = string.match(key, "^(.+)_mk(%d+)$")
 	if building and tier then
-		return `{Wording.building(building)} {lookUp(Strings.tiers, tonumber(tier) :: any)}`, building
+		return Wording.tier(building, tonumber(tier) :: number), building
 	end
 	if key == "codex" then
 		-- What it really unlocks: the Collection is open from the start, and this turns on the luck it gives.
@@ -228,6 +228,12 @@ function Wording.reward(key: string): (string, string)
 		return lookUp(Strings.orders.rewards, key), REWARD_ICONS[key] or (if made then made.item else "bolt")
 	end
 	return Wording.building(key), key
+end
+
+-- What a boosted recipe makes, more than one of it, to go after how many: "Solar Crowns" after "2x". The recipe's own
+-- name ("Double Solar Crowns") already says how many, so it is not used there.
+function Wording.made(recipe: string): string
+	return (Strings.orders.made :: any)[recipe] or (Wording.reward(recipe))
 end
 
 -- The line on a quest's card that says what it unlocks: every unlock when there are two, and the first two and how many

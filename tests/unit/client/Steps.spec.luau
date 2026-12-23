@@ -158,6 +158,27 @@ describe("upgrading", function()
 		expect((step :: Steps.Step).id).toBe("place_part")
 		expect((step :: Steps.Step).pick).toBe("forge")
 	end)
+
+	it("sends the player home for a Forge, from another floor", function()
+		local _, step = Steps.current({ "upgrade" }, state({ goal = GOAL, lower = 2, partFloor = 1, isHome = false }))
+		expect((step :: Steps.Step).id).toBe("go_home")
+	end)
+
+	-- Layers 4 and 6 ask for Generators at a Level, and those are on layer 4.
+	it("sends the player to the floor of what to upgrade, at its button, and points at it there", function()
+		local goal = { kind = "have", id = "generator", count = 5, tier = 2 }
+		local away = { goal = goal, lower = 3, partFloor = 4, isHome = true, standing = 1 }
+		local _, step = Steps.current({ "upgrade" }, state(away))
+		expect((step :: Steps.Step).id).toBe("go_part")
+		expect((step :: Steps.Step).anchor).toBe("floor4")
+		expect((step :: Steps.Step).target).toBe(nil)
+
+		local there = { goal = goal, lower = 3, partFloor = 4, isHome = false, standing = 4 }
+		_, step = Steps.current({ "upgrade" }, state(there))
+		expect((step :: Steps.Step).id).toBe("upgrade_part")
+		expect((step :: Steps.Step).target).toBe("upgrade")
+		expect((step :: Steps.Step).part).toBe("generator")
+	end)
 end)
 
 describe("deeper steps", function()

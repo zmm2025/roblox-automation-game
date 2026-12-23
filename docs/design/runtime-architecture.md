@@ -159,6 +159,36 @@ Generated network code is not committed; it is produced by the build, test, and 
 - **Visible item caps:** capped by quality tier (`150` / `400` / `900`). Selection priority: the floor the camera is on, nearest lanes first, then adjacent floors. Items beyond the cap are simply not drawn. The tier adjusts automatically from measured frame time (drop a tier after `3` seconds under `40` fps; rise after `20` seconds over `55` fps) and can be forced in settings.
 - **Effects:** sale coins, variant beams, and machine puffs are triggered from the local sim's per-tick events for subscribed plots, restricted to the camera's floor and budgeted per second.
 
+### 4.2.1 Performance
+
+Measured in a Studio playtest with `tools/perf` (see its [README](../../tools/perf/README.md)): the simulated player's end-of-game factory placed on one plot, a Meteor Shower running and quality fixed at tier 3. `src/client/FrameProbe.luau` times every per-frame loop of the client by name; it only runs in Studio when `workspace.FrameProbe` is set before the playtest. The other five plots were empty, because a Studio playtest simulates one player.
+
+Where the client's script time goes, in order, on the busiest floor:
+
+1. **Factory view** (`FactoryView` frame): moving the items is most of it, then the belt arrows and the machines.
+2. **Hover card and picking** (`Inspect`): finding what the pointer is on, every frame the pointer is over the world.
+3. **Local simulation and per-tick drawing** (`SimClient`): the simulation itself is cheap; placing the items for the new tick is most of it.
+4. **World pulses** (`WorldEffects`): the glow running up every part tagged `WorldPulse`, 20 times a second.
+
+What grows with the factory is items moved, belt arrows and machine glows, all already culled to the camera's floor and the ones next to it. Rules that keep the frame cheap:
+
+- **Skip what can't be seen, when it catches up by itself.** Pulses, spinners and bobbers depend only on the time, so ones off the screen are not touched and are right again on the first frame they could be seen (`world/InView`, with `Eye.cone`'s margin for the camera turning). Pulses step 20 times a second, so after the camera cuts to another view (it moves over 16 studs or turns over 8 degrees between two steps), every pulsing part is given its colour once.
+- **No CFrame where a position will do.** Searches over every item (what the pointer is on) lerp positions, not CFrames.
+- **Budget the rest.** Items and belt arrows are capped by quality tier, and far or unseen items are moved less often (see above).
+
+Before and after the three fixes, measured back to back in one Studio turn: the same code with and without them, the same scene (542 buildings on four floors, about 520 items drawn, 612 pulsing parts), Studio on a hidden desktop and the processors 20 to 31% busy from other work just before each run. The times are milliseconds of script a frame. Other work still came and went during the runs, so each change is given against the systems it did not touch (the load).
+
+| On the busiest floor | Before (ms) | After (ms) | After / before, for the same load |
+| --- | ---: | ---: | ---: |
+| World pulses (`WorldEffects`) | 1.55 | 0.17 | 0.14 |
+| Spinning and bobbing props (`Spinners`) | 0.27 | 0.04 | 0.17 |
+| Items under the pointer (`Inspect`) | 0.62 | 0.40 | 0.79 |
+| Everything else | 8.54 | 7.06 | 1 (the load, 0.83) |
+
+An earlier pair of runs on a busier PC gave 0.15, 0.12 and 0.56 for the same three. Looking straight down the shaft from the Top Level, almost every pulsing part is on screen, and these did not change (1.00, 0.98 and 1.09). On the busiest floor with Visual FX on Minimal, the spinners (0.38) and the item search (0.68) got cheaper but the pulses hardly did (0.90, and 0.97 in the earlier pair); that is not explained yet. A Lua heap that went from 812 to 835 MB in five minutes, in one baseline run, is too little from one run to call a leak.
+
+The hover card is refreshed four times a second while it is up, and about 200 interface objects a second are made and destroyed inside it (mostly `ImageLabel`s), more than everything else put together. Its time is small (0.3 to 0.7 ms a frame), but the churn feeds the garbage collector; making the card keep its rows is the next thing to try.
+
 ### 4.3 Build mode
 
 - The client runs `Placement.canPlace` against its mirror sim for instant ghost feedback, then sends a `BuildRequest` through `BuildClient`. Each `BuildClient` request exposes `onAnswer` (fired when `BuildResult` returns the server's decision and tick) and `onApplied` (fired when the mirror sim reaches that tick and applies the change). The ghost stays visible as a pending building until `onApplied` fires (normally `0.3` to `0.5 s`); a failed `BuildResult` in `onAnswer` removes it with a shake and displays the reason.
@@ -192,7 +222,7 @@ Everything the HUD displays flows through `src/client/state/Store`. Network hand
 
 `SaveShape` has the shape, its version number, and the migrations that bring old saves up to date, in order. Anything missing from a save is filled in from a new player's, so adding something doesn't need a migration.
 
-- **Saved:** `wallet`, `progress`, `upgrades`, `codex`, `settings`, the `factory`, `blueprints` (the floors kept across a Recore, packed like the factory), the Offline Vault's contents, `offlineRate`, and `seenAt`, when the save was last written.
+- **Saved:** `wallet`, `progress`, `upgrades`, `codex`, `settings`, the `factory`, `blueprints` (the floors kept across a Recore, packed like the factory), the Offline Vault's contents, `offlineRate`, `seenAt`, when the save was last written, and `remembered` (`rules/Remembered`): the Build bar's building ids by slot, the ids of the guide's notes and tips already had, and the floor the player was last on. The client sends `remembered` (`SetRemembered`) 2 s after it changes; the server keeps only building, note and tip ids from the content tables and a floor there is, and sends it back (`Remembered`) as they arrive.
 - **The factory:** a list of buildings for each floor, in the order they were placed, as `{ typeId, x, z, rot, tier, setting }`. The setting is a Sorter's filter or another building's `config`, and left out when it's 0. Ids are strings, so the content tables can change order. 500 buildings take about 10 KB.
 - **Not saved:** items on belts, machine buffers, timed boosts, the backpack's contents, and the variant clock. A returning factory starts empty and refills within seconds.
 

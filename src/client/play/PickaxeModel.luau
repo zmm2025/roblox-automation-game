@@ -8,6 +8,7 @@ local RunService = game:GetService("RunService")
 
 local Content = require(ReplicatedStorage.Shared.content.Content)
 local Pieces = require(script.Parent.Parent.factory.Pieces)
+local FrameProbe = require("../FrameProbe")
 
 type Holder = {
 	character: Model,
@@ -156,7 +157,7 @@ function PickaxeModel.start()
 	for _, player in Players:GetPlayers() do
 		add(player)
 	end
-	RunService.PreSimulation:Connect(step)
+	RunService.PreSimulation:Connect(FrameProbe.wrap("play.PickaxeModel", step))
 end
 
 return PickaxeModel

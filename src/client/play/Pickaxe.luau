@@ -28,6 +28,7 @@ local Theme = require("../ui/Theme")
 local Veins = require("./Veins")
 local Visuals = require(ReplicatedStorage.Shared.content.Visuals)
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
+local FrameProbe = require("../FrameProbe")
 
 -- A node within reach, or a meteor or the Giant Geode.
 type Target = { plotIndex: number, floor: number, node: number, strike: number?, at: Vector3? }
@@ -363,7 +364,7 @@ function Pickaxe.start()
 	UserInputService.WindowFocusReleased:Connect(letGo)
 	Net.MineResult.on(hearResult)
 	Net.StrikeResult.on(hearStrike)
-	RunService.Heartbeat:Connect(step)
+	RunService.Heartbeat:Connect(FrameProbe.wrap("play.Pickaxe", step))
 end
 
 -- Holds the pickaxe's key down, or lets go of it. For tests.

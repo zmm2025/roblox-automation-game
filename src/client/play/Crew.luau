@@ -12,6 +12,7 @@ local Effects = require(script.Parent.Parent.factory.Effects)
 local Popups = require("./Popups")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Visuals = require(ReplicatedStorage.Shared.content.Visuals)
+local FrameProbe = require("../FrameProbe")
 
 export type Hitter = { user: number, x: number, y: number, z: number }
 
@@ -101,7 +102,7 @@ end
 function Crew.hits(hitters: { Hitter }, centre: Vector3, size: number)
 	if not started then
 		started = true
-		RunService.Heartbeat:Connect(frame)
+		RunService.Heartbeat:Connect(FrameProbe.wrap("play.Crew", frame))
 	end
 	local color = Colors.glow(Visuals.events.giantGeode)
 	for _, hitter in hitters do

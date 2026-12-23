@@ -20,6 +20,7 @@ local Sim = require(ReplicatedStorage.Shared.sim.Sim)
 local SyncConfig = require(ReplicatedStorage.Shared.net.SyncConfig)
 local Types = require(ReplicatedStorage.Shared.sim.Types)
 local Wire = require(ReplicatedStorage.Shared.net.Wire)
+local FrameProbe = require("../FrameProbe")
 
 type Event<T...> = {
 	Fire: (self: any, T...) -> (),
@@ -372,7 +373,7 @@ function SimClient.start()
 			plot.mirror:hearHash(message.tick, message.hash)
 		end
 	end)
-	RunService.Heartbeat:Connect(step)
+	RunService.Heartbeat:Connect(FrameProbe.wrap("sim.SimClient", step))
 end
 
 return SimClient

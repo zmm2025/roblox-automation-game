@@ -9,8 +9,11 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Comfort = require("../state/Comfort")
+local Eye = require("../factory/Eye")
+local InView = require("./InView")
 local LayerPalettes = require(ReplicatedStorage.Shared.LayerPalettes)
 local Visuals = require(ReplicatedStorage.Shared.content.Visuals)
+local FrameProbe = require("../FrameProbe")
 
 local WorldEffects = {}
 
@@ -24,11 +27,26 @@ local BRIGHT = Color3.new():Lerp(Color3.new(1, 1, 1), Visuals.glowBrightness)
 
 -- The colour each pulsing part was built with, or has been given since.
 local colors: { [BasePart]: Color3 } = {}
+-- Where each pulsing part is and how far it reaches from there, for telling whether it could be on screen. They are
+-- the floors and walls of the world, so they stay put, but for a Core that grows: that gives its parts a new colour
+-- too, which looks at them again. The slack covers a part that bobs or turns.
+type Shape = { position: Vector3, radius: number }
+local shapes: { [BasePart]: Shape } = {}
+local SLACK_STUDS = 4
+-- After the camera jumps or turns this far between two steps, as it does when it cuts to another view, every part is
+-- given its colour once, so that nothing shows the colour it had when it was last on screen.
+local JUMP_STUDS = 16
+local TURN_COSINE = math.cos(math.rad(8))
+
+local function shapeOf(part: BasePart): Shape
+	return { position = part.Position, radius = part.Size.Magnitude / 2 + SLACK_STUDS }
+end
 
 -- Gives a pulsing part another colour to pulse from.
 function WorldEffects.setPulseColor(part: BasePart, color: Color3)
 	if colors[part] then
 		colors[part] = color
+		shapes[part] = shapeOf(part)
 	end
 	part.Color = color
 end
@@ -37,6 +55,7 @@ local function startPulses()
 	local function add(instance: Instance)
 		if instance:IsA("BasePart") then
 			colors[instance] = instance.Color
+			shapes[instance] = shapeOf(instance)
 		end
 	end
 	for _, instance in CollectionService:GetTagged(PULSE_TAG) do
@@ -45,25 +64,39 @@ local function startPulses()
 	CollectionService:GetInstanceAddedSignal(PULSE_TAG):Connect(add)
 	CollectionService:GetInstanceRemovedSignal(PULSE_TAG):Connect(function(instance)
 		colors[instance :: BasePart] = nil
+		shapes[instance :: BasePart] = nil
 	end)
 
 	local elapsed = 0
-	RunService.Heartbeat:Connect(function(dt)
+	local lastEye, lastLook = Vector3.zero, Vector3.zero
+	RunService.Heartbeat:Connect(FrameProbe.wrap("world.WorldEffects", function(dt)
 		elapsed += dt
 		if elapsed < PULSE_STEP then
 			return
 		end
 		elapsed = 0
+		local camera = workspace.CurrentCamera
+		local eye = if camera then camera.CFrame.Position else Eye.position
+		local look = Eye.look
+		local everything = (eye - lastEye).Magnitude > JUMP_STUDS or look:Dot(lastLook) < TURN_COSINE
+		lastEye, lastLook = eye, look
 		local clock = os.clock() / PULSE_SECONDS
 		for part, color in colors do
-			local wave = math.sin((clock - part.Position.Y / PULSE_STUDS) * 2 * math.pi)
+			-- One that can't be on screen keeps its colour until it could be. Its colour depends only on the time, so it
+			-- is right again from the next step on.
+			local shape = shapes[part]
+			local from = shape.position - eye
+			if not everything and not InView.could(from:Dot(look), from.Magnitude, shape.radius, Eye.cone) then
+				continue
+			end
+			local wave = math.sin((clock - shape.position.Y / PULSE_STUDS) * 2 * math.pi)
 			if wave >= 0 then
 				part.Color = color:Lerp(BRIGHT, wave * 0.6)
 			else
 				part.Color = color:Lerp(Color3.new(), -wave * 0.3)
 			end
 		end
-	end)
+	end))
 end
 
 -- What floats in the air around the camera: dust in the mine, spores in the hollow, glints in the rift, embers in the
@@ -84,12 +117,12 @@ local function startAir(): (layer: number) -> ()
 	air.Parent = part
 	part.Parent = workspace
 
-	RunService.Heartbeat:Connect(function()
+	RunService.Heartbeat:Connect(FrameProbe.wrap("world.WorldEffects", function()
 		local camera = workspace.CurrentCamera
 		if camera then
 			part.CFrame = CFrame.new(camera.CFrame.Position)
 		end
-	end)
+	end))
 	return function(layer)
 		local look = LayerPalettes[layer].air
 		air.Color = ColorSequence.new(Color3.fromHex(look.from), Color3.fromHex(look.to))

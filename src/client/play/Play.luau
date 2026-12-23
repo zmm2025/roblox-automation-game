@@ -8,13 +8,16 @@ local BackedUpTip = require("./BackedUpTip")
 local CodexState = require("./CodexState")
 local EdgePointer = require("./EdgePointer")
 local EventWatch = require("./EventWatch")
+local Focus = require("../input/Focus")
 local Net = require(ReplicatedStorage.Net)
 local Items = require(script.Parent.Parent.factory.Items)
+local Leaderboards = require("./Leaderboards")
 local Mixer = require("../juice/Mixer")
 local Pickaxe = require("./Pickaxe")
 local PlayerState = require("./PlayerState")
 local PowerWatch = require("./PowerWatch")
 local Presence = require("../state/Presence")
+local Remembered = require("../state/Remembered")
 local Reveals = require("./Reveals")
 local Sales = require("./Sales")
 local SorterTags = require("./SorterTags")
@@ -143,16 +146,51 @@ local function addDebugCommands()
 	end)
 	SimDebugClient.add("closeScreen", Store.closeScreen)
 	SimDebugClient.add("dismissMoment", Store.dismissMoment)
-	-- Lays the UI out as if the screen were this size, and a touch screen if `touch`, for captures of both layouts.
+	-- Shows the Welcome Back screen with this much cash stored over this many hours, for captures, or puts it away with
+	-- nothing claimed.
+	SimDebugClient.add("vault", function(cash: number?, hours: number?)
+		Store.setVault(if cash then { cash = cash, seconds = (hours or 4) * 3600, cap = 8 * 3600 } else nil)
+	end)
+	-- Lays the UI out as if the screen were this size, and a touch screen if `touch`, for captures of both layouts. A
+	-- touch screen also takes touch as the input, so keycaps and touch-only buttons show as they would on a phone.
 	SimDebugClient.add("pretend", function(width: number?, height: number?, touch: boolean?)
 		Viewport.pretendTouch(touch == true)
 		Viewport.pretend(if width and height then Vector2.new(width, height) else nil)
+		local preferred = UserInputService.PreferredInput
+		Store.setInputMode(
+			if touch == true or preferred == Enum.PreferredInput.Touch
+				then "touch"
+				elseif preferred == Enum.PreferredInput.Gamepad then "gamepad"
+				else "mouse"
+		)
 	end)
 	-- Holds the player away (false) or there (true), whatever they do, or with nil goes back to watching them.
 	SimDebugClient.add("presence", function(here: boolean?)
 		presence.forced = here
 		Store.here(Presence.here(presence, os.clock()))
 		return Store.here()
+	end)
+	-- Lays the HUD out for a gamepad (or "mouse" or "touch"), for captures of its button hints.
+	SimDebugClient.add("inputMode", function(mode: any)
+		Store.setInputMode(mode)
+		return Store.inputMode()
+	end)
+	-- What the game remembers (state/Remembered) and the Build bar now; with `hotbar`, remembers that row, as if from
+	-- an earlier visit, for testing what a rejoin lays out.
+	SimDebugClient.add("remembered", function(hotbar: { string }?)
+		if hotbar then
+			Remembered.setHotbar(hotbar)
+		end
+		local row = {}
+		for _, slot in Store.hotbar() do
+			table.insert(row, slot.buildingId)
+		end
+		return {
+			row = table.concat(row, " "),
+			hotbar = table.concat(Remembered.hotbar(), " "),
+			told = table.concat(Remembered.told(), " "),
+			floor = Remembered.floor() or 0,
+		}
 	end)
 	-- A find's card, a tip and the quest list, for captures of them.
 	SimDebugClient.add("find", Reveals.card)
@@ -161,6 +199,8 @@ local function addDebugCommands()
 	SimDebugClient.add("claimAll", function()
 		Net.ClaimAllRewards.fire()
 	end)
+	-- Puts a gamepad's selection on the HUD as Select does, for checks without a controller.
+	SimDebugClient.add("focus", Focus.enter)
 end
 
 function Play.init() end
@@ -172,6 +212,18 @@ local function followHideOthers()
 			local hide = Vide.untrack(Mixer.volumes).hideOthers
 			Items.drawOnly(if hide then SimClient.localPlot() or 0 else nil)
 			task.wait(HIDE_CHECK_SECONDS)
+		end
+	end)
+end
+
+-- The floor they are on is remembered once the title is over, so that they come back to it next time.
+local function followFloor()
+	task.spawn(function()
+		while true do
+			if Remembered.isLoaded() and not Store.opening() then
+				Remembered.setFloor(Store.currentFloor())
+			end
+			task.wait(1)
 		end
 	end)
 end
@@ -204,6 +256,8 @@ end
 function Play.start()
 	followHideOthers()
 	followPresence()
+	Remembered.start()
+	followFloor()
 	PlayerState.start()
 	Pickaxe.start()
 	Sales.start()
@@ -216,6 +270,7 @@ function Play.start()
 	BackedUpTip.start()
 	SorterTags.start()
 	Standout.start()
+	Leaderboards.start()
 	addDebugCommands()
 end
 
