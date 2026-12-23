@@ -9,6 +9,8 @@ const CUT = 0.5;
 const CENTRED = 0.5;
 // A box this close to its container's centre, but not within CENTRED, looks nudged off it by hand.
 const NUDGE = 6;
+// The layers that coins, Sparks and ore fly across (CoinBurst): two that pass each other were never meant to line up.
+const IN_FLIGHT = /\.Coins(Under)?$/;
 
 const centre = (rect, axis) => (axis === "x" ? rect.x + rect.w / 2 : rect.y + rect.h / 2);
 const start = (rect, axis) => (axis === "x" ? rect.x : rect.y);
@@ -52,6 +54,7 @@ export function findFaults(measured, tolerance = TOLERANCE) {
 		if (Math.abs(a - b) > tolerance) faults.push({ path: item.path, axis, a: round(a), b: round(b), off, why });
 	};
 	for (const container of measured.containers) {
+		if (IN_FLIGHT.test(container.path)) continue;
 		const items = container.items;
 		for (const axis of ["x", "y"]) {
 			// Things side by side along the other axis, overlapping on this one, share a centre line on this one: an

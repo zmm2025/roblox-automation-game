@@ -47,6 +47,17 @@ test("passes the title bar with its icon and title centred", () => {
 	assert.ok(result.pairs >= 3);
 });
 
+test("leaves alone coins that fly past each other", () => {
+	const coin = (x, y) => ({ kind: "icon", path: "Overlay.Root.Coins.Icon", box: box(x, y, 36, 36), drawn: box(x, y, 36, 36) });
+	const flying = (path) => ({
+		items: 2,
+		containers: [{ path, box: box(0, 0, 1280, 720), items: [coin(100, 100), coin(150, 113)] }],
+	});
+	assert.equal(findFaults(flying("Overlay.Root.Coins")).faults.length, 0);
+	assert.equal(findFaults(flying("Hud.Root.CoinsUnder")).faults.length, 0);
+	assert.ok(findFaults(flying("Hud.Root.Row")).faults.length > 0);
+});
+
 test("leaves alone an icon over a caption, and left-aligned text across", () => {
 	const measured = {
 		items: 2,
