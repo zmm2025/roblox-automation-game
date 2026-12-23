@@ -66,6 +66,7 @@ const steps = {
 	},
 	balance: () => run("node", ["scripts/balance.mjs", "check"]),
 	tools: () => run("node", ["--test", "tools/studio/process.test.mjs"]),
+	docs: () => run("node", ["scripts/docs.mjs"]),
 	build: buildPlace,
 };
 

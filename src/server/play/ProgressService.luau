@@ -7,6 +7,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 local Codex = require(ReplicatedStorage.Shared.rules.Codex)
 local EconomyService = require(script.Parent.EconomyService)
+local FrameProbe = require(script.Parent.Parent.sim.FrameProbe)
 local Lookup = require(ReplicatedStorage.Shared.rules.Lookup)
 local Net = require(ServerScriptService.Net)
 local PlayerData = require(script.Parent.PlayerData)
@@ -359,7 +360,7 @@ function ProgressService.start()
 	Net.BreakThrough.on(function(player)
 		ProgressService.breakThrough(player)
 	end)
-	RunService.Heartbeat:Connect(step)
+	RunService.Heartbeat:Connect(FrameProbe.wrap("progress", step))
 end
 
 return ProgressService

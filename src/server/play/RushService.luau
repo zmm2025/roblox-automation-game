@@ -7,6 +7,7 @@ local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local EconomyService = require(script.Parent.EconomyService)
+local FrameProbe = require(script.Parent.Parent.sim.FrameProbe)
 local Net = require(ServerScriptService.Net)
 local PlayerData = require(script.Parent.PlayerData)
 local PlotService = require(script.Parent.Parent.world.PlotService)
@@ -195,7 +196,7 @@ function RushService.init()
 end
 
 function RushService.start()
-	RunService.Heartbeat:Connect(function(dt)
+	RunService.Heartbeat:Connect(FrameProbe.wrap("rush", function(dt)
 		sinceStepped += dt
 		if sinceStepped < math.max(STEP_SECONDS, SyncConfig.PLAYER_SECONDS) then
 			return
@@ -205,7 +206,7 @@ function RushService.start()
 		for player, runner in runners do
 			step(player, runner, now)
 		end
-	end)
+	end))
 end
 
 return RushService
