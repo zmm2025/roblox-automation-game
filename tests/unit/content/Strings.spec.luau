@@ -134,7 +134,7 @@ describe("Strings", function()
 		expect(found).toEqual({})
 	end)
 
-	it("never says \"you can\", and never doubles an exclamation mark", function()
+	it('never says "you can", and never doubles an exclamation mark', function()
 		local found: { string } = {}
 		for _, entry in entries do
 			local lower = string.lower(entry.text)
@@ -144,5 +144,4 @@ describe("Strings", function()
 		end
 		expect(found).toEqual({})
 	end)
-end)
 end)
