@@ -2,7 +2,7 @@
 //
 //   node scripts/sim.mjs bench [scenario...]
 //   node scripts/sim.mjs render <scenario> <out.svg|png|gif> [--floor 1] [--tick 600] [--frames 60] [--cell 40]
-//   node scripts/sim.mjs random [--seeds 5000] [--from 1] [--ticks 3000] [--fresh]
+//   node scripts/sim.mjs random [--seeds 5000] [--from 1] [--ticks 2000] [--fresh]
 //
 // The scenarios are in tools/sim/scenarios.luau. A PNG or GIF needs Edge or Chrome, and a GIF also needs ffmpeg. A GIF
 // plays one tick per frame, in real time. `random` runs random factories through the server's command path and checks

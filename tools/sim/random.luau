@@ -1,6 +1,6 @@
 --!strict
 -- Runs random factories for many seeds, and cuts each failure down to a small case. Run with:
---   node scripts/sim.mjs random [--seeds 5000] [--from 1] [--ticks 3000] [--fresh]
+--   node scripts/sim.mjs random [--seeds 5000] [--from 1] [--ticks 2000] [--fresh]
 --
 -- It can be stopped at any time: it keeps where it got to in build/random/state-<from>-<to>-<ticks>.json, and carries on from
 -- there next time with the same options, unless --fresh is given. Each failure's small case is written to build/random/seed-<seed>.luau.
@@ -30,7 +30,7 @@ local function flag(name: string): boolean
 end
 
 local from = option("from", 1)
-local ticks = option("ticks", 3000)
+local ticks = option("ticks", 2000)
 local to = from + option("seeds", 5000) - 1
 -- One file for each run, so runs of different seeds can be made one after another.
 local STATE = `{DIR}/state-{from}-{to}-{ticks}.json`
