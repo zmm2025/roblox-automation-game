@@ -123,7 +123,7 @@ describe("the shop", function()
 		end
 		for level, stats in Tracks.offline_vault do
 			local rate = (stats.offlineRatePermille :: number) // 10
-			expect(text.offlineVault[level]).toBe(`{rate}% cash while away, up to {stats.offlineCapHours}h`)
+			expect(text.offlineVault[level]).toBe(`{rate}% cash, up to {stats.offlineCapHours}h away`)
 		end
 	end)
 end)

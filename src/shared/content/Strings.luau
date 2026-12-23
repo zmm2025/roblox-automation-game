@@ -889,11 +889,11 @@ return {
 			-- Every level: 0% to start with.
 			coreBoost = "Everything sells for {percent}% more",
 			offlineVault = {
-				[1] = "50% cash while away, up to 8h",
-				[2] = "60% cash while away, up to 10h",
-				[3] = "75% cash while away, up to 12h",
-				[4] = "85% cash while away, up to 16h",
-				[5] = "100% cash while away, up to 24h",
+				[1] = "50% cash, up to 8h away",
+				[2] = "60% cash, up to 10h away",
+				[3] = "75% cash, up to 12h away",
+				[4] = "85% cash, up to 16h away",
+				[5] = "100% cash, up to 24h away",
 			},
 		},
 	},
