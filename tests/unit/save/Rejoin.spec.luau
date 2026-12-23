@@ -50,6 +50,8 @@ describe("coming back", function()
 		expect((sim.world():view(back, id :: number))).toBe("Paused")
 	end)
 
+	-- A guard, not a bug found: this passed before the paused fix too. It keeps a met `have` quest from going back to
+	-- unmet, and from being said again, while the factory is put back.
 	it("finds a met quest for so many buildings still met, and isn't told it again", function()
 		local session = savekit.start()
 		local player = savekit.join(session)
