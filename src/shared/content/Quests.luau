@@ -151,14 +151,14 @@ local Quests: { { Quest } } = {
 		quest(sell("glow_lantern", 800), { down(4) }),
 	},
 	{
-		quest(sell("ember_ore", 150), { track("pickaxe_power", 6) }),
+		quest(sell("ember_ore", 150), { track("pickaxe_power", 6), track("bigger_bag", 8) }),
 		quest(sell("ember_ingot", 400), { building("generator") }),
 		quest(have("generator", 1), { tier("assembler", 3) }, { "generator" }),
 		quest(sell("heat_engine", 600), { tier("cracker", 3) }),
-		quest(sell("glowglass", 5_000), { track("core_boost", 41) }, { "floor" }),
+		quest(sell("glowglass", 5_000), { track("core_boost", 31) }, { "floor" }),
 		quest(sell("ember_ingot", 4_200), { tier("generator", 2) }),
 		-- Power the player can see, just before the Recore: five Generators at Level 2.
-		quest(have("generator", 5, 2), { track("bigger_bag", 8) }, { "upgrade" }),
+		quest(have("generator", 5, 2), { track("core_boost", 41) }, { "upgrade" }),
 		quest(sell("heat_engine", 1_300), { { kind = "recore" }, down(5) }),
 	},
 	{
@@ -167,7 +167,7 @@ local Quests: { { Quest } } = {
 		quest(sell("volt_coil", 1_900), { track("core_boost", 91) }),
 		quest(sell("storm_battery", 180), { recipe("boost_magma_cell") }),
 		-- Back up to layer 4, where Bolt Crystals from here make Magma Cells three at a time.
-		quest(sell("magma_cell", 1_300), { track("pickaxe_power", 7) }, { "floor" }),
+		quest(sell("magma_cell", 900), { track("pickaxe_power", 7) }, { "floor" }),
 		quest(gems(750), {}),
 		quest(sell("volt_coil", 4_600), { track("core_boost", 121) }),
 		-- Solar Crowns from layer 3: nothing uses them up.
@@ -177,11 +177,11 @@ local Quests: { { Quest } } = {
 	{
 		quest(sell("stardust", 210), { building("tube_in"), building("tube_out") }),
 		quest(sell("starsteel", 1_200), { track("pickaxe_power", 8) }),
-		quest(sell("pocket_star", 225), { track("core_boost", 191) }),
-		quest(gems(2_000), { { kind = "hyperVein", rate = 2 } }),
+		quest(sell("pocket_star", 400), { track("core_boost", 191) }),
+		quest(gems(4_000), { { kind = "hyperVein", rate = 2 } }),
 		-- Sun Bars from layer 1, which the next quest's Starsteel can use.
 		quest(sell("sunstone_bar", 5_000), { recipe("boost_starsteel") }, { "floor" }),
-		quest(sell("starsteel", 1_800), { track("offline_vault", 5) }),
+		quest(sell("starsteel", 3_000), { track("offline_vault", 5) }),
 		quest(sell("pocket_star", 900), { track("core_boost", 231) }),
 		quest(sell("starsteel", 6_000), { tier("generator", 3) }),
 		-- Seven Generators at Level 3 double the mine before the last goal.

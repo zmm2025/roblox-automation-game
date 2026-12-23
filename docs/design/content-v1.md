@@ -22,7 +22,7 @@ Everything here is data, not code: items, buildings, recipes, nodes, quests, and
 | `sun_prism` | Solar Crown | 3 | product | 40 | Crafter (`assembler`): 1 `prism_lens` + 1 `prism_ore`; or, once layer 3 Core Quest 5 has unlocked Double Solar Crowns, 1 `prism_lens` + 1 `sunstone_bar` for 2 |
 | `glow_lantern` | Prism Lantern | 3 | product | 57 | Crafter: 1 `prism_lens` + 1 `glowglass` |
 
-**The first combined product is made on one floor.** A Solar Crown takes a Prism Crystal and a Prism Ore, both from layer 3: half a Drill's ore goes through a Forge and the other half straight in, each at a side of its own. Bringing things down from another floor comes next, with the Prism Lantern (layer 3 and the layer above it). Only one recipe takes things from layers that aren't next to each other: Double Solar Crowns, a boosted recipe that comes on layer 3's visit back to layer 1, takes Sun Bars two floors down, through an Item Lift from layer 1 to 2 and a second, in the next cell, from layer 2 to 3. It gives Sun Bars a use after layer 1.
+**The first combined product is made on one floor.** A Solar Crown takes a Prism Crystal and a Prism Ore, both from layer 3: half a Drill's ore goes through a Forge and the other half straight in, each at a side of its own. Bringing things down from another floor comes next, with the Prism Lantern (layer 3 and the layer above it). Two recipes take things from layers that aren't next to each other. Double Solar Crowns, a boosted recipe that comes on layer 3's visit back to layer 1, takes Sun Bars two floors down, through an Item Lift from layer 1 to 2 and a second, in the next cell, from layer 2 to 3. It gives Sun Bars a use after layer 1. Double Starsteel, on layer 6's visit back to layer 1, takes Sun Bars down a Cargo Tube (section 9.3).
 
 **Geode Cracker weights (per 10,000).** A Geode holds one of three gems at first (`crack_geode`). Layer 3 Core Quest 6 unlocks the rarer ones (`crack_geode_rare`, a boosted recipe): from then on every Geode, by machine or by hand, and every gem from a meteor or the Giant Geode, uses the second column. The Collection lists the four rarer gems under layer 3, so layer 2 shows three, and a gem's page shows one chance: the one Geodes crack with now, or for a gem they can't hold yet, the chance it will have.
 
@@ -56,7 +56,7 @@ Variants are rolled by the server on a per-plot clock (exponential waiting times
 | --- | --- | --- | --- | --- | --- |
 | `belt` | Belt | 1 x 1 | free | L1 quest 1 | Faster with [Belt Speed](#7-upgrade-tracks) |
 | `drill` | Drill | 2 x 2 on node | L1 10, L2 1,700, L3 13,000, L4 43,000, L5 300,000, L6 3,100,000, each x1.15 per drill already owned on that layer | L1 quest 1 | Level 2 at L1 quest 8, Level 3 at L3 quest 5 |
-| `forge` | Forge | 2 x 2 | L1 40, L2 850, L3 6,000, L4 18,000, L5 120,000, L6 1,300,000 | L1 quest 2 | 10 ticks per item at Level 1 (keeps up with two Level 1 Drills); Level 2 at L1 quest 7, Level 3 at L3 quest 6 |
+| `forge` | Forge | 2 x 2 | L1 40, L2 850, L3 6,000, L4 18,000, L5 120,000, L6 1,300,000 | L1 quest 2 | 10 ticks per item at Level 1 (keeps up with two Level 1 Drills); Level 2 at L1 quest 7, Level 3 at L3 quest 7 |
 | `splitter` | Splitter | 1 x 1 | free | L1 quest 5 | Shares a belt between two or three ways out, such as a second machine when one can't keep up |
 | `bridge` | Bridge | 1 x 1 | free | L2 quest 1 | Also auto-placed by belt drags |
 | `sorter` | Sorter | 1 x 1 | free | L2 quest 3 | Sends filtered item straight ahead; others split left/right. Takes out of a belt what the machine on it can't use |
@@ -64,7 +64,7 @@ Variants are rolled by the server on a per-plot clock (exponential waiting times
 | `cash_portal` | Cash Portal | 2 x 2 | 3,000 | L2 quest 4 | Extra seller |
 | `lift` | Item Lift | 1 x 1 (two floors) | 1,700 | L3 quest 3 | Up or down |
 | `assembler` | Crafter | 3 x 3 | L1-L3 32,000, L4 36,000, L5 360,000, L6 2,800,000 | L3 quest 2 | 10 ticks per craft at Level 1; Level 2 at L3 quest 4, Level 3 at L4 quest 3 |
-| `generator` | Generator | 2 x 2 | 36,000 | L4 quest 2 | Burns fuel for a fixed plot-wide power boost; Level 2 at L4 quest 6, Level 3 at L6 quest 6 |
+| `generator` | Generator | 2 x 2 | 36,000 | L4 quest 2 | Burns fuel for a fixed plot-wide power boost; Level 2 at L4 quest 6, Level 3 at L6 quest 8 |
 | `tube_in` | Tube Launcher | 1 x 1 | 300,000 | L6 quest 1 | Cargo Tube entrance; sends items on one of 8 colour channels |
 | `tube_out` | Tube Catcher | 1 x 1 | 300,000 | L6 quest 1 | Cargo Tube exit; delivers items on matching colour channel (1 s transit) |
 
@@ -116,39 +116,36 @@ Node layouts (2 x 2 each, origin cell listed; the positions live in `src/shared/
 | 3 | 3 | Sell 100 `sun_prism` | Item Lift | crafter |
 | 3 | 4 | Sell 120 `glow_lantern` | Crafter Level 2 | lift |
 | 3 | 5 | Sell 1,000 `sunstone_bar` | Drill Level 3, boosted recipe: Double Solar Crowns | floor |
-| 3 | 6 | Sell 200 `sun_prism` | Forge Level 3, rarer gems in Geodes |  |
-| 3 | 7 | Sell 150 gems (any) | (Sparks only) |  |
+| 3 | 6 | Sell 200 `sun_prism` | Rarer gems in Geodes |  |
+| 3 | 7 | Sell 300 gems (any) | Forge Level 3 |  |
 | 3 | 8 | Sell 800 `glow_lantern` | **Breakthrough to layer 4** |  |
 | 4 | 1 | Sell 150 `ember_ore` | Pickaxe Power level 6 and Bigger Bag levels 7 and 8 go on sale |  |
-| 4 | 2 | Sell 780 `ember_ingot` | Generator |  |
+| 4 | 2 | Sell 400 `ember_ingot` | Generator |  |
 | 4 | 3 | Have 1 `generator` on the plot | Crafter Level 3 | generator |
 | 4 | 4 | Sell 600 `heat_engine` | Geode Cracker Level 3 |  |
-| 4 | 5 | Sell 5,000 `glowglass` | 20 more Core Boost levels go on sale | floor |
+| 4 | 5 | Sell 5,000 `glowglass` | 7 more Core Boost levels go on sale | floor |
 | 4 | 6 | Sell 4,200 `ember_ingot` | Generator Level 2 |  |
-| 4 | 7 | Sell 600 gems (any) | (Sparks only) |  |
-| 4 | 8 | Sell 900 `heat_engine` | **Recore**. Once there has been one, **Breakthrough to layer 5** instead |  |
+| 4 | 7 | Have 5 `generator` at Level 2 or higher on the plot | 10 more Core Boost levels go on sale | upgrade |
+| 4 | 8 | Sell 1,300 `heat_engine` | **Recore**. Once there has been one, **Breakthrough to layer 5** instead |  |
 | 5 | 1 | Sell 140 `voltite_ore` | 10 more Core Boost levels go on sale |  |
 | 5 | 2 | Sell 380 `bolt_crystal` | Boosted recipe: double Volt Coils |  |
-| 5 | 3 | Sell 1,900 `volt_coil` | 70 more Core Boost levels go on sale |  |
-| 5 | 4 | Sell 750 gems (any) | Boosted recipe: triple Magma Cells |  |
-| 5 | 5 | Sell 180 `storm_battery` | Pickaxe Power level 7 goes on sale |  |
-| 5 | 6 | Sell 1,290 `bolt_crystal` | Offline Vault level 4 goes on sale |  |
-| 5 | 7 | Sell 4,600 `volt_coil` | (Sparks only) |  |
-| 5 | 8 | Sell 1,300 `glow_lantern` | (Sparks only) | floor |
-| 5 | 9 | Sell 800 `storm_battery` | (Sparks only) |  |
-| 5 | 10 | Sell 3,600 `volt_coil` | **Breakthrough to layer 6** |  |
+| 5 | 3 | Sell 1,900 `volt_coil` | 40 more Core Boost levels go on sale |  |
+| 5 | 4 | Sell 180 `storm_battery` | Boosted recipe: triple Magma Cells |  |
+| 5 | 5 | Sell 900 `magma_cell` | Pickaxe Power level 7 goes on sale | floor |
+| 5 | 6 | Sell 750 gems (any) | (Sparks only) |  |
+| 5 | 7 | Sell 4,600 `volt_coil` | 30 more Core Boost levels go on sale |  |
+| 5 | 8 | Sell 600 `sun_prism` | Offline Vault level 4 goes on sale | floor |
+| 5 | 9 | Sell 1,000 `storm_battery` | **Breakthrough to layer 6** |  |
 | 6 | 1 | Sell 210 `stardust` | Cargo Tubes |  |
 | 6 | 2 | Sell 1,200 `starsteel` | Pickaxe Power level 8 goes on sale |  |
-| 6 | 3 | Sell 225 `pocket_star` | 130 more Core Boost levels go on sale |  |
-| 6 | 4 | Sell 2,000 gems (any) | Hyper Veins twice as often |  |
-| 6 | 5 | Sell 1,800 `starsteel` | (Sparks only) |  |
-| 6 | 6 | Sell 750 `pocket_star` | Generator Level 3 |  |
-| 6 | 7 | Sell 5,000 `sunstone_bar` | (Sparks only) | floor |
-| 6 | 8 | Sell 6,500 `starsteel` | Offline Vault level 5 goes on sale |  |
-| 6 | 9 | Sell 2,400 gems (any) | (Sparks only) |  |
-| 6 | 10 | Sell 1,050 `pocket_star` | (Sparks only) |  |
-| 6 | 11 | Sell 7,500 `starsteel` | (Sparks only) |  |
-| 6 | 12 | Sell 900 `pocket_star` | **Finale** |  |
+| 6 | 3 | Sell 400 `pocket_star` | 70 more Core Boost levels go on sale |  |
+| 6 | 4 | Sell 4,000 gems (any) | Hyper Veins twice as often |  |
+| 6 | 5 | Sell 5,000 `sunstone_bar` | Boosted recipe: Double Starsteel | floor |
+| 6 | 6 | Sell 3,000 `starsteel` | Offline Vault level 5 goes on sale |  |
+| 6 | 7 | Sell 900 `pocket_star` | 40 more Core Boost levels go on sale |  |
+| 6 | 8 | Sell 6,000 `starsteel` | Generator Level 3 |  |
+| 6 | 9 | Have 7 `generator` at Level 3 or higher on the plot | 20 more Core Boost levels go on sale | upgrade |
+| 6 | 10 | Sell 1,200 `pocket_star` | **Finale** |  |
 
 Each breakthrough also pays Cash once: 4,550~ on reaching layer 2, 34,000~ on layer 3, 111,000~ on layer 4, 780,000~ on layer 5, and 8,000,000~ on layer 6. It buys two Drills and a Forge there. After a Recore, the breakthroughs pay again.
 
@@ -211,15 +208,19 @@ The numbers are in `content/Events.luau`.
 | Core Boost | 1 | Everything sells at its normal price | start |
 | Core Boost | 2 to 21 | +10% on everything sold for each level, up to +200% | see below, on sale from layer 1 Core Quest 4 |
 | Core Boost | 22 to 24 | 3 more, up to +230% | on sale from layer 2 Core Quest 5, so that something is worth saving for from layer 2's end into layer 3 |
-| Core Boost | 25 to 41 | 17 more, up to +400% | on sale from layer 4 Core Quest 5 |
+| Core Boost | 25 to 31 | 7 more, up to +300% | on sale from layer 4 Core Quest 5 |
+| Core Boost | 32 to 41 | 10 more, up to +400% | on sale from layer 4 Core Quest 7 |
 | Core Boost | 42 to 51 | 10 more, up to +500% | on sale from layer 5 Core Quest 1 |
-| Core Boost | 52 to 121 | 70 more, up to +1,200% | on sale from layer 5 Core Quest 3 |
-| Core Boost | 122 to 251 | 130 more, up to +2,500% | on sale from layer 6 Core Quest 3 |
+| Core Boost | 52 to 91 | 40 more, up to +900% | on sale from layer 5 Core Quest 3 |
+| Core Boost | 92 to 121 | 30 more, up to +1,200% | on sale from layer 5 Core Quest 7 |
+| Core Boost | 122 to 191 | 70 more, up to +1,900% | on sale from layer 6 Core Quest 3 |
+| Core Boost | 192 to 231 | 40 more, up to +2,300% | on sale from layer 6 Core Quest 7 |
+| Core Boost | 232 to 251 | 20 more, up to +2,500% | on sale from layer 6 Core Quest 9 |
 | Offline Vault | 1 | 50% rate, 8 h cap | start |
 | Offline Vault | 2 | 60% rate, 10 h cap | 50 Sparks |
 | Offline Vault | 3 | 75% rate, 12 h cap | 200 Sparks |
-| Offline Vault | 4 | 85% rate, 16 h cap | 500 Sparks, on sale from layer 5 Core Quest 6 |
-| Offline Vault | 5 | 100% rate, 24 h cap | 1,000 Sparks, on sale from layer 6 Core Quest 8 |
+| Offline Vault | 4 | 85% rate, 16 h cap | 500 Sparks, on sale from layer 5 Core Quest 8 |
+| Offline Vault | 5 | 100% rate, 24 h cap | 1,000 Sparks, on sale from layer 6 Core Quest 6 |
 
 - **Belt Speed** is bought once for the whole plot. It brings every Belt, Bridge, Splitter, Sorter, Item Lift, and Cargo Tube (`tube_in`, `tube_out`) up to its Level, and new ones start at that Level. Belts are never upgraded one by one.
 - **Core Boost** adds to itself (level 4 is +30%), then multiplies with Core Shards, Friend Boost, and events. It counts towards the offline rate. The prices are in [Upgrades.luau](../../src/shared/content/Upgrades.luau). Its 20 prices for layers 1 to 3, in Cash~: 100, 170, 260, 400, 600, 900, 1,300, 1,800, 2,600, 4,000, 5,500, 7,500, 10,000, 13,000, 17,000, 22,000, 30,000, 40,000, 55,000, and 75,000. Each later lot climbs from where the last one stopped, and faster at its end, so that a lucky rare find doesn't buy it all and leave nothing to save for:
@@ -265,13 +266,13 @@ Principles carried over from layers 1-3:
 | --- | --- | --- | --- | --- |
 | `ember_ore` | Emberstone | ore | 20 | Drill / pickaxe on Emberstone node |
 | `ember_ingot` | Ember Ingot | part | 50 | Forge: 1 `ember_ore` |
-| `magma_cell` | Magma Cell | fuel | 80 | Crafter: 2 `ember_ore` |
+| `magma_cell` | Magma Cell | fuel | 80 | Crafter: 2 `ember_ore`; or, once layer 5 Core Quest 4 has unlocked triple Magma Cells, 1 `ember_ore` + 1 `bolt_crystal` for 3 |
 | `heat_engine` | Blaze Engine | product | 375 | Crafter: 2 `ember_ingot` + 1 `glow_lantern` |
 
 - **Recipes:** Forge melts 1 `ember_ore` into 1 `ember_ingot`. Crafter makes 1 `magma_cell` from 2 `ember_ore` (made on layer 4 itself so the first fuel needs no upper-floor feed; the cross-floor dependency sits in `heat_engine`, which needs Prism Lanterns (`glow_lantern`) brought down by Item Lift).
-- **New building — Generator (`generator`, 2 x 2):** takes fuel from any side, and nothing else. Each Generator that currently holds fuel adds a fixed speed boost to every Drill and machine on the plot, summed and capped at `+100%`. The HUD power meter shows the current boost against the cap; building more of the factory never lowers it, and power never slows anything. Three tiers (each raises its boost instead of speed): Level 1 from layer 4 quest 1, Level 2 from layer 4 quest 6, Level 3 from layer 6 quest 5.
+- **New building — Generator (`generator`, 2 x 2):** takes fuel from any side, and nothing else. Each Generator that currently holds fuel adds a fixed speed boost to every Drill and machine on the plot, summed and capped at `+100%`. The HUD power meter shows the current boost against the cap; building more of the factory never lowers it, and power never slows anything. Three tiers (each raises its boost instead of speed): Level 1 from layer 4 quest 2, Level 2 from layer 4 quest 6, Level 3 from layer 6 quest 8. Layer 4's seventh quest asks for five Generators at Level 2 and layer 6's ninth for seven at Level 3, so power is something the player sees grow just before a layer's last goal.
   - Numbers (`~`): cost `36,000`; per-Generator boost Level 1 `+5%`, Level 2 `+10%`, Level 3 `+15%` (cap `+100%`); `magma_cell` burns `20 s` (`200` ticks).
-  - No Core Quest asks for Magma Cells, as a factory with enough Generators burns every one it makes. They sell for twice the ore that goes into one.
+  - They sell for twice the ore that goes into one. Layer 5's fifth quest sends the player back here for Magma Cells, just after it unlocks triple Magma Cells: Bolt Crystals sent up an Item Lift from layer 5 into the Crafter that fuels the Generators, and a Cash Portal at the end of the Generators' belt for what they don't burn.
 - **Pacing target (active player):** 25 to 35 min for layer 4; Recore 1 back to layer 4 in 20 min or less.
 
 ### 9.2 Layer 5: Storm Vault (needs Recore 1) — by-products and boosted recipes
@@ -297,14 +298,15 @@ Principles carried over from layers 1-3:
 | Id | Display name | Kind | Base value~ | Made by |
 | --- | --- | --- | --- | --- |
 | `stardust` | Stardust | ore | 200 | Drill / pickaxe on Stardust node |
-| `starsteel` | Starsteel | part | 500 | Forge: 1 `stardust` |
+| `starsteel` | Starsteel | part | 500 | Forge: 1 `stardust`; or, once layer 6 Core Quest 5 has unlocked Double Starsteel, Crafter: 1 `stardust` + 1 `sunstone_bar` for 2 |
 | `pocket_star` | Pocket Star | product (finale) | 6,250 | Crafter: 2 `starsteel` + 1 `storm_battery` |
 
 - **New buildings — Cargo Tubes (`tube_in` Tube Launcher and `tube_out` Tube Catcher, each 1 x 1):** each building is set to one of eight colour channels (**Red**, **Orange**, **Yellow**, **Green**, **Cyan**, **Blue**, **Purple**, **Pink**); the ring on the model takes the channel colour. The Tube Launcher sucks an item up its glass tube with a whoosh, and it drops out of a Tube Catcher's tube on the same channel `1 s` (`10` ticks) later on any floor of the plot; nothing is drawn between them. Exits are served round-robin between a channel's Catchers, skipping any that cannot take the item this tick (like a Splitter); if none can, the item waits in the Launcher. Shares belt tiers for throughput, replacing multi-floor Item Lift chains. Each costs 300,000~.
-- **Finale (layer 6 quest 7):** lights the player's personal **Star Beacon** monument on the Top Level (visible to everyone in the server), plays the biggest effect in the game, awards 500 Sparks~, and offers Recore 2 (more Core Shards, a bigger Core Drill, and each Recore after the finale raises the Star Beacon a tier — taller, brighter, new colour — for the whole server to see; no new layers in v1). The seven tiers are in `StarBeacon.luau`: height and width in studs, brightness, and colour. Each is a stocky tower, 40 studs high and 20 wide at tier 1 (2:1) up to 140 by 35 at tier 7 (4:1), and coloured all over: the glow is only an accent, the star stays gold, and tier 7 slowly cycles through the rainbow. Finishing layer 6 again after a Recore pays no more Sparks.
+- **Double Starsteel:** a boosted Crafter recipe, 1 `stardust` + 1 `sunstone_bar` -> 2 `starsteel`, unlocked by layer 6's fifth quest, the visit back to layer 1 for Sun Bars. The Sun Bars come down in a Cargo Tube: a Tube Launcher on layer 1 at the end of a Sun Bar belt, and a Tube Catcher on the same channel on layer 6 into the Crafter, with Stardust on another side. No other Crafter recipe takes Stardust, so a Crafter given Stardust alone holds it and waits for a Sun Bar.
+- **Finale (layer 6 quest 10):** lights the player's personal **Star Beacon** monument on the Top Level (visible to everyone in the server), plays the biggest effect in the game, awards 500 Sparks~, and offers Recore 2 (more Core Shards, a bigger Core Drill, and each Recore after the finale raises the Star Beacon a tier — taller, brighter, new colour — for the whole server to see; no new layers in v1). The seven tiers are in `StarBeacon.luau`: height and width in studs, brightness, and colour. Each is a stocky tower, 40 studs high and 20 wide at tier 1 (2:1) up to 140 by 35 at tier 7 (4:1), and coloured all over: the glow is only an accent, the star stays gold, and tier 7 slowly cycles through the rainbow. Finishing layer 6 again after a Recore pays no more Sparks.
 - **How the finale plays (about 11 s):** the Core Drill surges, the camera rises up the shaft to the Top Level, the Beacon comes up out of its base a segment at a time, and the star ignites with a shockwave and a burst of every gem colour. Everyone else in the server sees the Beacon rise and a banner naming the player. The camera comes back, and a card counts up the Sparks and offers Recore again; it goes by itself and never blocks anything. The finale can be skipped after 2 s, and with reduced motion the camera stays put and everything happens at once. A Recore plays a shorter one (about 7 s): the Core Drill's crown grows, and the Beacon grows one segment and takes its new colour. A tier-k Beacon has k segments.
 - **The bigger Core Drill:** each of the first `5` Recores grows the Core Drill's crown on the Top Level a visible step (to 1.12, 1.22, 1.31, 1.39 and 1.46 times its size) and gives its glowing parts a new colour, with a collar of light around its foot (`Visuals.coreRecore`). It stands over the shaft, so it never covers a cell or the lift.
-- **Pacing target (active player):** 45 to 60 min.
+- **Pacing target (active player):** 35 to 60 min. Ten goals near the six-minute limit can't fill 40, and always having something to do comes first.
 
 ## 10. Tuning constants
 
