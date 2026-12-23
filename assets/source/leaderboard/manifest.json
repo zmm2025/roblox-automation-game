@@ -1,0 +1,230 @@
+{
+  "assets": [
+    {
+      "id": "board",
+      "files": {
+        "fbx": "export/board.fbx"
+      },
+      "footprint_studs": [
+        10,
+        4
+      ],
+      "bounds_studs": {
+        "min": [
+          -4.87,
+          -1.71,
+          0.0
+        ],
+        "max": [
+          4.87,
+          1.63,
+          11.805
+        ],
+        "size": [
+          9.74,
+          3.34,
+          11.805
+        ]
+      },
+      "objects": {
+        "Body": {
+          "triangles": 1140,
+          "role": "static vertex-painted shell",
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "Tint": {
+          "triangles": 220,
+          "role": "layer-tinted greyscale relief",
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "Glow": {
+          "triangles": 176,
+          "role": "tintable neon",
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "palette": [
+        "#17122F",
+        "#2B2140",
+        "#3A3358",
+        "#494477",
+        "#596686",
+        "#797979",
+        "#888888",
+        "#929292",
+        "#E78A19",
+        "#F4F0FF",
+        "#FFC53D",
+        "#FFFFFF"
+      ],
+      "glow_tint": "#FFFFFF",
+      "triangle_budget": 2500
+    },
+    {
+      "id": "arrow",
+      "files": {
+        "fbx": "export/arrow.fbx"
+      },
+      "footprint_studs": [
+        7,
+        2
+      ],
+      "bounds_studs": {
+        "min": [
+          -3.294,
+          -0.7866,
+          -2.3
+        ],
+        "max": [
+          3.294,
+          0.5472,
+          2.375
+        ],
+        "size": [
+          6.588,
+          1.3338,
+          4.675
+        ]
+      },
+      "objects": {
+        "Body": {
+          "triangles": 88,
+          "role": "static vertex-painted shell",
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "palette": [
+        "#086784",
+        "#0A919A",
+        "#19D3C5",
+        "#8FFFF3",
+        "#F4F0FF"
+      ],
+      "glow_tint": "#FFFFFF",
+      "triangle_budget": 2500
+    },
+    {
+      "id": "coins",
+      "files": {
+        "fbx": "export/coins.fbx"
+      },
+      "footprint_studs": [
+        7,
+        3
+      ],
+      "bounds_studs": {
+        "min": [
+          -3.2391,
+          -1.2426,
+          -2.3
+        ],
+        "max": [
+          3.4221,
+          1.0857,
+          1.644
+        ],
+        "size": [
+          6.6612,
+          2.3283,
+          3.944
+        ]
+      },
+      "objects": {
+        "Body": {
+          "triangles": 748,
+          "role": "static vertex-painted shell",
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "palette": [
+        "#B25915",
+        "#E78A19",
+        "#FFC53D",
+        "#FFE9A6"
+      ],
+      "glow_tint": "#FFFFFF",
+      "triangle_budget": 2500
+    },
+    {
+      "id": "gem",
+      "files": {
+        "fbx": "export/gem.fbx"
+      },
+      "footprint_studs": [
+        8,
+        3
+      ],
+      "bounds_studs": {
+        "min": [
+          -3.0094,
+          -1.0499,
+          -2.3
+        ],
+        "max": [
+          3.6417,
+          1.0499,
+          2.97
+        ],
+        "size": [
+          6.6511,
+          2.0997,
+          5.27
+        ]
+      },
+      "objects": {
+        "Body": {
+          "triangles": 30,
+          "role": "static vertex-painted shell",
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "Glow": {
+          "triangles": 28,
+          "role": "tintable neon",
+          "origin_studs": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "palette": [
+        "#8F23DA",
+        "#A52BF1",
+        "#D22BE7",
+        "#FA4FC7",
+        "#FF50CD",
+        "#FF8DEE",
+        "#FFAF1F",
+        "#FFCBFD",
+        "#FFE0FF",
+        "#FFFA65"
+      ],
+      "glow_tint": "#FFFFFF",
+      "triangle_budget": 2500
+    }
+  ]
+}

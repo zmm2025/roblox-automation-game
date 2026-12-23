@@ -21,7 +21,7 @@ You own a glowing vertical mine. Drills pull ore out of the rock, belts carry it
 - **Core Drill:** a giant drill column on the shaft-side edge of the plot that runs down through every floor the player has unlocked. On every floor it has an intake that buys anything fed into it. It serves as the seller, the milestone counter, and the plot's signature landmark in one object. Extra sellers, called Cash Portals (`cash_portal`), can be bought later for convenience. What they sell counts for quests just as the Core's sales do, and a Cash Portal's card says so.
 - **Floors and layers:** floor N is layer N. Each layer has its own biome, palette, ore, and node layout. Before a floor is unlocked it is solid rock; the cracked floor under the Core Drill glows with the next layer's colour.
 - **Getting around:** a player lift pad on every floor, with a button over it for each floor next to it ("Up to Layer 1", "Down to Layer 3"; instant, with a whoosh), the depth gauge's layer buttons for any open floor, and jump pads back up from the shaft bottom. Away from your own mine (on the Top Level, a public ledge or a neighbour's plot), a Home button beside the event chip takes you back to the floor you were last on, and so does the yellow pad on the Top Level, labelled "To my mine". Falling into the shaft is harmless and fun: a glowing pool and a geyser launch sit at the bottom.
-- **Top Level:** a public ring around the top of the shaft joining the plots. It holds the spawn point of last resort, the event stage, and the Star Beacons. Server leaderboards (Deepest Mine, Richest Miner, Rarest Find) are planned but not built yet. A Collection monument was cut from v1. Keep it small; the plots are the game.
+- **Top Level:** a public ring around the top of the shaft joining the plots. It holds the spawn point of last resort, the event stage, and the Star Beacons. The fallback spawn faces three leaderboard stands on the event-stage side of the pad, leaving the view down the shaft open on the left. A teal down arrow marks Deepest Mine, gold coins mark Richest Miner, and a pink gem marks Rarest Find. A Collection monument was cut from v1. Keep it small; the plots are the game.
 - **Public ledges:** each layer depth has a public ring ledge joining the plots at that depth, open to players who have unlocked that layer. Meteor events and hand-minable rare veins appear there. This is the "explore" space.
 
 Buildings are drawn by each client from plot state; the server does not create building instances. Other players' factories are visible (buildings and scrolling belts always, moving items when close).
@@ -158,7 +158,7 @@ Server events trigger every 10 minutes, last 60-90 s, and keep a countdown visib
 
 - **Rare finds:** Shiny plays a local beam and sting only. Golden triggers a local flash and camera push-in for the owner, plus one line in a small server ticker for everyone else (no banner). Prismatic and Cosmic show a full server banner (not chat).
 - **Friend Boost:** +10% cash and +10% variant luck per friend in the server, each up to +30%.
-- Server-local leaderboards on the Top Level are planned, not built yet.
+- The Top Level leaderboard stands have blank title and list panels. Live server rankings follow in a separate change.
 - **Help drill:** hitting a neighbour's Hyper Vein benefits both players.
 - No theft and no trading in v1.
 
