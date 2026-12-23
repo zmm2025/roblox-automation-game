@@ -57,6 +57,7 @@ for pair in "before:$before" "after:$after"; do
 	node tools/perf/cpu.mjs 5
 	mine "open $tag"
 	node C:/Users/zmm20/.deepbelt/heavy.mjs node scripts/dev-open.mjs || { echo "dev-open $tag failed"; break; }
+	$CLI window status
 	measure "$tag"
 done
 git checkout "$start" -- src
