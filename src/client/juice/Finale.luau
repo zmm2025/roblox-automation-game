@@ -21,6 +21,9 @@ local CoreTier = require(script.Parent.Parent.world.CoreTier)
 local Cues = require("../play/Cues")
 local Effects = require(script.Parent.Parent.factory.Effects)
 local RecoreShow = require(script.Parent.RecoreShow)
+local SceneClock = require(script.Parent.SceneClock)
+local ScenePads = require(script.Parent.ScenePads)
+local ShaftPath = require(script.Parent.ShaftPath)
 local Shake = require(script.Parent.Shake)
 local SimClient = require(script.Parent.Parent.sim.SimClient)
 local StarBeacon = require(ReplicatedStorage.Shared.content.StarBeacon)
@@ -189,44 +192,62 @@ local function floorOfPlayer(): number
 	return if root then WorldConfig.layerOfY(root.Position.Y) else 1
 end
 
--- From one shot to another, by way of the shaft: up first, then over.
+-- A camera's place as one end of a way by the shaft, in the space of the plot it is over: the one it is furthest into.
+local function endOf(position: Vector3): ShaftPath.End
+	local plotIndex, x, y, z = 1, 0, 0, math.huge
+	for index = 1, WorldConfig.PLOT_COUNT do
+		local atX, atY, atZ = WorldConfig.worldToPlotXYZ(index, position)
+		if atZ < z then
+			plotIndex, x, y, z = index, atX, atY, atZ
+		end
+	end
+	return {
+		point = { x = x, y = y, z = z },
+		place = function(point)
+			local worldX, worldY, worldZ = WorldConfig.plotToWorldXYZ(plotIndex, point.x, point.y, point.z)
+			return { x = worldX, y = worldY, z = worldZ }
+		end,
+	}
+end
+
+local function lookOf(frame: CFrame): ShaftPath.Look
+	local look = frame.LookVector
+	return { yaw = math.atan2(-look.X, -look.Z), pitch = math.asin(math.clamp(look.Y, -1, 1)) }
+end
+
+-- From one shot to another by way of the shaft (see ShaftPath).
 local function through(from: CFrame, to: CFrame, t: number): CFrame
-	local rise = smooth(math.min(t * 1.25, 1))
-	local glide = smooth(t)
-	local eye = Vector3.new(
-		from.Position.X + (to.Position.X - from.Position.X) * glide,
-		from.Position.Y + (to.Position.Y - from.Position.Y) * rise,
-		from.Position.Z + (to.Position.Z - from.Position.Z) * glide
-	)
-	local look = from.LookVector:Lerp(to.LookVector, smooth(t * 1.1))
-	return CFrame.lookAt(eye, eye + (if look.Magnitude > 0 then look.Unit else to.LookVector))
+	local eye = ShaftPath.at(endOf(from.Position), endOf(to.Position), t)
+	local look = ShaftPath.look(lookOf(from), lookOf(to), t)
+	return CFrame.new(eye.x, eye.y, eye.z) * CFrame.Angles(0, look.yaw, 0) * CFrame.Angles(look.pitch, 0, 0)
 end
 
 -- A sequence that the camera plays. Each step waits, calling back each frame with how far through it is, unless it has
 -- been skipped, when it returns at once.
 type Run = {
-	startedAt: number,
+	-- How long it has gone on, in seconds.
+	clock: () -> number,
 	skipped: () -> boolean,
 	over: (seconds: number, step: ((t: number) -> ())?) -> (),
 }
 
 local function newRun(): Run
-	local startedAt = os.clock()
+	local clock = SceneClock.new()
 	local function skipped(): boolean
 		return Store.finaleSkipped()
 	end
 	local function over(seconds: number, step: ((t: number) -> ())?)
-		local from = os.clock()
+		local from = clock()
 		while true do
 			if skipped() then
 				return
 			end
-			local t = math.min((os.clock() - from) / seconds, 1)
+			local t = math.min((clock() - from) / seconds, 1)
 			if step then
 				step(t)
 			end
 			local finale = Store.finale()
-			if finale and not finale.canSkip and os.clock() - startedAt >= SKIP_AFTER then
+			if finale and not finale.canSkip and clock() >= SKIP_AFTER then
 				Store.setFinale({ canSkip = true, lit = finale.lit, tier = finale.tier })
 			end
 			if t >= 1 then
@@ -235,7 +256,7 @@ local function newRun(): Run
 			RunService.PreRender:Wait()
 		end
 	end
-	return { startedAt = startedAt, skipped = skipped, over = over }
+	return { clock = clock, skipped = skipped, over = over }
 end
 
 local function setLit(tier: number)
@@ -260,11 +281,12 @@ local function cinematic(tier: number, returnSeconds: number, story: Story)
 	Store.setCinematic({ layer = 1, stage = "finale" })
 	Store.setFinale({ canSkip = false, lit = false, tier = tier })
 	setControls(false)
+	ScenePads.hide()
 	camera.CameraType = Enum.CameraType.Scriptable
 
 	local ok, message: any = pcall(story, camera, run)
 
-	-- Back to where the player is.
+	-- Back to where the player is, down the shaft.
 	local from = camera.CFrame
 	local fieldFrom = camera.FieldOfView
 	local seconds = if run.skipped() then SKIP_RETURN_SECONDS else returnSeconds
@@ -275,10 +297,10 @@ local function cinematic(tier: number, returnSeconds: number, story: Story)
 		back = home + (root.Position - stoodAt)
 	end
 	local returned = pcall(function()
-		local startedAt = os.clock()
+		local startedAt = run.clock()
 		while true do
-			local t = math.min((os.clock() - startedAt) / seconds, 1)
-			camera.CFrame = from:Lerp(back, smooth(t))
+			local t = math.min((run.clock() - startedAt) / seconds, 1)
+			camera.CFrame = through(from, back, t)
 			camera.FieldOfView = fieldFrom + (fieldBefore - fieldFrom) * smooth(t)
 			if t >= 1 then
 				return
@@ -289,6 +311,7 @@ local function cinematic(tier: number, returnSeconds: number, story: Story)
 	if not returned then
 		camera.CFrame = back
 	end
+	ScenePads.show()
 	Shake.setRumble(0)
 	camera.FieldOfView = fieldBefore
 	camera.CameraType = if typeBefore == Enum.CameraType.Scriptable then Enum.CameraType.Custom else typeBefore
@@ -530,6 +553,22 @@ function Finale.recored(shards: number, recores: number)
 		end
 		isPlaying = false
 	end)
+end
+
+-- For tests in Studio: plays the finale as if the player's Star Beacon had just lit, or, for any other name, a Recore's
+-- scene before there is a Beacon. Only the scene: nothing is given or changed.
+function Finale.rehearse(name: string)
+	local plotIndex = SimClient.localPlot()
+	if isPlaying or plotIndex == nil then
+		return
+	end
+	isPlaying = true
+	if name == "finale" then
+		full(plotIndex, 1)
+	else
+		short(plotIndex, 0, 0, true)
+	end
+	isPlaying = false
 end
 
 return Finale

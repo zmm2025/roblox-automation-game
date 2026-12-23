@@ -446,13 +446,13 @@ local GROUND_STUDS = 0.05
 
 -- The building on a floor that a ray meets first, and how far along. A ray that meets what can be seen of no building
 -- but comes down on the floor inside a footprint, through a gap in what stands there, is on that building.
-function PlotView.hit(self: PlotView, floor: number, ray: Ray): (Building?, number)
+function PlotView.hit(self: PlotView, floor: number, ray: Ray, skip: { [Instance]: boolean }): (Building?, number)
 	local best: Building? = nil
 	local bestAlong = math.huge
 	local ground: Building? = nil
 	local groundAlong = math.huge
 	for _, building in self.buildings do
-		if building.floor == floor then
+		if building.floor == floor and not skip[building.drawn.model] then
 			local width, depth = Kinds.size(building.typeId, building.rot)
 			local size = Vector3.new(width * WorldConfig.CELL, building.drawn.height, depth * WorldConfig.CELL)
 			local corner = building.drawn.origin * CFrame.new(-size.X / 2, 0, -size.Z / 2)

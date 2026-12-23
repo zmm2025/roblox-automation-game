@@ -168,6 +168,8 @@ To skip typing, press K in a playtest or click the "Dev" tab in Roblox's top bar
 
 Two client commands put up a card that is otherwise slow to reach: `SimDebug:Invoke("client", player, "discovered", "prism_ore")` shows a "New item!" card as if the item had just been found (a variant id as the next argument makes it "New: Shiny ..."), and `"finaleReward", 50, 1, 20` shows the finale's reward card (Sparks, Star Beacon Level, seconds), which `/quest` cannot reach because Layer 6 asks for upgraded buildings.
 
+`SimDebug:Invoke("client", player, "scene", "finale")` plays the finale's camera scene by itself, from wherever the player is, and `"scene", "recore"` the Recore's; nothing is given or changed. To capture the same moment of either every time, set the `SceneHold` attribute on `workspace` to a number of seconds from a client script: the scene stops there until the attribute changes. The finale's shots start at 0 s (the Core), 1.4 (the climb), 4 (the Beacon), 7.5 (held on it) and 9.7 (the way back, until 11.5); the Recore's at 0 s (the climb), 1.6 (the crown grows), 3 (held) and 4.4 (the way back).
+
 The scripts in [tests/studio](../../tests/studio) run inside a playtest and print their results to the Output log. The first lines of each say how to run it: some with `exec --dm Server --file` or `--dm Client`, some with `test-multiplayer`.
 
 ## Gotchas
