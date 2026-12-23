@@ -4,6 +4,7 @@
 //   node scripts/assets.mjs upload      uploads new and changed FBX files to Roblox
 //   node scripts/assets.mjs import      reads the uploaded meshes back through the running Studio
 //   node scripts/assets.mjs generate    writes assets/models from the lock file and the manifests
+//   node scripts/assets.mjs hitshapes   writes HitShapes.luau, the boxes the pointer is tested against, from the FBX files
 //   node scripts/assets.mjs icons       packs and uploads the icons, and writes IconAtlas.luau
 //   node scripts/assets.mjs all         all of them, in that order
 //   node scripts/assets.mjs atlas       rewrites IconAtlas.luau from the sheets already uploaded, without uploading
@@ -13,12 +14,19 @@
 // Studio.
 
 import { generateModels } from "./assets/generate.mjs";
+import { writeHitShapes } from "./assets/hitshapes.mjs";
 import { checkIcons, uploadIcons } from "./assets/icons.mjs";
 import { importMeshes } from "./assets/import.mjs";
 import { uploadMeshes } from "./assets/upload.mjs";
 import { ScriptError, main } from "./lib.mjs";
 
-const steps = { upload: uploadMeshes, import: importMeshes, generate: generateModels, icons: uploadIcons };
+const steps = {
+	upload: uploadMeshes,
+	import: importMeshes,
+	generate: generateModels,
+	hitshapes: writeHitShapes,
+	icons: uploadIcons,
+};
 
 /** Prints the icons drawn off centre, which IconAtlas.luau corrects. */
 function reportIcons(write) {

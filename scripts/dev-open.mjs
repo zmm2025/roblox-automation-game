@@ -1,12 +1,12 @@
 // Builds the place and opens it in Studio. Options: --force, --show
 //
-// Studio is stopped and started again on the new build, with its window off screen and muted. It is never asked to
+// Studio is stopped and started again on the new build, hidden and muted. It is never asked to
 // close a place, because that can bring up its "Save changes?" prompt, and a close request that met that prompt has
 // hung Studio and frozen the PC (see tools/studio/process.mjs). Stopping Studio loses whatever was open, so this only
 // does it when nothing can be lost: an earlier build of this place, or a new place nobody has put anything in.
 // --force skips that check.
 //
-// --show is for the owner: Studio ends up on the main screen with its sound on, instead of off screen and muted.
+// --show is for the owner: Studio ends up on the main screen with its sound on, instead of hidden and muted.
 
 import path from "node:path";
 

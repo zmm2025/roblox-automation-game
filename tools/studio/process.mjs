@@ -85,12 +85,13 @@ function powershell(script, args, timeoutMs) {
 		["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script, ...args],
 		{ encoding: "utf8", windowsHide: true, timeout: timeoutMs },
 	);
-	return { ok: result.status === 0, text: `${result.stdout ?? ""}${result.stderr ?? ""}`.trim() };
+	return { ok: result.status === 0, status: result.status, text: `${result.stdout ?? ""}${result.stderr ?? ""}`.trim() };
 }
 
 /**
- * Moves Studio's window: "park" puts it off every screen and "show" puts it on the main one, neither taking focus.
- * "rescue" is for the owner: it maximises the window on the main screen if it does not fit on a screen.
+ * Places Studio's window, never taking focus. "park" gives a hidden Studio's window its size again, and puts an
+ * on-screen one off every screen. "show" puts a parked one on the main screen. "rescue" is for the owner: it maximises
+ * the window on the main screen if it does not fit on a screen. A hidden Studio can't be shown or rescued.
  */
 export function moveWindow(action) {
 	return powershell(WINDOW_SCRIPT, [action], 20000).text;
@@ -107,14 +108,19 @@ export function unmute() {
 }
 
 /**
- * Starts Studio on a place file, muted, with its window parked off every screen and without taking focus. With `show`
- * it starts the ordinary way instead, on screen and with its sound left alone, for the owner to use.
+ * Starts Studio on a place file, muted and hidden: on a desktop of its own, so nothing it opens reaches the screen or
+ * takes focus. With `show` it starts the ordinary way instead, on screen and with its sound left alone, for the owner
+ * to use.
  */
 export function launchStudio(file, { show = false } = {}) {
 	markLoading();
 	const args = ["launch", "-Place", path.resolve(file), ...(show ? ["-Show"] : [])];
 	const started = powershell(WINDOW_SCRIPT, args, 120000);
-	if (!started.ok) throw new StudioError(`Could not start Studio: ${started.text}`);
+	if (!started.ok) {
+		// A Studio that did not start as asked is not left running.
+		spawnSync("taskkill", ["/im", IMAGE, "/t", "/f"], { stdio: "ignore", windowsHide: true });
+		throw new StudioError(`Could not start Studio, so it was stopped: ${started.text || "the launcher ran out of time"}`);
+	}
 	if (!show) mute();
 	return started.text;
 }

@@ -45,7 +45,7 @@ Needs [Rokit](https://github.com/rojo-rbx/rokit) and Node 20 or newer. Run `roki
 | Command | What it does |
 | --- | --- |
 | `node scripts/build.mjs` | Builds `build/Deepbelt.rbxl`. |
-| `node scripts/dev-open.mjs` | Builds the place and restarts Studio on it, muted and off screen. `--show` is for the owner: on screen, with sound. |
+| `node scripts/dev-open.mjs` | Builds the place and restarts Studio on it, muted and hidden. `--show` is for the owner: on screen, with sound. |
 | `node scripts/test.mjs` | Lints and runs the unit tests. |
 | `node scripts/check.mjs` | Runs everything CI runs. `quick` leaves out the pacing check. |
 | `node scripts/assets.mjs all` | Uploads and imports 3D models. See [its reference](assets/README.md). |
