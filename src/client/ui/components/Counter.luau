@@ -13,6 +13,7 @@ local New = require("../New")
 local Props = require("../Props")
 local Theme = require("../Theme")
 local Vide = require(ReplicatedStorage.Packages.Vide)
+local FrameProbe = require("../../FrameProbe")
 
 export type Props = {
 	value: () -> number,
@@ -65,13 +66,13 @@ return function(props: Props): any
 			return
 		end
 		local from, start = shown, os.clock()
-		rolling = RunService.PreRender:Connect(function()
+		rolling = RunService.PreRender:Connect(FrameProbe.wrap("ui.components.Counter", function()
 			local t = math.min((os.clock() - start) / Theme.motion.roll, 1)
 			show(if t >= 1 then target else from + (target - from) * (1 - (1 - t) ^ 2))
 			if t >= 1 then
 				stop()
 			end
-		end)
+		end))
 	end
 
 	local last = shown

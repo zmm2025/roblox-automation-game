@@ -16,6 +16,7 @@ local Store = require("../state/Store")
 local Theme = require("../ui/Theme")
 local Vide = require(ReplicatedStorage.Packages.Vide)
 local Visuals = require(ReplicatedStorage.Shared.content.Visuals)
+local FrameProbe = require("../FrameProbe")
 
 local SorterTags = {}
 
@@ -137,13 +138,13 @@ end
 
 function SorterTags.start()
 	local elapsed = 0
-	RunService.Heartbeat:Connect(function(dt)
+	RunService.Heartbeat:Connect(FrameProbe.wrap("play.SorterTags", function(dt)
 		elapsed += dt
 		if elapsed >= CHECK_SECONDS then
 			elapsed = 0
 			update()
 		end
-	end)
+	end))
 end
 
 -- How many are showing, for tests.

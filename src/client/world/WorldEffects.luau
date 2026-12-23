@@ -11,6 +11,7 @@ local TweenService = game:GetService("TweenService")
 local Comfort = require("../state/Comfort")
 local LayerPalettes = require(ReplicatedStorage.Shared.LayerPalettes)
 local Visuals = require(ReplicatedStorage.Shared.content.Visuals)
+local FrameProbe = require("../FrameProbe")
 
 local WorldEffects = {}
 
@@ -48,7 +49,7 @@ local function startPulses()
 	end)
 
 	local elapsed = 0
-	RunService.Heartbeat:Connect(function(dt)
+	RunService.Heartbeat:Connect(FrameProbe.wrap("world.WorldEffects", function(dt)
 		elapsed += dt
 		if elapsed < PULSE_STEP then
 			return
@@ -63,7 +64,7 @@ local function startPulses()
 				part.Color = color:Lerp(Color3.new(), -wave * 0.3)
 			end
 		end
-	end)
+	end))
 end
 
 -- What floats in the air around the camera: dust in the mine, spores in the hollow, glints in the rift, embers in the
@@ -84,12 +85,12 @@ local function startAir(): (layer: number) -> ()
 	air.Parent = part
 	part.Parent = workspace
 
-	RunService.Heartbeat:Connect(function()
+	RunService.Heartbeat:Connect(FrameProbe.wrap("world.WorldEffects", function()
 		local camera = workspace.CurrentCamera
 		if camera then
 			part.CFrame = CFrame.new(camera.CFrame.Position)
 		end
-	end)
+	end))
 	return function(layer)
 		local look = LayerPalettes[layer].air
 		air.Color = ColorSequence.new(Color3.fromHex(look.from), Color3.fromHex(look.to))

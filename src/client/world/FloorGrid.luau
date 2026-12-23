@@ -11,6 +11,7 @@ local Comfort = require("../state/Comfort")
 local GridShow = require(script.Parent.GridShow)
 local Store = require("../state/Store")
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
+local FrameProbe = require("../FrameProbe")
 
 local FloorGrid = {}
 
@@ -131,7 +132,7 @@ function FloorGrid.start()
 	end
 	fade(0)
 
-	RunService.Heartbeat:Connect(function(dt)
+	RunService.Heartbeat:Connect(FrameProbe.wrap("world.FloorGrid", function(dt)
 		local character = Players.LocalPlayer.Character
 		local root = character and character.PrimaryPart
 		if root then
@@ -145,7 +146,7 @@ function FloorGrid.start()
 		if next ~= level then
 			fade(next)
 		end
-	end)
+	end))
 end
 
 return FloorGrid

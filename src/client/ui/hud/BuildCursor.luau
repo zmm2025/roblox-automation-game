@@ -17,6 +17,7 @@ local Store = require("../../state/Store")
 local Theme = require("../Theme")
 local Vide = require(ReplicatedStorage.Packages.Vide)
 local Viewport = require("../Viewport")
+local FrameProbe = require("../../FrameProbe")
 
 local SIZE = 34
 -- Down and to the right of the pointer's tip.
@@ -52,7 +53,7 @@ return function(): any
 			Position = UDim2.fromScale(0.5, 0.5),
 		}),
 	})
-	Vide.cleanup(RunService.PreRender:Connect(function()
+	Vide.cleanup(RunService.PreRender:Connect(FrameProbe.wrap("ui.hud.BuildCursor", function()
 		if not tag.Visible then
 			return
 		end
@@ -64,6 +65,6 @@ return function(): any
 		local mouse = UserInputService:GetMouseLocation() - GuiService:GetGuiInset()
 		local at = (mouse - parent.AbsolutePosition) / Viewport.scale() + OFFSET
 		tag.Position = UDim2.fromOffset(at.X, at.Y)
-	end))
+	end)))
 	return tag
 end

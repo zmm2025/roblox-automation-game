@@ -48,6 +48,7 @@ local UpgradeOffer = require(script.Parent.UpgradeOffer)
 local Vide = require(ReplicatedStorage.Packages.Vide)
 local Viewport = require("../ui/Viewport")
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
+local FrameProbe = require("../FrameProbe")
 
 local Inspect = {}
 
@@ -641,7 +642,7 @@ function Inspect.start()
 	UserInputService.TouchTapInWorld:Connect(function(position, isTaken)
 		onTap({ position }, isTaken)
 	end)
-	RunService.PreRender:Connect(frameStep)
+	RunService.PreRender:Connect(FrameProbe.wrap("build.Inspect", frameStep))
 	-- F, or the d-pad's right, outside build mode: the card's Upgrade button while one is up, else into build mode with
 	-- the Upgrade tool on.
 	Input.onPressed("UpgradeHere", function()

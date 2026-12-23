@@ -12,6 +12,7 @@ local FloorSurface = require(ReplicatedStorage.Shared.FloorSurface)
 local Kit = require(ReplicatedStorage.Shared.Kit)
 local Viewer = require(script.Parent.Parent.camera.Viewer)
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
+local FrameProbe = require("../FrameProbe")
 
 local Surface = {}
 
@@ -205,7 +206,7 @@ function Surface.start()
 	end
 
 	local elapsed = CHECK_SECONDS
-	RunService.Heartbeat:Connect(function(dt)
+	RunService.Heartbeat:Connect(FrameProbe.wrap("world.FloorSurface", function(dt)
 		elapsed += dt
 		local eye = Viewer.point()
 		if elapsed >= CHECK_SECONDS and eye then
@@ -215,7 +216,7 @@ function Surface.start()
 				elapsed = CHECK_SECONDS
 			end
 		end
-	end)
+	end))
 end
 
 return Surface

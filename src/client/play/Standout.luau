@@ -1,3 +1,4 @@
+local FrameProbe = require("../FrameProbe")
 --!strict
 -- Helps the player find their own character among the Drills, machines and ore nodes round it on every layer: a soft
 -- pool of white light on the floor under its feet, in a colour no layer, machine or ore uses. The character itself has
@@ -74,7 +75,7 @@ function Standout.start()
 	if player.Character then
 		dress(player.Character)
 	end
-	RunService.PreRender:Connect(frame)
+	RunService.PreRender:Connect(FrameProbe.wrap("play.Standout", frame))
 end
 
 -- What is shown, for tests.

@@ -15,6 +15,7 @@ local Store = require("../state/Store")
 local Theme = require("../ui/Theme")
 local Warmth = require(script.Parent.Parent.factory.Warmth)
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
+local FrameProbe = require("../FrameProbe")
 
 local CoreGlow = {}
 
@@ -162,7 +163,7 @@ function CoreGlow.start()
 			CoreGlow.kick(position, if variant == "none" then 1 else 4)
 		end
 	end)
-	RunService.PreRender:Connect(frame)
+	RunService.PreRender:Connect(FrameProbe.wrap("juice.CoreGlow", frame))
 end
 
 return CoreGlow

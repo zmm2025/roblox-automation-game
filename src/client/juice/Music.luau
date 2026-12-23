@@ -11,6 +11,7 @@ local Mixer = require(script.Parent.Mixer)
 local SoundAssets = require(ReplicatedStorage.Shared.content.SoundAssets)
 local SoundPlayer = require(script.Parent.SoundPlayer)
 local Soundscape = require(ReplicatedStorage.Shared.content.Soundscape)
+local FrameProbe = require("../FrameProbe")
 
 local Music = {}
 
@@ -100,7 +101,7 @@ function Music.start()
 			Mixer.duck(seconds)
 		end
 	end)
-	RunService.Heartbeat:Connect(frame)
+	RunService.Heartbeat:Connect(FrameProbe.wrap("juice.Music", frame))
 end
 
 return Music

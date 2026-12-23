@@ -1,3 +1,4 @@
+local FrameProbe = require("../FrameProbe")
 --!strict
 -- Turns everything tagged WorldSpin, and floats everything tagged WorldBob up and down. A part's SpinSpeed attribute is in
 -- radians per second, and it turns about its pivot, along its SpinAxis. A bobbing part slides along its BobAxis, between
@@ -81,7 +82,7 @@ function Spinners.start()
 
 	local parts: { BasePart } = {}
 	local cframes: { CFrame } = {}
-	RunService.PreRender:Connect(function()
+	RunService.PreRender:Connect(FrameProbe.wrap("world.Spinners", function()
 		local camera = workspace.CurrentCamera
 		if not camera then
 			return
@@ -108,7 +109,7 @@ function Spinners.start()
 			end
 		end
 		workspace:BulkMoveTo(parts, cframes, Enum.BulkMoveMode.FireCFrameChanged)
-	end)
+	end))
 end
 
 return Spinners

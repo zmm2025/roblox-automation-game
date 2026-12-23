@@ -12,6 +12,7 @@ local Machines = require(script.Parent.Parent.factory.Machines)
 local Mixer = require(script.Parent.Mixer)
 local SoundPlayer = require(script.Parent.SoundPlayer)
 local Soundscape = require(ReplicatedStorage.Shared.content.Soundscape)
+local FrameProbe = require("../FrameProbe")
 
 local MachineSound = {}
 
@@ -199,7 +200,7 @@ function MachineSound.start()
 	sound.SoundGroup = Mixer.group("Machines")
 	sound.Parent = SoundService
 	belts = sound
-	RunService.Heartbeat:Connect(frame)
+	RunService.Heartbeat:Connect(FrameProbe.wrap("juice.MachineSound", frame))
 end
 
 return MachineSound

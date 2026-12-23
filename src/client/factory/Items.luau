@@ -22,6 +22,7 @@ local Types = require(ReplicatedStorage.Shared.sim.Types)
 local Variants = require(script.Parent.Variants)
 local Visuals = require(ReplicatedStorage.Shared.content.Visuals)
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
+local FrameProbe = require("../FrameProbe")
 
 -- What an item looks like, and the records of ones not in use.
 type Kind = {
@@ -789,7 +790,7 @@ function Items.ghost(itemId: string, at: Vector3, glow: Color3, seconds: number)
 	light.Parent = made[1].part
 	local started = os.clock()
 	local turning: RBXScriptConnection
-	turning = RunService.Heartbeat:Connect(function()
+	turning = RunService.Heartbeat:Connect(FrameProbe.wrap("factory.Items", function()
 		local age = os.clock() - started
 		if age >= seconds then
 			turning:Disconnect()
@@ -805,7 +806,7 @@ function Items.ghost(itemId: string, at: Vector3, glow: Color3, seconds: number)
 			local offset = one.offset
 			one.part.CFrame = frame * (offset.Rotation + offset.Position * grow)
 		end
-	end)
+	end))
 end
 
 -- Plots ---------------------------------------------------------------------------------------------------------------

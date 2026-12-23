@@ -13,6 +13,7 @@ local Preview = require(script.Parent.Preview)
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Trace = require(script.Parent.Parent.guide.Trace)
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
+local FrameProbe = require("../FrameProbe")
 
 local Joined = {}
 
@@ -47,7 +48,7 @@ local function pulse(plotIndex: number, points: { { x: number, z: number, floor:
 	local began = os.clock()
 	local passed = 1
 	local connection: RBXScriptConnection? = nil
-	connection = RunService.PreRender:Connect(function()
+	connection = RunService.PreRender:Connect(FrameProbe.wrap("build.Joined", function()
 		local through = math.clamp((os.clock() - began) / seconds, 0, 1) * (#spots - 1)
 		local i = math.min(math.floor(through) + 1, #spots - 1)
 		local at = spots[i]:Lerp(spots[i + 1], through - (i - 1))
@@ -65,7 +66,7 @@ local function pulse(plotIndex: number, points: { { x: number, z: number, floor:
 			Popups.show(Strings.build.connected, last + Vector3.yAxis * 3, COLOR, true)
 			Cues.play("Discovery", last)
 		end
-	end)
+	end))
 end
 
 -- Plays the pulse for the first drill on `floor` that `commands` join up to the Core, if any do.

@@ -10,6 +10,7 @@ local TweenService = game:GetService("TweenService")
 
 local LayerPalettes = require(ReplicatedStorage.Shared.LayerPalettes)
 local Viewer = require(script.Parent.Parent.camera.Viewer)
+local FrameProbe = require("../FrameProbe")
 
 local LayerLighting = {}
 
@@ -61,12 +62,12 @@ function LayerLighting.start(onLayer: ((layer: number) -> ())?)
 		end
 	end
 
-	RunService.Heartbeat:Connect(function()
+	RunService.Heartbeat:Connect(FrameProbe.wrap("world.LayerLighting", function()
 		local layer = Viewer.layer()
 		if layer and layer ~= current then
 			show(layer)
 		end
-	end)
+	end))
 end
 
 return LayerLighting
