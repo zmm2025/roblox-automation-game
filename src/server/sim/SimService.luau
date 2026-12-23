@@ -298,7 +298,10 @@ local function step(dt: number)
 	FrameProbe.frame(dt, due, skips)
 	if skips > 0 then
 		skipped += skips
-		warn(`[Deepbelt] the server fell behind and skipped {skips} ticks`)
+		-- In a Studio playtest the client runs on this thread too, so a slow client frame shows up here: FrameProbe tells
+		-- the two apart.
+		local gap = string.format("%.2f", dt)
+		warn(`[Deepbelt] the server fell behind and skipped {skips} ticks, after a frame {gap} s long`)
 		due = SyncConfig.MAX_TICKS_PER_FRAME
 	end
 	local before = tick
