@@ -12,6 +12,7 @@ local Facts = require("../../build/Facts")
 local Icon = require("../components/Icon")
 local KeyHint = require("../components/KeyHint")
 local Label = require("../components/Label")
+local Measure = require("../Measure")
 local New = require("../New")
 local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
 local Pressable = require("../components/Pressable")
@@ -44,6 +45,8 @@ local KEY_ROOM = 26
 -- the name instead, this big, so the card has no row with nothing in it.
 local PAUSE = 52
 local GAP = 6
+-- How wide the line under Upgrade's price may be, beside Pause, before its words are drawn smaller.
+local GIVES_ROOM = WIDTH - 20 - PAUSE - GAP - 20 - KEY_ROOM - 42
 local HEAD_PAUSE = 46
 
 -- `offer` is what the Upgrade button offers, or nil for no button; `onUpgrade` is what pressing it does.
@@ -124,6 +127,34 @@ return function(
 				end,
 			}),
 		})
+	end
+
+	-- How much a line of what goes in and comes out is drawn smaller so that it fits the card, as a Crafter's three rates
+	-- would run past its edge: 1 when it fits.
+	local function flowScale(index: number): number
+		local current = line(index)
+		local flow = if current then current.flow else nil
+		if current == nil or flow == nil then
+			return 1
+		end
+		local parts: { number } = {}
+		if current.text ~= "" then
+			table.insert(parts, Measure.text(current.text, 17))
+		end
+		for _, side in { flow.inputs, flow.outputs } do
+			for slot = 1, math.min(#side, MOST_RATES) do
+				local rate = side[slot]
+				table.insert(parts, FLOW_ICON + (if rate.text ~= "" then 3 + Measure.text(rate.text, 18) else 0))
+			end
+		end
+		if #flow.inputs > 0 and #flow.outputs > 0 then
+			table.insert(parts, Measure.text(Strings.inspect.arrow, 22))
+		end
+		local wide = 8 * math.max(#parts - 1, 0)
+		for _, part in parts do
+			wide += part
+		end
+		return math.min(1, (WIDTH - 20) / math.max(wide, 1))
 	end
 
 	local rows = {}
@@ -207,6 +238,11 @@ return function(
 					Visible = function()
 						return flowOf() ~= nil
 					end,
+					New("UIScale")({
+						Scale = function()
+							return flowScale(index)
+						end,
+					}),
 					New("UIListLayout")({
 						FillDirection = Enum.FillDirection.Horizontal,
 						VerticalAlignment = Enum.VerticalAlignment.Center,
@@ -576,6 +612,8 @@ return function(
 					font = "bodyHeavy",
 					TextXAlignment = Enum.TextXAlignment.Left,
 					TextTruncate = Enum.TextTruncate.AtEnd,
+					-- Smaller rather than cut off, as "Level 3: 120 to 240/min" would be beside Pause.
+					shrink = GIVES_ROOM,
 					Position = UDim2.new(0, KEY_ROOM + 42, 0.55, 0),
 					Size = UDim2.new(1, -KEY_ROOM - 42, 0.45, 0),
 					Text = function()

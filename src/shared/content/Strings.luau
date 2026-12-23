@@ -641,8 +641,9 @@ return {
 			button = "Upgrade",
 			-- The next Level and what it changes: "Level 2: 30 to 60/min".
 			gives = "{level}: {change}",
-			top = "Top Level",
-			-- Under Top Level, where the next Level would be.
+			-- At the last Level. Not "Top Level", which is the place at the top of the shaft.
+			top = "Max Level",
+			-- Under Max Level, where the next Level would be.
 			full = "Fully upgraded",
 		},
 		goToPlot = "Go to your mine to build",
