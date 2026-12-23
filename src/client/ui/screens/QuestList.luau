@@ -301,10 +301,11 @@ return function(): any
 			thickness = 8,
 			LayoutOrder = 2,
 			Size = UDim2.new(1, 0, 1, -layout.head - layout.gap),
-			-- The rows never swell and can't be selected, so they need no more room than this for their outlines. More at
-			-- the top would put the fade there over the bottom of the arrows.
+			-- The rows never swell and can't be selected, so they need no more room than this for their outlines. The
+			-- fades are as wide and as high as the room: more would put them over the window's outline at the left, and
+			-- over the bottom of the arrows at the top.
 			pad = { top = Theme.stroke.thick, right = Theme.stroke.thick, bottom = Theme.stroke.thick },
-			bleed = { top = Theme.stroke.thick, right = Theme.stroke.thick },
+			bleed = { left = Theme.stroke.thick, top = Theme.stroke.thick, right = Theme.stroke.thick },
 			-- The window's own colour where the box's edges are.
 			fade = {
 				top = Theme.fills.panel.top:Lerp(Theme.fills.panel.bottom, 0.15),

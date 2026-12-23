@@ -1,5 +1,6 @@
 // Decides which icons and labels should share a centre line, from what align.luau measured in the playtest, and lists
-// the ones that don't, and the outlines that a list or anything else that clips cuts off. See `align` in README.md.
+// the ones that don't, and the outlines that a list or anything else that clips cuts off, or that a list's fade is
+// painted over. See `align` in README.md.
 
 /** How far apart, in pixels at the current scale, two centres may be before it counts as a fault. */
 export const TOLERANCE = 1.5;
@@ -33,9 +34,9 @@ function apart(a, b, axis) {
 	return !inside(centre(a, axis), b) && !inside(centre(b, axis), a);
 }
 
-/** Whether an item is meant to be centred on this axis: text only when it's aligned to the centre on it. */
+/** Whether an item is meant to be centred on this axis: text and lines only when aligned to the centre on it. */
 function centres(item, axis) {
-	if (item.kind !== "text") return true;
+	if (item.kind === "icon") return true;
 	return (axis === "x" ? item.alignX : item.alignY) === "Center";
 }
 
@@ -87,6 +88,15 @@ export function findFaults(measured, tolerance = TOLERANCE) {
 					fault(a, axis, centre(a.drawn, axis), centre(b.drawn, axis), `beside ${name(b)}`);
 				}
 			}
+			// The same for lines in a frame of their own.
+			for (const icon of items) {
+				if (icon.kind !== "icon") continue;
+				for (const lines of container.lines ?? []) {
+					if (!beside(icon, lines)) continue;
+					pairs++;
+					fault(icon, axis, centre(icon.drawn, axis), centre(lines.drawn, axis), `beside ${name(lines)}`);
+				}
+			}
 			// Something whose box is centred in its container draws centred in it.
 			for (const item of items) {
 				if (!centres(item, axis)) continue;
@@ -131,6 +141,20 @@ export function findCuts(measured, tolerance = CUT) {
 		found.set(key, cut);
 	}
 	return [...found.values()];
+}
+
+/** The fades painted over an outline in one measurement: { path, over, past }, with how far each goes over it. */
+export function findCovered(measured, tolerance = CUT) {
+	return (measured.outlines.covered ?? [])
+		.filter(({ past }) => past > tolerance)
+		.map(({ path, over, past }) => ({ path, over, past: round(past) }));
+}
+
+/** One line per fade that is painted over an outline, for the terminal. */
+export function describeCovered(covered, { fades }) {
+	const lines = covered.map(({ path, over, past }) => `${path}: painted over the outline of ${over}, by ${past} px`);
+	lines.push(`${covered.length} of ${fades} fade${fades === 1 ? "" : "s"} painted over an outline.`);
+	return lines.join("\n");
 }
 
 /** One line per edge that cuts outlines off, for the terminal. */

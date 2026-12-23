@@ -1647,13 +1647,9 @@ return function(): any
 		Position = UDim2.new(1, -layout.pad, 0, layout.header + layout.pad),
 		Size = UDim2.new(0, layout.pane, 1, -layout.header - layout.pad * 2),
 		pad = { left = PANE_PAD, top = PANE_PAD, right = PANE_PAD, bottom = PANE_PAD },
-		-- On the left, all the way to the box's edge: Back's outline and the glow of a variant to claim reach out there.
-		-- Nothing with an outline reaches the top or the right side, where its tiles and pills are set further in.
-		bleed = {
-			left = ScrollBox.inset(layout.card * 0.22) + PANE_PAD,
-			top = PANE_PAD,
-			right = PANE_PAD,
-		},
+		-- Back is at the left, with the glow of a variant to claim, so that side has the full room. Nothing with an
+		-- outline reaches the top or the right side, where its tiles and pills are set further in.
+		bleed = { top = PANE_PAD, right = PANE_PAD },
 		frame = {
 			Name = "Pane",
 			Vide.action(function(instance)

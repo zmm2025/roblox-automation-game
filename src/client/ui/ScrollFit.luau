@@ -7,6 +7,8 @@
 --   local fit = ScrollFit.place({ radius = 18, pad = { right = 4 } })
 --   fit.clip.left, fit.pad.left
 
+local SelectionOutline = require("./SelectionOutline")
+
 export type Sides = { left: number, top: number, right: number, bottom: number }
 -- Some of the sides.
 export type SomeSides = { left: number?, top: number?, right: number?, bottom: number? }
@@ -33,10 +35,9 @@ export type Fit = {
 
 local ScrollFit = {}
 
--- The furthest a row draws outside itself: the outline round a button a gamepad has selected (Pressable's, 4 thick and
--- 7 out). A button's own outline, the thickest there is, comes to no more even while the button swells under the
+-- The furthest a row draws outside itself: the outline round a button a gamepad has selected. A button's own outline, the thickest there is, comes to no more even while the button swells under the
 -- pointer, up to about 130 wide. A list with wider buttons at its sides gives a `bleed` of its own.
-ScrollFit.BLEED = 11
+ScrollFit.BLEED = SelectionOutline.REACH
 
 -- How far in from the box's edges its contents go, so that the corners of the clip lie inside a rounded corner of
 -- `radius`: a corner at (inset, inset) from the edges is inside the rounding when 2 * (radius - inset)^2 <= radius^2,

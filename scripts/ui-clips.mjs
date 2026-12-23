@@ -3,7 +3,7 @@
 // outline cut off. ScrollBox leaves the room. A bare one that is meant says why in a `-- clip:` comment on its line or
 // the line above.
 //
-//   node scripts/ui-clips.mjs            checks src/client
+//   node scripts/ui-clips.mjs            checks src
 //   node scripts/ui-clips.mjs --list     also lists the ones that are allowed, with their reasons
 
 import { readFileSync } from "node:fs";
@@ -13,9 +13,10 @@ import { pathToFileURL } from "node:url";
 import { ROOT, ScriptError, main } from "./lib.mjs";
 import { luauFiles } from "./ui-offsets.mjs";
 
-const FOLDER = path.join(ROOT, "src", "client");
+const FOLDER = path.join(ROOT, "src");
 const SCROLL_BOX = "src/client/ui/components/ScrollBox.luau";
-const CLASS = /(["'`])ScrollingFrame\1/g;
+// The name in any kind of Luau string. One put together from parts, and a copy made with Clone, get past it.
+const CLASS = /(["'`])ScrollingFrame\1|\[(=*)\[ScrollingFrame\]\2\]/g;
 // The class's name is also used to ask what something is, which makes nothing.
 const ASKS = /(?:\b(?:IsA|FindFirst\w*|QueryDescendants)\s*\(?|[=~]=)\s*$/;
 const ALLOWED = /--\s*clip:/;

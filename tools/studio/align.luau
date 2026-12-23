@@ -8,7 +8,9 @@
 --
 -- An outline is cut off when it passes the edge of a list that scrolls, a CanvasGroup or anything else that clips. A
 -- list cuts rows at its ends while it is part way, so each list is scrolled to its start and to its end, and an end's
--- edge counts only there; the sides count always. The lists are put back where they were.
+-- edge counts only there; the sides count always. The lists are put back where they were. The outline a gamepad's
+-- selection draws round a button counts too, for every button it could be on. An outline can also be painted over, by the
+-- fade at the end of a list that sits in a window: that is looked for at both ends as well.
 
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
@@ -101,12 +103,21 @@ local function outside(stroke: UIStroke?): number
 		else stroke.Thickness
 end
 
+-- How round its corners are drawn.
+local function radiusOf(frame: GuiObject, scale: number): number
+	local corner = frame:FindFirstChildOfClass("UICorner")
+	if corner == nil then
+		return 0
+	end
+	local box = boxOf(frame)
+	local short = math.min(box.w, box.h)
+	return math.min(corner.CornerRadius.Scale * short + corner.CornerRadius.Offset * scale, short / 2)
+end
+
 -- A shape: its box turned, with rounded corners, and its outline outside.
 local function shapeRect(frame: GuiObject, scale: number): Rect
 	local box = boxOf(frame)
-	local corner = frame:FindFirstChildOfClass("UICorner")
-	local short = math.min(box.w, box.h)
-	local radius = if corner then math.min(corner.CornerRadius.Scale * short + corner.CornerRadius.Offset, short / 2) else 0
+	local radius = radiusOf(frame, scale)
 	local outline = outside(frame:FindFirstChildOfClass("UIStroke")) * scale
 	local angle = math.rad(frame.AbsoluteRotation)
 	local cos, sin = math.abs(math.cos(angle)), math.abs(math.sin(angle))
@@ -280,6 +291,72 @@ for index, object in root:GetDescendants() do
 	end
 end
 
+-- Lines in a frame of their own, beside an icon: a frame that draws nothing itself, with one label, or a list of them,
+-- in it. Its parent gets them as one thing, so that the icon can be compared with them wherever they sit.
+local function linesIn(frame: Instance): any
+	if not frame:IsA("Frame") or isIcon(frame) or not shown(frame) then
+		return nil
+	end
+	if frame.BackgroundTransparency < 0.95 or frame:FindFirstChildOfClass("UIStroke") then
+		return nil
+	end
+	local list = frame:FindFirstChildOfClass("UIListLayout")
+	local drawn: Rect? = nil
+	local labels, first = 0, nil :: any
+	for at, container in containers do
+		if at ~= frame and not at:IsDescendantOf(frame) then
+			continue
+		end
+		for _, item in container.items do
+			drawn = union(drawn, item.drawn)
+			if item.kind == "text" then
+				labels += 1
+				first = first or item
+			end
+		end
+	end
+	if labels == 0 or (list == nil and labels > 1) then
+		return nil
+	end
+	for _, inside in frame:GetDescendants() do
+		if inside:IsA("GuiButton") then
+			return nil
+		elseif
+			inside:IsA("Frame")
+			and inside.BackgroundTransparency < 0.95
+			and not insideIcon(inside)
+			and not isIcon(inside)
+			and shown(inside)
+		then
+			drawn = union(drawn, shapeRect(inside, scaleOf(inside)))
+		end
+	end
+	return {
+		kind = "lines",
+		path = path(frame),
+		drawn = drawn,
+		box = boxOf(frame),
+		alignX = if list then alignment(list.HorizontalAlignment) else first.alignX,
+		alignY = if list then alignment(list.VerticalAlignment) else first.alignY,
+	}
+end
+
+for parent, container in containers do
+	local hasIcon = false
+	for _, item in container.items do
+		hasIcon = hasIcon or item.kind == "icon"
+	end
+	if hasIcon then
+		for _, child in parent:GetChildren() do
+			local lines = linesIn(child)
+			if lines then
+				container.lines = container.lines or {}
+				table.insert(container.lines, lines)
+			end
+		end
+	end
+end
+
 -- Outlines cut off -------------------------------------------------------------------------------------------------
 
 -- How much a Pressable's face swells under the pointer, and again as it breathes (Pressable's HOVERED).
@@ -354,6 +431,23 @@ local function outlineRect(stroke: UIStroke): Rect?
 	return swollen(object, shapeRect(object, scale))
 end
 
+-- What the outline round a button covers while a gamepad has it selected, or nil when a gamepad can't, or when the
+-- button leaves Roblox to draw its own.
+local function selectionRect(button: GuiButton): Rect?
+	local image = button.SelectionImageObject
+	local stroke = if image then image:FindFirstChildOfClass("UIStroke") else nil
+	if image == nil or stroke == nil or not button.Selectable or button.AbsoluteSize.X <= 1 then
+		return nil
+	end
+	local scale, box = scaleOf(button), boxOf(button)
+	local w = image.Size.X.Scale * box.w + image.Size.X.Offset * scale
+	local h = image.Size.Y.Scale * box.h + image.Size.Y.Offset * scale
+	local x = box.x + image.Position.X.Scale * box.w + image.Position.X.Offset * scale
+	local y = box.y + image.Position.Y.Scale * box.h + image.Position.Y.Offset * scale
+	local by = outside(stroke) * scale
+	return { x = x - by, y = y - by, w = w + by * 2, h = h + by * 2 }
+end
+
 -- What something clips its contents to, and which edges cut for good: all of them, but not an end that a list can
 -- still be scrolled to. nil when it doesn't clip.
 local function clipOf(at: Instance): (Rect?, Edges?)
@@ -380,25 +474,52 @@ local function clipOf(at: Instance): (Rect?, Edges?)
 end
 
 local cuts: { any } = {}
-local seenCuts: { [string]: boolean } = {}
-local outlines: { [UIStroke]: boolean } = {}
+-- By the outline (its UIStroke, or the button for a selection's), what clips it and the edge: rows often share a name,
+-- so a path won't do.
+local seenCuts: { [Instance]: { [Instance]: { [string]: any } } } = {}
+local outlines: { [Instance]: boolean } = {}
+
+local function addCut(outline: Instance, name: string, at: Instance, edge: string, by: number)
+	local byClip = seenCuts[outline] or {}
+	seenCuts[outline] = byClip
+	local byEdge = byClip[at] or {}
+	byClip[at] = byEdge
+	local cut = byEdge[edge]
+	if cut then
+		cut.past = math.max(cut.past, by)
+	else
+		cut = { path = name, clip = path(at), edge = edge, past = by }
+		byEdge[edge] = cut
+		table.insert(cuts, cut)
+	end
+end
 
 local function findCuts()
+	local found: { any } = {}
 	for index, stroke in root:QueryDescendants("UIStroke") do
 		if index % 500 == 0 then
 			task.wait()
 		end
 		local stroked = stroke :: UIStroke
 		local covers = if drawnAtAll(stroked) then outlineRect(stroked) else nil
-		if covers == nil then
-			continue
+		if covers then
+			local object = stroked.Parent :: GuiObject
+			table.insert(found, { outline = stroked, object = object, covers = covers, name = path(object) })
 		end
-		local object = stroked.Parent :: GuiObject
-		local at: Instance? = object.Parent
+	end
+	for _, button in root:QueryDescendants("GuiButton") do
+		local covers = if drawnAtAll(button) then selectionRect(button :: GuiButton) else nil
+		if covers then
+			table.insert(found, { outline = button, object = button, covers = covers, name = `{path(button)} (selected)` })
+		end
+	end
+	for _, one in found do
+		local covers: Rect = one.covers
+		local at: Instance? = one.object.Parent
 		while at and at ~= root do
 			local clip, edges = clipOf(at)
 			if clip and edges then
-				outlines[stroked] = true
+				outlines[one.outline] = true
 				local past = {
 					left = clip.x - covers.x,
 					top = clip.y - covers.y,
@@ -406,10 +527,8 @@ local function findCuts()
 					bottom = covers.y + covers.h - clip.y - clip.h,
 				}
 				for edge, by in past do
-					local key = `{path(object)}|{path(at)}|{edge}`
-					if by > 0 and (edges :: any)[edge] and not seenCuts[key] then
-						seenCuts[key] = true
-						table.insert(cuts, { path = path(object), clip = path(at), edge = edge, past = by })
+					if by > 0 and (edges :: any)[edge] then
+						addCut(one.outline, one.name, at, edge, by)
 					end
 				end
 				-- What is left of it to be cut by anything further out.
@@ -422,6 +541,81 @@ local function findCuts()
 				covers = rect(left, top, right, bottom)
 			end
 			at = at.Parent
+		end
+	end
+end
+
+-- How far a rectangle's furthest corner is outside a box with rounded corners, 0 when it is all inside.
+local function outOf(inner: Rect, box: Rect, radius: number): number
+	local most = 0
+	for _, x in { inner.x, inner.x + inner.w } do
+		for _, y in { inner.y, inner.y + inner.h } do
+			local dx = math.max(box.x + radius - x, x - (box.x + box.w - radius), 0)
+			local dy = math.max(box.y + radius - y, y - (box.y + box.h - radius), 0)
+			most = math.max(most, math.sqrt(dx * dx + dy * dy) - radius)
+		end
+	end
+	return most
+end
+
+-- The fades at the ends of the lists (ScrollBox) that are painted over an outline: that of a window they are in, whose
+-- inside they must keep to, or of anything else in the nearest window that isn't in the list.
+local covered: { any } = {}
+local seenFades: { [Instance]: { [Instance]: any } } = {}
+local fades: { [Instance]: boolean } = {}
+
+local function findCovered()
+	for _, object in root:QueryDescendants("Frame") do
+		if (object.Name ~= "FadeTop" and object.Name ~= "FadeBottom") or not drawnAtAll(object) then
+			continue
+		end
+		local fade, box = object :: GuiObject, object.Parent :: Instance
+		local drawn = boxOf(fade)
+		fades[fade] = true
+		local function add(over: GuiObject, by: number)
+			if by <= 0 then
+				return
+			end
+			local byOver = seenFades[fade] or {}
+			seenFades[fade] = byOver
+			if byOver[over] then
+				byOver[over].past = math.max(byOver[over].past, by)
+			else
+				byOver[over] = { path = path(fade), over = path(over), past = by }
+				table.insert(covered, byOver[over])
+			end
+		end
+		local window: Instance? = nil
+		local at: Instance? = box
+		while at and at ~= root do
+			local stroke = at:FindFirstChildOfClass("UIStroke")
+			if at:IsA("GuiObject") and stroke and outlineRect(stroke) then
+				window = window or (if at ~= box then at else nil)
+				add(at, outOf(drawn, boxOf(at), radiusOf(at, scaleOf(at))))
+			end
+			at = at.Parent
+		end
+		if window == nil then
+			continue
+		end
+		for _, stroke in window:QueryDescendants("UIStroke") do
+			local other = stroke.Parent :: Instance
+			if other:IsDescendantOf(box) or box:IsDescendantOf(other) or not drawnAtAll(stroke) then
+				continue
+			end
+			local covers = outlineRect(stroke :: UIStroke)
+			if covers then
+				-- How far one reaches into the other.
+				add(
+					other :: GuiObject,
+					math.min(
+						drawn.x + drawn.w - covers.x,
+						covers.x + covers.w - drawn.x,
+						drawn.y + drawn.h - covers.y,
+						covers.y + covers.h - drawn.y
+					)
+				)
+			end
 		end
 	end
 end
@@ -444,24 +638,29 @@ scrollAll(function()
 	return Vector2.zero
 end)
 findCuts()
+findCovered()
 scrollAll(function(list)
 	return (list.AbsoluteCanvasSize - list.AbsoluteWindowSize):Max(Vector2.zero)
 end)
 findCuts()
+findCovered()
 scrollAll(function(_, was)
 	return was
 end)
-local measured, scrolled = 0, 0
+local measured, scrolled, faded = 0, 0, 0
 for _ in outlines do
 	measured += 1
 end
 for _ in lists do
 	scrolled += 1
 end
+for _ in fades do
+	faded += 1
+end
 
 return HttpService:JSONEncode({
 	screen = { x = screen.X, y = screen.Y },
 	items = items,
 	containers = order,
-	outlines = { measured = measured, lists = scrolled, cuts = cuts },
+	outlines = { measured = measured, lists = scrolled, cuts = cuts, fades = faded, covered = covered },
 })

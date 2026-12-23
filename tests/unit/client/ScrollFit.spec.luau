@@ -1,6 +1,7 @@
 --!strict
 
 local ScrollFit = require("../../../src/client/ui/ScrollFit")
+local SelectionOutline = require("../../../src/client/ui/SelectionOutline")
 local harness = require("../../harness")
 
 local describe, it, expect = harness.describe, harness.it, harness.expect
@@ -28,8 +29,8 @@ describe("where a scrolling list is clipped", function()
 	it("covers the thickest outline there is, on a button swollen by the pointer", function()
 		-- Theme.stroke.thick, Pressable's HOVERED with its spring past it, and the Build Menu's tile, 150 tall.
 		expect(ScrollFit.BLEED >= (4 + 150 / 2) * 1.06 - 150 / 2).toBe(true)
-		-- The outline of a button a gamepad has selected: 4 thick, 7 out.
-		expect(ScrollFit.BLEED >= 7 + 4).toBe(true)
+		-- The outline of a button a gamepad has selected.
+		expect(ScrollFit.BLEED >= SelectionOutline.GAP + SelectionOutline.THICKNESS).toBe(true)
 	end)
 
 	it("leaves the rows where they were, moving the clip out instead", function()

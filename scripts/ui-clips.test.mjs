@@ -7,10 +7,13 @@ test("finds a bare ScrollingFrame however it is made", () => {
 	const source = `New("ScrollingFrame")({
 New "ScrollingFrame" {
 local made = Instance.new('ScrollingFrame')
-New(if long then "ScrollingFrame" else "Frame")({`;
+New(if long then "ScrollingFrame" else "Frame")({
+Instance.new([[ScrollingFrame]])
+Instance.new([=[ScrollingFrame]=])
+Instance.new(\`ScrollingFrame\`)`;
 	assert.deepEqual(
 		findBareScrollers(source).map(({ line, reason }) => [line, reason]),
-		[1, 2, 3, 4].map((line) => [line, null]),
+		[1, 2, 3, 4, 5, 6, 7].map((line) => [line, null]),
 	);
 });
 

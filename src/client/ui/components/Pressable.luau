@@ -11,6 +11,7 @@ local UserInputService = game:GetService("UserInputService")
 local Motion = require("../Motion")
 local New = require("../New")
 local Props = require("../Props")
+local SelectionOutline = require("../SelectionOutline")
 local Shape = require("./Shape")
 local Theme = require("../Theme")
 local Tooltip = require("./Tooltip")
@@ -91,13 +92,14 @@ end
 
 -- Drawn around whatever the gamepad has selected.
 local function selectionImage(radius: number): any
+	local gap = SelectionOutline.GAP
 	return New("Frame")({
 		Name = "Selection",
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(-7, -7),
-		Size = UDim2.new(1, 14, 1, 14),
-		Shape.corner(radius + 7),
-		Shape.outline(4, Theme.colors.gold),
+		Position = UDim2.fromOffset(-gap, -gap),
+		Size = UDim2.new(1, gap * 2, 1, gap * 2),
+		Shape.corner(radius + gap),
+		Shape.outline(SelectionOutline.THICKNESS, Theme.colors.gold),
 	})
 end
 
