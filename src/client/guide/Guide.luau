@@ -219,7 +219,11 @@ local function standing(preview: Preview.Preview, survey: Flow.Survey, goal: any
 	local item = goal.item
 	local itemFloor = if item then Sources.layerOf(item) else nil
 	local lower = if goal.kind == "have" then lowerOf(preview, goal.id, goal.tier or 1) else {}
-	local partFloor = if lower[1] then lower[1].floor elseif goal.kind == "have" then floorOf(preview, goal.id) else nil
+	-- With none of them at all, wherever the player is: what to place goes there.
+	local partFloor = if lower[1]
+		then lower[1].floor
+		elseif goal.kind == "have" then floorOf(preview, goal.id) or (if plotIndex then floor else nil)
+		else nil
 	return {
 		goal = goal,
 		left = if order then math.max(order.goal - order.progress, 0) else 0,
