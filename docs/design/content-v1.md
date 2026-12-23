@@ -19,10 +19,10 @@ Everything here is data, not code: items, buildings, recipes, nodes, quests, and
 | `gem_epic` .. `gem_secret` | Amethyst, Diamond, Ruby, Opal | 3 | gem | 170 / 1,000 / 7,000 / 80,000 | The same, once layer 3 Core Quest 6 has unlocked rarer gems |
 | `prism_ore` | Prism Ore | 3 | ore | 5 | Drill / pickaxe |
 | `prism_lens` | Prism Crystal | 3 | part | 13 | Forge: 1 `prism_ore` |
-| `sun_prism` | Solar Crown | 3 | product | 40 | Crafter (`assembler`): 1 `prism_lens` + 1 `prism_ore` |
+| `sun_prism` | Solar Crown | 3 | product | 40 | Crafter (`assembler`): 1 `prism_lens` + 1 `prism_ore`; or, once layer 3 Core Quest 5 has unlocked Double Solar Crowns, 1 `prism_lens` + 1 `sunstone_bar` for 2 |
 | `glow_lantern` | Prism Lantern | 3 | product | 57 | Crafter: 1 `prism_lens` + 1 `glowglass` |
 
-**The first combined product is made on one floor.** A Solar Crown takes a Prism Crystal and a Prism Ore, both from layer 3: half a Drill's ore goes through a Forge and the other half straight in, each at a side of its own. Bringing things down from another floor comes next, with the Prism Lantern (layer 3 and the layer above it). No recipe takes things from layers that aren't next to each other.
+**The first combined product is made on one floor.** A Solar Crown takes a Prism Crystal and a Prism Ore, both from layer 3: half a Drill's ore goes through a Forge and the other half straight in, each at a side of its own. Bringing things down from another floor comes next, with the Prism Lantern (layer 3 and the layer above it). Only one recipe takes things from layers that aren't next to each other: Double Solar Crowns, a boosted recipe that comes on layer 3's visit back to layer 1, takes Sun Bars two floors down, through an Item Lift from layer 1 to 2 and a second, in the next cell, from layer 2 to 3. It gives Sun Bars a use after layer 1.
 
 **Geode Cracker weights (per 10,000).** A Geode holds one of three gems at first (`crack_geode`). Layer 3 Core Quest 6 unlocks the rarer ones (`crack_geode_rare`, a boosted recipe): from then on every Geode, by machine or by hand, and every gem from a meteor or the Giant Geode, uses the second column. The Collection lists the four rarer gems under layer 3, so layer 2 shows three, and a gem's page shows one chance: the one Geodes crack with now, or for a gem they can't hold yet, the chance it will have.
 
@@ -108,14 +108,14 @@ Node layouts (2 x 2 each, origin cell listed; the positions live in `src/shared/
 | 2 | 2 | Sell 200 `glowglass` | Geode Cracker |  |
 | 2 | 3 | Sell 10 gems (any) | Sorter | cracker |
 | 2 | 4 | Sell 1,800 `sunstone_bar` | Cash Portal | floor |
-| 2 | 5 | Sell 2,600 `glowglass` | Collection luck bonus, Belt Speed level 2 goes on sale |  |
+| 2 | 5 | Sell 1,300 `glowglass` | Collection luck bonus, Belt Speed level 2 and 3 more Core Boost levels go on sale |  |
 | 2 | 6 | Sell 180 gems (any) | Geode Cracker Level 2 |  |
-| 2 | 7 | Sell 500 `glowglass` | **Breakthrough to layer 3** |  |
+| 2 | 7 | Sell 2,300 `glowglass` | **Breakthrough to layer 3** |  |
 | 3 | 1 | Sell 60 `prism_ore` | Belt Speed level 3 goes on sale |  |
 | 3 | 2 | Sell 150 `prism_lens` | Crafter |  |
 | 3 | 3 | Sell 100 `sun_prism` | Item Lift | crafter |
 | 3 | 4 | Sell 120 `glow_lantern` | Crafter Level 2 | lift |
-| 3 | 5 | Sell 1,000 `sunstone_bar` | Drill Level 3 | floor |
+| 3 | 5 | Sell 1,000 `sunstone_bar` | Drill Level 3, boosted recipe: Double Solar Crowns | floor |
 | 3 | 6 | Sell 200 `sun_prism` | Forge Level 3, rarer gems in Geodes |  |
 | 3 | 7 | Sell 150 gems (any) | (Sparks only) |  |
 | 3 | 8 | Sell 800 `glow_lantern` | **Breakthrough to layer 4** |  |
@@ -133,10 +133,10 @@ Node layouts (2 x 2 each, origin cell listed; the positions live in `src/shared/
 | 5 | 4 | Sell 750 gems (any) | Boosted recipe: triple Magma Cells |  |
 | 5 | 5 | Sell 180 `storm_battery` | Pickaxe Power level 7 goes on sale |  |
 | 5 | 6 | Sell 1,290 `bolt_crystal` | Offline Vault level 4 goes on sale |  |
-| 5 | 7 | Sell 4,600 `volt_coil` | (Sparks only) |  |
+| 5 | 7 | Sell 3,600 `volt_coil` | (Sparks only) |  |
 | 5 | 8 | Sell 1,300 `glow_lantern` | (Sparks only) | floor |
 | 5 | 9 | Sell 800 `storm_battery` | (Sparks only) |  |
-| 5 | 10 | Sell 3,600 `volt_coil` | **Breakthrough to layer 6** |  |
+| 5 | 10 | Sell 4,600 `volt_coil` | **Breakthrough to layer 6** |  |
 | 6 | 1 | Sell 210 `stardust` | Cargo Tubes |  |
 | 6 | 2 | Sell 1,200 `starsteel` | Pickaxe Power level 8 goes on sale |  |
 | 6 | 3 | Sell 225 `pocket_star` | 130 more Core Boost levels go on sale |  |
@@ -146,9 +146,9 @@ Node layouts (2 x 2 each, origin cell listed; the positions live in `src/shared/
 | 6 | 7 | Sell 5,000 `sunstone_bar` | (Sparks only) | floor |
 | 6 | 8 | Sell 6,500 `starsteel` | Offline Vault level 5 goes on sale |  |
 | 6 | 9 | Sell 2,400 gems (any) | (Sparks only) |  |
-| 6 | 10 | Sell 1,050 `pocket_star` | (Sparks only) |  |
+| 6 | 10 | Sell 900 `pocket_star` | (Sparks only) |  |
 | 6 | 11 | Sell 7,500 `starsteel` | (Sparks only) |  |
-| 6 | 12 | Sell 900 `pocket_star` | **Finale** |  |
+| 6 | 12 | Sell 1,100 `pocket_star` | **Finale** |  |
 
 Each breakthrough also pays Cash once: 4,550~ on reaching layer 2, 34,000~ on layer 3, 111,000~ on layer 4, 780,000~ on layer 5, and 8,000,000~ on layer 6. It buys two Drills and a Forge there. After a Recore, the breakthroughs pay again.
 
@@ -210,7 +210,8 @@ The numbers are in `content/Events.luau`.
 | Belt Speed | 3 | Level 3 belts | 33,000 Cash, on sale from layer 3 Core Quest 1 |
 | Core Boost | 1 | Everything sells at its normal price | start |
 | Core Boost | 2 to 21 | +10% on everything sold for each level, up to +200% | see below, on sale from layer 1 Core Quest 4 |
-| Core Boost | 22 to 41 | 20 more, up to +400% | on sale from layer 4 Core Quest 5 |
+| Core Boost | 22 to 24 | 3 more, up to +230% | on sale from layer 2 Core Quest 5, so that something is worth saving for from layer 2's end into layer 3 |
+| Core Boost | 25 to 41 | 17 more, up to +400% | on sale from layer 4 Core Quest 5 |
 | Core Boost | 42 to 51 | 10 more, up to +500% | on sale from layer 5 Core Quest 1 |
 | Core Boost | 52 to 121 | 70 more, up to +1,200% | on sale from layer 5 Core Quest 3 |
 | Core Boost | 122 to 251 | 130 more, up to +2,500% | on sale from layer 6 Core Quest 3 |
@@ -284,7 +285,7 @@ Principles carried over from layers 1-3:
 
 - **Mixed veins:** layer 5's headline for every player is mixed veins and Bolt Crystal boosted recipes. Storm Vault ore nodes output a repeating cycle of three Voltite (`voltite_ore`) followed by one Bolt Crystal (`bolt_crystal`). Hand mining a mixed vein follows the same pattern (every fourth hit gives Bolt Crystals instead of Voltite). A variant roll lands on the drill's next item whatever it is, so a Bolt Crystal can be Shiny. A Forge can't use Bolt Crystals, so a mixed belt into a Forge stops at the first one, and the Forge says it **can't use** them. A Sorter set to Voltite in front of it sends the Voltite on and the Bolt Crystals aside, to a Generator, a boosted Crafter, or a Cash Portal. A Crafter making double Volt Coils uses both, so a mixed belt can feed it directly.
 - **Sorter (`sorter`, 1 x 1, free, from layer 2 quest 3):** decides where Bolt Crystals go (boosted Crafters, Generators, or the Core). Sends one chosen filtered item (or `any_variant`) straight ahead and splits everything else left and right round-robin. Configured via a filter picker in build mode. Shares belt tiers.
-- **Boosted recipes:** recipes that spend Bolt Crystals (`bolt_crystal`) to boost output. They are locked until unlocked by their Core Quest (tracked in a per-plot unlocked-recipe set in the sim). When a machine has all inputs for an unlocked boosted recipe, it prefers that recipe over the plain one.
+- **Boosted recipes:** recipes that spend Bolt Crystals (`bolt_crystal`) to boost output. (Double Solar Crowns on layer 3, which spends a Sun Bar, is the one boosted recipe before layer 5: see section 2.) They are locked until unlocked by their Core Quest (tracked in a per-plot unlocked-recipe set in the sim). When a machine has all inputs for an unlocked boosted recipe, it prefers that recipe over the plain one.
   - Crafter: 1 `voltite_ore` + 1 `bolt_crystal` -> 2 `volt_coil` (double Volt Coils, layer 5 quest 2)
   - Crafter: 1 `ember_ore` + 1 `bolt_crystal` -> 3 `magma_cell` (triple Magma Cells, layer 5 quest 4)
   - A Bolt Crystal is worth 85, so that both recipes at least double what goes in, like every other.
