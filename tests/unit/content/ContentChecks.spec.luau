@@ -58,7 +58,7 @@ describe("every id the content names", function()
 		local _, report, check = problems()
 		local tags: Set = {}
 		for _, item in Content.items do
-			for _, tag in item.tags or {} do
+			for _, tag in (item.tags or {}) :: { string } do
 				tags[tag] = true
 			end
 		end
@@ -103,7 +103,7 @@ describe("every id the content names", function()
 		if not Content.quests[shiny.layer] or not Content.quests[shiny.layer][shiny.quest] then
 			report(`the first Shiny comes on layer {shiny.layer} quest {shiny.quest}`)
 		end
-		for id in Content.tuning.sparks.firstOfVariant do
+		for id: string in Content.tuning.sparks.firstOfVariant :: { [string]: number } do
 			if not VARIANTS[id] or id == PLAIN then
 				report(`Sparks are paid for the variant {id}`)
 			end
@@ -113,7 +113,9 @@ describe("every id the content names", function()
 				report(`no Sparks for claiming {variant.id}`)
 			end
 		end
-		for _, list in { Content.events.rareFinds.ticker, Content.events.rareFinds.banner } do
+		local shown: { { [string]: boolean } } =
+			{ Content.events.rareFinds.ticker :: any, Content.events.rareFinds.banner :: any }
+		for _, list in shown do
 			for id in list do
 				if not VARIANTS[id] then
 					report(`a rare find is shown for {id}`)
@@ -208,7 +210,7 @@ describe("every item", function()
 			if item.rarity and not hasText((Strings.rarities :: any)[item.rarity]) then
 				report(`{item.id} is {item.rarity}`)
 			end
-			for _, tag in item.tags or {} do
+			for _, tag in (item.tags or {}) :: { string } do
 				if not hasText((Strings.tags :: any)[tag]) then
 					report(`{item.id} has the tag {tag}`)
 				end
@@ -336,7 +338,7 @@ describe("every building", function()
 	it("lists its prices in the content already rounded, as every price of $1,000 or more is", function()
 		local _, report, check = problems()
 		for _, def in Content.buildings do
-			for layer, price in (def.costByLayer or { def.cost }) :: { number } do
+			for layer, price in (def.costByLayer or { def.cost :: number }) :: { number } do
 				if not Round.isRound(price) then
 					report(`{def.id} on layer {layer} is listed at {price}`)
 				end

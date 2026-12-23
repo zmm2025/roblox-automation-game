@@ -127,7 +127,7 @@ describe("give", function()
 		local state = Mining.new(1)
 		local slots = Upgrades.slots(levels(1, 1))
 		state.bag = { prism_ore = slots - 2 }
-		expect(Mining.give(state, "sunstone_ore", 3, levels(1, 1)).count).toBe(2)
+		expect((Mining.give(state, "sunstone_ore", 3, levels(1, 1)) :: any).count).toBe(2)
 	end)
 
 	it("is BagFull with no room, and changes nothing", function()
@@ -150,7 +150,7 @@ describe("gem", function()
 		local state = Mining.new(7)
 		local hit = Mining.gem(state)
 		expect(hit.kind).toBe("Gem")
-		expect(next(state.bag)).toBe(nil)
+		expect((next(state.bag))).toBe(nil)
 		expect(state.gems).toBe(1)
 	end)
 

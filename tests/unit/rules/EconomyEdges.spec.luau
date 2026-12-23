@@ -20,6 +20,11 @@ local function pack(...: any): { any }
 	return { ... }
 end
 
+-- A list of anything, which a table literal of mixed types can't be.
+local function list(...: any): { any }
+	return { ... }
+end
+
 describe("Round", function()
 	it("leaves a price under 1,000 as it is", function()
 		expect(Round.price(0)).toBe(0)
@@ -91,9 +96,9 @@ describe("Prices", function()
 	end)
 
 	it("pays back what placing them all cost", function()
-		local drills = {
+		local drills: { Prices.Building } = {
 			{ typeId = "drill", floor = 1, tier = 2 },
-			{ typeId = "drill", floor = 1 },
+			{ typeId = "drill", floor = 1, tier = nil },
 			{ typeId = "drill", floor = 2, tier = 3 },
 		}
 		local paid = Prices.placeAll(drills, {})
@@ -139,7 +144,7 @@ describe("Upgrades", function()
 		expect(Upgrades.price(levels, "nothing")).toBe(nil)
 		expect(Upgrades.isOnSale(levels, "nothing", progress)).toBe(false)
 		expect(Upgrades.canBuy(levels, "nothing", funds(1e12, 1e12), progress)).toBe(false)
-		expect(pack(Upgrades.maxBuy(levels, "nothing", funds(1e12), progress, 500))).toEqual({ 0, 0, nil })
+		expect(pack(Upgrades.maxBuy(levels, "nothing", funds(1e12), progress, 500))).toEqual(list(0, 0, nil))
 	end)
 
 	it("has no next level at the top, and won't go past it", function()
@@ -169,7 +174,7 @@ describe("Upgrades", function()
 	it("can't buy a level that only a quest gives", function()
 		local levels, progress = Upgrades.new(), Progress.new()
 		expect(Upgrades.price(levels, "bigger_bag")).toBe(nil)
-		expect(pack(Upgrades.maxBuy(levels, "bigger_bag", funds(1e12), progress, 500))).toEqual({ 0, 0, nil })
+		expect(pack(Upgrades.maxBuy(levels, "bigger_bag", funds(1e12), progress, 500))).toEqual(list(0, 0, nil))
 	end)
 
 	it("pays in Sparks for the Offline Vault, never in cash", function()
@@ -185,38 +190,22 @@ describe("Upgrades", function()
 			return progress
 		end
 
+		-- What pressing Max buys of Core Boost with this much cash.
+		local function buys(cash: number, most: number?): { any }
+			return pack(Upgrades.maxBuy(Upgrades.new(), "core_boost", funds(cash), onSale(), most or 500))
+		end
+
 		it("buys nothing when asked for none", function()
-			expect(pack(Upgrades.maxBuy(Upgrades.new(), "core_boost", funds(1e12), onSale(), 0))).toEqual({
-				0,
-				0,
-				"cash",
-			})
+			expect(buys(1e12, 0)).toEqual(list(0, 0, "cash"))
 		end)
 
 		it("buys exactly what the cash covers, one short of the next", function()
-			local first = Content.upgrades.core_boost[2].price.amount
-			local second = Content.upgrades.core_boost[3].price.amount
-			local progress = onSale()
-			expect(pack(Upgrades.maxBuy(Upgrades.new(), "core_boost", funds(first - 1), progress, 500))).toEqual({
-				0,
-				0,
-				"cash",
-			})
-			expect(pack(Upgrades.maxBuy(Upgrades.new(), "core_boost", funds(first), progress, 500))).toEqual({
-				1,
-				first,
-				"cash",
-			})
-			expect(pack(Upgrades.maxBuy(Upgrades.new(), "core_boost", funds(first + second - 1), progress, 500))).toEqual({
-				1,
-				first,
-				"cash",
-			})
-			expect(pack(Upgrades.maxBuy(Upgrades.new(), "core_boost", funds(first + second), progress, 500))).toEqual({
-				2,
-				first + second,
-				"cash",
-			})
+			local first = (Content.upgrades.core_boost[2].price :: Upgrades.Price).amount
+			local second = (Content.upgrades.core_boost[3].price :: Upgrades.Price).amount
+			expect(buys(first - 1)).toEqual(list(0, 0, "cash"))
+			expect(buys(first)).toEqual(list(1, first, "cash"))
+			expect(buys(first + second - 1)).toEqual(list(1, first, "cash"))
+			expect(buys(first + second)).toEqual(list(2, first + second, "cash"))
 		end)
 
 		it("stops at the most asked for, and at the top", function()
@@ -549,14 +538,14 @@ describe("SavedLayout", function()
 
 	it("packs a floor with nothing on it as an empty list", function()
 		local floors = SavedLayout.pack({ { typeId = "belt", floor = 3, x = 1, z = 1, rot = 0, tier = 1 } })
-		expect(floors).toEqual({ {}, {}, { { "belt", 1, 1, 0, 1 } } })
+		expect(floors).toEqual({ {}, {}, { list("belt", 1, 1, 0, 1) } })
 		expect(SavedLayout.pack({})).toEqual({})
 	end)
 
 	it("packs a paused building with no setting as 0, then 1, and back", function()
 		local entry = { typeId = "forge", floor = 1, x = 2, z = 2, rot = 1, tier = 2, paused = true }
 		local floors = SavedLayout.pack({ entry })
-		expect(floors[1][1]).toEqual({ "forge", 2, 2, 1, 2, 0, 1 })
+		expect(floors[1][1]).toEqual(list("forge", 2, 2, 1, 2, 0, 1))
 		expect(SavedLayout.unpack(floors)).toEqual({ entry })
 	end)
 end)

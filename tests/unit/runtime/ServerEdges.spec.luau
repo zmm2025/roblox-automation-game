@@ -26,7 +26,8 @@ describe("SaveShape.copy", function()
 	end)
 
 	it("copies every level, so that changing the copy leaves the save alone", function()
-		local saved = { wallet = { cash = 5 }, factory = { { { "belt", 1, 1, 0, 1 } } } }
+		local building: { any } = { "belt", 1, 1, 0, 1 }
+		local saved = { wallet = { cash = 5 }, factory = { { building } } }
 		local copied = SaveShape.copy(saved)
 		expect(copied).toEqual(saved)
 		copied.wallet.cash = 9

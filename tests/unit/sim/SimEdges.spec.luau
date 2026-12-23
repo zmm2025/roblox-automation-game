@@ -19,6 +19,11 @@ local function pack(...: any): { any }
 	return { ... }
 end
 
+-- A list of anything, which a table literal of mixed types can't be.
+local function list(...: any): { any }
+	return { ... }
+end
+
 describe("Grid", function()
 	it("gives every cell its own key, from 1 to the last, and back", function()
 		local seen: { [number]: boolean } = {}
@@ -119,48 +124,47 @@ describe("Placement", function()
 	describe("canPlace", function()
 		it("refuses a floor that isn't a whole number, or is below the first", function()
 			local placement = view()
-			expect(pack(Placement.canPlace(placement, "belt", 0 / 0, 1, 1, N))).toEqual({ false, "FloorLocked" })
-			expect(pack(Placement.canPlace(placement, "belt", 1.5, 1, 1, N))).toEqual({ false, "FloorLocked" })
-			expect(pack(Placement.canPlace(placement, "belt", 0, 1, 1, N))).toEqual({ false, "FloorLocked" })
+			expect(pack(Placement.canPlace(placement, "belt", 0 / 0, 1, 1, N))).toEqual(list(false, "FloorLocked"))
+			expect(pack(Placement.canPlace(placement, "belt", 1.5, 1, 1, N))).toEqual(list(false, "FloorLocked"))
+			expect(pack(Placement.canPlace(placement, "belt", 0, 1, 1, N))).toEqual(list(false, "FloorLocked"))
 		end)
 
 		it("refuses a place or a turn that isn't a whole number", function()
 			local placement = view()
-			expect(pack(Placement.canPlace(placement, "belt", 1, 0.5, 1, N))).toEqual({ false, "OutOfBounds" })
-			expect(pack(Placement.canPlace(placement, "belt", 1, 1, math.huge, N))).toEqual({ false, "OutOfBounds" })
-			expect(pack(Placement.canPlace(placement, "belt", 1, 1, 1, 1.5))).toEqual({ false, "BadRotation" })
-			expect(pack(Placement.canPlace(placement, "belt", 1, 1, 1, 4))).toEqual({ false, "BadRotation" })
-			expect(pack(Placement.canPlace(placement, "belt", 1, 1, 1, -1))).toEqual({ false, "BadRotation" })
+			expect(pack(Placement.canPlace(placement, "belt", 1, 0.5, 1, N))).toEqual(list(false, "OutOfBounds"))
+			expect(pack(Placement.canPlace(placement, "belt", 1, 1, math.huge, N))).toEqual(list(false, "OutOfBounds"))
+			expect(pack(Placement.canPlace(placement, "belt", 1, 1, 1, 1.5))).toEqual(list(false, "BadRotation"))
+			expect(pack(Placement.canPlace(placement, "belt", 1, 1, 1, 4))).toEqual(list(false, "BadRotation"))
+			expect(pack(Placement.canPlace(placement, "belt", 1, 1, 1, -1))).toEqual(list(false, "BadRotation"))
 		end)
 
 		it("fits a footprint against the far edge, and not one cell over it", function()
 			local placement = view()
-			expect(pack(Placement.canPlace(placement, "forge", 1, Grid.SIZE - 2, 0, N))).toEqual({ true, "Ok" })
-			expect(pack(Placement.canPlace(placement, "forge", 1, Grid.SIZE - 1, 0, N))).toEqual({
-				false,
-				"OutOfBounds",
-			})
+			expect(pack(Placement.canPlace(placement, "forge", 1, Grid.SIZE - 2, 0, N))).toEqual(list(true, "Ok"))
+			expect(pack(Placement.canPlace(placement, "forge", 1, Grid.SIZE - 1, 0, N))).toEqual(
+				list(false, "OutOfBounds")
+			)
 			-- A 3 x 3 Crafter, turned, is still 3 x 3.
-			expect(pack(Placement.canPlace(placement, "assembler", 1, Grid.SIZE - 3, 0, E))).toEqual({ true, "Ok" })
+			expect(pack(Placement.canPlace(placement, "assembler", 1, Grid.SIZE - 3, 0, E))).toEqual(list(true, "Ok"))
 		end)
 
 		it("refuses a lift that would go above the first floor or below the last open one", function()
 			local placement = view(2)
-			expect(pack(Placement.canPlace(placement, "lift", 1, 3, 3, N, 1))).toEqual({ false, "FloorLocked" })
-			expect(pack(Placement.canPlace(placement, "lift", 2, 3, 3, N, 0))).toEqual({ false, "FloorLocked" })
-			expect(pack(Placement.canPlace(placement, "lift", 2, 3, 3, N, 1))).toEqual({ true, "Ok" })
+			expect(pack(Placement.canPlace(placement, "lift", 1, 3, 3, N, 1))).toEqual(list(false, "FloorLocked"))
+			expect(pack(Placement.canPlace(placement, "lift", 2, 3, 3, N, 0))).toEqual(list(false, "FloorLocked"))
+			expect(pack(Placement.canPlace(placement, "lift", 2, 3, 3, N, 1))).toEqual(list(true, "Ok"))
 		end)
 
 		it("refuses a lift whose other end is taken", function()
 			local world = simkit.world(simkit.content(NODES, 2), { put("belt", 5, 5, N, { floor = 2 }) })
-			expect(pack(Placement.canPlace(world:placement(1), "lift", 1, 5, 5, N, 0))).toEqual({ false, "Occupied" })
+			expect(pack(Placement.canPlace(world:placement(1), "lift", 1, 5, 5, N, 0))).toEqual(list(false, "Occupied"))
 		end)
 
 		it("refuses a drill whose corner isn't the node's, even when it covers some of it", function()
 			local placement = view()
-			expect(pack(Placement.canPlace(placement, "drill", 1, 2, 9, N))).toEqual({ true, "Ok" })
-			expect(pack(Placement.canPlace(placement, "drill", 1, 3, 9, N))).toEqual({ false, "NotOnNode" })
-			expect(pack(Placement.canPlace(placement, "drill", 1, 1, 8, N))).toEqual({ false, "NotOnNode" })
+			expect(pack(Placement.canPlace(placement, "drill", 1, 2, 9, N))).toEqual(list(true, "Ok"))
+			expect(pack(Placement.canPlace(placement, "drill", 1, 3, 9, N))).toEqual(list(false, "NotOnNode"))
+			expect(pack(Placement.canPlace(placement, "drill", 1, 1, 8, N))).toEqual(list(false, "NotOnNode"))
 		end)
 	end)
 
@@ -334,23 +338,22 @@ describe("commands", function()
 
 	it("accept a move to where the building already is, without changing it", function()
 		local made, id = world()
-		expect(pack(outcome(made, { kind = "Move", id = id.belt, floor = 1, x = 5, z = 5, rot = N }))).toEqual({
-			"Ok",
-			false,
-		})
+		expect(pack(outcome(made, { kind = "Move", id = id.belt, floor = 1, x = 5, z = 5, rot = N }))).toEqual(
+			list("Ok", false)
+		)
 	end)
 
 	it("let a tier skip straight to the last", function()
 		local made, id = world()
-		expect(outcome(made, { kind = "SetTier", id = id.forge, tier = 3 })).toBe("Ok")
+		expect((outcome(made, { kind = "SetTier", id = id.forge, tier = 3 }))).toBe("Ok")
 		expect((made:building(1, id.forge) :: any).tier).toBe(3)
 	end)
 
 	it("pause and go again without a change when nothing changes", function()
 		local made, id = world()
-		expect(pack(outcome(made, { kind = "Pause", id = id.forge, paused = false }))).toEqual({ "Ok", false })
-		expect(pack(outcome(made, { kind = "Pause", id = id.forge, paused = true }))).toEqual({ "Ok", true })
-		expect(pack(outcome(made, { kind = "Pause", id = id.forge, paused = true }))).toEqual({ "Ok", false })
+		expect(pack(outcome(made, { kind = "Pause", id = id.forge, paused = false }))).toEqual(list("Ok", false))
+		expect(pack(outcome(made, { kind = "Pause", id = id.forge, paused = true }))).toEqual(list("Ok", true))
+		expect(pack(outcome(made, { kind = "Pause", id = id.forge, paused = true }))).toEqual(list("Ok", false))
 		local paused = false
 		for _, entry in made:layout(1) do
 			if entry.typeId == "forge" then
@@ -363,14 +366,14 @@ describe("commands", function()
 	it("keep a lift where it is when it can't turn round", function()
 		local made, id = world()
 		-- Floor 1 has no floor above it.
-		expect(outcome(made, { kind = "Configure", id = id.lift, config = 1 })).toBe("FloorLocked")
+		expect((outcome(made, { kind = "Configure", id = id.lift, config = 1 }))).toBe("FloorLocked")
 		expect((made:building(1, id.lift) :: any).config).toBe(0)
 	end)
 
 	it("never lower a drill's next variant", function()
 		local made, id = world()
-		expect(outcome(made, { kind = "SetNextVariant", drillId = id.drill, variant = "golden" })).toBe("Ok")
-		expect(outcome(made, { kind = "SetNextVariant", drillId = id.drill, variant = "shiny" })).toBe("Ok")
+		expect((outcome(made, { kind = "SetNextVariant", drillId = id.drill, variant = "golden" }))).toBe("Ok")
+		expect((outcome(made, { kind = "SetNextVariant", drillId = id.drill, variant = "shiny" }))).toBe("Ok")
 		local station = (made.plots[1].byId[id.drill] :: any).station
 		expect(station.nextVariant).toBe(3)
 	end)

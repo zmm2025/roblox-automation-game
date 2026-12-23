@@ -27,6 +27,11 @@ local function pack(...: any): { any }
 	return { ... }
 end
 
+-- A list of anything, which a table literal of mixed types can't be.
+local function list(...: any): { any }
+	return { ... }
+end
+
 describe("Sealed", function()
 	describe("isOff", function()
 		it("is never off on the Top Level or a floor that is open", function()
@@ -65,13 +70,13 @@ describe("Sealed", function()
 
 	describe("watch", function()
 		it("moves someone on the check that reaches the count, and starts counting again", function()
-			expect(pack(Sealed.watch(0, true))).toEqual({ 1, false })
-			expect(pack(Sealed.watch(Sealed.CHECKS - 1, true))).toEqual({ 0, true })
+			expect(pack(Sealed.watch(0, true))).toEqual(list(1, false))
+			expect(pack(Sealed.watch(Sealed.CHECKS - 1, true))).toEqual(list(0, true))
 		end)
 
 		it("starts again when a check finds them back where they may be", function()
-			expect(pack(Sealed.watch(1, false))).toEqual({ 0, false })
-			expect(pack(Sealed.watch(0, false))).toEqual({ 0, false })
+			expect(pack(Sealed.watch(1, false))).toEqual(list(0, false))
+			expect(pack(Sealed.watch(0, false))).toEqual(list(0, false))
 		end)
 	end)
 end)
@@ -100,9 +105,9 @@ describe("Calm", function()
 
 	it("lets anything start at first", function()
 		local state = Calm.new()
-		for _, kind in { "meteor", "vein", "event" } :: { Calm.Kind } do
-			expect(Calm.canStart(state, 0, kind)).toBe(true)
-		end
+		expect(Calm.canStart(state, 0, "meteor")).toBe(true)
+		expect(Calm.canStart(state, 0, "vein")).toBe(true)
+		expect(Calm.canStart(state, 0, "event")).toBe(true)
 	end)
 
 	it("keeps exactly the gap between two surprises", function()
@@ -148,28 +153,28 @@ end)
 
 describe("Throughput", function()
 	it("gives a Drill's items a minute at each Mk", function()
-		expect(pack(Throughput.of("drill", 1))).toEqual({ "rate", 30 })
-		expect(pack(Throughput.of("drill", 3))).toEqual({ "rate", 120 })
+		expect(pack(Throughput.of("drill", 1))).toEqual(list("rate", 30))
+		expect(pack(Throughput.of("drill", 3))).toEqual(list("rate", 120))
 	end)
 
 	it("gives a machine's quickest plain recipe a minute at each Mk", function()
-		expect(pack(Throughput.of("forge", 1))).toEqual({ "rate", 60 })
-		expect(pack(Throughput.of("forge", 3))).toEqual({ "rate", 240 })
+		expect(pack(Throughput.of("forge", 1))).toEqual(list("rate", 60))
+		expect(pack(Throughput.of("forge", 3))).toEqual(list("rate", 240))
 	end)
 
 	it("gives a Generator's boost in percent", function()
-		expect(pack(Throughput.of("generator", 1))).toEqual({ "boost", 5 })
+		expect(pack(Throughput.of("generator", 1))).toEqual(list("boost", 5))
 	end)
 
 	it("gives nothing for what a Mk doesn't speed up", function()
-		expect(pack(Throughput.of("cash_portal", 1))).toEqual({ nil, 0 })
-		expect(pack(Throughput.of("belt", 2))).toEqual({ nil, 0 })
+		expect(pack(Throughput.of("cash_portal", 1))).toEqual(list(nil, 0))
+		expect(pack(Throughput.of("belt", 2))).toEqual(list(nil, 0))
 	end)
 
 	it("gives nothing for a Mk past the last, below the first, or a building that isn't in the game", function()
-		expect(pack(Throughput.of("drill", 4))).toEqual({ nil, 0 })
-		expect(pack(Throughput.of("drill", 0))).toEqual({ nil, 0 })
-		expect(pack(Throughput.of("nothing", 1))).toEqual({ nil, 0 })
+		expect(pack(Throughput.of("drill", 4))).toEqual(list(nil, 0))
+		expect(pack(Throughput.of("drill", 0))).toEqual(list(nil, 0))
+		expect(pack(Throughput.of("nothing", 1))).toEqual(list(nil, 0))
 	end)
 end)
 
@@ -204,22 +209,22 @@ end)
 
 describe("CodexHints", function()
 	it("knows nothing of what isn't in the game", function()
-		expect(pack(CodexHints.of("nothing"))).toEqual({ "unknown", {} })
+		expect(pack(CodexHints.of("nothing"))).toEqual(list("unknown", {}))
 	end)
 
 	it("sends the player to a Drill for an ore and for a Geode", function()
-		expect(pack(CodexHints.of("sunstone_ore"))).toEqual({ "mineOre", { layer = 1 } })
-		expect(pack(CodexHints.of("geode"))).toEqual({ "drillGeode", { layer = 2 } })
+		expect(pack(CodexHints.of("sunstone_ore"))).toEqual(list("mineOre", { layer = 1 }))
+		expect(pack(CodexHints.of("geode"))).toEqual(list("drillGeode", { layer = 2 }))
 	end)
 
 	it("sends the player to the Cracker for a gem", function()
-		expect(pack(CodexHints.of("gem_common"))).toEqual({ "crackGeodes", {} })
-		expect(pack(CodexHints.of("gem_secret"))).toEqual({ "crackGeodes", {} })
+		expect(pack(CodexHints.of("gem_common"))).toEqual(list("crackGeodes", {}))
+		expect(pack(CodexHints.of("gem_secret"))).toEqual(list("crackGeodes", {}))
 	end)
 
 	it("names the machine for something made", function()
-		expect(pack(CodexHints.of("sunstone_bar"))).toEqual({ "makeIn", { machine = Strings.buildings.forge.name } })
-		expect(pack(CodexHints.of("sun_prism"))).toEqual({ "makeIn", { machine = Strings.buildings.assembler.name } })
+		expect(pack(CodexHints.of("sunstone_bar"))).toEqual(list("makeIn", { machine = Strings.buildings.forge.name }))
+		expect(pack(CodexHints.of("sun_prism"))).toEqual(list("makeIn", { machine = Strings.buildings.assembler.name }))
 	end)
 
 	it("has a string for every hint it gives", function()
@@ -288,7 +293,7 @@ describe("Codex", function()
 		it("doesn't find what was sold none of", function()
 			local state = Codex.new()
 			expect(Codex.find(state, { sunstone_ore = { [Lookup.PLAIN] = 0 } })).toEqual({})
-			expect(Codex.count(state)).toBe(0)
+			expect((Codex.count(state))).toBe(0)
 		end)
 	end)
 
@@ -466,7 +471,10 @@ describe("Progress", function()
 		it("is nil after the finale, where there is nowhere deeper", function()
 			local state = Progress.new()
 			state.deepest = #Content.quests
-			state.layers = table.create(#Content.quests, { quest = 99, sold = 0 })
+			state.layers = {}
+			for layer = 1, #Content.quests do
+				state.layers[layer] = { quest = 99, sold = 0 }
+			end
 			expect(Progress.readyLayer(state)).toBe(nil)
 			expect(Progress.breakThrough(state)).toEqual({})
 		end)
@@ -655,7 +663,7 @@ describe("EventPay", function()
 			takers = { a = true },
 			prized = {},
 		}
-		for key, value in changes or {} do
+		for key, value in (changes or {}) :: { [string]: any } do
 			made[key] = value
 		end
 		return made

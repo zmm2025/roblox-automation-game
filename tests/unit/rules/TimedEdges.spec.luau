@@ -17,6 +17,11 @@ local function pack(...: any): { any }
 	return { ... }
 end
 
+-- A list of anything, which a table literal of mixed types can't be.
+local function list(...: any): { any }
+	return { ... }
+end
+
 describe("Rush", function()
 	describe("key", function()
 		it("is any Gem for every gem, and the item for anything else", function()
@@ -100,15 +105,15 @@ describe("Rush", function()
 
 	describe("pick", function()
 		it("picks nothing from nothing, or from what earns nothing", function()
-			expect(pack(Rush.pick({}))).toEqual({ nil, 0 })
-			expect(pack(Rush.pick({ sunstone_ore = 0 }))).toEqual({ nil, 0 })
+			expect(pack(Rush.pick({}))).toEqual(list(nil, 0))
+			expect(pack(Rush.pick({ sunstone_ore = 0 }))).toEqual(list(nil, 0))
 		end)
 
 		it("gives a tie to the first by name", function()
 			-- 4 ore at 2 earn the same as 1 bar at 8.
 			local bar, ore = Lookup.items.sunstone_bar.value, Lookup.items.sunstone_ore.value
-			expect(pack(Rush.pick({ sunstone_ore = bar / ore, sunstone_bar = 1 }))).toEqual({ "sunstone_bar", 1 })
-			expect(pack(Rush.pick({ sunstone_bar = 1, sunstone_ore = bar / ore }))).toEqual({ "sunstone_bar", 1 })
+			expect(pack(Rush.pick({ sunstone_ore = bar / ore, sunstone_bar = 1 }))).toEqual(list("sunstone_bar", 1))
+			expect(pack(Rush.pick({ sunstone_bar = 1, sunstone_ore = bar / ore }))).toEqual(list("sunstone_bar", 1))
 		end)
 	end)
 
