@@ -1208,3 +1208,93 @@ describe("Double Solar Crowns", function()
 		end
 	)
 end)
+
+-- Sun Bars from layer 1 go into Starsteel on layer 6, two for each Stardust, where a Forge makes one.
+describe("Double Starsteel", function()
+	-- Six floors with no nodes, and a Crafter on floor 6 at 12, 9, facing south to the Core, with nothing fed to it.
+	local function floors(): { any }
+		local list = {}
+		for _ = 1, 6 do
+			table.insert(list, { nodes = {}, blocked = {} })
+		end
+		return list
+	end
+
+	local function crafter(): Sim.World
+		local content = table.clone(Content) :: any
+		content.floors = floors()
+		return simkit.world(content, join({ put("assembler", 12, 9, S, { floor = 6 }) }, run(13, 12, S, 10, 6)))
+	end
+
+	local function machine(world: Sim.World): Model.Station
+		return world.plots[1].byId[simkit.id(world, 12, 9, 6)].station :: Model.Station
+	end
+
+	local function made(world: Sim.World): number
+		return simkit.total(world:drainStats(1).produced, "starsteel")
+	end
+
+	local function give(world: Sim.World, item: string)
+		Model.addInput(machine(world), world.catalog.itemIndex[item] + 1024)
+	end
+
+	it("is locked until a quest unlocks it, and a Crafter has no room for Stardust or Sun Bars until then", function()
+		local world = crafter()
+		local catalog = world.catalog
+		expect(machine(world).caps[catalog.itemIndex.stardust]).toBe(nil)
+		expect(machine(world).caps[catalog.itemIndex.sunstone_bar]).toBe(nil)
+		give(world, "stardust")
+		give(world, "sunstone_bar")
+		simkit.steps(world, 40)
+		expect(made(world)).toBe(0)
+
+		world:apply(1, { kind = "UnlockRecipe", recipeId = "boost_starsteel" })
+		world:step()
+		expect(machine(world).caps[catalog.itemIndex.stardust]).toBe(3)
+		simkit.steps(world, 40)
+		expect(made(world)).toBe(2)
+	end)
+
+	-- No other Crafter recipe starts from Stardust, so one given nothing else holds it until a Sun Bar comes.
+	it("waits with Stardust alone", function()
+		local world = crafter()
+		world:apply(1, { kind = "UnlockRecipe", recipeId = "boost_starsteel" })
+		world:step()
+		give(world, "stardust")
+		simkit.steps(world, 100)
+		expect(made(world)).toBe(0)
+		expect(machine(world).inCount[world.catalog.itemIndex.stardust]).toBe(1)
+		give(world, "sunstone_bar")
+		simkit.steps(world, 40)
+		expect(made(world)).toBe(2)
+		expect(simkit.broken(world)).toBe(nil)
+	end)
+
+	-- Sun Bars go down from floor 1 in a Cargo Tube, which comes out on floor 6 into the Crafter's back, and Stardust
+	-- comes in on its left.
+	it("takes Sun Bars down a Cargo Tube from floor 1, and Stardust from beside it, without jamming", function()
+		local content = table.clone(Content) :: any
+		content.floors = floors()
+		content.floors[1] = { nodes = { { x = 11, z = 2, item = "sunstone_bar" } }, blocked = {} }
+		content.floors[6] = { nodes = { { x = 8, z = 9, item = "stardust" } }, blocked = {} }
+		local layout = join({
+			put("drill", 11, 2, S),
+			put("tube_in", 12, 5, S),
+			put("tube_out", 12, 7, S, { floor = 6 }),
+			put("drill", 8, 9, E, { floor = 6 }),
+			put("assembler", 12, 9, S, { floor = 6 }),
+		}, run(12, 4, S, 1), run(12, 8, S, 1, 6), run(10, 9, E, 2, 6), run(13, 12, S, 10, 6))
+		local world = simkit.world(content, layout)
+		world:apply(1, { kind = "UnlockRecipe", recipeId = "boost_starsteel" })
+		simkit.steps(world, 1200)
+		world:drainStats(1)
+		simkit.steps(world, 600)
+		local stats = world:drainStats(1)
+		-- One Drill's Stardust, 30 a minute, each with a Sun Bar: 60 Starsteel a minute.
+		expect(simkit.total(stats.soldCount, "starsteel")).toBe(60)
+		expect(simkit.total(stats.soldCount, "sunstone_bar")).toBe(0)
+		expect(simkit.total(stats.soldCount, "stardust")).toBe(0)
+		expect(simkit.refusing(world)).toEqual({})
+		expect(simkit.broken(world)).toBe(nil)
+	end)
+end)
