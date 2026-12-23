@@ -8,7 +8,7 @@ local place = require("../../place")
 
 local describe, it, expect = harness.describe, harness.it, harness.expect
 
-local BUILDING = { typeIndex = 65535, floor = 3, x = 23, z = 22, rot = 3, tier = 2, config = 0x8000 }
+local BUILDING = { typeIndex = 65535, floor = 3, x = 23, z = 22, rot = 3, tier = 2, config = 0x8000, paused = true }
 
 local function building(kind: string): any
 	local copy: any = table.clone(BUILDING)

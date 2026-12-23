@@ -14,6 +14,7 @@ export type Building = {
 	rot: number,
 	tier: number,
 	config: number,
+	paused: boolean,
 }
 
 -- The same as network.blink's.
@@ -27,6 +28,7 @@ export type Command =
 		rot: number,
 		tier: number,
 		config: number,
+		paused: boolean,
 	}
 	| { kind: "Remove", id: number }
 	| { kind: "Move", id: number, floor: number, x: number, z: number, rot: number }
@@ -48,8 +50,9 @@ local PLAYER_KINDS =
 
 local U8, U16, U32 = 0xFF, 0xFFFF, 0xFFFFFFFF
 
--- Added to a building's cell in a packed layout when its config follows.
+-- Added to a building's cell in a packed layout when its config follows, and when it is paused.
 local CONFIGURED = 0x8000
+local PAUSED = 0x4000
 
 local Wire = {}
 Wire.__index = Wire
@@ -119,6 +122,7 @@ local function packBuilding(self: Wire, from: Types.LayoutBuilding): Building?
 			rot = from.rot,
 			tier = tier,
 			config = config,
+			paused = from.paused == true,
 		}
 	end
 	return nil
@@ -129,7 +133,7 @@ local function unpackBuilding(self: Wire, from: Building): Types.LayoutBuilding?
 	if def == nil then
 		return nil
 	end
-	return {
+	local building: Types.LayoutBuilding = {
 		typeId = def.id,
 		floor = from.floor,
 		x = from.x,
@@ -138,6 +142,10 @@ local function unpackBuilding(self: Wire, from: Building): Types.LayoutBuilding?
 		tier = from.tier,
 		config = from.config,
 	}
+	if from.paused then
+		building.paused = true
+	end
+	return building
 end
 
 -- A command ready to send, or nil when there is something wrong with it.
@@ -154,6 +162,7 @@ function Wire.pack(self: Wire, command: Types.Command): Command?
 				rot = building.rot,
 				tier = building.tier,
 				config = building.config,
+				paused = building.paused,
 			}
 		end
 	elseif command.kind == "Remove" then
@@ -262,6 +271,7 @@ function Wire.unpack(self: Wire, command: Command): Types.Command?
 			rot = building.rot,
 			tier = building.tier,
 			config = building.config,
+			paused = building.paused,
 		}
 	elseif command.kind == "SetNextVariant" then
 		local variant = self.content.variants[command.variant]
@@ -291,9 +301,11 @@ function Wire.packLayout(self: Wire, layout: { Types.LayoutBuilding }): buffer
 		if building then
 			local configured = building.config ~= 0
 			local cell = Grid.cell(building.x, building.z)
+				+ (if configured then CONFIGURED else 0)
+				+ (if building.paused then PAUSED else 0)
 			buffer.writeu8(data, size, building.typeIndex)
 			buffer.writeu8(data, size + 1, building.floor * 16 + building.rot * 4 + building.tier - 1)
-			buffer.writeu16(data, size + 2, if configured then cell + CONFIGURED else cell)
+			buffer.writeu16(data, size + 2, cell)
 			size += 4
 			if configured then
 				buffer.writeu16(data, size, building.config)
@@ -320,6 +332,10 @@ function Wire.unpackLayout(self: Wire, data: buffer): { Types.LayoutBuilding }
 			config = buffer.readu16(data, at)
 			at += 2
 		end
+		local paused = cell >= PAUSED
+		if paused then
+			cell -= PAUSED
+		end
 		local x, z = Grid.at(cell)
 		local building = unpackBuilding(self, {
 			typeIndex = typeIndex,
@@ -329,6 +345,7 @@ function Wire.unpackLayout(self: Wire, data: buffer): { Types.LayoutBuilding }
 			rot = packed // 4 % 4,
 			tier = packed % 4 + 1,
 			config = config,
+			paused = paused,
 		})
 		if building then
 			table.insert(layout, building)

@@ -9,6 +9,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 local Content = require(ReplicatedStorage.Shared.content.Content)
 local EconomyService = require(script.Parent.EconomyService)
+local FrameProbe = require(script.Parent.Parent.sim.FrameProbe)
 local Lookup = require(ReplicatedStorage.Shared.rules.Lookup)
 local Mining = require(ReplicatedStorage.Shared.rules.Mining)
 local Net = require(ServerScriptService.Net)
@@ -251,7 +252,7 @@ function VeinService.init()
 end
 
 function VeinService.start()
-	RunService.Heartbeat:Connect(function(dt)
+	RunService.Heartbeat:Connect(FrameProbe.wrap("veins", function(dt)
 		sinceStepped += dt
 		if sinceStepped < STEP_SECONDS then
 			return
@@ -261,7 +262,7 @@ function VeinService.start()
 		for player, owner in owners do
 			step(player, owner, now)
 		end
-	end)
+	end))
 end
 
 return VeinService
