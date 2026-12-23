@@ -1023,7 +1023,13 @@ local function listen()
 		local preview = Orders.preview()
 		local building = if pointed and preview then preview:building(pointed) else nil
 		local kind = building and Kinds.of[building.typeId]
-		if Store.inputMode() == "gamepad" and Store.buildTarget() == nil and pointed and kind and not Ports.solid[kind] then
+		if
+			Store.inputMode() == "gamepad"
+			and Store.buildTarget() == nil
+			and pointed
+			and kind
+			and not Ports.solid[kind]
+		then
 			clearAt(pointed, true)
 			return
 		end

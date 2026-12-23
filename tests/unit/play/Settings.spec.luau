@@ -84,7 +84,8 @@ describe("what the game remembers about how a player plays", function()
 	it("keeps the Build bar, the notes and tips had and the last floor after they leave and come back", function()
 		local session = savekit.start()
 		local player = joinRemembering(session)
-		local memory = { hotbar = { "drill", "splitter", "belt", "forge" }, told = { "travel", "first_shiny" }, floor = 2 }
+		local memory =
+			{ hotbar = { "drill", "splitter", "belt", "forge" }, told = { "travel", "first_shiny" }, floor = 2 }
 		player.client("build/net/Client").SetRemembered.fire(memory)
 		session:run(1)
 		expect(savekit.dataOf(session, player).remembered).toEqual(memory)
