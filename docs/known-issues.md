@@ -43,7 +43,7 @@ What is still open in v1, as of December 2026. Remove an entry when it is fixed 
 
 ## Planned, not built
 
-- Server leaderboards.
+- Live server rankings for the three Top Level leaderboard stands.
 
 ## Not tested
 
