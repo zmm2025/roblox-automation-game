@@ -212,10 +212,13 @@ local Visuals = {
 		lightAcross = 2.2,
 		light = 2.5,
 		-- The soft glow on the ground under a landed one, which fades out to nothing at its edge: how wide, as a share of
-		-- its size, how far faded at rest and how much more at the dim of its pulse (0 as bright as it gets, 1 gone), and
-		-- its colour on each layer's floor, chosen to stand out against it.
+		-- its size, how far faded at rest and how much more at the dim of its pulse (0 as bright as it gets, 1 gone), how
+		-- see-through its middle and outer circles are at their brightest (stronger than the game's other ground glows, as
+		-- the rock covers the middle), and its colour on each layer's floor, chosen to stand out against it.
 		ring = {
 			across = 2.6,
+			strong = 0.74,
+			faint = 0.95,
 			fade = 0,
 			pulse = 0.25,
 			colors = { "#ff9a2e", "#ff9a2e", "#ffb02e", "#3dfaff", "#ff9a2e", "#ffd23d" },

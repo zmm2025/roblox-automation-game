@@ -205,7 +205,7 @@ local function newDrawn(isGeode: boolean): Drawn
 	local label, bar, crewLabel = newLabel(carrier, if isGeode then 14 else 4, isGeode)
 	local ring: SoftGlow.Glow? = nil
 	if not isGeode then
-		local made = SoftGlow.new(glow)
+		local made = SoftGlow.new(glow, nil, METEOR_ART.ring.strong, METEOR_ART.ring.faint)
 		made.part.Name = "MeteorRing"
 		made:fade(METEOR_ART.ring.fade)
 		ring = made

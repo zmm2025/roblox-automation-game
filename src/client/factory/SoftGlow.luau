@@ -3,6 +3,7 @@
 -- and fades out with no edge. Never a ring with a line round it. Lies on a flat part that is itself unseen:
 --   local glow = SoftGlow.new(color)          -- glow.part is 1 stud across: size it, place it and parent it
 --   SoftGlow.new(color, SoftGlow.SQUARE)      -- a soft square instead
+--   SoftGlow.new(color, nil, 0.74, 0.95)      -- stronger: how see-through the middle and outer circles are
 --   glow:fade(0.5)                            -- from 0 (as bright as it gets) to 1 (gone)
 
 local Pieces = require(script.Parent.Pieces)
@@ -10,6 +11,8 @@ local Pieces = require(script.Parent.Pieces)
 export type Glow = {
 	part: Part,
 	circles: { Frame },
+	strong: number,
+	faint: number,
 	fade: (self: Glow, t: number) -> (),
 	tint: (self: Glow, color: Color3) -> (),
 }
@@ -26,16 +29,18 @@ SoftGlow.THICK = 0.05
 SoftGlow.ROUND = 0.5
 SoftGlow.SQUARE = 0.2
 
--- How see-through circle `circle` (1 is the middle, CIRCLES the outside) is, `t` of the way through fading out.
-function SoftGlow.seen(circle: number, t: number): number
+-- How see-through circle `circle` (1 is the middle, CIRCLES the outside) is, `t` of the way through fading out, with
+-- the middle and outer circles as see-through as `strong` and `faint` at their brightest.
+function SoftGlow.seen(circle: number, t: number, strong: number?, faint: number?): number
+	local middle, outer = strong or SoftGlow.STRONG, faint or SoftGlow.FAINT
 	local share = (circle - 1) / math.max(SoftGlow.CIRCLES - 1, 1)
-	local base = SoftGlow.STRONG + (SoftGlow.FAINT - SoftGlow.STRONG) * share
+	local base = middle + (outer - middle) * share
 	return base + (1 - base) * math.clamp(t, 0, 1) ^ 2
 end
 
 local function fade(self: Glow, t: number)
 	for circle, disc in self.circles do
-		disc.BackgroundTransparency = SoftGlow.seen(circle, t)
+		disc.BackgroundTransparency = SoftGlow.seen(circle, t, self.strong, self.faint)
 	end
 end
 
@@ -46,7 +51,7 @@ local function tint(self: Glow, color: Color3)
 end
 
 -- Never drawn always on top: a SurfaceGui like this one set so isn't drawn at all, as seen in Studio.
-function SoftGlow.new(color: Color3, corner: number?): Glow
+function SoftGlow.new(color: Color3, corner: number?, strong: number?, faint: number?): Glow
 	local part = Pieces.block(Vector3.new(1, SoftGlow.THICK, 1), Color3.new(1, 1, 1))
 	part.Name = "Glow"
 	part.Transparency = 1
@@ -74,7 +79,14 @@ function SoftGlow.new(color: Color3, corner: number?): Glow
 		disc.Parent = surface
 		circles[circle] = disc
 	end
-	local glow = { part = part, circles = circles, fade = fade, tint = tint }
+	local glow = {
+		part = part,
+		circles = circles,
+		strong = strong or SoftGlow.STRONG,
+		faint = faint or SoftGlow.FAINT,
+		fade = fade,
+		tint = tint,
+	}
 	fade(glow :: any, 0)
 	return glow :: any
 end
