@@ -100,7 +100,7 @@ export class StudioSession {
 	// A call that timed out may only have been slow. A Studio that then cannot answer a trivial call either is stuck,
 	// even if its window still answers Windows (a dialog waiting for a click does that).
 	async #killIfSilent(what) {
-		if (await pingStudio(this.client, this.studio?.id)) return;
+		if ((await pingStudio(this.client, this.studio?.id)) !== false) return;
 		await killStudio().catch(() => {});
 		this.#hung(recordHang(`${what} It did not answer a ping either and was killed.`));
 	}

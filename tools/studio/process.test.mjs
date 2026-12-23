@@ -20,24 +20,43 @@ async function wait(ms) {
 	}
 }
 
+/**
+ * Starts a watch on a stand-in for Studio: one Studio (pid 1) running on a quiet PC, whose window is asked about on
+ * every poll. hungPids says which Studios do not answer Windows. seen counts what the watch did.
+ */
 function watch(hungPids, options = {}) {
-	const seen = { kills: 0, records: [], freed: [], hangs: [] };
+	const seen = { kills: 0, records: [], freed: [], hangs: [], lists: 0, windows: 0 };
+	const { allPids = async () => [1], ...rest } = options;
 	const stop = watchForHang((what) => seen.hangs.push(what), {
 		hangMs: 60,
+		busyHangMs: 180,
 		pollMs: 10,
 		graceMs: 20,
-		hungPids,
-		allPids: async () => [1],
+		lookMs: 30,
+		windowMs: 0,
+		hungPids: () => {
+			seen.windows += 1;
+			return hungPids();
+		},
+		allPids: () => {
+			seen.lists += 1;
+			return allPids();
+		},
+		alive: () => true,
+		meter: () => () => 0,
 		kill: () => (seen.kills += 1),
 		record: (what, { free = true } = {}) => {
 			seen.records.push(what);
 			seen.freed.push(free);
 			return what;
 		},
-		...options,
+		...rest,
 	});
 	return { seen, stop };
 }
+
+const never = () => new Promise(() => {});
+
 test("a Studio that keeps answering is left alone", async () => {
 	const { seen, stop } = watch(async () => []);
 	await wait(150);
@@ -74,32 +93,42 @@ test("stopping the watch before the time is up prevents the kill", async () => {
 	assert.equal(seen.kills, 0);
 });
 
-test("a Studio that hung and was killed by another watcher still ends this one, without a second kill", async () => {
-	let polls = 0;
-	const { seen, stop } = watch(async () => (polls++ < 2 ? [7] : []), { allPids: async () => [] });
-	await wait(150);
+test("a Studio that hung and was killed by another command ends this watch too, without a second kill, and leaves the lock alone", async () => {
+	// The other command may be the lock's holder starting Studio again, so the lock is not this watch's to free.
+	let running = [7];
+	const { seen, stop } = watch(async () => running, {
+		allPids: async () => running,
+		alive: (pid) => running.includes(pid),
+	});
+	await wait(30);
+	running = [];
+	await wait(100);
 	stop();
 	assert.equal(seen.kills, 0);
 	assert.equal(seen.hangs.length, 1);
 	assert.match(seen.hangs[0], /another command killed it/);
+	assert.deepEqual(seen.freed, [false]);
 });
 
-test("a kill by another command leaves the lock alone, because that command may be the holder restarting Studio", async () => {
-	let polls = 0;
-	const { seen, stop } = watch(async () => (polls++ < 2 ? [7] : []), { allPids: async () => [] });
-	await wait(150);
+test("a watch that finds Studio already gone when it goes to kill it leaves the lock alone", async () => {
+	const { seen, stop } = watch(async () => [7], { kill: () => 0 });
+	await wait(250);
 	stop();
+	assert.equal(seen.hangs.length, 1);
+	assert.match(seen.hangs[0], /another command killed it/);
 	assert.deepEqual(seen.freed, [false]);
 });
 
 test("a Studio that has just started is left to load, then watched like any other", async () => {
-	// Studio 1 is replaced by Studio 2 on the third look, and Studio 2 never answers.
-	let looks = 0;
-	const { seen, stop } = watch(async () => [2], {
+	// Studio 1 is replaced by Studio 2, and Studio 2 never answers.
+	let running = [1];
+	const { seen, stop } = watch(async () => (running[0] === 2 ? [2] : []), {
 		startMs: 200,
-		allPids: async () => (looks++ < 2 ? [1] : [2]),
-		hungPids: async () => (looks > 2 ? [2] : []),
+		allPids: async () => running,
+		alive: (pid) => running.includes(pid),
 	});
+	await wait(25);
+	running = [2];
 	await wait(180);
 	assert.equal(seen.kills, 0);
 	await wait(200);
@@ -116,8 +145,6 @@ test("a watch told its Studio is new gives it the same time to load", async () =
 	stop();
 	assert.equal(seen.kills, 1);
 });
-
-const never = () => new Promise(() => {});
 
 test("a Studio whose window looks fine but that leaves pings unanswered is killed", async () => {
 	const { seen, stop } = watch(async () => [], { ping: never });
@@ -153,4 +180,88 @@ test("a Studio that answers its pings is left alone, even when an answer is slow
 	await wait(400);
 	stop();
 	assert.equal(seen.kills, 0);
+});
+
+test("while Studio answers its pings, processes are listed once and its window is never asked about", async () => {
+	const { seen, stop } = watch(async () => [], { ping: async () => true });
+	await wait(400);
+	stop();
+	assert.equal(seen.lists, 1);
+	assert.equal(seen.windows, 0);
+});
+
+test("a silent Studio is not asked about its window either: the silence is enough", async () => {
+	const { seen, stop } = watch(async () => [], { ping: never });
+	await wait(250);
+	stop();
+	assert.equal(seen.kills, 1);
+	assert.equal(seen.lists, 1);
+	assert.equal(seen.windows, 0);
+});
+
+test("with no Studio connected to ping, the window is what is watched", async () => {
+	const { seen, stop } = watch(async () => [7], { ping: async () => null });
+	await wait(250);
+	stop();
+	assert.equal(seen.kills, 1);
+	assert.match(seen.hangs[0], /pid 7\) stopped responding/);
+});
+
+test("the window of a Studio that cannot be pinged is asked about only now and then", async () => {
+	const { seen, stop } = watch(async () => [], { ping: async () => null, windowMs: 100 });
+	await wait(350);
+	stop();
+	assert.ok(seen.windows >= 3 && seen.windows <= 4, `asked ${seen.windows} times`);
+});
+
+test("on a PC with its processors busy a silent Studio gets longer, up to a limit", async () => {
+	const quiet = watch(async () => [], { ping: never });
+	const loaded = watch(async () => [], { ping: never, meter: () => () => 0.97 });
+	await wait(150);
+	assert.equal(quiet.seen.kills, 1);
+	assert.equal(loaded.seen.kills, 0);
+	await wait(120);
+	quiet.stop();
+	loaded.stop();
+	assert.equal(loaded.seen.kills, 1);
+	assert.match(loaded.seen.hangs[0], /processors 97% busy/);
+	assert.deepEqual(loaded.seen.freed, [true]);
+});
+
+test("a Studio on a busy PC that answers within the longer time is left alone", async () => {
+	let silent = true;
+	const { seen, stop } = watch(async () => [], {
+		ping: () => (silent ? never() : Promise.resolve(true)),
+		meter: () => () => 0.97,
+	});
+	await wait(150);
+	// The ping that was out never comes back. The connection is still fine, so the next poll's ping is what answers.
+	silent = false;
+	stop();
+	const again = watch(async () => [], { ping: async () => true, meter: () => () => 0.97 });
+	await wait(300);
+	again.stop();
+	assert.equal(seen.kills, 0);
+	assert.equal(again.seen.kills, 0);
+});
+
+test("a Studio nobody saw start is found once it answers, and is not given time to load when it hangs later", async () => {
+	let running = [];
+	let answers = true;
+	const { seen, stop } = watch(async () => [], {
+		startMs: 50,
+		allPids: async () => running,
+		alive: (pid) => running.includes(pid),
+		ping: () => (running.length === 0 ? Promise.resolve(null) : answers ? Promise.resolve(true) : never()),
+	});
+	await wait(20);
+	running = [5];
+	await wait(150);
+	assert.ok(seen.lists >= 2 && seen.lists <= 3, `listed ${seen.lists} times`);
+	answers = false;
+	await wait(70);
+	assert.equal(seen.kills, 0);
+	await wait(50);
+	stop();
+	assert.equal(seen.kills, 1);
 });

@@ -41,7 +41,8 @@ async function checkNothingToLose() {
 	if (!isRunning() || studioPids({ onlyHung: true }).length > 0) return;
 	let session;
 	try {
-		session = await StudioSession.open({ select: false, waitMs: 20000 });
+		// A Studio that another session started a moment ago may still be loading, and that takes longer on a busy PC.
+		session = await StudioSession.open({ select: false, waitMs: 60000 });
 	} catch {
 		throw new ScriptError(
 			"Studio is running but not connected, so what it has open can't be checked. Close it, or pass --force to stop it.",
