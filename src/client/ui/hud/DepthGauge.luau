@@ -133,7 +133,10 @@ return function(props: Props): any
 			Name = `Layer{number}`,
 			LayoutOrder = number,
 			Size = UDim2.new(1, 0, 1 / COUNT, -layout.gap * (COUNT - 1) / COUNT),
-			Selectable = false,
+			-- A gamepad's selection on the HUD stops only on the layers it can go to.
+			Selectable = function()
+				return unlocked(number) or number == Quests.readyLayer() or number == recoreLayer()
+			end,
 			radius = cellRadius,
 			lip = layout.lip,
 			stroke = Theme.stroke.medium,
@@ -246,7 +249,6 @@ return function(props: Props): any
 		Name = "Charge",
 		Text = "",
 		AutoButtonColor = false,
-		Selectable = false,
 		AnchorPoint = Vector2.new(1, 1),
 		Position = UDim2.fromScale(1, 1),
 		Size = UDim2.fromOffset(width, layout.foot),
@@ -346,7 +348,6 @@ return function(props: Props): any
 
 	local rimStop = Pressable({
 		Name = "Rim",
-		Selectable = false,
 		Size = UDim2.new(1, 0, 0, layout.rim),
 		radius = layout.rim * 0.4,
 		lip = layout.lip,

@@ -443,6 +443,8 @@ return function(
 			Pressable({
 				Name = "Upgrade",
 				LayoutOrder = 1,
+				-- D-pad Right presses it on a gamepad, so the HUD's selection never stops on it.
+				Selectable = false,
 				Size = function()
 					return if pauseState() ~= nil
 						then UDim2.new(1, -PAUSE - GAP, 0, BUTTON)
@@ -550,6 +552,8 @@ return function(
 			Pressable({
 				Name = "Pause",
 				LayoutOrder = 2,
+				-- D-pad Left presses it on a gamepad.
+				Selectable = false,
 				Size = UDim2.fromOffset(PAUSE, BUTTON),
 				radius = Theme.radius.medium,
 				lip = 5,
@@ -571,6 +575,15 @@ return function(
 					size = 30,
 					AnchorPoint = Vector2.new(0.5, 0.5),
 					Position = UDim2.fromScale(0.5, 0.5),
+				}),
+				-- A gamepad's button for it, in its bottom corner, clear of the icon and of Upgrade. There is no key: a mouse
+				-- presses the button itself.
+				KeyHint({
+					action = "PauseHere",
+					size = 18,
+					AnchorPoint = Vector2.new(1, 1),
+					Position = UDim2.new(1, 2, 1, 2),
+					ZIndex = 6,
 				}),
 			}),
 		}),

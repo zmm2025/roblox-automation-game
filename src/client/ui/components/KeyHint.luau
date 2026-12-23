@@ -3,6 +3,7 @@
 -- Shows which key or gamepad button does an action, for whatever the player is using. Shows nothing on touch.
 --   KeyHint { action = "ToggleBuild", size = 24 }
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 local Actions = require("../../input/Actions")
@@ -11,21 +12,25 @@ local New = require("../New")
 local Props = require("../Props")
 local Shape = require("./Shape")
 local Store = require("../../state/Store")
+local Strings = require(ReplicatedStorage.Shared.content.Strings)
+local Text = require(ReplicatedStorage.Shared.util.Text)
 local Theme = require("../Theme")
 
 export type Props = {
 	-- An action from input/Actions.
 	action: string,
 	size: number,
+	-- Shown only on a gamepad, and takes no room otherwise: for an action whose key the keyboard hint doesn't show there.
+	gamepadOnly: boolean?,
 	[any]: any,
 }
 
 -- For keys whose own name is too long, or blank: Space's own string is a space, which drew an empty keycap.
 local SHORT: { [Enum.KeyCode]: string } = {
-	[Enum.KeyCode.LeftControl] = "Ctrl",
-	[Enum.KeyCode.Escape] = "Esc",
-	[Enum.KeyCode.Space] = "Space",
-	[Enum.KeyCode.Return] = "Enter",
+	[Enum.KeyCode.LeftControl] = Strings.keys.ctrl,
+	[Enum.KeyCode.Escape] = Strings.keys.esc,
+	[Enum.KeyCode.Space] = Strings.keys.space,
+	[Enum.KeyCode.Return] = Strings.keys.enter,
 }
 
 local function keyName(key: Enum.KeyCode): string
@@ -37,12 +42,12 @@ return function(props: Props): any
 	local size = props.size
 	local action = Actions.find(props.action)
 
-	local keyboard = action.keyboard[1]
+	local keyboard = if props.gamepadOnly then nil else action.keyboard[1]
 	local keyText = ""
 	if keyboard then
 		keyText = keyName(keyboard.key)
 		if keyboard.modifier then
-			keyText = `{keyName(keyboard.modifier)}+{keyText}`
+			keyText = Text.fill(Strings.keys.combo, { modifier = keyName(keyboard.modifier), key = keyText })
 		end
 	end
 	local button = action.gamepad[1]
@@ -65,6 +70,11 @@ return function(props: Props): any
 
 	return New("Frame")(Props.forward(props, {
 		Name = "KeyHint",
+		Visible = if props.gamepadOnly
+			then function()
+				return Store.inputMode() == "gamepad"
+			end
+			else nil,
 		AutomaticSize = Enum.AutomaticSize.X,
 		Size = UDim2.fromOffset(size, size),
 		BackgroundTransparency = 1,

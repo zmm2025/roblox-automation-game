@@ -667,6 +667,12 @@ function Inspect.start()
 			BuildMode.upgradeHere()
 		end
 	end)
+	-- The d-pad's left, outside build mode: the card's Pause button while one is up.
+	Input.onPressed("PauseHere", function()
+		if not Store.buildActive() and Store.screen() == nil then
+			togglePause()
+		end
+	end)
 end
 
 return Inspect
