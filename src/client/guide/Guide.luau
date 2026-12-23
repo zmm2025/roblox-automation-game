@@ -105,6 +105,17 @@ local function lowerOf(preview: Preview.Preview, typeId: string, tier: number): 
 	return found
 end
 
+-- The floor of the first building of a kind on the plot, or nil when there is none.
+local function floorOf(preview: Preview.Preview, typeId: string): number?
+	local floor: number? = nil
+	preview:each(function(building)
+		if building.typeId == typeId and building.id >= 0 and (floor == nil or building.floor < floor) then
+			floor = building.floor
+		end
+	end)
+	return floor
+end
+
 -- How many of a kind of building there are on the plot.
 local function countOf(preview: Preview.Preview, typeId: string): number
 	local count = 0
@@ -207,6 +218,8 @@ local function standing(preview: Preview.Preview, survey: Flow.Survey, goal: any
 	local forgePrice = if unlocks.forge then Quote.place("forge", FLOOR, owned) else nil
 	local item = goal.item
 	local itemFloor = if item then Sources.layerOf(item) else nil
+	local lower = if goal.kind == "have" then lowerOf(preview, goal.id, goal.tier or 1) else {}
+	local partFloor = if lower[1] then lower[1].floor elseif goal.kind == "have" then floorOf(preview, goal.id) else nil
 	return {
 		goal = goal,
 		left = if order then math.max(order.goal - order.progress, 0) else 0,
@@ -227,7 +240,8 @@ local function standing(preview: Preview.Preview, survey: Flow.Survey, goal: any
 		forges = #survey.forges,
 		ore = survey.ore,
 		bars = survey.bars,
-		lower = if goal.kind == "have" then #lowerOf(preview, goal.id, goal.tier or 1) else 0,
+		lower = #lower,
+		partFloor = partFloor,
 		crafters = countOf(preview, "assembler"),
 		lifts = countOf(preview, "lift"),
 		generators = countOf(preview, "generator"),
@@ -968,6 +982,8 @@ local function refresh()
 			values = { inputs = inputsOf(quest.goal.item or "") }
 		elseif step and step.id == "go_floor" then
 			values = { layer = state.itemFloor or 1 }
+		elseif step and step.id == "go_part" then
+			values = { layer = state.partFloor or 1, part = Wording.building(quest.goal.id or "forge") }
 		elseif step and (step.id == "place_crafter" or step.id == "place_lift") then
 			values = { item = Wording.item(quest.goal.item or "sunstone_ore") }
 		end

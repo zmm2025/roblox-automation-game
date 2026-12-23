@@ -330,6 +330,7 @@ return {
 			boost_sun_prism = "Double Solar Crowns",
 			boost_volt_coil = "Double Volt Coils",
 			boost_magma_cell = "Triple Magma Cells",
+			boost_starsteel = "Double Starsteel",
 			-- Geodes can hold Amethyst, Diamond, Ruby and Opal from then on.
 			crack_geode_rare = "Rarer Gems",
 			hyperVein = "Hyper Veins twice as often",
@@ -487,6 +488,10 @@ return {
 		},
 		go_home = {
 			prompt = "Head back to your mine",
+		},
+		-- A quest to upgrade a building that is on another floor, such as the Generators. {layer} is where they are.
+		go_part = {
+			prompt = "Go to Layer {layer} to upgrade",
 		},
 		-- A quest for gems. Before the Geode Cracker is unlocked, by hand: what it's for, and how far along. {sold} and
 		-- {goal} are the quest's.
