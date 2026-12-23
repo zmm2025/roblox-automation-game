@@ -2,8 +2,8 @@
 -- Runs random factories for many seeds, and cuts each failure down to a small case. Run with:
 --   node scripts/sim.mjs random [--seeds 5000] [--from 1] [--ticks 3000] [--fresh]
 --
--- It can be stopped at any time: it keeps where it got to in build/random/state.json, and carries on from there next
--- time unless --fresh is given. Each failure's small case is written to build/random/seed-<seed>.luau.
+-- It can be stopped at any time: it keeps where it got to in build/random/state-<from>-<to>-<ticks>.json, and carries on from
+-- there next time with the same options, unless --fresh is given. Each failure's small case is written to build/random/seed-<seed>.luau.
 
 local fs = require("@lune/fs")
 local process = require("@lune/process")
@@ -12,7 +12,6 @@ local serde = require("@lune/serde")
 local factorykit = require("../../tests/factorykit")
 
 local DIR = "build/random"
-local STATE = `{DIR}/state.json`
 
 type Failure = { seed: number, rule: string, problem: string, tick: number, actions: number, file: string }
 type State = { from: number, to: number, ticks: number, nextSeed: number, seconds: number, failures: { Failure } }
@@ -33,14 +32,13 @@ end
 local from = option("from", 1)
 local ticks = option("ticks", 3000)
 local to = from + option("seeds", 5000) - 1
+-- One file for each run, so runs of different seeds can be made one after another.
+local STATE = `{DIR}/state-{from}-{to}-{ticks}.json`
 
 fs.writeDir(DIR)
 local state: State
 if not flag("fresh") and fs.isFile(STATE) then
 	state = serde.decode("json", fs.readFile(STATE))
-	if state.from ~= from or state.to ~= to or state.ticks ~= ticks then
-		error(`{STATE} is for seeds {state.from} to {state.to} at {state.ticks} ticks: give the same, or --fresh`)
-	end
 	print(`Carrying on from seed {state.nextSeed} ({#state.failures} failures so far)`)
 else
 	state = { from = from, to = to, ticks = ticks, nextSeed = from, seconds = 0, failures = {} }
