@@ -6,6 +6,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local FrameProbe = require("../../FrameProbe")
 local Label = require("../components/Label")
 local New = require("../New")
 local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
@@ -51,7 +52,7 @@ return function(at: () -> Vector3): any
 			-- tools: it shows again once the ghost is clear of them.
 			Vide.action(function(instance: Instance)
 				local words = instance :: Frame
-				Vide.cleanup(RunService.PreRender:Connect(function()
+				Vide.cleanup(RunService.PreRender:Connect(FrameProbe.wrap("ui.hud.BuildTip", function()
 					local scale = Viewport.scale()
 					local wide, tall = 0, 0
 					for _, child in words:GetChildren() do
@@ -67,7 +68,7 @@ return function(at: () -> Vector3): any
 						right = point.X + wide / 2,
 						bottom = point.Y,
 					})
-				end))
+				end)))
 			end),
 			New("UIScale")({
 				Scale = function()
