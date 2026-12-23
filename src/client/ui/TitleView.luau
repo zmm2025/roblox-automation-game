@@ -153,11 +153,11 @@ local function Logo(sizes: Sizes): any
 			local face = letter:FindFirstChild("Face") :: TextLabel
 			local function fit()
 				-- Drawn sizes include the logo's growing UIScale and the screen's: back to design pixels.
-				local scale = row.AbsoluteSize.Y / sizes.logo.Y
-				if scale <= 0 then
+				local drawn = row.AbsoluteSize.Y / sizes.logo.Y
+				if drawn <= 0 then
 					return
 				end
-				letter.Size = UDim2.new(0, math.max(math.floor(face.AbsoluteSize.X / scale) + kern, 0), 1, 0)
+				letter.Size = UDim2.new(0, math.max(math.floor(face.AbsoluteSize.X / drawn) + kern, 0), 1, 0)
 			end
 			Vide.cleanup(face:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit))
 			fit()
