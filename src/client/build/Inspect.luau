@@ -37,6 +37,7 @@ local Items = require(script.Parent.Parent.factory.Items)
 local Kinds = require(script.Parent.Parent.factory.Kinds)
 local HudLayout = require("../ui/HudLayout")
 local Lane = require("../ui/hud/Lane")
+local Lookup = require(ReplicatedStorage.Shared.rules.Lookup)
 local Orders = require(script.Parent.Orders)
 local Placed = require("../ui/hud/Placed")
 local Quote = require(script.Parent.Quote)
@@ -485,6 +486,47 @@ local function hudNow(): CardSpot.Hud
 	}
 end
 
+-- How many of a line's ghosts the card looks at, and how far round them it keeps clear, in cells.
+local MOST_GHOSTS = 40
+local GHOST_ROOM = 1
+
+-- Where the ghosts are on the screen, in design pixels, for the card to keep clear of on a phone; nil when there are
+-- none, or none in front of the camera.
+local function ghostArea(): CardSpot.Rect?
+	local plotIndex = Aim.standing()
+	local ghosts = BuildMode.ghosts()
+	if plotIndex == nil or #ghosts == 0 then
+		return nil
+	end
+	local camera = workspace.CurrentCamera
+	local area: CardSpot.Rect? = nil
+	local height = WorldConfig.CELL * 1.5
+	for index = 1, math.min(#ghosts, MOST_GHOSTS) do
+		local ghost = ghosts[index]
+		local def = Lookup.buildings[ghost.typeId]
+		local width, depth = if def then def.width else 1, if def then def.depth else 1
+		for _, x in { ghost.x - GHOST_ROOM, ghost.x + width - 1 + GHOST_ROOM } do
+			for _, z in { ghost.z - GHOST_ROOM, ghost.z + depth - 1 + GHOST_ROOM } do
+				local cell = WorldConfig.cellToWorld(plotIndex, ghost.floor, x, z).Position
+				for _, y in { 0, height } do
+					local seen = camera:WorldToViewportPoint(cell + Vector3.new(0, y, 0))
+					if seen.Z > 0 then
+						local at = design(Vector2.new(seen.X, seen.Y))
+						local now = area or { left = at.x, top = at.y, right = at.x, bottom = at.y }
+						area = {
+							left = math.min(now.left, at.x),
+							top = math.min(now.top, at.y),
+							right = math.max(now.right, at.x),
+							bottom = math.max(now.bottom, at.y),
+						}
+					end
+				end
+			end
+		end
+	end
+	return area
+end
+
 -- In design pixels, like the HUD: the card is in a ScalingRoot of its own. `held` keeps it where it is, while the mouse
 -- is on its way over to it.
 local function place(subject: Subject, held: boolean)
@@ -495,7 +537,7 @@ local function place(subject: Subject, held: boolean)
 	local spot
 	if subject.at == nil then
 		-- Low on the left, clear of the ghost it is about in the middle.
-		spot = CardSpot.building(hud, size)
+		spot = CardSpot.building(hud, size, if hud.compact then ghostArea() else nil)
 		lastSpot, lastFrom = nil, nil
 	elseif held and lastSpot then
 		spot = lastSpot

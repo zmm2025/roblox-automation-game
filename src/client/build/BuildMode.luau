@@ -313,6 +313,11 @@ function BuildMode.pointed(): number?
 	return pointed
 end
 
+-- The ghosts drawn now, for the card to keep clear of on a phone.
+function BuildMode.ghosts(): { Ghosts.Ghost }
+	return if intent then intent.scene.ghosts else {}
+end
+
 -- Whether a drag is under way, such as a belt being drawn.
 function BuildMode.isDragging(): boolean
 	return drag ~= nil

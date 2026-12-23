@@ -25,6 +25,7 @@ local SCREENS: { Screen } = {
 	{ name = "a tablet", width = 1180, height = 820, touch = true },
 	{ name = "a phone", width = 844, height = 390, touch = true },
 	{ name = "a small phone", width = 667, height = 375, touch = true },
+	{ name = "a wide phone with a short screen", width = 780, height = 360, touch = true },
 }
 
 -- The notice lane's width: see hud/Lane.
@@ -117,6 +118,31 @@ describe("CardSpot", function()
 			expect(table.concat(coveredBy(hud, spot, size), ", ")).toBe("")
 			expect(onScreen(hud, spot, size)).toBe(true)
 		end)
+
+		if screen.touch and screen.height < 600 then
+			it(`keeps the part card off the ghost and on the screen while building, on {screen.name}`, function()
+				local hud = hudFor(screen, true)
+				local size = sizeOf(hud, PART)
+				local middle = { x = hud.screen.x / 2, y = hud.screen.y / 2 }
+				-- A Forge's ghost, with a cell round it, in the middle where a touch aims, and where a tap may pin one: low,
+				-- left of the middle, and right, by the cards.
+				for _, at in
+					{
+						middle,
+						{ x = hud.screen.x * 0.35, y = hud.screen.y * 0.65 },
+						{ x = hud.screen.x * 0.62, y = hud.screen.y * 0.4 },
+						{ x = hud.screen.x * 0.3, y = hud.screen.y * 0.4 },
+					}
+				do
+					local ghost = { left = at.x - 60, top = at.y - 50, right = at.x + 60, bottom = at.y + 50 }
+					local spot = CardSpot.building(hud, size, ghost)
+					local card =
+						{ left = spot.left, top = spot.top, right = spot.left + size.x, bottom = spot.top + size.y }
+					expect(HudLayout.overlaps(card, ghost)).toBe(false)
+					expect(onScreen(hud, spot, size)).toBe(true)
+				end
+			end)
+		end
 
 		it(`keeps a card beside something clear of the HUD and of the thing, on {screen.name}`, function()
 			local hud = hudFor(screen, false)
