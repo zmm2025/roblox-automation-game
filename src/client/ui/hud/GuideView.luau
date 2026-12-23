@@ -211,6 +211,14 @@ local function Line(compact: boolean): any
 		end
 	end
 
+	-- For the pointers at the edge of the screen, which keep clear of the line as wide as it really is.
+	Vide.effect(function()
+		Placed.guideWidth(if over() == nil then wordsWidth() * textSize() / fullText + 2 * pad else nil)
+	end)
+	Vide.cleanup(function()
+		Placed.guideWidth(nil)
+	end)
+
 	-- Where it hangs from: the last place the layout gave it, which it keeps while it leaves. Under the card by its
 	-- right corner, or along the top by its middle.
 	local corner = Vide.source(Vector2.zero)

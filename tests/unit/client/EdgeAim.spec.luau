@@ -100,6 +100,17 @@ describe("EdgeAim.place", function()
 		expect(right.y).toBe(6 + 40 + KEEP)
 	end)
 
+	it("keeps clear of the guide's line as wide as it is, not as wide as it could be", function()
+		local change = { guide = { left = 748, top = 134, right = 1188, bottom = 168 } }
+		-- No room under the cards, so beside them.
+		local lane = { top = 146, bottom = 200, right = 1188 }
+		local wide = freeWith({ guide = change.guide, lane = lane })
+		expect(wide.right.x).toBe(748 - KEEP)
+		expect(freeWith({ guide = change.guide, lane = lane }, { guideWidth = 250 }).right.x).toBe(872 - KEEP)
+		-- With room, under them, out at the layer buttons.
+		expect(freeWith(change).right.x).toBe(HUD.gauge.left - KEEP)
+	end)
+
 	it("keeps out of the build tools in the corner, and the buttons for building by touch", function()
 		local building = freeWith(nil, { building = true })
 		expect(building.right.bottom <= (HUD.tools :: EdgeAim.Box).top - KEEP).toBe(true)

@@ -1,12 +1,13 @@
 --!strict
 -- How loud each sound in SoundAssets is, measured alone at volume 1 by tests/studio/loudness.luau in a Studio
--- playtest: the highest and the mean PlaybackLoudness (0 to 1000) over its sound, sampled about 15 times a second.
--- A very short sound gets only a sample or two, so its peak is rough. Measure again when a sound changes.
+-- playtest: the highest and the mean PlaybackLoudness (0 to 1000) over its sound. Measure again when a sound changes.
+-- anvil, doneTick and dullPop are from the script as it is now, which plays each sound many times. The rest are from
+-- one play each, which can miss a sound's loudest moment: docs/known-issues.md says what measuring them again changes.
 
 export type Loudness = { peak: number, mean: number }
 
 local SoundLoudness: { [string]: Loudness } = {
-	anvil = { peak = 45, mean = 16 },
+	anvil = { peak = 148, mean = 33 },
 	bellDing = { peak = 71, mean = 17 },
 	bellDingSoft = { peak = 63, mean = 16 },
 	beltLoop = { peak = 138, mean = 80 },
@@ -26,10 +27,10 @@ local SoundLoudness: { [string]: Loudness } = {
 	crafterLoop = { peak = 134, mean = 60 },
 	crystalCaves = { peak = 185, mean = 112 },
 	deepRoomTone = { peak = 204, mean = 121 },
-	doneTick = { peak = 4, mean = 3 },
+	doneTick = { peak = 158, mean = 26 },
 	drillLoop = { peak = 98, mean = 62 },
 	dripTunnel = { peak = 74, mean = 19 },
-	dullPop = { peak = 3, mean = 3 },
+	dullPop = { peak = 69, mean = 16 },
 	eerieWind = { peak = 42, mean = 23 },
 	fireworks = { peak = 141, mean = 37 },
 	forgeLoop = { peak = 198, mean = 92 },

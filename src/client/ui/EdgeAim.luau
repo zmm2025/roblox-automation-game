@@ -164,6 +164,8 @@ export type Now = {
 	chips: number?,
 	-- The banner under the chips, while it is up.
 	banner: Box?,
+	-- How wide the guide's line is with the words it has, where that is known: HudLayout keeps room for its widest.
+	guideWidth: number?,
 	-- The buttons for building by touch, round the jump button, while building by touch.
 	buttons: { left: number, top: number }?,
 }
@@ -182,14 +184,19 @@ function EdgeAim.clearOf(hud: Hud, now: Now, gap: number, half: number): Free
 	-- The build tools in the bottom-right corner, or the buttons for building by touch there.
 	local corner: { left: number, top: number }? = if inCorner then tools :: any else now.buttons
 	local cards: { Box } = {}
-	for _, card in { hud.order, hud.guide, hud.rush } :: { Box? } do
+	local line = hud.guide
+	if line and now.guideWidth then
+		line = {
+			left = math.max(line.left, line.right - now.guideWidth),
+			top = line.top,
+			right = line.right,
+			bottom = line.bottom,
+		}
+	end
+	for _, card in { hud.order, line, hud.rush } :: { Box? } do
 		if card then
 			table.insert(cards, card)
 		end
-	end
-	-- Room to move up and down an edge between two heights, for a pointer's middle.
-	local function room(from: number, to: number): boolean
-		return to - from >= 4 * half
 	end
 
 	-- The left: under the cash and the bag, and in from the menu, or under it where it is a row with room under it.
@@ -199,7 +206,7 @@ function EdgeAim.clearOf(hud: Hud, now: Now, gap: number, half: number): Free
 	if leftSide then
 		table.insert(under, leftSide)
 		local column = leftSide.bottom - leftSide.top >= leftSide.right - leftSide.left
-		if not column and room(math.max(left.top, leftSide.bottom + keep), bottom) then
+		if not column and leftSide.bottom + keep <= bottom then
 			left.top = math.max(left.top, leftSide.bottom + keep)
 		else
 			left.x = leftSide.right + keep
@@ -209,11 +216,11 @@ function EdgeAim.clearOf(hud: Hud, now: Now, gap: number, half: number): Free
 		table.insert(under, now.banner)
 	end
 
-	-- The right: in from the layer buttons, and under the cards where that leaves room to move, as on a monitor, and
-	-- otherwise, as on a phone, beside them. The same goes for what is in the corner below.
+	-- The right: in from the layer buttons, and under the cards wherever it fits between them and the foot, and
+	-- otherwise beside them. It goes over what is in the corner below where that leaves room to move, or beside it.
 	local right: Side = { x = hud.gauge.left - keep, top = top, bottom = bottom }
 	if corner then
-		if room(right.top, corner.top - keep) then
+		if corner.top - keep - right.top >= 4 * half then
 			right.bottom = math.min(right.bottom, corner.top - keep)
 		else
 			right.x = math.min(right.x, corner.left - keep)
@@ -224,7 +231,7 @@ function EdgeAim.clearOf(hud: Hud, now: Now, gap: number, half: number): Free
 		below = math.max(below, card.bottom + keep)
 		beside = math.min(beside, card.left - keep)
 	end
-	if room(below, right.bottom) then
+	if below <= right.bottom then
 		right.top = below
 	else
 		right.x = beside

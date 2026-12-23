@@ -86,8 +86,8 @@ local Sounds: { [string]: Sound } = {
 	Remove = effect({ layer("uiWhoosh", 0.3, 1.1), layer("suctionPop", 0.25, 1.2, nil, 0.5) }, { gap = 0.05 }),
 	-- A soft sweep of the broom: quieter than Remove, with nothing that pops or rings.
 	Clear = effect({ layer("swingWhoosh", 0.35, 0.8, nil, 0.5), layer("uiWhoosh", 0.15, 0.85, 0.04) }, { gap = 0.1 }),
-	Upgrade = effect({ layer("powerUpSweetener", 0.4, 1), layer("anvil", 0.35, 1.1, 0.06, 0.9) }),
-	Refused = effect({ layer("dullPop", 0.22, 0.8), layer("dullPop", 0.18, 0.65, 0.09) }, { gap = 0.2, steady = true }),
+	Upgrade = effect({ layer("powerUpSweetener", 0.4, 1), layer("anvil", 0.17, 1.1, 0.06, 0.9) }),
+	Refused = effect({ layer("dullPop", 0.04, 0.8), layer("dullPop", 0.03, 0.65, 0.09) }, { gap = 0.2, steady = true }),
 	BlueprintBuild = effect({
 		layer("pistonSlide", 0.3, 1.1, nil, 1.2),
 		layer("toggleSwitch", 0.25, 1, 0.15),
@@ -236,7 +236,7 @@ local Sounds: { [string]: Sound } = {
 	Ticker = effect({ layer("bellDingSoft", 0.2, 1.2, nil, 0.5) }, { gap = 0.5, steady = true }),
 
 	-- A machine near the camera finished something. MachineSound plays it; the gap keeps a busy factory from rattling.
-	MachineDone = sound("Machines", { layer("doneTick", 0.12, 1.3) }, { gap = 0.09 }),
+	MachineDone = sound("Machines", { layer("doneTick", 0.014, 1.3) }, { gap = 0.09 }),
 }
 
 return Sounds

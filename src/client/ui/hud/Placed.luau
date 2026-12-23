@@ -16,6 +16,9 @@ local Placed = {}
 -- How far down the row of chips along the top reaches now: Hud, which places them, says.
 Placed.chipsFoot = Vide.source(0)
 
+-- How wide the guide's line under the quest card is with the words it has now: GuideView says.
+Placed.guideWidth = Vide.source(nil :: number?)
+
 -- Whether the guide's line is in the strip over an open screen, where the row of chips is: GuideView says.
 Placed.guideOver = Vide.source(false)
 
@@ -70,6 +73,7 @@ function Placed.free(gap: number, half: number): EdgeAim.Free
 		building = building,
 		chips = Placed.chipsFoot(),
 		banner = if Store.banner() then now.banner else nil,
+		guideWidth = Placed.guideWidth(),
 		buttons = buttons,
 	}, gap, half)
 end

@@ -534,6 +534,28 @@ describe("the HUD's layout", function()
 		end
 	end)
 
+	it("keeps a pointer to something at the side near that side", function()
+		for _, screen in SCREENS do
+			for _, shown in STATES do
+				local placed, laid = place(screen, shown)
+				-- The Hyper Vein's badge and the guide's bigger arrow.
+				for _, size in { { gap = 18, half = 29 }, { gap = 12, half = 38 } } do
+					local free = EdgeAim.clearOf(
+						placed,
+						{ width = laid.width, height = laid.height, building = shown.building },
+						size.gap,
+						size.half
+					)
+					local left = EdgeAim.place({ x = -1, y = 0 }, free).x / laid.width
+					local right = EdgeAim.place({ x = 1, y = 0 }, free).x / laid.width
+					if not shown.building and (left > 0.25 or right < 0.75) then
+						error(`pointers at the sides are at {left} and {right} of the way across {screen.name}`)
+					end
+				end
+			end
+		end
+	end)
+
 	it("makes room in the event chip for its Home button, clear of the time before it", function()
 		for _, compact in { false, true } do
 			local h = HudLayout.of(compact).chip
