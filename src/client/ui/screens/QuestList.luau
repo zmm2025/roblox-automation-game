@@ -35,9 +35,12 @@ end
 
 -- How many a goal asks for, and at what Level for a `have` goal that says one.
 local function goalCount(goal: any): string
-	local count = `{NumberFormat.commas(goal.count)}x`
+	local count = NumberFormat.commas(goal.count)
 	local tier = if goal.tier then (Strings.tiers :: any)[goal.tier] else nil
-	return if tier then `{count} {tier}` else count
+	local words = Strings.questList
+	return if tier
+		then Text.fill(words.countTier, { count = count, tier = tier })
+		else Text.fill(words.count, { count = count })
 end
 
 -- The icons of what a quest unlocks. A Recore is only said where the layer under stays shut, so it isn't here.
@@ -250,7 +253,8 @@ return function(): any
 					local layer = Store.questsLayer()
 					local words = Strings.layers[layer]
 					local name = if words then words.name else ""
-					return `{Text.fill(Strings.questList.layer, { layer = layer })} · {name}`
+					local title = Text.fill(Strings.questList.layer, { layer = layer })
+					return Text.fill(Strings.hud.depthGauge.named, { layer = title, name = name })
 				end,
 				size = layout.text,
 				AutomaticSize = Enum.AutomaticSize.X,

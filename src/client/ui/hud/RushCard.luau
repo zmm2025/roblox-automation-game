@@ -233,7 +233,10 @@ return function(props: Props): any
 					table.insert(pills, { icon = "coin", text = NumberFormat.cash(rush.paidCash or rush.cash) })
 					local sparks = rush.paidSparks or rush.sparks
 					if sparks > 0 then
-						table.insert(pills, { icon = "sparks", text = `+{sparks}` })
+						table.insert(
+							pills,
+							{ icon = "sparks", text = Text.fill(Strings.orders.rush.sparksShort, { count = sparks }) }
+						)
 					end
 				else
 					table.insert(pills, { icon = "clock", text = Strings.orders.rush.missedNote })
