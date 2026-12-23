@@ -4,6 +4,7 @@
 -- to a ghost: its base stays solid and the arrow out of its front shows, so it never looks missing. Only its look
 -- changes, and only here: it goes on working, and its badge stays up.
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local BuildingModel = require(script.Parent.Parent.factory.BuildingModel)
@@ -32,6 +33,9 @@ local ACROSS = 0.2
 local KEEP = 0.6
 -- From one point along the line to the next, looking for machines.
 local STRIDE = 2
+-- In first person the camera is this near to the player's head. The player can't walk into a machine, so nothing fades:
+-- one they stand right against, or partly on the base of, stays.
+local HEAD_STUDS = 1
 -- What lies flat on the floor never fades.
 local FLAT: { [string]: boolean } = { belt = true, bridge = true, splitter = true }
 
@@ -160,6 +164,12 @@ function MachineFade.between(plotIndex: number, floor: number, from: Vector3, to
 	end
 end
 
+local function isFirstPerson(eye: Vector3): boolean
+	local character = Players.LocalPlayer.Character
+	local head = character and character:FindFirstChild("Head")
+	return head ~= nil and head:IsA("BasePart") and (head.Position - eye).Magnitude <= HEAD_STUDS
+end
+
 local function setFade(entry: Entry, fade: Lens.Fade)
 	if entry.fade == fade then
 		return
@@ -176,8 +186,9 @@ function MachineFade.frame(dt: number)
 		return
 	end
 	local eye = camera.CFrame.Position
+	local inHead = isFirstPerson(eye)
 	local plotIndex, floor, x, z = WorldConfig.locate(eye)
-	if plotIndex and floor and x and z and SimClient.isSubscribed(plotIndex) then
+	if not inHead and plotIndex and floor and x and z and SimClient.isSubscribed(plotIndex) then
 		around(plotIndex, floor, x, z, function(id)
 			if entries[keyOf(plotIndex, id)] == nil then
 				local drawn = drawnOf(plotIndex, id)
@@ -206,7 +217,11 @@ function MachineFade.frame(dt: number)
 			entry.drawn = drawn
 			setFade(entry, fade)
 		end
-		setFade(entry, Lens.step(entry.fade, distanceTo(drawn, eye), if topDown then "no" else entry.between))
+		local fade: Lens.Fade = "none"
+		if not inHead then
+			fade = Lens.step(entry.fade, distanceTo(drawn, eye), if topDown then "no" else entry.between)
+		end
+		setFade(entry, fade)
 		local goal = if entry.fade == "gone" then 1 elseif entry.fade == "ghost" then GHOST else 0
 		local step = dt / FADE_SECONDS
 		local shown = entry.shown + math.clamp(goal - entry.shown, -step, step)

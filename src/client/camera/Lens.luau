@@ -10,8 +10,7 @@ export type Between = "no" | "beside" | "across"
 
 local Lens = {}
 
--- How near the camera comes to a machine before it is as good as inside, and how far it has to go for that to end. Both
--- are less than a player standing against a machine has, so one looked at in first person stays.
+-- How near the camera comes to a machine before it is as good as inside, and how far it has to go for that to end.
 Lens.ENTER = 0.4
 Lens.LEAVE = 0.9
 -- The same for a machine that stands between the camera and the player: any nearer and it fills the view.
