@@ -15,6 +15,8 @@ import { StudioError, sleep } from "./client.mjs";
 const IMAGE = "RobloxStudioBeta.exe";
 const WINDOW_SCRIPT = fileURLToPath(new URL("./window.ps1", import.meta.url));
 const AUDIO_SCRIPT = fileURLToPath(new URL("./audio.ps1", import.meta.url));
+// What window.ps1 exits with when it would not start Studio because the owner has something full-screen up.
+const OWNER_BUSY_EXIT_CODE = 4;
 
 /** The lock that shares Studio between sessions (see lock.mjs), and the record of hangs beside it. */
 export const LOCK_DIR = path.join(os.tmpdir(), "deepbelt-studio.lock");
@@ -72,7 +74,7 @@ function powershell(script, args, timeoutMs) {
 		["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script, ...args],
 		{ encoding: "utf8", windowsHide: true, timeout: timeoutMs },
 	);
-	return { ok: result.status === 0, text: `${result.stdout ?? ""}${result.stderr ?? ""}`.trim() };
+	return { ok: result.status === 0, status: result.status, text: `${result.stdout ?? ""}${result.stderr ?? ""}`.trim() };
 }
 
 /**
@@ -100,7 +102,13 @@ export function unmute() {
 export function launchStudio(file, { show = false } = {}) {
 	const args = ["launch", "-Place", path.resolve(file), ...(show ? ["-Show"] : [])];
 	const started = powershell(WINDOW_SCRIPT, args, 120000);
-	if (!started.ok) throw new StudioError(`Could not start Studio: ${started.text}`);
+	// Nothing was started: the owner has something full-screen up, and a window must not land on it.
+	if (started.status === OWNER_BUSY_EXIT_CODE) throw new StudioError(started.text);
+	if (!started.ok) {
+		// A Studio that could not be put off screen is not left on the owner's screen.
+		spawnSync("taskkill", ["/im", IMAGE, "/t", "/f"], { stdio: "ignore", windowsHide: true });
+		throw new StudioError(`Could not start Studio, so it was stopped: ${started.text || "the launcher ran out of time"}`);
+	}
 	if (!show) mute();
 	return started.text;
 }

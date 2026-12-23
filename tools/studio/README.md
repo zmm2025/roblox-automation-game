@@ -39,6 +39,12 @@ Unsaved edits in the open place are lost, which costs nothing for a place built 
 
 Studio starts muted, with its window parked off every screen and without taking focus. Leave it parked: a minimised Studio captures a blank picture, so do not minimise it.
 
+Studio puts its start-up picture and its real window on the owner's screen before anything can move them. Three rules keep that from getting in the owner's way:
+
+- **Not over a full-screen game:** `open` and `dev-open.mjs` refuse to start Studio while the owner has a full-screen game, app or presentation up, and say so. That is when a stray window does the most harm and when the PC is busiest. Try again when it has closed; do not work round it. `DEEPBELT_STUDIO_ANYTIME=1` turns the rule off, and is for the owner to set.
+- **Moved the moment it appears:** the launcher listens for Windows' reports of Studio's windows being made, shown or moved, and sends each one off screen at once. On a quiet PC that leaves a flicker. A window only moves when Studio gets round to it, so a Studio that is loading on a busy PC shows it for longer.
+- **Never left on screen:** if the window is still on a screen when the launcher's time is up, the launch fails and that Studio is stopped.
+
 The owner gets Studio on screen and with sound from `scripts/dev-open.mjs --show`, which is what the "Open in Roblox Studio" button runs. That Studio starts the ordinary way and is never parked; if the place it remembers does not fit on a screen, it is maximised on the main one. `window show` and `audio.ps1 unmute` bring back a Studio that tests left parked and muted.
 
 T3 Code keeps its own copy of the button's command and does not read `t3.json` again, so a change to the command has to be made in the project's settings there too.
@@ -125,7 +131,7 @@ It mutes only Roblox Studio in the Windows volume mixer and prints one line per 
 
 The game opens on a title, and nothing else (HUD, guide, cards) appears until Play. `play start` skips it for you by setting the `SkipTitle` attribute on the server's `workspace`; to skip it any other way (a playtest started from Studio's own button, or `test-multiplayer`), set the same attribute from a server script, or call the client's command from a server script: `ServerStorage.SimDebug:Invoke("client", player, "skipTitle")`. The `pressPlay` command presses Play, and `title` returns where it is (`phase`: loading, title, arriving or playing) and its timings. Setting `SkipTitle` in Edit mode keeps it off for every playtest of that place until the place is reopened.
 
-In a Studio playtest, chat commands skip ahead: `/quest` meets the current quest's target and leaves it waiting to be claimed (run it again to claim it), `/layer 3` finishes and claims quests and breaks through until layer 3 opens, `/event giantGeode` starts an event now, `/away 90` acts as if 90 minutes had passed. The full list is at the top of [PlayDebug.luau](../../src/server/play/PlayDebug.luau). They do nothing in a live server.
+In a Studio playtest, chat commands skip ahead: `/quest` meets the current quest's target and leaves it waiting to be claimed (run it again to claim it; a quest that asks for buildings on the plot, such as "5 Generators at Level 2", is un-met again within a second unless the buildings are really there, so place them first with `place`), `/layer 3` finishes and claims quests and breaks through until layer 3 opens, `/event giantGeode` starts an event now, `/away 90` acts as if 90 minutes had passed. The full list is at the top of [PlayDebug.luau](../../src/server/play/PlayDebug.luau). They do nothing in a live server.
 
 A script run with `exec` reaches the same commands, and a few more, through `ServerStorage.PlayDebug`:
 
