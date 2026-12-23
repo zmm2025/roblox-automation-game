@@ -390,7 +390,7 @@ local function commit(ready: Intent.Intent?): boolean
 	return true
 end
 
--- A puff over every belt that a clear empties and a soft sweep to hear, then the clear itself. Its items are thrown
+-- A puff over every belt that a clear empties, then the clear itself, and a soft sweep once it is done. Its items are thrown
 -- away.
 -- Z is Clear, and Ctrl+Z is Undo.
 local function isCtrlDown(): boolean
@@ -408,7 +408,6 @@ local function clearAt(id: number, whole: boolean)
 	local world = preview.world
 	local puffs = 0
 	local centre = WorldConfig.cellToWorld(preview.plotIndex, building.floor, building.x, building.z).Position
-	Cues.play("Clear", centre)
 	for _, lane in world:run(preview.plotIndex, id) do
 		if (whole or lane.buildingId == id) and puffs < PUFFS then
 			local count = 0
@@ -428,6 +427,10 @@ local function clearAt(id: number, whole: boolean)
 		if not ok then
 			refuse(reason)
 		else
+			-- Only when something was emptied, as Remove's sound is for the building going.
+			if puffs > 0 then
+				Cues.play("Clear", centre)
+			end
 			BackedUpTip.cleared()
 		end
 	end)
@@ -1100,7 +1103,7 @@ local function refreshParts()
 		end
 		Store.setParts(parts, hotbar)
 		-- Not while the title shows: until everything has come, the row there is only a guess.
-		if Remembered.isLoaded() and not Store.opening() then
+		if Remembered.isLoaded() and not Store.opening() and Store.quest() ~= 0 then
 			Remembered.setHotbar(pins)
 		end
 	end

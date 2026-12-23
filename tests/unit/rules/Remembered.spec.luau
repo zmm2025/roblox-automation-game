@@ -2,6 +2,7 @@
 
 local Content = require("../../../src/shared/content/Content")
 local Remembered = require("../../../src/shared/rules/Remembered")
+local Strings = require("../../../src/shared/content/Strings")
 local harness = require("../../harness")
 
 local describe, it, expect = harness.describe, harness.it, harness.expect
@@ -68,5 +69,23 @@ describe("Remembered", function()
 		local saved = Remembered.new()
 		Remembered.write(saved, { hotbar = { "belt", "nope" }, told = { "travel" }, floor = 2 })
 		expect(saved).toEqual({ hotbar = { "belt" }, told = { "travel" }, floor = 2 })
+	end)
+
+	-- network.blink sends each id as string(..32), the told list as [..64] and the Build bar as [..16]: one id too long
+	-- and nothing is saved, and a full told list would let a first-time note come back.
+	it("has room for every note, tip and building id, and sends each whole", function()
+		local count = 0
+		for _, words in { Strings.tutorial, Strings.tips } :: { any } do
+			for id in words do
+				count += 1
+				expect(#id <= 32).toBe(true)
+			end
+		end
+		expect(count <= Remembered.MOST_TOLD).toBe(true)
+		expect(Remembered.MOST_TOLD <= 64).toBe(true)
+		expect(Remembered.MOST_SLOTS <= 16).toBe(true)
+		for _, def in Content.buildings do
+			expect(#def.id <= 32).toBe(true)
+		end
 	end)
 end)

@@ -310,7 +310,8 @@ local function placeCharacter(landing: CFrame)
 end
 
 local function isReady(): boolean
-	return Store.loaded() and Store.quest() ~= 0 and plotIndex() ~= nil and rootOf() ~= nil
+	-- The floor they were last on comes with what the game remembers.
+	return Store.loaded() and Store.quest() ~= 0 and Remembered.isLoaded() and plotIndex() ~= nil and rootOf() ~= nil
 end
 
 -- Hands over: the camera follows the player again, they can move, and the HUD and the guide come up.
