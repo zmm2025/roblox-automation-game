@@ -94,6 +94,7 @@ local function litTitle(): any
 			stroke = 6,
 			gradient = Theme.fills.gold,
 			AnchorPoint = Vector2.new(0.5, 0.5),
+			-- offset: its slot in the stack of three down the screen, not a centring.
 			Position = UDim2.fromScale(0.5, 0.42),
 			Size = UDim2.fromScale(0.86, 0.56),
 		}),

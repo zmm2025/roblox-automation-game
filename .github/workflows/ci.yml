@@ -49,6 +49,12 @@ jobs:
       - name: Check the pacing
         run: node scripts/check.mjs balance
 
+      - name: Check the icons are centred
+        run: node scripts/check.mjs icons
+
+      - name: Check icons and labels are not nudged off centre
+        run: node scripts/check.mjs offsets
+
       - name: Test the tools
         run: node scripts/check.mjs tools
 
