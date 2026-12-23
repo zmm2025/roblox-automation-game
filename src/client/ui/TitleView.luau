@@ -15,7 +15,6 @@ local Icon = require("./components/Icon")
 local KeyHint = require("./components/KeyHint")
 local Kit = require(ReplicatedStorage.Shared.Kit)
 local Label = require("./components/Label")
-local Measure = require("./Measure")
 local Motion = require("./Motion")
 local New = require("./New")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
@@ -41,9 +40,9 @@ local SLATS = 18
 local RIDERS = { "sunstone_ore", "sunstone_bar", "glowglass", "gem_rare", "prism_ore", "gem_legendary" }
 local BELT_SPEED = 70
 -- Pairs of letters to pull together, as a share of the text size: separate labels don't kern. Each letter is as wide as
--- its own advance plus this, so the next starts that much nearer. L to T is tight: the L's foot and the T's bar leave
--- room above and below each other, and at -0.28 the nearest ink of the two is as near as that of D and E or B and E.
-local KERNING: { [string]: number } = { LT = -0.28, LY = -0.15, TA = -0.1, AT = -0.1 }
+-- its drawn text plus this, so the next starts that much nearer. The L's foot slides under the T's bar without touching
+-- it, so the space between their stems looks like the others.
+local KERNING: { [string]: number } = { LT = -0.16, LY = -0.15, TA = -0.1, AT = -0.1 }
 -- Sparkles drifting up the screen: how many, and the slowest and quickest rise in seconds.
 local SPARKLES = 18
 local RISE_SLOWEST, RISE_QUICKEST = 11, 6
@@ -120,14 +119,13 @@ local function Logo(sizes: Sizes): any
 		local character = string.sub(text, utf8.offset(text, index) or index, (utf8.offset(text, index + 1) or 0) - 1)
 		local after =
 			string.sub(text, (utf8.offset(text, index + 1) or #text + 1), (utf8.offset(text, index + 2) or 0) - 1)
-		local advance = math.ceil(Measure.text(character, textSize))
-		-- Sized by hand, not to its text: a frame sized to its text won't shrink for a negative padding.
-		local width = advance + math.floor((KERNING[character .. after] or 0) * textSize)
+		local kern = math.floor((KERNING[character .. after] or 0) * textSize)
 		local letter: Frame = New("Frame")({
 			Name = `Letter{index}`,
 			LayoutOrder = index,
 			BackgroundTransparency = 1,
-			Size = UDim2.new(0, width, 1, 0),
+			AutomaticSize = if kern ~= 0 then Enum.AutomaticSize.None else Enum.AutomaticSize.X,
+			Size = UDim2.fromScale(0, 1),
 			Rotation = if index % 2 == 0 then 3 else -3,
 			Label({
 				Name = "Shadow",
@@ -139,7 +137,8 @@ local function Logo(sizes: Sizes): any
 				AnchorPoint = Vector2.new(0, 0.5),
 				-- offset: a drop shadow, drawn below the letter on purpose.
 				Position = UDim2.new(0, 0, 0.5, math.floor(textSize * 0.08)),
-				Size = UDim2.new(0, advance, 1, 0),
+				AutomaticSize = Enum.AutomaticSize.X,
+				Size = UDim2.fromScale(0, 1),
 			}),
 			Label({
 				Name = "Face",
@@ -151,6 +150,20 @@ local function Logo(sizes: Sizes): any
 				Size = UDim2.fromScale(0, 1),
 			}),
 		})
+		if kern ~= 0 then
+			-- Sized by hand to the drawn letter: a frame sized to its text won't shrink for a negative padding.
+			local face = letter:FindFirstChild("Face") :: TextLabel
+			local function fit()
+				-- Drawn sizes include the logo's growing UIScale and the screen's: back to design pixels.
+				local scale = row.AbsoluteSize.Y / sizes.logo.Y
+				if scale <= 0 then
+					return
+				end
+				letter.Size = UDim2.new(0, math.max(math.floor(face.AbsoluteSize.X / scale) + kern, 0), 1, 0)
+			end
+			Vide.cleanup(face:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit))
+			fit()
+		end
 		letter.Parent = row
 		table.insert(letters, letter)
 	end
