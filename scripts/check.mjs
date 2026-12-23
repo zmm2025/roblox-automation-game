@@ -75,6 +75,7 @@ const steps = {
 			"tools/studio/process.test.mjs",
 			"tools/studio/lock.test.mjs",
 			"tools/studio/align.test.mjs",
+			"tools/studio/phone.test.mjs",
 			"scripts/ui-offsets.test.mjs",
 		]),
 	hitshapes: checkHitShapes,

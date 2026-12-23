@@ -28,6 +28,7 @@ node tools/studio/cli.mjs <command> [--studio <id|name>] [--timeout <ms>]
 | `tools` | Lists the tools `call` can use. |
 | `test-multiplayer --players N [--args JSON]` | Runs a server and N clients. See below. |
 | `align [--tolerance px] [--out x.json]` | Lists every icon and label in the playtest that is off the centre line it should share. See [Checking alignment](#checking-alignment). |
+| `phone [screens] [--size WxH] [--now] [--out x.json]` | Lists the buttons and words that are too small on a phone, screen by screen. See [Checking a phone](#checking-a-phone). |
 | `hold [--stop]` | Keeps the connection to Studio open. Other commands start this in the background by themselves. |
 
 Two more scripts sit beside the CLI: `lock.mjs` shares Studio between sessions, and `audio.ps1` mutes it. See below.
@@ -149,6 +150,28 @@ It measures what is drawn, not the boxes: an icon drawn from shapes by the union
 - anything big, anchored at its middle and within `6` pixels of its container's centre, with nothing beside it on that axis (such as a caption under an icon), to be centred: that is a pixel nudge.
 
 Text aligned left or right is not expected to centre across. [align.luau](align.luau) measures, inside Studio, and [align.mjs](align.mjs) decides; `--out` saves what was measured.
+
+## Checking a phone
+
+`phone` lays the UI out as a phone in a running playtest, opens one screen after another, and lists what is too small there. It does so at 667 by 375, the smallest phone the layout is drawn for, and at 780 by 360, or at one `--size`. It exits with 1 when it finds anything, and puts the layout back afterwards.
+
+```
+node tools/studio/cli.mjs phone
+node tools/studio/cli.mjs phone hud,layers,shop --size 667x375
+== hud 667x375
+SMALLBTN 60x22 EventChip.Row.Go
+1 fault, 14 buttons and 31 lines of words measured.
+```
+
+| Fault | What it means |
+| --- | --- |
+| `SMALLBTN` | A button takes touches over less than `44` by `44` points, with the area round it (`ui/components/TouchArea`) counted. |
+| `COVERS` | The area round a small button reaches over another button that it isn't drawn over. |
+| `SMALLTEXT` | Words drawn under `11` points. |
+| `CUT` | Words that don't fit where they are, and don't end in dots either. |
+| `OFFEDGE` | Something drawn past an edge of the screen. What a list has scrolled out of sight doesn't count. |
+
+For something that needs staging first (an event's chip, a machine's card, long goals with `goals`), put it up with the client commands below after `pretend`, then measure what is there with `--now --size 667x375`. The screens it opens are listed in [phone.mjs](phone.mjs), which also decides what is a fault; [phone.luau](phone.luau) measures, inside Studio.
 
 ## Testing shortcuts
 

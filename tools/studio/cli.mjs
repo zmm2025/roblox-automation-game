@@ -10,6 +10,15 @@ import { StudioError } from "./client.mjs";
 import { runHold, stopHold } from "./hold.mjs";
 import { saveImage } from "./image.mjs";
 import { keyActions, mouseActions, navigationTarget } from "./input.mjs";
+import {
+	DONE_SCRIPT,
+	SCREENS,
+	SIZES,
+	describePhone,
+	findPhoneFaults,
+	measureScript,
+	screenScript,
+} from "./phone.mjs";
 import { killStudio, moveWindow } from "./process.mjs";
 import { StudioSession, startOn } from "./session.mjs";
 
@@ -33,13 +42,14 @@ const USAGE = `usage: node tools/studio/cli.mjs <command> [--studio <id|name>] [
   tools                                   list Studio's tools
   test-multiplayer --players N [--args <JSON | @file>]
   align [--tolerance <px>] [--out <file.json>]  list icons and labels off the centre line they should share
+  phone [screen,screen...] [--size WxH] [--now]  list buttons and words too small on a phone, on each screen
 
 Details: tools/studio/README.md`;
 
 const VALUE_FLAGS = new Set(
-	"studio timeout dm file code tail grep out camera look speed players args tolerance".split(" ").map((name) => `--${name}`),
+	"studio timeout dm file code tail grep out camera look speed players args tolerance size".split(" ").map((name) => `--${name}`),
 );
-const SWITCHES = new Set(["--stop", "--discard", "--help", "--title"]);
+const SWITCHES = new Set(["--stop", "--discard", "--help", "--title", "--now"]);
 
 class UsageError extends Error {}
 
@@ -270,6 +280,39 @@ const commands = {
 			const result = findFaults(measured, tolerance);
 			console.log(describe(result));
 			if (result.faults.length > 0) process.exitCode = 1;
+		},
+	},
+
+	phone: {
+		run: async (session, [asked], flags) => {
+			const script = readFileSync(fileURLToPath(new URL("./phone.luau", import.meta.url)), "utf8");
+			const names = asked === undefined ? Object.keys(SCREENS) : asked.split(",");
+			const unknown = names.filter((name) => !Object.hasOwn(SCREENS, name));
+			if (unknown.length > 0) {
+				throw new UsageError(`No screen called ${unknown.join(", ")}. Screens: ${Object.keys(SCREENS).join(", ")}`);
+			}
+			const sizes = flags.size === undefined ? SIZES : [flags.size.split("x").map((side) => positiveNumber(side, "--size"))];
+			if (sizes[0].length !== 2) throw new UsageError("--size needs a width and a height, such as 667x375.");
+			const measured = {};
+			const measure = async (title, size) => {
+				const seen = JSON.parse(await session.luau(measureScript(script, size), "Client"));
+				const faults = findPhoneFaults(seen);
+				measured[title] = seen;
+				console.log(`== ${title}\n${describePhone(faults, seen)}`);
+				if (faults.length > 0) process.exitCode = 1;
+			};
+			for (const size of sizes) {
+				if (flags.now) {
+					await measure(`now ${size.join("x")}`, size);
+					continue;
+				}
+				for (const name of names) {
+					await session.luau(screenScript(size, SCREENS[name]), "Server");
+					await measure(`${name} ${size.join("x")}`, size);
+				}
+			}
+			if (!flags.now) await session.luau(DONE_SCRIPT, "Server");
+			if (flags.out) writeFileSync(flags.out, JSON.stringify(measured, null, "\t"));
 		},
 	},
 
