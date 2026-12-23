@@ -40,6 +40,7 @@ What is still open in v1, as of December 2026. Remove an entry when it is fixed 
 
 - **Other layers' floors are flat from afar:** only the open floors of the layer the player is in are drawn with relief. Floors on other layers, glimpsed across or down the shaft, keep the server's flat floor and pattern.
 - **Studio hung once with a playtest idle:** with every layer open, a factory on each and the relief drawn, Studio stopped answering for 20 s while nothing was being run, and the watchdog killed it. It did not happen again in the next playtest. The cause is not known.
+- **A healthy Studio can look frozen to Windows on a starved PC:** with every processor taken and Studio at the same priority as the rest, its window missed Windows' 5-second limit in 2 of 17 tries, but its longest silence was 15 s, so the hang watch would have left it alone. At the lowest priority it was silent for 70 s and missed the limit in 6 of 10. There the watch may kill a Studio that would have come back, after 20 s instead of the 60 s it had before (see [Hangs](../tools/studio/README.md#hangs)).
 
 ## Not tested
 
