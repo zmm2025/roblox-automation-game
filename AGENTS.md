@@ -22,7 +22,7 @@ Read [docs/vision.md](docs/vision.md) first for the project's taste and goals, t
 - **Line things up by layout:** icons and labels are centred by layout (a centred `UIListLayout`, or a centre anchor with no offset), never by a pixel nudge. A change that adds or moves anything in the UI runs `node tools/studio/cli.mjs align` on the screens it touched and reports the result in `Testing`.
 - **Big enough for a thumb:** on a touch screen, anything a player can tap takes touches over at least 44 by 44 points. `Pressable` sees to it by itself; any other button uses `ui/components/TouchArea`. A change to a button or a screen runs `node tools/studio/cli.mjs phone` and reports the result in `Testing`.
 - **Show the work as it happens:** on a long task, post screenshots or short clips in the conversation at each milestone, not only at the end, so the owner can look in at any time and see where things stand.
-- **Stay out of the owner's way:** the owner uses this PC while work runs. Do not open new windows, take keyboard or mouse focus, or play sound when there is another way. Studio work follows [Taking turns](tools/studio/README.md#taking-turns) and [Keeping Studio quiet](tools/studio/README.md#keeping-studio-quiet).
+- **Stay out of the owner's way:** the owner uses this PC while work runs. Do not open new windows, take keyboard or mouse focus, or play sound when there is another way. A Studio on the owner's screen is the owner's: the tools leave it alone and exit with code 4, and the turn stops there (see [The owner's Studio](tools/studio/README.md#the-owners-studio)). Studio work follows [Taking turns](tools/studio/README.md#taking-turns) and [Keeping Studio quiet](tools/studio/README.md#keeping-studio-quiet).
 
 ### Pull requests
 
@@ -50,6 +50,7 @@ Needs [Rokit](https://github.com/rojo-rbx/rokit) and Node 20 or newer. Run `roki
 | `node scripts/test.mjs` | Lints and runs the unit tests. |
 | `node scripts/check.mjs` | Runs everything CI runs. `quick` leaves out the pacing check. |
 | `node scripts/assets.mjs all` | Uploads and imports 3D models. See [its reference](assets/README.md). |
+| `node tools/heavy.mjs <command...>` | Runs a heavy command, such as the check, when its turn comes: one at a time on this PC, first come, first served. |
 | `node scripts/pr-evidence.mjs <pr> <files...>` | Adds screenshots or clips to a pull request. |
 | `node tools/studio/cli.mjs <command>` | Controls Studio. See [its reference](tools/studio/README.md). |
 
@@ -68,7 +69,7 @@ Needs [Rokit](https://github.com/rojo-rbx/rokit) and Node 20 or newer. Run `roki
 - The place is built as `.rbxl`.
 - Keep `Lighting.Technology = Unified` in the project file; changing it triggers a Studio migration dialog.
 - Only one Roblox Studio runs on the dev PC and it is shared. Take the lock before driving it and mute it before any playtest (see [Taking turns](tools/studio/README.md#taking-turns) and [Keeping Studio quiet](tools/studio/README.md#keeping-studio-quiet)). Stop playtests when finished, and do not leave unsaved edits you care about in the open place: `dev-open.mjs` restarts Studio, which discards them.
-- Never close a place from inside Studio or answer its "Save changes?" prompt by script: that has frozen the whole PC. The tools restart Studio instead, and kill it if it hangs for 20 seconds, or 60 on a busy PC (see [Opening and closing](tools/studio/README.md#opening-and-closing) and [Hangs](tools/studio/README.md#hangs)).
+- Never close a place from inside Studio or answer its "Save changes?" prompt by script: that has frozen the whole PC. The tools restart Studio instead, and kill it if it hangs for 20 seconds, or 60 on a busy PC, and longer if its window still answers Windows (see [Opening and closing](tools/studio/README.md#opening-and-closing) and [Hangs](tools/studio/README.md#hangs)).
 - More Studio pitfalls, and the chat commands that skip ahead in a playtest, are in the [Studio CLI reference](tools/studio/README.md#testing-shortcuts).
 
 ## Design principles
