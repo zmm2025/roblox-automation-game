@@ -566,8 +566,10 @@ describe("rewards", function()
 		end
 	end)
 
-	it("pay 150 seconds' income for a Rush Quest", function()
-		expect(Progress.rushReward(12.55)).toEqual({ cash = 1882, sparks = 3 })
+	it("pay 150 seconds' income for a Rush Quest, rounded as a price is", function()
+		expect(Progress.rushReward(12.55)).toEqual({ cash = 1900, sparks = 3 })
+		expect(Progress.rushReward(540_667)).toEqual({ cash = 81_000_000, sparks = 3 })
+		expect(Progress.rushReward(5)).toEqual({ cash = 750, sparks = 3 })
 		expect(Progress.rushReward(0)).toEqual({ cash = 0, sparks = 3 })
 	end)
 end)

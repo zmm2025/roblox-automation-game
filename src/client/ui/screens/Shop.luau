@@ -167,6 +167,11 @@ local function Row(id: string, order: number, layout: typeof(REGULAR)): any
 					Size = function()
 						return UDim2.fromScale(level() / levels, 1)
 					end,
+					-- At least as long as a pip, so the first levels of a long track show as more than a sliver.
+					Visible = function()
+						return level() > 0
+					end,
+					New("UISizeConstraint")({ MinSize = Vector2.new(layout.pip * 2.6, 0) }),
 					Shape.corner(Theme.radius.round),
 				}),
 			})

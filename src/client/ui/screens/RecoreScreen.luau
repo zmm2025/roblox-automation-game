@@ -13,6 +13,7 @@ local Label = require("../components/Label")
 local Net = require(ReplicatedStorage.Net)
 local New = require("../New")
 local Panel = require("../components/Panel")
+local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
 local Recore = require(ReplicatedStorage.Shared.rules.Recore)
 local Store = require("../../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
@@ -146,7 +147,10 @@ return function(): any
 			Text = function()
 				return Text.fill(
 					Strings.recore.have,
-					{ count = Store.shards() + if ready() then gain() else 0, percent = bonusAfter() }
+					{
+						count = NumberFormat.commas(Store.shards() + if ready() then gain() else 0),
+						percent = NumberFormat.commas(bonusAfter()),
+					}
 				)
 			end,
 			size = layout.small,
