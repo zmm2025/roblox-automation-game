@@ -166,6 +166,7 @@ local function addDebugCommands()
 	-- on the HUD as Select does, for captures and checks without a controller.
 	SimDebugClient.add("inputMode", function(mode: any)
 		Store.setInputMode(mode)
+		return Store.inputMode()
 	end)
 	SimDebugClient.add("focus", Focus.enter)
 end

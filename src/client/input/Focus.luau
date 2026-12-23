@@ -13,10 +13,8 @@ local Store = require("../state/Store")
 
 local Focus = {}
 
-local function hud(): Instance?
-	local gui = Players.LocalPlayer:FindFirstChild("PlayerGui")
-	return if gui then gui:FindFirstChild("Hud") else nil
-end
+-- The ScreenGuis whose selection is their own: the screens, and the Offline Vault, each a SelectionGroup.
+local OWN_SELECTION = { Screens = true, Answers = true }
 
 -- Whether a gamepad could select it now: on the screen, and every frame it is in shown.
 local function canSelect(object: GuiObject?): boolean
@@ -33,10 +31,18 @@ local function canSelect(object: GuiObject?): boolean
 	return true
 end
 
--- Whether the selection is on one of the HUD's buttons.
+-- Whether the selection is on one of the HUD's buttons, or anywhere else outside a screen and the Vault, such as a
+-- building's card that the d-pad wandered onto: it is the HUD's selection all the same, and B takes it off.
 function Focus.isOnHud(object: GuiObject?): boolean
-	local root = hud()
-	return object ~= nil and root ~= nil and object:IsDescendantOf(root)
+	local gui = Players.LocalPlayer:FindFirstChild("PlayerGui")
+	if object == nil or gui == nil or not object:IsDescendantOf(gui) then
+		return false
+	end
+	local root: Instance = object
+	while root.Parent and root.Parent ~= gui do
+		root = root.Parent
+	end
+	return not OWN_SELECTION[root.Name]
 end
 
 -- Where the selection starts.
