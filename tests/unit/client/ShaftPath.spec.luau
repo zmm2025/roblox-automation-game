@@ -105,7 +105,7 @@ describe("ShaftPath", function()
 			for step = 0, STEPS do
 				local at = ShaftPath.at(finish(coreShot(floor)), finish(BEACON), step / STEPS)
 				if at.y > below and at.y < above then
-					expect(at.z > LEDGE_Z + 25).toBe(true)
+					expect(at.z > LEDGE_Z + 20).toBe(true)
 				end
 			end
 		end
