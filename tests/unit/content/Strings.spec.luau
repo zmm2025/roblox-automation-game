@@ -134,10 +134,15 @@ describe("Strings", function()
 		expect(found).toEqual({})
 	end)
 
-	it("asks for nothing with please, and shouts only once in a line", function()
+	it("never says \"you can\", and never doubles an exclamation mark", function()
+		local found: { string } = {}
 		for _, entry in entries do
-			expect(string.find(string.lower(entry.text), "you can ", 1, true)).toBe(nil)
-			expect(string.find(entry.text, "!!", 1, true)).toBe(nil)
+			local lower = string.lower(entry.text)
+			if string.find(lower, "you can ", 1, true) or string.find(entry.text, "!!", 1, true) then
+				table.insert(found, `{entry.path}: "{entry.text}"`)
+			end
 		end
+		expect(found).toEqual({})
 	end)
+end)
 end)
