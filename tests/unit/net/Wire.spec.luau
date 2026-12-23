@@ -14,6 +14,8 @@ local wire = Wire.new(content)
 -- One of every command, with every field.
 local COMMANDS: { Types.Command } = {
 	{ kind = "Place", typeId = "drill", floor = 3, x = 23, z = 0, rot = 3, tier = 2, config = 1 },
+	-- A copy of a paused machine, or one from a saved factory.
+	{ kind = "Place", typeId = "forge", floor = 1, x = 4, z = 5, rot = 0, tier = 1, config = 0, paused = true },
 	{ kind = "Remove", id = 4294967295 },
 	{ kind = "Move", id = 7, floor = 2, x = 5, z = 6, rot = 1 },
 	{ kind = "SetTier", id = 70000, tier = 3 },
@@ -29,6 +31,7 @@ local COMMANDS: { Types.Command } = {
 		buildings = {
 			{ typeId = "belt", floor = 1, x = 0, z = 1, rot = 2, tier = 1, config = 0 },
 			{ typeId = "sorter", floor = 2, x = 3, z = 4, rot = 0, tier = 3, config = 2 },
+			{ typeId = "forge", floor = 1, x = 6, z = 6, rot = 1, tier = 2, config = 0, paused = true },
 		},
 	},
 }
