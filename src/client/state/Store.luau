@@ -8,7 +8,9 @@ local CardRoute = require("./CardRoute")
 local Comfort = require("./Comfort")
 local Codex = require(ReplicatedStorage.Shared.rules.Codex)
 local MomentQueue = require("./MomentQueue")
+local NoticeOrder = require("./NoticeOrder")
 local NoticeQueue = require("./NoticeQueue")
+local NoticeTurn = require("./NoticeTurn")
 local Presence = require("./Presence")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Text = require(ReplicatedStorage.Shared.util.Text)
@@ -122,7 +124,8 @@ export type Toast = {
 -- What was just earned, in the notices: an event's prize or a Rush Quest's. Each part is an icon and an amount, such
 -- as a coin and "+$1.48K". It stays long enough to read, or until it's tapped.
 -- `next` marks the line that says what comes next.
--- A rare find's card has `variant`, and `item` when it is known: it names the find in its variant's colour.
+-- A rare find's card has `variant`, and `item` when it is known: it names the find in its variant's colour. `ticket` is
+-- its place in line with the toasts (see NoticeOrder), and `count` how many Shiny finds it stands for.
 export type SummaryPart = { icon: string, text: string, next: boolean? }
 export type Summary = {
 	id: number,
@@ -131,6 +134,8 @@ export type Summary = {
 	parts: { SummaryPart },
 	variant: string?,
 	item: string?,
+	ticket: number?,
+	count: number?,
 }
 
 -- What the player's part in an event earned them: each amount as it comes, which pops by the cash in the event's
@@ -200,6 +205,7 @@ export type Tip = { id: string, text: string, line: TipLine? }
 export type Screen = "shop" | "codex" | "recore" | "settings" | "build" | "quests"
 
 local MOMENT_SECONDS = 2.6
+local MOMENT_STEP_SECONDS = 0.2
 -- Between two moments.
 local MOMENT_GAP_SECONDS = 0.3
 
@@ -288,6 +294,8 @@ local Store = {
 	-- The toast that is showing: one at a time, the rest wait their turn. See NoticeQueue.
 	toasts = source({} :: { [number]: Toast }),
 	summary = source(nil :: Summary?),
+	-- What the notices' place at the bottom shows now, one thing at a time: see NoticeTurn and hud/Lane.
+	noticeSlot = source(nil :: NoticeTurn.Slot?),
 	tip = source(nil :: Tip?),
 	-- What the Shop opens at: "sparks" for what Sparks buy. Cleared once it has.
 	shopFocus = source(nil :: string?),
@@ -719,6 +727,9 @@ local momentTurn = 0
 local leaving = false
 
 local showNextMoment: () -> ()
+-- Whether a toast is up where it can be seen, and whether a card for a find or a reward is waiting its turn: the toasts
+-- and the cards take turns at the bottom of the screen, one thing at a time (see the toasts and the summaries below).
+local toastVisible: () -> boolean
 
 -- Says a moment in the notices instead of on its card.
 local function sayMoment(moment: Moment)
@@ -759,9 +770,10 @@ function showNextMoment()
 		or Store.finaleReward() ~= nil
 		or Store.vault() ~= nil
 		or Store.banner() ~= nil
+		or (route ~= "lane" and toastVisible())
 	if isBusy then
 		-- Not over whatever they're looking at, a rare find's moment, the finale's reward, or the Vault waiting to be
-		-- claimed; and not while a banner is up: one thing at a time.
+		-- claimed; and not while a banner or a toast is up: one thing at a time.
 		task.delay(MOMENT_GAP_SECONDS, showNextMoment)
 	elseif route == "lane" then
 		-- Building: a line in the notices, not over what's being built.
@@ -772,11 +784,22 @@ function showNextMoment()
 		Store.moment(moment)
 		momentTurn += 1
 		local turn = momentTurn
-		task.delay(MOMENT_SECONDS, function()
-			if turn == momentTurn then
-				endMoment(moment.id)
+		local left = MOMENT_SECONDS
+		local function step()
+			if turn ~= momentTurn then
+				return
 			end
-		end)
+			-- Its time stands still while a warning has stepped in front of it.
+			if Vide.untrack(Store.noticeSlot) ~= "toast" then
+				left -= MOMENT_STEP_SECONDS
+			end
+			if left <= 0 then
+				endMoment(moment.id)
+			else
+				task.delay(MOMENT_STEP_SECONDS, step)
+			end
+		end
+		task.delay(MOMENT_STEP_SECONDS, step)
 	end
 end
 
@@ -960,8 +983,41 @@ local toastShownAt = 0
 local toastDue = 0
 -- Whether the toasts are waiting for room on the screen, and so stay up until they get it.
 local toastsHeld = false
+-- The toasts and the cards for finds and rewards take tickets from the same count: first come, first shown.
+local lastTicket = 0
+local function takeTicket(): number
+	lastTicket += 1
+	return lastTicket
+end
 
 local showNextToast: () -> ()
+-- Whether showNextToast will look again soon, as it does while a card has the place at the bottom.
+local toastRetrying = false
+
+-- Whether a card has the toasts' place at the bottom of the screen now: a find's or a reward's, or one for something
+-- new. Not under an open screen or a cinematic, where a toast goes along the top. See Lane.cardKind.
+local function cardShown(): boolean
+	if Store.cinematic() ~= nil or Store.screen() ~= nil then
+		return false
+	end
+	if not Store.buildActive() and (Store.moment() ~= nil or Store.discovery() ~= nil) then
+		return true
+	end
+	return Store.summary() ~= nil and not Store.summaryCovered()
+end
+
+function toastVisible(): boolean
+	return notices.showing ~= nil and not toastsHeld
+end
+
+-- How many cards wait for the same place, which shortens a toast's time when there are many.
+local summariesWaiting: () -> number
+-- The first toast and the first card waiting, for NoticeOrder.
+local function toastHead(): NoticeOrder.Head?
+	local first = notices.waiting[1]
+	return if first then { ticket = first.ticket, urgent = NoticeQueue.urgent(first) } else nil
+end
+local cardHead: () -> NoticeOrder.Head?
 
 local function publishToast()
 	local showing = notices.showing
@@ -1009,13 +1065,25 @@ local function endToastIn(seconds: number)
 end
 
 function showNextToast()
-	if notices.showing ~= nil or Store.cinematic() ~= nil then
+	if notices.showing ~= nil or Store.cinematic() ~= nil or #notices.waiting == 0 then
+		return
+	end
+	local head = toastHead() :: NoticeOrder.Head
+	if not NoticeOrder.toastGoes(head, cardHead(), cardShown()) then
+		-- A card has the place, or came first: the toast waits its turn. A warning doesn't wait.
+		if not toastRetrying then
+			toastRetrying = true
+			task.delay(NoticeQueue.GAP_SECONDS, function()
+				toastRetrying = false
+				showNextToast()
+			end)
+		end
 		return
 	end
 	if NoticeQueue.next(notices) then
 		toastShownAt = os.clock()
 		publishToast()
-		endToastIn(NoticeQueue.seconds(notices))
+		endToastIn(NoticeQueue.seconds(notices, summariesWaiting()))
 	end
 end
 
@@ -1046,22 +1114,25 @@ function Store.holdToasts(held: boolean)
 	toastsHeld = held
 	if not held then
 		toastShownAt = os.clock()
-		endToastIn(NoticeQueue.seconds(notices))
+		endToastIn(NoticeQueue.seconds(notices, summariesWaiting()))
 	end
 end
 
--- Says something in the notices for a few seconds. One shows at a time and the rest wait their turn; saying the same
--- thing again counts up on the one that says it; and when too many wait, the least important are dropped. `variant` is
--- for a rare find's, which looks like its variant.
+-- Says something in the notices for a few seconds. One shows at a time and the rest wait their turn, in line with the
+-- cards for finds and rewards; saying the same thing again counts up on the one that says it. Nothing is dropped: when
+-- many wait, each has less time. A warning goes at once. `variant` is for a rare find's, which looks like its variant.
 function Store.toast(text: string, tone: ToastTone?, icon: string?, variant: string?)
 	if Store.cinematic() then
 		table.insert(heldToasts, { text = text, tone = tone, icon = icon, variant = variant })
 		return
 	end
-	local added, cut = NoticeQueue.add(notices, { text = text, tone = tone or "info", icon = icon, variant = variant })
+	local added, cut = NoticeQueue.add(
+		notices,
+		{ text = text, tone = tone or "info", icon = icon, variant = variant, ticket = takeTicket() }
+	)
 	if added == "bumped" then
 		publishToast()
-		endToastIn(NoticeQueue.seconds(notices))
+		endToastIn(NoticeQueue.seconds(notices, summariesWaiting()))
 	elseif added == "queued" then
 		if notices.showing == nil then
 			showNextToast()
@@ -1085,24 +1156,45 @@ end
 local SUMMARY_SECONDS = 7
 -- A rare find's card is quicker: it is up while the camera looks at the find.
 local FIND_SECONDS = 4.5
--- The most finds' cards waiting at once: past that, a Shiny isn't shown.
-local MOST_FINDS = 3
+-- Past this many waiting, toasts included, each card is up for this share of its time.
+local MOST_WAITING = NoticeQueue.MOST_WAITING
+local BUSY_SHARE = 0.5
 local SUMMARY_GAP_SECONDS = 0.4
 local SUMMARY_STEP_SECONDS = 0.25
 local summaries: { Summary } = {}
 local lastSummary = 0
 local summaryTurn = 0
+-- Whether showNextSummary will look again soon, as it does while a toast is up.
+local summaryRetrying = false
+
+function summariesWaiting(): number
+	return if Store.summary() ~= nil then #summaries - 1 else #summaries
+end
+
+-- A card waits for the toast that is up, but a Golden or better goes at once, while the camera is on its find: the
+-- toast steps aside and has its time again after it.
+local function goesAtOnce(summary: Summary): boolean
+	return summary.variant ~= nil and summary.variant ~= "shiny"
+end
+
+function cardHead(): NoticeOrder.Head?
+	local first = summaries[if Store.summary() ~= nil then 2 else 1]
+	return if first then { ticket = first.ticket or 0, urgent = goesAtOnce(first) } else nil
+end
 
 -- Whether the card that's up is out of sight for now, and its time stands still: under an open screen or a cinematic,
 -- or while a card for something new has the same place at the bottom. A rare find's card shows over its own reveal.
 function Store.summaryCovered(): boolean
 	local summary = Store.summary()
-	local find = summary ~= nil and summary.variant ~= nil
-	return Store.screen() ~= nil
-		or Store.cinematic() ~= nil
-		or (Store.reveal() ~= nil and not find)
-		or Store.moment() ~= nil
-		or Store.discovery() ~= nil
+	return NoticeTurn.summaryCovered({
+		screen = Store.screen() ~= nil,
+		cinematic = Store.cinematic() ~= nil,
+		reveal = Store.reveal() ~= nil,
+		prompt = Store.finaleReward() ~= nil or Store.vault() ~= nil,
+		moment = Store.moment() ~= nil,
+		discovery = Store.discovery() ~= nil,
+		find = summary ~= nil and summary.variant ~= nil,
+	})
 end
 
 local function showNextSummary()
@@ -1110,15 +1202,31 @@ local function showNextSummary()
 	if summary == nil or Store.summary() ~= nil then
 		return
 	end
+	if not NoticeOrder.cardGoes(cardHead() :: NoticeOrder.Head, toastHead(), toastVisible()) then
+		-- One thing at a time at the bottom: it has its turn once the toast is down, and after any toast that came first.
+		if not summaryRetrying then
+			summaryRetrying = true
+			task.delay(SUMMARY_STEP_SECONDS, function()
+				summaryRetrying = false
+				showNextSummary()
+			end)
+		end
+		return
+	end
 	Store.summary(summary)
 	summaryTurn += 1
 	local turn = summaryTurn
 	local left = if summary.variant then FIND_SECONDS else SUMMARY_SECONDS
+	if #summaries - 1 + #notices.waiting > MOST_WAITING then
+		-- Nothing is dropped, so when many wait each has less time.
+		left *= BUSY_SHARE
+	end
 	local function step()
 		if turn ~= summaryTurn then
 			return
 		end
-		local covered = Vide.untrack(Store.summaryCovered)
+		-- Its time starts when it shows: not while another thing has the notices' place.
+		local covered = Vide.untrack(Store.summaryCovered) or Vide.untrack(Store.noticeSlot) ~= "summary"
 		left = Presence.countdown(left, SUMMARY_STEP_SECONDS, Store.here(), covered)
 		if left <= 0 then
 			Store.dismissSummary()
@@ -1133,7 +1241,16 @@ end
 -- icon.
 function Store.showSummary(title: string, icon: string, parts: { SummaryPart })
 	lastSummary += 1
-	table.insert(summaries, table.freeze({ id = lastSummary, title = title, icon = icon, parts = table.freeze(parts) }))
+	table.insert(
+		summaries,
+		table.freeze({
+			id = lastSummary,
+			title = title,
+			icon = icon,
+			parts = table.freeze(parts),
+			ticket = takeTicket(),
+		})
+	)
 	showNextSummary()
 end
 
@@ -1149,23 +1266,27 @@ function Store.showFind(variant: string, item: string?, title: string, multiplie
 		parts = table.freeze({ table.freeze({ icon = "coin", text = multiplier }) }),
 		variant = variant,
 		item = item,
+		ticket = takeTicket(),
 	})
 	local showing = Store.summary()
 	if variant == "shiny" then
-		-- The commonest: it waits its turn like anything else, and one of the same is enough.
-		local finds = 0
-		for _, waiting in summaries do
-			if waiting.variant then
-				finds += 1
-				if waiting.variant == variant and waiting.item == item then
-					return
-				end
+		-- The commonest: it waits its turn like anything else, and Shiny finds that wait together are one card.
+		local at = NoticeOrder.foldAt(summaries, if showing then 2 else 1, variant)
+		if at then
+			local into = summaries[at]
+			local count = (into.count or 1) + 1
+			local words = (Strings.variants :: any)[variant]
+			local folded = table.clone(into)
+			folded.count = count
+			folded.title = Text.fill(Strings.reveals.findMany, { count = count, variant = words and words.name or "" })
+			if into.item ~= item then
+				folded.icon = "sparkle"
 			end
+			summaries[at] = table.freeze(folded)
+			return
 		end
-		if finds < MOST_FINDS then
-			table.insert(summaries, find)
-			showNextSummary()
-		end
+		table.insert(summaries, find)
+		showNextSummary()
 		return
 	end
 	if showing and showing.variant == nil then

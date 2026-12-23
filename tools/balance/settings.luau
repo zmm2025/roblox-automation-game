@@ -28,7 +28,7 @@ export type Persona = {
 	-- The share of Rush Quests it pushes for, by mining what one asks for when that is an ore. 0 for none at all: a
 	-- player who never looks at one. Any that the factory finishes by itself pay out all the same.
 	rushShare: number,
-	-- The share of events whose meteors it goes to mine, and whether it goes up to the Top Rim for the Giant Geode.
+	-- The share of events whose meteors it goes to mine, and whether it goes up to the Top Level for the Giant Geode.
 	strikeShare: number,
 	geode: boolean,
 	-- Is about for the server's events at all, and so gets Gold Rush's luck and Overdrive's speed.
@@ -148,7 +148,7 @@ local Settings = {
 	stuckSeconds = 30,
 	-- A backpack with room for fewer hits than this is too small.
 	bagHits = 10,
-	-- Up the lifts to the Top Rim and across to the Giant Geode, and the same back.
+	-- Up the lifts to the Top Level and across to the Giant Geode, and the same back.
 	rimTripSeconds = 25,
 
 	-- For the report.

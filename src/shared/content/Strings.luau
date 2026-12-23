@@ -3,7 +3,6 @@
 return {
 	game = {
 		title = "Deepbelt",
-		tagline = "Drill deeper. Build wilder. Get rich.",
 		shortDescription = "Build a glowing underground belt factory and smash through new layers.",
 	},
 
@@ -643,8 +642,9 @@ return {
 			button = "Upgrade",
 			-- The next Level and what it changes: "Level 2: 30 to 60/min".
 			gives = "{level}: {change}",
-			top = "Top Level",
-			-- Under Top Level, where the next Level would be.
+			-- At the last Level. Not "Top Level", which is the place at the top of the shaft.
+			top = "Max Level",
+			-- Under Max Level, where the next Level would be.
 			full = "Fully upgraded",
 		},
 		goToPlot = "Go to your mine to build",
@@ -1040,7 +1040,6 @@ return {
 		title = "Collection",
 		discovered = "New Discovery!",
 		claim = "Claim",
-		rewardClaimed = "Collection reward! +{count} Sparks",
 		completeLayer = "Layer {layer} Complete!",
 		unknown = "???",
 		progress = "{count}/{target} found",
@@ -1129,6 +1128,8 @@ return {
 		-- (or only its variant when the item isn't known), and what it multiplies its price by.
 		findTitle = "{variant} {item}!",
 		findUnknown = "{variant} find!",
+		-- Several finds of one variant that waited together, on one card.
+		findMany = "{count} {variant} finds!",
 		findWorth = "{count}x cash",
 		-- Over a rare item as it sells: its variant's name, in the variant's colour, and what it fetched.
 		saleNamed = "{variant}! +{cash} ({count}x!)",

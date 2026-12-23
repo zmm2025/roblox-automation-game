@@ -1,8 +1,8 @@
 --!strict
 -- What the server's events bring to mine: meteors that fall on the player's floors and on the public ledges, and the
--- Giant Geode on the event stage on the Top Rim with everyone's hits on one meter. Both break down a stage at a time as
--- they're mined. Only the ones this player can hit are drawn; another plot's meteors are its owner's. Parts are reused,
--- and there are never more than a few dozen.
+-- Giant Geode on the event stage on the Top Level with everyone's hits on one meter. Both break down a stage at a time
+-- as they're mined. Only the ones this player can hit are drawn; another plot's meteors are its owner's. Parts are
+-- reused, and there are never more than a few dozen.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -631,7 +631,7 @@ end
 
 -- Moving them ---------------------------------------------------------------------------------------------------------
 
--- Whether the camera is where the Giant Geode can be seen: on the Rim or layer 1.
+-- Whether the camera is where the Giant Geode can be seen: on the Top Level or layer 1.
 local function rimSeen(): boolean
 	local camera = workspace.CurrentCamera
 	return camera ~= nil and WorldConfig.layerOfY(camera.CFrame.Y) == 1

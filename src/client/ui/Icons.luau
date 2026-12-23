@@ -523,7 +523,7 @@ add("crown", WHITE, function(main)
 	}
 end)
 
--- The Sparkling variant: an eight-ray starburst. The art (icon_sparkle) is used wherever it's loaded; this is its
+-- The Shiny variant: an eight-ray starburst. The art (icon_sparkle) is used wherever it's loaded; this is its
 -- stand-in.
 add("sparkle", hex("8FF3FF"), function(main, _, light)
 	return {

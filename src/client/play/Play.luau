@@ -70,7 +70,7 @@ local function addDebugCommands()
 		}
 	end)
 	SimDebugClient.add("events", EventWatch.state)
-	-- What the Top Rim shows: each plot's Star Beacon and Core Drill, and how many Sorter tags are up.
+	-- What the Top Level shows: each plot's Star Beacon and Core Drill, and how many Sorter tags are up.
 	SimDebugClient.add("rim", function()
 		return { beacons = StarBeacons.state(), cores = CoreTier.state(), sorterTags = SorterTags.count() }
 	end)
@@ -94,8 +94,13 @@ local function addDebugCommands()
 	end)
 	-- Picks a part to place, as the build bar does.
 	SimDebugClient.add("hold", Store.holdPart)
-	SimDebugClient.add("toast", function(text: string)
-		Store.toast(text, "rare", "sparkle")
+	-- A toast; "warning" for one that answers something the player did.
+	SimDebugClient.add("toast", function(text: string, tone: string?)
+		if tone == "warning" then
+			Store.toast(text, "warning")
+		else
+			Store.toast(text, "rare", "sparkle")
+		end
 	end)
 	-- What the notices show for a reward and for an event starting.
 	SimDebugClient.add("summary", function(title: string, cash: string, sparks: string?)

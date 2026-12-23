@@ -192,7 +192,8 @@ CardSpot.POINTER = { x = 22, y = 24 }
 
 -- Always at the same place by the pointer, down and to the right of it, and slid along to stay on the screen, under the
 -- chips along the top. It never jumps to another side, so it is always where the eye expects it. Near the bottom of
--- the screen it slides up clear of the build bar, the tools and the notices, so that it never covers them.
+-- the screen it slides up clear of the build bar, the tools and the notices, and near the left edge it slides right
+-- clear of the cash, the bag and the menu, so that it never covers them.
 function CardSpot.pointer(hud: Hud, size: Point, point: Point): Spot
 	local placed = hud.placed
 	local edge = CardSpot.EDGE
@@ -203,6 +204,15 @@ function CardSpot.pointer(hud: Hud, size: Point, point: Point): Spot
 	for _, one in { placed.bar, placed.tools } :: { Rect? } do
 		if one then
 			table.insert(below, one)
+		end
+	end
+	-- Down the left: always right past them, so the card stays at the pointer's height. The menu slides away while
+	-- building.
+	local beside: { [Rect]: boolean } = {}
+	for _, one in { placed.cash, placed.bag, if placed.bar then nil else placed.rail } :: { Rect? } do
+		if one then
+			table.insert(below, one)
+			beside[one] = true
 		end
 	end
 	for _, one in (hud.extra or {}) :: { Rect } do
@@ -218,7 +228,7 @@ function CardSpot.pointer(hud: Hud, size: Point, point: Point): Spot
 				local lifted = math.max(topmost, one.top - edge - size.y)
 				local pushed = one.right + edge
 				local canPush = pushed <= rightmost and pushed > left
-				if canPush and (lifted >= top or pushed - left < top - lifted) then
+				if canPush and (beside[one] or lifted >= top or pushed - left < top - lifted) then
 					left, moved = pushed, true
 				elseif lifted < top then
 					top, moved = lifted, true

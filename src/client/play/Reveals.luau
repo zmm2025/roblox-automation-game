@@ -29,9 +29,9 @@ local Wording = require("../ui/Wording")
 
 local Reveals = {}
 
--- Set by the guide: called when the player's first Sparkling item comes into view, or isn't seen in time (with nil), to
+-- Set by the guide: called when the player's first Shiny item comes into view, or isn't seen in time (with nil), to
 -- say what it is and point at it.
-Reveals.onFirstSparkling = nil :: ((follow: (() -> Vector3?)?) -> ())?
+Reveals.onFirstShiny = nil :: ((follow: (() -> Vector3?)?) -> ())?
 
 -- A variant the server has put on a drill, waiting for its item to be seen.
 type Pending = { variant: string, at: number, said: boolean, item: string? }
@@ -240,7 +240,7 @@ local function reveal(variant: string, item: string?, follow: (() -> Vector3?)?,
 	if at then
 		burst(variant, at, if variant == "golden" then 2 else 1)
 	end
-	local explain = Reveals.onFirstSparkling
+	local explain = Reveals.onFirstShiny
 	if said and variant == "shiny" and explain then
 		explain(if at then follow else nil)
 	end

@@ -389,9 +389,9 @@ event SetVolumes {
 
 -- Events ----------------------------------------------------------------------------------------------------------------
 
--- Something to mine that an event brought: a meteor on a plot's floor or a public ledge, or the Giant Geode. `plot` is 0
--- for a ledge or the Top Rim, and `floor` is 0 on the Top Rim. `left` is the hits it still takes, and `size` how big it
--- is across, in studs. `mini` marks a new player's own meteor, which came without an event.
+-- Something to mine that an event brought: a meteor on a plot's floor or a public ledge, or the Giant Geode. `plot` is
+-- 0 for a ledge or the Top Level, and `floor` is 0 on the Top Level. `left` is the hits it still takes, and `size` how
+-- big it is across, in studs. `mini` marks a new player's own meteor, which came without an event.
 -- Someone who hit the Giant Geode, by UserId, and where they stood, in whole studs.
 struct Hitter { user: f64, x: i16, y: i16, z: i16 }
 
@@ -428,7 +428,7 @@ enum WorldEventKind = "kind" {
 	Struck { id: u16, left: u16, crew: u8, hitters: Hitter[..8] },
 	-- It was mined out, or it went when its event ended.
 	StrikeGone { id: u16, mined: boolean },
-	-- Someone's Star Beacon on the Top Rim was lit, or grew from tier `from` to `tier`.
+	-- Someone's Star Beacon on the Top Level was lit, or grew from tier `from` to `tier`.
 	BeaconLit { plot: u8, from: u8, tier: u8, player: string(..32) },
 	-- Someone else found a rare variant.
 	RareFind { player: string(..32), item: string(..32), variant: string(..32) },

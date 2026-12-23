@@ -11,6 +11,7 @@ local IconButton = require("../components/IconButton")
 local KeyHint = require("../components/KeyHint")
 local New = require("../New")
 local Props = require("../Props")
+local Recore = require(ReplicatedStorage.Shared.rules.Recore)
 local Store = require("../../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Theme = require("../Theme")
@@ -29,8 +30,26 @@ local BUTTONS: { { screen: Store.Screen, icon: string, label: string, fill: Them
 
 local Rail = {}
 
--- How many buttons it has, for HudLayout.
-Rail.COUNT = #BUTTONS
+-- Whether a button shows. Recore stays out of sight until the game has offered one (see Recore.isOffered). Read inside a
+-- Vide effect or property.
+local function shows(screen: Store.Screen): boolean
+	if screen ~= "recore" then
+		return true
+	end
+	local state = Store.recore()
+	return Recore.isOffered(state.ready, state.count)
+end
+
+-- How many buttons it has now, for HudLayout. Read inside a Vide effect or property.
+function Rail.count(): number
+	local count = 0
+	for _, button in BUTTONS do
+		if shows(button.screen) then
+			count += 1
+		end
+	end
+	return count
+end
 
 function Rail.View(props: Props): any
 	local compact = props.compact
@@ -49,6 +68,9 @@ function Rail.View(props: Props): any
 				labelSize = if compact then 14 else 18,
 				fill = button.fill,
 				LayoutOrder = index,
+				Visible = function()
+					return shows(button.screen)
+				end,
 				-- The Codex counts what there is to claim, as the server tells it.
 				dot = function()
 					if button.screen == "codex" then
@@ -76,10 +98,10 @@ function Rail.View(props: Props): any
 	return New("Frame")(Props.forward(props, {
 		Name = "Rail",
 		BackgroundTransparency = 1,
-		Size = UDim2.fromOffset(
-			size * look.columns + gap * (look.columns - 1),
-			size * math.ceil(#BUTTONS / look.columns) + gap * (math.ceil(#BUTTONS / look.columns) - 1)
-		),
+		Size = function()
+			local rows = math.ceil(Rail.count() / look.columns)
+			return UDim2.fromOffset(size * look.columns + gap * (look.columns - 1), size * rows + gap * (rows - 1))
+		end,
 		New("UIGridLayout")({
 			CellSize = UDim2.fromOffset(size, size),
 			CellPadding = UDim2.fromOffset(gap, gap),

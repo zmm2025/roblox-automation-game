@@ -1,7 +1,8 @@
 --!strict
--- Where Studio's developer panel and its tab go, in design pixels. The tab sits on the left edge of the screen, under
--- the menu buttons, where the HUD has nothing: on a phone that is under the tools that take the menu's place in build
--- mode, too. The panel opens beside the tab, so the tab can close it again. Pure, so it can be tested.
+-- Where Studio's developer panel and its tab go, in design pixels. The tab sits in Roblox's top bar, just past Roblox's
+-- own buttons, and the HUD treats it as part of them (see HudLayout's `devTab`), so it covers no card, button or notice
+-- on any screen. With no top bar to sit in, it goes on the left edge under the menu buttons instead. The panel opens
+-- under the tab, so the tab can close it again. Pure, so it can be tested.
 --   local placed = DevLayout.place(false, 1280, 664, strip)
 --   placed.tab.left, placed.panel.bottom
 
@@ -47,6 +48,12 @@ function DevLayout.place(compact: boolean, width: number, height: number, strip:
 	local tools = HudLayout.leftTools(building)
 	if tools then
 		under = math.max(under, tools.bottom)
+	end
+	if strip.height >= size.tabHeight + 4 then
+		local tab = rect(strip.left + size.gap, (strip.height - size.tabHeight) / 2, size.tabWidth, size.tabHeight)
+		local top = strip.height + size.gap
+		local panelWidth = math.min(size.panelWidth, width - 2 * look.margin)
+		return { tab = tab, panel = rect(look.margin, top, panelWidth, height - top - look.margin) }
 	end
 	local tab = rect(look.margin, under + size.gap, size.tabWidth, size.tabHeight)
 	local left = tab.right + size.gap

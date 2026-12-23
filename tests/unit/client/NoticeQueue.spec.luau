@@ -51,32 +51,26 @@ describe("the queue of toasts", function()
 		expect(NoticeQueue.BUSY_SECONDS < NoticeQueue.SECONDS).toBe(true)
 	end)
 
-	it("drops what is worth least when too many wait", function()
+	it("drops nothing, and shows each for less time when many wait", function()
 		local queue = NoticeQueue.new()
 		say(queue, "showing")
 		NoticeQueue.next(queue)
-		say(queue, "Shiny find", "rare", "shiny")
-		say(queue, "Quest done", "success")
-		say(queue, "Golden find", "rare", "golden")
-		expect(#queue.waiting).toBe(NoticeQueue.MOST_WAITING)
-		-- One more: the Shiny find, the lowest variant, goes.
-		expect((say(queue, "New recipe", "success"))).toBe("queued")
-		expect(#queue.waiting).toBe(NoticeQueue.MOST_WAITING)
-		for _, waiting in queue.waiting do
-			expect(waiting.text ~= "Shiny find").toBe(true)
+		for index = 1, NoticeQueue.MOST_WAITING do
+			expect((say(queue, `waiting {index}`))).toBe("queued")
 		end
-		-- And something worth no more than anything waiting is dropped itself.
-		expect((say(queue, "By the way"))).toBe("dropped")
-		expect(#queue.waiting).toBe(NoticeQueue.MOST_WAITING)
+		expect(NoticeQueue.seconds(queue)).toBe(NoticeQueue.BUSY_SECONDS)
+		expect((say(queue, "Shiny find", "rare", "shiny"))).toBe("queued")
+		expect(#queue.waiting).toBe(NoticeQueue.MOST_WAITING + 1)
+		expect(NoticeQueue.seconds(queue)).toBe(NoticeQueue.QUICK_SECONDS)
+		expect(NoticeQueue.QUICK_SECONDS < NoticeQueue.BUSY_SECONDS).toBe(true)
 	end)
 
-	it("values the lowest variant least and a better find most", function()
-		expect(NoticeQueue.worth({ tone = "rare", variant = "shiny" })).toBe(1)
-		expect(NoticeQueue.worth({ tone = "rare", variant = "golden" }) > NoticeQueue.worth({ tone = "warning" })).toBe(
-			true
-		)
-		expect(NoticeQueue.worth({ tone = "warning" }) > NoticeQueue.worth({ tone = "success" })).toBe(true)
-		expect(NoticeQueue.worth({ tone = "success" }) > NoticeQueue.worth({ tone = "info" })).toBe(true)
+	it("counts the cards waiting for the same place as waiting too", function()
+		local queue = NoticeQueue.new()
+		say(queue, "one")
+		NoticeQueue.next(queue)
+		expect(NoticeQueue.seconds(queue, 1)).toBe(NoticeQueue.BUSY_SECONDS)
+		expect(NoticeQueue.seconds(queue, NoticeQueue.MOST_WAITING + 1)).toBe(NoticeQueue.QUICK_SECONDS)
 	end)
 
 	it("puts a warning next, and cuts the one showing short for it", function()

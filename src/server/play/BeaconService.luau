@@ -1,6 +1,6 @@
 --!strict
--- What the Top Rim shows of each player's progress past the last layer: their Star Beacon, which the finale lights and
--- each Recore after it raises a tier, and their Core Drill, which grows with every Recore. Clients draw both (see
+-- What the Top Level shows of each player's progress past the last layer: their Star Beacon, which the finale lights
+-- and each Recore after it raises a tier, and their Core Drill, which grows with every Recore. Clients draw both (see
 -- src/client/world/StarBeacons and CoreTier) from the BeaconTier and Recores attributes on each plot's model. Everyone
 -- is told when someone's Beacon lights or grows.
 

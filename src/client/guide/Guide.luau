@@ -450,11 +450,12 @@ local function freeRock(plotIndex: number, floor: number, preview: Preview.Previ
 	return found
 end
 
--- The node to mine: the first one to begin with, as it's by the Core, and then whichever is nearest.
+-- The node to mine: the first one to begin with, as it's by the Core, and then whichever is nearest. Back on layer 1
+-- after a Recore, whichever is nearest from the start: the player knows the way, and may stand anywhere.
 local function oreSpot(plotIndex: number, preview: Preview.Preview): Pointer.Spot?
 	local at: Flow.Cell = Content.floors[FLOOR].nodes[1]
 	local size = Content.nodeSize
-	if Store.quest() > 1 or Store.backpack().count > 0 then
+	if Store.quest() > 1 or Store.backpack().count > 0 or Store.recore().count > 0 then
 		at = nearestOf(plotIndex, FLOOR, Flow.freeNodes(preview, FLOOR)) or at
 	end
 	return Pointer.cells(plotIndex, FLOOR, at.x, at.z, size, size)
@@ -1021,7 +1022,7 @@ end
 
 function Guide.start()
 	Pointer.start()
-	Reveals.onFirstSparkling = firstShiny
+	Reveals.onFirstShiny = firstShiny
 	Veins.explain = Guide.firstVein
 	task.spawn(function()
 		while true do

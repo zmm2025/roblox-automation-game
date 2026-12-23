@@ -1,12 +1,12 @@
 --!strict
 --# selene: allow(mixed_table)
--- Right edge, under the gear: the mine shaft, one button per layer, with a button for the Top Rim over them and, under
--- them, a meter of how far through the layer's Core Quests the player is, which opens the list of them. Which quest it
--- is says on the quest card itself. Once they are all done the meter says "Ready!", or "Recore needed" when the next
--- layer stays shut until a Recore. Each open layer is a button in its own colours that rides there.
--- The layer the player is on is outlined in white with an arrow pointing at it. A layer not reached yet is grey with a
--- lock and says only "Locked": its name is for when it's reached. Once a layer's quests are all claimed the next layer
--- pulses, and tapping it breaks through. HudLayout says how wide the gauge is.
+-- Right edge, under the gear: the mine shaft, one button per layer, with a button for the Top Level over them and,
+-- under them, a meter of how far through the layer's Core Quests the player is, which opens the list of them. Which
+-- quest it is says on the quest card itself. Once they are all done the meter says "Ready!", or "Recore needed" when
+-- the next layer stays shut until a Recore. Each open layer is a button in its own colours that rides there. The layer
+-- the player is on is outlined in white with an arrow pointing at it. A layer not reached yet is grey with a lock and
+-- says only "Locked": its name is for when it's reached. Once a layer's quests are all claimed the next layer pulses,
+-- and tapping it breaks through. HudLayout says how wide the gauge is.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 

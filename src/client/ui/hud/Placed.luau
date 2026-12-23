@@ -35,7 +35,8 @@ function Placed.now(): HudLayout.Placed
 		jump = if jump
 			then { left = jump.left, top = jump.top, right = jump.left + jump.width, bottom = jump.top + jump.height }
 			else nil,
-		railButtons = Rail.COUNT,
+		railButtons = Rail.count(),
+		devTab = Viewport.devTab(),
 	})
 end
 

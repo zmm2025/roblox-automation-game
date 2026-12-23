@@ -1873,7 +1873,7 @@ function arrive(self: Bot)
 	end
 end
 
--- Goes up to the Top Rim, hits the Giant Geode until it cracks or the event ends, sells the gems, and comes back. A
+-- Goes up to the Top Level, hits the Giant Geode until it cracks or the event ends, sells the gems, and comes back. A
 -- breakthrough takes the player down to the new layer: they put its first Drill in and go back up.
 local function smashGeode(self: Bot)
 	local geode = self.geode :: Strikes.Geode

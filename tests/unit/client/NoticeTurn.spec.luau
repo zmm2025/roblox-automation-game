@@ -1,0 +1,62 @@
+--!strict
+-- The notices' place at the bottom shows one thing at a time, and nothing takes it while a prompt with buttons, such as
+-- the finale's reward card, is up there.
+
+local NoticeTurn = require("../../../src/client/state/NoticeTurn")
+local harness = require("../../harness")
+
+local describe, it, expect = harness.describe, harness.it, harness.expect
+
+describe("whose turn it is in the notices' place", function()
+	it("gives it to one thing at a time: a card, then Look, a toast, the stuck chip and a tip", function()
+		local all = { summary = true, look = true, toast = true, stuck = true, tip = true }
+		expect(NoticeTurn.wanted(all)).toBe("summary")
+		expect(NoticeTurn.wanted({ look = true, toast = true, stuck = true, tip = true })).toBe("look")
+		expect(NoticeTurn.wanted({ toast = true, stuck = true, tip = true })).toBe("toast")
+		expect(NoticeTurn.wanted({ stuck = true, tip = true })).toBe("stuck")
+		expect(NoticeTurn.wanted({ tip = true })).toBe("tip")
+		expect(NoticeTurn.wanted({})).toBe(nil)
+		-- A card for something new goes before a find's or a reward's card, which waits under it.
+		expect(NoticeTurn.wanted({ moment = true, summary = true, toast = true })).toBe("moment")
+		expect(NoticeTurn.wanted({ discovery = true, summary = true })).toBe("discovery")
+	end)
+
+	it("never shows the Line stuck chip over the finale's reward card, or over anything else", function()
+		expect(NoticeTurn.wanted({ stuck = true, prompt = true })).toBe(nil)
+		expect(NoticeTurn.wanted({ stuck = true, moment = true })).toBe("moment")
+		expect(NoticeTurn.wanted({ stuck = true, toast = true })).toBe("toast")
+		-- Nothing at all takes the place while the prompt is up: not even a card.
+		for _, key in { "moment", "discovery", "summary", "look", "toast", "tip" } do
+			expect(NoticeTurn.wanted({ [key] = true, prompt = true } :: any)).toBe(nil)
+		end
+	end)
+
+	it("holds a New item card back while the finale's reward card is up, and while another card is", function()
+		expect(NoticeTurn.discoveryWaits({})).toBe(false)
+		expect(NoticeTurn.discoveryWaits({ prompt = true })).toBe(true)
+		expect(NoticeTurn.discoveryWaits({ summary = true })).toBe(true)
+		expect(NoticeTurn.discoveryWaits({ moment = true })).toBe(true)
+		expect(NoticeTurn.discoveryWaits({ screen = true })).toBe(true)
+	end)
+
+	it("stops a reward card's time while the finale's reward card is up, so it can't run out unseen", function()
+		expect(NoticeTurn.summaryCovered({})).toBe(false)
+		expect(NoticeTurn.summaryCovered({ prompt = true })).toBe(true)
+		expect(NoticeTurn.summaryCovered({ moment = true })).toBe(true)
+		-- A rare find's card shows over its own reveal, and its time runs.
+		expect(NoticeTurn.summaryCovered({ reveal = true, find = true })).toBe(false)
+		expect(NoticeTurn.summaryCovered({ reveal = true })).toBe(true)
+		expect(NoticeTurn.wanted({ summary = true, prompt = true })).toBe(nil)
+	end)
+
+	it("shows only a toast over an open screen", function()
+		expect(NoticeTurn.wanted({ screen = true, toast = true, summary = true, stuck = true })).toBe("toast")
+		expect(NoticeTurn.wanted({ screen = true, summary = true })).toBe(nil)
+	end)
+	it("puts a warning in front of a card, but never over a prompt's buttons", function()
+		expect(NoticeTurn.wanted({ summary = true, toast = true })).toBe("summary")
+		expect(NoticeTurn.wanted({ summary = true, toast = true, warning = true })).toBe("toast")
+		expect(NoticeTurn.wanted({ moment = true, toast = true, warning = true })).toBe("toast")
+		expect(NoticeTurn.wanted({ prompt = true, toast = true, warning = true })).toBe(nil)
+	end)
+end)

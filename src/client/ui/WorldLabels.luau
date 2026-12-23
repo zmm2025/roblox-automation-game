@@ -24,7 +24,7 @@ WorldLabels.SIGN = LabelLayout.SIGN
 local MOST_HEIGHT: { [number]: number } = {
 	[WorldLabels.BREAK] = 36,
 	[WorldLabels.SIGN] = 28,
-	[WorldLabels.BADGE] = 28,
+	[WorldLabels.BADGE] = 36,
 	[WorldLabels.ICON] = 30,
 }
 
@@ -46,6 +46,10 @@ type Entry = {
 	fixed: UDim2?,
 }
 
+-- A badge drawn shorter than this, in design pixels, as one far off is, shows its icon alone: its words would be too
+-- small to read.
+local WORDY_HEIGHT = 34
+
 local entries: { [BillboardGui]: Entry } = {}
 local started = false
 -- The badges that have their words this frame.
@@ -54,8 +58,9 @@ local wordy: { [BillboardGui]: boolean } = {}
 local keepOut: { LabelLayout.Area } = {}
 local HIDDEN = UDim2.fromOffset(0, 0)
 
--- Where a label is drawn from.
-local function anchorOf(gui: BillboardGui): Vector3?
+-- Where a label is drawn from: its anchor, moved by its offsets in the world and, as Roblox does, along the camera's
+-- own axes. A lift's sign sits to one side of its tube this way, and is kept off the HUD where it is really drawn.
+local function anchorOf(gui: BillboardGui, camera: CFrame): Vector3?
 	local adornee = gui.Adornee
 	local at: Vector3? = nil
 	if adornee and adornee:IsA("Attachment") then
@@ -63,7 +68,15 @@ local function anchorOf(gui: BillboardGui): Vector3?
 	elseif adornee and adornee:IsA("BasePart") then
 		at = adornee.Position
 	end
-	return if at then at + gui.StudsOffsetWorldSpace else nil
+	if at == nil then
+		return nil
+	end
+	local offset = gui.StudsOffset
+	return at
+		+ gui.StudsOffsetWorldSpace
+		+ camera.RightVector * offset.X
+		+ camera.UpVector * offset.Y
+		- camera.LookVector * offset.Z
 end
 
 local function frame()
@@ -84,7 +97,7 @@ local function frame()
 			wordy[gui] = nil
 			continue
 		end
-		local at = if gui.Enabled then anchorOf(gui) else nil
+		local at = if gui.Enabled then anchorOf(gui, camera.CFrame) else nil
 		if at == nil or (at - from).Magnitude > gui.MaxDistance then
 			continue
 		end
@@ -115,8 +128,8 @@ local function frame()
 			height = height,
 			priority = entry.priority,
 		}
-		if LabelLayout.covered(rect, keepOut) then
-			-- Under the HUD: not drawn until it's clear of it.
+		if LabelLayout.covered(rect, keepOut) or LabelLayout.cutAtBottom(rect, screenHeight) then
+			-- Under the HUD, or half off the bottom: not drawn until it's clear.
 			gui.Size = HIDDEN
 			continue
 		end
@@ -135,6 +148,12 @@ local function frame()
 	local lifts = LabelLayout.stack(rects)
 	for index, gui in shown do
 		local entry = entries[gui]
+		local rect = rects[index]
+		if LabelLayout.liftedCovered(rect, lifts[index], keepOut) then
+			-- Moved up out of another's way: not drawn if that puts it under the HUD.
+			gui.Size = HIDDEN
+			continue
+		end
 		local offset = entry.base + Vector2.new(0, lifts[index])
 		if gui.SizeOffset ~= offset then
 			gui.SizeOffset = offset
@@ -147,7 +166,7 @@ local function frame()
 	end
 	table.clear(wordy)
 	for index, has in LabelLayout.wordy(badges, pointer) do
-		if has then
+		if has and badges[index].height >= WORDY_HEIGHT * scale then
 			wordy[badgeGuis[index]] = true
 		end
 	end

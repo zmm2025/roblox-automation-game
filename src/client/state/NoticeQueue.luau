@@ -1,8 +1,8 @@
 --!strict
 -- Paces the toasts: one at a time, the rest waiting their turn. Saying the same thing again counts up on the one that
--- says it instead of adding another. When too many are waiting, the ones worth least are dropped, so a busy minute
--- never becomes a minute of pop-ups. A warning answers something the player just did, so it goes next and cuts the
--- one showing short. Pure, so the tests run it under Lune.
+-- says it instead of adding another. Nothing is dropped: when more than a few are waiting, each one shows for less
+-- time, so a busy minute never becomes a minute of pop-ups. A warning answers something the player just did, so it
+-- goes next and cuts the one showing short. Pure, so the tests run it under Lune.
 --   local queue = NoticeQueue.new()
 --   NoticeQueue.add(queue, { text = "Bag full", tone = "warning" })
 --   local notice = NoticeQueue.next(queue)
@@ -16,6 +16,8 @@ export type Notice = {
 	variant: string?,
 	-- How many times it has been said in a row.
 	count: number,
+	-- Its place in line with the cards that share the notices' place (see NoticeOrder).
+	ticket: number,
 }
 
 export type Queue = {
@@ -24,36 +26,24 @@ export type Queue = {
 	lastId: number,
 }
 
--- What became of something added: it counted up on the one showing, or on one waiting; it waits; or it was dropped.
-export type Added = "bumped" | "merged" | "queued" | "dropped"
+-- What became of something added: it counted up on the one showing, or on one waiting; or it waits.
+export type Added = "bumped" | "merged" | "queued"
 
 local NoticeQueue = {}
 
--- The most that wait behind the one showing.
+-- Past this many waiting behind the one showing, each shows for QUICK_SECONDS.
 NoticeQueue.MOST_WAITING = 3
--- How long one shows, in seconds: by itself, and when others are waiting behind it.
+-- How long one shows, in seconds: by itself, when others are waiting behind it, and when many are.
 NoticeQueue.SECONDS = 2.8
 NoticeQueue.BUSY_SECONDS = 1.7
+NoticeQueue.QUICK_SECONDS = 1.1
 -- Between two.
 NoticeQueue.GAP_SECONDS = 0.25
 -- How long the one showing has left once a warning arrives.
 NoticeQueue.CUT_SECONDS = 0.3
 
--- What each is worth, when there are too many: the lowest are dropped first.
-local WORTH: { [string]: number } = { warning = 4, rare = 2, success = 2, info = 1 }
--- The lowest variant turns up every minute or two; the others are events.
-local VARIANT_WORTH: { [string]: number } = { shiny = 1 }
-local RARE_VARIANT = 5
-
 function NoticeQueue.new(): Queue
 	return { showing = nil, waiting = {}, lastId = 0 }
-end
-
-function NoticeQueue.worth(notice: { tone: string, variant: string? }): number
-	if notice.variant then
-		return VARIANT_WORTH[notice.variant] or RARE_VARIANT
-	end
-	return WORTH[notice.tone] or 1
 end
 
 -- Whether it answers something the player just did.
@@ -64,7 +54,7 @@ end
 -- Adds something to say. Also returns whether the one showing should be cut short for it.
 function NoticeQueue.add(
 	queue: Queue,
-	said: { text: string, tone: string, icon: string?, variant: string? }
+	said: { text: string, tone: string, icon: string?, variant: string?, ticket: number? }
 ): (Added, boolean)
 	local showing = queue.showing
 	if showing and showing.text == said.text then
@@ -85,6 +75,7 @@ function NoticeQueue.add(
 		icon = said.icon,
 		variant = said.variant,
 		count = 1,
+		ticket = said.ticket or queue.lastId,
 	}
 	local urgent = NoticeQueue.urgent(notice)
 	if urgent then
@@ -96,23 +87,6 @@ function NoticeQueue.add(
 		table.insert(queue.waiting, at, notice)
 	else
 		table.insert(queue.waiting, notice)
-	end
-	local dropped = false
-	while #queue.waiting > NoticeQueue.MOST_WAITING do
-		-- The one worth least goes, and of those the one that has waited longest: it's the stalest.
-		local worst = 1
-		for index = 2, #queue.waiting do
-			if NoticeQueue.worth(queue.waiting[index]) < NoticeQueue.worth(queue.waiting[worst]) then
-				worst = index
-			end
-		end
-		if queue.waiting[worst] == notice then
-			dropped = true
-		end
-		table.remove(queue.waiting, worst)
-	end
-	if dropped then
-		return "dropped", false
 	end
 	return "queued", urgent and showing ~= nil and not NoticeQueue.urgent(showing)
 end
@@ -128,9 +102,14 @@ function NoticeQueue.finish(queue: Queue)
 	queue.showing = nil
 end
 
--- How long the one showing stays.
-function NoticeQueue.seconds(queue: Queue): number
-	return if #queue.waiting > 0 then NoticeQueue.BUSY_SECONDS else NoticeQueue.SECONDS
+-- How long the one showing stays. `others` is how many more wait elsewhere for the same place on the screen, such as
+-- the cards for finds and rewards.
+function NoticeQueue.seconds(queue: Queue, others: number?): number
+	local waiting = #queue.waiting + (others or 0)
+	if waiting > NoticeQueue.MOST_WAITING then
+		return NoticeQueue.QUICK_SECONDS
+	end
+	return if waiting > 0 then NoticeQueue.BUSY_SECONDS else NoticeQueue.SECONDS
 end
 
 -- Takes back something waiting to be said, such as "Bag full" once the bag is sold. Returns whether the one showing
