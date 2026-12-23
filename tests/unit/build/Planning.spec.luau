@@ -434,6 +434,73 @@ describe("History", function()
 		end)
 	end)
 
+	it("puts a paused machine back paused, with its Level", function()
+		local world = kit.world({ { "forge", 5, 5, W, 2 }, { "forge", 8, 5, W } })
+		kit.apply(world, { { kind = "Pause", id = idAt(world, 5, 5), paused = true } })
+		local commands = { { kind = "Remove", id = idAt(world, 5, 5) } }
+		local step = History.run(Preview.new(world, 1), commands)
+		kit.apply(world, commands)
+		kit.apply(world, History.undo(step, Preview.new(world, 1)))
+		local back = world:buildingAt(1, 1, 5, 5)
+		expect(back.paused).toBe(true)
+		expect(back.tier).toBe(2)
+		expect(world:buildingAt(1, 1, 8, 5).paused).toBe(false)
+	end)
+
+	it("puts back a run that was dragged away with only the paused ones paused", function()
+		local world = kit.world({
+			{ "drill", 11, 17, S, 2 },
+			{ "belt", 12, 19, S },
+			{ "forge", 11, 20, S },
+			{ "forge", 5, 5, W },
+		})
+		kit.apply(world, {
+			{ kind = "Pause", id = idAt(world, 11, 17), paused = true },
+			{ kind = "Pause", id = idAt(world, 5, 5), paused = true },
+		})
+		local before = world:layout(1)
+		local commands = {}
+		for _, at in { { 11, 17 }, { 12, 19 }, { 11, 20 }, { 5, 5 } } do
+			table.insert(commands, { kind = "Remove", id = idAt(world, at[1], at[2]) })
+		end
+		local step = History.run(Preview.new(world, 1), commands)
+		kit.apply(world, commands)
+		expect(#world:layout(1)).toBe(0)
+		kit.apply(world, History.undo(step, Preview.new(world, 1)))
+		local function byPlace(a: any, b: any): boolean
+			return a.z * 100 + a.x < b.z * 100 + b.x
+		end
+		local after = world:layout(1)
+		table.sort(before, byPlace)
+		table.sort(after, byPlace)
+		expect(after).toEqual(before)
+	end)
+
+	it("keeps a pause that is still on its way to the server when the machine is removed", function()
+		local world = kit.world({ { "forge", 5, 5, W } })
+		local id = idAt(world, 5, 5)
+		local preview = Preview.new(world, 1)
+		preview:run({ kind = "Pause", id = id, paused = true })
+		local step = History.run(preview, { { kind = "Remove", id = id } })
+		kit.apply(world, { { kind = "Pause", id = id, paused = true }, { kind = "Remove", id = id } })
+		kit.apply(world, History.undo(step, Preview.new(world, 1)))
+		expect(world:buildingAt(1, 1, 5, 5).paused).toBe(true)
+	end)
+
+	it("undoes an upgrade without changing whether the machine is paused now", function()
+		for _, paused in { true, false } do
+			local world = kit.world({ { "forge", 5, 5, W } })
+			kit.apply(world, { { kind = "Pause", id = idAt(world, 5, 5), paused = not paused } })
+			local commands = { { kind = "SetTier", id = idAt(world, 5, 5), tier = 2 } }
+			local step = History.run(Preview.new(world, 1), commands)
+			kit.apply(world, commands)
+			kit.apply(world, { { kind = "Pause", id = idAt(world, 5, 5), paused = paused } })
+			kit.apply(world, History.undo(step, Preview.new(world, 1)))
+			expect(world:buildingAt(1, 1, 5, 5).tier).toBe(1)
+			expect(world:buildingAt(1, 1, 5, 5).paused).toBe(paused)
+		end
+	end)
+
 	it("puts back a belt that a bridge took the place of", function()
 		roundTrip({ { "belt", 5, 5, E, 2 } }, function(world)
 			return {
