@@ -34,3 +34,12 @@ it("includes the object art and every rock used on a build floor", function()
 		expect(IconAtlas[name] ~= nil).toBe(true)
 	end
 end)
+
+it("records where on its square each icon's drawing is, so it can be centred", function()
+	for _, entry in IconAtlas do
+		local content = entry.content
+		expect(content.width > 0 and content.height > 0).toBe(true)
+		expect(content.x >= 0 and content.x + content.width <= entry.rectSize.x).toBe(true)
+		expect(content.y >= 0 and content.y + content.height <= entry.rectSize.y).toBe(true)
+	end
+end)

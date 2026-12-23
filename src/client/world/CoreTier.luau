@@ -16,6 +16,7 @@ local SimClient = require(script.Parent.Parent.sim.SimClient)
 local Visuals = require(ReplicatedStorage.Shared.content.Visuals)
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
 local WorldEffects = require(script.Parent.WorldEffects)
+local FrameProbe = require("../FrameProbe")
 
 local CoreTier = {}
 
@@ -273,7 +274,7 @@ function CoreTier.start()
 			watch(index, folder:WaitForChild(`Plot{index}`))
 		end
 	end)
-	RunService.Heartbeat:Connect(frame)
+	RunService.Heartbeat:Connect(FrameProbe.wrap("world.CoreTier", frame))
 end
 
 -- How grown each plot's Core is drawn, for tests.

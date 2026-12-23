@@ -23,6 +23,7 @@ local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Text = require(ReplicatedStorage.Shared.util.Text)
 local Visuals = require(ReplicatedStorage.Shared.content.Visuals)
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
+local FrameProbe = require("../FrameProbe")
 
 -- `heardAt` is when this client heard of it, by os.clock: its mark's word is big for a few seconds from then.
 type Vein = { floor: number, node: number, endsAt: number, hits: number, heardAt: number, mark: Marks.Mark? }
@@ -286,7 +287,7 @@ local function updateStore()
 end
 
 function Veins.start()
-	RunService.Heartbeat:Connect(frame)
+	RunService.Heartbeat:Connect(FrameProbe.wrap("play.Veins", frame))
 	task.spawn(function()
 		while true do
 			updateStore()

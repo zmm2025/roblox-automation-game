@@ -22,7 +22,7 @@ export type Props = {
 	[any]: any,
 }
 
-local OUTLINE = 0.06 -- of the icon's size
+local OUTLINE = Icons.OUTLINE / 100 -- of the icon's size
 
 local function shapeFrame(shape: Icons.Shape, color: Color3, outline: number, children: { any }): any
 	local isRing = shape.kind == "ring"
@@ -74,15 +74,19 @@ local TINTED: { [string]: boolean } = {
 	mark_heart = true,
 }
 
+-- The art leaves a little room around itself, so it's drawn this much bigger than the icon's box.
+local ART_SCALE = 1.12
+
 local function picture(name: string, tint: (Color3 | () -> Color3)?): any
 	local art = Atlas.get(name)
+	-- Centres what the art draws, not the square it's drawn in: some art sits off the middle of its square.
+	local off = Atlas.offCentre(name) * ART_SCALE
 	return New("ImageLabel")({
 		Name = "Picture",
 		BackgroundTransparency = 1,
-		-- The art leaves a little room around itself.
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromScale(1.12, 1.12),
+		Position = UDim2.fromScale(0.5 - off.X, 0.5 - off.Y),
+		Size = UDim2.fromScale(ART_SCALE, ART_SCALE),
 		Image = art.Image,
 		ImageRectOffset = art.ImageRectOffset,
 		ImageRectSize = art.ImageRectSize,

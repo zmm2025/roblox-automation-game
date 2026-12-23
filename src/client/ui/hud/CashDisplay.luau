@@ -48,6 +48,7 @@ local function popup(amount: number, size: number): any
 		size = size,
 		color = Theme.colors.mint,
 		AnchorPoint = Vector2.new(0, 0.5),
+		-- offset: where it starts rising from, below the cash; it tweens up past it.
 		Position = UDim2.new(1, 10, 0.5, 6),
 		Size = UDim2.fromOffset(200, size),
 		TextXAlignment = Enum.TextXAlignment.Left,

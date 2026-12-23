@@ -7,6 +7,7 @@ local TweenService = game:GetService("TweenService")
 
 local Theme = require("../ui/Theme")
 local Viewport = require("../ui/Viewport")
+local FrameProbe = require("../FrameProbe")
 
 local Popups = {}
 
@@ -55,7 +56,7 @@ function Popups.show(text: string, at: Vector3, color: Color3, big: boolean?)
 
 	local startedAt = os.clock()
 	local connection: RBXScriptConnection
-	connection = RunService.PreRender:Connect(function()
+	connection = RunService.PreRender:Connect(FrameProbe.wrap("build.Popups", function()
 		local t = (os.clock() - startedAt) / SECONDS
 		if t >= 1 then
 			connection:Disconnect()
@@ -69,7 +70,7 @@ function Popups.show(text: string, at: Vector3, color: Color3, big: boolean?)
 		local fade = math.clamp(1 + (t - 1) * SECONDS / FADE_SECONDS, 0, 1)
 		label.TextTransparency = fade
 		stroke.Transparency = fade
-	end)
+	end))
 end
 
 return Popups

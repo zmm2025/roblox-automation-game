@@ -7,6 +7,7 @@ local RunService = game:GetService("RunService")
 
 local Viewer = require(script.Parent.Parent.camera.Viewer)
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
+local FrameProbe = require("../FrameProbe")
 
 local PadGlow = {}
 
@@ -123,7 +124,7 @@ function PadGlow.start()
 			task.wait(FIND_SECONDS)
 		end
 	end)
-	RunService.Heartbeat:Connect(frame)
+	RunService.Heartbeat:Connect(FrameProbe.wrap("world.PadGlow", frame))
 end
 
 return PadGlow

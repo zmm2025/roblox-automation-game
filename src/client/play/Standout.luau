@@ -8,6 +8,8 @@ local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
+local FrameProbe = require("../FrameProbe")
+
 local Standout = {}
 
 local RING = Color3.fromHex("#ffffff")
@@ -74,7 +76,7 @@ function Standout.start()
 	if player.Character then
 		dress(player.Character)
 	end
-	RunService.PreRender:Connect(frame)
+	RunService.PreRender:Connect(FrameProbe.wrap("play.Standout", frame))
 end
 
 -- What is shown, for tests.

@@ -15,6 +15,7 @@ local Store = require("../../state/Store")
 local Theme = require("../Theme")
 local Vide = require(ReplicatedStorage.Packages.Vide)
 local Viewport = require("../Viewport")
+local FrameProbe = require("../../FrameProbe")
 
 -- The text is kept as given, so one worked out from the game stays up to date while it shows.
 -- `mouse` is whether the mouse brought it up, rather than a gamepad's selection.
@@ -92,12 +93,12 @@ function Tooltip.View(): any
 	local root: GuiObject
 
 	-- A target that has gone, or has moved away from the mouse, takes its tooltip with it.
-	local watching = RunService.PreRender:Connect(function()
+	local watching = RunService.PreRender:Connect(FrameProbe.wrap("ui.components.Tooltip", function()
 		local target = current()
 		if target and (not isDrawn(target.instance) or (target.mouse and not isUnderMouse(target.instance))) then
 			current(nil)
 		end
-	end)
+	end))
 	-- A click or tap anywhere puts it away: it has done its job, and it mustn't sit over what the click opened. It comes
 	-- back only when the mouse comes onto something again.
 	local clicked = UserInputService.InputBegan:Connect(function(input)

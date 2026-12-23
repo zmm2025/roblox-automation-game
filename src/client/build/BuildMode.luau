@@ -41,6 +41,7 @@ local ToolKeys = require(script.Parent.ToolKeys)
 local UpgradeKey = require(script.Parent.UpgradeKey)
 local Vide = require(ReplicatedStorage.Packages.Vide)
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
+local FrameProbe = require("../FrameProbe")
 
 local BuildMode = {}
 
@@ -1274,7 +1275,7 @@ function BuildMode.start()
 		end)
 	end, Players.LocalPlayer:WaitForChild("PlayerGui"))
 	listen()
-	RunService.PreRender:Connect(frame)
+	RunService.PreRender:Connect(FrameProbe.wrap("build.BuildMode", frame))
 end
 
 return BuildMode
