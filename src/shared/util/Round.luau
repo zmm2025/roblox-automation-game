@@ -16,6 +16,18 @@ function Round.price(amount: number): number
 	return math.floor(amount / unit + 0.5) * unit
 end
 
+-- Like price, but never up: 1,882 becomes 1,800. For what is paid out, so rounding never adds to it.
+function Round.down(amount: number): number
+	if amount < 1_000 then
+		return amount
+	end
+	local unit = 1
+	while amount >= unit * 100 do
+		unit *= 10
+	end
+	return (amount // unit) * unit
+end
+
 -- Whether a price is round already: under 1,000, or two significant figures.
 function Round.isRound(amount: number): boolean
 	return Round.price(amount) == amount

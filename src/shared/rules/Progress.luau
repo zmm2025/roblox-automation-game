@@ -449,11 +449,12 @@ function Progress.claimSparks(variantId: string): number
 	return (sparks.firstOfVariant :: { [string]: number })[variantId]
 end
 
--- What a Rush Quest pays a plot earning this much a second: from $1,000 up, to two significant figures, as prices are.
+-- What a Rush Quest pays a plot earning this much a second: from $1,000 up, to two significant figures like a price,
+-- rounded down so rounding never adds to it.
 function Progress.rushReward(cashPerSecond: number): { cash: number, sparks: number }
 	local tuning = Content.tuning
 	return {
-		cash = Round.price(math.floor(cashPerSecond * tuning.rushQuestIncomeSeconds)),
+		cash = Round.down(math.floor(cashPerSecond * tuning.rushQuestIncomeSeconds)),
 		sparks = tuning.sparks.rushQuest,
 	}
 end

@@ -40,6 +40,14 @@ describe("Round", function()
 		expect(Round.price(99_500)).toBe(100_000)
 	end)
 
+	it("rounds down to two figures for what is paid out", function()
+		expect(Round.down(999)).toBe(999)
+		expect(Round.down(1_099)).toBe(1_000)
+		expect(Round.down(9_999)).toBe(9_900)
+		expect(Round.down(81_100_050)).toBe(81_000_000)
+		expect(Round.isRound(Round.down(299_999_999))).toBe(true)
+	end)
+
 	it("is round once rounded", function()
 		for _, amount in { 999, 1_000, 1_049, 1_050, 65_100, 9_950, 1_155_000, 299_999_999 } do
 			expect(Round.isRound(Round.price(amount))).toBe(true)
