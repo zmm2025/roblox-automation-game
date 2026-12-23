@@ -8,6 +8,7 @@ local BackedUpTip = require("./BackedUpTip")
 local CodexState = require("./CodexState")
 local EdgePointer = require("./EdgePointer")
 local EventWatch = require("./EventWatch")
+local Focus = require("../input/Focus")
 local Net = require(ReplicatedStorage.Net)
 local Items = require(script.Parent.Parent.factory.Items)
 local Mixer = require("../juice/Mixer")
@@ -161,6 +162,12 @@ local function addDebugCommands()
 	SimDebugClient.add("claimAll", function()
 		Net.ClaimAllRewards.fire()
 	end)
+	-- Draws the hints for a gamepad (or "mouse", "touch") until the input really changes, and puts a gamepad's selection
+	-- on the HUD as Select does, for captures and checks without a controller.
+	SimDebugClient.add("inputMode", function(mode: any)
+		Store.setInputMode(mode)
+	end)
+	SimDebugClient.add("focus", Focus.enter)
 end
 
 function Play.init() end
