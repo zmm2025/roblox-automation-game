@@ -2,7 +2,8 @@
 -- Ways for a Studio test to drive the simulation. Does nothing in a live server.
 --
 -- Invoke ServerStorage.SimDebug with a command's name and its arguments:
---   "build", player, layout name              asks for a DebugLayouts factory as if the player had
+--   "build", player, layout name              asks for a DebugLayouts factory, or a list, as if the player had
+--   "status", player, floor, x, z             what the building on a cell of their plot is doing, and since which tick
 --   "state"                                   what the server's simulation is doing
 --   "client", player, command, ...            runs one of SimDebugClient's commands on a player's client
 --   "probe", "start" | "stop" | "read"        measures where the server's time goes between frames (FrameProbe);
@@ -49,9 +50,9 @@ function SimDebug.layouts(): { string }
 	return names
 end
 
--- Asks for a DebugLayouts factory as if a player had. False when there is none of that name.
-function SimDebug.build(player: Player, name: string): boolean
-	local layout = DebugLayouts[name]
+-- Asks for a DebugLayouts factory, or a list of buildings, as if a player had. False when there is none of that name.
+function SimDebug.build(player: Player, name: string | { Types.LayoutBuilding }): boolean
+	local layout = if type(name) == "table" then name else DebugLayouts[name]
 	if layout == nil then
 		return false
 	end
@@ -134,6 +135,12 @@ function SimDebug.start()
 	local commands: { [string]: (...any) -> any } = {
 		build = SimDebug.build,
 		state = state,
+		status = function(player: Player, floor: number, x: number, z: number)
+			local plotIndex = PlotService.getPlot(player) or 0
+			local building = SimService.world():buildingAt(plotIndex, floor, x, z)
+			local status = if building then SimService.world():view(plotIndex, building.id) else "None"
+			return { status = status, tick = SimService.tick(), clock = os.clock() }
+		end,
 		client = function(player: Player, ...)
 			return made:InvokeClient(player, ...)
 		end,
