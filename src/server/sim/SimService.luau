@@ -11,6 +11,7 @@ local Blueprints = require(ReplicatedStorage.Shared.rules.Blueprints)
 local Content = require(ReplicatedStorage.Shared.content.Content)
 local BuildPolicy = require(script.Parent.BuildPolicy)
 local Draft = require(script.Parent.Draft)
+local FrameProbe = require(script.Parent.FrameProbe)
 local Grid = require(ReplicatedStorage.Shared.sim.Grid)
 local Intake = require(script.Parent.Intake)
 local Net = require(ServerScriptService.Net)
@@ -247,27 +248,43 @@ local function sendHash(plot: Plot)
 end
 
 local function runTick()
+	local probing = FrameProbe.isOn()
+	local at = if probing then os.clock() else 0
+	-- Adds the time since the last stage to this one, when measuring.
+	local function lap(stage: string)
+		if probing then
+			local now = os.clock()
+			FrameProbe.add(stage, now - at)
+			at = now
+		end
+	end
 	tick += 1
 	for _, plot in plots do
 		applyCommands(plot)
 	end
+	lap("tick.apply")
 	world:step()
+	lap("tick.step")
 	for _, plot in plots do
 		drain(plot)
+		lap("tick.drain")
 		if plot.isQuiet then
 			plot.isQuiet = false
 			for player in plot.subscribers do
 				sendSnapshot(player, plot.index)
 			end
+			lap("tick.snapshot")
 		end
 	end
 	for _, plot in plots do
 		-- On different ticks for each plot, because it isn't quick.
 		if (tick + plot.index) % SyncConfig.HASH_TICKS == 0 then
 			sendHash(plot)
+			lap("tick.hash")
 		end
 		if plot.layoutChanged and os.clock() - plot.layoutSentAt >= SyncConfig.LAYOUT_SECONDS then
 			sendLayout(plot)
+			lap("tick.layout")
 		end
 	end
 end
@@ -277,9 +294,11 @@ local function step(dt: number)
 	local passed = if behind then behind + dt else 0
 	local due = passed // TICK_SECONDS
 	behind = passed - due * TICK_SECONDS
-	if due > SyncConfig.MAX_TICKS_PER_FRAME then
-		skipped += due - SyncConfig.MAX_TICKS_PER_FRAME
-		warn(`[Deepbelt] the server fell behind and skipped {due - SyncConfig.MAX_TICKS_PER_FRAME} ticks`)
+	local skips = math.max(due - SyncConfig.MAX_TICKS_PER_FRAME, 0)
+	FrameProbe.frame(dt, due, skips)
+	if skips > 0 then
+		skipped += skips
+		warn(`[Deepbelt] the server fell behind and skipped {skips} ticks`)
 		due = SyncConfig.MAX_TICKS_PER_FRAME
 	end
 	local before = tick
@@ -291,7 +310,9 @@ local function step(dt: number)
 		slowestTickSeconds = math.max(slowestTickSeconds, seconds)
 	end
 	if tick // SyncConfig.CLOCK_TICKS ~= before // SyncConfig.CLOCK_TICKS then
+		local start = os.clock()
 		sendClock(allViewers())
+		FrameProbe.add("tick.clock", os.clock() - start)
 	end
 end
 
@@ -600,18 +621,18 @@ function SimService.init()
 end
 
 function SimService.start()
-	Net.Subscribe.on(function(player, message)
+	Net.Subscribe.on(FrameProbe.wrap("net.subscribe", function(player, message)
 		subscribe(player, message.plot)
-	end)
-	Net.Unsubscribe.on(function(player, message)
+	end))
+	Net.Unsubscribe.on(FrameProbe.wrap("net.unsubscribe", function(player, message)
 		unsubscribe(player, message.plot)
-	end)
-	Net.RequestResync.on(function(player, message)
+	end))
+	Net.RequestResync.on(FrameProbe.wrap("net.resync", function(player, message)
 		resync(player, message.plot)
-	end)
-	Net.BuildRequest.on(function(player, message)
+	end))
+	Net.BuildRequest.on(FrameProbe.wrap("net.build", function(player, message)
 		SimService.request(player, message :: any)
-	end)
+	end))
 	RunService.Heartbeat:Connect(step)
 end
 

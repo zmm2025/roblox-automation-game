@@ -6,6 +6,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local FrameProbe = require(script.Parent.Parent.sim.FrameProbe)
 local PlotService = require(script.Parent.PlotService)
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
 
@@ -38,11 +39,11 @@ end
 
 -- `launched` fires to a player with the point on their floor to land at.
 function PoolService.start(launched: RemoteEvent)
-	RunService.Heartbeat:Connect(function()
+	RunService.Heartbeat:Connect(FrameProbe.wrap("pools", function()
 		for _, player in Players:GetPlayers() do
 			check(player, launched)
 		end
-	end)
+	end))
 	Players.PlayerRemoving:Connect(function(player)
 		launchedAt[player] = nil
 	end)

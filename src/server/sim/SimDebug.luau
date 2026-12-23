@@ -5,6 +5,8 @@
 --   "build", player, layout name              asks for a DebugLayouts factory as if the player had
 --   "state"                                   what the server's simulation is doing
 --   "client", player, command, ...            runs one of SimDebugClient's commands on a player's client
+--   "probe", "start" | "stop" | "read"        measures where the server's time goes between frames (FrameProbe);
+--                                             the ProbeFrames attribute on workspace starts it with the server
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -13,6 +15,7 @@ local ServerStorage = game:GetService("ServerStorage")
 
 local Content = require(ReplicatedStorage.Shared.content.Content)
 local DebugLayouts = require(script.Parent.DebugLayouts)
+local FrameProbe = require(script.Parent.FrameProbe)
 local PlotService = require(script.Parent.Parent.world.PlotService)
 local SimService = require(script.Parent.SimService)
 local Types = require(ReplicatedStorage.Shared.sim.Types)
@@ -114,6 +117,10 @@ function SimDebug.start()
 	if not RunService:IsStudio() then
 		return
 	end
+	-- Set in Edit mode, it measures from the very start of each playtest.
+	if workspace:GetAttribute("ProbeFrames") == true then
+		FrameProbe.start()
+	end
 	SimService.statsDrained:Connect(countSold)
 	Players.PlayerRemoving:Connect(function(player)
 		sold[PlotService.getPlot(player) or 0] = nil
@@ -129,6 +136,14 @@ function SimDebug.start()
 		state = state,
 		client = function(player: Player, ...)
 			return made:InvokeClient(player, ...)
+		end,
+		probe = function(action: string)
+			if action == "start" then
+				FrameProbe.start()
+			elseif action == "stop" then
+				FrameProbe.stop()
+			end
+			return FrameProbe.read()
 		end,
 	}
 	local debugFunction = Instance.new("BindableFunction")

@@ -11,6 +11,7 @@ local Calm = require(ReplicatedStorage.Shared.rules.Calm)
 local Content = require(ReplicatedStorage.Shared.content.Content)
 local EconomyService = require(script.Parent.EconomyService)
 local EventPay = require(ReplicatedStorage.Shared.rules.EventPay)
+local FrameProbe = require(script.Parent.Parent.sim.FrameProbe)
 local Grid = require(ReplicatedStorage.Shared.sim.Grid)
 local Hash = require(ReplicatedStorage.Shared.sim.Hash)
 local Lookup = require(ReplicatedStorage.Shared.rules.Lookup)
@@ -834,7 +835,7 @@ function EventService.start()
 	Net.StrikeHit.on(function(player, message)
 		hit(player, message.id)
 	end)
-	RunService.Heartbeat:Connect(step)
+	RunService.Heartbeat:Connect(FrameProbe.wrap("events", step))
 end
 
 return EventService
