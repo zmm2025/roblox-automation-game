@@ -1255,7 +1255,7 @@ function BuildMode.start()
 	Ghosts.start()
 	Rebuild.start()
 	-- The row from the last visit comes in as they arrive: the row laid out before it was only a guess.
-	Remembered.onLoaded(function()
+	Remembered.onArrived(function()
 		pinIds = nil
 		lastParts = ""
 	end)

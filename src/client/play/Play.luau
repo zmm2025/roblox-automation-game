@@ -155,6 +155,28 @@ local function addDebugCommands()
 		Store.here(Presence.here(presence, os.clock()))
 		return Store.here()
 	end)
+	-- Lays the HUD out for a gamepad (or "mouse" or "touch"), for captures of its button hints.
+	SimDebugClient.add("inputMode", function(mode: any)
+		Store.setInputMode(mode)
+		return Store.inputMode()
+	end)
+	-- What the game remembers (state/Remembered) and the Build bar now; with `hotbar`, remembers that row, as if from
+	-- an earlier visit, for testing what a rejoin lays out.
+	SimDebugClient.add("remembered", function(hotbar: { string }?)
+		if hotbar then
+			Remembered.setHotbar(hotbar)
+		end
+		local row = {}
+		for _, slot in Store.hotbar() do
+			table.insert(row, slot.buildingId)
+		end
+		return {
+			row = table.concat(row, " "),
+			hotbar = table.concat(Remembered.hotbar(), " "),
+			told = table.concat(Remembered.told(), " "),
+			floor = Remembered.floor() or 0,
+		}
+	end)
 	-- A find's card, a tip and the quest list, for captures of them.
 	SimDebugClient.add("find", Reveals.card)
 	SimDebugClient.add("tip", Tips.show)

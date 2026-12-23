@@ -3,7 +3,7 @@
 -- arrive, and gets it back a moment after it changes, to save.
 --   Remembered.isTold("travel")          -- had that tip already, this visit or an earlier one
 --   Remembered.tell("travel")
---   Remembered.onLoaded(function() ... end)
+--   Remembered.onArrived(function() ... end)   -- each time the server sends it, which is as they arrive
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -19,7 +19,7 @@ Remembered.SEND_SECONDS = 2
 local state = Rules.new()
 local loaded = false
 local sendAt: number? = nil
-local onLoad: { () -> () } = {}
+local onArrive: { () -> () } = {}
 
 local function changed()
 	sendAt = os.clock() + Remembered.SEND_SECONDS
@@ -30,13 +30,9 @@ function Remembered.isLoaded(): boolean
 	return loaded
 end
 
--- Calls back once it's here, or at once if it is.
-function Remembered.onLoaded(callback: () -> ())
-	if loaded then
-		task.spawn(callback)
-	else
-		table.insert(onLoad, callback)
-	end
+-- Calls back each time the server sends it: as the player arrives, and again if their save is loaded again.
+function Remembered.onArrived(callback: () -> ())
+	table.insert(onArrive, callback)
 end
 
 -- Whether a note or tip has been said once, done or tapped away.
@@ -49,6 +45,11 @@ function Remembered.tell(id: string)
 		table.insert(state.told, id)
 		changed()
 	end
+end
+
+-- What has been told, in the order it was.
+function Remembered.told(): { string }
+	return state.told
 end
 
 -- The Build bar's buildings, slot by slot, as it last had them: empty when not known.
@@ -84,13 +85,13 @@ function Remembered.start()
 		for _, id in told do
 			if not Rules.isTold(state, id) then
 				table.insert(state.told, id)
+				changed()
 			end
 		end
 		loaded = true
-		for _, callback in onLoad do
+		for _, callback in onArrive do
 			task.spawn(callback)
 		end
-		table.clear(onLoad)
 	end)
 	RunService.Heartbeat:Connect(function()
 		if sendAt and os.clock() >= sendAt and loaded then
