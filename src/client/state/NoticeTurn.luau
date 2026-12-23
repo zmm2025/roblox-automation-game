@@ -75,7 +75,7 @@ end
 
 -- How long something in the notices' place has left after `step` more seconds: its time runs only while it has the
 -- place (`slot` is what has it now), so one that waits behind cards, a screen or a cinematic gets all of it once drawn.
-function NoticeTurn.countdown(left: number, step: number, slot: Slot?, mine: Slot): number
+function NoticeTurn.countdown(left: number, step: number, slot: string?, mine: string): number
 	return if slot == mine then left - step else left
 end
 
