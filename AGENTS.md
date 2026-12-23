@@ -66,7 +66,7 @@ Needs [Rokit](https://github.com/rojo-rbx/rokit) and Node 20 or newer. Run `roki
 - The place is built as `.rbxl`.
 - Keep `Lighting.Technology = Unified` in the project file; changing it triggers a Studio migration dialog.
 - Only one Roblox Studio runs on the dev PC and it is shared. Take the lock before driving it and mute it before any playtest (see [Taking turns](tools/studio/README.md#taking-turns) and [Keeping Studio quiet](tools/studio/README.md#keeping-studio-quiet)). Stop playtests when finished, and do not leave unsaved edits you care about in the open place: `dev-open.mjs` restarts Studio, which discards them.
-- Never close a place from inside Studio or answer its "Save changes?" prompt by script: that has frozen the whole PC. The tools restart Studio instead, and kill it if it hangs for 20 seconds (see [Opening and closing](tools/studio/README.md#opening-and-closing) and [Hangs](tools/studio/README.md#hangs)).
+- Never close a place from inside Studio or answer its "Save changes?" prompt by script: that has frozen the whole PC. The tools restart Studio instead, and kill it if it hangs for 20 seconds, or 60 on a busy PC (see [Opening and closing](tools/studio/README.md#opening-and-closing) and [Hangs](tools/studio/README.md#hangs)).
 - More Studio pitfalls, and the chat commands that skip ahead in a playtest, are in the [Studio CLI reference](tools/studio/README.md#testing-shortcuts).
 
 ## Design principles

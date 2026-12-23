@@ -7,6 +7,7 @@ import { ensureHold } from "./hold.mjs";
 import {
 	killStudio,
 	launchStudio,
+	markLoading,
 	moveWindow,
 	mute,
 	unmute,
@@ -100,7 +101,7 @@ export class StudioSession {
 	// A call that timed out may only have been slow. A Studio that then cannot answer a trivial call either is stuck,
 	// even if its window still answers Windows (a dialog waiting for a click does that).
 	async #killIfSilent(what) {
-		if (await pingStudio(this.client, this.studio?.id)) return;
+		if ((await pingStudio(this.client, this.studio?.id)) !== false) return;
 		await killStudio().catch(() => {});
 		this.#hung(recordHang(`${what} It did not answer a ping either and was killed.`));
 	}
@@ -128,11 +129,14 @@ export class StudioSession {
 
 	/** Starts or stops a playtest. Returns once Studio's mode has changed. */
 	async setPlaying(playing) {
+		// Starting a playtest loads the place twice over, and Studio may answer nothing while it does.
+		if (playing) markLoading();
 		const call = this.tool("start_stop_play", { is_start: playing });
 		let failure = null;
 		call.catch((error) => (failure = error));
 		// The tool can answer before the switch finishes, and now and then never answers, so the mode decides.
-		const deadline = Date.now() + 60000;
+		const waitMs = playing ? 120000 : 60000;
+		const deadline = Date.now() + waitMs;
 		while (Date.now() < deadline) {
 			const mode = (await this.refresh())?.mode;
 			if (mode && mode !== "Unavailable" && (mode !== "Edit") === playing) {
@@ -142,7 +146,7 @@ export class StudioSession {
 			if (failure) throw failure;
 			await sleep(500);
 		}
-		throw new StudioError(`Studio did not ${playing ? "start" : "stop"} playing within 60 s.`);
+		throw new StudioError(`Studio did not ${playing ? "start" : "stop"} playing within ${waitMs / 1000} s.`);
 	}
 
 	close() {
