@@ -16,6 +16,7 @@ Read [docs/vision.md](docs/vision.md) first for the project's taste and goals, t
 
 - **One change, one pull request:** work in an isolated git worktree on its own branch. Changes reach `main` through a pull request, and the repo only allows squash merges.
 - **Checks:** the check passes locally and CI is green before a pull request merges. A change to balance (content numbers, quests, prices, recipes, tuning, or `tools/balance`) runs the full `node scripts/check.mjs`. Any other change runs `node scripts/check.mjs quick`, which leaves out the pacing check: that step takes most of the time, and CI runs it on every pull request anyway. CI does not run on a draft pull request, so open unfinished work as a draft and mark it ready only when the check passes locally; marking it ready runs CI.
+- **Back to draft for rework:** a ready pull request that needs more work goes back to a draft (`gh pr ready <pr> --undo`) before anything is pushed to it, and is marked ready again only when the check passes locally. As a backstop, the pre-push hook checks format, lint and types before a push to a ready pull request, and stops the push if one fails. Never skip it with `--no-verify`.
 - **Few Studio streams at once:** there is one Studio, and each turn in it takes minutes. When work is split across parallel sessions, plan for about four to six that need Studio, and give any others work that does not.
 - **Research first:** before any major decision, do current research (Roblox platform rules and APIs change often) and record what you learned in the PR `Notes` or the relevant doc.
 - **Keep the docs true:** a pull request that changes gameplay, UX or numbers updates the matching [design doc](docs/design/README.md), and [docs/known-issues.md](docs/known-issues.md) when it fixes or finds something.
@@ -40,7 +41,7 @@ The title is one plain sentence saying what changed, with no prefix. The body ha
 
 ## Commands
 
-Needs [Rokit](https://github.com/rojo-rbx/rokit) and Node 20 or newer. Run `rokit install` once to install the tools.
+Needs [Rokit](https://github.com/rojo-rbx/rokit) and Node 20 or newer. Run `rokit install` once to install the tools. Run `node scripts/pre-push.mjs install` once per clone to install the pre-push hook, and again when that file changes.
 
 | Command | What it does |
 | --- | --- |
