@@ -43,6 +43,23 @@ local function overEdge(box: Box): boolean
 	return box.left < 0 or box.right > WIDTH or box.bottom > HEIGHT
 end
 
+-- What is drawn of something: for words on nothing, only the words, since what they are laid out in can't be seen.
+local function drawnBox(object: GuiObject, box: Box, scale: number): Box
+	if not object:IsA("TextLabel") or object.BackgroundTransparency < 1 or object.TextScaled then
+		return box
+	end
+	local size = object.TextBounds * scale
+	local left = if object.TextXAlignment == Enum.TextXAlignment.Left
+		then box.left
+		elseif object.TextXAlignment == Enum.TextXAlignment.Right then box.right - size.X
+		else (box.left + box.right - size.X) / 2
+	local top = if object.TextYAlignment == Enum.TextYAlignment.Top
+		then box.top
+		elseif object.TextYAlignment == Enum.TextYAlignment.Bottom then box.bottom - size.Y
+		else (box.top + box.bottom - size.Y) / 2
+	return { left = left, top = top, right = left + size.X, bottom = top + size.Y }
+end
+
 local function empty(box: Box): boolean
 	return box.right - box.left <= 1 or box.bottom - box.top <= 1
 end
@@ -125,8 +142,12 @@ local function visit(object: Instance, scale: number, clip: Box?, gui: string, o
 					})
 				end
 			end
-			if not world and overEdge(seen) then
-				table.insert(objects, { path = name, seen = sent(seen) })
+			local drawn = drawnBox(object, box, scale)
+			if clip then
+				drawn = cut(drawn, clip)
+			end
+			if not world and overEdge(drawn) then
+				table.insert(objects, { path = name, seen = sent(drawn) })
 			end
 		end
 		if object.ClipsDescendants or object:IsA("CanvasGroup") then
