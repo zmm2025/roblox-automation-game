@@ -312,7 +312,8 @@ function place.loadWith(options: {
 	for _, name in { "CFrame", "Vector2", "Vector3", "UDim", "UDim2" } do
 		globals[name] = (roblox :: any)[name]
 	end
-	for name, value in options.globals or {} do
+	local extra: { [string]: any } = options.globals or {}
+	for name, value in extra do
 		globals[name] = value
 	end
 	return loader(globals, options.stubs)

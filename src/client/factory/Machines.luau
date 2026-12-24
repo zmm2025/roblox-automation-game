@@ -154,7 +154,7 @@ export type Shown = { plotIndex: number, floor: number, x: number, z: number, at
 local shownBreaks: { Shown } = {}
 -- The models that are faded out of the camera's way, which show the arrow out of their front, and how much of that arrow
 -- has gone, from 0 to 1.
-local faded: { [Instance]: number } = {}
+local faded: { [Instance]: number? } = {}
 local parts: { BasePart } = {}
 local frames: { CFrame } = {}
 local moved = 0

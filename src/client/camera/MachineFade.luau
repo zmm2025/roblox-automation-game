@@ -226,7 +226,7 @@ function MachineFade.frame(dt: number)
 			entry.drawn = drawn
 			setFade(entry, fade)
 		end
-		local was = entry.fade
+		local was: Lens.Fade = entry.fade
 		setFade(entry, Lens.step(was, distanceTo(drawn, eye), if topDown then "no" else entry.between))
 		local goal = if entry.fade == "gone" then 1 elseif entry.fade == "ghost" then GHOST else 0
 		local step = dt / FADE_SECONDS
