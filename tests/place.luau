@@ -323,6 +323,8 @@ export type Options = {
 	seed: number?,
 	-- Stand-ins for modules on each client that draw things, by file: "src/client/factory/FactoryView.luau".
 	clientStubs: { [string]: any }?,
+	-- Adds to each client's services and globals before its scripts load, for ones that draw things.
+	clientSetup: ((services: { [string]: any }, globals: { [string]: any }) -> ())?,
 }
 
 -- The services to run, in the same order as Main.server.
@@ -657,7 +659,7 @@ function Session.join(self: Session, userId: number?): Player
 			end,
 		}
 	end
-	local globals = globalsFor({
+	local services: { [string]: any } = {
 		Players = { LocalPlayer = player },
 		RunService = {
 			Heartbeat = player.heartbeat,
@@ -673,7 +675,8 @@ function Session.join(self: Session, userId: number?): Player
 			BLINK_RELIABLE_REMOTE = remote(reliable, true),
 			BLINK_UNRELIABLE_REMOTE = remote(unreliable, false),
 		},
-	}, {
+	}
+	local globals = globalsFor(services, {
 		GetServerTimeNow = now,
 		CurrentCamera = setmetatable({}, {
 			__index = function()
@@ -681,6 +684,9 @@ function Session.join(self: Session, userId: number?): Player
 			end,
 		}),
 	}, now, self.task, (self.options.seed or 1) + id)
+	if self.options.clientSetup then
+		self.options.clientSetup(services, globals)
+	end
 	player.client = loader(globals, self.options.clientStubs)
 
 	local simClient = player.client("src/client/sim/SimClient")

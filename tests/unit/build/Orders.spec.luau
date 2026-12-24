@@ -318,6 +318,51 @@ describe("a build request that is never answered", function()
 		end
 	end)
 
+	it("is no step to undo when it was asked for before a Recore, whether a build or an undo", function()
+		for _, isUndo in { false, true } do
+			local game = begin()
+			local session, orders = game.session, game.orders
+			local sim = session.server("src/server/sim/SimService")
+			session.plots.unlockFloor(1, 2)
+			local nothingLeft = 0
+			orders.nothingToUndo:Connect(function()
+				nothingLeft += 1
+			end)
+			if isUndo then
+				orders.send({ belt(2) })
+				session:run(1)
+				orders.send({ { kind = "Remove", id = sim.world():buildingAt(1, 1, 2, 22).id } })
+				session:run(1)
+			end
+			game.hold()
+			if isUndo then
+				orders.undo()
+			else
+				orders.send({ belt(2) })
+			end
+			session:run(10.5)
+			expect(game.refused).toEqual({ "NoAnswer" })
+			sim.resetPlot(1)
+			session:run(1)
+			game.letGo(true)
+			session:run(1)
+			-- The server did it on the new plot.
+			expect(belts(game)).toEqual({ 2 })
+			orders.undo()
+			session:run(1)
+			expect(belts(game)).toEqual({ 2 })
+			expect(nothingLeft).toBe(1)
+			-- What is done after it can be undone as ever.
+			orders.send({ belt(3) })
+			session:run(1)
+			orders.undo()
+			session:run(1)
+			expect(belts(game)).toEqual({ 2 })
+			expect(game.ghosts.count).toBe(0)
+			expect(orders.owed()).toBe(0)
+		end
+	end)
+
 	it("isn't given up while nothing at all comes from the server", function()
 		local game = begin()
 		local session, orders = game.session, game.orders

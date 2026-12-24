@@ -101,17 +101,19 @@ local function answer(request: Request, ok: boolean, reason: string)
 	BuildClient.answered:Fire(request)
 end
 
--- Finds what has reached the player's copy of their factory.
+-- Finds what has reached the player's copy of their factory, and says so in the order the server did it.
 local function checkApplied()
+	local done: { Request } = {}
 	local waiting: { Request } = {}
-	local applied: { Request } = {}
 	for _, request in accepted do
 		local hasRun = SimClient.hasRun(request.plotIndex, request.tick :: number)
-		table.insert(if hasRun then applied else waiting, request)
+		table.insert(if hasRun then done else waiting, request)
+	end
+	if #done == 0 then
+		return
 	end
 	accepted = waiting
-	-- First things first, as Undo takes back the last.
-	for _, request in applied do
+	for _, request in done do
 		request.status = "Applied"
 		for _, handler in request.appliedHandlers do
 			task.spawn(handler)
