@@ -40,6 +40,8 @@ export type Card = {
 	-- A picture for the title: an item's or a building's icon id.
 	icon: string?,
 	lines: { Line },
+	-- With little to say, so drawn narrower: see Facts.brief.
+	brief: boolean?,
 	-- Under the lines: the keys for a part in hand.
 	keys: { Key }?,
 }
@@ -215,6 +217,20 @@ local function numbers(info: Building, hasRecipe: ((string) -> boolean)?): { Lin
 		)
 	end
 	return lines
+end
+
+-- The same card with its numbers beside its Level and no lines under it, for where there is little room: "Level 1 ·
+-- 120/min". Only for one whose lines say no more than one number, as a Sorter's and a Cargo Tube's do.
+function Facts.brief(card: Card): Card
+	local brief = table.clone(card)
+	local flow = if card.lines[1] then card.lines[1].flow else nil
+	local rates = if flow then flow.outputs[1] else nil
+	if card.tag and rates then
+		brief.tag = Text.fill(inspect.brief, { tag = card.tag, rate = rates.text })
+	end
+	brief.lines = {}
+	brief.brief = true
+	return brief
 end
 
 -- What a recipe makes, in words.

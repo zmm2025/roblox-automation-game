@@ -25,6 +25,8 @@ local Viewport = require("../Viewport")
 
 -- In design pixels: it goes in a ScalingRoot. Narrow enough to sit at the left edge under the cash while building.
 local WIDTH = 300
+-- One in brief, over a picker on a phone: narrow enough to go between the tools and the longest quest cards.
+local BRIEF_WIDTH = 260
 local ICON = 40
 local LINE = 22
 local LINE_ICON = 20
@@ -441,7 +443,10 @@ return function(
 		Name = "InspectCard",
 		BackgroundColor3 = Theme.colors.white,
 		AnchorPoint = Vector2.new(0, 1),
-		Size = UDim2.fromOffset(WIDTH, 0),
+		Size = function()
+			local current = card()
+			return UDim2.fromOffset(if current and current.brief then BRIEF_WIDTH else WIDTH, 0)
+		end,
 		AutomaticSize = Enum.AutomaticSize.Y,
 		-- Not in the way of a click or a tap on the world, save while `solid`.
 		Active = function()

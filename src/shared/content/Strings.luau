@@ -769,6 +769,8 @@ return {
 		level = "Level {tier}",
 		-- A building's numbers, each a minute at the speed the factory runs now, beside the item's picture.
 		rate = "{count}/min",
+		-- Its Level and its rate on one line, where there is little room: "Level 1 · 120/min".
+		brief = "{tag} · {rate}",
 		-- Between what goes into a building and what comes out, and between two things that go in. The Collection's
 		-- recipes and the tip for a boosted recipe use them too.
 		arrow = "→",

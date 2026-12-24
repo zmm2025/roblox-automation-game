@@ -272,6 +272,16 @@ function HudLayout.pickerShift(placed: Placed, done: number, wide: number, tall:
 	return math.max(middle - (bar.left + bar.right) / 2, 0)
 end
 
+-- Where those choices are, `wide` by `tall`: nil while there is no build bar for them to be over.
+function HudLayout.picker(placed: Placed, done: number, wide: number, tall: number): Rect?
+	local bar = placed.bar
+	if bar == nil then
+		return nil
+	end
+	local middle = (bar.left + bar.right) / 2 + HudLayout.pickerShift(placed, done, wide, tall)
+	return rect(middle - wide / 2, bar.top - HudLayout.OVER_BAR - tall, wide, tall)
+end
+
 -- Whether the tools go in the menu's place, as by touch and on a phone, rather than in the bottom-right corner, where
 -- the jump button and the buttons round it are by touch.
 function HudLayout.toolsLeft(compact: boolean, touch: boolean): boolean
