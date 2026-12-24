@@ -193,7 +193,7 @@ function Steps.evaluate(name: Name, state: State): (Step?, boolean)
 		if goal.item == "sunstone_ore" and goal.by == nil and not state.raw then
 			-- After a Recore the floor may be built again with its Forges, which leave no ore to sell: what the player
 			-- mines counts then.
-			return mine(state, "mine_ore"), false
+			return if state.isHome then mine(state, "mine_ore") else step("go_home", "core"), false
 		end
 		return step("watch"), false
 	elseif name == "upgrade" then

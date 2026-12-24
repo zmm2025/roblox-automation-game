@@ -960,6 +960,7 @@ local function refresh()
 		local goal: any = table.clone(quest.goal)
 		goal.by = order.by
 		local wantsForge = table.find(quest.steps, "forge") ~= nil
+			and (goal.kind == "have" or (survey :: Flow.Survey).bars ~= "whole")
 		local state = standing(preview, survey :: Flow.Survey, goal, wantsForge)
 		local name, made = Steps.current(quest.steps, state)
 		step = made

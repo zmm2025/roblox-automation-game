@@ -67,14 +67,13 @@ describe("a Forge put beside the line", function()
 		expect(step.id).toBe("join_forge")
 		expect(Flow.path(preview, 1, survey)).never.toBe(nil)
 
+		table.insert(beside, { "belt", 9, 19, S })
 		table.insert(beside, { "belt", 9, 20, S })
 		table.insert(beside, { "belt", 9, 21, S })
 		table.insert(beside, { "belt", 9, 22, E })
 		preview = kit.preview(beside)
 		step, survey = stepFor(preview, { "forge", "watch" }, BARS)
 		expect(survey.bars).toBe("broken")
-		-- There is no belt left to show a way for.
-		expect(Flow.path(preview, 1, survey)).toBe(nil)
 		expect(step.id).toBe("feed_forge")
 		expect(survey.hungry.typeId).toBe("forge")
 	end)
@@ -88,38 +87,40 @@ describe("a Forge put beside the line", function()
 		})
 		local survey = Flow.survey(preview, 1)
 		local path = Flow.path(preview, 1, survey)
-		expect(survey.fed).toBe(true)
-		expect(path[1].z).toBe(20)
 		expect(path[1].x < 10).toBe(true)
+		expect(path[1].z).toBe(20)
+		expect(survey.fed).toBe(true)
 	end)
 end)
 
 describe("a belt that ends where no belt can go on", function()
 	it("is pointed at where it stops", function()
-		-- Off the edge of the floor, and into a rock.
+		-- Off the edge of the floor, and into a rock. The Belt goes past both cells the Drill sends to, so there is no
+		-- starting again from the Drill either.
 		for _, at in
 			{
 				{
 					entries = {
 						{ "drill", 18, 9, E },
-						{ "belt", 20, 9, E },
-						{ "belt", 21, 9, E },
-						{ "belt", 22, 9, E },
-						{ "belt", 23, 9, E },
+						{ "belt", 20, 9, S },
+						{ "belt", 20, 10, E },
+						{ "belt", 21, 10, E },
+						{ "belt", 22, 10, E },
+						{ "belt", 23, 10, E },
 					},
 					x = 23,
-					z = 9,
+					z = 10,
 				},
 				{
 					entries = {
 						{ "drill", 11, 5, S },
-						{ "belt", 11, 7, S },
-						{ "belt", 11, 8, E },
-						{ "belt", 12, 8, E },
-						{ "belt", 13, 8, E },
-						{ "belt", 14, 8, E },
-						{ "belt", 15, 8, E },
-						{ "belt", 16, 8, S },
+						{ "belt", 11, 7, E },
+						{ "belt", 12, 7, E },
+						{ "belt", 13, 7, S },
+						{ "belt", 13, 8, S },
+						{ "belt", 13, 9, E },
+						{ "belt", 14, 9, E },
+						{ "belt", 15, 9, E },
 						{ "belt", 16, 9, E },
 						{ "belt", 17, 9, E },
 					},

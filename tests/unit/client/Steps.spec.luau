@@ -118,6 +118,9 @@ describe("the second quest", function()
 		expect(idOf(STEPS, second(rebuilt))).toBe("mine_ore")
 		rebuilt.bag = 6
 		expect(idOf(STEPS, second(rebuilt))).toBe("first_sale")
+		rebuilt.isHome = false
+		expect(idOf(STEPS, second(rebuilt))).toBe("go_home")
+		rebuilt.isHome = true
 		rebuilt.raw = true
 		expect(idOf(STEPS, second(rebuilt))).toBe("watch")
 	end)
