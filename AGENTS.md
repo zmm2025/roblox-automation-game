@@ -6,7 +6,7 @@ Read [docs/vision.md](docs/vision.md) first for the project's taste and goals, t
 
 ## Hard rules
 
-1. **Stay private:** nothing is published or made public without the owner's explicit prior approval. The repo stays private, the game stays unpublished, and uploaded assets stay private.
+1. **Stay private:** nothing is published or made public without the owner's explicit prior approval. The game stays unpublished, and uploaded assets stay private. The owner has made the repo public, so anyone can read everything pushed or posted to it: no email addresses, real names, or pictures of the owner's desktop.
 2. **No tool attribution:** never include credits, trailers, or mentions of coding tools, automation, or generators in commit messages, PR titles or bodies, branch names, code comments, or docs.
 3. **No paid cash, luck, or gambling:** never sell in-game cash or luck for Robux, and never add gambling mechanics. Paid random rewards are regulated on Roblox; unpaid random rewards (such as Geodes) are fine.
 4. **Protect the Roblox account:** anything uploaded to Roblox must be plainly benign and accurately named.
@@ -16,10 +16,12 @@ Read [docs/vision.md](docs/vision.md) first for the project's taste and goals, t
 
 - **One change, one pull request:** work in an isolated git worktree on its own branch. Changes reach `main` through a pull request, and the repo only allows squash merges.
 - **Checks:** the check passes locally and CI is green before a pull request merges. A change to balance (content numbers, quests, prices, recipes, tuning, or `tools/balance`) runs the full `node scripts/check.mjs`. Any other change runs `node scripts/check.mjs quick`, which leaves out the pacing check: that step takes most of the time, and CI runs it on every pull request anyway. CI does not run on a draft pull request, so open unfinished work as a draft and mark it ready only when the check passes locally; marking it ready runs CI.
+- **Back to draft for rework:** a ready pull request that needs more work goes back to a draft (`gh pr ready <pr> --undo`) before anything is pushed to it, and is marked ready again only when the check passes locally. As a backstop, the pre-push hook checks format, lint and types before a push to a ready pull request, and stops the push if one fails. Never skip it with `--no-verify`.
 - **Few Studio streams at once:** there is one Studio, and each turn in it takes minutes. When work is split across parallel sessions, plan for about four to six that need Studio, and give any others work that does not.
 - **Research first:** before any major decision, do current research (Roblox platform rules and APIs change often) and record what you learned in the PR `Notes` or the relevant doc.
 - **Keep the docs true:** a pull request that changes gameplay, UX or numbers updates the matching [design doc](docs/design/README.md), and [docs/known-issues.md](docs/known-issues.md) when it fixes or finds something.
 - **Line things up by layout:** icons and labels are centred by layout (a centred `UIListLayout`, or a centre anchor with no offset), never by a pixel nudge. A change that adds or moves anything in the UI runs `node tools/studio/cli.mjs align` on the screens it touched and reports the result in `Testing`.
+- **Leave room for outlines:** an outline draws outside its frame, so anything that clips cuts off the outline of what is at its edge. Every list that scrolls is made with `ScrollBox` (`src/client/ui/components`), which leaves the room; `check.mjs` fails on a bare `ScrollingFrame`, a `CanvasGroup` or `ClipsDescendants` without a `-- clip:` comment saying why nothing in it is cut off, and `align` lists any outline that is cut off or that a list's fade is painted over.
 - **Show the work as it happens:** on a long task, post screenshots or short clips in the conversation at each milestone, not only at the end, so the owner can look in at any time and see where things stand.
 - **Stay out of the owner's way:** the owner uses this PC while work runs. Do not open new windows, take keyboard or mouse focus, or play sound when there is another way. A Studio on the owner's screen is the owner's: the tools leave it alone and exit with code 4, and the turn stops there (see [The owner's Studio](tools/studio/README.md#the-owners-studio)). Studio work follows [Taking turns](tools/studio/README.md#taking-turns) and [Keeping Studio quiet](tools/studio/README.md#keeping-studio-quiet).
 
@@ -40,7 +42,7 @@ The title is one plain sentence saying what changed, with no prefix. The body ha
 
 ## Commands
 
-Needs [Rokit](https://github.com/rojo-rbx/rokit) and Node 20 or newer. Run `rokit install` once to install the tools.
+Needs [Rokit](https://github.com/rojo-rbx/rokit) and Node 20 or newer. Run `rokit install` once to install the tools. Run `node scripts/pre-push.mjs install` once per clone to install the pre-push hook, and again when that file changes.
 
 | Command | What it does |
 | --- | --- |

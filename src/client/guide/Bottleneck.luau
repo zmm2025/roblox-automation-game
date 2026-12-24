@@ -3,6 +3,11 @@
 -- suggest. No Roblox APIs, so the tests run it under Lune:
 --   Bottleneck.advice({ jammedTicks = 400, busy = 0.95, reason = nil, mixes = false, canSplit = true })
 --     --> "bottleneck_more"
+--
+-- Finding that machine means following each jammed Drill's whole line, so Bottleneck.looker() keeps what was found for a
+-- second:
+--   local look = Bottleneck.looker()
+--   local advice, values = look(now, key, find)   -- calls find only when a second is up or the key has changed
 
 export type Seen = {
 	-- How long the Drill has said "Jammed", in ticks: 10 a second.
@@ -24,6 +29,8 @@ local Bottleneck = {}
 Bottleneck.JAMMED_TICKS = 300
 -- How much of the time a machine works to count as unable to keep up.
 Bottleneck.BUSY = 0.8
+-- How long what was found is kept while nothing is built. A line jams for minutes, so a second late isn't noticed.
+Bottleneck.LOOK_SECONDS = 1
 
 function Bottleneck.advice(seen: Seen): Advice?
 	if seen.jammedTicks < Bottleneck.JAMMED_TICKS then
@@ -37,6 +44,22 @@ function Bottleneck.advice(seen: Seen): Advice?
 		return "bottleneck_more"
 	end
 	return nil
+end
+
+-- Keeps what a search found. `key` stands for what the search looks at, such as the floor and what is built on it: a new
+-- one searches again at once.
+function Bottleneck.looker<T>(): (now: number, key: string, find: () -> (string?, T)) -> (string?, T)
+	local foundAt = -math.huge
+	local foundFor: string? = nil
+	local found: string? = nil
+	local values: T = nil :: any
+	return function(now, key, find)
+		if key ~= foundFor or now - foundAt >= Bottleneck.LOOK_SECONDS then
+			foundAt, foundFor = now, key
+			found, values = find()
+		end
+		return found, values
+	end
 end
 
 return Bottleneck

@@ -6,7 +6,9 @@ local serde = require("@lune/serde")
 
 local describe, it, expect = harness.describe, harness.it, harness.expect
 
+local Content = require("../../../src/shared/content/Content")
 local Progress = require("../../../src/shared/rules/Progress")
+local SavedLayout = require("../../../src/shared/rules/SavedLayout")
 local SaveShape = place.load("src/server/save/SaveShape")
 
 type Table = { [string]: any }
@@ -179,6 +181,55 @@ describe("SaveShape", function()
 		-- Nothing is taken away.
 		expect(data.progress.buildings.sorter).toBe(true)
 		expect(data.progress.tiers.forge).toBe(2)
+	end)
+
+	it("keeps every layer that an old save had done", function()
+		local layers = {}
+		for layer in Content.floors do
+			layers[layer] = { quest = 8, sold = 0 }
+		end
+		local saved: Table = { version = 1, progress = { deepest = #layers, layers = layers } }
+		local data = assert(SaveShape.read(trip(saved)))
+		for layer in Content.floors do
+			expect(Progress.isLayerDone(data.progress, layer)).toBe(true)
+		end
+	end)
+
+	-- A data store keeps 4,194,304 characters for each key.
+	it("fits in a data store many times over, with every floor full and a full set of blueprints", function()
+		local function longest(list: { any }): string
+			local id = ""
+			for _, def in list do
+				id = if #def.id > #id then def.id else id
+			end
+			return id
+		end
+		local typeId, filter = longest(Content.buildings), longest(Content.items)
+		local layout = {}
+		for floor = 1, #Content.floors do
+			for _ = 1, Content.tuning.buildingsPerFloor do
+				table.insert(layout, {
+					typeId = typeId,
+					floor = floor,
+					x = 23,
+					z = 23,
+					rot = 3,
+					tier = 3,
+					filter = filter,
+					paused = true,
+				})
+			end
+		end
+		local data = SaveShape.blank()
+		data.factory = SavedLayout.pack(layout)
+		data.blueprints = SavedLayout.pack(layout)
+		for _, item in Content.items do
+			data.codex[item.id] = {}
+			for _, variant in Content.variants do
+				data.codex[item.id][variant.id] = false
+			end
+		end
+		expect(#serde.encode("json", data) < 400_000).toBe(true)
 	end)
 
 	it("refuses what it can't understand", function()

@@ -1,6 +1,7 @@
 --!strict
 -- Where saves are kept, and which server has one: in memory, and with the real ProfileStore in pretend data stores.
 
+local Content = require("../../../src/shared/content/Content")
 local Strings = require("../../../src/shared/content/Strings")
 local cloud = require("../../cloud")
 local harness = require("../../harness")
@@ -13,6 +14,7 @@ local start, join, dataOf = savekit.start, savekit.join, savekit.dataOf
 type Table = { [string]: any }
 
 local KEY = savekit.KEY
+local NODE = Content.floors[1].nodes[1]
 
 local function saveNow(session: any, player: any)
 	savekit.playerData(session).save(player)
@@ -33,6 +35,55 @@ describe("a save in memory", function()
 			progress.completeQuest(player)
 		end
 		expect(disk[KEY].data.progress.deepest).toBe(2)
+	end)
+
+	it("lets go of the plot of a player who leaves before it has come", function()
+		local session = start({ loadSeconds = 3 })
+		local player = session:join()
+		local plotIndex = session.plots.getPlot(player)
+		-- The pretend game frees the plot by itself, so look at who asks for it.
+		local released = {}
+		local release = session.plots.release
+		session.plots.release = function(who: any)
+			table.insert(released, who)
+			release(who)
+		end
+		session:run(1)
+		expect(dataOf(session, player)).toBe(nil)
+		savekit.playerData(session).release(player)
+		expect(#released).toBe(1)
+		expect(released[1] == player).toBe(true)
+		expect(session.plots.getOwner(plotIndex)).toBe(nil)
+	end)
+
+	it("doesn't stop anyone else's factory while it's on its way", function()
+		local session = start({ loadSeconds = 3 })
+		local player = session:join()
+		session:run(4)
+		savekit.build(session, player, {
+			{ typeId = "drill", floor = 1, x = NODE.x, z = NODE.z, rot = 2, tier = 1, config = 0 },
+			{ typeId = "belt", floor = 1, x = NODE.x + 1, z = NODE.z + 2, rot = 2, tier = 1, config = 0 },
+		})
+		local world = savekit.simOf(session).world()
+		local plotIndex = session.plots.getPlot(player)
+		local before = world:tick(plotIndex)
+		local other = session:join()
+		session:run(2)
+		expect(dataOf(session, other)).toBe(nil)
+		expect(world:tick(plotIndex)).toBeCloseTo(before + 20, 1)
+	end)
+
+	it("is written at the finale, too", function()
+		local disk: Table = {}
+		local session = start({ disk = disk })
+		local player = join(session)
+		local progress = session.server("src/server/play/ProgressService")
+		local recore = session.server("src/server/play/RecoreService").recore
+		while dataOf(session, player).progress.beacon == 0 do
+			-- Past layer 4 the way down is a Recore.
+			assert(progress.completeQuest(player) or recore(player), "stuck")
+		end
+		expect(disk[KEY].data.progress.beacon).toBe(1)
 	end)
 
 	it("moves between servers", function()
@@ -323,6 +374,179 @@ describe("a save in a data store", function()
 		expect(walletOf(clouds).cash).toBe(500)
 	end)
 
+	-- Leaves with $900 while the data stores are down, having last been saved with $500. The last save is tried again
+	-- further and further apart, so there are seconds when the stores are back and it hasn't been.
+	local function leaveUnsaved(clouds: any, session: any)
+		local player = enter(session)
+		dataOf(session, player).wallet.cash = 500
+		saveNow(session, player)
+		session:run(1)
+		dataOf(session, player).wallet.cash = 900
+		clouds.isDown = true
+		session:leave(player)
+		session:run(8)
+		clouds.isDown = false
+		expect(walletOf(clouds).cash).toBe(500)
+	end
+
+	it("is as they left it when they come back before the last save got through", function()
+		local clouds: any = cloud.new()
+		local session = start({ cloud = clouds, quiet = true })
+		leaveUnsaved(clouds, session)
+		local again = enter(session, 1)
+		expect(dataOf(session, again).wallet.cash).toBe(900)
+		-- It is written at once, and the save from before can't undo what they do next.
+		expect(walletOf(clouds).cash).toBe(900)
+		dataOf(session, again).wallet.cash = 1000
+		saveNow(session, again)
+		session:run(60)
+		expect(walletOf(clouds).cash).toBe(1000)
+		session:leave(again)
+		session:run(2)
+		expect(dataOf(session, (enter(session, 1))).wallet.cash).toBe(1000)
+	end)
+
+	it("is as they left it when they come back before then, and leave again as it opens", function()
+		local clouds: any = cloud.new()
+		local session = start({ cloud = clouds, quiet = true })
+		leaveUnsaved(clouds, session)
+		-- The data store has given it to this visit, but this server hasn't heard yet.
+		clouds.replySeconds = 0.3
+		local hasty = session:join(1)
+		session:run(0.35)
+		session:leave(hasty)
+		session:run(60)
+		expect(walletOf(clouds).cash).toBe(900)
+		expect(clouds:read(1).MetaData.ActiveSession).toBe(nil)
+		expect(dataOf(session, (enter(session, 1))).wallet.cash).toBe(900)
+	end)
+
+	it("is as they left it when the answer to opening it is lost", function()
+		local clouds: any = cloud.new()
+		local session = start({ cloud = clouds, quiet = true })
+		leaveUnsaved(clouds, session)
+		-- It's opened, but the data store says that failed, so it's opened again.
+		clouds.lostReplies = 1
+		local again = session:join(1)
+		session:run(10)
+		expect(clouds:read(1).MetaData.SessionLoadCount).toBe(3)
+		expect(dataOf(session, again).wallet.cash).toBe(900)
+		expect(walletOf(clouds).cash).toBe(900)
+	end)
+
+	it("is as they left it when the answers to a save and to opening it are lost", function()
+		local clouds: any = cloud.new()
+		local session = start({ cloud = clouds, quiet = true })
+		local player = enter(session)
+		dataOf(session, player).wallet.cash = 500
+		clouds.lostReplies = 1
+		saveNow(session, player)
+		session:run(1)
+		dataOf(session, player).wallet.cash = 900
+		clouds.isDown = true
+		session:leave(player)
+		session:run(8)
+		clouds.isDown = false
+		expect(walletOf(clouds).cash).toBe(500)
+		clouds.lostReplies = 1
+		local again = session:join(1)
+		session:run(10)
+		expect(dataOf(session, again).wallet.cash).toBe(900)
+	end)
+
+	it("is as they left it when they come back again after opening it took too long", function()
+		local clouds: any = cloud.new()
+		local session = start({ cloud = clouds, quiet = true })
+		leaveUnsaved(clouds, session)
+		clouds.replySeconds = 125
+		local late = session:join(1)
+		session:run(130)
+		clouds.replySeconds = 0
+		session:run(130)
+		expect(late.kicked).toBe(Strings.save.loadFailed)
+		expect(dataOf(session, (enter(session, 1))).wallet.cash).toBe(900)
+	end)
+
+	it("is as they left it when a save before the last is only answered after they leave", function()
+		local clouds: any = cloud.new()
+		local session = start({ cloud = clouds, quiet = true })
+		local player = enter(session)
+		dataOf(session, player).wallet.cash = 500
+		clouds.replySeconds = 0.5
+		saveNow(session, player)
+		session:run(0.4)
+		dataOf(session, player).wallet.cash = 900
+		session:leave(player)
+		clouds.isDown = true
+		session:run(6)
+		clouds.isDown = false
+		clouds.replySeconds = 0
+		expect(walletOf(clouds).cash).toBe(500)
+		expect(dataOf(session, (enter(session, 1))).wallet.cash).toBe(900)
+	end)
+
+	it("from another server since then is used instead of the one that didn't get through", function()
+		local clouds: any = cloud.new()
+		local a = start({ cloud = clouds, quiet = true })
+		local b = start({ cloud = clouds, quiet = true })
+		leaveUnsaved(clouds, a)
+		-- The first server is frozen all this while.
+		local there = b:join(1)
+		b:run(80)
+		expect(dataOf(b, there).wallet.cash).toBe(500)
+		dataOf(b, there).wallet.cash = 600
+		b:leave(there)
+		b:run(2)
+		expect(dataOf(a, (enter(a, 1))).wallet.cash).toBe(600)
+	end)
+
+	it("that didn't get through is only kept while it may be needed", function()
+		local function isKept(session: any): boolean
+			return next(session.server("src/server/save/ProfileSaves").unsaved) ~= nil
+		end
+		-- It gets through.
+		local clouds: any = cloud.new()
+		local a = start({ cloud = clouds, quiet = true })
+		leaveUnsaved(clouds, a)
+		expect(isKept(a)).toBe(true)
+		a:run(30)
+		expect(walletOf(clouds).cash).toBe(900)
+		expect(isKept(a)).toBe(false)
+
+		-- Another server has the save by the time it's tried again, whether or not that one has saved since.
+		for _, saves in { false, true } do
+			clouds = cloud.new()
+			a = start({ cloud = clouds, quiet = true })
+			local b = start({ cloud = clouds, quiet = true })
+			leaveUnsaved(clouds, a)
+			local there = b:join(1)
+			b:run(80)
+			if saves then
+				b:leave(there)
+				b:run(2)
+			end
+			expect(isKept(a)).toBe(true)
+			a:run(30)
+			expect(isKept(a)).toBe(false)
+			expect(walletOf(clouds).cash).toBe(500)
+		end
+	end)
+
+	it("opens when they leave while it is opening, and come straight back", function()
+		local clouds: any = cloud.new()
+		local session = start({ cloud = clouds })
+		local player = enter(session)
+		dataOf(session, player).wallet.cash = 500
+		session:leave(player)
+		session:run(2)
+		local hasty = session:join(1)
+		session:run(0.1)
+		session:leave(hasty)
+		local again = enter(session, 1)
+		expect(again.kicked).toBe(nil)
+		expect(dataOf(session, again).wallet.cash).toBe(500)
+	end)
+
 	it("from a newer version of the game is left alone", function()
 		local clouds: any = cloud.new()
 		local session = start({ cloud = clouds, quiet = true })
@@ -331,11 +555,27 @@ describe("a save in a data store", function()
 		dataOf(session, player).wallet.cash = 500
 		session:leave(player)
 		session:run(2)
+		local before = clouds:read(1).Data
 		local again = enter(session, 1)
 		expect(again.kicked).toBe(Strings.save.tooNew)
 		session:run(2)
-		expect(clouds:read(1).Data.version).toBe(99)
-		expect(walletOf(clouds).cash).toBe(500)
+		expect(before.version).toBe(99)
+		expect(clouds:read(1).Data).toEqual(before)
 		expect(clouds:read(1).MetaData.ActiveSession).toBe(nil)
+	end)
+
+	it("is as they left it when a server too old for it turned them away in between", function()
+		local clouds: any = cloud.new()
+		local new = start({ cloud = clouds, quiet = true })
+		local shape = new.server("src/server/save/SaveShape")
+		shape.VERSION += 1
+		local old = start({ cloud = clouds, quiet = true })
+		leaveUnsaved(clouds, new)
+		-- The newer server can't get through all this while.
+		local there = old:join(1)
+		old:run(80)
+		expect(there.kicked).toBe(Strings.save.tooNew)
+		expect(walletOf(clouds).cash).toBe(500)
+		expect(dataOf(new, (enter(new, 1))).wallet.cash).toBe(900)
 	end)
 end)

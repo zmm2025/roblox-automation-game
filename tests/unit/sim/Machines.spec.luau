@@ -634,6 +634,20 @@ describe("status", function()
 		expect((world:view(1, simkit.id(world, 4, 4)))).toBe("IdleNoInput")
 	end)
 
+	it("names the input of what it made last, out of several that take what it holds", function()
+		for _, last in { "prism_ore", "glowglass" } do
+			local world = simkit.world(Content, { put("assembler", 4, 4, S) })
+			feed(world, 4, 4, "prism_lens")
+			feed(world, 4, 4, last)
+			simkit.steps(world, 400)
+			feed(world, 4, 4, "prism_lens")
+			world:step()
+			local status, _, _, _, item = world:view(1, simkit.id(world, 4, 4))
+			expect(status).toBe("IdleNoInput")
+			expect(item).toBe(last)
+		end
+	end)
+
 	it("names what it can't use while it works on something else", function()
 		local nodes = { { x = 4, z = 4, item = "ore" }, { x = 12, z = 0, item = "geode" } }
 		local layout = join(
@@ -696,6 +710,43 @@ describe("variants", function()
 		simkit.steps(world, 45)
 		expect(world:drainStats(1).soldCount).toEqual({ ore = { golden = 1, none = 1 } })
 	end)
+
+	-- What a drill with a golden item due digs once it is moved, and with what variant.
+	local function movedTo(nodes: { any }, x: number, rot: number, before: number?): Types.Counts
+		local world = simkit.world(simkit.content(nodes), { put("drill", 4, 4, S) })
+		local id = simkit.id(world, 4, 4)
+		simkit.steps(world, before or 0)
+		world:drainStats(1)
+		world:apply(1, { kind = "SetNextVariant", drillId = id, variant = "golden" })
+		world:apply(1, { kind = "Move", id = id, floor = 1, x = x, z = 4, rot = rot })
+		local counts: Types.Counts = {}
+		while next(counts) == nil do
+			world:step()
+			counts = world:drainStats(1).produced
+		end
+		return counts
+	end
+
+	it("can't be carried to another ore by moving the drill", function()
+		local nodes =
+			{ { x = 4, z = 4, item = "ore" }, { x = 8, z = 4, item = "geode" }, { x = 12, z = 4, item = "ore" } }
+		expect(movedTo(nodes, 8, S)).toEqual({ geode = { none = 1 } })
+		expect(movedTo(nodes, 12, S)).toEqual({ ore = { golden = 1 } })
+		expect(movedTo(nodes, 4, E)).toEqual({ ore = { golden = 1 } })
+	end)
+
+	it("stay on the item they were for when a drill moves on a mixed vein", function()
+		local cycle = { "geode", "ore", "ore" }
+		local nodes: { any } = {
+			{ x = 4, z = 4, item = "ore", cycle = cycle },
+			{ x = 8, z = 4, item = "ore", cycle = table.clone(cycle) },
+			{ x = 12, z = 4, item = "ore" },
+		}
+		-- One geode is dug first, so an ore is next.
+		expect(movedTo(nodes, 4, E, 35)).toEqual({ ore = { golden = 1 } })
+		expect(movedTo(nodes, 8, S, 35)).toEqual({ ore = { golden = 1 } })
+		expect(movedTo(nodes, 12, S, 35)).toEqual({ ore = { none = 1 } })
+	end)
 end)
 
 describe("rolled outputs", function()
@@ -718,6 +769,52 @@ describe("rolled outputs", function()
 	it("are the same for the same plot", function()
 		expect(rolls(7, 1000)).toBe(rolls(7, 1000))
 		expect(rolls(7, 1000) == rolls(8, 1000)).toBe(false)
+	end)
+
+	-- What a cracker makes when it is placed after so many belts that were put down and taken up again.
+	local function placedAfter(belts: number, replaced: boolean?): string
+		local world = simkit.world(simkit.content({ { x = 11, z = 16, item = "geode" } }), {
+			put("drill", 11, 16, S, { tier = 3 }),
+			put("belt", 13, 20, S),
+			put("belt", 13, 21, S),
+		}, 7)
+		local function apply(command: any)
+			world:apply(1, command)
+		end
+		for _ = 1, belts do
+			local id = world.plots[1].nextId
+			apply({ kind = "Place", typeId = "belt", floor = 1, x = 2, z = 2, rot = N })
+			apply({ kind = "Remove", id = id })
+			world:step()
+			world:drainStats(1)
+		end
+		local cracker = { kind = "Place", typeId = "cracker", floor = 1, x = 12, z = 18, rot = S }
+		apply(cracker)
+		local gems = {}
+		while #gems < 40 do
+			world:step()
+			for item, variants in world:drainStats(1).produced do
+				if item ~= "geode" then
+					for _ = 1, simkit.total({ [item] = variants }, item) do
+						table.insert(gems, if item == "gem_a" then "a" else "b")
+					end
+					if replaced then
+						apply({ kind = "Remove", id = simkit.id(world, 12, 18) })
+						apply(cracker)
+					end
+				end
+			end
+		end
+		return table.concat(gems)
+	end
+
+	it("can't be changed by placing a cracker again, or by using up building numbers first", function()
+		local usual = placedAfter(0)
+		expect(string.find(usual, "a") ~= nil and string.find(usual, "b") ~= nil).toBe(true)
+		for _, belts in { 1, 2, 3 } do
+			expect(placedAfter(belts)).toBe(usual)
+		end
+		expect(placedAfter(0, true)).toBe(usual)
 	end)
 
 	it("follow their weights", function()

@@ -57,13 +57,15 @@ local SimClient = {}
 -- Fires with (plotIndex) when a plot gets an owner, and when it loses them. Everything on it goes too.
 SimClient.plotAdded = (Signal.new() :: any) :: Event<number>
 SimClient.plotRemoved = (Signal.new() :: any) :: Event<number>
+-- Fires with (plotIndex) when a plot starts over with nothing on it, as after a Recore: its layers are shut again.
+SimClient.plotReset = (Signal.new() :: any) :: Event<number>
 -- Fires with (plotIndex, events) each time a subscribed plot's simulation runs a tick.
 SimClient.ticked = (Signal.new() :: any) :: Event<number, { Types.Event }>
 -- Fires with (plotIndex) when a plot is now subscribed, and when its simulation is replaced to resync it. Everything on
 -- it may be different.
 SimClient.snapshotLoaded = (Signal.new() :: any) :: Event<number>
--- Fires with (plotIndex) when what is built on a plot that isn't subscribed has changed, or it has just stopped being
--- subscribed. See SimClient.layout.
+-- Fires with (plotIndex) when what is built on a plot that isn't subscribed or how many floors are open there has
+-- changed, or it has just stopped being subscribed. See SimClient.layout.
 SimClient.layoutChanged = (Signal.new() :: any) :: Event<number>
 
 local world = Sim.new(Content)
@@ -75,6 +77,8 @@ local plots: { [number]: Plot } = {}
 -- The tick being shown, with a fraction for the way to the next.
 local playhead: number? = nil
 local startedAt = 0
+-- When the server last sent something about a tick, on os.clock().
+local heardAt = 0
 local rangeCheckedAt = 0
 local resyncs = 0
 
@@ -84,6 +88,7 @@ end
 
 -- How late the server's news of a tick is, in ticks.
 local function noteAge(tick: number)
+	heardAt = os.clock()
 	local estimate = clock:estimate(workspace:GetServerTimeNow())
 	if estimate and os.clock() >= startedAt + SETTLE_SECONDS then
 		delay:observe(estimate - tick)
@@ -206,9 +211,17 @@ local function hearState(plotIndex: number, ownerUserId: number?, unlockedFloors
 	end
 	local plot = plots[plotIndex]
 	if plot then
+		-- A layout only comes once something is built, so a floor that opens has to count as a change by itself.
+		local isDifferent = plot.unlockedFloors ~= unlockedFloors
+		local isReset = unlockedFloors < plot.unlockedFloors
 		plot.unlockedFloors = unlockedFloors
-		if layout and plot.mirror == nil then
-			plot.layout = wire:unpackLayout(layout)
+		if isReset then
+			SimClient.plotReset:Fire(plotIndex)
+		end
+		if plot.mirror == nil and (layout or isDifferent) then
+			if layout then
+				plot.layout = wire:unpackLayout(layout)
+			end
 			SimClient.layoutChanged:Fire(plotIndex)
 		end
 		return
@@ -224,6 +237,18 @@ local function hearState(plotIndex: number, ownerUserId: number?, unlockedFloors
 	}
 	SimClient.plotAdded:Fire(plotIndex)
 	checkRange()
+end
+
+local function hearSnapshot(plotIndex: number, tick: number, snapshot: buffer)
+	local plot = plots[plotIndex]
+	local mirror = plot and plot.mirror
+	if mirror then
+		mirror:hearSnapshot(tick, snapshot)
+	elseif plot then
+		-- Asked for when the plot was somebody else's, and not wanted now. The server has to know, because it doesn't
+		-- send a plot's layout to anyone who is subscribed to it.
+		Net.Unsubscribe.fire({ plot = plotIndex })
+	end
 end
 
 local function hearCommands(plotIndex: number, tick: number, wired: { Wire.Command })
@@ -290,11 +315,16 @@ function SimClient.renderAlpha(plotIndex: number?): number
 	return if tick and playhead then math.clamp(playhead - tick, 0, 1) else 0
 end
 
--- Whether a plot's simulation has run a tick of the server's, and is right about what happened.
+-- Whether a plot's simulation has what the server did on a tick that had commands.
 function SimClient.hasRun(plotIndex: number, tick: number): boolean
 	local plot = plots[plotIndex]
 	local mirror = plot and plot.mirror
-	return mirror ~= nil and mirror.tick ~= nil and mirror.tick >= tick and not mirror.outOfStep
+	return mirror ~= nil and mirror:hasRun(tick)
+end
+
+-- How long ago the server last sent something. It sends its clock every second.
+function SimClient.silence(): number
+	return os.clock() - heardAt
 end
 
 -- For the debug overlay and tests.
@@ -358,10 +388,7 @@ function SimClient.start()
 		hearState(message.plot, message.ownerUserId, message.unlockedFloors, message.layout)
 	end)
 	Net.PlotSnapshot.on(function(message)
-		local plot = plots[message.plot]
-		if plot and plot.mirror then
-			plot.mirror:hearSnapshot(message.tick, message.snapshot)
-		end
+		hearSnapshot(message.plot, message.tick, message.snapshot)
 	end)
 	Net.PlotCommands.on(function(message)
 		hearCommands(message.plot, message.tick, message.commands :: any)

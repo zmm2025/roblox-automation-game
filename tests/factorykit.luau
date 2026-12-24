@@ -221,7 +221,7 @@ local function runOf(): Run
 	return assert(current, "no random factory is running")
 end
 
--- The same as EconomyService's, which can't run outside Roblox.
+-- The same as EconomyService's: a change there has to be made here too.
 local function priceOf(_player: any, changes: { any }): number
 	local total = 0
 	for _, change in changes do
@@ -1510,8 +1510,7 @@ local function setUp(run: Run)
 	end
 end
 
--- Whether the layout gives the same hash when placed in another order. Crackers go first, in the same order, since
--- their rolls depend on their ids.
+-- Whether the layout gives the same hash when placed in another order.
 local function checkOrder(run: Run)
 	local layout = run.world:layout(PLOT)
 	local floors = run.world:floors(PLOT)
@@ -1537,17 +1536,13 @@ local function checkOrder(run: Run)
 		end
 		return world
 	end
-	local crackers, rest = {}, {}
-	for _, entry in layout do
-		table.insert(if entry.typeId == "cracker" then crackers else rest, entry)
-	end
-	local shuffled = table.clone(rest)
+	local shuffled = table.clone(layout)
 	for i = #shuffled, 2, -1 do
 		local j = run.rng(1, i)
 		shuffled[i], shuffled[j] = shuffled[j], shuffled[i]
 	end
-	local first = build(table.move(rest, 1, #rest, #crackers + 1, table.clone(crackers)))
-	local second = build(table.move(shuffled, 1, #shuffled, #crackers + 1, table.clone(crackers)))
+	local first = build(layout)
+	local second = build(shuffled)
 	check(first:hash(PLOT) == second:hash(PLOT), "order", function()
 		return `{#layout} buildings: {first:hash(PLOT)} in the order placed, {second:hash(PLOT)} shuffled`
 	end)

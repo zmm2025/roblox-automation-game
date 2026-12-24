@@ -48,7 +48,7 @@ Everything here is data, not code: items, buildings, recipes, nodes, quests, and
 | `prismatic` (Prismatic) | 500 | 100 min |
 | `voidheart` (Cosmic) | 5,000 | 17 h |
 
-Variants are rolled by the server on a per-plot clock (exponential waiting times scaled by the player's luck) and applied to a random active drill's next item (whatever it produces next, including a Bolt Crystal on a mixed vein). The guaranteed first Shiny is forced onto the next ore when layer-1 Core Quest 3 reaches 5 of 10 Sun Bars (`sunstone_bar`), so the player sees it ride through the Forge and keep its shine.
+Variants are rolled by the server on a per-plot clock (exponential waiting times scaled by the player's luck) and applied to a random active drill's next item (whatever it produces next, including a Bolt Crystal on a mixed vein). The guaranteed first Shiny is forced onto the next ore when layer-1 Core Quest 3 reaches 5 of 10 Sun Bars (`sunstone_bar`), so the player sees it ride through the Forge and keep its shine. A player who leaves before a Drill has dug it gets it on their next visit, once the title has gone and the Offline Vault has been collected. A Drill takes one variant at a time, so with more due than there are free Drills, the rest wait.
 
 ## 3. Buildings
 
@@ -119,31 +119,31 @@ Node layouts (2 x 2 each, origin cell listed; the positions live in `src/shared/
 | 3 | 6 | Sell 200 `sun_prism` | Rarer gems in Geodes |  |
 | 3 | 7 | Sell 300 gems (any) | Forge Level 3 |  |
 | 3 | 8 | Sell 800 `glow_lantern` | **Breakthrough to layer 4** |  |
-| 4 | 1 | Sell 150 `ember_ore` | Pickaxe Power level 6 and Bigger Bag levels 7 and 8 go on sale |  |
+| 4 | 1 | Sell 420 `ember_ore` | Pickaxe Power level 6 and Bigger Bag levels 7 and 8 go on sale |  |
 | 4 | 2 | Sell 600 `ember_ingot` | Generator |  |
 | 4 | 3 | Have 1 `generator` on the plot | Crafter Level 3 | generator |
-| 4 | 4 | Sell 500 `heat_engine` | Geode Cracker Level 3 |  |
+| 4 | 4 | Sell 375 `heat_engine` | Geode Cracker Level 3 |  |
 | 4 | 5 | Sell 5,000 `glowglass` | 7 more Core Boost levels go on sale | floor |
-| 4 | 6 | Sell 3,400 `ember_ingot` | Generator Level 2 |  |
+| 4 | 6 | Sell 3,000 `ember_ingot` | Generator Level 2 |  |
 | 4 | 7 | Have 5 `generator` at Level 2 or higher on the plot | 10 more Core Boost levels go on sale | upgrade |
 | 4 | 8 | Sell 1,000 `heat_engine` | **Recore**. Once there has been one, **Breakthrough to layer 5** instead |  |
-| 5 | 1 | Sell 140 `voltite_ore` | 10 more Core Boost levels go on sale |  |
-| 5 | 2 | Sell 320 `bolt_crystal` | Boosted recipe: double Volt Coils |  |
+| 5 | 1 | Sell 525 `voltite_ore` | 10 more Core Boost levels go on sale |  |
+| 5 | 2 | Sell 400 `bolt_crystal` | Boosted recipe: double Volt Coils |  |
 | 5 | 3 | Sell 1,900 `volt_coil` | 40 more Core Boost levels go on sale |  |
-| 5 | 4 | Sell 100 `storm_battery` | Boosted recipe: triple Magma Cells |  |
-| 5 | 5 | Sell 750 `magma_cell` | Pickaxe Power level 7 goes on sale | floor |
+| 5 | 4 | Sell 75 `storm_battery` | Boosted recipe: triple Magma Cells |  |
+| 5 | 5 | Sell 650 `magma_cell` | Pickaxe Power level 7 goes on sale | floor |
 | 5 | 6 | Sell 3,000 gems (any) | (Sparks only) |  |
-| 5 | 7 | Sell 4,400 `volt_coil` | 30 more Core Boost levels go on sale |  |
+| 5 | 7 | Sell 4,800 `volt_coil` | 30 more Core Boost levels go on sale |  |
 | 5 | 8 | Sell 1,100 `sun_prism` | Offline Vault level 4 goes on sale | floor |
-| 5 | 9 | Sell 950 `storm_battery` | **Breakthrough to layer 6** |  |
+| 5 | 9 | Sell 850 `storm_battery` | **Breakthrough to layer 6** |  |
 | 6 | 1 | Sell 210 `stardust` | Cargo Tubes |  |
-| 6 | 2 | Sell 800 `starsteel` | Pickaxe Power level 8 goes on sale |  |
-| 6 | 3 | Sell 350 `pocket_star` | 70 more Core Boost levels go on sale |  |
+| 6 | 2 | Sell 600 `starsteel` | Pickaxe Power level 8 goes on sale |  |
+| 6 | 3 | Sell 420 `pocket_star` | 70 more Core Boost levels go on sale |  |
 | 6 | 4 | Sell 6,500 gems (any) | Hyper Veins twice as often |  |
 | 6 | 5 | Sell 4,600 `sunstone_bar` | Boosted recipe: Double Starsteel | floor |
-| 6 | 6 | Sell 4,500 `starsteel` | Offline Vault level 5 goes on sale |  |
+| 6 | 6 | Sell 4,900 `starsteel` | Offline Vault level 5 goes on sale |  |
 | 6 | 7 | Sell 900 `pocket_star` | 40 more Core Boost levels go on sale |  |
-| 6 | 8 | Sell 8,000 `starsteel` | Generator Level 3 |  |
+| 6 | 8 | Sell 7,800 `starsteel` | Generator Level 3 |  |
 | 6 | 9 | Have 7 `generator` at Level 3 or higher on the plot | 20 more Core Boost levels go on sale | upgrade |
 | 6 | 10 | Sell 1,100 `pocket_star` | **Finale** |  |
 
@@ -170,7 +170,7 @@ Each quest has one goal: `sell {item, count, by?}` (with `by = "belt"`, only wha
 The numbers are in `content/Events.luau`.
 
 - **Rush Quests:** `270-330 s`~ after the last one's time ran out (or would have, if it was won early), an optional quest to sell N of the item the factory earns most from, in `180 s`. Only an item sold in each quarter of the last minute counts, so a rare drop sold once is never asked for, and every Gem counts as one item, "any Gem", valued as the cheapest Gem. It ends early on a Recore, and when nothing it asks for has sold for a minute; the client also clears one whose time is up even if the server's word is lost, and a player who rejoins never sees an old one. N is what the factory sold in the last minute, at that pace for the 3 minutes, times `0.95`, rounded up to a tidy number (at least `5`). An engaged player finishes it by keeping the factory running and pushing a little; one that runs out turns grey and says "Rush Quest missed" for `3 s`, with no penalty. Never in a new player's first `180 s`, nor while the guide is teaching layer 1, nor while an overcharge or Overdrive has the factory running fast or in the minute after, since that pace would ask for too many and pay too much. Pays Cash equal to `150 s` of the plot's income, rounded down to two figures from $1,000 up, and `3` Sparks.
-- **Server events:** every `600 s`, the first `300 s` after the server starts, one of these at random, never the same twice in a row. Each pays `5` Sparks for taking part when it ends, with its own small notice: everyone in the server for Gold Rush and Overdrive, and those who hit something for the other two, but never anyone who already got the Giant Geode's prize.
+- **Server events:** every `600 s`, the first `300 s` after the server starts, one of these at random, never the same twice in a row. Each pays `5` Sparks for taking part when it ends, with its own small notice: everyone in the server for Gold Rush and Overdrive, and those who hit something for the other two, but never anyone who already got the Giant Geode's prize. A player who wasn't told of the event is paid without the notice.
 
 | Event | Lasts | What it does |
 | --- | --- | --- |
@@ -304,8 +304,8 @@ Principles carried over from layers 1-3:
 - **New buildings — Cargo Tubes (`tube_in` Tube Launcher and `tube_out` Tube Catcher, each 1 x 1):** each building is set to one of eight colour channels (**Red**, **Orange**, **Yellow**, **Green**, **Cyan**, **Blue**, **Purple**, **Pink**); the ring on the model takes the channel colour. The Tube Launcher sucks an item up its glass tube with a whoosh, and it drops out of a Tube Catcher's tube on the same channel `1 s` (`10` ticks) later on any floor of the plot; nothing is drawn between them. Exits are served round-robin between a channel's Catchers, skipping any that cannot take the item this tick (like a Splitter); if none can, the item waits in the Launcher. Shares belt tiers for throughput, replacing multi-floor Item Lift chains. Each costs 300,000~.
 - **Double Starsteel:** a boosted Crafter recipe, 1 `stardust` + 1 `sunstone_bar` -> 2 `starsteel`, unlocked by layer 6's fifth quest, the visit back to layer 1 for Sun Bars. The Sun Bars come down in a Cargo Tube: a Tube Launcher on layer 1 at the end of a Sun Bar belt, and a Tube Catcher on the same channel on layer 6 into the Crafter, with Stardust on another side. No other Crafter recipe takes Stardust, so a Crafter given Stardust alone holds it and waits for a Sun Bar.
 - **Finale (layer 6 quest 10):** lights the player's personal **Star Beacon** monument on the Top Level (visible to everyone in the server), plays the biggest effect in the game, awards 500 Sparks~, and offers Recore 2 (more Core Shards, a bigger Core Drill, and each Recore after the finale raises the Star Beacon a tier — taller, brighter, new colour — for the whole server to see; no new layers in v1). The seven tiers are in `StarBeacon.luau`: height and width in studs, brightness, and colour. Each is a stocky tower, 40 studs high and 20 wide at tier 1 (2:1) up to 140 by 35 at tier 7 (4:1), and coloured all over: the glow is only an accent, the star stays gold, and tier 7 slowly cycles through the rainbow. Finishing layer 6 again after a Recore pays no more Sparks.
-- **How the finale plays (about 11 s):** the Core Drill surges, the camera rises up the shaft to the Top Level, the Beacon comes up out of its base a segment at a time, and the star ignites with a shockwave and a burst of every gem colour. Everyone else in the server sees the Beacon rise and a banner naming the player. The camera comes back, and a card counts up the Sparks and offers Recore again; it goes by itself and never blocks anything. The finale can be skipped after 2 s, and with reduced motion the camera stays put and everything happens at once. A Recore plays a shorter one (about 7 s): the Core Drill's crown grows, and the Beacon grows one segment and takes its new colour. A tier-k Beacon has k segments.
-- **The bigger Core Drill:** each of the first `5` Recores grows the Core Drill's crown on the Top Level a visible step (to 1.12, 1.22, 1.31, 1.39 and 1.46 times its size) and gives its glowing parts a new colour, with a collar of light around its foot (`Visuals.coreRecore`). It stands over the shaft, so it never covers a cell or the lift.
+- **How the finale plays (about 11 s):** the Core Drill surges, the camera rises up the shaft to the Top Level, the Beacon comes up out of its base a segment at a time, and the star ignites with a shockwave and a burst of every gem colour. Everyone else in the server sees the Beacon rise and a banner naming the player. The camera comes back, and a card counts up the Sparks and offers Recore again; it goes by itself and never blocks anything. The finale can be skipped after 2 s, and with reduced motion the camera stays put and everything happens at once. The camera goes up and down by the open shaft, never through a floor or the Core Drill, over the machines and round the Lifts, whose tubes reach the ceiling (`juice/ShaftPath`, tested with up to 6 Lifts on a floor; past about 12 a tube can very rarely still be in the way, for under `0.2 s`), well out from the ledges, looking down as it goes so that no slab or ledge is seen from below. The Core Drill never fades in a scene, and the pad on the Top Level that rides home and every sign and button over a pad or an Item Lift are hidden for its length. A Recore plays a shorter one (about 7 s): the Core Drill's crown grows, and the Beacon grows one segment and takes its new colour. A tier-k Beacon has k segments.
+- **The bigger Core Drill:** each of the first `5` Recores grows the Core Drill's crown on the Top Level a visible step (to 1.12, 1.22, 1.31, 1.39 and 1.46 times its size) and gives its glowing parts a new colour, with a collar of light round its widest ring (`Visuals.coreRecore`). It stands over the shaft, so it never covers a cell or the lift.
 - **Pacing target (active player):** 35 to 60 min. Ten goals near the six-minute limit can't fill 40, and always having something to do comes first.
 
 ## 10. Tuning constants
@@ -316,6 +316,8 @@ Principles carried over from layers 1-3:
 | Offline earnings rate (base) | 50% |
 | Offline earnings cap (base) | 8 h |
 | Offline Vault minimum away time | 60 s |
+| Most the last 2 minutes can raise the offline rate over the last 10 | x3 |
+| Left out of the offline rate after an overcharge or Overdrive ends | 30 s |
 | Collection luck bonus | +1% variant luck per 10 Collection entries found |
 | Friend Boost per friend | +10% cash and +10% variant luck |
 | Friend Boost maximum | +30% cash and +30% variant luck |

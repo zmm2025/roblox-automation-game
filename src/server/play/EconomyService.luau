@@ -6,6 +6,7 @@ local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local BuildPolicy = require(script.Parent.Parent.sim.BuildPolicy)
+local Content = require(ReplicatedStorage.Shared.content.Content)
 local FrameProbe = require(script.Parent.Parent.sim.FrameProbe)
 local Friends = require(script.Parent.Friends)
 local Grid = require(ReplicatedStorage.Shared.sim.Grid)
@@ -20,6 +21,7 @@ local SyncConfig = require(ReplicatedStorage.Shared.net.SyncConfig)
 local TokenBucket = require(script.Parent.Parent.sim.TokenBucket)
 local Types = require(ReplicatedStorage.Shared.sim.Types)
 local Upgrades = require(ReplicatedStorage.Shared.rules.Upgrades)
+local Vault = require(ReplicatedStorage.Shared.rules.Vault)
 local Wallet = require(ReplicatedStorage.Shared.rules.Wallet)
 
 type Event<T...> = {
@@ -36,9 +38,13 @@ type Account = {
 	sent: Message?,
 	-- How many more times to raise their lanes.
 	raising: number,
-	-- Until when, on os.clock(), something speeds their factory up for a while, so that what it earns isn't the offline
-	-- rate.
+	-- Until when, on os.clock(), something speeds their factory up for a while.
 	boostedUntil: number,
+	-- Until when what it earns isn't the offline rate: a little longer, for the goods still on its belts.
+	leftOutUntil: number,
+	-- What build requests have cost since the last tick, less what they paid back: how much more the factory would sell
+	-- for than it did then.
+	spent: number,
 }
 
 local TICK_SECONDS = 1 / Grid.TICKS_PER_SECOND
@@ -73,6 +79,33 @@ local function boosts(player: Player, data: PlayerData.Data): Wallet.Boosts
 	return { friends = Friends.count(player), levels = data.upgrades }
 end
 
+-- What the factory would sell for, or 0 if nothing in it can earn.
+local function worthOf(plotIndex: number): number
+	local layout = SimService.layout(plotIndex) :: { any }
+	return if Vault.canEarn(layout) then Prices.refundAll(layout, Prices.count(layout)) else 0
+end
+
+-- Tells the offline rate what the factory would sell for, if that has changed since the last tick.
+local function settle(account: Account, plotIndex: number?)
+	local spent, rate = account.spent, account.rate
+	account.spent = 0
+	if plotIndex == nil or not SimService.hasPlot(plotIndex) or (rate.worth and spent == 0) then
+		return
+	end
+	local now = os.clock()
+	if rate.worth and rate.worth > 0 and spent > 0 then
+		-- What a building costs is what it would sell for.
+		Wallet.standing(rate, now, rate.worth + spent)
+		return
+	end
+	local worth = worthOf(plotIndex)
+	if rate.worth == nil then
+		-- As they arrived, before anything they have already done.
+		Wallet.standing(rate, now, math.max(worth - spent, 0))
+	end
+	Wallet.standing(rate, now, worth)
+end
+
 local function payForSales(plotIndex: number, stats: Types.Stats)
 	local player = PlotService.getOwner(plotIndex)
 	local account = player and accounts[player]
@@ -80,9 +113,11 @@ local function payForSales(plotIndex: number, stats: Types.Stats)
 	if player == nil or account == nil or data == nil then
 		return
 	end
+	settle(account, plotIndex)
 	local _, steady = Wallet.earn(data.wallet, stats.soldCount, boosts(player, data))
 	local now = os.clock()
-	Wallet.record(account.rate, now, steady, TICK_SECONDS, now < account.boostedUntil)
+	local share = Wallet.madeSince(account.rate, stats.produced, stats.soldCount)
+	Wallet.record(account.rate, now, steady, TICK_SECONDS, now < account.leftOutUntil, share)
 	if next(stats.soldCount) then
 		EconomyService.sold:Fire(player, stats.soldCount, false)
 	end
@@ -102,11 +137,13 @@ end
 -- Rewards -------------------------------------------------------------------------------------------------------------
 
 -- Something speeds a player's factory up for so many seconds from now: a Hyper Vein's overcharge or an event. What it
--- earns meanwhile still shows, but doesn't count towards the offline rate.
+-- earns meanwhile, and just after, still shows, but doesn't count towards the offline rate.
 function EconomyService.markBoosted(player: Player, seconds: number)
 	local account = accounts[player]
 	if account then
-		account.boostedUntil = math.max(account.boostedUntil, os.clock() + seconds)
+		local endsAt = os.clock() + seconds
+		account.boostedUntil = math.max(account.boostedUntil, endsAt)
+		account.leftOutUntil = math.max(account.leftOutUntil, endsAt + Content.tuning.boostTailSeconds)
 	end
 end
 
@@ -155,6 +192,13 @@ local function priceOf(_player: Player, changes: { BuildPolicy.Change }): number
 	return total
 end
 
+local function noteSpent(player: Player, amount: number)
+	local account = accounts[player]
+	if account then
+		account.spent += amount
+	end
+end
+
 local policy: BuildPolicy.Policy = {
 	isUnlocked = function(player, typeId, tier)
 		local data = PlayerData.get(player)
@@ -169,12 +213,17 @@ local policy: BuildPolicy.Policy = {
 	price = priceOf,
 	charge = function(player, amount)
 		local data = PlayerData.get(player)
-		return data ~= nil and Wallet.spend(data.wallet, { currency = "cash", amount = amount })
+		if data == nil or not Wallet.spend(data.wallet, { currency = "cash", amount = amount }) then
+			return false
+		end
+		noteSpent(player, amount)
+		return true
 	end,
 	refund = function(player, amount)
 		local data = PlayerData.get(player)
 		if data then
 			Wallet.giveBack(data.wallet, amount)
+			noteSpent(player, -amount)
 		end
 	end,
 }
@@ -263,7 +312,10 @@ function EconomyService.restart(player: Player)
 		return
 	end
 	account.rate = Wallet.newRate(os.clock(), 0)
+	account.spent = 0
 	data.offlineRate = 0
+	data.offlineMean = 0
+	data.offlineSeconds = 0
 	for id in data.upgrades do
 		if Upgrades.resets(id) then
 			EconomyService.upgraded:Fire(player, id)
@@ -322,17 +374,21 @@ function EconomyService.init()
 	PlayerData.loaded:Connect(function(player, data)
 		local now = os.clock()
 		accounts[player] = {
-			rate = Wallet.newRate(now, data.offlineRate),
+			rate = Wallet.newRate(now, Wallet.carried(data.offlineRate, data.offlineMean, data.offlineSeconds)),
 			buying = TokenBucket.new(SyncConfig.BUY_LIMIT, now),
 			sent = nil,
 			raising = 0,
 			boostedUntil = 0,
+			leftOutUntil = 0,
+			spent = 0,
 		}
 	end)
 	PlayerData.saving:Connect(function(player, data)
 		local account = accounts[player]
 		if account then
+			settle(account, PlotService.getPlot(player))
 			data.offlineRate = Wallet.offlineRate(account.rate, os.clock())
+			data.offlineMean, data.offlineSeconds = Wallet.offlineMean(account.rate, os.clock())
 		end
 	end)
 	PlayerData.released:Connect(function(player)

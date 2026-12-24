@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { describe, findFaults } from "./align.mjs";
+import { describe, describeCovered, describeCuts, findCovered, findCuts, findFaults, read } from "./align.mjs";
 
 const box = (x, y, w, h) => ({ x, y, w, h });
 
@@ -34,6 +34,17 @@ const titleBar = (iconTop, iconSize, labelHeight) => ({
 	],
 });
 
+test("reads what was measured, giving each item its whole path, and says so when Studio cut it off", () => {
+	const text = JSON.stringify({
+		containers: [{ path: "Reward.Head", items: [{ name: "Icon" }], lines: [{ name: "Lines" }] }, { path: "Hud", items: [] }],
+	});
+	const [head] = read(text).containers;
+	assert.equal(head.items[0].path, "Reward.Head.Icon");
+	assert.equal(head.lines[0].path, "Reward.Head.Lines");
+	assert.throws(() => read(`{"containers":["${"x".repeat(100000)}`), /too much on the screen/);
+	assert.throws(() => read("attempt to index nil"), SyntaxError);
+});
+
 test("finds the title bar's icon above the bar's middle line, and beside its title", () => {
 	const result = findFaults(titleBar(32 - 38.4 - 4, 76.8, 62));
 	const whys = result.faults.map((fault) => `${fault.path.split(".").at(-1)} ${fault.why}`);
@@ -45,6 +56,17 @@ test("passes the title bar with its icon and title centred", () => {
 	const result = findFaults(titleBar(32 - 28.8, 57.6, 64));
 	assert.deepEqual(result.faults, []);
 	assert.ok(result.pairs >= 3);
+});
+
+test("leaves alone coins that fly past each other", () => {
+	const coin = (x, y) => ({ kind: "icon", path: "Overlay.Root.Coins.Icon", box: box(x, y, 36, 36), drawn: box(x, y, 36, 36) });
+	const flying = (path) => ({
+		items: 2,
+		containers: [{ path, box: box(0, 0, 1280, 720), items: [coin(100, 100), coin(150, 113)] }],
+	});
+	assert.equal(findFaults(flying("Overlay.Root.Coins")).faults.length, 0);
+	assert.equal(findFaults(flying("Hud.Root.CoinsUnder")).faults.length, 0);
+	assert.ok(findFaults(flying("Hud.Root.Row")).faults.length > 0);
 });
 
 test("leaves alone an icon over a caption, and left-aligned text across", () => {
@@ -113,4 +135,105 @@ test("finds a lone icon raised for a caption it doesn't have", () => {
 	assert.equal(faults.length, 1);
 	assert.equal(faults[0].axis, "y");
 	assert.match(faults[0].why, /^nudged/);
+});
+
+// The Upgrade button: an arrow beside a title over what it gives.
+const twoLines = (arrowTop) => {
+	const line = (name, y, h) => ({
+		kind: "text",
+		path: `Card.Upgrade.${name}`,
+		anchor: { x: 0, y: 0 },
+		alignX: "Left",
+		alignY: "Center",
+		box: box(60, y, 180, h),
+		drawn: box(60, y, 90, h),
+	});
+	return button([
+		{ kind: "icon", path: "Card.Upgrade.Icon", anchor: { x: 0, y: 0 }, box: box(20, arrowTop, 34, 34), drawn: box(20, arrowTop, 34, 34) },
+		line("Title", 10, 28),
+		line("Gives", 40, 22),
+	]);
+};
+
+test("takes two lines beside an icon as one block, and finds an icon off its middle", () => {
+	assert.deepEqual(findFaults(twoLines(36 - 17)).faults, []);
+	const high = findFaults(twoLines(34 - 17)).faults;
+	assert.deepEqual(
+		high.map(({ off, why }) => [off, why]),
+		[[-2, "beside Upgrade.Title and Upgrade.Gives"]],
+	);
+	// Level with neither line, nor with the two of them.
+	const higher = findFaults(twoLines(31 - 17)).faults;
+	assert.deepEqual(
+		higher.map(({ off, why }) => [off, why]),
+		[[7, "beside Upgrade.Title"]],
+	);
+});
+
+// The finale's reward: a star beside a title and what it pays, which are in a frame of their own.
+const finale = (off, alignY = "Center") => {
+	const measured = button([
+		{ kind: "icon", path: "Reward.Head.Icon", anchor: { x: 0, y: 0 }, box: box(0, 8 + off, 60, 60), drawn: box(2, 10 + off, 56, 56) },
+	]);
+	measured.containers[0].path = "Reward.Head";
+	measured.containers[0].lines = [
+		{ kind: "lines", path: "Reward.Head.Lines", alignX: "Left", alignY, box: box(72, 0, 300, 76), drawn: box(72, 1, 180, 75) },
+	];
+	return measured;
+};
+
+test("finds an icon off the middle of lines that are in a frame of their own", () => {
+	const passed = findFaults(finale(0));
+	assert.deepEqual(passed.faults, []);
+	assert.ok(passed.pairs > 0);
+	for (const off of [3, 8, 17]) {
+		assert.deepEqual(
+			findFaults(finale(off)).faults.map((fault) => [fault.axis, fault.off, fault.why]),
+			[["y", off - 0.5, "beside Head.Lines"]],
+		);
+	}
+	// Lines that start at the top were never meant to be level with it.
+	assert.equal(findFaults(finale(8, "Top")).pairs, 0);
+});
+
+test("lists the fades painted over an outline", () => {
+	const measured = {
+		outlines: {
+			fades: 4,
+			covered: [
+				{ path: "Window.QuestsBox.FadeBottom", over: "Window", past: 3.04 },
+				{ path: "Window.QuestsBox.FadeTop", over: "Window.Back", past: 0.3 },
+			],
+		},
+	};
+	const covered = findCovered(measured);
+	assert.deepEqual(covered, [{ path: "Window.QuestsBox.FadeBottom", over: "Window", past: 3 }]);
+	assert.equal(
+		describeCovered(covered, measured.outlines),
+		"Window.QuestsBox.FadeBottom: painted over the outline of Window, by 3 px\n1 of 4 fades painted over an outline.",
+	);
+});
+
+test("lists the outlines each edge cuts off, and lets a hair's breadth go", () => {
+	const list = "Screens.Shop.Upgrades";
+	const measured = {
+		outlines: {
+			measured: 40,
+			lists: 1,
+			cuts: [
+				{ path: `${list}.pickaxe_power`, clip: list, edge: "left", past: 3.75 },
+				{ path: `${list}.bigger_bag`, clip: list, edge: "left", past: 3.7 },
+				{ path: `${list}.core_boost`, clip: list, edge: "right", past: 0.2 },
+			],
+		},
+	};
+	const cuts = findCuts(measured);
+	assert.deepEqual(cuts, [
+		{ clip: list, edge: "left", past: 3.8, paths: [`${list}.pickaxe_power`, `${list}.bigger_bag`] },
+	]);
+	assert.match(
+		describeCuts(cuts, measured.outlines),
+		/^Screens\.Shop\.Upgrades: cuts off 2 outlines at its left edge, by up to 3\.8 px: pickaxe_power, bigger_bag\nOutlines cut off at 1 edge, of 40 /,
+	);
+	assert.match(describeCuts([], measured.outlines), /^Outlines cut off at 0 edges/);
 });

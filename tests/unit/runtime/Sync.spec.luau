@@ -1,6 +1,7 @@
 --!strict
 -- The server and its clients together.
 
+local SyncConfig = require("../../../src/shared/net/SyncConfig")
 local WorldConfig = require("../../../src/shared/WorldConfig")
 local harness = require("../../harness")
 local place = require("../../place")
@@ -334,6 +335,11 @@ describe("somebody else's plot", function()
 		expect(layouts.last).toEqual({ 1 })
 		expect(#simB.layout(1)).toBe(4)
 		expect(simB.renderAlpha(1)).toBe(0)
+
+		-- From there, they still see what is built.
+		buildA.place(put("belt", 3, 3, E))
+		session:run(4)
+		expect(#simB.layout(1)).toBe(5)
 	end)
 
 	it("sends its layout to players who are far away, every two seconds at most", function()
@@ -458,6 +464,20 @@ describe("resyncing", function()
 		expect(#simClient.layout(1)).toBe(4)
 	end)
 
+	it("holds a snapshot's own hash against the copy it brings, not the one it replaces", function()
+		-- What the server places itself comes as a snapshot. One of these is on a tick that has a hash.
+		for early = 0, SyncConfig.HASH_TICKS - 1 do
+			local session = place.start(LAG)
+			local _, simClient = newPlayer(session)
+			local simService = session.server(SIM_SERVICE)
+			session:run(1 + early / 10)
+			expect(#simService.place(1, LINE)).toBe(0)
+			session:run(12)
+			expectInStep(simClient, 1, 2)
+			expect(#simClient.layout(1)).toBe(#LINE)
+		end
+	end)
+
 	it("can't be asked for too often", function()
 		local session = place.start()
 		local player = newPlayer(session)
@@ -468,12 +488,35 @@ describe("resyncing", function()
 			client.RequestResync.fire({ plot = 1 })
 		end
 		session:run(0.1)
-		expect(session.server(SIM_SERVICE).refusals(player)).toEqual({ RateLimited = 96 })
+		expect(session.server(SIM_SERVICE).refusals(player)).toEqual({ RateLimited = 94 })
 		-- Nobody gets a plot they aren't subscribed to this way.
 		session:run(10)
 		client.RequestResync.fire({ plot = 2 })
 		client.RequestResync.fire({ plot = 77 })
 		session:run(1)
+	end)
+
+	it("is only sent as often as the limits let a player ask", function()
+		local limits: { [string]: { burst: number, perSecond: number } } = {
+			Subscribe = SyncConfig.SUBSCRIBE_LIMIT,
+			RequestResync = SyncConfig.RESYNC_LIMIT,
+		}
+		for name, limit in limits do
+			local session = place.start()
+			local player = newPlayer(session)
+			session:run(3)
+			local message = session.server("build/net/Server").PlotSnapshot
+			local fire, sent = message.fire, 0
+			message.fire = function(...)
+				sent += 1
+				fire(...)
+			end
+			for _ = 1, 40 do
+				player.client("build/net/Client")[name].fire({ plot = 1 })
+				session:run(0.1)
+			end
+			expect(sent > 0 and sent <= limit.burst + 4 * limit.perSecond + 1).toBe(true)
+		end
 	end)
 
 	it("recovers from a server that stops for a while", function()

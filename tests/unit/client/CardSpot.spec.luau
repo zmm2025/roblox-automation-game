@@ -34,6 +34,8 @@ local LANE = { regular = 330, compact = 220 }
 -- 0.7 times as big on a phone. See hud/InspectCard.
 local PART = { x = 300, y = 236 }
 local POINTED = { x = 300, y = 130 }
+-- The tallest for something pointed at: a Crafter's, with its two inputs one under the other and an Upgrade button.
+local CRAFTER = { x = 300, y = 218 }
 -- An ore rock's card, the shortest.
 local SHORT = { x = 300, y = 84 }
 local COMPACT = 0.7
@@ -197,7 +199,7 @@ describe("CardSpot", function()
 					{ x = hud.screen.x + 40, y = hud.screen.y - 10 },
 				}
 			do
-				for _, card in { POINTED, SHORT } do
+				for _, card in { CRAFTER, POINTED, SHORT } do
 					local size = sizeOf(hud, card)
 					local spot = CardSpot.beside(hud, size, point)
 					expect(table.concat(coveredBy(hud, spot, size), ", ")).toBe("")
@@ -212,7 +214,7 @@ describe("CardSpot", function()
 		end)
 	end
 
-	it("keeps the card by the pointer at the same offset, sliding along at the edges and never flipping", function()
+	it("keeps the card by the pointer at the same offset across the screen, sliding along at the edges", function()
 		for _, screen in SCREENS do
 			local hud = hudFor(screen, false)
 			local size = sizeOf(hud, POINTED)
@@ -244,7 +246,7 @@ describe("CardSpot", function()
 			-- The find card and the tip over the bar, in the middle, as hud/Lane stacks them.
 			local notices = { left = bar.left + 40, top = bar.top - 160, right = bar.right - 40, bottom = bar.top - 8 }
 			hud.extra = { notices }
-			local size = sizeOf(hud, POINTED)
+			local size = sizeOf(hud, CRAFTER)
 			for x = 0, hud.screen.x, 40 do
 				for _, y in { bar.top - 60, bar.top - 20, (bar.top + bar.bottom) / 2 } do
 					local spot = CardSpot.pointer(hud, size, { x = x, y = y })
@@ -264,7 +266,7 @@ describe("CardSpot", function()
 		for _, screen in SCREENS do
 			local hud = hudFor(screen, false)
 			local placed = hud.placed
-			local size = sizeOf(hud, POINTED)
+			local size = sizeOf(hud, CRAFTER)
 			for x = 0, 200, 20 do
 				for y = 0, hud.screen.y / 2, 20 do
 					local spot = CardSpot.pointer(hud, size, { x = x, y = y })
@@ -284,7 +286,7 @@ describe("CardSpot", function()
 		for _, screen in SCREENS do
 			local hud = hudFor(screen, false)
 			local placed = hud.placed
-			local size = sizeOf(hud, POINTED)
+			local size = sizeOf(hud, CRAFTER)
 			for x = 0, hud.screen.x, 40 do
 				for y = 0, hud.screen.y / 2, 20 do
 					local spot = CardSpot.pointer(hud, size, { x = x, y = y })
@@ -305,7 +307,7 @@ describe("CardSpot", function()
 			local hud = hudFor(screen, false)
 			local hammer = HudLayout.hammer(hud.compact, hud.screen.x, hud.screen.y, hud.jump)
 			hud.extra = { hammer }
-			local size = sizeOf(hud, POINTED)
+			local size = sizeOf(hud, CRAFTER)
 			for x = 0, hud.screen.x, 40 do
 				for y = hud.screen.y / 2, hud.screen.y, 20 do
 					local spot = CardSpot.pointer(hud, size, { x = x, y = y })
@@ -313,6 +315,55 @@ describe("CardSpot", function()
 						{ left = spot.left, top = spot.top, right = spot.left + size.x, bottom = spot.top + size.y }
 					if HudLayout.overlaps(card, hammer) then
 						error(`{screen.name}: the card at {x},{y} covers the hammer`)
+					end
+				end
+			end
+		end
+	end)
+
+	it("keeps a pointed-at card off the pointer, or says that it can't", function()
+		for _, screen in SCREENS do
+			for _, building in { false, true } do
+				local hud = hudFor(screen, building)
+				local bar = hud.placed.bar
+				-- The hammer, or a notice over the build bar.
+				hud.extra = if bar
+					then {
+						{
+							left = (hud.screen.x - hud.laneWidth) / 2,
+							top = bar.top - (if hud.compact then 68 else 98),
+							right = (hud.screen.x + hud.laneWidth) / 2,
+							bottom = bar.top - 8,
+						},
+					}
+					else { HudLayout.hammer(hud.compact, hud.screen.x, hud.screen.y, hud.jump) }
+				-- While building it has no Upgrade button.
+				local size = sizeOf(hud, if building then { x = CRAFTER.x, y = CRAFTER.y - 62 } else CRAFTER)
+				for x = 0, hud.screen.x, 30 do
+					for y = 0, hud.screen.y, 30 do
+						local isOnHud = false
+						for _, one in CardSpot.obstacles(hud) do
+							local isBanner = one == hud.placed.banner
+							if
+								not isBanner
+								and x >= one.left
+								and x <= one.right
+								and y >= one.top
+								and y <= one.bottom
+							then
+								isOnHud = true
+							end
+						end
+						local spot = CardSpot.pointer(hud, size, { x = x, y = y })
+						local isOver = x > spot.left
+							and x < spot.left + size.x
+							and y > spot.top
+							and y < spot.top + size.y
+						expect(spot.over == true).toBe(isOver)
+						expect(onScreen(hud, spot, size)).toBe(true)
+						if isOver and not isOnHud and not hud.compact then
+							error(`{screen.name}, building {building}: the card is over the pointer at {x},{y}`)
+						end
 					end
 				end
 			end
@@ -327,5 +378,14 @@ describe("CardSpot", function()
 		expect(CardSpot.onTheWay({ x = 600, y = 400 }, from, spot, size)).toBe(true)
 		expect(CardSpot.onTheWay({ x = 360, y = 300 }, from, spot, size)).toBe(false)
 		expect(CardSpot.onTheWay({ x = 450, y = 260 }, from, spot, size)).toBe(false)
+	end)
+
+	it("measures how far the pointer is from the card's nearest edge", function()
+		local size = { x = 300, y = 130 }
+		local spot = { left = 400, top = 200 }
+		expect(CardSpot.away({ x = 370, y = 250 }, spot, size)).toBe(30)
+		expect(CardSpot.away({ x = 370, y = 160 }, spot, size)).toBe(50)
+		expect(CardSpot.away({ x = 730, y = 370 }, spot, size)).toBe(50)
+		expect(CardSpot.away({ x = 500, y = 250 }, spot, size)).toBe(0)
 	end)
 end)

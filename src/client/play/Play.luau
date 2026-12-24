@@ -8,6 +8,7 @@ local BackedUpTip = require("./BackedUpTip")
 local CodexState = require("./CodexState")
 local EdgePointer = require("./EdgePointer")
 local EventWatch = require("./EventWatch")
+local Finale = require("../juice/Finale")
 local Focus = require("../input/Focus")
 local Net = require(ReplicatedStorage.Net)
 local Items = require(script.Parent.Parent.factory.Items)
@@ -17,6 +18,7 @@ local Pickaxe = require("./Pickaxe")
 local PlayerState = require("./PlayerState")
 local PowerWatch = require("./PowerWatch")
 local Presence = require("../state/Presence")
+local Quests = require("./Quests")
 local Remembered = require("../state/Remembered")
 local Reveals = require("./Reveals")
 local Sales = require("./Sales")
@@ -106,6 +108,13 @@ local function addDebugCommands()
 			Store.toast(text, "rare", "sparkle")
 		end
 	end)
+	-- Throws coins to the cash from a point on the screen, as shares of its width and height, as a big sale does there.
+	SimDebugClient.add("coins", function(x: number, y: number, count: number?)
+		local camera = workspace.CurrentCamera
+		if camera then
+			Store.throwCoins(camera.ViewportSize * Vector2.new(x, y), count or 12)
+		end
+	end)
 	-- What the notices show for a reward and for an event starting.
 	SimDebugClient.add("summary", function(title: string, cash: string, sparks: string?)
 		local parts: { Store.SummaryPart } = { { icon = "coin", text = cash } }
@@ -118,6 +127,10 @@ local function addDebugCommands()
 		Store.showBanner(title, text, "star", "pink")
 	end)
 	SimDebugClient.add("skipFinale", Store.skipFinale)
+	-- A camera scene by itself: "finale" or "recore".
+	SimDebugClient.add("scene", function(name: string)
+		task.spawn(Finale.rehearse, name)
+	end)
 	-- The finale's reward card, as the finale shows it, for tests of what may sit over it.
 	SimDebugClient.add("finaleReward", function(sparks: number?, tier: number?, seconds: number?)
 		Store.showFinaleReward(sparks or 50, tier or 1, seconds or 20)
@@ -213,6 +226,9 @@ local function addDebugCommands()
 	SimDebugClient.add("claimAll", function()
 		Net.ClaimAllRewards.fire()
 	end)
+	-- The Core Quest's two buttons: Claim, and Break through.
+	SimDebugClient.add("claimQuest", Quests.claim)
+	SimDebugClient.add("breakThrough", Quests.breakThrough)
 	-- Puts a gamepad's selection on the HUD as Select does, for checks without a controller.
 	SimDebugClient.add("focus", Focus.enter)
 end

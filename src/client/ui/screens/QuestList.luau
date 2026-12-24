@@ -13,7 +13,9 @@ local Label = require("../components/Label")
 local New = require("../New")
 local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
 local Pressable = require("../components/Pressable")
+local Progress = require(ReplicatedStorage.Shared.rules.Progress)
 local ProgressBar = require("../components/ProgressBar")
+local ScrollBox = require("../components/ScrollBox")
 local Shape = require("../components/Shape")
 local Store = require("../../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
@@ -23,8 +25,32 @@ local Vide = require(ReplicatedStorage.Packages.Vide)
 local Viewport = require("../Viewport")
 local Wording = require("../Wording")
 
-local REGULAR = { row = 56, gap = 6, icon = 40, text = 22, small = 17, badge = 34, arrow = 44, head = 48, reward = 34 }
-local COMPACT = { row = 36, gap = 4, icon = 26, text = 15, small = 12, badge = 22, arrow = 30, head = 32, reward = 22 }
+local REGULAR = {
+	row = 56,
+	gap = 6,
+	icon = 40,
+	text = 22,
+	small = 17,
+	badge = 34,
+	arrow = 44,
+	head = 48,
+	reward = 34,
+	pad = 18,
+	top = 8,
+}
+local COMPACT = {
+	row = 36,
+	gap = 4,
+	icon = 26,
+	text = 15,
+	small = 12,
+	badge = 22,
+	arrow = 30,
+	head = 32,
+	reward = 22,
+	pad = 10,
+	top = 6,
+}
 
 type State = "done" | "now" | "later"
 
@@ -43,14 +69,12 @@ local function goalCount(goal: any): string
 		else Text.fill(words.count, { count = count })
 end
 
--- The icons of what a quest unlocks. A Recore is only said where the layer under stays shut, so it isn't here.
+-- The icons of what a quest unlocks: the layer under, or the Recore while that layer stays shut.
 local function rewardIcons(quest: any): { string }
 	local icons = {}
-	for _, unlock in quest.unlocks do
-		if unlock.kind ~= "recore" then
-			local _, icon = Wording.reward(Wording.rewardKey(unlock))
-			table.insert(icons, icon)
-		end
+	for _, unlock in Progress.unlocksOf(quest, Store.recore().count) do
+		local _, icon = Wording.reward(Wording.rewardKey(unlock))
+		table.insert(icons, icon)
 	end
 	return icons
 end
@@ -104,8 +128,8 @@ return function(): any
 	local function row(layer: number, number: number, quest: any): any
 		local state = stateOf(layer, number)
 		local order = Store.order()
-		-- One goal a quest.
-		local goals = { quest.goal }
+		-- One goal a quest. It asks for less on a layer cleared before a Recore.
+		local goals = { Progress.goalOf(layer, number, Store.recore().cleared) }
 		local fill = if state == "now"
 			then Theme.fills.gold
 			elseif state == "done" then Theme.fills.panelDeep
@@ -215,7 +239,7 @@ return function(): any
 		return New("Frame")({
 			Name = `Quest{number}`,
 			LayoutOrder = number,
-			Size = UDim2.new(1, -14, 0, layout.row),
+			Size = UDim2.new(1, 0, 0, layout.row),
 			BackgroundColor3 = Theme.colors.white,
 			Shape.corner(layout.row * 0.3),
 			Shape.fill(fill),
@@ -228,6 +252,13 @@ return function(): any
 		Name = "QuestList",
 		BackgroundTransparency = 1,
 		Size = UDim2.fromScale(1, 1),
+		-- In from the window's edges, so that the rows and the scroll bar stay inside its rounded corners.
+		New("UIPadding")({
+			PaddingTop = UDim.new(0, layout.top),
+			PaddingLeft = UDim.new(0, layout.pad),
+			PaddingRight = UDim.new(0, layout.pad),
+			PaddingBottom = UDim.new(0, layout.pad),
+		}),
 		New("UIListLayout")({
 			HorizontalAlignment = Enum.HorizontalAlignment.Center,
 			Padding = UDim.new(0, layout.gap),
@@ -263,18 +294,23 @@ return function(): any
 			}),
 			arrow("On", 1, 0),
 		}),
-		New("ScrollingFrame")({
-			Name = "Quests",
-			BackgroundTransparency = 1,
-			BorderSizePixel = 0,
+		ScrollBox.View({
+			Name = "QuestsBox",
+			radius = 0,
+			thickness = 8,
 			LayoutOrder = 2,
 			Size = UDim2.new(1, 0, 1, -layout.head - layout.gap),
-			CanvasSize = UDim2.new(),
-			AutomaticCanvasSize = Enum.AutomaticSize.Y,
-			ScrollBarThickness = 8,
-			ScrollBarImageColor3 = Theme.colors.muted,
-			ScrollingDirection = Enum.ScrollingDirection.Y,
-			New("UIPadding")({ PaddingTop = UDim.new(0, 2), PaddingBottom = UDim.new(0, 4) }),
+			-- The rows never swell and can't be selected, so they need no more room than this for their outlines. The
+			-- fades are as wide and as high as the room: more would put them over the window's outline at the left, and
+			-- over the bottom of the arrows at the top.
+			pad = { top = Theme.stroke.thick, right = Theme.stroke.thick, bottom = Theme.stroke.thick },
+			bleed = { left = Theme.stroke.thick, top = Theme.stroke.thick, right = Theme.stroke.thick },
+			-- The window's own colour where the box's edges are.
+			fade = {
+				top = Theme.fills.panel.top:Lerp(Theme.fills.panel.bottom, 0.15),
+				bottom = Theme.fills.panel.bottom:Lerp(Theme.fills.panel.top, 0.05),
+			},
+			frame = { Name = "Quests" },
 			New("UIListLayout")({
 				Padding = UDim.new(0, layout.gap),
 				SortOrder = Enum.SortOrder.LayoutOrder,
@@ -284,6 +320,7 @@ return function(): any
 				-- Redrawn as the quests move on.
 				Store.quest()
 				Store.order()
+				Store.recore()
 				local rows = {}
 				local quests: { any } = Content.quests[layer] or {}
 				for number, quest in quests do

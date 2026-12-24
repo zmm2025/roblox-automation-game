@@ -717,9 +717,22 @@ local function disc(x: number, z: number, size: number, look: any): Trim
 	return one
 end
 
+-- Whether a flat shape lies wholly inside a rectangle of cells.
+local function isInside(one: Trim, rect: WorldConfig.CellRect): boolean
+	local cell = WorldConfig.CELL
+	local cos, sin = math.abs(math.cos(one.yaw)), math.abs(math.sin(one.yaw))
+	local reachX = (one.sizeX * cos + one.sizeZ * sin) / 2
+	local reachZ = (one.sizeX * sin + one.sizeZ * cos) / 2
+	return one.x - reachX >= rect.x0 * cell
+		and one.x + reachX <= (rect.x1 + 1) * cell
+		and one.z - reachZ >= rect.z0 * cell
+		and one.z + reachZ <= (rect.z1 + 1) * cell
+end
+
 -- What is laid over an open floor's build grid, so that each layer's floor has its own pattern: flagstones in the
 -- mine, leaves in the hollow, a burst of cracks in the rift, rivers of lava in the furnace, riveted deck plates in the
 -- vault, and a star chart in the core. All of it is flat, no more than 0.07 studs over the floor, and never solid.
+-- What lies wholly within the Core's cells or the lift pad's is left out, as they stand on top of it.
 function Scenery.ground(plotIndex: number, floor: number): { Trim }
 	local random = randomOf(seedOf(plotIndex, floor) + 70)
 	local list: { Trim } = {}
@@ -842,9 +855,14 @@ function Scenery.ground(plotIndex: number, floor: number): { Trim }
 			{ { 22, 62 }, { 30, 72 }, { 42, 66 } },
 		}
 		for _, constellation in stars do
+			local first, last = constellation[1], constellation[#constellation]
+			local isClosed = first[1] == last[1] and first[2] == last[2]
 			for i, star in constellation do
-				table.insert(list, disc(star[1], star[2], 1.8, { color = "accent", material = "Neon", y = 0.02 }))
 				local nextStar = constellation[i + 1]
+				-- One that ends where it began has that star already.
+				if nextStar or not isClosed then
+					table.insert(list, disc(star[1], star[2], 1.8, { color = "accent", material = "Neon", y = 0.02 }))
+				end
 				if nextStar then
 					table.insert(
 						list,
@@ -865,7 +883,13 @@ function Scenery.ground(plotIndex: number, floor: number): { Trim }
 			one.yaw = -one.yaw
 		end
 	end
-	return list
+	local seen: { Trim } = {}
+	for _, one in list do
+		if not isInside(one, WorldConfig.CORE) and not isInside(one, WorldConfig.LIFT_PAD) then
+			table.insert(seen, one)
+		end
+	end
+	return seen
 end
 
 -- What grows out of one of the shaft's corner pillars in a layer. These are in the corner's own axes instead: x to the
