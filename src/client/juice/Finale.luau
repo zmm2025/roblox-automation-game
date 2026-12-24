@@ -14,6 +14,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local CameraHold = require(script.Parent.Parent.camera.CameraHold)
 local Comfort = require("../state/Comfort")
 local Content = require(ReplicatedStorage.Shared.content.Content)
 local CoreGlow = require(script.Parent.CoreGlow)
@@ -253,7 +254,7 @@ local function cinematic(tier: number, returnSeconds: number, story: Story)
 	if camera == nil then
 		return
 	end
-	local typeBefore, fieldBefore = camera.CameraType, camera.FieldOfView
+	local fieldBefore = CameraHold.field()
 	local home = camera.CFrame
 	local startRoot = rootOf()
 	local stoodAt = if startRoot then startRoot.Position else nil
@@ -261,7 +262,7 @@ local function cinematic(tier: number, returnSeconds: number, story: Story)
 	Store.setCinematic({ layer = 1, stage = "finale" })
 	Store.setFinale({ canSkip = false, lit = false, tier = tier })
 	setControls(false)
-	camera.CameraType = Enum.CameraType.Scriptable
+	CameraHold.take("finale")
 
 	local ok, message: any = pcall(story, camera, run)
 
@@ -291,8 +292,7 @@ local function cinematic(tier: number, returnSeconds: number, story: Story)
 		camera.CFrame = back
 	end
 	Shake.setRumble(0)
-	camera.FieldOfView = fieldBefore
-	camera.CameraType = if typeBefore == Enum.CameraType.Scriptable then Enum.CameraType.Custom else typeBefore
+	CameraHold.give("finale")
 	setControls(true)
 	Store.setFinale(nil)
 	Store.setCinematic(nil)
