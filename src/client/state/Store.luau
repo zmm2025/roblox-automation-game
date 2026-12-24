@@ -11,6 +11,7 @@ local MomentQueue = require("./MomentQueue")
 local NoticeOrder = require("./NoticeOrder")
 local NoticeQueue = require("./NoticeQueue")
 local NoticeTurn = require("./NoticeTurn")
+local Orders = require("./Orders")
 local Presence = require("./Presence")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Text = require(ReplicatedStorage.Shared.util.Text)
@@ -18,32 +19,7 @@ local Vide = require(ReplicatedStorage.Packages.Vide)
 
 local source = Vide.source
 
-export type Order = {
-	-- What kind of goal it is, which says how to word it: "sell", "sellTag" or "have".
-	titleKey: "sell" | "sellTag" | "have",
-	-- The item to sell, the tag for "sellTag", or the building for "have". Its icon is the card's.
-	itemId: string,
-	progress: number,
-	goal: number,
-	-- Only what a belt brings to the Core Drill counts, not what the player carries there.
-	by: "belt"?,
-	-- The Level that buildings must be at, for a "have" goal.
-	tier: number?,
-	-- What it unlocks: a building id, a building and tier ("drill_mk2"), or a layer ("layer_2"). See Wording.rewardKey.
-	rewardKey: string?,
-	-- Everything it unlocks, the same way, `rewardKey` first.
-	rewardKeys: { string }?,
-	-- Its target is met, and it waits for the player to claim it.
-	claimable: boolean?,
-	-- The layer's quests are all claimed, and the next layer, `nextLayer`, waits for the player to break through.
-	ready: boolean?,
-	nextLayer: number?,
-	-- The layer's quests are all claimed, but `nextLayer` stays shut until the player Recores: the card says so.
-	recore: boolean?,
-	-- Which of the layer's quests this is, and how many the layer has.
-	number: number?,
-	total: number?,
-}
+export type Order = Orders.Order
 
 export type Tool = "place" | "remove" | "move" | "upgrade" | "clear"
 
@@ -63,7 +39,7 @@ export type BuildTarget = {
 
 -- Where the player stands on the Recore: how many there have been, whether one can be done now, and the Star Beacon's
 -- tier (0 before the finale).
-export type RecoreState = { count: number, ready: boolean, beacon: number }
+export type RecoreState = { count: number, cleared: number, ready: boolean, beacon: number }
 
 -- What it would take to build a floor again from its blueprint: the price of what can be paid for now, how many changes
 -- that is, and what would be left after it.
@@ -255,7 +231,7 @@ local Store = {
 	tracks = source({} :: { [string]: number }),
 	-- The boosted recipes unlocked.
 	recipes = source({} :: { [string]: boolean }),
-	recore = source({ count = 0, ready = false, beacon = 0 } :: RecoreState),
+	recore = source({ count = 0, cleared = 0, ready = false, beacon = 0 } :: RecoreState),
 	-- The floor the player stands on's blueprint, while there's something to rebuild.
 	rebuild = source(nil :: Rebuild?),
 	-- The player's plot's power, once generators are unlocked.
@@ -348,7 +324,12 @@ end
 
 function Store.setRecore(state: RecoreState)
 	local before = Store.recore()
-	if before.count ~= state.count or before.ready ~= state.ready or before.beacon ~= state.beacon then
+	if
+		before.count ~= state.count
+		or before.cleared ~= state.cleared
+		or before.ready ~= state.ready
+		or before.beacon ~= state.beacon
+	then
 		Store.recore(table.freeze(table.clone(state)))
 	end
 end

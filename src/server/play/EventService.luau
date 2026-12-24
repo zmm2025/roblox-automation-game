@@ -23,6 +23,7 @@ local PlotService = require(script.Parent.Parent.world.PlotService)
 local ProgressService = require(script.Parent.ProgressService)
 local Schedule = require(ReplicatedStorage.Shared.rules.Schedule)
 local SimService = require(script.Parent.Parent.sim.SimService)
+local Sources = require(ReplicatedStorage.Shared.rules.Sources)
 local Strikes = require(ReplicatedStorage.Shared.rules.Strikes)
 local Types = require(ReplicatedStorage.Shared.sim.Types)
 local Visuals = require(ReplicatedStorage.Shared.content.Visuals)
@@ -65,6 +66,8 @@ local present: { [Player]: number } = {}
 local calms: { [Player]: Calm.State } = {}
 -- The players told about the event that is running. A new player isn't, and nor is one who just had something else.
 local told: { [Player]: boolean } = {}
+-- How many times a new player's own meteor has found no room.
+local miniMisses: { [Player]: number } = {}
 local strikes: { [number]: Strike } = {}
 local lastId = 0
 -- Who took part in the event running: hit one of its meteors, or the Giant Geode.
@@ -82,15 +85,7 @@ local hittersOf: { [number]: { Strikes.Hitter } } = {}
 local sinceMeter = 0
 -- What drills dig up. A rare variant is found when one of these comes out with it, and not again as it is made into
 -- something else.
-local dug: { [string]: boolean } = {}
-for _, floor in Content.floors do
-	for _, node in floor.nodes do
-		dug[node.item] = true
-		for _, item in (node :: any).cycle or {} do
-			dug[item] = true
-		end
-	end
-end
+local dug = Sources.dug
 
 local function serverTime(at: number): number
 	return workspace:GetServerTimeNow() + at - os.clock()
@@ -235,8 +230,16 @@ local function freeCells(plotIndex: number, floor: number): (x: number, z: numbe
 	end
 end
 
--- Meteors that land on a plot's floor, for its owner.
-local function meteorsOn(player: Player, plotIndex: number, floor: number, count: number, event: string): { Strike }
+-- Meteors that land on a plot's floor, for its owner. `misses` is how many times there has been no room for them: each
+-- looks at other cells.
+local function meteorsOn(
+	player: Player,
+	plotIndex: number,
+	floor: number,
+	count: number,
+	event: string,
+	misses: number?
+): { Strike }
 	local item = Strikes.oreOf(floor)
 	if item == nil or not SimService.hasPlot(plotIndex) then
 		return {}
@@ -244,7 +247,8 @@ local function meteorsOn(player: Player, plotIndex: number, floor: number, count
 	local made: { Strike } = {}
 	local size = Content.nodeSize * WorldConfig.CELL * 0.8
 	local salt = schedule.count * 64 + plotIndex * 8 + floor
-	for _, spot in Strikes.spots(schedule.seed, salt, count, freeCells(plotIndex, floor)) do
+	local seed = if misses then Hash.list({ schedule.seed, misses }) else schedule.seed
+	for _, spot in Strikes.spots(seed, salt, count, freeCells(plotIndex, floor)) do
 		local half = (Content.nodeSize - 1) / 2
 		local x, y, z = WorldConfig.cellToWorldXYZ(plotIndex, floor, spot.x + half, spot.z + half)
 		table.insert(
@@ -349,21 +353,25 @@ local function startGeode()
 	tellStrikes({ strike }, false)
 end
 
--- Gives a new player their own meteor, once.
+-- Gives a new player their own meteor, once. With nowhere for it to land, it is still to come.
 local function dropMini(player: Player): boolean
 	local data, plotIndex = PlayerData.get(player), PlotService.getPlot(player)
 	if data == nil or plotIndex == nil then
 		return false
 	end
 	local floor = math.min(PlotService.getUnlocked(plotIndex), #Content.floors)
-	local made = meteorsOn(player, plotIndex, floor, 1, "miniMeteor")
+	local made = meteorsOn(player, plotIndex, floor, 1, "miniMeteor", miniMisses[player])
+	if #made == 0 then
+		miniMisses[player] = (miniMisses[player] or 0) + 1
+		return false
+	end
 	for _, strike in made do
 		strike.endsAt = os.clock() + Content.events.miniMeteor.lifeSeconds
 	end
 	data.progress.miniMeteor = true
 	noteStart(player)
 	tellStrikes(made, false)
-	return #made > 0
+	return true
 end
 
 -- Running an event -------------------------------------------------------------------------------------------------------
@@ -394,7 +402,8 @@ local function slowDown()
 	table.clear(fast)
 end
 
--- Sparks for taking part, as its own small notice: never another prize. See EventPay.
+-- Sparks for taking part, as its own small notice: never another prize. See EventPay. A player who wasn't told of the
+-- event is paid without the notice, which would thank them for what they never saw, unless they hit something in it.
 local function payTakers(kind: string)
 	local paid = EventPay.atEnd({
 		kind = kind,
@@ -407,16 +416,18 @@ local function payTakers(kind: string)
 	for player, pay in paid do
 		if PlayerData.get(player) then
 			EconomyService.giveSparks(player, pay.sparks)
-			Net.WorldEvent.fire(
-				player,
-				{
-					kind = "Thanks",
-					event = kind,
-					sparks = pay.sparks,
-					cash = earned[player] or 0,
-					escaped = pay.escaped,
-				} :: any
-			)
+			if told[player] or takers[player] then
+				Net.WorldEvent.fire(
+					player,
+					{
+						kind = "Thanks",
+						event = kind,
+						sparks = pay.sparks,
+						cash = earned[player] or 0,
+						escaped = pay.escaped,
+					} :: any
+				)
+			end
 		end
 	end
 	table.clear(takers)
@@ -816,6 +827,7 @@ function EventService.init()
 		present[player] = nil
 		calms[player] = nil
 		told[player] = nil
+		miniMisses[player] = nil
 		takers[player] = nil
 		prized[player] = nil
 		earned[player] = nil
