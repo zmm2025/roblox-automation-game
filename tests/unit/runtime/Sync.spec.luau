@@ -563,6 +563,149 @@ describe("other services", function()
 	end)
 end)
 
+-- A tick works the plot's links out once at most, however many layout changes and clears reach the server in it.
+describe("requests that arrive together", function()
+	-- Counts how often one side works out links, and the most in any one tick.
+	local function counting(links: any): { now: number, most: number }
+		local seen = { now = 0, most = 0 }
+		local original = links.rebuild
+		links.rebuild = function(plot)
+			seen.now += 1
+			original(plot)
+		end
+		return seen
+	end
+
+	local LINKS = "src/shared/sim/Links"
+
+	-- Runs the session, noting the most rebuilds in a tick. A frame is shorter than a tick, so each has one at most.
+	local function watched(session: any, seconds: number, all: { any })
+		session:run(seconds, function()
+			for _, seen in all do
+				seen.most = math.max(seen.most, seen.now)
+				seen.now = 0
+			end
+		end)
+	end
+
+	it("cost one rebuild a tick, however a player mixes changes and clears", function()
+		local session = place.start()
+		local player, simClient, buildClient = newPlayer(session)
+		session:run(1)
+		local simService = session.server(SIM_SERVICE)
+		buildClient.placeBatch(join(LINE, run(2, 5, E, 10)))
+		session:run(1)
+		local belt = simService.world():buildingAt(1, 1, 11, 5).id
+		local server = counting(session.server(LINKS))
+		local refusals = 0
+		-- As fast as the server takes requests, each as full as it can be.
+		for step = 1, 30 do
+			for _ = 1, if step == 1 then 10 else 1 do
+				local actions: { any } = {}
+				for i = 1, 250 do
+					local move = { kind = "Move", id = belt, floor = 1, x = 11, z = 5, rot = (step + i) % 4 }
+					table.insert(actions, move)
+					table.insert(actions, { kind = "ClearBelt", id = belt, whole = i % 2 == 0 })
+				end
+				buildClient.batch(actions):onAnswer(function(ok)
+					refusals += if ok then 0 else 1
+				end)
+			end
+			watched(session, 0.1, { server })
+		end
+		watched(session, 6, { server })
+		expect(refusals).toBe(0)
+		expect(server.most).toBe(1)
+		expect(simService.refusals(player)).toEqual({})
+		expectInStep(simClient, 1, 1)
+	end)
+
+	it("all go through when a player is as fast as they can be, and a burst of them lands at once", function()
+		local session = place.start()
+		local player, simClient, buildClient = newPlayer(session)
+		session:run(1)
+		local simService = session.server(SIM_SERVICE)
+		local world = simService.world()
+		local function idAt(x: number, z: number): number
+			return world:buildingAt(1, 1, x, z).id
+		end
+		buildClient.placeBatch(join(LINE, run(0, 0, E, 11), run(0, 2, E, 24), run(0, 6, E, 24)))
+		session:run(3)
+		local answers: { [string]: number } = {}
+		local function sent(request: any)
+			request:onAnswer(function(_, reason)
+				answers[reason] = (answers[reason] or 0) + 1
+			end)
+		end
+		local server = counting(session.server(LINKS))
+
+		-- A long drag of Belts, a drag that removes a line, an undo that puts it back, and turns, with Clear pressed on a
+		-- different Belt in between, all held up and let go at once: the twenty that may come together.
+		local removes: { any } = {}
+		for x = 0, 23 do
+			table.insert(removes, { kind = "Remove", id = idAt(x, 2) })
+		end
+		sent(buildClient.placeBatch(run(0, 9, E, 24)))
+		sent(buildClient.batch(removes))
+		sent(buildClient.placeBatch(run(0, 2, E, 24)))
+		sent(buildClient.move(idAt(0, 0), 1, 0, 0, S))
+		for x = 1, 8 do
+			sent(buildClient.clearBelt(idAt(x, 6), x % 2 == 0))
+			sent(buildClient.clearBelt(idAt(12, 19), true))
+		end
+		expect(#world:layout(1)).toBe(#LINE + 11 + 24 + 24)
+		watched(session, 1, { server })
+		expect(answers).toEqual({ Ok = 20 })
+		expect(server.most).toBe(1)
+		expect(#world:layout(1)).toBe(#LINE + 11 + 24 + 24 + 24)
+
+		-- Then the Clear tool, ten presses a second for three seconds.
+		for press = 1, 30 do
+			sent(buildClient.clearBelt(idAt(press % 24, 6), true))
+			session:run(0.1)
+		end
+		session:run(6)
+		expect(answers).toEqual({ Ok = 50 })
+		expect(simService.refusals(player)).toEqual({})
+		expectInStep(simClient, 1, 1)
+
+		-- Past the rate limit, the client is told.
+		answers = {}
+		for _ = 1, 25 do
+			sent(buildClient.clearBelt(idAt(1, 6), true))
+		end
+		session:run(1)
+		expect(answers).toEqual({ Ok = 20, RateLimited = 5 })
+	end)
+
+	it("empty the run as it was when the tick began", function()
+		local session = place.start()
+		local _, _, buildClient = newPlayer(session)
+		session:run(1)
+		local world = session.server(SIM_SERVICE).world()
+		buildClient.placeBatch(LINE)
+		session:run(8)
+		local function riding(z: number): number
+			return world.plots[1].byId[world:buildingAt(1, 1, 12, z).id].lanes[1].n
+		end
+		local first, last = world:buildingAt(1, 1, 12, 19).id, world:buildingAt(1, 1, 12, 21).id
+		world:apply(1, { kind = "SetSpeed", permille = 0 })
+		session:run(4)
+		for _, id in { first, last } do
+			local lane = world.plots[1].byId[id].lanes[1]
+			lane.n, lane.pos[1], lane.dat[1], lane.uid[1] = 1, 1, 1024 + 1, id
+		end
+		expect(riding(19) + riding(21)).toBe(2)
+		-- The Belt between them goes in the same tick, but the run is still emptied to its end.
+		buildClient.batch({
+			{ kind = "Remove", id = world:buildingAt(1, 1, 12, 20).id },
+			{ kind = "ClearBelt", id = first, whole = true },
+		})
+		session:run(0.12)
+		expect(riding(19) + riding(21)).toBe(0)
+	end)
+end)
+
 -- Everybody building everywhere, on a bad line.
 it("stays in step through anything", function()
 	local session = place.start({ latency = 0.12, jitter = 0.08 })

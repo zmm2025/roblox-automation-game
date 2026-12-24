@@ -98,36 +98,42 @@ end
 -- right of the main lane.
 local function pointBridges(plot: Plot, bridges: { Building })
 	local known: { [Building]: number } = {}
-	local decided = 0
-	local function propagate()
-		local changed = true
-		while changed do
-			changed = false
-			for _, bridge in bridges do
-				if known[bridge] == nil then
-					local right = (bridge.rot + 1) % 4
-					local left = (bridge.rot + 3) % 4
-					local x, z = bridge.x, bridge.z
-					local fromLeft = sends(plot, bridge.floor, x + DX[left + 1], z + DZ[left + 1], right, known)
-					local fromRight = sends(plot, bridge.floor, x + DX[right + 1], z + DZ[right + 1], left, known)
-					if fromLeft ~= fromRight then
-						known[bridge] = if fromLeft then right else left
-						decided += 1
-						changed = true
-					end
-				end
+	-- Decides a bridge if exactly one end of its crossing lane is fed.
+	local function decide(bridge: Building): boolean
+		local right = (bridge.rot + 1) % 4
+		local left = (bridge.rot + 3) % 4
+		local x, z = bridge.x, bridge.z
+		local fromLeft = sends(plot, bridge.floor, x + DX[left + 1], z + DZ[left + 1], right, known)
+		local fromRight = sends(plot, bridge.floor, x + DX[right + 1], z + DZ[right + 1], left, known)
+		if fromLeft == fromRight then
+			return false
+		end
+		known[bridge] = if fromLeft then right else left
+		return true
+	end
+
+	local changed = true
+	while changed do
+		changed = false
+		for _, bridge in bridges do
+			if known[bridge] == nil and decide(bridge) then
+				changed = true
 			end
 		end
 	end
 
-	propagate()
+	-- Deciding one more only changes what the next cell along is fed, so only the bridges in line with it can follow.
+	-- Looking at every bridge again for each took longer than a tick on a plot covered in them.
 	for _, bridge in bridges do
-		if decided == #bridges then
-			break
-		elseif known[bridge] == nil then
+		if known[bridge] == nil then
 			known[bridge] = (bridge.rot + 1) % 4
-			decided += 1
-			propagate()
+			local at: Building? = bridge
+			while at do
+				local dir = known[at]
+				local ahead = buildingAt(plot, at.floor, at.x + DX[dir + 1], at.z + DZ[dir + 1])
+				local follows = ahead ~= nil and ahead.def.kind == "bridge" and known[ahead] == nil and decide(ahead)
+				at = if follows then ahead else nil
+			end
 		end
 	end
 
