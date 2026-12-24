@@ -32,8 +32,9 @@ local Tuning = {
 		leastSeconds = 60,
 		-- The offline rate is the mean of the last ten minutes, or of the last two if that is more, so that a factory just
 		-- made better counts. But it is never more than this many times the ten minutes, in permille: a player could let
-		-- belts fill up, sell it all just before leaving, and be paid for the burst the whole time they are away.
-		mostOfLongPermille = 1_500,
+		-- belts fill up, sell it all just before leaving, and be paid for the burst the whole time they are away. At less
+		-- than this, new players who come for a few minutes at a time are paid too little, as their income grows so fast.
+		mostOfLongPermille = 3_000,
 	},
 	-- What each Core Shard adds to sales.
 	shardBonusPermille = 50,

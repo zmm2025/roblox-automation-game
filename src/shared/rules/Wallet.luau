@@ -121,9 +121,10 @@ end
 
 -- Rates -----------------------------------------------------------------------------------------------------------
 
--- `now` is in seconds, from any clock that only goes up. `before` is Wallet.carried of the last visit. It counts as
--- the ten minutes before this one, so that a short visit doesn't undo it.
-function Wallet.newRate(now: number, before: number?): Rate
+-- `now` is in seconds, from any clock that only goes up. `before` and `covers` are Wallet.carried of the last visit. It
+-- counts as that many seconds before this one (the whole ten minutes, without `covers`), so that a short visit doesn't
+-- undo it.
+function Wallet.newRate(now: number, before: number?, covers: number?): Rate
 	local rate: Rate = {
 		startedAt = now,
 		second = math.floor(now),
@@ -132,12 +133,15 @@ function Wallet.newRate(now: number, before: number?): Rate
 		counted = table.create(TENS, 0),
 	}
 	if before and before > 0 then
-		local slot = rate.second // 10 % TENS + 1
-		for other = 1, TENS do
-			if other ~= slot then
-				rate.tens[other] = before * 10
-				rate.counted[other] = 10
-			end
+		local newest = rate.second // 10
+		local left = covers or 10 * TENS
+		-- The newest one is this visit's.
+		for ago = 1, TENS - 1 do
+			local slot = (newest - ago) % TENS + 1
+			local seconds = math.clamp(left, 0, 10)
+			rate.tens[slot] = before * seconds
+			rate.counted[slot] = seconds
+			left -= seconds
 		end
 	end
 	return rate
@@ -186,7 +190,8 @@ function Wallet.liveRate(rate: Rate, now: number): number
 	return total / window
 end
 
-local function meanOfTens(rate: Rate, count: number): number
+-- Returns the seconds it covers, too.
+local function meanOfTens(rate: Rate, count: number): (number, number)
 	local total, time = 0, 0
 	local newest = rate.second // 10
 	for ago = 0, count - 1 do
@@ -195,12 +200,12 @@ local function meanOfTens(rate: Rate, count: number): number
 		time += rate.counted[slot]
 	end
 	-- Not over less time than this, or a plot's first sale would look like a fortune.
-	return if time > 0 then total / math.max(time, LIVE_SECONDS) else 0
+	return if time > 0 then total / math.max(time, LIVE_SECONDS) else 0, time
 end
 
--- The mean of the last ten minutes, for the next visit to start from. Not the offlineRate: that can be up to half as much
--- again, and the next visit's could then be half as much again as that.
-function Wallet.offlineMean(rate: Rate, now: number): number
+-- The mean of the last ten minutes, for the next visit to start from, and how many seconds there were to measure. Not the
+-- offlineRate: that can be a few times the mean, and the next visit's could then be a few times that.
+function Wallet.offlineMean(rate: Rate, now: number): (number, number)
 	moveTo(rate, now)
 	return meanOfTens(rate, TENS)
 end
@@ -210,18 +215,19 @@ end
 function Wallet.offlineRate(rate: Rate, now: number): number
 	local long = Wallet.offlineMean(rate, now)
 	local most = long * Content.tuning.vault.mostOfLongPermille / 1000
-	return math.max(long, math.min(meanOfTens(rate, SHORT_TENS), most))
+	local short = meanOfTens(rate, SHORT_TENS)
+	return math.max(long, math.min(short, most))
 end
 
--- What the next visit starts from, by the offlineRate and the offlineMean of the last one: the mean. But if that rate
--- can't have come from that mean, a server from before the mean was kept has saved since, and only the rate is right.
-function Wallet.carried(offlineRate: number, offlineMean: number?): number
+-- What the next visit starts from, by what the last one saved: the mean, and the seconds it covers. But if the rate can't
+-- have come from that mean, a server from before the mean was kept has saved since, and only the rate is right.
+function Wallet.carried(offlineRate: number, offlineMean: number?, offlineSeconds: number?): (number, number?)
 	local most = Content.tuning.vault.mostOfLongPermille / 1000
 	-- With room for what a data store rounds off.
 	if offlineMean and offlineMean <= offlineRate * 1.001 and offlineRate <= offlineMean * most * 1.001 then
-		return offlineMean
+		return offlineMean, offlineSeconds
 	end
-	return offlineRate
+	return offlineRate, nil
 end
 
 -- What the Offline Vault pays for time away.

@@ -39,15 +39,17 @@ local function always(rate: number): (number) -> number
 end
 
 describe("the offline rate over many visits", function()
-	it("never gets past half as much again for someone who holds items back each time", function()
-		for _, seconds in { 180, 240, 300, 420 } do
+	it("doesn't build up for someone who holds items back each time", function()
+		for _, seconds in { 180, 300, 420, 540 } do
 			local session = start()
 			visit(session, 600, always(100))
+			-- What they sell in the last two minutes, or three times what the factory makes.
+			local most = math.min(100 * seconds / 120, 300)
 			for _ = 1, 8 do
 				local rate = visit(session, seconds, function(second)
 					return if second > seconds - 120 then 100 * seconds / 120 else 0
 				end)
-				expect(rate).toBeCloseTo(150, 2)
+				expect(rate).toBeCloseTo(most, 8)
 			end
 		end
 	end)
@@ -60,14 +62,15 @@ describe("the offline rate over many visits", function()
 		end
 	end)
 
-	it("catches up within a visit for someone who upgraded a lot just before leaving", function()
+	it("counts in full for someone who upgraded a lot just before leaving", function()
 		local session = start()
 		visit(session, 600, always(100))
 		local rate = visit(session, 300, function(second)
 			return if second > 240 then 300 else 100
 		end)
-		expect(rate > 150).toBe(true)
-		expect(visit(session, 300, always(300))).toBeCloseTo(300, 8)
+		-- The mean of the last two minutes, one at each rate.
+		expect(rate).toBeCloseTo(200, 8)
+		expect(visit(session, 300, always(300))).toBeCloseTo(300, 3)
 	end)
 
 	it("starts from the rate in a save from a server that didn't keep the ten minute mean", function()

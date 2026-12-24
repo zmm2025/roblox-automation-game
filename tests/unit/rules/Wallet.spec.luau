@@ -167,28 +167,26 @@ describe("offlineRate", function()
 		expect(Wallet.offlineRate(rate, now)).toBeCloseTo(12, 0.1)
 	end)
 
-	it("gives little for holding items back and selling them all before leaving", function()
+	it("gives less for holding items back and selling them all before leaving", function()
 		local steady, held = Wallet.newRate(0), Wallet.newRate(0)
 		run(steady, 0, 600, 100)
 		local now = run(held, run(held, 0, 480, 0), 120, 500)
 		expect(Wallet.offlineRate(steady, now)).toBeCloseTo(100, 0.1)
-		expect(Wallet.offlineRate(held, now)).toBeCloseTo(150, 3)
+		-- They sold at five times the rate for the last two minutes.
+		expect(Wallet.offlineRate(held, now)).toBeCloseTo(300, 6)
 	end)
 
 	it("counts a factory that was just made better, for more than its ten minutes", function()
 		local rate = Wallet.newRate(0)
-		-- The ten minute mean is 112. A factory that now earns 160 is paid for all of it.
-		local now = run(rate, run(rate, 0, 480, 100), 120, 160)
-		expect(Wallet.offlineRate(rate, now)).toBeCloseTo(160, 0.1)
-		-- One that now earns three times as much gets half as much again as its ten minute mean of 140, until it has
-		-- run for longer.
+		-- The ten minute mean is 180. A factory that now earns five times as much is paid for all of it.
+		local now = run(rate, run(rate, 0, 480, 100), 120, 500)
+		expect(Wallet.offlineRate(rate, now)).toBeCloseTo(500, 0.1)
+		-- One that now earns ten times as much gets three times its ten minute mean of 280, until it has run for longer.
 		rate = Wallet.newRate(0)
-		now = run(rate, run(rate, 0, 480, 100), 120, 300)
-		expect(Wallet.offlineRate(rate, now)).toBeCloseTo(210, 3)
-		now = run(rate, now, 120, 300)
-		expect(Wallet.offlineRate(rate, now)).toBeCloseTo(270, 5)
-		now = run(rate, now, 60, 300)
-		expect(Wallet.offlineRate(rate, now)).toBeCloseTo(300, 0.1)
+		now = run(rate, run(rate, 0, 480, 100), 120, 1000)
+		expect(Wallet.offlineRate(rate, now)).toBeCloseTo(840, 20)
+		now = run(rate, now, 60, 1000)
+		expect(Wallet.offlineRate(rate, now)).toBeCloseTo(1000, 0.1)
 	end)
 
 	it("is the ten minute mean when that is more", function()
@@ -196,6 +194,22 @@ describe("offlineRate", function()
 		local now = run(rate, 0, 480, 10)
 		now = run(rate, now, 120, 0)
 		expect(Wallet.offlineRate(rate, now)).toBeCloseTo(8, 0.1)
+	end)
+
+	it("counts the last visit for as long as it was measured, and no more", function()
+		-- A first visit of two minutes at 10, then two minutes at 60.
+		local first = Wallet.newRate(0)
+		local mean, seconds = Wallet.offlineMean(first, run(first, 0, 120, 10))
+		expect(mean).toBeCloseTo(10, 0.1)
+		expect(seconds).toBeCloseTo(120, 0.1)
+		local second = Wallet.newRate(1000, mean, seconds)
+		mean, seconds = Wallet.offlineMean(second, run(second, 1000, 120, 60))
+		expect(mean).toBeCloseTo(35, 0.1)
+		expect(seconds).toBeCloseTo(240, 0.1)
+		-- Ten minutes at the most.
+		local later = Wallet.newRate(2000, mean, 5000)
+		mean, seconds = Wallet.offlineMean(later, run(later, 2000, 60, 60))
+		expect(seconds <= 600).toBe(true)
 	end)
 
 	it("forgets what is more than ten minutes old", function()
