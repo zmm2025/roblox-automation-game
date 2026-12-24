@@ -231,7 +231,7 @@ The numbers are in `content/Events.luau`.
   Layers 5 and 6 have so many because their goals take minutes each: with a level always a few seconds of income away, there is always something to buy.
 - **Pickaxe Power** stops doubling at level 5. If it went on, mining by hand would soon earn more than the factory.
 
-Cash-bought upgrade tracks (Pickaxe Power, Bigger Bag, Belt Speed, Core Boost) reset on Recore, but stay on sale. The Recore also empties the backpack (what it held goes with the run's Cash), so a bag filled under Bigger Bag never ends up over the size it goes back to. Offline Vault upgrades (bought with Sparks) are kept.
+Cash-bought upgrade tracks (Pickaxe Power, Bigger Bag, Belt Speed, Core Boost) reset on Recore, but stay on sale. The Recore also empties the backpack (what it held goes with the run's Cash), so a bag filled under Bigger Bag never ends up over the size it goes back to. Cash still waiting in the Offline Vault goes the same way: it counts towards the Core Shards, and none is left for the new run. Offline Vault upgrades (bought with Sparks) are kept.
 
 ## 8. Currencies and Sparks rewards
 

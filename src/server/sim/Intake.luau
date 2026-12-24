@@ -13,7 +13,7 @@ local Intake = {}
 -- Why a request is refused. The ones from Placement.Reason and Draft can be sent too.
 Intake.Reason = table.freeze({
 	Ok = "Ok",
-	RateLimited = "RateLimited",
+	RateLimited = Draft.RATE_LIMITED,
 	NotYourPlot = "NotYourPlot",
 	BadRequest = "BadRequest",
 	NotUnlocked = "NotUnlocked",

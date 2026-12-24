@@ -39,7 +39,7 @@ local VARIANT, SIDE = Catalog.VARIANT, Catalog.SIDE
 local DX, DZ = Grid.DX, Grid.DZ
 local PLOT = 1
 local CORE_X, CORE_Z = Content.core.x, Content.core.z
--- How often the copies are compared with the server's world.
+-- How often the copies are compared with the server's world, unless a run says otherwise.
 local COMPARE_EVERY = 25
 -- A building id that is never handed out.
 local NO_ID = 999_999
@@ -52,6 +52,7 @@ factorykit.RULES = {
 	client = "a client fed the same commands off the wire has a different hash",
 	snapshot = "a world restored from a snapshot and fed the same commands has a different hash",
 	twice = "the same seed gave a different result the second time",
+	whole = "a copy with the same hash differs somewhere in its whole state",
 	order = "the same layout placed in another order gives a different hash",
 	rejoin = "the plot saved, loaded and placed again the way a rejoin does is not the same plot",
 	created = "a command made items",
@@ -95,6 +96,8 @@ export type Options = {
 	snapshotAt: number?,
 	-- Check that the end layout gives the same hash in another order.
 	order: boolean?,
+	-- Compare the copies with the server's world this often, in ticks, and their whole state as well as their hash.
+	compareEvery: number?,
 	-- How the player starts: "fresh", a new player, or "rich", with everything unlocked and plenty of cash.
 	start: string?,
 }
@@ -114,6 +117,9 @@ export type Result = {
 	accepted: number,
 	refusedCount: number,
 	hash: number,
+	-- How often each kind of command went through, and also "Turn" (a Move that only turns), "Drag" (several Places in
+	-- one request) and "Recore".
+	did: { [string]: number },
 	-- What stood on the plot at the end.
 	layout: { Types.LayoutBuilding },
 }
@@ -186,12 +192,18 @@ type Run = {
 	ready: { [any]: number },
 	paused: { [any]: any },
 	recorded: { Action },
+	did: { [string]: number },
+	compareEvery: number?,
 	tick: number,
 	-- Something was done since the last tick.
 	acted: boolean,
 }
 
 local current: Run? = nil
+
+local function count(run: Run, what: string)
+	run.did[what] = (run.did[what] or 0) + 1
+end
 
 local function runOf(): Run
 	return assert(current, "no random factory is running")
@@ -515,6 +527,7 @@ local function recore(run: Run, seed: number)
 	run.draft = nil
 	run.ready = {}
 	run.paused = {}
+	count(run, "Recore")
 	run.ledger = { base = data.wallet.cash, earned = 0, given = 0, spent = 0, sparks = run.ledger.sparks }
 	for _, command in Progress.recipeCommands(data.progress) do
 		issue(run, command)
@@ -547,6 +560,9 @@ local function play(run: Run, action: Action)
 		action.note = reason
 		if reason == Intake.Reason.Ok then
 			run.accepted += 1
+			if #packed > 1 and packed[1].kind == "Place" then
+				count(run, "Drag")
+			end
 			for i, command in (action.commands or {}) :: { any } do
 				if command.kind == "Place" and command.paused ~= nil then
 					run.wantPaused[run.commands[first + i]] = command.paused
@@ -625,6 +641,15 @@ local function runCommands(run: Run, plot: Model.Plot)
 	local list = plot.queue
 	local before = inventory(plot)
 	local eventsBefore = #plot.events
+	local turns: { [any]: boolean } = {}
+	for _, command: any in list do
+		local building = if command.kind == "Move" then plot.byId[command.id] else nil
+		turns[command] = building ~= nil
+			and building.floor == command.floor
+			and building.x == command.x
+			and building.z == command.z
+			and building.rot ~= command.rot
+	end
 	Commands.run(plot)
 	if plot.dirty then
 		Links.rebuild(plot)
@@ -656,6 +681,9 @@ local function runCommands(run: Run, plot: Model.Plot)
 	end
 	for _, command: any in list do
 		local reason = rejected[command]
+		if reason == nil then
+			count(run, if turns[command] then "Turn" else command.kind)
+		end
 		if reason and run.judged[command] and command.kind ~= "ClearBelt" and command.kind ~= "Pause" then
 			fail("paid", `{command.kind} {command.id or command.typeId or ""} was refused as {reason}`)
 		end
@@ -925,7 +953,7 @@ local function tick(run: Run)
 	end
 	run.acted = false
 
-	if run.tick % COMPARE_EVERY == 0 then
+	if run.tick % (run.compareEvery or COMPARE_EVERY) == 0 then
 		local hash = world:hash(PLOT)
 		check(run.client:hash(PLOT) == hash, "client", function()
 			return `{run.client:hash(PLOT)} on the client, {hash} on the server`
@@ -933,6 +961,15 @@ local function tick(run: Run)
 		if copy then
 			check(copy:hash(PLOT) == hash, "snapshot", function()
 				return `{copy:hash(PLOT)} restored, {hash} on the server`
+			end)
+		end
+		if run.compareEvery then
+			local whole = buffer.tostring(world:snapshot(PLOT))
+			check(buffer.tostring(run.client:snapshot(PLOT)) == whole, "whole", function()
+				return "the client's"
+			end)
+			check(copy == nil or buffer.tostring(copy:snapshot(PLOT)) == whole, "whole", function()
+				return "the restored world's"
 			end)
 		end
 	end
@@ -1407,6 +1444,8 @@ local function newRun(seed: number, start: string): Run
 		ready = {},
 		paused = {},
 		recorded = {},
+		did = {},
+		compareEvery = nil,
 		tick = 0,
 		acted = false,
 	}
@@ -1541,6 +1580,7 @@ function factorykit.run(seed: number, options: Options?): Result
 	local ticks = opts.ticks or 3000
 	local start = opts.start or (if seed % 4 == 0 then "fresh" else "rich")
 	local run = newRun(seed, start)
+	run.compareEvery = opts.compareEvery
 	local replay = opts.actions
 	local snapshotAt = opts.snapshotAt or (ticks // 3 + seed % (ticks // 3 + 1))
 
@@ -1608,6 +1648,7 @@ function factorykit.run(seed: number, options: Options?): Result
 		accepted = run.accepted,
 		refusedCount = run.refusedCount,
 		hash = if hashOk then hash else 0,
+		did = run.did,
 		layout = run.world:layout(PLOT),
 	}
 end
