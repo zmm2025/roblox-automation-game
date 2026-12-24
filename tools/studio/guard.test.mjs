@@ -231,7 +231,8 @@ test("when a Studio of the test can't be stopped, all of the test is, and nobody
 	await gone([studio, ...at.pids("extra")]);
 });
 
-// Studio takes a while to start the server. Here the command has given up by then, and has stopped all there was.
+// Studio takes a while to start the server. Here the command has given up by then, and has stopped all there was. It
+// starts when Studio is next asked how the test goes, or else as soon as the guard has left.
 for (const [what, isBack] of [
 	["is not kept while it can still start one", false],
 	["is kept once it has said that its call is over", true],
@@ -241,12 +242,14 @@ for (const [what, isBack] of [
 		const studio = at.launch(at.desktop, at.studio, "studio");
 		const said = [];
 		let id;
+		let hasCleared = false;
 		const session = {
 			async luau(code) {
 				if (code.startsWith('local mode = "add"')) return "The place is silent.";
 				if (code.startsWith('local mode = "remove"')) return said.push("sound back"), "The place has its sound again.";
 				if (code.includes("ExecuteMultiplayerTestAsync")) return (id = /id = "([^"]+)"/.exec(code)?.[1]), "started";
 				if (!code.startsWith("return")) return "cleared";
+				if (hasCleared) at.touch("go");
 				const servers = at.pids("begun");
 				const isOver = isBack && servers.length > 0 && !servers.some(runs);
 				return isOver ? JSON.stringify({ id, ok: false, result: "the server has gone" }) : "waiting";
@@ -259,8 +262,9 @@ for (const [what, isBack] of [
 			find: async () => ({ hidden: [{ pid: studio }], owners: [] }),
 			guardWith: async (pids) => {
 				const guard = await startGuard(pids, quiet, at.options);
-				const clear = guard.clear;
-				guard.clear = () => clear().then(() => at.touch("go"));
+				const { clear, end } = guard;
+				guard.clear = () => clear().then(() => (hasCleared = true));
+				guard.end = (how) => end(how).then(() => at.touch("go"));
 				return guard;
 			},
 		}).catch((error) => error);
