@@ -2,9 +2,9 @@
 --# selene: allow(mixed_table)
 -- The gold outline drawn round a button while a gamepad has it selected. Goes in the button's children:
 --   New "TextButton" { ..., Selection(14) }
--- Roblox draws it at the size it is given, whatever UIScales the button is in, so it is resized to the button's scale
--- each time it is selected: on a small screen it would otherwise reach further out, for its button, than the room a list
--- leaves for it.
+-- Roblox draws it at the size it is given, whatever UIScales the button is in, so it is resized for the button's scale
+-- each time it is selected (SelectionOutline.scale). Roblox draws it over everything else in its ScreenGui, and nothing
+-- the button is in cuts it off, so a list needs no room for it.
 
 local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -53,14 +53,12 @@ return function(radius: number, inside: boolean?): any
 			end,
 		}),
 	})
-	-- For tools/studio/align.luau: how far outside the button it reaches, in design pixels.
-	image:SetAttribute("Reach", gap + SelectionOutline.THICKNESS)
 	return Vide.action(function(instance: Instance)
 		local button = instance :: GuiButton
 		button.SelectionImageObject = image
 		local function measure()
 			if GuiService.SelectedObject == button then
-				scale(scaleOf(button))
+				scale(SelectionOutline.scale(scaleOf(button)))
 			end
 		end
 		button.SelectionGained:Connect(measure)

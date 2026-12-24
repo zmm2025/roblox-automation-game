@@ -29,7 +29,7 @@ export type Props = {
 	-- How far in the rows start on each side, from the inset that `radius` asks for: none when left out.
 	pad: ScrollFit.SomeSides?,
 	-- How far outside itself a row may draw on each side, when not ScrollFit.BLEED. Give less only where nothing with an
-	-- outline that swells or can be selected reaches that side.
+	-- outline that swells reaches that side.
 	bleed: ScrollFit.SomeSides?,
 	-- Scrolls sideways, with the bar along the bottom.
 	sideways: boolean?,
@@ -156,6 +156,7 @@ function ScrollBox.View(props: Props): any
 		Shape.corner(radius),
 		if fill then Shape.fill(fill) else nil,
 		if fill then Shape.outline(props.stroke or Theme.stroke.medium) else nil,
+		-- clip: ScrollFit leaves the room.
 		New("ScrollingFrame")(frame),
 		fadeAt(false, above),
 		fadeAt(true, below),

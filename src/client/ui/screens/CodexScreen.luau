@@ -1130,7 +1130,7 @@ return function(): any
 				Text = "",
 				AutoButtonColor = false,
 				Selectable = claimable,
-				-- As wide as the page, so it has no room round it.
+				-- As wide as the page, so outside it the outline would lie over the page's edge and the rows beside.
 				Selection(layout.row * 0.3, true),
 				BackgroundColor3 = function()
 					return if claimable() then mark.color else Theme.colors.white
@@ -1500,6 +1500,7 @@ return function(): any
 			note = if note == "" then when else Text.fill(Strings.recipes.boostedNote, { boosted = note, note = when })
 		end
 
+		-- clip: its padding, and the room beside each part in its column, are wider than the outlines and badges reach.
 		return New(if locked then "CanvasGroup" else "Frame")({
 			Name = `Way{order}`,
 			GroupTransparency = if locked then 0.45 else nil,
@@ -1650,9 +1651,9 @@ return function(): any
 		Position = UDim2.new(1, -layout.pad, 0, layout.header + layout.pad),
 		Size = UDim2.new(0, layout.pane, 1, -layout.header - layout.pad * 2),
 		pad = { left = PANE_PAD, top = PANE_PAD, right = PANE_PAD, bottom = PANE_PAD },
-		-- Back is at the left, with the glow of a variant to claim, so that side has the full room. Nothing with an
+		-- Back is at the left, with the glow of a variant to claim: neither reaches further out than this. Nothing with an
 		-- outline reaches the top or the right side, where its tiles and pills are set further in.
-		bleed = { top = PANE_PAD, right = PANE_PAD },
+		bleed = { left = 8, top = PANE_PAD, right = PANE_PAD },
 		frame = {
 			Name = "Pane",
 			Vide.action(function(instance)

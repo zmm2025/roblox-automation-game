@@ -31,16 +31,15 @@ export type Props = {
 
 local REGULAR = { button = 58, gap = 8, title = 22, pad = 12, most = 9 }
 local COMPACT = { button = 38, gap = 5, title = 15, pad = 7, most = 8 }
--- The room round the choices for their outlines, a gamepad's selection included, and how thick the scroll bar is under a
--- Sorter's, which don't all fit.
+-- The room round the choices for their outlines, and how thick the scroll bar is under a Sorter's, which don't all fit.
 local BLEED = ScrollFit.BLEED
 local BAR = 4
--- How far in the choices are from the panel's padding: enough that the room round them, and the scroll bar as wide as
--- it, stay clear of the panel's edge and its rounded corners. Then the gap between the title and the choices' box.
-local EDGE = 7
-local TITLE_GAP = 5
--- Kept clear under the scroll bar, so that its ends stay inside the panel's rounded corners.
+-- How far the scroll bar, which is as wide as the choices with that room, is kept from the panel's sides and from its
+-- bottom: together enough that its ends stay inside the panel's rounded corners.
+local BESIDE_BAR = 4
 local UNDER_BAR = 9
+-- From the bottom of the title to the choices.
+local TITLE_GAP = 12
 -- How wide an item's choice is, with its name, as a share of a plain one.
 local NAMED_WIDTH = 2
 
@@ -59,6 +58,9 @@ end
 
 return function(props: Props): any
 	local layout = if props.compact then COMPACT else REGULAR
+	-- How far in the choices are from the panel's padding, which on a phone is too thin to keep the scroll bar clear of
+	-- the panel's corners by itself.
+	local edge = math.max(4, BLEED + BESIDE_BAR - layout.pad)
 
 	-- One choice. `face` is what goes on it.
 	local function choice(
@@ -218,11 +220,11 @@ return function(props: Props): any
 		padding = layout.pad,
 		-- Taller for a Sorter's choices, with their scroll bar under them.
 		Size = function()
-			local under = if kindOf() == "sorter" then BLEED + BAR + UNDER_BAR else math.max(layout.pad, BLEED) + 2
+			local under = if kindOf() == "sorter" then BLEED + BAR + UNDER_BAR else layout.pad + 2
 			return UDim2.fromOffset(
 				-- With a little to spare, so that a full row never rounds up to more than fits.
-				rowWidth + (EDGE + layout.pad) * 2 + 2,
-				layout.pad + layout.title + TITLE_GAP + EDGE + layout.button + under
+				rowWidth + (edge + layout.pad) * 2 + 2,
+				layout.pad + layout.title + TITLE_GAP + layout.button + under
 			)
 		end,
 
@@ -238,11 +240,11 @@ return function(props: Props): any
 			radius = 0,
 			sideways = true,
 			thickness = BAR,
-			pad = { left = EDGE, top = EDGE, bottom = EDGE },
-			Position = UDim2.fromOffset(0, layout.title + TITLE_GAP),
+			pad = { left = edge, top = edge, bottom = edge },
+			Position = UDim2.fromOffset(0, layout.title + TITLE_GAP - edge),
 			-- As far past the right side as the left's outlines go, so that a full row of Tube colours fits without
 			-- scrolling.
-			Size = UDim2.new(1, BLEED - EDGE, 0, layout.button + EDGE * 2 + BAR),
+			Size = UDim2.new(1, BLEED - edge, 0, layout.button + edge * 2 + BAR),
 			frame = { Name = "Choices" },
 			New("UIListLayout")({
 				FillDirection = Enum.FillDirection.Horizontal,

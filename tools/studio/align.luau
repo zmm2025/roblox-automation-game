@@ -8,11 +8,10 @@
 --
 -- An outline is cut off when it passes the edge of a list that scrolls, a CanvasGroup or anything else that clips. A
 -- list cuts rows at its ends while it is part way, so each list is scrolled to its start and to its end, and an end's
--- edge counts only there; the sides count always. The lists are put back where they were. The outline a gamepad's
--- selection draws round a button counts too, for every button it could be on. An outline can also be painted over, by the
--- fade at the end of a list that sits in a window: that is looked for at both ends as well.
+-- edge counts only there; the sides count always. The lists are put back where they were. The outline round
+-- what a gamepad has selected is left out: Roblox draws that one whole, whatever its button is in. An outline can also be
+-- painted over, by the fade at the end of a list that sits in a window: that is looked for at both ends as well.
 
-local GuiService = game:GetService("GuiService")
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -429,31 +428,6 @@ local function outlineRect(stroke: UIStroke): Rect?
 	return swollen(object, shapeRect(object, scale))
 end
 
--- What the outline round a button covers while a gamepad has it selected, or nil when a gamepad can't, or when the
--- button leaves Roblox to draw its own. Roblox draws it at the size it is given, whatever UIScales the button is in. The
--- button selected now is measured as it is drawn; the game's Selection sizes any other's to its button's scale once it
--- is selected, from the reach it gives.
-local function selectionRect(button: GuiButton): Rect?
-	local image = button.SelectionImageObject
-	local stroke = if image then image:FindFirstChildOfClass("UIStroke") else nil
-	local box = boxOf(button)
-	if image == nil or stroke == nil or not button.Selectable or box.w <= 1 then
-		return nil
-	end
-	local reach = image:GetAttribute("Reach")
-	if type(reach) == "number" and GuiService.SelectedObject ~= button then
-		local by = reach * scaleOf(button)
-		return { x = box.x - by, y = box.y - by, w = box.w + by * 2, h = box.h + by * 2 }
-	end
-	local size, at, by = image.Size, image.Position, outside(stroke)
-	return {
-		x = box.x + at.X.Scale * box.w + at.X.Offset - by,
-		y = box.y + at.Y.Scale * box.h + at.Y.Offset - by,
-		w = size.X.Scale * box.w + size.X.Offset + by * 2,
-		h = size.Y.Scale * box.h + size.Y.Offset + by * 2,
-	}
-end
-
 -- What something clips its contents to, and which edges cut for good: all of them, but not an end that a list can
 -- still be scrolled to. nil when it doesn't clip.
 local function clipOf(at: Instance): (Rect?, Edges?)
@@ -480,8 +454,7 @@ local function clipOf(at: Instance): (Rect?, Edges?)
 end
 
 local cuts: { any } = {}
--- By the outline (its UIStroke, or the button for a selection's), what clips it and the edge: rows often share a name,
--- so a path won't do.
+-- By the outline, what clips it and the edge: rows often share a name, so a path won't do.
 local seenCuts: { [Instance]: { [Instance]: { [string]: any } } } = {}
 local outlines: { [Instance]: boolean } = {}
 
@@ -511,12 +484,6 @@ local function findCuts()
 		if covers then
 			local object = stroked.Parent :: GuiObject
 			table.insert(found, { outline = stroked, object = object, covers = covers, name = path(object) })
-		end
-	end
-	for _, button in root:QueryDescendants("GuiButton") do
-		local covers = if drawnAtAll(button) then selectionRect(button :: GuiButton) else nil
-		if covers then
-			table.insert(found, { outline = button, object = button, covers = covers, name = `{path(button)} (selected)` })
 		end
 	end
 	for _, one in found do
