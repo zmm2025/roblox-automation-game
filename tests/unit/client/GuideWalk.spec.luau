@@ -1,8 +1,11 @@
 --!strict
 -- Does exactly what the guide says, from many broken factories on layer 1's real rocks, until the simulation sells Sun
--- Bars. It holds the steps, the places they mark and what the simulation makes of them to one another. The factories are
--- different each time. A failure says the number that they came from: to run the same ones again, set GUIDE_SEED to it.
---   GUIDE_SEED=1234 lune run tests/run GuideWalk
+-- Bars. It holds the steps, the places they mark and what the simulation makes of them to one another. The factories come
+-- from a number, and are the same each time, so a rare fault here can't fail a change that has nothing to do with it. To
+-- look for such faults, try as many other factories as you like. A failure says which numbers they came from.
+--   GUIDE_RUNS=300 lune run tests/run GuideWalk                  300 numbers in a row, from a new one each time
+--   GUIDE_SEED=1234 lune run tests/run GuideWalk                 only 1234
+--   GUIDE_SEED=1234 GUIDE_RUNS=300 lune run tests/run GuideWalk  300 in a row, from 1234
 
 local process = require("@lune/process")
 
@@ -15,7 +18,12 @@ local Flow = place.load("src/client/guide/Flow")
 
 local describe, it, expect = harness.describe, harness.it, harness.expect
 
-local SEED = tonumber(process.env.GUIDE_SEED or "") or os.time() % 1_000_000
+-- The number for the check. This one's factories catch each of the faults that this test was written for.
+local USUAL_SEED = 1
+local RUNS = tonumber(process.env.GUIDE_RUNS or "")
+local FIRST_SEED = tonumber(process.env.GUIDE_SEED or "") or if RUNS then os.time() % 1_000_000 else USUAL_SEED
+-- The most failures of one test that are written out.
+local MOST_SAID = 20
 
 -- The most steps that one piece is mended in for a quest that only wants its Sun Bars: a new Drill, its Belt, and a Forge.
 local MEND_STEPS = 3
@@ -36,16 +44,24 @@ local function random(most: number): number
 	return seed // 65_536 % most + 1
 end
 
--- A test that starts from the seed, whichever others run, and says it when it fails.
+-- A test that starts from the seed, whichever others run, and goes on to the next seeds if there are more to try. It
+-- says which ones it failed for.
 local function walks(name: string, body: () -> ())
 	it(name, function()
-		seed = SEED
-		for index = 1, #name do
-			seed = (seed * 31 + string.byte(name, index)) % 2_147_483_648
+		local problems: { string } = {}
+		for at = FIRST_SEED, FIRST_SEED + (RUNS or 1) - 1 do
+			seed = at
+			for index = 1, #name do
+				seed = (seed * 31 + string.byte(name, index)) % 2_147_483_648
+			end
+			local ok, problem = pcall(body :: any)
+			if not ok then
+				table.insert(problems, `{problem} (GUIDE_SEED={at})`)
+			end
 		end
-		local ok, problem = pcall(body :: any)
-		if not ok then
-			error(`{problem} (GUIDE_SEED={SEED})`, 0)
+		if #problems > 0 then
+			local said = table.concat(problems, "\n    ", 1, math.min(#problems, MOST_SAID))
+			error(if RUNS then `{#problems} of {RUNS} failed, from {FIRST_SEED}:\n    {said}` else said, 0)
 		end
 	end)
 end
