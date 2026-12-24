@@ -27,16 +27,22 @@ describe("the game's content", function()
 		expect(Content.validate(Content, Content.quests)).toEqual({})
 	end)
 
-	-- A layer never ends on a smaller version of a goal it has already asked for.
-	it("ends each layer on the most of its item that any quest on the layer asks for", function()
+	-- A goal that comes back on a layer never comes back smaller.
+	it("never asks for less of an item than an earlier quest on the layer did", function()
 		for layer, quests in Content.quests do
-			local last = quests[#quests].goal :: any
-			for number = 1, #quests - 1 do
-				local goal = quests[number].goal :: any
-				if goal.kind == last.kind and (goal.item or goal.tag) == (last.item or last.tag) then
-					if goal.count >= last.count then
-						error(`layer {layer} quest {number} asks for {goal.count}, the last for only {last.count}`)
+			local most: { [string]: number } = {}
+			for number, quest in quests do
+				local goal = quest.goal :: any
+				local sold = goal.item or goal.tag
+				if sold then
+					local before = most[sold] or 0
+					if goal.count < before then
+						error(`layer {layer} quest {number} asks for {goal.count} {sold}, after one for {before}`)
 					end
+					if number == #quests and goal.count == before then
+						error(`layer {layer} ends on {goal.count} {sold}, which an earlier quest asked for too`)
+					end
+					most[sold] = goal.count
 				end
 			end
 		end

@@ -29,6 +29,12 @@ describe("Reachable.check", function()
 		expect(Reachable.check(facts({ x = 1200 }))).toBe(false)
 	end)
 
+	it("points at a button beside Roblox's top bar, above where places are counted from", function()
+		local screen = { x0 = 0, y0 = -58, x1 = 1000, y1 = 542 }
+		expect(Reachable.check(facts({ y = -28, screen = screen }))).toBe(true)
+		expect(Reachable.check(facts({ y = 560, screen = screen }))).toBe(false)
+	end)
+
 	it("never points at a row scrolled out of a list", function()
 		local list = { x0 = 100, y0 = 100, x1 = 900, y1 = 400 }
 		expect(Reachable.check(facts({ inScreen = true, screenOpen = true, clips = { list } }))).toBe(true)

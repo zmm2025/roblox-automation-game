@@ -2,7 +2,7 @@
 
 import { GRID, GREY, INK, MUTED, SURFACE, line, text, wrap } from "./charts.mjs";
 import { cash, clock } from "./format.mjs";
-import { gapsOn, layerOf, percentile } from "./pace.mjs";
+import { gapsOn, goalTimes, layerOf, percentile } from "./pace.mjs";
 
 const COLORS = ["#f47230", "#257de0"];
 const LAYERS = [1, 2, 3, 4, 5, 6];
@@ -136,6 +136,58 @@ export function questChart(versions) {
 	return wrap(WIDTH, bottom + 64, body);
 }
 
+/**
+ * How long each goal takes the first time through, by layer and quest: the longest of every seed played, for the active
+ * player on the left and the casual one on the right. `limits` has the longest each may take, in seconds.
+ */
+export function goalChart(versions, limits) {
+	const body = [
+		...heading("How long each goal takes", "The longest of every seed played, the first time each layer is reached. Dashed lines are the most wanted."),
+		...key(versions.map(({ name }) => name)),
+	];
+	const sides = [
+		{ persona: "active", left: 90, limit: limits.active },
+		{ persona: "casual", left: 660, limit: limits.casual },
+	];
+	const wide = 460;
+	const most = 620;
+	const layers = LAYERS.slice(1);
+	const heights = layers.map((layer) => {
+		const report = versions.at(-1).reports[0];
+		const run = layerOf(report, layer)?.run;
+		return report.quests.filter((quest) => quest.layer === layer && quest.run === run).length;
+	});
+	const bottom = 126 + heights.reduce((sum, count) => sum + count * 26 + 34, 0);
+	for (const { persona, left, limit } of sides) {
+		const toX = (seconds) => left + (wide * Math.min(seconds, most)) / most;
+		body.push(text(left, 96, persona, { size: 16, fill: INK, weight: 600 }));
+		body.push(line(toX(limit), 104, toX(limit), bottom - 12, INK, 1.5, 'stroke-dasharray="4 4"'));
+		body.push(text(toX(limit) + 6, 112, `up to ${limit} s`, { size: 12 }));
+		let y = 126;
+		layers.forEach((layer, at) => {
+			body.push(text(left, y + 12, `Layer ${layer}`, { fill: INK, weight: 600 }));
+			y += 22;
+			for (let quest = 0; quest < heights[at]; quest++) {
+				body.push(text(left - 8, y + 15, `${layer}.${quest + 1}`, { size: 12, fill: INK, anchor: "end" }));
+				versions.forEach((version, i) => {
+					const taken = reportsOf(version, persona).map((report) => goalTimes(report, layer)[quest] ?? 0);
+					const seconds = Math.max(...taken);
+					const over = seconds > limit;
+					const top = y + i * 11;
+					body.push(`<rect x="${left}" y="${top}" width="${Math.max(1, toX(seconds) - left).toFixed(1)}" height="10" rx="2" fill="${COLORS[i]}"/>`);
+					const x = toX(seconds) + 5;
+					// Past the line when it would run through it.
+					const clear = toX(limit) > x - 4 && toX(limit) < x + 26 ? toX(limit) + 5 : x;
+					body.push(text(clear, top + 9, Math.round(seconds), { size: 10, fill: INK, weight: over ? 600 : 400 }));
+				});
+				y += 26;
+			}
+			y += 12;
+		});
+	}
+	return wrap(WIDTH, bottom + 6, body);
+}
+
 const PERSONAS = ["active", "casual", "idle"];
 const reportsOf = (version, persona) => (persona === "active" ? version.reports : (version[persona] ?? []));
 const middleOf = (values) => {
@@ -144,12 +196,11 @@ const middleOf = (values) => {
 };
 
 /** Pairs of bars, one for each version, with a dashed line at the most that is wanted. */
-function bars(body, { top, label, values, limit, toLabel, scale }) {
+function bars(body, { top, label, values, limits, toLabel, scale }) {
 	const toX = (value) => LEFT + ((RIGHT - LEFT - 60) * Math.min(value, scale)) / scale;
 	body.push(text(24, top + 22, label, { fill: INK, weight: 600 }));
-	// The lines go behind the bars.
-	if (limit !== undefined) {
-		const x = toX(limit);
+	const rules = limits.filter((limit) => limit !== undefined).map(toX);
+	for (const x of rules) {
 		body.push(line(x, top, x, top + 52, INK, 1.5, 'stroke-dasharray="4 4"'));
 	}
 	values.forEach((value, i) => {
@@ -159,7 +210,12 @@ function bars(body, { top, label, values, limit, toLabel, scale }) {
 			return;
 		}
 		body.push(`<rect x="${LEFT}" y="${y}" width="${Math.max(1, toX(value) - LEFT).toFixed(1)}" height="18" rx="2" fill="${COLORS[i]}"/>`);
-		body.push(text(toX(value) + 6, y + 14, toLabel(value), { size: 12, fill: INK }));
+		// Past a line that would run through it.
+		const said = toLabel(value);
+		const wide = said.length * 6 + 2;
+		let x = toX(value) + 6;
+		for (const rule of rules) if (rule > x - 4 && rule < x + wide) x = rule + 6;
+		body.push(text(x, y + 14, said, { size: 12, fill: INK }));
 	});
 }
 
@@ -168,7 +224,7 @@ export function layerChart(versions, limits) {
 	const body = [
 		...heading(
 			"Minutes for each layer, by persona",
-			"Middle of every seed played, the first time each layer is reached. Dashed lines are the most wanted: the active range, and 1.6x active for casual and idle.",
+			"Middle of every seed played, the first time each layer is reached. Dashed lines are the targets: the active player's range, and at most 1.6x their time for the casual one.",
 		),
 		...key(versions.map(({ name }) => name)),
 	];
@@ -187,8 +243,11 @@ export function layerChart(versions, limits) {
 				const on = layerOf(report, layer);
 				return on?.done ? (on.finish - on.start) / 60 : undefined;
 			}));
-			const limit = persona === "active" ? limits[layer - 1][1] / 60 : after && after * 1.6;
-			bars(body, { top, label: persona, values, limit, toLabel: (value) => `${value.toFixed(1)} min`, scale: 70 });
+			const wanted = {
+				active: limits[layer - 1].map((seconds) => seconds / 60),
+				casual: [after && after * 1.6],
+			};
+			bars(body, { top, label: persona, values, limits: wanted[persona] ?? [], toLabel: (value) => `${value.toFixed(1)} min`, scale: 70 });
 			top += 56;
 		}
 		top += 14;
@@ -227,7 +286,7 @@ export function shareChart(versions) {
 		top += 12;
 		for (const layer of layers) {
 			const values = versions.map(({ reports }) => middleOf(reports.map((report) => measure(report, layer))));
-			bars(body, { top, label: `Layer ${layer}`, values, limit, toLabel: percent, scale: 1 });
+			bars(body, { top, label: `Layer ${layer}`, values, limits: [limit], toLabel: percent, scale: 1 });
 			top += 56;
 		}
 		top += 20;

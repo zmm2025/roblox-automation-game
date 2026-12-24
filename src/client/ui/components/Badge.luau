@@ -59,7 +59,6 @@ return function(props: Props): any
 		Label({
 			Text = text,
 			size = 18,
-			stroke = 0,
 			Size = UDim2.fromScale(1, 1),
 		}),
 	}))

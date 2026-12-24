@@ -14,6 +14,7 @@ local Label = require("../components/Label")
 local Motion = require("../Motion")
 local New = require("../New")
 local Panel = require("../components/Panel")
+local Recore = require(ReplicatedStorage.Shared.rules.Recore)
 local Store = require("../../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Text = require(ReplicatedStorage.Shared.util.Text)
@@ -233,7 +234,15 @@ local function rewardCard(): any
 		}),
 		Label({
 			Name = "Offer",
-			Text = Strings.finale.recoreOffer,
+			Text = function()
+				local reward = shown()
+				if reward == nil or Recore.raisesBeacon(reward.tier) then
+					return Strings.finale.recoreOffer
+				end
+				-- As tall as it goes.
+				local pays = Recore.gainOf(Store.lifetime(), Store.shards()) > 0
+				return if pays then Strings.orders.recoreShards else ""
+			end,
 			size = 20,
 			font = "bodyHeavy",
 			fit = true,

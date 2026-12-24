@@ -45,6 +45,8 @@ local LEAVE_SECONDS = Theme.motion.panelOut.Time + 0.02
 
 -- The card for a find or a reward is drawn at this size, and smaller on a phone.
 local CARD = { width = 420, height = 96, icon = 74, compactScale = 0.7 }
+-- The size of the words along its bottom.
+local PART_TEXT = 19
 
 local function Toast(toast: () -> Store.Toast, look: Lane.Look, present: () -> boolean): any
 	local first = toast()
@@ -241,6 +243,14 @@ local function Card(look: Lane.Look): any
 				for index, part in parts do
 					-- A line that says what something was, rather than what it paid, isn't a pill.
 					local isPaid = part.icon == "coin" or part.icon == "sparks" or part.icon == "shard"
+					local icon = part.icon
+					local size = PART_TEXT
+					if #parts == 1 then
+						-- A line by itself is kept on the card.
+						local room = CARD.width - text - 14 - (if icon then 40 else 0)
+						local wide = Measure.text(part.text, size, if isPaid then "display" else "body")
+						size = math.min(size, size * room / wide)
+					end
 					table.insert(
 						pills,
 						New("Frame")({
@@ -263,10 +273,10 @@ local function Card(look: Lane.Look): any
 								Padding = UDim.new(0, 4),
 								SortOrder = Enum.SortOrder.LayoutOrder,
 							}),
-							Icon({ name = part.icon, size = 24, LayoutOrder = 1 }),
+							if icon then Icon({ name = icon, size = 24, LayoutOrder = 1 }) else nil,
 							Label({
 								Text = part.text,
-								size = 19,
+								size = size,
 								color = if isPaid then Theme.colors.white else Theme.colors.muted,
 								font = if isPaid then "display" else "bodyHeavy",
 								AutomaticSize = Enum.AutomaticSize.X,

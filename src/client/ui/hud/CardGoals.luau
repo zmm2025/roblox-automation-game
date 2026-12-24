@@ -43,7 +43,7 @@ function CardGoals.order(order: Store.Order?): string
 	if order == nil then
 		return ""
 	elseif order.recore then
-		return Text.fill(Strings.orders.recoreTitle, { layer = order.nextLayer or 0 })
+		return Wording.recoreTitle(order)
 	elseif order.ready then
 		return Text.fill(Strings.orders.layerDone, { layer = Store.deepestFloor() })
 	elseif order.claimable then
@@ -86,7 +86,9 @@ local BESIDE_REWARD = BESIDE + FULL.reward + 9
 -- What a quest unlocks, on the full card: all of it where there is room for that beside its picture, and otherwise less
 -- of it, rather than words too small to read.
 function CardGoals.reward(order: Store.Order): string
-	if order.ready or order.recore then
+	if order.recoreFor then
+		return Wording.shards(order.shards or 0)
+	elseif order.ready or order.recore then
 		local words = Strings.layers[order.nextLayer or 0]
 		return Text.fill(Strings.orders.breakThroughTo, { name = if words then words.name else "" })
 	elseif order.rewardKey == nil then

@@ -99,7 +99,7 @@ return function(at: () -> Vector3): any
 					if amount < 0 then
 						return Theme.colors.mint
 					end
-					return if amount > Store.cash() then Theme.colors.danger else Theme.colors.gold
+					return if amount > Store.cash() then Theme.colors.short else Theme.colors.gold
 				end,
 			}),
 			Label({

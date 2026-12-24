@@ -78,7 +78,7 @@ return function(): any
 				end,
 				color = function()
 					local entry = part()
-					return if entry and entry.cost > Store.cash() then Theme.colors.danger else Theme.colors.mint
+					return if entry and entry.cost > Store.cash() then Theme.colors.short else Theme.colors.mint
 				end,
 				size = layout.cost,
 				AnchorPoint = Vector2.new(0.5, 1),

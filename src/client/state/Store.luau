@@ -7,6 +7,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CardRoute = require("./CardRoute")
 local Comfort = require("./Comfort")
 local Codex = require(ReplicatedStorage.Shared.rules.Codex)
+local FindFold = require("./FindFold")
+local Lookup = require(ReplicatedStorage.Shared.rules.Lookup)
 local MomentQueue = require("./MomentQueue")
 local NoticeOrder = require("./NoticeOrder")
 local NoticeQueue = require("./NoticeQueue")
@@ -101,8 +103,9 @@ export type Toast = {
 -- as a coin and "+$1.48K". It stays long enough to read, or until it's tapped.
 -- `next` marks the line that says what comes next.
 -- A rare find's card has `variant`, and `item` when it is known: it names the find in its variant's colour. `ticket` is
--- its place in line with the toasts (see NoticeOrder), and `count` how many Shiny finds it stands for.
-export type SummaryPart = { icon: string, text: string, next: boolean? }
+-- its place in line with the toasts (see NoticeOrder). `count` is how many finds it stands for, with the rest of what
+-- FindFold goes by.
+export type SummaryPart = { icon: string?, text: string, next: boolean? }
 export type Summary = {
 	id: number,
 	title: string,
@@ -112,6 +115,10 @@ export type Summary = {
 	item: string?,
 	ticket: number?,
 	count: number?,
+	mixed: boolean?,
+	rank: number?,
+	worth: number?,
+	away: boolean?,
 }
 
 -- What the player's part in an event earned them: each amount as it comes, which pops by the cash in the event's
@@ -188,6 +195,8 @@ local MOMENT_GAP_SECONDS = 0.3
 local Store = {
 	cash = source(0),
 	cashPerSecond = source(0),
+	-- Friend Boost, as the server pays it: what friends in the server add to every sale, in permille.
+	friendBoost = source(0),
 	sparks = source(0),
 	shards = source(0),
 	-- All the cash ever earned, which a Recore pays Core Shards for.
@@ -1163,6 +1172,8 @@ local SUMMARY_STEP_SECONDS = 0.25
 local summaries: { Summary } = {}
 local lastSummary = 0
 local summaryTurn = 0
+-- How long the card that is up has left.
+local summaryLeft = 0
 -- Whether showNextSummary will look again soon, as it does while a toast is up.
 local summaryRetrying = false
 
@@ -1196,6 +1207,13 @@ function Store.summaryCovered(): boolean
 	})
 end
 
+-- How long a card is up. One for several finds has more to read, and no camera to go with.
+local function summaryTime(summary: Summary): number
+	local seconds = if summary.variant and not summary.mixed then FIND_SECONDS else SUMMARY_SECONDS
+	-- Nothing is dropped, so when many wait each has less time.
+	return if #summaries - 1 + #notices.waiting > MOST_WAITING then seconds * BUSY_SHARE else seconds
+end
+
 local function showNextSummary()
 	local summary = summaries[1]
 	if summary == nil or Store.summary() ~= nil then
@@ -1218,19 +1236,15 @@ local function showNextSummary()
 	Store.summary(summary)
 	summaryTurn += 1
 	local turn = summaryTurn
-	local left = if summary.variant then FIND_SECONDS else SUMMARY_SECONDS
-	if #summaries - 1 + #notices.waiting > MOST_WAITING then
-		-- Nothing is dropped, so when many wait each has less time.
-		left *= BUSY_SHARE
-	end
+	summaryLeft = summaryTime(summary)
 	local function step()
 		if turn ~= summaryTurn then
 			return
 		end
 		-- Its time starts when it shows: not while another thing has the notices' place.
 		local covered = Vide.untrack(Store.summaryCovered) or Vide.untrack(Store.noticeSlot) ~= "summary"
-		left = Presence.countdown(left, SUMMARY_STEP_SECONDS, Store.here(), covered)
-		if left <= 0 then
+		summaryLeft = Presence.countdown(summaryLeft, SUMMARY_STEP_SECONDS, Store.here(), covered)
+		if summaryLeft <= 0 then
 			Store.dismissSummary()
 		else
 			task.delay(SUMMARY_STEP_SECONDS, step)
@@ -1256,11 +1270,27 @@ function Store.showSummary(title: string, icon: string, parts: { SummaryPart })
 	showNextSummary()
 end
 
+-- What a card for several finds says: a run of Shiny finds counts them, and any other names the best of them, with how
+-- many more there were under it.
+local function sayFinds(card: FindFold.Card)
+	local count = card.count or 1
+	if not card.mixed then
+		local words = (Strings.variants :: any)[card.variant]
+		card.title = Text.fill(Strings.reveals.findMany, { count = count, variant = words and words.name or "" })
+		return
+	end
+	local more = if card.away then Strings.reveals.moreAway else Strings.reveals.more
+	card.parts = table.freeze({ table.freeze({ text = Text.fill(more, { count = count - 1 }) }) })
+end
+
 -- Names a rare find on the card at the bottom of the screen. A Golden or better goes at once, while the camera is on it:
 -- ahead of anything waiting, and a card that is up makes way and has its turn again after it. A Shiny waits its turn.
--- `item` is the find's item, when it is known.
+-- Finds that would pile up, such as while the player is away, share a card: see FindFold. `item` is the find's item,
+-- when it is known.
 function Store.showFind(variant: string, item: string?, title: string, multiplier: string)
 	lastSummary += 1
+	local variantDef = Lookup.variants[variant]
+	local itemDef = if item then Lookup.items[item] else nil
 	local find: Summary = table.freeze({
 		id = lastSummary,
 		title = title,
@@ -1269,38 +1299,21 @@ function Store.showFind(variant: string, item: string?, title: string, multiplie
 		variant = variant,
 		item = item,
 		ticket = takeTicket(),
+		rank = if variantDef then variantDef.multiplier else 0,
+		worth = if itemDef then itemDef.value else 0,
+		away = not Vide.untrack(Store.here),
 	})
-	local showing = Store.summary()
-	if variant == "shiny" then
-		-- The commonest: it waits its turn like anything else, and Shiny finds that wait together are one card.
-		local at = NoticeOrder.foldAt(summaries, if showing then 2 else 1, variant)
-		if at then
-			local into = summaries[at]
-			local count = (into.count or 1) + 1
-			local words = (Strings.variants :: any)[variant]
-			local folded = table.clone(into)
-			folded.count = count
-			folded.title = Text.fill(Strings.reveals.findMany, { count = count, variant = words and words.name or "" })
-			if into.item ~= item then
-				folded.icon = "sparkle"
-			end
-			summaries[at] = table.freeze(folded)
-			return
-		end
-		table.insert(summaries, find)
-		showNextSummary()
+	local change = FindFold.add(summaries :: { any }, Store.summary() ~= nil, find :: any, sayFinds)
+	if change == "changed" then
+		-- What is up says more now, so it has its time again.
+		Store.summary(summaries[1])
+		summaryLeft = summaryTime(summaries[1])
 		return
-	end
-	if showing and showing.variant == nil then
-		-- Back in the queue, behind the find, with its full time again when it comes back.
+	elseif change == "aside" then
+		-- With its full time again when it comes back.
 		Store.summary(nil)
 		summaryTurn += 1
-		table.insert(summaries, 1, find)
-		showNextSummary()
-		return
 	end
-	-- After the find that is up, if one is, and ahead of everything else.
-	table.insert(summaries, if showing then 2 else 1, find)
 	showNextSummary()
 end
 

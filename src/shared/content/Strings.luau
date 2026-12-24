@@ -266,6 +266,9 @@ return {
 		countTip = "Tap to see quests",
 		-- The layer's quests are all claimed and the next layer needs a Recore first: the card says so, with a button.
 		recoreTitle = "Recore to reach Layer {layer}",
+		-- After the finale, while a Recore still raises the Star Beacon, and once it can't go higher.
+		recoreBeacon = "Recore to raise your Star Beacon",
+		recoreShards = "Recore for more Core Shards",
 		recoreButton = "Recore",
 		recoreTip = "Tap to open Recore",
 		sell = "Sell {count}x {item}",
@@ -379,21 +382,8 @@ return {
 		first_sale = {
 			prompt = "Walk to the Core Drill to sell",
 		},
-		-- Getting a part in hand: from outside build mode, and in it.
-		pick_part = {
-			prompt = "Pick a {part}",
-			keyboard = "Press {key} to pick a {part}",
-			touch = "Tap Build to pick a {part}",
-			gamepad = "Press {key} to pick a {part}",
-		},
-		pick_part_building = {
-			prompt = "Pick a {part}",
-			keyboard = "Press {key} to pick a {part}",
-			touch = "Tap the {part}",
-			gamepad = "Press {key} to pick a {part}",
-		},
 		-- A step that needs a part in hand first: the step's own words, {step}, and the key or button that picks the part,
-		-- such as "Place a Drill on a Sunstone rock [1]".
+		-- such as "Place a Drill on a Sunstone rock [1]". From outside build mode, and in it.
 		pick_step = {
 			prompt = "{step}",
 			keyboard = "{step} {key}",
@@ -404,6 +394,13 @@ return {
 			prompt = "{step}",
 			keyboard = "{step} {key}",
 			touch = "{step}: tap the {part}",
+			gamepad = "{step} {key}",
+		},
+		-- In build mode, for a part that has no slot on the Build bar: More has it.
+		pick_step_more = {
+			prompt = "{step}",
+			keyboard = "{step} {key}",
+			touch = "{step}: tap More",
 			gamepad = "{step} {key}",
 		},
 		place_drill = {
@@ -421,14 +418,68 @@ return {
 		place_forge = {
 			prompt = "Place a Forge on the Belt",
 		},
+		-- Where the Drill has no Belt yet, or its Belt was taken up.
+		place_forge_drill = {
+			prompt = "Put a Forge by the Drill",
+		},
 		join_forge = {
 			prompt = "Belt the Forge to the Core Drill",
+		},
+		-- A Forge that nothing goes into.
+		feed_forge = {
+			prompt = "Belt a Drill into the Forge",
 		},
 		save_drill = {
 			prompt = "Mine more Sunstone to buy a Drill",
 		},
 		save_forge = {
 			prompt = "Mine more to buy a Forge",
+		},
+		save_upgrade = {
+			prompt = "Mine more to upgrade a {part}",
+		},
+		-- A machine the player paused holds the line up. The button to press is on its card, with a play sign.
+		resume_part = {
+			prompt = "{part} paused: press play",
+			keyboard = "{part} paused: point, click play",
+			touch = "{part} paused: tap it, then play",
+			gamepad = "{part} paused: aim, press {key}",
+		},
+		-- In build mode, where a click or a tap does something else.
+		resume_part_building = {
+			prompt = "{part} paused: close Build",
+			keyboard = "{part} paused: close Build {key}",
+			touch = "{part} paused: tap Done",
+			gamepad = "{part} paused: close Build {key}",
+		},
+		-- A machine is sent something it can't use, such as Sun Bars into a second Forge: what to take away. The machine
+		-- itself says what it can't use (status.wrongItem).
+		clash_part = {
+			prompt = "Take this {part} off the line",
+		},
+		-- A Drill, a Forge or a Belt that faces a rock, a wall or another machine, with no way on for a Belt. First Build
+		-- mode, or a free hand.
+		turn_part = {
+			prompt = "Turn this {part} around",
+			keyboard = "Turn this {part}: press {key}",
+			touch = "Turn this {part}: tap Build",
+			gamepad = "Turn this {part}: press {key}",
+		},
+		turn_part_tool = {
+			prompt = "Turn this {part}: tap Move",
+		},
+		-- By touch it turns while it is being moved.
+		turn_part_aim = {
+			prompt = "Turn this {part} around",
+			keyboard = "Point at this {part}, press {key}",
+			touch = "Turn this {part}: tap it",
+			gamepad = "Aim at this {part}, press {key}",
+		},
+		turn_part_carry = {
+			prompt = "Turn it, then put it down",
+			keyboard = "Press {key} to turn it, then click",
+			touch = "Tap turn, then the green check",
+			gamepad = "Press {key}, then put it down",
 		},
 		-- Once things sell by themselves: the last step of a quest that only needs time.
 		watch = {
@@ -458,7 +509,7 @@ return {
 			prompt = "Belt {inputs} into the Crafter",
 		},
 		place_lift = {
-			prompt = "Place an Item Lift to send {item} up",
+			prompt = "Place an Item Lift to bring {item} down",
 		},
 		place_generator = {
 			prompt = "Place a Generator",
@@ -497,6 +548,9 @@ return {
 		},
 		gem_save = {
 			prompt = "Save up for a Geode Cracker",
+		},
+		gem_save_drill = {
+			prompt = "Save up for a Drill",
 		},
 		geode_line = {
 			prompt = "Belt the Drill into the Geode Cracker",
@@ -1037,6 +1091,8 @@ return {
 		belt_backed_up_touch = "Belt full? Tap Clear",
 		-- A gamepad's buttons have other names on other pads, so the Clear tool's button shows them.
 		belt_backed_up_gamepad = "Belt full? Use Clear",
+		-- Once ever, from layer 2, to a player with no friend in the server.
+		friends = "Friends here: +{percent}% cash each",
 		-- The first time a quest unlocks a boosted recipe, after its recipe in pictures and how many it makes: what it
 		-- makes, from orders.made. With the count before it, it reads "2x Solar Crowns!".
 		boost_recipe = "{name}!",
@@ -1045,6 +1101,14 @@ return {
 		dismiss = "Tap to hide",
 		-- How many come out, after the last picture of a recipe.
 		count = "{count}x",
+	},
+	-- Friend Boost: the chip beside the cash and its tooltip, and the notice when it goes up, by who came or by how much
+	-- when it was more than one friend.
+	friends = {
+		chip = "+{percent}%",
+		tip = "Friends here: more cash and rare finds",
+		came = "{name} is here! +{percent}% cash",
+		up = "Friend Boost! +{percent}% cash",
 	},
 	-- The Sparks counter's tooltip: what Sparks are for, or when the first thing they buy goes on sale.
 	sparks = {
@@ -1074,6 +1138,9 @@ return {
 		findUnknown = "{variant} find!",
 		-- Several finds of one variant that waited together, on one card.
 		findMany = "{count} {variant} finds!",
+		-- Under the best of several finds that share a card: how many more there were.
+		more = "+{count} more",
+		moreAway = "+{count} more while you were away",
 		findWorth = "{count}x cash",
 		-- Over a rare item as it sells: its variant's name, in the variant's colour, and what it fetched.
 		saleNamed = "{variant}! +{cash} ({count}x!)",
@@ -1208,7 +1275,7 @@ return {
 	-- Answers to the Studio-only debug commands.
 	debug = {
 		unknownFactory = 'No factory called "{name}". Try one of: {names}',
-		-- Stand-ins for other players on the leaderboards, in Studio.
+		-- Stand-ins for other players on the leaderboards, and for friends, in Studio.
 		pretendNames = { "Nova", "Pip", "Rook", "Juno", "Bix" },
 	},
 }

@@ -45,6 +45,9 @@ type Account = {
 	-- What build requests have cost since the last tick, less what they paid back: how much more the factory would sell
 	-- for than it did then.
 	spent: number,
+	-- The Friend Boost the player was last told of, and how many friends made it. Nil before the first time.
+	friendBoost: number?,
+	friends: number,
 }
 
 local TICK_SECONDS = 1 / Grid.TICKS_PER_SECOND
@@ -348,6 +351,21 @@ local function tell(player: Player, account: Account, data: PlayerData.Data)
 	end
 end
 
+-- Tells a player their Friend Boost when it changes, by the same rule that pays them. With one friend more than last
+-- time, it says who came.
+local function tellFriends(player: Player, account: Account)
+	local names = Friends.names(player)
+	local boost, before = Wallet.friendPermille(#names), account.friends
+	account.friends = #names
+	if boost ~= account.friendBoost then
+		account.friendBoost = boost
+		Net.FriendBoost.fire(player, {
+			permille = boost,
+			friend = if #names == before + 1 then names[#names] else nil,
+		})
+	end
+end
+
 local sinceTold = 0
 
 local function step(dt: number)
@@ -360,6 +378,7 @@ local function step(dt: number)
 		local data = PlayerData.get(player)
 		if data then
 			tell(player, account, data)
+			tellFriends(player, account)
 		end
 		if account.raising > 0 then
 			account.raising -= 1
@@ -381,6 +400,8 @@ function EconomyService.init()
 			boostedUntil = 0,
 			leftOutUntil = 0,
 			spent = 0,
+			friendBoost = nil,
+			friends = 0,
 		}
 	end)
 	PlayerData.saving:Connect(function(player, data)

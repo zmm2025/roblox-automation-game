@@ -1,12 +1,14 @@
 --!strict
 --# selene: allow(mixed_table)
--- Top left, under Roblox's buttons: the player's cash, and what they earn each second. The bag has its own readout beside
+-- Top left, under Roblox's buttons: the player's cash, what they earn each second, and their Friend Boost while they have
+-- one. The bag has its own readout beside
 -- it: see BagMeter. HudLayout says how big each part is.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Anchors = require("../Anchors")
 local Counter = require("../components/Counter")
+local FriendChip = require("./FriendChip")
 local HudLayout = require("../HudLayout")
 local Icon = require("../components/Icon")
 local Label = require("../components/Label")
@@ -112,15 +114,33 @@ return function(props: Props): any
 	local size = look.text
 	local textLeft = coin + (if compact then 6 else 10)
 
+	-- On a phone the Friend Boost chip is at the end of the number's row, so popups start past it.
+	local function popupsFrom(): number
+		local number = Measure.text(NumberFormat.cash(Store.cash(), true), size)
+		return if compact and Store.friendBoost() > 0 then math.max(number, look.width - textLeft - 6) else number
+	end
+
 	local numberArea: Frame = New("Frame")({
 		Name = "PopupAnchor",
 		BackgroundTransparency = 1,
 		Position = UDim2.fromOffset(textLeft, 0),
 		-- As wide as the number, so popups start where it ends.
 		Size = function()
-			return UDim2.fromOffset(Measure.text(NumberFormat.cash(Store.cash(), true), size), coin)
+			return UDim2.fromOffset(popupsFrom(), coin)
 		end,
 	})
+	local function rateText(): string
+		return Text.fill(Strings.hud.cashPerSecond, { cash = NumberFormat.cashRate(Store.cashPerSecond()) })
+	end
+	-- The widest the rate has been, so that the Friend Boost chip after it doesn't move as the digits change.
+	local widest = Vide.source(0)
+	Vide.effect(function()
+		local wide = Measure.fixed(rateText(), look.rate)
+		if wide > Vide.untrack(widest) then
+			widest(wide)
+		end
+	end)
+
 	local best = 0
 	local last = Store.cash()
 	local eventAt = -math.huge
@@ -169,9 +189,7 @@ return function(props: Props): any
 		numberArea,
 		Label({
 			Name = "Rate",
-			Text = function()
-				return Text.fill(Strings.hud.cashPerSecond, { cash = NumberFormat.cashRate(Store.cashPerSecond()) })
-			end,
+			Text = rateText,
 			size = look.rate,
 			color = Theme.colors.mint,
 			Position = UDim2.fromOffset(textLeft, coin - 2),
@@ -182,8 +200,15 @@ return function(props: Props): any
 				Motion.popWhen(function()
 					best = math.max(best, Store.cashPerSecond())
 					return best
-				end, 1.25),
+				end, HudLayout.RATE_POP),
 			}),
+		}),
+		FriendChip({
+			height = look.boost.height,
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = function()
+				return UDim2.fromOffset(HudLayout.boostLeft(compact, textLeft, widest()), look.boost.middle)
+			end,
 		}),
 	}))
 end

@@ -23,6 +23,9 @@ type Draw = (main: Color3, dark: Color3, light: Color3) -> { Shape }
 local Icons = {
 	-- Every shape is outlined this thick, in the canvas's units, outside its edge.
 	OUTLINE = 6,
+	-- But never thinner than this, in design pixels: a thinner line is too faint to set a small white mark apart from a
+	-- bright button. A mark that is dark itself is left out of this (see components/Icon).
+	LEAST_OUTLINE = 2,
 }
 
 local function hex(code: string): Color3
@@ -291,7 +294,8 @@ add("bulb", GOLD, function(main, dark, light)
 		box(50, 74, 30, 22, main, 0, 0.3),
 		disc(38, 32, 20, light),
 		box(50, 84, 32, 8, SLATE, 0, 0.5),
-		box(50, 94, 22, 8, COAL, 0, 0.5),
+		-- By itself under the rest, so it has to be seen on a dark panel too.
+		box(50, 94, 22, 8, STEEL, 0, 0.5),
 		line(44, 66, 50, 50, 5, dark),
 		line(56, 66, 50, 50, 5, dark),
 	})
@@ -473,6 +477,19 @@ end)
 
 add("bolt", GOLD, function(main)
 	return { line(62, 10, 38, 50, 20, main), line(34, 52, 66, 48, 18, main), line(60, 50, 38, 90, 18, main) }
+end)
+
+-- Two people, one nearer, for Friend Boost.
+add("friends", WHITE, function(main)
+	return {
+		disc(76, 34, 26, CYAN),
+		-- Round shoulders, and a flat foot.
+		box(76, 69, 32, 30, CYAN, 0, 0.5),
+		box(76, 77, 32, 18, CYAN, 0, 0.15),
+		disc(31, 28, 34, main),
+		box(31, 68, 48, 36, main, 0, 0.5),
+		box(31, 77, 48, 18, main, 0, 0.15),
+	}
 end)
 
 add("trophy", GOLD, function(main, dark, light)

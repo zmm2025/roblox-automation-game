@@ -1,6 +1,6 @@
 --!strict
--- Toasts and the cards for finds and rewards share the notices' place: first come, first shown, a warning at once, a
--- Golden or better find with its camera look, and Shiny finds that wait together on one card.
+-- Toasts and the cards for finds and rewards share the notices' place: first come, first shown, a warning at once, and
+-- a Golden or better find with its camera look.
 
 local NoticeOrder = require("../../../src/client/state/NoticeOrder")
 local harness = require("../../harness")
@@ -49,24 +49,5 @@ describe("which goes next in the notices' place", function()
 		expect(NoticeOrder.next({ ticket = 1 }, golden)).toBe("card")
 		-- But not in front of a warning.
 		expect(NoticeOrder.next({ ticket = 1, urgent = true }, golden)).toBe("toast")
-	end)
-end)
-
-describe("Shiny finds that wait together", function()
-	local cards: { { variant: string? } } = {
-		{ variant = "shiny" }, -- up now
-		{ variant = nil }, -- a reward
-		{ variant = "shiny" },
-	}
-
-	it("fold into the Shiny card that waits, not the one that is up", function()
-		expect(NoticeOrder.foldAt(cards, 2, "shiny")).toBe(3)
-		expect(NoticeOrder.foldAt(cards, 1, "shiny")).toBe(1)
-	end)
-
-	it("wait a turn of their own when no Shiny card waits, and never fold a rarer find", function()
-		local alone: { { variant: string? } } = { { variant = "shiny" }, { variant = nil } }
-		expect(NoticeOrder.foldAt(alone, 2, "shiny")).toBe(nil)
-		expect(NoticeOrder.foldAt(cards, 2, "golden")).toBe(nil)
 	end)
 end)

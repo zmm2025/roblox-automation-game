@@ -22,6 +22,7 @@ local Store = require("../../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Text = require(ReplicatedStorage.Shared.util.Text)
 local Theme = require("../Theme")
+local Wording = require("../Wording")
 local Tooltip = require("../components/Tooltip")
 local TouchArea = require("../components/TouchArea")
 
@@ -118,7 +119,7 @@ return function(props: Props): any
 			local words = Strings.hud.depthGauge
 			if recoreFirst() then
 				local order = Store.order()
-				return Text.fill(words.recoreHint, { layer = if order then order.nextLayer or 0 else 0 })
+				return if order then Wording.recoreTitle(order) else ""
 			end
 			return Text.fill(words.questsHint, { total = questTotal() }) .. "\n" .. words.listHint
 		end),
@@ -164,7 +165,10 @@ return function(props: Props): any
 			Label({
 				Text = function()
 					if recoreFirst() then
-						return Strings.hud.depthGauge.recoreNeeded
+						-- After the finale nothing waits for it.
+						local order = Store.order()
+						local isNeeded = order ~= nil and order.nextLayer ~= nil
+						return if isNeeded then Strings.hud.depthGauge.recoreNeeded else Strings.hud.recore
 					end
 					return if done() then Strings.hud.depthGauge.questsDone else ""
 				end,

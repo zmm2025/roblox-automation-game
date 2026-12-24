@@ -61,11 +61,15 @@ function Wallet.lastingPermille(shards: number, levels: Upgrades.Levels?): numbe
 	return if levels then fromShards * Upgrades.salePermille(levels) // 1000 else fromShards
 end
 
+-- Friend Boost: what that many friends in the server add to a sale, in permille.
+function Wallet.friendPermille(friends: number): number
+	local tuning = Content.tuning
+	return math.min(friends * tuning.friendBoostPermille, tuning.friendBoostMaxPermille)
+end
+
 -- Everything on top of that, in permille: friends and events.
 function Wallet.passingPermille(boosts: Boosts): number
-	local tuning = Content.tuning
-	local friends = math.min((boosts.friends or 0) * tuning.friendBoostPermille, tuning.friendBoostMaxPermille)
-	return (1000 + friends) * (boosts.eventPermille or 1000) // 1000
+	return (1000 + Wallet.friendPermille(boosts.friends or 0)) * (boosts.eventPermille or 1000) // 1000
 end
 
 -- What items are worth with their variants, and without. Before any multipliers.

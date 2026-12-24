@@ -56,13 +56,9 @@ function Wording.fuels(deepest: number): (string, { string })
 	if #reached == 0 then
 		return Strings.power.noFuel, {}
 	end
-	-- More than one of each: "Magma Cells".
-	local function many(id: string): string
-		return (Strings.status.many :: any)[id] or Wording.item(id)
-	end
-	local names = many(reached[1])
+	local names = Wording.many(reached[1])
 	for index = 2, #reached do
-		names = Text.fill(Strings.power.fuelOr, { first = names, second = many(reached[index]) })
+		names = Text.fill(Strings.power.fuelOr, { first = names, second = Wording.many(reached[index]) })
 	end
 	return Text.fill(Strings.power.burns, { fuels = names }), reached
 end
@@ -91,6 +87,17 @@ function Wording.shards(count: number): string
 	return Text.fill(Strings.recore.gain, { count = NumberFormat.commas(count) })
 end
 
+-- What the quest card says where the way on is a Recore: to open the next layer, or after the finale, for the Star
+-- Beacon or only the Core Shards.
+function Wording.recoreTitle(order: { nextLayer: number?, recoreFor: string? }): string
+	if order.recoreFor == "beacon" then
+		return Strings.orders.recoreBeacon
+	elseif order.recoreFor == "shards" then
+		return Strings.orders.recoreShards
+	end
+	return Text.fill(Strings.orders.recoreTitle, { layer = order.nextLayer or 0 })
+end
+
 -- What a Rush Quest asks for, by the item's name in words: "Sell 1,350x Ember Ingot in 2:59".
 function Wording.rush(count: number, name: string, secondsLeft: number): string
 	local time = NumberFormat.time(secondsLeft)
@@ -99,6 +106,11 @@ end
 
 function Wording.item(id: string): string
 	return lookUp(Strings.items, id).name
+end
+
+-- More than one of an item, as a machine's badge says it: "Sun Bars", in "Can't use Sun Bars".
+function Wording.many(id: string): string
+	return (Strings.status.many :: any)[id] or Wording.item(id)
 end
 
 -- A building with its Level: "Drill Level 2".
@@ -280,6 +292,11 @@ function Wording.unlockCard(names: { string }): string
 		return names[1] or ""
 	end
 	return Text.fill(if #names == 2 then words.both else words.more, { first = names[1], second = names[2] })
+end
+
+-- Friend Boost on its chip: "+10%".
+function Wording.friendBoost(permille: number): string
+	return Text.fill(Strings.friends.chip, { percent = permille // 10 })
 end
 
 -- Shorter and shorter ways to say what a quest unlocks, longest first, for a card with little room: its picture beside
