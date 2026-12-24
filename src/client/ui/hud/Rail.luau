@@ -54,7 +54,7 @@ end
 function Rail.View(props: Props): any
 	local compact = props.compact
 	local look = HudLayout.of(compact).rail
-	local size, gap = look.size, look.gap
+	local width, size, gap = look.width, look.size, look.gap
 
 	local buttons = {}
 	for index, button in BUTTONS do
@@ -79,6 +79,7 @@ function Rail.View(props: Props): any
 					return Store.dots()[button.screen] == true
 				end,
 				count = if button.screen == "codex" then Store.unclaimed else nil,
+				dotAt = UDim2.new(1, -4, 0, look.dot),
 				onActivated = function()
 					Store.toggleScreen(button.screen)
 				end,
@@ -109,11 +110,12 @@ function Rail.View(props: Props): any
 		Name = "Rail",
 		BackgroundTransparency = 1,
 		Size = function()
+			local columns = math.min(look.columns, Rail.count())
 			local rows = math.ceil(Rail.count() / look.columns)
-			return UDim2.fromOffset(size * look.columns + gap * (look.columns - 1), size * rows + gap * (rows - 1))
+			return UDim2.fromOffset(width * columns + gap * (columns - 1), size * rows + gap * (rows - 1))
 		end,
 		New("UIGridLayout")({
-			CellSize = UDim2.fromOffset(size, size),
+			CellSize = UDim2.fromOffset(width, size),
 			CellPadding = UDim2.fromOffset(gap, gap),
 			FillDirectionMaxCells = look.columns,
 			SortOrder = Enum.SortOrder.LayoutOrder,

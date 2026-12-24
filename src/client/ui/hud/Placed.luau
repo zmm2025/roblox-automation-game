@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local EdgeAim = require("../EdgeAim")
 local HudLayout = require("../HudLayout")
 local Rail = require("./Rail")
+local CardGoals = require("./CardGoals")
 local Store = require("../../state/Store")
 local Vide = require(ReplicatedStorage.Packages.Vide)
 local Viewport = require("../Viewport")
@@ -49,8 +50,23 @@ function Placed.now(): HudLayout.Placed
 			then { left = jump.left, top = jump.top, right = jump.left + jump.width, bottom = jump.top + jump.height }
 			else nil,
 		railButtons = Rail.count(),
+		cardWidth = if Viewport.compact() then CardGoals.needed(Store.buildActive()) else nil,
 		devTab = Viewport.devTab(),
 	})
+end
+
+-- How far right of the build bar's middle the choices over it go now, in design pixels: see HudLayout.pickerShift.
+function Placed.pickerShift(wide: number, tall: number): number
+	local size, jump, compact = Viewport.size(), Viewport.jumpButton(), Viewport.compact()
+	local done = HudLayout.hammer(
+		compact,
+		size.X,
+		size.Y,
+		if jump
+			then { left = jump.left, top = jump.top, right = jump.left + jump.width, bottom = jump.top + jump.height }
+			else nil
+	)
+	return HudLayout.pickerShift(Placed.now(), done.right - HudLayout.of(compact).hammer, wide, tall)
 end
 
 -- Where a pointer at the edge of the screen may go now, in design pixels: see EdgeAim.clearOf. Every pointer there asks
@@ -58,6 +74,11 @@ end
 -- has the pointers that go first.
 function Placed.free(gap: number, half: number, taken: { EdgeAim.Taken }?): EdgeAim.Free
 	local now = Placed.now()
+	-- A phone's panel of layers opens over the guide's line, which is away meanwhile.
+	local layers = if Store.layersOpen() then now.layers else nil
+	if layers then
+		now.guide = nil
+	end
 	local size = Viewport.size()
 	local building = Store.buildActive()
 	local jump = Viewport.jumpButton()
@@ -77,6 +98,7 @@ function Placed.free(gap: number, half: number, taken: { EdgeAim.Taken }?): Edge
 		taken = taken,
 		guideWidth = Placed.guideWidth(),
 		buttons = buttons,
+		up = { layers },
 	}, gap, half)
 end
 

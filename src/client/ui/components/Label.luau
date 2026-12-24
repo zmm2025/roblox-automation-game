@@ -19,7 +19,7 @@ export type Props = {
 	fit: boolean?,
 	-- Draws the text smaller where it would be wider than this, in design pixels, at a size worked out from the words
 	-- rather than by TextScaled: so that it grows and shrinks smoothly with a UIScale, such as a button that breathes.
-	shrink: number?,
+	shrink: (number | () -> number)?,
 	[any]: any,
 }
 
@@ -33,7 +33,8 @@ return function(props: Props): any
 			local text = props.Text
 			local said: string = if type(text) == "function" then text() else text or ""
 			local wide = Measure.text(said, props.size)
-			return if wide <= room then props.size else math.max(math.floor(props.size * room / wide), 6)
+			local most = if type(room) == "function" then room() else room
+			return if wide <= most then props.size else math.max(math.floor(props.size * most / wide), 6)
 		end
 	end
 	return New("TextLabel")(Props.forward(props, {

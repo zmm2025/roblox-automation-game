@@ -25,6 +25,7 @@ local HudLayout = require("../HudLayout")
 local IconButton = require("../components/IconButton")
 local KeyHint = require("../components/KeyHint")
 local Lane = require("./Lane")
+local LayersPanel = require("./LayersPanel")
 local Motion = require("../Motion")
 local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
 local New = require("../New")
@@ -185,7 +186,7 @@ local function Layout(compact: boolean): any
 		end
 	end
 	local barHeight = look.bar.tip + look.bar.tipGap + look.bar.slotHeight
-	local overBar = UDim2.new(0.5, look.centreShift, 1, -look.bar.bottom - barHeight - 10)
+	local overBar = UDim2.new(0.5, look.centreShift, 1, -look.bar.bottom - barHeight - HudLayout.OVER_BAR)
 
 	return New("Frame")({
 		Name = if compact then "Compact" else "Regular",
@@ -376,6 +377,17 @@ local function Layout(compact: boolean): any
 			})
 		),
 
+		-- On a phone, the panel of layers that the button there opens, beside it.
+		if compact
+			then LayersPanel.View({
+				Position = function()
+					local layers = placed().layers :: HudLayout.Rect
+					return UDim2.fromOffset(layers.right, layers.top)
+				end,
+				Size = UDim2.fromOffset(HudLayout.layersSize(true)),
+			})
+			else nil,
+
 		sliding(
 			"BuildSlide",
 			building,
@@ -390,8 +402,6 @@ local function Layout(compact: boolean): any
 		ConfigPicker({
 			compact = compact,
 			onPick = BuildMode.configure,
-			AnchorPoint = Vector2.new(0.5, 1),
-			Position = overBar,
 		}),
 
 		-- After a Recore: build this floor again from its blueprint.

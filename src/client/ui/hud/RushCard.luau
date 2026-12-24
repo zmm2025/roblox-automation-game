@@ -7,6 +7,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local CardGoals = require("./CardGoals")
 local Icon = require("../components/Icon")
 local Label = require("../components/Label")
 local Motion = require("../Motion")
@@ -20,6 +21,7 @@ local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Text = require(ReplicatedStorage.Shared.util.Text)
 local Theme = require("../Theme")
 local Tooltip = require("../components/Tooltip")
+local TouchArea = require("../components/TouchArea")
 local Vide = require(ReplicatedStorage.Packages.Vide)
 local Wording = require("../Wording")
 
@@ -45,10 +47,10 @@ local REGULAR = {
 local COMPACT = {
 	width = 206,
 	height = 62,
-	pad = 5,
-	tile = 30,
+	pad = CardGoals.RUSH.pad,
+	tile = CardGoals.RUSH.tile,
 	heading = 0,
-	title = 13,
+	title = CardGoals.RUSH.title,
 	bar = 15,
 	barText = 13,
 	timer = 5,
@@ -71,6 +73,10 @@ end
 
 return function(props: Props): any
 	local layout = if props.compact then COMPACT else REGULAR
+	-- On a phone it is as wide as the Core Quest card, which is as wide as the longer goal needs.
+	local function wide(): number
+		return if props.compact then CardGoals.width(false) else layout.width
+	end
 	local pad, tile = layout.pad, layout.tile
 	local right = tile + pad * 2
 	local titleTop = pad + (if layout.heading > 0 then layout.heading + 1 else 0)
@@ -121,7 +127,11 @@ return function(props: Props): any
 
 	return New("Frame")(Props.forward(props, {
 		Name = "RushCard",
-		Size = UDim2.fromOffset(layout.width, layout.height),
+		Size = if props.compact
+			then function()
+				return UDim2.fromOffset(wide(), layout.height)
+			end
+			else UDim2.fromOffset(layout.width, layout.height),
 		BackgroundColor3 = Theme.colors.white,
 		Shape.corner(layout.radius),
 		Shape.fill(function()
@@ -178,7 +188,9 @@ return function(props: Props): any
 				return Wording.rush(rush.count, nameOf(rush.item), rush.secondsLeft)
 			end),
 			size = layout.title,
-			shrink = layout.width - right - pad,
+			shrink = function()
+				return wide() - right - pad
+			end,
 			Position = function()
 				-- Where the heading was, once it has ended: the result goes under it.
 				return UDim2.fromOffset(right, if ended() then pad else titleTop)
@@ -330,6 +342,7 @@ return function(props: Props): any
 				Size = UDim2.fromScale(1, 1),
 				ZIndex = 20,
 				Activated = props.onActivated,
+				TouchArea.mark(),
 				Tooltip.attach(function()
 					return if ended() then nil else Strings.hud.orderCard.hint
 				end),
