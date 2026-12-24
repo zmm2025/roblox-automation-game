@@ -50,9 +50,10 @@ table.sort(entries, function(a, b)
 	return a.path < b.path
 end)
 
--- The text with its placeholders taken out, so that a placeholder's name is never read as a word.
+-- The text with its placeholders taken out, so that a placeholder's name is never read as a word. The words that one
+-- picks from stay.
 local function plain(text: string): string
-	return (string.gsub(text, "{%w+}", ""))
+	return (string.gsub(string.gsub(text, "{%w+:([^|}]*)|([^}]*)}", "%1 %2"), "{%w+}", ""))
 end
 
 local function wordCount(text: string): number
