@@ -11,10 +11,10 @@ What Roblox asks for before Deepbelt could be made public, and where the game st
 
 No rule was found that clearly needs a code change before a first release on computers and phones. One point is open: whether [music that starts by itself](#where-robloxs-pages-were-unclear) needs a check. What is missing, most important first:
 
-1. **The owner's account steps and the content ratings** are still to do. Nobody else can play before the age check, and players under 16 can't before the full ratings.
+1. **The content ratings** are still to do, and whether the owner's account has passed Roblox's checks isn't known. Nobody else can play before the age check, and players under 16 can't before the full ratings.
 2. **Deletion requests** have nothing set up to answer them. The settings can only be filled in once the game exists on Roblox.
-3. **Touch, gamepads, phones and saving between visits** have never been tried for real ([Known issues](known-issues.md#not-tested)).
-4. **The uploaded pictures and meshes** may be open for anyone on Roblox to use. Only the account's settings can say.
+3. **The uploaded pictures and meshes** may be open for anyone on Roblox to use. Only the account's settings can say.
+4. **Touch, gamepads, phones and saving between visits** have never been tried for real ([Known issues](known-issues.md#not-tested)).
 5. **The game's page** has no icon, thumbnail or finished description.
 6. **On a console,** Roblox asks for the chat window to be off. The game leaves it on.
 
