@@ -251,6 +251,27 @@ describe("a new player's own meteor", function()
 	end)
 end)
 
+describe("an event that a new player wasn't told of", function()
+	it("pays them without a notice", function()
+		local session = start()
+		local player, heard = join(session)
+		local sparks = dataOf(session, player).wallet.sparks
+		-- They never come the same twice in a row, so one that pays everyone comes within a few.
+		for _ = 1, 100 do
+			session:run(60)
+			if dataOf(session, player).wallet.sparks > sparks then
+				break
+			end
+		end
+		session:run(1)
+		expect(dataOf(session, player).wallet.sparks).toBe(sparks + Content.tuning.sparks.serverEvent)
+		for _, message in heard.world do
+			expect(message.kind == "Schedule" and message.event ~= nil).toBe(false)
+			expect(message.kind == "Thanks").toBe(false)
+		end
+	end)
+end)
+
 describe("an overcharge", function()
 	it("ends with the floor it was on, at a Recore", function()
 		local session = start()

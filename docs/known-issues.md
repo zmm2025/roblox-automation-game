@@ -52,8 +52,7 @@ What is still open in v1, as of December 2026. Remove an entry when it is fixed 
 - **A layout change costs more the fuller the plot is:** each tick with one makes the server and every client nearby work out the whole plot's links again, once however many changes there are: about 3 ms for 2,700 Belts and 8 to 20 ms for 2,700 Bridges on a busy dev PC, in a tick of 100 ms. Working out one floor at a time would cut it to about a sixth.
 - **Consoles still show the chat window:** Roblox asks console games to turn it off, and the game only starts it closed. Decide this if consoles are offered; the rest of what publishing needs is in [Before publishing](before-publishing.md).
 - **Music starts by itself:** Roblox has a rule about sound that "automatically and endlessly plays", and its pages don't say whether background music counts. The owner needs to ask Roblox before publishing.
-- **A new player is thanked for an event they were never told of:** until layer 1's fourth quest is claimed, Gold Rush and Overdrive start with no banner or chip, but everyone in the server is paid when they end, so the first a new player hears is "+5 Sparks" for an event they didn't see. Paying without the notice, or not paying, is a design choice.
-- **The Offline Vault can say it is full when it never was:** time away adds up over visits that end before it is collected (`Vault.fill`), and the screen compares the sum with one visit's limit. Two 5 h absences under an 8 h limit both pay in full, yet read "Vault full! 8h / 8h". The cash is right.
+- **The Offline Vault can say it is full when it never was:** time away adds up over visits that end before it is collected (`Vault.fill`), and the screen compares the sum with one visit's limit. Two 5 h absences under an 8 h limit both pay in full, yet read "Vault full! 8h / 8h". The cash is right. Saying it only when one absence reached the limit needs a new saved field: only the sum is kept.
 
 ## Not tested
 

@@ -397,7 +397,8 @@ local function slowDown()
 	table.clear(fast)
 end
 
--- Sparks for taking part, as its own small notice: never another prize. See EventPay.
+-- Sparks for taking part, as its own small notice: never another prize. See EventPay. A player who wasn't told of the
+-- event is paid without the notice, unless they hit something in it, as it would thank them for what they never saw.
 local function payTakers(kind: string)
 	local paid = EventPay.atEnd({
 		kind = kind,
@@ -410,16 +411,18 @@ local function payTakers(kind: string)
 	for player, pay in paid do
 		if PlayerData.get(player) then
 			EconomyService.giveSparks(player, pay.sparks)
-			Net.WorldEvent.fire(
-				player,
-				{
-					kind = "Thanks",
-					event = kind,
-					sparks = pay.sparks,
-					cash = earned[player] or 0,
-					escaped = pay.escaped,
-				} :: any
-			)
+			if told[player] or takers[player] then
+				Net.WorldEvent.fire(
+					player,
+					{
+						kind = "Thanks",
+						event = kind,
+						sparks = pay.sparks,
+						cash = earned[player] or 0,
+						escaped = pay.escaped,
+					} :: any
+				)
+			end
 		end
 	end
 	table.clear(takers)
