@@ -41,8 +41,9 @@ export type Data = {
 export type Migration = (data: any) -> ()
 
 local SaveShape = {
-	-- Goes up by one when old saves need changing to fit. Anything that is only new doesn't need that: it's filled in
-	-- from `blank`.
+	-- Goes up by one when old saves need changing to fit. A new field doesn't need that: it's filled in from `blank`.
+	-- New buildings, Mks and upgrade levels do, with a migration that does nothing: a server from before them would
+	-- take them out of the save.
 	VERSION = 2,
 }
 

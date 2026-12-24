@@ -21,6 +21,7 @@ local SimService = require(script.Parent.Parent.sim.SimService)
 local SyncConfig = require(ReplicatedStorage.Shared.net.SyncConfig)
 local TokenBucket = require(script.Parent.Parent.sim.TokenBucket)
 local Types = require(ReplicatedStorage.Shared.sim.Types)
+local Vault = require(ReplicatedStorage.Shared.rules.Vault)
 local Wire = require(ReplicatedStorage.Shared.net.Wire)
 
 type Event<T...> = {
@@ -94,6 +95,8 @@ function RecoreService.recore(player: Player): number?
 	end
 	local saved = Blueprints.capture(SimService.layout(plotIndex), savedOf(data))
 	data.blueprints = SavedLayout.pack(flatten(saved))
+	-- What the old factory earned belongs to the run that is ending, whether or not it has been collected.
+	EconomyService.giveCash(player, Vault.claim(data.vault))
 	local shards = Recore.apply(data.wallet, data.progress, data.upgrades)
 	lap("recore.blueprints")
 
