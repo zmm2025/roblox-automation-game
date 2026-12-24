@@ -94,6 +94,27 @@ describe("throughput", function()
 end)
 
 describe("back-pressure", function()
+	it("keeps items apart where a belt meets a splitter, too", function()
+		local layout = join(
+			{ put("drill", 11, 8, S, { tier = 3 }) },
+			run(12, 10, S, 4, 1, 3),
+			{ put("splitter", 12, 14, S) },
+			run(12, 15, S, 7)
+		)
+		local world = simkit.world(simkit.content({ { x = 11, z = 8, item = "ore", rich = true } }), layout)
+		local belt = (world.plots[1].byId[simkit.id(world, 12, 13)] :: any).lanes[1]
+		local splitter = (world.plots[1].byId[simkit.id(world, 12, 14)] :: any).lanes[1]
+		local close = 0
+		for _ = 1, 300 do
+			world:step()
+			if belt.n > 0 and splitter.n > 0 then
+				close += 1
+				expect(belt.length - belt.pos[1] + splitter.pos[splitter.n] >= Grid.SPACING).toBe(true)
+			end
+		end
+		expect(close > 100).toBe(true)
+	end)
+
 	it("fills a blocked belt with 2 items per cell and stalls the drill", function()
 		local layout = join({ put("drill", 11, 8, S) }, run(12, 10, S, 5))
 		local world = simkit.world(simkit.content({ { x = 11, z = 8, item = "ore" } }), layout)
@@ -442,6 +463,9 @@ describe("bridges", function()
 		expect(crossingDir({ bridge, put("splitter", 11, 12, S) })).toBe(E)
 		expect(crossingDir({ bridge, put("bridge", 11, 12, N), put("belt", 10, 12, E) })).toBe(E)
 		expect(crossingDir({ bridge, put("bridge", 11, 12, E) })).toBe(E)
+		-- A lift feeds it where it comes out, up from floor 2, and not where it goes in.
+		expect(crossingDir({ bridge, put("lift", 11, 12, E, { floor = 2, config = 1 }) })).toBe(E)
+		expect(crossingDir({ bridge, put("lift", 11, 12, E, { floor = 1, config = 0 }) })).toBe(W)
 	end)
 
 	-- The rule as first written: every bridge looked at again after each one that nothing decides.

@@ -355,6 +355,58 @@ describe("asking for a floor's blueprint", function()
 		return session, player, heard
 	end
 
+	it("shows on the player's own screen: the empty plot after the Recore, then what is built", function()
+		local session = start()
+		local player = join(session)
+		reach(session, player, 4, #Content.quests[4] + 1)
+		server(session, "play/EconomyService").giveCash(player, 100_000)
+		expect(build(session, player, { DRILL })).toBe("Ok")
+		local simClient = player.client("src/client/sim/SimClient")
+		local plotIndex = plotOf(session, player)
+		session:run(1)
+		expect(#simClient.world():layout(plotIndex)).toBe(1)
+		expect(simClient.plotInfo(plotIndex).unlockedFloors).toBe(4)
+
+		player.client("build/net/Client").Recore.fire()
+		session:run(0.5)
+		expect(simClient.plotInfo(plotIndex).unlockedFloors).toBe(1)
+		expect(simClient.world():layout(plotIndex)).toEqual({})
+		expect(simClient.world():floors(plotIndex)).toBe(1)
+
+		server(session, "play/EconomyService").giveCash(player, 100_000)
+		player.client("build/net/Client").RebuildFloor.fire({ floor = 1 })
+		session:run(0.5)
+		expect(#simClient.world():layout(plotIndex)).toBe(1)
+		session:run(30)
+		local stats = simClient.stats().plots[plotIndex]
+		expect(stats.mismatches).toBe(0)
+		expect(stats.matches > 0).toBe(true)
+	end)
+
+	it("starts from an empty plot, whatever was on its way when the Recore came", function()
+		local session = start()
+		local player = join(session)
+		reach(session, player, 4, #Content.quests[4] + 1)
+		local simService = server(session, "sim/SimService")
+		local plotIndex = plotOf(session, player)
+		-- Paid for, and not built until the next tick.
+		server(session, "play/EconomyService").giveCash(player, 100_000)
+		expect(simService.requestFor(player, plotIndex, { DRILL })).toBe("Ok")
+		server(session, "play/RecoreService").recore(player)
+		-- The same place is free on the new plot, even before that tick.
+		server(session, "play/EconomyService").giveCash(player, 100_000)
+		expect((server(session, "play/RecoreService").rebuild(player, 1))).toBe("Ok")
+		session:run(0.5)
+		expect(#layoutOf(session, player)).toBe(1)
+
+		local other = Content.floors[1].nodes[2]
+		reach(session, player, 6, #Content.quests[6] + 1)
+		simService.issue(plotIndex, { kind = "Place", typeId = "drill", floor = 1, x = other.x, z = other.z, rot = 2 })
+		server(session, "play/RecoreService").recore(player)
+		session:run(0.5)
+		expect(layoutOf(session, player)).toEqual({})
+	end)
+
 	it("can't be flooded", function()
 		local session, player, heard = recored()
 		for _ = 1, 30 do

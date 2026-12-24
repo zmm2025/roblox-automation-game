@@ -414,6 +414,27 @@ describe("commands", function()
 	end)
 end)
 
+describe("a machine that is always behind", function()
+	it("sends out just what it made, kind for kind", function()
+		-- A quick Cracker onto a slow belt, so that gems of both kinds wait in it.
+		local world = simkit.world(simkit.content({ { x = 11, z = 8, item = "geode", rich = true } }), {
+			put("drill", 11, 8, S, { tier = 3 }),
+			put("cracker", 11, 10, S, { tier = 3 }),
+			put("belt", 11, 12, S),
+			put("belt", 11, 13, S),
+			put("portal", 11, 14, S),
+		})
+		simkit.steps(world, 2000)
+		local stats = world:drainStats(1)
+		for _, gem in { "gem_a", "gem_b" } do
+			local made = simkit.total(stats.produced, gem)
+			expect(made > 20).toBe(true)
+			local out = simkit.total(stats.soldCount, gem) + simkit.riding(world, gem)
+			expect(out + simkit.held(world, gem).leaving).toBe(made)
+		end
+	end)
+end)
+
 describe("a splitter", function()
 	it("with nowhere to send an item says so at every machine that has no use for it", function()
 		local world = simkit.world(simkit.content({ { x = 2, z = 9, item = "coal" } }), {

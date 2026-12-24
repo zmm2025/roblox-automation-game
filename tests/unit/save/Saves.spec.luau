@@ -35,6 +35,19 @@ describe("a save in memory", function()
 		expect(disk[KEY].data.progress.deepest).toBe(2)
 	end)
 
+	it("is written at the finale, too", function()
+		local disk: Table = {}
+		local session = start({ disk = disk })
+		local player = join(session)
+		local progress = session.server("src/server/play/ProgressService")
+		local recore = session.server("src/server/play/RecoreService").recore
+		while dataOf(session, player).progress.beacon == 0 do
+			-- Past layer 4 the way down is a Recore.
+			assert(progress.completeQuest(player) or recore(player), "stuck")
+		end
+		expect(disk[KEY].data.progress.beacon).toBe(1)
+	end)
+
 	it("moves between servers", function()
 		local disk: Table = {}
 		local a = start({ disk = disk })
