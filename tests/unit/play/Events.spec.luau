@@ -792,6 +792,26 @@ describe("server events", function()
 		expect(world:speed(otherPlot)).toBe(speed)
 	end)
 
+	it("change each plot's speed once at the start of Overdrive's rush and once at its end", function()
+		local session = start()
+		join(session)
+		local simService = session.server("src/server/sim/SimService")
+		local speeds: { number } = {}
+		local issue = simService.issue
+		simService.issue = function(plotIndex: number, command: any)
+			if command.kind == "SetSpeed" then
+				table.insert(speeds, command.permille)
+			end
+			return issue(plotIndex, command)
+		end
+		local events = server(session, "EventService")
+		events.force("overdrive")
+		session:run(Content.events.overdrive.chargeSeconds + 5)
+		events.finish()
+		session:run(1)
+		expect(speeds).toEqual({ Content.events.overdrive.speedPermille, 1000 })
+	end)
+
 	it("are told to a player who comes back while one is running, with what there is to mine", function()
 		local session = start()
 		join(session)
