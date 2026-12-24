@@ -312,7 +312,7 @@ local function ride(plotIndex: number, layer: number, cash: number)
 	local plot = WorldConfig.plotCFrame(plotIndex)
 	local floorAbove, floorBelow = -(layer - 2) * WorldConfig.FLOOR_HEIGHT, -(layer - 1) * WorldConfig.FLOOR_HEIGHT
 	local set = buildSet(layer)
-	local fieldBefore = camera.FieldOfView
+	local fieldBefore = CameraHold.field()
 	-- The camera moves with the platform.
 	local function view(shot: Shot, y: number): CFrame
 		local middle = Vector3.new(MIDDLE_X, y, PLATFORM_Z)
@@ -431,7 +431,6 @@ local function ride(plotIndex: number, layer: number, cash: number)
 	if now and now.Anchored then
 		land(plotIndex, layer)
 	end
-	camera.FieldOfView = fieldBefore
 	CameraHold.give("breakthrough")
 	set.folder:Destroy()
 	if not ok then

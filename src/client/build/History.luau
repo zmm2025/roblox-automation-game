@@ -98,9 +98,24 @@ local function place(building: Preview.Building, paused: boolean?): Types.Comman
 	}
 end
 
+-- Whether two things that were done one after the other are an Item Lift being moved to Layer 1, where it turns to go
+-- down (see Intent.move).
+local function isTurn(removed: Done?, placed: Done?): boolean
+	return removed ~= nil
+		and placed ~= nil
+		and removed.kind == "Remove"
+		and placed.kind == "Place"
+		and removed.before ~= nil
+		and placed.after ~= nil
+		and removed.before.typeId == "lift"
+		and placed.after.typeId == "lift"
+		and placed.after.floor == 1
+end
+
 -- The commands that undo a step, leaving out anything that has changed since, and anything that now has something else
--- in its place. Runs them on the preview.
-function History.undo(step: Step, preview: Preview.Preview): { Types.Command }
+-- in its place. Runs them on the preview. The second result is why an Item Lift that turned as it was moved has to stay
+-- where it is, if it does.
+function History.undo(step: Step, preview: Preview.Preview): ({ Types.Command }, string?)
 	-- The building that is where one was left, if it's still the same.
 	local function find(left: Preview.Building): Preview.Building?
 		local found = preview:at(left.floor, left.x, left.z)
@@ -118,25 +133,38 @@ function History.undo(step: Step, preview: Preview.Preview): { Types.Command }
 		table.insert(commands, command)
 		preview:run(command)
 	end
-	local function fits(building: Preview.Building, ignoreId: number?): boolean
-		return (
-			Placement.canPlace(
-				preview.placement,
-				building.typeId,
-				building.floor,
-				building.x,
-				building.z,
-				building.rot,
-				building.config,
-				ignoreId
-			)
+	local function fits(building: Preview.Building, ignoreId: number?): (boolean, string)
+		return Placement.canPlace(
+			preview.placement,
+			building.typeId,
+			building.floor,
+			building.x,
+			building.z,
+			building.rot,
+			building.config,
+			ignoreId
 		)
 	end
+	local stuck: string? = nil
 	for i = #step, 1, -1 do
 		local done = step[i]
 		local before, after = done.before, done.after
 		local found = if after then find(after) else nil
-		if done.kind == "Remove" and before then
+		if isTurn(done, step[i + 1]) then
+			-- Put back below, with the one that took its place.
+			continue
+		elseif isTurn(step[i - 1], done) then
+			local old = step[i - 1].before :: Preview.Building
+			if found then
+				local ok, reason = fits(old, found.id)
+				if ok then
+					add({ kind = "Remove", id = found.id })
+					add(place(old, old.paused))
+				else
+					stuck = reason
+				end
+			end
+		elseif done.kind == "Remove" and before then
 			if fits(before) then
 				add(place(before, before.paused))
 			end
@@ -161,7 +189,7 @@ function History.undo(step: Step, preview: Preview.Preview): { Types.Command }
 			end
 		end
 	end
-	return commands
+	return commands, stuck
 end
 
 return History

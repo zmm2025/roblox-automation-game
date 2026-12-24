@@ -209,7 +209,7 @@ On Layers 5 and 6 the five costliest are the factory view, the local simulation,
 - The preview also knows how many buildings a floor may hold (`tuning.buildingsPerFloor`, 500): what would go over shows red with "This layer is full" before it is sent (`Quote.run`).
 - Undo is client-side bookkeeping of the inverse requests (last `30` steps); the server simply receives normal build requests. `BuildClient` applies requests in the order they were sent, so steps are kept in that order. `SimClient.plotReset`, fired when the plot's layers are shut again, clears them after a Recore.
 - A press that is under way is called off just before the keys of build mode are turned off (`Input.onOff`): Roblox lets go of held keys as their `InputContext` goes off, and that must not count as the player letting go.
-- What takes the camera from the player (a touch drag, a look at a find, the ride of a breakthrough, the finale) does it through `camera/CameraHold`. The last to take it is the only one that gives it back.
+- What takes the camera from the player (a touch drag, a look at a find, the ride of a breakthrough, the finale) does it through `camera/CameraHold`. It goes back to the player, as wide as it was, only when nobody has it any more.
 - Cash displayed while building equals the server's Cash minus the total cost of pending requests.
 
 ### 4.4 State store

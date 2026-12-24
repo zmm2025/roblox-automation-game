@@ -137,7 +137,7 @@ function LookAt.play(follow: () -> Vector3?, seconds: number, wide: boolean?)
 	end
 	playing = true
 	skipped = false
-	local fieldBefore = camera.FieldOfView
+	local fieldBefore = CameraHold.field()
 	local from = camera.CFrame
 	local target = first
 	local smoothTarget = first
@@ -177,7 +177,6 @@ function LookAt.play(follow: () -> Vector3?, seconds: number, wide: boolean?)
 		began:Disconnect()
 		ended:Disconnect()
 		RunService:UnbindFromRenderStep("DeepbeltLookAt")
-		camera.FieldOfView = fieldBefore
 		fadeCharacter(0)
 		SeeThrough.aim(nil)
 		CameraHold.give("look")

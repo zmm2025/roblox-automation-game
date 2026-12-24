@@ -5,6 +5,8 @@
 
 local instances = {}
 
+local function nothing() end
+
 function instances.signal(): any
 	local handlers: { (...any) -> () } = {}
 	local waiting: { thread } = {}
@@ -20,6 +22,7 @@ function instances.signal(): any
 				end,
 			}
 		end,
+		Once = nothing,
 		Wait = function()
 			table.insert(waiting, coroutine.running())
 			return coroutine.yield()
@@ -39,8 +42,6 @@ function instances.signal(): any
 		end,
 	}
 end
-
-local function nothing() end
 
 -- Makes instances for one client. `later` runs something once the code that is running now is done, as Roblox does
 -- with what listens to an event when SignalBehavior is Deferred. `isLate` says whether to.

@@ -39,6 +39,7 @@ function hands.start(latency: number?): any
 	local preRender, began, changed = instances.signal(), instances.signal(), instances.signal()
 	local ended, selected = instances.signal(), instances.signal()
 	local world: any
+	local renderSteps: { [string]: (number) -> () } = {}
 	local keys: any
 	local guiService: any
 	local client: any
@@ -59,6 +60,12 @@ function hands.start(latency: number?): any
 			services.RunService.PreRender = preRender
 			services.RunService.IsStudio = function()
 				return false
+			end
+			services.RunService.BindToRenderStep = function(_, name: string, _, draw: (number) -> ())
+				renderSteps[name] = draw
+			end
+			services.RunService.UnbindFromRenderStep = function(_, name: string)
+				renderSteps[name] = nil
 			end
 			services.UserInputService = {
 				InputBegan = began,
@@ -219,7 +226,11 @@ function hands.start(latency: number?): any
 				end,
 			},
 			-- What the cinematics show, besides moving the camera.
+			["src/client/camera/SeeThrough.luau"] = { aim = nothing },
 			["src/client/camera/Clearing.luau"] = {
+				nearParts = function()
+					return {}
+				end,
 				caveParts = function()
 					return {}
 				end,
@@ -299,7 +310,10 @@ function hands.start(latency: number?): any
 	root.Parent = {
 		PrimaryPart = root,
 		FindFirstChildOfClass = function()
-			return { Health = 100 }
+			return { Health = 100, Died = { Once = nothing } }
+		end,
+		GetDescendants = function()
+			return {}
 		end,
 		PivotTo = function(_, at: any)
 			root.CFrame, root.Position = at, at.Position
@@ -311,6 +325,9 @@ function hands.start(latency: number?): any
 	-- Lets this much time go by, drawing every frame.
 	function self.run(seconds: number)
 		session:run(seconds, function()
+			for _, draw in table.clone(renderSteps) do
+				draw(1 / 60)
+			end
 			preRender:Fire(1 / 60)
 		end)
 	end
@@ -340,6 +357,12 @@ function hands.start(latency: number?): any
 	end
 	function self.setReducedMotion(on: boolean)
 		guiService.ReducedMotionEnabled = on
+	end
+	-- Pushes the camera in towards a find, for 3 seconds.
+	function self.lookAtFind()
+		player.client("src/client/juice/LookAt").play(function()
+			return roblox.Vector3.new(20, 0, 20)
+		end, 3, false)
 	end
 	-- Starts each of the cinematics. They return how long it goes on, at most.
 	self.cinematics = {

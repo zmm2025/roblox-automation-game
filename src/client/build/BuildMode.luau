@@ -870,8 +870,14 @@ local function touchBegan(input: InputObject, isTaken: boolean)
 		return
 	end
 	touches[input] = { at = os.clock(), from = point }
-	if dragTouch or moveTouch or Aim.isOverStick(point) then
+	if Aim.isOverStick(point) then
 		return
+	end
+	local before = dragTouch or moveTouch
+	if before then
+		-- It may have been lifted without Roblox saying so. The newest finger is the one that counts.
+		touches[before] = nil
+		letGo()
 	end
 	local ray = Aim.ray(point)
 	local x, z = Aim.cell(plotIndex, floor, ray)
@@ -1039,7 +1045,11 @@ local function listen()
 	Input.onPressed("Place", press)
 	Input.onReleased("Place", release)
 	-- Turning the keys off lets go of the ones that are held, which must not finish what they were doing.
-	Input.onOff("Build", letGo)
+	Input.onOff("Build", function()
+		letGo()
+		-- Nor must a finger that was pressing on a belt.
+		table.clear(touches)
+	end)
 	Input.onPressed("Rotate", rotate)
 	Input.onPressed("Cancel", cancel)
 	Input.onPressed("Remove", remove)

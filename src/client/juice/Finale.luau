@@ -254,7 +254,7 @@ local function cinematic(tier: number, returnSeconds: number, story: Story)
 	if camera == nil then
 		return
 	end
-	local fieldBefore = camera.FieldOfView
+	local fieldBefore = CameraHold.field()
 	local home = camera.CFrame
 	local startRoot = rootOf()
 	local stoodAt = if startRoot then startRoot.Position else nil
@@ -292,7 +292,6 @@ local function cinematic(tier: number, returnSeconds: number, story: Story)
 		camera.CFrame = back
 	end
 	Shake.setRumble(0)
-	camera.FieldOfView = fieldBefore
 	CameraHold.give("finale")
 	setControls(true)
 	Store.setFinale(nil)

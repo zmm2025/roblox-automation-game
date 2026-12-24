@@ -1,6 +1,7 @@
 --!strict
 -- Who has the player's camera, for whatever takes it from them for a while: a drag in build mode, a look at a find, a
--- cinematic. Each may begin while another has it, so the last to take it is the only one that gives it back.
+-- cinematic. Each may begin while another has it, so it goes back to the player only when nobody has it any more, seeing
+-- as wide as it did before the first of them.
 --   CameraHold.take("finale")
 --   CameraHold.give("finale")
 
@@ -8,19 +9,35 @@ local CameraHold = {}
 
 export type Holder = "drag" | "look" | "breakthrough" | "finale"
 
-local holder: Holder? = nil
+local holders: { [Holder]: boolean } = {}
+-- How wide it saw before anything moved it. Nil when nothing has. A drag only holds it still, so it has no say: one can
+-- begin while the view is still narrowing after a lift ride.
+local fieldBefore: number? = nil
 
--- Takes the camera, from whoever has it.
+-- The player's own field of view, whatever someone who has the camera has made of it.
+function CameraHold.field(): number
+	return fieldBefore or workspace.CurrentCamera.FieldOfView
+end
+
 function CameraHold.take(by: Holder)
-	holder = by
+	if by ~= "drag" then
+		fieldBefore = CameraHold.field()
+	end
+	holders[by] = true
 	workspace.CurrentCamera.CameraType = Enum.CameraType.Scriptable
 end
 
--- Gives the camera back to the player. Does nothing when something else has taken it since, or it was given back
--- already.
+-- Does nothing when it was given back already.
 function CameraHold.give(by: Holder)
-	if holder == by then
-		holder = nil
+	if not holders[by] then
+		return
+	end
+	holders[by] = nil
+	if by ~= "drag" then
+		workspace.CurrentCamera.FieldOfView = CameraHold.field()
+	end
+	if next(holders) == nil then
+		fieldBefore = nil
 		workspace.CurrentCamera.CameraType = Enum.CameraType.Custom
 	end
 end

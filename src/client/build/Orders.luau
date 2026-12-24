@@ -188,7 +188,7 @@ function undoNext()
 			Orders.nothingToUndo:Fire()
 			return
 		end
-		local commands = History.undo(step, preview)
+		local commands, stuck = History.undo(step, preview)
 		for _, command in commands do
 			if command.kind == "Place" and Upgrades.isLane(command.typeId) then
 				-- Belt Speed may have been bought since.
@@ -197,6 +197,10 @@ function undoNext()
 		end
 		if #commands > 0 then
 			send(commands, step)
+			return
+		elseif stuck then
+			undosWaiting = 0
+			Orders.refused:Fire(stuck)
 			return
 		end
 	end
