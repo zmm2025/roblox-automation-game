@@ -67,6 +67,7 @@ export type Drag = { x: number, z: number, sideways: boolean }
 local Reason = Placement.Reason
 -- The same as the server's.
 local CANNOT_AFFORD = "CannotAfford"
+local FLOOR_FULL = "FloorFull"
 local NOT_UNLOCKED = "NotUnlocked"
 local BAD_TIER = "BadTier"
 -- Belts are only upgraded in the shop.
@@ -113,10 +114,13 @@ end
 -- Works out the price, once the commands are known.
 local function settle(intent: Intent, hand: Hand)
 	local scratch = Orders.preview()
+	local isFull = false
 	if scratch then
-		intent.price = Quote.run(scratch, intent.commands)
+		intent.price, isFull = Quote.run(scratch, intent.commands)
 	end
-	if intent.reason == Reason.Ok and intent.price > 0 and intent.price > hand.cash then
+	if intent.reason == Reason.Ok and isFull then
+		intent.reason = FLOOR_FULL
+	elseif intent.reason == Reason.Ok and intent.price > 0 and intent.price > hand.cash then
 		intent.reason = CANNOT_AFFORD
 	end
 end
@@ -345,17 +349,49 @@ local function takeUp(intent: Intent, buildings: { Preview.Building })
 	end
 end
 
+-- What is in the way of an Item Lift on the layer it goes to, by name and layer, when nothing is where it stands. Belts
+-- there would be taken up; belts on the other layer aren't.
+local function blockedBeyond(
+	preview: Preview.Preview,
+	building: { typeId: string, x: number, z: number, config: number? },
+	floor: number,
+	reason: string,
+	ignoreId: number?
+): string?
+	if Kinds.of[building.typeId] ~= "lift" or (reason ~= Reason.Occupied and reason ~= Reason.OnNode) then
+		return nil
+	end
+	local here = preview:at(floor, building.x, building.z)
+	local isTaken = here ~= nil and here.id ~= ignoreId and (here.id < 0 or Kinds.of[here.typeId] ~= "belt")
+	if isTaken or preview.placement.catalog.floors[floor].nodes[Grid.cell(building.x, building.z)] then
+		return nil
+	end
+	local beyond = Placement.liftFloor(floor, building.config)
+	local there = preview:at(beyond, building.x, building.z)
+	local name = if there then (Strings.buildings :: any)[there.typeId] else nil
+	return Text.fill(
+		Strings.build.reasons.occupiedOn,
+		{ name = if name then name.name else Strings.inspect.rock, layer = beyond }
+	)
+end
+
 -- Where a building can't go because something is in the spot: says what is in it and what to do instead, rings what
 -- is in it in red, and leaves out the ghost of a building that would stand exactly where one like it already does (just
 -- placed, say), so that a red copy doesn't sit over the real one as if it had failed.
 local function explainTaken(
 	intent: Intent,
 	preview: Preview.Preview,
-	building: { typeId: string, x: number, z: number, rot: number },
+	building: { typeId: string, x: number, z: number, rot: number, config: number? },
 	floor: number,
 	ignoreId: number?
 ): boolean
 	local reason = intent.reason
+	local beyond = blockedBeyond(preview, building, floor, reason, ignoreId)
+	if beyond then
+		intent.blocker = beyond
+		intent.hint = Strings.build.reasons.tryEmpty
+		return false
+	end
 	if reason ~= Reason.Occupied and reason ~= Reason.Blocked then
 		return false
 	end
@@ -421,7 +457,8 @@ function Intent.place(preview: Preview.Preview, hand: Hand, typeId: string): Int
 	if Kinds.of[typeId] == "drill" then
 		drawNodes(intent, preview, floor, x, z)
 	end
-	local isTwin = explainTaken(intent, preview, { typeId = typeId, x = x, z = z, rot = rot }, floor, nil)
+	local spot = { typeId = typeId, x = x, z = z, rot = rot, config = config }
+	local isTwin = explainTaken(intent, preview, spot, floor, nil)
 	local cross = if Kinds.of[typeId] == "bridge" then crossingAt(preview, floor, x, z, rot) else nil
 	drawBuilding(
 		intent,
@@ -442,28 +479,43 @@ function Intent.place(preview: Preview.Preview, hand: Hand, typeId: string): Int
 	return intent
 end
 
--- Putting down a building that has been picked up.
+-- Putting down a building that has been picked up. An Item Lift that goes up turns to go down on Layer 1, as a new one
+-- does. A move can't turn it, so there it is taken away and placed again, which costs the same.
 function Intent.move(preview: Preview.Preview, hand: Hand, building: Preview.Building): Intent
 	local intent = newIntent(hand)
 	local typeId, floor, rot = building.typeId, hand.floor, hand.rot
 	local x, z = Spot.under(preview, typeId, floor, hand.x, hand.z, rot, building.id)
-	local _, reason, replaced = Spot.check(preview, typeId, floor, x, z, rot, building.config, building.id)
+	local isTurned = Kinds.of[typeId] == "lift" and Placement.liftFloor(floor, building.config) < 1
+	local config = if isTurned then 0 else building.config
+	local _, reason, replaced = Spot.check(preview, typeId, floor, x, z, rot, config, building.id)
 	intent.reason = reason
 	local isBack = x == building.x and z == building.z and rot == building.rot and floor == building.floor
 	if not isBack then
 		takeUp(intent, replaced)
-		table.insert(intent.commands, { kind = "Move", id = building.id, floor = floor, x = x, z = z, rot = rot })
+		if isTurned then
+			takeUp(intent, { building })
+			table.insert(intent.commands, {
+				kind = "Place",
+				typeId = typeId,
+				floor = floor,
+				x = x,
+				z = z,
+				rot = rot,
+				tier = building.tier,
+				config = config,
+			})
+			intent.note = Strings.build.liftDown
+		else
+			table.insert(intent.commands, { kind = "Move", id = building.id, floor = floor, x = x, z = z, rot = rot })
+		end
 		settle(intent, hand)
 	end
 	if Kinds.of[typeId] == "drill" then
 		drawNodes(intent, preview, floor, x, z)
 	end
-	explainTaken(intent, preview, { typeId = typeId, x = x, z = z, rot = rot }, floor, building.id)
-	drawBuilding(
-		intent,
-		hand,
-		{ typeId = typeId, tier = building.tier, config = building.config, x = x, z = z, rot = rot }
-	)
+	local spot = { typeId = typeId, x = x, z = z, rot = rot, config = config }
+	explainTaken(intent, preview, spot, floor, building.id)
+	drawBuilding(intent, hand, { typeId = typeId, tier = building.tier, config = config, x = x, z = z, rot = rot })
 	if building.floor == floor then
 		table.insert(intent.scene.outlines, { id = building.id, color = Ghosts.BLUE })
 	end

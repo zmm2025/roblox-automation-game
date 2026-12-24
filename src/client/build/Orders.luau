@@ -42,6 +42,8 @@ local pending: { Pending } = {}
 local history = History.new(UNDO_STEPS)
 -- Undos that wait for what is on its way.
 local undosWaiting = 0
+-- Goes up when the plot starts over, as in a Recore. What was asked for before that is no step to undo.
+local life = 0
 
 -- The player's plot with what is on its way. A new one each time, so that it can be changed. Nil when they have none.
 function Orders.preview(): Preview.Preview?
@@ -118,6 +120,7 @@ local function send(commands: { Types.Command }, undone: History.Step?)
 		Orders.lastEdit = { at = os.clock(), cells = cells }
 	end
 	local over = show(preview, step)
+	local asked = life
 	table.insert(pending, change)
 	Orders.version += 1
 
@@ -129,7 +132,7 @@ local function send(commands: { Types.Command }, undone: History.Step?)
 		end
 		drop(change)
 		over()
-		if undone then
+		if undone and asked == life then
 			history:push(undone)
 		end
 		undosWaiting = 0
@@ -138,7 +141,7 @@ local function send(commands: { Types.Command }, undone: History.Step?)
 	request:onApplied(function()
 		drop(change)
 		-- A pause or a setting is no step to undo, and mustn't push a real one out of the history.
-		if undone == nil and #step > 0 then
+		if undone == nil and #step > 0 and asked == life then
 			history:push(step)
 		end
 		-- Once the real thing has been drawn.
@@ -185,7 +188,7 @@ function undoNext()
 			Orders.nothingToUndo:Fire()
 			return
 		end
-		local commands = History.undo(step, preview)
+		local commands, stuck = History.undo(step, preview)
 		for _, command in commands do
 			if command.kind == "Place" and Upgrades.isLane(command.typeId) then
 				-- Belt Speed may have been bought since.
@@ -194,6 +197,10 @@ function undoNext()
 		end
 		if #commands > 0 then
 			send(commands, step)
+			return
+		elseif stuck then
+			undosWaiting = 0
+			Orders.refused:Fire(stuck)
 			return
 		end
 	end
@@ -207,5 +214,13 @@ function Orders.undo()
 		undoNext()
 	end
 end
+
+SimClient.plotReset:Connect(function(plotIndex)
+	if plotIndex == SimClient.localPlot() then
+		life += 1
+		undosWaiting = 0
+		history:clear()
+	end
+end)
 
 return Orders

@@ -94,7 +94,7 @@ local Events = {
 	},
 
 	rush = {
-		-- From the end of one Rush Quest to the next being offered, at least and at most.
+		-- From when one Rush Quest's time is up, even if it was won sooner, to the next being offered, at least and at most.
 		minIntervalSeconds = 270,
 		maxIntervalSeconds = 330,
 		-- Never in a player's first this long in the server.

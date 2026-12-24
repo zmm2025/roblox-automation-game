@@ -47,6 +47,7 @@ world:step()
 | `power(plotId)` | `boost, max`: what generators add to the plot's speed now, and the most they can, in permille. |
 | `speed(plotId)` | The plot's speed for drills and machines, in permille, as `SetSpeed` last set it. |
 | `digs(plotId, id)` | The id of the item a Drill digs next. |
+| `hasVariantNext(plotId, id)` | Whether `SetNextVariant` has given a Drill's next item a rare variant. |
 | `run(plotId, id)` | The lanes of the belt run a belt is part of, as `ClearBelt` with `whole` clears it. |
 | `fedFull(plotId, id)` | Whether a belt run that feeds a machine is backed up. |
 | `placement(plotId)` | What `Placement.canPlace` needs. |
