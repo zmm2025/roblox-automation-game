@@ -233,12 +233,12 @@ describe("Sounds, as measured", function()
 		end
 	end)
 
-	it("keeps a machine's tick and a refusal far under the money ticks", function()
-		-- Heard over and over, at every machine or every try, so they are the quietest of all.
-		local tick = math.min(levelOf("Coin"), levelOf("Sale"))
-		for name, most in { MachineDone = tick / 3, Refused = tick } :: { [string]: number } do
+	it("keeps a machine's tick and a refusal under the money ticks", function()
+		-- Heard over and over, at every machine or every try. A refusal still has to be heard: it says no.
+		local ticks = math.max(levelOf("Coin"), levelOf("Sale"))
+		for name, most in { MachineDone = ticks / 3, Refused = ticks } :: { [string]: number } do
 			if levelOf(name) > most then
-				error(`{name} ({levelOf(name)}) is over {most}: the quieter money tick is {tick}`)
+				error(`{name} ({levelOf(name)}) is over {most}: the money ticks are at {ticks}`)
 			end
 		end
 	end)
