@@ -79,16 +79,10 @@ function Wording.shards(count: number): string
 	return Text.fill(Strings.recore.gain, { count = NumberFormat.commas(count) })
 end
 
--- What a Rush Quest asks for: "Sell 1,700x Sun Bar in 2:25", or any of a kind, such as any Gem.
-function Wording.rushTitle(item: string, count: number, secondsLeft: number): string
-	local words = Strings.orders.rush
-	local tag = (Strings.tags :: any)[item]
-	local strings = (Strings.items :: any)[item]
-	return Text.fill(words.start, {
-		count = NumberFormat.commas(count),
-		item = if tag then Text.fill(words.anyTag, { tag = tag }) elseif strings then strings.name else item,
-		time = NumberFormat.time(secondsLeft),
-	})
+-- What a Rush Quest asks for, by the item's name in words: "Sell 1,350x Ember Ingot in 2:59".
+function Wording.rush(count: number, name: string, secondsLeft: number): string
+	local time = NumberFormat.time(secondsLeft)
+	return Text.fill(Strings.orders.rush.start, { count = NumberFormat.commas(count), item = name, time = time })
 end
 
 function Wording.item(id: string): string

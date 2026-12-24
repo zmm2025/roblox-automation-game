@@ -59,6 +59,16 @@ local COMPACT = {
 -- The timer turns red near the end.
 local HURRY_SECONDS = 30
 
+-- What it asks for: an item, or any of a kind, such as any Gem.
+local function nameOf(item: string): string
+	local tag = (Strings.tags :: any)[item]
+	if tag then
+		return Text.fill(Strings.orders.rush.anyTag, { tag = tag })
+	end
+	local strings = (Strings.items :: any)[item]
+	return if strings then strings.name else item
+end
+
 return function(props: Props): any
 	local layout = if props.compact then COMPACT else REGULAR
 	local pad, tile = layout.pad, layout.tile
@@ -165,7 +175,7 @@ return function(props: Props): any
 				elseif rush.missed then
 					return Strings.orders.rush.missed
 				end
-				return Wording.rushTitle(rush.item, rush.count, rush.secondsLeft)
+				return Wording.rush(rush.count, nameOf(rush.item), rush.secondsLeft)
 			end),
 			size = layout.title,
 			shrink = layout.width - right - pad,

@@ -32,6 +32,16 @@ export type Props = {
 -- The timer turns red near the end.
 local HURRY_SECONDS = 30
 
+-- What it asks for: an item, or any of a kind, such as any Gem.
+local function nameOf(item: string): string
+	local tag = (Strings.tags :: any)[item]
+	if tag then
+		return Text.fill(Strings.orders.rush.anyTag, { tag = tag })
+	end
+	local strings = (Strings.items :: any)[item]
+	return if strings then strings.name else item
+end
+
 return function(props: Props): any
 	local look = HudLayout.of(props.compact).order
 	local width, height = look.width, look.slim
@@ -94,7 +104,7 @@ return function(props: Props): any
 				elseif rush.missed then
 					return Strings.orders.rush.missed
 				end
-				return Wording.rushTitle(rush.item, rush.count, rush.secondsLeft)
+				return Wording.rush(rush.count, nameOf(rush.item), rush.secondsLeft)
 			end,
 			size = textSize,
 			shrink = width - left - bar - pad * 2,

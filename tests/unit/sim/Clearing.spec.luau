@@ -2,6 +2,7 @@
 -- Clearing belts, and pausing drills, machines and generators.
 
 local Content = require("../../../src/shared/content/Content")
+local Model = require("../../../src/shared/sim/Model")
 local Sim = require("../../../src/shared/sim/Sim")
 local Types = require("../../../src/shared/sim/Types")
 local harness = require("../../harness")
@@ -86,6 +87,35 @@ describe("clearing a belt", function()
 		local stats = world:drainStats(1)
 		expect(stats.soldValue).toBe(0)
 		expect(simkit.sum(stats.soldCount)).toBe(0)
+	end)
+
+	it("follows a run once a tick, however often it is cleared, until the layout changes", function()
+		local world = jammed()
+		local follows = 0
+		local original = Model.run
+		Model.run = function(building)
+			follows += 1
+			return original(building)
+		end
+		local first, last = simkit.id(world, 4, 2), simkit.id(world, 7, 6)
+		for _ = 1, 100 do
+			world:apply(1, { kind = "ClearBelt", id = first, whole = true })
+			world:apply(1, { kind = "ClearBelt", id = last, whole = true })
+		end
+		world:step()
+		expect(follows).toBe(1)
+		expect(on(world, MAIN) <= 1).toBe(true)
+
+		-- A Belt on the splitter's cell joins what is behind it to the run, so the second clear reaches that too.
+		expect(on(world, { { 7, 8 }, { 7, 9 } }) > 0).toBe(true)
+		world:apply(1, { kind = "ClearBelt", id = first, whole = true })
+		world:apply(1, { kind = "Remove", id = simkit.id(world, 7, 7) })
+		world:apply(1, { kind = "Place", typeId = "belt", floor = 1, x = 7, z = 7, rot = S })
+		world:apply(1, { kind = "ClearBelt", id = first, whole = true })
+		world:step()
+		Model.run = original
+		expect(follows).toBe(3)
+		expect(on(world, { { 7, 8 }, { 7, 9 } })).toBe(0)
 	end)
 
 	it("can empty just one cell", function()

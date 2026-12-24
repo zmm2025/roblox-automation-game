@@ -23,17 +23,21 @@ local function named(name: string)
 end
 
 describe("Wording", function()
+	it("puts commas in what a Rush Quest asks for and what a Recore pays", function()
+		expect(Wording.rush(1350, "Ember Ingot", 179)).toBe("Sell 1,350x Ember Ingot in 2:59")
+		expect(Wording.rush(40, "Ember Ingot", 60)).toBe("Sell 40x Ember Ingot in 1:00")
+		expect(Wording.shards(1250)).toBe("+1,250 Core Shards")
+		expect(Wording.shards(14)).toBe("+14 Core Shards")
+	end)
+
 	it("counts the Giant Geode's crew, and says nothing before anyone has hit it", function()
 		expect(Wording.crew(0)).toBe("")
 		expect(Wording.crew(1)).toBe("1 miner smashing!")
 		expect(Wording.crew(4)).toBe("4 miners smashing!")
 	end)
 
-	it("groups the digits of a Rush Quest's count, as the bar under it does", function()
-		expect(Wording.rushTitle("sunstone_bar", 1700, 145)).toBe("Sell 1,700x Sun Bar in 2:25")
-		expect(Wording.rushTitle("sunstone_bar", 40, 60)).toBe("Sell 40x Sun Bar in 1:00")
+	it("groups the digits of Sparks earned", function()
 		expect(Wording.sparks(1200)).toBe("+1,200 Sparks")
-		expect(Wording.shards(1250)).toBe("+1,250 Core Shards")
 	end)
 
 	it("calls the Collection reward what it unlocks, luck, not the Collection itself", function()
