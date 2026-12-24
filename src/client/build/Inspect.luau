@@ -23,7 +23,6 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Aim = require(script.Parent.Aim)
-local BuildClient = require(script.Parent.Parent.sim.BuildClient)
 local BuildMode = require(script.Parent.BuildMode)
 local CardSpot = require("../ui/CardSpot")
 local Content = require(ReplicatedStorage.Shared.content.Content)
@@ -582,21 +581,13 @@ local function place(subject: Subject, held: boolean)
 	shownFrame.Position = UDim2.fromOffset(spot.left, spot.top + size.y)
 end
 
--- Whether a machine of the player's own is paused, or nil when it isn't one.
-local function pausedOf(id: number?): boolean?
-	local preview = Orders.preview()
-	local building = if preview and id then preview.world:building(preview.plotIndex, id) else nil
-	return if building then building.paused else nil
-end
-
 -- The Pause button on the card that is up.
 local function togglePause()
 	local id = if shown then shown.machine else nil
-	local now = pausedOf(id)
-	if id and now ~= nil then
-		BuildClient.pause(id, not now)
-		-- Shows the new state at once, and again once the server has it.
-		paused(not now)
+	local now = if id then Orders.togglePause(id) else nil
+	if now ~= nil then
+		-- Shows the new state at once.
+		paused(now)
 		refreshedAt = os.clock()
 		if tapped and shown and tapped.key == shown.key then
 			tappedAt = os.clock()
@@ -668,7 +659,7 @@ local function frameStep()
 		if fresh == nil or offer() == nil or not isSameOffer(fresh, offer() :: UpgradeOffer.Offer) then
 			offer(fresh)
 		end
-		paused(pausedOf(subject.machine))
+		paused(if subject.machine then Orders.isPaused(subject.machine) else nil)
 	end
 	FrameProbe.add("build.Inspect/card", began)
 	shown = subject
