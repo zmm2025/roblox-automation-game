@@ -412,6 +412,40 @@ describe("asking for a floor's blueprint", function()
 		expect(layoutOf(session, player)).toEqual({})
 	end)
 
+	it("builds none of it, and says why, when the floor would have too many buildings", function()
+		local session = start()
+		local player, heard = join(session)
+		reach(session, player, 4, #Content.quests[4] + 1)
+		local simService = server(session, "sim/SimService")
+		local plotIndex = plotOf(session, player)
+		local belts: { any } = {}
+		for x = 0, 23 do
+			for z = 0, 23 do
+				table.insert(belts, { typeId = "belt", floor = 1, x = x, z = z, rot = 0, tier = 1, config = 0 })
+			end
+		end
+		-- Places the first `most` that fit, and returns the rest.
+		local function fill(most: number)
+			local left = most
+			while left > 0 do
+				local belt = table.remove(belts, 1)
+				assert(belt, "the floor is too small for this")
+				if #simService.place(plotIndex, { belt }) == 0 then
+					left -= 1
+				end
+			end
+			session:run(0.5)
+		end
+		fill(40)
+		server(session, "play/RecoreService").recore(player)
+		session:run(0.5)
+		fill(Content.tuning.buildingsPerFloor - 20)
+		player.client("build/net/Client").RebuildFloor.fire({ floor = 1 })
+		session:run(0.5)
+		expect(heard.rebuilds).toEqual({ { floor = 1, ok = false, reason = "FloorFull", changes = 0, cash = 0 } })
+		expect(#layoutOf(session, player)).toBe(Content.tuning.buildingsPerFloor - 20)
+	end)
+
 	it("can't be flooded", function()
 		local session, player, heard = recored()
 		for _ = 1, 30 do

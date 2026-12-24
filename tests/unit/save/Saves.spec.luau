@@ -1,6 +1,7 @@
 --!strict
 -- Where saves are kept, and which server has one: in memory, and with the real ProfileStore in pretend data stores.
 
+local Content = require("../../../src/shared/content/Content")
 local Strings = require("../../../src/shared/content/Strings")
 local cloud = require("../../cloud")
 local harness = require("../../harness")
@@ -13,6 +14,7 @@ local start, join, dataOf = savekit.start, savekit.join, savekit.dataOf
 type Table = { [string]: any }
 
 local KEY = savekit.KEY
+local NODE = Content.floors[1].nodes[1]
 
 local function saveNow(session: any, player: any)
 	savekit.playerData(session).save(player)
@@ -33,6 +35,42 @@ describe("a save in memory", function()
 			progress.completeQuest(player)
 		end
 		expect(disk[KEY].data.progress.deepest).toBe(2)
+	end)
+
+	it("lets go of the plot of a player who leaves before it has come", function()
+		local session = start({ loadSeconds = 3 })
+		local player = session:join()
+		local plotIndex = session.plots.getPlot(player)
+		-- The pretend game frees the plot by itself, so look at who asks for it.
+		local released = {}
+		local release = session.plots.release
+		session.plots.release = function(who: any)
+			table.insert(released, who)
+			release(who)
+		end
+		session:run(1)
+		expect(dataOf(session, player)).toBe(nil)
+		savekit.playerData(session).release(player)
+		expect(#released).toBe(1)
+		expect(released[1] == player).toBe(true)
+		expect(session.plots.getOwner(plotIndex)).toBe(nil)
+	end)
+
+	it("doesn't stop anyone else's factory while it's on its way", function()
+		local session = start({ loadSeconds = 3 })
+		local player = session:join()
+		session:run(4)
+		savekit.build(session, player, {
+			{ typeId = "drill", floor = 1, x = NODE.x, z = NODE.z, rot = 2, tier = 1, config = 0 },
+			{ typeId = "belt", floor = 1, x = NODE.x + 1, z = NODE.z + 2, rot = 2, tier = 1, config = 0 },
+		})
+		local world = savekit.simOf(session).world()
+		local plotIndex = session.plots.getPlot(player)
+		local before = world:tick(plotIndex)
+		local other = session:join()
+		session:run(2)
+		expect(dataOf(session, other)).toBe(nil)
+		expect(world:tick(plotIndex)).toBeCloseTo(before + 20, 1)
 	end)
 
 	it("is written at the finale, too", function()

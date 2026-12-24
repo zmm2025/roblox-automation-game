@@ -334,6 +334,11 @@ describe("somebody else's plot", function()
 		expect(layouts.last).toEqual({ 1 })
 		expect(#simB.layout(1)).toBe(4)
 		expect(simB.renderAlpha(1)).toBe(0)
+
+		-- From there, they still see what is built.
+		buildA.place(put("belt", 3, 3, E))
+		session:run(4)
+		expect(#simB.layout(1)).toBe(5)
 	end)
 
 	it("sends its layout to players who are far away, every two seconds at most", function()

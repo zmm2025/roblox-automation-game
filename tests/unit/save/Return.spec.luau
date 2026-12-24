@@ -341,6 +341,15 @@ describe("the Offline Vault", function()
 		expect(after.vaults).toEqual({})
 	end)
 
+	it("pays even a single dollar", function()
+		local session = start()
+		local player, heard = join(session)
+		dataOf(session, player).vault.cash = 1
+		player.client("build/net/Client").ClaimVault.fire()
+		session:run(1)
+		expect(heard.wallet.cash).toBe(1)
+	end)
+
 	it("pays nothing when it's empty, however often it's asked", function()
 		local session = start()
 		local player, heard = join(session)

@@ -449,11 +449,25 @@ describe("Rush Quests", function()
 		local rush = server(session, "RushService")
 		rush.offer(player)
 		local wallet = table.clone(dataOf(session, player).wallet)
+		-- What it was told on joining.
+		table.clear(heard.rush)
 		session:run(Content.events.rush.durationSeconds + 1)
-		-- One comes to everyone who joins.
-		expect(#find(heard.rush, "Missed")).toBe(2)
+		expect(#find(heard.rush, "Missed")).toBe(1)
 		expect(dataOf(session, player).wallet.cash).toBe(wallet.cash)
 		expect(dataOf(session, player).wallet.sparks).toBe(wallet.sparks)
+		expect(rush.state(player).active).toBe(nil)
+	end)
+
+	it("end on time even after the server stops for a moment", function()
+		local session = start()
+		local player = join(session)
+		reach(session, player, 2)
+		local rush = server(session, "RushService")
+		rush.offer(player)
+		-- One frame that takes longer than the time between looks at them.
+		session.now += 0.7
+		session.heartbeat:Fire(0.7)
+		session:run(Content.events.rush.durationSeconds + 1)
 		expect(rush.state(player).active).toBe(nil)
 	end)
 end)
@@ -468,10 +482,11 @@ describe("Rush Quests that can't be done", function()
 		rush.offer(player)
 		session:run(Content.events.rush.measureSeconds - 5)
 		expect(rush.state(player).active ~= nil).toBe(true)
+		-- What it was told on joining.
+		table.clear(heard.rush)
 		session:run(6)
 		expect(rush.state(player).active).toBe(nil)
-		-- One comes to everyone who joins.
-		expect(#find(heard.rush, "Missed")).toBe(2)
+		expect(#find(heard.rush, "Missed")).toBe(1)
 	end)
 
 	it("are put away on a client that rejoins, since the server starts afresh", function()
@@ -677,6 +692,18 @@ describe("server events", function()
 		end
 	end)
 
+	it("drop nothing at all, not even on the ledges, while everyone here is new", function()
+		local session = start()
+		onlyEvent(session, "meteorShower")
+		local _, heard = join(session, true)
+		session:run(Content.events.server.firstSeconds + 1)
+		expect(server(session, "EventService").state().running.kind).toBe("meteorShower")
+		expect(server(session, "EventService").state().strikes).toEqual({})
+		for _, message in find(heard.world, "Strikes") do
+			expect(message.strikes).toEqual({})
+		end
+	end)
+
 	it("never drop a meteor on an ore node, even where nothing else is free", function()
 		local session = start()
 		local player = join(session)
@@ -804,6 +831,66 @@ describe("server events", function()
 		expect(events.mayStartVein(player)).toBe(false)
 		session:run(1.5)
 		expect(events.mayStartVein(player)).toBe(true)
+
+		-- One that ran for so long that its end is what counts.
+		events.force("goldRush")
+		session:run(calm.gapSeconds - calm.veinAfterEventSeconds + 20)
+		events.finish()
+		session:run(calm.veinAfterEventSeconds - 2)
+		expect(events.mayStartVein(player)).toBe(false)
+		session:run(2.5)
+		expect(events.mayStartVein(player)).toBe(true)
+	end)
+
+	it("ask for as many hits on the Giant Geode as the players who are here need, not those who have left", function()
+		local session = start()
+		local tuning = Content.events.giantGeode
+		local others = {}
+		join(session)
+		for index = 1, 2 do
+			others[index] = join(session)
+		end
+		local events = server(session, "EventService")
+		events.force("giantGeode")
+		expect(events.state().strikes[1].left).toBe(tuning.hitsPerPlayer * 3)
+		events.finish()
+		for _, other in others do
+			session:leave(other)
+		end
+		events.force("giantGeode")
+		expect(events.state().strikes[1].left).toBe(tuning.leastHits)
+	end)
+
+	it("let a meteor give Rarer Gems to someone who has hit nothing else since they came back", function()
+		local session = start()
+		local player = join(session)
+		dataOf(session, player).progress.recipes.crack_geode_rare = true
+		session:leave(player)
+		session:run(1)
+		local back = session:join(player.UserId)
+		session:run(1)
+		local unlocked = nil
+		server(session, "MiningService").strike(back, function(tools: any): any
+			unlocked = tools.recipes.crack_geode_rare
+			return { kind = "TooSoon" }
+		end)
+		expect(unlocked).toBe(true)
+	end)
+
+	it("count a meteor's gem once in what it earned, next to one like it from elsewhere", function()
+		local session = start()
+		local player, heard = join(session)
+		local mining = server(session, "MiningService")
+		local gem = "gem_rare"
+		mining.fill(player, gem, 2)
+		mining.strike(player, function(): any
+			return { kind = "Gem", item = gem }
+		end, "meteorShower")
+		stand(session, player, 12, 21)
+		session:run(0.5)
+		expect(heard.Backpack.count).toBe(0)
+		local value = heard.Wallet.lifetime
+		expect(last(heard.world, "EventCash").cash).toBe(value // 2)
 	end)
 
 	it("stand the Giant Geode on the stage's deck", function()

@@ -228,6 +228,21 @@ describe("rebuild", function()
 		expect(sorted(world)).toEqual(sorted(plot(join(saved[1], { put("belt", 20, 20, N) }))))
 	end)
 
+	it("costs nothing to turn Drills round, however many there are", function()
+		local drills, turned = {}, {}
+		for index, node in { Content.floors[1].nodes[1], Content.floors[1].nodes[2], Content.floors[1].nodes[3] } do
+			drills[index] = put("drill", node.x, node.z, S)
+			turned[index] = put("drill", node.x, node.z, E)
+		end
+		local saved = Blueprints.capture(plot(drills):layout(1))
+		local world = plot(turned)
+		local result = rebuild(world, saved, 1, 0)
+		expect(result.price).toBe(0)
+		expect(result.next).toBe(nil)
+		carryOut(world, result)
+		expect(sorted(world)).toEqual(sorted(plot(drills)))
+	end)
+
 	it("clears the floor a lift goes to as well, where it comes out", function()
 		local layout = { put("lift", 6, 5, E, { config = 0 }) }
 		local saved = Blueprints.capture(plot(layout):layout(1))

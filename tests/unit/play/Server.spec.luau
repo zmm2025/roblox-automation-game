@@ -192,6 +192,20 @@ describe("the pickaxe", function()
 		expect(#heard.hits).toBe(1)
 	end)
 
+	it("can't mine a floor that isn't open yet", function()
+		local session = start()
+		local player, heard = join(session)
+		local plotIndex = session.plots.getPlot(player)
+		for floor = 2, #Content.floors do
+			local node = Content.floors[floor].nodes[1]
+			local x, y, z = WorldConfig.cellToWorldXYZ(plotIndex, floor, node.x, node.z)
+			player.Character = { PrimaryPart = { Position = { X = x, Y = y + 3, Z = z } } }
+			mine(session, player, 1, 1, floor)
+		end
+		expect(heard.hits).toEqual({})
+		expect(heard.Backpack.count).toBe(0)
+	end)
+
 	it("can't hit another plot's nodes", function()
 		local session = start()
 		local a, heardA = join(session)
@@ -502,6 +516,16 @@ describe("upgrades", function()
 		expect(heard.Backpack.count).toBe(Content.upgrades.pickaxe_power[2].orePerHit)
 	end)
 
+	it("say so when there are no more levels", function()
+		local session = start()
+		local player, heard = join(session)
+		dataOf(session, player).upgrades.pickaxe_power = #Content.upgrades.pickaxe_power
+		economy(session).giveCash(player, 1e9)
+		player.client("build/net/Client").BuyUpgrade.fire({ id = "pickaxe_power", max = false })
+		session:run(0.3)
+		expect(heard.upgrades[1]).toEqual({ id = "pickaxe_power", ok = false, reason = "MaxedOut", count = 0 })
+	end)
+
 	it("of Belt Speed raise every lane, and can't be sold back", function()
 		local session = start()
 		local player, heard = join(session)
@@ -696,6 +720,17 @@ describe("several players", function()
 		local c, heardC = join(session)
 		expect(heardC.Wallet.cash).toBe(0)
 		expect(session.plots.getPlot(c)).toBe(1)
+	end)
+
+	it("count friends who were here before the server's scripts had started", function()
+		local session = start({ friends = true, early = { 1 } })
+		session:run(0.5)
+		local friends = session.server("src/server/play/Friends")
+		local early, later = session.players[1], session:join()
+		session:run(0.5)
+		expect(dataOf(session, early) ~= nil).toBe(true)
+		expect(friends.count(early)).toBe(1)
+		expect(friends.count(later)).toBe(1)
 	end)
 
 	it("earn more with friends", function()
