@@ -1123,7 +1123,8 @@ local function priceOf(self: Bot, op: Op, owned: Prices.Owned): number
 		return -refund
 	elseif op.kind == "tier" then
 		local building = self.world:buildingAt(PLOT, op.floor, op.x, op.z)
-		return if building then Prices.upgrade(building.typeId, op.floor, op.tier) else 0
+		local typeId = op.typeId or (building and building.typeId)
+		return if typeId then Prices.upgrade(typeId, op.floor, op.tier) else 0
 	end
 	return 0
 end
@@ -1176,7 +1177,8 @@ local function isUnlocked(self: Bot, plan: Step): boolean
 			end
 		elseif op.kind == "tier" then
 			local building = self.world:buildingAt(PLOT, op.floor, op.x, op.z)
-			if building and not Progress.isUnlocked(progress, building.typeId, op.tier) then
+			local typeId = op.typeId or (building and building.typeId)
+			if typeId and not Progress.isUnlocked(progress, typeId, op.tier) then
 				return false
 			end
 		end
@@ -1535,7 +1537,8 @@ local function kindOf(self: Bot, plan: Step): string?
 					kind = op.typeId
 				else
 					local building = self.world:buildingAt(PLOT, op.floor, op.x, op.z)
-					kind = if building then `{building.typeId} Mk {op.tier}` else nil
+					local typeId = op.typeId or (building and building.typeId)
+					kind = if typeId then `{typeId} Mk {op.tier}` else nil
 				end
 			end
 		end
@@ -2193,11 +2196,12 @@ local function wantedBack(self: Bot): (Types.LayoutBuilding?, number, Types.Buil
 	if self.saved == nil or goal == nil or (firstFloor[goal.id] or 1) <= 1 then
 		return nil, 0, nil
 	end
-	local wanted = goal.tier or 1
 	for floor = 1, self.progress.deepest do
 		for _, entry in self.saved[floor] or {} do
 			local there = self.world:buildingAt(PLOT, floor, entry.x, entry.z)
 			local standing = there ~= nil and there.id > 0
+			-- No further than it was: past that, it is a step of the plan again.
+			local wanted = math.min(goal.tier or 1, entry.tier or 1)
 			if entry.typeId ~= goal.id then
 				continue
 			elseif not standing then

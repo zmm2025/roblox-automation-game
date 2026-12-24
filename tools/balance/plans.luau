@@ -26,8 +26,8 @@ export type Op =
 	| { kind: "belt", floor: number, cells: { { x: number, z: number, rot: number } } }
 	-- Removes everything touching these cells.
 	| { kind: "clear", floor: number, x0: number, z0: number, x1: number, z1: number }
-	-- Upgrades the building on a cell.
-	| { kind: "tier", floor: number, x: number, z: number, tier: number }
+	-- Upgrades the building on a cell. `typeId` says which building, for one that the same step puts there.
+	| { kind: "tier", floor: number, x: number, z: number, tier: number, typeId: string? }
 
 export type Step = {
 	id: string,
@@ -77,8 +77,8 @@ local function clear(floor: number, x0: number, z0: number, x1: number?, z1: num
 	return { kind = "clear", floor = floor, x0 = x0, z0 = z0, x1 = x1 or x0, z1 = z1 or z0 }
 end
 
-local function tier(floor: number, x: number, z: number, level: number): Op
-	return { kind = "tier", floor = floor, x = x, z = z, tier = level }
+local function tier(floor: number, x: number, z: number, level: number, typeId: string?): Op
+	return { kind = "tier", floor = floor, x = x, z = z, tier = level, typeId = typeId }
 end
 
 local function splice(list: { Step }, more: { Step })
@@ -1409,8 +1409,8 @@ local function doubleStep(from: Line, at: { number }, out: { number }, channel: 
 		clear(6, forge[1], forge[2], forge[1] + 1, forge[2] + 1),
 		clear(6, at[1], at[2], at[1] + 2, at[2] + 2),
 		place("assembler", 6, at[1], at[2], S),
-		tier(6, at[1], at[2], 2),
-		tier(6, at[1], at[2], 3),
+		tier(6, at[1], at[2], 2, "assembler"),
+		tier(6, at[1], at[2], 3, "assembler"),
 		tube("tube_out", channel, 6, out[1], out[2], out[3]),
 	}
 	table.move(more, 1, #more, #ops + 1, ops)

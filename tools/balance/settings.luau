@@ -130,7 +130,7 @@ local Settings = {
 	sellMargin = 1,
 	-- A goal of ore that the pickaxe can fill within this long is mined at once, before building anything more: a few
 	-- swings with what the player has by then.
-	handGoalSeconds = 30,
+	handGoalSeconds = 10,
 	-- The player looks for something to do this often.
 	thinkSeconds = 0.5,
 	-- Mining for cash has to save more waiting than this to be worth it.
