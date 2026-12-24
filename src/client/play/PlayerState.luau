@@ -18,7 +18,8 @@ local Net = require(ReplicatedStorage.Net)
 local Reveals = require("./Reveals")
 local RecoreRules = require(ReplicatedStorage.Shared.rules.Recore)
 local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
-local Spotlight = require(script.Parent.Parent.guide.Spotlight)
+local ShopWatch = require("./ShopWatch")
+local Refusal = require("../state/Refusal")
 local Store = require("../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Text = require(ReplicatedStorage.Shared.util.Text)
@@ -125,9 +126,7 @@ local function showUnlocks(unlocks: { any }, note: string)
 			table.insert(names, name)
 			table.insert(icons, icon)
 			if unlock.kind == "track" or unlock.kind == "upgrade" then
-				Store.setDot("shop", true)
-				-- The guide points at the Shop for it only if there is a level to buy.
-				Spotlight.showUpgrade(unlock.id, Store.upgrades()[unlock.id] or 1)
+				ShopWatch.unlocked()
 			end
 		end
 	end
@@ -259,14 +258,16 @@ local function hearUnlocks(message: any)
 	end
 end
 
--- What to say when an upgrade costs more than they have.
+-- What to say when an upgrade costs more than they have, and for how long that is so.
 local function cantAfford(id: string): (string, () -> boolean)
-	local price = Upgrades.price(Store.upgrades(), id)
-	local isSparks = price ~= nil and price.currency == "sparks"
+	local asked = Upgrades.price(Store.upgrades(), id)
+	local isSparks = asked ~= nil and asked.currency == "sparks"
+	local wallet: () -> number = if isSparks then Store.sparks else Store.cash
 	return if isSparks then Strings.shop.notEnoughSparks else Strings.build.reasons.cantAfford,
-		function(): boolean
-			return price == nil or (if isSparks then Store.sparks() else Store.cash()) < price.amount
-		end
+		Refusal.tooDear(wallet, function(): boolean
+			local price = Upgrades.price(Store.upgrades(), id)
+			return price == nil or wallet() >= price.amount
+		end)
 end
 
 local function hearUpgradeResult(message: any)
@@ -345,6 +346,7 @@ function PlayerState.start()
 	Net.UpgradeResult.on(hearUpgradeResult)
 	Net.OfflineVault.on(hearVault)
 	Net.FactoryRefund.on(hearRefund)
+	ShopWatch.start()
 	task.spawn(followFloor)
 	task.spawn(function()
 		Store.waitForOpening()

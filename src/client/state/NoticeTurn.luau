@@ -84,8 +84,12 @@ function NoticeTurn.countdown(left: number, step: number, slot: string?, mine: s
 	return if slot == mine then left - step else left
 end
 
+-- A card that a rare find goes ahead of isn't worth bringing back for less than this.
+local LEAST_SECONDS = 1
+
 -- How long a card has, and how often it has been interrupted. A card is interrupted when something takes the notices'
--- place from it: a warning, a screen, a prompt or a bigger card. `up` is whether it has the place now.
+-- place from it: a warning, a screen, a prompt or a bigger card. `up` is whether it is being seen: it has the place, and
+-- the player is there.
 export type Time = { whole: number, left: number, up: boolean, breaks: number }
 
 function NoticeTurn.time(seconds: number): Time
@@ -104,14 +108,25 @@ function NoticeTurn.interrupt(time: Time): boolean
 	return time.breaks > 1 or time.left <= time.whole / 2
 end
 
--- `step` more seconds have gone by. `hasPlace` is whether the card has the notices' place, and `counts` whether its time
--- runs: it stands still while the player is away. Returns whether the card is over.
-function NoticeTurn.pass(time: Time, step: number, hasPlace: boolean, counts: boolean?): boolean
-	if not hasPlace then
-		return NoticeTurn.interrupt(time)
+-- A rare find goes ahead of the card. That is no interruption, as finds can come close together: it comes back for all it
+-- has left. Returns whether that is the end of it, as next to nothing was left.
+function NoticeTurn.stepAside(time: Time): boolean
+	if not time.up then
+		return false
 	end
-	time.up = true
-	if counts ~= false then
+	time.up = false
+	return time.left < LEAST_SECONDS
+end
+
+-- `step` more seconds have gone by. `hasPlace` is whether the card has the notices' place, and `here` whether the player
+-- is there: its time stands still while they are away, and nothing interrupts it. `forFind` is whether a rare find's
+-- reveal is what has the place. Returns whether the card is over.
+function NoticeTurn.pass(time: Time, step: number, hasPlace: boolean, here: boolean?, forFind: boolean?): boolean
+	if not hasPlace then
+		return if forFind then NoticeTurn.stepAside(time) else NoticeTurn.interrupt(time)
+	end
+	time.up = here ~= false
+	if time.up then
 		time.left -= step
 	end
 	return time.left <= 0

@@ -9,6 +9,7 @@ local NoticeLane = require("../../../src/client/ui/NoticeLane")
 local PickerLayout = require("../../../src/client/ui/hud/PickerLayout")
 local Scaling = require("../../../src/client/ui/Scaling")
 local TopRow = require("../../../src/client/ui/TopRow")
+local Visuals = require("../../../src/shared/content/Visuals")
 local harness = require("../../harness")
 
 local describe, it, expect = harness.describe, harness.it, harness.expect
@@ -607,7 +608,7 @@ describe("the HUD's layout", function()
 				done.left = done.right - HudLayout.of(laid.compact).hammer
 				done.top = done.bottom - HudLayout.of(laid.compact).hammer
 				for _, isSorter in { true, false } do
-					local wide, tall = PickerLayout.size(laid.compact, isSorter)
+					local wide, tall = PickerLayout.size(laid.compact, if isSorter then nil else #Visuals.channels)
 					local shift = HudLayout.pickerShift(placed, done.left, wide, tall)
 					if not laid.compact then
 						-- Over the middle of the bar, as ever.

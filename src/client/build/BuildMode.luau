@@ -32,6 +32,7 @@ local Prices = require(ReplicatedStorage.Shared.rules.Prices)
 local Quote = require(script.Parent.Quote)
 local Reasons = require(script.Parent.Reasons)
 local Rebuild = require(script.Parent.Rebuild)
+local Refusal = require("../state/Refusal")
 local Remembered = require("../state/Remembered")
 local Settings = require(ReplicatedStorage.Shared.rules.Settings)
 local SimDebugClient = require(script.Parent.Parent.sim.SimDebugClient)
@@ -166,9 +167,9 @@ end
 
 -- That something costs more than there is, or that a building isn't unlocked, for as long as it is so.
 local function tooDear(price: number): () -> boolean
-	return function()
-		return spendable() < price
-	end
+	return Refusal.tooDear(Store.cash, function(): boolean
+		return spendable() >= price
+	end)
 end
 local function lockedOut(typeId: string): () -> boolean
 	return function()

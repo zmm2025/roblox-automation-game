@@ -192,6 +192,18 @@ local MOMENT_STEP_SECONDS = 0.1
 -- Between two moments.
 local MOMENT_GAP_SECONDS = 0.3
 
+-- Returns how long it is since it was last asked, or made. A wait takes up to a frame longer than it is asked to, which
+-- would add up over a card's time.
+local function stopwatch(): () -> number
+	local last = os.clock()
+	return function(): number
+		local now = os.clock()
+		local passed = now - last
+		last = now
+		return passed
+	end
+end
+
 local Store = {
 	cash = source(0),
 	cashPerSecond = source(0),
@@ -825,13 +837,15 @@ function showNextMoment()
 		local known = momentTime
 		local time = if known and known.id == moment.id then known.time else NoticeTurn.time(MOMENT_SECONDS)
 		momentTime = { id = moment.id, time = time }
+		local since = stopwatch()
 		local function step()
 			if turn ~= momentTurn then
 				return
 			end
 			-- Its time runs only while it has the place: not while a warning has stepped in front of it, a rare find's
 			-- reveal is on or a prompt is up. It comes back after one of those once: see NoticeTurn.interrupt.
-			if NoticeTurn.pass(time, MOMENT_STEP_SECONDS, Vide.untrack(Store.noticeSlot) == "moment") then
+			local hasPlace = Vide.untrack(Store.noticeSlot) == "moment"
+			if NoticeTurn.pass(time, since(), hasPlace, true, Vide.untrack(Store.reveal) ~= nil) then
 				endMoment(moment.id)
 			else
 				task.delay(MOMENT_STEP_SECONDS, step)
@@ -1042,6 +1056,7 @@ local function takeTicket(): number
 end
 
 local showNextToast: () -> ()
+local watchToast: () -> ()
 -- Goes up each time the toast showing has something new to be true or not: it has come up, or was said again.
 local toastSaid = source(0)
 -- Whether showNextToast will look again soon, as it does while a card has the place at the bottom.
@@ -1141,6 +1156,7 @@ function showNextToast()
 		publishToast()
 		endToastIn(NoticeQueue.seconds(notices, summariesWaiting()))
 		toastSaid(Vide.untrack(toastSaid) + 1)
+		watchToast()
 	end
 end
 
@@ -1163,8 +1179,32 @@ function Store.dismissToast(id: number)
 	endToast(id)
 end
 
+-- How often the toast showing is asked whether it is still true, for what the Store can't tell of, such as a clock.
+local STILL_SECONDS = 0.1
+local toastWatched = false
+
+-- Looks at the toast showing until it goes, if it can stop being true.
+function watchToast()
+	if toastWatched then
+		return
+	end
+	toastWatched = true
+	local function look()
+		local showing = notices.showing
+		if showing == nil or showing.still == nil then
+			toastWatched = false
+			return
+		end
+		if not NoticeQueue.holds(showing) then
+			endToast(showing.id, true)
+		end
+		task.delay(STILL_SECONDS, look)
+	end
+	task.delay(STILL_SECONDS, look)
+end
+
 -- Takes down the toast showing once it is no longer true. Call it in one Vide effect, which runs it again each time
--- another toast comes up or something in the Store that its `still` reads changes.
+-- another toast comes up or something in the Store that its `still` reads changes: so it goes in that same frame.
 function Store.dropStaleToast()
 	-- Not Store.toasts, which taking it down changes.
 	toastSaid()
@@ -1194,8 +1234,7 @@ end
 -- cards for finds and rewards; saying the same thing again counts up on the one that says it. Nothing is dropped: when
 -- many wait, each has less time. A warning goes at once. `variant` is for a rare find's, which looks like its variant.
 -- `still` says whether it is still true, for one that can stop being so while it waits or shows, such as a quest to
--- claim: it is looked at when the toast's turn comes, and while it shows, whenever something it reads in the Store
--- changes.
+-- claim: it is looked at when the toast's turn comes, and while it shows.
 function Store.toast(text: string, tone: ToastTone?, icon: string?, variant: string?, still: NoticeQueue.Still?)
 	if Store.cinematic() then
 		table.insert(heldToasts, { text = text, tone = tone, icon = icon, variant = variant, still = still })
@@ -1210,6 +1249,7 @@ function Store.toast(text: string, tone: ToastTone?, icon: string?, variant: str
 		publishToast()
 		endToastIn(NoticeQueue.seconds(notices, summariesWaiting()))
 		toastSaid(Vide.untrack(toastSaid) + 1)
+		watchToast()
 	elseif added == "queued" then
 		if notices.showing == nil then
 			showNextToast()
@@ -1219,8 +1259,9 @@ function Store.toast(text: string, tone: ToastTone?, icon: string?, variant: str
 			toastTurn += 1
 			publishToast()
 			showNextToast()
-		elseif not toastsHeld then
-			-- The one showing makes way sooner now that something waits behind it, and at once for a warning.
+		elseif not toastsHeld and (tone == "warning" or not NoticeQueue.isRepeat(notices)) then
+			-- The one showing makes way sooner now that something waits behind it, and at once for a warning. A refusal
+			-- said again and again keeps its time, unless this is another refusal.
 			local now = os.clock()
 			local wanted = if cut
 				then NoticeQueue.CUT_SECONDS
@@ -1312,6 +1353,7 @@ local function showNextSummary()
 	summaryTurn += 1
 	local turn = summaryTurn
 	summaryTimes[summary.id] = summaryTimes[summary.id] or NoticeTurn.time(summaryTime(summary))
+	local since = stopwatch()
 	local function step()
 		if turn ~= summaryTurn then
 			return
@@ -1320,7 +1362,8 @@ local function showNextSummary()
 		-- interrupts it, and it comes back from that once: see NoticeTurn.interrupt.
 		local up = Vide.untrack(Store.summary) :: Summary
 		local hasPlace = Vide.untrack(Store.noticeSlot) == "summary" and not Vide.untrack(Store.summaryCovered)
-		if NoticeTurn.pass(summaryTimes[up.id], SUMMARY_STEP_SECONDS, hasPlace, Store.here()) then
+		local forFind = Vide.untrack(Store.reveal) ~= nil
+		if NoticeTurn.pass(summaryTimes[up.id], since(), hasPlace, Vide.untrack(Store.here), forFind) then
 			Store.dismissSummary()
 		else
 			task.delay(SUMMARY_STEP_SECONDS, step)
@@ -1393,8 +1436,8 @@ function Store.showFind(variant: string, item: string?, title: string, multiplie
 		Store.summary(changed)
 		return
 	elseif change == "aside" and up then
-		-- It is next in line, to come back for the time it has left, unless it has been seen.
-		if time and NoticeTurn.interrupt(time) then
+		-- It is next in line, to come back for the time it has left.
+		if time and NoticeTurn.stepAside(time) then
 			table.remove(summaries, 2)
 			summaryTimes[up.id] = nil
 		end

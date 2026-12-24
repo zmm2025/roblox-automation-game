@@ -45,9 +45,15 @@ function QuestLook.nextName(): string
 	return if words then words.name else ""
 end
 
+-- Whether the card is in the middle of a claim: it is celebrating, or shows the goal of a next quest that is met already,
+-- whose Claim comes in a moment. A press then does nothing, as it is a second one on the last claim.
+function QuestLook.isBusy(): boolean
+	return Store.questBeat() ~= nil
+end
+
 function QuestLook.tooltip(): string?
 	local phase = Store.questPhase()
-	if phase == "done" then
+	if QuestLook.isBusy() then
 		return nil
 	elseif phase == "claim" then
 		return Strings.orders.claimTip
@@ -106,8 +112,7 @@ end
 -- What pressing the card does. `look` is for while there is nothing to claim or open.
 function QuestLook.press(look: () -> ())
 	local phase = Store.questPhase()
-	if phase == "done" then
-		-- A second press on the claim: it isn't meant for the next quest.
+	if QuestLook.isBusy() then
 		return
 	elseif phase == "down" then
 		Quests.breakThrough()

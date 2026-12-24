@@ -1,9 +1,9 @@
 --!strict
--- What a building's next Level costs and gives, said the same way wherever it can be bought: on the Upgrade button of
--- the card that opens when a building is tapped or rested on, and over a building in the Upgrade tool. Pure, so the
--- tests run it under Lune.
+-- What a building's next Level costs and gives, wherever it can be bought: on the Upgrade button of the card that opens
+-- when a building is tapped or rested on, and over a building in the Upgrade tool, which names the Level as well. Pure,
+-- so the tests run it under Lune.
 --   UpgradeOffer.of({ typeId = "forge", tier = 1, levels = 3, price = 120, nextUnlocked = true, cash = 500 })
---     --> { state = "buy", price = 120, level = 2, gives = "Level 2: 30 to 60/min" }
+--     --> { state = "buy", price = 120, level = 2, gives = "60 → 120/min" }
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -34,7 +34,8 @@ export type Offer = {
 	price: number,
 	-- The Level it would go to, or the one it is at, at the top.
 	level: number,
-	-- What the next Level gives, such as "Level 2: 30 to 60/min", or "" at the top, where `why` says Max Level.
+	-- What the next Level changes, such as "30 → 60/min", or its name if it changes no number. The card says the Level
+	-- it is at just above. "" at the top, where `why` says Max Level.
 	gives: string,
 	-- What the button says under its price when it can't be bought now, or nil.
 	why: string?,
@@ -59,11 +60,15 @@ function UpgradeOffer.change(typeId: string, tier: number): string?
 	return Text.fill(template, { from = now, to = after })
 end
 
--- The next Level and what it changes, in one line: "Level 2: 30 to 60/min", or just "Level 2".
+-- The next Level and what it changes, for the Upgrade tool: "Level 2: 30 → 60/min", or just "Level 2".
 function UpgradeOffer.gives(typeId: string, tier: number): string
 	local change = UpgradeOffer.change(typeId, tier)
 	local name = levelName(tier + 1)
-	return if change then Text.fill(words.gives, { level = name, change = change }) else name
+	if change == nil then
+		return name
+	end
+	local template = if Throughput.of(typeId, tier) == "boost" then words.givesBoost else words.gives
+	return Text.fill(template, { level = name, change = change })
 end
 
 -- What the Upgrade button offers, or nil where there is no button: a building with only one Level, and belts and the
@@ -80,7 +85,7 @@ function UpgradeOffer.of(facts: Facts): Offer?
 		state = "buy",
 		price = price,
 		level = facts.tier + 1,
-		gives = UpgradeOffer.gives(facts.typeId, facts.tier),
+		gives = UpgradeOffer.change(facts.typeId, facts.tier) or levelName(facts.tier + 1),
 		why = nil,
 	}
 	if not facts.nextUnlocked then

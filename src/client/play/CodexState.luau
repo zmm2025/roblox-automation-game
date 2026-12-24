@@ -108,7 +108,7 @@ local function step()
 		if not isSeen and Store.screen() ~= "codex" then
 			-- Cut short, so it comes back once the bigger thing is over, or at once in the notices, if it is to come back
 			-- at all.
-			Discoveries.putBack(queue)
+			Discoveries.putBack(queue, Store.reveal() ~= nil)
 			Store.setDiscovery(nil)
 			if isLane then
 				showingUntil = now

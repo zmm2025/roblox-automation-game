@@ -111,14 +111,16 @@ function Discoveries.finish(queue: Queue)
 end
 
 -- The card showing was cut short by something bigger: it goes back to the front, to be shown again after for the time
--- it has left, unless it has been seen for long enough or came back once already.
-function Discoveries.putBack(queue: Queue)
+-- it has left, unless it has been seen for long enough or came back once already. `forFind` is whether that was a rare
+-- find's reveal: see NoticeTurn.stepAside.
+function Discoveries.putBack(queue: Queue, forFind: boolean?)
 	local card = queue.showing
 	if card == nil then
 		return
 	end
 	queue.showing = nil
-	if card.time and NoticeTurn.interrupt(card.time) then
+	local time = card.time
+	if time and (if forFind then NoticeTurn.stepAside(time) else NoticeTurn.interrupt(time)) then
 		return
 	end
 	queue.extra += card.more

@@ -116,6 +116,87 @@ describe("a refused button pressed again and again", function()
 		ui.run(0.5)
 		expect(next(Store.toasts()) ~= nil).toBe(true)
 	end)
+
+	-- How long the card with these words is seen over `seconds`, doing `at[tick]` at each tenth of a second.
+	local function seenFor(title: string, seconds: number, at: { [number]: () -> () }): number
+		local seen = 0
+		for tick = 0, seconds * 10 do
+			if at[tick] then
+				at[tick]()
+			end
+			ui.run(0.1)
+			local up = Store.summary()
+			if up and up.title == title and Store.noticeSlot() == "summary" and Store.here() then
+				seen += 0.1
+			end
+		end
+		return seen
+	end
+
+	it("keeps a reward that came while the player was away whole, whatever took its place meanwhile", function()
+		start()
+		Store.here(false)
+		Store.showSummary("Rush Quest done!", "gift", {})
+		local seen = seenFor("Rush Quest done!", 40, {
+			-- A New item card, which is an interruption.
+			[20] = function()
+				Store.setDiscovery("sunstone_bar", "none", 0)
+			end,
+			[45] = function()
+				Store.setDiscovery(nil)
+			end,
+			[60] = function()
+				Store.here(true)
+			end,
+			-- A little into its time.
+			[70] = function()
+				expect(Store.summary().title).toBe("Rush Quest done!")
+				Store.toast("Unlock this first", "warning", "cross")
+			end,
+		})
+		expect(seen > 6.5).toBe(true)
+	end)
+
+	it("gives a reward all its time, however many rare finds go ahead of it", function()
+		start()
+		Store.showSummary("Rush Quest done!", "gift", {})
+		local function golden()
+			Store.showFind("golden", "sunstone_bar", "Golden Sun Bar!", "50x cash")
+		end
+		local seen = seenFor("Rush Quest done!", 60, { [5] = golden, [70] = golden, [140] = golden })
+		expect(seen > 6.5).toBe(true)
+	end)
+
+	it("keeps a refusal said again up for its whole time when something else comes, which waits", function()
+		start()
+		local function refuse()
+			Store.toast("Unlock this first", "warning", "cross")
+		end
+		for _ = 1, 6 do
+			refuse()
+			ui.run(0.5)
+		end
+		refuse()
+		local pill = next(Store.toasts())
+		Store.toast("Mia is here!", "success", "heart")
+		ui.run(4.3)
+		expect((next(Store.toasts()))).toBe(pill)
+		ui.run(1)
+		local now = select(2, next(Store.toasts())) :: any
+		expect(now and now.text).toBe("Mia is here!")
+	end)
+
+	it("makes way at once for another refusal", function()
+		start()
+		for _ = 1, 4 do
+			Store.toast("Unlock this first", "warning", "cross")
+			ui.run(0.5)
+		end
+		Store.toast("Not enough cash", "warning", "cross")
+		ui.run(0.8)
+		local now = select(2, next(Store.toasts())) :: any
+		expect(now and now.text).toBe("Not enough cash")
+	end)
 end)
 
 describe("a notice that can stop being true", function()

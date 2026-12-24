@@ -379,7 +379,9 @@ local function step(dt: number)
 		-- Its time starts once it is drawn: after the reveal, and after its find's card and anything else before it. It
 		-- goes too once the find has sold: there is nothing to look at then.
 		local hasPlace = Store.reveal() == nil and Store.noticeSlot() == "look"
-		if NoticeTurn.pass(lookTime, dt, hasPlace) or (look.still and not look.still()) then
+		if
+			NoticeTurn.pass(lookTime, dt, hasPlace, true, Store.reveal() ~= nil) or (look.still and not look.still())
+		then
 			Store.setLook(nil)
 			lookFor = nil
 		end

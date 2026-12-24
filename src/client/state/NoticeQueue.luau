@@ -46,7 +46,7 @@ NoticeQueue.MOST_WAITING = 3
 NoticeQueue.SECONDS = 2.8
 NoticeQueue.BUSY_SECONDS = 1.7
 NoticeQueue.QUICK_SECONDS = 1.1
--- How long a warning stays once it has been said again, whoever waits, and how soon after it has gone the same one
+-- How long a warning stays once it has been said again, whatever else waits but another warning, and how soon after it has gone the same one
 -- counts as said again.
 NoticeQueue.REPEAT_SECONDS = 4.5
 NoticeQueue.AGAIN_SECONDS = 4
@@ -164,11 +164,16 @@ function NoticeQueue.finish(queue: Queue, now: number?)
 	queue.showing = nil
 end
 
+-- Whether the one showing is a warning that has been said more than once.
+function NoticeQueue.isRepeat(queue: Queue): boolean
+	local showing = queue.showing
+	return showing ~= nil and showing.count > 1 and NoticeQueue.urgent(showing)
+end
+
 -- How long the one showing stays. `others` is how many more wait elsewhere for the same place on the screen, such as
 -- the cards for finds and rewards.
 function NoticeQueue.seconds(queue: Queue, others: number?): number
-	local showing = queue.showing
-	if showing and showing.count > 1 and NoticeQueue.urgent(showing) then
+	if NoticeQueue.isRepeat(queue) then
 		return NoticeQueue.REPEAT_SECONDS
 	end
 	dropStale(queue)

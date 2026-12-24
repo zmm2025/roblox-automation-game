@@ -120,4 +120,17 @@ describe("Discoveries", function()
 		Discoveries.clear(queue)
 		expect(Discoveries.next(queue, false)).toBe(nil)
 	end)
+
+	it("brings a card back however often a rare find goes ahead of it", function()
+		local queue = Discoveries.new()
+		Discoveries.push(queue, "sunstone_bar", "none")
+		for _ = 1, 3 do
+			local card = Discoveries.next(queue, false)
+			expect(card and card.item).toBe("sunstone_bar")
+			NoticeTurn.pass(Discoveries.time(queue, 2.6), 0.4, true)
+			Discoveries.putBack(queue, true)
+		end
+		expect(Discoveries.next(queue, false) ~= nil).toBe(true)
+		expect(math.abs(Discoveries.time(queue, 2.6).left - 1.4) < 1e-6).toBe(true)
+	end)
 end)

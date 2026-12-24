@@ -4,10 +4,13 @@
 
 local QuestCard = require("../../../src/client/state/QuestCard")
 local Strings = require("../../../src/shared/content/Strings")
+local place = require("../../place")
 local harness = require("../../harness")
 local uikit = require("../../uikit")
 
 local describe, it, expect = harness.describe, harness.it, harness.expect
+
+local Upgrades = place.load("src/shared/rules/Upgrades")
 
 local none = function() end
 local FRAME = 1 / 60
@@ -78,7 +81,6 @@ describe("a claim on the HUD", function()
 			["src/client/factory/FactoryView.luau"] = {},
 			["src/client/build/BuildMode.luau"] = { configure = none, rebuild = none },
 			["src/client/guide/Guide.luau"] = { track = none },
-			["src/client/guide/Spotlight.luau"] = { showUpgrade = none },
 			["src/client/juice/LookAt.luau"] = { skip = none },
 			["src/client/juice/Breakthrough.luau"] = {},
 			["src/client/juice/Finale.luau"] = {},
@@ -179,6 +181,7 @@ describe("a claim on the HUD", function()
 	it("takes a second press on the same Claim for nothing, and the next quest's own press for a claim", function()
 		start(true)
 		local QuestLook = ui.load("src/client/ui/hud/QuestLook")
+		local Quests = ui.load("src/client/play/Quests")
 		local looked = 0
 		local function press()
 			QuestLook.press(function()
@@ -191,13 +194,49 @@ describe("a claim on the HUD", function()
 		press()
 		expect(claims).toBe(1)
 		claim(2, true)
-		ui.run(0.8)
-		press()
-		expect(claims).toBe(1)
-		expect(looked).toBe(1)
-		ui.run(4)
+		-- Twice a second, through the celebration and the next quest's goal, up to its Claim.
+		local waited = 0
+		while Store.questPhase() ~= "claim" do
+			expect(waited < 5).toBe(true)
+			press()
+			-- And whatever else asks to claim it.
+			Quests.claim()
+			expect(claims).toBe(1)
+			expect(looked).toBe(1)
+			expect(QuestLook.tooltip()).toBe(nil)
+			ui.run(0.45)
+			waited += 0.45
+		end
+		expect(waited > QuestCard.DONE_SECONDS + QuestCard.GOAL_SECONDS - 0.1).toBe(true)
 		press()
 		expect(claims).toBe(2)
+	end)
+
+	it("says why a purchase was refused, though the cash and the price of the one before are not here yet", function()
+		start(false)
+		-- Enough for one level of Pickaxe Power, and not for two. Both answers come at once.
+		local first = Upgrades.price({}, "pickaxe_power") :: any
+		local second = Upgrades.price({ pickaxe_power = 2 }, "pickaxe_power") :: any
+		Store.setCash(first.amount + 5)
+		heard.UpgradeResult({ ok = true, id = "pickaxe_power", count = 1 })
+		heard.UpgradeResult({ ok = false, id = "pickaxe_power", count = 0, reason = "CannotAfford" })
+		ui.run(0.1)
+		local words = Strings.build.reasons.cantAfford
+		expect(toastText()).toBe(words)
+		-- Then what it cost. It is still too dear.
+		Store.setUnlocks({}, {}, { pickaxe_power = 2 }, {})
+		ui.run(0.1)
+		expect(toastText()).toBe(words)
+		Store.setCash(5)
+		ui.run(0.3)
+		expect(toastText()).toBe(words)
+		Store.setCash(second.amount - 1)
+		ui.run(0.3)
+		expect(toastText()).toBe(words)
+		-- And now it isn't.
+		Store.setCash(second.amount)
+		ui.run(0.1)
+		expect(toastText()).toBe(nil)
 	end)
 
 	it("takes its notice down the moment the quest is claimed", function()
