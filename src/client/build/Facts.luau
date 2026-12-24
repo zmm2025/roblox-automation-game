@@ -27,8 +27,9 @@ export type Flow = { inputs: { Rate }, outputs: { Rate } }
 -- front of words, and `color` is a "#rrggbb" for them.
 export type Line = { text: string, item: string?, color: string?, flow: Flow? }
 
--- A key and what it does, as a keycap and a picture. A key of nil is just the picture, for a button on screen.
-export type Key = { key: string?, icon: string }
+-- A key and what it does, as a keycap and a picture: `action`, one of input/Actions, for the key that does it, or `key`
+-- for what the mouse or a finger does. With neither it is just the picture, for a button on screen.
+export type Key = { key: string?, action: string?, icon: string }
 
 export type Card = {
 	title: string,
@@ -285,15 +286,20 @@ end
 function Facts.keys(typeId: string, input: string): { Key }
 	local caps = inspect.caps
 	if typeId == "belt" then
-		local drag = if input == "gamepad" then caps.r2 else caps.drag
-		return { { key = drag, icon = "belt" } }
+		return {
+			if input == "gamepad" then { action = "Place", icon = "belt" } else { key = caps.drag, icon = "belt" },
+		}
 	elseif input == "touch" then
-		return { { key = caps.tap, icon = "pointer" }, { key = nil, icon = "rotate" }, { key = nil, icon = "check" } }
+		return { { key = caps.tap, icon = "pointer" }, { icon = "rotate" }, { icon = "check" } }
 	elseif input == "gamepad" then
-		return { { key = caps.x, icon = "rotate" }, { key = caps.r2, icon = "check" }, { key = caps.b, icon = "cross" } }
+		return {
+			{ action = "Rotate", icon = "rotate" },
+			{ action = "Place", icon = "check" },
+			{ action = "Cancel", icon = "cross" },
+		}
 	end
 	return {
-		{ key = caps.r, icon = "rotate" },
+		{ action = "Rotate", icon = "rotate" },
 		{ key = caps.click, icon = "check" },
 		{ key = caps.rightClick, icon = "cross" },
 	}

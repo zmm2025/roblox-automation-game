@@ -18,6 +18,7 @@ local EventChip = require("../ui/hud/EventChip")
 local Feeds = require(script.Parent.Parent.build.Feeds)
 local FloorProps = require(script.Parent.Parent.factory.FloorProps)
 local Flow = require(script.Parent.Flow)
+local Hints = require("../input/Hints")
 local Kinds = require(script.Parent.Parent.factory.Kinds)
 local Leads = require(script.Parent.Leads)
 local Machines = require(script.Parent.Parent.factory.Machines)
@@ -59,14 +60,7 @@ local LOOK_SECONDS = 0.5
 local FLOOR = Steps.LAYER
 
 -- The buttons that go in place of {key}.
-local ACTIONS: { [string]: string } = {
-	mine_ore = "Mine",
-	place_drill = "Place",
-	draw_belt = "Place",
-	leave_build = "ToggleBuild",
-	leave_build_geode = "ToggleBuild",
-	upgrade_part = "Upgrade",
-}
+local ACTIONS = Hints.tutorial
 
 -- The steps about a building that is there already, whose words go by what the player has in hand.
 local HOW: { [string]: (hand: Pick.Hand, part: string?) -> Pick.How } = {
@@ -650,9 +644,7 @@ local function lineFor(id: string, action: string?, part: string?, values: Value
 	if line == nil then
 		return nil
 	end
-	local mode = Store.inputMode()
-	local text = (if mode == "touch" then line.touch elseif mode == "gamepad" then line.gamepad else line.keyboard)
-		or line.prompt
+	local text = Hints.words(line, action)
 	if part then
 		text = Text.fill(text, { part = Wording.building(part) })
 	end
@@ -718,6 +710,51 @@ local function nothing()
 	endTip()
 end
 
+-- What to say for a step, by what the player is using and has in hand, and the button to point at. With {key} in it only
+-- when the button for its action does what it says now: see Hints.
+function Guide.say(step: Steps.Step, values: Values): (Store.Guide?, string?)
+	local id = step.id
+	local anchor = step.anchor
+	if anchor == "done" and Store.inputMode() == "touch" then
+		anchor = "build"
+	elseif anchor == Steps.HOME then
+		anchor = if EventChip.goesHome() then "eventGo" else nil
+	end
+	local how: Pick.How = { line = id, action = ACTIONS[id], anchor = anchor }
+	if step.pick then
+		how = Pick.how(step.pick, slotsOf(), Store.buildActive(), Store.inputMode())
+	elseif HOW[id] then
+		how = HOW[id]({
+			mode = Store.inputMode(),
+			isBuilding = Store.buildActive(),
+			tool = Store.buildTool(),
+			part = Store.buildPart(),
+			carry = Store.buildCarry(),
+		}, step.part)
+	elseif not Hints.isOwn(Strings.tutorial[id]) then
+		-- Its own line doesn't say how with what the player is using.
+		if step.place then
+			how = Pick.place(step.place)
+		elseif anchor and (anchor == "eventGo" or string.find(anchor, "^floor") ~= nil) then
+			how = Pick.press(anchor)
+		end
+	end
+	-- For a line that says how to do any step, this step's own words.
+	local said = Text.fill(Strings.tutorial[id].prompt, values)
+	local part = step.pick or step.part
+	if part then
+		said = Text.fill(said, { part = Wording.building(part) })
+	end
+	local all = table.clone(values)
+	all.step = said
+	local line = lineFor(how.line, how.action, part, all)
+	if line then
+		-- For the card of the part in hand, which says when it is this one that is asked for.
+		line.part = step.place
+	end
+	return line, how.anchor
+end
+
 local function show(
 	step: Steps.Step,
 	plotIndex: number,
@@ -729,33 +766,10 @@ local function show(
 	wholeOnly: boolean
 )
 	local id = step.id
+	local line, anchor = Guide.say(step, values)
+	Store.setGuide(line, anchor)
 	-- The way back is by a button, so the arrow in the world is only for when there is none.
-	local atButton = false
-	if step.pick then
-		-- The step's own words, with the key that picks the part.
-		local how = Pick.how(step.pick, slotsOf(), Store.buildActive(), Store.inputMode())
-		local own = Strings.tutorial[id].prompt
-		local said = Text.fill(Text.fill(own, { part = Wording.building(step.pick) }), values)
-		Store.setGuide(lineFor(how.line, how.action, step.pick, { step = said } :: Values), how.anchor)
-	elseif HOW[id] then
-		local how = HOW[id]({
-			mode = Store.inputMode(),
-			isBuilding = Store.buildActive(),
-			tool = Store.buildTool(),
-			part = Store.buildPart(),
-			carry = Store.buildCarry(),
-		}, step.part)
-		Store.setGuide(lineFor(how.line, how.action, step.part, values), how.anchor)
-	else
-		local anchor = step.anchor
-		if anchor == "done" and Store.inputMode() == "touch" then
-			anchor = "build"
-		elseif anchor == Steps.HOME then
-			anchor = if EventChip.goesHome() then "eventGo" else nil
-		end
-		Store.setGuide(lineFor(id, ACTIONS[id], step.part, values), anchor)
-		atButton = id == "go_home" and anchor ~= nil
-	end
+	local atButton = id == "go_home" and anchor ~= nil
 	-- Where it goes is marked while it's being picked, too. Worked out once for the step: see `spotFor`.
 	if step.target and not atButton and Store.screen() == nil then
 		Pointer.show(places:mark(`{Pace.keyOf(step)} {floor}`, function(): (Pointer.Spot?, boolean?)
