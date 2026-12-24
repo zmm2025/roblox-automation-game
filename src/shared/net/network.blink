@@ -411,7 +411,7 @@ event SetVolumes {
 
 -- What the game remembers about how a player plays: the Build bar's buildings by slot, the notes and tips already had,
 -- and the floor they were last on (0 when not known). See rules/Remembered. To a player when they arrive.
-struct Memory { hotbar: string(..32)[..16], told: string(..32)[..64], floor: u8 }
+struct Memory { hotbar: string(..32)[..16], told: string(..32)[..96], floor: u8 }
 
 event Remembered {
 	From: Server,
