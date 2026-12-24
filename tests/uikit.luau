@@ -171,6 +171,14 @@ function uikit.new(stubs: { [string]: any }?): any
 		end
 		return nil
 	end
+	function methods.FindFirstChildOfClass(core: Core, class: string): any
+		for _, child in core.children do
+			if child.class == class then
+				return handleOf(child)
+			end
+		end
+		return nil
+	end
 	function methods.GetPropertyChangedSignal(core: Core, name: string): any
 		return signalOf(core, `{name} changed`)
 	end
@@ -329,7 +337,19 @@ function uikit.new(stubs: { [string]: any }?): any
 				}
 			end,
 		},
-		UserInputService = { InputBegan = newSignal(), InputEnded = newSignal() },
+		UserInputService = {
+			InputBegan = newSignal(),
+			InputEnded = newSignal(),
+			GetStringForKeyCode = function()
+				return "B"
+			end,
+			GetImageForKeyCode = function()
+				return ""
+			end,
+			GetMouseLocation = function()
+				return roblox.Vector2.zero
+			end,
+		},
 	}
 	local terrain = newInstance("Terrain", true)
 	local workspace = newInstance("Workspace", true)
