@@ -147,6 +147,9 @@ local function start(): any
 			owed = function()
 				return 0
 			end,
+			isPaused = function(id: number): boolean?
+				return preview():building(id).paused
+			end,
 		},
 		["src/client/factory/FactoryView.luau"] = {
 			buildingFromRay = function(_, floor: number, ray: any): (number?, number)
