@@ -246,19 +246,19 @@ for (const [what, isBack] of [
 				return isOver ? JSON.stringify({ id, ok: false, result: "the server has gone" }) : "waiting";
 			},
 		};
-		const test = runMultiplayerTest(session, 2, {}, {
+		const error = await runMultiplayerTest(session, 2, {}, {
 			testMs: 900,
 			lookMs: 100,
 			backMs: 6000,
 			find: async () => ({ hidden: [{ pid: studio }], owners: [] }),
 			guardWith: (pids) => startGuard(pids, quiet, at.options),
-		});
-		await assert.rejects(test, isBack ? /did not end within 0.9 s, so it was stopped\.$/ : /was not done with it/);
+		}).catch((error) => error);
 		// Long enough for the server to have started, whatever became of the command.
 		await sleep(3000);
 		assert.deepEqual([...at.pids("server"), ...at.pids("client")].filter(runs), []);
 		assert.equal(runs(studio), isBack);
 		assert.deepEqual(said, isBack ? ["sound back"] : []);
+		assert.match(error.message, isBack ? /did not end within 0.9 s, so it was stopped\.$/ : /was not done with it/);
 	});
 }
 
