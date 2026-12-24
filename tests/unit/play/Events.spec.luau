@@ -2,6 +2,7 @@
 -- Hyper Veins, Rush Quests and the server's events, running on the server with real players' clients.
 
 local Content = require("../../../src/shared/content/Content")
+local Visuals = require("../../../src/shared/content/Visuals")
 local WorldConfig = require("../../../src/shared/WorldConfig")
 local harness = require("../../harness")
 local place = require("../../place")
@@ -95,6 +96,38 @@ local function reach(session: any, player: any, layer: number)
 		progress.completeQuest(player)
 	end
 	session:run(0.5)
+end
+
+-- Only this kind of event comes on its own, after a session's usual wait.
+local function onlyEvent(session: any, kind: string)
+	local kinds = session.server("src/shared/content/Content").events.server.kinds
+	for index = #kinds, 1, -1 do
+		if kinds[index].id ~= kind then
+			table.remove(kinds, index)
+		end
+	end
+	assert(#kinds == 1, "no such event")
+end
+
+-- A player's meteors on their own plot.
+local function strikesOn(session: any, plotIndex: number): { any }
+	local found = {}
+	for _, strike in server(session, "EventService").state().strikes do
+		if strike.plot == plotIndex then
+			table.insert(found, strike)
+		end
+	end
+	return found
+end
+
+-- A Drill on floor 1 with belts to the Core.
+local function line(node: any): { any }
+	local buildings: { any } =
+		{ { typeId = "drill", floor = 1, x = node.x, z = node.z, rot = 2, tier = 1, config = 0 } }
+	for z = node.z + 2, 21 do
+		table.insert(buildings, { typeId = "belt", floor = 1, x = node.x + 1, z = z, rot = 2, tier = 1, config = 0 })
+	end
+	return buildings
 end
 
 describe("a new player", function()
@@ -212,6 +245,65 @@ describe("Hyper Veins", function()
 		expect(#find(heard.world, "Vein") >= 1).toBe(true)
 	end)
 
+	it("come on the floor the owner is on, or else on their deepest", function()
+		local session = start()
+		local player = join(session)
+		local plotIndex = session.plots.getPlot(player)
+		local veins = server(session, "VeinService")
+		reach(session, player, 2)
+		local function comesOn(): number
+			expect(veins.begin(player)).toBe(true)
+			local floor = veins.state(player).vein.floor
+			session:run(Content.handTools.hyperVein.durationSeconds + 1)
+			expect(veins.state(player).vein).toBe(nil)
+			return floor
+		end
+		stand(session, player, 2, 2, 1)
+		expect(comesOn()).toBe(1)
+		stand(session, player, 2, 2, 2)
+		expect(comesOn()).toBe(2)
+		-- Visiting someone else.
+		stand(session, player, 2, 2, 1, plotIndex + 1)
+		expect(comesOn()).toBe(2)
+	end)
+
+	it("speed up the floor's Drills while it's overcharged", function()
+		local session = start()
+		local player = join(session)
+		local plotIndex = session.plots.getPlot(player)
+		local sim = session.server("src/server/sim/SimService")
+		local nodes = Content.floors[1].nodes
+		sim.place(plotIndex, line(nodes[1]))
+		local dug = 0
+		sim.statsDrained:Connect(function(_, stats: any)
+			for _, count in stats.produced[nodes[1].item] or {} do
+				dug += count
+			end
+		end)
+		local tools = Content.handTools.hyperVein
+		local half = tools.overchargeSeconds / 2
+		local function digs(): number
+			dug = 0
+			session:run(half)
+			return dug
+		end
+		session:run(1)
+		local before = digs()
+		expect(before > 0).toBe(true)
+
+		local veins = server(session, "VeinService")
+		veins.begin(player)
+		local vein = veins.state(player).vein
+		stand(session, player, nodes[vein.node].x - 1, nodes[vein.node].z + 1)
+		for _ = 1, tools.hitsToOvercharge do
+			hitNode(session, player, 1, vein.node)
+		end
+		expect(digs()).toBeCloseTo(before * tools.overchargePermille / 1000, 1.5)
+		-- Then as before.
+		session:run(half + 1)
+		expect(digs()).toBeCloseTo(before, 1.5)
+	end)
+
 	it("end on a floor that a Recore shuts", function()
 		local session = start()
 		local player, heard = join(session)
@@ -322,6 +414,7 @@ describe("server events", function()
 		expect(dataOf(session, player).wallet.sparks).toBe(sparks + Content.tuning.sparks.serverEvent)
 		-- Taking part is a small notice of its own, never a prize.
 		expect(last(heard.world, "Thanks").event).toBe("goldRush")
+		expect(last(heard.world, "Thanks").cash).toBe(0)
 		expect(#find(heard.world, "Prize")).toBe(0)
 	end)
 
@@ -398,6 +491,128 @@ describe("server events", function()
 		expect(#find(otherHeard.world, "Thanks")).toBe(0)
 	end)
 
+	it("bring more cash from a meteor's ore, told apart from the rest of the sale", function()
+		local session = start()
+		local player, heard = join(session)
+		local plotIndex = session.plots.getPlot(player)
+		local items = session.server("src/shared/rules/Lookup").items
+		dataOf(session, player).upgrades.bigger_bag = 5
+		local events = server(session, "EventService")
+		events.force("meteorShower")
+		local meteor = strikesOn(session, plotIndex)[1]
+		standAt(player, meteor.x + 3, meteor.y, meteor.z)
+		local brought = 0
+		for _ = 1, Content.events.meteor.gemEvery do
+			hitStrike(session, player, meteor.id)
+			local hit = heard.strikes[#heard.strikes].hit
+			brought += items[hit.item].value * (hit.count or 1)
+		end
+		-- The backpack shows it, as it does for ore from a node.
+		expect(heard.Backpack.count > 0).toBe(true)
+		-- And one hit's worth of the same ore, dug at home.
+		local node = Content.floors[1].nodes[1]
+		stand(session, player, node.x - 1, node.z + 1)
+		hitNode(session, player, 1, 1)
+		local own = items[node.item].value * heard.hits[1].hit.count
+
+		local cash = dataOf(session, player).wallet.cash
+		stand(session, player, 12, 21)
+		session:run(0.6)
+		expect(dataOf(session, player).wallet.cash).toBe(cash + brought + own)
+		local sale = last(heard.world, "EventCash")
+		expect(sale.event).toBe("meteorShower")
+		expect(sale.cash).toBe(brought)
+		expect(sale.total).toBe(brought)
+		events.finish()
+		session:run(0.2)
+		expect(last(heard.world, "Thanks").cash).toBe(brought)
+		-- What is dug and sold later is the player's own.
+		stand(session, player, node.x - 1, node.z + 1)
+		hitNode(session, player, 1, 1)
+		stand(session, player, 12, 21)
+		session:run(0.6)
+		expect(#find(heard.world, "EventCash")).toBe(1)
+	end)
+
+	it("drop meteors that rest on each plot's deepest floors, and on the ledges down to the deepest layer", function()
+		local session = start()
+		local player, heard = join(session)
+		local plotIndex = session.plots.getPlot(player)
+		join(session)
+		reach(session, player, 4)
+		server(session, "EventService").force("meteorShower")
+		session:run(0.2)
+		local tuning = Content.events.meteor
+		local onPlot: { [number]: number }, onLedge: { [number]: number } = {}, {}
+		for _, strike in last(heard.world, "Strikes").strikes do
+			expect(strike.mini).toBe(false)
+			-- As wide as a node is, near enough, and resting on the floor.
+			expect(strike.size > WorldConfig.CELL and strike.size <= Content.nodeSize * WorldConfig.CELL).toBe(true)
+			expect(strike.y).toBeCloseTo(WorldConfig.floorY(strike.floor) + strike.size / 2, 0.01)
+			if strike.plot == plotIndex then
+				onPlot[strike.floor] = (onPlot[strike.floor] or 0) + 1
+			elseif strike.plot == 0 then
+				onLedge[strike.floor] = (onLedge[strike.floor] or 0) + 1
+				-- Between the ledge's inner edge and the plots, all of it.
+				local out = 0
+				for side = 0, WorldConfig.PLOT_COUNT - 1 do
+					local angle = side * 2 * math.pi / WorldConfig.PLOT_COUNT
+					out = math.max(out, strike.x * math.sin(angle) + strike.z * math.cos(angle))
+				end
+				expect(out - strike.size / 2 >= WorldConfig.LEDGE_APOTHEM - 1).toBe(true)
+				expect(out + strike.size / 2 <= WorldConfig.SHAFT_APOTHEM).toBe(true)
+			end
+		end
+		expect(onPlot).toEqual({ [2] = tuning.perFloor, [3] = tuning.perFloor, [4] = tuning.perFloor })
+		expect(onLedge).toEqual({ tuning.perLedge, tuning.perLedge, tuning.perLedge, tuning.perLedge })
+	end)
+
+	it("leave the plot of a new player, who isn't told, alone", function()
+		local session = start()
+		onlyEvent(session, "meteorShower")
+		local player, heard = join(session)
+		local newcomer, newHeard = join(session, true)
+		session:run(Content.events.server.firstSeconds + 1)
+		expect(server(session, "EventService").state().running.kind).toBe("meteorShower")
+		expect(last(newHeard.world, "Schedule").event).toBe(nil)
+		expect(#strikesOn(session, session.plots.getPlot(newcomer))).toBe(0)
+		-- Unless a Hyper Vein of theirs started just before, which keeps it from them.
+		if last(heard.world, "Schedule").event then
+			expect(#strikesOn(session, session.plots.getPlot(player))).toBe(Content.events.meteor.perFloor)
+		end
+	end)
+
+	it("never drop a meteor on an ore node, even where nothing else is free", function()
+		local session = start()
+		local player = join(session)
+		local plotIndex = session.plots.getPlot(player)
+		-- With a belt in every other column, only a node is wide enough for a meteor.
+		local belts = {}
+		for z = 0, WorldConfig.GRID - 1 do
+			for x = 1, WorldConfig.GRID - 1, 2 do
+				local taken = WorldConfig.inRect(WorldConfig.CORE, x, z)
+					or WorldConfig.inRect(WorldConfig.LIFT_PAD, x, z)
+				for _, node in Content.floors[1].nodes do
+					taken = taken
+						or x >= node.x
+							and x < node.x + Content.nodeSize
+							and z >= node.z
+							and z < node.z + Content.nodeSize
+				end
+				if not taken then
+					table.insert(belts, { typeId = "belt", floor = 1, x = x, z = z, rot = 0, tier = 1, config = 0 })
+				end
+			end
+		end
+		expect(#session.server("src/server/sim/SimService").place(plotIndex, belts)).toBe(0)
+		session:run(0.5)
+		local events = server(session, "EventService")
+		for _ = 1, 20 do
+			events.force("meteorShower")
+			expect(#strikesOn(session, plotIndex)).toBe(0)
+		end
+	end)
+
 	it("never drop a meteor on a building", function()
 		local session = start()
 		local player = join(session)
@@ -425,6 +640,116 @@ describe("server events", function()
 				end
 			end
 		end
+	end)
+
+	it("speed up every plot again at the next Overdrive, and one that changes hands during it", function()
+		local session = start()
+		local player = join(session)
+		local other = join(session)
+		local otherPlot = session.plots.getPlot(other)
+		local world = session.server("src/server/sim/SimService").world()
+		local events = server(session, "EventService")
+		local speed = Content.events.overdrive.speedPermille
+		local charged = Content.events.overdrive.chargeSeconds + 1
+		for _ = 1, 2 do
+			events.force("overdrive")
+			session:run(charged)
+			expect(world:speed(session.plots.getPlot(player))).toBe(speed)
+			expect(world:speed(otherPlot)).toBe(speed)
+			events.finish()
+			session:run(0.5)
+			expect(world:speed(otherPlot)).toBe(1000)
+		end
+		events.force("overdrive")
+		session:run(charged)
+		session:leave(other)
+		session:run(1)
+		local newcomer = join(session)
+		expect(session.plots.getPlot(newcomer)).toBe(otherPlot)
+		session:run(1)
+		expect(world:speed(otherPlot)).toBe(speed)
+	end)
+
+	it("are told to a player who comes back while one is running, with what there is to mine", function()
+		local session = start()
+		join(session)
+		local player = join(session)
+		session:leave(player)
+		session:run(1)
+		local events = server(session, "EventService")
+		events.force("meteorShower")
+		session:run(10)
+		local back = session:join(player.UserId)
+		local heard: { any } = {}
+		back.client("build/net/Client").WorldEvent.on(function(message: any)
+			table.insert(heard, message)
+		end)
+		session:run(1)
+		local state = events.state()
+		local told = last(heard, "Schedule")
+		expect(told.event).toBe("meteorShower")
+		expect(told.endsAt).toBeCloseTo(session.now + state.running.left, 0.1)
+		expect(told.nextAt).toBeCloseTo(session.now + state.nextIn, 0.1)
+		local strikes = last(heard, "Strikes")
+		expect(strikes.all).toBe(true)
+		expect(#strikes.strikes).toBe(#state.strikes)
+	end)
+
+	it("keep Hyper Veins away for a while, from when one starts and from when it ends", function()
+		local session = start()
+		local player = join(session)
+		local events = server(session, "EventService")
+		local calm = Content.events.calm
+		session:run(1)
+		expect(events.mayStartVein(player)).toBe(true)
+		events.force("goldRush")
+		session:run(1)
+		events.finish()
+		session:run(calm.gapSeconds - 2)
+		expect(events.mayStartVein(player)).toBe(false)
+		session:run(1.5)
+		expect(events.mayStartVein(player)).toBe(true)
+	end)
+
+	it("stand the Giant Geode on the stage's deck", function()
+		local session = start()
+		local _, heard = join(session)
+		server(session, "EventService").force("giantGeode")
+		session:run(0.2)
+		local geode = last(heard.world, "Strikes").strikes[1]
+		local x, y, z = WorldConfig.stageXYZ()
+		expect(geode.size).toBe(Content.events.giantGeode.sizeStuds)
+		expect(geode.x).toBeCloseTo(x, 0.01)
+		expect(geode.y - geode.size / 2).toBeCloseTo(y + Visuals.eventStage.deckStuds, 0.01)
+		expect(geode.z).toBeCloseTo(z, 0.01)
+	end)
+
+	it("put Rarer Gems in the Giant Geode's prize only once a player has unlocked them", function()
+		local session = start()
+		local player, heard = join(session)
+		local events = server(session, "EventService")
+		local items = session.server("src/shared/rules/Lookup").items
+		local function rarer(rounds: number): number
+			local count = 0
+			for _ = 1, rounds do
+				events.force("giantGeode")
+				local geode = events.state().strikes[1]
+				standAt(player, geode.x + 9, geode.y, geode.z)
+				hitStrike(session, player, geode.id)
+				while events.standInHit(99, { X = geode.x, Y = geode.y, Z = geode.z } :: any) do
+				end
+				session:run(0.1)
+				for _, gem in last(heard.world, "Prize").gems do
+					local rarity = items[gem].rarity
+					count += if rarity == "common" or rarity == "uncommon" or rarity == "rare" then 0 else 1
+				end
+			end
+			return count
+		end
+		expect(rarer(100)).toBe(0)
+		dataOf(session, player).progress.recipes.crack_geode_rare = true
+		-- One gem in twenty.
+		expect(rarer(100) > 0).toBe(true)
 	end)
 
 	it("put the Giant Geode on the Top Level for everyone to crack together", function()
@@ -531,6 +856,23 @@ describe("server events", function()
 			for _, strike in find(heard.world, "Strikes")[i].strikes do
 				expect(strike.id ~= mini).toBe(true)
 			end
+		end
+	end)
+
+	it("give one to a player who is on layer 2 by then, and not on layer 3", function()
+		for layer, comes in { [2] = true, [3] = false } do
+			local session = start()
+			local player = join(session)
+			reach(session, player, layer)
+			local waited = 0
+			while
+				not dataOf(session, player).progress.miniMeteor
+				and waited < Content.events.miniMeteor.atSeconds + 300
+			do
+				session:run(5)
+				waited += 5
+			end
+			expect(dataOf(session, player).progress.miniMeteor).toBe(comes)
 		end
 	end)
 
