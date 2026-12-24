@@ -50,6 +50,13 @@ local function onRim(): boolean
 	return Travel.onRim()
 end
 
+-- Whether they are anywhere but their own mine, where no layer in the panel is the one they are on.
+local function isAway(): boolean
+	Store.event()
+	Store.currentFloor()
+	return Travel.isAway()
+end
+
 local function here(): number
 	return math.clamp(Store.currentFloor(), 1, HudLayout.LAYERS)
 end
@@ -146,7 +153,7 @@ function LayersPanel.View(props: { [any]: any }): any
 				sign = 32,
 				lock = 24,
 				number = 15,
-				onRim = onRim,
+				isAway = isAway,
 			}, after)
 		)
 	end

@@ -29,8 +29,8 @@ export type Look = {
 	sign: number,
 	lock: number,
 	number: number,
-	-- Whether the player is on the Top Level, which currentFloor doesn't say, for a button that shows it.
-	onRim: (() -> boolean)?,
+	-- Whether the player is away from their own mine, which currentFloor doesn't say, for a button that shows it.
+	isAway: (() -> boolean)?,
 }
 
 local LayerButton = {}
@@ -49,8 +49,10 @@ function LayerButton.unlocked(number: number): boolean
 	return number <= Store.deepestFloor()
 end
 
-function LayerButton.isHere(number: number): boolean
-	return number == Store.currentFloor()
+-- Whether the player is on a layer of their own mine. On the Top Level, a public ledge or someone else's plot
+-- currentFloor only says how deep they are, and every open layer is somewhere to go.
+local function isThere(number: number): boolean
+	return number == Store.currentFloor() and not Travel.isAway()
 end
 
 -- The layer that stays shut until the player Recores, once the quests above it are all done, or nil.
@@ -74,10 +76,7 @@ function LayerButton.tip(number: number): string
 	elseif not LayerButton.unlocked(number) then
 		return Strings.travel.lockedFloor
 	end
-	return Text.fill(
-		if LayerButton.isHere(number) and not Travel.onRim() then Strings.travel.here else Strings.travel.goTo,
-		{ name = name }
-	)
+	return Text.fill(if isThere(number) then Strings.travel.here else Strings.travel.goTo, { name = name })
 end
 
 -- Rides to a layer, and says whether it did anything. The ride itself shows where it's going. The layer that is ready to
@@ -89,8 +88,7 @@ function LayerButton.goTo(number: number): boolean
 	elseif number == LayerButton.recoreLayer() then
 		Store.openScreen("recore")
 		return true
-	elseif not LayerButton.unlocked(number) or (number == Store.currentFloor() and not Travel.onRim()) then
-		-- On the Top Level the floor is still said to be 1.
+	elseif not LayerButton.unlocked(number) or isThere(number) then
 		return false
 	end
 	Travel.go(number)
@@ -109,7 +107,7 @@ end
 function LayerButton.Layer(number: number, look: Look, after: ((GuiObject, boolean) -> ())?): any
 	local button: GuiObject
 	local function isHere(): boolean
-		return LayerButton.isHere(number) and not (look.onRim ~= nil and look.onRim())
+		return number == Store.currentFloor() and not (look.isAway ~= nil and look.isAway())
 	end
 	local function shown(): boolean
 		return LayerButton.unlocked(number) or number == Quests.readyLayer()

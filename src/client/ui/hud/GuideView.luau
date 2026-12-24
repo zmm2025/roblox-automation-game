@@ -26,6 +26,7 @@ local Reachable = require("../Reachable")
 local Shape = require("../components/Shape")
 local Store = require("../../state/Store")
 local Theme = require("../Theme")
+local Travel = require(script.Parent.Parent.Parent.play.Travel)
 local Vide = require(ReplicatedStorage.Packages.Vide)
 local Viewport = require("../Viewport")
 local FrameProbe = require("../../FrameProbe")
@@ -353,9 +354,14 @@ local function Finger(): any
 		local size, corner = root.AbsoluteSize, root.AbsolutePosition
 		local name = Vide.untrack(Store.guideAnchor)
 		local anchor = if name then Anchors.get(name) else nil
-		if name and string.match(name, "^floor%d+$") and not Vide.untrack(Store.layersOpen) then
+		local isLayer = name ~= nil and string.match(name, "^floor%d+$") ~= nil
+		if isLayer and not Vide.untrack(Store.layersOpen) then
 			-- On a phone the layers are behind one button.
 			anchor = Anchors.get("layers") or anchor
+		end
+		if anchor and isLayer and Anchors.get("layers") and Travel.isAway() then
+			-- Away from their own mine the way back is Home, on the event chip.
+			anchor = nil
 		end
 		local isBusy = Vide.untrack(Store.cinematic) ~= nil or Vide.untrack(Store.reveal) ~= nil
 		if anchor and not isBusy and isSeen(anchor, size + corner) then
@@ -367,15 +373,14 @@ local function Finger(): any
 			local at, span = anchor.AbsolutePosition - corner, anchor.AbsoluteSize
 			local middle = at + span / 2
 			-- One soft glow, brighter and fainter with the beat; its size keeps with what it is in.
-			local isFloor = name ~= nil and string.match(name, "^floor%d+$") ~= nil
-			glowAt(anchor, isFloor)
+			glowAt(anchor, isLayer)
 			if glowsInside and inner then
 				inner.BackgroundTransparency = GLOW.faceFaint + (GLOW.faceBright - GLOW.faceFaint) * beat
 			elseif outer and inner then
 				outer.BackgroundTransparency = GLOW.outerFaint + (GLOW.outerBright - GLOW.outerFaint) * beat
 				inner.BackgroundTransparency = GLOW.innerFaint + (GLOW.innerBright - GLOW.innerFaint) * beat
 			end
-			if name and string.match(name, "^floor%d+$") then
+			if isLayer then
 				-- A layer button on the right edge: an arrow from the left would sit on the guide's line, which says
 				-- which layer already. The glow is enough.
 				arrow.Visible = false
