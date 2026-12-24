@@ -62,3 +62,44 @@ describe("what a drill digs next", function()
 		expect(world:digs(1, drill)).toBe("coal")
 	end)
 end)
+
+describe("what waits at a machine for good", function()
+	-- Bars left on a belt from before, as `item`, with a drill behind them.
+	local function left(item: string): Sim.World
+		local world = line(1, 1)
+		local lane = world.plots[1].byId[simkit.id(world, 12, 5)].lanes[1]
+		repeat
+			simkit.steps(world, 1)
+		until lane.n > 0
+		local index = world.catalog.itemIndex[item]
+		lane.dat[1] += index - lane.dat[1] % 1024
+		simkit.steps(world, 200)
+		return world
+	end
+
+	local function said(world: Sim.World): string
+		local list: { string } = {}
+		for _, jam in world:jams(1) do
+			table.insert(list, `{jam.id == simkit.id(world, 12, 5)} {jam.item} {jam.full}`)
+		end
+		return table.concat(list, ", ")
+	end
+
+	it("is what the machine has no use for, by the belt it is on", function()
+		expect(said(left("bar"))).toBe("true bar false")
+	end)
+
+	it("isn't what the machine takes, though it has to wait for it", function()
+		expect(said(left("ore"))).toBe("")
+		local full = line(3, 1)
+		simkit.steps(full, 600)
+		expect(said(full)).toBe("")
+	end)
+
+	it("goes once the belt is cleared", function()
+		local world = left("bar")
+		world:apply(1, { kind = "ClearBelt", id = simkit.id(world, 12, 5), whole = true })
+		simkit.steps(world, 200)
+		expect(said(world)).toBe("")
+	end)
+end)

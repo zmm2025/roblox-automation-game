@@ -91,10 +91,6 @@ function Stalled.new(sliceSeconds: number, clock: (() -> number)?): Stalled
 		quest, progress = id, count
 	end
 
-	function stalled.again(_self: any)
-		foundAt = -math.huge
-	end
-
 	function stalled.look(
 		_self: any,
 		now: number,
@@ -144,10 +140,10 @@ end
 
 -- What to say for a machine: on a line's belt, by the drill it works for, or wherever the player likes.
 local function machineId(fix: Mend.Fix): string
-	local isForge = fix.part == "forge"
-	if (isForge or fix.part == "cracker") and fix.spot then
-		local id = if isForge then "place_forge" else "gem_cracker"
-		return if fix.onBelt then id else `{id}_drill`
+	if fix.spot and fix.part == "forge" then
+		return if fix.onBelt then "place_forge" else "place_forge_drill"
+	elseif fix.spot and fix.part == "cracker" then
+		return if fix.onBelt then "gem_cracker" else "gem_cracker_drill"
 	end
 	return if fix.part == "assembler"
 		then "place_crafter"

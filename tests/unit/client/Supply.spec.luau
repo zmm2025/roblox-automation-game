@@ -29,7 +29,7 @@ describe("what a whole plot sells", function()
 			{ 3, 8, { "3-crown", "3-lantern-1" } },
 			{ 4, 8, { "4-engine", "4-power" } },
 			{ 5, 9, { "5-battery", "4-magma" } },
-		} :: { any }
+		} :: { { any } }
 	do
 		it(`is what the simulation sells, on layer {case[1]}`, function()
 			local factory = factories.by(case[1], case[2], case[3])

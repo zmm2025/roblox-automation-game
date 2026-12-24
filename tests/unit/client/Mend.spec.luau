@@ -83,7 +83,7 @@ describe("a quest whose line stops", function()
 						mending.run(factory.world, mending.WARM_TICKS)
 						-- One that a new recipe has stopped needs nothing more to go wrong.
 						local runs = mending.sells(factory.world, items)
-						local what = if runs then mending.spoil(factory.world, kind, random) else "nothing"
+						local what = if runs then mending.spoil(factory.world, kind :: any, random) else "nothing"
 						if what == nil or mending.sells(factory.world, items) then
 							continue
 						end
@@ -107,7 +107,7 @@ describe("a quest whose line stops", function()
 	end
 
 	it("is told how to begin when nothing makes what it asks for", function()
-		for _, case in { { 2, 1, "sporeglass_ore" }, { 3, 2, "prism_lens" }, { 4, 2, "ember_ingot" } } :: { any } do
+		for _, case in { { 2, 1, "sporeglass_ore" }, { 3, 2, "prism_lens" }, { 4, 2, "ember_ingot" } } :: { { any } } do
 			local factory = factories.by(case[1], case[2], { "1-middle-forge" })
 			follow(factory.world, { case[3] }, optionsFor(factory, case[1], case[2]), mending.random(FIRST_SEED), 4)
 		end
@@ -121,7 +121,7 @@ describe("a quest whose line stops", function()
 				{ 4, 4, "heat_engine", { "3-lantern-1", "4-rich-forge" } },
 				{ 5, 4, "storm_battery", { "4-engine", "5-back-right-forge" } },
 				{ 6, 3, "pocket_star", { "5-battery", "6-rich-forge" } },
-			} :: { any }
+			} :: { { any } }
 		do
 			local factory = factories.by(case[1], case[2], case[4])
 			local options = optionsFor(factory, case[1], case[2])
