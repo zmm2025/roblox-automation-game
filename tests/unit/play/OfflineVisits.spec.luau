@@ -70,18 +70,21 @@ describe("the offline rate over many visits", function()
 		expect(visit(session, 300, always(300))).toBeCloseTo(300, 8)
 	end)
 
-	it("starts from the rate in a save from before the ten minute mean was kept", function()
-		local disk: { [string]: any } = {}
-		local session = start({ disk = disk })
-		visit(session, 1, always(0))
-		local data = disk[savekit.KEY].data
-		data.offlineRate = 100
-		data.offlineMean = nil
-		-- Paid at that rate, and a short look in doesn't lose it.
-		local player, heard = join(session, 1)
-		expect(heard.vaults[1].cash).toBeCloseTo(100 * heard.vaults[1].seconds / 2, 1)
-		session:leave(player)
-		savekit.playerData(session).skipTime(3600)
-		expect(visit(session, 20, always(0)) > 90).toBe(true)
+	it("starts from the rate in a save from a server that didn't keep the ten minute mean", function()
+		-- None at all, one from long before, and one from when the factory earned more.
+		for _, mean in { false, 10, 500 } :: { any } do
+			local disk: { [string]: any } = {}
+			local session = start({ disk = disk })
+			visit(session, 1, always(0))
+			local data = disk[savekit.KEY].data
+			data.offlineRate = 100
+			data.offlineMean = mean or nil
+			-- Paid at that rate, and a short look in doesn't lose it.
+			local player, heard = join(session, 1)
+			expect(heard.vaults[1].cash).toBeCloseTo(100 * heard.vaults[1].seconds / 2, 1)
+			session:leave(player)
+			savekit.playerData(session).skipTime(3600)
+			expect(visit(session, 20, always(0))).toBeCloseTo(97, 3)
+		end
 	end)
 end)

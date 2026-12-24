@@ -121,7 +121,7 @@ end
 
 -- Rates -----------------------------------------------------------------------------------------------------------
 
--- `now` is in seconds, from any clock that only goes up. `before` is the offlineMean from the last visit. It counts as
+-- `now` is in seconds, from any clock that only goes up. `before` is Wallet.carried of the last visit. It counts as
 -- the ten minutes before this one, so that a short visit doesn't undo it.
 function Wallet.newRate(now: number, before: number?): Rate
 	local rate: Rate = {
@@ -211,6 +211,17 @@ function Wallet.offlineRate(rate: Rate, now: number): number
 	local long = Wallet.offlineMean(rate, now)
 	local most = long * Content.tuning.vault.mostOfLongPermille / 1000
 	return math.max(long, math.min(meanOfTens(rate, SHORT_TENS), most))
+end
+
+-- What the next visit starts from, by the offlineRate and the offlineMean of the last one: the mean. But if that rate
+-- can't have come from that mean, a server from before the mean was kept has saved since, and only the rate is right.
+function Wallet.carried(offlineRate: number, offlineMean: number?): number
+	local most = Content.tuning.vault.mostOfLongPermille / 1000
+	-- With room for what a data store rounds off.
+	if offlineMean and offlineMean <= offlineRate * 1.001 and offlineRate <= offlineMean * most * 1.001 then
+		return offlineMean
+	end
+	return offlineRate
 end
 
 -- What the Offline Vault pays for time away.

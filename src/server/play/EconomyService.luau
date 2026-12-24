@@ -323,8 +323,7 @@ function EconomyService.init()
 	PlayerData.loaded:Connect(function(player, data)
 		local now = os.clock()
 		accounts[player] = {
-			-- A save from before the mean was kept only has the rate.
-			rate = Wallet.newRate(now, data.offlineMean or data.offlineRate),
+			rate = Wallet.newRate(now, Wallet.carried(data.offlineRate, data.offlineMean)),
 			buying = TokenBucket.new(SyncConfig.BUY_LIMIT, now),
 			sent = nil,
 			raising = 0,
