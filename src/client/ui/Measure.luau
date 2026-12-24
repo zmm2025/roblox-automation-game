@@ -1,5 +1,5 @@
 --!strict
--- How wide words drawn in the display font come out, in design pixels, so that the layout can place a chip before it
+-- How wide words come out, in design pixels, so that the layout can place a chip before it
 -- is drawn. A number that keeps changing, such as a timer, is laid out with every digit in a cell of the same width
 -- (see FixedDigits), so that it does not shift from side to side as it counts.
 
@@ -13,19 +13,24 @@ local Measure = {}
 local DIGIT = 0.54
 local SPACE = 0.26
 
+local FONTS = { display = Enum.Font.FredokaOne, body = Enum.Font.BuilderSansBold }
+
 local cache: { [string]: number } = {}
 
-function Measure.text(text: string, size: number): number
+-- In the display font, unless it's another of Theme's.
+function Measure.text(text: string, size: number, font: ("display" | "body")?): number
 	if text == "" then
 		return 0
 	end
 	local rounded = math.floor(size * 2 + 0.5) / 2
-	local key = `{rounded} {text}`
+	local key = `{font or "display"} {rounded} {text}`
 	local known = cache[key]
 	if known then
 		return known
 	end
-	local wide = TextService:GetTextSize(text, 100, Enum.Font.FredokaOne, Vector2.new(10000, 1000)).X * rounded / 100
+	local wide = TextService:GetTextSize(text, 100, FONTS[font or "display"], Vector2.new(10000, 1000)).X
+		* rounded
+		/ 100
 	cache[key] = wide
 	return wide
 end

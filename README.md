@@ -8,6 +8,7 @@ A Roblox factory and tycoon game set in a glowing six-player vertical shaft. Dri
 
 - [Vision](docs/vision.md): goals, audience, and look and feel.
 - [Design docs](docs/design/README.md): game design, simulation spec, UX spec, v1 content data, art style, and runtime architecture.
+- [Before publishing](docs/before-publishing.md): what Roblox asks for before the game could be made public, and what is left to do.
 - [Contributor guide](AGENTS.md): rules, workflow, architecture, and tool quirks.
 - [Studio CLI reference](tools/studio/README.md): commands for driving Roblox Studio.
 
