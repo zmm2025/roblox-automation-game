@@ -92,6 +92,62 @@ describe("Orders", function()
 	end)
 end)
 
+-- Builds that wait for the same snapshot are settled together, and Undo has to take back the last of them first.
+describe("two builds on their way at once", function()
+	-- Removes the Forge, puts a Belt where it was `gap` s later while `trouble` goes on, and undoes both.
+	local function check(gap: number, trouble: (session: any, build: () -> ()) -> ()): { string }
+		local session, orders, forge = start()
+		local wrong: { string } = {}
+		orders.refused:Connect(function(reason)
+			table.insert(wrong, reason)
+		end)
+		session:run(8)
+		trouble(session, function()
+			orders.send({ { kind = "Remove", id = forge().id } })
+			session:run(gap)
+			orders.send({ { kind = "Place", typeId = "belt", floor = 1, x = 5, z = 5, rot = simkit.E } })
+		end)
+		session:run(8)
+		if forge() == nil or forge().typeId ~= "belt" then
+			table.insert(wrong, "the Belt isn't there")
+		end
+		orders.undo()
+		session:run(4)
+		if forge() ~= nil then
+			table.insert(wrong, "the first undo didn't take the Belt")
+		end
+		orders.undo()
+		session:run(4)
+		if forge() == nil or forge().typeId ~= "forge" then
+			table.insert(wrong, "the second undo didn't bring the Forge back")
+		end
+		return wrong
+	end
+
+	for _, gap in { 0.15, 0.3, 0.6 } do
+		it(`are undone last one first after a server stop, {gap} s apart`, function()
+			expect(check(gap, function(session, build)
+				local heartbeat = session.heartbeat
+				session.heartbeat = { Fire = function() end }
+				session:run(1)
+				build()
+				session:run(1 - gap)
+				session.heartbeat = heartbeat
+				heartbeat:Fire(2)
+			end)).toEqual({})
+		end)
+
+		for _, latency in { 0.4, 0.6, 1 } do
+			it(`are undone last one first when messages suddenly take {latency} s, {gap} s apart`, function()
+				expect(check(gap, function(session, build)
+					session.options.latency = latency
+					build()
+				end)).toEqual({})
+			end)
+		end
+	end
+end)
+
 -- What is on its way shows from the press on, so it must not go away until the player's copy of the factory has it.
 describe("a pause on its way", function()
 	-- Presses Pause, and runs for some seconds. Returns for how long the card didn't show what was pressed.
