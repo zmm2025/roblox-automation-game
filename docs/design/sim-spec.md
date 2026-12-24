@@ -29,7 +29,7 @@ Every building has the shape `{id, typeId, floor, x, z, rot, tier, config}`:
 Footprints must be in bounds, on buildable cells, and non-overlapping. Placement validation lives in a pure shared function used by both the client ghost and the server:
 
 ```luau
-canPlace(plot, typeId, floor, x, z, rot) -> (ok, reasonCode)
+canPlace(view, typeId, floor, x, z, rot, config?, ignoreId?) -> (ok, reasonCode)
 ```
 
 ### 2.1 Lanes
@@ -77,7 +77,7 @@ Content data defines recipes with the shape `{machineType, inputs = {{item, n}, 
 
 - **Boosted recipes:** a recipe with `boosted = true` is off until the `UnlockRecipe` command turns it on for the plot. Each plot's unlocked recipes are in its snapshots and hashes. A machine ignores the ones that are still off, in every rule below.
 - **Input buffers:** each item type that an unlocked recipe of the machine uses has a buffer of its own, holding `3` crafts' worth (`CRAFTS_HELD`): `3 x` the most that any of those recipes needs of it. Items in the buffers keep the order they came in. A pile of one input never takes the room of another.
-- **Accepting an item:** a machine takes an incoming item only if one of its unlocked recipes uses it and that item's buffer has room. Otherwise it refuses, and the feeder waits. Nothing goes through a machine unchanged: a belt carrying something that the machine can't use stops there, and so does the line behind it, back to the Drills, which then show `BlockedOutput`. The fix for a machine that can't keep up is a Splitter and a second machine, or a higher Mk. A Sorter takes out what the machine can't use.
+- **Accepting an item:** a machine takes an incoming item only if one of its unlocked recipes uses it and that item's buffer has room. Otherwise it refuses, and the feeder waits. Nothing goes through a machine unchanged: a belt carrying something that the machine can't use stops there, and so does the line behind it, back to the Drills, which then show `BlockedOutput`. The fix for a machine that can't keep up is a Splitter and a second machine, or a higher Level. A Sorter takes out what the machine can't use.
 - **Refusal marking:** when an item waits for a machine that has no use for it, and it has nowhere else to go, the machine records the item so that the view can name it. That is when a lane ends at the machine, or when every exit of a Splitter, Sorter or building's front that the item may use refuses it. An item that a Splitter sends another way has jammed nothing, so it marks nothing. The mark is cleared every tick and set again while the item still waits.
 - **Starting a craft:** when idle and its output buffer has room, the machine starts a recipe whose inputs are all present. A boosted one goes first. Otherwise, when several could start, it takes the one that uses the item that has waited longest in its buffers, so that no input sits there while others come and go. Inputs are consumed at the start, the oldest first.
 - **Mixed belts:** one belt can carry all of a recipe's inputs, from a Drill on a mixed vein or from belts merged together. It keeps moving as long as the machine keeps up with it and, over three crafts, the belt brings the inputs in the recipe's ratio: the buffers absorb the rest, at 1:1, 2:1 and 5:1 alike. Its limit: if the belt brings more of one input than the recipe uses, or the machine is too slow for it, that input's buffer fills, the next one waits at the head of the belt, and the other inputs behind it can't get in. The machine stops, idle and needing what is stuck behind. This is not a deadlock in the rules: the belt starts again once the machine has room. The view names the missing input, and the fix the guide suggests is to bring each input in from a side of its own.
@@ -85,7 +85,7 @@ Content data defines recipes with the shape `{machineType, inputs = {{item, n}, 
 - **Output buffer:** capacity `2` items, or one more than the recipe makes if that is larger, first in first out; pushed to the output target one per tick when accepted.
 - **Variants carry through:** the output's variant is the highest variant among the consumed inputs.
 - **Random outputs (Geode Cracker):** a recipe may list a weighted table instead of fixed outputs. The roll is a hash of `(plotSeed, rollCount)`, where `rollCount` counts every roll on the plot, so every client gets the same result. No building has rolls of its own: each roll is used up in turn by whichever Cracker finishes next, so placing one again never gives another roll. Weights are fixed content data.
-- **Status flags (for the view):** `Working`, `IdleNoInput`, `BlockedOutput` (idle behind a full output buffer), and `WrongItem` (idle, with an item it has no use for marked as waiting). The view also gives an item: the one marked as refused, even while the machine works, or else, for an idle machine, the input it is short of for the recipe it is closest to starting.
+- **Status flags (for the view):** `Working`, `IdleNoInput`, `BlockedOutput` (idle behind a full output buffer), `WrongItem` (idle, with an item it has no use for marked as waiting), and `Paused`. The view also gives an item: the one marked as refused, even while the machine works, or else, for an idle machine, the input it is short of for the recipe it is closest to starting.
 
 ## 4. Selling and counters
 
