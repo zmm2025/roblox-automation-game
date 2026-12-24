@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 
 import { TOLERANCE, describe, findFaults } from "./align.mjs";
 import { StudioError } from "./client.mjs";
+import { describeFaint, findFaint } from "./contrast.mjs";
 import { LeftAloneError, leaveOwnersStudioAlone } from "./desktop.mjs";
 import { runHold, stopHold } from "./hold.mjs";
 import { saveImage } from "./image.mjs";
@@ -34,6 +35,7 @@ const USAGE = `usage: node tools/studio/cli.mjs <command> [--studio <id|name>] [
   tools                                   list Studio's tools
   test-multiplayer --players N [--args <JSON | @file>]
   align [--tolerance <px>] [--out <file.json>]  list icons and labels off the centre line they should share
+  contrast [--out <file.json>]            list text and icons hard to see against what is behind them
 
 While a Studio is on the owner's screen, only studios, state, tools, console and window status do anything. The rest
 leave it alone and exit with code 4.
@@ -279,6 +281,23 @@ const commands = {
 			const tolerance = flags.tolerance === undefined ? TOLERANCE : positiveNumber(flags.tolerance, "--tolerance");
 			const result = findFaults(measured, tolerance);
 			console.log(describe(result));
+			if (result.faults.length > 0) process.exitCode = 1;
+		},
+	},
+
+	contrast: {
+		run: async (session, words, flags) => {
+			const script = readFileSync(fileURLToPath(new URL("./contrast.luau", import.meta.url)), "utf8");
+			const pieces = Number(await session.luau(script, "Client"));
+			if (!pieces) throw new StudioError("Nothing was measured.");
+			let measured = "";
+			for (let i = 1; i <= pieces; i++) {
+				measured += await session.luau(`return game:GetService("ReplicatedStorage").ContrastMeasured["${i}"].Value`, "Client");
+			}
+			await session.luau('game:GetService("ReplicatedStorage").ContrastMeasured:Destroy()', "Client");
+			if (flags.out) writeFileSync(flags.out, measured);
+			const result = findFaint(JSON.parse(measured));
+			console.log(describeFaint(result));
 			if (result.faults.length > 0) process.exitCode = 1;
 		},
 	},

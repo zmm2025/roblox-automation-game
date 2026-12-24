@@ -1510,7 +1510,7 @@ return function(): any
 
 		return New(if locked then "CanvasGroup" else "Frame")({
 			Name = `Way{order}`,
-			GroupTransparency = if locked then 0.45 else nil,
+			GroupTransparency = if locked then 0.3 else nil,
 			LayoutOrder = 10 + order,
 			BackgroundColor3 = Theme.colors.white,
 			BackgroundTransparency = 0.9,

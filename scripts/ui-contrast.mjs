@@ -211,14 +211,14 @@ export class ContrastCheck {
 			const outline = Math.max(use.size * drawings.outline, drawings.leastOutline);
 			use.drawn = drawShapes(drawings.icons.get(shapeKey(use)), outline);
 		}
-		for (const { drawn, behind, fade, name, size, made } of uses) {
+		for (const { drawn, behind, fade, name, says = name, size, made } of uses) {
 			const faults = judgeIcon(drawn, behind, fade);
 			const at = `${size > 0 ? `${Math.round(size * 10) / 10} px` : "size not known"}`;
 			for (const { colour, against, ratio, seen } of faults) {
-				const note = `${name}, ${at}, ${Math.round(seen * 100)}% of it seen`;
+				const note = `${says}, ${at}, ${Math.round(seen * 100)}% of it seen`;
 				this.note({ kind: "icon", name, ratio: Math.min(ratio, 2.99), needed: 3, against, colour, note }, made);
 			}
-			if (faults.length === 0) this.note({ kind: "icon", name, ratio: 3, needed: 3, note: `${name}, ${at}` }, made);
+			if (faults.length === 0) this.note({ kind: "icon", name, ratio: 3, needed: 3, note: `${says}, ${at}` }, made);
 		}
 	}
 
@@ -246,7 +246,7 @@ export class ContrastCheck {
 							} else {
 								unsure();
 								// Some item or machine: its art has an outline of its own, but its tint can drown it.
-								if (tint) uses.push({ name: "coin", color, tint, size: 0, behind, fade, made: way.made });
+								if (tint) uses.push({ name: "coin", says: "an item", color, tint, size: 0, behind, fade, made: way.made });
 							}
 						}
 					}

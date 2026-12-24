@@ -663,7 +663,10 @@ export class Screens {
 				if (typeof hidden !== "number") return [{ stops: null, alpha: 0.5, known: now }];
 				const alpha = 1 - hidden;
 				if (alpha <= 0) return [{ stops: [], alpha: 0, known: now }];
-				const gradients = this.childrenOf(props, now).filter((child) => text(child.call.callee ?? child.call) === "Shape.fill");
+				const children = this.childrenOf(props, now);
+				// A gradient of its own making, not one of the theme's fills, is left to the check in Studio.
+				if (children.some((child) => classOf(child.call) === "UIGradient")) return [{ stops: null, alpha, known: now }];
+				const gradients = children.filter((child) => text(child.call.callee ?? child.call) === "Shape.fill");
 				const found = gradients.flatMap((child) =>
 					this.called(child.call.args[0], child.frame, child.known).flatMap(({ value, known: then }) => this.stopsOf(value, then)),
 				);

@@ -28,6 +28,7 @@ node tools/studio/cli.mjs <command> [--studio <id|name>] [--timeout <ms>]
 | `tools` | Lists the tools `call` can use. |
 | `test-multiplayer --players N [--args JSON]` | Runs a server and N clients. See below. |
 | `align [--tolerance px] [--out x.json]` | Lists every icon and label in the playtest that is off the centre line it should share. See [Checking alignment](#checking-alignment). |
+| `contrast [--out x.json]` | Lists every label and icon in the playtest that is hard to see against what is behind it, with both colours and their contrast. See [Checking contrast](#checking-contrast). |
 | `hold [--stop]` | Keeps the connection to Studio open. Other commands start this in the background by themselves. |
 
 Two more scripts sit beside the CLI: `lock.mjs` shares Studio between sessions, and `audio.ps1` mutes it. See below.
@@ -170,6 +171,20 @@ It measures what is drawn, not the boxes: an icon drawn from shapes by the union
 - anything big, anchored at its middle and within `6` pixels of its container's centre, with nothing beside it on that axis (such as a caption under an icon), to be centred: that is a pixel nudge.
 
 Text aligned left or right is not expected to centre across. [align.luau](align.luau) measures, inside Studio, and [align.mjs](align.mjs) decides; `--out` saves what was measured.
+
+## Checking contrast
+
+`contrast` looks at every label and icon shown under the player's GUI in a running playtest, and lists the ones that can't be told from what is behind them. It exits with 1 when it finds any. Open the screen first, as for `align`.
+
+```
+node tools/studio/cli.mjs contrast
+Hud.Root.….Quests.Icon: icon shapes, 15 px: #59608f on #502eb5 is 1.46 to 1, needs 3
+1 hard to see, of 212 labels and icons measured against what is behind them (64 more are covered up).
+```
+
+The ratios are in [Contrast](../../docs/design/ux-spec.md#6-look). It looks at 35 points across each one and works out what is painted there: every fill drawn before it, in order, with gradients taken at that point, see-through fills and groups blended, and anything clipped left out. A label or icon counts when at least a fifth of those points are too faint, so the edge of a bar passing under it doesn't. Over a picture, or with next to nothing painted behind it, only an outline of `2 px` or more will do. What is under an open window is left out as covered up, and so are coins in flight. Sizes and outlines are in design pixels, before the screen's own scale. It doesn't look at 3D models in a window, pictures that aren't the game's icons, or the marks over machines.
+
+[contrast.luau](contrast.luau) measures, inside Studio, and [contrast.mjs](contrast.mjs) decides, with the same rules as `node scripts/ui-contrast.mjs` (part of `check.mjs`), which works the colours out from the code; `--out` saves what was measured. The two catch different things: the script sees every state the code can be in, and this sees what only shows once drawn, such as text over a bar that fills.
 
 ## Testing shortcuts
 

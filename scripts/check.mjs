@@ -69,6 +69,7 @@ const steps = {
 	balance: () => run("node", ["scripts/balance.mjs", "check"]),
 	icons: () => run("node", ["scripts/assets.mjs", "check"]),
 	offsets: () => run("node", ["scripts/ui-offsets.mjs"]),
+	contrast: () => run("node", ["scripts/ui-contrast.mjs"]),
 	tools: () =>
 		run("node", [
 			"--test",
@@ -77,7 +78,9 @@ const steps = {
 			"tools/studio/process.test.mjs",
 			"tools/studio/lock.test.mjs",
 			"tools/studio/align.test.mjs",
+			"tools/studio/contrast.test.mjs",
 			"scripts/ui-offsets.test.mjs",
+			"scripts/ui-contrast.test.mjs",
 		]),
 	hitshapes: checkHitShapes,
 	docs: () => run("node", ["scripts/docs.mjs"]),
