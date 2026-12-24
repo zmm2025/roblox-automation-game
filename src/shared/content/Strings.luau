@@ -279,9 +279,9 @@ return {
 		counted = "{count} {what}",
 		complete = "Quest done!",
 		reward = "Unlocks {item}",
-		-- When a quest unlocks two things, and when it unlocks more: the first two and how many more.
+		-- When a quest unlocks two things, and when it unlocks more. Never "+1" for the rest, which reads as a bonus.
 		rewardBoth = "Unlocks {first} and {second}",
-		rewardMore = "Unlocks {first}, {second} +{count}",
+		rewardMore = "Unlocks {first}, {second} & more",
 		-- What was done, on the card while a quest waits to be claimed.
 		done = {
 			sell = "Sold {count}x {item}",
@@ -343,6 +343,7 @@ return {
 		unlockCard = {
 			title = "New Unlock!",
 			both = "{first} + {second}",
+			more = "{first} + {second} & more",
 			-- Several waiting their turn, on one card.
 			many = "{count} new unlocks",
 		},
@@ -607,8 +608,6 @@ return {
 			gives = "{level}: {change}",
 			-- At the last Level. Not "Top Level", which is the place at the top of the shaft.
 			top = "Max Level",
-			-- Under Max Level, where the next Level would be.
-			full = "Fully upgraded",
 		},
 		goToPlot = "Go to your mine to build",
 		nothingToUndo = "Nothing to undo",
@@ -786,7 +785,7 @@ return {
 		maxLevels = "Buy {count}",
 		maxSparks = "{count} Sparks",
 		boughtMany = "+{count} levels!",
-		maxed = "Maxed",
+		maxed = "Max Level",
 		-- Where to unlock what isn't on sale yet.
 		lockedQuest = "Finish Core Quest {quest}",
 		lockedLayer = "Reach Layer {layer}",
@@ -875,7 +874,7 @@ return {
 		-- When they arrive on the Top Level.
 		rimArrived = "Tap Home to go back",
 		-- After a breakthrough: the floor they left is still theirs, and still earning.
-		stillRunning = "Layer {layer} is still yours and still earning. Tap {layer} on the right to go back",
+		stillRunning = "Layer {layer} keeps earning! Go back any time",
 		-- Over an Item Lift whose far end can't take anything.
 		blocked = "Exit blocked",
 		-- After a fall onto a layer they haven't opened: they're put back on their deepest open floor, this layer.

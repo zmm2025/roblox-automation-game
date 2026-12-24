@@ -87,9 +87,7 @@ local function showUnlocks(unlocks: { any }, note: string)
 		end
 	end
 	if #names > 0 then
-		local words = Strings.orders.unlockCard
-		local name = if names[2] then Text.fill(words.both, { first = names[1], second = names[2] }) else names[1]
-		Store.celebrate(words.title, name, icons, note, "unlock")
+		Store.celebrate(Strings.orders.unlockCard.title, Wording.unlockCard(names), icons, note, "unlock")
 		Cues.play("Unlock")
 	else
 		-- If it opened a layer, that goes first.

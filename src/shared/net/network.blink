@@ -362,7 +362,7 @@ event RebuildFloor {
 	Data: struct { floor: u8 }
 }
 
--- The answer to RebuildFloor: how many changes it made, and what they cost. `reason` is why it did nothing.
+-- The answer to RebuildFloor: how many buildings it put down or upgraded, and what they cost. `reason` is why it did nothing.
 event RebuildResult {
 	From: Server,
 	Type: Reliable,
