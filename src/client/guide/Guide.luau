@@ -747,7 +747,12 @@ function Guide.say(step: Steps.Step, values: Values): (Store.Guide?, string?)
 	end
 	local all = table.clone(values)
 	all.step = said
-	return lineFor(how.line, how.action, part, all), how.anchor
+	local line = lineFor(how.line, how.action, part, all)
+	if line then
+		-- For the card of the part in hand, which says when it is this one that is asked for.
+		line.part = step.place
+	end
+	return line, how.anchor
 end
 
 local function show(

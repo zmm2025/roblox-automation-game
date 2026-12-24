@@ -141,7 +141,7 @@ export type Moment = {
 }
 
 -- What the guide says: a line of text, with "{key}" where the button for `action` goes.
--- `part` is the building it is about, if any, so that what's said about that part can tell an ask from an unlock.
+-- `part` is the one it asks the player to put down, if any, on whichever layer: the card of that part in hand says so.
 export type Guide = { text: string, action: string?, part: string? }
 
 -- A layer that is opening, or the finale, for as long as it takes. The rest of the UI keeps out of the way.
