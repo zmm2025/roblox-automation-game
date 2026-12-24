@@ -73,6 +73,7 @@ const steps = {
 		run("node", [
 			"--test",
 			"tools/heavy.test.mjs",
+			"tools/balance/pace.test.mjs",
 			"tools/studio/desktop.test.mjs",
 			"tools/studio/process.test.mjs",
 			"tools/studio/lock.test.mjs",

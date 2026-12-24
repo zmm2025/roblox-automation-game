@@ -34,9 +34,9 @@ const SEEDS = 5;
 /** How many of the seeds play the whole game. */
 const WHOLE = 2;
 
-function print({ title, heads, rows }) {
+function print({ title, heads, rows, words }) {
 	console.log(`\n${title}\n`);
-	console.log(table(heads, rows));
+	console.log(table(heads, rows, words));
 }
 
 /** Stops if a plan did something the rules don't allow. */

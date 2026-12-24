@@ -217,6 +217,7 @@ export function unused(reports) {
 	return {
 		title: "What no player ever uses",
 		heads: ["", "of", "why"],
+		words: true,
 		rows: used(reports)
 			.filter(never)
 			.sort((a, b) => Number(Boolean(a.why)) - Number(Boolean(b.why)))

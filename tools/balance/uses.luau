@@ -54,7 +54,7 @@ local WHY: { [string]: string } = {
 	["item gem_secret"] = "One Geode in 10,000 holds one, so it's luck whether a game has one",
 }
 
-local Uses = {}
+local Uses = { WHY = WHY }
 
 -- Every one there is, none of them used yet.
 function Uses.new(): { [string]: Use }
