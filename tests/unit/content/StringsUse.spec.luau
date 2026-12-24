@@ -1,6 +1,15 @@
 --!strict
 -- The strings table and the code that reads it agree: every string is shown somewhere, every read is of a string that is
 -- there, and every {gap} in one is filled. See tests/stringscan.luau for how the reads are found.
+--
+-- It goes by the source, so it doesn't replace a check of what every item, building or variant must have. It passes these
+-- without a word:
+--   What is done with a table of strings once it is handed to a function or kept in a field.
+--   A string shown with its gaps still in it, or missing, through a key only known as the game runs: Strings.items[id].
+--   The files in BY_HAND. For the guide it checks that each name it sets is one a string may ask for, but not that a
+--   step sets the ones its own line asks for.
+-- And it fails on code that is right but that it can't read: values for Text.fill that are set one at a time
+-- (values.count = 3) rather than in one table, or a string picked in an `if` statement rather than an `if` expression.
 
 local fs = require("@lune/fs")
 
@@ -40,8 +49,8 @@ local PASSED_ON: { [string]: string } = {
 }
 
 -- What the guide and the tips fill in: Guide's `values`, the part and step, and the button to press, which the HUD
--- draws as a keycap.
-local GUIDE_GAPS = { "part", "step", "key", "item", "inputs", "layer", "name", "times", "hits" }
+-- draws as a keycap. No line asks for `sold` and `goal` now.
+local GUIDE_GAPS = { "part", "step", "key", "item", "inputs", "layer", "name", "times", "hits", "sold", "goal" }
 
 local scan = stringscan.scan()
 
@@ -119,6 +128,29 @@ describe("the strings table", function()
 				end
 			end
 		end
+		expect(table.concat(wrong, ", ")).toBe("")
+	end)
+
+	it("has the guide fill in only what its lines may ask for", function()
+		local code = fs.readFile("src/client/guide/Guide.luau")
+		local wrong, count = {}, 0
+		local function check(name: string)
+			count += 1
+			if not table.find(GUIDE_GAPS, name) then
+				table.insert(wrong, name)
+			end
+		end
+		for name in string.gmatch(code, "values%.([%w_]+) = ") do
+			check(name)
+		end
+		for _, pattern in { "values = (%b{})", "(%b{}) :: Values" } do
+			for values in string.gmatch(code, pattern) do
+				for name in string.gmatch(values, "[{,]%s*([%w_]+) = ") do
+					check(name)
+				end
+			end
+		end
+		expect(count > 0).toBe(true)
 		expect(table.concat(wrong, ", ")).toBe("")
 	end)
 end)

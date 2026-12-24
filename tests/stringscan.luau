@@ -2,6 +2,12 @@
 -- Finds every place the game reads content/Strings, by reading its source: which strings each read can give, and what
 -- each Text.fill puts into them. It follows locals, such as `local words = Strings.build.rebuild`, to where they go out
 -- of scope. A read with a key that is only known as the game runs, such as Strings.items[id], can give any of them.
+--
+-- What it can't follow, and says nothing about:
+--   A table handed to a function or kept in a field, such as show(Strings.build.rebuild) or { words = Strings.shop }:
+--   everything in it counts as shown, and what is read from it after that isn't checked.
+--   A read with a key only known as the game runs: it is missing only if no key has it. So one variant without its
+--   `banner` isn't found here; content/ContentChecks.spec checks what every id has to have.
 
 local fs = require("@lune/fs")
 

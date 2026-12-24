@@ -227,11 +227,11 @@ describe("every item", function()
 end)
 
 describe("every rare variant", function()
-	it("has a name", function()
+	it("has a name and a banner", function()
 		local _, report, check = problems()
 		for _, variant in Content.variants do
 			local text = (Strings.variants :: any)[variant.id]
-			if variant.id ~= PLAIN and not (text and hasText(text.name)) then
+			if variant.id ~= PLAIN and not (text and hasText(text.name) and hasText(text.banner)) then
 				report(variant.id)
 			end
 		end
@@ -380,7 +380,8 @@ describe("the names in the game", function()
 			expect(hasText((Strings.layers :: any)[layer] and (Strings.layers :: any)[layer].name)).toBe(true)
 		end
 		for _, kind in Content.events.server.kinds do
-			expect((Strings.events :: any)[kind.id] ~= nil).toBe(true)
+			local event = (Strings.events :: any)[kind.id]
+			expect(event ~= nil and hasText(event.name) and hasText(event.desc)).toBe(true)
 		end
 		expect(#Strings.channels).toBe(Settings.CHANNELS)
 	end)
