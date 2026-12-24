@@ -69,6 +69,16 @@ local padSign: PadSign? = nil
 local rimPad: BasePart? = nil
 local lookedAt = -math.huge
 
+-- The dark outline its words are read by, on the button's bright blue and straight over the world alike.
+local function outlined(words: TextLabel | TextButton)
+	local stroke = Instance.new("UIStroke")
+	stroke.Name = "Outline"
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+	stroke.Color = Theme.colors.ink
+	stroke.Thickness = 2
+	stroke.Parent = words
+end
+
 local function newSign(): Sign
 	local anchor = Instance.new("Attachment")
 	anchor.Name = "Sign"
@@ -102,6 +112,7 @@ local function newSign(): Sign
 	words.TextScaled = true
 	words.Position = UDim2.fromScale(0.06, 0.12)
 	words.Size = UDim2.fromScale(0.88, 0.76)
+	outlined(words)
 	words.Parent = back
 	gui.Parent = folder
 	WorldLabels.add(gui, SIGN_STUDS.X, SIGN_STUDS.Y, WorldLabels.SIGN)
@@ -121,8 +132,6 @@ local function show(index: number, at: Vector3, text: string, color: Color3)
 	sign.back.BackgroundTransparency = 1
 	(sign.back:FindFirstChild("Ring") :: UIStroke).Enabled = false
 	sign.words.TextColor3 = color
-	sign.words.TextStrokeTransparency = 0
-	sign.words.TextStrokeColor3 = Color3.fromHex("#150a2b")
 	local camera = workspace.CurrentCamera
 	sign.gui.Enabled = camera == nil or (camera.CFrame.Position - at).Magnitude > NEAR_STUDS
 end
@@ -171,6 +180,7 @@ local function newPadSign(): PadSign
 		ring.Color = BUTTON_RING
 		ring.Thickness = 3
 		ring.Parent = button
+		outlined(button)
 		local padding = Instance.new("UIPadding")
 		padding.PaddingTop = UDim.new(0.14, 0)
 		padding.PaddingBottom = UDim.new(0.14, 0)
