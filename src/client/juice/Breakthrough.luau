@@ -20,7 +20,6 @@ local SimClient = require(script.Parent.Parent.sim.SimClient)
 local Store = require("../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Text = require(ReplicatedStorage.Shared.util.Text)
-local Viewport = require("../ui/Viewport")
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
 
 local Breakthrough = {}
@@ -466,8 +465,7 @@ function Breakthrough.play(layer: number, cash: number)
 	Store.setCinematic(nil)
 	isPlaying = false
 	-- The floor they came from keeps running without them, and they should know it and how to get back.
-	local words = if Viewport.compact() then Strings.travel.stillRunningPhone else Strings.travel.stillRunning
-	Store.toast(Text.fill(words, { layer = layer - 1 }), "info", "travel")
+	Store.toast(Text.fill(Strings.travel.stillRunning, { layer = layer - 1 }), "info", "travel")
 end
 
 return Breakthrough

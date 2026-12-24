@@ -255,8 +255,8 @@ function Wording.made(recipe: string): string
 	return (Strings.orders.made :: any)[recipe] or (Wording.reward(recipe))
 end
 
--- The line on a quest's card that says what it unlocks: every unlock when there are two, and the first two and how many
--- more when there are more.
+-- The line on a quest's card that says what it unlocks: every unlock when there are two, and the first two "& more" when
+-- there are more.
 function Wording.unlocks(keys: { string }): string
 	if #keys == 0 then
 		return ""
@@ -269,7 +269,17 @@ function Wording.unlocks(keys: { string }): string
 	if #keys == 2 then
 		return Text.fill(Strings.orders.rewardBoth, { first = first, second = second })
 	end
-	return Text.fill(Strings.orders.rewardMore, { first = first, second = second, count = #keys - 2 })
+	return Text.fill(Strings.orders.rewardMore, { first = first, second = second })
+end
+
+-- What the card for new unlocks names, from the names of all of them: the first two, and that there are more. Its
+-- pictures show every one.
+function Wording.unlockCard(names: { string }): string
+	local words = Strings.orders.unlockCard
+	if #names < 2 then
+		return names[1] or ""
+	end
+	return Text.fill(if #names == 2 then words.both else words.more, { first = names[1], second = names[2] })
 end
 
 -- Shorter and shorter ways to say what a quest unlocks, longest first, for a card with little room: its picture beside

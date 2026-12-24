@@ -186,7 +186,7 @@ local function Layout(compact: boolean): any
 		end
 	end
 	local barHeight = look.bar.tip + look.bar.tipGap + look.bar.slotHeight
-	local overBar = UDim2.new(0.5, look.centreShift, 1, -look.bar.bottom - barHeight - 10)
+	local overBar = UDim2.new(0.5, look.centreShift, 1, -look.bar.bottom - barHeight - HudLayout.OVER_BAR)
 
 	return New("Frame")({
 		Name = if compact then "Compact" else "Regular",
@@ -402,8 +402,6 @@ local function Layout(compact: boolean): any
 		ConfigPicker({
 			compact = compact,
 			onPick = BuildMode.configure,
-			AnchorPoint = Vector2.new(0.5, 1),
-			Position = overBar,
 		}),
 
 		-- After a Recore: build this floor again from its blueprint.

@@ -55,6 +55,20 @@ function Placed.now(): HudLayout.Placed
 	})
 end
 
+-- How far right of the build bar's middle the choices over it go now, in design pixels: see HudLayout.pickerShift.
+function Placed.pickerShift(wide: number, tall: number): number
+	local size, jump, compact = Viewport.size(), Viewport.jumpButton(), Viewport.compact()
+	local done = HudLayout.hammer(
+		compact,
+		size.X,
+		size.Y,
+		if jump
+			then { left = jump.left, top = jump.top, right = jump.left + jump.width, bottom = jump.top + jump.height }
+			else nil
+	)
+	return HudLayout.pickerShift(Placed.now(), done.right - HudLayout.of(compact).hammer, wide, tall)
+end
+
 -- Where a pointer at the edge of the screen may go now, in design pixels: see EdgeAim.clearOf. Every pointer there asks
 -- this, so that they all keep clear of the same things: anything new that opens over the HUD goes in `up` here. `taken`
 -- has the pointers that go first.

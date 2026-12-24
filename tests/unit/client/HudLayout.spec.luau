@@ -6,6 +6,7 @@
 local EdgeAim = require("../../../src/client/ui/EdgeAim")
 local HudLayout = require("../../../src/client/ui/HudLayout")
 local NoticeLane = require("../../../src/client/ui/NoticeLane")
+local PickerLayout = require("../../../src/client/ui/hud/PickerLayout")
 local Scaling = require("../../../src/client/ui/Scaling")
 local TopRow = require("../../../src/client/ui/TopRow")
 local harness = require("../../harness")
@@ -551,6 +552,55 @@ describe("the HUD's layout", function()
 			local needed = look.gauge.button + look.gauge.gap + look.gauge.meter
 			expect(placed.gauge.bottom - placed.gauge.top).toBe(needed)
 			expect(placed.gauge.bottom <= (laid.jump :: HudLayout.Rect).top).toBe(true)
+		end
+	end)
+
+	it("keeps a Sorter's and a Cargo Tube's choices clear of the tools and of Done on a phone", function()
+		-- The outline of what is drawn, and the least of the world that is seen between two of them.
+		local OUTLINE, SEEN = 4, 4
+		for _, list in { SCREENS, MORE } do
+			for _, screen in list do
+				local placed, laid = place(screen, { order = true, guide = false, rush = false, building = true })
+				local bar, tools = placed.bar :: HudLayout.Rect, placed.tools :: HudLayout.Rect
+				local done = HudLayout.hammer(laid.compact, laid.width, laid.height, laid.jump)
+				-- By touch it has no key on its corner, which that leaves room for.
+				done.left = done.right - HudLayout.of(laid.compact).hammer
+				done.top = done.bottom - HudLayout.of(laid.compact).hammer
+				for _, isSorter in { true, false } do
+					local wide, tall = PickerLayout.size(laid.compact, isSorter)
+					local shift = HudLayout.pickerShift(placed, done.left, wide, tall)
+					if not laid.compact then
+						-- Over the middle of the bar, as ever.
+						expect(shift).toBe(0)
+						continue
+					end
+					local middle, bottom = (bar.left + bar.right) / 2 + shift, bar.top - HudLayout.OVER_BAR
+					local picker =
+						{ left = middle - wide / 2, right = middle + wide / 2, top = bottom - tall, bottom = bottom }
+					expect(picker.top >= 0).toBe(true)
+					-- The Tube's eight colours nearly fill the room there is on one phone, and get as much at each end.
+					local least = if screen.name == "a phone with a notch" and not isSorter then 0.8 else SEEN
+					local others: { [string]: HudLayout.Rect } = { tools = tools, done = done }
+					for name, other in others do
+						local apart = math.max(
+							picker.left - other.right,
+							other.left - picker.right,
+							picker.top - other.bottom,
+							other.top - picker.bottom
+						)
+						local seen = (apart - 2 * OUTLINE) * laid.scale
+						if seen < least then
+							local whose = if isSorter then "a Sorter's" else "a Cargo Tube's"
+							error(`only {seen} px between {whose} choices and {name} on {screen.name}`)
+						end
+					end
+				end
+				if laid.compact then
+					-- And the tools are clear of the bag over them.
+					local drawn = tools.top + HudLayout.COMPACT.bar.keyRoom
+					expect((drawn - placed.bag.bottom - 2 * OUTLINE) * laid.scale >= 3).toBe(true)
+				end
+			end
 		end
 	end)
 

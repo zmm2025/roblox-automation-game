@@ -223,6 +223,28 @@ function HudLayout.leftTools(placed: Placed): Rect?
 	return if tools and tools.left <= placed.cash.right then tools else nil
 end
 
+-- Between the build bar and what opens over it: a Sorter's or a Cargo Tube's choices.
+HudLayout.OVER_BAR = 10
+-- Between the boxes of those choices and of the tools beside them, on the smallest phone: an outline of 4 on each, and
+-- 4 pixels that can be seen between the two.
+HudLayout.PICKER_CLEAR = 12.5
+
+-- How far right of the build bar's middle the choices over it go: not at all, unless that would put them against the
+-- tools in the menu's place, as on a phone. `done` is where the drawn Done button starts: where there isn't room for the
+-- whole gap at both ends, they get as much as each other.
+function HudLayout.pickerShift(placed: Placed, done: number, wide: number, tall: number): number
+	local bar, tools = placed.bar, HudLayout.leftTools(placed)
+	if bar == nil or tools == nil then
+		return 0
+	end
+	local clear = HudLayout.PICKER_CLEAR
+	if bar.top - HudLayout.OVER_BAR - tall >= tools.bottom + clear then
+		return 0
+	end
+	local middle = math.min(tools.right + clear + wide / 2, (tools.right + done) / 2)
+	return math.max(middle - (bar.left + bar.right) / 2, 0)
+end
+
 -- Whether the tools go in the menu's place, as by touch and on a phone, rather than in the bottom-right corner, where
 -- the jump button and the buttons round it are by touch.
 function HudLayout.toolsLeft(compact: boolean, touch: boolean): boolean
@@ -378,7 +400,7 @@ function HudLayout.place(input: Input): Placed
 		bar = rect(left, height - look.bar.bottom - barHeight, barWidth, barHeight)
 		local toolsWidth, toolsHeight = HudLayout.toolsSize(input.compact, input.touch)
 		if HudLayout.toolsLeft(input.compact, input.touch) then
-			tools = rect(margin, leftBottom + (if input.compact then 6 else 10), toolsWidth, toolsHeight)
+			tools = rect(margin, leftBottom + (if input.compact then 2 else 10), toolsWidth, toolsHeight)
 		else
 			local inCorner =
 				rect(width - margin - toolsWidth, height - look.bar.bottom - toolsHeight, toolsWidth, toolsHeight)
