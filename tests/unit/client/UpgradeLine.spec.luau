@@ -107,16 +107,16 @@ describe("UpgradeLine", function()
 		for _, button in buttons do
 			for _, hasKey in { true, false } do
 				for _, hasPause in { true, false } do
-					local place = placeFor(button.price, hasPause, hasKey)
+					local spot = placeFor(button.price, hasPause, hasKey)
 					local price = wide(button.price, UpgradeLine.TITLE_TEXT, DISPLAY)
-					local gap = place.room - (UPGRADE + price) * UpgradeLine.TEXT_SLACK
+					local gap = spot.room - (UPGRADE + price) * UpgradeLine.TEXT_SLACK
 					if gap < 8 then
 						error(`only {gap} between Upgrade and {button.price}`)
 					end
 					for _, size in { PHONE, COMPUTER } do
 						local line = wide(button.line, size, BODY) * UpgradeLine.TEXT_SLACK
-						if line > place.room or linesOf(button.line, size, place.room) ~= 1 then
-							error(`"{button.line}" is {line} wide at {size}, in {place.room}`)
+						if line > spot.room or linesOf(button.line, size, spot.room) ~= 1 then
+							error(`"{button.line}" is {line} wide at {size}, in {spot.room}`)
 						end
 					end
 				end
@@ -126,10 +126,10 @@ describe("UpgradeLine", function()
 
 	it("starts further left by touch, with no key, and always has room for the arrow there", function()
 		for _, button in everyButton() do
-			local place = placeFor(button.price, true, false)
-			expect(place.arrowAt).toBe(0)
-			expect(place.wordsAt).toBe(42)
-			expect(place.room).toBe(160)
+			local spot = placeFor(button.price, true, false)
+			expect(spot.arrowAt).toBe(0)
+			expect(spot.wordsAt).toBe(42)
+			expect(spot.room).toBe(160)
 		end
 	end)
 
