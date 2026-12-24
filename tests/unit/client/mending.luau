@@ -115,6 +115,7 @@ function mending.ask(world: any, items: { string }, options: any): (any, boolean
 		floors = options.floors,
 		standing = options.standing,
 		jams = world:jams(1),
+		isSpent = options.isSpent,
 	})
 end
 

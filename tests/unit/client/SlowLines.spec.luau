@@ -106,8 +106,8 @@ describe("a line that is only slow", function()
 		end)
 	end
 
-	-- Each comes right after the one before, but it is a long way.
-	it("gets no step while the last of it is on a long belt", function()
+	-- The Belts were cleared, and only a little has come out of the Drill since when one of them goes too.
+	it("gets no step while the last of it is still far down a long belt", function()
 		local parts: { { any } } = { { "drill", 11, 17, S } }
 		for x = 11, 3, -1 do
 			table.insert(parts, { "belt" :: any, x, 19, W })
@@ -132,12 +132,13 @@ describe("a line that is only slow", function()
 		local stalled = mending.stalled()
 		local items = { "sunstone_ore" }
 		expect(mending.watch(world, items, options, 60, stalled).longest < Stalled.IDLE_SECONDS).toBe(true)
-		-- The Belt after the Drill's own goes, and there is all the rest still to come.
-		kit.apply(world, { { kind = "Remove", id = world:buildingAt(1, 1, 10, 19).id } })
+		kit.apply(world, { { kind = "ClearBelt", id = world:buildingAt(1, 1, 10, 19).id, whole = true } })
+		mending.watch(world, items, options, 5, stalled, 60)
+		kit.apply(world, { { kind = "Remove", id = world:buildingAt(1, 1, 11, 19).id } })
 		options.built = 1
-		local watched = mending.watch(world, items, options, 90, stalled, 60)
+		local watched = mending.watch(world, items, options, 90, stalled, 65)
 		-- Or this would show nothing.
-		expect(watched.last > 60 + Stalled.IDLE_SECONDS * 2).toBe(true)
+		expect(watched.sales > 0 and watched.longest > Stalled.IDLE_SECONDS * 2).toBe(true)
 		expect(watched.shown[1].id).toBe("draw_belt")
 		expect(watched.shown[1].at > watched.last).toBe(true)
 	end)

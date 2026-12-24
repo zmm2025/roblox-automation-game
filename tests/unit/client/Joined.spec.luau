@@ -164,7 +164,13 @@ end)
 
 describe("a line that leaks into another", function()
 	-- The balance player's line with a Splitter for one of its belts, and maybe a belt on from that.
-	local function leak(layer: number, quest: number, step: string, cell: { number }, on: any?): mending.Obeyed
+	local function leaking(
+		layer: number,
+		quest: number,
+		step: string,
+		cell: { number },
+		on: any?
+	): (any, { string }, any)
 		local factory = factories.by(layer, quest, { step })
 		local world = factory.world
 		mending.run(world, mending.WARM_TICKS)
@@ -176,7 +182,37 @@ describe("a line that leaks into another", function()
 			on,
 		})
 		local item = Content.quests[layer][quest].goal.item
-		return mending.obey(world, { item }, optionsFor(factory, layer, quest), LONG, mending.random(1))
+		return world, { item }, optionsFor(factory, layer, quest)
+	end
+
+	local function leak(...: any): mending.Obeyed
+		local world, items, options = (leaking :: any)(...)
+		return mending.obey(world, items, options, LONG, mending.random(1))
+	end
+
+	-- All that the card would say one after another, if nothing it had said before was any use.
+	local function saidIn(...: any): { string }
+		local world, items, options = (leaking :: any)(...)
+		mending.run(world, mending.WARM_TICKS)
+		local said: { string } = {}
+		local spent: { [string]: boolean } = {}
+		local function nameOf(fix: any): string
+			local at = if fix.path then fix.path[1] else fix.spot or fix.building or { x = "", z = "" }
+			return `{fix.id} {fix.pick or fix.part} {fix.item or ""} {at.x},{at.z}`
+		end
+		options.isSpent = function(fix: any): boolean
+			return spent[nameOf(fix)] == true
+		end
+		for _ = 1, 12 do
+			local fix = mending.ask(world, items, options)
+			local name = if fix then nameOf(fix) else ""
+			if fix == nil or spent[name] then
+				break
+			end
+			spent[name] = true
+			table.insert(said, name)
+		end
+		return said
 	end
 
 	local function isMended(seen: mending.Obeyed)
@@ -192,6 +228,10 @@ describe("a line that leaks into another", function()
 		for _, step in seen.steps do
 			expect(string.find(step, "place_") == nil).toBe(true)
 		end
+		-- Nor if nothing else were any use.
+		for _, step in saidIn(5, 9, "5-battery", { 5, 16, 19 }) do
+			expect(string.find(step, "stars") == nil).toBe(true)
+		end
 	end)
 
 	it("gets no step that changes nothing, such as a Splitter after a Splitter", function()
@@ -200,12 +240,21 @@ describe("a line that leaks into another", function()
 		for _, step in seen.steps do
 			expect(string.find(step, "place_here splitter") == nil).toBe(true)
 		end
+		-- There is one place at which a Splitter is of use, and eight at which a belt can only be laid on from it.
+		local splitters = 0
+		for _, step in saidIn(4, 8, "4-engine", { 3, 13, 13 }, put("belt", 3, 14, 13, E)) do
+			splitters += if string.find(step, "place_here splitter") then 1 else 0
+		end
+		expect(splitters <= 1).toBe(true)
 	end)
 
 	it("is never told to belt what is belted already", function()
 		local seen = leak(5, 4, "5-battery", { 4, 12, 15 }, put("belt", 4, 11, 15, W))
 		isMended(seen)
 		for _, step in seen.steps do
+			expect(string.find(step, "join_part") == nil).toBe(true)
+		end
+		for _, step in saidIn(5, 4, "5-battery", { 4, 12, 15 }, put("belt", 4, 11, 15, W)) do
 			expect(string.find(step, "join_part") == nil).toBe(true)
 		end
 	end)
@@ -272,45 +321,52 @@ describe("a plot that changes while it is looked over", function()
 	-- The next look drops the search, but it may go on for a moment until then.
 	it("ends the search without an error", function()
 		local problems: { string } = {}
-		for slices = 1, 40 do
-			local factory = factories.by(3, 6, { "3-crown" })
-			local world = factory.world
-			local belt = world:buildingAt(1, 3, 18, 19)
-			build(world, { { kind = "Remove", id = belt.id } })
-			local options = optionsFor(factory, 3, 6)
-			local at = 0
-			-- Each slice is a few hundred steps long.
-			local job = Slices.new(function(rest): any
-				options.rest = rest
-				return Mend.find(Preview.new(world, 1), { "sun_prism" }, options)
-			end, function(): number
-				at += 1
-				return at
-			end)
-			for _ = 1, slices do
-				job:run(300)
-			end
-			local gone: { any } = {}
-			world:forEachBuilding(1, function(building)
-				local kind = Kinds.of[building.typeId]
-				if kind == "drill" or kind == "machine" then
-					table.insert(gone, { kind = "Remove", id = building.id })
+		local searches = 0
+		-- With a machine turned round, or a Belt gone.
+		for _, case in { { 2, 4, "turn" }, { 3, 6, "belt" }, { 5, 3, "turn" }, { 5, 9, "belt" } } :: { { any } } do
+			local layer, quest = case[1], case[2]
+			local items = mending.wanted(Content.quests[layer][quest].goal)
+			for slices = 1, 60 do
+				local factory = factories.by(layer, quest, mending.LEAN[items[1]])
+				local world = factory.world
+				mending.spoil(world, case[3], mending.random(7 + layer * 10 + quest))
+				local options = optionsFor(factory, layer, quest)
+				-- It stops at every four hundredth place it can.
+				local at = 0
+				local job = Slices.new(function(rest): any
+					options.rest = rest
+					return Mend.find(Preview.new(world, 1), items, options)
+				end, function(): number
+					at += 1
+					return at
+				end)
+				for _ = 1, slices do
+					job:run(400)
 				end
-			end)
-			build(world, gone)
-			local ok, problem = pcall(function(): any
-				for _ = 1, 10_000 do
-					if job.done then
-						break
+				if job.done then
+					break
+				end
+				searches += 1
+				local gone: { any } = {}
+				world:forEachBuilding(1, function(building)
+					local kind = Kinds.of[building.typeId]
+					if kind == "drill" or kind == "machine" then
+						table.insert(gone, { kind = "Remove", id = building.id })
 					end
-					job:run(300)
+				end)
+				build(world, gone)
+				local ok, problem = pcall(function(): any
+					for _ = 1, 20_000 do
+						job:run(400)
+					end
+					return nil
+				end)
+				if not ok then
+					table.insert(problems, `{layer}.{quest} after {slices}: {problem}`)
 				end
-				return nil
-			end)
-			if not ok then
-				table.insert(problems, `after {slices}: {problem}`)
 			end
 		end
 		expect(table.concat(problems, "\n")).toBe("")
+		expect(searches > 10).toBe(true)
 	end)
 end)

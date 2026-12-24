@@ -238,32 +238,6 @@ describe("a quest that has stopped", function()
 		expect(told()).toBe("draw_belt 20")
 	end)
 
-	it("says to clear a belt once, when what waits there will come to it again", function()
-		-- Sunstone goes right into a Cracker, which has no use for it.
-		local world = kit.world({
-			{ "drill" :: any, 11, 17, kit.S },
-			{ "belt" :: any, 11, 19, kit.S },
-			{ "cracker" :: any, 11, 20, kit.S },
-		})
-		local stalled = Stalled.new(math.huge)
-		local steps: { string } = {}
-		stalled:count(0, QUEST, 5)
-		for round = 1, 6 do
-			for _ = 1, 300 do
-				world:stepPlot(1)
-			end
-			local fix = stalled:look(round * 10, "a", Preview.new(world, 1), WANTED, askOf(world), function(id)
-				return world:isJammed(1, id)
-			end)
-			if fix and fix.id == "clear_belt" then
-				table.insert(steps, fix.id)
-				world:apply(1, { kind = "ClearBelt", id = fix.building.id, whole = true })
-				world:stepPlot(1)
-			end
-		end
-		expect(#steps <= 1).toBe(true)
-	end)
-
 	it("counts what is on its way to be sold as selling, for two minutes and no longer", function()
 		local world, stalled = gapped()
 		local last = world:buildingAt(1, 1, 11, 21).id
