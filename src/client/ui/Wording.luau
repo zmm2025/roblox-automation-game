@@ -56,9 +56,13 @@ function Wording.fuels(deepest: number): (string, { string })
 	if #reached == 0 then
 		return Strings.power.noFuel, {}
 	end
-	local names = Wording.item(reached[1])
+	-- More than one of each: "Magma Cells".
+	local function many(id: string): string
+		return (Strings.status.many :: any)[id] or Wording.item(id)
+	end
+	local names = many(reached[1])
 	for index = 2, #reached do
-		names = Text.fill(Strings.power.fuelOr, { first = names, second = Wording.item(reached[index]) })
+		names = Text.fill(Strings.power.fuelOr, { first = names, second = many(reached[index]) })
 	end
 	return Text.fill(Strings.power.burns, { fuels = names }), reached
 end

@@ -150,6 +150,8 @@ describe("Wording", function()
 		for _, icon in lateIcons do
 			pictured(icon)
 		end
+		expect(early).toBe("Generators need Magma Cells")
+		expect(late).toBe("Generators need Magma Cells or Bolt Crystals")
 	end)
 
 	it("says what the next level of each upgrade changes, beside what there is now", function()

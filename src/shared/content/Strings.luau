@@ -680,7 +680,7 @@ return {
 		paused = "Paused",
 		-- In the badge of a machine that needs items, when there is no picture of what it needs.
 		unknown = "?",
-		-- The {item} in the two above, where it isn't the item's name.
+		-- The {item} in the two above, where it isn't the item's name. The fuel hint names what burns with these too.
 		many = {
 			sunstone_bar = "Sun Bars",
 			geode = "Geodes",
