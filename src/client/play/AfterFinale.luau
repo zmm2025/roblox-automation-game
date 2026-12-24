@@ -29,8 +29,8 @@ function AfterFinale.recoreFor(recore: RecoreState, shards: number): ("beacon" |
 	return if shards > 0 then "shards" else nil
 end
 
--- What the card shows, as a Store.Order, or nil when that isn't for here to say, or there is nothing to say. `shards` is what a Recore
--- would pay now. The card keeps the last quest's goal, done.
+-- What the card shows, as a Store.Order, or nil when that isn't for here to say, or there is nothing to say. `shards` is
+-- what a Recore would pay now. The card keeps the last quest's goal, done.
 function AfterFinale.order(layer: number, quest: number, recore: RecoreState, shards: number): any
 	local after = if AfterFinale.isFinished(layer, quest) then AfterFinale.recoreFor(recore, shards) else nil
 	if after == nil then
