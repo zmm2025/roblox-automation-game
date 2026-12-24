@@ -127,7 +127,6 @@ return function(props: Props): any
 				local name: TextLabel = Label({
 					Text = words,
 					size = layout.title * 0.7,
-					TextWrapped = true,
 					AnchorPoint = Vector2.new(1, 0.5),
 					Position = UDim2.new(1, -layout.button * 0.08, 0.5, 0),
 					Size = UDim2.new(1, -beside, 0.86, 0),
@@ -150,8 +149,8 @@ return function(props: Props): any
 					true
 				)
 				-- As big as fits with every word whole, from how wide the button came out.
-				name.TextSize =
-					WordFit.size(words, button.Size.X.Offset - beside, layout.button * NAME_TALL, Measure.text)
+				name.TextSize, name.Text =
+					WordFit.fit(words, button.Size.X.Offset - beside, layout.button * NAME_TALL, Measure.text)
 				table.insert(list, button)
 			end
 		end
