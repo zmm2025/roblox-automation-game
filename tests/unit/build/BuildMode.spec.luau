@@ -189,3 +189,82 @@ describe("Build mode and the camera", function()
 		expect(player.camera.CameraType).toBe(Custom)
 	end)
 end)
+
+-- A lot of random building, removing, moving and upgrading on three layers, faster than the server answers.
+describe("Random building", function()
+	local function describeAll(preview: any): string
+		local list = {}
+		preview:each(function(b: any)
+			-- A tube placed with no channel gets the first one.
+			local isTube = b.typeId == "tube_in" or b.typeId == "tube_out"
+			local config = if isTube then math.max(b.config, 1) else b.config
+			table.insert(list, `{b.typeId} {b.floor} {b.x} {b.z} {b.rot} {b.tier} {config}`)
+		end)
+		table.sort(list)
+		return table.concat(list, "\n")
+	end
+
+	local function try(seed: number, actions: number)
+		local state = seed * 7919
+		local function roll(most: number): number
+			state = state * 16807 % 2147483647
+			return state % most + 1
+		end
+		local player = hands.start(0.2)
+		local client = player.session.players[1].client
+		local orders, parts = client("src/client/build/Orders"), client("src/client/build/Quote").parts
+		local refused = {}
+		orders.refused:Connect(function(reason: string)
+			table.insert(refused, reason)
+		end)
+		-- What the player saw after each thing they did.
+		local seen = { describeAll(orders.preview()) }
+		for _ = 1, actions do
+			local x, z = roll(24) - 1, roll(24) - 1
+			if roll(12) == 1 then
+				player.floor = roll(3)
+				player.Store.setFloors(player.floor, 3)
+			end
+			local kind = roll(10)
+			if kind <= 6 then
+				player.Store.holdPart(if roll(2) == 1 then "belt" else parts[roll(#parts)])
+			else
+				player.Store.setBuildTool(if kind == 7 then "remove" elseif kind == 8 then "upgrade" else "move")
+			end
+			player.point(x, z)
+			if kind <= 6 and roll(3) == 1 then
+				player.press("Rotate")
+			end
+			player.press("Place")
+			if kind >= 9 then
+				player.point(roll(24) - 1, roll(24) - 1)
+				player.press("Place")
+			else
+				player.point(math.min(x + roll(6), 23), math.min(z + roll(4), 23))
+			end
+			player.release("Place")
+			player.Store.setBuildTool("place")
+			player.run(0.1)
+			local now = describeAll(orders.preview())
+			if now ~= seen[#seen] then
+				table.insert(seen, now)
+			end
+		end
+		player.run(1)
+		expect(refused).toEqual({})
+		expect(describeAll(orders.preview())).toBe(seen[#seen])
+		-- Undo goes back 30 steps.
+		for back = 1, math.min(29, #seen - 1) do
+			orders.undo()
+			player.run(1)
+			expect(describeAll(orders.preview()) == seen[#seen - back]).toBe(true)
+		end
+		expect(refused).toEqual({})
+	end
+
+	for seed = 1, 3 do
+		it(`is never refused, and undoes step by step ({seed})`, function()
+			try(seed, 60)
+		end)
+	end
+end)

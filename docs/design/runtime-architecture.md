@@ -206,7 +206,8 @@ On Layers 5 and 6 the five costliest are the factory view, the local simulation,
 
 - The client runs `Placement.canPlace` against its mirror sim for instant ghost feedback, then sends a `BuildRequest` through `BuildClient`. Each `BuildClient` request exposes `onAnswer` (fired when `BuildResult` returns the server's decision and tick) and `onApplied` (fired when the mirror sim reaches that tick and applies the change). The ghost stays visible as a pending building until `onApplied` fires (normally `0.3` to `0.5 s`); a failed `BuildResult` in `onAnswer` removes it with a shake and displays the reason.
 - A belt drag sends one batched `BuildRequest` containing an ordered list of actions, with Bridges (`bridge`) auto-inserted wherever the path crosses an existing straight belt once Bridge is unlocked (submitting the removal and Bridge placement together). Before Bridge is unlocked, crossing an existing belt is blocked and turns the ghost red at the crossing cell.
-- Undo is client-side bookkeeping of the inverse requests (last `30` steps); the server simply receives normal build requests.
+- The preview also knows how many buildings a floor may hold (`tuning.buildingsPerFloor`, 500): what would go over shows red with "This layer is full" before it is sent (`Quote.run`).
+- Undo is client-side bookkeeping of the inverse requests (last `30` steps); the server simply receives normal build requests. `BuildClient` applies requests in the order they were sent, so steps are kept in that order. `SimClient.plotReset`, fired when the plot's layers are shut again, clears them after a Recore.
 - Cash displayed while building equals the server's Cash minus the total cost of pending requests.
 
 ### 4.4 State store

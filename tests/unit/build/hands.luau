@@ -38,7 +38,7 @@ local function source(value: any): any
 end
 
 -- A player in build mode on layer 1, with everything unlocked, layers down to 3 open and plenty of cash.
-function hands.start(): any
+function hands.start(latency: number?): any
 	local self = {
 		-- Where they stand.
 		floor = 1,
@@ -64,7 +64,7 @@ function hands.start(): any
 	local color = roblox.Color3.new(1, 1, 1)
 
 	local session = place.start({
-		latency = 0.05,
+		latency = latency or 0.05,
 		clientSetup = function(services, globals)
 			services.RunService.PreRender = preRender
 			services.UserInputService = {
