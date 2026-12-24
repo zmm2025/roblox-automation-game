@@ -68,7 +68,8 @@ return function(
 	onUpgrade: (() -> ())?,
 	paused: (() -> boolean?)?,
 	onPause: (() -> ())?,
-	aside: (() -> boolean)?
+	aside: (() -> boolean)?,
+	solid: (() -> boolean)?
 ): Frame
 	local function pauseState(): boolean?
 		return if paused and card() then paused() else nil
@@ -442,8 +443,10 @@ return function(
 		AnchorPoint = Vector2.new(0, 1),
 		Size = UDim2.fromOffset(WIDTH, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
-		-- Never in the way of a click or a tap on the world.
-		Active = false,
+		-- Not in the way of a click or a tap on the world, save while `solid`.
+		Active = function()
+			return solid ~= nil and solid()
+		end,
 		-- `aside` while it steps out of the way of something that matters more for now.
 		Visible = function()
 			return card() ~= nil and not (aside and aside())

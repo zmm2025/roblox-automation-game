@@ -45,11 +45,14 @@ local function start(): any
 		inFront = nil :: string?,
 		upgrades = 0,
 		buildOpened = 0,
+		isDragging = false,
 	}
 	local clock = 100
 	local step: () -> ()
 	local pressed: { [string]: () -> () } = {}
 	local card: () -> any
+	-- Whether clicks stop at the card.
+	local solid: () -> boolean
 	-- Commands the server hasn't answered.
 	local pending: { any } = {}
 	local world: any, view: any
@@ -89,6 +92,7 @@ local function start(): any
 		inputMode = source("mouse"),
 		buildActive = source(false),
 		buildPart = source(nil),
+		buildCarry = source(nil),
 		buildTarget = source(nil),
 		screen = source(nil),
 		cinematic = source(nil),
@@ -107,8 +111,8 @@ local function start(): any
 			mouse = function()
 				return self.mouse
 			end,
-			isOverUi = function()
-				return false
+			isOverUi = function(point: any): boolean
+				return solid() and #playerGui:GetGuiObjectsAtPosition(point.X, point.Y) > 0
 			end,
 			ray = function(point: any): any
 				local x = (CORNER.x + point.X / PIXELS) * STUDS
@@ -124,7 +128,12 @@ local function start(): any
 			end,
 		},
 		["src/client/build/BuildMode.luau"] = {
-			pointed = nothing,
+			pointed = function(): number?
+				return self.under()
+			end,
+			isDragging = function()
+				return self.isDragging
+			end,
 			ghosts = function()
 				return {}
 			end,
@@ -190,8 +199,8 @@ local function start(): any
 			jumpButton = nothing,
 		},
 		["src/client/ui/components/ScalingRoot.luau"] = nothing,
-		["src/client/ui/hud/InspectCard.luau"] = function(says: () -> any): any
-			card = says
+		["src/client/ui/hud/InspectCard.luau"] = function(says: () -> any, _, _, _, _, _, isSolid: () -> boolean): any
+			card, solid = says, isSolid
 			return frame
 		end,
 		["src/client/ui/hud/Lane.luau"] = {
@@ -326,8 +335,19 @@ local function start(): any
 		local says = card()
 		return if says then says.tag else nil
 	end
+	function self.isSolid(): boolean
+		return solid()
+	end
 	function self.press(name: string)
 		pressed[name]()
+	end
+	-- The building that a click in build mode would be for: none on the HUD, as in BuildMode.
+	function self.under(): number?
+		if stubs["src/client/build/Aim.luau"].isOverUi(self.mouse) then
+			return nil
+		end
+		local building = PlotView.hit(view, self.floor, stubs["src/client/build/Aim.luau"].ray(self.mouse))
+		return if building then building.id else nil
 	end
 	-- The server's answer to the first command that waits for one, and the real thing drawn.
 	function self.answer()
@@ -396,6 +416,16 @@ describe("The inspect card, on the mouse's way to it", function()
 		expect(game.watch(5)).toBe("Forge")
 	end)
 
+	it("isn't taken on the way by an item under the mouse", function()
+		local game = start()
+		game.point(FORGE_EDGE)
+		game.watch(2)
+		game.inFront = "sunstone_ore"
+		game.point({ FORGE_EDGE[1] + 5, FORGE_EDGE[2] + 5 })
+		expect(game.watch(0.45)).toBe("Forge")
+		expect(game.watch(0.1)).toBe("Forge, Sunstone")
+	end)
+
 	it("goes half a second after the mouse left the machine, at rest or moving", function()
 		for _, moves in { 0, 1 } do
 			local game = start()
@@ -416,6 +446,66 @@ describe("The inspect card, on the mouse's way to it", function()
 		game.watch(1)
 		game.point({ 200, 500 })
 		expect(game.watch(0.1)).toBe("nothing")
+	end)
+end)
+
+describe("The inspect card in build mode, for a machine only pointed at", function()
+	local function building(): any
+		local game = start()
+		game.store.buildActive(true)
+		game.point(FORGE_EDGE)
+		expect(game.watch(1)).toBe("Forge")
+		expect(game.under()).toBe(game.forge)
+		return game
+	end
+
+	it("waits for the mouse, and once that is on it a click is for nothing under it", function()
+		local game = building()
+		expect(game.watch(2, function(frame: number)
+			game.point({ FORGE_EDGE[1] + math.min(frame, 60), FORGE_EDGE[2] + math.min(frame, 60) })
+		end)).toBe("Forge")
+		game.point({ 500, 560 })
+		expect(game.watch(FRAME)).toBe("Forge")
+		-- Off the card and on the machine again: the click is the machine's, and the card is by the mouse again.
+		expect(game.under()).toBe(game.forge)
+		game.point({ 560, 620 })
+		game.watch(FRAME)
+		game.point({ 500, 560 })
+		game.watch(1)
+		game.point({ 640, 620 })
+		expect(game.watch(1)).toBe("Forge")
+		expect(game.under()).toBe(nil)
+		expect(game.isSolid()).toBe(true)
+	end)
+
+	it("goes half a second after the mouse left the machine, and doesn't stop a click before that", function()
+		local game = building()
+		game.point({ FORGE_EDGE[1] + 5, FORGE_EDGE[2] })
+		expect(game.watch(0.45)).toBe("Forge")
+		expect(game.isSolid()).toBe(false)
+		expect(game.watch(0.1)).toBe("Forge, nothing")
+	end)
+
+	it("doesn't wait in the middle of a drag, nor with a building in hand", function()
+		local game = building()
+		game.isDragging = true
+		game.point({ FORGE_EDGE[1] + 5, FORGE_EDGE[2] })
+		expect(game.watch(FRAME)).toBe("nothing")
+
+		local carrying = building()
+		carrying.store.buildCarry("drill")
+		expect(carrying.watch(FRAME)).toBe("nothing")
+	end)
+
+	it("stops clicks on the card of a machine that is picked", function()
+		local game = building()
+		game.store.buildTarget({ id = game.forge })
+		game.watch(FRAME)
+		expect(game.isSolid()).toBe(true)
+		game.store.buildActive(false)
+		game.store.buildTarget(nil)
+		game.watch(FRAME)
+		expect(game.isSolid()).toBe(false)
 	end)
 end)
 
