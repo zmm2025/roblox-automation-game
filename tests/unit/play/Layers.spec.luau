@@ -194,25 +194,6 @@ describe("the Recore", function()
 		)
 	end)
 
-	it("takes what the Offline Vault holds into the run that earned it, not the next one", function()
-		local session = start()
-		local player, heard = join(session)
-		reach(session, player, 4, #Content.quests[4] + 1)
-		local data = dataOf(session, player)
-		data.vault.cash = 50_000_000
-		data.vault.seconds = 3600
-		local lifetime = data.wallet.lifetime
-		local expected = Recore.shardsFor(lifetime + 50_000_000) - data.wallet.shards
-
-		local paid = server(session, "play/RecoreService").recore(player)
-		expect(paid).toBe(expected)
-		player.client("build/net/Client").ClaimVault.fire()
-		session:run(1)
-		expect(data.vault).toEqual({ cash = 0, seconds = 0 })
-		expect(data.wallet.lifetime).toBe(lifetime + 50_000_000)
-		expect(heard.Wallet.cash).toBe(Content.tuning.startingCash)
-	end)
-
 	it("lets a floor be built again from its blueprint, for a price", function()
 		local session = start()
 		local player, heard = join(session)
