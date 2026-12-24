@@ -46,6 +46,9 @@ world:step()
 | `hasRecipe(plotId, recipeId)` | Whether the plot's machines may use a recipe. False for a boosted one that isn't unlocked. |
 | `power(plotId)` | `boost, max`: what generators add to the plot's speed now, and the most they can, in permille. |
 | `speed(plotId)` | The plot's speed for drills and machines, in permille, as `SetSpeed` last set it. |
+| `digs(plotId, id)` | The id of the item a Drill digs next. |
+| `run(plotId, id)` | The lanes of the belt run a belt is part of, as `ClearBelt` with `whole` clears it. |
+| `fedFull(plotId, id)` | Whether a belt run that feeds a machine is backed up. |
 | `placement(plotId)` | What `Placement.canPlace` needs. |
 
 The Core counts as a building on each floor, with the id `-floor`. `layout` and `forEachBuilding` leave it out.
@@ -77,7 +80,7 @@ everything. Nothing goes through a machine unchanged.
 
 | `kind` | Other fields |
 | --- | --- |
-| `Place` | `typeId, floor, x, z, rot, tier?, config?, filter?` |
+| `Place` | `typeId, floor, x, z, rot, tier?, config?, filter?, paused?` |
 | `Remove` | `id` |
 | `Move` | `id, floor, x, z, rot` |
 | `SetTier` | `id, tier`. Only goes up. Keeps the work done so far. |
@@ -88,6 +91,8 @@ everything. Nothing goes through a machine unchanged.
 | `Boost` | `buildingIds, permille, untilTick`. `permille` is at least 1,000. Boosts multiply each other, the plot's speed and power, up to 8 times in all. |
 | `SetNextVariant` | `drillId, variant` |
 | `ClearItems` | |
+| `ClearBelt` | `id, whole`. Takes the items off one belt, or with `whole` off the run it is part of. |
+| `Pause` | `id, paused`. For a drill, machine or generator. |
 | `LoadLayout` | `buildings`. Adds each building that fits. |
 
 Cost, unlocks and ownership aren't checked. A command that can't be done changes nothing and leaves a `Rejected` event
@@ -101,7 +106,7 @@ or `"any_variant"`.
 | Call | Result |
 | --- | --- |
 | `canPlace(view, typeId, floor, x, z, rot, config?, ignoreId?)` | `ok, reason`. `ignoreId` is a building to look through when moving it. |
-| `outputs(def, x, z, rot)` | The cells items come out of: the front edge of a drill, machine or generator. |
+| `outputs(def, x, z, rot)` | The cells items come out of: the front edge of a drill or machine. |
 | `hasFront(def)` | Whether a building has any of those. Nothing goes in through them. |
 | `liftFloor(floor, config?)` | The other floor of a lift. |
 | `at(view, floor, x, z)` | The building on a cell, or nil. |
@@ -112,6 +117,7 @@ or `"any_variant"`.
 | --- | --- |
 | `Sim` | The functions above. |
 | `Step` | One tick. |
+| `Placement` | What fits where. |
 | `Links` | What feeds what, and the order things take their turns in. |
 | `Commands` | The commands. |
 | `State` | Hashes and snapshots. |
