@@ -20,6 +20,8 @@ local CoreGlow = require(script.Parent.CoreGlow)
 local CoreTier = require(script.Parent.Parent.world.CoreTier)
 local Cues = require("../play/Cues")
 local Effects = require(script.Parent.Parent.factory.Effects)
+local Kinds = require(script.Parent.Parent.factory.Kinds)
+local Layout = require(script.Parent.Parent.factory.Layout)
 local RecoreShow = require(script.Parent.RecoreShow)
 local SceneClock = require(script.Parent.SceneClock)
 local ScenePads = require(script.Parent.ScenePads)
@@ -193,6 +195,21 @@ local function floorOfPlayer(): number
 	return if root then WorldConfig.layerOfY(root.Position.Y) else 1
 end
 
+-- Where Lifts' tubes stand on a floor of a plot, in the plot's own space. A tube is on the lower of its Lift's floors.
+local function tubesOf(plotIndex: number, floor: number): { ShaftPath.Tube }
+	local tubes: { ShaftPath.Tube } = {}
+	if floor < 1 or not SimClient.isSubscribed(plotIndex) then
+		return tubes
+	end
+	SimClient.world():forEachBuilding(plotIndex, function(building)
+		if Kinds.of[building.typeId] == "lift" and math.max(building.floor, Layout.liftFloor(building)) == floor then
+			local cell = WorldConfig.CELL
+			table.insert(tubes, { x = (building.x + 0.5) * cell, z = (building.z + 0.5) * cell })
+		end
+	end)
+	return tubes
+end
+
 -- A camera's place as one end of a way by the shaft, in the space of the plot it is over: the one it is furthest into.
 local function endOf(position: Vector3): ShaftPath.End
 	local plotIndex, x, y, z = 1, 0, 0, math.huge
@@ -204,6 +221,7 @@ local function endOf(position: Vector3): ShaftPath.End
 	end
 	return {
 		point = { x = x, y = y, z = z },
+		tubes = tubesOf(plotIndex, WorldConfig.floorOfY(position.Y)),
 		place = function(point)
 			local worldX, worldY, worldZ = WorldConfig.plotToWorldXYZ(plotIndex, point.x, point.y, point.z)
 			return { x = worldX, y = worldY, z = worldZ }
@@ -216,11 +234,14 @@ local function lookOf(frame: CFrame): ShaftPath.Look
 	return { yaw = math.atan2(-look.X, -look.Z), pitch = math.asin(math.clamp(look.Y, -1, 1)) }
 end
 
--- From one shot to another by way of the shaft (see ShaftPath).
-local function through(from: CFrame, to: CFrame, t: number): CFrame
-	local eye = ShaftPath.at(endOf(from.Position), endOf(to.Position), t)
-	local look = ShaftPath.look(lookOf(from), lookOf(to), t)
-	return CFrame.new(eye.x, eye.y, eye.z) * CFrame.Angles(0, look.yaw, 0) * CFrame.Angles(look.pitch, 0, 0)
+-- From one shot to another by way of the shaft (see ShaftPath): the camera for each `t` of the way through.
+local function through(from: CFrame, to: CFrame): (t: number) -> CFrame
+	local way = ShaftPath.way(endOf(from.Position), endOf(to.Position))
+	return function(t)
+		local eye = way(t)
+		local look = ShaftPath.look(lookOf(from), lookOf(to), t)
+		return CFrame.new(eye.x, eye.y, eye.z) * CFrame.Angles(0, look.yaw, 0) * CFrame.Angles(look.pitch, 0, 0)
+	end
 end
 
 -- A sequence that the camera plays. Each step waits, calling back each frame with how far through it is, unless it has
@@ -298,10 +319,11 @@ local function cinematic(tier: number, returnSeconds: number, story: Story)
 		back = home + (root.Position - stoodAt)
 	end
 	local returned = pcall(function()
+		local way = through(from, back)
 		local startedAt = run.clock()
 		while true do
 			local t = math.min((run.clock() - startedAt) / seconds, 1)
-			camera.CFrame = through(from, back, t)
+			camera.CFrame = way(t)
 			camera.FieldOfView = fieldFrom + (fieldBefore - fieldFrom) * smooth(t)
 			if t >= 1 then
 				return
@@ -349,8 +371,9 @@ local function full(plotIndex: number, tier: number)
 		Shake.add(0.4)
 		Cues.play("Ride")
 		local rim, rimField = beaconShot(plotIndex, tier)
+		local rise = through(core, rim)
 		run.over(RISE_SECONDS, function(t)
-			camera.CFrame = through(core, rim, t)
+			camera.CFrame = rise(t)
 			camera.FieldOfView = widening(fieldBefore, rimField, t)
 		end)
 		camera.FieldOfView = rimField
@@ -401,8 +424,9 @@ local function short(plotIndex: number, from: number, to: number, withCore: bool
 			-- Up to the Core's crown on the Top Level, which grows.
 			local crown = CoreTier.crownAt(plotIndex)
 			local shot = coreShot(crown)
+			local rise = through(start, shot)
 			run.over(SHORT_RISE_SECONDS, function(t)
-				camera.CFrame = through(start, shot, t)
+				camera.CFrame = rise(t)
 			end)
 			if not run.skipped() then
 				local at = CoreTier.reveal(plotIndex, CORE_SECONDS)
@@ -429,8 +453,9 @@ local function short(plotIndex: number, from: number, to: number, withCore: bool
 		elseif not hasBeacon then
 			return
 		else
+			local rise = through(start, beacon)
 			run.over(SHORT_RISE_SECONDS, function(t)
-				camera.CFrame = through(start, beacon, t)
+				camera.CFrame = rise(t)
 				camera.FieldOfView = widening(fieldBefore, beaconField, t)
 			end)
 		end

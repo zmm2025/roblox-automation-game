@@ -405,6 +405,19 @@ function FactoryView.building(plotIndex: number, id: number): PlotView.Building?
 	return if view then PlotView.find(view, id) else nil
 end
 
+-- What is drawn ahead of time at a place, by its key, for a building that is on its way (see FactoryView.foresee).
+function FactoryView.early(plotIndex: number, key: number): BuildingModel.BuildingModel?
+	local view = views[plotIndex]
+	local early = if view then view.early[key] else nil
+	return if early then early.drawn else nil
+end
+
+-- Whether a building has been taken down for a change that is on its way, so that something else may stand there soon.
+function FactoryView.isAway(plotIndex: number, id: number): boolean
+	local view = views[plotIndex]
+	return view ~= nil and view.gone[id] ~= nil
+end
+
 -- Marks a building's model as faded out altogether, or not any more: until it's back, the pointer goes through it.
 function FactoryView.setGone(model: Instance, isGone: boolean)
 	if isGone then

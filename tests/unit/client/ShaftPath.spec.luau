@@ -90,6 +90,54 @@ describe("ShaftPath", function()
 		end
 	end)
 
+	it("goes round the Lifts on any plot, wherever they and the player are", function()
+		math.randomseed(108)
+		local CELL, CELLS = WorldConfig.CELL, SIZE / WorldConfig.CELL
+		-- Half a tube, and room for the lens.
+		local touching = 1.5 + 0.5
+		for try = 1, 600 do
+			local plot = try % WorldConfig.PLOT_COUNT + 1
+			local floor = math.random(1, WorldConfig.LAYER_COUNT)
+			local home: Point =
+				{ x = math.random() * SIZE, y = floorY(floor) + 3 + 9 * math.random(), z = math.random() * 80 }
+			local tubes: { ShaftPath.Tube } = {}
+			for _ = 1, math.random(1, 6) do
+				local x = (math.random(0, CELLS - 1) + 0.5) * CELL
+				local z = (math.random(0, CELLS - 1) + 0.5) * CELL
+				-- Not one that the camera starts in.
+				if math.max(math.abs(x - home.x), math.abs(z - home.z)) > touching + 0.5 then
+					table.insert(tubes, { x = x, z = z })
+				end
+			end
+			local function on(point: Point, withTubes: boolean): ShaftPath.End
+				return {
+					point = point,
+					tubes = if withTubes then tubes else nil,
+					place = function(at)
+						local x, y, z = WorldConfig.plotToWorldXYZ(plot, at.x, at.y, at.z)
+						return { x = x, y = y, z = z }
+					end,
+				}
+			end
+			for _, ends in { { on(HELD, false), on(home, true) }, { on(home, true), on(coreShot(0), false) } } do
+				local way = ShaftPath.way(ends[1], ends[2])
+				local nearest, throughCore = math.huge, false
+				for step = 0, 120 do
+					local at = way(step / 120)
+					local x, y, z = WorldConfig.worldToPlotXYZ(plot, { X = at.x, Y = at.y, Z = at.z })
+					if y > floorY(floor) and y < floorY(floor) + HEIGHT - SLAB then
+						for _, tube in tubes do
+							nearest = math.min(nearest, math.max(math.abs(x - tube.x), math.abs(z - tube.z)))
+						end
+						throughCore = throughCore or (x > CORE.x0 and x < CORE.x1 and z > CORE.z0 and z < CORE.z1)
+					end
+				end
+				expect(nearest > touching).toBe(true)
+				expect(throughCore).toBe(false)
+			end
+		end
+	end)
+
 	it("goes over a cave's machines once it is away from the player", function()
 		local home: Point = { x = 40, y = floorY(4) + 6, z = 40 }
 		for step = 0, STEPS do
