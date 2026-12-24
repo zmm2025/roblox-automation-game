@@ -330,6 +330,18 @@ describe("accept", function()
 		end)
 	end)
 
+	it("refuses a request that clears more than one belt, as each one can take the server milliseconds", function()
+		local draft = draftOf(run(1, 5, E, 4))
+		local one: any = { kind = "ClearBelt", id = 1, whole = true }
+		local other: any = { kind = "ClearBelt", id = 2, whole = false }
+		expect(Intake.accept(PLAYER, draft, { one })).toBe("Ok")
+		expect(Intake.accept(PLAYER, draft, { one, other })).toBe("BadRequest")
+		-- Turning a belt between two of them makes the plot work out what feeds what again each time.
+		local turn: any = { kind = "Move", id = 3, floor = 1, x = 3, z = 5, rot = N }
+		expect(Intake.accept(PLAYER, draft, { turn, one, turn, one })).toBe("BadRequest")
+		expect(draft:building(3).rot).toBe(E)
+	end)
+
 	it("doesn't charge for a request that is refused", function()
 		local charged = false
 		withPolicy({

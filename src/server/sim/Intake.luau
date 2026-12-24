@@ -8,6 +8,10 @@ local Draft = require(script.Parent.Draft)
 local Placement = require(ReplicatedStorage.Shared.sim.Placement)
 local Types = require(ReplicatedStorage.Shared.sim.Types)
 
+-- The most ClearBelts one request may hold. The game sends them one at a time. Each one works out the plot's links again if
+-- they have changed, which takes milliseconds on a big plot, so hundreds would stop the server for everyone.
+local MOST_CLEARS = 1
+
 local Intake = {}
 
 -- Why a request is refused. The ones from Placement.Reason and Draft can be sent too.
@@ -72,7 +76,14 @@ function Intake.accept(player: Player, draft: Draft.Draft, commands: { Types.Com
 		return reason
 	end
 
+	local clears = 0
 	for _, command in commands do
+		if command.kind == "ClearBelt" then
+			clears += 1
+			if clears > MOST_CLEARS then
+				return refuse(Intake.Reason.BadRequest)
+			end
+		end
 		local described = describe(draft, command)
 		for _, change in described do
 			local known = draft.view.catalog.byId[change.typeId]

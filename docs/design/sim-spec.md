@@ -84,7 +84,7 @@ Content data defines recipes with the shape `{machineType, inputs = {{item, n}, 
 - **Progress:** each tick adds the plot's current speed in per-mille (see [Plot modifiers](#5-plot-modifiers)) to the work counter; a craft completes at `ticks x 1000`. Leftover work carries into the next craft if it starts right away. The building's tier scales its speed, whatever the recipe: Level 1 x1, Level 2 x2, Level 3 x4.
 - **Output buffer:** capacity `2` items, or one more than the recipe makes if that is larger, first in first out; pushed to the output target one per tick when accepted.
 - **Variants carry through:** the output's variant is the highest variant among the consumed inputs.
-- **Random outputs (Geode Cracker):** a recipe may list a weighted table instead of fixed outputs. The roll uses a counter-based hash of `(plotSeed, buildingId, craftCount)` so every client gets the same result. Weights are fixed content data.
+- **Random outputs (Geode Cracker):** a recipe may list a weighted table instead of fixed outputs. The roll is a hash of `(plotSeed, rollCount)`, where `rollCount` counts every roll on the plot, so every client gets the same result. No building has rolls of its own: each roll is used up in turn by whichever Cracker finishes next, so placing one again never gives another roll. Weights are fixed content data.
 - **Status flags (for the view):** `Working`, `IdleNoInput`, `BlockedOutput` (idle behind a full output buffer), and `WrongItem` (idle, with an item it has no use for marked as waiting). The view also gives an item: the one marked as refused, even while the machine works, or else, for an idle machine, the input it is short of for the recipe it is closest to starting.
 
 ## 4. Selling and counters
@@ -139,7 +139,7 @@ The [simulation README](../../src/shared/sim/README.md) is the reference for eve
 - `Sim.new(content)` makes a world that holds plots. `apply` queues a command for a plot, and `step` runs one tick.
 - `drainStats` returns the counters from [Selling and counters](#4-selling-and-counters).
 - `forEachItem` and `view` give clients what they draw.
-- `snapshot` and `restore` copy a plot's whole state, and `hash` tells whether two copies match. Hashes leave out building ids (which depend on placement order), except for Geode Crackers, whose rolls depend on the id.
+- `snapshot` and `restore` copy a plot's whole state, and `hash` tells whether two copies match. Hashes leave out building ids, which depend on placement order.
 - `Placement.canPlace` is the shared placement check.
 - `Sim.measureRate` measures what a layout earns.
 

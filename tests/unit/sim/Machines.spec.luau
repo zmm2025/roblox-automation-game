@@ -720,6 +720,52 @@ describe("rolled outputs", function()
 		expect(rolls(7, 1000) == rolls(8, 1000)).toBe(false)
 	end)
 
+	-- What a cracker makes when it is placed after so many belts that were put down and taken up again.
+	local function placedAfter(belts: number, replaced: boolean?): string
+		local world = simkit.world(simkit.content({ { x = 11, z = 16, item = "geode" } }), {
+			put("drill", 11, 16, S, { tier = 3 }),
+			put("belt", 13, 20, S),
+			put("belt", 13, 21, S),
+		}, 7)
+		local function apply(command: any)
+			world:apply(1, command)
+		end
+		for _ = 1, belts do
+			local id = world.plots[1].nextId
+			apply({ kind = "Place", typeId = "belt", floor = 1, x = 2, z = 2, rot = N })
+			apply({ kind = "Remove", id = id })
+			world:step()
+			world:drainStats(1)
+		end
+		local cracker = { kind = "Place", typeId = "cracker", floor = 1, x = 12, z = 18, rot = S }
+		apply(cracker)
+		local gems = {}
+		while #gems < 40 do
+			world:step()
+			for item, variants in world:drainStats(1).produced do
+				if item ~= "geode" then
+					for _ = 1, simkit.total({ [item] = variants }, item) do
+						table.insert(gems, if item == "gem_a" then "a" else "b")
+					end
+					if replaced then
+						apply({ kind = "Remove", id = simkit.id(world, 12, 18) })
+						apply(cracker)
+					end
+				end
+			end
+		end
+		return table.concat(gems)
+	end
+
+	it("can't be changed by placing a cracker again, or by using up building numbers first", function()
+		local usual = placedAfter(0)
+		expect(string.find(usual, "a") ~= nil and string.find(usual, "b") ~= nil).toBe(true)
+		for _, belts in { 1, 2, 3 } do
+			expect(placedAfter(belts)).toBe(usual)
+		end
+		expect(placedAfter(0, true)).toBe(usual)
+	end)
+
 	it("follow their weights", function()
 		local gems = rolls(3, 20000)
 		local _, common = string.gsub(gems, "a", "a")

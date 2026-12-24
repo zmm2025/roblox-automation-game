@@ -163,7 +163,10 @@ end
 
 -- Whether a player standing at `position` can reach a node on someone else's plot: only their Hyper Vein.
 function VeinService.canHelp(plotIndex: number, floor: number, node: number, position: Vector3): boolean
-	if not VeinService.isVein(plotIndex, floor, node) then
+	-- A client may name any number.
+	if plotIndex < 1 or plotIndex > WorldConfig.PLOT_COUNT then
+		return false
+	elseif not VeinService.isVein(plotIndex, floor, node) then
 		return false
 	end
 	local def = Content.floors[floor].nodes[node]

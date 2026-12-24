@@ -50,7 +50,7 @@ Services are plain modules exposing `init()` then `start()`, wired in `Main.serv
 
 Client build requests arrive as `BuildRequest`, an ordered list of up to `500` actions applied all-or-nothing for one rate-limit token. Unlocks, prices, and charging are handled through `BuildPolicy`, which gameplay services replace with `BuildPolicy.set` (its functions must not yield). The server handles requests in order of arrival per player:
 
-1. **Rate limit:** token bucket of `20` burst and `10` per second (each `BuildRequest` consumes one token; belt drags and other batches send a single request; see [Build mode](#43-build-mode)).
+1. **Rate limit:** token bucket of `20` burst and `10` per second (each `BuildRequest` consumes one token; belt drags and other batches send a single request; see [Build mode](#43-build-mode)). A request may hold one `ClearBelt` at most, and the game never sends more: clearing makes the plot work out its links again when they have changed, so hundreds in one request could stop the server for seconds.
 2. **Ownership:** the target plot must belong to the sender.
 3. **Unlock and cap checks:** verify `ProgressService.isUnlocked(typeId, tier)` via `BuildPolicy`, confirm the floor is unlocked, and enforce the per-floor building cap (`500`).
 4. **Placement check:** run `Placement.canPlace` against the server's world **including commands already queued for the next tick** (validate against a scratch copy of occupancy or apply-then-rollback; the simulation's own deterministic rejection acts as the backstop).
