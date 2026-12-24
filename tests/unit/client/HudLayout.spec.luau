@@ -514,6 +514,16 @@ describe("the HUD's layout", function()
 							if laid.compact then
 								-- There is no room at the right for a pointer then, so it may go over what is only read.
 								rects.guide, rects.rush = nil, nil
+								-- And its room, which has its bob in it, may reach 10 over the foot of the quest card.
+								local order = rects.order
+								if order then
+									rects.order = {
+										left = order.left,
+										top = order.top,
+										right = order.right,
+										bottom = order.bottom - 10,
+									}
+								end
 							end
 						end
 						for id, chip in HudLayout.placeChips(laid.compact, laid.width, placed, chips(laid.compact)) do

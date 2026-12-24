@@ -433,7 +433,7 @@ function EdgeAim.clearOf(hud: Hud, now: Now, gap: number, half: number): Free
 	add(hud.gauge, MATTERS.gauge)
 	-- The guide's arrow at the card while it rings it.
 	add(hud.pointer, CORNER, false)
-	for _, one in now.up or {} do
+	for _, one in now.up or {} :: { Box? } do
 		add(one, ANY)
 	end
 	-- The bottom-right corner: the Build button, or the buttons for building by touch, with the jump button.
