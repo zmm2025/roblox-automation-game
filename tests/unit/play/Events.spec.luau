@@ -197,9 +197,27 @@ describe("Hyper Veins", function()
 		expect(overcharge.floor).toBe(1)
 		expect(overcharge.endsAt > 0).toBe(true)
 		expect(veins.state(player).overcharge.floor).toBe(1)
+		-- What it brings in meanwhile doesn't count towards what the Offline Vault pays.
+		local boostedFor = server(session, "EconomyService").boostedUntil(player) - session.now
+		expect(boostedFor).toBeCloseTo(Content.handTools.hyperVein.overchargeSeconds, 1)
 		-- It runs out.
 		session:run(Content.handTools.hyperVein.overchargeSeconds + 1)
 		expect(veins.state(player).overcharge).toBe(nil)
+	end)
+
+	it("are gone from everyone's screen when their time is up", function()
+		local session = start()
+		local owner, ownerHeard = join(session)
+		local _, otherHeard = join(session)
+		local veins = server(session, "VeinService")
+		expect(veins.begin(owner)).toBe(true)
+		session:run(Content.handTools.hyperVein.durationSeconds - 1)
+		expect(last(otherHeard.world, "VeinEnded")).toBe(nil)
+		session:run(2)
+		expect(veins.state(owner).vein).toBe(nil)
+		for _, heard in { ownerHeard, otherHeard } do
+			expect(last(heard.world, "VeinEnded").plot).toBe(session.plots.getPlot(owner))
+		end
 	end)
 
 	it("can be hit by a neighbour, who gets the ore and helps the owner", function()
