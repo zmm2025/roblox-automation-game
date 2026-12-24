@@ -190,7 +190,7 @@ local function hadHeard(message: any): Table
 end
 
 describe("the quest card", function()
-	it("says what claiming the quest gives, for every quest, before a Recore and after", function()
+	it("says what claiming the quest gives, for every quest, before a Recore, after, and after the finale", function()
 		local session = start()
 		local player, heard = join(session)
 		local Orders = player.client("src/client/state/Orders")
@@ -201,7 +201,8 @@ describe("the quest card", function()
 		for _ = 1, 500 do
 			local active = Progress.active(dataOf(session, player).progress)
 			if active == nil then
-				if dataOf(session, player).progress.beacon > 0 then
+				-- To the finale, and all the way to it again.
+				if dataOf(session, player).progress.beacon > 1 then
 					break
 				end
 				assert(server(session, "RecoreService").recore(player), "stuck")
