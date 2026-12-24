@@ -1,5 +1,9 @@
 --!strict
 
+-- Words that go by what the player is using: `keyboard`, `touch` and `gamepad`, and `prompt` for the rest and for when
+-- none of its buttons works. See input/Hints.
+type Line = { prompt: string, keyboard: string?, touch: string?, gamepad: string? }
+
 return {
 	game = {
 		title = "Deepbelt",
@@ -263,14 +267,14 @@ return {
 	orders = {
 		-- In the card's heading: which of the layer's quests this is. Tapping it opens the quest list.
 		count = "Quest {count}/{total}",
-		countTip = "Tap to see quests",
+		countTip = "See the quests",
 		-- The layer's quests are all claimed and the next layer needs a Recore first: the card says so, with a button.
 		recoreTitle = "Recore to reach Layer {layer}",
 		-- After the finale, while a Recore still raises the Star Beacon, and once it can't go higher.
 		recoreBeacon = "Recore to raise your Star Beacon",
 		recoreShards = "Recore for more Core Shards",
 		recoreButton = "Recore",
-		recoreTip = "Tap to open Recore",
+		recoreTip = "Open Recore",
 		sell = "Sell {count}x {item}",
 		-- Only what a belt brings counts, not what the player carries.
 		sellBelt = "Sell {count}x {item} from a Drill",
@@ -338,14 +342,14 @@ return {
 		-- A quest whose target is met waits on the card for the player to claim it.
 		met = "Quest done!",
 		claim = "Claim!",
-		claimTip = "Tap to claim",
+		claimTip = "Claim your reward",
 		-- While building, the card is put away, so the notices say it.
-		claimWhileBuilding = "Core Quest done! Tap it to claim",
+		claimWhileBuilding = "Core Quest done! Claim your reward",
 		-- Every quest on the layer is claimed. The card's button opens the next one when the player is ready.
 		layerDone = "Layer {layer} done!",
 		breakThrough = "Break through!",
 		breakThroughTo = "Down to {name}",
-		breakThroughTip = "Tap to break through to {name}",
+		breakThroughTip = "Break through to {name}",
 		unlockCard = {
 			title = "New Unlock!",
 			both = "{first} + {second}",
@@ -403,10 +407,27 @@ return {
 			touch = "{step}: tap More",
 			gamepad = "{step} {key}",
 		},
+		-- With the part in hand, for any step that has no line of its own on how to put it down: the step's own words, and
+		-- the button that does it. By touch that is the round green one.
+		place_step = {
+			prompt = "{step}",
+			touch = "{step} {key}",
+			gamepad = "{step} {key}",
+		},
+		place_step_belt = {
+			prompt = "{step}",
+			touch = "{step}: drag",
+			gamepad = "{step}: hold {key}",
+		},
+		-- For a step that is done with a button on the HUD, such as a layer's: a gamepad gets there from Select.
+		press_step = {
+			prompt = "{step}",
+			gamepad = "{step} {key}",
+		},
 		place_drill = {
 			prompt = "Place a Drill on a Sunstone rock",
 			keyboard = "Click a Sunstone rock to place a Drill",
-			touch = "Tap a Sunstone rock, then the green check",
+			touch = "Tap a Sunstone rock, then {key}",
 			gamepad = "Aim at a Sunstone rock, press {key}",
 		},
 		draw_belt = {
@@ -482,7 +503,7 @@ return {
 		turn_part_carry = {
 			prompt = "Turn it, then put it down",
 			keyboard = "Press {key} to turn it, then click",
-			touch = "Tap turn, then the green check",
+			touch = "Tap turn, then {key}",
 			gamepad = "Press {key}, then put it down",
 		},
 		-- What gets a line going again, or built, on the later layers, where it is as the player made it. {item} is what
@@ -528,7 +549,7 @@ return {
 			prompt = "Belt full? Use Clear",
 			keyboard = "Belt full? Clear with {key}",
 			touch = "Belt full? Tap Clear",
-			gamepad = "Belt full? Use Clear {key}",
+			gamepad = "Belt full? Clear with {key}",
 		},
 		clear_belt_build = {
 			prompt = "Belt full? Build, then Clear",
@@ -555,7 +576,7 @@ return {
 		upgrade_part = {
 			prompt = "Upgrade a {part}",
 			keyboard = "Upgrade a {part} {key}",
-			touch = "Upgrade a {part}",
+			touch = "Upgrade a {part}: tap it",
 			gamepad = "Upgrade a {part} {key}",
 		},
 		-- A quest asks for more of a building than there are.
@@ -635,13 +656,17 @@ return {
 		geodes_whole = {
 			prompt = "Drills dig whole Geodes. Crack them for Gems",
 		},
-	} :: { [string]: { prompt: string, keyboard: string?, touch: string?, gamepad: string? } },
+	} :: { [string]: Line },
 
 	hud = {
 		cashPerSecond = "+{cash}/s",
 		-- A chip that comes up when a line on the floor in sight has been stuck for a few seconds. Pressing it points at
 		-- where the line breaks.
-		stuckLine = { touch = "Line stuck: tap to find", other = "Line stuck: click to find" },
+		stuckLine = {
+			prompt = "Line stuck: find it",
+			keyboard = "Line stuck: click to find",
+			touch = "Line stuck: tap to find",
+		} :: Line,
 		-- Beside the guide's arrow at the edge of the screen, while the free rock it points at is out of view.
 		rockThisWay = "Rock this way",
 		-- A card for something new, said in one line in the notices instead while building: its title and its name.
@@ -686,17 +711,17 @@ return {
 			-- The tooltip on the meter under the shaft, which opens the quest list.
 			questsHint = "Finish {total} Core Quests to break through",
 			recoreHint = "Recore to reach Layer {layer}",
-			listHint = "Tap to see quests",
+			listHint = "See the quests",
 			-- On a phone, the button that opens the panel of layers.
 			layers = "Layers",
 			layersTip = "Go to another layer",
 			-- Tapping the next layer while it is ready breaks through.
-			breakThroughTip = "{name}: tap to break through",
+			breakThroughTip = "Break through to {name}",
 		},
 		orderCard = {
 			progress = "{count}/{target}",
 			-- Tapping the card while the quest is on opens the Collection at how to make what it asks for.
-			hint = "Tap to view recipe",
+			hint = "See the recipe",
 		},
 	},
 
@@ -850,14 +875,10 @@ return {
 		asked = "Do this now",
 		-- The keycaps for the part in hand, each beside a picture of what it does.
 		caps = {
-			r = "R",
 			click = "Click",
 			rightClick = "Right-click",
 			tap = "Tap",
 			drag = "Drag",
-			x = "X",
-			r2 = "R2",
-			b = "B",
 		},
 		-- An ore rock: mined by hand or with a Drill, twice as fast on a rich one.
 		rock = "Ore rock",
@@ -982,10 +1003,10 @@ return {
 	travel = {
 		lockedFloor = "Locked",
 		-- On the layer buttons: what tapping a layer or the Top Level does.
-		goTo = "{name}: tap to go",
+		goTo = "Go to {name}",
 		here = "{name}: you are here",
 		rimShort = "Top Level",
-		rimTip = "Top Level: tap to go up",
+		rimTip = "Go up to the Top Level",
 		-- Over an Item Lift, where it sends items, and on the buttons over a lift pad, where each rides to.
 		downTo = "Down to Layer {layer}",
 		upTo = "Up to Layer {layer}",
@@ -996,7 +1017,7 @@ return {
 		homePad = "To your mine",
 		goingHome = "Back to your mine",
 		-- When they arrive on the Top Level.
-		rimArrived = "Tap Home to go back",
+		rimArrived = "Home takes you back",
 		-- After a breakthrough: the floor they left is still theirs, and still earning.
 		stillRunning = "Layer {layer} keeps earning! Go back any time",
 		-- Over an Item Lift whose far end can't take anything.
@@ -1114,7 +1135,7 @@ return {
 		newItem = "New: {item}",
 		newVariant = "New: {variant} {item}",
 		more = "+{count} more in Collection",
-		tapToSee = "Tap to view",
+		see = { prompt = "In your Collection", keyboard = "Click to view", touch = "Tap to view" } :: Line,
 		stamp = "NEW!",
 		-- The screen.
 		claimAll = "Claim All",
@@ -1142,17 +1163,18 @@ return {
 	tips = {
 		upgrade_part = "Upgrade a {part}",
 		shop_upgrade = "{name} in the Shop",
-		travel = "Tap a layer to ride",
+		travel = "Pick a layer to ride",
 		spend_sparks = "Spend Sparks in the Shop",
 		-- A machine that can't keep up, so the Drills behind it stop.
 		bottleneck_more = "Add a second {part}",
 		-- A machine that takes two things, fed both on one belt, waiting for one while the belt is full of the other.
 		bottleneck_sides = "One side for each item",
-		-- Once, when a run of Belts into a machine stays full though the machine works flat out. On a phone, the second.
-		belt_backed_up = "Belt full? Clear with Z",
-		belt_backed_up_touch = "Belt full? Tap Clear",
-		-- A gamepad's buttons have other names on other pads, so the Clear tool's button shows them.
-		belt_backed_up_gamepad = "Belt full? Use Clear",
+		-- Once, when a run of Belts into a machine stays full though the machine works flat out.
+		belt_backed_up = {
+			prompt = "Belt full? Use Clear",
+			keyboard = "Belt full? Clear with {key}",
+			gamepad = "Belt full? Clear with {key}",
+		} :: Line,
 		-- Once ever, from layer 2, to a player with no friend in the server.
 		friends = "Friends here: +{percent}% cash each",
 		-- The first time a quest unlocks a boosted recipe, after its recipe in pictures and how many it makes: what it
@@ -1160,7 +1182,7 @@ return {
 		boost_recipe = "{name}!",
 	},
 	tipChip = {
-		dismiss = "Tap to hide",
+		dismiss = "Hide this tip",
 		-- How many come out, after the last picture of a recipe.
 		count = "{count}x",
 	},
@@ -1240,7 +1262,7 @@ return {
 		},
 		opensLayers = "Unlocks Layers 5 and 6!",
 		raisesBeacon = "Grows your Star Beacon!",
-		confirmAgain = "Tap again to Recore",
+		confirmAgain = "Press again to Recore",
 		count = "Recore {count}",
 		blueprintsReady = "Blueprints saved! Rebuild any layer in Build",
 	},

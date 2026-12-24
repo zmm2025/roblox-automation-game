@@ -322,13 +322,13 @@ function Stalled.step(fix: Mend.Fix, state: State): Steps.Step
 	if pick and state.price and state.cash < state.price then
 		local made = Steps.save(state, "save_part")
 		if state.earns then
-			made = { id = "wait_part", target = nil, pick = nil, part = nil, anchor = nil }
+			made = { id = "wait_part", target = nil, pick = nil, place = nil, part = nil, anchor = nil }
 		end
 		made.part = pick
 		return made
 	end
 	if state.standing ~= fix.floor then
-		return { id = "go_floor", target = nil, pick = nil, part = nil, anchor = `floor{fix.floor}` }
+		return { id = "go_floor", target = nil, pick = nil, place = nil, part = nil, anchor = `floor{fix.floor}` }
 	end
 	local id = if fix.id == "place_machine"
 		then machineId(fix)
@@ -340,6 +340,7 @@ function Stalled.step(fix: Mend.Fix, state: State): Steps.Step
 		id = id,
 		target = if cell or fix.rocks then "fix" else nil,
 		pick = if pick and state.part ~= pick then pick else nil,
+		place = pick,
 		part = fix.part,
 		anchor = nil,
 		at = if cell then `{fix.floor} {cell.x},{cell.z}` else `{fix.floor}`,
