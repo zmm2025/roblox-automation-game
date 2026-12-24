@@ -605,7 +605,7 @@ describe("the order things unlock in", function()
 				end
 				if goal.id == "generator" then
 					local burns = false
-					for fuel in Content.tuning.fuels do
+					for fuel in Content.tuning.fuels :: { [string]: number } do
 						burns = burns or canGet(fuel, have, true)
 					end
 					if not burns then
