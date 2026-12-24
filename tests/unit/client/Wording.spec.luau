@@ -23,6 +23,13 @@ local function named(name: string)
 end
 
 describe("Wording", function()
+	it("puts commas in what a Rush Quest asks for and what a Recore pays", function()
+		expect(Wording.rush(1350, "Ember Ingot", 179)).toBe("Sell 1,350x Ember Ingot in 2:59")
+		expect(Wording.rush(40, "Ember Ingot", 60)).toBe("Sell 40x Ember Ingot in 1:00")
+		expect(Wording.shards(1250)).toBe("+1,250 Core Shards")
+		expect(Wording.shards(14)).toBe("+14 Core Shards")
+	end)
+
 	it("counts the Giant Geode's crew, and says nothing before anyone has hit it", function()
 		expect(Wording.crew(0)).toBe("")
 		expect(Wording.crew(1)).toBe("1 miner smashing!")

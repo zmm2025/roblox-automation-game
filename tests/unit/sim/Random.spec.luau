@@ -13,6 +13,26 @@ local describe, it, expect = harness.describe, harness.it, harness.expect
 
 local SEEDS = 120
 local TICKS = 300
+-- See `did` in factorykit.
+local EVERYTHING = {
+	"Place",
+	"Drag",
+	"Move",
+	"Turn",
+	"Remove",
+	"SetTier",
+	"Configure",
+	"Pause",
+	"ClearBelt",
+	"Mixed",
+	"ClearItems",
+	"Boost",
+	"SetSpeed",
+	"SetNextVariant",
+	"UnlockFloor",
+	"UnlockRecipe",
+	"Recore",
+}
 
 describe("random factories", function()
 	it(`keep every rule over {SEEDS} seeds of {TICKS} ticks`, function()
@@ -32,6 +52,28 @@ describe("random factories", function()
 		expect(failures).toEqual({})
 		-- The factories do something: they sell, they craft, and some requests are refused.
 		expect(sold > 200 and crafts > 100 and accepted > 3000 and refused > 1000).toBe(true)
+	end)
+
+	-- Two long sessions, one with bursts of clears and changes mixed in one tick. Between them the player and the server
+	-- do everything there is to do. The server's world, a client's fed off the wire and one restored from a snapshot must
+	-- be the same in every part, every tick.
+	it("are the same on the server and on clients on every tick of a long session", function()
+		local did: { [string]: number } = {}
+		for seed, bursts in { [15] = true, [30] = false } do
+			local result = factorykit.run(seed, { ticks = 6000, compareEvery = 1, bursts = bursts })
+			expect(result.problem).toBe(nil)
+			expect(result.sold > 100 and result.crafts > 30).toBe(true)
+			for what, count in result.did do
+				did[what] = (did[what] or 0) + count
+			end
+		end
+		local never = {}
+		for _, what in EVERYTHING do
+			if did[what] == nil then
+				table.insert(never, what)
+			end
+		end
+		expect(never).toEqual({})
 	end)
 
 	-- Small cases the random factories found, cut down. Each was a failure before its fix.
