@@ -221,7 +221,7 @@ local function runOf(): Run
 	return assert(current, "no random factory is running")
 end
 
--- The same as EconomyService's, which can't run outside Roblox.
+-- The same as EconomyService's: a change there has to be made here too.
 local function priceOf(_player: any, changes: { any }): number
 	local total = 0
 	for _, change in changes do

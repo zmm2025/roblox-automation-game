@@ -501,6 +501,26 @@ describe("an item on the move", function()
 	end)
 end)
 
+describe("a new setting", function()
+	it("is noted, so that the building is drawn again and other players are told", function()
+		local world = simkit.world(simkit.content(), {
+			put("sorter", 5, 5, S),
+			put("lift", 8, 5, S, { floor = 2, config = 0 }),
+			put("tube_out", 11, 5, S, { config = 1 }),
+		})
+		local sorter, lift, tube = simkit.id(world, 5, 5), simkit.id(world, 8, 5, 2), simkit.id(world, 11, 5)
+		world:apply(1, { kind = "Configure", id = sorter, filter = "ore" })
+		world:apply(1, { kind = "Configure", id = lift, config = 1 })
+		world:apply(1, { kind = "Configure", id = tube, config = 2 })
+		world:step()
+		local noted = {}
+		for _, event in world:drainStats(1).events do
+			table.insert(noted, { event.kind, (event :: any).id } :: any)
+		end
+		expect(noted).toEqual({ { "Changed", sorter }, { "Changed", lift }, { "Changed", tube } })
+	end)
+end)
+
 describe("a splitter", function()
 	it("with nowhere to send an item says so at every machine that has no use for it", function()
 		local world = simkit.world(simkit.content({ { x = 2, z = 9, item = "coal" } }), {
