@@ -52,7 +52,6 @@ What is still open in v1, as of December 2026. Remove an entry when it is fixed 
 - **A layout change costs more the fuller the plot is:** each tick with one makes the server and every client nearby work out the whole plot's links again, once however many changes there are: about 3 ms for 2,700 Belts and 8 to 20 ms for 2,700 Bridges on a busy dev PC, in a tick of 100 ms. Working out one floor at a time would cut it to about a sixth.
 - **Consoles still show the chat window:** Roblox asks console games to turn it off, and the game only starts it closed. Decide this if consoles are offered; the rest of what publishing needs is in [Before publishing](before-publishing.md).
 - **Music starts by itself:** Roblox has a rule about sound that "automatically and endlessly plays", and its pages don't say whether background music counts. The owner needs to ask Roblox before publishing.
-- **Buying something and selling it again lowers the offline rate for two minutes:** the rate shrinks by the share of the factory that is sold ([Offline earnings](design/game-design.md)), and a building that was only just placed counts as part of the factory. Someone with a $1,000 factory who places a $9,000 building and removes it a moment later keeps a tenth of the rate, until two more minutes of running make up for it. It only shows if they leave within those minutes.
 
 ## Not tested
 
