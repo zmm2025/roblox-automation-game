@@ -32,6 +32,21 @@ local LENS_STUDS = 30
 local AIM_SHORT_STUDS = 3
 -- Zoomed in nearer than this the camera is as good as in the player's head, and no machine is between them.
 local HEAD_STUDS = 3
+-- Points all over a character, as the camera sees it: how far to the right of its middle and how far up, in studs. The
+-- first is the middle. And how much of it there is in front of its middle.
+local BODY = {
+	Vector2.new(0, 0),
+	Vector2.new(0, 1.7),
+	Vector2.new(0, 0.9),
+	Vector2.new(-1.1, 0.8),
+	Vector2.new(1.1, 0.8),
+	Vector2.new(-1.1, -0.3),
+	Vector2.new(1.1, -0.3),
+	Vector2.new(-0.5, -1.4),
+	Vector2.new(0.5, -1.4),
+	Vector2.new(0, -2.4),
+}
+local BODY_STUDS = 1
 -- The start of the names of the Core Drill's parts, which is what the cinematic shots are of, so they never fade in one.
 local CORE_PARTS = { "Core", "Crown", "Column", "Intake", "Tip" }
 
@@ -125,6 +140,22 @@ local function want(part: BasePart)
 	fade.wanted = true
 end
 
+-- Finds the machines in the way of the player's view of their character.
+local function lookPast(plotIndex: number, floor: number, camera: Camera, root: BasePart)
+	local eye, size = camera.CFrame, camera.ViewportSize
+	local body = table.create(#BODY)
+	for index, at in BODY do
+		body[index] = root.Position + eye.RightVector * at.X + Vector3.yAxis * at.Y
+	end
+	local high = math.tan(math.rad(camera.FieldOfView) / 2)
+	MachineFade.look(plotIndex, floor, {
+		eye = eye,
+		depth = eye:PointToObjectSpace(root.Position).Z * -1 - BODY_STUDS,
+		wide = high * size.X / size.Y,
+		high = high,
+	}, body)
+end
+
 local function look()
 	for _, fade in fades do
 		fade.wanted = false
@@ -161,10 +192,14 @@ local function look()
 		then { aim + (from - aim).Unit * AIM_SHORT_STUDS }
 		else { root.Position + Vector3.yAxis * 1.5, root.Position - Vector3.yAxis * 1.5 }
 	local apart = aim ~= nil or (from - root.Position).Magnitude > HEAD_STUDS
-	for _, to in ends do
-		if apart and SimClient.isSubscribed(plotIndex) then
-			MachineFade.between(plotIndex, floor, from, to)
+	if apart and SimClient.isSubscribed(plotIndex) then
+		if aim then
+			MachineFade.between(plotIndex, floor, from, ends[1])
+		else
+			lookPast(plotIndex, floor, camera, root)
 		end
+	end
+	for _, to in ends do
 		for _, prop in props do
 			if Sight.nears(prop.part.Position, prop.reach, from, to) and blocks(prop.part, from, to) then
 				want(prop.part)
