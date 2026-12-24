@@ -2,12 +2,13 @@
 --# selene: allow(mixed_table)
 -- A layer's Core Quests, in the order they come: each as a row of icons and numbers, not sentences. Those done are
 -- ticked, the one under way is lit with how far along it is, and those to come show what they ask for and what they
--- unlock. Arrows at the top go to the other layers that are open. Opened from the count on the Core Quest card and from
+-- unlock that is new, or else their Sparks. Arrows at the top go to the other layers that are open. Opened from the count on the Core Quest card and from
 -- the meter under the layer buttons (Store.openQuests).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Content = require(ReplicatedStorage.Shared.content.Content)
+local Had = require("../../state/Had")
 local Icon = require("../components/Icon")
 local Label = require("../components/Label")
 local New = require("../New")
@@ -69,10 +70,22 @@ local function goalCount(goal: any): string
 		else Text.fill(words.count, { count = count })
 end
 
--- The icons of what a quest unlocks: the layer under, or the Recore while that layer stays shut.
-local function rewardIcons(quest: any): { string }
+-- The icons of what a quest unlocks that is new: the layer under, or the Recore while that layer stays shut. One that is
+-- done has what it unlocked the last time it was done, which after a Recore is only what the Recore had taken back.
+local function rewardIcons(layer: number, quest: any, state: State): { string }
+	local recore = Store.recore()
+	local unlocks: { any }
+	if state ~= "done" then
+		unlocks = Progress.newUnlocks(quest, recore.count, Had())
+	elseif layer > recore.cleared then
+		unlocks = Progress.unlocksOf(quest, recore.count)
+	else
+		local before = Had()
+		before.upgrades = {}
+		unlocks = Progress.newUnlocks(quest, recore.count, before)
+	end
 	local icons = {}
-	for _, unlock in Progress.unlocksOf(quest, Store.recore().count) do
+	for _, unlock in unlocks do
 		local _, icon = Wording.reward(Wording.rewardKey(unlock))
 		table.insert(icons, icon)
 	end
@@ -126,7 +139,7 @@ return function(): any
 	end
 
 	local function row(layer: number, number: number, quest: any): any
-		local state = stateOf(layer, number)
+		local state: State = stateOf(layer, number)
 		local order = Store.order()
 		-- One goal a quest. It asks for less on a layer cleared before a Recore.
 		local goals = { Progress.goalOf(layer, number, Store.recore().cleared) }
@@ -220,21 +233,49 @@ return function(): any
 				})
 			)
 		end
-		-- What it unlocks, after an arrow.
-		local icons = rewardIcons(quest)
-		if #icons > 0 then
+		-- What it unlocks, after an arrow, or the Sparks it pays when that is nothing new.
+		table.insert(
+			children,
+			Icon({
+				name = "next",
+				size = layout.reward * 0.7,
+				LayoutOrder = 30,
+				color = textColor,
+			})
+		)
+		local icons = rewardIcons(layer, quest, state)
+		for index, icon in icons do
+			table.insert(children, Icon({ name = icon, size = layout.reward, LayoutOrder = 30 + index }))
+		end
+		if #icons == 0 then
 			table.insert(
 				children,
-				Icon({
-					name = "next",
-					size = layout.reward * 0.7,
-					LayoutOrder = 30,
-					color = textColor,
+				New("Frame")({
+					Name = "Sparks",
+					BackgroundTransparency = 1,
+					AutomaticSize = Enum.AutomaticSize.X,
+					Size = UDim2.fromOffset(0, layout.row - 8),
+					LayoutOrder = 31,
+					New("UIListLayout")({
+						FillDirection = Enum.FillDirection.Horizontal,
+						VerticalAlignment = Enum.VerticalAlignment.Center,
+						Padding = UDim.new(0, 4),
+						SortOrder = Enum.SortOrder.LayoutOrder,
+					}),
+					Icon({ name = "sparks", size = layout.reward, LayoutOrder = 1 }),
+					Label({
+						Text = Text.fill(
+							Strings.questList.sparks,
+							{ count = NumberFormat.commas(Progress.sparksOf(layer, number)) }
+						),
+						size = layout.text,
+						color = textColor,
+						AutomaticSize = Enum.AutomaticSize.X,
+						Size = UDim2.fromScale(0, 1),
+						LayoutOrder = 2,
+					}),
 				})
 			)
-			for index, icon in icons do
-				table.insert(children, Icon({ name = icon, size = layout.reward, LayoutOrder = 30 + index }))
-			end
 		end
 		return New("Frame")({
 			Name = `Quest{number}`,

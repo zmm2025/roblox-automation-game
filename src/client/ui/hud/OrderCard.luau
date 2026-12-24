@@ -255,7 +255,7 @@ return function(props: Props): any
 			Name = "Reward",
 			BackgroundTransparency = 1,
 			Position = UDim2.fromOffset(rewardLeft, rewardTop),
-			-- Hidden for a quest that unlocks nothing, rather than a padlock with no words beside it.
+			-- Hidden when there is nothing to say, rather than a picture with no words beside it.
 			Visible = function()
 				local order = Store.order()
 				if order == nil then
@@ -263,7 +263,7 @@ return function(props: Props): any
 				elseif order.recoreFor then
 					return (order.shards or 0) > 0
 				end
-				return order.ready == true or order.recore == true or order.rewardKey ~= nil
+				return order.ready == true or order.recore == true or order.rewardKey ~= nil or order.sparks ~= nil
 			end,
 			-- Kept inside the card, so it never runs into whatever is beside it.
 			Size = UDim2.new(1, -rewardLeft - pad, 0, layout.reward + 4),
@@ -280,7 +280,7 @@ return function(props: Props): any
 					elseif order and order.ready then
 						return "core"
 					elseif order == nil or order.rewardKey == nil then
-						return "lock"
+						return "sparks"
 					end
 					local _, icon = Wording.reward(order.rewardKey)
 					return icon
@@ -297,7 +297,7 @@ return function(props: Props): any
 					elseif order.ready or order.recore then
 						return Text.fill(Strings.orders.breakThroughTo, { name = QuestLook.nextName() })
 					elseif order.rewardKey == nil then
-						return ""
+						return if order.sparks then Wording.sparks(order.sparks) else ""
 					end
 					return Wording.unlocks(order.rewardKeys or { order.rewardKey })
 				end),

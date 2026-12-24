@@ -84,7 +84,7 @@ local FULL, RUSH = CardGoals.FULL, CardGoals.RUSH
 local BESIDE = FULL.tile + FULL.pad * 3
 local BESIDE_REWARD = BESIDE + FULL.reward + 9
 
--- What a quest unlocks, on the full card: all of it where there is room for that beside its picture, and otherwise less
+-- What a quest unlocks, or the Sparks it pays, on the full card: all of it where there is room for that beside its picture, and otherwise less
 -- of it, rather than words too small to read.
 function CardGoals.reward(order: Store.Order): string
 	if order.recoreFor then
@@ -93,7 +93,7 @@ function CardGoals.reward(order: Store.Order): string
 		local words = Strings.layers[order.nextLayer or 0]
 		return Text.fill(Strings.orders.breakThroughTo, { name = if words then words.name else "" })
 	elseif order.rewardKey == nil then
-		return ""
+		return if order.sparks then Wording.sparks(order.sparks) else ""
 	end
 	local room = HudLayout.COMPACT.order.width - BESIDE_REWARD
 	local lines = Wording.unlockLines(order.rewardKeys or { order.rewardKey })
