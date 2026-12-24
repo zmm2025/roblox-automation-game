@@ -34,6 +34,32 @@ local TILE = Vector2.new(24, 42)
 local CORNER_WIDTH = 34
 local LEDGE_TAG = WorldConfig.LEDGE_TAG
 
+type PadStep = { name: string, radius: number, top: number, color: Color3, material: Enum.Material?, solid: boolean? }
+-- The pad on the Top Level, after the Lift pads' model (assets/source/kit2/scripts/player_pad.py), with its radii and in
+-- gold where that is teal. Its discs from the outside in, each a little higher than the last: `radius` out of the whole
+-- pad's, and `top` in studs over the deck. The face is what's stood on, and what's on it is too thin to feel.
+local PAD_WIDTH = 14
+-- Neon looks much brighter than its colour, so the glow is a deep purple here.
+local PAD_FRAME = Color3.fromHex("#2b2140")
+local PAD_EDGE = Color3.fromHex("#a8640c")
+local PAD_GOLD = Color3.fromHex("#d99a12")
+local PAD_GLOW = Color3.fromHex("#5c2ee0")
+local PAD_ARROW = Color3.fromHex("#3a1a78")
+local PAD_STEPS: { PadStep } = {
+	{ name = "Rim", radius = 1, top = 0.26, color = PAD_FRAME, solid = true },
+	{ name = "Edge", radius = 0.96, top = 0.4, color = PAD_EDGE },
+	{ name = "Face", radius = 0.92, top = 0.5, color = PAD_GOLD, solid = true },
+	{ name = "Ring", radius = 0.69, top = 0.54, color = PAD_GLOW, material = NEON },
+	{ name = "Face", radius = 0.64, top = 0.58, color = PAD_GOLD },
+	{ name = "Ring", radius = 0.33, top = 0.62, color = PAD_GLOW, material = NEON },
+	{ name = "Boss", radius = 0.28, top = 0.66, color = PAD_FRAME },
+}
+-- Its two arrows point in at the middle. How far out their middles are, out of the pad's radius, and their sizes.
+local PAD_ARROW_AT = 0.805
+local PAD_ARROW_TOP = 0.6
+local PAD_STEM = Vector2.new(0.85, 1)
+local PAD_HEAD = Vector2.new(1.8, 0.95)
+
 -- The side of a hexagon from its apothem.
 local function sideLength(apothem: number): number
 	return apothem * 2 / math.sqrt(3)
@@ -182,6 +208,69 @@ local function buildBoards(parent: Instance)
 	end
 end
 
+-- An arrow lying on the Top Level's pad, pointing along the CFrame's look.
+local function padArrow(parent: Instance, at: CFrame)
+	local look = { name = "Arrow", color = PAD_ARROW }
+	local thick = 0.2
+	Shapes.block(
+		parent,
+		at * CFrame.new(0, PAD_ARROW_TOP - thick / 2, PAD_STEM.Y / 2),
+		Vector3.new(PAD_STEM.X, thick, PAD_STEM.Y),
+		look
+	)
+	-- The head is two flat wedges, back to back.
+	for _, side in { -1, 1 } do
+		local middle = at * CFrame.new(side * PAD_HEAD.X / 4, PAD_ARROW_TOP - thick / 2, -PAD_HEAD.Y / 2)
+		local up, back = at.LookVector, at.RightVector * -side
+		Shapes.wedge(
+			parent,
+			CFrame.fromMatrix(middle.Position, up:Cross(back), up, back),
+			Vector3.new(thick, PAD_HEAD.Y, PAD_HEAD.X / 2),
+			look
+		)
+	end
+end
+
+-- The pad on the Top Level. It rides whoever stands on it home, so it looks like the Lift pads, and someone with no plot
+-- appears on it. The SpawnLocation holds all of it and isn't seen itself.
+local function buildRimPad(parent: Instance)
+	local at = CFrame.new(Boards.spawnX, WorldConfig.RIM_Y, Boards.spawnZ)
+		* CFrame.Angles(0, math.rad(Boards.spawnYaw), 0)
+	local spawn = Instance.new("SpawnLocation")
+	spawn.Name = "RimSpawn"
+	spawn.Anchored = true
+	spawn.CanCollide = false
+	spawn.CanTouch = false
+	spawn.CanQuery = false
+	spawn.CastShadow = false
+	spawn.Transparency = 1
+	-- Of the light that each client has rising from it (see PadGlow).
+	spawn.Color = RIM_COLOR
+	spawn.Neutral = true
+	spawn.Duration = 0
+	spawn.Size = Vector3.new(PAD_WIDTH, 1, PAD_WIDTH)
+	spawn.CFrame = at
+
+	local foot = -spawn.Size.Y / 2
+	for _, step in PAD_STEPS do
+		local height = step.top - foot
+		Shapes.cylinder(
+			spawn,
+			at * CFrame.new(0, foot + height / 2, 0),
+			step.radius * PAD_WIDTH,
+			height,
+			{ name = step.name, color = step.color, material = step.material, solid = step.solid }
+		)
+	end
+	for _, side in { 0, 1 } do
+		-- One on each side of whoever has just appeared.
+		local turn = at * CFrame.Angles(0, (side + 0.5) * math.pi, 0)
+		padArrow(spawn, turn * CFrame.new(0, 0, PAD_ARROW_AT * PAD_WIDTH / 2))
+	end
+	Shapes.light(spawn, RIM_COLOR, 14, 0.25)
+	spawn.Parent = parent
+end
+
 local function buildRim(parent: Instance)
 	local colors = Kit.colors(1)
 	local y = WorldConfig.RIM_Y
@@ -230,18 +319,7 @@ local function buildRim(parent: Instance)
 		Shapes.light(cluster.SunstoneGlow, colors.glow, 30, 1)
 	end
 
-	-- Only used by someone with no plot.
-	local spawn = Instance.new("SpawnLocation")
-	spawn.Name = "RimSpawn"
-	spawn.Anchored = true
-	spawn.CanTouch = false
-	spawn.Neutral = true
-	spawn.Duration = 0
-	spawn.Size = Vector3.new(14, 1, 14)
-	spawn.Material = NEON
-	spawn.Color = RIM_COLOR
-	spawn.CFrame = CFrame.new(Boards.spawnX, y, Boards.spawnZ) * CFrame.Angles(0, math.rad(Boards.spawnYaw), 0)
-	spawn.Parent = parent
+	buildRimPad(parent)
 	buildBoards(parent)
 end
 
