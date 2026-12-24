@@ -37,7 +37,7 @@ local SLAB_DROP = 0.05
 local TRIM_SCALE = Vector3.new(1, 2, 1.6)
 -- The size of rock_wall_a and rock_wall_b.
 local TILE = Vector2.new(24, 42)
-local CORNER_WIDTH = 34
+local CORNER_WIDTH = WorldConfig.CORNER_WIDTH
 local LEDGE_TAG = WorldConfig.LEDGE_TAG
 
 type PadStep = { name: string, radius: number, top: number, color: Color3, material: Enum.Material?, solid: boolean? }
@@ -141,8 +141,8 @@ local function buildLayer(parent: Instance, layer: number)
 		local face = corner(index, WorldConfig.CORNER_APOTHEM, y - WorldConfig.SLAB_THICKNESS)
 		Shapes.block(
 			parent,
-			face * CFrame.new(0, height / 2, 4),
-			Vector3.new(CORNER_WIDTH, height, 8),
+			face * CFrame.new(0, height / 2, WorldConfig.CORNER_DEPTH / 2),
+			Vector3.new(CORNER_WIDTH, height, WorldConfig.CORNER_DEPTH),
 			{ name = "Pillar", color = colors.rock, material = SLATE, solid = true }
 		)
 		-- Some of them upside down, so that the corners' cracks don't repeat all the way down the shaft.
