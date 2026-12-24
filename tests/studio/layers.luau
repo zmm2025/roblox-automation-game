@@ -108,8 +108,9 @@ local function run()
 
 	-- Layer 4, and a quest that asks for a building.
 	playDebug:Invoke("layer", a, 4)
-	playDebug:Invoke("quest", a)
-	playDebug:Invoke("quest", a)
+	while state(a).data.progress.layers[4].quest < 3 do
+		playDebug:Invoke("quest", a)
+	end
 	task.wait(2)
 	local order = shown(a).order
 	local quest = Quests[4][3]
@@ -226,12 +227,16 @@ local function run()
 		"the Assembler makes Volt Coils with the boosted recipe"
 	)
 
-	-- A Sorter's filter, and a Generator.
+	-- A Sorter's filter, and a Generator. The filter starts on Bolt Crystals, and is changed before the Drill, which
+	-- digs three Voltite first, has made one.
 	layout(a, "sorter")
+	local sorter = buildingAt(a, 5, 12, 18)
+	local voltite = Settings.filterConfig("voltite_ore")
+	local _, set = client(a, "request", { { kind = "Configure", id = sorter and sorter.id or 0, config = voltite } })
+	check(set == "Ok", `setting the Sorter to Voltite: {set}`)
 	task.wait(30)
 	local power = shown(a).power
 	check(power ~= nil and power.boost == 0, "a Generator fed only Voltite stays cold")
-	local sorter = buildingAt(a, 5, 12, 18)
 	local bolt = Settings.filterConfig("bolt_crystal")
 	local _, reason = client(a, "request", { { kind = "Configure", id = sorter and sorter.id or 0, config = bolt } })
 	check(reason == "Ok", `setting the Sorter to Bolt Crystals: {reason}`)

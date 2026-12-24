@@ -8,7 +8,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local HudLayout = require("../HudLayout")
 local Measure = require("../Measure")
-local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
 local Store = require("../../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Text = require(ReplicatedStorage.Shared.util.Text)
@@ -54,10 +53,7 @@ function CardGoals.order(order: Store.Order?): string
 end
 
 local function rushAt(rush: Store.Rush, seconds: number): string
-	return Text.fill(
-		Strings.orders.rush.start,
-		{ count = rush.count, item = nameOf(rush.item), time = NumberFormat.time(seconds) }
-	)
+	return Wording.rush(rush.count, nameOf(rush.item), seconds)
 end
 
 function CardGoals.rush(rush: Store.Rush?): string

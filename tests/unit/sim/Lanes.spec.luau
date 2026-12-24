@@ -1,5 +1,6 @@
 --!strict
 
+local Grid = require("../../../src/shared/sim/Grid")
 local Sim = require("../../../src/shared/sim/Sim")
 local harness = require("../../harness")
 local simkit = require("../../simkit")
@@ -7,6 +8,7 @@ local simkit = require("../../simkit")
 local describe, it, expect = harness.describe, harness.it, harness.expect
 local N, E, S, W = simkit.N, simkit.E, simkit.S, simkit.W
 local put, run, join = simkit.put, simkit.run, simkit.join
+local DX, DZ = Grid.DX, Grid.DZ
 
 -- A drill in front of the Core, and the belt between them.
 local LINE_NODES = { { x = 11, z = 17, item = "ore" } }
@@ -440,6 +442,108 @@ describe("bridges", function()
 		expect(crossingDir({ bridge, put("splitter", 11, 12, S) })).toBe(E)
 		expect(crossingDir({ bridge, put("bridge", 11, 12, N), put("belt", 10, 12, E) })).toBe(E)
 		expect(crossingDir({ bridge, put("bridge", 11, 12, E) })).toBe(E)
+	end)
+
+	-- The rule as first written: every bridge looked at again after each one that nothing decides.
+	local function slowDirections(plot: any): { [number]: number }
+		local known: { [number]: number } = {}
+		local bridges = {}
+		for _, building in plot.list do
+			if building.typeId == "bridge" then
+				table.insert(bridges, building)
+			end
+		end
+		local function sends(x: number, z: number, dir: number): boolean
+			if x < 0 or z < 0 or x > 23 or z > 23 then
+				return false
+			end
+			local from = plot.grid[1][z * 24 + x + 1]
+			if not from then
+				return false
+			elseif from.typeId == "splitter" then
+				return dir ~= (from.rot + 2) % 4
+			end
+			return dir == from.rot or (from.typeId == "bridge" and dir == known[from.id])
+		end
+		local function settle()
+			local changed = true
+			while changed do
+				changed = false
+				for _, bridge in bridges do
+					if known[bridge.id] == nil then
+						local right, left = (bridge.rot + 1) % 4, (bridge.rot + 3) % 4
+						local fromLeft = sends(bridge.x + DX[left + 1], bridge.z + DZ[left + 1], right)
+						local fromRight = sends(bridge.x + DX[right + 1], bridge.z + DZ[right + 1], left)
+						if fromLeft ~= fromRight then
+							known[bridge.id] = if fromLeft then right else left
+							changed = true
+						end
+					end
+				end
+			end
+		end
+		settle()
+		for _, bridge in bridges do
+			if known[bridge.id] == nil then
+				known[bridge.id] = (bridge.rot + 1) % 4
+				settle()
+			end
+		end
+		return known
+	end
+
+	it("points crowds of bridges the way the rule says", function()
+		local rng = simkit.rng(20)
+		local undecided = 0
+		for _ = 1, 60 do
+			local layout = {}
+			local bridgesIn10 = rng(4, 10)
+			for z = 0, 11 do
+				for x = 0, 11 do
+					if rng(1, 10) <= 8 then
+						local typeId = if rng(1, 10) <= bridgesIn10
+							then "bridge"
+							elseif rng(1, 4) == 1 then "splitter"
+							else "belt"
+						table.insert(layout, put(typeId, x, z, rng(0, 3)))
+					end
+				end
+			end
+			local world = simkit.world(simkit.content(), layout)
+			for id, dir in slowDirections(world.plots[1]) do
+				expect(world:crossing(1, id)).toBe(dir)
+				undecided += 1
+			end
+		end
+		expect(undecided > 2000).toBe(true)
+	end)
+
+	-- Counts how often the layout is looked at, since time depends on the PC. 480 bridges used to take 43 looks each,
+	-- against 17 each for 96.
+	it("costs about the same for each bridge, however many there are", function()
+		local function looksPerBridge(rows: number): number
+			local layout = {}
+			for z = 0, rows - 1 do
+				for x = 0, 23 do
+					table.insert(layout, put("bridge", x, z, N))
+				end
+			end
+			local world = simkit.world(simkit.content(), layout)
+			local plot = world.plots[1]
+			local looks = 0
+			local cells = plot.grid[1]
+			plot.grid[1] = setmetatable({}, {
+				__index = function(_, key)
+					looks += 1
+					return cells[key]
+				end,
+			}) :: any
+			plot.dirty = true
+			world:step()
+			plot.grid[1] = cells
+			return looks / #layout
+		end
+		expect(looksPerBridge(20) < looksPerBridge(4) * 2).toBe(true)
 	end)
 
 	it("keeps its items when the crossing lane turns around", function()

@@ -23,6 +23,7 @@ local Theme = require("../Theme")
 local Tooltip = require("../components/Tooltip")
 local TouchArea = require("../components/TouchArea")
 local Vide = require(ReplicatedStorage.Packages.Vide)
+local Wording = require("../Wording")
 
 export type Props = {
 	compact: boolean,
@@ -184,10 +185,7 @@ return function(props: Props): any
 				elseif rush.missed then
 					return Strings.orders.rush.missed
 				end
-				return Text.fill(
-					Strings.orders.rush.start,
-					{ count = rush.count, item = nameOf(rush.item), time = NumberFormat.time(rush.secondsLeft) }
-				)
+				return Wording.rush(rush.count, nameOf(rush.item), rush.secondsLeft)
 			end),
 			size = layout.title,
 			shrink = function()

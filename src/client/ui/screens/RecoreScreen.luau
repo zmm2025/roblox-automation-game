@@ -23,6 +23,7 @@ local Text = require(ReplicatedStorage.Shared.util.Text)
 local Theme = require("../Theme")
 local Vide = require(ReplicatedStorage.Packages.Vide)
 local Viewport = require("../Viewport")
+local Wording = require("../Wording")
 
 -- How long the button stays ready for its second press.
 local ARMED_SECONDS = 4
@@ -286,7 +287,7 @@ return function(): any
 			Name = "Gain",
 			Visible = ready,
 			Text = function()
-				return Text.fill(Strings.recore.gain, { count = gain() })
+				return Wording.shards(gain())
 			end,
 			size = layout.gain,
 			gradient = Theme.fills.gold,
