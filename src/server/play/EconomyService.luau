@@ -39,6 +39,9 @@ type Account = {
 	-- Until when, on os.clock(), something speeds their factory up for a while, so that what it earns isn't the offline
 	-- rate.
 	boostedUntil: number,
+	-- What build requests have cost since the last tick, less what they paid back: how much more the factory would sell
+	-- for than it did then.
+	spent: number,
 }
 
 local TICK_SECONDS = 1 / Grid.TICKS_PER_SECOND
@@ -73,6 +76,18 @@ local function boosts(player: Player, data: PlayerData.Data): Wallet.Boosts
 	return { friends = Friends.count(player), levels = data.upgrades }
 end
 
+-- Lets go of the part of the offline rate that belonged to what has been sold since the last tick. Something that was
+-- removed and put back within the tick has cost nothing.
+local function settle(player: Player, account: Account, plotIndex: number?)
+	local spent = account.spent
+	account.spent = 0
+	if spent < 0 and plotIndex and SimService.hasPlot(plotIndex) then
+		local layout = SimService.layout(plotIndex) :: { any }
+		local left = Prices.refundAll(layout, Prices.count(layout))
+		Wallet.shrink(account.rate, left, left - spent)
+	end
+end
+
 local function payForSales(plotIndex: number, stats: Types.Stats)
 	local player = PlotService.getOwner(plotIndex)
 	local account = player and accounts[player]
@@ -80,6 +95,7 @@ local function payForSales(plotIndex: number, stats: Types.Stats)
 	if player == nil or account == nil or data == nil then
 		return
 	end
+	settle(player, account, plotIndex)
 	local _, steady = Wallet.earn(data.wallet, stats.soldCount, boosts(player, data))
 	local now = os.clock()
 	Wallet.record(account.rate, now, steady, TICK_SECONDS, now < account.boostedUntil)
@@ -155,6 +171,13 @@ local function priceOf(_player: Player, changes: { BuildPolicy.Change }): number
 	return total
 end
 
+local function noteSpent(player: Player, amount: number)
+	local account = accounts[player]
+	if account then
+		account.spent += amount
+	end
+end
+
 local policy: BuildPolicy.Policy = {
 	isUnlocked = function(player, typeId, tier)
 		local data = PlayerData.get(player)
@@ -169,12 +192,17 @@ local policy: BuildPolicy.Policy = {
 	price = priceOf,
 	charge = function(player, amount)
 		local data = PlayerData.get(player)
-		return data ~= nil and Wallet.spend(data.wallet, { currency = "cash", amount = amount })
+		if data == nil or not Wallet.spend(data.wallet, { currency = "cash", amount = amount }) then
+			return false
+		end
+		noteSpent(player, amount)
+		return true
 	end,
 	refund = function(player, amount)
 		local data = PlayerData.get(player)
 		if data then
 			Wallet.giveBack(data.wallet, amount)
+			noteSpent(player, -amount)
 		end
 	end,
 }
@@ -263,6 +291,7 @@ function EconomyService.restart(player: Player)
 		return
 	end
 	account.rate = Wallet.newRate(os.clock(), 0)
+	account.spent = 0
 	data.offlineRate = 0
 	for id in data.upgrades do
 		if Upgrades.resets(id) then
@@ -327,11 +356,13 @@ function EconomyService.init()
 			sent = nil,
 			raising = 0,
 			boostedUntil = 0,
+			spent = 0,
 		}
 	end)
 	PlayerData.saving:Connect(function(player, data)
 		local account = accounts[player]
 		if account then
+			settle(player, account, PlotService.getPlot(player))
 			data.offlineRate = Wallet.offlineRate(account.rate, os.clock())
 		end
 	end)

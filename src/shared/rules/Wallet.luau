@@ -198,6 +198,18 @@ local function meanOfTens(rate: Rate, count: number): number
 	return if time > 0 then total / math.max(time, LIVE_SECONDS) else 0
 end
 
+-- Part of a factory was sold: what is remembered for the offline rate shrinks to the same share of it. `left` and
+-- `before` are what all of it would pay back now and just before. The live rate shows what was earned, so it stays.
+function Wallet.shrink(rate: Rate, left: number, before: number)
+	if left >= before then
+		return
+	end
+	for slot, amount in rate.tens do
+		-- Down to a whole thousandth. Whole cash would take too much from a small factory sold piece by piece.
+		rate.tens[slot] = math.floor(amount * 1000 * math.max(left, 0) / before) / 1000
+	end
+end
+
 -- The rate to save when a player leaves: the mean of the last two minutes or of the last ten, whichever is more.
 function Wallet.offlineRate(rate: Rate, now: number): number
 	moveTo(rate, now)

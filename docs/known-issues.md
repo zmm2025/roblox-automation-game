@@ -46,6 +46,7 @@ What is still open in v1, as of December 2026. Remove an entry when it is fixed 
 - **A very starved Studio can still be killed while healthy:** in one test with every processor taken and Studio at the lowest priority, it was silent for 70 s and then came back. The hang watch allows 60 s on a busy PC when Windows also calls Studio hung, which it did in 6 of 10 tries there. With Studio at the same priority as the load, the longest silence was 15 s.
 - **Consoles still show the chat window:** Roblox asks console games to turn it off, and the game only starts it closed. Decide this if consoles are offered; the rest of what publishing needs is in [Before publishing](before-publishing.md).
 - **Music starts by itself:** Roblox has a rule about sound that "automatically and endlessly plays", and its pages don't say whether background music counts. The owner needs to ask Roblox before publishing.
+- **Buying something and selling it again lowers the offline rate for two minutes:** the rate shrinks by the share of the factory that is sold ([Offline earnings](design/game-design.md)), and a building that was only just placed counts as part of the factory. Someone with a $1,000 factory who places a $9,000 building and removes it a moment later keeps a tenth of the rate, until two more minutes of running make up for it. It only shows if they leave within those minutes.
 
 ## Not tested
 
