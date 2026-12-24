@@ -621,17 +621,15 @@ return {
 		track_broken = {
 			prompt = "This line stops here: fix it",
 		},
-		-- Said once, as a notice, the first time each comes up. {times} is what it sells for.
-		first_shiny = {
-			prompt = "Shiny find! Sells for {times}x",
-		},
-		first_vein = {
-			prompt = "Hyper Vein! {hits} hits for {times}x speed",
-		},
-		geodes_whole = {
-			prompt = "Drills dig whole Geodes. Crack them for Gems",
-		},
 	} :: { [string]: { prompt: string, keyboard: string?, touch: string?, gamepad: string? } },
+
+	-- What the guide says once ever, as a notice, the first time each comes up: a player's save remembers which they have
+	-- had, so nothing goes here that is only a step. {times} is what it sells for.
+	notes = {
+		first_shiny = "Shiny find! Sells for {times}x",
+		first_vein = "Hyper Vein! {hits} hits for {times}x speed",
+		geodes_whole = "Drills dig whole Geodes. Crack them for Gems",
+	} :: { [string]: string },
 
 	hud = {
 		cashPerSecond = "+{cash}/s",

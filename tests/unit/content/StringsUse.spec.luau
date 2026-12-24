@@ -119,7 +119,7 @@ describe("the strings table", function()
 
 	it("asks the guide and the tips only for what they fill in", function()
 		local wrong = {}
-		for _, name in { "tutorial", "tips" } do
+		for _, name in { "tutorial", "notes", "tips" } do
 			local section = { path = name, value = (Strings :: any)[name], guessed = {} }
 			for _, line in stringscan.leaves(section) do
 				for _, gap in stringscan.gaps(line.value) do
@@ -201,7 +201,7 @@ describe("a string with a count in it", function()
 		["shop.boughtMany"] = "said only for two or more",
 		["shop.maxSparks"] = "no upgrade costs one Spark",
 		["shop.next.backpack"] = "the smallest bag holds ten",
-		["tutorial.first_vein.prompt"] = "HandTools has five",
+		["notes.first_vein"] = "HandTools has five",
 	}
 
 	it("has a word for one of them", function()

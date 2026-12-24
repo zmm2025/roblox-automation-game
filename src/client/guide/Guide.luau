@@ -935,7 +935,7 @@ local function sayOnce(id: string, values: Values?, tone: string?, icon: string?
 		return
 	end
 	Remembered.tell(id)
-	local text = Strings.tutorial[id].prompt
+	local text = Strings.notes[id]
 	Store.toast(if values then Text.fill(text, values) else text, (tone or "info") :: any, icon or "book")
 end
 

@@ -10,7 +10,7 @@ local Strings = require("../content/Strings")
 export type State = {
 	-- Building ids, slot by slot, as the Build bar last had them.
 	hotbar: { string },
-	-- Notes (Strings.tutorial) and tips (Strings.tips) that have been said once, done or tapped away.
+	-- Notes (Strings.notes) and tips (Strings.tips) that have been said once, done or tapped away.
 	told: { string },
 	-- The floor they were last on, or 0 when that isn't known.
 	floor: number,
@@ -27,9 +27,10 @@ for _, def in Content.buildings do
 	buildings[def.id] = true
 end
 
--- Whether an id can be told: a note in Strings.tutorial or a tip in Strings.tips. Anything else isn't kept.
+-- Whether an id can be told: a note in Strings.notes or a tip in Strings.tips. Anything else isn't kept, such as a step of
+-- the guide's in Strings.tutorial, which goes by how things stand.
 function Remembered.isSayable(id: string): boolean
-	return (Strings.tutorial :: any)[id] ~= nil or (Strings.tips :: any)[id] ~= nil
+	return (Strings.notes :: any)[id] ~= nil or (Strings.tips :: any)[id] ~= nil
 end
 
 function Remembered.new(): State

@@ -48,6 +48,12 @@ describe("Remembered", function()
 		expect(Remembered.clean({ floor = "2" }).floor).toBe(0)
 	end)
 
+	it("keeps no step of the guide's, which is never said once and for all", function()
+		for id in Strings.tutorial do
+			expect(`{id} {Remembered.isSayable(id) and (Strings.tips :: any)[id] == nil}`).toBe(`{id} false`)
+		end
+	end)
+
 	it("keeps it small", function()
 		local many: { string } = {}
 		for _ = 1, 500 do
@@ -77,9 +83,10 @@ describe("Remembered", function()
 	-- and nothing is saved, and a full told list would let a first-time note come back.
 	it("has room for every note, tip and building id, and sends each whole", function()
 		local count = 0
-		for _, words in { Strings.tutorial, Strings.tips } :: { any } do
+		for _, words in { Strings.notes, Strings.tips } :: { any } do
 			for id in words do
 				count += 1
+				expect(Remembered.isSayable(id)).toBe(true)
 				expect(#id <= 32).toBe(true)
 			end
 		end
