@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local FrameProbe = require(script.Parent.Parent.sim.FrameProbe)
+local PadArrival = require(ReplicatedStorage.Shared.PadArrival)
 local PlotService = require(script.Parent.PlotService)
 local Sealed = require(ReplicatedStorage.Shared.rules.Sealed)
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
@@ -111,14 +112,14 @@ local function rimFrame(plotIndex: number, toStage: boolean): CFrame
 	return CFrame.lookAt(at, Vector3.new(0, at.Y, 0))
 end
 
--- Puts a player on the lift pad of one of their floors, as if they had ridden it.
+-- Puts a player on the lift pad of one of their floors, as if they had ridden it, looking into their mine. The client
+-- turns their camera the same way.
 function toPad(player: Player, character: Model, rode: RemoteEvent, plotIndex: number, floor: number)
-	local x, z = WorldConfig.rectCentre(WorldConfig.LIFT_PAD)
-	local pad = WorldConfig.cellToWorld(plotIndex, floor, x, z)
-	local at = pad.Position + Vector3.yAxis * DROP
-	character:PivotTo(CFrame.lookAt(at, Vector3.new(0, at.Y, 0)))
+	local x, y, z = PadArrival.spot(plotIndex, floor)
+	local facingX, facingZ = PadArrival.facing(plotIndex)
+	character:PivotTo(CFrame.lookAlong(Vector3.new(x, y + DROP, z), Vector3.new(facingX, 0, facingZ)))
 	homes[player] = floor
-	rode:FireClient(player, floor)
+	rode:FireClient(player, floor, plotIndex)
 end
 
 -- Rides a player to a floor of their own plot, to the Top Level with floor 0, or home with LiftService.HOME. Anything
@@ -173,7 +174,7 @@ local function keepOut(player: Player, rode: RemoteEvent, keptOut: RemoteEvent)
 	end
 end
 
--- `rode` fires to a rider with the floor they arrive on. `travelTo` is how a player asks to ride somewhere. `keptOut`
+-- `rode` fires to a rider with the floor they arrive on, and the plot when they arrive on one of its lift pads. `travelTo` is how a player asks to ride somewhere. `keptOut`
 -- fires to someone put back on their deepest open floor, with that floor.
 function LiftService.start(rode: RemoteEvent, travelTo: RemoteEvent, keptOut: RemoteEvent)
 	travelTo.OnServerEvent:Connect(function(player, floor, toStage)

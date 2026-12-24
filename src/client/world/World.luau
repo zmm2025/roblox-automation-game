@@ -11,6 +11,7 @@ local FloorSurface = require(script.Parent.FloorSurface)
 local LayerLighting = require(script.Parent.LayerLighting)
 local LedgeGate = require(script.Parent.LedgeGate)
 local PadGlow = require(script.Parent.PadGlow)
+local PadView = require("../camera/PadView")
 local PoolFlight = require(script.Parent.PoolFlight)
 local Signs = require(script.Parent.Signs)
 local Spinners = require(script.Parent.Spinners)
@@ -24,7 +25,9 @@ local World = {}
 
 function World.start()
 	local remotes = ReplicatedStorage:WaitForChild("WorldRemotes")
-	local onLayer = WorldEffects.start(remotes:WaitForChild("LiftRode") :: RemoteEvent)
+	local liftRode = remotes:WaitForChild("LiftRode") :: RemoteEvent
+	local onLayer = WorldEffects.start(liftRode)
+	PadView.start(liftRode)
 	LayerLighting.start(onLayer)
 	FloorGrid.start()
 	FloorSurface.start()
