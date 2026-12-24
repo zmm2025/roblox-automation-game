@@ -137,7 +137,7 @@ function EdgeAim.clear(
 	local isTop = placed.side == "top"
 	local side = if placed.side == "left" then free.left else free.right
 	local inward = if placed.side == "left" then 1 else -1
-	local spots = if isTop
+	local spots: { { number } } = if isTop
 		then { { 1, 0 }, { -1, 0 }, { 0, 1 } }
 		else { { 0, 1 }, { 0, -1 }, { inward, 0 }, { 2 * inward, 0 } }
 	for _, spot in spots do
