@@ -112,7 +112,7 @@ end
 export type Slide = { x: number, y: number }
 
 -- How far a button in the world slides to be clear of the HUD's areas: sideways or up, or both, by the least it can,
--- wholly on the `screen`. Zero where it is clear already, and nil where it would have to go too far. `before` is what
+-- wholly on the `screen`, and down only where there is no other way, as under the cards at the top. Zero where it is clear already, and nil where it would have to go too far. `before` is what
 -- this gave a moment ago. It stays on the side it went to until the other is clearly nearer, so that it doesn't hop from
 -- one side of a HUD button to the other as the camera moves a little.
 function LabelLayout.slide(rect: Rect, areas: { Area }, screen: Area, before: Slide?): Slide?
@@ -143,26 +143,30 @@ function LabelLayout.slide(rect: Rect, areas: { Area }, screen: Area, before: Sl
 	-- The nearest place is straight across or up from where it is, or at a corner between two edges.
 	local left, right = screen.left + halfWide + gap, screen.right - halfWide - gap
 	local top, bottom = screen.top + halfHigh + gap, screen.bottom - halfHigh - gap
-	local across, up = { rect.x, left, right }, { rect.y, bottom }
+	local across, upright = { rect.x, left, right }, { rect.y, top, bottom }
 	for _, block in blocks do
 		table.insert(across, block.left)
 		table.insert(across, block.right)
-		table.insert(up, block.top)
+		table.insert(upright, block.top)
+		table.insert(upright, block.bottom)
 	end
 	local most = (LabelLayout.MOST_SLIDE + (if before then LabelLayout.SLIDE_SLACK else 0)) * rect.width
 	local best: Slide?, bestFar = nil, math.huge
+	local down: Slide?, downFar = nil, math.huge
 	local kept: Slide?, keptFar, keptApart = nil, math.huge, math.huge
 	for _, x in across do
 		if x < left or x > right then
 			continue
 		end
-		for _, y in up do
+		for _, y in upright do
 			local slide = { x = x - rect.x, y = y - rect.y }
 			local far = math.sqrt(slide.x ^ 2 + slide.y ^ 2)
-			if y > rect.y or y < top or y > bottom or far > most or blocked(x, y) then
+			if y < top or y > bottom or far > most or blocked(x, y) then
 				continue
 			end
-			if far < bestFar then
+			if y > rect.y and far < downFar then
+				down, downFar = slide, far
+			elseif y <= rect.y and far < bestFar then
 				best, bestFar = slide, far
 			end
 			if before then
@@ -172,6 +176,9 @@ function LabelLayout.slide(rect: Rect, areas: { Area }, screen: Area, before: Sl
 				end
 			end
 		end
+	end
+	if best == nil then
+		best, bestFar = down, downFar
 	end
 	return if kept and keptFar <= bestFar + LabelLayout.KEEP_WAY * rect.width then kept else best
 end

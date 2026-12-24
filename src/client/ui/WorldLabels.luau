@@ -53,6 +53,8 @@ type Entry = {
 	slides: boolean?,
 	slid: LabelLayout.Slide?,
 	slidAgain: LabelLayout.Slide?,
+	-- Whether it was made to be drawn over everything in the world.
+	onTop: boolean?,
 	-- The least height of each of its rows, in pixels, while the player is near it, by touch.
 	thumb: number?,
 }
@@ -143,6 +145,7 @@ local function frame()
 		end
 		local fixed = entry.fixed
 		local width, height
+		local isNear = false
 		if fixed then
 			width, height = fixed.X.Offset, fixed.Y.Offset
 		else
@@ -152,6 +155,7 @@ local function frame()
 				-- The camera's focus is the player's head, however far out it is zoomed.
 				local away = (at - camera.Focus.Position).Magnitude
 				least = LabelLayout.leastFor(away, entry.thumb, least, NEAR_STUDS, FAR_STUDS)
+				isNear = away <= NEAR_STUDS
 			end
 			width, height = LabelLayout.pixels(
 				entry.wide,
@@ -179,6 +183,11 @@ local function frame()
 			end
 			rect.x += slide.x
 			rect.y += slide.y
+			-- Bigger than its place in the world, or off it, it would be cut by the rock and the machines beside it.
+			local onTop = entry.onTop or isNear or slide.x ~= 0 or slide.y ~= 0
+			if gui.AlwaysOnTop ~= onTop then
+				gui.AlwaysOnTop = onTop
+			end
 		elseif LabelLayout.covered(rect, keepOut) or LabelLayout.cutAtBottom(rect, screenHeight) then
 			-- Under the HUD, or half off the bottom: not drawn until it's clear.
 			hide(gui)
@@ -307,12 +316,15 @@ function WorldLabels.setKeepOut(areas: { LabelLayout.Area }, also: { LabelLayout
 end
 
 -- For a label that is a button the player needs: it slides clear of the HUD instead of hiding under it, and hides only
--- where it would have to go too far. `thumb` is the least height of each of its rows, in pixels, while the player is
+-- where it would have to go too far. While it is that big or has slid, it is drawn over everything in the world. `thumb` is the least height of each of its rows, in pixels, while the player is
 -- near it: nil with a mouse, which needs no more than any other label's.
 function WorldLabels.button(gui: BillboardGui, thumb: number?)
 	local entry = entries[gui]
 	if entry then
 		entry.slides = true
+		if entry.onTop == nil then
+			entry.onTop = gui.AlwaysOnTop
+		end
 		entry.thumb = thumb
 	end
 end

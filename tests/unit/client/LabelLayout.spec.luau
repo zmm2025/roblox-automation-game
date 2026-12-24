@@ -208,9 +208,13 @@ describe("LabelLayout.slide", function()
 		expect(LabelLayout.slide(at(330, 135), { AREA }, SCREEN)).toEqual({ x = 0, y = -(7.5 + gap) })
 	end)
 
-	it("never moves one down", function()
-		local top = { left = 0, top = 0, right = 667, bottom = 60 }
-		expect(LabelLayout.slide(at(330, 70), { top }, SCREEN)).toBe(nil)
+	it("moves one down only when there is no other way", function()
+		local gap = LabelLayout.SLIDE_GAP
+		local strip = { left = 0, top = 0, right = 667, bottom = 60 }
+		expect(LabelLayout.slide(at(330, 70), { strip }, SCREEN)).toEqual({ x = 0, y = 12.5 + gap })
+		-- Far further to the side than down, and still to the side.
+		local card = { left = 300, top = 0, right = 667, bottom = 60 }
+		expect(LabelLayout.slide(at(330, 70), { card }, SCREEN)).toEqual({ x = -(90 + gap), y = 0 })
 	end)
 
 	it("keeps it clear of everything and on the screen, wherever it starts, within one and a half widths", function()
@@ -220,26 +224,25 @@ describe("LabelLayout.slide", function()
 			{ left = 540, top = 230, right = 660, bottom = 370 },
 			{ left = 0, top = 0, right = 667, bottom = 40 },
 		}
-		local slides, gone = 0, 0
+		local slides, whole = 0, { left = 0, top = 0, right = 667, bottom = 375 }
 		for x = 0, 660, 15 do
 			for y = 0, 370, 15 do
 				local rect = at(x, y)
 				local slide = LabelLayout.slide(rect, areas, SCREEN)
 				if slide == nil then
-					gone += 1
+					error(`none at {x}, {y}`)
 				elseif slide.x ~= 0 or slide.y ~= 0 then
 					slides += 1
 					local after = moved(rect, slide)
 					expect(LabelLayout.covered(after, areas)).toBe(false)
 					expect(after.x - 60 >= 0 and after.x + 60 <= 667).toBe(true)
 					expect(after.y - 22.5 >= 0 and after.y + 22.5 <= 375).toBe(true)
-					expect(slide.y <= 0).toBe(true)
 					expect(math.sqrt(slide.x ^ 2 + slide.y ^ 2) <= 1.5 * 120).toBe(true)
 				end
 			end
 		end
 		expect(slides > 100).toBe(true)
-		expect(gone > 0).toBe(true)
+		expect(LabelLayout.slide(at(330, 180), { whole }, SCREEN)).toBe(nil)
 	end)
 
 	it("gives none where it would have to go further", function()
