@@ -153,8 +153,9 @@ return function(): any
 			Label({
 				Name = "Name",
 				Text = text("name"),
-				size = 46,
-				fit = true,
+				size = 42,
+				-- One line, drawn smaller when it is long: a second line would go behind the note.
+				shrink = 400,
 				Position = UDim2.fromOffset(16, 58),
 				Size = UDim2.new(1, -32, 0, 50),
 				ZIndex = 3,

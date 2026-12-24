@@ -91,11 +91,22 @@ return function(props: Props): any
 			onActivated = function()
 				props.onPick(config)
 			end,
-			face,
-			New("UIScale")({
-				Scale = function()
-					return if isOn() then 1.12 else 1
-				end,
+			-- The chosen one's face grows from its middle. One with a name on it has no room to: the end of the name
+			-- would go under the next button. Its gold rim says it is chosen.
+			New("Frame")({
+				Name = "Choice",
+				BackgroundTransparency = 1,
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(0.5, 0.5),
+				Size = UDim2.fromScale(1, 1),
+				face,
+				if wide
+					then nil
+					else New("UIScale")({
+						Scale = function()
+							return if isOn() then 1.12 else 1
+						end,
+					}),
 			}),
 		})
 	end
