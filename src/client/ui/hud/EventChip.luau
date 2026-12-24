@@ -96,6 +96,11 @@ local function goWord(height: number): number
 	return math.ceil(math.max(Measure.text(Strings.events.go, size), Measure.text(Strings.travel.home, size)))
 end
 
+-- Whether that button is there and says Home, for the guide to point at.
+function EventChip.goesHome(): boolean
+	return EventChip.isShown() and Travel.isAway() and not goesToEvent()
+end
+
 -- What it says, in each part, in a form.
 function EventChip.texts(form: number): (string?, string?)
 	local event = Store.event()
