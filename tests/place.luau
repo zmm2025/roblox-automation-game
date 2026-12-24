@@ -321,6 +321,8 @@ export type Options = {
 	quiet: boolean?,
 	-- Starts math.random on the server and each client. The same seed gives the same game every run.
 	seed: number?,
+	-- Stand-ins for modules on each client that draw things, by file: "src/client/factory/FactoryView.luau".
+	clientStubs: { [string]: any }?,
 }
 
 -- The services to run, in the same order as Main.server.
@@ -679,7 +681,7 @@ function Session.join(self: Session, userId: number?): Player
 			end,
 		}),
 	}, now, self.task, (self.options.seed or 1) + id)
-	player.client = loader(globals)
+	player.client = loader(globals, self.options.clientStubs)
 
 	local simClient = player.client("src/client/sim/SimClient")
 	local buildClient = player.client("src/client/sim/BuildClient")
