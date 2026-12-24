@@ -24,8 +24,7 @@ export type Stalled = {
 	-- `key` is what is built, as text that changes when it does. `ask` is called when it looks the plot over.
 	look: (self: Stalled, now: number, key: string, preview: Preview.Preview, ask: () -> Ask) -> (Mend.Fix?, boolean),
 	run: (self: Stalled, seconds: number) -> (),
-	-- Looks again as soon as it can.
-	again: (self: Stalled) -> (),
+	idle: (self: Stalled, now: number) -> number,
 }
 
 export type State = Steps.Saving & {
@@ -89,6 +88,11 @@ function Stalled.new(sliceSeconds: number, clock: (() -> number)?): Stalled
 			end
 		end
 		quest, progress = id, count
+	end
+
+	-- How long nothing has counted for the quest, in seconds.
+	function stalled.idle(_self: any, now: number): number
+		return now - countedAt
 	end
 
 	function stalled.look(

@@ -1,13 +1,17 @@
 --!strict
 -- What points at things in the world: an arrow that bobs over them, an outline on the floor, and a trail of chevrons
--- to follow. There's one of each, moved around.
+-- to follow. There's one of each, moved around. Where the arrow can't be seen, or something stands in front of the thing,
+-- the thing itself glows instead: see Sign.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Comfort = require("../state/Comfort")
+local FactoryView = require(script.Parent.Parent.factory.FactoryView)
 local Pieces = require(script.Parent.Parent.factory.Pieces)
+local Sign = require(script.Parent.Sign)
+local SpotGlow = require(script.Parent.SpotGlow)
 local Theme = require("../ui/Theme")
 local Visuals = require(ReplicatedStorage.Shared.content.Visuals)
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
@@ -26,6 +30,10 @@ export type Spot = {
 	label: string?,
 	-- For something that moves, such as an item on a belt: where it is now. Nil once it's gone.
 	follow: (() -> Vector3?)?,
+	-- The building it is, to glow when the arrow can't show it.
+	building: { plotIndex: number, id: number }?,
+	-- For a place on the floor or on a belt: the arrow's tip ends just over it, whatever stands beside it.
+	isLow: boolean?,
 }
 
 local Pointer = {}
@@ -49,9 +57,22 @@ local MEASURE_SECONDS = 0.25
 local SIDE_GAP = 2
 -- About how wide the arrow is: anything this close under it counts, so it clears what stands beside a small spot too.
 local ARROW_STUDS = 5
--- The arrow fades out as the camera comes this near it, gone at the first: a player standing at what it points at has
--- the guide's line to say what to do, and an arrow right in front of the camera would cover the middle of the screen.
-local FADE_GONE_STUDS, FADE_FULL_STUDS = 12, 20
+-- For a place on the floor or a belt: how high the tip is, clear of what lies on a belt, how much of the place to look over,
+-- in its middle, and how high something there has to be to count as standing on it.
+local LOW_STUDS = 2
+local LOW_LOOK = 0.4
+local LOW_MOST = 3.2
+-- How high over the floor the glow lies, round a building and over a belt.
+local GLOW_UP, GLOW_UP_LOW = 0.3, 0.9
+-- Where on the thing to look at from the camera, as shares of its size from its middle and in studs over the floor, and how
+-- many of those have to have something in front of them for it to be hidden.
+local LOOKS = { { 0, 0 }, { -0.35, -0.35 }, { 0.35, -0.35 }, { -0.35, 0.35 }, { 0.35, 0.35 } }
+local LOOK_UP, LOOK_UP_LOW = 4, 0.8
+local HIDDEN_FROM = 3
+-- A ray that gets this much of the way to it has got there.
+local NEARLY = 0.97
+-- What lies flat hides nothing.
+local FLAT: { [string]: boolean } = { belt = true, bridge = true, splitter = true, sorter = true }
 
 type Chevron = { left: BasePart, right: BasePart }
 
@@ -66,6 +87,9 @@ local shownAt = 0
 local clearTop: number? = nil
 local tooTall = false
 local measuredAt = -math.huge
+-- Whether something stands in front of it, and whether it glows.
+local isHidden = false
+local isGlowing = false
 
 local function newPart(parent: Instance, size: Vector3, color: Color3): Part
 	local part = Pieces.block(size, color, Enum.Material.Neon)
@@ -87,6 +111,7 @@ local function build(): Folder
 	end
 	-- No highlight or outline: it floats clear over what it points at, so nothing it points at hides it.
 	model.Parent = made
+	SpotGlow.make(made)
 
 	for side = 1, 4 do
 		lines[side] = newPart(made, Vector3.one, GOLD)
@@ -115,8 +140,14 @@ local function measure(spot: Spot): (number?, boolean)
 	local floorY = spot.frame.Position.Y
 	-- A little inside a big spot, so the walls and things in the next cells don't count, but as wide as the arrow at
 	-- least, so it clears a building beside a single cell that it points at.
-	local size =
-		Vector3.new(math.max(spot.width * 0.8, ARROW_STUDS), CLEAR_REACH, math.max(spot.depth * 0.8, ARROW_STUDS))
+	-- Not so for a place on the floor, where the arrow goes down beside what stands there.
+	local size = if spot.isLow
+		then Vector3.new(spot.width * LOW_LOOK, CLEAR_REACH, spot.depth * LOW_LOOK)
+		else Vector3.new(
+			math.max(spot.width * 0.8, ARROW_STUDS),
+			CLEAR_REACH,
+			math.max(spot.depth * 0.8, ARROW_STUDS)
+		)
 	local box = CFrame.new(spot.frame.Position + Vector3.yAxis * (0.3 + CLEAR_REACH / 2))
 	local top: number? = nil
 	local tall = false
@@ -141,11 +172,35 @@ local function measure(spot: Spot): (number?, boolean)
 	return top, tall
 end
 
-local function placeArrow(spot: Spot, clock: number)
+-- Whether a building stands in front of most of the spot, as the camera sees it.
+local function isBehind(spot: Spot, eye: Vector3): boolean
+	local plotIndex, floor = WorldConfig.locate(spot.frame.Position + Vector3.yAxis)
+	if plotIndex == nil or floor == nil then
+		return false
+	end
+	local own = if spot.building then spot.building.id else nil
+	local up = if spot.isLow then LOOK_UP_LOW else LOOK_UP
+	local blocked = 0
+	for _, look in LOOKS do
+		local to = (spot.frame * CFrame.new(look[1] * spot.width, up, look[2] * spot.depth)).Position
+		local id, along = FactoryView.buildingFromRay(plotIndex, floor, Ray.new(eye, to - eye))
+		if id and id ~= own and along < NEARLY then
+			local there = FactoryView.building(plotIndex, id)
+			if there and not FLAT[there.kind] then
+				blocked += 1
+			end
+		end
+	end
+	return blocked >= HIDDEN_FROM
+end
+
+-- Puts the arrow in its place, and returns how much of it shows, and whether it is on the screen.
+local function placeArrow(spot: Spot, clock: number): (number, boolean)
 	local camera = workspace.CurrentCamera
 	if clock - measuredAt >= MEASURE_SECONDS or clock < measuredAt then
 		measuredAt = clock
 		clearTop, tooTall = measure(spot)
+		isHidden = isBehind(spot, camera.CFrame.Position)
 	end
 	local base = spot.frame.Position
 	local height = spot.height
@@ -155,6 +210,8 @@ local function placeArrow(spot: Spot, clock: number)
 		if away.Magnitude > 0.1 then
 			base += away.Unit * (math.max(spot.width, spot.depth) / 2 + SIDE_GAP)
 		end
+	elseif spot.isLow and (clearTop or 0) <= LOW_MOST then
+		height = LOW_STUDS
 	elseif clearTop then
 		height = clearTop + CLEAR_GAP
 	end
@@ -167,11 +224,28 @@ local function placeArrow(spot: Spot, clock: number)
 	local frame = if flat.Magnitude > 0.1
 		then CFrame.lookAt(at, at + toCamera)
 		else CFrame.lookAt(at, at + toCamera, camera.CFrame.UpVector)
-	local seen = math.clamp((toCamera.Magnitude - FADE_GONE_STUDS) / (FADE_FULL_STUDS - FADE_GONE_STUDS), 0, 1)
+	local seen = Sign.arrow(toCamera.Magnitude, camera.FieldOfView)
 	for _, piece in arrow do
 		piece.part.CFrame = frame * CFrame.Angles(0, math.rad(13), 0) * piece.offset
 		piece.part.Transparency = 1 - (1 - piece.transparency) * seen
 	end
+	local _, isOnScreen = camera:WorldToViewportPoint(at + Vector3.yAxis * Sign.ARROW_STUDS / 2)
+	return seen, isOnScreen
+end
+
+local function placeGlow(spot: Spot, clock: number)
+	if not isGlowing then
+		SpotGlow.show(nil, 0, false)
+		return
+	end
+	local building = spot.building
+	SpotGlow.show({
+		model = if building then FactoryView.buildingModel(building.plotIndex, building.id) else nil,
+		frame = spot.frame,
+		width = spot.width,
+		depth = spot.depth,
+		up = if spot.isLow then GLOW_UP_LOW else GLOW_UP,
+	}, if Comfort.still() then 0.5 else 0.5 + 0.5 * math.sin(clock * 6), isHidden)
 end
 
 local function placeLines(spot: Spot, clock: number)
@@ -271,7 +345,9 @@ local function frame()
 		spot.frame = CFrame.new(now)
 	end
 	local clock = os.clock() - shownAt
-	placeArrow(spot, clock)
+	local seen, isOnScreen = placeArrow(spot, clock)
+	isGlowing = Sign.glows(isGlowing, seen, isOnScreen, isHidden)
+	placeGlow(spot, clock)
 	placeLines(spot, clock)
 	placeChevrons(spot, clock)
 end
@@ -281,6 +357,7 @@ function Pointer.show(spot: Spot?)
 	if spot and (shown == nil or (shown.frame.Position - spot.frame.Position).Magnitude > 0.5) then
 		shownAt = os.clock()
 		measuredAt = -math.huge
+		isHidden, isGlowing = false, false
 	end
 	shown = spot
 	local made = folder
@@ -292,6 +369,11 @@ end
 -- Where it's pointing.
 function Pointer.at(): Vector3?
 	return if shown then shown.frame.Position + Vector3.yAxis * shown.height else nil
+end
+
+-- Whether what it points at glows.
+function Pointer.isGlowing(): boolean
+	return shown ~= nil and isGlowing
 end
 
 -- What the arrow at the edge of the screen says while what it points at is out of view.

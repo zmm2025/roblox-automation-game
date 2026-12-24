@@ -39,6 +39,8 @@ local Spot = require(script.Parent.Spot)
 local Store = require("../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Text = require(ReplicatedStorage.Shared.util.Text)
+local Unlocking = require(script.Parent.Unlocking)
+local Wording = require("../ui/Wording")
 local Theme = require("../ui/Theme")
 local ToolKeys = require(script.Parent.ToolKeys)
 local UpgradeKey = require(script.Parent.UpgradeKey)
@@ -153,6 +155,25 @@ local function refuse(reason: string, text: string?)
 	Ghosts.shake()
 	Cues.play("Refused")
 	Store.toast(text or Reasons.text(reason), "warning", "cross")
+end
+
+-- Why something locked can't be had: what unlocks it, or, while the guide asks for a Level for another kind of building, that
+-- one, as in its step.
+local function lockedText(typeId: string, tier: number): string
+	local asked = Store.guide()
+	if tier > 1 and asked and asked.action == "Upgrade" and asked.part and asked.part ~= typeId then
+		local words = if Store.inputMode() == "touch" then Strings.build.pointAt.touch else Strings.build.pointAt.other
+		return Text.fill(words, { part = Wording.building(asked.part) })
+	end
+	return Unlocking.words({ typeId = typeId, tier = tier }, Store.deepestFloor(), Store.quest())
+end
+
+-- Why what is lined up can't be done.
+local function textOf(ready: Intent.Intent): string
+	local locked = ready.locked
+	return if ready.reason == "NotUnlocked" and locked
+		then lockedText(locked.typeId, locked.tier)
+		else Reasons.text(ready.reason)
 end
 
 local function unlocks(): Quote.Unlocks
@@ -393,7 +414,7 @@ local function commit(ready: Intent.Intent?): boolean
 	if ready == nil then
 		return false
 	elseif ready.reason ~= "Ok" then
-		refuse(ready.reason, ready.blocker)
+		refuse(ready.reason, ready.blocker or textOf(ready))
 		return false
 	end
 	if #ready.commands > 0 then
@@ -603,7 +624,7 @@ local function copy(id: number)
 	if building == nil then
 		return
 	elseif Store.unlocks()[building.typeId] ~= true then
-		refuse("NotUnlocked")
+		refuse("NotUnlocked", lockedText(building.typeId, 1))
 		return
 	end
 	rot = building.rot
@@ -717,7 +738,7 @@ local function chooseSlot(index: number)
 	end
 	local slot = Store.hotbar()[index]
 	if slot and not slot.unlocked then
-		refuse("NotUnlocked")
+		refuse("NotUnlocked", lockedText(slot.buildingId, 1))
 	elseif slot and screen == nil and Store.buildPart() == slot.buildingId then
 		Store.selectSlot(nil)
 	elseif Store.buildActive() or enter() then
@@ -1182,7 +1203,7 @@ local function tipFor(ready: Intent.Intent): Store.BuildTip?
 		if ready.blocker then
 			return { price = 0, text = ready.blocker, hint = ready.hint, ok = ready.isTwin == true }
 		end
-		return { price = ready.price, text = Reasons.text(ready.reason), hint = nil, ok = false }
+		return { price = ready.price, text = textOf(ready), hint = nil, ok = false }
 	end
 	local part = Store.buildPart()
 	local text: string? = ready.note

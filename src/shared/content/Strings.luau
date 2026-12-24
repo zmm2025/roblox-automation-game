@@ -764,6 +764,11 @@ return {
 			production = "Make items",
 			special = "Special",
 		},
+		-- To someone who tries to upgrade something locked while the guide asks for a Level for another kind.
+		pointAt = {
+			touch = "Tap a {part}",
+			other = "Point at a {part}",
+		},
 		reasons = {
 			occupied = "Spot is taken",
 			-- Over the ghost when a building is in the spot: what is there, and what to do instead.
@@ -774,6 +779,8 @@ return {
 			tryNode = "Try an ore rock",
 			needsNode = "Needs an ore rock",
 			locked = "Unlock this first",
+			lockedQuest = "Unlocks with Quest {quest}",
+			lockedLayer = "Unlocks on Layer {layer}",
 			cantAfford = "Not enough cash",
 			outOfBounds = "Outside your mine",
 			wrongFloor = "Wrong layer",

@@ -31,6 +31,16 @@ describe("Stuck.pick", function()
 		expect(Stuck.pick(breaks, 25, below, true)).toBe(breaks[1])
 	end)
 
+	it("leaves the break that the guide's line is about to it, and still says another", function()
+		local near: Stuck.Break = { floor = 1, x = 5, z = 5, since = 0 }
+		local other: Stuck.Break = { floor = 1, x = 20, z = 5, since = 10 }
+		local told = { floor = 1, x = 7, z = 5 }
+		expect(Stuck.pick({ near }, 100, NO_EDIT, false, told)).toBe(nil)
+		expect(Stuck.pick({ near, other }, 100, NO_EDIT, false, told)).toBe(other)
+		expect(Stuck.pick({ near }, 100, NO_EDIT, false, { floor = 2, x = 7, z = 5 })).toBe(near)
+		expect(Stuck.pick({ near, other }, 100, NO_EDIT, false, nil)).toBe(near)
+	end)
+
 	it("picks the break that has lasted longest", function()
 		local breaks = { { floor = 1, x = 5, z = 5, since = 50 }, { floor = 1, x = 9, z = 2, since = 10 } }
 		expect(Stuck.pick(breaks, 100, NO_EDIT, false)).toBe(breaks[2])

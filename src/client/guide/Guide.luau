@@ -254,6 +254,7 @@ local function standing(
 		bag = backpack.count,
 		bagSize = backpack.capacity,
 		cash = cash,
+		idle = stalled:idle(os.clock()),
 		drillPrice = if unlocks.drill and #Flow.freeNodes(preview, FLOOR) > 0
 			then Quote.place("drill", FLOOR, owned)
 			else nil,
@@ -517,7 +518,7 @@ end
 -- A cell on a floor that a line stops at.
 local function brokenSpot(plotIndex: number, broken: Trace.Break): Pointer.Spot
 	local found = Pointer.cells(plotIndex, broken.floor, broken.x, broken.z, 1, 1)
-	found.height = 2
+	found.height, found.isLow = 2, true
 	return found
 end
 
@@ -527,7 +528,7 @@ local function pathSpot(plotIndex: number, floor: number, path: { Flow.Cell }?):
 		return nil
 	end
 	local found = Pointer.cells(plotIndex, floor, path[1].x, path[1].z, 1, 1)
-	found.height = 2
+	found.height, found.isLow = 2, true
 	local points = {}
 	for _, cell in path do
 		table.insert(points, WorldConfig.cellToWorld(plotIndex, floor, cell.x, cell.z).Position)
@@ -540,6 +541,14 @@ local function buildingSpot(plotIndex: number, building: Preview.Building): Poin
 	local width, depth = Kinds.size(building.typeId, building.rot)
 	local found = Pointer.cells(plotIndex, building.floor, building.x, building.z, width, depth)
 	found.height = 7
+	found.building = { plotIndex = plotIndex, id = building.id }
+	return found
+end
+
+-- A place on the floor, or on a belt, for a machine.
+local function placeSpot(plotIndex: number, floor: number, at: Flow.Cell, width: number, depth: number): Pointer.Spot
+	local found = Pointer.cells(plotIndex, floor, at.x, at.z, width, depth)
+	found.height, found.isLow = 2, true
 	return found
 end
 
@@ -550,7 +559,7 @@ local function fixSpot(plotIndex: number, fix: Mend.Fix): Pointer.Spot?
 	if fix.path then
 		return pathSpot(plotIndex, fix.floor, fix.path)
 	elseif at then
-		return Pointer.cells(plotIndex, fix.floor, at.x, at.z, at.width, at.depth)
+		return placeSpot(plotIndex, fix.floor, at, at.width, at.depth)
 	elseif rocks then
 		local rock = nearestOf(plotIndex, fix.floor, rocks)
 		local size = Content.nodeSize
@@ -563,7 +572,7 @@ local function fixSpot(plotIndex: number, fix: Mend.Fix): Pointer.Spot?
 		local found = buildingSpot(plotIndex, fix.building)
 		if Ports.solid[Kinds.of[fix.building.typeId]] ~= true then
 			-- Down on the belt.
-			found.height = 2
+			found.height, found.isLow = 2, true
 		end
 		return found
 	end
@@ -670,7 +679,7 @@ local function spotOf(
 		return geodeSpot(plotIndex, floor, preview, target == "geodeSpot")
 	elseif geodes and target == "crackerSpot" then
 		local at = crackerAt(preview, geodes)
-		return if at then Pointer.cells(plotIndex, geodes.floor, at.x, at.z, 2, 2) else nil
+		return if at then placeSpot(plotIndex, geodes.floor, at, 2, 2) else nil
 	elseif geodes and target == "crackerPath" then
 		return pathSpot(plotIndex, geodes.floor, crackerPathOf(preview, geodes))
 	elseif geodes and target == "cracker" then
@@ -694,7 +703,7 @@ local function spotOf(
 		return freeRock(plotIndex, FLOOR, preview)
 	elseif target == "forgeSpot" then
 		local at, isSearching = forgeAt(preview, wholeOnly)
-		return if at then Pointer.cells(plotIndex, FLOOR, at.x, at.z, 2, 2) else nil, isSearching
+		return if at then placeSpot(plotIndex, FLOOR, at, 2, 2) else nil, isSearching
 	end
 	local mark = if target then Flow.mark(preview, FLOOR, survey, target :: Steps.Target) else nil
 	if mark == nil then
@@ -759,7 +768,27 @@ local function showTip(id: string?, values: Values?)
 	end
 end
 
+-- The steps that are about something on a line, or missing from one: not those for ore, the Core Drill or a new rock.
+local ON_LINE: { [string]: boolean } = {
+	beltPath = true,
+	ownPath = true,
+	forgePath = true,
+	forgeSpot = true,
+	hungryForge = true,
+	paused = true,
+	clash = true,
+	drillTurn = true,
+	forgeTurn = true,
+	cracker = true,
+	crackerSpot = true,
+	crackerPath = true,
+	fix = true,
+}
+-- The cell that such a step points at, while the line says it.
+local lineCell: { floor: number, x: number, z: number }? = nil
+
 local function nothing()
+	lineCell = nil
 	places:unmark()
 	Pointer.show(nil)
 	Store.setGuide(nil, nil)
@@ -807,10 +836,19 @@ local function show(
 	end
 	-- Where it goes is marked while it's being picked, too. Worked out once for the step: see `spotFor`.
 	if step.target and not atButton and Store.screen() == nil then
-		Pointer.show(places:mark(`{Pace.keyOf(step)} {floor}`, function(): (Pointer.Spot?, boolean?)
+		local spot: Pointer.Spot? = places:mark(`{Pace.keyOf(step)} {floor}`, function(): (Pointer.Spot?, boolean?)
 			return spotOf(step, plotIndex, floor, preview, survey, geodes, wholeOnly, fix)
-		end))
+		end)
+		Pointer.show(spot)
+		lineCell = nil
+		if spot and ON_LINE[step.target] then
+			local onFloor, x, z = WorldConfig.worldToCell(plotIndex, spot.frame.Position + Vector3.yAxis)
+			if onFloor and x and z then
+				lineCell = { floor = onFloor, x = x, z = z }
+			end
+		end
 	else
+		lineCell = nil
 		Pointer.show(nil)
 	end
 
@@ -851,6 +889,7 @@ local function showBottleneck(plotIndex: number, preview: Preview.Preview): bool
 	places:unmark()
 	Store.setGuide(lineFor("track_broken", nil, nil), nil)
 	Pointer.show(brokenSpot(plotIndex, broken))
+	lineCell = { floor = broken.floor, x = broken.x, z = broken.z }
 	if lastId ~= "track_broken" then
 		lastId = "track_broken"
 		Cues.play("Step")
@@ -1078,6 +1117,7 @@ local function refresh()
 		places:unmark()
 		Store.setGuide(lineFor("track_broken", nil, nil), nil)
 		Pointer.show(brokenSpot(plotIndex, asked :: any))
+		lineCell = { floor = asked.floor, x = asked.x, z = asked.z }
 		if lastId ~= "track_broken" then
 			lastId = "track_broken"
 			Cues.play("Step")
@@ -1216,6 +1256,11 @@ function Guide.showBreak(plotIndex: number, floor: number, x: number, z: number)
 	askedBreak = { plotIndex = plotIndex, floor = floor, x = x, z = z }
 	breakUntil = os.clock() + TRACK_SECONDS
 	refresh()
+end
+
+-- The cell on a line that the guide's line is about now, for what else would say the same: see play/StuckLine.
+function Guide.line(): { floor: number, x: number, z: number }?
+	return lineCell
 end
 
 -- Stops pointing at a break that showBreak pointed at: it has been mended.

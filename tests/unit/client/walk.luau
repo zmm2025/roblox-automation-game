@@ -88,6 +88,8 @@ function walk.ask(preview: any, steps: { string }?, goal: any, changes: { [strin
 		bag = 0,
 		bagSize = 10,
 		cash = 1_000_000,
+		-- Long enough for a goal of so many to ask for the next one.
+		idle = 60,
 		drillPrice = if #Flow.freeNodes(preview, FLOOR) > 0 then PRICES.drill else nil,
 		forgePrice = PRICES.forge,
 		upgradePrice = PRICES.upgrade,
@@ -309,6 +311,7 @@ function walk.follow(world: any, quest: number, limit: number, rock: (free: { an
 		error(`{why}, on quest {quest}, after {table.concat(walked.steps, ", ")}`, 0)
 	end
 	local taken = 0
+	local wantsDrills = false
 	while true do
 		local def = Content.quests[FLOOR][quest]
 		local goal = def.goal
@@ -320,13 +323,7 @@ function walk.follow(world: any, quest: number, limit: number, rock: (free: { an
 		local asked = walk.ask(preview, def.steps, goal, if walked.cash then { cash = walked.cash } else nil)
 		local step = asked.step
 		if step == nil or step.id == "watch" then
-			if goal.kind == "have" and goal.id == "drill" then
-				-- The quest itself says what to do: 4 Drills.
-				local at = rock(Flow.freeNodes(preview, FLOOR))
-				walk.put(world, "drill", at.x, at.z)
-				walked.drills += 1
-				continue
-			elseif goal.kind == "have" then
+			if goal.kind == "have" then
 				fail(`it says nothing with too few of a {goal.id}`)
 			elseif not walk.sells(world, goal.item) then
 				-- Then it goes by what Mend finds, such as old items on a Belt that jam a machine.
@@ -349,6 +346,11 @@ function walk.follow(world: any, quest: number, limit: number, rock: (free: { an
 			end
 			quest += 1
 			continue
+		end
+		if goal.kind == "have" and goal.id == "drill" and not wantsDrills then
+			-- A Drill and a Belt for each, or two when one has to be turned.
+			wantsDrills = true
+			limit += 3 * goal.count
 		end
 		if SAVES[step.id] == nil then
 			taken += 1

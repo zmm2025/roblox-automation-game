@@ -67,7 +67,9 @@ local function look()
 		showingUntil = -math.huge
 		Guide.endBreak()
 	end
-	local picked = Stuck.pick(Stuck.track(seen, found, now), now, Orders.lastEdit, Store.buildActive())
+	-- What the guide's line is about already isn't said twice.
+	local breaks = Stuck.track(seen, found, now)
+	local picked = Stuck.pick(breaks, now, Orders.lastEdit, Store.buildActive(), Guide.line())
 	if not hasJoined() then
 		picked = nil
 	end
