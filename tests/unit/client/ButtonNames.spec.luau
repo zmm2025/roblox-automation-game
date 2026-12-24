@@ -88,6 +88,7 @@ local function game(): any
 		["src/client/build/Feeds.luau"] = {},
 		["src/client/build/BuildMode.luau"] = {},
 		["src/client/factory/Machines.luau"] = {},
+		["src/client/factory/FactoryView.luau"] = { sold = { Connect = function() end } },
 		["src/client/factory/FloorProps.luau"] = {},
 		["src/client/guide/Pointer.luau"] = {},
 		["src/client/play/Cues.luau"] = {},
@@ -199,6 +200,8 @@ local ROUND = {
 	"turn_part_tool",
 	"turn_part_aim",
 	"turn_part_carry",
+	"clear_belt_build",
+	"clear_belt_aim",
 }
 
 local GOALS: { any } = {
@@ -319,6 +322,7 @@ local function everyStep(): { Case }
 					for _, earns in { false, true } do
 						for _, cash in { 0, 1_000_000 } do
 							local state = {
+								goal = GOALS[2],
 								left = 5,
 								bag = 0,
 								bagSize = 10,
@@ -349,7 +353,7 @@ local function meant(case: Case, mode: string): { string }
 		-- One steps along the bar on a gamepad, or goes to More, or opens Build first.
 		return if mode == "gamepad"
 			then { "open Build", "nextslot", "select the HUD" }
-			else { "pick Slot1", "pick Slot2", "pick Slot3", "pick Slot6", "pick Slot8" }
+			else { "pick Slot1", "pick Slot2", "pick Slot3", "pick Slot4", "pick Slot6", "pick Slot8" }
 	elseif step.place then
 		return { "place" }
 	elseif step.id == "upgrade_part" then
