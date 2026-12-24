@@ -10,6 +10,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local Content = require(ReplicatedStorage.Shared.content.Content)
 local EconomyService = require(script.Parent.EconomyService)
 local FrameProbe = require(script.Parent.Parent.sim.FrameProbe)
+local Fresh = require(script.Parent.Parent.sim.Fresh)
 local Lookup = require(ReplicatedStorage.Shared.rules.Lookup)
 local Mining = require(ReplicatedStorage.Shared.rules.Mining)
 local Net = require(ServerScriptService.Net)
@@ -241,7 +242,7 @@ local sinceStepped = 0
 
 function VeinService.init()
 	PlayerData.loaded:Connect(function(player)
-		owners[player] = { veins = Mining.newVeins(math.random(0, 2 ^ 31 - 1), os.clock()), node = nil }
+		owners[player] = { veins = Mining.newVeins(Fresh.number(), os.clock()), node = nil }
 		-- Everyone else's, to see.
 		for other, state in owners do
 			local plotIndex = PlotService.getPlot(other)

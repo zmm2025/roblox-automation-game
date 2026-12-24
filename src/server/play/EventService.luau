@@ -12,6 +12,7 @@ local Content = require(ReplicatedStorage.Shared.content.Content)
 local EconomyService = require(script.Parent.EconomyService)
 local EventPay = require(ReplicatedStorage.Shared.rules.EventPay)
 local FrameProbe = require(script.Parent.Parent.sim.FrameProbe)
+local Fresh = require(script.Parent.Parent.sim.Fresh)
 local Grid = require(ReplicatedStorage.Shared.sim.Grid)
 local Hash = require(ReplicatedStorage.Shared.sim.Hash)
 local Lookup = require(ReplicatedStorage.Shared.rules.Lookup)
@@ -59,7 +60,7 @@ local MOST_IDS = 65_535
 
 local EventService = {}
 
-local schedule = Schedule.new(math.random(0, 2 ^ 31 - 1), os.clock())
+local schedule = Schedule.new(Fresh.number(), os.clock())
 -- When each player who is here arrived, on os.clock().
 local present: { [Player]: number } = {}
 -- Keeps each player's surprises apart. See rules/Calm.
