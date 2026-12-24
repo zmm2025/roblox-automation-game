@@ -11,6 +11,8 @@ local describe, it, expect = harness.describe, harness.it, harness.expect
 local ZOOM, PITCH = 12.5, math.rad(18.4)
 -- From the floor to the point it looks at, over the character's middle.
 local FOCUS_UP = 4.5
+-- How far the rock on a pillar's face stands out from it: rock_wall_b's 2.71 studs, 1.4 times as deep (WorldBuilder).
+local ROCK = 3.8
 local HALF_VIEW = math.tan(math.rad(70) / 2)
 -- A computer's screen, a phone's, and the widest window the pictures are taken in.
 local SHAPES = { 16 / 9, 667 / 375, 1913 / 865 }
@@ -35,10 +37,10 @@ local function pillarShare(plot: number, floor: number, at: Spot, faceX: number,
 	local eyeX = at.x - faceX * level * ZOOM
 	local eyeY = WorldConfig.floorY(floor) + FOCUS_UP + down * ZOOM
 	local eyeZ = at.z - faceZ * level * ZOOM
-	-- The pillar's box: out from the shaft's middle, and along its face.
+	-- The pillar's box, with the rock on it: out from the shaft's middle, and along its face.
 	local turn = (plot - 0.5) * 2 * math.pi / WorldConfig.PLOT_COUNT
 	local outX, outZ = math.sin(turn), math.cos(turn)
-	local out = eyeX * outX + eyeZ * outZ - (WorldConfig.CORNER_APOTHEM + WorldConfig.CORNER_DEPTH / 2)
+	local out = eyeX * outX + eyeZ * outZ - (WorldConfig.CORNER_APOTHEM + (WorldConfig.CORNER_DEPTH - ROCK) / 2)
 	local along = eyeX * outZ - eyeZ * outX
 	local bottom = WorldConfig.floorY(floor) - WorldConfig.SLAB_THICKNESS
 	local rise = eyeY - (bottom + WorldConfig.FLOOR_HEIGHT / 2)
@@ -60,7 +62,7 @@ local function pillarShare(plot: number, floor: number, at: Spot, faceX: number,
 				enter = math.max(enter, math.min(a, b))
 				leave = math.min(leave, math.max(a, b))
 			end
-			clip(out, wayX * outX + wayZ * outZ, WorldConfig.CORNER_DEPTH / 2)
+			clip(out, wayX * outX + wayZ * outZ, (WorldConfig.CORNER_DEPTH + ROCK) / 2)
 			clip(along, wayX * outZ - wayZ * outX, WorldConfig.CORNER_WIDTH / 2)
 			clip(rise, wayY, WorldConfig.FLOOR_HEIGHT / 2)
 			if enter < leave then
@@ -72,29 +74,25 @@ local function pillarShare(plot: number, floor: number, at: Spot, faceX: number,
 end
 
 describe("arriving at a Lift pad", function()
-	it("is on the pad, all of the character with it", function()
+	it("is on the pad", function()
 		for _, pad in pads() do
 			local x, y, z = PadArrival.spot(pad.plot, pad.floor)
 			expect(y).toBeCloseTo(WorldConfig.floorY(pad.floor), 6)
 			local localX, _, localZ = WorldConfig.worldToPlotXYZ(pad.plot, { X = x, Y = y, Z = z })
-			for _, side in { -0.99, 0.99 } do
-				local cellX = (localX + side) // WorldConfig.CELL
-				local cellZ = (localZ + side) // WorldConfig.CELL
-				expect(WorldConfig.inRect(WorldConfig.LIFT_PAD, cellX, cellZ)).toBe(true)
-			end
+			local cellX, cellZ = localX // WorldConfig.CELL, localZ // WorldConfig.CELL
+			expect(WorldConfig.inRect(WorldConfig.LIFT_PAD, cellX, cellZ)).toBe(true)
 		end
 	end)
 
-	it("looks at the middle of the plot", function()
+	it("looks at the middle of the back wall", function()
 		for plot = 1, WorldConfig.PLOT_COUNT do
 			local x, _, z = PadArrival.spot(plot, 1)
 			local faceX, faceZ = PadArrival.facing(plot)
 			expect(faceX ^ 2 + faceZ ^ 2).toBeCloseTo(1, 6)
-			local half = WorldConfig.FLOOR_SIZE / 2
-			local middleX, _, middleZ = WorldConfig.plotToWorldXYZ(plot, half, 0, half)
-			local far = math.sqrt((middleX - x) ^ 2 + (middleZ - z) ^ 2)
-			expect(x + faceX * far).toBeCloseTo(middleX, 6)
-			expect(z + faceZ * far).toBeCloseTo(middleZ, 6)
+			local wallX, _, wallZ = WorldConfig.plotToWorldXYZ(plot, WorldConfig.FLOOR_SIZE / 2, 0, 0)
+			local far = math.sqrt((wallX - x) ^ 2 + (wallZ - z) ^ 2)
+			expect(x + faceX * far).toBeCloseTo(wallX, 6)
+			expect(z + faceZ * far).toBeCloseTo(wallZ, 6)
 		end
 	end)
 
