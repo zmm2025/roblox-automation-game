@@ -113,7 +113,7 @@ function Modal.View(props: Props): any
 	end)
 	Vide.cleanup(forget)
 
-	return New("Frame")({
+	local modal: Frame = New("Frame")({
 		Name = "Modal",
 		BackgroundTransparency = 1,
 		Size = UDim2.fromScale(1, 1),
@@ -212,6 +212,13 @@ function Modal.View(props: Props): any
 			}),
 		}),
 	})
+	-- Vide only takes a closed window out of the game. Its buttons and lists have listeners that refer to them and to the
+	-- window, so unless it is destroyed it stays in memory for the rest of the session, and so does every other one that
+	-- is opened. Deferred, as Vide takes it out after this.
+	Vide.cleanup(function()
+		task.defer(modal.Destroy, modal)
+	end)
+	return modal
 end
 
 return Modal

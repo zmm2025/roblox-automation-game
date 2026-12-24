@@ -91,11 +91,11 @@ local function questsOf(layer: number): { Quest }
 	return Content.quests[layer] or {}
 end
 
--- A quest's goal. It sells less on a layer that was cleared before a Recore. A `have` goal stays as it is: the plot is
--- built again from its blueprints.
-function Progress.goal(state: State, layer: number, number: number): Quests.Goal
+-- A quest's goal, for a player who had cleared the layers down to `cleared` before a Recore. It sells less on those. A
+-- `have` goal stays as it is: the plot is built again from its blueprints. Clients use this too, for what they show.
+function Progress.goalOf(layer: number, number: number, cleared: number): Quests.Goal
 	local goal = questsOf(layer)[number].goal
-	if layer <= state.cleared and goal.kind ~= "have" then
+	if layer <= cleared and goal.kind ~= "have" then
 		local smaller = table.clone(goal)
 		smaller.count = math.ceil(goal.count * Content.tuning.recore.questPermille / 1000)
 		-- A belt-only goal teaches the first Drill. After a Recore the floor is built again with its Forges, which turn
@@ -106,9 +106,9 @@ function Progress.goal(state: State, layer: number, number: number): Quests.Goal
 	return goal
 end
 
--- Whether a layer still needs more Recores than there have been.
-local function isShut(state: State, layer: number): boolean
-	return (Content.tuning.recore.needed[layer] or 0) > state.recores
+-- A quest's goal for a player as they are now.
+function Progress.goal(state: State, layer: number, number: number): Quests.Goal
+	return Progress.goalOf(layer, number, state.cleared)
 end
 
 -- Whether a layer's quests are all done.
@@ -117,11 +117,12 @@ function Progress.isLayerDone(state: State, layer: number): boolean
 	return reached ~= nil and reached.quest > #questsOf(layer)
 end
 
--- What a quest unlocks now. A layer that needs a Recore first doesn't open, and the quest offers the Recore instead.
-local function unlocksOf(state: State, quest: Quest): { Quests.Unlock }
+-- What a quest unlocks for a player who has done this many Recores. A layer that needs more of them doesn't open, and the
+-- quest offers the Recore instead. Clients use this too, for what they show.
+function Progress.unlocksOf(quest: Quest, recores: number): { Quests.Unlock }
 	local shut = false
 	for _, entry in quest.unlocks do
-		if entry.kind == "breakthrough" and isShut(state, entry.layer) then
+		if entry.kind == "breakthrough" and (Content.tuning.recore.needed[entry.layer] or 0) > recores then
 			shut = true
 		end
 	end
@@ -146,7 +147,7 @@ function Progress.active(state: State): Active?
 		layer = state.deepest,
 		number = layer.quest,
 		goal = Progress.goal(state, state.deepest, layer.quest),
-		unlocks = unlocksOf(state, quest),
+		unlocks = Progress.unlocksOf(quest, state.recores),
 		sold = layer.sold,
 		met = layer.met == true,
 	}
@@ -162,7 +163,7 @@ function Progress.readyLayer(state: State): number?
 	if last == nil then
 		return nil
 	end
-	for _, entry in unlocksOf(state, last) do
+	for _, entry in Progress.unlocksOf(last, state.recores) do
 		if entry.kind == "breakthrough" then
 			return entry.layer
 		end

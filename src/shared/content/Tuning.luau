@@ -28,7 +28,14 @@ local Tuning = {
 	-- What generators burn, and for how many ticks.
 	fuels = { magma_cell = 200, bolt_crystal = 400 },
 	-- Away for less than this, the Offline Vault stays empty.
-	vault = { leastSeconds = 60 },
+	vault = {
+		leastSeconds = 60,
+		-- The offline rate is the mean of the last ten minutes, or of the last two if that is more, so that a factory just
+		-- made better counts. But it is never more than this many times the ten minutes, in permille: a player could let
+		-- belts fill up, sell it all just before leaving, and be paid for the burst the whole time they are away. At less
+		-- than this, new players who come for a few minutes at a time are paid too little, as their income grows so fast.
+		mostOfLongPermille = 3_000,
+	},
 	-- How long after an overcharge or an event has run a factory fast the offline rate still leaves out what it earns:
 	-- the extra goods are on the belts by then, and sell in this time.
 	boostTailSeconds = 30,

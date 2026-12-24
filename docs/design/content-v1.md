@@ -48,7 +48,7 @@ Everything here is data, not code: items, buildings, recipes, nodes, quests, and
 | `prismatic` (Prismatic) | 500 | 100 min |
 | `voidheart` (Cosmic) | 5,000 | 17 h |
 
-Variants are rolled by the server on a per-plot clock (exponential waiting times scaled by the player's luck) and applied to a random active drill's next item (whatever it produces next, including a Bolt Crystal on a mixed vein). The guaranteed first Shiny is forced onto the next ore when layer-1 Core Quest 3 reaches 5 of 10 Sun Bars (`sunstone_bar`), so the player sees it ride through the Forge and keep its shine.
+Variants are rolled by the server on a per-plot clock (exponential waiting times scaled by the player's luck) and applied to a random active drill's next item (whatever it produces next, including a Bolt Crystal on a mixed vein). The guaranteed first Shiny is forced onto the next ore when layer-1 Core Quest 3 reaches 5 of 10 Sun Bars (`sunstone_bar`), so the player sees it ride through the Forge and keep its shine. A player who leaves before a Drill has dug it gets it on their next visit, once the title has gone and the Offline Vault has been collected. A Drill takes one variant at a time, so with more due than there are free Drills, the rest wait.
 
 ## 3. Buildings
 
@@ -170,7 +170,7 @@ Each quest has one goal: `sell {item, count, by?}` (with `by = "belt"`, only wha
 The numbers are in `content/Events.luau`.
 
 - **Rush Quests:** `270-330 s`~ after the last one's time ran out (or would have, if it was won early), an optional quest to sell N of the item the factory earns most from, in `180 s`. Only an item sold in each quarter of the last minute counts, so a rare drop sold once is never asked for, and every Gem counts as one item, "any Gem", valued as the cheapest Gem. It ends early on a Recore, and when nothing it asks for has sold for a minute; the client also clears one whose time is up even if the server's word is lost, and a player who rejoins never sees an old one. N is what the factory sold in the last minute, at that pace for the 3 minutes, times `0.95`, rounded up to a tidy number (at least `5`). An engaged player finishes it by keeping the factory running and pushing a little; one that runs out turns grey and says "Rush Quest missed" for `3 s`, with no penalty. Never in a new player's first `180 s`, nor while the guide is teaching layer 1, nor while an overcharge or Overdrive has the factory running fast or in the minute after, since that pace would ask for too many and pay too much. Pays Cash equal to `150 s` of the plot's income, rounded down to two figures from $1,000 up, and `3` Sparks.
-- **Server events:** every `600 s`, the first `300 s` after the server starts, one of these at random, never the same twice in a row. Each pays `5` Sparks for taking part when it ends, with its own small notice: everyone in the server for Gold Rush and Overdrive, and those who hit something for the other two, but never anyone who already got the Giant Geode's prize.
+- **Server events:** every `600 s`, the first `300 s` after the server starts, one of these at random, never the same twice in a row. Each pays `5` Sparks for taking part when it ends, with its own small notice: everyone in the server for Gold Rush and Overdrive, and those who hit something for the other two, but never anyone who already got the Giant Geode's prize. A player who wasn't told of the event is paid without the notice.
 
 | Event | Lasts | What it does |
 | --- | --- | --- |
@@ -316,6 +316,7 @@ Principles carried over from layers 1-3:
 | Offline earnings rate (base) | 50% |
 | Offline earnings cap (base) | 8 h |
 | Offline Vault minimum away time | 60 s |
+| Most the last 2 minutes can raise the offline rate over the last 10 | x3 |
 | Left out of the offline rate after an overcharge or Overdrive ends | 30 s |
 | Collection luck bonus | +1% variant luck per 10 Collection entries found |
 | Friend Boost per friend | +10% cash and +10% variant luck |
