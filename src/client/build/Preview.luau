@@ -23,6 +23,7 @@ export type Building = {
 	rot: number,
 	tier: number,
 	config: number,
+	paused: boolean?,
 	-- The way a bridge's second lane goes, for one that isn't placed yet.
 	cross: number?,
 }
@@ -153,6 +154,7 @@ local function change(self: Preview, id: number, after: any): Building?
 		rot = before.rot,
 		tier = before.tier,
 		config = before.config,
+		paused = before.paused,
 	}
 	for key, value in after do
 		updated[key] = value
@@ -175,6 +177,7 @@ function Preview.run(self: Preview, command: Types.Command): Building?
 			rot = command.rot,
 			tier = command.tier or 1,
 			config = command.config or 0,
+			paused = command.paused,
 		}
 		self.nextId -= 1
 		self.changed[building.id] = building
@@ -192,6 +195,8 @@ function Preview.run(self: Preview, command: Types.Command): Building?
 		return change(self, command.id, { tier = command.tier })
 	elseif command.kind == "Configure" and command.config then
 		return change(self, command.id, { config = command.config })
+	elseif command.kind == "Pause" then
+		return change(self, command.id, { paused = command.paused })
 	end
 	return nil
 end
