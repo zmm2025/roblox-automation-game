@@ -1,8 +1,7 @@
 --!strict
 -- Plays the game as one persona and writes the report as JSON. Run with: node scripts/balance.mjs
---   lune run tools/balance/play <persona> <seed> <out.json> [layouts] [last layer]
--- With `layouts`, it also draws each floor as it ended up, at <layouts>1.svg and so on. With a last layer, it stops on
--- breaking through from it. Give "-" for no layouts.
+--   lune run tools/balance/play <persona> <seed> <out.json> [layouts]
+-- With `layouts`, it also draws each floor as it ended up, at <layouts>1.svg and so on.
 
 local fs = require("@lune/fs")
 local process = require("@lune/process")
@@ -13,10 +12,9 @@ local Content = require("../../src/shared/content/Content")
 local draw = require("../sim/draw")
 
 local persona, seed, out = process.args[1], process.args[2], process.args[3]
-local layouts = if process.args[4] == "-" then nil else process.args[4]
-local lastLayer = tonumber(process.args[5])
+local layouts = process.args[4]
 
-local bot = Bot.new(persona, tonumber(seed) or 1, lastLayer)
+local bot = Bot.new(persona, tonumber(seed) or 1)
 fs.writeFile(out, serde.encode("json", bot:play()))
 
 if layouts then

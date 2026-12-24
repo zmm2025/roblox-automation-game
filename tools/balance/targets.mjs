@@ -54,9 +54,6 @@ const seconds = (value) => `${value < 10 ? value.toFixed(1) : Math.round(value)}
 const percent = (value) => `${Math.round(value * 100)}%`;
 const ratio = (value) => `${value.toFixed(2)}x`;
 
-/** The layers that the short games play. Every target on a deeper layer uses only the whole games. */
-export const SHORT_LAYERS = 3;
-
 /** A target for each layer, or for each from `first`. `limits` has each one's least and most. */
 const perLayer = (name, limits, show, measure, first = 1) =>
 	limits.map(([min, max], i) => ({
@@ -64,7 +61,6 @@ const perLayer = (name, limits, show, measure, first = 1) =>
 		min,
 		max,
 		show,
-		deep: first + i > SHORT_LAYERS,
 		measure: (games) => measure(games, first + i),
 	}));
 
@@ -95,8 +91,7 @@ export const spareCash = (report, layer) => {
 };
 
 // `measure` gets the reports of one seed's games: { active, casual, idle }. Luck decides a lot in one game, so the
-// middle seed has to meet a target, or every seed if it has `always`. A `deep` target goes past the short games' layers,
-// so it only counts the whole games.
+// middle seed has to meet a target, or every seed if it has `always`.
 const TARGETS = [
 	{ name: "First sale", measure: ({ active }) => active.firstSale, max: 30, show: clock },
 	{ name: "First automatic sale", measure: ({ active }) => active.firstAutoSale, max: 90, show: clock },
@@ -124,14 +119,13 @@ const TARGETS = [
 	...perLayer("Casual's time next to active's", Array(6).fill([undefined, 1.6]), ratio, ({ active, casual }, layer) =>
 		timeOn(casual, layer) / timeOn(active, layer),
 	),
-	{ name: "Recore 1 back to layer 4", measure: ({ active }) => timeBack(active), max: 20 * MINUTE, show: clock, deep: true },
+	{ name: "Recore 1 back to layer 4", measure: ({ active }) => timeBack(active), max: 20 * MINUTE, show: clock },
 	{
 		name: "Core Shards from Recore 1",
 		measure: ({ active }) => active.recores[0]?.shards,
 		min: 13,
 		max: 15,
 		show: number,
-		deep: true,
 	},
 	...perLayer("Middle gap between purchases", GAP_LIMITS.map((max) => [0, max]), seconds, ({ active }, layer) =>
 		middle(gapsOn(active, layer)),
@@ -145,7 +139,6 @@ const TARGETS = [
 		max: 180,
 		show: seconds,
 		always: true,
-		deep: true,
 	},
 	{
 		name: "Longest gap, idle",
@@ -153,7 +146,6 @@ const TARGETS = [
 		max: 300,
 		show: seconds,
 		always: true,
-		deep: true,
 	},
 	{
 		name: "Longest with nothing left to buy, active and casual",
@@ -195,7 +187,6 @@ const TARGETS = [
 		max: 20,
 		show: seconds,
 		always: true,
-		deep: layer > SHORT_LAYERS,
 	})),
 	...perLayer("Cash mined by hand", Array(4).fill([0, 0.3]), percent, ({ active }, layer) => byHand(active, layer), 3),
 	...perLayer(
@@ -212,7 +203,6 @@ const TARGETS = [
 		max: 3,
 		show: ratio,
 		always: true,
-		deep: layer > SHORT_LAYERS,
 	})),
 	...perLayer("Active's cash a minute next to idle's", Array(5).fill([1.3, undefined]), ratio, activeOverIdle, 2),
 	// A player who only builds, and raises a Level only when nothing else is left to buy or a quest asks, takes at least
@@ -234,15 +224,11 @@ function wanted({ min, max, show }) {
 	return `${show(min)} to ${show(max)}`;
 }
 
-/**
- * Measures every target. `games` has the reports of each seed: { active, casual, idle }, and `whole` if they played the
- * whole game rather than the first few layers.
- */
+/** Measures every target. `games` has the reports of each seed: { active, casual, idle }. */
 export function judge(games) {
 	return TARGETS.map((target) => {
-		const counted = target.deep ? games.filter(({ whole }) => whole) : games;
 		// Something that never happened counts as taking forever.
-		const values = counted.map((each) => target.measure(each) ?? Infinity).sort((a, b) => a - b);
+		const values = games.map((each) => target.measure(each) ?? Infinity).sort((a, b) => a - b);
 		const fits = (value) => value >= (target.min ?? -Infinity) && value <= (target.max ?? Infinity);
 		const value = values[Math.floor((values.length - 1) / 2)];
 		const show = (each) => (Number.isFinite(each) ? target.show(each) : "never");
