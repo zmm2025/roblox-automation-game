@@ -99,14 +99,27 @@ local function remove(plot: Plot, id: number): string
 	return OK
 end
 
--- Empties a building and puts it down again, keeping what isn't an item.
+-- Whether two drills dig the same: one ore, or the same mixed vein.
+local function digSame(a: Model.Station, b: Model.Station): boolean
+	local first, second = a.cycle, b.cycle
+	if first == nil or second == nil then
+		return first == second and a.item == b.item
+	end
+	return table.concat(first, " ") == table.concat(second, " ")
+end
+
+-- Empties a building and puts it down again, keeping what isn't an item. A variant due on a drill is for the ore it was
+-- on: it stays with its item on the same ore, and is lost on another, or a player could carry it to a dearer one.
 local function resettle(plot: Plot, building: Building)
 	local before = building.station
 	Model.settle(plot, building)
 	local after = building.station
 	if before and after then
 		after.boosts = before.boosts
-		after.nextVariant = before.nextVariant
+		if digSame(before, after) then
+			after.nextVariant = before.nextVariant
+			after.step = before.step
+		end
 		after.crafts = before.crafts
 	end
 	note(plot, "Changed", building.id)

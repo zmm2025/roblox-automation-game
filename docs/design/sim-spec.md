@@ -109,7 +109,7 @@ Plot-level integers are changed only by commands:
   - **Generator tiers and fuel:** `boostPermille` is set for each tier in content data (Level 1 `50`, Level 2 `100`, Level 3 `150`). A content table, `fuels`, gives the `burnTicks` of each item that burns (`magma_cell = 200`, `bolt_crystal = 400`). A Generator holds 2 items of fuel besides the one burning, and refuses everything else.
 - **Timed boosts:** `Boost {buildingIds, permille, untilTick}` (`permille` is at least `1000`) multiplies specific buildings (for hand-triggered overcharge and events). Timed boosts stack multiplicatively with each other, with `speedPermille`, and with the power boost, capped at x8 total (`8000` permille):
   - Effective speed = `min(8000, speedPermille x (1000 + powerBoostPermille) / 1000 x product(activeBoostPermille / 1000))` (integer arithmetic).
-- **Next-item variants:** `SetNextVariant {drillId, variant}` makes that drill's next produced item the given variant. If one is already pending, the drill keeps the rarer of the two. The server decides when (time-based luck); the sim only obeys.
+- **Next-item variants:** `SetNextVariant {drillId, variant}` makes that drill's next produced item the given variant. If one is already pending, the drill keeps the rarer of the two. Moving the drill to a node with the same ore, or turning it, keeps the variant (and, on a mixed vein, the drill's place in the cycle); moving it to another ore loses it, so that it can't be carried to a dearer one. The server decides when (time-based luck); the sim only obeys.
 
 ## 6. Commands
 

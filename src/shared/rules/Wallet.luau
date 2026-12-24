@@ -198,10 +198,13 @@ local function meanOfTens(rate: Rate, count: number): number
 	return if time > 0 then total / math.max(time, LIVE_SECONDS) else 0
 end
 
--- The rate to save when a player leaves: the mean of the last two minutes or of the last ten, whichever is more.
+-- The rate to save when a player leaves: the mean of the last two minutes or of the last ten, whichever is more, up to
+-- a limit over the ten. See Tuning.vault.
 function Wallet.offlineRate(rate: Rate, now: number): number
 	moveTo(rate, now)
-	return math.max(meanOfTens(rate, SHORT_TENS), meanOfTens(rate, TENS))
+	local long = meanOfTens(rate, TENS)
+	local most = long * Content.tuning.vault.mostOfLongPermille / 1000
+	return math.max(long, math.min(meanOfTens(rate, SHORT_TENS), most))
 end
 
 -- What the Offline Vault pays for time away.

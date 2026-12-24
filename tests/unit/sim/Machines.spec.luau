@@ -696,6 +696,43 @@ describe("variants", function()
 		simkit.steps(world, 45)
 		expect(world:drainStats(1).soldCount).toEqual({ ore = { golden = 1, none = 1 } })
 	end)
+
+	-- What a drill with a golden item due digs once it is moved, and with what variant.
+	local function movedTo(nodes: { any }, x: number, rot: number, before: number?): Types.Counts
+		local world = simkit.world(simkit.content(nodes), { put("drill", 4, 4, S) })
+		local id = simkit.id(world, 4, 4)
+		simkit.steps(world, before or 0)
+		world:drainStats(1)
+		world:apply(1, { kind = "SetNextVariant", drillId = id, variant = "golden" })
+		world:apply(1, { kind = "Move", id = id, floor = 1, x = x, z = 4, rot = rot })
+		local counts: Types.Counts = {}
+		while next(counts) == nil do
+			world:step()
+			counts = world:drainStats(1).produced
+		end
+		return counts
+	end
+
+	it("can't be carried to another ore by moving the drill", function()
+		local nodes =
+			{ { x = 4, z = 4, item = "ore" }, { x = 8, z = 4, item = "geode" }, { x = 12, z = 4, item = "ore" } }
+		expect(movedTo(nodes, 8, S)).toEqual({ geode = { none = 1 } })
+		expect(movedTo(nodes, 12, S)).toEqual({ ore = { golden = 1 } })
+		expect(movedTo(nodes, 4, E)).toEqual({ ore = { golden = 1 } })
+	end)
+
+	it("stay on the item they were for when a drill moves on a mixed vein", function()
+		local cycle = { "geode", "ore", "ore" }
+		local nodes = {
+			{ x = 4, z = 4, item = "ore", cycle = cycle },
+			{ x = 8, z = 4, item = "ore", cycle = table.clone(cycle) },
+			{ x = 12, z = 4, item = "ore" },
+		}
+		-- One geode is dug first, so an ore is next.
+		expect(movedTo(nodes, 4, E, 35)).toEqual({ ore = { golden = 1 } })
+		expect(movedTo(nodes, 8, S, 35)).toEqual({ ore = { golden = 1 } })
+		expect(movedTo(nodes, 12, S, 35)).toEqual({ ore = { none = 1 } })
+	end)
 end)
 
 describe("rolled outputs", function()
