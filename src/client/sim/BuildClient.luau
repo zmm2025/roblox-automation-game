@@ -30,7 +30,7 @@ export type Request = typeof(setmetatable(
 		plotIndex: number,
 		-- Sent, then Refused, or Accepted and then Applied once it shows in the player's copy of their factory.
 		status: "Sent" | "Refused" | "Accepted" | "Applied",
-		-- Why it was refused, or "Ok". Nil until it's answered. "NoAnswer" when the server never did.
+		-- Why it was refused, or "Ok". Nil until it's answered. "NoAnswer" when it was given up: see checkLost.
 		reason: string?,
 		-- The server's tick that it happens on, once accepted.
 		tick: number?,
@@ -55,8 +55,10 @@ BuildClient.applied = (Signal.new() :: any) :: Event<Request>
 
 local wire = Wire.new(Content)
 local lastId = 0
--- Requests that are Sent, by id, and that are Accepted.
+-- Requests that are Sent, by id, and those given up, which the server may still answer.
 local sent: { [number]: Request } = {}
+local givenUp: { [number]: Request } = {}
+-- Those that are Accepted, in the order that the server does them.
 local accepted: { Request } = {}
 
 -- Calls back with the server's answer, straight away if there is one already.
@@ -69,7 +71,7 @@ function Request.onAnswer(self: Request, handler: (ok: boolean, reason: string) 
 end
 
 -- Calls back once the player's copy of their factory has the change, straight away if it does already. Never, when the
--- request is refused.
+-- server refuses it. One that was given up can still get here, after its handlers heard "NoAnswer".
 function Request.onApplied(self: Request, handler: () -> ())
 	if self.status == "Applied" then
 		task.spawn(handler)
@@ -101,16 +103,20 @@ end
 
 -- Finds what has reached the player's copy of their factory.
 local function checkApplied()
-	for i = #accepted, 1, -1 do
-		local request = accepted[i]
-		if SimClient.hasRun(request.plotIndex, request.tick :: number) then
-			table.remove(accepted, i)
-			request.status = "Applied"
-			for _, handler in request.appliedHandlers do
-				task.spawn(handler)
-			end
-			BuildClient.applied:Fire(request)
+	local waiting: { Request } = {}
+	local applied: { Request } = {}
+	for _, request in accepted do
+		local hasRun = SimClient.hasRun(request.plotIndex, request.tick :: number)
+		table.insert(if hasRun then applied else waiting, request)
+	end
+	accepted = waiting
+	-- First things first, as Undo takes back the last.
+	for _, request in applied do
+		request.status = "Applied"
+		for _, handler in request.appliedHandlers do
+			task.spawn(handler)
 		end
+		BuildClient.applied:Fire(request)
 	end
 end
 
@@ -197,8 +203,7 @@ function BuildClient.clearBelt(id: number, whole: boolean): Request
 end
 
 -- Gives up on requests that the server isn't going to answer, as if it had refused them. It is never sent again, so
--- nothing is built or paid for twice. If the server only had it late and does it after all, it shows like anything else
--- the server does, and the answer is ignored.
+-- nothing is built or paid for twice. If the server only had it late and does it after all, it is Applied like any other.
 local function checkLost(dt: number)
 	if next(sent) == nil or SimClient.silence() > SILENT_SECONDS then
 		return
@@ -215,6 +220,7 @@ local function checkLost(dt: number)
 	end)
 	for _, request in lost do
 		sent[request.requestId] = nil
+		givenUp[request.requestId] = request
 		answer(request, false, "NoAnswer")
 		-- Whatever became of it, the plot is right after this.
 		SimClient.resync(request.plotIndex)
@@ -237,6 +243,16 @@ function BuildClient.start()
 			end
 			answer(request, message.ok, message.reason)
 			checkApplied()
+			return
+		end
+		local late = givenUp[message.requestId]
+		if late then
+			givenUp[message.requestId] = nil
+			if message.ok then
+				late.tick = message.tick
+				table.insert(accepted, late)
+				checkApplied()
+			end
 		end
 	end)
 	RunService.Heartbeat:Connect(checkLost)

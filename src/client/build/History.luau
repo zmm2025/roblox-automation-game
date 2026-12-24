@@ -74,6 +74,14 @@ function History.pop(self: History): Step?
 	return table.remove(self.steps)
 end
 
+-- Takes off a step wherever it is, if it's there.
+function History.remove(self: History, step: Step)
+	local at = table.find(self.steps, step)
+	if at then
+		table.remove(self.steps, at)
+	end
+end
+
 function History.count(self: History): number
 	return #self.steps
 end

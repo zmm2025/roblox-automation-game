@@ -94,6 +94,23 @@ describe("Orders", function()
 	end)
 end)
 
+describe("builds the server does on the same tick", function()
+	it("are undone last one first", function()
+		local session, orders, forge = start()
+		local id = forge().id
+		orders.send({ { kind = "SetTier", id = id, tier = 2 } })
+		orders.send({ { kind = "Remove", id = id } })
+		session:run(1)
+		expect(forge()).toBe(nil)
+		orders.undo()
+		session:run(1)
+		expect(forge().tier).toBe(2)
+		orders.undo()
+		session:run(1)
+		expect(forge().tier).toBe(1)
+	end)
+end)
+
 describe("a build request that is never answered", function()
 	-- A player with some cash, what their client foresees at the moment, and a way to hold back what it sends.
 	local function begin(): any
@@ -212,6 +229,93 @@ describe("a build request that is never answered", function()
 		expect(orders.owed()).toBe(0)
 		local client = game.player.client("src/client/sim/SimClient")
 		expect(#client.layout(1)).toBe(1)
+	end)
+
+	-- Where the plot's belts are, along x.
+	local function belts(game: any): { number }
+		local found = {}
+		for _, building in game.built() do
+			table.insert(found, building.x)
+		end
+		table.sort(found)
+		return found
+	end
+
+	it("can be undone when the server did it late", function()
+		local game = begin()
+		local session, orders = game.session, game.orders
+		orders.send({ belt(2) })
+		session:run(1)
+		game.hold()
+		orders.send({ belt(3) })
+		session:run(10.5)
+		expect(game.refused).toEqual({ "NoAnswer" })
+		game.letGo(true)
+		session:run(1)
+		expect(belts(game)).toEqual({ 2, 3 })
+		orders.undo()
+		session:run(1)
+		expect(belts(game)).toEqual({ 2 })
+		orders.undo()
+		session:run(1)
+		expect(belts(game)).toEqual({})
+	end)
+
+	it("goes on the undo list in the order the server did things", function()
+		local game = begin()
+		local session, orders = game.session, game.orders
+		game.hold()
+		orders.send({ belt(2) })
+		session:run(10.5)
+		-- Two more are on their way, and then the server gets all three.
+		orders.send({ belt(3) })
+		orders.send({ belt(4) })
+		session:run(1)
+		game.letGo(true)
+		session:run(1)
+		expect(belts(game)).toEqual({ 2, 3, 4 })
+		for left = 2, 0, -1 do
+			orders.undo()
+			session:run(1)
+			expect(#belts(game)).toBe(left)
+			expect(belts(game)[left]).toBe(if left > 0 then left + 1 else nil)
+		end
+	end)
+
+	it("doesn't leave Undo stuck when it was an undo that the server did late", function()
+		-- Pressed again after it shows, and before.
+		for _, isEager in { false, true } do
+			local game = begin()
+			local session, orders = game.session, game.orders
+			local sim = session.server("src/server/sim/SimService")
+			orders.send({ belt(2) })
+			session:run(1)
+			orders.send({ belt(3) })
+			session:run(1)
+			orders.send({ { kind = "Remove", id = sim.world():buildingAt(1, 1, 3, 22).id } })
+			session:run(1)
+			expect(belts(game)).toEqual({ 2 })
+			game.hold()
+			orders.undo()
+			session:run(10.5)
+			expect(game.refused).toEqual({ "NoAnswer" })
+			if isEager then
+				orders.undo()
+				session:run(0.5)
+			end
+			game.letGo(true)
+			session:run(1)
+			expect(belts(game)).toEqual({ 2, 3 })
+			-- Goes on to the steps before.
+			orders.undo()
+			session:run(1)
+			expect(belts(game)).toEqual({ 2 })
+			orders.undo()
+			session:run(1)
+			expect(belts(game)).toEqual({})
+			expect(game.ghosts.count).toBe(0)
+			expect(orders.owed()).toBe(0)
+		end
 	end)
 
 	it("isn't given up while nothing at all comes from the server", function()
