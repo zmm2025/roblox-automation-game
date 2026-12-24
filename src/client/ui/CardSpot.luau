@@ -16,7 +16,8 @@ CardSpot.GAP = 18
 -- From the edges of the screen, and from the HUD.
 CardSpot.EDGE = 8
 
--- `over` is set where the card had to go over the pointer: see CardSpot.pointer.
+-- `over` is set where the card had to go over the pointer (see CardSpot.pointer), or a picked building's over the HUD
+-- because its picker and a notice leave it no room (see CardSpot.building).
 export type Spot = { left: number, top: number, over: boolean? }
 -- A point or a size.
 export type Point = { x: number, y: number }
@@ -212,6 +213,10 @@ function CardSpot.building(hud: Hud, size: Point, ghost: Rect?): Spot
 	local clearOfPicker = if hud.picker and hud.compact then overPicker(hud, size, places, obstacles) else nil
 	if clearOfPicker then
 		return clearOfPicker
+	elseif hud.picker and hud.compact then
+		local spot = pick(hud, obstacles, size, places)
+		spot.over = true
+		return spot
 	elseif ghost == nil or not hud.compact then
 		return pick(hud, obstacles, size, places)
 	end

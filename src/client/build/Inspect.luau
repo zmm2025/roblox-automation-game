@@ -85,7 +85,8 @@ local offer = Vide.source(nil :: UpgradeOffer.Offer?)
 -- Whether the machine the card is about is paused, or nil for no Pause button.
 local paused = Vide.source(nil :: boolean?)
 -- While building on a phone, the part card steps aside when there is no room for both it and a find or a reward in the
--- notices' column, or a banner, which matter more and are gone in a few seconds, or a picker's choices.
+-- notices' column, or a banner, which matter more and are gone in a few seconds, or a picker's choices. A picked
+-- building's does too where a notice over its picker leaves it only a place over the build bar or other buttons.
 local aside = Vide.source(false)
 local frame: Frame? = nil
 
@@ -628,7 +629,7 @@ local function place(subject: Subject, held: boolean)
 		-- Low on the left, clear of the ghost it is about in the middle.
 		spot = CardSpot.building(hud, size, if hud.compact then ghostArea() else nil)
 		lastSpot, lastFrom = nil, nil
-		local over = false
+		local over = spot.over == true
 		if hud.compact then
 			local at = { left = spot.left, top = spot.top, right = spot.left + size.x, bottom = spot.top + size.y }
 			local banner = if Store.banner() then hud.placed.banner else nil

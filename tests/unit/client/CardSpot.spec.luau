@@ -158,6 +158,45 @@ describe("CardSpot", function()
 		end)
 
 		if screen.touch and screen.height < 600 then
+			it(`says so when a notice leaves a picked building's card no room, on {screen.name}`, function()
+				for _, cardWidth in { 0, 1000 } do
+					local hud = hudFor(screen, true, cardWidth)
+					local done = HudLayout.hammer(hud.compact, hud.screen.x, hud.screen.y, hud.jump)
+					for _, isSorter in { true, false } do
+						local picker = HudLayout.picker(
+							hud.placed,
+							done.right - HudLayout.of(hud.compact).hammer,
+							PickerLayout.size(hud.compact, isSorter)
+						) :: HudLayout.Rect
+						hud.picker = picker
+						-- From a low toast to a card taller than any there is.
+						for _, tall in { 28, 42, 68, 100, 140 } do
+							local middle = (picker.left + picker.right) / 2
+							local notice = {
+								left = middle - 147,
+								top = picker.top - 4 - tall,
+								right = middle + 147,
+								bottom = picker.top - 4,
+							}
+							hud.extra = { notice }
+							local size = sizeOf(hud, BRIEF)
+							local spot = CardSpot.building(hud, size)
+							local card = {
+								left = spot.left,
+								top = spot.top,
+								right = spot.left + size.x,
+								bottom = spot.top + size.y,
+							}
+							local isOver = HudLayout.overlaps(card, picker) or HudLayout.overlaps(card, notice)
+							for _, name in coveredBy(hud, spot, size) do
+								isOver = isOver or name ~= "banner"
+							end
+							expect(spot.over == true).toBe(isOver)
+						end
+					end
+				end
+			end)
+
 			it(`keeps the part card off the ghost and on the screen while building, on {screen.name}`, function()
 				local hud = hudFor(screen, true)
 				local size = sizeOf(hud, PART)
