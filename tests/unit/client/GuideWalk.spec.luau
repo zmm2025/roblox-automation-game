@@ -180,7 +180,7 @@ describe("following the guide to the letter", function()
 						belts += if piece.typeId ~= "belt" then 0 elseif changes == 1 then 1 else LINE_BELTS
 					end
 				end
-				local most = if ONLY_BARS[quest] then MEND_STEPS + changes - 1 else QUEST_STEPS
+				local most = if ONLY_BARS[quest] then MEND_STEPS + (changes - 1) * 2 else QUEST_STEPS
 				mend(world, quest, most, belts, if random(3) == 1 then 0 else nil)
 			end
 		end)
