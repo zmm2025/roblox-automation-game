@@ -322,7 +322,7 @@ function EdgeAim.clearOf(hud: Hud, now: Now, gap: number, half: number): Free
 	local line = hud.guide
 	if line then
 		local left = if now.guideWidth then math.max(line.left, line.right - now.guideWidth) else line.left
-		-- The badges are drawn under the HUD, and would be hidden behind it.
+		-- The badges are drawn under it, and would be hidden.
 		add({ left = left, top = line.top, right = line.right, bottom = line.bottom }, now.taken == nil)
 	end
 	add(now.banner)
