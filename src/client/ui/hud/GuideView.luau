@@ -275,8 +275,9 @@ local function Line(compact: boolean): any
 	})
 end
 
--- Whether something can be seen and pressed: on the screen, not scrolled out of sight or behind an open screen.
-local function isSeen(object: GuiObject, screen: Vector2): boolean
+-- Whether something can be seen and pressed: on the screen, not scrolled out of sight or behind an open screen. `screen`
+-- is a frame that fills the screen: it starts above 0, as places are counted from under Roblox's top bar.
+local function isSeen(object: GuiObject, screen: GuiObject): boolean
 	local at: Instance? = object
 	local clips: { Reachable.Box } = {}
 	while at and at:IsA("GuiObject") do
@@ -294,10 +295,12 @@ local function isSeen(object: GuiObject, screen: Vector2): boolean
 	end
 	local root = object:FindFirstAncestorWhichIsA("ScreenGui")
 	local middle = object.AbsolutePosition + object.AbsoluteSize / 2
+	local from = screen.AbsolutePosition
+	local to = from + screen.AbsoluteSize
 	return Reachable.check({
 		x = middle.X,
 		y = middle.Y,
-		screen = { x0 = 0, y0 = 0, x1 = screen.X, y1 = screen.Y },
+		screen = { x0 = from.X, y0 = from.Y, x1 = to.X, y1 = to.Y },
 		clips = clips,
 		inScreen = root ~= nil and root.Name == "Screens",
 		screenOpen = Vide.untrack(Store.screen) ~= nil,
@@ -436,9 +439,9 @@ local function Finger(): any
 			anchor = nil
 		end
 		local isBusy = Vide.untrack(Store.cinematic) ~= nil or Vide.untrack(Store.reveal) ~= nil
-		if anchor and not isBusy and isSeen(anchor, size + corner) then
+		if anchor and not isBusy and isSeen(anchor, root) then
 			local around = if name and RING_ROUND[name] then Anchors.get(RING_ROUND[name]) else nil
-			local whole = around ~= nil and isSeen(around, size + corner)
+			local whole = around ~= nil and isSeen(around, root)
 			if around and whole then
 				anchor = around
 			end

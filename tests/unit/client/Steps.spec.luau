@@ -1,11 +1,12 @@
 --!strict
 
+local Quests = require("../../../src/shared/content/Quests")
 local Steps = require("../../../src/client/guide/Steps")
 local harness = require("../../harness")
 
 local describe, it, expect = harness.describe, harness.it, harness.expect
 
--- How things stand for a player who has just joined, but for what's in `changes`.
+-- How things stand for a player who has just joined, but for what's in `changes`: `forgeSpot` is "none" there for nil.
 local function state(changes: { [string]: any }): Steps.State
 	local made: any = {
 		goal = { kind = "sell", item = "sunstone_ore", count = 5 },
@@ -14,7 +15,7 @@ local function state(changes: { [string]: any }): Steps.State
 		bag = 0,
 		bagSize = 10,
 		cash = 0,
-		forgeSpot = true,
+		forgeSpot = "belt",
 		isHome = true,
 		standing = 1,
 		isBuilding = false,
@@ -22,6 +23,10 @@ local function state(changes: { [string]: any }): Steps.State
 		forges = 0,
 		ore = "none",
 		bars = "none",
+		raw = false,
+		fed = false,
+		joined = false,
+		loose = 0,
 		lower = 0,
 		crafters = 0,
 		lifts = 0,
@@ -29,6 +34,9 @@ local function state(changes: { [string]: any }): Steps.State
 	}
 	for key, value in changes do
 		made[key] = value
+	end
+	if made.forgeSpot == "none" then
+		made.forgeSpot = nil
 	end
 	return made
 end
@@ -63,10 +71,17 @@ describe("the first quest", function()
 		expect((step :: Steps.Step).target).toBe(nil)
 	end)
 
-	it("sends the player home from another floor, at the Core", function()
-		local _, step = Steps.current({ "mine" }, state({ isHome = false, standing = 2 }))
+	it("sends the player home from another floor by layer 1's button, and from elsewhere by the Home button", function()
+		local away: any = state({ isHome = false, standing = 2 })
+		local _, step = Steps.current({ "mine" }, away)
 		expect((step :: Steps.Step).id).toBe("go_home")
+		expect((step :: Steps.Step).anchor).toBe("floor1")
 		expect((step :: Steps.Step).target).toBe("core")
+		-- On the Top Level, a public ledge or another player's plot.
+		away.standing = nil
+		_, step = Steps.current({ "mine" }, away)
+		expect((step :: Steps.Step).id).toBe("go_home")
+		expect((step :: Steps.Step).anchor).toBe(Steps.HOME)
 	end)
 end)
 
@@ -107,6 +122,21 @@ describe("the second quest", function()
 		expect(idOf(STEPS, second({ drills = 2, ore = "whole" }))).toBe("watch")
 	end)
 
+	-- After a Recore the goal counts any sale, and a floor built again with its Forges sells no ore at all: "Watch it
+	-- sell" stayed up for good, with the count at 0.
+	it("mines when nothing on the floor sells ore, once ore sold by hand counts", function()
+		local goal = { kind = "sell", item = "sunstone_ore", count = 6 }
+		local rebuilt = { goal = goal, left = 6, drills = 3, ore = "whole", bars = "whole" }
+		expect(idOf(STEPS, second(rebuilt))).toBe("mine_ore")
+		rebuilt.bag = 6
+		expect(idOf(STEPS, second(rebuilt))).toBe("first_sale")
+		rebuilt.isHome = false
+		expect(idOf(STEPS, second(rebuilt))).toBe("go_home")
+		rebuilt.isHome = true
+		rebuilt.raw = true
+		expect(idOf(STEPS, second(rebuilt))).toBe("watch")
+	end)
+
 	it("has the watch step point at nothing", function()
 		local _, step = Steps.current(STEPS, state(second({ drills = 1, ore = "whole" })))
 		expect((step :: Steps.Step).target).toBe(nil)
@@ -128,16 +158,121 @@ describe("forges", function()
 		expect(idOf(STEPS, base)).toBe("watch")
 	end)
 
+	-- A Forge beside the line, belted to the Core: the guide went on saying to belt it to the Core, and pointed nowhere.
+	it("asks for ore for a Forge that has none, once its way out is done", function()
+		local base = { goal = BARS, drills = 1, forges = 1, ore = "whole", bars = "broken", joined = true } :: any
+		base.feedable, base.forgeSpot, base.cash, base.drillPrice = true, "none", 100, 10
+		local _, step = Steps.current(STEPS, state(base))
+		expect((step :: Steps.Step).id).toBe("feed_forge")
+		expect((step :: Steps.Step).target).toBe("hungryForge")
+		expect((step :: Steps.Step).pick).toBe("belt")
+		base.fed = true
+		expect(idOf(STEPS, base)).toBe("join_forge")
+		-- With no way for a Belt into it, another Forge on the ore's way does, or else another Drill.
+		base.fed, base.feedable = false, false
+		expect(idOf(STEPS, base)).toBe("place_drill")
+		base.forgeSpot = "belt"
+		expect(idOf(STEPS, base)).toBe("place_forge")
+	end)
+
+	it("goes back to a Drill, or its belt, when the line has been taken away", function()
+		local base = { goal = BARS, cash = 100, drillPrice = 10, forgePrice = 40, forgeSpot = "none" }
+		expect(idOf(STEPS, base)).toBe("place_drill")
+		base.cash = 4
+		expect(idOf(STEPS, base)).toBe("save_drill")
+		base.cash, base.drills, base.ore = 100, 1, "broken"
+		expect(idOf(STEPS, base)).toBe("draw_belt")
+		-- With a Forge but no Drill, too.
+		base.drills, base.ore, base.forges, base.bars, base.joined = 0, "none", 1, "broken", true
+		expect(idOf(STEPS, base)).toBe("place_drill")
+	end)
+
+	it("asks for a new Drill's line for a second Forge when every line has one", function()
+		local goal = { kind = "have", id = "forge", count = 2 }
+		local base =
+			{ goal = goal, drills = 4, forges = 1, bars = "whole", cash = 100, forgePrice = 40, forgeSpot = "none" }
+		base.drillPrice = 18
+		local _, step = Steps.current({ "forge" }, state(base))
+		expect((step :: Steps.Step).id).toBe("place_drill")
+		expect((step :: Steps.Step).pick).toBe("drill")
+		expect((step :: Steps.Step).target).toBe("drillSpot")
+		base.cash = 17
+		expect(idOf({ "forge" }, base)).toBe("save_drill")
+		-- The new Drill, or one there was already, is joined up before anything else is bought.
+		base.loose = 1
+		_, step = Steps.current({ "forge" }, state(base))
+		expect((step :: Steps.Step).id).toBe("draw_belt")
+		expect((step :: Steps.Step).target).toBe("ownPath")
+		-- And its Belt is a place for the Forge.
+		base.loose, base.forgeSpot, base.cash = 0, "belt", 100
+		expect(idOf({ "forge" }, base)).toBe("place_forge")
+		-- With no rock free, there is only the Forge to ask for.
+		base.forgeSpot, base.drillPrice = "none", nil :: any
+		_, step = Steps.current({ "forge" }, state(base))
+		expect((step :: Steps.Step).id).toBe("place_part")
+		expect((step :: Steps.Step).pick).toBe("forge")
+		expect((step :: Steps.Step).target).toBe(nil)
+	end)
+
+	-- It said to place a Forge on the Belt, with no Belt and no arrow.
+	it("asks for a Drill first with none at all, for a second Forge too", function()
+		local goal = { kind = "have", id = "forge", count = 2 }
+		local base = { goal = goal, cash = 100, drillPrice = 10, forgePrice = 40, forgeSpot = "none" }
+		expect(idOf({ "forge" }, base)).toBe("place_drill")
+		base.cash = 4
+		expect(idOf({ "forge" }, base)).toBe("save_drill")
+	end)
+
+	it("puts a Forge in front of a Drill that has no Belt", function()
+		local base = { goal = BARS, drills = 1, loose = 1, ore = "broken", cash = 100, forgePrice = 40 } :: any
+		base.forgeSpot = "drill"
+		local _, step = Steps.current(STEPS, state(base))
+		expect((step :: Steps.Step).id).toBe("place_forge_drill")
+		expect((step :: Steps.Step).target).toBe("forgeSpot")
+	end)
+
+	-- It said "Watch it sell", or nothing, while nothing sold.
+	it("names what is paused, or what isn't to be on the line, when the line is all there", function()
+		for line, id in { paused = "resume_part", clash = "clash_part" } do
+			-- There may be both at once, on two lines.
+			local base = { goal = BARS, drills = 2, forges = 1, ore = line, bars = line, fed = true } :: any
+			base.paused, base.clash = "drill", "forge"
+			local _, step = Steps.current(STEPS, state(base))
+			expect((step :: Steps.Step).id).toBe(id)
+			expect((step :: Steps.Step).target).toBe(line)
+			expect((step :: Steps.Step).part).toBe(base[line])
+			expect(idOf({ "drill", "belt", "watch" }, { drills = 1, ore = line })).toBe(id)
+		end
+	end)
+
+	it("has a machine with no way out turned round before a Belt is asked for", function()
+		local base = { goal = BARS, drills = 1, forges = 1, ore = "broken", bars = "broken", loose = 1 } :: any
+		base.forgeTurn, base.drillTurn = "forge", "drill"
+		local _, step = Steps.current(STEPS, state(base))
+		expect((step :: Steps.Step).id).toBe("turn_part")
+		expect((step :: Steps.Step).target).toBe("forgeTurn")
+		expect((step :: Steps.Step).part).toBe("forge")
+		expect((step :: Steps.Step).pick).toBe(nil)
+		_, step = Steps.current({ "belt" }, state(base))
+		expect((step :: Steps.Step).target).toBe("drillTurn")
+		expect((step :: Steps.Step).part).toBe("drill")
+		-- A Forge that is joined to the Core and gets nothing from a Drill like that.
+		base.joined, base.forgeTurn, base.forgeSpot = true, nil, "none"
+		base.drillPrice, base.cash = 10, 100
+		_, step = Steps.current(STEPS, state(base))
+		expect((step :: Steps.Step).target).toBe("drillTurn")
+	end)
+
 	it("mines for the Forge's price first", function()
 		expect(idOf(STEPS, { goal = BARS, drills = 1, ore = "whole", cash = 10, forgePrice = 60 })).toBe("save_forge")
 	end)
 
 	it("keeps asking for Forges until a have goal has enough", function()
 		local goal = { kind = "have", id = "forge", count = 2 }
-		expect(idOf({ "forge" }, { goal = goal, bars = "whole", forges = 1, cash = 100, forgePrice = 60 })).toBe(
+		expect(idOf({ "forge" }, { goal = goal, drills = 2, bars = "whole", forges = 1, cash = 100, forgePrice = 60 })).toBe(
 			"place_forge"
 		)
-		expect(idOf({ "forge" }, { goal = goal, bars = "whole", forges = 2, cash = 100, forgePrice = 60 })).toBe(
+		expect(idOf({ "forge" }, { goal = goal, drills = 2, bars = "whole", forges = 2, cash = 100, forgePrice = 60 })).toBe(
 			"place_forge"
 		)
 	end)
@@ -154,9 +289,37 @@ describe("upgrading", function()
 	end)
 
 	it("asks for another when all are at the Level", function()
-		local _, step = Steps.current({ "upgrade" }, state({ goal = GOAL, lower = 0 }))
-		expect((step :: Steps.Step).id).toBe("place_part")
+		-- As for a goal of so many Forges: with its place marked, and a Drill first if there are none.
+		local base = { goal = GOAL, lower = 0, drills = 2, forges = 1, bars = "whole", cash = 100, forgePrice = 40 }
+		local _, step = Steps.current({ "upgrade" }, state(base))
+		expect((step :: Steps.Step).id).toBe("place_forge")
 		expect((step :: Steps.Step).pick).toBe("forge")
+		expect((step :: Steps.Step).target).toBe("forgeSpot")
+		base.drills = 0
+		expect(idOf({ "upgrade" }, base)).toBe("place_drill")
+		-- Any other building goes wherever the player likes.
+		_, step =
+			Steps.current({ "upgrade" }, state({ goal = { kind = "have", id = "generator", count = 5, tier = 2 } }))
+		expect((step :: Steps.Step).id).toBe("place_part")
+		expect((step :: Steps.Step).pick).toBe("generator")
+	end)
+
+	-- It said "Upgrade a Forge" with no cash at all, and the server refused.
+	it("mines for the price first", function()
+		local base = { goal = GOAL, lower = 1, partFloor = 1, cash = 99, upgradePrice = 100 }
+		local _, step = Steps.current({ "upgrade" }, state(base))
+		expect((step :: Steps.Step).id).toBe("save_upgrade")
+		expect((step :: Steps.Step).part).toBe("forge")
+		expect((step :: Steps.Step).target).toBe("ore")
+		base.cash = 100
+		expect(idOf({ "upgrade" }, base)).toBe("upgrade_part")
+		-- The same for one more Forge.
+		local more = { goal = GOAL, lower = 0, drills = 1, forges = 1, bars = "whole", cash = 39, forgePrice = 40 }
+		expect(idOf({ "upgrade" }, more)).toBe("save_forge")
+		-- There is no Sunstone to mine by the Generators, on layer 4.
+		local deep = { kind = "have", id = "generator", count = 5, tier = 2 }
+		local there = { goal = deep, lower = 1, partFloor = 4, standing = 4, isHome = false, upgradePrice = 100 }
+		expect(idOf({ "upgrade" }, there)).toBe("upgrade_part")
 	end)
 
 	it("sends the player home for a Forge, from another floor", function()
@@ -207,10 +370,61 @@ describe("deeper steps", function()
 		expect(idOf({ "floor" }, { standing = 2 })).toBe(nil)
 	end)
 
+	-- On the Top Level, a public ledge or another player's plot, the button of the layer at that depth does nothing.
+	it("sends the player home first from outside their own mine, whichever layer it is", function()
+		local goal = { kind = "have", id = "generator", count = 5, tier = 2 }
+		local upgrade: any = state({ goal = goal, lower = 3, partFloor = 4, isHome = false })
+		local floor: any = state({ itemFloor = 1, isHome = false })
+		for name, away in { upgrade = upgrade, floor = floor } :: { [string]: any } do
+			away.standing = nil
+			local _, step = Steps.current({ name }, away)
+			expect((step :: Steps.Step).id).toBe("go_home")
+			expect((step :: Steps.Step).anchor).toBe(Steps.HOME)
+			-- Back in the mine, on a layer that isn't the one.
+			away.standing = 2
+			_, step = Steps.current({ name }, away)
+			expect((step :: Steps.Step).anchor).toBe(if name == "floor" then "floor1" else "floor4")
+		end
+	end)
+
 	it("leaves the Geode Cracker to Leads", function()
 		local name, step = Steps.current({ "cracker" }, state({}))
 		expect(name).toBe("cracker")
 		expect(step).toBe(nil)
+	end)
+end)
+
+describe("a quest on layer 1 that only takes time", function()
+	local WAITS = { 4, 5, 7, 9 }
+
+	local function idFor(number: number, changes: { [string]: any }): string?
+		local quest = Quests[1][number]
+		local made = { goal = quest.goal, left = 10, cash = 100, drillPrice = 10, forgePrice = 40 }
+		for key, value in changes do
+			made[key] = value
+		end
+		return idOf(quest.steps :: any, made)
+	end
+
+	it("says nothing while its line runs", function()
+		for _, number in WAITS do
+			expect(idFor(number, { drills = 2, forges = 1, ore = "whole", bars = "whole", fed = true })).toBe(nil)
+			-- One of the lines is enough.
+			expect(idFor(number, { drills = 3, forges = 1, ore = "whole", bars = "whole", loose = 1 })).toBe(nil)
+		end
+	end)
+
+	it("asks for what has gone", function()
+		for _, number in WAITS do
+			expect(idFor(number, { forges = 1, bars = "broken", joined = true })).toBe("place_drill")
+		end
+		for _, number in { 4, 7, 9 } do
+			local line = { drills = 1, ore = "whole", raw = true } :: { [string]: any }
+			expect(idFor(number, line)).toBe("place_forge")
+			line.forges, line.bars, line.fed = 1, "broken", true
+			expect(idFor(number, line)).toBe("join_forge")
+			expect(idFor(number, { drills = 1, ore = "broken", forgeSpot = "none" })).toBe("draw_belt")
+		end
 	end)
 end)
 

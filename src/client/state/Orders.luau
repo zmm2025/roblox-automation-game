@@ -41,6 +41,9 @@ export type Order = {
 	nextLayer: number?,
 	-- The layer's quests are all claimed, but `nextLayer` stays shut until the player Recores: the card says so.
 	recore: boolean?,
+	-- With `recore` after the finale, when there is no next layer: what the Recore is for, and the Core Shards it pays.
+	recoreFor: ("beacon" | "shards")?,
+	shards: number?,
 	-- Which of the layer's quests this is, and how many the layer has.
 	number: number?,
 	total: number?,

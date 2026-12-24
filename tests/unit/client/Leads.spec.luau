@@ -99,7 +99,7 @@ describe("a gem quest with the Geode Cracker unlocked", function()
 
 	it("suggests saving up when the next part costs more than they have", function()
 		local step = stepOf({ cash = 1_000 })
-		expect(step.id).toBe("gem_save")
+		expect(step.id).toBe("gem_save_drill")
 		step = stepOf({ geodeDrills = 1, line = "broken", cash = 4_000 })
 		expect(step.id).toBe("gem_save")
 	end)

@@ -3,8 +3,8 @@
 -- come, first shown: each toast and each card takes a ticket as it is queued, and the lower ticket goes first, so a
 -- toast never waits for a card that came after it. Two go out of turn. A warning answers something the player just did,
 -- so it shows at once, and a card that is up steps aside for it, its time standing still, and comes back after it. A
--- Golden or better find's card goes with the camera's look at the find. Shiny finds that wait together fold into one
--- card with a count. Pure, so the tests run it under Lune.
+-- Golden or better find's card goes with the camera's look at the find. Finds that would pile up share a card: see
+-- FindFold. Pure, so the tests run it under Lune.
 --   NoticeOrder.next({ ticket = 4 }, { ticket = 2 }) --> "card"
 
 -- The first toast or card waiting: its ticket, and whether it goes out of turn (a warning, or a Golden or better find).
@@ -42,20 +42,6 @@ function NoticeOrder.cardGoes(card: Head, toast: Head?, toastUp: boolean, newUp:
 		return true
 	end
 	return not toastUp and not newUp and NoticeOrder.next(toast, card) == "card"
-end
-
--- Where a new find folds in, if it does: a Shiny joins a Shiny card that waits (from `from` on, past the one that is
--- up), so a run of them is one card with a count rather than a card each.
-function NoticeOrder.foldAt(cards: { any }, from: number, variant: string): number?
-	if variant ~= "shiny" then
-		return nil
-	end
-	for index = from, #cards do
-		if cards[index].variant == "shiny" then
-			return index
-		end
-	end
-	return nil
 end
 
 return NoticeOrder
