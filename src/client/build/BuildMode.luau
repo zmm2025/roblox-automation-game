@@ -157,7 +157,7 @@ local function spendable(): number
 	return Store.cash() - Orders.owed()
 end
 
--- The way a Lift Tube in hand goes on a floor. There is nothing above the first one for it to go up to.
+-- The way an Item Lift in hand goes on a floor. There is nothing above the first one for it to go up to.
 local function liftWay(floor: number): number
 	return if floor > 1 then liftConfig else 0
 end

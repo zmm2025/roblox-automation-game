@@ -98,7 +98,7 @@ describe("Holding the trigger with Clear", function()
 	end)
 end)
 
-describe("A Lift Tube in hand", function()
+describe("An Item Lift in hand", function()
 	it("goes down on Layer 1 when it was picked up lower, and up again back there", function()
 		local player = hands.start()
 		player.floor = 2
