@@ -22,6 +22,7 @@ local Text = require(ReplicatedStorage.Shared.util.Text)
 local Theme = require("../Theme")
 local Vide = require(ReplicatedStorage.Packages.Vide)
 local Visuals = require(ReplicatedStorage.Shared.content.Visuals)
+local Viewport = require("../Viewport")
 local Wording = require("../Wording")
 
 export type Props = {
@@ -39,12 +40,26 @@ local function kindOf(): string?
 	return if target.typeId == "sorter" then "sorter" else "tube"
 end
 
+local ConfigPicker = {}
+
+-- Where it is while it shows, in design pixels.
+function ConfigPicker.rect(): HudLayout.Rect?
+	local kind = kindOf()
+	if kind == nil then
+		return nil
+	end
+	local screen, compact = Viewport.size(), Viewport.compact()
+	local wide, tall = PickerLayout.size(compact, kind == "sorter")
+	local shift = Placed.pickerShift(wide, tall)
+	return HudLayout.overBar(compact, { width = screen.X, height = screen.Y }, wide, tall, shift)
+end
+
 local function current(): number
 	local target = Store.buildTarget()
 	return if target then target.config else 0
 end
 
-return function(props: Props): any
+function ConfigPicker.View(props: Props): any
 	local layout = PickerLayout.of(props.compact)
 	local edge = PickerLayout.edge(props.compact)
 	local bar = HudLayout.of(props.compact).bar
@@ -268,3 +283,5 @@ return function(props: Props): any
 		}),
 	}))
 end
+
+return ConfigPicker

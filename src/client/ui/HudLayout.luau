@@ -117,7 +117,12 @@ HudLayout.REGULAR = {
 	-- The panel of layers: how wide the Top Level's button is and each layer's, how tall a layer's is, how many are in a
 	-- row, and the gaps between them and round them.
 	layers = { rim = 0, width = 0, height = 0, columns = 3, gap = 0, pad = 0 },
+	-- The Build button, the smaller ones round the jump button that place, cancel and rotate, and the gap between them.
 	hammer = 88,
+	hands = 82,
+	corner = 16,
+	-- The button that builds a floor again, over the build bar.
+	rebuild = { width = 320, height = 66 },
 	chip = 40,
 	chipGap = 6,
 	-- The build bar: its slots, the line over them that says what is selected, and the tools apart from them.
@@ -164,6 +169,9 @@ HudLayout.COMPACT = {
 	gauge = { width = 50, button = 56, gap = 8, meter = 50 },
 	layers = { rim = 52, width = 56, height = 50, columns = 3, gap = 6, pad = 9 },
 	hammer = 62,
+	hands = 58,
+	corner = 10,
+	rebuild = { width = 220, height = 46 },
 	chip = 26,
 	chipGap = 4,
 	bar = {
@@ -472,18 +480,35 @@ function HudLayout.place(input: Input): Placed
 	}
 end
 
+-- The middle of a button in the bottom-right corner: the Build button (`column` 1, `row` 0) and, by touch, the ones that
+-- place, cancel and rotate, round the jump button. `column` 1 is left of it, and `row` 1 is above it and 2 above that.
+function HudLayout.beside(
+	compact: boolean,
+	width: number,
+	height: number,
+	jump: Rect?,
+	column: number,
+	row: number
+): (number, number)
+	local look = HudLayout.of(compact)
+	if jump == nil then
+		return width - look.margin - look.hammer / 2, height - look.margin - look.hammer / 2
+	end
+	local x = if column == 1 then jump.left - look.corner - look.hammer / 2 else (jump.left + jump.right) / 2
+	local y = if row == 0
+		then (jump.top + jump.bottom) / 2
+		else jump.top - (look.corner + look.hands) * row + look.hands / 2
+	return x, y
+end
+
+-- The buttons that place, cancel and rotate by touch: the column and the row of each, for HudLayout.beside.
+HudLayout.HANDS = { Place = { 0, 1 }, Cancel = { 1, 1 }, Rotate = { 0, 2 } }
+
 -- Where the hammer that starts build mode is, on a screen `width` by `height`: in the bottom-right corner, or by touch
 -- just left of the jump button. Its key hint sits on its top-left corner, so that is kept clear too.
 function HudLayout.hammer(compact: boolean, width: number, height: number, jump: Rect?): Rect
-	local look = HudLayout.of(compact)
-	local size = look.hammer
-	local gap = if compact then 10 else 16
-	local x, y
-	if jump then
-		x, y = jump.left - gap - size / 2, (jump.top + jump.bottom) / 2
-	else
-		x, y = width - look.margin - size / 2, height - look.margin - size / 2
-	end
+	local size = HudLayout.of(compact).hammer
+	local x, y = HudLayout.beside(compact, width, height, jump, 1, 0)
 	local hint = math.floor(size * 0.15)
 	return { left = x - size / 2 - hint, top = y - size / 2 - hint, right = x + size / 2, bottom = y + size / 2 }
 end
@@ -563,17 +588,82 @@ function HudLayout.rects(placed: Placed): { [string]: Rect }
 	return rects
 end
 
--- Where words floating in the world aren't drawn, so that none sits behind the HUD: the top strip, the cash and the
--- bag, the layer buttons, the menu while it shows, the quest card and the guide's line under it, and the Rush card.
-function HudLayout.keepOut(placed: Placed, width: number, strip: Strip, building: boolean): { Rect }
-	local rects: { Rect } = { rect(0, 0, width, strip.height), placed.cash, placed.bag, placed.gauge, placed.gear }
-	local maybe: { Rect? } = { placed.order, placed.guide, placed.rush, if building then placed.tools else placed.rail }
-	for _, one in maybe do
-		if one then
-			table.insert(rects, one)
+-- Something `width` by `height` just over the build bar, in its middle, or `shift` right of it.
+function HudLayout.overBar(
+	compact: boolean,
+	screen: { width: number, height: number },
+	width: number,
+	height: number,
+	shift: number?
+): Rect
+	local look = HudLayout.of(compact)
+	local bottom = screen.height
+		- look.bar.bottom
+		- look.bar.tip
+		- look.bar.tipGap
+		- look.bar.slotHeight
+		- HudLayout.OVER_BAR
+	return rect(screen.width / 2 + look.centreShift + (shift or 0) - width / 2, bottom - height, width, height)
+end
+
+-- What is on the HUD now, for HudLayout.keepOut.
+export type Showing = {
+	compact: boolean,
+	width: number,
+	height: number,
+	strip: Strip,
+	building: boolean,
+	touch: boolean,
+	jump: Rect?,
+	-- By touch, whether there is something in hand to place or cancel.
+	holding: boolean?,
+	-- The chips along the top, some of which are under the top strip on a phone.
+	chips: { Rect }?,
+	-- Whether a phone's panel of layers is open.
+	layersOpen: boolean?,
+	-- What is open over the build bar: a building's choices, or the button that builds a floor again.
+	overBar: Rect?,
+}
+
+-- Where words floating in the world aren't drawn, so that none sits behind the HUD, by name: the top strip, the cash and
+-- the bag, the quest cards with the guide's line, and every button there is. A new button of the HUD belongs here too:
+-- HudButtons.spec fails until it is.
+function HudLayout.keepOut(placed: Placed, now: Showing): { [string]: Rect }
+	local out: { [string]: Rect } = {
+		strip = rect(0, 0, now.width, now.strip.height),
+		cash = placed.cash,
+		bag = placed.bag,
+		gauge = placed.gauge,
+		gear = placed.gear,
+	}
+	local maybe: { [string]: Rect? } = {
+		order = placed.order,
+		guide = placed.guide,
+		rush = placed.rush,
+		rail = if now.building then nil else placed.rail,
+		tools = if now.building then placed.tools else nil,
+		bar = if now.building then placed.bar else nil,
+		overBar = if now.building then now.overBar else nil,
+		layers = if now.layersOpen then placed.layers else nil,
+		-- With a mouse the tools have its place while building.
+		hammer = if now.touch or not now.building
+			then HudLayout.hammer(now.compact, now.width, now.height, now.jump)
+			else nil,
+	}
+	for name, one in maybe do
+		out[name] = one :: Rect
+	end
+	for index, chip in now.chips or {} do
+		out[`chip{index}`] = chip
+	end
+	if now.building and now.touch and now.holding then
+		local size = HudLayout.of(now.compact).hands
+		for name, spot in HudLayout.HANDS do
+			local x, y = HudLayout.beside(now.compact, now.width, now.height, now.jump, spot[1], spot[2])
+			out[name] = rect(x - size / 2, y - size / 2, size, size)
 		end
 	end
-	return rects
+	return out
 end
 
 -- A chip along the top, as shares of its height: the padding at each end, the gap between the things in it, and, for a

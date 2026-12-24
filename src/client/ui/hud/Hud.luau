@@ -47,6 +47,13 @@ local Vide = require(ReplicatedStorage.Packages.Vide)
 local Viewport = require("../Viewport")
 local WorldLabels = require("../WorldLabels")
 
+-- Whether the button that builds a floor again shows, over the build bar.
+local function rebuildShown(): boolean
+	local target = Store.buildTarget()
+	local picking = target ~= nil and Settings.isConfigurable(target.typeId)
+	return Store.buildActive() and Store.rebuild() ~= nil and not picking
+end
+
 -- A full-size layer that slides off towards `away` while it isn't shown.
 local function sliding(name: string, shown: () -> boolean, away: Vector2 | () -> Vector2, child: any): any
 	return New("Frame")({
@@ -124,6 +131,14 @@ local function Layout(compact: boolean): any
 	end)
 	-- For the pointers at the edge of the screen, which keep under the row.
 	Vide.effect(function()
+		local all = {}
+		for _, chip in chips() do
+			table.insert(
+				all,
+				{ left = chip.x, top = chip.y, right = chip.x + chip.width, bottom = chip.y + chip.height }
+			)
+		end
+		Placed.chips(all)
 		Placed.chipsFoot(TopRow.bottom(chips()))
 	end)
 	-- While a screen is open, the guide's line or a toast goes where the row of chips is: the row is hidden then, so that
@@ -399,7 +414,7 @@ local function Layout(compact: boolean): any
 			})
 		),
 
-		ConfigPicker({
+		ConfigPicker.View({
 			compact = compact,
 			onPick = BuildMode.configure,
 		}),
@@ -426,18 +441,14 @@ local function Layout(compact: boolean): any
 				return rebuild ~= nil and rebuild.price <= Store.cash()
 			end,
 			textSize = if compact then 16 else 24,
-			Visible = function()
-				local target = Store.buildTarget()
-				local picking = target ~= nil and Settings.isConfigurable(target.typeId)
-				return Store.buildActive() and Store.rebuild() ~= nil and not picking
-			end,
+			Visible = rebuildShown,
 			AnchorPoint = Vector2.new(0.5, 1),
 			Position = overBar,
-			Size = UDim2.fromOffset(if compact then 220 else 320, if compact then 46 else 66),
+			Size = UDim2.fromOffset(look.rebuild.width, look.rebuild.height),
 			onActivated = BuildMode.rebuild,
 		}),
 
-		BuildButtons.View({ compact = compact, margin = look.margin }),
+		BuildButtons.View({ compact = compact }),
 		BuildCursor(),
 	})
 end
@@ -446,21 +457,49 @@ return function(): any
 	-- Words floating in the world aren't drawn under the HUD: see HudLayout.keepOut.
 	Vide.effect(function()
 		if Store.cinematic() ~= nil then
-			WorldLabels.setKeepOut({})
+			WorldLabels.setKeepOut({}, {}, nil)
 			return
 		end
-		local now = Placed.now()
-		local scale, size, strip = Viewport.scale(), Viewport.size(), Viewport.strip()
-		local areas = {}
-		for _, rect in HudLayout.keepOut(now, size.X, strip, Store.buildActive()) do
-			table.insert(areas, {
-				left = rect.left * scale,
-				top = rect.top * scale,
-				right = rect.right * scale,
-				bottom = rect.bottom * scale,
-			})
+		local size, compact, building = Viewport.size(), Viewport.compact(), Store.buildActive()
+		local scale, from = Viewport.scale(), Viewport.origin()
+		local function pixels(rect: HudLayout.Rect): HudLayout.Rect
+			return {
+				left = from.X + rect.left * scale,
+				top = from.Y + rect.top * scale,
+				right = from.X + rect.right * scale,
+				bottom = from.Y + rect.bottom * scale,
+			}
 		end
-		WorldLabels.setKeepOut(areas)
+		local over = ConfigPicker.rect()
+		if over == nil and rebuildShown() then
+			local button = HudLayout.of(compact).rebuild
+			over = HudLayout.overBar(compact, { width = size.X, height = size.Y }, button.width, button.height)
+		end
+		local areas = {}
+		local out = HudLayout.keepOut(Placed.now(), {
+			compact = compact,
+			width = size.X,
+			height = size.Y,
+			strip = Viewport.strip(),
+			building = building,
+			touch = Store.inputMode() == "touch",
+			jump = Placed.jump(),
+			holding = BuildButtons.holding(),
+			chips = Placed.chips(),
+			layersOpen = Store.layersOpen(),
+			overBar = over,
+		})
+		for _, rect in out do
+			table.insert(areas, pixels(rect))
+		end
+		-- A button in the world moves aside for what comes and goes at the bottom, and for Roblox's jump button, too.
+		local also = {}
+		for _, rect in { Lane.newCard(size, compact), Placed.jump() } :: { HudLayout.Rect? } do
+			if rect then
+				table.insert(also, pixels(rect))
+			end
+		end
+		WorldLabels.setKeepOut(areas, also, pixels({ left = 0, top = 0, right = size.X, bottom = size.Y }))
 	end)
 	return New("Frame")({
 		Name = "All",

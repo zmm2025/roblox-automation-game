@@ -17,6 +17,9 @@ local Placed = {}
 -- How far down the row of chips along the top reaches now: Hud, which places them, says.
 Placed.chipsFoot = Vide.source(0)
 
+-- Where those chips are now: Hud says that too.
+Placed.chips = Vide.source({} :: { HudLayout.Rect })
+
 -- How wide the guide's line under the quest card is with the words it has now: GuideView says.
 Placed.guideWidth = Vide.source(nil :: number?)
 
@@ -32,9 +35,16 @@ function Placed.guideShown(): boolean
 	return Store.guide() ~= nil and Store.screen() == nil and Store.cinematic() == nil and Store.reveal() == nil
 end
 
+-- Roblox's jump button, if there is one.
+function Placed.jump(): HudLayout.Rect?
+	local jump = Viewport.jumpButton()
+	return if jump
+		then { left = jump.left, top = jump.top, right = jump.left + jump.width, bottom = jump.top + jump.height }
+		else nil
+end
+
 function Placed.now(): HudLayout.Placed
 	local size = Viewport.size()
-	local jump = Viewport.jumpButton()
 	return HudLayout.place({
 		compact = Viewport.compact(),
 		width = size.X,
@@ -46,9 +56,7 @@ function Placed.now(): HudLayout.Placed
 		rush = Store.rush() ~= nil,
 		building = Store.buildActive(),
 		touch = Store.inputMode() == "touch",
-		jump = if jump
-			then { left = jump.left, top = jump.top, right = jump.left + jump.width, bottom = jump.top + jump.height }
-			else nil,
+		jump = Placed.jump(),
 		railButtons = Rail.count(),
 		cardWidth = if Viewport.compact() then CardGoals.needed(Store.buildActive()) else nil,
 		devTab = Viewport.devTab(),
@@ -57,15 +65,8 @@ end
 
 -- How far right of the build bar's middle the choices over it go now, in design pixels: see HudLayout.pickerShift.
 function Placed.pickerShift(wide: number, tall: number): number
-	local size, jump, compact = Viewport.size(), Viewport.jumpButton(), Viewport.compact()
-	local done = HudLayout.hammer(
-		compact,
-		size.X,
-		size.Y,
-		if jump
-			then { left = jump.left, top = jump.top, right = jump.left + jump.width, bottom = jump.top + jump.height }
-			else nil
-	)
+	local size, compact = Viewport.size(), Viewport.compact()
+	local done = HudLayout.hammer(compact, size.X, size.Y, Placed.jump())
 	return HudLayout.pickerShift(Placed.now(), done.right - HudLayout.of(compact).hammer, wide, tall)
 end
 
@@ -81,12 +82,10 @@ function Placed.free(gap: number, half: number, taken: { EdgeAim.Taken }?): Edge
 	end
 	local size = Viewport.size()
 	local building = Store.buildActive()
-	local jump = Viewport.jumpButton()
+	local jump = Placed.jump()
 	local buttons: { left: number, top: number }? = nil
 	if building and jump and Store.inputMode() == "touch" then
-		local box =
-			{ left = jump.left, top = jump.top, right = jump.left + jump.width, bottom = jump.top + jump.height }
-		local hammer = HudLayout.hammer(Viewport.compact(), size.X, size.Y, box)
+		local hammer = HudLayout.hammer(Viewport.compact(), size.X, size.Y, jump)
 		buttons = { left = hammer.left, top = now.lane.bottom }
 	end
 	return EdgeAim.clearOf(now, {
