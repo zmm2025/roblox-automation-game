@@ -323,7 +323,7 @@ describe("a busy server", function()
 					-- Somebody with a save.
 					local plotIndex = session.plots.getPlot(player)
 					simService.unlockFloor(plotIndex, rng(1, 4))
-					local layout = {}
+					local layout: { any } = {}
 					for _ = 1, rng(5, 60) do
 						table.insert(layout, anything())
 					end
@@ -338,7 +338,7 @@ describe("a busy server", function()
 				local at = rng(1, #clients)
 				local client = clients[at]
 				local plotIndex = session.plots.getPlot(client.player)
-				local ids = {}
+				local ids: { number } = {}
 				simService.world():forEachBuilding(plotIndex, function(building)
 					table.insert(ids, building.id)
 				end)
