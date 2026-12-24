@@ -304,10 +304,9 @@ describe("determinism", function()
 			return world
 		end
 
-		-- The cracker's rolls depend on its id, so it has to come first every time.
 		local order = {}
-		for index, entry in FACTORY do
-			table.insert(order, if entry.typeId == "cracker" then 1 else #order + 1, index)
+		for index in FACTORY do
+			table.insert(order, index)
 		end
 		local expected: { [number]: number } = {}
 		local rng = simkit.rng(9)
@@ -321,8 +320,8 @@ describe("determinism", function()
 					expect(hash).toBe(expected[tick])
 				end
 			end
-			for i = #order, 3, -1 do
-				local j = rng(2, i)
+			for i = #order, 2, -1 do
+				local j = rng(1, i)
 				order[i], order[j] = order[j], order[i]
 			end
 		end

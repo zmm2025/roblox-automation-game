@@ -281,6 +281,7 @@ local function tellUnlocks(player: Player, data: PlayerData.Data)
 		codexTotal = Codex.TOTAL,
 		recipes = recipes,
 		recores = data.progress.recores,
+		cleared = data.progress.cleared,
 		recoreReady = Recore.isAvailable(data.progress),
 		beacon = data.progress.beacon,
 	})

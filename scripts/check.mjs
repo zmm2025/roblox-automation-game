@@ -81,6 +81,7 @@ const steps = {
 			"tools/studio/contrast.test.mjs",
 			"scripts/ui-offsets.test.mjs",
 			"scripts/ui-contrast.test.mjs",
+			"scripts/pre-push.test.mjs",
 		]),
 	hitshapes: checkHitShapes,
 	docs: () => run("node", ["scripts/docs.mjs"]),

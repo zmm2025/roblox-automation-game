@@ -16,7 +16,7 @@ export type Countdown = {
 export type Clock = { seed: number, countdowns: { Countdown }, picks: number }
 
 export type Sources = {
-	-- Codex entries claimed. Pass 0 until the Codex's luck is unlocked.
+	-- Codex entries found, claimed or not. Pass 0 until the Codex's luck is unlocked.
 	codexEntries: number?,
 	-- Friends in the server.
 	friends: number?,
@@ -27,6 +27,9 @@ export type Sources = {
 local PICK = 0
 
 local Luck = {}
+
+-- How long a find the player was told of waits to be seen before its card shows without it.
+Luck.UNSEEN_SECONDS = 6
 
 -- A wait that averages `mean`, with the shorter ones likelier. The same seed and draw always give the same one.
 function Luck.draw(seed: number, variantIndex: number, draw: number, mean: number): number
