@@ -2,6 +2,7 @@
 -- The Offline Vault: what a factory earned while its owner was away, until they collect it.
 
 local Content = require("../content/Content")
+local Lookup = require("./Lookup")
 local Upgrades = require("./Upgrades")
 local Wallet = require("./Wallet")
 
@@ -16,6 +17,17 @@ local Vault = {}
 
 function Vault.new(): State
 	return { cash = 0, seconds = 0 }
+end
+
+-- Whether any of these buildings could earn anything: not without a Drill, as nothing else makes goods from nothing.
+function Vault.canEarn(buildings: { { typeId: string } }): boolean
+	for _, building in buildings do
+		local def = Lookup.buildings[building.typeId]
+		if def and def.kind == "drill" then
+			return true
+		end
+	end
+	return false
 end
 
 -- Adds what a factory earned in time away, on top of anything not collected last time. `rate` is its cash per second

@@ -464,7 +464,7 @@ end
 
 -- The building on a floor that a ray meets first, and how far along. A ray that meets what can be seen of no building
 -- but comes down on the floor inside a footprint, through a gap in what stands there, is on that building.
-function PlotView.hit(self: PlotView, floor: number, ray: Ray): (Building?, number)
+function PlotView.hit(self: PlotView, floor: number, ray: Ray, skip: { [Instance]: boolean }): (Building?, number)
 	local best: Building? = nil
 	local bestAlong = math.huge
 	local ground: Building? = nil
@@ -479,7 +479,7 @@ function PlotView.hit(self: PlotView, floor: number, ray: Ray): (Building?, numb
 		local x0, z0, x1, z1 = box.x0, box.z0, box.x1, box.z1
 		-- Each building's whole box first, so only the ones near the ray are looked at closely.
 		local along = GridRay.span(fromX, fromY, fromZ, alongX, alongY, alongZ, x0, 0, z0, x1, box.height, z1)
-		if along then
+		if along and not skip[box.building.drawn.model] then
 			if along < bestAlong then
 				local onShape = shapeAlong(box.building.drawn, ray)
 				if onShape and onShape < bestAlong then

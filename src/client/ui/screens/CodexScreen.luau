@@ -30,6 +30,7 @@ local Progress = require(ReplicatedStorage.Shared.rules.Progress)
 local RecipeBook = require(ReplicatedStorage.Shared.rules.RecipeBook)
 local ProgressBar = require("../components/ProgressBar")
 local ScrollBox = require("../components/ScrollBox")
+local Selection = require("../components/Selection")
 local Shape = require("../components/Shape")
 local Store = require("../../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
@@ -118,6 +119,11 @@ local FAMILY_EDGE = 0.15
 -- Room round a family's cards, in pixels, with more on top for the reward tag that sits over a card's corner.
 local FAMILY_INSET = 10
 local FAMILY_TOP = 18
+-- How far in from its box's inset an item's page is.
+local PANE_PAD = 3
+
+-- How thick a finished layer's gold frame is.
+local FINISHED_EDGE = 5
 
 -- A layer that hasn't been reached.
 local LOCKED: Theme.Fill =
@@ -922,7 +928,7 @@ return function(): any
 					return if current().complete then Theme.colors.gold else Theme.colors.ink
 				end,
 				Thickness = function()
-					return if current().complete then 5 else Theme.stroke.medium
+					return if current().complete then FINISHED_EDGE else Theme.stroke.medium
 				end,
 			}),
 			New("UIPadding")({
@@ -1080,6 +1086,9 @@ return function(): any
 		},
 		Position = UDim2.fromOffset(layout.pad, layout.header + layout.pad),
 		Size = UDim2.new(1, -layout.pane - layout.pad * 3, 1, -layout.header - layout.pad * 2),
+		pad = { top = 10, right = 4, bottom = 4 },
+		-- The layers reach the right side, and they never swell: the thickest outline is a finished layer's.
+		bleed = { right = FINISHED_EDGE + 1 },
 		frame = {
 			Name = "Grid",
 			Selectable = true,
@@ -1087,11 +1096,6 @@ return function(): any
 				grid = instance :: ScrollingFrame
 			end),
 		},
-		New("UIPadding")({
-			PaddingRight = UDim.new(0, 4),
-			PaddingTop = UDim.new(0, 10),
-			PaddingBottom = UDim.new(0, 4),
-		}),
 		New("UIListLayout")({ SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, layout.gap + 4) }),
 		pageFrames,
 	})
@@ -1126,6 +1130,8 @@ return function(): any
 				Text = "",
 				AutoButtonColor = false,
 				Selectable = claimable,
+				-- As wide as the page, so outside it the outline would lie over the page's edge and the rows beside.
+				Selection(layout.row * 0.3, true),
 				BackgroundColor3 = function()
 					return if claimable() then mark.color else Theme.colors.white
 				end,
@@ -1494,6 +1500,7 @@ return function(): any
 			note = if note == "" then when else Text.fill(Strings.recipes.boostedNote, { boosted = note, note = when })
 		end
 
+		-- clip: its padding, and the room beside each part in its column, are wider than the outlines and badges reach.
 		return New(if locked then "CanvasGroup" else "Frame")({
 			Name = `Way{order}`,
 			GroupTransparency = if locked then 0.45 else nil,
@@ -1643,18 +1650,16 @@ return function(): any
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, -layout.pad, 0, layout.header + layout.pad),
 		Size = UDim2.new(0, layout.pane, 1, -layout.header - layout.pad * 2),
+		pad = { left = PANE_PAD, top = PANE_PAD, right = PANE_PAD, bottom = PANE_PAD },
+		-- Back is at the left, with the glow of a variant to claim: neither reaches further out than this. Nothing with an
+		-- outline reaches the top or the right side, where its tiles and pills are set further in.
+		bleed = { left = 8, top = PANE_PAD, right = PANE_PAD },
 		frame = {
 			Name = "Pane",
 			Vide.action(function(instance)
 				paneFrame = instance :: ScrollingFrame
 			end),
 		},
-		New("UIPadding")({
-			PaddingLeft = UDim.new(0, 3),
-			PaddingRight = UDim.new(0, 3),
-			PaddingTop = UDim.new(0, 3),
-			PaddingBottom = UDim.new(0, 3),
-		}),
 		New("UIListLayout")({
 			SortOrder = Enum.SortOrder.LayoutOrder,
 			HorizontalAlignment = Enum.HorizontalAlignment.Center,

@@ -43,7 +43,7 @@ The bar is high: every part of the design should be well done, not merely accept
 
 - **Research first:** Before any major design or planning decision, research factory-game design, Roblox design conventions, expected keybinds and UI layout, and engagement and retention.
 - **Own day-to-day decisions:** The project owner sets only the high-level direction. Make day-to-day design decisions independently and record them.
-- **Keep everything private:** Nothing is ever published or made public without the owner's explicit prior approval. The repo stays private, the game is not published, and uploaded assets stay private.
+- **Keep everything private:** Nothing is ever published or made public without the owner's explicit prior approval. The repo is public, by the owner's choice. The game is not published, and uploaded assets stay private.
 - **Protect the Roblox account:** Anything uploaded to Roblox must be clearly safe under Roblox's rules so the owner's account is never put at risk.
 - **Evidence in every PR:** Every change lands through a squash-merged pull request carrying visual evidence (screenshots or clips) of the change.
 - **Playable end state:** The goal is a complete game the owner can open in Roblox Studio and playtest in full.
@@ -56,4 +56,4 @@ Before shipping any feature, ask:
 - Does it give the player something active to do now rather than waiting on money?
 - Does it add colour, contrast, VFX, or feedback that makes the factory more exciting?
 - Does it support the core money-and-automation loop without narrowing the audience?
-- Is it private, clearly safe under Roblox's rules, and backed by visual evidence in the PR?
+- Does it keep the game and its assets private, stay clearly safe under Roblox's rules, and come with visual evidence in the PR?

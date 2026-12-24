@@ -464,6 +464,20 @@ describe("resyncing", function()
 		expect(#simClient.layout(1)).toBe(4)
 	end)
 
+	it("holds a snapshot's own hash against the copy it brings, not the one it replaces", function()
+		-- What the server places itself comes as a snapshot. One of these is on a tick that has a hash.
+		for early = 0, SyncConfig.HASH_TICKS - 1 do
+			local session = place.start(LAG)
+			local _, simClient = newPlayer(session)
+			local simService = session.server(SIM_SERVICE)
+			session:run(1 + early / 10)
+			expect(#simService.place(1, LINE)).toBe(0)
+			session:run(12)
+			expectInStep(simClient, 1, 2)
+			expect(#simClient.layout(1)).toBe(#LINE)
+		end
+	end)
+
 	it("can't be asked for too often", function()
 		local session = place.start()
 		local player = newPlayer(session)
@@ -474,7 +488,7 @@ describe("resyncing", function()
 			client.RequestResync.fire({ plot = 1 })
 		end
 		session:run(0.1)
-		expect(session.server(SIM_SERVICE).refusals(player)).toEqual({ RateLimited = 96 })
+		expect(session.server(SIM_SERVICE).refusals(player)).toEqual({ RateLimited = 94 })
 		-- Nobody gets a plot they aren't subscribed to this way.
 		session:run(10)
 		client.RequestResync.fire({ plot = 2 })

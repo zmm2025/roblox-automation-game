@@ -61,7 +61,7 @@ local function onRimPad(position: Vector3): boolean
 	end
 	local offset = pad.CFrame:PointToObjectSpace(position)
 	local rise = position.Y - pad.Position.Y
-	return math.abs(offset.X) <= pad.Size.X / 2 and math.abs(offset.Z) <= pad.Size.Z / 2 and rise >= 0 and rise <= REACH
+	return math.sqrt(offset.X ^ 2 + offset.Z ^ 2) <= pad.Size.X / 2 and rise >= 0 and rise <= REACH
 end
 
 local toPad: (player: Player, character: Model, rode: RemoteEvent, plotIndex: number, floor: number) -> ()
