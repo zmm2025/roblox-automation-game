@@ -141,6 +141,9 @@ export type Plot = {
 	floors: number,
 	speed: number,
 	nextId: number,
+	-- How many rolls (which gem a geode holds) have been made. The next one is decided by this and the seed, never by
+	-- which building makes it, or placing a building again would give another roll.
+	rolls: number,
 	-- The boosted recipes in use, by their position in the content.
 	unlocked: { [number]: boolean },
 	-- The recipes each type of machine may use, and how much of each item it holds, by its position in the content. See
@@ -463,6 +466,7 @@ function Model.newPlot(catalog: Catalog.Catalog, seed: number): Plot
 		floors = 0,
 		speed = 1000,
 		nextId = 1,
+		rolls = 0,
 		unlocked = {},
 		recipes = {},
 		caps = {},
@@ -491,7 +495,7 @@ function Model.newPlot(catalog: Catalog.Catalog, seed: number): Plot
 end
 
 -- Empties every lane and buffer and stops all work. Keeps what each drill rolls next, where it is in a mixed vein's
--- cycle and how far each machine's rolls have got, so clearing can't replay them.
+-- cycle and how many rolls the plot has made, so clearing can't replay them.
 function Model.clearItems(plot: Plot)
 	for _, channel in plot.channels do
 		channel.lastLauncher = 0

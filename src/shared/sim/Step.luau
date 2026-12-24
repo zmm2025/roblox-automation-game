@@ -469,7 +469,8 @@ local function finish(plot: Plot, machine: Station, recipe: Catalog.Recipe)
 	machine.crafts += 1
 	local rolls = recipe.rolls
 	if rolls then
-		local roll = Hash.list({ plot.seed, machine.building.id, machine.crafts }) % recipe.rollTotal
+		plot.rolls += 1
+		local roll = Hash.list({ plot.seed, plot.rolls }) % recipe.rollTotal
 		for _, entry in rolls do
 			if roll < entry.below then
 				makeItem(plot, machine, entry.item)

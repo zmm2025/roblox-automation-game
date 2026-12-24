@@ -264,6 +264,8 @@ function EconomyService.restart(player: Player)
 	end
 	account.rate = Wallet.newRate(os.clock(), 0)
 	data.offlineRate = 0
+	data.offlineMean = 0
+	data.offlineSeconds = 0
 	for id in data.upgrades do
 		if Upgrades.resets(id) then
 			EconomyService.upgraded:Fire(player, id)
@@ -322,7 +324,7 @@ function EconomyService.init()
 	PlayerData.loaded:Connect(function(player, data)
 		local now = os.clock()
 		accounts[player] = {
-			rate = Wallet.newRate(now, data.offlineRate),
+			rate = Wallet.newRate(now, Wallet.carried(data.offlineRate, data.offlineMean, data.offlineSeconds)),
 			buying = TokenBucket.new(SyncConfig.BUY_LIMIT, now),
 			sent = nil,
 			raising = 0,
@@ -333,6 +335,7 @@ function EconomyService.init()
 		local account = accounts[player]
 		if account then
 			data.offlineRate = Wallet.offlineRate(account.rate, os.clock())
+			data.offlineMean, data.offlineSeconds = Wallet.offlineMean(account.rate, os.clock())
 		end
 	end)
 	PlayerData.released:Connect(function(player)

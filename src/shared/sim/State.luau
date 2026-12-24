@@ -33,6 +33,7 @@ local function write(plot: Plot, forHash: boolean, put: (value: number, bytes: n
 	put(plot.floors, 1)
 	put(plot.speed, 4)
 	put(plot.nextId, 4)
+	put(plot.rolls, 4)
 	local unlocked = 0
 	for _ in plot.unlocked do
 		unlocked += 1
@@ -57,8 +58,8 @@ local function write(plot: Plot, forHash: boolean, put: (value: number, bytes: n
 		if configured then
 			put(building.config, 2)
 		end
-		-- Ids are handed out in the order things were placed. Only rolls depend on them.
-		if not forHash or def.rolled then
+		-- Ids are handed out in the order things were placed. Nothing the plot does depends on them.
+		if not forHash then
 			put(building.id, 4)
 		end
 		for _, lane in building.lanes do
@@ -164,6 +165,7 @@ function State.load(catalog: Catalog.Catalog, data: buffer): Plot
 	Model.openFloors(plot, take(1))
 	plot.speed = take(4)
 	plot.nextId = take(4)
+	plot.rolls = take(4)
 	for _ = 1, take(1) do
 		Model.unlockRecipe(plot, catalog.recipes[take(1)])
 	end
