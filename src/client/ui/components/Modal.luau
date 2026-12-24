@@ -32,12 +32,15 @@ export type Props = {
 	present: () -> boolean,
 	-- Nearly as big as the screen, for a screen with a lot in it.
 	wide: boolean?,
+	-- A little bigger on a phone, for a screen that needs the height.
+	tall: boolean?,
 	[any]: any,
 }
 
 -- The window's size, on phones and on bigger screens.
 local SIZES = {
 	normal = { compact = { width = 560, height = 272 }, regular = { width = 780, height = 520 } },
+	tall = { compact = { width = 600, height = 324 }, regular = { width = 780, height = 520 } },
 	wide = { compact = { width = 728, height = 290 }, regular = { width = 1060, height = 590 } },
 }
 -- The title's icon, as a share of the title bar's height, and the room left of it and between it and the title.
@@ -83,7 +86,9 @@ function Modal.View(props: Props): any
 	-- The close button, on the window's top right corner.
 	local closeSize = if compact then 48 else 62
 	local closeAt = if compact then Vector2.new(-22, 20) else Vector2.new(-18, 18)
-	local size = (if props.wide then SIZES.wide else SIZES.normal)[if compact then "compact" else "regular"]
+	local size = (if props.wide then SIZES.wide elseif props.tall then SIZES.tall else SIZES.normal)[if compact
+		then "compact"
+		else "regular"]
 	local fit = Vide.derive(function(): PanelFit.Fit
 		local screen = Viewport.size()
 		return PanelFit.place({
