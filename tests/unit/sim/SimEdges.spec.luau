@@ -517,7 +517,7 @@ describe("a new setting", function()
 		for _, event in world:drainStats(1).events do
 			table.insert(noted, { event.kind, (event :: any).id } :: any)
 		end
-		expect(noted).toEqual({ { "Changed", sorter }, { "Changed", lift }, { "Changed", tube } })
+		expect(noted).toEqual({ list("Changed", sorter), list("Changed", lift), list("Changed", tube) })
 	end)
 end)
 

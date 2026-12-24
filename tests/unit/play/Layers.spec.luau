@@ -17,6 +17,11 @@ type Table = { [string]: any }
 local NODE = Content.floors[1].nodes[1]
 local DRILL = { kind = "Place", typeId = "drill", floor = 1, x = NODE.x, z = NODE.z, rot = 2 }
 
+-- A list of anything, which a table literal of mixed types can't be.
+local function pack(...: any): { any }
+	return { ... }
+end
+
 local function start(): any
 	return place.start({ play = true } :: any)
 end
@@ -288,7 +293,7 @@ describe("the Recore", function()
 		expect(#plan.commands).toBe(1)
 		expect(plan.price).toBe(Prices.place("drill", 1, 2))
 		expect(copies).toBe(0)
-		expect({ recoreService.rebuild(player, 3) }).toEqual({ "NoBlueprint", 0, 0 })
+		expect(pack(recoreService.rebuild(player, 3))).toEqual(pack("NoBlueprint", 0, 0))
 	end)
 end)
 
@@ -478,7 +483,7 @@ describe("the finale", function()
 		local sparks = dataOf(session, player).wallet.sparks
 		local tiers = {}
 		progressService.beaconChanged:Connect(function(who: any, tier: number)
-			table.insert(tiers, { who == player, tier } :: any)
+			table.insert(tiers, pack(who == player, tier))
 		end)
 		while progressService.completeQuest(player) do
 			session:run(0.1)
@@ -498,7 +503,7 @@ describe("the finale", function()
 		expect(dataOf(session, player).progress.beacon).toBe(2)
 		expect(heard.Unlocks.beacon).toBe(2)
 		-- Which everyone on the server is told of.
-		expect(tiers).toEqual({ { true, 1 }, { true, 2 } })
+		expect(tiers).toEqual({ pack(true, 1), pack(true, 2) })
 	end)
 end)
 
