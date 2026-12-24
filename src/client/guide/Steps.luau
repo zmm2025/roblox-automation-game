@@ -40,6 +40,10 @@ export type State = {
 	forges: number,
 	ore: Line,
 	bars: Line,
+	-- Whether any Drill's ore gets to the Core as ore, any Forge gets ore, and any Forge's way out gets to the Core.
+	raw: boolean,
+	fed: boolean,
+	joined: boolean,
 	-- Of the building a `have` goal asks for, how many are below its Level, and the floor of the first one of them, or
 	-- of the first one there is when none is below it.
 	lower: number,
@@ -53,8 +57,8 @@ export type State = {
 }
 
 -- Something in the world to point at: where to mine, the Core, where a drill or a forge goes, where a belt goes, a
--- building to upgrade, a Crafter to feed; or for gems, a Geode rock to mine, one for a Drill, where a Geode Cracker goes,
--- the Cracker, or where a belt from the Cracker goes; or where a line stops.
+-- building to upgrade, a Crafter or a Forge to feed; or for gems, a Geode rock to mine, one for a Drill, where a Geode
+-- Cracker goes, the Cracker, or where a belt from the Cracker goes; or where a line stops.
 export type Target =
 	"ore"
 	| "core"
@@ -63,6 +67,7 @@ export type Target =
 	| "beltPath"
 	| "upgrade"
 	| "crafter"
+	| "hungryForge"
 	| "geode"
 	| "geodeSpot"
 	| "crackerSpot"
@@ -95,6 +100,7 @@ local PLACES: { [Target]: string } = {
 	drillSpot = "drill",
 	forgeSpot = "forge",
 	beltPath = "belt",
+	hungryForge = "belt",
 	geodeSpot = "drill",
 	crackerSpot = "cracker",
 	crackerPath = "belt",
@@ -163,13 +169,32 @@ function Steps.evaluate(name: Name, state: State): (Step?, boolean)
 		local wantsMore = haveOf(goal) == "forge"
 		if not wantsMore and state.bars == "whole" then
 			return nil, true
+		elseif not wantsMore and state.drills == 0 then
+			-- The Drill that fed it has gone.
+			return Steps.evaluate("drill", state)
 		elseif not wantsMore and state.bars == "broken" then
+			if state.joined and not state.fed then
+				-- It was put beside the line: its way out is done, and nothing goes in.
+				return build(state, "feed_forge", "belt", "hungryForge"), false
+			end
 			return build(state, "join_forge", "belt", "beltPath"), false
+		elseif not wantsMore and not state.forgeSpot and state.ore == "broken" then
+			-- There is no belt to put one on.
+			return Steps.evaluate("belt", state)
 		elseif state.forgePrice and state.cash < state.forgePrice then
 			return mine(state, "save_forge"), false
+		elseif wantsMore and state.forges > 0 and not state.forgeSpot then
+			-- Every line has a Forge already. A second one on the same Belt would get bars, which it can't use, and stop
+			-- the line.
+			return build(state, "place_part", "forge"), false
 		end
 		return build(state, "place_forge", "forge", if state.forgeSpot then "forgeSpot" else nil), false
 	elseif name == "watch" then
+		if goal.item == "sunstone_ore" and goal.by == nil and not state.raw then
+			-- After a Recore the floor may be built again with its Forges, which leave no ore to sell: what the player
+			-- mines counts then.
+			return mine(state, "mine_ore"), false
+		end
 		return step("watch"), false
 	elseif name == "upgrade" then
 		local part = haveOf(goal) or "forge"

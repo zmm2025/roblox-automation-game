@@ -22,6 +22,9 @@ local function state(changes: { [string]: any }): Steps.State
 		forges = 0,
 		ore = "none",
 		bars = "none",
+		raw = false,
+		fed = false,
+		joined = false,
 		lower = 0,
 		crafters = 0,
 		lifts = 0,
@@ -107,6 +110,18 @@ describe("the second quest", function()
 		expect(idOf(STEPS, second({ drills = 2, ore = "whole" }))).toBe("watch")
 	end)
 
+	-- After a Recore the goal counts any sale, and a floor built again with its Forges sells no ore at all: "Watch it
+	-- sell" stayed up for good, with the count at 0.
+	it("mines when nothing on the floor sells ore, once ore sold by hand counts", function()
+		local goal = { kind = "sell", item = "sunstone_ore", count = 6 }
+		local rebuilt = { goal = goal, left = 6, drills = 3, ore = "whole", bars = "whole" }
+		expect(idOf(STEPS, second(rebuilt))).toBe("mine_ore")
+		rebuilt.bag = 6
+		expect(idOf(STEPS, second(rebuilt))).toBe("first_sale")
+		rebuilt.raw = true
+		expect(idOf(STEPS, second(rebuilt))).toBe("watch")
+	end)
+
 	it("has the watch step point at nothing", function()
 		local _, step = Steps.current(STEPS, state(second({ drills = 1, ore = "whole" })))
 		expect((step :: Steps.Step).target).toBe(nil)
@@ -126,6 +141,39 @@ describe("forges", function()
 		expect(idOf(STEPS, base)).toBe("join_forge")
 		base.bars = "whole"
 		expect(idOf(STEPS, base)).toBe("watch")
+	end)
+
+	-- A Forge beside the line, belted to the Core: the guide went on saying to belt it to the Core, and pointed nowhere.
+	it("asks for ore for a Forge that has none, once its way out is done", function()
+		local base = { goal = BARS, drills = 1, forges = 1, ore = "whole", bars = "broken", joined = true }
+		local _, step = Steps.current(STEPS, state(base))
+		expect((step :: Steps.Step).id).toBe("feed_forge")
+		expect((step :: Steps.Step).target).toBe("hungryForge")
+		expect((step :: Steps.Step).pick).toBe("belt")
+		base.fed = true
+		expect(idOf(STEPS, base)).toBe("join_forge")
+	end)
+
+	it("goes back to a Drill, or its belt, when the line has been taken away", function()
+		local base = { goal = BARS, cash = 100, drillPrice = 10, forgePrice = 40, forgeSpot = false }
+		expect(idOf(STEPS, base)).toBe("place_drill")
+		base.cash = 4
+		expect(idOf(STEPS, base)).toBe("save_drill")
+		base.cash, base.drills, base.ore = 100, 1, "broken"
+		expect(idOf(STEPS, base)).toBe("draw_belt")
+		-- With a Forge but no Drill, too.
+		base.drills, base.ore, base.forges, base.bars, base.joined = 0, "none", 1, "broken", true
+		expect(idOf(STEPS, base)).toBe("place_drill")
+	end)
+
+	it("doesn't say to put a second Forge on a Belt that has one", function()
+		local goal = { kind = "have", id = "forge", count = 2 }
+		local base =
+			{ goal = goal, drills = 4, forges = 1, bars = "whole", cash = 100, forgePrice = 40, forgeSpot = false }
+		local _, step = Steps.current({ "forge" }, state(base))
+		expect((step :: Steps.Step).id).toBe("place_part")
+		expect((step :: Steps.Step).pick).toBe("forge")
+		expect((step :: Steps.Step).target).toBe(nil)
 	end)
 
 	it("mines for the Forge's price first", function()

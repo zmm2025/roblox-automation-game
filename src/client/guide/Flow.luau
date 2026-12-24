@@ -30,8 +30,12 @@ export type Survey = {
 	loose: number,
 	raw: number,
 	forged: number,
-	-- Where something comes out and goes nowhere.
+	-- Where something comes out and goes nowhere, and the buildings that it comes out of.
 	gaps: { Start },
+	from: { Preview.Building },
+	-- Whether any forge gets ore, and the first one that gets none though its bars would get to the Core.
+	fed: boolean,
+	hungry: Preview.Building?,
 }
 
 local FORGE = "forge"
@@ -95,8 +99,19 @@ end
 
 -- How a floor's drills and forges are joined up.
 function Flow.survey(preview: Preview.Preview, floor: number): Survey
-	local survey: Survey =
-		{ drills = {}, forges = {}, ore = "none", bars = "none", loose = 0, raw = 0, forged = 0, gaps = {} }
+	local survey: Survey = {
+		drills = {},
+		forges = {},
+		ore = "none",
+		bars = "none",
+		loose = 0,
+		raw = 0,
+		forged = 0,
+		gaps = {},
+		from = {},
+		fed = false,
+		hungry = nil,
+	}
 	preview:each(function(building)
 		if building.floor == floor then
 			if Kinds.of[building.typeId] == "drill" then
@@ -128,16 +143,23 @@ function Flow.survey(preview: Preview.Preview, floor: number): Survey
 		end
 		table.move(gaps, 1, #gaps, #drillGaps + 1, drillGaps)
 	end
-	local forgeGaps: { Start } = {}
+	survey.fed = next(fed) ~= nil
+	local fedGaps: { Start }, idleGaps: { Start } = {}, {}
 	for _, forge in survey.forges do
 		local seen, gaps = follow(preview, forge)
 		if survey.bars ~= "whole" then
 			survey.bars = if fed[forge] and hasCore(seen) then "whole" else "broken"
 		end
-		table.move(gaps, 1, #gaps, #forgeGaps + 1, forgeGaps)
+		local hungry = survey.hungry
+		if not fed[forge] and hasCore(seen) and (hungry == nil or forge.id < hungry.id) then
+			survey.hungry = forge
+		end
+		local into = if fed[forge] then fedGaps else idleGaps
+		table.move(gaps, 1, #gaps, #into + 1, into)
 	end
-	-- What comes after a drill is further on, so it's a forge's that matter most.
-	survey.gaps = if #forgeGaps > 0 then forgeGaps else drillGaps
+	-- What comes after a drill is further on, so it's a forge's that matter most, and first one that has ore to work on.
+	survey.gaps = if #fedGaps > 0 then fedGaps elseif #idleGaps > 0 then idleGaps else drillGaps
+	survey.from = if #survey.forges > 0 then survey.forges else survey.drills
 	return survey
 end
 
@@ -190,6 +212,22 @@ end
 -- Where to lay the belt that's missing: from what comes out and goes nowhere, to the Core.
 function Flow.path(preview: Preview.Preview, floor: number, survey: Survey): { Cell }?
 	return Flow.pathFrom(preview, floor, survey.gaps)
+end
+
+-- Where a line stops, for when there is no way to show for a belt: it ends at a rock or the edge of the floor, or runs
+-- into something that doesn't take it. The oldest building's that has one.
+function Flow.stop(preview: Preview.Preview, survey: Survey): Trace.Break?
+	local list = table.clone(survey.from)
+	table.sort(list, function(a, b)
+		return a.id < b.id
+	end)
+	for _, building in list do
+		local line = Trace.follow(preview, building)
+		if not line.sold and line.broken then
+			return line.broken
+		end
+	end
+	return nil
 end
 
 -- The empty cells that what comes out of a building, and what it goes on to, is left facing.

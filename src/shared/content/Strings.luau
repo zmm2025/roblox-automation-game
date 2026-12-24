@@ -402,21 +402,8 @@ return {
 		first_sale = {
 			prompt = "Walk to the Core Drill to sell",
 		},
-		-- Getting a part in hand: from outside build mode, and in it.
-		pick_part = {
-			prompt = "Pick a {part}",
-			keyboard = "Press {key} to pick a {part}",
-			touch = "Tap Build to pick a {part}",
-			gamepad = "Press {key} to pick a {part}",
-		},
-		pick_part_building = {
-			prompt = "Pick a {part}",
-			keyboard = "Press {key} to pick a {part}",
-			touch = "Tap the {part}",
-			gamepad = "Press {key} to pick a {part}",
-		},
 		-- A step that needs a part in hand first: the step's own words, {step}, and the key or button that picks the part,
-		-- such as "Place a Drill on a Sunstone rock [1]".
+		-- such as "Place a Drill on a Sunstone rock [1]". From outside build mode, and in it.
 		pick_step = {
 			prompt = "{step}",
 			keyboard = "{step} {key}",
@@ -427,6 +414,13 @@ return {
 			prompt = "{step}",
 			keyboard = "{step} {key}",
 			touch = "{step}: tap the {part}",
+			gamepad = "{step} {key}",
+		},
+		-- In build mode, for a part that has no slot on the Build bar: More has it.
+		pick_step_more = {
+			prompt = "{step}",
+			keyboard = "{step} {key}",
+			touch = "{step}: tap More",
 			gamepad = "{step} {key}",
 		},
 		place_drill = {
@@ -454,6 +448,10 @@ return {
 		},
 		join_forge = {
 			prompt = "Belt the Forge to the Core Drill",
+		},
+		-- A Forge that nothing goes into.
+		feed_forge = {
+			prompt = "Belt a Drill into the Forge",
 		},
 		save_drill = {
 			prompt = "Mine more Sunstone to buy a Drill",
@@ -489,7 +487,7 @@ return {
 			prompt = "Belt {inputs} into the Crafter",
 		},
 		place_lift = {
-			prompt = "Place an Item Lift to send {item} up",
+			prompt = "Place an Item Lift to bring {item} down",
 		},
 		place_generator = {
 			prompt = "Place a Generator",
@@ -528,6 +526,9 @@ return {
 		},
 		gem_save = {
 			prompt = "Save up for a Geode Cracker",
+		},
+		gem_save_drill = {
+			prompt = "Save up for a Drill",
 		},
 		geode_line = {
 			prompt = "Belt the Drill into the Geode Cracker",

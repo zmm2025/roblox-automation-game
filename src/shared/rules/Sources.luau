@@ -45,4 +45,23 @@ function Sources.layerOf(item: string): number?
 	return found
 end
 
+-- What goes into an item that a layer above its own makes, so that it has to be brought down: Glowglass, for a Prism
+-- Lantern. Nil when it is all made on one layer.
+function Sources.fromAbove(item: string): string?
+	local own = Sources.layerOf(item)
+	for _, recipe: any in Content.recipes do
+		for _, output in if recipe.boosted then {} else recipe.outputs or {} do
+			if output.item == item then
+				for _, input in recipe.inputs do
+					local from = Sources.layerOf(input.item)
+					if own and from and from < own then
+						return input.item
+					end
+				end
+			end
+		end
+	end
+	return nil
+end
+
 return Sources

@@ -74,7 +74,7 @@ function Leads.gem(state: GemState, held: string?): Steps.Step?
 			if state.drillPrice and state.cash >= state.drillPrice then
 				return pick(build("gem_drill", "drill", "geodeSpot"))
 			end
-			return step("gem_save")
+			return step("gem_save_drill")
 		elseif state.line == "broken" then
 			if state.crackers > 0 then
 				-- One is built already: join the Geodes up to it rather than buy another.
