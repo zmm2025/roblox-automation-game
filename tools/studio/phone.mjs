@@ -28,6 +28,10 @@ export const SCREENS = {
 	part: 'sim("hold", "drill")',
 	parts: 'sim("build", true) task.wait(0.3) sim("openScreen", "build")',
 	// Under a key of its own each time: one that has been up lately isn't shown again.
+	sorter: 'sim("hold", "sorter")',
+	tube: 'sim("hold", "tube_in")',
+	vault: 'sim("vault", 1250000, 4)',
+	banner: 'sim("banner", "Giant Geode", "Mine it on the Top Level")',
 	tip: 'sim("tip", "spend_sparks", nil, nil, `phone{os.clock()}`)',
 };
 
@@ -41,6 +45,21 @@ const inside = (path, parent) => path === parent || path.startsWith(`${parent}.`
 const size = (box) => `${Math.round(width(box))}x${Math.round(height(box))}`;
 const short = (path) => path.split(".").slice(-4).join(".");
 
+// What of a button takes touches: its area, or what is drawn, as far as its list shows it.
+const takesOf = ({ box, touch, clip }) => {
+	const takes = touch ?? box;
+	if (!touch || !clip) return takes;
+	return {
+		left: Math.max(takes.left, clip.left),
+		top: Math.max(takes.top, clip.top),
+		right: Math.min(takes.right, clip.right),
+		bottom: Math.min(takes.bottom, clip.bottom),
+	};
+};
+// How much of a button its list shows, from 0 to 1.
+const shareOf = ({ box, seen }) =>
+	(Math.max(0, width(seen)) * Math.max(0, height(seen))) / (width(box) * height(box));
+
 /** The faults in one measurement: { kind, path, text }, one for each thing that breaks a rule. */
 export function findPhoneFaults(measured) {
 	const faults = [];
@@ -50,23 +69,47 @@ export function findPhoneFaults(measured) {
 		if (drawn < LEAST_TEXT - TEXT_ROUNDING) fault("SMALLTEXT", path, `${drawn.toFixed(1)} "${text}"`);
 		if (!fits) fault("CUT", path, `"${text}"`);
 	}
+	// What a panel's backdrop lies over can't be pressed, so nothing is in its way and it is in nothing's.
+	const backs = measured.backs ?? [];
+	const isReached = (button) => !backs.some((back) => back.order > button.order);
+	const fills = (box) => width(box) >= measured.width * 0.9 && height(box) >= measured.height * 0.9;
+	const reached = measured.buttons.filter((button) => isReached(button) && !fills(button.box));
+	const related = (a, b) => inside(a.path, b.path) || inside(b.path, a.path);
 	for (const button of measured.buttons) {
-		const { path, gui, box, seen, touch } = button;
-		const takes = touch ?? box;
-		// A button half scrolled out of its list is measured whole.
-		if (width(takes) < least || height(takes) < least) {
+		const { path, box, seen, touch, clip } = button;
+		const takes = takesOf(button);
+		const shown = shareOf(button);
+		// One scrolled partly out of its list is as small as what is left of it, until it is scrolled back.
+		const counts = shown > 0.99 || (!touch && shown > 0.55);
+		if (counts && (width(takes) < least || height(takes) < least)) {
 			fault("SMALLBTN", path, touch ? `${size(takes)}, drawn ${size(box)}` : size(box));
 		}
 		if (!touch) continue;
-		for (const other of measured.buttons) {
-			if (other === button || other.gui !== gui) continue;
-			if (inside(path, other.path) || inside(other.path, path)) continue;
-			// What fills the screen behind a panel, to close it, is no neighbour.
-			if (width(other.box) >= measured.width * 0.9 && height(other.box) >= measured.height * 0.9) continue;
-			const over = overlap(touch, other.seen);
+		if (shown < 0.45) {
+			fault("PASTLIST", path, `takes touches with ${Math.round(shown * 100)}% of it in sight`);
+		} else if (clip) {
+			const past = Math.max(clip.left - touch.left, clip.top - touch.top, touch.right - clip.right, touch.bottom - clip.bottom);
+			if (past > 1) fault("PASTLIST", path, `reaches ${past.toFixed(1)} past the edge of its list`);
+		}
+		if (!reached.includes(button)) continue;
+		for (const other of reached) {
+			if (other === button || related(button, other)) continue;
+			const isUnder = other.order > button.order;
+			const over = overlap(takes, other.seen);
 			const drawn = overlap(seen, other.seen);
-			if (over.x > 1 && over.y > 1 && !(drawn.x > 1 && drawn.y > 1)) {
-				fault("COVERS", path, `reaches ${over.x.toFixed(1)}x${over.y.toFixed(1)} over ${short(other.path)}`);
+			if (over.x > 1 && over.y > 1) {
+				if (isUnder && !button.world) {
+					fault("UNDER", path, `${over.x.toFixed(1)}x${over.y.toFixed(1)} of it is under ${short(other.path)}`);
+				} else if (!isUnder && !(drawn.x > 1 && drawn.y > 1)) {
+					fault("COVERS", path, `reaches ${over.x.toFixed(1)}x${over.y.toFixed(1)} over ${short(other.path)}`);
+				}
+			} else if (other.touch && measured.buttons.indexOf(button) < measured.buttons.indexOf(other)) {
+				// Each pair once. An area that reaches the other's drawn button is said above.
+				const both = overlap(takes, takesOf(other));
+				const reaches = overlap(takesOf(other), seen);
+				if (both.x > 1 && both.y > 1 && !(reaches.x > 1 && reaches.y > 1)) {
+					fault("SHARED", path, `shares ${both.x.toFixed(1)}x${both.y.toFixed(1)} with ${short(other.path)}`);
+				}
 			}
 		}
 	}
@@ -106,6 +149,8 @@ end
 sim("presence", true)
 sim("pretend", ${wide}, ${tall}, true)
 sim("closeScreen")
+sim("vault")
+sim("hold")
 sim("layers", false)
 sim("build", false)
 task.wait(0.4)
@@ -116,7 +161,7 @@ return "ok"`;
 
 /** Server code that puts the UI back as it was. */
 export const DONE_SCRIPT = `local player = game:GetService("Players"):GetPlayers()[1]
-for _, command in { { "closeScreen" }, { "build", false }, { "pretend" }, { "presence" } } do
+for _, command in { { "closeScreen" }, { "vault" }, { "hold" }, { "build", false }, { "pretend" }, { "presence" } } do
 	pcall(function() game:GetService("ServerStorage").SimDebug:Invoke("client", player, table.unpack(command)) end)
 end
 return "ok"`;

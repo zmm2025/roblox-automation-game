@@ -57,10 +57,11 @@ local function path(object: Instance): string
 	return table.concat(names, ".")
 end
 
-local texts, buttons, objects = {}, {}, {}
+-- `backs` is what covers the screen behind a panel and takes the touches there.
+local texts, buttons, objects, backs = {}, {}, {}, {}
 
 -- `scale` is what every UIScale above multiplies sizes by, and `clip` what a list above cuts off.
-local function visit(object: Instance, scale: number, clip: Box?, gui: string, world: boolean)
+local function visit(object: Instance, scale: number, clip: Box?, gui: string, order: number, world: boolean)
 	if object:IsA("LayerCollector") then
 		if not object.Enabled then
 			return
@@ -68,6 +69,7 @@ local function visit(object: Instance, scale: number, clip: Box?, gui: string, w
 		gui = object.Name
 		-- A sign standing in the world is on no edge of the screen.
 		world = not object:IsA("ScreenGui")
+		order = if object:IsA("ScreenGui") then object.DisplayOrder else -1
 	elseif object:IsA("GuiObject") then
 		if not object.Visible or (object:IsA("CanvasGroup") and object.GroupTransparency > 0.95) then
 			return
@@ -82,6 +84,26 @@ local function visit(object: Instance, scale: number, clip: Box?, gui: string, w
 		local seen = if clip then cut(box, clip) else box
 		local onScreen = world
 			or (box.left < WIDTH and box.top < HEIGHT and box.right > 0 and box.bottom > 0 and not empty(seen))
+		local isButton = object:IsA("GuiButton") and object.Active and object.Interactable
+		local area = if isButton then object:FindFirstChild(TOUCH_AREA) else nil
+		local touch = if area and area:IsA("GuiObject") and area.Visible then boxOf(area) else nil
+		-- One scrolled out of sight counts too while it has an area, which it shouldn't have.
+		if isButton and not empty(box) and (onScreen or touch) then
+			table.insert(buttons, {
+				path = path(object),
+				gui = gui,
+				order = order,
+				world = if world then true else nil,
+				box = sent(box),
+				seen = sent(seen),
+				touch = if touch then sent(touch) else nil,
+				-- What its list shows.
+				clip = if clip then sent(clip) else nil,
+			})
+		end
+		if object.Active and box.right - box.left >= WIDTH * 0.9 and box.bottom - box.top >= HEIGHT * 0.9 then
+			table.insert(backs, { gui = gui, order = order })
+		end
 		if onScreen and not empty(box) then
 			local name = path(object)
 			if (object:IsA("TextLabel") or object:IsA("TextButton")) and object.ContentText ~= "" then
@@ -103,11 +125,6 @@ local function visit(object: Instance, scale: number, clip: Box?, gui: string, w
 					})
 				end
 			end
-			if object:IsA("GuiButton") and object.Active and object.Interactable then
-				local area = object:FindFirstChild(TOUCH_AREA)
-				local touch = if area and area:IsA("GuiObject") and area.Visible then sent(boxOf(area)) else nil
-				table.insert(buttons, { path = name, gui = gui, box = sent(box), seen = sent(seen), touch = touch })
-			end
 			if not world and overEdge(seen) then
 				table.insert(objects, { path = name, seen = sent(seen) })
 			end
@@ -117,10 +134,17 @@ local function visit(object: Instance, scale: number, clip: Box?, gui: string, w
 		end
 	end
 	for _, child in object:GetChildren() do
-		visit(child, scale, clip, gui, world)
+		visit(child, scale, clip, gui, order, world)
 	end
 end
 
-visit(root, 1, nil, "", false)
+visit(root, 1, nil, "", 0, false)
 
-return HttpService:JSONEncode({ width = WIDTH, height = HEIGHT, texts = texts, buttons = buttons, objects = objects })
+return HttpService:JSONEncode({
+	width = WIDTH,
+	height = HEIGHT,
+	texts = texts,
+	buttons = buttons,
+	objects = objects,
+	backs = backs,
+})

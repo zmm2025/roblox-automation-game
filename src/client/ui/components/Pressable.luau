@@ -51,6 +51,9 @@ local FIRST_GAP = 0.25
 local LEAST_GAP = 0.1
 local QUICKER = 0.82
 
+-- How soon after a press begins the same one can be heard of again.
+local SAME_PRESS_SECONDS = 0.05
+
 local PRESSES: { [Enum.UserInputType]: boolean } = {
 	[Enum.UserInputType.MouseButton1] = true,
 	[Enum.UserInputType.Touch] = true,
@@ -136,6 +139,9 @@ return function(props: Props): any
 		return state() == Enum.GuiState.Hover and not disabled()
 	end
 
+	-- The press that last began, and when.
+	local press: InputObject?, pressedAt = nil, -math.huge
+
 	-- Set when a hold has done its thing, so that letting go doesn't do it once more.
 	local didHold = false
 
@@ -154,6 +160,12 @@ return function(props: Props): any
 	end
 
 	local function began(input: InputObject)
+		-- The button and the area that takes touches lie over each other, and one press can reach them both.
+		local now = os.clock()
+		if input == press and now - pressedAt < SAME_PRESS_SECONDS then
+			return
+		end
+		press, pressedAt = input, now
 		local onHold = props.onHold
 		if onHold and isPress(input) and not disabled() then
 			didHold = false

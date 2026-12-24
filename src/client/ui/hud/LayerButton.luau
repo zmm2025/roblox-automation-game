@@ -11,6 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Anchors = require("../Anchors")
 local Icon = require("../components/Icon")
 local Label = require("../components/Label")
+local LayerRule = require("../LayerRule")
 local Motion = require("../Motion")
 local New = require("../New")
 local Pressable = require("../components/Pressable")
@@ -49,50 +50,54 @@ function LayerButton.unlocked(number: number): boolean
 	return number <= Store.deepestFloor()
 end
 
--- Whether the player is on a layer of their own mine. On the Top Level, a public ledge or someone else's plot
--- currentFloor only says how deep they are, and every open layer is somewhere to go.
-local function isThere(number: number): boolean
-	return number == Store.currentFloor() and not Travel.isAway()
-end
-
 -- The layer that stays shut until the player Recores, once the quests above it are all done, or nil.
 function LayerButton.recoreLayer(): number?
 	local order = Store.order()
 	return if order and order.recore then order.nextLayer else nil
 end
 
--- Whether tapping a layer does anything: it is open, or the way to it is.
+-- What tapping a layer does now. See LayerRule.
+local function tapOf(number: number): LayerRule.Tap
+	return LayerRule.tap(number, {
+		current = Store.currentFloor(),
+		deepest = Store.deepestFloor(),
+		away = Travel.isAway(),
+		ready = Quests.readyLayer(),
+		recore = LayerButton.recoreLayer(),
+	})
+end
+
+-- Whether a layer isn't locked: it is open, or the way to it is.
 function LayerButton.opens(number: number): boolean
-	return LayerButton.unlocked(number) or number == Quests.readyLayer() or number == LayerButton.recoreLayer()
+	return tapOf(number) ~= "locked"
 end
 
 -- What tapping a layer does, or that it is locked.
 function LayerButton.tip(number: number): string
+	local tap = tapOf(number)
 	local name = Strings.layers[number].name
-	if number == Quests.readyLayer() then
+	if tap == "breakThrough" then
 		return Text.fill(Strings.hud.depthGauge.breakThroughTip, { name = name })
-	elseif number == LayerButton.recoreLayer() then
+	elseif tap == "recore" then
 		return Text.fill(Strings.hud.depthGauge.recoreHint, { layer = number })
-	elseif not LayerButton.unlocked(number) then
+	elseif tap == "locked" then
 		return Strings.travel.lockedFloor
 	end
-	return Text.fill(if isThere(number) then Strings.travel.here else Strings.travel.goTo, { name = name })
+	return Text.fill(if tap == "here" then Strings.travel.here else Strings.travel.goTo, { name = name })
 end
 
 -- Rides to a layer, and says whether it did anything. The ride itself shows where it's going. The layer that is ready to
 -- break through to breaks through, and the one that needs a Recore first opens the Recore.
 function LayerButton.goTo(number: number): boolean
-	if number == Quests.readyLayer() then
+	local tap = tapOf(number)
+	if tap == "breakThrough" then
 		Quests.breakThrough()
-		return true
-	elseif number == LayerButton.recoreLayer() then
+	elseif tap == "recore" then
 		Store.openScreen("recore")
-		return true
-	elseif not LayerButton.unlocked(number) or isThere(number) then
-		return false
+	elseif tap == "go" then
+		Travel.go(number)
 	end
-	Travel.go(number)
-	return true
+	return tap ~= "locked" and tap ~= "here"
 end
 
 function LayerButton.goToRim(): boolean

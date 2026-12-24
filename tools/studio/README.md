@@ -188,11 +188,16 @@ SMALLBTN 60x22 EventChip.Row.Go
 | --- | --- |
 | `SMALLBTN` | A button takes touches over less than `44` by `44` points, with the area round it (`ui/components/TouchArea`) counted. |
 | `COVERS` | The area round a small button reaches over another button that it isn't drawn over. |
+| `UNDER` | The area round a small button is under a button of another ScreenGui, which takes the touches there. |
+| `SHARED` | The areas round two small buttons lie over each other. |
+| `PASTLIST` | The area round a small button reaches past the end of the list it is in, or the button is mostly scrolled out of sight and still has one. |
 | `SMALLTEXT` | Words drawn under `11` points. |
 | `CUT` | Words that don't fit where they are, and don't end in dots either. |
 | `OFFEDGE` | Something drawn past an edge of the screen. What a list has scrolled out of sight doesn't count. |
 
-For something that needs staging first (an event's chip, a machine's card, long goals with `goals`), put it up with the client commands below after `pretend`, then measure what is there with `--now --size 667x375`. The screens it opens are listed in [phone.mjs](phone.mjs), which also decides what is a fault; [phone.luau](phone.luau) measures, inside Studio.
+It does not scroll: each list is measured as it opens. To measure the rest of one, scroll it and use `--now`. A button that is only partly in its list may be smaller than 44 points there. What lies behind an open panel is not compared with what is on the panel.
+
+For something that needs staging first (an event's chip, the stuck line's chip, a machine's card, long goals with `goals`), put it up with the client commands below after `pretend`, then measure what is there with `--now --size 667x375`. The screens it opens are listed in [phone.mjs](phone.mjs), which also decides what is a fault; [phone.luau](phone.luau) measures, inside Studio.
 
 ## Testing shortcuts
 

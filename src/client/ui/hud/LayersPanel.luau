@@ -197,15 +197,25 @@ function LayersPanel.View(props: { [any]: any }): any
 				isOpen(false)
 			end
 		end)
+		local selecting: thread?
 		-- A gamepad's selection goes to the layer the player is on, and back to the button as it closes.
 		if Vide.untrack(Store.inputMode) == "gamepad" then
-			local first = Anchors.get(`floor{Vide.untrack(here)}`)
-			if first then
-				GuiService.SelectedObject = first
-			end
+			-- Once the panel can be seen: until then it is hidden, and of no size.
+			selecting = task.spawn(function()
+				local first = Anchors.get(`floor{Vide.untrack(here)}`) :: GuiObject?
+				repeat
+					task.wait()
+				until panel.Visible and panel.AbsoluteSize.Y > 1
+				if first then
+					GuiService.SelectedObject = first
+				end
+			end)
 		end
 		Vide.cleanup(function()
 			pressed:Disconnect()
+			if selecting and coroutine.status(selecting) == "suspended" then
+				task.cancel(selecting)
+			end
 			local selected = GuiService.SelectedObject
 			if selected and selected:IsDescendantOf(panel) then
 				GuiService.SelectedObject = if Vide.untrack(Store.inputMode) == "gamepad"
