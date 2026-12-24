@@ -39,11 +39,12 @@ type PadStep = { name: string, radius: number, top: number, color: Color3, mater
 -- gold where that is teal. Its discs from the outside in, each a little higher than the last: `radius` out of the whole
 -- pad's, and `top` in studs over the deck. The face is what's stood on, and what's on it is too thin to feel.
 local PAD_WIDTH = 14
+-- Neon looks much brighter than its colour, so the glow is a deep purple here.
 local PAD_FRAME = Color3.fromHex("#2b2140")
-local PAD_EDGE = Color3.fromHex("#c47a10")
-local PAD_GOLD = Color3.fromHex("#f0a020")
-local PAD_GLOW = Color3.fromHex("#b45cff")
-local PAD_ARROW = Color3.fromHex("#fff0c8")
+local PAD_EDGE = Color3.fromHex("#a8640c")
+local PAD_GOLD = Color3.fromHex("#d99a12")
+local PAD_GLOW = Color3.fromHex("#5c2ee0")
+local PAD_ARROW = Color3.fromHex("#3a1a78")
 local PAD_STEPS: { PadStep } = {
 	{ name = "Rim", radius = 1, top = 0.26, color = PAD_FRAME, solid = true },
 	{ name = "Edge", radius = 0.96, top = 0.4, color = PAD_EDGE },
@@ -264,7 +265,7 @@ local function buildRimPad(parent: Instance)
 		local turn = at * CFrame.Angles(0, (side + 0.5) * math.pi, 0)
 		padArrow(spawn, turn * CFrame.new(0, 0, PAD_ARROW_AT * PAD_WIDTH / 2))
 	end
-	Shapes.light(spawn, RIM_COLOR, 18, 0.5)
+	Shapes.light(spawn, RIM_COLOR, 14, 0.25)
 	spawn.Parent = parent
 end
 
