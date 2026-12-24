@@ -38,11 +38,9 @@ local STUBS: { [string]: any } = {
 	},
 }
 
-local load = place.loader(STUBS, {
-	Instance = roblox.Instance,
-	Vector3 = roblox.Vector3,
-	CFrame = roblox.CFrame,
-	Ray = roblox.Ray,
+local load = place.loadWith({
+	stubs = STUBS,
+	globals = { Instance = roblox.Instance, Ray = roblox.Ray },
 })
 local Content = load("src/shared/content/Content")
 local PlotView = load("src/client/factory/PlotView")
@@ -135,7 +133,7 @@ it("keeps a building under the pointer while its next Level is drawn ahead of th
 	local corner = WorldConfig.floorOrigin(PLOT, 1)
 	local function under(x: number, z: number): number?
 		local from = corner:PointToWorldSpace(roblox.Vector3.new(x * WorldConfig.CELL, 20, z * WorldConfig.CELL))
-		local building = PlotView.hit(here.view, 1, roblox.Ray.new(from, roblox.Vector3.new(0, -1, 0)))
+		local building = PlotView.hit(here.view, 1, roblox.Ray.new(from, roblox.Vector3.new(0, -1, 0)), {})
 		return if building then building.id else nil
 	end
 	expect(under(3, 15)).toBe(id)
@@ -148,7 +146,7 @@ it("keeps a building under the pointer while its next Level is drawn ahead of th
 	expect(under(3, 15)).toBe(id)
 	-- Only where it stands, and only on its floor.
 	expect(under(8, 15)).toBe(nil)
-	expect((PlotView.hit(here.view, 2, roblox.Ray.new(corner.Position, roblox.Vector3.new(0, -1, 0))))).toBe(nil)
+	expect((PlotView.hit(here.view, 2, roblox.Ray.new(corner.Position, roblox.Vector3.new(0, -1, 0)), {}))).toBe(nil)
 	-- The server's answer puts the real one there.
 	here.run({ kind = "SetTier", id = id, tier = 2 })
 	expect(under(3, 15)).toBe(id)

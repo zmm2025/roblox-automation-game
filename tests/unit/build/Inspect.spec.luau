@@ -197,7 +197,7 @@ local function start(): any
 		},
 		["src/client/factory/FactoryView.luau"] = {
 			buildingFromRay = function(_, floor: number, ray: any): (number?, number)
-				local building, along = PlotView.hit(view, floor, ray)
+				local building, along = PlotView.hit(view, floor, ray, {})
 				return if building then building.id else nil, along
 			end,
 			buildingModel = nothing,
@@ -288,42 +288,37 @@ local function start(): any
 			})
 		end,
 	}
-	load = place.loader(stubs, {
-		Instance = roblox.Instance,
-		Vector2 = roblox.Vector2,
-		Vector3 = roblox.Vector3,
-		UDim2 = roblox.UDim2,
-		CFrame = roblox.CFrame,
-		Ray = roblox.Ray,
-		os = setmetatable({
-			clock = function()
-				return clock
-			end,
-		}, { __index = os :: any }),
-	}, {
-		GuiService = {
-			GetGuiInset = function()
-				return roblox.Vector2.zero
-			end,
-		},
-		Players = {
-			LocalPlayer = {
-				WaitForChild = function()
-					return playerGui
-				end,
-				FindFirstChildOfClass = function()
-					return playerGui
+	load = place.loadWith({
+		stubs = stubs,
+		globals = { Instance = roblox.Instance, Ray = roblox.Ray },
+		now = function()
+			return clock
+		end,
+		services = {
+			GuiService = {
+				GetGuiInset = function()
+					return roblox.Vector2.zero
 				end,
 			},
-		},
-		RunService = {
-			PreRender = {
-				Connect = function(_, run: () -> ())
-					step = run
-				end,
+			Players = {
+				LocalPlayer = {
+					WaitForChild = function()
+						return playerGui
+					end,
+					FindFirstChildOfClass = function()
+						return playerGui
+					end,
+				},
 			},
+			RunService = {
+				PreRender = {
+					Connect = function(_, run: () -> ())
+						step = run
+					end,
+				},
+			},
+			UserInputService = { TouchTapInWorld = { Connect = nothing } },
 		},
-		UserInputService = { TouchTapInWorld = { Connect = nothing } },
 	})
 	local Sim = load("src/shared/sim/Sim")
 	PlotView = load("src/client/factory/PlotView")
@@ -387,7 +382,7 @@ local function start(): any
 		if stubs["src/client/build/Aim.luau"].isOverUi(self.mouse) then
 			return nil
 		end
-		local building = PlotView.hit(view, self.floor, stubs["src/client/build/Aim.luau"].ray(self.mouse))
+		local building = PlotView.hit(view, self.floor, stubs["src/client/build/Aim.luau"].ray(self.mouse), {})
 		return if building then building.id else nil
 	end
 	-- The server's answer to the first command that waits for one, and the real thing drawn.

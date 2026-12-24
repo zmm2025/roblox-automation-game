@@ -12,6 +12,8 @@ const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const CLI = "tools/studio/cli.mjs";
 const DEV_OPEN = "scripts/dev-open.mjs";
 const LINE = "Studio is on the owner's screen: left alone";
+/** How a Studio is stopped: by its process id, and only if that is still a Studio's. */
+const KILL = (pid) => `taskkill /fi PID eq ${pid} /fi IMAGENAME eq RobloxStudioBeta.exe /t /f`;
 
 /** Runs a script while these Studios are running. started is what it tried to start. */
 function run(t, studios, ...args) {
@@ -76,7 +78,7 @@ test("commands that only read are not refused", (t) => {
 
 test("a hidden Studio is stopped as before, by its process id", (t) => {
 	const { code, text, started } = run(t, ["202 hidden answering"], CLI, "close");
-	assert.deepEqual([code, text, started], [0, "Stopped Studio.", ["taskkill /pid 202 /t /f"]]);
+	assert.deepEqual([code, text, started], [0, "Stopped Studio.", [KILL(202)]]);
 	assert.equal(run(t, [], CLI, "close").text, "Studio was not running.");
 });
 
@@ -105,7 +107,7 @@ test("a kill asks whose Studio it is right before, and leaves the owner's", (t) 
 	const refused = kill(both);
 	assert.match(refused.text, /left alone/);
 	assert.deepEqual(refused.started, []);
-	assert.deepEqual(kill(both, { whose: "hidden" }).started, ["taskkill /pid 202 /t /f"]);
+	assert.deepEqual(kill(both, { whose: "hidden" }).started, [KILL(202)]);
 	// startOn asks once, with nothing between that and the kill.
 	assert.deepEqual(start(t, both, {}), []);
 });
@@ -171,8 +173,8 @@ const startWith = (t, setup, options) =>
 
 test("the owner's button stops a test's hidden Studio, and the owner's own, and opens Studio on screen", (t) => {
 	const started = start(t, ["202 hidden answering", "101 owner answering"], { show: true });
-	assert.equal(started[0], "taskkill /pid 202 /pid 101 /t /f");
-	assert.match(started[1], /^powershell\.exe window\.ps1 launch -Place .*Deepbelt\.rbxl -Show$/);
+	assert.deepEqual(started.slice(0, 2), [KILL(202), KILL(101)]);
+	assert.match(started[2], /^powershell\.exe window\.ps1 launch -Place .*Deepbelt\.rbxl -Show$/);
 });
 
 test("when whose Studio it is can't be told, a test leaves it alone and the owner's button still works", (t) => {
@@ -181,13 +183,13 @@ test("when whose Studio it is can't be told, a test leaves it alone and the owne
 	assert.match(text, /^Could not tell whose screen Studio is on, so it was left alone: no answer$/);
 	assert.deepEqual(start(t, ["101 error"], {}), []);
 	const button = start(t, ["101 error"], { show: true });
-	assert.equal(button[0], "taskkill /pid 101 /t /f");
+	assert.equal(button[0], KILL(101));
 	assert.match(button[1], /launch -Place .*Deepbelt\.rbxl -Show$/);
 });
 
 test("a test's start replaces a hidden Studio with a hidden one, and none of the owner's", (t) => {
 	const started = start(t, ["202 hidden answering"], {});
-	assert.equal(started[0], "taskkill /pid 202 /t /f");
+	assert.equal(started[0], KILL(202));
 	assert.match(started[1], /launch -Place .*Deepbelt\.rbxl$/);
 	assert.deepEqual(start(t, ["101 owner answering"], {}), []);
 });

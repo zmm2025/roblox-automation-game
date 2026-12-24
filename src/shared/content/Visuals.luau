@@ -180,8 +180,10 @@ local Visuals = {
 		crownScales = { 1, 1.12, 1.22, 1.31, 1.39, 1.46 },
 		most = 5,
 		glows = { "#5bffb0", "#4de8ff", "#b08aff", "#ff4df0", "#ffd23d" },
-		-- The halo, across, as a share of the crown's width.
+		-- The collar of light: how far across, as a share of the crown's width, and how far up the crown it sits, in
+		-- studs as modelled: the middle of its widest ring.
 		halo = 1.15,
+		haloUp = 5.15,
 	},
 
 	-- What floats over a Sorter: the icon of the item it picks out. Always while building, and otherwise within this many
