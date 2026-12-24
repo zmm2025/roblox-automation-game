@@ -274,9 +274,11 @@ end
 local EncodingService = {
 	ComputeStringHash = function(_, input: string, algorithm: any): string
 		assert(algorithm.Name == "Sha256", "only SHA-256 is here")
-		return (string.gsub(serde.hash("sha256", input), "%x%x", function(byte)
-			return string.char(tonumber(byte, 16) :: number)
-		end))
+		return (
+			string.gsub(serde.hash("sha256", input), "%x%x", function(byte)
+				return string.char(tonumber(byte, 16) :: number)
+			end)
+		)
 	end,
 }
 
@@ -429,6 +431,8 @@ export type Session = typeof(setmetatable(
 		playersService: any,
 		-- Messages and bytes sent to clients, and the largest message.
 		sent: { messages: number, bytes: number, largest: number },
+		-- Sees each message as it is sent to a client, if a test sets it.
+		tap: ((player: Player, data: buffer) -> ())?,
 		toServer: any,
 		toServerUnreliable: any,
 		toClient: { [Player]: { reliable: any, unreliable: any } },
@@ -463,6 +467,7 @@ function place.start(options: Options?): Session
 		heartbeat = newSignal(),
 		playersService = nil :: any,
 		sent = { messages = 0, bytes = 0, largest = 0 },
+		tap = nil,
 		toServer = newSignal(),
 		toServerUnreliable = newSignal(),
 		toClient = {},
@@ -479,6 +484,9 @@ function place.start(options: Options?): Session
 			sent.messages += 1
 			sent.bytes += size
 			sent.largest = math.max(sent.largest, size)
+			if session.tap then
+				session.tap(player, data)
+			end
 			local at = delivery(session)
 			if reliable then
 				-- Never ahead of an earlier one.

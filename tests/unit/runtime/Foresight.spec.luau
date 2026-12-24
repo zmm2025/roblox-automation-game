@@ -48,7 +48,7 @@ local function begin(tiers: { number }, seed: number?): (place.Session, place.Pl
 	return session, player
 end
 
--- A copy of the player's plot, as their client has it.
+-- A copy of the player's plot, as their client has it. It isn't live, so it rolls with what it has.
 local function copyOf(player: place.Player): any
 	local world = player.client(SIM).new(player.client(CONTENT))
 	world:addPlot(1, 0)
@@ -56,53 +56,137 @@ local function copyOf(player: place.Player): any
 	return world
 end
 
--- Adds the gems that crackers made on a tick to a list, the commonest first.
-local function addGems(world: any, produced: any, list: { string })
-	for _, item in world.catalog.content.items do
-		if item.kind == "gem" then
-			for _ = 1, simkit.total(produced, item.id) do
-				table.insert(list, item.id)
-			end
+-- Adds the gems that were sold on a tick to a list, in the order that the plot's portals sold them. Portals go in the same
+-- order in every copy.
+local function addGems(events: { any }, list: { string })
+	for _, event in events do
+		if event.kind == "Sold" then
+			table.insert(list, event.item)
 		end
 	end
 end
 
+-- Keeps the last luck a player was sent.
+local function listen(player: place.Player): { luck: number? }
+	local heard: { luck: number? } = { luck = nil }
+	local net = player.client("build/net/Client")
+	if net.TickLuck then
+		net.TickLuck.on(function(message: any)
+			heard.luck = message.luck
+		end)
+	end
+	return heard
+end
+
+-- How many gems a changed client calls right, out of 1. It runs its copy ahead with only the seed, or with the last luck
+-- that it was sent too.
+local function callGems(usesLuck: boolean): number
+	local session, player = begin({ 3, 2, 3 })
+	local heard = listen(player)
+	local simService = session.server(SIM_SERVICE)
+	local came: { string } = {}
+	local isCounting = false
+	simService.statsDrained:Connect(function(_, stats)
+		if isCounting then
+			addGems(stats.events, came)
+		end
+	end)
+	local right, total = 0, 0
+	for _ = 1, 30 do
+		local copy = copyOf(player)
+		-- Up to where the server is now.
+		local luck = if usesLuck then heard.luck else nil
+		while copy:tick(1) < simService.world():tick(1) do
+			copy:stepPlot(1, luck)
+		end
+		copy:drainStats(1)
+		local foreseen: { string } = {}
+		table.clear(came)
+		isCounting = true
+		session:run(10)
+		isCounting = false
+		while copy:tick(1) < simService.world():tick(1) do
+			copy:stepPlot(1, luck)
+			addGems(copy:drainStats(1).events, foreseen)
+		end
+		-- All but the ones whose crafts had started, which the server had rolled by then.
+		for i = 7, #came do
+			total += 1
+			right += if foreseen[i] == came[i] then 1 else 0
+		end
+	end
+	expect(total > 1000).toBe(true)
+	return right / total
+end
+
 describe("a changed client", function()
 	it("can't tell which gems come next by running its copy ahead", function()
-		local session, player = begin({ 3, 2, 3 })
-		local simService = session.server(SIM_SERVICE)
-		local came: { string } = {}
-		local isCounting = false
-		simService.statsDrained:Connect(function(_, stats)
-			if isCounting then
-				addGems(simService.world(), stats.produced, came)
+		-- One that calls gems as often as they come is right 43% of the time: 0.6^2 + 0.25^2 + 0.1^2 and so on.
+		expect(callGems(false)).toBeCloseTo(0.43, 0.05)
+		expect(callGems(true)).toBeCloseTo(0.43, 0.05)
+	end)
+
+	it("is sent the same whatever is about to be rolled", function()
+		-- Two servers that differ only in their secret, and everything they send up to when the first craft starts.
+		local function sent(secret: number): (string, string)
+			local session = place.start({ quiet = true, secret = secret })
+			local before, after = {}, {}
+			local hasRolled = false
+			session.tap = function(_, data)
+				table.insert(if hasRolled then after else before, buffer.tostring(data))
 			end
-		end)
-		local right, total = 0, 0
-		for _ = 1, 20 do
-			local copy = copyOf(player)
-			-- Up to where the server is now.
-			while copy:tick(1) < simService.world():tick(1) do
-				copy:stepPlot(1)
-			end
-			copy:drainStats(1)
-			local foreseen: { string } = {}
-			table.clear(came)
-			isCounting = true
-			session:run(10)
-			isCounting = false
-			while copy:tick(1) < simService.world():tick(1) do
-				copy:stepPlot(1)
-				addGems(copy, copy:drainStats(1).produced, foreseen)
-			end
-			for i, gem in came do
-				total += 1
-				right += if foreseen[i] == gem then 1 else 0
-			end
+			session:join()
+			session:run(0.5)
+			local simService = session.server(SIM_SERVICE)
+			simService.unlockFloor(1, 2)
+			simService.place(1, line(COLUMNS[1], 3))
+			simService.statsDrained:Connect(function()
+				hasRolled = hasRolled or simService.world().plots[1].rolls > 0
+			end)
+			session:run(20)
+			expect(hasRolled).toBe(true)
+			return table.concat(before), table.concat(after)
 		end
-		expect(total > 1000).toBe(true)
-		-- Three in five are the commonest, so that many are right by saying so every time.
-		expect(right / total).toBeCloseTo(0.45, 0.2)
+		local before, after = sent(1)
+		local otherBefore, otherAfter = sent(2)
+		expect(#before > 100).toBe(true)
+		expect(before == otherBefore).toBe(true)
+		expect(after == otherAfter).toBe(false)
+	end)
+
+	it("is sent the luck of a tick only once the tick has run", function()
+		local session = place.start({ quiet = true })
+		local rolledWith: { [string]: boolean } = {}
+		local sent: { string } = {}
+		session.tap = function(_, data)
+			table.insert(sent, buffer.tostring(data))
+		end
+		local player = session:join()
+		session:run(0.5)
+		local simService = session.server(SIM_SERVICE)
+		simService.unlockFloor(1, 2)
+		simService.place(1, line(COLUMNS[1], 3))
+		local world = simService.world()
+		local step = world.step
+		local early = 0
+		world.step = function(self, luck: number)
+			local bytes = string.pack("<I4", luck)
+			for _, message in sent do
+				if string.find(message, bytes, 1, true) then
+					early += 1
+				end
+			end
+			rolledWith[bytes] = true
+			return step(self, luck)
+		end
+		local heard = 0
+		player.client("build/net/Client").TickLuck.on(function(message: any)
+			heard += 1
+			expect(rolledWith[string.pack("<I4", message.luck)]).toBe(true)
+		end)
+		session:run(60)
+		expect(heard > 50).toBe(true)
+		expect(early).toBe(0)
 	end)
 
 	it("can't keep a geode back until a rare gem is next", function()
@@ -163,9 +247,51 @@ describe("a changed client", function()
 				session:run(0.1)
 			end
 		end
-		print(rare,total)
 		expect(total >= 100).toBe(true)
 		-- 15% of geodes hold one.
 		expect(rare / total).toBeCloseTo(0.15, 0.09)
+	end)
+
+	it("can't tell when a rare variant comes, even with the number the server's luck began with", function()
+		-- That number has 32 bits. Every one can be tried on a PC in a minute, and only one fits a few waits.
+		local session = place.start({ play = true, quiet = true })
+		local Luck = session.server("src/shared/rules/Luck")
+		local new, clock = Luck.new, nil :: any
+		Luck.new = function(...)
+			clock = new(...)
+			return clock
+		end
+		session:join()
+		session:run(0.5)
+		local index = Luck.indexOf("shiny")
+		local shiny
+		for _, countdown in clock.countdowns do
+			if countdown.variant == "shiny" then
+				shiny = countdown
+			end
+		end
+		local called = 0
+		for _ = 1, 20 do
+			local foreseen = Luck.draw(clock.seed, index, shiny.draws + 1, shiny.mean)
+			Luck.step(clock, 10_000, 1_000, true)
+			called += if math.abs(shiny.left - foreseen) < 1 then 1 else 0
+		end
+		expect(called <= 2).toBe(true)
+	end)
+
+	it("can't tell which gem it mines next, even with the number its pickaxe's luck began with", function()
+		local session = place.start({ play = true, quiet = true })
+		local player = session:join()
+		session:run(0.5)
+		local Mining = session.server("src/shared/rules/Mining")
+		local tools = session.server("src/server/play/MiningService").toolsOf(player)
+		local copy = Mining.new(tools.seed)
+		copy.gems = tools.gems
+		local called = 0
+		for _ = 1, 400 do
+			called += if Mining.gem(copy).item == Mining.gem(tools).item then 1 else 0
+		end
+		-- One that calls gems as often as they come is right 48% of the time.
+		expect(called / 400).toBeCloseTo(0.48, 0.1)
 	end)
 end)

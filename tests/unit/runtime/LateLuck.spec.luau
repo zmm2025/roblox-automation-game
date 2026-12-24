@@ -1,0 +1,337 @@
+--!strict
+-- What a client's copy of a plot does when the luck of a tick comes late, or never.
+
+local harness = require("../../harness")
+local place = require("../../place")
+local simkit = require("../../simkit")
+
+local describe, it, expect = harness.describe, harness.it, harness.expect
+local S = simkit.S
+local put = simkit.put
+
+local SIM_SERVICE = "src/server/sim/SimService"
+local SIM_CLIENT = "src/client/sim/SimClient"
+
+local Sim = place.load("src/shared/sim/Sim")
+local Mirror = place.load("src/client/sim/Mirror")
+local SyncConfig = place.load("src/shared/net/SyncConfig")
+
+local PLOT = 1
+local LINE = { put("drill", 11, 16, S, { tier = 3 }), put("cracker", 12, 18, S), put("portal", 12, 20, S) }
+
+-- What the server sends of a tick.
+type Tick = { luck: number?, hash: number }
+
+-- A server's plot and a copy that starts from it. `tick` runs one on the server, whose own ticks are 100 behind the
+-- plot's.
+local function begin(tier: number?): any
+	local content = simkit.content({ { x = 11, z = 16, item = "geode" } })
+	local server, client = Sim.new(content, true), Sim.new(content, true)
+	server:addPlot(PLOT, 3)
+	local layout: { any } = table.clone(LINE)
+	layout[2] = put("cracker", 12, 18, S, { tier = tier or 1 })
+	server:apply(PLOT, { kind = "LoadLayout", buildings = layout })
+	for tick = 1, 100 do
+		server:step(tick * 7_919)
+	end
+	local mirror = Mirror.new(client, PLOT, { ticked = function() end, loaded = function() end })
+	mirror:hearSnapshot(0, server:snapshot(PLOT))
+	local now = 0
+	return {
+		server = server,
+		client = client,
+		mirror = mirror,
+		tick = function(): Tick
+			now += 1
+			local luck = simkit.rng(now * 31 + 5)(0, 2 ^ 31 - 2)
+			server:step(luck)
+			return { luck = if server:hasRolled(PLOT) then luck else nil, hash = server:hash(PLOT) }
+		end,
+		cracker = function(): any
+			return client.plots[PLOT].byId[client:buildingAt(PLOT, 1, 12, 18).id].station
+		end,
+	}
+end
+
+-- Runs a copy to `last`, with the luck of each tick `late` ticks after it was run, or before that with -1. Then the rest
+-- comes, and it has to be right. Returns how many ticks it was behind, added up.
+local function play(set: any, late: number, last: number): number
+	local mirror = set.mirror
+	local due: { [number]: Tick } = {}
+	local waited = 0
+	for tick = 1, last do
+		local sent = set.tick()
+		due[tick] = sent
+		if late < 0 and sent.luck then
+			mirror:hearLuck(tick, sent.luck)
+		end
+		mirror:hearHash(tick, sent.hash)
+		mirror:advance(tick)
+		waited += tick - mirror.tick
+		local old = due[tick - late]
+		if late >= 0 and old and old.luck then
+			mirror:hearLuck(tick - late, old.luck)
+		end
+	end
+	for tick = last - late + 1, last do
+		local sent = due[tick]
+		if late >= 0 and sent.luck then
+			mirror:hearLuck(tick, sent.luck)
+		end
+	end
+	expect(set.client:hash(PLOT)).toBe(due[last].hash)
+	return waited
+end
+
+describe("a tick's luck", function()
+	it("comes in time as a rule, and every copy is right on every tick", function()
+		local set = begin()
+		expect(play(set, -1, 600)).toBe(0)
+		expect(set.mirror.matches).toBe(600)
+		expect(set.mirror.outOfStep).toBe(false)
+	end)
+
+	it("may be late by as long as a craft takes, and nothing shows", function()
+		-- A craft takes 10 ticks.
+		for _, late in { 0, 1, 4, 8 } do
+			local set = begin()
+			expect(play(set, late, 600)).toBe(0)
+			local mirror = set.mirror
+			expect(mirror.mismatches).toBe(0)
+			expect(mirror.outOfStep).toBe(false)
+			expect(mirror.matches > 60).toBe(true)
+		end
+	end)
+
+	it("is waited for when it is later than that, and then the copy catches up", function()
+		local set = begin(3)
+		local mirror = set.mirror
+		-- Three ticks a craft, and nothing comes for a while.
+		local missed: { Tick } = {}
+		for tick = 1, 8 do
+			missed[tick] = set.tick()
+			mirror:advance(tick)
+		end
+		local stoppedAt = mirror.tick
+		expect(stoppedAt < 8).toBe(true)
+		expect(set.client:needsLuck(PLOT)).toBe(true)
+		expect(mirror.outOfStep).toBe(false)
+		for tick, sent in missed do
+			if sent.luck then
+				mirror:hearLuck(tick, sent.luck)
+			end
+		end
+		for _ = 1, 10 do
+			mirror:advance(8)
+		end
+		expect(mirror.tick).toBe(8)
+		expect(set.client:hash(PLOT)).toBe(missed[8].hash)
+		expect(mirror.outOfStep).toBe(false)
+	end)
+
+	it("is guessed after a second, so that a factory never stands still for long", function()
+		local set = begin(3)
+		local mirror = set.mirror
+		local most = 0
+		for tick = 1, 60 do
+			set.tick()
+			mirror:advance(tick)
+			most = math.max(most, tick - mirror.tick)
+		end
+		expect(most).toBe(SyncConfig.LUCK_TICKS)
+		expect(mirror.tick).toBe(60)
+		-- It is fetched again.
+		expect(mirror.outOfStep).toBe(true)
+		mirror:hearSnapshot(60, set.server:snapshot(PLOT))
+		expect(set.client:hasGuessed(PLOT)).toBe(false)
+		expect(mirror.outOfStep).toBe(false)
+	end)
+
+	it("isn't waited for once the server has gone past its tick without it", function()
+		local set = begin(3)
+		local mirror = set.mirror
+		for tick = 1, 6 do
+			set.tick()
+			mirror:advance(tick)
+		end
+		expect(mirror.tick < 6).toBe(true)
+		mirror:hearCommands(7, {})
+		mirror:advance(6)
+		expect(mirror.outOfStep).toBe(true)
+		mirror:advance(6)
+		mirror:advance(6)
+		expect(mirror.tick).toBe(6)
+	end)
+
+	it("isn't waited for by a cracker that is gone, moved or emptied", function()
+		local commands: { any } = {
+			{ kind = "Remove", id = 0 },
+			{ kind = "Move", id = 0, floor = 1, x = 4, z = 4, rot = S },
+			{ kind = "ClearItems" },
+		}
+		for _, command in commands do
+			local set = begin()
+			local mirror = set.mirror
+			local tick = 0
+			repeat
+				tick += 1
+				set.tick()
+				mirror:advance(tick)
+			until set.client:firstOpen(PLOT)
+			local change = table.clone(command)
+			if change.id then
+				change.id = set.client:buildingAt(PLOT, 1, 12, 18).id
+			end
+			set.client:apply(PLOT, change)
+			set.client:stepPlot(PLOT, 1)
+			expect(set.client:firstOpen(PLOT)).toBe(nil)
+			expect(set.client:needsLuck(PLOT)).toBe(false)
+			-- And its luck, when it comes, changes nothing.
+			local before = set.client:hash(PLOT)
+			set.client:settle(PLOT, set.client:tick(PLOT) - 1, 12_345)
+			expect(set.client:hash(PLOT)).toBe(before)
+		end
+	end)
+
+	it("is in a snapshot for the crafts under way", function()
+		local set = begin()
+		local server = set.server
+		repeat
+			set.tick()
+		until server:view(PLOT, server:buildingAt(PLOT, 1, 12, 18).id) == "Working"
+		local mirror = Mirror.new(set.client, PLOT, { ticked = function() end, loaded = function() end })
+		mirror:hearSnapshot(50, server:snapshot(PLOT))
+		expect(set.client:hash(PLOT)).toBe(server:hash(PLOT))
+		for tick = 51, 90 do
+			local sent = set.tick()
+			if sent.luck then
+				mirror:hearLuck(tick, sent.luck)
+			end
+			mirror:hearHash(tick, sent.hash)
+			mirror:advance(tick)
+		end
+		expect(mirror.matches).toBe(40)
+	end)
+end)
+
+-- Six plots with three crackers each, going as fast as they can ----------------------------------------------------------
+
+local COLUMNS = { { 16, 1 }, { 10, 1 }, { 6, 3 } }
+
+local function build(session: place.Session, player: place.Player)
+	local simService = session.server(SIM_SERVICE)
+	local plotIndex = assert(session.plots.getPlot(player))
+	simService.unlockFloor(plotIndex, 2)
+	local layout: { any } = {}
+	for _, at in COLUMNS do
+		table.insert(layout, put("drill", at[1], at[2], S, { floor = 2, tier = 3 }))
+		table.insert(layout, put("cracker", at[1], at[2] + 2, S, { floor = 2, tier = 3 }))
+		table.insert(layout, put("cash_portal", at[1], at[2] + 4, S, { floor = 2 }))
+	end
+	expect(simService.place(plotIndex, layout)).toEqual({})
+end
+
+local function crowd(options: any): (place.Session, { place.Player })
+	local session = place.start(options)
+	local players = {}
+	for index = 1, 6 do
+		local player = session:join()
+		-- In the middle of the shaft, near all six.
+		player.camera = { X = 0, Y = 0, Z = 0 }
+		players[index] = player
+		session:run(0.2)
+		build(session, player)
+	end
+	session:run(12)
+	return session, players
+end
+
+local function hang(session: place.Session, seconds: number)
+	local heartbeat = session.heartbeat
+	session.heartbeat = { Fire = function() end }
+	session:run(seconds)
+	session.heartbeat = heartbeat
+	heartbeat:Fire(seconds)
+end
+
+local function resyncs(player: place.Player): number
+	return player.client(SIM_CLIENT).stats().resyncs
+end
+
+-- Checks that all copies are right by the last hashes, and that those are new.
+local function expectRight(session: place.Session, players: { place.Player })
+	for _, player in players do
+		local stats = player.client(SIM_CLIENT).stats()
+		local count = 0
+		for _, plot in stats.plots do
+			count += 1
+			expect(plot.mismatches).toBe(0)
+			expect(plot.lastCheck.mine).toBe(plot.lastCheck.server)
+			expect(stats.serverTick - plot.lastCheck.tick < 70).toBe(true)
+		end
+		expect(count).toBe(#session.players)
+	end
+end
+
+describe("six plots full of crackers", function()
+	it("stay in step without being fetched", function()
+		local session, players = crowd({ latency = 0.08, jitter = 0.04, quiet = true })
+		session:run(60)
+		for _, player in players do
+			expect(resyncs(player)).toBe(0)
+			expect(player.client(SIM_CLIENT).stats().delay <= 4).toBe(true)
+		end
+		expectRight(session, players)
+	end)
+
+	it("aren't fetched for messages that are late now and then", function()
+		local session, players = crowd({ latency = 0.08, jitter = 0.04, quiet = true })
+		for _ = 1, 20 do
+			session.options.latency = 0.6
+			session:run(0.3)
+			session.options.latency = 0.08
+			session:run(3)
+		end
+		session:run(8)
+		for _, player in players do
+			expect(resyncs(player)).toBe(0)
+		end
+		expectRight(session, players)
+	end)
+
+	it("go on after the server stops, players come late and leave, look away and back, and Recore", function()
+		local session, players = crowd({ latency = 0.08, jitter = 0.04, quiet = true })
+		for _, seconds in { 0.7, 1.3, 4 } do
+			hang(session, seconds)
+			session:run(12)
+			expectRight(session, players)
+		end
+		for _, player in players do
+			-- One each for the two stops that are long enough to skip ticks.
+			expect(resyncs(player) <= 18).toBe(true)
+		end
+
+		session:leave(table.remove(players, 6) :: any)
+		session:run(1)
+		local late = session:join()
+		late.camera = { X = 0, Y = 0, Z = 0 }
+		table.insert(players, late)
+		session:run(0.2)
+		build(session, late)
+		players[1].camera = { X = 0, Y = 5_000, Z = 0 }
+		session.server(SIM_SERVICE).resetPlot(2)
+		session:run(0.3)
+		build(session, players[2])
+		session:run(14)
+		-- Out of range of all but its own.
+		local seen = 0
+		for _ in players[1].client(SIM_CLIENT).stats().plots do
+			seen += 1
+		end
+		expect(seen).toBe(1)
+		players[1].camera = { X = 0, Y = 0, Z = 0 }
+		session:run(14)
+		expectRight(session, players)
+		expect(resyncs(late)).toBe(0)
+	end)
+end)
