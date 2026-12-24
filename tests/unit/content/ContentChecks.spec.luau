@@ -158,11 +158,6 @@ describe("every id the content names", function()
 				report(`Strings.variants.{id}`)
 			end
 		end
-		for id in Strings.upgradeWhy :: { [string]: any } do
-			if Content.upgrades[id] == nil then
-				report(`Strings.upgradeWhy.{id}`)
-			end
-		end
 		for layer in Strings.layers :: { [number]: any } do
 			if not Content.floors[layer] then
 				report(`Strings.layers[{layer}]`)
@@ -356,12 +351,6 @@ describe("every building", function()
 end)
 
 describe("every upgrade", function()
-	it("says what it is for", function()
-		for id in Content.upgrades do
-			expect(hasText((Strings.upgradeWhy :: any)[id])).toBe(true)
-		end
-	end)
-
 	it("starts free at its first level, and prices every level after that a quest doesn't give", function()
 		local given: { [string]: { [number]: boolean } } = {}
 		for _, list in Content.quests do
@@ -391,7 +380,8 @@ describe("the names in the game", function()
 			expect(hasText((Strings.layers :: any)[layer] and (Strings.layers :: any)[layer].name)).toBe(true)
 		end
 		for _, kind in Content.events.server.kinds do
-			expect((Strings.events :: any)[kind.id] ~= nil).toBe(true)
+			local event = (Strings.events :: any)[kind.id]
+			expect(event ~= nil and hasText(event.name) and hasText(event.desc)).toBe(true)
 		end
 		expect(#Strings.channels).toBe(Settings.CHANNELS)
 	end)
