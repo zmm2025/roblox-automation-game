@@ -83,6 +83,8 @@ local GEM_TAG = "gem"
 -- Keeps the step steady while the player does it.
 local pace = Pace.new()
 local lastId: string? = nil
+-- What its line is filled in with, for as long as it is kept.
+local shownValues: Values = {}
 
 -- How long the layer numbers are suggested, and how long the guide has had nothing to say before they are.
 local TRAVEL_SECONDS = 8
@@ -1033,6 +1035,9 @@ local function refresh()
 		held = if isBuilding then part else nil,
 		dragging = BuildMode.isDragging(),
 	})
+	if shown == step then
+		shownValues = values
+	end
 	showTip(pickTip(now, plotIndex, preview, shown))
 	if shown == nil then
 		lastId = nil
@@ -1044,7 +1049,7 @@ local function refresh()
 		nothing()
 	else
 		travelSince = nil
-		show(shown, plotIndex, floor, preview, survey, values, geodes, wholeOnly)
+		show(shown, plotIndex, floor, preview, survey, shownValues, geodes, wholeOnly)
 	end
 end
 

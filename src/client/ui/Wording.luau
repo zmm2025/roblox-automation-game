@@ -56,13 +56,9 @@ function Wording.fuels(deepest: number): (string, { string })
 	if #reached == 0 then
 		return Strings.power.noFuel, {}
 	end
-	-- More than one of each: "Magma Cells".
-	local function many(id: string): string
-		return (Strings.status.many :: any)[id] or Wording.item(id)
-	end
-	local names = many(reached[1])
+	local names = Wording.many(reached[1])
 	for index = 2, #reached do
-		names = Text.fill(Strings.power.fuelOr, { first = names, second = many(reached[index]) })
+		names = Text.fill(Strings.power.fuelOr, { first = names, second = Wording.many(reached[index]) })
 	end
 	return Text.fill(Strings.power.burns, { fuels = names }), reached
 end
@@ -112,7 +108,7 @@ function Wording.item(id: string): string
 	return lookUp(Strings.items, id).name
 end
 
--- An item as a machine's badge names it: "Sun Bars", in "Can't use Sun Bars".
+-- More than one of an item, as a machine's badge says it: "Sun Bars", in "Can't use Sun Bars".
 function Wording.many(id: string): string
 	return (Strings.status.many :: any)[id] or Wording.item(id)
 end

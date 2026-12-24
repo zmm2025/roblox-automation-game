@@ -198,28 +198,38 @@ function Flow.survey(preview: Preview.Preview, floor: number): Survey
 	return survey
 end
 
--- The shortest way for a belt from an empty cell to somewhere, where there's room for one, with as few bends as it can.
--- `isEnd` is asked about each building beside the way, and the way in to it. The last cell is the one it ends at.
+-- The shortest way for a belt from one of some empty cells to somewhere, where there's room for one, with as few bends as
+-- it can. `isEnd` is asked about each building beside the way, and the way in to it. The last cell is the one it ends at.
+-- `rest` is as for Flow.forgeSpot.
 local function wayTo(
 	preview: Preview.Preview,
 	floor: number,
-	start: Goods.Gap,
-	isEnd: (there: Preview.Building, dir: number) -> boolean
+	starts: { Goods.Gap },
+	isEnd: (there: Preview.Building, dir: number) -> boolean,
+	rest: (() -> ())?
 ): { Cell }?
 	local function isFree(x: number, z: number): boolean
 		return Grid.inBounds(x, z) and (Spot.check(preview, "belt", floor, x, z, SOUTH))
 	end
-	if not isFree(start.x, start.z) then
-		return nil
-	end
 	-- The cell that each one was got to from, and the way it was going.
-	local from: { [number]: number } = { [Grid.cell(start.x, start.z)] = 0 }
-	local dirs: { [number]: number } = { [Grid.cell(start.x, start.z)] = start.dir }
-	local queue = { Grid.cell(start.x, start.z) }
+	local from: { [number]: number } = {}
+	local dirs: { [number]: number } = {}
+	local queue: { number } = {}
+	for _, start in starts do
+		local cell = Grid.cell(start.x, start.z)
+		if from[cell] == nil and isFree(start.x, start.z) then
+			from[cell] = 0
+			dirs[cell] = start.dir
+			table.insert(queue, cell)
+		end
+	end
 	local nextUp = 1
 	while nextUp <= #queue do
 		local cell = queue[nextUp]
 		nextUp += 1
+		if rest then
+			rest()
+		end
 		local x, z = Grid.at(cell)
 		for turn = 0, 3 do
 			-- Straight on first.
@@ -262,7 +272,8 @@ local function wayFrom(
 	starts: { Goods.Gap },
 	items: { string },
 	into: Preview.Building?,
-	busy: { [Preview.Building]: boolean }?
+	busy: { [Preview.Building]: boolean }?,
+	rest: (() -> ())?
 ): { Cell }?
 	local known: { [Preview.Building]: { [number]: boolean } } = {}
 	local function leads(there: Preview.Building, dir: number): boolean
@@ -287,14 +298,7 @@ local function wayFrom(
 		end
 		return found
 	end
-	local best: { Cell }? = nil
-	for _, start in starts do
-		local path = wayTo(preview, floor, start, isEnd)
-		if path and (best == nil or #path < #best) then
-			best = path
-		end
-	end
-	return best
+	return wayTo(preview, floor, starts, isEnd, rest)
 end
 
 -- Where a line stops, for when there is no way to show for a belt: it ends at a rock or the edge of the floor, or runs
@@ -489,7 +493,8 @@ local function scoreOf(
 	trial: Preview.Preview,
 	floor: number,
 	forge: Preview.Building,
-	wholeOnly: boolean
+	wholeOnly: boolean,
+	rest: (() -> ())?
 ): number?
 	local after = Flow.survey(trial, floor)
 	if after.clashes > before.clashes then
@@ -510,7 +515,8 @@ local function scoreOf(
 	end
 	if not isWhole then
 		local made = madeAt(trial, floor, forge)
-		local path = wayFrom(trial, floor, Goods.follow(trial, made).gaps, madeBy(trial, floor, { forge }))
+		local gaps = Goods.follow(trial, made).gaps
+		local path = wayFrom(trial, floor, gaps, madeBy(trial, floor, { forge }), nil, nil, rest)
 		score -= if path then #path - 1 else NO_WAY
 	end
 	return score
@@ -519,12 +525,16 @@ end
 -- The best place for a forge: on a belt that carries ore, so that the ore comes in and the bars go on to the Core, or
 -- in front of a drill. One that already goes through a forge doesn't need another, and one that carries something a
 -- Forge can't use is left alone, as that would jam it. With `wholeOnly`, only one that has bars get to the Core at once.
--- Every place is tried out, which takes long on a full floor: `rest`, if given, is called before each one, and may
--- yield (see Slices).
+-- Every place is tried out, which takes long on a full floor: `rest`, if given, is called wherever it may stop for a
+-- while, and may yield (see Slices).
 function Flow.forgeSpot(preview: Preview.Preview, floor: number, rest: (() -> ())?, wholeOnly: boolean?): ForgeSpot?
 	local width, depth = Kinds.size(FORGE, SOUTH)
 	local tried: { [number]: boolean } = {}
 	local before = Flow.survey(preview, floor)
+	if wholeOnly and before.forged == #before.drills then
+		-- Every line has one.
+		return nil
+	end
 	local best: ForgeSpot?, bestScore = nil, 0
 	-- Listed first, because more may be built during a rest.
 	local cells: { Cell } = {}
@@ -559,7 +569,7 @@ function Flow.forgeSpot(preview: Preview.Preview, floor: number, rest: (() -> ()
 				end
 				trial:run({ kind = "Place", typeId = FORGE, floor = floor, x = x, z = z, rot = rot, tier = 1 } :: any)
 				local forge = trial:at(floor, x, z) :: Preview.Building
-				local score = scoreOf(before, trial, floor, forge, wholeOnly == true)
+				local score = scoreOf(before, trial, floor, forge, wholeOnly == true, rest)
 				if score then
 					-- The position breaks ties, as buildings come in no particular order.
 					score -= (x + z * Grid.SIZE) * 1e-3
