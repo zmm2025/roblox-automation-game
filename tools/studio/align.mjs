@@ -13,6 +13,26 @@ const NUDGE = 6;
 // The layers that coins, Sparks and ore fly across (CoinBurst): two that pass each other were never meant to line up.
 const IN_FLIGHT = /\.Coins(Under)?$/;
 
+// Studio cuts off what a script returns here.
+const MOST_CHARACTERS = 100000;
+
+/** What align.luau returned, with each item's whole path. */
+export function read(text) {
+	let measured;
+	try {
+		measured = JSON.parse(text);
+	} catch (error) {
+		if (text.length < MOST_CHARACTERS) throw error;
+		throw new Error(
+			`There is too much on the screen to measure at once: Studio cut the result off at ${MOST_CHARACTERS} characters.`,
+		);
+	}
+	for (const { path, items, lines = [] } of measured.containers) {
+		for (const item of [...items, ...lines]) item.path = `${path}.${item.name}`;
+	}
+	return measured;
+}
+
 const centre = (rect, axis) => (axis === "x" ? rect.x + rect.w / 2 : rect.y + rect.h / 2);
 const start = (rect, axis) => (axis === "x" ? rect.x : rect.y);
 const extent = (rect, axis) => (axis === "x" ? rect.w : rect.h);

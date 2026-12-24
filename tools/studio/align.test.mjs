@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { describe, describeCovered, describeCuts, findCovered, findCuts, findFaults } from "./align.mjs";
+import { describe, describeCovered, describeCuts, findCovered, findCuts, findFaults, read } from "./align.mjs";
 
 const box = (x, y, w, h) => ({ x, y, w, h });
 
@@ -32,6 +32,17 @@ const titleBar = (iconTop, iconSize, labelHeight) => ({
 			],
 		},
 	],
+});
+
+test("reads what was measured, giving each item its whole path, and says so when Studio cut it off", () => {
+	const text = JSON.stringify({
+		containers: [{ path: "Reward.Head", items: [{ name: "Icon" }], lines: [{ name: "Lines" }] }, { path: "Hud", items: [] }],
+	});
+	const [head] = read(text).containers;
+	assert.equal(head.items[0].path, "Reward.Head.Icon");
+	assert.equal(head.lines[0].path, "Reward.Head.Lines");
+	assert.throws(() => read(`{"containers":["${"x".repeat(100000)}`), /too much on the screen/);
+	assert.throws(() => read("attempt to index nil"), SyntaxError);
 });
 
 test("finds the title bar's icon above the bar's middle line, and beside its title", () => {

@@ -262,7 +262,8 @@ for index, object in root:GetDescendants() do
 	end
 	if item then
 		local parent = object.Parent :: GuiObject
-		item.path = path(object)
+		-- Its path is its container's, then this: see `read` in align.mjs.
+		item.name = object.Name
 		item.box = boxOf(object :: GuiObject)
 		local anchor = (object :: GuiObject).AnchorPoint
 		item.anchor = { x = anchor.X, y = anchor.Y }
@@ -330,7 +331,7 @@ local function linesIn(frame: Instance): any
 	end
 	return {
 		kind = "lines",
-		path = path(frame),
+		name = frame.Name,
 		drawn = drawn,
 		box = boxOf(frame),
 		alignX = if list then alignment(list.HorizontalAlignment) else first.alignX,
@@ -684,9 +685,23 @@ for _ in fades do
 	faded += 1
 end
 
-return HttpService:JSONEncode({
+-- Studio cuts a result off at 100,000 characters, so numbers go to a hundredth of a pixel.
+local function rounded(value: any): any
+	if type(value) == "number" then
+		return math.round(value * 100) / 100
+	elseif type(value) ~= "table" then
+		return value
+	end
+	local copy = {}
+	for key, inner in value do
+		copy[key] = rounded(inner)
+	end
+	return copy
+end
+
+return HttpService:JSONEncode(rounded({
 	screen = { x = screen.X, y = screen.Y },
 	items = items,
 	containers = order,
 	outlines = { measured = measured, lists = scrolled, cuts = cuts, fades = faded, covered = covered },
-})
+}))

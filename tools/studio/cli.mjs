@@ -5,7 +5,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { TOLERANCE, describe, describeCovered, describeCuts, findCovered, findCuts, findFaults } from "./align.mjs";
+import { TOLERANCE, describe, describeCovered, describeCuts, findCovered, findCuts, findFaults, read } from "./align.mjs";
 import { StudioError } from "./client.mjs";
 import { LeftAloneError, leaveOwnersStudioAlone } from "./desktop.mjs";
 import { runHold, stopHold } from "./hold.mjs";
@@ -274,7 +274,7 @@ const commands = {
 	align: {
 		run: async (session, words, flags) => {
 			const script = readFileSync(fileURLToPath(new URL("./align.luau", import.meta.url)), "utf8");
-			const measured = JSON.parse(await session.luau(script, "Client"));
+			const measured = read(await session.luau(script, "Client"));
 			if (flags.out) writeFileSync(flags.out, JSON.stringify(measured, null, "\t"));
 			const tolerance = flags.tolerance === undefined ? TOLERANCE : positiveNumber(flags.tolerance, "--tolerance");
 			const result = findFaults(measured, tolerance);
