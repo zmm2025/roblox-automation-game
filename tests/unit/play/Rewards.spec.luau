@@ -344,22 +344,29 @@ describe("a new player's own meteor", function()
 		session:run(0.5)
 		local events = server(session, "EventService")
 		expect(events.force("miniMeteor", player)).toBe(false)
-		-- One Belt goes, well away from any rock, which leaves four places that a meteor fits.
-		for _, building in sim.world():layout(plotIndex) do
-			local clear = building.x >= 2 and building.x <= 20 and building.z >= 2 and building.z <= 14
+		-- One Belt goes, well away from any rock, which leaves four places that a meteor fits. If the first look finds
+		-- one, the Belt goes back and another goes instead: what counts is a place that the first look misses.
+		local missed, landed = false, false
+		for _, belt in layout do
+			local clear = belt.x >= 2 and belt.x <= 20 and belt.z >= 2 and belt.z <= 14
 			for _, node in Content.floors[1].nodes do
-				if math.abs(node.x - building.x) <= 3 and math.abs(node.z - building.z) <= 3 then
+				if math.abs(node.x - belt.x) <= 3 and math.abs(node.z - belt.z) <= 3 then
 					clear = false
 				end
 			end
-			if clear then
-				local at = sim.world():buildingAt(plotIndex, 1, building.x, building.z)
+			local at = if clear then sim.world():buildingAt(plotIndex, 1, belt.x, belt.z) else nil
+			if at then
 				sim.issue(plotIndex, { kind = "Remove", id = at.id })
-				break
+				session:run(0.5)
+				missed = not events.force("miniMeteor", player)
+				if missed then
+					break
+				end
+				sim.place(plotIndex, { belt })
+				session:run(0.5)
 			end
 		end
-		session:run(0.5)
-		local landed = false
+		expect(missed).toBe(true)
 		for _ = 1, 200 do
 			landed = landed or events.force("miniMeteor", player)
 		end
