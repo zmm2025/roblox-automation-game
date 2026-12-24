@@ -5,8 +5,8 @@
 -- One rule for all of them. A pointer goes to the free place nearest to where it would rather be, on the side its thing
 -- is on. At the left and right all of it stays in the outer quarter of the screen, and slides up or down past what is in
 -- its way. Along the top it goes under or beside what is in its way, on its own half, and never comes down to the
--- character in the middle. Where nothing is free it goes over the guide's line or the banner, which are only read, and
--- where that doesn't do either it isn't shown. There is one at each side at most, and two in all: who asks first is first.
+-- character in the middle. Where nothing is free it isn't shown until there is a place; only the guide's arrow, at a side,
+-- may go over the guide's own line first. There is one at each side at most, and two in all: who asks first is first.
 --
 -- It points the way to turn, never more than steeply up or down, so that it never reads as pointing at a button. Pure, so
 -- that it can be tested.
@@ -38,12 +38,10 @@ local SQUEEZE = { 1, 0.75, 0.5, 0.25 }
 -- How far a pointer at a side slides from half way down to stay at the very edge, as a share of the screen's height. Where
 -- that isn't enough, it goes past a piece there, such as the menu's column, if that still is in the outer part.
 local SLIDE = 1 / 6
--- How much further along the top it goes, in design pixels, before it goes over the guide's line or the banner.
-local DETOUR = 120
 
 export type Box = { left: number, top: number, right: number, bottom: number }
 
--- Something on the HUD, and whether a pointer may go over it: only what is just read.
+-- Something on the HUD, and whether this pointer may go over it.
 export type Piece = Box & { soft: boolean }
 
 type Span = { top: number, bottom: number }
@@ -173,27 +171,25 @@ local function atTop(free: Free, isLeft: boolean, wanted: number): (number?, num
 		table.insert(columns, one.right + keep)
 	end
 	local bestX: number?, bestY: number?, least = nil, nil, math.huge
-	for _, over in { false, true } do
-		for _, x in columns do
-			if x < from or x > to then
-				continue
-			end
-			-- Down past each thing in its way: each moves it once at most.
-			local y = top
-			for _ = 1, #free.pieces do
-				for _, one in free.pieces do
-					if not (over and one.soft) and touches(one, x, y, keep) then
-						y = one.bottom + keep
-					end
+	for _, x in columns do
+		if x < from or x > to then
+			continue
+		end
+		-- Down past each thing in its way: each moves it once at most.
+		local y = top
+		for _ = 1, #free.pieces do
+			for _, one in free.pieces do
+				if touches(one, x, y, keep) then
+					y = one.bottom + keep
 				end
 			end
-			local lowest = if math.abs(x - middle) < free.width / 4
-				then free.height * EdgeAim.HEAD - free.half
-				else free.foot - keep
-			local far = math.abs(x - wanted) + (y - top) + (if over then DETOUR else 0)
-			if y <= math.max(lowest, top) and far < least - 1e-6 then
-				bestX, bestY, least = x, y, far
-			end
+		end
+		local lowest = if math.abs(x - middle) < free.width / 4
+			then free.height * EdgeAim.HEAD - free.half
+			else free.foot - keep
+		local far = math.abs(x - wanted) + (y - top)
+		if y <= math.max(lowest, top) and far < least - 1e-6 then
+			bestX, bestY, least = x, y, far
 		end
 	end
 	return bestX, bestY
@@ -291,7 +287,7 @@ export type Now = {
 	buttons: { left: number, top: number }?,
 	-- What else is up now and then, such as a panel that is open.
 	up: { Box? }?,
-	-- The pointers that have their places already.
+	-- The pointers that have their places already. Nil for the guide's arrow, which goes first.
 	taken: { Taken }?,
 }
 
@@ -326,9 +322,10 @@ function EdgeAim.clearOf(hud: Hud, now: Now, gap: number, half: number): Free
 	local line = hud.guide
 	if line then
 		local left = if now.guideWidth then math.max(line.left, line.right - now.guideWidth) else line.left
-		add({ left = left, top = line.top, right = line.right, bottom = line.bottom }, true)
+		-- The badges are drawn under the HUD, and would be hidden behind it.
+		add({ left = left, top = line.top, right = line.right, bottom = line.bottom }, now.taken == nil)
 	end
-	add(now.banner, true)
+	add(now.banner)
 	local up: { Box? } = now.up or {}
 	for _, one in up do
 		add(one)

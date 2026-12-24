@@ -499,8 +499,13 @@ describe("the HUD's layout", function()
 				buttons = if building and laid.jump then { left = hammer.left, top = placed.lane.bottom } else nil,
 			}
 			local where = `{screen.name}, Build {building}, Rush {rush}, banner {banner}`
-			-- Everything but the guide's line and the banner, which are only read.
+			-- Everything but the guide's line, which its own arrow may go over.
 			local solid: { [string]: HudLayout.Rect } = HudLayout.rects(placed)
+			if banner then
+				solid.banner = placed.banner
+			end
+			local line = placed.guide :: HudLayout.Rect
+			local words = { left = line.right - LINE, top = line.top, right = line.right, bottom = line.bottom }
 			if building then
 				solid.rail = nil :: any
 			end
@@ -517,7 +522,7 @@ describe("the HUD's layout", function()
 				pointer: Pointer,
 				before: { EdgeAim.Taken }
 			): EdgeAim.Taken?
-				now.taken = before
+				now.taken = if pointer == ARROW then nil else before
 				local at = EdgeAim.place(way, EdgeAim.clearOf(placed, now, pointer.gap, pointer.half))
 				if at == nil then
 					return nil
@@ -534,6 +539,9 @@ describe("the HUD's layout", function()
 					if HudLayout.overlaps(box, rect) then
 						wrong(`covers the {name}`)
 					end
+				end
+				if pointer == BADGE and HudLayout.overlaps(box, words) then
+					wrong("is hidden behind the guide's line")
 				end
 				for _, other in before do
 					if
@@ -567,7 +575,8 @@ describe("the HUD's layout", function()
 				local arrow = put(way, ARROW, {})
 				if arrow then
 					table.insert(firsts, arrow)
-				elseif not building then
+				elseif not building and not (banner and screen.height < 375 and way.y < -0.01) then
+					-- Up on the lowest phones it waits until the banner has gone.
 					error(`the arrow to {way.x}, {way.y} has no place on {where}`)
 				end
 			end
@@ -630,7 +639,11 @@ describe("the HUD's layout", function()
 					}, pointer.gap, pointer.half)
 					-- 20 degrees left of straight up.
 					local at = EdgeAim.place({ x = -math.sin(math.rad(20)), y = -math.cos(math.rad(20)) }, free)
-					expect(at ~= nil).toBe(true)
+					if at == nil then
+						-- The lowest phones have no room under the banner: it waits until that has gone.
+						expect(screen.height < 375).toBe(true)
+						continue
+					end
 					local spot = at :: EdgeAim.Placed
 					expect(spot.x < laid.width / 2).toBe(true)
 					local line = placed.guide :: HudLayout.Rect

@@ -73,10 +73,12 @@ describe("EdgeAim.place", function()
 		expect(towards(0, -1, freeWith(nil, { chips = 92 })).y).toBe(92 + KEEP)
 		local banner = { left = 380, top = 58, right = 864, bottom = 122 }
 		expect(towards(0, -1, freeWith(nil, { banner = banner })).y).toBe(122 + KEEP)
-		-- On a low screen that would be on the character: over the banner then, and no further aside.
+		-- On a low screen that would be on the character: aside then, and never behind the banner. Where its half has no
+		-- room for that either, it waits until the banner has gone.
 		local low = towards(0, -1, freeWith(nil, { height = 400, banner = banner }))
-		expect(low.x).toBe(640)
-		expect(low.y).toBe(6 + 40 + KEEP)
+		expect(low.x >= 864 + KEEP or low.y >= 122 + KEEP).toBe(true)
+		local wide = { left = 14, top = 58, right = 1266, bottom = 122 }
+		expect(EdgeAim.place({ x = 0, y = -1 }, freeWith(nil, { height = 230, banner = wide }))).toBe(nil)
 	end)
 
 	it("stays on its own half along the top, whatever is in its way there", function()
@@ -101,7 +103,7 @@ describe("EdgeAim.place", function()
 	end)
 
 	it(
-		"comes closer to the HUD where there is little room, then goes over the guide's line, and then isn't shown",
+		"comes closer to the HUD where there is little room, only the guide's over its own line, and then isn't shown",
 		function()
 			-- From the foot of the card to the buttons there is room for the badge, but not for all of its gap.
 			local foot = 138 + 2 * HALF + GAP
@@ -111,6 +113,12 @@ describe("EdgeAim.place", function()
 			local line = { left = 960, top = 138, right = 1188, bottom = 172 }
 			local over = towards(1, 0, freeWith({ guide = line, lane = { top = 146, bottom = foot, right = 1188 } }))
 			expect(over.y).toBe(tight.y)
+			-- A badge would be hidden behind the line.
+			local badge = freeWith(
+				{ guide = line, lane = { top = 146, bottom = foot, right = 1188 } },
+				{ taken = {} :: { EdgeAim.Taken } }
+			)
+			expect(EdgeAim.place({ x = 1, y = 0 }, badge)).toBe(nil)
 			expect(EdgeAim.place({ x = 1, y = 0 }, freeWith({ lane = { top = 146, bottom = 190, right = 1188 } }))).toBe(
 				nil
 			)
