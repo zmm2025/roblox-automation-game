@@ -74,6 +74,11 @@ function Wording.sparks(count: number): string
 	return Text.fill(if count == 1 then earned.spark else earned.sparks, { count = NumberFormat.commas(count) })
 end
 
+-- What a Recore pays: "+1,250 Core Shards".
+function Wording.shards(count: number): string
+	return Text.fill(Strings.recore.gain, { count = NumberFormat.commas(count) })
+end
+
 -- What a Rush Quest asks for: "Sell 1,700x Sun Bar in 2:25", or any of a kind, such as any Gem.
 function Wording.rushTitle(item: string, count: number, secondsLeft: number): string
 	local words = Strings.orders.rush

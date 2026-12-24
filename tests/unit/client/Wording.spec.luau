@@ -33,6 +33,7 @@ describe("Wording", function()
 		expect(Wording.rushTitle("sunstone_bar", 1700, 145)).toBe("Sell 1,700x Sun Bar in 2:25")
 		expect(Wording.rushTitle("sunstone_bar", 40, 60)).toBe("Sell 40x Sun Bar in 1:00")
 		expect(Wording.sparks(1200)).toBe("+1,200 Sparks")
+		expect(Wording.shards(1250)).toBe("+1,250 Core Shards")
 	end)
 
 	it("calls the Collection reward what it unlocks, luck, not the Collection itself", function()
