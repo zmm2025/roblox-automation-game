@@ -5,13 +5,13 @@ What Roblox asks for before Deepbelt could be made public, and where the game st
 - **Date:** Roblox's pages were read on 23 December 2026, and the game was checked as it was that day. Roblox changes these rules often, so read the linked page again before acting on a row.
 - **What was checked:** Roblox's pages, and this repo's code and docs. Nothing was looked up in a Roblox account, so rows about account settings say "Not known".
 - **Not legal advice:** this is a plain reading of Roblox's own pages.
-- **Two words Roblox uses:** to *publish* is to upload the game to Roblox, where only its owner can open it. To *release* is to let other people play it. Most of the rules below are about releasing.
+- **Two words Roblox uses:** to *publish* is to upload the game to Roblox, where only its owner, and anyone the owner lets edit it, can open it. To *release* is to let other people play it. Most of the rules below are about releasing.
 
 ## In short
 
-The code already meets the rules that apply to it, and no rule was found that needs a code change before a first release on computers and phones. What is missing, most important first:
+No rule was found that clearly needs a code change before a first release on computers and phones. One point is open: whether [music that starts by itself](#where-robloxs-pages-were-unclear) needs a check. What is missing, most important first:
 
-1. **The owner's account steps and the content ratings** haven't been done. Nobody else can play until they are.
+1. **The owner's account steps and the content ratings** are still to do. Nobody else can play before the age check, and players under 16 can't before the full ratings.
 2. **Deletion requests** have nothing set up to answer them. The settings can only be filled in once the game exists on Roblox.
 3. **Touch, gamepads, phones and saving between visits** have never been tried for real ([Known issues](known-issues.md#not-tested)).
 4. **The uploaded pictures and meshes** may be open for anyone on Roblox to use. Only the account's settings can say.
@@ -20,7 +20,7 @@ The code already meets the rules that apply to it, and no rule was found that ne
 
 ## Checklist
 
-**Met** means the game does it today. **Not met** means there is something left to do. **Doesn't apply** means the game has nothing the rule covers. **Unclear** means Roblox's pages don't settle it. **Not known** means it can only be seen in the owner's account.
+**Met** means the game does it today. **Not met** means there is something left to do. **Doesn't apply** means the game has nothing the rule covers. **Unclear** means Roblox's pages don't settle it. **Not checked** means it has to be tried in the game first. **Not known** means it can only be seen in the owner's account.
 
 ### Releasing the game
 
@@ -28,7 +28,7 @@ The code already meets the rules that apply to it, and no rule was found that ne
 | --- | --- | --- | --- | --- |
 | To release to players aged 16 and over, and to trusted friends: an account in good standing at least 2 days old, an age check by face or ID, and an answer to one question about age-restricted content | [Create and publish][publish] | Not known | Do the age check. The answer to the question is No | Owner |
 | To release to all ages, also: government ID if the owner is 18 or over, 2-step verification, and either 2 months in a row of Roblox Plus or Premium, or a refundable fee of 1,000 Robux for the game | [Create and publish][publish] | Not known | Choose the audience first (see [Decisions](#decisions-for-the-owner)) | Owner |
-| To reach players under 16: 100 plays by very active, age-checked players of 16 and over within 60 days, and a safety review by Roblox | [Roblox Kids and Select][kids] | Not met | Can only happen after a release to players of 16 and over. A paid quicker review costs 50,000 Robux | Owner |
+| To reach players under 16: 100 plays by very active, age-checked players of 16 and over within 60 days, and a safety review by Roblox | [Roblox Kids and Select][kids] | Not met | The plays can only come after a release to players of 16 and over. A paid quicker review costs 50,000 Robux | Owner |
 | The same rules for every later update, not only the first release | [Create and publish][publish] | Not known | Keep the account checks and the ratings up to date | Owner |
 | A place file under 100 MB | [Create and publish][publish] | Not measured for this list | Look at the size of `build/Deepbelt.rbxl` before uploading | Code |
 
@@ -93,7 +93,7 @@ Roblox's `PolicyService` says what is allowed for each player, depending on thei
 | Uploaded pictures and meshes work in the released game | [Asset privacy][assets] | Met if the game belongs to the account that uploaded them. A game owned by a group would need permission for each restricted one, which can't be taken back | Choose who owns the game before it is uploaded | Owner |
 | Uploaded pictures and meshes stay private | Our own rule. [Asset privacy][assets], [staff post, 5 May 2026][assetpost] | Not known. Roblox makes new pictures and meshes free for anyone to use unless the account's Asset Privacy setting is on. It starts on only for newer accounts, and an asset once open can't be closed again | Look at the setting and turn it on. Then look at a few of the uploaded files. Any that are open would have to be uploaded again | Owner |
 | Uploads have passed moderation, or players can't see them | [Asset privacy][assets] | Not known. The upload script stops when an upload is refused ([cloud.mjs](../scripts/assets/cloud.mjs)), but nothing here shows a later decision | Open the uploaded game and look for missing models and icons | Owner |
-| Don't use other people's names, art or brands | [Intellectual property][ip] | Not checked. "Deepbelt" is a working title, and nobody has searched for the name | Search Roblox and the web for the name before choosing it for good | Owner |
+| Don't use other people's names, art or brands | [Intellectual property][ip] | Not checked. "Deepbelt" is a working title, and the repo has no record of a search for the name | Search Roblox and the web for the name before choosing it for good | Owner |
 | Say so if players can interact with an AI model in the game | [Generative AI][genai], [Terms of Use][terms] 3.6.1 | Doesn't apply. The game has none | Nothing. No rule was found that asks a creator to say how a game's models, pictures or code were made | None |
 
 ### The game's page
@@ -157,10 +157,10 @@ The repo's rules already ban selling cash or luck, and gambling ([Contributor gu
 
 ## Decisions for the owner
 
-1. **Whether to publish at all, and when.** Uploading the game for the owner alone, with nobody else able to open it, would already let saving and the leaderboard faces be tested.
+1. **Whether to publish at all, and when.** Uploading the game for the owner alone, with nobody else able to open it, would already let saving between visits be tested.
 2. **Who can play:** players of 16 and over only, which is the quick way, or all ages. All ages fits the game best, but takes ID, more steps, and 100 plays by older players first.
 3. **The fee or a subscription,** for all ages: 1,000 Robux, refundable, or two months in a row of Roblox Plus or Premium.
-4. **Who owns the game:** the personal account that uploaded the models, or a group. Changing it later is harder.
+4. **Who owns the game:** the personal account that uploaded the models, or a group. The models and icons work in that account's own games with nothing more to do; a group's game needs permission for the restricted ones.
 5. **Which devices:** the advice here is to start with computers, then add phones and consoles once each has been tried.
 6. **The name, icon, thumbnails, description and genre.**
 7. **Whether Roblox may use the game to train its AI.** A switch in the publish window decides, and it starts **on** ([AI data sharing][aidata]). For a private project the advice here is to turn it off, first in Creator Hub's settings and then again when publishing.
