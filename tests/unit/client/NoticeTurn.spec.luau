@@ -121,3 +121,74 @@ describe("a card for something new", function()
 		expect(NoticeTurn.wanted({ moment = true })).toBe("moment")
 	end)
 end)
+
+describe("a card that is interrupted", function()
+	it("comes back once, for the time it had left, if it had been up for less than half its time", function()
+		local time = NoticeTurn.time(4)
+		for _ = 1, 4 do
+			expect(NoticeTurn.pass(time, 0.25, true)).toBe(false)
+		end
+		-- A warning takes the place for a while.
+		for _ = 1, 20 do
+			expect(NoticeTurn.pass(time, 0.25, false)).toBe(false)
+		end
+		expect(time.left).toBe(3)
+		-- Back, and interrupted again at once: that was its one time.
+		expect(NoticeTurn.pass(time, 0.25, true)).toBe(false)
+		expect(NoticeTurn.pass(time, 0.25, false)).toBe(true)
+	end)
+
+	it("doesn't come back once it has been up for half its time", function()
+		local time = NoticeTurn.time(4)
+		for _ = 1, 8 do
+			NoticeTurn.pass(time, 0.25, true)
+		end
+		expect(NoticeTurn.pass(time, 0.25, false)).toBe(true)
+	end)
+
+	it("loses nothing while it waits for its first turn", function()
+		local time = NoticeTurn.time(4)
+		for _ = 1, 50 do
+			expect(NoticeTurn.pass(time, 0.25, false)).toBe(false)
+		end
+		expect(NoticeTurn.interrupt(time)).toBe(false)
+		expect(time.left).toBe(4)
+		expect(time.breaks).toBe(0)
+	end)
+
+	it("has its time again when it says more, but no more goes at coming back", function()
+		local time = NoticeTurn.time(4)
+		NoticeTurn.pass(time, 0.25, true)
+		NoticeTurn.pass(time, 0.25, false)
+		NoticeTurn.renew(time, 7)
+		expect(time.left).toBe(7)
+		NoticeTurn.pass(time, 0.25, true)
+		expect(NoticeTurn.pass(time, 0.25, false)).toBe(true)
+	end)
+
+	it("loses nothing while the player is away", function()
+		local time = NoticeTurn.time(4)
+		NoticeTurn.pass(time, 0.25, true, false)
+		expect(NoticeTurn.pass(time, 0.25, false, false)).toBe(false)
+		expect(time.left).toBe(4)
+		expect(time.breaks).toBe(0)
+		-- Nor by going away in the middle of its time.
+		NoticeTurn.pass(time, 0.25, true, true)
+		NoticeTurn.pass(time, 0.25, true, false)
+		expect(NoticeTurn.pass(time, 0.25, false, false)).toBe(false)
+		expect(time.breaks).toBe(0)
+	end)
+
+	it("isn't interrupted by a rare find, however many come, and keeps what it had left", function()
+		local time = NoticeTurn.time(4)
+		for _ = 1, 5 do
+			NoticeTurn.pass(time, 0.5, true)
+			expect(NoticeTurn.pass(time, 0.5, false, true, true)).toBe(false)
+		end
+		expect(time.breaks).toBe(0)
+		expect(time.left).toBe(1.5)
+		-- But it doesn't come back for a blink.
+		NoticeTurn.pass(time, 1, true)
+		expect(NoticeTurn.stepAside(time)).toBe(true)
+	end)
+end)

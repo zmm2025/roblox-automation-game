@@ -237,7 +237,12 @@ local function tellFull()
 	Cues.play("BagFull")
 	if os.clock() - toldFullAt > FULL_SECONDS then
 		toldFullAt = os.clock()
-		Store.toast(Strings.pickaxe.backpackFull, "warning", "backpack")
+		local bag = Store.backpack()
+		Store.toast(Strings.pickaxe.backpackFull, "warning", "backpack", nil, function(): boolean
+			-- Not once it is sold, or a bigger one is bought.
+			local now = Store.backpack()
+			return now.count >= bag.count and now.capacity <= bag.capacity
+		end)
 	end
 end
 

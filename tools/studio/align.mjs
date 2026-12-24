@@ -1,6 +1,6 @@
 // Decides which icons and labels should share a centre line, from what align.luau measured in the playtest, and lists
-// the ones that don't, the ones that draw past the edge of the button, card or panel they are on, and the outlines that a list or anything else that clips cuts off, or that a list's fade is
-// painted over. See `align` in README.md.
+// the ones that don't, the ones that draw past the edge of the button, card or panel they are on, and the outlines that
+// a list or anything else that clips cuts off, or that a list's fade is painted over. See `align` in README.md.
 
 /** How far apart, in pixels at the current scale, two centres may be before it counts as a fault. */
 export const TOLERANCE = 1.5;
@@ -82,8 +82,9 @@ export function findFaults(measured, tolerance = TOLERANCE) {
 		for (const axis of ["x", "y"]) {
 			// Things side by side along the other axis, overlapping on this one, share a centre line on this one: an
 			// icon beside its label shares their middle height. The other axis's overlap must be small, and this one's
-			// large.
+			// large. In a heap (ui/components/Heap) they lie any way they fall.
 			const beside = (a, b) =>
+				!container.heap &&
 				apart(a.box, b.box, other(axis)) &&
 				overlap(a.box, b.box, axis) >= 0.5 &&
 				centres(a, axis) &&
