@@ -64,6 +64,8 @@ local function skipButton(): any
 	})
 end
 
+-- Under the star, which FinaleShots keeps in the upper half of the picture, and over the bottom bar. The Skip button is in
+-- the corner beside the second line.
 local function litTitle(): any
 	local function present(): boolean
 		local finale = Store.finale()
@@ -76,7 +78,7 @@ local function litTitle(): any
 	return New("Frame")({
 		Name = "Lit",
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.24),
+		Position = UDim2.fromScale(0.5, 0.71),
 		Size = UDim2.fromScale(1, 0.34),
 		BackgroundTransparency = 1,
 		Visible = Motion.linger(present, LEAVE.Time),
@@ -112,7 +114,7 @@ local function litTitle(): any
 			fit = true,
 			AnchorPoint = Vector2.new(0.5, 0),
 			Position = UDim2.fromScale(0.5, 0.76),
-			Size = UDim2.fromScale(0.6, 0.2),
+			Size = UDim2.fromScale(0.5, 0.2),
 		}),
 	})
 end

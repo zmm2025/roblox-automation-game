@@ -255,16 +255,10 @@ function hands.start(latency: number?): any
 					return true
 				end,
 				reveal = nothing,
-				crownAt = function()
-					return roblox.Vector3.new(0, 40, 0)
-				end,
 			},
 			["src/client/world/StarBeacons.luau"] = {
 				takePending = function(): (number?, number?)
 					return self.beacon[1], self.beacon[2]
-				end,
-				groundOf = function()
-					return roblox.CFrame.new(0, 40, 0)
 				end,
 				starAt = function()
 					return roblox.Vector3.new(0, 90, 0)

@@ -199,6 +199,9 @@ function uikit.new(stubs: { [string]: any }?): any
 		return false
 	end
 
+	-- A ParticleEmitter's: nothing is drawn here.
+	function methods.Emit() end
+
 	function handleOf(core: Core): any
 		local handle = handles[core]
 		if handle then
