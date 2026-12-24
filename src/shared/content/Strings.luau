@@ -1066,6 +1066,9 @@ return {
 		findUnknown = "{variant} find!",
 		-- Several finds of one variant that waited together, on one card.
 		findMany = "{count} {variant} finds!",
+		-- Under the best of several finds that share a card: how many more there were.
+		more = "+{count} more",
+		moreAway = "+{count} more while you were away",
 		findWorth = "{count}x cash",
 		-- Over a rare item as it sells: its variant's name, in the variant's colour, and what it fetched.
 		saleNamed = "{variant}! +{cash} ({count}x!)",

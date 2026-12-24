@@ -239,6 +239,7 @@ local function Card(look: Lane.Look): any
 				for index, part in parts do
 					-- A line that says what something was, rather than what it paid, isn't a pill.
 					local isPaid = part.icon == "coin" or part.icon == "sparks" or part.icon == "shard"
+					local icon = part.icon
 					table.insert(
 						pills,
 						New("Frame")({
@@ -261,10 +262,12 @@ local function Card(look: Lane.Look): any
 								Padding = UDim.new(0, 4),
 								SortOrder = Enum.SortOrder.LayoutOrder,
 							}),
-							Icon({ name = part.icon, size = 24, LayoutOrder = 1 }),
+							if icon then Icon({ name = icon, size = 24, LayoutOrder = 1 }) else nil,
 							Label({
 								Text = part.text,
 								size = 19,
+								-- A line of words by itself is kept on the card.
+								shrink = if #parts == 1 then CARD.width - text - 14 - (if icon then 40 else 0) else nil,
 								color = if isPaid then Theme.colors.white else Theme.colors.muted,
 								font = if isPaid then "display" else "bodyHeavy",
 								AutomaticSize = Enum.AutomaticSize.X,
