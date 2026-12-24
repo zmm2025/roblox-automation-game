@@ -1854,13 +1854,13 @@ local function unhold(look: Look, item: string, to: Building?, check: Check): Fi
 		end
 	end
 	for _, one in starved do
-		local item = one.node.item
+		local waits = one.node.item
 		-- Something made of it on the way may be what was meant, as with ore that a boosted recipe takes too.
 		for _, recipe in Content.recipes :: { any } do
 			if
 				not recipe.boosted
 				and #recipe.inputs == 1
-				and recipe.inputs[1].item == item
+				and recipe.inputs[1].item == waits
 				and look.options.has(recipe.machine)
 			then
 				local fix, works = machineSpot(look, recipe, check)
@@ -1869,7 +1869,7 @@ local function unhold(look: Look, item: string, to: Building?, check: Check): Fi
 				end
 			end
 		end
-		look.noted = look.noted or { item = item, at = one.machine }
+		look.noted = look.noted or { item = waits, at = one.machine }
 		-- It isn't what the machine is there for, so it is best kept away from it.
 		local away = takeOff(look, one.node, check)
 		if away then
@@ -1883,7 +1883,7 @@ local function unhold(look: Look, item: string, to: Building?, check: Check): Fi
 			local brought = joined.brought[one.machine] or {}
 			local uses, missing = false, nil :: string?
 			for _, input in recipe.inputs do
-				if input.item == item then
+				if input.item == waits then
 					uses, isOfUse = true, true
 				elseif not brought[input.item] then
 					missing = input.item
