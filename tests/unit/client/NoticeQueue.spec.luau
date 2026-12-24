@@ -97,16 +97,46 @@ describe("the queue of toasts", function()
 		expect(cut).toBe(false)
 	end)
 
-	it("takes back something that no longer holds", function()
+	it("never shows something that has stopped being true while it waited", function()
 		local queue = NoticeQueue.new()
-		say(queue, "Bag full", "warning")
+		local isWaiting = true
+		local function still(): boolean
+			return isWaiting
+		end
+		say(queue, "showing")
 		NoticeQueue.next(queue)
+		NoticeQueue.add(queue, { text = "Quest done! Claim it", tone = "success", still = still })
 		say(queue, "other")
-		say(queue, "Bag full again", "warning")
-		expect(NoticeQueue.unsay(queue, "Bag full again")).toBe(false)
-		expect(#queue.waiting).toBe(1)
-		-- The one showing is the caller's to take down.
-		expect(NoticeQueue.unsay(queue, "Bag full")).toBe(true)
+		expect(NoticeQueue.seconds(queue)).toBe(NoticeQueue.BUSY_SECONDS)
+		isWaiting = false
+		NoticeQueue.finish(queue)
+		expect((NoticeQueue.next(queue) :: NoticeQueue.Notice).text).toBe("other")
+		NoticeQueue.finish(queue)
+		expect(NoticeQueue.next(queue)).toBe(nil)
+	end)
+
+	it("goes by the latest reason when the same thing is said of something new", function()
+		local queue = NoticeQueue.new()
+		local first, second = true, true
+		NoticeQueue.add(queue, {
+			text = "Quest done!",
+			tone = "success",
+			still = function()
+				return first
+			end,
+		})
+		local notice = NoticeQueue.next(queue) :: NoticeQueue.Notice
+		NoticeQueue.add(queue, {
+			text = "Quest done!",
+			tone = "success",
+			still = function()
+				return second
+			end,
+		})
+		first = false
+		expect(NoticeQueue.holds(notice)).toBe(true)
+		second = false
+		expect(NoticeQueue.holds(notice)).toBe(false)
 	end)
 
 	it("clears everything", function()
@@ -140,5 +170,72 @@ describe("a warning while the toast up is held out of sight", function()
 	it("does nothing when no toast is up", function()
 		local queue = NoticeQueue.new()
 		expect(NoticeQueue.stepAside(queue)).toBe(false)
+	end)
+end)
+
+describe("a refusal said again and again", function()
+	-- Presses something refused `times` times, `gap` seconds apart, and returns how many pills that made and how often
+	-- the last one says it was said.
+	local function press(times: number, gap: number, others: number?): (number, number)
+		local queue = NoticeQueue.new()
+		local pills, last = 0, 0
+		local due = math.huge
+		local pressed = 0
+		for tick = 0, 2000 do
+			local now = tick / 20
+			if queue.showing and now >= due then
+				NoticeQueue.finish(queue, now)
+			end
+			if pressed < times and now >= pressed * gap then
+				pressed += 1
+				NoticeQueue.add(queue, { text = "Unlock this first", tone = "warning" }, now)
+				if queue.showing then
+					due = now + NoticeQueue.seconds(queue, others)
+				end
+			end
+			if queue.showing == nil and NoticeQueue.next(queue) then
+				pills += 1
+				due = now + NoticeQueue.seconds(queue, others)
+			end
+			if queue.showing then
+				last = queue.showing.count
+			end
+		end
+		return pills, last
+	end
+
+	it("is one red pill that counts, for ten presses", function()
+		for _, gap in { 0.1, 0.5, 1, 2, 2.5 } do
+			local pills, count = press(10, gap)
+			expect(pills).toBe(1)
+			expect(count).toBe(10)
+		end
+	end)
+
+	it("is one pill too while a card waits for its place", function()
+		local pills, count = press(10, 1.5, 1)
+		expect(pills).toBe(1)
+		expect(count).toBe(10)
+	end)
+
+	it("stays up from the second one on for a player who presses every 3 s", function()
+		local pills, count = press(10, 3, 1)
+		expect(pills).toBe(2)
+		expect(count).toBe(10)
+	end)
+
+	it("starts again from one after a while, or once it wasn't true", function()
+		local queue = NoticeQueue.new()
+		local function said(now: number): number
+			NoticeQueue.add(queue, { text = "Bag full", tone = "warning" }, now)
+			return (NoticeQueue.next(queue) :: NoticeQueue.Notice).count
+		end
+		expect(said(0)).toBe(1)
+		NoticeQueue.finish(queue, 3)
+		expect(said(3 + NoticeQueue.AGAIN_SECONDS + 1)).toBe(1)
+		NoticeQueue.finish(queue, 11)
+		expect(said(12)).toBe(2)
+		NoticeQueue.finish(queue)
+		expect(said(13)).toBe(1)
 	end)
 end)

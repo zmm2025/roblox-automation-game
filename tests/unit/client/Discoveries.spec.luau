@@ -1,6 +1,7 @@
 --!strict
 
 local Discoveries = require("../../../src/client/play/Discoveries")
+local NoticeTurn = require("../../../src/client/state/NoticeTurn")
 local harness = require("../../harness")
 
 local describe, it, expect = harness.describe, harness.it, harness.expect
@@ -90,10 +91,46 @@ describe("Discoveries", function()
 		expect((Discoveries.next(queue, false) :: Discoveries.Card).item).toBe("sunstone_bar")
 	end)
 
+	it("shows a card that is cut short again once, for the time it had left", function()
+		local queue = Discoveries.new()
+		Discoveries.push(queue, "sunstone_ore", "shiny")
+		Discoveries.next(queue, false)
+		NoticeTurn.pass(Discoveries.time(queue, 3), 1, true)
+		Discoveries.putBack(queue)
+		expect(Discoveries.next(queue, false) ~= nil).toBe(true)
+		local time = Discoveries.time(queue, 3)
+		expect(time.left).toBe(2)
+		NoticeTurn.pass(time, 0.2, true)
+		Discoveries.putBack(queue)
+		expect(Discoveries.next(queue, false)).toBe(nil)
+	end)
+
+	it("doesn't show a card again that had been up for half its time", function()
+		local queue = Discoveries.new()
+		Discoveries.push(queue, "sunstone_ore", "shiny")
+		Discoveries.next(queue, false)
+		NoticeTurn.pass(Discoveries.time(queue, 3), 1.5, true)
+		Discoveries.putBack(queue)
+		expect(Discoveries.next(queue, false)).toBe(nil)
+	end)
+
 	it("forgets what is waiting when cleared", function()
 		local queue = Discoveries.new()
 		Discoveries.push(queue, "sunstone_ore", "none")
 		Discoveries.clear(queue)
 		expect(Discoveries.next(queue, false)).toBe(nil)
+	end)
+
+	it("brings a card back however often a rare find goes ahead of it", function()
+		local queue = Discoveries.new()
+		Discoveries.push(queue, "sunstone_bar", "none")
+		for _ = 1, 3 do
+			local card = Discoveries.next(queue, false)
+			expect(card and card.item).toBe("sunstone_bar")
+			NoticeTurn.pass(Discoveries.time(queue, 2.6), 0.4, true)
+			Discoveries.putBack(queue, true)
+		end
+		expect(Discoveries.next(queue, false) ~= nil).toBe(true)
+		expect(math.abs(Discoveries.time(queue, 2.6).left - 1.4) < 1e-6).toBe(true)
 	end)
 end)

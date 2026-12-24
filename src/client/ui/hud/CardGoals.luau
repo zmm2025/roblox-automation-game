@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local HudLayout = require("../HudLayout")
 local Measure = require("../Measure")
+local QuestCard = require("../../state/QuestCard")
 local Store = require("../../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Text = require(ReplicatedStorage.Shared.util.Text)
@@ -39,14 +40,18 @@ local function nameOf(item: string): string
 	return if strings then strings.name else item
 end
 
-function CardGoals.order(order: Store.Order?): string
+-- What the slim Core Quest card says. `phase` is what the card is at (see QuestCard), or what the order says of itself.
+function CardGoals.order(order: Store.Order?, phase: QuestCard.Phase?): string
+	local at = phase or QuestCard.phase(order)
 	if order == nil then
 		return ""
-	elseif order.recore then
+	elseif at == "done" then
+		return Strings.orders.complete
+	elseif at == "recore" then
 		return Wording.recoreTitle(order)
-	elseif order.ready then
+	elseif at == "down" then
 		return Text.fill(Strings.orders.layerDone, { layer = Store.deepestFloor() })
-	elseif order.claimable then
+	elseif at == "claim" then
 		return Strings.orders.met
 	end
 	return Wording.orderTitle(order)
@@ -68,14 +73,10 @@ function CardGoals.rush(rush: Store.Rush?): string
 end
 
 -- What the full Core Quest card says.
-function CardGoals.title(order: Store.Order): string
-	if order.recore or order.ready then
-		return CardGoals.order(order)
-	elseif order.claimable then
-		-- What the player did, so one who was away knows what it was for.
-		return Wording.orderDone(order)
-	end
-	return Wording.orderTitle(order)
+function CardGoals.title(order: Store.Order, phase: QuestCard.Phase?): string
+	local at = phase or QuestCard.phase(order)
+	-- At a claim it says what the player did, so one who was away knows what it was for.
+	return if at == "claim" then Wording.orderDone(order) else CardGoals.order(order, at :: QuestCard.Phase)
 end
 
 local FULL, RUSH = CardGoals.FULL, CardGoals.RUSH
@@ -111,11 +112,14 @@ local function neededSlim(text: string): number
 end
 
 local function neededOrder(order: Store.Order, slim: boolean): number
+	-- While a claim is celebrated it stays as wide as it was, rather than going narrow for the shorter words.
+	local beat = Store.questBeat()
+	local at: QuestCard.Phase = QuestCard.phase(order, if beat == "goal" then "goal" else nil)
 	if slim then
-		return neededSlim(CardGoals.order(order))
+		return neededSlim(CardGoals.order(order, at))
 	end
 	return math.max(
-		BESIDE + Measure.steady(CardGoals.title(order), FULL.least) + 2,
+		BESIDE + Measure.steady(CardGoals.title(order, at), FULL.least) + 2,
 		BESIDE_REWARD + Measure.text(CardGoals.reward(order), FULL.reward) + 2
 	)
 end

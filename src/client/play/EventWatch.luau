@@ -110,8 +110,11 @@ end
 local function chargeUp()
 	local plotIndex = SimClient.localPlot()
 	Cues.play("OverdriveCharge")
-	Store.toast(Strings.events.charging, "info", "bolt")
 	local seconds = Content.events.overdrive.chargeSeconds
+	local chargedAt = os.clock() + seconds
+	Store.toast(Strings.events.charging, "info", "bolt", nil, function(): boolean
+		return os.clock() < chargedAt
+	end)
 	if plotIndex then
 		for beat = 1, 3 do
 			task.delay((beat - 1) * seconds / 3, function()
