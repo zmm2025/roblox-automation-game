@@ -55,6 +55,16 @@ describe("abbreviate", function()
 		end
 	end)
 
+	it("never shows more than there is, up to the end of the suffixes", function()
+		local tiers = { K = 1, M = 2, B = 3, T = 4, Qa = 5, Qi = 6 }
+		for power = 3, 20.9, 0.01 do
+			local value = math.floor(10 ^ power)
+			local digits, suffix = string.match(NumberFormat.abbreviate(value), "^([%d%.]+)(%a+)$")
+			local shown = tonumber(digits) :: number * 1000 ^ tiers[suffix :: string]
+			expect(shown <= value * (1 + 1e-15) and shown > value * 0.99).toBe(true)
+		end
+	end)
+
 	it("knows every suffix", function()
 		cases(NumberFormat.abbreviate, {
 			{ 1e3, "1K" },
@@ -108,12 +118,6 @@ describe("cash", function()
 			{ 150.9, "$150" },
 			{ 4500, "$4.5K" },
 		})
-	end)
-end)
-
-describe("perSecond", function()
-	it("adds the unit", function()
-		cases(NumberFormat.perSecond, { { 0, "0/s" }, { 4500, "4.5K/s" } })
 	end)
 end)
 

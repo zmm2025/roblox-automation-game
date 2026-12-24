@@ -1,6 +1,7 @@
 --!strict
 
 local Content = require("../../../src/shared/content/Content")
+local Recore = require("../../../src/shared/rules/Recore")
 local Upgrades = require("../../../src/shared/rules/Upgrades")
 local Wallet = require("../../../src/shared/rules/Wallet")
 local harness = require("../../harness")
@@ -197,6 +198,42 @@ describe("offlineRate", function()
 
 	it("is nothing for a plot that sold nothing", function()
 		expect(Wallet.offlineRate(Wallet.newRate(5), 5)).toBe(0)
+	end)
+end)
+
+-- About the most that a year of the best factory, never stopping, comes to: past 2^53, where whole numbers have gaps.
+describe("a fortune", function()
+	local LIFETIME = 1.9e17
+	local best = Upgrades.new()
+	best.core_boost = #Content.upgrades.core_boost
+
+	local function rich(): Wallet.State
+		local wallet = Wallet.new()
+		wallet.cash, wallet.lifetime = LIFETIME, LIFETIME
+		wallet.shards = Recore.shardsFor(LIFETIME)
+		return wallet
+	end
+
+	it("still grows with the smallest sale there is", function()
+		local wallet = rich()
+		local paid = Wallet.earn(wallet, { sunstone_ore = { none = 1 } })
+		-- A double holds every 32nd whole number at this size.
+		expect(paid > 1000).toBe(true)
+		expect(math.abs(wallet.cash - LIFETIME - paid) <= 16).toBe(true)
+		expect(wallet.lifetime).toBe(wallet.cash)
+	end)
+
+	it("is paid in whole cash, with what is left over under a dollar", function()
+		local wallet = rich()
+		for count = 1, 200 do
+			local paid = Wallet.earn(
+				wallet,
+				{ pocket_star = { voidheart = count, none = 1 } },
+				{ levels = best, friends = 5 }
+			)
+			expect(paid > 0 and paid % 1 == 0).toBe(true)
+			expect(wallet.carry >= 0 and wallet.carry < 1000).toBe(true)
+		end
 	end)
 end)
 

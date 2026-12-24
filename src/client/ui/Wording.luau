@@ -3,7 +3,6 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local CodexHints = require(ReplicatedStorage.Shared.rules.CodexHints)
 local Content = require(ReplicatedStorage.Shared.content.Content)
 local Lookup = require(ReplicatedStorage.Shared.rules.Lookup)
 local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
@@ -18,7 +17,7 @@ type Upgrade = { name: string, icon: string, levels: { string } | (level: number
 
 local function coreBoost(level: number): string
 	local permille = Content.upgrades.core_boost[level].salePermille or 1000
-	return Text.fill(Strings.shop.tracks.coreBoost, { percent = permille // 10 - 100 })
+	return Text.fill(Strings.shop.tracks.coreBoost, { percent = NumberFormat.commas(permille // 10 - 100) })
 end
 
 local UPGRADES: { [string]: Upgrade } = {
@@ -57,9 +56,13 @@ function Wording.fuels(deepest: number): (string, { string })
 	if #reached == 0 then
 		return Strings.power.noFuel, {}
 	end
-	local names = Wording.item(reached[1])
+	-- More than one of each: "Magma Cells".
+	local function many(id: string): string
+		return (Strings.status.many :: any)[id] or Wording.item(id)
+	end
+	local names = many(reached[1])
 	for index = 2, #reached do
-		names = Text.fill(Strings.power.fuelOr, { first = names, second = Wording.item(reached[index]) })
+		names = Text.fill(Strings.power.fuelOr, { first = names, second = many(reached[index]) })
 	end
 	return Text.fill(Strings.power.burns, { fuels = names }), reached
 end
@@ -68,10 +71,30 @@ function Wording.building(id: string): string
 	return lookUp(Strings.buildings, id).name
 end
 
+-- The names of things that go into one machine: "Prism Crystal + Glowglass".
+function Wording.together(names: { string }): string
+	local said = names[1] or ""
+	for index = 2, #names do
+		said = Text.fill(Strings.recipes.both, { first = said, second = names[index] })
+	end
+	return said
+end
+
 -- What some Sparks earned are said as: "+1 Spark", "+3 Sparks".
 function Wording.sparks(count: number): string
 	local earned = Strings.hud.earned
 	return Text.fill(if count == 1 then earned.spark else earned.sparks, { count = count })
+end
+
+-- What a Recore pays: "+1,250 Core Shards".
+function Wording.shards(count: number): string
+	return Text.fill(Strings.recore.gain, { count = NumberFormat.commas(count) })
+end
+
+-- What a Rush Quest asks for, by the item's name in words: "Sell 1,350x Ember Ingot in 2:59".
+function Wording.rush(count: number, name: string, secondsLeft: number): string
+	local time = NumberFormat.time(secondsLeft)
+	return Text.fill(Strings.orders.rush.start, { count = NumberFormat.commas(count), item = name, time = time })
 end
 
 function Wording.item(id: string): string
@@ -131,11 +154,6 @@ function Wording.orderDone(order: Goal): string
 	return goalWords(order, true)
 end
 
--- How to find an item not found yet: "Crack Geodes to find this!"
-function Wording.findHint(id: string): string
-	return CodexHints.text(id)
-end
-
 -- What an upgrade is called, and its icon.
 function Wording.upgrade(id: string): (string, string)
 	local upgrade = UPGRADES[id] or error(`Wording has no upgrade called "{id}"`)
@@ -179,7 +197,8 @@ function Wording.upgradeNext(id: string, level: number, cashPerSecond: number): 
 		if more >= 1 then
 			return Text.fill(words.coreBoost, { step = step, cash = NumberFormat.cash(more) })
 		end
-		return Text.fill(words.coreBoostIdle, { step = step, percent = now.salePermille // 10 - 100 })
+		local percent = NumberFormat.commas(now.salePermille // 10 - 100)
+		return Text.fill(words.coreBoostIdle, { step = step, percent = percent })
 	end
 	return nil
 end

@@ -113,7 +113,10 @@ local function send(commands: { Types.Command }, undone: History.Step?)
 			end
 		end
 	end
-	Orders.lastEdit = { at = os.clock(), cells = cells }
+	-- A pause or a setting moves nothing: the last line built is still the one being built.
+	if #cells > 0 then
+		Orders.lastEdit = { at = os.clock(), cells = cells }
+	end
 	local over = show(preview, step)
 	table.insert(pending, change)
 	Orders.version += 1
@@ -134,7 +137,8 @@ local function send(commands: { Types.Command }, undone: History.Step?)
 	end)
 	request:onApplied(function()
 		drop(change)
-		if undone == nil then
+		-- A pause or a setting is no step to undo, and mustn't push a real one out of the history.
+		if undone == nil and #step > 0 then
 			history:push(step)
 		end
 		-- Once the real thing has been drawn.
@@ -149,6 +153,24 @@ end
 -- Asks for some changes. The server does all of them or none.
 function Orders.send(commands: { Types.Command })
 	send(commands)
+end
+
+-- Whether a machine of the player's own is paused, with a pause still on its way counted. Nil when it isn't one.
+function Orders.isPaused(id: number): boolean?
+	local preview = Orders.preview()
+	local building = if preview then preview:building(id) else nil
+	return if building then building.paused else nil
+end
+
+-- Pauses a machine of the player's own, or sets it going again: what the card's Pause button does. Returns whether it
+-- is paused now, or nil when it isn't one that can be.
+function Orders.togglePause(id: number): boolean?
+	local now = Orders.isPaused(id)
+	if now == nil then
+		return nil
+	end
+	send({ { kind = "Pause", id = id, paused = not now } })
+	return not now
 end
 
 function undoNext()

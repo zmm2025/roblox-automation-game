@@ -6,7 +6,7 @@ Every message between the server and the clients is in [network.blink](network.b
 | In the place | Built from | Used by |
 | --- | --- | --- |
 | `ServerScriptService.Net` | `build/net/Server.luau` | `src/server/sim`, `src/server/play` |
-| `ReplicatedStorage.Net` | `build/net/Client.luau` | `src/client/sim`, `src/client/play`, the shop |
+| `ReplicatedStorage.Net` | `build/net/Client.luau` | `src/client`, mostly `sim` and `play` |
 
 The generated code isn't committed. The scripts that build, test and check the place make it first. After changing
 `network.blink`, run any of them to see the new messages in your editor.

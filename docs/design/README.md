@@ -9,6 +9,8 @@ Read [Vision](../vision.md) first for the project's goals and taste, then use th
 - [Art style](art-style.md): how models are shaped, coloured and lit to match the kits already in the game, and how to check a new one beside them.
 - [Runtime architecture](runtime-architecture.md): server services, tick loop, command intake, Blink network contract, client mirror sim, renderer, build mode, saving, security, and test plan.
 
+[Before publishing](../before-publishing.md) is a checklist of what Roblox asks for before the game could be made public, and where the game stands on each point.
+
 ## How these docs are kept
 
 The design docs are the source of truth for behaviour and numbers. Any pull request that changes gameplay, simulation rules, UX behaviour, or content numbers must update the matching design doc in the same pull request.
