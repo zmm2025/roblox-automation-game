@@ -51,7 +51,7 @@ local function play(visits: { Visit }, isLimited: boolean): { number }
 			else Wallet.newRate(now, rate)
 		for _, income in visit do
 			now += 1
-			Wallet.record(measured, now, income or 0, 1, income == false)
+			Wallet.record(measured, now, if income then income else 0, 1, income == false)
 		end
 		vault.mostOfLongPermille = if isLimited then limit else math.huge
 		rate = Wallet.offlineRate(measured, now)
