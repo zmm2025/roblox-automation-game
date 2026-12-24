@@ -15,8 +15,11 @@ export const SIZES = [
 	[780, 360],
 ];
 
-// Picks a building of a type, which opens what sets it, and builds one on layer 1 first where the plot has none.
-const pickerOf = (typeId) => `for _, z in { 2, 8, 14, 20 } do
+// Picks a building of a type in Build mode, which opens what sets it, and builds one on layer 1 first where the plot has
+// none.
+const pickerOf = (typeId) => `sim("build", true)
+task.wait(0.3)
+for _, z in { 2, 8, 14, 20 } do
 	if sim("pick", "${typeId}") == true then break end
 	game:GetService("ServerStorage").PlayDebug:Invoke("place", player, { { typeId = "${typeId}", floor = 1, x = 2, z = z, rot = 0 } })
 	task.wait(0.8)
