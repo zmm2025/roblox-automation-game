@@ -453,7 +453,8 @@ return {
 		clash_part = {
 			prompt = "Take this {part} off the line",
 		},
-		-- A Drill or a Forge that faces a rock, a wall or a Drill, with no room for a Belt. First Build mode, or a free hand.
+		-- A Drill, a Forge or a Belt that faces a rock, a wall or another machine, with no way on for a Belt. First Build
+		-- mode, or a free hand.
 		turn_part = {
 			prompt = "Turn this {part} around",
 			keyboard = "Turn this {part}: press {key}",

@@ -196,6 +196,49 @@ describe("following the guide to the letter", function()
 		end
 	end)
 
+	-- It named the paused one, with the arrow on the other. `walk` fails on that.
+	walks("names the machine that the arrow is on, with one line paused and another jammed", function()
+		local jams = 0
+		for _, rock in walk.ROCKS do
+			local world = barLine(rock)
+			for _, belt in piecesOf(world, "belt") do
+				-- Behind the first, where Sun Bars come to it.
+				if Flow.survey(walk.preview(world), 1).clash == nil then
+					pcall(walk.put, world, "forge", belt.x, belt.z)
+				end
+			end
+			local at = anyRock(Flow.freeNodes(walk.preview(world), 1))
+			walk.put(world, "drill", at.x, at.z)
+			local preview = walk.preview(world)
+			local mark = Flow.mark(preview, 1, Flow.survey(preview, 1), "ownPath")
+			if mark and mark.path then
+				walk.lay(world, mark.path)
+			end
+			local drills = piecesOf(world, "drill")
+			pause(world, drills[#drills])
+			jams += if Flow.survey(walk.preview(world), 1).clash then 1 else 0
+			mend(world, 4, QUEST_STEPS, LINE_BELTS * 3)
+		end
+		expect(jams > 0).toBe(true)
+	end)
+
+	walks("doesn't ask for a Belt that there is no way for", function()
+		-- An idle Forge that is as good as at the Core, and a Drill with a Belt from both of its cells.
+		for _, quest in { 3, 4, 7 } do
+			local world = walk.world()
+			walk.put(world, "forge", 15, 19)
+			walk.put(world, "drill", 11, 17)
+			for z = 19, 21 do
+				for x = 11, 12 do
+					walk.put(world, "belt", x, z)
+				end
+			end
+			local survey = Flow.survey(walk.preview(world), 1)
+			expect(survey.ore).toBe("whole")
+			mend(world, quest, MEND_STEPS, LINE_BELTS)
+		end
+	end)
+
 	it("sells Sun Bars again from a paused machine, and from a second Forge behind the first", function()
 		for _, quest in { 3, 4, 7, 9 } do
 			for _, typeId in { "drill", "forge" } do

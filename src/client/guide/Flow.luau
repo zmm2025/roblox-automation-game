@@ -8,7 +8,6 @@ local Goods = require(script.Parent.Goods)
 local Grid = require(ReplicatedStorage.Shared.sim.Grid)
 local Kinds = require(script.Parent.Parent.factory.Kinds)
 local Orient = require(script.Parent.Parent.build.Orient)
-local Placement = require(ReplicatedStorage.Shared.sim.Placement)
 local Ports = require(script.Parent.Parent.build.Ports)
 local Preview = require(script.Parent.Parent.build.Preview)
 local Spot = require(script.Parent.Parent.build.Spot)
@@ -50,6 +49,8 @@ export type Mark = { path: { Cell }?, building: Preview.Building?, stop: Trace.B
 local FORGE = "forge"
 local CRACKER = "cracker"
 local SOUTH = 2
+-- The most buildings that are tried the other ways round.
+local MOST_TURNED = 4
 
 local Flow = {}
 
@@ -364,68 +365,80 @@ local function reachedFrom(preview: Preview.Preview, drills: { Preview.Building 
 	return reached
 end
 
--- Whether a drill or a machine, turned to `rot`, has no room for a belt in front and nothing there that takes what it
--- sends: it faces a rock, the edge of the floor, or the wrong side of something.
-local function isShut(preview: Preview.Preview, building: Preview.Building, rot: number): boolean
-	local def = preview.placement.catalog.byId[building.typeId]
-	for _, cell in Placement.outputs(def, building.x, building.z, rot) do
-		local x, z = Ports.beside(cell.x, cell.z, rot)
-		if not Grid.inBounds(x, z) then
-			continue
-		end
-		local there = preview:at(building.floor, x, z)
-		local isOpen = if there
-			then not Trace.isSolid(preview, there) or Ports.accepts(preview.layout, building.floor, x, z, rot)
-			else (Spot.check(preview, "belt", building.floor, x, z, SOUTH))
-		if isOpen then
-			return false
-		end
-	end
-	return true
+-- A copy of `preview` to try things on.
+local function copy(preview: Preview.Preview): Preview.Preview
+	return Preview.new(preview.world, preview.plotIndex)
 end
 
--- Whether a building is shut in, and would not be another way round.
-local function wantsTurn(preview: Preview.Preview, building: Preview.Building): boolean
-	if not isShut(preview, building, building.rot) then
-		return false
-	end
+-- Whether turning a building one way or another gets a line on from a drill or a forge: it needs no more belts then, or
+-- there is a way for them.
+local function helpsTurned(
+	preview: Preview.Preview,
+	floor: number,
+	survey: Survey,
+	building: Preview.Building,
+	isForge: boolean
+): boolean
+	local typeId, x, z = building.typeId, building.x, building.z
 	for turn = 1, 3 do
-		if not isShut(preview, building, (building.rot + turn) % 4) then
+		local rot = (building.rot + turn) % 4
+		if not Spot.check(preview, typeId, floor, x, z, rot, building.config, building.id) then
+			continue
+		end
+		local trial = copy(preview)
+		trial:run({ kind = "Move", id = building.id, floor = floor, x = x, z = z, rot = rot } :: any)
+		local after = Flow.survey(trial, floor)
+		if after.clashes > survey.clashes then
+			continue
+		elseif if isForge then after.bars ~= "broken" else #after.loose < #survey.loose then
+			return true
+		end
+		local mark = Flow.mark(trial, floor, after, if isForge then "forgePath" else "beltPath")
+		if mark and mark.path then
 			return true
 		end
 	end
 	return false
 end
 
--- What to turn round, as there is no way for a belt until then: a loose drill, or the forge that faces it, for the belt
--- from a drill ("drillTurn"), and a forge for the one from a forge ("forgeTurn").
+-- What to turn round, when there is no way for a belt from a loose drill ("drillTurn") or from a forge ("forgeTurn"): the
+-- last belt before a rock or the edge of the floor, what faces the wrong way there, or the drill or the forge itself.
 local function turnOf(preview: Preview.Preview, floor: number, survey: Survey, target: Steps.Target): Preview.Building?
-	local found: Preview.Building? = nil
-	if target == "forgeTurn" then
-		for _, forge in survey.forges do
-			-- First one that has ore to work on.
-			if wantsTurn(preview, forge) and (found == nil or (survey.fed[forge] and not survey.fed[found])) then
-				found = forge
-			end
-		end
-	else
-		for _, drill in survey.loose do
-			if found or not isShut(preview, drill, drill.rot) then
-				continue
-			end
-			for _, start in Trace.ahead(preview, drill) do
-				local there = if Grid.inBounds(start.x, start.z) then preview:at(floor, start.x, start.z) else nil
-				if there and there.typeId == FORGE and wantsTurn(preview, there) then
-					found = there
-				end
-			end
-			found = found or (if wantsTurn(preview, drill) then drill else nil)
+	local isForge = target == "forgeTurn"
+	if if isForge then survey.bars ~= "broken" else #survey.loose == 0 then
+		return nil
+	end
+	local mark = Flow.mark(preview, floor, survey, if isForge then "forgePath" else "beltPath")
+	if mark and mark.path then
+		return nil
+	end
+	local tries: { Preview.Building } = {}
+	local function add(building: Preview.Building?)
+		if building and building.id >= 0 and building.floor == floor and not table.find(tries, building) then
+			table.insert(tries, building)
 		end
 	end
-	local mark = if found
-		then Flow.mark(preview, floor, survey, if target == "forgeTurn" then "forgePath" else "beltPath")
-		else nil
-	return if mark and mark.path then nil else found
+	local stop = if mark then mark.stop else nil
+	if stop then
+		local there = preview:at(floor, stop.x, stop.z)
+		if there and (not Trace.isSolid(preview, there) or (not isForge and there.typeId == FORGE)) then
+			add(there)
+		end
+		add(stop.from)
+		add(there)
+	end
+	for _, building in if isForge then survey.forges else survey.loose do
+		-- One that is as good as at the Core only needs ore.
+		add(if building ~= survey.hungry then building else nil)
+	end
+	for index, building in tries do
+		if index > MOST_TURNED then
+			break
+		elseif helpsTurned(preview, floor, survey, building, isForge) then
+			return building
+		end
+	end
+	return nil
 end
 
 -- What to mark for a step's target on a floor, as the floor's survey has it. Nil for a target that isn't about how its
@@ -561,11 +574,6 @@ function Flow.pathFrom(
 		end
 	end)
 	return wayFrom(preview, floor, gaps, made, nil, reachedFrom(preview, drills)) or wayFrom(preview, floor, gaps, made)
-end
-
--- A copy of `preview` to try things on.
-local function copy(preview: Preview.Preview): Preview.Preview
-	return Preview.new(preview.world, preview.plotIndex)
 end
 
 -- How many of the cells a drill puts ore out into a building stands on, and whether that is all of them.

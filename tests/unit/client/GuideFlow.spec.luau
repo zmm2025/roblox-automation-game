@@ -8,6 +8,7 @@ local walk = require("./walk")
 
 local Flow = place.load("src/client/guide/Flow")
 local Preview = place.load("src/client/build/Preview")
+local Spot = place.load("src/client/build/Spot")
 
 local describe, it, expect = harness.describe, harness.it, harness.expect
 local E, S = kit.E, kit.S
@@ -95,7 +96,7 @@ describe("a Forge put beside the line", function()
 end)
 
 describe("a belt that ends where no belt can go on", function()
-	it("is pointed at where it stops", function()
+	it("has its last Belt turned, which there is room for", function()
 		-- Each Belt goes past both cells the Drill sends to, so there is no starting again from the Drill either.
 		local overEdge: kit.Entries = {
 			{ "drill", 18, 9, E },
@@ -117,17 +118,81 @@ describe("a belt that ends where no belt can go on", function()
 			{ "belt", 16, 9, E },
 			{ "belt", 17, 9, E },
 		}
-		for _, at in { { entries = overEdge, x = 23, z = 10 }, { entries = intoRock, x = 18, z = 9 } } do
+		for _, at in { { entries = overEdge, x = 23, z = 10 }, { entries = intoRock, x = 17, z = 9 } } do
 			local preview = kit.preview(at.entries)
 			local step, mark = stepFor(
 				preview,
 				{ "drill", "belt", "watch" },
 				{ kind = "sell", item = "sunstone_ore", count = 20, by = "belt" }
 			)
-			expect(step.id).toBe("draw_belt")
-			expect(mark.path).toBe(nil)
-			expect(`{mark.stop.x},{mark.stop.z}`).toBe(`{at.x},{at.z}`)
+			expect(`{step.id} {step.part}`).toBe("turn_part belt")
+			expect(`{mark.building.x},{mark.building.z}`).toBe(`{at.x},{at.z}`)
 		end
+	end)
+end)
+
+describe("a line that something waits on", function()
+	it("isn't joined by a Belt, though some of what is on it gets sold", function()
+		-- The Splitter sends ore to the Core, and along a Belt to a Geode Cracker, which can't use it.
+		local entries: kit.Entries = {
+			{ "drill", 16, 16, S },
+			{ "belt", 14, 19, S },
+			{ "splitter", 14, 20, S },
+			{ "belt", 15, 20, E },
+			{ "cracker", 16, 20, E },
+			{ "belt", 14, 21, S },
+			{ "belt", 14, 22, kit.W },
+		}
+		local _, mark = stepFor(kit.preview(entries), { "belt" }, { kind = "sell", count = 5 })
+		local last = mark.path[#mark.path]
+		expect(last.x == 14 and last.z <= 20).toBe(false)
+	end)
+
+	it("isn't what a place for a Forge makes of it", function()
+		-- The way folds back past itself, with the floor full round it. The one place with room for a Forge has its bars
+		-- come back into it.
+		local way = {
+			{ 7, 18, S },
+			{ 7, 19, S },
+			{ 7, 20, S },
+			{ 7, 21, E },
+			{ 8, 21, E },
+			{ 9, 21, kit.N },
+			{ 9, 20, kit.N },
+			{ 9, 19, kit.W },
+			{ 8, 19, kit.N },
+			{ 8, 18, kit.N },
+			{ 8, 17, kit.N },
+			{ 8, 16, kit.N },
+		}
+		for x = 8, 13 do
+			table.insert(way, { x, 15, E })
+		end
+		for z = 15, 21 do
+			table.insert(way, { 14, z, S })
+		end
+		table.insert(way, { 14, 22, kit.W })
+		local entries: kit.Entries = { { "drill", 6, 16, S } }
+		local taken: { [string]: boolean } = {}
+		for _, at in way do
+			taken[`{at[1]},{at[2]}`] = true
+			table.insert(entries, { "belt", at[1], at[2], at[3] } :: { any })
+		end
+		local world = kit.world(entries)
+		for x = 4, 15 do
+			for z = 14, 22 do
+				local isFree = not taken[`{x},{z}`] and Spot.check(walk.preview(world), "splitter", 1, x, z, kit.N)
+				if isFree then
+					kit.apply(
+						world,
+						{ { kind = "Place", typeId = "splitter", floor = 1, x = x, z = z, rot = kit.N, tier = 1 } }
+					)
+				end
+			end
+		end
+		local preview = walk.preview(world)
+		expect(Flow.survey(preview, 1).ore).toBe("whole")
+		expect(Flow.forgeSpot(preview, 1)).toBe(nil)
 	end)
 end)
 
