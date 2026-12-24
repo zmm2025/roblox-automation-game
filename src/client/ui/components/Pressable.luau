@@ -32,6 +32,8 @@ export type Props = {
 	-- Never grows, shrinks or breathes: its face only sinks while it is pressed. For buttons that are used over and
 	-- over, such as the build bar's.
 	still: boolean?,
+	-- Flat while true, with no shine and no light edge, so that it draws the eye less than the buttons beside it.
+	plain: (() -> boolean)?,
 	tooltip: (string | () -> string?)?,
 	-- For the button itself rather than its face, such as a Vide action.
 	modifier: any,
@@ -211,8 +213,18 @@ return function(props: Props): any
 					}, info),
 					Shape.corner(radius),
 					Shape.fill(fill),
-					Shape.gloss(radius),
-					Shape.bevel(radius),
+					New("Frame")({
+						Name = "Shine",
+						-- Where the bevel is by itself: over the face and under what is on it.
+						ZIndex = 5,
+						BackgroundTransparency = 1,
+						Size = UDim2.fromScale(1, 1),
+						Visible = function()
+							return props.plain == nil or not props.plain()
+						end,
+						Shape.gloss(radius),
+						Shape.bevel(radius),
+					}),
 
 					New("Frame")({
 						Name = "Content",

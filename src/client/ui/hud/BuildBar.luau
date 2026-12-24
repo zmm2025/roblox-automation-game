@@ -339,7 +339,7 @@ function BuildBar.View(props: Props): any
 				color = function()
 					local current = slot()
 					if current and current.cost > Store.cash() then
-						return Theme.colors.danger
+						return Theme.colors.short
 					end
 					return if current and current.cost == 0 then Theme.colors.mint else Theme.colors.white
 				end,

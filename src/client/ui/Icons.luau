@@ -294,7 +294,8 @@ add("bulb", GOLD, function(main, dark, light)
 		box(50, 74, 30, 22, main, 0, 0.3),
 		disc(38, 32, 20, light),
 		box(50, 84, 32, 8, SLATE, 0, 0.5),
-		box(50, 94, 22, 8, COAL, 0, 0.5),
+		-- By itself under the rest, so it has to be seen on a dark panel too.
+		box(50, 94, 22, 8, STEEL, 0, 0.5),
 		line(44, 66, 50, 50, 5, dark),
 		line(56, 66, 50, 50, 5, dark),
 	})

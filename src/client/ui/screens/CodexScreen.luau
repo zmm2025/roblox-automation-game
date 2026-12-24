@@ -109,12 +109,10 @@ local COMPACT = {
 	useIcon = 34,
 }
 
--- The tile behind something not found yet: light enough for its dark shape to be seen.
-local UNFOUND: Theme.Fill = {
-	top = Theme.fills.white.lip,
-	bottom = Theme.fills.white.lip:Lerp(Theme.fills.panel.top, 0.3),
-	lip = Theme.fills.panel.bottom,
-}
+-- The tile behind something not found yet: one flat slate, which leaves colour and shine to what has been found, and just
+-- light enough for a dark shape to be seen on it.
+local SLATE = Color3.fromHex("#59608F")
+local UNFOUND: Theme.Fill = { top = SLATE, bottom = SLATE, lip = Theme.fills.disabled.lip }
 -- How see-through a family's strip is, and its edge: enough to group the cards, not enough to compete with them.
 local FAMILY_FILL = 0.72
 local FAMILY_EDGE = 0.15
@@ -127,6 +125,8 @@ local LOCKED: Theme.Fill =
 	{ top = Color3.fromHex("#3d3263"), bottom = Color3.fromHex("#271f45"), lip = Color3.fromHex("#150A2B") }
 -- What a dark shape of something not found yet is tinted.
 local SILHOUETTE = Color3.fromHex("#0c0820")
+-- The mark of a variant not found yet, on the card of an item that has been.
+local MISSING = Theme.fills.disabled.top:Lerp(Theme.colors.muted, 0.5)
 -- The plain variant's mark.
 local PLAIN: Theme.Rarity = { color = Color3.fromHex("#f2ecff"), symbol = "circle" }
 -- How long one pulse of a variant's glow takes, how much it grows, and how see-through its glow is at its faintest and
@@ -684,9 +684,9 @@ return function(): any
 				Icon({
 					name = mark.symbol,
 					size = size * 0.8,
-					-- Dark on the light tile of a card with nothing found, light on the dark one of a card with something.
+					-- As dark as the shape on a card with nothing found, and pale on a violet one with something.
 					color = function()
-						return if isKnown(item) then Theme.fills.disabled.top else Theme.colors.track
+						return if isKnown(item) then MISSING else SILHOUETTE
 					end,
 					Visible = function()
 						return not found()
@@ -761,7 +761,10 @@ return function(): any
 			radius = layout.card * 0.18,
 			lip = if layout == COMPACT then 3 else 5,
 			fill = function()
-				return if known() then Theme.fills.panelDeep else UNFOUND
+				return if known() then Theme.fills.panel else UNFOUND
+			end,
+			plain = function()
+				return not known()
 			end,
 			strokeColor = function()
 				return if isSelected() then Theme.colors.gold else Theme.colors.ink
@@ -778,6 +781,20 @@ return function(): any
 				end),
 			} :: { any },
 
+			-- The bright rim of a card with something found.
+			New("Frame")({
+				Name = "Rim",
+				BackgroundTransparency = 1,
+				Size = UDim2.fromScale(1, 1),
+				Visible = known,
+				Shape.corner(layout.card * 0.18),
+				New("UIStroke")({
+					ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+					BorderStrokePosition = Enum.BorderStrokePosition.Inner,
+					Color = Theme.fills.purple.top,
+					Thickness = 2,
+				}),
+			}),
 			Icon({
 				name = item,
 				size = layout.cardIcon,
@@ -1375,6 +1392,9 @@ return function(): any
 			face.radius = size * 0.22
 			face.lip = if compact then 2 else 4
 			face.fill = if itemSeen and itemSeen.found then Theme.fills.panel else UNFOUND
+			face.plain = function()
+				return itemSeen == nil or not itemSeen.found
+			end
 			face.stroke = Theme.stroke.medium
 			face.tooltip = name
 			face.onActivated = function()
@@ -1496,7 +1516,7 @@ return function(): any
 				then Strings.recipes.boosted
 				else Text.fill(Strings.recipes.boostedNote, { boosted = Strings.recipes.boosted, note = note })
 		end
-		-- One a quest has yet to unlock is faded, and says which quest.
+		-- One a quest has yet to unlock has a lock, and says which quest. It isn't faded, as that would hide its dark shapes.
 		local locked = way.locked == true
 		if locked then
 			local when = if way.unlockLayer
@@ -1505,9 +1525,10 @@ return function(): any
 			note = if note == "" then when else Text.fill(Strings.recipes.boostedNote, { boosted = note, note = when })
 		end
 
-		return New(if locked then "CanvasGroup" else "Frame")({
+		local lockRoom = if locked then layout.wayNote + 8 else 0
+
+		return New("Frame")({
 			Name = `Way{order}`,
-			GroupTransparency = if locked then 0.3 else nil,
 			LayoutOrder = 10 + order,
 			BackgroundColor3 = Theme.colors.white,
 			BackgroundTransparency = 0.9,
@@ -1523,16 +1544,29 @@ return function(): any
 			New("UIListLayout")({ SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 4) }),
 			if note == ""
 				then nil
-				else Label({
+				else New("Frame")({
 					Name = "Note",
 					LayoutOrder = 1,
-					Text = note,
-					size = layout.wayNote,
-					color = if way.boosted then Theme.colors.gold else Theme.colors.mint,
-					fit = true,
+					BackgroundTransparency = 1,
 					Size = UDim2.new(1, 0, 0, layout.wayNote + 4),
-					TextXAlignment = Enum.TextXAlignment.Left,
-					New("UITextSizeConstraint")({ MaxTextSize = layout.wayNote }),
+					if locked
+						then Icon({
+							name = "lock",
+							size = layout.wayNote + 4,
+							AnchorPoint = Vector2.new(0, 0.5),
+							Position = UDim2.fromScale(0, 0.5),
+						})
+						else nil,
+					Label({
+						Text = note,
+						size = layout.wayNote,
+						color = if way.boosted then Theme.colors.gold else Theme.colors.mint,
+						fit = true,
+						Position = UDim2.fromOffset(lockRoom, 0),
+						Size = UDim2.new(1, -lockRoom, 1, 0),
+						TextXAlignment = Enum.TextXAlignment.Left,
+						New("UITextSizeConstraint")({ MaxTextSize = layout.wayNote }),
+					}),
 				}),
 			New("Frame")({
 				Name = "Row",

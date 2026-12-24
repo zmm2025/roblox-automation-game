@@ -628,7 +628,7 @@ return function(
 					color = function()
 						local state = offerState()
 						if state == "short" then
-							return Theme.colors.danger
+							return Theme.colors.short
 						end
 						return if state == "locked" then Theme.colors.muted else Theme.colors.gold
 					end,
@@ -654,7 +654,7 @@ return function(
 						return if current.state == "locked" and current.why then current.why else current.gives
 					end,
 					color = function()
-						return if offerState() == "locked" then Theme.colors.danger else Theme.colors.white
+						return if offerState() == "locked" then Theme.colors.short else Theme.colors.white
 					end,
 				}),
 			}),

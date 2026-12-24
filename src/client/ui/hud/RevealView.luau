@@ -41,6 +41,12 @@ local function colorOf(variant: string?): Color3
 	return if mark then mark.color else Theme.colors.gold
 end
 
+-- The colour of a variant's words, which its own can be too dark for.
+local function wordsOf(variant: string?): Color3
+	local mark = if variant then Theme.variants[variant] else nil
+	return if mark then mark.text or mark.color else Theme.colors.gold
+end
+
 local function Flash(): any
 	local frame: Frame = New("Frame")({
 		Name = "Flash",
@@ -235,7 +241,7 @@ local function Slam(): any
 					size = 78,
 					fit = true,
 					color = function()
-						return if rainbow() then Color3.fromHSV(hue(), 0.55, 1) else colorOf(variant())
+						return if rainbow() then Color3.fromHSV(hue(), 0.55, 1) else wordsOf(variant())
 					end,
 					stroke = 6,
 					Position = UDim2.fromOffset(0, 50),
@@ -333,7 +339,7 @@ local function LookChip(): any
 			end,
 			size = 26,
 			color = function()
-				return colorOf(variant())
+				return wordsOf(variant())
 			end,
 			AutomaticSize = Enum.AutomaticSize.X,
 			Size = UDim2.fromScale(0, 1),

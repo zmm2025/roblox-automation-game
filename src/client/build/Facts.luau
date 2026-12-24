@@ -75,9 +75,9 @@ local TICKS_PER_MINUTE = Grid.TICKS_PER_SECOND * 60
 -- The speed of anything, at the most: see the simulation spec.
 local MOST_SPEED = 8000
 local inspect = Strings.inspect
--- The colours a variant's banner has: Shiny cyan, Golden gold, Prismatic pink, Cosmic purple.
+-- The colours of a variant's words: Shiny cyan, Golden gold, Prismatic pink, Cosmic nearly white.
 local VARIANT_COLORS: { [string]: string } =
-	{ shiny = "#5fe8ff", golden = "#ffc93d", prismatic = "#ff6fd0", voidheart = "#b77bff" }
+	{ shiny = "#5fe8ff", golden = "#ffc93d", prismatic = "#ff6fd0", voidheart = "#ebdbff" }
 
 local function itemName(id: string): string
 	local entry = (Strings.items :: any)[id]
