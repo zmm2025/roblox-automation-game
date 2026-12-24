@@ -275,6 +275,92 @@ describe("the Recore", function()
 	end)
 end)
 
+describe("asking for a Recore", function()
+	it("does one when it can be done, and nothing when it can't", function()
+		local session = start()
+		local player, heard = join(session)
+		local net = player.client("build/net/Client")
+		reach(session, player, 2, 1)
+		local cash = dataOf(session, player).wallet.cash
+		net.Recore.fire()
+		session:run(1)
+		expect(dataOf(session, player).progress.recores).toBe(0)
+		expect(dataOf(session, player).progress.deepest).toBe(2)
+		expect(dataOf(session, player).wallet.cash).toBe(cash)
+
+		reach(session, player, 4, #Content.quests[4] + 1)
+		local sentHome = {}
+		session.plots.sendHome = function(who: any)
+			table.insert(sentHome, who)
+		end
+		-- One press too many starts no second one.
+		net.Recore.fire()
+		net.Recore.fire()
+		session:run(1)
+		expect(dataOf(session, player).progress.recores).toBe(1)
+		expect(dataOf(session, player).progress.deepest).toBe(1)
+		expect(count(heard.rewards, "Recored")).toBe(1)
+		-- Off the floors that have just shut.
+		expect(sentHome).toEqual({ player })
+	end)
+
+	it("keeps the boosted recipes working on the new plot", function()
+		local session = start()
+		local player = join(session)
+		reach(session, player, 6, #Content.quests[6] + 1)
+		local world = server(session, "sim/SimService").world()
+		local plotIndex = plotOf(session, player)
+		local before = {}
+		for id in dataOf(session, player).progress.recipes do
+			expect(world:hasRecipe(plotIndex, id)).toBe(true)
+			table.insert(before, id)
+		end
+		expect(#before > 0).toBe(true)
+		expect(server(session, "play/RecoreService").recore(player) ~= nil).toBe(true)
+		session:run(1)
+		for _, id in before do
+			expect(world:hasRecipe(plotIndex, id)).toBe(true)
+		end
+	end)
+end)
+
+describe("asking for a floor's blueprint", function()
+	-- A player just after a Recore, whose floor 1 had a Drill on it, with the cash to build it again.
+	local function recored(): (any, any, Table)
+		local session = start()
+		local player, heard = join(session)
+		reach(session, player, 4, #Content.quests[4] + 1)
+		server(session, "play/EconomyService").giveCash(player, 100_000)
+		expect(build(session, player, { DRILL })).toBe("Ok")
+		server(session, "play/RecoreService").recore(player)
+		server(session, "play/EconomyService").giveCash(player, 100_000)
+		session:run(1)
+		return session, player, heard
+	end
+
+	it("can't be flooded", function()
+		local session, player, heard = recored()
+		for _ = 1, 30 do
+			player.client("build/net/Client").RebuildFloor.fire({ floor = 1 })
+		end
+		session:run(1)
+		expect(#heard.rebuilds).toBe(30)
+		local built, limited = 0, 0
+		for _, answer in heard.rebuilds do
+			if answer.ok then
+				built += 1
+				expect(answer.cash).toBe(Prices.place("drill", 1, 0))
+			else
+				limited += if answer.reason == "RateLimited" then 1 else 0
+				expect(answer.changes).toBe(0)
+				expect(answer.cash).toBe(0)
+			end
+		end
+		expect(built).toBe(1)
+		expect(limited >= 20).toBe(true)
+	end)
+end)
+
 describe("layer 5", function()
 	it("unlocks a boosted recipe on the plot", function()
 		local session = start()
@@ -320,10 +406,17 @@ describe("the finale", function()
 		local player, heard = join(session)
 		local progressService = server(session, "play/ProgressService")
 		reach(session, player, 6, #Content.quests[6])
+		local sparks = dataOf(session, player).wallet.sparks
+		local tiers = {}
+		progressService.beaconChanged:Connect(function(who: any, tier: number)
+			table.insert(tiers, { who == player, tier } :: any)
+		end)
 		while progressService.completeQuest(player) do
 			session:run(0.1)
 		end
 		session:run(0.5)
+		local paid = Content.tuning.sparks
+		expect(dataOf(session, player).wallet.sparks).toBe(sparks + paid.lastQuestOfLayer + paid.finale)
 		expect(count(heard.rewards, "Finale")).toBe(1)
 		expect(dataOf(session, player).progress.beacon).toBe(1)
 		expect(heard.Unlocks.beacon).toBe(1)
@@ -335,6 +428,8 @@ describe("the finale", function()
 		session:run(0.5)
 		expect(dataOf(session, player).progress.beacon).toBe(2)
 		expect(heard.Unlocks.beacon).toBe(2)
+		-- Which everyone on the server is told of.
+		expect(tiers).toEqual({ { true, 1 }, { true, 2 } })
 	end)
 end)
 

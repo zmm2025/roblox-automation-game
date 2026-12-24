@@ -352,6 +352,44 @@ describe("Rush Quests", function()
 		expect(dataOf(session, player).wallet.cash >= cash + offer.cash).toBe(true)
 	end)
 
+	it("ask a running factory for more of what it sells, and say how far it has got", function()
+		local session = start()
+		local player, heard = join(session)
+		reach(session, player, 2)
+		local item = Content.floors[1].nodes[1].item
+		session
+			.server("src/server/sim/SimService")
+			.place(session.plots.getPlot(player), line(Content.floors[1].nodes[1]))
+		-- A server event before it, or a Hyper Vein, puts it off.
+		local rush = Content.events.rush
+		local waited = 0
+		while #find(heard.rush, "Offered") == 0 and waited < 2 * rush.maxIntervalSeconds do
+			session:run(1)
+			waited += 1
+		end
+		expect(waited > rush.firstSeconds - 1).toBe(true)
+		local offer = find(heard.rush, "Offered")[1]
+		expect(offer.item).toBe(item)
+		-- About one every two seconds, for three minutes.
+		expect(offer.count).toBeCloseTo(0.5 * rush.durationSeconds, 10)
+		expect(offer.sold).toBe(0)
+		expect(offer.endsAt).toBeCloseTo(session.now + rush.durationSeconds, 1.5)
+		local earning = server(session, "EconomyService").cashPerSecond(player)
+		expect(offer.cash).toBeCloseTo(earning * Content.tuning.rushQuestIncomeSeconds, offer.cash / 5)
+		expect(offer.cash > 0).toBe(true)
+
+		session:run(20)
+		local sold = last(heard.rush, "Progress").sold
+		expect(sold >= 5 and sold <= 15).toBe(true)
+		local wallet = dataOf(session, player).wallet
+		local cash, sparks = wallet.cash, wallet.sparks
+		local paid = server(session, "EconomyService").sellByHand(player, { [item] = { none = offer.count } })
+		expect(wallet.cash).toBe(cash + paid + offer.cash)
+		expect(wallet.sparks).toBe(sparks + offer.sparks)
+		session:run(0.2)
+		expect(last(heard.rush, "Won")).toEqual({ kind = "Won", cash = offer.cash, sparks = offer.sparks })
+	end)
+
 	it("quietly go when time runs out, taking nothing", function()
 		local session = start()
 		local player, heard = join(session)
