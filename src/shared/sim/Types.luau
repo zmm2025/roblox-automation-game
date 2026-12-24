@@ -195,6 +195,10 @@ export type BuildingInfo = {
 	paused: boolean,
 }
 
+-- Something waiting at the end of a belt or the like, by the building's id, that the machine there won't take. `full` when
+-- the machine has a use for it, but has all that it holds of it and lacks something else.
+export type Jam = { id: number, item: string, full: boolean }
+
 -- A track that items move along. Read only. The same track is always the same table, and its fields never change, so
 -- it can be used as a key to cache its path.
 export type LaneRef = {

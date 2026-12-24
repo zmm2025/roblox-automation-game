@@ -316,6 +316,49 @@ function World.fedFull(self: World, plotId: PlotId, id: number): boolean
 	return false
 end
 
+-- What has something waiting at its end that a machine there won't take: belts and the like, by id, and the item. Either the
+-- machine has no use for it at all, or (`full`) it has all it holds of that and lacks something else. In the order of the
+-- machines' ids. Only for showing.
+function World.jams(self: World, plotId: PlotId): { Types.Jam }
+	local plot = plotOf(self, plotId)
+	if plot.dirty then
+		Links.rebuild(plot)
+	end
+	local machines: { Model.Station } = {}
+	for _, building in plot.byId do
+		local station = building.station
+		if station and (station.op == Model.MACHINE or station.op == Model.GENERATOR) then
+			table.insert(machines, station)
+		end
+	end
+	table.sort(machines, function(a, b)
+		return a.building.id < b.building.id
+	end)
+	local found: { Types.Jam } = {}
+	for _, machine in machines do
+		local isIdle = machine.op == Model.MACHINE
+			and machine.recipe == nil
+			and machine.outN < Catalog.OUTPUT_CAPACITY
+			and not machine.building.paused
+		for _, feeder in machine.feeders do
+			local lane: Model.Lane = feeder.node :: any
+			if lane.op > Model.SPLITTER or lane.n == 0 or lane.pos[1] < lane.length then
+				continue
+			end
+			local item = lane.dat[1] % SIDE % VARIANT
+			local hasUse = Step.hasUse(machine, item)
+			local isFull = isIdle and hasUse and (machine.inCount[item] or 0) >= (machine.caps[item] or 0)
+			if not hasUse or isFull then
+				table.insert(
+					found,
+					{ id = lane.building.id, item = self.catalog.content.items[item].id, full = isFull }
+				)
+			end
+		end
+	end
+	return found
+end
+
 -- The lanes of the run of belts that a building is on, as ClearBelt with `whole` empties them. Empty for anything
 -- without lanes.
 function World.run(self: World, plotId: PlotId, id: number): { Types.LaneRef }

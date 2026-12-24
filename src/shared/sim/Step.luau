@@ -50,7 +50,7 @@ local function canUse(station: Station, kind: number): boolean
 end
 
 -- Whether a machine or generator has any use for an item at all.
-local function hasUse(station: Station, item: number): boolean
+function Step.hasUse(station: Station, item: number): boolean
 	if station.op == GENERATOR then
 		return station.building.def.fuels[item] ~= nil
 	end
@@ -247,7 +247,7 @@ local function markRefused(target: Node, kind: number)
 	if op > SPLITTER and op ~= SELLER then
 		local station: Station = target :: any
 		local item = kind % VARIANT
-		if not hasUse(station, item) then
+		if not Step.hasUse(station, item) then
 			station.refused = item
 		end
 	end
