@@ -81,7 +81,7 @@ Batches (a belt drag, a blueprint paste, or an undo) are validated all-or-nothin
 ### 2.5 Variants
 
 - `LuckService` keeps, per plot and per variant, a countdown drawn from an exponential distribution using the content mean divided by the player's luck (combining Collection luck at `+1%` per `10` found Collection entries, claimed or not, once unlocked, Friend Boost or other luck sources, and server events). No countdown runs before the guaranteed first Shiny.
-- When a countdown fires and the plot has an active Drill (`drill`) (one whose status is `Working`), `LuckService` issues `SetNextVariant` through `SimService.issue` on a random active Drill. If no Drill is active, the roll is held until one is. Rolls never run for offline players.
+- When a countdown fires and the plot has an active Drill (`drill`) (one whose status is `Working`), `LuckService` issues `SetNextVariant` through `SimService.issue` on a random active Drill. If no Drill is active, the roll is held until one is. A Drill gets one at a time: with more due than there are free Drills, the rest wait. A variant is given only once it is dug. If its Drill is removed first, it goes on another: a running one on the same ore if there is any (it waits if those have one already), else one on the same layer, else any. If that happens within `6 s` of `Reward Variant`, before the client has shown the find's card, `Reward VariantOff` takes the card back until the next Drill has it. If it is later, the player is told once more with the next Drill, and never a third time. A Recore drops the ones not dug, but for a first Shiny still owed. Rolls never run for offline players.
 - During layer-1 onboarding, the guaranteed first Shiny (`shiny`) is forced onto the next ore when layer-1 Core Quest 3 reaches `5` of `10` Sun Bars (`sunstone_bar`).
 
 ## 3. Network contract (`src/shared/net`, generated with Blink)
@@ -99,7 +99,7 @@ Generated network code is not committed; it is produced by the build, test, and 
 | `Clock` | unreliable | `tick, serverTime` | Once per second to everyone, and with each snapshot |
 | `Wallet` | reliable | `cash, cashPerSecond, sparks, shards, lifetime` | At most `5` per second, to the owner, only on change |
 | `Progress` | reliable | `layer, quest, sold, count, coreCharge, met, ready`; `quest` is past the layer's last when they are all done; `met` says the quest waits to be claimed, and `ready` is the layer a break-through would open, or 0 | At most `5` per second, to the owner, only on change |
-| `Unlocks` | reliable | `buildings[], tiers[], upgrades[], tracks[], codexLuck, codexFound, codexTotal, recipes[], recores, recoreReady, beacon` | On join and on change, to the owner |
+| `Unlocks` | reliable | `buildings[], tiers[], upgrades[], tracks[], codexLuck, codexFound, codexTotal, recipes[], recores, cleared, recoreReady, beacon` | On join and on change, to the owner |
 | `Backpack` | reliable | `count, capacity` | On change, to the owner |
 | `Reward` | reliable | One of `QuestMet { layer, quest }`, `Quest { layer, quest, sparks }`, `Finale { sparks, beacon }`, `Recored { shards, recores }`, `Breakthrough { layer, cash }`, `Variant { variant, item? }` (`item` is the one the Drill digs next), `Discovery { item, variant }`, `Claimed { sparks }` | To the owner, just before the `Progress` and `Unlocks` that go with it: drives fanfare |
 | `Codex` | reliable | `items[]` of `{ item, found, claimed }`, with one bit per variant (`none` first) | On joining and whenever an entry is found or claimed, to the owner, at most once per server step. The HUD's unclaimed count comes from it |
@@ -138,6 +138,7 @@ Generated network code is not committed; it is produced by the build, test, and 
 | `ClaimVault` | Collects what the Offline Vault holds |
 | `SetVolumes` | `{ music, effects, machines, muted, visualFx, hideOthers }`: cleaned by `rules/Volumes` and saved in `settings`. The client sends it once the player stops changing them |
 | `SetRemembered` | `{ hotbar[], told[], floor }`: cleaned by `rules/Remembered` and saved in `remembered`. The client sends it 2 s after it changes |
+| `Arrived` | The player is past the title and sees their plot, once for each join. A first Shiny still owed from an earlier visit waits for it, and for the Offline Vault to be collected, but for no more than `60 s` of play. Until it comes, only seconds in which the player moves count as play |
 
 ### Validation and encoding
 
@@ -206,7 +207,10 @@ On Layers 5 and 6 the five costliest are the factory view, the local simulation,
 
 - The client runs `Placement.canPlace` against its mirror sim for instant ghost feedback, then sends a `BuildRequest` through `BuildClient`. Each `BuildClient` request exposes `onAnswer` (fired when `BuildResult` returns the server's decision and tick) and `onApplied` (fired when the mirror sim reaches that tick and applies the change). The ghost stays visible as a pending building until `onApplied` fires (normally `0.3` to `0.5 s`); a failed `BuildResult` in `onAnswer` removes it with a shake and displays the reason.
 - A belt drag sends one batched `BuildRequest` containing an ordered list of actions, with Bridges (`bridge`) auto-inserted wherever the path crosses an existing straight belt once Bridge is unlocked (submitting the removal and Bridge placement together). Before Bridge is unlocked, crossing an existing belt is blocked and turns the ghost red at the crossing cell.
-- Undo is client-side bookkeeping of the inverse requests (last `30` steps); the server simply receives normal build requests.
+- The preview also knows how many buildings a floor may hold (`tuning.buildingsPerFloor`, 500): what would go over shows red with "This layer is full" before it is sent (`Quote.run`).
+- Undo is client-side bookkeeping of the inverse requests (last `30` steps); the server simply receives normal build requests. `BuildClient` applies requests in the order they were sent, so steps are kept in that order. `SimClient.plotReset`, fired when the plot's layers are shut again, clears them after a Recore.
+- A press that is under way is called off just before the keys of build mode are turned off (`Input.onOff`): Roblox lets go of held keys as their `InputContext` goes off, and that must not count as the player letting go.
+- What takes the camera from the player (a touch drag, a look at a find, the ride of a breakthrough, the finale) does it through `camera/CameraHold`. It goes back to the player, as wide as it was, only when nobody has it any more.
 - Cash displayed while building equals the server's Cash minus the total cost of pending requests.
 
 ### 4.4 State store

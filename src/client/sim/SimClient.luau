@@ -57,6 +57,8 @@ local SimClient = {}
 -- Fires with (plotIndex) when a plot gets an owner, and when it loses them. Everything on it goes too.
 SimClient.plotAdded = (Signal.new() :: any) :: Event<number>
 SimClient.plotRemoved = (Signal.new() :: any) :: Event<number>
+-- Fires with (plotIndex) when a plot starts over with nothing on it, as after a Recore: its layers are shut again.
+SimClient.plotReset = (Signal.new() :: any) :: Event<number>
 -- Fires with (plotIndex, events) each time a subscribed plot's simulation runs a tick.
 SimClient.ticked = (Signal.new() :: any) :: Event<number, { Types.Event }>
 -- Fires with (plotIndex) when a plot is now subscribed, and when its simulation is replaced to resync it. Everything on
@@ -206,7 +208,11 @@ local function hearState(plotIndex: number, ownerUserId: number?, unlockedFloors
 	end
 	local plot = plots[plotIndex]
 	if plot then
+		local isReset = unlockedFloors < plot.unlockedFloors
 		plot.unlockedFloors = unlockedFloors
+		if isReset then
+			SimClient.plotReset:Fire(plotIndex)
+		end
 		if layout and plot.mirror == nil then
 			plot.layout = wire:unpackLayout(layout)
 			SimClient.layoutChanged:Fire(plotIndex)

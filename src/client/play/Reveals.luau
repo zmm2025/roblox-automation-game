@@ -16,6 +16,7 @@ local Effects = require(script.Parent.Parent.factory.Effects)
 local Items = require(script.Parent.Parent.factory.Items)
 local LookAt = require(script.Parent.Parent.juice.LookAt)
 local Lookup = require(ReplicatedStorage.Shared.rules.Lookup)
+local Luck = require(ReplicatedStorage.Shared.rules.Luck)
 local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
 local Shake = require(script.Parent.Parent.juice.Shake)
 local SimClient = require(script.Parent.Parent.sim.SimClient)
@@ -39,8 +40,6 @@ type Pending = { variant: string, at: number, said: boolean, item: string? }
 -- A big moment, waiting for its turn.
 type Moment = { variant: string, item: string?, follow: (() -> Vector3?)? }
 
--- How long a variant waits to be seen before it's shown without the world, and before it's forgotten.
-local UNSEEN_SECONDS = 6
 -- The most waiting at once. A Gold Rush makes them five times as common.
 local MOST_PENDING = 12
 local MOST_MOMENTS = 3
@@ -281,6 +280,18 @@ function Reveals.announce(variant: string, said: boolean?, item: string?)
 	table.insert(pending, { variant = variant, at = os.clock(), said = said == true, item = item })
 end
 
+-- From the server: a variant that was on its way has lost its drill, and is told of again with the next. Returns whether
+-- something else had said so.
+function Reveals.withdraw(variant: string, item: string?): boolean
+	for index, waiting in pending do
+		if waiting.variant == variant and waiting.item == item then
+			table.remove(pending, index)
+			return waiting.said
+		end
+	end
+	return false
+end
+
 -- Goes and looks at what the Look button is for.
 function Reveals.look()
 	local wanted = lookFor
@@ -338,7 +349,7 @@ local function step()
 	local now = os.clock()
 	for index = #pending, 1, -1 do
 		local waiting = pending[index]
-		if now - waiting.at > UNSEEN_SECONDS then
+		if now - waiting.at > Luck.UNSEEN_SECONDS then
 			table.remove(pending, index)
 			-- Somewhere out of sight. It still gets its moment, without the world.
 			reveal(waiting.variant, waiting.item, nil, waiting.said)

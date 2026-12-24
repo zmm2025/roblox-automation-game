@@ -10,6 +10,7 @@ local Actions = require("../input/Actions")
 local Aim = require(script.Parent.Aim)
 local BackedUpTip = require("../play/BackedUpTip")
 local BuildTip = require("../ui/hud/BuildTip")
+local CameraHold = require(script.Parent.Parent.camera.CameraHold)
 local ChannelTags = require(script.Parent.ChannelTags)
 local BuildClient = require(script.Parent.Parent.sim.BuildClient)
 local Cues = require("../play/Cues")
@@ -79,13 +80,19 @@ local fromPlay: Store.Tool? = nil
 
 -- A drag that is under way, and the touch that's doing it.
 local drag: Intent.Drag? = nil
+-- The tool, the part and the floor that it, or a press held to clear, began with. With any other it would do something
+-- else, so it is let go.
+local dragFor = ""
 local dragTouch: InputObject? = nil
 -- A touch that is dragging the ghost itself, and where the player has put the ghost.
 local moveTouch: InputObject? = nil
 local pinned: { floor: number, x: number, z: number }? = nil
 local touchPoint = Vector2.zero
+-- When the finger that is dragging last began or moved. One that is down keeps moving, if only by a pixel, so after this
+-- long without it has most likely been lifted without Roblox saying so.
+local touchAt = 0
+local LOST_SECONDS = 1.5
 local touches: { [InputObject]: { at: number, from: Vector2 } } = {}
-local frozenCamera: Enum.CameraType? = nil
 
 -- What clicking would do, and what that was worked out from.
 local intent: Intent.Intent? = nil
@@ -154,6 +161,16 @@ local function spendable(): number
 	return Store.cash() - Orders.owed()
 end
 
+-- The way an Item Lift in hand goes on a floor. There is nothing above the first one for it to go up to.
+local function liftWay(floor: number): number
+	return if floor > 1 then liftConfig else 0
+end
+
+-- What a drag on a floor would be doing now.
+local function dragKey(floor: number): string
+	return `{Store.buildTool()} {Store.buildPart()} {floor}`
+end
+
 -- Lining things up ----------------------------------------------------------------------------------------------------
 
 -- Where the player is pointing on the screen.
@@ -199,7 +216,7 @@ local function handAt(plotIndex: number, floor: number, x: number, z: number): I
 		auto = isAuto,
 		unlocks = unlocks(),
 		cash = spendable(),
-		config = liftConfig,
+		config = liftWay(floor),
 	}
 end
 
@@ -224,12 +241,25 @@ local function spotOf(ready: Intent.Intent): string?
 	return if ghost then `{ghost.typeId} {ghost.floor} {ghost.x} {ghost.z}` else nil
 end
 
+-- Ends a drag, and a press that is being held to clear.
+local function letGo()
+	drag = nil
+	dragTouch = nil
+	moveTouch = nil
+	clearHold = nil
+	intentKey = ""
+	CameraHold.give("drag")
+end
+
 -- Works out what clicking would do. `now` is for even if nothing seems to have changed.
 local function lineUp(now: boolean?)
 	local plotIndex, floor = Aim.standing()
 	if plotIndex == nil or floor == nil or isPointerOnUi() then
 		nothing()
 		return
+	end
+	if (drag or clearHold) and dragFor ~= dragKey(floor) then
+		letGo()
 	end
 	if pinned and (pinned.floor ~= floor or Aim.onScreen(plotIndex, floor, pinned.x, pinned.z) == nil) then
 		pinned = nil
@@ -336,26 +366,6 @@ function BuildMode.isDragging(): boolean
 	return drag ~= nil
 end
 
--- Ends a drag.
-local function letGo()
-	drag = nil
-	dragTouch = nil
-	moveTouch = nil
-	intentKey = ""
-	if frozenCamera then
-		workspace.CurrentCamera.CameraType = frozenCamera
-		frozenCamera = nil
-	end
-end
-
--- So that dragging something across the screen doesn't turn the camera too.
-local function freezeCamera()
-	if frozenCamera == nil then
-		frozenCamera = workspace.CurrentCamera.CameraType
-		workspace.CurrentCamera.CameraType = Enum.CameraType.Scriptable
-	end
-end
-
 local function celebrate(done: Intent.Intent)
 	local tier = 0
 	for _, command in done.commands do
@@ -447,6 +457,8 @@ local function holdToClear(id: number)
 	clearTurn += 1
 	local turn = clearTurn
 	clearHold = { id = id, turn = turn }
+	local _, floor = Aim.standing()
+	dragFor = dragKey(floor or 0)
 	task.delay(TAP_SECONDS, function()
 		local held = clearHold
 		if held and held.turn == turn then
@@ -626,12 +638,16 @@ local function startDrag()
 		local x, z = aim(plotIndex, floor)
 		if x and z then
 			drag = { x = x // 1, z = z // 1, sideways = false }
+			dragFor = dragKey(floor)
 		end
 	end
 end
 
 local function endDrag()
 	lineUp(true)
+	if drag == nil then
+		return
+	end
 	local ready = intent
 	local at = pointed
 	local spot = spotOfBuilding(at) or ""
@@ -656,6 +672,10 @@ local function subject(): number?
 end
 
 local function enter(): boolean
+	if Store.cinematic() ~= nil then
+		-- It hides the HUD and has the camera.
+		return false
+	end
 	if Aim.standing() then
 		Store.setBuildActive(true)
 		return true
@@ -765,6 +785,7 @@ local function switchTool(tool: Store.Tool, on: boolean)
 		return
 	end
 	fromPlay = nil
+	letGo()
 	Store.setBuildTool(if on then tool else "place")
 	upgradedRest = nil
 	intentKey = ""
@@ -853,8 +874,13 @@ local function touchBegan(input: InputObject, isTaken: boolean)
 		return
 	end
 	touches[input] = { at = os.clock(), from = point }
-	if dragTouch or moveTouch or Aim.isOverStick(point) then
+	local before = dragTouch or moveTouch
+	if Aim.isOverStick(point) or (before and os.clock() - touchAt < LOST_SECONDS) then
 		return
+	end
+	if before then
+		touches[before] = nil
+		letGo()
 	end
 	local ray = Aim.ray(point)
 	local x, z = Aim.cell(plotIndex, floor, ray)
@@ -878,14 +904,18 @@ local function touchBegan(input: InputObject, isTaken: boolean)
 		end
 	end
 	if dragTouch or moveTouch then
+		dragFor = dragKey(floor)
 		touchPoint = point
-		freezeCamera()
+		touchAt = os.clock()
+		-- So that dragging something across the screen doesn't turn the camera too.
+		CameraHold.take("drag")
 	end
 end
 
 local function touchMoved(input: InputObject)
 	if input == dragTouch or input == moveTouch then
 		touchPoint = Aim.touch(input)
+		touchAt = os.clock()
 	end
 end
 
@@ -1019,6 +1049,12 @@ local function listen()
 	end
 	Input.onPressed("Place", press)
 	Input.onReleased("Place", release)
+	-- Turning the keys off lets go of the ones that are held, which must not finish what they were doing.
+	Input.onOff("Build", function()
+		letGo()
+		-- Nor must a finger that was pressing on a belt.
+		table.clear(touches)
+	end)
 	Input.onPressed("Rotate", rotate)
 	Input.onPressed("Cancel", cancel)
 	Input.onPressed("Remove", remove)
@@ -1133,7 +1169,7 @@ local function tipFor(ready: Intent.Intent): Store.BuildTip?
 	local part = Store.buildPart()
 	local text: string? = ready.note
 	if part and Kinds.of[part] == "lift" then
-		text = if liftConfig == UP then Strings.build.liftUp else Strings.build.liftDown
+		text = if liftWay(ready.scene.ghosts[1].floor) == UP then Strings.build.liftUp else Strings.build.liftDown
 	end
 	return if ready.price ~= 0 or text then { price = ready.price, text = text, hint = nil, ok = true } else nil
 end
