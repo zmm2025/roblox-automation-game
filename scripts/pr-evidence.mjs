@@ -90,7 +90,7 @@ function upload(number, files) {
 }
 
 function render(repo, sha, { files, intro, table }) {
-	// raw.githubusercontent.com needs a token in a private repo. This form uses the viewer's own GitHub sign-in.
+	// This form also works if the repo is private, where raw.githubusercontent.com needs a token.
 	const url = (file) => `https://github.com/${repo}/blob/${sha}/${encodeURIComponent(file.name)}?raw=true`;
 	const embed = (file) => {
 		const text = (file.caption ?? file.name).replace(/[[\]]/g, "\\$&").replaceAll("\n", " ");
