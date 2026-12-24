@@ -28,6 +28,9 @@ local PICK = 0
 
 local Luck = {}
 
+-- How long a find the player was told of waits to be seen before its card shows without it.
+Luck.UNSEEN_SECONDS = 6
+
 -- A wait that averages `mean`, with the shorter ones likelier. The same seed and draw always give the same one.
 function Luck.draw(seed: number, variantIndex: number, draw: number, mean: number): number
 	local roll = (Hash.list({ seed, variantIndex, draw }) + 0.5) / 2 ^ 32

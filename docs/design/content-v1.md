@@ -48,7 +48,7 @@ Everything here is data, not code: items, buildings, recipes, nodes, quests, and
 | `prismatic` (Prismatic) | 500 | 100 min |
 | `voidheart` (Cosmic) | 5,000 | 17 h |
 
-Variants are rolled by the server on a per-plot clock (exponential waiting times scaled by the player's luck) and applied to a random active drill's next item (whatever it produces next, including a Bolt Crystal on a mixed vein). The guaranteed first Shiny is forced onto the next ore when layer-1 Core Quest 3 reaches 5 of 10 Sun Bars (`sunstone_bar`), so the player sees it ride through the Forge and keep its shine. A player who leaves before a Drill has dug it gets it on their next visit. A Drill takes one variant at a time, so with more due than there are free Drills, the rest wait.
+Variants are rolled by the server on a per-plot clock (exponential waiting times scaled by the player's luck) and applied to a random active drill's next item (whatever it produces next, including a Bolt Crystal on a mixed vein). The guaranteed first Shiny is forced onto the next ore when layer-1 Core Quest 3 reaches 5 of 10 Sun Bars (`sunstone_bar`), so the player sees it ride through the Forge and keep its shine. A player who leaves before a Drill has dug it gets it on their next visit, once the title has gone and the Offline Vault has been collected. A Drill takes one variant at a time, so with more due than there are free Drills, the rest wait.
 
 ## 3. Buildings
 

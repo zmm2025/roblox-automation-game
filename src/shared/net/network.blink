@@ -212,6 +212,8 @@ enum RewardKind = "kind" {
 	Breakthrough { layer: u8, cash: f64 },
 	-- A rare variant is on its way from one of the player's drills, on the item that drill digs next.
 	Variant { variant: string(..32), item: string(..32)? },
+	-- The drill of a variant that was on its way went before its card showed. It is told of again with its next drill.
+	VariantOff { variant: string(..32), item: string(..32)? },
 	-- The first of an item, or of a variant of it. ClaimReward collects what it pays.
 	Discovery { item: string(..32), variant: string(..32) },
 	Claimed { sparks: u32 }

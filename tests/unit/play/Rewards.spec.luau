@@ -4,12 +4,42 @@
 local Content = require("../../../src/shared/content/Content")
 local Grid = require("../../../src/shared/sim/Grid")
 local WorldConfig = require("../../../src/shared/WorldConfig")
+local Sources = require("../../../src/shared/rules/Sources")
 local harness = require("../../harness")
 local place = require("../../place")
 
 local describe, it, expect = harness.describe, harness.it, harness.expect
 
 type Table = { [string]: any }
+
+local function nothing() end
+
+-- What Reveals draws and sounds, which the tests go without. `rare` is set by Reveals.
+local CLIENT_STUBS: { [string]: any } = {
+	["src/client/FrameProbe.luau"] = {
+		wrap = function(_, body)
+			return body
+		end,
+	},
+	["src/client/factory/Effects.luau"] = {},
+	["src/client/factory/Items.luau"] = { where = nothing, findRare = nothing, rare = nothing },
+	["src/client/juice/LookAt.luau"] = {},
+	["src/client/juice/Shake.luau"] = {},
+	["src/client/juice/SlowMo.luau"] = {},
+	["src/client/play/Cues.luau"] = { play = nothing },
+	["src/client/state/Comfort.luau"] = {
+		still = function()
+			return true
+		end,
+	},
+	["src/client/state/Store.luau"] = { look = nothing, cinematic = nothing, showFind = nothing },
+	["src/client/ui/Theme.luau"] = { variants = {}, colors = {} },
+	["src/client/ui/Wording.luau"] = {
+		item = function(id)
+			return id
+		end,
+	},
+}
 
 local FIRST = Content.tuning.firstShiny
 
@@ -64,6 +94,15 @@ local function reach(session: any, player: any, layer: number, quest: number)
 	session:run(0.5)
 end
 
+-- The same, with no rare finds but those a test asks for: the quest's first Shiny doesn't come, nor any by luck, which
+-- wait for that one.
+local function reachWithoutFinds(session: any, player: any, layer: number, quest: number)
+	dataOf(session, player).progress.firstShiny = true
+	reach(session, player, layer, quest)
+	dataOf(session, player).progress.firstShiny = false
+	session:run(1)
+end
+
 -- Puts Drills on this many of floor 1's plain rocks, each with a belt to the Core: a line that never stops.
 local function dig(session: any, player: any, count: number)
 	local layout = {}
@@ -80,11 +119,14 @@ local function dig(session: any, player: any, count: number)
 	session:run(0.5)
 end
 
+-- The finds the player was told of, but for those taken back before their card showed.
 local function variantsTold(heard: Table): { string }
 	local told = {}
 	for _, reward in heard.rewards do
 		if reward.kind == "Variant" then
 			table.insert(told, reward.variant)
+		elseif reward.kind == "VariantOff" then
+			table.remove(told, table.find(told, reward.variant))
 		end
 	end
 	return told
@@ -197,6 +239,56 @@ describe("the first Shiny", function()
 		session:run(5)
 		expect(variantsTold(heard)).toEqual({ FIRST.variant })
 		expect(foundIn(dataOf(session, again), FIRST.variant)).toBe(true)
+	end)
+
+	-- A player who is owed it comes back to a running Drill, and to cash in the Offline Vault if there is some.
+	local function comeBack(vaultCash: number): (any, any, Table)
+		local session = start()
+		local player = join(session)
+		reach(session, player, FIRST.layer, FIRST.quest)
+		dig(session, player, 1)
+		local data = dataOf(session, player)
+		data.progress.firstShiny = true
+		data.vault.cash = vaultCash
+		session:leave(player)
+		session:run(1)
+		local again, heard = join(session, player.UserId)
+		-- It is owed by now. This keeps any others from coming by luck.
+		dataOf(session, again).progress.firstShiny = false
+		return session, again, heard
+	end
+
+	it("waits until the Offline Vault has been collected", function()
+		local session, player, heard = comeBack(500)
+		local net = player.client("build/net/Client")
+		net.Arrived.fire()
+		session:run(20)
+		expect(variantsTold(heard)).toEqual({})
+		net.ClaimVault.fire()
+		session:run(5)
+		expect(variantsTold(heard)).toEqual({ FIRST.variant })
+		expect(foundIn(dataOf(session, player), FIRST.variant)).toBe(true)
+	end)
+
+	it("comes after a minute of play if the Offline Vault is never collected", function()
+		local session, player, heard = comeBack(500)
+		player.client("build/net/Client").Arrived.fire()
+		session:run(55)
+		expect(variantsTold(heard)).toEqual({})
+		session:run(10)
+		expect(variantsTold(heard)).toEqual({ FIRST.variant })
+	end)
+
+	it("comes after a minute of moving about if the client never says that the title is gone", function()
+		local session, player, heard = comeBack(0)
+		player.Character = { PrimaryPart = { Position = { X = 0, Y = 0, Z = 0 } } }
+		session:run(90)
+		expect(variantsTold(heard)).toEqual({})
+		for second = 1, 65 do
+			player.Character = { PrimaryPart = { Position = { X = second * 5, Y = 0, Z = 0 } } }
+			session:run(1)
+		end
+		expect(variantsTold(heard)).toEqual({ FIRST.variant })
 	end)
 
 	it("comes only once to a player who found it", function()
@@ -324,6 +416,174 @@ describe("a rare find that has been announced", function()
 		session:run(15)
 		expect(variantsTold(heard)).toEqual({ FIRST.variant })
 		expect(foundIn(dataOf(session, player), FIRST.variant)).toBe(true)
+	end)
+end)
+
+-- Runs the real Reveals on a player's client, with what it draws and sounds left out. A find is seen as it is dug.
+-- Returns what happens to finds, in order: "golden card" and "golden dug".
+local function watchFinds(session: any, player: any): { string }
+	local client = player.client
+	local seen: { string } = {}
+	local reveals = client("src/client/play/Reveals")
+	reveals.start()
+	client("build/net/Client").Reward.on(function(reward: any)
+		if reward.kind == "Variant" then
+			reveals.announce(reward.variant, false, reward.item)
+		elseif reward.kind == "VariantOff" then
+			reveals.withdraw(reward.variant, reward.item)
+		end
+	end)
+	CLIENT_STUBS["src/client/state/Store.luau"].showFind = function(variant: string)
+		table.insert(seen, `{variant} card`)
+	end
+	simOf(session).statsDrained:Connect(function(plotIndex, stats)
+		for item, variants in stats.produced do
+			for variant in variants do
+				if variant ~= "none" and Sources.dug[item] then
+					table.insert(seen, `{variant} dug`)
+					CLIENT_STUBS["src/client/factory/Items.luau"].rare(plotIndex, 1, item, variant, { Position = nil })
+				end
+			end
+		end
+	end)
+	return seen
+end
+
+-- Floor 1's first rock, and the Drill on it.
+local ROCK = Content.floors[1].nodes[1]
+
+local function drillOn(session: any, plotIndex: number): number
+	return simOf(session).world():buildingAt(plotIndex, 1, ROCK.x, ROCK.z).id
+end
+
+-- Runs until that Drill has been given a find, which it has yet to dig.
+local function untilGiven(session: any, plotIndex: number)
+	local id = drillOn(session, plotIndex)
+	for _ = 1, 200 do
+		if simOf(session).world():hasVariantNext(plotIndex, id) then
+			return
+		end
+		session:run(0.05)
+	end
+	error("the Drill was never given a find")
+end
+
+describe("the card of a rare find", function()
+	-- A player with one Drill, which has been given a Golden and has yet to dig it.
+	local function begin(): (any, { string }, () -> (), () -> (), () -> ())
+		local session = place.start({ play = true, quiet = true, clientStubs = CLIENT_STUBS })
+		local player = session:join()
+		session:run(0.5)
+		reachWithoutFinds(session, player, 1, 4)
+		local seen = watchFinds(session, player)
+		local sim, plotIndex = simOf(session), session.plots.getPlot(player)
+		dig(session, player, 1)
+		server(session, "LuckService").force(player, "golden")
+		untilGiven(session, plotIndex)
+		local function build()
+			sim.place(plotIndex, { { typeId = "drill", floor = 1, x = ROCK.x, z = ROCK.z, rot = 2 } })
+			session:run(0.1)
+		end
+		local function remove()
+			sim.issue(plotIndex, { kind = "Remove", id = drillOn(session, plotIndex) })
+			session:run(0.2)
+		end
+		-- A paused Drill keeps its find for as long as it stands, so its card shows without it.
+		local function outlast()
+			untilGiven(session, plotIndex)
+			sim.issue(plotIndex, { kind = "Pause", id = drillOn(session, plotIndex), paused = true })
+			session:run(8)
+		end
+		return session, seen, build, remove, outlast
+	end
+
+	it("shows once, as the find is dug", function()
+		local session, seen = begin()
+		session:run(20)
+		expect(seen).toEqual({ "golden dug", "golden card" })
+	end)
+
+	it("waits for the next Drill when its own goes before it has shown", function()
+		local session, seen, build, remove = begin()
+		remove()
+		session:run(15)
+		expect(seen).toEqual({})
+		build()
+		session:run(20)
+		expect(seen).toEqual({ "golden dug", "golden card" })
+	end)
+
+	it("shows again with the find, when it had shown before its Drill went", function()
+		local session, seen, build, remove, outlast = begin()
+		outlast()
+		remove()
+		build()
+		session:run(20)
+		expect(seen).toEqual({ "golden card", "golden dug", "golden card" })
+	end)
+
+	it("shows no more than twice, however many Drills go", function()
+		local session, seen, build, remove, outlast = begin()
+		for _ = 1, 4 do
+			outlast()
+			remove()
+			build()
+		end
+		session:run(20)
+		expect(seen).toEqual({ "golden card", "golden card", "golden dug" })
+	end)
+end)
+
+describe("a rare find whose Drill has gone", function()
+	-- Gives a Golden to a Drill on Sunstone, puts others down and takes the first away. Returns what it was dug on.
+	local function digElsewhere(others: { { floor: number, node: number } }, rounds: number): { string }
+		local session = start()
+		local player = join(session)
+		reachWithoutFinds(session, player, 2, 2)
+		local sim, plotIndex = simOf(session), session.plots.getPlot(player)
+		local dugOn = {}
+		sim.statsDrained:Connect(function(_, stats)
+			for item, variants in stats.produced do
+				if variants.golden and Sources.dug[item] then
+					table.insert(dugOn, item)
+				end
+			end
+		end)
+		local layout = {}
+		for _, other in others do
+			local node = Content.floors[other.floor].nodes[other.node]
+			table.insert(layout, { typeId = "drill", floor = other.floor, x = node.x, z = node.z, rot = 2 })
+			table.insert(layout, { typeId = "belt", floor = other.floor, x = node.x + 1, z = node.z + 2, rot = 2 })
+		end
+		for _ = 1, rounds do
+			sim.place(plotIndex, { { typeId = "drill", floor = 1, x = ROCK.x, z = ROCK.z, rot = 2 } })
+			session:run(0.2)
+			server(session, "LuckService").force(player, "golden")
+			untilGiven(session, plotIndex)
+			sim.place(plotIndex, layout)
+			sim.issue(plotIndex, { kind = "Remove", id = drillOn(session, plotIndex) })
+			session:run(8)
+			for _, building in sim.world():layout(plotIndex) do
+				local at = sim.world():buildingAt(plotIndex, building.floor, building.x, building.z)
+				sim.issue(plotIndex, { kind = "Remove", id = at.id })
+			end
+			session:run(0.5)
+		end
+		return dugOn
+	end
+
+	it("goes to another on the same ore", function()
+		local others = {
+			{ floor = 1, node = 2 },
+			{ floor = 2, node = 1 },
+			{ floor = 2, node = 2 },
+			{ floor = 2, node = 3 },
+		}
+		expect(digElsewhere(others, 8)).toEqual(table.create(8, ROCK.item))
+	end)
+
+	it("goes to another ore when no Drill is on the same one", function()
+		expect(digElsewhere({ { floor = 2, node = 1 } }, 1)).toEqual({ Content.floors[2].nodes[1].item })
 	end)
 end)
 
