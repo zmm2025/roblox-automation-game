@@ -187,3 +187,25 @@ describe("Wording.unlocks", function()
 		expect(Wording.unlocks({ "drill", "belt", "forge", "splitter" })).toBe(`Unlocks {drill}, {belt} +2`)
 	end)
 end)
+
+describe("Wording.meteor", function()
+	-- About what workspace:GetServerTimeNow() gives.
+	local NOW = 1_766_500_000
+
+	it("says the hits left, and counts down only the last 15 seconds", function()
+		expect(Wording.meteor(8, NOW + 80, NOW)).toBe("8 hits")
+		expect(Wording.meteor(8, NOW + 15.01, NOW)).toBe("8 hits")
+		expect(Wording.meteor(8, NOW + 15, NOW)).toBe("8 hits  0:15")
+		expect(Wording.meteor(3, NOW + 4.2, NOW)).toBe("3 hits  0:05")
+		expect(Wording.meteor(3, NOW + 0.1, NOW)).toBe("3 hits  0:01")
+	end)
+
+	it("stops at nothing while the word that it has gone is on its way", function()
+		expect(Wording.meteor(2, NOW, NOW)).toBe("2 hits  0:00")
+		expect(Wording.meteor(2, NOW - 1, NOW)).toBe("2 hits  0:00")
+	end)
+
+	it("has no countdown for one that doesn't go", function()
+		expect(Wording.meteor(5, 0, NOW)).toBe("5 hits")
+	end)
+end)

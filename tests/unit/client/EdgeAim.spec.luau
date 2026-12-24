@@ -150,3 +150,43 @@ describe("EdgeAim.place", function()
 		expect(way.y).toBe(0)
 	end)
 end)
+
+describe("EdgeAim.clear", function()
+	local APART = 76
+
+	it("moves a pointer along its edge, off the one that is there, and leaves one that is clear alone", function()
+		local placed = towards(1, 0)
+		expect(EdgeAim.clear(placed, FREE, {}, APART)).toEqual({ x = placed.x, y = placed.y })
+		local at = EdgeAim.clear(placed, FREE, { { x = placed.x, y = placed.y } }, APART)
+		expect(at).toEqual({ x = placed.x, y = placed.y + APART })
+	end)
+
+	it("never moves one down onto the buttons, or off the HUD's free part", function()
+		-- Little room on the right: from under a Rush card to over the Build button.
+		local free = freeWith({
+			order = { left = 872, top = 6, right = 1188, bottom = 280 },
+			lane = { top = 146, bottom = 490, right = 1188 },
+		})
+		for y = free.right.top, free.right.bottom, 5 do
+			local placed: EdgeAim.Placed = { x = free.right.x, y = y, turn = -90, side = "right" }
+			local at = EdgeAim.clear(placed, free, { { x = placed.x, y = y } }, APART)
+			expect(at.y >= free.right.top and at.y <= free.right.bottom).toBe(true)
+			expect(at.x ~= placed.x or at.y ~= placed.y).toBe(true)
+			for _, one in { HUD.gauge, HUD.gear, { left = 872, top = 6, right = 1188, bottom = 280 } } do
+				local apartX = at.x <= one.left - KEEP or at.x >= one.right + KEEP
+				local apartY = at.y <= one.top - KEEP or at.y >= one.bottom + KEEP
+				expect(apartX or apartY).toBe(true)
+			end
+		end
+	end)
+
+	it("finds a place for a third", function()
+		local placed = towards(-1, 0)
+		local first = EdgeAim.clear(placed, FREE, {}, APART)
+		local second = EdgeAim.clear(placed, FREE, { first }, APART)
+		local third = EdgeAim.clear(placed, FREE, { first, second }, APART)
+		for _, other in { first, second } do
+			expect(math.sqrt((third.x - other.x) ^ 2 + (third.y - other.y) ^ 2) >= APART - 0.1).toBe(true)
+		end
+	end)
+end)

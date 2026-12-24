@@ -10,7 +10,7 @@
 
 local EdgeAim = {}
 
--- Where the guide's arrow last stood on the edge of the screen, in pixels, and when: other pointers on the edge move
+-- Where the guide's arrow last stood on the edge of the screen, in design pixels, and when: other pointers on the edge move
 -- along it, off the arrow.
 EdgeAim.guide = nil :: { x: number, y: number, at: number }?
 
@@ -111,6 +111,51 @@ function EdgeAim.place(way: { x: number, y: number }, free: Free): Placed
 		turn = turnOf(angle),
 		side = if isLeft then "left" else "right",
 	}
+end
+
+-- Where a pointer goes when others have places on the edge already: `apart` along the edge from the one it would sit
+-- on, down or right of it if it still keeps clear of the HUD there, or else up or left of it, or else in from the edge.
+function EdgeAim.clear(
+	placed: Placed,
+	free: Free,
+	taken: { { x: number, y: number } },
+	apart: number
+): { x: number, y: number }
+	local function crowded(x: number, y: number): { x: number, y: number }?
+		for _, other in taken do
+			local dx, dy = x - other.x, y - other.y
+			if dx * dx + dy * dy < (apart - 0.01) ^ 2 then
+				return other
+			end
+		end
+		return nil
+	end
+	local other = crowded(placed.x, placed.y)
+	if other == nil then
+		return { x = placed.x, y = placed.y }
+	end
+	local isTop = placed.side == "top"
+	local side = if placed.side == "left" then free.left else free.right
+	local inward = if placed.side == "left" then 1 else -1
+	local spots = if isTop
+		then { { 1, 0 }, { -1, 0 }, { 0, 1 } }
+		else { { 0, 1 }, { 0, -1 }, { inward, 0 }, { 2 * inward, 0 } }
+	for _, spot in spots do
+		local x, y = other.x + spot[1] * apart, other.y + spot[2] * apart
+		local fits = if isTop
+			then x >= free.left.x and x <= free.right.x and y <= free.bottom
+			else y >= side.top and y <= side.bottom
+		for _, list in { free.under, free.beside } do
+			for _, one in list do
+				fits = fits and not touches(one, x, y, free.keep)
+			end
+		end
+		if fits and crowded(x, y) == nil then
+			return { x = x, y = y }
+		end
+	end
+	-- Nowhere is clear of everything: better on the other pointer than on a button.
+	return { x = placed.x, y = placed.y }
 end
 
 -- Which way something out of view is, as seen on the screen, from where it is in the camera's space (x right, y up, z

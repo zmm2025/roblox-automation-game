@@ -476,7 +476,7 @@ local function Finger(): any
 			placed.turn,
 			beat
 		)
-		EdgeAim.guide = { x = placed.x * scale, y = placed.y * scale, at = os.clock() }
+		EdgeAim.guide = { x = placed.x, y = placed.y, at = os.clock() }
 		local label = Pointer.label()
 		if label then
 			-- On the inside of the arrow, away from the edge.
