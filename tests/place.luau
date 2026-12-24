@@ -17,6 +17,8 @@ local task = require("@lune/task")
 local FRAME_SECONDS = 1 / 60
 -- What os.time says when a session's clock is at 0.
 local EPOCH = 1_800_000_000
+-- How many plots there are.
+local PLOTS = 6
 
 local place = {}
 
@@ -497,6 +499,8 @@ function place.start(options: Options?): Session
 			return unlocked[index] or 1
 		end,
 		getOwner = function(index: number): Player?
+			-- As in the game, there is nothing to ask about any other plot.
+			assert(index >= 1 and index <= PLOTS, "no such plot")
 			return owners[index]
 		end,
 		getPlot = function(player: Player): number?
