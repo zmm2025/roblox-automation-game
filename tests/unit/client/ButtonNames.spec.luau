@@ -511,7 +511,7 @@ describe("a gamepad's Select", function()
 		local function button(name: string, anchor: string?, parent: any?): any
 			local new = New("TextButton")({
 				Name = name,
-				Size = roblox.UDim2.fromOffset(50, 50),
+				Size = (roblox :: any).UDim2.fromOffset(50, 50),
 				Selectable = true,
 				Visible = true,
 				if anchor then Anchors.set(anchor) else nil,
@@ -526,7 +526,8 @@ describe("a gamepad's Select", function()
 					buttons[name] = button(name, name)
 				end
 			end
-			local rail = New("Frame")({ Name = "Rail", Size = roblox.UDim2.fromOffset(50, 50), Visible = true })
+			local rail =
+				New("Frame")({ Name = "Rail", Size = (roblox :: any).UDim2.fromOffset(50, 50), Visible = true })
 			rail.Parent = gui
 			buttons.menu = button("shop", "menu", rail)
 			buttons.codex = button("codex", nil, rail)
