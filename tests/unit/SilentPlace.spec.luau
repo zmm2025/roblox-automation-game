@@ -13,7 +13,7 @@ local SOURCE = string.match(TOOL, "local SOURCE = %[%[\n(.-)\n%]%]") :: string
 -- As much of a client as the script needs. Like the real place, it tells of what is added only after the step it was
 -- added in, which `settle` ends. Everything in the world is at the origin, a few studs from the camera.
 local function client()
-	local heard: (instance: any) -> () = function() end
+	local heard: ((instance: any) -> ())? = nil
 	local added: { any } = {}
 	local distance = 10
 
@@ -67,7 +67,7 @@ local function client()
 		soundService = soundService,
 		settle = function()
 			for _, one in added do
-				heard(one)
+				(heard :: (instance: any) -> ())(one)
 			end
 			table.clear(added)
 		end,
