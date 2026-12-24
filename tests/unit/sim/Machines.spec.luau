@@ -772,7 +772,7 @@ describe("rolled outputs", function()
 	end)
 
 	-- What a cracker makes when it is placed after so many belts that were put down and taken up again.
-	local function placedAfter(belts: number, replaced: boolean?): string
+	local function placedAfter(belts: number): string
 		local world = simkit.world(simkit.content({ { x = 11, z = 16, item = "geode" } }), {
 			put("drill", 11, 16, S, { tier = 3 }),
 			put("belt", 13, 20, S),
@@ -798,23 +798,65 @@ describe("rolled outputs", function()
 					for _ = 1, simkit.total({ [item] = variants }, item) do
 						table.insert(gems, if item == "gem_a" then "a" else "b")
 					end
-					if replaced then
-						apply({ kind = "Remove", id = simkit.id(world, 12, 18) })
-						apply(cracker)
-					end
 				end
 			end
 		end
 		return table.concat(gems)
 	end
 
-	it("can't be changed by placing a cracker again, or by using up building numbers first", function()
+	it("can't be changed by using up building numbers first", function()
 		local usual = placedAfter(0)
 		expect(string.find(usual, "a") ~= nil and string.find(usual, "b") ~= nil).toBe(true)
 		for _, belts in { 1, 2, 3 } do
 			expect(placedAfter(belts)).toBe(usual)
 		end
-		expect(placedAfter(0, true)).toBe(usual)
+	end)
+
+	it("are decided as a craft starts, when its geode is used up", function()
+		local content = simkit.content({ { x = 11, z = 16, item = "geode" } })
+		local world = simkit.world(content, join(layout, run(13, 20, S, 2)), 7)
+		local cracker = station(world, 12, 18)
+		while cracker.recipe == nil do
+			world:step()
+		end
+		local plot = world.plots[1]
+		expect(plot.rolls).toBe(1)
+		local item = cracker.roll
+		expect(content.items[item].kind).toBe("gem")
+		-- Emptied halfway, it gives back neither the geode nor the roll.
+		local geodes = simkit.held(world, "geode")
+		world:apply(1, { kind = "Move", id = simkit.id(world, 12, 18), floor = 1, x = 12, z = 18, rot = N })
+		world:step()
+		expect(simkit.held(world, "geode").working).toBe(geodes.working - 1)
+		expect(station(world, 12, 18).roll).toBe(0)
+		expect(plot.rolls).toBe(1)
+	end)
+
+	it("come from the tick's luck too, when there is one", function()
+		local function gems(luck: number?, seed: number): string
+			local world = simkit.world(
+				simkit.content({ { x = 11, z = 16, item = "geode" } }),
+				join(layout, run(13, 20, S, 2)),
+				seed
+			)
+			local list = {}
+			for tick = 1, 1000 do
+				world:step(if luck then luck * 65_537 + tick else nil)
+				for item, variants in world:drainStats(1).produced do
+					if item ~= "geode" then
+						for _ = 1, simkit.total({ [item] = variants }, item) do
+							table.insert(list, if item == "gem_a" then "a" else "b")
+						end
+					end
+				end
+			end
+			return table.concat(list)
+		end
+		expect(gems(1, 7)).toBe(gems(1, 7))
+		expect(gems(1, 7) == gems(2, 7)).toBe(false)
+		-- Two plots don't get the same gems on the same ticks.
+		expect(gems(1, 7) == gems(1, 8)).toBe(false)
+		expect(gems(nil, 7) == gems(1, 7)).toBe(false)
 	end)
 
 	it("follow their weights", function()

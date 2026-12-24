@@ -47,6 +47,9 @@ local SyncConfig = {
 	-- server stopped for a moment, and won't run those ticks as they did. More than the delay can go up at once, which is
 	-- no reason to go back.
 	AHEAD_TICKS = 6,
+	-- How many ticks a factory waits for the luck of a craft that is about to be done. Past that it guesses, and is fetched
+	-- again.
+	LUCK_TICKS = 10,
 	-- Further behind than this, a snapshot is quicker than catching up.
 	LOST_TICKS = 300,
 	-- More resyncs than this in a minute, and the delay goes to `most`.
