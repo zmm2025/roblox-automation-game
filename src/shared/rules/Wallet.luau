@@ -39,6 +39,9 @@ export type Rate = {
 	-- What the plot would sell for: now, and the most it would have during each of `tens`. See Wallet.standing.
 	worth: number?,
 	tops: { number },
+	-- What the plot has made since something on it was last sold, less what its belts have sold since. Endless before
+	-- that. See Wallet.madeSince.
+	made: number,
 }
 
 local SECONDS = 60
@@ -135,6 +138,7 @@ function Wallet.newRate(now: number, before: number?): Rate
 		counted = table.create(TENS, 0),
 		worth = nil,
 		tops = table.create(TENS, 0),
+		made = math.huge,
 	}
 	if before and before > 0 then
 		local slot = rate.second // 10 % TENS + 1
@@ -164,31 +168,49 @@ local function moveTo(rate: Rate, now: number)
 	rate.second = math.max(rate.second, second)
 end
 
--- Notes what everything on the plot would sell for now. What the plot earned counts towards the offline rate in full only
--- while at least as much stands as when it was earned, and otherwise in proportion. The first call says what the last
--- visit's rate was earned with, too.
+-- Notes what everything on the plot would sell for now, or 0 if nothing on it can earn. What the plot earned counts
+-- towards the offline rate in full only while at least as much stands as when it was earned, and otherwise in proportion.
+-- The first call says what the last visit's rate was earned with, too. If that is nothing, the rate is dropped.
 function Wallet.standing(rate: Rate, now: number, worth: number)
 	moveTo(rate, now)
 	if rate.worth == nil then
 		for slot in rate.tops do
 			rate.tops[slot] = worth
+			if worth == 0 then
+				rate.tens[slot] = 0
+				rate.counted[slot] = 0
+			end
 		end
+	elseif worth < rate.worth then
+		rate.made = 0
 	end
 	rate.worth = worth
 	local slot = rate.second // 10 % TENS + 1
 	rate.tops[slot] = math.max(rate.tops[slot], worth)
 end
 
+-- How much of what the belts have just sold the plot has made since something on it was last sold: 1 is all of it. Belts
+-- are free, so the goods on them go on selling when all that made them is gone. Call it for everything made and sold.
+function Wallet.madeSince(rate: Rate, produced: Types.Counts, soldCounts: Types.Counts): number
+	local _, made = Wallet.value(produced)
+	local _, sold = Wallet.value(soldCounts)
+	rate.made += made
+	local share = if sold > rate.made then rate.made / sold else 1
+	rate.made = math.max(rate.made - sold, 0)
+	return share
+end
+
 -- Notes what a plot's belts earned in a stretch of time that ends now: the steady part that Wallet.earn returns. While
--- a Hyper Vein overcharges a floor, pass `boosted` to leave the time out of the offline rate. Call it even when the
--- plot earned nothing, at least once a second, so that idle time counts.
-function Wallet.record(rate: Rate, now: number, amount: number, elapsed: number, boosted: boolean?)
+-- a Hyper Vein overcharges a floor, pass `boosted` to leave the time out of the offline rate. `share` is how much of the
+-- amount counts towards that rate, if not all. Call it even when the plot earned nothing, at least once a second, so that
+-- idle time counts.
+function Wallet.record(rate: Rate, now: number, amount: number, elapsed: number, boosted: boolean?, share: number?)
 	moveTo(rate, now)
 	local second = rate.second
 	rate.seconds[second % SECONDS + 1] += amount
 	if not boosted then
 		local slot = second // 10 % TENS + 1
-		rate.tens[slot] += amount
+		rate.tens[slot] += amount * (share or 1)
 		rate.counted[slot] += elapsed
 	end
 end
@@ -207,10 +229,10 @@ function Wallet.liveRate(rate: Rate, now: number): number
 	return total / window
 end
 
--- The part of one of `tens` that counts, by how much of what earned it still stands: in whole cash, rounded down.
+-- The part of one of `tens` that counts, by how much of what earned it still stands.
 local function standingTen(rate: Rate, slot: number): number
 	local earned, worth, top = rate.tens[slot], rate.worth, rate.tops[slot]
-	return if worth and worth < top then math.floor(earned * worth / top) else earned
+	return if worth and worth < top then earned * worth / top else earned
 end
 
 local function meanOfTens(rate: Rate, count: number): number

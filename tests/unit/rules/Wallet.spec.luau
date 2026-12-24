@@ -221,6 +221,46 @@ describe("offlineRate", function()
 		expect(Wallet.offlineRate(rate, 0)).toBe(25)
 	end)
 
+	it("keeps a small rate, in the share that is left", function()
+		local rate = Wallet.newRate(0, 0.09)
+		Wallet.standing(rate, 0, 1_000)
+		Wallet.standing(rate, 0, 990)
+		expect(Wallet.offlineRate(rate, 0)).toBeCloseTo(0.0891, 1e-6)
+	end)
+
+	it("drops the last visit's rate if nothing stood to earn it", function()
+		local rate = Wallet.newRate(0, 100)
+		Wallet.standing(rate, 0, 0)
+		expect(Wallet.offlineRate(rate, 0)).toBe(0)
+		Wallet.standing(rate, 0, 1_000)
+		expect(Wallet.offlineRate(rate, 0)).toBe(0)
+		-- With none of that time to weigh what is earned from here on down.
+		expect(Wallet.offlineRate(rate, run(rate, 0, 60, 10))).toBeCloseTo(10, 0.1)
+	end)
+
+	it("counts only goods made since the last sale, while the live rate counts them all", function()
+		local ONE, NONE = { sunstone_ore = { none = 1 } }, {}
+		local rate = Wallet.newRate(0)
+		Wallet.standing(rate, 0, 1_000)
+		-- Before any sale, whatever was on the belts.
+		expect(Wallet.madeSince(rate, NONE, ONE)).toBe(1)
+		Wallet.standing(rate, 0, 2_000)
+		expect(Wallet.madeSince(rate, NONE, ONE)).toBe(1)
+		Wallet.standing(rate, 0, 1_500)
+		expect(Wallet.madeSince(rate, NONE, ONE)).toBe(0)
+		expect(Wallet.madeSince(rate, ONE, { sunstone_ore = { none = 2 } })).toBe(0.5)
+		-- Saved up until it is sold, and used up once.
+		expect(Wallet.madeSince(rate, ONE, NONE)).toBe(1)
+		expect(Wallet.madeSince(rate, NONE, ONE)).toBe(1)
+		expect(Wallet.madeSince(rate, NONE, ONE)).toBe(0)
+
+		for second = 1, 20 do
+			Wallet.record(rate, second, 10, 1, false, 0.5)
+		end
+		expect(Wallet.liveRate(rate, 21)).toBe(10)
+		expect(Wallet.offlineRate(rate, 21)).toBeCloseTo(5 * 1_500 / 2_000, 1.3)
+	end)
+
 	it("loses only the seconds in which something dear stood for a moment", function()
 		local rate = Wallet.newRate(0)
 		Wallet.standing(rate, 0, 1_000)

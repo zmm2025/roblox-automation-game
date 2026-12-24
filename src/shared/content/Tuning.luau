@@ -29,6 +29,9 @@ local Tuning = {
 	fuels = { magma_cell = 200, bolt_crystal = 400 },
 	-- Away for less than this, the Offline Vault stays empty.
 	vault = { leastSeconds = 60 },
+	-- How long after an overcharge or an event has run a factory fast the offline rate still leaves out what it earns:
+	-- the extra goods are on the belts by then, and sell in this time.
+	boostTailSeconds = 30,
 	-- What each Core Shard adds to sales.
 	shardBonusPermille = 50,
 	recore = {
