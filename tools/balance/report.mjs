@@ -1,7 +1,7 @@
 // Turns reports into tables: { title, heads, rows }.
 
 import { cash, clock } from "./format.mjs";
-import { gapsOn, goalTimes, layerOf, percentile, withChoice } from "./pace.mjs";
+import { gapsOn, goalTimes, layerOf, openingClaims, openingLongest, percentile, withChoice } from "./pace.mjs";
 
 const NAMES = {
 	sunstone_ore: "Sunstone", sunstone_bar: "Sun Bars", sporeglass_ore: "Glowspore", glowglass: "Glowglass",
@@ -161,6 +161,67 @@ export function waits(report) {
 			cash(wait.couldMine),
 		]);
 	return { title: `Waits: ${report.persona}`, heads: ["saving for", "layer", "start", "length", "mined", "could mine"], rows };
+}
+
+/** What a new player waits through in the first minutes: every gap between claims, and how much of it is empty. */
+export function opening(reports) {
+	const rows = [];
+	for (const report of reports) {
+		for (const { quest, start, seconds, broke, watching, both } of openingClaims(report)) {
+			const name = `${report.persona}, ${quest.layer}.${quest.quest}  ${goalName(quest.goal, quest.count)}`;
+			rows.push([name, clock(start), clock(quest.time), ...[seconds, broke, watching, both].map(span)]);
+		}
+		const { broke, watching, both } = openingLongest(report);
+		rows.push([`${report.persona}, longest in the first 15:00`, "", "", "", ...[broke, watching, both].map(span)]);
+	}
+	return {
+		title: "The opening",
+		heads: ["", "from", "claimed", "gap", "nothing affordable", "card only counts", "both"],
+		rows,
+	};
+}
+
+/** Adds up what every player used, over many reports: { key, group, why, active, casual, idle }. */
+export function used(reports) {
+	const all = new Map();
+	for (const { persona, uses } of reports) {
+		for (const { key, group, why, count } of uses) {
+			const use = all.get(key) ?? { key, group, why, active: 0, casual: 0, idle: 0 };
+			use[persona] += count;
+			all.set(key, use);
+		}
+	}
+	return [...all.values()];
+}
+
+const never = ({ active, casual, idle }) => active + casual + idle === 0;
+
+/** Everything there is to use in the game, and how often each player did. */
+export function coverage(reports) {
+	return {
+		title: "What the players use",
+		heads: ["", "of", "active", "casual", "idle", ""],
+		rows: used(reports).map((use) => [
+			use.key,
+			use.group,
+			use.active,
+			use.casual,
+			use.idle,
+			never(use) ? "NEVER" : "",
+		]),
+	};
+}
+
+/** What none of the players ever used, with the reason why if there is one: anything new has none. */
+export function unused(reports) {
+	return {
+		title: "What no player ever uses",
+		heads: ["", "of", "why"],
+		rows: used(reports)
+			.filter(never)
+			.sort((a, b) => Number(Boolean(a.why)) - Number(Boolean(b.why)))
+			.map(({ key, group, why }) => [key, group, why ?? "NO REASON GIVEN: teach a plan to use it, or say why in uses.luau"]),
+	};
 }
 
 export function results(judged) {

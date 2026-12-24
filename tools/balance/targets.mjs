@@ -3,7 +3,7 @@
 import { clock } from "./format.mjs";
 import {
 	firstDrill,
-	firstLayers,
+	firstGoalTimes,
 	gaps,
 	gapsOn,
 	goalTimes,
@@ -176,12 +176,12 @@ const TARGETS = [
 		show: seconds,
 		always: true,
 	},
-	// The first time through each layer. Building again after a Recore is reported, but a casual player's income is so low
+	// The first time through each layer, which for layers 5 and 6 is after the Recore. Building again after a Recore is reported, but a casual player's income is so low
 	// then that it isn't held to this. A goal's time runs to its claim, and a casual player takes a few seconds to notice
 	// the card. Layers are longer since each quest has one goal, so a deeper goal may take up to 8 minutes.
 	{
 		name: "Longest time a goal takes, casual, deeper",
-		measure: ({ casual }) => longest(firstLayers(casual).flatMap(({ layer }) => (layer === 1 ? [] : goalTimes(casual, layer, 1)))),
+		measure: ({ casual }) => longest(firstGoalTimes(casual, 2)),
 		max: 8 * MINUTE,
 		show: seconds,
 		always: true,

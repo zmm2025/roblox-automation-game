@@ -47,6 +47,9 @@ local WHY: { [string]: string } = {
 	["Offline Vault pay"] = "The check plays one visit from start to end. Time away only makes a layer faster",
 	["fuel bolt_crystal"] = "The Generators' own Crafter makes all the Magma Cells they burn, for the same boost",
 	["sorter filter any_variant"] = "Only for show: rare finds sell for the same wherever they reach a seller",
+	["upgrade core_boost to the top"] = "It has more levels than one game's cash buys, so that there is always one on sale",
+	["upgrade pickaxe_power to the top"] = "$30M for 36 ore a hit in place of 32, when a hit is worth less than a second's sales",
+	["upgrade offline_vault to the top"] = "Its last level costs more Sparks than one game gives, and only counts while away",
 	["variant voidheart"] = "One comes every 17 hours or so, so it's luck whether a game has one",
 	["item gem_secret"] = "One Geode in 10,000 holds one, so it's luck whether a game has one",
 }

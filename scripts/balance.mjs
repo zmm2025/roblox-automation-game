@@ -2,18 +2,20 @@
 //
 //   node scripts/balance.mjs [--seed 1]
 //   node scripts/balance.mjs check [--seeds 5]
+//   node scripts/balance.mjs coverage [--seeds 5]
 //   node scripts/balance.mjs layouts [--seed 1]
 //   node scripts/balance.mjs compare --with <folder> [--seeds 5]
 //
 // The first prints when everything happened for each persona, and puts reports and charts in build/balance. `check`
 // fails if the pacing misses a target in tools/balance/targets.mjs. To keep it quick, only the first seeds play the
-// whole game, and the rest stop after layer 3. `layouts` draws the factories that the player
-// ends up with. `compare` draws this version next to the reports in a folder, such as a copy of an earlier version's
+// whole game, and the rest stop after layer 3. It also lists what is in the game that no player ever uses, and
+// `coverage` lists everything there is and how often each does. `layouts` draws the factories that the player ends up
+// with. `compare` draws this version next to the reports in a folder, such as a copy of an earlier version's
 // build/balance. The plans it follows are in tools/balance/plans.luau.
 //
 // The active and casual players go for Hyper Veins and Rush Quests and mine event meteors, and the active one goes up
-// for the Giant Geode; tools/balance/settings.luau says how much of each. The one who only builds does none of it. None
-// of them visit anyone or buy with Sparks, so a real player earns a little more.
+// for the Giant Geode; tools/balance/settings.luau says how much of each. The one who only builds does none of it. Each
+// plays alone, so a real player with friends earns a little more.
 
 import { existsSync } from "node:fs";
 import path from "node:path";
@@ -27,7 +29,7 @@ import { FOLDER, PERSONAS, load, playAll } from "../tools/balance/run.mjs";
 import { GAP_LIMITS, LAYER_LIMITS, SHORT_LAYERS, judge } from "../tools/balance/targets.mjs";
 import { ScriptError, main } from "./lib.mjs";
 
-const USAGE = "usage: node scripts/balance.mjs [check | layouts | compare --with FOLDER] [--seed N] [--seeds N]";
+const USAGE = "usage: node scripts/balance.mjs [check | coverage | layouts | compare --with FOLDER] [--seed N] [--seeds N]";
 const SEEDS = 5;
 /** How many of the seeds play the whole game. */
 const WHOLE = 2;
@@ -54,7 +56,7 @@ async function measure(seeds) {
 		...Object.fromEntries(reports.filter((each) => each.seed === seed).map((each) => [each.persona, each])),
 		whole: seed <= WHOLE,
 	}));
-	return { judged: judge(games), games };
+	return { judged: judge(games), games, reports };
 }
 
 async function show(seed) {
@@ -66,7 +68,8 @@ async function show(seed) {
 	const results = report.results(judged);
 	const claims = report.claims(reports[0]);
 	const earlier = report.earlier(reports);
-	for (const each of [timeline, layers, pace, claims, earlier, ...reports.map(report.waits), results]) print(each);
+	const opening = report.opening(reports.filter(({ persona }) => persona !== "idle"));
+	for (const each of [timeline, layers, pace, opening, claims, earlier, ...reports.map(report.waits), results]) print(each);
 	console.log("");
 	for (const each of reports) await save(path.join(FOLDER, `${each.persona}.svg`), chart(each));
 	// Most of the game comes after layer 3.
@@ -126,10 +129,15 @@ await main(async () => {
 	if (command === undefined) {
 		await show(options.seed);
 	} else if (command === "check") {
-		const { judged } = await measure(options.seeds);
+		const { judged, reports } = await measure(options.seeds);
+		print(report.unused(reports));
 		print(report.results(judged));
 		const missed = judged.filter(({ met }) => !met).map(({ name }) => name);
 		if (missed.length > 0) throw new ScriptError(`Missed: ${missed.join(", ")}`);
+	} else if (command === "coverage") {
+		const { reports } = await measure(options.seeds);
+		print(report.coverage(reports));
+		print(report.unused(reports));
 	} else if (command === "layouts") {
 		await playAll([["active", options.seed, { layouts: true }]]);
 		for (const floor of [1, 2, 3, 4, 5, 6]) {
