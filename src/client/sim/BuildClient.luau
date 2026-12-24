@@ -6,6 +6,7 @@
 --	request:onApplied(function() ... end)
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Content = require(ReplicatedStorage.Shared.content.Content)
 local Net = require(ReplicatedStorage.Net)
@@ -29,15 +30,22 @@ export type Request = typeof(setmetatable(
 		plotIndex: number,
 		-- Sent, then Refused, or Accepted and then Applied once it shows in the player's copy of their factory.
 		status: "Sent" | "Refused" | "Accepted" | "Applied",
-		-- Why it was refused, or "Ok". Nil until it's answered.
+		-- Why it was refused, or "Ok". Nil until it's answered. "NoAnswer" when it was given up: see checkLost.
 		reason: string?,
 		-- The server's tick that it happens on, once accepted.
 		tick: number?,
+		-- How long the server has been heard from without an answer, in seconds.
+		waited: number,
 		answerHandlers: { (ok: boolean, reason: string) -> () },
 		appliedHandlers: { () -> () },
 	},
 	Request
 ))
+
+-- The server sends its clock every second, so after this long without hearing from it, the connection has stopped.
+local SILENT_SECONDS = 3
+-- The most that one frame counts for, so that a frame that took long isn't a wait.
+local FRAME_SECONDS = 0.25
 
 local BuildClient = {}
 
@@ -47,8 +55,10 @@ BuildClient.applied = (Signal.new() :: any) :: Event<Request>
 
 local wire = Wire.new(Content)
 local lastId = 0
--- Requests that are Sent, by id, and that are Accepted.
+-- Requests that are Sent, by id, and those given up, which the server may still answer.
 local sent: { [number]: Request } = {}
+local givenUp: { [number]: Request } = {}
+-- Those that are Accepted, in the order that the server does them.
 local accepted: { Request } = {}
 
 -- Calls back with the server's answer, straight away if there is one already.
@@ -61,7 +71,7 @@ function Request.onAnswer(self: Request, handler: (ok: boolean, reason: string) 
 end
 
 -- Calls back once the player's copy of their factory has the change, straight away if it does already. Never, when the
--- request is refused.
+-- server refuses it. One that was given up can still get here, after its handlers heard "NoAnswer".
 function Request.onApplied(self: Request, handler: () -> ())
 	if self.status == "Applied" then
 		task.spawn(handler)
@@ -91,7 +101,7 @@ local function answer(request: Request, ok: boolean, reason: string)
 	BuildClient.answered:Fire(request)
 end
 
--- Finds what has reached the player's copy of their factory, and says so in the order it was asked for.
+-- Finds what has reached the player's copy of their factory, and says so in the order the server did it.
 local function checkApplied()
 	local done: { Request } = {}
 	local waiting: { Request } = {}
@@ -123,6 +133,7 @@ function BuildClient.batch(commands: { Types.Command }, plotIndex: number?): Req
 		status = "Sent" :: "Sent",
 		reason = nil :: string?,
 		tick = nil :: number?,
+		waited = 0,
 		answerHandlers = {},
 		appliedHandlers = {},
 	}, Request) :: any
@@ -193,6 +204,31 @@ function BuildClient.clearBelt(id: number, whole: boolean): Request
 	return BuildClient.batch({ { kind = "ClearBelt", id = id, whole = whole } })
 end
 
+-- Gives up on requests that the server isn't going to answer, as if it had refused them. It is never sent again, so
+-- nothing is built or paid for twice. If the server only had it late and does it after all, it is Applied like any other.
+local function checkLost(dt: number)
+	if next(sent) == nil or SimClient.silence() > SILENT_SECONDS then
+		return
+	end
+	local lost: { Request } = {}
+	for _, request in sent do
+		request.waited += math.min(dt, FRAME_SECONDS)
+		if request.waited >= SyncConfig.ANSWER_SECONDS then
+			table.insert(lost, request)
+		end
+	end
+	table.sort(lost, function(a, b)
+		return a.requestId < b.requestId
+	end)
+	for _, request in lost do
+		sent[request.requestId] = nil
+		givenUp[request.requestId] = request
+		answer(request, false, "NoAnswer")
+		-- Whatever became of it, the plot is right after this.
+		SimClient.resync(request.plotIndex)
+	end
+end
+
 function BuildClient.init()
 	SimClient.ticked:Connect(checkApplied)
 	SimClient.snapshotLoaded:Connect(checkApplied)
@@ -209,8 +245,19 @@ function BuildClient.start()
 			end
 			answer(request, message.ok, message.reason)
 			checkApplied()
+			return
+		end
+		local late = givenUp[message.requestId]
+		if late then
+			givenUp[message.requestId] = nil
+			if message.ok then
+				late.tick = message.tick
+				table.insert(accepted, late)
+				checkApplied()
+			end
 		end
 	end)
+	RunService.Heartbeat:Connect(checkLost)
 end
 
 return BuildClient
