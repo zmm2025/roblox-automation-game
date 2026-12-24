@@ -44,6 +44,13 @@ describe("ServerClock", function()
 		expect(clock:estimate(NOW + 60)).toBeCloseTo(520, 1e-4)
 	end)
 
+	it("jumps when the server has skipped some ticks", function()
+		local clock = ServerClock.new()
+		clock:observe(500, NOW)
+		clock:observe(505, NOW + 1.2)
+		expect(clock:estimate(NOW + 1.2)).toBeCloseTo(505, 1e-4)
+	end)
+
 	it("ignores messages that come out of order", function()
 		local clock = ServerClock.new()
 		clock:observe(500, NOW)
@@ -74,7 +81,7 @@ describe("advance", function()
 		expect(off).toBeCloseTo(0, 0.05)
 	end)
 
-	it("slows down when it's ahead, but never goes back", function()
+	it("slows down when it's a little ahead, but doesn't go back", function()
 		local off, slowest = play(6, 0, 5)
 		expect(off).toBeCloseTo(0, 0.05)
 		expect(slowest >= 0).toBe(true)
@@ -82,6 +89,10 @@ describe("advance", function()
 
 	it("jumps when it's far behind", function()
 		expect(ServerClock.advance(0, 100, 1 / 60)).toBe(100)
+	end)
+
+	it("jumps back when it's far ahead, rather than wait for as long", function()
+		expect(ServerClock.advance(400, 100, 1 / 60)).toBe(100)
 	end)
 end)
 
@@ -139,6 +150,14 @@ describe("DelayControl", function()
 		expect(delay.ticks).toBe(8)
 		listen(delay, 54, 200, 0.5)
 		expect(delay.ticks).toBe(3)
+	end)
+
+	it("counts plots that go wrong together once", function()
+		local delay = DelayControl.new(LIMITS, 3, 0)
+		for plot = 1, 6 do
+			delay:resynced(plot / 60)
+		end
+		expect(delay.ticks).toBe(4)
 	end)
 
 	it("doesn't mind resyncs that are far apart", function()

@@ -9,6 +9,8 @@ DelayControl.__index = DelayControl
 -- that one bad moment doesn't make it long.
 local RAISE_SECONDS = 1
 local CALM_SECONDS = 10
+-- Resyncs this close together come from the same bad moment.
+local SAME_SECONDS = 1
 -- Ticks to spare between a command arriving and it being needed.
 local MARGIN = 1
 
@@ -24,7 +26,7 @@ export type DelayControl = typeof(setmetatable(
 		worst: number,
 		raisedAt: number,
 		calmAt: number,
-		-- When each recent resync was.
+		-- When each recent bad moment that needed a resync was.
 		resyncs: { number },
 	},
 	DelayControl
@@ -49,8 +51,12 @@ function DelayControl.observe(self: DelayControl, age: number)
 	self.worst = math.max(self.worst, age)
 end
 
--- A plot had to be fetched again.
+-- A plot had to be fetched again. One bad moment can do that to every plot that is mirrored, and only counts once.
 function DelayControl.resynced(self: DelayControl, now: number)
+	local last = self.resyncs[#self.resyncs]
+	if last and now - last < SAME_SECONDS then
+		return
+	end
 	table.insert(self.resyncs, now)
 	while self.resyncs[1] < now - 60 do
 		table.remove(self.resyncs, 1)

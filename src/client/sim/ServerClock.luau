@@ -6,10 +6,11 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Grid = require(ReplicatedStorage.Shared.sim.Grid)
 
 local TICKS_PER_SECOND = Grid.TICKS_PER_SECOND
--- How far each message moves the estimate, and the error that is too big to smooth out.
+-- How far each message moves the estimate, and the error that is too big to smooth out: the server has stopped for a
+-- moment and skipped ticks, which it won't make up.
 local SMOOTHING = 0.2
-local JUMP_TICKS = 10
--- How fast the playhead closes a gap, in parts of the gap per second, and the gap that it jumps over.
+local JUMP_TICKS = 4
+-- How fast the playhead closes a gap, in parts of the gap per second, and the gap that it jumps over, either way.
 local CATCH_UP = 2.5
 local FASTEST, SLOWEST = 2, 0
 local SEEK_TICKS = 20
@@ -52,10 +53,11 @@ function ServerClock.estimate(self: ServerClock, now: number): number?
 	return if offset then offset + now * TICKS_PER_SECOND else nil
 end
 
--- Where to play from after `dt` seconds, for a playhead at `current` that should be at `target`. It never goes back,
--- and only jumps when it's a long way behind.
+-- Where to play from after `dt` seconds, for a playhead at `current` that should be at `target`. It waits when it's a
+-- little ahead, and only jumps when it's a long way off. That is back when the server stopped for a while: waiting for
+-- it would stop the factories for as long again.
 function ServerClock.advance(current: number?, target: number, dt: number): number
-	if current == nil or target - current > SEEK_TICKS then
+	if current == nil or math.abs(target - current) > SEEK_TICKS then
 		return target
 	end
 	local expected = current + dt * TICKS_PER_SECOND

@@ -46,6 +46,8 @@ type Plot = {
 	layoutSentAt: number,
 	hash: number,
 	hashTick: number,
+	-- The plot at the end of a tick, for everyone who asks for it before the next. Nil once it's out of date.
+	snapshot: buffer?,
 }
 
 -- A player that messages go to.
@@ -119,9 +121,12 @@ local function sendClock(list: { Player })
 	Net.Clock.fireList(list, { tick = tick, serverTime = workspace:GetServerTimeNow() - (behind or 0) })
 end
 
-local function sendSnapshot(player: Player, plotIndex: number)
+local function sendSnapshot(player: Player, plot: Plot)
 	sendClock({ player })
-	Net.PlotSnapshot.fire(player, { plot = plotIndex, tick = tick, snapshot = world:snapshot(plotIndex) })
+	-- After a bad moment every player asks for every plot at once.
+	local snapshot = plot.snapshot or world:snapshot(plot.index)
+	plot.snapshot = snapshot
+	Net.PlotSnapshot.fire(player, { plot = plot.index, tick = tick, snapshot = snapshot })
 end
 
 -- Sends what is built on a plot to the players who only see that much of it.
@@ -173,6 +178,7 @@ local function addPlot(plotIndex: number, owner: Player)
 		layoutSentAt = 0,
 		hash = 0,
 		hashTick = 0,
+		snapshot = nil,
 	}
 	local floors = PlotService.getUnlocked(plotIndex)
 	if floors > 1 then
@@ -260,6 +266,7 @@ local function runTick()
 	end
 	tick += 1
 	for _, plot in plots do
+		plot.snapshot = nil
 		applyCommands(plot)
 	end
 	lap("tick.apply")
@@ -271,7 +278,7 @@ local function runTick()
 		if plot.isQuiet then
 			plot.isQuiet = false
 			for player in plot.subscribers do
-				sendSnapshot(player, plot.index)
+				sendSnapshot(player, plot)
 			end
 			lap("tick.snapshot")
 		end
@@ -312,7 +319,9 @@ local function step(dt: number)
 		tickSeconds += (seconds - tickSeconds) * 0.02
 		slowestTickSeconds = math.max(slowestTickSeconds, seconds)
 	end
-	if tick // SyncConfig.CLOCK_TICKS ~= before // SyncConfig.CLOCK_TICKS then
+	-- Clients go on by the clock alone, so they have to hear at once that ticks were skipped, or they run ahead of the
+	-- server and what is built comes too late for them.
+	if skips > 0 or tick // SyncConfig.CLOCK_TICKS ~= before // SyncConfig.CLOCK_TICKS then
 		local start = os.clock()
 		sendClock(allViewers())
 		FrameProbe.add("tick.clock", os.clock() - start)
@@ -415,6 +424,7 @@ function SimService.resetPlot(plotIndex: number)
 	plot.commands = {}
 	plot.wired = {}
 	plot.draft = nil
+	plot.snapshot = nil
 	plot.isQuiet = true
 	plot.layoutChanged = true
 	Net.PlotState.fireList(allViewers(), stateOf(plotIndex, false))
@@ -447,7 +457,7 @@ local function subscribe(player: Player, plotIndex: number)
 	-- Without one, its owner has just left.
 	if plot then
 		plot.subscribers[player] = true
-		sendSnapshot(player, plotIndex)
+		sendSnapshot(player, plot)
 	end
 end
 
@@ -477,7 +487,7 @@ local function resync(player: Player, plotIndex: number)
 	end
 	local plot = plots[plotIndex]
 	if plot and plot.subscribers[player] then
-		sendSnapshot(player, plotIndex)
+		sendSnapshot(player, plot)
 	end
 end
 

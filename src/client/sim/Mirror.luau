@@ -10,6 +10,8 @@ local Types = require(ReplicatedStorage.Shared.sim.Types)
 local STEPS = SyncConfig.STEPS
 -- Further behind than this many ticks is far behind.
 local FAR = 6
+-- Further ahead than this many ticks, it has run ticks that the server never will as they were.
+local AHEAD = 2 * SyncConfig.DELAY.most
 
 local Mirror = {}
 Mirror.__index = Mirror
@@ -137,13 +139,16 @@ local function runTick(self: Mirror, tick: number)
 	end
 	world:stepPlot(plotIndex)
 	self.tick = tick
+	local fresh = self.fresh
 	local hash = self.hashes[tick]
 	if hash then
 		self.hashes[tick] = nil
-		check(self, tick, hash)
+		-- With a snapshot of this very tick, the server may have left out its commands.
+		if fresh == nil or fresh.tick > tick then
+			check(self, tick, hash)
+		end
 	end
 	self.listener.ticked(world:drainStats(plotIndex).events)
-	local fresh = self.fresh
 	if fresh and tick >= fresh.tick then
 		load(self, fresh.tick, fresh.data)
 	end
@@ -156,6 +161,9 @@ function Mirror.advance(self: Mirror, target: number)
 		return
 	end
 	local due = target - tick
+	if due < -AHEAD then
+		self.outOfStep = true
+	end
 	local most = STEPS.normal
 	if self.fastForward then
 		most = STEPS.fastForward
