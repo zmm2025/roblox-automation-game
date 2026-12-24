@@ -1,12 +1,37 @@
 // Decides which icons and labels should share a centre line, from what align.luau measured in the playtest, and lists
-// the ones that don't. See `align` in README.md.
+// the ones that don't, and the outlines that a list or anything else that clips cuts off, or that a list's fade is
+// painted over. See `align` in README.md.
 
 /** How far apart, in pixels at the current scale, two centres may be before it counts as a fault. */
 export const TOLERANCE = 1.5;
+// How far past a clip's edge, in pixels, an outline may be before it counts as cut: less than a pixel can't be seen.
+const CUT = 0.5;
 // A box this close to its container's centre was meant to be centred in it.
 const CENTRED = 0.5;
 // A box this close to its container's centre, but not within CENTRED, looks nudged off it by hand.
 const NUDGE = 6;
+// The layers that coins, Sparks and ore fly across (CoinBurst): two that pass each other were never meant to line up.
+const IN_FLIGHT = /\.Coins(Under)?$/;
+
+// Studio cuts off what a script returns here.
+const MOST_CHARACTERS = 100000;
+
+/** What align.luau returned, with each item's whole path. */
+export function read(text) {
+	let measured;
+	try {
+		measured = JSON.parse(text);
+	} catch (error) {
+		if (text.length < MOST_CHARACTERS) throw error;
+		throw new Error(
+			`There is too much on the screen to measure at once: Studio cut the result off at ${MOST_CHARACTERS} characters.`,
+		);
+	}
+	for (const { path, items, lines = [] } of measured.containers) {
+		for (const item of [...items, ...lines]) item.path = `${path}.${item.name}`;
+	}
+	return measured;
+}
 
 const centre = (rect, axis) => (axis === "x" ? rect.x + rect.w / 2 : rect.y + rect.h / 2);
 const start = (rect, axis) => (axis === "x" ? rect.x : rect.y);
@@ -29,9 +54,9 @@ function apart(a, b, axis) {
 	return !inside(centre(a, axis), b) && !inside(centre(b, axis), a);
 }
 
-/** Whether an item is meant to be centred on this axis: text only when it's aligned to the centre on it. */
+/** Whether an item is meant to be centred on this axis: text and lines only when aligned to the centre on it. */
 function centres(item, axis) {
-	if (item.kind !== "text") return true;
+	if (item.kind === "icon") return true;
 	return (axis === "x" ? item.alignX : item.alignY) === "Center";
 }
 
@@ -50,19 +75,46 @@ export function findFaults(measured, tolerance = TOLERANCE) {
 		if (Math.abs(a - b) > tolerance) faults.push({ path: item.path, axis, a: round(a), b: round(b), off, why });
 	};
 	for (const container of measured.containers) {
+		if (IN_FLIGHT.test(container.path)) continue;
 		const items = container.items;
 		for (const axis of ["x", "y"]) {
 			// Things side by side along the other axis, overlapping on this one, share a centre line on this one: an
 			// icon beside its label shares their middle height. The other axis's overlap must be small, and this one's
 			// large.
+			const beside = (a, b) =>
+				apart(a.box, b.box, other(axis)) &&
+				overlap(a.box, b.box, axis) >= 0.5 &&
+				centres(a, axis) &&
+				centres(b, axis);
+			// An icon beside two lines or more, one over the other, is centred on the block of them, not on each line.
+			const blocks = new Map();
+			for (const icon of items) {
+				if (icon.kind === "text") continue;
+				const lines = items.filter((item) => item.kind === "text" && beside(icon, item));
+				if (!lines.some((a) => lines.some((b) => a !== b && apart(a.box, b.box, axis)))) continue;
+				blocks.set(icon, lines);
+				const from = Math.min(...lines.map((line) => start(line.drawn, axis)));
+				const to = Math.max(...lines.map((line) => start(line.drawn, axis) + extent(line.drawn, axis)));
+				pairs++;
+				fault(icon, axis, centre(icon.drawn, axis), (from + to) / 2, `beside ${lines.map(name).join(" and ")}`);
+			}
 			for (let i = 0; i < items.length; i++) {
 				for (let j = i + 1; j < items.length; j++) {
 					const [a, b] = [items[i], items[j]];
 					if (a.kind === "text" && b.kind === "text") continue;
-					if (!apart(a.box, b.box, other(axis)) || overlap(a.box, b.box, axis) < 0.5) continue;
-					if (!centres(a, axis) || !centres(b, axis)) continue;
+					if (!beside(a, b)) continue;
+					if (blocks.get(a)?.includes(b) || blocks.get(b)?.includes(a)) continue;
 					pairs++;
 					fault(a, axis, centre(a.drawn, axis), centre(b.drawn, axis), `beside ${name(b)}`);
+				}
+			}
+			// An icon beside lines in a frame of their own is level with them.
+			for (const icon of items) {
+				if (axis !== "y" || icon.kind !== "icon") continue;
+				for (const lines of container.lines ?? []) {
+					if (!beside(icon, lines)) continue;
+					pairs++;
+					fault(icon, axis, centre(icon.drawn, axis), centre(lines.drawn, axis), `beside ${name(lines)}`);
 				}
 			}
 			// Something whose box is centred in its container draws centred in it.
@@ -92,6 +144,51 @@ export function findFaults(measured, tolerance = TOLERANCE) {
 		}
 	}
 	return { faults, pairs, items: measured.items, containers: measured.containers.length };
+}
+
+/**
+ * The outlines cut off in one measurement, together for each edge that cuts: { clip, edge, past, paths }, with the
+ * furthest any goes past it.
+ */
+export function findCuts(measured, tolerance = CUT) {
+	const found = new Map();
+	for (const { path, clip, edge, past } of measured.outlines.cuts) {
+		if (past <= tolerance) continue;
+		const key = `${clip}|${edge}`;
+		const cut = found.get(key) ?? { clip, edge, past: 0, paths: [] };
+		cut.past = Math.max(cut.past, round(past));
+		cut.paths.push(path);
+		found.set(key, cut);
+	}
+	return [...found.values()];
+}
+
+/** The fades painted over an outline in one measurement: { path, over, past }, with how far each goes over it. */
+export function findCovered(measured, tolerance = CUT) {
+	return (measured.outlines.covered ?? [])
+		.filter(({ past }) => past > tolerance)
+		.map(({ path, over, past }) => ({ path, over, past: round(past) }));
+}
+
+/** One line per fade that is painted over an outline, for the terminal. */
+export function describeCovered(covered, { fades }) {
+	const lines = covered.map(({ path, over, past }) => `${path}: painted over the outline of ${over}, by ${past} px`);
+	lines.push(`${covered.length} of ${fades} fade${fades === 1 ? "" : "s"} painted over an outline.`);
+	return lines.join("\n");
+}
+
+/** One line per edge that cuts outlines off, for the terminal. */
+export function describeCuts(cuts, { measured, lists }) {
+	const lines = cuts.map(({ clip, edge, past, paths }) => {
+		const names = paths.map((path) => (path.startsWith(`${clip}.`) ? path.slice(clip.length + 1) : path));
+		const shown = names.slice(0, 5).join(", ") + (names.length > 5 ? ` and ${names.length - 5} more` : "");
+		return `${clip}: cuts off ${paths.length} outline${paths.length === 1 ? "" : "s"} at its ${edge} edge, by up to ${past} px: ${shown}`;
+	});
+	lines.push(
+		`Outlines cut off at ${cuts.length} edge${cuts.length === 1 ? "" : "s"}, of ${measured} outlines in something ` +
+			`that clips, with ${lists} list${lists === 1 ? "" : "s"} scrolled to both ends.`,
+	);
+	return lines.join("\n");
 }
 
 /** One line per fault, for the terminal. */

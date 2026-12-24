@@ -110,6 +110,9 @@ local TRACE_TICKS = 10
 -- marked somewhere else.
 local BADGE_STUDS = Vector2.new(9.5, 2)
 local ICON_STUDS = 2
+-- How much of its spot a badge's picture takes, and of its ring the fuel's.
+local BADGE_ART = 0.9
+local FUEL_SHARE = 0.86
 -- How far over the top of a machine, including hardware, the foot of its status badge floats, at the least: from a
 -- camera below the top it floats higher, by riseFor.
 local BADGE_LIFT = 0.8
@@ -222,8 +225,7 @@ local function newBadge(): BillboardGui
 	art.Name = "Art"
 	art.BackgroundTransparency = 1
 	art.AnchorPoint = Vector2.new(0.5, 0.5)
-	art.Position = UDim2.fromScale(0.5, 0.5)
-	art.Size = UDim2.fromScale(0.9, 0.9)
+	art.Size = UDim2.fromScale(BADGE_ART, BADGE_ART)
 	art.ScaleType = Enum.ScaleType.Fit
 	art.Parent = spot
 	-- A pause sign: two chunky rounded bars, as wide apart as they are wide.
@@ -347,8 +349,8 @@ local function newFuel(): BillboardGui
 	icon.Name = "Icon"
 	icon.BackgroundTransparency = 1
 	icon.AnchorPoint = Vector2.new(0.5, 0.5)
-	icon.Position = UDim2.fromScale(0.5, 0.5)
-	icon.Size = UDim2.fromScale(0.86, 0.86)
+	icon.Position = Icons.centred(FUEL_ART.icon, FUEL_SHARE)
+	icon.Size = UDim2.fromScale(FUEL_SHARE, FUEL_SHARE)
 	icon.Image = art.Image
 	icon.ImageRectOffset = art.ImageRectOffset
 	icon.ImageRectSize = art.ImageRectSize
@@ -779,6 +781,7 @@ local function showBadge(building: Building, machine: Machine, now: number, comp
 		art.Visible = picture ~= nil
 		if picture then
 			local icon = Icons.get(picture)
+			art.Position = Icons.centred(picture, BADGE_ART)
 			art.Image = icon.Image
 			art.ImageRectOffset = icon.ImageRectOffset
 			art.ImageRectSize = icon.ImageRectSize
