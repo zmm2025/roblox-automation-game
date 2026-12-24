@@ -201,8 +201,8 @@ A list cuts rows at its ends while it is part way, so every list on the screen i
 Last, it lists every word and icon that draws more than a pixel past the edge of what it is on: the nearest thing round it that has a fill or an outline, with a button's lip counted as part of the button. It goes by the ink, without outlines, and only by what a list shows of it. When it finds any it measures again a second later and keeps the ones still there, so that something popping up doesn't count:
 
 ```
-Hud.….DepthGauge.Charge.Words.Icon: 2.4 px past the top edge of Hud.….DepthGauge.Charge
-1 past the edge of what they are on, of 74 words and icons on something.
+Hud.….DepthGauge.Charge.Words.Icon: 1.7 px past the top edge of Hud.….DepthGauge.Charge
+1 past the edge of what they are on, of 42 words and icons on something.
 ```
 
 Something that is meant to stand over an edge is marked in the code with `OverEdge.mark()` (`src/client/ui/components`). A count badge or a keycap needs no mark: it has a fill of its own, so its words are on it.
