@@ -274,9 +274,10 @@ function Wording.unlockLines(keys: { string }): { string }
 	if #keys == 1 then
 		return { Wording.unlocks(keys), first }
 	end
-	local more = Text.fill(Strings.orders.rewardFirst, { first = first, count = #keys - 1 })
-	local lines = { Wording.unlocks(keys) }
+	local more = Text.fill(Strings.orders.rewardFirst, { first = first })
+	local lines = {}
 	if #keys == 2 then
+		table.insert(lines, Wording.unlocks(keys))
 		table.insert(lines, Text.fill(Strings.orders.rewardPair, { first = first, second = (Wording.reward(keys[2])) }))
 	end
 	table.insert(lines, Text.fill(Strings.orders.reward, { item = more }))

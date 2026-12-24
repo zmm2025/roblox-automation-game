@@ -92,7 +92,9 @@ HudLayout.REGULAR = {
 	-- The coin and the number, with the rate under them, and the bag under that.
 	cash = { width = 330, coin = 56, text = 48, rate = 24, rateHeight = 28 },
 	bag = { width = 214, height = 40, gap = 4, beside = false },
-	rail = { size = 72, gap = 10, columns = 1 },
+	-- The menu's buttons: `size` is how tall, `under` the room over them, and `dot` how far down
+	-- the middle of a count is on one's right corner.
+	rail = { width = 72, size = 72, gap = 10, columns = 1, under = 10, dot = 4 },
 	-- `share`: the most of the screen's width it takes to say the whole goal. None keeps to `width`.
 	order = { width = 316, height = 132, slim = 50, share = 0 },
 	-- `pointer`: how far out from the card the guide's arrow reaches while the guide rings the card.
@@ -135,8 +137,9 @@ HudLayout.COMPACT = {
 	-- The bag sits beside the rate.
 	cash = { width = 240, coin = 34, text = 30, rate = 16, rateHeight = 24 },
 	bag = { width = 104, height = 24, gap = 0, beside = true },
-	-- One row, so that the thumbstick has the room under it.
-	rail = { size = 50, gap = 8, columns = 4 },
+	-- One row, so that the thumbstick has the room under it. Wide enough for the word "Collection", which puts the count
+	-- on that button under the bag: it is low enough to be clear of it.
+	rail = { width = 68, size = 50, gap = 6, columns = 3, under = 10, dot = 10 },
 	order = { width = 206, height = 74, slim = 50, share = 0.46 },
 	guide = { height = 24, widest = 300, tuck = 3, clear = 7, pointer = 88 },
 	rush = { width = 206, height = 62, building = 0.75 },
@@ -163,6 +166,9 @@ HudLayout.COMPACT = {
 
 -- How many layers there are to put in the panel.
 HudLayout.LAYERS = 6
+
+-- How many buttons the menu has at the most: the Shop, the Collection and, once it is offered, Recore.
+HudLayout.RAIL = 3
 
 -- How many of the hotbar's slots there are, and how many tools there are with a mouse and by touch.
 HudLayout.SLOTS = 8
@@ -255,14 +261,14 @@ function HudLayout.place(input: Input): Placed
 	else
 		bag = rect(margin, cash.bottom + look.bag.gap, look.bag.width, look.bag.height)
 	end
-	local buttons = input.railButtons or 4
-	local columns = look.rail.columns
+	local buttons = input.railButtons or HudLayout.RAIL
+	local columns = math.min(look.rail.columns, buttons)
 	local rows = math.ceil(buttons / columns)
-	local railTop = math.max(cash.bottom, bag.bottom) + (if input.compact then 6 else 10)
+	local leftBottom = math.max(cash.bottom, bag.bottom)
 	local rail = rect(
 		margin,
-		railTop,
-		look.rail.size * columns + look.rail.gap * (columns - 1),
+		leftBottom + look.rail.under,
+		look.rail.width * columns + look.rail.gap * (columns - 1),
 		look.rail.size * rows + look.rail.gap * (rows - 1)
 	)
 
@@ -372,7 +378,7 @@ function HudLayout.place(input: Input): Placed
 		bar = rect(left, height - look.bar.bottom - barHeight, barWidth, barHeight)
 		local toolsWidth, toolsHeight = HudLayout.toolsSize(input.compact, input.touch)
 		if HudLayout.toolsLeft(input.compact, input.touch) then
-			tools = rect(margin, railTop, toolsWidth, toolsHeight)
+			tools = rect(margin, leftBottom + (if input.compact then 6 else 10), toolsWidth, toolsHeight)
 		else
 			local inCorner =
 				rect(width - margin - toolsWidth, height - look.bar.bottom - toolsHeight, toolsWidth, toolsHeight)

@@ -218,17 +218,28 @@ local function addDebugCommands()
 		Store.layersOpen(open ~= false)
 	end)
 	-- Writes a goal to sell something over what the Core Quest card asks for, and over the Rush card's if one is up, for
-	-- captures of how long ones fit. The server knows nothing of it.
-	SimDebugClient.add("goals", function(item: string, count: number, rushItem: string?, rushCount: number?)
-		Store.setOrder({ titleKey = "sell", itemId = item, progress = count // 3, goal = count, rewardKey = "cracker" })
-		local rush = Store.rush()
-		if rush and rushItem and rushCount then
-			local other = table.clone(rush)
-			other.item, other.count = rushItem, rushCount
-			Store.rush(table.freeze(other))
+	-- captures of how long ones fit. `unlocks` is what the quest unlocks, by reward key. The server knows nothing of it.
+	SimDebugClient.add(
+		"goals",
+		function(item: string, count: number, rushItem: string?, rushCount: number?, unlocks: { string }?)
+			local keys = unlocks or { "cracker" }
+			Store.setOrder({
+				titleKey = "sell",
+				itemId = item,
+				progress = count // 3,
+				goal = count,
+				rewardKey = keys[1],
+				rewardKeys = keys,
+			})
+			local rush = Store.rush()
+			if rush and rushItem and rushCount then
+				local other = table.clone(rush)
+				other.item, other.count = rushItem, rushCount
+				Store.rush(table.freeze(other))
+			end
+			return rush ~= nil
 		end
-		return rush ~= nil
-	end)
+	)
 	-- Puts a gamepad's selection on the HUD as Select does, for checks without a controller.
 	SimDebugClient.add("focus", Focus.enter)
 end

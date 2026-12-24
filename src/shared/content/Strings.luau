@@ -306,7 +306,7 @@ return {
 		rewardMore = "Unlocks {first}, {second} +{count}",
 		-- The same on a phone, where that is too long for the card.
 		rewardPair = "{first} and {second}",
-		rewardFirst = "{first} +{count}",
+		rewardFirst = "{first} & more",
 		-- What was done, on the card while a quest waits to be claimed.
 		done = {
 			sell = "Sold {count}x {item}",

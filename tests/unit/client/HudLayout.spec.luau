@@ -33,6 +33,7 @@ local SCREENS: { Screen } = {
 local THUMB = 44
 
 type Laid = {
+	scale: number,
 	compact: boolean,
 	width: number,
 	height: number,
@@ -58,6 +59,7 @@ local function lay(screen: Screen): Laid
 		}
 	end
 	return {
+		scale = scale,
 		compact = scaling.compact,
 		width = width,
 		height = height,
@@ -89,7 +91,7 @@ local function place(screen: Screen, shown: Shown): (HudLayout.Placed, Laid)
 		building = shown.building,
 		touch = screen.touch,
 		jump = laid.jump,
-		railButtons = 4,
+		railButtons = HudLayout.RAIL,
 		cardWidth = shown.slim,
 	})
 	return placed, laid
@@ -294,6 +296,27 @@ describe("the HUD's layout", function()
 						error(`{name} is in the top right on {screen.name}`)
 					end
 				end
+			end
+		end
+	end)
+
+	it("makes the menu's buttons on a phone wide enough for their words, and its counts clear of the bag", function()
+		for _, screen in SCREENS do
+			local placed, laid = place(screen, EVERYTHING)
+			local rail = HudLayout.of(laid.compact).rail
+			local across = math.min(rail.columns, HudLayout.RAIL)
+			expect(placed.rail.right - placed.rail.left).toBe(rail.width * across + rail.gap * (across - 1))
+			if laid.compact then
+				-- "Collection" is 57 design pixels wide at the size of the words there, and its outline 2.3 more each side.
+				expect(rail.width - 57 - 2 * 2.3 >= 6).toBe(true)
+				expect(rail.size * laid.scale >= THUMB).toBe(true)
+				-- A count is 24 tall, and its outline and the bag's are 3.
+				expect(placed.rail.top + rail.dot - 12 - 3 >= placed.bag.bottom + 3).toBe(true)
+				-- One row, for the thumbstick under it.
+				expect(placed.rail.bottom - placed.rail.top).toBe(rail.size)
+			else
+				-- Square.
+				expect(rail.width).toBe(rail.size)
 			end
 		end
 	end)

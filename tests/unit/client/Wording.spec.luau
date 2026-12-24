@@ -50,13 +50,12 @@ describe("Wording", function()
 		same({ "pickaxe_power", "bigger_bag" }, {
 			"Unlocks Pickaxe Power and Bigger Bag",
 			"Pickaxe Power and Bigger Bag",
-			"Unlocks Pickaxe Power +1",
-			"Pickaxe Power +1",
+			"Unlocks Pickaxe Power & more",
+			"Pickaxe Power & more",
 		})
 		same({ "codex", "belt_speed", "core_boost" }, {
-			"Unlocks Luck from your Collection, Belt Speed +1",
-			"Unlocks Luck from your Collection +2",
-			"Luck from your Collection +2",
+			"Unlocks Luck from your Collection & more",
+			"Luck from your Collection & more",
 		})
 	end)
 
