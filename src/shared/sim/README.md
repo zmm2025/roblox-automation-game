@@ -19,7 +19,7 @@ world:step()
 
 | Call | Result |
 | --- | --- |
-| `Sim.new(content)` | A world with no plots. |
+| `Sim.new(content, isLive?)` | A world with no plots. In a live one, as the game's are, rolls need the tick's luck: see [Luck](#luck). |
 | `Sim.measureRate(content, layout, floors, ticks?)` | `{ cashPerTick, soldPerTick }` for a layout, averaged over the second half of `ticks` (default 6,000). Only for balance tools: a big plot takes over a second. |
 
 ## World
@@ -28,7 +28,10 @@ world:step()
 | --- | --- |
 | `addPlot(plotId, seed)`, `removePlot(plotId)` | Adds an empty plot with floor 1, or removes one. |
 | `apply(plotId, command)` | Queues a command for the start of the next tick. |
-| `step()`, `stepPlot(plotId)` | Runs one tick, on every plot or on one. |
+| `step(luck?)`, `stepPlot(plotId, luck?)` | Runs one tick, on every plot or on one. `luck` is the tick's own random number, any 32 bits. |
+| `hasRolled(plotId)` | Whether anything was rolled on the last tick. |
+| `settle(plotId, tick, luck)` | Gives a tick that ran without its luck the luck it had. |
+| `firstOpen(plotId)`, `needsLuck(plotId)`, `hasGuessed(plotId)` | The first tick whose luck is still missed, whether the next tick could need it, and whether one did and the plot may be wrong. |
 | `tick(plotId)` | Ticks run so far. |
 | `floors(plotId)` | Floors unlocked. |
 | `hash(plotId)` | 32-bit hash of the plot's state. |
@@ -55,6 +58,10 @@ world:step()
 The Core counts as a building on each floor, with the id `-floor`. `layout` and `forEachBuilding` leave it out.
 
 `status` can be wrong for a single tick between crafts, so wait a moment before showing it.
+
+### Luck
+
+What a Geode holds is rolled as its craft starts, from the tick's luck, the plot's seed and a count of its rolls. Without luck, the seed and the count decide, and the same seed always gives the same gems. In a live world a roll without luck stays open instead until `settle`, and changes nothing before its craft is done.
 
 ### Machines
 
