@@ -85,26 +85,29 @@ describe("after the server stops for a while", function()
 		expect(math.abs(ahead) < 1.5).toBe(true)
 	end)
 
-	it("everybody's delay stays short, however many plots they are near", function()
-		local session = place.start(LAG)
-		local player, simClient = newPlayer(session)
-		-- In the middle of the shaft, near all six.
-		player.camera = { X = 0, Y = 0, Z = 0 }
-		for _ = 2, 6 do
-			newPlayer(session)
-		end
-		session:run(15)
-		local mirrored = 0
-		for _ in simClient.stats().plots do
-			mirrored += 1
-		end
-		expect(mirrored).toBe(6)
-		local delay = simClient.stats().delay
-		hang(session, 4)
-		session:run(10)
-		expect(simClient.stats().resyncs >= 6).toBe(true)
-		expect(simClient.stats().delay).toBe(delay)
-	end)
+	for seed = 1, 3 do
+		it(`a player near all six plots fetches each once, and their delay stays short, seed {seed}`, function()
+			local session = place.start({ latency = 0.08, jitter = 0.04, quiet = true, seed = seed })
+			local player, simClient = newPlayer(session)
+			-- In the middle of the shaft, near all six.
+			player.camera = { X = 0, Y = 0, Z = 0 }
+			for _ = 2, 6 do
+				newPlayer(session)
+			end
+			session:run(15 + seed / 7)
+			local mirrored = 0
+			for _ in simClient.stats().plots do
+				mirrored += 1
+			end
+			expect(mirrored).toBe(6)
+			local delay = simClient.stats().delay
+			hang(session, 4)
+			session:run(10)
+			-- A slow message or two may add a tick, but not the most.
+			expect(simClient.stats().delay <= delay + 1).toBe(true)
+			expect(simClient.stats().resyncs).toBe(6)
+		end)
+	end
 end)
 
 describe("a plot seen from far away", function()

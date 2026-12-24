@@ -14,7 +14,8 @@ local SyncConfig = {
 	-- How many messages of each kind a player may send at once, and how fast they get more.
 	BUILD_LIMIT = { burst = 20, perSecond = 10 },
 	SUBSCRIBE_LIMIT = { burst = 12, perSecond = 2 },
-	RESYNC_LIMIT = { burst = 4, perSecond = 0.5 },
+	-- One bad moment can put every plot a client mirrors out of step at once, and there are six.
+	RESYNC_LIMIT = { burst = 6, perSecond = 0.5 },
 	-- A little faster than a pickaxe swings.
 	MINE_LIMIT = { burst = 4, perSecond = 4 },
 	-- Holding the buy button buys up to about eight a second.
