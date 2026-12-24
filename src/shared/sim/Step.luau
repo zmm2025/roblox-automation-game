@@ -128,11 +128,25 @@ local function exitAllowed(filter: number, exit: number, kind: number): boolean
 	return (kind % VARIANT == filter) == (exit == 0)
 end
 
+local headStuck: (lane: Lane, seen: { [Lane]: boolean }) -> (boolean, boolean)
+
 -- Whether what an item would go into won't take it until something else is done: a machine has no use for it, or (the second)
--- it has all that it holds of that and lacks something else.
-local function refuses(target: Node, item: number): (boolean, boolean)
-	if target.op <= SPLITTER or target.op == SELLER then
+-- it has all that it holds of that and lacks something else, or a belt is full and what is on it can't go anywhere either.
+-- `seen` are the belts that are being asked about already.
+local function refuses(target: Node, item: number, seen: { [Lane]: boolean }): (boolean, boolean)
+	if target.op == SELLER or target.op == CHANNEL then
 		return false, false
+	elseif target.op <= SPLITTER then
+		local lane: Lane = target :: any
+		if seen[lane] then
+			-- Round and round, and full all the way.
+			return true, false
+		elseif accepts(lane, item) or lane.pos[1] < lane.length then
+			return false, false
+		elseif lane.op == LANE and lane.target == nil then
+			return true, false
+		end
+		return headStuck(lane, seen)
 	end
 	local station: Station = target :: any
 	if not Step.hasUse(station, item) then
@@ -146,26 +160,19 @@ local function refuses(target: Node, item: number): (boolean, boolean)
 	return isFull, isFull
 end
 
--- Whether the item at the end of a lane has nowhere to go for good, and whether a machine would take it once it is brought
--- what it lacks. What a Sorter or a Splitter can still send out another way only waits its turn.
-function Step.isJammed(lane: Lane): (boolean, boolean)
-	if lane.n == 0 or lane.pos[1] < lane.length then
-		return false, false
-	end
+-- The same of the item at the end of a lane, and all the ways it may go.
+function headStuck(lane: Lane, seen: { [Lane]: boolean }): (boolean, boolean)
+	seen[lane] = true
 	local kind = lane.dat[1] % SIDE
 	if lane.op == LANE then
-		local target = lane.target
-		if target == nil then
-			return false, false
-		end
-		return refuses(target, kind % VARIANT)
+		return refuses(lane.target :: Node, kind % VARIANT, seen)
 	end
 	local filter = filterOf(lane :: any)
 	local isFull = false
 	for index = 0, lane.exitCount - 1 do
 		local exit = lane.exits[index + 1]
 		if exit and exitAllowed(filter, index, kind) then
-			local isRefused, full = refuses(exit.target, kind % VARIANT)
+			local isRefused, full = refuses(exit.target, kind % VARIANT, seen)
 			if not isRefused then
 				return false, false
 			end
@@ -173,6 +180,16 @@ function Step.isJammed(lane: Lane): (boolean, boolean)
 		end
 	end
 	return true, isFull
+end
+
+-- Whether the item at the end of a lane has nowhere to go for good, and whether a machine would take it once it is brought
+-- what it lacks. What a Sorter or a Splitter can still send out another way only waits its turn, unless that way is stuck
+-- too.
+function Step.isJammed(lane: Lane): (boolean, boolean)
+	if lane.n == 0 or lane.pos[1] < lane.length or (lane.op == LANE and lane.target == nil) then
+		return false, false
+	end
+	return headStuck(lane, {})
 end
 
 -- Whether something whose turn is still to come will hand an item to `target` if nothing else does first.

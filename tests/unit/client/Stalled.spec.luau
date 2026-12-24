@@ -170,10 +170,10 @@ describe("a quest that has stopped", function()
 		expect(isTold(329)).toBe(false)
 		expect(isTold(330)).toBe(true)
 		-- And only the last few.
-		for at = 301, 301 + Stalled.GAPS do
+		for at = 331, 331 + Stalled.GAPS do
 			stalled:sold(at, "sunstone_ore", 2)
 		end
-		expect(isTold(303 + Stalled.GAPS)).toBe(true)
+		expect(isTold(333 + Stalled.GAPS)).toBe(true)
 	end)
 
 	it("goes before a quest's own step that only sends the player to where the item is made", function()

@@ -7,10 +7,13 @@ local kit = require("../build/kit")
 local place = require("../../place")
 
 local Content = place.load("src/shared/content/Content")
+local Grid = place.load("src/shared/sim/Grid")
 local Kinds = place.load("src/client/factory/Kinds")
 local Mend = place.load("src/client/guide/Mend")
 local Orient = place.load("src/client/build/Orient")
+local Ports = place.load("src/client/build/Ports")
 local Preview = place.load("src/client/build/Preview")
+local Sources = place.load("src/shared/rules/Sources")
 local Spot = place.load("src/client/build/Spot")
 local Stalled = place.load("src/client/guide/Stalled")
 local Supply = place.load("src/client/guide/Supply")
@@ -242,6 +245,99 @@ function mending.spoil(world: any, kind: Kind, random: Random, only: { [number]:
 	return nil
 end
 
+-- Joins one line to another, as a player may who runs a Belt on to the next: by a Splitter or a Sorter in it ("splitter",
+-- "sorter"), or by taking a Belt out and going on from there ("belt"). Returns what, or nil when there is no way.
+export type Join = "splitter" | "sorter" | "belt"
+mending.JOINS = { "splitter", "sorter", "belt" } :: { Join }
+
+function mending.join(world: any, kind: Join, random: Random): string?
+	local belts: { any } = {}
+	world:forEachBuilding(1, function(building)
+		if building.typeId == "belt" then
+			table.insert(belts, building)
+		end
+	end)
+	table.sort(belts, function(a, b)
+		return a.id < b.id
+	end)
+	local preview = Preview.new(world, 1)
+	for _ = 1, 60 do
+		if #belts == 0 then
+			return nil
+		end
+		local at = table.remove(belts, random(#belts)) :: any
+		local lane = (world:run(1, at.id) :: any)[1]
+		local own: { [number]: boolean } = {}
+		for _, one in world:run(1, at.id) :: any do
+			own[one.building.id] = true
+		end
+		if lane == nil or not Ports.fedFrom(preview.layout, at.floor, at.x, at.z, (at.rot + 2) % 4) then
+			continue
+		end
+		-- Out of its side over empty cells, to the first belt of another line that takes one.
+		local dir = (at.rot + (if random(2) == 1 then 1 else 3)) % 4
+		local seen: { [number]: boolean } = {}
+		local x, z = Ports.beside(at.x, at.z, dir)
+		if not Spot.check(preview, "belt", at.floor, x, z, kit.S) then
+			continue
+		end
+		local queue: { any } = { { x = x, z = z } }
+		seen[Grid.cell(x, z)] = true
+		local path: { any }? = nil
+		local nextUp = 1
+		while path == nil and nextUp <= #queue do
+			local cell = queue[nextUp]
+			nextUp += 1
+			for turn = 0, 3 do
+				local toX, toZ = Ports.beside(cell.x, cell.z, turn)
+				if path or not Grid.inBounds(toX, toZ) or seen[Grid.cell(toX, toZ)] then
+					continue
+				end
+				local there = preview:at(at.floor, toX, toZ)
+				if there == nil then
+					if Spot.check(preview, "belt", at.floor, toX, toZ, kit.S) then
+						seen[Grid.cell(toX, toZ)] = true
+						table.insert(queue, { x = toX, z = toZ, from = cell })
+					end
+				elseif
+					there.typeId == "belt"
+					and not own[there.id]
+					and Ports.accepts(preview.layout, at.floor, toX, toZ, turn)
+				then
+					local way: { any } = { { x = toX, z = toZ } }
+					local back: any = cell
+					while back do
+						table.insert(way, 1, { x = back.x, z = back.z })
+						back = back.from
+					end
+					path = way
+				end
+			end
+		end
+		if path == nil then
+			continue
+		end
+		local commands: { any } = { { kind = "Remove", id = at.id } }
+		local place: any =
+			{ kind = "Place", typeId = kind, floor = at.floor, x = at.x, z = at.z, rot = at.rot, tier = at.tier }
+		if kind == "belt" then
+			place.rot = dir
+		elseif kind == "sorter" then
+			-- For something else than what goes on, half of the time.
+			local item = if lane.n > 0 then lane.dat[1] % VARIANT else 1
+			place.config = if random(2) == 1 then item else random(#Content.items)
+		end
+		table.insert(commands, place)
+		for _, command in Mend.lay(preview, at.floor, path :: any) do
+			table.insert(commands, command)
+		end
+		kit.apply(world, commands)
+		local last = (path :: any)[#path :: any]
+		return `{kind} at {at.floor} {at.x},{at.z} to {last.x},{last.z}`
+	end
+	return nil
+end
+
 -- Puts a part down where the guide says, the way build mode turns it.
 local function put(world: any, fix: any, x: number, z: number, config: number?)
 	local preview = Preview.new(world, 1)
@@ -415,6 +511,108 @@ function mending.follow(world: any, items: { string }, options: any, random: Ran
 		end
 		mending.run(world, CLEAR_TICKS)
 	end
+end
+
+-- What came of doing all that the guide says for a while: each step, and how often it came up, the last that is not one to
+-- carry out by itself, how many sold, and the longest that nothing sold and nothing was said, in seconds.
+export type Obeyed = {
+	steps: { string },
+	times: { [string]: number },
+	told: string?,
+	locked: string?,
+	sales: number,
+	last: number,
+	silent: number,
+}
+
+-- How long the player takes to do as the card says.
+local ACT_SECONDS = 3
+
+-- Leaves a factory running for a while with the guide on, as Guide has it, for a player who does each thing it says and
+-- nothing else.
+function mending.obey(world: any, items: { string }, options: any, seconds: number, random: Random): Obeyed
+	local obeyed: Obeyed = { steps = {}, times = {}, told = nil, locked = nil, sales = 0, last = 0, silent = 0 }
+	local wanted: { [string]: boolean } = {}
+	for _, item in items do
+		wanted[item] = true
+	end
+	local stalled = mending.stalled()
+	local built = 0
+	local showing: string? = nil
+	local since, spokeAt = 0, 0
+	world:drainStats(1)
+	for tick = 1, seconds * 10 do
+		world:stepPlot(1)
+		local now = tick / 10
+		for _, event in world:drainStats(1).events do
+			if event.kind == "Sold" then
+				stalled:sold(now, event.item, built)
+				if wanted[event.item] then
+					obeyed.sales += 1
+					obeyed.last = now
+				end
+			end
+		end
+		stalled:count(now, "quest", obeyed.sales)
+		if tick % 2 == 1 then
+			continue
+		end
+		local preview = Preview.new(world, 1)
+		local fix = stalled:look(now, `{built}`, preview, items, function()
+			return {
+				preview = preview,
+				options = {
+					knows = options.knows,
+					has = options.has,
+					floors = options.floors,
+					standing = options.standing,
+					jams = world:jams(1),
+					carries = function(id: number): string?
+						return world:carries(1, id, wanted)
+					end,
+				},
+			}
+		end, function(id: number): boolean
+			return world:isJammed(1, id)
+		end)
+		local name = if fix then where(fix) else nil
+		if name ~= showing then
+			showing, since = name, now
+			if name then
+				table.insert(obeyed.steps, name)
+				obeyed.times[name] = (obeyed.times[name] or 0) + 1
+				local from = if fix.item then Sources.layerOf(fix.item) else nil
+				if (fix.pick and not options.has(fix.pick)) or (from and from > options.floors) then
+					obeyed.locked = name
+				end
+			end
+		end
+		if fix then
+			spokeAt = now
+			if now - since >= ACT_SECONDS then
+				local isDone = true
+				if isExact(fix) then
+					mending.act(world, fix, random, function()
+						return (mending.ask(world, items, options))
+					end)
+				elseif fix.id == "place_machine" then
+					isDone = putAnywhere(world, fix, random)
+				elseif fix.id == "place_lift" then
+					isDone = liftDown(world, fix, random)
+				else
+					isDone = false
+				end
+				if not isDone then
+					obeyed.told = name
+				elseif fix.id ~= "clear_belt" then
+					built += 1
+				end
+				since = now
+			end
+		end
+		obeyed.silent = math.max(obeyed.silent, now - math.max(obeyed.last, spokeAt))
+	end
+	return obeyed
 end
 
 -- What is unlocked by a quest, as Mend asks for it.

@@ -39,8 +39,9 @@ export type Node = {
 	walls: { Building },
 	refusers: { Building },
 	open: boolean,
-	-- Behind something that goes on once a machine is brought what it lacks.
-	waits: boolean?,
+	-- Behind something that goes on once a machine is brought what it lacks: that item, and the machines right in front that
+	-- would take it.
+	waits: { item: string, by: { Building } }?,
 }
 
 -- A recipe, as in the shared content.
@@ -235,7 +236,21 @@ local function follow(
 		if held[Supply.lane(node)] then
 			continue
 		elseif jam and jam ~= node.item then
-			node.waits = jam ~= true
+			if jam ~= true then
+				local by: { Building } = {}
+				for _, start in Trace.ahead(preview, building, node.came) do
+					local there = if Grid.inBounds(start.x, start.z)
+						then preview:at(start.floor, start.x, start.z)
+						else nil
+					if there and Kinds.of[there.typeId] == "machine" then
+						of(there.typeId)
+						if uses[there.typeId][jam] then
+							table.insert(by, there)
+						end
+					end
+				end
+				node.waits = { item = jam, by = by }
+			end
 			continue
 		end
 		local kind = Kinds.of[building.typeId]
@@ -311,6 +326,19 @@ local function heldIn(run: Run, options: Options): { [any]: boolean }
 			options.rest()
 		end
 	end
+	-- Whether what a node waits behind goes on: not when none of those machines is brought the rest of what it takes.
+	local function goesOn(waits: { item: string, by: { Building } }): boolean
+		for _, machine in waits.by do
+			for _, recipe in (run.fired[machine] or {}) :: { Recipe } do
+				for _, input in recipe.inputs do
+					if input.item == waits.item then
+						return true
+					end
+				end
+			end
+		end
+		return #waits.by == 0
+	end
 	for _, node in run.nodes do
 		node.open = false
 	end
@@ -326,7 +354,7 @@ local function heldIn(run: Run, options: Options): { [any]: boolean }
 			outOf[machine] = list
 			table.insert(list, node)
 		end
-		if node.ends or node.waits then
+		if node.ends or (node.waits and goesOn(node.waits)) then
 			open(node)
 		end
 	end
