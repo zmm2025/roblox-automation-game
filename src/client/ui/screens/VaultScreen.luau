@@ -10,6 +10,7 @@ local RunService = game:GetService("RunService")
 local Comfort = require("../../state/Comfort")
 local Button = require("../components/Button")
 local Cues = require("../../play/Cues")
+local Heap = require("../components/Heap")
 local Icon = require("../components/Icon")
 local Label = require("../components/Label")
 local Motion = require("../Motion")
@@ -254,6 +255,7 @@ local function View(vault: Store.Vault, present: () -> boolean): any
 				Position = UDim2.fromScale(0.5, 0.5),
 				Size = UDim2.fromScale(1, 1),
 				BackgroundTransparency = 1,
+				Heap.mark(),
 				pileScale,
 				pile,
 			}),
