@@ -481,22 +481,22 @@ describe("resyncing", function()
 		session:run(1)
 	end)
 
-	it("is only worked out as often as the limits let a player ask", function()
+	it("is only sent as often as the limits let a player ask", function()
 		for _, case in { { name = "Subscribe", most = 21 }, { name = "RequestResync", most = 7 } } do
 			local session = place.start()
 			local player = newPlayer(session)
 			session:run(3)
-			local world = session.server(SIM_SERVICE).world()
-			local snapshot, taken = world.snapshot, 0
-			world.snapshot = function(...)
-				taken += 1
-				return snapshot(...)
+			local message = session.server("build/net/Server").PlotSnapshot
+			local fire, sent = message.fire, 0
+			message.fire = function(...)
+				sent += 1
+				fire(...)
 			end
 			for _ = 1, 40 do
 				player.client("build/net/Client")[case.name].fire({ plot = 1 })
 				session:run(0.1)
 			end
-			expect(taken > 0 and taken <= case.most).toBe(true)
+			expect(sent > 0 and sent <= case.most).toBe(true)
 		end
 	end)
 
