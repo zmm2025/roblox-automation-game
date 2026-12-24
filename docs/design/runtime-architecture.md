@@ -206,7 +206,7 @@ Players leave the game running for hours, so nothing that comes and goes may lea
 - **A pool keeps parts, not what they were used for.** A spare in `Items` lets go of its plot, as a plot that is sent again is a new one.
 - **A cache of lines that players' numbers go into has a cap** (`ui/Measure`).
 
-`tests/uikit.luau` runs the real UI under Lune on stand-in Instances that are kept and let go of by Roblox's rules. `ScreenLeaks`, `HudLeaks` and `LongSession` use it to open, close and repeat things, and fail if one Instance is left. A new screen goes in the list in `ScreenLeaks`, and a new thing that comes and goes on the HUD in `HudLeaks`.
+`tests/uikit.luau` runs the real UI under Lune on stand-in Instances that are kept and let go of by Roblox's rules. `ScreenLeaks`, `HudLeaks` and `LongSession` use it to open, close and repeat things, and fail if one Instance is left, or one function that still runs every frame or on input. A new screen goes in the list in `ScreenLeaks`, and a new thing that comes and goes on the HUD in `HudLeaks`.
 
 ### 4.3 Build mode
 

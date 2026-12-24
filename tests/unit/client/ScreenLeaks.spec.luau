@@ -26,15 +26,18 @@ local function mount(ui: any, component: () -> any): any
 	return gui
 end
 
--- How many more Instances there are after doing something many times than after doing it once.
-local function growth(ui: any, times: number, action: () -> ()): number
+-- How many more Instances, and functions listening to every frame or to input, there are after doing something many times
+-- than after doing it once.
+local function growth(ui: any, times: number, action: () -> ()): { instances: number, listeners: number }
 	action()
-	local before = ui.count()
+	local instances, listeners = ui.count(), ui.listeners()
 	for _ = 1, times do
 		action()
 	end
-	return ui.count() - before
+	return { instances = ui.count() - instances, listeners = ui.listeners() - listeners }
 end
+
+local NOTHING = { instances = 0, listeners = 0 }
 
 describe("screens leave nothing behind when closed", function()
 	-- Opened fewer times, as they are big. One left behind each time shows as well after ten as after a hundred.
@@ -51,7 +54,7 @@ describe("screens leave nothing behind when closed", function()
 				drawn = #ui.inside(gui)
 				Store.screen(nil)
 				ui.run(0.5)
-			end)).toBe(0)
+			end)).toEqual(NOTHING)
 			-- It was there while it was open, and it isn't now.
 			expect(drawn > 50).toBe(true)
 			expect(#ui.inside(gui)).toBe(0)
@@ -69,7 +72,7 @@ describe("screens leave nothing behind when closed", function()
 				Store.codexFocus(item)
 				ui.run(0.05)
 			end
-		end)).toBe(0)
+		end)).toEqual(NOTHING)
 	end)
 end)
 
@@ -93,7 +96,7 @@ describe("build mode", function()
 		expect(growth(ui, TIMES, function()
 			pick("sorter")
 			pick(nil)
-		end)).toBe(0)
+		end)).toEqual(NOTHING)
 	end)
 end)
 

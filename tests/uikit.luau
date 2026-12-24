@@ -75,8 +75,9 @@ function uikit.new(stubs: { [string]: any }?): any
 		table.insert(sleepers, { at = at, thread = thread })
 	end)
 
-	-- Every Instance there is.
+	-- Every Instance there is, and how many there have ever been.
 	local alive: { [Core]: boolean } = {}
+	local made = 0
 	-- The handle scripts have to each, if any still has one.
 	local handles: { [Core]: any } = setmetatable({}, { __mode = "v" }) :: any
 	local cores: { [any]: Core } = setmetatable({}, { __mode = "k" }) :: any
@@ -245,6 +246,7 @@ function uikit.new(stubs: { [string]: any }?): any
 		local core: Core =
 			{ class = class, properties = {}, parent = nil, children = {}, signals = {}, isRoot = isRoot == true }
 		alive[core] = true
+		made += 1
 		return handleOf(core)
 	end
 
@@ -285,14 +287,17 @@ function uikit.new(stubs: { [string]: any }?): any
 	end
 
 	local heartbeat, preRender = newSignal(), newSignal()
+	-- GuiService's, made as they are asked for.
+	local guiChanges: { [string]: any } = {}
 	local remote = {
 		OnClientEvent = newSignal(),
 		FireServer = function() end,
 	}
 	local services: { [string]: any } = {
 		GuiService = {
-			GetPropertyChangedSignal = function()
-				return newSignal()
+			GetPropertyChangedSignal = function(_, name: string)
+				guiChanges[name] = guiChanges[name] or newSignal()
+				return guiChanges[name]
 			end,
 		},
 		HttpService = {},
@@ -432,6 +437,26 @@ function uikit.new(stubs: { [string]: any }?): any
 		local count = 0
 		for _ in alive do
 			count += 1
+		end
+		return count
+	end
+
+	-- How many Instances have been made so far, whether or not they are still there.
+	function ui.made(): number
+		return made
+	end
+
+	-- How many functions listen to what outlives every window: each frame, the player's input and GuiService. One that a
+	-- closed window leaves behind goes on running, even if it keeps no Instance.
+	function ui.listeners(): number
+		local count = 0
+		for _, signal in
+			{ heartbeat, preRender, services.UserInputService.InputBegan, services.UserInputService.InputEnded }
+		do
+			count += signal.count()
+		end
+		for _, signal in guiChanges do
+			count += signal.count()
 		end
 		return count
 	end

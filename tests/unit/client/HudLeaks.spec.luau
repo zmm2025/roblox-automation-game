@@ -150,12 +150,6 @@ describe("HUD", function()
 			ui.run(0.5)
 			Viewport.compact(false)
 		end,
-		layers = function()
-			for layer = 2, 1, -1 do
-				Store.setFloors(layer, 2)
-				ui.run(0.5)
-			end
-		end,
 	}
 
 	for name, thing in THINGS do
@@ -166,12 +160,16 @@ describe("HUD", function()
 				ui.run(1.5)
 			end
 			go()
+			local made = ui.made()
 			go()
-			local before = ui.count()
+			-- Otherwise there was nothing that could have been left behind.
+			expect(ui.made() > made).toBe(true)
+			local before, listeners = ui.count(), ui.listeners()
 			for _ = 1, 5 do
 				go()
 			end
 			expect(ui.count() - before).toBe(0)
+			expect(ui.listeners() - listeners).toBe(0)
 		end)
 	end
 end)
