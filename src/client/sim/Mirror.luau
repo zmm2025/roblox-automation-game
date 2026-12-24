@@ -28,6 +28,8 @@ export type Mirror = typeof(setmetatable(
 		listener: Listener,
 		-- The last tick to run, or nil before the first snapshot.
 		tick: number?,
+		-- The tick that its last snapshot was of.
+		loadedAt: number,
 		-- What to run on ticks to come, and what the server's hashes were.
 		commands: { [number]: { Types.Command } },
 		hashes: { [number]: number },
@@ -50,6 +52,7 @@ function Mirror.new(world: Sim.World, plotIndex: number, listener: Listener): Mi
 		world = world,
 		listener = listener,
 		tick = nil :: number?,
+		loadedAt = 0,
 		commands = {},
 		hashes = {},
 		fresh = nil :: any,
@@ -72,6 +75,7 @@ end
 local function load(self: Mirror, tick: number, data: buffer)
 	self.world:restore(self.plotIndex, data)
 	self.tick = tick
+	self.loadedAt = tick
 	self.fresh = nil
 	self.fastForward = true
 	self.outOfStep = false
@@ -94,7 +98,8 @@ end
 -- Takes the plot's state at the end of a tick.
 function Mirror.hearSnapshot(self: Mirror, tick: number, data: buffer)
 	local ahead = tick - (self.tick or tick)
-	if ahead <= 0 or ahead > SyncConfig.DELAY.most then
+	-- Further on than any delay, and this copy has fallen behind.
+	if ahead <= 0 or ahead > SyncConfig.DELAY.slowest then
 		load(self, tick, data)
 	else
 		-- What is on screen will get there in a moment, and switching then doesn't show.
@@ -161,6 +166,10 @@ function Mirror.advance(self: Mirror, target: number)
 		return
 	end
 	local due = target - tick
+	-- Unless it was only loaded that far ahead, and waits: with a long delay a snapshot is much newer than what is played.
+	if due <= -SyncConfig.AHEAD_TICKS and tick > self.loadedAt then
+		self.outOfStep = true
+	end
 	local most = STEPS.normal
 	if self.fastForward then
 		most = STEPS.fastForward
