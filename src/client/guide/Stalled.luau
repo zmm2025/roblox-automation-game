@@ -67,8 +67,9 @@ Stalled.SLOW_TIMES = 1.5
 Stalled.GAPS = 20
 -- What is still on its way to be sold counts as selling for no longer than this after the last that was.
 Stalled.COMING_SECONDS = 120
--- How long after one look comes the next.
+-- How long after one look comes the next, and the most that grows to while nothing is built and the answer stays the same.
 Stalled.AGAIN_SECONDS = 5
+Stalled.MOST_AGAIN_SECONDS = 40
 
 -- How often the same thing is said in the same place, and to clear a belt that what waits there will come to again. That is
 -- forgotten once the quest has gone on for so long without a word, but for such a belt.
@@ -133,6 +134,7 @@ function Stalled.new(sliceSeconds: number, clock: (() -> number)?): Stalled
 	local jobKey: string? = nil
 	local foundKey: string? = nil
 	local foundAt = -math.huge
+	local again = Stalled.AGAIN_SECONDS
 	local fix: Mend.Fix? = nil
 	local earns = true
 	local paces: { [string]: Pace } = {}
@@ -230,7 +232,7 @@ function Stalled.new(sliceSeconds: number, clock: (() -> number)?): Stalled
 			-- It was about what was built before.
 			job, jobKey = nil, nil
 		end
-		if job == nil and (foundKey ~= key or now - foundAt >= Stalled.AGAIN_SECONDS) then
+		if job == nil and (foundKey ~= key or now - foundAt >= again) then
 			job, jobKey =
 				Slices.new(function(rest): any
 					local asked = ask()
@@ -253,9 +255,12 @@ function Stalled.new(sliceSeconds: number, clock: (() -> number)?): Stalled
 			if result then
 				fix, earns = result[1], result[3]
 			end
+			local name = if fix then nameOf(fix, preview) else nil
+			again = if name and name == saying and foundKey == key
+				then math.min(again * 2, Stalled.MOST_AGAIN_SECONDS)
+				else Stalled.AGAIN_SECONDS
 			foundKey, foundAt = key, now
 			job, jobKey = nil, nil
-			local name = if fix then nameOf(fix, preview) else nil
 			if fix and name and name ~= saying then
 				times[name] = (times[name] or 0) + 1
 				forGood[name] = fix.again == true

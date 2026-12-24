@@ -2011,6 +2011,15 @@ local function unjam(look: Look, jams: { Building }, waiting: { [Building]: stri
 			end
 		end
 	end
+	-- With nothing to be done about any of them, at least where it stops.
+	for _, belt in jams do
+		for _, node in (look.at[belt.id] or {}) :: { Node } do
+			local at = node.into[1] or node.refusers[1]
+			if look.noted == nil and at then
+				look.noted = { item = waiting[belt], at = at }
+			end
+		end
+	end
 	return stuckAt(look)
 end
 

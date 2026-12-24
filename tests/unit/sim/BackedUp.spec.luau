@@ -6,7 +6,7 @@ local harness = require("../../harness")
 local simkit = require("../../simkit")
 
 local describe, it, expect = harness.describe, harness.it, harness.expect
-local E, S = simkit.E, simkit.S
+local N, E, S, W = simkit.N, simkit.E, simkit.S, simkit.W
 local put = simkit.put
 
 -- A drill on a belt into a Forge, which sells what it makes. `drill` and `forge` are their tiers.
@@ -181,6 +181,32 @@ describe("what waits at a machine for good", function()
 		expect(ever(forge, "bar")).toBe(true)
 		expect(ever(simkit.id(world, 12, 8), "bar")).toBe(true)
 		expect(world:carries(1, 9_999, { ore = true })).toBe(nil)
+	end)
+
+	-- With the belts at its side full of the same, the line stopped and nothing was said.
+	it("is what a Splitter can't send another way, as that is stuck too", function()
+		local belts = { put("belt", 13, 5, E), put("belt", 14, 5, E) }
+		local sides: { [string]: { any } } = {
+			refused = { put("cracker", 15, 5, E) },
+			nowhere = {},
+			round = { put("belt", 15, 5, N), put("belt", 15, 4, W), put("belt", 14, 4, S) },
+		}
+		for name, side in sides do
+			local world = parted("ore", "splitter", nil, "cracker", simkit.join(belts, side))
+			simkit.steps(world, 600)
+			expect(`{name}: {string.find(said(world), "true ore false") ~= nil}`).toBe(`{name}: true`)
+			expect(world:isJammed(1, simkit.id(world, 12, 5))).toBe(true)
+		end
+		-- Full, but going on.
+		local world = parted("ore", "splitter", nil, "cracker", {
+			put("belt", 13, 5, E),
+			put("belt", 14, 5, E),
+			put("forge", 15, 5, E),
+			put("portal", 17, 5, S),
+		})
+		expect((saidIn(world))).toBe("")
+		expect(world:isJammed(1, simkit.id(world, 12, 5))).toBe(false)
+		expect(world:isJammed(1, 9_999)).toBe(false)
 	end)
 
 	it("is said once for a Splitter that two machines refuse", function()

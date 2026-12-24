@@ -141,9 +141,16 @@ local function refuses(target: Node, item: number, seen: { [Lane]: boolean }): (
 		if seen[lane] then
 			-- Round and round, and full all the way.
 			return true, false
-		elseif accepts(lane, item) or lane.pos[1] < lane.length then
+		elseif accepts(lane, item) then
 			return false, false
-		elseif lane.op == LANE and lane.target == nil then
+		end
+		local on = if lane.op == LANE then lane.target else nil
+		if lane.pos[1] < lane.length then
+			-- On its way there, unless it already waits for room on the next one, as all of them do in a full loop.
+			if on == nil or on.op > SPLITTER or accepts(on, lane.dat[1] % VARIANT) then
+				return false, false
+			end
+		elseif lane.op == LANE and on == nil then
 			return true, false
 		end
 		return headStuck(lane, seen)
