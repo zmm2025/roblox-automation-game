@@ -29,6 +29,7 @@ local Store = require("../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Text = require(ReplicatedStorage.Shared.util.Text)
 local Visuals = require(ReplicatedStorage.Shared.content.Visuals)
+local Wording = require("../ui/Wording")
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
 
 local Finale = {}
@@ -502,7 +503,7 @@ function Finale.recored(shards: number, recores: number)
 	task.delay(RECORE_WAIT, function()
 		local grew = plotIndex ~= nil and CoreTier.isPending(plotIndex)
 		local note = if grew then Strings.recore.doneGrew else Strings.recore.done
-		local name = Text.fill(Strings.recore.gain, { count = shards })
+		local name = Wording.shards(shards)
 		Store.celebrate(Text.fill(Strings.recore.count, { count = recores }), name, { "recore" }, note)
 		task.delay(1, function()
 			Store.toast(Strings.recore.blueprintsReady, "info", "copy")
