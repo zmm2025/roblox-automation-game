@@ -344,7 +344,7 @@ local function Row(id: string, order: number, layout: typeof(REGULAR)): any
 						else NumberFormat.commas(cost.amount)
 				end,
 				color = function()
-					return if maxed() or affordable() then Theme.colors.white else Theme.colors.danger
+					return if maxed() or affordable() then Theme.colors.white else Theme.colors.short
 				end,
 			}),
 		}),

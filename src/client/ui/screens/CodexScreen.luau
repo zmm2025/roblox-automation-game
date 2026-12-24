@@ -117,9 +117,10 @@ local COMPACT = {
 	useIcon = 34,
 }
 
--- A card that has nothing to show yet.
-local DARK: Theme.Fill =
-	{ top = Color3.fromHex("#2a2050"), bottom = Color3.fromHex("#1b1438"), lip = Color3.fromHex("#0f0a24") }
+-- The tile behind something not found yet: one flat slate, which leaves colour and shine to what has been found, and just
+-- light enough for a dark shape to be seen on it.
+local SLATE = Color3.fromHex("#59608F")
+local UNFOUND: Theme.Fill = { top = SLATE, bottom = SLATE, lip = Theme.fills.disabled.lip }
 -- How see-through a family's strip is, and its edge: enough to group the cards, not enough to compete with them.
 local FAMILY_FILL = 0.72
 local FAMILY_EDGE = 0.15
@@ -137,6 +138,8 @@ local LOCKED: Theme.Fill =
 	{ top = Color3.fromHex("#3d3263"), bottom = Color3.fromHex("#271f45"), lip = Color3.fromHex("#150A2B") }
 -- What a dark shape of something not found yet is tinted.
 local SILHOUETTE = Color3.fromHex("#0c0820")
+-- The mark of a variant not found yet, on the card of an item that has been.
+local MISSING = Theme.fills.disabled.top:Lerp(Theme.colors.muted, 0.5)
 -- The plain variant's mark.
 local PLAIN: Theme.Rarity = { color = Color3.fromHex("#f2ecff"), symbol = "circle" }
 -- How long one pulse of a variant's glow takes, how much it grows, and how see-through its glow is at its faintest and
@@ -202,6 +205,12 @@ return function(): any
 	end)
 	local function counts(): (number, number)
 		return Codex.count(Store.codexBook())
+	end
+
+	-- Whether anything of an item has been found.
+	local function isKnown(item: string): boolean
+		local card = cards()[item]
+		return card ~= nil and card.known
 	end
 
 	-- What the current quests ask for by name, as a key that only changes when they ask for something else.
@@ -689,7 +698,10 @@ return function(): any
 				Icon({
 					name = mark.symbol,
 					size = size * 0.8,
-					color = Theme.colors.track,
+					-- As dark as the shape on a card with nothing found, and pale on a violet one with something.
+					color = function()
+						return if isKnown(item) then MISSING else SILHOUETTE
+					end,
 					Visible = function()
 						return not found()
 					end,
@@ -746,8 +758,7 @@ return function(): any
 
 	local function Card(item: string, order: number): any
 		local function known(): boolean
-			local card = cards()[item]
-			return card ~= nil and card.known
+			return isKnown(item)
 		end
 		local function named(): boolean
 			return seen(item).named
@@ -777,7 +788,10 @@ return function(): any
 			radius = layout.card * 0.18,
 			lip = if layout == COMPACT then 3 else 5,
 			fill = function()
-				return if known() then Theme.fills.panelDeep else DARK
+				return if known() then Theme.fills.panel else UNFOUND
+			end,
+			plain = function()
+				return not known()
 			end,
 			strokeColor = function()
 				return if isSelected() then Theme.colors.gold else Theme.colors.ink
@@ -794,6 +808,20 @@ return function(): any
 				end),
 			} :: { any },
 
+			-- The bright rim of a card with something found.
+			New("Frame")({
+				Name = "Rim",
+				BackgroundTransparency = 1,
+				Size = UDim2.fromScale(1, 1),
+				Visible = known,
+				Shape.corner(layout.card * 0.18),
+				New("UIStroke")({
+					ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+					BorderStrokePosition = Enum.BorderStrokePosition.Inner,
+					Color = Theme.fills.purple.top,
+					Thickness = 2,
+				}),
+			}),
 			Icon({
 				name = item,
 				size = layout.cardIcon,
@@ -1391,7 +1419,10 @@ return function(): any
 			face.Size = tileSize
 			face.radius = size * 0.22
 			face.lip = if compact then 2 else 4
-			face.fill = if itemSeen and itemSeen.found then Theme.fills.panel else DARK
+			face.fill = if itemSeen and itemSeen.found then Theme.fills.panel else UNFOUND
+			face.plain = function()
+				return itemSeen == nil or not itemSeen.found
+			end
 			face.stroke = Theme.stroke.medium
 			face.tooltip = name
 			face.onActivated = function()
@@ -1408,7 +1439,7 @@ return function(): any
 				table.insert(face, Shape.fill(Theme.fills.orange))
 				table.insert(face, Shape.outline(Theme.stroke.medium))
 			else
-				table.insert(face, Shape.fill(Theme.fills.panel))
+				table.insert(face, Shape.fill(if itemSeen and itemSeen.found then Theme.fills.panel else UNFOUND))
 				table.insert(face, Shape.outline(Theme.stroke.thick, Theme.colors.gold))
 			end
 			tile = New("Frame")(face)
@@ -1514,7 +1545,7 @@ return function(): any
 				then Strings.recipes.boosted
 				else Text.fill(Strings.recipes.boostedNote, { boosted = Strings.recipes.boosted, note = note })
 		end
-		-- One a quest has yet to unlock is faded, and says which quest.
+		-- One a quest has yet to unlock has a lock, and says which quest. It isn't faded, as that would hide its dark shapes.
 		local locked = way.locked == true
 		if locked then
 			local when = if way.unlockLayer
@@ -1523,10 +1554,10 @@ return function(): any
 			note = if note == "" then when else Text.fill(Strings.recipes.boostedNote, { boosted = note, note = when })
 		end
 
-		-- clip: its padding, and the room beside each part in its column, are wider than the outlines and badges reach.
-		return New(if locked then "CanvasGroup" else "Frame")({
+		local lockRoom = if locked then layout.wayNote + 8 else 0
+
+		return New("Frame")({
 			Name = `Way{order}`,
-			GroupTransparency = if locked then 0.45 else nil,
 			LayoutOrder = 10 + order,
 			BackgroundColor3 = Theme.colors.white,
 			BackgroundTransparency = 0.9,
@@ -1542,16 +1573,29 @@ return function(): any
 			New("UIListLayout")({ SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 4) }),
 			if note == ""
 				then nil
-				else Label({
+				else New("Frame")({
 					Name = "Note",
 					LayoutOrder = 1,
-					Text = note,
-					size = layout.wayNote,
-					color = if way.boosted then Theme.colors.gold else Theme.colors.mint,
-					fit = true,
+					BackgroundTransparency = 1,
 					Size = UDim2.new(1, 0, 0, layout.wayNote + 4),
-					TextXAlignment = Enum.TextXAlignment.Left,
-					New("UITextSizeConstraint")({ MaxTextSize = layout.wayNote }),
+					if locked
+						then Icon({
+							name = "lock",
+							size = layout.wayNote + 4,
+							AnchorPoint = Vector2.new(0, 0.5),
+							Position = UDim2.fromScale(0, 0.5),
+						})
+						else nil,
+					Label({
+						Text = note,
+						size = layout.wayNote,
+						color = if way.boosted then Theme.colors.gold else Theme.colors.mint,
+						fit = true,
+						Position = UDim2.fromOffset(lockRoom, 0),
+						Size = UDim2.new(1, -lockRoom, 1, 0),
+						TextXAlignment = Enum.TextXAlignment.Left,
+						New("UITextSizeConstraint")({ MaxTextSize = layout.wayNote }),
+					}),
 				}),
 			New("Frame")({
 				Name = "Row",
@@ -1640,7 +1684,24 @@ return function(): any
 				if state == "known" then
 					return ItemModel({ item = item :: string, size = layout.big, turn = spin })
 				end
-				return Icon({ name = item :: string, size = layout.big, imageColor = SILHOUETTE })
+				return New("Frame")({
+					Name = "Unfound",
+					AnchorPoint = Vector2.new(0.5, 0.5),
+					Position = UDim2.fromScale(0.5, 0.5),
+					-- Its outline clear of the pane's edge and the recipe under it.
+					Size = UDim2.fromScale(0.92, 0.92),
+					BackgroundColor3 = Theme.colors.white,
+					Shape.corner(layout.big * 0.18),
+					Shape.fill(UNFOUND),
+					Shape.outline(Theme.stroke.thick),
+					Icon({
+						name = item :: string,
+						size = layout.big * 0.76,
+						imageColor = SILHOUETTE,
+						AnchorPoint = Vector2.new(0.5, 0.5),
+						Position = UDim2.fromScale(0.5, 0.5),
+					}),
+				})
 			end
 			made[key] = picture
 			return picture
