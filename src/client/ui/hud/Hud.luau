@@ -126,9 +126,13 @@ local function Layout(compact: boolean): any
 		Placed.chipsFoot(TopRow.bottom(chips()))
 	end)
 	-- While a screen is open, the guide's line or a toast goes where the row of chips is: the row is hidden then, so that
-	-- its ends don't stick out behind, and back at once when that goes, where it was.
+	-- it doesn't show behind. It stays hidden until what was there has shrunk away, and while one makes way for the next,
+	-- and is back at once when the screen closes.
+	local stripTaken = Motion.linger(function()
+		return Placed.guideOver() or Lane.toastOverScreen()
+	end, Lane.LEAVE_SECONDS + 0.05)
 	local function chipsShown(): boolean
-		return not (Placed.guideOver() or Lane.toastOverScreen())
+		return Store.screen() == nil or not stripTaken()
 	end
 	local function chipAt(id: string): () -> UDim2
 		-- Where it last was, for a chip that is on its way out.
