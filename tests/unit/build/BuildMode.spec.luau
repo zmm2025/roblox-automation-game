@@ -114,6 +114,10 @@ describe("An Item Lift in hand", function()
 		player.press("Place")
 		player.run(1)
 		expect(player.built()).toEqual({ "lift 1 4 4" })
+		player.floor = 2
+		player.Store.setFloors(2, 3)
+		player.point(4, 9)
+		expect(player.scene.ghosts[1].drop).toBe(-1)
 	end)
 end)
 
