@@ -880,7 +880,7 @@ local function checkJams(self: Bot, now: number)
 			use(self, `recipe {making}`)
 		end
 		if kind == "generator" then
-			for fuel in Content.tuning.fuels do
+			for fuel: string in Content.tuning.fuels :: { [string]: any } do
 				if self.world:inputCount(PLOT, building.id, fuel) > 0 then
 					use(self, `fuel {fuel}`)
 				end
@@ -914,7 +914,8 @@ local function noteMoment(self: Bot, now: number)
 	if active and not active.met and active.sold > 0 and active.goal.kind == "sell" then
 		onlyCounts = true
 		for _, node in Content.floors[active.layer].nodes do
-			for _, item in node.cycle or { node.item } do
+			local gives: { string } = node.cycle or { node.item }
+			for _, item in gives do
 				if Progress.counts(active.goal, item, true) then
 					onlyCounts = false
 				end
@@ -2197,7 +2198,8 @@ local function wantedBack(self: Bot): (Types.LayoutBuilding?, number, Types.Buil
 		return nil, 0, nil
 	end
 	for floor = 1, self.progress.deepest do
-		for _, entry in self.saved[floor] or {} do
+		local entries: { Types.LayoutBuilding } = self.saved[floor] or {}
+		for _, entry in entries do
 			local there = self.world:buildingAt(PLOT, floor, entry.x, entry.z)
 			local standing = there ~= nil and there.id > 0
 			-- No further than it was: past that, it is a step of the plan again.

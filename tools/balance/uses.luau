@@ -103,7 +103,7 @@ function Uses.new(): { [string]: Use }
 	end
 	add("events", "miniMeteor")
 	add("events", "rush quest")
-	for tool in HandTools do
+	for tool: string in HandTools :: { [string]: any } do
 		add("by hand", tool)
 	end
 	for _, list in Quests do

@@ -59,10 +59,12 @@ local function build(without: { [string]: boolean }): (Sim.World, { string })
 			return
 		end
 		done[each.id] = true
-		for _, id in each.replaces or {} do
+		local replaces: { string } = each.replaces or {}
+		for _, id in replaces do
 			done[id] = true
 		end
-		for _, id in each.needs or {} do
+		local needs: { string } = each.needs or {}
+		for _, id in needs do
 			carryOut(steps[id])
 		end
 		step = each.id
