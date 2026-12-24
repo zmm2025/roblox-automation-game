@@ -209,11 +209,14 @@ local function follow(
 		end
 	end
 
-	for _, each in options.only or {} do
-		add(each.building, each.item, nil, nil)
+	local only = options.only
+	if only then
+		for _, each in only do
+			add(each.building, each.item, nil, nil)
+		end
 	end
-	for _, drill in if options.only then {} else drills do
-		if not (options.paused and options.paused[drill.id]) then
+	for _, drill in drills do
+		if only == nil and not (options.paused and options.paused[drill.id]) then
 			for _, item in Feeds.digs(preview, drill) do
 				make(drill, item)
 			end

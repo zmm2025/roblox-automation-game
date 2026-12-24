@@ -388,9 +388,12 @@ function World.carries(self: World, plotId: PlotId, id: number, items: { [string
 					return all[output].id
 				end
 			end
-			for _, roll in recipe.rolls or {} do
-				if items[all[roll.item].id] then
-					return all[roll.item].id
+			local rolls = recipe.rolls
+			if rolls then
+				for _, roll in rolls do
+					if items[all[roll.item].id] then
+						return all[roll.item].id
+					end
 				end
 			end
 		end

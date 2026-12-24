@@ -340,7 +340,7 @@ describe("a quest for what another layer makes", function()
 
 	-- Its last Belts are down there, by an Item Lift, and one of them is missing.
 	local function lifted(layer: number, quest: number, item: string): (any, any, number)
-		local find = if item == "sun_prism" then crown else lineFor
+		local find: any = if item == "sun_prism" then crown else lineFor
 		local factory, line, from = find(layer, quest, item)
 		local world, made = factory.world, line[1].floor
 		local commands: { any } = {}
