@@ -26,7 +26,7 @@ node tools/studio/cli.mjs <command> [--studio <id|name>] [--timeout <ms>]
 | `save` | Saves the place, like Ctrl+S. |
 | `call <tool> [JSON \| @file \| -]` | Calls any Studio tool. `studio_id` is filled in. |
 | `tools` | Lists the tools `call` can use. |
-| `test-multiplayer --players N [--args JSON]` | Runs a server and N clients. See below. |
+| `test-multiplayer --players N [--args JSON] [--title]` | Runs a server and N clients, hidden and silent. See [Multiplayer tests](#multiplayer-tests). |
 | `align [--tolerance px] [--out x.json]` | Lists every icon and label in the playtest that is off the centre line it should share. See [Checking alignment](#checking-alignment). |
 | `hold [--stop]` | Keeps the connection to Studio open. Other commands start this in the background by themselves. |
 
@@ -113,13 +113,27 @@ wasn't already over, so click an instance path instead: that works every time.
 
 ## Multiplayer tests
 
-`test-multiplayer` returns only when a server script calls `game:GetService("StudioTestService"):EndTest(result)`, and
-prints that result. The server can read `--args` with `GetTestArgs()`. While the test runs, the server and each client
-are separate Studios in `studios`, so they can be driven with `--studio <id>`. Ending one by hand:
+`test-multiplayer` starts a server and N clients, each a Studio of its own. It returns when a server script calls `game:GetService("StudioTestService"):EndTest(result)`, and prints that result. The server can read `--args` with `GetTestArgs()`. `--timeout` is the longest the test may take, 30 minutes unless given. The clients skip the title on joining; `--title` keeps it.
+
+While the test runs, the server and each client are listed in `studios`, so they can be driven with `--studio <id>`. Ending one by hand:
 
 ```
 node tools/studio/cli.mjs exec --studio <server id> --dm Server --code 'game:GetService("StudioTestService"):EndTest("done")'
 ```
+
+The new Studios can't be seen or heard, and no extra step is needed for that:
+
+- **Hidden:** Windows puts a program on the desktop of the one that started it, so what a hidden Studio starts is hidden too. `desktop.ps1` counts such a Studio as a test's from its first moment, so nothing here takes it for the owner's.
+- **Silent:** before the test starts, `silence.luau` puts every sound in the place under a sound group at volume 0. The Studios load a copy of that place, so there is nothing to hear from the game even in one that starts unmuted. Three sounds of Roblox's own menus (the volume slider's and the screenshot shutter's) are out of a script's reach. Nothing in a test plays them, and the mute covers them. The open place gets its sound and title back afterwards, also when the test fails or runs out of time. First that Studio must say that its call to start the test is over, as until then it could still start a server. If it does not do both within 30 seconds, it is stopped and the command says so: open the place again.
+- **Watched:** `guard.ps1` runs from before the start until every added Studio has closed and none can start any more. 20 to 28 times a second it looks for a window of the test's on the owner's desktop, and for a Studio of the test's that is not muted, on any output. At the first of either it stops every Studio of the test, the one that started it included, and the command fails and says what it saw. If the owner opens Studio meanwhile, the test is stopped the same way and the command exits with code 4. It goes on looking while it stops the added Studios after a failed test. If some are still there 5 seconds after it first told one to end, it stops the one that started the test as well.
+- **Never unwatched:** the guard holds the Studio that starts the test in a Windows job object, and Windows puts everything that Studio starts into it too. When the guard ends, so does all that is in it, and the guard ends when the command does. So killing either one stops the whole test within about 2 seconds, and the Studio that ran it: open the place again. Only a guard that ends in the ordinary way leaves that Studio running.
+- **Nothing else is touched:** the guard stops and mutes only what is in that job object. It never goes by a process id, which Windows gives to another program once its own has ended.
+
+The guard sees only what the test's Studios start themselves. A window that Windows opens on their behalf, such as its error report after a crash, is another program's.
+
+The guard's last line sums up the run: `summary looks=1469 every=45ms longest=182ms windows=0 mixer=4 peak=0.0000 peakUnmuted=0.0000`. `mixer` is how many of the Studios had a place in the volume mixer, and `peak` the loudest any of them played, read before the mute.
+
+**"was not muted" on the first try:** Windows starts a program with the mute it had when it last ended. After the owner has used Studio with sound, the server and clients start unmuted, and the guard stops the test, silently. It has muted them by then, so run `dev-open.mjs` and the test again.
 
 ## Taking turns
 
@@ -152,7 +166,7 @@ pwsh -NoProfile -File tools/studio/audio.ps1 unmute
 pwsh -NoProfile -File tools/studio/audio.ps1 watch -Minutes 30
 ```
 
-It mutes only Roblox Studio in the Windows volume mixer and prints one line per Studio, such as `12024 RobloxStudioBeta muted=True volume=1.00`. `test-multiplayer` opens new Studio windows that start unmuted, so run `watch` in the background around it: it re-mutes every Studio window every 0.4 seconds. Leave Studio muted when finished, and tell the owner it is muted.
+It mutes only Roblox Studio in the Windows volume mixer and prints one line per Studio, such as `12024 RobloxStudioBeta muted=True volume=1.00`. `test-multiplayer` sees to its own Studios (see [Multiplayer tests](#multiplayer-tests)); `watch`, which mutes every Studio again every 0.4 seconds, is for anything else that starts one. Leave Studio muted when finished, and tell the owner it is muted.
 
 ## Checking alignment
 
@@ -174,7 +188,7 @@ Text aligned left or right is not expected to centre across. [align.luau](align.
 
 ## Testing shortcuts
 
-The game opens on a title, and nothing else (HUD, guide, cards) appears until Play. `play start` skips it for you by setting the `SkipTitle` attribute on the server's `workspace`; to skip it any other way (a playtest started from Studio's own button, or `test-multiplayer`), set the same attribute from a server script, or call the client's command from a server script: `ServerStorage.SimDebug:Invoke("client", player, "skipTitle")`. The `pressPlay` command presses Play, and `title` returns where it is (`phase`: loading, title, arriving or playing) and its timings. Setting `SkipTitle` in Edit mode keeps it off for every playtest of that place until the place is reopened.
+The game opens on a title, and nothing else (HUD, guide, cards) appears until Play. `play start` skips it for you by setting the `SkipTitle` attribute on the server's `workspace`; to skip it any other way (a playtest started from Studio's own button), set the same attribute from a server script, or call the client's command from a server script: `ServerStorage.SimDebug:Invoke("client", player, "skipTitle")`. The `pressPlay` command presses Play, and `title` returns where it is (`phase`: loading, title, arriving or playing) and its timings. Setting `SkipTitle` in Edit mode keeps it off for every playtest of that place until the place is reopened.
 
 In a Studio playtest, chat commands skip ahead: `/quest` meets the current quest's target and leaves it waiting to be claimed (run it again to claim it; a quest that asks for buildings on the plot, such as "5 Generators at Level 2", is un-met again within a second unless the buildings are really there, so place them first with `place`), `/layer 3` finishes and claims quests and breaks through until layer 3 opens, `/event giantGeode` starts an event now, `/away 90` acts as if 90 minutes had passed. The full list is at the top of [PlayDebug.luau](../../src/server/play/PlayDebug.luau). They do nothing in a live server.
 
@@ -202,5 +216,5 @@ The scripts in [tests/studio](../../tests/studio) run inside a playtest and prin
 - `capture` takes about 2.8 seconds a frame, so a clip made from captures is a time-lapse. The follow camera often faces the character; use `--camera` and `--look`.
 - `capture` does not draw labels set to show on top of everything, such as the break marker and the cash pop-ups. Those can only be seen in a Studio that is on screen.
 - `/quest` on a layer's last quest leaves the next layer ready, and nothing moves the character until the Break through button is pressed. `/layer` presses it for you and plays the breakthrough scene, which ends by moving the character to the new floor. Wait for it to finish before placing a character.
-- `test-multiplayer` can lose its printed result on a long run ("Request timeout"). Read the server's Output with `console --studio <server id>` while it runs, or run it again.
+- To see how a multiplayer test is getting on, read the server's Output with `console --studio <server id>` while it runs. It is gone once the test ends.
 - "The server fell behind" warnings in a playtest are usually the client: Studio runs the playtest's client and server on one thread, so a slow client frame stalls the server too. To see where the server's own time goes, set `ProbeFrames` to true on `workspace` in Edit mode before `play start` (or invoke `ServerStorage.SimDebug` with `"probe", "start"`), then `"probe", "read"` lists each frame of 0.2 s or more with the time each server stage took in it.

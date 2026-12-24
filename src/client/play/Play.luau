@@ -17,6 +17,7 @@ local Pickaxe = require("./Pickaxe")
 local PlayerState = require("./PlayerState")
 local PowerWatch = require("./PowerWatch")
 local Presence = require("../state/Presence")
+local Quests = require("./Quests")
 local Remembered = require("../state/Remembered")
 local Reveals = require("./Reveals")
 local Sales = require("./Sales")
@@ -213,6 +214,9 @@ local function addDebugCommands()
 	SimDebugClient.add("claimAll", function()
 		Net.ClaimAllRewards.fire()
 	end)
+	-- The Core Quest's two buttons: Claim, and Break through.
+	SimDebugClient.add("claimQuest", Quests.claim)
+	SimDebugClient.add("breakThrough", Quests.breakThrough)
 	-- Puts a gamepad's selection on the HUD as Select does, for checks without a controller.
 	SimDebugClient.add("focus", Focus.enter)
 end
