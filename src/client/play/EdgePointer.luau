@@ -80,8 +80,8 @@ local function newBadge(name: string, color: Color3): Pointer
 	}
 end
 
--- `taken` has where the badges placed before it this frame went, in design pixels: it moves off any of them.
-local function place(pointer: Pointer, taken: { { x: number, y: number } })
+-- `taken` has the pointers that have their places already this frame.
+local function place(pointer: Pointer, taken: { EdgeAim.Taken })
 	local badge = pointer.badge
 	local camera = workspace.CurrentCamera
 	local target = pointer.target()
@@ -98,7 +98,7 @@ local function place(pointer: Pointer, taken: { { x: number, y: number } })
 	-- Along the edges of the screen, clear of the HUD, as the guide's arrow goes: see EdgeAim.
 	local scale = Viewport.scale()
 	local free = Vide.untrack(function()
-		return Placed.free(GAP, BADGE / 2)
+		return Placed.free(GAP, BADGE / 2, taken)
 	end)
 	local relative = camera.CFrame:PointToObjectSpace(target)
 	local way = EdgeAim.way(
@@ -107,9 +107,13 @@ local function place(pointer: Pointer, taken: { { x: number, y: number } })
 		{ x = size.X / 2, y = size.Y / 2 }
 	)
 	local placed = EdgeAim.place(way, free)
-	local clear = EdgeAim.clear(placed, free, taken, BADGE + GAP)
-	table.insert(taken, clear)
-	local at = Vector2.new(clear.x, clear.y) * scale
+	if placed == nil then
+		-- No free place for it now.
+		badge.Visible = false
+		return
+	end
+	table.insert(taken, { x = placed.x, y = placed.y, half = BADGE / 2, side = placed.side })
+	local at = Vector2.new(placed.x, placed.y) * scale
 	local px = BADGE * scale
 	badge.Size = UDim2.fromOffset(px, px)
 	badge.Position = UDim2.fromOffset(at.X, at.Y)
@@ -119,8 +123,8 @@ local function place(pointer: Pointer, taken: { { x: number, y: number } })
 end
 
 local function frame()
-	local taken: { { x: number, y: number } } = {}
-	-- The guide's arrow, if it is on the edge now, goes first.
+	local taken: { EdgeAim.Taken } = {}
+	-- The guide's arrow goes first, if it is up now.
 	local guide = EdgeAim.guide
 	if guide and os.clock() - guide.at < 0.1 then
 		table.insert(taken, guide)
@@ -130,11 +134,12 @@ local function frame()
 	end
 end
 
--- Another badge, in a colour, pointing the way to whatever `target` gives while it's out of sight.
+-- Another badge, in a colour, pointing the way to whatever `target` gives while it's out of sight. It goes ahead of those
+-- there are, so the Hyper Vein's, which is always the first here, gives way to the rest.
 function EdgePointer.add(name: string, color: Color3, target: () -> Vector3?)
 	local pointer = newBadge(name, color)
 	pointer.target = target
-	table.insert(pointers, pointer)
+	table.insert(pointers, 1, pointer)
 	if gui then
 		pointer.badge.Parent = gui
 	end

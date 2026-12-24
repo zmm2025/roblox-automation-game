@@ -1,99 +1,76 @@
 --!strict
 -- Where a pointer goes for something out of view, such as the guide's arrow: on the left or right edge of the screen, or
--- along the top when it's above, and never along the bottom, where the hotbar and the build buttons are. It keeps clear
--- of every piece of the HUD that is really at its place: along the top it rides just under the row of chips in the middle
--- of the screen, under the cash and the bag on the left, and beside the quest cards on the right. At a side it stays in
--- the outer quarter of the screen, away from the character in the middle, and slides up or down past what is in its way.
+-- along the top when it's above, and never along the bottom, where the hotbar and the build buttons are.
+--
+-- One rule for all of them. A pointer goes to the free place nearest to where it would rather be, on the side its thing
+-- is on. At the left and right all of it stays in the outer quarter of the screen, and slides up or down past what is in
+-- its way. Along the top it goes under or beside what is in its way, on its own half, and never comes down to the
+-- character in the middle. Where nothing is free it goes over the guide's line or the banner, which are only read, and
+-- where that doesn't do either it isn't shown. There is one at each side at most, and two in all: who asks first is first.
+--
 -- It points the way to turn, never more than steeply up or down, so that it never reads as pointing at a button. Pure, so
 -- that it can be tested.
 --   local free = EdgeAim.clearOf(HudLayout.place(...), now, 18, 29)
 --   local placed = EdgeAim.place({ x = 0, y = 1 }, free)
---   placed.x, placed.y, placed.turn, placed.side
+--   if placed then placed.x, placed.y, placed.turn, placed.side
 
 local EdgeAim = {}
 
--- Where the guide's arrow last stood, at the edge of the screen or at a button, in design pixels, and when: the other
--- pointers move off it.
-EdgeAim.guide = nil :: { x: number, y: number, at: number }?
+export type Edge = "left" | "right" | "top"
+
+-- A pointer that has its place: its middle, half its size, and which edge it is at, if it isn't at a button instead.
+export type Taken = { x: number, y: number, half: number, side: Edge? }
+
+-- Where the guide's arrow last stood, in design pixels, and when: the other pointers go after it.
+EdgeAim.guide = nil :: (Taken & { at: number })?
 
 -- The steepest the arrow turns from flat on the left and right edges, in degrees.
 EdgeAim.STEEPEST = 50
-
 -- How much of the screen's width, at each side, a pointer at that side may be in.
 EdgeAim.OUTER = 0.25
-
--- How much each piece of the HUD matters: where there is no room for a pointer at a side, it goes over the one that
--- matters least. What is read counts for less than what is pressed. ANY is for a piece that isn't named here.
-local MATTERS = {
-	guide = 1,
-	rush = 2,
-	bag = 3,
-	cash = 4,
-	order = 5,
-	rail = 6,
-	gauge = 6,
-	gear = 7,
-	bar = 7,
-	tools = 7,
-}
-local ANY, CORNER = 6, 7
+-- How far down the screen the character's head is: a pointer along the top never comes down to it in the middle half.
+EdgeAim.HEAD = 0.35
+-- The most pointers at once.
+EdgeAim.MOST = 2
 
 -- The gap a pointer keeps from the HUD at a side, as shares of the whole of it: less where the whole of it doesn't fit.
 local SQUEEZE = { 1, 0.75, 0.5, 0.25 }
 -- How far a pointer at a side slides from half way down to stay at the very edge, as a share of the screen's height. Where
 -- that isn't enough, it goes past a piece there, such as the menu's column, if that still is in the outer part.
 local SLIDE = 1 / 6
--- The character stands in the middle third of the screen, with its head about this far down: a pointer along the top never
--- comes down to it there.
-EdgeAim.HEAD = 0.35
--- How far apart the places are that it tries, where it has to look for one.
-local STEP = 4
+-- How much further along the top it goes, in design pixels, before it goes over the guide's line or the banner.
+local DETOUR = 120
 
 export type Box = { left: number, top: number, right: number, bottom: number }
 
--- Something on the HUD, and how much it matters.
-export type Piece = Box & { matters: number }
+-- Something on the HUD, and whether a pointer may go over it: only what is just read.
+export type Piece = Box & { soft: boolean }
 
--- Where the middle of a pointer may go on the left or right edge: how far across, from where down to where, and which
--- parts of that are free.
-export type Side = { x: number, top: number, bottom: number, spans: { Span } }
-export type Span = { top: number, bottom: number }
+type Span = { top: number, bottom: number }
 
--- Where the middle of a pointer may go, so that all of it stays clear of the HUD. In one unit, such as design pixels.
+-- Where a pointer may go, in one unit, such as design pixels.
 export type Free = {
-	left: Side,
-	right: Side,
-	-- Along the top it goes from the left side's edge to the right side's, as high as it can for where it is across:
-	-- under or beside each of these.
-	middle: number,
-	top: number,
-	bottom: number,
-	under: { Box },
-	beside: { Box },
-	-- How far its middle keeps from each of them: half of it, and the gap.
-	keep: number,
+	pieces: { Piece },
+	taken: { Taken },
 	half: number,
 	gap: number,
-	-- Everything on the HUD.
-	pieces: { Piece },
-	-- What a pointer at each side keeps under: the chips along the top, or the top of the screen on the right while the
-	-- quest card is there, which the chips stay left of.
-	roof: { left: number, right: number },
 	-- The size of the screen, and how far the HUD keeps from its sides.
 	width: number,
 	height: number,
 	margin: number,
+	-- The foot of the chips along the top, and how far down a pointer reaches that points neither up nor down.
+	chips: number,
+	foot: number,
+	-- Whether the chips stay left of the quest card, so that a pointer at the right needn't keep under them.
+	card: boolean,
 }
-
--- Where another pointer's middle is.
-export type Spot = { x: number, y: number }
 
 export type Placed = {
 	-- Where the pointer's middle is, and which way it points in degrees: 0 is down, 90 is left.
 	x: number,
 	y: number,
 	turn: number,
-	side: "left" | "right" | "top",
+	side: Edge,
 }
 
 -- `angle` is in degrees from pointing right, clockwise on the screen, as atan2 gives with y down.
@@ -101,19 +78,37 @@ local function turnOf(angle: number): number
 	return angle - 90
 end
 
--- Whether a pointer with its middle there would touch something, or come closer to it than it keeps.
+-- Whether a pointer with its middle there would come closer to something than it keeps.
 local function touches(one: Box, x: number, y: number, keep: number): boolean
-	return x > one.left - keep and x < one.right + keep and y > one.top - keep and y < one.bottom + keep
+	return x > one.left - keep + 1e-6
+		and x < one.right + keep - 1e-6
+		and y > one.top - keep + 1e-6
+		and y < one.bottom + keep - 1e-6
 end
 
--- Whether a pointer with its middle there would be on another one.
-local function crowded(x: number, y: number, taken: { Spot }, apart: number): boolean
-	for _, other in taken do
-		if (x - other.x) ^ 2 + (y - other.y) ^ 2 < (apart - 0.01) ^ 2 then
-			return true
+-- From where down to where a pointer that far across is clear of the HUD.
+local function spansAt(free: Free, isLeft: boolean, x: number, keep: number, over: boolean): { Span }
+	local blocked: { Span } = {}
+	for _, one in free.pieces do
+		if not (over and one.soft) and x > one.left - keep + 1e-6 and x < one.right + keep - 1e-6 then
+			table.insert(blocked, { top = one.top - keep, bottom = one.bottom + keep })
 		end
 	end
-	return false
+	table.sort(blocked, function(a, b)
+		return a.top < b.top
+	end)
+	local spans: { Span } = {}
+	local from, foot = (if not isLeft and free.card then 0 else free.chips) + keep, free.height - keep
+	for _, one in blocked do
+		if math.min(one.top, foot) >= from then
+			table.insert(spans, { top = from, bottom = math.min(one.top, foot) })
+		end
+		from = math.max(from, one.bottom)
+	end
+	if foot >= from then
+		table.insert(spans, { top = from, bottom = foot })
+	end
+	return spans
 end
 
 -- The place in `spans` nearest to `y`.
@@ -128,202 +123,115 @@ local function nearest(spans: { Span }, y: number): number?
 	return best
 end
 
--- How far across a pointer may be at a side, from the edge inwards: at the edge, or just past something there, as long
--- as all of it stays in the outer part of the screen.
-local function columns(free: Free, isLeft: boolean, keep: number): { number }
-	-- As if everything were on the left.
-	local first = free.margin + keep
-	local found = { first }
+-- Where a pointer goes at the left or right that would rather be `wanted` down: at the very edge, or just past a piece
+-- there (see SLIDE), a little closer to the HUD where there is little room.
+local function atSide(free: Free, isLeft: boolean, wanted: number): (number?, number?)
+	local middle = (free.chips + free.foot) / 2
+	for _, over in { false, true } do
+		for _, share in SQUEEZE do
+			local keep = free.half + free.gap * share
+			-- How far across it may be, from the edge inwards, as if everything were on the left.
+			local columns = { free.margin + keep }
+			for _, one in free.pieces do
+				local x = (if isLeft then one.right else free.width - one.left) + keep
+				if x > columns[1] and x + free.half <= free.width * EdgeAim.OUTER then
+					table.insert(columns, x)
+				end
+			end
+			table.sort(columns)
+			local best: number?, spans: { Span }, shortest = nil, {}, math.huge
+			for _, column in columns do
+				local x = if isLeft then column else free.width - column
+				local found = spansAt(free, isLeft, x, keep, over)
+				-- By half way down and not by `wanted`, so that it doesn't jump in and out as the camera turns.
+				local y = nearest(found, middle)
+				if y and math.abs(y - middle) < shortest - 1e-6 then
+					best, spans, shortest = x, found, math.abs(y - middle)
+				end
+				if shortest <= free.height * SLIDE then
+					break
+				end
+			end
+			if best then
+				return best, nearest(spans, wanted)
+			end
+		end
+	end
+	return nil, nil
+end
+
+-- Where a pointer goes along the top that would rather be `wanted` across: up under the chips, or as little as it can
+-- further down or along, on its own half of the screen.
+local function atTop(free: Free, isLeft: boolean, wanted: number): (number?, number?)
+	local keep, middle = free.half + free.gap, free.width / 2
+	local top, edge = free.chips + keep, free.margin + keep
+	local from, to = if isLeft then edge else middle, if isLeft then middle else free.width - edge
+	wanted = math.clamp(wanted, from, to)
+	local columns = { wanted }
 	for _, one in free.pieces do
-		local x = (if isLeft then one.right else free.width - one.left) + keep
-		if x > first and x + free.half <= free.width * EdgeAim.OUTER and not table.find(found, x) then
-			table.insert(found, x)
-		end
+		table.insert(columns, one.left - keep)
+		table.insert(columns, one.right + keep)
 	end
-	table.sort(found)
-	for index, x in found do
-		found[index] = if isLeft then x else free.width - x
-	end
-	return found
-end
-
--- From where down to where a pointer that far across is clear of the HUD, and of the other pointers.
-local function spansAt(free: Free, isLeft: boolean, x: number, keep: number, taken: { Spot }, apart: number): { Span }
-	local blocked: { Span } = {}
-	for _, one in free.pieces do
-		if x > one.left - keep + 1e-6 and x < one.right + keep - 1e-6 then
-			table.insert(blocked, { top = one.top - keep, bottom = one.bottom + keep })
-		end
-	end
-	for _, other in taken do
-		local reach = apart * apart - (x - other.x) ^ 2
-		if reach > 0 then
-			table.insert(blocked, { top = other.y - math.sqrt(reach), bottom = other.y + math.sqrt(reach) })
-		end
-	end
-	table.sort(blocked, function(a, b)
-		return a.top < b.top
-	end)
-	local spans: { Span } = {}
-	local from, foot = (if isLeft then free.roof.left else free.roof.right) + keep, free.height - keep
-	for _, one in blocked do
-		if math.min(one.top, foot) >= from then
-			table.insert(spans, { top = from, bottom = math.min(one.top, foot) })
-		end
-		from = math.max(from, one.bottom)
-	end
-	if foot >= from then
-		table.insert(spans, { top = from, bottom = foot })
-	end
-	return spans
-end
-
-local function sideOf(x: number, spans: { Span }): Side
-	return { x = x, top = spans[1].top, bottom = spans[#spans].bottom, spans = spans }
-end
-
--- Where a pointer may be at a side: at the very edge, or just past a piece there (see SLIDE). With no room at all it comes a little closer to the HUD than it would rather, and with none even then it
--- goes over the piece that matters least, nearest to `wanted`. It never leaves the outer part of the screen.
-local function settle(free: Free, isLeft: boolean, wanted: number, taken: { Spot }, apart: number): Side
-	local middle = (free.top + free.bottom) / 2
-	for _, share in SQUEEZE do
-		local keep = free.half + free.gap * share
-		local found = columns(free, isLeft, keep)
-		-- Which one is the same whether others have places there or not, so that it doesn't jump in and out.
-		local first, shortest = 1, math.huge
-		for index, x in found do
-			local y = nearest(spansAt(free, isLeft, x, keep, {}, apart), middle)
-			local away = if y then math.abs(y - middle) else math.huge
-			if away < shortest - 1e-6 then
-				first, shortest = index, away
-			end
-			if shortest <= free.height * SLIDE then
-				break
-			end
-		end
-		table.insert(found, 1, table.remove(found, first) :: number)
-		for _, x in found do
-			local spans = spansAt(free, isLeft, x, keep, taken, apart)
-			if #spans > 0 then
-				return sideOf(x, spans)
-			end
-		end
-	end
-
-	local half = free.half
-	local found = columns(free, isLeft, free.keep)
-	local best = { x = found[1], y = wanted, matters = math.huge, covers = math.huge }
-	for _, x in found do
-		for y = (if isLeft then free.roof.left else free.roof.right) + half, free.height - half, STEP do
-			if crowded(x, y, taken, apart) then
+	local bestX: number?, bestY: number?, least = nil, nil, math.huge
+	for _, over in { false, true } do
+		for _, x in columns do
+			if x < from or x > to then
 				continue
 			end
-			local matters, covers = 0, 0
-			for _, one in free.pieces do
-				if touches(one, x, y, half) then
-					matters = math.max(matters, one.matters)
-					covers += (math.min(one.right, x + half) - math.max(one.left, x - half)) * (math.min(
-						one.bottom,
-						y + half
-					) - math.max(one.top, y - half))
-				end
-			end
-			local isBetter = matters < best.matters
-				or matters == best.matters and covers < best.covers - 1e-6
-				or matters == best.matters
-					and covers <= best.covers + 1e-6
-					and math.abs(y - wanted) < math.abs(best.y - wanted)
-			if isBetter then
-				best = { x = x, y = y, matters = matters, covers = covers }
-			end
-		end
-	end
-	return sideOf(best.x, { { top = best.y, bottom = best.y } })
-end
-
--- Where along the top a pointer goes that would rather be `x` across: as high as it can there, under what is over it on
--- the left and in the middle, and beside what is there on the right.
-local function along(free: Free, x: number): (number, number)
-	local keep = free.keep
-	local y = free.top
-	x = math.clamp(x, math.min(free.left.x, free.right.x), math.max(free.left.x, free.right.x))
-	-- Each thing moves it at most once each way, so this many looks are enough for it to settle.
-	for _ = 1, 2 * (#free.under + #free.beside) + 1 do
-		local moved = false
-		for _, one in free.beside do
-			if touches(one, x, y, keep) then
-				x, y, moved = one.left - keep, free.top, true
-			end
-		end
-		for _, one in free.under do
-			if touches(one, x, y, keep) then
-				moved = true
-				local down = one.bottom + keep
-				local isMiddle = math.abs(x - free.middle) < free.width / 6
-				if down <= free.bottom and not (isMiddle and down + free.half > free.height * EdgeAim.HEAD) then
-					y = down
-				else
-					-- No room under it: past it.
-					x, y = one.right + keep, free.top
-				end
-			end
-		end
-		if not moved then
-			break
-		end
-	end
-	return x, y
-end
-
--- `way` is which way the thing is from the middle of the screen, as seen on it: x to the right and y down.
-function EdgeAim.place(way: { x: number, y: number }, free: Free): Placed
-	-- Up, and more up than across: along the top.
-	if way.y < 0 and math.abs(way.x) <= -way.y then
-		local across = way.x / -way.y * (free.bottom - free.top) / 2
-		local x, y = along(free, free.middle + across)
-		return { x = x, y = y, turn = turnOf(math.deg(math.atan2(way.y, way.x))), side = "top" }
-	end
-	local isLeft = way.x < 0
-	local side = if isLeft then free.left else free.right
-	-- Down, or straight behind: down the side, pointing the way to turn.
-	-- How far down it goes for each pixel across. Straight up went along the top, so this is straight down.
-	local slope = if math.abs(way.x) > 1e-6 then way.y / math.abs(way.x) else math.huge
-	local half = (free.right.x - free.left.x) / 2
-	local y = if slope == math.huge then side.bottom else (free.top + free.bottom) / 2 + slope * half
-	local steepest = math.rad(EdgeAim.STEEPEST)
-	local tilt = math.clamp(math.atan(slope), -steepest, steepest)
-	local angle = if isLeft then 180 - math.deg(tilt) else math.deg(tilt)
-	return {
-		x = side.x,
-		y = nearest(side.spans, y) or side.top,
-		turn = turnOf(angle),
-		side = if isLeft then "left" else "right",
-	}
-end
-
--- Where a pointer goes when others have places already: along its edge, `apart` from each of them, to the nearest place
--- that keeps clear of the HUD too.
-function EdgeAim.clear(placed: Placed, free: Free, taken: { Spot }, apart: number): Spot
-	if not crowded(placed.x, placed.y, taken, apart) then
-		return { x = placed.x, y = placed.y }
-	end
-	if placed.side == "top" then
-		for away = STEP, free.width, STEP do
-			for _, across in { placed.x + away, placed.x - away } do
-				local x, y = along(free, across)
-				local fits = y <= free.bottom and not crowded(x, y, taken, apart)
+			-- Down past each thing in its way: each moves it once at most.
+			local y = top
+			for _ = 1, #free.pieces do
 				for _, one in free.pieces do
-					fits = fits and not touches(one, x, y, free.keep)
+					if not (over and one.soft) and touches(one, x, y, keep) then
+						y = one.bottom + keep
+					end
 				end
-				if fits then
-					return { x = x, y = y }
-				end
+			end
+			local lowest = if math.abs(x - middle) < free.width / 4
+				then free.height * EdgeAim.HEAD - free.half
+				else free.foot - keep
+			local far = math.abs(x - wanted) + (y - top) + (if over then DETOUR else 0)
+			if y <= math.max(lowest, top) and far < least - 1e-6 then
+				bestX, bestY, least = x, y, far
 			end
 		end
 	end
-	local isLeft = if placed.side == "top" then placed.x < free.middle else placed.side == "left"
-	local side = settle(free, isLeft, placed.y, taken, apart)
-	return { x = side.x, y = nearest(side.spans, placed.y) or placed.y }
+	return bestX, bestY
+end
+
+-- `way` is which way the thing is from the middle of the screen, as seen on it: x to the right and y down. Nil when the
+-- pointer isn't to be shown.
+function EdgeAim.place(way: { x: number, y: number }, free: Free): Placed?
+	local isLeft = way.x < 0
+	-- Up, and more up than across: along the top.
+	local isTop = way.y < 0 and math.abs(way.x) <= -way.y
+	local side: Edge = if isTop then "top" elseif isLeft then "left" else "right"
+	if #free.taken >= EdgeAim.MOST then
+		return nil
+	end
+	for _, other in free.taken do
+		if other.side == side then
+			return nil
+		end
+	end
+	local x: number?, y: number?
+	local angle
+	if isTop then
+		x, y = atTop(free, isLeft, free.width / 2 + way.x / -way.y * (free.foot - free.chips) / 2)
+		angle = math.deg(math.atan2(way.y, way.x))
+	else
+		-- How far down it goes for each pixel across. Straight up went along the top, so this is straight down.
+		local slope = if math.abs(way.x) > 1e-6 then way.y / math.abs(way.x) else math.huge
+		local wanted = if slope == math.huge
+			then free.height
+			else (free.chips + free.foot) / 2 + slope * (free.width / 2 - free.margin - free.half)
+		x, y = atSide(free, isLeft, wanted)
+		-- Down, or straight behind: down the side, pointing the way to turn.
+		local steepest = math.rad(EdgeAim.STEEPEST)
+		local tilt = math.deg(math.clamp(math.atan(slope), -steepest, steepest))
+		angle = if isLeft then 180 - tilt else tilt
+	end
+	return if x and y then { x = x, y = y, turn = turnOf(angle), side = side } else nil
 end
 
 -- Which way something out of view is, as seen on the screen, from where it is in the camera's space (x right, y up, z
@@ -360,7 +268,6 @@ export type Hud = {
 	gauge: Box,
 	order: Box?,
 	guide: Box?,
-	pointer: Box?,
 	rush: Box?,
 	bar: Box?,
 	tools: Box?,
@@ -376,66 +283,59 @@ export type Now = {
 	building: boolean,
 	-- How far down the row of chips along the top reaches, where that is further than one row.
 	chips: number?,
+	-- The banner under the chips, while it is up.
+	banner: Box?,
 	-- How wide the guide's line is with the words it has, where that is known: HudLayout keeps room for its widest.
 	guideWidth: number?,
 	-- The buttons for building by touch, round the jump button, while building by touch.
 	buttons: { left: number, top: number }?,
-	-- What is only up now and then, such as the banner under the chips.
+	-- What else is up now and then, such as a panel that is open.
 	up: { Box? }?,
+	-- The pointers that have their places already.
+	taken: { Taken }?,
 }
 
--- Where a pointer may go to stay clear of all of the HUD. `half` is half the pointer's size, and `gap` is kept between
--- them. All in one unit, such as design pixels.
+-- Where a pointer may go. `half` is half the pointer's size, and `gap` is kept between it and the HUD.
 function EdgeAim.clearOf(hud: Hud, now: Now, gap: number, half: number): Free
-	local keep = gap + half
 	local width, height = now.width, now.height
-	local chips = math.max(hud.chips.top + hud.chips.height, now.chips or 0)
 	local pieces: { Piece } = {}
-	local under: { Box }, beside: { Box } = {}, {}
-	-- Along the top a pointer goes under what is on the left or in the middle, and beside what is on the right.
-	local function add(one: Box?, matters: number, isUnder: boolean?)
-		if one == nil then
-			return
+	local function add(one: Box?, soft: boolean?)
+		if one then
+			table.insert(pieces, {
+				left = one.left,
+				top = one.top,
+				right = one.right,
+				bottom = one.bottom,
+				soft = soft == true,
+			})
 		end
-		table.insert(pieces, {
-			left = one.left,
-			top = one.top,
-			right = one.right,
-			bottom = one.bottom,
-			matters = matters,
-		})
-		local goesUnder = if isUnder ~= nil then isUnder else one.left < width / 2
-		table.insert(if goesUnder then under else beside, one)
 	end
-
-	local line = hud.guide
-	if line and now.guideWidth then
-		line = {
-			left = math.max(line.left, line.right - now.guideWidth),
-			top = line.top,
-			right = line.right,
-			bottom = line.bottom,
-		}
-	end
-	add(hud.cash, MATTERS.cash)
-	add(hud.bag, MATTERS.bag)
+	add(hud.cash)
+	add(hud.bag)
+	add(hud.gear)
+	add(hud.gauge)
+	add(hud.order)
+	add(hud.rush)
 	-- The menu, or while building the tools, in its place or in the corner, and the bar.
 	if now.building then
-		add(hud.tools, MATTERS.tools)
-		add(hud.bar, MATTERS.bar)
+		add(hud.tools)
+		add(hud.bar)
 	else
-		add(hud.rail, MATTERS.rail)
+		add(hud.rail)
 	end
-	add(hud.order, MATTERS.order, false)
-	add(line, MATTERS.guide, false)
-	add(hud.rush, MATTERS.rush, false)
-	add(hud.gear, MATTERS.gear)
-	add(hud.gauge, MATTERS.gauge)
-	-- The guide's arrow at the card while it rings it.
-	add(hud.pointer, CORNER, false)
+	local line = hud.guide
+	if line then
+		local left = if now.guideWidth then math.max(line.left, line.right - now.guideWidth) else line.left
+		add({ left = left, top = line.top, right = line.right, bottom = line.bottom }, true)
+	end
+	add(now.banner, true)
 	local up: { Box? } = now.up or {}
 	for _, one in up do
-		add(one, ANY)
+		add(one)
+	end
+	local taken: { Taken } = now.taken or {}
+	for _, one in taken do
+		add({ left = one.x - one.half, top = one.y - one.half, right = one.x + one.half, bottom = one.y + one.half })
 	end
 	-- The bottom-right corner: the Build button, or the buttons for building by touch, with the jump button.
 	local buttons = now.buttons
@@ -444,32 +344,19 @@ function EdgeAim.clearOf(hud: Hud, now: Now, gap: number, half: number): Free
 		top = math.min(if buttons then buttons.top else math.huge, hud.lane.bottom),
 		right = width,
 		bottom = height,
-	}, CORNER)
-
-	local top = chips + keep
-	local foot = if now.building and hud.bar then hud.bar.top else hud.lane.bottom
-	local nowhere: Side = { x = 0, top = 0, bottom = 0, spans = {} }
-	local free: Free = {
-		left = nowhere,
-		right = nowhere,
-		middle = width / 2,
-		top = top,
-		bottom = math.max(math.min(foot, height) - keep, top),
-		under = under,
-		beside = beside,
-		keep = keep,
+	})
+	return {
+		pieces = pieces,
+		taken = taken,
 		half = half,
 		gap = gap,
-		pieces = pieces,
-		roof = { left = chips, right = if hud.order then hud.order.top else chips },
 		width = width,
 		height = height,
 		margin = math.min(hud.cash.left, width - hud.gear.right),
+		chips = math.max(hud.chips.top + hud.chips.height, now.chips or 0),
+		foot = math.min(if now.building and hud.bar then hud.bar.top else hud.lane.bottom, height),
+		card = hud.order ~= nil,
 	}
-	local middle = (free.top + free.bottom) / 2
-	free.left = settle(free, true, middle, {}, 0)
-	free.right = settle(free, false, middle, {}, 0)
-	return free
 end
 
 return EdgeAim

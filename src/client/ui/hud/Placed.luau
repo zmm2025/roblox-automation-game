@@ -53,17 +53,10 @@ function Placed.now(): HudLayout.Placed
 	})
 end
 
--- What is only up now and then, such as the banner: the pointers at the edge of the screen keep clear of each of these as
--- of the rest of the HUD, so anything new that opens over it only has to be added here.
-local function upNow(now: HudLayout.Placed): { HudLayout.Rect? }
-	return {
-		if Store.banner() then now.banner else nil,
-	}
-end
-
 -- Where a pointer at the edge of the screen may go now, in design pixels: see EdgeAim.clearOf. Every pointer there asks
--- this, so that they all keep clear of the same things.
-function Placed.free(gap: number, half: number): EdgeAim.Free
+-- this, so that they all keep clear of the same things: anything new that opens over the HUD goes in `up` here. `taken`
+-- has the pointers that go first.
+function Placed.free(gap: number, half: number, taken: { EdgeAim.Taken }?): EdgeAim.Free
 	local now = Placed.now()
 	local size = Viewport.size()
 	local building = Store.buildActive()
@@ -80,7 +73,8 @@ function Placed.free(gap: number, half: number): EdgeAim.Free
 		height = size.Y,
 		building = building,
 		chips = Placed.chipsFoot(),
-		up = upNow(now),
+		banner = if Store.banner() then now.banner else nil,
+		taken = taken,
 		guideWidth = Placed.guideWidth(),
 		buttons = buttons,
 	}, gap, half)

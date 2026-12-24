@@ -389,7 +389,8 @@ local function Finger(): any
 	end)
 
 	-- Puts the arrow's point somewhere, in pixels from the root's corner. `turn` is which way it points: 0 is down.
-	local function aim(x: number, y: number, turn: number, beat: number)
+	-- `side` is the edge of the screen it is at, if it is.
+	local function aim(x: number, y: number, turn: number, beat: number, side: EdgeAim.Edge?)
 		local scale = Viewport.scale()
 		local back = math.rad(turn)
 		-- Away from what it points at.
@@ -400,7 +401,8 @@ local function Finger(): any
 		arrow.Visible = true
 		-- Half way through its bob, for the other pointers to keep off.
 		local mean = Vector2.new(math.sin(back), -math.cos(back)) * (ARROW / 2 + POINT_GAP + BOB / 2)
-		EdgeAim.guide = { x = x / scale + mean.X, y = y / scale + mean.Y, at = os.clock() }
+		EdgeAim.guide =
+			{ x = x / scale + mean.X, y = y / scale + mean.Y, half = ARROW_HALF, side = side, at = os.clock() }
 	end
 
 	local function frame()
@@ -472,6 +474,10 @@ local function Finger(): any
 			return Placed.free(EDGE_GAP, ARROW_HALF)
 		end)
 		local placed = EdgeAim.place({ x = way.X, y = way.Y }, free)
+		if placed == nil then
+			-- No free place for it now.
+			return
+		end
 		-- `placed` is where the arrow's middle goes, and `aim` takes where its point does: ahead of it.
 		local ahead = math.rad(placed.turn)
 		local reach = ARROW / 2 + POINT_GAP + BOB / 2
@@ -479,7 +485,8 @@ local function Finger(): any
 			(placed.x - math.sin(ahead) * reach) * scale,
 			(placed.y + math.cos(ahead) * reach) * scale,
 			placed.turn,
-			beat
+			beat,
+			placed.side
 		)
 		local label = Pointer.label()
 		if label then

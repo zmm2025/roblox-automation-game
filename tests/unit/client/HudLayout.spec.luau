@@ -74,7 +74,7 @@ local NOTICES = {
 	compact = { width = 340, lift = 6, reach = 0.3 },
 }
 
-type Shown = { order: boolean, guide: boolean, rush: boolean, building: boolean, ringed: boolean? }
+type Shown = { order: boolean, guide: boolean, rush: boolean, building: boolean }
 
 local function place(screen: Screen, shown: Shown): (HudLayout.Placed, Laid)
 	local laid = lay(screen)
@@ -85,7 +85,6 @@ local function place(screen: Screen, shown: Shown): (HudLayout.Placed, Laid)
 		strip = laid.strip,
 		order = shown.order,
 		guide = shown.guide,
-		ringed = shown.ringed,
 		rush = shown.rush,
 		building = shown.building,
 		touch = screen.touch,
@@ -105,12 +104,6 @@ local STATES: { Shown } = {
 	{ order = true, guide = false, rush = false, building = true },
 }
 
--- The same at a Claim, where the guide rings the quest card.
-local CLAIMS: { Shown } = {
-	{ order = true, guide = true, rush = false, building = false, ringed = true },
-	{ order = true, guide = true, rush = true, building = false, ringed = true },
-}
-
 -- Every chip at once, as wide as Hud measures them at their longest: the event, the Hyper Vein, the overcharged
 -- floor, the power meter and the fuel hint. From fullest to smallest.
 local function chips(compact: boolean): { TopRow.Item }
@@ -127,31 +120,20 @@ local function chips(compact: boolean): { TopRow.Item }
 	}
 end
 
--- The pointers at the edge of the screen: the badges, and the guide's arrow, which is bigger.
+-- The pointers at the edge of the screen: the guide's arrow, and the badges.
 type Pointer = { half: number, gap: number }
-local BADGE: Pointer, ARROW: Pointer = { half = 29, gap = 18 }, { half = 38, gap = 12 }
+local ARROW: Pointer, BADGE: Pointer = { half = 38, gap = 12 }, { half = 29, gap = 18 }
 -- How wide the guide's line is with some words in it, on a phone.
 local LINE = 235
-
-local function freeFor(placed: HudLayout.Placed, laid: Laid, shown: Shown, pointer: Pointer): EdgeAim.Free
-	local buttons: { left: number, top: number }? = nil
-	if shown.building and laid.jump then
-		local hammer = HudLayout.hammer(laid.compact, laid.width, laid.height, laid.jump)
-		buttons = { left = hammer.left, top = placed.lane.bottom }
-	end
-	return EdgeAim.clearOf(placed, {
-		width = laid.width,
-		height = laid.height,
-		building = shown.building,
-		chips = TopRow.bottom(HudLayout.placeChips(laid.compact, laid.width, placed, chips(laid.compact))),
-		guideWidth = LINE,
-		buttons = buttons,
-	}, pointer.gap, pointer.half)
-end
-
-local function wayOf(degrees: number): { x: number, y: number }
-	return { x = math.cos(math.rad(degrees)), y = math.sin(math.rad(degrees)) }
-end
+-- More sizes for them, less any notch and the bar along the foot.
+local MORE: { Screen } = {
+	{ name = "a phone 780 wide", width = 780, height = 360, touch = true },
+	{ name = "a phone 915 wide", width = 915, height = 412, touch = true },
+	{ name = "a phone 932 wide", width = 932, height = 430, touch = true },
+	{ name = "a small tablet", width = 1024, height = 768, touch = true },
+	{ name = "a low laptop window", width = 1366, height = 650, touch = false },
+	{ name = "a wide monitor", width = 2560, height = 1080, touch = false },
+}
 
 -- The part of the screen that counts as its middle, across: the middle third, or the middle quarter on a phone, where
 -- the cards on the right take a bigger share of a narrow screen.
@@ -495,148 +477,164 @@ describe("the HUD's layout", function()
 		end
 	end)
 
-	it("keeps the pointers at the edge of the screen clear of the HUD, whichever way they point", function()
-		for _, screen in SCREENS do
-			for _, list in { STATES, CLAIMS } do
-				for _, shown in list do
-					for _, pointer in { BADGE, ARROW } do
-						local half = pointer.half
-						local placed, laid = place(screen, shown)
-						local free = freeFor(placed, laid, shown, pointer)
-						local rects: { [string]: HudLayout.Rect? } = HudLayout.rects(placed)
-						local line = placed.guide
-						if line then
-							rects.guide =
-								{ left = line.right - LINE, top = line.top, right = line.right, bottom = line.bottom }
-						end
-						if shown.building then
-							rects.rail = nil
-							if laid.compact then
-								-- There is no room at the right for a pointer then, so it may go over what is only read.
-								rects.guide, rects.rush = nil, nil
-								-- And its room, which has its bob in it, may reach 10 over the foot of the quest card.
-								local order = rects.order
-								if order then
-									rects.order = {
-										left = order.left,
-										top = order.top,
-										right = order.right,
-										bottom = order.bottom - 10,
-									}
-								end
-							end
-						end
-						for id, chip in HudLayout.placeChips(laid.compact, laid.width, placed, chips(laid.compact)) do
-							rects[`{id} chip`] = {
-								left = chip.x,
-								top = chip.y,
-								right = chip.x + chip.width,
-								bottom = chip.y + chip.height,
-							}
-						end
-						local corner = HudLayout.hammer(laid.compact, laid.width, laid.height, laid.jump)
-						rects.corner =
-							{ left = corner.left, top = placed.lane.bottom, right = laid.width, bottom = laid.height }
-						for angle = 0, 359 do
-							local at = EdgeAim.place(wayOf(angle), free)
-							local badge =
-								{ left = at.x - half, top = at.y - half, right = at.x + half, bottom = at.y + half }
-							for name, rect in rects do
-								if rect and HudLayout.overlaps(badge, rect) then
-									error(`a pointer at ({at.x}, {at.y}), {angle}, covers the {name} on {screen.name}`)
-								end
-							end
-							expect(badge.left >= 0 and badge.right <= laid.width).toBe(true)
-							expect(badge.top >= 0 and badge.bottom <= laid.height).toBe(true)
-						end
+	-- Every rule there is for the pointers, at every size, with one, two and three of them in eight directions.
+	it("keeps up to three pointers off every button, on their own side and out of the middle", function()
+		local ways = {}
+		for step = 0, 7 do
+			table.insert(ways, { x = math.cos(math.rad(step * 45)), y = math.sin(math.rad(step * 45)) })
+		end
+		local function check(screen: Screen, building: boolean, rush: boolean, banner: boolean)
+			local shown = { order = true, guide = true, rush = rush, building = building }
+			local placed, laid = place(screen, shown)
+			local width, height = laid.width, laid.height
+			local chipsAt = HudLayout.placeChips(laid.compact, width, placed, chips(laid.compact))
+			local hammer = HudLayout.hammer(laid.compact, width, height, laid.jump)
+			local now: EdgeAim.Now = {
+				width = width,
+				height = height,
+				building = building,
+				chips = TopRow.bottom(chipsAt),
+				banner = if banner then placed.banner else nil,
+				guideWidth = LINE,
+				buttons = if building and laid.jump then { left = hammer.left, top = placed.lane.bottom } else nil,
+			}
+			local where = `{screen.name}, Build {building}, Rush {rush}, banner {banner}`
+			-- Everything but the guide's line and the banner, which are only read.
+			local solid: { [string]: HudLayout.Rect } = HudLayout.rects(placed)
+			if building then
+				solid.rail = nil :: any
+			end
+			-- The Build button, or the buttons for building by touch, and the jump button.
+			if laid.jump or not building then
+				solid.corner = { left = hammer.left, top = placed.lane.bottom, right = width, bottom = height }
+			end
+			for id, chip in chipsAt do
+				solid[id] = { left = chip.x, top = chip.y, right = chip.x + chip.width, bottom = chip.y + chip.height }
+			end
+
+			local function put(
+				way: { x: number, y: number },
+				pointer: Pointer,
+				before: { EdgeAim.Taken }
+			): EdgeAim.Taken?
+				now.taken = before
+				local at = EdgeAim.place(way, EdgeAim.clearOf(placed, now, pointer.gap, pointer.half))
+				if at == nil then
+					return nil
+				end
+				local half = pointer.half
+				local box = { left = at.x - half, top = at.y - half, right = at.x + half, bottom = at.y + half }
+				local function wrong(what: string)
+					error(`a pointer to {way.x}, {way.y} at {at.x}, {at.y}, with {#before} before it, {what}: {where}`)
+				end
+				if box.left < 0 or box.right > width or box.top < 0 or box.bottom > height then
+					wrong("is off the screen")
+				end
+				for name, rect in solid do
+					if HudLayout.overlaps(box, rect) then
+						wrong(`covers the {name}`)
+					end
+				end
+				for _, other in before do
+					if
+						math.abs(other.x - at.x) < other.half + half
+						and math.abs(other.y - at.y) < other.half + half
+					then
+						wrong("is on another one")
+					end
+				end
+				if way.x < -0.01 and at.x > width / 2 + 0.01 or way.x > 0.01 and at.x < width / 2 - 0.01 then
+					wrong("is on the wrong side")
+				end
+				local lowest = math.max(height * 0.35, (now.chips :: number) + pointer.gap + 2 * half)
+				if at.side ~= "top" and box.right > width / 4 and box.left < width * 3 / 4 then
+					wrong("is in the middle")
+				elseif math.abs(at.x - width / 2) < width / 4 - 0.01 and box.bottom > lowest + 0.01 then
+					wrong("is down in the middle")
+				end
+				local all = table.clone(before)
+				table.insert(all, { x = at.x, y = at.y, half = half, side = at.side })
+				if #all > 2 then
+					wrong("is one too many")
+				end
+				return all[#all]
+			end
+
+			-- The arrow in each direction, at the Build button instead, or not up.
+			local firsts: { EdgeAim.Taken | false } = { false }
+			table.insert(firsts, { x = (hammer.left + hammer.right) / 2, y = hammer.top - 38, half = 38 })
+			for _, way in ways do
+				local arrow = put(way, ARROW, {})
+				if arrow then
+					table.insert(firsts, arrow)
+				elseif not building then
+					error(`the arrow to {way.x}, {way.y} has no place on {where}`)
+				end
+			end
+			for _, arrow in firsts do
+				for _, first in ways do
+					local before: { EdgeAim.Taken } = if arrow then { arrow :: EdgeAim.Taken } else {}
+					local badge = put(first, BADGE, before)
+					if badge then
+						table.insert(before, badge)
+					end
+					for _, second in ways do
+						put(second, BADGE, before)
+					end
+				end
+			end
+		end
+		for _, list in { SCREENS, MORE } do
+			for _, screen in list do
+				for _, building in { false, true } do
+					for _, rush in { false, true } do
+						check(screen, building, rush, false)
+						check(screen, building, rush, true)
 					end
 				end
 			end
 		end
 	end)
 
-	it("keeps a pointer to something above off the character's head", function()
-		for _, screen in SCREENS do
-			for _, shown in STATES do
-				local placed, laid = place(screen, shown)
-				local free = EdgeAim.clearOf(
-					placed,
-					{ width = laid.width, height = laid.height, building = shown.building },
-					18,
-					29
-				)
-				local at = EdgeAim.place({ x = 0, y = -1 }, free)
-				-- Just under the row of chips: the character's head is about 35% down.
-				if at.y + 29 > laid.height * 0.35 then
-					error(`the pointer reaches {(at.y + 29) / laid.height} of the way down {screen.name}`)
+	it("has room for the arrow at a side with a Rush card up, and for a second pointer at the other", function()
+		for _, list in { SCREENS, MORE } do
+			for _, screen in list do
+				local placed, laid = place(screen, EVERYTHING)
+				local now: EdgeAim.Now =
+					{ width = laid.width, height = laid.height, building = false, guideWidth = LINE }
+				for _, x in { -1, 1 } do
+					now.taken = {}
+					local arrow = EdgeAim.place({ x = x, y = 0 }, EdgeAim.clearOf(placed, now, ARROW.gap, ARROW.half))
+					expect(arrow ~= nil).toBe(true)
+					local at = arrow :: EdgeAim.Placed
+					now.taken = { { x = at.x, y = at.y, half = ARROW.half, side = at.side } }
+					local free = EdgeAim.clearOf(placed, now, BADGE.gap, BADGE.half)
+					expect(EdgeAim.place({ x = -x, y = 0 }, free) ~= nil).toBe(true)
+					expect(EdgeAim.place({ x = x, y = 0.1 }, free)).toBe(nil)
 				end
 			end
 		end
 	end)
 
-	it("keeps a pointer at a side in the outer quarter of the screen, and one at the top off the character", function()
-		for _, screen in SCREENS do
-			for _, list in { STATES, CLAIMS } do
-				for _, shown in list do
-					local placed, laid = place(screen, shown)
-					for _, pointer in { BADGE, ARROW } do
-						local free = freeFor(placed, laid, shown, pointer)
-						for angle = 0, 359 do
-							local at = EdgeAim.place(wayOf(angle), free)
-							local left, right = (at.x - pointer.half) / laid.width, (at.x + pointer.half) / laid.width
-							local isOut = if at.side == "top"
-								then right < 1 / 3 or left > 2 / 3 or (at.y + pointer.half) / laid.height < 0.45
-								elseif at.side == "left" then right <= 0.25
-								else left >= 0.75
-							if not isOut then
-								error(
-									`a pointer at the {at.side}, {angle}, is from {left} to {right} of the way across`
-										.. ` {screen.name}, at {at.y / laid.height} of its height`
-								)
-							end
-						end
-					end
-				end
-			end
-		end
-	end)
-
-	it("never puts another pointer on the guide's arrow, at a Claim or at the edge", function()
-		-- Each is as good as round.
-		local apart = ARROW.half + BADGE.half
-		local function check(at: { x: number, y: number }, arrow: { x: number, y: number }, where: string)
-			if math.sqrt((at.x - arrow.x) ^ 2 + (at.y - arrow.y) ^ 2) < apart - 1e-6 then
-				error(`the badge at ({at.x}, {at.y}) is on the arrow at ({arrow.x}, {arrow.y}), {where}`)
-			end
-		end
-		for _, screen in SCREENS do
-			for _, shown in CLAIMS do
-				local placed, laid = place(screen, shown)
-				local card = placed.order :: HudLayout.Rect
-				-- It stands left of the card, half way down it.
-				local reach = HudLayout.of(laid.compact).guide.pointer
-				local arrow = { x = card.left - reach / 2, y = (card.top + card.bottom) / 2 }
-				local free = freeFor(placed, laid, shown, BADGE)
-				for angle = 0, 359 do
-					check(EdgeAim.place(wayOf(angle), free), arrow, `{angle}, at a Claim on {screen.name}`)
-				end
-			end
-			for _, shown in STATES do
-				local placed, laid = place(screen, shown)
-				local free, arrows = freeFor(placed, laid, shown, BADGE), freeFor(placed, laid, shown, ARROW)
-				for towards = 0, 350, 10 do
-					local arrow = EdgeAim.place(wayOf(towards), arrows)
-					for angle = 0, 350, 10 do
-						local first = EdgeAim.place(wayOf(angle), free)
-						local at = EdgeAim.clear(first, free, { arrow }, 2 * BADGE.half + BADGE.gap)
-						check(at, arrow, `{angle} with the arrow at {towards}, on {screen.name}`)
-						if first.side ~= "top" then
-							local out = if first.side == "left" then at.x else laid.width - at.x
-							if out + BADGE.half > laid.width * 0.25 + 1e-6 then
-								error(`the badge moved in to {at.x / laid.width}, {angle}, on {screen.name}`)
-							end
-						end
-					end
+	it("keeps a pointer on its side while a banner is up, off the quest card and the guide's line", function()
+		for _, list in { SCREENS, MORE } do
+			for _, screen in list do
+				local placed, laid = place(screen, EVERYTHING)
+				for _, pointer in { ARROW, BADGE } do
+					local free = EdgeAim.clearOf(placed, {
+						width = laid.width,
+						height = laid.height,
+						building = false,
+						banner = placed.banner,
+						guideWidth = LINE,
+					}, pointer.gap, pointer.half)
+					-- 20 degrees left of straight up.
+					local at = EdgeAim.place({ x = -math.sin(math.rad(20)), y = -math.cos(math.rad(20)) }, free)
+					expect(at ~= nil).toBe(true)
+					local spot = at :: EdgeAim.Placed
+					expect(spot.x < laid.width / 2).toBe(true)
+					local line = placed.guide :: HudLayout.Rect
+					expect(spot.x + pointer.half <= line.right - LINE).toBe(true)
 				end
 			end
 		end

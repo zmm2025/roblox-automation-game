@@ -236,7 +236,9 @@ local Sounds: { [string]: Sound } = {
 	Ticker = effect({ layer("bellDingSoft", 0.2, 1.2, nil, 0.5) }, { gap = 0.5, steady = true }),
 
 	-- A machine near the camera finished something. MachineSound plays it; the gap keeps a busy factory from rattling.
-	MachineDone = sound("Machines", { layer("doneTick", 0.03, 1.3) }, { gap = 0.09 }),
+	MachineDone = sound("Machines", { layer("doneTick", 0.05, 1.3) }, { gap = 0.09 }),
+	-- What the Machines slider in Settings plays: the tick, loud enough on its own to hear what the slider does.
+	MachinesPreview = sound("Machines", { layer("doneTick", 0.12, 1.3) }, { gap = 0.09 }),
 }
 
 return Sounds

@@ -235,12 +235,16 @@ describe("Sounds, as measured", function()
 
 	it("keeps a machine's tick and a refusal under the money ticks", function()
 		-- Heard over and over, at every machine or every try. A refusal still has to be heard: it says no.
-		local ticks = math.max(levelOf("Coin"), levelOf("Sale"))
-		for name, most in { MachineDone = ticks / 3, Refused = ticks } :: { [string]: number } do
+		-- The machine's tick is under the quieter of them, and still there.
+		local coin, sale = levelOf("Coin"), levelOf("Sale")
+		for name, most in { MachineDone = coin, Refused = sale } :: { [string]: number } do
 			if levelOf(name) > most then
-				error(`{name} ({levelOf(name)}) is over {most}: the money ticks are at {ticks}`)
+				error(`{name} ({levelOf(name)}) is over {most}: the money ticks are at {coin} and {sale}`)
 			end
 		end
+		expect(levelOf("MachineDone") > 1).toBe(true)
+		-- The slider for the machines plays it by itself, as loud as a refusal at least.
+		expect(levelOf("MachinesPreview") >= levelOf("Refused")).toBe(true)
 	end)
 
 	it("keeps what is heard often no louder than a middling effect", function()

@@ -56,8 +56,6 @@ export type Placed = {
 	order: Rect?,
 	-- The guide's line, under the card: as tall as this, and as wide as its words up to this.
 	guide: Rect?,
-	-- Where the guide's arrow points at that card from, while it rings it.
-	pointer: Rect?,
 	rush: Rect?,
 	-- How big the Rush card is drawn: always 1, as it goes slim while building instead of smaller.
 	rushScale: number,
@@ -270,10 +268,6 @@ function HudLayout.place(input: Input): Placed
 		below = placed.bottom
 	end
 
-	local pointer = if input.ringed and order
-		then rect(order.left - look.guide.pointer, order.top, look.guide.pointer, order.bottom - order.top)
-		else nil
-
 	-- The banner: in the middle where it fits, and moved aside and narrowed where the cash or the cards would be in its
 	-- way, so it never covers them. It keeps clear of the guide's line too, unless that would leave it too narrow to read,
 	-- as on a phone: then it goes over the line for the few seconds it is up.
@@ -288,6 +282,9 @@ function HudLayout.place(input: Input): Placed
 				leftEdge = math.max(leftEdge, one.right + gap)
 			end
 		end
+		local pointer = if input.ringed and order
+			then rect(order.left - look.guide.pointer, order.top, look.guide.pointer, order.bottom - order.top)
+			else nil
 		local guides: { Rect? } = if withGuide then { guide, pointer } else {}
 		for _, one in { gear, gauge, order, rush, guides[1], guides[2] } :: { Rect? } do
 			if one and one.top < bannerBottom then
@@ -348,7 +345,6 @@ function HudLayout.place(input: Input): Placed
 		gear = gear,
 		order = order,
 		guide = guide,
-		pointer = pointer,
 		rush = rush,
 		rushScale = rushScale,
 		gauge = gauge,
