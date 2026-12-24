@@ -1,62 +1,68 @@
 --!strict
-local harness = require("../../harness")
+
 local factories = require("./factories")
+local harness = require("../../harness")
+local mending = require("./mending")
 local place = require("../../place")
+
 local Preview = place.load("src/client/build/Preview")
 local Supply = place.load("src/client/guide/Supply")
-local Content = place.load("src/shared/content/Content")
+
 local describe, it, expect = harness.describe, harness.it, harness.expect
-local function n(t)
-	local c = 0
-	for _ in t do
-		c += 1
+
+local RUN_TICKS = 1_500
+
+local function names(list: { [string]: any }): string
+	local items: { string } = {}
+	for item in list do
+		table.insert(items, item)
 	end
-	return c
+	table.sort(items)
+	return table.concat(items, " ")
 end
-describe("probe", function()
-	it("times", function()
-		for layer = 2, 6 do
-			for quest = 1, #Content.quests[layer] do
-				local goal = Content.quests[layer][quest].goal
-				local f = factories.by(layer, quest)
-				local count = 0
-				f.world:forEachBuilding(1, function()
-					count += 1
-				end)
-				local p = Preview.new(f.world, 1)
-				Supply.of(p, { knows = f.knows })
-				local t = os.clock()
-				local s = Supply.of(p, { knows = f.knows })
-				local ms = (os.clock() - t) * 1000
-				local list = {}
-				for item in s.sold do
-					table.insert(list, item)
+
+describe("what a whole plot sells", function()
+	-- Sorters, Bridges, Lifts, Splitters, Cash Portals and machines that take two things are all in these.
+	for _, case in
+		{
+			{ 2, 7, { "2-rich-forge", "2-geode-left-cracker" } },
+			{ 3, 8, { "3-crown", "3-lantern-1" } },
+			{ 4, 8, { "4-engine", "4-power" } },
+			{ 5, 9, { "5-battery", "4-magma" } },
+		} :: { any }
+	do
+		it(`is what the simulation sells, on layer {case[1]}`, function()
+			local factory = factories.by(case[1], case[2], case[3])
+			local world = factory.world
+			local supply = Supply.of(Preview.new(world, 1), { knows = factory.knows })
+			mending.run(world, mending.WARM_TICKS)
+			world:drainStats(1)
+			mending.run(world, RUN_TICKS)
+			local sold = world:drainStats(1).soldCount
+			-- The rarest Gems may not have come up.
+			for item in supply.sold do
+				if string.find(item, "^gem_") then
+					supply.sold[item], sold[item] = nil, nil
 				end
-				table.sort(list)
-				for _ = 1, 3000 do
-					f.world:stepPlot(1)
-				end
-				f.world:drainStats(1)
-				for _ = 1, 1500 do
-					f.world:stepPlot(1)
-				end
-				local real = {}
-				for item in f.world:drainStats(1).soldCount do
-					table.insert(real, item)
-				end
-				table.sort(real)
-				local a, b = table.concat(list, " "), table.concat(real, " ")
-				print(
-					layer,
-					quest,
-					goal.item or goal.id or goal.tag,
-					count,
-					string.format("%.1f ms", ms),
-					n(s.held),
-					#s.joined.nodes,
-					if a == b then "same" else `\n   {a}\n   {b}`
-				)
 			end
+			expect(names(sold)).toBe(names(supply.sold))
+		end)
+	end
+
+	it("stops with what is stuck on a belt, but for what a machine takes more of", function()
+		local factory = factories.by(3, 8, { "3-crown" })
+		local preview = Preview.new(factory.world, 1)
+		local function sells(stuck: any): boolean
+			return Supply.of(preview, { knows = factory.knows, stuck = stuck }).sold.sun_prism ~= nil
 		end
+		local open = Supply.of(preview, { knows = factory.knows })
+		local crafter: any = nil
+		preview:each(function(building)
+			crafter = if building.typeId == "assembler" then building else crafter
+		end)
+		local lens = open.joined.brought[crafter].prism_lens.building
+		expect(sells({ [lens] = true })).toBe(false)
+		expect(sells({ [lens] = "prism_ore" })).toBe(false)
+		expect(sells({ [lens] = "prism_lens" })).toBe(true)
 	end)
 end)

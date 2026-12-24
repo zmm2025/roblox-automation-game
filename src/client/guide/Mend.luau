@@ -4,9 +4,10 @@
 -- goes back from what is wanted: what makes it, whether that gets to the Core Drill, and if nothing makes it, what is
 -- missing for that. Whatever it finds is tried out on a copy of the plot first, so it never asks for something that
 -- doesn't help. No Roblox APIs, so the tests run it under Lune.
---   local fix, runs = Mend.find(preview, { "glowglass" }, options)
+--   local fix, runs, earns = Mend.find(preview, { "glowglass" }, options)
 --   runs     whether it sells as things stand, and so there is nothing to say
---   fix      what to do, with the words for it (Strings.tutorial) and where
+--   fix      what to do and where. Stalled puts it into words
+--   earns    whether anything at all gets sold as things stand
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -28,7 +29,7 @@ type Node = Supply.Node
 export type Cell = { x: number, z: number }
 
 export type Fix = {
-	-- What to say: an entry in Strings.tutorial.
+	-- What to say: an entry in Strings.tutorial, but for what Stalled tells apart further.
 	id: string,
 	floor: number,
 	-- The part to put down, or the building it is about.
@@ -39,6 +40,8 @@ export type Fix = {
 	-- Where: the way for a belt, a place, a building, or whichever of some rocks is nearest.
 	path: { Cell }?,
 	spot: { x: number, z: number, width: number, depth: number }?,
+	-- Whether that is on top of a belt.
+	onBelt: boolean?,
 	building: Building?,
 	rocks: { Cell }?,
 	-- What to set a Sorter to, by item, or a Cargo Tube, by channel.
@@ -1006,6 +1009,8 @@ local function machineSpot(look: Look, recipe: Supply.Recipe, check: Check): (Fi
 						part = typeId,
 						item = Supply.outputs(recipe)[1],
 						spot = { x = x, z = z, width = width, depth = depth },
+						-- What is taken up for it.
+						onBelt = #(commands :: { any }) > 1,
 					}
 					if check(supply, trial) then
 						return made, true
@@ -1179,8 +1184,13 @@ local function produce(look: Look, items: { string }, to: Building?, check: Chec
 	for _, boosted in { false, true } do
 		for _, recipe in Content.recipes :: { any } do
 			if (recipe.boosted == true) == boosted and (not boosted or look.options.knows(recipe.id)) then
+				-- One that needs a line of its own first isn't the quickest way.
+				local isReady = true
+				for _, input in recipe.inputs do
+					isReady = isReady and (not boosted or look.base.joined.made[input.item] ~= nil)
+				end
 				for _, item in Supply.outputs(recipe) do
-					if table.find(items, item) and not table.find(list, recipe) then
+					if isReady and table.find(items, item) and not table.find(list, recipe) then
 						table.insert(list, recipe)
 					end
 				end
@@ -1229,7 +1239,7 @@ local function produce(look: Look, items: { string }, to: Building?, check: Chec
 			end
 			-- What it has may be for another recipe for the same.
 			local isFor = has > 0 or next(brought) == nil
-			for item in brought do
+			for item in brought :: { [string]: Node } do
 				isFor = isFor or uses[item] == true
 			end
 			if isFor then
@@ -1384,6 +1394,20 @@ local function unhold(look: Look, item: string, to: Building?, check: Check): Fi
 		end
 	end
 	for _, one in starved do
+		-- Something made of it on the way may be what was meant, as with ore that a boosted recipe takes too.
+		for _, recipe in Content.recipes :: { any } do
+			if
+				not recipe.boosted
+				and #recipe.inputs == 1
+				and recipe.inputs[1].item == one.item
+				and look.options.has(recipe.machine)
+			then
+				local fix, works = machineSpot(look, recipe, check)
+				if works then
+					return fix
+				end
+			end
+		end
 		for _, recipe in Supply.recipes(one.machine.typeId, look.options.knows) do
 			local brought = joined.brought[one.machine] or {}
 			local uses, missing = false, nil :: string?
@@ -1429,7 +1453,7 @@ function seek(look: Look, items: { string }, to: Building?, check: Check): Fix?
 	return fix
 end
 
-function Mend.find(preview: Preview.Preview, wanted: { string }, options: Options): (Fix?, boolean)
+function Mend.find(preview: Preview.Preview, wanted: { string }, options: Options): (Fix?, boolean, boolean)
 	local function rest()
 		if options.rest then
 			options.rest()
@@ -1460,29 +1484,40 @@ function Mend.find(preview: Preview.Preview, wanted: { string }, options: Option
 	end
 	local now = runs(stuck, paused)
 	if isSold(now, wanted) then
-		return nil, true
+		return nil, true, true
 	end
+	local earns = next(now.sold) ~= nil
 	-- As it would be with nothing paused and nothing old on the belts.
 	local base = if #jams == 0 and #all == 0 then now else runs()
 	if isSold(base, wanted) then
-		for _, building in all do
-			if not isSold(runs(nil, { [building.id] = true }), wanted) then
-				return { id = "resume_part", floor = building.floor, part = building.typeId, building = building },
-					false
+		-- The fewest of those that still stop it, and the first of them.
+		for index = #jams, 1, -1 do
+			local belt = jams[index]
+			stuck[belt] = nil
+			if isSold(runs(stuck, paused), wanted) then
+				stuck[belt] = by[belt]
+			else
+				table.remove(jams, index)
 			end
 		end
-		for _, belt in jams do
-			if not isSold(runs({ [belt] = by[belt] } :: { [any]: Supply.Jam }), wanted) then
-				return { id = "clear_belt", floor = belt.floor, part = belt.typeId, building = belt }, false
+		for index = #all, 1, -1 do
+			local building = all[index]
+			paused[building.id] = nil :: any
+			if isSold(runs(stuck, paused), wanted) then
+				paused[building.id] = true
+			else
+				table.remove(all, index)
 			end
 		end
-		-- Two of them only hold it up together.
-		local building = all[1]
-		if building then
-			return { id = "resume_part", floor = building.floor, part = building.typeId, building = building }, false
-		end
-		local belt = jams[1]
-		return { id = "clear_belt", floor = belt.floor, part = belt.typeId, building = belt }, false
+		local first = all[1] or jams[1]
+		return {
+			id = if all[1] then "resume_part" else "clear_belt",
+			floor = first.floor,
+			part = first.typeId,
+			building = first,
+		},
+			false,
+			earns
 	end
 	local at: { [number]: { Node } } = {}
 	for _, node in base.joined.nodes do
@@ -1502,9 +1537,20 @@ function Mend.find(preview: Preview.Preview, wanted: { string }, options: Option
 		rest = rest,
 		seeking = {},
 	}
-	return seek(look, wanted, nil, function(supply)
+	local fix = seek(look, wanted, nil, function(supply)
 		return isSold(supply, wanted)
-	end), false
+	end)
+	if fix == nil then
+		-- What makes it is there, and there is no telling how to get it sold.
+		for _, item in wanted do
+			local maker = ((base.joined.made[item] or {}) :: { Building })[1]
+			if maker then
+				fix = { id = joinOf(maker), floor = maker.floor, part = maker.typeId, item = item, building = maker }
+				break
+			end
+		end
+	end
+	return fix, false, earns
 end
 
 return Mend

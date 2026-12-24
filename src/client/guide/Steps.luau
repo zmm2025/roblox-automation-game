@@ -78,7 +78,7 @@ export type State = {
 -- Something in the world to point at: where to mine, the Core, where a drill or a forge goes, where a belt goes from a
 -- Drill, from one that is to have a line of its own, and from a Forge, a building to upgrade, a Crafter or a Forge to
 -- feed, what is paused, what to take off a line, what to turn round so that a Drill or a Forge has a way out; or for gems, a Geode rock to mine, one for a Drill, where a
--- Geode Cracker goes, the Cracker, or where a belt from the Cracker goes; or where a line stops.
+-- Geode Cracker goes, the Cracker, or where a belt from the Cracker goes; or where a line stops, or what Mend found.
 export type Target =
 	"ore"
 	| "core"
@@ -100,6 +100,7 @@ export type Target =
 	| "cracker"
 	| "crackerPath"
 	| "broken"
+	| "fix"
 
 export type Step = {
 	-- What to say: an entry in Strings.tutorial.
@@ -111,6 +112,17 @@ export type Step = {
 	part: string?,
 	-- A part of the HUD to point at. See ui/Anchors.
 	anchor: string?,
+	-- Where it is, for one that Mend found: the same words for another place are another step.
+	at: string?,
+}
+
+-- What a step to mine for something goes by.
+export type Saving = {
+	goal: Goal,
+	left: number,
+	bag: number,
+	bagSize: number,
+	isBuilding: boolean,
 }
 
 local Steps = {}
@@ -156,7 +168,7 @@ local function build(state: State, id: string, part: string, target: Target?): S
 end
 
 -- Getting some ore to sell. `id` is what it's for.
-local function mine(state: State, id: string): Step
+local function mine(state: Saving, id: string): Step
 	if state.isBuilding then
 		-- Not while they are building something, which they may well be doing on purpose.
 		local made = step("leave_build")
@@ -169,6 +181,11 @@ local function mine(state: State, id: string): Step
 		return step("first_sale", "core")
 	end
 	return step(id, "ore")
+end
+
+-- Mining for a part that Mend asks for.
+function Steps.save(state: Saving, id: string): Step
+	return mine(state, id)
 end
 
 -- A Drill on a free rock, or the ore to pay for it.

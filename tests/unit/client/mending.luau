@@ -79,7 +79,7 @@ function mending.sells(world: any, items: { string }): boolean
 end
 
 -- What the guide says now, and whether it takes the quest to be going on by itself.
-function mending.ask(world: any, items: { string }, options: any): (any, boolean)
+function mending.ask(world: any, items: { string }, options: any): (any, boolean, boolean)
 	local preview = Preview.new(world, 1)
 	return Mend.find(preview, items, {
 		knows = options.knows,
@@ -310,9 +310,12 @@ function mending.follow(world: any, items: { string }, options: any, random: Ran
 		elseif not isExact(fix) then
 			return { ok = false, why = "it says no more than that", steps = steps, isTold = true }
 		end
-		local ok, problem = pcall(act, world, fix, random, function()
-			local now = mending.ask(world, items, options)
-			return now
+		local ok, problem = pcall(function(): any
+			act(world, fix, random, function()
+				local now = mending.ask(world, items, options)
+				return now
+			end)
+			return nil
 		end)
 		if not ok then
 			return { ok = false, why = tostring(problem), steps = steps }

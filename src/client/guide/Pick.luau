@@ -89,4 +89,16 @@ function Pick.turn(hand: Hand, part: string?): How
 	return { line = "turn_part_aim", action = "Rotate", anchor = nil }
 end
 
+-- How to clear a belt: with a key at once, pointing at it, or with the tool in Build mode.
+function Pick.clear(hand: Hand): How
+	if hand.isBuilding and hand.tool == "clear" then
+		return { line = "clear_belt_aim", action = "Place", anchor = nil }
+	elseif hand.mode == "mouse" then
+		return { line = "clear_belt", action = "Clear", anchor = if hand.isBuilding then "tool_Clear" else nil }
+	elseif not hand.isBuilding then
+		return { line = "clear_belt_build", action = "ToggleBuild", anchor = "build" }
+	end
+	return { line = "clear_belt", action = "Clear", anchor = "tool_Clear" }
+end
+
 return Pick
