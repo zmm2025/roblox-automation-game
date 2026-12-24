@@ -17,6 +17,7 @@ local Items = require(script.Parent.Parent.factory.Items)
 local LookAt = require(script.Parent.Parent.juice.LookAt)
 local Lookup = require(ReplicatedStorage.Shared.rules.Lookup)
 local Luck = require(ReplicatedStorage.Shared.rules.Luck)
+local NoticeTurn = require("../state/NoticeTurn")
 local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
 local Shake = require(script.Parent.Parent.juice.Shake)
 local SimClient = require(script.Parent.Parent.sim.SimClient)
@@ -57,6 +58,10 @@ local HOLD_SECONDS = 0.7
 local MOMENT_SECONDS = 3.2
 -- How long the button to go and look stays up.
 local LOOK_SECONDS = 7
+-- How long a find can be out of sight, as while a machine works on it, before it is taken to have sold.
+local SOLD_SECONDS = 3
+-- How often to look for it, which goes through every item on the plot.
+local FIND_SECONDS = 0.25
 -- How far an item can move between two draws and still be the same one, after a machine.
 local SAME_STUDS = 14
 
@@ -73,7 +78,9 @@ local moments: { Moment } = {}
 local lastFlash, lastPush = -math.huge, -math.huge
 -- What the Look button looks for.
 local lookFor: { variant: string, near: Vector3? }? = nil
-local lookUntil = 0
+local lookTime: NoticeTurn.Time = NoticeTurn.time(0)
+-- When the find the Look button is for was last on a belt.
+local lookSeenAt = 0
 
 local function colorOf(variant: string): Color3
 	local mark = Theme.variants[variant]
@@ -125,8 +132,20 @@ end
 -- Offers a button to go and look, for when the camera can't go by itself.
 local function offerLook(variant: string, near: Vector3?)
 	lookFor = { variant = variant, near = near }
-	lookUntil = os.clock() + LOOK_SECONDS
-	Store.setLook(variant)
+	lookTime = NoticeTurn.time(LOOK_SECONDS)
+	lookSeenAt = os.clock()
+	local lookedAt = -math.huge
+	Store.setLook(variant, function(): boolean
+		local now = os.clock()
+		local plotIndex = SimClient.localPlot()
+		if now - lookedAt >= FIND_SECONDS then
+			lookedAt = now
+			if plotIndex and Items.findRare(plotIndex, variant, near) then
+				lookSeenAt = now
+			end
+		end
+		return now - lookSeenAt < SOLD_SECONDS
+	end)
 end
 
 -- Names the find on the card at the bottom of the screen: its variant and item in the variant's colour, and what it
@@ -345,7 +364,7 @@ local function seen(plotIndex: number, uid: number, itemId: string, variant: str
 	end
 end
 
-local function step()
+local function step(dt: number)
 	local now = os.clock()
 	for index = #pending, 1, -1 do
 		local waiting = pending[index]
@@ -355,12 +374,15 @@ local function step()
 			reveal(waiting.variant, waiting.item, nil, waiting.said)
 		end
 	end
-	if Store.look() and (Store.reveal() or Store.noticeSlot() ~= "look") then
-		-- Its time starts once it is drawn: after the reveal, and after its find's card and anything else before it.
-		lookUntil = math.max(lookUntil, now + LOOK_SECONDS)
-	elseif Store.look() and now > lookUntil then
-		Store.setLook(nil)
-		lookFor = nil
+	local look = Store.look()
+	if look then
+		-- Its time starts once it is drawn: after the reveal, and after its find's card and anything else before it. It
+		-- goes too once the find has sold: there is nothing to look at then.
+		local hasPlace = Store.reveal() == nil and Store.noticeSlot() == "look"
+		if NoticeTurn.pass(lookTime, dt, hasPlace) or (look.still and not look.still()) then
+			Store.setLook(nil)
+			lookFor = nil
+		end
 	end
 	nextMoment()
 end

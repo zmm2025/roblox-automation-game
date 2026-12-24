@@ -14,7 +14,7 @@ local NoticeOrder = require("./NoticeOrder")
 local NoticeQueue = require("./NoticeQueue")
 local NoticeTurn = require("./NoticeTurn")
 local Orders = require("./Orders")
-local Presence = require("./Presence")
+local QuestCard = require("./QuestCard")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Text = require(ReplicatedStorage.Shared.util.Text)
 local Vide = require(ReplicatedStorage.Packages.Vide)
@@ -171,8 +171,8 @@ export type Discovery = { id: number, item: string, variant: string, more: numbe
 -- A rare find, slammed on the screen: its variant, and the item if it's known.
 export type Reveal = { id: number, variant: string, item: string? }
 
--- A rare find that the camera could go and look at, while it can't go by itself.
-export type Look = { id: number, variant: string }
+-- A rare find that the camera could go and look at, while it can't go by itself. `still` says whether it is still there.
+export type Look = { id: number, variant: string, still: NoticeQueue.Still? }
 
 -- Where a stuck line on the player's floor breaks: its plot, floor and cell, and that cell in the world.
 export type Stuck = { plotIndex: number, floor: number, x: number, z: number, at: Vector3 }
@@ -188,7 +188,7 @@ export type Tip = { id: string, text: string, line: TipLine? }
 export type Screen = "shop" | "codex" | "recore" | "settings" | "build" | "quests"
 
 local MOMENT_SECONDS = 2.6
-local MOMENT_STEP_SECONDS = 0.2
+local MOMENT_STEP_SECONDS = 0.1
 -- Between two moments.
 local MOMENT_GAP_SECONDS = 0.3
 
@@ -210,6 +210,8 @@ local Store = {
 	-- Which of the deepest floor's quests the player is on. 0 until it's known.
 	quest = source(0),
 	order = source(nil :: Order?),
+	-- What the Core Quest's card is in the middle of after a claim: see QuestCard, and Store.questPhase.
+	questBeat = source(nil :: QuestCard.Beat?),
 	-- Goes up by one each time an order is completed.
 	ordersCompleted = source(0),
 
@@ -407,9 +409,47 @@ function Store.setOrderProgress(progress: number)
 	end
 end
 
--- Plays the order's celebration. Set the next order afterwards.
-function Store.completeOrder()
+-- What the Core Quest's card is at, full or slim: both forms go by it.
+function Store.questPhase(): QuestCard.Phase
+	return QuestCard.phase(Store.order(), Store.questBeat() :: QuestCard.Beat?)
+end
+
+-- Goes up each time a quest is completed, so that an older celebration's timers can tell.
+local beatTurn = 0
+
+-- Celebrates the order on the card. `showNext` puts the next one on it, as the celebration ends, and `settled` is called
+-- once the card says what that one waits for.
+function Store.completeOrder(showNext: (() -> ())?, settled: (() -> ())?)
+	beatTurn += 1
+	local turn = beatTurn
+	local function settle()
+		Store.questBeat(nil)
+		if settled then
+			settled()
+		end
+	end
+	Store.questBeat("done")
 	Store.ordersCompleted(Store.ordersCompleted() + 1)
+	task.delay(QuestCard.DONE_SECONDS, function()
+		if turn ~= beatTurn then
+			return
+		end
+		-- The next one goes on the card before the celebration ends, so the old one is never seen waiting again.
+		if showNext then
+			showNext()
+		end
+		local beat = QuestCard.after(Store.order())
+		if beat == nil then
+			settle()
+			return
+		end
+		Store.questBeat(beat)
+		task.delay(QuestCard.GOAL_SECONDS, function()
+			if turn == beatTurn then
+				settle()
+			end
+		end)
+	end)
 end
 
 function Store.setBackpack(count: number, capacity: number)
@@ -596,10 +636,10 @@ function Store.setReveal(variant: string?, item: string?)
 	end
 end
 
-function Store.setLook(variant: string?)
+function Store.setLook(variant: string?, still: NoticeQueue.Still?)
 	if variant then
 		lastShown += 1
-		Store.look(table.freeze({ id = lastShown, variant = variant }))
+		Store.look(table.freeze({ id = lastShown, variant = variant, still = still }))
 	else
 		Store.look(nil)
 	end
@@ -714,6 +754,8 @@ end
 
 local lastMoment = 0
 local moments: { Moment } = {}
+-- How long the first of them has, once it has been up: see NoticeTurn.Time.
+local momentTime: { id: number, time: NoticeTurn.Time }? = nil
 -- Goes up each time a moment is put up or taken down early, so that its timer can tell it's not the one it put up.
 local momentTurn = 0
 
@@ -744,6 +786,8 @@ local function endMoment(id: number)
 		return
 	end
 	Store.moment(nil)
+	momentTurn += 1
+	momentTime = nil
 	leaving = true
 	task.delay(MOMENT_GAP_SECONDS, function()
 		table.remove(moments, 1)
@@ -778,15 +822,16 @@ function showNextMoment()
 		Store.moment(moment)
 		momentTurn += 1
 		local turn = momentTurn
-		local left = MOMENT_SECONDS
+		local known = momentTime
+		local time = if known and known.id == moment.id then known.time else NoticeTurn.time(MOMENT_SECONDS)
+		momentTime = { id = moment.id, time = time }
 		local function step()
 			if turn ~= momentTurn then
 				return
 			end
 			-- Its time runs only while it has the place: not while a warning has stepped in front of it, a rare find's
-			-- reveal is on or a prompt is up.
-			left = NoticeTurn.countdown(left, MOMENT_STEP_SECONDS, Vide.untrack(Store.noticeSlot), "moment")
-			if left <= 0 then
+			-- reveal is on or a prompt is up. It comes back after one of those once: see NoticeTurn.interrupt.
+			if NoticeTurn.pass(time, MOMENT_STEP_SECONDS, Vide.untrack(Store.noticeSlot) == "moment") then
 				endMoment(moment.id)
 			else
 				task.delay(MOMENT_STEP_SECONDS, step)
@@ -810,13 +855,21 @@ function Store.celebrate(title: string, name: string, icons: { string }, note: s
 	end
 end
 
--- The card that's up, if there is one, goes into the notices instead: build mode has opened.
+-- Whether the unlock card up is over once something takes its place: it has been seen for long enough, or came back
+-- once already.
+local function momentIsOver(moment: Moment): boolean
+	return momentTime ~= nil and momentTime.id == moment.id and NoticeTurn.interrupt(momentTime.time)
+end
+
+-- The card that's up, if there is one, goes into the notices instead, unless it has been seen: build mode has opened.
 function Store.laneMoment()
 	local moment = Store.moment()
 	if moment == nil then
 		return
 	end
-	sayMoment(moment)
+	if not momentIsOver(moment) then
+		sayMoment(moment)
+	end
 	endMoment(moment.id)
 end
 
@@ -856,7 +909,8 @@ function Store.waitForOpening()
 end
 
 -- Toasts for when the cinematic is over.
-local heldToasts: { { text: string, tone: ToastTone?, icon: string?, variant: string? } } = {}
+type Said = { text: string, tone: ToastTone?, icon: string?, variant: string?, still: NoticeQueue.Still? }
+local heldToasts: { Said } = {}
 
 -- Takes down the toast showing for a cinematic. What waits has its turn after it: nothing is dropped.
 local clearToasts: () -> ()
@@ -874,7 +928,7 @@ function Store.setCinematic(cinematic: Cinematic?)
 		local waiting = heldToasts
 		heldToasts = {}
 		for _, toast in waiting do
-			Store.toast(toast.text, toast.tone, toast.icon, toast.variant)
+			Store.toast(toast.text, toast.tone, toast.icon, toast.variant, toast.still)
 		end
 	end
 end
@@ -935,7 +989,10 @@ function Store.openScreen(screen: Screen)
 	end
 	Store.setDot(screen, false)
 	Store.screen(screen)
-	if Store.moment() then
+	local moment = Store.moment()
+	if moment and momentIsOver(moment) then
+		endMoment(moment.id)
+	elseif moment then
 		-- Not over the screen: it has its turn again once the screen is closed.
 		Store.moment(nil)
 		momentTurn += 1
@@ -985,6 +1042,8 @@ local function takeTicket(): number
 end
 
 local showNextToast: () -> ()
+-- Goes up each time the toast showing has something new to be true or not: it has come up, or was said again.
+local toastSaid = source(0)
 -- Whether showNextToast will look again soon, as it does while a card has the place at the bottom.
 local toastRetrying = false
 
@@ -1031,12 +1090,13 @@ local function publishToast()
 	})
 end
 
-local function endToast(id: number)
+-- `stale` is for one that went because it no longer held, rather than because its time was up.
+local function endToast(id: number, stale: boolean?)
 	local showing = notices.showing
 	if showing == nil or showing.id ~= id then
 		return
 	end
-	NoticeQueue.finish(notices)
+	NoticeQueue.finish(notices, if stale then nil else os.clock())
 	toastTurn += 1
 	publishToast()
 	task.delay(NoticeQueue.GAP_SECONDS, showNextToast)
@@ -1080,15 +1140,19 @@ function showNextToast()
 		toastShownAt = os.clock()
 		publishToast()
 		endToastIn(NoticeQueue.seconds(notices, summariesWaiting()))
+		toastSaid(Vide.untrack(toastSaid) + 1)
 	end
 end
 
 function clearToasts()
 	for _, waiting in notices.waiting do
-		table.insert(
-			heldToasts,
-			{ text = waiting.text, tone = waiting.tone :: ToastTone, icon = waiting.icon, variant = waiting.variant }
-		)
+		table.insert(heldToasts, {
+			text = waiting.text,
+			tone = waiting.tone :: ToastTone,
+			icon = waiting.icon,
+			variant = waiting.variant,
+			still = waiting.still,
+		})
 	end
 	NoticeQueue.clear(notices)
 	toastTurn += 1
@@ -1099,11 +1163,17 @@ function Store.dismissToast(id: number)
 	endToast(id)
 end
 
--- Takes back a toast that says something, whether it is up or waiting: such as "Bag full" once the bag is sold.
-function Store.dismissToastText(text: string)
+-- Takes down the toast showing once it is no longer true. Call it in one Vide effect, which runs it again each time
+-- another toast comes up or something in the Store that its `still` reads changes.
+function Store.dropStaleToast()
+	-- Not Store.toasts, which taking it down changes.
+	toastSaid()
 	local showing = notices.showing
-	if NoticeQueue.unsay(notices, text) and showing then
-		endToast(showing.id)
+	if showing and not NoticeQueue.holds(showing) then
+		Vide.untrack(function()
+			endToast(showing.id, true)
+			return nil
+		end)
 	end
 end
 
@@ -1123,18 +1193,23 @@ end
 -- Says something in the notices for a few seconds. One shows at a time and the rest wait their turn, in line with the
 -- cards for finds and rewards; saying the same thing again counts up on the one that says it. Nothing is dropped: when
 -- many wait, each has less time. A warning goes at once. `variant` is for a rare find's, which looks like its variant.
-function Store.toast(text: string, tone: ToastTone?, icon: string?, variant: string?)
+-- `still` says whether it is still true, for one that can stop being so while it waits or shows, such as a quest to
+-- claim: it is looked at when the toast's turn comes, and while it shows, whenever something it reads in the Store
+-- changes.
+function Store.toast(text: string, tone: ToastTone?, icon: string?, variant: string?, still: NoticeQueue.Still?)
 	if Store.cinematic() then
-		table.insert(heldToasts, { text = text, tone = tone, icon = icon, variant = variant })
+		table.insert(heldToasts, { text = text, tone = tone, icon = icon, variant = variant, still = still })
 		return
 	end
 	local added, cut = NoticeQueue.add(
 		notices,
-		{ text = text, tone = tone or "info", icon = icon, variant = variant, ticket = takeTicket() }
+		{ text = text, tone = tone or "info", icon = icon, variant = variant, ticket = takeTicket(), still = still },
+		os.clock()
 	)
 	if added == "bumped" then
 		publishToast()
 		endToastIn(NoticeQueue.seconds(notices, summariesWaiting()))
+		toastSaid(Vide.untrack(toastSaid) + 1)
 	elseif added == "queued" then
 		if notices.showing == nil then
 			showNextToast()
@@ -1168,12 +1243,12 @@ local FIND_SECONDS = 4.5
 local MOST_WAITING = NoticeQueue.MOST_WAITING
 local BUSY_SHARE = 0.5
 local SUMMARY_GAP_SECONDS = 0.4
-local SUMMARY_STEP_SECONDS = 0.25
+local SUMMARY_STEP_SECONDS = 0.1
 local summaries: { Summary } = {}
 local lastSummary = 0
 local summaryTurn = 0
--- How long the card that is up has left.
-local summaryLeft = 0
+-- How long each card that has been up has left, by its id: see NoticeTurn.Time.
+local summaryTimes: { [number]: NoticeTurn.Time } = {}
 -- Whether showNextSummary will look again soon, as it does while a toast is up.
 local summaryRetrying = false
 
@@ -1236,15 +1311,16 @@ local function showNextSummary()
 	Store.summary(summary)
 	summaryTurn += 1
 	local turn = summaryTurn
-	summaryLeft = summaryTime(summary)
+	summaryTimes[summary.id] = summaryTimes[summary.id] or NoticeTurn.time(summaryTime(summary))
 	local function step()
 		if turn ~= summaryTurn then
 			return
 		end
-		-- Its time starts when it shows: not while another thing has the notices' place.
-		local covered = Vide.untrack(Store.summaryCovered) or Vide.untrack(Store.noticeSlot) ~= "summary"
-		summaryLeft = Presence.countdown(summaryLeft, SUMMARY_STEP_SECONDS, Store.here(), covered)
-		if summaryLeft <= 0 then
+		-- Its time starts when it shows, and only runs while the player is there. Something else in the notices' place
+		-- interrupts it, and it comes back from that once: see NoticeTurn.interrupt.
+		local up = Vide.untrack(Store.summary) :: Summary
+		local hasPlace = Vide.untrack(Store.noticeSlot) == "summary" and not Vide.untrack(Store.summaryCovered)
+		if NoticeTurn.pass(summaryTimes[up.id], SUMMARY_STEP_SECONDS, hasPlace, Store.here()) then
 			Store.dismissSummary()
 		else
 			task.delay(SUMMARY_STEP_SECONDS, step)
@@ -1303,14 +1379,25 @@ function Store.showFind(variant: string, item: string?, title: string, multiplie
 		worth = if itemDef then itemDef.value else 0,
 		away = not Vide.untrack(Store.here),
 	})
-	local change = FindFold.add(summaries :: { any }, Store.summary() ~= nil, find :: any, sayFinds)
+	local up = Store.summary()
+	local time = if up then summaryTimes[up.id] else nil
+	local change = FindFold.add(summaries :: { any }, up ~= nil, find :: any, sayFinds)
 	if change == "changed" then
-		-- What is up says more now, so it has its time again.
-		Store.summary(summaries[1])
-		summaryLeft = summaryTime(summaries[1])
+		-- What is up says more now, so it has its time again. It may be under the new find's id.
+		local changed = summaries[1]
+		if up and time then
+			summaryTimes[up.id] = nil
+			NoticeTurn.renew(time, summaryTime(changed))
+			summaryTimes[changed.id] = time
+		end
+		Store.summary(changed)
 		return
-	elseif change == "aside" then
-		-- With its full time again when it comes back.
+	elseif change == "aside" and up then
+		-- It is next in line, to come back for the time it has left, unless it has been seen.
+		if time and NoticeTurn.interrupt(time) then
+			table.remove(summaries, 2)
+			summaryTimes[up.id] = nil
+		end
 		Store.summary(nil)
 		summaryTurn += 1
 	end
@@ -1318,9 +1405,11 @@ function Store.showFind(variant: string, item: string?, title: string, multiplie
 end
 
 function Store.dismissSummary()
-	if Store.summary() == nil then
+	local summary = Store.summary()
+	if summary == nil then
 		return
 	end
+	summaryTimes[summary.id] = nil
 	table.remove(summaries, 1)
 	Store.summary(nil)
 	summaryTurn += 1

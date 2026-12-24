@@ -27,6 +27,8 @@ local CHECK_SECONDS = 0.2
 local STAMP_SECONDS = 0.55
 
 local queue = Discoveries.new()
+-- How long the card up has left, and until when a line in the notices has a moment to itself.
+local cardTime: NoticeTurn.Time? = nil
 local showingUntil = 0
 local lastStep = os.clock()
 
@@ -89,9 +91,11 @@ local function step()
 	local now = os.clock()
 	local since = now - lastStep
 	lastStep = now
-	if queue.showing and route() ~= "lane" and Store.noticeSlot() ~= "discovery" then
-		-- Its time runs only while it is drawn: not while it waits for the place.
-		showingUntil += since
+	-- Its time runs only while it is drawn: not while it waits for the place.
+	local time = cardTime
+	local isSeen = false
+	if queue.showing and time and Store.noticeSlot() == "discovery" then
+		isSeen = NoticeTurn.pass(time, since, true)
 	end
 	if Store.screen() == "codex" then
 		-- It's all there to see.
@@ -100,9 +104,10 @@ local function step()
 	-- Something bigger has come along, or build mode has opened: it makes way.
 	local isBlocked = blocked()
 	local isLane = route() == "lane"
-	if queue.showing and (now >= showingUntil or isBlocked or isLane) then
-		if now < showingUntil and Store.screen() ~= "codex" then
-			-- Cut short, so it comes back once the bigger thing is over, or at once in the notices.
+	if queue.showing and (isSeen or isBlocked or isLane) then
+		if not isSeen and Store.screen() ~= "codex" then
+			-- Cut short, so it comes back once the bigger thing is over, or at once in the notices, if it is to come back
+			-- at all.
 			Discoveries.putBack(queue)
 			Store.setDiscovery(nil)
 			if isLane then
@@ -124,7 +129,7 @@ local function step()
 		showingUntil = now + Discoveries.seconds(queue)
 		say(card)
 	elseif card then
-		showingUntil = now + Discoveries.seconds(queue) + STAMP_SECONDS
+		cardTime = Discoveries.time(queue, Discoveries.seconds(queue) + STAMP_SECONDS)
 		Store.setDiscovery(card.item, card.variant, card.more)
 		task.delay(STAMP_SECONDS * 0.7, Cues.play, "Discovery")
 	end

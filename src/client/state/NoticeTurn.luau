@@ -84,6 +84,45 @@ function NoticeTurn.countdown(left: number, step: number, slot: string?, mine: s
 	return if slot == mine then left - step else left
 end
 
+-- How long a card has, and how often it has been interrupted. A card is interrupted when something takes the notices'
+-- place from it: a warning, a screen, a prompt or a bigger card. `up` is whether it has the place now.
+export type Time = { whole: number, left: number, up: boolean, breaks: number }
+
+function NoticeTurn.time(seconds: number): Time
+	return { whole = seconds, left = seconds, up = false, breaks = 0 }
+end
+
+-- The card has lost the place. Returns whether that is the end of it: it comes back once, for the time it has left, and
+-- only if it was up for less than half its time. So a card never blinks on and off while a player presses something that
+-- is refused again and again. One that wasn't up yet has lost nothing.
+function NoticeTurn.interrupt(time: Time): boolean
+	if not time.up then
+		return false
+	end
+	time.up = false
+	time.breaks += 1
+	return time.breaks > 1 or time.left <= time.whole / 2
+end
+
+-- `step` more seconds have gone by. `hasPlace` is whether the card has the notices' place, and `counts` whether its time
+-- runs: it stands still while the player is away. Returns whether the card is over.
+function NoticeTurn.pass(time: Time, step: number, hasPlace: boolean, counts: boolean?): boolean
+	if not hasPlace then
+		return NoticeTurn.interrupt(time)
+	end
+	time.up = true
+	if counts ~= false then
+		time.left -= step
+	end
+	return time.left <= 0
+end
+
+-- The card says more now, so it has its time again, but no more goes at coming back than it had.
+function NoticeTurn.renew(time: Time, seconds: number)
+	time.whole = seconds
+	time.left = seconds
+end
+
 -- What has the turn now. Over an open screen, only a toast, along the top.
 function NoticeTurn.wanted(state: State): Slot?
 	if state.screen then

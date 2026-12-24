@@ -148,11 +148,12 @@ end
 local clearHold: { id: number, turn: number }? = nil
 local clearTurn = 0
 
--- `text` says it instead of the reason's usual words, such as what is in the way.
-local function refuse(reason: string, text: string?)
+-- `text` says it instead of the reason's usual words, such as what is in the way. `still` says whether the reason still
+-- holds: see Store.toast.
+local function refuse(reason: string, text: string?, still: (() -> boolean)?)
 	Ghosts.shake()
 	Cues.play("Refused")
-	Store.toast(text or Reasons.text(reason), "warning", "cross")
+	Store.toast(text or Reasons.text(reason), "warning", "cross", nil, still)
 end
 
 local function unlocks(): Quote.Unlocks
@@ -161,6 +162,18 @@ end
 
 local function spendable(): number
 	return Store.cash() - Orders.owed()
+end
+
+-- That something costs more than there is, or that a building isn't unlocked, for as long as it is so.
+local function tooDear(price: number): () -> boolean
+	return function()
+		return spendable() < price
+	end
+end
+local function lockedOut(typeId: string): () -> boolean
+	return function()
+		return Store.unlocks()[typeId] ~= true
+	end
 end
 
 -- The way an Item Lift in hand goes on a floor. There is nothing above the first one for it to go up to.
@@ -393,7 +406,8 @@ local function commit(ready: Intent.Intent?): boolean
 	if ready == nil then
 		return false
 	elseif ready.reason ~= "Ok" then
-		refuse(ready.reason, ready.blocker)
+		local still = if ready.reason == "CannotAfford" then tooDear(ready.price) else nil
+		refuse(ready.reason, ready.blocker, still)
 		return false
 	end
 	if #ready.commands > 0 then
@@ -603,7 +617,7 @@ local function copy(id: number)
 	if building == nil then
 		return
 	elseif Store.unlocks()[building.typeId] ~= true then
-		refuse("NotUnlocked")
+		refuse("NotUnlocked", nil, lockedOut(building.typeId))
 		return
 	end
 	rot = building.rot
@@ -717,7 +731,7 @@ local function chooseSlot(index: number)
 	end
 	local slot = Store.hotbar()[index]
 	if slot and not slot.unlocked then
-		refuse("NotUnlocked")
+		refuse("NotUnlocked", nil, lockedOut(slot.buildingId))
 	elseif slot and screen == nil and Store.buildPart() == slot.buildingId then
 		Store.selectSlot(nil)
 	elseif Store.buildActive() or enter() then

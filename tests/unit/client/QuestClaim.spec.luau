@@ -1,0 +1,246 @@
+--!strict
+-- A claim, from what the server says to what the two forms of the Core Quest's card show: they answer it in the same
+-- frame, never go back to its Claim, and a notice about it goes with it. On the real HUD: see tests/uikit.
+
+local QuestCard = require("../../../src/client/state/QuestCard")
+local Strings = require("../../../src/shared/content/Strings")
+local harness = require("../../harness")
+local uikit = require("../../uikit")
+
+local describe, it, expect = harness.describe, harness.it, harness.expect
+
+local none = function() end
+local FRAME = 1 / 60
+
+describe("what the quest card is at", function()
+	it("goes from the goal to the claim, and on a claim to the celebration", function()
+		expect(QuestCard.phase(nil)).toBe("goal")
+		expect(QuestCard.phase({})).toBe("goal")
+		expect(QuestCard.phase({ claimable = true })).toBe("claim")
+		expect(QuestCard.phase({ claimable = true }, "done")).toBe("done")
+		expect(QuestCard.phase({ ready = true })).toBe("down")
+		expect(QuestCard.phase({ recore = true, ready = false })).toBe("recore")
+		-- The next one's goal first, where it is met already.
+		expect(QuestCard.after({ claimable = true })).toBe("goal")
+		expect(QuestCard.phase({ claimable = true }, "goal")).toBe("goal")
+		expect(QuestCard.after({})).toBe(nil)
+		expect(QuestCard.after({ ready = true })).toBe(nil)
+	end)
+end)
+
+describe("a claim on the HUD", function()
+	local ui: any, Store: any, gui: any
+	local heard: { [string]: (any) -> () }
+	local claims: number
+
+	-- What the server says, in the order it says it.
+	local function progress(quest: number, sold: number, count: number, met: boolean)
+		heard.Progress({ layer = 1, quest = quest, sold = sold, count = count, coreCharge = 0, met = met, ready = 0 })
+	end
+	local function meet(quest: number, count: number)
+		heard.Reward({ kind = "QuestMet", layer = 1, quest = quest })
+		progress(quest, count, count, true)
+	end
+	-- Claims a quest, whose next one may be met already.
+	local function claim(quest: number, nextIsMet: boolean)
+		heard.Reward({ kind = "Quest", layer = 1, quest = quest, sparks = 3 })
+		if nextIsMet then
+			meet(quest + 1, 4)
+		else
+			progress(quest + 1, 0, 4, false)
+		end
+	end
+
+	local function start(building: boolean)
+		heard, claims = {}, 0
+		local net = setmetatable({}, {
+			__index = function(_, name: string)
+				return {
+					on = function(handler)
+						heard[name] = handler
+					end,
+					fire = function()
+						if name == "ClaimQuest" then
+							claims += 1
+						end
+					end,
+				}
+			end,
+		})
+		ui = uikit.new({
+			["build/net/Client.luau"] = net,
+			["src/shared/Assets.luau"] = {
+				has = function()
+					return false
+				end,
+			},
+			["src/client/factory/Pieces.luau"] = {},
+			["src/client/factory/FactoryView.luau"] = {},
+			["src/client/build/BuildMode.luau"] = { configure = none, rebuild = none },
+			["src/client/guide/Guide.luau"] = { track = none },
+			["src/client/guide/Spotlight.luau"] = { showUpgrade = none },
+			["src/client/juice/LookAt.luau"] = { skip = none },
+			["src/client/juice/Breakthrough.luau"] = {},
+			["src/client/juice/Finale.luau"] = {},
+			["src/client/play/Reveals.luau"] = {},
+			["src/client/play/Cues.luau"] = { play = none },
+			["src/client/play/StuckLine.luau"] = { show = none },
+			["src/client/ui/WorldLabels.luau"] = { setKeepOut = none },
+		})
+		Store = ui.load("src/client/state/Store")
+		gui = ui.newInstance("ScreenGui", true)
+		ui.load("Packages/Vide").mount(function()
+			local made = {}
+			for _, view in { "hud/Hud", "hud/MomentCard", "hud/Notices" } do
+				table.insert(made, ui.load(`src/client/ui/{view}`)())
+			end
+			return made
+		end, gui)
+		ui.services.RunService.IsStudio = function()
+			return false
+		end
+		ui.load("src/client/play/PlayerState").start()
+		Store.setLoaded()
+		Store.setBuildActive(building)
+		progress(2, 3, 4, false)
+		ui.run(0.5)
+	end
+
+	local function named(parent: any, name: string): any
+		for _, one in ui.inside(parent) do
+			if one.Name == name then
+				return one
+			end
+		end
+		error(`no {name}`)
+	end
+	-- What one of the cards shows: its words, and whether its button is there.
+	local function shows(card: string): string
+		local at = named(gui, card)
+		local words = named(at, "Title").Text
+		return if named(at, "Claim").Visible then `{words} [{Strings.orders.claim}]` else words
+	end
+	local function hasClaim(said: string): boolean
+		return string.find(said, Strings.orders.claim, 1, true) ~= nil
+	end
+	local CARDS = { "OrderCard", "OrderSlim" }
+	local function toastText(): string?
+		for _, toast in Store.toasts() do
+			return toast.text
+		end
+		return nil
+	end
+
+	it("is answered by both forms in the same frame, for as long, and never goes back to the old Claim", function()
+		start(true)
+		meet(2, 4)
+		ui.run(0.2)
+		for _, card in CARDS do
+			expect(hasClaim(shows(card))).toBe(true)
+		end
+		claim(2, false)
+		local ended: { [string]: number } = {}
+		for tick = 0, 180 do
+			for _, card in CARDS do
+				local said = shows(card)
+				-- Not one frame with a button, from the claim on.
+				expect(hasClaim(said)).toBe(false)
+				if said ~= Strings.orders.complete and ended[card] == nil then
+					ended[card] = tick * FRAME
+				end
+			end
+			ui.run(FRAME)
+		end
+		expect(ended.OrderCard).toBe(ended.OrderSlim)
+		expect(math.abs(ended.OrderCard - QuestCard.DONE_SECONDS) < 0.1).toBe(true)
+	end)
+
+	it("shows the next quest's own goal, full, before its Claim when that one is met already", function()
+		start(true)
+		meet(2, 4)
+		ui.run(0.2)
+		claim(2, true)
+		local seen: { string } = {}
+		for _ = 1, 240 do
+			local said = shows("OrderSlim")
+			if seen[#seen] ~= said then
+				table.insert(seen, said)
+			end
+			expect(shows("OrderCard") == Strings.orders.complete).toBe(said == Strings.orders.complete)
+			ui.run(FRAME)
+		end
+		expect(#seen).toBe(3)
+		expect(seen[1]).toBe(Strings.orders.complete)
+		expect(seen[2] ~= Strings.orders.complete).toBe(true)
+		expect(hasClaim(seen[2])).toBe(false)
+		expect(seen[3]).toBe(`{Strings.orders.met} [{Strings.orders.claim}]`)
+	end)
+
+	it("takes a second press on the same Claim for nothing, and the next quest's own press for a claim", function()
+		start(true)
+		local QuestLook = ui.load("src/client/ui/hud/QuestLook")
+		local looked = 0
+		local function press()
+			QuestLook.press(function()
+				looked += 1
+			end)
+		end
+		press()
+		expect(looked).toBe(1)
+		meet(2, 4)
+		press()
+		expect(claims).toBe(1)
+		claim(2, true)
+		ui.run(0.8)
+		press()
+		expect(claims).toBe(1)
+		expect(looked).toBe(1)
+		ui.run(4)
+		press()
+		expect(claims).toBe(2)
+	end)
+
+	it("takes its notice down the moment the quest is claimed", function()
+		start(true)
+		meet(2, 4)
+		ui.run(0.5)
+		expect(toastText()).toBe(Strings.orders.claimWhileBuilding)
+		claim(2, false)
+		expect(toastText()).toBe(nil)
+	end)
+
+	it("never says a quest can be claimed after it was, when the notice waited behind a card", function()
+		start(true)
+		Store.showFind("shiny", "sunstone_bar", "Shiny Sun Bar!", "10x cash")
+		ui.run(0.5)
+		meet(2, 4)
+		ui.run(1)
+		expect(toastText()).toBe(nil)
+		claim(2, false)
+		for _ = 1, 100 do
+			ui.run(0.1)
+			expect(toastText() ~= Strings.orders.claimWhileBuilding).toBe(true)
+		end
+	end)
+
+	it("says so again for the next quest once its Claim is up, and not outside Build mode", function()
+		start(true)
+		meet(2, 4)
+		ui.run(0.5)
+		claim(2, true)
+		local said: number? = nil
+		for tick = 1, 100 do
+			ui.run(0.1)
+			if toastText() == Strings.orders.claimWhileBuilding then
+				said = said or tick
+				expect(Store.questPhase()).toBe("claim")
+			end
+		end
+		expect(said ~= nil).toBe(true)
+
+		start(false)
+		meet(2, 4)
+		ui.run(1)
+		expect(toastText()).toBe(nil)
+	end)
+end)

@@ -1,5 +1,5 @@
 --!strict
--- The cards for new Codex discoveries, one at a time. No Roblox APIs, so the tests run it under Lune.
+-- The cards for new Codex discoveries, one at a time. One that is cut short comes back once: see NoticeTurn. No Roblox APIs, so the tests run it under Lune.
 --
 --   local queue = Discoveries.new()
 --   Discoveries.push(queue, "sunstone_bar", "none")
@@ -7,11 +7,15 @@
 --   Discoveries.finish(queue)                         -- once it has gone
 --   Discoveries.putBack(queue)                        -- or, when something bigger cut it short
 
+local NoticeTurn = require("../state/NoticeTurn")
+
 export type Card = {
 	item: string,
 	variant: string,
 	-- How many more discoveries were left out after this one, when a lot came at once.
 	more: number,
+	-- How long it has left, once it has been up.
+	time: NoticeTurn.Time?,
 }
 
 export type Queue = {
@@ -51,7 +55,7 @@ function Discoveries.push(queue: Queue, item: string, variant: string)
 	if isQueued(queue, item, variant) then
 		return
 	end
-	local card = { item = item, variant = variant, more = 0 }
+	local card: Card = { item = item, variant = variant, more = 0, time = nil }
 	if #queue.waiting < Discoveries.MOST then
 		table.insert(queue.waiting, card)
 		return
@@ -86,6 +90,16 @@ function Discoveries.next(queue: Queue, blocked: boolean): Card?
 	return card
 end
 
+-- The time of the card showing: what it has left, if it has been up before, or `seconds` from now.
+function Discoveries.time(queue: Queue, seconds: number): NoticeTurn.Time
+	local card = queue.showing
+	local time = (card and card.time) or NoticeTurn.time(seconds)
+	if card then
+		card.time = time
+	end
+	return time
+end
+
 -- How long the card showing should stay up.
 function Discoveries.seconds(queue: Queue): number
 	return if #queue.waiting > 0 then Discoveries.QUICK_SECONDS else Discoveries.SECONDS
@@ -96,15 +110,19 @@ function Discoveries.finish(queue: Queue)
 	queue.showing = nil
 end
 
--- The card showing was cut short by something bigger: it goes back to the front, to be shown again after.
+-- The card showing was cut short by something bigger: it goes back to the front, to be shown again after for the time
+-- it has left, unless it has been seen for long enough or came back once already.
 function Discoveries.putBack(queue: Queue)
 	local card = queue.showing
 	if card == nil then
 		return
 	end
 	queue.showing = nil
+	if card.time and NoticeTurn.interrupt(card.time) then
+		return
+	end
 	queue.extra += card.more
-	table.insert(queue.waiting, 1, { item = card.item, variant = card.variant, more = 0 })
+	table.insert(queue.waiting, 1, { item = card.item, variant = card.variant, more = 0, time = card.time })
 end
 
 -- Forgets everything waiting, such as when the player opens the Codex to see it all.

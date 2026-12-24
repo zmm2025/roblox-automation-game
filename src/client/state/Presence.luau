@@ -44,13 +44,4 @@ function Presence.here(state: State, now: number): boolean
 	return state.focused and now - state.lastInput < Presence.AWAY_SECONDS
 end
 
--- How long something on screen has left after `step` more seconds: its time only runs while the player is there and
--- nothing covers it.
-function Presence.countdown(left: number, step: number, here: boolean, covered: boolean): number
-	if here and not covered then
-		return left - step
-	end
-	return left
-end
-
 return Presence

@@ -23,10 +23,11 @@ local function isOff(): boolean
 	return false
 end
 
--- Whether the quest on the card is waiting to be claimed.
+-- Whether the quest on the card is waiting to be claimed. While the one before it is still being celebrated, it isn't on
+-- the card yet.
 function Quests.isClaimable(): boolean
 	local order = Store.order()
-	return order ~= nil and order.claimable == true
+	return order ~= nil and order.claimable == true and Store.questPhase() ~= "done"
 end
 
 -- The layer waiting for the player to break through to, or nil.

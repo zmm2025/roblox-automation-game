@@ -11,6 +11,7 @@ local Comfort = require("../../state/Comfort")
 local Icon = require("../components/Icon")
 local Label = require("../components/Label")
 local Lane = require("./Lane")
+local MomentLayout = require("./MomentLayout")
 local Motion = require("../Motion")
 local New = require("../New")
 local Shape = require("../components/Shape")
@@ -20,8 +21,6 @@ local TouchArea = require("../components/TouchArea")
 local Vide = require(ReplicatedStorage.Packages.Vide)
 
 local RAYS = 10
--- How far the note hangs under the plate.
-local NOTE_BELOW = 28
 -- The icons, when there's one and when there are two.
 local ONE, TWO = 124, 104
 local SPIN_DEGREES = 25 -- a second
@@ -79,7 +78,7 @@ return function(): any
 	local wheel: Frame = New("Frame")({
 		Name = "Rays",
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.36),
+		Position = UDim2.new(0.5, 0, 0, 76),
 		Size = UDim2.fromOffset(420, 420),
 		BackgroundTransparency = 1,
 		rays,
@@ -107,11 +106,14 @@ return function(): any
 		Position = function()
 			local now = Lane.current()
 			if now.card and Lane.cardKind() == "moment" then
-				at = UDim2.fromOffset(now.centre, now.card + (Lane.MOMENT_HEIGHT - NOTE_BELOW) * cardScale())
+				at = UDim2.fromOffset(
+					now.centre,
+					now.card + (Lane.MOMENT_HEIGHT - MomentLayout.NOTE_UNDER) * cardScale()
+				)
 			end
 			return at
 		end,
-		Size = UDim2.fromOffset(520, 210),
+		Size = UDim2.fromOffset(520, MomentLayout.CARD),
 		BackgroundTransparency = 1,
 		Visible = Motion.linger(present, Theme.motion.panelOut.Time),
 
@@ -136,39 +138,51 @@ return function(): any
 			TouchArea.mark(),
 			AnchorPoint = Vector2.new(0.5, 1),
 			Position = UDim2.fromScale(0.5, 1),
-			Size = UDim2.fromOffset(440, 118),
+			Size = UDim2.fromOffset(440, MomentLayout.PLATE),
 			BackgroundColor3 = Theme.colors.white,
 			ZIndex = 2,
 			Shape.corner(26),
 			Shape.fill(Theme.fills.panel),
 			Shape.outline(Theme.stroke.thick),
 			Shape.bevel(26, 0.5),
-			Label({
-				Name = "Title",
-				Text = text("title"),
-				size = 28,
-				color = Theme.colors.gold,
-				Position = UDim2.fromOffset(16, 28),
-				Size = UDim2.new(1, -32, 0, 32),
+			-- One under the other, from under the pictures. The plate is as tall as they and the note need.
+			New("Frame")({
+				Name = "Words",
+				BackgroundTransparency = 1,
+				Size = UDim2.fromScale(1, 1),
 				ZIndex = 3,
-			}),
-			Label({
-				Name = "Name",
-				Text = text("name"),
-				size = 42,
-				-- One line, drawn smaller when it is long: a second line would go behind the note.
-				shrink = 400,
-				Position = UDim2.fromOffset(16, 58),
-				Size = UDim2.new(1, -32, 0, 50),
-				ZIndex = 3,
+				New("UIPadding")({ PaddingTop = UDim.new(0, MomentLayout.TOP) }),
+				New("UIListLayout")({
+					HorizontalAlignment = Enum.HorizontalAlignment.Center,
+					SortOrder = Enum.SortOrder.LayoutOrder,
+				}),
+				Label({
+					Name = "Title",
+					Text = text("title"),
+					size = MomentLayout.TITLE.size,
+					color = Theme.colors.gold,
+					Size = UDim2.new(1, -32, 0, MomentLayout.TITLE.height),
+					LayoutOrder = 1,
+					ZIndex = 3,
+				}),
+				Label({
+					Name = "Name",
+					Text = text("name"),
+					size = MomentLayout.NAME.size,
+					-- One line, drawn smaller when it is long: a second line would go behind the note.
+					shrink = MomentLayout.NAME.width,
+					Size = UDim2.new(1, -32, 0, MomentLayout.NAME.height),
+					LayoutOrder = 2,
+					ZIndex = 3,
+				}),
 			}),
 			-- Over the bottom edge.
 			New("Frame")({
 				Name = "Note",
 				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = UDim2.new(0.5, 0, 1, 8),
+				Position = UDim2.new(0.5, 0, 1, MomentLayout.NOTE.below),
 				AutomaticSize = Enum.AutomaticSize.X,
-				Size = UDim2.fromOffset(0, 40),
+				Size = UDim2.fromOffset(0, MomentLayout.NOTE.height),
 				BackgroundColor3 = Theme.colors.white,
 				ZIndex = 4,
 				Visible = function()
@@ -199,7 +213,7 @@ return function(): any
 		New("Frame")({
 			Name = "Icons",
 			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromOffset(260, 50),
+			Position = UDim2.new(0.5, 0, 0, MomentLayout.ICONS_AT),
 			Size = UDim2.fromOffset(420, ONE),
 			BackgroundTransparency = 1,
 			ZIndex = 4,
