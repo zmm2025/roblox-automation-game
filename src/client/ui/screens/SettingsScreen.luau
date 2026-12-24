@@ -30,7 +30,7 @@ local ROWS: { { group: Volumes.Group, label: string, preview: string? } } = {
 	{ group = "music", label = Strings.settings.music },
 	-- Something to hear at the new volume.
 	{ group = "effects", label = Strings.settings.effects, preview = "Sale" },
-	{ group = "machines", label = Strings.settings.machines, preview = "MachineDone" },
+	{ group = "machines", label = Strings.settings.machines, preview = "MachinesPreview" },
 }
 
 -- Changes one of the settings that aren't volumes.
