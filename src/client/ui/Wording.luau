@@ -294,6 +294,11 @@ function Wording.unlockCard(names: { string }): string
 	return Text.fill(if #names == 2 then words.both else words.more, { first = names[1], second = names[2] })
 end
 
+-- Friend Boost on its chip: "+10%".
+function Wording.friendBoost(permille: number): string
+	return Text.fill(Strings.friends.chip, { percent = permille // 10 })
+end
+
 -- Shorter and shorter ways to say what a quest unlocks, longest first, for a card with little room: its picture beside
 -- them says that they are something it gives.
 function Wording.unlockLines(keys: { string }): { string }

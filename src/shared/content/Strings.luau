@@ -1091,6 +1091,8 @@ return {
 		belt_backed_up_touch = "Belt full? Tap Clear",
 		-- A gamepad's buttons have other names on other pads, so the Clear tool's button shows them.
 		belt_backed_up_gamepad = "Belt full? Use Clear",
+		-- Once ever, from layer 2, to a player with no friend in the server.
+		friends = "Friends here: +{percent}% cash each",
 		-- The first time a quest unlocks a boosted recipe, after its recipe in pictures and how many it makes: what it
 		-- makes, from orders.made. With the count before it, it reads "2x Solar Crowns!".
 		boost_recipe = "{name}!",
@@ -1099,6 +1101,14 @@ return {
 		dismiss = "Tap to hide",
 		-- How many come out, after the last picture of a recipe.
 		count = "{count}x",
+	},
+	-- Friend Boost: the chip beside the cash and its tooltip, and the notice when it goes up, by who came or by how much
+	-- when it was more than one friend.
+	friends = {
+		chip = "+{percent}%",
+		tip = "Friends here: more cash and rare finds",
+		came = "{name} is here! +{percent}% cash",
+		up = "Friend Boost! +{percent}% cash",
 	},
 	-- The Sparks counter's tooltip: what Sparks are for, or when the first thing they buy goes on sale.
 	sparks = {
@@ -1265,7 +1275,7 @@ return {
 	-- Answers to the Studio-only debug commands.
 	debug = {
 		unknownFactory = 'No factory called "{name}". Try one of: {names}',
-		-- Stand-ins for other players on the leaderboards, in Studio.
+		-- Stand-ins for other players on the leaderboards, and for friends, in Studio.
 		pretendNames = { "Nova", "Pip", "Rook", "Juno", "Bix" },
 	},
 }

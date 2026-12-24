@@ -90,7 +90,16 @@ HudLayout.REGULAR = {
 	gap = 8,
 	gear = 48,
 	-- The coin and the number, with the rate under them, and the bag under that.
-	cash = { width = 330, coin = 56, text = 48, rate = 24, rateHeight = 28 },
+	-- The Friend Boost chip is on the rate's row, after the rate: see HudLayout.boostLeft. `left` is as far as it goes, clear
+	-- of the longest rate.
+	cash = {
+		width = 330,
+		coin = 56,
+		text = 48,
+		rate = 24,
+		rateHeight = 28,
+		boost = { left = 204, middle = 68, height = 26 },
+	},
 	bag = { width = 214, height = 40, gap = 4, beside = false },
 	-- The menu's buttons: `size` is how tall, `under` the room over them, and `dot` how far down
 	-- the middle of a count is on one's right corner.
@@ -135,7 +144,15 @@ HudLayout.COMPACT = {
 	gap = 6,
 	gear = 50,
 	-- The bag sits beside the rate.
-	cash = { width = 240, coin = 34, text = 30, rate = 16, rateHeight = 24 },
+	-- The Friend Boost chip is at the end of the cash's own row, over the bag.
+	cash = {
+		width = 240,
+		coin = 34,
+		text = 30,
+		rate = 16,
+		rateHeight = 24,
+		boost = { left = 172, middle = 16, height = 20 },
+	},
 	bag = { width = 104, height = 24, gap = 0, beside = true },
 	-- One row, so that the thumbstick has the room under it. Wide enough for the word "Collection", which puts the count
 	-- on that button under the bag: it is low enough to be clear of it.
@@ -176,6 +193,16 @@ HudLayout.TOOLS = { mouse = 7, touch = 6 }
 
 local function rect(left: number, top: number, width: number, height: number): Rect
 	return { left = left, top = top, right = left + width, bottom = top + height }
+end
+
+-- How much bigger the rate gets for a moment when it goes up.
+HudLayout.RATE_POP = 1.25
+
+-- Where the Friend Boost chip starts, beside a rate that wide: just clear of it, pop and all. On a phone it is on the
+-- cash's row and stays where it is.
+function HudLayout.boostLeft(compact: boolean, words: number, rate: number): number
+	local left = HudLayout.of(compact).cash.boost.left
+	return if compact then left else math.min(left, math.ceil(words + rate * HudLayout.RATE_POP) + 2)
 end
 
 function HudLayout.of(compact: boolean): typeof(HudLayout.REGULAR)

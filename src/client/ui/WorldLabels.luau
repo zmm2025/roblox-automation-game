@@ -45,6 +45,8 @@ type Entry = {
 	asks: boolean,
 	-- For a label that keeps its own size in pixels, and is only kept off the HUD: that size.
 	fixed: UDim2?,
+	-- Its own MaxDistance: how many studs away it is still drawn.
+	reach: number,
 }
 
 -- A badge drawn shorter than this, in design pixels, as one far off is, shows its icon alone: its words would be too
@@ -58,6 +60,20 @@ local wordy: { [BillboardGui]: boolean } = {}
 -- Where the HUD is, in pixels.
 local keepOut: { LabelLayout.Area } = {}
 local HIDDEN = UDim2.fromOffset(0, 0)
+-- The reach, in studs, of a label that isn't drawn.
+local NO_REACH = 0.01
+
+-- Takes a label off the screen. No size alone is not enough: Roblox goes on drawing scaled words at the size they last
+-- had, without the plate behind them. Its Enabled is left alone, as that belongs to whoever made the label.
+local function hide(gui: BillboardGui)
+	gui.Size = HIDDEN
+	gui.MaxDistance = NO_REACH
+end
+
+local function show(gui: BillboardGui, size: UDim2, reach: number)
+	gui.Size = size
+	gui.MaxDistance = reach
+end
 
 -- Where a label is drawn from: its anchor, moved by its offsets in the world and, as Roblox does, along the camera's
 -- own axes. A lift's sign sits to one side of its tube this way, and is kept off the HUD where it is really drawn.
@@ -99,7 +115,7 @@ local function frame()
 			continue
 		end
 		local at = if gui.Enabled then anchorOf(gui, camera.CFrame) else nil
-		if at == nil or (at - from).Magnitude > gui.MaxDistance then
+		if at == nil or (at - from).Magnitude > entry.reach then
 			continue
 		end
 		local point = camera:WorldToViewportPoint(at)
@@ -131,14 +147,14 @@ local function frame()
 		}
 		if LabelLayout.covered(rect, keepOut) or LabelLayout.cutAtBottom(rect, screenHeight) then
 			-- Under the HUD, or half off the bottom: not drawn until it's clear.
-			gui.Size = HIDDEN
+			hide(gui)
 			continue
 		end
 		if fixed then
-			gui.Size = fixed
+			show(gui, fixed, entry.reach)
 			continue
 		end
-		gui.Size = UDim2.fromOffset(width, height)
+		show(gui, UDim2.fromOffset(width, height), entry.reach)
 		table.insert(shown, gui)
 		table.insert(rects, rect)
 		if entry.asks then
@@ -152,7 +168,7 @@ local function frame()
 		local rect = rects[index]
 		if LabelLayout.liftedCovered(rect, lifts[index], keepOut) then
 			-- Moved up out of another's way: not drawn if that puts it under the HUD.
-			gui.Size = HIDDEN
+			hide(gui)
 			continue
 		end
 		local offset = entry.base + Vector2.new(0, lifts[index])
@@ -181,7 +197,7 @@ local function start()
 end
 
 -- Keeps a label readable. `wide` and `high` are its size in studs; `minHeight` its least height in pixels, if not
--- LabelLayout's.
+-- LabelLayout's. Its MaxDistance has to be set before this: from then on this module changes it.
 function WorldLabels.add(gui: BillboardGui, wide: number, high: number, priority: number, minHeight: number?)
 	start()
 	entries[gui] = {
@@ -192,11 +208,13 @@ function WorldLabels.add(gui: BillboardGui, wide: number, high: number, priority
 		base = gui.SizeOffset,
 		rows = 1,
 		asks = false,
+		reach = gui.MaxDistance,
 	}
-	gui.Size = HIDDEN
+	hide(gui)
 end
 
--- For a label that keeps its own size in pixels: only keeps it out from under the HUD.
+-- For a label that keeps its own size in pixels: only keeps it out from under the HUD. Its MaxDistance has to be set
+-- before this too.
 function WorldLabels.keepClear(gui: BillboardGui)
 	start()
 	entries[gui] = {
@@ -207,6 +225,7 @@ function WorldLabels.keepClear(gui: BillboardGui)
 		rows = 1,
 		asks = false,
 		fixed = gui.Size,
+		reach = gui.MaxDistance,
 	}
 end
 

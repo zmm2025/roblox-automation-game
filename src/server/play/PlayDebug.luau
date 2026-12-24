@@ -17,6 +17,7 @@
 --   /hyper            starts a Hyper Vein on your plot
 --   /find glowglass golden   adds a variant of an item to the Collection, found and not claimed yet
 --   /rush             offers you a Rush Quest
+--   /friends 2        gives you that many friends who aren't there, up to 5, for Friend Boost; 0 takes them away
 --
 -- A Studio test can invoke ServerStorage.PlayDebug with one of these names, a player, and what follows it. It also has
 -- "ore", an item and a count, to fill a backpack; "place", buildings or the name of a DebugLayouts factory, to put a
@@ -43,6 +44,7 @@ local Content = require(ReplicatedStorage.Shared.content.Content)
 local Lookup = require(ReplicatedStorage.Shared.rules.Lookup)
 local EconomyService = require(script.Parent.EconomyService)
 local EventService = require(script.Parent.EventService)
+local Friends = require(script.Parent.Friends)
 local LuckService = require(script.Parent.LuckService)
 local MiningService = require(script.Parent.MiningService)
 local PlayerData = require(script.Parent.PlayerData)
@@ -220,6 +222,13 @@ local commands: { [string]: (player: Player, ...any) -> any } = {
 		LeaderboardService.pretend(whole(many, 5))
 		return true
 	end,
+	-- Stand-ins for friends in the server, with made-up names: the server counts them and pays for them as it does for
+	-- real ones.
+	friends = function(player, many)
+		local names = Strings.debug.pretendNames
+		Friends.pretend(player, table.move(names, 1, math.clamp(whole(many, 1), 0, #names), 1, {}))
+		return Friends.count(player)
+	end,
 	-- Three plain boards in an arc behind the spawn point, facing the shaft, with the parts the leaderboards draw on.
 	boards = function()
 		local world = workspace:FindFirstChild("World")
@@ -337,6 +346,7 @@ local CHAT = {
 	"find",
 	"leaders",
 	"boards",
+	"friends",
 }
 
 -- Answers the developer panel: checks what it asks for, runs that command, and says whether it worked and why not.

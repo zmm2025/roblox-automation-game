@@ -85,7 +85,7 @@ local function newSigns()
 			end,
 		},
 		["src/client/factory/Layout.luau"] = { liftFloor = answer(3) },
-		["src/client/ui/Theme.luau"] = { fonts = {} },
+		["src/client/ui/Theme.luau"] = { fonts = {}, colors = { ink = "ink" } },
 		["src/client/ui/WorldLabels.luau"] = {
 			add = function(made: any)
 				table.insert(scene.guis, made)

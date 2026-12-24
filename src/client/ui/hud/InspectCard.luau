@@ -564,6 +564,7 @@ return function(
 						size = 15,
 						TextSize = small(15),
 						font = "bodyHeavy",
+						stroke = 2,
 						LayoutOrder = 2,
 						AutomaticSize = Enum.AutomaticSize.X,
 						Size = UDim2.fromScale(0, 1),
@@ -689,7 +690,7 @@ return function(
 					color = function()
 						local state = offerState()
 						if state == "short" then
-							return Theme.colors.danger
+							return Theme.colors.short
 						end
 						return if state == "locked" then Theme.colors.muted else Theme.colors.gold
 					end,
@@ -699,6 +700,7 @@ return function(
 					size = UpgradeLine.TEXT,
 					TextSize = givesText,
 					font = "bodyHeavy",
+					stroke = 2,
 					TextXAlignment = Enum.TextXAlignment.Left,
 					-- Never cut or drawn smaller: on to another line, which buttonHeight leaves room for.
 					TextWrapped = true,
@@ -706,7 +708,7 @@ return function(
 					Size = UDim2.new(1, -UpgradeLine.WORDS_AT, 1, -UpgradeLine.TITLE),
 					Text = gives,
 					color = function()
-						return if offerState() == "locked" then Theme.colors.danger else Theme.colors.white
+						return if offerState() == "locked" then Theme.colors.short else Theme.colors.white
 					end,
 				}),
 			}),

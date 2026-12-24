@@ -9,7 +9,7 @@ end
 export type Fill = { top: Color3, bottom: Color3, lip: Color3 }
 
 -- Always show a rarity's symbol next to its colour, so it doesn't depend on colour vision. Symbols are Icon names.
--- `text` is a lighter colour for words on a dark panel, when `color` is too dark to read there.
+-- `text` is for its words, nearly white with a touch of `color`, when `color` itself is too dark to read on a panel.
 export type Rarity = { color: Color3, symbol: string, rainbow: boolean?, text: Color3? }
 
 -- A layer's palette: rock, light and accent.
@@ -26,6 +26,7 @@ local colors = {
 	mint = hex("7DFFB2"), -- income
 	gold = hex("FFD64A"),
 	danger = hex("FF4D6D"),
+	short = hex("FF97A3"), -- a price there isn't enough for: the red fill's, paler, to be seen on purple and on grey
 	track = hex("1C1036"), -- empty part of a bar
 	backdrop = hex("12062B"), -- behind a modal
 }
@@ -59,7 +60,7 @@ local variants: { [string]: Rarity } = {
 	shiny = { color = hex("8FF3FF"), symbol = "sparkle" },
 	golden = { color = hex("FFD02E"), symbol = "star" },
 	prismatic = { color = hex("FF7BE5"), symbol = "burst", rainbow = true },
-	voidheart = { color = hex("9B4DFF"), symbol = "heart", text = hex("C9A6FF") },
+	voidheart = { color = hex("9B4DFF"), symbol = "heart", text = hex("EBDBFF") },
 }
 
 local layers: { Layer } = {
