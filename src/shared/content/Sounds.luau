@@ -67,12 +67,12 @@ local Sounds: { [string]: Sound } = {
 	}),
 	BagFull = effect({ layer("bonk", 0.3, 0.85, nil, 0.5) }, { gap = 1, steady = true }),
 	SellBag = effect({
-		layer("cashRegister", 0.5, 1.05),
+		layer("cashRegister", 0.48, 1.05),
 		layer("coinsJingle", 0.35, 1.1, 0.05),
 		layer("sparkleBurst", 0.3, 1, 0.12),
 	}),
 	Sale = effect(
-		{ layer("brightClick", 0.04, 1), layer("bellDingSoft", 0.05, 1, nil, 0.35) },
+		{ layer("brightClick", 0.036, 1), layer("bellDingSoft", 0.045, 1, nil, 0.35) },
 		{ climbs = true, gap = 0.08, steady = true }
 	),
 	Coin = effect({ layer("bellDing", 0.09, 1.2, nil, 0.3) }, { climbs = true, gap = 0.04, steady = true }),
@@ -125,7 +125,7 @@ local Sounds: { [string]: Sound } = {
 	}, STEADY),
 	RareMoment = effect({
 		layer("windSuck", 0.35, 1.6, nil, 0.75),
-		layer("warpBoom", 0.45, 1.05, 0.65),
+		layer("warpBoom", 0.41, 1.05, 0.65),
 		layer("sparkleBurst", 0.35, 0.8, 0.8),
 		layer("harpSting", 0.3, 0.8, 0.8),
 		layer("sparklePass", 0.25, 1, 1),
@@ -167,7 +167,7 @@ local Sounds: { [string]: Sound } = {
 	}, STEADY),
 	Ride = effect({ layer("windRide", 0.45, 1, 0, 3.2) }, STEADY),
 	Arrive = effect({
-		layer("sonicLand", 0.45, 1),
+		layer("sonicLand", 0.37, 1),
 		layer("sparkleBurst", 0.4, 1, 0.15),
 		layer("chimeCluster", 0.35, 1, 0.2),
 		layer("coinsJingle", 0.3, 1, 0.3),

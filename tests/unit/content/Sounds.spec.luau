@@ -276,10 +276,16 @@ describe("Sounds, as measured", function()
 
 	it("peaks no higher than the breakthrough, but for the finale", function()
 		local most = peakOf("Breakthrough")
+		-- Every one that is over, so that one doesn't hide another.
+		local over = {}
 		for name in Sounds do
 			if name ~= "Finale" and peakOf(name) > most then
-				error(`{name} peaks at {peakOf(name)}, over the breakthrough's {most}`)
+				table.insert(over, `{name} peaks at {peakOf(name)}`)
 			end
+		end
+		if #over > 0 then
+			table.sort(over)
+			error(`{table.concat(over, ", ")}: over the breakthrough's {most}`)
 		end
 	end)
 end)
