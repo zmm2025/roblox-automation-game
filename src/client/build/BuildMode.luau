@@ -27,6 +27,7 @@ local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
 local Orders = require(script.Parent.Orders)
 local Popups = require(script.Parent.Popups)
 local Ports = require(script.Parent.Ports)
+local Preview = require(script.Parent.Preview)
 local Prices = require(ReplicatedStorage.Shared.rules.Prices)
 local Quote = require(script.Parent.Quote)
 local Reasons = require(script.Parent.Reasons)
@@ -560,6 +561,21 @@ function BuildMode.configure(config: number)
 	pick(target.id)
 end
 
+-- Where a building's middle is, in cells, for a finger to move it from: nil when it is out of view, or under a button or
+-- a panel, where a finger can't get at it.
+local function reachable(building: Preview.Building): { floor: number, x: number, z: number }?
+	local plotIndex, floor = Aim.standing()
+	if plotIndex == nil or building.floor ~= floor then
+		return nil
+	end
+	local width, depth = Kinds.size(building.typeId, building.rot)
+	local x, z = building.x + width / 2, building.z + depth / 2
+	local at = Aim.onScreen(plotIndex, building.floor, x, z)
+	return if at and not Aim.isOverUi(at) then { floor = building.floor, x = x, z = z } else nil
+end
+
+-- By touch it stays where it stands until the player taps or drags it somewhere else, so that turning it and pressing
+-- the tick only turns it. One that can't be reached there comes to the middle of the screen.
 local function pickUp(id: number)
 	local preview = Orders.preview()
 	local building = preview and preview:building(id)
@@ -569,6 +585,7 @@ local function pickUp(id: number)
 		carried = id
 		rot = building.rot
 		isAuto = false
+		pinned = if Store.inputMode() == "touch" then reachable(building) else nil
 		Store.buildCarry(building.typeId)
 	end
 end

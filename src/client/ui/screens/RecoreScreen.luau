@@ -64,7 +64,7 @@ local COMPACT = {
 }
 
 local function gain(): number
-	return Recore.gain({ cash = 0, lifetime = Store.lifetime(), shards = Store.shards(), sparks = 0, carry = 0 })
+	return Recore.gainOf(Store.lifetime(), Store.shards())
 end
 
 -- What the Core Shards add to cash once this Recore is done, in percent.
@@ -75,7 +75,7 @@ end
 -- What else it does, if anything.
 local function extra(): string
 	local state = Store.recore()
-	if state.beacon > 0 then
+	if Recore.raisesBeacon(state.beacon) then
 		return Strings.recore.raisesBeacon
 	elseif state.count < (Content.tuning.recore.needed[Content.tuning.recore.layer + 1] or 0) then
 		return Strings.recore.opensLayers
@@ -366,7 +366,7 @@ return function(): any
 				name = "star_beacon",
 				size = layout.text + 8,
 				Visible = function()
-					return Store.recore().beacon > 0
+					return Recore.raisesBeacon(Store.recore().beacon)
 				end,
 				LayoutOrder = 1,
 			}),

@@ -5,6 +5,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local AfterFinale = require("./AfterFinale")
 local Breakthrough = require(script.Parent.Parent.juice.Breakthrough)
 local CodexState = require("./CodexState")
 local Content = require(ReplicatedStorage.Shared.content.Content)
@@ -15,6 +16,7 @@ local Progress = require(ReplicatedStorage.Shared.rules.Progress)
 local RecipeBook = require(ReplicatedStorage.Shared.rules.RecipeBook)
 local Net = require(ReplicatedStorage.Net)
 local Reveals = require("./Reveals")
+local RecoreRules = require(ReplicatedStorage.Shared.rules.Recore)
 local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
 local Spotlight = require(script.Parent.Parent.guide.Spotlight)
 local Store = require("../state/Store")
@@ -55,11 +57,25 @@ local finishedUntil = 0
 -- The first since they joined says what it is.
 local hasSeenShiny = false
 
+-- After the finale -----------------------------------------------------------------------------------------------------
+
+-- What a Recore paid when the card last offered one after the finale.
+local shardsShown = 0
+
+-- After the finale there is no quest, and the card offers a Recore instead.
+local function showAfterFinale()
+	if progress and os.clock() >= finishedUntil and AfterFinale.isFinished(progress.layer, progress.quest) then
+		shardsShown = RecoreRules.gainOf(Store.lifetime(), Store.shards())
+		Store.setOrder(AfterFinale.order(progress.layer, progress.quest, Store.recore(), shardsShown))
+	end
+end
+
 -- Quests --------------------------------------------------------------------------------------------------------------
 
 local function showOrder()
 	if progress and os.clock() >= finishedUntil then
 		Store.setOrder(Orders.of(progress, Store.recore().count))
+		showAfterFinale()
 	end
 end
 
@@ -212,6 +228,8 @@ local function hearUnlocks(message: any)
 		-- Whether the next layer needs a Recore may have changed what the quest card says.
 		showOrder()
 	end
+	-- And what the Star Beacon is now, what a Recore after the finale is for.
+	showAfterFinale()
 	if message.recoreReady and not wasReady then
 		Store.setDot("recore", true)
 	end
@@ -284,6 +302,9 @@ function PlayerState.start()
 		Store.setCash(message.cash)
 		Store.setCashPerSecond(message.cashPerSecond)
 		Store.setCurrencies(message.sparks, message.shards, message.lifetime)
+		if RecoreRules.gainOf(message.lifetime, message.shards) ~= shardsShown then
+			showAfterFinale()
+		end
 	end)
 	Net.Backpack.on(function(message)
 		local before = Store.backpack().count

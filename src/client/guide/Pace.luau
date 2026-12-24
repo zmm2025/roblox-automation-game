@@ -59,6 +59,9 @@ function Pace.new(): Pace
 			return false
 		elseif input.dragging then
 			return true
+		elseif want and want.id == current.id then
+			-- The same thing to do, a stage further on: with its part in hand, it no longer says how to pick it.
+			return false
 		end
 		local part = Steps.partOf(current)
 		return part ~= nil

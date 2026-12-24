@@ -60,7 +60,8 @@ export type Quest = {
 	goal: Goal,
 	-- Nothing, for one that only pays Sparks.
 	unlocks: { Unlock },
-	-- What to do for it, in order. Left out when it only takes time, or the player has done it all before.
+	-- What to do for it, in order. Left out when it only takes time, or the player has done it all before. On layer 1 such
+	-- a quest still lists the part its line can't do without: that step is done, and says nothing, while the line runs.
 	steps: { Step }?,
 	-- It asks for the same as the quest before, on purpose. No quest does that otherwise.
 	again: boolean?,
@@ -119,13 +120,18 @@ local Quests: { { Quest } } = {
 		quest(sell("sunstone_bar", 10), { track("pickaxe_power", 5) }, { "forge", "watch" }),
 		-- The one place the same thing is asked for twice in a row: the new Forge line, five times over, to settle the money
 		-- loop before the factory grows.
-		{ goal = sell("sunstone_bar", 100), unlocks = { track("core_boost", 21) }, again = true },
+		{
+			goal = sell("sunstone_bar", 100),
+			unlocks = { track("core_boost", 21) },
+			steps = { "forge" :: Step },
+			again = true,
+		},
 		-- Four Drills are more than one Forge can take: the Splitter comes next.
-		quest(have("drill", 4), { building("splitter") }),
+		quest(have("drill", 4), { building("splitter") }, { "drill" }),
 		quest(have("forge", 2), { { kind = "upgrade", id = "bigger_bag", level = 2 } }, { "forge" }),
-		quest(sell("sunstone_bar", 550), { tier("forge", 2) }),
+		quest(sell("sunstone_bar", 550), { tier("forge", 2) }, { "forge" }),
 		quest(have("forge", 2, 2), { tier("drill", 2) }, { "upgrade" }),
-		quest(sell("sunstone_bar", 1_500), { down(2) }),
+		quest(sell("sunstone_bar", 1_500), { down(2) }, { "forge" }),
 	},
 	{
 		-- Belts from the Glowspore rocks have to cross here: the Bridge comes next.
@@ -134,7 +140,7 @@ local Quests: { { Quest } } = {
 		-- Geodes and Glowspore share the belts: the Sorter comes next.
 		quest(gems(10), { building("sorter") }, { "cracker" }),
 		quest(sell("sunstone_bar", 1_800), { building("cash_portal") }, { "floor" }),
-		quest(sell("glowglass", 1_300), { { kind = "codexLuck" }, track("belt_speed", 2), track("core_boost", 24) }),
+		quest(sell("glowglass", 1_000), { { kind = "codexLuck" }, track("belt_speed", 2), track("core_boost", 24) }),
 		quest(gems(180), { tier("cracker", 2) }),
 		quest(sell("glowglass", 2_300), { down(3) }),
 	},
@@ -152,38 +158,38 @@ local Quests: { { Quest } } = {
 	},
 	{
 		quest(sell("ember_ore", 150), { track("pickaxe_power", 6), track("bigger_bag", 8) }),
-		quest(sell("ember_ingot", 700), { building("generator") }),
+		quest(sell("ember_ingot", 500), { building("generator") }),
 		quest(have("generator", 1), { tier("assembler", 3) }, { "generator" }),
-		quest(sell("heat_engine", 600), { tier("cracker", 3) }),
+		quest(sell("heat_engine", 375), { tier("cracker", 3) }),
 		quest(sell("glowglass", 5_000), { track("core_boost", 31) }, { "floor" }),
-		quest(sell("ember_ingot", 4_200), { tier("generator", 2) }),
+		quest(sell("ember_ingot", 3_000), { tier("generator", 2) }),
 		-- Power the player can see, just before the Recore: five Generators at Level 2.
 		quest(have("generator", 5, 2), { track("core_boost", 41) }, { "upgrade" }),
 		quest(sell("heat_engine", 1_000), { { kind = "recore" }, down(5) }),
 	},
 	{
-		quest(sell("voltite_ore", 140), { track("core_boost", 51) }),
-		quest(sell("bolt_crystal", 380), { recipe("boost_volt_coil") }),
+		quest(sell("voltite_ore", 525), { track("core_boost", 51) }),
+		quest(sell("bolt_crystal", 400), { recipe("boost_volt_coil") }),
 		quest(sell("volt_coil", 1_900), { track("core_boost", 91) }),
-		quest(sell("storm_battery", 180), { recipe("boost_magma_cell") }),
+		quest(sell("storm_battery", 75), { recipe("boost_magma_cell") }),
 		-- Back up to layer 4, where Bolt Crystals from here make Magma Cells three at a time.
-		quest(sell("magma_cell", 850), { track("pickaxe_power", 7) }, { "floor" }),
-		quest(gems(750), {}),
-		quest(sell("volt_coil", 5_000), { track("core_boost", 121) }),
+		quest(sell("magma_cell", 600), { track("pickaxe_power", 7) }, { "floor" }),
+		quest(gems(3_000), {}),
+		quest(sell("volt_coil", 4_800), { track("core_boost", 121) }),
 		-- Solar Crowns from layer 3: nothing uses them up.
-		quest(sell("sun_prism", 600), { track("offline_vault", 4) }, { "floor" }),
+		quest(sell("sun_prism", 1_100), { track("offline_vault", 4) }, { "floor" }),
 		quest(sell("storm_battery", 850), { down(6) }),
 	},
 	{
 		quest(sell("stardust", 210), { building("tube_in"), building("tube_out") }),
-		quest(sell("starsteel", 1_500), { track("pickaxe_power", 8) }),
-		quest(sell("pocket_star", 450), { track("core_boost", 191) }),
-		quest(gems(4_500), { { kind = "hyperVein", rate = 2 } }),
+		quest(sell("starsteel", 600), { track("pickaxe_power", 8) }),
+		quest(sell("pocket_star", 420), { track("core_boost", 191) }),
+		quest(gems(6_500), { { kind = "hyperVein", rate = 2 } }),
 		-- Sun Bars from layer 1, which the next quest's Starsteel can use.
-		quest(sell("sunstone_bar", 5_000), { recipe("boost_starsteel") }, { "floor" }),
-		quest(sell("starsteel", 3_300), { track("offline_vault", 5) }),
+		quest(sell("sunstone_bar", 4_600), { recipe("boost_starsteel") }, { "floor" }),
+		quest(sell("starsteel", 4_500), { track("offline_vault", 5) }),
 		quest(sell("pocket_star", 900), { track("core_boost", 231) }),
-		quest(sell("starsteel", 6_000), { tier("generator", 3) }),
+		quest(sell("starsteel", 7_500), { tier("generator", 3) }),
 		-- Seven Generators at Level 3 double the mine before the last goal.
 		quest(have("generator", 7, 3), { track("core_boost", 251) }, { "upgrade" }),
 		quest(sell("pocket_star", 1_100), { { kind = "finale" } }),
