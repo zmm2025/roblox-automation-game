@@ -33,6 +33,9 @@ export type Persona = {
 	geode: boolean,
 	-- Is about for the server's events at all, and so gets Gold Rush's luck and Overdrive's speed.
 	events: boolean,
+	-- After a Recore, finishes building a floor again before anything else when the quest's line needs it. Nothing in the
+	-- game says to, so only a player who knows the game does.
+	finishesFloors: boolean,
 	-- How long after a Core Quest's target is met the player claims it, and after a layer is ready they break through,
 	-- when busy with something else. Not multiplied by `slowness`: this is noticing the card. A player looking for what
 	-- to do next presses it straight away (`pressSeconds`).
@@ -50,6 +53,7 @@ local personas: { [string]: Persona } = {
 		strikeShare = 1,
 		geode = true,
 		events = true,
+		finishesFloors = true,
 		claimSeconds = 3,
 	},
 	casual = {
@@ -66,6 +70,7 @@ local personas: { [string]: Persona } = {
 		-- Doesn't leave the factory for it.
 		geode = false,
 		events = true,
+		finishesFloors = false,
 		-- Is often looking at the factory rather than the card.
 		claimSeconds = 6,
 	},
@@ -79,6 +84,7 @@ local personas: { [string]: Persona } = {
 		strikeShare = 0,
 		geode = false,
 		events = false,
+		finishesFloors = false,
 		-- Watches the card while it waits.
 		claimSeconds = 3,
 	},

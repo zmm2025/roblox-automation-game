@@ -2410,7 +2410,7 @@ local function think(self: Bot)
 	end
 
 	-- What was there before a Recore comes first, but for a new layer's cheaper things that the quest can do without.
-	local needed = floorForGoal(self)
+	local needed = if self.persona.finishesFloors then floorForGoal(self) else nil
 	local floor, rebuild = nextRebuild(self, needed)
 	local plan: Step?, locked: Step? = nil, nil
 	local price: number? = nil
