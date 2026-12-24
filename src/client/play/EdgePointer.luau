@@ -81,7 +81,7 @@ local function newBadge(name: string, color: Color3): Pointer
 end
 
 -- `taken` has where the badges placed before it this frame went: it moves along its edge, off any of them.
-local function place(pointer: Pointer, taken: { Vector2 })
+local function place(pointer: Pointer, taken: { EdgeAim.Point })
 	local badge = pointer.badge
 	local camera = workspace.CurrentCamera
 	local target = pointer.target()
@@ -98,9 +98,10 @@ local function place(pointer: Pointer, taken: { Vector2 })
 	-- Along the edges of the screen, clear of the HUD, as the guide's arrow goes: see EdgeAim.
 	local scale = Viewport.scale()
 	local building = Store.buildActive()
-	local box = Vide.untrack(function()
-		return EdgeAim.clearOf(Placed.now(), { x = size.X / scale, y = size.Y / scale }, building, GAP, BADGE / 2)
-	end)
+	local hud = Vide.untrack(Placed.now)
+	-- A phone's panel of layers counts while it is open.
+	local panel = if Vide.untrack(Store.layersOpen) then hud.layers else nil
+	local box = EdgeAim.clearOf(hud, { x = size.X / scale, y = size.Y / scale }, building, GAP, BADGE / 2, panel)
 	local relative = camera.CFrame:PointToObjectSpace(target)
 	local way = EdgeAim.way(
 		{ x = relative.X, y = relative.Y, z = relative.Z },
@@ -118,28 +119,37 @@ local function place(pointer: Pointer, taken: { Vector2 })
 			bottom = box.bottom * scale,
 		},
 	})
-	local at = Vector2.new(placed.x, placed.y)
 	local px = BADGE * scale
-	local along = if placed.side == "top" then Vector2.new(1, 0) else Vector2.new(0, 1)
-	for _, other in taken do
-		if (other - at).Magnitude < px + GAP * scale then
-			at = other + along * (px + GAP * scale)
-		end
-	end
+	local room = px + GAP * scale
+	local at = EdgeAim.apart(
+		{ x = placed.x, y = placed.y },
+		taken,
+		placed.side == "top",
+		room,
+		room,
+		if panel
+			then {
+				left = panel.left * scale,
+				top = panel.top * scale,
+				right = panel.right * scale,
+				bottom = panel.bottom * scale,
+			}
+			else nil
+	)
 	table.insert(taken, at)
 	badge.Size = UDim2.fromOffset(px, px)
-	badge.Position = UDim2.fromOffset(at.X, at.Y)
+	badge.Position = UDim2.fromOffset(at.x, at.y)
 	pointer.turn.Rotation = math.deg(math.atan2(way.y, way.x))
 	pointer.pulse.Scale = 1 + 0.08 * math.sin(os.clock() * 8)
 	badge.Visible = true
 end
 
 local function frame()
-	local taken: { Vector2 } = {}
+	local taken: { EdgeAim.Point } = {}
 	-- The guide's arrow, if it is on the edge now, goes first.
 	local guide = EdgeAim.guide
 	if guide and os.clock() - guide.at < 0.1 then
-		table.insert(taken, Vector2.new(guide.x, guide.y))
+		table.insert(taken, { x = guide.x, y = guide.y })
 	end
 	for _, pointer in pointers do
 		place(pointer, taken)

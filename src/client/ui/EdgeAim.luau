@@ -17,6 +17,8 @@ EdgeAim.STEEPEST = 50
 
 export type Box = { left: number, top: number, right: number, bottom: number }
 
+export type Point = { x: number, y: number }
+
 export type Input = {
 	width: number,
 	height: number,
@@ -95,10 +97,40 @@ function EdgeAim.way(
 	return { x = x / length, y = y / length }
 end
 
+-- Whether something `wide` by `tall` about a point lies over a box.
+function EdgeAim.isOver(box: Box, x: number, y: number, wide: number, tall: number): boolean
+	return x + wide / 2 > box.left and x - wide / 2 < box.right and y + tall / 2 > box.top and y - tall / 2 < box.bottom
+end
+
+-- Where a badge goes along its edge, `least` apart from the ones placed before it: on past them, or back before them
+-- where on would put it over `panel`, a phone's panel of layers while that is open. `room` is how big the badge is with
+-- the space it keeps round it.
+function EdgeAim.apart(
+	at: Point,
+	taken: { Point },
+	isAlongTop: boolean,
+	least: number,
+	room: number,
+	panel: Box?
+): Point
+	local function past(step: number): Point
+		local x, y = at.x, at.y
+		for _, other in taken do
+			if math.sqrt((other.x - x) ^ 2 + (other.y - y) ^ 2) < least then
+				x = other.x + (if isAlongTop then step else 0)
+				y = other.y + (if isAlongTop then 0 else step)
+			end
+		end
+		return { x = x, y = y }
+	end
+	local on = past(least)
+	return if panel and EdgeAim.isOver(panel, on.x, on.y, room, room) then past(-least) else on
+end
+
 -- The box that a pointer at the edge of the screen keeps its middle in, so that all of it stays clear of the HUD: in
 -- from the menu or the tools on the left and the layer buttons on the right, under the cash and the cards at the top,
--- and over the Build button or the build bar at the bottom. `half` is half the pointer's size. All in one unit, such as
--- design pixels.
+-- and over the Build button or the build bar at the bottom. `half` is half the pointer's size, and `panel` is a
+-- phone's panel of layers while it is open. All in one unit, such as design pixels.
 function EdgeAim.clearOf(
 	placed: {
 		cash: Box,
@@ -115,7 +147,8 @@ function EdgeAim.clearOf(
 	size: { x: number, y: number },
 	building: boolean,
 	gap: number,
-	half: number
+	half: number,
+	panel: Box?
 ): Box
 	local left = placed.cash.left
 	local top = math.max(placed.cash.bottom, placed.bag.bottom)
@@ -145,7 +178,7 @@ function EdgeAim.clearOf(
 		end
 	end
 	local under, beside = top, right
-	for _, card in { placed.order, placed.guide, placed.rush } :: { Box? } do
+	for _, card in { placed.order, placed.guide, placed.rush, panel } :: { Box? } do
 		if card then
 			under = math.max(under, card.bottom)
 			beside = math.min(beside, card.left)

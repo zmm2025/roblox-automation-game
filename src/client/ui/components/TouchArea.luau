@@ -1,6 +1,7 @@
 --!strict
 -- The unseen part of a button that takes touches round it, for a button drawn too small for a finger: see TouchRule for
--- how big it is. Pressable has one. Any other button that can be drawn under 44 points is given one, as a Vide action:
+-- how big it is, and TouchLook for when it changes. Pressable has one. Any other button that can be drawn under 44
+-- points is given one, as a Vide action:
 --   New "TextButton" { Size = ..., Activated = press, TouchArea.attach({ onActivated = press }) }
 -- A button that lays out what is in it with a list, or is sized by it, holds that in a frame of its own, so that the
 -- area isn't laid out too. A button that is always big enough, with small ones near it, says that it is one with
@@ -13,6 +14,7 @@ local RunService = game:GetService("RunService")
 
 local FrameProbe = require("../../FrameProbe")
 local Store = require("../../state/Store")
+local TouchLook = require("../TouchLook")
 local TouchRule = require("../TouchRule")
 local Vide = require(ReplicatedStorage.Packages.Vide)
 
@@ -31,12 +33,8 @@ TouchArea.NAME = "TouchArea"
 
 -- How often the areas are worked out again, as buttons come and go. They move with their buttons in between.
 local LOOK_SECONDS = 0.2
--- And while one is still popping up.
+-- And while one is still popping up, or held.
 local SOON_SECONDS = 0.05
--- How much a button's height can change, as a share of it, between one look and the next for it to count as still, and
--- from the height it came to rest at.
-local STILL = 0.005
-local BREATH = 0.06
 -- Over everything on the button, or under it all for one with another button on it.
 local FRONT = 1000
 local BEHIND = -1
@@ -44,17 +42,48 @@ local BEHIND = -1
 type Button = {
 	press: Press?,
 	area: TextButton?,
-	-- How tall it was at the last look, and how tall it came to rest at, once it has.
-	tall: number?,
-	settled: number?,
+	track: TouchLook.Track,
+	-- What is pressing it: a finger, or two.
+	presses: { InputObject },
 }
 
 local buttons: { [GuiObject]: Button } = {}
 
+local function newTrack(): TouchLook.Track
+	return { area = nil, tall = nil, settled = nil }
+end
+
+-- A press on a button or its area has begun.
+local function hold(button: Button, input: InputObject)
+	local kind = input.UserInputType
+	if kind == Enum.UserInputType.Touch or kind == Enum.UserInputType.MouseButton1 then
+		if not table.find(button.presses, input) then
+			table.insert(button.presses, input)
+		end
+	end
+end
+
+-- Whether a press that began on a button hasn't ended yet, wherever it has moved to.
+local function isHeld(button: Button): boolean
+	for index = #button.presses, 1, -1 do
+		local state = button.presses[index].UserInputState
+		if state == Enum.UserInputState.End or state == Enum.UserInputState.Cancel then
+			table.remove(button.presses, index)
+		end
+	end
+	return #button.presses > 0
+end
+
 local function add(press: Press?): any
 	return Vide.action(function(instance)
 		local object = instance :: GuiObject
-		buttons[object] = { press = press, area = nil, tall = nil, settled = nil }
+		local button: Button = { press = press, area = nil, track = newTrack(), presses = {} }
+		buttons[object] = button
+		if press then
+			object.InputBegan:Connect(function(input)
+				hold(button, input)
+			end)
+		end
 		Vide.cleanup(function()
 			buttons[object] = nil
 		end)
@@ -135,13 +164,12 @@ local function areaOf(object: GuiObject, button: Button, press: Press): TextButt
 		end
 	end)
 	local onBegan = press.onBegan
-	if onBegan then
-		area.InputBegan:Connect(function(input)
-			if canPress() then
-				onBegan(input)
-			end
-		end)
-	end
+	area.InputBegan:Connect(function(input)
+		hold(button, input)
+		if onBegan and canPress() then
+			onBegan(input)
+		end
+	end)
 	local onState = press.onState
 	if onState then
 		area:GetPropertyChangedSignal("GuiState"):Connect(function()
@@ -153,32 +181,10 @@ local function areaOf(object: GuiObject, button: Button, press: Press): TextButt
 	return area
 end
 
-type Seen = {
-	object: GuiObject,
-	button: Button,
-	root: Instance,
-	box: TouchRule.Box,
-	-- What can be seen of it.
-	shown: TouchRule.Box,
-	inside: TouchRule.Box?,
-}
-
--- Whether a button is drawn at the size it will keep. While it pops up, an area worked out from it would be far too big
--- by the time it is done. A slow breath, a little up and down, is no reason to wait.
-local function isSettled(button: Button, tall: number): boolean
-	local before = button.tall
-	button.tall = tall
-	if TouchRule.isSame(button.settled, tall, BREATH) then
-		return true
-	end
-	button.settled = if TouchRule.isSame(before, tall, STILL) then tall else nil
-	return button.settled ~= nil
-end
-
--- Works out every area again. Returns whether something is still popping up, and has to be looked at again soon.
+-- Works out every area again, and draws them. Returns whether to look again soon.
 local function look(): boolean
-	local seen: { Seen } = {}
-	local isPopping = false
+	local parts: { TouchLook.Part } = {}
+	local objects: { [TouchLook.Part]: GuiObject } = {}
 	for object, button in buttons do
 		local size = object.AbsoluteSize
 		local root: Instance?, inside: TouchRule.Box? = nil, nil
@@ -186,74 +192,85 @@ local function look(): boolean
 			root, inside = sight(object)
 		end
 		if root == nil then
-			button.settled, button.tall = nil, nil
+			-- It has gone, held or not.
+			button.track = newTrack()
 			hide(button)
 			continue
 		end
-		local box = boxOf(object)
-		local shown = TouchRule.cut(box, inside)
-		if not isSettled(button, size.Y) then
-			isPopping = true
-			hide(button)
-		elseif shown == nil then
-			hide(button)
-		end
-		if shown then
-			table.insert(
-				seen,
-				{ object = object, button = button, root = root, box = box, shown = shown, inside = inside }
-			)
-		end
+		local part: TouchLook.Part = {
+			track = button.track,
+			root = root,
+			box = boxOf(object),
+			inside = inside,
+			takes = button.press ~= nil,
+			held = isHeld(button),
+		}
+		objects[part] = object
+		table.insert(parts, part)
 	end
-	-- What is behind an open screen can't be pressed, so it holds back nothing on the screen.
+	-- What is behind an open screen can't be pressed.
 	local covered = Vide.untrack(Store.screen) ~= nil or Vide.untrack(Store.vault) ~= nil
-	for _, one in seen do
-		local press, drawn = one.button.press, one.box
-		if press == nil or one.button.settled == nil then
-			continue
-		elseif not TouchRule.isSmall(drawn) then
-			hide(one.button)
-			continue
+	local isSoon = TouchLook.look(parts, covered, function(one, other)
+		return objects[one]:IsDescendantOf(objects[other])
+	end)
+	for _, part in parts do
+		local object = objects[part]
+		local button = buttons[object]
+		local place, press = part.track.area, button.press
+		if place and press then
+			local area = areaOf(object, button, press)
+			area.Position = UDim2.fromScale(place.x, place.y)
+			area.Size = UDim2.fromScale(place.width, place.height)
+			area.ZIndex = if place.behind then BEHIND else FRONT
+			area.Visible = true
+		else
+			hide(button)
 		end
-		local others: { TouchRule.Box } = {}
-		local holdsOne = false
-		for _, other in seen do
-			if other ~= one and (other.root == one.root or not covered) then
-				table.insert(others, other.shown)
-				holdsOne = holdsOne or other.object:IsDescendantOf(one.object)
-			end
-		end
-		local box = TouchRule.area(drawn, others, one.inside)
-		if box == nil then
-			hide(one.button)
-			continue
-		end
-		local wide, tall = drawn.right - drawn.left, drawn.bottom - drawn.top
-		local area = areaOf(one.object, one.button, press)
-		area.Position = UDim2.fromScale((box.left - drawn.left) / wide, (box.top - drawn.top) / tall)
-		area.Size = UDim2.fromScale((box.right - box.left) / wide, (box.bottom - box.top) / tall)
-		area.ZIndex = if holdsOne then BEHIND else FRONT
-		area.Visible = true
 	end
-	return isPopping
+	return isSoon
+end
+
+-- Puts every area away but those being pressed. Returns whether none is left.
+local function putAway(): boolean
+	local isDone = true
+	for _, button in buttons do
+		if button.track.area and isHeld(button) then
+			isDone = false
+		else
+			button.track.area = nil
+			hide(button)
+		end
+	end
+	return isDone
 end
 
 -- Keeps the areas up to date for as long as the player plays by touch. Call once, inside a Vide scope.
 function TouchArea.start()
 	Vide.effect(function()
 		if Store.inputMode() ~= "touch" then
-			for _, button in buttons do
-				hide(button)
+			-- One that a mouse is pressing goes when that press ends.
+			if not putAway() then
+				local waiting: RBXScriptConnection? = nil
+				waiting = RunService.Heartbeat:Connect(function()
+					if waiting and putAway() then
+						waiting:Disconnect()
+					end
+				end)
+				Vide.cleanup(function()
+					if waiting then
+						waiting:Disconnect()
+					end
+				end)
 			end
 			return
 		end
 		local lookedAt = -math.huge
-		local isPopping = false
+		local isSoon = false
 		local connection = RunService.Heartbeat:Connect(FrameProbe.wrap("ui.components.TouchArea", function()
 			local now = os.clock()
-			if now - lookedAt >= (if isPopping then SOON_SECONDS else LOOK_SECONDS) then
+			if now - lookedAt >= (if isSoon then SOON_SECONDS else LOOK_SECONDS) then
 				lookedAt = now
-				isPopping = look()
+				isSoon = look()
 			end
 		end))
 		Vide.cleanup(function()

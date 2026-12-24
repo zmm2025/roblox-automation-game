@@ -629,6 +629,38 @@ describe("the HUD's layout", function()
 		end
 	end)
 
+	it("keeps them clear of a phone's open panel of layers too, whichever way they point", function()
+		local half, gap = 29, 18
+		local looked = 0
+		for _, screen in SCREENS do
+			for _, shown in STATES do
+				local placed, laid = place(screen, shown)
+				local panel = placed.layers
+				if panel == nil or shown.building then
+					continue
+				end
+				looked += 1
+				local box =
+					EdgeAim.clearOf(placed, { x = laid.width, y = laid.height }, shown.building, gap, half, panel)
+				for degrees = 0, 355, 5 do
+					local at = EdgeAim.place({
+						width = laid.width,
+						height = laid.height,
+						way = { x = math.cos(math.rad(degrees)), y = math.sin(math.rad(degrees)) },
+						box = box,
+					})
+					if EdgeAim.isOver(panel, at.x, at.y, 2 * half, 2 * half) then
+						error(`a pointer at ({at.x}, {at.y}) is over the open layers on {screen.name}`)
+					end
+				end
+				if box.right - box.left <= 2 * half or box.bottom <= box.top then
+					error(`no room for a pointer beside the open layers on {screen.name}`)
+				end
+			end
+		end
+		expect(looked > 0).toBe(true)
+	end)
+
 	it("makes room in the event chip for its Home button, clear of the time before it", function()
 		for _, compact in { false, true } do
 			local h = HudLayout.of(compact).chip

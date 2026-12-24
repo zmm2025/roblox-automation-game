@@ -49,6 +49,7 @@ local EDGES = {
 local BUTTONS_EDGE = 250
 -- Between the arrow's point and what it says.
 local LABEL_GAP = 12
+local NOTE = 24
 
 local KEY = "{key}"
 
@@ -263,7 +264,7 @@ local function Finger(): any
 	local note: TextLabel = Label({
 		Name = "Note",
 		Text = "",
-		size = 24,
+		size = NOTE,
 		AutomaticSize = Enum.AutomaticSize.XY,
 		Visible = false,
 		ZIndex = 8,
@@ -338,16 +339,33 @@ local function Finger(): any
 		glowAt(nil)
 	end)
 
+	-- Whether something about a point, in design pixels, would lie over a phone's open panel of layers.
+	local function isOverPanel(x: number, y: number, wide: number, tall: number): boolean
+		if not Vide.untrack(Store.layersOpen) then
+			return false
+		end
+		local panel = Vide.untrack(Placed.now).layers
+		return panel ~= nil and EdgeAim.isOver(panel, x, y, wide, tall)
+	end
+
 	-- Puts the arrow's point somewhere, in pixels from the root's corner. `turn` is which way it points: 0 is down.
-	local function aim(x: number, y: number, turn: number, beat: number)
+	-- Returns whether it shows there: not over the open panel of layers, wherever it is in its bob.
+	local function aim(x: number, y: number, turn: number, beat: number): boolean
 		local scale = Viewport.scale()
 		local back = math.rad(turn)
 		-- Away from what it points at.
-		local out = Vector2.new(math.sin(back), -math.cos(back)) * (ARROW / 2 + POINT_GAP + BOB * beat)
+		local away = Vector2.new(math.sin(back), -math.cos(back))
+		local middle = Vector2.new(x, y) / scale + away * (ARROW / 2 + POINT_GAP + BOB / 2)
+		if isOverPanel(middle.X, middle.Y, ARROW + BOB, ARROW + BOB) then
+			arrow.Visible = false
+			return false
+		end
+		local out = away * (ARROW / 2 + POINT_GAP + BOB * beat)
 		arrow.AnchorPoint = Vector2.new(0.5, 0.5)
 		arrow.Position = UDim2.fromOffset(x / scale + out.X, y / scale + out.Y)
 		arrow.Rotation = turn
 		arrow.Visible = true
+		return true
 	end
 
 	local function frame()
@@ -373,6 +391,10 @@ local function Finger(): any
 			end
 			local at, span = anchor.AbsolutePosition - corner, anchor.AbsoluteSize
 			local middle = at + span / 2
+			if Vide.untrack(Store.layersOpen) then
+				-- What it said by the edge of the screen a moment ago doesn't stay behind over the panel.
+				note.Visible = false
+			end
 			-- One soft glow, brighter and fainter with the beat; its size keeps with what it is in.
 			glowAt(anchor, isLayer)
 			if glowsInside and inner then
@@ -439,7 +461,9 @@ local function Finger(): any
 				bottom = size.Y - (if isBuilding then edges.buildBottom else edges.bottom) * scale,
 			},
 		})
-		aim(placed.x, placed.y, placed.turn, beat)
+		if not aim(placed.x, placed.y, placed.turn, beat) then
+			return
+		end
 		EdgeAim.guide = { x = placed.x, y = placed.y, at = os.clock() }
 		local label = Pointer.label()
 		if label then
@@ -457,7 +481,15 @@ local function Finger(): any
 				note.Position = UDim2.fromOffset(x, y + out)
 			end
 			note.Text = label
-			note.Visible = true
+			local wide = Measure.text(label, NOTE)
+			local middle = x + (0.5 - note.AnchorPoint.X) * wide
+			if placed.side == "left" then
+				middle += out
+			elseif placed.side == "right" then
+				middle -= out
+			end
+			local under = if placed.side == "top" then y + out + NOTE / 2 else y
+			note.Visible = not isOverPanel(middle, under, wide, NOTE + 4)
 		end
 	end
 	Vide.cleanup(RunService.PreRender:Connect(FrameProbe.wrap("ui.hud.GuideView", frame)))

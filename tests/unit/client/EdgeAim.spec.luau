@@ -84,3 +84,37 @@ describe("EdgeAim.place", function()
 		expect(way.y).toBe(0)
 	end)
 end)
+
+describe("EdgeAim.apart", function()
+	local panel = { left = 400, top = 50, right = 600, bottom = 160 }
+
+	it("leaves a badge with nothing near it where it is", function()
+		expect(EdgeAim.apart({ x = 300, y = 100 }, { { x = 100, y = 100 } }, true, 76, 76, panel)).toEqual({
+			x = 300,
+			y = 100,
+		})
+	end)
+
+	it("moves one along its edge past the ones before it", function()
+		local taken = { { x = 300, y = 100 }, { x = 376, y = 100 } }
+		expect(EdgeAim.apart({ x = 310, y = 100 }, taken, true, 76, 76, nil)).toEqual({ x = 452, y = 100 })
+		expect(EdgeAim.apart({ x = 300, y = 110 }, taken, false, 76, 76, nil)).toEqual({ x = 300, y = 176 })
+	end)
+
+	it("goes back before them rather than over the open panel of layers", function()
+		local at = EdgeAim.apart({ x = 350, y = 100 }, { { x = 350, y = 100 } }, true, 76, 76, panel)
+		expect(at).toEqual({ x = 274, y = 100 })
+		expect(EdgeAim.isOver(panel, at.x, at.y, 76, 76)).toBe(false)
+	end)
+end)
+
+describe("EdgeAim.isOver", function()
+	local box = { left = 100, top = 100, right = 200, bottom = 150 }
+
+	it("is so for any part of it, and not for one just beside it", function()
+		expect(EdgeAim.isOver(box, 150, 125, 10, 10)).toBe(true)
+		expect(EdgeAim.isOver(box, 91, 91, 20, 20)).toBe(true)
+		expect(EdgeAim.isOver(box, 90, 125, 20, 20)).toBe(false)
+		expect(EdgeAim.isOver(box, 150, 160, 20, 20)).toBe(false)
+	end)
+end)
