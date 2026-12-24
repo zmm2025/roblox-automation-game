@@ -36,9 +36,31 @@ describe("Wording", function()
 		expect(Wording.crew(4)).toBe("4 miners smashing!")
 	end)
 
+	it("groups the digits of Sparks earned", function()
+		expect(Wording.sparks(1200)).toBe("+1,200 Sparks")
+	end)
+
 	it("calls the Collection reward what it unlocks, luck, not the Collection itself", function()
 		local name = Wording.reward(Wording.rewardKey({ kind = "codexLuck" }))
 		expect(name).toBe("Luck from your Collection")
+	end)
+
+	it("says less and less of what a quest unlocks, for a card with little room", function()
+		local function same(keys: { string }, wanted: { string })
+			expect(table.concat(Wording.unlockLines(keys), " | ")).toBe(table.concat(wanted, " | "))
+		end
+		same({}, { "" })
+		same({ "drill" }, { "Unlocks Drill", "Drill" })
+		same({ "pickaxe_power", "bigger_bag" }, {
+			"Unlocks Pickaxe Power and Bigger Bag",
+			"Pickaxe Power and Bigger Bag",
+			"Unlocks Pickaxe Power & more",
+			"Pickaxe Power & more",
+		})
+		same({ "codex", "belt_speed", "core_boost" }, {
+			"Unlocks Luck from your Collection & more",
+			"Luck from your Collection & more",
+		})
 	end)
 
 	it("names a boosted recipe and pictures it by what it makes", function()
@@ -187,11 +209,41 @@ describe("Wording", function()
 end)
 
 describe("Wording.unlocks", function()
-	it("names one unlock, both of two, and the first two and how many more of three or more", function()
+	it("names one unlock, both of two, and the first two of three or more", function()
 		local drill, belt = Wording.reward("drill"), Wording.reward("belt")
 		expect(Wording.unlocks({})).toBe("")
 		expect(Wording.unlocks({ "drill" })).toBe(`Unlocks {drill}`)
 		expect(Wording.unlocks({ "drill", "belt" })).toBe(`Unlocks {drill} and {belt}`)
-		expect(Wording.unlocks({ "drill", "belt", "forge", "splitter" })).toBe(`Unlocks {drill}, {belt} +2`)
+		expect(Wording.unlocks({ "drill", "belt", "forge", "splitter" })).toBe(`Unlocks {drill}, {belt} & more`)
+	end)
+
+	it("says there are more on the card too, without a number that reads as a bonus", function()
+		expect(Wording.unlockCard({ "Drill" })).toBe("Drill")
+		expect(Wording.unlockCard({ "Drill", "Belt" })).toBe("Drill + Belt")
+		expect(Wording.unlockCard({ "Collection Luck", "Belt Speed", "Core Boost" })).toBe(
+			"Collection Luck + Belt Speed & more"
+		)
+	end)
+end)
+
+describe("Wording.meteor", function()
+	-- About what workspace:GetServerTimeNow() gives.
+	local NOW = 1_766_500_000
+
+	it("says the hits left, and counts down only the last 15 seconds", function()
+		expect(Wording.meteor(8, NOW + 80, NOW)).toBe("8 hits")
+		expect(Wording.meteor(8, NOW + 15.01, NOW)).toBe("8 hits")
+		expect(Wording.meteor(8, NOW + 15, NOW)).toBe("8 hits  0:15")
+		expect(Wording.meteor(3, NOW + 4.2, NOW)).toBe("3 hits  0:05")
+		expect(Wording.meteor(3, NOW + 0.1, NOW)).toBe("3 hits  0:01")
+	end)
+
+	it("stops at nothing while the word that it has gone is on its way", function()
+		expect(Wording.meteor(2, NOW, NOW)).toBe("2 hits  0:00")
+		expect(Wording.meteor(2, NOW - 1, NOW)).toBe("2 hits  0:00")
+	end)
+
+	it("has no countdown for one that doesn't go", function()
+		expect(Wording.meteor(5, 0, NOW)).toBe("5 hits")
 	end)
 end)

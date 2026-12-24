@@ -108,6 +108,13 @@ local function addDebugCommands()
 			Store.toast(text, "rare", "sparkle")
 		end
 	end)
+	-- Throws coins to the cash from a point on the screen, as shares of its width and height, as a big sale does there.
+	SimDebugClient.add("coins", function(x: number, y: number, count: number?)
+		local camera = workspace.CurrentCamera
+		if camera then
+			Store.throwCoins(camera.ViewportSize * Vector2.new(x, y), count or 12)
+		end
+	end)
 	-- What the notices show for a reward and for an event starting.
 	SimDebugClient.add("summary", function(title: string, cash: string, sparks: string?)
 		local parts: { Store.SummaryPart } = { { icon = "coin", text = cash } }
@@ -219,6 +226,33 @@ local function addDebugCommands()
 	SimDebugClient.add("claimAll", function()
 		Net.ClaimAllRewards.fire()
 	end)
+	-- Opens a phone's panel of layers, or closes it.
+	SimDebugClient.add("layers", function(open: boolean?)
+		Store.layersOpen(open ~= false)
+	end)
+	-- Writes a goal to sell something over what the Core Quest card asks for, and over the Rush card's if one is up, for
+	-- captures of how long ones fit. `unlocks` is what the quest unlocks, by reward key. The server knows nothing of it.
+	SimDebugClient.add(
+		"goals",
+		function(item: string, count: number, rushItem: string?, rushCount: number?, unlocks: { string }?)
+			local keys = unlocks or { "cracker" }
+			Store.setOrder({
+				titleKey = "sell",
+				itemId = item,
+				progress = count // 3,
+				goal = count,
+				rewardKey = keys[1],
+				rewardKeys = keys,
+			})
+			local rush = Store.rush()
+			if rush and rushItem and rushCount then
+				local other = table.clone(rush)
+				other.item, other.count = rushItem, rushCount
+				Store.rush(table.freeze(other))
+			end
+			return rush ~= nil
+		end
+	)
 	-- The Core Quest's two buttons: Claim, and Break through.
 	SimDebugClient.add("claimQuest", Quests.claim)
 	SimDebugClient.add("breakThrough", Quests.breakThrough)

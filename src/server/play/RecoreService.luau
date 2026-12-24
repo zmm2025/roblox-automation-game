@@ -122,8 +122,8 @@ function RecoreService.recore(player: Player): number?
 	return shards
 end
 
--- Builds as much of a floor's blueprint as a player can pay for. Returns a Reason, how many changes it made, and what
--- they cost.
+-- Builds as much of a floor's blueprint as a player can pay for. Returns a Reason, how many buildings it put down
+-- or upgraded, and what they cost. Clearing one out of the way, or setting a filter or a channel, isn't one more.
 function RecoreService.rebuild(player: Player, floor: number): (string, number, number)
 	local Reason = RecoreService.Reason
 	local data, plotIndex = PlayerData.get(player), PlotService.getPlot(player)
@@ -142,7 +142,11 @@ function RecoreService.rebuild(player: Player, floor: number): (string, number, 
 	if reason ~= Reason.Ok then
 		return reason, 0, 0
 	end
-	return Reason.Ok, #plan.commands, plan.price
+	if plan.built == 0 and plan.next then
+		-- What was in the way is gone, but there's no cash for anything in its place.
+		return Reason.CannotAfford, 0, 0
+	end
+	return Reason.Ok, plan.built, plan.price
 end
 
 local function answerRebuild(player: Player, floor: number)

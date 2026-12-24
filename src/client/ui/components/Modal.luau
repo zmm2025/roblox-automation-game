@@ -83,6 +83,9 @@ function Modal.View(props: Props): any
 	local titleIcon = math.floor(titleHeight * TITLE_ICON + 0.5)
 	local titleText = TITLE_INSET + titleIcon + TITLE_GAP
 	local radius = if compact then 18 else 26
+	-- The close button, on the window's top right corner.
+	local closeSize = if compact then 48 else 62
+	local closeAt = if compact then Vector2.new(-22, 20) else Vector2.new(-18, 18)
 	local size = (if props.wide then SIZES.wide elseif props.tall then SIZES.tall else SIZES.normal)[if compact
 		then "compact"
 		else "regular"]
@@ -106,7 +109,16 @@ function Modal.View(props: Props): any
 	end
 	Vide.effect(function()
 		if props.present() then
-			Viewport.panel({ owner = mine, top = fit().top })
+			local now = fit()
+			local reach = (closeSize / 2 + Theme.stroke.thick) * now.scale
+			Viewport.panel({
+				owner = mine,
+				top = now.top - Theme.stroke.thick * now.scale,
+				close = {
+					left = Viewport.size().X / 2 + (size.width / 2 + closeAt.X) * now.scale - reach,
+					top = now.top + closeAt.Y * now.scale - reach,
+				},
+			})
 		else
 			forget()
 		end
@@ -147,8 +159,6 @@ function Modal.View(props: Props): any
 				return UDim2.new(0.5, 0, 0, fit().middle)
 			end,
 			Size = UDim2.fromOffset(size.width, size.height),
-			-- Stops clicks on the window reaching the backdrop.
-			Active = true,
 			ZIndex = 2,
 			radius = radius,
 			padding = 0,
@@ -160,6 +170,18 @@ function Modal.View(props: Props): any
 				}, function()
 					return if props.present() then Theme.motion.panelIn else Theme.motion.panelOut
 				end),
+			}),
+
+			-- Takes every press on the window that nothing in it takes, which would close it otherwise: a press goes
+			-- through a Frame to a button behind it, whatever the Frame's `Active` says, as that only keeps input from the
+			-- 3D world. Under all there is in the window, so its buttons and lists work as they would without it.
+			New("TextButton")({
+				Name = "Stop",
+				BackgroundTransparency = 1,
+				Size = UDim2.fromScale(1, 1),
+				Text = "",
+				Selectable = false,
+				ZIndex = 0,
 			}),
 
 			New("Frame")({
@@ -193,11 +215,11 @@ function Modal.View(props: Props): any
 				IconButton({
 					Name = "Close",
 					icon = "cross",
-					size = if compact then 48 else 62,
+					size = closeSize,
 					fill = Theme.fills.red,
 					onActivated = props.onClose,
 					AnchorPoint = Vector2.new(0.5, 0.5),
-					Position = UDim2.new(1, if compact then -22 else -18, 0, if compact then 20 else 18),
+					Position = UDim2.new(1, closeAt.X, 0, closeAt.Y),
 					ZIndex = 7,
 					modifier = takeFocus(props.present),
 				}),

@@ -25,6 +25,7 @@ local Screens = require("./screens/Screens")
 local Theme = require("./Theme")
 local Ticker = require("./hud/Ticker")
 local Tooltip = require("./components/Tooltip")
+local TouchArea = require("./components/TouchArea")
 local VaultScreen = require("./screens/VaultScreen")
 local Vide = require(ReplicatedStorage.Packages.Vide)
 local configureCoreGui = require("./CoreGui")
@@ -35,6 +36,7 @@ function App.start()
 	configureCoreGui()
 	Vide.mount(function()
 		Input.start()
+		TouchArea.start()
 		local hud = ScalingRoot({ name = "Hud", zIndex = Theme.zIndex.hud, measure = true, Hud(), CoinBurst.Under() })
 		JumpButton(hud)
 		return {
@@ -53,16 +55,17 @@ function App.start()
 				name = "Overlay",
 				zIndex = Theme.zIndex.overlay,
 				LoadingNote(),
-				RevealView(),
 				BreakthroughView(),
-				FinaleView(),
-				MomentCard(),
-				DiscoveryCard(),
 				Ticker(),
 				GuideView(),
 				-- Over the guide's line, which it covers on a phone for the few seconds it is up.
 				Banner(),
+				-- Coins fly over the HUD and under every card at the bottom of the screen: those all come after them.
 				CoinBurst.Over(),
+				RevealView(),
+				FinaleView(),
+				MomentCard(),
+				DiscoveryCard(),
 				Notices(),
 				Tooltip.View(),
 			}),

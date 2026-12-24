@@ -16,6 +16,7 @@ local New = require("../New")
 local Shape = require("../components/Shape")
 local Store = require("../../state/Store")
 local Theme = require("../Theme")
+local TouchArea = require("../components/TouchArea")
 local Vide = require(ReplicatedStorage.Packages.Vide)
 
 local RAYS = 10
@@ -132,6 +133,7 @@ return function(): any
 			-- A gamepad would stop on it. It goes by itself soon enough.
 			Selectable = false,
 			Activated = Store.dismissMoment,
+			TouchArea.mark(),
 			AnchorPoint = Vector2.new(0.5, 1),
 			Position = UDim2.fromScale(0.5, 1),
 			Size = UDim2.fromOffset(440, 118),
@@ -153,8 +155,9 @@ return function(): any
 			Label({
 				Name = "Name",
 				Text = text("name"),
-				size = 46,
-				fit = true,
+				size = 42,
+				-- One line, drawn smaller when it is long: a second line would go behind the note.
+				shrink = 400,
 				Position = UDim2.fromOffset(16, 58),
 				Size = UDim2.new(1, -32, 0, 50),
 				ZIndex = 3,

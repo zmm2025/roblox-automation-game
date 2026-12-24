@@ -68,7 +68,7 @@ SimClient.snapshotLoaded = (Signal.new() :: any) :: Event<number>
 -- changed, or it has just stopped being subscribed. See SimClient.layout.
 SimClient.layoutChanged = (Signal.new() :: any) :: Event<number>
 
-local world = Sim.new(Content)
+local world = Sim.new(Content, true)
 local wire = Wire.new(Content)
 local clock = ServerClock.new()
 local delay = DelayControl.new(SyncConfig.DELAY, SyncConfig.RESYNCS_PER_MINUTE, os.clock())
@@ -315,11 +315,11 @@ function SimClient.renderAlpha(plotIndex: number?): number
 	return if tick and playhead then math.clamp(playhead - tick, 0, 1) else 0
 end
 
--- Whether a plot's simulation has run a tick of the server's, and is right about what happened.
+-- Whether a plot's simulation has what the server did on a tick that had commands.
 function SimClient.hasRun(plotIndex: number, tick: number): boolean
 	local plot = plots[plotIndex]
 	local mirror = plot and plot.mirror
-	return mirror ~= nil and mirror.tick ~= nil and mirror.tick >= tick and not mirror.outOfStep
+	return mirror ~= nil and mirror:hasRun(tick)
 end
 
 -- How long ago the server last sent something. It sends its clock every second.
@@ -392,6 +392,15 @@ function SimClient.start()
 	end)
 	Net.PlotCommands.on(function(message)
 		hearCommands(message.plot, message.tick, message.commands :: any)
+	end)
+	Net.TickLuck.on(function(message)
+		-- Nothing is late yet when this is, so it has no say in the delay: a craft takes a while, and waits for it.
+		heardAt = os.clock()
+		for _, plot in plots do
+			if plot.mirror then
+				plot.mirror:hearLuck(message.tick, message.luck)
+			end
+		end
 	end)
 	Net.PlotHash.on(function(message)
 		noteAge(message.tick)

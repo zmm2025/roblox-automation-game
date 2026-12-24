@@ -19,7 +19,7 @@ local Vide = require(ReplicatedStorage.Packages.Vide)
 local Viewport = require("../Viewport")
 
 local REGULAR = { height = 64, icon = 50, title = 25, text = 16 }
-local COMPACT = { height = 42, icon = 32, title = 16, text = 11 }
+local COMPACT = { height = 42, icon = 32, title = 16, text = 13 }
 
 local function Card(layout: typeof(REGULAR)): any
 	-- The last one, which stays while it leaves.

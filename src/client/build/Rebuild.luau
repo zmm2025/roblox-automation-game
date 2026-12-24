@@ -67,10 +67,17 @@ end
 
 local function hearResult(message: any)
 	local words = Strings.build.rebuild
-	if message.ok then
+	if message.ok and message.changes == 0 then
+		-- Every building was there already, and only filters or channels were put back.
+		Cues.play("BlueprintBuild")
+		Store.toast(words.nothing, "success", "check")
+	elseif message.ok then
 		Cues.play("BlueprintBuild")
 		Store.toast(
-			Text.fill(words.done, { count = message.changes, cash = NumberFormat.cash(message.cash) }),
+			Text.fill(
+				words.done,
+				{ count = NumberFormat.commas(message.changes), cash = NumberFormat.cash(message.cash) }
+			),
 			"success",
 			"copy"
 		)

@@ -28,6 +28,7 @@ node tools/studio/cli.mjs <command> [--studio <id|name>] [--timeout <ms>]
 | `tools` | Lists the tools `call` can use. |
 | `test-multiplayer --players N [--args JSON] [--title]` | Runs a server and N clients, hidden and silent. See [Multiplayer tests](#multiplayer-tests). |
 | `align [--tolerance px] [--out x.json]` | Lists every icon and label in the playtest that is off the centre line it should share, every outline cut off by a list or anything else that clips, and every outline a list's fade is painted over. See [Checking alignment](#checking-alignment). |
+| `phone [screens] [--size WxH] [--now] [--out x.json]` | Lists the buttons and words that are too small on a phone, screen by screen. See [Checking a phone](#checking-a-phone). |
 | `hold [--stop]` | Keeps the connection to Studio open. Other commands start this in the background by themselves. |
 
 Two more scripts sit beside the CLI: `lock.mjs` shares Studio between sessions, and `audio.ps1` mutes it. See below.
@@ -121,17 +122,17 @@ While the test runs, the server and each client are listed in `studios`, so they
 node tools/studio/cli.mjs exec --studio <server id> --dm Server --code 'game:GetService("StudioTestService"):EndTest("done")'
 ```
 
-The new Studios can't be seen or heard, and no extra step is needed for that:
+The new Studios can't be seen or heard, and no extra step is needed for that. What keeps them unheard is the mute in the volume mixer, which the guard checks and enforces. The silent place is a second layer, for a Studio that starts unmuted:
 
 - **Hidden:** Windows puts a program on the desktop of the one that started it, so what a hidden Studio starts is hidden too. `desktop.ps1` counts such a Studio as a test's from its first moment, so nothing here takes it for the owner's.
-- **Silent:** before the test starts, `silence.luau` puts every sound in the place under a sound group at volume 0. The Studios load a copy of that place, so there is nothing to hear from the game even in one that starts unmuted. Three sounds of Roblox's own menus (the volume slider's and the screenshot shutter's) are out of a script's reach. Nothing in a test plays them, and the mute covers them. The open place gets its sound and title back afterwards, also when the test fails or runs out of time. First that Studio must say that its call to start the test is over, as until then it could still start a server. If it does not do both within 30 seconds, it is stopped and the command says so: open the place again.
+- **Silent:** before the test starts, `silence.luau` puts every sound in the place under a sound group at volume 0. The Studios load a copy of that place, with a script that does the same for every sound made later, a moment after it was made. The character sounds of Roblox's own scripts start before that moment, so the script also moves each client's listener a million studs away. Three sounds of Roblox's own menus (the volume slider's and the screenshot shutter's) are out of a script's reach. Nothing in a test plays them. So this layer makes the place silent as far as is known, but it is no guarantee: whatever gets past it is left to the mute. The open place gets its sound and title back afterwards, also when the test fails or runs out of time. First that Studio must say that its call to start the test is over, as until then it could still start a server. If it does not do both within 30 seconds, it is stopped and the command says so: open the place again.
 - **Watched:** `guard.ps1` runs from before the start until every added Studio has closed and none can start any more. 20 to 28 times a second it looks for a window of the test's on the owner's desktop, and for a Studio of the test's that is not muted, on any output. At the first of either it stops every Studio of the test, the one that started it included, and the command fails and says what it saw. If the owner opens Studio meanwhile, the test is stopped the same way and the command exits with code 4. It goes on looking while it stops the added Studios after a failed test. If some are still there 5 seconds after it first told one to end, it stops the one that started the test as well.
 - **Never unwatched:** the guard holds the Studio that starts the test in a Windows job object, and Windows puts everything that Studio starts into it too. When the guard ends, so does all that is in it, and the guard ends when the command does. So killing either one stops the whole test within about 2 seconds, and the Studio that ran it: open the place again. Only a guard that ends in the ordinary way leaves that Studio running.
 - **Nothing else is touched:** the guard stops and mutes only what is in that job object. It never goes by a process id, which Windows gives to another program once its own has ended.
 
 The guard sees only what the test's Studios start themselves. A window that Windows opens on their behalf, such as its error report after a crash, is another program's.
 
-The guard's last line sums up the run: `summary looks=1469 every=45ms longest=182ms windows=0 mixer=4 peak=0.0000 peakUnmuted=0.0000`. `mixer` is how many of the Studios had a place in the volume mixer, and `peak` the loudest any of them played, read before the mute.
+The guard's last line sums up the run: `summary looks=1469 every=45ms longest=182ms windows=0 mixer=4 peak=0.0000 peakUnmuted=0.0000`. `mixer` is how many of the Studios had a place in the volume mixer, and `peak` the loudest any of them played, read before the mute. Above 0, something got past the silent place: `peakBy` is the process id of the Studio that played it and `peakAt` the time, and nobody heard it as long as `peakUnmuted` is 0.
 
 **"was not muted" on the first try:** Windows starts a program with the mute it had when it last ended. After the owner has used Studio with sound, the server and clients start unmuted, and the guard stops the test, silently. It has muted them by then, so run `dev-open.mjs` and the test again.
 
@@ -197,6 +198,33 @@ Outlines cut off at 1 edge, of 98 outlines in something that clips, with 1 list 
 A list cuts rows at its ends while it is part way, so every list on the screen is scrolled to its start and to its end, where that end's edge counts, and is then put back. The sides always count. At both ends it also looks for a fade (`ScrollBox`'s `FadeTop` and `FadeBottom`) painted over an outline: past the rounded edge of a window it is in, or over anything outlined beside its list. Lists that scroll are made with `ScrollBox`, which leaves the room; `node scripts/ui-clips.mjs` (part of `check.mjs`) fails on one that isn't, and on anything else that clips without a `-- clip:` reason.
 
 [align.luau](align.luau) measures, inside Studio, and [align.mjs](align.mjs) decides; `--out` saves what was measured.
+
+## Checking a phone
+
+`phone` lays the UI out as a phone in a running playtest, opens one screen after another, and lists what is too small there. It does so at 667 by 375, the smallest phone the layout is drawn for, and at 780 by 360, or at one `--size`. A screen with something wrong is measured again a second later, so that coins flying past or a button still popping up do not count. It exits with 1 when it finds anything, and puts the layout back afterwards. The Sorter's and Cargo Tube's choices open only for one that is built, so where the plot has none it builds one on layer 1 and leaves it there.
+
+```
+node tools/studio/cli.mjs phone
+node tools/studio/cli.mjs phone hud,layers,shop --size 667x375
+== hud 667x375
+SMALLBTN 60x22 EventChip.Row.Go
+1 fault, 14 buttons and 31 lines of words measured.
+```
+
+| Fault | What it means |
+| --- | --- |
+| `SMALLBTN` | A button takes touches over less than `44` by `44` points, with the area round it (`ui/components/TouchArea`) counted. |
+| `COVERS` | The area round a small button reaches over another button that it isn't drawn over. |
+| `UNDER` | The area round a small button is under a button of another ScreenGui, which takes the touches there. |
+| `SHARED` | The areas round two small buttons lie over each other. |
+| `PASTLIST` | The area round a small button reaches past the end of the list it is in, or the button is mostly scrolled out of sight and still has one. |
+| `SMALLTEXT` | Words drawn under `11` points. |
+| `CUT` | Words that don't fit where they are, and don't end in dots either. |
+| `OFFEDGE` | Something drawn past an edge of the screen. What a list has scrolled out of sight doesn't count. |
+
+It does not scroll: each list is measured as it opens. To measure the rest of one, scroll it and use `--now`. A button that is only partly in its list may be smaller than 44 points there. What lies behind an open panel is not compared with what is on the panel.
+
+For something that needs staging first (an event's chip, the stuck line's chip, a machine's card, long goals with `goals`), put it up with the client commands below after `pretend`, then measure what is there with `--now --size 667x375`. The screens it opens are listed in [phone.mjs](phone.mjs), which also decides what is a fault; [phone.luau](phone.luau) measures, inside Studio.
 
 ## Testing shortcuts
 

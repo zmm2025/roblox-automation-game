@@ -2,10 +2,14 @@
 -- mode: the Studios of the test load a copy of the place as it is then. test-multiplayer puts a line in front of this
 -- that sets `mode` to "add" or "remove".
 --
--- The mixer's mute alone would come too late for a Studio that starts with its sound on. With this in the place there
--- is nothing to hear from the first frame: every sound group and sound in it is at volume 0, and a script goes along
--- that runs before the game's own. It puts every sound group the game makes under one at volume 0 (a group's volume
--- multiplies what is under it, whatever volume the game then gives its own), and every sound without a group in it.
+-- The mixer's mute alone would come too late for a Studio that starts with its sound on. This is a second layer: every
+-- sound group and sound in the place is at volume 0, and a script goes along that runs before the game's own. It puts
+-- every sound group the game makes under one at volume 0 (a group's volume multiplies what is under it, whatever volume
+-- the game then gives its own), and every sound without a group in it.
+--
+-- It hears of a new sound only after the step that made it, as the place's signals are deferred. The game's own sounds
+-- are in its groups by then. Roblox's character script plays a sound in the very step it makes it, whenever a character
+-- appears, and those have no group. So the script first moves the client's ears far away from everything in the world.
 
 local NAME = "TestSilence"
 local VOLUME = "TestSilenceVolume"
@@ -16,6 +20,10 @@ local SoundService = game:GetService("SoundService")
 
 local SOURCE = [[
 local SoundService = game:GetService("SoundService")
+-- First of all, before there is a character. Only a client has ears to move.
+pcall(function()
+	SoundService:SetListener(Enum.ListenerType.CFrame, CFrame.new(0, 1e6, 0))
+end)
 local silence = SoundService:WaitForChild("TestSilence")
 local function hush(instance)
 	if instance:IsA("Sound") then
