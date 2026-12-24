@@ -84,7 +84,7 @@ Content data defines recipes with the shape `{machineType, inputs = {{item, n}, 
 - **Progress:** each tick adds the plot's current speed in per-mille (see [Plot modifiers](#5-plot-modifiers)) to the work counter; a craft completes at `ticks x 1000`. Leftover work carries into the next craft if it starts right away. The building's tier scales its speed, whatever the recipe: Level 1 x1, Level 2 x2, Level 3 x4.
 - **Output buffer:** capacity `2` items, or one more than the recipe makes if that is larger, first in first out; pushed to the output target one per tick when accepted.
 - **Variants carry through:** the output's variant is the highest variant among the consumed inputs.
-- **Random outputs (Geode Cracker):** a recipe may list a weighted table instead of fixed outputs. The roll uses a counter-based hash of `(plotSeed, buildingId, craftCount)` so every client gets the same result. Weights are fixed content data.
+- **Random outputs (Geode Cracker):** a recipe may list a weighted table instead of fixed outputs. The roll is a hash of `(plotSeed, rollCount)`, where `rollCount` counts every roll on the plot, so every client gets the same result. No building has rolls of its own: each roll is used up in turn by whichever Cracker finishes next, so placing one again never gives another roll. Weights are fixed content data.
 - **Status flags (for the view):** `Working`, `IdleNoInput`, `BlockedOutput` (idle behind a full output buffer), `WrongItem` (idle, with an item it has no use for marked as waiting), and `Paused`. The view also gives an item: the one marked as refused, even while the machine works, or else, for an idle machine, the input it is short of for the recipe it is closest to starting.
 
 ## 4. Selling and counters
@@ -109,7 +109,7 @@ Plot-level integers are changed only by commands:
   - **Generator tiers and fuel:** `boostPermille` is set for each tier in content data (Level 1 `50`, Level 2 `100`, Level 3 `150`). A content table, `fuels`, gives the `burnTicks` of each item that burns (`magma_cell = 200`, `bolt_crystal = 400`). A Generator holds 2 items of fuel besides the one burning, and refuses everything else.
 - **Timed boosts:** `Boost {buildingIds, permille, untilTick}` (`permille` is at least `1000`) multiplies specific buildings (for hand-triggered overcharge and events). Timed boosts stack multiplicatively with each other, with `speedPermille`, and with the power boost, capped at x8 total (`8000` permille):
   - Effective speed = `min(8000, speedPermille x (1000 + powerBoostPermille) / 1000 x product(activeBoostPermille / 1000))` (integer arithmetic).
-- **Next-item variants:** `SetNextVariant {drillId, variant}` makes that drill's next produced item the given variant. If one is already pending, the drill keeps the rarer of the two. The server decides when (time-based luck); the sim only obeys.
+- **Next-item variants:** `SetNextVariant {drillId, variant}` makes that drill's next produced item the given variant. If one is already pending, the drill keeps the rarer of the two. Moving the drill to a node with the same ore, or turning it, keeps the variant (and, on a mixed vein, the drill's place in the cycle); moving it to another ore drops the variant from that drill, so that a player can't choose a dearer ore for it. The server decides when (time-based luck), and which drill a dropped variant goes to next; the sim only obeys. A find the player was told of is never lost this way: the server puts it on another running drill, one on the same ore if there is any, or else one on the same layer, or else any.
 
 ## 6. Commands
 
@@ -139,7 +139,7 @@ The [simulation README](../../src/shared/sim/README.md) is the reference for eve
 - `Sim.new(content)` makes a world that holds plots. `apply` queues a command for a plot, and `step` runs one tick.
 - `drainStats` returns the counters from [Selling and counters](#4-selling-and-counters).
 - `forEachItem` and `view` give clients what they draw.
-- `snapshot` and `restore` copy a plot's whole state, and `hash` tells whether two copies match. Hashes leave out building ids (which depend on placement order), except for Geode Crackers, whose rolls depend on the id.
+- `snapshot` and `restore` copy a plot's whole state, and `hash` tells whether two copies match. Hashes leave out building ids, which depend on placement order.
 - `Placement.canPlace` is the shared placement check.
 - `Sim.measureRate` measures what a layout earns.
 

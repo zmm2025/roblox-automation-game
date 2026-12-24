@@ -79,6 +79,7 @@ const steps = {
 			"tools/studio/align.test.mjs",
 			"tools/studio/phone.test.mjs",
 			"scripts/ui-offsets.test.mjs",
+			"scripts/pre-push.test.mjs",
 		]),
 	hitshapes: checkHitShapes,
 	docs: () => run("node", ["scripts/docs.mjs"]),

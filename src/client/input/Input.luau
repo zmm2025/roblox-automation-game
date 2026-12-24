@@ -19,6 +19,7 @@ local Input = {}
 local contexts: { [string]: InputContext } = {}
 local listeners: { [string]: { () -> () } } = {}
 local releaseListeners: { [string]: { () -> () } } = {}
+local offListeners: { [string]: { () -> () } } = {}
 
 -- Calls back when an action's key is pressed, or a button on screen does the same thing.
 function Input.onPressed(name: string, callback: () -> ())
@@ -31,6 +32,14 @@ end
 function Input.onReleased(name: string, callback: () -> ())
 	local list = releaseListeners[Actions.find(name).name] or {}
 	releaseListeners[name] = list
+	table.insert(list, callback)
+end
+
+-- Calls back just before a context's keys stop working. Roblox lets go of the ones that are held as they do, whether or
+-- not the player has, so a press that is under way is best called off here.
+function Input.onOff(contextName: string, callback: () -> ())
+	local list = offListeners[contextName] or {}
+	offListeners[contextName] = list
 	table.insert(list, callback)
 end
 
@@ -131,6 +140,11 @@ function Input.start()
 			finale = Store.finale() ~= nil,
 		})
 		for name, context in contexts do
+			if context.Enabled and not on[name] then
+				for _, callback in offListeners[name] or {} :: { () -> () } do
+					Vide.untrack(callback)
+				end
+			end
 			context.Enabled = on[name] == true
 		end
 	end)
