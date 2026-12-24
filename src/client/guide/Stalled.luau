@@ -256,7 +256,9 @@ function Stalled.new(sliceSeconds: number, clock: (() -> number)?): Stalled
 				fix, earns = result[1], result[3]
 			end
 			local name = if fix then nameOf(fix, preview) else nil
-			again = if name and name == saying and foundKey == key
+			again = if name
+					and name == saying
+					and foundKey == key
 				then math.min(again * 2, Stalled.MOST_AGAIN_SECONDS)
 				else Stalled.AGAIN_SECONDS
 			foundKey, foundAt = key, now

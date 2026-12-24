@@ -280,16 +280,13 @@ describe("a plot that changes while it is looked over", function()
 			local options = optionsFor(factory, 3, 6)
 			local at = 0
 			-- Each slice is a few hundred steps long.
-			local job = Slices.new(
-				function(rest): any
-					options.rest = rest
-					return Mend.find(Preview.new(world, 1), { "sun_prism" }, options)
-				end,
-				function(): number
-					at += 1
-					return at
-				end
-			)
+			local job = Slices.new(function(rest): any
+				options.rest = rest
+				return Mend.find(Preview.new(world, 1), { "sun_prism" }, options)
+			end, function(): number
+				at += 1
+				return at
+			end)
 			for _ = 1, slices do
 				job:run(300)
 			end
