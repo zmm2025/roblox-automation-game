@@ -732,7 +732,7 @@ end
 -- What is laid over an open floor's build grid, so that each layer's floor has its own pattern: flagstones in the
 -- mine, leaves in the hollow, a burst of cracks in the rift, rivers of lava in the furnace, riveted deck plates in the
 -- vault, and a star chart in the core. All of it is flat, no more than 0.07 studs over the floor, and never solid.
--- What the Core or the lift pad would stand on and hide is left out.
+-- What lies wholly within the Core's cells or the lift pad's is left out, as they stand on top of it.
 function Scenery.ground(plotIndex: number, floor: number): { Trim }
 	local random = randomOf(seedOf(plotIndex, floor) + 70)
 	local list: { Trim } = {}

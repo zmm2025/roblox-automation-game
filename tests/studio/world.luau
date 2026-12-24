@@ -18,7 +18,7 @@ local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
 
 -- What there was on 23 December 2026, and a tenth more. The fullest view was from floor 1: 3,448 parts. The server
 -- builds 3,036 of them, all six floors of all six plots: 1,860 are the marks and trim on the ground, with none laid
--- where the Core or the lift pad hides it. Another 358 are the caves' props, and 54 the Beacons, the event and the
+-- wholly within the cells of the Core or the lift pad. Another 358 are the caves' props, and 54 the Beacons, the event and the
 -- signs. The build floors' relief, which the client draws on the layer it's in, isn't counted: the unit tests hold it
 -- to a limit.
 local PART_BUDGET = 3800

@@ -253,7 +253,7 @@ describe("the caves", function()
 		expect(kinds).toBe(WorldConfig.LAYER_COUNT)
 	end)
 
-	it("lay nothing where the Core or the lift pad hides it, and nothing twice", function()
+	it("lay nothing wholly within the cells of the Core or the lift pad, and nothing twice", function()
 		local cell = WorldConfig.CELL
 		forEachFloor(function(plot, floor)
 			local places: { [string]: boolean } = {}
