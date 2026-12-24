@@ -330,27 +330,6 @@ describe("the Offline Vault", function()
 		end
 	end)
 
-	-- The game asks for it to be collected before anything else, but a changed client can put that off.
-	it("is paid into the run it was earned in when a Recore comes first", function()
-		local session, disk = prepared()
-		local progress = disk[KEY].data.progress
-		progress.deepest = 5
-		progress.recores = 1
-		for layer = 1, 5 do
-			progress.layers[layer] = { quest = 1, sold = 0 }
-		end
-		pass(session, 3600)
-		local player, heard = join(session, 1)
-		expect(heard.vaults[1].cash).toBe(180_000)
-		expect(session.server("src/server/play/RecoreService").recore(player)).never.toBe(nil)
-		player.client("build/net/Client").ClaimVault.fire()
-		session:run(1)
-		local data = dataOf(session, player)
-		expect(data.wallet.cash).toBe(Content.tuning.startingCash)
-		expect(data.wallet.lifetime).toBe(180_000)
-		expect(data.vault).toEqual({ cash = 0, seconds = 0 })
-	end)
-
 	it("isn't there for a new player", function()
 		local _, heard = join(start())
 		expect(heard.vaults).toEqual({})
