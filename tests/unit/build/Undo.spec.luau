@@ -140,15 +140,13 @@ describe("History.undo", function()
 	it("leaves out moving a building back to where another now stands", function()
 		local world = kit.world({ { "forge", 4, 4, S }, { "belt", 10, 10, E } })
 		local id = world:buildingAt(1, 1, 4, 4).id
-		local step = History.run(Preview.new(world, 1), {
+		local commands: { any } = {
 			{ kind = "Move", id = id, floor = 1, x = 14, z = 4, rot = S },
 			{ kind = "Remove", id = world:buildingAt(1, 1, 10, 10).id },
-		})
-		kit.apply(world, {
-			{ kind = "Move", id = id, floor = 1, x = 14, z = 4, rot = S },
-			{ kind = "Remove", id = world:buildingAt(1, 1, 10, 10).id },
-			{ kind = "Place", typeId = "belt", floor = 1, x = 5, z = 5, rot = E },
-		})
+		}
+		local step = History.run(Preview.new(world, 1), commands)
+		kit.apply(world, commands)
+		kit.apply(world, { { kind = "Place", typeId = "belt", floor = 1, x = 5, z = 5, rot = E } })
 		kit.apply(world, History.undo(step, Preview.new(world, 1)))
 		expect(kit.built(world)).toEqual({ "belt 1 10 10 1 1", "belt 1 5 5 1 1", "forge 1 14 4 2 1" })
 	end)
@@ -156,7 +154,7 @@ describe("History.undo", function()
 	it("puts back what a moved building took up", function()
 		local world = kit.world({ { "forge", 4, 4, S }, { "belt", 10, 10, E } })
 		local before = kit.built(world)
-		local commands = {
+		local commands: { any } = {
 			{ kind = "Remove", id = world:buildingAt(1, 1, 10, 10).id },
 			{ kind = "Move", id = world:buildingAt(1, 1, 4, 4).id, floor = 1, x = 10, z = 10, rot = S },
 		}

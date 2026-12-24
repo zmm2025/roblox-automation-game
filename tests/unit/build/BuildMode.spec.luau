@@ -8,7 +8,7 @@ local harness = require("../../harness")
 
 local describe, it, expect = harness.describe, harness.it, harness.expect
 
-local LINE = { { "belt", 5, 4, 1 }, { "belt", 6, 4, 1 }, { "belt", 7, 4, 1 }, { "belt", 8, 4, 1 } }
+local LINE: { { any } } = { { "belt", 5, 4, 1 }, { "belt", 6, 4, 1 }, { "belt", 7, 4, 1 }, { "belt", 8, 4, 1 } }
 local LINE_BUILT = { "belt 1 5 4", "belt 1 6 4", "belt 1 7 4", "belt 1 8 4" }
 
 describe("A drag", function()
@@ -39,7 +39,7 @@ describe("A drag", function()
 	it("doesn't carry on on another layer", function()
 		local player = hands.start()
 		player.Store.setBuildTool("remove")
-		player.build({ { "belt", 4, 4, 1, { floor = 2 } } })
+		player.build({ { "belt", 4, 4, 1, { floor = 2 } } :: { any } })
 		player.point(2, 2)
 		player.press("Place")
 		player.point(6, 6)
@@ -125,14 +125,14 @@ describe("The building limit", function()
 	it("shows before the click, not after it", function()
 		local player = hands.start()
 		local Content = player.session.players[1].client("src/shared/content/Content")
-		local entries, spare = {}, {}
+		local entries: { { any } }, spare: { { any } } = {}, {}
 		local Placement = player.session.players[1].client("src/shared/sim/Placement")
 		local view = player.sim.world():placement(1)
 		for z = 0, 23 do
 			for x = 0, 23 do
 				if Placement.canPlace(view, "belt", 1, x, z, 1) then
 					local isRoom = #entries < Content.tuning.buildingsPerFloor
-					table.insert(if isRoom then entries else spare, { "belt", x, z, 1 })
+					table.insert(if isRoom then entries else spare, { "belt" :: any, x, z, 1 })
 				end
 			end
 		end
