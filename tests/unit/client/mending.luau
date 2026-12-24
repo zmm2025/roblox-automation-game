@@ -319,16 +319,16 @@ function mending.join(world: any, kind: Join, random: Random): string?
 			continue
 		end
 		local commands: { any } = { { kind = "Remove", id = at.id } }
-		local place: any =
+		local part: any =
 			{ kind = "Place", typeId = kind, floor = at.floor, x = at.x, z = at.z, rot = at.rot, tier = at.tier }
 		if kind == "belt" then
-			place.rot = dir
+			part.rot = dir
 		elseif kind == "sorter" then
 			-- For something else than what goes on, half of the time.
 			local item = if lane.n > 0 then lane.dat[1] % VARIANT else 1
-			place.config = if random(2) == 1 then item else random(#Content.items)
+			part.config = if random(2) == 1 then item else random(#Content.items)
 		end
-		table.insert(commands, place)
+		table.insert(commands, part)
 		for _, command in Mend.lay(preview, at.floor, path :: any) do
 			table.insert(commands, command)
 		end
