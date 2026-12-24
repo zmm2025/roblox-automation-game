@@ -37,6 +37,7 @@ local function copy(building: Preview.Building): Preview.Building
 		rot = building.rot,
 		tier = building.tier,
 		config = building.config,
+		paused = building.paused,
 	}
 end
 
@@ -77,7 +78,7 @@ function History.count(self: History): number
 	return #self.steps
 end
 
-local function place(building: Preview.Building): Types.Command
+local function place(building: Preview.Building, paused: boolean?): Types.Command
 	return {
 		kind = "Place",
 		typeId = building.typeId,
@@ -87,6 +88,7 @@ local function place(building: Preview.Building): Types.Command
 		rot = building.rot,
 		tier = building.tier,
 		config = building.config,
+		paused = paused,
 	}
 end
 
@@ -110,7 +112,7 @@ function History.undo(step: Step, preview: Preview.Preview): { Types.Command }
 		local before, after = done.before, done.after
 		local found = if after then find(after) else nil
 		if done.kind == "Remove" and before then
-			table.insert(commands, place(before))
+			table.insert(commands, place(before, before.paused))
 		elseif found then
 			if done.kind == "Place" then
 				table.insert(commands, { kind = "Remove", id = found.id })
@@ -124,9 +126,9 @@ function History.undo(step: Step, preview: Preview.Preview): { Types.Command }
 					rot = before.rot,
 				})
 			elseif done.kind == "SetTier" and before and after and found.tier == after.tier then
-				-- Nothing can be downgraded, so a new one takes its place.
+				-- Nothing can be downgraded, so a new one takes its place, paused if this one is now.
 				table.insert(commands, { kind = "Remove", id = found.id })
-				table.insert(commands, place(before))
+				table.insert(commands, place(before, found.paused))
 			end
 		end
 	end
