@@ -447,7 +447,18 @@ export class Screens {
 		}
 		const target = name === "Vide.untrack" ? node.args[0] : node.callee;
 		return this.values(target, frame, known, depth).flatMap(({ value, known: answers }) => {
-			if (value?.global) return [{ value: builtIn(value.global, args()), known: answers }];
+			if (value?.global) {
+				// Every value each argument can have, such as each colour of a list that a loop goes over.
+				const ways = node.args.reduce(
+					(before, arg) =>
+						before.flatMap(({ given, known: now }) => {
+							const found = this.values(arg, frame, now, depth);
+							return (found.length > 0 ? found : [{ value: UNKNOWN, known: now }]).map((one) => ({ given: [...given, one.value], known: one.known }));
+						}),
+					[{ given: [], known: answers }],
+				);
+				return ways.map(({ given, known: now }) => ({ value: builtIn(value.global, given), known: now }));
+			}
 			if (!value?.run) return [{ value: UNKNOWN, known: answers }];
 			const inner = { binds: new Map(), outer: value.frame };
 			for (const [index, param] of value.run.params.entries()) {
@@ -857,7 +868,8 @@ export class Screens {
 		if (depth > 3 || !/^(Frame|CanvasGroup|TextButton)$/.test(element.className)) return [];
 		const chain = [element, ...outer];
 		return this.propsOf(element.call, element.frame, element.known).flatMap(({ value: props, known }) => {
-			// The shine that Shape.luau puts on a button is as good as nothing.
+			// The shine that Shape.luau puts on a button isn't counted: `contrast` in tools/studio, which sees it, is what
+			// finds a mark too faint for a button's light top.
 			const isShine = element.call.script.file === SHAPE;
 			const own = !isShine && this.fillsOf(element.call, element.frame, known).some(({ stops, alpha }) => alpha > 0 && stops?.length !== 0);
 			const inner = this.childrenOf(props, known).flatMap((child) => {
