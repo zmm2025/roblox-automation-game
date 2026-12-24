@@ -41,7 +41,7 @@ For icons, add or replace files in `source/icons` and do the same. Studio isn't 
 | `node scripts/assets.mjs icons` | Packs the icons into sprite sheets, uploads the new and changed sheets, and writes `src/shared/content/IconAtlas.luau`. They stay private. | The key |
 | `node scripts/assets.mjs atlas` | Writes `IconAtlas.luau` again from the sheets already uploaded, without uploading anything. | Nothing |
 | `node scripts/assets.mjs check` | Checks that every icon is uploaded as it is now and that `IconAtlas.luau` is up to date, and fails when an icon is drawn more than 3% of its canvas off centre with nothing to correct it. `check.mjs` runs it. | Nothing |
-| `node scripts/assets.mjs all` | All five, in that order. | Both, if anything is new |
+| `node scripts/assets.mjs all` | `upload`, `import`, `generate`, `hitshapes` and `icons`, in that order. | Both, if anything is new |
 
 Each one skips what is already done, so running it again after a failure carries on from there.
 

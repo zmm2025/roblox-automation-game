@@ -160,7 +160,7 @@ Each quest has one goal: `sell {item, count, by?}` (with `by = "belt"`, only wha
 ## 6. Hand tools
 
 - **Pickaxe:** 1 ore per hit at start, `0.4 s` cooldown, works on any node on a floor you have unlocked (your own plot or public ledges). Starting backpack holds 10 items; walking within ~12 studs of a Core Drill intake or Cash Portal sells the lot. See [Upgrade tracks](#7-upgrade-tracks) for Pickaxe Power and Bigger Bag levels.
-- **Hyper Vein:** every 4-6 minutes~ (one that falls due during a server event waits until `45 s` after it, so they don't pile up) one node on your plot becomes a Hyper Vein for `60 s` (the node's glow breathes between its ore's colour and the vein's, with a ring of light, a beam rising from it, sparks, a pointer at the edge of the screen, and a chip with its hits and time). Each hit gives 3x the usual ore; the fifth hit overcharges every drill and machine on that floor x3 for `60 s`, and they glow and spin faster for as long. A neighbour can hit it too: their hits count towards the fifth, and they keep the ore. Layer 6 makes them come twice as often.
+- **Hyper Vein:** every 4-6 minutes~ (one that falls due when it can't start, such as during a server event or in the `60 s` after one, is tried again every `45 s`, so they don't pile up) one node on your plot becomes a Hyper Vein for `60 s` (the node's glow breathes between its ore's colour and the vein's, with a ring of light, a beam rising from it, sparks, a pointer at the edge of the screen, and a chip with its hits and time). Each hit gives 3x the usual ore; the fifth hit overcharges every drill and machine on that floor x3 for `60 s`, and they glow and spin faster for as long. A neighbour can hit it too: their hits count towards the fifth, and they keep the ore. Layer 6 makes them come twice as often.
 - **Rush Quests:** see [Rush Quests and server events](#65-rush-quests-and-server-events).
 - **Geodes:** hitting a Geode node by hand cracks a geode on the spot every sixth hit and puts a random gem (using the same weights as the Geode Cracker) straight into the backpack with the full rarity reveal. Hand-mined geodes never enter the backpack as geodes, and there is no geode cracking at the Core Drill.
 - **Mixed veins:** hitting a mixed-vein node by hand follows the same cycle as a Drill: every fourth hit gives the by-product (Bolt Crystals on layer 5) instead of the main ore.
@@ -169,7 +169,7 @@ Each quest has one goal: `sell {item, count, by?}` (with `by = "belt"`, only wha
 
 The numbers are in `content/Events.luau`.
 
-- **Rush Quests:** every `270-330 s`~ after the last one ended, an optional quest to sell N of the item the factory earns most from, in `180 s`. Only an item sold in each quarter of the last minute counts, so a rare drop sold once is never asked for, and every Gem counts as one item, "any Gem", valued as the cheapest Gem. It ends early on a Recore, and when nothing it asks for has sold for a minute; the client also clears one whose time is up even if the server's word is lost, and a player who rejoins never sees an old one. N is what the factory sold in the last minute, at that pace for the 3 minutes, times `0.95`, rounded up to a tidy number (at least `5`). An engaged player finishes it by keeping the factory running and pushing a little; one that runs out goes quietly. Never in a new player's first `180 s`, nor while the guide is teaching layer 1, nor while an overcharge or Overdrive has the factory running fast or in the minute after, since that pace would ask for too many and pay too much. Pays Cash equal to `150 s` of the plot's income, and `3` Sparks.
+- **Rush Quests:** `270-330 s`~ after the last one's time ran out (or would have, if it was won early), an optional quest to sell N of the item the factory earns most from, in `180 s`. Only an item sold in each quarter of the last minute counts, so a rare drop sold once is never asked for, and every Gem counts as one item, "any Gem", valued as the cheapest Gem. It ends early on a Recore, and when nothing it asks for has sold for a minute; the client also clears one whose time is up even if the server's word is lost, and a player who rejoins never sees an old one. N is what the factory sold in the last minute, at that pace for the 3 minutes, times `0.95`, rounded up to a tidy number (at least `5`). An engaged player finishes it by keeping the factory running and pushing a little; one that runs out turns grey and says "Rush Quest missed" for `3 s`, with no penalty. Never in a new player's first `180 s`, nor while the guide is teaching layer 1, nor while an overcharge or Overdrive has the factory running fast or in the minute after, since that pace would ask for too many and pay too much. Pays Cash equal to `150 s` of the plot's income, rounded down to two figures from $1,000 up, and `3` Sparks.
 - **Server events:** every `600 s`, the first `300 s` after the server starts, one of these at random, never the same twice in a row. Each pays `5` Sparks for taking part when it ends, with its own small notice: everyone in the server for Gold Rush and Overdrive, and those who hit something for the other two, but never anyone who already got the Giant Geode's prize.
 
 | Event | Lasts | What it does |
@@ -180,7 +180,7 @@ The numbers are in `content/Events.luau`.
 | Giant Geode | 75-90 s | A geode on the event stage on the Top Level that needs `60` hits for each player in the server, and at least `100`, so that it takes most of a minute alone and less a head in a crowd. It breaks open in `3` stages, a new one at each third of its meter, with a crack burst at each. When it cracks the event ends for everyone, and everyone who hit it gets `3` gems, sold on the spot, and `5` Sparks more. If time runs out first, those who hit it are told it got away, with their `5` Sparks for taking part |
 
 - **How meteors look:** each falls as a burning rock, lands large, and breaks down to medium and then small as it's mined, one stage per third of its hits; its shards take the colour of its layer's ore. A new player's own starts medium.
-- **A new player's meteor:** `300 s` into their first game, if they are no deeper than layer 2 and no server event is due within `60 s`, one meteor lands on their deepest floor for `120 s`. Once. Its label counts down its last `15 s`, so it doesn't vanish unexplained.
+- **A new player's meteor:** `300 s` into their first game, if they have claimed layer 1 quest 4, are no deeper than layer 2, and no server event is due within `60 s`, one meteor lands on their deepest floor for `120 s`. Once. Its label counts down its last `15 s`, so it doesn't vanish unexplained.
 
 ## 7. Upgrade tracks
 
@@ -231,7 +231,7 @@ The numbers are in `content/Events.luau`.
   Layers 5 and 6 have so many because their goals take minutes each: with a level always a few seconds of income away, there is always something to buy.
 - **Pickaxe Power** stops doubling at level 5. If it went on, mining by hand would soon earn more than the factory.
 
-Cash-bought upgrade tracks (Pickaxe Power, Bigger Bag, Belt Speed, Core Boost) reset on Recore, but stay on sale. The Recore also empties the backpack (what it held goes with the run's Cash), so a bag filled under Bigger Bag never ends up over the size it goes back to. Offline Vault upgrades (bought with Sparks) are kept.
+Cash-bought upgrade tracks (Pickaxe Power, Bigger Bag, Belt Speed, Core Boost) reset on Recore, but stay on sale. The Recore also empties the backpack (what it held goes with the run's Cash), so a bag filled under Bigger Bag never ends up over the size it goes back to. It also resets cash still waiting in the Offline Vault (it counts towards the Core Shards, then goes with the rest of the Cash). Offline Vault upgrades (bought with Sparks) are kept.
 
 ## 8. Currencies and Sparks rewards
 
@@ -257,7 +257,7 @@ Principles carried over from layers 1-3:
 
 - One new verb per layer: **power** (layer 4), **by-products and boosted recipes** (layer 5), **cargo tubes** (layer 6).
 - Each layer's headline product consumes the previous layer's headline product, keeping upper floors active and making Item Lifts and Cargo Tubes matter.
-- Eight, ten and twelve Core Quests, most of them unlocking something; ratios stay 1:1 and 2:1; raw ore always sells.
+- Eight, nine and ten Core Quests, most of them unlocking something; ratios stay 1:1 and 2:1; raw ore always sells.
 - Geode nodes appear on every floor so the Geode Cracker stays relevant.
 
 ### 9.1 Layer 4: Magma Falls — power
@@ -286,7 +286,7 @@ Principles carried over from layers 1-3:
 
 - **Mixed veins:** layer 5's headline for every player is mixed veins and Bolt Crystal boosted recipes. Storm Vault ore nodes output a repeating cycle of three Voltite (`voltite_ore`) followed by one Bolt Crystal (`bolt_crystal`). Hand mining a mixed vein follows the same pattern (every fourth hit gives Bolt Crystals instead of Voltite). A variant roll lands on the drill's next item whatever it is, so a Bolt Crystal can be Shiny. A Forge can't use Bolt Crystals, so a mixed belt into a Forge stops at the first one, and the Forge says it **can't use** them. A Sorter set to Voltite in front of it sends the Voltite on and the Bolt Crystals aside, to a Generator, a boosted Crafter, or a Cash Portal. A Crafter making double Volt Coils uses both, so a mixed belt can feed it directly.
 - **Sorter (`sorter`, 1 x 1, free, from layer 2 quest 3):** decides where Bolt Crystals go (boosted Crafters, Generators, or the Core). Sends one chosen filtered item (or `any_variant`) straight ahead and splits everything else left and right round-robin. Configured via a filter picker in build mode. Shares belt tiers.
-- **Boosted recipes:** recipes that spend Bolt Crystals (`bolt_crystal`) to boost output. (Double Solar Crowns on layer 3, which spends a Sun Bar, is the one boosted recipe before layer 5: see section 2.) They are locked until unlocked by their Core Quest (tracked in a per-plot unlocked-recipe set in the sim). When a machine has all inputs for an unlocked boosted recipe, it prefers that recipe over the plain one.
+- **Boosted recipes:** recipes that spend Bolt Crystals (`bolt_crystal`) to boost output. (Double Solar Crowns on layer 3, which spends a Sun Bar, is the one boosted recipe before layer 5: see [Items](#1-items).) They are locked until unlocked by their Core Quest (tracked in a per-plot unlocked-recipe set in the sim). When a machine has all inputs for an unlocked boosted recipe, it prefers that recipe over the plain one.
   - Crafter: 1 `voltite_ore` + 1 `bolt_crystal` -> 2 `volt_coil` (double Volt Coils, layer 5 quest 2)
   - Crafter: 1 `ember_ore` + 1 `bolt_crystal` -> 3 `magma_cell` (triple Magma Cells, layer 5 quest 4)
   - A Bolt Crystal is worth 85, so that both recipes at least double what goes in, like every other.
@@ -320,9 +320,9 @@ Principles carried over from layers 1-3:
 | Friend Boost per friend | +10% cash and +10% variant luck |
 | Friend Boost maximum | +30% cash and +30% variant luck |
 | Server event interval | 600 s |
-| Hyper Vein interval | 240-360 s, and 45 s after a server event that was on when one fell due |
+| Hyper Vein interval | 240-360 s; one that can't start when it falls due is tried again every 45 s, and none starts within 60 s of a server event |
 | Hyper Vein overcharge | x3 for 60 s |
-| Rush Quest | every 270-330 s, 180 s long, 95% of the last minute's pace, pays 150 s of income |
+| Rush Quest | 270-330 s after the last one's time was up, 180 s long, 95% of the last minute's pace, pays 150 s of income |
 | Drill cost growth per owned drill on layer | 1.15 |
 | Level upgrade cost multiplier | Level 2 3, Level 3 10 |
 | Breakthrough Cash | Layer 2 4,550, layer 3 34,000, layer 4 111,000, layer 5 780,000, layer 6 8,000,000 |
@@ -345,4 +345,4 @@ Everything in the factory, the caves and the menus has its own model or icon. Th
 
 Nothing is built from plain parts any more. The Star Beacon is stacked from three models (base, one segment per tier, and the crown with the star), tinted with its tier's colour; the meteors, the Giant Geode's three stages and the event stage have their own models too (kit 5). The crown that stood over a Hyper Vein (`hyper_vein_fx`) is no longer used: the vein now shows on the node itself.
 
-Every interface icon that is not an item or a building is flat, in the style in [Interface icons](art-style.md#interface-icons): the pickaxe, Belt Speed, Core Boost, power (`bolt`), the Core, the Star Beacon, Shop, Recore, travel (layer travel notices) and the stuck line chip. The meteor, crown and coin are shaded renders now; only the build tools' glyphs are still drawn from shapes. Sparks have their own icon (`sparks`, a blue four-point star shard). The rarity and variant marks (`circle`, `triangle`, `diamond`, `hexagon`, `star`, `burst`, `heart` and the Shiny `sparkle`, also used for Any Rare) are art drawn in greys, so they take the colour they are shown in.
+Every interface icon that is not an item or a building is flat, in the style in [Interface icons](art-style.md#interface-icons): the pickaxe, Belt Speed, Core Boost, power (`bolt`), the Core, the Star Beacon, Shop, Recore, travel (layer travel notices) and the stuck line chip. The meteor, crown, coin, Collection book, bag, clock and broom are outlined renders of models. Small control glyphs (the other build tools, the gear, lock, list, tick, cross, bulb and trophy) are still drawn from shapes. Sparks have their own icon (`sparks`, a blue four-point star shard). The rarity and variant marks (`circle`, `triangle`, `diamond`, `hexagon`, `star`, `burst`, `heart` and the Shiny `sparkle`, also used for Rare finds) are art drawn in greys, so they take the colour they are shown in.
