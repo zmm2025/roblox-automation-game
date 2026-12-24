@@ -22,6 +22,8 @@ export type Cloud = typeof(setmetatable(
 		topics: { [string]: { Listener } },
 		-- Makes every request fail.
 		isDown: boolean,
+		-- How long the answer to a write takes to come back, once it's written.
+		replySeconds: number,
 		writes: number,
 		guids: number,
 	},
@@ -31,7 +33,7 @@ export type Cloud = typeof(setmetatable(
 local cloud = {}
 
 function cloud.new(): Cloud
-	return setmetatable({ stores = {}, topics = {}, isDown = false, writes = 0, guids = 0 }, Cloud)
+	return setmetatable({ stores = {}, topics = {}, isDown = false, replySeconds = 0, writes = 0, guids = 0 }, Cloud)
 end
 
 local function request(self: Cloud, session: any)
@@ -63,6 +65,9 @@ function Cloud.services(self: Cloud, session: any): { [string]: any }
 				json = serde.encode("json", value)
 				entries[key] = json
 				self.writes += 1
+				if self.replySeconds > 0 then
+					session.task.wait(self.replySeconds)
+				end
 				return serde.decode("json", json), {}
 			end,
 		}

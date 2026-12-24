@@ -44,7 +44,13 @@ function ProfileSaves.new(profileStore: any, name: string): SaveTypes.Keeper
 		end
 		taken[key] = true
 		local ok, profile = pcall(function()
-			return store:StartSessionAsync(key, { Cancel = isCancelled })
+			return store:StartSessionAsync(key, {
+				Cancel = function()
+					-- With a last save still to get through, it's opened even if they have left again, and then finished
+					-- with as usual, which saves it. ProfileStore would write back the older one if it let go by itself.
+					return os.clock() > deadline or (unsaved[key] == nil and not isWanted())
+				end,
+			})
 		end)
 		if not ok or profile == nil then
 			taken[key] = nil

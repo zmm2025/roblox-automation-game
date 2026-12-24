@@ -355,6 +355,21 @@ describe("a save in a data store", function()
 		expect(dataOf(session, (enter(session, 1))).wallet.cash).toBe(1000)
 	end)
 
+	it("is as they left it when they come back before then, and leave again as it opens", function()
+		local clouds: any = cloud.new()
+		local session = start({ cloud = clouds, quiet = true })
+		leaveUnsaved(clouds, session)
+		-- The data store has given it to this visit, but this server hasn't heard yet.
+		clouds.replySeconds = 0.3
+		local hasty = session:join(1)
+		session:run(0.35)
+		session:leave(hasty)
+		session:run(60)
+		expect(walletOf(clouds).cash).toBe(900)
+		expect(clouds:read(1).MetaData.ActiveSession).toBe(nil)
+		expect(dataOf(session, (enter(session, 1))).wallet.cash).toBe(900)
+	end)
+
 	it("from another server since then is used instead of the one that didn't get through", function()
 		local clouds: any = cloud.new()
 		local a = start({ cloud = clouds, quiet = true })
