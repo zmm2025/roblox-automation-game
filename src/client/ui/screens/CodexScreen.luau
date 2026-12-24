@@ -550,21 +550,17 @@ return function(): any
 		}),
 
 		-- Sparks, and claiming everything. Tapping the Sparks opens the Shop at what they buy.
-		New("TextButton")({
+		-- The button is in a frame that is as wide as the count, rather than that wide itself: Roblox cuts what is on such
+		-- a button off at its edge, and with it the area round it that takes touches.
+		New("Frame")({
 			Name = "Sparks",
-			Text = "",
-			AutoButtonColor = false,
 			AnchorPoint = Vector2.new(1, 0.5),
 			Position = UDim2.new(1, -layout.claimAll - 14, 0.5, 0),
 			AutomaticSize = Enum.AutomaticSize.X,
 			Size = UDim2.fromOffset(0, layout.funds),
 			BackgroundTransparency = 1,
-			Activated = SparkShop.open,
-			Tooltip.attach(SparkShop.tooltip),
 			Anchors.set("codexSparks"),
-			TouchArea.attach({ onActivated = SparkShop.open }),
 			New("UIScale")({ Motion.popWhen(Store.sparksLanded, 1.25) }),
-			-- In a frame of its own, so that the area that takes touches isn't laid out with it.
 			New("Frame")({
 				Name = "Inside",
 				BackgroundTransparency = 1,
@@ -585,6 +581,16 @@ return function(): any
 					Size = UDim2.fromScale(0, 1),
 					LayoutOrder = 2,
 				}),
+			}),
+			New("TextButton")({
+				Name = "ToShop",
+				Text = "",
+				AutoButtonColor = false,
+				BackgroundTransparency = 1,
+				Size = UDim2.fromScale(1, 1),
+				Activated = SparkShop.open,
+				Tooltip.attach(SparkShop.tooltip),
+				TouchArea.attach({ onActivated = SparkShop.open }),
 			}),
 		}),
 		Pressable({
