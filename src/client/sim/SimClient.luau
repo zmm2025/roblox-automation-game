@@ -57,6 +57,8 @@ local SimClient = {}
 -- Fires with (plotIndex) when a plot gets an owner, and when it loses them. Everything on it goes too.
 SimClient.plotAdded = (Signal.new() :: any) :: Event<number>
 SimClient.plotRemoved = (Signal.new() :: any) :: Event<number>
+-- Fires with (plotIndex) when a plot starts over with nothing on it, as after a Recore: its layers are shut again.
+SimClient.plotReset = (Signal.new() :: any) :: Event<number>
 -- Fires with (plotIndex, events) each time a subscribed plot's simulation runs a tick.
 SimClient.ticked = (Signal.new() :: any) :: Event<number, { Types.Event }>
 -- Fires with (plotIndex) when a plot is now subscribed, and when its simulation is replaced to resync it. Everything on
@@ -75,6 +77,8 @@ local plots: { [number]: Plot } = {}
 -- The tick being shown, with a fraction for the way to the next.
 local playhead: number? = nil
 local startedAt = 0
+-- When the server last sent something about a tick, on os.clock().
+local heardAt = 0
 local rangeCheckedAt = 0
 local resyncs = 0
 
@@ -84,6 +88,7 @@ end
 
 -- How late the server's news of a tick is, in ticks.
 local function noteAge(tick: number)
+	heardAt = os.clock()
 	local estimate = clock:estimate(workspace:GetServerTimeNow())
 	if estimate and os.clock() >= startedAt + SETTLE_SECONDS then
 		delay:observe(estimate - tick)
@@ -206,7 +211,11 @@ local function hearState(plotIndex: number, ownerUserId: number?, unlockedFloors
 	end
 	local plot = plots[plotIndex]
 	if plot then
+		local isReset = unlockedFloors < plot.unlockedFloors
 		plot.unlockedFloors = unlockedFloors
+		if isReset then
+			SimClient.plotReset:Fire(plotIndex)
+		end
 		if layout and plot.mirror == nil then
 			plot.layout = wire:unpackLayout(layout)
 			SimClient.layoutChanged:Fire(plotIndex)
@@ -295,6 +304,11 @@ function SimClient.hasRun(plotIndex: number, tick: number): boolean
 	local plot = plots[plotIndex]
 	local mirror = plot and plot.mirror
 	return mirror ~= nil and mirror.tick ~= nil and mirror.tick >= tick and not mirror.outOfStep
+end
+
+-- How long ago the server last sent something. It sends its clock every second.
+function SimClient.silence(): number
+	return os.clock() - heardAt
 end
 
 -- For the debug overlay and tests.

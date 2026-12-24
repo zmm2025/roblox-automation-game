@@ -119,6 +119,14 @@ local function endVein(plotIndex: number, owner: Owner)
 	Net.WorldEvent.fireAll({ kind = "VeinEnded", plot = plotIndex } :: any)
 end
 
+local function endOvercharge(plotIndex: number, owner: Owner)
+	local overcharge = owner.overcharge
+	if overcharge then
+		owner.overcharge = nil
+		Net.WorldEvent.fireAll({ kind = "Overcharge", plot = plotIndex, floor = overcharge.floor, endsAt = 0 } :: any)
+	end
+end
+
 -- `forced` starts one even where it would wait: for testing.
 local function step(player: Player, owner: Owner, now: number, forced: boolean?)
 	local data, plotIndex = PlayerData.get(player), PlotService.getPlot(player)
@@ -132,9 +140,8 @@ local function step(player: Player, owner: Owner, now: number, forced: boolean?)
 		endVein(plotIndex, owner)
 	end
 	local overcharge = owner.overcharge
-	if overcharge and (overcharge.floor > unlocked or now >= overcharge.endsAt) then
-		owner.overcharge = nil
-		Net.WorldEvent.fireAll({ kind = "Overcharge", plot = plotIndex, floor = overcharge.floor, endsAt = 0 } :: any)
+	if overcharge and now >= overcharge.endsAt then
+		endOvercharge(plotIndex, owner)
 	end
 
 	-- Required here, as EventService needs this through MiningService. A vein waits while a server event runs, for a
@@ -163,7 +170,10 @@ end
 
 -- Whether a player standing at `position` can reach a node on someone else's plot: only their Hyper Vein.
 function VeinService.canHelp(plotIndex: number, floor: number, node: number, position: Vector3): boolean
-	if not VeinService.isVein(plotIndex, floor, node) then
+	-- A client may name any number.
+	if plotIndex < 1 or plotIndex > WorldConfig.PLOT_COUNT then
+		return false
+	elseif not VeinService.isVein(plotIndex, floor, node) then
 		return false
 	end
 	local def = Content.floors[floor].nodes[node]
@@ -239,6 +249,14 @@ function VeinService.init()
 				tellVein(plotIndex, state, player)
 				tellOvercharge(plotIndex, state, nil, player)
 			end
+		end
+	end)
+	-- A Recore empties the plot, and the overcharge goes with the Drills and machines it was on.
+	SimService.plotReset:Connect(function(plotIndex)
+		local player = PlotService.getOwner(plotIndex)
+		local owner = player and owners[player]
+		if owner then
+			endOvercharge(plotIndex, owner)
 		end
 	end)
 	PlayerData.released:Connect(function(player)
