@@ -316,6 +316,7 @@ Principles carried over from layers 1-3:
 | Offline earnings rate (base) | 50% |
 | Offline earnings cap (base) | 8 h |
 | Offline Vault minimum away time | 60 s |
+| Most the last 2 minutes can raise the offline rate over the last 10 | x3 |
 | Collection luck bonus | +1% variant luck per 10 Collection entries found |
 | Friend Boost per friend | +10% cash and +10% variant luck |
 | Friend Boost maximum | +30% cash and +30% variant luck |
