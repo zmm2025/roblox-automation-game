@@ -53,10 +53,12 @@ export function generateNet() {
 /** Makes the server ask server/sim/Flood before it reads each message, as Blink has no limit of its own. */
 function limitMessages(file) {
 	const loop = /^\twhile \(RecieveCursor < Size\) do\r?\n/gm;
+	const handler = /^\w+\.OnServerEvent:Connect\(function\(Player: Player, Buffer: buffer, .*\)\r?\n/gm;
 	const services = 'local RunService = game:GetService("RunService")\n';
 	const source = readFileSync(file, "utf8");
 	// One for each kind of remote.
-	if (source.match(loop)?.length !== 2 || source.split(services).length !== 2) {
+	const isKnown = source.match(loop)?.length === 2 && source.match(handler)?.length === 2;
+	if (!isKnown || source.split(services).length !== 2) {
 		throw new ScriptError("Blink's output has changed: limitMessages in scripts/lib.mjs has to match it.");
 	}
 	const flood = 'local Flood = require(game:GetService("ServerScriptService").Server.sim.Flood)\n';
@@ -64,6 +66,11 @@ function limitMessages(file) {
 		file,
 		source
 			.replace(services, services + flood)
+			// A changed client can send anything, and reading what isn't a buffer would raise an error each time.
+			.replace(
+				handler,
+				(start) => `${start}\tif typeof(Buffer) ~= "buffer" then\n\t\tFlood.allows(Player)\n\t\treturn\n\tend\n`,
+			)
 			.replace(loop, (start) => `${start}\t\tif not Flood.allows(Player) then\n\t\t\treturn\n\t\tend\n`),
 	);
 }

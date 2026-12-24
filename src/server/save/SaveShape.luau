@@ -29,6 +29,9 @@ export type Data = {
 	-- How fast the factory was earning when its owner was last here, in cash per second, and when that was, by the
 	-- server's clock. 0 for a new player.
 	offlineRate: number,
+	-- The part of that the next visit starts from: see Wallet.offlineMean. Not in a new player's save or in one from before
+	-- it was kept, so `blank` leaves it out too.
+	offlineMean: number?,
 	seenAt: number,
 	vault: Vault.State,
 	-- The Build bar's order, the notes and tips already had, and the floor they were last on: see rules/Remembered.

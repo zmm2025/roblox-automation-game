@@ -12,7 +12,8 @@ local SyncConfig = {
 	LAYOUT_SECONDS = 2,
 
 	-- How many messages of all kinds together a player may send at once, and how fast they get more. The rest are dropped
-	-- unread. It is more than the limits on each kind added up, so it only drops what would have been refused anyway.
+	-- unread. It is more than the limits on each kind added up, so honest play doesn't get near it. The exception is a
+	-- connection that holds messages back for half a minute and then delivers them at once: see ANSWER_SECONDS.
 	MESSAGE_LIMIT = { burst = 300, perSecond = 60 },
 	-- How many messages of each kind, in the same way.
 	BUILD_LIMIT = { burst = 20, perSecond = 10 },
@@ -50,6 +51,9 @@ local SyncConfig = {
 	SUBSCRIBE_STUDS = 160,
 	UNSUBSCRIBE_STUDS = 220,
 	UNSUBSCRIBE_SECONDS = 10,
+	-- How long to hear from the server without an answer to a build request before giving up on it. The server may never
+	-- have had it: see MESSAGE_LIMIT.
+	ANSWER_SECONDS = 10,
 }
 
 return SyncConfig

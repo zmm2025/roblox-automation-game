@@ -92,7 +92,24 @@ describe("a client that fills a packet with thousands of messages", function()
 		expect(refused(player) > before).toBe(true)
 	end)
 
-	it("loses nothing that the limits on each kind of message would have let through", function()
+	it("can't raise errors with messages that aren't buffers, and they count", function()
+		local session = start()
+		local player = join(session)
+		session:run(1)
+		for _, data in { "text", 7, {}, true } :: { any } do
+			session.toServer:Fire(player, data, {})
+			session.toServerUnreliable:Fire(player, data, {})
+		end
+		session.toServer:Fire(player, nil, nil)
+		for _ = 1, 300 do
+			session.toServer:Fire(player, "text", {})
+		end
+		-- Nothing is left of the limit for what comes after them.
+		session.toServer:Fire(player, packet(10), {})
+		expect(savekit.simOf(session).refusals(player)).toEqual({})
+	end)
+
+	it("loses little that the limits on each kind of message would have let through", function()
 		-- Quests and the Offline Vault each have a claim limit.
 		local burst, perSecond = SyncConfig.CLAIM_LIMIT.burst, SyncConfig.CLAIM_LIMIT.perSecond
 		for name, limit in SyncConfig :: any do
