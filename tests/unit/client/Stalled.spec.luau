@@ -75,6 +75,16 @@ describe("a quest that has stopped", function()
 		expect(asked[1]).toBe(1)
 		stalled:look(10 + Stalled.AGAIN_SECONDS, "a", preview, WANTED, askOf(world, asked))
 		expect(asked[1]).toBe(2)
+		-- And less and less often while nothing changes, but at once when something does.
+		for second = 16, 615 do
+			stalled:look(second, "a", preview, WANTED, askOf(world, asked))
+		end
+		expect(asked[1] >= 600 // Stalled.MOST_AGAIN_SECONDS and asked[1] <= 20).toBe(true)
+		local before = asked[1]
+		stalled:look(616, "b", preview, WANTED, askOf(world, asked))
+		expect(asked[1]).toBe(before + 1)
+		stalled:look(616 + Stalled.AGAIN_SECONDS, "b", preview, WANTED, askOf(world, asked))
+		expect(asked[1]).toBe(before + 2)
 	end)
 
 	it("is left alone from when the line runs again", function()
@@ -170,10 +180,10 @@ describe("a quest that has stopped", function()
 		expect(isTold(329)).toBe(false)
 		expect(isTold(330)).toBe(true)
 		-- And only the last few.
-		for at = 301, 301 + Stalled.GAPS do
+		for at = 331, 331 + Stalled.GAPS do
 			stalled:sold(at, "sunstone_ore", 2)
 		end
-		expect(isTold(303 + Stalled.GAPS)).toBe(true)
+		expect(isTold(333 + Stalled.GAPS)).toBe(true)
 	end)
 
 	it("goes before a quest's own step that only sends the player to where the item is made", function()
@@ -182,6 +192,71 @@ describe("a quest that has stopped", function()
 		expect(Stalled.leads({ id = "watch" })).toBe(true)
 		expect(Stalled.leads({ id = "go_home" })).toBe(false)
 		expect(Stalled.leads({ id = "draw_belt", target = "beltPath" })).toBe(false)
+	end)
+
+	-- The Belt that is missing is laid and gone again, over and over.
+	it("says the same in the same place twice, and then the next best", function()
+		local world, stalled = gapped()
+		local now, built = 0, 0
+		local function told(): string
+			now += 10
+			local fix = stalled:look(now, `{built}`, Preview.new(world, 1), WANTED, askOf(world))
+			return if fix == nil then "nothing" else `{fix.id} {fix.path and fix.path[1].z}`
+		end
+		local function lay(x: number, z: number)
+			built += 1
+			kit.apply(world, { { kind = "Place", typeId = "belt", floor = 1, x = x, z = z, rot = kit.S, tier = 1 } })
+		end
+		local function take(x: number, z: number)
+			built += 1
+			kit.apply(world, { { kind = "Remove", id = world:buildingAt(1, 1, x, z).id } })
+		end
+		local function again(): string
+			lay(11, 20)
+			expect(told()).toBe("nothing")
+			take(11, 20)
+			return told()
+		end
+		stalled:count(0, QUEST, 5)
+		expect(told()).toBe("draw_belt 20")
+		-- For as long as it takes them.
+		expect(told()).toBe("draw_belt 20")
+		expect(told()).toBe("draw_belt 20")
+		expect(again()).toBe("draw_belt 20")
+		expect(again() ~= "draw_belt 20").toBe(true)
+		-- Something else changes there.
+		lay(12, 20)
+		expect(told()).toBe("draw_belt 20")
+		take(12, 20)
+		expect(told() ~= "draw_belt 20").toBe(true)
+		-- It goes on for a while: whatever stops it then is something new.
+		lay(11, 20)
+		expect(told()).toBe("nothing")
+		stalled:count(now + Stalled.SETTLED_SECONDS, QUEST, 6)
+		now += Stalled.SETTLED_SECONDS
+		take(11, 20)
+		expect(told()).toBe("draw_belt 20")
+	end)
+
+	it("counts what is on its way to be sold as selling, for two minutes and no longer", function()
+		local world, stalled = gapped()
+		local last = world:buildingAt(1, 1, 11, 21).id
+		local function look(now: number, isOnWay: boolean): any
+			return stalled:look(now, "a", Preview.new(world, 1), WANTED, function()
+				local asked = askOf(world)()
+				asked.options.carries = function(id: number): string?
+					return if isOnWay and id == last then "sunstone_ore" else nil
+				end
+				return asked
+			end)
+		end
+		stalled:count(0, QUEST, 5)
+		expect(look(10, true)).toBe(nil)
+		expect(look(Stalled.COMING_SECONDS - 1, true)).toBe(nil)
+		expect(look(Stalled.COMING_SECONDS + Stalled.AGAIN_SECONDS, true).id).toBe("draw_belt")
+		-- And no longer than it is.
+		stalled:count(200, QUEST, 6)
+		expect(look(210, false).id).toBe("draw_belt")
 	end)
 
 	it("forgets what it said for another quest", function()

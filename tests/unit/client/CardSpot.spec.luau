@@ -6,6 +6,7 @@ local CardSpot = require("../../../src/client/ui/CardSpot")
 local HudLayout = require("../../../src/client/ui/HudLayout")
 local PickerLayout = require("../../../src/client/ui/hud/PickerLayout")
 local Scaling = require("../../../src/client/ui/Scaling")
+local Visuals = require("../../../src/shared/content/Visuals")
 local harness = require("../../harness")
 
 type Point = CardSpot.Point
@@ -135,7 +136,7 @@ describe("CardSpot", function()
 					local picker = HudLayout.picker(
 						hud.placed,
 						done.right - HudLayout.of(hud.compact).hammer,
-						PickerLayout.size(hud.compact, isSorter)
+						PickerLayout.size(hud.compact, if isSorter then nil else #Visuals.channels)
 					) :: HudLayout.Rect
 					hud.picker = picker
 					-- On a bigger screen the card says all it has to.
@@ -166,7 +167,7 @@ describe("CardSpot", function()
 						local picker = HudLayout.picker(
 							hud.placed,
 							done.right - HudLayout.of(hud.compact).hammer,
-							PickerLayout.size(hud.compact, isSorter)
+							PickerLayout.size(hud.compact, if isSorter then nil else #Visuals.channels)
 						) :: HudLayout.Rect
 						hud.picker = picker
 						-- From a low toast to a card taller than any there is.

@@ -13,7 +13,11 @@ local Measure = {}
 local DIGIT = 0.54
 local SPACE = 0.26
 
-local FONTS = { display = Enum.Font.FredokaOne, body = Enum.Font.BuilderSansBold }
+local FONTS = {
+	display = Enum.Font.FredokaOne,
+	body = Enum.Font.BuilderSansBold,
+	bodyHeavy = Enum.Font.BuilderSansExtraBold,
+}
 
 -- Most lines are measured over and over, so their widths are kept. The cash is a new line each time it goes up, so they
 -- are all forgotten when there are this many, or they would add up for as long as the game is on.
@@ -22,7 +26,7 @@ local cache: { [string]: number } = {}
 local kept = 0
 
 -- In the display font, unless it's another of Theme's.
-function Measure.text(text: string, size: number, font: ("display" | "body")?): number
+function Measure.text(text: string, size: number, font: ("display" | "body" | "bodyHeavy")?): number
 	if text == "" then
 		return 0
 	end

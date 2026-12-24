@@ -106,6 +106,43 @@ describe("a line that is only slow", function()
 		end)
 	end
 
+	-- The Belts were cleared, and only a little has come out of the Drill since when one of them goes too.
+	it("gets no step while the last of it is still far down a long belt", function()
+		local parts: { { any } } = { { "drill", 11, 17, S } }
+		for x = 11, 3, -1 do
+			table.insert(parts, { "belt" :: any, x, 19, W })
+		end
+		table.insert(parts, { "belt" :: any, 2, 19, S })
+		for x = 2, 10 do
+			table.insert(parts, { "belt" :: any, x, 20, E })
+		end
+		table.insert(parts, { "belt" :: any, 11, 20, S })
+		table.insert(parts, { "belt" :: any, 11, 21, S })
+		local world = kit.world(parts)
+		local options: any = {
+			knows = function()
+				return false
+			end,
+			has = mending.has(1, 9),
+			floors = 1,
+			standing = 1,
+		}
+		mending.run(world, 600)
+		world:drainStats(1)
+		local stalled = mending.stalled()
+		local items = { "sunstone_ore" }
+		expect(mending.watch(world, items, options, 60, stalled).longest < Stalled.IDLE_SECONDS).toBe(true)
+		kit.apply(world, { { kind = "ClearBelt", id = world:buildingAt(1, 1, 10, 19).id, whole = true } })
+		mending.watch(world, items, options, 5, stalled, 60)
+		kit.apply(world, { { kind = "Remove", id = world:buildingAt(1, 1, 11, 19).id } })
+		options.built = 1
+		local watched = mending.watch(world, items, options, 90, stalled, 65)
+		-- Or this would show nothing.
+		expect(watched.sales > 0 and watched.longest > Stalled.IDLE_SECONDS * 2).toBe(true)
+		expect(watched.shown[1].id).toBe("draw_belt")
+		expect(watched.shown[1].at > watched.last).toBe(true)
+	end)
+
 	-- What was made before it stopped still comes, and the last of it is what the quest counts next.
 	it("gets a step only once the last of what is on its way has sold", function()
 		for _, case in { { 1, 3 }, { 2, 3 }, { 3, 4 }, { 4, 4 }, { 5, 2 }, { 6, 2 } } do

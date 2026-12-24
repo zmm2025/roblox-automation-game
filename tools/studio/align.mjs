@@ -1,11 +1,13 @@
 // Decides which icons and labels should share a centre line, from what align.luau measured in the playtest, and lists
-// the ones that don't, and the outlines that a list or anything else that clips cuts off, or that a list's fade is
-// painted over. See `align` in README.md.
+// the ones that don't, the ones that draw past the edge of the button, card or panel they are on, and the outlines that
+// a list or anything else that clips cuts off, or that a list's fade is painted over. See `align` in README.md.
 
 /** How far apart, in pixels at the current scale, two centres may be before it counts as a fault. */
 export const TOLERANCE = 1.5;
 // How far past a clip's edge, in pixels, an outline may be before it counts as cut: less than a pixel can't be seen.
 const CUT = 0.5;
+// How far past the edge of what it is on, in pixels, a word or an icon may draw.
+const SPILL = 1;
 // A box this close to its container's centre was meant to be centred in it.
 const CENTRED = 0.5;
 // A box this close to its container's centre, but not within CENTRED, looks nudged off it by hand.
@@ -80,8 +82,9 @@ export function findFaults(measured, tolerance = TOLERANCE) {
 		for (const axis of ["x", "y"]) {
 			// Things side by side along the other axis, overlapping on this one, share a centre line on this one: an
 			// icon beside its label shares their middle height. The other axis's overlap must be small, and this one's
-			// large.
+			// large. In a heap (ui/components/Heap) they lie any way they fall.
 			const beside = (a, b) =>
+				!container.heap &&
 				apart(a.box, b.box, other(axis)) &&
 				overlap(a.box, b.box, axis) >= 0.5 &&
 				centres(a, axis) &&
@@ -161,6 +164,34 @@ export function findCuts(measured, tolerance = CUT) {
 		found.set(key, cut);
 	}
 	return [...found.values()];
+}
+
+/** What draws past the edge of the button, card or panel it is on in one measurement: { path, on, edge, past }. */
+export function findSpills(measured, tolerance = SPILL) {
+	return measured.spills.found.flatMap(({ path, on, ink, box }) =>
+		Object.entries({
+			left: box.x - ink.x,
+			top: box.y - ink.y,
+			right: ink.x + ink.w - box.x - box.w,
+			bottom: ink.y + ink.h - box.y - box.h,
+		})
+			.filter(([, past]) => past > tolerance)
+			.map(([edge, past]) => ({ path, on, edge, past: round(past) })),
+	);
+}
+
+/** The spills of a second measurement that were in the first too: the rest were something popping up or flying past. */
+export function lastingSpills(first, second) {
+	const keyOf = ({ path, on, edge }) => `${path}|${on}|${edge}`;
+	const before = new Set(first.map(keyOf));
+	return second.filter((spill) => before.has(keyOf(spill)));
+}
+
+/** One line per word or icon that draws past an edge, for the terminal. */
+export function describeSpills(spills, { measured }) {
+	const lines = spills.map(({ path, on, edge, past }) => `${path}: ${past} px past the ${edge} edge of ${on}`);
+	lines.push(`${spills.length} past the edge of what they are on, of ${measured} words and icons on something.`);
+	return lines.join("\n");
 }
 
 /** The fades painted over an outline in one measurement: { path, over, past }, with how far each goes over it. */

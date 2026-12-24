@@ -343,6 +343,7 @@ return function(): any
 	SparkShop.watch()
 	-- One thing at a time in the notices' place.
 	Lane.drive()
+	Vide.effect(Store.dropStaleToast)
 	Vide.effect(function()
 		local now = Lane.current()
 		Store.holdToasts(now.hidden or (Lane.toast() ~= nil and now.toast == nil))

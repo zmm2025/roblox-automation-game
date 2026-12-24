@@ -1,7 +1,18 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { describe, describeCovered, describeCuts, findCovered, findCuts, findFaults, read } from "./align.mjs";
+import {
+	describe,
+	describeCovered,
+	describeCuts,
+	describeSpills,
+	findCovered,
+	findCuts,
+	findFaults,
+	findSpills,
+	lastingSpills,
+	read,
+} from "./align.mjs";
 
 const box = (x, y, w, h) => ({ x, y, w, h });
 
@@ -236,4 +247,64 @@ test("lists the outlines each edge cuts off, and lets a hair's breadth go", () =
 		/^Screens\.Shop\.Upgrades: cuts off 2 outlines at its left edge, by up to 3\.8 px: pickaxe_power, bigger_bag\nOutlines cut off at 1 edge, of 40 /,
 	);
 	assert.match(describeCuts([], measured.outlines), /^Outlines cut off at 0 edges/);
+});
+
+// The button under the layers as it was with a Recore due: a 22 high icon and two lines of words in 50, so the icon was
+// pushed up over its top edge.
+const foot = "Hud.DepthGauge.Charge";
+const recoreDue = {
+	spills: {
+		measured: 31,
+		found: [
+			{ path: `${foot}.Words.Icon`, on: foot, ink: box(1834, 623, 34, 29), box: box(1802, 625.4, 82, 70) },
+			{ path: `${foot}.Words.Label`, on: foot, ink: box(1810, 655, 66, 41.1), box: box(1802, 625.4, 82, 70) },
+		],
+	},
+};
+
+test("lists a word or an icon that draws past the edge of what it is on, and lets a pixel go", () => {
+	const spills = findSpills(recoreDue);
+	assert.deepEqual(spills, [{ path: `${foot}.Words.Icon`, on: foot, edge: "top", past: 2.4 }]);
+	assert.equal(
+		describeSpills(spills, recoreDue.spills),
+		`${foot}.Words.Icon: 2.4 px past the top edge of ${foot}\n1 past the edge of what they are on, of 31 words and icons on something.`,
+	);
+	assert.match(describeSpills([], { measured: 31 }), /^0 past the edge/);
+});
+
+test("lists each edge that something is past", () => {
+	const wide = { spills: { measured: 1, found: [{ path: "A.B", on: "A", ink: box(0, 10, 100, 20), box: box(5, 0, 80, 40) }] } };
+	assert.deepEqual(
+		findSpills(wide).map(({ edge, past }) => [edge, past]),
+		[
+			["left", 5],
+			["right", 15],
+		],
+	);
+});
+
+test("lets go what is past an edge only while it pops up", () => {
+	const first = findSpills(recoreDue);
+	assert.deepEqual(lastingSpills(first, []), []);
+	const settled = [{ ...first[0], past: 1.8 }, { path: "Coin", on: foot, edge: "top", past: 9 }];
+	assert.deepEqual(lastingSpills(first, settled), [settled[0]]);
+});
+
+test("expects no centre lines among icons marked as a heap, and still lists one past an edge", () => {
+	// Two of the Offline Vault's coins, one over the other.
+	const coin = (x, y) => ({ kind: "icon", path: "Vault.Pile.Icon", box: box(x, y, 30, 30), drawn: box(x, y, 30, 30) });
+	const pile = (heap) => ({
+		items: 2,
+		containers: [{ path: "Vault.Pile", box: box(0, 0, 100, 100), items: [coin(20, 52), coin(30, 20)], heap }],
+	});
+	assert.deepEqual(
+		findFaults(pile(undefined)).faults.map((fault) => fault.axis),
+		["x"],
+	);
+	assert.deepEqual(findFaults(pile(true)).faults, []);
+	const spills = {
+		measured: 1,
+		found: [{ path: "Vault.Pile.Icon", on: "Vault", ink: box(-6, 20, 30, 30), box: box(0, 0, 100, 100) }],
+	};
+	assert.equal(findSpills({ ...pile(true), spills }).length, 1);
 });

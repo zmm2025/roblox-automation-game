@@ -357,6 +357,24 @@ function World.jams(self: World, plotId: PlotId): { Types.Jam }
 	return found
 end
 
+-- Whether what is at the end of a belt or the like, by id, can't go anywhere: see World.jams. Only for showing.
+function World.isJammed(self: World, plotId: PlotId, id: number): boolean
+	local plot = plotOf(self, plotId)
+	if plot.dirty then
+		Links.rebuild(plot)
+	end
+	local building = plot.byId[id]
+	if building == nil then
+		return false
+	end
+	for _, lane in building.lanes do
+		if Step.isJammed(lane) then
+			return true
+		end
+	end
+	return false
+end
+
 -- Which of some items is in a building now, by id, or being made in it: on its lanes, or on its way out of it. Nil when none
 -- of them is. Only for showing.
 function World.carries(self: World, plotId: PlotId, id: number, items: { [string]: boolean }): string?

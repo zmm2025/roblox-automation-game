@@ -17,6 +17,7 @@ local Leaderboards = require(ReplicatedStorage.Shared.rules.Leaderboards)
 local Net = require(ReplicatedStorage.Net)
 local New = require("../ui/New")
 local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
+local OverEdge = require("../ui/components/OverEdge")
 local Round = require(ReplicatedStorage.Shared.util.Round)
 local Shape = require("../ui/components/Shape")
 local SimDebugClient = require(script.Parent.Parent.sim.SimDebugClient)
@@ -214,6 +215,8 @@ local function figure(key: Key, row: Row, height: number): { any }
 							AnchorPoint = Vector2.new(0.5, 0.5),
 							Position = UDim2.new(1, -3, 0, 3),
 							ZIndex = 3,
+							-- A badge on the corner, half over the edge.
+							OverEdge.mark(),
 						})
 						else nil,
 				}),

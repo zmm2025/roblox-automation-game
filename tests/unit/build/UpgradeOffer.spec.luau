@@ -1,6 +1,6 @@
 --!strict
--- The Upgrade button on a building's card: its price, what the next Level gives, and why it can't be bought now, in
--- the same words as the Upgrade tool's tip.
+-- The Upgrade button on a building's card: its price, what the next Level changes, and why it can't be bought now; and
+-- the Upgrade tool's tip.
 
 local harness = require("../../harness")
 local place = require("../../place")
@@ -24,7 +24,7 @@ describe("UpgradeOffer.of", function()
 		expect(offer.state).toBe("buy")
 		expect(offer.price).toBe(100)
 		expect(offer.level).toBe(2)
-		expect(offer.gives).toBe("Level 2: 30 to 60/min")
+		expect(offer.gives).toBe("30 → 60/min")
 		expect(offer.why).toBe(nil)
 	end)
 
@@ -36,7 +36,7 @@ describe("UpgradeOffer.of", function()
 		local offer = UpgradeOffer.of(facts({ cash = 99 }))
 		expect(offer.state).toBe("short")
 		expect(offer.price).toBe(100)
-		expect(offer.gives).toBe("Level 2: 30 to 60/min")
+		expect(offer.gives).toBe("30 → 60/min")
 		expect(offer.why).toBe(Strings.build.reasons.cantAfford)
 	end)
 
@@ -67,7 +67,7 @@ end)
 
 describe("UpgradeOffer.gives", function()
 	it("names the next Level and what it changes", function()
-		expect(UpgradeOffer.gives("drill", 2)).toBe("Level 3: 60 to 120/min")
-		expect(UpgradeOffer.gives("generator", 1)).toBe("Level 2: Boost +5% to +10%")
+		expect(UpgradeOffer.gives("drill", 2)).toBe("Level 3: 60 → 120/min")
+		expect(UpgradeOffer.gives("generator", 1)).toBe("Level 2: Boost +5% → +10%")
 	end)
 end)

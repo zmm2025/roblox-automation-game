@@ -11,6 +11,7 @@
 
 local HudLayout = require("../HudLayout")
 local Measure = require("../Measure")
+local MomentLayout = require("./MomentLayout")
 local NoticeLane = require("../NoticeLane")
 local Placed = require("./Placed")
 local Store = require("../../state/Store")
@@ -89,7 +90,7 @@ Lane.COMPACT = {
 Lane.VARIANT_SCALE = { shiny = 1, golden = 1.12, prismatic = 1.2, voidheart = 1.26 } :: { [string]: number }
 
 -- The cards for something new, at the bottom in the middle: how wide and tall they are drawn, and how big on a phone.
-local MOMENT = { width = 520, height = 142, compactScale = 0.62 }
+local MOMENT = { width = 520, height = MomentLayout.PLATE + MomentLayout.NOTE_UNDER, compactScale = 0.62 }
 Lane.MOMENT_HEIGHT = MOMENT.height
 local DISCOVERY = { width = 380, height = 96, compactScale = 0.7 }
 

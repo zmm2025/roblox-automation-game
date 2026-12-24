@@ -19,6 +19,7 @@ local Reveals = require("./Reveals")
 local RecoreRules = require(ReplicatedStorage.Shared.rules.Recore)
 local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
 local ShopWatch = require("./ShopWatch")
+local Refusal = require("../state/Refusal")
 local Store = require("../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Text = require(ReplicatedStorage.Shared.util.Text)
@@ -30,8 +31,7 @@ local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
 
 local PlayerState = {}
 
--- How long a finished quest stays up before the next one, and what it unlocks waits to be shown.
-local FINISHED_SECONDS = 1.7
+-- How long after a quest is claimed the card for what it unlocks comes.
 local UNLOCK_SECONDS = 0.7
 -- How long after a quest's unlock card the tip for a boosted recipe it unlocked comes.
 local TIP_AFTER_SECONDS = 2
@@ -53,8 +53,8 @@ local FLOOR_SECONDS = 0.25
 local VAULT_SECONDS = 1.2
 
 local progress: Orders.Progress? = nil
--- Until when a finished quest is staying up.
-local finishedUntil = 0
+-- A quest's target has been met and the notices haven't said so.
+local metUnsaid = false
 -- The first since they joined says what it is.
 local hasSeenShiny = false
 
@@ -64,19 +64,49 @@ local hasSeenShiny = false
 local shardsShown = 0
 
 -- After the finale there is no quest, and the card offers a Recore instead.
-local function showAfterFinale()
-	if progress and os.clock() >= finishedUntil and AfterFinale.isFinished(progress.layer, progress.quest) then
+local function putAfterFinale()
+	if progress and AfterFinale.isFinished(progress.layer, progress.quest) then
 		shardsShown = RecoreRules.gainOf(Store.lifetime(), Store.shards())
 		Store.setOrder(AfterFinale.order(progress.layer, progress.quest, Store.recore(), shardsShown))
 	end
 end
 
+local function showAfterFinale()
+	if Store.questBeat() ~= "done" then
+		putAfterFinale()
+	end
+end
+
 -- Quests --------------------------------------------------------------------------------------------------------------
 
-local function showOrder()
-	if progress and os.clock() >= finishedUntil then
+-- Puts the quest under way on the card.
+local function putOrder()
+	if progress then
 		Store.setOrder(Orders.of(progress, Store.recore().count))
-		showAfterFinale()
+		putAfterFinale()
+	end
+end
+
+-- The card says a met quest is ready to claim. While building it is only a slim one, so the notices say it too, for as
+-- long as it is so.
+local function sayMet()
+	if not metUnsaid or Store.questPhase() ~= "claim" then
+		return
+	end
+	metUnsaid = false
+	if Store.buildActive() then
+		local quest = Store.quest()
+		Store.toast(Strings.orders.claimWhileBuilding, "success", "trophy", nil, function(): boolean
+			return Store.questPhase() == "claim" and Store.quest() == quest
+		end)
+	end
+end
+
+-- A claimed quest stays on the card until its celebration is over: see Store.completeOrder.
+local function showOrder()
+	if Store.questBeat() ~= "done" then
+		putOrder()
+		sayMet()
 	end
 end
 
@@ -113,14 +143,12 @@ local function showUnlocks(unlocks: { any }, note: string)
 end
 
 local function finishQuest(layer: number, number: number, sparks: number)
-	finishedUntil = os.clock() + FINISHED_SECONDS
 	local order = Store.order()
 	if order then
 		Store.setOrderProgress(order.goal)
 	end
-	Store.completeOrder()
+	Store.completeOrder(putOrder, sayMet)
 	Cues.play("QuestComplete")
-	task.delay(FINISHED_SECONDS + 0.05, showOrder)
 
 	local quests = Content.quests[layer]
 	local quest = quests and quests[number]
@@ -133,10 +161,7 @@ end
 -- A quest's target is met: the card turns to Claim. Nothing else happens until the player claims it.
 local function questMet()
 	Cues.play("Unlock")
-	-- The card is put away while building, so the notices say so instead.
-	if Store.buildActive() then
-		Store.toast(Strings.orders.claimWhileBuilding, "success", "trophy")
-	end
+	metUnsaid = true
 end
 
 local function hearReward(reward: any)
@@ -234,12 +259,16 @@ local function hearUnlocks(message: any)
 	end
 end
 
--- What to say when an upgrade costs more than they have.
-local function cantAfford(id: string): string
-	local price = Upgrades.price(Store.upgrades(), id)
-	return if price and price.currency == "sparks"
-		then Strings.shop.notEnoughSparks
-		else Strings.build.reasons.cantAfford
+-- What to say when an upgrade costs more than they have, and for how long that is so.
+local function cantAfford(id: string): (string, () -> boolean)
+	local asked = Upgrades.price(Store.upgrades(), id)
+	local isSparks = asked ~= nil and asked.currency == "sparks"
+	local wallet: () -> number = if isSparks then Store.sparks else Store.cash
+	return if isSparks then Strings.shop.notEnoughSparks else Strings.build.reasons.cantAfford,
+		Refusal.tooDear(wallet, function(): boolean
+			local price = Upgrades.price(Store.upgrades(), id)
+			return price == nil or wallet() >= price.amount
+		end)
 end
 
 local function hearUpgradeResult(message: any)
@@ -251,9 +280,13 @@ local function hearUpgradeResult(message: any)
 		return
 	end
 	Cues.play("Refused")
-	local reason = if message.reason == "CannotAfford"
-		then cantAfford(message.id)
-		elseif message.reason == "NotUnlocked" then Unlocking.words(
+	if message.reason == "CannotAfford" then
+		local text, still = cantAfford(message.id)
+		Store.toast(text, "warning", "cross", nil, still)
+		return
+	end
+	local reason = if message.reason == "NotUnlocked"
+		then Unlocking.words(
 			{ track = message.id, level = (Store.upgrades()[message.id] or 1) + 1 },
 			Store.deepestFloor(),
 			Store.quest()
@@ -310,12 +343,7 @@ function PlayerState.start()
 		end
 	end)
 	Net.Backpack.on(function(message)
-		local before = Store.backpack().count
 		Store.setBackpack(message.count, message.capacity)
-		if message.count < before then
-			-- Sold: a "Bag full" that is still up isn't true any more.
-			Store.dismissToastText(Strings.pickaxe.backpackFull)
-		end
 	end)
 	Net.Progress.on(hearProgress)
 	Net.Unlocks.on(hearUnlocks)

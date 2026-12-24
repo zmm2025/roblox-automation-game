@@ -36,7 +36,7 @@ export type Intent = {
 	-- Where to put the price, and which way a single building ends up facing.
 	at: Vector3?,
 	rot: number?,
-	-- What it changes, said under the price: "Level 2: 30 to 60/min".
+	-- What it changes, said under the price: "Level 2: 30 → 60/min".
 	note: string?,
 	-- What is still locked, for "NotUnlocked".
 	locked: { typeId: string, tier: number }?,
@@ -796,8 +796,8 @@ function Intent.remove(preview: Preview.Preview, hand: Hand, drag: Drag?, pointe
 	return intent
 end
 
--- What upgrading these buildings by a Level gives, when they are all the same kind at the same Level: the same words as
--- the Upgrade button on a building's card (see UpgradeOffer).
+-- What upgrading these buildings by a Level gives, when they are all the same kind at the same Level: the next Level
+-- and the change that the Upgrade button on a building's card gives (see UpgradeOffer).
 local function upgradeNote(buildings: { Preview.Building }): string?
 	local first = buildings[1]
 	if first == nil or Upgrades.isLane(first.typeId) then
