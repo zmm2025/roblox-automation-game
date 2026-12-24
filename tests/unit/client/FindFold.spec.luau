@@ -190,6 +190,82 @@ it("counts every find on some card, whatever comes and goes", function()
 	end
 end)
 
+local none = function() end
+-- What the notices are drawn with, but for what needs the world.
+local STUBS = {
+	["src/shared/Assets.luau"] = {
+		has = function()
+			return false
+		end,
+	},
+	["src/client/factory/FactoryView.luau"] = {},
+	["src/client/build/BuildMode.luau"] = { configure = none, rebuild = none },
+	["src/client/guide/Guide.luau"] = { track = none },
+	["src/client/juice/LookAt.luau"] = { skip = none },
+	["src/client/play/StuckLine.luau"] = { show = none },
+}
+
+describe("the card as it is drawn", function()
+	-- The words on the card, its title first, and how big its line is.
+	local function start(): (any, any, () -> ({ string }, number))
+		local ui = uikit.new(STUBS)
+		local Store = ui.load("src/client/state/Store")
+		local gui = ui.newInstance("ScreenGui", true)
+		ui.load("Packages/Vide").mount(function()
+			return ui.load("src/client/ui/hud/Notices")()
+		end, gui)
+		Store.setLoaded()
+		return ui,
+			Store,
+			function()
+				local words, size = {}, 0
+				for _, object in ui.inside(gui) do
+					if object.Name == "Card" then
+						for _, part in ui.inside(object) do
+							if part.ClassName == "TextLabel" then
+								table.insert(words, part.Text)
+								size = part.TextSize
+							end
+						end
+					end
+				end
+				return words, size
+			end
+	end
+
+	it("names a find, then the best of several and how many more, on a phone too", function()
+		for _, isCompact in { false, true } do
+			local ui, Store, read = start()
+			ui.load("src/client/ui/Viewport").compact(isCompact)
+			Store.here(false)
+			ui.run(1)
+			Store.showFind("golden", "sunstone_ore", "Golden Sunstone!", "50x cash")
+			ui.run(1)
+			expect((read())).toEqual({ "Golden Sunstone!", "50x cash" })
+			Store.showFind("golden", "sunstone_bar", "Golden Sun Bar!", "50x cash")
+			ui.run(1)
+			expect((read())).toEqual({ "Golden Sun Bar!", "+1 more while you were away" })
+			Store.showFind("golden", "sunstone_ore", "Golden Sunstone!", "50x cash")
+			ui.run(1)
+			expect((read())).toEqual({ "Golden Sun Bar!", "+2 more while you were away" })
+		end
+	end)
+
+	it("draws a line that is too long for the card smaller", function()
+		local ui, Store, read = start()
+		Store.showSummary("Done", "trophy", { { text = "Short" } })
+		ui.run(1)
+		local _, usual = read()
+		Store.dismissSummary()
+		ui.run(1)
+		Store.showSummary("Done", "trophy", { { text = string.rep("Long ", 20) } })
+		ui.run(1)
+		local words, size = read()
+		expect(#words).toBe(2)
+		expect(size < usual).toBe(true)
+	end)
+end)
+
 describe("the card at the bottom of the screen", function()
 	local function start(): (any, any)
 		local ui = uikit.new({})
