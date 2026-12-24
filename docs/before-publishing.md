@@ -30,7 +30,7 @@ No rule was found that clearly needs a code change before a first release on com
 | To release to all ages, also: government ID if the owner is 18 or over, 2-step verification, and either 2 months in a row of Roblox Plus or Premium, or a refundable fee of 1,000 Robux for the game | [Create and publish][publish] | Not known | Choose the audience first (see [Decisions](#decisions-for-the-owner)) | Owner |
 | To reach players under 16: 100 plays by very active, age-checked players of 16 and over within 60 days, and a safety review by Roblox | [Roblox Kids and Select][kids] | Not met | The plays can only come after a release to players of 16 and over. A paid quicker review costs 50,000 Robux | Owner |
 | The same rules for every later update, not only the first release | [Create and publish][publish] | Not known | Keep the account checks and the ratings up to date | Owner |
-| A place file under 100 MB | [Create and publish][publish] | Not measured for this list | Look at the size of `build/Deepbelt.rbxl` before uploading | Code |
+| A place file under 100 MB | [Create and publish][publish] | Met. The built file, `build/Deepbelt.rbxl`, is 1.2 MB | Nothing | None |
 
 ### Content ratings
 
