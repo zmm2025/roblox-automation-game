@@ -1,5 +1,5 @@
 --!strict
--- Light and motes rise from the two inset rings of each active pad on this layer.
+-- Light and motes rise from the two inset rings of each active pad on this layer, and from the pad home on the Top Level.
 
 local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -8,6 +8,7 @@ local RunService = game:GetService("RunService")
 local Viewer = require(script.Parent.Parent.camera.Viewer)
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
 local FrameProbe = require("../FrameProbe")
+local Store = require("../state/Store")
 
 local PadGlow = {}
 
@@ -15,6 +16,9 @@ local FIND_SECONDS = 1
 local COLUMN_STUDS = 13
 -- How long one breath of the ring takes. Slow: nothing here should flash.
 local BREATH_SECONDS = 2
+-- The pad on the Top Level, as WorldBuilder makes it, and how wide its outer ring is, out of the whole pad.
+local RIM_PAD = "RimSpawn"
+local RIM_RING = 0.69
 
 type Pad = {
 	base: Attachment,
@@ -23,10 +27,13 @@ type Pad = {
 	motes: ParticleEmitter,
 	layer: number,
 	lit: boolean,
+	isRim: boolean,
 }
 
 local pads: { [BasePart]: Pad } = {}
-local function dress(ring: BasePart): Pad
+-- `ring` is a Lift pad's glowing rings, or for the pad on the Top Level the unseen part that holds it.
+local function dress(ring: BasePart, isRim: boolean): Pad
+	local width = if isRim then ring.Size.X * RIM_RING else ring.Size.X
 	local color = ring.Color
 	local base = Instance.new("Attachment")
 	base.Parent = ring
@@ -40,8 +47,8 @@ local function dress(ring: BasePart): Pad
 	beam.FaceCamera = true
 	beam.LightEmission = 1
 	beam.LightInfluence = 0
-	beam.Width0 = ring.Size.X
-	beam.Width1 = ring.Size.X * 0.65
+	beam.Width0 = width
+	beam.Width1 = width * 0.65
 	beam.Segments = 1
 	beam.Color = ColorSequence.new(color)
 	beam.Transparency = NumberSequence.new({
@@ -62,7 +69,7 @@ local function dress(ring: BasePart): Pad
 	motes.SpreadAngle = Vector2.new(0, 0)
 	motes.Enabled = false
 	motes.EmissionDirection = Enum.NormalId.Top
-	motes.Shape = Enum.ParticleEmitterShape.Box
+	motes.Shape = if isRim then Enum.ParticleEmitterShape.Cylinder else Enum.ParticleEmitterShape.Box
 	motes.Rate = 7
 	motes.Parent = ring
 
@@ -73,6 +80,7 @@ local function dress(ring: BasePart): Pad
 		motes = motes,
 		layer = WorldConfig.layerOfY(ring.Position.Y) or 0,
 		lit = false,
+		isRim = isRim,
 	}
 end
 
@@ -84,11 +92,16 @@ local function find()
 	end
 	for _, ring in plots:GetDescendants() do
 		if ring.Name == "PadGlow" and ring:IsA("BasePart") and pads[ring] == nil then
-			pads[ring] = dress(ring)
+			pads[ring] = dress(ring, false)
 		end
 	end
+	local shaft = world and world:FindFirstChild("Shaft")
+	local rim = shaft and shaft:FindFirstChild(RIM_PAD)
+	if rim and rim:IsA("BasePart") and pads[rim] == nil then
+		pads[rim] = dress(rim, true)
+	end
 	for ring, pad in pads do
-		if not ring:IsDescendantOf(plots) then
+		if not ring:IsDescendantOf(world :: Instance) then
 			pad.base:Destroy()
 			pad.top:Destroy()
 			pad.beam:Destroy()
@@ -104,6 +117,16 @@ local function frame()
 	local layer = Viewer.layer()
 	local breath = if still then 0.5 else 0.5 + 0.5 * math.sin(clock / BREATH_SECONDS * 2 * math.pi)
 	for ring, pad in pads do
+		if pad.isRim then
+			-- Not in a camera scene. How the pad itself looks is left alone.
+			local lit = pad.layer == layer and Store.cinematic() == nil
+			if lit ~= pad.lit then
+				pad.lit = lit
+				pad.beam.Enabled = lit
+				pad.motes.Enabled = lit
+			end
+			continue
+		end
 		local lit = ring.Transparency < 1 and pad.layer == layer
 		if lit ~= pad.lit then
 			pad.lit = lit

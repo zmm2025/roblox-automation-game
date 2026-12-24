@@ -244,6 +244,8 @@ local function buildRimPad(parent: Instance)
 	spawn.CanQuery = false
 	spawn.CastShadow = false
 	spawn.Transparency = 1
+	-- Of the light that each client has rising from it (see PadGlow).
+	spawn.Color = RIM_COLOR
 	spawn.Neutral = true
 	spawn.Duration = 0
 	spawn.Size = Vector3.new(PAD_WIDTH, 1, PAD_WIDTH)
