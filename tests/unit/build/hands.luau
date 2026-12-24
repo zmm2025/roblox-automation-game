@@ -116,6 +116,7 @@ function hands.start(latency: number?): any
 			globals.Instance = keys.Instance
 			globals.debug = setmetatable({ profilebegin = nothing, profileend = nothing }, { __index = debug :: any })
 			globals.workspace.Terrain = {}
+			globals.workspace.FindFirstChild = nothing
 			self.camera = globals.workspace.CurrentCamera
 			self.camera.CameraType = roblox.Enum.CameraType.Custom
 			self.camera.CFrame = roblox.CFrame.new(0, 0, 0)
