@@ -305,6 +305,27 @@ end
 -- Loads modules that don't need the rest of the game running.
 place.load = loader(globalsFor({}, {}, os.clock))
 
+-- The same for modules that use some of Roblox or of the game. `services` and `workspace` are what they find there,
+-- `globals` go on top of the usual ones, and `stubs` stand in for modules, by file: "src/client/state/Store.luau".
+-- Returns a function like place.load, with its own copy of every module.
+function place.loadWith(options: {
+	services: { [string]: any }?,
+	workspace: any?,
+	now: (() -> number)?,
+	globals: { [string]: any }?,
+	stubs: { [string]: any }?,
+}): (path: string) -> any
+	local globals = globalsFor(options.services or {}, options.workspace or {}, options.now or os.clock)
+	for _, name in { "CFrame", "Vector2", "Vector3", "UDim", "UDim2" } do
+		globals[name] = (roblox :: any)[name]
+	end
+	local extra: { [string]: any } = options.globals or {}
+	for name, value in extra do
+		globals[name] = value
+	end
+	return loader(globals, options.stubs)
+end
+
 -- What the rest of this file is made of, for tests that put together a client of their own. See tests/uikit.
 place.parts = {
 	loader = loader,

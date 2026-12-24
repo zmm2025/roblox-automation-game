@@ -17,8 +17,14 @@ local NEON = Enum.Material.Neon
 local SLATE = Enum.Material.Slate
 local SIDES = 6
 local POOL_COLOR = Color3.fromHex("#0058d8")
--- From the outside in.
+-- The pool's rim, under the rock, and its rings from the outside in: darker towards the rim, so that it looks deep and
+-- never like one flat sheet.
+local POOL_RIM_COLOR = Color3.fromHex("#001c58")
+local POOL_RING_STUDS = 34
 local POOL_RINGS = {
+	Color3.fromHex("#002a80"),
+	Color3.fromHex("#003cae"),
+	POOL_COLOR,
 	Color3.fromHex("#0080e8"),
 	Color3.fromHex("#00a0f0"),
 	Color3.fromHex("#20c0ff"),
@@ -345,11 +351,11 @@ local function buildPool(parent: Instance)
 			parent,
 			around(side - 1, 0, y - 6),
 			Vector3.new(sideLength(apothem), 12, apothem * 2),
-			{ name = "Pool", color = POOL_COLOR, material = NEON, solid = true }
+			{ name = "Pool", color = POOL_RIM_COLOR, material = NEON, solid = true }
 		)
 	end
 	for i, color in POOL_RINGS do
-		local diameter = 190 - i * 34
+		local diameter = 20 + (#POOL_RINGS + 1 - i) * POOL_RING_STUDS
 		local ripple = Shapes.cylinder(
 			parent,
 			CFrame.new(0, y + i * 0.1, 0),
