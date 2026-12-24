@@ -78,6 +78,7 @@ const steps = {
 			"tools/studio/lock.test.mjs",
 			"tools/studio/align.test.mjs",
 			"scripts/ui-offsets.test.mjs",
+			"scripts/pre-push.test.mjs",
 		]),
 	hitshapes: checkHitShapes,
 	docs: () => run("node", ["scripts/docs.mjs"]),

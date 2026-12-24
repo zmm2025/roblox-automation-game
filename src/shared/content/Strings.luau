@@ -707,6 +707,8 @@ return {
 			occupied = "Spot is taken",
 			-- Over the ghost when a building is in the spot: what is there, and what to do instead.
 			occupiedBy = "{name} is here",
+			-- The same for an Item Lift, when the spot is free but the one it goes to on the other layer isn't.
+			occupiedOn = "{name} on Layer {layer}",
 			tryEmpty = "Try an empty spot",
 			tryNode = "Try an ore rock",
 			needsNode = "Needs an ore rock",

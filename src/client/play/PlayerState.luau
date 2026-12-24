@@ -11,6 +11,8 @@ local CodexState = require("./CodexState")
 local Content = require(ReplicatedStorage.Shared.content.Content)
 local Cues = require("./Cues")
 local Finale = require(script.Parent.Parent.juice.Finale)
+local Orders = require("../state/Orders")
+local Progress = require(ReplicatedStorage.Shared.rules.Progress)
 local RecipeBook = require(ReplicatedStorage.Shared.rules.RecipeBook)
 local Net = require(ReplicatedStorage.Net)
 local Reveals = require("./Reveals")
@@ -24,18 +26,6 @@ local Tips = require("../state/Tips")
 local Upgrades = require(ReplicatedStorage.Shared.rules.Upgrades)
 local Wording = require("../ui/Wording")
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
-
--- `count` is how many the quest's goal needs now (less after a Recore). `met` is a quest waiting to be claimed, and
--- `ready` the layer waiting to be broken through to, or 0.
-type Progress = {
-	layer: number,
-	quest: number,
-	sold: number,
-	count: number,
-	coreCharge: number,
-	met: boolean,
-	ready: number,
-}
 
 local PlayerState = {}
 
@@ -61,7 +51,7 @@ local FLOOR_SECONDS = 0.25
 -- How long a returning player sees their factory before the Offline Vault comes up.
 local VAULT_SECONDS = 1.2
 
-local progress: Progress? = nil
+local progress: Orders.Progress? = nil
 -- Until when a finished quest is staying up.
 local finishedUntil = 0
 -- The first since they joined says what it is.
@@ -82,82 +72,14 @@ end
 
 -- Quests --------------------------------------------------------------------------------------------------------------
 
--- A quest's unlocks that are said. A Recore is only offered while the layer after it stays shut.
-local function saidOf(layer: number, unlocks: { any }): { any }
-	local said = {}
-	for _, unlock in unlocks do
-		if unlock.kind ~= "recore" or Store.recore().count < (Content.tuning.recore.needed[layer + 1] or 0) then
-			table.insert(said, unlock)
-		end
-	end
-	return said
-end
-
--- Whether a layer, once its quests are all claimed, still needs a Recore before the one under it opens.
-function PlayerState.needsRecore(layer: number, recores: number): boolean
-	return Content.quests[layer + 1] ~= nil and (Content.tuning.recore.needed[layer + 1] or 0) > recores
-end
-
-function PlayerState.orderOf(state: Progress, recores: number?): Store.Order?
-	local quests = Content.quests[state.layer]
-	local quest = quests and quests[state.quest]
-	local total = if quests then #quests else 0
-	local shut = quest == nil
-		and state.ready == 0
-		and quests ~= nil
-		and state.quest > total
-		and PlayerState.needsRecore(state.layer, recores or 0)
-	if quest == nil and (state.ready > 0 or shut) and quests then
-		-- Every quest is claimed, and the card offers the way down: or, while the layer under stays shut, the Recore
-		-- that opens it. It keeps the last quest's goal, done.
-		local last = quests[#quests]
-		local goal: any = last.goal
-		return {
-			titleKey = goal.kind,
-			itemId = goal.item or goal.tag or goal.id,
-			progress = 1,
-			goal = 1,
-			ready = not shut,
-			recore = shut,
-			nextLayer = if shut then state.layer + 1 else state.ready,
-			number = total,
-			total = total,
-		}
-	elseif quest == nil then
-		return nil
-	end
-	local goal: any = quest.goal
-	local said = saidOf(state.layer, quest.unlocks)
-	local headline = said[1]
-	local keys = {}
-	for _, unlock in said do
-		table.insert(keys, Wording.rewardKey(unlock))
-	end
-	return {
-		titleKey = goal.kind,
-		itemId = goal.item or goal.tag or goal.id,
-		progress = state.sold,
-		-- The server's count is right after a Recore.
-		goal = if state.count > 0 then state.count else goal.count,
-		-- After a Recore the server counts any sale for a belt-only goal: see Progress.goal.
-		by = if state.count > 0 and state.count ~= goal.count then nil else goal.by,
-		tier = goal.tier,
-		rewardKey = if headline then Wording.rewardKey(headline) else nil,
-		rewardKeys = keys,
-		claimable = state.met,
-		number = state.quest,
-		total = total,
-	}
-end
-
 local function showOrder()
 	if progress and os.clock() >= finishedUntil then
-		Store.setOrder(PlayerState.orderOf(progress, Store.recore().count))
+		Store.setOrder(Orders.of(progress, Store.recore().count))
 		showAfterFinale()
 	end
 end
 
-local function hearProgress(state: Progress)
+local function hearProgress(state: Orders.Progress)
 	progress = state
 	Store.quest(state.quest)
 	Store.setFloors(Store.currentFloor(), state.layer)
@@ -207,7 +129,8 @@ local function finishQuest(layer: number, number: number, sparks: number)
 	local quest = quests and quests[number]
 	local note =
 		Text.fill(if sparks == 1 then Strings.orders.sparkRewardOne else Strings.orders.sparkReward, { count = sparks })
-	task.delay(UNLOCK_SECONDS, showUnlocks, if quest then saidOf(layer, quest.unlocks) else {}, note)
+	local said: { any } = if quest then Progress.unlocksOf(quest, Store.recore().count) else {}
+	task.delay(UNLOCK_SECONDS, showUnlocks, said, note)
 end
 
 -- A quest's target is met: the card turns to Claim. Nothing else happens until the player claims it.
@@ -236,6 +159,10 @@ local function hearReward(reward: any)
 		local isFirst = reward.variant == "shiny" and not hasSeenShiny
 		hasSeenShiny = hasSeenShiny or isFirst
 		Reveals.announce(reward.variant, isFirst, reward.item)
+	elseif reward.kind == "VariantOff" then
+		if Reveals.withdraw(reward.variant, reward.item) then
+			hasSeenShiny = false
+		end
 	elseif reward.kind == "Discovery" then
 		-- Its card makes the sound.
 		CodexState.discovered(reward.item, reward.variant)
@@ -293,7 +220,12 @@ local function hearUnlocks(message: any)
 	Store.setRecipes(recipes)
 	local wasReady = Store.recore().ready
 	local recoresBefore = Store.recore().count
-	Store.setRecore({ count = message.recores, ready = message.recoreReady, beacon = message.beacon })
+	Store.setRecore({
+		count = message.recores,
+		cleared = message.cleared,
+		ready = message.recoreReady,
+		beacon = message.beacon,
+	})
 	if message.recores ~= recoresBefore then
 		-- Whether the next layer needs a Recore may have changed what the quest card says.
 		showOrder()
@@ -391,6 +323,10 @@ function PlayerState.start()
 	Net.OfflineVault.on(hearVault)
 	Net.FactoryRefund.on(hearRefund)
 	task.spawn(followFloor)
+	task.spawn(function()
+		Store.waitForOpening()
+		Net.Arrived.fire()
+	end)
 end
 
 return PlayerState
