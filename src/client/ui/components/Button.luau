@@ -1,7 +1,7 @@
 --!strict
 --# selene: allow(mixed_table)
 -- A button with a label, and optionally an icon.
---   Button { label = Strings.shop.buy, kind = "primary", icon = "coin", onActivated = fn, Size = ... }
+--   Button { label = Strings.recore.confirm, kind = "primary", icon = "coin", onActivated = fn, Size = ... }
 
 local Icon = require("./Icon")
 local Label = require("./Label")
