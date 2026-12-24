@@ -140,6 +140,15 @@ describe("HUD", function()
 			end
 			Store.setCash(0)
 		end,
+		friends = function()
+			Store.friendBoost(100)
+			Store.setCash(Store.cash() + 5)
+			ui.run(0.5)
+			Store.friendBoost(0)
+			Store.setCash(0)
+			Store.toast("Nova is here!", "success", "friends")
+			ui.run(5)
+		end,
 		vault = function()
 			Store.setVault({ cash = 5, seconds = 60, cap = 120 })
 			ui.run(5)

@@ -282,6 +282,11 @@ function Wording.unlockCard(names: { string }): string
 	return Text.fill(if #names == 2 then words.both else words.more, { first = names[1], second = names[2] })
 end
 
+-- Friend Boost on its chip: "+10%".
+function Wording.friendBoost(permille: number): string
+	return Text.fill(Strings.friends.chip, { percent = permille // 10 })
+end
+
 -- What the Giant Geode's crew line says for this many players hitting it: nothing until someone has.
 function Wording.crew(count: number): string
 	if count <= 0 then

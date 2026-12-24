@@ -48,9 +48,10 @@ local PASSED_ON: { [string]: string } = {
 	["numbers.minutes"] = "NumberFormat.duration",
 }
 
--- What the guide and the tips fill in: Guide's `values`, the part and step, and the button to press, which the HUD
--- draws as a keycap. No line asks for `sold` and `goal` now.
-local GUIDE_GAPS = { "part", "step", "key", "item", "inputs", "layer", "name", "times", "hits", "sold", "goal" }
+-- What the guide and the tips fill in: Guide's `values`, the part and step, the button to press, which the HUD draws as
+-- a keycap, and FriendBoost's `percent`. No line asks for `sold` and `goal` now.
+local GUIDE_GAPS =
+	{ "percent", "part", "step", "key", "item", "inputs", "layer", "name", "times", "hits", "sold", "goal" }
 
 local scan = stringscan.scan()
 

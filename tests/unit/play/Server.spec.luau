@@ -32,7 +32,7 @@ local function join(session: any): (any, Table)
 	local player = session:join()
 	local heard: Table = { rewards = {}, hits = {}, sold = {}, upgrades = {} }
 	local net = player.client("build/net/Client")
-	for _, name in { "Wallet", "Backpack", "Progress", "Unlocks" } do
+	for _, name in { "Wallet", "Backpack", "Progress", "Unlocks", "FriendBoost" } do
 		net[name].on(function(message: any)
 			heard[name] = message
 		end)
@@ -740,5 +740,52 @@ describe("several players", function()
 		economy(session).sellByHand(a, { sunstone_ore = { none = 100 } })
 		session:run(0.5)
 		expect(heard.Wallet.cash).toBe(200 * (1000 + Content.tuning.friendBoostPermille) / 1000)
+	end)
+
+	it("are told the Friend Boost they are paid, with any number of friends, by hand and by belt", function()
+		local session = start()
+		local friends = session.server("src/server/play/Friends")
+		local player, heard = join(session)
+		local names = { "Nova", "Pip", "Rook", "Juno", "Bix" }
+		expect(heard.FriendBoost).toEqual({ permille = 0 })
+		giveLine(session, player)
+		local counts = { sunstone_ore = { none = 100 } }
+		local sold = 0
+		economy(session).sold:Connect(function(_, items: any, byHand: boolean)
+			sold += if byHand then 0 else items.sunstone_ore.none
+		end)
+		for many = 0, #names do
+			friends.pretend(player, table.move(names, 1, many, 1, {}))
+			session:run(0.5)
+			local told = heard.FriendBoost.permille
+			expect(told).toBe(math.min(many, 3) * 100)
+			expect(economy(session).sellByHand(player, counts)).toBe(200 * (1000 + told) / 1000)
+			-- And what the belts sell meanwhile, to the last fraction carried over.
+			local wallet = dataOf(session, player).wallet
+			local before, carry = wallet.cash, wallet.carry
+			sold = 0
+			session:run(20)
+			expect(sold > 5).toBe(true)
+			expect((wallet.cash - before) * 1000 + wallet.carry - carry).toBe(sold * 2 * (1000 + told))
+		end
+	end)
+
+	it("are told who came when Friend Boost goes up for one friend, and only when it changes", function()
+		local session = start({ friends = true })
+		local a = join(session)
+		local told: { any } = {}
+		a.client("build/net/Client").FriendBoost.on(function(message: any)
+			table.insert(told, message)
+		end)
+		session:run(2)
+		-- The first was before this listened, or is the only one so far.
+		table.clear(told)
+		local b = join(session)
+		session:run(2)
+		expect(told).toEqual({ { permille = 100, friend = b.Name } })
+		session:leave(b)
+		session:run(2)
+		expect(told[2]).toEqual({ permille = 0 })
+		expect(#told).toBe(2)
 	end)
 end)

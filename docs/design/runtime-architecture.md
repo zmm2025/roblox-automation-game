@@ -34,7 +34,7 @@ Factory rules live in [Simulation spec](sim-spec.md); item, building, quest, and
 | `FactoryService` | Puts a returning player's factory back, and keeps it in their data | Pays back buildings that no longer fit |
 | `OfflineService` | The Offline Vault | |
 | `LeaderboardService` | The live figures behind the Top Level's three leaderboards (`rules/Leaderboards`) | Broadcasts `Leaderboards` |
-| `Friends` | How many of a player's friends are in the server | For Friend Boost, on cash and luck |
+| `Friends` | How many of a player's friends are in the server, and their names | For Friend Boost, on cash and luck |
 
 Services are plain modules exposing `init()` then `start()`, wired in `Main.server.luau` in dependency order. Cross-service calls go through each module's public functions and signals; no service reaches into another service's tables.
 
@@ -98,6 +98,7 @@ Generated network code is not committed; it is produced by the build, test, and 
 | `PlotHash` | unreliable | `plot, tick, hash` | Every `50` ticks (on a different tick per plot), to subscribers |
 | `Clock` | unreliable | `tick, serverTime` | Once per second to everyone, at once when the server drops ticks, and with each snapshot |
 | `Wallet` | reliable | `cash, cashPerSecond, sparks, shards, lifetime` | At most `5` per second, to the owner, only on change |
+| `FriendBoost` | reliable | `permille, friend?` | On joining and on change, to the owner: what friends in the server add to every sale, from the same rule that pays it (`Wallet.friendPermille`), and the name of the one who came when it went up for one friend |
 | `Progress` | reliable | `layer, quest, sold, count, coreCharge, met, ready`; `quest` is past the layer's last when they are all done; `met` says the quest waits to be claimed, and `ready` is the layer a break-through would open, or 0 | At most `5` per second, to the owner, only on change |
 | `Unlocks` | reliable | `buildings[], tiers[], upgrades[], tracks[], codexLuck, codexFound, codexTotal, recipes[], recores, cleared, recoreReady, beacon` | On join and on change, to the owner |
 | `Backpack` | reliable | `count, capacity` | On change, to the owner |
@@ -277,7 +278,7 @@ Servers from before an update keep running until they are restarted or empty, so
 - All remotes are rate limited per player.
 - Position checks for hand mining, selling, and player lifts use the server's view of the character with generous tolerances; failures are dropped silently rather than kicking the player.
 - The server never creates building or item `Instance`s, so nothing an exploiter deletes locally affects authority.
-- Developer shortcuts (`PlayDebug` and `SimDebug`) exist only behind `RunService:IsStudio()` and have no remotes in live servers. In Studio, press K or click the "Dev" tab in the top bar to open the developer panel; it calls a Studio-only `DevPanel` RemoteFunction, and the server accepts only the commands and argument ranges in `shared/dev/DevCommands`. Chat commands in Studio: `/cash`, `/sparks`, `/quest`, `/layer`, `/recore`, `/rebuild`, `/away`, `/factory`, `/variant`, `/event` (including `/event end` and `miniMeteor`), `/hyper`, `/rush`, `/find`, `/leaders`, and `/boards`.
+- Developer shortcuts (`PlayDebug` and `SimDebug`) exist only behind `RunService:IsStudio()` and have no remotes in live servers. In Studio, press K or click the "Dev" tab in the top bar to open the developer panel; it calls a Studio-only `DevPanel` RemoteFunction, and the server accepts only the commands and argument ranges in `shared/dev/DevCommands`. Chat commands in Studio: `/cash`, `/sparks`, `/quest`, `/layer`, `/recore`, `/rebuild`, `/away`, `/factory`, `/variant`, `/event` (including `/event end` and `miniMeteor`), `/hyper`, `/rush`, `/find`, `/leaders`, `/boards`, and `/friends`.
 
 ## 7. Test plan
 

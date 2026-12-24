@@ -226,6 +226,32 @@ describe("the HUD's layout", function()
 		end
 	end)
 
+	it("keeps the Friend Boost chip by the cash, clear of the longest number and rate and of the bag", function()
+		-- How wide words are for each point of their size, as Studio measures the display font.
+		local NUMBER, RATE, BOOST = 3.21, 4.49, 2.14
+		for _, compact in { false, true } do
+			local cash, bag = HudLayout.of(compact).cash, HudLayout.of(compact).bag
+			local chip = cash.boost
+			local text = math.max(chip.height * 0.62, 13)
+			local right = chip.left + HudLayout.chipWidth(chip.height, { chip.height * 0.82, text * BOOST })
+			local top, bottom = chip.middle - chip.height / 2 - 2, chip.middle + chip.height / 2 + 2
+			local words = cash.coin + 10
+			expect(right <= cash.width).toBe(true)
+			expect(top >= 0).toBe(true)
+			if top < cash.coin - 4 then
+				-- In the number's row, as big as it gets when it jumps.
+				expect(words + cash.text * NUMBER * 1.2 < chip.left).toBe(true)
+			end
+			if bottom > cash.coin then
+				expect(words + cash.rate * RATE * 1.25 < chip.left).toBe(true)
+			end
+			local bagTop = if bag.beside
+				then cash.coin + cash.rateHeight - bag.height
+				else cash.coin + cash.rateHeight + bag.gap
+			expect(bottom < bagTop).toBe(true)
+		end
+	end)
+
 	it("leaves the middle of the screen clear", function()
 		for _, screen in SCREENS do
 			local placed, laid = place(screen, EVERYTHING)

@@ -80,7 +80,15 @@ HudLayout.REGULAR = {
 	gap = 8,
 	gear = 48,
 	-- The coin and the number, with the rate under them, and the bag under that.
-	cash = { width = 330, coin = 56, text = 48, rate = 24, rateHeight = 28 },
+	-- The Friend Boost chip is on the rate's row, clear of the longest rate.
+	cash = {
+		width = 330,
+		coin = 56,
+		text = 48,
+		rate = 24,
+		rateHeight = 28,
+		boost = { left = 204, middle = 68, height = 26 },
+	},
 	bag = { width = 214, height = 40, gap = 4, beside = false },
 	rail = { size = 72, gap = 10, columns = 1 },
 	order = { width = 316, height = 132, slim = 50 },
@@ -114,7 +122,15 @@ HudLayout.COMPACT = {
 	gap = 6,
 	gear = 40,
 	-- The bag sits beside the rate.
-	cash = { width = 240, coin = 34, text = 30, rate = 16, rateHeight = 24 },
+	-- The Friend Boost chip is at the end of the cash's own row, over the bag.
+	cash = {
+		width = 240,
+		coin = 34,
+		text = 30,
+		rate = 16,
+		rateHeight = 24,
+		boost = { left = 172, middle = 16, height = 20 },
+	},
 	bag = { width = 104, height = 24, gap = 0, beside = true },
 	-- One row, so that the thumbstick has the room under it.
 	rail = { size = 50, gap = 8, columns = 4 },

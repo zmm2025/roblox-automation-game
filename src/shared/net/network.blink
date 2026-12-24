@@ -142,6 +142,15 @@ event Wallet {
 	Data: struct { cash: f64, cashPerSecond: f64, sparks: f64, shards: f64, lifetime: f64 }
 }
 
+-- The player's Friend Boost: what the friends in the server add to all they sell, in permille. When they arrive and when it
+-- changes. `friend` is who came, when it went up for one friend.
+event FriendBoost {
+	From: Server,
+	Type: Reliable,
+	Call: SingleAsync,
+	Data: struct { permille: u16, friend: string(..80)? }
+}
+
 event Backpack {
 	From: Server,
 	Type: Reliable,

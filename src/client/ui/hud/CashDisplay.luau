@@ -1,12 +1,14 @@
 --!strict
 --# selene: allow(mixed_table)
--- Top left, under Roblox's buttons: the player's cash, and what they earn each second. The bag has its own readout beside
+-- Top left, under Roblox's buttons: the player's cash, what they earn each second, and their Friend Boost while they have
+-- one. The bag has its own readout beside
 -- it: see BagMeter. HudLayout says how big each part is.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Anchors = require("../Anchors")
 local Counter = require("../components/Counter")
+local FriendChip = require("./FriendChip")
 local HudLayout = require("../HudLayout")
 local Icon = require("../components/Icon")
 local Label = require("../components/Label")
@@ -112,13 +114,19 @@ return function(props: Props): any
 	local size = look.text
 	local textLeft = coin + (if compact then 6 else 10)
 
+	-- On a phone the Friend Boost chip is at the end of the number's row, so popups start past it.
+	local function popupsFrom(): number
+		local number = Measure.text(NumberFormat.cash(Store.cash(), true), size)
+		return if compact and Store.friendBoost() > 0 then math.max(number, look.width - textLeft - 6) else number
+	end
+
 	local numberArea: Frame = New("Frame")({
 		Name = "PopupAnchor",
 		BackgroundTransparency = 1,
 		Position = UDim2.fromOffset(textLeft, 0),
 		-- As wide as the number, so popups start where it ends.
 		Size = function()
-			return UDim2.fromOffset(Measure.text(NumberFormat.cash(Store.cash(), true), size), coin)
+			return UDim2.fromOffset(popupsFrom(), coin)
 		end,
 	})
 	local best = 0
@@ -184,6 +192,11 @@ return function(props: Props): any
 					return best
 				end, 1.25),
 			}),
+		}),
+		FriendChip({
+			height = look.boost.height,
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.fromOffset(look.boost.left, look.boost.middle),
 		}),
 	}))
 end
