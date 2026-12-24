@@ -107,6 +107,10 @@ export type Station = Node & {
 	lastRecipe: Catalog.Recipe?,
 	-- The variant of the craft under way.
 	variant: number,
+	-- With a recipe that rolls what it makes, the item that the craft under way was rolled when it started. 0 for none, or
+	-- while that isn't known: then `openRoll` is the number of the roll, which is 0 otherwise. See Step.settle.
+	roll: number,
+	openRoll: number,
 	crafts: number,
 	-- Not part of the state: an item it has no use for that was refused at its input this tick, or 0.
 	refused: number,
@@ -134,6 +138,9 @@ export type Building = Types.BuildingInfo & {
 	station: Station?,
 }
 
+-- A roll made before its tick's luck was known.
+export type Open = { tick: number, number: number, station: Station, recipe: Catalog.Recipe }
+
 export type Plot = {
 	catalog: Catalog.Catalog,
 	seed: number,
@@ -141,8 +148,8 @@ export type Plot = {
 	floors: number,
 	speed: number,
 	nextId: number,
-	-- How many rolls (which gem a geode holds) have been made. The next one is decided by this and the seed, never by
-	-- which building makes it, or placing a building again would give another roll.
+	-- How many rolls (which gem a geode holds) have been made. Each is decided by this, the seed and the tick's luck, and
+	-- never by which building makes it.
 	rolls: number,
 	-- The boosted recipes in use, by their position in the content.
 	unlocked: { [number]: boolean },
@@ -175,6 +182,14 @@ export type Plot = {
 
 	-- Not part of the state: the last number given to an item.
 	lastUid: number,
+
+	-- Not part of the state. See World.step. Whether rolls wait for luck, the luck of the tick under way, the last tick
+	-- with a roll, the rolls that are still open, and whether a craft was finished without its roll being known.
+	isLive: boolean,
+	luck: number?,
+	rolledAt: number,
+	open: { Open },
+	hasGuessed: boolean,
 }
 
 local function eachCell(building: Building, visit: (floor: number, key: number) -> ())
@@ -280,6 +295,8 @@ local function newStation(plot: Plot, building: Building, op: number): Station
 		recipe = nil,
 		lastRecipe = nil,
 		variant = 1,
+		roll = 0,
+		openRoll = 0,
 		crafts = 0,
 		refused = 0,
 		burnLeft = 0,
@@ -458,7 +475,7 @@ function Model.openFloors(plot: Plot, floor: number)
 	end
 end
 
-function Model.newPlot(catalog: Catalog.Catalog, seed: number): Plot
+function Model.newPlot(catalog: Catalog.Catalog, seed: number, isLive: boolean?): Plot
 	local plot: Plot = {
 		catalog = catalog,
 		seed = seed,
@@ -485,6 +502,11 @@ function Model.newPlot(catalog: Catalog.Catalog, seed: number): Plot
 		produced = {},
 		events = {},
 		lastUid = 0,
+		isLive = isLive == true,
+		luck = nil,
+		rolledAt = 0,
+		open = {},
+		hasGuessed = false,
 	}
 	for index = 1, Model.CHANNELS do
 		plot.channels[index] = newChannel()
@@ -518,6 +540,8 @@ function Model.clearItems(plot: Plot)
 			station.inTypes = 0
 			station.recipe = nil
 			station.lastRecipe = nil
+			station.roll = 0
+			station.openRoll = 0
 			station.burnLeft = 0
 		end
 	end

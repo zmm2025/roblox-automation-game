@@ -33,6 +33,10 @@ export type Mirror = typeof(setmetatable(
 		-- What to run on ticks to come, and what the server's hashes were.
 		commands: { [number]: { Types.Command } },
 		hashes: { [number]: number },
+		-- What the server rolled with on ticks to come.
+		lucks: { [number]: number },
+		-- The latest tick that commands or luck came for. They come in order.
+		heard: number,
 		-- A snapshot to switch to when its tick comes.
 		fresh: { tick: number, data: buffer }?,
 		-- Just loaded, so it may run many ticks at once.
@@ -55,6 +59,8 @@ function Mirror.new(world: Sim.World, plotIndex: number, listener: Listener): Mi
 		loadedAt = 0,
 		commands = {},
 		hashes = {},
+		lucks = {},
+		heard = 0,
 		fresh = nil :: any,
 		fastForward = false,
 		outOfStep = false,
@@ -81,10 +87,15 @@ local function load(self: Mirror, tick: number, data: buffer)
 	self.outOfStep = false
 	forget(self.commands, tick)
 	forget(self.hashes, tick)
+	forget(self.lucks, tick)
 	self.listener.loaded()
 end
 
 local function check(self: Mirror, tick: number, hash: number)
+	if self.world:firstOpen(self.plotIndex) then
+		-- Whatever was rolled is in the server's hash, and isn't known here yet.
+		return
+	end
 	local mine = self.world:hash(self.plotIndex)
 	self.lastCheck = { tick = tick, server = hash, mine = mine }
 	if mine == hash then
@@ -109,6 +120,7 @@ end
 
 -- Takes the commands for a tick.
 function Mirror.hearCommands(self: Mirror, tick: number, commands: { Types.Command })
+	self.heard = math.max(self.heard, tick)
 	if self.tick == nil then
 		-- They are from before this plot was subscribed to: the snapshot has them.
 		return
@@ -117,6 +129,20 @@ function Mirror.hearCommands(self: Mirror, tick: number, commands: { Types.Comma
 		self.outOfStep = true
 	else
 		self.commands[tick] = commands
+	end
+end
+
+-- Takes what the server rolled with on a tick. It may come after the tick was run here, as long as nothing that was
+-- rolled has been made yet.
+function Mirror.hearLuck(self: Mirror, tick: number, luck: number)
+	self.heard = math.max(self.heard, tick)
+	if self.tick == nil then
+		return
+	elseif tick > self.tick then
+		self.lucks[tick] = luck
+	else
+		-- The plot counts its own ticks.
+		self.world:settle(self.plotIndex, self.world:tick(self.plotIndex) - (self.tick - tick), luck)
 	end
 end
 
@@ -140,8 +166,12 @@ local function runTick(self: Mirror, tick: number)
 			world:apply(plotIndex, command)
 		end
 	end
-	world:stepPlot(plotIndex)
+	world:stepPlot(plotIndex, self.lucks[tick])
+	self.lucks[tick] = nil
 	self.tick = tick
+	if world:hasGuessed(plotIndex) then
+		self.outOfStep = true
+	end
 	local hash = self.hashes[tick]
 	self.hashes[tick] = nil
 	local fresh = self.fresh
@@ -157,6 +187,18 @@ local function runTick(self: Mirror, tick: number)
 			check(self, tick, hash)
 		end
 	end
+end
+
+-- Whether the next tick has to wait for the luck of an earlier one, which is late. A plot that stands still for a moment
+-- shows less than one that is fetched again.
+local function isWaiting(self: Mirror, tick: number, target: number): boolean
+	local world, plotIndex = self.world, self.plotIndex
+	if self.outOfStep or target - tick > SyncConfig.LUCK_TICKS or not world:needsLuck(plotIndex) then
+		return false
+	end
+	local open = tick - (world:tick(plotIndex) - (world:firstOpen(plotIndex) :: number))
+	-- The server has gone past that tick without a word of it: it rolled nothing then, so this copy is wrong.
+	return self.heard <= open
 end
 
 -- Runs towards a tick, for one frame.
@@ -177,6 +219,9 @@ function Mirror.advance(self: Mirror, target: number)
 		most = STEPS.catchUp
 	end
 	for _ = 1, math.min(due, most) do
+		if isWaiting(self, tick, target) then
+			break
+		end
 		tick += 1
 		runTick(self, tick)
 	end

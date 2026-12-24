@@ -415,9 +415,36 @@ local function canStart(machine: Station, recipe: Catalog.Recipe): boolean
 	return true
 end
 
+-- The item that a roll comes to.
+local function rolled(plot: Plot, recipe: Catalog.Recipe, number: number, luck: number?): number
+	local list = if luck then { luck, plot.seed, number } else { plot.seed, number }
+	local roll = Hash.list(list) % recipe.rollTotal
+	local rolls = recipe.rolls :: { { item: number, below: number } }
+	for _, entry in rolls do
+		if roll < entry.below then
+			return entry.item
+		end
+	end
+	return rolls[#rolls].item
+end
+
+-- Rolls what a craft that starts now will make. By then its inputs are used up, so knowing it is no help.
+local function rollCraft(plot: Plot, machine: Station, recipe: Catalog.Recipe)
+	plot.rolls += 1
+	plot.rolledAt = plot.tick + 1
+	if plot.isLive and plot.luck == nil then
+		machine.roll = 0
+		machine.openRoll = plot.rolls
+		table.insert(plot.open, { tick = plot.tick + 1, number = plot.rolls, station = machine, recipe = recipe })
+	else
+		machine.roll = rolled(plot, recipe, plot.rolls, plot.luck)
+		machine.openRoll = 0
+	end
+end
+
 -- Takes the inputs for an idle machine's next craft, if they are all there. Returns its recipe. A boosted recipe goes
 -- first; otherwise the one that uses whatever has waited longest, so that no input sits there while others come and go.
-local function start(machine: Station): Catalog.Recipe?
+local function start(plot: Plot, machine: Station): Catalog.Recipe?
 	if machine.inN == 0 then
 		return nil
 	end
@@ -454,6 +481,9 @@ local function start(machine: Station): Catalog.Recipe?
 		end
 		machine.variant = variant
 		machine.lastRecipe = chosen
+		if chosen.rolls then
+			rollCraft(plot, machine, chosen)
+		end
 	end
 	machine.recipe = chosen
 	return chosen
@@ -469,14 +499,12 @@ local function finish(plot: Plot, machine: Station, recipe: Catalog.Recipe)
 	machine.crafts += 1
 	local rolls = recipe.rolls
 	if rolls then
-		plot.rolls += 1
-		local roll = Hash.list({ plot.seed, plot.rolls }) % recipe.rollTotal
-		for _, entry in rolls do
-			if roll < entry.below then
-				makeItem(plot, machine, entry.item)
-				return
-			end
-		end
+		-- One that isn't known yet is most likely the first.
+		plot.hasGuessed = plot.hasGuessed or machine.roll == 0
+		makeItem(plot, machine, if machine.roll == 0 then rolls[1].item else machine.roll)
+		machine.roll = 0
+		machine.openRoll = 0
+		return
 	end
 	for _, item in recipe.outputs do
 		makeItem(plot, machine, item)
@@ -488,7 +516,7 @@ local function stepMachine(plot: Plot, machine: Station, speed: number)
 	local pushed = machine.outN > 0 and pushOut(plot, machine)
 	-- A paused one finishes what it started and sends it on, but starts nothing new.
 	local paused = machine.building.paused
-	local recipe = machine.recipe or (if paused then nil else start(machine))
+	local recipe = machine.recipe or (if paused then nil else start(plot, machine))
 	if recipe == nil then
 		return
 	end
@@ -498,7 +526,7 @@ local function stepMachine(plot: Plot, machine: Station, speed: number)
 		machine.recipe = nil
 		work -= recipe.goal
 		-- Work left over only counts if there is something to carry on with.
-		local nextRecipe = if paused then nil else start(machine)
+		local nextRecipe = if paused then nil else start(plot, machine)
 		work = if nextRecipe then math.min(work, nextRecipe.goal) else 0
 		if not pushed then
 			pushOut(plot, machine)
@@ -589,6 +617,55 @@ function Step.run(plot: Plot)
 		end
 	end
 	plot.tick += 1
+end
+
+-- Rolls whose luck came late -----------------------------------------------------------------------------------------
+
+-- Whether the craft of an open roll is still under way.
+local function isUnderWay(plot: Plot, open: Model.Open): boolean
+	local station = open.station
+	local building = plot.byId[station.building.id]
+	return station.openRoll == open.number and building ~= nil and building.station == station
+end
+
+-- The tick of the first roll that is still open, or nil. Forgets the ones whose craft is over or gone.
+function Step.firstOpen(plot: Plot): number?
+	local open = plot.open
+	if #open == 0 then
+		return nil
+	end
+	local kept: { Model.Open } = {}
+	for _, entry in open do
+		if isUnderWay(plot, entry) then
+			table.insert(kept, entry)
+		end
+	end
+	plot.open = kept
+	return if kept[1] then kept[1].tick else nil
+end
+
+-- Whether a craft could be finished on the next tick without its roll being known.
+function Step.needsLuck(plot: Plot): boolean
+	if Step.firstOpen(plot) == nil then
+		return false
+	end
+	local speed = plot.speed * (1000 + plot.catalog.content.powerBoostMaxPermille) // 1000
+	for _, open in plot.open do
+		if open.station.work + workDone(open.station, speed, plot.tick) >= open.recipe.goal then
+			return true
+		end
+	end
+	return false
+end
+
+-- Gives the rolls made on a tick its luck. The plot is then just as it would be if it had been known at the time.
+function Step.settle(plot: Plot, tick: number, luck: number)
+	for _, open in plot.open do
+		if open.tick == tick and isUnderWay(plot, open) then
+			open.station.roll = rolled(plot, open.recipe, open.number, luck)
+			open.station.openRoll = 0
+		end
+	end
 end
 
 return Step
