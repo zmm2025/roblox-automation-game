@@ -11,6 +11,7 @@ local Types = require("./Types")
 
 type Building = Model.Building
 type Plot = Model.Plot
+type Emptied = { [Model.Lane]: boolean }
 
 local Reason = Placement.Reason
 local OK = Reason.Ok
@@ -237,8 +238,9 @@ local function pause(plot: Plot, id: number, paused: boolean): string
 	return OK
 end
 
--- Throws away the items on a belt, or on its whole run. They are gone: not sold and not counted.
-local function clearBelt(plot: Plot, id: number, whole: boolean): string
+-- Throws away the items on a belt, or on its whole run. They are gone: not sold and not counted. `emptied` has the lanes
+-- of the runs emptied so far this tick: no command adds items, so there is no need to follow one of them again.
+local function clearBelt(plot: Plot, id: number, whole: boolean, emptied: Emptied): string
 	local building = placed(plot, id)
 	if type(whole) ~= "boolean" then
 		return Reason.BadCommand
@@ -247,10 +249,23 @@ local function clearBelt(plot: Plot, id: number, whole: boolean): string
 	end
 	if plot.dirty then
 		Links.rebuild(plot)
+		table.clear(emptied)
 	end
-	local lanes: { Model.Lane } = if whole then Model.run(building) else building.lanes
-	for _, lane in lanes do
-		lane.n = 0
+	if whole then
+		local isNew = false
+		for _, lane in building.lanes do
+			isNew = isNew or not emptied[lane]
+		end
+		if isNew then
+			for _, lane in Model.run(building) do
+				lane.n = 0
+				emptied[lane] = true
+			end
+		end
+	else
+		for _, lane in building.lanes do
+			lane.n = 0
+		end
 	end
 	return OK
 end
@@ -327,7 +342,7 @@ local function unlockRecipe(plot: Plot, id: string): string
 	return OK
 end
 
-local function run(plot: Plot, command: Types.Command): string
+local function run(plot: Plot, command: Types.Command, emptied: Emptied): string
 	if command.kind == "Place" then
 		return place(plot, command)
 	elseif command.kind == "Remove" then
@@ -356,7 +371,7 @@ local function run(plot: Plot, command: Types.Command): string
 		Model.clearItems(plot)
 		return OK
 	elseif command.kind == "ClearBelt" then
-		return clearBelt(plot, command.id, command.whole)
+		return clearBelt(plot, command.id, command.whole, emptied)
 	elseif command.kind == "Pause" then
 		return pause(plot, command.id, command.paused)
 	elseif command.kind == "LoadLayout" then
@@ -369,8 +384,9 @@ end
 function Commands.run(plot: Plot)
 	local queue = plot.queue
 	plot.queue = {}
+	local emptied: Emptied = {}
 	for _, command in queue do
-		local reason = run(plot, command)
+		local reason = run(plot, command, emptied)
 		if reason ~= OK then
 			reject(plot, command, reason)
 		end
