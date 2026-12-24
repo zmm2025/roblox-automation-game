@@ -220,3 +220,10 @@ test("a question with parts that aren't known goes both ways", () => {
 	const color = "if props.a and props.b and Theme.colors then Theme.colors.white else Theme.colors.dim";
 	assert.equal(failing(check(on("Theme.fills.panel", words(color)).replace("function()", "function(props)"))).length, 1);
 });
+
+test("gives up on a colour with too many ways to it, and lists the place", () => {
+	const names = Array.from({ length: 12 }, (_, i) => `v${i}`);
+	const more = names.map((name, i) => `local ${name} = if props.q${i} then ${i} elseif props.r${i} then ${i + 20} else ${i + 40}`).join("\n");
+	const screen = on("Theme.fills.panel", words(`Color3.fromRGB(${names.join(" + ")}, 0, 0)`), more).replace("function()", "function(props)");
+	assert.deepEqual(reasons(screen), ["its colour isn't in the code"]);
+});

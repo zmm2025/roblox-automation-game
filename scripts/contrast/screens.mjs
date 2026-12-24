@@ -73,6 +73,8 @@ function text(node) {
 
 export class Screens {
 	constructor(sources) {
+		this.steps = 0;
+		this.lastStep = Infinity;
 		this.scripts = new Map();
 		for (const [file, source] of sources) {
 			const script = parse(source, file);
@@ -223,6 +225,10 @@ export class Screens {
 	/** Every value an expression can have: [{ value, known }]. */
 	values(node, frame, known = new Map(), depth = 0) {
 		if (depth > DEEPEST) return [{ value: UNKNOWN, known }];
+		if (++this.steps > this.lastStep) {
+			this.lose();
+			return [{ value: UNKNOWN, known }];
+		}
 		const found = this.work(node, frame, known, depth + 1);
 		if (found.length < 2) return found;
 		const seen = new Set();
@@ -234,6 +240,15 @@ export class Screens {
 				return !seen.has(key) && seen.add(key);
 			})
 			.filter((_, index) => index < MOST_WAYS || this.lose());
+	}
+
+	/** What `make` gives when it may take `most` steps: past that, every value it asks for isn't known. */
+	allow(most, make) {
+		const { lastStep } = this;
+		this.lastStep = Math.min(lastStep, this.steps + most);
+		const made = make();
+		this.lastStep = lastStep;
+		return made;
 	}
 
 	/** Notes that a value was lost. */
@@ -764,7 +779,7 @@ export class Screens {
 
 	property(props, name, known) {
 		const { lost } = this;
-		const found = this.source(props, name).flatMap(({ node, frame }) => this.called(node, frame, known));
+		const found = this.allow(MOST_STEPS, () => this.source(props, name).flatMap(({ node, frame }) => this.called(node, frame, known)));
 		if (this.lost > lost) found.push({ value: UNKNOWN, known });
 		return found;
 	}
@@ -884,7 +899,7 @@ export class Screens {
 			if (sources.length === 0) return [least];
 			// One that is moved about could be anywhere.
 			if (sources.some(({ node }) => node.parent?.parent?.kind === "call" && text(node.parent.parent.callee) === "Motion.animate")) return null;
-			const found = this.property(props, name, known);
+			const found = this.allow(PLACE_STEPS, () => this.property(props, name, known));
 			return found.length <= MOST_PLACES && found.every(({ value }) => value?.parts) ? found.map(({ value }) => value.parts) : null;
 		};
 		const [sizes, positions, anchors] = [read("Size", [0, 0, 0, 0]), read("Position", [0, 0, 0, 0]), read("AnchorPoint", [0, 0])];
@@ -948,8 +963,12 @@ export class Screens {
 // The sizes a frame is tried at, to tell whether two things in it overlap: one that holds things side by side is at least
 // this wide or high.
 const FRAME_SIZES = [160, 320, 640, 1280];
-// More ways than this to place an element, and it is taken to be anywhere.
+// More ways than this to place an element, or more steps to work it out, and it is taken to be anywhere.
 const MOST_PLACES = 8;
+const PLACE_STEPS = 2000;
+// A property that takes more steps than this to work out is one that isn't known. It keeps code with a great many ways
+// through it, all of them multiplied, from taking all day.
+const MOST_STEPS = 500000;
 
 const SHAPE = "src/client/ui/components/Shape.luau";
 
