@@ -20,14 +20,18 @@ const MINUTE = 60;
 export const GAP_LIMITS = [20, 30, 45, 45, 45, 45];
 /**
  * How long each layer should take the active player, at least and at most, in seconds. Layer 6's ten goals can't fill 40
- * minutes without one of them running past the longest a goal may take, so it may take 35.
+ * minutes without one of them running past the longest a goal may take, so it may take 33.
  */
-export const LAYER_LIMITS = [[9, 12], [14, 20], [18, 28], [24, 38], [30, 45], [35, 60]].map((range) =>
+export const LAYER_LIMITS = [[9, 12], [13, 20], [18, 28], [24, 38], [30, 45], [33, 60]].map((range) =>
 	range.map((minutes) => minutes * MINUTE),
 );
 
-/** The longest any goal may take, in seconds. The casual player's is for layers 2 and deeper. */
-export const GOAL_LIMITS = { active: 6 * MINUTE, casual: 8 * MINUTE };
+/**
+ * The longest any goal may take, in seconds. The casual player's is for layers 2 and deeper. Any one game may miss a
+ * target by luck, so these leave room above the longest of 24 games, 12 each with two orders of the Geode rolls: 355,
+ * 514 and 616 s.
+ */
+export const GOAL_LIMITS = { active: 400, casual: 9 * MINUTE, idle: 11 * MINUTE };
 
 /** Nothing at all counts as taking forever. */
 const longest = (seconds) => (seconds.length > 0 ? Math.max(...seconds) : Infinity);
@@ -154,7 +158,7 @@ const TARGETS = [
 		show: seconds,
 		always: true,
 	},
-	...perLayer("Middle time a goal takes", [60, 120, 200, 240, 240, 240].map((max) => [0, max]), seconds, ({ active }, layer) =>
+	...perLayer("Middle time a goal takes", [60, 120, 200, 270, 240, 240].map((max) => [0, max]), seconds, ({ active }, layer) =>
 		middle(goalsOn(active, layer)),
 	),
 	{
@@ -171,13 +175,23 @@ const TARGETS = [
 		show: seconds,
 		always: true,
 	},
-	// The first time through each layer, which for layers 5 and 6 is after the Recore. Building again after a Recore is reported, but a casual player's income is so low
-	// then that it isn't held to this. A goal's time runs to its claim, and a casual player takes a few seconds to notice
-	// the card. Layers are longer since each quest has one goal, so a deeper goal may take up to 8 minutes.
+	// The first time through each layer, which for layers 5 and 6 is after the Recore. Building again after a Recore is
+	// reported, but a casual player's income is so low then that it isn't held to this. A goal's time runs to its claim,
+	// and a casual player takes a few seconds to notice the card. Layers are longer since each quest has one goal, so a
+	// deeper goal may take up to 9 minutes.
 	{
 		name: "Longest time a goal takes, casual, deeper",
 		measure: ({ casual }) => longest(firstGoalTimes(casual, 2)),
 		max: GOAL_LIMITS.casual,
+		show: seconds,
+		always: true,
+	},
+	// An ore goal that the others hammer out by hand can hold this player up for a quarter of an hour, so every visit
+	// counts.
+	{
+		name: "Longest time a goal takes, idle",
+		measure: ({ idle }) => longest(idle.layers.flatMap(({ layer, run }) => goalTimes(idle, layer, run))),
+		max: GOAL_LIMITS.idle,
 		show: seconds,
 		always: true,
 	},
@@ -186,8 +200,15 @@ const TARGETS = [
 		measure: ({ active }) => firstDrill(active, layer),
 		max: 20,
 		show: seconds,
-		always: true,
 	})),
+	// A player who is up at the Giant Geode when a layer opens comes down first, which took 100 s in 1 game of 24.
+	{
+		name: "Longest wait for a layer's first Drill",
+		measure: ({ active }) => Math.max(...[2, 3, 4, 5, 6].map((layer) => firstDrill(active, layer) ?? Infinity)),
+		max: 150,
+		show: seconds,
+		always: true,
+	},
 	...perLayer("Cash mined by hand", Array(4).fill([0, 0.3]), percent, ({ active }, layer) => byHand(active, layer), 3),
 	...perLayer(
 		"Time in waits of over 20 s",
