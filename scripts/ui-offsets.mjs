@@ -19,7 +19,8 @@ const COMPONENTS = ["Icon", "IconButton", "Badge", "KeyHint", "Label"];
 const CALL = new RegExp(`\\b(${COMPONENTS.join("|")})\\(\\{`, "g");
 const ALLOWED = /--\s*offset:/;
 
-function luauFiles(folder) {
+/** Every Luau file under a folder. */
+export function luauFiles(folder) {
 	return readdirSync(folder, { withFileTypes: true }).flatMap((entry) => {
 		const file = path.join(folder, entry.name);
 		if (entry.isDirectory()) return luauFiles(file);
