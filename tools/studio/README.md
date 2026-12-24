@@ -27,7 +27,7 @@ node tools/studio/cli.mjs <command> [--studio <id|name>] [--timeout <ms>]
 | `call <tool> [JSON \| @file \| -]` | Calls any Studio tool. `studio_id` is filled in. |
 | `tools` | Lists the tools `call` can use. |
 | `test-multiplayer --players N [--args JSON] [--title]` | Runs a server and N clients, hidden and silent. See [Multiplayer tests](#multiplayer-tests). |
-| `align [--tolerance px] [--out x.json]` | Lists every icon and label in the playtest that is off the centre line it should share. See [Checking alignment](#checking-alignment). |
+| `align [--tolerance px] [--out x.json]` | Lists every icon and label in the playtest that is off the centre line it should share, every outline cut off by a list or anything else that clips, and every outline a list's fade is painted over. See [Checking alignment](#checking-alignment). |
 | `phone [screens] [--size WxH] [--now] [--out x.json]` | Lists the buttons and words that are too small on a phone, screen by screen. See [Checking a phone](#checking-a-phone). |
 | `hold [--stop]` | Keeps the connection to Studio open. Other commands start this in the background by themselves. |
 
@@ -182,14 +182,26 @@ Modal.Window.TitleBar.Icon: centre y 37.6 vs 33.6 (+4 px), nudged in Modal.Windo
 It measures what is drawn, not the boxes: an icon drawn from shapes by the union of its shapes and their outlines, an icon from the art by where its art is drawn on its square (`content` in `IconAtlas.luau`), and text by its line of glyphs. Within one container it expects:
 
 - an icon beside a label or another icon, overlapping it in height, to share its middle height (and likewise an icon over a label, both centred across, to share its middle across);
+- an icon beside two lines of text, one over the other, to sit on the middle of the two together, whether they are beside it in the same frame or in a clear frame of their own;
 - anything whose box is centred in its container to draw centred in it;
 - anything big, anchored at its middle and within `6` pixels of its container's centre, with nothing beside it on that axis (such as a caption under an icon), to be centred: that is a pixel nudge.
 
-Text aligned left or right is not expected to centre across. [align.luau](align.luau) measures, inside Studio, and [align.mjs](align.mjs) decides; `--out` saves what was measured.
+Text aligned left or right is not expected to centre across. Coins, Sparks and ore in flight (`CoinBurst`) are left out: two that pass each other were never meant to line up. Labels that a list has scrolled off the screen are left out too, as Roblox stops updating where those are.
+
+It then looks for outlines that are cut off. An outline draws outside its frame, so anything that clips (a list that scrolls, a `CanvasGroup`, `ClipsDescendants`) cuts it off when the frame is too near its edge. For each visible outline it works out what the outline covers, with a button swollen as it is under the pointer, and lists the ones that pass an edge by more than half a pixel. The outline round what a gamepad has selected is left out, as Roblox draws that one whole whatever its button is in:
+
+```
+Screens.….UpgradesBox.Upgrades: cuts off 5 outlines at its left edge, by up to 3.8 px: pickaxe_power, bigger_bag, …
+Outlines cut off at 1 edge, of 98 outlines in something that clips, with 1 list scrolled to both ends.
+```
+
+A list cuts rows at its ends while it is part way, so every list on the screen is scrolled to its start and to its end, where that end's edge counts, and is then put back. The sides always count. At both ends it also looks for a fade (`ScrollBox`'s `FadeTop` and `FadeBottom`) painted over an outline: past the rounded edge of a window it is in, or over anything outlined beside its list. Lists that scroll are made with `ScrollBox`, which leaves the room; `node scripts/ui-clips.mjs` (part of `check.mjs`) fails on one that isn't, and on anything else that clips without a `-- clip:` reason.
+
+[align.luau](align.luau) measures, inside Studio, and [align.mjs](align.mjs) decides; `--out` saves what was measured.
 
 ## Checking a phone
 
-`phone` lays the UI out as a phone in a running playtest, opens one screen after another, and lists what is too small there. It does so at 667 by 375, the smallest phone the layout is drawn for, and at 780 by 360, or at one `--size`. A screen with something wrong is measured again a second later, so that coins flying past or a button still popping up do not count. It exits with 1 when it finds anything, and puts the layout back afterwards.
+`phone` lays the UI out as a phone in a running playtest, opens one screen after another, and lists what is too small there. It does so at 667 by 375, the smallest phone the layout is drawn for, and at 780 by 360, or at one `--size`. A screen with something wrong is measured again a second later, so that coins flying past or a button still popping up do not count. It exits with 1 when it finds anything, and puts the layout back afterwards. The Sorter's and Cargo Tube's choices open only for one that is built, so where the plot has none it builds one on layer 1 and leaves it there.
 
 ```
 node tools/studio/cli.mjs phone

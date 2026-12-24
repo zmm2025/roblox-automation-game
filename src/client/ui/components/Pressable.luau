@@ -12,6 +12,7 @@ local UserInputService = game:GetService("UserInputService")
 local Motion = require("../Motion")
 local New = require("../New")
 local Props = require("../Props")
+local Selection = require("./Selection")
 local Shape = require("./Shape")
 local Theme = require("../Theme")
 local Tooltip = require("./Tooltip")
@@ -96,18 +97,6 @@ local function repeatWhileHeld(input: InputObject, step: () -> boolean, disabled
 	end
 end
 
--- Drawn around whatever the gamepad has selected.
-local function selectionImage(radius: number): any
-	return New("Frame")({
-		Name = "Selection",
-		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(-7, -7),
-		Size = UDim2.new(1, 14, 1, 14),
-		Shape.corner(radius + 7),
-		Shape.outline(4, Theme.colors.gold),
-	})
-end
-
 return function(props: Props): any
 	local radius = props.radius or Theme.radius.medium
 	local lip = props.lip or 6
@@ -179,13 +168,13 @@ return function(props: Props): any
 		Name = "Button",
 		BackgroundTransparency = 1,
 		Text = "",
-		SelectionImageObject = selectionImage(radius),
 
 		Activated = activate,
 		InputBegan = began,
 
 		Vide.changed("GuiState", state),
 		Tooltip.attach(props.tooltip),
+		Selection(radius),
 		TouchArea.attach({ onActivated = activate, onBegan = began, onState = areaState }),
 		props.modifier,
 
@@ -197,7 +186,8 @@ return function(props: Props): any
 			BackgroundTransparency = 1,
 
 			New("UIScale")({
-				Name = "Squash",
+				-- tools/studio/align.luau reads "Squash" as a face that swells under the pointer.
+				Name = if props.still then "Still" else "Squash",
 				if props.still
 					then nil
 					else Motion.animate({

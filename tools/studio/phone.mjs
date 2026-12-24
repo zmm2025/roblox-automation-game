@@ -15,6 +15,14 @@ export const SIZES = [
 	[780, 360],
 ];
 
+// Picks a building of a type, which opens what sets it, and builds one on layer 1 first where the plot has none.
+const pickerOf = (typeId) => `for _, z in { 2, 8, 14, 20 } do
+	if sim("pick", "${typeId}") == true then break end
+	game:GetService("ServerStorage").PlayDebug:Invoke("place", player, { { typeId = "${typeId}", floor = 1, x = 2, z = z, rot = 0 } })
+	task.wait(0.8)
+end
+assert(sim("pick", "${typeId}") == true, "There is no ${typeId} to pick, nor room for one")`;
+
 /** What to put on the screen before each measurement, by the client commands in README.md. */
 export const SCREENS = {
 	hud: "",
@@ -27,11 +35,11 @@ export const SCREENS = {
 	build: 'sim("build", true)',
 	part: 'sim("hold", "drill")',
 	parts: 'sim("build", true) task.wait(0.3) sim("openScreen", "build")',
-	// Under a key of its own each time: one that has been up lately isn't shown again.
-	sorter: 'sim("hold", "sorter")',
-	tube: 'sim("hold", "tube_in")',
+	sorter: pickerOf("sorter"),
+	tube: pickerOf("tube_in"),
 	vault: 'sim("vault", 1250000, 4)',
 	banner: 'sim("banner", "Giant Geode", "Mine it on the Top Level")',
+	// Under a key of its own each time: one that has been up lately isn't shown again.
 	tip: 'sim("tip", "spend_sparks", nil, nil, `phone{os.clock()}`)',
 };
 

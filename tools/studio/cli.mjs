@@ -5,7 +5,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { TOLERANCE, describe, findFaults } from "./align.mjs";
+import { TOLERANCE, describe, describeCovered, describeCuts, findCovered, findCuts, findFaults, read } from "./align.mjs";
 import { StudioError, sleep } from "./client.mjs";
 import { LeftAloneError, leaveOwnersStudioAlone } from "./desktop.mjs";
 import { runHold, stopHold } from "./hold.mjs";
@@ -44,7 +44,7 @@ const USAGE = `usage: node tools/studio/cli.mjs <command> [--studio <id|name>] [
   call <tool> [<JSON> | @file | -]        call any Studio tool
   tools                                   list Studio's tools
   test-multiplayer --players N [--args <JSON | @file>] [--title]
-  align [--tolerance <px>] [--out <file.json>]  list icons and labels off the centre line they should share
+  align [--tolerance <px>] [--out <file.json>]  list icons and labels off their centre line, and outlines cut off
   phone [screen,screen...] [--size WxH] [--now]  list buttons and words too small on a phone, on each screen
 
 While a Studio is on the owner's screen, only studios, state, tools, console and window status do anything. The rest
@@ -279,12 +279,16 @@ const commands = {
 	align: {
 		run: async (session, words, flags) => {
 			const script = readFileSync(fileURLToPath(new URL("./align.luau", import.meta.url)), "utf8");
-			const measured = JSON.parse(await session.luau(script, "Client"));
+			const measured = read(await session.luau(script, "Client"));
 			if (flags.out) writeFileSync(flags.out, JSON.stringify(measured, null, "\t"));
 			const tolerance = flags.tolerance === undefined ? TOLERANCE : positiveNumber(flags.tolerance, "--tolerance");
 			const result = findFaults(measured, tolerance);
 			console.log(describe(result));
-			if (result.faults.length > 0) process.exitCode = 1;
+			const cuts = findCuts(measured);
+			console.log(describeCuts(cuts, measured.outlines));
+			const covered = findCovered(measured);
+			console.log(describeCovered(covered, measured.outlines));
+			if (result.faults.length + cuts.length + covered.length > 0) process.exitCode = 1;
 		},
 	},
 

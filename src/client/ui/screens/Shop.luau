@@ -63,6 +63,9 @@ local LOCKED: Theme.Fill =
 local PIPS_WIDTH = 220
 local MOST_PIPS = 16
 
+-- Room for a row's outline, with a pixel to spare.
+local OUTLINE = Theme.stroke.medium + 2
+
 -- The order they're in, roughly as quests put them on sale. Any others come after.
 local FIRST = { "pickaxe_power", "bigger_bag", "core_boost", "belt_speed", "offline_vault" }
 
@@ -476,6 +479,9 @@ return function(): any
 			Name = "UpgradesBox",
 			radius = layout.pad,
 			thickness = 6,
+			pad = { top = 6, right = 4, bottom = 10 },
+			-- The rows reach the right side, and they never swell.
+			bleed = { right = OUTLINE },
 			Position = UDim2.fromOffset(layout.pad - ScrollBox.inset(layout.pad), layout.funds + layout.pad),
 			Size = UDim2.new(1, -(layout.pad - ScrollBox.inset(layout.pad)) * 2, 1, -layout.funds - layout.pad * 2),
 			frame = {
@@ -511,11 +517,6 @@ return function(): any
 					measure(frame)
 				end),
 			},
-			New("UIPadding")({
-				PaddingRight = UDim.new(0, 4),
-				PaddingTop = UDim.new(0, 6),
-				PaddingBottom = UDim.new(0, 10),
-			}),
 			New("UIListLayout")({
 				SortOrder = Enum.SortOrder.LayoutOrder,
 				Padding = UDim.new(0, layout.gap),
@@ -525,9 +526,10 @@ return function(): any
 		New("Frame")({
 			Name = "More",
 			AnchorPoint = Vector2.new(0, 1),
-			-- Over the bottom of the list, inside the window's rounded corners and clear of the scroll bar.
-			Position = UDim2.new(0, layout.pad, 1, -layout.pad),
-			Size = UDim2.new(1, -layout.pad * 2 - 12, 0, fade),
+			-- Over the bottom of the list and its rows' outlines, inside the window's rounded corners and clear of the
+			-- scroll bar.
+			Position = UDim2.new(0, layout.pad - OUTLINE, 1, -layout.pad),
+			Size = UDim2.new(1, -layout.pad * 2, 0, fade),
 			BackgroundColor3 = Theme.fills.panel.bottom,
 			BorderSizePixel = 0,
 			ZIndex = 5,
