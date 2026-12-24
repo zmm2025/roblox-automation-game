@@ -479,29 +479,43 @@ function Intent.place(preview: Preview.Preview, hand: Hand, typeId: string): Int
 	return intent
 end
 
--- Putting down a building that has been picked up.
+-- Putting down a building that has been picked up. An Item Lift that goes up turns to go down on Layer 1, as a new one
+-- does. A move can't turn it, so there it is taken away and placed again, which costs the same.
 function Intent.move(preview: Preview.Preview, hand: Hand, building: Preview.Building): Intent
 	local intent = newIntent(hand)
 	local typeId, floor, rot = building.typeId, hand.floor, hand.rot
 	local x, z = Spot.under(preview, typeId, floor, hand.x, hand.z, rot, building.id)
-	local _, reason, replaced = Spot.check(preview, typeId, floor, x, z, rot, building.config, building.id)
+	local isTurned = Kinds.of[typeId] == "lift" and Placement.liftFloor(floor, building.config) < 1
+	local config = if isTurned then 0 else building.config
+	local _, reason, replaced = Spot.check(preview, typeId, floor, x, z, rot, config, building.id)
 	intent.reason = reason
 	local isBack = x == building.x and z == building.z and rot == building.rot and floor == building.floor
 	if not isBack then
 		takeUp(intent, replaced)
-		table.insert(intent.commands, { kind = "Move", id = building.id, floor = floor, x = x, z = z, rot = rot })
+		if isTurned then
+			takeUp(intent, { building })
+			table.insert(intent.commands, {
+				kind = "Place",
+				typeId = typeId,
+				floor = floor,
+				x = x,
+				z = z,
+				rot = rot,
+				tier = building.tier,
+				config = config,
+			})
+			intent.note = Strings.build.liftDown
+		else
+			table.insert(intent.commands, { kind = "Move", id = building.id, floor = floor, x = x, z = z, rot = rot })
+		end
 		settle(intent, hand)
 	end
 	if Kinds.of[typeId] == "drill" then
 		drawNodes(intent, preview, floor, x, z)
 	end
-	local spot = { typeId = typeId, x = x, z = z, rot = rot, config = building.config }
+	local spot = { typeId = typeId, x = x, z = z, rot = rot, config = config }
 	explainTaken(intent, preview, spot, floor, building.id)
-	drawBuilding(
-		intent,
-		hand,
-		{ typeId = typeId, tier = building.tier, config = building.config, x = x, z = z, rot = rot }
-	)
+	drawBuilding(intent, hand, { typeId = typeId, tier = building.tier, config = config, x = x, z = z, rot = rot })
 	if building.floor == floor then
 		table.insert(intent.scene.outlines, { id = building.id, color = Ghosts.BLUE })
 	end

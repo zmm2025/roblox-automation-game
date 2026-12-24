@@ -10,6 +10,7 @@ local Actions = require("../input/Actions")
 local Aim = require(script.Parent.Aim)
 local BackedUpTip = require("../play/BackedUpTip")
 local BuildTip = require("../ui/hud/BuildTip")
+local CameraHold = require(script.Parent.Parent.camera.CameraHold)
 local ChannelTags = require(script.Parent.ChannelTags)
 local BuildClient = require(script.Parent.Parent.sim.BuildClient)
 local Cues = require("../play/Cues")
@@ -88,7 +89,6 @@ local moveTouch: InputObject? = nil
 local pinned: { floor: number, x: number, z: number }? = nil
 local touchPoint = Vector2.zero
 local touches: { [InputObject]: { at: number, from: Vector2 } } = {}
-local frozenCamera: Enum.CameraType? = nil
 
 -- What clicking would do, and what that was worked out from.
 local intent: Intent.Intent? = nil
@@ -244,13 +244,7 @@ local function letGo()
 	moveTouch = nil
 	clearHold = nil
 	intentKey = ""
-	if frozenCamera then
-		-- A cinematic that has begun since has the camera now, and gives it back itself.
-		if Store.cinematic() == nil then
-			workspace.CurrentCamera.CameraType = frozenCamera
-		end
-		frozenCamera = nil
-	end
+	CameraHold.give("drag")
 end
 
 -- Works out what clicking would do. `now` is for even if nothing seems to have changed.
@@ -366,16 +360,6 @@ end
 -- Whether a drag is under way, such as a belt being drawn.
 function BuildMode.isDragging(): boolean
 	return drag ~= nil
-end
-
--- So that dragging something across the screen doesn't turn the camera too.
-local function freezeCamera()
-	if frozenCamera == nil then
-		-- It may be away looking at a find, which must not be where it stays.
-		local before = workspace.CurrentCamera.CameraType
-		frozenCamera = if before == Enum.CameraType.Scriptable then Enum.CameraType.Custom else before
-		workspace.CurrentCamera.CameraType = Enum.CameraType.Scriptable
-	end
 end
 
 local function celebrate(done: Intent.Intent)
@@ -913,7 +897,8 @@ local function touchBegan(input: InputObject, isTaken: boolean)
 	if dragTouch or moveTouch then
 		dragFor = dragKey(floor)
 		touchPoint = point
-		freezeCamera()
+		-- So that dragging something across the screen doesn't turn the camera too.
+		CameraHold.take("drag")
 	end
 end
 
@@ -1053,6 +1038,8 @@ local function listen()
 	end
 	Input.onPressed("Place", press)
 	Input.onReleased("Place", release)
+	-- Turning the keys off lets go of the ones that are held, which must not finish what they were doing.
+	Input.onOff("Build", letGo)
 	Input.onPressed("Rotate", rotate)
 	Input.onPressed("Cancel", cancel)
 	Input.onPressed("Remove", remove)

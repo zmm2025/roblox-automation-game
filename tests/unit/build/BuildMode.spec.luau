@@ -88,13 +88,70 @@ describe("Holding the trigger with Clear", function()
 		expect(player.cleared).toEqual({})
 	end)
 
-	it("clears nothing once a screen is open", function()
-		local player = start()
-		player.press("Place")
-		player.Store.openScreen("shop")
-		player.run(0.5)
-		player.release("Place")
-		expect(player.cleared).toEqual({})
+	-- Whatever takes the player away from their factory turns the keys of build mode off, which lets go of the trigger
+	-- for them, either there and then or once what did it is done.
+	local ways: { { name: string, go: (player: any) -> () } } = {
+		{
+			name = "a screen opens",
+			go = function(player)
+				player.Store.openScreen("shop")
+			end,
+		},
+		{
+			name = "build mode ends",
+			go = function(player)
+				player.Store.setBuildActive(false)
+			end,
+		},
+		{
+			name = "Select is pressed",
+			go = function(player)
+				player.select()
+			end,
+		},
+		{
+			name = "a breakthrough begins",
+			go = function(player)
+				player.cinematics.breakthrough()
+			end,
+		},
+		{
+			name = "the finale begins",
+			go = function(player)
+				player.cinematics.finale()
+			end,
+		},
+	}
+	for _, way in ways do
+		for _, when in { "now", "later" } do
+			it(`clears nothing when {way.name}, with the trigger let go {when}`, function()
+				local player = start()
+				player.letGo = when
+				player.press("Place")
+				way.go(player)
+				player.run(0.5)
+				player.release("Place")
+				player.run(0.5)
+				expect(player.cleared).toEqual({})
+			end)
+		end
+	end
+
+	it("builds nothing of a drag when Select is pressed", function()
+		for _, when in { "now", "later" } do
+			local player = hands.start()
+			player.letGo = when
+			player.Store.setInputMode("gamepad")
+			player.Store.holdPart("belt")
+			player.point(5, 4)
+			player.press("Place")
+			player.point(8, 4)
+			player.select()
+			player.run(0.5)
+			player.release("Place")
+			player.run(1)
+			expect(player.built()).toEqual({})
+		end
 	end)
 end)
 
@@ -118,6 +175,91 @@ describe("An Item Lift in hand", function()
 		player.Store.setFloors(2, 3)
 		player.point(4, 9)
 		expect(player.scene.ghosts[1].drop).toBe(-1)
+	end)
+end)
+
+describe("An Item Lift being moved to Layer 1", function()
+	local UP_FROM_2: { { any } } = { { "lift", 4, 4, 1, { floor = 2, config = 1 } } }
+
+	local function lift(player: any): any
+		local found = {}
+		for _, b in player.sim.world():layout(1) do
+			if b.typeId == "lift" then
+				table.insert(found, b)
+			end
+		end
+		expect(#found).toBe(1)
+		return found[1]
+	end
+	local function pickUp(player: any)
+		player.floor = 2
+		player.Store.setFloors(2, 3)
+		player.Store.setBuildTool("move")
+		player.point(4, 4)
+		player.press("Place")
+		expect(player.scene.ghosts[1].drop).toBe(-1)
+		player.floor = 1
+		player.Store.setFloors(1, 3)
+	end
+
+	it("turns to go down, and back when it is undone", function()
+		local player = hands.start()
+		player.build(UP_FROM_2)
+		pickUp(player)
+		player.point(9, 4)
+		expect(player.scene.ghosts[1].ok).toBe(true)
+		expect(player.scene.ghosts[1].drop).toBe(1)
+		expect(player.Store.buildTip().text).toBe("Goes down a layer")
+		player.press("Place")
+		player.run(1)
+		local moved = lift(player)
+		expect({ moved.floor, moved.x, moved.z, moved.rot, moved.config }).toEqual({ 1, 9, 4, 1, 0 })
+		player.press("Undo")
+		player.run(1)
+		local back = lift(player)
+		expect({ back.floor, back.x, back.z, back.rot, back.config }).toEqual({ 2, 4, 4, 1, 1 })
+	end)
+
+	it("can go right over where it was", function()
+		local player = hands.start()
+		player.build(UP_FROM_2)
+		pickUp(player)
+		player.point(4, 4)
+		expect(player.scene.ghosts[1].ok).toBe(true)
+		player.press("Place")
+		player.run(1)
+		local moved = lift(player)
+		expect({ moved.floor, moved.x, moved.z, moved.config }).toEqual({ 1, 4, 4, 0 })
+	end)
+
+	it("stays as it was when it is put away, or taken back to its own layer", function()
+		local player = hands.start()
+		player.build(UP_FROM_2)
+		pickUp(player)
+		player.point(9, 4)
+		player.press("Cancel")
+		player.run(1)
+		local kept = lift(player)
+		expect({ kept.floor, kept.x, kept.config }).toEqual({ 2, 4, 1 })
+		pickUp(player)
+		player.point(9, 4)
+		player.floor = 2
+		player.Store.setFloors(2, 3)
+		player.point(9, 4)
+		expect(player.scene.ghosts[1].drop).toBe(-1)
+		player.press("Place")
+		player.run(1)
+		local moved = lift(player)
+		expect({ moved.floor, moved.x, moved.config }).toEqual({ 2, 9, 1 })
+	end)
+
+	it("names what is in the way on Layer 2", function()
+		local player = hands.start()
+		player.build({ UP_FROM_2[1], { "forge", 10, 10, 1, { floor = 2 } } :: { any } })
+		pickUp(player)
+		player.point(10, 10)
+		expect(player.scene.ghosts[1].ok).toBe(false)
+		expect(player.Store.buildTip().text).toBe("Forge on Layer 2")
 	end)
 end)
 
@@ -212,17 +354,66 @@ describe("Build mode and the camera", function()
 		expect(player.Store.buildActive()).toBe(true)
 	end)
 
-	it("leaves the camera to a cinematic that starts during a drag", function()
+	-- With a finger dragging a box to remove what is in it.
+	local function startDrag(): (any, any)
 		local player = hands.start()
 		player.Store.setInputMode("touch")
 		player.build(LINE)
 		player.Store.setBuildTool("remove")
 		local finger = player.finger(5, 4)
 		finger.down()
+		finger.move(8, 4)
 		expect(player.camera.CameraType).toBe(Scriptable)
-		player.Store.setCinematic({ layer = 1, stage = "finale" })
-		player.run(0.1)
-		expect(player.camera.CameraType).toBe(Scriptable)
+		return player, finger
+	end
+
+	for _, name in { "breakthrough", "finale", "recore" } do
+		it(`has it back after a {name} that began during a drag`, function()
+			local player, finger = startDrag()
+			local seconds = player.cinematics[name]()
+			local held, longest = 0, 0
+			for _ = 1, seconds * 10 do
+				player.run(0.1)
+				-- Once a cinematic has the camera, it keeps it until it is over or hands it over at the end.
+				held = if player.camera.CameraType == Scriptable then held + 1 else 0
+				longest = math.max(longest, held)
+				if player.Store.cinematic() then
+					finger.up()
+				end
+			end
+			expect(player.Store.cinematic()).toBe(nil)
+			expect(longest > 40).toBe(true)
+			expect(player.camera.CameraType).toBe(Custom)
+		end)
+
+		it(`has it back after a {name} with reduced motion that began during a drag`, function()
+			for _, isLifted in { true, false } do
+				local player, finger = startDrag()
+				player.setReducedMotion(true)
+				local seconds = player.cinematics[name]()
+				player.run(2)
+				if isLifted then
+					finger.up()
+				end
+				player.run(seconds)
+				-- It stays with the player in the finale and a Recore, so the drag goes on until the finger is up.
+				finger.up()
+				expect(player.Store.cinematic()).toBe(nil)
+				expect(player.camera.CameraType).toBe(Custom)
+			end
+		end)
+	end
+
+	it("leaves it to a cinematic that has taken it", function()
+		for _, name in { "breakthrough", "finale" } do
+			local player, finger = startDrag()
+			player.cinematics[name]()
+			player.run(1)
+			expect(player.camera.CameraType).toBe(Scriptable)
+			finger.up()
+			player.run(0.5)
+			expect(player.camera.CameraType).toBe(Scriptable)
+		end
 	end)
 
 	it("gives the camera back after a drag that began while it was looking at a find", function()

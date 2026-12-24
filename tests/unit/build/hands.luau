@@ -1,9 +1,11 @@
 --!strict
--- A player's hands on the real build mode, with the real HUD state, simulation and server. The screen is a stand-in, as
--- there's no 3D world here: the camera looks straight down, and a cell is 100 pixels wide with cell 0 at the left and top.
+-- A player's hands on the real build mode, with the real HUD state, input contexts, cinematics, simulation and server.
+-- The screen is a stand-in, as there's no 3D world here: the camera looks straight down, and a cell is 100 pixels wide
+-- with cell 0 at the left and top.
 
 local roblox = require("@lune/roblox") :: any
 
+local instances = require("./instances")
 local place = require("../../place")
 local simkit = require("../../simkit")
 
@@ -14,28 +16,7 @@ local hands = {}
 
 local function nothing() end
 
-local function signal(): any
-	local handlers: { (...any) -> () } = {}
-	return {
-		Connect = function(_, handler: (...any) -> ())
-			table.insert(handlers, handler)
-		end,
-		Fire = function(_, ...: any)
-			for _, handler in handlers do
-				handler(...)
-			end
-		end,
-	}
-end
-
-local function source(value: any): any
-	return function(...: any): any
-		if select("#", ...) > 0 then
-			value = ...
-		end
-		return value
-	end
-end
+local VIDE = "Packages/_Index/centau_vide@0.4.1/vide/src/lib"
 
 -- A player in build mode on layer 1, with everything unlocked, layers down to 3 open and plenty of cash.
 function hands.start(latency: number?): any
@@ -48,12 +29,21 @@ function hands.start(latency: number?): any
 		-- What is drawn over the floor, how often it has shaken, and what the notices have said.
 		scene = nil :: any,
 		shakes = 0,
+		-- When keys that are held as their input context turns off are let go: "now", while it is being turned off, or
+		-- "later", once the code that turned it off is done.
+		letGo = "now",
+		-- What the server says of the Star Beacon as a cinematic about it begins: what it was, and is.
+		beacon = { 0, 1 },
 	}
 	local pointer = roblox.Vector2.new(0, 0)
-	local pressed: { [string]: () -> () } = {}
-	local released: { [string]: () -> () } = {}
-	local preRender, began, changed, ended = signal(), signal(), signal(), signal()
+	local preRender, began, changed = instances.signal(), instances.signal(), instances.signal()
+	local ended, selected = instances.signal(), instances.signal()
 	local world: any
+	local keys: any
+	local guiService: any
+	local client: any
+	local vide: any
+	local gui: any = {}
 
 	local function cellOf(at: any): (number, number)
 		return at.X / PIXELS, at.Y / PIXELS
@@ -67,32 +57,82 @@ function hands.start(latency: number?): any
 		latency = latency or 0.05,
 		clientSetup = function(services, globals)
 			services.RunService.PreRender = preRender
+			services.RunService.IsStudio = function()
+				return false
+			end
 			services.UserInputService = {
 				InputBegan = began,
 				InputChanged = changed,
 				InputEnded = ended,
 				IsKeyDown = isDown,
 				IsGamepadButtonDown = isDown,
+				GetFocusedTextBox = nothing,
+				PreferredInput = roblox.Enum.PreferredInput.KeyboardAndMouse,
+				GetPropertyChangedSignal = instances.signal,
 			}
-			services.GuiService = { ReducedMotionEnabled = false }
-			services.Players.LocalPlayer.WaitForChild = nothing
-			for _, name in { "Vector2", "Vector3", "CFrame", "Instance" } do
+			guiService = {
+				ReducedMotionEnabled = false,
+				MenuOpened = instances.signal(),
+				GetPropertyChangedSignal = function()
+					return selected
+				end,
+			}
+			services.GuiService = guiService
+			client = services.Players.LocalPlayer
+			client.WaitForChild = nothing
+			client.FindFirstChild = function(_, name: string): any
+				return if name == "PlayerGui" then gui else nil
+			end
+			for _, name in
+				{
+					"Vector2",
+					"Vector3",
+					"CFrame",
+					"ColorSequence",
+					"NumberSequence",
+					"NumberSequenceKeypoint",
+					"NumberRange",
+				}
+			do
 				globals[name] = roblox[name]
 			end
+			globals.RaycastParams = {
+				new = function()
+					return {}
+				end,
+			}
+			globals.Random = {
+				new = function()
+					return {
+						NextNumber = function(_, low: number, high: number): number
+							return (low + high) / 2
+						end,
+					}
+				end,
+			}
+			keys = instances.new(globals.task.defer, function()
+				return self.letGo == "later"
+			end)
+			globals.Instance = keys.Instance
+			globals.debug = setmetatable({ profilebegin = nothing, profileend = nothing }, { __index = debug :: any })
+			globals.workspace.Terrain = {}
 			self.camera = globals.workspace.CurrentCamera
 			self.camera.CameraType = roblox.Enum.CameraType.Custom
+			self.camera.CFrame = roblox.CFrame.new(0, 0, 0)
+			self.camera.FieldOfView = 70
+			self.camera.ViewportSize = roblox.Vector2.new(1920, 1080)
 			self.camera.WorldToScreenPoint = function()
 				return roblox.Vector3.new(0, 0, 0), false
 			end
 		end,
 		clientStubs = {
-			["Packages/Vide.lua"] = {
-				source = source,
-				mount = nothing,
-				untrack = function(read: () -> any): any
-					return read()
+			-- The real one, but for what it draws.
+			["Packages/Vide.lua"] = setmetatable({ mount = nothing }, {
+				__index = function(_, name: string): any
+					vide = vide or client.client(VIDE)
+					return vide[name]
 				end,
-			},
+			}),
 			["src/shared/Assets.luau"] = {},
 			["src/client/FrameProbe.luau"] = {
 				wrap = function(_, run: any): any
@@ -163,7 +203,7 @@ function hands.start(latency: number?): any
 			},
 			["src/client/build/Popups.luau"] = { show = nothing },
 			["src/client/build/Rebuild.luau"] = { start = nothing, request = nothing },
-			["src/client/factory/Effects.luau"] = { dust = nothing },
+			["src/client/factory/Effects.luau"] = { dust = nothing, ring = nothing },
 			["src/client/factory/FactoryView.luau"] = {
 				foresee = function()
 					return nothing
@@ -177,13 +217,44 @@ function hands.start(latency: number?): any
 					return {}
 				end,
 			},
-			["src/client/input/Input.luau"] = {
-				onPressed = function(name: string, act: () -> ())
-					pressed[name] = act
+			-- What the cinematics show, besides moving the camera.
+			["src/client/camera/Clearing.luau"] = {
+				caveParts = function()
+					return {}
 				end,
-				onReleased = function(name: string, act: () -> ())
-					released[name] = act
+				count = function()
+					return 0
 				end,
+			},
+			["src/client/factory/Pieces.luau"] = {
+				block = function()
+					return { Destroy = nothing }
+				end,
+			},
+			["src/client/juice/CoreGlow.luau"] = { surge = nothing },
+			["src/client/juice/Shake.luau"] = { add = nothing, setRumble = nothing },
+			["src/client/world/CoreTier.luau"] = {
+				isPending = function()
+					return true
+				end,
+				reveal = nothing,
+				crownAt = function()
+					return roblox.Vector3.new(0, 40, 0)
+				end,
+			},
+			["src/client/world/StarBeacons.luau"] = {
+				takePending = function(): (number?, number?)
+					return self.beacon[1], self.beacon[2]
+				end,
+				groundOf = function()
+					return roblox.CFrame.new(0, 40, 0)
+				end,
+				starAt = function()
+					return roblox.Vector3.new(0, 90, 0)
+				end,
+				grow = nothing,
+				flare = nothing,
+				finish = nothing,
 			},
 			["src/client/play/BackedUpTip.luau"] = { cleared = nothing },
 			["src/client/play/Cues.luau"] = { play = nothing },
@@ -217,7 +288,24 @@ function hands.start(latency: number?): any
 	self.Store = Store
 	self.sim = sim
 	self.session = session
+	Store.opening(false)
+	local Input = player.client("src/client/input/Input")
+	player.client("Packages/Vide").root(Input.start)
 	player.client("src/client/build/BuildMode").start()
+
+	local WorldConfig = player.client("src/shared/WorldConfig")
+	local root: any = { Position = roblox.Vector3.new(0, 0, 0) }
+	root.Parent = {
+		PrimaryPart = root,
+		FindFirstChildOfClass = function()
+			return { Health = 100 }
+		end,
+		PivotTo = function(_, at: any)
+			root.CFrame, root.Position = at, at.Position
+			self.floor = WorldConfig.layerOfY(at.Position.Y)
+		end,
+	}
+	player.Character = root.Parent
 
 	-- Lets this much time go by, drawing every frame.
 	function self.run(seconds: number)
@@ -231,13 +319,42 @@ function hands.start(latency: number?): any
 		self.run(0.02)
 	end
 	function self.press(name: string)
-		pressed[name]()
+		keys.press(name)
 		self.run(0.02)
 	end
 	function self.release(name: string)
-		released[name]()
+		keys.release(name)
 		self.run(0.02)
 	end
+	-- Presses the gamepad's Select, which puts its selection on the HUD.
+	function self.select()
+		guiService.SelectedObject = {
+			IsDescendantOf = function()
+				return true
+			end,
+			Name = "Hud",
+			Parent = gui,
+		}
+		selected:Fire()
+	end
+	function self.setReducedMotion(on: boolean)
+		guiService.ReducedMotionEnabled = on
+	end
+	-- Starts each of the cinematics. They return how long it goes on, at most.
+	self.cinematics = {
+		breakthrough = function(): number
+			session.task.spawn(player.client("src/client/juice/Breakthrough").play, 2, 1000)
+			return 10
+		end,
+		finale = function(): number
+			session.task.spawn(player.client("src/client/juice/Finale").play, 5, 1)
+			return 14
+		end,
+		recore = function(): number
+			player.client("src/client/juice/Finale").recored(3, 1)
+			return 14
+		end,
+	}
 	-- A finger on the screen, over a cell.
 	function self.finger(x: number, z: number): any
 		local input = {

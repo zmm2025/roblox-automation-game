@@ -7,6 +7,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local CameraHold = require(script.Parent.Parent.camera.CameraHold)
 local Clearing = require(script.Parent.Parent.camera.Clearing)
 local Comfort = require("../state/Comfort")
 local Cues = require("../play/Cues")
@@ -311,7 +312,7 @@ local function ride(plotIndex: number, layer: number, cash: number)
 	local plot = WorldConfig.plotCFrame(plotIndex)
 	local floorAbove, floorBelow = -(layer - 2) * WorldConfig.FLOOR_HEIGHT, -(layer - 1) * WorldConfig.FLOOR_HEIGHT
 	local set = buildSet(layer)
-	local typeBefore, fieldBefore = camera.CameraType, camera.FieldOfView
+	local fieldBefore = camera.FieldOfView
 	-- The camera moves with the platform.
 	local function view(shot: Shot, y: number): CFrame
 		local middle = Vector3.new(MIDDLE_X, y, PLATFORM_Z)
@@ -349,7 +350,7 @@ local function ride(plotIndex: number, layer: number, cash: number)
 		over(SHUDDER_SECONDS, function(t)
 			Shake.setRumble(0.3 + 0.3 * t)
 		end)
-		camera.CameraType = Enum.CameraType.Scriptable
+		CameraHold.take("breakthrough")
 		over(RUMBLE_SECONDS, function(t)
 			Shake.setRumble(0.55 + 0.35 * t)
 			carry(top)
@@ -418,7 +419,7 @@ local function ride(plotIndex: number, layer: number, cash: number)
 		local standing = land(plotIndex, layer)
 		local behind = standing * CFrame.new(BEHIND)
 		camera.CFrame = CFrame.lookAt(behind.Position, standing.Position + Vector3.yAxis * 2)
-		camera.CameraType = Enum.CameraType.Custom
+		CameraHold.give("breakthrough")
 		-- The title stays up a little longer.
 		task.wait(HANDOVER_SECONDS)
 	end
@@ -431,7 +432,7 @@ local function ride(plotIndex: number, layer: number, cash: number)
 		land(plotIndex, layer)
 	end
 	camera.FieldOfView = fieldBefore
-	camera.CameraType = if typeBefore == Enum.CameraType.Scriptable then Enum.CameraType.Custom else typeBefore
+	CameraHold.give("breakthrough")
 	set.folder:Destroy()
 	if not ok then
 		warn(message)
