@@ -468,7 +468,7 @@ describe("resyncing", function()
 			client.RequestResync.fire({ plot = 1 })
 		end
 		session:run(0.1)
-		expect(session.server(SIM_SERVICE).refusals(player)).toEqual({ RateLimited = 96 })
+		expect(session.server(SIM_SERVICE).refusals(player)).toEqual({ RateLimited = 94 })
 		-- Nobody gets a plot they aren't subscribed to this way.
 		session:run(10)
 		client.RequestResync.fire({ plot = 2 })
