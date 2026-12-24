@@ -11,10 +11,12 @@
 # already counts it as not responding) or silent (it has no window to ask). Nothing here changes Studio in any way.
 #
 # desktop.mjs is the one caller for scripts; audio.ps1 and window.ps1 run it directly.
-param([switch] $Answers)
+#
+# -Program and -Hidden are for the tests of guard.ps1, which ask this about programs of their own.
+param([switch] $Answers, [string] $Program = 'RobloxStudioBeta', [string] $Hidden = 'DeepbeltStudio')
 
 $ErrorActionPreference = 'Stop'
-if (-not (Get-Process RobloxStudioBeta -ErrorAction SilentlyContinue)) { return }
+if (-not (Get-Process $Program -ErrorAction SilentlyContinue)) { return }
 
 if (-not ('StudioDesktop' -as [type])) {
 	Add-Type @'
@@ -44,7 +46,7 @@ public static class StudioDesktop {
 	[DllImport("ntdll.dll")]
 	static extern int NtQueryInformationProcess(IntPtr process, int what, ref Basics basics, int size, out int needed);
 
-	const string Hidden = "DeepbeltStudio";
+	static string Program, Hidden;
 	// How long a window may take to answer: the time after which Windows itself calls a program not responding.
 	const uint AnswerMs = 5000;
 
@@ -104,11 +106,13 @@ public static class StudioDesktop {
 		return IsWindow(best) ? "hung" : "silent";
 	}
 
-	public static List<string> Find(bool answers) {
+	public static List<string> Find(bool answers, string program, string hiddenDesktop) {
+		Program = program;
+		Hidden = hiddenDesktop;
 		// Stays open until this script's process ends. Zero when nothing runs on it, which is fine.
 		IntPtr hidden = OpenDesktop(Hidden, 0, false, 0x10000000);
 		List<string> lines = new List<string>();
-		foreach (Process studio in Process.GetProcessesByName("RobloxStudioBeta")) {
+		foreach (Process studio in Process.GetProcessesByName(Program)) {
 			using (studio) {
 				string whose = "unknown";
 				try {
@@ -136,4 +140,4 @@ public static class StudioDesktop {
 }
 '@
 }
-[StudioDesktop]::Find($Answers)
+[StudioDesktop]::Find($Answers, $Program, $Hidden)

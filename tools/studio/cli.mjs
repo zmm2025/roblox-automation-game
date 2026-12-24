@@ -305,7 +305,8 @@ async function main() {
 		studio: flags.studio,
 		select: command.select !== false,
 		ownersToo: command.reads === true,
-		...(flags.timeout && { callTimeoutMs: positiveNumber(flags.timeout, "--timeout") }),
+		// For a multiplayer test it is the longest the test may take, not one call.
+		...(flags.timeout && name !== "test-multiplayer" && { callTimeoutMs: positiveNumber(flags.timeout, "--timeout") }),
 	});
 	try {
 		await command.run(session, words, flags);

@@ -2,8 +2,10 @@
 //
 // Unseen: Studio starts them as ordinary child programs, and Windows puts a child on the desktop of the program that
 // started it, which for a test is the hidden one (see window.ps1). Unheard: the place is silenced before the test
-// starts (see silence.luau), and every Studio is muted besides. None of that is taken on trust: guard.ps1 looks about 40
-// times a second and stops every Studio of the test at the first window or sound.
+// starts (see silence.luau), and every Studio is muted besides. None of that is taken on trust: guard.ps1 looks 20 to 28
+// times a second and stops every Studio of the test at the first window or sound. It holds the test's Studios in a
+// Windows job object that ends them when the guard does, and the guard ends when this command does. So none of the three
+// can go on without the others.
 
 import { spawn } from "node:child_process";
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -24,6 +26,14 @@ const LOOK_MS = 1000;
 const CLOSE_MS = 30000;
 // The longest a test may take, unless --timeout says otherwise.
 const TEST_MS = 1800000;
+
+// How long the guard may say nothing before it counts as stuck. It speaks every second.
+const SILENT_MS = 15000;
+// How long the guard gets to stop what it was asked to stop.
+const STOP_MS = 15000;
+// How long the place gets to take its sound and title back after a test that went wrong.
+const BACK_MS = 30000;
+const BACK_CALL_MS = 10000;
 
 // How many times in a row a Studio that is starting others may fail to say how the test is going.
 const MISSES = 5;
@@ -52,47 +62,67 @@ return "started"`;
 const READ_SCRIPT = `return game:GetService("ServerStorage"):GetAttribute("${RESULT}") or "${WAITING}"`;
 const CLEAR_SCRIPT = `
 game:GetService("ServerStorage"):SetAttribute("${RESULT}", nil)
-workspace:SetAttribute("SkipTitle", nil)`;
+workspace:SetAttribute("SkipTitle", nil)
+return "cleared"`;
 
-/** Starts guard.ps1 over the hidden Studios with these process ids. Resolves once it has looked and found no fault. */
-export async function startGuard(pids, log = console.error) {
+/**
+ * Starts guard.ps1 over the hidden Studios with these process ids. Resolves once it has looked and found no fault.
+ * program and hidden are for its tests, which run it on programs of their own.
+ */
+export async function startGuard(pids, log = console.error, { program, hidden, silentMs = SILENT_MS } = {}) {
 	const until = path.join(os.tmpdir(), `deepbelt-guard-${process.pid}.done`);
-	for (const file of [until, `${until}.stop`]) rmSync(file, { force: true });
+	const files = [until, `${until}.stop`, `${until}.all`];
+	const tidy = () => files.forEach((file) => rmSync(file, { force: true }));
+	tidy();
 	const args = ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", GUARD];
-	const child = spawn(
-		"powershell.exe",
-		[...args, "-Studios", pids.join(","), "-Parent", String(process.pid), "-Until", until],
-		{ stdio: ["ignore", "pipe", "pipe"], windowsHide: true },
-	);
+	args.push("-Studios", pids.join(","), "-Parent", String(process.pid), "-Until", until);
+	if (program) args.push("-Program", program);
+	if (hidden) args.push("-Hidden", hidden);
+	const child = spawn("powershell.exe", args, { stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
 
-	const guard = { added: new Set(), summary: null, failure: null };
+	let fail;
+	const guard = { pid: child.pid, added: new Set(), summary: null, failure: null, failed: new Promise((_, reject) => (fail = reject)) };
+	// Whoever waits for it hears of it. Nobody has to.
+	guard.failed.catch(() => {});
+	const setFailure = (error) => {
+		guard.failure ??= error;
+		fail(guard.failure);
+	};
 	let isReady = false;
+	let hasCleared = false;
+	let hasEnded = false;
 	let trouble = "";
+	let heardAt = Date.now();
 	const ended = new Promise((resolve) => {
 		let text = "";
 		child.stdout.setEncoding("utf8");
 		child.stdout.on("data", (data) => {
+			heardAt = Date.now();
 			const lines = (text + data).split(/\r?\n/);
 			text = lines.pop();
 			for (const line of lines) {
 				const [word, ...rest] = line.split(" ");
 				const said = rest.join(" ");
 				if (word === "ready") isReady = true;
+				else if (word === "cleared") hasCleared = true;
 				else if (word === "started") guard.added.add(said);
 				else if (word === "ended") guard.added.delete(said);
 				else if (word === "summary") guard.summary = said;
-				else if (word === "owner") guard.failure = new LeftAloneError();
-				else if (word === "fault") guard.failure = new StudioError(`Every Studio of the test was stopped: ${said}.`);
+				else if (word === "owner") setFailure(new LeftAloneError());
+				else if (word === "fault") setFailure(new StudioError(`Every Studio of the test was stopped: ${said}.`));
 				else if (word === "broken") trouble = said;
-				if (word !== "ready") log(`guard: ${line}`);
+				if (!["ready", "alive", "cleared"].includes(word)) log(`guard: ${line}`);
 			}
 		});
 		child.stderr.setEncoding("utf8");
 		child.stderr.on("data", (data) => (trouble += data));
 		child.on("error", (error) => (trouble += error.message));
 		child.on("close", () => {
+			hasEnded = true;
+			tidy();
 			if (guard.summary === null || trouble) {
-				guard.failure ??= new StudioError(`The guard ended before the test: ${trouble.trim() || "it did not say why"}`);
+				const why = trouble.trim() || "it did not say why";
+				setFailure(new StudioError(`The guard ended before the test, which ended every Studio of the test: ${why}`));
 			}
 			resolve();
 		});
@@ -102,22 +132,53 @@ export async function startGuard(pids, log = console.error) {
 	guard.check = () => {
 		if (guard.failure) throw guard.failure;
 	};
-	/** Ends the guard, and the Studios the test added if stop is set. Throws if it saw or heard anything. */
-	guard.end = async ({ stop = false } = {}) => {
-		if (stop) writeFileSync(`${until}.stop`, "");
-		writeFileSync(until, "");
+	const wait = async (isDone, ms) => {
+		const deadline = Date.now() + ms;
+		while (!isDone() && !hasEnded && Date.now() < deadline) await sleep(20);
+		return isDone();
+	};
+	/** Stops the Studios the test added, and goes on watching. Throws if they would not stop. */
+	guard.clear = async () => {
+		if (!hasEnded) writeFileSync(`${until}.stop`, "");
+		if (await wait(() => hasCleared, STOP_MS)) return;
+		// Ending the guard ends every Studio of the test.
+		trouble ||= "it did not stop the test's Studios in time";
+		child.kill();
 		await ended;
-		for (const file of [until, `${until}.stop`]) rmSync(file, { force: true });
+		guard.check();
+	};
+	/** Ends the guard, and with all set every Studio of the test too. Throws if it saw or heard anything. */
+	guard.end = async ({ all = false } = {}) => {
+		if (!hasEnded) writeFileSync(all ? `${until}.all` : until, "");
+		// Ending the guard ends every Studio of the test.
+		if (!(await wait(() => hasEnded, STOP_MS))) child.kill();
+		await ended;
 		guard.check();
 	};
 
 	const deadline = Date.now() + READY_MS;
-	while (!isReady && !guard.failure && Date.now() < deadline) await sleep(50);
+	while (!isReady && !guard.failure && Date.now() < deadline) await sleep(20);
 	if (!isReady) {
 		if (!guard.failure) child.kill();
+		await ended;
+		if (trouble) throw new StudioError(`The guard did not start: ${trouble.trim()}`);
 		guard.check();
 		throw new StudioError(`The guard did not start within ${READY_MS / 1000} s.`);
 	}
+
+	// One that is stuck watches nothing. It has to look silent twice, as this command may have been the one that was busy.
+	let wasSilent = false;
+	const timer = setInterval(() => {
+		const isSilent = Date.now() - heardAt > silentMs;
+		if (isSilent && wasSilent) {
+			clearInterval(timer);
+			trouble ||= "it stopped looking, so it was stopped";
+			child.kill();
+		}
+		wasSilent = isSilent;
+	}, 1000);
+	timer.unref();
+	ended.then(() => clearInterval(timer));
 	return guard;
 }
 
@@ -134,33 +195,76 @@ export async function runMultiplayerTest(
 		testMs = TEST_MS,
 		lookMs = LOOK_MS,
 		closeMs = CLOSE_MS,
+		backMs = BACK_MS,
 		find = leaveOwnersStudioAlone,
 		guardWith = startGuard,
 	} = {},
 ) {
 	const { hidden } = await find();
 	const guard = await guardWith(hidden.map((studio) => studio.pid));
+	// A call to Studio can take minutes to return. A guard that fails or ends is not kept waiting for that.
+	const unless = (work) => {
+		work.catch(() => {});
+		return Promise.race([guard.failed, work]);
+	};
 	try {
-		const result = await play(session, players, args, guard, { title, testMs, lookMs, closeMs });
+		const text = await unless(play(session, players, args, guard, { title, testMs, lookMs, closeMs }));
+		await unless(putBack(session));
 		await guard.end();
-		return result;
+		const { ok, result } = JSON.parse(text);
+		if (!ok) throw new StudioError(result);
+		return result ?? null;
 	} catch (error) {
-		// If the guard stopped the test, that is why everything else failed.
-		await guard.end({ stop: true });
+		// If the guard stopped the test, or is gone, so is every Studio of the test, and that is why the rest failed.
+		guard.check();
+		if (guard.summary !== null) throw error;
+		await unless(cleanUp(session, guard, error, backMs));
 		throw error;
 	}
 }
 
-async function play(session, players, args, guard, { title, testMs, lookMs, closeMs }) {
-	const luau = (code) => session.luau(code, "Edit");
-	const silence = (mode) => luau(`local mode = "${mode}"\n${SILENCE}`);
+/** After a test that went wrong: stops what it added, and gives the place its sound and title back, or stops that too. */
+async function cleanUp(session, guard, error, backMs) {
+	await guard.clear();
+	const deadline = Date.now() + backMs;
+	let isBack = false;
+	while (!isBack && Date.now() < deadline) {
+		const back = putBack(session).then(() => true, () => sleep(500).then(() => false));
+		isBack = await within(back, deadline - Date.now());
+	}
+	if (!isBack) {
+		error.message +=
+			" The Studio that ran the test would not take its sound and title back, so it was stopped too: open the place again.";
+	}
+	await guard.end({ all: !isBack });
+}
 
-	const said = await silence("add");
+/** What the work resolves to, or false if it takes longer than this. */
+async function within(work, ms) {
+	let timer;
+	const late = new Promise((resolve) => (timer = setTimeout(resolve, ms, false)));
+	return Promise.race([work, late]).finally(() => clearTimeout(timer));
+}
+
+async function setSilence(session, mode, callMs) {
+	return session.luau(`local mode = "${mode}"\n${SILENCE}`, "Edit", callMs);
+}
+
+/** Leaves the place as it was before the test. */
+async function putBack(session) {
+	await session.luau(CLEAR_SCRIPT, "Edit", BACK_CALL_MS);
+	const said = await setSilence(session, "remove", BACK_CALL_MS);
+	if (!said.includes("The place has its sound again.")) throw new StudioError(`The place did not get its sound back: ${said}`);
+}
+
+/** Starts the test and waits for its Studios to close. Resolves to its result, as JSON. */
+async function play(session, players, args, guard, { title, testMs, lookMs, closeMs }) {
+	const said = await setSilence(session, "add");
 	if (!said.includes("The place is silent.")) throw new StudioError(`The place could not be silenced: ${said}`);
 	// The Studios that start are loading, and the one that starts them may answer nothing meanwhile.
 	markLoading();
 	guard.check();
-	await luau(startScript(players, JSON.stringify(args), title));
+	await session.luau(startScript(players, JSON.stringify(args), title), "Edit");
 
 	const deadline = Date.now() + testMs;
 	let text = WAITING;
@@ -169,7 +273,7 @@ async function play(session, players, args, guard, { title, testMs, lookMs, clos
 		guard.check();
 		if (Date.now() > deadline) throw new StudioError(`The test did not end within ${testMs / 1000} s, so it was stopped.`);
 		try {
-			text = (await luau(READ_SCRIPT)).trim();
+			text = (await session.luau(READ_SCRIPT, "Edit")).trim();
 			misses = 0;
 		} catch (error) {
 			if (++misses >= MISSES) throw error;
@@ -181,10 +285,6 @@ async function play(session, players, args, guard, { title, testMs, lookMs, clos
 		await sleep(200);
 		guard.check();
 	}
-	await luau(CLEAR_SCRIPT);
-	await silence("remove");
 	if (guard.added.size > 0) throw new StudioError("The test's Studios did not close by themselves, so they were stopped.");
-	const { ok, result } = JSON.parse(text);
-	if (!ok) throw new StudioError(result);
-	return result ?? null;
+	return text;
 }
