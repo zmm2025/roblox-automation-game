@@ -195,6 +195,8 @@ local MOMENT_GAP_SECONDS = 0.3
 local Store = {
 	cash = source(0),
 	cashPerSecond = source(0),
+	-- Friend Boost, as the server pays it: what friends in the server add to every sale, in permille.
+	friendBoost = source(0),
 	sparks = source(0),
 	shards = source(0),
 	-- All the cash ever earned, which a Recore pays Core Shards for.

@@ -479,6 +479,19 @@ add("bolt", GOLD, function(main)
 	return { line(62, 10, 38, 50, 20, main), line(34, 52, 66, 48, 18, main), line(60, 50, 38, 90, 18, main) }
 end)
 
+-- Two people, one nearer, for Friend Boost.
+add("friends", WHITE, function(main)
+	return {
+		disc(76, 34, 26, CYAN),
+		-- Round shoulders, and a flat foot.
+		box(76, 69, 32, 30, CYAN, 0, 0.5),
+		box(76, 77, 32, 18, CYAN, 0, 0.15),
+		disc(31, 28, 34, main),
+		box(31, 68, 48, 36, main, 0, 0.5),
+		box(31, 77, 48, 18, main, 0, 0.15),
+	}
+end)
+
 add("trophy", GOLD, function(main, dark, light)
 	return {
 		ring(26, 34, 34, 8, dark),
