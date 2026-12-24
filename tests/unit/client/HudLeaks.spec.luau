@@ -38,7 +38,7 @@ local VIEWS = {
 }
 
 describe("HUD", function()
-	local ui, Store, Viewport
+	local ui: any, Store: any, Viewport: any
 	local function start()
 		ui = uikit.new(STUBS)
 		Store = ui.load("src/client/state/Store")

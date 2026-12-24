@@ -12,7 +12,6 @@ local TIMES = 100
 describe("Items", function()
 	it("doesn't keep the plots that spare items were last on", function()
 		local offset = roblox.CFrame.new()
-		local host: any
 		local function part(): any
 			return {
 				Color = roblox.Color3.new(),
@@ -50,7 +49,7 @@ describe("Items", function()
 		local Eye = ui.load("src/client/factory/Eye")
 		local WorldConfig = ui.load("src/shared/WorldConfig")
 		Eye.position = WorldConfig.cellToWorld(1, 1, 5, 5).Position
-		Items.start(host)
+		Items.start(ui.newInstance("Folder", true))
 
 		local ref = { floor = 1, exitFloor = 1, x = 5, z = 5, dir = 0, length = 256, typeId = "belt", buildingId = 1 }
 		local items = 0

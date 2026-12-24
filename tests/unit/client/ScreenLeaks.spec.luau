@@ -38,7 +38,8 @@ end
 
 describe("screens leave nothing behind when closed", function()
 	-- Opened fewer times, as they are big. One left behind each time shows as well after ten as after a hundred.
-	for screen, times in { shop = 10, codex = 3, settings = 10, quests = 10, recore = 10, build = 10 } do
+	local screens: { [string]: number } = { shop = 10, codex = 3, settings = 10, quests = 10, recore = 10, build = 10 }
+	for screen, times in screens do
 		it(`{screen}`, function()
 			local ui = uikit.new(STUBS)
 			local Store = ui.load("src/client/state/Store")
