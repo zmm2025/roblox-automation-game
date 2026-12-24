@@ -42,6 +42,8 @@ local pending: { Pending } = {}
 local history = History.new(UNDO_STEPS)
 -- Undos that wait for what is on its way.
 local undosWaiting = 0
+-- Steps that an undo took back after it had been given up, so that another try at it doesn't bring them back.
+local takenBack: { [History.Step]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 -- Goes up when the plot starts over, as in a Recore. What was asked for before that is no step to undo.
 local life = 0
 
@@ -125,25 +127,35 @@ local function send(commands: { Types.Command }, undone: History.Step?)
 	Orders.version += 1
 
 	local request = BuildClient.batch(commands)
+	local isGivenUp = false
 	request:onAnswer(function(ok, reason)
 		if ok then
 			change.cost = 0
 			return
 		end
+		isGivenUp = true
 		drop(change)
 		over()
-		if undone and asked == life then
+		if undone and not takenBack[undone] and asked == life then
 			history:push(undone)
 		end
 		undosWaiting = 0
 		Orders.refused:Fire(reason)
 	end)
 	request:onApplied(function()
-		drop(change)
 		-- A pause or a setting is no step to undo, and mustn't push a real one out of the history.
 		if undone == nil and #step > 0 and asked == life then
 			history:push(step)
 		end
+		if isGivenUp then
+			-- The server did it late, and all that is left to put right is what Undo does next.
+			if undone then
+				takenBack[undone] = true
+				history:remove(undone)
+			end
+			return
+		end
+		drop(change)
 		-- Once the real thing has been drawn.
 		task.defer(over)
 		if #pending == 0 and undosWaiting > 0 then
