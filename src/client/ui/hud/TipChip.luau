@@ -6,7 +6,9 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Hints = require("../../input/Hints")
 local Icon = require("../components/Icon")
+local KeyHint = require("../components/KeyHint")
 local Label = require("../components/Label")
 local Motion = require("../Motion")
 local New = require("../New")
@@ -85,6 +87,34 @@ return function(props: Props): any
 			Visible = function()
 				local line = lineOf()
 				return line ~= nil and (when == nil or when(line))
+			end,
+		})
+	end
+	-- What it says for how the player plays now, with a gap where a key goes.
+	local function said(): string
+		local tip = shown()
+		if tip == nil then
+			return ""
+		end
+		return if tip.said then Hints.words(tip.said, tip.action) else tip.text
+	end
+	-- The words before the key, or after it.
+	local function words(name: string, index: number, order: number): any
+		local function text(): string
+			return (select(index, Hints.around(said())))
+		end
+		return Label({
+			Name = name,
+			Text = text,
+			size = props.text,
+			color = Theme.colors.ink,
+			stroke = 0,
+			font = "bodyHeavy",
+			AutomaticSize = Enum.AutomaticSize.X,
+			Size = UDim2.fromScale(0, 1),
+			LayoutOrder = order,
+			Visible = function()
+				return text() ~= ""
 			end,
 		})
 	end
@@ -174,26 +204,22 @@ return function(props: Props): any
 					end
 				),
 			}),
-			Label({
-				Name = "Words",
-				Text = function()
+			words("Words", 1, 3),
+			KeyHint({
+				action = function()
 					local tip = shown()
-					return if tip then tip.text else ""
+					return if tip and Hints.hasKey(said()) then tip.action else nil
 				end,
-				size = props.text,
-				color = Theme.colors.ink,
-				stroke = 0,
-				font = "bodyHeavy",
-				AutomaticSize = Enum.AutomaticSize.X,
-				Size = UDim2.fromScale(0, 1),
-				LayoutOrder = 3,
+				size = props.text * 1.1,
+				LayoutOrder = 4,
 			}),
+			words("After", 2, 5),
 			-- Puts it away.
 			Icon({
 				name = "cross",
 				size = height * 0.5,
 				color = Theme.colors.ink,
-				LayoutOrder = 4,
+				LayoutOrder = 6,
 				New("UIScale")({ Scale = 0.9 }),
 			}),
 		}),

@@ -10,6 +10,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Actions = require("./Actions")
 local Focus = require("./Focus")
+local Hints = require("./Hints")
 local DevCommands = require(ReplicatedStorage.Shared.dev.DevCommands)
 local Store = require("../state/Store")
 local Vide = require(ReplicatedStorage.Packages.Vide)
@@ -123,22 +124,17 @@ function Input.start()
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(readInputMode)
 
 	-- A gamepad's selection on the HUD, with no screen open: see Focus.
-	local selected = Vide.source(GuiService.SelectedObject)
-	GuiService:GetPropertyChangedSignal("SelectedObject"):Connect(function()
-		selected(GuiService.SelectedObject)
-	end)
+	local function readSelection()
+		Store.hudSelected(Focus.isOnHud(GuiService.SelectedObject))
+	end
+	readSelection()
+	GuiService:GetPropertyChangedSignal("SelectedObject"):Connect(readSelection)
 	local function focused(): boolean
-		return Store.screen() == nil and Focus.isOnHud(selected())
+		return Hints.state().focus
 	end
 
 	Vide.effect(function()
-		local on = Actions.enabled({
-			opening = Store.opening(),
-			screen = Store.screen() ~= nil,
-			focus = focused(),
-			building = Store.buildActive(),
-			finale = Store.finale() ~= nil,
-		})
+		local on = Actions.enabled(Hints.state())
 		for name, context in contexts do
 			if context.Enabled and not on[name] then
 				for _, callback in offListeners[name] or {} :: { () -> () } do
