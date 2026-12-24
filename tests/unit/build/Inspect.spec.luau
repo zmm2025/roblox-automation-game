@@ -751,7 +751,7 @@ describe("The inspect card in build mode, for a machine only pointed at", functi
 		local game = building()
 		game.compact = true
 		game.screen = { X = 780, Y = 360 }
-		game.size = { X = 210, Y = 41 }
+		game.size = { X = 182, Y = 41 }
 		game.store.buildTarget({ id = game.forge })
 		game.watch(1)
 		expect(game.lines() > 0).toBe(true)

@@ -40,6 +40,8 @@ export type Card = {
 	-- A picture for the title: an item's or a building's icon id.
 	icon: string?,
 	lines: { Line },
+	-- With little to say, so drawn narrower: see Facts.brief.
+	brief: boolean?,
 	-- Under the lines: the keys for a part in hand.
 	keys: { Key }?,
 }
@@ -227,6 +229,7 @@ function Facts.brief(card: Card): Card
 		brief.tag = Text.fill(inspect.brief, { tag = card.tag, rate = rates.text })
 	end
 	brief.lines = {}
+	brief.brief = true
 	return brief
 end
 

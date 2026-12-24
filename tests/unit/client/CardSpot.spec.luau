@@ -38,7 +38,7 @@ local POINTED = { x = 300, y = 130 }
 -- The tallest for something pointed at: a Crafter's, with its two inputs one under the other and an Upgrade button.
 local CRAFTER = { x = 300, y = 218 }
 -- A picked Sorter's or Cargo Tube's on a phone: its name, its Level and its rate (Facts.brief).
-local BRIEF = { x = 300, y = 58 }
+local BRIEF = { x = 260, y = 58 }
 -- An ore rock's card, the shortest.
 local SHORT = { x = 300, y = 84 }
 local COMPACT = 0.7
