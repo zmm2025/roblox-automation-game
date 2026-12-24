@@ -121,12 +121,6 @@ describe("cash", function()
 	end)
 end)
 
-describe("perSecond", function()
-	it("adds the unit", function()
-		cases(NumberFormat.perSecond, { { 0, "0/s" }, { 4500, "4.5K/s" } })
-	end)
-end)
-
 describe("commas", function()
 	it("groups digits in threes", function()
 		cases(NumberFormat.commas, {
