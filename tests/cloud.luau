@@ -22,6 +22,10 @@ export type Cloud = typeof(setmetatable(
 		topics: { [string]: { Listener } },
 		-- Makes every request fail.
 		isDown: boolean,
+		-- How long the answer to a write takes to come back, once it's written.
+		replySeconds: number,
+		-- How many of the next writes are stored, but come back as errors.
+		lostReplies: number,
 		writes: number,
 		guids: number,
 	},
@@ -31,7 +35,15 @@ export type Cloud = typeof(setmetatable(
 local cloud = {}
 
 function cloud.new(): Cloud
-	return setmetatable({ stores = {}, topics = {}, isDown = false, writes = 0, guids = 0 }, Cloud)
+	return setmetatable({
+		stores = {},
+		topics = {},
+		isDown = false,
+		replySeconds = 0,
+		lostReplies = 0,
+		writes = 0,
+		guids = 0,
+	}, Cloud)
 end
 
 local function request(self: Cloud, session: any)
@@ -63,6 +75,13 @@ function Cloud.services(self: Cloud, session: any): { [string]: any }
 				json = serde.encode("json", value)
 				entries[key] = json
 				self.writes += 1
+				if self.replySeconds > 0 then
+					session.task.wait(self.replySeconds)
+				end
+				if self.lostReplies > 0 then
+					self.lostReplies -= 1
+					error("502: API Services rejected request with error. HTTP 504 (Gateway Timeout)")
+				end
 				return serde.decode("json", json), {}
 			end,
 		}

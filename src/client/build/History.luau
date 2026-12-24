@@ -4,6 +4,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Placement = require(ReplicatedStorage.Shared.sim.Placement)
 local Preview = require(script.Parent.Preview)
 local Types = require(ReplicatedStorage.Shared.sim.Types)
 
@@ -69,6 +70,11 @@ function History.push(self: History, step: Step)
 	end
 end
 
+-- Forgets every step.
+function History.clear(self: History)
+	table.clear(self.steps)
+end
+
 -- Takes off the last step.
 function History.pop(self: History): Step?
 	return table.remove(self.steps)
@@ -92,8 +98,24 @@ local function place(building: Preview.Building, paused: boolean?): Types.Comman
 	}
 end
 
--- The commands that undo a step, leaving out anything that has changed since.
-function History.undo(step: Step, preview: Preview.Preview): { Types.Command }
+-- Whether two things that were done one after the other are an Item Lift being moved to Layer 1, where it turns to go
+-- down (see Intent.move).
+local function isTurn(removed: Done?, placed: Done?): boolean
+	return removed ~= nil
+		and placed ~= nil
+		and removed.kind == "Remove"
+		and placed.kind == "Place"
+		and removed.before ~= nil
+		and placed.after ~= nil
+		and removed.before.typeId == "lift"
+		and placed.after.typeId == "lift"
+		and placed.after.floor == 1
+end
+
+-- The commands that undo a step, leaving out anything that has changed since, and anything that now has something else
+-- in its place. Runs them on the preview. The second result is why an Item Lift that turned as it was moved has to stay
+-- where it is, if it does.
+function History.undo(step: Step, preview: Preview.Preview): ({ Types.Command }, string?)
 	-- The building that is where one was left, if it's still the same.
 	local function find(left: Preview.Building): Preview.Building?
 		local found = preview:at(left.floor, left.x, left.z)
@@ -107,32 +129,67 @@ function History.undo(step: Step, preview: Preview.Preview): { Types.Command }
 	end
 
 	local commands: { Types.Command } = {}
+	local function add(command: Types.Command)
+		table.insert(commands, command)
+		preview:run(command)
+	end
+	local function fits(building: Preview.Building, ignoreId: number?): (boolean, string)
+		return Placement.canPlace(
+			preview.placement,
+			building.typeId,
+			building.floor,
+			building.x,
+			building.z,
+			building.rot,
+			building.config,
+			ignoreId
+		)
+	end
+	local stuck: string? = nil
 	for i = #step, 1, -1 do
 		local done = step[i]
 		local before, after = done.before, done.after
 		local found = if after then find(after) else nil
-		if done.kind == "Remove" and before then
-			table.insert(commands, place(before, before.paused))
+		if isTurn(done, step[i + 1]) then
+			-- Put back below, with the one that took its place.
+			continue
+		elseif isTurn(step[i - 1], done) then
+			local old = step[i - 1].before :: Preview.Building
+			if found then
+				local ok, reason = fits(old, found.id)
+				if ok then
+					add({ kind = "Remove", id = found.id })
+					add(place(old, old.paused))
+				else
+					stuck = reason
+				end
+			end
+		elseif done.kind == "Remove" and before then
+			if fits(before) then
+				add(place(before, before.paused))
+			end
 		elseif found then
 			if done.kind == "Place" then
-				table.insert(commands, { kind = "Remove", id = found.id })
+				add({ kind = "Remove", id = found.id })
 			elseif done.kind == "Move" and before then
-				table.insert(commands, {
-					kind = "Move",
-					id = found.id,
-					floor = before.floor,
-					x = before.x,
-					z = before.z,
-					rot = before.rot,
-				})
+				if fits(before, found.id) then
+					add({
+						kind = "Move",
+						id = found.id,
+						floor = before.floor,
+						x = before.x,
+						z = before.z,
+						rot = before.rot,
+					})
+				end
 			elseif done.kind == "SetTier" and before and after and found.tier == after.tier then
 				-- Nothing can be downgraded, so a new one takes its place, paused if this one is now.
-				table.insert(commands, { kind = "Remove", id = found.id })
-				table.insert(commands, place(before, found.paused))
+				add({ kind = "Remove", id = found.id })
+				add(place(before, found.paused))
 			end
 		end
 	end
-	return commands
+	return commands, stuck
 end
 
 return History
