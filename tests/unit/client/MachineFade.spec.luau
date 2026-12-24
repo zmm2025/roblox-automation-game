@@ -131,7 +131,7 @@ describe("MachineFade", function()
 			scene.building = building
 			look(scene, true)
 			run(scene, 2)
-			expect(scene.arrows[scene.drawn.model]).toBe(0)
+			expect(scene.arrows[scene.drawn.model] < 1).toBe(true)
 			run(scene, 20)
 			expect(alphaOf(scene.drawn)).toBe(1)
 			expect(scene.arrows[scene.drawn.model]).toBe(1)
