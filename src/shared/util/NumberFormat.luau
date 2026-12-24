@@ -91,11 +91,6 @@ function NumberFormat.cashRate(value: number): string
 	return NumberFormat.cash(value)
 end
 
--- A rate with no unit of its own: "4.5K/s".
-function NumberFormat.perSecond(value: number): string
-	return `{NumberFormat.abbreviate(value)}/s`
-end
-
 -- A length of time: m:ss below an hour, then h:mm.
 function NumberFormat.time(seconds: number): string
 	if seconds ~= seconds or seconds <= 0 then
@@ -126,7 +121,9 @@ function NumberFormat.duration(seconds: number): string
 		left = minutes % 60
 	end
 	local text = Text.fill(big, { count = count })
-	return if left > 0 then `{text} {Text.fill(small, { count = left })}` else text
+	return if left > 0
+		then Text.fill(words.both, { first = text, second = Text.fill(small, { count = left }) })
+		else text
 end
 
 -- A chance in parts per million, as a percentage to two significant figures, so that the rarest finds are told apart:
