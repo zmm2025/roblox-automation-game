@@ -48,7 +48,7 @@ One function gives the answer for every script: `findStudios` in `desktop.mjs`. 
 
 A place is never closed from inside Studio. Closing one with unsaved changes brings up Studio's "Save changes?" prompt, and a close request that met that prompt has hung Studio and frozen the whole PC, twice. So `open`, `close` and `scripts/dev-open.mjs` kill Studio's process tree and start Studio again. That takes about 15 seconds, and no prompt can appear. `call close_place` and `call open_place` are refused for the same reason.
 
-Unsaved edits in the open place are lost, which costs nothing for a place built from source. `dev-open.mjs` refuses to go on if Studio has some other place open with work in it, or cannot be asked; A Studio that Windows calls hung twice, 5 seconds apart, is not checked, because nobody could save its work. `--force` skips that check, but not the one for [the owner's Studio](#the-owners-studio).
+Unsaved edits in the open place are lost, which costs nothing for a place built from source. `dev-open.mjs` refuses to go on if Studio has some other place open with work in it, or cannot be asked; a Studio that Windows calls hung twice, 5 seconds apart, is not checked, because nobody could save its work. `--force` skips that check, but not the one for [the owner's Studio](#the-owners-studio).
 
 Studio starts muted and hidden. Windows can hold several desktops and shows one of them; tests start Studio on another one, of its own. There it runs, draws and answers as usual, and it keeps to 60 frames a second, but nothing it opens can reach the owner's screen or take the keyboard: not its start-up picture, not its window, not a dialog.
 
@@ -61,7 +61,7 @@ Moving Studio's windows off screen as they appeared was the way before, and it w
 
 The owner gets Studio on screen and with sound from `scripts/dev-open.mjs --show`, which is what the "Open in Roblox Studio" button runs. That Studio starts the ordinary way, on the owner's desktop; if the place it remembers does not fit on a screen, it is maximised on the main one. `audio.ps1 unmute` gives it its sound if it has none.
 
-T3 Code keeps its own copy of the button's command and does not read `t3.json` again, so a change to the command has to be made in the project's settings there too.
+The editor that shows the button keeps its own copy of its command and does not read `t3.json` again, so a change to the command has to be made in the project's settings there too.
 
 ## Hangs
 
@@ -187,7 +187,7 @@ debug:Invoke("event", player, "giantGeode")
 
 To skip typing, press K in a playtest or click the "Dev" tab in Roblox's top bar, just right of Roblox's own buttons (the HUD keeps clear of it there). The panel has buttons for cash and Sparks, quests and layers, events, rare finds, time away, and factories. It exists only in Studio and uses a Studio-only remote, so a live game has neither. "Hide tab" removes the tab until the next playtest (K still works), and setting the `DevPanelHidden` attribute on `workspace` to true hides it for clean screenshots.
 
-Two client commands put up a card that is otherwise slow to reach: `SimDebug:Invoke("client", player, "discovered", "prism_ore")` shows a "New item!" card as if the item had just been found (a variant id as the next argument makes it "New: Shiny ..."), and `"finaleReward", 50, 1, 20` shows the finale's reward card (Sparks, Star Beacon Level, seconds), which `/quest` cannot reach because Layer 6 asks for upgraded buildings.
+Two client commands put up a card that is otherwise slow to reach: `SimDebug:Invoke("client", player, "discovered", "prism_ore")` shows a "New: Prism Ore" card as if the item had just been found (a variant id as the next argument makes it "New: Shiny ..."), and `"finaleReward", 50, 1, 20` shows the finale's reward card (Sparks, Star Beacon Level, seconds), which `/quest` cannot reach because Layer 6 asks for upgraded buildings.
 
 `SimDebug:Invoke("client", player, "scene", "finale")` plays the finale's camera scene by itself, from wherever the player is, and `"scene", "recore"` the Recore's; nothing is given or changed. To capture the same moment of either every time, set the `SceneHold` attribute on `workspace` to a number of seconds from a client script: the scene stops there until the attribute changes. The finale's shots start at 0 s (the Core), 1.4 (the climb), 4 (the Beacon), 7.5 (held on it) and 9.7 (the way back, until 11.5); the Recore's at 0 s (the climb), 1.6 (the crown grows), 3 (held) and 4.4 (the way back).
 
