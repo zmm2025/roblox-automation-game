@@ -201,7 +201,7 @@ type Run = {
 
 local current: Run? = nil
 
-local function count(run: Run, what: string)
+local function tally(run: Run, what: string)
 	run.did[what] = (run.did[what] or 0) + 1
 end
 
@@ -527,7 +527,7 @@ local function recore(run: Run, seed: number)
 	run.draft = nil
 	run.ready = {}
 	run.paused = {}
-	count(run, "Recore")
+	tally(run, "Recore")
 	run.ledger = { base = data.wallet.cash, earned = 0, given = 0, spent = 0, sparks = run.ledger.sparks }
 	for _, command in Progress.recipeCommands(data.progress) do
 		issue(run, command)
@@ -561,7 +561,7 @@ local function play(run: Run, action: Action)
 		if reason == Intake.Reason.Ok then
 			run.accepted += 1
 			if #packed > 1 and packed[1].kind == "Place" then
-				count(run, "Drag")
+				tally(run, "Drag")
 			end
 			for i, command in (action.commands or {}) :: { any } do
 				if command.kind == "Place" and command.paused ~= nil then
@@ -682,7 +682,7 @@ local function runCommands(run: Run, plot: Model.Plot)
 	for _, command: any in list do
 		local reason = rejected[command]
 		if reason == nil then
-			count(run, if turns[command] then "Turn" else command.kind)
+			tally(run, if turns[command] then "Turn" else command.kind)
 		end
 		if reason and run.judged[command] and command.kind ~= "ClearBelt" and command.kind ~= "Pause" then
 			fail("paid", `{command.kind} {command.id or command.typeId or ""} was refused as {reason}`)
