@@ -154,7 +154,7 @@ local function inputsOf(item: string): string
 				for _, input in recipe.inputs do
 					table.insert(names, Wording.item(input.item))
 				end
-				return table.concat(names, " + ")
+				return Wording.together(names)
 			end
 		end
 	end
