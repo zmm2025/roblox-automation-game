@@ -138,7 +138,7 @@ function LayersPanel.View(props: { [any]: any }): any
 		end
 		-- By touch nothing else would say why nothing happened: it is locked, or the player is there already.
 		local number = tonumber(string.match(button.Name, "^Layer(%d+)$"))
-		Tooltip.tell(button, panel, if number then LayerButton.tip(number) else Strings.travel.rimTip, TELL_SECONDS)
+		Tooltip.tell(button, if number then LayerButton.tip(number) else Strings.travel.rimTip, TELL_SECONDS)
 	end
 
 	local layers = {}
@@ -246,15 +246,18 @@ function LayersPanel.View(props: { [any]: any }): any
 		padding = pad,
 		-- It grows out of the button.
 		AnchorPoint = Vector2.new(1, 0),
-		modifier = New("UIScale")({
-			Motion.animate({
-				Scale = function()
-					return if isOpen() then 1 else 0
-				end,
-			}, function()
-				return if isOpen() then Theme.motion.panelIn else Theme.motion.panelOut
-			end),
-		}),
+		modifier = {
+			Tooltip.goUnder(),
+			New("UIScale")({
+				Motion.animate({
+					Scale = function()
+						return if isOpen() then 1 else 0
+					end,
+				}, function()
+					return if isOpen() then Theme.motion.panelIn else Theme.motion.panelOut
+				end),
+			}),
+		},
 		LayerButton.Rim({
 			size = UDim2.new(0, LOOK.rim, 1, 0),
 			radius = RADIUS,

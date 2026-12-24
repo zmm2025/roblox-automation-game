@@ -98,8 +98,9 @@ local function Line(compact: boolean): any
 		local lane = NoticeLane.overScreen(HudLayout.of(compact).top, look.height, if panel then panel.top - 2 else 0)
 		return if lane.hidden then nil else lane
 	end
+	-- A phone's panel of layers opens where the line is, and the glow on a layer says which one it means.
 	local function present(): boolean
-		return Placed.guideShown() or over() ~= nil
+		return not Store.layersOpen() and (Placed.guideShown() or over() ~= nil)
 	end
 	-- How big it is drawn where it is: smaller where there is little room over the Shop's window.
 	local fit = Vide.source(1)

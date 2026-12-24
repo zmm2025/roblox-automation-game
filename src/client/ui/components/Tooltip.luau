@@ -29,6 +29,31 @@ local Tooltip = {}
 
 local current = Vide.source(nil :: Target?)
 
+-- The panels whose buttons' tooltips go under them.
+local panels: { [Instance]: boolean } = {}
+
+-- A Vide action for a panel full of buttons: a tooltip beside one of them would cover the others, so it goes under them
+-- all.
+function Tooltip.goUnder(): any
+	return Vide.action(function(object)
+		panels[object] = true
+		Vide.cleanup(function()
+			panels[object] = nil
+		end)
+	end)
+end
+
+local function panelOf(instance: Instance): GuiObject?
+	local at = instance.Parent
+	while at do
+		if panels[at] then
+			return at :: GuiObject
+		end
+		at = at.Parent
+	end
+	return nil
+end
+
 -- A Vide action that gives an instance a tooltip. Does nothing without any text.
 function Tooltip.attach(text: (string | () -> string?)?): any
 	return Vide.action(function(object)
@@ -40,7 +65,7 @@ function Tooltip.attach(text: (string | () -> string?)?): any
 		local function show(mouse: boolean)
 			local value = if type(text) == "function" then text() else text
 			if value and Store.inputMode() ~= "touch" then
-				current({ text = text, instance = instance, mouse = mouse })
+				current({ text = text, instance = instance, mouse = mouse, under = panelOf(instance) })
 			end
 		end
 		local function hide()
@@ -62,10 +87,9 @@ function Tooltip.attach(text: (string | () -> string?)?): any
 	end)
 end
 
--- Says something about a button for a moment, after it was pressed: by touch too, where nothing else brings one up. It
--- goes under the panel the button is in, so that it covers none of the buttons beside it.
-function Tooltip.tell(instance: GuiObject, panel: GuiObject, text: string, seconds: number)
-	local target: Target = { text = text, instance = instance, mouse = false, under = panel }
+-- Says something about a button for a moment, after it was pressed: by touch too, where nothing else brings one up.
+function Tooltip.tell(instance: GuiObject, text: string, seconds: number)
+	local target: Target = { text = text, instance = instance, mouse = false, under = panelOf(instance) }
 	current(target)
 	task.delay(seconds, function()
 		if Vide.untrack(current) == target then
