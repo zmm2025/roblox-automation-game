@@ -116,9 +116,12 @@ describe("Strings", function()
 	end)
 
 	it("keeps a tip to five words", function()
-		for id, text in Strings.tips :: { [string]: string } do
-			if wordCount(text) > TIP_WORDS then
-				error(`tips.{id} has {wordCount(text)} words: "{text}"`)
+		for id, words in Strings.tips :: { [string]: any } do
+			-- Some have words for each input. A key counts as one of them.
+			for _, text in if type(words) == "table" then words else { words } do
+				if wordCount(text) > TIP_WORDS then
+					error(`tips.{id} has {wordCount(text)} words: "{text}"`)
+				end
 			end
 		end
 	end)

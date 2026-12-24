@@ -43,12 +43,12 @@ export type GemState = {
 local Leads = {}
 
 local function step(id: string, target: Steps.Target?): Steps.Step
-	return { id = id, target = target, pick = nil, part = nil, anchor = nil }
+	return { id = id, target = target, pick = nil, place = nil, part = nil, anchor = nil }
 end
 
 local function build(id: string, part: string, target: Steps.Target): Steps.Step
 	local made = step(id, target)
-	made.pick = part
+	made.pick, made.place = part, part
 	return made
 end
 
@@ -78,7 +78,7 @@ function Leads.gem(state: GemState, held: string?): Steps.Step?
 		elseif state.line == "broken" then
 			if state.crackers > 0 then
 				-- One is built already: join the Geodes up to it rather than buy another.
-				return step("geode_line", "cracker")
+				return pick(build("geode_line", "belt", "cracker"))
 			elseif state.crackerPrice and state.cash >= state.crackerPrice and state.crackerSpot then
 				return pick(build("gem_cracker", "cracker", "crackerSpot"))
 			elseif state.crackerPrice and state.cash < state.crackerPrice then
@@ -91,7 +91,7 @@ function Leads.gem(state: GemState, held: string?): Steps.Step?
 		if state.crackerPath then
 			return pick(build("gem_join", "belt", "crackerPath"))
 		end
-		return step("gem_join", "cracker")
+		return pick(build("gem_join", "belt", "cracker"))
 	elseif state.cracked then
 		-- They know how now. The quest card says how far along they are.
 		return nil

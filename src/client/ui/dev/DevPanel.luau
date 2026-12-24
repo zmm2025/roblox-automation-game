@@ -263,9 +263,6 @@ local function Tab(): any
 			action = "ToggleDevPanel",
 			size = size.key,
 			LayoutOrder = 2,
-			Visible = function()
-				return Store.inputMode() == "mouse"
-			end,
 		}),
 	})
 end
