@@ -109,9 +109,12 @@ local COMPACT = {
 	useIcon = 34,
 }
 
--- A card that has nothing to show yet.
-local DARK: Theme.Fill =
-	{ top = Color3.fromHex("#2a2050"), bottom = Color3.fromHex("#1b1438"), lip = Color3.fromHex("#0f0a24") }
+-- The tile behind something not found yet: light enough for its dark shape to be seen.
+local UNFOUND: Theme.Fill = {
+	top = Theme.fills.white.lip,
+	bottom = Theme.fills.white.lip:Lerp(Theme.fills.panel.top, 0.3),
+	lip = Theme.fills.panel.bottom,
+}
 -- How see-through a family's strip is, and its edge: enough to group the cards, not enough to compete with them.
 local FAMILY_FILL = 0.72
 local FAMILY_EDGE = 0.15
@@ -189,6 +192,12 @@ return function(): any
 	end)
 	local function counts(): (number, number)
 		return Codex.count(Store.codexBook())
+	end
+
+	-- Whether anything of an item has been found.
+	local function isKnown(item: string): boolean
+		local card = cards()[item]
+		return card ~= nil and card.known
 	end
 
 	-- What the current quests ask for by name, as a key that only changes when they ask for something else.
@@ -675,7 +684,10 @@ return function(): any
 				Icon({
 					name = mark.symbol,
 					size = size * 0.8,
-					color = Theme.colors.track,
+					-- Dark on the light tile of a card with nothing found, light on the dark one of a card with something.
+					color = function()
+						return if isKnown(item) then Theme.fills.disabled.top else Theme.colors.track
+					end,
 					Visible = function()
 						return not found()
 					end,
@@ -719,8 +731,7 @@ return function(): any
 
 	local function Card(item: string, order: number): any
 		local function known(): boolean
-			local card = cards()[item]
-			return card ~= nil and card.known
+			return isKnown(item)
 		end
 		local function named(): boolean
 			return seen(item).named
@@ -750,7 +761,7 @@ return function(): any
 			radius = layout.card * 0.18,
 			lip = if layout == COMPACT then 3 else 5,
 			fill = function()
-				return if known() then Theme.fills.panelDeep else DARK
+				return if known() then Theme.fills.panelDeep else UNFOUND
 			end,
 			strokeColor = function()
 				return if isSelected() then Theme.colors.gold else Theme.colors.ink
@@ -1363,7 +1374,7 @@ return function(): any
 			face.Size = tileSize
 			face.radius = size * 0.22
 			face.lip = if compact then 2 else 4
-			face.fill = if itemSeen and itemSeen.found then Theme.fills.panel else DARK
+			face.fill = if itemSeen and itemSeen.found then Theme.fills.panel else UNFOUND
 			face.stroke = Theme.stroke.medium
 			face.tooltip = name
 			face.onActivated = function()
@@ -1380,7 +1391,10 @@ return function(): any
 				table.insert(face, Shape.fill(Theme.fills.orange))
 				table.insert(face, Shape.outline(Theme.stroke.medium))
 			else
-				table.insert(face, Shape.fill(Theme.fills.panel))
+				table.insert(
+					face,
+					Shape.fill(if itemSeen and itemSeen.found then Theme.fills.panel else UNFOUND)
+				)
 				table.insert(face, Shape.outline(Theme.stroke.thick, Theme.colors.gold))
 			end
 			tile = New("Frame")(face)
@@ -1610,7 +1624,21 @@ return function(): any
 				if state == "known" then
 					return ItemModel({ item = item :: string, size = layout.big, turn = spin })
 				end
-				return Icon({ name = item :: string, size = layout.big, imageColor = SILHOUETTE })
+				return New("Frame")({
+					Name = "Unfound",
+					Size = UDim2.fromScale(1, 1),
+					BackgroundColor3 = Theme.colors.white,
+					Shape.corner(layout.big * 0.18),
+					Shape.fill(UNFOUND),
+					Shape.outline(Theme.stroke.thick),
+					Icon({
+						name = item :: string,
+						size = layout.big * 0.82,
+						imageColor = SILHOUETTE,
+						AnchorPoint = Vector2.new(0.5, 0.5),
+						Position = UDim2.fromScale(0.5, 0.5),
+					}),
+				})
 			end
 			made[key] = picture
 			return picture

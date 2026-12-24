@@ -1,6 +1,7 @@
 --!strict
 -- Prints the shapes that icons drawn from shapes are made of, as JSON, for scripts/ui-contrast.mjs. Takes a JSON list of
--- { name, color? }, and gives a list of lists of shapes in the same order. Run from the repo's root.
+-- { name, color? }, and gives { icons, outline, leastOutline }: a list of lists of shapes in the same order, and how
+-- thick their outline is, as a share of the icon's size and in design pixels at the least. Run from the repo's root.
 
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
@@ -32,4 +33,4 @@ for index, icon in serde.decode("json", process.args[1]) do
 	end
 	drawn[index] = shapes
 end
-stdio.write(serde.encode("json", drawn))
+stdio.write(serde.encode("json", { outline = Icons.OUTLINE / 100, leastOutline = Icons.LEAST_OUTLINE, icons = drawn }))

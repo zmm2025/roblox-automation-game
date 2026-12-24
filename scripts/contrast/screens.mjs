@@ -654,9 +654,12 @@ export class Screens {
 	/** What a frame draws behind its children: [{ stops, alpha, known }], with alpha 0 for nothing and stops null if unknown. */
 	fillsOf(call, frame, known) {
 		return this.propsOf(call, frame, known).flatMap(({ value: props, known: answers }) => {
-			const alphas = this.source(props, "BackgroundTransparency").flatMap(({ node, frame: at }) => this.called(node, at, answers));
-			const alphasKnown = alphas.length > 0 ? alphas : [{ value: 0, known: answers }];
-			return alphasKnown.flatMap(({ value: hidden, known: now }) => {
+			const given = (name) => this.source(props, name).length > 0;
+			// A property that is given but has no value here is on a way that contradicts itself: it is dropped.
+			const alphas = given("BackgroundTransparency")
+				? this.property(props, "BackgroundTransparency", answers)
+				: [{ value: 0, known: answers }];
+			return alphas.flatMap(({ value: hidden, known: now }) => {
 				if (typeof hidden !== "number") return [{ stops: null, alpha: 0.5, known: now }];
 				const alpha = 1 - hidden;
 				if (alpha <= 0) return [{ stops: [], alpha: 0, known: now }];
@@ -665,9 +668,8 @@ export class Screens {
 					this.called(child.call.args[0], child.frame, child.known).flatMap(({ value, known: then }) => this.stopsOf(value, then)),
 				);
 				if (gradients.length > 0) return found.map((fill) => ({ ...fill, alpha }));
-				const colours = this.source(props, "BackgroundColor3").flatMap(({ node, frame: at }) => this.called(node, at, now));
-				if (colours.length === 0) return [{ stops: [], alpha: 0, known: now }];
-				return colours.map(({ value, known: then }) => ({ stops: isColour(value) ? [value] : null, alpha, known: then }));
+				if (!given("BackgroundColor3")) return [{ stops: [], alpha: 0, known: now }];
+				return this.property(props, "BackgroundColor3", now).map(({ value, known: then }) => ({ stops: isColour(value) ? [value] : null, alpha, known: then }));
 			});
 		});
 	}

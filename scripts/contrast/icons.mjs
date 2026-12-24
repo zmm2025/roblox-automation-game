@@ -24,12 +24,6 @@ const LEAST_PIECE = 0.002;
 const ENOUGH = 0.5;
 const GRADIENT_STEPS = 4;
 
-// Icons.OUTLINE as a share of the canvas, and the least the Icon component draws.
-const SHAPE_OUTLINE = 0.06;
-export const LEAST_SHAPE_OUTLINE = 1.5;
-/** How thick the outline of an icon drawn from shapes is, at a size in design pixels. */
-export const shapeOutline = (size) => Math.max(size * SHAPE_OUTLINE, LEAST_SHAPE_OUTLINE);
-
 /** The colours a gradient passes through, its two ends and between. */
 export function along(stops) {
 	if (stops.length !== 2) return stops;
@@ -163,11 +157,13 @@ export function drawArt(name, tint = [1, 1, 1]) {
 	const { colours, ringed } = readArt(name);
 	const tinted = colours.map(([colour, count]) => [colour.map((part, i) => part * tint[i]), count]);
 	const area = tinted.reduce((sum, [, count]) => sum + count, 0);
-	return { pieces: [{ area, colours: tinted }], ringed: ringed >= RINGED };
+	const piece = { area, colours: tinted };
+	const drowned = tint.some((part) => part < 1) && share(piece, INK) < ENOUGH;
+	return { pieces: [piece], ringed: ringed >= RINGED && !drowned };
 }
 
-/** An icon drawn from shapes to judge, at a size in design pixels. */
-export const drawShapes = (shapes, size) => ({ pieces: piecesOfShapes(shapes), outline: shapeOutline(size) });
+/** An icon drawn from shapes to judge, with its outline's thickness in design pixels. */
+export const drawShapes = (shapes, outline) => ({ pieces: piecesOfShapes(shapes), outline });
 
 // Judging ---------------------------------------------------------------------------------------------------------------
 
@@ -179,20 +175,22 @@ const mainColour = ({ colours }) => colours.reduce((most, next) => (next[1] > mo
 /**
  * The pieces of an icon that can't be seen on `behind` (a gradient's two ends, or one colour): [{ colour, against,
  * ratio, seen }], with its main colour, the colour behind that is worst for it and how much of the piece is seen there.
- * Over the 3D world (`behind` null), only an outline will do.
+ * Over the 3D world (`behind` null), only an outline will do. `fade` is what a see-through group does to a colour in it.
  */
-export function judgeIcon({ pieces, outline = 0, ringed = false }, behind) {
+export function judgeIcon({ pieces, outline = 0, ringed = false }, behind, fade = (colour) => colour) {
 	const faults = [];
-	for (const piece of pieces) {
-		const inOutline = (ringed || outline >= OUTLINE) && share(piece, INK) >= ENOUGH;
-		if (inOutline && (ringed || behind === null)) continue;
+	const ink = fade(INK);
+	for (const { area, colours } of pieces) {
+		const piece = { area, colours: colours.map(([colour, count]) => [fade(colour), count]) };
+		const inOutline = outline >= OUTLINE && share(piece, ink) >= ENOUGH;
+		if (ringed || (inOutline && behind === null)) continue;
 		const colour = mainColour(piece);
 		if (behind === null) {
 			faults.push({ colour, against: null, ratio: 1, seen: 0 });
 			continue;
 		}
 		const worst = along(behind)
-			.filter((against) => !(inOutline && contrast(INK, against) >= RATIOS.icon))
+			.filter((against) => !(inOutline && contrast(ink, against) >= RATIOS.icon))
 			.map((against) => ({ against, seen: share(piece, against) }))
 			.reduce((least, next) => (least === null || next.seen < least.seen ? next : least), null);
 		if (worst === null || worst.seen >= ENOUGH) continue;

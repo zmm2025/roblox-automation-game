@@ -17,7 +17,7 @@ export type Props = {
 	name: string | () -> string,
 	size: number,
 	-- Replaces the main colour of an icon drawn from shapes.
-	color: Color3?,
+	color: (Color3 | () -> Color3)?,
 	-- Tints an icon from the art, such as the white cargo_channel_dot. Can change.
 	imageColor: (Color3 | () -> Color3)?,
 	[any]: any,
@@ -104,7 +104,7 @@ local function draw(name: string, size: number, color: Color3?, tint: (Color3 | 
 	if color == nil and Atlas.has(art) then
 		return picture(art, tint)
 	end
-	local outline = math.max(size * OUTLINE, 1.5)
+	local outline = math.max(size * OUTLINE, Icons.LEAST_OUTLINE)
 	local outlines, fills = {}, {}
 	for _, shape in Icons.get(name, color) do
 		if shape.kind == "text" then
@@ -142,18 +142,22 @@ end
 
 return function(props: Props): any
 	local name = props.name
+	local color = props.color
 	local drawing: any
-	if type(name) == "function" then
-		-- Drawn again only when the name is another one, not each time what it is worked out from changes: drawing makes
-		-- new Instances.
-		local current = Vide.derive(function(): string
-			return name()
+	if type(name) == "function" or type(color) == "function" then
+		-- Drawn again only when the name or colour is another one, not each time what it is worked out from changes:
+		-- drawing makes new Instances.
+		local currentName = Vide.derive(function(): string
+			return if type(name) == "function" then name() else name
+		end)
+		local currentColor = Vide.derive(function(): Color3?
+			return if type(color) == "function" then color() else color
 		end)
 		drawing = function()
-			return draw(current(), props.size, props.color, props.imageColor)
+			return draw(currentName(), props.size, currentColor(), props.imageColor)
 		end
 	else
-		drawing = draw(name, props.size, props.color, props.imageColor)
+		drawing = draw(name, props.size, color, props.imageColor)
 	end
 	return New("Frame")(Props.forward(props, {
 		Name = "Icon",

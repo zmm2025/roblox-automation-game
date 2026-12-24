@@ -127,6 +127,7 @@ local function Logo(sizes: Sizes): any
 			AutomaticSize = if kern ~= 0 then Enum.AutomaticSize.None else Enum.AutomaticSize.X,
 			Size = UDim2.fromScale(0, 1),
 			Rotation = if index % 2 == 0 then 3 else -3,
+			-- contrast: a drop shadow behind the letter, which is read by its own outline.
 			Label({
 				Name = "Shadow",
 				Text = character,

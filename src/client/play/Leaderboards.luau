@@ -305,6 +305,7 @@ local function rowFrame(key: Key, row: Row, order: number, height: number): any
 					size = 15,
 					font = "body",
 					color = Theme.colors.muted,
+					stroke = 2,
 					TextXAlignment = Enum.TextXAlignment.Left,
 					TextTruncate = Enum.TextTruncate.AtEnd,
 					Size = UDim2.new(1, 0, 0, 18),

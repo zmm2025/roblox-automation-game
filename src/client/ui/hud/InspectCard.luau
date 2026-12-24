@@ -508,6 +508,7 @@ return function(
 						size = 15,
 						TextSize = small(15),
 						font = "bodyHeavy",
+						stroke = 2,
 						LayoutOrder = 2,
 						AutomaticSize = Enum.AutomaticSize.X,
 						Size = UDim2.fromScale(0, 1),
@@ -637,6 +638,7 @@ return function(
 					size = 15,
 					TextSize = small(15),
 					font = "bodyHeavy",
+					stroke = 2,
 					TextXAlignment = Enum.TextXAlignment.Left,
 					TextTruncate = Enum.TextTruncate.AtEnd,
 					-- Smaller rather than cut off, as "Level 3: 120 to 240/min" would be beside Pause.

@@ -16,9 +16,9 @@ import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
-import { contrast, fromHex, INK, judgeText, over, toHex } from "./contrast/colour.mjs";
+import { contrast, INK, judgeText, over, toHex } from "./contrast/colour.mjs";
 import { drawArt, drawShapes, judgeIcon } from "./contrast/icons.mjs";
-import { Screens, UNKNOWN, classOf, isColour, readSources, text } from "./contrast/screens.mjs";
+import { Screens, UNKNOWN, classOf, isColour, readSources } from "./contrast/screens.mjs";
 import { ROOT, ScriptError, main } from "./lib.mjs";
 
 const ALLOWED = /--\s*contrast:\s*(.+)/;
@@ -54,7 +54,8 @@ export class ContrastCheck {
 	/** Every pair in the UI: { kind, where, reason, ratio, needed, colour, against, note }. */
 	run() {
 		for (const script of this.screens.scripts.values()) {
-			if (!script.file.startsWith("src/client/")) continue;
+			// An icon's own letters are judged with the icon.
+			if (!script.file.startsWith("src/client/") || script.file === ICON) continue;
 			for (const call of script.calls) {
 				const name = classOf(call);
 				if (name === "TextLabel" || name === "TextButton") this.screens.follow(call, (way) => this.text(call, way));
@@ -202,13 +203,16 @@ export class ContrastCheck {
 		for (const use of uses) {
 			const art = aliases[use.name] ?? use.name;
 			const has = existsSync(path.join(ROOT, "assets", "source", "icons", `icon_${art}.png`));
-			if (has && (tinted[art] || use.color === null)) use.drawn = drawArt(art, use.color ?? use.tint ?? (tinted[art] ? null : WHITE) ?? WHITE);
+			if (has && (tinted[art] || use.color === null)) use.drawn = drawArt(art, use.color ?? use.tint ?? WHITE);
 			else shapes.push(use);
 		}
 		const drawings = readShapes(shapes);
-		for (const use of shapes) use.drawn = drawShapes(drawings.get(shapeKey(use)), use.size);
-		for (const { drawn, behind, name, size, made } of uses) {
-			const faults = judgeIcon(drawn, behind);
+		for (const use of shapes) {
+			const outline = Math.max(use.size * drawings.outline, drawings.leastOutline);
+			use.drawn = drawShapes(drawings.icons.get(shapeKey(use)), outline);
+		}
+		for (const { drawn, behind, fade, name, size, made } of uses) {
+			const faults = judgeIcon(drawn, behind, fade);
 			const at = `${size > 0 ? `${Math.round(size * 10) / 10} px` : "size not known"}`;
 			for (const { colour, against, ratio, seen } of faults) {
 				const note = `${name}, ${at}, ${Math.round(seen * 100)}% of it seen`;
@@ -234,15 +238,15 @@ export class ContrastCheck {
 						// Visible says when it shows at all.
 						const shown = screens.source(props, "Visible").reduce((when, { node }) => shownWhen(screens, when, node), four);
 						if (shown === null) continue;
-						for (const { behind, known: five } of backs) {
+						for (const { behind, known: five, fade } of backs) {
 							if (!screens.both(shown, five)) continue;
 							if (behind === undefined || color === UNKNOWN || tint === UNKNOWN) unsure();
 							else if (typeof name === "string") {
-								uses.push({ name, color, tint, size: typeof size === "number" ? size : 0, behind, made: way.made });
+								uses.push({ name, color, tint, size: typeof size === "number" ? size : 0, behind, fade, made: way.made });
 							} else {
 								unsure();
 								// Some item or machine: its art has an outline of its own, but its tint can drown it.
-								if (tint) uses.push({ name: "coin", color, tint, size: 0, behind, made: way.made });
+								if (tint) uses.push({ name: "coin", color, tint, size: 0, behind, fade, made: way.made });
 							}
 						}
 					}
@@ -263,10 +267,10 @@ function shownWhen(screens, known, node) {
 
 const shapeKey = ({ name, color }) => `${name} ${color ? toHex(color) : ""}`;
 
-/** The shapes of every icon drawn from them, read by running Icons.luau. */
+/** The shapes of every icon drawn from them, and how thick their outline is, read by running Icons.luau. */
 function readShapes(uses) {
 	const icons = [...new Map(uses.map((use) => [shapeKey(use), use])).entries()];
-	if (icons.length === 0) return new Map();
+	if (icons.length === 0) return { icons: new Map() };
 	const asked = icons.map(([, { name, color }]) => ({ name, color: color ? toHex(color) : undefined }));
 	const key = Object.keys(process.env).find((name) => name.toUpperCase() === "PATH") ?? "PATH";
 	const env = { ...process.env, [key]: [path.join(os.homedir(), ".rokit", "bin"), process.env[key]].join(path.delimiter) };
@@ -274,10 +278,11 @@ function readShapes(uses) {
 	const { status, stdout, stderr, error } = spawnSync("lune", args, { cwd: ROOT, encoding: "utf8", env });
 	if (error?.code === "ENOENT") throw new ScriptError("lune isn't installed. Run: rokit install");
 	if (status !== 0) throw new ScriptError(`Could not read the icons' shapes: ${stderr || error}`);
-	return new Map(JSON.parse(stdout).map((shapes, index) => [icons[index][0], shapes]));
+	const { icons: drawn, outline, leastOutline } = JSON.parse(stdout);
+	return { icons: new Map(drawn.map((shapes, index) => [icons[index][0], shapes])), outline, leastOutline };
 }
 
-export function describe({ where: at, note, colour, against, ratio, needed, against: _, kind }) {
+export function describe({ where: at, note, colour, against, ratio, needed, kind }) {
 	const on = against === null || against === undefined ? "the 3D world" : toHex(against);
 	return `${at}: ${kind === "icon" ? "" : "text, "}${note}: ${toHex(colour)} on ${on} is ${ratio.toFixed(2)} to 1, needs ${needed}`;
 }
@@ -310,5 +315,3 @@ async function report() {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main(report);
-void fromHex;
-void text;

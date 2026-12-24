@@ -23,6 +23,9 @@ type Draw = (main: Color3, dark: Color3, light: Color3) -> { Shape }
 local Icons = {
 	-- Every shape is outlined this thick, in the canvas's units, outside its edge.
 	OUTLINE = 6,
+	-- But never thinner than this, in design pixels: a thinner line is too faint to set a small white mark apart from a
+	-- bright button.
+	LEAST_OUTLINE = 2,
 }
 
 local function hex(code: string): Color3

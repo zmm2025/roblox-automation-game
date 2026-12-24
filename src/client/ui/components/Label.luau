@@ -23,9 +23,12 @@ export type Props = {
 	[any]: any,
 }
 
+-- Any thinner, and small white text can't be told from a bright button behind it.
+local LEAST_OUTLINE = 2
+
 return function(props: Props): any
 	local font = props.font or "display"
-	local stroke = props.stroke or (if font == "display" then math.clamp(props.size / 11, 1.5, 4.5) else 0)
+	local stroke = props.stroke or (if font == "display" then math.clamp(props.size / 11, LEAST_OUTLINE, 4.5) else 0)
 	local textSize: any = props.size
 	local room = props.shrink
 	if room then
