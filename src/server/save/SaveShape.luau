@@ -30,6 +30,8 @@ export type Data = {
 	-- server's clock. 0 for a new player.
 	offlineRate: number,
 	seenAt: number,
+	-- How many times it has been saved, which tells one save from the next: see ProfileSaves.
+	saves: number,
 	vault: Vault.State,
 	-- The Build bar's order, the notes and tips already had, and the floor they were last on: see rules/Remembered.
 	remembered: Remembered.State,
@@ -92,6 +94,7 @@ function SaveShape.blank(): Data
 		settings = Volumes.new() :: any,
 		offlineRate = 0,
 		seenAt = 0,
+		saves = 0,
 		vault = Vault.new(),
 		remembered = Remembered.new(),
 	}

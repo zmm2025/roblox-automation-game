@@ -323,6 +323,68 @@ describe("a save in a data store", function()
 		expect(walletOf(clouds).cash).toBe(500)
 	end)
 
+	-- Leaves with $900 while the data stores are down, having last been saved with $500. The last save is tried again
+	-- further and further apart, so there are seconds when the stores are back and it hasn't been.
+	local function leaveUnsaved(clouds: any, session: any)
+		local player = enter(session)
+		dataOf(session, player).wallet.cash = 500
+		saveNow(session, player)
+		session:run(1)
+		dataOf(session, player).wallet.cash = 900
+		clouds.isDown = true
+		session:leave(player)
+		session:run(8)
+		clouds.isDown = false
+		expect(walletOf(clouds).cash).toBe(500)
+	end
+
+	it("is as they left it when they come back before the last save got through", function()
+		local clouds: any = cloud.new()
+		local session = start({ cloud = clouds, quiet = true })
+		leaveUnsaved(clouds, session)
+		local again = enter(session, 1)
+		expect(dataOf(session, again).wallet.cash).toBe(900)
+		-- It is written at once, and the save from before can't undo what they do next.
+		expect(walletOf(clouds).cash).toBe(900)
+		dataOf(session, again).wallet.cash = 1000
+		saveNow(session, again)
+		session:run(60)
+		expect(walletOf(clouds).cash).toBe(1000)
+		session:leave(again)
+		session:run(2)
+		expect(dataOf(session, (enter(session, 1))).wallet.cash).toBe(1000)
+	end)
+
+	it("from another server since then is used instead of the one that didn't get through", function()
+		local clouds: any = cloud.new()
+		local a = start({ cloud = clouds, quiet = true })
+		local b = start({ cloud = clouds, quiet = true })
+		leaveUnsaved(clouds, a)
+		-- The first server is frozen all this while.
+		local there = b:join(1)
+		b:run(80)
+		expect(dataOf(b, there).wallet.cash).toBe(500)
+		dataOf(b, there).wallet.cash = 600
+		b:leave(there)
+		b:run(2)
+		expect(dataOf(a, (enter(a, 1))).wallet.cash).toBe(600)
+	end)
+
+	it("opens when they leave while it is opening, and come straight back", function()
+		local clouds: any = cloud.new()
+		local session = start({ cloud = clouds })
+		local player = enter(session)
+		dataOf(session, player).wallet.cash = 500
+		session:leave(player)
+		session:run(2)
+		local hasty = session:join(1)
+		session:run(0.1)
+		session:leave(hasty)
+		local again = enter(session, 1)
+		expect(again.kicked).toBe(nil)
+		expect(dataOf(session, again).wallet.cash).toBe(500)
+	end)
+
 	it("from a newer version of the game is left alone", function()
 		local clouds: any = cloud.new()
 		local session = start({ cloud = clouds, quiet = true })

@@ -4,6 +4,7 @@
 -- An open save. Only one server has it at a time.
 export type Session = {
 	-- What is saved: an empty table for a new player. Replace it or change it, and don't hold on to it after `ended`.
+	-- Raise its `saves` in `saving`, so that two saves can be told apart.
 	data: any,
 	-- Saves soon, and carries on.
 	save: () -> (),

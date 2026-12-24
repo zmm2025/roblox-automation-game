@@ -56,6 +56,7 @@ local function saving(player: Player)
 		PlayerData.saving:Fire(player, session.data)
 		FrameProbe.add("save.gather", os.clock() - start)
 		session.data.seenAt = PlayerData.now()
+		session.data.saves += 1
 	end
 end
 
