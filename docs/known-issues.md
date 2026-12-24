@@ -40,6 +40,8 @@ What is still open in v1, as of December 2026. Remove an entry when it is fixed 
 - **Other layers' floors are flat from afar:** only the open floors of the layer the player is in are drawn with relief. Floors on other layers, glimpsed across or down the shaft, keep the server's flat floor and pattern.
 - **Studio hung once with a playtest idle:** with every layer open, a factory on each and the relief drawn, Studio stopped answering for 20 s while nothing was being run, and the watchdog killed it. It did not happen again in the next playtest. The cause is not known.
 - **A very starved Studio can still be killed while healthy:** in one test with every processor taken and Studio at the lowest priority, it was silent for 70 s and then came back. The hang watch allows 60 s on a busy PC when Windows also calls Studio hung, which it did in 6 of 10 tries there. With Studio at the same priority as the load, the longest silence was 15 s.
+- **Consoles still show the chat window:** Roblox asks console games to turn it off, and the game only starts it closed. Decide this if consoles are offered; the rest of what publishing needs is in [Before publishing](before-publishing.md).
+- **Music starts by itself:** Roblox has a rule about sound that "automatically and endlessly plays", and its pages don't say whether background music counts. The owner needs to ask Roblox before publishing.
 
 ## Not tested
 
