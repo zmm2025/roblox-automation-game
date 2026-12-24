@@ -363,6 +363,41 @@ describe("commands", function()
 		expect(paused).toBe(true)
 	end)
 
+	it("show how far a paused machine has got with what it is finishing, then nothing", function()
+		local world = simkit.world(simkit.content(NODES), {
+			put("drill", 2, 9, E),
+			put("forge", 4, 9, E),
+			put("belt", 6, 10, E),
+		})
+		local forge = simkit.id(world, 4, 9)
+		local function look(): (string, number)
+			local status, progress = world:view(1, forge)
+			return status, progress
+		end
+		while select(2, look()) < 400 do
+			world:step()
+		end
+		local _, before = look()
+		world:apply(1, { kind = "Pause", id = forge, paused = true })
+		simkit.steps(world, 2)
+		local status, after = look()
+		expect(status).toBe("Paused")
+		expect(after > before).toBe(true)
+		simkit.steps(world, 30)
+		expect(pack(look())).toEqual(list("Paused", 0))
+	end)
+
+	it("free the floor that a lift no longer goes to when it turns round, and take the one it goes to now", function()
+		local world = simkit.world(simkit.content(), { put("lift", 5, 5, E, { floor = 2, config = 0 }) })
+		local lift = simkit.id(world, 5, 5, 2)
+		local function fits(floor: number): boolean
+			return (Placement.canPlace(world:placement(1), "belt", floor, 5, 5, N, 0))
+		end
+		expect({ fits(1), fits(2), fits(3) }).toEqual({ true, false, false })
+		expect((outcome(world, { kind = "Configure", id = lift, config = 1 }))).toBe("Ok")
+		expect({ fits(1), fits(2), fits(3) }).toEqual({ false, false, true })
+	end)
+
 	it("keep a lift where it is when it can't turn round", function()
 		local made, id = world()
 		-- Floor 1 has no floor above it.
@@ -376,6 +411,25 @@ describe("commands", function()
 		expect((outcome(made, { kind = "SetNextVariant", drillId = id.drill, variant = "shiny" }))).toBe("Ok")
 		local station = (made.plots[1].byId[id.drill] :: any).station
 		expect(station.nextVariant).toBe(3)
+	end)
+end)
+
+describe("a splitter", function()
+	it("with nowhere to send an item says so at every machine that has no use for it", function()
+		local world = simkit.world(simkit.content({ { x = 2, z = 9, item = "coal" } }), {
+			put("drill", 2, 9, E),
+			put("belt", 4, 10, E),
+			put("splitter", 5, 10, E),
+			put("forge", 6, 9, E),
+			put("forge", 4, 8, N),
+			put("forge", 5, 11, S),
+		})
+		simkit.steps(world, 100)
+		expect(simkit.refusing(world)).toEqual({
+			"forge on 1 at 4, 8 can't use coal",
+			"forge on 1 at 5, 11 can't use coal",
+			"forge on 1 at 6, 9 can't use coal",
+		})
 	end)
 end)
 
