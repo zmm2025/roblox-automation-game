@@ -259,7 +259,7 @@ local function change(self: Draft, command: Types.Command): string
 		if self.clears >= MAX_CLEARS then
 			return RATE_LIMITED
 		end
-		set(self, self, "clears", self.clears + 1)
+		set(self, self :: any, "clears", self.clears + 1)
 	end
 	if command.kind == "ClearBelt" or command.kind == "Pause" then
 		-- The simulation refuses one on the wrong kind of building, at no cost.
