@@ -81,6 +81,31 @@ describe("a Forge put beside the line", function()
 		expect(cellsOf(mark.path)).toBe("11,19 10,19 10,18 9,18 8,18 8,19")
 	end)
 
+	it("is given ore by a way that its own bars don't get onto", function()
+		-- The way went over 5,15, in front of the Forge: the bars came back in, the card had that Belt taken off, and marked
+		-- the same way again.
+		local world = walk.world()
+		local entries: kit.Entries = { { "drill", 6, 16, kit.W }, { "forge", 4, 13, S }, { "belt", 4, 12, S } }
+		for z = 15, 21 do
+			table.insert(entries, { "belt", 4, z, S } :: { any })
+		end
+		for x = 4, 9 do
+			table.insert(entries, { "belt", x, 22, E } :: { any })
+		end
+		local commands: { any } = {}
+		for _, at in entries do
+			table.insert(
+				commands,
+				{ kind = "Place", typeId = at[1], floor = 1, x = at[2], z = at[3], rot = at[4], tier = 1 }
+			)
+		end
+		kit.apply(world, commands)
+		local walked = walk.follow(world, 4, 3, function(free): any
+			return free[1]
+		end)
+		expect(table.find(walked.steps, "clash_part")).toBe(nil)
+	end)
+
 	it("doesn't take the way from one that has ore and nowhere to send its bars", function()
 		-- The left Forge has ore and no way out. The one by the Core has neither, and a shorter way.
 		local preview = kit.preview({

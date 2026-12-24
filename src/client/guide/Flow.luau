@@ -203,16 +203,21 @@ end
 
 -- The shortest way for a belt from one of some empty cells to somewhere, where there's room for one, with as few bends as
 -- it can. `isEnd` is asked about each building beside the way, and the way in to it. The last cell is the one it ends at.
+-- `closed` is the cells it can't go over.
 -- `rest` is as for Flow.forgeSpot.
 local function wayTo(
 	preview: Preview.Preview,
 	floor: number,
 	starts: { Goods.Gap },
 	isEnd: (there: Preview.Building, dir: number) -> boolean,
+	closed: { [number]: boolean }?,
 	rest: (() -> ())?
 ): { Cell }?
 	local function isFree(x: number, z: number): boolean
-		return Grid.inBounds(x, z) and (Spot.check(preview, "belt", floor, x, z, SOUTH))
+		if not Grid.inBounds(x, z) or (closed and closed[Grid.cell(x, z)]) then
+			return false
+		end
+		return (Spot.check(preview, "belt", floor, x, z, SOUTH))
 	end
 	-- The cell that each one was got to from, and the way it was going.
 	local from: { [number]: number } = {}
@@ -278,6 +283,19 @@ local function wayFrom(
 	busy: { [Preview.Building]: boolean }?,
 	rest: (() -> ())?
 ): { Cell }?
+	-- On the way into a forge, a belt in front of one would bring its bars back in.
+	local closed: { [number]: boolean } = {}
+	if into then
+		preview:each(function(building)
+			if building.floor == floor and building.typeId == FORGE then
+				for _, start in Trace.ahead(preview, building) do
+					if Grid.inBounds(start.x, start.z) then
+						closed[Grid.cell(start.x, start.z)] = true
+					end
+				end
+			end
+		end)
+	end
 	local known: { [Preview.Building]: { [number]: boolean } } = {}
 	local function leads(there: Preview.Building, dir: number): boolean
 		for _, item in items do
@@ -303,7 +321,7 @@ local function wayFrom(
 		end
 		return found
 	end
-	return wayTo(preview, floor, starts, isEnd, rest)
+	return wayTo(preview, floor, starts, isEnd, closed, rest)
 end
 
 -- Where a line stops, for when there is no way to show for a belt: it ends at a rock or the edge of the floor, or runs
@@ -427,7 +445,8 @@ local function turnOf(preview: Preview.Preview, floor: number, survey: Survey, t
 		add(stop.from)
 		add(there)
 	end
-	for _, building in if isForge then survey.forges else survey.loose do
+	local rest: { Preview.Building } = if isForge then survey.forges else survey.loose
+	for _, building in rest do
 		-- One that is as good as at the Core only needs ore.
 		add(if building ~= survey.hungry then building else nil)
 	end
