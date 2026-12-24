@@ -24,7 +24,7 @@ local STUBS = {
 }
 
 -- A player with one running Forge, whose messages take a tenth of a second each way.
-local function start(): (any, any, () -> any)
+local function start(): (any, any, () -> any, any)
 	local session = place.start({ latency = 0.1, clientStubs = STUBS })
 	local player = session:join()
 	session:run(1)
@@ -34,7 +34,7 @@ local function start(): (any, any, () -> any)
 	local function forge(): any
 		return sim.world():buildingAt(1, 1, 5, 5)
 	end
-	return session, player.client("src/client/build/Orders"), forge
+	return session, player.client("src/client/build/Orders"), forge, player
 end
 
 describe("Orders", function()
@@ -183,6 +183,69 @@ describe("a pause on its way", function()
 			expect(orders.owed()).toBe(0)
 		end
 		expect(wrong).toEqual({})
+	end)
+
+	-- A plot with a fast Geode Cracker stands still when the luck for a craft is late: see Mirror.
+	it("stays when its factory waits for late luck, whenever it is pressed", function()
+		local S = simkit.S
+		local wrong, longest, waitedAtPress = {}, 0, 0
+		for _, late in { 0.6, 1 } do
+			local session, orders, forge, player = start()
+			local sim = session.server("src/server/sim/SimService")
+			sim.unlockFloor(1, 2)
+			local line = {
+				simkit.put("drill", 16, 1, S, { floor = 2, tier = 3 }),
+				simkit.put("cracker", 16, 3, S, { floor = 2, tier = 3 }),
+				simkit.put("cash_portal", 16, 5, S, { floor = 2 }),
+			}
+			expect(#sim.place(1, line)).toBe(0)
+			session:run(20)
+			local client = player.client("src/client/sim/SimClient")
+			local cracker = sim.world():buildingAt(1, 2, 16, 3).id
+			local last, still = -1, 0
+			local function watch()
+				local tick = client.stats().plots[1].tick
+				still = if tick == last then still + 1 / 60 else 0
+				last = tick
+				longest = math.max(longest, still)
+			end
+			for i = 0, 11 do
+				-- The Forge, and the Cracker that is waited for.
+				local id = if i % 2 == 0 then forge().id else cracker
+				session.options.latency = late
+				session:run(0.3, watch)
+				session.options.latency = 0.1
+				-- Until it has stood still for a while, longer each time. A tick takes 0.1 s.
+				for _ = 1, 90 do
+					if still > 0.14 + i / 60 then
+						waitedAtPress += 1
+						break
+					end
+					session:run(1 / 60, watch)
+				end
+				local pressed = orders.togglePause(id)
+				local missing = 0
+				session:run(4, function()
+					watch()
+					missing += if orders.isPaused(id) == pressed then 0 else 1 / 60
+				end)
+				if missing > 0 then
+					table.insert(wrong, `press {i} at {late} s was gone for {missing} s`)
+				end
+				expect(sim.world():building(1, id).paused).toBe(pressed)
+				expect(client.world():building(1, id).paused).toBe(pressed)
+				expect(orders.owed()).toBe(0)
+				-- Set going again.
+				if pressed then
+					orders.togglePause(id)
+				end
+				session:run(6)
+			end
+		end
+		expect(wrong).toEqual({})
+		-- It did stand still, and most of the presses came while it did.
+		expect(longest > 0.3).toBe(true)
+		expect(waitedAtPress >= 12).toBe(true)
 	end)
 
 	it("stays when the server stops for 2 s, whenever it is pressed", function()

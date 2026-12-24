@@ -184,7 +184,9 @@ function uikit.new(stubs: { [string]: any }?): any
 		return signalOf(core, `{name} changed`)
 	end
 	function methods.IsA(core: Core, class: string): boolean
-		return core.class == class or (class == "GuiObject" and core.properties.Size ~= nil)
+		return core.class == class
+			or (class == "GuiObject" and core.properties.Size ~= nil)
+			or (class == "LayerCollector" and core.class == "ScreenGui")
 	end
 	function methods.IsDescendantOf(core: Core, other: any): boolean
 		local at = core.parent

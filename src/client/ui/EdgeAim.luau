@@ -253,6 +253,11 @@ function EdgeAim.way(
 	return { x = x / length, y = y / length }
 end
 
+-- Whether something `wide` by `tall` about a point lies over a box.
+function EdgeAim.isOver(box: Box, x: number, y: number, wide: number, tall: number): boolean
+	return x + wide / 2 > box.left and x - wide / 2 < box.right and y + tall / 2 > box.top and y - tall / 2 < box.bottom
+end
+
 -- What HudLayout says of where the HUD is: a HudLayout.Placed.
 export type Hud = {
 	cash: Box,

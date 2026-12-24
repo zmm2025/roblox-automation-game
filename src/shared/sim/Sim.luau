@@ -24,16 +24,20 @@ export type World = typeof(setmetatable(
 	{} :: {
 		catalog: Catalog.Catalog,
 		plots: { [PlotId]: Plot },
+		isLive: boolean,
 	},
 	World
 ))
 
 local Sim = {}
 
-function Sim.new(content: Types.Content): World
+-- A world with no plots. In one that `isLive`, a plot's seed decides no rolls by itself: each tick has luck of its own.
+-- See World.step.
+function Sim.new(content: Types.Content, isLive: boolean?): World
 	return setmetatable({
 		catalog = Catalog.of(content),
 		plots = {} :: { [PlotId]: Plot },
+		isLive = isLive == true,
 	}, World)
 end
 
@@ -45,7 +49,8 @@ local function plotOf(world: World, plotId: PlotId): Plot
 	return plot
 end
 
-local function stepPlot(plot: Plot)
+local function stepPlot(plot: Plot, luck: number?)
+	plot.luck = luck
 	if #plot.queue > 0 then
 		Commands.run(plot)
 	end
@@ -59,7 +64,7 @@ end
 
 function World.addPlot(self: World, plotId: PlotId, seed: number)
 	assert(self.plots[plotId] == nil, "that plot already exists")
-	self.plots[plotId] = Model.newPlot(self.catalog, seed // 1 % 2 ^ 32)
+	self.plots[plotId] = Model.newPlot(self.catalog, seed // 1 % 2 ^ 32, self.isLive)
 end
 
 function World.removePlot(self: World, plotId: PlotId)
@@ -70,14 +75,49 @@ function World.apply(self: World, plotId: PlotId, command: Types.Command)
 	table.insert(plotOf(self, plotId).queue, command)
 end
 
-function World.step(self: World)
+-- Runs a tick on every plot. `luck` is the tick's own random number, any 32 bits, which with a plot's seed decides what
+-- is rolled on it. Without it, the seed decides alone, except in a live world: there a roll stays open, and the plot goes
+-- on without knowing what it came to until World.settle.
+function World.step(self: World, luck: number?)
 	for _, plot in self.plots do
-		stepPlot(plot)
+		stepPlot(plot, luck)
 	end
 end
 
-function World.stepPlot(self: World, plotId: PlotId)
-	stepPlot(plotOf(self, plotId))
+function World.stepPlot(self: World, plotId: PlotId, luck: number?)
+	stepPlot(plotOf(self, plotId), luck)
+end
+
+-- Whether anything was rolled on the plot's last tick.
+function World.hasRolled(self: World, plotId: PlotId): boolean
+	local plot = plotOf(self, plotId)
+	return plot.tick > 0 and plot.rolledAt == plot.tick
+end
+
+-- Tells a plot the luck of a tick that it ran without. `tick` is one of the plot's own.
+function World.settle(self: World, plotId: PlotId, tick: number, luck: number)
+	Step.settle(plotOf(self, plotId), tick, luck)
+end
+
+-- The plot's first tick with a roll that is still open, or nil.
+function World.firstOpen(self: World, plotId: PlotId): number?
+	return Step.firstOpen(plotOf(self, plotId))
+end
+
+-- Whether something could be made on the next tick whose roll is still open.
+function World.needsLuck(self: World, plotId: PlotId): boolean
+	return Step.needsLuck(plotOf(self, plotId))
+end
+
+-- Whether something will surely be rolled on the next tick that could be made on it too, so that it can't be run without
+-- its own luck.
+function World.needsNextLuck(self: World, plotId: PlotId): boolean
+	return Step.rollsAndMakes(plotOf(self, plotId))
+end
+
+-- Whether anything was made whose roll was still open. It may be the wrong item.
+function World.hasGuessed(self: World, plotId: PlotId): boolean
+	return plotOf(self, plotId).hasGuessed
 end
 
 function World.tick(self: World, plotId: PlotId): number
@@ -115,7 +155,7 @@ function World.snapshot(self: World, plotId: PlotId): buffer
 end
 
 function World.restore(self: World, plotId: PlotId, snapshot: buffer)
-	self.plots[plotId] = State.load(self.catalog, snapshot)
+	self.plots[plotId] = State.load(self.catalog, snapshot, self.isLive)
 end
 
 -- A plot's buildings, in the order they were placed.

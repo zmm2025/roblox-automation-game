@@ -20,6 +20,8 @@ export type Props = {
 	-- Whether to show the notification dot, and the number on it.
 	dot: (() -> boolean)?,
 	count: (() -> number)?,
+	-- Where its middle goes, instead of on the top right corner.
+	dotAt: UDim2?,
 	tooltip: (string | () -> string?)?,
 	disabled: (() -> boolean)?,
 	breathe: (() -> boolean)?,
@@ -75,7 +77,7 @@ return function(props: Props): any
 				ZIndex = 4,
 			})
 			else nil,
-		if props.dot then Badge({ shown = props.dot, count = props.count }) else nil,
+		if props.dot then Badge({ shown = props.dot, count = props.count, Position = props.dotAt }) else nil,
 		Props.children(props),
 	}))
 end

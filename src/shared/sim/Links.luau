@@ -239,6 +239,15 @@ local function sequence(nodes: { Node }): { Node }
 	return order
 end
 
+local function canRoll(building: Building): boolean
+	for _, recipe in building.def.recipes do
+		if recipe.rolls then
+			return true
+		end
+	end
+	return false
+end
+
 function Links.rebuild(plot: Plot)
 	local list: { Building } = {}
 	local bridges: { Building } = {}
@@ -258,6 +267,7 @@ function Links.rebuild(plot: Plot)
 
 	local nodes: { Node } = {}
 	local generators: { Station } = {}
+	local rollers: { Station } = {}
 	for _, channel in plot.channels do
 		reset(channel :: any)
 		channel.launchers = {}
@@ -278,6 +288,8 @@ function Links.rebuild(plot: Plot)
 			reset(station :: any)
 			if station.op == Model.GENERATOR then
 				table.insert(generators, station)
+			elseif station.op == Model.MACHINE and canRoll(building) then
+				table.insert(rollers, station)
 			end
 			if station.op ~= Model.SELLER then
 				table.insert(nodes, station :: any)
@@ -306,6 +318,7 @@ function Links.rebuild(plot: Plot)
 	plot.list = list
 	plot.order = sequence(nodes)
 	plot.generators = generators
+	plot.rollers = rollers
 	plot.dirty = false
 end
 

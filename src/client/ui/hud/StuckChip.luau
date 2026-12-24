@@ -18,6 +18,7 @@ local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Stuck = require(script.Parent.Parent.Parent.play.Stuck)
 local StuckLine = require(script.Parent.Parent.Parent.play.StuckLine)
 local Theme = require("../Theme")
+local TouchArea = require("../components/TouchArea")
 local Visuals = require(ReplicatedStorage.Shared.content.Visuals)
 
 export type Props = {
@@ -94,25 +95,33 @@ function StuckChip.View(props: Props): any
 				end,
 			}, info),
 		}),
-		New("UIPadding")({
-			PaddingLeft = UDim.new(0, height * 0.22),
-			PaddingRight = UDim.new(0, height * 0.42),
-		}),
-		New("UIListLayout")({
-			FillDirection = Enum.FillDirection.Horizontal,
-			VerticalAlignment = Enum.VerticalAlignment.Center,
-			Padding = UDim.new(0, height * 0.18),
-			SortOrder = Enum.SortOrder.LayoutOrder,
-		}),
-		Icon({ name = "stuck", size = height * 0.82, LayoutOrder = 1 }),
-		Label({
-			Text = function()
-				return StuckChip.texts()[1]
-			end,
-			size = height * 0.5,
+		TouchArea.attach({ onActivated = StuckLine.show }),
+		-- In a frame of its own, so that the area that takes touches isn't laid out with it.
+		New("Frame")({
+			Name = "Inside",
+			BackgroundTransparency = 1,
 			AutomaticSize = Enum.AutomaticSize.X,
 			Size = UDim2.fromScale(0, 1),
-			LayoutOrder = 2,
+			New("UIPadding")({
+				PaddingLeft = UDim.new(0, height * 0.22),
+				PaddingRight = UDim.new(0, height * 0.42),
+			}),
+			New("UIListLayout")({
+				FillDirection = Enum.FillDirection.Horizontal,
+				VerticalAlignment = Enum.VerticalAlignment.Center,
+				Padding = UDim.new(0, height * 0.18),
+				SortOrder = Enum.SortOrder.LayoutOrder,
+			}),
+			Icon({ name = "stuck", size = height * 0.82, LayoutOrder = 1 }),
+			Label({
+				Text = function()
+					return StuckChip.texts()[1]
+				end,
+				size = height * 0.5,
+				AutomaticSize = Enum.AutomaticSize.X,
+				Size = UDim2.fromScale(0, 1),
+				LayoutOrder = 2,
+			}),
 		}),
 	}))
 end

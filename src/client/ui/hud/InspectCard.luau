@@ -644,7 +644,10 @@ return function(
 					end,
 					TextXAlignment = Enum.TextXAlignment.Left,
 					Position = UDim2.fromOffset(KEY_ROOM + 42, 0),
-					Size = UDim2.new(1, -KEY_ROOM - 42, 0.55, 0),
+					-- Max Level has no line under it, so it takes the button's whole height and sits in the middle.
+					Size = function()
+						return UDim2.new(1, -KEY_ROOM - 42, if offerState() == "top" then 1 else 0.55, 0)
+					end,
 				}),
 				Label({
 					Name = "Price",

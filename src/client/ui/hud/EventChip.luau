@@ -26,6 +26,7 @@ local Text = require(ReplicatedStorage.Shared.util.Text)
 local Theme = require("../Theme")
 local TopRow = require("../TopRow")
 local Tooltip = require("../components/Tooltip")
+local TouchArea = require("../components/TouchArea")
 local Travel = require(script.Parent.Parent.Parent.play.Travel)
 
 export type Props = {
@@ -46,8 +47,9 @@ local ICONS: { [string]: string } = {
 
 -- The events that happen on the Top Level.
 local ON_RIM: { [string]: boolean } = { giantGeode = true }
--- The size of the button's word, as a share of the chip's height.
+-- The size of the button's word and of the tally's, as a share of the chip's height, and the smallest they are.
 local GO_TEXT = 0.45
+local LEAST_TEXT = 13
 
 local function kind(): string?
 	local event = Store.event()
@@ -79,9 +81,18 @@ function EventChip.hasGo(): boolean
 	return goesToEvent() or Travel.isAway()
 end
 
+local function goText(height: number): number
+	return math.max(height * GO_TEXT, LEAST_TEXT)
+end
+
+-- Whether that is bigger than the chip's height makes it, as on a phone.
+local function raised(height: number): boolean
+	return height * GO_TEXT < LEAST_TEXT
+end
+
 -- How wide the button's word is: room for the longer of Go and Home, so that the chip is the same width for both.
 local function goWord(height: number): number
-	local size = height * GO_TEXT
+	local size = goText(height)
 	return math.ceil(math.max(Measure.text(Strings.events.go, size), Measure.text(Strings.travel.home, size)))
 end
 
@@ -119,7 +130,7 @@ end
 
 -- How wide the tally's pill is, as text and padding, at a chip's height.
 local function tallyWidth(text: string, height: number): number
-	return math.ceil(Measure.text(text, height * 0.45)) + height * 0.5
+	return math.ceil(Measure.text(text, goText(height))) + height * 0.5
 end
 
 -- How big it is in each form, for TopRow.
@@ -143,6 +154,15 @@ function EventChip.forms(height: number): { TopRow.Form }
 			{ width = HudLayout.chipWidth(height, widths, if go then goWord(height) else nil), height = height }
 	end
 	return forms
+end
+
+-- Rides up to the event, or home.
+local function go()
+	if goesToEvent() then
+		Travel.go(Travel.RIM, true)
+	else
+		Travel.home()
+	end
 end
 
 function EventChip.View(props: Props): any
@@ -203,13 +223,8 @@ function EventChip.View(props: Props): any
 				Position = UDim2.fromScale(1, 0),
 				Size = UDim2.fromOffset(HudLayout.chipButton(height, goWord(height)), height * 0.8),
 				BackgroundColor3 = Theme.colors.white,
-				Activated = function()
-					if goesToEvent() then
-						Travel.go(Travel.RIM, true)
-					else
-						Travel.home()
-					end
-				end,
+				Activated = go,
+				TouchArea.attach({ onActivated = go }),
 				Anchors.set("eventGo"),
 				Tooltip.attach(function()
 					Store.event()
@@ -226,13 +241,14 @@ function EventChip.View(props: Props): any
 						Store.event()
 						return if goesToEvent() then Strings.events.go else Strings.travel.home
 					end,
-					size = height * GO_TEXT,
-					fit = true,
+					size = goText(height),
+					-- The button is as wide as the word. Fitted to it, a phone's would come out a size smaller.
+					fit = not raised(height),
 					-- Inset, so that a long word such as "Go to Top Level" keeps clear of the button's edge.
 					AnchorPoint = Vector2.new(0.5, 0.5),
 					Position = UDim2.fromScale(0.5, 0.5),
-					Size = UDim2.new(1, -height * 0.4, 0.8, 0),
-					New("UITextSizeConstraint")({ MaxTextSize = height * GO_TEXT }),
+					Size = UDim2.new(1, -height * 0.4, if raised(height) then 1 else 0.8, 0),
+					New("UITextSizeConstraint")({ MaxTextSize = goText(height) }),
 				}),
 			}),
 		}),
@@ -256,7 +272,7 @@ function EventChip.View(props: Props): any
 				Text = function()
 					return EventChip.tally(form()) or ""
 				end,
-				size = height * 0.45,
+				size = goText(height),
 				Size = UDim2.fromScale(1, 1),
 			}),
 		}),
