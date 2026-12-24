@@ -117,6 +117,76 @@ describe("after the server stops for a while", function()
 	end
 end)
 
+describe("a slow connection", function()
+	-- Builds one belt every 1.5 s for a minute, and returns how often the client fetched its plot in that time.
+	local function build(session: place.Session, simClient: any, buildClient: any, row: number): number
+		local before = simClient.stats().resyncs
+		for i = 1, 40 do
+			buildClient.place(put("belt", 1 + i % 20, row + i // 20, E))
+			session:run(1.5)
+		end
+		return simClient.stats().resyncs - before
+	end
+
+	for _, seconds in { 1, 1.5 } do
+		it(`of {seconds} s each way stops fetching the plot again and again`, function()
+			local session = place.start({ latency = seconds, jitter = 0.04, quiet = true })
+			local _, simClient, buildClient = newPlayer(session)
+			session:run(5)
+			-- While it finds the delay it needs.
+			build(session, simClient, buildClient, 1)
+			expect(build(session, simClient, buildClient, 5)).toBe(0)
+			session:run(10)
+			local stats = simClient.stats()
+			expect(stats.delay > 8 and stats.delay <= 20).toBe(true)
+			expect(stats.plots[1].lastCheck.mine).toBe(stats.plots[1].lastCheck.server)
+			expect(stats.serverTick - stats.plots[1].lastCheck.tick < 100).toBe(true)
+			expect(#simClient.layout(1)).toBe(#session.server(SIM_SERVICE).layout(1))
+			-- And it comes back once the connection is quick.
+			session.options.latency = 0.08
+			session:run(200)
+			expect(simClient.stats().delay).toBe(3)
+		end)
+	end
+
+	-- The least a message takes, and how much longer it may take.
+	for _, line in { { 0.08, 0.04 }, { 0.3, 0.04 }, { 0.71, 0.04 }, { 0.75, 0 } } do
+		local latency, jitter = line[1], line[2]
+		it(`isn't one of {latency} s each way and up to {jitter} s more, when the server stops`, function()
+			-- The delay on every frame, with `slowest` as the furthest it may go, and which of them was the first after
+			-- the stop.
+			local function delays(seconds: number, slowest: number): ({ number }, number)
+				local session = place.start({ latency = latency, jitter = jitter, quiet = true })
+				local player, simClient, buildClient = newPlayer(session)
+				player.client("src/shared/net/SyncConfig").DELAY.slowest = slowest
+				local list = {}
+				local function note()
+					table.insert(list, simClient.stats().delay)
+				end
+				session:run(20, note)
+				local first = #list + 1
+				hang(session, seconds)
+				for i = 1, 60 do
+					buildClient.place(put("belt", 1 + i % 20, 1 + i // 20, E))
+					session:run(1, note)
+				end
+				return list, first
+			end
+			for _, seconds in { 1, 2, 4, 10, 30 } do
+				local list, first = delays(seconds, 20)
+				local most = 0
+				for _, delay in list do
+					most = math.max(most, delay)
+				end
+				expect(most <= 8).toBe(true)
+				expect(list[#list] <= list[first - 1]).toBe(true)
+				-- The same on every frame as when nobody could go further.
+				expect(list).toEqual((delays(seconds, 8)))
+			end
+		end)
+	end
+end)
+
 describe("a plot seen from far away", function()
 	it("gets its new floors as they open, before anything is built", function()
 		local session = place.start(LAG)

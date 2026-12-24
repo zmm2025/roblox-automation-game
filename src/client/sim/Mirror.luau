@@ -96,7 +96,8 @@ end
 -- Takes the plot's state at the end of a tick.
 function Mirror.hearSnapshot(self: Mirror, tick: number, data: buffer)
 	local ahead = tick - (self.tick or tick)
-	if ahead <= 0 or ahead > SyncConfig.DELAY.most then
+	-- Further on than any delay, and this copy has fallen behind.
+	if ahead <= 0 or ahead > SyncConfig.DELAY.slowest then
 		load(self, tick, data)
 	else
 		-- What is on screen will get there in a moment, and switching then doesn't show.

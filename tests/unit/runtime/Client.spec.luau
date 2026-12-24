@@ -97,7 +97,7 @@ describe("advance", function()
 end)
 
 describe("DelayControl", function()
-	local LIMITS = { start = 4, least = 3, most = 8 }
+	local LIMITS = { start = 4, least = 3, most = 8, slowest = 20 }
 
 	-- Runs for some seconds with a message every second.
 	local function listen(delay: any, from: number, seconds: number, age: number)
@@ -123,10 +123,38 @@ describe("DelayControl", function()
 		expect(delay.ticks).toBe(5)
 		listen(delay, 1, 8, 5.2)
 		expect(delay.ticks).toBe(7)
-		listen(delay, 9, 8, 50)
+		listen(delay, 9, 8, 7.9)
 		expect(delay.ticks).toBe(8)
 		listen(delay, 17, 100, 1.5)
 		expect(delay.ticks).toBe(3)
+	end)
+
+	it("goes past the most only for messages that keep being too slow for it", function()
+		local delay = DelayControl.new(LIMITS, 3, 0)
+		-- Two slow seconds at a time, however slow and however often.
+		for i = 0, 19 do
+			listen(delay, i * 3, 2, 50)
+			listen(delay, i * 3 + 2, 1, 1)
+		end
+		expect(delay.ticks).toBe(8)
+		listen(delay, 60, 30, 10.2)
+		expect(delay.ticks).toBe(11)
+		listen(delay, 90, 100, 10.2)
+		expect(delay.ticks).toBe(11)
+		listen(delay, 190, 30, 50)
+		expect(delay.ticks).toBe(20)
+		listen(delay, 220, 200, 1)
+		expect(delay.ticks).toBe(3)
+	end)
+
+	it("stays past the most when plots are fetched again", function()
+		local delay = DelayControl.new(LIMITS, 3, 0)
+		listen(delay, 0, 40, 14.5)
+		expect(delay.ticks).toBe(15)
+		for second = 41, 46 do
+			delay:resynced(second)
+		end
+		expect(delay.ticks).toBe(15)
 	end)
 
 	it("hardly moves for one slow moment", function()
