@@ -367,6 +367,11 @@ describe("server events", function()
 		expect(mine ~= nil and theirs ~= nil).toBe(true)
 		expect(ledge).toBe(Content.events.meteor.perLedge)
 		expect(#last(heard.world, "Strikes").strikes).toBe(#state.strikes)
+		-- Each says when it goes: with the event, on the clock the event's own times are on.
+		local ends = last(heard.world, "Schedule").endsAt
+		for _, strike in last(heard.world, "Strikes").strikes do
+			expect(math.abs(strike.endsAt - ends) < 0.01).toBe(true)
+		end
 
 		-- Someone else's is out of bounds.
 		standAt(other, mine.x, mine.y, mine.z)
@@ -514,6 +519,9 @@ describe("server events", function()
 		expect(strikes ~= nil).toBe(true)
 		expect(#strikes.strikes).toBe(1)
 		expect(strikes.strikes[1].plot).toBe(session.plots.getPlot(player))
+		-- It goes by itself, with no event running: its own two minutes from when it fell.
+		local left = strikes.strikes[1].endsAt - session.now
+		expect(left > 0 and left <= Content.events.miniMeteor.lifeSeconds).toBe(true)
 		expect(dataOf(session, player).progress.miniMeteor).toBe(true)
 		local mini = strikes.strikes[1].id
 		session:run(Content.events.miniMeteor.lifeSeconds + 1)

@@ -108,6 +108,13 @@ local function addDebugCommands()
 			Store.toast(text, "rare", "sparkle")
 		end
 	end)
+	-- Throws coins to the cash from a point on the screen, as shares of its width and height, as a big sale does there.
+	SimDebugClient.add("coins", function(x: number, y: number, count: number?)
+		local camera = workspace.CurrentCamera
+		if camera then
+			Store.throwCoins(camera.ViewportSize * Vector2.new(x, y), count or 12)
+		end
+	end)
 	-- What the notices show for a reward and for an event starting.
 	SimDebugClient.add("summary", function(title: string, cash: string, sparks: string?)
 		local parts: { Store.SummaryPart } = { { icon = "coin", text = cash } }

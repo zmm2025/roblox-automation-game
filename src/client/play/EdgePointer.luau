@@ -80,8 +80,8 @@ local function newBadge(name: string, color: Color3): Pointer
 	}
 end
 
--- `taken` has where the badges placed before it this frame went: it moves along its edge, off any of them.
-local function place(pointer: Pointer, taken: { EdgeAim.Point })
+-- `taken` has the pointers that have their places already this frame.
+local function place(pointer: Pointer, taken: { EdgeAim.Taken })
 	local badge = pointer.badge
 	local camera = workspace.CurrentCamera
 	local target = pointer.target()
@@ -97,70 +97,49 @@ local function place(pointer: Pointer, taken: { EdgeAim.Point })
 	end
 	-- Along the edges of the screen, clear of the HUD, as the guide's arrow goes: see EdgeAim.
 	local scale = Viewport.scale()
-	local building = Store.buildActive()
-	local hud = Vide.untrack(Placed.now)
-	-- A phone's panel of layers counts while it is open.
-	local panel = if Vide.untrack(Store.layersOpen) then hud.layers else nil
-	local box = EdgeAim.clearOf(hud, { x = size.X / scale, y = size.Y / scale }, building, GAP, BADGE / 2, panel)
+	local free = Vide.untrack(function()
+		return Placed.free(GAP, BADGE / 2, taken)
+	end)
 	local relative = camera.CFrame:PointToObjectSpace(target)
 	local way = EdgeAim.way(
 		{ x = relative.X, y = relative.Y, z = relative.Z },
 		if point.Z > 0 then { x = point.X, y = point.Y } else nil,
 		{ x = size.X / 2, y = size.Y / 2 }
 	)
-	local placed = EdgeAim.place({
-		width = size.X,
-		height = size.Y,
-		way = way,
-		box = {
-			left = box.left * scale,
-			top = box.top * scale,
-			right = box.right * scale,
-			bottom = box.bottom * scale,
-		},
-	})
+	local placed = EdgeAim.place(way, free)
+	if placed == nil then
+		-- No free place for it now.
+		badge.Visible = false
+		return
+	end
+	table.insert(taken, { x = placed.x, y = placed.y, half = BADGE / 2, side = placed.side })
+	local at = Vector2.new(placed.x, placed.y) * scale
 	local px = BADGE * scale
-	local room = px + GAP * scale
-	local at = EdgeAim.apart(
-		{ x = placed.x, y = placed.y },
-		taken,
-		placed.side == "top",
-		room,
-		room,
-		if panel
-			then {
-				left = panel.left * scale,
-				top = panel.top * scale,
-				right = panel.right * scale,
-				bottom = panel.bottom * scale,
-			}
-			else nil
-	)
-	table.insert(taken, at)
 	badge.Size = UDim2.fromOffset(px, px)
-	badge.Position = UDim2.fromOffset(at.x, at.y)
+	badge.Position = UDim2.fromOffset(at.X, at.Y)
 	pointer.turn.Rotation = math.deg(math.atan2(way.y, way.x))
 	pointer.pulse.Scale = 1 + 0.08 * math.sin(os.clock() * 8)
 	badge.Visible = true
 end
 
 local function frame()
-	local taken: { EdgeAim.Point } = {}
-	-- The guide's arrow, if it is on the edge now, goes first.
+	local taken: { EdgeAim.Taken } = {}
+	-- The guide's arrow goes first, if it is up now.
 	local guide = EdgeAim.guide
 	if guide and os.clock() - guide.at < 0.1 then
-		table.insert(taken, { x = guide.x, y = guide.y })
+		table.insert(taken, guide)
 	end
 	for _, pointer in pointers do
 		place(pointer, taken)
 	end
 end
 
--- Another badge, in a colour, pointing the way to whatever `target` gives while it's out of sight.
+-- Another badge, in a colour, pointing the way to whatever `target` gives while it's out of sight. It goes ahead of those
+-- there are, so the Hyper Vein's, which is always the first here, gives way to the rest.
 function EdgePointer.add(name: string, color: Color3, target: () -> Vector3?)
 	local pointer = newBadge(name, color)
 	pointer.target = target
-	table.insert(pointers, pointer)
+	table.insert(pointers, 1, pointer)
 	if gui then
 		pointer.badge.Parent = gui
 	end
