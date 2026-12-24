@@ -7,6 +7,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local BreakthroughShots = require(ReplicatedStorage.Shared.BreakthroughShots)
 local CameraHold = require(script.Parent.Parent.camera.CameraHold)
 local Clearing = require(script.Parent.Parent.camera.Clearing)
 local Comfort = require("../state/Comfort")
@@ -30,36 +31,30 @@ local RUMBLE_SECONDS = 1.2
 local SPLIT_SECONDS = 0.8
 local RIDE_SECONDS = 3
 local ARRIVE_SECONDS = 1.7
-local HANDOVER_SECONDS = 0.7
 -- With reduced motion: how long the screen takes to fade out, and in.
 local FADE_SECONDS = 0.45
 
 local COINS = 14
 
--- The platform, the doors and the camera, in the plot's own space. The shaft is past z = 96.
-local MIDDLE_X = WorldConfig.FLOOR_SIZE / 2
-local PLATFORM_Z = 122
+-- The platform and the doors, in the plot's own space.
+local MIDDLE_X, PLATFORM_Z = BreakthroughShots.MIDDLE_X, BreakthroughShots.PLATFORM_Z
 local PLATFORM_STUDS = 14
 local DOORS_Y = -5
 -- How wide each door is, and how long.
 local DOOR_STUDS = 30
 local DOOR_LENGTH = 44
--- Where the camera is and what it looks at, from the middle of the platform: before the ride, on the way down, and at
--- the end of it.
+-- Where the camera is and what it looks at, from the middle of the platform.
 type Shot = { eye: Vector3, at: Vector3 }
-local HIGH: Shot = { eye = Vector3.new(9, 17, 21), at = Vector3.new(0, -3, 0) }
-local CLOSE: Shot = { eye = Vector3.new(7, 9, 15), at = Vector3.new(0, 1, 0) }
-local LOW: Shot = { eye = Vector3.new(-6, 4.5, 14), at = Vector3.new(1, 6, -8) }
--- Other ways to frame the end of the ride, for when the cave has something in the way of the first: from the other
--- side, from higher, and closer in.
-local LOW_INSTEAD: { Shot } = {
-	{ eye = Vector3.new(6, 4.5, 14), at = Vector3.new(-1, 6, -8) },
-	{ eye = Vector3.new(-5, 9, 12), at = Vector3.new(1, 5, -8) },
-	{ eye = Vector3.new(5, 9, 12), at = Vector3.new(-1, 5, -8) },
-	{ eye = Vector3.new(-3, 5, 9), at = Vector3.new(1, 6, -8) },
-}
--- How far the camera eases back over the end of the ride.
-local ARRIVE_BACK_STUDS = 3
+local function shotOf(shot: BreakthroughShots.Shot): Shot
+	local eye, at = shot.eye, shot.at
+	return { eye = Vector3.new(eye.x, eye.y, eye.z), at = Vector3.new(at.x, at.y, at.z) }
+end
+local HIGH, CLOSE = shotOf(BreakthroughShots.HIGH), shotOf(BreakthroughShots.CLOSE)
+local LOWS: { Shot } = {}
+for _, shot in BreakthroughShots.LOW do
+	table.insert(LOWS, shotOf(shot))
+end
+local ARRIVE_BACK_STUDS = BreakthroughShots.ARRIVE_BACK_STUDS
 -- How near a line passing a cave decoration counts as going through it, and how far around the shot they are looked at.
 local CLEAR_MARGIN = 1
 local CLEAR_REACH = 40
@@ -70,10 +65,6 @@ local STREAK_STUDS = 9
 local STREAK_SPEED = 85
 -- How far above and below the platform they go.
 local STREAK_REACH = 34
--- Where the player ends up, in cells: in front of the Core, facing in.
-local LANDING = { x = 11.5, z = 20 }
--- Behind them, and looking over their head.
-local BEHIND = Vector3.new(0, 7, 15)
 local STANDING_STUDS = 3.2
 
 local isPlaying = false
@@ -242,8 +233,12 @@ local function over(seconds: number, step: (t: number) -> ())
 	end
 end
 
-local function land(plotIndex: number, floor: number): CFrame
-	local at = WorldConfig.cellToWorld(plotIndex, floor, LANDING.x, LANDING.z) * CFrame.new(0, STANDING_STUDS, 0)
+-- Puts the player down in their new mine, looking into it from behind them, and lets go of them.
+local function land(plotIndex: number, floor: number)
+	local landing = BreakthroughShots.LANDING
+	local at = WorldConfig.cellToWorld(plotIndex, floor, landing.x, landing.z)
+		* CFrame.new(0, STANDING_STUDS, 0)
+		* CFrame.Angles(0, BreakthroughShots.landingYaw(), 0)
 	local root = rootOf()
 	if root then
 		local character = root.Parent :: Model
@@ -251,7 +246,14 @@ local function land(plotIndex: number, floor: number): CFrame
 		character:PivotTo(at)
 		root.AssemblyLinearVelocity = Vector3.zero
 	end
-	return at
+	local camera = workspace.CurrentCamera
+	if camera then
+		-- The follow camera goes on from whichever way the camera looks.
+		camera.CFrame = CFrame.lookAt(
+			(at * CFrame.new(0, BreakthroughShots.OVER, BreakthroughShots.BEHIND)).Position,
+			at.Position + Vector3.yAxis * BreakthroughShots.FOCUS_OVER
+		)
+	end
 end
 
 local function celebrate(cash: number)
@@ -274,23 +276,19 @@ local function fade(plotIndex: number, layer: number, cash: number)
 	task.wait(0.2)
 	Store.setCinematic({ layer = layer, stage = "arrive" })
 	celebrate(cash)
-	task.wait(ARRIVE_SECONDS)
+	task.wait(ARRIVE_SECONDS - BreakthroughShots.STILL_LEAVE_SECONDS)
 end
 
 -- The way to frame the end of the ride with the least of the cave in the way, all the way from where the camera starts
 -- to where it eases back to. `view` places a shot.
 local function clearestLow(layer: number, view: (Shot) -> CFrame, skip: { Instance }): Shot
-	local shots = { LOW }
-	for _, shot in LOW_INSTEAD do
-		table.insert(shots, shot)
-	end
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = skip
-	local first = view(LOW)
+	local first = view(LOWS[1])
 	local parts = Clearing.caveParts(layer, first.Position, CLEAR_REACH)
 	local counts: { number } = {}
-	for _, shot in shots do
+	for _, shot in LOWS do
 		local frame = view(shot)
 		local target = frame.Position + frame.LookVector * (shot.at - shot.eye).Magnitude
 		local eyes = { frame.Position, (frame * CFrame.new(0, 0, ARRIVE_BACK_STUDS)).Position }
@@ -300,7 +298,7 @@ local function clearestLow(layer: number, view: (Shot) -> CFrame, skip: { Instan
 			break
 		end
 	end
-	return shots[ShotChoice.pick(counts) or 1]
+	return LOWS[ShotChoice.pick(counts) or 1]
 end
 
 local function ride(plotIndex: number, layer: number, cash: number)
@@ -397,7 +395,7 @@ local function ride(plotIndex: number, layer: number, cash: number)
 			carry(y)
 			placeStreaks(set, plot, y, math.min(1, 4 * (1 - t)))
 			placePool(math.min(doorsY - 6, y - 24), 1 - way)
-			camera.CFrame = view(between(CLOSE, if t < 0.4 then LOW else frameLow(), smooth(2 * t - 0.9)), y)
+			camera.CFrame = view(between(CLOSE, if t < 0.4 then LOWS[1] else frameLow(), smooth(2 * t - 0.9)), y)
 			local wide = if t < 0.5 then 0.5 + t else 2 * (1 - t)
 			camera.FieldOfView = fieldBefore + (RIDE_FIELD_OF_VIEW - fieldBefore) * wide
 			Shake.setRumble(0.4 * math.sin(math.pi * t))
@@ -416,12 +414,9 @@ local function ride(plotIndex: number, layer: number, cash: number)
 		end)
 
 		-- Over to the player, seen from behind.
-		local standing = land(plotIndex, layer)
-		local behind = standing * CFrame.new(BEHIND)
-		camera.CFrame = CFrame.lookAt(behind.Position, standing.Position + Vector3.yAxis * 2)
+		land(plotIndex, layer)
 		CameraHold.give("breakthrough")
-		-- The title stays up a little longer.
-		task.wait(HANDOVER_SECONDS)
+		task.wait(BreakthroughShots.HANDOVER_SECONDS - BreakthroughShots.LEAVE_SECONDS)
 	end
 
 	-- Whatever goes wrong, they get their character and their camera back.
@@ -452,7 +447,8 @@ function Breakthrough.play(layer: number, cash: number)
 		return
 	end
 	isPlaying = true
-	if Comfort.still() then
+	local still = Comfort.still()
+	if still then
 		fade(plotIndex, layer, cash)
 	else
 		ride(plotIndex, layer, cash)
@@ -462,7 +458,13 @@ function Breakthrough.play(layer: number, cash: number)
 	if deeper and deeper > layer then
 		land(plotIndex, deeper)
 	end
-	Store.setCinematic(nil)
+	-- The title goes before the HUD comes back, and what the layer paid is said after that.
+	-- Without a character there was no ride, and so no title.
+	if Store.cinematic() then
+		Store.setCinematic({ layer = layer, stage = "leave" })
+		task.wait(if still then BreakthroughShots.STILL_LEAVE_SECONDS else BreakthroughShots.LEAVE_SECONDS)
+		Store.setCinematic(nil)
+	end
 	isPlaying = false
 	-- The floor they came from keeps running without them, and they should know it and how to get back.
 	Store.toast(Text.fill(Strings.travel.stillRunning, { layer = layer - 1 }), "info", "travel")
