@@ -37,12 +37,12 @@ end
 
 -- The game with one Forge on floor 1 and the player standing there, the mouse away from it.
 local function start(): any
-	local self = {
+	local self: any = {
 		mouse = roblox.Vector2.new(50, 50),
 		-- Where the player stands.
 		floor = 1,
 		-- An item drawn in front of whatever the mouse is on, by its id.
-		inFront = nil :: string?,
+		inFront = nil,
 		upgrades = 0,
 		buildOpened = 0,
 		isDragging = false,
