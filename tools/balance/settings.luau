@@ -102,8 +102,10 @@ local Settings = {
 	clearSeconds = 1,
 	-- Deciding what to put where, before a step that places something.
 	decideSeconds = 5,
-	-- Opening the Shop and buying something there.
+	-- Opening the Shop and buying something there, and each more level bought before closing it. The button stays under
+	-- the pointer, so that is one more press.
 	shopSeconds = 4,
+	shopAgainSeconds = 0.5,
 	-- Drawing a line of belts: the same to start it, and then this much more for each cell.
 	dragSeconds = 6,
 	dragCellSeconds = 0.25,
@@ -126,6 +128,9 @@ local Settings = {
 	mineReach = 4,
 	-- How far inside the selling range the player walks to sell.
 	sellMargin = 1,
+	-- A goal of ore that the pickaxe can fill within this long is mined at once, before building anything more: a few
+	-- swings with what the player has by then.
+	handGoalSeconds = 30,
 	-- The player looks for something to do this often.
 	thinkSeconds = 0.5,
 	-- Mining for cash has to save more waiting than this to be worth it.
@@ -152,6 +157,8 @@ local Settings = {
 	rimTripSeconds = 25,
 
 	-- For the report.
+	-- How much of the opening is looked at closely: see `opening` in the report.
+	openingSeconds = 15 * 60,
 	sampleSeconds = 5,
 	incomeSeconds = 30,
 	-- What a purchase's choices were, within this long at the income then.
