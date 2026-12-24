@@ -1623,14 +1623,17 @@ return function(): any
 				end
 				return New("Frame")({
 					Name = "Unfound",
-					Size = UDim2.fromScale(1, 1),
+					AnchorPoint = Vector2.new(0.5, 0.5),
+					Position = UDim2.fromScale(0.5, 0.5),
+					-- Its outline clear of the pane's edge and the recipe under it.
+					Size = UDim2.fromScale(0.92, 0.92),
 					BackgroundColor3 = Theme.colors.white,
 					Shape.corner(layout.big * 0.18),
 					Shape.fill(UNFOUND),
 					Shape.outline(Theme.stroke.thick),
 					Icon({
 						name = item :: string,
-						size = layout.big * 0.82,
+						size = layout.big * 0.76,
 						imageColor = SILHOUETTE,
 						AnchorPoint = Vector2.new(0.5, 0.5),
 						Position = UDim2.fromScale(0.5, 0.5),
