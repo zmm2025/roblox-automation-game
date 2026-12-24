@@ -29,13 +29,14 @@ local MOST = 24
 -- "Any rare" has no item to show.
 local ANY_RARE_ICON = "sparkle"
 
-type Tag = { gui: BillboardGui, anchor: Attachment, icon: string?, unmount: (() -> ())? }
+type Tag = { gui: BillboardGui, anchor: Attachment, icon: (name: string?) -> string }
 
 local folder: Folder? = nil
 local tags: { Tag } = {}
 local shown = 0
 
-local function tagAt(index: number): Tag
+-- The tag at an index, made if it's new. `name` is the first icon it shows.
+local function tagAt(index: number, name: string): Tag
 	local found = tags[index]
 	if found then
 		return found
@@ -71,29 +72,21 @@ local function tagAt(index: number): Tag
 	stroke.Parent = backing
 	backing.Parent = gui
 	gui.Parent = folder
-	local made: Tag = { gui = gui, anchor = anchor, icon = nil, unmount = nil }
-	tags[index] = made
-	return made
-end
-
-local function setIcon(tag: Tag, name: string)
-	if tag.icon == name then
-		return
-	end
-	if tag.unmount then
-		tag.unmount()
-	end
-	tag.icon = name
-	local backing = tag.gui:FindFirstChild("Backing") :: Frame
-	tag.unmount = Vide.mount(function()
+	-- Drawn again only when it changes, and Vide takes the old drawing away. Mounting a new Icon each time left every one
+	-- before it in the tag.
+	local icon = Vide.source(name)
+	Vide.mount(function()
 		return Icon({
-			name = name,
+			name = icon,
 			size = 64,
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromScale(0.5, 0.5),
 			Size = UDim2.fromScale(0.82, 0.82),
 		})
 	end, backing)
+	local made: Tag = { gui = gui, anchor = anchor, icon = icon }
+	tags[index] = made
+	return made
 end
 
 local function iconOf(config: number): string?
@@ -121,8 +114,8 @@ local function update()
 				local inView = building and (Eye.position - sorter.centre).Magnitude <= ART.buildStuds
 				if icon and (near or inView) then
 					count += 1
-					local tag = tagAt(count)
-					setIcon(tag, icon)
+					local tag = tagAt(count, icon)
+					tag.icon(icon)
 					local drawn = sorter.drawn
 					tag.anchor.WorldPosition = (drawn.origin * CFrame.new(0, drawn.height + LIFT, 0)).Position
 					tag.gui.Enabled = true

@@ -35,8 +35,6 @@ export type Building = {
 	depth: number,
 	tiers: { Types.TierDef },
 	recipes: { Recipe },
-	-- Any recipe is rolled.
-	rolled: boolean,
 	-- Generators: burn time in ticks, by item.
 	fuels: { [number]: number },
 }
@@ -142,7 +140,6 @@ local function compileBuilding(def: Types.BuildingDef, index: number, fuels: { [
 		depth = def.depth,
 		tiers = def.tiers,
 		recipes = {},
-		rolled = false,
 		fuels = fuels,
 	}
 end
@@ -210,7 +207,6 @@ local function compile(content: Types.Content): Catalog
 		recipeById[def.id] = recipe
 		local machine = buildings[find(buildingIndex, def.machine, "building")]
 		table.insert(machine.recipes, recipe)
-		machine.rolled = machine.rolled or recipe.rolls ~= nil
 	end
 
 	local floors = {}

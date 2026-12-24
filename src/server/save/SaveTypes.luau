@@ -3,7 +3,8 @@
 
 -- An open save. Only one server has it at a time.
 export type Session = {
-	-- What is saved: an empty table for a new player. Replace it or change it, and don't hold on to it after `ended`.
+	-- What is saved: an empty table for a new player. Replace it to play with it, even if nothing changes: one that isn't
+	-- replaced counts as never used. Don't hold on to it after `ended`.
 	data: any,
 	-- Saves soon, and carries on.
 	save: () -> (),
