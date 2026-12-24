@@ -79,7 +79,7 @@ end
 -- What some Sparks earned are said as: "+1 Spark", "+3 Sparks".
 function Wording.sparks(count: number): string
 	local earned = Strings.hud.earned
-	return Text.fill(if count == 1 then earned.spark else earned.sparks, { count = count })
+	return Text.fill(if count == 1 then earned.spark else earned.sparks, { count = NumberFormat.commas(count) })
 end
 
 -- What a Recore pays: "+1,250 Core Shards".
@@ -290,6 +290,19 @@ function Wording.crew(count: number): string
 		return ""
 	end
 	return Text.fill(if count == 1 then Strings.events.crewOne else Strings.events.crew, { count = count })
+end
+
+-- A meteor's label counts down its time in its last this many seconds, so it doesn't vanish without warning.
+Wording.METEOR_SECONDS = 15
+
+-- What a meteor's label says: the hits it still takes, and near its end how long it has. `endsAt` is when it goes, or 0
+-- if it doesn't, and `now` is the time on the same clock.
+function Wording.meteor(hits: number, endsAt: number, now: number): string
+	local left = math.max(math.ceil(endsAt - now), 0)
+	if endsAt <= 0 or left > Wording.METEOR_SECONDS then
+		return Text.fill(Strings.events.hitsLeft, { count = hits })
+	end
+	return Text.fill(Strings.events.hitsLeftTimed, { count = hits, time = NumberFormat.time(left) })
 end
 
 return Wording

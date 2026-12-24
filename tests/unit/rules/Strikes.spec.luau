@@ -75,6 +75,22 @@ describe("meteors", function()
 		expect(Strikes.spots(4, 1, 6, isFree)).toEqual(spots)
 	end)
 
+	it("don't hang over the edge of what is free, on any side", function()
+		-- Free only from 8 to 15, both ways.
+		local function isFree(x: number, z: number): boolean
+			return x >= 8 and x <= 15 and z >= 8 and z <= 15
+		end
+		local landed = 0
+		for seed = 1, 60 do
+			for _, spot in Strikes.spots(seed, 1, 2, isFree) do
+				landed += 1
+				expect(isFree(spot.x, spot.z)).toBe(true)
+				expect(isFree(spot.x + 1, spot.z + 1)).toBe(true)
+			end
+		end
+		expect(landed > 60).toBe(true)
+	end)
+
 	it("don't land anywhere on a full floor", function()
 		expect(Strikes.spots(1, 1, 3, function()
 			return false

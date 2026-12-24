@@ -233,6 +233,20 @@ describe("Sounds, as measured", function()
 		end
 	end)
 
+	it("keeps a machine's tick and a refusal under the money ticks", function()
+		-- Heard over and over, at every machine or every try. A refusal still has to be heard: it says no.
+		-- The machine's tick is under the quieter of them, and still there.
+		local coin, sale = levelOf("Coin"), levelOf("Sale")
+		for name, most in { MachineDone = coin, Refused = sale } :: { [string]: number } do
+			if levelOf(name) > most then
+				error(`{name} ({levelOf(name)}) is over {most}: the money ticks are at {coin} and {sale}`)
+			end
+		end
+		expect(levelOf("MachineDone") > 1).toBe(true)
+		-- The slider for the machines plays it by itself, as loud as a refusal at least.
+		expect(levelOf("MachinesPreview") >= levelOf("Refused")).toBe(true)
+	end)
+
 	it("keeps what is heard often no louder than a middling effect", function()
 		-- The middle of the effects that come now and then, not every minute.
 		local often = {}
@@ -266,10 +280,16 @@ describe("Sounds, as measured", function()
 
 	it("peaks no higher than the breakthrough, but for the finale", function()
 		local most = peakOf("Breakthrough")
+		-- Every one that is over, so that one doesn't hide another.
+		local over = {}
 		for name in Sounds do
 			if name ~= "Finale" and peakOf(name) > most then
-				error(`{name} peaks at {peakOf(name)}, over the breakthrough's {most}`)
+				table.insert(over, `{name} peaks at {peakOf(name)}`)
 			end
+		end
+		if #over > 0 then
+			table.sort(over)
+			error(`{table.concat(over, ", ")}: over the breakthrough's {most}`)
 		end
 	end)
 end)

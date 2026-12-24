@@ -374,6 +374,184 @@ describe("a snapshot and a hash of one tick", function()
 	end)
 end)
 
+describe("a change that the server has agreed to", function()
+	-- A player with a line, and what counts as shown. Every request that is shown is checked against their copy.
+	local function start(): (any, any, any, any)
+		local session = place.start({ latency = 0.1, quiet = true })
+		local player, simClient, buildClient = newPlayer(session)
+		session:run(1)
+		buildClient.placeBatch(LINE)
+		session:run(3)
+		return session, player, simClient, buildClient
+	end
+
+	-- Loses the reliable messages to a player from now on, or no longer.
+	local function lose(session: any, player: any, isLosing: boolean)
+		local ends = session.toClient[player]
+		ends.kept = ends.kept or ends.reliable
+		ends.reliable = if isLosing then { Fire = function() end } else ends.kept
+	end
+
+	local function isThere(simClient: any, x: number, z: number): boolean
+		return simClient.world():buildingAt(1, 1, x, z) ~= nil
+	end
+
+	it("isn't shown when its commands were lost, until the plot is fetched again", function()
+		local session, player, simClient, buildClient = start()
+		local request = buildClient.place(put("belt", 2, 2, E))
+		request:onAnswer(function()
+			lose(session, player, true)
+		end)
+		local thereAt: boolean? = nil
+		request:onApplied(function()
+			thereAt = isThere(simClient, 2, 2)
+		end)
+		session:run(0.8)
+		lose(session, player, false)
+		expect(request.status).toBe("Accepted")
+		expect(isThere(simClient, 2, 2)).toBe(false)
+		-- The next hash tells.
+		session:run(8)
+		expect(request.status).toBe("Applied")
+		expect(thereAt).toBe(true)
+	end)
+
+	it("counts as shown at the next hash when its lost commands changed nothing", function()
+		local session, player, simClient, buildClient = start()
+		local forge = put("forge", 6, 6, E)
+		buildClient.place(forge)
+		session:run(2)
+		local resyncs = simClient.stats().resyncs
+		local request =
+			buildClient.batch({ { kind = "Pause", id = simClient.world():buildingAt(1, 1, 6, 6).id, paused = false } })
+		request:onAnswer(function()
+			lose(session, player, true)
+		end)
+		session:run(0.8)
+		lose(session, player, false)
+		expect(request.status).toBe("Accepted")
+		session:run(8)
+		expect(request.status).toBe("Applied")
+		expect(simClient.stats().resyncs).toBe(resyncs)
+	end)
+
+	it("is shown once it is there, with a resync at any moment around it", function()
+		local session, _, simClient, buildClient = start()
+		for i = 0, 11 do
+			local wasThere: boolean? = nil
+			local request
+			local function build()
+				request = buildClient.place(put("belt", 1 + i, 1, E))
+				request:onApplied(function()
+					wasThere = isThere(simClient, 1 + i, 1)
+				end)
+			end
+			if i < 6 then
+				simClient.resync(1)
+				session:run(i / 15)
+				build()
+			else
+				build()
+				session:run((i - 5) / 10)
+				simClient.resync(1)
+			end
+			session:run(4)
+			expect(request.status).toBe("Applied")
+			expect(wasThere).toBe(true)
+		end
+	end)
+
+	it("doesn't wait for good when a Recore comes before its tick", function()
+		local session, _, simClient, buildClient = start()
+		local request = buildClient.place(put("belt", 2, 2, E))
+		local isReset = false
+		-- On the frame that the server says yes, before the tick.
+		local simService = session.server(SIM_SERVICE)
+		session:run(4, function()
+			if not isReset and #simService.layout(1) == #LINE + 1 then
+				isReset = true
+				simService.resetPlot(1)
+			end
+		end)
+		expect(isReset).toBe(true)
+		expect(isThere(simClient, 2, 2)).toBe(false)
+		expect(request.status).toBe("Applied")
+	end)
+end)
+
+describe("what a copy remembers of the ticks it ran", function()
+	local function newMirror(): (any, any)
+		local content = place.load("src/shared/content/Content")
+		local Sim = place.load("src/shared/sim/Sim")
+		local server, client = Sim.new(content), Sim.new(content)
+		server:addPlot(1, 5)
+		client:addPlot(1, 5)
+		local mirror = place.load("src/client/sim/Mirror").new(client, 1, {
+			ticked = function() end,
+			loaded = function() end,
+		})
+		mirror:hearSnapshot(0, server:snapshot(1))
+		return mirror, server
+	end
+	local NOTHING = { { kind = "SetSpeed", permille = 1000 } }
+
+	local function count(mirror: any): number
+		local n = 0
+		for _ in mirror.ran do
+			n += 1
+		end
+		return n
+	end
+
+	it("is which had their commands, and not that it passed the others", function()
+		local mirror = newMirror()
+		mirror:hearCommands(2, NOTHING)
+		for tick = 1, 3 do
+			mirror:advance(tick)
+		end
+		expect(mirror:hasRun(1)).toBe(false)
+		expect(mirror:hasRun(2)).toBe(true)
+		expect(mirror:hasRun(3)).toBe(false)
+		expect(mirror:hasRun(4)).toBe(false)
+	end)
+
+	it("stays small over a long session, with hashes and without", function()
+		local mirror, server = newMirror()
+		local most = 0
+		for tick = 1, 3000 do
+			server:apply(1, NOTHING[1])
+			server:stepPlot(1)
+			mirror:hearCommands(tick, NOTHING)
+			-- They stop coming half way.
+			if tick % 50 == 0 and tick <= 1500 then
+				mirror:hearHash(tick, server:hash(1))
+				expect(mirror:hasRun(tick - 7)).toBe(true)
+			end
+			mirror:advance(tick)
+			expect(mirror:hasRun(tick)).toBe(true)
+			if tick % 50 == 0 and tick <= 1500 then
+				expect(count(mirror)).toBe(0)
+			end
+			most = math.max(most, count(mirror))
+		end
+		expect(most <= 100).toBe(true)
+	end)
+
+	it("goes when a snapshot takes it back to before them", function()
+		local mirror, server = newMirror()
+		server:stepPlot(1)
+		local early = server:snapshot(1)
+		mirror:hearCommands(3, NOTHING)
+		for tick = 1, 4 do
+			mirror:advance(tick)
+		end
+		expect(mirror:hasRun(3)).toBe(true)
+		mirror:hearSnapshot(1, early)
+		expect(mirror:hasRun(1)).toBe(true)
+		expect(mirror:hasRun(3)).toBe(false)
+	end)
+end)
+
 -- Everything that happens to a plot, at random: joining with a factory, leaving, Recores, floors, boosts, builds, looking
 -- in from near and far, and the server stopping.
 describe("a busy server", function()
@@ -414,6 +592,12 @@ describe("a busy server", function()
 					x, z = node.x, node.z
 				end
 				return put(typeId, x, z, rng(0, 3), { floor = floor, tier = rng(1, 3) })
+			end
+
+			-- What each client asked for.
+			local asked: { { by: any, request: any } } = {}
+			local function ask(client: any, request: any)
+				table.insert(asked, { by = client, request = request })
 			end
 
 			local function enter()
@@ -467,19 +651,19 @@ describe("a busy server", function()
 					)
 					simService.issue(plotIndex, { kind = "SetNextVariant", drillId = id, variant = "golden" })
 				elseif choice <= 60 then
-					client.build.placeBatch(run(rng(0, 20), rng(0, 20), rng(0, 3), rng(2, 8), rng(1, 3)))
+					ask(client, client.build.placeBatch(run(rng(0, 20), rng(0, 20), rng(0, 3), rng(2, 8), rng(1, 3))))
 				elseif choice <= 80 then
-					client.build.place(anything())
+					ask(client, client.build.place(anything()))
 				elseif choice <= 84 then
-					client.build.remove(id)
+					ask(client, client.build.remove(id))
 				elseif choice <= 88 then
-					client.build.move(id, rng(1, 3), rng(0, 23), rng(0, 23), rng(0, 3))
+					ask(client, client.build.move(id, rng(1, 3), rng(0, 23), rng(0, 23), rng(0, 3)))
 				elseif choice <= 92 then
-					client.build.batch({ { kind = "Pause", id = id, paused = rng(1, 2) == 1 } })
+					ask(client, client.build.batch({ { kind = "Pause", id = id, paused = rng(1, 2) == 1 } }))
 				elseif choice <= 96 then
-					client.build.clearBelt(id, rng(1, 2) == 1)
+					ask(client, client.build.clearBelt(id, rng(1, 2) == 1))
 				else
-					client.build.setTier(id, rng(2, 3))
+					ask(client, client.build.setTier(id, rng(2, 3)))
 				end
 				session:run(rng(0, 40) / 100)
 			end
@@ -519,6 +703,12 @@ describe("a busy server", function()
 							table.insert(wrong, `{name} has the wrong buildings for plot {plotIndex}`)
 						end
 					end
+				end
+			end
+			for _, one in asked do
+				local status = one.request.status
+				if table.find(clients, one.by) and status ~= "Applied" and status ~= "Refused" then
+					table.insert(wrong, `player {one.by.player.UserId} still waits for a request that is {status}`)
 				end
 			end
 			for plotIndex, known in simService.stats().hashes do

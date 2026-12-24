@@ -228,6 +228,44 @@ describe("rebuild", function()
 		expect(sorted(world)).toEqual(sorted(plot(join(saved[1], { put("belt", 20, 20, N) }))))
 	end)
 
+	it("costs nothing to turn Drills round, however many there are", function()
+		local drills, turned = {}, {}
+		for index, node in { Content.floors[1].nodes[1], Content.floors[1].nodes[2], Content.floors[1].nodes[3] } do
+			drills[index] = put("drill", node.x, node.z, S)
+			turned[index] = put("drill", node.x, node.z, E)
+		end
+		local saved = Blueprints.capture(plot(drills):layout(1))
+		local world = plot(turned)
+		local result = rebuild(world, saved, 1, 0)
+		expect(result.price).toBe(0)
+		expect(result.next).toBe(nil)
+		carryOut(world, result)
+		expect(sorted(world)).toEqual(sorted(plot(drills)))
+	end)
+
+	it("clears the floor a lift goes to as well, where it comes out", function()
+		local layout = { put("lift", 6, 5, E, { config = 0 }) }
+		local saved = Blueprints.capture(plot(layout):layout(1))
+		local kept = put("belt", 9, 5, E, { floor = 2 })
+		local world = plot({ put("forge", 6, 5, S, { floor = 2 }), kept })
+		carryOut(world, rebuild(world, saved, 1))
+		expect(sorted(world)).toEqual(sorted(plot(join(layout, { kept }))))
+	end)
+
+	it("leaves a lift that already goes the right way, and turns one that doesn't", function()
+		for _, config in { 0, 1 } do
+			local floor = if config == 0 then 1 else 2
+			local layout = { put("lift", 6, 5, E, { floor = floor, config = config }) }
+			local saved = Blueprints.capture(plot(layout):layout(1))
+			expect(#rebuild(plot(layout), saved, floor).commands).toBe(0)
+		end
+		local down = { put("lift", 6, 5, E, { floor = 2, config = 0 }) }
+		local up = { put("lift", 6, 5, E, { floor = 2, config = 1 }) }
+		local world = plot(down, 3)
+		carryOut(world, rebuild(world, Blueprints.capture(plot(up, 3):layout(1)), 2))
+		expect(sorted(world)).toEqual(sorted(plot(up, 3)))
+	end)
+
 	it("spends what it gets back", function()
 		local saved = Blueprints.capture(plot({ put("forge", 6, 4, S) }):layout(1))
 		local result = rebuild(plot({ put("forge", 7, 4, S) }), saved, 1, 0)

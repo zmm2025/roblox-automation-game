@@ -268,6 +268,7 @@ public static class StudioGuard {
 	// The test's processes that have had a place in the mixer, and the loudest any was, muted and not.
 	static readonly HashSet<int> heard = new HashSet<int>();
 	static float loudest = 0, loudestUnmuted = 0;
+	static string loudestWas = "";
 
 	// Which of the test's is not muted, or null.
 	static string Sound() {
@@ -310,7 +311,10 @@ public static class StudioGuard {
 						if (!muted) ((IVolume)session).SetMute(true, ref none);
 						((IMeter)session).GetPeakValue(out peak);
 						if (heard.Add((int)process)) Say("mixer " + process + " muted=" + muted);
-						loudest = Math.Max(loudest, peak);
+						if (peak > loudest) {
+							loudest = peak;
+							loudestWas = " peakBy=" + process + " peakAt=" + DateTime.Now.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture);
+						}
 						if (muted) return;
 						loudestUnmuted = Math.Max(loudestUnmuted, peak);
 						fault = "sound of " + process + " was not muted, at a peak of " + Number(peak);
@@ -323,7 +327,8 @@ public static class StudioGuard {
 
 	// ---- The watch ----
 
-	static string Number(double value) { return value.ToString("0.0000", CultureInfo.InvariantCulture); }
+	// Four decimals, or more for a number that would otherwise look like 0.
+	static string Number(double value) { return value.ToString("0.0000######", CultureInfo.InvariantCulture); }
 	static void Say(string line) { Console.Out.WriteLine(line); Console.Out.Flush(); }
 
 	static bool isReady = false;
@@ -412,7 +417,7 @@ public static class StudioGuard {
 		}
 		Say("summary looks=" + looks + " every=" + (clock.Elapsed.TotalMilliseconds / Math.Max(looks, 1)).ToString("0", CultureInfo.InvariantCulture)
 			+ "ms longest=" + longest.ToString("0", CultureInfo.InvariantCulture) + "ms windows=" + (fault != null && fault.StartsWith("window") ? 1 : 0)
-			+ " mixer=" + heard.Count + " peak=" + Number(loudest) + " peakUnmuted=" + Number(loudestUnmuted));
+			+ " mixer=" + heard.Count + " peak=" + Number(loudest) + " peakUnmuted=" + Number(loudestUnmuted) + loudestWas);
 		return code;
 	}
 
