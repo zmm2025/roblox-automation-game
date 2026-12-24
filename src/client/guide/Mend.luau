@@ -962,17 +962,19 @@ local function machineSpot(look: Look, recipe: Supply.Recipe, check: Check): (Fi
 	end
 	local width, depth = Kinds.size(typeId, SOUTH)
 	-- Where a line ends first, and then on top of its belts.
-	local ends: { Cell }, belts: { Cell } = {}, {}
+	type End = { x: number, z: number, onLine: boolean }
+	local ends: { End }, belts: { End } = {}, {}
 	for _, input in recipe.inputs do
 		for _, node in look.base.joined.nodes do
 			if node.item == input.item then
 				for _, gap in node.gaps do
 					if gap.floor == floor then
-						table.insert(ends, { x = gap.x, z = gap.z })
+						local onLine = not Trace.isSolid(preview, node.building)
+						table.insert(ends, { x = gap.x, z = gap.z, onLine = onLine })
 					end
 				end
 				if node.building.floor == floor and Kinds.of[node.building.typeId] == "belt" then
-					table.insert(belts, { x = node.building.x, z = node.building.z })
+					table.insert(belts, { x = node.building.x, z = node.building.z, onLine = true })
 				end
 			end
 		end
@@ -1009,8 +1011,8 @@ local function machineSpot(look: Look, recipe: Supply.Recipe, check: Check): (Fi
 						part = typeId,
 						item = Supply.outputs(recipe)[1],
 						spot = { x = x, z = z, width = width, depth = depth },
-						-- What is taken up for it.
-						onBelt = #(commands :: { any }) > 1,
+						-- And not right in front of a Drill.
+						onBelt = cell.onLine or #(commands :: { any }) > 1,
 					}
 					if check(supply, trial) then
 						return made, true

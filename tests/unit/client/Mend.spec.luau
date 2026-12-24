@@ -200,3 +200,25 @@ describe("old items on a belt", function()
 		expect(#follow(world, { "sunstone_bar" }, optionsFor(factory, 1, 9), mending.random(FIRST_SEED), 1)).toBe(1)
 	end)
 end)
+
+describe("the place for a machine", function()
+	-- A Drill on layer 2, with `belts` cells of Belt in front of it that end nowhere.
+	local function placed(belts: number): any
+		local factory = factories.by(2, 2, { "1-middle-forge" })
+		local commands: { any } = {
+			{ kind = "Place", typeId = "drill", floor = 2, x = 13, z = 5, rot = kit.S, tier = 1 },
+		}
+		for z = 7, 6 + belts do
+			table.insert(commands, { kind = "Place", typeId = "belt", floor = 2, x = 13, z = z, rot = kit.S, tier = 1 })
+		end
+		kit.apply(factory.world, commands)
+		return (mending.ask(factory.world, { "glowglass" }, optionsFor(factory, 2, 2)))
+	end
+
+	it("is on the Belt where one ends, and by the Drill only right in front of it", function()
+		local atEnd = placed(4)
+		expect(`{atEnd.id} {atEnd.pick} {atEnd.onBelt}`).toBe("place_machine forge true")
+		local inFront = placed(0)
+		expect(`{inFront.id} {inFront.pick} {inFront.onBelt}`).toBe("place_machine forge false")
+	end)
+end)
