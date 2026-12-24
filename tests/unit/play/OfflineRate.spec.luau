@@ -99,7 +99,7 @@ end
 
 describe("the offline rate, when buildings are sold", function()
 	it("is nothing once everything is sold, on this visit and the next ones", function()
-		local session, player = withFactory(650)
+		local session, player = withFactory(130)
 		expect(rateOf(session, player) > 500).toBe(true)
 		removeAll(session, player)
 		session:run(1)
@@ -185,7 +185,7 @@ describe("the offline rate, when buildings are sold", function()
 	end)
 
 	it("comes back two minutes after a factory is laid out again", function()
-		local session, player = withFactory(650)
+		local session, player = withFactory(130)
 		local before = rateOf(session, player)
 		local layout = layoutOf(session, player)
 		dataOf(session, player).wallet.cash = 2 * worthOf(layout)
@@ -193,9 +193,8 @@ describe("the offline rate, when buildings are sold", function()
 		session:run(1)
 		savekit.build(session, player, layout)
 		expect(rateOf(session, player) < before / 100).toBe(true)
-		-- The belts have to fill up again first.
-		session:run(60)
-		session:run(130)
+		-- Two minutes, once the belts have filled up again.
+		session:run(160)
 		expect(rateOf(session, player)).toBeCloseTo(before, before / 10)
 	end)
 
