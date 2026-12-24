@@ -255,7 +255,7 @@ end
 
 -- Whether a toast is in the strip over an open screen, where the row of chips is.
 function Lane.toastOverScreen(): boolean
-	if Store.screen() == nil or #Store.toasts() == 0 then
+	if Store.screen() == nil or Lane.toast() == nil then
 		return false
 	end
 	local now = Lane.current()

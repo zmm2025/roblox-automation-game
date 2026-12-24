@@ -292,6 +292,7 @@ local Store = {
 	ticker = source({} :: { TickerLine }),
 	banner = source(nil :: Banner?),
 	-- The toast that is showing: one at a time, the rest wait their turn. See NoticeQueue.
+	-- The one toast up, if any, under its own id, so `#` doesn't count it: ask Lane.toast.
 	toasts = source({} :: { [number]: Toast }),
 	summary = source(nil :: Summary?),
 	-- What the notices' place at the bottom shows now, one thing at a time: see NoticeTurn and hud/Lane.

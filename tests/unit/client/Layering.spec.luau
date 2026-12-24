@@ -32,3 +32,19 @@ describe("the overlay's order", function()
 		end
 	end)
 end)
+
+describe("the toast that is up", function()
+	it("is never counted with #, which misses it: it is kept under its own id", function()
+		local function check(dir: string)
+			for _, entry in fs.readDir(dir) do
+				local path = `{dir}/{entry}`
+				if fs.isDir(path) then
+					check(path)
+				elseif string.find(fs.readFile(path), "#Store.toasts()", 1, true) then
+					error(`{path} counts Store.toasts() with #: ask Lane.toast() instead`)
+				end
+			end
+		end
+		check("src/client")
+	end)
+end)

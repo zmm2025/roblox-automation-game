@@ -19,6 +19,7 @@ local Label = require("../components/Label")
 local Measure = require("../Measure")
 local Motion = require("../Motion")
 local New = require("../New")
+local Lane = require("./Lane")
 local NoticeLane = require("../NoticeLane")
 local Placed = require("./Placed")
 local Pointer = require(script.Parent.Parent.Parent.guide.Pointer)
@@ -86,7 +87,7 @@ local function Line(compact: boolean): any
 			or Store.screen() ~= "shop"
 			or Store.cinematic() ~= nil
 			or Store.banner() ~= nil
-			or #Store.toasts() > 0
+			or Lane.toast() ~= nil
 		then
 			return nil
 		end
