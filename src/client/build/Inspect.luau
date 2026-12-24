@@ -571,6 +571,7 @@ local function hudNow(): CardSpot.Hud
 		jump = jumpRect,
 		extra = extra,
 		picker = Placed.picker(),
+		arrow = Placed.arrow,
 	}
 end
 
@@ -655,6 +656,10 @@ local function place(subject: Subject, held: boolean)
 	if subject.at ~= nil and aside() then
 		aside(false)
 	end
+	-- For the guide's arrows, which keep clear of the card by the build bar, but not of one that follows the pointer.
+	Placed.card = if subject.at == nil and not aside()
+		then { left = spot.left, top = spot.top, right = spot.left + size.x, bottom = spot.top + size.y }
+		else nil
 	-- The card hangs from its bottom-left corner.
 	shownFrame.Position = UDim2.fromOffset(spot.left, spot.top + size.y)
 end
@@ -719,6 +724,7 @@ local function frameStep()
 	mark(if lit and (lit.at ~= nil or lit.cells ~= nil) and Store.buildPart() == nil then lit else nil)
 	FrameProbe.add("build.Inspect/mark", began)
 	if subject == nil then
+		Placed.card = nil
 		if shown then
 			shown = nil
 			card(nil)

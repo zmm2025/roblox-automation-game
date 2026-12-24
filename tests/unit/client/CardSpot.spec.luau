@@ -243,6 +243,39 @@ describe("CardSpot", function()
 				end
 			end)
 
+			it(`moves the part card clear of the guide's arrow at a slot, or leaves it, on {screen.name}`, function()
+				local hud = hudFor(screen, true)
+				-- A Forge's card, as Studio drew it on the smallest phone, in design pixels.
+				local size = { x = 212, y = 127 }
+				local bar = hud.placed.bar :: HudLayout.Rect
+				local look = HudLayout.of(hud.compact).bar
+				local plain = CardSpot.building(hud, size)
+				local moves = 0
+				for index = 1, HudLayout.SLOTS do
+					local left = bar.left + (index - 1) * (look.slot + look.slotGap)
+					local slot = {
+						left = left,
+						top = bar.bottom - look.slotHeight,
+						right = left + look.slot,
+						bottom = bar.bottom,
+					}
+					local arrow = HudLayout.arrowPlaces(slot, hud.screen.x, hud.screen.y)[1].box
+					hud.arrow = arrow
+					local spot = CardSpot.building(hud, size)
+					local card =
+						{ left = spot.left, top = spot.top, right = spot.left + size.x, bottom = spot.top + size.y }
+					expect(onScreen(hud, spot, size)).toBe(true)
+					if HudLayout.overlaps(card, arrow) then
+						-- No room for both: it stays where it was, and the arrow isn't drawn.
+						expect(spot).toEqual(plain)
+					elseif spot.left ~= plain.left or spot.top ~= plain.top then
+						moves += 1
+						expect(table.concat(coveredBy(hud, spot, size), ", ")).toBe("")
+					end
+				end
+				expect(moves > 0).toBe(true)
+			end)
+
 			it(
 				`keeps the part card off the build bar beside a big ghost close to the camera, on {screen.name}`,
 				function()

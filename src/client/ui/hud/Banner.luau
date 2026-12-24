@@ -34,6 +34,14 @@ local function Card(layout: typeof(REGULAR)): any
 		-- After a rare find's reveal.
 		return Store.banner() ~= nil and Store.cinematic() == nil and Store.reveal() == nil
 	end
+	local up = Motion.linger(present, Theme.motion.slideOut.Time)
+	-- The guide's line, where the banner would go over it, is away until the banner has gone.
+	Vide.effect(function()
+		Placed.bannerUp(up())
+	end)
+	Vide.cleanup(function()
+		Placed.bannerUp(false)
+	end)
 	local function id(): number
 		local banner = Store.banner()
 		return if banner then banner.id else 0
@@ -52,7 +60,7 @@ local function Card(layout: typeof(REGULAR)): any
 			return UDim2.fromOffset(banner.right - banner.left, banner.bottom - banner.top)
 		end,
 		BackgroundColor3 = Theme.colors.white,
-		Visible = Motion.linger(present, Theme.motion.slideOut.Time),
+		Visible = up,
 		Motion.animate({
 			Position = function()
 				local banner = Placed.now().banner

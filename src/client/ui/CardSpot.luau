@@ -35,6 +35,8 @@ export type Hud = {
 	extra: { Rect }?,
 	-- The picker of a Sorter's or a Cargo Tube's choices, while it is open.
 	picker: Rect?,
+	-- The guide's arrow at a button, all that it covers as it bobs.
+	arrow: Rect?,
 }
 
 local function rect(left: number, top: number, size: Point): Rect
@@ -195,7 +197,8 @@ end
 -- How far round the middle of a ghost too big to clear the card keeps clear, in design pixels.
 local MIDDLE = 30
 
-function CardSpot.building(hud: Hud, size: Point, ghost: Rect?): Spot
+-- `arrow` is the guide's, for the card to go to one side of or over.
+local function forBuilding(hud: Hud, size: Point, ghost: Rect?, arrow: Rect?): Spot
 	local placed = hud.placed
 	local edge, gap = CardSpot.EDGE, CardSpot.GAP
 	local height = hud.screen.y
@@ -210,6 +213,13 @@ function CardSpot.building(hud: Hud, size: Point, ghost: Rect?): Spot
 		{ x = barLeft, y = overBar },
 	}
 	local obstacles = CardSpot.obstacles(hud)
+	if arrow then
+		table.insert(obstacles, arrow)
+		table.insert(places, { x = arrow.right + edge, y = overBar })
+		table.insert(places, { x = arrow.left - edge - size.x, y = overBar })
+		table.insert(places, { x = besideBar + gap, y = arrow.top - edge - size.y })
+		table.insert(places, { x = edge, y = arrow.top - edge - size.y })
+	end
 	local clearOfPicker = if hud.picker and hud.compact then overPicker(hud, size, places, obstacles) else nil
 	if clearOfPicker then
 		return clearOfPicker
@@ -281,6 +291,28 @@ function CardSpot.building(hud: Hud, size: Point, ghost: Rect?): Spot
 		return { left = left, top = top }
 	end
 	return pick(hud, obstacles, size, if #clear > 0 then clear else fewestAny)
+end
+
+-- The guide's arrow at a slot has its place before the card, which goes to the nearest of its places that is clear of it.
+-- Where that would put the card over more of the HUD or of the ghost, it stays, and the arrow isn't drawn (see
+-- GuideView).
+function CardSpot.building(hud: Hud, size: Point, ghost: Rect?): Spot
+	local plain = forBuilding(hud, size, ghost)
+	local arrow = hud.arrow
+	if arrow == nil or covered(rect(plain.left, plain.top, size), arrow) == 0 then
+		return plain
+	end
+	local obstacles = CardSpot.obstacles(hud)
+	local function cost(spot: Spot): number
+		local at, cover = rect(spot.left, spot.top, size), 0
+		for _, one in obstacles do
+			cover += covered(at, one)
+		end
+		return cover + (if ghost and hud.compact then covered(at, ghost) else 0)
+	end
+	local moved = forBuilding(hud, size, ghost, arrow)
+	local isClear = covered(rect(moved.left, moved.top, size), arrow) == 0
+	return if isClear and cost(moved) <= cost(plain) then moved else plain
 end
 
 -- Beside a point on the screen: on its right, else its left, else under or over it, else at a corner of it, else as near

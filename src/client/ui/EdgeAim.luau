@@ -228,6 +228,48 @@ function EdgeAim.place(way: { x: number, y: number }, free: Free): Placed?
 	return if x and y then { x = x, y = y, turn = turnOf(angle), side = side } else nil
 end
 
+-- Where the middle of a pointer's label goes, `wide` by `tall`, `gap` from the pointer: on the inside of it, away from the
+-- edge it is at, else over or under it, along that edge. Nil where it would lie over the HUD or a `notice`, or off the
+-- screen: the pointer goes without it there.
+function EdgeAim.label(
+	placed: Placed,
+	free: Free,
+	wide: number,
+	tall: number,
+	gap: number,
+	notice: Box?
+): { x: number, y: number }?
+	local out = free.half + gap
+	local x, y = placed.x, placed.y
+	local places
+	if placed.side == "top" then
+		places = { { x = x, y = y + out + tall / 2 } }
+	else
+		-- Its near end is where the pointer's is.
+		local inwards = if placed.side == "left" then 1 else -1
+		local along = x + inwards * (wide / 2 - free.half)
+		places = {
+			{ x = x + inwards * (out + wide / 2), y = y },
+			{ x = along, y = y - out - tall / 2 },
+			{ x = along, y = y + out + tall / 2 },
+		}
+	end
+	for _, at in places do
+		local isClear = at.x - wide / 2 >= free.margin
+			and at.x + wide / 2 <= free.width - free.margin
+			and at.y - tall / 2 >= free.chips
+			and at.y + tall / 2 <= free.height
+			and not (notice and EdgeAim.isOver(notice, at.x, at.y, wide, tall))
+		for _, one in free.pieces do
+			isClear = isClear and not EdgeAim.isOver(one, at.x, at.y, wide, tall)
+		end
+		if isClear then
+			return at
+		end
+	end
+	return nil
+end
+
 -- Which way something out of view is, as seen on the screen, from where it is in the camera's space (x right, y up, z
 -- behind) and, when it is in front, where it lands on the screen and the screen's middle, in pixels. Something behind
 -- the camera is pointed at along the left or right edge, the way to turn, and never along the bottom: its spot on the

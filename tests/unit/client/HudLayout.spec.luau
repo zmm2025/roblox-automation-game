@@ -457,7 +457,7 @@ describe("the HUD's layout", function()
 				expect(banner.right - banner.left >= (if laid.compact then 200 else 380)).toBe(true)
 				local rects: { [string]: HudLayout.Rect? } = HudLayout.rects(placed)
 				if not laid.compact then
-					-- On a phone it may go over the guide's line, which leaves it too little room.
+					-- On a phone the guide's line is away while the banner is up: see HudClear.spec.
 					rects.guide = placed.guide
 				end
 				for name, rect in rects do
@@ -467,6 +467,21 @@ describe("the HUD's layout", function()
 				end
 			end
 		end
+	end)
+
+	it("draws the guide's arrow where it covers nothing else, beside Build in the corner if need be", function()
+		-- Build in the corner of a computer's screen, with the layer buttons over it.
+		local build = { left = 1178, top = 498, right = 1266, bottom = 586 }
+		local places = HudLayout.arrowPlaces(build, 1280, 600)
+		expect((HudLayout.arrowFor(places, {}) :: HudLayout.Arrow).turn).toBe(0)
+		local layers = { left = 1198, top = 62, right = 1266, bottom = 490 }
+		local beside = HudLayout.arrowFor(places, { layers }) :: HudLayout.Arrow
+		expect(beside.turn).toBe(-90)
+		expect(beside.box.right < build.left).toBe(true)
+		expect(HudLayout.arrowFor(places, { layers, { left = 1100, top = 540, right = 1160, bottom = 580 } })).toBe(nil)
+		-- A slot of the build bar has the one place.
+		local slot = HudLayout.arrowPlaces({ left = 600, top = 510, right = 672, bottom = 590 }, 1280, 600)
+		expect(HudLayout.arrowFor(slot, { { left = 500, top = 400, right = 800, bottom = 500 } })).toBe(nil)
 	end)
 
 	it("drops the guide's line clear of the card while the guide rings the card", function()

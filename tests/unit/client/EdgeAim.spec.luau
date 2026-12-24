@@ -162,6 +162,32 @@ describe("EdgeAim.place", function()
 	end)
 end)
 
+describe("EdgeAim.label", function()
+	local WIDE, TALL = 160, 28
+
+	it("goes on the inside of the pointer, and under the one along the top", function()
+		local left, right, top = towards(-1, 0), towards(1, 0), towards(0, -1)
+		expect(EdgeAim.label(left, FREE, WIDE, TALL, 12)).toEqual({ x = left.x + HALF + 12 + WIDE / 2, y = left.y })
+		expect(EdgeAim.label(right, FREE, WIDE, TALL, 12)).toEqual({ x = right.x - HALF - 12 - WIDE / 2, y = right.y })
+		expect(EdgeAim.label(top, FREE, WIDE, TALL, 12)).toEqual({ x = top.x, y = top.y + HALF + 12 + TALL / 2 })
+	end)
+
+	it("goes over or under it where something is beside it, and nowhere where there is no room", function()
+		local left = towards(-1, 0)
+		-- A part's card and the build bar's first slot to the right of the pointer.
+		local beside = { left = left.x + HALF + 4, top = left.y - 20, right = 700, bottom = left.y + 20 }
+		local free = freeWith(nil, { up = { beside } })
+		local at = EdgeAim.label(left, free, WIDE, TALL, 12) :: any
+		expect(at.y).toBe(left.y - HALF - 12 - TALL / 2)
+		expect(at.x - WIDE / 2).toBe(left.x - HALF)
+		-- A notice there: under it.
+		local notice = { left = 90, top = left.y - 120, right = 500, bottom = left.y - HALF - 4 }
+		expect((EdgeAim.label(left, free, WIDE, TALL, 12, notice) :: any).y).toBe(left.y + HALF + 12 + TALL / 2)
+		local all = { left = 90, top = left.y - 120, right = 500, bottom = left.y + 120 }
+		expect(EdgeAim.label(left, free, WIDE, TALL, 12, all)).toBe(nil)
+	end)
+end)
+
 describe("EdgeAim.isOver", function()
 	local box = { left = 100, top = 100, right = 200, bottom = 150 }
 

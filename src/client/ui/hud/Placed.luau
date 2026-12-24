@@ -23,6 +23,15 @@ Placed.chipsFoot = Vide.source(0)
 -- How wide the guide's line under the quest card is with the words it has now: GuideView says.
 Placed.guideWidth = Vide.source(nil :: number?)
 
+-- Whether a banner is on the screen, still leaving or not: Banner says.
+Placed.bannerUp = Vide.source(false)
+
+-- Where the card of the part in hand or the building picked is while building, and where the guide's arrow at a button
+-- would be, while there is one: the card moves clear of the arrow, and the arrow isn't drawn where it couldn't. In design
+-- pixels. build/Inspect and GuideView say, each frame.
+Placed.card = nil :: HudLayout.Rect?
+Placed.arrow = nil :: HudLayout.Rect?
+
 -- Whether the guide's line is in the strip over an open screen, where the row of chips is: GuideView says.
 Placed.guideOver = Vide.source(false)
 
@@ -56,6 +65,11 @@ function Placed.now(): HudLayout.Placed
 		cardWidth = if Viewport.compact() then CardGoals.needed(Store.buildActive()) else nil,
 		devTab = Viewport.devTab(),
 	})
+end
+
+-- Whether the guide's line is away for the banner now: see HudLayout.guideAside.
+function Placed.guideAside(): boolean
+	return Placed.bannerUp() and HudLayout.guideAside(Placed.now(), Placed.guideWidth())
 end
 
 -- Where the drawn Done button starts, in design pixels.
@@ -97,6 +111,25 @@ function Placed.picker(): HudLayout.Rect?
 	return HudLayout.picker(Placed.now(), doneLeft(), PickerLayout.size(Viewport.compact(), colours))
 end
 
+-- Which of its places (see HudLayout.arrowPlaces) the guide's arrow at a button has now, if any. `buttons` is everything else that can be pressed (see
+-- TouchArea.others). The whole of a picker counts, not only its choices, and so do a banner's words. A part's card
+-- doesn't, with the buttons on it: it is the card that moves, where it can.
+function Placed.arrowFor(places: { HudLayout.Arrow }, buttons: { HudLayout.Rect }): HudLayout.Arrow?
+	local card = Placed.card
+	local others: { HudLayout.Rect } = {}
+	for _, one in buttons do
+		if card == nil or not HudLayout.overlaps(one, card) then
+			table.insert(others, one)
+		end
+	end
+	for _, one in { Placed.picker(), if Placed.bannerUp() then Placed.now().banner else nil } :: { HudLayout.Rect? } do
+		if one then
+			table.insert(others, one)
+		end
+	end
+	return HudLayout.arrowFor(places, others)
+end
+
 -- Where a pointer at the edge of the screen may go now, in design pixels: see EdgeAim.clearOf. Every pointer there asks
 -- this, so that they all keep clear of the same things: anything new that opens over the HUD goes in `up` here. `taken`
 -- has the pointers that go first.
@@ -126,7 +159,7 @@ function Placed.free(gap: number, half: number, taken: { EdgeAim.Taken }?): Edge
 		taken = taken,
 		guideWidth = Placed.guideWidth(),
 		buttons = buttons,
-		up = { layers },
+		up = { layers, Placed.picker(), Placed.card } :: { HudLayout.Rect? },
 	}, gap, half)
 end
 

@@ -188,6 +188,16 @@ function uikit.new(stubs: { [string]: any }?): any
 			or (class == "GuiObject" and core.properties.Size ~= nil)
 			or (class == "LayerCollector" and core.class == "ScreenGui")
 	end
+	function methods.FindFirstAncestorWhichIsA(core: Core, class: string): any
+		local at = core.parent
+		while at do
+			if methods.IsA(at, class) then
+				return handleOf(at)
+			end
+			at = at.parent
+		end
+		return nil
+	end
 	function methods.IsDescendantOf(core: Core, other: any): boolean
 		local at = core.parent
 		while at do
