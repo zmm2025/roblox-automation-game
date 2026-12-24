@@ -104,7 +104,10 @@ local function draw(name: string, size: number, color: Color3?, tint: (Color3 | 
 	if color == nil and Atlas.has(art) then
 		return picture(art, tint)
 	end
-	local outline = math.max(size * OUTLINE, Icons.LEAST_OUTLINE)
+	-- A small mark in the outline's own colour needs no line to set it apart, and a thick one would only fill in its gaps:
+	-- the cross on a tip would be a blot.
+	local least = if color == Theme.colors.ink then 0 else Icons.LEAST_OUTLINE
+	local outline = math.max(size * OUTLINE, least)
 	local outlines, fills = {}, {}
 	for _, shape in Icons.get(name, color) do
 		if shape.kind == "text" then

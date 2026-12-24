@@ -24,7 +24,7 @@ local Icons = {
 	-- Every shape is outlined this thick, in the canvas's units, outside its edge.
 	OUTLINE = 6,
 	-- But never thinner than this, in design pixels: a thinner line is too faint to set a small white mark apart from a
-	-- bright button.
+	-- bright button. A mark that is dark itself is left out of this (see components/Icon).
 	LEAST_OUTLINE = 2,
 }
 
