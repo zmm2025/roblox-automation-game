@@ -89,6 +89,15 @@ test("works out what a label is on from the code, at both ends of the gradient",
 	assert.equal(failing(check(on("Theme.fills.gold", words("Theme.colors.white")))).length, 1);
 });
 
+test("measures every colour a loop makes from a list, and not only the first", () => {
+	const list = `local children = {}
+	for _, hex in { "FFFFFF", "CFC2F2", "5A5173" } do
+		table.insert(children, ${words("Color3.fromHex(hex)")})
+	end`;
+	const faults = failing(check(on("Theme.fills.panel", "children", list)));
+	assert.deepEqual(faults.map(({ colour }) => colour), [fromHex("5A5173")]);
+});
+
 test("a colour that goes with a fill is not measured on the other one", () => {
 	const both = (color) => `return function(props)
 	return New("ScreenGui")({
