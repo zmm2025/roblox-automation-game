@@ -12,10 +12,12 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
 local Stats = game:GetService("Stats")
 local StudioTestService = game:GetService("StudioTestService")
 
+local SyncConfig = require(ReplicatedStorage.Shared.net.SyncConfig)
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
 
 -- The layout from src/server/sim/DebugLayouts.luau to build, and how long to run it.
@@ -150,6 +152,15 @@ local function run()
 	measure("Before building", 5)
 
 	stand(b, plotA)
+	-- What `place` builds comes to the clients as a snapshot. Timed so that the server's next hash is of that same tick:
+	-- the clients should compare it with the copy that the snapshot brings, not with the one it replaces.
+	local hashed = onServer(plotA).hashTick
+	local giveUp = os.clock() + 12
+	repeat
+		RunService.Heartbeat:Wait()
+		local now = simDebug:Invoke("state")
+		local isNext = now.tick > hashed and (now.tick + 1 - hashed) % SyncConfig.HASH_TICKS == 0
+	until isNext or os.clock() > giveUp
 	playDebug:Invoke("place", a, LAYOUT)
 	task.wait(3)
 	local built = onServer(plotA)

@@ -73,7 +73,10 @@ local function claim(player: Player, what: string)
 	end)
 	check(offered, `{what} is met, and its card asks {player.Name} to claim it`)
 	client(player, "claimQuest")
-	task.wait(1)
+	-- The finished quest stays up for a moment before the card moves on.
+	waitUntil(5, function()
+		return not shown(player).order.claimable
+	end)
 end
 
 local function place(typeId: string, x: number, z: number, rot: number, floor: number?): any

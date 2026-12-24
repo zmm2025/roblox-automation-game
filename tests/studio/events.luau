@@ -282,7 +282,10 @@ end
 
 local function goldRush(a: Player, b: Player)
 	start("goldRush", a, b)
-	check(play("events").luck == Content.events.goldRush.luckPermille, "luck is x5")
+	check(
+		play("events").luck == Content.events.goldRush.luckPermille,
+		`luck is x{Content.events.goldRush.luckPermille / 1000}`
+	)
 	check(
 		waitUntil(3, function()
 			return shown(a).tinted
