@@ -398,7 +398,7 @@ local function slowDown()
 end
 
 -- Sparks for taking part, as its own small notice: never another prize. See EventPay. A player who wasn't told of the
--- event is paid without the notice, unless they hit something in it, as it would thank them for what they never saw.
+-- event is paid without the notice, which would thank them for what they never saw, unless they hit something in it.
 local function payTakers(kind: string)
 	local paid = EventPay.atEnd({
 		kind = kind,
