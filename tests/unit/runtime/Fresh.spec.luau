@@ -20,7 +20,7 @@ describe("the server's random numbers", function()
 		local high, last = 0, 0
 		local list = numbers(1, 20_000)
 		for _, number in list do
-			assert(number % 1 == 0 and number >= 0 and number < 2 ^ 32)
+			assert(number % 1 == 0 and number >= 0 and number < 2 ^ 32, "not a 32-bit number")
 			high += if number >= 2 ^ 31 then 1 else 0
 			last += number % 2
 		end
