@@ -91,18 +91,24 @@ local function answer(request: Request, ok: boolean, reason: string)
 	BuildClient.answered:Fire(request)
 end
 
--- Finds what has reached the player's copy of their factory.
+-- Finds what has reached the player's copy of their factory, and says so in the order it was asked for.
 local function checkApplied()
-	for i = #accepted, 1, -1 do
-		local request = accepted[i]
-		if SimClient.hasRun(request.plotIndex, request.tick :: number) then
-			table.remove(accepted, i)
-			request.status = "Applied"
-			for _, handler in request.appliedHandlers do
-				task.spawn(handler)
-			end
-			BuildClient.applied:Fire(request)
+	local done: { Request } = {}
+	local waiting: { Request } = {}
+	for _, request in accepted do
+		local hasRun = SimClient.hasRun(request.plotIndex, request.tick :: number)
+		table.insert(if hasRun then done else waiting, request)
+	end
+	if #done == 0 then
+		return
+	end
+	accepted = waiting
+	for _, request in done do
+		request.status = "Applied"
+		for _, handler in request.appliedHandlers do
+			task.spawn(handler)
 		end
+		BuildClient.applied:Fire(request)
 	end
 end
 
