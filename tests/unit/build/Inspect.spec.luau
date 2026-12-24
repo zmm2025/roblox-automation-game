@@ -49,6 +49,8 @@ local function start(): any
 		isDragging = false,
 		-- How big the card is, and a part of the HUD that takes the mouse: left, top, right and bottom.
 		size = CARD,
+		screen = SCREEN,
+		isLaidOut = false,
 		panel = nil,
 	}
 	local clock = 100
@@ -73,7 +75,8 @@ local function start(): any
 	local frame = setmetatable({} :: any, {
 		__index = function(_, name: string)
 			if name == "AbsoluteSize" then
-				return roblox.Vector2.new(self.size.X, self.size.Y)
+				-- What it says is laid out only once the frame that shows it is over.
+				return roblox.Vector2.new(self.size.X, if self.isLaidOut then self.size.Y else self.size.Y / 2)
 			end
 			return if name == "Visible" then card() ~= nil else nil
 		end,
@@ -100,7 +103,7 @@ local function start(): any
 			end
 			-- It hangs from its bottom left corner.
 			local left, bottom = at.X.Offset, at.Y.Offset
-			local right, top = left + self.size.X, bottom - self.size.Y
+			local right, top = left + self.size.X, bottom - frame.AbsoluteSize.Y
 			if x < left or x >= right or y < top or y >= bottom then
 				return {}
 			end
@@ -220,7 +223,7 @@ local function start(): any
 		["src/client/ui/Theme.luau"] = { zIndex = { overlay = 1 } },
 		["src/client/ui/Viewport.luau"] = {
 			size = function()
-				return SCREEN
+				return self.screen
 			end,
 			scale = function()
 				return 1
@@ -273,9 +276,9 @@ local function start(): any
 		now = function()
 			return load("src/client/ui/HudLayout").place({
 				compact = false,
-				width = SCREEN.X,
-				height = SCREEN.Y,
-				strip = { left = 164, right = SCREEN.X, height = 58 },
+				width = self.screen.X,
+				height = self.screen.Y,
+				strip = { left = 164, right = self.screen.X, height = 58 },
 				order = true,
 				guide = false,
 				rush = false,
@@ -353,6 +356,7 @@ local function start(): any
 			clock += FRAME
 			step()
 			local says = card()
+			self.isLaidOut = says ~= nil
 			local title = if says then says.title else "nothing"
 			if seen[#seen] ~= title then
 				table.insert(seen, title)
@@ -620,21 +624,25 @@ end)
 describe("The inspect card, where there's little room", function()
 	it("is off the mouse near the corner, so the next machine gets its card and its clicks", function()
 		for _, isBuilding in { false, true } do
-			local game = start()
-			game.store.buildActive(isBuilding)
-			-- Side by side on the right, with a card too tall to go under the mouse.
-			game.size = { X = 300, Y = 420 }
-			game.place("forge", 9, 14)
-			game.place("cracker", 11, 14)
-			game.point({ 1290, 590 })
-			expect(game.watch(1)).toBe("Forge")
-			local left, top, right, bottom = game.cardAt()
-			expect(1290 > left and 1290 < right and 590 > top and 590 < bottom).toBe(false)
-			game.point({ 1310, 590 })
-			expect(game.watch(FRAME)).toBe("Geode Cracker")
-			expect(game.watch(5)).toBe("Geode Cracker")
-			expect(game.isSolid()).toBe(false)
-			expect(game.under()).never.toBe(nil)
+			for _, height in { 150, 300, 420 } do
+				local game = start()
+				game.store.buildActive(isBuilding)
+				-- Side by side, low on the right.
+				game.screen = { X = 1600, Y = 800 }
+				game.size = { X = 300, Y = height }
+				game.place("forge", 10, 14)
+				game.place("cracker", 12, 14)
+				game.point({ 1390, 590 })
+				expect(game.watch(1)).toBe("Forge")
+				local left, top, right, bottom = game.cardAt()
+				expect(1390 > left and 1390 < right and 590 > top and 590 < bottom).toBe(false)
+				game.point({ 1410, 590 })
+				-- At once, or after the wait where the card has gone up and to the right.
+				game.watch(0.55)
+				expect(game.watch(5)).toBe("Geode Cracker")
+				expect(game.isSolid()).toBe(false)
+				expect(game.under()).never.toBe(nil)
+			end
 		end
 	end)
 
