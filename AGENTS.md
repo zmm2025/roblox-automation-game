@@ -6,7 +6,7 @@ Read [docs/vision.md](docs/vision.md) first for the project's taste and goals, t
 
 ## Hard rules
 
-1. **Stay private:** nothing is published or made public without the owner's explicit prior approval. The repo stays private, the game stays unpublished, and uploaded assets stay private.
+1. **Stay private:** nothing is published or made public without the owner's explicit prior approval. The game stays unpublished, and uploaded assets stay private. The owner has made the repo public, so anyone can read everything pushed or posted to it: no email addresses, real names, or pictures of the owner's desktop.
 2. **No tool attribution:** never include credits, trailers, or mentions of coding tools, automation, or generators in commit messages, PR titles or bodies, branch names, code comments, or docs.
 3. **No paid cash, luck, or gambling:** never sell in-game cash or luck for Robux, and never add gambling mechanics. Paid random rewards are regulated on Roblox; unpaid random rewards (such as Geodes) are fine.
 4. **Protect the Roblox account:** anything uploaded to Roblox must be plainly benign and accurately named.

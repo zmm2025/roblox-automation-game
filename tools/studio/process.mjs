@@ -74,8 +74,11 @@ export async function killStudio({ whose = "tests" } = {}) {
 	const found = whose === "everyone's" ? null : await (whose === "tests" ? leaveOwnersStudioAlone() : findStudios());
 	const pids = found ? found.hidden.map((studio) => studio.pid) : await studioPids();
 	if (pids.length === 0) return 0;
-	const args = pids.flatMap((pid) => ["/pid", String(pid)]);
-	spawnSync("taskkill", [...args, "/t", "/f"], { stdio: "ignore", windowsHide: true });
+	for (const pid of pids) {
+		// Asked for by name too: a Studio that has ended since may have left its process id to another program.
+		const args = ["/fi", `PID eq ${pid}`, "/fi", `IMAGENAME eq ${IMAGE}`, "/t", "/f"];
+		spawnSync("taskkill", args, { stdio: "ignore", windowsHide: true });
+	}
 	for (let i = 0; i < 40 && pids.some(pidAlive); i++) await sleep(250);
 	if (pids.some(pidAlive)) throw new StudioError("Studio would not stop.");
 	return pids.length;

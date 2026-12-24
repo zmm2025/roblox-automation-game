@@ -150,6 +150,12 @@ local function folderOf(path: string): string
 	return string.match(path, "^(.*)/[^/]*$") or ""
 end
 
+-- A script, in its folder, in every folder that one is in.
+local function scriptAt(path: string): any
+	local folder = folderOf(path)
+	return newNode(path, if folder == "" then nil else scriptAt(folder))
+end
+
 -- Returns a function that requires a script by its path. Each loader has its own copy of every module, with `globals`
 -- on top of the usual ones. `stubs` stand in for modules.
 local function loader(globals: { [string]: any }, stubs: { [string]: any }?): (path: string) -> any
@@ -158,7 +164,8 @@ local function loader(globals: { [string]: any }, stubs: { [string]: any }?): (p
 
 	local function requireFrom(from: string, target: any): any
 		if type(target) == "string" then
-			return load(`{folderOf(from)}/{target}`)
+			-- @self is an init script's own folder.
+			return load(`{folderOf(from)}/{(string.gsub(target, "^@self/", ""))}`)
 		end
 		return load(target.Path)
 	end
@@ -172,9 +179,7 @@ local function loader(globals: { [string]: any }, stubs: { [string]: any }?): (p
 		local result = loaded[file]
 		if result == nil then
 			local environment = table.clone(globals)
-			local folder = newNode(folderOf(file))
-			folder.Parent = newNode(folderOf(folderOf(file)))
-			environment.script = newNode(file, folder)
+			environment.script = scriptAt(file)
 			environment.require = function(target)
 				return requireFrom(file, target)
 			end
@@ -299,6 +304,36 @@ end
 
 -- Loads modules that don't need the rest of the game running.
 place.load = loader(globalsFor({}, {}, os.clock))
+
+-- The same for modules that use some of Roblox or of the game. `services` and `workspace` are what they find there,
+-- `globals` go on top of the usual ones, and `stubs` stand in for modules, by file: "src/client/state/Store.luau".
+-- Returns a function like place.load, with its own copy of every module.
+function place.loadWith(options: {
+	services: { [string]: any }?,
+	workspace: any?,
+	now: (() -> number)?,
+	globals: { [string]: any }?,
+	stubs: { [string]: any }?,
+}): (path: string) -> any
+	local globals = globalsFor(options.services or {}, options.workspace or {}, options.now or os.clock)
+	for _, name in { "CFrame", "Vector2", "Vector3", "UDim", "UDim2" } do
+		globals[name] = (roblox :: any)[name]
+	end
+	local extra: { [string]: any } = options.globals or {}
+	for name, value in extra do
+		globals[name] = value
+	end
+	return loader(globals, options.stubs)
+end
+
+-- What the rest of this file is made of, for tests that put together a client of their own. See tests/uikit.
+place.parts = {
+	loader = loader,
+	globalsFor = globalsFor,
+	taskFor = taskFor,
+	newSignal = newSignal,
+	resume = resume,
+}
 
 -- The game ------------------------------------------------------------------------------------------------------------
 
