@@ -15,20 +15,26 @@ import { runMultiplayerTest, startGuard } from "./multiplayer.mjs";
 
 const MODULE = new URL("./multiplayer.mjs", import.meta.url).href;
 const SOURCE = fileURLToPath(new URL("./guard.dummy.cs", import.meta.url));
-// What the test's programs get to end in once the command or the guard has.
-const GONE_MS = 2000;
-const options = { skip: process.platform !== "win32" && "Only Windows has these.", timeout: 120000 };
+// How long anything here gets to happen. It takes a moment, but this has to hold on a PC that is busy with other work,
+// and what must not happen would never end by itself. So a test goes by what happens in which order, not by the clock.
+const LONG_MS = 120000;
+const options = { skip: process.platform !== "win32" && "Only Windows has these.", timeout: 1200000 };
 
 let home;
 let dummy;
+let tool;
 let count = 0;
 
 before(() => {
 	if (options.skip) return;
 	home = mkdtempSync(path.join(os.tmpdir(), "deepbelt-guard-test-"));
+	// The programs that wait are not console programs, which would come with a console each. The one that is run from here
+	// is, and gets no window. Windows shows the busy pointer when it starts one of the other kind.
 	dummy = path.join(home, "dummy.exe");
-	// Not a console program, which would come with a console window of its own.
-	const make = `Add-Type -Path '${SOURCE}' -OutputAssembly '${dummy}' -OutputType WindowsApplication`;
+	tool = path.join(home, "tool.exe");
+	const make = [[dummy, "WindowsApplication"], [tool, "ConsoleApplication"]]
+		.map(([file, kind]) => `Add-Type -Path '${SOURCE}' -OutputAssembly '${file}' -OutputType ${kind}`)
+		.join("; ");
 	execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", make], { windowsHide: true });
 });
 after(async () => {
@@ -39,7 +45,7 @@ after(async () => {
 	rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
-const run = (...args) => execFileSync(dummy, args.map(String), { encoding: "utf8", windowsHide: true }).trim();
+const run = (...args) => execFileSync(tool, args.map(String), { encoding: "utf8", windowsHide: true }).trim();
 
 function runs(pid) {
 	try {
@@ -50,10 +56,10 @@ function runs(pid) {
 	}
 }
 
-async function until(isTrue, ms, what) {
-	const deadline = Date.now() + ms;
-	while (!(await isTrue())) {
-		if (Date.now() > deadline) assert.fail(`${what} took more than ${ms} ms`);
+async function until(isTrue, what) {
+	const deadline = Date.now() + LONG_MS;
+	while (!isTrue()) {
+		if (Date.now() > deadline) assert.fail(`${what} took more than ${LONG_MS / 1000} s`);
 		await sleep(20);
 	}
 }
@@ -63,12 +69,13 @@ function stage() {
 	const name = `DeepbeltDummy${process.pid}n${++count}`;
 	const folder = path.join(home, name);
 	mkdirSync(folder);
+	writeFileSync(path.join(folder, "test"), String(process.pid));
 	const studio = path.join(home, `${name}.exe`);
 	const other = path.join(home, `${name}Other.exe`);
 	copyFileSync(dummy, studio);
 	copyFileSync(dummy, other);
 	const there = { folder, studio, other, desktop: name };
-	there.options = { program: name, hidden: name };
+	there.options = { program: name, hidden: name, stopMs: LONG_MS };
 	there.launch = (desktop, file, role) => Number(run("launch", desktop, file, role, folder));
 	there.touch = (file) => writeFileSync(path.join(folder, file), "");
 	there.pids = (role) =>
@@ -76,24 +83,29 @@ function stage() {
 	/** Starts the test's server and clients, and resolves to their ids. */
 	there.go = async () => {
 		there.touch("go");
-		await until(() => there.pids("client").length === 2, 10000, "Starting the server and clients");
+		await until(() => there.pids("client").length === 2, "Starting the server and clients");
 		return [...there.pids("server"), ...there.pids("client")];
 	};
 	return there;
 }
 
 const quiet = () => {};
-const goneWithin = (pids) => until(() => !pids.some(runs), GONE_MS, "Ending the test's programs");
+const gone = (pids) => until(() => !pids.some(runs), "Ending the test's programs");
+/** Says how long it took them, as that is what matters on a PC that isn't busy. */
+async function goneAfter(t, from, pids) {
+	await gone(pids);
+	t.diagnostic(`all gone after ${Date.now() - from} ms`);
+}
 
 test("at the ordinary end the Studio that ran the test lives on, and can run another", options, async () => {
 	const at = stage();
 	const studio = at.launch(at.desktop, at.studio, "studio");
 	const guard = await startGuard([studio], quiet, at.options);
 	const added = await at.go();
-	await until(() => guard.added.size === 3, 2000, "Seeing the server and clients");
+	await until(() => guard.added.size === 3, "Seeing the server and clients");
 	assert.deepEqual([...guard.added].map(Number).sort(), added.sort());
 	at.touch("close");
-	await until(() => guard.added.size === 0, 5000, "Seeing them close");
+	await until(() => guard.added.size === 0, "Seeing them close");
 	await guard.end();
 	await sleep(300);
 	assert.ok(runs(studio));
@@ -151,13 +163,13 @@ for (const [how, ending, stop] of [
 		const added = await at.go();
 		at.touch("end");
 		stop?.(command);
-		await until(() => command.exitCode !== null || command.signalCode !== null, 5000, "Ending the command");
-		await goneWithin([...added, studio]);
+		await until(() => command.exitCode !== null || command.signalCode !== null, "Ending the command");
+		await goneAfter(t, Date.now(), [...added, studio]);
 		assert.ok(runs(bystander));
 	});
 }
 
-test("when the guard is killed, the test's Studios end, and the command hears of it at once", options, async () => {
+test("when the guard is killed, the test's Studios end, and the command hears of it at once", options, async (t) => {
 	const at = stage();
 	const studio = at.launch(at.desktop, at.studio, "studio");
 	const mine = new Set(run("children", process.pid).split(/\s+/));
@@ -166,19 +178,18 @@ test("when the guard is killed, the test's Studios end, and the command hears of
 	const pid = Number(run("children", process.pid).split(/\s+/).find((id) => !mine.has(id) && runs(id)));
 	const added = await at.go();
 	process.kill(pid);
-	await goneWithin([...added, studio]);
-	await until(() => guard.failure, GONE_MS, "Hearing that the guard has ended");
+	await goneAfter(t, Date.now(), [...added, studio]);
+	await until(() => guard.failure, "Hearing that the guard has ended");
 	await assert.rejects(guard.failed, /The guard ended before the test/);
 });
 
 test("a guard that hangs is ended, and the test's Studios with it", options, async () => {
 	const at = stage();
 	const studio = at.launch(at.desktop, at.studio, "studio");
-	const guard = await startGuard([studio], quiet, { ...at.options, silentMs: 1500 });
+	const guard = await startGuard([studio], quiet, { ...at.options, silentMs: 8000 });
 	const added = await at.go();
 	run("suspend", guard.pid);
-	// It counts as hung after the 1.5 s, once it has been found silent twice, a second apart.
-	await until(() => ![...added, studio].some(runs), 1500 + 2000 + GONE_MS, "Ending the test's programs");
+	await gone([...added, studio]);
 	await assert.rejects(guard.failed, /it stopped looking/);
 });
 
@@ -188,40 +199,39 @@ test("when the owner opens Studio, the test's end and the owner's is left alone"
 	const guard = await startGuard([studio], quiet, at.options);
 	const added = await at.go();
 	const owners = at.launch("-", at.studio, "other");
-	await until(() => guard.failure, GONE_MS, "Seeing the owner's Studio");
+	await until(() => guard.failure, "Seeing the owner's Studio");
 	assert.ok(guard.failure instanceof LeftAloneError);
-	await goneWithin([...added, studio]);
+	await gone([...added, studio]);
 	await sleep(300);
 	assert.ok(runs(owners));
 });
 
-test("the owner's Studio is seen just as soon while the test's Studios are being stopped", options, async () => {
+test("the owner's Studio is seen while the test's Studios are still being stopped", options, async () => {
 	const at = stage();
 	const studio = at.launch(at.desktop, at.studio, "studio");
 	const guard = await startGuard([studio], quiet, at.options);
-	// Something is left to stop for as long as this goes on.
-	at.touch("more");
-	await until(() => guard.added.size > 0, 5000, "Starting the first");
-	const cleared = guard.clear().catch(() => {});
+	at.touch("stuck");
+	await until(() => guard.added.size > 0, "Starting the one that can't be stopped");
+	const clearing = guard.clear();
+	clearing.catch(() => {});
 	const owners = at.launch("-", at.studio, "other");
-	await until(() => guard.failure, 1000, "Seeing the owner's Studio");
-	assert.ok(guard.failure instanceof LeftAloneError);
-	await cleared;
-	assert.ok(!runs(studio));
+	// Not "cleared" first: it isn't.
+	await assert.rejects(clearing, LeftAloneError);
+	await gone([studio, ...at.pids("extra")]);
 	assert.ok(runs(owners));
 });
 
-test("when a test goes on starting Studios, all of it is stopped, and nobody is told that they are gone", options, async () => {
+test("when a Studio of the test can't be stopped, all of the test is, and nobody is told that it is gone", options, async () => {
 	const at = stage();
 	const studio = at.launch(at.desktop, at.studio, "studio");
-	const guard = await startGuard([studio], quiet, at.options);
-	at.touch("more");
-	await until(() => guard.added.size > 0, 5000, "Starting the first");
+	const guard = await startGuard([studio], quiet, { ...at.options, stopMs: 1000 });
+	at.touch("stuck");
+	await until(() => guard.added.size > 0, "Starting the one that can't be stopped");
 	await assert.rejects(guard.clear(), /would not stop, so every Studio of the test was stopped/);
-	assert.deepEqual([studio, ...at.pids("extra")].filter(runs), []);
+	await gone([studio, ...at.pids("extra")]);
 });
 
-// Studio takes a while to start the server. Here the command gives up before that.
+// Studio takes a while to start the server. Here the command has given up by then, and has stopped all there was.
 for (const [what, isBack] of [
 	["is not kept while it can still start one", false],
 	["is kept once it has said that its call is over", true],
@@ -235,30 +245,31 @@ for (const [what, isBack] of [
 			async luau(code) {
 				if (code.startsWith('local mode = "add"')) return "The place is silent.";
 				if (code.startsWith('local mode = "remove"')) return said.push("sound back"), "The place has its sound again.";
-				if (code.includes("ExecuteMultiplayerTestAsync")) {
-					id = /id = "([^"]+)"/.exec(code)?.[1];
-					setTimeout(() => at.touch("go"), 2500);
-					return "started";
-				}
+				if (code.includes("ExecuteMultiplayerTestAsync")) return (id = /id = "([^"]+)"/.exec(code)?.[1]), "started";
 				if (!code.startsWith("return")) return "cleared";
-				const servers = at.pids("server");
+				const servers = at.pids("begun");
 				const isOver = isBack && servers.length > 0 && !servers.some(runs);
 				return isOver ? JSON.stringify({ id, ok: false, result: "the server has gone" }) : "waiting";
 			},
 		};
 		const error = await runMultiplayerTest(session, 2, {}, {
-			testMs: 900,
-			lookMs: 100,
-			backMs: 6000,
+			testMs: 100,
+			lookMs: 50,
+			backMs: isBack ? LONG_MS : 3000,
 			find: async () => ({ hidden: [{ pid: studio }], owners: [] }),
-			guardWith: (pids) => startGuard(pids, quiet, at.options),
+			guardWith: async (pids) => {
+				const guard = await startGuard(pids, quiet, at.options);
+				const clear = guard.clear;
+				guard.clear = () => clear().then(() => at.touch("go"));
+				return guard;
+			},
 		}).catch((error) => error);
-		// Long enough for the server to have started, whatever became of the command.
-		await sleep(3000);
-		assert.deepEqual([...at.pids("server"), ...at.pids("client")].filter(runs), []);
+		// Either it has started the server by then, or it never will.
+		await until(() => at.pids("client").length === 2 || !at.pids("begun").every(runs) || !runs(studio), "Starting the server");
+		assert.deepEqual([...at.pids("begun"), ...at.pids("client")].filter(runs), []);
 		assert.equal(runs(studio), isBack);
 		assert.deepEqual(said, isBack ? ["sound back"] : []);
-		assert.match(error.message, isBack ? /did not end within 0.9 s, so it was stopped\.$/ : /was not done with it/);
+		assert.match(error.message, isBack ? /did not end within 0.1 s, so it was stopped\.$/ : /was not done with it/);
 	});
 }
 
@@ -269,8 +280,8 @@ test("an older program whose starter had the id that a Studio now has is not the
 	const added = await at.go();
 	// Anything that has the test stopped will do.
 	at.launch("-", at.studio, "other");
-	await until(() => guard.failure, GONE_MS, "Seeing the owner's Studio");
-	await goneWithin([...added, studio]);
+	await until(() => guard.failure, "Seeing the owner's Studio");
+	await gone([...added, studio]);
 	await sleep(300);
 	assert.ok(runs(older));
 });

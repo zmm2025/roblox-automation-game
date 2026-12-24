@@ -32,13 +32,14 @@
 # It looks just as often while it stops them. If some are still there after 5 seconds, it says "stuck" and stops all.
 #
 # Exit codes: 0 nothing was seen or heard, 1 it could not watch, the command ended first, or it was stuck, 4 the owner opened Studio,
-# 5 a window or a sound. -Program and -Hidden are for this file's own tests, which run it on programs of their own.
+# 5 a window or a sound. -Program, -Hidden and -StopMs are for this file's own tests, which run it on programs of their own.
 param(
 	[Parameter(Mandatory)] [string] $Studios,
 	[Parameter(Mandatory)] [int] $Parent,
 	[Parameter(Mandatory)] [string] $Until,
 	[string] $Program = 'RobloxStudioBeta',
-	[string] $Hidden = 'DeepbeltStudio'
+	[string] $Hidden = 'DeepbeltStudio',
+	[int] $StopMs = 5000
 )
 
 $ErrorActionPreference = 'Stop'
@@ -85,9 +86,9 @@ public static class StudioGuard {
 	// PROCESS_TERMINATE, PROCESS_SET_QUOTA, PROCESS_QUERY_LIMITED_INFORMATION and SYNCHRONIZE.
 	const uint ToHold = 0x101101, ToAsk = 0x101000, ToStop = 0x101001;
 	const uint KillOnClose = 0x2000;
-	const int LookMs = 20, ListMs = 100, AliveMs = 1000, StopMs = 5000;
+	const int LookMs = 20, ListMs = 100, AliveMs = 1000;
 	// How many lists in a row without an added Studio mean that they are gone, and not that one is just being started.
-	const int Quiet = 3;
+	const int Quiet = 5;
 
 	static string program, file;
 	static IntPtr job, parent;
@@ -326,7 +327,7 @@ public static class StudioGuard {
 
 	static bool isReady = false;
 
-	static int Watch(string until) {
+	static int Watch(string until, int stopMs) {
 		ownersDesktop = OpenDesktop("Default", 0, false, 0x41);
 		if (ownersDesktop == IntPtr.Zero) throw new Exception("Windows would not open the owner's desktop.");
 		TakeIn();
@@ -379,7 +380,7 @@ public static class StudioGuard {
 				StopAll();
 				break;
 			}
-			if (isStopping && quiet < Quiet && now - stoppingAt > StopMs) {
+			if (isStopping && quiet < Quiet && now - stoppingAt > stopMs) {
 				StopAll();
 				Say("stuck");
 				code = 1;
@@ -412,13 +413,14 @@ public static class StudioGuard {
 		return code;
 	}
 
-	public static int Run(string until) {
-		Process.GetCurrentProcess().PriorityClass = ProcessPriorityClass.AboveNormal;
+	public static int Run(string until, int stopMs) {
+		// Real Studios can keep the PC busy, and this must see what they do all the same. Its tests take nothing from anyone.
+		if (program == "RobloxStudioBeta") Process.GetCurrentProcess().PriorityClass = ProcessPriorityClass.AboveNormal;
 		int code = 1;
 		string wrong = null;
 		// The mixer is asked from a thread of its own kind, whichever PowerShell this runs in.
 		Thread thread = new Thread(delegate() {
-			try { code = Watch(until); }
+			try { code = Watch(until, stopMs); }
 			catch (Exception error) {
 				wrong = error.Message;
 				// Unwatched, the test may not go on. Before "ready" there is none yet, and nothing needs to be stopped.
@@ -446,4 +448,4 @@ try {
 	"broken $($_.Exception.GetBaseException().Message)"
 	exit 1
 }
-exit [StudioGuard]::Run($Until)
+exit [StudioGuard]::Run($Until, $StopMs)

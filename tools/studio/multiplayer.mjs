@@ -21,7 +21,7 @@ import { markLoading } from "./process.mjs";
 const GUARD = fileURLToPath(new URL("./guard.ps1", import.meta.url));
 const SILENCE = readFileSync(new URL("./silence.luau", import.meta.url), "utf8");
 // PowerShell compiles the guard first, which takes a second or two, and far longer on a busy PC.
-const READY_MS = 60000;
+const READY_MS = 120000;
 const LOOK_MS = 1000;
 // How long the server and clients get to close by themselves once the test has ended.
 const CLOSE_MS = 30000;
@@ -30,8 +30,9 @@ const TEST_MS = 1800000;
 
 // How long the guard may say nothing before it counts as stuck. It speaks every second.
 const SILENT_MS = 15000;
-// How long the guard gets to stop what it was asked to stop.
-const STOP_MS = 15000;
+// How long the guard gets to stop what it was asked to stop, before it stops everything, and how long it gets to say so.
+const STOP_MS = 5000;
+const SAY_MS = 10000;
 // How long the Studio that ran a test gets to be done with it, and to take the place's sound and title back.
 const BACK_MS = 30000;
 const BACK_CALL_MS = 10000;
@@ -69,15 +70,15 @@ return "cleared"`;
 
 /**
  * Starts guard.ps1 over the hidden Studios with these process ids. Resolves once it has looked and found no fault.
- * program and hidden are for its tests, which run it on programs of their own.
+ * The options are for its tests, which run it on programs of their own.
  */
-export async function startGuard(pids, log = console.error, { program, hidden, silentMs = SILENT_MS } = {}) {
+export async function startGuard(pids, log = console.error, { program, hidden, silentMs = SILENT_MS, stopMs = STOP_MS } = {}) {
 	const until = path.join(os.tmpdir(), `deepbelt-guard-${process.pid}.done`);
 	const files = [until, `${until}.stop`, `${until}.all`];
 	const tidy = () => files.forEach((file) => rmSync(file, { force: true }));
 	tidy();
 	const args = ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", GUARD];
-	args.push("-Studios", pids.join(","), "-Parent", String(process.pid), "-Until", until);
+	args.push("-Studios", pids.join(","), "-Parent", String(process.pid), "-Until", until, "-StopMs", String(stopMs));
 	if (program) args.push("-Program", program);
 	if (hidden) args.push("-Hidden", hidden);
 	const child = spawn("powershell.exe", args, { stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
@@ -144,7 +145,7 @@ export async function startGuard(pids, log = console.error, { program, hidden, s
 	/** Stops the Studios the test added, and any it still starts, and goes on watching. Throws if they would not stop. */
 	guard.clear = async () => {
 		if (!hasEnded) writeFileSync(`${until}.stop`, "");
-		if (await wait(() => hasCleared, STOP_MS)) return;
+		if (await wait(() => hasCleared, stopMs + SAY_MS)) return;
 		// Ending the guard ends every Studio of the test.
 		trouble ||= "it did not stop the test's Studios in time";
 		child.kill();
@@ -155,7 +156,7 @@ export async function startGuard(pids, log = console.error, { program, hidden, s
 	guard.end = async ({ all = false } = {}) => {
 		if (!hasEnded) writeFileSync(all ? `${until}.all` : until, "");
 		// Ending the guard ends every Studio of the test.
-		if (!(await wait(() => hasEnded, STOP_MS))) child.kill();
+		if (!(await wait(() => hasEnded, stopMs + SAY_MS))) child.kill();
 		await ended;
 		guard.check();
 	};

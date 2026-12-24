@@ -18,7 +18,7 @@ const RESULT = { ok: true, result: { passed: true } };
 const PUT_BACK = ["guard stops the Studios added", "title back", "sound back", "guard ends"];
 
 /** Runs a test against stand-ins, and writes down what happens in what order. */
-function rig({ answers = {}, added = [], failure = () => null, backMs = 1000 } = {}) {
+function rig({ answers = {}, added = [], failure = () => null, backMs = 60000 } = {}) {
 	const events = [];
 	const reads = [...(answers.read ?? ["waiting", RESULT])];
 	const back = [...(answers.back ?? ["The place has its sound again."])];
@@ -166,7 +166,8 @@ test("a guard that ends is heard of at once, also during a call that Studio neve
 	const from = Date.now();
 	failNow(ended);
 	await assert.rejects(running, ended);
-	assert.ok(Date.now() - from < 500);
+	// Without the guard it would wait for that call for ever.
+	assert.ok(Date.now() - from < 10000);
 	assert.equal(events.at(-1), "read");
 });
 

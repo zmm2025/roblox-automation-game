@@ -1,9 +1,10 @@
 // A program that stands in for Studio, and for programs that have nothing to do with it, in the tests of guard.ps1. It
-// has no window and makes no sound. Every one that waits ends by itself when its folder goes, or after two minutes.
+// has no window, takes no focus and makes no sound. Every one that waits ends by itself when its folder goes, or when the
+// test does whose process id is in the file `test` there.
 //
 //   studio <folder>                 waits, as the hidden Studio does. When the folder has a file called go, it starts a
-//                                   server, which starts two clients, the way Studio starts a multiplayer test. While
-//                                   it has one called more, it starts another program 20 times a second.
+//                                   server, which starts two clients, the way Studio starts a multiplayer test. When
+//                                   it has one called stuck, it starts one that nothing can end but its own end.
 //   other <folder>                  waits
 //   launch <desktop> <file> <args>  starts a program on a desktop ("-" for the one this is on) and prints its id
 //   children <id>                   prints the ids of the programs that this one started
@@ -47,24 +48,30 @@ public static class Dummy {
 
 	[DllImport("ntdll.dll")] static extern int NtSuspendProcess(IntPtr process);
 
+	[DllImport("kernel32.dll")] static extern bool WaitForDebugEvent(byte[] what, uint ms);
+	[DllImport("kernel32.dll")] static extern bool ContinueDebugEvent(int process, int thread, uint how);
+
 	const int Many = 60, Tries = 6000;
 	static readonly string Me = Process.GetCurrentProcess().MainModule.FileName;
 
-	static Started Start(string desktop, string file, params string[] args) {
+	static Started Start(string desktop, string file, params string[] args) { return Start(0, desktop, file, args); }
+	static Started Start(uint flags, string desktop, string file, string[] args) {
 		StartInfo info = new StartInfo();
 		info.Size = Marshal.SizeOf(typeof(StartInfo));
+		// STARTF_FORCEOFFFEEDBACK, or the pointer would turn into the busy one for a while.
+		info.Flags = 0x80;
 		if (desktop != "-") info.Desktop = "WinSta0\\" + desktop;
 		StringBuilder command = new StringBuilder("\"" + file + "\"");
 		foreach (string arg in args) command.Append(" \"" + arg + "\"");
 		Started started;
-		if (!CreateProcess(null, command, IntPtr.Zero, IntPtr.Zero, false, 0, IntPtr.Zero, null, ref info, out started)) {
+		if (!CreateProcess(null, command, IntPtr.Zero, IntPtr.Zero, false, flags, IntPtr.Zero, null, ref info, out started)) {
 			throw new Exception("Windows would not start " + file + " (error " + Marshal.GetLastWin32Error() + ").");
 		}
 		return started;
 	}
 	static void End(Started one) {
 		TerminateProcess(one.Process, 1);
-		WaitForSingleObject(one.Process, 5000);
+		WaitForSingleObject(one.Process, 60000);
 		Let(one);
 	}
 	static void Let(Started one) { CloseHandle(one.Process); CloseHandle(one.Thread); }
@@ -79,22 +86,52 @@ public static class Dummy {
 		return all;
 	}
 
+	// Starts one as its debugger. Windows tells a debugger that a program is ending, and waits for its answer before the
+	// program is gone. This gives none, so it is there until this ends as well.
+	static void Stuck(string folder) {
+		Start(2, "-", Me, new string[] { "extra", folder });
+		byte[] what = new byte[512];
+		while (true) {
+			if (!WaitForDebugEvent(what, 1000)) continue;
+			// EXIT_PROCESS_DEBUG_EVENT.
+			if (BitConverter.ToInt32(what, 0) == 5) Thread.Sleep(Timeout.Infinite);
+			// EXCEPTION_DEBUG_EVENT: all but the breakpoint that every debugger gets are the program's own.
+			bool isOwn = BitConverter.ToInt32(what, 0) == 1 && BitConverter.ToUInt32(what, 16) != 0x80000003;
+			ContinueDebugEvent(BitConverter.ToInt32(what, 4), BitConverter.ToInt32(what, 8), isOwn ? 0x80010001 : 0x00010002);
+		}
+	}
+
+	// Until a program has said that it is there, and so on its desktop.
+	static int Wait(Started one, string role, string folder) {
+		string file = Path.Combine(folder, role + "-" + one.ProcessId);
+		for (int i = 0; i < 3000 && !File.Exists(file); i++) Thread.Sleep(20);
+		if (!File.Exists(file)) throw new Exception("The " + role + " did not get going.");
+		return one.ProcessId;
+	}
+
 	static void Stay(string role, string folder) {
 		// Windows only says which desktop a program is on once it has asked for something to do with windows.
 		IsGUIThread(true);
 		File.WriteAllText(Path.Combine(folder, role + "-" + Process.GetCurrentProcess().Id), "");
-		bool hasStarted = false;
-		for (int i = 0; i < 6000 && Directory.Exists(folder); i++) {
+		Process test = Process.GetProcessById(int.Parse(File.ReadAllText(Path.Combine(folder, "test"))));
+		bool hasStarted = false, isStuck = false;
+		while (Directory.Exists(folder) && !test.HasExited) {
 			if (!hasStarted && role == "studio" && File.Exists(Path.Combine(folder, "go"))) {
 				hasStarted = true;
-				Let(Start("-", Me, "server", folder));
+				Started server = Start("-", Me, "server", folder);
+				// The server itself may be stopped before it can say that it was there.
+				File.WriteAllText(Path.Combine(folder, "begun-" + server.ProcessId), "");
+				Let(server);
 			}
 			if (!hasStarted && role == "server") {
 				hasStarted = true;
 				Let(Start("-", Me, "client", folder));
 				Let(Start("-", Me, "client", folder));
 			}
-			if (role == "studio" && i % 3 == 0 && File.Exists(Path.Combine(folder, "more"))) Let(Start("-", Me, "extra", folder));
+			if (role == "studio" && !isStuck && File.Exists(Path.Combine(folder, "stuck"))) {
+				isStuck = true;
+				new Thread(delegate() { Stuck(folder); }) { IsBackground = true }.Start();
+			}
 			if ((role == "server" || role == "client") && File.Exists(Path.Combine(folder, "close"))) return;
 			Thread.Sleep(20);
 		}
@@ -123,9 +160,8 @@ public static class Dummy {
 			if (args[0] == "launch") {
 				string[] rest = new string[args.Length - 3];
 				Array.Copy(args, 3, rest, 0, rest.Length);
-				Console.Out.WriteLine(Start(desktop, args[2], rest).ProcessId);
-				// Until it has got on to that desktop, or the desktop would go with this.
-				Thread.Sleep(500);
+				// The desktop this made would go with this if nothing was on it yet.
+				Console.Out.WriteLine(Wait(Start(desktop, args[2], rest), rest[0], rest[1]));
 				return 0;
 			}
 			string studio = args[2], other = args[3], folder = args[4];
@@ -133,12 +169,12 @@ public static class Dummy {
 			if (args[0] == "older") {
 				for (int i = 0; i < Many; i++) {
 					Started one = Start("-", other, "leave", other, folder);
-					WaitForSingleObject(one.Process, 5000);
+					WaitForSingleObject(one.Process, 60000);
 					Let(one);
 					ids.Add(one.ProcessId);
 				}
 				Thread.Sleep(100);
-				int id = Hunt(ids, desktop, studio, "studio", folder).ProcessId;
+				int id = Wait(Hunt(ids, desktop, studio, "studio", folder), "studio", folder);
 				int child = 0;
 				foreach (Entry entry in All()) {
 					if (entry.Parent != id) continue;
@@ -154,9 +190,8 @@ public static class Dummy {
 					ids.Add(one.ProcessId);
 					End(one);
 				}
-				Console.Out.WriteLine(Hunt(ids, "-", other, "other", folder).ProcessId);
+				Console.Out.WriteLine(Wait(Hunt(ids, "-", other, "other", folder), "other", folder));
 			}
-			Thread.Sleep(500);
 		}
 		return 0;
 	}
