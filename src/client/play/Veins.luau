@@ -145,7 +145,10 @@ local function hearVein(message: any)
 		if isOwn and message.hits == 0 then
 			-- The first one says what it does.
 			if not Veins.explain() then
-				Store.toast(Strings.pickaxe.richVein.spawn, "rare", "pickaxe")
+				local vein = veins[message.plot]
+				Store.toast(Strings.pickaxe.richVein.spawn, "rare", "pickaxe", nil, function(): boolean
+					return veins[message.plot] == vein
+				end)
 			end
 			Cues.play("VeinSpawn", at)
 		end

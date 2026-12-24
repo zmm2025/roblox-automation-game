@@ -445,7 +445,9 @@ local function add(wired: Wired, falls: boolean)
 	shown.moved = true
 	setLabel(shown)
 	if wired.mini and falls then
-		Store.toast(Strings.events.miniMeteor, "rare", "meteor")
+		Store.toast(Strings.events.miniMeteor, "rare", "meteor", nil, function(): boolean
+			return drawn[wired.id] ~= nil
+		end)
 	end
 end
 

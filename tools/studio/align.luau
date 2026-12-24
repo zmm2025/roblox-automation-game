@@ -13,7 +13,8 @@
 -- painted over, by the fade at the end of a list that sits in a window: that is looked for at both ends as well.
 --
 -- A word or an icon that draws past the edge of the button, card or panel it is on is found too, without its outline.
--- One that is meant to stand over an edge is tagged in the code (ui/components/OverEdge).
+-- One that is meant to stand over an edge is tagged in the code (ui/components/OverEdge), and so is a frame of icons
+-- that are meant to lie over each other, which share no centre lines (ui/components/Heap).
 
 local CollectionService = game:GetService("CollectionService")
 local HttpService = game:GetService("HttpService")
@@ -233,6 +234,9 @@ local function alignment(value: EnumItem): string
 	return value.Name
 end
 
+-- Tags a frame whose icons are meant to lie over each other: the same name as in ui/components/Heap.
+local HEAP = "Heap"
+
 local containers: { [Instance]: any } = {}
 local order: { any } = {}
 local items = 0
@@ -286,7 +290,12 @@ for index, object in root:GetDescendants() do
 				local top, bottom = pad(padding.PaddingTop, inner.h), pad(padding.PaddingBottom, inner.h)
 				inner = { x = inner.x + left, y = inner.y + top, w = inner.w - left - right, h = inner.h - top - bottom }
 			end
-			container = { path = path(parent), box = inner, items = {} }
+			container = {
+				path = path(parent),
+				box = inner,
+				items = {},
+				heap = if CollectionService:HasTag(parent, HEAP) then true else nil,
+			}
 			containers[parent] = container
 			table.insert(order, container)
 		end

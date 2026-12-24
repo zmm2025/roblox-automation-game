@@ -289,3 +289,22 @@ test("lets go what is past an edge only while it pops up", () => {
 	const settled = [{ ...first[0], past: 1.8 }, { path: "Coin", on: foot, edge: "top", past: 9 }];
 	assert.deepEqual(lastingSpills(first, settled), [settled[0]]);
 });
+
+test("expects no centre lines among icons marked as a heap, and still lists one past an edge", () => {
+	// Two of the Offline Vault's coins, one over the other.
+	const coin = (x, y) => ({ kind: "icon", path: "Vault.Pile.Icon", box: box(x, y, 30, 30), drawn: box(x, y, 30, 30) });
+	const pile = (heap) => ({
+		items: 2,
+		containers: [{ path: "Vault.Pile", box: box(0, 0, 100, 100), items: [coin(20, 52), coin(30, 20)], heap }],
+	});
+	assert.deepEqual(
+		findFaults(pile(undefined)).faults.map((fault) => fault.axis),
+		["x"],
+	);
+	assert.deepEqual(findFaults(pile(true)).faults, []);
+	const spills = {
+		measured: 1,
+		found: [{ path: "Vault.Pile.Icon", on: "Vault", ink: box(-6, 20, 30, 30), box: box(0, 0, 100, 100) }],
+	};
+	assert.equal(findSpills({ ...pile(true), spills }).length, 1);
+});
