@@ -104,7 +104,7 @@ return function(props: Props): any
 	end
 
 	-- What the foot says once the quests are done, or "" until then.
-	local function words(): string
+	local function footLabel(): string
 		if recoreFirst() then
 			-- After the finale nothing waits for it.
 			local order = Store.order()
@@ -115,7 +115,7 @@ return function(props: Props): any
 	end
 	-- Whether that is more than one word, so two lines. The foot has no room for them and an icon, and they say more.
 	local function isLong(): boolean
-		return string.find(words(), " ", 1, true) ~= nil
+		return string.find(footLabel(), " ", 1, true) ~= nil
 	end
 
 	local barRoom = 8
@@ -180,7 +180,7 @@ return function(props: Props): any
 				New("UIScale")({ Motion.popWhen(Store.coreCharge, 1.2) }),
 			}),
 			Label({
-				Text = words,
+				Text = footLabel,
 				Visible = done,
 				size = layout.footText,
 				fit = true,

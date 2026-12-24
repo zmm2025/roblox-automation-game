@@ -57,8 +57,14 @@ local AFTER_FINALE = { recore = true }
 describe("the button under the layers", function()
 	it("has room for what is on it, whatever it says, on a computer and on a phone", function()
 		for _, compact in { false, true } do
-			for _, state in { { 0.4 }, { 1 }, { 1, RECORE }, { 1, AFTER_FINALE } } do
-				local seen = look(compact, state[1] :: any, state[2])
+			local states: { { charge: number, order: any } } = {
+				{ charge = 0.4, order = nil },
+				{ charge = 1, order = nil },
+				{ charge = 1, order = RECORE },
+				{ charge = 1, order = AFTER_FINALE },
+			}
+			for _, state in states do
+				local seen = look(compact, state.charge, state.order)
 				expect(seen.needs <= seen.room).toBe(true)
 				expect(seen.icon or seen.words ~= nil).toBe(true)
 			end
