@@ -28,6 +28,7 @@ node tools/studio/cli.mjs <command> [--studio <id|name>] [--timeout <ms>]
 | `tools` | Lists the tools `call` can use. |
 | `test-multiplayer --players N [--args JSON] [--title]` | Runs a server and N clients, hidden and silent. See [Multiplayer tests](#multiplayer-tests). |
 | `align [--tolerance px] [--out x.json]` | Lists every icon and label in the playtest that is off the centre line it should share, every outline cut off by a list or anything else that clips, and every outline a list's fade is painted over. See [Checking alignment](#checking-alignment). |
+| `contrast [--out x.json]` | Lists every label and icon in the playtest that is hard to see against what is behind it, with both colours and their contrast. See [Checking contrast](#checking-contrast). |
 | `phone [screens] [--size WxH] [--now] [--out x.json]` | Lists the buttons and words that are too small on a phone, screen by screen. See [Checking a phone](#checking-a-phone). |
 | `hold [--stop]` | Keeps the connection to Studio open. Other commands start this in the background by themselves. |
 
@@ -225,6 +226,20 @@ SMALLBTN 60x22 EventChip.Row.Go
 It does not scroll: each list is measured as it opens. To measure the rest of one, scroll it and use `--now`. A button that is only partly in its list may be smaller than 44 points there. What lies behind an open panel is not compared with what is on the panel.
 
 For something that needs staging first (an event's chip, the stuck line's chip, a machine's card, long goals with `goals`), put it up with the client commands below after `pretend`, then measure what is there with `--now --size 667x375`. The screens it opens are listed in [phone.mjs](phone.mjs), which also decides what is a fault; [phone.luau](phone.luau) measures, inside Studio.
+
+## Checking contrast
+
+`contrast` looks at every label and icon shown under the player's GUI in a running playtest, and lists the ones that can't be told from what is behind them. It exits with 1 when it finds any. Open the screen first, as for `align`.
+
+```
+node tools/studio/cli.mjs contrast
+Hud.Root.….Quests.Icon: icon shapes, 15 px: #59608f on #502eb5 is 1.46 to 1, needs 3
+1 hard to see, of 212 labels and icons measured against what is behind them (64 more are covered up, and 0 can't be measured).
+```
+
+The ratios are in [Contrast](../../docs/design/ux-spec.md#6-look). It looks at 35 points across each one and works out what is painted there: every fill drawn before it, in order, with gradients taken at that point, see-through fills and groups blended, and anything clipped left out. A label or icon counts when at least a fifth of those points are too faint, so the edge of a bar passing under it doesn't. Over a picture, or with next to nothing painted behind it, only an outline of `2 px` or more will do. What is under an open window is left out as covered up, unless the window is more than half see-through, as while it fades in. What could be hidden by a picture is listed as not measured, and so are a picture that isn't one of the game's icons and words with rich text in them. Coins in flight and the title's own shadow are left out. Sizes and outlines are in design pixels, before the screen's own scale. It doesn't look at 3D models in a window or the marks over machines.
+
+[contrast.luau](contrast.luau) measures, inside Studio, and [contrast.mjs](contrast.mjs) decides, with the same rules as `node scripts/ui-contrast.mjs` (part of `check.mjs`), which works the colours out from the code; `--out` saves what was measured. The two catch different things: the script sees every state the code can be in, and lists the places it can't read; this sees what only shows once drawn, on the screen that is open.
 
 ## Testing shortcuts
 

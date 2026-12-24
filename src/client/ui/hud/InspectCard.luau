@@ -543,6 +543,7 @@ return function(
 						size = 15,
 						TextSize = small(15),
 						font = "bodyHeavy",
+						stroke = 2,
 						LayoutOrder = 2,
 						AutomaticSize = Enum.AutomaticSize.X,
 						Size = UDim2.fromScale(0, 1),
@@ -665,7 +666,7 @@ return function(
 					color = function()
 						local state = offerState()
 						if state == "short" then
-							return Theme.colors.danger
+							return Theme.colors.short
 						end
 						return if state == "locked" then Theme.colors.muted else Theme.colors.gold
 					end,
@@ -675,6 +676,7 @@ return function(
 					size = 15,
 					TextSize = small(15),
 					font = "bodyHeavy",
+					stroke = 2,
 					TextXAlignment = Enum.TextXAlignment.Left,
 					TextTruncate = Enum.TextTruncate.AtEnd,
 					-- Smaller rather than cut off, as "Level 3: 120 to 240/min" would be beside Pause.
@@ -690,7 +692,7 @@ return function(
 						return if current.state == "locked" and current.why then current.why else current.gives
 					end,
 					color = function()
-						return if offerState() == "locked" then Theme.colors.danger else Theme.colors.white
+						return if offerState() == "locked" then Theme.colors.short else Theme.colors.white
 					end,
 				}),
 			}),
