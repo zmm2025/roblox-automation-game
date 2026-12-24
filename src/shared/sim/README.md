@@ -31,6 +31,7 @@ world:step()
 | `step(luck?)`, `stepPlot(plotId, luck?)` | Runs one tick, on every plot or on one. `luck` is the tick's own random number, any 32 bits. |
 | `hasRolled(plotId)` | Whether anything was rolled on the last tick. |
 | `settle(plotId, tick, luck)` | Gives a tick that ran without its luck the luck it had. |
+| `needsNextLuck(plotId)` | Whether the next tick will roll something that could be made on that same tick, so that it needs its own luck. |
 | `firstOpen(plotId)`, `needsLuck(plotId)`, `hasGuessed(plotId)` | The first tick whose luck is still missed, whether the next tick could need it, and whether one did and the plot may be wrong. |
 | `tick(plotId)` | Ticks run so far. |
 | `floors(plotId)` | Floors unlocked. |

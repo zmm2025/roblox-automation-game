@@ -44,6 +44,8 @@ export type Mirror = typeof(setmetatable(
 		lucks: { [number]: number },
 		-- The latest tick that commands, luck or a snapshot came for. They come in order.
 		heard: number,
+		-- The tick after which it was last found to need the next one's luck.
+		waitsAfter: number?,
 		-- A snapshot to switch to when its tick comes.
 		fresh: { tick: number, data: buffer }?,
 		-- Just loaded, so it may run many ticks at once.
@@ -70,6 +72,7 @@ function Mirror.new(world: Sim.World, plotIndex: number, listener: Listener): Mi
 		hashes = {},
 		lucks = {},
 		heard = 0,
+		waitsAfter = nil :: number?,
 		fresh = nil :: any,
 		fastForward = false,
 		outOfStep = false,
@@ -93,6 +96,7 @@ local function load(self: Mirror, tick: number, data: buffer)
 	self.loadedAt = tick
 	self.rightAt = tick
 	table.clear(self.ran)
+	self.waitsAfter = nil
 	self.fresh = nil
 	self.fastForward = true
 	self.outOfStep = false
@@ -206,16 +210,25 @@ local function runTick(self: Mirror, tick: number)
 	end
 end
 
--- Whether the next tick has to wait for the luck of an earlier one, which is late. A plot that stands still for a moment
--- shows less than one that is fetched again.
+-- Whether the next tick has to wait for luck that is late: that of an earlier one, or its own. A plot that stands still
+-- for a moment shows less than one that is fetched again.
 local function isWaiting(self: Mirror, tick: number, target: number): boolean
 	local world, plotIndex = self.world, self.plotIndex
-	if self.outOfStep or target - tick > SyncConfig.LUCK_TICKS or not world:needsLuck(plotIndex) then
+	if self.outOfStep or target - tick > SyncConfig.LUCK_TICKS then
 		return false
+	elseif world:needsLuck(plotIndex) then
+		local open = tick - (world:tick(plotIndex) - (world:firstOpen(plotIndex) :: number))
+		-- Otherwise the server has gone past that tick without a word of it: it rolled nothing then, so this copy is wrong.
+		return self.heard <= open
 	end
-	local open = tick - (world:tick(plotIndex) - (world:firstOpen(plotIndex) :: number))
-	-- The server has gone past that tick without a word of it: it rolled nothing then, so this copy is wrong.
-	return self.heard <= open
+	if self.heard > tick then
+		-- Its luck is here if anything was rolled on it, or it has commands, which may have stopped that.
+		return false
+	elseif self.waitsAfter ~= tick and world:needsNextLuck(plotIndex) then
+		-- Found out once, and not on every frame that it waits.
+		self.waitsAfter = tick
+	end
+	return self.waitsAfter == tick
 end
 
 -- Whether this copy has what the server did on a tick. It may have run the tick before its commands came, and then it

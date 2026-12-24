@@ -232,6 +232,82 @@ describe("a tick's luck", function()
 		expect(mirror:hasRun(9)).toBe(false)
 	end)
 
+	-- A plot whose cracker starts and ends a craft within one tick. With `jammed` it has nowhere to put its gems.
+	local function quick(jammed: boolean?): any
+		local set = begin(3)
+		local server = set.server
+		local function idOf(x: number, z: number): number
+			return server:buildingAt(PLOT, 1, x, z).id
+		end
+		local ids = { idOf(11, 16), idOf(12, 18) }
+		server:apply(PLOT, { kind = "Boost", buildingIds = ids, permille = 3000, untilTick = 100_000 })
+		if jammed then
+			server:apply(PLOT, { kind = "Remove", id = idOf(12, 20) })
+		end
+		for tick = 1, 60 do
+			server:step(tick * 104_729)
+		end
+		set.mirror:hearSnapshot(0, server:snapshot(PLOT))
+		return set
+	end
+
+	it("is waited for before the tick itself, when a craft starts and ends on it", function()
+		local set = quick()
+		local mirror, waits = set.mirror, 0
+		for tick = 1, 60 do
+			local sent = set.tick()
+			for _ = 1, 3 do
+				mirror:advance(tick)
+			end
+			-- It ran on without its luck only if nothing was rolled.
+			expect(mirror.tick).toBe(if sent.luck then tick - 1 else tick)
+			if sent.luck then
+				waits += 1
+				mirror:hearLuck(tick, sent.luck)
+				mirror:advance(tick)
+			end
+			expect(set.client:hash(PLOT)).toBe(sent.hash)
+		end
+		expect(waits > 20).toBe(true)
+		expect(mirror.outOfStep).toBe(false)
+	end)
+
+	it("isn't waited for by a quick cracker with no room for what it makes", function()
+		local set = quick(true)
+		for tick = 1, 60 do
+			expect(set.tick().luck).toBe(nil)
+			set.mirror:advance(tick)
+			expect(set.mirror.tick).toBe(tick)
+		end
+		expect(set.mirror.outOfStep).toBe(false)
+	end)
+
+	it("isn't waited for by a quick cracker once there are commands for the tick, which may have stopped it", function()
+		local set = quick()
+		local mirror, server = set.mirror, set.server
+		local at = 0
+		repeat
+			at += 1
+			local sent = set.tick()
+			mirror:advance(at)
+			if mirror.tick == at then
+				continue
+			end
+			mirror:hearLuck(at, sent.luck)
+			mirror:advance(at)
+		until server.plots[PLOT].byId[server:buildingAt(PLOT, 1, 12, 18).id].station.inN > 0
+		local pause = { kind = "Pause", id = server:buildingAt(PLOT, 1, 12, 18).id, paused = true }
+		server:apply(PLOT, pause)
+		expect(set.tick().luck).toBe(nil)
+		mirror:advance(at + 1)
+		expect(mirror.tick).toBe(at)
+		mirror:hearCommands(at + 1, { pause })
+		mirror:advance(at + 1)
+		expect(mirror.tick).toBe(at + 1)
+		expect(mirror.outOfStep).toBe(false)
+		expect(set.client:hash(PLOT)).toBe(server:hash(PLOT))
+	end)
+
 	it("isn't waited for by a cracker that is gone, moved or emptied", function()
 		local commands: { any } = {
 			{ kind = "Remove", id = 0 },
@@ -287,7 +363,8 @@ end)
 
 local COLUMNS = { { 16, 1 }, { 10, 1 }, { 6, 3 } }
 
-local function build(session: place.Session, player: place.Player)
+-- With `belts`, each sells over a belt that is slower than an overcharged cracker, which then has to wait for room.
+local function build(session: place.Session, player: place.Player, belts: boolean?)
 	local simService = session.server(SIM_SERVICE)
 	local plotIndex = assert(session.plots.getPlot(player))
 	simService.unlockFloor(plotIndex, 2)
@@ -295,12 +372,15 @@ local function build(session: place.Session, player: place.Player)
 	for _, at in COLUMNS do
 		table.insert(layout, put("drill", at[1], at[2], S, { floor = 2, tier = 3 }))
 		table.insert(layout, put("cracker", at[1], at[2] + 2, S, { floor = 2, tier = 3 }))
-		table.insert(layout, put("cash_portal", at[1], at[2] + 4, S, { floor = 2 }))
+		if belts then
+			table.insert(layout, put("belt", at[1], at[2] + 4, S, { floor = 2 }))
+		end
+		table.insert(layout, put("cash_portal", at[1], at[2] + (if belts then 5 else 4), S, { floor = 2 }))
 	end
 	expect(simService.place(plotIndex, layout)).toEqual({})
 end
 
-local function crowd(options: any): (place.Session, { place.Player })
+local function crowd(options: any, belts: boolean?): (place.Session, { place.Player })
 	local session = place.start(options)
 	local players = {}
 	for index = 1, 6 do
@@ -309,7 +389,7 @@ local function crowd(options: any): (place.Session, { place.Player })
 		player.camera = { X = 0, Y = 0, Z = 0 }
 		players[index] = player
 		session:run(0.2)
-		build(session, player)
+		build(session, player, belts)
 	end
 	session:run(12)
 	return session, players
@@ -367,6 +447,65 @@ describe("six plots full of crackers", function()
 		end
 		expectRight(session, players)
 	end)
+
+	-- Overcharged, a cracker does more than a craft's work in a tick, so an idle one rolls and makes a gem on one tick. The
+	-- luck of such a tick has to be there before the tick is run at all.
+	local CASES = {
+		{ late = 0.4, belts = false },
+		{ late = 1, belts = false },
+		{ late = 0.4, belts = true },
+		{ late = 1, belts = true },
+	}
+	for _, case in CASES do
+		local late, belts = case.late, case.belts
+		local where = if belts then "sell over a slow belt" else "sell straight away"
+		it(`aren't fetched when overcharged, for messages {late} s late now and then, and {where}`, function()
+			local session, players = crowd({ latency = 0.08, jitter = 0.04, quiet = true }, belts)
+			local sim = session.server(SIM_SERVICE)
+			for plotIndex = 1, 6 do
+				local ids = {}
+				for id, building in sim.world().plots[plotIndex].byId do
+					if building.typeId == "drill" or building.typeId == "cracker" then
+						table.insert(ids, id)
+					end
+				end
+				local untilTick = sim.world():tick(plotIndex) + 900
+				local boost = { kind = "Boost", buildingIds = ids, permille = 3000, untilTick = untilTick }
+				expect(sim.issue(plotIndex, boost)).toBe(true)
+			end
+			session:run(5)
+
+			-- The longest that any of the first player's copies stands still.
+			local client = players[1].client(SIM_CLIENT)
+			local last: { [number]: number }, still: { [number]: number } = {}, {}
+			local function longest(seconds: number): number
+				local most = 0
+				session:run(seconds, function()
+					for plotIndex, plot in client.stats().plots do
+						still[plotIndex] = if plot.tick == last[plotIndex] then still[plotIndex] + 1 / 60 else 0
+						last[plotIndex] = plot.tick
+						most = math.max(most, still[plotIndex])
+					end
+				end)
+				return most
+			end
+			-- A tick takes 0.1 s.
+			expect(longest(6) < 0.15).toBe(true)
+			local most = 0
+			for _ = 1, 9 do
+				session.options.latency = late
+				most = math.max(most, longest(0.3))
+				session.options.latency = 0.08
+				most = math.max(most, longest(5.7))
+			end
+			expect(most < late).toBe(true)
+			for _, player in players do
+				expect(resyncs(player)).toBe(0)
+			end
+			session:run(8)
+			expectRight(session, players)
+		end)
+	end
 
 	it("go on after the server stops, players come late and leave, look away and back, and Recore", function()
 		local session, players = crowd({ latency = 0.08, jitter = 0.04, quiet = true })

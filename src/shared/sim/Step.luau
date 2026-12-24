@@ -403,16 +403,17 @@ local function stepDrill(plot: Plot, drill: Station, speed: number)
 	drill.work = if work > goal then goal else work
 end
 
-local function canStart(machine: Station, recipe: Catalog.Recipe): boolean
-	if machine.outN + recipe.outputCount > recipe.room then
-		return false
-	end
+local function hasInputs(machine: Station, recipe: Catalog.Recipe): boolean
 	for _, input in recipe.inputs do
 		if (machine.inCount[input.item] or 0) < input.count then
 			return false
 		end
 	end
 	return true
+end
+
+local function canStart(machine: Station, recipe: Catalog.Recipe): boolean
+	return machine.outN + recipe.outputCount <= recipe.room and hasInputs(machine, recipe)
 end
 
 -- The item that a roll comes to.
@@ -644,18 +645,92 @@ function Step.firstOpen(plot: Plot): number?
 	return if kept[1] then kept[1].tick else nil
 end
 
+-- The most speed the plot could have on the next tick. How much power it will have isn't known before its turn.
+local function mostSpeed(plot: Plot): number
+	return plot.speed * (1000 + plot.catalog.content.powerBoostMaxPermille) // 1000
+end
+
 -- Whether a craft could be finished on the next tick without its roll being known.
 function Step.needsLuck(plot: Plot): boolean
 	if Step.firstOpen(plot) == nil then
 		return false
 	end
-	local speed = plot.speed * (1000 + plot.catalog.content.powerBoostMaxPermille) // 1000
+	local speed = mostSpeed(plot)
 	for _, open in plot.open do
 		if open.station.work + workDone(open.station, speed, plot.tick) >= open.recipe.goal then
 			return true
 		end
 	end
 	return false
+end
+
+-- How many belts in front of a machine to look along.
+local LOOK_AHEAD = 64
+
+-- Whether a target may have room for one more item on the next tick. Only says no when it surely won't: a belt is still too
+-- full then even if everything on it moves on as far as it can. In a jam that is so all the way to the front.
+local function mayTake(target: Node): boolean
+	for _ = 1, LOOK_AHEAD do
+		if target.op > SPLITTER then
+			return true
+		end
+		local lane: Lane = target :: any
+		local n = lane.n
+		if n == 0 then
+			return true
+		elseif lane.pos[n] + lane.speed <= SPACING then
+			return false
+		elseif target.op == SPLITTER or lane.length - (n - 1) * SPACING > SPACING then
+			return true
+		end
+		-- It is packed, so its first item has to leave.
+		local nextTarget = lane.target
+		if nextTarget == nil or lane.pos[1] + lane.speed <= lane.length then
+			return false
+		end
+		target = nextTarget
+	end
+	return true
+end
+
+local function mayMakeRoom(station: Station): boolean
+	for index = 1, station.exitCount do
+		local exit = station.exits[index]
+		if exit and mayTake(exit.target) then
+			return true
+		end
+	end
+	return false
+end
+
+-- Whether an idle machine will start a craft on the next tick that is rolled, and is so quick that it could be done on it
+-- too. "Maybe" when it first needs room for what it makes: that depends on everything in front of it.
+function Step.rollsAndMakes(plot: Plot): "Yes" | "Maybe" | "No"
+	local speed = mostSpeed(plot)
+	local answer: "Maybe" | "No" = "No"
+	for _, building in plot.byId do
+		local machine = building.station
+		if machine and machine.op == MACHINE and machine.inN > 0 and machine.recipe == nil and not building.paused then
+			local work = machine.work + workDone(machine, speed, plot.tick)
+			local isQuick, hasRoom, hasOthers = false, false, false
+			for _, recipe in machine.recipes do
+				if hasInputs(machine, recipe) then
+					if recipe.rolls == nil then
+						hasOthers = true
+					elseif work >= recipe.goal then
+						isQuick = true
+						hasRoom = hasRoom or canStart(machine, recipe)
+					end
+				end
+			end
+			if isQuick and hasRoom and not hasOthers then
+				return "Yes"
+			elseif isQuick and (hasRoom or mayMakeRoom(machine)) then
+				answer = "Maybe"
+			end
+		end
+	end
+	return answer
 end
 
 -- Gives the rolls made on a tick its luck. The plot is then just as it would be if it had been known at the time.
