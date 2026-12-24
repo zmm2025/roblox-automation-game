@@ -24,7 +24,7 @@ local FORGE_QUEST = 3
 local RUN_TICKS = 900
 local LOOK_TICKS = 50
 -- And for a line to show that it goes on: what jams it may come just after the first sale.
-local GO_ON_TICKS = 300
+local GO_ON_TICKS = 150
 local PRICES = { drill = 10, forge = 40, upgrade = 100 }
 
 walk.ROCKS = Content.floors[FLOOR].nodes

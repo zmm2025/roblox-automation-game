@@ -22,10 +22,10 @@ local MEND_STEPS = 3
 -- And from a quest for 4 Drills, 2 Forges or 2 at Level 2 on: that quest's own steps too, with a Drill for each rock.
 local QUEST_STEPS = 12
 local ONLY_BARS = { [3] = true, [4] = true, [7] = true, [9] = true }
--- The most Belts from a rock to the Core, round whatever is in the way.
-local LINE_BELTS = 26
+-- The most Belts for one way to the Core, right round an old line that is in the way.
+local LINE_BELTS = 48
 -- Long enough for everything on a line to be full.
-local FULL_TICKS = 600
+local FULL_TICKS = 400
 
 local ORE = { kind = "sell", item = "sunstone_ore", count = 20, by = "belt" }
 
@@ -55,32 +55,48 @@ local function anyRock(free: { any }): any
 	return free[random(#free)]
 end
 
+-- What `make` builds for a rock, which is the same each time: made once, then put up again from its layout.
+local layouts: { [any]: { [string]: { any } } } = {}
+local function kept(rock: any, name: string, make: () -> any): any
+	local of = layouts[rock] or {}
+	layouts[rock] = of
+	if of[name] == nil then
+		of[name] = make():layout(1)
+	end
+	local commands: { any } = {}
+	for _, piece in of[name] do
+		local put: any = { kind = "Place" }
+		for key, value in piece do
+			put[key] = value
+		end
+		table.insert(commands, put)
+	end
+	local world = walk.world()
+	kit.apply(world, commands)
+	return world
+end
+
 -- A line that gets nowhere near a Forge: a Drill on a rock with its Belts to the Core, as the guide has them laid.
 local function oreLine(rock: any): any
-	local world = walk.world()
-	walk.put(world, "drill", rock.x, rock.z)
-	walk.obey(world, { "drill", "belt" }, ORE, anyRock)
-	return world
+	return kept(rock, "ore", function()
+		local world = walk.world()
+		walk.put(world, "drill", rock.x, rock.z)
+		walk.obey(world, { "drill", "belt" }, ORE, anyRock)
+		return world
+	end)
 end
 
 -- The same with a Forge: in front of the Drill, where the guide puts it, or anywhere along the Belts that all of the ore
 -- goes through.
 local function barLine(rock: any): any
-	if random(2) == 1 then
-		local world = walk.world()
-		walk.put(world, "drill", rock.x, rock.z)
-		walk.follow(world, 3, MEND_STEPS, anyRock)
-		return world
-	end
 	local belts: { any } = {}
-	walk.preview(oreLine(rock)):each(function(building)
-		if building.typeId == "belt" then
-			table.insert(belts, { x = building.x, z = building.z })
+	if random(2) == 1 then
+		for _, piece in oreLine(rock):layout(1) do
+			if piece.typeId == "belt" then
+				table.insert(belts, piece)
+			end
 		end
-	end)
-	table.sort(belts, function(a, b)
-		return a.x + a.z * 100 < b.x + b.z * 100
-	end)
+	end
 	while #belts > 0 do
 		local at = table.remove(belts, random(#belts)) :: any
 		local world = oreLine(rock)
@@ -90,7 +106,12 @@ local function barLine(rock: any): any
 			return world
 		end
 	end
-	return barLine(rock)
+	return kept(rock, "bars", function()
+		local world = walk.world()
+		walk.put(world, "drill", rock.x, rock.z)
+		walk.follow(world, 3, MEND_STEPS, anyRock)
+		return world
+	end)
 end
 
 -- The buildings of a type, or all of them, in the order they were built.
