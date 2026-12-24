@@ -129,15 +129,10 @@ local function shapeRect(frame: GuiObject, scale: number): Rect
 	return rect(x - reachX, y - reachY, x + reachX, y + reachY)
 end
 
-local function textScale(label: TextLabel | TextButton): number
-	-- TextBounds leaves out the UIScales above it.
-	return scaleOf(label)
-end
-
 -- Where a text label's glyphs are: its lines' box placed by its alignment, moved by where the font draws capitals.
 local function glyphRect(label: TextLabel | TextButton): Rect
 	local box = boxOf(label)
-	local scale = textScale(label)
+	local scale = scaleOf(label)
 	local padding = label:FindFirstChildOfClass("UIPadding")
 	if padding then
 		local function pad(value: UDim, of: number): number
@@ -147,7 +142,8 @@ local function glyphRect(label: TextLabel | TextButton): Rect
 		local top, bottom = pad(padding.PaddingTop, box.h), pad(padding.PaddingBottom, box.h)
 		box = { x = box.x + left, y = box.y + top, w = box.w - left - right, h = box.h - top - bottom }
 	end
-	local width, height = label.TextBounds.X * scale, label.TextBounds.Y * scale
+	-- TextBounds is in screen pixels: the UIScales above the label are in it already.
+	local width, height = label.TextBounds.X, label.TextBounds.Y
 	local x = if label.TextXAlignment == Enum.TextXAlignment.Left
 		then box.x
 		elseif label.TextXAlignment == Enum.TextXAlignment.Right then box.x + box.w - width
@@ -309,13 +305,7 @@ local function linesIn(frame: Instance): any
 			continue
 		end
 		for _, item in container.items do
-			local line = item.drawn
-			if item.kind == "text" then
-				-- Text fitted to its label gives bounds a little taller than the label it fits in.
-				local top, bottom = math.max(line.y, item.box.y), math.min(line.y + line.h, item.box.y + item.box.h)
-				line = rect(line.x, top, line.x + line.w, math.max(top, bottom))
-			end
-			drawn = union(drawn, line)
+			drawn = union(drawn, item.drawn)
 			if item.kind == "text" then
 				labels += 1
 				first = first or item
@@ -573,6 +563,27 @@ local function outOf(inner: Rect, box: Rect, radius: number): number
 	return most
 end
 
+-- Whether `a` is drawn over `b`, neither being inside the other: by the ZIndex of the two that hold them where they part
+-- ways, and then by which comes later.
+local function drawnOver(a: Instance, b: Instance): boolean
+	local from = a
+	while from.Parent and not b:IsDescendantOf(from.Parent) do
+		from = from.Parent
+	end
+	local parent = from.Parent :: Instance
+	local to = b
+	while to.Parent and to.Parent ~= parent do
+		to = to.Parent
+	end
+	local first = if from:IsA("GuiObject") then from.ZIndex else 1
+	local second = if to:IsA("GuiObject") then to.ZIndex else 1
+	if first ~= second then
+		return first > second
+	end
+	local siblings = parent:GetChildren()
+	return (table.find(siblings, from) or 0) > (table.find(siblings, to) or 0)
+end
+
 -- The fades at the ends of the lists (ScrollBox) that are painted over an outline: that of a window they are in, whose
 -- inside they must keep to, or of anything else in the nearest window that isn't in the list.
 local covered: { any } = {}
@@ -619,7 +630,7 @@ local function findCovered()
 				continue
 			end
 			local covers = outlineRect(stroke :: UIStroke)
-			if covers then
+			if covers and drawnOver(fade, other) then
 				-- How far one reaches into the other.
 				add(
 					other :: GuiObject,
