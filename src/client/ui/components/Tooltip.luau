@@ -28,6 +28,8 @@ local SLACK = 6
 local Tooltip = {}
 
 local current = Vide.source(nil :: Target?)
+-- For one that goes under a panel: its target's middle and the panel's end, which move while the panel pops up.
+local hangsFrom = Vide.source(Vector2.zero)
 
 -- The panels whose buttons' tooltips go under them.
 local panels: { [Instance]: boolean } = {}
@@ -124,6 +126,14 @@ local function isUnderMouse(instance: GuiObject): boolean
 		and mouse.Y <= to.Y + SLACK
 end
 
+-- The middle of a target across, and the end of the panel it is in, in pixels.
+local function hang(instance: GuiObject, under: GuiObject): Vector2
+	return Vector2.new(
+		instance.AbsolutePosition.X + instance.AbsoluteSize.X / 2,
+		under.AbsolutePosition.Y + under.AbsoluteSize.Y
+	)
+end
+
 -- Shows the tooltip, beside its target on the side with more room. Goes in a ScalingRoot.
 function Tooltip.View(): any
 	local root: GuiObject
@@ -133,6 +143,8 @@ function Tooltip.View(): any
 		local target = current()
 		if target and (not isDrawn(target.instance) or (target.mouse and not isUnderMouse(target.instance))) then
 			current(nil)
+		elseif target and target.under then
+			hangsFrom(hang(target.instance, target.under))
 		end
 	end))
 	-- A click or tap anywhere puts it away: it has done its job, and it mustn't sit over what the click opened. It comes
@@ -173,8 +185,10 @@ function Tooltip.View(): any
 		local size = target.instance.AbsoluteSize / scale
 		local under = target.under
 		if under then
-			local bottom = (under.AbsolutePosition.Y + under.AbsoluteSize.Y - origin.Y) / scale
-			return position.X + size.X / 2, bottom + GAP / 2, 0.5, 0
+			-- Placed again whenever that moves.
+			hangsFrom()
+			local from = (hang(target.instance, under) - origin) / scale
+			return from.X, from.Y + GAP / 2, 0.5, 0
 		end
 		local onLeft = position.X + size.X / 2 < Viewport.size().X / 2
 		local x = if onLeft then position.X + size.X + GAP else position.X - GAP
