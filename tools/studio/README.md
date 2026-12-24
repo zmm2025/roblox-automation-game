@@ -126,7 +126,8 @@ node tools/studio/cli.mjs exec --studio <server id> --dm Server --code 'game:Get
 Only one Studio runs on this PC. Take the lock before driving it, and release it when finished:
 
 ```
-node tools/studio/lock.mjs acquire <name> --wait-min 30 && node scripts/dev-open.mjs
+node tools/heavy.mjs node scripts/build.mjs
+node tools/studio/lock.mjs acquire <name> --wait-min 30 && node tools/studio/cli.mjs open build/Deepbelt.rbxl
 node tools/studio/lock.mjs touch <name>
 node tools/studio/lock.mjs release <name>
 node tools/studio/lock.mjs status
@@ -136,6 +137,7 @@ node tools/studio/lock.mjs status
 
 - **Nothing runs without the lock:** chain `acquire` with your first Studio command using `&&`. In a script, run `status` before every Studio step, and stop if its first line does not name you. A session that restarts Studio without holding the lock breaks the turn of the one that does: the hang watchdog then kills Studio and frees the lock, and the next session does the same.
 - **Keep it alive:** run `touch` every few minutes while working. A lock not touched for 12 minutes goes to the next in line. If the owner has opened Studio, `touch` says so and exits with code 4: stop and release.
+- **Never wait for a heavy command while holding Studio:** build the place before asking for the lock, and open it with `open`, which needs no turn in [the line for heavy commands](../heavy.mjs). `dev-open.mjs` builds first, so it suits a PC that nobody else is using.
 - **Have the turn ready:** write the whole run before asking for the lock, and keep a turn to about 12 minutes. Fix what it finds after `release`, not while holding Studio.
 - **Finish cleanly:** stop the playtest before `release`.
 - **After a hang:** if Studio hangs and is killed, the lock is released for you. Take it again before starting Studio.
