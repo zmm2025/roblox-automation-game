@@ -268,6 +268,7 @@ describe("the Offline Vault", function()
 		dataOf(session, player).wallet.cash = 1000
 		session:leave(player)
 		disk[KEY].data.offlineRate = 100
+		disk[KEY].data.factory = { { { "drill", 1, 3, 0, 1 } :: { any } } }
 		return session, disk
 	end
 

@@ -16,8 +16,14 @@ local RunService = game:GetService("RunService")
 
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
 
-local PART_BUDGET = 1400
-local INSTANCE_BUDGET = 1500
+-- What there was on 23 December 2026, and a tenth more. The fullest view was from floor 1: 3,448 parts. The server
+-- builds 3,036 of them, all six floors of all six plots: 1,860 are the marks and trim on the ground, with none laid
+-- wholly within the cells of the Core or the lift pad. Another 358 are the caves' props, and 54 the Beacons, the event and the
+-- signs. The build floors' relief, which the client draws on the layer it's in, isn't counted: the unit tests hold it
+-- to a limit.
+local PART_BUDGET = 3800
+-- 3,750 there: the same parts, and the folders, models, lights and effects that go with them.
+local INSTANCE_BUDGET = 4130
 -- Over the floor's own thickness, and under anything hanging from the ceiling.
 local LOW, HIGH = 0.2, 24
 -- Parts may touch the grid's edge.
@@ -43,13 +49,16 @@ local function check(part: BasePart, plotIndex: number, floor: number)
 	local inFloor = WorldConfig.floorOrigin(plotIndex, floor):ToObjectSpace(part.CFrame)
 	local half = part.Size / 2
 	local right, up, back = inFloor.RightVector, inFloor.UpVector, -inFloor.LookVector
-	if CollectionService:HasTag(part, "WorldSpin") then
-		-- Round, so however far it has turned, it reaches as far.
-		right, back = Vector3.xAxis, Vector3.zAxis
-	end
+	-- What turns is round about its own up axis, so however far it has turned, it reaches as far. That axis can lean, as
+	-- the Star Core's halos do.
+	local isRound = CollectionService:HasTag(part, "WorldSpin")
 	local function reach(axis: "X" | "Y" | "Z"): number
 		local r, u, b = right :: any, up :: any, back :: any
-		return math.abs(r[axis]) * half.X + math.abs(u[axis]) * half.Y + math.abs(b[axis]) * half.Z
+		local thick = math.abs(u[axis]) * half.Y
+		if isRound then
+			return math.sqrt(math.max(1 - u[axis] ^ 2, 0)) * math.max(half.X, half.Z) + thick
+		end
+		return math.abs(r[axis]) * half.X + thick + math.abs(b[axis]) * half.Z
 	end
 	local at = inFloor.Position
 	local x0, x1 = at.X - reach("X"), at.X + reach("X")
