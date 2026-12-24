@@ -653,12 +653,14 @@ function HudLayout.keepOut(placed: Placed, now: Showing): { [string]: Rect }
 	for name, one in maybe do
 		out[name] = one :: Rect
 	end
-	for index, chip in now.chips or {} do
-		out[`chip{index}`] = chip
+	if now.chips then
+		for index, chip in now.chips do
+			out[`chip{index}`] = chip
+		end
 	end
 	if now.building and now.touch and now.holding then
 		local size = HudLayout.of(now.compact).hands
-		for name, spot in HudLayout.HANDS do
+		for name, spot in HudLayout.HANDS :: { [string]: { number } } do
 			local x, y = HudLayout.beside(now.compact, now.width, now.height, now.jump, spot[1], spot[2])
 			out[name] = rect(x - size / 2, y - size / 2, size, size)
 		end

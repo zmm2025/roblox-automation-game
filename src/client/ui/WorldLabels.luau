@@ -300,8 +300,8 @@ end
 function WorldLabels.setKeepOut(areas: { LabelLayout.Area }, also: { LabelLayout.Area }?, whole: LabelLayout.Area?)
 	keepOut = areas
 	clearOf = table.clone(areas)
-	for _, area in also or {} do
-		table.insert(clearOf, area)
+	if also then
+		table.move(also, 1, #also, #clearOf + 1, clearOf)
 	end
 	screen = whole
 end
