@@ -3,6 +3,7 @@
 -- claim many times at once. Nothing comes of it, and nothing on the server fails.
 
 local Content = require("../../../src/shared/content/Content")
+local SyncConfig = require("../../../src/shared/net/SyncConfig")
 local harness = require("../../harness")
 local savekit = require("../../savekit")
 
@@ -58,6 +59,50 @@ describe("a client that sends numbers for things that aren't there", function()
 		session:run(0.5)
 		expect(#savekit.layoutOf(session, other)).toBe(1)
 		expect(savekit.simOf(session).refusals(player)).toEqual({ NotYourPlot = 1 })
+	end)
+end)
+
+describe("a client that fills a packet with thousands of messages", function()
+	-- RequestResync for plot 1, as Blink packs it.
+	local function packet(count: number): buffer
+		local data = buffer.create(count * 2)
+		for i = 0, count - 1 do
+			buffer.writeu8(data, i * 2, 6)
+			buffer.writeu8(data, i * 2 + 1, 1)
+		end
+		return data
+	end
+
+	it("has all but the first few hundred dropped, and nobody else's", function()
+		local session = start()
+		local player, other = join(session), join(session)
+		session:run(1)
+		local sim = savekit.simOf(session)
+		local function refused(who: any): number
+			return sim.refusals(who).RateLimited or 0
+		end
+		session.toServer:Fire(player, packet(20_000), {})
+		session.toServer:Fire(other, packet(100), {})
+		expect(refused(player) > 100 and refused(player) <= 300).toBe(true)
+		expect(refused(other) > 80).toBe(true)
+		-- It is heard again soon after.
+		local before = refused(player)
+		session:run(2)
+		session.toServer:Fire(player, packet(10), {})
+		expect(refused(player) > before).toBe(true)
+	end)
+
+	it("loses nothing that the limits on each kind of message would have let through", function()
+		-- Quests and the Offline Vault each have a claim limit.
+		local burst, perSecond = SyncConfig.CLAIM_LIMIT.burst, SyncConfig.CLAIM_LIMIT.perSecond
+		for name, limit in SyncConfig :: any do
+			if string.find(name, "_LIMIT$") and name ~= "MESSAGE_LIMIT" then
+				burst += limit.burst
+				perSecond += limit.perSecond
+			end
+		end
+		expect(burst < SyncConfig.MESSAGE_LIMIT.burst).toBe(true)
+		expect(perSecond < SyncConfig.MESSAGE_LIMIT.perSecond).toBe(true)
 	end)
 end)
 

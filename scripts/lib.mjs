@@ -47,6 +47,25 @@ export function installPackages() {
 export function generateNet() {
 	mkdirSync(path.join(BUILD, "net"), { recursive: true });
 	run("blink", ["src/shared/net/network.blink", "--yes", "--quiet"]);
+	limitMessages(path.join(BUILD, "net", "Server.luau"));
+}
+
+/** Makes the server ask server/sim/Flood before it reads each message, as Blink has no limit of its own. */
+function limitMessages(file) {
+	const loop = /^\twhile \(RecieveCursor < Size\) do\r?\n/gm;
+	const services = 'local RunService = game:GetService("RunService")\n';
+	const source = readFileSync(file, "utf8");
+	// One for each kind of remote.
+	if (source.match(loop)?.length !== 2 || source.split(services).length !== 2) {
+		throw new ScriptError("Blink's output has changed: limitMessages in scripts/lib.mjs has to match it.");
+	}
+	const flood = 'local Flood = require(game:GetService("ServerScriptService").Server.sim.Flood)\n';
+	writeFileSync(
+		file,
+		source
+			.replace(services, services + flood)
+			.replace(loop, (start) => `${start}\t\tif not Flood.allows(Player) then\n\t\t\treturn\n\t\tend\n`),
+	);
 }
 
 export function buildPlace() {

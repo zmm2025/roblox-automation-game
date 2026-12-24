@@ -11,7 +11,10 @@ local SyncConfig = {
 	-- The least time between two layouts of one plot.
 	LAYOUT_SECONDS = 2,
 
-	-- How many messages of each kind a player may send at once, and how fast they get more.
+	-- How many messages of all kinds together a player may send at once, and how fast they get more. The rest are dropped
+	-- unread. It is more than the limits on each kind added up, so it only drops what would have been refused anyway.
+	MESSAGE_LIMIT = { burst = 300, perSecond = 60 },
+	-- How many messages of each kind, in the same way.
 	BUILD_LIMIT = { burst = 20, perSecond = 10 },
 	SUBSCRIBE_LIMIT = { burst = 12, perSecond = 2 },
 	RESYNC_LIMIT = { burst = 4, perSecond = 0.5 },

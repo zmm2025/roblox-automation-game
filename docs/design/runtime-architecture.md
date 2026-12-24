@@ -141,6 +141,7 @@ Generated network code is not committed; it is produced by the build, test, and 
 
 ### Validation and encoding
 
+- A player may send `300` messages at once and `60` a second, of all kinds together (`MESSAGE_LIMIT`). The server drops the rest unread (`server/sim/Flood`), because even a message that its service refuses costs a few microseconds, and one packet can hold a hundred thousand. `generateNet` in `scripts/lib.mjs` puts this check into Blink's output.
 - Every client message is validated for type and range by Blink (which drops malformed messages before they reach handlers) and then checked by its owning service. Bad messages that reach a service are dropped and counted; nobody is kicked yet.
 - **Command encoding:** `kind` (`u8`), followed by fixed fields (`floor` `u8`, `x` `u8`, `z` `u8`, `rot` `u8`, `tier` `u8`, `config` `u16`, `typeIndex` `u16`, `buildingId` `u32`), with batches encoded as arrays. Commands are sent when applied, and the server applies exactly the packed form so clients cannot diverge through rounding or defaults.
 
