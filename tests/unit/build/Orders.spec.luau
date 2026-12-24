@@ -91,3 +91,66 @@ describe("Orders", function()
 		expect(forge().tier).toBe(1)
 	end)
 end)
+
+-- What is on its way shows from the press on, so it must not go away until the player's copy of the factory has it.
+describe("a pause on its way", function()
+	-- Presses Pause, and runs for some seconds. Returns for how long the card didn't show what was pressed.
+	local function press(session: any, orders: any, id: number, seconds: number): number
+		local pressed = orders.togglePause(id)
+		local wrong = 0
+		session:run(seconds, function()
+			if orders.isPaused(id) ~= pressed then
+				wrong += 1 / 60
+			end
+		end)
+		return wrong
+	end
+
+	it("stays when messages suddenly take longer", function()
+		local wrong = {}
+		for _, latency in { 0.4, 0.6, 1 } do
+			local session, orders, forge = start()
+			local id = forge().id
+			for i = 1, 8 do
+				session.options.latency = latency
+				local missing = press(session, orders, id, 6)
+				if missing > 0 then
+					table.insert(wrong, `press {i} at {latency} s was gone for {missing} s`)
+				end
+				-- Until it plays close behind the server again.
+				session.options.latency = 0.1
+				session:run(100)
+			end
+			expect(orders.isPaused(id)).toBe(forge().paused)
+			expect(orders.owed()).toBe(0)
+		end
+		expect(wrong).toEqual({})
+	end)
+
+	it("stays when the server stops for 2 s, whenever it is pressed", function()
+		local wrong = {}
+		local session, orders, forge = start()
+		local id = forge().id
+		for i = 0, 11 do
+			session:run(10 + i / 7)
+			local heartbeat = session.heartbeat
+			session.heartbeat = { Fire = function() end }
+			local before = 2 * i / 11
+			session:run(before)
+			local missing = press(session, orders, id, 2 - before)
+			session.heartbeat = heartbeat
+			heartbeat:Fire(2)
+			local pressed = orders.isPaused(id)
+			session:run(3, function()
+				if orders.isPaused(id) ~= pressed then
+					missing += 1 / 60
+				end
+			end)
+			if missing > 0 then
+				table.insert(wrong, `pressed {before} s into the stop, it was gone for {missing} s`)
+			end
+			expect(forge().paused).toBe(pressed)
+		end
+		expect(wrong).toEqual({})
+	end)
+end)
