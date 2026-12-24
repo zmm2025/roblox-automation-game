@@ -90,7 +90,8 @@ HudLayout.REGULAR = {
 	gap = 8,
 	gear = 48,
 	-- The coin and the number, with the rate under them, and the bag under that.
-	-- The Friend Boost chip is on the rate's row, clear of the longest rate.
+	-- The Friend Boost chip is on the rate's row, after the rate: see HudLayout.boostLeft. `left` is as far as it goes, clear
+	-- of the longest rate.
 	cash = {
 		width = 330,
 		coin = 56,
@@ -192,6 +193,16 @@ HudLayout.TOOLS = { mouse = 7, touch = 6 }
 
 local function rect(left: number, top: number, width: number, height: number): Rect
 	return { left = left, top = top, right = left + width, bottom = top + height }
+end
+
+-- How much bigger the rate gets for a moment when it goes up.
+HudLayout.RATE_POP = 1.25
+
+-- Where the Friend Boost chip starts, beside a rate that wide: just clear of it, pop and all. On a phone it is on the
+-- cash's row and stays where it is.
+function HudLayout.boostLeft(compact: boolean, words: number, rate: number): number
+	local left = HudLayout.of(compact).cash.boost.left
+	return if compact then left else math.min(left, math.ceil(words + rate * HudLayout.RATE_POP) + 2)
 end
 
 function HudLayout.of(compact: boolean): typeof(HudLayout.REGULAR)

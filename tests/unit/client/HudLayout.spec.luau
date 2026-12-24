@@ -260,6 +260,20 @@ describe("the HUD's layout", function()
 		end
 	end)
 
+	it("puts the Friend Boost chip just after the rate on a computer, and never moves it on a phone", function()
+		local furthest = HudLayout.REGULAR.cash.boost.left
+		local words = HudLayout.REGULAR.cash.coin + 10
+		for rate = 40, 200, 4 do
+			local left = HudLayout.boostLeft(false, words, rate)
+			expect(left <= furthest).toBe(true)
+			if left < furthest then
+				expect(left >= words + rate * HudLayout.RATE_POP).toBe(true)
+				expect(left <= words + rate * HudLayout.RATE_POP + 3).toBe(true)
+			end
+			expect(HudLayout.boostLeft(true, 40, rate)).toBe(HudLayout.COMPACT.cash.boost.left)
+		end
+	end)
+
 	it("leaves the middle of the screen clear", function()
 		for _, screen in SCREENS do
 			local placed, laid = place(screen, EVERYTHING)

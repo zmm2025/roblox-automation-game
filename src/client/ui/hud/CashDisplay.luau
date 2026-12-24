@@ -129,6 +129,18 @@ return function(props: Props): any
 			return UDim2.fromOffset(popupsFrom(), coin)
 		end,
 	})
+	local function rateText(): string
+		return Text.fill(Strings.hud.cashPerSecond, { cash = NumberFormat.cashRate(Store.cashPerSecond()) })
+	end
+	-- The widest the rate has been, so that the Friend Boost chip after it doesn't move as the digits change.
+	local widest = Vide.source(0)
+	Vide.effect(function()
+		local wide = Measure.fixed(rateText(), look.rate)
+		if wide > Vide.untrack(widest) then
+			widest(wide)
+		end
+	end)
+
 	local best = 0
 	local last = Store.cash()
 	local eventAt = -math.huge
@@ -177,9 +189,7 @@ return function(props: Props): any
 		numberArea,
 		Label({
 			Name = "Rate",
-			Text = function()
-				return Text.fill(Strings.hud.cashPerSecond, { cash = NumberFormat.cashRate(Store.cashPerSecond()) })
-			end,
+			Text = rateText,
 			size = look.rate,
 			color = Theme.colors.mint,
 			Position = UDim2.fromOffset(textLeft, coin - 2),
@@ -190,13 +200,15 @@ return function(props: Props): any
 				Motion.popWhen(function()
 					best = math.max(best, Store.cashPerSecond())
 					return best
-				end, 1.25),
+				end, HudLayout.RATE_POP),
 			}),
 		}),
 		FriendChip({
 			height = look.boost.height,
 			AnchorPoint = Vector2.new(0, 0.5),
-			Position = UDim2.fromOffset(look.boost.left, look.boost.middle),
+			Position = function()
+				return UDim2.fromOffset(HudLayout.boostLeft(compact, textLeft, widest()), look.boost.middle)
+			end,
 		}),
 	}))
 end
