@@ -474,8 +474,9 @@ local Plans: { { Step } } = {
 			after = { 3, 5 },
 			needs = { "3-crown", "1-rich-forge" },
 			ops = {
-				clear(1, 14, 18),
-				place("splitter", 1, 14, 18, S),
+				clear(1, 14, 17),
+				place("splitter", 1, 14, 17, S),
+				belt(1, { 15, 17 }, S),
 				place("lift", 1, 15, 18, S),
 				place("lift", 2, 15, 19, S),
 			},
@@ -590,9 +591,12 @@ local Plans: { { Step } } = {
 				clear(3, 12, 8),
 				place("splitter", 3, 12, 8, S),
 				belt(3, { 11, 8, 9, 8, 9, 9 }, S),
+				-- Not on the way up, where its other side would be the crown Crafter's ore belt.
 				clear(3, 15, 11),
-				place("splitter", 3, 15, 11, N),
-				belt(3, { 15, 10, 15, 9, 13, 9 }, W),
+				belt(3, { 15, 11, 15, 9 }, W),
+				place("splitter", 3, 14, 9, W),
+				belt(3, { 14, 10 }, S),
+				belt(3, { 13, 9 }, W),
 				belt(3, { 11, 9, 10, 9 }, S),
 				clear(3, 12, 9),
 				place("bridge", 3, 12, 9, S),
@@ -1430,8 +1434,13 @@ local DOUBLES: { Step } = {
 		clear(1, 14, 22),
 		tube("tube_in", 6, 1, 14, 22, W),
 	}),
-	-- So does the rich one.
-	doubleStep(SIX.backRight, { 15, 3 }, { 14, 4, E }, 7, { clear(1, 14, 21), tube("tube_in", 7, 1, 14, 21, S) }),
+	-- So does the rich one. These two have belts of their own, which have room for more. The other lines share three to a
+	-- belt, which their Forges fill.
+	doubleStep(SIX.middle, { 12, 12 }, { 15, 13, W }, 7, {
+		belt(6, { 13, 17, 13, 18 }, S),
+		clear(1, 14, 21),
+		tube("tube_in", 7, 1, 14, 21, S),
+	}),
 }
 for index, step in DOUBLES do
 	table.insert(six, index, step)
