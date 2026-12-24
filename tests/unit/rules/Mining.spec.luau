@@ -285,6 +285,30 @@ describe("Hyper Veins", function()
 		expect(assert(Mining.stepVeins(veins, veins.nextAt, { 1 })).kind).toBe("VeinStarted")
 	end)
 
+	it("don't keep coming on the same node, or after the same wait", function()
+		local veins = Mining.newVeins(5, 0)
+		local nodes: { [any]: boolean }, waits: { [number]: boolean } = {}, {}
+		local distinctNodes, distinctWaits, before = 0, 0, veins.nextAt
+		for _ = 1, 12 do
+			local now = veins.nextAt
+			local started = Mining.stepVeins(veins, now, { 1 }) :: any
+			local wait = veins.nextAt - now
+			if not nodes[started.vein.node] then
+				nodes[started.vein.node] = true
+				distinctNodes += 1
+			end
+			if not waits[wait] then
+				waits[wait] = true
+				distinctWaits += 1
+			end
+			Mining.stepVeins(veins, started.vein.endsAt, { 1 })
+			expect(veins.nextAt > before).toBe(true)
+			before = veins.nextAt
+		end
+		expect(distinctNodes >= 3).toBe(true)
+		expect(distinctWaits >= 6).toBe(true)
+	end)
+
 	it("are the same for the same seed", function()
 		expect(run(Mining.newVeins(5, 0), 2_000, { 1, 2, 3 })).toEqual(run(Mining.newVeins(5, 0), 2_000, { 1, 2, 3 }))
 	end)
