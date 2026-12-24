@@ -283,7 +283,7 @@ local function wayFrom(
 	busy: { [Preview.Building]: boolean }?,
 	rest: (() -> ())?
 ): { Cell }?
-	-- On the way into a forge, a belt in front of one would bring its bars back in.
+	-- On the way into a forge, a belt in front of one, or where the belts from one end, would bring its bars back in.
 	local closed: { [number]: boolean } = {}
 	if into then
 		preview:each(function(building)
@@ -291,6 +291,11 @@ local function wayFrom(
 				for _, start in Trace.ahead(preview, building) do
 					if Grid.inBounds(start.x, start.z) then
 						closed[Grid.cell(start.x, start.z)] = true
+					end
+				end
+				for _, gap in Goods.follow(preview, madeAt(preview, floor, building)).gaps do
+					if gap.floor == floor then
+						closed[Grid.cell(gap.x, gap.z)] = true
 					end
 				end
 			end

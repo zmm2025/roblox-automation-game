@@ -50,7 +50,13 @@ describe("a bar that hasn't loaded", function()
 end)
 
 -- What a step about a building that is there already says, by what is in hand: `hand` is a part, "carry" or a tool.
-local function on(which: (hand: Pick.Hand) -> Pick.How, mode: string, isBuilding: boolean, hand: string?): string
+local function on(
+	which: (hand: Pick.Hand, part: string?) -> Pick.How,
+	mode: string,
+	isBuilding: boolean,
+	hand: string?,
+	part: string?
+): string
 	local isPart = hand ~= nil and table.find(BAR, hand) ~= nil
 	local made = which({
 		mode = mode,
@@ -58,7 +64,7 @@ local function on(which: (hand: Pick.Hand) -> Pick.How, mode: string, isBuilding
 		tool = if hand == nil or isPart then "place" elseif hand == "carry" then "move" else hand,
 		part = if isPart then hand else nil,
 		carry = if hand == "carry" then "forge" else nil,
-	})
+	}, part or "forge")
 	return `{made.line} {made.action} {made.anchor}`
 end
 
@@ -99,5 +105,12 @@ describe("a machine to turn round", function()
 		expect(on(Pick.turn, "touch", true, "belt")).toBe("turn_part_tool nil tool_Move")
 		expect(on(Pick.turn, "touch", true, "move")).toBe("turn_part_aim Rotate nil")
 		expect(on(Pick.turn, "touch", true, "carry")).toBe("turn_part_carry Rotate rotate")
+	end)
+
+	-- It said how to turn what was in hand, with the arrow on the other one.
+	it("isn't the one in hand when that is another", function()
+		expect(on(Pick.turn, "touch", true, "carry", "drill")).toBe("turn_part_tool nil tool_Move")
+		expect(on(Pick.turn, "mouse", true, "carry", "drill")).toBe("turn_part Move tool_Move")
+		expect(on(Pick.turn, "gamepad", true, "carry", "drill")).toBe("turn_part Move tool_Move")
 	end)
 end)

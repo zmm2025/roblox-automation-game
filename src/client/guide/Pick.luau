@@ -67,10 +67,17 @@ function Pick.resume(hand: Hand): How
 end
 
 -- How to turn a building round. With a key it turns where it stands, once there is nothing in hand: the Move tool sees to
--- that. By touch it can only be turned while it is being moved.
-function Pick.turn(hand: Hand): How
+-- that. By touch it can only be turned while it is being moved. `part` is the building: with another being moved, the Move
+-- button or its key puts that one away first.
+function Pick.turn(hand: Hand, part: string?): How
 	local isTouch = hand.mode == "touch"
-	if hand.carry then
+	if hand.carry and hand.carry ~= part then
+		return {
+			line = if isTouch then "turn_part_tool" else "turn_part",
+			action = if isTouch then nil else "Move",
+			anchor = "tool_Move",
+		}
+	elseif hand.carry then
 		return { line = "turn_part_carry", action = "Rotate", anchor = if isTouch then "rotate" else nil }
 	elseif not hand.isBuilding and hand.mode ~= "mouse" then
 		return { line = "turn_part", action = "ToggleBuild", anchor = "build" }

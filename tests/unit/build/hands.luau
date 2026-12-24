@@ -34,6 +34,9 @@ function hands.start(latency: number?): any
 		letGo = "now",
 		-- What the server says of the Star Beacon as a cinematic about it begins: what it was, and is.
 		beacon = { 0, 1 },
+		-- The most of the floor that is in view, in cells, and whether a button is over a cell.
+		view = { x = 24, z = 24 },
+		isUnderUi = nil :: ((x: number, z: number) -> boolean)?,
 	}
 	local pointer = roblox.Vector2.new(0, 0)
 	local preRender, began, changed = instances.signal(), instances.signal(), instances.signal()
@@ -173,14 +176,16 @@ function hands.start(latency: number?): any
 				isInside = function(x: number, z: number): boolean
 					return x >= 0 and z >= 0 and x < SIZE and z < SIZE
 				end,
-				isOverUi = function()
-					return false
+				isOverUi = function(at: any): boolean
+					local isUnder = self.isUnderUi
+					return isUnder ~= nil and isUnder(cellOf(at))
 				end,
 				isOverStick = function()
 					return false
 				end,
-				onScreen = function(_, _, x: number, z: number)
-					return roblox.Vector2.new(x * PIXELS, z * PIXELS)
+				onScreen = function(_, _, x: number, z: number): any
+					local isSeen = x <= self.view.x and z <= self.view.z
+					return if isSeen then roblox.Vector2.new(x * PIXELS, z * PIXELS) else nil
 				end,
 			},
 			["src/client/build/ChannelTags.luau"] = { show = nothing, hide = nothing },

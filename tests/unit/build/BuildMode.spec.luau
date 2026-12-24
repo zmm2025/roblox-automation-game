@@ -229,6 +229,93 @@ describe("A finger", function()
 	end)
 end)
 
+describe("A building picked up by touch", function()
+	local FORGE: { { any } } = { { "forge", 11, 14, 0 } }
+	-- With the middle of the screen over a Forge, taps it with Move on. Then the camera turns to bare floor.
+	local function pickUp(set: ((player: any) -> ())?): any
+		local player = hands.start()
+		player.Store.setInputMode("touch")
+		player.build(FORGE)
+		player.Store.setBuildTool("move")
+		player.point(16, 12)
+		if set then
+			set(player)
+		end
+		local finger = player.finger(11, 14)
+		finger.down()
+		finger.up()
+		expect(player.Store.buildCarry()).toBe("forge")
+		player.run(0.1)
+		return player
+	end
+	local function forge(player: any): string
+		player.run(1)
+		local found = player.sim.world():layout(1)
+		expect(#found).toBe(1)
+		return `{found[1].x},{found[1].z} rot {found[1].rot}`
+	end
+	local function ghost(player: any): string
+		return `{player.scene.ghosts[1].x},{player.scene.ghosts[1].z}`
+	end
+
+	it("stays where it stands while it is turned and put down", function()
+		local player = pickUp()
+		player.press("Rotate")
+		player.press("Rotate")
+		player.press("Place")
+		expect(player.Store.buildCarry()).toBe(nil)
+		expect(forge(player)).toBe("11,14 rot 2")
+	end)
+
+	it("goes where the player taps next", function()
+		local player = pickUp()
+		local finger = player.finger(5, 6)
+		finger.down()
+		finger.up()
+		player.press("Place")
+		expect(forge(player)).toBe("5,6 rot 0")
+	end)
+
+	it("can be dragged from where it stands", function()
+		local player = pickUp()
+		local finger = player.finger(11, 14)
+		finger.down()
+		finger.move(7, 8)
+		player.run(0.5)
+		finger.up()
+		player.press("Place")
+		expect(forge(player)).toBe("7,8 rot 0")
+	end)
+
+	it("stays put near the edge of what is in view", function()
+		local player = pickUp(function(player)
+			player.view = { x = 12.1, z = 15.1 }
+		end)
+		expect(ghost(player)).toBe("11,14")
+	end)
+
+	it("comes to the middle of the screen when its own is out of view, or goes out of view", function()
+		local player = pickUp(function(player)
+			player.view = { x = 11.9, z = 24 }
+		end)
+		expect(ghost(player)).toBe("16,12")
+		player = pickUp()
+		expect(ghost(player)).toBe("11,14")
+		player.view = { x = 11.9, z = 24 }
+		player.run(0.1)
+		expect(ghost(player)).toBe("16,12")
+	end)
+
+	it("comes to the middle of the screen from under a button", function()
+		local player = pickUp(function(player)
+			player.isUnderUi = function(x: number): boolean
+				return x > 11.8 and x < 12.2
+			end
+		end)
+		expect(ghost(player)).toBe("16,12")
+	end)
+end)
+
 describe("An Item Lift in hand", function()
 	it("goes down on Layer 1 when it was picked up lower, and up again back there", function()
 		local player = hands.start()

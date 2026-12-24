@@ -71,7 +71,7 @@ local ACTIONS: { [string]: string } = {
 }
 
 -- The steps about a building that is there already, whose words go by what the player has in hand.
-local HOW: { [string]: (hand: Pick.Hand) -> Pick.How } = {
+local HOW: { [string]: (hand: Pick.Hand, part: string?) -> Pick.How } = {
 	resume_part = Pick.resume,
 	turn_part = Pick.turn,
 }
@@ -742,7 +742,7 @@ local function show(
 			tool = Store.buildTool(),
 			part = Store.buildPart(),
 			carry = Store.buildCarry(),
-		})
+		}, step.part)
 		Store.setGuide(lineFor(how.line, how.action, step.part, values), how.anchor)
 	else
 		local anchor = step.anchor

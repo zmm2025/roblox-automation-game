@@ -562,6 +562,31 @@ describe("a line that is all there and sells nothing", function()
 		expect(`{mark.building.x},{mark.building.z}`).toBe("13,20")
 	end)
 
+	-- The way to the Forge went over the cell that its own Belt ends at, which led the bars back in. The card had the Belt
+	-- there taken off, and then asked for it again, for ever.
+	it("has ore led to a Forge past the end of the Forge's own Belts", function()
+		local world = kit.world({
+			{ "drill", 16, 16, S },
+			{ "forge", 19, 19, kit.W },
+			{ "belt", 18, 19, kit.N },
+			{ "belt", 18, 20, kit.W },
+			{ "belt", 17, 20, kit.W },
+			{ "belt", 16, 20, kit.W },
+			{ "belt", 15, 20, kit.W },
+			{ "belt", 14, 20, kit.W },
+			{ "belt", 13, 20, S },
+			{ "belt", 13, 21, S },
+		})
+		local step, mark = stepFor(Preview.new(world, 1), { "forge" }, BARS)
+		expect(step.id).toBe("feed_forge")
+		for _, cell in mark.path do
+			expect(cell.x == 18 and cell.z == 18).toBe(false)
+		end
+		walk.lay(world, mark.path)
+		expect((stepFor(Preview.new(world, 1), { "forge" }, BARS))).toBe(nil)
+		expect(walk.sells(world, "sunstone_bar")).toBe(true)
+	end)
+
 	it("lets a Sorter keep the bars from a second Forge", function()
 		-- Bars go straight on to the Core, and ore to the Forge on the left. Each line sells.
 		local preview = kit.preview({
