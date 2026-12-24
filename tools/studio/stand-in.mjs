@@ -52,7 +52,7 @@ function answer(program, args, env) {
 	const script = args.find((arg) => arg.endsWith(".ps1"));
 	note([program, ...(script ? [path.basename(script), ...args.slice(args.indexOf(script) + 1)] : args)].join(" "));
 	if (program === "taskkill") {
-		const left = studios().filter((line) => !args.includes(line.split(" ")[0]));
+		const left = studios().filter((line) => !args.includes(`PID eq ${line.split(" ")[0]}`));
 		writeFileSync(STUDIOS, [left.join("\n") + "\n", ...stages().slice(1)].join("---\n"));
 	}
 	return "";

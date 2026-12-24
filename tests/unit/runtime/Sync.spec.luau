@@ -1,6 +1,7 @@
 --!strict
 -- The server and its clients together.
 
+local SyncConfig = require("../../../src/shared/net/SyncConfig")
 local WorldConfig = require("../../../src/shared/WorldConfig")
 local harness = require("../../harness")
 local place = require("../../place")
@@ -456,6 +457,20 @@ describe("resyncing", function()
 		expect(plot.lastCheck.mine).toBe(plot.lastCheck.server)
 		expect(simClient.stats().delay > delay).toBe(true)
 		expect(#simClient.layout(1)).toBe(4)
+	end)
+
+	it("holds a snapshot's own hash against the copy it brings, not the one it replaces", function()
+		-- What the server places itself comes as a snapshot. One of these is on a tick that has a hash.
+		for early = 0, SyncConfig.HASH_TICKS - 1 do
+			local session = place.start(LAG)
+			local _, simClient = newPlayer(session)
+			local simService = session.server(SIM_SERVICE)
+			session:run(1 + early / 10)
+			expect(#simService.place(1, LINE)).toBe(0)
+			session:run(12)
+			expectInStep(simClient, 1, 2)
+			expect(#simClient.layout(1)).toBe(#LINE)
+		end
 	end)
 
 	it("can't be asked for too often", function()
