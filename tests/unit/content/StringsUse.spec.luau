@@ -25,8 +25,8 @@ local describe, it, expect = harness.describe, harness.it, harness.expect
 
 -- Strings that no read is found for, and why they are kept.
 local KEPT: { [string]: string } = {
-	["tips.belt_backed_up_gamepad"] = "BackedUpTip puts its name together",
-	["tips.belt_backed_up_touch"] = "BackedUpTip puts its name together",
+	["codex.see.prompt"] = "input/Hints picks it",
+	["hud.stuckLine.prompt"] = "input/Hints picks it",
 	["game.shortDescription"] = "for the game's page on Roblox: see docs/before-publishing.md",
 }
 
