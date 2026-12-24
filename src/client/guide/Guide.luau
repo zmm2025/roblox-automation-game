@@ -1021,7 +1021,13 @@ local function refresh()
 				goal = NumberFormat.commas(order.goal),
 				sold = NumberFormat.commas(order.progress),
 			}
-			if gems.crackerOpen and gems.hasGeodes and gems.geodeDrills > 0 and gems.line == "broken" then
+			if
+				standingOn
+				and gems.crackerOpen
+				and gems.hasGeodes
+				and gems.geodeDrills > 0
+				and gems.line == "broken"
+			then
 				-- What they tripped on: the Drill sends whole Geodes, not gems.
 				sayOnce("geodes_whole", nil, nil, "cracker")
 			end
