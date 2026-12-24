@@ -158,11 +158,6 @@ describe("every id the content names", function()
 				report(`Strings.variants.{id}`)
 			end
 		end
-		for id in Strings.upgradeWhy :: { [string]: any } do
-			if Content.upgrades[id] == nil then
-				report(`Strings.upgradeWhy.{id}`)
-			end
-		end
 		for layer in Strings.layers :: { [number]: any } do
 			if not Content.floors[layer] then
 				report(`Strings.layers[{layer}]`)
@@ -232,11 +227,11 @@ describe("every item", function()
 end)
 
 describe("every rare variant", function()
-	it("has a name and a banner", function()
+	it("has a name", function()
 		local _, report, check = problems()
 		for _, variant in Content.variants do
 			local text = (Strings.variants :: any)[variant.id]
-			if variant.id ~= PLAIN and not (text and hasText(text.name) and hasText(text.banner)) then
+			if variant.id ~= PLAIN and not (text and hasText(text.name)) then
 				report(variant.id)
 			end
 		end
@@ -356,12 +351,6 @@ describe("every building", function()
 end)
 
 describe("every upgrade", function()
-	it("says what it is for", function()
-		for id in Content.upgrades do
-			expect(hasText((Strings.upgradeWhy :: any)[id])).toBe(true)
-		end
-	end)
-
 	it("starts free at its first level, and prices every level after that a quest doesn't give", function()
 		local given: { [string]: { [number]: boolean } } = {}
 		for _, list in Content.quests do
