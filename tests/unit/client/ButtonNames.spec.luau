@@ -402,6 +402,33 @@ describe("the guide's steps", function()
 		expect(table.concat(left, ", ")).toBe("")
 	end)
 
+	-- The card of the part in hand says "Do this now" by this. It did on layer 1 only.
+	it("says which part it asks for on every layer, to pick and in hand, and none on any other step", function()
+		local made = game()
+		local wrong = {}
+		local asks: { [string]: boolean } = {}
+		for _, case in CASES do
+			for _, inHand in { false, true } do
+				local step = table.clone(case.step)
+				if inHand then
+					step.pick = nil
+				end
+				put(made, "mouse", STANDS[2], if inHand then step.place else nil)
+				local line = made.say(step, FILL)
+				if line.part ~= (case.step.pick or step.place) then
+					table.insert(wrong, `{step.id}: {line.part}, not {step.place}`)
+				end
+				asks[step.id] = asks[step.id] or line.part ~= nil
+			end
+		end
+		expect(table.concat(wrong, ", ")).toBe("")
+		for _, id in { "place_drill", "gem_drill", "gem_cracker", "gem_join", "place_crafter", "place_generator" } do
+			expect(asks[id]).toBe(true)
+		end
+		-- With a Forge in hand, a step to upgrade one isn't for the one in hand.
+		expect(asks.upgrade_part).toBe(false)
+	end)
+
 	it("says how to get to a button on the HUD with a gamepad, until the selection is there", function()
 		local made = game()
 		local count = 0
