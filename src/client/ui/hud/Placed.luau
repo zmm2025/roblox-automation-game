@@ -6,7 +6,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local EdgeAim = require("../EdgeAim")
 local HudLayout = require("../HudLayout")
+local PickerLayout = require("../PickerLayout")
 local Rail = require("./Rail")
+local Settings = require(ReplicatedStorage.Shared.rules.Settings)
 local Store = require("../../state/Store")
 local Vide = require(ReplicatedStorage.Packages.Vide)
 local Viewport = require("../Viewport")
@@ -51,6 +53,22 @@ function Placed.now(): HudLayout.Placed
 		railButtons = Rail.count(),
 		devTab = Viewport.devTab(),
 	})
+end
+
+-- Whose choices the picker over the build bar shows: those of the Sorter or Cargo Tube picked. Nil while it is away.
+function Placed.pickerKind(): PickerLayout.Kind?
+	local target = Store.buildTarget()
+	if target == nil or not Store.buildActive() or not Settings.isConfigurable(target.typeId) then
+		return nil
+	end
+	return if target.typeId == "sorter" then "sorter" else "tube"
+end
+
+-- Where that picker is, while it is up.
+function Placed.picker(): HudLayout.Rect?
+	local kind = Placed.pickerKind()
+	local bar = Placed.now().bar
+	return if kind and bar then PickerLayout.rect(Viewport.compact(), kind, bar) else nil
 end
 
 -- Where a pointer at the edge of the screen may go now, in design pixels: see EdgeAim.clearOf. Every pointer there asks

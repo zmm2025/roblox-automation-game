@@ -51,6 +51,9 @@ local function start(): any
 		size = CARD,
 		screen = SCREEN,
 		isLaidOut = false,
+		compact = false,
+		-- Where the picker of a Sorter's or a Cargo Tube's choices is, while it is open.
+		picker = nil,
 		panel = nil,
 	}
 	local clock = 100
@@ -120,6 +123,7 @@ local function start(): any
 		buildTarget = source(nil),
 		screen = source(nil),
 		cinematic = source(nil),
+		banner = source(nil),
 		cash = source(1e9),
 		guide = source(nil),
 		unlocks = source({ forge = true }),
@@ -229,7 +233,7 @@ local function start(): any
 				return 1
 			end,
 			compact = function()
-				return false
+				return self.compact
 			end,
 			jumpButton = nothing,
 		},
@@ -273,9 +277,15 @@ local function start(): any
 	}
 	local load: (path: string) -> any
 	stubs["src/client/ui/hud/Placed.luau"] = {
+		picker = function()
+			return self.picker
+		end,
+		pickerKind = function()
+			return if self.picker then "sorter" else nil
+		end,
 		now = function()
 			return load("src/client/ui/HudLayout").place({
-				compact = false,
+				compact = self.compact,
 				width = self.screen.X,
 				height = self.screen.Y,
 				strip = { left = 164, right = self.screen.X, height = 58 },
@@ -370,6 +380,10 @@ local function start(): any
 	function self.level(): string?
 		local says = card()
 		return if says then says.tag else nil
+	end
+	-- How many lines it has under the name.
+	function self.lines(): number
+		return #card().lines
 	end
 	function self.isSolid(): boolean
 		return solid()
@@ -731,6 +745,25 @@ describe("The inspect card in build mode, for a machine only pointed at", functi
 		placing.store.buildPart("drill")
 		expect(placing.watch(1)).toBe("Drill")
 		expect(placing.isSolid()).toBe(false)
+	end)
+
+	it("is short and off the picker on a phone, for a building with one", function()
+		local game = building()
+		game.compact = true
+		game.screen = { X = 780, Y = 360 }
+		game.size = { X = 210, Y = 41 }
+		game.store.buildTarget({ id = game.forge })
+		game.watch(1)
+		expect(game.lines() > 0).toBe(true)
+		game.picker = { left = 172, top = 180, right = 539, bottom = 274 }
+		game.store.buildTarget(nil)
+		game.watch(1)
+		game.store.buildTarget({ id = game.forge })
+		expect(game.watch(1)).toBe("Forge")
+		expect(game.lines()).toBe(0)
+		local left, top, right, bottom = game.cardAt()
+		expect(left < 539 and right > 172 and top < 274 and bottom > 180).toBe(false)
+		expect(left >= 0 and top >= 0 and right <= 780 and bottom <= 360).toBe(true)
 	end)
 
 	it("stops clicks on the card of a machine that is picked", function()

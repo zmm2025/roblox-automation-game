@@ -128,6 +128,18 @@ describe("Facts.building", function()
 		expect(rate(rich, "outputs", "sunstone_ore")).toBe(60)
 	end)
 
+	it("says a Sorter's and a Cargo Tube's Level and rate on one line, in brief", function()
+		for _, typeId in { "sorter", "tube_in", "tube_out" } do
+			local card = Facts.building({ typeId = typeId, tier = 1, speed = 1000 })
+			-- All that its lines say.
+			expect(#card.lines).toBe(1)
+			local brief = Facts.brief(card)
+			expect(brief.title).toBe(card.title)
+			expect(brief.tag).toBe(`Level 1 · {(card.lines[1].flow :: any).outputs[1].text}`)
+			expect(#brief.lines).toBe(0)
+		end
+	end)
+
 	it("gives what a belt carries, a Generator burns and a seller does", function()
 		expect(rate(Facts.building({ typeId = "belt", tier = 1, speed = 1000 }), "outputs", "belt")).toBe(120)
 		expect(rate(Facts.building({ typeId = "belt", tier = 3, speed = 1000 }), "outputs", "belt")).toBe(480)

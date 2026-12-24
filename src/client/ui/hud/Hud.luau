@@ -30,6 +30,7 @@ local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
 local New = require("../New")
 local OrderCard = require("./OrderCard")
 local OrderSlim = require("./OrderSlim")
+local PickerLayout = require("../PickerLayout")
 local Placed = require("./Placed")
 local PowerMeter = require("./PowerMeter")
 local RecipeBook = require(ReplicatedStorage.Shared.rules.RecipeBook)
@@ -185,7 +186,7 @@ local function Layout(compact: boolean): any
 		end
 	end
 	local barHeight = look.bar.tip + look.bar.tipGap + look.bar.slotHeight
-	local overBar = UDim2.new(0.5, look.centreShift, 1, -look.bar.bottom - barHeight - 10)
+	local overBar = UDim2.new(0.5, look.centreShift, 1, -look.bar.bottom - barHeight - PickerLayout.OVER_BAR)
 
 	return New("Frame")({
 		Name = if compact then "Compact" else "Regular",

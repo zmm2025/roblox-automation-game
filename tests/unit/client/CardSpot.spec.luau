@@ -4,6 +4,7 @@
 
 local CardSpot = require("../../../src/client/ui/CardSpot")
 local HudLayout = require("../../../src/client/ui/HudLayout")
+local PickerLayout = require("../../../src/client/ui/PickerLayout")
 local Scaling = require("../../../src/client/ui/Scaling")
 local harness = require("../../harness")
 
@@ -36,6 +37,8 @@ local PART = { x = 300, y = 236 }
 local POINTED = { x = 300, y = 130 }
 -- The tallest for something pointed at: a Crafter's, with its two inputs one under the other and an Upgrade button.
 local CRAFTER = { x = 300, y = 218 }
+-- A picked Sorter's or Cargo Tube's on a phone: its name, its Level and its rate (Facts.brief).
+local BRIEF = { x = 300, y = 58 }
 -- An ore rock's card, the shortest.
 local SHORT = { x = 300, y = 84 }
 local COMPACT = 0.7
@@ -119,6 +122,28 @@ describe("CardSpot", function()
 			local spot = CardSpot.building(hud, size)
 			expect(table.concat(coveredBy(hud, spot, size), ", ")).toBe("")
 			expect(onScreen(hud, spot, size)).toBe(true)
+		end)
+
+		it(`keeps the card of a picked Sorter or Cargo Tube off its picker, on {screen.name}`, function()
+			local hud = hudFor(screen, true)
+			for _, kind in { "sorter", "tube" } do
+				hud.picker = PickerLayout.rect(hud.compact, kind, hud.placed.bar :: HudLayout.Rect)
+				-- On a bigger screen the card says all it has to.
+				local size = sizeOf(hud, if hud.compact then BRIEF else { x = 300, y = 91 })
+				local spot = CardSpot.building(hud, size)
+				local card =
+					{ left = spot.left, top = spot.top, right = spot.left + size.x, bottom = spot.top + size.y }
+				expect(HudLayout.overlaps(card, hud.picker :: HudLayout.Rect)).toBe(false)
+				expect(onScreen(hud, spot, size)).toBe(true)
+				-- The banner's place is empty but for a few seconds, and the card steps aside for one then.
+				local covers = {}
+				for _, name in coveredBy(hud, spot, size) do
+					if name ~= "banner" then
+						table.insert(covers, name)
+					end
+				end
+				expect(table.concat(covers, ", ")).toBe("")
+			end
 		end)
 
 		if screen.touch and screen.height < 600 then

@@ -84,8 +84,8 @@ local card = Vide.source(nil :: Facts.Card?)
 local offer = Vide.source(nil :: UpgradeOffer.Offer?)
 -- Whether the machine the card is about is paused, or nil for no Pause button.
 local paused = Vide.source(nil :: boolean?)
--- While building on a phone, the part card steps aside for a find or a reward in the notices' column, which matters more
--- and is gone in a few seconds, when there is no room for both.
+-- While building on a phone, the part card steps aside when there is no room for both it and a find or a reward in the
+-- notices' column, or a banner, which matter more and are gone in a few seconds, or a picker's choices.
 local aside = Vide.source(false)
 local frame: Frame? = nil
 
@@ -466,6 +466,12 @@ local function whileBuilding(now: number): (Subject?, Subject?)
 		if target then
 			-- A building picked stays docked low on the left, as the part card does.
 			subject.at = nil
+			local make = subject.make
+			subject.make = function(): Facts.Card?
+				local says = make()
+				-- On a phone, the picker of a Sorter's or a Cargo Tube's choices leaves room for the name and one line.
+				return if says and Viewport.compact() and Placed.pickerKind() then Facts.brief(says) else says
+			end
 		end
 		-- Pointed at, it sits beside the pointer, as outside build mode. The tools are how a building is upgraded while
 		-- building.
@@ -563,6 +569,7 @@ local function hudNow(): CardSpot.Hud
 		laneWidth = lane.width,
 		jump = jumpRect,
 		extra = extra,
+		picker = Placed.picker(),
 	}
 end
 
@@ -621,12 +628,14 @@ local function place(subject: Subject, held: boolean)
 		-- Low on the left, clear of the ghost it is about in the middle.
 		spot = CardSpot.building(hud, size, if hud.compact then ghostArea() else nil)
 		lastSpot, lastFrom = nil, nil
-		local notices = if hud.compact then Lane.newCard(Viewport.size(), true) else nil
-		local over = notices ~= nil
-			and HudLayout.overlaps(
-				{ left = spot.left, top = spot.top, right = spot.left + size.x, bottom = spot.top + size.y },
-				notices
-			)
+		local over = false
+		if hud.compact then
+			local at = { left = spot.left, top = spot.top, right = spot.left + size.x, bottom = spot.top + size.y }
+			local banner = if Store.banner() then hud.placed.banner else nil
+			for _, one in { Lane.newCard(Viewport.size(), true), banner, hud.picker } :: { CardSpot.Rect? } do
+				over = over or (one ~= nil and HudLayout.overlaps(at, one))
+			end
+		end
 		if aside() ~= over then
 			aside(over)
 		end

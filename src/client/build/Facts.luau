@@ -217,6 +217,19 @@ local function numbers(info: Building, hasRecipe: ((string) -> boolean)?): { Lin
 	return lines
 end
 
+-- The same card with its numbers beside its Level and no lines under it, for where there is little room: "Level 1 ·
+-- 120/min". Only for one whose lines say no more than one number, as a Sorter's and a Cargo Tube's do.
+function Facts.brief(card: Card): Card
+	local brief = table.clone(card)
+	local flow = if card.lines[1] then card.lines[1].flow else nil
+	local rates = if flow then flow.outputs[1] else nil
+	if card.tag and rates then
+		brief.tag = Text.fill(inspect.brief, { tag = card.tag, rate = rates.text })
+	end
+	brief.lines = {}
+	return brief
+end
+
 -- What a recipe makes, in words.
 function Facts.makes(recipe: Types.RecipeDef): string
 	if recipe.weighted then

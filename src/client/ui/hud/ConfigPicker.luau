@@ -9,10 +9,11 @@ local Icon = require("../components/Icon")
 local Label = require("../components/Label")
 local New = require("../New")
 local Panel = require("../components/Panel")
+local PickerLayout = require("../PickerLayout")
+local Placed = require("./Placed")
 local Pressable = require("../components/Pressable")
 local Props = require("../Props")
 local ScrollBox = require("../components/ScrollBox")
-local ScrollFit = require("../ScrollFit")
 local Settings = require(ReplicatedStorage.Shared.rules.Settings)
 local Store = require("../../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
@@ -29,27 +30,11 @@ export type Props = {
 	[any]: any,
 }
 
-local REGULAR = { button = 58, gap = 8, title = 22, pad = 12, most = 9 }
-local COMPACT = { button = 38, gap = 5, title = 15, pad = 7, most = 8 }
--- The room round the choices for their outlines, and how thick the scroll bar is under a Sorter's, which don't all fit.
-local BLEED = ScrollFit.BLEED
-local BAR = 4
--- How far the scroll bar, which is as wide as the choices with that room, is kept from the panel's sides and from its
--- bottom: together enough that its ends stay inside the panel's rounded corners.
-local BESIDE_BAR = 4
-local UNDER_BAR = 9
--- From the bottom of the title to the choices.
-local TITLE_GAP = 12
+local BLEED, BAR, TITLE_GAP = PickerLayout.BLEED, PickerLayout.BAR, PickerLayout.TITLE_GAP
 -- How wide an item's choice is, with its name, as a share of a plain one.
 local NAMED_WIDTH = 2
 
-local function kindOf(): string?
-	local target = Store.buildTarget()
-	if target == nil or not Store.buildActive() or not Settings.isConfigurable(target.typeId) then
-		return nil
-	end
-	return if target.typeId == "sorter" then "sorter" else "tube"
-end
+local kindOf = Placed.pickerKind
 
 local function current(): number
 	local target = Store.buildTarget()
@@ -57,10 +42,8 @@ local function current(): number
 end
 
 return function(props: Props): any
-	local layout = if props.compact then COMPACT else REGULAR
-	-- How far in the choices are from the panel's padding, which on a phone is too thin to keep the scroll bar clear of
-	-- the panel's corners by itself.
-	local edge = math.max(4, BLEED + BESIDE_BAR - layout.pad)
+	local layout = PickerLayout.of(props.compact)
+	local edge = PickerLayout.edge(props.compact)
 
 	-- One choice. `face` is what goes on it.
 	local function choice(
@@ -222,21 +205,14 @@ return function(props: Props): any
 		)
 	end
 
-	local rowWidth = layout.most * layout.button + (layout.most - 1) * layout.gap
 	return Panel(Props.forward(props, {
 		Name = "ConfigPicker",
 		Visible = function()
 			return kindOf() ~= nil
 		end,
 		padding = layout.pad,
-		-- Taller for a Sorter's choices, with their scroll bar under them.
 		Size = function()
-			local under = if kindOf() == "sorter" then BLEED + BAR + UNDER_BAR else layout.pad + 2
-			return UDim2.fromOffset(
-				-- With a little to spare, so that a full row never rounds up to more than fits.
-				rowWidth + (edge + layout.pad) * 2 + 2,
-				layout.pad + layout.title + TITLE_GAP + layout.button + under
-			)
+			return UDim2.fromOffset(PickerLayout.size(props.compact, kindOf() or "tube"))
 		end,
 
 		Label({
