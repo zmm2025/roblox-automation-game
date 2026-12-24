@@ -598,7 +598,7 @@ function HudLayout.rects(placed: Placed): { [string]: Rect }
 	return rects
 end
 
--- Something `width` by `height` just over the build bar, in its middle, or `shift` right of it.
+-- Something `width` by `height` just over the build bar, in its middle.
 function HudLayout.overBar(
 	compact: boolean,
 	screen: { width: number, height: number },
