@@ -29,7 +29,7 @@ local function with(more: kit.Entries): kit.Entries
 end
 
 -- What the guide says for a quest's steps with this built, and cash for anything.
-local function stepFor(preview: any, steps: { string }, goal: any): any
+local function stepFor(preview: any, steps: { string }, goal: any): (any, any)
 	local survey = Flow.survey(preview, 1)
 	local _, step = Steps.current(steps, {
 		goal = goal,
@@ -61,16 +61,20 @@ end
 
 describe("a Forge put beside the line", function()
 	it("is joined to the Core first, then given ore", function()
-		local beside = with({ { "forge", 7, 19, E } })
+		local forge: kit.Entries = { { "forge", 7, 19, E } }
+		local beside = with(forge)
 		local preview = kit.preview(beside)
 		local step, survey = stepFor(preview, { "forge", "watch" }, BARS)
 		expect(step.id).toBe("join_forge")
 		expect(Flow.path(preview, 1, survey)).never.toBe(nil)
 
-		table.insert(beside, { "belt", 9, 19, S })
-		table.insert(beside, { "belt", 9, 20, S })
-		table.insert(beside, { "belt", 9, 21, S })
-		table.insert(beside, { "belt", 9, 22, E })
+		local out: kit.Entries = {
+			{ "belt", 9, 19, S },
+			{ "belt", 9, 20, S },
+			{ "belt", 9, 21, S },
+			{ "belt", 9, 22, E },
+		}
+		table.move(out, 1, #out, #beside + 1, beside)
 		preview = kit.preview(beside)
 		step, survey = stepFor(preview, { "forge", "watch" }, BARS)
 		expect(survey.bars).toBe("broken")
@@ -95,40 +99,28 @@ end)
 
 describe("a belt that ends where no belt can go on", function()
 	it("is pointed at where it stops", function()
-		-- Off the edge of the floor, and into a rock. The Belt goes past both cells the Drill sends to, so there is no
-		-- starting again from the Drill either.
-		for _, at in
-			{
-				{
-					entries = {
-						{ "drill", 18, 9, E },
-						{ "belt", 20, 9, S },
-						{ "belt", 20, 10, E },
-						{ "belt", 21, 10, E },
-						{ "belt", 22, 10, E },
-						{ "belt", 23, 10, E },
-					},
-					x = 23,
-					z = 10,
-				},
-				{
-					entries = {
-						{ "drill", 11, 5, S },
-						{ "belt", 11, 7, E },
-						{ "belt", 12, 7, E },
-						{ "belt", 13, 7, S },
-						{ "belt", 13, 8, S },
-						{ "belt", 13, 9, E },
-						{ "belt", 14, 9, E },
-						{ "belt", 15, 9, E },
-						{ "belt", 16, 9, E },
-						{ "belt", 17, 9, E },
-					},
-					x = 18,
-					z = 9,
-				},
-			} :: { any }
-		do
+		-- Each Belt goes past both cells the Drill sends to, so there is no starting again from the Drill either.
+		local overEdge: kit.Entries = {
+			{ "drill", 18, 9, E },
+			{ "belt", 20, 9, S },
+			{ "belt", 20, 10, E },
+			{ "belt", 21, 10, E },
+			{ "belt", 22, 10, E },
+			{ "belt", 23, 10, E },
+		}
+		local intoRock: kit.Entries = {
+			{ "drill", 11, 5, S },
+			{ "belt", 11, 7, E },
+			{ "belt", 12, 7, E },
+			{ "belt", 13, 7, S },
+			{ "belt", 13, 8, S },
+			{ "belt", 13, 9, E },
+			{ "belt", 14, 9, E },
+			{ "belt", 15, 9, E },
+			{ "belt", 16, 9, E },
+			{ "belt", 17, 9, E },
+		}
+		for _, at in { { entries = overEdge, x = 23, z = 10 }, { entries = intoRock, x = 18, z = 9 } } do
 			local preview = kit.preview(at.entries)
 			local step, survey = stepFor(
 				preview,
