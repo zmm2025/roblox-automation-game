@@ -327,7 +327,8 @@ public static class StudioGuard {
 
 	// ---- The watch ----
 
-	static string Number(double value) { return value.ToString("0.0000", CultureInfo.InvariantCulture); }
+	// Four decimals, or more for a number that would otherwise look like 0.
+	static string Number(double value) { return value.ToString("0.0000######", CultureInfo.InvariantCulture); }
 	static void Say(string line) { Console.Out.WriteLine(line); Console.Out.Flush(); }
 
 	static bool isReady = false;
