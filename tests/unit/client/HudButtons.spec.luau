@@ -11,24 +11,24 @@ local describe, it, expect = harness.describe, harness.it, harness.expect
 local none = function() end
 
 -- Where the buttons in each part of the HUD are in the list, by the part's name in the layout's frame.
-local PLACES: { [string]: { string } } = {
-	Gear = { "gear" },
-	RailSlide = { "rail" },
-	ToolsSlide = { "tools" },
-	Chips = { "chip1" },
-	RushSlide = { "rush" },
-	RushSlimSlide = { "rush" },
-	OrderSlide = { "order" },
-	OrderSlimSlide = { "order" },
-	DepthGauge = { "gauge" },
-	LayersPanel = { "layers" },
-	BuildSlide = { "bar" },
-	ConfigPicker = { "overBar" },
-	Rebuild = { "overBar" },
-	BuildButton = { "hammer" },
-	Place = { "Place" },
-	Cancel = { "Cancel" },
-	Rotate = { "Rotate" },
+local PLACES: { [string]: string } = {
+	Settings = "gear",
+	RailSlide = "rail",
+	ToolsSlide = "tools",
+	Chips = "chip1",
+	RushSlide = "rush",
+	RushSlimSlide = "rush",
+	OrderSlide = "order",
+	OrderSlimSlide = "order",
+	GaugeSlide = "gauge",
+	LayersPanel = "layers",
+	BuildSlide = "bar",
+	ConfigPicker = "overBar",
+	Rebuild = "overBar",
+	BuildButton = "hammer",
+	Place = "Place",
+	Cancel = "Cancel",
+	Rotate = "Rotate",
 }
 
 local function newHud(compact: boolean, touch: boolean)
@@ -78,20 +78,22 @@ end
 -- The part of the HUD that each button shown is in.
 local function partsWithButtons(hud: any): { [string]: boolean }
 	local found: { [string]: boolean } = {}
-	local function visit(instance: any, part: string?, depth: number)
-		for _, child in hud.ui.inside(instance) do
-			if child.Visible == false then
-				continue
+	for _, button in hud.ui.inside(hud.gui) do
+		if button.ClassName ~= "TextButton" and button.ClassName ~= "ImageButton" then
+			continue
+		end
+		local at, part = button, "nothing"
+		while at and at.Name ~= "Compact" and at.Name ~= "Regular" do
+			if at.Visible == false then
+				part = nil :: any
+				break
 			end
-			-- All, then the layout's own frame, then the parts.
-			local name = if depth == 2 then child.Name or child.ClassName else part
-			if child.ClassName == "TextButton" or child.ClassName == "ImageButton" then
-				found[name or "nothing"] = true
-			end
-			visit(child, name, depth + 1)
+			at, part = at.Parent, at.Name
+		end
+		if part then
+			found[part] = true
 		end
 	end
-	visit(hud.gui, nil, 0)
 	return found
 end
 
@@ -111,12 +113,22 @@ local STAGES: { [string]: (Store: any) -> () } = {
 		})
 	end,
 	event = function(Store)
-		Store.setEvent({ kind = "meteors", secondsLeft = 60 })
+		Store.setEvent({ kind = "giantGeode", secondsLeft = 60 })
 	end,
 	layers = function(Store)
 		Store.layersOpen(true)
 	end,
 	building = function(Store)
+		Store.setOrder({ titleKey = "sell", itemId = "sunstone_ore", progress = 1, goal = 5, number = 1, total = 4 })
+		Store.rush({
+			item = "sunstone_bar",
+			count = 5,
+			sold = 0,
+			secondsLeft = 60,
+			seconds = 60,
+			cash = 5,
+			sparks = 1,
+		})
 		Store.setBuildActive(true)
 		Store.hotbar({ { buildingId = "belt", cost = 1, unlocked = true } })
 		Store.buildPart("belt")
@@ -127,11 +139,20 @@ local STAGES: { [string]: (Store: any) -> () } = {
 	end,
 	sorter = function(Store)
 		Store.setBuildActive(true)
-		Store.buildTarget({ typeId = "sorter", config = 0 })
+		Store.buildTarget({
+			id = 1,
+			typeId = "sorter",
+			tier = 1,
+			refund = 0,
+			config = 0,
+			floor = 1,
+			linked = 0,
+		})
 	end,
 }
 
 describe("the HUD's buttons", function()
+	local seen: { [string]: boolean } = {}
 	for _, compact in { false, true } do
 		for name, stage in STAGES do
 			it(`are all kept clear of by words in the world: {name}{if compact then ", on a phone" else ""}`, function()
@@ -141,14 +162,13 @@ describe("the HUD's buttons", function()
 				local count = 0
 				for part in partsWithButtons(hud) do
 					count += 1
-					local places = PLACES[part]
-					if places == nil then
+					seen[part] = true
+					local place = PLACES[part]
+					if place == nil then
 						error(`"{part}" has a button: put where it is in HudLayout.keepOut, and its name in PLACES`)
 					end
-					for _, place in places do
-						if hud.out[place] == nil then
-							error(`the button in "{part}" shows, and "{place}" is not in HudLayout.keepOut`)
-						end
+					if hud.out[place] == nil then
+						error(`the button in "{part}" shows, and "{place}" is not in HudLayout.keepOut`)
 					end
 				end
 				expect(count > 2).toBe(true)
@@ -161,4 +181,15 @@ describe("the HUD's buttons", function()
 			end)
 		end
 	end
+
+	it("were all put up by this test", function()
+		local missed = {}
+		for part in PLACES do
+			if not seen[part] then
+				table.insert(missed, part)
+			end
+		end
+		table.sort(missed)
+		expect(missed).toEqual({})
+	end)
 end)
