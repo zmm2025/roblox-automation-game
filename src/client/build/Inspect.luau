@@ -319,7 +319,8 @@ local function along(ray: Ray, point: Vector2): Subject?
 	return if node then rockSubject(plotIndex, floor, node) else nil
 end
 
--- Whether a point, in the viewport's pixels, is on the card.
+-- Whether a point, in the viewport's pixels, is on the card. Where there was no room for the card but over the pointer,
+-- only its buttons count, so that it doesn't come between the mouse and the world.
 local function isOnCard(point: Vector2): boolean
 	local shownFrame = frame
 	local gui = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
@@ -329,7 +330,9 @@ local function isOnCard(point: Vector2): boolean
 	local at = point - GuiService:GetGuiInset()
 	for _, object in gui:GetGuiObjectsAtPosition(at.X, at.Y) do
 		if object == shownFrame or object:IsDescendantOf(shownFrame) then
-			return true
+			if lastSpot == nil or not lastSpot.over or object:IsA("GuiButton") then
+				return true
+			end
 		end
 	end
 	return false
@@ -366,10 +369,13 @@ local function waits(now: number, point: Vector2): boolean
 		and CardStay.waits(way, now, CardSpot.away(at, lastSpot, size))
 end
 
--- Whether a point is on a building of the player's own, whatever item is in front of it.
+-- Whether a point is on a building of the player's own, whatever item is in front of it, and not on the HUD over it.
 local function isOnBuilding(point: Vector2, id: number): boolean
 	local plotIndex, floor = Aim.standing()
-	return plotIndex ~= nil and floor ~= nil and FactoryView.buildingFromRay(plotIndex, floor, Aim.ray(point)) == id
+	return plotIndex ~= nil
+		and floor ~= nil
+		and FactoryView.buildingFromRay(plotIndex, floor, Aim.ray(point)) == id
+		and not Aim.isOverUi(point)
 end
 
 -- Why the card stays for the mouse: it is on the card's building, on the card, or on its way from one to the other.
@@ -513,9 +519,11 @@ local function pointedAt(now: number): Subject?
 	end
 	local point = pointer()
 	local stay = if mode == "mouse" then stays(now, point) else nil
-	if stay then
+	local id = if stay and shown then shown.building or shown.machine else nil
+	if id then
 		isHeld = stay ~= "building"
-		return if stay == "building" and shown and shown.building then buildingSubject(shown.building) else shown
+		-- Made afresh, as build mode's card, which may have been up until now, has no Upgrade button.
+		return buildingSubject(id)
 	end
 	local began = FrameProbe.mark()
 	local overUi = mode == "mouse" and Aim.isOverUi(point)
@@ -711,7 +719,9 @@ local function frameStep()
 		return
 	end
 	began = FrameProbe.mark()
-	if shown == nil or shown.key ~= subject.key or now - refreshedAt > REFRESH_SECONDS then
+	-- Into build mode and out of it, the same building's card loses its Upgrade button or gets it back.
+	local isNew = shown == nil or shown.key ~= subject.key or shown.building ~= subject.building
+	if isNew or now - refreshedAt > REFRESH_SECONDS then
 		refreshedAt = now
 		local says = subject.make()
 		if not Facts.same(says, card()) then

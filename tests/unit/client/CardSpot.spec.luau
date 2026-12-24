@@ -214,7 +214,7 @@ describe("CardSpot", function()
 		end)
 	end
 
-	it("keeps the card by the pointer at the same offset, sliding along at the edges and never flipping", function()
+	it("keeps the card by the pointer at the same offset across the screen, sliding along at the edges", function()
 		for _, screen in SCREENS do
 			local hud = hudFor(screen, false)
 			local size = sizeOf(hud, POINTED)
@@ -315,6 +315,55 @@ describe("CardSpot", function()
 						{ left = spot.left, top = spot.top, right = spot.left + size.x, bottom = spot.top + size.y }
 					if HudLayout.overlaps(card, hammer) then
 						error(`{screen.name}: the card at {x},{y} covers the hammer`)
+					end
+				end
+			end
+		end
+	end)
+
+	it("keeps a pointed-at card off the pointer, or says that it can't", function()
+		for _, screen in SCREENS do
+			for _, building in { false, true } do
+				local hud = hudFor(screen, building)
+				local bar = hud.placed.bar
+				-- The hammer, or a notice over the build bar.
+				hud.extra = if bar
+					then {
+						{
+							left = (hud.screen.x - hud.laneWidth) / 2,
+							top = bar.top - (if hud.compact then 68 else 98),
+							right = (hud.screen.x + hud.laneWidth) / 2,
+							bottom = bar.top - 8,
+						},
+					}
+					else { HudLayout.hammer(hud.compact, hud.screen.x, hud.screen.y, hud.jump) }
+				-- While building it has no Upgrade button.
+				local size = sizeOf(hud, if building then { x = CRAFTER.x, y = CRAFTER.y - 62 } else CRAFTER)
+				for x = 0, hud.screen.x, 30 do
+					for y = 0, hud.screen.y, 30 do
+						local isOnHud = false
+						for _, one in CardSpot.obstacles(hud) do
+							local isBanner = one == hud.placed.banner
+							if
+								not isBanner
+								and x >= one.left
+								and x <= one.right
+								and y >= one.top
+								and y <= one.bottom
+							then
+								isOnHud = true
+							end
+						end
+						local spot = CardSpot.pointer(hud, size, { x = x, y = y })
+						local isOver = x > spot.left
+							and x < spot.left + size.x
+							and y > spot.top
+							and y < spot.top + size.y
+						expect(spot.over == true).toBe(isOver)
+						expect(onScreen(hud, spot, size)).toBe(true)
+						if isOver and not isOnHud and not hud.compact then
+							error(`{screen.name}, building {building}: the card is over the pointer at {x},{y}`)
+						end
 					end
 				end
 			end

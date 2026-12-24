@@ -18,6 +18,7 @@ local STUDS = 4
 local CORNER = { x = -2, z = 10 }
 local SCREEN = { X = 1600, Y = 1000 }
 local CARD = { X = 300, Y = 150 }
+local BUTTON = 50
 -- A Forge covers cells 2 and 3 both ways from its corner.
 local FORGE = { kind = "Place", typeId = "forge", floor = 1, x = 2, z = 14, rot = 0, tier = 1 }
 local ON_FORGE = { 500, 500 }
@@ -46,6 +47,9 @@ local function start(): any
 		upgrades = 0,
 		buildOpened = 0,
 		isDragging = false,
+		-- How big the card is, and a part of the HUD that takes the mouse: left, top, right and bottom.
+		size = CARD,
+		panel = nil,
 	}
 	local clock = 100
 	local step: () -> ()
@@ -66,14 +70,27 @@ local function start(): any
 		return now
 	end
 
-	local frame = setmetatable({ AbsoluteSize = roblox.Vector2.new(CARD.X, CARD.Y) } :: any, {
+	local frame = setmetatable({} :: any, {
 		__index = function(_, name: string)
+			if name == "AbsoluteSize" then
+				return roblox.Vector2.new(self.size.X, self.size.Y)
+			end
 			return if name == "Visible" then card() ~= nil else nil
 		end,
 	})
 	frame.IsDescendantOf = function()
 		return false
 	end
+	frame.IsA = frame.IsDescendantOf
+	-- A button in the card's top right corner.
+	local button = {
+		IsDescendantOf = function(_, other: any): boolean
+			return other == frame
+		end,
+		IsA = function(_, class: string): boolean
+			return class == "GuiButton"
+		end,
+	}
 	frame.Parent = { AbsolutePosition = roblox.Vector2.zero }
 	local playerGui = {
 		GetGuiObjectsAtPosition = function(_, x: number, y: number): { any }
@@ -83,8 +100,11 @@ local function start(): any
 			end
 			-- It hangs from its bottom left corner.
 			local left, bottom = at.X.Offset, at.Y.Offset
-			local isOn = x >= left and x < left + CARD.X and y >= bottom - CARD.Y and y < bottom
-			return if isOn then { frame } else {}
+			local right, top = left + self.size.X, bottom - self.size.Y
+			if x < left or x >= right or y < top or y >= bottom then
+				return {}
+			end
+			return if x >= right - BUTTON and y < top + BUTTON then { button, frame } else { frame }
 		end,
 	}
 
@@ -114,6 +134,16 @@ local function start(): any
 				return self.mouse
 			end,
 			isOverUi = function(point: any): boolean
+				local panel = self.panel
+				if
+					panel
+					and point.X >= panel[1]
+					and point.X < panel[3]
+					and point.Y >= panel[2]
+					and point.Y < panel[4]
+				then
+					return true
+				end
 				return solid() and #playerGui:GetGuiObjectsAtPosition(point.X, point.Y) > 0
 			end,
 			ray = function(point: any): any
@@ -333,6 +363,11 @@ local function start(): any
 	function self.point(at: { number })
 		self.mouse = roblox.Vector2.new(at[1], at[2])
 	end
+	-- Where the card is: its left, top, right and bottom.
+	function self.cardAt(): (number, number, number, number)
+		local left, bottom = frame.Position.X.Offset, frame.Position.Y.Offset
+		return left, bottom - self.size.Y, left + self.size.X, bottom
+	end
 	function self.level(): string?
 		local says = card()
 		return if says then says.tag else nil
@@ -524,6 +559,109 @@ describe("The inspect card, on the mouse's way to it", function()
 		game.watch(1)
 		game.point({ 200, 500 })
 		expect(game.watch(0.1)).toBe("nothing")
+	end)
+end)
+
+describe("The inspect card, with the HUD in front of its machine", function()
+	it("goes half a second after the mouse is on the HUD, as when it leaves the machine", function()
+		for _, isBuilding in { false, true } do
+			local game = start()
+			game.store.buildActive(isBuilding)
+			-- Over the right half of the Forge.
+			game.panel = { 520, 400, 700, 600 }
+			game.point({ 510, 500 })
+			expect(game.watch(1)).toBe("Forge")
+			game.point({ 530, 510 })
+			expect(game.watch(0.45)).toBe("Forge")
+			expect(game.watch(0.1)).toBe("Forge, nothing")
+			expect(game.watch(10)).toBe("nothing")
+			-- Straight on to it, there is no card at all.
+			game.point({ 560, 500 })
+			expect(game.watch(1)).toBe("nothing")
+			game.point({ 450, 500 })
+			expect(game.watch(FRAME)).toBe("Forge")
+		end
+	end)
+end)
+
+describe("The inspect card, on leaving build mode with the mouse on the machine", function()
+	it("has its Upgrade button at once, and F buys", function()
+		for _, tool in { "place", "remove" } do
+			local game = start()
+			game.store.buildActive(true)
+			game.store.buildTool(tool)
+			game.point(ON_FORGE)
+			expect(game.watch(1)).toBe("Forge")
+			game.store.buildActive(false)
+			expect(game.watch(FRAME)).toBe("Forge")
+			game.press("UpgradeHere")
+			expect(game.upgrades).toBe(1)
+			expect(game.buildOpened).toBe(0)
+			expect(game.watch(0.3)).toBe("Forge")
+			expect(game.level()).toBe("Level 2")
+		end
+	end)
+
+	it("has it with the mouse on the card too", function()
+		local game = start()
+		game.store.buildActive(true)
+		game.point(FORGE_EDGE)
+		game.watch(1)
+		game.point({ FORGE_EDGE[1] + 40, FORGE_EDGE[2] + 40 })
+		expect(game.watch(1)).toBe("Forge")
+		game.store.buildActive(false)
+		expect(game.watch(5)).toBe("Forge")
+		game.press("UpgradeHere")
+		expect(game.upgrades).toBe(1)
+		expect(game.buildOpened).toBe(0)
+	end)
+end)
+
+describe("The inspect card, where there's little room", function()
+	it("is off the mouse near the corner, so the next machine gets its card and its clicks", function()
+		for _, isBuilding in { false, true } do
+			local game = start()
+			game.store.buildActive(isBuilding)
+			-- Side by side on the right, with a card too tall to go under the mouse.
+			game.size = { X = 300, Y = 420 }
+			game.place("forge", 9, 14)
+			game.place("cracker", 11, 14)
+			game.point({ 1290, 590 })
+			expect(game.watch(1)).toBe("Forge")
+			local left, top, right, bottom = game.cardAt()
+			expect(1290 > left and 1290 < right and 590 > top and 590 < bottom).toBe(false)
+			game.point({ 1310, 590 })
+			expect(game.watch(FRAME)).toBe("Geode Cracker")
+			expect(game.watch(5)).toBe("Geode Cracker")
+			expect(game.isSolid()).toBe(false)
+			expect(game.under()).never.toBe(nil)
+		end
+	end)
+
+	it("lets the mouse through, but for its buttons, where it can only be over it", function()
+		for _, isBuilding in { false, true } do
+			local game = start()
+			game.store.buildActive(isBuilding)
+			game.size = { X = 1100, Y = 700 }
+			game.place("cracker", 4, 14)
+			game.point({ 590, 500 })
+			expect(game.watch(1)).toBe("Forge")
+			local left, top, right, bottom = game.cardAt()
+			expect(590 > left and 590 < right and 500 > top and 500 < bottom).toBe(true)
+			-- Its button is the card's.
+			game.point({ right - 10, top + 10 })
+			expect(game.watch(3)).toBe("Forge")
+			expect(game.isSolid()).toBe(isBuilding)
+			-- The rest of it isn't in the way of the machine under it.
+			game.point({ 50, 50 })
+			expect(game.watch(2)).toBe("nothing")
+			game.point({ 590, 500 })
+			expect(game.watch(1)).toBe("Forge")
+			game.point({ 610, 500 })
+			expect(game.watch(1)).toBe("Forge, Geode Cracker")
+			expect(game.isSolid()).toBe(false)
+			expect(game.under()).never.toBe(nil)
+		end
 	end)
 end)
 
