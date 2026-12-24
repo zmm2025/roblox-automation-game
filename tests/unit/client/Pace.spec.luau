@@ -60,6 +60,17 @@ describe("a step", function()
 		expect(said.at(6.5)).toBe("mine_ore")
 	end)
 
+	it("stops saying how to pick its part once that is in hand, with no place marked for it either", function()
+		local pace = Pace.new()
+		local pick = step("place_crafter", { pick = "assembler", part = "assembler" })
+		local place = step("place_crafter", { part = "assembler" })
+		local function shown(now: number, made: Steps.Step, held: string?): Steps.Step?
+			return pace:update({ now = now, step = made, built = 0, held = held, dragging = false })
+		end
+		expect(shown(0, pick, nil)).toBe(pick)
+		expect(shown(0.1, place, "assembler")).toBe(place)
+	end)
+
 	it("stays while a belt is being dragged", function()
 		local said = player()
 		expect(said.at(0.1, { step = step("draw_belt", { target = "beltPath", part = "belt" }) })).toBe("draw_belt")
