@@ -217,6 +217,25 @@ describe("the pickaxe", function()
 		expect(#heard.hits >= 3).toBe(true)
 	end)
 
+	it("shows everyone each swing that lands", function()
+		local session = start()
+		local player = join(session)
+		local swings = {}
+		player.SetAttribute = function(_, name: string, value: any)
+			if name == "PickaxeSwings" then
+				table.insert(swings, value)
+			end
+		end
+		stand(session, player, NODE.x - 1, NODE.z + 1)
+		mine(session, player, 2)
+		-- Out of reach.
+		stand(session, player, 2, 2)
+		mine(session, player, 1)
+		stand(session, player, NODE.x - 1, NODE.z + 1)
+		mine(session, player, 1)
+		expect(swings).toEqual({ 1, 2, 3 })
+	end)
+
 	it("says when the backpack is full", function()
 		local session = start()
 		local player, heard = join(session)

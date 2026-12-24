@@ -230,6 +230,27 @@ describe("Hyper Veins", function()
 		expect(veins.state(owner).overcharge.floor).toBe(1)
 	end)
 
+	it("show to a player who joins later, with the floor they have overcharged", function()
+		local session = start()
+		local owner = join(session)
+		local plotIndex = session.plots.getPlot(owner)
+		local veins = server(session, "VeinService")
+		veins.begin(owner)
+		local vein = veins.state(owner).vein
+		local node = Content.floors[1].nodes[vein.node]
+		stand(session, owner, node.x - 1, node.z + 1)
+		for _ = 1, Content.handTools.hyperVein.hitsToOvercharge do
+			hitNode(session, owner, 1, vein.node)
+		end
+		local _, heard = join(session)
+		local seen = last(heard.world, "Vein")
+		expect({ seen.plot, seen.floor, seen.node }).toEqual({ plotIndex, 1, vein.node })
+		expect(seen.hits).toBe(Content.handTools.hyperVein.hitsToOvercharge)
+		local overcharge = last(heard.world, "Overcharge")
+		expect({ overcharge.plot, overcharge.floor }).toEqual({ plotIndex, 1 })
+		expect(overcharge.endsAt).toBeCloseTo(session.now + veins.state(owner).overcharge.left, 0.1)
+	end)
+
 	it("come twice as often once the layer 6 quest says so", function()
 		local session = start()
 		local player, heard = join(session)
@@ -540,8 +561,11 @@ describe("server events", function()
 		local meteor = strikesOn(session, plotIndex)[1]
 		standAt(player, meteor.x + 3, meteor.y, meteor.z)
 		local brought = 0
+		-- A second hit before the pickaxe is ready does nothing.
+		player.client("build/net/Client").StrikeHit.fire({ id = meteor.id })
 		for _ = 1, Content.events.meteor.gemEvery do
 			hitStrike(session, player, meteor.id)
+			expect(#heard.strikes).toBe(Content.events.meteor.hits - strikesOn(session, plotIndex)[1].left)
 			local hit = heard.strikes[#heard.strikes].hit
 			brought += items[hit.item].value * (hit.count or 1)
 		end
@@ -819,6 +843,8 @@ describe("server events", function()
 			expect(prize.event).toBe("giantGeode")
 			expect(#prize.gems).toBe(Content.events.giantGeode.gems)
 			expect(prize.cash > 0).toBe(true)
+			-- It bursts, rather than fading away.
+			expect(last(heard.world, "StrikeGone").mined).toBe(true)
 		end
 		-- Someone who never hit it gets nothing.
 		expect(#find(cHeard.world, "Prize")).toBe(0)
@@ -851,6 +877,7 @@ describe("server events", function()
 		events.finish()
 		session:run(0.2)
 		expect(#find(aHeard.world, "Prize")).toBe(0)
+		expect(last(aHeard.world, "StrikeGone").mined).toBe(false)
 		local thanks = last(aHeard.world, "Thanks")
 		expect(thanks.escaped).toBe(true)
 		expect(thanks.sparks).toBe(Content.tuning.sparks.serverEvent)

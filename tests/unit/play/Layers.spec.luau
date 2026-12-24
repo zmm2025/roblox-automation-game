@@ -195,6 +195,23 @@ describe("the Recore", function()
 		)
 	end)
 
+	it("empties the backpack, and says so", function()
+		local session = start()
+		local player = join(session)
+		local bag: any = nil
+		player.client("build/net/Client").Backpack.on(function(message: any)
+			bag = message
+		end)
+		reach(session, player, 4, #Content.quests[4] + 1)
+		server(session, "play/MiningService").fill(player, "ember_ore", 5)
+		session:run(0.5)
+		expect(bag.count).toBe(5)
+		server(session, "play/RecoreService").recore(player)
+		session:run(0.5)
+		expect(server(session, "play/MiningService").bag(player)).toEqual({})
+		expect(bag.count).toBe(0)
+	end)
+
 	it("counts offline cash nobody has claimed, and leaves none for the new run", function()
 		local session = start()
 		local player, heard = join(session)
