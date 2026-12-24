@@ -176,7 +176,7 @@ describe("a string with a count in it", function()
 		for _, line in stringscan.leaves(stringscan.root()) do
 			for name, words in string.gmatch(line.value, "{(%w+)}( [%a ]+)") do
 				local isCount = table.find({ "count", "hits", "sparks", "total", "next" }, name) ~= nil
-				if isCount and string.find(words, "%l%ls%f[%A]") and MORE_THAN_ONE[line.path] == nil then
+				if isCount and string.find(words or "", "%l%ls%f[%A]") and MORE_THAN_ONE[line.path] == nil then
 					table.insert(wrong, `{line.path}: "{line.value}"`)
 				end
 			end
@@ -187,7 +187,7 @@ describe("a string with a count in it", function()
 
 	it("says one hit, one building and one Core Shard as one", function()
 		local vein, events = Strings.pickaxe.richVein, Strings.events
-		local values = { count = 1, hits = 1, times = 3, time = "0:30", cash = "$40" }
+		local values: { [string]: string | number } = { count = 1, hits = 1, times = 3, time = "0:30", cash = "$40" }
 		expect(Text.fill(vein.markerLine, values)).toBe("1 hit = 3x speed\non this layer  0:30")
 		expect(Text.fill(vein.markerDrill, values)).toBe("Hit the Drill!\n1 hit = 3x speed\non this layer  0:30")
 		expect(Text.fill(events.hitsLeft, values)).toBe("1 hit")
@@ -198,7 +198,7 @@ describe("a string with a count in it", function()
 
 	it("still says more than one as before", function()
 		local vein, events = Strings.pickaxe.richVein, Strings.events
-		local values = { count = 4, hits = 4, times = 3, time = "0:30", cash = "$40" }
+		local values: { [string]: string | number } = { count = 4, hits = 4, times = 3, time = "0:30", cash = "$40" }
 		expect(Text.fill(vein.markerLine, values)).toBe("4 hits = 3x speed\non this layer  0:30")
 		expect(Text.fill(vein.markerDrill, values)).toBe("Hit the Drill!\n4 hits = 3x speed\non this layer  0:30")
 		expect(Text.fill(events.hitsLeft, values)).toBe("4 hits")

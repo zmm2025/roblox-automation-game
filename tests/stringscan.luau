@@ -126,9 +126,7 @@ local function withoutComments(code: string): string
 		return (string.gsub(text, "[^\n]", " "))
 	end
 	code = string.gsub(code, "%-%-%[%[.-%]%]", blank)
-	code = string.gsub(`\n{code}`, "\n(%s*)(%-%-[^\n]*)", function(space, comment)
-		return `\n{space}{blank(comment)}`
-	end)
+	code = string.gsub(`\n{code}`, "\n%s*%-%-[^\n]*", blank)
 	return (string.gsub(string.sub(code, 2), "[ \t]%-%- [^\n]*", blank))
 end
 
