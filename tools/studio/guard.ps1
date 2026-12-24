@@ -29,7 +29,8 @@
 #                  gone, and goes on watching
 #   <Until>.all    stop the Studios named as well, and end
 #
-# It looks just as often while it stops them. If some are still there after 5 seconds, it says "stuck" and stops all.
+# It looks just as often while it stops them. If some are still there 5 seconds after it first told one to end, it says
+# "stuck" and stops all.
 #
 # Exit codes: 0 nothing was seen or heard, 1 it could not watch, the command ended first, or it was stuck, 4 the owner opened Studio,
 # 5 a window or a sound. -Program, -Hidden and -StopMs are for this file's own tests, which run it on programs of their own.
@@ -333,22 +334,24 @@ public static class StudioGuard {
 		TakeIn();
 		Stopwatch clock = Stopwatch.StartNew();
 		long looks = 0;
-		double before = 0, longest = 0, aliveAt = 0, stoppingAt = 0;
+		double before = 0, longest = 0, aliveAt = 0, toldAt = -1;
 		int code = 0;
 		string fault = null;
-		bool alone = true, isStopping = false, hasCleared = false;
+		bool alone = true, isStopping = false, isStuck = false, hasCleared = false;
 		int quiet = 0;
 		while (true) {
 			bool isEnding = File.Exists(until);
-			if (!isStopping && (isEnding || File.Exists(until + ".stop"))) {
-				isStopping = true;
-				stoppingAt = clock.Elapsed.TotalMilliseconds;
-			}
+			isStopping = isStopping || isEnding || File.Exists(until + ".stop");
 			bool hasListed = (DateTime.UtcNow - listedAt).TotalMilliseconds >= ListMs;
 			if (hasListed) alone = List();
-			if (hasListed && isStopping) {
-				if (added.Count > 0 && quiet >= Quiet) stoppingAt = clock.Elapsed.TotalMilliseconds;
-				quiet = added.Count == 0 ? quiet + 1 : 0;
+			if (hasListed && isStopping && added.Count == 0) quiet++;
+			else if (hasListed && isStopping) {
+				// Counted from the first time one was told to end, and only while one is there: a PC that is slow to get
+				// here has not failed to stop anything.
+				double listed = clock.Elapsed.TotalMilliseconds;
+				if (toldAt < 0 || quiet >= Quiet) toldAt = listed;
+				isStuck = listed - toldAt > stopMs;
+				quiet = 0;
 				foreach (IntPtr one in added.Values) TerminateProcess(one, 1);
 			}
 			fault = Window();
@@ -380,7 +383,7 @@ public static class StudioGuard {
 				StopAll();
 				break;
 			}
-			if (isStopping && quiet < Quiet && now - stoppingAt > stopMs) {
+			if (isStuck) {
 				StopAll();
 				Say("stuck");
 				code = 1;

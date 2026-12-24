@@ -2,12 +2,13 @@
 // runs the real guard on programs made for this (see guard.dummy.cs), never on Studio, and no window or sound comes of
 // it. Each test has programs with a name of their own, so nothing here can meet another test's, or a real Studio.
 import assert from "node:assert/strict";
-import { execFileSync, spawn } from "node:child_process";
+import { execFile, execFileSync, spawn } from "node:child_process";
 import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 
 import { sleep } from "./client.mjs";
 import { LeftAloneError } from "./desktop.mjs";
@@ -229,6 +230,24 @@ test("when a Studio of the test can't be stopped, all of the test is, and nobody
 	await until(() => guard.added.size > 0, "Starting the one that can't be stopped");
 	await assert.rejects(guard.clear(), /would not stop, so every Studio of the test was stopped/);
 	await gone([studio, ...at.pids("extra")]);
+});
+
+test("a guard that is slow has not failed to stop anything when there is nothing to stop", options, async () => {
+	const at = stage();
+	const studio = at.launch(at.desktop, at.studio, "studio");
+	// No time at all to stop them in.
+	const guard = await startGuard([studio], quiet, { ...at.options, stopMs: 0 });
+	await guard.clear();
+	await guard.end();
+	assert.ok(runs(studio));
+	// The real limit, and a guard that hangs for longer than that right after it was asked.
+	const slow = await startGuard([studio], quiet, { ...at.options, stopMs: undefined });
+	const asked = path.join(os.tmpdir(), `deepbelt-guard-${process.pid}.done.stop`);
+	const held = promisify(execFile)(tool, ["hold", String(slow.pid), asked, "6000"], { windowsHide: true });
+	await slow.clear();
+	await held;
+	await slow.end();
+	assert.ok(runs(studio));
 });
 
 // Studio takes a while to start the server. Here the command has given up by then, and has stopped all there was. It

@@ -9,6 +9,7 @@
 //   launch <desktop> <file> <args>  starts a program on a desktop ("-" for the one this is on) and prints its id
 //   children <id>                   prints the ids of the programs that this one started
 //   suspend <id>                    makes a program hang
+//   hold <id> <file> <ms>           makes a program hang for a while, a moment after a file has appeared
 //   older <desktop> <studio> <other> <folder>
 //                                   gets Windows to give a studio the id of the ended program that had started an
 //                                   `other`, which is older. Prints the two ids.
@@ -47,6 +48,7 @@ public static class Dummy {
 	[DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool Process32NextW(IntPtr snapshot, ref Entry entry);
 
 	[DllImport("ntdll.dll")] static extern int NtSuspendProcess(IntPtr process);
+	[DllImport("ntdll.dll")] static extern int NtResumeProcess(IntPtr process);
 
 	[DllImport("kernel32.dll")] static extern bool WaitForDebugEvent(byte[] what, uint ms);
 	[DllImport("kernel32.dll")] static extern bool ContinueDebugEvent(int process, int thread, uint how);
@@ -151,7 +153,15 @@ public static class Dummy {
 		if (args[0] == "studio" || args[0] == "server" || args[0] == "client" || args[0] == "extra" || args[0] == "other") Stay(args[0], args[1]);
 		else if (args[0] == "leave") Let(Start("-", args[1], "other", args[2]));
 		else if (args[0] == "suspend") return NtSuspendProcess(Process.GetProcessById(int.Parse(args[1])).Handle);
-		else if (args[0] == "children") {
+		else if (args[0] == "hold") {
+			Process held = Process.GetProcessById(int.Parse(args[1]));
+			IntPtr handle = held.Handle;
+			while (!File.Exists(args[2])) if (held.WaitForExit(5)) return 1;
+			Thread.Sleep(200);
+			NtSuspendProcess(handle);
+			Thread.Sleep(int.Parse(args[3]));
+			return NtResumeProcess(handle);
+		} else if (args[0] == "children") {
 			foreach (Entry entry in All()) if (entry.Parent == int.Parse(args[1])) Console.Out.WriteLine(entry.Id);
 		} else {
 			string desktop = args[1];
