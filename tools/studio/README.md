@@ -126,7 +126,7 @@ node tools/studio/cli.mjs exec --studio <server id> --dm Server --code 'game:Get
 Only one Studio runs on this PC. Take the lock before driving it, and release it when finished:
 
 ```
-node tools/heavy.mjs node scripts/build.mjs
+node scripts/build.mjs
 node tools/studio/lock.mjs acquire <name> --wait-min 30 && node tools/studio/cli.mjs open build/Deepbelt.rbxl
 node tools/studio/lock.mjs touch <name>
 node tools/studio/lock.mjs release <name>
