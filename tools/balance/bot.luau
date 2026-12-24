@@ -1149,7 +1149,14 @@ local function stepPrice(self: Bot, plan: Step): (number, number)
 	return most, sum
 end
 
-local function isUnlocked(self: Bot, plan: Step): boolean
+-- Whether a floor is still being built again after a Recore.
+local function isComingBack(self: Bot, floor: number): boolean
+	local saved = self.saved and self.saved[floor]
+	return saved ~= nil and #saved > 0 and not self.whole[floor]
+end
+
+-- Whether a step can be built, or, with `whole`, could be if every floor had been built again.
+local function isUnlocked(self: Bot, plan: Step, whole: boolean?): boolean
 	local progress = self.progress
 	if plan.recore == "before" and not self.recoring or plan.recore == "after" and progress.recores == 0 then
 		return false
@@ -1162,10 +1169,9 @@ local function isUnlocked(self: Bot, plan: Step): boolean
 		end
 	end
 	for _, op in plan.ops do
-		local saved = self.saved and self.saved[op.floor]
 		if op.floor > self.progress.deepest then
 			return false
-		elseif saved and #saved > 0 and not self.whole[op.floor] then
+		elseif not whole and isComingBack(self, op.floor) then
 			-- Building the rest of it again would undo this.
 			return false
 		elseif op.kind == "place" then
@@ -1351,6 +1357,34 @@ local function stepForGoal(self: Bot): Step?
 			local first = ready(plan)
 			if first then
 				return first
+			end
+		end
+	end
+	return nil
+end
+
+-- A floor that has to be whole again after a Recore before the line that the goal under way calls for can go up.
+local function floorForGoal(self: Bot): number?
+	local active = Progress.active(self.progress)
+	if active == nil or active.met or active.goal.kind ~= "sell" then
+		return nil
+	end
+	local list = makers[(active.goal :: any).item] or {} :: { Step }
+	for _, plan in list do
+		if self.done[plan.id] then
+			return nil
+		end
+	end
+	for index = #list, 1, -1 do
+		local plan = list[index]
+		local first = firstNeed(self, plan)
+		if isUnlocked(self, plan, true) and isUnlocked(self, first, true) then
+			for _, each in { first, plan } do
+				for _, op in each.ops do
+					if isComingBack(self, op.floor) then
+						return op.floor
+					end
+				end
 			end
 		end
 	end
@@ -2133,8 +2167,8 @@ local function recore(self: Bot)
 end
 
 -- A floor to build again as it was, if any, and what with the cash there is now: one with something cheap, or else the
--- one that is least far along, with a lead for the deepest.
-local function nextRebuild(self: Bot): (number?, Blueprints.Rebuild?)
+-- one that is least far along, with a lead for the deepest. `needed`, the one that the quest waits on, comes before any.
+local function nextRebuild(self: Bot, needed: number?): (number?, Blueprints.Rebuild?)
 	local saved = self.saved
 	if saved == nil then
 		return nil, nil
@@ -2150,6 +2184,8 @@ local function nextRebuild(self: Bot): (number?, Blueprints.Rebuild?)
 			if #rebuild.commands == 0 and rebuild.next == nil then
 				self.whole[floor] = true
 				continue
+			elseif floor == needed then
+				return floor, rebuild
 			end
 			local price = if #rebuild.commands > 0 then rebuild.price else rebuild.next :: number
 			local spent = self.rebuilt[floor] or 0
@@ -2373,8 +2409,9 @@ local function think(self: Bot)
 		end
 	end
 
-	-- What was there before a Recore comes first, but for a new layer's cheaper things.
-	local floor, rebuild = nextRebuild(self)
+	-- What was there before a Recore comes first, but for a new layer's cheaper things that the quest can do without.
+	local needed = floorForGoal(self)
+	local floor, rebuild = nextRebuild(self, needed)
 	local plan: Step?, locked: Step? = nil, nil
 	local price: number? = nil
 	if floor == nil or self.saved and (self.saved[self.progress.deepest] or {})[1] == nil then
@@ -2386,7 +2423,7 @@ local function think(self: Bot)
 		floor = nil
 	elseif rebuild then
 		local next = if #rebuild.commands > 0 then rebuild.price else rebuild.next or 0
-		if price == nil or next <= price then
+		if price == nil or next <= price or floor == needed then
 			plan = nil
 			price = next
 		else

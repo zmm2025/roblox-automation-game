@@ -2,7 +2,7 @@
 
 import { GRID, GREY, INK, MUTED, SURFACE, line, text, wrap } from "./charts.mjs";
 import { cash, clock } from "./format.mjs";
-import { gapsOn, layerOf, percentile } from "./pace.mjs";
+import { gapsOn, goalTimes, layerOf, percentile } from "./pace.mjs";
 
 const COLORS = ["#f47230", "#257de0"];
 const LAYERS = [1, 2, 3, 4, 5, 6];
@@ -134,6 +134,58 @@ export function questChart(versions) {
 	body.push(text(LEFT, bottom + 48, "The deeper the layer, the darker its blocks.", { size: 12, fill: MUTED }));
 	body.push(line(LEFT, bottom, RIGHT, bottom, GREY));
 	return wrap(WIDTH, bottom + 64, body);
+}
+
+/**
+ * How long each goal takes the first time through, by layer and quest: the longest of every seed played, for the active
+ * player on the left and the casual one on the right. `limits` has the longest each may take, in seconds.
+ */
+export function goalChart(versions, limits) {
+	const body = [
+		...heading("How long each goal takes", "The longest of every seed played, the first time each layer is reached. Dashed lines are the most wanted."),
+		...key(versions.map(({ name }) => name)),
+	];
+	const sides = [
+		{ persona: "active", left: 90, limit: limits.active },
+		{ persona: "casual", left: 660, limit: limits.casual },
+	];
+	const wide = 460;
+	const most = 620;
+	const layers = LAYERS.slice(1);
+	const heights = layers.map((layer) => {
+		const report = versions.at(-1).reports[0];
+		const run = layerOf(report, layer)?.run;
+		return report.quests.filter((quest) => quest.layer === layer && quest.run === run).length;
+	});
+	const bottom = 126 + heights.reduce((sum, count) => sum + count * 26 + 34, 0);
+	for (const { persona, left, limit } of sides) {
+		const toX = (seconds) => left + (wide * Math.min(seconds, most)) / most;
+		body.push(text(left, 96, persona, { size: 16, fill: INK, weight: 600 }));
+		body.push(line(toX(limit), 104, toX(limit), bottom - 12, INK, 1.5, 'stroke-dasharray="4 4"'));
+		body.push(text(toX(limit) + 6, 112, `up to ${limit} s`, { size: 12 }));
+		let y = 126;
+		layers.forEach((layer, at) => {
+			body.push(text(left, y + 12, `Layer ${layer}`, { fill: INK, weight: 600 }));
+			y += 22;
+			for (let quest = 0; quest < heights[at]; quest++) {
+				body.push(text(left - 8, y + 15, `${layer}.${quest + 1}`, { size: 12, fill: INK, anchor: "end" }));
+				versions.forEach((version, i) => {
+					const taken = reportsOf(version, persona).map((report) => goalTimes(report, layer)[quest] ?? 0);
+					const seconds = Math.max(...taken);
+					const over = seconds > limit;
+					const top = y + i * 11;
+					body.push(`<rect x="${left}" y="${top}" width="${Math.max(1, toX(seconds) - left).toFixed(1)}" height="10" rx="2" fill="${COLORS[i]}"/>`);
+					const x = toX(seconds) + 5;
+					// Past the line when it would run through it.
+					const clear = toX(limit) > x - 4 && toX(limit) < x + 26 ? toX(limit) + 5 : x;
+					body.push(text(clear, top + 9, Math.round(seconds), { size: 10, fill: INK, weight: over ? 600 : 400 }));
+				});
+				y += 26;
+			}
+			y += 12;
+		});
+	}
+	return wrap(WIDTH, bottom + 6, body);
 }
 
 const PERSONAS = ["active", "casual", "idle"];

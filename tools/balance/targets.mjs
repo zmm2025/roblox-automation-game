@@ -26,6 +26,9 @@ export const LAYER_LIMITS = [[9, 12], [14, 20], [18, 28], [24, 38], [30, 45], [3
 	range.map((minutes) => minutes * MINUTE),
 );
 
+/** The longest any goal may take, in seconds. The casual player's is for layers 2 and deeper. */
+export const GOAL_LIMITS = { active: 6 * MINUTE, casual: 8 * MINUTE };
+
 /** Nothing at all counts as taking forever. */
 const longest = (seconds) => (seconds.length > 0 ? Math.max(...seconds) : Infinity);
 const middle = (seconds) => percentile(seconds, 0.5) ?? Infinity;
@@ -165,7 +168,7 @@ const TARGETS = [
 	{
 		name: "Longest time a goal takes",
 		measure: ({ active }) => longest(active.layers.flatMap(({ layer, run }) => goalTimes(active, layer, run))),
-		max: 6 * MINUTE,
+		max: GOAL_LIMITS.active,
 		show: seconds,
 		always: true,
 	},
@@ -182,7 +185,7 @@ const TARGETS = [
 	{
 		name: "Longest time a goal takes, casual, deeper",
 		measure: ({ casual }) => longest(firstGoalTimes(casual, 2)),
-		max: 8 * MINUTE,
+		max: GOAL_LIMITS.casual,
 		show: seconds,
 		always: true,
 	},
@@ -214,10 +217,11 @@ const TARGETS = [
 	...perLayer("Active's cash a minute next to idle's", Array(5).fill([1.3, undefined]), ratio, activeOverIdle, 2),
 	// A player who only builds, and raises a Level only when nothing else is left to buy or a quest asks, takes at least
 	// this much longer from layer 3: playing pays. Layer 1 asks for its only Level itself, and layer 2's build waits on
-	// its unlocks, not on cash, so neither has a target; layer 2 is held to the cash-a-minute target above instead.
+	// its unlocks, not on cash, so neither has a target; layer 2 is held to the cash-a-minute target above instead. Layer
+	// 3 waits on unlocks and belts more than on cash, so less is asked of it.
 	...perLayer(
 		"Idle's time next to active's",
-		Array(4).fill([1.2, undefined]),
+		[1.1, 1.2, 1.2, 1.2].map((min) => [min, undefined]),
 		ratio,
 		({ active, idle }, layer) => timeOn(idle, layer) / timeOn(active, layer),
 		3,

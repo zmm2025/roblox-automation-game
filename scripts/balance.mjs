@@ -21,12 +21,12 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 
 import { chart, tables } from "../tools/balance/charts.mjs";
-import { cashChart, gapChart, layerChart, questChart, shareChart } from "../tools/balance/compare.mjs";
+import { cashChart, gapChart, goalChart, layerChart, questChart, shareChart } from "../tools/balance/compare.mjs";
 import { table } from "../tools/balance/format.mjs";
 import { rasterise, save } from "../tools/balance/image.mjs";
 import * as report from "../tools/balance/report.mjs";
 import { FOLDER, PERSONAS, load, playAll } from "../tools/balance/run.mjs";
-import { GAP_LIMITS, LAYER_LIMITS, SHORT_LAYERS, judge } from "../tools/balance/targets.mjs";
+import { GAP_LIMITS, GOAL_LIMITS, LAYER_LIMITS, SHORT_LAYERS, judge } from "../tools/balance/targets.mjs";
 import { ScriptError, main } from "./lib.mjs";
 
 const USAGE = "usage: node scripts/balance.mjs [check | coverage | layouts | compare --with FOLDER] [--seed N] [--seeds N]";
@@ -109,6 +109,9 @@ async function compare(folder, seeds) {
 	await save(path.join(FOLDER, "shares.svg"), shareChart(versions));
 	await save(path.join(FOLDER, "cash.svg"), cashChart(versions));
 	await save(path.join(FOLDER, "quests.svg"), questChart(versions));
+	if (versions.every(({ casual }) => casual.length > 0)) {
+		await save(path.join(FOLDER, "goals.svg"), goalChart(versions, GOAL_LIMITS));
+	}
 }
 
 await main(async () => {
