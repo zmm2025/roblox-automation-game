@@ -11,7 +11,11 @@
 -- edge counts only there; the sides count always. The lists are put back where they were. The outline round
 -- what a gamepad has selected is left out: Roblox draws that one whole, whatever its button is in. An outline can also be
 -- painted over, by the fade at the end of a list that sits in a window: that is looked for at both ends as well.
+--
+-- A word or an icon that draws past the edge of the button, card or panel it is on is found too, without its outline.
+-- One that is meant to stand over an edge is tagged in the code (ui/components/OverEdge).
 
+local CollectionService = game:GetService("CollectionService")
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -157,8 +161,9 @@ local function glyphRect(label: TextLabel | TextButton): Rect
 	return { x = x, y = y, w = width, h = height }
 end
 
--- Where an icon draws: the union of its shapes, or where its art is on its sprite.
-local function iconRect(icon: GuiObject): Rect?
+-- Where an icon draws: the union of its shapes, or where its art is on its sprite. `bare` leaves out the outline of one
+-- drawn from shapes; the art's is part of it.
+local function iconRect(icon: GuiObject, bare: boolean?): Rect?
 	local picture = icon:FindFirstChild("Picture")
 	if picture and picture:IsA("ImageLabel") then
 		local box = boxOf(picture)
@@ -190,8 +195,8 @@ local function iconRect(icon: GuiObject): Rect?
 	end
 	local scale = scaleOf(icon)
 	local drawn: Rect? = nil
-	for _, shape in outline:GetChildren() do
-		if shape:IsA("GuiObject") then
+	for _, shape in (if bare then fill else outline):GetChildren() do
+		if shape:IsA("GuiObject") and not shape:IsA("TextLabel") then
 			drawn = union(drawn, shapeRect(shape, scale))
 		end
 	end
@@ -231,6 +236,8 @@ end
 local containers: { [Instance]: any } = {}
 local order: { any } = {}
 local items = 0
+-- The same, with their Instances.
+local measuredItems: { { object: GuiObject, isIcon: boolean, drawn: Rect } } = {}
 
 for index, object in root:GetDescendants() do
 	if index % 2000 == 0 then
@@ -285,6 +292,7 @@ for index, object in root:GetDescendants() do
 		end
 		table.insert(container.items, item)
 		items += 1
+		table.insert(measuredItems, { object = object :: GuiObject, isIcon = item.kind == "icon", drawn = item.drawn })
 	end
 end
 
@@ -403,6 +411,9 @@ local function swollen(object: GuiObject, from: Rect): Rect
 	return grown
 end
 
+-- A line's box is taller than its letters, by about this much of it above and below.
+local INK_SLACK = 0.12
+
 -- What an outline covers, or nil when it draws nothing outside its shape.
 local function outlineRect(stroke: UIStroke): Rect?
 	local object = stroke.Parent
@@ -421,8 +432,8 @@ local function outlineRect(stroke: UIStroke): Rect?
 			return nil
 		end
 		local text, by = glyphRect(object), stroke.Thickness * scale
-		-- Only its ink: a line's box is taller than its letters, by about this much above and below.
-		local slack = math.min(text.h * 0.12, text.h / 2)
+		-- Only its ink.
+		local slack = text.h * INK_SLACK
 		return swollen(object, rect(text.x - by, text.y + slack - by, text.x + text.w + by, text.y + text.h - slack + by))
 	end
 	return swollen(object, shapeRect(object, scale))
@@ -614,6 +625,95 @@ local function findCovered()
 	end
 end
 
+-- Past the edge of what it is on -----------------------------------------------------------------------------------
+
+-- Tags what is meant to stand over an edge: the same name as in ui/components/OverEdge.
+local OVER_EDGE = "OverEdge"
+
+-- Whether something is a button, a card or a panel: it paints a background, or has an outline round it.
+local function isSurface(object: Instance): boolean
+	if not object:IsA("GuiObject") or isIcon(object) then
+		return false
+	end
+	if object.BackgroundTransparency < 0.95 then
+		return true
+	end
+	-- On a label or a button of text, an outline goes round the letters unless it says otherwise.
+	local hasText = object:IsA("TextLabel") or object:IsA("TextButton")
+	for _, child in object:GetChildren() do
+		if child:IsA("UIStroke") and child.Enabled and child.Transparency < 0.95 then
+			if not hasText or child.ApplyStrokeMode == Enum.ApplyStrokeMode.Border then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+-- A surface's box, with the lip under a button's face.
+local function surfaceRect(surface: GuiObject): Rect
+	local box = boxOf(surface)
+	local lip = if surface.Name == "Face" and surface.Parent then surface.Parent:FindFirstChild("Lip") else nil
+	return if lip and lip:IsA("GuiObject") then union(box, boxOf(lip)) else box
+end
+
+local spills: { any } = {}
+local onSurfaces = 0
+
+local function findSpill(object: GuiObject, drawn: Rect)
+	local seen = drawn
+	local at: Instance? = object
+	while at and at ~= root do
+		if CollectionService:HasTag(at, OVER_EDGE) then
+			return
+		end
+		if isSurface(at) then
+			local surface = at :: GuiObject
+			-- What is turned has no level edges to be past.
+			if math.abs(surface.AbsoluteRotation) > 0.1 then
+				return
+			end
+			onSurfaces += 1
+			local box = surfaceRect(surface)
+			-- Only what reaches an edge at all: the rest would make the result too long. align.mjs decides.
+			if
+				seen.x < box.x
+				or seen.y < box.y
+				or seen.x + seen.w > box.x + box.w
+				or seen.y + seen.h > box.y + box.h
+			then
+				table.insert(spills, { path = path(object), on = path(surface), ink = seen, box = box })
+			end
+			return
+		end
+		-- Only what a list or anything else that clips shows of it.
+		local clip = clipOf(at)
+		if clip then
+			local left, top = math.max(seen.x, clip.x), math.max(seen.y, clip.y)
+			local right = math.min(seen.x + seen.w, clip.x + clip.w)
+			local bottom = math.min(seen.y + seen.h, clip.y + clip.h)
+			if right <= left or bottom <= top then
+				return
+			end
+			seen = rect(left, top, right, bottom)
+		end
+		at = at.Parent
+	end
+end
+
+for _, one in measuredItems do
+	local drawn: Rect? = one.drawn
+	if one.isIcon then
+		drawn = iconRect(one.object, true)
+	else
+		local slack = one.drawn.h * INK_SLACK
+		drawn = { x = one.drawn.x, y = one.drawn.y + slack, w = one.drawn.w, h = one.drawn.h - 2 * slack }
+	end
+	if drawn then
+		findSpill(one.object, drawn)
+	end
+end
+
 local lists: { [ScrollingFrame]: Vector2 } = {}
 for _, object in root:QueryDescendants("ScrollingFrame") do
 	if drawnAtAll(object) then
@@ -671,4 +771,5 @@ return HttpService:JSONEncode(rounded({
 	items = items,
 	containers = order,
 	outlines = { measured = measured, lists = scrolled, cuts = cuts, fades = faded, covered = covered },
+	spills = { measured = onSurfaces, found = spills },
 }))

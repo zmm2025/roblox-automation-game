@@ -8,12 +8,14 @@
 --   Tips.show("boost_recipe", { name = "Solar Crowns" }, line, "boost_recipe_x")  -- with a recipe in pictures
 --                                                     (Store.TipLine), and a key of its own so it counts apart
 --   Tips.done("upgrade_part")                         -- the player did it: it goes, if it's up
--- A tip that was tapped away or done isn't shown again, this visit or the next (state/Remembered); one that just timed
--- out may come back after a while.
+-- A tip comes once ever: one that was up for long enough to read, tapped away or done isn't shown again, this visit or
+-- the next (state/Remembered). One that was taken down before that may come back after a while. None comes up close
+-- after another, or after the Shop button's mark: see Nudges.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local NoticeTurn = require("./NoticeTurn")
+local Nudges = require("./Nudges")
 local Remembered = require("./Remembered")
 local Store = require("./Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
@@ -22,9 +24,11 @@ local Vide = require(ReplicatedStorage.Packages.Vide)
 
 local Tips = {}
 
--- How long one stays up, counted only while it is drawn, and how long before the same one can come back after it timed
--- out.
+-- How long one stays up, counted only while it is drawn, and how long before the same one can come back after it was
+-- taken down.
 Tips.SECONDS = 8
+-- How long it has to have been drawn to count as read.
+Tips.READ_SECONDS = 3
 local STEP_SECONDS = 0.25
 Tips.AGAIN_SECONDS = 90
 -- The most words a tip may have.
@@ -34,11 +38,15 @@ Tips.MOST_WORDS = 5
 type Waiting = { id: string, text: string, line: Store.TipLine? }
 
 local waiting: { Waiting } = {}
--- Tapped away or done: not again this visit.
+-- Read, tapped away or done: not again this visit.
 local finished: { [string]: boolean } = {}
--- When each last went by itself.
+-- When each was last taken down after it had been drawn.
 local lastShown: { [string]: number } = {}
 local turn = 0
+-- Whether the one that is up has been drawn yet: it may wait behind cards or a screen first.
+local isDrawn = false
+-- How much of its time it has left.
+local left = 0
 
 -- The words for a tip, or nil if it has none.
 function Tips.text(id: string, values: { [string]: any }?): string?
@@ -62,7 +70,8 @@ local showNext: () -> ()
 
 local function finish(id: string, forGood: boolean)
 	local tip = Store.tip()
-	if forGood then
+	local isUp = tip ~= nil and tip.id == id
+	if forGood or (isUp and left <= Tips.SECONDS - Tips.READ_SECONDS) then
 		finished[id] = true
 		Remembered.tell(id)
 	end
@@ -71,8 +80,10 @@ local function finish(id: string, forGood: boolean)
 			table.remove(waiting, index)
 		end
 	end
-	if tip and tip.id == id then
-		lastShown[id] = os.clock()
+	if isUp then
+		if isDrawn then
+			lastShown[id] = os.clock()
+		end
 		Store.tip(nil)
 		turn += 1
 		task.delay(0.4, showNext)
@@ -80,7 +91,12 @@ local function finish(id: string, forGood: boolean)
 end
 
 function showNext()
-	if Store.tip() ~= nil then
+	if Store.tip() ~= nil or #waiting == 0 then
+		return
+	end
+	local wait = Nudges.left()
+	if wait > 0 then
+		task.delay(wait, showNext)
 		return
 	end
 	local next = table.remove(waiting, 1)
@@ -88,17 +104,24 @@ function showNext()
 		return
 	end
 	Store.tip(table.freeze({ id = next.id, text = next.text, line = next.line }))
+	isDrawn = false
+	Nudges.said()
 	turn += 1
 	local mine = turn
 	-- Its time starts when it is drawn: not while cards, a screen or a cinematic have the notices' place.
-	local left = Tips.SECONDS
+	left = Tips.SECONDS
 	local function step()
 		if turn ~= mine then
 			return
 		end
-		left = NoticeTurn.countdown(left, STEP_SECONDS, Vide.untrack(Store.noticeSlot), "tip")
+		local slot = Vide.untrack(Store.noticeSlot)
+		if slot == "tip" and not isDrawn then
+			isDrawn = true
+			Nudges.said()
+		end
+		left = NoticeTurn.countdown(left, STEP_SECONDS, slot, "tip")
 		if left <= 0 then
-			finish(next.id, false)
+			finish(next.id, true)
 		else
 			task.delay(STEP_SECONDS, step)
 		end
@@ -106,11 +129,17 @@ function showNext()
 	task.delay(STEP_SECONDS, step)
 end
 
--- Asks for a tip. Does nothing if it is up or waiting already, was done or tapped away (this visit or an earlier one),
--- or went by itself not long ago.
+-- Whether a tip, by its key, isn't to come now: it has been said, done or tapped away (this visit or an earlier one), or
+-- was taken down not long ago.
+function Tips.isOver(id: string): boolean
+	local last = lastShown[id]
+	return finished[id] or Remembered.isTold(id) or (last ~= nil and os.clock() - last < Tips.AGAIN_SECONDS)
+end
+
+-- Asks for a tip. Does nothing if it is up or waiting already, or isn't to come now.
 function Tips.show(words: string, values: { [string]: any }?, line: Store.TipLine?, key: string?)
 	local id = key or words
-	if finished[id] or Remembered.isTold(id) then
+	if Tips.isOver(id) then
 		return
 	end
 	local tip = Store.tip()
@@ -121,10 +150,6 @@ function Tips.show(words: string, values: { [string]: any }?, line: Store.TipLin
 		if one.id == id then
 			return
 		end
-	end
-	local last = lastShown[id]
-	if last and os.clock() - last < Tips.AGAIN_SECONDS then
-		return
 	end
 	local text = Tips.text(words, values)
 	if text == nil then

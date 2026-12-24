@@ -6,11 +6,14 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local EdgeAim = require("../EdgeAim")
 local HudLayout = require("../HudLayout")
+local PickerLayout = require("./PickerLayout")
 local Rail = require("./Rail")
 local CardGoals = require("./CardGoals")
+local Settings = require(ReplicatedStorage.Shared.rules.Settings)
 local Store = require("../../state/Store")
 local Vide = require(ReplicatedStorage.Packages.Vide)
 local Viewport = require("../Viewport")
+local Visuals = require(ReplicatedStorage.Shared.content.Visuals)
 
 local Placed = {}
 
@@ -63,11 +66,36 @@ function Placed.now(): HudLayout.Placed
 	})
 end
 
--- How far right of the build bar's middle the choices over it go now, in design pixels: see HudLayout.pickerShift.
-function Placed.pickerShift(wide: number, tall: number): number
+-- Where the drawn Done button starts, in design pixels.
+local function doneLeft(): number
 	local size, compact = Viewport.size(), Viewport.compact()
 	local done = HudLayout.hammer(compact, size.X, size.Y, Placed.jump())
-	return HudLayout.pickerShift(Placed.now(), done.right - HudLayout.of(compact).hammer, wide, tall)
+	return done.right - HudLayout.of(compact).hammer
+end
+
+-- How far right of the build bar's middle the choices over it go now, in design pixels: see HudLayout.pickerShift.
+function Placed.pickerShift(wide: number, tall: number): number
+	return HudLayout.pickerShift(Placed.now(), doneLeft(), wide, tall)
+end
+
+-- Whose choices are over the build bar: those of the Sorter ("sorter") or the Cargo Tube ("tube") picked. Nil while
+-- there are none.
+function Placed.pickerKind(): string?
+	local target = Store.buildTarget()
+	if target == nil or not Store.buildActive() or not Settings.isConfigurable(target.typeId) then
+		return nil
+	end
+	return if target.typeId == "sorter" then "sorter" else "tube"
+end
+
+-- Where those choices are, while there are any: for what must keep clear of them.
+function Placed.picker(): HudLayout.Rect?
+	local kind = Placed.pickerKind()
+	if kind == nil then
+		return nil
+	end
+	local colours = if kind == "tube" then #Visuals.channels else nil
+	return HudLayout.picker(Placed.now(), doneLeft(), PickerLayout.size(Viewport.compact(), colours))
 end
 
 -- Where a pointer at the edge of the screen may go now, in design pixels: see EdgeAim.clearOf. Every pointer there asks

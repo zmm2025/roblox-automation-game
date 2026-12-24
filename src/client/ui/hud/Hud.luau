@@ -414,7 +414,7 @@ local function Layout(compact: boolean): any
 			})
 		),
 
-		ConfigPicker.View({
+		ConfigPicker({
 			compact = compact,
 			onPick = BuildMode.configure,
 		}),
@@ -470,7 +470,7 @@ return function(): any
 				bottom = from.Y + rect.bottom * scale,
 			}
 		end
-		local over = ConfigPicker.rect()
+		local over = Placed.picker()
 		if over == nil and rebuildShown() then
 			local button = HudLayout.of(compact).rebuild
 			over = HudLayout.overBar(compact, { width = size.X, height = size.Y }, button.width, button.height)
