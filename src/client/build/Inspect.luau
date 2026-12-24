@@ -5,14 +5,16 @@
 --
 --   Building: the part in hand (what it's for, its rates and keys), or else the building picked or pointed at (its
 --   name, Level and rates a minute). The part's card and a picked building's sit low on the left, clear of the HUD
---   (CardSpot); a building pointed at, with no part in hand, gets its card beside the pointer as outside build mode.
+--   (CardSpot); a building pointed at, with no part in hand, gets its card beside the pointer as outside build mode,
+--   and it stays for the mouse in the same way, save with a tool on or in the middle of a drag.
 --   Otherwise: a building, an item on a belt or an ore rock, pointed at with the mouse, tapped, or aimed at with a
 --   gamepad. The card shows in the same frame, at the same place down and to the right of the pointer, and goes the
 --   frame the pointer leaves. On a belt, the item nearest the pointer is picked and stays picked while the pointer
 --   follows it (ItemPick). A tap's card stays a few seconds, and a tap elsewhere puts it away. A building of the
 --   player's own that has Levels gets an Upgrade button on its card (see UpgradeOffer): a click, a tap, F or the
---   d-pad's right buys the next Level, with the same request as the Upgrade tool. The card waits while the mouse is on
---   its way over to it.
+--   d-pad's right buys the next Level, with the same request as the Upgrade tool. The card stays while the mouse
+--   is on its building or on it, waits while the mouse goes over to it, and goes at once when its building is
+--   gone or the player is on another floor (CardStay).
 --
 -- Nothing here is hover-only: a tap does what pointing does.
 
@@ -25,6 +27,7 @@ local UserInputService = game:GetService("UserInputService")
 local Aim = require(script.Parent.Aim)
 local BuildMode = require(script.Parent.BuildMode)
 local CardSpot = require("../ui/CardSpot")
+local CardStay = require(script.Parent.CardStay)
 local Content = require(ReplicatedStorage.Shared.content.Content)
 local FactoryView = require(script.Parent.Parent.factory.FactoryView)
 local Facts = require(script.Parent.Facts)
@@ -55,9 +58,6 @@ local Inspect = {}
 
 -- How long a card shown by a tap stays.
 local TAP_SECONDS = 5
--- On the mouse's way over to a card's button, something else under it takes the card only once the mouse rests on it
--- this long, so a belt or an item it passes over doesn't snatch the card away.
-local PASS_SECONDS = 0.4
 -- How near a ray an item that isn't on a belt has to be, in studs.
 local ITEM_REACH = 1.4
 -- How often the card's words are worked out again.
@@ -71,7 +71,9 @@ type Subject = {
 	at: Vector3?,
 	-- The building it is about, if it is one of the player's own.
 	building: number?,
-	-- The same, for a drill, machine or generator, which can be paused: also while building.
+	-- Whether that building is gone, or on a floor the player has left.
+	isLeft: (() -> boolean)?,
+	-- The building again, for a drill, machine or generator, which can be paused: also while building.
 	machine: number?,
 	-- What gets the square of light round it: a building's cells, or an item on a belt by its plot and uid.
 	cells: HoverMark.Cells?,
@@ -101,8 +103,12 @@ local lastSpot: CardSpot.Spot? = nil
 local lastFrom: CardSpot.Point? = nil
 -- Set while the card is kept up for the mouse on its way over to it, or on it.
 local isHeld = false
--- What else the mouse is over on its way to the card, and since when.
-local passing: { key: string, since: number }? = nil
+-- The mouse's way from the building that the card is about to the card.
+local way = CardStay.newWay()
+-- Whether it was in the last frame.
+local wasHeld = false
+-- While building, whether the mouse can't reach the world through the card: see whileBuilding.
+local solid = Vide.source(false)
 
 -- The plot's speed for drills and machines, with what power adds.
 local function speedOf(plotIndex: number): number
@@ -150,6 +156,10 @@ local function buildingSubject(id: number): Subject?
 		key = `building {id}`,
 		at = at,
 		building = id,
+		isLeft = function(): boolean
+			local now = Orders.preview()
+			return CardStay.isLeft(building, plotIndex, if now then now:building(id) else nil, Aim.standing())
+		end,
 		machine = if id > 0 and isMachine then id else nil,
 		cells = {
 			plotIndex = plotIndex,
@@ -309,8 +319,94 @@ local function along(ray: Ray, point: Vector2): Subject?
 	return if node then rockSubject(plotIndex, floor, node) else nil
 end
 
--- While building: the part in hand, else the building picked, else the one pointed at.
-local function whileBuilding(): Subject?
+-- Whether a point, in the viewport's pixels, is on the card. Where there was no room for the card but over the pointer,
+-- only its buttons count, so that it doesn't come between the mouse and the world.
+local function isOnCard(point: Vector2): boolean
+	local shownFrame = frame
+	local gui = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
+	if shownFrame == nil or gui == nil or not shownFrame.Visible then
+		return false
+	end
+	local at = point - GuiService:GetGuiInset()
+	for _, object in gui:GetGuiObjectsAtPosition(at.X, at.Y) do
+		if object == shownFrame or object:IsDescendantOf(shownFrame) then
+			if lastSpot == nil or not lastSpot.over or object:IsA("GuiButton") then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+-- The pointer outside build mode, in the viewport's pixels: the mouse, a gamepad's aim at the middle, or the last tap.
+local function pointer(): Vector2
+	local mode = Store.inputMode()
+	if mode == "mouse" then
+		return Aim.mouse()
+	elseif mode == "gamepad" then
+		return Aim.centre()
+	end
+	return tapPoint
+end
+
+-- A point in the viewport's pixels, in the card's design pixels.
+local function design(point: Vector2): CardSpot.Point
+	local shownFrame = frame :: Frame
+	local root = shownFrame.Parent :: GuiObject
+	local at = (point - GuiService:GetGuiInset() - root.AbsolutePosition) / Viewport.scale()
+	return { x = at.X, y = at.Y }
+end
+
+-- Whether the card waits for a mouse on its way over from what the card is about: see CardStay.waits.
+local function waits(now: number, point: Vector2): boolean
+	if frame == nil or lastSpot == nil or lastFrom == nil then
+		return false
+	end
+	local scale = Viewport.scale()
+	local size = { x = (frame :: Frame).AbsoluteSize.X / scale, y = (frame :: Frame).AbsoluteSize.Y / scale }
+	local at = design(point)
+	return CardSpot.onTheWay(at, lastFrom, lastSpot, size)
+		and CardStay.waits(way, now, CardSpot.away(at, lastSpot, size))
+end
+
+-- Whether a point is on a building of the player's own, whatever item is in front of it, and not on the HUD over it.
+local function isOnBuilding(point: Vector2, id: number): boolean
+	local plotIndex, floor = Aim.standing()
+	return plotIndex ~= nil
+		and floor ~= nil
+		and FactoryView.buildingFromRay(plotIndex, floor, Aim.ray(point)) == id
+		and not Aim.isOverUi(point)
+end
+
+-- Why the card stays for the mouse: it is on the card's building, on the card, or on its way from one to the other.
+type Stay = "building" | "card" | "way"
+
+-- Whether the card that is up, one with a button, stays for a mouse at `point`: see CardStay.
+local function stays(now: number, point: Vector2): Stay?
+	local subject = shown
+	local id = if subject then subject.building or subject.machine else nil
+	if subject == nil or subject.at == nil or id == nil or (offer() == nil and paused() == nil) then
+		return nil
+	elseif subject.isLeft and subject.isLeft() then
+		return nil
+	end
+	local onCard = isOnCard(point)
+	-- Building, the world comes first where the card lies over its own building, until the mouse has gone to the card.
+	local isBuilding = Store.buildActive()
+	if onCard and (wasHeld or not isBuilding) then
+		return "card"
+	elseif if isBuilding then BuildMode.pointed() == id else isOnBuilding(point, id) then
+		CardStay.onBuilding(way, now)
+		return "building"
+	elseif onCard then
+		return "card"
+	end
+	return if waits(now, point) then "way" else nil
+end
+
+-- While building: the part in hand, else the building picked, else the one pointed at. And what gets the square of light:
+-- that, or the building the mouse passes over on its way to the card, as that is the one a click would be for.
+local function whileBuilding(now: number): (Subject?, Subject?)
 	local part = Store.buildPart()
 	if part then
 		return {
@@ -342,9 +438,31 @@ local function whileBuilding(): Subject?
 		}
 	end
 	local target = Store.buildTarget()
-	local id = if target then target.id else BuildMode.pointed()
+	if target == nil and Store.buildCarry() ~= nil then
+		-- A building being moved is in hand too.
+		return nil, nil
+	end
+	local pointed = BuildMode.pointed()
+	local id = if target then target.id else pointed
+	local stay: Stay? = nil
+	-- With a tool on, or in a drag, the mouse is at work on the world, and the card mustn't get in its way.
+	local isAtWork = Store.buildTool() ~= "place" or BuildMode.isDragging()
+	if target == nil and Store.inputMode() == "mouse" and not isAtWork then
+		stay = stays(now, pointer())
+		if stay and shown then
+			id = shown.machine
+			isHeld = stay ~= "building"
+		end
+	end
 	local subject = if id then buildingSubject(id) else nil
 	if subject then
+		if subject.isLeft and subject.isLeft() then
+			-- The player has changed floor: the toolbar lets go of it too.
+			if target then
+				Store.buildTarget(nil)
+			end
+			return nil, nil
+		end
 		if target then
 			-- A building picked stays docked low on the left, as the part card does.
 			subject.at = nil
@@ -352,8 +470,11 @@ local function whileBuilding(): Subject?
 		-- Pointed at, it sits beside the pointer, as outside build mode. The tools are how a building is upgraded while
 		-- building.
 		subject.building = nil
+		if target == nil and stay == nil then
+			CardStay.onBuilding(way, now)
+		end
 	end
-	return subject
+	return subject, if stay == "way" and pointed then buildingSubject(pointed) else subject
 end
 
 -- What the Upgrade button on a building's card offers now.
@@ -374,53 +495,11 @@ local function offerFor(id: number): UpgradeOffer.Offer?
 	})
 end
 
--- Whether a point, in the viewport's pixels, is on the card.
-local function isOnCard(point: Vector2): boolean
-	local shownFrame = frame
-	local gui = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
-	if shownFrame == nil or gui == nil or not shownFrame.Visible then
-		return false
-	end
-	local at = point - GuiService:GetGuiInset()
-	for _, object in gui:GetGuiObjectsAtPosition(at.X, at.Y) do
-		if object == shownFrame or object:IsDescendantOf(shownFrame) then
-			return true
-		end
-	end
-	return false
-end
-
--- The pointer outside build mode, in the viewport's pixels: the mouse, a gamepad's aim at the middle, or the last tap.
-local function pointer(): Vector2
-	local mode = Store.inputMode()
-	if mode == "mouse" then
-		return Aim.mouse()
-	elseif mode == "gamepad" then
-		return Aim.centre()
-	end
-	return tapPoint
-end
-
--- A point in the viewport's pixels, in the card's design pixels.
-local function design(point: Vector2): CardSpot.Point
-	local shownFrame = frame :: Frame
-	local root = shownFrame.Parent :: GuiObject
-	local at = (point - GuiService:GetGuiInset() - root.AbsolutePosition) / Viewport.scale()
-	return { x = at.X, y = at.Y }
-end
-
--- Whether the mouse is on its way from what the card is about over to the card: see CardSpot.onTheWay.
-local function isOnTheWay(point: Vector2): boolean
-	if frame == nil or lastSpot == nil or lastFrom == nil then
-		return false
-	end
-	local scale = Viewport.scale()
-	local size = { x = (frame :: Frame).AbsoluteSize.X / scale, y = (frame :: Frame).AbsoluteSize.Y / scale }
-	return CardSpot.onTheWay(design(point), lastFrom, lastSpot, size)
-end
-
 -- Outside build mode: what the mouse is on, or a gamepad aims at, or the player tapped. At once, with no wait.
 local function pointedAt(now: number): Subject?
+	if tapped and tapped.isLeft and tapped.isLeft() then
+		tapped = nil
+	end
 	if tapped and now - tappedAt < TAP_SECONDS then
 		if tapped.item then
 			-- A tapped item stays picked as it moves along.
@@ -439,35 +518,24 @@ local function pointedAt(now: number): Subject?
 		return nil
 	end
 	local point = pointer()
-	local hasButton = shown ~= nil and (offer() ~= nil or paused() ~= nil)
-	-- A card with a button stays while the mouse is on it, or on its way over to it.
-	if mode == "mouse" and hasButton and (isOnCard(point) or isOnTheWay(point)) then
-		local found = if isOnCard(point) then nil else along(Aim.ray(point), point)
-		if found == nil or (shown and found.key == shown.key) then
-			passing = nil
-			isHeld = found == nil
-			return if found then found else shown
-		end
-		local over = passing
-		if over == nil or over.key ~= found.key then
-			over = { key = found.key, since = now }
-			passing = over
-		end
-		if now - (over :: { key: string, since: number }).since < PASS_SECONDS then
-			isHeld = true
-			return shown
-		end
-		passing = nil
-		return found
+	local stay = if mode == "mouse" then stays(now, point) else nil
+	local id = if stay and shown then shown.building or shown.machine else nil
+	if id then
+		isHeld = stay ~= "building"
+		-- Made afresh, as build mode's card, which may have been up until now, has no Upgrade button.
+		return buildingSubject(id)
 	end
-	passing = nil
 	local began = FrameProbe.mark()
 	local overUi = mode == "mouse" and Aim.isOverUi(point)
 	FrameProbe.add("build.Inspect/pick/ui", began)
 	if overUi then
 		return nil
 	end
-	return along(Aim.ray(point), point)
+	local found = along(Aim.ray(point), point)
+	if found and found.building then
+		CardStay.onBuilding(way, now)
+	end
+	return found
 end
 
 -- Where the HUD is now, for the card to keep clear of.
@@ -619,21 +687,26 @@ end
 local function frameStep()
 	local now = os.clock()
 	local subject: Subject? = nil
+	local lit: Subject? = nil
 	local screen = Store.screen()
+	isHeld = false
 	local began = FrameProbe.mark()
 	if Store.buildActive() then
 		tapped = nil
 		if screen == nil then
-			subject = whileBuilding()
+			subject, lit = whileBuilding(now)
 		end
 	elseif screen == nil and Store.cinematic() == nil then
-		isHeld = false
 		subject = pointedAt(now)
+		lit = subject
 	end
+	wasHeld = isHeld
+	-- A click on a building's card is never for what is under it: it is the card's own, as on the rest of the HUD.
+	solid(Store.buildActive() and subject ~= nil and (Store.buildTarget() ~= nil or (isHeld and isOnCard(pointer()))))
 	FrameProbe.add("build.Inspect/pick", began)
 	-- In build mode, only what is pointed at or picked gets the square: a part in hand has its ghost.
 	began = FrameProbe.mark()
-	mark(if subject and (subject.at ~= nil or subject.cells ~= nil) and Store.buildPart() == nil then subject else nil)
+	mark(if lit and (lit.at ~= nil or lit.cells ~= nil) and Store.buildPart() == nil then lit else nil)
 	FrameProbe.add("build.Inspect/mark", began)
 	if subject == nil then
 		if shown then
@@ -645,10 +718,10 @@ local function frameStep()
 		lastSpot, lastFrom = nil, nil
 		return
 	end
-	local held = isHeld
-	isHeld = false
 	began = FrameProbe.mark()
-	if shown == nil or shown.key ~= subject.key or now - refreshedAt > REFRESH_SECONDS then
+	-- Into build mode and out of it, the same building's card loses its Upgrade button or gets it back.
+	local isNew = shown == nil or shown.key ~= subject.key or shown.building ~= subject.building
+	if isNew or now - refreshedAt > REFRESH_SECONDS then
 		refreshedAt = now
 		local says = subject.make()
 		if not Facts.same(says, card()) then
@@ -664,7 +737,7 @@ local function frameStep()
 	FrameProbe.add("build.Inspect/card", began)
 	shown = subject
 	began = FrameProbe.mark()
-	place(subject, held)
+	place(subject, isHeld)
 	FrameProbe.add("build.Inspect/place", began)
 end
 
@@ -707,7 +780,7 @@ function Inspect.start()
 	Vide.mount(function()
 		frame = InspectCard(card, offer, function()
 			upgradeShown()
-		end, paused, togglePause, aside)
+		end, paused, togglePause, aside, solid)
 		return ScalingRoot({ name = "Inspect", zIndex = Theme.zIndex.overlay, frame })
 	end, Players.LocalPlayer:WaitForChild("PlayerGui"))
 	UserInputService.TouchTapInWorld:Connect(function(position, isTaken)

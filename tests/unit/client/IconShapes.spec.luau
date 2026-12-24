@@ -61,6 +61,26 @@ it("keeps every icon's shapes on its canvas", function()
 	expect(table.concat(faults, "; ")).toBe("")
 end)
 
+-- How far apart two colours are in brightness, as WCAG counts contrast: 1 is the same, 21 is black on white.
+local function contrast(a: any, b: any): number
+	local function brightness(color: any): number
+		local function linear(part: number): number
+			return if part <= 0.03928 then part / 12.92 else ((part + 0.055) / 1.055) ^ 2.4
+		end
+		return 0.2126 * linear(color.R) + 0.7152 * linear(color.G) + 0.0722 * linear(color.B)
+	end
+	local one, two = brightness(a), brightness(b)
+	return (math.max(one, two) + 0.05) / (math.min(one, two) + 0.05)
+end
+
+it("draws the list icon in colours that stand out on the HUD's purple", function()
+	-- The top of the panels' purple: see Theme.fills.panel.
+	local purple = (roblox :: any).Color3.fromHex("5A35C8")
+	for _, shape in Icons.get("list") do
+		expect(contrast(shape.color, purple) > 3).toBe(true)
+	end
+end)
+
 it("measures a turned box by its corners", function()
 	local square = { kind = "box", x = 50, y = 50, width = 40, height = 40, rotation = 45, corner = 0, color = nil }
 	local bounds = Icons.shapeBounds(square :: any, 0)
