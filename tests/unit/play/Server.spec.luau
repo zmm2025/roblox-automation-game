@@ -495,11 +495,11 @@ describe("upgrades", function()
 			{ id = "nonsense", ok = false, reason = "NotUnlocked", count = 0 },
 		})
 		expect(heard.Wallet.cash).toBe(0)
+		expect(levelOf(heard, "pickaxe_power")).toBe(2)
+		expect(levelOf(heard, "bigger_bag")).toBe(1)
 		stand(session, player, NODE.x, NODE.z)
 		mine(session, player, 1)
 		expect(heard.Backpack.count).toBe(Content.upgrades.pickaxe_power[2].orePerHit)
-		expect(levelOf(heard, "pickaxe_power")).toBe(2)
-		expect(levelOf(heard, "bigger_bag")).toBe(1)
 	end)
 
 	it("of Belt Speed raise every lane, and can't be sold back", function()

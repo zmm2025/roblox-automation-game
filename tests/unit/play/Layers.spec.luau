@@ -288,7 +288,7 @@ describe("the Recore", function()
 		expect(#plan.commands).toBe(1)
 		expect(plan.price).toBe(Prices.place("drill", 1, 2))
 		expect(copies).toBe(0)
-		expect((recoreService.rebuild(player, 3))).toBe("NoBlueprint")
+		expect({ recoreService.rebuild(player, 3) }).toEqual({ "NoBlueprint", 0, 0 })
 	end)
 end)
 

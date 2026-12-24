@@ -364,37 +364,37 @@ describe("commands", function()
 	end)
 
 	it("show how far a paused machine has got with what it is finishing, then nothing", function()
-		local world = simkit.world(simkit.content(NODES), {
+		local made = simkit.world(simkit.content(NODES), {
 			put("drill", 2, 9, E),
 			put("forge", 4, 9, E),
 			put("belt", 6, 10, E),
 		})
-		local forge = simkit.id(world, 4, 9)
+		local forge = simkit.id(made, 4, 9)
 		local function look(): (string, number)
-			local status, progress = world:view(1, forge)
+			local status, progress = made:view(1, forge)
 			return status, progress
 		end
 		while select(2, look()) < 400 do
-			world:step()
+			made:step()
 		end
 		local _, before = look()
-		world:apply(1, { kind = "Pause", id = forge, paused = true })
-		simkit.steps(world, 2)
+		made:apply(1, { kind = "Pause", id = forge, paused = true })
+		simkit.steps(made, 2)
 		local status, after = look()
 		expect(status).toBe("Paused")
 		expect(after > before).toBe(true)
-		simkit.steps(world, 30)
+		simkit.steps(made, 30)
 		expect(pack(look())).toEqual(list("Paused", 0))
 	end)
 
 	it("free the floor that a lift no longer goes to when it turns round, and take the one it goes to now", function()
-		local world = simkit.world(simkit.content(), { put("lift", 5, 5, E, { floor = 2, config = 0 }) })
-		local lift = simkit.id(world, 5, 5, 2)
+		local made = simkit.world(simkit.content(), { put("lift", 5, 5, E, { floor = 2, config = 0 }) })
+		local lift = simkit.id(made, 5, 5, 2)
 		local function fits(floor: number): boolean
-			return (Placement.canPlace(world:placement(1), "belt", floor, 5, 5, N, 0))
+			return (Placement.canPlace(made:placement(1), "belt", floor, 5, 5, N, 0))
 		end
 		expect({ fits(1), fits(2), fits(3) }).toEqual({ true, false, false })
-		expect((outcome(world, { kind = "Configure", id = lift, config = 1 }))).toBe("Ok")
+		expect((outcome(made, { kind = "Configure", id = lift, config = 1 }))).toBe("Ok")
 		expect({ fits(1), fits(2), fits(3) }).toEqual({ false, false, true })
 	end)
 
