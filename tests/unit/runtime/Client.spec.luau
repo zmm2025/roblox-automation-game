@@ -44,6 +44,13 @@ describe("ServerClock", function()
 		expect(clock:estimate(NOW + 60)).toBeCloseTo(520, 1e-4)
 	end)
 
+	it("jumps when the server has skipped some ticks", function()
+		local clock = ServerClock.new()
+		clock:observe(500, NOW)
+		clock:observe(505, NOW + 1.2)
+		expect(clock:estimate(NOW + 1.2)).toBeCloseTo(505, 1e-4)
+	end)
+
 	it("ignores messages that come out of order", function()
 		local clock = ServerClock.new()
 		clock:observe(500, NOW)
@@ -74,7 +81,7 @@ describe("advance", function()
 		expect(off).toBeCloseTo(0, 0.05)
 	end)
 
-	it("slows down when it's ahead, but never goes back", function()
+	it("slows down when it's a little ahead, but doesn't go back", function()
 		local off, slowest = play(6, 0, 5)
 		expect(off).toBeCloseTo(0, 0.05)
 		expect(slowest >= 0).toBe(true)
@@ -83,10 +90,14 @@ describe("advance", function()
 	it("jumps when it's far behind", function()
 		expect(ServerClock.advance(0, 100, 1 / 60)).toBe(100)
 	end)
+
+	it("jumps back when it's far ahead, rather than wait for as long", function()
+		expect(ServerClock.advance(400, 100, 1 / 60)).toBe(100)
+	end)
 end)
 
 describe("DelayControl", function()
-	local LIMITS = { start = 4, least = 3, most = 8 }
+	local LIMITS = { start = 4, least = 3, most = 8, slowest = 20 }
 
 	-- Runs for some seconds with a message every second.
 	local function listen(delay: any, from: number, seconds: number, age: number)
@@ -112,10 +123,68 @@ describe("DelayControl", function()
 		expect(delay.ticks).toBe(5)
 		listen(delay, 1, 8, 5.2)
 		expect(delay.ticks).toBe(7)
-		listen(delay, 9, 8, 50)
+		listen(delay, 9, 8, 7.9)
 		expect(delay.ticks).toBe(8)
 		listen(delay, 17, 100, 1.5)
 		expect(delay.ticks).toBe(3)
+	end)
+
+	it("goes past the most only for messages that keep being too slow for it", function()
+		local delay = DelayControl.new(LIMITS, 3, 0)
+		-- Two slow seconds at a time, however slow and however often.
+		for i = 0, 19 do
+			listen(delay, i * 3, 2, 50)
+			listen(delay, i * 3 + 2, 1, 1)
+		end
+		expect(delay.ticks).toBe(8)
+		listen(delay, 60, 30, 10.2)
+		expect(delay.ticks).toBe(11)
+		listen(delay, 90, 100, 10.2)
+		expect(delay.ticks).toBe(11)
+		listen(delay, 190, 30, 50)
+		expect(delay.ticks).toBe(20)
+		listen(delay, 220, 200, 1)
+		expect(delay.ticks).toBe(3)
+	end)
+
+	it("comes back to the most as soon as messages have been quick for a while, whatever was fetched", function()
+		local delay = DelayControl.new(LIMITS, 3, 0)
+		listen(delay, 0, 5, 1)
+		for second = 6, 30 do
+			delay:observe(25)
+			delay:resynced(second)
+			delay:update(second)
+		end
+		expect(delay.ticks).toBe(20)
+		listen(delay, 30, 20, 1)
+		expect(delay.ticks).toBe(8)
+	end)
+
+	it("comes back only as far as messages still need", function()
+		local delay = DelayControl.new(LIMITS, 3, 0)
+		listen(delay, 0, 40, 25)
+		expect(delay.ticks).toBe(20)
+		listen(delay, 40, 60, 12.3)
+		expect(delay.ticks).toBe(14)
+	end)
+
+	it("doesn't come back from past the most when nothing is heard at all", function()
+		local delay = DelayControl.new(LIMITS, 3, 0)
+		listen(delay, 0, 40, 14.5)
+		for second = 41, 80 do
+			delay:update(second)
+		end
+		expect(delay.ticks).toBe(15)
+	end)
+
+	it("stays past the most when plots are fetched again", function()
+		local delay = DelayControl.new(LIMITS, 3, 0)
+		listen(delay, 0, 40, 14.5)
+		expect(delay.ticks).toBe(15)
+		for second = 41, 46 do
+			delay:resynced(second)
+		end
+		expect(delay.ticks).toBe(15)
 	end)
 
 	it("hardly moves for one slow moment", function()
@@ -139,6 +208,14 @@ describe("DelayControl", function()
 		expect(delay.ticks).toBe(8)
 		listen(delay, 54, 200, 0.5)
 		expect(delay.ticks).toBe(3)
+	end)
+
+	it("counts plots that go wrong together once", function()
+		local delay = DelayControl.new(LIMITS, 3, 0)
+		for plot = 1, 6 do
+			delay:resynced(plot / 60)
+		end
+		expect(delay.ticks).toBe(4)
 	end)
 
 	it("doesn't mind resyncs that are far apart", function()

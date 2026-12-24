@@ -83,6 +83,8 @@ local views: { [number]: PlotView.PlotView } = {}
 -- Plots just loaded. A bridge can look different once the simulation has run a tick.
 local settling: { [number]: boolean } = {}
 local connections: { any } = {}
+-- Models faded out altogether, as the camera is inside them. The pointer goes through them.
+local gone: { [Instance]: boolean } = {}
 
 local quality = QualityTier.new(START_TIER, #Visuals.quality)
 local isAuto = true
@@ -397,6 +399,34 @@ function FactoryView.buildingModel(plotIndex: number, id: number): Model?
 	return if building then building.drawn.model else nil
 end
 
+-- What is drawn of a building on a simulated plot.
+function FactoryView.building(plotIndex: number, id: number): PlotView.Building?
+	local view = views[plotIndex]
+	return if view then PlotView.find(view, id) else nil
+end
+
+-- What is drawn ahead of time at a place, by its key, for a building that is on its way (see FactoryView.foresee).
+function FactoryView.early(plotIndex: number, key: number): BuildingModel.BuildingModel?
+	local view = views[plotIndex]
+	local early = if view then view.early[key] else nil
+	return if early then early.drawn else nil
+end
+
+-- Whether a building has been taken down for a change that is on its way, so that something else may stand there soon.
+function FactoryView.isAway(plotIndex: number, id: number): boolean
+	local view = views[plotIndex]
+	return view ~= nil and view.gone[id] ~= nil
+end
+
+-- Marks a building's model as faded out altogether, or not any more: until it's back, the pointer goes through it.
+function FactoryView.setGone(model: Instance, isGone: boolean)
+	if isGone then
+		gone[model] = true
+	else
+		gone[model] = nil
+	end
+end
+
 -- Where a ghost of a building goes, to PivotTo.
 function FactoryView.ghostFrame(
 	plotIndex: number,
@@ -452,7 +482,7 @@ function FactoryView.buildingFromRay(plotIndex: number, floor: number, ray: Ray)
 	if view == nil or not view.live then
 		return nil, math.huge
 	end
-	local building, along = PlotView.hit(view, floor, ray)
+	local building, along = PlotView.hit(view, floor, ray, gone)
 	return if building then building.id else nil, along
 end
 
@@ -571,6 +601,7 @@ function FactoryView.stop()
 	if folder then
 		folder:Destroy()
 	end
+	table.clear(gone)
 	folder = nil
 	source = nil
 end

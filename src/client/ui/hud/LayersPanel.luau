@@ -279,6 +279,10 @@ function LayersPanel.View(props: { [any]: any }): any
 			layers,
 		}),
 	}))
+	-- Its buttons' listeners refer to the buttons, and would keep it for the rest of the session: see Modal.
+	Vide.cleanup(function()
+		task.defer(panel.Destroy, panel)
+	end)
 	return panel
 end
 

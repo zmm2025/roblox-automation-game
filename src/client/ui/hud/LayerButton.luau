@@ -144,12 +144,15 @@ function LayerButton.Layer(number: number, look: Look, after: ((GuiObject, boole
 		tooltip = function()
 			return LayerButton.tip(number)
 		end,
-		onActivated = function()
-			local went = LayerButton.goTo(number)
-			if after then
-				after(button, went)
+		-- Refers to the button only where `after` wants it: one whose own listener does so has to be destroyed to be let go
+		-- of, as LayersPanel does.
+		onActivated = if after
+			then function()
+				after(button, LayerButton.goTo(number))
 			end
-		end,
+			else function()
+				LayerButton.goTo(number)
+			end,
 		onRefused = if after
 			then function()
 				after(button, false)
@@ -225,12 +228,13 @@ function LayerButton.Rim(look: RimLook, after: ((GuiObject, boolean) -> ())?): a
 		end,
 		fill = Theme.fills.blue,
 		tooltip = Strings.travel.rimTip,
-		onActivated = function()
-			local went = LayerButton.goToRim()
-			if after then
-				after(button, went)
+		onActivated = if after
+			then function()
+				after(button, LayerButton.goToRim())
 			end
-		end,
+			else function()
+				LayerButton.goToRim()
+			end,
 		-- Two words in a narrow button: on two lines if they need them, and never past its edges.
 		Label({
 			Text = Strings.travel.rimShort,

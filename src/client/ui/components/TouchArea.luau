@@ -79,13 +79,22 @@ local function add(press: Press?): any
 		local object = instance :: GuiObject
 		local button: Button = { press = press, area = nil, track = newTrack(), presses = {} }
 		buttons[object] = button
-		if press then
-			object.InputBegan:Connect(function(input)
+		local began = if press
+			then object.InputBegan:Connect(function(input)
 				hold(button, input)
 			end)
-		end
+			else nil
 		Vide.cleanup(function()
 			buttons[object] = nil
+			-- What listens to the button and its area refers to them, and would keep them, and the window they are in, for
+			-- the rest of the session: see Tooltip.attach.
+			if began then
+				began:Disconnect()
+			end
+			if button.area then
+				button.area:Destroy()
+				button.area = nil
+			end
 		end)
 	end)
 end

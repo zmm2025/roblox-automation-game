@@ -12,10 +12,12 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
 local Stats = game:GetService("Stats")
 local StudioTestService = game:GetService("StudioTestService")
 
+local SyncConfig = require(ReplicatedStorage.Shared.net.SyncConfig)
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
 
 -- The layout from src/server/sim/DebugLayouts.luau to build, and how long to run it.
@@ -23,6 +25,7 @@ local LAYOUT = "starter"
 local SECONDS = 62
 
 local simDebug = ServerStorage:WaitForChild("SimDebug") :: BindableFunction
+local playDebug = ServerStorage:WaitForChild("PlayDebug") :: BindableFunction
 local failures: { string } = {}
 local passes: { string } = {}
 
@@ -134,10 +137,31 @@ local function run()
 	local a, b = players[1], players[2]
 	local plotA, plotB = plotOf(a), plotOf(b)
 	print(`[Mirror] {a.Name} has plot {plotA}, {b.Name} has plot {plotB}`)
+	-- With layer 2 open, what the requests below ask for is unlocked and can be paid for. Breaking through plays a
+	-- cinematic that ends by putting the character on the new floor.
+	for _, player in { a, b } do
+		playDebug:Invoke("layer", player, 2)
+	end
+	task.wait(2)
+	for _, player in { a, b } do
+		local over = os.clock() + 30
+		while client(player, "store").busy and os.clock() < over do
+			task.wait(0.25)
+		end
+	end
 	measure("Before building", 5)
 
 	stand(b, plotA)
-	simDebug:Invoke("build", a, LAYOUT)
+	-- What `place` builds comes to the clients as a snapshot. Timed so that the server's next hash is of that same tick:
+	-- the clients should compare it with the copy that the snapshot brings, not with the one it replaces.
+	local hashed = onServer(plotA).hashTick
+	local giveUp = os.clock() + 12
+	repeat
+		RunService.Heartbeat:Wait()
+		local now = simDebug:Invoke("state")
+		local isNext = now.tick > hashed and (now.tick + 1 - hashed) % SyncConfig.HASH_TICKS == 0
+	until isNext or os.clock() > giveUp
+	playDebug:Invoke("place", a, LAYOUT)
 	task.wait(3)
 	local built = onServer(plotA)
 	check(built.buildings > 0, `the server built {built.buildings} buildings on plot {plotA}`)
@@ -171,7 +195,7 @@ local function run()
 	check(after.lastCheck.mine == after.lastCheck.server, `and it's still right at tick {after.lastCheck.tick}`)
 
 	-- Requests that the server should refuse.
-	simDebug:Invoke("build", b, "line")
+	playDebug:Invoke("place", b, "line")
 	task.wait(1)
 	local function reasonFor(list: { any }, plotIndex: number?): string
 		local _, reason = client(b, "request", list, plotIndex)

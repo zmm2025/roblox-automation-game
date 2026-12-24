@@ -13,6 +13,10 @@ local PRICE = 2
 -- A visit of some seconds, in which the plot sells `rateAt(second)` of cash each second. Returns the rate it saves.
 local function visit(session: any, seconds: number, rateAt: (second: number) -> number): number
 	local player = join(session, 1)
+	if #savekit.layoutOf(session, player) == 0 then
+		-- Without a Drill, the next visit wouldn't be paid.
+		savekit.build(session, player, { { typeId = "drill", floor = 1, x = 1, z = 3, rot = 0, tier = 1 } })
+	end
 	local sold = savekit.simOf(session).statsDrained
 	local plot = session.plots.getPlot(player)
 	for second = 1, seconds do

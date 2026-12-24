@@ -77,15 +77,24 @@ function Tooltip.attach(text: (string | () -> string?)?): any
 			end
 		end
 
-		instance.MouseEnter:Connect(function()
-			show(true)
+		local connections = {
+			instance.MouseEnter:Connect(function()
+				show(true)
+			end),
+			instance.MouseLeave:Connect(hide),
+			instance.SelectionGained:Connect(function()
+				show(false)
+			end),
+			instance.SelectionLost:Connect(hide),
+		}
+		Vide.cleanup(function()
+			hide()
+			-- They refer to the instance, so while they are connected it is never let go of: Vide only takes what it is
+			-- done with out of the game, and doesn't destroy it.
+			for _, connection in connections do
+				connection:Disconnect()
+			end
 		end)
-		instance.MouseLeave:Connect(hide)
-		instance.SelectionGained:Connect(function()
-			show(false)
-		end)
-		instance.SelectionLost:Connect(hide)
-		Vide.cleanup(hide)
 	end)
 end
 

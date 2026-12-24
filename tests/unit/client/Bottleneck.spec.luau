@@ -38,3 +38,30 @@ describe("Bottleneck.advice", function()
 		expect(Bottleneck.advice(seen({ mixes = false, busy = 0.1, reason = "needsItem" }))).toBe(nil)
 	end)
 end)
+
+describe("Bottleneck.looker", function()
+	it("searches once a second while nothing changes", function()
+		local look = Bottleneck.looker()
+		local searches = 0
+		local function find()
+			searches += 1
+			return "bottleneck_more", searches
+		end
+		for step = 0, 99 do
+			look(step / 10, "same", find)
+		end
+		expect(searches).toBe(10)
+	end)
+
+	it("searches at once when what it looks at changes", function()
+		local look = Bottleneck.looker()
+		local found: string? = "bottleneck_more"
+		local function find()
+			return found, nil
+		end
+		expect((look(0, "before", find))).toBe("bottleneck_more")
+		found = nil
+		expect((look(0.1, "before", find))).toBe("bottleneck_more")
+		expect((look(0.2, "after", find))).toBe(nil)
+	end)
+end)

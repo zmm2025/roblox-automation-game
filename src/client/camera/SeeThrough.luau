@@ -1,17 +1,14 @@
 --!strict
--- Fades out whatever comes between the camera and the player: their buildings, and the decorations of the cave. Roblox's
--- own camera only gets out of the way of things that are solid, and most of these aren't. A building only fades to a
--- ghost: its base stays solid and the arrow out of its front shows, so it never looks missing. It used to get a yellow
--- box round it as well, which players took for a selection and couldn't explain, so that's gone.
+-- Fades out whatever comes between the camera and the player: machines (see MachineFade), and the decorations of the
+-- cave. Roblox's own camera only gets out of the way of things that are solid, and most of these aren't.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
-local FactoryView = require(script.Parent.Parent.factory.FactoryView)
-local Machines = require(script.Parent.Parent.factory.Machines)
 local SimClient = require(script.Parent.Parent.sim.SimClient)
 local Store = require("../state/Store")
+local MachineFade = require(script.Parent.MachineFade)
 local Sight = require(script.Parent.Sight)
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
 local FrameProbe = require("../FrameProbe")
@@ -21,31 +18,28 @@ local SeeThrough = {}
 local LOOK_SECONDS = 0.08
 local FADE_SECONDS = 0.15
 local FADED = 0.82
--- How far a building fades: enough to see past, not so far that it looks gone.
-local GHOST = 0.6
--- Parts no taller than this, at the bottom of a building, are its base and don't fade.
-local BASE_STUDS = 1.4
 -- How often the decorations are listed again, as the world's floors come and go.
 local LIST_SECONDS = 1.5
--- Anything lower than this can't hide much, and nothing that's built is taller.
+-- Anything lower than this can't hide much.
 local LOW_STUDS = 2.2
-local TALL_STUDS = 16
 -- How near to the line from the camera to the player counts as in the way.
 local MARGIN = 1.2
--- From one point along the line to the next, looking for buildings.
-local STRIDE = 2
 -- A decoration that's smaller than this isn't worth fading.
 local LEAST_STUDS = 3
 -- In a cinematic shot, how far in front of the lens a decoration is faded out of the way.
 local LENS_STUDS = 30
 -- How far short of a shot's target the line stops, so that what the target sits on, such as a belt, stays.
 local AIM_SHORT_STUDS = 3
+-- Zoomed in nearer than this the camera is as good as in the player's head, and no machine is between them.
+local HEAD_STUDS = 3
+-- The start of the names of the Core Drill's parts, which is what the cinematic shots are of, so they never fade in one.
+local CORE_PARTS = { "Core", "Crown", "Column", "Intake", "Tip" }
 
 type Prop = { part: BasePart, reach: number }
--- Something that is at least partly faded, as far as `most` at the most.
-type Fade = { parts: { BasePart }, level: number, wanted: boolean, most: number, building: boolean }
+-- A decoration that is at least partly faded.
+type Fade = { level: number, wanted: boolean }
 
-local fades: { [Instance]: Fade } = {}
+local fades: { [BasePart]: Fade } = {}
 local props: { Prop } = {}
 local listedFor = ""
 local listedAt = -math.huge
@@ -55,6 +49,15 @@ local aimedAt: Vector3? = nil
 
 local function blocks(part: BasePart, from: Vector3, to: Vector3): boolean
 	return Sight.meets(part.CFrame, part.Size, from, to, MARGIN)
+end
+
+local function isCore(part: BasePart): boolean
+	for _, name in CORE_PARTS do
+		if part.Name:sub(1, #name) == name then
+			return true
+		end
+	end
+	return false
 end
 
 -- The decorations of the floor that the player is on. In a cinematic shot, which can look along the whole shaft, those
@@ -101,6 +104,7 @@ local function listProps(plotIndex: number?, floor: number?, everyCorner: boolea
 				and part.Transparency < 0.6
 				and part.Size.Y > LOW_STUDS
 				and part.Size.Magnitude > LEAST_STUDS
+				and not (everyCorner and isCore(part))
 			then
 				table.insert(props, { part = part, reach = part.Size.Magnitude / 2 + MARGIN })
 			end
@@ -108,84 +112,24 @@ local function listProps(plotIndex: number?, floor: number?, everyCorner: boolea
 	end
 end
 
-local function want(key: Instance, parts: { BasePart }, isBuilding: boolean?)
-	local fade = fades[key]
+local function want(part: BasePart)
+	local fade = fades[part]
 	if fade == nil then
-		-- Something else hides these.
-		if #parts == 0 or parts[1].LocalTransparencyModifier > 0 then
+		-- Something else hides it.
+		if part.LocalTransparencyModifier > 0 then
 			return
 		end
-		fade = {
-			parts = parts,
-			level = 0,
-			wanted = true,
-			most = if isBuilding then GHOST else FADED,
-			building = isBuilding == true,
-		}
-		fades[key] = fade
-		if isBuilding then
-			Machines.setFaded(key, true)
-		end
+		fade = { level = 0, wanted = true }
+		fades[part] = fade
 	end
 	fade.wanted = true
-end
-
-local function forget(key: Instance, fade: Fade)
-	fades[key] = nil
-	if fade.building then
-		Machines.setFaded(key, false)
-	end
-end
-
-local function wantBuildings(plotIndex: number, floor: number, from: Vector3, to: Vector3)
-	local world = SimClient.world()
-	local away = to - from
-	local seen: { [number]: boolean } = {}
-	for along = 0, away.Magnitude, STRIDE do
-		local point = from + away.Unit * along
-		local height = point.Y - WorldConfig.floorY(floor)
-		local onFloor, x, z = WorldConfig.worldToCell(plotIndex, point)
-		if onFloor ~= floor or x == nil or z == nil or height > TALL_STUDS then
-			continue
-		end
-		for cellX = x - 1, x + 1 do
-			for cellZ = z - 1, z + 1 do
-				local building = world:buildingAt(plotIndex, floor, cellX, cellZ)
-				if building == nil or building.id < 0 or seen[building.id] then
-					continue
-				end
-				seen[building.id] = true
-				local model = FactoryView.buildingModel(plotIndex, building.id)
-				if model == nil then
-					continue
-				end
-				local parts: { BasePart } = {}
-				local isInTheWay = false
-				local ground = WorldConfig.floorY(floor)
-				for _, part in model:GetChildren() do
-					if part:IsA("BasePart") then
-						local size = part.Size
-						local isBase = size.Y <= BASE_STUDS and part.Position.Y - ground < BASE_STUDS
-						if not isBase then
-							table.insert(parts, part)
-						end
-						if math.max(size.X, size.Y, size.Z) > LOW_STUDS and not isInTheWay then
-							isInTheWay = blocks(part, from, to)
-						end
-					end
-				end
-				if isInTheWay then
-					want(model, parts, true)
-				end
-			end
-		end
-	end
 end
 
 local function look()
 	for _, fade in fades do
 		fade.wanted = false
 	end
+	MachineFade.clear()
 	local camera = workspace.CurrentCamera
 	local character = Players.LocalPlayer.Character
 	local root = character and character.PrimaryPart
@@ -201,7 +145,7 @@ local function look()
 		local ahead = from + camera.CFrame.LookVector * LENS_STUDS
 		for _, prop in props do
 			if Sight.nears(prop.part.Position, prop.reach, from, ahead) and blocks(prop.part, from, ahead) then
-				want(prop.part, { prop.part })
+				want(prop.part)
 			end
 		end
 		return
@@ -216,13 +160,14 @@ local function look()
 	local ends: { Vector3 } = if aim
 		then { aim + (from - aim).Unit * AIM_SHORT_STUDS }
 		else { root.Position + Vector3.yAxis * 1.5, root.Position - Vector3.yAxis * 1.5 }
+	local apart = aim ~= nil or (from - root.Position).Magnitude > HEAD_STUDS
 	for _, to in ends do
-		if SimClient.isSubscribed(plotIndex) then
-			wantBuildings(plotIndex, floor, from, to)
+		if apart and SimClient.isSubscribed(plotIndex) then
+			MachineFade.between(plotIndex, floor, from, to)
 		end
 		for _, prop in props do
 			if Sight.nears(prop.part.Position, prop.reach, from, to) and blocks(prop.part, from, to) then
-				want(prop.part, { prop.part })
+				want(prop.part)
 			end
 		end
 	end
@@ -234,19 +179,20 @@ local function frame(dt: number)
 		lookedAt = now
 		look()
 	end
-	for key, fade in fades do
+	for part, fade in fades do
 		local step = dt / FADE_SECONDS
 		local level = math.clamp(fade.level + (if fade.wanted then step else -step), 0, 1)
 		if level ~= fade.level then
 			fade.level = level
-			for _, part in fade.parts do
-				part.LocalTransparencyModifier = fade.most * level
-			end
+			part.LocalTransparencyModifier = FADED * level
 		end
-		if (level == 0 and not fade.wanted) or key.Parent == nil then
-			forget(key, fade)
+		if (level == 0 and not fade.wanted) or part.Parent == nil then
+			fades[part] = nil
 		end
 	end
+	local began = FrameProbe.mark()
+	MachineFade.frame(dt)
+	FrameProbe.add("camera.SeeThrough/machines", began)
 end
 
 -- Points the fading at something other than the player, for a shot that looks at it; nil goes back to the player.
