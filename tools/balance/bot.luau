@@ -2360,17 +2360,15 @@ local function think(self: Bot)
 	end
 
 	-- A few swings for the goal come before more building, once a new layer has its first Drill.
-	if self.fresh == nil and self:now() >= self.breakUntil and wantsToMine(self) and goalByHand(self) then
-		stopWaiting(self)
-		mine(self, nil)
-		return
-	end
+	local swing = self.fresh == nil and self:now() >= self.breakUntil and wantsToMine(self) and goalByHand(self)
 
-	local back, backPrice, there = wantedBack(self)
-	if back and Prices.canAfford(self.wallet.cash, backPrice) then
-		stopWaiting(self)
-		putBack(self, back, backPrice, there)
-		return
+	if not swing then
+		local back, backPrice, there = wantedBack(self)
+		if back and Prices.canAfford(self.wallet.cash, backPrice) then
+			stopWaiting(self)
+			putBack(self, back, backPrice, there)
+			return
+		end
 	end
 
 	-- What was there before a Recore comes first, but for a new layer's cheaper things.
@@ -2395,6 +2393,11 @@ local function think(self: Bot)
 	end
 	local offer = if self.fresh then nil else pickOffer(self, price)
 	noteIdle(self, plan == nil and floor == nil and offer == nil)
+	if swing then
+		stopWaiting(self)
+		mine(self, nil)
+		return
+	end
 	local onBreak = self:now() < self.breakUntil
 	if onBreak then
 		stopWaiting(self)

@@ -88,8 +88,8 @@ The simulated player's times, when it mines by hand. A new player takes a little
 | 3:07 | Core Quest 4 claimed (100 Sun Bars): **Core Boost** goes on sale. From here there is always something to save up for, and a meteor and Hyper Veins can come (see [Server events](#9-server-events)). |
 | 3:11 | Core Quests 5 and 6 (four Drills running, then two Forges): the **Splitter** unlocks, then a second Bigger Bag level. |
 | 5:26 | Core Quest 7 claimed (550 Sun Bars): **Forge Level 2** unlocks. |
-| 6:59 | Core Quest 8 claimed (two Forges at Level 2): **Drill Level 2** unlocks, and doubles the floor. |
-| 10:17 | Core Quest 9 claimed (1,500 Sun Bars): layer 2 is ready. On Break through, the Core Drill fires, the floor splits, and layer 2 floods the screen with a new colour, with Cash to start building there at once. |
+| 5:42 | Core Quest 8 claimed (two Forges at Level 2): **Drill Level 2** unlocks, and doubles the floor. |
+| 9:15 | Core Quest 9 claimed (1,500 Sun Bars): layer 2 is ready. On Break through, the Core Drill fires, the floor splits, and layer 2 floods the screen with a new colour, with Cash to start building there at once. |
 
 The tutorial covers all nine layer-1 Core Quests through the breakthrough.
 
@@ -110,9 +110,11 @@ There are also at least 10 purchases in the first 5 minutes, the first three que
 
 A casual player, who is slower, builds too few Forges, and stops to rest, is held to these too: each layer takes at most 1.6x as long as for the active player, layer 2 is reached within 15 minutes, the first three quests take at most 2:45, and no goal takes over 4 minutes on layer 1 or 8 minutes deeper, on a first visit.
 
-The check meets all of these. It sets no such limit for layer 2, where the player who only builds is barely slower: see [known issues](../known-issues.md).
+The check meets all of these but five, listed in [known issues](../known-issues.md): the time on layer 6, how long layer 2's goals take, the longest goal of the active and of the casual player, and how much longer the player who only builds takes on layer 3. It sets no such limit for layer 2, where that player is barely slower too.
 
-The active simulated player reaches layer 2 at ~10 min, layer 3 at ~26 min, and layer 4 at ~45 min. The first Recore comes at ~73 min, layer 5 opens at ~100 min, layer 6 at ~131 min, and the finale is at about 2 h 48 min. The casual one finishes at about 3 h 22 min. Each claims a quest and breaks through a few seconds after it can (3 s for the active one, 6 s for the casual one). Both go for Hyper Veins (the casual one for half of them) and Rush Quests, and mine event meteors; only the active one goes up to the Giant Geode. The one who only builds does none of that, and doesn't get Gold Rush or Overdrive either; it finishes at about 3 h 32 min. None of them spends Sparks.
+The active simulated player reaches layer 2 at ~9 min, layer 3 at ~25 min, and layer 4 at ~43 min. The first Recore comes at ~70 min, layer 5 opens at ~93 min, layer 6 at ~123 min, and the finale is at about 2 h 39 min. The casual one finishes at about 3 h 12 min. Each claims a quest and breaks through a few seconds after it can (3 s for the active one, 6 s for the casual one). Both go for Hyper Veins (the casual one for half of them) and Rush Quests, and mine event meteors; only the active one goes up to the Giant Geode. The one who only builds does none of that, and doesn't get Gold Rush or Overdrive either; it finishes at about 3 h 20 min.
+
+All of them play as a person would: they build first what the quest under way asks for, buy several levels of an upgrade in one visit to the Shop, use both of the boosted recipes that take Sun Bars, hammer out an ore goal by hand when that takes 10 s or less (but for the one who only builds, who puts the pickaxe away once there is a Drill), put back by hand after a Recore what a quest asks them to have, and spend Sparks on the Offline Vault. `node scripts/balance.mjs check` prints everything in the game that none of them ever uses, with the reason, and `node scripts/balance.mjs coverage` how often each uses what: whatever is added to the content tables turns up there by itself.
 
 ## 6. Economy
 

@@ -144,12 +144,11 @@ const middleOf = (values) => {
 };
 
 /** Pairs of bars, one for each version, with a dashed line at the most that is wanted. */
-function bars(body, { top, label, values, limit, toLabel, scale }) {
+function bars(body, { top, label, values, limits, toLabel, scale }) {
 	const toX = (value) => LEFT + ((RIGHT - LEFT - 60) * Math.min(value, scale)) / scale;
 	body.push(text(24, top + 22, label, { fill: INK, weight: 600 }));
-	// The lines go behind the bars.
-	if (limit !== undefined) {
-		const x = toX(limit);
+	const rules = limits.filter((limit) => limit !== undefined).map(toX);
+	for (const x of rules) {
 		body.push(line(x, top, x, top + 52, INK, 1.5, 'stroke-dasharray="4 4"'));
 	}
 	values.forEach((value, i) => {
@@ -159,7 +158,12 @@ function bars(body, { top, label, values, limit, toLabel, scale }) {
 			return;
 		}
 		body.push(`<rect x="${LEFT}" y="${y}" width="${Math.max(1, toX(value) - LEFT).toFixed(1)}" height="18" rx="2" fill="${COLORS[i]}"/>`);
-		body.push(text(toX(value) + 6, y + 14, toLabel(value), { size: 12, fill: INK }));
+		// Past a line that would run through it.
+		const said = toLabel(value);
+		const wide = said.length * 6 + 2;
+		let x = toX(value) + 6;
+		for (const rule of rules) if (rule > x - 4 && rule < x + wide) x = rule + 6;
+		body.push(text(x, y + 14, said, { size: 12, fill: INK }));
 	});
 }
 
@@ -168,7 +172,7 @@ export function layerChart(versions, limits) {
 	const body = [
 		...heading(
 			"Minutes for each layer, by persona",
-			"Middle of every seed played, the first time each layer is reached. Dashed lines are the most wanted: the active range, and 1.6x active for casual and idle.",
+			"Middle of every seed played, the first time each layer is reached. Dashed lines are the targets: the active player's range, and at most 1.6x their time for the casual one.",
 		),
 		...key(versions.map(({ name }) => name)),
 	];
@@ -187,8 +191,11 @@ export function layerChart(versions, limits) {
 				const on = layerOf(report, layer);
 				return on?.done ? (on.finish - on.start) / 60 : undefined;
 			}));
-			const limit = persona === "active" ? limits[layer - 1][1] / 60 : after && after * 1.6;
-			bars(body, { top, label: persona, values, limit, toLabel: (value) => `${value.toFixed(1)} min`, scale: 70 });
+			const wanted = {
+				active: limits[layer - 1].map((seconds) => seconds / 60),
+				casual: [after && after * 1.6],
+			};
+			bars(body, { top, label: persona, values, limits: wanted[persona] ?? [], toLabel: (value) => `${value.toFixed(1)} min`, scale: 70 });
 			top += 56;
 		}
 		top += 14;
@@ -227,7 +234,7 @@ export function shareChart(versions) {
 		top += 12;
 		for (const layer of layers) {
 			const values = versions.map(({ reports }) => middleOf(reports.map((report) => measure(report, layer))));
-			bars(body, { top, label: `Layer ${layer}`, values, limit, toLabel: percent, scale: 1 });
+			bars(body, { top, label: `Layer ${layer}`, values, limits: [limit], toLabel: percent, scale: 1 });
 			top += 56;
 		}
 		top += 20;
