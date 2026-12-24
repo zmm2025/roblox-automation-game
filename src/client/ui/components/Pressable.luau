@@ -2,7 +2,8 @@
 --# selene: allow(mixed_table)
 -- The base of every button: a chunky face on a darker lip. It sinks and squashes when pressed, swells on hover, gets
 -- an outline when selected with a gamepad, and can have a tooltip. Children go on the face. With `onHold`, holding it
--- down does that again and again, faster and faster, with any mouse button, touch or gamepad button.
+-- down does that again and again, faster and faster, with any mouse button, touch or gamepad button. By touch, one drawn
+-- too small for a finger takes touches over 44 by 44 points: see TouchArea.
 --   Pressable { fill = Theme.fills.green, onActivated = fn, Size = ..., children... }
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -15,6 +16,7 @@ local Selection = require("./Selection")
 local Shape = require("./Shape")
 local Theme = require("../Theme")
 local Tooltip = require("./Tooltip")
+local TouchArea = require("./TouchArea")
 local Vide = require(ReplicatedStorage.Packages.Vide)
 
 export type Props = {
@@ -28,6 +30,8 @@ export type Props = {
 	-- How far the face stands up. 0 for flat.
 	lip: number?,
 	disabled: (() -> boolean)?,
+	-- Called when it's pressed while disabled, to say why it is.
+	onRefused: (() -> ())?,
 	-- Draws the eye to the button while true.
 	breathe: (() -> boolean)?,
 	-- Never grows, shrinks or breathes: its face only sinks while it is pressed. For buttons that are used over and
@@ -47,6 +51,9 @@ local HOLD_SECONDS = 0.4
 local FIRST_GAP = 0.25
 local LEAST_GAP = 0.1
 local QUICKER = 0.82
+
+-- How soon after a press begins the same one can be heard of again.
+local SAME_PRESS_SECONDS = 0.05
 
 local PRESSES: { [Enum.UserInputType]: boolean } = {
 	[Enum.UserInputType.MouseButton1] = true,
@@ -95,6 +102,8 @@ return function(props: Props): any
 	local lip = props.lip or 6
 	local baseFill: any = props.fill or Theme.fills.blue
 	local state = Vide.source(Enum.GuiState.Idle)
+	-- The same for the area round it that takes touches.
+	local areaState = Vide.source(Enum.GuiState.Idle)
 
 	local function disabled(): boolean
 		return props.disabled ~= nil and props.disabled()
@@ -107,19 +116,52 @@ return function(props: Props): any
 		return if type(baseFill) == "function" then baseFill() else baseFill
 	end
 
+	local function isDown(): boolean
+		return state() == Enum.GuiState.Press or areaState() == Enum.GuiState.Press
+	end
+
 	local function pressed(): boolean
-		return state() == Enum.GuiState.Press and not disabled()
+		return isDown() and not disabled()
 	end
 
 	local function hovered(): boolean
 		return state() == Enum.GuiState.Hover and not disabled()
 	end
 
+	-- The press that last began, and when.
+	local press: InputObject?, pressedAt = nil, -math.huge
+
 	-- Set when a hold has done its thing, so that letting go doesn't do it once more.
 	local didHold = false
 
 	local function info(): TweenInfo
-		return if state() == Enum.GuiState.Press then Theme.motion.press else Theme.motion.release
+		return if isDown() then Theme.motion.press else Theme.motion.release
+	end
+
+	local function activate()
+		if didHold then
+			didHold = false
+		elseif not disabled() then
+			props.onActivated()
+		elseif props.onRefused then
+			props.onRefused()
+		end
+	end
+
+	local function began(input: InputObject)
+		-- The button and the area that takes touches lie over each other, and one press can reach them both.
+		local now = os.clock()
+		if input == press and now - pressedAt < SAME_PRESS_SECONDS then
+			return
+		end
+		press, pressedAt = input, now
+		local onHold = props.onHold
+		if onHold and isPress(input) and not disabled() then
+			didHold = false
+			task.spawn(repeatWhileHeld, input, onHold, disabled, function()
+				didHold = true
+			end)
+		end
 	end
 
 	return New("TextButton")(Props.forward(props, {
@@ -127,26 +169,13 @@ return function(props: Props): any
 		BackgroundTransparency = 1,
 		Text = "",
 
-		Activated = function()
-			if didHold then
-				didHold = false
-			elseif not disabled() then
-				props.onActivated()
-			end
-		end,
-		InputBegan = function(input: InputObject)
-			local onHold = props.onHold
-			if onHold and isPress(input) and not disabled() then
-				didHold = false
-				task.spawn(repeatWhileHeld, input, onHold, disabled, function()
-					didHold = true
-				end)
-			end
-		end,
+		Activated = activate,
+		InputBegan = began,
 
 		Vide.changed("GuiState", state),
 		Tooltip.attach(props.tooltip),
 		Selection(radius),
+		TouchArea.attach({ onActivated = activate, onBegan = began, onState = areaState }),
 		props.modifier,
 
 		New("Frame")({

@@ -43,8 +43,13 @@ local CLIENT_STUBS: { [string]: any } = {
 
 local FIRST = Content.tuning.firstShiny
 
+-- With no rare finds but those a test asks for.
 local function start(): any
-	return place.start({ play = true, quiet = true })
+	local session = place.start({ play = true, quiet = true })
+	session.server("src/shared/rules/Luck").step = function()
+		return {}
+	end
+	return session
 end
 
 local function server(session: any, name: string): any

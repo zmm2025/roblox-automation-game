@@ -1,8 +1,10 @@
 --!strict
+--# selene: allow(mixed_table)
 -- What opening and closing things leaves behind. See tests/uikit for what Roblox keeps.
 
 local harness = require("../../harness")
 local uikit = require("../../uikit")
+local roblox = require("@lune/roblox") :: any
 
 local describe, it, expect = harness.describe, harness.it, harness.expect
 
@@ -151,5 +153,47 @@ describe("Sorter tags", function()
 		end
 		expect(SorterTags.count()).toBe(1)
 		expect(icons()).toBe(1)
+	end)
+end)
+
+describe("touch areas", function()
+	it("go with their buttons", function()
+		local ui = uikit.new(STUBS)
+		local Store = ui.load("src/client/state/Store")
+		local TouchArea = ui.load("src/client/ui/components/TouchArea")
+		local Vide = ui.load("Packages/Vide")
+		local New = ui.load("src/client/ui/New")
+		local gui = ui.newInstance("ScreenGui", true)
+		gui.AbsoluteSize = roblox.Vector2.new(667, 375)
+		local isOpen = Vide.source(false)
+		Vide.mount(function()
+			TouchArea.start()
+			return Vide.show(isOpen, function()
+				return New("TextButton")({
+					Name = "Small",
+					Size = roblox.UDim2.fromOffset(30, 20),
+					AbsolutePosition = roblox.Vector2.new(300, 200),
+					AbsoluteSize = roblox.Vector2.new(30, 20),
+					TouchArea.attach({ onActivated = function() end }),
+				})
+			end)
+		end, gui)
+		Store.setInputMode("touch")
+		local function go()
+			isOpen(true)
+			ui.run(1)
+			local button = gui:FindFirstChild("Small")
+			expect(button ~= nil and button:FindFirstChild("TouchArea") ~= nil).toBe(true)
+			isOpen(false)
+			ui.run(1)
+		end
+		go()
+		local before, listeners = ui.count(), ui.listeners()
+		for _ = 1, 5 do
+			go()
+		end
+		-- The first look can hold on to one thing for a while longer.
+		expect(ui.count() <= before).toBe(true)
+		expect(ui.listeners() - listeners).toBe(0)
 	end)
 end)

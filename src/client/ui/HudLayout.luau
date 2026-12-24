@@ -11,6 +11,9 @@
 --   [Recore]                                                                  [Build]
 --                         [ build hotbar ]                    [tools]
 --
+-- On a phone the layer buttons are one, which opens a panel of them beside it, so that each is big enough for a thumb:
+-- a button takes touches over at least 44 points (see TouchRule), and a phone's design pixel can be 0.9 of one.
+--
 -- Hud draws from this, TopRow and NoticeLane place the chips and notices in the room it leaves, and the tests check
 -- that nothing overlaps at any screen size. Pure, so it runs under Lune.
 
@@ -40,6 +43,8 @@ export type Input = {
 	jump: Rect?,
 	-- How many buttons the menu has.
 	railButtons: number?,
+	-- How wide the quest cards have to be for what they say, on a phone, slim or full: see CardGoals.
+	cardWidth: number?,
 	-- Studio's Dev tab, in the top bar past Roblox's buttons: everything keeps clear of it as of them (see DevLayout).
 	devTab: Rect?,
 }
@@ -59,7 +64,10 @@ export type Placed = {
 	rush: Rect?,
 	-- How big the Rush card is drawn: always 1, as it goes slim while building instead of smaller.
 	rushScale: number,
+	-- The layer buttons, with the meter under them. On a phone, the button that opens the panel of them, and the meter.
 	gauge: Rect,
+	-- Where that panel opens: beside the button, over whatever is there. Nil where the layer buttons are always out.
+	layers: Rect?,
 	-- The lane for notices: from `top` down to `bottom`, with its right edge at `right`.
 	lane: { top: number, bottom: number, right: number },
 	-- The row of chips along the top: where it starts, and how tall it is.
@@ -76,6 +84,8 @@ local HudLayout = {}
 
 HudLayout.REGULAR = {
 	margin = 14,
+	-- From the right edge to the gear and the layer buttons.
+	edge = 14,
 	top = 6,
 	gap = 8,
 	gear = 48,
@@ -90,13 +100,22 @@ HudLayout.REGULAR = {
 		boost = { left = 204, middle = 68, height = 26 },
 	},
 	bag = { width = 214, height = 40, gap = 4, beside = false },
-	rail = { size = 72, gap = 10, columns = 1 },
-	order = { width = 316, height = 132, slim = 50 },
+	-- The menu's buttons: `size` is how tall, `under` the room over them, and `dot` how far down
+	-- the middle of a count is on one's right corner.
+	rail = { width = 72, size = 72, gap = 10, columns = 1, under = 10, dot = 4 },
+	-- `share`: the most of the screen's width it takes to say the whole goal. None keeps to `width`.
+	order = { width = 316, height = 132, slim = 50, share = 0 },
 	-- `pointer`: how far out from the card the guide's arrow reaches while the guide rings the card.
 	guide = { height = 34, widest = 440, tuck = 4, clear = 10, pointer = 88 },
 	rush = { width = 258, height = 104, building = 0.75 },
-	banner = { width = 520, height = 64, gap = 8 },
-	gauge = { width = 68 },
+	-- `least`: with less room than this beside the cards while building on a phone, it goes under them.
+	banner = { width = 520, height = 64, gap = 8, least = 0 },
+	-- `button`, `gap` and `meter`: how tall the button that opens the layers' panel is, the gap under it, and how tall the
+	-- meter is, where the layer buttons aren't always out.
+	gauge = { width = 68, button = 0, gap = 0, meter = 0 },
+	-- The panel of layers: how wide the Top Level's button is and each layer's, how tall a layer's is, how many are in a
+	-- row, and the gaps between them and round them.
+	layers = { rim = 0, width = 0, height = 0, columns = 3, gap = 0, pad = 0 },
 	hammer = 88,
 	chip = 40,
 	chipGap = 6,
@@ -118,9 +137,11 @@ HudLayout.REGULAR = {
 
 HudLayout.COMPACT = {
 	margin = 8,
+	-- Closer than the rest, so that buttons big enough for a thumb leave the quest cards their room.
+	edge = 4,
 	top = 2,
 	gap = 6,
-	gear = 40,
+	gear = 50,
 	-- The bag sits beside the rate.
 	-- The Friend Boost chip is at the end of the cash's own row, over the bag.
 	cash = {
@@ -132,13 +153,15 @@ HudLayout.COMPACT = {
 		boost = { left = 172, middle = 16, height = 20 },
 	},
 	bag = { width = 104, height = 24, gap = 0, beside = true },
-	-- One row, so that the thumbstick has the room under it.
-	rail = { size = 50, gap = 8, columns = 4 },
-	order = { width = 206, height = 74, slim = 34 },
+	-- One row, so that the thumbstick has the room under it. Wide enough for the word "Collection", which puts the count
+	-- on that button under the bag: it is low enough to be clear of it.
+	rail = { width = 68, size = 50, gap = 6, columns = 3, under = 10, dot = 10 },
+	order = { width = 206, height = 74, slim = 50, share = 0.46 },
 	guide = { height = 24, widest = 300, tuck = 3, clear = 7, pointer = 88 },
 	rush = { width = 206, height = 62, building = 0.75 },
-	banner = { width = 360, height = 42, gap = 4 },
-	gauge = { width = 46 },
+	banner = { width = 360, height = 42, gap = 4, least = 200 },
+	gauge = { width = 50, button = 56, gap = 8, meter = 50 },
+	layers = { rim = 52, width = 56, height = 50, columns = 3, gap = 6, pad = 9 },
 	hammer = 62,
 	chip = 26,
 	chipGap = 4,
@@ -157,6 +180,12 @@ HudLayout.COMPACT = {
 	centreShift = -34,
 }
 
+-- How many layers there are to put in the panel.
+HudLayout.LAYERS = 6
+
+-- How many buttons the menu has at the most: the Shop, the Collection and, once it is offered, Recore.
+HudLayout.RAIL = 3
+
 -- How many of the hotbar's slots there are, and how many tools there are with a mouse and by touch.
 HudLayout.SLOTS = 8
 HudLayout.TOOLS = { mouse = 7, touch = 6 }
@@ -167,6 +196,20 @@ end
 
 function HudLayout.of(compact: boolean): typeof(HudLayout.REGULAR)
 	return if compact then HudLayout.COMPACT else HudLayout.REGULAR
+end
+
+-- How wide the quest cards are on a screen that wide: as wide as the goals need, up to a share of the screen.
+function HudLayout.cardWidth(compact: boolean, width: number, needed: number?): number
+	local order = HudLayout.of(compact).order
+	return math.clamp(needed or 0, order.width, math.max(order.width, math.floor(width * order.share)))
+end
+
+-- How big the panel of layers is.
+function HudLayout.layersSize(compact: boolean): (number, number)
+	local look = HudLayout.of(compact).layers
+	local rows = math.ceil(HudLayout.LAYERS / look.columns)
+	return look.rim + (look.width + look.gap) * look.columns + 2 * look.pad,
+		look.height * rows + look.gap * (rows - 1) + 2 * look.pad
 end
 
 -- How wide the build bar is: its slots, and nothing else, so that they are in the middle of the screen.
@@ -194,6 +237,28 @@ end
 function HudLayout.leftTools(placed: Placed): Rect?
 	local tools = placed.tools
 	return if tools and tools.left <= placed.cash.right then tools else nil
+end
+
+-- Between the build bar and what opens over it: a Sorter's or a Cargo Tube's choices.
+HudLayout.OVER_BAR = 10
+-- Between the boxes of those choices and of the tools beside them, on the smallest phone: an outline of 4 on each, and
+-- 4 pixels that can be seen between the two.
+HudLayout.PICKER_CLEAR = 12.5
+
+-- How far right of the build bar's middle the choices over it go: not at all, unless that would put them against the
+-- tools in the menu's place, as on a phone. `done` is where the drawn Done button starts: where there isn't room for the
+-- whole gap at both ends, they get as much as each other.
+function HudLayout.pickerShift(placed: Placed, done: number, wide: number, tall: number): number
+	local bar, tools = placed.bar, HudLayout.leftTools(placed)
+	if bar == nil or tools == nil then
+		return 0
+	end
+	local clear = HudLayout.PICKER_CLEAR
+	if bar.top - HudLayout.OVER_BAR - tall >= tools.bottom + clear then
+		return 0
+	end
+	local middle = math.min(tools.right + clear + wide / 2, (tools.right + done) / 2)
+	return math.max(middle - (bar.left + bar.right) / 2, 0)
 end
 
 -- Whether the tools go in the menu's place, as by touch and on a phone, rather than in the bottom-right corner, where
@@ -234,33 +299,41 @@ function HudLayout.place(input: Input): Placed
 	else
 		bag = rect(margin, cash.bottom + look.bag.gap, look.bag.width, look.bag.height)
 	end
-	local buttons = input.railButtons or 4
-	local columns = look.rail.columns
+	local buttons = input.railButtons or HudLayout.RAIL
+	local columns = math.min(look.rail.columns, buttons)
 	local rows = math.ceil(buttons / columns)
-	local railTop = math.max(cash.bottom, bag.bottom) + (if input.compact then 6 else 10)
+	local leftBottom = math.max(cash.bottom, bag.bottom)
 	local rail = rect(
 		margin,
-		railTop,
-		look.rail.size * columns + look.rail.gap * (columns - 1),
+		leftBottom + look.rail.under,
+		look.rail.width * columns + look.rail.gap * (columns - 1),
 		look.rail.size * rows + look.rail.gap * (rows - 1)
 	)
 
 	-- Right: the gear in the corner, the layer buttons under it, and the cards beside them.
-	local gear = rect(width - margin - look.gear, top, look.gear, look.gear)
+	local gear = rect(width - look.edge - look.gear, top, look.gear, look.gear)
 	local jump = input.jump
 	local corner = if jump then jump.top else height - margin - look.hammer
 	local gauge = {
-		left = width - margin - look.gauge.width,
+		left = width - look.edge - look.gauge.width,
 		top = gear.bottom + gap,
-		right = width - margin,
+		right = width - look.edge,
 		bottom = corner - gap,
 	}
-	local cardRight = gauge.left - gap - 2
+	local layers: Rect? = nil
+	if look.gauge.button > 0 then
+		-- Two buttons, as tall as they are, and the rest of the edge is the world's.
+		gauge.bottom = math.min(gauge.bottom, gauge.top + look.gauge.button + look.gauge.gap + look.gauge.meter)
+		local wide, tall = HudLayout.layersSize(input.compact)
+		layers = rect(gauge.left - gap - wide, gauge.top, wide, tall)
+	end
+	local cardWidth = HudLayout.cardWidth(input.compact, width, input.cardWidth)
+	local cardRight = gauge.left - gap - (if input.compact then 1 else 2)
 	local below = top
 	local order: Rect? = nil
 	if input.order then
 		local tall = if input.building then look.order.slim else look.order.height
-		order = rect(cardRight - look.order.width, top, look.order.width, tall)
+		order = rect(cardRight - cardWidth, top, cardWidth, tall)
 		below = top + tall
 	end
 	local guide: Rect? = nil
@@ -277,9 +350,10 @@ function HudLayout.place(input: Input): Placed
 	local rushScale = 1
 	if input.rush then
 		local rushTop = if below > top then below + gap else top
-		local placed = if input.building
-			then rect(cardRight - look.order.width, rushTop, look.order.width, look.order.slim)
-			else rect(cardRight - look.rush.width, rushTop, look.rush.width, look.rush.height)
+		-- On a phone it is always as wide as the Core Quest card.
+		local wide = if input.building or input.compact then cardWidth else look.rush.width
+		local tall = if input.building then look.order.slim else look.rush.height
+		local placed = rect(cardRight - wide, rushTop, wide, tall)
 		rush = placed
 		below = placed.bottom
 	end
@@ -313,6 +387,20 @@ function HudLayout.place(input: Input): Placed
 	if rightEdge - leftEdge < look.banner.width * 0.6 then
 		leftEdge, rightEdge = across(false)
 	end
+	if input.building and rightEdge - leftEdge < look.banner.least then
+		-- A long goal on the slim cards leaves no room beside them, so it goes under them, passing over them on its way.
+		leftEdge, rightEdge = 0, cardRight
+		for _, one in { order, rush } :: { Rect? } do
+			if one then
+				bannerTop = math.max(bannerTop, one.bottom + gap)
+			end
+		end
+		for _, one in { cash, bag, rail } do
+			if one.top < bannerTop + look.banner.height and bannerTop < one.bottom then
+				leftEdge = math.max(leftEdge, one.right + gap)
+			end
+		end
+	end
 	local bannerWidth = math.max(0, math.min(look.banner.width, rightEdge - leftEdge))
 	local bannerLeft = math.clamp(width / 2 - bannerWidth / 2, leftEdge, math.max(leftEdge, rightEdge - bannerWidth))
 	local banner = rect(bannerLeft, bannerTop, bannerWidth, look.banner.height)
@@ -328,7 +416,7 @@ function HudLayout.place(input: Input): Placed
 		bar = rect(left, height - look.bar.bottom - barHeight, barWidth, barHeight)
 		local toolsWidth, toolsHeight = HudLayout.toolsSize(input.compact, input.touch)
 		if HudLayout.toolsLeft(input.compact, input.touch) then
-			tools = rect(margin, railTop, toolsWidth, toolsHeight)
+			tools = rect(margin, leftBottom + (if input.compact then 2 else 10), toolsWidth, toolsHeight)
 		else
 			local inCorner =
 				rect(width - margin - toolsWidth, height - look.bar.bottom - toolsHeight, toolsWidth, toolsHeight)
@@ -339,7 +427,7 @@ function HudLayout.place(input: Input): Placed
 	end
 
 	-- The notices go under the cards, and stop above whatever is in the corner below them.
-	local laneBottom = gauge.bottom
+	local laneBottom = corner - gap
 	if input.building then
 		if input.touch and jump then
 			-- The buttons that place, cancel and rotate, in two rows over the jump button.
@@ -364,6 +452,7 @@ function HudLayout.place(input: Input): Placed
 		rush = rush,
 		rushScale = rushScale,
 		gauge = gauge,
+		layers = layers,
 		lane = lane,
 		chips = { top = chipsTop, height = look.chip },
 		banner = banner,
@@ -428,13 +517,13 @@ function HudLayout.placeChips(
 	return chips
 end
 
--- What is drawn in the top right of the screen: the area right of the middle and above the layer buttons' foot. Only
+-- What is drawn in the top right of the screen: the area right of the middle and above the foot of the right edge. Only
 -- the quest cards (and the Core Quest's step line under its card) may be there: see NoticeLane.TOP_RIGHT.
 function HudLayout.topRight(placed: Placed, width: number): { [string]: Rect }
 	local found: { [string]: Rect } = {}
 	local maybe: { [string]: Rect? } = { order = placed.order, guide = placed.guide, rush = placed.rush }
 	for name, one in maybe do
-		if one and one.right > width / 2 and one.top < placed.gauge.bottom * 0.6 then
+		if one and one.right > width / 2 and one.top < math.max(placed.gauge.bottom, placed.lane.bottom) * 0.6 then
 			found[name] = one
 		end
 	end

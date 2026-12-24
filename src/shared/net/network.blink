@@ -79,6 +79,15 @@ event PlotCommands {
 	Data: struct { plot: u8, tick: u32, commands: Command[] }
 }
 
+-- The luck of a tick on which something was rolled, once it has been: see World.step. To the subscribers of the plots
+-- that it was rolled on.
+event TickLuck {
+	From: Server,
+	Type: Reliable,
+	Call: SingleAsync,
+	Data: struct { tick: u32, luck: u32 }
+}
+
 -- The hash of a plot at the end of a tick. To its subscribers.
 event PlotHash {
 	From: Server,

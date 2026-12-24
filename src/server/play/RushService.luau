@@ -8,6 +8,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 local EconomyService = require(script.Parent.EconomyService)
 local FrameProbe = require(script.Parent.Parent.sim.FrameProbe)
+local Fresh = require(script.Parent.Parent.sim.Fresh)
 local Net = require(ServerScriptService.Net)
 local PlayerData = require(script.Parent.PlayerData)
 local PlotService = require(script.Parent.Parent.world.PlotService)
@@ -155,7 +156,7 @@ function RushService.init()
 	PlayerData.loaded:Connect(function(player)
 		local now = os.clock()
 		runners[player] = {
-			rush = Rush.new(math.random(0, 2 ^ 31 - 1), now),
+			rush = Rush.new(Fresh.number(), now),
 			tally = Rush.newTally(now),
 			since = now,
 			unsent = false,

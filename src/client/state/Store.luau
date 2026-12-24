@@ -374,6 +374,9 @@ function Store.surge()
 	Store.surges(Store.surges() + 1)
 end
 
+-- On a phone, whether the panel of layers is open: see hud/LayersPanel.
+Store.layersOpen = Vide.source(false)
+
 -- `current` is the floor the player is standing on; `deepest` the last one they have unlocked.
 function Store.setFloors(current: number, deepest: number)
 	Store.currentFloor(current)

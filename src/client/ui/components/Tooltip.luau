@@ -18,8 +18,8 @@ local Viewport = require("../Viewport")
 local FrameProbe = require("../../FrameProbe")
 
 -- The text is kept as given, so one worked out from the game stays up to date while it shows.
--- `mouse` is whether the mouse brought it up, rather than a gamepad's selection.
-type Target = { text: string | () -> string?, instance: GuiObject, mouse: boolean }
+-- `mouse` is whether the mouse brought it up, rather than a gamepad's selection. `under` is a panel it goes under.
+type Target = { text: string | () -> string?, instance: GuiObject, mouse: boolean, under: GuiObject? }
 
 local GAP = 12
 -- How far outside its target the mouse can be before the tooltip goes, in pixels.
@@ -28,6 +28,33 @@ local SLACK = 6
 local Tooltip = {}
 
 local current = Vide.source(nil :: Target?)
+-- For one that goes under a panel: its target's middle and the panel's end, which move while the panel pops up.
+local hangsFrom = Vide.source(Vector2.zero)
+
+-- The panels whose buttons' tooltips go under them.
+local panels: { [Instance]: boolean } = {}
+
+-- A Vide action for a panel full of buttons: a tooltip beside one of them would cover the others, so it goes under them
+-- all.
+function Tooltip.goUnder(): any
+	return Vide.action(function(object)
+		panels[object] = true
+		Vide.cleanup(function()
+			panels[object] = nil
+		end)
+	end)
+end
+
+local function panelOf(instance: Instance): GuiObject?
+	local at = instance.Parent
+	while at do
+		if panels[at] then
+			return at :: GuiObject
+		end
+		at = at.Parent
+	end
+	return nil
+end
 
 -- A Vide action that gives an instance a tooltip. Does nothing without any text.
 function Tooltip.attach(text: (string | () -> string?)?): any
@@ -40,7 +67,7 @@ function Tooltip.attach(text: (string | () -> string?)?): any
 		local function show(mouse: boolean)
 			local value = if type(text) == "function" then text() else text
 			if value and Store.inputMode() ~= "touch" then
-				current({ text = text, instance = instance, mouse = mouse })
+				current({ text = text, instance = instance, mouse = mouse, under = panelOf(instance) })
 			end
 		end
 		local function hide()
@@ -71,6 +98,17 @@ function Tooltip.attach(text: (string | () -> string?)?): any
 	end)
 end
 
+-- Says something about a button for a moment, after it was pressed: by touch too, where nothing else brings one up.
+function Tooltip.tell(instance: GuiObject, text: string, seconds: number)
+	local target: Target = { text = text, instance = instance, mouse = false, under = panelOf(instance) }
+	current(target)
+	task.delay(seconds, function()
+		if Vide.untrack(current) == target then
+			current(nil)
+		end
+	end)
+end
+
 -- Whether an instance is drawn: it and everything it is in are visible.
 local function isDrawn(instance: GuiObject): boolean
 	local at: Instance? = instance
@@ -97,6 +135,14 @@ local function isUnderMouse(instance: GuiObject): boolean
 		and mouse.Y <= to.Y + SLACK
 end
 
+-- The middle of a target across, and the end of the panel it is in, in pixels.
+local function hang(instance: GuiObject, under: GuiObject): Vector2
+	return Vector2.new(
+		instance.AbsolutePosition.X + instance.AbsoluteSize.X / 2,
+		under.AbsolutePosition.Y + under.AbsoluteSize.Y
+	)
+end
+
 -- Shows the tooltip, beside its target on the side with more room. Goes in a ScalingRoot.
 function Tooltip.View(): any
 	local root: GuiObject
@@ -106,6 +152,8 @@ function Tooltip.View(): any
 		local target = current()
 		if target and (not isDrawn(target.instance) or (target.mouse and not isUnderMouse(target.instance))) then
 			current(nil)
+		elseif target and target.under then
+			hangsFrom(hang(target.instance, target.under))
 		end
 	end))
 	-- A click or tap anywhere puts it away: it has done its job, and it mustn't sit over what the click opened. It comes
@@ -134,18 +182,26 @@ function Tooltip.View(): any
 		end
 	end)
 
-	local function place(): (number, number, number)
+	-- Where it goes, and which point of it goes there.
+	local function place(): (number, number, number, number)
 		local target = current()
 		if target == nil then
-			return 0, 0, 0
+			return 0, 0, 0, 0
 		end
 		local scale = Viewport.scale()
 		local origin = (root.Parent :: any).AbsolutePosition :: Vector2
 		local position = (target.instance.AbsolutePosition - origin) / scale
 		local size = target.instance.AbsoluteSize / scale
+		local under = target.under
+		if under then
+			-- Placed again whenever that moves.
+			hangsFrom()
+			local from = (hang(target.instance, under) - origin) / scale
+			return from.X, from.Y + GAP / 2, 0.5, 0
+		end
 		local onLeft = position.X + size.X / 2 < Viewport.size().X / 2
 		local x = if onLeft then position.X + size.X + GAP else position.X - GAP
-		return x, position.Y + size.Y / 2, if onLeft then 0 else 1
+		return x, position.Y + size.Y / 2, if onLeft then 0 else 1, 0.5
 	end
 
 	root = New("Frame")({
@@ -158,8 +214,8 @@ function Tooltip.View(): any
 			return current() ~= nil
 		end,
 		AnchorPoint = function()
-			local _, _, anchor = place()
-			return Vector2.new(anchor, 0.5)
+			local _, _, across, down = place()
+			return Vector2.new(across, down)
 		end,
 		Position = function()
 			local x, y = place()

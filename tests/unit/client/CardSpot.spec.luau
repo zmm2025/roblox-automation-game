@@ -67,7 +67,7 @@ local function hudFor(screen: Screen, building: boolean): CardSpot.Hud
 		building = building,
 		touch = screen.touch,
 		jump = jump,
-		railButtons = 4,
+		railButtons = HudLayout.RAIL,
 	})
 	return {
 		placed = placed,

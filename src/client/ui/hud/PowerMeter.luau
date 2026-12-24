@@ -28,7 +28,7 @@ local PowerMeter = {}
 
 -- `widths` are the bar's, in each form.
 local REGULAR = { widths = { 196, 84 }, height = 30, icon = 40, text = 17, gap = 4 }
-local COMPACT = { widths = { 124, 52 }, height = 20, icon = 26, text = 12, gap = 3 }
+local COMPACT = { widths = { 124, 52 }, height = 20, icon = 26, text = 13, gap = 3 }
 
 local function share(): number
 	local power = Store.power()

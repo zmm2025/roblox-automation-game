@@ -282,6 +282,9 @@ return {
 		-- When a quest unlocks two things, and when it unlocks more. Never "+1" for the rest, which reads as a bonus.
 		rewardBoth = "Unlocks {first} and {second}",
 		rewardMore = "Unlocks {first}, {second} & more",
+		-- The same on a phone, where that is too long for the card.
+		rewardPair = "{first} and {second}",
+		rewardFirst = "{first} & more",
 		-- What was done, on the card while a quest waits to be claimed.
 		done = {
 			sell = "Sold {count}x {item}",
@@ -570,6 +573,9 @@ return {
 			questsHint = "Finish {total} Core Quests to break through",
 			recoreHint = "Recore to reach Layer {layer}",
 			listHint = "Tap to see quests",
+			-- On a phone, the button that opens the panel of layers.
+			layers = "Layers",
+			layersTip = "Go to another layer",
 			-- Tapping the next layer while it is ready breaks through.
 			breakThroughTip = "{name}: tap to break through",
 		},

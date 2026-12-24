@@ -12,6 +12,7 @@ local Content = require(ReplicatedStorage.Shared.content.Content)
 local BuildPolicy = require(script.Parent.BuildPolicy)
 local Draft = require(script.Parent.Draft)
 local FrameProbe = require(script.Parent.FrameProbe)
+local Fresh = require(script.Parent.Fresh)
 local Grid = require(ReplicatedStorage.Shared.sim.Grid)
 local Intake = require(script.Parent.Intake)
 local Net = require(ServerScriptService.Net)
@@ -75,7 +76,7 @@ SimService.plotAdded = (Signal.new() :: any) :: Event<number, Player>
 -- Fires with (plotIndex) when a plot has been emptied for a Recore, which sets its speed back to normal too.
 SimService.plotReset = (Signal.new() :: any) :: Event<number>
 
-local world = Sim.new(Content)
+local world = Sim.new(Content, true)
 local wire = Wire.new(Content)
 local plots: { [number]: Plot } = {}
 local viewers: { [Player]: Viewer } = {}
@@ -163,7 +164,8 @@ local function draftOf(plot: Plot): Draft.Draft
 end
 
 local function addPlot(plotIndex: number, owner: Player)
-	world:addPlot(plotIndex, math.random(0, 2 ^ 31 - 1))
+	-- Every client gets the seed, so it is nothing to go by: it only makes plots differ on the same luck.
+	world:addPlot(plotIndex, plotIndex)
 	plots[plotIndex] = {
 		index = plotIndex,
 		owner = owner,
@@ -250,6 +252,26 @@ local function sendHash(plot: Plot)
 	end
 end
 
+-- Sends the luck of the tick that has just run to those with a copy of a plot that something was rolled on. Not before: a
+-- client that knew it could time its crafts by it.
+local function sendLuck(luck: number)
+	local list: { Player } = {}
+	local isListed: { [Player]: boolean } = {}
+	for _, plot in plots do
+		if world:hasRolled(plot.index) then
+			for player in plot.subscribers do
+				if not isListed[player] then
+					isListed[player] = true
+					table.insert(list, player)
+				end
+			end
+		end
+	end
+	if #list > 0 then
+		Net.TickLuck.fireList(list, { tick = tick, luck = luck })
+	end
+end
+
 local function runTick()
 	local probing = FrameProbe.isOn()
 	local at = if probing then os.clock() else 0
@@ -267,7 +289,9 @@ local function runTick()
 		applyCommands(plot)
 	end
 	lap("tick.apply")
-	world:step()
+	local luck = Fresh.number()
+	world:step(luck)
+	sendLuck(luck)
 	lap("tick.step")
 	for _, plot in plots do
 		drain(plot)
@@ -417,7 +441,7 @@ function SimService.resetPlot(plotIndex: number)
 	end
 	PlotService.relock(plotIndex)
 	world:removePlot(plotIndex)
-	world:addPlot(plotIndex, math.random(0, 2 ^ 31 - 1))
+	world:addPlot(plotIndex, plotIndex)
 	plot.waiting = Waiting.new()
 	plot.draft = nil
 	plot.snapshot = nil
@@ -566,7 +590,7 @@ function SimService.layout(plotIndex: number): { Types.LayoutBuilding }
 		return world:layout(plotIndex)
 	end
 	-- A copy of the plot, one tick ahead.
-	local ahead = Sim.new(Content)
+	local ahead = Sim.new(Content, true)
 	ahead:addPlot(plotIndex, 0)
 	ahead:restore(plotIndex, world:snapshot(plotIndex))
 	for _, command in (plot.waiting:list()) do

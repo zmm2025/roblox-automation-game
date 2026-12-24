@@ -5,14 +5,16 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local HudLayout = require("../HudLayout")
 local Icon = require("../components/Icon")
 local Label = require("../components/Label")
 local New = require("../New")
 local Panel = require("../components/Panel")
+local PickerLayout = require("./PickerLayout")
+local Placed = require("./Placed")
 local Pressable = require("../components/Pressable")
 local Props = require("../Props")
 local ScrollBox = require("../components/ScrollBox")
-local ScrollFit = require("../ScrollFit")
 local Settings = require(ReplicatedStorage.Shared.rules.Settings)
 local Store = require("../../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
@@ -29,20 +31,6 @@ export type Props = {
 	[any]: any,
 }
 
-local REGULAR = { button = 58, gap = 8, title = 22, pad = 12, most = 9 }
-local COMPACT = { button = 38, gap = 5, title = 15, pad = 7, most = 8 }
--- The room round the choices for their outlines, and how thick the scroll bar is under a Sorter's, which don't all fit.
-local BLEED = ScrollFit.BLEED
-local BAR = 4
--- How far the scroll bar, which is as wide as the choices with that room, is kept from the panel's sides and from its
--- bottom: together enough that its ends stay inside the panel's rounded corners.
-local BESIDE_BAR = 4
-local UNDER_BAR = 9
--- From the bottom of the title to the choices.
-local TITLE_GAP = 12
--- How wide an item's choice is, with its name, as a share of a plain one.
-local NAMED_WIDTH = 2
-
 local function kindOf(): string?
 	local target = Store.buildTarget()
 	if target == nil or not Store.buildActive() or not Settings.isConfigurable(target.typeId) then
@@ -57,10 +45,12 @@ local function current(): number
 end
 
 return function(props: Props): any
-	local layout = if props.compact then COMPACT else REGULAR
-	-- How far in the choices are from the panel's padding, which on a phone is too thin to keep the scroll bar clear of
-	-- the panel's corners by itself.
-	local edge = math.max(4, BLEED + BESIDE_BAR - layout.pad)
+	local layout = PickerLayout.of(props.compact)
+	local edge = PickerLayout.edge(props.compact)
+	local bar = HudLayout.of(props.compact).bar
+	local function size(): (number, number)
+		return PickerLayout.size(props.compact, kindOf() == "sorter")
+	end
 
 	-- One choice. `face` is what goes on it.
 	local function choice(
@@ -79,7 +69,7 @@ return function(props: Props): any
 		return Pressable({
 			Name = `Choice{config}`,
 			LayoutOrder = order,
-			Size = UDim2.fromOffset(if wide then layout.button * NAMED_WIDTH else layout.button, layout.button),
+			Size = UDim2.fromOffset(if wide then layout.button * layout.named else layout.button, layout.button),
 			radius = layout.button * 0.24,
 			lip = if props.compact then 3 else 5,
 			fill = fill,
@@ -222,20 +212,25 @@ return function(props: Props): any
 		)
 	end
 
-	local rowWidth = layout.most * layout.button + (layout.most - 1) * layout.gap
 	return Panel(Props.forward(props, {
 		Name = "ConfigPicker",
 		Visible = function()
 			return kindOf() ~= nil
 		end,
 		padding = layout.pad,
-		-- Taller for a Sorter's choices, with their scroll bar under them.
 		Size = function()
-			local under = if kindOf() == "sorter" then BLEED + BAR + UNDER_BAR else layout.pad + 2
-			return UDim2.fromOffset(
-				-- With a little to spare, so that a full row never rounds up to more than fits.
-				rowWidth + (edge + layout.pad) * 2 + 2,
-				layout.pad + layout.title + TITLE_GAP + layout.button + under
+			return UDim2.fromOffset(size())
+		end,
+		-- Over the middle of the build bar, or as far right of it as it takes to be clear of the tools.
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = function()
+			local shift = Placed.pickerShift(size())
+			local barHeight = bar.tip + bar.tipGap + bar.slotHeight
+			return UDim2.new(
+				0.5,
+				HudLayout.of(props.compact).centreShift + shift,
+				1,
+				-bar.bottom - barHeight - HudLayout.OVER_BAR
 			)
 		end,
 
@@ -250,12 +245,12 @@ return function(props: Props): any
 			Name = "ChoicesBox",
 			radius = 0,
 			sideways = true,
-			thickness = BAR,
+			thickness = PickerLayout.BAR,
 			pad = { left = edge, top = edge, bottom = edge },
-			Position = UDim2.fromOffset(0, layout.title + TITLE_GAP - edge),
+			Position = UDim2.fromOffset(0, layout.title + PickerLayout.TITLE_GAP - edge),
 			-- As far past the right side as the left's outlines go, so that a full row of Tube colours fits without
 			-- scrolling.
-			Size = UDim2.new(1, BLEED - edge, 0, layout.button + edge * 2 + BAR),
+			Size = UDim2.new(1, PickerLayout.BLEED - edge, 0, layout.button + edge * 2 + PickerLayout.BAR),
 			frame = { Name = "Choices" },
 			New("UIListLayout")({
 				FillDirection = Enum.FillDirection.Horizontal,
