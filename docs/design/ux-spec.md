@@ -26,7 +26,7 @@ Every thing a player can do, and how, on each input. A gamepad's hints (button g
 | Claim a quest, break through | Click the Core Quest card | Tap it | **A** on the card, from the HUD selection |
 | Event **Home** and **Go** | Click the chip's button | Tap it | **A** on it, from the HUD selection |
 | Rebuild after a Recore, a Sorter's filter | Click the button over the build bar | Tap it | **A** on it, from the HUD selection |
-| Inside any screen | Click its buttons; **Q**, **Esc**, the cross or a click outside closes it | Tap; the cross or a tap outside closes | The selection starts on the cross; the d-pad or left stick moves it through the screen's buttons and never leaves the window; **A** presses; **B** or **Select** closes it and puts the selection back where it was |
+| Inside any screen | Click its buttons; **Q**, **Esc**, the cross or a click outside the window closes it, and a click on an empty part of the window does nothing | Tap; the cross or a tap outside the window closes it | The selection starts on the cross; the d-pad or left stick moves it through the screen's buttons and never leaves the window; **A** presses; **B** or **Select** closes it and puts the selection back where it was |
 | Offline Vault | Click to skip, then **Claim** | Tap | It plays out by itself; the selection lands on **Claim**, **A** presses it |
 | Finale | **Space** or **Enter** skips | Skip button | **A** or **B** skips |
 | Dismiss a find, reward or Tip | Click it, or wait | Tap it, or wait | Wait: each goes by itself (a Tip after 8 s) |
