@@ -18,13 +18,29 @@ local PlotService = require(script.Parent.Parent.world.PlotService)
 local Progress = require(ReplicatedStorage.Shared.rules.Progress)
 local ProgressService = require(script.Parent.ProgressService)
 local SimService = require(script.Parent.Parent.sim.SimService)
+local Sources = require(ReplicatedStorage.Shared.rules.Sources)
 
 -- A variant waiting for a drill to be running, and for testing, the item it should be on.
-type Due = { variant: string, item: string? }
+type Due = {
+	variant: string,
+	item: string?,
+	-- The player has heard of it. One whose drill went before digging it is put on another, but not announced again.
+	told: boolean?,
+	-- The guaranteed Shiny.
+	isFirst: boolean?,
+	-- Waits until the player is past the title, so that they see it.
+	forArrival: boolean?,
+}
+
+-- A variant on a drill, which has yet to dig it, and the plot's tick when it was put there.
+type Placed = { due: Due, drillId: number, tick: number }
 
 type Fortune = {
 	clock: Luck.Clock,
 	waiting: { Due },
+	placed: { Placed },
+	-- How many of each variant the plot's drills have dug that are yet to be matched with one in `placed`.
+	dug: { [string]: number },
 }
 
 local STEP_SECONDS = 1
@@ -32,6 +48,8 @@ local STEP_SECONDS = 1
 local LuckService = {}
 
 local fortunes: { [Player]: Fortune } = {}
+-- Who is past the title. It outlasts their data, which may be let go and loaded again while they are here.
+local arrived: { [Player]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 
 -- The drills on a plot that are digging, in order.
 local function activeDrills(plotIndex: number): { number }
@@ -92,7 +110,30 @@ local function luckOf(player: Player, data: PlayerData.Data): number
 	})
 end
 
+-- Sees which of the variants put on drills have been dug. One whose drill went first, or lost it, waits for another.
+local function settle(fortune: Fortune, plotIndex: number)
+	local world = SimService.world()
+	local tick = world:tick(plotIndex)
+	local placed: { Placed } = {}
+	for _, entry in fortune.placed do
+		local variant = entry.due.variant
+		-- It gets to the drill on the tick after it is sent.
+		if tick <= entry.tick + 1 or world:hasVariantNext(plotIndex, entry.drillId) then
+			table.insert(placed, entry)
+		elseif (fortune.dug[variant] or 0) > 0 then
+			fortune.dug[variant] -= 1
+		else
+			table.insert(fortune.waiting, entry.due)
+		end
+	end
+	fortune.placed = placed
+	if #placed == 0 then
+		table.clear(fortune.dug)
+	end
+end
+
 local function roll(player: Player, fortune: Fortune, data: PlayerData.Data, plotIndex: number)
+	settle(fortune, plotIndex)
 	local drills = activeDrills(plotIndex)
 	local waiting = fortune.waiting
 	if Progress.variantsOpen(data.progress) then
@@ -104,15 +145,16 @@ local function roll(player: Player, fortune: Fortune, data: PlayerData.Data, plo
 		return
 	end
 	-- One at a time on a Drill, which would keep only the rarest of several. The rest wait for the next Drill to be free.
-	local free = {}
-	for _, drillId in drills do
-		if not SimService.world():hasVariantNext(plotIndex, drillId) then
-			table.insert(free, drillId)
+	local free = table.clone(drills)
+	for _, entry in fortune.placed do
+		local at = table.find(free, entry.drillId)
+		if at then
+			table.remove(free, at)
 		end
 	end
 	fortune.waiting = {}
 	for _, due in waiting do
-		if #free == 0 then
+		if #free == 0 or (due.forArrival and not arrived[player]) then
 			table.insert(fortune.waiting, due)
 			continue
 		end
@@ -121,7 +163,11 @@ local function roll(player: Player, fortune: Fortune, data: PlayerData.Data, plo
 		-- Named now, while the drill has yet to dig it: a find the player can't see still says what it is.
 		local item = SimService.world():digs(plotIndex, drillId)
 		if SimService.issue(plotIndex, { kind = "SetNextVariant", drillId = drillId, variant = due.variant }) then
-			Net.Reward.fire(player, { kind = "Variant", variant = due.variant, item = item })
+			table.insert(fortune.placed, { due = due, drillId = drillId, tick = SimService.world():tick(plotIndex) })
+			if not due.told then
+				due.told = true
+				Net.Reward.fire(player, { kind = "Variant", variant = due.variant, item = item })
+			end
 		end
 	end
 end
@@ -142,7 +188,7 @@ local function step(dt: number)
 	end
 end
 
--- Whether a player was given their first Shiny but left before a Drill dug it: nothing rare is in their Codex.
+-- Whether a player was given their first Shiny but no Drill has dug it yet: nothing rare is in their Codex.
 local function isOwedShiny(data: PlayerData.Data): boolean
 	if not data.progress.firstShiny then
 		return false
@@ -161,15 +207,52 @@ function LuckService.init()
 	PlayerData.loaded:Connect(function(player, data)
 		local waiting: { Due } = {}
 		if isOwedShiny(data) then
-			table.insert(waiting, { variant = Content.tuning.firstShiny.variant })
+			table.insert(waiting, { variant = Content.tuning.firstShiny.variant, isFirst = true, forArrival = true })
 		end
-		fortunes[player] = { clock = Luck.new(math.random(0, 2 ^ 31 - 1)), waiting = waiting }
+		fortunes[player] = { clock = Luck.new(math.random(0, 2 ^ 31 - 1)), waiting = waiting, placed = {}, dug = {} }
 	end)
 	ProgressService.variantForced:Connect(function(player, variant)
 		local fortune = fortunes[player]
 		if fortune then
-			table.insert(fortune.waiting, { variant = variant })
+			table.insert(fortune.waiting, { variant = variant, isFirst = true })
 		end
+	end)
+	-- Only drills dig these, so a rare one is a variant that was put on one of them.
+	SimService.statsDrained:Connect(function(plotIndex, stats)
+		local player = PlotService.getOwner(plotIndex)
+		local fortune = player and fortunes[player]
+		if fortune == nil or #fortune.placed == 0 then
+			return
+		end
+		for item, variants in stats.produced do
+			if Sources.dug[item] then
+				for variant, count in variants do
+					fortune.dug[variant] = (fortune.dug[variant] or 0) + count
+				end
+			end
+		end
+	end)
+	-- A Recore takes the finds of the run with it, all but the first Shiny if it is still owed.
+	SimService.plotReset:Connect(function(plotIndex)
+		local player = PlotService.getOwner(plotIndex)
+		local fortune, data = player and fortunes[player], player and PlayerData.get(player)
+		if fortune == nil or data == nil then
+			return
+		end
+		local kept: { Due } = {}
+		if isOwedShiny(data) then
+			for _, due in fortune.waiting do
+				if due.isFirst then
+					table.insert(kept, due)
+				end
+			end
+			for _, entry in fortune.placed do
+				if entry.due.isFirst then
+					table.insert(kept, entry.due)
+				end
+			end
+		end
+		fortune.waiting, fortune.placed, fortune.dug = kept, {}, {}
 	end)
 	PlayerData.released:Connect(function(player)
 		fortunes[player] = nil
@@ -188,6 +271,9 @@ function LuckService.force(player: Player, variant: string, item: string?): bool
 end
 
 function LuckService.start()
+	Net.Arrived.on(function(player)
+		arrived[player] = true
+	end)
 	RunService.Heartbeat:Connect(FrameProbe.wrap("luck", step))
 end
 

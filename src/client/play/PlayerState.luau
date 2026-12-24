@@ -298,6 +298,10 @@ function PlayerState.start()
 	Net.OfflineVault.on(hearVault)
 	Net.FactoryRefund.on(hearRefund)
 	task.spawn(followFloor)
+	task.spawn(function()
+		Store.waitForOpening()
+		Net.Arrived.fire()
+	end)
 end
 
 return PlayerState

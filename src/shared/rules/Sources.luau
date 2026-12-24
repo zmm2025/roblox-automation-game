@@ -6,6 +6,17 @@ local Content = require("../content/Content")
 
 local Sources = {}
 
+-- The items that Drills dig out of rocks. Nothing else makes them.
+Sources.dug = {} :: { [string]: boolean }
+for _, floor in Content.floors do
+	for _, node in floor.nodes do
+		Sources.dug[node.item] = true
+		for _, item in (node :: any).cycle or {} do
+			Sources.dug[item] = true
+		end
+	end
+end
+
 local memo: { [string]: number | false } = {}
 
 -- The layer that makes an item. Nil for what no floor makes, such as gems, which come out of Geodes on several.

@@ -173,8 +173,29 @@ describe("the first Shiny", function()
 
 		local again, heard = join(session, player.UserId)
 		dig(session, again, 1)
+		again.client("build/net/Client").Arrived.fire()
 		session:run(10)
 		expect(variantsTold(heard)[1]).toBe(FIRST.variant)
+		expect(foundIn(dataOf(session, again), FIRST.variant)).toBe(true)
+	end)
+
+	it("waits until a returning player is past the title", function()
+		local session = start()
+		local player = join(session)
+		reach(session, player, FIRST.layer, FIRST.quest)
+		dig(session, player, 1)
+		-- They leave as it is given, with a Drill running.
+		dataOf(session, player).progress.firstShiny = true
+		session:leave(player)
+		session:run(1)
+
+		local again, heard = join(session, player.UserId)
+		session:run(10)
+		expect(variantsTold(heard)).toEqual({})
+		expect(foundIn(dataOf(session, again), FIRST.variant)).toBe(false)
+		again.client("build/net/Client").Arrived.fire()
+		session:run(5)
+		expect(variantsTold(heard)).toEqual({ FIRST.variant })
 		expect(foundIn(dataOf(session, again), FIRST.variant)).toBe(true)
 	end)
 
@@ -214,7 +235,137 @@ describe("rare finds", function()
 	end)
 end)
 
+describe("a rare find that has been announced", function()
+	-- Waits for a find to be announced, and stops before its Drill digs it.
+	local function announce(session: any, player: any, heard: Table, variant: string)
+		server(session, "LuckService").force(player, variant)
+		for _ = 1, 100 do
+			session:run(0.1)
+			if table.find(variantsTold(heard), variant) then
+				break
+			end
+		end
+		expect(table.find(variantsTold(heard), variant) ~= nil).toBe(true)
+		expect(foundIn(dataOf(session, player), variant)).toBe(false)
+	end
+
+	local function countOf(list: { string }, wanted: string): number
+		local count = 0
+		for _, value in list do
+			count += if value == wanted then 1 else 0
+		end
+		return count
+	end
+
+	it("still comes when its Drill is removed first, and isn't announced again", function()
+		local session = start()
+		local player, heard = join(session)
+		reach(session, player, 1, 4)
+		dig(session, player, 1)
+		announce(session, player, heard, "golden")
+		local plotIndex = session.plots.getPlot(player)
+		local node = Content.floors[1].nodes[1]
+		local sim = simOf(session)
+		sim.issue(plotIndex, { kind = "Remove", id = sim.world():buildingAt(plotIndex, 1, node.x, node.z).id })
+		session:run(3)
+		expect(foundIn(dataOf(session, player), "golden")).toBe(false)
+		sim.place(plotIndex, { { typeId = "drill", floor = 1, x = node.x, z = node.z, rot = 2 } })
+		session:run(20)
+		expect(foundIn(dataOf(session, player), "golden")).toBe(true)
+		expect(countOf(variantsTold(heard), "golden")).toBe(1)
+	end)
+
+	it("comes only once when its Drill digs it", function()
+		local session = start()
+		local player, heard = join(session)
+		reach(session, player, 1, 4)
+		dig(session, player, 1)
+		local found = 0
+		simOf(session).statsDrained:Connect(function(_, stats)
+			local ore = stats.produced.sunstone_ore
+			found += if ore then ore.golden or 0 else 0
+		end)
+		announce(session, player, heard, "golden")
+		session:run(20)
+		expect(found).toBe(1)
+		expect(countOf(variantsTold(heard), "golden")).toBe(1)
+	end)
+
+	it("goes with the run at a Recore, but for a first Shiny still owed", function()
+		local session = start()
+		local player, heard = join(session)
+		-- No Drill has run, so the first Shiny is waiting for one.
+		reach(session, player, 4, #Content.quests[4] + 1)
+		server(session, "LuckService").force(player, "golden")
+		expect(server(session, "RecoreService").recore(player) ~= nil).toBe(true)
+		session:run(1)
+		dig(session, player, 1)
+		session:run(15)
+		expect(variantsTold(heard)).toEqual({ FIRST.variant })
+		expect(foundIn(dataOf(session, player), FIRST.variant)).toBe(true)
+		expect(foundIn(dataOf(session, player), "golden")).toBe(false)
+	end)
+
+	it("isn't announced again when a Recore comes before a first Shiny is dug", function()
+		local session = start()
+		local player, heard = join(session)
+		reach(session, player, 4, #Content.quests[4] + 1)
+		dig(session, player, 1)
+		for _ = 1, 100 do
+			if #variantsTold(heard) > 0 then
+				break
+			end
+			session:run(0.1)
+		end
+		expect(foundIn(dataOf(session, player), FIRST.variant)).toBe(false)
+		server(session, "RecoreService").recore(player)
+		session:run(1)
+		dig(session, player, 1)
+		session:run(15)
+		expect(variantsTold(heard)).toEqual({ FIRST.variant })
+		expect(foundIn(dataOf(session, player), FIRST.variant)).toBe(true)
+	end)
+end)
+
 describe("a new player's own meteor", function()
+	it("finds the only room there is, however small", function()
+		local session = start()
+		local player = join(session)
+		local sim = simOf(session)
+		local plotIndex = session.plots.getPlot(player)
+		reach(session, player, 1, 5)
+		local layout = {}
+		for x = 0, Grid.SIZE - 1, 2 do
+			for z = 0, Grid.SIZE - 1, 2 do
+				table.insert(layout, { typeId = "belt", floor = 1, x = x, z = z, rot = 2 })
+			end
+		end
+		sim.place(plotIndex, layout)
+		session:run(0.5)
+		local events = server(session, "EventService")
+		expect(events.force("miniMeteor", player)).toBe(false)
+		-- One Belt goes, well away from any rock, which leaves four places that a meteor fits.
+		for _, building in sim.world():layout(plotIndex) do
+			local clear = building.x >= 2 and building.x <= 20 and building.z >= 2 and building.z <= 14
+			for _, node in Content.floors[1].nodes do
+				if math.abs(node.x - building.x) <= 3 and math.abs(node.z - building.z) <= 3 then
+					clear = false
+				end
+			end
+			if clear then
+				local at = sim.world():buildingAt(plotIndex, 1, building.x, building.z)
+				sim.issue(plotIndex, { kind = "Remove", id = at.id })
+				break
+			end
+		end
+		session:run(0.5)
+		local landed = false
+		for _ = 1, 200 do
+			landed = landed or events.force("miniMeteor", player)
+		end
+		expect(landed).toBe(true)
+	end)
+
 	it("waits for a place to land rather than being used up", function()
 		local session = start()
 		local player, heard = join(session)
