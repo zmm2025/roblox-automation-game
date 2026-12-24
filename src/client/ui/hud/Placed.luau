@@ -13,6 +13,7 @@ local Settings = require(ReplicatedStorage.Shared.rules.Settings)
 local Store = require("../../state/Store")
 local Vide = require(ReplicatedStorage.Packages.Vide)
 local Viewport = require("../Viewport")
+local Visuals = require(ReplicatedStorage.Shared.content.Visuals)
 
 local Placed = {}
 
@@ -92,7 +93,8 @@ function Placed.picker(): HudLayout.Rect?
 	if kind == nil then
 		return nil
 	end
-	return HudLayout.picker(Placed.now(), doneLeft(), PickerLayout.size(Viewport.compact(), kind == "sorter"))
+	local colours = if kind == "tube" then #Visuals.channels else nil
+	return HudLayout.picker(Placed.now(), doneLeft(), PickerLayout.size(Viewport.compact(), colours))
 end
 
 -- Where a pointer at the edge of the screen may go now, in design pixels: see EdgeAim.clearOf. Every pointer there asks

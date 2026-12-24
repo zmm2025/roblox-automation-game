@@ -13,11 +13,10 @@ local Icon = require("../components/Icon")
 local Label = require("../components/Label")
 local Motion = require("../Motion")
 local New = require("../New")
-local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
 local Pressable = require("../components/Pressable")
 local ProgressBar = require("../components/ProgressBar")
 local Props = require("../Props")
-local Quests = require(script.Parent.Parent.Parent.play.Quests)
+local QuestLook = require("./QuestLook")
 local Shape = require("../components/Shape")
 local Store = require("../../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
@@ -33,8 +32,6 @@ export type Props = {
 	onActivated: () -> (),
 	[any]: any,
 }
-
-local CELEBRATION_SECONDS = 1.6
 
 local REGULAR = {
 	width = 316,
@@ -74,26 +71,6 @@ return function(props: Props): any
 	local rewardTop = if props.compact then barTop + layout.bar + 5 else pad + tile + 6
 	local rewardLeft = if props.compact then right else pad + 4
 
-	-- True for a moment after each order, so there's time to see it finish.
-	local celebrating = Vide.source(false)
-	local flash: Frame
-	local completed = Store.ordersCompleted()
-	Vide.effect(function()
-		local count = Store.ordersCompleted()
-		if count == completed then
-			return
-		end
-		completed = count
-		celebrating(true)
-		flash.BackgroundTransparency = 0
-		Motion.tween(flash, Theme.motion.flash, { BackgroundTransparency = 1 })
-		task.delay(CELEBRATION_SECONDS, function()
-			if completed == count then
-				celebrating(false)
-			end
-		end)
-	end)
-
 	-- Goes up by one each time something counts towards it.
 	local jumps = Vide.source(0)
 	local lastProgress = 0
@@ -106,27 +83,6 @@ return function(props: Props): any
 		lastProgress = progress
 	end)
 
-	local function ready(): boolean
-		local order = Store.order()
-		return order ~= nil and order.ready == true
-	end
-
-	local function claimable(): boolean
-		local order = Store.order()
-		return order ~= nil and order.claimable == true
-	end
-
-	-- The layer's quests are all done, and the way on is a Recore.
-	local function recore(): boolean
-		local order = Store.order()
-		return order ~= nil and order.recore == true
-	end
-
-	-- Waiting for the player: to claim it, to break through, or to Recore.
-	local function waiting(): boolean
-		return (claimable() or ready() or recore()) and not celebrating()
-	end
-
 	-- "Quest 3/9", for the heading or the badge.
 	local function questCount(): string
 		local order = Store.order()
@@ -137,41 +93,12 @@ return function(props: Props): any
 		return Text.fill(Strings.orders.count, { count = number, total = order.total })
 	end
 
-	-- The name of the layer that is ready, and what is said for it.
-	local function nextName(): string
-		local order = Store.order()
-		local layer = order and order.nextLayer
-		local words = layer and Strings.layers[layer]
-		return if words then words.name else ""
-	end
-
-	local function activate()
-		if claimable() then
-			Quests.claim()
-		elseif ready() then
-			Quests.breakThrough()
-		elseif recore() then
-			Store.openScreen("recore")
-		else
-			props.onActivated()
-		end
-	end
-
 	local function text(get: (Store.Order) -> string): () -> string
 		return function()
 			local order = Store.order()
 			return if order then get(order) else ""
 		end
 	end
-
-	flash = New("Frame")({
-		Name = "Flash",
-		BackgroundColor3 = Theme.colors.white,
-		BackgroundTransparency = 1,
-		Size = UDim2.fromScale(1, 1),
-		ZIndex = 10,
-		Shape.corner(layout.radius),
-	})
 
 	-- Which of the layer's quests this is. A button of its own, over the card: it opens the list of them all. On a phone
 	-- it only says it: it is far too small for a finger, and the button under the layers opens the list there.
@@ -241,29 +168,17 @@ return function(props: Props): any
 				return UDim2.fromOffset(wide(), layout.height)
 			end
 			else UDim2.fromOffset(layout.width, layout.height),
-		onActivated = activate,
+		onActivated = function()
+			QuestLook.press(props.onActivated)
+		end,
 		radius = layout.radius,
 		lip = if props.compact then 5 else 7,
-		fill = function()
-			if celebrating() then
-				return Theme.fills.green
-			end
-			return if waiting() then Theme.fills.gold else Theme.fills.panel
-		end,
-		breathe = waiting,
-		tooltip = function(): string?
-			if claimable() then
-				return Strings.orders.claimTip
-			elseif recore() then
-				return Strings.orders.recoreTip
-			elseif ready() then
-				return Text.fill(Strings.orders.breakThroughTip, { name = nextName() })
-			end
-			return Strings.hud.orderCard.hint
-		end,
+		fill = QuestLook.fill,
+		breathe = QuestLook.waiting,
+		tooltip = QuestLook.tooltip,
 		modifier = {
 			Anchors.set("order"),
-			New("UIScale")({ Motion.popWhen(Store.ordersCompleted, 1.08) }),
+			QuestLook.pop(),
 		},
 
 		New("Frame")({
@@ -275,17 +190,7 @@ return function(props: Props): any
 			Shape.fill(Theme.fills.panelDeep),
 			Shape.outline(Theme.stroke.thin),
 			Icon({
-				name = function()
-					local order = Store.order()
-					if order == nil then
-						return "gem"
-					end
-					return if order.recoreFor == "beacon"
-						then "star_beacon"
-						elseif order.recore then "recore"
-						elseif order.ready then "core"
-						else order.itemId
-				end,
+				name = QuestLook.icon,
 				size = tile * 0.8,
 				AnchorPoint = Vector2.new(0.5, 0.5),
 				Position = UDim2.fromScale(0.5, 0.5),
@@ -296,10 +201,7 @@ return function(props: Props): any
 		Label({
 			Name = "Title",
 			Text = text(function(order)
-				if celebrating() then
-					return Strings.orders.complete
-				end
-				return CardGoals.title(order)
+				return CardGoals.title(order, Store.questPhase())
 			end),
 			size = layout.title,
 			-- Smaller to fit, and smoothly so as the card breathes.
@@ -315,24 +217,13 @@ return function(props: Props): any
 			Position = UDim2.fromOffset(right + 2, barTop),
 			Size = UDim2.new(1, -right - pad - 4, 0, layout.bar),
 			Visible = function()
-				return not waiting()
+				return not QuestLook.waiting()
 			end,
 			textSize = layout.barText,
 			New("UIScale")({ Motion.popWhen(jumps, 1.1) }),
-			fill = function()
-				return if celebrating() then Theme.fills.green else Theme.fills.progress
-			end,
-			progress = function()
-				local order = Store.order()
-				return if order then order.progress / math.max(order.goal, 1) else 0
-			end,
-			text = text(function(order)
-				local count = math.min(order.progress, order.goal)
-				return Text.fill(
-					Strings.hud.orderCard.progress,
-					{ count = NumberFormat.commas(count), target = NumberFormat.commas(order.goal) }
-				)
-			end),
+			fill = QuestLook.barFill,
+			progress = QuestLook.share,
+			text = QuestLook.count,
 		}),
 
 		-- In place of the bar while it waits: the button to press. The whole card presses it. It starts at the bar's top
@@ -342,22 +233,15 @@ return function(props: Props): any
 			Position = UDim2.fromOffset(right + 4, barTop),
 			Size = UDim2.new(1, -right - pad - 8, 0, layout.bar + 2),
 			BackgroundColor3 = Theme.colors.white,
-			Visible = waiting,
+			Visible = QuestLook.waiting,
 			Anchors.set("orderClaim"),
 			Shape.corner(Theme.radius.round),
-			Shape.fill(function()
-				return if ready() or recore() then Theme.fills.pink else Theme.fills.green
-			end),
+			Shape.fill(QuestLook.buttonFill),
 			Shape.outline(Theme.stroke.thin),
 			-- Gently, as the card breathes too, so it stays inside it.
-			New("UIScale")({ Motion.breathe(waiting, 1.04) }),
+			New("UIScale")({ Motion.breathe(QuestLook.waiting, 1.04) }),
 			Label({
-				Text = function()
-					if recore() then
-						return Strings.orders.recoreButton
-					end
-					return if ready() then Strings.orders.breakThrough else Strings.orders.claim
-				end,
+				Text = QuestLook.button,
 				size = layout.barText + 2,
 				-- Sized from its words, not by TextScaled, so that it grows and shrinks smoothly as it breathes.
 				shrink = function()
@@ -411,7 +295,7 @@ return function(props: Props): any
 					elseif order.recoreFor then
 						return Wording.shards(order.shards or 0)
 					elseif order.ready or order.recore then
-						return Text.fill(Strings.orders.breakThroughTo, { name = nextName() })
+						return Text.fill(Strings.orders.breakThroughTo, { name = QuestLook.nextName() })
 					elseif order.rewardKey == nil then
 						return ""
 					end
@@ -429,7 +313,7 @@ return function(props: Props): any
 				New("UITextSizeConstraint")({ MaxTextSize = layout.reward }),
 			}),
 		}),
-		flash,
+		QuestLook.flash(layout.radius),
 		Props.children(props),
 	}))
 end

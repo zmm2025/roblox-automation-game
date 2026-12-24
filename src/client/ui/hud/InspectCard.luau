@@ -18,20 +18,22 @@ local New = require("../New")
 local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
 local Pressable = require("../components/Pressable")
 local Shape = require("../components/Shape")
+local Store = require("../../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Theme = require("../Theme")
+local UpgradeLine = require("./UpgradeLine")
 local UpgradeOffer = require("../../build/UpgradeOffer")
 local Viewport = require("../Viewport")
 
 -- In design pixels: it goes in a ScalingRoot. Narrow enough to sit at the left edge under the cash while building.
-local WIDTH = 300
+local WIDTH = UpgradeLine.CARD
 -- One in brief, over a picker on a phone: narrow enough to go between the tools and the longest quest cards.
 local BRIEF_WIDTH = 260
 local ICON = 40
 local LINE = 22
 local LINE_ICON = 20
 -- The room inside the card's edges.
-local ROOM = WIDTH - 20
+local ROOM = UpgradeLine.ROOM
 -- The words and numbers in a line of what goes in and comes out.
 local BEFORE_TEXT = 17
 local RATE_TEXT = 18
@@ -50,16 +52,10 @@ local function small(size: number): () -> number
 		return if Viewport.compact() then math.ceil(size * 1.2) else size
 	end
 end
--- The Upgrade button: as tall as a finger needs on a phone, after the scale above. Its key sits at its left, in this much
--- room before the arrow.
-local BUTTON = 62
-local KEY_ROOM = 26
--- The Pause button beside Upgrade, and the gap between them. With no Upgrade button, as while building, it sits beside
--- the name instead, this big, so the card has no row with nothing in it.
-local PAUSE = 52
-local GAP = 6
--- How wide the line under Upgrade's price may be, beside Pause, before its words are drawn smaller.
-local GIVES_ROOM = ROOM - PAUSE - GAP - 20 - KEY_ROOM - 42
+-- The words under "Upgrade".
+local givesText = small(UpgradeLine.TEXT)
+-- The Pause button sits beside Upgrade. With no Upgrade button, as while building, it sits beside the name instead, this
+-- big, so the card has no row with nothing in it.
 local HEAD_PAUSE = 46
 
 -- `offer` is what the Upgrade button offers, or nil for no button; `onUpgrade` is what pressing it does.
@@ -82,6 +78,37 @@ return function(
 	local function offerState(): UpgradeOffer.State?
 		local current = shownOffer()
 		return if current then current.state else nil
+	end
+	-- The words under "Upgrade": what the next Level changes, or why it can't be bought. Short of cash, the red price says
+	-- so and the line still says what it would give.
+	local function gives(): string
+		local current = shownOffer()
+		if current == nil then
+			return ""
+		end
+		return if current.state == "locked" and current.why then current.why else current.gives
+	end
+	-- Where the arrow and the words on the button go: by the room that the price leaves, and whether there is a key.
+	local function placed(): UpgradeLine.Place
+		local current = shownOffer()
+		local price = if current and current.state ~= "top" then NumberFormat.cash(current.price) else ""
+		return UpgradeLine.place({
+			title = Measure.text(Strings.build.offer.button, UpgradeLine.TITLE_TEXT),
+			price = Measure.text(price, UpgradeLine.TITLE_TEXT),
+			hasPause = pauseState() ~= nil,
+			hasKey = Store.inputMode() ~= "touch",
+		})
+	end
+	-- How tall Upgrade and Pause are: taller when those words take more than one line.
+	local function buttonHeight(): number
+		local size = givesText()
+		local words: { number } = {}
+		for _, word in string.split(gives(), " ") do
+			table.insert(words, Measure.text(word, size, "bodyHeavy"))
+		end
+		local space = Measure.text(" ", size, "bodyHeavy")
+		local lines = UpgradeLine.lines(words, space, placed().room)
+		return UpgradeLine.height(lines, size)
 	end
 	-- Pause beside the name: there is no Upgrade button for it to sit beside.
 	local function pauseInHead(): boolean
@@ -392,7 +419,13 @@ return function(
 	end
 
 	-- Pause and Resume: an icon only. Gold while it is paused, to say a press starts it again.
-	local function PauseButton(props: { Name: string, LayoutOrder: number, Size: UDim2, Visible: () -> boolean }): any
+	local function PauseButton(props: {
+		Name: string,
+		LayoutOrder: number,
+		Size: UDim2 | () -> UDim2,
+		icon: number,
+		Visible: () -> boolean,
+	}): any
 		return Pressable({
 			Name = props.Name,
 			LayoutOrder = props.LayoutOrder,
@@ -414,7 +447,7 @@ return function(
 				name = function()
 					return if pauseState() then "play" else "pause"
 				end,
-				size = math.floor(props.Size.Y.Offset * 0.5),
+				size = props.icon,
 				AnchorPoint = Vector2.new(0.5, 0.5),
 				Position = UDim2.fromScale(0.5, 0.5),
 			}),
@@ -565,6 +598,7 @@ return function(
 				Name = "Pause",
 				LayoutOrder = 3,
 				Size = UDim2.fromOffset(HEAD_PAUSE, HEAD_PAUSE),
+				icon = HEAD_PAUSE // 2,
 				Visible = pauseInHead,
 			}),
 		}),
@@ -574,7 +608,9 @@ return function(
 			Name = "Buttons",
 			LayoutOrder = 100,
 			BackgroundTransparency = 1,
-			Size = UDim2.new(1, 0, 0, BUTTON),
+			Size = function()
+				return UDim2.new(1, 0, 0, buttonHeight())
+			end,
 			Visible = function()
 				return shownOffer() ~= nil
 			end,
@@ -582,7 +618,7 @@ return function(
 				FillDirection = Enum.FillDirection.Horizontal,
 				SortOrder = Enum.SortOrder.LayoutOrder,
 				HorizontalAlignment = Enum.HorizontalAlignment.Right,
-				Padding = UDim.new(0, GAP),
+				Padding = UDim.new(0, UpgradeLine.GAP),
 			}),
 			-- Upgrade, with its price and what it gives: pink like the Upgrade tool when it can be bought, plain when it
 			-- needs more cash or an unlock (a press then says why), and grey at the top Level.
@@ -592,9 +628,7 @@ return function(
 				-- D-pad Right presses it on a gamepad, so the HUD's selection never stops on it.
 				Selectable = false,
 				Size = function()
-					return if pauseState() ~= nil
-						then UDim2.new(1, -PAUSE - GAP, 0, BUTTON)
-						else UDim2.new(1, 0, 0, BUTTON)
+					return UDim2.new(1, if pauseState() ~= nil then -UpgradeLine.PAUSE - UpgradeLine.GAP else 0, 1, 0)
 				end,
 				radius = Theme.radius.medium,
 				lip = 5,
@@ -616,8 +650,8 @@ return function(
 					end
 				end,
 				New("UIPadding")({
-					PaddingLeft = UDim.new(0, 10),
-					PaddingRight = UDim.new(0, 10),
+					PaddingLeft = UDim.new(0, UpgradeLine.EDGE),
+					PaddingRight = UDim.new(0, UpgradeLine.EDGE),
 					PaddingTop = UDim.new(0, 4),
 					PaddingBottom = UDim.new(0, 4),
 				}),
@@ -637,11 +671,16 @@ return function(
 					name = "upgrade",
 					size = 34,
 					AnchorPoint = Vector2.new(0, 0.5),
-					Position = UDim2.new(0, KEY_ROOM, 0.5, 0),
+					Position = function()
+						return UDim2.new(0, placed().arrowAt or 0, 0.5, 0)
+					end,
+					Visible = function()
+						return placed().arrowAt ~= nil
+					end,
 				}),
 				Label({
 					Name = "Title",
-					size = 22,
+					size = UpgradeLine.TITLE_TEXT,
 					Text = function()
 						local current = shownOffer()
 						return if current and current.state == "top"
@@ -649,17 +688,21 @@ return function(
 							else Strings.build.offer.button
 					end,
 					TextXAlignment = Enum.TextXAlignment.Left,
-					Position = UDim2.fromOffset(KEY_ROOM + 42, 0),
+					Position = function()
+						return UDim2.fromOffset(placed().wordsAt, 0)
+					end,
 					-- Max Level has no line under it, so it takes the button's whole height and sits in the middle.
 					Size = function()
-						return UDim2.new(1, -KEY_ROOM - 42, if offerState() == "top" then 1 else 0.55, 0)
+						return if offerState() == "top"
+							then UDim2.new(1, -placed().wordsAt, 1, 0)
+							else UDim2.new(1, -placed().wordsAt, 0, UpgradeLine.TITLE)
 					end,
 				}),
 				Label({
 					Name = "Price",
-					size = 24,
+					size = UpgradeLine.TITLE_TEXT,
 					TextXAlignment = Enum.TextXAlignment.Right,
-					Size = UDim2.fromScale(1, 0.55),
+					Size = UDim2.new(1, 0, 0, UpgradeLine.TITLE),
 					Visible = function()
 						local current = shownOffer()
 						return current ~= nil and current.state ~= "top"
@@ -678,24 +721,20 @@ return function(
 				}),
 				Label({
 					Name = "Gives",
-					size = 15,
-					TextSize = small(15),
+					size = UpgradeLine.TEXT,
+					TextSize = givesText,
 					font = "bodyHeavy",
 					stroke = 2,
 					TextXAlignment = Enum.TextXAlignment.Left,
-					TextTruncate = Enum.TextTruncate.AtEnd,
-					-- Smaller rather than cut off, as "Level 3: 120 to 240/min" would be beside Pause.
-					shrink = GIVES_ROOM,
-					Position = UDim2.new(0, KEY_ROOM + 42, 0.55, 0),
-					Size = UDim2.new(1, -KEY_ROOM - 42, 0.45, 0),
-					Text = function()
-						local current = shownOffer()
-						if current == nil then
-							return ""
-						end
-						-- Short of cash, the red price says so and the line still says what it would give.
-						return if current.state == "locked" and current.why then current.why else current.gives
+					-- Never cut or drawn smaller: on to another line, which buttonHeight leaves room for.
+					TextWrapped = true,
+					Position = function()
+						return UDim2.fromOffset(placed().wordsAt, UpgradeLine.TITLE)
 					end,
+					Size = function()
+						return UDim2.new(1, -placed().wordsAt, 1, -UpgradeLine.TITLE)
+					end,
+					Text = gives,
 					color = function()
 						return if offerState() == "locked" then Theme.colors.short else Theme.colors.white
 					end,
@@ -705,7 +744,8 @@ return function(
 			PauseButton({
 				Name = "Pause",
 				LayoutOrder = 2,
-				Size = UDim2.fromOffset(PAUSE, BUTTON),
+				Size = UDim2.new(0, UpgradeLine.PAUSE, 1, 0),
+				icon = UpgradeLine.BUTTON // 2,
 				Visible = function()
 					return pauseState() ~= nil
 				end,

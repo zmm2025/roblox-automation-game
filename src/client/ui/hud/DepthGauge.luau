@@ -43,6 +43,7 @@ local REGULAR = {
 	footGap = 8,
 	footIcon = 22,
 	footText = 15,
+	footWords = 17,
 	radius = 18,
 	rim = 34,
 	rimText = 17,
@@ -58,6 +59,7 @@ local COMPACT = {
 	footGap = 0,
 	footIcon = 28,
 	footText = 13,
+	footWords = 13,
 	radius = 12,
 	rim = 0,
 	rimText = 0,
@@ -99,6 +101,21 @@ return function(props: Props): any
 	local function recoreFirst(): boolean
 		local order = Store.order()
 		return order ~= nil and order.recore == true
+	end
+
+	-- What the foot says once the quests are done, or "" until then.
+	local function footLabel(): string
+		if recoreFirst() then
+			-- After the finale nothing waits for it.
+			local order = Store.order()
+			local isNeeded = order ~= nil and order.nextLayer ~= nil
+			return if isNeeded then Strings.hud.depthGauge.recoreNeeded else Strings.hud.recore
+		end
+		return if done() then Strings.hud.depthGauge.questsDone else ""
+	end
+	-- Whether that is more than one word, so two lines. The foot has no room for them and an icon, and they say more.
+	local function isLong(): boolean
+		return string.find(footLabel(), " ", 1, true) ~= nil
 	end
 
 	local barRoom = 8
@@ -157,28 +174,29 @@ return function(props: Props): any
 				size = layout.footIcon,
 				-- On a phone the foot has room for the icon or the words, not both.
 				Visible = function()
-					return not props.compact or not done()
+					return not done() or not (props.compact or isLong())
 				end,
 				LayoutOrder = 1,
 				New("UIScale")({ Motion.popWhen(Store.coreCharge, 1.2) }),
 			}),
 			Label({
-				Text = function()
-					if recoreFirst() then
-						-- After the finale nothing waits for it.
-						local order = Store.order()
-						local isNeeded = order ~= nil and order.nextLayer ~= nil
-						return if isNeeded then Strings.hud.depthGauge.recoreNeeded else Strings.hud.recore
-					end
-					return if done() then Strings.hud.depthGauge.questsDone else ""
-				end,
+				Text = footLabel,
 				Visible = done,
 				size = layout.footText,
 				fit = true,
 				TextWrapped = true,
-				Size = if props.compact then UDim2.fromScale(1, 1) else UDim2.new(1, 0, 0, layout.footText * 2 + 2),
+				-- As tall as the one line under the icon, or all of the room with no icon.
+				Size = function()
+					return if props.compact or isLong()
+						then UDim2.fromScale(1, 1)
+						else UDim2.new(1, 0, 0, layout.footText + 2)
+				end,
 				LayoutOrder = 2,
-				New("UITextSizeConstraint")({ MaxTextSize = layout.footText }),
+				New("UITextSizeConstraint")({
+					MaxTextSize = function()
+						return if isLong() then layout.footWords else layout.footText
+					end,
+				}),
 			}),
 		}),
 		-- How far through the layer's quests.

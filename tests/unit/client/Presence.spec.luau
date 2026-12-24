@@ -1,5 +1,6 @@
 --!strict
 
+local NoticeTurn = require("../../../src/client/state/NoticeTurn")
 local Presence = require("../../../src/client/state/Presence")
 local harness = require("../../harness")
 
@@ -35,11 +36,12 @@ describe("whether the player is there", function()
 		Presence.input(presence, 10)
 		expect(Presence.here(presence, 70)).toBe(true)
 		-- So a reward card that lands as they watch runs its time out and makes way for what waits behind it.
-		local left = 7
+		local time = NoticeTurn.time(7)
+		local isOver = false
 		for now = 70, 78, 0.25 do
-			left = Presence.countdown(left, 0.25, Presence.here(presence, now), false)
+			isOver = isOver or NoticeTurn.pass(time, 0.25, true, Presence.here(presence, now))
 		end
-		expect(left <= 0).toBe(true)
+		expect(isOver).toBe(true)
 	end)
 
 	it("can be held either way, for testing", function()
@@ -51,27 +53,30 @@ describe("whether the player is there", function()
 	end)
 end)
 
-describe("something waiting to be seen", function()
-	it("counts down only while the player is there and nothing covers it", function()
-		expect(Presence.countdown(7, 0.25, true, false)).toBe(6.75)
-		expect(Presence.countdown(7, 0.25, false, false)).toBe(7)
-		expect(Presence.countdown(7, 0.25, true, true)).toBe(7)
+describe("a card waiting to be seen", function()
+	it("counts down only while the player is there and it has the place", function()
+		local time = NoticeTurn.time(7)
+		NoticeTurn.pass(time, 0.25, true, true)
+		expect(time.left).toBe(6.75)
+		NoticeTurn.pass(time, 0.25, true, false)
+		expect(time.left).toBe(6.75)
+		NoticeTurn.pass(time, 0.25, false, true)
+		expect(time.left).toBe(6.75)
 	end)
 
 	it("waits however long the player is away, then still gets its full time", function()
 		local presence = Presence.new(0)
-		local left = 7
+		local time = NoticeTurn.time(7)
 		-- A reward lands three minutes after the player last did anything, and they are gone for ten more.
 		for now = 180, 780, 0.25 do
-			left = Presence.countdown(left, 0.25, Presence.here(presence, now), false)
+			expect(NoticeTurn.pass(time, 0.25, true, Presence.here(presence, now))).toBe(false)
 		end
-		expect(left).toBe(7)
+		expect(time.left).toBe(7)
 		Presence.input(presence, 781)
 		local now = 781
-		while left > 0 do
+		repeat
 			now += 0.25
-			left = Presence.countdown(left, 0.25, Presence.here(presence, now), false)
-		end
+		until NoticeTurn.pass(time, 0.25, true, Presence.here(presence, now))
 		expect(now - 781).toBe(7)
 	end)
 end)

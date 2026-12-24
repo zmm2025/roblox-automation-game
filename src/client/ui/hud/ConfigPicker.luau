@@ -45,7 +45,7 @@ return function(props: Props): any
 	local edge = PickerLayout.edge(props.compact)
 	local bar = HudLayout.of(props.compact).bar
 	local function size(): (number, number)
-		return PickerLayout.size(props.compact, kindOf() == "sorter")
+		return PickerLayout.size(props.compact, if kindOf() == "tube" then #Visuals.channels else nil)
 	end
 
 	-- One choice. `face` is what goes on it.
