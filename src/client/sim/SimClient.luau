@@ -77,6 +77,8 @@ local plots: { [number]: Plot } = {}
 -- The tick being shown, with a fraction for the way to the next.
 local playhead: number? = nil
 local startedAt = 0
+-- When the server last sent something about a tick, on os.clock().
+local heardAt = 0
 local rangeCheckedAt = 0
 local resyncs = 0
 
@@ -86,6 +88,7 @@ end
 
 -- How late the server's news of a tick is, in ticks.
 local function noteAge(tick: number)
+	heardAt = os.clock()
 	local estimate = clock:estimate(workspace:GetServerTimeNow())
 	if estimate and os.clock() >= startedAt + SETTLE_SECONDS then
 		delay:observe(estimate - tick)
@@ -317,6 +320,11 @@ function SimClient.hasRun(plotIndex: number, tick: number): boolean
 	local plot = plots[plotIndex]
 	local mirror = plot and plot.mirror
 	return mirror ~= nil and mirror:hasRun(tick)
+end
+
+-- How long ago the server last sent something. It sends its clock every second.
+function SimClient.silence(): number
+	return os.clock() - heardAt
 end
 
 -- For the debug overlay and tests.
