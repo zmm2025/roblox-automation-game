@@ -88,6 +88,10 @@ local dragTouch: InputObject? = nil
 local moveTouch: InputObject? = nil
 local pinned: { floor: number, x: number, z: number }? = nil
 local touchPoint = Vector2.zero
+-- When the finger that is dragging last began or moved. One that is down keeps moving, if only by a pixel, so after this
+-- long without it has most likely been lifted without Roblox saying so.
+local touchAt = 0
+local LOST_SECONDS = 1.5
 local touches: { [InputObject]: { at: number, from: Vector2 } } = {}
 
 -- What clicking would do, and what that was worked out from.
@@ -870,12 +874,11 @@ local function touchBegan(input: InputObject, isTaken: boolean)
 		return
 	end
 	touches[input] = { at = os.clock(), from = point }
-	if Aim.isOverStick(point) then
+	local before = dragTouch or moveTouch
+	if Aim.isOverStick(point) or (before and os.clock() - touchAt < LOST_SECONDS) then
 		return
 	end
-	local before = dragTouch or moveTouch
 	if before then
-		-- It may have been lifted without Roblox saying so. The newest finger is the one that counts.
 		touches[before] = nil
 		letGo()
 	end
@@ -903,6 +906,7 @@ local function touchBegan(input: InputObject, isTaken: boolean)
 	if dragTouch or moveTouch then
 		dragFor = dragKey(floor)
 		touchPoint = point
+		touchAt = os.clock()
 		-- So that dragging something across the screen doesn't turn the camera too.
 		CameraHold.take("drag")
 	end
@@ -911,6 +915,7 @@ end
 local function touchMoved(input: InputObject)
 	if input == dragTouch or input == moveTouch then
 		touchPoint = Aim.touch(input)
+		touchAt = os.clock()
 	end
 end
 
