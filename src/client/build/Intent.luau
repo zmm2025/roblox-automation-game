@@ -67,6 +67,7 @@ export type Drag = { x: number, z: number, sideways: boolean }
 local Reason = Placement.Reason
 -- The same as the server's.
 local CANNOT_AFFORD = "CannotAfford"
+local FLOOR_FULL = "FloorFull"
 local NOT_UNLOCKED = "NotUnlocked"
 local BAD_TIER = "BadTier"
 -- Belts are only upgraded in the shop.
@@ -113,10 +114,13 @@ end
 -- Works out the price, once the commands are known.
 local function settle(intent: Intent, hand: Hand)
 	local scratch = Orders.preview()
+	local isFull = false
 	if scratch then
-		intent.price = Quote.run(scratch, intent.commands)
+		intent.price, isFull = Quote.run(scratch, intent.commands)
 	end
-	if intent.reason == Reason.Ok and intent.price > 0 and intent.price > hand.cash then
+	if intent.reason == Reason.Ok and isFull then
+		intent.reason = FLOOR_FULL
+	elseif intent.reason == Reason.Ok and intent.price > 0 and intent.price > hand.cash then
 		intent.reason = CANNOT_AFFORD
 	end
 end
