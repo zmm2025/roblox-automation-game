@@ -27,7 +27,7 @@ node tools/studio/cli.mjs <command> [--studio <id|name>] [--timeout <ms>]
 | `call <tool> [JSON \| @file \| -]` | Calls any Studio tool. `studio_id` is filled in. |
 | `tools` | Lists the tools `call` can use. |
 | `test-multiplayer --players N [--args JSON] [--title]` | Runs a server and N clients, hidden and silent. See [Multiplayer tests](#multiplayer-tests). |
-| `align [--tolerance px] [--out x.json]` | Lists every icon and label in the playtest that is off the centre line it should share, every outline cut off by a list or anything else that clips, and every outline a list's fade is painted over. See [Checking alignment](#checking-alignment). |
+| `align [--tolerance px] [--out x.json]` | Lists every icon and label in the playtest that is off the centre line it should share or draws past the edge of the button, card or panel it is on, every outline cut off by a list or anything else that clips, and every outline a list's fade is painted over. See [Checking alignment](#checking-alignment). |
 | `contrast [--out x.json]` | Lists every label and icon in the playtest that is hard to see against what is behind it, with both colours and their contrast. See [Checking contrast](#checking-contrast). |
 | `phone [screens] [--size WxH] [--now] [--out x.json]` | Lists the buttons and words that are too small on a phone, screen by screen. See [Checking a phone](#checking-a-phone). |
 | `hold [--stop]` | Keeps the connection to Studio open. Other commands start this in the background by themselves. |
@@ -197,6 +197,15 @@ Outlines cut off at 1 edge, of 98 outlines in something that clips, with 1 list 
 ```
 
 A list cuts rows at its ends while it is part way, so every list on the screen is scrolled to its start and to its end, where that end's edge counts, and is then put back. The sides always count. At both ends it also looks for a fade (`ScrollBox`'s `FadeTop` and `FadeBottom`) painted over an outline: past the rounded edge of a window it is in, or over anything outlined beside its list. Lists that scroll are made with `ScrollBox`, which leaves the room; `node scripts/ui-clips.mjs` (part of `check.mjs`) fails on one that isn't, and on anything else that clips without a `-- clip:` reason.
+
+Last, it lists every word and icon that draws more than a pixel past the edge of what it is on: the nearest thing round it that has a fill or an outline, with a button's lip counted as part of the button. It goes by the ink, without outlines, and only by what a list shows of it. When it finds any it measures again a second later and keeps the ones still there, so that something popping up doesn't count:
+
+```
+Hud.….DepthGauge.Charge.Words.Icon: 1.7 px past the top edge of Hud.….DepthGauge.Charge
+1 past the edge of what they are on, of 42 words and icons on something.
+```
+
+Something that is meant to stand over an edge is marked in the code with `OverEdge.mark()` (`src/client/ui/components`). A count badge or a keycap needs no mark: it has a fill of its own, so its words are on it.
 
 [align.luau](align.luau) measures, inside Studio, and [align.mjs](align.mjs) decides; `--out` saves what was measured.
 

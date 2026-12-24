@@ -31,7 +31,7 @@ local function find(inside: any, name: string): any
 end
 
 -- The choices of a picked building, in order, on the deepest layer, where there are the most.
-local function choicesOf(compact: boolean, typeId: string, config: number): ({ any }, any)
+local function choicesOf(compact: boolean, typeId: string, config: number): ({ any }, any, any)
 	local ui = uikit.new(STUBS)
 	local Store = ui.load("src/client/state/Store")
 	local ConfigPicker = ui.load("src/client/ui/hud/ConfigPicker")
@@ -52,7 +52,7 @@ local function choicesOf(compact: boolean, typeId: string, config: number): ({ a
 	table.sort(choices, function(a, b)
 		return a.LayoutOrder < b.LayoutOrder
 	end)
-	return choices, ui
+	return choices, ui, gui
 end
 
 describe("a picker's choices", function()
@@ -98,6 +98,18 @@ describe("a picker's choices", function()
 				local face = look.button + find(choice, "Face").Size.Y.Offset
 				expect(ring.Size.Y.Offset <= face - 4).toBe(true)
 			end
+		end)
+
+		it(`stand in the middle of a Cargo Tube's panel, with no empty place beside them, on {where}`, function()
+			local choices, _, gui = choicesOf(compact, "tube_in", 1)
+			local row = (#choices - 1) * look.gap
+			for _, choice in choices do
+				row += choice.Size.X.Offset
+			end
+			local left = look.pad + PickerLayout.edge(compact)
+			local right = find(gui, "ConfigPicker").Size.X.Offset - left - row
+			-- But for the little there is to spare.
+			expect(right >= left and right - left <= 2).toBe(true)
 		end)
 
 		it(`have the chosen one, and no other, over those beside it, on {where}`, function()

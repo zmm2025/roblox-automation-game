@@ -5,7 +5,19 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { TOLERANCE, describe, describeCovered, describeCuts, findCovered, findCuts, findFaults, read } from "./align.mjs";
+import {
+	TOLERANCE,
+	describe,
+	describeCovered,
+	describeCuts,
+	describeSpills,
+	findCovered,
+	findCuts,
+	findFaults,
+	findSpills,
+	lastingSpills,
+	read,
+} from "./align.mjs";
 import { StudioError, sleep } from "./client.mjs";
 import { describeFaint, findFaint } from "./contrast.mjs";
 import { LeftAloneError, leaveOwnersStudioAlone } from "./desktop.mjs";
@@ -290,7 +302,14 @@ const commands = {
 			console.log(describeCuts(cuts, measured.outlines));
 			const covered = findCovered(measured);
 			console.log(describeCovered(covered, measured.outlines));
-			if (result.faults.length + cuts.length + covered.length > 0) process.exitCode = 1;
+			let spills = findSpills(measured);
+			if (spills.length > 0) {
+				// Once more, once whatever was popping up has had time to stop.
+				await sleep(SETTLE_MS);
+				spills = lastingSpills(spills, findSpills(read(await session.luau(script, "Client"))));
+			}
+			console.log(describeSpills(spills, measured.spills));
+			if (result.faults.length + cuts.length + covered.length + spills.length > 0) process.exitCode = 1;
 		},
 	},
 
