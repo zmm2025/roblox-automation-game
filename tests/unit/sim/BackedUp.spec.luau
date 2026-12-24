@@ -6,7 +6,7 @@ local harness = require("../../harness")
 local simkit = require("../../simkit")
 
 local describe, it, expect = harness.describe, harness.it, harness.expect
-local S = simkit.S
+local E, S = simkit.E, simkit.S
 local put = simkit.put
 
 -- A drill on a belt into a Forge, which sells what it makes. `drill` and `forge` are their tiers.
@@ -101,5 +101,91 @@ describe("what waits at a machine for good", function()
 		world:apply(1, { kind = "ClearBelt", id = simkit.id(world, 12, 5), whole = true })
 		simkit.steps(world, 200)
 		expect(said(world)).toBe("")
+	end)
+
+	-- A drill whose belt ends in a Sorter or a Splitter, with one machine in front of that and something at its side.
+	local function parted(item: string, part: string, config: number?, front: string, side: { any }): Sim.World
+		return simkit.world(
+			simkit.content({ { x = 11, z = 0, item = item } }),
+			simkit.join({
+				put("drill", 11, 0, S, { tier = 3 }),
+				put("belt", 12, 2, S, { tier = 3 }),
+				put("belt", 12, 3, S, { tier = 3 }),
+				put("belt", 12, 4, S, { tier = 3 }),
+				put(part, 12, 5, S, { config = config, tier = 3 }),
+				put(front, 12, 6, S),
+			}, side)
+		)
+	end
+
+	-- What is said to wait for good at any time in a while, and how often something does wait there.
+	local function saidIn(world: Sim.World): (string, number)
+		local lane = world.plots[1].byId[simkit.id(world, 12, 5)].lanes[1]
+		local waits, seen = 0, {} :: { [string]: boolean }
+		for _ = 1, 600 do
+			local before = lane.n > 0 and lane.pos[1] == lane.length
+			simkit.steps(world, 1)
+			waits += if before and lane.n > 0 and lane.pos[1] == lane.length then 1 else 0
+			seen[said(world)] = true
+		end
+		local list: { string } = {}
+		for each in seen do
+			table.insert(list, each)
+		end
+		table.sort(list)
+		return table.concat(list, " or "), waits
+	end
+
+	local GEODE = 5
+	local function busyForge(): { any }
+		return { put("forge", 13, 4, E), put("portal", 15, 4, S) }
+	end
+
+	-- The step to clear it came up again and again on lines that worked.
+	it("isn't what a Sorter sends to a busy machine at its side", function()
+		local list, waits = saidIn(parted("ore", "sorter", GEODE, "cracker", busyForge()))
+		expect(list).toBe("")
+		expect(waits > 100).toBe(true)
+		-- With no machine there, it does.
+		local world = parted("ore", "sorter", GEODE, "cracker", {})
+		simkit.steps(world, 200)
+		expect(said(world)).toBe("true ore false")
+	end)
+
+	it("isn't what a Splitter can still send another way", function()
+		local list, waits = saidIn(parted("ore", "splitter", nil, "cracker", busyForge()))
+		expect(list).toBe("")
+		expect(waits > 100).toBe(true)
+		-- Bars that a Crafter has all it holds of, with a way past it, and then without.
+		local world = parted("bar", "splitter", nil, "assembler", { put("belt", 13, 5, E), put("portal", 14, 4, S) })
+		expect((saidIn(world))).toBe("")
+		world:apply(1, { kind = "Remove", id = simkit.id(world, 13, 5) })
+		simkit.steps(world, 200)
+		expect(said(world)).toBe("true bar true")
+	end)
+
+	it("is what a building has of what is asked for, on its way or being made", function()
+		local world = line(1, 1)
+		simkit.steps(world, 200)
+		local belt, forge = simkit.id(world, 12, 5), simkit.id(world, 12, 6)
+		local function ever(id: number, item: string): boolean
+			local found = false
+			for _ = 1, 40 do
+				simkit.steps(world, 1)
+				found = found or world:carries(1, id, { [item] = true }) == item
+			end
+			return found
+		end
+		expect(ever(belt, "ore")).toBe(true)
+		expect(ever(belt, "bar")).toBe(false)
+		expect(ever(forge, "bar")).toBe(true)
+		expect(ever(simkit.id(world, 12, 8), "bar")).toBe(true)
+		expect(world:carries(1, 9_999, { ore = true })).toBe(nil)
+	end)
+
+	it("is said once for a Splitter that two machines refuse", function()
+		local world = parted("ore", "splitter", nil, "cracker", { put("cracker", 13, 4, E) })
+		simkit.steps(world, 200)
+		expect(said(world)).toBe("true ore false")
 	end)
 end)

@@ -2,7 +2,6 @@
 
 local Content = require("../../../src/shared/content/Content")
 local Remembered = require("../../../src/shared/rules/Remembered")
-local Strings = require("../../../src/shared/content/Strings")
 local harness = require("../../harness")
 
 local describe, it, expect = harness.describe, harness.it, harness.expect
@@ -29,6 +28,10 @@ describe("Remembered", function()
 		expect(Remembered.isTold(state, "first_vein")).toBe(false)
 		expect(Remembered.isSayable("travel")).toBe(true)
 		expect(Remembered.isSayable("boost_recipe_double_crown")).toBe(false)
+		-- The tips that name something count apart for each.
+		expect(Remembered.isSayable("shop_upgrade_core_boost")).toBe(true)
+		expect(Remembered.isSayable("upgrade_part_forge")).toBe(true)
+		expect(Remembered.isSayable("upgrade_part_belt")).toBe(false)
 	end)
 
 	it("keeps only ids from the content tables, once each, and a floor there is", function()
@@ -73,18 +76,16 @@ describe("Remembered", function()
 		expect(saved).toEqual({ hotbar = { "belt" }, told = { "travel" }, floor = 2 })
 	end)
 
-	-- network.blink sends each id as string(..32), the told list as [..64] and the Build bar as [..16]: one id too long
+	-- network.blink sends each id as string(..32), the told list as [..96] and the Build bar as [..16]: one id too long
 	-- and nothing is saved, and a full told list would let a first-time note come back.
 	it("has room for every note, tip and building id, and sends each whole", function()
 		local count = 0
-		for _, words in { Strings.tutorial, Strings.tips } :: { any } do
-			for id in words do
-				count += 1
-				expect(#id <= 32).toBe(true)
-			end
+		for id in Remembered.SAYABLE do
+			count += 1
+			expect(#id <= 32).toBe(true)
 		end
 		expect(count <= Remembered.MOST_TOLD).toBe(true)
-		expect(Remembered.MOST_TOLD <= 64).toBe(true)
+		expect(Remembered.MOST_TOLD <= 96).toBe(true)
 		expect(Remembered.MOST_SLOTS <= 16).toBe(true)
 		for _, def in Content.buildings do
 			expect(#def.id <= 32).toBe(true)

@@ -76,6 +76,10 @@ export type Options = {
 	paused: { [number]: boolean }?,
 	-- What has something waiting at its end that can't go on, whatever is joined up. By building.
 	stuck: { [any]: Jam }?,
+	-- What to follow, by the building it is in, in place of all that is dug.
+	only: { { building: Building, item: string } }?,
+	-- What is held up to begin with, by Supply.lane.
+	held: { [any]: boolean }?,
 	-- Called wherever it may stop for a while, and may yield. See Slices.
 	rest: (() -> ())?,
 }
@@ -205,8 +209,14 @@ local function follow(
 		end
 	end
 
+	local only = options.only
+	if only then
+		for _, each in only do
+			add(each.building, each.item, nil, nil)
+		end
+	end
 	for _, drill in drills do
-		if not (options.paused and options.paused[drill.id]) then
+		if only == nil and not (options.paused and options.paused[drill.id]) then
 			for _, item in Feeds.digs(preview, drill) do
 				make(drill, item)
 			end
@@ -296,10 +306,16 @@ local function heldIn(run: Run, options: Options): { [any]: boolean }
 			table.insert(queue, node)
 		end
 	end
+	local function rest()
+		if options.rest then
+			options.rest()
+		end
+	end
 	for _, node in run.nodes do
 		node.open = false
 	end
 	for _, node in run.nodes do
+		rest()
 		for _, to in node.on do
 			local list = from[to] or {}
 			from[to] = list
@@ -335,9 +351,7 @@ local function heldIn(run: Run, options: Options): { [any]: boolean }
 				end
 			end
 		end
-		if options.rest then
-			options.rest()
-		end
+		rest()
 	end
 	local held: { [any]: boolean } = {}
 	for _, node in run.nodes do
@@ -345,6 +359,7 @@ local function heldIn(run: Run, options: Options): { [any]: boolean }
 			held[Supply.lane(node)] = true
 		end
 	end
+	rest()
 	return held
 end
 
@@ -362,11 +377,14 @@ function Supply.of(preview: Preview.Preview, options: Options?): Supply
 			table.insert(list, building)
 		end
 	end)
+	if with.rest then
+		with.rest()
+	end
 	-- As buildings come in no particular order.
 	table.sort(drills, function(a, b)
 		return a.id < b.id
 	end)
-	local held: { [any]: boolean } = {}
+	local held: { [any]: boolean } = if with.held then table.clone(with.held) else {}
 	local joined = follow(preview, drills, catchers, held, with)
 	local running = joined
 	while true do

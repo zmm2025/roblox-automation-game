@@ -8,12 +8,14 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Advice = require(script.Parent.Advice)
 local Aim = require(script.Parent.Parent.build.Aim)
 local Bottleneck = require(script.Parent.Bottleneck)
 local BuildMode = require(script.Parent.Parent.build.BuildMode)
 local Content = require(ReplicatedStorage.Shared.content.Content)
 local Cues = require("../play/Cues")
 local EventChip = require("../ui/hud/EventChip")
+local FactoryView = require(script.Parent.Parent.factory.FactoryView)
 local Feeds = require(script.Parent.Parent.build.Feeds)
 local FloorProps = require(script.Parent.Parent.factory.FloorProps)
 local Flow = require(script.Parent.Flow)
@@ -21,6 +23,7 @@ local Kinds = require(script.Parent.Parent.factory.Kinds)
 local Leads = require(script.Parent.Leads)
 local Machines = require(script.Parent.Parent.factory.Machines)
 local Mend = require(script.Parent.Mend)
+local Nudges = require("../state/Nudges")
 local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
 local Orders = require(script.Parent.Parent.build.Orders)
 local Pace = require(script.Parent.Pace)
@@ -36,7 +39,6 @@ local Remembered = require("../state/Remembered")
 local Reveals = require("../play/Reveals")
 local Settings = require(ReplicatedStorage.Shared.rules.Settings)
 local Sources = require(ReplicatedStorage.Shared.rules.Sources)
-local Spotlight = require(script.Parent.Spotlight)
 local Stalled = require(script.Parent.Stalled)
 local Steps = require(script.Parent.Steps)
 local Store = require("../state/Store")
@@ -44,7 +46,6 @@ local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Text = require(ReplicatedStorage.Shared.util.Text)
 local Tips = require("../state/Tips")
 local Trace = require(script.Parent.Trace)
-local Upgrades = require(ReplicatedStorage.Shared.rules.Upgrades)
 local Veins = require("../play/Veins")
 local Wording = require("../ui/Wording")
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
@@ -60,8 +61,6 @@ local STEP_SECONDS = 0.15
 local LOOK_SECONDS = 0.5
 
 local FLOOR = Steps.LAYER
--- The upgrades a tip suggests, in this order.
-local OFFERS = { "pickaxe_power", "core_boost" }
 
 -- The buttons that go in place of {key}.
 local ACTIONS: { [string]: string } = {
@@ -96,16 +95,14 @@ local shownValues: Values = {}
 -- And what it does, if it gets a stopped quest going.
 local shownFix: Mend.Fix? = nil
 
--- How long the layer numbers are suggested, and how long the guide has had nothing to say before they are.
-local TRAVEL_SECONDS = 8
-local TRAVEL_IDLE_SECONDS = 3
-
 -- What has been worked out from the buildings. That goes for where the arrow is, too: once for each step, so that it stays
 -- put while the player moves about or looks away, and again only when the step, or what is built, changes.
 local places = Places.new(SEARCH_SECONDS)
 
 -- What gets a quest to sell something going again, once it has stopped.
 local stalled = Stalled.new(SEARCH_SECONDS)
+-- Whether the last refresh asked for what gets the quest going again.
+local isMendAsked = false
 
 -- Until when a press on the quest card is pointing at what's holding it up.
 local trackUntil = 0
@@ -149,23 +146,6 @@ local function countOf(preview: Preview.Preview, typeId: string): number
 		end
 	end)
 	return count
-end
-
--- Whether an upgrade can be bought now.
-local function canBuy(id: string): boolean
-	local funds = { cash = Store.cash(), sparks = Store.sparks() }
-	return Upgrades.canBuy(Store.upgrades(), id, funds, { tracks = Store.tracks() } :: any)
-end
-
--- An upgrade they can pay for, if they've never bought one.
-local function offer(): string?
-	local levels = Store.upgrades()
-	for _, id in OFFERS do
-		if (levels[id] or 1) == 1 and canBuy(id) then
-			return id
-		end
-	end
-	return nil
 end
 
 -- The Crafter recipe that makes an item, and the names of what goes in, for the step that feeds one.
@@ -588,10 +568,10 @@ for _, recipe in Content.recipes do
 end
 
 -- A Drill on a floor whose output has been jammed for a while by a machine that can't keep up: what to suggest, and the
--- item it waits for.
-local function bottleneckTip(plotIndex: number, preview: Preview.Preview, floor: number): (string?, Values)
+-- kind of machine.
+local function bottleneckTip(plotIndex: number, preview: Preview.Preview, floor: number): (string?, string?)
 	local found: string? = nil
-	local values: Values = {}
+	local kind: string? = nil
 	local canSplit = Store.unlocks().splitter == true
 	preview:each(function(building)
 		if found or building.floor ~= floor or Kinds.of[building.typeId] ~= "drill" or building.id < 0 then
@@ -610,7 +590,7 @@ local function bottleneckTip(plotIndex: number, preview: Preview.Preview, floor:
 						and Kinds.of[there.typeId] == "machine"
 					then Machines.watchOf(plotIndex, there.id)
 					else nil
-				local advice = seen
+				local held = seen
 					and Bottleneck.advice({
 						jammedTicks = watch.held,
 						busy = seen.busy,
@@ -618,25 +598,25 @@ local function bottleneckTip(plotIndex: number, preview: Preview.Preview, floor:
 						mixes = MIXES[there.typeId] == true,
 						canSplit = canSplit,
 					})
-				if seen and advice then
-					found = advice
-					values.part = Wording.building(there.typeId)
-					local item = seen.item
-					if item then
-						values.item = Wording.many(item)
-					end
+				if held then
+					found, kind = held, there.typeId
 				end
 			end
 		end
 	end)
-	return found, values
+	return found, kind
 end
 
 local lookForBottleneck = Bottleneck.looker()
 
 -- The same, looked for once a second, and at once when something is built, the player goes to another floor or a Splitter
 -- is unlocked.
-local function bottleneckNow(now: number, plotIndex: number, preview: Preview.Preview, floor: number): (string?, Values)
+local function bottleneckNow(
+	now: number,
+	plotIndex: number,
+	preview: Preview.Preview,
+	floor: number
+): (string?, string?)
 	local key = `{plotIndex} {floor} {Store.unlocks().splitter == true} {builtKey(preview)}`
 	return lookForBottleneck(now, key, function()
 		return bottleneckTip(plotIndex, preview, floor)
@@ -744,9 +724,8 @@ end
 
 -- Showing it ----------------------------------------------------------------------------------------------------------
 
--- The guide's tip that is up, if any, and with what: it goes once the suggestion no longer fits. See Tips.
+-- The key of the guide's tip that is up or waiting, if any: it goes once it no longer fits. See Tips.
 local tipShown: string? = nil
-local tipValues = ""
 
 local function endTip()
 	if tipShown then
@@ -756,15 +735,24 @@ local function endTip()
 end
 
 -- Asks for a tip, or none, in place of the one that is up.
-local function showTip(id: string?, values: Values?)
-	local key = if values then table.concat({ values.part or "", values.item or "", values.name or "" }, "|") else ""
-	if id ~= tipShown or key ~= tipValues then
+local function showTip(want: Advice.Want?)
+	local key = want and want.key
+	if key ~= tipShown then
 		endTip()
+		tipShown = key
 	end
-	if id then
-		tipShown = id
-		tipValues = key
-		Tips.show(id, values)
+	if want then
+		local name = want.name
+		local values: Values = {}
+		if name then
+			-- The words have one or the other.
+			if want.words == "shop_upgrade" then
+				values.name = Wording.upgrade(name)
+			else
+				values.part = Wording.building(name)
+			end
+		end
+		Tips.show(want.words, values, nil, want.key)
 	end
 end
 
@@ -787,11 +775,17 @@ local ON_LINE: { [string]: boolean } = {
 -- The cell that such a step points at, while the line says it.
 local lineCell: { floor: number, x: number, z: number }? = nil
 
-local function nothing()
+-- Nothing is asked of the player: no line and no arrow. That is when a tip has its time, so it isn't touched.
+local function clear()
 	lineCell = nil
 	places:unmark()
 	Pointer.show(nil)
 	Store.setGuide(nil, nil)
+end
+
+-- Not the time for any of it: no line, no arrow and no tip.
+local function nothing()
+	clear()
 	endTip()
 end
 
@@ -899,71 +893,63 @@ end
 
 -- Tips ----------------------------------------------------------------------------------------------------------------
 
--- Once a second layer is open, the numbers on the right that go to each are suggested, once ever (state/Remembered):
--- the first time there has been nothing else to suggest for a moment.
-local travelDone = false
-local travelSince: number? = nil
-local travelUntil = 0
+local advice = Advice.new()
 
-local function travelTip(now: number): boolean
-	if travelDone or Store.deepestFloor() < 2 or Remembered.isTold("travel") then
-		return false
-	elseif travelUntil > 0 then
-		if now >= travelUntil then
-			travelDone = true
-			Remembered.tell("travel")
-			return false
-		end
-		return true
-	end
-	local _, floor = Aim.standing()
-	if Store.screen() ~= nil or Store.buildActive() or floor == nil then
-		travelSince = nil
-		return false
-	end
-	travelSince = travelSince or now
-	if now - (travelSince :: number) >= TRAVEL_IDLE_SECONDS then
-		travelUntil = now + TRAVEL_SECONDS
-		return true
-	end
-	return false
+-- The buildings that are there, by kind and floor. Looked at again only when something is built.
+local function builtNow(preview: Preview.Preview): Advice.Built
+	return places:of("levels", function(): Advice.Built
+		local built: Advice.Built = {}
+		preview:each(function(building)
+			if building.id >= 0 then
+				Advice.add(built, building.typeId, building.floor, building.tier)
+			end
+		end)
+		return built
+	end)
 end
 
--- The one thing worth suggesting now, if any, as a tip (Strings.tips) and what to fill it with: a machine that holds a
--- line up, a building a quest has just let go up a Level, an upgrade on sale, or the way between layers. Never the same
--- as the step.
-local function pickTip(now: number, plotIndex: number, preview: Preview.Preview, step: Steps.Step?): (string?, Values?)
+-- Whether nothing is asked of the player and nothing else is going on, so that a tip has their eye.
+local function isQuiet(step: Steps.Step?, standingOn: number?): boolean
+	return step == nil
+		and standingOn ~= nil
+		and Remembered.isLoaded()
+		and Store.screen() == nil
+		and not Store.buildActive()
+		and Store.tip() == nil
+		and Nudges.left() == 0
+end
+
+-- The one thing worth suggesting now, if any: a machine that holds a line up, or what Advice has. Never while the quest
+-- card asks for something, but for the machine.
+local function pickTip(now: number, plotIndex: number, preview: Preview.Preview, step: Steps.Step?): Advice.Want?
+	local wants, done = Advice.wants({
+		cash = Store.cash() - Orders.owed(),
+		built = builtNow(preview),
+		tiers = Store.tiers(),
+		levels = Store.upgrades(),
+		tracks = Store.tracks(),
+		deepest = Store.deepestFloor(),
+	})
+	for _, key in done do
+		if not Remembered.isTold(key) then
+			Tips.done(key)
+		end
+	end
 	local _, standingOn = Aim.standing()
 	if standingOn then
-		local advice, values = bottleneckNow(now, plotIndex, preview, standingOn)
-		if advice then
-			return advice, values
+		local held, kind = bottleneckNow(now, plotIndex, preview, standingOn)
+		if held then
+			-- One for each kind of machine, if the words name it.
+			local name = if held == "bottleneck_more" then kind else nil
+			table.insert(wants, 1, {
+				words = held,
+				key = if name then `{held}_{name}` else held,
+				name = name,
+				anytime = true,
+			})
 		end
 	end
-	if step == nil or step.id ~= "upgrade_part" then
-		local cash = Store.cash() - Orders.owed()
-		for _, kind in { "drill", "forge" } do
-			local tier = Store.tiers()[kind] or 1
-			local lower = if tier >= 2 then lowerOf(preview, kind, tier)[1] else nil
-			if lower and Prices.upgrade(kind, lower.floor, lower.tier + 1) <= cash then
-				return "upgrade_part", { part = Wording.building(kind) } :: Values
-			end
-		end
-	end
-	local id = Spotlight.current()
-	if id and ((Store.upgrades()[id] or 1) > Spotlight.level() or not canBuy(id)) then
-		-- Bought, or not something to buy after all.
-		Spotlight.stop()
-		id = nil
-	end
-	id = id or offer()
-	if id then
-		return "shop_upgrade", { name = Wording.upgrade(id) } :: Values
-	end
-	if step == nil and travelTip(now) then
-		return "travel", nil
-	end
-	return nil, nil
+	return Advice.pick(advice, now, isQuiet(step, standingOn), wants, Tips.isOver)
 end
 
 -- First times ---------------------------------------------------------------------------------------------------------
@@ -1047,12 +1033,16 @@ local function mendStep(
 ): (Steps.Step?, Mend.Fix?, Values)
 	local standingPlot, standingOn = Aim.standing()
 	local unlocks = Store.unlocks()
-	local fix, earns = stalled:look(now, places.key, preview, function(): Stalled.Ask
+	local isWanted: { [string]: boolean } = {}
+	for _, item in wanted do
+		isWanted[item] = true
+	end
+	isMendAsked = true
+	local fix, earns = stalled:look(now, places.key, preview, wanted, function(): Stalled.Ask
 		-- As the simulation has it: nothing that is still on its way.
 		local built = Preview.new(preview.world, plotIndex)
 		return {
 			preview = built,
-			wanted = wanted,
 			options = {
 				knows = function(recipeId: string): boolean
 					return preview.world:hasRecipe(plotIndex, recipeId)
@@ -1063,6 +1053,9 @@ local function mendStep(
 				floors = Store.deepestFloor(),
 				standing = standingOn,
 				jams = preview.world:jams(plotIndex),
+				carries = function(id: number): string?
+					return preview.world:carries(plotIndex, id, isWanted)
+				end,
 			},
 		}
 	end)
@@ -1096,7 +1089,7 @@ local function mendStep(
 	return step, fix, values
 end
 
-local function refresh()
+local function update()
 	local now = os.clock()
 	local plotIndex = workspace:GetAttribute("UiDemo") == nil and Players.LocalPlayer:GetAttribute("PlotIndex")
 	local isGems = isGemQuest()
@@ -1206,11 +1199,7 @@ local function refresh()
 
 	-- Nothing more to do, as far as the quest's own steps go: that only holds while its count goes up.
 	local wanted = if quest then wantedFor(quest.goal) else nil
-	if
-		wanted
-		and (step == nil or step.id == "watch" or step.target == "cracker")
-		and (geodes == nil or Store.unlocks().cracker == true)
-	then
+	if wanted and Stalled.leads(step) and (geodes == nil or Store.unlocks().cracker == true) then
 		local made, about, words = mendStep(now, plotIndex, preview, quest.goal, wanted)
 		if made then
 			step, fix, values = made, about, words
@@ -1236,12 +1225,19 @@ local function refresh()
 		if isTracking and showBottleneck(plotIndex, preview) then
 			return
 		end
-		nothing()
+		clear()
 	elseif isScreenInTheWay() then
-		nothing()
+		clear()
 	else
-		travelSince = nil
 		show(shown, plotIndex, floor, preview, survey, shownValues, geodes, wholeOnly, shownFix)
+	end
+end
+
+local function refresh()
+	isMendAsked = false
+	update()
+	if not isMendAsked then
+		stalled:stop()
 	end
 end
 
@@ -1278,6 +1274,11 @@ function Guide.start()
 		-- Never both, so that a frame takes no more than that.
 		if not places:run(SEARCH_SECONDS) then
 			stalled:run(SEARCH_SECONDS)
+		end
+	end)
+	FactoryView.sold:Connect(function(plotIndex: number, item: string)
+		if plotIndex == Players.LocalPlayer:GetAttribute("PlotIndex") then
+			stalled:sold(os.clock(), item, Orders.version)
 		end
 	end)
 	Reveals.onFirstShiny = firstShiny

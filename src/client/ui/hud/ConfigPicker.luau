@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local HudLayout = require("../HudLayout")
 local Icon = require("../components/Icon")
 local Label = require("../components/Label")
+local Measure = require("../Measure")
 local New = require("../New")
 local Panel = require("../components/Panel")
 local PickerLayout = require("./PickerLayout")
@@ -16,6 +17,7 @@ local Pressable = require("../components/Pressable")
 local Props = require("../Props")
 local ScrollBox = require("../components/ScrollBox")
 local Settings = require(ReplicatedStorage.Shared.rules.Settings)
+local Shape = require("../components/Shape")
 local Store = require("../../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Text = require(ReplicatedStorage.Shared.util.Text)
@@ -53,7 +55,7 @@ return function(props: Props): any
 		fill: Theme.Fill,
 		face: any,
 		tooltip: string?,
-		wide: boolean?
+		wide: number?
 	): any
 		local function isOn(): boolean
 			local now = current()
@@ -63,7 +65,12 @@ return function(props: Props): any
 		return Pressable({
 			Name = `Choice{config}`,
 			LayoutOrder = order,
-			Size = UDim2.fromOffset(if wide then layout.button * layout.named else layout.button, layout.button),
+			Size = UDim2.fromOffset(wide or layout.button, layout.button),
+			-- Over the ones beside it, whose outlines would go over its gold rim: on a phone they stand closer together than
+			-- two outlines are thick.
+			ZIndex = function()
+				return if isOn() then 2 else 1
+			end,
 			radius = layout.button * 0.24,
 			lip = if props.compact then 3 else 5,
 			fill = fill,
@@ -75,42 +82,43 @@ return function(props: Props): any
 			onActivated = function()
 				props.onPick(config)
 			end,
-			-- The chosen one's face grows from its middle. One with a name on it has no room to: the end of the name
-			-- would go under the next button. Its gold rim says it is chosen.
-			New("Frame")({
-				Name = "Choice",
-				BackgroundTransparency = 1,
-				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = UDim2.fromScale(0.5, 0.5),
-				Size = UDim2.fromScale(1, 1),
-				face,
-				if wide
-					then nil
-					else New("UIScale")({
-						Scale = function()
-							return if isOn() then 1.12 else 1
-						end,
-					}),
+			face,
+		})
+	end
+
+	-- A choice with a word on it, after its picture if it has one: as wide as the word needs, so that every word in the
+	-- row is the same size.
+	local function named(config: number, order: number, fill: Theme.Fill, text: string, picture: string?): any
+		local word = math.ceil(Measure.text(text, layout.word)) + 2
+		local face = New("Frame")({
+			Name = "Choice",
+			BackgroundTransparency = 1,
+			Size = UDim2.fromScale(1, 1),
+			New("UIListLayout")({
+				FillDirection = Enum.FillDirection.Horizontal,
+				HorizontalAlignment = Enum.HorizontalAlignment.Center,
+				VerticalAlignment = Enum.VerticalAlignment.Center,
+				SortOrder = Enum.SortOrder.LayoutOrder,
+				Padding = UDim.new(0, layout.button * PickerLayout.BETWEEN),
+			}),
+			if picture
+				then Icon({ name = picture, size = layout.button * PickerLayout.PICTURE, LayoutOrder = 1 })
+				else nil,
+			Label({
+				Name = "Word",
+				Text = text,
+				size = layout.word,
+				Size = UDim2.new(0, word, 1, 0),
+				LayoutOrder = 2,
 			}),
 		})
+		local wide = PickerLayout.choice(layout, word, picture ~= nil)
+		return choice(config, order, fill, face, if picture then text else nil, wide)
 	end
 
 	local function sorterChoices(): { any }
 		local list: { any } = {}
-		list[1] = choice(
-			Settings.NO_FILTER,
-			1,
-			Theme.fills.disabled,
-			Label({
-				Text = Strings.build.config.clear,
-				size = layout.title * 0.7,
-				fit = true,
-				-- Clear of the rim the chosen one gets.
-				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = UDim2.fromScale(0.5, 0.5),
-				Size = UDim2.fromScale(0.84, 0.84),
-			})
-		)
+		list[1] = named(Settings.NO_FILTER, 1, Theme.fills.disabled, Strings.build.config.clear)
 		list[2] = choice(
 			Settings.ANY_VARIANT,
 			2,
@@ -126,47 +134,29 @@ return function(props: Props): any
 		for index, id in Settings.filterChoices(Store.deepestFloor()) do
 			local config = Settings.filterConfig(id)
 			if config then
-				table.insert(
-					list,
-					choice(
-						config,
-						index + 2,
-						Theme.fills.panelDeep,
-						-- The item's icon, with its name beside it.
-						{
-							Icon({
-								name = id,
-								size = layout.button * 0.7,
-								AnchorPoint = Vector2.new(0, 0.5),
-								Position = UDim2.new(0, layout.button * 0.08, 0.5, 0),
-							}),
-							Label({
-								Text = Wording.item(id),
-								size = layout.title * 0.7,
-								fit = true,
-								TextWrapped = true,
-								AnchorPoint = Vector2.new(1, 0.5),
-								Position = UDim2.new(1, -layout.button * 0.08, 0.5, 0),
-								Size = UDim2.new(1, -layout.button * 0.86, 0.86, 0),
-							}),
-						},
-						Wording.item(id),
-						true
-					)
-				)
+				table.insert(list, named(config, index + 2, Theme.fills.panelDeep, Wording.item(id), id))
 			end
 		end
 		return list
 	end
 
-	-- A channel's swatch: its number on a dot of its colour.
+	-- A channel's swatch: its number on a dot of its colour, on a dark disc that shows as a ring round it, as some of the
+	-- colours are as bright as the light top of the button.
 	local function channelFace(channel: number, hex: string): any
-		return Icon({
-			name = "cargo_channel_dot",
-			size = layout.button * 0.82,
-			imageColor = Color3.fromHex(hex),
+		return New("Frame")({
+			Name = "Ring",
+			BackgroundColor3 = Theme.colors.ink,
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromOffset(layout.button * PickerLayout.RING, layout.button * PickerLayout.RING),
+			Shape.corner(Theme.radius.round),
+			Icon({
+				name = "cargo_channel_dot",
+				size = layout.button * PickerLayout.DOT,
+				imageColor = Color3.fromHex(hex),
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(0.5, 0.5),
+			}),
 			Label({
 				Name = "Number",
 				Text = Text.fill(Strings.build.config.channelNumber, { number = channel }),

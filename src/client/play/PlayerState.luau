@@ -18,7 +18,7 @@ local Net = require(ReplicatedStorage.Net)
 local Reveals = require("./Reveals")
 local RecoreRules = require(ReplicatedStorage.Shared.rules.Recore)
 local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
-local Spotlight = require(script.Parent.Parent.guide.Spotlight)
+local ShopWatch = require("./ShopWatch")
 local Store = require("../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Text = require(ReplicatedStorage.Shared.util.Text)
@@ -97,9 +97,7 @@ local function showUnlocks(unlocks: { any }, note: string)
 			table.insert(names, name)
 			table.insert(icons, icon)
 			if unlock.kind == "track" or unlock.kind == "upgrade" then
-				Store.setDot("shop", true)
-				-- The guide points at the Shop for it only if there is a level to buy.
-				Spotlight.showUpgrade(unlock.id, Store.upgrades()[unlock.id] or 1)
+				ShopWatch.unlocked()
 			end
 		end
 	end
@@ -325,6 +323,7 @@ function PlayerState.start()
 	Net.UpgradeResult.on(hearUpgradeResult)
 	Net.OfflineVault.on(hearVault)
 	Net.FactoryRefund.on(hearRefund)
+	ShopWatch.start()
 	task.spawn(followFloor)
 	task.spawn(function()
 		Store.waitForOpening()

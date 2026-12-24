@@ -57,6 +57,9 @@ export type Options = {
 	standing: number?,
 	-- What waits at the end of a belt for good, though it may no longer come that way: see World.jams.
 	jams: { { id: number, item: string, full: boolean } }?,
+	-- Which of what is wanted is in a building now, by its id: what can still get sold then counts as selling. See
+	-- World.carries.
+	carries: ((id: number) -> string?)?,
 	rest: (() -> ())?,
 }
 
@@ -71,12 +74,18 @@ type Look = {
 	at: { [number]: { Node } },
 	-- How many things wait at a machine that can't use them.
 	refused: number,
+	-- What earns something as things stand: no fix may stop any of it.
+	earners: { Node },
+	-- What only a harmful fix would do something about, and the machine it stops at.
+	noted: { item: string, at: Building }?,
 	-- How many more things may be tried out, in this and all copies of it.
 	tries: { left: number },
 	rest: () -> (),
 	-- What it is looking for already, so that it doesn't go round in circles.
 	seeking: { [string]: boolean },
 }
+
+type Check = (supply: Supply.Supply, trial: Preview.Preview) -> boolean
 
 local FORGE = "forge"
 local CRACKER = "cracker"
@@ -114,6 +123,44 @@ local function isSold(supply: Supply.Supply, items: { string }): boolean
 	return false
 end
 
+-- What earns something: whatever a Drill or a machine makes that gets sold, as it is or as what is made of it.
+local function earnersOf(supply: Supply.Supply): { Node }
+	local earners: { Node } = {}
+	for _, node in supply.running.nodes do
+		if node.before == nil and node.open and not node.waits then
+			table.insert(earners, node)
+		end
+	end
+	return earners
+end
+
+-- Whether all that earned something before still does with a change made. What goes `into` a machine that was put down does
+-- too, though that has no way out yet, and what `maker` makes doesn't count.
+local function isHarmless(
+	look: Look,
+	supply: Supply.Supply,
+	trial: Preview.Preview,
+	into: Building?,
+	maker: Building?
+): boolean
+	local left: { [string]: boolean } = {}
+	for _, node in earnersOf(supply) do
+		left[`{node.building.id} {node.item}`] = true
+	end
+	local brought = (if into then supply.joined.brought[into] else nil) or {}
+	for _, node in look.earners do
+		local building = node.building
+		if
+			not left[`{building.id} {node.item}`]
+			and not (brought[node.item] and trial:building(building.id))
+			and not (maker and maker.id == building.id)
+		then
+			return false
+		end
+	end
+	return true
+end
+
 -- Whether an item gets to a machine, or gets sold.
 local function gets(supply: Supply.Supply, preview: Preview.Preview, item: string, to: Building?): boolean
 	if to == nil then
@@ -136,12 +183,21 @@ local function try(look: Look, commands: { any }): Preview.Preview?
 			trial:run(command)
 		end
 	end
+	look.rest()
 	return trial
+end
+
+-- Whether a change that was tried out does what it is for and nothing else: no more waits at a machine that can't use it,
+-- and all that got sold still does.
+local function passes(look: Look, supply: Supply.Supply, trial: Preview.Preview, check: Check): boolean
+	look.rest()
+	return check(supply, trial) and refusedIn(supply) <= look.refused and isHarmless(look, supply, trial)
 end
 
 -- What an item that goes into something ends up at, by belts and the like alone: whether it can be sold, the machines it
 -- gets to, and whether there is nowhere in it where it stops.
 local function leadsTo(
+	rest: () -> (),
 	preview: Preview.Preview,
 	there: Building,
 	dir: number,
@@ -169,6 +225,7 @@ local function leadsTo(
 	enter(there, dir)
 	local itemIndex = preview.placement.catalog.itemIndex
 	while #queue > 0 do
+		rest()
 		local at = table.remove(queue) :: any
 		local building: Building = at.building
 		local kind = Kinds.of[building.typeId]
@@ -219,6 +276,7 @@ type Start = { x: number, z: number, dir: number, node: Node, items: { string } 
 
 -- The empty cells an item is sent into on a floor, with everything that comes the same way.
 local function startsOf(look: Look, item: string, floor: number): { Start }
+	look.rest()
 	local starts: { Start } = {}
 	for _, node in look.base.joined.nodes do
 		if node.item ~= item then
@@ -370,8 +428,6 @@ local function wayTo(
 	return nil
 end
 
-type Check = (supply: Supply.Supply, trial: Preview.Preview) -> boolean
-
 -- A way for an item to a machine, or to be sold, that works once it is laid.
 local function findWay(look: Look, item: string, to: Building?, check: Check, over: string?): (Way?, number)
 	local preview = look.preview
@@ -399,7 +455,7 @@ local function findWay(look: Look, item: string, to: Building?, check: Check, ov
 					if found == nil then
 						found = true
 						for _, each in start.items do
-							local sells, machines, isClear = leadsTo(preview, there, dir, each)
+							local sells, machines, isClear = leadsTo(look.rest, preview, there, dir, each)
 							if not isClear then
 								found = false
 							elseif each == item then
@@ -434,7 +490,7 @@ local function findWay(look: Look, item: string, to: Building?, check: Check, ov
 					return nil, floor
 				end
 				local supply = supplyOf(look, trial)
-				if check(supply, trial) and refusedIn(supply) <= look.refused then
+				if passes(look, supply, trial, check) then
 					return way, floor
 				end
 				spent[last :: Building] = true
@@ -502,18 +558,20 @@ local function hasWay(
 	end
 	return #starts > 0
 		and wayTo(after, from.floor, starts, function(there, dir)
-				local sells, machines, isClear = leadsTo(trial, there, dir, item)
+				local sells, machines, isClear = leadsTo(look.rest, trial, there, dir, item)
 				return isClear and (if to then machines[to.id] == true else sells)
 			end)
 			~= nil
 end
 
--- Something to turn round, so that an item goes where it should at once, or else so that there is a way for a belt.
-local function findTurn(look: Look, item: string, to: Building?, check: Check, atOnce: boolean): Fix?
+-- Something to turn round, so that an item goes where it should at once, or else so that there is a way for a belt. `only`
+-- says which: what is part of a line, or what is solid.
+local function findTurn(look: Look, item: string, to: Building?, check: Check, atOnce: boolean, only: string?): Fix?
 	local preview = look.preview
 	local tries: { Building } = {}
 	local function add(building: Building)
-		if building.id > 0 and not table.find(tries, building) then
+		local isLine = not Trace.isSolid(preview, building)
+		if building.id > 0 and (only == nil or (only == "line") == isLine) and not table.find(tries, building) then
 			table.insert(tries, building)
 		end
 	end
@@ -569,7 +627,7 @@ local function findTurn(look: Look, item: string, to: Building?, check: Check, a
 			if not works and not atOnce then
 				works = hasWay(look, trial, supply, trial:building(building.id) :: Building, item, to)
 			end
-			if works then
+			if works and isHarmless(look, supply, trial) then
 				return { id = "turn_part", floor = building.floor, part = building.typeId, building = building }
 			end
 		end
@@ -617,6 +675,7 @@ local function findSmall(look: Look, item: string, check: Check, typeIds: { stri
 			end
 			tried[cell] = true
 			for _, typeId in typeIds do
+				look.rest()
 				if not look.options.has(typeId) then
 					continue
 				end
@@ -638,13 +697,14 @@ local function findSmall(look: Look, item: string, check: Check, typeIds: { stri
 					end)
 				end
 				for _, config in configs do
+					look.rest()
 					local commands = putting(preview, typeId, floor, start.x, start.z, config)
 					local trial = if commands then try(look, commands) else nil
 					if trial == nil then
 						continue
 					end
 					local supply = supplyOf(look, trial)
-					if check(supply, trial) and refusedIn(supply) <= look.refused then
+					if passes(look, supply, trial, check) then
 						return {
 							id = if kind == "lift" and config == 0 then "place_lift" else "place_here",
 							floor = floor,
@@ -695,6 +755,7 @@ local function findSetting(look: Look, item: string, check: Check): Fix?
 				end
 			end)
 		end
+		look.rest()
 		for _, config in configs do
 			if config == building.config then
 				continue
@@ -704,7 +765,7 @@ local function findSetting(look: Look, item: string, check: Check): Fix?
 				return nil
 			end
 			local supply = supplyOf(look, trial)
-			if check(supply, trial) and refusedIn(supply) <= look.refused then
+			if passes(look, supply, trial, check) then
 				return {
 					id = if kind == "sorter" then "set_sorter" else "set_tube",
 					floor = building.floor,
@@ -745,6 +806,7 @@ local function findCatcher(look: Look, item: string, to: Building?, check: Check
 	for z = to.z - 1, to.z + depth do
 		for x = to.x - 1, to.x + width do
 			for _, config in channels do
+				look.rest()
 				local commands = putting(preview, "tube_out", to.floor, x, z, config)
 				if commands == nil then
 					continue
@@ -757,7 +819,7 @@ local function findCatcher(look: Look, item: string, to: Building?, check: Check
 					return nil
 				end
 				local supply = supplyOf(look, trial)
-				if check(supply, trial) and refusedIn(supply) <= look.refused then
+				if passes(look, supply, trial, check) then
 					return {
 						id = "place_here",
 						floor = to.floor,
@@ -785,6 +847,7 @@ local function findSplit(look: Look, item: string, to: Building?): Fix?
 		if node.item ~= item or Kinds.of[belt.typeId] ~= "belt" or (to and belt.floor ~= to.floor) then
 			continue
 		end
+		look.rest()
 		local isOpen = false
 		for _, turn in { 1, 3 } do
 			local x, z = Ports.beside(belt.x, belt.z, (belt.rot + turn) % 4)
@@ -812,7 +875,7 @@ local function findSplit(look: Look, item: string, to: Building?): Fix?
 		end
 		local supply = supplyOf(look, trial)
 		local splitter = trial:at(belt.floor, belt.x, belt.z)
-		if hasWay(look, trial, supply, splitter :: Building, item, to) then
+		if hasWay(look, trial, supply, splitter :: Building, item, to) and isHarmless(look, supply, trial) then
 			return {
 				id = "place_here",
 				floor = belt.floor,
@@ -900,6 +963,7 @@ local function placeDrill(look: Look, item: string, to: Building?, check: Check)
 			then
 				continue
 			end
+			look.rest()
 			local commands = putting(preview, "drill", floor, node.x, node.z)
 			if commands == nil then
 				continue
@@ -922,7 +986,7 @@ local function placeDrill(look: Look, item: string, to: Building?, check: Check)
 					break
 				end
 				local supply = supplyOf(look, trial)
-				if check(supply, trial) and refusedIn(supply) <= look.refused then
+				if passes(look, supply, trial, check) then
 					local made = fix(floor, node.item, { x = node.x, z = node.z, width = size, depth = size })
 					if turn == 0 then
 						return made
@@ -930,7 +994,7 @@ local function placeDrill(look: Look, item: string, to: Building?, check: Check)
 					turned = made
 				elseif turn == 0 and on == floor then
 					local drill = trial:at(floor, node.x, node.z) :: Building
-					if hasWay(look, trial, supply, drill, item, to) then
+					if hasWay(look, trial, supply, drill, item, to) and isHarmless(look, supply, trial) then
 						table.insert(open, { x = node.x, z = node.z })
 					end
 				end
@@ -979,6 +1043,7 @@ local function machineSpot(look: Look, recipe: Supply.Recipe, check: Check): (Fi
 			end
 		end
 	end
+	look.rest()
 	local tried: { [number]: boolean } = {}
 	for _, cells in { ends, belts } do
 		local best: Fix? = nil
@@ -989,6 +1054,7 @@ local function machineSpot(look: Look, recipe: Supply.Recipe, check: Check): (Fi
 						continue
 					end
 					tried[Grid.cell(x, z)] = true
+					look.rest()
 					local commands = putting(preview, typeId, floor, x, z)
 					local trial = if commands then try(look, commands) else nil
 					if trial == nil then
@@ -1001,7 +1067,7 @@ local function machineSpot(look: Look, recipe: Supply.Recipe, check: Check): (Fi
 					for _, input in recipe.inputs do
 						hasAll = hasAll and brought[input.item] ~= nil
 					end
-					if not hasAll then
+					if not hasAll or not isHarmless(look, supply, trial, machine) then
 						continue
 					end
 					local made: Fix = {
@@ -1014,7 +1080,7 @@ local function machineSpot(look: Look, recipe: Supply.Recipe, check: Check): (Fi
 						-- And not right in front of a Drill.
 						onBelt = cell.onLine or #(commands :: { any }) > 1,
 					}
-					if check(supply, trial) then
+					if check(supply, trial) and isHarmless(look, supply, trial) then
 						return made, true
 					end
 					local isOpen = false
@@ -1094,6 +1160,8 @@ local function makeRoom(look: Look, recipe: Supply.Recipe, check: Check): Fix?
 				local turned, fits = after(look, { move })
 				if turned == nil then
 					return nil
+				elseif not isHarmless(look, turned.base, turned.preview, nil, maker) then
+					continue
 				elseif fits or (not isAtOnce and wayFor(turned, maker) ~= nil) then
 					return { id = "turn_part", floor = maker.floor, part = maker.typeId, building = maker }
 				end
@@ -1207,6 +1275,7 @@ local function produce(look: Look, items: { string }, to: Building?, check: Chec
 		end
 	end
 	for _, recipe in list do
+		look.rest()
 		if not look.options.has(recipe.machine) then
 			continue
 		end
@@ -1248,6 +1317,7 @@ local function produce(look: Look, items: { string }, to: Building?, check: Chec
 				table.insert(waiting, { machine = building, has = has })
 			end
 		end)
+		look.rest()
 		table.sort(waiting, function(a, b)
 			return if a.has == b.has then byId(a.machine, b.machine) else a.has > b.has
 		end)
@@ -1289,6 +1359,27 @@ local function produce(look: Look, items: { string }, to: Building?, check: Chec
 		if fix then
 			return fix
 		end
+	end
+	return nil
+end
+
+-- The belt that brings something to a line it doesn't belong on: the last one before that with nothing else on it.
+local function takeOff(look: Look, stop: Node, check: Check): Fix?
+	local at: Node? = stop
+	while at do
+		local building = at.building
+		local isAlone = building.id > 0 and not Trace.isSolid(look.preview, building)
+		for _, other in (look.at[building.id] or {}) :: { Node } do
+			isAlone = isAlone and other.item == stop.item
+		end
+		if isAlone then
+			local trial = try(look, { { kind = "Remove", id = building.id } })
+			if trial and passes(look, supplyOf(look, trial), trial, check) then
+				return { id = "clash_part", floor = building.floor, part = building.typeId, building = building }
+			end
+			return nil
+		end
+		at = at.before
 	end
 	return nil
 end
@@ -1370,7 +1461,11 @@ local function unhold(look: Look, item: string, to: Building?, check: Check): Fi
 	for _, stop in stops do
 		local fix: Fix? = nil
 		if #stop.refusers > 0 then
-			fix = findTurn(look, stop.item, nil, check, true) or findSetting(look, stop.item, check)
+			-- The least there is to do first.
+			fix = findSetting(look, stop.item, check)
+				or findTurn(look, stop.item, nil, check, true, "line")
+				or takeOff(look, stop, check)
+				or findTurn(look, stop.item, nil, check, true, "solid")
 			if fix == nil then
 				-- What doesn't belong there: the machine, or, where its own work is led back into it, what does that.
 				local refuser = stop.refusers[1]
@@ -1382,9 +1477,13 @@ local function unhold(look: Look, item: string, to: Building?, check: Check): Fi
 				end
 				for _, wrong in { if isOwn then stop.building else refuser, stop.building, makerOf(stop) } do
 					local trial = if wrong.id > 0 then try(look, { { kind = "Remove", id = wrong.id } }) else nil
-					if trial and check(supplyOf(look, trial), trial) then
-						fix = { id = "clash_part", floor = wrong.floor, part = wrong.typeId, building = wrong }
-						break
+					local supply = if trial then supplyOf(look, trial) else nil
+					if trial and supply and check(supply, trial) then
+						if isHarmless(look, supply, trial) then
+							fix = { id = "clash_part", floor = wrong.floor, part = wrong.typeId, building = wrong }
+							break
+						end
+						look.noted = look.noted or { item = stop.item, at = refuser }
 					end
 				end
 			end
@@ -1441,6 +1540,7 @@ function seek(look: Look, items: { string }, to: Building?, check: Check): Fix?
 		return nil
 	end
 	look.seeking[key] = true
+	look.rest()
 	local joined = look.base.joined
 	local fix: Fix? = nil
 	for _, item in items do
@@ -1463,12 +1563,17 @@ function Mend.find(preview: Preview.Preview, wanted: { string }, options: Option
 	end
 	local paused: { [number]: boolean } = {}
 	local all: { Building } = {}
+	local built: { Building } = {}
 	preview:each(function(building)
+		if options.carries then
+			table.insert(built, building)
+		end
 		if building.paused then
 			paused[building.id] = true
 			table.insert(all, building)
 		end
 	end)
+	rest()
 	table.sort(all, byId)
 	local jams: { Building } = {}
 	local by: { [Building]: Supply.Jam } = {}
@@ -1487,6 +1592,28 @@ function Mend.find(preview: Preview.Preview, wanted: { string }, options: Option
 	local now = runs(stuck, paused)
 	if isSold(now, wanted) then
 		return nil, true, true
+	end
+	local carries = options.carries
+	if carries then
+		-- What has been made of it may still be on its way.
+		local coming: { { building: Building, item: string } } = {}
+		for _, building in built do
+			rest()
+			local item = carries(building.id)
+			if item then
+				table.insert(coming, { building = building, item = item })
+			end
+		end
+		if #coming > 0 then
+			-- But for what is behind something that can't go on.
+			local left = Supply.of(
+				preview,
+				{ knows = options.knows, stuck = stuck, paused = paused, only = coming, held = now.held, rest = rest }
+			)
+			if isSold(left, wanted) then
+				return nil, true, true
+			end
+		end
 	end
 	local earns = next(now.sold) ~= nil
 	-- As it would be with nothing paused and nothing old on the belts.
@@ -1522,11 +1649,13 @@ function Mend.find(preview: Preview.Preview, wanted: { string }, options: Option
 			earns
 	end
 	local at: { [number]: { Node } } = {}
+	rest()
 	for _, node in base.joined.nodes do
 		local list = at[node.building.id] or {}
 		at[node.building.id] = list
 		table.insert(list, node)
 	end
+	rest()
 	local look: Look = {
 		preview = preview,
 		ran = {},
@@ -1535,6 +1664,8 @@ function Mend.find(preview: Preview.Preview, wanted: { string }, options: Option
 		base = base,
 		at = at,
 		refused = refusedIn(base),
+		earners = earnersOf(base),
+		noted = nil,
 		tries = { left = MOST_TRIES },
 		rest = rest,
 		seeking = {},
@@ -1542,6 +1673,17 @@ function Mend.find(preview: Preview.Preview, wanted: { string }, options: Option
 	local fix = seek(look, wanted, nil, function(supply)
 		return isSold(supply, wanted)
 	end)
+	local noted = look.noted
+	if fix == nil and noted then
+		-- All that would do something about it stops something else that sells, so how is up to the player.
+		fix = {
+			id = "stuck_part",
+			floor = noted.at.floor,
+			part = noted.at.typeId,
+			item = noted.item,
+			building = noted.at,
+		}
+	end
 	if fix == nil then
 		-- What makes it is there, and there is no telling how to get it sold.
 		for _, item in wanted do
