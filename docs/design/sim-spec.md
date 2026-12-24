@@ -113,7 +113,7 @@ Plot-level integers are changed only by commands:
 
 ## 6. Commands
 
-All state mutations go through tick-stamped commands applied at the start of the tick, in the order received. They name building types, items, and variants by content id:
+All state mutations go through tick-stamped commands applied at the start of the tick, in the order received (the server puts each tick's `ClearBelt` commands first: see [Command intake](runtime-architecture.md#22-command-intake)). They name building types, items, and variants by content id:
 
 - `Place`
 - `Remove`

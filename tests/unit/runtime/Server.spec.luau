@@ -330,30 +330,6 @@ describe("accept", function()
 		end)
 	end)
 
-	-- Each clear after a move makes the simulation work out the whole plot's links again.
-	it("clears belts a few times a tick, not hundreds", function()
-		local draft, world = draftOf(run(1, 5, E, 8))
-		local clear = { kind = "ClearBelt", id = 1, whole = true }
-		local function turn(rot: number): any
-			return { kind = "Move", id = 1, floor = 1, x = 1, z = 5, rot = rot }
-		end
-		local turns: { any } = {}
-		for i = 1, 250 do
-			table.insert(turns, turn(i % 2))
-			table.insert(turns, clear)
-		end
-		expect(Intake.accept(PLAYER, draft, turns)).toBe("RateLimited")
-		expect(draft:building(1).rot).toBe(E)
-		-- One that was refused doesn't count, and requests in the same tick add up.
-		local reasons = {}
-		for i = 1, 5 do
-			table.insert(reasons, Intake.accept(PLAYER, draft, { turn(i % 2), clear }))
-		end
-		expect(reasons).toEqual({ "Ok", "Ok", "Ok", "RateLimited", "RateLimited" })
-		-- The next tick has a draft of its own.
-		expect(Intake.accept(PLAYER, Draft.new(world, 1, 500), { clear })).toBe("Ok")
-	end)
-
 	it("doesn't charge for a request that is refused", function()
 		local charged = false
 		withPolicy({

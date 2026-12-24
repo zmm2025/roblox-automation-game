@@ -34,6 +34,7 @@ local simkit = require("./simkit")
 local BuildPolicy = place.load("src/server/sim/BuildPolicy")
 local Draft = place.load("src/server/sim/Draft")
 local Intake = place.load("src/server/sim/Intake")
+local Waiting = place.load("src/server/sim/Waiting")
 
 local VARIANT, SIDE = Catalog.VARIANT, Catalog.SIDE
 local DX, DZ = Grid.DX, Grid.DZ
@@ -53,6 +54,7 @@ factorykit.RULES = {
 	snapshot = "a world restored from a snapshot and fed the same commands has a different hash",
 	twice = "the same seed gave a different result the second time",
 	whole = "a copy with the same hash differs somewhere in its whole state",
+	rebuilds = "a tick worked out the plot's links more than once",
 	order = "the same layout placed in another order gives a different hash",
 	rejoin = "the plot saved, loaded and placed again the way a rejoin does is not the same plot",
 	created = "a command made items",
@@ -63,7 +65,7 @@ factorykit.RULES = {
 	capacity = "a lane, buffer or machine holds more than it may",
 	stuck = "a machine or generator with everything it needs did nothing",
 	paused = "a paused building took something in or started something new",
-	cleared = "a cleared belt or run still holds items",
+	cleared = "a cleared belt, or its run as the tick began, still holds items",
 	pausing = "a Pause or a copied paused building didn't take",
 	refused = "a refused request changed something",
 	paid = "the server took and charged for a command that the simulation then refused",
@@ -98,6 +100,8 @@ export type Options = {
 	order: boolean?,
 	-- Compare the copies with the server's world this often, in ticks, and their whole state as well as their hash.
 	compareEvery: number?,
+	-- Do several things in some ticks, with clears and changes mixed, as requests held up on the way arrive.
+	bursts: boolean?,
 	-- How the player starts: "fresh", a new player, or "rich", with everything unlocked and plenty of cash.
 	start: string?,
 }
@@ -118,7 +122,7 @@ export type Result = {
 	refusedCount: number,
 	hash: number,
 	-- How often each kind of command went through, and also "Turn" (a Move that only turns), "Drag" (several Places in
-	-- one request) and "Recore".
+	-- one request), "Mixed" (a tick that clears belts and changes the layout) and "Recore".
 	did: { [string]: number },
 	-- What stood on the plot at the end.
 	layout: { Types.LayoutBuilding },
@@ -158,6 +162,15 @@ local function watchedAddOutput(station: any, kind: number, uid: number)
 	originalAddOutput(station, kind, uid)
 end
 
+-- How often the plot's links have been worked out, on any world.
+local rebuilds = 0
+local originalRebuild = Links.rebuild
+
+local function watchedRebuild(plot: Model.Plot)
+	rebuilds += 1
+	originalRebuild(plot)
+end
+
 -- The server ------------------------------------------------------------------------------------------------------
 
 type Data = { wallet: Wallet.State, progress: Progress.State, upgrades: Upgrades.Levels }
@@ -172,9 +185,8 @@ type Run = {
 	player: any,
 	stranger: any,
 	data: Data,
-	-- Commands for the next tick: as the simulation takes them, and as clients get them.
-	commands: { any },
-	wired: { any },
+	-- Commands for the next tick.
+	waiting: any,
 	-- The commands the player asked for and paid for, which the simulation must not refuse.
 	judged: { [any]: boolean },
 	-- Placed buildings that should be paused: a copy of a paused one.
@@ -247,7 +259,7 @@ local policy = {
 local function draftOf(run: Run): any
 	if run.draft == nil then
 		local draft = Draft.new(run.world, PLOT, Content.tuning.buildingsPerFloor)
-		for _, command in run.commands do
+		for _, command in (run.waiting:list()) do
 			draft:try(command)
 		end
 		run.draft = draft
@@ -256,8 +268,7 @@ local function draftOf(run: Run): any
 end
 
 local function queue(run: Run, command: any, wired: any)
-	table.insert(run.commands, command)
-	table.insert(run.wired, wired)
+	run.waiting:add(command, wired)
 end
 
 -- SimService.issue: a command from the server itself, without checks or payment.
@@ -282,21 +293,21 @@ local function fingerprint(run: Run): string
 		wallet.cash,
 		wallet.sparks,
 		wallet.lifetime,
-		#run.commands,
+		run.waiting:count(),
 		if draft then #draft.journal else -1,
 	}, ",")
 end
 
 -- SimService's judge: a player's build request, as packed commands. Returns a reason.
-local function judge(run: Run, player: any, plotOwner: any, actions: { any }): string
+local function judge(run: Run, player: any, plotOwner: any, actions: { any }): (string, { any })
 	if player ~= plotOwner then
-		return Intake.Reason.NotYourPlot
+		return Intake.Reason.NotYourPlot, {}
 	end
 	local commands, wired = {}, {}
 	for _, action in actions do
 		local command = if Wire.isForPlayers(action.kind) then run.wire:unpack(action) else nil
 		if command == nil then
-			return Intake.Reason.BadRequest
+			return Intake.Reason.BadRequest, {}
 		end
 		if command.kind == "Place" then
 			local tier = BuildPolicy.get().fixedTier(player, command.typeId)
@@ -315,7 +326,7 @@ local function judge(run: Run, player: any, plotOwner: any, actions: { any }): s
 			run.judged[command] = true
 		end
 	end
-	return reason
+	return reason, commands
 end
 
 -- Ids, from cells -------------------------------------------------------------------------------------------------
@@ -522,8 +533,7 @@ local function recore(run: Run, seed: number)
 		world:removePlot(PLOT)
 		world:addPlot(PLOT, seed)
 	end
-	run.commands = {}
-	run.wired = {}
+	run.waiting = Waiting.new()
 	run.draft = nil
 	run.ready = {}
 	run.paused = {}
@@ -555,8 +565,7 @@ local function play(run: Run, action: Action)
 		end
 		local before = fingerprint(run)
 		local player = if kind == "foreign" then run.stranger else run.player
-		local first = #run.commands
-		local reason = judge(run, player, run.player, packed)
+		local reason, taken = judge(run, player, run.player, packed)
 		action.note = reason
 		if reason == Intake.Reason.Ok then
 			run.accepted += 1
@@ -565,7 +574,7 @@ local function play(run: Run, action: Action)
 			end
 			for i, command in (action.commands or {}) :: { any } do
 				if command.kind == "Place" and command.paused ~= nil then
-					run.wantPaused[run.commands[first + i]] = command.paused
+					run.wantPaused[taken[i]] = command.paused
 				end
 			end
 		else
@@ -630,6 +639,9 @@ local function itemName(item: number): string
 	return if def then def.id else `item {item}`
 end
 
+-- Commands that change the layout, or may.
+local CHANGES = { Place = true, Remove = true, Move = true, SetTier = true, Configure = true, UnlockFloor = true }
+
 -- Commands that may delete items: the items in what they take up or empty.
 local DELETES = { Remove = true, Move = true, ClearBelt = true, ClearItems = true, Configure = true }
 
@@ -641,6 +653,21 @@ local function runCommands(run: Run, plot: Model.Plot)
 	local list = plot.queue
 	local before = inventory(plot)
 	local eventsBefore = #plot.events
+	-- The lanes that each clear must empty.
+	local runs: { [any]: { any } } = {}
+	local clears, changes = false, false
+	for _, command: any in list do
+		local building = if command.kind == "ClearBelt" then plot.byId[command.id] else nil
+		if building then
+			runs[command] = if command.whole then Model.run(building) else building.lanes
+		end
+		clears = clears or building ~= nil
+		changes = changes or CHANGES[command.kind] == true
+	end
+	if clears and changes then
+		tally(run, "Mixed")
+	end
+	local rebuildsBefore = rebuilds
 	local turns: { [any]: boolean } = {}
 	for _, command: any in list do
 		local building = if command.kind == "Move" then plot.byId[command.id] else nil
@@ -654,6 +681,9 @@ local function runCommands(run: Run, plot: Model.Plot)
 	if plot.dirty then
 		Links.rebuild(plot)
 	end
+	check(rebuilds - rebuildsBefore <= 1, "rebuilds", function()
+		return `{#list} commands took {rebuilds - rebuildsBefore}`
+	end)
 	local after = inventory(plot)
 	local deletes = false
 	for _, command: any in list do
@@ -688,9 +718,8 @@ local function runCommands(run: Run, plot: Model.Plot)
 			fail("paid", `{command.kind} {command.id or command.typeId or ""} was refused as {reason}`)
 		end
 		local building = if type(command.id) == "number" then plot.byId[command.id] else nil
-		if reason == nil and command.kind == "ClearBelt" and building then
-			local lanes: { any } = if command.whole then Model.run(building) else building.lanes
-			for _, lane in lanes do
+		if reason == nil and command.kind == "ClearBelt" then
+			for _, lane in runs[command] do
 				check(lane.n == 0, "cleared", function()
 					return `lane {lane.buildingId}/{lane.slot} holds {lane.n} after ClearBelt {command.id}`
 				end)
@@ -769,16 +798,16 @@ end
 local function tick(run: Run)
 	local world = run.world
 	local copy = run.copy
-	for i, command in run.commands do
+	local commands, wired = run.waiting:list()
+	for i, command in commands do
 		world:apply(PLOT, command)
-		run.client:apply(PLOT, run.wire:unpack(run.wired[i]))
+		run.client:apply(PLOT, run.wire:unpack(wired[i]))
 		if copy then
 			copy:apply(PLOT, table.clone(command))
 		end
 	end
-	local hadCommands = #run.commands > 0
-	run.commands = {}
-	run.wired = {}
+	local hadCommands = #commands > 0
+	run.waiting = Waiting.new()
 	run.draft = nil
 
 	local plot = world.plots[PLOT]
@@ -1381,6 +1410,25 @@ local function randomAction(run: Run)
 	end
 end
 
+-- Several requests that reach the server in one tick: what a player might do, with a turn and a clear after each, as
+-- a client that wants to cost the server the most would send.
+local function burst(run: Run)
+	local rng = run.rng
+	for _ = 1, rng(2, 6) do
+		randomAction(run)
+		local ref, building = someBuilding(run)
+		local other = someBuilding(run)
+		if ref then
+			local rot = (building.rot + rng(1, 3)) % 4
+			request(run, {
+				{ kind = "Move", ref = ref, floor = building.floor, x = building.x, z = building.z, rot = rot },
+				{ kind = "ClearBelt", ref = other, whole = rng(1, 3) > 1 },
+			})
+			request(run, { { kind = "ClearBelt", ref = ref, whole = true } })
+		end
+	end
+end
+
 -- Starting ----------------------------------------------------------------------------------------------------------
 
 -- A player with everything unlocked and plenty of cash, on a random layer.
@@ -1429,8 +1477,7 @@ local function newRun(seed: number, start: string): Run
 		player = { UserId = 1, Name = "player" },
 		stranger = { UserId = 2, Name = "stranger" },
 		data = data,
-		commands = {},
-		wired = {},
+		waiting = Waiting.new(),
 		judged = {},
 		wantPaused = {},
 		draft = nil,
@@ -1588,6 +1635,7 @@ function factorykit.run(seed: number, options: Options?): Result
 	BuildPolicy.set(policy :: any)
 	current = run
 	Model.addOutput = watchedAddOutput
+	Links.rebuild = watchedRebuild
 	local ok, problem = pcall(function()
 		setUp(run)
 		local nextAction = 1
@@ -1604,6 +1652,9 @@ function factorykit.run(seed: number, options: Options?): Result
 				local chance = if t < 200 then 3 elseif t < ticks // 2 then 12 else 30
 				if run.rng(1, chance) == 1 then
 					randomAction(run)
+					if opts.bursts and run.rng(1, 3) == 1 then
+						burst(run)
+					end
 				end
 			end
 			if t == snapshotAt and snapshotAt > 0 then
@@ -1619,6 +1670,7 @@ function factorykit.run(seed: number, options: Options?): Result
 		end
 	end)
 	Model.addOutput = originalAddOutput
+	Links.rebuild = originalRebuild
 	watching = nil
 	current = nil
 	BuildPolicy.set(before)

@@ -14,12 +14,6 @@ local Reason = Placement.Reason
 
 -- Why a command is refused, on top of Placement's reasons.
 local FLOOR_FULL = "FloorFull"
-local RATE_LIMITED = "RateLimited"
-
--- The most times belts may be cleared in one tick. A clear just after a layout change makes the simulation work out the
--- whole plot's links again, so hundreds of them, one after each of hundreds of moves, would stop the server for over a
--- second. The game asks for one at a time.
-local MAX_CLEARS = 3
 
 type Info = {
 	typeId: string,
@@ -37,7 +31,6 @@ local Draft = {}
 Draft.__index = Draft
 
 Draft.FLOOR_FULL = FLOOR_FULL
-Draft.RATE_LIMITED = RATE_LIMITED
 
 export type Draft = typeof(setmetatable(
 	{} :: {
@@ -51,7 +44,6 @@ export type Draft = typeof(setmetatable(
 		total: { [number]: number },
 		owned: { [string]: { [number]: number } },
 		nextId: number,
-		clears: number,
 		journal: { Change },
 	},
 	Draft
@@ -94,7 +86,6 @@ function Draft.new(world: Sim.World, plotIndex: number, floorCap: number): Draft
 		owned = {},
 		-- Below the ids of the Cores.
 		nextId = -1000,
-		clears = 0,
 		journal = {},
 	}, Draft)
 	world:forEachBuilding(plotIndex, function(building)
@@ -255,12 +246,6 @@ local function change(self: Draft, command: Types.Command): string
 		return Reason.UnknownBuilding
 	end
 	local def = self.view.catalog.byId[before.typeId]
-	if command.kind == "ClearBelt" then
-		if self.clears >= MAX_CLEARS then
-			return RATE_LIMITED
-		end
-		set(self, self :: any, "clears", self.clears + 1)
-	end
 	if command.kind == "ClearBelt" or command.kind == "Pause" then
 		-- The simulation refuses one on the wrong kind of building, at no cost.
 		return Reason.Ok

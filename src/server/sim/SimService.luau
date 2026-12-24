@@ -16,11 +16,11 @@ local Grid = require(ReplicatedStorage.Shared.sim.Grid)
 local Intake = require(script.Parent.Intake)
 local Net = require(ServerScriptService.Net)
 local PlotService = require(script.Parent.Parent.world.PlotService)
-local Prices = require(ReplicatedStorage.Shared.rules.Prices)
 local Signal = require(ReplicatedStorage.Packages.Signal)
 local Sim = require(ReplicatedStorage.Shared.sim.Sim)
 local SyncConfig = require(ReplicatedStorage.Shared.net.SyncConfig)
 local TokenBucket = require(script.Parent.TokenBucket)
+local Waiting = require(script.Parent.Waiting)
 local Types = require(ReplicatedStorage.Shared.sim.Types)
 local Upgrades = require(ReplicatedStorage.Shared.rules.Upgrades)
 local Wire = require(ReplicatedStorage.Shared.net.Wire)
@@ -33,9 +33,8 @@ type Event<T...> = {
 type Plot = {
 	index: number,
 	owner: Player,
-	-- For the next tick, as the simulation and as the network take them.
-	commands: { Types.Command },
-	wired: { Wire.Command },
+	-- The commands for the next tick.
+	waiting: Waiting.Waiting,
 	-- Subscribers get a snapshot instead of these commands.
 	isQuiet: boolean,
 	-- Made when a request needs it, and good until the next commands run.
@@ -142,8 +141,7 @@ end
 -- Plots ---------------------------------------------------------------------------------------------------------------
 
 local function queue(plot: Plot, command: Types.Command, wired: Wire.Command)
-	table.insert(plot.commands, command)
-	table.insert(plot.wired, wired)
+	plot.waiting:add(command, wired)
 end
 
 local function draftOf(plot: Plot): Draft.Draft
@@ -153,7 +151,7 @@ local function draftOf(plot: Plot): Draft.Draft
 	end
 	local draft = Draft.new(world, plot.index, Content.tuning.buildingsPerFloor)
 	plot.draft = draft
-	for _, command in plot.commands do
+	for _, command in (plot.waiting:list()) do
 		draft:try(command)
 	end
 	return draft
@@ -164,8 +162,7 @@ local function addPlot(plotIndex: number, owner: Player)
 	plots[plotIndex] = {
 		index = plotIndex,
 		owner = owner,
-		commands = {},
-		wired = {},
+		waiting = Waiting.new(),
 		isQuiet = false,
 		draft = nil,
 		subscribers = {},
@@ -213,18 +210,18 @@ end
 -- Ticks ---------------------------------------------------------------------------------------------------------------
 
 local function applyCommands(plot: Plot)
-	if #plot.commands == 0 then
+	if plot.waiting:count() == 0 then
 		return
 	end
-	for _, command in plot.commands do
+	local commands, wired = plot.waiting:list()
+	for _, command in commands do
 		world:apply(plot.index, command)
 	end
 	local list = subscribersOf(plot)
 	if #list > 0 and not plot.isQuiet then
-		Net.PlotCommands.fireList(list, { plot = plot.index, tick = tick, commands = plot.wired })
+		Net.PlotCommands.fireList(list, { plot = plot.index, tick = tick, commands = wired })
 	end
-	plot.commands = {}
-	plot.wired = {}
+	plot.waiting = Waiting.new()
 	plot.draft = nil
 end
 
@@ -399,8 +396,8 @@ function SimService.planRebuild(
 	if plot == nil then
 		return nil
 	end
-	local owned = Prices.count(SimService.layout(plotIndex))
-	return Blueprints.rebuild(draftOf(plot).view, saved, floor, owned, levels, cash)
+	local draft = draftOf(plot)
+	return Blueprints.rebuild(draft.view, saved, floor, draft.owned, levels, cash)
 end
 
 -- Empties a plot and seals every floor but the first, for a Recore. Its subscribers get the empty plot.
@@ -412,8 +409,7 @@ function SimService.resetPlot(plotIndex: number)
 	PlotService.relock(plotIndex)
 	world:removePlot(plotIndex)
 	world:addPlot(plotIndex, math.random(0, 2 ^ 31 - 1))
-	plot.commands = {}
-	plot.wired = {}
+	plot.waiting = Waiting.new()
 	plot.draft = nil
 	plot.isQuiet = true
 	plot.layoutChanged = true
@@ -556,14 +552,14 @@ end
 -- that counts too.
 function SimService.layout(plotIndex: number): { Types.LayoutBuilding }
 	local plot = plots[plotIndex]
-	if plot == nil or #plot.commands == 0 then
+	if plot == nil or plot.waiting:count() == 0 then
 		return world:layout(plotIndex)
 	end
 	-- A copy of the plot, one tick ahead.
 	local ahead = Sim.new(Content)
 	ahead:addPlot(plotIndex, 0)
 	ahead:restore(plotIndex, world:snapshot(plotIndex))
-	for _, command in plot.commands do
+	for _, command in (plot.waiting:list()) do
 		ahead:apply(plotIndex, command)
 	end
 	ahead:stepPlot(plotIndex)

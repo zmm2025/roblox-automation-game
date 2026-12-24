@@ -3,6 +3,7 @@
 -- finale.
 
 local Content = require("../../../src/shared/content/Content")
+local Prices = require("../../../src/shared/rules/Prices")
 local Recore = require("../../../src/shared/rules/Recore")
 local Settings = require("../../../src/shared/rules/Settings")
 local harness = require("../../harness")
@@ -244,6 +245,32 @@ describe("the Recore", function()
 		expect(drills).toBe(1)
 		-- Nothing is left to do.
 		expect((recoreService.rebuild(player, 1))).toBe("Nothing")
+
+		-- With a second Drill about to be built, a third costs what a third does, and working that out doesn't take a copy of
+		-- the plot.
+		local simService = server(session, "sim/SimService")
+		local plotIndex = plotOf(session, player)
+		local other = Content.floors[1].nodes[2]
+		local third = Content.floors[1].nodes[3]
+		expect(
+			simService.issue(
+				plotIndex,
+				{ kind = "Place", typeId = "drill", floor = 1, x = other.x, z = other.z, rot = 2 }
+			)
+		).toBe(true)
+		local copies = 0
+		local sim = session.server("src/shared/sim/Sim")
+		local original = sim.new
+		sim.new = function(content)
+			copies += 1
+			return original(content)
+		end
+		local saved = { { { typeId = "drill", floor = 1, x = third.x, z = third.z, rot = 2 } } }
+		local plan = simService.planRebuild(plotIndex, saved, 1, dataOf(session, player).upgrades, nil)
+		sim.new = original
+		expect(#plan.commands).toBe(1)
+		expect(plan.price).toBe(Prices.place("drill", 1, 2))
+		expect(copies).toBe(0)
 		expect((recoreService.rebuild(player, 3))).toBe("NoBlueprint")
 	end)
 end)
