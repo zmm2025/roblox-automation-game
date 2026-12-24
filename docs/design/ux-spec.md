@@ -16,13 +16,13 @@ Every thing a player can do, and how, on each input. A gamepad's hints (button g
 | Walk, jump, camera | Roblox defaults | Defaults | Left stick, **A**, right stick |
 | Swing pickaxe | Left click on the rock, or hold **E** | Tap the rock | Hold **X** |
 | Sell what is in the bag | Walk near the Core Drill | The same | The same |
-| **The HUD's buttons** | Click them | Tap them | **Select** puts the selection on the menu (at the last menu used's button; on **More** in build mode); the d-pad or left stick moves it to any HUD button, **A** presses it, **B** or **Select** takes it off. Picking a part or a tool takes it off by itself |
-| Shop | **V** opens and closes it; the Shop button | Shop button on the rail | **Select**, then **A** on Shop (the Select glyph is on the Shop button) |
+| **The HUD's buttons** | Click them | Tap them | **Select** puts the selection on the button the guide points at, so that **A** presses it; when it points at none, on the menu (at the last menu used's button; on **More** in build mode); the d-pad or left stick moves it to any HUD button, **A** presses it, **B** or **Select** takes it off. Picking a part or a tool takes it off by itself |
+| Shop | **V** opens and closes it; the Shop button | Shop button on the rail | **Select**, then **A** on Shop (the Select glyph is on the Shop button, but not while the guide points at another, as **Select** goes there first) |
 | Collection | **C** opens and closes it (in build mode **C** copies instead), the Collection button, or a click on the Core Quest or Rush Quest card | Collection button, or tap a quest card | **Y** opens and closes it (in build mode **Y** upgrades instead), or **A** on it or a quest card from the HUD selection |
 | Settings | The gear button | Gear button | **D-pad Down** (its glyph is under the gear), or **A** on the gear |
 | Recore | The Recore button on the rail (there once a Recore has been offered), or the Core Quest card when it asks for one | The same, by tap | **A** on the Recore button or the card, from the HUD selection |
 | Quest list | Click the quest count on the card, or the depth gauge's foot | Tap them (on a phone, only the foot) | **A** on the depth gauge's foot, from the HUD selection |
-| Go to a layer, or Top Level | Click the layer on the depth gauge, or **Top Level** | Tap them; on a phone, tap **Layers** first | **A** on them from the HUD selection; it stops only on layers that can be gone to |
+| Go to a layer, or Top Level | Click the layer on the depth gauge, or **Top Level** | Tap them; on a phone, tap **Layers** first | **A** on them from the HUD selection; it stops only on layers that can be gone to. **Select**, then **A**, when the guide says to go to one |
 | Claim a quest, break through | Click the Core Quest card | Tap it | **A** on the card, from the HUD selection |
 | Event **Home** and **Go** | Click the chip's button | Tap it | **A** on it, from the HUD selection |
 | Rebuild after a Recore, a Sorter's filter | Click the button over the build bar | Tap it | **A** on it, from the HUD selection |
@@ -33,7 +33,7 @@ Every thing a player can do, and how, on each input. A gamepad's hints (button g
 | **In build mode** | | | |
 | Start or end build mode (Done) | **B**, the hammer, or Done | Build (hammer) button beside jump, Done | **D-pad Up** |
 | Choose part | **1-7** (pinned slots), click hotbar | Tap hotbar | **L1** / **R1** (their glyphs are at the bar's ends) |
-| Open build menu | **8** or click slot 8 (**More**) | Tap **More** (slot 8) | **Select**, then **A** on **More** (the Select glyph is on it) |
+| Open build menu | **8** or click slot 8 (**More**) | Tap **More** (slot 8) | **Select**, then **A** on **More** (the Select glyph is on it, but not while the guide points at another button, as **Select** goes there first) |
 | Place | Left click | Tap moves the ghost, **tick** places | **R2** |
 | Draw belts | Hold and drag | Drag from the ghost | Hold **R2** and move |
 | Rotate | **R** | Rotate button | **X** |

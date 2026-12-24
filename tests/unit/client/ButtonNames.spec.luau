@@ -489,6 +489,147 @@ describe("the guide's steps", function()
 	end)
 end)
 
+describe("a gamepad's Select", function()
+	-- The buttons on the HUD that the guide can point at, by the names they go by in ui/Anchors, and where Select goes
+	-- when it points at none.
+	local BUTTONS = { "build", "done", "eventGo", "layers", "tool_Move", "tool_Upgrade", "tool_Remove", "tool_Clear" }
+	for index = 1, 8 do
+		table.insert(BUTTONS, `slot{index}`)
+	end
+	for floor = 1, 6 do
+		table.insert(BUTTONS, `floor{floor}`)
+	end
+
+	-- The HUD's buttons, all of them there to be selected. A phone has one for its layers.
+	local function hud(isPhone: boolean?): any
+		local made = game()
+		local ui = made.ui
+		local Anchors = ui.load("src/client/ui/Anchors")
+		local New = ui.load("src/client/ui/New")
+		local gui = ui.newInstance("ScreenGui", true)
+		local function button(name: string, anchor: string?, parent: any?): any
+			local it = New("TextButton")({
+				Name = name,
+				Size = roblox.UDim2.fromOffset(50, 50),
+				Selectable = true,
+				Visible = true,
+				if anchor then Anchors.set(anchor) else nil,
+			})
+			it.Parent = parent or gui
+			return it
+		end
+		local buttons = {}
+		ui.load("Packages/Vide").root(function()
+			for _, name in BUTTONS do
+				if name ~= "layers" or isPhone then
+					buttons[name] = button(name, name)
+				end
+			end
+			local rail = New("Frame")({ Name = "Rail", Size = roblox.UDim2.fromOffset(50, 50), Visible = true })
+			rail.Parent = gui
+			buttons.menu = button("shop", "menu", rail)
+			buttons.codex = button("codex", nil, rail)
+		end)
+		made.buttons = buttons
+		made.Focus = ui.load("src/client/input/Focus")
+		-- The name of the button that Select puts the selection on.
+		function made.select(): string?
+			local GuiService = ui.services.GuiService
+			GuiService.SelectedObject = nil
+			made.Focus.enter()
+			for name, it in buttons do
+				if it == GuiService.SelectedObject then
+					return name
+				end
+			end
+			return nil
+		end
+		return made
+	end
+
+	-- Every step as it is said on a gamepad, with the button it points at, if any.
+	local function eachSaid(made: any, run: (case: Case, at: string?) -> ())
+		for _, case in CASES do
+			put(made, "gamepad", STANDS[if case.building then 2 else 1], case.part)
+			local line, at = made.say(case.step, FILL)
+			made.Store.setGuide(line, at)
+			run(case, at)
+		end
+	end
+
+	it(
+		"goes to the button the guide points at, on every step that points at one, and else where it always has",
+		function()
+			local made = hud()
+			local wrong: { string } = {}
+			local pointed: { [string]: boolean } = {}
+			eachSaid(made, function(case, at)
+				local usual = if case.building then "slot8" else "menu"
+				local goes = made.select()
+				if goes ~= (at or usual) then
+					table.insert(wrong, `{case.step.id}: {goes}, not {at or usual}`)
+				end
+				-- And the keycap on More or the Shop is up only while Select does go there.
+				if made.Focus.startsAt(usual) ~= (goes == usual) then
+					table.insert(wrong, `{case.step.id}: the Select keycap on {usual}`)
+				end
+				pointed[at or "nothing"] = true
+			end)
+			expect(table.concat(wrong, "\n")).toBe("")
+			for _, name in { "build", "done", "eventGo", "tool_Move", "slot1", "slot8", "floor1", "floor2", "nothing" } do
+				expect(`{name} {pointed[name]}`).toBe(`{name} true`)
+			end
+		end
+	)
+
+	it("goes to the Layers button on a phone, and to the layer once they are open", function()
+		local made = hud(true)
+		local count = 0
+		eachSaid(made, function(case, at)
+			if at == nil or not string.find(at, "^floor") then
+				return
+			end
+			count += 1
+			expect(made.select()).toBe("layers")
+			made.Store.layersOpen(true)
+			expect(made.select()).toBe(at)
+			made.Store.layersOpen(false)
+			-- Off their own mine nothing points at it.
+			local Travel = made.ui.load("src/client/play/Travel")
+			local isAway = Travel.isAway
+			Travel.isAway = function()
+				return true
+			end
+			expect(made.select()).toBe(if case.building then "slot8" else "menu")
+			Travel.isAway = isAway
+		end)
+		expect(count > 1).toBe(true)
+	end)
+
+	it("goes where it always has when the button pointed at can't be selected, or isn't pointed at now", function()
+		local made = hud()
+		local Store = made.Store
+		put(made, "gamepad", STANDS[1])
+		Store.setGuide(nil, "floor2")
+		expect(made.select()).toBe("floor2")
+		made.buttons.floor2.Selectable = false
+		expect(made.select()).toBe("menu")
+		made.buttons.floor2.Selectable = true
+		made.buttons.floor2.Visible = false
+		expect(made.select()).toBe("menu")
+		made.buttons.floor2.Visible = true
+		-- The menu last used, while the guide points at nothing.
+		Store.lastScreen("codex")
+		expect(made.select()).toBe("floor2")
+		Store.setGuide(nil, nil)
+		expect(made.select()).toBe("codex")
+		Store.setGuide(nil, "floor2")
+		-- During a rare find's reveal the arrow and the glow are gone.
+		Store.reveal({} :: any)
+		expect(made.select()).toBe("codex")
+	end)
+end)
+
 describe("a button's name", function()
 	it("is that of a button that does the thing now, for every action", function()
 		local wrong = {}
