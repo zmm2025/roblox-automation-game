@@ -29,6 +29,10 @@ export type Data = {
 	-- How fast the factory was earning when its owner was last here, in cash per second, and when that was, by the
 	-- server's clock. 0 for a new player.
 	offlineRate: number,
+	-- What the next visit's rate starts from, and how many seconds it was measured over: see Wallet.carried. Not in a new
+	-- player's save or in one from before they were kept, so `blank` leaves them out too.
+	offlineMean: number?,
+	offlineSeconds: number?,
 	seenAt: number,
 	-- Tells this save from every other: ProfileSaves gives it a new one each time it's saved after being played.
 	stamp: string,
