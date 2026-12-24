@@ -161,3 +161,14 @@ describe("EdgeAim.place", function()
 		expect(way.y).toBe(0)
 	end)
 end)
+
+describe("EdgeAim.isOver", function()
+	local box = { left = 100, top = 100, right = 200, bottom = 150 }
+
+	it("is so for any part of it, and not for one just beside it", function()
+		expect(EdgeAim.isOver(box, 150, 125, 10, 10)).toBe(true)
+		expect(EdgeAim.isOver(box, 91, 91, 20, 20)).toBe(true)
+		expect(EdgeAim.isOver(box, 90, 125, 20, 20)).toBe(false)
+		expect(EdgeAim.isOver(box, 150, 160, 20, 20)).toBe(false)
+	end)
+end)

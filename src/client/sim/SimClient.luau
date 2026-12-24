@@ -68,7 +68,7 @@ SimClient.snapshotLoaded = (Signal.new() :: any) :: Event<number>
 -- changed, or it has just stopped being subscribed. See SimClient.layout.
 SimClient.layoutChanged = (Signal.new() :: any) :: Event<number>
 
-local world = Sim.new(Content)
+local world = Sim.new(Content, true)
 local wire = Wire.new(Content)
 local clock = ServerClock.new()
 local delay = DelayControl.new(SyncConfig.DELAY, SyncConfig.RESYNCS_PER_MINUTE, os.clock())
@@ -392,6 +392,15 @@ function SimClient.start()
 	end)
 	Net.PlotCommands.on(function(message)
 		hearCommands(message.plot, message.tick, message.commands :: any)
+	end)
+	Net.TickLuck.on(function(message)
+		-- Nothing is late yet when this is, so it has no say in the delay: a craft takes a while, and waits for it.
+		heardAt = os.clock()
+		for _, plot in plots do
+			if plot.mirror then
+				plot.mirror:hearLuck(message.tick, message.luck)
+			end
+		end
 	end)
 	Net.PlotHash.on(function(message)
 		noteAge(message.tick)

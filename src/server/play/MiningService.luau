@@ -11,6 +11,7 @@ local Content = require(ReplicatedStorage.Shared.content.Content)
 local EconomyService = require(script.Parent.EconomyService)
 local EventPay = require(ReplicatedStorage.Shared.rules.EventPay)
 local FrameProbe = require(script.Parent.Parent.sim.FrameProbe)
+local Fresh = require(script.Parent.Parent.sim.Fresh)
 local Grid = require(ReplicatedStorage.Shared.sim.Grid)
 local Lookup = require(ReplicatedStorage.Shared.rules.Lookup)
 local Mining = require(ReplicatedStorage.Shared.rules.Mining)
@@ -265,7 +266,7 @@ end
 function MiningService.init()
 	PlayerData.loaded:Connect(function(player)
 		miners[player] = {
-			tools = Mining.new(math.random(0, 2 ^ 31 - 1)),
+			tools = Mining.new(0, Fresh.number),
 			limit = TokenBucket.new(SyncConfig.MINE_LIMIT, os.clock()),
 			swings = 0,
 			fromEvent = {},

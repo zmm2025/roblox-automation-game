@@ -24,6 +24,7 @@ local Text = require(ReplicatedStorage.Shared.util.Text)
 local Theme = require("../ui/Theme")
 local Trace = require(script.Parent.Parent.guide.Trace)
 local Travel = require(script.Parent.Parent.play.Travel)
+local Viewport = require("../ui/Viewport")
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
 local WorldLabels = require("../ui/WorldLabels")
 local FrameProbe = require("../FrameProbe")
@@ -46,6 +47,8 @@ local BUTTON_RING = Color3.fromHex("#5fd8ff")
 local BUTTON_GAP_STUDS = 0.4
 -- The most each button is drawn, in design pixels high: big enough to tap, and no bigger however close.
 local BUTTON_MOST_PIXELS = 40
+-- The same on a phone, where that would be too small for a thumb: 44 points on the smallest one, with a little over.
+local BUTTON_PHONE_PIXELS = 50
 -- How high over the Top Level's pad its button is.
 local RIM_PAD_HEIGHT = 6
 local RIM_PAD = "RimSpawn"
@@ -61,6 +64,8 @@ type PadSign = {
 	buttons: { TextButton },
 	floors: { number },
 	count: number,
+	-- The most each is drawn, in design pixels high.
+	most: number,
 }
 
 local folder: Folder
@@ -154,7 +159,7 @@ local function newPadSign(): PadSign
 	list.SortOrder = Enum.SortOrder.LayoutOrder
 	list.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	list.Parent = gui
-	local made: PadSign = { anchor = anchor, gui = gui, list = list, buttons = {}, floors = {}, count = 0 }
+	local made: PadSign = { anchor = anchor, gui = gui, list = list, buttons = {}, floors = {}, count = 0, most = 0 }
 	for index = 1, 2 do
 		local button = Instance.new("TextButton")
 		button.Name = `Ride{index}`
@@ -206,10 +211,11 @@ local function showPad(at: Vector3?, rides: { { floor: number, text: string } })
 	padSign = sign
 	sign.anchor.WorldPosition = at
 	local high = SIGN_STUDS.Y * #rides + BUTTON_GAP_STUDS * (#rides - 1)
-	if sign.count ~= #rides then
-		sign.count = #rides
+	local most = if Viewport.compact() then BUTTON_PHONE_PIXELS else BUTTON_MOST_PIXELS
+	if sign.count ~= #rides or sign.most ~= most then
+		sign.count, sign.most = #rides, most
 		WorldLabels.resize(sign.gui, SIGN_STUDS.X, high)
-		WorldLabels.setRows(sign.gui, #rides, BUTTON_MOST_PIXELS)
+		WorldLabels.setRows(sign.gui, #rides, most)
 		sign.list.Padding = UDim.new(BUTTON_GAP_STUDS / high, 0)
 	end
 	for index, button in sign.buttons do

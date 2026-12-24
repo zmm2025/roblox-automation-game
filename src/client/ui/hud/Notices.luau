@@ -21,6 +21,7 @@ local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local StuckChip = require("./StuckChip")
 local Text = require(ReplicatedStorage.Shared.util.Text)
 local Theme = require("../Theme")
+local TouchArea = require("../components/TouchArea")
 local TipChip = require("./TipChip")
 local Vide = require(ReplicatedStorage.Packages.Vide)
 local Viewport = require("../Viewport")
@@ -174,6 +175,7 @@ local function Card(look: Lane.Look): any
 		BackgroundColor3 = Theme.colors.white,
 		Visible = Motion.linger(present, Theme.motion.panelOut.Time),
 		Activated = Store.dismissSummary,
+		TouchArea.mark(),
 		-- Over a rare find's rays, which it names while they turn.
 		ZIndex = 6,
 		-- Grows from its top edge, where it is placed.

@@ -271,7 +271,7 @@ describe("DevLayout", function()
 			rush = true,
 			building = building,
 			touch = false,
-			railButtons = 4,
+			railButtons = HudLayout.RAIL,
 		})
 	end
 
@@ -316,7 +316,7 @@ describe("DevLayout", function()
 					rush = true,
 					building = building,
 					touch = false,
-					railButtons = 4,
+					railButtons = HudLayout.RAIL,
 					devTab = tab,
 				})
 				local chips = HudLayout.placeChips(screen.compact, screen.width, placed, {

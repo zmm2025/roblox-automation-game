@@ -100,6 +100,9 @@ local function write(plot: Plot, forHash: boolean, put: (value: number, bytes: n
 				end
 				put(if station.recipe then station.recipe.index else 0, 1)
 				put(if station.lastRecipe then station.lastRecipe.index else 0, 1)
+				if station.recipe and station.recipe.rolls then
+					put(station.roll, 2)
+				end
 				put(station.variant, 1)
 				put(station.crafts, 4)
 				put(station.burnLeft, 4)
@@ -145,7 +148,7 @@ function State.save(plot: Plot): buffer
 	return trimmed
 end
 
-function State.load(catalog: Catalog.Catalog, data: buffer): Plot
+function State.load(catalog: Catalog.Catalog, data: buffer, isLive: boolean?): Plot
 	local at = 0
 	local function take(bytes: number): number
 		local from = at
@@ -160,7 +163,7 @@ function State.load(catalog: Catalog.Catalog, data: buffer): Plot
 
 	assert(take(1) == Version % 256, "the snapshot is from another version of the simulation")
 	local tick = take(4)
-	local plot = Model.newPlot(catalog, take(4))
+	local plot = Model.newPlot(catalog, take(4), isLive)
 	plot.tick = tick
 	Model.openFloors(plot, take(1))
 	plot.speed = take(4)
@@ -219,6 +222,9 @@ function State.load(catalog: Catalog.Catalog, data: buffer): Plot
 				end
 				station.recipe = catalog.recipes[take(1)]
 				station.lastRecipe = catalog.recipes[take(1)]
+				if station.recipe and station.recipe.rolls then
+					station.roll = take(2)
+				end
 				station.variant = take(1)
 				station.crafts = take(4)
 				station.burnLeft = take(4)

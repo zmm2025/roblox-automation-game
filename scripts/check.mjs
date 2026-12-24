@@ -80,6 +80,7 @@ const steps = {
 			"tools/studio/multiplayer.test.mjs",
 			"tools/studio/guard.test.mjs",
 			"tools/studio/align.test.mjs",
+			"tools/studio/phone.test.mjs",
 			"scripts/ui-offsets.test.mjs",
 			"scripts/ui-clips.test.mjs",
 			"scripts/pre-push.test.mjs",
