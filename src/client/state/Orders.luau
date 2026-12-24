@@ -5,7 +5,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Content = require(ReplicatedStorage.Shared.content.Content)
 local Rules = require(ReplicatedStorage.Shared.rules.Progress)
-local Store = require("../state/Store")
 local Wording = require("../ui/Wording")
 
 -- `count` is how many the quest's goal needs now (less after a Recore). `met` is a quest waiting to be claimed, and
@@ -20,6 +19,33 @@ export type Progress = {
 	ready: number,
 }
 
+export type Order = {
+	-- What kind of goal it is, which says how to word it: "sell", "sellTag" or "have".
+	titleKey: "sell" | "sellTag" | "have",
+	-- The item to sell, the tag for "sellTag", or the building for "have". Its icon is the card's.
+	itemId: string,
+	progress: number,
+	goal: number,
+	-- Only what a belt brings to the Core Drill counts, not what the player carries there.
+	by: "belt"?,
+	-- The Level that buildings must be at, for a "have" goal.
+	tier: number?,
+	-- What it unlocks: a building id, a building and tier ("drill_mk2"), or a layer ("layer_2"). See Wording.rewardKey.
+	rewardKey: string?,
+	-- Everything it unlocks, the same way, `rewardKey` first.
+	rewardKeys: { string }?,
+	-- Its target is met, and it waits for the player to claim it.
+	claimable: boolean?,
+	-- The layer's quests are all claimed, and the next layer, `nextLayer`, waits for the player to break through.
+	ready: boolean?,
+	nextLayer: number?,
+	-- The layer's quests are all claimed, but `nextLayer` stays shut until the player Recores: the card says so.
+	recore: boolean?,
+	-- Which of the layer's quests this is, and how many the layer has.
+	number: number?,
+	total: number?,
+}
+
 local Orders = {}
 
 -- Whether a layer, once its quests are all claimed, still needs a Recore before the one under it opens.
@@ -27,7 +53,7 @@ function Orders.needsRecore(layer: number, recores: number): boolean
 	return Content.quests[layer + 1] ~= nil and (Content.tuning.recore.needed[layer + 1] or 0) > recores
 end
 
-function Orders.of(state: Progress, recores: number?): Store.Order?
+function Orders.of(state: Progress, recores: number?): Order?
 	local quests = Content.quests[state.layer]
 	local quest = quests and quests[state.quest]
 	local total = if quests then #quests else 0
