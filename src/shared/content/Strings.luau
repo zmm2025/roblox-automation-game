@@ -661,11 +661,13 @@ return {
 		-- The line over the build bar while a tool is on: the tool, and what to do with it. The tool's own key or button
 		-- again puts the tool away, as do right-click, Esc and B.
 		modeLine = "{tool}: {hint}",
-		-- The Upgrade button on a building's card, and the tip over a building in the Upgrade tool: the same words.
+		-- The Upgrade button on a building's card, and the tip over a building in the Upgrade tool.
 		offer = {
 			button = "Upgrade",
-			-- The next Level and what it changes: "Level 2: 30 to 60/min".
+			-- Over a building in the Upgrade tool, the next Level and what it changes: "Level 2: 30 → 60/min". The card
+			-- shows the Level it is at just above, so its button gives only the change.
 			gives = "{level}: {change}",
+			givesBoost = "{level}: Boost {change}",
 			-- At the last Level. Not "Top Level", which is the place at the top of the shaft.
 			top = "Max Level",
 		},
@@ -806,9 +808,9 @@ return {
 	},
 
 	selection = {
-		-- Under an upgrade's price: what the next Level changes.
-		upgradeRate = "{from} to {to}/min",
-		upgradeBoost = "Boost +{from}% to +{to}%",
+		-- Under an upgrade's price: what the next Level changes. In numbers, as a phone's button has room for little more.
+		upgradeRate = "{from} → {to}/min",
+		upgradeBoost = "+{from}% → +{to}%",
 		maxTier = "Max Level",
 	},
 

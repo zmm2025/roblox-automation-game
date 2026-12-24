@@ -34,6 +34,9 @@ WorldConfig.SHAFT_APOTHEM = 116
 WorldConfig.LEDGE_APOTHEM = 102
 -- From the shaft's axis to the faces of the pillars at its corners, between the plots.
 WorldConfig.CORNER_APOTHEM = 130
+-- A pillar's size, across its face and back from it. Rock stands out from the face.
+WorldConfig.CORNER_WIDTH = 34
+WorldConfig.CORNER_DEPTH = 8
 -- The tag on each layer's public ledge, whose "Layer" attribute says which.
 WorldConfig.LEDGE_TAG = "Ledge"
 
