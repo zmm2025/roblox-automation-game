@@ -1,6 +1,7 @@
 --!strict
 -- The server and its clients together.
 
+local SyncConfig = require("../../../src/shared/net/SyncConfig")
 local WorldConfig = require("../../../src/shared/WorldConfig")
 local harness = require("../../harness")
 local place = require("../../place")
@@ -482,7 +483,7 @@ describe("resyncing", function()
 	end)
 
 	it("is only sent as often as the limits let a player ask", function()
-		for _, case in { { name = "Subscribe", most = 21 }, { name = "RequestResync", most = 7 } } do
+		for name, limit in { Subscribe = SyncConfig.SUBSCRIBE_LIMIT, RequestResync = SyncConfig.RESYNC_LIMIT } do
 			local session = place.start()
 			local player = newPlayer(session)
 			session:run(3)
@@ -493,10 +494,10 @@ describe("resyncing", function()
 				fire(...)
 			end
 			for _ = 1, 40 do
-				player.client("build/net/Client")[case.name].fire({ plot = 1 })
+				player.client("build/net/Client")[name].fire({ plot = 1 })
 				session:run(0.1)
 			end
-			expect(sent > 0 and sent <= case.most).toBe(true)
+			expect(sent > 0 and sent <= limit.burst + 4 * limit.perSecond + 1).toBe(true)
 		end
 	end)
 
