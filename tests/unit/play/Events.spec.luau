@@ -736,7 +736,9 @@ describe("server events", function()
 				local geode = events.state().strikes[1]
 				standAt(player, geode.x + 9, geode.y, geode.z)
 				hitStrike(session, player, geode.id)
-				while events.standInHit(99, { X = geode.x, Y = geode.y, Z = geode.z } :: any) do
+				local helping = true
+				while helping do
+					helping = events.standInHit(99, { X = geode.x, Y = geode.y, Z = geode.z } :: any)
 				end
 				session:run(0.1)
 				for _, gem in last(heard.world, "Prize").gems do
