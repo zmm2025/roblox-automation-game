@@ -24,7 +24,7 @@ local Stalled = place.load("src/client/guide/Stalled")
 local describe, it, expect = harness.describe, harness.it, harness.expect
 local E, S, W = kit.E, kit.S, kit.W
 
-local USUAL_SEED = 5
+local USUAL_SEED = 4
 local RUNS = tonumber(process.env.MEND_RUNS or "")
 local FIRST_SEED = tonumber(process.env.MEND_SEED or "") or if RUNS then os.time() % 1_000_000 else USUAL_SEED
 local LONG = 1_200
