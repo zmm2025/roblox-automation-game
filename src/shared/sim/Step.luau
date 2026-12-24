@@ -667,50 +667,87 @@ end
 -- How many belts in front of a machine to look along.
 local LOOK_AHEAD = 64
 
--- Whether a target may have room for one more item on the next tick. Only says no when it surely won't: a belt is still too
--- full then even if everything on it moves on as far as it can. In a jam that is so all the way to the front.
-local function mayTake(target: Node): boolean
-	for _ = 1, LOOK_AHEAD do
-		if target.op > SPLITTER then
-			return true
-		end
-		local lane: Lane = target :: any
-		local n = lane.n
-		if n == 0 then
-			return true
-		elseif lane.pos[n] + lane.speed <= SPACING then
-			return false
-		elseif target.op == SPLITTER or lane.length - (n - 1) * SPACING > SPACING then
-			return true
-		end
-		-- It is packed, so its first item has to leave.
-		local nextTarget = lane.target
-		if nextTarget == nil or lane.pos[1] + lane.speed <= lane.length then
-			return false
-		end
-		target = nextTarget
-	end
-	return true
-end
+local surelyTakes: (from: Node, target: Node, kind: number, depth: number) -> boolean
 
-local function mayMakeRoom(station: Station): boolean
-	for index = 1, station.exitCount do
-		local exit = station.exits[index]
-		if exit and mayTake(exit.target) then
+local function anyExitSurelyTakes(node: Node, kind: number, depth: number): boolean
+	local filter = filterOf(node)
+	for index = 0, node.exitCount - 1 do
+		local exit = node.exits[index + 1]
+		if exit and exitAllowed(filter, index, kind) and surelyTakes(node, exit.target, kind, depth) then
 			return true
 		end
 	end
 	return false
 end
 
--- Whether an idle machine will start a craft on the next tick that is rolled, and is so quick that it could be done on it
--- too. "Maybe" when it first needs room for what it makes: that depends on everything in front of it.
-function Step.rollsAndMakes(plot: Plot): "Yes" | "Maybe" | "No"
+-- How far the last item on a lane will at least be after the lane's next turn, or nil if the lane will surely be empty.
+-- Follows stepLane and stepSplitter, and wherever it can't tell, takes the item in front to stay.
+local function lastAfter(lane: Lane, depth: number): number?
+	local n, pos, speed, length = lane.n, lane.pos, lane.speed, lane.length
+	if n == 0 then
+		return nil
+	end
+	local lead = pos[1]
+	-- How far the first item may go, and the first that is still on the lane then.
+	local limit, first = length, 1
+	if lane.op == SPLITTER then
+		if lead + speed > length and anyExitSurelyTakes(lane, lane.dat[1] % SIDE, depth + 1) then
+			first = 2
+		end
+	elseif lead + speed > length - SPACING then
+		local ahead = lane.ahead
+		local target = lane.target
+		local aheadLast: number? = nil
+		if ahead then
+			-- If others feed it too, one of them may have put an item at its start before this lane's turn. In a loop, its own
+			-- turn may be still to come.
+			local isKnown = depth < LOOK_AHEAD and not ahead.contested and ahead.turn < lane.turn
+			aheadLast = if isKnown then lastAfter(ahead, depth + 1) else 1
+		end
+		local over = lead + speed - length
+		if over > 0 and target then
+			if ahead == nil then
+				first = if surelyTakes(lane, target, lane.dat[1] % SIDE, depth + 1) then 2 else 1
+			elseif aheadLast == nil then
+				first, aheadLast = 2, over
+			elseif aheadLast > SPACING then
+				first, aheadLast = 2, math.min(over, aheadLast - SPACING)
+			end
+		end
+		if aheadLast then
+			limit = math.min(limit, length + aheadLast - SPACING)
+		end
+	end
+	if first > n then
+		return nil
+	end
+	local at = math.max(pos[first], math.min(pos[first] + speed, limit))
+	for k = first + 1, n do
+		at = math.min(pos[k] + speed, at - SPACING)
+	end
+	return at
+end
+
+-- Whether a target is sure to take an item from something on the next tick, with nothing else to compete with it.
+function surelyTakes(from: Node, target: Node, kind: number, depth: number): boolean
+	if target.op == SELLER then
+		return true
+	elseif target.contested or target.turn > from.turn or depth >= LOOK_AHEAD then
+		return false
+	elseif target.op > SPLITTER then
+		-- It only uses items up in its turn, so what it has room for now it has room for then.
+		return canUse(target :: any, kind)
+	end
+	local last = lastAfter(target :: any, depth)
+	return last == nil or last > SPACING
+end
+
+-- Whether an idle machine will surely start a craft on the next tick that is rolled, and is so quick that it could be done
+-- on it too. One that needs room first counts only if the belts in front of it are sure to make some.
+function Step.rollsAndMakes(plot: Plot): boolean
 	local speed = mostSpeed(plot)
-	local answer: "Maybe" | "No" = "No"
-	for _, building in plot.byId do
-		local machine = building.station
-		if machine and machine.op == MACHINE and machine.inN > 0 and machine.recipe == nil and not building.paused then
+	for _, machine in plot.rollers do
+		if machine.inN > 0 and machine.recipe == nil and not machine.building.paused then
 			local work = machine.work + workDone(machine, speed, plot.tick)
 			local isQuick, hasRoom, hasOthers = false, false, false
 			for _, recipe in machine.recipes do
@@ -723,14 +760,12 @@ function Step.rollsAndMakes(plot: Plot): "Yes" | "Maybe" | "No"
 					end
 				end
 			end
-			if isQuick and hasRoom and not hasOthers then
-				return "Yes"
-			elseif isQuick and (hasRoom or mayMakeRoom(machine)) then
-				answer = "Maybe"
+			if isQuick and not hasOthers and (hasRoom or anyExitSurelyTakes(machine, machine.out[1], 0)) then
+				return true
 			end
 		end
 	end
-	return answer
+	return false
 end
 
 -- Gives the rolls made on a tick its luck. The plot is then just as it would be if it had been known at the time.

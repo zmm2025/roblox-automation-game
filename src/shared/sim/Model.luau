@@ -170,6 +170,8 @@ export type Plot = {
 	order: { Node },
 	lanesByFloor: { { Lane } },
 	generators: { Station },
+	-- The machines with a recipe that is rolled.
+	rollers: { Station },
 
 	-- Not part of the state: what generators added to the speed on the last tick.
 	power: number,
@@ -496,6 +498,7 @@ function Model.newPlot(catalog: Catalog.Catalog, seed: number, isLive: boolean?)
 		order = {},
 		lanesByFloor = {},
 		generators = {},
+		rollers = {},
 		power = 0,
 		sold = {},
 		soldValue = 0,

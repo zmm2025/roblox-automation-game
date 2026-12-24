@@ -109,17 +109,10 @@ function World.needsLuck(self: World, plotId: PlotId): boolean
 	return Step.needsLuck(plotOf(self, plotId))
 end
 
--- Whether something will be rolled on the next tick that could be made on it too, so that it can't be run without its own
--- luck. When that isn't plain to see, this runs the tick on a copy.
+-- Whether something will surely be rolled on the next tick that could be made on it too, so that it can't be run without
+-- its own luck.
 function World.needsNextLuck(self: World, plotId: PlotId): boolean
-	local plot = plotOf(self, plotId)
-	local answer = Step.rollsAndMakes(plot)
-	if answer ~= "Maybe" then
-		return answer == "Yes"
-	end
-	local copy = State.load(self.catalog, State.save(plot), true)
-	Step.run(copy)
-	return copy.hasGuessed
+	return Step.rollsAndMakes(plotOf(self, plotId))
 end
 
 -- Whether anything was made whose roll was still open. It may be the wrong item.

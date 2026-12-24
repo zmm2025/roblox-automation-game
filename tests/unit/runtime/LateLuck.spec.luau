@@ -308,6 +308,64 @@ describe("a tick's luck", function()
 		expect(set.client:hash(PLOT)).toBe(server:hash(PLOT))
 	end)
 
+	-- Two quick crackers a plot, each at the start of a wandering line of slow belts, splitters and bridges. What the next
+	-- tick needs is known from running it on a copy.
+	it(
+		"is waited for before a tick only if something is rolled on it, whatever is in front of a quick cracker",
+		function()
+			local content = simkit.content({ { x = 11, z = 11, item = "geode" }, { x = 15, z = 11, item = "geode" } })
+			local LANES = { "belt", "belt", "belt", "belt", "splitter", "bridge" }
+			local seen, missed, needless = 0, 0, 0
+			for seed = 1, 20 do
+				local rng = simkit.rng(seed * 7_919)
+				local world, copy = Sim.new(content, true), Sim.new(content, true)
+				world:addPlot(PLOT, seed)
+				local function add(typeId: string, x: number, z: number, rot: number, tier: number?)
+					local command = { kind = "Place", typeId = typeId, floor = 1, x = x, z = z, rot = rot, tier = tier }
+					world:apply(PLOT, command)
+				end
+				for _, x in { 11, 15 } do
+					add("drill", x, 11, S)
+					add("cracker", x, 13, S)
+					local at, z, dir = x, 15, S
+					for _ = 1, rng(1, 8) do
+						add(LANES[rng(1, #LANES)], at, z, dir)
+						at += if dir == simkit.E then 1 elseif dir == simkit.W then -1 else 0
+						z += if dir == S then 1 elseif dir == simkit.N then -1 else 0
+						if rng(1, 3) == 1 then
+							dir = (dir + (if rng(1, 2) == 1 then 1 else 3)) % 4
+						end
+					end
+					add(if rng(1, 4) == 1 then "forge" else "portal", at, z, dir)
+				end
+				world:step(1)
+				local ids = {}
+				for id, building in world.plots[PLOT].byId do
+					if building.typeId == "drill" or building.typeId == "cracker" then
+						table.insert(ids, id)
+						world:apply(PLOT, { kind = "SetTier", id = id, tier = 3 })
+					end
+				end
+				world:apply(PLOT, { kind = "Boost", buildingIds = ids, permille = 3000, untilTick = 100_000 })
+				world:step(2)
+				for tick = 3, 250 do
+					copy:restore(PLOT, world:snapshot(PLOT))
+					copy:stepPlot(PLOT)
+					local needs, waits = copy:hasGuessed(PLOT), world:needsNextLuck(PLOT)
+					world:step(tick * 7_919)
+					seen += if needs and waits then 1 else 0
+					missed += if needs and not waits then 1 else 0
+					needless += if waits and not world:hasRolled(PLOT) then 1 else 0
+				end
+			end
+			-- Then a plot would stand still for luck that never comes.
+			expect(needless).toBe(0)
+			-- Where belts merge it can't tell, and the plot may be fetched again.
+			expect(seen > 400).toBe(true)
+			expect(missed < seen / 10).toBe(true)
+		end
+	)
+
 	it("isn't waited for by a cracker that is gone, moved or emptied", function()
 		local commands: { any } = {
 			{ kind = "Remove", id = 0 },
