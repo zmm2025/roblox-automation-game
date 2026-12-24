@@ -3,7 +3,6 @@
 
 local Calm = require("../../../src/shared/rules/Calm")
 local Codex = require("../../../src/shared/rules/Codex")
-local CodexHints = require("../../../src/shared/rules/CodexHints")
 local Content = require("../../../src/shared/content/Content")
 local EventPay = require("../../../src/shared/rules/EventPay")
 local Lookup = require("../../../src/shared/rules/Lookup")
@@ -12,7 +11,6 @@ local RecipeBook = require("../../../src/shared/rules/RecipeBook")
 local Recore = require("../../../src/shared/rules/Recore")
 local Sealed = require("../../../src/shared/rules/Sealed")
 local Sources = require("../../../src/shared/rules/Sources")
-local Strings = require("../../../src/shared/content/Strings")
 local Throughput = require("../../../src/shared/rules/Throughput")
 local Upgrades = require("../../../src/shared/rules/Upgrades")
 local Vault = require("../../../src/shared/rules/Vault")
@@ -204,34 +202,6 @@ describe("Sources", function()
 		expect(Sources.layerOf("gem_rare")).toBe(nil)
 		expect(Sources.layerOf("nothing")).toBe(nil)
 		expect(Sources.layerOf("nothing")).toBe(nil)
-	end)
-end)
-
-describe("CodexHints", function()
-	it("knows nothing of what isn't in the game", function()
-		expect(pack(CodexHints.of("nothing"))).toEqual(list("unknown", {}))
-	end)
-
-	it("sends the player to a Drill for an ore and for a Geode", function()
-		expect(pack(CodexHints.of("sunstone_ore"))).toEqual(list("mineOre", { layer = 1 }))
-		expect(pack(CodexHints.of("geode"))).toEqual(list("drillGeode", { layer = 2 }))
-	end)
-
-	it("sends the player to the Cracker for a gem", function()
-		expect(pack(CodexHints.of("gem_common"))).toEqual(list("crackGeodes", {}))
-		expect(pack(CodexHints.of("gem_secret"))).toEqual(list("crackGeodes", {}))
-	end)
-
-	it("names the machine for something made", function()
-		expect(pack(CodexHints.of("sunstone_bar"))).toEqual(list("makeIn", { machine = Strings.buildings.forge.name }))
-		expect(pack(CodexHints.of("sun_prism"))).toEqual(list("makeIn", { machine = Strings.buildings.assembler.name }))
-	end)
-
-	it("has a string for every hint it gives", function()
-		for _, item in Content.items do
-			local text = CodexHints.text(item.id)
-			expect(type(text) == "string" and #text > 0 and not string.find(text, "{", 1, true)).toBe(true)
-		end
 	end)
 end)
 

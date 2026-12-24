@@ -21,6 +21,7 @@ local SimService = require(script.Parent.Parent.sim.SimService)
 local SyncConfig = require(ReplicatedStorage.Shared.net.SyncConfig)
 local TokenBucket = require(script.Parent.Parent.sim.TokenBucket)
 local Types = require(ReplicatedStorage.Shared.sim.Types)
+local Vault = require(ReplicatedStorage.Shared.rules.Vault)
 local Wire = require(ReplicatedStorage.Shared.net.Wire)
 
 type Event<T...> = {
@@ -94,6 +95,9 @@ function RecoreService.recore(player: Player): number?
 	end
 	local saved = Blueprints.capture(SimService.layout(plotIndex), savedOf(data))
 	data.blueprints = SavedLayout.pack(flatten(saved))
+	-- Offline cash still waiting was earned before this Recore, so it counts towards the Core Shards and then goes with
+	-- the rest. Left in the Vault, it could be claimed after, to start the new run rich.
+	EconomyService.giveCash(player, Vault.claim(data.vault))
 	local shards = Recore.apply(data.wallet, data.progress, data.upgrades)
 	lap("recore.blueprints")
 

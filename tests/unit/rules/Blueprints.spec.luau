@@ -123,6 +123,19 @@ describe("rebuild", function()
 		expect(sorted(after)).toEqual(sorted(before))
 	end)
 
+	it("starts every machine running, paused before the Recore or not", function()
+		local before = plot({ put("drill", 11, 17, S, { paused = true }), put("forge", 6, 4, S, { paused = true }) })
+		local saved = Blueprints.capture(before:layout(1))
+		-- The blueprint knows, so this is the rebuild's doing.
+		expect(saved[1][1].paused).toBe(true)
+		local after = plot({})
+		carryOut(after, rebuild(after, saved, 1))
+		expect(sorted(after)).toEqual(sorted(before))
+		for _, entry in after:layout(1) do
+			expect(entry.paused).toBe(nil)
+		end
+	end)
+
 	it("has nothing to do once it is done", function()
 		local world = plot(FACTORY)
 		local saved = Blueprints.capture(world:layout(1))

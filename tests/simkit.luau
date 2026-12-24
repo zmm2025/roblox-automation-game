@@ -10,7 +10,7 @@ local N, E, S, W = 0, 1, 2, 3
 
 local simkit = { N = N, E = E, S = S, W = W }
 
-export type Extra = { floor: number?, tier: number?, config: number?, filter: string? }
+export type Extra = { floor: number?, tier: number?, config: number?, filter: string?, paused: boolean? }
 
 export type Rng = (least: number, most: number) -> number
 
@@ -152,6 +152,7 @@ function simkit.put(typeId: string, x: number, z: number, rot: number, extra: Ex
 		tier = more.tier,
 		config = more.config,
 		filter = more.filter,
+		paused = more.paused,
 	}
 end
 
