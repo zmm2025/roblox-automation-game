@@ -31,8 +31,9 @@ export type Flow = {
 -- An empty cell that items are sent into.
 export type Gap = { floor: number, x: number, z: number, dir: number, maker: string? }
 
--- A machine sent something it can't use, and where that waits.
-export type Clash = { building: Preview.Building, item: string, at: Preview.Building }
+-- A machine sent something it can't use, and where that waits. `wrong` is what doesn't belong on the line: the machine,
+-- or, where its own work is led back into it, what does that.
+export type Clash = { building: Preview.Building, item: string, at: Preview.Building, wrong: Preview.Building }
 
 export type Run = {
 	-- The shortest way to be sold, in all, as something a Forge made, and as it was dug.
@@ -82,6 +83,18 @@ function Goods.madeBy(building: Preview.Building, items: { string }): { Flow }
 		end
 	end
 	return list
+end
+
+-- Whether an item was made by a building, or from something that was.
+local function cameFrom(flow: Flow, building: Preview.Building): boolean
+	local at: Flow? = flow
+	while at do
+		if at.building == building then
+			return true
+		end
+		at = at.before
+	end
+	return false
 end
 
 -- Follows some items, the nearest first.
@@ -158,7 +171,8 @@ function Goods.follow(preview: Preview.Preview, from: { Flow }, options: Options
 		end
 		-- With another way to go, it takes that.
 		if refuses and not goes then
-			table.insert(run.clashes, { building = refuses, item = flow.item, at = building })
+			local wrong = if cameFrom(flow, refuses) then building else refuses
+			table.insert(run.clashes, { building = refuses, item = flow.item, at = building, wrong = wrong })
 		end
 	end
 	return run
@@ -171,7 +185,7 @@ function Goods.into(preview: Preview.Preview, there: Preview.Building, item: str
 	local from: { Flow } = {}
 	if (kind == "machine" or kind == "generator") and not Feeds.takes(there.typeId, item) then
 		local run = Goods.follow(preview, from)
-		table.insert(run.clashes, { building = there, item = item, at = there })
+		table.insert(run.clashes, { building = there, item = item, at = there, wrong = there })
 		return run
 	elseif kind == "machine" then
 		from = Goods.madeBy(there, { item })

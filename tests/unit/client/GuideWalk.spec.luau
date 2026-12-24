@@ -1,24 +1,53 @@
 --!strict
 -- Does exactly what the guide says, from many broken factories on layer 1's real rocks, until the simulation sells Sun
--- Bars. It holds the steps, the places they mark and what the simulation makes of them to one another.
+-- Bars. It holds the steps, the places they mark and what the simulation makes of them to one another. The factories are
+-- different each time. A failure says the number that they came from: to run the same ones again, set GUIDE_SEED to it.
+--   GUIDE_SEED=1234 lune run tests/run GuideWalk
+
+local process = require("@lune/process")
 
 local harness = require("../../harness")
 local kit = require("../build/kit")
+local place = require("../../place")
 local walk = require("./walk")
+
+local Flow = place.load("src/client/guide/Flow")
 
 local describe, it, expect = harness.describe, harness.it, harness.expect
 
--- The most steps that a line is mended in for a quest that only wants its Sun Bars: a new Drill, its Belt, and a Forge.
+local SEED = tonumber(process.env.GUIDE_SEED or "") or os.time() % 1_000_000
+
+-- The most steps that one piece is mended in for a quest that only wants its Sun Bars: a new Drill, its Belt, and a Forge.
 local MEND_STEPS = 3
 -- And from a quest for 4 Drills, 2 Forges or 2 at Level 2 on: that quest's own steps too, with a Drill for each rock.
 local QUEST_STEPS = 12
 local ONLY_BARS = { [3] = true, [4] = true, [7] = true, [9] = true }
+-- The most Belts from a rock to the Core, round whatever is in the way.
+local LINE_BELTS = 26
+-- Long enough for everything on a line to be full.
+local FULL_TICKS = 600
 
--- Numbers from 1 to `most` that look random, the same each time the tests run.
+local ORE = { kind = "sell", item = "sunstone_ore", count = 20, by = "belt" }
+
+-- Numbers from 1 to `most` that look random, the same for the same seed.
 local seed = 0
 local function random(most: number): number
 	seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648
 	return seed // 65_536 % most + 1
+end
+
+-- A test that starts from the seed, whichever others run, and says it when it fails.
+local function walks(name: string, body: () -> ())
+	it(name, function()
+		seed = SEED
+		for index = 1, #name do
+			seed = (seed * 31 + string.byte(name, index)) % 2_147_483_648
+		end
+		local ok, problem = pcall(body :: any)
+		if not ok then
+			error(`{problem} (GUIDE_SEED={SEED})`, 0)
+		end
+	end)
 end
 
 -- The player may be nearest to any of them.
@@ -26,69 +55,153 @@ local function anyRock(free: { any }): any
 	return free[random(#free)]
 end
 
--- The line that the guide itself has a new player build from a rock, as what is on the plot.
-local function lineFrom(rock: any, quest: number): { any }
+-- A line that gets nowhere near a Forge: a Drill on a rock with its Belts to the Core, as the guide has them laid.
+local function oreLine(rock: any): any
 	local world = walk.world()
 	walk.put(world, "drill", rock.x, rock.z)
-	if quest == 2 then
-		local goal = { kind = "sell", item = "sunstone_ore", count = 20, by = "belt" }
-		walk.obey(world, { "drill", "belt" }, goal, anyRock)
-	else
-		walk.follow(world, 3, MEND_STEPS, anyRock)
-	end
-	return world:layout(1)
-end
-
-local function build(line: { any }): any
-	local world = walk.world()
-	local commands: { any } = {}
-	for _, piece in line do
-		local place: any = { kind = "Place" }
-		for key, value in piece do
-			place[key] = value
-		end
-		table.insert(commands, place)
-	end
-	kit.apply(world, commands)
+	walk.obey(world, { "drill", "belt" }, ORE, anyRock)
 	return world
 end
 
--- The ids of everything built, in order.
-local function piecesOf(world: any): { number }
-	local ids: { number } = {}
-	walk.preview(world):each(function(building)
-		if building.id > 0 then
-			table.insert(ids, building.id)
+-- The same with a Forge: in front of the Drill, where the guide puts it, or anywhere along the Belts that all of the ore
+-- goes through.
+local function barLine(rock: any): any
+	if random(2) == 1 then
+		local world = walk.world()
+		walk.put(world, "drill", rock.x, rock.z)
+		walk.follow(world, 3, MEND_STEPS, anyRock)
+		return world
+	end
+	local belts: { any } = {}
+	walk.preview(oreLine(rock)):each(function(building)
+		if building.typeId == "belt" then
+			table.insert(belts, { x = building.x, z = building.z })
 		end
 	end)
-	table.sort(ids)
-	return ids
+	table.sort(belts, function(a, b)
+		return a.x + a.z * 100 < b.x + b.z * 100
+	end)
+	while #belts > 0 do
+		local at = table.remove(belts, random(#belts)) :: any
+		local world = oreLine(rock)
+		local isPut = pcall(walk.put, world, "forge", at.x, at.z)
+		local survey = Flow.survey(walk.preview(world), 1)
+		if isPut and survey.bars == "whole" and survey.both == 0 then
+			return world
+		end
+	end
+	return barLine(rock)
+end
+
+-- The buildings of a type, or all of them, in the order they were built.
+local function piecesOf(world: any, typeId: string?): { any }
+	local pieces: { any } = {}
+	walk.preview(world):each(function(building)
+		if building.id > 0 and (typeId == nil or building.typeId == typeId) then
+			table.insert(pieces, building)
+		end
+	end)
+	table.sort(pieces, function(a, b)
+		return a.id < b.id
+	end)
+	return pieces
+end
+
+local function sell(world: any, piece: any)
+	kit.apply(world, { { kind = "Remove", id = piece.id } })
+end
+
+local function pause(world: any, piece: any)
+	kit.apply(world, { { kind = "Pause", id = piece.id, paused = true } })
+end
+
+local function turn(world: any, piece: any)
+	local move: any = { kind = "Move", id = piece.id, floor = 1, x = piece.x, z = piece.z }
+	move.rot = (piece.rot + random(3)) % 4
+	kit.apply(world, { move })
+end
+
+-- Follows the guide, and fails when it has more Belts laid than what was changed is worth.
+local function mend(world: any, quest: number, limit: number, belts: number, cash: number?): walk.Walked
+	local walked = walk.follow(world, quest, limit, anyRock, cash)
+	local most = belts + walked.drills * LINE_BELTS
+	if walked.belts > most then
+		error(`{walked.belts} Belts for what {most} would do, on quest {quest}: {table.concat(walked.steps, ", ")}`)
+	end
+	return walked
 end
 
 describe("following the guide to the letter", function()
-	-- With a Forge in front of the Drill and without, that is two whole lines from each rock.
 	for index, rock in walk.ROCKS do
-		it(`sells Sun Bars again whatever is sold from the line of rock {index}`, function()
+		-- One to three pieces sold, turned or paused, from a line that is new or has run for a while, with cash or none.
+		walks(`sells Sun Bars again whatever is done to the line of rock {index}`, function()
 			for quest = 2, 9 do
-				local world = build(lineFrom(rock, quest))
-				local ids = piecesOf(world)
-				kit.apply(world, { { kind = "Remove", id = ids[random(#ids)] } })
-				local most = if ONLY_BARS[quest] then MEND_STEPS else QUEST_STEPS
-				expect(#walk.follow(world, quest, most, anyRock) <= most).toBe(true)
+				local world = if quest == 2 then oreLine(rock) else barLine(rock)
+				if random(2) == 1 then
+					walk.run(world, FULL_TICKS)
+				end
+				local changes = random(3)
+				local belts = 0
+				for _ = 1, changes do
+					local pieces = piecesOf(world)
+					local piece = pieces[random(#pieces)]
+					local how = if piece == nil then 0 else random(6)
+					if how == 0 then
+						break
+					elseif how == 1 and piece.typeId ~= "belt" then
+						pause(world, piece)
+					elseif how == 2 then
+						turn(world, piece)
+						belts += LINE_BELTS
+					else
+						sell(world, piece)
+						-- With two holes, the way may go round what is left between them.
+						belts += if piece.typeId ~= "belt" then 0 elseif changes == 1 then 1 else LINE_BELTS
+					end
+				end
+				local most = if ONLY_BARS[quest] then MEND_STEPS + changes - 1 else QUEST_STEPS
+				mend(world, quest, most, belts, if random(3) == 1 then 0 else nil)
 			end
 		end)
 	end
 
+	walks("puts back one Belt, or the Forge, in one step", function()
+		for _, rock in walk.ROCKS do
+			for _, typeId in { "belt", "forge" } do
+				local world = barLine(rock)
+				local pieces = piecesOf(world, typeId)
+				if #pieces > 0 then
+					sell(world, pieces[random(#pieces)])
+					mend(world, 4, 1, if typeId == "belt" then 1 else 0)
+				end
+			end
+		end
+	end)
+
+	walks("starts again from nothing, with no cash", function()
+		for quest = 2, 9 do
+			mend(walk.world(), quest, QUEST_STEPS, 0, 0)
+		end
+	end)
+
+	walks("isn't put off by a Forge that nothing goes into", function()
+		for _, quest in { 2, 3, 6, 7 } do
+			local world = walk.world()
+			-- As good as at the Core.
+			walk.put(world, "forge", 15, 19)
+			local rock = anyRock(walk.ROCKS)
+			walk.put(world, "drill", rock.x, rock.z)
+			-- From the Drill, from the Forge, and into the Forge.
+			mend(world, quest, QUEST_STEPS, LINE_BELTS * 3)
+		end
+	end)
+
 	it("sells Sun Bars again from a paused machine, and from a second Forge behind the first", function()
 		for _, quest in { 3, 4, 7, 9 } do
 			for _, typeId in { "drill", "forge" } do
-				local world = build(lineFrom(walk.ROCKS[1], quest))
-				for _, id in piecesOf(world) do
-					if walk.preview(world):building(id).typeId == typeId then
-						kit.apply(world, { { kind = "Pause", id = id, paused = true } })
-					end
-				end
-				expect(table.concat(walk.follow(world, quest, 1, anyRock), " ")).toBe("resume_part")
+				local world = barLine(walk.ROCKS[1])
+				pause(world, piecesOf(world, typeId)[1])
+				expect(table.concat(walk.follow(world, quest, 1, anyRock).steps, " ")).toBe("resume_part")
 			end
 			local world = walk.world()
 			walk.put(world, "drill", 6, 16)
@@ -100,7 +213,7 @@ describe("following the guide to the letter", function()
 				{ kind = "Place", typeId = "belt", floor = 1, x = 9, z = 22, rot = kit.E, tier = 1 },
 			})
 			expect(walk.sells(world, "sunstone_bar")).toBe(false)
-			expect(table.concat(walk.follow(world, quest, 2, anyRock), " ")).toBe("clash_part join_forge")
+			expect(table.concat(walk.follow(world, quest, 2, anyRock).steps, " ")).toBe("clash_part join_forge")
 		end
 	end)
 end)

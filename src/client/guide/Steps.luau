@@ -57,8 +57,12 @@ export type State = {
 	feedable: boolean,
 	-- How many Drills have ore that goes nowhere, not even into a Forge.
 	loose: number,
-	-- With a line that is paused or clashes, the building that is paused or can't use what it is sent.
-	stalled: string?,
+	-- The building that a paused line waits for, and what to take off a line that clashes.
+	paused: string?,
+	clash: string?,
+	-- What to turn round before there is a way for a Belt from a loose Drill, and for one from a Forge.
+	drillTurn: string?,
+	forgeTurn: string?,
 	-- Of the building a `have` goal asks for, how many are below its Level, and the floor of the first one of them, or
 	-- of the first one there is when none is below it.
 	lower: number,
@@ -73,7 +77,7 @@ export type State = {
 
 -- Something in the world to point at: where to mine, the Core, where a drill or a forge goes, where a belt goes from a
 -- Drill, from one that is to have a line of its own, and from a Forge, a building to upgrade, a Crafter or a Forge to
--- feed, what is paused, what can't use what it is sent; or for gems, a Geode rock to mine, one for a Drill, where a
+-- feed, what is paused, what to take off a line, what to turn round so that a Drill or a Forge has a way out; or for gems, a Geode rock to mine, one for a Drill, where a
 -- Geode Cracker goes, the Cracker, or where a belt from the Cracker goes; or where a line stops.
 export type Target =
 	"ore"
@@ -88,6 +92,8 @@ export type Target =
 	| "hungryForge"
 	| "paused"
 	| "clash"
+	| "drillTurn"
+	| "forgeTurn"
 	| "geode"
 	| "geodeSpot"
 	| "crackerSpot"
@@ -173,19 +179,37 @@ local function placeDrill(state: State): Step
 	return build(state, "place_drill", "drill", "drillSpot")
 end
 
--- The machine that holds a line up although the line is all there: paused, or sent something it can't use. Nil when a
+-- What holds a line up although the line is all there: a paused machine, or something that isn't to be on it. Nil when a
 -- line isn't.
 local function stalled(state: State, line: Line): Step?
 	if line ~= "paused" and line ~= "clash" then
 		return nil
 	end
 	local made = if line == "paused" then step("resume_part", "paused") else step("clash_part", "clash")
-	made.part = state.stalled
+	made.part = if line == "paused" then state.paused else state.clash
 	return made
 end
 
--- A Belt from a Forge to the Core.
+-- Turning something round.
+local function turn(part: string, target: Target): Step
+	local made = step("turn_part", target)
+	made.part = part
+	return made
+end
+
+-- A Belt from a Drill, to the Core or as `target` says, or first a way out for it.
+local function joinDrill(state: State, target: Target): Step
+	if state.drillTurn then
+		return turn(state.drillTurn, "drillTurn")
+	end
+	return build(state, "draw_belt", "belt", target)
+end
+
+-- A Belt from a Forge to the Core, or first a way out for it.
 local function joinForge(state: State): Step
+	if state.forgeTurn then
+		return turn(state.forgeTurn, "forgeTurn")
+	end
 	return build(state, "join_forge", "belt", "forgePath")
 end
 
@@ -195,7 +219,7 @@ local function haveOf(goal: Goal): string?
 end
 
 -- Back to where the step is: from another floor of their own by layer 1's button, and from anywhere else by the Home
--- button. `standing` is the floor of their own that they are on, if any. The arrow is for when that button isn't there.
+-- button, whichever floor the step is on, as a layer's button does nothing for someone who stands at that depth. `standing` is the floor of their own that they are on, if any. The arrow is for when that button isn't there.
 function Steps.goHome(standing: number?): Step
 	local made = step("go_home", "core")
 	made.anchor = if standing then `floor{Steps.LAYER}` else Steps.HOME
@@ -224,7 +248,7 @@ function Steps.evaluate(name: Name, state: State): (Step?, boolean)
 			-- It gets as far as a Forge.
 			return joinForge(state), false
 		end
-		return build(state, "draw_belt", "belt", "beltPath"), false
+		return joinDrill(state, "beltPath"), false
 	elseif name == "forge" then
 		-- For a goal of so many Forges, until there are enough; otherwise, until Sun Bars get to the Core.
 		local wantsMore = haveOf(goal) == "forge"
@@ -242,6 +266,8 @@ function Steps.evaluate(name: Name, state: State): (Step?, boolean)
 				return made, false
 			elseif not isHungry then
 				return joinForge(state), false
+			elseif not state.feedable and state.forgeSpot == nil and state.drillTurn then
+				return turn(state.drillTurn, "drillTurn"), false
 			elseif state.feedable or (state.forgeSpot == nil and state.drillPrice == nil) then
 				return build(state, "feed_forge", "belt", "hungryForge"), false
 			elseif state.forgeSpot == nil then
@@ -256,7 +282,7 @@ function Steps.evaluate(name: Name, state: State): (Step?, boolean)
 		-- line. So it goes on a line of its own: a new Drill's, or one that is still to be joined up.
 		local needsLine = wantsMore and state.forges > 0 and state.forgeSpot == nil
 		if needsLine and state.loose > 0 then
-			return build(state, "draw_belt", "belt", "ownPath"), false
+			return joinDrill(state, "ownPath"), false
 		elseif needsLine and state.fed and isBroken then
 			return joinForge(state), false
 		elseif needsLine and state.drillPrice then
@@ -318,6 +344,8 @@ function Steps.evaluate(name: Name, state: State): (Step?, boolean)
 		local floor = state.itemFloor
 		if floor == nil or state.standing == floor then
 			return nil, true
+		elseif state.standing == nil then
+			return Steps.goHome(nil), false
 		end
 		local made = step("go_floor")
 		made.anchor = `floor{floor}`
@@ -338,7 +366,9 @@ function Steps.current(steps: { Name }?, state: State): (Name?, Step?)
 			-- Generators, say, are on a deeper floor: the player goes there first, at its button.
 			local away = if name == "upgrade" then state.partFloor else nil
 			if away and away ~= Steps.LAYER then
-				if state.standing ~= away then
+				if state.standing == nil then
+					return name, Steps.goHome(nil)
+				elseif state.standing ~= away then
 					local go = step("go_part")
 					go.anchor = `floor{away}`
 					return name, go

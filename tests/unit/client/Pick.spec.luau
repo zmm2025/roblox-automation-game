@@ -48,3 +48,56 @@ describe("a bar that hasn't loaded", function()
 		expect(made.line).toBe("pick_step")
 	end)
 end)
+
+-- What a step about a building that is there already says, by what is in hand: `hand` is a part, "carry" or a tool.
+local function on(which: (hand: Pick.Hand) -> Pick.How, mode: string, isBuilding: boolean, hand: string?): string
+	local isPart = hand ~= nil and table.find(BAR, hand) ~= nil
+	local made = which({
+		mode = mode,
+		isBuilding = isBuilding,
+		tool = if hand == nil or isPart then "place" elseif hand == "carry" then "move" else hand,
+		part = if isPart then hand else nil,
+		carry = if hand == "carry" then "forge" else nil,
+	})
+	return `{made.line} {made.action} {made.anchor}`
+end
+
+describe("a paused machine", function()
+	it("is set going from its card outside build mode", function()
+		for _, mode in { "mouse", "touch", "gamepad" } do
+			expect(on(Pick.resume, mode, false)).toBe("resume_part PauseHere nil")
+		end
+	end)
+
+	-- A tap moved the part in hand about, and the card up was the part's.
+	it("has Build closed first with anything in hand, however they play", function()
+		for _, hand in { "belt", "forge", "remove", "carry" } do
+			expect(on(Pick.resume, "mouse", true, hand)).toBe("resume_part_building ToggleBuild done")
+			expect(on(Pick.resume, "gamepad", true, hand)).toBe("resume_part_building ToggleBuild done")
+			expect(on(Pick.resume, "touch", true, hand)).toBe("resume_part_building ToggleBuild build")
+		end
+		-- With nothing in hand a tap still brings its card up, and the pointer can't get to that card's button.
+		expect(on(Pick.resume, "touch", true)).toBe("resume_part PauseHere nil")
+		expect(on(Pick.resume, "mouse", true)).toBe("resume_part_building ToggleBuild done")
+	end)
+end)
+
+describe("a machine to turn round", function()
+	it("is turned where it stands with a key, once nothing is in hand", function()
+		expect(on(Pick.turn, "mouse", false)).toBe("turn_part Move nil")
+		expect(on(Pick.turn, "mouse", true, "belt")).toBe("turn_part Move tool_Move")
+		expect(on(Pick.turn, "mouse", true, "move")).toBe("turn_part_aim Rotate nil")
+		expect(on(Pick.turn, "mouse", true)).toBe("turn_part_aim Rotate nil")
+		expect(on(Pick.turn, "gamepad", false)).toBe("turn_part ToggleBuild build")
+		expect(on(Pick.turn, "gamepad", true, "belt")).toBe("turn_part Move tool_Move")
+		expect(on(Pick.turn, "gamepad", true)).toBe("turn_part_aim Rotate nil")
+	end)
+
+	it("is moved by touch, which has no key for it", function()
+		expect(on(Pick.turn, "touch", false)).toBe("turn_part ToggleBuild build")
+		expect(on(Pick.turn, "touch", true)).toBe("turn_part_tool nil tool_Move")
+		expect(on(Pick.turn, "touch", true, "belt")).toBe("turn_part_tool nil tool_Move")
+		expect(on(Pick.turn, "touch", true, "move")).toBe("turn_part_aim Rotate nil")
+		expect(on(Pick.turn, "touch", true, "carry")).toBe("turn_part_carry Rotate rotate")
+	end)
+end)

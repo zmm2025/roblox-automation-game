@@ -8,6 +8,7 @@ local Goods = require(script.Parent.Goods)
 local Grid = require(ReplicatedStorage.Shared.sim.Grid)
 local Kinds = require(script.Parent.Parent.factory.Kinds)
 local Orient = require(script.Parent.Parent.build.Orient)
+local Placement = require(ReplicatedStorage.Shared.sim.Placement)
 local Ports = require(script.Parent.Parent.build.Ports)
 local Preview = require(script.Parent.Parent.build.Preview)
 local Spot = require(script.Parent.Parent.build.Spot)
@@ -16,7 +17,8 @@ local Trace = require(script.Parent.Trace)
 
 export type Cell = { x: number, z: number }
 
--- A place for a Forge, by its north-west corner, and whether it goes on a belt.
+-- A place for a Forge, by its north-west corner, and whether it goes on a belt, or where one ends, instead of right in
+-- front of a drill.
 export type ForgeSpot = { x: number, z: number, onBelt: boolean }
 
 export type Survey = {
@@ -36,7 +38,7 @@ export type Survey = {
 	-- Where the loose drills' ore stops at an empty cell, and where a forge's bars do.
 	drillGaps: { Goods.Gap },
 	forgeGaps: { Goods.Gap },
-	-- What to set going again, with a line paused, and what is sent something it can't use.
+	-- What to set going again, with a line paused, and where something waits that can't be used.
 	paused: Preview.Building?,
 	clash: Goods.Clash?,
 	clashes: number,
@@ -265,7 +267,7 @@ end
 
 -- The shortest way for a belt from one of some empty cells to where some items get sold: the Core, or whatever already
 -- leads there and takes them from that side. `into` is a building that they have to go through. `busy` is what they are
--- not to join.
+-- to keep off all the way there.
 local function wayFrom(
 	preview: Preview.Preview,
 	floor: number,
@@ -277,13 +279,15 @@ local function wayFrom(
 ): { Cell }?
 	local known: { [Preview.Building]: { [number]: boolean } } = {}
 	local function leads(there: Preview.Building, dir: number): boolean
-		if busy and busy[there] and Kinds.of[there.typeId] ~= "seller" then
-			return false
-		end
 		for _, item in items do
 			local run = Goods.into(preview, there, item, dir)
 			if run.sold == nil or #run.clashes > 0 or (into and not run.reached[into]) then
 				return false
+			end
+			for building in run.reached do
+				if busy and busy[building] and Kinds.of[building.typeId] ~= "seller" then
+					return false
+				end
 			end
 		end
 		return #items > 0
@@ -349,6 +353,81 @@ local function openOf(preview: Preview.Preview, drills: { Preview.Building }): {
 	return starts
 end
 
+-- Everything that some drills' items get to.
+local function reachedFrom(preview: Preview.Preview, drills: { Preview.Building }): { [Preview.Building]: boolean }
+	local reached: { [Preview.Building]: boolean } = {}
+	for _, drill in drills do
+		for building in Goods.follow(preview, Goods.outOf(preview, drill)).reached do
+			reached[building] = true
+		end
+	end
+	return reached
+end
+
+-- Whether a drill or a machine, turned to `rot`, has no room for a belt in front and nothing there that takes what it
+-- sends: it faces a rock, the edge of the floor, or the wrong side of something.
+local function isShut(preview: Preview.Preview, building: Preview.Building, rot: number): boolean
+	local def = preview.placement.catalog.byId[building.typeId]
+	for _, cell in Placement.outputs(def, building.x, building.z, rot) do
+		local x, z = Ports.beside(cell.x, cell.z, rot)
+		if not Grid.inBounds(x, z) then
+			continue
+		end
+		local there = preview:at(building.floor, x, z)
+		local isOpen = if there
+			then not Trace.isSolid(preview, there) or Ports.accepts(preview.layout, building.floor, x, z, rot)
+			else (Spot.check(preview, "belt", building.floor, x, z, SOUTH))
+		if isOpen then
+			return false
+		end
+	end
+	return true
+end
+
+-- Whether a building is shut in, and would not be another way round.
+local function wantsTurn(preview: Preview.Preview, building: Preview.Building): boolean
+	if not isShut(preview, building, building.rot) then
+		return false
+	end
+	for turn = 1, 3 do
+		if not isShut(preview, building, (building.rot + turn) % 4) then
+			return true
+		end
+	end
+	return false
+end
+
+-- What to turn round, as there is no way for a belt until then: a loose drill, or the forge that faces it, for the belt
+-- from a drill ("drillTurn"), and a forge for the one from a forge ("forgeTurn").
+local function turnOf(preview: Preview.Preview, floor: number, survey: Survey, target: Steps.Target): Preview.Building?
+	local found: Preview.Building? = nil
+	if target == "forgeTurn" then
+		for _, forge in survey.forges do
+			-- First one that has ore to work on.
+			if wantsTurn(preview, forge) and (found == nil or (survey.fed[forge] and not survey.fed[found])) then
+				found = forge
+			end
+		end
+	else
+		for _, drill in survey.loose do
+			if found or not isShut(preview, drill, drill.rot) then
+				continue
+			end
+			for _, start in Trace.ahead(preview, drill) do
+				local there = if Grid.inBounds(start.x, start.z) then preview:at(floor, start.x, start.z) else nil
+				if there and there.typeId == FORGE and wantsTurn(preview, there) then
+					found = there
+				end
+			end
+			found = found or (if wantsTurn(preview, drill) then drill else nil)
+		end
+	end
+	local mark = if found
+		then Flow.mark(preview, floor, survey, if target == "forgeTurn" then "forgePath" else "beltPath")
+		else nil
+	return if mark and mark.path then nil else found
+end
+
 -- What to mark for a step's target on a floor, as the floor's survey has it. Nil for a target that isn't about how its
 -- drills and forges are joined up, and when there is nothing to mark.
 function Flow.mark(preview: Preview.Preview, floor: number, survey: Survey, target: Steps.Target): Mark?
@@ -357,21 +436,22 @@ function Flow.mark(preview: Preview.Preview, floor: number, survey: Survey, targ
 	if target == "paused" then
 		return if survey.paused then { building = survey.paused } else nil
 	elseif target == "clash" then
-		return if survey.clash then { building = survey.clash.building } else nil
+		return if survey.clash then { building = survey.clash.wrong } else nil
+	elseif target == "drillTurn" or target == "forgeTurn" then
+		local wrong = turnOf(preview, floor, survey, target)
+		return if wrong then { building = wrong } else nil
 	elseif target == "beltPath" or target == "ownPath" then
 		from = survey.loose
 		local items = dugBy(preview, from)
 		if target == "ownPath" then
 			-- With room for a forge of its own: not onto a line that has something on it.
-			local busy: { [Preview.Building]: boolean } = {}
+			local others: { Preview.Building } = {}
 			for _, drill in survey.drills do
 				if not table.find(from, drill) then
-					for building in Goods.follow(preview, Goods.outOf(preview, drill)).reached do
-						busy[building] = true
-					end
+					table.insert(others, drill)
 				end
 			end
-			path = wayFrom(preview, floor, survey.drillGaps, items, nil, busy)
+			path = wayFrom(preview, floor, survey.drillGaps, items, nil, reachedFrom(preview, others))
 		end
 		path = path or wayFrom(preview, floor, survey.drillGaps, items)
 	elseif target == "forgePath" then
@@ -407,11 +487,18 @@ export type Facts = {
 	joined: boolean,
 	feedable: boolean,
 	loose: number,
-	stalled: string?,
+	paused: string?,
+	clash: string?,
+	drillTurn: string?,
+	forgeTurn: string?,
 }
 
 function Flow.facts(preview: Preview.Preview, floor: number, survey: Survey): Facts
-	local stalled = survey.paused or (if survey.clash then survey.clash.building else nil)
+	-- The same buildings that Flow.mark points at, so that the words and the arrow are about one machine.
+	local function markedPart(target: Steps.Target): string?
+		local mark = Flow.mark(preview, floor, survey, target)
+		return if mark and mark.building then mark.building.typeId else nil
+	end
 	local isFed = next(survey.fed) ~= nil
 	local feeding = if survey.hungry and not isFed then Flow.mark(preview, floor, survey, "hungryForge") else nil
 	return {
@@ -424,7 +511,10 @@ function Flow.facts(preview: Preview.Preview, floor: number, survey: Survey): Fa
 		joined = survey.hungry ~= nil,
 		feedable = feeding ~= nil and feeding.path ~= nil,
 		loose = #survey.loose,
-		stalled = if stalled then stalled.typeId else nil,
+		paused = markedPart("paused"),
+		clash = markedPart("clash"),
+		drillTurn = markedPart("drillTurn"),
+		forgeTurn = markedPart("forgeTurn"),
 	}
 end
 
@@ -441,7 +531,8 @@ function Flow.forgeWanted(facts: Facts, goal: Steps.Goal): ("any" | "whole")?
 	return if facts.bars == "broken" and facts.joined and not facts.fed and not facts.feedable then "whole" else nil
 end
 
--- The shortest way for a belt from some machines to where what they make from `items` gets sold.
+-- The shortest way for a belt from some machines to where what they make from `items` gets sold: one that keeps off
+-- belts with something on them, which may have no room for more, or, when there is none, onto one of those.
 function Flow.pathFrom(
 	preview: Preview.Preview,
 	floor: number,
@@ -463,7 +554,13 @@ function Flow.pathFrom(
 			end
 		end
 	end
-	return wayFrom(preview, floor, gaps, made)
+	local drills: { Preview.Building } = {}
+	preview:each(function(building)
+		if Kinds.of[building.typeId] == "drill" then
+			table.insert(drills, building)
+		end
+	end)
+	return wayFrom(preview, floor, gaps, made, nil, reachedFrom(preview, drills)) or wayFrom(preview, floor, gaps, made)
 end
 
 -- A copy of `preview` to try things on.
@@ -471,21 +568,26 @@ local function copy(preview: Preview.Preview): Preview.Preview
 	return Preview.new(preview.world, preview.plotIndex)
 end
 
--- Whether everything a drill puts out goes straight into a building.
-local function covers(preview: Preview.Preview, drill: Preview.Building, building: Preview.Building): boolean
-	for _, start in Trace.ahead(preview, drill) do
-		if preview:at(start.floor, start.x, start.z) ~= building then
-			return false
+-- How many of the cells a drill puts ore out into a building stands on, and whether that is all of them.
+local function covers(preview: Preview.Preview, drill: Preview.Building, building: Preview.Building): (number, boolean)
+	local starts = Trace.ahead(preview, drill)
+	local covered = 0
+	for _, start in starts do
+		if preview:at(start.floor, start.x, start.z) == building then
+			covered += 1
 		end
 	end
-	return true
+	return covered, covered == #starts
 end
 
 -- More belts to lay than there are cells for: there is no way for one.
 local NO_WAY = 600
+-- How many drills one forge has time for, both at Level 1.
+local FORGE_DRILLS = 2
 
 -- How good a place for a forge is, on a trial with it put there. Nil for one that won't do.
---   - Best is one that has a line bring bars to the Core at once, with all of its drill's ore.
+--   - Best is one that has all of the ore of the most drills get to the Core as bars at once, up to as many drills as a
+--     forge has time for.
 --   - Then any that gets ore: right across the front of its drill if it can, then with the fewest belts still to lay.
 --   - Last, one on a belt that ore doesn't get to yet.
 local function scoreOf(
@@ -506,9 +608,10 @@ local function scoreOf(
 	elseif not after.fed[forge] then
 		return if before.bars == "none" and after.bars == "broken" then 1_000 else nil
 	end
-	local score = if isWhole and after.both <= before.both then 4_000 else 2_000
+	local more = (after.forged - after.both) - (before.forged - before.both)
+	local score = 2_000 + 2_000 * math.clamp(more, 0, FORGE_DRILLS)
 	for _, drill in after.drills do
-		if covers(trial, drill, forge) then
+		if select(2, covers(trial, drill, forge)) then
 			score += NO_WAY + 1
 			break
 		end
@@ -523,7 +626,7 @@ local function scoreOf(
 end
 
 -- The best place for a forge: on a belt that carries ore, so that the ore comes in and the bars go on to the Core, or
--- in front of a drill. One that already goes through a forge doesn't need another, and one that carries something a
+-- in front of a drill, or where a drill's belts end, as where there was a forge before. One that already goes through a forge doesn't need another, and one that carries something a
 -- Forge can't use is left alone, as that would jam it. With `wholeOnly`, only one that has bars get to the Core at once.
 -- Every place is tried out, which takes long on a full floor: `rest`, if given, is called wherever it may stop for a
 -- while, and may yield (see Slices).
@@ -542,6 +645,9 @@ function Flow.forgeSpot(preview: Preview.Preview, floor: number, rest: (() -> ()
 		for _, start in Trace.ahead(preview, drill) do
 			table.insert(cells, { x = start.x, z = start.z })
 		end
+	end
+	for _, gap in before.drillGaps do
+		table.insert(cells, { x = gap.x, z = gap.z })
 	end
 	preview:each(function(building)
 		if building.floor == floor and Kinds.of[building.typeId] == "belt" and building.id >= 0 then
@@ -574,7 +680,11 @@ function Flow.forgeSpot(preview: Preview.Preview, floor: number, rest: (() -> ()
 					-- The position breaks ties, as buildings come in no particular order.
 					score -= (x + z * Grid.SIZE) * 1e-3
 					if score > bestScore then
-						best, bestScore = { x = x, z = z, onBelt = #replaced > 0 }, score
+						local isInFront = false
+						for _, drill in before.drills do
+							isInFront = isInFront or (covers(trial, drill, forge)) > 0
+						end
+						best, bestScore = { x = x, z = z, onBelt = #replaced > 0 or not isInFront }, score
 					end
 				end
 			end

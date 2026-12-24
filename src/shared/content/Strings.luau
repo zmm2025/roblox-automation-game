@@ -416,7 +416,7 @@ return {
 		},
 		-- Where the Drill has no Belt yet, or its Belt was taken up.
 		place_forge_drill = {
-			prompt = "Place a Forge in front of the Drill",
+			prompt = "Put a Forge by the Drill",
 		},
 		join_forge = {
 			prompt = "Belt the Forge to the Core Drill",
@@ -436,19 +436,45 @@ return {
 		},
 		-- A machine the player paused holds the line up. The button to press is on its card, with a play sign.
 		resume_part = {
-			prompt = "{part} paused: press its play button",
-			keyboard = "{part} paused: point at it, click play",
-			touch = "{part} paused: tap it, then tap play",
-			gamepad = "{part} paused: aim at it, press {key}",
+			prompt = "{part} paused: press play",
+			keyboard = "{part} paused: point, click play",
+			touch = "{part} paused: tap it, then play",
+			gamepad = "{part} paused: aim, press {key}",
 		},
-		-- With a gamepad that button only works outside build mode.
+		-- In build mode, where a click or a tap does something else.
 		resume_part_building = {
-			prompt = "{part} paused: close Build first",
-			gamepad = "{part} paused: press {key} to close Build",
+			prompt = "{part} paused: close Build",
+			keyboard = "{part} paused: close Build {key}",
+			touch = "{part} paused: tap Done",
+			gamepad = "{part} paused: close Build {key}",
 		},
-		-- A machine is sent something it can't use, such as Sun Bars into a second Forge. As status.wrongItem says it.
+		-- A machine is sent something it can't use, such as Sun Bars into a second Forge: what to take away. The machine
+		-- itself says what it can't use (status.wrongItem).
 		clash_part = {
-			prompt = "This {part} can't use {item}: move it",
+			prompt = "Take this {part} off the line",
+		},
+		-- A Drill or a Forge that faces a rock, a wall or a Drill, with no room for a Belt. First Build mode, or a free hand.
+		turn_part = {
+			prompt = "Turn this {part} around",
+			keyboard = "Turn this {part}: press {key}",
+			touch = "Turn this {part}: tap Build",
+			gamepad = "Turn this {part}: press {key}",
+		},
+		turn_part_tool = {
+			prompt = "Turn this {part}: tap Move",
+		},
+		-- By touch it turns while it is being moved.
+		turn_part_aim = {
+			prompt = "Turn this {part} around",
+			keyboard = "Point at this {part}, press {key}",
+			touch = "Turn this {part}: tap it",
+			gamepad = "Aim at this {part}, press {key}",
+		},
+		turn_part_carry = {
+			prompt = "Turn it, then put it down",
+			keyboard = "Press {key} to turn it, then click",
+			touch = "Tap turn, then the green check",
+			gamepad = "Press {key}, then put it down",
 		},
 		-- Once things sell by themselves: the last step of a quest that only needs time.
 		watch = {

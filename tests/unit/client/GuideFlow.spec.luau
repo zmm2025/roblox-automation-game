@@ -276,6 +276,100 @@ describe("a Belt from the Drill", function()
 	end)
 end)
 
+describe("two Drills on one Belt", function()
+	-- In front of one Drill it took the ore of only that one, and one Forge has time for both.
+	it("get a Forge where the ore of both goes through it", function()
+		local world = walk.world()
+		local function nothing(_free: { any }): any
+			error("no Drill is asked for")
+		end
+		for _, at in { { x = 3, z = 10 }, { x = 6, z = 16 } } do
+			walk.put(world, "drill", at.x, at.z)
+			local preview = walk.preview(world)
+			local mark = Flow.mark(preview, 1, Flow.survey(preview, 1), "beltPath")
+			if mark and mark.path then
+				walk.lay(world, mark.path)
+			end
+		end
+		expect(#Flow.survey(walk.preview(world), 1).loose).toBe(0)
+		walk.obey(world, { "forge" }, BARS, nothing)
+		local survey = Flow.survey(walk.preview(world), 1)
+		expect(#survey.forges).toBe(1)
+		expect(survey.forged).toBe(2)
+		expect(survey.both).toBe(0)
+	end)
+end)
+
+describe("a machine that faces the wrong way", function()
+	it("is turned round when it is a Forge that faces its own Drill", function()
+		local facing: kit.Entries = { { "drill", 11, 17, S }, { "forge", 11, 19, kit.N }, { "belt", 12, 21, S } }
+		-- The card said to belt it to the Core Drill, or to drag a Belt from the Drill, and there was no way for either.
+		for name, goal in { forge = BARS, belt = BARS, upgrade = TWO_FORGES } :: { [string]: any } do
+			local step, mark = stepFor(kit.preview(facing), { name }, goal)
+			expect(step.id).toBe("turn_part")
+			expect(step.part).toBe("forge")
+			expect(mark.building.typeId).toBe("forge")
+		end
+		local turned = table.clone(facing)
+		turned[2] = { "forge", 11, 19, S }
+		expect((stepFor(kit.preview(turned), { "forge" }, BARS))).toBe(nil)
+	end)
+
+	it("is turned round when it is a Drill that faces a wall", function()
+		-- Right up against the front of a Generator, which takes nothing from there.
+		local shut: kit.Entries = { { "drill", 16, 16, S }, { "generator", 16, 18, kit.N } }
+		local step, mark = stepFor(kit.preview(shut), { "belt" }, BARS)
+		expect(`{step.id} {step.part}`).toBe("turn_part drill")
+		expect(`{mark.building.x},{mark.building.z}`).toBe("16,16")
+	end)
+end)
+
+describe("a Geode Cracker's Belt", function()
+	-- Geodes from a Drill on floor 2's rock at 6,3, and a Glowspore Drill at 8,12 with a Belt to the Core.
+	local function floor2(more: kit.Entries): any
+		local entries: kit.Entries = {
+			{ "drill", 6, 3, S, 1, 2 },
+			{ "cracker", 6, 5, S, 1, 2 },
+			{ "drill", 8, 12, S, 1, 2 },
+			{ "belt", 9, 14, E, 1, 2 },
+			{ "belt", 10, 14, E, 1, 2 },
+			{ "belt", 11, 14, S, 1, 2 },
+		}
+		for z = 15, 21 do
+			table.insert(entries, { "belt", 11, z, S, 1, 2 } :: { any })
+		end
+		table.move(more, 1, #more, #entries + 1, entries)
+		return kit.preview(entries)
+	end
+	local function pathOf(preview: any): { any }
+		return Flow.pathFrom(preview, 2, { preview:at(2, 6, 5) }, { "geode" })
+	end
+
+	it("has a way of its own to the Core, past a Belt that is in use", function()
+		local path = pathOf(floor2({}))
+		-- The Core's own top edge: nothing on the way was joined.
+		expect(path[#path].z >= 22).toBe(true)
+	end)
+
+	it("doesn't join an empty Belt that leads onto one in use", function()
+		local empty: kit.Entries = { { "belt", 10, 13, S, 1, 2 }, { "belt", 10, 12, S, 1, 2 } }
+		local path = pathOf(floor2(empty))
+		expect(path[#path].z >= 22).toBe(true)
+	end)
+
+	it("joins that one when there is no other way", function()
+		-- Belts in use from wall to wall.
+		local wall: kit.Entries = {}
+		for x = 0, 23 do
+			if x ~= 11 then
+				table.insert(wall, { "belt", x, 18, if x < 11 then E else kit.W, 1, 2 } :: { any })
+			end
+		end
+		local path = pathOf(floor2(wall))
+		expect(path[#path].z < 22).toBe(true)
+	end)
+end)
+
 describe("a line that is all there and sells nothing", function()
 	local FORGED: kit.Entries = {
 		{ "drill", 11, 17, S },
@@ -334,6 +428,48 @@ describe("a line that is all there and sells nothing", function()
 		expect(step.part).toBe("forge")
 		expect(`{mark.building.x},{mark.building.z}`).toBe("6,20")
 		expect(Flow.survey(preview, 1).clash.item).toBe("sunstone_bar")
+	end)
+
+	-- The card said "This Drill can't use Sun Bars", with the arrow on a Forge.
+	it("names the machine that the arrow is on, with one line paused and another jammed", function()
+		local two = with({
+			{ "drill", 6, 16, S },
+			{ "forge", 6, 18, S },
+			{ "forge", 6, 20, S },
+			{ "belt", 7, 22, E },
+			{ "belt", 8, 22, E },
+			{ "belt", 9, 22, E },
+		})
+		local world = kit.world(two)
+		kit.apply(world, { { kind = "Pause", id = Preview.new(world, 1):at(1, 11, 17).id, paused = true } })
+		local preview = Preview.new(world, 1)
+		local step, mark = stepFor(preview, { "forge" }, BARS)
+		expect(step.id).toBe("clash_part")
+		expect(step.part).toBe("forge")
+		expect(`{mark.building.x},{mark.building.z}`).toBe("6,20")
+		-- The ore is only held up by the pause.
+		step, mark = stepFor(preview, { "belt" }, BARS)
+		expect(step.id).toBe("resume_part")
+		expect(step.part).toBe("drill")
+		expect(`{mark.building.x},{mark.building.z}`).toBe("11,17")
+	end)
+
+	it("has the Belt taken off that leads a Forge's own bars back into it", function()
+		local loop: kit.Entries = {
+			{ "drill", 11, 17, S },
+			{ "forge", 11, 19, S },
+			{ "belt", 12, 21, E },
+			{ "belt", 13, 21, E },
+			{ "belt", 14, 21, kit.N },
+			{ "belt", 14, 20, kit.W },
+			{ "belt", 13, 20, kit.W },
+			-- So that nothing gets out of the other side.
+			{ "belt", 11, 21, kit.N },
+		}
+		local step, mark = stepFor(kit.preview(loop), { "forge" }, BARS)
+		expect(step.id).toBe("clash_part")
+		expect(step.part).toBe("belt")
+		expect(`{mark.building.x},{mark.building.z}`).toBe("13,20")
 	end)
 
 	it("lets a Sorter keep the bars from a second Forge", function()

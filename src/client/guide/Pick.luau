@@ -1,6 +1,7 @@
 --!strict
 -- How a step that needs a part in hand says to pick it: which line of Strings.tutorial goes round the step's own words,
--- the action whose key the line shows, and the button to point at. No Roblox APIs, so the tests run it under Lune.
+-- the action whose key the line shows, and the button to point at. And the same for a step about a building that is
+-- there already. No Roblox APIs, so the tests run it under Lune.
 --   Pick.how("lift", { "drill", "belt" }, true, "mouse")
 --     --> { line = "pick_step_more", action = "Slot3", anchor = "slot3" }
 
@@ -8,9 +9,20 @@ local Pick = {}
 
 export type How = {
 	line: string,
-	action: string,
+	action: string?,
 	-- One of ui/Anchors.
 	anchor: string?,
+}
+
+-- What the player has in hand.
+export type Hand = {
+	mode: string,
+	isBuilding: boolean,
+	-- The tool that is on: "place" for none.
+	tool: string,
+	part: string?,
+	-- What is being moved.
+	carry: string?,
 }
 
 -- `slots` is what the Build bar holds, slot by slot. The button after the last slot is More, which has everything else.
@@ -37,6 +49,37 @@ function Pick.how(part: string, slots: { string }, isBuilding: boolean, mode: st
 		-- With a keyboard the words say which key, so nothing points at the Build button, which would be another key.
 		anchor = if isBuilding and slot then `slot{slot}` elseif mode == "mouse" then nil else "build",
 	}
+end
+
+-- How to set a paused machine going, with the button on its card. In build mode that card is only up for something
+-- tapped with nothing in hand, so there it is mostly quicker to close Build first.
+function Pick.resume(hand: Hand): How
+	local isFree = hand.part == nil and hand.carry == nil and hand.tool == "place"
+	if not hand.isBuilding or (hand.mode == "touch" and isFree) then
+		return { line = "resume_part", action = "PauseHere", anchor = nil }
+	end
+	return {
+		line = "resume_part_building",
+		action = "ToggleBuild",
+		-- By touch, Done is on the Build button.
+		anchor = if hand.mode == "touch" then "build" else "done",
+	}
+end
+
+-- How to turn a building round. With a key it turns where it stands, once there is nothing in hand: the Move tool sees to
+-- that. By touch it can only be turned while it is being moved.
+function Pick.turn(hand: Hand): How
+	local isTouch = hand.mode == "touch"
+	if hand.carry then
+		return { line = "turn_part_carry", action = "Rotate", anchor = if isTouch then "rotate" else nil }
+	elseif not hand.isBuilding and hand.mode ~= "mouse" then
+		return { line = "turn_part", action = "ToggleBuild", anchor = "build" }
+	elseif isTouch and hand.tool ~= "move" then
+		return { line = "turn_part_tool", action = nil, anchor = "tool_Move" }
+	elseif not hand.isBuilding or hand.part then
+		return { line = "turn_part", action = "Move", anchor = if hand.isBuilding then "tool_Move" else nil }
+	end
+	return { line = "turn_part_aim", action = "Rotate", anchor = nil }
 end
 
 return Pick

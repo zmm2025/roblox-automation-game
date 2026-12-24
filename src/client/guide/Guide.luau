@@ -68,8 +68,12 @@ local ACTIONS: { [string]: string } = {
 	leave_build = "ToggleBuild",
 	leave_build_geode = "ToggleBuild",
 	upgrade_part = "Upgrade",
-	resume_part = "PauseHere",
-	resume_part_building = "ToggleBuild",
+}
+
+-- The steps about a building that is there already, whose words go by what the player has in hand.
+local HOW: { [string]: (hand: Pick.Hand) -> Pick.How } = {
+	resume_part = Pick.resume,
+	turn_part = Pick.turn,
 }
 
 -- The most of a frame that the search for a place for a Forge takes.
@@ -723,10 +727,6 @@ local function show(
 	wholeOnly: boolean
 )
 	local id = step.id
-	if id == "resume_part" and Store.buildActive() and Store.inputMode() == "gamepad" then
-		-- That button is Undo in build mode.
-		id = "resume_part_building"
-	end
 	-- The way back is by a button, so the arrow in the world is only for when there is none.
 	local atButton = false
 	if step.pick then
@@ -735,6 +735,15 @@ local function show(
 		local own = Strings.tutorial[id].prompt
 		local said = Text.fill(Text.fill(own, { part = Wording.building(step.pick) }), values)
 		Store.setGuide(lineFor(how.line, how.action, step.pick, { step = said } :: Values), how.anchor)
+	elseif HOW[id] then
+		local how = HOW[id]({
+			mode = Store.inputMode(),
+			isBuilding = Store.buildActive(),
+			tool = Store.buildTool(),
+			part = Store.buildPart(),
+			carry = Store.buildCarry(),
+		})
+		Store.setGuide(lineFor(how.line, how.action, step.part, values), how.anchor)
 	else
 		local anchor = step.anchor
 		if anchor == "done" and Store.inputMode() == "touch" then
@@ -1008,8 +1017,6 @@ local function refresh()
 				-- What they tripped on: the Drill sends whole Geodes, not gems.
 				sayOnce("geodes_whole", nil, nil, "cracker")
 			end
-		elseif step and step.id == "clash_part" and lines.clash then
-			values = { item = Wording.many(lines.clash.item) }
 		elseif step and step.target == "crafter" then
 			floor = standingOn or FLOOR
 			values = { inputs = inputsOf(quest.goal.item or "") }

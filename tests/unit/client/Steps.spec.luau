@@ -232,16 +232,35 @@ describe("forges", function()
 	end)
 
 	-- It said "Watch it sell", or nothing, while nothing sold.
-	it("names what is paused, or can't use what it is sent, when the line is all there", function()
+	it("names what is paused, or what isn't to be on the line, when the line is all there", function()
 		for line, id in { paused = "resume_part", clash = "clash_part" } do
-			local base = { goal = BARS, drills = 1, forges = 1, ore = line, bars = line, fed = true, stalled = "forge" }
+			-- There may be both at once, on two lines.
+			local base = { goal = BARS, drills = 2, forges = 1, ore = line, bars = line, fed = true } :: any
+			base.paused, base.clash = "drill", "forge"
 			local _, step = Steps.current(STEPS, state(base))
 			expect((step :: Steps.Step).id).toBe(id)
 			expect((step :: Steps.Step).target).toBe(line)
-			expect((step :: Steps.Step).part).toBe("forge")
-			local ore = { drills = 1, ore = line, stalled = "drill" }
-			expect(idOf({ "drill", "belt", "watch" }, ore)).toBe(id)
+			expect((step :: Steps.Step).part).toBe(base[line])
+			expect(idOf({ "drill", "belt", "watch" }, { drills = 1, ore = line })).toBe(id)
 		end
+	end)
+
+	it("has a machine with no way out turned round before a Belt is asked for", function()
+		local base = { goal = BARS, drills = 1, forges = 1, ore = "broken", bars = "broken", loose = 1 } :: any
+		base.forgeTurn, base.drillTurn = "forge", "drill"
+		local _, step = Steps.current(STEPS, state(base))
+		expect((step :: Steps.Step).id).toBe("turn_part")
+		expect((step :: Steps.Step).target).toBe("forgeTurn")
+		expect((step :: Steps.Step).part).toBe("forge")
+		expect((step :: Steps.Step).pick).toBe(nil)
+		_, step = Steps.current({ "belt" }, state(base))
+		expect((step :: Steps.Step).target).toBe("drillTurn")
+		expect((step :: Steps.Step).part).toBe("drill")
+		-- A Forge that is joined to the Core and gets nothing from a Drill like that.
+		base.joined, base.forgeTurn, base.forgeSpot = true, nil, "none"
+		base.drillPrice, base.cash = 10, 100
+		_, step = Steps.current(STEPS, state(base))
+		expect((step :: Steps.Step).target).toBe("drillTurn")
 	end)
 
 	it("mines for the Forge's price first", function()
@@ -349,6 +368,23 @@ describe("deeper steps", function()
 		expect((step :: Steps.Step).target).toBe(nil)
 		expect(idOf({ "floor" }, { itemFloor = 1, standing = 1 })).toBe(nil)
 		expect(idOf({ "floor" }, { standing = 2 })).toBe(nil)
+	end)
+
+	-- On the Top Level, a public ledge or another player's plot, the button of the layer at that depth does nothing.
+	it("sends the player home first from outside their own mine, whichever layer it is", function()
+		local goal = { kind = "have", id = "generator", count = 5, tier = 2 }
+		local upgrade: any = state({ goal = goal, lower = 3, partFloor = 4, isHome = false })
+		local floor: any = state({ itemFloor = 1, isHome = false })
+		for name, away in { upgrade = upgrade, floor = floor } :: { [string]: any } do
+			away.standing = nil
+			local _, step = Steps.current({ name }, away)
+			expect((step :: Steps.Step).id).toBe("go_home")
+			expect((step :: Steps.Step).anchor).toBe(Steps.HOME)
+			-- Back in the mine, on a layer that isn't the one.
+			away.standing = 2
+			_, step = Steps.current({ name }, away)
+			expect((step :: Steps.Step).anchor).toBe(if name == "floor" then "floor1" else "floor4")
+		end
 	end)
 
 	it("leaves the Geode Cracker to Leads", function()
