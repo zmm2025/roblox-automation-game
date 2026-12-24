@@ -15,20 +15,13 @@ import path from "node:path";
 
 import { decodePng } from "../assets/png.mjs";
 import { ROOT } from "../lib.mjs";
-import { INK, OUTLINE, RATIOS, contrast, lerp, luminance } from "./colour.mjs";
+import { INK, OUTLINE, RATIOS, along, contrast, luminance } from "./colour.mjs";
 
 const CANVAS = 100;
 /** Pieces smaller than this share of the canvas are a sparkle or a sliver, not a mark. */
 const LEAST_PIECE = 0.002;
 /** How much of a piece has to be seen. */
 const ENOUGH = 0.5;
-const GRADIENT_STEPS = 4;
-
-/** The colours a gradient passes through, its two ends and between. */
-export function along(stops) {
-	if (stops.length !== 2) return stops;
-	return Array.from({ length: GRADIENT_STEPS + 1 }, (_, i) => lerp(stops[0], stops[1], i / GRADIENT_STEPS));
-}
 
 /** Whether a point of the canvas is in a shape. */
 function covers(shape, x, y) {

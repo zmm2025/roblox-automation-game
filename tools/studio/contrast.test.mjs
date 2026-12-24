@@ -87,7 +87,7 @@ test("finds the list icon's slate dot on the quest panel, and passes a cyan one"
 	const panel = paint({ stops: PANEL, angle: 90 });
 	const { faults } = measure([panel], [dot("59608f")]);
 	assert.equal(faults.length, 1);
-	assert.match(describeFaint({ faults, measured: 1, covered: 0, unknown: [] }), /Quests\.Icon: icon shapes, 30 px: #59608f on #/);
+	assert.match(describeFaint({ faults, measured: 1, covered: 0, unread: [] }), /Quests\.Icon: icon shapes, 30 px: #59608f on #/);
 	assert.equal(measure([panel], [dot("4de8ff")]).faults.length, 0);
 });
 
@@ -104,4 +104,34 @@ test("says the same fault in several rows once", () => {
 	assert.equal(lines.length, 2);
 	assert.match(lines[0], /and 2 more like it/);
 	assert.match(lines[1], /^3 hard to see, of 3 labels/);
+});
+
+test("measures what is under a window that is nearly see-through", () => {
+	const window = (more) => paint({ box: SCREEN, color: "12062b", group: 1, ...more });
+	const faint = label({ color: "8a81a3" });
+	const at = (opacity) => measure([paint({ color: "ffffff" }), window()], [faint], [[0, opacity]]);
+	assert.deepEqual([at(0.1).faults.length, at(0.1).covered], [1, 0]);
+	assert.deepEqual([at(0.95).faults.length, at(0.95).covered], [0, 1]);
+	// In a group with the text, it covers the text however see-through the group is.
+	const both = measure([paint({ color: "ffffff" }), window()], [{ ...faint, group: 1 }], [[0, 0.1]]);
+	assert.equal(both.covered, 1);
+});
+
+test("lists what a picture could be hiding, and words that are partly rich text", () => {
+	const panel = paint({ color: "331a80" });
+	const picture = (box) => paint({ box, color: "000000", picture: true });
+	const under = measure([panel, picture([100, 100, 400, 200])], [label({ color: "331a80" })]);
+	assert.deepEqual([under.faults.length, under.measured, under.unread.length], [0, 0, 1]);
+	assert.match(describeFaint(under), /Hud\.Root\.Card\.Label: not measured, as it is under a picture/);
+	// One over the end of it leaves the rest to be measured.
+	assert.equal(measure([panel, picture([230, 100, 100, 100])], [label({ color: "331a80" })]).faults.length, 1);
+	const rich = measure([panel], [label({ rich: true })]);
+	assert.deepEqual([rich.measured, rich.unread.length], [1, 1]);
+});
+
+test("measures an outline by how much of it shows", () => {
+	const gold = paint({ color: "ffc931" });
+	const outlined = (strokeOpacity) => label({ stroke: 3, strokeColor: "150a2b", strokeOpacity });
+	assert.equal(measure([gold], [outlined(1)]).faults.length, 0);
+	assert.equal(measure([gold], [outlined(0.1)]).faults.length, 1);
 });

@@ -179,12 +179,12 @@ Text aligned left or right is not expected to centre across. [align.luau](align.
 ```
 node tools/studio/cli.mjs contrast
 Hud.Root.….Quests.Icon: icon shapes, 15 px: #59608f on #502eb5 is 1.46 to 1, needs 3
-1 hard to see, of 212 labels and icons measured against what is behind them (64 more are covered up).
+1 hard to see, of 212 labels and icons measured against what is behind them (64 more are covered up, and 0 can't be measured).
 ```
 
-The ratios are in [Contrast](../../docs/design/ux-spec.md#6-look). It looks at 35 points across each one and works out what is painted there: every fill drawn before it, in order, with gradients taken at that point, see-through fills and groups blended, and anything clipped left out. A label or icon counts when at least a fifth of those points are too faint, so the edge of a bar passing under it doesn't. Over a picture, or with next to nothing painted behind it, only an outline of `2 px` or more will do. What is under an open window is left out as covered up, and so are coins in flight. Sizes and outlines are in design pixels, before the screen's own scale. It doesn't look at 3D models in a window, pictures that aren't the game's icons, or the marks over machines.
+The ratios are in [Contrast](../../docs/design/ux-spec.md#6-look). It looks at 35 points across each one and works out what is painted there: every fill drawn before it, in order, with gradients taken at that point, see-through fills and groups blended, and anything clipped left out. A label or icon counts when at least a fifth of those points are too faint, so the edge of a bar passing under it doesn't. Over a picture, or with next to nothing painted behind it, only an outline of `2 px` or more will do. What is under an open window is left out as covered up, unless the window is more than half see-through, as while it fades in. What could be hidden by a picture is listed as not measured, and so are a picture that isn't one of the game's icons and words with rich text in them. Coins in flight and the title's own shadow are left out. Sizes and outlines are in design pixels, before the screen's own scale. It doesn't look at 3D models in a window or the marks over machines.
 
-[contrast.luau](contrast.luau) measures, inside Studio, and [contrast.mjs](contrast.mjs) decides, with the same rules as `node scripts/ui-contrast.mjs` (part of `check.mjs`), which works the colours out from the code; `--out` saves what was measured. The two catch different things: the script sees every state the code can be in, and this sees what only shows once drawn, such as text over a bar that fills.
+[contrast.luau](contrast.luau) measures, inside Studio, and [contrast.mjs](contrast.mjs) decides, with the same rules as `node scripts/ui-contrast.mjs` (part of `check.mjs`), which works the colours out from the code; `--out` saves what was measured. The two catch different things: the script sees every state the code can be in, and lists the places it can't read; this sees what only shows once drawn, on the screen that is open.
 
 ## Testing shortcuts
 

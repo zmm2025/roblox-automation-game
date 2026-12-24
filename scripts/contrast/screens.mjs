@@ -81,6 +81,11 @@ export class Screens {
 		}
 		// The locals whose values are being worked out.
 		this.busy = new Set();
+		// Goes up each time a value is lost: a loop over a list the code doesn't show, or more ways than are followed.
+		// What asked for the value says "not known" as well then, so nothing goes missing without a trace.
+		this.lost = 0;
+		// Every call followed that hands on something a text or icon is in.
+		this.hopped = new Set();
 		// Every name that stands for a script, by the script.
 		this.importers = new Map();
 		for (const script of this.scripts.values()) {
@@ -176,6 +181,17 @@ export class Screens {
 		return agree(before, { is: value }) ? null : node.operator !== "==";
 	}
 
+	/** `known` once an element is on show, by its `Visible`, or null if it can't be. */
+	shown(props, known) {
+		return this.source(props, "Visible").reduce((when, { node }) => {
+			if (when === null) return null;
+			const [last] = node.kind === "function" && node.body.length === 1 ? node.body : [];
+			if (last?.kind === "return") return this.assume(when, last.values[0], true);
+			if (node.kind !== "name") return when;
+			return this.assume(when, { kind: "call", callee: node, args: [], script: node.script, line: node.line }, true);
+		}, known);
+	}
+
 	/** What two sets of answers say together, or null if they contradict each other. */
 	both(a, b) {
 		let all = a;
@@ -208,15 +224,22 @@ export class Screens {
 	values(node, frame, known = new Map(), depth = 0) {
 		if (depth > DEEPEST) return [{ value: UNKNOWN, known }];
 		const found = this.work(node, frame, known, depth + 1);
+		if (found.length < 2) return found;
 		const seen = new Set();
 		return found
 			.filter(({ value, known: answers }) => {
 				const said = isColour(value) ? value.join() : value === null || typeof value !== "object" ? String(value) : null;
 				if (said === null) return true;
-				const key = `${typeof value}${said}${[...answers].map(([name, { is, truthy, not }]) => name + is + truthy + not)}`;
+				const key = `${typeof value}${said}${written(answers)}`;
 				return !seen.has(key) && seen.add(key);
 			})
-			.slice(0, MOST_WAYS);
+			.filter((_, index) => index < MOST_WAYS || this.lose());
+	}
+
+	/** Notes that a value was lost. */
+	lose() {
+		this.lost++;
+		return false;
 	}
 
 	/** The values of what a statement gives a name or a field, on the ways that reach the statement. */
@@ -278,10 +301,14 @@ export class Screens {
 
 	/** true or false when that is certain, and null otherwise. */
 	truth(node, frame, known, depth) {
+		const { lost } = this;
 		const answers = new Set(
 			this.values(node, frame, known, depth).map(({ value }) => (value === UNKNOWN ? null : value !== null && value !== false)),
 		);
-		return answers.size === 1 ? [...answers][0] : null;
+		// A question without an answer goes both ways, so nothing is lost by it.
+		const isWhole = this.lost === lost;
+		this.lost = lost;
+		return isWhole && answers.size === 1 ? [...answers][0] : null;
 	}
 
 	nameValues(node, frame, known, depth) {
@@ -295,13 +322,15 @@ export class Screens {
 		if (def.type === "loop") {
 			const list = def.node.counts ? null : def.node.values[0];
 			if (!list) return [{ value: UNKNOWN, known }];
-			return this.values(list, frame, known, depth).flatMap(({ value, known: answers }) =>
-				this.entries(value).flatMap(([key, item]) => {
+			return this.values(list, frame, known, depth).flatMap(({ value, known: answers }) => {
+				const items = [...this.entries(value), ...this.inserted(value)];
+				if (items.length === 0 && value !== null) this.lose();
+				return items.flatMap(([key, item]) => {
 					const now = this.answer(answers, `loop ${def.node.script.file}:${def.node.line}`, { is: String(key) });
 					if (now === null) return [];
 					return def.index === 0 ? [{ value: key, known: now }] : this.values(item, value.frame, now, depth);
-				}),
-			);
+				});
+			});
 		}
 		const script = def.value && this.required(def.value);
 		if (script) {
@@ -329,8 +358,18 @@ export class Screens {
 		return value.table.items.map((item) => [item.name ?? (item.key ? text(item.key) : ++index), item.value]);
 	}
 
+	/** What `table.insert` adds to a local's table, as entries after its own. */
+	inserted(value) {
+		return (value?.def?.refs ?? [])
+			.filter((ref) => ref.parent.kind === "call" && !ref.parent.method && text(ref.parent.callee) === "table.insert")
+			.filter((ref) => ref.parent.args[0] === ref)
+			.map((ref, index) => [`+${index + 1}`, ref.parent.args.at(-1)]);
+	}
+
 	field(object, key, known, depth) {
 		if (object?.global) return [{ value: { global: `${object.global}.${key}` }, known }];
+		// The code never gets this far with nothing there: a way that says so contradicts itself.
+		if (object === null) return [];
 		if (!object?.table) return [{ value: UNKNOWN, known }];
 		const found = this.source(object, key);
 		if (found.length === 0) return [{ value: object.open ? UNKNOWN : null, known }];
@@ -343,9 +382,20 @@ export class Screens {
 			const found = /^[A-Z]/.test(key) ? this.source(above, key) : [];
 			if (found.length > 0) return found;
 		}
+		const moved = this.animated(object, key);
+		if (moved.length > 0) return moved;
 		const entry = this.entries(object).findLast(([name]) => name === key || name === JSON.stringify(key));
 		const later = object.def?.fields.get(key) ?? [];
 		return [...(entry ? [entry[1]] : []), ...later].map((node) => ({ node, frame: object.frame }));
+	}
+
+	/** What a `Motion.animate({ ... })` among an element's children gives a property, which it sets from the start. */
+	animated(object, key) {
+		return (object.table?.items ?? [])
+			.filter(({ name, value }) => !name && value.kind === "call" && !value.method && text(value.callee) === "Motion.animate")
+			.flatMap(({ value }) => (value.args[0]?.kind === "table" ? value.args[0].items : []))
+			.filter(({ name }) => name === key)
+			.map(({ value }) => ({ node: value, frame: object.frame }));
 	}
 
 	anyField(object, asking, known, depth) {
@@ -438,8 +488,11 @@ export class Screens {
 					const holds = a !== null && a !== false;
 					return holds === stops ? [given] : this.values(right, frame, answers, depth);
 				}
-				// A value that isn't known might be there or not.
-				return stops ? [given, ...this.values(right, frame, answers, depth)] : this.values(right, frame, answers, depth);
+				// A value that isn't known might be there or not, and each way says which.
+				const [there, not] = [this.assume(answers, left, true), this.assume(answers, left, false)];
+				const next = stops ? not : there;
+				const stopped = stops ? { value: a, known: there } : { value: null, known: not };
+				return [...(stopped.known ? [stopped] : []), ...(next ? this.values(right, frame, next, depth) : [])];
 			}
 			return this.values(right, frame, answers, depth).map(({ value: b, known: now }) => ({
 				value: compute(operator, a, b),
@@ -459,7 +512,7 @@ export class Screens {
 		const frame = { binds: new Map(), outer: null };
 		let component = call;
 		while (component.kind !== "function" && component.parent) component = component.parent;
-		const state = { known: new Map(), holders: [], made: [call], depth: 0, arrive, steps: new Set(), start: frame, component };
+		const state = { known: new Map(), holders: [], made: [call], hops: [call], depth: 0, arrive, steps: new Set(), start: frame, component };
 		this.hand(call, frame, state, { at: [] });
 	}
 
@@ -467,8 +520,9 @@ export class Screens {
 	// list of children with it in, ["view", "shop"] for a table whose `shop.view` it is. "*" is a field that isn't known.
 	// `as.run`: the function that is handed on and would return it.
 	hand(node, frame, state, as) {
-		const step = `${frameId(frame)}|${node.script.file}:${node.line}:${text(node)}:${as.at}`;
-		if (state.depth > FARTHEST || state.known === null || state.steps.has(step)) return;
+		const step = `${idOf(frame)}|${idOf(node)}|${as.at}`;
+		if (state.known === null || state.steps.has(step)) return;
+		if (state.depth > FARTHEST) throw new Error(`Too many steps outwards from ${node.script.file}:${node.line}`);
 		state = { ...state, depth: state.depth + 1, steps: new Set(state.steps).add(step) };
 		// Put in another element by its Parent property, here or later.
 		if (as.at.length === 0 && node.kind === "call") {
@@ -582,7 +636,8 @@ export class Screens {
 			if (again) frame.outer = holder;
 			else for (const [index, { def }] of run.params.entries()) frame.binds.set(def, { node: call.args[index] ?? null, frame });
 			const made = state.holders.length === 0 ? [...state.made, call] : state.made;
-			this.hand(call, holder, { ...state, made }, { at: as.at });
+			this.hopped.add(call);
+			this.hand(call, holder, { ...state, made, hops: [...state.hops, call] }, { at: as.at });
 			if (again) frame.outer = null;
 			else for (const { def } of run.params) frame.binds.delete(def);
 			return;
@@ -653,6 +708,12 @@ export class Screens {
 
 	/** What a frame draws behind its children: [{ stops, alpha, known }], with alpha 0 for nothing and stops null if unknown. */
 	fillsOf(call, frame, known) {
+		const { lost } = this;
+		const fills = this.fillsWithin(call, frame, known);
+		return this.lost > lost ? [...fills, { stops: null, alpha: 0.5, known }] : fills;
+	}
+
+	fillsWithin(call, frame, known) {
 		return this.propsOf(call, frame, known).flatMap(({ value: props, known: answers }) => {
 			const given = (name) => this.source(props, name).length > 0;
 			// A property that is given but has no value here is on a way that contradicts itself: it is dropped.
@@ -702,7 +763,140 @@ export class Screens {
 	}
 
 	property(props, name, known) {
-		return this.source(props, name).flatMap(({ node, frame }) => this.called(node, frame, known));
+		const { lost } = this;
+		const found = this.source(props, name).flatMap(({ node, frame }) => this.called(node, frame, known));
+		if (this.lost > lost) found.push({ value: UNKNOWN, known });
+		return found;
+	}
+
+	/**
+	 * The ways something can be over the fill of an element beside it, such as words over a progress bar: [{ holders,
+	 * known }], with that element put in between. Those a layout keeps apart, that are drawn on top of it, or that can't
+	 * overlap it by the sizes and places in the code, don't count. A fill the code doesn't show isn't known here either.
+	 */
+	beside(way) {
+		const ways = [];
+		const own = new Set(way.hops);
+		for (const [index, holder] of way.holders.entries()) {
+			if (/Gui$/.test(holder.className)) break;
+			const inside = index === 0 ? { call: way.made[0], frame: way.start } : way.holders[index - 1];
+			own.add(inside.call);
+			// Nothing beside a solid element, or further out, shows through it.
+			const isSolid = ({ stops, alpha }) => alpha === 1 && stops?.length > 0;
+			const fills = index === 0 ? [] : this.fillsOf(inside.call, inside.frame, way.known);
+			if (fills.length > 0 && fills.every(isSolid)) break;
+			for (const { value: props, known } of this.propsOf(holder.call, holder.frame, way.known)) {
+				const children = this.childrenOf(props, known);
+				if (children.some(({ call }) => /^UI(List|Grid|Page|Table)Layout$/.test(classOf(call) ?? ""))) continue;
+				const at = children.findIndex(({ call }) => own.has(call) || text(call.callee ?? call) === "Props.children");
+				if (at < 0) continue;
+				const [mine] = this.propsOf(inside.call, inside.frame, known);
+				const seen = mine ? this.shown(mine.value, known) : known;
+				if (seen === null) continue;
+				const level = mine ? this.number(mine.value, "ZIndex", seen) : 1;
+				const sizes = this.sizesOf(props, seen);
+				for (const [order, child] of children.entries()) {
+					if (order === at || own.has(child.call)) continue;
+					const answers = this.both(seen, child.known);
+					for (const one of answers ? this.drawnBy(child.call, child.frame, answers) : []) {
+						const [its] = this.propsOf(one.call, one.frame, one.known);
+						if (!its) continue;
+						one.known = this.shown(its.value, one.known);
+						if (one.known === null) continue;
+						const above = this.number(its.value, "ZIndex", one.known);
+						if (above > level || (above === level && order > at)) continue;
+						if (mine && this.isApart(mine.value, its.value, sizes, one.known)) continue;
+						for (const { chain, known: when } of this.fillsUnder(one, 0)) {
+							ways.push({ holders: [...way.holders.slice(0, index), ...chain, ...way.holders.slice(index)], known: when });
+						}
+					}
+				}
+			}
+		}
+		return ways;
+	}
+
+	/** A number property that has one value, or 1. */
+	number(props, name, known) {
+		const found = this.property(props, name, known);
+		return found.length === 1 && typeof found[0].value === "number" ? found[0].value : 1;
+	}
+
+	/** The element a call makes, through the components that make it: [{ call, frame, known, className }]. */
+	drawnBy(call, frame, known, depth = 0) {
+		const className = classOf(call);
+		if (className) return [{ call, frame, known, className }];
+		if (depth > 6 || call.method) return [];
+		return this.values(call.callee, frame, known).flatMap(({ value, known: answers }) => {
+			const given = value?.run?.body.at(-1);
+			const made = given?.kind === "return" ? given.values[0] : null;
+			if (made?.kind !== "call") return [];
+			const inner = { binds: new Map(), outer: value.frame };
+			for (const [index, param] of value.run.params.entries()) inner.binds.set(param.def, { node: call.args[index] ?? null, frame });
+			return this.drawnBy(made, inner, answers, depth + 1);
+		});
+	}
+
+	/** An element and the frames in it that have a fill, each with what holds it: [{ chain, known }], inside out. */
+	fillsUnder(element, depth, outer = []) {
+		if (depth > 3 || !/^(Frame|CanvasGroup|TextButton)$/.test(element.className)) return [];
+		const chain = [element, ...outer];
+		return this.propsOf(element.call, element.frame, element.known).flatMap(({ value: props, known }) => {
+			// The shine that Shape.luau puts on a button is as good as nothing.
+			const isShine = element.call.script.file === SHAPE;
+			const own = !isShine && this.fillsOf(element.call, element.frame, known).some(({ stops, alpha }) => alpha > 0 && stops?.length !== 0);
+			const inner = this.childrenOf(props, known).flatMap((child) => {
+				const answers = this.both(known, child.known);
+				if (!answers || !classOf(child.call)) return [];
+				return this.fillsUnder({ ...child, known: answers, className: classOf(child.call) }, depth + 1, chain);
+			});
+			return own ? [{ chain, known }, ...inner] : inner;
+		});
+	}
+
+	/** The sizes a frame could have on each axis: its own, where the code gives it in pixels, or some to try. */
+	sizesOf(props, known) {
+		const found = this.source(props, "Size").flatMap(({ node, frame }) => (node.kind === "function" ? [] : this.values(node, frame, known)));
+		const parts = found.length === 1 ? found[0].value?.parts : null;
+		return [0, 1].map((axis) => (parts && parts[axis * 2] === 0 && parts[axis * 2 + 1] > 0 ? [parts[axis * 2 + 1]] : FRAME_SIZES));
+	}
+
+	/** Whether two elements in one frame can't overlap at any of the `sizes` it could have. */
+	isApart(a, b, sizes, known) {
+		const [one, two] = [this.reach(a, known), this.reach(b, known)];
+		if (!one || !two) return false;
+		return one.every((mine) =>
+			two.every((its) =>
+				[0, 1].some((axis) =>
+					sizes[axis].every((size) => {
+						const [[from, to], [start, end]] = [mine[axis](size), its[axis](size)];
+						return to <= start || end <= from;
+					}),
+				),
+			),
+		);
+	}
+
+	/** Every way an element could reach across each axis of its frame, by the frame's size, or null if the code doesn't say. */
+	reach(props, known) {
+		const read = (name, least) => {
+			const sources = this.source(props, name);
+			if (sources.length === 0) return [least];
+			// One that is moved about could be anywhere.
+			if (sources.some(({ node }) => node.parent?.parent?.kind === "call" && text(node.parent.parent.callee) === "Motion.animate")) return null;
+			const found = this.property(props, name, known);
+			return found.length <= MOST_PLACES && found.every(({ value }) => value?.parts) ? found.map(({ value }) => value.parts) : null;
+		};
+		const [sizes, positions, anchors] = [read("Size", [0, 0, 0, 0]), read("Position", [0, 0, 0, 0]), read("AnchorPoint", [0, 0])];
+		if (!sizes || !positions || !anchors || this.source(props, "AutomaticSize").length > 0) return null;
+		const ways = sizes.flatMap((size) => positions.flatMap((position) => anchors.map((anchor) => ({ size, position, anchor }))));
+		return ways.map(({ size, position, anchor }) =>
+			[0, 1].map((axis) => (frame) => {
+				const long = size[axis * 2] * frame + size[axis * 2 + 1];
+				const from = position[axis * 2] * frame + position[axis * 2 + 1] - anchor[axis] * long;
+				return [from, from + long];
+			}),
+		);
 	}
 
 	/** The groups that fade what they hold: [{ holder, alpha, known }], for the holders whose GroupTransparency is known. */
@@ -712,7 +906,8 @@ export class Screens {
 				? []
 				: this.propsOf(holder.call, holder.frame, known).flatMap(({ value: props, known: answers }) =>
 						this.property(props, "GroupTransparency", answers)
-							.filter(({ value }) => typeof value === "number" && value > 0)
+							// Hidden altogether at 1.
+							.filter(({ value }) => typeof value === "number" && value > 0 && value < 1)
 							.map(({ value, known: now }) => ({ outside: holders.slice(index + 1), alpha: 1 - value, known: now })),
 					),
 		);
@@ -733,7 +928,9 @@ export class Screens {
 					return { layers: [...way.layers, fill], known: fill.known, done: fill.alpha >= 1 };
 				});
 			});
-			ways = ways.slice(0, MOST_WAYS);
+			if (ways.length > MOST_WAYS) {
+				ways = [...ways.slice(0, MOST_WAYS), { layers: [{ stops: null, alpha: 1 }], known, done: true }];
+			}
 		}
 		return ways.map(({ layers, known: answers, done }) => {
 			if (layers.some((layer) => layer.stops === null)) return { behind: undefined, known: answers };
@@ -747,6 +944,14 @@ export class Screens {
 		});
 	}
 }
+
+// The sizes a frame is tried at, to tell whether two things in it overlap: one that holds things side by side is at least
+// this wide or high.
+const FRAME_SIZES = [160, 320, 640, 1280];
+// More ways than this to place an element, and it is taken to be anywhere.
+const MOST_PLACES = 8;
+
+const SHAPE = "src/client/ui/components/Shape.luau";
 
 const FALSY = ["null", "false"];
 const question = (node) => `${node.script.file}|${text(node)}`;
@@ -766,11 +971,18 @@ function asked(run) {
 	return last?.kind === "return" && run.body.slice(0, -1).every((node) => node.kind === "local") ? last.values[0] : null;
 }
 
-const frameIds = new WeakMap();
-let framesSeen = 0;
-function frameId(frame) {
-	if (!frameIds.has(frame)) frameIds.set(frame, ++framesSeen);
-	return frameIds.get(frame);
+// What is known, written out. A set of answers never changes once it is made, so it is written only once.
+const writtenOut = new WeakMap();
+function written(known) {
+	if (!writtenOut.has(known)) writtenOut.set(known, [...known].map(([name, { is, truthy, not }]) => name + is + truthy + not).join());
+	return writtenOut.get(known);
+}
+
+const ids = new WeakMap();
+let idsGiven = 0;
+function idOf(object) {
+	if (!ids.has(object)) ids.set(object, ++idsGiven);
+	return ids.get(object);
 }
 
 function lookup(def, frame) {
@@ -825,6 +1037,15 @@ function builtIn(name, args) {
 			return all ? [0, 1, 2].map((i) => args[i] ?? 0) : UNKNOWN;
 		case "Color3.fromRGB":
 			return all ? [0, 1, 2].map((i) => (args[i] ?? 0) / 255) : UNKNOWN;
+		// Sizes and places, as [scale, offset, scale, offset] and [x, y].
+		case "UDim2.new":
+			return all && args.length === 4 ? { parts: args } : UNKNOWN;
+		case "UDim2.fromScale":
+			return all ? { parts: [args[0], 0, args[1], 0] } : UNKNOWN;
+		case "UDim2.fromOffset":
+			return all ? { parts: [0, args[0], 0, args[1]] } : UNKNOWN;
+		case "Vector2.new":
+			return all ? { parts: [args[0] ?? 0, args[1] ?? 0] } : UNKNOWN;
 		case "math.max":
 			return numbers.length > 0 ? Math.max(...numbers) : UNKNOWN;
 		case "math.min":

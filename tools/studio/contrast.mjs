@@ -109,14 +109,24 @@ function seen(layers, world, colour = null, alpha = 1) {
 	return lerp(world, top.colour, top.alpha);
 }
 
-const isCovered = (surface, item, px, py) => {
+/** What is drawn over an item at a point: "covered", "picture" for one that could be hiding it, or null for nothing much. */
+function whatIsOver(surface, item, px, py) {
+	const own = new Set(groupsOf(surface, item.group).map(([at]) => at));
 	let bare = 1;
+	let picture = false;
 	for (const paint of surface.paints.slice(item.upTo ?? item.after)) {
 		const here = paintAt(paint, px, py);
-		if (here && !here.picture) bare *= 1 - here.alpha;
+		if (!here) continue;
+		// Paint in a see-through group, such as a window that is fading in, covers only as much as shows of the group.
+		// A group the item is in too fades both, so it makes no difference between them.
+		const shows = groupsOf(surface, paint.group).reduce((all, [at, opacity]) => (own.has(at) ? all : all * opacity), 1);
+		// Which parts of a picture are see-through isn't known.
+		if (here.picture) picture ||= here.alpha * shows > COVERED;
+		else bare *= 1 - here.alpha * shows;
 	}
-	return 1 - bare > COVERED;
-};
+	if (1 - bare > COVERED) return "covered";
+	return picture ? "picture" : null;
+}
 
 function pointsIn([x, y, w, h]) {
 	const at = (i, count) => INSET + ((1 - 2 * INSET) * i) / (count - 1);
@@ -132,12 +142,11 @@ const isDrawn = (name) => existsSync(path.join(ROOT, "assets", "source", "icons"
 function judge(item, behind, tint) {
 	if (item.kind === "text") {
 		const colours = item.stops ? item.stops.map(([, colour]) => fromHex(colour)) : [fromHex(item.color)];
-		const strokeColor = tint(fromHex(item.strokeColor ?? "150a2b"));
+		const strokeColor = tint(fromHex(item.strokeColor ?? "150a2b"), item.strokeOpacity ?? 1);
 		return colours
-			.map(tint)
+			.map((colour) => tint(colour))
 			.map((colour) => {
-				const judged = judgeText({ color: colour, size: item.size, stroke: item.stroke, strokeColor, behind: behind && [behind] });
-				return { ...judged, colour, against: judged.against === "outline" ? strokeColor : behind };
+				return { ...judgeText({ color: colour, size: item.size, stroke: item.stroke, strokeColor, behind: behind && [behind] }), colour };
 			})
 			.reduce((worst, next) => (next.ratio / next.needed < worst.ratio / worst.needed ? next : worst));
 	}
@@ -148,30 +157,33 @@ function judge(item, behind, tint) {
 
 /**
  * What is hard to see in one measurement: { path, kind, name, size, stroke, colour, against, ratio, needed, share } for
- * each label or icon of which at least a fifth is, with the worst of it. Also counts what it measured, and names the
- * pictures it has no art for.
+ * each label or icon of which at least a fifth is, with the worst of it. Also counts what it measured, and lists what it
+ * couldn't, as { path, why }.
  */
 export function findFaint({ surfaces }) {
 	const faults = [];
-	const unknown = new Set();
+	const unread = new Map();
 	let measured = 0;
 	let covered = 0;
 	for (const surface of surfaces) {
 		for (const item of surface.items) {
 			if (item.kind === "art" && !(item.name && isDrawn(item.name))) {
-				unknown.add(item.path);
+				unread.set(item.path, "its picture isn't one of the game's icons");
 				continue;
 			}
+			if (item.rich) unread.set(item.path, "its rich text can have colours of its own");
 			if (item.kind === "art") item.drawn = drawArt(item.name, fromHex(item.tint));
 			if (item.kind === "shapes") {
 				const shapes = item.shapes.map((shape) => ({ ...shape, color: fromHex(shape.color) }));
 				item.drawn = drawShapes(shapes, item.outline);
 			}
 			const points = pointsIn(item.box).filter(([x, y]) => covers({ box: item.clip, clip: item.clip }, x, y));
-			const open = points.filter(([x, y]) => !isCovered(surface, item, x, y));
 			if (points.length === 0) continue;
+			const over = points.map(([x, y]) => whatIsOver(surface, item, x, y));
+			const open = points.filter((_, i) => over[i] === null);
 			if (open.length < points.length / 2) {
-				covered++;
+				if (over.filter((what) => what === "covered").length >= points.length / 2) covered++;
+				else unread.set(item.path, "it is under a picture");
 				continue;
 			}
 			measured++;
@@ -183,7 +195,7 @@ export function findFaint({ surfaces }) {
 				const worlds = painted >= SOLID ? [BLACK] : [BLACK, WHITE];
 				return worlds
 					.map((world) => {
-						const tint = (colour) => seen(layers, world, colour, item.opacity);
+						const tint = (colour, opacity = item.opacity) => seen(layers, world, colour, opacity);
 						return judge(item, painted < BARE || isPicture ? null : seen(layers, world), tint);
 					})
 					.reduce((worst, next) => (next.ratio / next.needed < worst.ratio / worst.needed ? next : worst));
@@ -196,11 +208,11 @@ export function findFaint({ surfaces }) {
 			faults.push({ path: where, kind, name, size, stroke, ...worst, share: failing.length / results.length });
 		}
 	}
-	return { faults, measured, covered, unknown: [...unknown] };
+	return { faults, measured, covered, unread: [...unread].map(([where, why]) => ({ path: where, why })) };
 }
 
 /** One line per fault, for the terminal. The same thing in several rows of a list is one line. */
-export function describeFaint({ faults, measured, covered, unknown }) {
+export function describeFaint({ faults, measured, covered, unread }) {
 	const lines = new Map();
 	for (const { path: where, kind, name, size, stroke, colour, against, ratio, needed } of faults) {
 		const what =
@@ -213,10 +225,10 @@ export function describeFaint({ faults, measured, covered, unknown }) {
 		else lines.set(key, { line, more: 0 });
 	}
 	const out = [...lines.values()].map(({ line, more }) => (more > 0 ? `${line} (and ${more} more like it)` : line));
-	for (const where of unknown) out.push(`${where}: not measured, as its picture isn't one of the game's icons`);
+	for (const { path: where, why } of unread) out.push(`${where}: not measured, as ${why}`);
 	out.push(
 		`${faults.length} hard to see, of ${measured} labels and icons measured against what is behind them ` +
-			`(${covered} more are covered up).`,
+			`(${covered} more are covered up, and ${unread.length} can't be measured).`,
 	);
 	return out.join("\n");
 }

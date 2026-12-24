@@ -97,7 +97,7 @@ local function outlineOf(label: Instance): UIStroke?
 		if
 			child:IsA("UIStroke")
 			and child.Enabled
-			and child.Transparency < 0.5
+			and child.Transparency < UNSEEN
 			and child.ApplyStrokeMode == Enum.ApplyStrokeMode.Contextual
 		then
 			return child
@@ -317,6 +317,7 @@ local function walk(object: GuiObject, where: Where)
 		if
 			object.ContentText ~= ""
 			and object.TextTransparency < UNSEEN
+			-- The title's own shadow, which is there for the words over it.
 			and object.Name ~= "Shadow"
 			and onScreen
 			and object.TextBounds.X > 0
@@ -332,11 +333,25 @@ local function walk(object: GuiObject, where: Where)
 				size = round(sizeOf(object)),
 				stroke = if outline then round(outline.Thickness) else 0,
 				strokeColor = if outline then outline.Color:ToHex() else nil,
+				strokeOpacity = if outline then math.round((1 - outline.Transparency) * 100) / 100 else nil,
+				-- Listed as well as measured: only its own colour is known here.
+				rich = if object.RichText and object.Text ~= object.ContentText then true else nil,
 			})
 		end
 	elseif object:IsA("ImageLabel") or object:IsA("ImageButton") then
 		if object.Image ~= "" and object.ImageTransparency < UNSEEN then
-			local _, drawn = artOf(object :: ImageLabel)
+			local name, drawn = artOf(object :: ImageLabel)
+			-- One that is put there without Icon is an icon all the same, or is listed.
+			if onScreen and not where.icon then
+				own = item({
+					kind = "art",
+					name = name,
+					tint = object.ImageColor3:ToHex(),
+					opacity = math.round((1 - object.ImageTransparency) * 100) / 100,
+					box = rounded(drawn),
+					size = round(object.AbsoluteSize.Y / scale),
+				})
+			end
 			paint(drawn, Color3.new(), 1 - object.ImageTransparency, { picture = true })
 		end
 	elseif object:IsA("ViewportFrame") then

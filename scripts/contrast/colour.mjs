@@ -32,20 +32,33 @@ export function contrast(a, b) {
 	return (Math.max(one, two) + 0.05) / (Math.min(one, two) + 0.05);
 }
 
-/** The lowest contrast of a colour against any of several. */
-export const worst = (color, others) => Math.min(...others.map((other) => contrast(color, other)));
-
 export const INK = fromHex("150A2B");
 
+const GRADIENT_STEPS = 4;
+
+/** The colours a gradient passes through, its two ends and between. */
+export function along(stops) {
+	if (stops.length !== 2) return stops;
+	return Array.from({ length: GRADIENT_STEPS + 1 }, (_, i) => lerp(stops[0], stops[1], i / GRADIENT_STEPS));
+}
+
 /**
- * How well text reads: { ratio, needed, against }. An outline of at least OUTLINE is what the letters are seen against;
- * a thinner one still helps, so the text only has to pass as large text does. `behind` is every colour behind it (a
- * gradient's two ends), or null over the 3D world, which can be any colour: there only an outline will do.
+ * How well text reads: { ratio, needed, against }, `against` being the colour it is hardest to tell from. An outline of
+ * at least OUTLINE sets the letters off when they can be told from it, and wherever it, or the letters themselves, can
+ * be told from what is behind: a dark line on a dark panel shows nothing, so purple words with one are still purple on
+ * purple. A thinner outline still helps, so the text only has to pass as large text does. `behind` is every colour
+ * behind it (a gradient's two ends), or null over the 3D world, which can be any colour: there only an outline will do.
  */
 export function judgeText({ color, size, stroke = 0, strokeColor = INK, behind }) {
-	const outlined = stroke > 0;
-	const needed = outlined || size >= LARGE_TEXT ? RATIOS.large : RATIOS.text;
-	if (stroke >= OUTLINE) return { ratio: contrast(color, strokeColor), needed, against: "outline" };
-	if (behind === null) return { ratio: 1, needed, against: "world" };
-	return { ratio: worst(color, behind), needed, against: "fill" };
+	const needed = stroke > 0 || size >= LARGE_TEXT ? RATIOS.large : RATIOS.text;
+	const hardest = (backs, ratioOn) =>
+		backs.map((against) => ({ ratio: ratioOn(against), needed, against })).reduce((a, b) => (b.ratio < a.ratio ? b : a));
+	if (stroke < OUTLINE) {
+		if (behind === null) return { ratio: 1, needed, against: null };
+		return hardest(behind, (back) => contrast(color, back));
+	}
+	const inside = { ratio: contrast(color, strokeColor), needed, against: strokeColor };
+	if (behind === null || inside.ratio < needed) return inside;
+	const outside = hardest(along(behind), (back) => Math.max(contrast(color, back), contrast(strokeColor, back)));
+	return outside.ratio < inside.ratio ? outside : inside;
 }

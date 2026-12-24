@@ -4,12 +4,12 @@ import { test } from "node:test";
 import { contrast, fromHex, judgeText } from "./contrast/colour.mjs";
 import { drawArt, drawShapes, judgeIcon } from "./contrast/icons.mjs";
 import { parse } from "./contrast/luau.mjs";
-import { checkContrast } from "./ui-contrast.mjs";
+import { checkContrast, compareUnread } from "./ui-contrast.mjs";
 
 const PANEL = [fromHex("5A35C8"), fromHex("331A80")];
 
 // A small UI of its own: a label component, and one screen that uses it.
-const check = (screen) => {
+const read = (screen) => {
 	const sources = new Map([
 		[
 			"src/client/ui/Theme.luau",
@@ -26,16 +26,19 @@ return {
 			"return function(class) return function(props) return props end end",
 		],
 		["src/client/ui/Shape.luau", "return { fill = function(fill) return nil end }"],
+		["src/client/ui/Motion.luau", "return {}"],
 		[
 			"src/client/ui/Screen.luau",
-			`local New = require("./New")
+			`local Motion = require("./Motion")
+local New = require("./New")
 local Shape = require("./Shape")
 local Theme = require("./Theme")
 ${screen}`,
 		],
 	]);
-	return checkContrast(sources).pairs;
+	return checkContrast(sources);
 };
+const check = (screen) => read(screen).pairs;
 const words = (color, more = "") =>
 	`New("TextLabel")({ BackgroundTransparency = 1, Text = "Hello", TextSize = 18, TextColor3 = ${color}, ${more} })`;
 const on = (fill, inside, more = "") => `return function()
@@ -55,21 +58,33 @@ test("measures contrast as WCAG does", () => {
 	assert.equal(contrast(fromHex("777777"), [1, 1, 1]).toFixed(2), "4.48");
 });
 
-test("text needs 4.5 to 1, large or outlined text 3 to 1, and a thick outline is what it is seen against", () => {
+test("text needs 4.5 to 1, and large or outlined text 3 to 1", () => {
 	const gold = [fromHex("FFE95C"), fromHex("FFA51F")];
 	const white = [1, 1, 1];
 	assert.deepEqual(judgeText({ color: white, size: 18, behind: PANEL }).needed, 4.5);
 	assert.deepEqual(judgeText({ color: white, size: 24, behind: PANEL }).needed, 3);
 	assert.deepEqual(judgeText({ color: white, size: 18, stroke: 1.5, behind: PANEL }).needed, 3);
 	assert.ok(judgeText({ color: white, size: 18, stroke: 1.5, behind: gold }).ratio < 3);
-	assert.equal(judgeText({ color: white, size: 18, stroke: 2, behind: gold }).against, "outline");
-	assert.equal(judgeText({ color: white, size: 18, behind: null }).against, "world");
+	assert.equal(judgeText({ color: white, size: 18, behind: null }).against, null);
+});
+
+test("a thick outline carries words only where the words or the outline stand out from what is behind", () => {
+	const gold = [fromHex("FFE95C"), fromHex("FFA51F")];
+	const outlined = (color, behind) => judgeText({ color: fromHex(color), size: 26, stroke: 2.4, behind });
+	const isSeen = ({ ratio, needed }) => ratio >= needed;
+	assert.ok(isSeen(outlined("FFFFFF", gold)));
+	assert.ok(isSeen(outlined("FFFFFF", null)));
+	// Purple words and their dark outline are both lost on a purple panel.
+	assert.ok(!isSeen(outlined("9B4DFF", PANEL)));
+	assert.ok(isSeen(outlined("EBDBFF", PANEL)));
+	// And words as dark as their outline are lost anywhere.
+	assert.ok(!isSeen(outlined("241052", gold)));
 });
 
 test("works out what a label is on from the code, at both ends of the gradient", () => {
 	assert.deepEqual(failing(check(on("Theme.fills.panel", words("Theme.colors.white")))), []);
 	const [fault] = failing(check(on("Theme.fills.panel", words("Theme.colors.dim"))));
-	assert.equal(fault.where, "src/client/ui/Screen.luau:10");
+	assert.equal(fault.where, "src/client/ui/Screen.luau:11");
 	assert.deepEqual(fault.against, PANEL[0]);
 	assert.equal(failing(check(on("Theme.fills.gold", words("Theme.colors.white")))).length, 1);
 });
@@ -122,4 +137,86 @@ test("reads the Luau the game is written in", () => {
 	const source = "--!strict\nlocal a: { [string]: number }? = nil\nlocal b = `{if a then a.x else `{1}`} px`\nfor i, v in a do continue end\nreturn b :: any";
 	assert.equal(parse(source, "a.luau").body.length, 4);
 	assert.throws(() => parse("local = 3", "a.luau"));
+});
+
+const reasons = (screen) => read(screen).unread.map(({ why }) => why);
+const seen = (screen) => assert.deepEqual({ failing: failing(check(screen)), unread: reasons(screen) }, { failing: [], unread: [] });
+
+test("what the code can't show is listed with its line, not passed over", () => {
+	const label = (props) => on("Theme.fills.panel", `New("TextLabel")({ BackgroundTransparency = 1, TextSize = 18, ${props} })`);
+	const white = "TextColor3 = Theme.colors.white";
+	seen(label(`Text = "Hello", ${white}`));
+	// Words from the server are measured like any others.
+	seen(label(`Text = workspace.Words.Value, ${white}`));
+	assert.deepEqual(reasons(label(`Text = "Hello", TextColor3 = workspace.Paint.Value`)), ["its colour isn't in the code"]);
+	assert.deepEqual(reasons(label(`Text = "Hello", RichText = true, ${white}`)), ["rich text can have colours of its own"]);
+	assert.deepEqual(reasons(label(`Text = "Hello", ${white}, TextTransparency = workspace.Fade.Value`)), ["how see-through it is isn't in the code"]);
+	assert.deepEqual(
+		reasons(label(`Text = "Hello", ${white}, New("UIStroke")({ Thickness = 2, Color = workspace.Paint.Value })`)),
+		["its outline isn't in the code"],
+	);
+	assert.deepEqual(reasons(on("workspace.Fill.Value", words("Theme.colors.white"))), ["what it is on isn't in the code"]);
+	assert.deepEqual(reasons(`local label = Instance.new("TextLabel")\nreturn label`), ["made with Instance.new"]);
+	assert.deepEqual(reasons(`${words("Theme.colors.white")}\nreturn 1`), ["the code doesn't show where on the screen it goes"]);
+	const [place] = read(`local function newTag()\n\tlocal label = Instance.new("TextLabel")\n\treturn label\nend\nreturn newTag`).unread;
+	assert.equal(`${place.file}:${place.line}: ${place.title}`, "src/client/ui/Screen.luau:6: newTag: TextLabel");
+});
+
+test("a place is let through by the list only once, and the list can't hold more than there is", () => {
+	const place = (line) => ({ file: "a.luau", line, title: "tag: TextLabel", why: "" });
+	const list = [{ file: "a.luau", places: ["tag: TextLabel"], why: "white on black" }];
+	const { listed, missing, gone } = compareUnread([place(3), place(9)], list);
+	assert.deepEqual([listed.length, missing.length, gone.length], [1, 1, 0]);
+	assert.equal(listed[0].reason, "white on black");
+	assert.equal(compareUnread([], list).gone.length, 1);
+});
+
+test("a loop over a list that the code doesn't show leaves what it colours unknown", () => {
+	const chips = `for _, color in workspace:GetChildren() do table.insert(chips, ${words("color")}) end`;
+	assert.deepEqual(reasons(on("Theme.fills.panel", "chips", `local chips = {}\n${chips}`)), ["its colour isn't in the code"]);
+	const known = chips.replace("workspace:GetChildren()", "{ Theme.colors.white, Theme.colors.dim }");
+	assert.equal(failing(check(on("Theme.fills.panel", "chips", `local chips = {}\n${known}`))).length, 1);
+});
+
+test("follows a colour that is moved from one to another", () => {
+	const moved = (color) =>
+		on("Theme.fills.panel", `New("TextLabel")({ BackgroundTransparency = 1, Text = "Hello", TextSize = 18, Motion.animate({ TextColor3 = function() return ${color} end }) })`);
+	seen(moved("Theme.colors.white"));
+	assert.equal(failing(check(moved("Theme.colors.dim"))).length, 1);
+	const later = `return function()
+	local label = ${words("Theme.colors.white")}
+	label.TextColor3 = workspace.Paint.Value
+	return New("ScreenGui")({ New("Frame")({ BackgroundColor3 = Theme.colors.ink, label }) })
+end`;
+	assert.deepEqual(reasons(later), ["later code gives it another colour"]);
+});
+
+test("see-through words and outlines are measured as what is left of them", () => {
+	seen(on("Theme.fills.panel", words("Theme.colors.white", "TextTransparency = 0.2")));
+	assert.equal(failing(check(on("Theme.fills.panel", words("Theme.colors.white", "TextTransparency = 0.8")))).length, 1);
+	const outlined = (more) => on("Theme.fills.gold", words("Theme.colors.white", `New("UIStroke")({ Thickness = 3, Color = Theme.colors.ink, ${more} })`));
+	seen(outlined(""));
+	assert.equal(failing(check(outlined("Transparency = 0.8"))).length, 1);
+	assert.equal(failing(check(outlined("Transparency = 1"))).length, 1);
+});
+
+test("words over a bar beside them are measured on the bar too, where they can be over it", () => {
+	const bar = (more) => `New("Frame")({ BackgroundColor3 = Theme.colors.white, ${more} }), ${words("Theme.colors.white", "Size = UDim2.fromScale(1, 1)")}`;
+	assert.equal(failing(check(on("Theme.fills.panel", bar("Size = UDim2.fromScale(0.5, 1)")))).length, 1);
+	const fill = `Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, New("Frame")({ BackgroundColor3 = Theme.colors.white })`;
+	assert.equal(failing(check(on("Theme.fills.panel", bar(fill)))).length, 1);
+	// One whose colour the code doesn't show is listed.
+	const unknown = bar("Size = UDim2.fromScale(0.5, 1)").replace("Theme.colors.white,", "workspace.Paint.Value,");
+	assert.deepEqual(reasons(on("Theme.fills.panel", unknown)), ["what it is on isn't in the code"]);
+	// Under the words' row, on top of them, or never there with them.
+	seen(on("Theme.fills.panel", bar("Size = UDim2.new(1, 0, 0, 4), Position = UDim2.fromScale(0, 1)")));
+	seen(on("Theme.fills.panel", bar("ZIndex = 2")));
+	seen(on("Theme.fills.panel", `New("UIListLayout")({}), ${bar("Size = UDim2.fromScale(1, 1)")}`));
+	const never = `New("Frame")({ BackgroundColor3 = Theme.colors.white, Visible = function() return not open() end }), ${words("Theme.colors.white", "Visible = open")}`;
+	seen(on("Theme.fills.panel", never));
+});
+
+test("a question with parts that aren't known goes both ways", () => {
+	const color = "if props.a and props.b and Theme.colors then Theme.colors.white else Theme.colors.dim";
+	assert.equal(failing(check(on("Theme.fills.panel", words(color)).replace("function()", "function(props)"))).length, 1);
 });
