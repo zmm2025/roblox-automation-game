@@ -239,6 +239,19 @@ describe("Max", function()
 		expect(levels.core_boost).toBe(1)
 	end)
 
+	it("spends Sparks on what they buy, and only as many as there are", function()
+		local track: { any } = Tracks.offline_vault
+		local sparks = track[2].price.amount + track[3].price.amount
+		local progress = allOnSale()
+		local count, total, currency =
+			Upgrades.maxBuy(Upgrades.new(), "offline_vault", { cash = 1e15, sparks = sparks }, progress, 500)
+		expect(count).toBe(2)
+		expect(total).toBe(sparks)
+		expect(currency).toBe("sparks")
+		count = Upgrades.maxBuy(Upgrades.new(), "offline_vault", { cash = 1e15, sparks = sparks - 1 }, progress, 500)
+		expect(count).toBe(1)
+	end)
+
 	it("buys nothing when the next level costs too much, or isn't on sale", function()
 		local count = Upgrades.maxBuy(Upgrades.new(), "core_boost", { cash = 0, sparks = 0 }, allOnSale(), 500)
 		expect(count).toBe(0)
