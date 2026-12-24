@@ -8,8 +8,9 @@ local harness = require("../../harness")
 
 local describe, it, expect = harness.describe, harness.it, harness.expect
 
--- A visit's income, second by second. `false` is a second that doesn't count, as in an overcharge.
-type Visit = { number | false }
+-- A visit's income, second by second. NONE is a second that doesn't count, as in an overcharge.
+type Visit = { number }
+local NONE = -1
 
 -- The least share of the rate without a limit that anyone honest should get, from their second visit on.
 local FAIR = 0.85
@@ -17,17 +18,17 @@ local FAIR = 0.85
 -- What the simulated players of tools/balance earned in their first 15 minutes, with seed 1: the mean of every ten
 -- seconds, in cash a second.
 -- stylua: ignore
-local INCOMES: { [string]: { number | false } } = {
+local INCOMES: { [string]: { number } } = {
 	casual = {
 		0, 0, 0, 0, 0, 1.2, 1.0, 1.0, 1.6, 2.0, 2.0, 2.0, 2.4, 8.6, 7.0, 7.0, 7.0, 7.0, 9.4, 11, 11, 11, 16, 14, 14,
 		14, 16, 18, 18, 18, 18, 18, 18, 18, 18, 17, 24, 25, 27, 31, 34, 34, 34, 35, 39, 39, 39, 40, 55, 62, 68, 63,
-		73, 73, 73, 73, false, false, false, false, false, false, 99, 102, 99, 90, 95, 104, 106, 106, 106, 106, 108,
+		73, 73, 73, 73, NONE, NONE, NONE, NONE, NONE, NONE, 99, 102, 99, 90, 95, 104, 106, 106, 106, 106, 108,
 		109, 109, 109, 110, 130, 130, 130, 134, 133, 133, 133, 133, 133, 138, 148, 143, 143,
 	},
 	active = {
 		0, 0, 0, 0.6, 1.0, 1.0, 1.8, 2.0, 2.0, 6.0, 7.0, 7.8, 11, 15, 14, 14, 14, 14, 16, 24, 24, 24, 24, 24, 25,
-		28, 36, 36, 36, false, false, false, false, false, false, 67, 55, 47, 42, 42, 42, 55, 66, 73, 71, 78, 80,
-		91, 101, 106, 106, 112, 112, 114, 118, false, false, false, false, false, false, 147, 147, 147, 135, 132,
+		28, 36, 36, 36, NONE, NONE, NONE, NONE, NONE, NONE, 67, 55, 47, 42, 42, 42, 55, 66, 73, 71, 78, 80,
+		91, 101, 106, 106, 112, 112, 114, 118, NONE, NONE, NONE, NONE, NONE, NONE, 147, 147, 147, 135, 132,
 		132, 145, 158, 159, 168, 170, 170, 185, 183, 195, 192, 197, 205, 207, 217, 219, 228, 230, 230, 231, 249,
 		248, 239, 273,
 	},
@@ -51,7 +52,7 @@ local function play(visits: { Visit }, isLimited: boolean): { number }
 			else Wallet.newRate(now, rate)
 		for _, income in visit do
 			now += 1
-			Wallet.record(measured, now, if income then income else 0, 1, income == false)
+			Wallet.record(measured, now, math.max(income, 0), 1, income == NONE)
 		end
 		vault.mostOfLongPermille = if isLimited then limit else math.huge
 		rate = Wallet.offlineRate(measured, now)
