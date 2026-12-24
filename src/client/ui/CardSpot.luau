@@ -16,7 +16,8 @@ CardSpot.GAP = 18
 -- From the edges of the screen, and from the HUD.
 CardSpot.EDGE = 8
 
--- `over` is set where the card had to go over the pointer: see CardSpot.pointer.
+-- `over` is set where the card had to go over the pointer (see CardSpot.pointer), or a picked building's over the HUD
+-- because its picker and a notice leave it no room (see CardSpot.building).
 export type Spot = { left: number, top: number, over: boolean? }
 -- A point or a size.
 export type Point = { x: number, y: number }
@@ -32,6 +33,8 @@ export type Hud = {
 	laneWidth: number,
 	jump: Rect?,
 	extra: { Rect }?,
+	-- The picker of a Sorter's or a Cargo Tube's choices, while it is open.
+	picker: Rect?,
 }
 
 local function rect(left: number, top: number, size: Point): Rect
@@ -48,7 +51,7 @@ function CardSpot.obstacles(hud: Hud): { Rect }
 			table.insert(rects, one)
 		end
 	end
-	for _, one in { placed.guide, placed.beyond, placed.banner } :: { Rect? } do
+	for _, one in { placed.guide, placed.beyond, placed.banner, hud.picker } :: { Rect? } do
 		if one then
 			table.insert(rects, one)
 		end
@@ -87,11 +90,12 @@ local function covered(a: Rect, b: Rect): number
 	return if wide > 0 and tall > 0 then wide * tall else 0
 end
 
--- Where a card at a place is kept: on the screen, under the chips along the top.
-local function kept(hud: Hud, size: Point, place: Point): (number, number)
+-- Where a card at a place is kept: on the screen, under the chips along the top and, unless `inBanner`, the banner.
+local function kept(hud: Hud, size: Point, place: Point, inBanner: boolean?): (number, number)
 	local placed = hud.placed
 	local width, height = hud.screen.x, hud.screen.y
-	local topmost = math.max(placed.chips.top + placed.chips.height, placed.banner.bottom) + CardSpot.EDGE
+	local chips = placed.chips.top + placed.chips.height
+	local topmost = (if inBanner then chips else math.max(chips, placed.banner.bottom)) + CardSpot.EDGE
 	local edge = CardSpot.EDGE
 	local left = math.clamp(place.x, edge, math.max(edge, width - edge - size.x))
 	local top = math.clamp(place.y, topmost, math.max(topmost, height - edge - size.y))
@@ -135,6 +139,52 @@ local function leftColumn(placed: HudLayout.Placed, top: number, bottom: number)
 	return lowest, right
 end
 
+-- Every corner the HUD leaves between any two of its pieces, or by one of them.
+local function corners(obstacles: { Rect }, size: Point): { Point }
+	local edge = CardSpot.EDGE
+	local places: { Point } = {}
+	for _, across in obstacles do
+		for _, down in obstacles do
+			for _, y in { down.bottom + edge, down.top - edge - size.y } do
+				table.insert(places, { x = across.right + edge, y = y })
+				table.insert(places, { x = across.left - edge - size.x, y = y })
+			end
+		end
+	end
+	return places
+end
+
+-- On a phone, for a Sorter or a Cargo Tube picked, whose choices are over the build bar and leave little room: the place
+-- furthest left, then lowest, that is clear of the whole HUD, else one clear of all but the banner's place, which is
+-- empty but for a few seconds at a time. Nil when there is no such place.
+local function overPicker(hud: Hud, size: Point, places: { Point }, obstacles: { Rect }): Spot?
+	local all = corners(obstacles, size)
+	table.move(places, 1, #places, #all + 1, all)
+	for _, inBanner in { false, true } do
+		local best: Spot? = nil
+		for _, place in all do
+			local left, top = kept(hud, size, place, inBanner)
+			local spot = rect(left, top, size)
+			local isBetter = best == nil or left < best.left or (left == best.left and top > best.top)
+			if isBetter then
+				for _, one in obstacles do
+					if not (inBanner and one == hud.placed.banner) and covered(spot, one) > 0 then
+						isBetter = false
+						break
+					end
+				end
+			end
+			if isBetter then
+				best = { left = left, top = top }
+			end
+		end
+		if best then
+			return best
+		end
+	end
+	return nil
+end
+
 -- While building, for the part in hand or the building picked: low on the left, clear of the middle where the ghost
 -- is. In the bottom-left corner where there's room beside the build bar, else at the left edge where the menu was, else
 -- just right of what is down the left, over the bar.
@@ -160,7 +210,14 @@ function CardSpot.building(hud: Hud, size: Point, ghost: Rect?): Spot
 		{ x = barLeft, y = overBar },
 	}
 	local obstacles = CardSpot.obstacles(hud)
-	if ghost == nil or not hud.compact then
+	local clearOfPicker = if hud.picker and hud.compact then overPicker(hud, size, places, obstacles) else nil
+	if clearOfPicker then
+		return clearOfPicker
+	elseif hud.picker and hud.compact then
+		local spot = pick(hud, obstacles, size, places)
+		spot.over = true
+		return spot
+	elseif ghost == nil or not hud.compact then
 		return pick(hud, obstacles, size, places)
 	end
 	-- Beside the ghost on each side, and slid along every edge of the HUD, nearest the usual places first.
@@ -180,13 +237,8 @@ function CardSpot.building(hud: Hud, size: Point, ghost: Rect?): Spot
 		end
 	end
 	-- And in the corners the HUD leaves between any two of its pieces, for a ghost that leaves little room.
-	for _, across in obstacles do
-		for _, down in obstacles do
-			for _, y in { down.bottom + edge, down.top - edge - size.y } do
-				table.insert(places, { x = across.right + edge, y = y })
-				table.insert(places, { x = across.left - edge - size.x, y = y })
-			end
-		end
+	for _, place in corners(obstacles, size) do
+		table.insert(places, place)
 	end
 	-- Clear of the ghost and the HUD first. Where there is no such place, as for a big machine close to the camera, the
 	-- card covers as little of the ghost as it can and keeps off its middle, where the cell being built on is, before it

@@ -1,7 +1,10 @@
 --!strict
--- The line under "Upgrade" on the card that says what something is (see InspectCard): how much room it has beside the
--- Pause button, how many lines its words take, and how tall that makes the button. Its words are never cut or drawn
--- smaller: they go on to another line and the button grows. Pure, so that it can be tested. In design pixels.
+-- What is on the Upgrade button of the card that says what something is (see InspectCard): a key, an arrow, "Upgrade"
+-- with the price at the other end, and a line under it. The price is always PRICE_GAP or more from "Upgrade": by touch
+-- there is no key, so everything starts further left, and where that isn't enough the arrow goes. The line under it is
+-- never cut or drawn smaller: it goes on to another line and the button grows. Pure, so that it can be tested. In
+-- design pixels.
+--   UpgradeLine.place({ title = 75, price = 53, hasPause = true, hasKey = true }) --> { wordsAt = 26, room = 176 }
 --   UpgradeLine.lines({ 30, 14, 50 }, 5, 134) --> 1
 --   UpgradeLine.height(1, 18) --> 62
 
@@ -19,8 +22,11 @@ UpgradeLine.GAP = 6
 UpgradeLine.EDGE = 10
 -- The key at the button's left, then the arrow, and then the words.
 UpgradeLine.KEY = 26
-UpgradeLine.WORDS_AT = UpgradeLine.KEY + 42
--- "Upgrade" and the price, and under them the first line of words.
+UpgradeLine.ARROW = 42
+-- "Upgrade" and the price, and the least room between them.
+UpgradeLine.TITLE_TEXT = 22
+UpgradeLine.PRICE_GAP = 8
+-- How tall "Upgrade" and the price are, and under them the first line of words.
 UpgradeLine.TITLE = 27
 UpgradeLine.FIRST = 22
 -- The words' size on a computer. InspectCard draws them bigger on a phone.
@@ -28,10 +34,27 @@ UpgradeLine.TEXT = 15
 -- Text is drawn at a whole number of pixels high, so small text can come out this much wider than it measures.
 UpgradeLine.TEXT_SLACK = 1.06
 
--- How wide the words may be.
-function UpgradeLine.room(hasPause: boolean): number
-	local button = UpgradeLine.ROOM - (if hasPause then UpgradeLine.PAUSE + UpgradeLine.GAP else 0)
-	return button - 2 * UpgradeLine.EDGE - UpgradeLine.WORDS_AT
+-- How wide "Upgrade" and the price are, 0 for no price, and whether there is a Pause button and a key.
+export type Widths = { title: number, price: number, hasPause: boolean, hasKey: boolean }
+
+-- Where the arrow starts, or nil for none, and the words; and how wide the words may be.
+export type Place = { arrowAt: number?, wordsAt: number, room: number }
+
+function UpgradeLine.place(widths: Widths): Place
+	local inside = UpgradeLine.ROOM - 2 * UpgradeLine.EDGE
+	if widths.hasPause then
+		inside -= UpgradeLine.PAUSE + UpgradeLine.GAP
+	end
+	local left = if widths.hasKey then UpgradeLine.KEY else 0
+	local needs = widths.title * UpgradeLine.TEXT_SLACK
+	if widths.price > 0 then
+		needs += UpgradeLine.PRICE_GAP + widths.price * UpgradeLine.TEXT_SLACK
+	end
+	local withArrow = left + UpgradeLine.ARROW
+	if needs <= inside - withArrow then
+		return { arrowAt = left, wordsAt = withArrow, room = inside - withArrow }
+	end
+	return { arrowAt = nil, wordsAt = left, room = inside - left }
 end
 
 -- How many lines the words take, broken between them as Roblox does it. Takes how wide each word and a space are.

@@ -31,13 +31,7 @@ export type Props = {
 	[any]: any,
 }
 
-local function kindOf(): string?
-	local target = Store.buildTarget()
-	if target == nil or not Store.buildActive() or not Settings.isConfigurable(target.typeId) then
-		return nil
-	end
-	return if target.typeId == "sorter" then "sorter" else "tube"
-end
+local kindOf = Placed.pickerKind
 
 local function current(): number
 	local target = Store.buildTarget()

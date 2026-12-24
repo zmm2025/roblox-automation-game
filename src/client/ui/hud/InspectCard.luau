@@ -18,6 +18,7 @@ local New = require("../New")
 local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
 local Pressable = require("../components/Pressable")
 local Shape = require("../components/Shape")
+local Store = require("../../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Theme = require("../Theme")
 local UpgradeLine = require("./UpgradeLine")
@@ -26,6 +27,8 @@ local Viewport = require("../Viewport")
 
 -- In design pixels: it goes in a ScalingRoot. Narrow enough to sit at the left edge under the cash while building.
 local WIDTH = UpgradeLine.CARD
+-- One in brief, over a picker on a phone: narrow enough to go between the tools and the longest quest cards.
+local BRIEF_WIDTH = 260
 local ICON = 40
 local LINE = 22
 local LINE_ICON = 20
@@ -85,6 +88,17 @@ return function(
 		end
 		return if current.state == "locked" and current.why then current.why else current.gives
 	end
+	-- Where the arrow and the words on the button go: by the room that the price leaves, and whether there is a key.
+	local function placed(): UpgradeLine.Place
+		local current = shownOffer()
+		local price = if current and current.state ~= "top" then NumberFormat.cash(current.price) else ""
+		return UpgradeLine.place({
+			title = Measure.text(Strings.build.offer.button, UpgradeLine.TITLE_TEXT),
+			price = Measure.text(price, UpgradeLine.TITLE_TEXT),
+			hasPause = pauseState() ~= nil,
+			hasKey = Store.inputMode() ~= "touch",
+		})
+	end
 	-- How tall Upgrade and Pause are: taller when those words take more than one line.
 	local function buttonHeight(): number
 		local size = givesText()
@@ -93,7 +107,7 @@ return function(
 			table.insert(words, Measure.text(word, size, "bodyHeavy"))
 		end
 		local space = Measure.text(" ", size, "bodyHeavy")
-		local lines = UpgradeLine.lines(words, space, UpgradeLine.room(pauseState() ~= nil))
+		local lines = UpgradeLine.lines(words, space, placed().room)
 		return UpgradeLine.height(lines, size)
 	end
 	-- Pause beside the name: there is no Upgrade button for it to sit beside.
@@ -462,7 +476,10 @@ return function(
 		Name = "InspectCard",
 		BackgroundColor3 = Theme.colors.white,
 		AnchorPoint = Vector2.new(0, 1),
-		Size = UDim2.fromOffset(WIDTH, 0),
+		Size = function()
+			local current = card()
+			return UDim2.fromOffset(if current and current.brief then BRIEF_WIDTH else WIDTH, 0)
+		end,
 		AutomaticSize = Enum.AutomaticSize.Y,
 		-- Not in the way of a click or a tap on the world, save while `solid`.
 		Active = function()
@@ -654,11 +671,16 @@ return function(
 					name = "upgrade",
 					size = 34,
 					AnchorPoint = Vector2.new(0, 0.5),
-					Position = UDim2.new(0, UpgradeLine.KEY, 0.5, 0),
+					Position = function()
+						return UDim2.new(0, placed().arrowAt or 0, 0.5, 0)
+					end,
+					Visible = function()
+						return placed().arrowAt ~= nil
+					end,
 				}),
 				Label({
 					Name = "Title",
-					size = 22,
+					size = UpgradeLine.TITLE_TEXT,
 					Text = function()
 						local current = shownOffer()
 						return if current and current.state == "top"
@@ -666,17 +688,19 @@ return function(
 							else Strings.build.offer.button
 					end,
 					TextXAlignment = Enum.TextXAlignment.Left,
-					Position = UDim2.fromOffset(UpgradeLine.WORDS_AT, 0),
+					Position = function()
+						return UDim2.fromOffset(placed().wordsAt, 0)
+					end,
 					-- Max Level has no line under it, so it takes the button's whole height and sits in the middle.
 					Size = function()
 						return if offerState() == "top"
-							then UDim2.new(1, -UpgradeLine.WORDS_AT, 1, 0)
-							else UDim2.new(1, -UpgradeLine.WORDS_AT, 0, UpgradeLine.TITLE)
+							then UDim2.new(1, -placed().wordsAt, 1, 0)
+							else UDim2.new(1, -placed().wordsAt, 0, UpgradeLine.TITLE)
 					end,
 				}),
 				Label({
 					Name = "Price",
-					size = 24,
+					size = UpgradeLine.TITLE_TEXT,
 					TextXAlignment = Enum.TextXAlignment.Right,
 					Size = UDim2.new(1, 0, 0, UpgradeLine.TITLE),
 					Visible = function()
@@ -704,8 +728,12 @@ return function(
 					TextXAlignment = Enum.TextXAlignment.Left,
 					-- Never cut or drawn smaller: on to another line, which buttonHeight leaves room for.
 					TextWrapped = true,
-					Position = UDim2.fromOffset(UpgradeLine.WORDS_AT, UpgradeLine.TITLE),
-					Size = UDim2.new(1, -UpgradeLine.WORDS_AT, 1, -UpgradeLine.TITLE),
+					Position = function()
+						return UDim2.fromOffset(placed().wordsAt, UpgradeLine.TITLE)
+					end,
+					Size = function()
+						return UDim2.new(1, -placed().wordsAt, 1, -UpgradeLine.TITLE)
+					end,
 					Text = gives,
 					color = function()
 						return if offerState() == "locked" then Theme.colors.short else Theme.colors.white

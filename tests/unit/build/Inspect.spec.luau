@@ -51,6 +51,11 @@ local function start(): any
 		size = CARD,
 		screen = SCREEN,
 		isLaidOut = false,
+		compact = false,
+		-- Where the picker of a Sorter's or a Cargo Tube's choices is, while it is open.
+		picker = nil,
+		-- Where a notice is, while one is up.
+		notice = nil,
 		panel = nil,
 	}
 	local clock = 100
@@ -59,6 +64,7 @@ local function start(): any
 	local card: () -> any
 	-- Whether clicks stop at the card.
 	local solid: () -> boolean
+	local aside: () -> boolean
 	-- Commands the server hasn't answered.
 	local pending: { any } = {}
 	local world: any, view: any
@@ -120,6 +126,7 @@ local function start(): any
 		buildTarget = source(nil),
 		screen = source(nil),
 		cinematic = source(nil),
+		banner = source(nil),
 		cash = source(1e9),
 		guide = source(nil),
 		unlocks = source({ forge = true }),
@@ -229,19 +236,29 @@ local function start(): any
 				return 1
 			end,
 			compact = function()
-				return false
+				return self.compact
 			end,
 			jumpButton = nothing,
 		},
 		["src/client/ui/components/ScalingRoot.luau"] = nothing,
-		["src/client/ui/hud/InspectCard.luau"] = function(says: () -> any, _, _, _, _, _, isSolid: () -> boolean): any
-			card, solid = says, isSolid
+		["src/client/ui/hud/InspectCard.luau"] = function(
+			says: () -> any,
+			_,
+			_,
+			_,
+			_,
+			isAside: () -> boolean,
+			isSolid: () -> boolean
+		): any
+			card, aside, solid = says, isAside, isSolid
 			return frame
 		end,
 		["src/client/ui/hud/Lane.luau"] = {
 			REGULAR = { width = 330 },
 			COMPACT = { width = 220 },
-			newCard = nothing,
+			newCard = function()
+				return self.notice
+			end,
 		},
 		["Packages/Vide.lua"] = {
 			source = source,
@@ -273,9 +290,15 @@ local function start(): any
 	}
 	local load: (path: string) -> any
 	stubs["src/client/ui/hud/Placed.luau"] = {
+		picker = function()
+			return self.picker
+		end,
+		pickerKind = function()
+			return if self.picker then "sorter" else nil
+		end,
 		now = function()
 			return load("src/client/ui/HudLayout").place({
-				compact = false,
+				compact = self.compact,
 				width = self.screen.X,
 				height = self.screen.Y,
 				strip = { left = 164, right = self.screen.X, height = 58 },
@@ -370,6 +393,14 @@ local function start(): any
 	function self.level(): string?
 		local says = card()
 		return if says then says.tag else nil
+	end
+	-- How many lines it has under the name.
+	function self.lines(): number
+		return #card().lines
+	end
+	-- Whether it steps out of the way for now.
+	function self.isAside(): boolean
+		return aside()
 	end
 	function self.isSolid(): boolean
 		return solid()
@@ -731,6 +762,44 @@ describe("The inspect card in build mode, for a machine only pointed at", functi
 		placing.store.buildPart("drill")
 		expect(placing.watch(1)).toBe("Drill")
 		expect(placing.isSolid()).toBe(false)
+	end)
+
+	it("is short and off the picker on a phone, for a building with one", function()
+		local game = building()
+		game.compact = true
+		game.screen = { X = 780, Y = 360 }
+		game.size = { X = 182, Y = 41 }
+		game.store.buildTarget({ id = game.forge })
+		game.watch(1)
+		expect(game.lines() > 0).toBe(true)
+		game.picker = { left = 172, top = 180, right = 539, bottom = 274 }
+		game.store.buildTarget(nil)
+		game.watch(1)
+		game.store.buildTarget({ id = game.forge })
+		expect(game.watch(1)).toBe("Forge")
+		expect(game.lines()).toBe(0)
+		local left, top, right, bottom = game.cardAt()
+		expect(left < 539 and right > 172 and top < 274 and bottom > 180).toBe(false)
+		expect(left >= 0 and top >= 0 and right <= 780 and bottom <= 360).toBe(true)
+	end)
+
+	it("steps aside on a phone rather than go over the build bar, while a notice is over the picker", function()
+		local game = building()
+		game.compact = true
+		game.screen = { X = 780, Y = 360 }
+		game.size = { X = 182, Y = 41 }
+		-- As far as the right edge, where the Done button is on a phone.
+		game.picker = { left = 164, top = 133, right = 780, bottom = 290 }
+		game.store.buildTarget({ id = game.forge })
+		game.watch(1)
+		expect(game.isAside()).toBe(false)
+		-- All the room between the picker and the top of the screen.
+		game.notice = { left = 164, top = 20, right = 780, bottom = 125 }
+		game.watch(1)
+		expect(game.isAside()).toBe(true)
+		game.notice = nil
+		game.watch(1)
+		expect(game.isAside()).toBe(false)
 	end)
 
 	it("stops clicks on the card of a machine that is picked", function()
