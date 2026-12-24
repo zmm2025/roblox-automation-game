@@ -4,7 +4,7 @@
 -- there is no key, so everything starts further left, and where that isn't enough the arrow goes. The line under it is
 -- never cut or drawn smaller: it goes on to another line and the button grows. Pure, so that it can be tested. In
 -- design pixels.
---   UpgradeLine.place({ title = 75, price = 53, hasPause = true, hasKey = true }) --> { wordsAt = 26, room = 176 }
+--   UpgradeLine.place({ title = 75, price = 53, hasPause = true, hasKey = true }) --> { wordsAt = 34, room = 168 }
 --   UpgradeLine.lines({ 30, 14, 50 }, 5, 134) --> 1
 --   UpgradeLine.height(1, 18) --> 62
 
@@ -23,6 +23,8 @@ UpgradeLine.EDGE = 10
 -- The key at the button's left, then the arrow, and then the words.
 UpgradeLine.KEY = 26
 UpgradeLine.ARROW = 42
+-- Between the key and the words, where there is no arrow.
+UpgradeLine.KEY_GAP = 8
 -- "Upgrade" and the price, and the least room between them.
 UpgradeLine.TITLE_TEXT = 22
 UpgradeLine.PRICE_GAP = 8
@@ -54,7 +56,8 @@ function UpgradeLine.place(widths: Widths): Place
 	if needs <= inside - withArrow then
 		return { arrowAt = left, wordsAt = withArrow, room = inside - withArrow }
 	end
-	return { arrowAt = nil, wordsAt = left, room = inside - left }
+	local words = if widths.hasKey then left + UpgradeLine.KEY_GAP else left
+	return { arrowAt = nil, wordsAt = words, room = inside - words }
 end
 
 -- How many lines the words take, broken between them as Roblox does it. Takes how wide each word and a space are.

@@ -135,7 +135,7 @@ describe("UpgradeLine", function()
 
 	it("lets the arrow go beside a key where the price needs its room", function()
 		expect(placeFor("$30", true, true)).toEqual({ arrowAt = 26, wordsAt = 68, room = 134 })
-		expect(placeFor("$320K", true, true)).toEqual({ arrowAt = nil, wordsAt = 26, room = 176 })
+		expect(placeFor("$320K", true, true)).toEqual({ arrowAt = nil, wordsAt = 34, room = 168 })
 	end)
 
 	it("takes another line for words that are too long, and the button grows by it", function()
@@ -223,6 +223,6 @@ describe("the Upgrade button on the card", function()
 		end
 		expect(look("touch", 320_000)).toEqual({ arrow = true, words = 42 })
 		expect(look("mouse", 30)).toEqual({ arrow = true, words = 68 })
-		expect(look("mouse", 320_000)).toEqual({ arrow = false, words = 26 })
+		expect(look("mouse", 320_000)).toEqual({ arrow = false, words = 34 })
 	end)
 end)
