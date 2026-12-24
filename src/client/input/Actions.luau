@@ -10,7 +10,7 @@ export type Binding = {
 
 export type Action = {
 	name: string,
-	-- The first binding in each list is the one shown to players.
+	-- The first binding in each list that works as things stand is the one shown to players: see Actions.shown.
 	keyboard: { Binding },
 	gamepad: { Binding },
 	-- Its gamepad buttons work while a gamepad's selection is on a screen or the HUD, too. See `padApart`.
@@ -42,6 +42,8 @@ export type State = {
 	focus: boolean,
 	building: boolean,
 	finale: boolean,
+	-- The screen that is open is the build menu, where the slots' keys still pick.
+	parts: boolean?,
 }
 
 local Key = Enum.KeyCode
@@ -226,25 +228,28 @@ function Actions.enabled(state: State): { [string]: boolean }
 	}
 end
 
--- The actions a gamepad button (held with `modifier`, if any) sets off, highest priority first, as Roblox's input
--- actions would. Empty when nothing takes it, such as the d-pad while it moves a selection. For tests.
+local sorted = Actions.made()
+table.sort(sorted, function(a, b)
+	return a.priority > b.priority
+end)
+
+-- The actions a key or a gamepad button (held with `modifier`, if any) sets off, highest priority first, as Roblox's
+-- input actions would. Empty when nothing takes it, such as the d-pad while it moves a selection.
 function Actions.resolve(state: State, key: Enum.KeyCode, modifier: Enum.KeyCode?): { string }
 	local live = Actions.enabled(state)
-	local made = Actions.made()
-	table.sort(made, function(a, b)
-		return a.priority > b.priority
-	end)
 	local fired = {}
-	for _, context in made do
+	for _, context in sorted do
 		if not live[context.name] then
 			continue
 		end
 		local took = false
 		for _, entry in context.actions do
-			for _, binding in entry.gamepad do
-				if binding.key == key and binding.modifier == modifier then
-					table.insert(fired, entry.name)
-					took = true
+			for _, list in { entry.keyboard, entry.gamepad } do
+				for _, binding in list do
+					if binding.key == key and binding.modifier == modifier then
+						table.insert(fired, entry.name)
+						took = true
+					end
 				end
 			end
 		end
@@ -253,6 +258,70 @@ function Actions.resolve(state: State, key: Enum.KeyCode, modifier: Enum.KeyCode
 		end
 	end
 	return fired
+end
+
+-- Actions that do the same thing, one in build mode and one outside it, often by another button.
+local TWINS: { [string]: string } = {
+	Upgrade = "UpgradeHere",
+	Remove = "RemoveHere",
+	Move = "MoveHere",
+	Clear = "ClearHere",
+}
+for inBuild, outside in table.clone(TWINS) do
+	TWINS[outside] = inBuild
+end
+
+local function inPlay(state: State): boolean
+	return not state.building and not state.screen
+end
+
+-- When an action whose key gets through still does nothing, or something else: what the code that listens to it checks
+-- first. An action without one always does its thing.
+local DOES: { [string]: (State) -> boolean } = {
+	ToggleBuild = function(state)
+		return state.building or not state.screen
+	end,
+	Mine = inPlay,
+	UpgradeHere = inPlay,
+	PauseHere = inPlay,
+	RemoveHere = inPlay,
+	MoveHere = inPlay,
+	ClearHere = inPlay,
+	OpenSettings = function(state)
+		return not state.screen
+	end,
+	-- With a screen open or the selection on the HUD, it takes the player back out.
+	OpenMenu = function(state)
+		return not state.screen and not state.focus
+	end,
+}
+for index in SLOT_KEYS do
+	DOES[`Slot{index}`] = function(state)
+		return not state.screen or state.parts == true
+	end
+end
+
+-- The key or button that does an action as things stand, for showing to the player: "Upgrade" is Y in build mode and
+-- the d-pad's right outside it. Nil when nothing does it now, and by touch.
+--   Actions.shown("Upgrade", state, "gamepad")
+function Actions.shown(name: string, state: State, mode: string): Binding?
+	if mode == "touch" then
+		return nil
+	end
+	for _, one in { Actions.find(name).name, TWINS[name] } do
+		local does = DOES[one]
+		if does and not does(state) then
+			continue
+		end
+		local entry = byName[one]
+		local bindings: { Binding } = if mode == "gamepad" then entry.gamepad else entry.keyboard
+		for _, binding in bindings do
+			if Actions.resolve(state, binding.key, binding.modifier)[1] == one then
+				return binding
+			end
+		end
+	end
+	return nil
 end
 
 return Actions

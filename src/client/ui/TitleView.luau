@@ -368,6 +368,7 @@ return function(props: Props): any
 					action = "Start",
 					size = math.floor(sizes.buttonText * 1.1),
 					gamepadOnly = true,
+					still = true,
 					LayoutOrder = -1,
 				}),
 			}),
