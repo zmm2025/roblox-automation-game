@@ -14,20 +14,29 @@ describe("a simulated player on layer 1", function()
 		expect(report.errors).toEqual({})
 	end)
 
-	it("gets no Hyper Vein or event while new, like any new player", function()
-		local calmEnds = 0
-		for _, quest in report.quests do
-			if quest.layer == 1 and quest.quest == Content.events.calm.quest then
-				calmEnds = quest.time
+	-- The first ones come long after this seed's player stops being new, so being new has to last for the rule to show.
+	it("gets no Hyper Vein, meteor or event while new, like any new player", function()
+		local function told(of: typeof(report)): number
+			local count = #of.veins
+			for _, event in of.events do
+				count += if event.told then 1 else 0
 			end
+			for _, use in of.uses do
+				count += if use.key == "miniMeteor" then use.count else 0
+			end
+			return count
 		end
-		expect(calmEnds > 0).toBe(true)
-		for _, time in report.veins do
-			expect(time > calmEnds).toBe(true)
-		end
-		for _, event in report.events do
-			expect(event.time > calmEnds).toBe(true)
-		end
+		local calm = Content.events.calm
+		local quest = calm.quest
+		calm.quest = #Content.quests[1]
+		local played, new = pcall(function()
+			return Bot.new("active", 1, 1):play()
+		end)
+		calm.quest = quest
+		assert(played, new)
+		expect(#new.events > 0).toBe(true)
+		expect(told(new)).toBe(0)
+		expect(told(report) > 0).toBe(true)
 	end)
 
 	it("notes every second of the opening once", function()

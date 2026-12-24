@@ -32,7 +32,7 @@ import { ScriptError, main } from "./lib.mjs";
 const USAGE = "usage: node scripts/balance.mjs [check | coverage | layouts | compare --with FOLDER] [--seed N] [--seeds N]";
 const SEEDS = 5;
 /** How many of the seeds play the whole game. */
-const WHOLE = 2;
+const WHOLE = 4;
 
 function print({ title, heads, rows, words }) {
 	console.log(`\n${title}\n`);

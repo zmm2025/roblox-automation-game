@@ -148,8 +148,8 @@ export type Report = {
 	overcharges: { number },
 	-- Each Rush Quest, and whether it was done in time, with what it paid.
 	rushes: { { time: number, item: string, count: number, sold: number, won: boolean, cash: number } },
-	-- Each server event, and what the player got from it by hand.
-	events: { { time: number, kind: string, cash: number } },
+	-- Each server event, whether the player was told of it, and what they got from it by hand.
+	events: { { time: number, kind: string, told: boolean, cash: number } },
 	layers: { LayerReport },
 	lifetime: number,
 	sparks: number,
@@ -712,10 +712,10 @@ local function stepEvents(self: Bot, now: number)
 	local change = Schedule.step(self.schedule, now)
 	if change and change.kind == "Started" then
 		local running = change.running
-		table.insert(self.report.events, { time = now, kind = running.kind, cash = 0 })
 		-- One that comes too soon after something else runs all the same, but the player isn't told, and has no
 		-- meteors.
 		self.told = mayStart(self, now, "event")
+		table.insert(self.report.events, { time = now, kind = running.kind, told = self.told, cash = 0 })
 		if self.told then
 			Calm.started(self.calm, now)
 		end
