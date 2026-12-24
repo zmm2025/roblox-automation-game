@@ -297,6 +297,31 @@ describe("taking turns", function()
 		expect(#sold).toBe(200)
 		expect(ore).toBe(100)
 	end)
+
+	it("gives a splitter its turn at a full belt right beside it", function()
+		-- Its other way out goes to a belt, then straight to a portal.
+		for _, ahead in { run(12, 11, S, 11), { put("portal", 11, 11, N) } } do
+			local layout = join({
+				put("drill", 11, 4, S, { tier = 3 }),
+				put("drill", 13, 4, S, { tier = 3 }),
+				put("splitter", 12, 10, S),
+				put("portal", 13, 17, N),
+			}, run(12, 6, S, 4), run(13, 6, S, 11), ahead)
+			local content = simkit.content({ { x = 11, z = 4, item = "ore" }, { x = 13, z = 4, item = "coal" } })
+			local world = simkit.world(content, layout)
+			simkit.steps(world, 600)
+			world:drainStats(1)
+			simkit.steps(world, 1000)
+			local beside = simkit.id(world, 13, 17)
+			local sold = { ore = 0, coal = 0 }
+			for _, event in world:drainStats(1).events do
+				if event.kind == "Sold" and event.seller == beside then
+					sold[event.item] += 1
+				end
+			end
+			expect(sold).toEqual({ ore = 100, coal = 100 })
+		end
+	end)
 end)
 
 describe("sorters", function()
