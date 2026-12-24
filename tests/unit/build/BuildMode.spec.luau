@@ -288,15 +288,15 @@ describe("A building picked up by touch", function()
 	end)
 
 	it("stays put near the edge of what is in view", function()
-		local player = pickUp(function(player)
-			player.view = { x = 12.1, z = 15.1 }
+		local player = pickUp(function(them)
+			them.view = { x = 12.1, z = 15.1 }
 		end)
 		expect(ghost(player)).toBe("11,14")
 	end)
 
 	it("comes to the middle of the screen when its own is out of view, or goes out of view", function()
-		local player = pickUp(function(player)
-			player.view = { x = 11.9, z = 24 }
+		local player = pickUp(function(them)
+			them.view = { x = 11.9, z = 24 }
 		end)
 		expect(ghost(player)).toBe("16,12")
 		player = pickUp()
@@ -307,8 +307,8 @@ describe("A building picked up by touch", function()
 	end)
 
 	it("comes to the middle of the screen from under a button", function()
-		local player = pickUp(function(player)
-			player.isUnderUi = function(x: number): boolean
+		local player = pickUp(function(them)
+			them.isUnderUi = function(x: number): boolean
 				return x > 11.8 and x < 12.2
 			end
 		end)
