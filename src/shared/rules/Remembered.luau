@@ -10,7 +10,7 @@ local Strings = require("../content/Strings")
 export type State = {
 	-- Building ids, slot by slot, as the Build bar last had them.
 	hotbar: { string },
-	-- Notes (Strings.notes) and tips (Strings.tips) that have been said once, done or tapped away.
+	-- Notes (Strings.tutorial) and tips (Strings.tips) that have been said once, done or tapped away.
 	told: { string },
 	-- The floor they were last on, or 0 when that isn't known.
 	floor: number,
@@ -19,7 +19,7 @@ export type State = {
 local Remembered = {
 	-- No more than this many of each are kept.
 	MOST_SLOTS = 16,
-	MOST_TOLD = 64,
+	MOST_TOLD = 96,
 }
 
 local buildings: { [string]: boolean } = {}
@@ -27,10 +27,31 @@ for _, def in Content.buildings do
 	buildings[def.id] = true
 end
 
--- Whether an id can be told: a note in Strings.notes or a tip in Strings.tips. Anything else isn't kept, such as a step of
--- the guide's in Strings.tutorial, which goes by how things stand.
+-- Everything that can be told: the notes in Strings.tutorial and the tips in Strings.tips, and those of the guide's tips
+-- that count apart for each building or upgrade they name, such as "shop_upgrade_core_boost" (client/guide/Advice).
+local sayable: { [string]: boolean } = {}
+for _, words in { Strings.tutorial, Strings.tips } :: { any } do
+	for id in words do
+		sayable[id] = true
+	end
+end
+for _, def in Content.buildings do
+	-- One that goes up a Level by itself, rather than with the Belts.
+	if #def.tiers > 1 and def.kind ~= "belt" and def.tiersWith == nil then
+		sayable[`upgrade_part_{def.id}`] = true
+		sayable[`bottleneck_more_{def.id}`] = true
+	end
+end
+for id in Content.upgrades do
+	sayable[`shop_upgrade_{id}`] = true
+end
+
+-- Every id that can be told, for the tests.
+Remembered.SAYABLE = sayable
+
+-- Whether an id can be told. Anything else isn't kept.
 function Remembered.isSayable(id: string): boolean
-	return (Strings.notes :: any)[id] ~= nil or (Strings.tips :: any)[id] ~= nil
+	return sayable[id] == true
 end
 
 function Remembered.new(): State

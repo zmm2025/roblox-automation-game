@@ -1,5 +1,5 @@
 --!strict
--- How often the guide does the searches that cost the most.
+-- How often the guide does the searches that cost the most, and that its tips stay up when the quest asks for nothing.
 
 local harness = require("../../harness")
 local uikit = require("../../uikit")
@@ -10,15 +10,16 @@ local DRILLS = 20
 
 -- The guide running for a player whose Drills are all jammed: how many lines it has followed so far, and the world to
 -- change under it.
-local function jammed(): any
+local function jammed(drills: number?): any
 	local made = { followed = 0, floor = 1 }
 	local orders = { version = 0 }
+	local told: { [string]: boolean } = {}
 	made.orders = orders
 	local preview = {
 		placement = { catalog = { byId = { drill = { kind = "drill", width = 1, depth = 1 } } } },
 		at = function() end,
 		each = function(_, visit)
-			for id = 1, DRILLS do
+			for id = 1, drills or DRILLS do
 				visit({ id = id, typeId = "drill", floor = made.floor, x = id, z = 1, rot = 0, tier = 1 })
 			end
 		end,
@@ -45,6 +46,7 @@ local function jammed(): any
 				return {}
 			end,
 		},
+		["src/client/factory/FactoryView.luau"] = { sold = { Connect = function() end } },
 		["src/client/factory/Machines.luau"] = {
 			watchOf = function()
 				return { reason = "outputBlocked", held = 400, busy = 0 }
@@ -57,6 +59,17 @@ local function jammed(): any
 		},
 		["src/client/factory/FloorProps.luau"] = { setTreasure = function() end },
 		["src/client/guide/Pointer.luau"] = { start = function() end, show = function() end },
+		["src/client/state/Remembered.luau"] = {
+			isLoaded = function()
+				return true
+			end,
+			isTold = function(id: string)
+				return told[id] == true
+			end,
+			tell = function(id: string)
+				told[id] = true
+			end,
+		},
 		["src/client/play/Cues.luau"] = { play = function() end },
 		["src/client/play/Reveals.luau"] = {},
 		["src/client/play/Veins.luau"] = {},
@@ -88,5 +101,30 @@ describe("Guide", function()
 		made.orders.version += 1
 		ui.run(0.2)
 		expect(made.followed).toBe(DRILLS)
+	end)
+
+	it("leaves a tip up for its whole time, once, while the quest has nothing to ask", function()
+		local made = jammed(0)
+		local ui = made.ui
+		local Store = ui.load("src/client/state/Store")
+		Store.quest(5)
+		Store.deepestFloor(2)
+		ui.workspace.GetAttribute = function() end
+		ui.services.Players.LocalPlayer.GetAttribute = function(_, name: string)
+			return if name == "PlotIndex" then 1 else nil
+		end
+		ui.load("src/client/guide/Guide").start()
+
+		local seconds, times, wasUp = 0, 0, false
+		for _ = 1, 240 do
+			ui.run(0.5)
+			local tip = Store.tip()
+			Store.noticeSlot(if tip then "tip" else nil)
+			seconds += if tip and tip.id == "travel" then 0.5 else 0
+			times += if tip and not wasUp then 1 else 0
+			wasUp = tip ~= nil
+		end
+		expect(times).toBe(1)
+		expect(math.abs(seconds - 8) <= 1).toBe(true)
 	end)
 end)
