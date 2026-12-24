@@ -139,7 +139,7 @@ describe("rebuild", function()
 	it("has nothing to do once it is done", function()
 		local world = plot(FACTORY)
 		local saved = Blueprints.capture(world:layout(1))
-		expect(rebuild(world, saved, 1)).toEqual({ commands = {}, price = 0, left = 0 })
+		expect(rebuild(world, saved, 1)).toEqual({ commands = {}, built = 0, price = 0, left = 0 })
 	end)
 
 	it("does nothing on a floor that is locked, or was never built on", function()
@@ -205,6 +205,7 @@ describe("rebuild", function()
 		local lower = rebuild(plot({ put("forge", 6, 4, S) }), saved, 1)
 		expect(lower.commands).toEqual({ { kind = "SetTier", id = 1, tier = 2 } :: any })
 		expect(lower.price).toBe(120)
+		expect(lower.built).toBe(1)
 		expect(#rebuild(plot({ put("forge", 6, 4, S, { tier = 3 }) }), saved, 1).commands).toBe(0)
 	end)
 
@@ -224,8 +225,49 @@ describe("rebuild", function()
 		local result = rebuild(world, saved, 1)
 		-- The price of the Forge that goes down, less the one that comes up.
 		expect(result.price).toBe(0)
+		-- The Forge and the Belt that go down, and not the two that were in the way.
+		expect(#result.commands).toBe(4)
+		expect(result.built).toBe(2)
 		carryOut(world, result)
 		expect(sorted(world)).toEqual(sorted(plot(join(saved[1], { put("belt", 20, 20, N) }))))
+	end)
+
+	it("costs nothing to turn Drills round, however many there are", function()
+		local drills, turned = {}, {}
+		for index, node in { Content.floors[1].nodes[1], Content.floors[1].nodes[2], Content.floors[1].nodes[3] } do
+			drills[index] = put("drill", node.x, node.z, S)
+			turned[index] = put("drill", node.x, node.z, E)
+		end
+		local saved = Blueprints.capture(plot(drills):layout(1))
+		local world = plot(turned)
+		local result = rebuild(world, saved, 1, 0)
+		expect(result.price).toBe(0)
+		expect(result.next).toBe(nil)
+		carryOut(world, result)
+		expect(sorted(world)).toEqual(sorted(plot(drills)))
+	end)
+
+	it("clears the floor a lift goes to as well, where it comes out", function()
+		local layout = { put("lift", 6, 5, E, { config = 0 }) }
+		local saved = Blueprints.capture(plot(layout):layout(1))
+		local kept = put("belt", 9, 5, E, { floor = 2 })
+		local world = plot({ put("forge", 6, 5, S, { floor = 2 }), kept })
+		carryOut(world, rebuild(world, saved, 1))
+		expect(sorted(world)).toEqual(sorted(plot(join(layout, { kept }))))
+	end)
+
+	it("leaves a lift that already goes the right way, and turns one that doesn't", function()
+		for _, config in { 0, 1 } do
+			local floor = if config == 0 then 1 else 2
+			local layout = { put("lift", 6, 5, E, { floor = floor, config = config }) }
+			local saved = Blueprints.capture(plot(layout):layout(1))
+			expect(#rebuild(plot(layout), saved, floor).commands).toBe(0)
+		end
+		local down = { put("lift", 6, 5, E, { floor = 2, config = 0 }) }
+		local up = { put("lift", 6, 5, E, { floor = 2, config = 1 }) }
+		local world = plot(down, 3)
+		carryOut(world, rebuild(world, Blueprints.capture(plot(up, 3):layout(1)), 2))
+		expect(sorted(world)).toEqual(sorted(plot(up, 3)))
 	end)
 
 	it("spends what it gets back", function()
@@ -240,7 +282,26 @@ describe("rebuild", function()
 			plot({ put("sorter", 6, 4, S, { filter = "gem_rare" }), put("tube_in", 8, 4, S, { config = 4 }) }):layout(1)
 		)
 		local world = plot({ put("sorter", 6, 4, S), put("tube_in", 8, 4, S) })
-		carryOut(world, rebuild(world, saved, 1))
+		local result = rebuild(world, saved, 1)
+		-- Neither is built: only their settings differ.
+		expect(#result.commands).toBe(2)
+		expect(result.built).toBe(0)
+		carryOut(world, result)
+		expect(sorted(world)).toEqual(sorted(plot(saved[1])))
+	end)
+
+	it("counts each building it puts down or upgrades once, whatever else it does", function()
+		local saved = Blueprints.capture(plot({
+			put("forge", 6, 4, S, { tier = 3 }),
+			put("forge", 10, 4, S, { tier = 2 }),
+			put("sorter", 14, 4, S, { filter = "gem_rare" }),
+		}):layout(1))
+		-- One Forge has another in its way, one is a Level short, and the Sorter lets everything by.
+		local world = plot({ put("forge", 7, 4, S), put("forge", 10, 4, S), put("sorter", 14, 4, S) })
+		local result = rebuild(world, saved, 1)
+		expect(#result.commands).toBe(4)
+		expect(result.built).toBe(2)
+		carryOut(world, result)
 		expect(sorted(world)).toEqual(sorted(plot(saved[1])))
 	end)
 

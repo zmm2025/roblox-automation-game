@@ -5,12 +5,16 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local HudLayout = require("../HudLayout")
 local Icon = require("../components/Icon")
 local Label = require("../components/Label")
 local New = require("../New")
 local Panel = require("../components/Panel")
+local PickerLayout = require("./PickerLayout")
+local Placed = require("./Placed")
 local Pressable = require("../components/Pressable")
 local Props = require("../Props")
+local ScrollBox = require("../components/ScrollBox")
 local Settings = require(ReplicatedStorage.Shared.rules.Settings)
 local Store = require("../../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
@@ -27,11 +31,6 @@ export type Props = {
 	[any]: any,
 }
 
-local REGULAR = { button = 58, gap = 8, title = 22, pad = 12, most = 9 }
-local COMPACT = { button = 38, gap = 5, title = 15, pad = 7, most = 8 }
--- How wide an item's choice is, with its name, as a share of a plain one.
-local NAMED_WIDTH = 2
-
 local function kindOf(): string?
 	local target = Store.buildTarget()
 	if target == nil or not Store.buildActive() or not Settings.isConfigurable(target.typeId) then
@@ -46,7 +45,12 @@ local function current(): number
 end
 
 return function(props: Props): any
-	local layout = if props.compact then COMPACT else REGULAR
+	local layout = PickerLayout.of(props.compact)
+	local edge = PickerLayout.edge(props.compact)
+	local bar = HudLayout.of(props.compact).bar
+	local function size(): (number, number)
+		return PickerLayout.size(props.compact, kindOf() == "sorter")
+	end
 
 	-- One choice. `face` is what goes on it.
 	local function choice(
@@ -65,7 +69,7 @@ return function(props: Props): any
 		return Pressable({
 			Name = `Choice{config}`,
 			LayoutOrder = order,
-			Size = UDim2.fromOffset(if wide then layout.button * NAMED_WIDTH else layout.button, layout.button),
+			Size = UDim2.fromOffset(if wide then layout.button * layout.named else layout.button, layout.button),
 			radius = layout.button * 0.24,
 			lip = if props.compact then 3 else 5,
 			fill = fill,
@@ -77,11 +81,22 @@ return function(props: Props): any
 			onActivated = function()
 				props.onPick(config)
 			end,
-			face,
-			New("UIScale")({
-				Scale = function()
-					return if isOn() then 1.12 else 1
-				end,
+			-- The chosen one's face grows from its middle. One with a name on it has no room to: the end of the name
+			-- would go under the next button. Its gold rim says it is chosen.
+			New("Frame")({
+				Name = "Choice",
+				BackgroundTransparency = 1,
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(0.5, 0.5),
+				Size = UDim2.fromScale(1, 1),
+				face,
+				if wide
+					then nil
+					else New("UIScale")({
+						Scale = function()
+							return if isOn() then 1.12 else 1
+						end,
+					}),
 			}),
 		})
 	end
@@ -197,14 +212,27 @@ return function(props: Props): any
 		)
 	end
 
-	local rowWidth = layout.most * layout.button + (layout.most - 1) * layout.gap
 	return Panel(Props.forward(props, {
 		Name = "ConfigPicker",
 		Visible = function()
 			return kindOf() ~= nil
 		end,
 		padding = layout.pad,
-		Size = UDim2.fromOffset(rowWidth + layout.pad * 2 + 10, layout.title + layout.button + layout.pad * 2 + 14),
+		Size = function()
+			return UDim2.fromOffset(size())
+		end,
+		-- Over the middle of the build bar, or as far right of it as it takes to be clear of the tools.
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = function()
+			local shift = Placed.pickerShift(size())
+			local barHeight = bar.tip + bar.tipGap + bar.slotHeight
+			return UDim2.new(
+				0.5,
+				HudLayout.of(props.compact).centreShift + shift,
+				1,
+				-bar.bottom - barHeight - HudLayout.OVER_BAR
+			)
+		end,
 
 		Label({
 			Name = "Title",
@@ -213,23 +241,22 @@ return function(props: Props): any
 			fit = true,
 			Size = UDim2.new(1, 0, 0, layout.title + 2),
 		}),
-		New("ScrollingFrame")({
-			Name = "Choices",
-			BackgroundTransparency = 1,
-			BorderSizePixel = 0,
-			Position = UDim2.fromOffset(0, layout.title + 8),
-			Size = UDim2.new(1, 0, 0, layout.button + 8),
-			CanvasSize = UDim2.new(),
-			AutomaticCanvasSize = Enum.AutomaticSize.X,
-			ScrollingDirection = Enum.ScrollingDirection.X,
-			ScrollBarThickness = 4,
-			ScrollBarImageColor3 = Theme.colors.muted,
+		ScrollBox.View({
+			Name = "ChoicesBox",
+			radius = 0,
+			sideways = true,
+			thickness = PickerLayout.BAR,
+			pad = { left = edge, top = edge, bottom = edge },
+			Position = UDim2.fromOffset(0, layout.title + PickerLayout.TITLE_GAP - edge),
+			-- As far past the right side as the left's outlines go, so that a full row of Tube colours fits without
+			-- scrolling.
+			Size = UDim2.new(1, PickerLayout.BLEED - edge, 0, layout.button + edge * 2 + PickerLayout.BAR),
+			frame = { Name = "Choices" },
 			New("UIListLayout")({
 				FillDirection = Enum.FillDirection.Horizontal,
 				SortOrder = Enum.SortOrder.LayoutOrder,
 				Padding = UDim.new(0, layout.gap),
 			}),
-			New("UIPadding")({ PaddingLeft = UDim.new(0, 4), PaddingTop = UDim.new(0, 4) }),
 			Vide.switch(kindOf)({
 				sorter = function()
 					-- Reached a new layer: the list is made again.

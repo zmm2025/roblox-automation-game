@@ -4,6 +4,7 @@
 
 local Catalog = require("../../../src/shared/sim/Catalog")
 local Grid = require("../../../src/shared/sim/Grid")
+local Model = require("../../../src/shared/sim/Model")
 local Placement = require("../../../src/shared/sim/Placement")
 local Sim = require("../../../src/shared/sim/Sim")
 local harness = require("../../harness")
@@ -363,6 +364,41 @@ describe("commands", function()
 		expect(paused).toBe(true)
 	end)
 
+	it("show how far a paused machine has got with what it is finishing, then nothing", function()
+		local made = simkit.world(simkit.content(NODES), {
+			put("drill", 2, 9, E),
+			put("forge", 4, 9, E),
+			put("belt", 6, 10, E),
+		})
+		local forge = simkit.id(made, 4, 9)
+		local function look(): (string, number)
+			local status, progress = made:view(1, forge)
+			return status, progress
+		end
+		while select(2, look()) < 400 do
+			made:step()
+		end
+		local _, before = look()
+		made:apply(1, { kind = "Pause", id = forge, paused = true })
+		simkit.steps(made, 2)
+		local status, after = look()
+		expect(status).toBe("Paused")
+		expect(after > before).toBe(true)
+		simkit.steps(made, 30)
+		expect(pack(look())).toEqual(list("Paused", 0))
+	end)
+
+	it("free the floor that a lift no longer goes to when it turns round, and take the one it goes to now", function()
+		local made = simkit.world(simkit.content(), { put("lift", 5, 5, E, { floor = 2, config = 0 }) })
+		local lift = simkit.id(made, 5, 5, 2)
+		local function fits(floor: number): boolean
+			return (Placement.canPlace(made:placement(1), "belt", floor, 5, 5, N, 0))
+		end
+		expect({ fits(1), fits(2), fits(3) }).toEqual({ true, false, false })
+		expect((outcome(made, { kind = "Configure", id = lift, config = 1 }))).toBe("Ok")
+		expect({ fits(1), fits(2), fits(3) }).toEqual({ false, false, true })
+	end)
+
 	it("keep a lift where it is when it can't turn round", function()
 		local made, id = world()
 		-- Floor 1 has no floor above it.
@@ -376,6 +412,131 @@ describe("commands", function()
 		expect((outcome(made, { kind = "SetNextVariant", drillId = id.drill, variant = "shiny" }))).toBe("Ok")
 		local station = (made.plots[1].byId[id.drill] :: any).station
 		expect(station.nextVariant).toBe(3)
+	end)
+end)
+
+describe("a machine that is always behind", function()
+	it("sends out just what it made, kind for kind", function()
+		-- A quick Cracker onto a slow belt, so that gems of both kinds wait in it.
+		local world = simkit.world(simkit.content({ { x = 11, z = 8, item = "geode", rich = true } }), {
+			put("drill", 11, 8, S, { tier = 3 }),
+			put("cracker", 11, 10, S, { tier = 3 }),
+			put("belt", 11, 12, S),
+			put("belt", 11, 13, S),
+			put("portal", 11, 14, S),
+		})
+		simkit.steps(world, 2000)
+		local stats = world:drainStats(1)
+		for _, gem in { "gem_a", "gem_b" } do
+			local made = simkit.total(stats.produced, gem)
+			expect(made > 20).toBe(true)
+			local out = simkit.total(stats.soldCount, gem) + simkit.riding(world, gem)
+			expect(out + simkit.held(world, gem).leaving).toBe(made)
+		end
+	end)
+end)
+
+describe("an item on the move", function()
+	-- What the player looks at on a belt is found again by this number, a tick later.
+	local function known(world: any): { [number]: string }
+		local found: { [number]: string } = {}
+		world:forEachItem(1, nil, function(_lane, _pos, item, _variant, uid)
+			expect(type(uid)).toBe("number")
+			expect(found[uid]).toBe(nil)
+			found[uid] = world:itemId(item)
+		end)
+		return found
+	end
+
+	it("keeps a number of its own, whatever carries it", function()
+		local nodes = { { x = 11, z = 8, item = "ore" }, { x = 14, z = 8, item = "coal" } }
+		local world = simkit.world(simkit.content(nodes), {
+			put("drill", 11, 8, S, { tier = 2 }),
+			put("drill", 14, 8, S, { tier = 2 }),
+			put("belt", 12, 10, S),
+			put("belt", 14, 10, simkit.W),
+			put("belt", 13, 10, simkit.W),
+			put("belt", 12, 11, S),
+			put("splitter", 12, 12, S),
+			put("belt", 11, 12, S),
+			put("belt", 12, 13, S),
+			put("tube_in", 12, 14, S, { config = 1 }),
+			put("tube_out", 12, 20, S, { config = 1 }),
+			put("belt", 12, 21, S),
+		})
+		local ever: { [number]: string } = {}
+		local kinds: { [string]: boolean } = {}
+		local before = known(world)
+		for step = 1, 600 do
+			if step == 300 then
+				-- A longer throw, with items already in the tube.
+				world:apply(1, { kind = "SetTier", id = simkit.id(world, 12, 14), tier = 2 })
+			end
+			world:step()
+			local now = known(world)
+			for uid, item in now do
+				-- A number once used up never comes back.
+				expect(before[uid] ~= nil or ever[uid] == nil).toBe(true)
+				ever[uid] = ever[uid] or item
+				expect(ever[uid]).toBe(item)
+				kinds[item] = true
+			end
+			before = now
+		end
+		expect(kinds).toEqual({ ore = true, coal = true })
+	end)
+
+	it("keeps its number when its lane turns round", function()
+		local world = simkit.world(simkit.content({ { x = 11, z = 8, item = "ore" } }), {
+			put("drill", 11, 8, S, { tier = 3 }),
+			put("belt", 12, 10, S),
+		})
+		simkit.steps(world, 60)
+		local lane = (world.plots[1].byId[simkit.id(world, 12, 10)] :: any).lanes[1]
+		expect(lane.n > 1).toBe(true)
+		local flipped = Model.reversed(lane)
+		for k = 1, lane.n do
+			expect(flipped.uid[k]).toBe(lane.uid[lane.n + 1 - k])
+		end
+	end)
+end)
+
+describe("a new setting", function()
+	it("is noted, so that the building is drawn again and other players are told", function()
+		local world = simkit.world(simkit.content(), {
+			put("sorter", 5, 5, S),
+			put("lift", 8, 5, S, { floor = 2, config = 0 }),
+			put("tube_out", 11, 5, S, { config = 1 }),
+		})
+		local sorter, lift, tube = simkit.id(world, 5, 5), simkit.id(world, 8, 5, 2), simkit.id(world, 11, 5)
+		world:apply(1, { kind = "Configure", id = sorter, filter = "ore" })
+		world:apply(1, { kind = "Configure", id = lift, config = 1 })
+		world:apply(1, { kind = "Configure", id = tube, config = 2 })
+		world:step()
+		local noted = {}
+		for _, event in world:drainStats(1).events do
+			table.insert(noted, { event.kind, (event :: any).id } :: any)
+		end
+		expect(noted).toEqual({ list("Changed", sorter), list("Changed", lift), list("Changed", tube) })
+	end)
+end)
+
+describe("a splitter", function()
+	it("with nowhere to send an item says so at every machine that has no use for it", function()
+		local world = simkit.world(simkit.content({ { x = 2, z = 9, item = "coal" } }), {
+			put("drill", 2, 9, E),
+			put("belt", 4, 10, E),
+			put("splitter", 5, 10, E),
+			put("forge", 6, 9, E),
+			put("forge", 4, 8, N),
+			put("forge", 5, 11, S),
+		})
+		simkit.steps(world, 100)
+		expect(simkit.refusing(world)).toEqual({
+			"forge on 1 at 4, 8 can't use coal",
+			"forge on 1 at 5, 11 can't use coal",
+			"forge on 1 at 6, 9 can't use coal",
+		})
 	end)
 end)
 

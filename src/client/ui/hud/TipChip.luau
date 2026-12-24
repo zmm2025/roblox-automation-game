@@ -17,6 +17,7 @@ local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Text = require(ReplicatedStorage.Shared.util.Text)
 local Theme = require("../Theme")
 local Tips = require("../../state/Tips")
+local TouchArea = require("../components/TouchArea")
 local Vide = require(ReplicatedStorage.Packages.Vide)
 
 export type Props = {
@@ -106,87 +107,95 @@ return function(props: Props): any
 				return if present() then Theme.motion.panelIn else Theme.motion.panelOut
 			end),
 		}),
-		New("UIPadding")({
-			PaddingLeft = UDim.new(0, height * 0.16),
-			PaddingRight = UDim.new(0, height * 0.2),
-		}),
-		New("UIListLayout")({
-			FillDirection = Enum.FillDirection.Horizontal,
-			VerticalAlignment = Enum.VerticalAlignment.Center,
-			Padding = UDim.new(0, height * 0.16),
-			SortOrder = Enum.SortOrder.LayoutOrder,
-		}),
-		Icon({ name = "bulb", size = height * 0.8, LayoutOrder = 1 }),
-		-- A recipe in pictures, when it has one: what goes in, then what comes out and how many.
+		TouchArea.attach({ onActivated = Tips.dismiss }),
+		-- In a frame of its own, so that the area that takes touches isn't laid out with it.
 		New("Frame")({
-			Name = "Line",
+			Name = "Inside",
 			BackgroundTransparency = 1,
 			AutomaticSize = Enum.AutomaticSize.X,
 			Size = UDim2.fromScale(0, 1),
-			LayoutOrder = 2,
-			Visible = function()
-				local tip = shown()
-				return tip ~= nil and tip.line ~= nil
-			end,
+			New("UIPadding")({
+				PaddingLeft = UDim.new(0, height * 0.16),
+				PaddingRight = UDim.new(0, height * 0.2),
+			}),
 			New("UIListLayout")({
 				FillDirection = Enum.FillDirection.Horizontal,
 				VerticalAlignment = Enum.VerticalAlignment.Center,
-				Padding = UDim.new(0, height * 0.06),
+				Padding = UDim.new(0, height * 0.16),
 				SortOrder = Enum.SortOrder.LayoutOrder,
 			}),
-			Icon({ name = part(1), size = height * 0.72, LayoutOrder = 1 }),
-			sign(Strings.inspect.plus, 2, function(line)
-				return #line.inputs >= 2
-			end),
-			Icon({
-				name = part(2),
-				size = height * 0.72,
-				LayoutOrder = 3,
+			Icon({ name = "bulb", size = height * 0.8, LayoutOrder = 1 }),
+			-- A recipe in pictures, when it has one: what goes in, then what comes out and how many.
+			New("Frame")({
+				Name = "Line",
+				BackgroundTransparency = 1,
+				AutomaticSize = Enum.AutomaticSize.X,
+				Size = UDim2.fromScale(0, 1),
+				LayoutOrder = 2,
 				Visible = function()
-					local line = lineOf()
-					return line ~= nil and #line.inputs >= 2
+					local tip = shown()
+					return tip ~= nil and tip.line ~= nil
 				end,
+				New("UIListLayout")({
+					FillDirection = Enum.FillDirection.Horizontal,
+					VerticalAlignment = Enum.VerticalAlignment.Center,
+					Padding = UDim.new(0, height * 0.06),
+					SortOrder = Enum.SortOrder.LayoutOrder,
+				}),
+				Icon({ name = part(1), size = height * 0.72, LayoutOrder = 1 }),
+				sign(Strings.inspect.plus, 2, function(line)
+					return #line.inputs >= 2
+				end),
+				Icon({
+					name = part(2),
+					size = height * 0.72,
+					LayoutOrder = 3,
+					Visible = function()
+						local line = lineOf()
+						return line ~= nil and #line.inputs >= 2
+					end,
+				}),
+				sign(Strings.inspect.arrow, 4),
+				Icon({
+					name = function()
+						local line = lineOf()
+						return if line then line.output else "bulb"
+					end,
+					size = height * 0.72,
+					LayoutOrder = 5,
+				}),
+				sign(
+					function(line)
+						return Text.fill(Strings.tipChip.count, { count = line.count })
+					end,
+					6,
+					function(line)
+						return line.count > 1
+					end
+				),
 			}),
-			sign(Strings.inspect.arrow, 4),
+			Label({
+				Name = "Words",
+				Text = function()
+					local tip = shown()
+					return if tip then tip.text else ""
+				end,
+				size = props.text,
+				color = Theme.colors.ink,
+				stroke = 0,
+				font = "bodyHeavy",
+				AutomaticSize = Enum.AutomaticSize.X,
+				Size = UDim2.fromScale(0, 1),
+				LayoutOrder = 3,
+			}),
+			-- Puts it away.
 			Icon({
-				name = function()
-					local line = lineOf()
-					return if line then line.output else "bulb"
-				end,
-				size = height * 0.72,
-				LayoutOrder = 5,
+				name = "cross",
+				size = height * 0.5,
+				color = Theme.colors.ink,
+				LayoutOrder = 4,
+				New("UIScale")({ Scale = 0.9 }),
 			}),
-			sign(
-				function(line)
-					return Text.fill(Strings.tipChip.count, { count = line.count })
-				end,
-				6,
-				function(line)
-					return line.count > 1
-				end
-			),
-		}),
-		Label({
-			Name = "Words",
-			Text = function()
-				local tip = shown()
-				return if tip then tip.text else ""
-			end,
-			size = props.text,
-			color = Theme.colors.ink,
-			stroke = 0,
-			font = "bodyHeavy",
-			AutomaticSize = Enum.AutomaticSize.X,
-			Size = UDim2.fromScale(0, 1),
-			LayoutOrder = 3,
-		}),
-		-- Puts it away.
-		Icon({
-			name = "cross",
-			size = height * 0.5,
-			color = Theme.colors.ink,
-			LayoutOrder = 4,
-			New("UIScale")({ Scale = 0.9 }),
 		}),
 		Props.children(props),
 		-- For a screen reader or a tooltip: what tapping does.

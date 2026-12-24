@@ -1,14 +1,15 @@
 --!strict
 --# selene: allow(mixed_table)
 -- The one small card that says what something is: a building's name, Level and rates, a part's use and keys, an item's
--- name and rarity. Pictures and numbers more than words: what goes in, an arrow, and what comes out, each with its rate
--- a minute, and keycaps beside pictures of what they do. A building of the player's own that has Levels also gets an
--- Upgrade button, with its price and what the next Level gives, that works by click, tap or key. See build/Inspect for
--- when it shows and where.
+-- name and rarity. Pictures and numbers more than words: what goes in, one under another, an arrow, and what comes out
+-- the same way, each with its rate a minute (see FlowLayout), and keycaps beside pictures of what they do. A building of
+-- the player's own that has Levels also gets an Upgrade button, with its price and what the next Level gives, that works
+-- by click, tap or key. See build/Inspect for when it shows and where.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Facts = require("../../build/Facts")
+local FlowLayout = require("./FlowLayout")
 local Icon = require("../components/Icon")
 local KeyHint = require("../components/KeyHint")
 local Label = require("../components/Label")
@@ -27,9 +28,12 @@ local WIDTH = 300
 local ICON = 40
 local LINE = 22
 local LINE_ICON = 20
--- The pictures in a line of what goes in and comes out, and the most of each it shows.
-local FLOW_ICON = 26
-local MOST_RATES = 3
+-- The room inside the card's edges.
+local ROOM = WIDTH - 20
+-- The words and numbers in a line of what goes in and comes out.
+local BEFORE_TEXT = 17
+local RATE_TEXT = 18
+local ARROW_TEXT = 22
 -- The keycaps for a part in hand.
 local KEY = 22
 local MOST_KEYS = 3
@@ -53,7 +57,7 @@ local KEY_ROOM = 26
 local PAUSE = 52
 local GAP = 6
 -- How wide the line under Upgrade's price may be, beside Pause, before its words are drawn smaller.
-local GIVES_ROOM = WIDTH - 20 - PAUSE - GAP - 20 - KEY_ROOM - 42
+local GIVES_ROOM = ROOM - PAUSE - GAP - 20 - KEY_ROOM - 42
 local HEAD_PAUSE = 46
 
 -- `offer` is what the Upgrade button offers, or nil for no button; `onUpgrade` is what pressing it does.
@@ -64,7 +68,8 @@ return function(
 	onUpgrade: (() -> ())?,
 	paused: (() -> boolean?)?,
 	onPause: (() -> ())?,
-	aside: (() -> boolean)?
+	aside: (() -> boolean)?,
+	solid: (() -> boolean)?
 ): Frame
 	local function pauseState(): boolean?
 		return if paused and card() then paused() else nil
@@ -95,16 +100,16 @@ return function(
 		return New("Frame")({
 			Name = `{side}{slot}`,
 			BackgroundTransparency = 1,
-			LayoutOrder = (if side == "inputs" then 10 else 30) + slot,
+			LayoutOrder = slot,
 			AutomaticSize = Enum.AutomaticSize.X,
-			Size = UDim2.fromOffset(0, FLOW_ICON),
+			Size = UDim2.fromOffset(0, FlowLayout.ICON),
 			Visible = function()
 				return one() ~= nil
 			end,
 			New("UIListLayout")({
 				FillDirection = Enum.FillDirection.Horizontal,
 				VerticalAlignment = Enum.VerticalAlignment.Center,
-				Padding = UDim.new(0, 3),
+				Padding = UDim.new(0, FlowLayout.NUMBER_GAP),
 				SortOrder = Enum.SortOrder.LayoutOrder,
 			}),
 			Icon({
@@ -112,12 +117,12 @@ return function(
 					local current = one()
 					return if current then current.icon else "coin"
 				end,
-				size = FLOW_ICON,
+				size = FlowLayout.ICON,
 				LayoutOrder = 1,
 			}),
 			Label({
 				Name = "Number",
-				size = 18,
+				size = RATE_TEXT,
 				LayoutOrder = 2,
 				AutomaticSize = Enum.AutomaticSize.X,
 				Size = UDim2.fromScale(0, 1),
@@ -137,32 +142,62 @@ return function(
 		})
 	end
 
-	-- How much a line of what goes in and comes out is drawn smaller so that it fits the card, as a Crafter's three rates
-	-- would run past its edge: 1 when it fits.
-	local function flowScale(index: number): number
+	-- How wide each number going in or coming out on a line is: 0 for a picture without one.
+	local function rateWidths(index: number, side: "inputs" | "outputs"): { number }
 		local current = line(index)
 		local flow = if current then current.flow else nil
-		if current == nil or flow == nil then
-			return 1
+		local list = {}
+		for _, rate in if flow then flow[side] else {} do
+			table.insert(list, Measure.text(rate.text, RATE_TEXT))
 		end
-		local parts: { number } = {}
-		if current.text ~= "" then
-			table.insert(parts, Measure.text(current.text, 17))
+		return list
+	end
+
+	-- What goes in or comes out on a line, one under another. The two sides are centred on each other. Pictures without
+	-- numbers stay side by side: see FlowLayout.
+	local function rateSide(index: number, side: "inputs" | "outputs"): any
+		local slots = {}
+		for slot = 1, FlowLayout.MOST do
+			table.insert(slots, rateSlot(index, side, slot))
 		end
-		for _, side in { flow.inputs, flow.outputs } do
-			for slot = 1, math.min(#side, MOST_RATES) do
-				local rate = side[slot]
-				table.insert(parts, FLOW_ICON + (if rate.text ~= "" then 3 + Measure.text(rate.text, 18) else 0))
-			end
+		local function stacked(): boolean
+			return FlowLayout.stacks(rateWidths(index, side))
 		end
-		if #flow.inputs > 0 and #flow.outputs > 0 then
-			table.insert(parts, Measure.text(Strings.inspect.arrow, 22))
-		end
-		local wide = 8 * math.max(#parts - 1, 0)
-		for _, part in parts do
-			wide += part
-		end
-		return math.min(1, (WIDTH - 20) / math.max(wide, 1))
+		return New("Frame")({
+			Name = if side == "inputs" then "Inputs" else "Outputs",
+			BackgroundTransparency = 1,
+			LayoutOrder = if side == "inputs" then 10 else 30,
+			AutomaticSize = Enum.AutomaticSize.X,
+			Size = function()
+				return UDim2.fromOffset(0, FlowLayout.sideHeight(rateWidths(index, side)))
+			end,
+			Visible = function()
+				return #rateWidths(index, side) > 0
+			end,
+			New("UIListLayout")({
+				FillDirection = function()
+					return if stacked() then Enum.FillDirection.Vertical else Enum.FillDirection.Horizontal
+				end,
+				HorizontalAlignment = Enum.HorizontalAlignment.Left,
+				Padding = function()
+					return UDim.new(0, if stacked() then FlowLayout.ROW_GAP else FlowLayout.GAP)
+				end,
+				SortOrder = Enum.SortOrder.LayoutOrder,
+			}),
+			slots,
+		})
+	end
+
+	-- How tall a line of what goes in and comes out is, and how much smaller it is drawn so that it stays inside the
+	-- card. Its words are measured at the size they are drawn, which is bigger on a phone.
+	local function flowFit(index: number): FlowLayout.Fit
+		local current = line(index)
+		return FlowLayout.fit({
+			before = if current then Measure.text(current.text, small(BEFORE_TEXT)()) else 0,
+			inputs = rateWidths(index, "inputs"),
+			outputs = rateWidths(index, "outputs"),
+			arrow = Measure.text(Strings.inspect.arrow, ARROW_TEXT),
+		}, ROOM)
 	end
 
 	local rows = {}
@@ -170,11 +205,6 @@ return function(
 		local function flowOf(): Facts.Flow?
 			local current = line(index)
 			return if current then current.flow else nil
-		end
-		local rateSlots = {}
-		for slot = 1, MOST_RATES do
-			table.insert(rateSlots, rateSlot(index, "inputs", slot))
-			table.insert(rateSlots, rateSlot(index, "outputs", slot))
 		end
 		table.insert(
 			rows,
@@ -239,29 +269,31 @@ return function(
 						end,
 					}),
 				}),
-				-- What goes in, an arrow, and what comes out, each picture with its number.
+				-- What goes in, an arrow, and what comes out, each picture with its number: as tall as the taller side.
 				New("Frame")({
 					Name = "Flow",
 					BackgroundTransparency = 1,
-					Size = UDim2.new(1, 0, 0, FLOW_ICON + 4),
+					Size = function()
+						return UDim2.new(1, 0, 0, flowFit(index).height)
+					end,
 					Visible = function()
 						return flowOf() ~= nil
 					end,
 					New("UIScale")({
 						Scale = function()
-							return flowScale(index)
+							return flowFit(index).scale
 						end,
 					}),
 					New("UIListLayout")({
 						FillDirection = Enum.FillDirection.Horizontal,
 						VerticalAlignment = Enum.VerticalAlignment.Center,
-						Padding = UDim.new(0, 8),
+						Padding = UDim.new(0, FlowLayout.GAP),
 						SortOrder = Enum.SortOrder.LayoutOrder,
 					}),
 					Label({
 						Name = "Before",
-						size = 17,
-						TextSize = small(17),
+						size = BEFORE_TEXT,
+						TextSize = small(BEFORE_TEXT),
 						font = "bodyHeavy",
 						LayoutOrder = 1,
 						AutomaticSize = Enum.AutomaticSize.X,
@@ -278,7 +310,7 @@ return function(
 					Label({
 						Name = "Arrow",
 						Text = Strings.inspect.arrow,
-						size = 22,
+						size = ARROW_TEXT,
 						LayoutOrder = 20,
 						AutomaticSize = Enum.AutomaticSize.X,
 						Size = UDim2.fromScale(0, 1),
@@ -288,7 +320,8 @@ return function(
 							return flow ~= nil and #flow.inputs > 0 and #flow.outputs > 0
 						end,
 					}),
-					rateSlots,
+					rateSide(index, "inputs"),
+					rateSide(index, "outputs"),
 				}),
 			})
 		)
@@ -410,8 +443,10 @@ return function(
 		AnchorPoint = Vector2.new(0, 1),
 		Size = UDim2.fromOffset(WIDTH, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
-		-- Never in the way of a click or a tap on the world.
-		Active = false,
+		-- Not in the way of a click or a tap on the world, save while `solid`.
+		Active = function()
+			return solid ~= nil and solid()
+		end,
 		-- `aside` while it steps out of the way of something that matters more for now.
 		Visible = function()
 			return card() ~= nil and not (aside and aside())
@@ -610,7 +645,10 @@ return function(
 					end,
 					TextXAlignment = Enum.TextXAlignment.Left,
 					Position = UDim2.fromOffset(KEY_ROOM + 42, 0),
-					Size = UDim2.new(1, -KEY_ROOM - 42, 0.55, 0),
+					-- Max Level has no line under it, so it takes the button's whole height and sits in the middle.
+					Size = function()
+						return UDim2.new(1, -KEY_ROOM - 42, if offerState() == "top" then 1 else 0.55, 0)
+					end,
 				}),
 				Label({
 					Name = "Price",

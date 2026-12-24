@@ -15,7 +15,11 @@ local SPACE = 0.26
 
 local FONTS = { display = Enum.Font.FredokaOne, body = Enum.Font.BuilderSansBold }
 
+-- Most lines are measured over and over, so their widths are kept. The cash is a new line each time it goes up, so they
+-- are all forgotten when there are this many, or they would add up for as long as the game is on.
+local MOST_KEPT = 1000
 local cache: { [string]: number } = {}
+local kept = 0
 
 -- In the display font, unless it's another of Theme's.
 function Measure.text(text: string, size: number, font: ("display" | "body")?): number
@@ -31,7 +35,12 @@ function Measure.text(text: string, size: number, font: ("display" | "body")?): 
 	local wide = TextService:GetTextSize(text, 100, FONTS[font or "display"], Vector2.new(10000, 1000)).X
 		* rounded
 		/ 100
+	if kept >= MOST_KEPT then
+		table.clear(cache)
+		kept = 0
+	end
 	cache[key] = wide
+	kept += 1
 	return wide
 end
 
@@ -66,6 +75,12 @@ function Measure.fixed(text: string, size: number): number
 		wide += part.width
 	end
 	return wide
+end
+
+-- How wide words are at the most while the numbers in them change: every digit counts as the widest one.
+function Measure.steady(text: string, size: number): number
+	local words, digits = string.gsub(text, "%d", "")
+	return math.ceil(Measure.text(words, size) + digits * size * DIGIT)
 end
 
 -- How wide a Chip of some height is around things that wide: its padding, the gaps between them, and its outline.

@@ -260,6 +260,19 @@ describe("taking turns", function()
 		expect(count(world, 4, 4)).toBe(0)
 	end)
 
+	it("lets nothing out of a launcher's front, even with nowhere to send it", function()
+		local layout = join(
+			{ put("drill", 4, 4, S), put("tube_in", 5, 8, S), put("portal", 5, 12, N) },
+			run(5, 6, S, 2),
+			run(5, 9, S, 3)
+		)
+		local world = simkit.world(simkit.content({ { x = 4, z = 4, item = "ore" } }), layout)
+		simkit.steps(world, 400)
+		expect(count(world, 5, 8) > 0).toBe(true)
+		expect(count(world, 5, 9)).toBe(0)
+		expect(world:drainStats(1).soldCount).toEqual({})
+	end)
+
 	it("is shared evenly between launchers", function()
 		local nodes = { { x = 4, z = 4, item = "ore" }, { x = 4, z = 8, item = "coal" } }
 		local layout = {

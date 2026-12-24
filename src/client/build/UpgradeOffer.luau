@@ -34,7 +34,7 @@ export type Offer = {
 	price: number,
 	-- The Level it would go to, or the one it is at, at the top.
 	level: number,
-	-- What the next Level gives, such as "Level 2: 30 to 60/min", or "Fully upgraded" at the top.
+	-- What the next Level gives, such as "Level 2: 30 to 60/min", or "" at the top, where `why` says Max Level.
 	gives: string,
 	-- What the button says under its price when it can't be bought now, or nil.
 	why: string?,
@@ -74,7 +74,7 @@ function UpgradeOffer.of(facts: Facts): Offer?
 	end
 	local price = facts.price
 	if price == nil then
-		return { state = "top", price = 0, level = facts.tier, gives = words.full, why = words.top }
+		return { state = "top", price = 0, level = facts.tier, gives = "", why = words.top }
 	end
 	local offer: Offer = {
 		state = "buy",

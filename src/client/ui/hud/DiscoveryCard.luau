@@ -21,6 +21,7 @@ local Store = require("../../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Text = require(ReplicatedStorage.Shared.util.Text)
 local Theme = require("../Theme")
+local TouchArea = require("../components/TouchArea")
 local Vide = require(ReplicatedStorage.Packages.Vide)
 local Wording = require("../Wording")
 
@@ -283,6 +284,7 @@ return function(): any
 		Size = UDim2.fromOffset(WIDTH, HEIGHT),
 		Visible = Motion.linger(present, Theme.motion.slideOut.Time),
 		Activated = CodexState.open,
+		TouchArea.mark(),
 		New("UIScale")({
 			Motion.animate({
 				Scale = function()

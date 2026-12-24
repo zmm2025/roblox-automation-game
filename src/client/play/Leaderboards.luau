@@ -155,8 +155,8 @@ local function figure(key: Key, row: Row, height: number): { any }
 			parts,
 			Label({
 				LayoutOrder = 2,
-				-- To two significant figures from $1,000 up, as prices are: $65K.
-				Text = NumberFormat.cash(Round.price(row.value)),
+				-- To two significant figures from $1,000 up, and never more than they have earned: $65K.
+				Text = NumberFormat.cash(Round.down(row.value)),
 				size = height,
 				color = Theme.colors.gold,
 				AutomaticSize = Enum.AutomaticSize.X,
@@ -341,6 +341,7 @@ local function surface(part: BasePart, middle: Vector3): SurfaceGui
 	gui.LightInfluence = 0
 	gui.MaxDistance = MOST_STUDS
 	gui.ResetOnSpawn = false
+	-- clip: the board's padding is wider than the outlines on it.
 	gui.ClipsDescendants = true
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	return gui

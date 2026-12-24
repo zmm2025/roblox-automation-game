@@ -7,6 +7,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local EconomyService = require(script.Parent.EconomyService)
 local Net = require(ServerScriptService.Net)
 local PlayerData = require(script.Parent.PlayerData)
+local SavedLayout = require(ReplicatedStorage.Shared.rules.SavedLayout)
 local SyncConfig = require(ReplicatedStorage.Shared.net.SyncConfig)
 local TokenBucket = require(script.Parent.Parent.sim.TokenBucket)
 local Upgrades = require(ReplicatedStorage.Shared.rules.Upgrades)
@@ -20,7 +21,9 @@ local limits: { [Player]: TokenBucket.TokenBucket } = {}
 local function welcome(player: Player, data: PlayerData.Data)
 	limits[player] = TokenBucket.new(SyncConfig.CLAIM_LIMIT, os.clock())
 	if data.seenAt > 0 then
-		Vault.fill(data.vault, data.offlineRate, PlayerData.now() - data.seenAt, data.upgrades)
+		-- A save from before a sale lowered the rate can have one with nothing standing to earn it.
+		local rate = if Vault.canEarn(SavedLayout.unpack(data.factory) :: { any }) then data.offlineRate else 0
+		Vault.fill(data.vault, rate, PlayerData.now() - data.seenAt, data.upgrades)
 	end
 	if data.vault.cash > 0 then
 		local permille, capHours = Upgrades.vault(data.upgrades)

@@ -97,16 +97,48 @@ function NoticeLane.bounds(room: Room): (number, number, number)
 	return top, bottom, centre
 end
 
--- Where a toast goes when it can't go in the column, such as while a screen is open: along the top, in the middle, from
--- `top` down. It stops above `below`, the top of whatever is under it, such as the screen's window: it is drawn
--- smaller to fit, and waits when it can't.
-function NoticeLane.overScreen(top: number, row: number, below: number): Lane
-	local room = below - top
-	return {
-		tops = { top },
-		scale = math.clamp(room / row, NoticeLane.SMALLEST, 1),
-		hidden = room < row * NoticeLane.SMALLEST,
-	}
+-- Kept clear over and under a line in the strip over an open screen, outside both outlines.
+NoticeLane.CLEAR = 2
+
+export type Strip = {
+	-- Where the line's top edge would rather be, and how tall the line is, inside its outline.
+	top: number,
+	row: number,
+	outline: number,
+	-- The top of what is under it, such as the screen's window, outline and all.
+	below: number,
+	-- The smallest it may be drawn: SMALLEST if not given.
+	smallest: number?,
+}
+
+-- Where a toast or the guide's line goes while a screen is open: along the top, in the strip over the screen's window.
+-- All of it stays in the strip, its outline too, and it never touches the window: it is drawn smaller to fit, and waits
+-- when it can't.
+function NoticeLane.overScreen(strip: Strip): Lane
+	local smallest = math.min(strip.smallest or NoticeLane.SMALLEST, 1)
+	local room = strip.below - 2 * NoticeLane.CLEAR
+	local fits = room / (strip.row + 2 * strip.outline)
+	local scale = math.clamp(fits, smallest, 1)
+	local outline = strip.outline * scale
+	-- Where it would rather be, if that keeps its outline off the top of the screen and off the window.
+	local lowest = strip.below - NoticeLane.CLEAR - outline - strip.row * scale
+	local top = math.min(math.max(strip.top, NoticeLane.CLEAR + outline), lowest)
+	return { tops = { top }, scale = scale, hidden = fits < smallest }
+end
+
+-- Whether the guide's line gives a toast its place in the strip over an open screen: only one that shows there, or is
+-- about to. One that waits because it has no room there waits until the screen closes, and the line shows meanwhile.
+function NoticeLane.toastFirst(isToast: boolean, hidden: boolean): boolean
+	return isToast and not hidden
+end
+
+-- The middle of a line that wide along the top of the screen: the screen's middle, or as near it as keeps the line
+-- between `left` and `right`.
+function NoticeLane.across(middle: number, width: number, left: number, right: number): number
+	if width >= right - left then
+		return (left + right) / 2
+	end
+	return math.clamp(middle, left + width / 2, right - width / 2)
 end
 
 return NoticeLane

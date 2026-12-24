@@ -24,6 +24,8 @@ local Guide = require("../../guide/Guide")
 local HudLayout = require("../HudLayout")
 local IconButton = require("../components/IconButton")
 local KeyHint = require("../components/KeyHint")
+local Lane = require("./Lane")
+local LayersPanel = require("./LayersPanel")
 local Motion = require("../Motion")
 local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
 local New = require("../New")
@@ -120,6 +122,19 @@ local function Layout(compact: boolean): any
 		end
 		return HudLayout.placeChips(compact, Viewport.size().X, now, items)
 	end)
+	-- For the pointers at the edge of the screen, which keep under the row.
+	Vide.effect(function()
+		Placed.chipsFoot(TopRow.bottom(chips()))
+	end)
+	-- While a screen is open, the guide's line or a toast goes where the row of chips is: the row is hidden then, so that
+	-- it doesn't show behind. It stays hidden until what was there has shrunk away, and while one makes way for the next,
+	-- and is back at once when the screen closes.
+	local stripTaken = Motion.linger(function()
+		return Placed.guideOver() or Lane.toastOverScreen()
+	end, Lane.LEAVE_SECONDS + 0.05)
+	local function chipsShown(): boolean
+		return Store.screen() == nil or not stripTaken()
+	end
 	local function chipAt(id: string): () -> UDim2
 		-- Where it last was, for a chip that is on its way out.
 		local last = UDim2.fromOffset(0, look.top)
@@ -171,7 +186,7 @@ local function Layout(compact: boolean): any
 		end
 	end
 	local barHeight = look.bar.tip + look.bar.tipGap + look.bar.slotHeight
-	local overBar = UDim2.new(0.5, look.centreShift, 1, -look.bar.bottom - barHeight - 10)
+	local overBar = UDim2.new(0.5, look.centreShift, 1, -look.bar.bottom - barHeight - HudLayout.OVER_BAR)
 
 	return New("Frame")({
 		Name = if compact then "Compact" else "Regular",
@@ -224,11 +239,21 @@ local function Layout(compact: boolean): any
 			})
 		),
 
-		EventChip.View({ height = look.chip, form = formOf("event"), Position = chipAt("event") }),
-		BoostChips.Vein({ height = look.chip, form = formOf("vein"), Position = chipAt("vein") }),
-		BoostChips.Overcharge({ height = look.chip, form = formOf("overcharge"), Position = chipAt("overcharge") }),
-		PowerMeter.View({ compact = compact, form = formOf("power"), Position = chipAt("power") }),
-		FuelHint.View({ height = look.chip, form = formOf("fuel"), Position = chipAt("fuel") }),
+		New("Frame")({
+			Name = "Chips",
+			BackgroundTransparency = 1,
+			Size = UDim2.fromScale(1, 1),
+			Visible = chipsShown,
+			EventChip.View({ height = look.chip, form = formOf("event"), Position = chipAt("event") }),
+			BoostChips.Vein({ height = look.chip, form = formOf("vein"), Position = chipAt("vein") }),
+			BoostChips.Overcharge({
+				height = look.chip,
+				form = formOf("overcharge"),
+				Position = chipAt("overcharge"),
+			}),
+			PowerMeter.View({ compact = compact, form = formOf("power"), Position = chipAt("power") }),
+			FuelHint.View({ height = look.chip, form = formOf("fuel"), Position = chipAt("fuel") }),
+		}),
 
 		-- The Rush Quest under the Core Quest: its card, or its slim line while building, as the Core Quest goes slim too.
 		swapping(
@@ -352,6 +377,17 @@ local function Layout(compact: boolean): any
 			})
 		),
 
+		-- On a phone, the panel of layers that the button there opens, beside it.
+		if compact
+			then LayersPanel.View({
+				Position = function()
+					local layers = placed().layers :: HudLayout.Rect
+					return UDim2.fromOffset(layers.right, layers.top)
+				end,
+				Size = UDim2.fromOffset(HudLayout.layersSize(true)),
+			})
+			else nil,
+
 		sliding(
 			"BuildSlide",
 			building,
@@ -366,8 +402,6 @@ local function Layout(compact: boolean): any
 		ConfigPicker({
 			compact = compact,
 			onPick = BuildMode.configure,
-			AnchorPoint = Vector2.new(0.5, 1),
-			Position = overBar,
 		}),
 
 		-- After a Recore: build this floor again from its blueprint.

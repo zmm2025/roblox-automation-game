@@ -18,7 +18,8 @@ local SyncConfig = {
 	-- How many messages of each kind, in the same way.
 	BUILD_LIMIT = { burst = 20, perSecond = 10 },
 	SUBSCRIBE_LIMIT = { burst = 12, perSecond = 2 },
-	RESYNC_LIMIT = { burst = 4, perSecond = 0.5 },
+	-- One bad moment can put every plot a client mirrors out of step at once, and there are six.
+	RESYNC_LIMIT = { burst = 6, perSecond = 0.5 },
 	-- A little faster than a pickaxe swings.
 	MINE_LIMIT = { burst = 4, perSecond = 4 },
 	-- Holding the buy button buys up to about eight a second.
@@ -37,13 +38,21 @@ local SyncConfig = {
 
 	-- Client ----------------------------------------------------------------------------------------------------------
 
-	-- How many ticks a client's factories run behind the server's, which is the time commands have to arrive in.
-	DELAY = { start = 4, least = 3, most = 8 },
+	-- How many ticks a client's factories run behind the server's, which is the time commands have to arrive in. Only a
+	-- connection that keeps being too slow for `most` goes on, up to `slowest`.
+	DELAY = { start = 4, least = 3, most = 8, slowest = 20 },
 	-- The most ticks run in one frame: a little behind, far behind, and just after a snapshot.
 	STEPS = { normal = 2, catchUp = 4, fastForward = 20 },
+	-- Further ahead of where they should be than this many ticks, a client's factories go back, and are fetched again: the
+	-- server stopped for a moment, and won't run those ticks as they did. More than the delay can go up at once, which is
+	-- no reason to go back.
+	AHEAD_TICKS = 6,
+	-- How many ticks a factory waits for the luck of a craft that is about to be done. Past that it guesses, and is fetched
+	-- again.
+	LUCK_TICKS = 10,
 	-- Further behind than this, a snapshot is quicker than catching up.
 	LOST_TICKS = 300,
-	-- More resyncs than this in a minute, and the delay goes to the most.
+	-- More resyncs than this in a minute, and the delay goes to `most`.
 	RESYNCS_PER_MINUTE = 3,
 	-- The least time between two requests to resync a plot.
 	RESYNC_SECONDS = 2,

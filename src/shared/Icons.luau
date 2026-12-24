@@ -35,4 +35,11 @@ function Icons.offCentre(name: string): Vector2
 	return Vector2.new((content.x + content.width / 2) / size.x - 0.5, (content.y + content.height / 2) / size.y - 0.5)
 end
 
+--- Where to put a picture of the icon in a square, so that what it draws is centred there: the Position for an
+--- ImageLabel anchored at its middle and `share` of the square big.
+function Icons.centred(name: string, share: number): UDim2
+	local off = Icons.offCentre(name) * share
+	return UDim2.fromScale(0.5 - off.X, 0.5 - off.Y)
+end
+
 return Icons

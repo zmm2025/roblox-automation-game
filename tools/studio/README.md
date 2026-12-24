@@ -26,9 +26,10 @@ node tools/studio/cli.mjs <command> [--studio <id|name>] [--timeout <ms>]
 | `save` | Saves the place, like Ctrl+S. |
 | `call <tool> [JSON \| @file \| -]` | Calls any Studio tool. `studio_id` is filled in. |
 | `tools` | Lists the tools `call` can use. |
-| `test-multiplayer --players N [--args JSON]` | Runs a server and N clients. See below. |
-| `align [--tolerance px] [--out x.json]` | Lists every icon and label in the playtest that is off the centre line it should share. See [Checking alignment](#checking-alignment). |
+| `test-multiplayer --players N [--args JSON] [--title]` | Runs a server and N clients, hidden and silent. See [Multiplayer tests](#multiplayer-tests). |
+| `align [--tolerance px] [--out x.json]` | Lists every icon and label in the playtest that is off the centre line it should share, every outline cut off by a list or anything else that clips, and every outline a list's fade is painted over. See [Checking alignment](#checking-alignment). |
 | `contrast [--out x.json]` | Lists every label and icon in the playtest that is hard to see against what is behind it, with both colours and their contrast. See [Checking contrast](#checking-contrast). |
+| `phone [screens] [--size WxH] [--now] [--out x.json]` | Lists the buttons and words that are too small on a phone, screen by screen. See [Checking a phone](#checking-a-phone). |
 | `hold [--stop]` | Keeps the connection to Studio open. Other commands start this in the background by themselves. |
 
 Two more scripts sit beside the CLI: `lock.mjs` shares Studio between sessions, and `audio.ps1` mutes it. See below.
@@ -114,13 +115,27 @@ wasn't already over, so click an instance path instead: that works every time.
 
 ## Multiplayer tests
 
-`test-multiplayer` returns only when a server script calls `game:GetService("StudioTestService"):EndTest(result)`, and
-prints that result. The server can read `--args` with `GetTestArgs()`. While the test runs, the server and each client
-are separate Studios in `studios`, so they can be driven with `--studio <id>`. Ending one by hand:
+`test-multiplayer` starts a server and N clients, each a Studio of its own. It returns when a server script calls `game:GetService("StudioTestService"):EndTest(result)`, and prints that result. The server can read `--args` with `GetTestArgs()`. `--timeout` is the longest the test may take, 30 minutes unless given. The clients skip the title on joining; `--title` keeps it.
+
+While the test runs, the server and each client are listed in `studios`, so they can be driven with `--studio <id>`. Ending one by hand:
 
 ```
 node tools/studio/cli.mjs exec --studio <server id> --dm Server --code 'game:GetService("StudioTestService"):EndTest("done")'
 ```
+
+The new Studios can't be seen or heard, and no extra step is needed for that. What keeps them unheard is the mute in the volume mixer, which the guard checks and enforces. The silent place is a second layer, for a Studio that starts unmuted:
+
+- **Hidden:** Windows puts a program on the desktop of the one that started it, so what a hidden Studio starts is hidden too. `desktop.ps1` counts such a Studio as a test's from its first moment, so nothing here takes it for the owner's.
+- **Silent:** before the test starts, `silence.luau` puts every sound in the place under a sound group at volume 0. The Studios load a copy of that place, with a script that does the same for every sound made later, a moment after it was made. The character sounds of Roblox's own scripts start before that moment, so the script also moves each client's listener a million studs away. Three sounds of Roblox's own menus (the volume slider's and the screenshot shutter's) are out of a script's reach. Nothing in a test plays them. So this layer makes the place silent as far as is known, but it is no guarantee: whatever gets past it is left to the mute. The open place gets its sound and title back afterwards, also when the test fails or runs out of time. First that Studio must say that its call to start the test is over, as until then it could still start a server. If it does not do both within 30 seconds, it is stopped and the command says so: open the place again.
+- **Watched:** `guard.ps1` runs from before the start until every added Studio has closed and none can start any more. 20 to 28 times a second it looks for a window of the test's on the owner's desktop, and for a Studio of the test's that is not muted, on any output. At the first of either it stops every Studio of the test, the one that started it included, and the command fails and says what it saw. If the owner opens Studio meanwhile, the test is stopped the same way and the command exits with code 4. It goes on looking while it stops the added Studios after a failed test. If some are still there 5 seconds after it first told one to end, it stops the one that started the test as well.
+- **Never unwatched:** the guard holds the Studio that starts the test in a Windows job object, and Windows puts everything that Studio starts into it too. When the guard ends, so does all that is in it, and the guard ends when the command does. So killing either one stops the whole test within about 2 seconds, and the Studio that ran it: open the place again. Only a guard that ends in the ordinary way leaves that Studio running.
+- **Nothing else is touched:** the guard stops and mutes only what is in that job object. It never goes by a process id, which Windows gives to another program once its own has ended.
+
+The guard sees only what the test's Studios start themselves. A window that Windows opens on their behalf, such as its error report after a crash, is another program's.
+
+The guard's last line sums up the run: `summary looks=1469 every=45ms longest=182ms windows=0 mixer=4 peak=0.0000 peakUnmuted=0.0000`. `mixer` is how many of the Studios had a place in the volume mixer, and `peak` the loudest any of them played, read before the mute. Above 0, something got past the silent place: `peakBy` is the process id of the Studio that played it and `peakAt` the time, and nobody heard it as long as `peakUnmuted` is 0.
+
+**"was not muted" on the first try:** Windows starts a program with the mute it had when it last ended. After the owner has used Studio with sound, the server and clients start unmuted, and the guard stops the test, silently. It has muted them by then, so run `dev-open.mjs` and the test again.
 
 ## Taking turns
 
@@ -153,7 +168,7 @@ pwsh -NoProfile -File tools/studio/audio.ps1 unmute
 pwsh -NoProfile -File tools/studio/audio.ps1 watch -Minutes 30
 ```
 
-It mutes only Roblox Studio in the Windows volume mixer and prints one line per Studio, such as `12024 RobloxStudioBeta muted=True volume=1.00`. `test-multiplayer` opens new Studio windows that start unmuted, so run `watch` in the background around it: it re-mutes every Studio window every 0.4 seconds. Leave Studio muted when finished, and tell the owner it is muted.
+It mutes only Roblox Studio in the Windows volume mixer and prints one line per Studio, such as `12024 RobloxStudioBeta muted=True volume=1.00`. `test-multiplayer` sees to its own Studios (see [Multiplayer tests](#multiplayer-tests)); `watch`, which mutes every Studio again every 0.4 seconds, is for anything else that starts one. Leave Studio muted when finished, and tell the owner it is muted.
 
 ## Checking alignment
 
@@ -168,10 +183,49 @@ Modal.Window.TitleBar.Icon: centre y 37.6 vs 33.6 (+4 px), nudged in Modal.Windo
 It measures what is drawn, not the boxes: an icon drawn from shapes by the union of its shapes and their outlines, an icon from the art by where its art is drawn on its square (`content` in `IconAtlas.luau`), and text by its line of glyphs. Within one container it expects:
 
 - an icon beside a label or another icon, overlapping it in height, to share its middle height (and likewise an icon over a label, both centred across, to share its middle across);
+- an icon beside two lines of text, one over the other, to sit on the middle of the two together, whether they are beside it in the same frame or in a clear frame of their own;
 - anything whose box is centred in its container to draw centred in it;
 - anything big, anchored at its middle and within `6` pixels of its container's centre, with nothing beside it on that axis (such as a caption under an icon), to be centred: that is a pixel nudge.
 
-Text aligned left or right is not expected to centre across. [align.luau](align.luau) measures, inside Studio, and [align.mjs](align.mjs) decides; `--out` saves what was measured.
+Text aligned left or right is not expected to centre across. Coins, Sparks and ore in flight (`CoinBurst`) are left out: two that pass each other were never meant to line up. Labels that a list has scrolled off the screen are left out too, as Roblox stops updating where those are.
+
+It then looks for outlines that are cut off. An outline draws outside its frame, so anything that clips (a list that scrolls, a `CanvasGroup`, `ClipsDescendants`) cuts it off when the frame is too near its edge. For each visible outline it works out what the outline covers, with a button swollen as it is under the pointer, and lists the ones that pass an edge by more than half a pixel. The outline round what a gamepad has selected is left out, as Roblox draws that one whole whatever its button is in:
+
+```
+Screens.….UpgradesBox.Upgrades: cuts off 5 outlines at its left edge, by up to 3.8 px: pickaxe_power, bigger_bag, …
+Outlines cut off at 1 edge, of 98 outlines in something that clips, with 1 list scrolled to both ends.
+```
+
+A list cuts rows at its ends while it is part way, so every list on the screen is scrolled to its start and to its end, where that end's edge counts, and is then put back. The sides always count. At both ends it also looks for a fade (`ScrollBox`'s `FadeTop` and `FadeBottom`) painted over an outline: past the rounded edge of a window it is in, or over anything outlined beside its list. Lists that scroll are made with `ScrollBox`, which leaves the room; `node scripts/ui-clips.mjs` (part of `check.mjs`) fails on one that isn't, and on anything else that clips without a `-- clip:` reason.
+
+[align.luau](align.luau) measures, inside Studio, and [align.mjs](align.mjs) decides; `--out` saves what was measured.
+
+## Checking a phone
+
+`phone` lays the UI out as a phone in a running playtest, opens one screen after another, and lists what is too small there. It does so at 667 by 375, the smallest phone the layout is drawn for, and at 780 by 360, or at one `--size`. A screen with something wrong is measured again a second later, so that coins flying past or a button still popping up do not count. It exits with 1 when it finds anything, and puts the layout back afterwards. The Sorter's and Cargo Tube's choices open only for one that is built, so where the plot has none it builds one on layer 1 and leaves it there.
+
+```
+node tools/studio/cli.mjs phone
+node tools/studio/cli.mjs phone hud,layers,shop --size 667x375
+== hud 667x375
+SMALLBTN 60x22 EventChip.Row.Go
+1 fault, 14 buttons and 31 lines of words measured.
+```
+
+| Fault | What it means |
+| --- | --- |
+| `SMALLBTN` | A button takes touches over less than `44` by `44` points, with the area round it (`ui/components/TouchArea`) counted. |
+| `COVERS` | The area round a small button reaches over another button that it isn't drawn over. |
+| `UNDER` | The area round a small button is under a button of another ScreenGui, which takes the touches there. |
+| `SHARED` | The areas round two small buttons lie over each other. |
+| `PASTLIST` | The area round a small button reaches past the end of the list it is in, or the button is mostly scrolled out of sight and still has one. |
+| `SMALLTEXT` | Words drawn under `11` points. |
+| `CUT` | Words that don't fit where they are, and don't end in dots either. |
+| `OFFEDGE` | Something drawn past an edge of the screen. What a list has scrolled out of sight doesn't count. |
+
+It does not scroll: each list is measured as it opens. To measure the rest of one, scroll it and use `--now`. A button that is only partly in its list may be smaller than 44 points there. What lies behind an open panel is not compared with what is on the panel.
+
+For something that needs staging first (an event's chip, the stuck line's chip, a machine's card, long goals with `goals`), put it up with the client commands below after `pretend`, then measure what is there with `--now --size 667x375`. The screens it opens are listed in [phone.mjs](phone.mjs), which also decides what is a fault; [phone.luau](phone.luau) measures, inside Studio.
 
 ## Checking contrast
 
@@ -189,7 +243,7 @@ The ratios are in [Contrast](../../docs/design/ux-spec.md#6-look). It looks at 3
 
 ## Testing shortcuts
 
-The game opens on a title, and nothing else (HUD, guide, cards) appears until Play. `play start` skips it for you by setting the `SkipTitle` attribute on the server's `workspace`; to skip it any other way (a playtest started from Studio's own button, or `test-multiplayer`), set the same attribute from a server script, or call the client's command from a server script: `ServerStorage.SimDebug:Invoke("client", player, "skipTitle")`. The `pressPlay` command presses Play, and `title` returns where it is (`phase`: loading, title, arriving or playing) and its timings. Setting `SkipTitle` in Edit mode keeps it off for every playtest of that place until the place is reopened.
+The game opens on a title, and nothing else (HUD, guide, cards) appears until Play. `play start` skips it for you by setting the `SkipTitle` attribute on the server's `workspace`; to skip it any other way (a playtest started from Studio's own button), set the same attribute from a server script, or call the client's command from a server script: `ServerStorage.SimDebug:Invoke("client", player, "skipTitle")`. The `pressPlay` command presses Play, and `title` returns where it is (`phase`: loading, title, arriving or playing) and its timings. Setting `SkipTitle` in Edit mode keeps it off for every playtest of that place until the place is reopened.
 
 In a Studio playtest, chat commands skip ahead: `/quest` meets the current quest's target and leaves it waiting to be claimed (run it again to claim it; a quest that asks for buildings on the plot, such as "5 Generators at Level 2", is un-met again within a second unless the buildings are really there, so place them first with `place`), `/layer 3` finishes and claims quests and breaks through until layer 3 opens, `/event giantGeode` starts an event now, `/away 90` acts as if 90 minutes had passed. The full list is at the top of [PlayDebug.luau](../../src/server/play/PlayDebug.luau). They do nothing in a live server.
 
@@ -205,6 +259,8 @@ To skip typing, press K in a playtest or click the "Dev" tab in Roblox's top bar
 
 Two client commands put up a card that is otherwise slow to reach: `SimDebug:Invoke("client", player, "discovered", "prism_ore")` shows a "New: Prism Ore" card as if the item had just been found (a variant id as the next argument makes it "New: Shiny ..."), and `"finaleReward", 50, 1, 20` shows the finale's reward card (Sparks, Star Beacon Level, seconds), which `/quest` cannot reach because Layer 6 asks for upgraded buildings.
 
+`SimDebug:Invoke("client", player, "scene", "finale")` plays the finale's camera scene by itself, from wherever the player is, and `"scene", "recore"` the Recore's; nothing is given or changed. To capture the same moment of either every time, set the `SceneHold` attribute on `workspace` to a number of seconds from a client script: the scene stops there until the attribute changes. The finale's shots start at 0 s (the Core), 1.4 (the climb), 4 (the Beacon), 7.5 (held on it) and 9.7 (the way back, until 11.5); the Recore's at 0 s (the climb), 1.6 (the crown grows), 3 (held) and 4.4 (the way back).
+
 The scripts in [tests/studio](../../tests/studio) run inside a playtest and print their results to the Output log. The first lines of each say how to run it: some with `exec --dm Server --file` or `--dm Client`, some with `test-multiplayer`.
 
 ## Gotchas
@@ -217,5 +273,5 @@ The scripts in [tests/studio](../../tests/studio) run inside a playtest and prin
 - `capture` takes about 2.8 seconds a frame, so a clip made from captures is a time-lapse. The follow camera often faces the character; use `--camera` and `--look`.
 - `capture` does not draw labels set to show on top of everything, such as the break marker and the cash pop-ups. Those can only be seen in a Studio that is on screen.
 - `/quest` on a layer's last quest leaves the next layer ready, and nothing moves the character until the Break through button is pressed. `/layer` presses it for you and plays the breakthrough scene, which ends by moving the character to the new floor. Wait for it to finish before placing a character.
-- `test-multiplayer` can lose its printed result on a long run ("Request timeout"). Read the server's Output with `console --studio <server id>` while it runs, or run it again.
+- To see how a multiplayer test is getting on, read the server's Output with `console --studio <server id>` while it runs. It is gone once the test ends.
 - "The server fell behind" warnings in a playtest are usually the client: Studio runs the playtest's client and server on one thread, so a slow client frame stalls the server too. To see where the server's own time goes, set `ProbeFrames` to true on `workspace` in Edit mode before `play start` (or invoke `ServerStorage.SimDebug` with `"probe", "start"`), then `"probe", "read"` lists each frame of 0.2 s or more with the time each server stage took in it.

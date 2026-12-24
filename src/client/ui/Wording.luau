@@ -83,7 +83,7 @@ end
 -- What some Sparks earned are said as: "+1 Spark", "+3 Sparks".
 function Wording.sparks(count: number): string
 	local earned = Strings.hud.earned
-	return Text.fill(if count == 1 then earned.spark else earned.sparks, { count = count })
+	return Text.fill(if count == 1 then earned.spark else earned.sparks, { count = NumberFormat.commas(count) })
 end
 
 -- What a Recore pays: "+1,250 Core Shards".
@@ -255,8 +255,8 @@ function Wording.made(recipe: string): string
 	return (Strings.orders.made :: any)[recipe] or (Wording.reward(recipe))
 end
 
--- The line on a quest's card that says what it unlocks: every unlock when there are two, and the first two and how many
--- more when there are more.
+-- The line on a quest's card that says what it unlocks: every unlock when there are two, and the first two "& more" when
+-- there are more.
 function Wording.unlocks(keys: { string }): string
 	if #keys == 0 then
 		return ""
@@ -269,7 +269,38 @@ function Wording.unlocks(keys: { string }): string
 	if #keys == 2 then
 		return Text.fill(Strings.orders.rewardBoth, { first = first, second = second })
 	end
-	return Text.fill(Strings.orders.rewardMore, { first = first, second = second, count = #keys - 2 })
+	return Text.fill(Strings.orders.rewardMore, { first = first, second = second })
+end
+
+-- What the card for new unlocks names, from the names of all of them: the first two, and that there are more. Its
+-- pictures show every one.
+function Wording.unlockCard(names: { string }): string
+	local words = Strings.orders.unlockCard
+	if #names < 2 then
+		return names[1] or ""
+	end
+	return Text.fill(if #names == 2 then words.both else words.more, { first = names[1], second = names[2] })
+end
+
+-- Shorter and shorter ways to say what a quest unlocks, longest first, for a card with little room: its picture beside
+-- them says that they are something it gives.
+function Wording.unlockLines(keys: { string }): { string }
+	if #keys == 0 then
+		return { "" }
+	end
+	local first = (Wording.reward(keys[1]))
+	if #keys == 1 then
+		return { Wording.unlocks(keys), first }
+	end
+	local more = Text.fill(Strings.orders.rewardFirst, { first = first })
+	local lines = {}
+	if #keys == 2 then
+		table.insert(lines, Wording.unlocks(keys))
+		table.insert(lines, Text.fill(Strings.orders.rewardPair, { first = first, second = (Wording.reward(keys[2])) }))
+	end
+	table.insert(lines, Text.fill(Strings.orders.reward, { item = more }))
+	table.insert(lines, more)
+	return lines
 end
 
 -- What the Giant Geode's crew line says for this many players hitting it: nothing until someone has.
@@ -278,6 +309,19 @@ function Wording.crew(count: number): string
 		return ""
 	end
 	return Text.fill(if count == 1 then Strings.events.crewOne else Strings.events.crew, { count = count })
+end
+
+-- A meteor's label counts down its time in its last this many seconds, so it doesn't vanish without warning.
+Wording.METEOR_SECONDS = 15
+
+-- What a meteor's label says: the hits it still takes, and near its end how long it has. `endsAt` is when it goes, or 0
+-- if it doesn't, and `now` is the time on the same clock.
+function Wording.meteor(hits: number, endsAt: number, now: number): string
+	local left = math.max(math.ceil(endsAt - now), 0)
+	if endsAt <= 0 or left > Wording.METEOR_SECONDS then
+		return Text.fill(Strings.events.hitsLeft, { count = hits })
+	end
+	return Text.fill(Strings.events.hitsLeftTimed, { count = hits, time = NumberFormat.time(left) })
 end
 
 return Wording

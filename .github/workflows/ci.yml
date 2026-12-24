@@ -58,6 +58,9 @@ jobs:
       - name: Check text and icons can be seen against what is behind them
         run: node scripts/check.mjs contrast
 
+      - name: Check every list that scrolls leaves room for outlines
+        run: node scripts/check.mjs clips
+
       - name: Test the tools
         run: node scripts/check.mjs tools
 

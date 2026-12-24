@@ -10,8 +10,10 @@ local Upgrades = require("./Upgrades")
 
 -- A player's pickaxe and backpack.
 export type State = {
-	-- Hash of this and a counter decides each gem.
+	-- Hash of this and a counter decides each gem, unless `fresh` does: the server's random numbers, of 32 bits each. See
+	-- Luck.Clock.
 	seed: number,
+	fresh: (() -> number)?,
 	-- How many of each item are in the backpack.
 	bag: { [string]: number },
 	-- When the pickaxe last hit.
@@ -56,8 +58,8 @@ local Mining = {}
 
 -- The pickaxe -----------------------------------------------------------------------------------------------------
 
-function Mining.new(seed: number): State
-	return { seed = seed, bag = {}, hitAt = nil, geodeHits = 0, mixedHits = 0, gems = 0 }
+function Mining.new(seed: number, fresh: (() -> number)?): State
+	return { seed = seed, fresh = fresh, bag = {}, hitAt = nil, geodeHits = 0, mixedHits = 0, gems = 0 }
 end
 
 function Mining.bagCount(state: State): number
@@ -81,14 +83,14 @@ end
 
 -- The gem inside the geode cracked by the player's `hits`th hit on one. `roll` sets apart gems from other places.
 local function rollGem(state: State, hits: number, salt: number?): string
-	local seed = state.seed
+	local fresh = state.fresh
 	local recipe = Lookup.recipes[Mining.geodeRecipe(state.recipes)]
 	local weighted = assert(recipe.weighted, "geodes have nothing in them")
 	local total = 0
 	for _, entry in weighted do
 		total += entry.weight
 	end
-	local roll = Hash.list({ seed, salt or GEM_ROLL, hits }) % total
+	local roll = (if fresh then fresh() else Hash.list({ state.seed, salt or GEM_ROLL, hits })) % total
 	for _, entry in weighted do
 		roll -= entry.weight
 		if roll < 0 then

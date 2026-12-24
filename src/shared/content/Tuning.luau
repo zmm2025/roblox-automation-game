@@ -36,6 +36,9 @@ local Tuning = {
 		-- than this, new players who come for a few minutes at a time are paid too little, as their income grows so fast.
 		mostOfLongPermille = 3_000,
 	},
+	-- How long after an overcharge or an event has run a factory fast the offline rate still leaves out what it earns:
+	-- the extra goods are on the belts by then, and sell in this time.
+	boostTailSeconds = 30,
 	-- What each Core Shard adds to sales.
 	shardBonusPermille = 50,
 	recore = {

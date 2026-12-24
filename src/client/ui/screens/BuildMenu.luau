@@ -21,7 +21,7 @@ local Wording = require("../Wording")
 local GROUPS = { "production", "logistics", "special" }
 
 local REGULAR = { width = 132, height = 150, gap = 14, icon = 70, name = 18, cost = 22, heading = 26, padding = 22 }
-local COMPACT = { width = 92, height = 100, gap = 8, icon = 44, name = 12, cost = 15, heading = 17, padding = 12 }
+local COMPACT = { width = 92, height = 100, gap = 8, icon = 44, name = 13, cost = 15, heading = 17, padding = 12 }
 
 return function(): any
 	local layout = if Vide.untrack(Viewport.compact) then COMPACT else REGULAR
@@ -146,10 +146,10 @@ return function(): any
 		},
 		Position = UDim2.fromOffset(edge, edge),
 		Size = UDim2.new(1, -edge * 2, 1, -edge * 2),
+		pad = { right = 4 },
+		-- A heading comes first, so no button's outline reaches the top, and the scroll bar stays clear of the title.
+		bleed = { top = Theme.stroke.thick },
 		frame = { Name = "BuildMenu" },
-		New("UIPadding")({
-			PaddingRight = UDim.new(0, 4),
-		}),
 		New("UIListLayout")({
 			SortOrder = Enum.SortOrder.LayoutOrder,
 			Padding = UDim.new(0, layout.gap),

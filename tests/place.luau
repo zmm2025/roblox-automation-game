@@ -11,6 +11,7 @@
 
 local fs = require("@lune/fs")
 local roblox = require("@lune/roblox")
+local serde = require("@lune/serde")
 local luau = require("@lune/luau")
 local task = require("@lune/task")
 
@@ -150,6 +151,12 @@ local function folderOf(path: string): string
 	return string.match(path, "^(.*)/[^/]*$") or ""
 end
 
+-- A script, in its folder, in every folder that one is in.
+local function scriptAt(path: string): any
+	local folder = folderOf(path)
+	return newNode(path, if folder == "" then nil else scriptAt(folder))
+end
+
 -- Returns a function that requires a script by its path. Each loader has its own copy of every module, with `globals`
 -- on top of the usual ones. `stubs` stand in for modules.
 local function loader(globals: { [string]: any }, stubs: { [string]: any }?): (path: string) -> any
@@ -158,7 +165,8 @@ local function loader(globals: { [string]: any }, stubs: { [string]: any }?): (p
 
 	local function requireFrom(from: string, target: any): any
 		if type(target) == "string" then
-			return load(`{folderOf(from)}/{target}`)
+			-- @self is an init script's own folder.
+			return load(`{folderOf(from)}/{(string.gsub(target, "^@self/", ""))}`)
 		end
 		return load(target.Path)
 	end
@@ -172,9 +180,7 @@ local function loader(globals: { [string]: any }, stubs: { [string]: any }?): (p
 		local result = loaded[file]
 		if result == nil then
 			local environment = table.clone(globals)
-			local folder = newNode(folderOf(file))
-			folder.Parent = newNode(folderOf(folderOf(file)))
-			environment.script = newNode(file, folder)
+			environment.script = scriptAt(file)
 			environment.require = function(target)
 				return requireFrom(file, target)
 			end
@@ -252,6 +258,30 @@ local function mathFrom(seed: number): any
 	return library
 end
 
+-- Labels like HttpService's, the same ones every run.
+local function labelsFrom(seed: number): any
+	local next = numbersFrom(seed)
+	return {
+		GenerateGUID = function()
+			local label = string.gsub("xxxxxxxx-xxxx-4xxx-axxx-xxxxxxxxxxxx", "x", function()
+				return string.format("%x", next() * 16 // 1)
+			end)
+			return label
+		end,
+	}
+end
+
+local EncodingService = {
+	ComputeStringHash = function(_, input: string, algorithm: any): string
+		assert(algorithm.Name == "Sha256", "only SHA-256 is here")
+		return (
+			string.gsub(serde.hash("sha256", input), "%x%x", function(byte)
+				return string.char(tonumber(byte, 16) :: number)
+			end)
+		)
+	end,
+}
+
 -- The globals for one side of the game. `services` are the ones it uses, and what is in them. `seed` starts math.random.
 local function globalsFor(
 	services: { [string]: any },
@@ -300,6 +330,36 @@ end
 -- Loads modules that don't need the rest of the game running.
 place.load = loader(globalsFor({}, {}, os.clock))
 
+-- The same for modules that use some of Roblox or of the game. `services` and `workspace` are what they find there,
+-- `globals` go on top of the usual ones, and `stubs` stand in for modules, by file: "src/client/state/Store.luau".
+-- Returns a function like place.load, with its own copy of every module.
+function place.loadWith(options: {
+	services: { [string]: any }?,
+	workspace: any?,
+	now: (() -> number)?,
+	globals: { [string]: any }?,
+	stubs: { [string]: any }?,
+}): (path: string) -> any
+	local globals = globalsFor(options.services or {}, options.workspace or {}, options.now or os.clock)
+	for _, name in { "CFrame", "Vector2", "Vector3", "UDim", "UDim2" } do
+		globals[name] = (roblox :: any)[name]
+	end
+	local extra: { [string]: any } = options.globals or {}
+	for name, value in extra do
+		globals[name] = value
+	end
+	return loader(globals, options.stubs)
+end
+
+-- What the rest of this file is made of, for tests that put together a client of their own. See tests/uikit.
+place.parts = {
+	loader = loader,
+	globalsFor = globalsFor,
+	taskFor = taskFor,
+	newSignal = newSignal,
+	resume = resume,
+}
+
 -- The game ------------------------------------------------------------------------------------------------------------
 
 export type Options = {
@@ -317,10 +377,16 @@ export type Options = {
 	disk: any?,
 	-- Keeps saves in these data stores instead, with ProfileStore. See tests/cloud.
 	cloud: any?,
+	-- How long a save in memory takes to come when a player joins, in seconds.
+	loadSeconds: number?,
+	-- The UserIds of players who are here before the server's scripts have started.
+	early: { number }?,
 	-- Leaves out the server's warnings.
 	quiet: boolean?,
 	-- Starts math.random on the server and each client. The same seed gives the same game every run.
 	seed: number?,
+	-- Starts what the server draws its secrets from: see Fresh. As `seed` if it isn't given.
+	secret: number?,
 	-- Stand-ins for modules on each client that draw things, by file: "src/client/factory/FactoryView.luau".
 	clientStubs: { [string]: any }?,
 	-- Adds to each client's services and globals before its scripts load, for ones that draw things.
@@ -382,6 +448,8 @@ export type Session = typeof(setmetatable(
 		-- What to call when the server shuts down.
 		closers: { () -> () },
 		players: { Player },
+		-- Whether the server's scripts have started.
+		isOpen: boolean,
 		-- Requires a script on the server.
 		server: (path: string) -> any,
 		-- Opens plots to players.
@@ -390,6 +458,8 @@ export type Session = typeof(setmetatable(
 		playersService: any,
 		-- Messages and bytes sent to clients, and the largest message.
 		sent: { messages: number, bytes: number, largest: number },
+		-- Sees each message as it is sent to a client, if a test sets it.
+		tap: ((player: Player, data: buffer) -> ())?,
 		toServer: any,
 		toServerUnreliable: any,
 		toClient: { [Player]: { reliable: any, unreliable: any } },
@@ -419,11 +489,13 @@ function place.start(options: Options?): Session
 		task = nil :: any,
 		closers = {},
 		players = {},
+		isOpen = false,
 		server = nil :: any,
 		plots = nil :: any,
 		heartbeat = newSignal(),
 		playersService = nil :: any,
 		sent = { messages = 0, bytes = 0, largest = 0 },
+		tap = nil,
 		toServer = newSignal(),
 		toServerUnreliable = newSignal(),
 		toClient = {},
@@ -440,6 +512,9 @@ function place.start(options: Options?): Session
 			sent.messages += 1
 			sent.bytes += size
 			sent.largest = math.max(sent.largest, size)
+			if session.tap then
+				session.tap(player, data)
+			end
 			local at = delivery(session)
 			if reliable then
 				-- Never ahead of an earlier one.
@@ -556,6 +631,8 @@ function place.start(options: Options?): Session
 			BLINK_UNRELIABLE_REMOTE = remote(false),
 		},
 		ServerScriptService = { Net = { Path = "build/net/Server.luau" } },
+		EncodingService = EncodingService,
+		HttpService = labelsFrom(session.options.secret or session.options.seed or 1),
 	} :: { [string]: any }
 	local stubs: { [string]: any } = { ["src/server/world/PlotService.luau"] = plotService }
 	if cloud then
@@ -565,7 +642,15 @@ function place.start(options: Options?): Session
 	else
 		stubs["src/server/save/Saves.luau"] = {
 			choose = function()
-				return session.server("src/server/save/MemorySaves").new({ disk = session.options.disk })
+				local keeper = session.server("src/server/save/MemorySaves").new({ disk = session.options.disk })
+				local open, seconds = keeper.open, session.options.loadSeconds
+				if seconds then
+					keeper.open = function(...)
+						session.task.wait(seconds)
+						return open(...)
+					end
+				end
+				return keeper
 			end,
 		}
 	end
@@ -594,11 +679,20 @@ function place.start(options: Options?): Session
 			table.insert(scripts, session.server(`src/server/play/{name}`))
 		end
 	end
+	local early: { number } = session.options.early or {}
+	for _, userId in early do
+		session:join(userId)
+	end
 	for _, service in scripts do
 		service.init()
 	end
 	for _, service in scripts do
 		service.start()
+	end
+	-- Plots are given out once everything has started.
+	session.isOpen = true
+	for _, player in session.players do
+		plotService.assign(player)
 	end
 	return session
 end
@@ -698,7 +792,9 @@ function Session.join(self: Session, userId: number?): Player
 
 	table.insert(self.players, player)
 	self.playersService.PlayerAdded:Fire(player)
-	self.plots.assign(player)
+	if self.isOpen then
+		self.plots.assign(player)
+	end
 	return player
 end
 

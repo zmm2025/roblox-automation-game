@@ -15,6 +15,9 @@ export type Saved = { { Types.LayoutBuilding } }
 export type Rebuild = {
 	-- What to do, in order. It all fits.
 	commands: { Types.Command },
+	-- How many buildings that puts down or upgrades. Clearing one out of the way, or setting a filter or a channel, isn't
+	-- one more.
+	built: number,
 	-- What that costs, less what it pays back for what was in the way.
 	price: number,
 	-- What the rest of the floor would cost after that, and the first thing of it.
@@ -115,7 +118,7 @@ function Blueprints.rebuild(
 	cash: number?
 ): Rebuild
 	local commands: { Types.Command } = {}
-	local result: Rebuild = { commands = commands, price = 0, left = 0 }
+	local result: Rebuild = { commands = commands, built = 0, price = 0, left = 0 }
 	local list = saved[floor]
 	if list == nil or floor > view.floors then
 		return result
@@ -231,7 +234,9 @@ function Blueprints.rebuild(
 		local entry = job.entry
 		if job.affordable <= job.tier then
 			continue
-		elseif job.id then
+		end
+		result.built += 1
+		if job.id then
 			table.insert(commands, { kind = "SetTier", id = job.id, tier = job.affordable })
 		else
 			table.insert(commands, {

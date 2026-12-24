@@ -19,7 +19,7 @@ local Vide = require(ReplicatedStorage.Packages.Vide)
 local Viewport = require("../Viewport")
 
 local REGULAR = { height = 64, icon = 50, title = 25, text = 16 }
-local COMPACT = { height = 42, icon = 32, title = 16, text = 11 }
+local COMPACT = { height = 42, icon = 32, title = 16, text = 13 }
 
 local function Card(layout: typeof(REGULAR)): any
 	-- The last one, which stays while it leaves.
@@ -75,30 +75,42 @@ local function Card(layout: typeof(REGULAR)): any
 			AnchorPoint = Vector2.new(0, 0.5),
 			Position = UDim2.new(0, pad, 0.5, 0),
 		}),
-		Label({
-			Name = "Title",
-			Text = function()
-				local banner = shown()
-				return if banner then banner.title else ""
-			end,
-			size = layout.title,
-			fit = true,
-			Position = UDim2.fromOffset(right, pad),
-			Size = UDim2.new(1, -right - pad, 0, layout.title),
-			TextXAlignment = Enum.TextXAlignment.Left,
-		}),
-		Label({
-			Name = "Text",
-			Text = function()
-				local banner = shown()
-				return if banner then banner.text else ""
-			end,
-			size = layout.text,
-			fit = true,
-			color = Theme.colors.white,
-			Position = UDim2.fromOffset(right, pad + layout.title + 2),
-			Size = UDim2.new(1, -right - pad, 0, layout.text + 2),
-			TextXAlignment = Enum.TextXAlignment.Left,
+		-- The two lines, one over the other, in the middle of the strip beside the icon.
+		New("Frame")({
+			Name = "Lines",
+			BackgroundTransparency = 1,
+			Position = UDim2.fromOffset(right, 0),
+			Size = UDim2.new(1, -right - pad, 1, 0),
+			New("UIListLayout")({
+				VerticalAlignment = Enum.VerticalAlignment.Center,
+				Padding = UDim.new(0, 2),
+				SortOrder = Enum.SortOrder.LayoutOrder,
+			}),
+			Label({
+				Name = "Title",
+				LayoutOrder = 1,
+				Text = function()
+					local banner = shown()
+					return if banner then banner.title else ""
+				end,
+				size = layout.title,
+				fit = true,
+				Size = UDim2.new(1, 0, 0, layout.title),
+				TextXAlignment = Enum.TextXAlignment.Left,
+			}),
+			Label({
+				Name = "Text",
+				LayoutOrder = 2,
+				Text = function()
+					local banner = shown()
+					return if banner then banner.text else ""
+				end,
+				size = layout.text,
+				fit = true,
+				color = Theme.colors.white,
+				Size = UDim2.new(1, 0, 0, layout.text + 2),
+				TextXAlignment = Enum.TextXAlignment.Left,
+			}),
 		}),
 	})
 end

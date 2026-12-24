@@ -96,7 +96,7 @@ local function perMinute(count: number, ticks: number, speed: number): number
 end
 
 local function rate(icon: string, count: number): Rate
-	return { icon = icon, text = Text.fill(inspect.rate, { count = count }), count = count }
+	return { icon = icon, text = Text.fill(inspect.rate, { count = NumberFormat.commas(count) }), count = count }
 end
 
 local function flowLine(inputs: { Rate }, outputs: { Rate }, text: string?, color: string?): Line
