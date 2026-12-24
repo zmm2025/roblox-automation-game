@@ -1182,8 +1182,6 @@ return {
 	recore = {
 		title = "Recore",
 		pitch = "Supercharge your Core Drill for +{count} Core Shards",
-		keeps = "Blueprints, unlocks, Collection, Sparks, and Spark upgrades",
-		resets = "Cash, buildings, quests, and Cash upgrades. Back to Layer 1.",
 		confirm = "Recore Now",
 		cancel = "Not Yet",
 		locked = "Finish Layer 4 to unlock Recore",
@@ -1200,6 +1198,21 @@ return {
 		have = "{count} Core Shards total · +{percent}% cash forever",
 		keepsTitle = "You keep",
 		resetsTitle = "Starts over",
+		-- Under the pictures of what is kept and what starts over: one or two words each, or
+		-- two short lines.
+		tiles = {
+			blueprints = "Blueprints",
+			unlocks = "Unlocks",
+			collection = "Collection",
+			sparks = "Sparks",
+			sparkUpgrades = "Spark\nupgrades",
+			cash = "Cash",
+			bag = "Bag",
+			buildings = "Buildings",
+			quests = "Quests",
+			cashUpgrades = "Cash\nupgrades",
+			layer = "Back to\nLayer 1",
+		},
 		opensLayers = "Unlocks Layers 5 and 6!",
 		raisesBeacon = "Grows your Star Beacon!",
 		confirmAgain = "Tap again to Recore",
