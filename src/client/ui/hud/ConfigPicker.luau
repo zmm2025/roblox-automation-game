@@ -7,11 +7,12 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Icon = require("../components/Icon")
 local Label = require("../components/Label")
-local Measure = require("../Measure")
 local New = require("../New")
 local Panel = require("../components/Panel")
 local Pressable = require("../components/Pressable")
 local Props = require("../Props")
+local ScrollBox = require("../components/ScrollBox")
+local ScrollFit = require("../ScrollFit")
 local Settings = require(ReplicatedStorage.Shared.rules.Settings)
 local Store = require("../../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
@@ -19,7 +20,6 @@ local Text = require(ReplicatedStorage.Shared.util.Text)
 local Theme = require("../Theme")
 local Vide = require(ReplicatedStorage.Packages.Vide)
 local Visuals = require(ReplicatedStorage.Shared.content.Visuals)
-local WordFit = require("../WordFit")
 local Wording = require("../Wording")
 
 export type Props = {
@@ -31,11 +31,17 @@ export type Props = {
 
 local REGULAR = { button = 58, gap = 8, title = 22, pad = 12, most = 9 }
 local COMPACT = { button = 38, gap = 5, title = 15, pad = 7, most = 8 }
+-- The room round the choices for their outlines, and how thick the scroll bar is under a Sorter's, which don't all fit.
+local BLEED = ScrollFit.BLEED
+local BAR = 4
+-- How far the scroll bar, which is as wide as the choices with that room, is kept from the panel's sides and from its
+-- bottom: together enough that its ends stay inside the panel's rounded corners.
+local BESIDE_BAR = 4
+local UNDER_BAR = 9
+-- From the bottom of the title to the choices.
+local TITLE_GAP = 12
 -- How wide an item's choice is, with its name, as a share of a plain one.
 local NAMED_WIDTH = 2
-
--- How tall an item's name may be, as a share of its button's height: the label's share of the face, less the lip.
-local NAME_TALL = 0.76
 
 local function kindOf(): string?
 	local target = Store.buildTarget()
@@ -52,6 +58,9 @@ end
 
 return function(props: Props): any
 	local layout = if props.compact then COMPACT else REGULAR
+	-- How far in the choices are from the panel's padding, which on a phone is too thin to keep the scroll bar clear of
+	-- the panel's corners by itself.
+	local edge = math.max(4, BLEED + BESIDE_BAR - layout.pad)
 
 	-- One choice. `face` is what goes on it.
 	local function choice(
@@ -82,11 +91,22 @@ return function(props: Props): any
 			onActivated = function()
 				props.onPick(config)
 			end,
-			face,
-			New("UIScale")({
-				Scale = function()
-					return if isOn() then 1.12 else 1
-				end,
+			-- The chosen one's face grows from its middle. One with a name on it has no room to: the end of the name
+			-- would go under the next button. Its gold rim says it is chosen.
+			New("Frame")({
+				Name = "Choice",
+				BackgroundTransparency = 1,
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(0.5, 0.5),
+				Size = UDim2.fromScale(1, 1),
+				face,
+				if wide
+					then nil
+					else New("UIScale")({
+						Scale = function()
+							return if isOn() then 1.12 else 1
+						end,
+					}),
 			}),
 		})
 	end
@@ -122,36 +142,34 @@ return function(props: Props): any
 		for index, id in Settings.filterChoices(Store.deepestFloor()) do
 			local config = Settings.filterConfig(id)
 			if config then
-				local words = Wording.item(id)
-				local beside = layout.button * 0.86
-				local name: TextLabel = Label({
-					Text = words,
-					size = layout.title * 0.7,
-					AnchorPoint = Vector2.new(1, 0.5),
-					Position = UDim2.new(1, -layout.button * 0.08, 0.5, 0),
-					Size = UDim2.new(1, -beside, 0.86, 0),
-				})
-				local button: TextButton = choice(
-					config,
-					index + 2,
-					Theme.fills.panelDeep,
-					-- The item's icon, with its name beside it.
-					{
-						Icon({
-							name = id,
-							size = layout.button * 0.7,
-							AnchorPoint = Vector2.new(0, 0.5),
-							Position = UDim2.new(0, layout.button * 0.08, 0.5, 0),
-						}),
-						name,
-					},
-					words,
-					true
+				table.insert(
+					list,
+					choice(
+						config,
+						index + 2,
+						Theme.fills.panelDeep,
+						-- The item's icon, with its name beside it.
+						{
+							Icon({
+								name = id,
+								size = layout.button * 0.7,
+								AnchorPoint = Vector2.new(0, 0.5),
+								Position = UDim2.new(0, layout.button * 0.08, 0.5, 0),
+							}),
+							Label({
+								Text = Wording.item(id),
+								size = layout.title * 0.7,
+								fit = true,
+								TextWrapped = true,
+								AnchorPoint = Vector2.new(1, 0.5),
+								Position = UDim2.new(1, -layout.button * 0.08, 0.5, 0),
+								Size = UDim2.new(1, -layout.button * 0.86, 0.86, 0),
+							}),
+						},
+						Wording.item(id),
+						true
+					)
 				)
-				-- As big as fits with every word whole, from how wide the button came out.
-				name.TextSize, name.Text =
-					WordFit.fit(words, button.Size.X.Offset - beside, layout.button * NAME_TALL, Measure.text)
-				table.insert(list, button)
 			end
 		end
 		return list
@@ -211,7 +229,15 @@ return function(props: Props): any
 			return kindOf() ~= nil
 		end,
 		padding = layout.pad,
-		Size = UDim2.fromOffset(rowWidth + layout.pad * 2 + 10, layout.title + layout.button + layout.pad * 2 + 14),
+		-- Taller for a Sorter's choices, with their scroll bar under them.
+		Size = function()
+			local under = if kindOf() == "sorter" then BLEED + BAR + UNDER_BAR else layout.pad + 2
+			return UDim2.fromOffset(
+				-- With a little to spare, so that a full row never rounds up to more than fits.
+				rowWidth + (edge + layout.pad) * 2 + 2,
+				layout.pad + layout.title + TITLE_GAP + layout.button + under
+			)
+		end,
 
 		Label({
 			Name = "Title",
@@ -220,23 +246,22 @@ return function(props: Props): any
 			fit = true,
 			Size = UDim2.new(1, 0, 0, layout.title + 2),
 		}),
-		New("ScrollingFrame")({
-			Name = "Choices",
-			BackgroundTransparency = 1,
-			BorderSizePixel = 0,
-			Position = UDim2.fromOffset(0, layout.title + 8),
-			Size = UDim2.new(1, 0, 0, layout.button + 8),
-			CanvasSize = UDim2.new(),
-			AutomaticCanvasSize = Enum.AutomaticSize.X,
-			ScrollingDirection = Enum.ScrollingDirection.X,
-			ScrollBarThickness = 4,
-			ScrollBarImageColor3 = Theme.colors.muted,
+		ScrollBox.View({
+			Name = "ChoicesBox",
+			radius = 0,
+			sideways = true,
+			thickness = BAR,
+			pad = { left = edge, top = edge, bottom = edge },
+			Position = UDim2.fromOffset(0, layout.title + TITLE_GAP - edge),
+			-- As far past the right side as the left's outlines go, so that a full row of Tube colours fits without
+			-- scrolling.
+			Size = UDim2.new(1, BLEED - edge, 0, layout.button + edge * 2 + BAR),
+			frame = { Name = "Choices" },
 			New("UIListLayout")({
 				FillDirection = Enum.FillDirection.Horizontal,
 				SortOrder = Enum.SortOrder.LayoutOrder,
 				Padding = UDim.new(0, layout.gap),
 			}),
-			New("UIPadding")({ PaddingLeft = UDim.new(0, 4), PaddingTop = UDim.new(0, 4) }),
 			Vide.switch(kindOf)({
 				sorter = function()
 					-- Reached a new layer: the list is made again.
