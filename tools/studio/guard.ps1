@@ -159,7 +159,7 @@ public static class StudioGuard {
 				Say("started " + id);
 				continue;
 			}
-			if (Runs(one) && IsProgram(path) && !IsOurs(one)) alone = false;
+			if (Runs(one) && (path == "" || IsProgram(path)) && !IsOurs(one)) alone = false;
 			CloseHandle(one);
 		}
 		foreach (int id in new List<int>(added.Keys)) {
