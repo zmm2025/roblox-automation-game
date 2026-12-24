@@ -1391,10 +1391,7 @@ return function(): any
 				table.insert(face, Shape.fill(Theme.fills.orange))
 				table.insert(face, Shape.outline(Theme.stroke.medium))
 			else
-				table.insert(
-					face,
-					Shape.fill(if itemSeen and itemSeen.found then Theme.fills.panel else UNFOUND)
-				)
+				table.insert(face, Shape.fill(if itemSeen and itemSeen.found then Theme.fills.panel else UNFOUND))
 				table.insert(face, Shape.outline(Theme.stroke.thick, Theme.colors.gold))
 			end
 			tile = New("Frame")(face)
