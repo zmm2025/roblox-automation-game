@@ -36,7 +36,7 @@ export type Intent = {
 	-- Where to put the price, and which way a single building ends up facing.
 	at: Vector3?,
 	rot: number?,
-	-- What it changes, said under the price: "Level 2: 30 to 60/min".
+	-- What it changes, said under the price: "Level 2: 30 → 60/min".
 	note: string?,
 	-- Where the spot is taken, what is in it ("Drill is here"), and what to do instead ("Try an empty spot").
 	blocker: string?,
