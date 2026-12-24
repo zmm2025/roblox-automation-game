@@ -6,12 +6,12 @@ local place = require("../../place")
 
 local describe, it, expect = harness.describe, harness.it, harness.expect
 
--- The seed the server rolled a player's pickaxe luck from.
+-- The next number the server would roll with.
 local function luckSeed(options: any): number
 	local session = place.start(options)
-	local player = session:join()
+	session:join()
 	session:run(0.5)
-	return session.server("src/server/play/MiningService").toolsOf(player).seed
+	return session.server("src/server/sim/Fresh").number()
 end
 
 describe("the place", function()

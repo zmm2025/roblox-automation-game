@@ -4,7 +4,7 @@
 
 local CardSpot = require("../../../src/client/ui/CardSpot")
 local HudLayout = require("../../../src/client/ui/HudLayout")
-local PickerLayout = require("../../../src/client/ui/PickerLayout")
+local PickerLayout = require("../../../src/client/ui/hud/PickerLayout")
 local Scaling = require("../../../src/client/ui/Scaling")
 local harness = require("../../harness")
 
@@ -43,7 +43,8 @@ local BRIEF = { x = 260, y = 58 }
 local SHORT = { x = 300, y = 84 }
 local COMPACT = 0.7
 
-local function hudFor(screen: Screen, building: boolean): CardSpot.Hud
+-- `cardWidth` is how wide the quest cards have to be for their goals: see HudLayout.
+local function hudFor(screen: Screen, building: boolean, cardWidth: number?): CardSpot.Hud
 	local scaling = Scaling.compute(screen.width, screen.height, screen.touch)
 	local scale = scaling.scale
 	local width, height = screen.width / scale, screen.height / scale
@@ -70,7 +71,8 @@ local function hudFor(screen: Screen, building: boolean): CardSpot.Hud
 		building = building,
 		touch = screen.touch,
 		jump = jump,
-		railButtons = 4,
+		railButtons = HudLayout.RAIL,
+		cardWidth = cardWidth,
 	})
 	return {
 		placed = placed,
@@ -125,24 +127,33 @@ describe("CardSpot", function()
 		end)
 
 		it(`keeps the card of a picked Sorter or Cargo Tube off its picker, on {screen.name}`, function()
-			local hud = hudFor(screen, true)
-			for _, kind in { "sorter", "tube" } do
-				hud.picker = PickerLayout.rect(hud.compact, kind, hud.placed.bar :: HudLayout.Rect)
-				-- On a bigger screen the card says all it has to.
-				local size = sizeOf(hud, if hud.compact then BRIEF else { x = 300, y = 91 })
-				local spot = CardSpot.building(hud, size)
-				local card =
-					{ left = spot.left, top = spot.top, right = spot.left + size.x, bottom = spot.top + size.y }
-				expect(HudLayout.overlaps(card, hud.picker :: HudLayout.Rect)).toBe(false)
-				expect(onScreen(hud, spot, size)).toBe(true)
-				-- The banner's place is empty but for a few seconds, and the card steps aside for one then.
-				local covers = {}
-				for _, name in coveredBy(hud, spot, size) do
-					if name ~= "banner" then
-						table.insert(covers, name)
+			-- With short goals on the quest cards, and with the longest there can be.
+			for _, cardWidth in { 0, 1000 } do
+				local hud = hudFor(screen, true, cardWidth)
+				local done = HudLayout.hammer(hud.compact, hud.screen.x, hud.screen.y, hud.jump)
+				for _, isSorter in { true, false } do
+					local picker = HudLayout.picker(
+						hud.placed,
+						done.right - HudLayout.of(hud.compact).hammer,
+						PickerLayout.size(hud.compact, isSorter)
+					) :: HudLayout.Rect
+					hud.picker = picker
+					-- On a bigger screen the card says all it has to.
+					local size = sizeOf(hud, if hud.compact then BRIEF else { x = 300, y = 91 })
+					local spot = CardSpot.building(hud, size)
+					local card =
+						{ left = spot.left, top = spot.top, right = spot.left + size.x, bottom = spot.top + size.y }
+					expect(HudLayout.overlaps(card, picker)).toBe(false)
+					expect(onScreen(hud, spot, size)).toBe(true)
+					-- The banner's place is empty but for a few seconds, and the card steps aside for one then.
+					local covers = {}
+					for _, name in coveredBy(hud, spot, size) do
+						if name ~= "banner" then
+							table.insert(covers, name)
+						end
 					end
+					expect(table.concat(covers, ", ")).toBe("")
 				end
-				expect(table.concat(covers, ", ")).toBe("")
 			end
 		end)
 

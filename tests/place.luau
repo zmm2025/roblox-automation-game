@@ -11,6 +11,7 @@
 
 local fs = require("@lune/fs")
 local roblox = require("@lune/roblox")
+local serde = require("@lune/serde")
 local luau = require("@lune/luau")
 local task = require("@lune/task")
 
@@ -257,6 +258,30 @@ local function mathFrom(seed: number): any
 	return library
 end
 
+-- Labels like HttpService's, the same ones every run.
+local function labelsFrom(seed: number): any
+	local next = numbersFrom(seed)
+	return {
+		GenerateGUID = function()
+			local label = string.gsub("xxxxxxxx-xxxx-4xxx-axxx-xxxxxxxxxxxx", "x", function()
+				return string.format("%x", next() * 16 // 1)
+			end)
+			return label
+		end,
+	}
+end
+
+local EncodingService = {
+	ComputeStringHash = function(_, input: string, algorithm: any): string
+		assert(algorithm.Name == "Sha256", "only SHA-256 is here")
+		return (
+			string.gsub(serde.hash("sha256", input), "%x%x", function(byte)
+				return string.char(tonumber(byte, 16) :: number)
+			end)
+		)
+	end,
+}
+
 -- The globals for one side of the game. `services` are the ones it uses, and what is in them. `seed` starts math.random.
 local function globalsFor(
 	services: { [string]: any },
@@ -360,6 +385,8 @@ export type Options = {
 	quiet: boolean?,
 	-- Starts math.random on the server and each client. The same seed gives the same game every run.
 	seed: number?,
+	-- Starts what the server draws its secrets from: see Fresh. As `seed` if it isn't given.
+	secret: number?,
 	-- Stand-ins for modules on each client that draw things, by file: "src/client/factory/FactoryView.luau".
 	clientStubs: { [string]: any }?,
 	-- Adds to each client's services and globals before its scripts load, for ones that draw things.
@@ -431,6 +458,8 @@ export type Session = typeof(setmetatable(
 		playersService: any,
 		-- Messages and bytes sent to clients, and the largest message.
 		sent: { messages: number, bytes: number, largest: number },
+		-- Sees each message as it is sent to a client, if a test sets it.
+		tap: ((player: Player, data: buffer) -> ())?,
 		toServer: any,
 		toServerUnreliable: any,
 		toClient: { [Player]: { reliable: any, unreliable: any } },
@@ -466,6 +495,7 @@ function place.start(options: Options?): Session
 		heartbeat = newSignal(),
 		playersService = nil :: any,
 		sent = { messages = 0, bytes = 0, largest = 0 },
+		tap = nil,
 		toServer = newSignal(),
 		toServerUnreliable = newSignal(),
 		toClient = {},
@@ -482,6 +512,9 @@ function place.start(options: Options?): Session
 			sent.messages += 1
 			sent.bytes += size
 			sent.largest = math.max(sent.largest, size)
+			if session.tap then
+				session.tap(player, data)
+			end
 			local at = delivery(session)
 			if reliable then
 				-- Never ahead of an earlier one.
@@ -598,6 +631,8 @@ function place.start(options: Options?): Session
 			BLINK_UNRELIABLE_REMOTE = remote(false),
 		},
 		ServerScriptService = { Net = { Path = "build/net/Server.luau" } },
+		EncodingService = EncodingService,
+		HttpService = labelsFrom(session.options.secret or session.options.seed or 1),
 	} :: { [string]: any }
 	local stubs: { [string]: any } = { ["src/server/world/PlotService.luau"] = plotService }
 	if cloud then

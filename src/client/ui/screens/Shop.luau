@@ -45,12 +45,12 @@ local COMPACT = {
 	gap = 6,
 	icon = 46,
 	name = 18,
-	effect = 12,
+	effect = 13,
 	pip = 6,
 	button = 132,
 	max = 92,
 	price = 19,
-	lock = 12,
+	lock = 13,
 	pad = 10,
 	funds = 22,
 }
@@ -202,7 +202,9 @@ local function Row(id: string, order: number, layout: typeof(REGULAR)): any
 
 	local function left(y: number, height: number, more: { [any]: any }): any
 		more.Position = UDim2.new(0, textLeft, 0.5, y)
-		more.Size = UDim2.new(1, -textLeft - layout.button - layout.max - 36, 0, height)
+		-- On a phone the words come a little nearer the buttons, for the room.
+		local apart = if layout == COMPACT then 28 else 36
+		more.Size = UDim2.new(1, -textLeft - layout.button - layout.max - apart, 0, height)
 		more.TextXAlignment = Enum.TextXAlignment.Left
 		return Label(more :: any)
 	end

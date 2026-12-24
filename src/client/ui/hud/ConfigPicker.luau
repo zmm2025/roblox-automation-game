@@ -5,11 +5,12 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local HudLayout = require("../HudLayout")
 local Icon = require("../components/Icon")
 local Label = require("../components/Label")
 local New = require("../New")
 local Panel = require("../components/Panel")
-local PickerLayout = require("../PickerLayout")
+local PickerLayout = require("./PickerLayout")
 local Placed = require("./Placed")
 local Pressable = require("../components/Pressable")
 local Props = require("../Props")
@@ -30,10 +31,6 @@ export type Props = {
 	[any]: any,
 }
 
-local BLEED, BAR, TITLE_GAP = PickerLayout.BLEED, PickerLayout.BAR, PickerLayout.TITLE_GAP
--- How wide an item's choice is, with its name, as a share of a plain one.
-local NAMED_WIDTH = 2
-
 local kindOf = Placed.pickerKind
 
 local function current(): number
@@ -44,6 +41,10 @@ end
 return function(props: Props): any
 	local layout = PickerLayout.of(props.compact)
 	local edge = PickerLayout.edge(props.compact)
+	local bar = HudLayout.of(props.compact).bar
+	local function size(): (number, number)
+		return PickerLayout.size(props.compact, kindOf() == "sorter")
+	end
 
 	-- One choice. `face` is what goes on it.
 	local function choice(
@@ -62,7 +63,7 @@ return function(props: Props): any
 		return Pressable({
 			Name = `Choice{config}`,
 			LayoutOrder = order,
-			Size = UDim2.fromOffset(if wide then layout.button * NAMED_WIDTH else layout.button, layout.button),
+			Size = UDim2.fromOffset(if wide then layout.button * layout.named else layout.button, layout.button),
 			radius = layout.button * 0.24,
 			lip = if props.compact then 3 else 5,
 			fill = fill,
@@ -212,7 +213,19 @@ return function(props: Props): any
 		end,
 		padding = layout.pad,
 		Size = function()
-			return UDim2.fromOffset(PickerLayout.size(props.compact, kindOf() or "tube"))
+			return UDim2.fromOffset(size())
+		end,
+		-- Over the middle of the build bar, or as far right of it as it takes to be clear of the tools.
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = function()
+			local shift = Placed.pickerShift(size())
+			local barHeight = bar.tip + bar.tipGap + bar.slotHeight
+			return UDim2.new(
+				0.5,
+				HudLayout.of(props.compact).centreShift + shift,
+				1,
+				-bar.bottom - barHeight - HudLayout.OVER_BAR
+			)
 		end,
 
 		Label({
@@ -226,12 +239,12 @@ return function(props: Props): any
 			Name = "ChoicesBox",
 			radius = 0,
 			sideways = true,
-			thickness = BAR,
+			thickness = PickerLayout.BAR,
 			pad = { left = edge, top = edge, bottom = edge },
-			Position = UDim2.fromOffset(0, layout.title + TITLE_GAP - edge),
+			Position = UDim2.fromOffset(0, layout.title + PickerLayout.TITLE_GAP - edge),
 			-- As far past the right side as the left's outlines go, so that a full row of Tube colours fits without
 			-- scrolling.
-			Size = UDim2.new(1, BLEED - edge, 0, layout.button + edge * 2 + BAR),
+			Size = UDim2.new(1, PickerLayout.BLEED - edge, 0, layout.button + edge * 2 + PickerLayout.BAR),
 			frame = { Name = "Choices" },
 			New("UIListLayout")({
 				FillDirection = Enum.FillDirection.Horizontal,

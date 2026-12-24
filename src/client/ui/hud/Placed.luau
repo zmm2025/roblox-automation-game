@@ -6,8 +6,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local EdgeAim = require("../EdgeAim")
 local HudLayout = require("../HudLayout")
-local PickerLayout = require("../PickerLayout")
+local PickerLayout = require("./PickerLayout")
 local Rail = require("./Rail")
+local CardGoals = require("./CardGoals")
 local Settings = require(ReplicatedStorage.Shared.rules.Settings)
 local Store = require("../../state/Store")
 local Vide = require(ReplicatedStorage.Packages.Vide)
@@ -51,12 +52,33 @@ function Placed.now(): HudLayout.Placed
 			then { left = jump.left, top = jump.top, right = jump.left + jump.width, bottom = jump.top + jump.height }
 			else nil,
 		railButtons = Rail.count(),
+		cardWidth = if Viewport.compact() then CardGoals.needed(Store.buildActive()) else nil,
 		devTab = Viewport.devTab(),
 	})
 end
 
--- Whose choices the picker over the build bar shows: those of the Sorter or Cargo Tube picked. Nil while it is away.
-function Placed.pickerKind(): PickerLayout.Kind?
+-- Where the drawn Done button starts, in design pixels.
+local function doneLeft(): number
+	local size, jump, compact = Viewport.size(), Viewport.jumpButton(), Viewport.compact()
+	local done = HudLayout.hammer(
+		compact,
+		size.X,
+		size.Y,
+		if jump
+			then { left = jump.left, top = jump.top, right = jump.left + jump.width, bottom = jump.top + jump.height }
+			else nil
+	)
+	return done.right - HudLayout.of(compact).hammer
+end
+
+-- How far right of the build bar's middle the choices over it go now, in design pixels: see HudLayout.pickerShift.
+function Placed.pickerShift(wide: number, tall: number): number
+	return HudLayout.pickerShift(Placed.now(), doneLeft(), wide, tall)
+end
+
+-- Whose choices are over the build bar: those of the Sorter ("sorter") or the Cargo Tube ("tube") picked. Nil while
+-- there are none.
+function Placed.pickerKind(): string?
 	local target = Store.buildTarget()
 	if target == nil or not Store.buildActive() or not Settings.isConfigurable(target.typeId) then
 		return nil
@@ -64,11 +86,13 @@ function Placed.pickerKind(): PickerLayout.Kind?
 	return if target.typeId == "sorter" then "sorter" else "tube"
 end
 
--- Where that picker is, while it is up.
+-- Where those choices are, while there are any: for what must keep clear of them.
 function Placed.picker(): HudLayout.Rect?
 	local kind = Placed.pickerKind()
-	local bar = Placed.now().bar
-	return if kind and bar then PickerLayout.rect(Viewport.compact(), kind, bar) else nil
+	if kind == nil then
+		return nil
+	end
+	return HudLayout.picker(Placed.now(), doneLeft(), PickerLayout.size(Viewport.compact(), kind == "sorter"))
 end
 
 -- Where a pointer at the edge of the screen may go now, in design pixels: see EdgeAim.clearOf. Every pointer there asks
@@ -76,6 +100,11 @@ end
 -- has the pointers that go first.
 function Placed.free(gap: number, half: number, taken: { EdgeAim.Taken }?): EdgeAim.Free
 	local now = Placed.now()
+	-- A phone's panel of layers opens over the guide's line, which is away meanwhile.
+	local layers = if Store.layersOpen() then now.layers else nil
+	if layers then
+		now.guide = nil
+	end
 	local size = Viewport.size()
 	local building = Store.buildActive()
 	local jump = Viewport.jumpButton()
@@ -95,6 +124,7 @@ function Placed.free(gap: number, half: number, taken: { EdgeAim.Taken }?): Edge
 		taken = taken,
 		guideWidth = Placed.guideWidth(),
 		buttons = buttons,
+		up = { layers },
 	}, gap, half)
 end
 

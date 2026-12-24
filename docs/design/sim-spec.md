@@ -4,7 +4,7 @@ This document is the authoritative behaviour specification for `src/shared/sim`,
 
 Related docs: [Vision](../vision.md), [Game design](game-design.md), [UX spec](ux-spec.md), [Content v1](content-v1.md), [Runtime architecture](runtime-architecture.md).
 
-`src/shared/sim` is pure Luau, integer-only, deterministic, and uses no Roblox APIs. The server runs it as the source of truth for money; clients run the same module from the same commands purely to draw items. Anything not specified here is the implementer's choice, provided the tests in [Required tests](#9-required-tests) pass.
+`src/shared/sim` is pure Luau, integer-only, deterministic, and uses no Roblox APIs. The server runs it as the source of truth for money; clients run the same module from the same commands, and the same luck for each tick that rolled something, purely to draw items. Anything not specified here is the implementer's choice, provided the tests in [Required tests](#9-required-tests) pass.
 
 ## 1. Space and time
 
@@ -84,7 +84,9 @@ Content data defines recipes with the shape `{machineType, inputs = {{item, n}, 
 - **Progress:** each tick adds the plot's current speed in per-mille (see [Plot modifiers](#5-plot-modifiers)) to the work counter; a craft completes at `ticks x 1000`. Leftover work carries into the next craft if it starts right away. The building's tier scales its speed, whatever the recipe: Level 1 x1, Level 2 x2, Level 3 x4.
 - **Output buffer:** capacity `2` items, or one more than the recipe makes if that is larger, first in first out; pushed to the output target one per tick when accepted.
 - **Variants carry through:** the output's variant is the highest variant among the consumed inputs.
-- **Random outputs (Geode Cracker):** a recipe may list a weighted table instead of fixed outputs. The roll is a hash of `(plotSeed, rollCount)`, where `rollCount` counts every roll on the plot, so every client gets the same result. No building has rolls of its own: each roll is used up in turn by whichever Cracker finishes next, so placing one again never gives another roll. Weights are fixed content data.
+- **Random outputs (Geode Cracker):** a recipe may list a weighted table instead of fixed outputs. The roll is made when the craft starts, which is also when its inputs are used up, and is kept with the craft until it is done. So nobody can see a roll and then choose what to spend on it: a Cracker that is removed, moved or emptied halfway loses its Geode and its roll. The roll is a hash of `(luck, plotSeed, rollCount)`, where `rollCount` counts every roll on the plot. Weights are fixed content data.
+  - **Luck:** a random 32-bit number for each tick, given to `step`. The server draws a new one for every tick and clients are only sent it afterwards, so a client can't know a roll before the server has made it (see [runtime-architecture](runtime-architecture.md#21-tick-loop)). `plotSeed` is no secret there: it is the plot's number, and only keeps two plots from rolling the same on one tick.
+  - **Without luck:** the hash is of `(plotSeed, rollCount)`, so tests and the balance tools get the same rolls every run from a seed. Only a world made as live (`Sim.new(content, true)`), as the server's and clients' are, treats missing luck as not known yet: the roll stays open, and `settle` fills it in when the luck comes. As nothing uses a roll before its craft is done, the plot is then exactly as if it had been known from the start. If the craft is done first, it makes the likeliest item, and `hasGuessed` says that the plot can't be trusted.
 - **Status flags (for the view):** `Working`, `IdleNoInput`, `BlockedOutput` (idle behind a full output buffer), `WrongItem` (idle, with an item it has no use for marked as waiting), and `Paused`. The view also gives an item: the one marked as refused, even while the machine works, or else, for an idle machine, the input it is short of for the recipe it is closest to starting.
 
 ## 4. Selling and counters
@@ -136,7 +138,7 @@ Removing or moving a building deletes the items inside it. The server refunds no
 
 The [simulation README](../../src/shared/sim/README.md) is the reference for every call, command, and type. In short:
 
-- `Sim.new(content)` makes a world that holds plots. `apply` queues a command for a plot, and `step` runs one tick.
+- `Sim.new(content)` makes a world that holds plots. `apply` queues a command for a plot, and `step` runs one tick, with its luck if it has any.
 - `drainStats` returns the counters from [Selling and counters](#4-selling-and-counters).
 - `forEachItem` and `view` give clients what they draw.
 - `snapshot` and `restore` copy a plot's whole state, and `hash` tells whether two copies match. Hashes leave out building ids, which depend on placement order.

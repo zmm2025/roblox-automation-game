@@ -9,6 +9,7 @@ local Codex = require(ReplicatedStorage.Shared.rules.Codex)
 local Content = require(ReplicatedStorage.Shared.content.Content)
 local EventService = require(script.Parent.EventService)
 local FrameProbe = require(script.Parent.Parent.sim.FrameProbe)
+local Fresh = require(script.Parent.Parent.sim.Fresh)
 local Friends = require(script.Parent.Friends)
 local Lookup = require(ReplicatedStorage.Shared.rules.Lookup)
 local Luck = require(ReplicatedStorage.Shared.rules.Luck)
@@ -273,7 +274,7 @@ function LuckService.init()
 			table.insert(waiting, { variant = Content.tuning.firstShiny.variant, isFirst = true, forArrival = true })
 		end
 		fortunes[player] = {
-			clock = Luck.new(math.random(0, 2 ^ 31 - 1)),
+			clock = Luck.new(0, Fresh.number),
 			waiting = waiting,
 			placed = {},
 			dug = {},

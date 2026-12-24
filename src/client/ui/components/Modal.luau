@@ -159,8 +159,6 @@ function Modal.View(props: Props): any
 				return UDim2.new(0.5, 0, 0, fit().middle)
 			end,
 			Size = UDim2.fromOffset(size.width, size.height),
-			-- Stops clicks on the window reaching the backdrop.
-			Active = true,
 			ZIndex = 2,
 			radius = radius,
 			padding = 0,
@@ -172,6 +170,18 @@ function Modal.View(props: Props): any
 				}, function()
 					return if props.present() then Theme.motion.panelIn else Theme.motion.panelOut
 				end),
+			}),
+
+			-- Takes every press on the window that nothing in it takes, which would close it otherwise: a press goes
+			-- through a Frame to a button behind it, whatever the Frame's `Active` says, as that only keeps input from the
+			-- 3D world. Under all there is in the window, so its buttons and lists work as they would without it.
+			New("TextButton")({
+				Name = "Stop",
+				BackgroundTransparency = 1,
+				Size = UDim2.fromScale(1, 1),
+				Text = "",
+				Selectable = false,
+				ZIndex = 0,
 			}),
 
 			New("Frame")({

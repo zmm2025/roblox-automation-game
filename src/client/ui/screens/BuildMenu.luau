@@ -21,7 +21,7 @@ local Wording = require("../Wording")
 local GROUPS = { "production", "logistics", "special" }
 
 local REGULAR = { width = 132, height = 150, gap = 14, icon = 70, name = 18, cost = 22, heading = 26, padding = 22 }
-local COMPACT = { width = 92, height = 100, gap = 8, icon = 44, name = 12, cost = 15, heading = 17, padding = 12 }
+local COMPACT = { width = 92, height = 100, gap = 8, icon = 44, name = 13, cost = 15, heading = 17, padding = 12 }
 
 return function(): any
 	local layout = if Vide.untrack(Viewport.compact) then COMPACT else REGULAR
