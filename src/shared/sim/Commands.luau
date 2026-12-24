@@ -110,7 +110,8 @@ local function digSame(a: Model.Station, b: Model.Station): boolean
 end
 
 -- Empties a building and puts it down again, keeping what isn't an item. A variant due on a drill is for the ore it was
--- on: it stays with its item on the same ore, and is lost on another, or a player could carry it to a dearer one.
+-- on: it stays with its item on the same ore, and is dropped from the drill on another, or a player could choose a dearer
+-- one for it. Finding another drill for a variant that its player was told of is up to the server.
 local function resettle(plot: Plot, building: Building)
 	local before = building.station
 	Model.settle(plot, building)
