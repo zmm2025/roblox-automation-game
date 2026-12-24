@@ -74,7 +74,10 @@ local function hearResult(message: any)
 	elseif message.ok then
 		Cues.play("BlueprintBuild")
 		Store.toast(
-			Text.fill(words.done, { count = message.changes, cash = NumberFormat.cash(message.cash) }),
+			Text.fill(
+				words.done,
+				{ count = NumberFormat.commas(message.changes), cash = NumberFormat.cash(message.cash) }
+			),
 			"success",
 			"copy"
 		)

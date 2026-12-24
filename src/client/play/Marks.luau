@@ -27,7 +27,7 @@ export type Mark = {
 	beam: Beam,
 	light: PointLight,
 	label: TextLabel,
-	icon: ImageLabel?,
+	icon: Frame?,
 	billboard: BillboardGui,
 	-- When its word came up, by os.clock.
 	since: number,
@@ -258,18 +258,26 @@ local function newMark(name: string, color: Color3, text: string, icon: string?,
 	label.Parent = pill
 	if icon then
 		local picture = Icons.get(icon)
+		-- A square for it, with what the picture draws centred there.
+		local square = Instance.new("Frame")
+		square.Name = "Icon"
+		square.BackgroundTransparency = 1
+		square.AnchorPoint = Vector2.new(0, 0.5)
+		square.Position = UDim2.fromScale(0.03, 0.5)
+		square.Size = UDim2.fromScale(ICON_SHARE, ICON_SHARE)
+		square.SizeConstraint = Enum.SizeConstraint.RelativeYY
 		local art = Instance.new("ImageLabel")
-		art.Name = "Icon"
+		art.Name = "Picture"
 		art.BackgroundTransparency = 1
-		art.AnchorPoint = Vector2.new(0, 0.5)
-		art.Position = UDim2.fromScale(0.03, 0.5)
-		art.Size = UDim2.fromScale(ICON_SHARE, ICON_SHARE)
-		art.SizeConstraint = Enum.SizeConstraint.RelativeYY
+		art.AnchorPoint = Vector2.new(0.5, 0.5)
+		art.Position = Icons.centred(icon, 1)
+		art.Size = UDim2.fromScale(1, 1)
 		art.Image = picture.Image
 		art.ImageRectOffset = picture.ImageRectOffset
 		art.ImageRectSize = picture.ImageRectSize
 		art.ScaleType = Enum.ScaleType.Fit
-		art.Parent = pill
+		art.Parent = square
+		square.Parent = pill
 		label.AnchorPoint = Vector2.new(1, 0.5)
 		label.Position = UDim2.fromScale(0.96, 0.5)
 		label.Size = UDim2.fromScale(0.78, 0.74)
@@ -286,7 +294,7 @@ local function newMark(name: string, color: Color3, text: string, icon: string?,
 		beam = beam,
 		light = light,
 		label = label,
-		icon = pill:FindFirstChild("Icon") :: ImageLabel?,
+		icon = pill:FindFirstChild("Icon") :: Frame?,
 		billboard = billboard,
 		since = os.clock(),
 		sparks = sparks,

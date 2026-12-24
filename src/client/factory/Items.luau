@@ -340,6 +340,10 @@ local function drop(record: Record)
 	if record.part2 then
 		record.part2.CFrame = HIDDEN
 	end
+	-- A spare can wait a long time to be used again, and mustn't keep the plot it was on until then: a plot that is sent
+	-- again is a new one, with a whole copy of the factory behind its lanes.
+	record.plot = nil :: any
+	record.lane = nil :: any
 	table.insert(record.kind.spare, record)
 end
 

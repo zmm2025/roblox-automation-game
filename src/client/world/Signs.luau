@@ -6,7 +6,7 @@
 --
 -- Signs are part of the world: whatever stands in front of one hides it, and a machine's status badge always wins over
 -- a sign, both in what is drawn on top and in where it goes when the two would overlap on the screen (see WorldLabels).
--- So a sign never sits across a machine and reads as that machine's label.
+-- So a sign never sits across a machine and reads as that machine's label. While a camera scene plays there are none.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -68,6 +68,8 @@ local signs: { Sign } = {}
 local padSign: PadSign? = nil
 local rimPad: BasePart? = nil
 local lookedAt = -math.huge
+-- Whether a camera scene has them all down.
+local isHidden = false
 
 local function newSign(): Sign
 	local anchor = Instance.new("Attachment")
@@ -231,6 +233,14 @@ local function rimPadTop(): Vector3?
 	return if rimPad then rimPad.Position + Vector3.yAxis * RIM_PAD_HEIGHT else nil
 end
 
+-- Takes every sign down.
+local function hide()
+	showPad(nil, {})
+	for _, sign in signs do
+		sign.gui.Enabled = false
+	end
+end
+
 local function look()
 	local shown = 0
 	local plotIndex = SimClient.localPlot()
@@ -292,8 +302,16 @@ function Signs.start()
 	folder.Name = "Signs"
 	folder.Parent = workspace
 	RunService.Heartbeat:Connect(FrameProbe.wrap("world.Signs", function()
+		if Store.cinematic() then
+			if not isHidden then
+				isHidden = true
+				hide()
+			end
+			return
+		end
 		local now = os.clock()
-		if now - lookedAt >= LOOK_SECONDS then
+		if isHidden or now - lookedAt >= LOOK_SECONDS then
+			isHidden = false
 			lookedAt = now
 			look()
 		end

@@ -4,14 +4,19 @@
 #   <process id> owner      a Studio on the owner's desktop
 #   <process id> unknown    a Studio that has not said which desktop it is on. Treat it as the owner's.
 #
+# A Studio that was started a moment ago by a hidden one, as the server and clients of a multiplayer test are, counts as
+# hidden before it says so itself: Windows puts a program on the desktop of the one that started it.
+#
 # With -Answers, each line also ends in answering, hung (its window left a message unanswered for 5 seconds, or Windows
 # already counts it as not responding) or silent (it has no window to ask). Nothing here changes Studio in any way.
 #
 # desktop.mjs is the one caller for scripts; audio.ps1 and window.ps1 run it directly.
-param([switch] $Answers)
+#
+# -Program and -Hidden are for the tests of guard.ps1, which ask this about programs of their own.
+param([switch] $Answers, [string] $Program = 'RobloxStudioBeta', [string] $Hidden = 'DeepbeltStudio')
 
 $ErrorActionPreference = 'Stop'
-if (-not (Get-Process RobloxStudioBeta -ErrorAction SilentlyContinue)) { return }
+if (-not (Get-Process $Program -ErrorAction SilentlyContinue)) { return }
 
 if (-not ('StudioDesktop' -as [type])) {
 	Add-Type @'
@@ -37,7 +42,11 @@ public static class StudioDesktop {
 	[DllImport("user32.dll")]
 	static extern IntPtr SendMessageTimeout(IntPtr window, uint message, IntPtr a, IntPtr b, uint flags, uint wait, out IntPtr result);
 
-	const string Hidden = "DeepbeltStudio";
+	[StructLayout(LayoutKind.Sequential)] struct Basics { public IntPtr Exit, Block, Affinity, Priority, Id, Parent; }
+	[DllImport("ntdll.dll")]
+	static extern int NtQueryInformationProcess(IntPtr process, int what, ref Basics basics, int size, out int needed);
+
+	static string Program, Hidden;
 	// How long a window may take to answer: the time after which Windows itself calls a program not responding.
 	const uint AnswerMs = 5000;
 
@@ -55,6 +64,24 @@ public static class StudioDesktop {
 			if (name.ToString() == "Default") return "owner";
 		}
 		return "unknown";
+	}
+
+	// Whether the program that started a Studio is a Studio on the hidden desktop, and still runs.
+	static bool IsFromHidden(Process studio) {
+		Basics basics = new Basics();
+		int needed;
+		try {
+			if (NtQueryInformationProcess(studio.Handle, 0, ref basics, Marshal.SizeOf(typeof(Basics)), out needed) != 0) return false;
+			using (Process parent = Process.GetProcessById(basics.Parent.ToInt32())) {
+				// Windows gives the id of a program that has ended to another one, which is then the younger of the two.
+				return parent.ProcessName == studio.ProcessName && parent.StartTime <= studio.StartTime && Whose(parent) == "hidden";
+			}
+		} catch (ArgumentException) {
+			return false;
+		} catch (InvalidOperationException) {
+			// One of the two ended while it was being looked at.
+			return false;
+		}
 	}
 
 	// Asks the biggest window a program has on a desktop to answer an empty message.
@@ -79,11 +106,13 @@ public static class StudioDesktop {
 		return IsWindow(best) ? "hung" : "silent";
 	}
 
-	public static List<string> Find(bool answers) {
+	public static List<string> Find(bool answers, string program, string hiddenDesktop) {
+		Program = program;
+		Hidden = hiddenDesktop;
 		// Stays open until this script's process ends. Zero when nothing runs on it, which is fine.
 		IntPtr hidden = OpenDesktop(Hidden, 0, false, 0x10000000);
 		List<string> lines = new List<string>();
-		foreach (Process studio in Process.GetProcessesByName("RobloxStudioBeta")) {
+		foreach (Process studio in Process.GetProcessesByName(Program)) {
 			using (studio) {
 				string whose = "unknown";
 				try {
@@ -94,6 +123,7 @@ public static class StudioDesktop {
 						if (studio.HasExited) break;
 						if (hidden == IntPtr.Zero) hidden = OpenDesktop(Hidden, 0, false, 0x10000000);
 						whose = Whose(studio);
+						if (whose == "unknown" && IsFromHidden(studio)) whose = "hidden";
 					}
 					if (studio.HasExited) continue;
 				} catch (InvalidOperationException) {
@@ -110,4 +140,4 @@ public static class StudioDesktop {
 }
 '@
 }
-[StudioDesktop]::Find($Answers)
+[StudioDesktop]::Find($Answers, $Program, $Hidden)

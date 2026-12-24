@@ -579,6 +579,17 @@ local function bottleneckTip(plotIndex: number, preview: Preview.Preview, floor:
 	return found, values
 end
 
+local lookForBottleneck = Bottleneck.looker()
+
+-- The same, looked for once a second, and at once when something is built, the player goes to another floor or a Splitter
+-- is unlocked.
+local function bottleneckNow(now: number, plotIndex: number, preview: Preview.Preview, floor: number): (string?, Values)
+	local key = `{plotIndex} {floor} {Store.unlocks().splitter == true} {builtKey(preview)}`
+	return lookForBottleneck(now, key, function()
+		return bottleneckTip(plotIndex, preview, floor)
+	end)
+end
+
 -- The first building of a kind on a floor, or anywhere.
 local function firstOf(preview: Preview.Preview, typeId: string, floor: number?): Preview.Building?
 	local found: Preview.Building? = nil
@@ -842,7 +853,7 @@ end
 local function pickTip(now: number, plotIndex: number, preview: Preview.Preview, step: Steps.Step?): (string?, Values?)
 	local _, standingOn = Aim.standing()
 	if standingOn then
-		local advice, values = bottleneckTip(plotIndex, preview, standingOn)
+		local advice, values = bottleneckNow(now, plotIndex, preview, standingOn)
 		if advice then
 			return advice, values
 		end

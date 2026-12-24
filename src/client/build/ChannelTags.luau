@@ -70,6 +70,8 @@ local function tagAt(index: number): Tag
 	local dot = Instance.new("ImageLabel")
 	dot.Name = "Dot"
 	dot.BackgroundTransparency = 1
+	dot.AnchorPoint = Vector2.new(0.5, 0.5)
+	dot.Position = Icons.centred("cargo_channel_dot", 1)
 	dot.Size = UDim2.fromScale(1, 1)
 	dot.Image = art.Image
 	dot.ImageRectOffset = art.ImageRectOffset

@@ -45,6 +45,12 @@ function Shapes.cylinder(parent: Instance, cframe: CFrame, diameter: number, hei
 	return part
 end
 
+function Shapes.wedge(parent: Instance, cframe: CFrame, size: Vector3, look: Look): WedgePart
+	local part = Instance.new("WedgePart")
+	finish(part, parent, cframe, size, look)
+	return part
+end
+
 -- A pointed spike growing out of `base` along `direction`.
 function Shapes.spike(
 	parent: Instance,

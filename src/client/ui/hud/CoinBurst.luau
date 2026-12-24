@@ -1,8 +1,9 @@
 --!strict
 -- Coins that fly to the cash: from the order card when an order is finished, and from wherever Store.coins says, which
 -- can also send Sparks to another anchor. And ore that flies from the player into the bag as it is mined by hand. They
--- fly over the HUD, except while a screen is open: then they fly under it, so that nothing crosses the screen's panel,
--- and those that were already flying over it aren't drawn until it closes.
+-- fly over the HUD and under the cards at the bottom of the screen (App puts them in that order), except while a screen
+-- is open: then they fly under it, so that nothing crosses the screen's panel, and those that were already flying over
+-- it aren't drawn until it closes.
 -- `CoinBurst.Over` goes in the overlay's ScalingRoot and `CoinBurst.Under` in the HUD's.
 
 local Players = game:GetService("Players")

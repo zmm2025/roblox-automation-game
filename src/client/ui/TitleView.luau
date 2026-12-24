@@ -373,6 +373,7 @@ return function(props: Props): any
 		})
 	end
 
+	-- clip: as big as the screen, and nothing with an outline reaches its edge.
 	local content: CanvasGroup = New("CanvasGroup")({
 		Name = "Content",
 		BackgroundTransparency = 1,

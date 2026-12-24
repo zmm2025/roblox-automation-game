@@ -10,6 +10,7 @@ local Anchors = require("../Anchors")
 local Icon = require("../components/Icon")
 local Motion = require("../Motion")
 local New = require("../New")
+local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
 local ProgressBar = require("../components/ProgressBar")
 local Props = require("../Props")
 local Shape = require("../components/Shape")
@@ -75,7 +76,10 @@ return function(props: Props): any
 			text = function()
 				local backpack = Store.backpack()
 				local template = if isFull() then Strings.hud.bag.full else Strings.hud.bag.count
-				return Text.fill(template, { count = backpack.count, target = backpack.capacity })
+				return Text.fill(template, {
+					count = NumberFormat.commas(backpack.count),
+					target = NumberFormat.commas(backpack.capacity),
+				})
 			end,
 		}),
 	}))

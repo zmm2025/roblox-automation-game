@@ -340,6 +340,7 @@ local function surface(part: BasePart, middle: Vector3): SurfaceGui
 	gui.LightInfluence = 0
 	gui.MaxDistance = MOST_STUDS
 	gui.ResetOnSpawn = false
+	-- clip: the board's padding is wider than the outlines on it.
 	gui.ClipsDescendants = true
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	return gui

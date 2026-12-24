@@ -5,12 +5,13 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { TOLERANCE, describe, findFaults } from "./align.mjs";
+import { TOLERANCE, describe, describeCovered, describeCuts, findCovered, findCuts, findFaults, read } from "./align.mjs";
 import { StudioError } from "./client.mjs";
 import { LeftAloneError, leaveOwnersStudioAlone } from "./desktop.mjs";
 import { runHold, stopHold } from "./hold.mjs";
 import { saveImage } from "./image.mjs";
 import { keyActions, mouseActions, navigationTarget } from "./input.mjs";
+import { runMultiplayerTest } from "./multiplayer.mjs";
 import { killStudio, moveWindow } from "./process.mjs";
 import { StudioSession, startOn } from "./session.mjs";
 
@@ -32,8 +33,8 @@ const USAGE = `usage: node tools/studio/cli.mjs <command> [--studio <id|name>] [
   window park | status                    where Studio's window is; park gives a hidden one its size again
   call <tool> [<JSON> | @file | -]        call any Studio tool
   tools                                   list Studio's tools
-  test-multiplayer --players N [--args <JSON | @file>]
-  align [--tolerance <px>] [--out <file.json>]  list icons and labels off the centre line they should share
+  test-multiplayer --players N [--args <JSON | @file>] [--title]
+  align [--tolerance <px>] [--out <file.json>]  list icons and labels off their centre line, and outlines cut off
 
 While a Studio is on the owner's screen, only studios, state, tools, console and window status do anything. The rest
 leave it alone and exit with code 4.
@@ -115,15 +116,6 @@ async function skipTitle(session) {
 	}
 	throw new StudioError(`Could not skip the title: ${last?.message ?? "no answer"}`);
 }
-
-// Runs inside Studio. JSON keeps the arguments and result readable on both sides.
-const multiplayerScript = (players, argsJson) => `
-local HttpService = game:GetService("HttpService")
-local args = HttpService:JSONDecode(${JSON.stringify(argsJson)})
-local ok, result = pcall(function()
-	return game:GetService("StudioTestService"):ExecuteMultiplayerTestAsync(${players}, args)
-end)
-return HttpService:JSONEncode({ ok = ok, result = if ok then result else tostring(result) })`;
 
 // A command does nothing while a Studio is on the owner's screen, unless it says it only reads. One with connect:
 // false has no session to see to that, so it checks for itself.
@@ -274,12 +266,16 @@ const commands = {
 	align: {
 		run: async (session, words, flags) => {
 			const script = readFileSync(fileURLToPath(new URL("./align.luau", import.meta.url)), "utf8");
-			const measured = JSON.parse(await session.luau(script, "Client"));
+			const measured = read(await session.luau(script, "Client"));
 			if (flags.out) writeFileSync(flags.out, JSON.stringify(measured, null, "\t"));
 			const tolerance = flags.tolerance === undefined ? TOLERANCE : positiveNumber(flags.tolerance, "--tolerance");
 			const result = findFaults(measured, tolerance);
 			console.log(describe(result));
-			if (result.faults.length > 0) process.exitCode = 1;
+			const cuts = findCuts(measured);
+			console.log(describeCuts(cuts, measured.outlines));
+			const covered = findCovered(measured);
+			console.log(describeCovered(covered, measured.outlines));
+			if (result.faults.length + cuts.length + covered.length > 0) process.exitCode = 1;
 		},
 	},
 
@@ -288,10 +284,9 @@ const commands = {
 			if (!flags.players) throw new UsageError("test-multiplayer needs --players N.");
 			const players = Math.floor(positiveNumber(flags.players, "--players"));
 			const args = flags.args === undefined ? {} : readJson(flags.args);
-			const code = multiplayerScript(players, JSON.stringify(args));
-			const result = JSON.parse(await session.luau(code, "Edit", Math.max(session.callTimeoutMs, 600000)));
-			if (!result.ok) throw new StudioError(result.result);
-			console.log(JSON.stringify(result.result ?? null, null, 2));
+			const testMs = flags.timeout === undefined ? undefined : positiveNumber(flags.timeout, "--timeout");
+			const result = await runMultiplayerTest(session, players, args, { title: flags.title, testMs });
+			console.log(JSON.stringify(result, null, 2));
 		},
 	},
 };
@@ -314,7 +309,8 @@ async function main() {
 		studio: flags.studio,
 		select: command.select !== false,
 		ownersToo: command.reads === true,
-		...(flags.timeout && { callTimeoutMs: positiveNumber(flags.timeout, "--timeout") }),
+		// For a multiplayer test it is the longest the test may take, not one call.
+		...(flags.timeout && name !== "test-multiplayer" && { callTimeoutMs: positiveNumber(flags.timeout, "--timeout") }),
 	});
 	try {
 		await command.run(session, words, flags);
