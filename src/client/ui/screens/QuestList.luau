@@ -13,6 +13,7 @@ local Label = require("../components/Label")
 local New = require("../New")
 local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
 local Pressable = require("../components/Pressable")
+local Progress = require(ReplicatedStorage.Shared.rules.Progress)
 local ProgressBar = require("../components/ProgressBar")
 local Shape = require("../components/Shape")
 local Store = require("../../state/Store")
@@ -43,14 +44,12 @@ local function goalCount(goal: any): string
 		else Text.fill(words.count, { count = count })
 end
 
--- The icons of what a quest unlocks. A Recore is only said where the layer under stays shut, so it isn't here.
+-- The icons of what a quest unlocks: the layer under, or the Recore while that layer stays shut.
 local function rewardIcons(quest: any): { string }
 	local icons = {}
-	for _, unlock in quest.unlocks do
-		if unlock.kind ~= "recore" then
-			local _, icon = Wording.reward(Wording.rewardKey(unlock))
-			table.insert(icons, icon)
-		end
+	for _, unlock in Progress.unlocksOf(quest, Store.recore().count) do
+		local _, icon = Wording.reward(Wording.rewardKey(unlock))
+		table.insert(icons, icon)
 	end
 	return icons
 end
@@ -104,8 +103,8 @@ return function(): any
 	local function row(layer: number, number: number, quest: any): any
 		local state = stateOf(layer, number)
 		local order = Store.order()
-		-- One goal a quest.
-		local goals = { quest.goal }
+		-- One goal a quest. It asks for less on a layer cleared before a Recore.
+		local goals = { Progress.goalOf(layer, number, Store.recore().cleared) }
 		local fill = if state == "now"
 			then Theme.fills.gold
 			elseif state == "done" then Theme.fills.panelDeep
@@ -284,6 +283,7 @@ return function(): any
 				-- Redrawn as the quests move on.
 				Store.quest()
 				Store.order()
+				Store.recore()
 				local rows = {}
 				local quests: { any } = Content.quests[layer] or {}
 				for number, quest in quests do
