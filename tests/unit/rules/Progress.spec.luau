@@ -298,10 +298,27 @@ describe("applySales", function()
 		expect(Progress.readyLayer(state)).toBe(nil)
 
 		-- Doing it again pays nothing more, and leaves the Beacon as it was.
-		state.beacon = 3
-		state.layers[6] = { quest = lastOf(6), sold = 0 }
-		events = finish(state)
-		expect(events[#events]).toEqual({ kind = "Finale", sparks = 0, beacon = 3 })
+		for beacon = 1, 3 do
+			state.beacon = beacon
+			state.layers[6] = { quest = lastOf(6), sold = 0 }
+			events = finish(state)
+			expect(events[#events]).toEqual({ kind = "Finale", sparks = 0, beacon = beacon })
+		end
+	end)
+
+	it("lets the Collection add to luck once layer 2 says so, and not before", function()
+		local quest = 0
+		for number, one in Content.quests[2] do
+			for _, entry in one.unlocks do
+				if entry.kind == "codexLuck" then
+					quest = number
+				end
+			end
+		end
+		expect(quest > 0).toBe(true)
+		expect(Progress.new().codexLuck).toBe(false)
+		expect(reach(2, quest).codexLuck).toBe(false)
+		expect(reach(2, quest + 1).codexLuck).toBe(true)
 	end)
 
 	it("unlocks recipes and more Hyper Veins", function()
@@ -412,6 +429,24 @@ describe("refit", function()
 		expect(state.layers[1].quest).toBe(4)
 		expect(state.layers[1].sold).toBe(0)
 		expect((state.layers[1] :: any).part).toBe(nil)
+	end)
+
+	it("leaves a player on their first quest there", function()
+		local state = Progress.new()
+		expect(Progress.refit(state, { 7 })).toEqual({})
+		expect(state.layers[1].quest).toBe(1)
+		expect(state.buildings).toEqual({})
+	end)
+
+	it("doesn't light the Star Beacon by itself, or change one that is lit", function()
+		for _, beacon in { 0, 4 } do
+			local state = reach(6, 1)
+			state.beacon = beacon
+			state.layers[6] = { quest = lastOf(6) + 1, sold = 0 }
+			Progress.refit(state, { 1, 1, 1, 1, 1, lastOf(6) })
+			expect(Progress.isLayerDone(state, 6)).toBe(true)
+			expect(state.beacon).toBe(beacon)
+		end
 	end)
 
 	it("keeps a layer that was done, done", function()

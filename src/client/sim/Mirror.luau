@@ -10,6 +10,9 @@ local Types = require(ReplicatedStorage.Shared.sim.Types)
 local STEPS = SyncConfig.STEPS
 -- Further behind than this many ticks is far behind.
 local FAR = 6
+-- How many ticks to remember that commands ran on. A hash that matches says the same of every tick before it, and there
+-- is one for each half of these.
+local KEEP_TICKS = 2 * SyncConfig.HASH_TICKS
 
 local Mirror = {}
 Mirror.__index = Mirror
@@ -30,12 +33,16 @@ export type Mirror = typeof(setmetatable(
 		tick: number?,
 		-- The tick that its last snapshot was of.
 		loadedAt: number,
+		-- Everything the server did up to this tick is in here: a snapshot brought it, or a hash matched. And the ticks
+		-- since then that ran with their commands.
+		rightAt: number,
+		ran: { [number]: boolean },
 		-- What to run on ticks to come, and what the server's hashes were.
 		commands: { [number]: { Types.Command } },
 		hashes: { [number]: number },
 		-- What the server rolled with on ticks to come.
 		lucks: { [number]: number },
-		-- The latest tick that commands or luck came for. They come in order.
+		-- The latest tick that commands, luck or a snapshot came for. They come in order.
 		heard: number,
 		-- A snapshot to switch to when its tick comes.
 		fresh: { tick: number, data: buffer }?,
@@ -57,6 +64,8 @@ function Mirror.new(world: Sim.World, plotIndex: number, listener: Listener): Mi
 		listener = listener,
 		tick = nil :: number?,
 		loadedAt = 0,
+		rightAt = 0,
+		ran = {},
 		commands = {},
 		hashes = {},
 		lucks = {},
@@ -82,6 +91,8 @@ local function load(self: Mirror, tick: number, data: buffer)
 	self.world:restore(self.plotIndex, data)
 	self.tick = tick
 	self.loadedAt = tick
+	self.rightAt = tick
+	table.clear(self.ran)
 	self.fresh = nil
 	self.fastForward = true
 	self.outOfStep = false
@@ -100,6 +111,8 @@ local function check(self: Mirror, tick: number, hash: number)
 	self.lastCheck = { tick = tick, server = hash, mine = mine }
 	if mine == hash then
 		self.matches += 1
+		self.rightAt = tick
+		forget(self.ran, tick)
 	elseif not self.outOfStep then
 		self.mismatches += 1
 		self.outOfStep = true
@@ -108,6 +121,8 @@ end
 
 -- Takes the plot's state at the end of a tick.
 function Mirror.hearSnapshot(self: Mirror, tick: number, data: buffer)
+	-- The luck of every tick before it was sent first.
+	self.heard = math.max(self.heard, tick)
 	local ahead = tick - (self.tick or tick)
 	-- Further on than any delay, and this copy has fallen behind.
 	if ahead <= 0 or ahead > SyncConfig.DELAY.slowest then
@@ -165,6 +180,8 @@ local function runTick(self: Mirror, tick: number)
 		for _, command in commands do
 			world:apply(plotIndex, command)
 		end
+		self.ran[tick] = true
+		forget(self.ran, tick - KEEP_TICKS)
 	end
 	world:stepPlot(plotIndex, self.lucks[tick])
 	self.lucks[tick] = nil
@@ -199,6 +216,12 @@ local function isWaiting(self: Mirror, tick: number, target: number): boolean
 	local open = tick - (world:tick(plotIndex) - (world:firstOpen(plotIndex) :: number))
 	-- The server has gone past that tick without a word of it: it rolled nothing then, so this copy is wrong.
 	return self.heard <= open
+end
+
+-- Whether this copy has what the server did on a tick. It may have run the tick before its commands came, and then it
+-- doesn't until a snapshot brings it. Nor does it while the tick waits for luck: it runs, commands and all, only then.
+function Mirror.hasRun(self: Mirror, tick: number): boolean
+	return self.tick ~= nil and not self.outOfStep and (tick <= self.rightAt or self.ran[tick] == true)
 end
 
 -- Runs towards a tick, for one frame.

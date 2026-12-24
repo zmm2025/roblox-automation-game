@@ -23,8 +23,9 @@ return {
 	strip = Vide.source(table.freeze({ left = 164, right = 1280, height = 58 }) :: Strip),
 	-- Where Roblox's jump button is, or nil when there isn't one.
 	jumpButton = Vide.source(nil :: Area?),
-	-- The window of the screen that's open, if it is one of Modal's: whose it is, and where its top edge is.
-	panel = Vide.source(nil :: { owner: any, top: number }?),
+	-- The window of the screen that's open, if it is one of Modal's: whose it is, where its top edge is, outline and all,
+	-- and the top left corner of its close button, which stands a little over that edge.
+	panel = Vide.source(nil :: { owner: any, top: number, close: { left: number, top: number } }?),
 	-- Studio's Dev tab, while it shows in the top bar, in design pixels: see DevLayout.
 	devTab = Vide.source(nil :: { left: number, top: number, right: number, bottom: number }?),
 	-- The screen's size in pixels.

@@ -634,6 +634,20 @@ describe("status", function()
 		expect((world:view(1, simkit.id(world, 4, 4)))).toBe("IdleNoInput")
 	end)
 
+	it("names the input of what it made last, out of several that take what it holds", function()
+		for _, last in { "prism_ore", "glowglass" } do
+			local world = simkit.world(Content, { put("assembler", 4, 4, S) })
+			feed(world, 4, 4, "prism_lens")
+			feed(world, 4, 4, last)
+			simkit.steps(world, 400)
+			feed(world, 4, 4, "prism_lens")
+			world:step()
+			local status, _, _, _, item = world:view(1, simkit.id(world, 4, 4))
+			expect(status).toBe("IdleNoInput")
+			expect(item).toBe(last)
+		end
+	end)
+
 	it("names what it can't use while it works on something else", function()
 		local nodes = { { x = 4, z = 4, item = "ore" }, { x = 12, z = 0, item = "geode" } }
 		local layout = join(

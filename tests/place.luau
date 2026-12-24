@@ -377,6 +377,10 @@ export type Options = {
 	disk: any?,
 	-- Keeps saves in these data stores instead, with ProfileStore. See tests/cloud.
 	cloud: any?,
+	-- How long a save in memory takes to come when a player joins, in seconds.
+	loadSeconds: number?,
+	-- The UserIds of players who are here before the server's scripts have started.
+	early: { number }?,
 	-- Leaves out the server's warnings.
 	quiet: boolean?,
 	-- Starts math.random on the server and each client. The same seed gives the same game every run.
@@ -444,6 +448,8 @@ export type Session = typeof(setmetatable(
 		-- What to call when the server shuts down.
 		closers: { () -> () },
 		players: { Player },
+		-- Whether the server's scripts have started.
+		isOpen: boolean,
 		-- Requires a script on the server.
 		server: (path: string) -> any,
 		-- Opens plots to players.
@@ -483,6 +489,7 @@ function place.start(options: Options?): Session
 		task = nil :: any,
 		closers = {},
 		players = {},
+		isOpen = false,
 		server = nil :: any,
 		plots = nil :: any,
 		heartbeat = newSignal(),
@@ -635,7 +642,15 @@ function place.start(options: Options?): Session
 	else
 		stubs["src/server/save/Saves.luau"] = {
 			choose = function()
-				return session.server("src/server/save/MemorySaves").new({ disk = session.options.disk })
+				local keeper = session.server("src/server/save/MemorySaves").new({ disk = session.options.disk })
+				local open, seconds = keeper.open, session.options.loadSeconds
+				if seconds then
+					keeper.open = function(...)
+						session.task.wait(seconds)
+						return open(...)
+					end
+				end
+				return keeper
 			end,
 		}
 	end
@@ -664,11 +679,20 @@ function place.start(options: Options?): Session
 			table.insert(scripts, session.server(`src/server/play/{name}`))
 		end
 	end
+	local early: { number } = session.options.early or {}
+	for _, userId in early do
+		session:join(userId)
+	end
 	for _, service in scripts do
 		service.init()
 	end
 	for _, service in scripts do
 		service.start()
+	end
+	-- Plots are given out once everything has started.
+	session.isOpen = true
+	for _, player in session.players do
+		plotService.assign(player)
 	end
 	return session
 end
@@ -768,7 +792,9 @@ function Session.join(self: Session, userId: number?): Player
 
 	table.insert(self.players, player)
 	self.playersService.PlayerAdded:Fire(player)
-	self.plots.assign(player)
+	if self.isOpen then
+		self.plots.assign(player)
+	end
 	return player
 end
 

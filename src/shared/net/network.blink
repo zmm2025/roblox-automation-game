@@ -430,7 +430,8 @@ event Arrived {
 
 -- Something to mine that an event brought: a meteor on a plot's floor or a public ledge, or the Giant Geode. `plot` is
 -- 0 for a ledge or the Top Level, and `floor` is 0 on the Top Level. `left` is the hits it still takes, and `size` how
--- big it is across, in studs. `mini` marks a new player's own meteor, which came without an event.
+-- big it is across, in studs. `mini` marks a new player's own meteor, which came without an event. `endsAt` is when it
+-- goes if it isn't mined out, on workspace:GetServerTimeNow(), or 0 if it doesn't.
 -- Someone who hit the Giant Geode, by UserId, and where they stood, in whole studs.
 struct Hitter { user: f64, x: i16, y: i16, z: i16 }
 
@@ -445,7 +446,8 @@ struct Strike {
 	item: string(..32),
 	left: u16,
 	needed: u16,
-	mini: boolean
+	mini: boolean,
+	endsAt: f64
 }
 
 -- What is going on in the server. Times are on workspace:GetServerTimeNow().

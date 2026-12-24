@@ -163,6 +163,75 @@ describe("a tick's luck", function()
 		expect(mirror.tick).toBe(6)
 	end)
 
+	-- Runs a copy until its next tick waits for luck. Returns the last tick it ran, and what the server sent of each.
+	local function hold(set: any): (number, { Tick })
+		local mirror = set.mirror
+		local sent: { Tick } = {}
+		for tick = 1, 8 do
+			sent[tick] = set.tick()
+			mirror:advance(tick)
+		end
+		expect(mirror.tick < 8).toBe(true)
+		expect(mirror.outOfStep).toBe(false)
+		return mirror.tick, sent
+	end
+
+	it("holds back the ticks after it, which count as run only once they are", function()
+		local set = begin(3)
+		local mirror = set.mirror
+		local at, sent = hold(set)
+		local drill = set.client:buildingAt(PLOT, 1, 11, 16).id
+		local function expectPaused(paused: boolean)
+			expect(mirror:hasRun(at + 1)).toBe(paused)
+			expect(set.client:building(PLOT, drill).paused).toBe(paused)
+		end
+		for _ = 1, 5 do
+			mirror:advance(8)
+			expect(mirror.tick).toBe(at)
+			expectPaused(false)
+		end
+		-- It all comes at once, in the order it was sent, and a frame goes by before the plot runs on.
+		for tick = 1, at do
+			if sent[tick].luck then
+				mirror:hearLuck(tick, sent[tick].luck :: number)
+			end
+		end
+		mirror:hearCommands(at + 1, { { kind = "Pause", id = drill, paused = true } })
+		expectPaused(false)
+		mirror:advance(at + 1)
+		expect(mirror.tick).toBe(at + 1)
+		expectPaused(true)
+		expect(mirror.outOfStep).toBe(false)
+	end)
+
+	it("is forgotten along with the ticks that ran, when a snapshot brings the rolls", function()
+		local set = begin(3)
+		local mirror = set.mirror
+		mirror:hearCommands(1, { { kind = "SetSpeed", permille = 1000 } })
+		local at = hold(set)
+		expect(mirror.ran[1]).toBe(true)
+		-- The server's plot at the end of tick 8, which it is as far as.
+		mirror:hearSnapshot(8, set.server:snapshot(PLOT))
+		mirror:advance(at + 1)
+		-- With that on its way there is nothing left to wait for.
+		expect(mirror.tick).toBe(at + 1)
+		mirror:hearLuck(9, 1)
+		for _ = 1, 5 do
+			mirror:advance(8)
+		end
+		expect(mirror.tick).toBe(8)
+		expect(mirror.outOfStep).toBe(false)
+		expect(mirror.ran).toEqual({})
+		-- What is for later stays.
+		expect(mirror.lucks).toEqual({ [9] = 1 })
+		expect(set.client:firstOpen(PLOT)).toBe(nil)
+		expect(set.client:hash(PLOT)).toBe(set.server:hash(PLOT))
+		-- What the server did on every tick up to the snapshot's is in it.
+		expect(mirror:hasRun(at + 1)).toBe(true)
+		expect(mirror:hasRun(8)).toBe(true)
+		expect(mirror:hasRun(9)).toBe(false)
+	end)
+
 	it("isn't waited for by a cracker that is gone, moved or emptied", function()
 		local commands: { any } = {
 			{ kind = "Remove", id = 0 },
