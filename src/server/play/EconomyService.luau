@@ -76,16 +76,26 @@ local function boosts(player: Player, data: PlayerData.Data): Wallet.Boosts
 	return { friends = Friends.count(player), levels = data.upgrades }
 end
 
--- Lets go of the part of the offline rate that belonged to what has been sold since the last tick. Something that was
--- removed and put back within the tick has cost nothing.
+-- Tells the offline rate what the factory would sell for, if that has changed since the last tick.
 local function settle(account: Account, plotIndex: number?)
-	local spent = account.spent
+	local spent, rate = account.spent, account.rate
 	account.spent = 0
-	if spent < 0 and plotIndex and SimService.hasPlot(plotIndex) then
-		local layout = SimService.layout(plotIndex) :: { any }
-		local left = Prices.refundAll(layout, Prices.count(layout))
-		Wallet.shrink(account.rate, left, left - spent)
+	if plotIndex == nil or not SimService.hasPlot(plotIndex) or (rate.worth and spent == 0) then
+		return
 	end
+	local now = os.clock()
+	if rate.worth and spent > 0 then
+		-- What a building costs is what it would sell for.
+		Wallet.standing(rate, now, rate.worth + spent)
+		return
+	end
+	local layout = SimService.layout(plotIndex) :: { any }
+	local worth = Prices.refundAll(layout, Prices.count(layout))
+	if rate.worth == nil then
+		-- As they arrived, before anything they have already done.
+		Wallet.standing(rate, now, worth - spent)
+	end
+	Wallet.standing(rate, now, worth)
 end
 
 local function payForSales(plotIndex: number, stats: Types.Stats)

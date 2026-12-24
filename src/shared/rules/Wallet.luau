@@ -36,6 +36,9 @@ export type Rate = {
 	tens: { number },
 	-- Seconds in each of `tens` that count towards an average.
 	counted: { number },
+	-- What the plot would sell for: now, and the most it would have during each of `tens`. See Wallet.standing.
+	worth: number?,
+	tops: { number },
 }
 
 local SECONDS = 60
@@ -130,6 +133,8 @@ function Wallet.newRate(now: number, before: number?): Rate
 		seconds = table.create(SECONDS, 0),
 		tens = table.create(TENS, 0),
 		counted = table.create(TENS, 0),
+		worth = nil,
+		tops = table.create(TENS, 0),
 	}
 	if before and before > 0 then
 		local slot = rate.second // 10 % TENS + 1
@@ -153,9 +158,25 @@ local function moveTo(rate: Rate, now: number)
 			local slot = passed // 10 % TENS + 1
 			rate.tens[slot] = 0
 			rate.counted[slot] = 0
+			rate.tops[slot] = rate.worth or 0
 		end
 	end
 	rate.second = math.max(rate.second, second)
+end
+
+-- Notes what everything on the plot would sell for now. What the plot earned counts towards the offline rate in full only
+-- while at least as much stands as when it was earned, and otherwise in proportion. The first call says what the last
+-- visit's rate was earned with, too.
+function Wallet.standing(rate: Rate, now: number, worth: number)
+	moveTo(rate, now)
+	if rate.worth == nil then
+		for slot in rate.tops do
+			rate.tops[slot] = worth
+		end
+	end
+	rate.worth = worth
+	local slot = rate.second // 10 % TENS + 1
+	rate.tops[slot] = math.max(rate.tops[slot], worth)
 end
 
 -- Notes what a plot's belts earned in a stretch of time that ends now: the steady part that Wallet.earn returns. While
@@ -186,31 +207,26 @@ function Wallet.liveRate(rate: Rate, now: number): number
 	return total / window
 end
 
+-- The part of one of `tens` that counts, by how much of what earned it still stands: in whole cash, rounded down.
+local function standingTen(rate: Rate, slot: number): number
+	local earned, worth, top = rate.tens[slot], rate.worth, rate.tops[slot]
+	return if worth and worth < top then math.floor(earned * worth / top) else earned
+end
+
 local function meanOfTens(rate: Rate, count: number): number
 	local total, time = 0, 0
 	local newest = rate.second // 10
 	for ago = 0, count - 1 do
 		local slot = (newest - ago) % TENS + 1
-		total += rate.tens[slot]
+		total += standingTen(rate, slot)
 		time += rate.counted[slot]
 	end
 	-- Not over less time than this, or a plot's first sale would look like a fortune.
 	return if time > 0 then total / math.max(time, LIVE_SECONDS) else 0
 end
 
--- Part of a factory was sold: what is remembered for the offline rate shrinks to the same share of it. `left` and
--- `before` are what all of it would pay back now and just before. The live rate shows what was earned, so it stays.
-function Wallet.shrink(rate: Rate, left: number, before: number)
-	if left >= before then
-		return
-	end
-	for slot, amount in rate.tens do
-		-- Down to a whole thousandth. Whole cash would take too much from a small factory sold piece by piece.
-		rate.tens[slot] = math.floor(amount * 1000 * math.max(left, 0) / before) / 1000
-	end
-end
-
--- The rate to save when a player leaves: the mean of the last two minutes or of the last ten, whichever is more.
+-- The rate to save when a player leaves: the mean of the last two minutes or of the last ten, whichever is more. Selling
+-- lowers both, and putting back as much raises them again: see Wallet.standing.
 function Wallet.offlineRate(rate: Rate, now: number): number
 	moveTo(rate, now)
 	return math.max(meanOfTens(rate, SHORT_TENS), meanOfTens(rate, TENS))
