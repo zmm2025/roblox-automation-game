@@ -114,6 +114,17 @@ Roblox's `PolicyService` says what is allowed for each player, depending on thei
 | Work on the devices the game is offered on | [Adaptive design][adaptive], which is advice | Not checked. Touch and phones have never been tried on a real device ([Known issues](known-issues.md#open)) | Play it on a phone, or offer only the devices that have been tried | Owner |
 | Text that can be read, good contrast, and nothing told by colour or sound alone | [Accessibility][access], which is advice | Partly met. The game follows Roblox's reduced motion setting ([Comfort.luau:24](../src/client/state/Comfort.luau#L24)) and has its own volume and effects settings. It ignores the player's text size and transparency settings, and some text is small on a phone | Nothing is required. The text size setting would help most | Code |
 
+## Every update
+
+Once the game is out, servers from before an update keep running until everyone has left them ([Release game updates][updates]).
+
+1. **See whether `VERSION` in [SaveShape.luau](../src/server/save/SaveShape.luau) went up** since the last release. A test makes sure it does when saves can hold something new ([An older server](design/runtime-architecture.md#54-an-older-server)).
+2. **Publish the update.**
+3. **If it went up, restart the old servers straight away.** They turn away anyone who has played the new version, and Roblox may send that player back to the same one. In Creator Hub, open the game, then **Configurations**, **Server management**. Choose the place, then **Restart Servers**, then **Restart only servers with outdated versions**, then **Restart**. Roblox used to call this "Restart servers for updates", and before that "Migrate to latest update".
+4. **Leave out the delay, or keep it short.** With **Delay server restart** (1 to 60 minutes) the old servers take no new players from matchmaking, but keep turning away those who come by an invite or a friend's profile.
+
+**What players see:** Roblox moves them to a server with the new version by itself, everyone in a server together. Their game is saved as they go, as when any server closes. An update that didn't raise `VERSION` can do without a restart.
+
 ## Answers to the questionnaire
 
 What the game would answer today, going by the [Content ratings][ratings] page. The owner gives the real answers, and the form itself may word things differently.
@@ -193,6 +204,7 @@ All read on 23 December 2026. Every Creator Hub page (addresses starting `create
 | [RTBF and creators][rtbf], [Data store right to be forgotten][rtbfstore] | Deleting data |
 | [Users][users] (no date shown) | The new user IDs |
 | [Ad integrations][adint], [Social media links][social] | Ads and links |
+| [Release game updates][updates] | Every update |
 | [Asset privacy][assets], [Audio assets][audio], [Intellectual Property Guidelines][ip] | Sounds, models and pictures |
 | [Games with Generative AI][genai], [AI data sharing][aidata] | AI |
 | [Icons][icons], [Thumbnails][thumbs], [Game descriptions][descriptions], [Genres][genres] | The game's page |
@@ -209,6 +221,7 @@ All read on 23 December 2026. Every Creator Hub page (addresses starting `create
 | [Introducing IARC Age Ratings in Australia][iarc] | Staff post, 10 November 2026, updated 17 December |
 
 [publish]: https://create.roblox.com/docs/production/publishing/publish-games-and-places
+[updates]: https://create.roblox.com/docs/projects/update-games
 [kids]: https://create.roblox.com/docs/production/publishing/kids-and-select
 [ratings]: https://create.roblox.com/docs/production/promotion/content-ratings
 [random]: https://create.roblox.com/docs/production/monetization/paid-random-items

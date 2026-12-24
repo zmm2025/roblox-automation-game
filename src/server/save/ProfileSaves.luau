@@ -5,7 +5,8 @@
 -- ProfileStore looks after a save that moves between servers, but not one that is opened again in the server that has
 -- just had it, so that is seen to here:
 --   A last save that fails is tried again, but ProfileStore drops it if the player comes back to this server first, and
---   opens what was saved before it. So what it would have written is kept until it is known to be in the data store.
+--   opens what was saved before it. So what it would have written is kept until it is known to be in the data store, or
+--   known to be out of date. Every save has a stamp of its own, so what is opened says who wrote it last.
 --   Opening a save while the same player's last visit still has it, or is still opening it, fails. So this waits.
 
 local SaveShape = require(script.Parent.SaveShape)
@@ -17,18 +18,32 @@ local OPEN_SECONDS = 120
 -- What a session's last save writes, until it has got through.
 type Unsaved = {
 	data: any,
-	-- How many times the save had been opened, counting that session.
-	opened: number,
+	-- The stamps of the save that session opened and of every one it made. With any of these in the data store, no other
+	-- server has saved since.
+	stamps: { [string]: true },
+	-- The stamp of the last one that was known to be in the data store.
+	stored: string,
+	-- Whether this server has begun to open the save again, which also stops the last save from being tried again.
+	isReopened: boolean,
 }
 
-local ProfileSaves = {}
+-- Which save this is, or "" for a new player's.
+local function stampOf(data: any): string
+	return data.stamp or ""
+end
+
+local ProfileSaves = {
+	-- By key: the last saves that may not have got through. Nothing else changes it; the tests look at it.
+	unsaved = {} :: { [string]: Unsaved },
+}
 
 -- `profileStore` is the ProfileStore module, and `name` the data store to keep them in.
 function ProfileSaves.new(profileStore: any, name: string): SaveTypes.Keeper
 	local store = profileStore.New(name)
-	-- By key: the saves that this server has open or is opening, and the last ones that may not have got through.
+	local http = game:GetService("HttpService")
+	local unsaved = ProfileSaves.unsaved
+	-- By key: the saves that this server has open or is opening.
 	local taken: { [string]: boolean } = {}
-	local unsaved: { [string]: Unsaved } = {}
 
 	local function open(userId: number, hooks: SaveTypes.Hooks, isWanted: () -> boolean): SaveTypes.Session?
 		local key = `Player_{userId}`
@@ -43,6 +58,9 @@ function ProfileSaves.new(profileStore: any, name: string): SaveTypes.Keeper
 			task.wait()
 		end
 		taken[key] = true
+		if unsaved[key] then
+			unsaved[key].isReopened = true
+		end
 		local ok, profile = pcall(function()
 			return store:StartSessionAsync(key, {
 				Cancel = function()
@@ -60,10 +78,11 @@ function ProfileSaves.new(profileStore: any, name: string): SaveTypes.Keeper
 			return nil
 		end
 
-		-- Opened once more since then, by this, so nobody else has had it: what was left here is the newest there is.
+		local stamps: { [string]: true } = { [stampOf(profile.Data)] = true }
+		-- No other server has saved since what was left here, so that is the newest there is.
 		local left = unsaved[key]
 		unsaved[key] = nil
-		local isBehind = left ~= nil and profile.SessionLoadCount == left.opened + 1
+		local isBehind = left ~= nil and left.stamps[stampOf(profile.Data)] == true
 		if left and isBehind then
 			profile.Data = left.data
 		end
@@ -84,14 +103,31 @@ function ProfileSaves.new(profileStore: any, name: string): SaveTypes.Keeper
 			hooks.saving()
 			-- A copy, as it takes a moment, and everything in a save must be from the same time.
 			profile.Data = SaveShape.copy(session.data)
+			local stamp = http:GenerateGUID(false)
+			profile.Data.stamp = stamp
+			stamps[stamp] = true
 		end)
+		local last: Unsaved? = nil
 		profile.OnLastSave:Connect(function()
-			unsaved[key] = { data = profile.Data, opened = profile.SessionLoadCount }
+			last = {
+				data = profile.Data,
+				stamps = stamps,
+				stored = stampOf(profile.LastSavedData),
+				isReopened = false,
+			}
+			unsaved[key] = last :: any
 		end)
+		-- Called with what is in the data store, whether or not this wrote it.
 		profile.OnAfterSave:Connect(function(saved)
-			-- One from before the last may only be done now.
-			local last = unsaved[key]
-			if last and last.opened == profile.SessionLoadCount and last.data.saves == saved.saves then
+			if last == nil or unsaved[key] ~= last then
+				return
+			end
+			local stamp = stampOf(saved)
+			local isThrough = stamp == last.data.stamp
+			-- Nothing new was written, as another server has the save now, or has saved. ProfileStore doesn't try again.
+			-- Any other stamp of this session's is from a save before the last, which was only answered now.
+			local isOver = stamps[stamp] == nil or (stamp == last.stored and not last.isReopened)
+			if isThrough or isOver then
 				unsaved[key] = nil
 			end
 		end)

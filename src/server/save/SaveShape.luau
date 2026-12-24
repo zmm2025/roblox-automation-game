@@ -30,8 +30,8 @@ export type Data = {
 	-- server's clock. 0 for a new player.
 	offlineRate: number,
 	seenAt: number,
-	-- How many times it has been saved, which tells one save from the next: see ProfileSaves.
-	saves: number,
+	-- Tells this save from every other: ProfileSaves gives it a new one each time.
+	stamp: string,
 	vault: Vault.State,
 	-- The Build bar's order, the notes and tips already had, and the floor they were last on: see rules/Remembered.
 	remembered: Remembered.State,
@@ -42,8 +42,8 @@ export type Migration = (data: any) -> ()
 
 local SaveShape = {
 	-- Goes up by one when old saves need changing to fit. A new field doesn't need that: it's filled in from `blank`.
-	-- New buildings, Mks and upgrade levels do, with a migration that does nothing: a server from before them would
-	-- take them out of the save.
+	-- New buildings, Levels and upgrade levels do, with a migration that does nothing, so that servers from before them
+	-- turn the save away instead of dropping them. A test checks: see tests/savedcontent.luau.
 	VERSION = 2,
 }
 
@@ -95,7 +95,7 @@ function SaveShape.blank(): Data
 		settings = Volumes.new() :: any,
 		offlineRate = 0,
 		seenAt = 0,
-		saves = 0,
+		stamp = "",
 		vault = Vault.new(),
 		remembered = Remembered.new(),
 	}
