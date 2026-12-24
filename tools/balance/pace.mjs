@@ -57,6 +57,62 @@ export function goalTimes(report, layer, run) {
 	});
 }
 
+/**
+ * How long each goal took the first time through, on every layer from this one on. After a Recore the first layers come
+ * round again, but the deeper ones may only be reached then, so each layer counts from its own first time.
+ */
+export const firstGoalTimes = (report, from = 1) =>
+	firstLayers(report).flatMap(({ layer, run }) => (layer < from ? [] : goalTimes(report, layer, run)));
+
+/** How long the opening is that a report has every second of. */
+export const OPENING = 15 * 60;
+
+/** The longest run of these seconds that all pass a test. They come one second apart. */
+function longestRun(moments, test) {
+	let longest = 0;
+	let run = 0;
+	for (const moment of moments) {
+		run = test(moment) ? run + 1 : 0;
+		longest = Math.max(longest, run);
+	}
+	return longest;
+}
+
+/** Nothing on sale can be paid for. */
+const broke = ({ canBuy }) => !canBuy;
+/** The card has nothing left to ask for but to watch it count. */
+const watching = ({ onlyCounts }) => onlyCounts;
+
+/**
+ * Every wait between one claim and the next in the opening, and the longest that the player spends of it with nothing
+ * that they can pay for, with a quest card that only counts, and with both at once. The last one runs past the opening.
+ */
+export function openingClaims(report) {
+	let last = 0;
+	const rows = [];
+	for (const quest of report.quests) {
+		if (last >= OPENING) break;
+		const inside = report.opening.filter(({ time }) => time > last && time <= quest.time);
+		rows.push({
+			quest,
+			start: last,
+			seconds: quest.time - last,
+			broke: longestRun(inside, broke),
+			watching: longestRun(inside, watching),
+			both: longestRun(inside, (moment) => broke(moment) && watching(moment)),
+		});
+		last = quest.time;
+	}
+	return rows;
+}
+
+/** The longest that the opening goes on with nothing that can be paid for, with a card that only counts, and with both. */
+export const openingLongest = (report) => ({
+	broke: longestRun(report.opening, broke),
+	watching: longestRun(report.opening, watching),
+	both: longestRun(report.opening, (moment) => broke(moment) && watching(moment)),
+});
+
 /** How long after reaching a layer the first Drill was placed there. */
 export function firstDrill(report, layer) {
 	const on = layerOf(report, layer);

@@ -33,6 +33,9 @@ export type Persona = {
 	geode: boolean,
 	-- Is about for the server's events at all, and so gets Gold Rush's luck and Overdrive's speed.
 	events: boolean,
+	-- After a Recore, finishes building a floor again before anything else when the quest's line needs it. Nothing in the
+	-- game says to, so only a player who knows the game does.
+	finishesFloors: boolean,
 	-- How long after a Core Quest's target is met the player claims it, and after a layer is ready they break through,
 	-- when busy with something else. Not multiplied by `slowness`: this is noticing the card. A player looking for what
 	-- to do next presses it straight away (`pressSeconds`).
@@ -50,6 +53,7 @@ local personas: { [string]: Persona } = {
 		strikeShare = 1,
 		geode = true,
 		events = true,
+		finishesFloors = true,
 		claimSeconds = 3,
 	},
 	casual = {
@@ -66,6 +70,7 @@ local personas: { [string]: Persona } = {
 		-- Doesn't leave the factory for it.
 		geode = false,
 		events = true,
+		finishesFloors = false,
 		-- Is often looking at the factory rather than the card.
 		claimSeconds = 6,
 	},
@@ -79,6 +84,7 @@ local personas: { [string]: Persona } = {
 		strikeShare = 0,
 		geode = false,
 		events = false,
+		finishesFloors = false,
 		-- Watches the card while it waits.
 		claimSeconds = 3,
 	},
@@ -102,8 +108,10 @@ local Settings = {
 	clearSeconds = 1,
 	-- Deciding what to put where, before a step that places something.
 	decideSeconds = 5,
-	-- Opening the Shop and buying something there.
+	-- Opening the Shop and buying something there, and each more level bought before closing it. The button stays under
+	-- the pointer, so that is one more press.
 	shopSeconds = 4,
+	shopAgainSeconds = 0.5,
 	-- Drawing a line of belts: the same to start it, and then this much more for each cell.
 	dragSeconds = 6,
 	dragCellSeconds = 0.25,
@@ -126,6 +134,9 @@ local Settings = {
 	mineReach = 4,
 	-- How far inside the selling range the player walks to sell.
 	sellMargin = 1,
+	-- A goal of ore that the pickaxe can fill within this long is mined at once, before building anything more: a few
+	-- swings with what the player has by then.
+	handGoalSeconds = 10,
 	-- The player looks for something to do this often.
 	thinkSeconds = 0.5,
 	-- Mining for cash has to save more waiting than this to be worth it.
@@ -152,6 +163,8 @@ local Settings = {
 	rimTripSeconds = 25,
 
 	-- For the report.
+	-- How much of the opening is looked at closely: see `opening` in the report.
+	openingSeconds = 15 * 60,
 	sampleSeconds = 5,
 	incomeSeconds = 30,
 	-- What a purchase's choices were, within this long at the income then.

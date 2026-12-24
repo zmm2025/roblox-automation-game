@@ -37,15 +37,11 @@ function lists(value) {
 /** Reads the report of a game. */
 export const load = (file) => lists(JSON.parse(readFileSync(file, "utf8")));
 
-/**
- * Plays one game, and returns its report. With `layouts`, it also draws the floors. With `lastLayer`, it stops on
- * breaking through from that layer.
- */
-export async function play(persona, seed, { layouts = false, lastLayer } = {}) {
+/** Plays one game, and returns its report. With `layouts`, it also draws the floors. */
+export async function play(persona, seed, { layouts = false } = {}) {
 	mkdirSync(FOLDER, { recursive: true });
 	const base = path.join(FOLDER, `${persona}-${seed}`);
-	const more = [layouts ? `${base}-floor` : "-", ...(lastLayer ? [String(lastLayer)] : [])];
-	await lune(["run", "tools/balance/play", persona, String(seed), `${base}.json`, ...more]);
+	await lune(["run", "tools/balance/play", persona, String(seed), `${base}.json`, ...(layouts ? [`${base}-floor`] : [])]);
 	return load(`${base}.json`);
 }
 

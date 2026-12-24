@@ -13,10 +13,10 @@ export function cash(amount) {
 	return `$${Math.round(amount)}`;
 }
 
-/** Lines up a table for the terminal. The first column is left-aligned. */
-export function table(heads, rows) {
+/** Lines up a table for the terminal. The first column is left-aligned, and so is a last one of `words`. */
+export function table(heads, rows, words = false) {
 	const all = [heads, ...rows].map((row) => row.map(String));
 	const widths = heads.map((_, i) => Math.max(...all.map((row) => row[i].length)));
-	const line = (row) => row.map((cell, i) => (i === 0 ? cell.padEnd(widths[i]) : cell.padStart(widths[i]))).join("  ");
+	const line = (row) => row.map((cell, i) => (i === 0 || (words && i === row.length - 1) ? cell.padEnd(widths[i]) : cell.padStart(widths[i]))).join("  ").trimEnd();
 	return [line(all[0]), widths.map((width) => "-".repeat(width)).join("  "), ...all.slice(1).map(line)].join("\n");
 }

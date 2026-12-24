@@ -26,8 +26,8 @@ export type Op =
 	| { kind: "belt", floor: number, cells: { { x: number, z: number, rot: number } } }
 	-- Removes everything touching these cells.
 	| { kind: "clear", floor: number, x0: number, z0: number, x1: number, z1: number }
-	-- Upgrades the building on a cell.
-	| { kind: "tier", floor: number, x: number, z: number, tier: number }
+	-- Upgrades the building on a cell. `typeId` says which building, for one that the same step puts there.
+	| { kind: "tier", floor: number, x: number, z: number, tier: number, typeId: string? }
 
 export type Step = {
 	id: string,
@@ -38,6 +38,11 @@ export type Step = {
 	recore: ("after" | "before")?,
 	-- Steps that must be done first.
 	needs: { string }?,
+	-- Steps that this one leaves nothing for, such as the Levels of a Forge that it takes away.
+	replaces: { string }?,
+	-- What it starts making: an item, or a tag such as "gem". When a goal asks for that and nothing makes it yet, the
+	-- player goes for this first.
+	makes: string?,
 	ops: { Op },
 }
 
@@ -72,8 +77,8 @@ local function clear(floor: number, x0: number, z0: number, x1: number?, z1: num
 	return { kind = "clear", floor = floor, x0 = x0, z0 = z0, x1 = x1 or x0, z1 = z1 or z0 }
 end
 
-local function tier(floor: number, x: number, z: number, level: number): Op
-	return { kind = "tier", floor = floor, x = x, z = z, tier = level }
+local function tier(floor: number, x: number, z: number, level: number, typeId: string?): Op
+	return { kind = "tier", floor = floor, x = x, z = z, tier = level, typeId = typeId }
 end
 
 local function splice(list: { Step }, more: { Step })
@@ -175,6 +180,7 @@ local function geodeSteps(floor: number, id: string, rot: number, spots: { { num
 		{
 			id = base,
 			about = `Drill, Geode Cracker and Cash Portal on a geode node on layer {floor}`,
+			makes = "gem",
 			ops = {
 				place("cash_portal", floor, portal[1], portal[2], rot),
 				place("cracker", floor, cracker[1], cracker[2], rot),
@@ -342,6 +348,7 @@ local Plans: { { Step } } = {
 		{
 			id = "2-geode-left-cracker",
 			about = "Geode Cracker for the left geode Drill",
+			makes = "gem",
 			needs = { "2-geode-left" },
 			ops = { clear(2, 7, 5, 7, 6), place("cracker", 2, 6, 5, S) },
 		},
@@ -365,6 +372,7 @@ local Plans: { { Step } } = {
 		{
 			id = "2-geode-right-cracker",
 			about = "Geode Cracker for the right geode Drill",
+			makes = "gem",
 			needs = { "2-geode-right" },
 			ops = { clear(2, 16, 3, 16, 4), place("cracker", 2, 16, 3, S) },
 		},
@@ -377,6 +385,7 @@ local Plans: { { Step } } = {
 		{
 			id = "2-geode-middle-cracker",
 			about = "Geode Cracker for the middle geode Drill",
+			makes = "gem",
 			needs = { "2-geode-middle" },
 			ops = { clear(2, 10, 3, 10, 4), place("cracker", 2, 10, 3, S) },
 		},
@@ -446,10 +455,32 @@ local Plans: { { Step } } = {
 		mk(3, "2-far-right-drill", "far right Drill on layer 2", 2, 19, 4, "2-far-right-drill-mk2"),
 		mk(3, "2-edge-left-drill", "edge left Drill on layer 2", 2, 0, 13, "2-edge-left-drill-mk2"),
 		mk(3, "2-edge-right-drill", "edge right Drill on layer 2", 2, 21, 10, "2-edge-right-drill-mk2"),
+		-- For the deeper layers' goals of gems, which count from any floor. Layer 4 unlocks the Crackers' Level.
+		mk(3, "2-geode-left-cracker", "left Geode Cracker", 2, 6, 5, "2-geode-left-cracker-mk2"),
+		mk(3, "2-geode-left-drill", "left geode Drill on layer 2", 2, 6, 3, "2-geode-left-drill-mk2"),
+		mk(3, "2-geode-right-cracker", "right Geode Cracker", 2, 16, 3, "2-geode-right-cracker-mk2"),
+		mk(3, "2-geode-right-drill", "right geode Drill on layer 2", 2, 16, 1, "2-geode-right-drill-mk2"),
+		mk(3, "2-geode-middle-cracker", "middle Geode Cracker", 2, 10, 3, "2-geode-middle-cracker-mk2"),
+		mk(3, "2-geode-middle-drill", "middle geode Drill on layer 2", 2, 10, 1, "2-geode-middle-drill-mk2"),
 	},
 
 	-- Prism Rift
 	{
+		{
+			-- Sun Bars split off layer 1's rich line go down two lifts, one after the other, into the crown Crafter's
+			-- free side. First in the list, as it waits for the quest that unlocks the recipe.
+			id = "3-double-crown",
+			about = "Sun Bars down two lifts from layer 1, for Double Solar Crowns",
+			after = { 3, 5 },
+			needs = { "3-crown", "1-rich-forge" },
+			ops = {
+				clear(1, 14, 17),
+				place("splitter", 1, 14, 17, S),
+				belt(1, { 15, 17 }, S),
+				place("lift", 1, 15, 18, S),
+				place("lift", 2, 15, 19, S),
+			},
+		},
 		{
 			id = "3-middle",
 			about = "Drill on the middle node, selling raw ore",
@@ -501,6 +532,7 @@ local Plans: { { Step } } = {
 			-- Built before the other nodes on the layer, so that building the layer again after a Recore reaches it early.
 			id = "3-crown",
 			about = "Crafter making Solar Crowns, with ore from the back right node",
+			makes = "sun_prism",
 			needs = { "3-right-forge" },
 			ops = {
 				clear(3, 14, 20, 16, 20),
@@ -519,6 +551,7 @@ local Plans: { { Step } } = {
 		{
 			id = "3-lantern-1",
 			about = "Crafter making Prism Lanterns, with Glowglass split off to a lift on layer 2",
+			makes = "glow_lantern",
 			needs = { "3-left-forge", "2-left-forge" },
 			ops = {
 				clear(3, 7, 20, 9, 20),
@@ -558,9 +591,12 @@ local Plans: { { Step } } = {
 				clear(3, 12, 8),
 				place("splitter", 3, 12, 8, S),
 				belt(3, { 11, 8, 9, 8, 9, 9 }, S),
+				-- Not on the way up, where its other side would be the crown Crafter's ore belt.
 				clear(3, 15, 11),
-				place("splitter", 3, 15, 11, N),
-				belt(3, { 15, 10, 15, 9, 13, 9 }, W),
+				belt(3, { 15, 11, 15, 9 }, W),
+				place("splitter", 3, 14, 9, W),
+				belt(3, { 14, 10 }, S),
+				belt(3, { 13, 9 }, W),
 				belt(3, { 11, 9, 10, 9 }, S),
 				clear(3, 12, 9),
 				place("bridge", 3, 12, 9, S),
@@ -604,6 +640,7 @@ local Plans: { { Step } } = {
 		{
 			id = "3-geode-right-cracker",
 			about = "Geode Cracker for the right geode Drill",
+			makes = "gem",
 			needs = { "3-geode-right" },
 			ops = { clear(3, 21, 12, 21, 13), place("cracker", 3, 21, 12, S) },
 		},
@@ -615,6 +652,7 @@ local Plans: { { Step } } = {
 		{
 			id = "3-geode-left-cracker",
 			about = "Geode Cracker for the left geode Drill",
+			makes = "gem",
 			needs = { "3-geode-left" },
 			ops = { clear(3, 2, 12, 2, 13), place("cracker", 3, 1, 12, S) },
 		},
@@ -663,6 +701,8 @@ local Plans: { { Step } } = {
 		mk(3, "3-corner-right-drill", "corner right Drill", 3, 20, 1, "3-corner-right-drill-mk2"),
 		mk(3, "3-geode-right-drill", "right geode Drill", 3, 21, 10, "3-geode-right-drill-mk2"),
 		mk(3, "3-geode-left-drill", "left geode Drill", 3, 1, 10, "3-geode-left-drill-mk2"),
+		mk(3, "3-geode-right-cracker", "right Geode Cracker", 3, 21, 12, "3-geode-right-cracker-mk2"),
+		mk(3, "3-geode-left-cracker", "left Geode Cracker", 3, 1, 12, "3-geode-left-cracker-mk2"),
 	},
 }
 
@@ -811,6 +851,7 @@ local four: { Step } = {
 	{
 		id = "4-engine",
 		about = "Crafter making Blaze Engines, with Prism Lanterns down a lift from layer 3",
+		makes = "heat_engine",
 		after = { 4, 1 },
 		needs = { "4-middle-forge", "4-rich-forge", "3-lantern-3" },
 		ops = {
@@ -863,6 +904,7 @@ local MAGMA: { Step } = {
 	{
 		id = "4-magma",
 		about = "Bolt Crystals up a lift from layer 5 into the fuel Crafter, and a Cash Portal for its Magma Cells",
+		makes = "magma_cell",
 		after = { 5, 4 },
 		needs = { "4-power", "5-back-left" },
 		ops = {
@@ -1060,6 +1102,7 @@ local five: { Step } = {
 		-- the Core. The second's all go to the Core.
 		id = "5-battery",
 		about = "Crafter making Storm Batteries, with Blaze Engines down a lift from layer 4",
+		makes = "storm_battery",
 		after = { 5, 1 },
 		needs = { "5-right-forge", "5-back-right-forge", "4-engine-2" },
 		ops = {
@@ -1247,6 +1290,7 @@ local six: { Step } = {
 	{
 		id = "6-star",
 		about = "Crafter making Pocket Stars, with Storm Batteries down a tube from layer 5",
+		makes = "pocket_star",
 		after = { 6, 1 },
 		needs = { "6-right-forge", "6-low-right-forge", "5-battery-mk3" },
 		ops = {
@@ -1357,6 +1401,49 @@ for level = 2, 3 do
 	for _, geode in SIX_GEODES do
 		splice(six, geodeTier(6, geode.id, geode.spots, level))
 	end
+end
+
+-- Double Starsteel: a Crafter takes a Forge's place on a Stardust line and makes twice as much, with Sun Bars from
+-- layer 1 in a Cargo Tube at its side. Built at Level 3 at once, as at Level 1 it would make less than the Forge did.
+-- First in the list, as they wait for the quest that unlocks the recipe.
+local function doubleStep(from: Line, at: { number }, out: { number }, channel: number, more: { Op }): Step
+	local forge = from.forge :: { number }
+	local id = `6-{from.id}`
+	local ops: { Op } = {
+		clear(6, forge[1], forge[2], forge[1] + 1, forge[2] + 1),
+		clear(6, at[1], at[2], at[1] + 2, at[2] + 2),
+		place("assembler", 6, at[1], at[2], S),
+		tier(6, at[1], at[2], 2, "assembler"),
+		tier(6, at[1], at[2], 3, "assembler"),
+		tube("tube_out", channel, 6, out[1], out[2], out[3]),
+	}
+	table.move(more, 1, #more, #ops + 1, ops)
+	return {
+		id = `{id}-double`,
+		about = `Crafter making Double Starsteel on the {from.what} node, with Sun Bars through a tube from layer 1`,
+		after = { 6, 5 },
+		needs = { `{id}-forge`, `{id}-mk3` },
+		replaces = { `{id}-forge-mk2`, `{id}-forge-mk3` },
+		ops = ops,
+	}
+end
+local DOUBLES: { Step } = {
+	-- The right Forge on layer 1 sends all its Sun Bars down.
+	doubleStep(SIX.rich, { 9, 9 }, { 12, 10, W }, 6, {
+		belt(6, { 10, 12, 10, 13 }, S),
+		clear(1, 14, 22),
+		tube("tube_in", 6, 1, 14, 22, W),
+	}),
+	-- So does the rich one. These two have belts of their own, which have room for more. The other lines share three to a
+	-- belt, which their Forges fill.
+	doubleStep(SIX.middle, { 12, 12 }, { 15, 13, W }, 7, {
+		belt(6, { 13, 17, 13, 18 }, S),
+		clear(1, 14, 21),
+		tube("tube_in", 7, 1, 14, 21, S),
+	}),
+}
+for index, step in DOUBLES do
+	table.insert(six, index, step)
 end
 Plans[6] = six
 
