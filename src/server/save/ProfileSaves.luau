@@ -87,6 +87,7 @@ function ProfileSaves.new(profileStore: any, name: string): SaveTypes.Keeper
 			profile.Data = left.data
 		end
 
+		local opened = profile.Data
 		local session: SaveTypes.Session
 		session = {
 			data = profile.Data,
@@ -103,9 +104,12 @@ function ProfileSaves.new(profileStore: any, name: string): SaveTypes.Keeper
 			hooks.saving()
 			-- A copy, as it takes a moment, and everything in a save must be from the same time.
 			profile.Data = SaveShape.copy(session.data)
-			local stamp = http:GenerateGUID(false)
-			profile.Data.stamp = stamp
-			stamps[stamp] = true
+			-- One that nobody played with keeps its stamp. A server too old to read it hasn't changed it, and a new stamp
+			-- would tell another server that what it still has for the player is out of date.
+			if session.data ~= opened then
+				profile.Data.stamp = http:GenerateGUID(false)
+			end
+			stamps[stampOf(profile.Data)] = true
 		end)
 		local last: Unsaved? = nil
 		profile.OnLastSave:Connect(function()

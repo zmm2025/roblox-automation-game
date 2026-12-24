@@ -36,6 +36,11 @@ describe("what a save can hold", function()
 		expect(has(complaintWith("building", "belt", 4), "building belt (3 to 4)")).toBe(true)
 		expect(has(complaintWith("upgrade", "pickaxe_power", 9), "upgrade pickaxe_power (8 to 9)")).toBe(true)
 		expect(has(complaintWith("item", "moon_ore", 1), "item moon_ore (new, 1)")).toBe(true)
+		expect(has(complaintWith("number of", "buildings on a floor", 600), "buildings on a floor (500 to 600)")).toBe(
+			true
+		)
+		expect(has(complaintWith("size of", "assembler 2 by 2", 1), "size of assembler 2 by 2 (new, 1)")).toBe(true)
+		expect(has(complaintWith("ore on floor", "1 at 8,8", 1), "ore on floor 1 at 8,8 (new, 1)")).toBe(true)
 		expect(has(complaintWith("quests of layer", "7", 5), "quests of layer 7 (new, 5)")).toBe(true)
 	end)
 

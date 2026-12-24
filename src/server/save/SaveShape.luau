@@ -30,7 +30,7 @@ export type Data = {
 	-- server's clock. 0 for a new player.
 	offlineRate: number,
 	seenAt: number,
-	-- Tells this save from every other: ProfileSaves gives it a new one each time.
+	-- Tells this save from every other: ProfileSaves gives it a new one each time it's saved after being played.
 	stamp: string,
 	vault: Vault.State,
 	-- The Build bar's order, the notes and tips already had, and the floor they were last on: see rules/Remembered.
