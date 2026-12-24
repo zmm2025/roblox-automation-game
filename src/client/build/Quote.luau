@@ -52,13 +52,28 @@ function Quote.refund(building: { typeId: string, floor: number, tier: number },
 	return Prices.refund(building.typeId, building.floor, count, building.tier)
 end
 
--- What some commands cost altogether: less than 0 pays back. Runs them on the preview.
-function Quote.run(preview: Preview.Preview, commands: { Types.Command }): number
+-- What some commands cost altogether: less than 0 pays back. The second result is whether one of them needs room for
+-- another building on a floor that holds as many as it can. Runs them on the preview.
+function Quote.run(preview: Preview.Preview, commands: { Types.Command }): (number, boolean)
 	local owned = preview:owned()
 	local total = 0
+	local isFull = false
+	-- How many are on each floor. The server counts them the same way.
+	local standing: { [number]: number } = {}
+	for _, floors in owned do
+		for floor, count in floors do
+			standing[floor] = (standing[floor] or 0) + count
+		end
+	end
+	local function add(floor: number)
+		local count = standing[floor] or 0
+		isFull = isFull or count >= Content.tuning.buildingsPerFloor
+		standing[floor] = count + 1
+	end
 	for _, command in commands do
 		if command.kind == "Place" then
 			local floor, tier = command.floor, command.tier or 1
+			add(floor)
 			if Quote.isSold(command.typeId, floor) then
 				total += Prices.place(command.typeId, floor, Prices.owned(owned, command.typeId, floor))
 				total += Prices.upgrades(command.typeId, floor, tier)
@@ -68,6 +83,7 @@ function Quote.run(preview: Preview.Preview, commands: { Types.Command }): numbe
 			local building = preview:building(command.id)
 			if building then
 				if command.kind == "Remove" then
+					standing[building.floor] -= 1
 					total -= Quote.refund(building, owned)
 					Prices.adjust(owned, building, -1)
 				elseif command.kind == "SetTier" then
@@ -75,16 +91,22 @@ function Quote.run(preview: Preview.Preview, commands: { Types.Command }): numbe
 						total += Prices.upgrades(building.typeId, building.floor, command.tier)
 						total -= Prices.upgrades(building.typeId, building.floor, building.tier)
 					end
-				elseif Quote.isSold(building.typeId, command.floor) then
-					total += Prices.move(building, command.floor, owned)
-					Prices.adjust(owned, building, -1)
-					Prices.adjust(owned, { typeId = building.typeId, floor = command.floor }, 1)
+				else
+					if command.floor ~= building.floor then
+						standing[building.floor] -= 1
+						add(command.floor)
+					end
+					if Quote.isSold(building.typeId, command.floor) then
+						total += Prices.move(building, command.floor, owned)
+						Prices.adjust(owned, building, -1)
+						Prices.adjust(owned, { typeId = building.typeId, floor = command.floor }, 1)
+					end
 				end
 			end
 		end
 		preview:run(command)
 	end
-	return total
+	return total, isFull
 end
 
 -- Unlocking ------------------------------------------------------------------------------------------------------------
