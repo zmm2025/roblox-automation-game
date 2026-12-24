@@ -92,11 +92,13 @@ local function start(): any
 		inputMode = source("mouse"),
 		buildActive = source(false),
 		buildPart = source(nil),
+		buildTool = source("place"),
 		buildCarry = source(nil),
 		buildTarget = source(nil),
 		screen = source(nil),
 		cinematic = source(nil),
 		cash = source(1e9),
+		guide = source(nil),
 		unlocks = source({ forge = true }),
 		tiers = source({ forge = 3 }),
 		upgrades = source({}),
@@ -353,6 +355,9 @@ local function start(): any
 	function self.answer()
 		run(table.remove(pending, 1))
 	end
+	function self.place(typeId: string, x: number, z: number)
+		run({ kind = "Place", typeId = typeId, floor = 1, x = x, z = z, rot = 0, tier = 1 })
+	end
 	function self.remove()
 		run({ kind = "Remove", id = self.forge })
 	end
@@ -440,6 +445,79 @@ describe("The inspect card, on the mouse's way to it", function()
 		end
 	end)
 
+	it("keeps waiting for a slow mouse that comes closer, for two seconds at the most", function()
+		-- The card is 33 pixels from the machine's edge: at 25 pixels a second that is over a second away, and at 12
+		-- nearly three.
+		local function go(speed: number): (any, string)
+			local game = start()
+			game.point(FORGE_EDGE)
+			game.watch(1)
+			local seen = game.watch(3, function(frame: number)
+				local along = math.min(frame * FRAME * speed, 60) * math.sqrt(0.5)
+				game.point({ FORGE_EDGE[1] + along, FORGE_EDGE[2] + along })
+			end)
+			return game, seen
+		end
+		local slow, seen = go(25)
+		expect(seen).toBe("Forge")
+		expect(slow.watch(2)).toBe("Forge")
+		local _, slowest = go(12)
+		expect(slowest).toBe("Forge, nothing")
+	end)
+
+	it("goes once a mouse that was coming closer stops or turns back", function()
+		for _, back in { 0, 1 } do
+			local game = start()
+			game.point(FORGE_EDGE)
+			game.watch(1)
+			expect(game.watch(0.3, function(frame: number)
+				game.point({ FORGE_EDGE[1] + frame * 0.7, FORGE_EDGE[2] + frame * 0.7 })
+			end)).toBe("Forge")
+			local function off(frame: number)
+				local along = math.max(18 - frame * back, 2) * 0.7
+				game.point({ FORGE_EDGE[1] + along, FORGE_EDGE[2] + along })
+			end
+			expect(game.watch(0.35, off)).toBe("Forge")
+			expect(game.watch(0.2, function(frame: number)
+				off(frame + 21)
+			end)).toBe("Forge, nothing")
+		end
+	end)
+
+	it(
+		"gives way to another machine at once, or within half a second where that is between the mouse and the card",
+		function()
+			for _, isBuilding in { false, true } do
+				-- On the Forge, with another machine on each side of it.
+				local function between(x: number): any
+					local game = start()
+					game.store.buildActive(isBuilding)
+					game.place("cracker", 4, 14)
+					game.place("cracker", 0, 14)
+					game.point({ x, 500 })
+					expect(game.watch(1)).toBe("Forge")
+					return game
+				end
+				local left = between(410)
+				left.point({ 380, 500 })
+				expect(left.watch(FRAME)).toBe("Geode Cracker")
+
+				-- Over the other one, on to the card.
+				local over = between(590)
+				expect(over.watch(1, function(frame: number)
+					local along = math.min(frame, 30)
+					over.point({ 602 + along, 502 + along })
+				end)).toBe("Forge")
+
+				-- To rest on it instead.
+				local onto = between(590)
+				onto.point({ 605, 505 })
+				expect(onto.watch(0.45)).toBe("Forge")
+				expect(onto.watch(0.1)).toBe("Forge, Geode Cracker")
+			end
+		end
+	)
+
 	it("goes at once when the mouse leaves some other way", function()
 		local game = start()
 		game.point(ON_FORGE)
@@ -486,6 +564,17 @@ describe("The inspect card in build mode, for a machine only pointed at", functi
 		expect(game.watch(0.1)).toBe("Forge, nothing")
 	end)
 
+	it("doesn't wait with a tool on", function()
+		for _, tool in { "upgrade", "remove" } do
+			local game = building()
+			game.store.buildTool(tool)
+			expect(game.watch(1)).toBe("Forge")
+			game.point({ FORGE_EDGE[1] + 5, FORGE_EDGE[2] })
+			expect(game.watch(FRAME)).toBe("nothing")
+			expect(game.isSolid()).toBe(false)
+		end
+	end)
+
 	it("doesn't wait in the middle of a drag, nor with a building in hand", function()
 		local game = building()
 		game.isDragging = true
@@ -495,6 +584,12 @@ describe("The inspect card in build mode, for a machine only pointed at", functi
 		local carrying = building()
 		carrying.store.buildCarry("drill")
 		expect(carrying.watch(FRAME)).toBe("nothing")
+
+		-- With a part, there is only the part's card.
+		local placing = building()
+		placing.store.buildPart("drill")
+		expect(placing.watch(1)).toBe("Drill")
+		expect(placing.isSolid()).toBe(false)
 	end)
 
 	it("stops clicks on the card of a machine that is picked", function()

@@ -8,14 +8,58 @@ local harness = require("../../harness")
 local describe, it, expect = harness.describe, harness.it, harness.expect
 
 describe("CardStay.waits", function()
-	it("waits half a second for a mouse on its way over", function()
-		expect(CardStay.waits(0, true)).toBe(true)
-		expect(CardStay.waits(0.45, true)).toBe(true)
-		expect(CardStay.waits(0.5, true)).toBe(false)
+	-- How long the card waits for a mouse that is `awayAt(t)` from it, t seconds after it left the building.
+	local function waitFor(awayAt: (t: number) -> number): number
+		local way = CardStay.newWay()
+		CardStay.onBuilding(way, 100)
+		for tick = 1, 500 do
+			local t = tick / 100
+			if not CardStay.waits(way, 100 + t, awayAt(t)) then
+				return t
+			end
+		end
+		return math.huge
+	end
+
+	it("waits half a second for a mouse that stops, or shakes", function()
+		expect(waitFor(function()
+			return 100
+		end)).toBe(0.5)
+		expect(waitFor(function(t)
+			return 100 + math.round(t * 100) % 3
+		end)).toBe(0.5)
 	end)
 
-	it("doesn't wait for one that went another way", function()
-		expect(CardStay.waits(0, false)).toBe(false)
+	it("waits half a second more each time the mouse comes nearer than it has been", function()
+		-- 40 pixels in 0.4 seconds, and then at rest.
+		expect(waitFor(function(t)
+			return 100 - math.min(t, 0.4) * 100
+		end)).toBeCloseTo(0.9, 0.05)
+	end)
+
+	it("doesn't wait longer for one that turns away, or circles", function()
+		expect(waitFor(function(t)
+			return if t < 0.2 then 100 - t * 100 else 80 + (t - 0.2) * 100
+		end)).toBeCloseTo(0.7, 0.05)
+		-- Round and round, between 60 and 100 away: once in as near as it goes, coming in again is nothing new.
+		expect(waitFor(function(t)
+			return 80 + 20 * math.cos(t * 2 * math.pi / 0.4)
+		end)).toBeCloseTo(0.7, 0.05)
+	end)
+
+	it("waits two seconds at the most", function()
+		expect(waitFor(function(t)
+			return 500 - t * 100
+		end)).toBe(2)
+	end)
+
+	it("starts again from the building", function()
+		local way = CardStay.newWay()
+		expect(CardStay.waits(way, 100, 50)).toBe(false)
+		CardStay.onBuilding(way, 100)
+		expect(CardStay.waits(way, 100.4, 50)).toBe(true)
+		CardStay.onBuilding(way, 103)
+		expect(CardStay.waits(way, 103.4, 90)).toBe(true)
 	end)
 end)
 

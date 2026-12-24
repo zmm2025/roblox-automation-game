@@ -392,4 +392,11 @@ function CardSpot.onTheWay(point: Point, from: Point, spot: Spot, size: Point): 
 	return point.x >= left and point.x <= right and point.y >= top and point.y <= bottom
 end
 
+-- How far a point is from a card's nearest edge; none on it.
+function CardSpot.away(point: Point, spot: Spot, size: Point): number
+	local across = math.max(spot.left - point.x, point.x - spot.left - size.x, 0)
+	local down = math.max(spot.top - point.y, point.y - spot.top - size.y, 0)
+	return math.sqrt(across * across + down * down)
+end
+
 return CardSpot

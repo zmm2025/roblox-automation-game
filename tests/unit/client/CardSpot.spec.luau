@@ -330,4 +330,13 @@ describe("CardSpot", function()
 		expect(CardSpot.onTheWay({ x = 360, y = 300 }, from, spot, size)).toBe(false)
 		expect(CardSpot.onTheWay({ x = 450, y = 260 }, from, spot, size)).toBe(false)
 	end)
+
+	it("measures how far the pointer is from the card's nearest edge", function()
+		local size = { x = 300, y = 130 }
+		local spot = { left = 400, top = 200 }
+		expect(CardSpot.away({ x = 370, y = 250 }, spot, size)).toBe(30)
+		expect(CardSpot.away({ x = 370, y = 160 }, spot, size)).toBe(50)
+		expect(CardSpot.away({ x = 730, y = 370 }, spot, size)).toBe(50)
+		expect(CardSpot.away({ x = 500, y = 250 }, spot, size)).toBe(0)
+	end)
 end)

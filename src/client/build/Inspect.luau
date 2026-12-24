@@ -6,14 +6,14 @@
 --   Building: the part in hand (what it's for, its rates and keys), or else the building picked or pointed at (its
 --   name, Level and rates a minute). The part's card and a picked building's sit low on the left, clear of the HUD
 --   (CardSpot); a building pointed at, with no part in hand, gets its card beside the pointer as outside build mode,
---   and it stays for the mouse in the same way, save in the middle of a drag.
+--   and it stays for the mouse in the same way, save with a tool on or in the middle of a drag.
 --   Otherwise: a building, an item on a belt or an ore rock, pointed at with the mouse, tapped, or aimed at with a
 --   gamepad. The card shows in the same frame, at the same place down and to the right of the pointer, and goes the
 --   frame the pointer leaves. On a belt, the item nearest the pointer is picked and stays picked while the pointer
 --   follows it (ItemPick). A tap's card stays a few seconds, and a tap elsewhere puts it away. A building of the
 --   player's own that has Levels gets an Upgrade button on its card (see UpgradeOffer): a click, a tap, F or the
 --   d-pad's right buys the next Level, with the same request as the Upgrade tool. The card stays while the mouse
---   is on its building or on it, waits a moment while the mouse goes over to it, and goes at once when its building is
+--   is on its building or on it, waits while the mouse goes over to it, and goes at once when its building is
 --   gone or the player is on another floor (CardStay).
 --
 -- Nothing here is hover-only: a tap does what pointing does.
@@ -103,8 +103,8 @@ local lastSpot: CardSpot.Spot? = nil
 local lastFrom: CardSpot.Point? = nil
 -- Set while the card is kept up for the mouse on its way over to it, or on it.
 local isHeld = false
--- When the pointer was last on the building that the card is about.
-local onItAt = -math.huge
+-- The mouse's way from the building that the card is about to the card.
+local way = CardStay.newWay()
 -- Whether it was in the last frame.
 local wasHeld = false
 -- While building, whether the mouse can't reach the world through the card: see whileBuilding.
@@ -354,14 +354,16 @@ local function design(point: Vector2): CardSpot.Point
 	return { x = at.X, y = at.Y }
 end
 
--- Whether the mouse is on its way from what the card is about over to the card: see CardSpot.onTheWay.
-local function isOnTheWay(point: Vector2): boolean
+-- Whether the card waits for a mouse on its way over from what the card is about: see CardStay.waits.
+local function waits(now: number, point: Vector2): boolean
 	if frame == nil or lastSpot == nil or lastFrom == nil then
 		return false
 	end
 	local scale = Viewport.scale()
 	local size = { x = (frame :: Frame).AbsoluteSize.X / scale, y = (frame :: Frame).AbsoluteSize.Y / scale }
-	return CardSpot.onTheWay(design(point), lastFrom, lastSpot, size)
+	local at = design(point)
+	return CardSpot.onTheWay(at, lastFrom, lastSpot, size)
+		and CardStay.waits(way, now, CardSpot.away(at, lastSpot, size))
 end
 
 -- Whether a point is on a building of the player's own, whatever item is in front of it.
@@ -388,12 +390,12 @@ local function stays(now: number, point: Vector2): Stay?
 	if onCard and (wasHeld or not isBuilding) then
 		return "card"
 	elseif if isBuilding then BuildMode.pointed() == id else isOnBuilding(point, id) then
-		onItAt = now
+		CardStay.onBuilding(way, now)
 		return "building"
 	elseif onCard then
 		return "card"
 	end
-	return if CardStay.waits(now - onItAt, isOnTheWay(point)) then "way" else nil
+	return if waits(now, point) then "way" else nil
 end
 
 -- While building: the part in hand, else the building picked, else the one pointed at. And what gets the square of light:
@@ -437,7 +439,9 @@ local function whileBuilding(now: number): (Subject?, Subject?)
 	local pointed = BuildMode.pointed()
 	local id = if target then target.id else pointed
 	local stay: Stay? = nil
-	if target == nil and Store.inputMode() == "mouse" and not BuildMode.isDragging() then
+	-- With a tool on, or in a drag, the mouse is at work on the world, and the card mustn't get in its way.
+	local isAtWork = Store.buildTool() ~= "place" or BuildMode.isDragging()
+	if target == nil and Store.inputMode() == "mouse" and not isAtWork then
 		stay = stays(now, pointer())
 		if stay and shown then
 			id = shown.machine
@@ -461,7 +465,7 @@ local function whileBuilding(now: number): (Subject?, Subject?)
 		-- building.
 		subject.building = nil
 		if target == nil and stay == nil then
-			onItAt = now
+			CardStay.onBuilding(way, now)
 		end
 	end
 	return subject, if stay == "way" and pointed then buildingSubject(pointed) else subject
@@ -521,7 +525,7 @@ local function pointedAt(now: number): Subject?
 	end
 	local found = along(Aim.ray(point), point)
 	if found and found.building then
-		onItAt = now
+		CardStay.onBuilding(way, now)
 	end
 	return found
 end
