@@ -13,7 +13,6 @@ local Content = require(ReplicatedStorage.Shared.content.Content)
 local Crew = require("./Crew")
 local Cues = require("./Cues")
 local Effects = require(script.Parent.Parent.factory.Effects)
-local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
 local Pieces = require(script.Parent.Parent.factory.Pieces)
 local Popups = require("./Popups")
 local Shake = require("../juice/Shake")
@@ -355,9 +354,6 @@ local function falling(one: Drawn, at: Vector3): CFrame
 	return CFrame.fromMatrix(at - up * rock, side.Unit, up)
 end
 
--- A meteor's label counts down its time in its last this many seconds, so it doesn't vanish without warning.
-local WARN_SECONDS = 15
-
 local function setLabel(one: Drawn)
 	local wired = one.wired
 	if one.isGeode then
@@ -373,13 +369,8 @@ local function setLabel(one: Drawn)
 		end
 		return
 	end
-	local left = if (wired.endsAt or 0) > 0 then wired.endsAt - workspace:GetServerTimeNow() else math.huge
-	local text = if left <= WARN_SECONDS
-		then Text.fill(
-			Strings.events.hitsLeftTimed,
-			{ count = wired.left, time = NumberFormat.time(math.max(math.ceil(left), 0)) }
-		)
-		else Text.fill(Strings.events.hitsLeft, { count = wired.left })
+	-- Every frame, on the server's clock: this player's own may be hours out.
+	local text = Wording.meteor(wired.left, wired.endsAt, workspace:GetServerTimeNow())
 	if one.label.Text ~= text then
 		one.label.Text = text
 	end

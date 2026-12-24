@@ -30,7 +30,7 @@ local ROWS: { { group: Volumes.Group, label: string, preview: string? } } = {
 	{ group = "music", label = Strings.settings.music },
 	-- Something to hear at the new volume.
 	{ group = "effects", label = Strings.settings.effects, preview = "Sale" },
-	{ group = "machines", label = Strings.settings.machines, preview = "MachineDone" },
+	{ group = "machines", label = Strings.settings.machines, preview = "MachinesPreview" },
 }
 
 -- Changes one of the settings that aren't volumes.
@@ -349,11 +349,8 @@ return function(): any
 			},
 			Position = UDim2.fromOffset(layout.pad * 2 - inset, 0),
 			Size = UDim2.new(1, -(layout.pad * 2 - inset) * 2, 1, -layout.pad * 0.5),
+			pad = { top = layout.pad, bottom = layout.pad },
 			frame = { Name = "Sound" },
-			New("UIPadding")({
-				PaddingTop = UDim.new(0, layout.pad),
-				PaddingBottom = UDim.new(0, layout.pad),
-			}),
 			New("UIListLayout")({
 				SortOrder = Enum.SortOrder.LayoutOrder,
 				HorizontalAlignment = Enum.HorizontalAlignment.Center,

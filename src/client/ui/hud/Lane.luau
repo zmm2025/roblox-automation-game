@@ -16,6 +16,7 @@ local Placed = require("./Placed")
 local Store = require("../../state/Store")
 local Stuck = require(script.Parent.Parent.Parent.play.Stuck)
 local NoticeTurn = require("../../state/NoticeTurn")
+local Theme = require("../Theme")
 local Vide = require(game:GetService("ReplicatedStorage").Packages.Vide)
 local Viewport = require("../Viewport")
 
@@ -252,6 +253,15 @@ function Lane.newCard(size: Vector2, compact: boolean): HudLayout.Rect?
 	return { left = centre - width / 2, right = centre + width / 2, top = top :: number, bottom = bottom }
 end
 
+-- Whether a toast is in the strip over an open screen, where the row of chips is.
+function Lane.toastOverScreen(): boolean
+	if Store.screen() == nil or Lane.toast() == nil then
+		return false
+	end
+	local now = Lane.current()
+	return now.over and now.toast ~= nil and not now.hidden
+end
+
 -- What has the turn now: see NoticeTurn. Read inside a Vide effect or property.
 function Lane.wanted(): Slot?
 	return NoticeTurn.wanted(turnState())
@@ -311,7 +321,12 @@ function Lane.current(): Now
 	local waiting = Store.reveal() ~= nil or Store.cinematic() ~= nil
 
 	local function along(top: number, below: number): Now
-		local lane = NoticeLane.overScreen(top, toastTall, below)
+		local lane = NoticeLane.overScreen({
+			top = top,
+			row = toastTall,
+			outline = Theme.stroke.medium,
+			below = below,
+		})
 		return {
 			over = true,
 			centre = size.X / 2,
@@ -323,7 +338,7 @@ function Lane.current(): Now
 	if Store.screen() ~= nil then
 		-- Over the dimmed HUD, above the screen's window.
 		local panel = Viewport.panel()
-		return along(hud.top, if panel then panel.top - 2 else size.Y)
+		return along(hud.top, if panel then panel.top else size.Y)
 	end
 
 	local placed = Placed.now()
