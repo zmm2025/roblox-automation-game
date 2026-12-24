@@ -121,6 +121,52 @@ describe("An Item Lift in hand", function()
 	end)
 end)
 
+describe("An Item Lift that can't go where it is", function()
+	local function tipAt(player: any, x: number, z: number): (string, string?)
+		player.point(x, z)
+		expect(player.scene.ghosts[1].ok).toBe(false)
+		local tip = player.Store.buildTip()
+		return tip.text, tip.hint
+	end
+
+	it("names what is in the way on the layer it goes to", function()
+		local player = hands.start()
+		player.build({
+			{ "forge", 10, 10, 1, { floor = 2 } } :: { any },
+			{ "belt", 14, 14, 1, { floor = 2 } } :: { any },
+			-- One here as well, which the lift would take the place of.
+			{ "belt", 11, 10, 1 } :: { any },
+		})
+		player.Store.holdPart("lift")
+		for _, at in { { 10, 10 }, { 11, 10 } } do
+			local text, hint = tipAt(player, at[1], at[2])
+			expect(text).toBe("Forge on Layer 2")
+			expect(hint).toBe("Try an empty spot")
+		end
+		expect((tipAt(player, 14, 14))).toBe("Belt on Layer 2")
+		-- An ore rock of Layer 2's.
+		expect((tipAt(player, 5, 11))).toBe("Ore rock on Layer 2")
+	end)
+
+	it("names what is in the way where it stands first", function()
+		local player = hands.start()
+		player.build({ { "forge" :: any, 10, 10, 1 }, { "splitter", 10, 10, 1, { floor = 2 } } :: { any } })
+		player.Store.holdPart("lift")
+		expect((tipAt(player, 10, 10))).toBe("Forge is here")
+		-- An ore rock of this layer's.
+		expect((tipAt(player, 6, 16))).toBe("Only Drills go on ore rocks")
+	end)
+
+	it("names it for one being moved too", function()
+		local player = hands.start()
+		player.build({ { "lift" :: any, 4, 6, 1 }, { "forge", 10, 10, 1, { floor = 2 } } :: { any } })
+		player.Store.setBuildTool("move")
+		player.point(4, 6)
+		player.press("Place")
+		expect((tipAt(player, 10, 10))).toBe("Forge on Layer 2")
+	end)
+end)
+
 describe("The building limit", function()
 	it("shows before the click, not after it", function()
 		local player = hands.start()
