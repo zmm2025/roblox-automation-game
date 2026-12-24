@@ -27,7 +27,8 @@ export const SCREENS = {
 	build: 'sim("build", true)',
 	part: 'sim("hold", "drill")',
 	parts: 'sim("build", true) task.wait(0.3) sim("openScreen", "build")',
-	tip: 'sim("tip", "spend_sparks")',
+	// Under a key of its own each time: one that has been up lately isn't shown again.
+	tip: 'sim("tip", "spend_sparks", nil, nil, `phone{os.clock()}`)',
 };
 
 const width = (box) => box.right - box.left;
