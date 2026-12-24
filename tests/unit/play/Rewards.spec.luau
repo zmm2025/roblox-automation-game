@@ -102,7 +102,7 @@ describe("the quest card", function()
 	it("says what claiming the quest gives, for every quest, before a Recore and after", function()
 		local session = start()
 		local player, heard = join(session)
-		local PlayerState = player.client("src/client/play/PlayerState")
+		local Orders = player.client("src/client/play/Orders")
 		local Wording = player.client("src/client/ui/Wording")
 		local Progress = session.server("src/shared/rules/Progress")
 		local progressService = server(session, "ProgressService")
@@ -119,7 +119,7 @@ describe("the quest card", function()
 				for _, unlock in active.unlocks do
 					table.insert(gives, Wording.rewardKey(unlock))
 				end
-				local order = PlayerState.orderOf(heard.Progress, heard.Unlocks.recores)
+				local order = Orders.of(heard.Progress, heard.Unlocks.recores)
 				local says = table.concat(order.rewardKeys, " and ")
 				if says ~= table.concat(gives, " and ") then
 					table.insert(
@@ -220,13 +220,11 @@ describe("a new player's own meteor", function()
 		local sim = simOf(session)
 		local plotIndex = session.plots.getPlot(player)
 		reach(session, player, 1, 5)
-		-- A belt on every cell that will take one, so there's no room for a meteor.
+		-- Belts two cells apart each way, so there's no room for a meteor, which is two cells wide.
 		local layout = {}
-		for x = 0, Grid.SIZE - 1 do
-			for z = 0, Grid.SIZE - 1 do
-				if #layout < Content.tuning.buildingsPerFloor then
-					table.insert(layout, { typeId = "belt", floor = 1, x = x, z = z, rot = 2 })
-				end
+		for x = 0, Grid.SIZE - 1, 2 do
+			for z = 0, Grid.SIZE - 1, 2 do
+				table.insert(layout, { typeId = "belt", floor = 1, x = x, z = z, rot = 2 })
 			end
 		end
 		sim.place(plotIndex, layout)

@@ -670,7 +670,7 @@ describe("the order things unlock in", function()
 
 	it("never asks for more after a Recore", function()
 		local first: { [string]: number } = {}
-		playThrough(function(state, active, at)
+		playThrough(function(_, active, at)
 			local quest = `{active.layer} {active.number}`
 			local before = first[quest]
 			if before == nil then

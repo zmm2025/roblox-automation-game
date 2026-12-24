@@ -16,7 +16,7 @@ export type Countdown = {
 export type Clock = { seed: number, countdowns: { Countdown }, picks: number }
 
 export type Sources = {
-	-- Codex entries claimed. Pass 0 until the Codex's luck is unlocked.
+	-- Codex entries found, claimed or not. Pass 0 until the Codex's luck is unlocked.
 	codexEntries: number?,
 	-- Friends in the server.
 	friends: number?,
