@@ -483,7 +483,9 @@ describe("resyncing", function()
 	end)
 
 	it("is only sent as often as the limits let a player ask", function()
-		for name, limit in { Subscribe = SyncConfig.SUBSCRIBE_LIMIT, RequestResync = SyncConfig.RESYNC_LIMIT } do
+		for name, limit in
+			{ Subscribe = SyncConfig.SUBSCRIBE_LIMIT :: any, RequestResync = SyncConfig.RESYNC_LIMIT :: any }
+		do
 			local session = place.start()
 			local player = newPlayer(session)
 			session:run(3)
