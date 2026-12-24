@@ -147,6 +147,36 @@ describe("DelayControl", function()
 		expect(delay.ticks).toBe(3)
 	end)
 
+	it("comes back to the most as soon as messages have been quick for a while, whatever was fetched", function()
+		local delay = DelayControl.new(LIMITS, 3, 0)
+		listen(delay, 0, 5, 1)
+		for second = 6, 30 do
+			delay:observe(25)
+			delay:resynced(second)
+			delay:update(second)
+		end
+		expect(delay.ticks).toBe(20)
+		listen(delay, 30, 20, 1)
+		expect(delay.ticks).toBe(8)
+	end)
+
+	it("comes back only as far as messages still need", function()
+		local delay = DelayControl.new(LIMITS, 3, 0)
+		listen(delay, 0, 40, 25)
+		expect(delay.ticks).toBe(20)
+		listen(delay, 40, 60, 12.3)
+		expect(delay.ticks).toBe(14)
+	end)
+
+	it("doesn't come back from past the most when nothing is heard at all", function()
+		local delay = DelayControl.new(LIMITS, 3, 0)
+		listen(delay, 0, 40, 14.5)
+		for second = 41, 80 do
+			delay:update(second)
+		end
+		expect(delay.ticks).toBe(15)
+	end)
+
 	it("stays past the most when plots are fetched again", function()
 		local delay = DelayControl.new(LIMITS, 3, 0)
 		listen(delay, 0, 40, 14.5)

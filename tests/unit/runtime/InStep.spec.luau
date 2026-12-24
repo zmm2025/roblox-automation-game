@@ -75,6 +75,34 @@ describe("after the server stops for a while", function()
 		end)
 	end
 
+	for _, seconds in { 1.2, 1.6, 2, 2.4, 3, 5 } do
+		it(`for only {seconds} s, factories go on at once too`, function()
+			local session = place.start({ latency = 0.05, jitter = 0.02, quiet = true })
+			local _, simClient, buildClient = newPlayer(session)
+			session:run(1)
+			buildClient.placeBatch(LINE)
+			session:run(10)
+			local before = simClient.stats().resyncs
+			local last, stopped, longest = -1, 0, 0
+			local function watch()
+				local tick = simClient.stats().plots[1].tick
+				stopped = if tick == last then stopped + 1 / 60 else 0
+				longest = math.max(longest, stopped)
+				last = tick
+			end
+			hang(session, seconds)
+			for i = 1, 15 do
+				buildClient.place(put("belt", i, 1, E))
+				session:run(1, watch)
+			end
+			local stats = simClient.stats()
+			expect(longest).toBeCloseTo(0, 0.4)
+			expect(stats.resyncs - before).toBe(1)
+			expect(stats.plots[1].mismatches).toBe(0)
+			expect(stats.plots[1].lastCheck.mine).toBe(stats.plots[1].lastCheck.server)
+		end)
+	end
+
 	it("clients hear of a short stop straight away", function()
 		local session = place.start(LAG)
 		local _, simClient = newPlayer(session)
@@ -146,6 +174,39 @@ describe("a slow connection", function()
 			session.options.latency = 0.08
 			session:run(200)
 			expect(simClient.stats().delay).toBe(3)
+		end)
+	end
+
+	for _, spell in { { 1, 20 }, { 1.5, 20 }, { 2.5, 20 }, { 3, 10 } } do
+		it(`of {spell[1]} s each way for {spell[2]} s is soon forgotten`, function()
+			local session = place.start({ latency = 0.08, jitter = 0.04, quiet = true })
+			local player, simClient, buildClient = newPlayer(session)
+			for _ = 2, 6 do
+				newPlayer(session)
+			end
+			session:run(10)
+			local wasNear = simClient.stats().plots
+			session.options.latency = spell[1]
+			for i = 1, spell[2] do
+				buildClient.place(put("belt", i, 1, E))
+				session:run(1)
+			end
+			session.options.latency = 0.08
+			-- For the last slow messages to come.
+			session:run(4)
+			expect(simClient.stats().delay > 8).toBe(true)
+			-- A plot that comes into range now is ahead of where the client plays, which is no reason to fetch it twice.
+			player.camera = { X = 0, Y = 0, Z = 0 }
+			session:run(18)
+			local came = 0
+			for plotIndex, plot in simClient.stats().plots do
+				if wasNear[plotIndex] == nil then
+					came += 1
+					expect(plot.resyncs).toBe(0)
+				end
+			end
+			expect(came > 0).toBe(true)
+			expect(simClient.stats().delay <= 8).toBe(true)
 		end)
 	end
 

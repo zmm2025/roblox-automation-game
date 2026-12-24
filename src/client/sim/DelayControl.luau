@@ -6,7 +6,7 @@ local DelayControl = {}
 DelayControl.__index = DelayControl
 
 -- How often the delay may go up, and how long messages must come quickly for before it goes down. A tick each time, so
--- that one bad moment doesn't make it long.
+-- that one bad moment doesn't make it long. Past `most` it comes back at once, because every tick there is a long wait.
 local RAISE_SECONDS = 1
 local CALM_SECONDS = 10
 -- How many seconds in a row messages must come too late for `most` before the delay goes past it. A stop, or a burst of
@@ -96,7 +96,13 @@ function DelayControl.update(self: DelayControl, now: number)
 	if now - self.calmAt >= CALM_SECONDS then
 		local last = self.resyncs[#self.resyncs]
 		local unsettled = #self.resyncs > self.resyncsPerMinute and last and last > now - 60
-		if not unsettled and math.ceil(self.worst + MARGIN) < self.ticks then
+		local need = math.ceil(self.worst + MARGIN)
+		if self.ticks > self.limits.most then
+			-- Not when nothing came at all.
+			if self.worst > 0 then
+				self.ticks = math.clamp(need, self.limits.most, self.ticks)
+			end
+		elseif not unsettled and need < self.ticks then
 			self.ticks = math.max(self.ticks - 1, self.limits.least)
 		end
 		self.worst = 0

@@ -39,6 +39,10 @@ local SyncConfig = {
 	DELAY = { start = 4, least = 3, most = 8, slowest = 20 },
 	-- The most ticks run in one frame: a little behind, far behind, and just after a snapshot.
 	STEPS = { normal = 2, catchUp = 4, fastForward = 20 },
+	-- Further ahead of where they should be than this many ticks, a client's factories go back, and are fetched again: the
+	-- server stopped for a moment, and won't run those ticks as they did. More than the delay can go up at once, which is
+	-- no reason to go back.
+	AHEAD_TICKS = 6,
 	-- Further behind than this, a snapshot is quicker than catching up.
 	LOST_TICKS = 300,
 	-- More resyncs than this in a minute, and the delay goes to `most`.
