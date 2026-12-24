@@ -187,10 +187,6 @@ function BuildClient.clearBelt(id: number, whole: boolean): Request
 	return BuildClient.batch({ { kind = "ClearBelt", id = id, whole = whole } })
 end
 
-function BuildClient.pause(id: number, paused: boolean): Request
-	return BuildClient.batch({ { kind = "Pause", id = id, paused = paused } })
-end
-
 function BuildClient.init()
 	SimClient.ticked:Connect(checkApplied)
 	SimClient.snapshotLoaded:Connect(checkApplied)
