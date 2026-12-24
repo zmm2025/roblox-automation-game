@@ -331,9 +331,34 @@ describe("the Offline Vault", function()
 		end
 	end)
 
-	it("isn't there for a new player", function()
-		local _, heard = join(start())
+	it("isn't there for a new player, nor when they come back having built nothing", function()
+		local session = start()
+		local player, heard = join(session)
 		expect(heard.vaults).toEqual({})
+		session:run(60)
+		session:leave(player)
+		pass(session, 3600)
+		local _, after = join(session, 1)
+		expect(after.vaults).toEqual({})
+	end)
+
+	it("pays even a single dollar", function()
+		local session = start()
+		local player, heard = join(session)
+		dataOf(session, player).vault.cash = 1
+		player.client("build/net/Client").ClaimVault.fire()
+		session:run(1)
+		expect(heard.wallet.cash).toBe(1)
+	end)
+
+	it("pays nothing when it's empty, however often it's asked", function()
+		local session = start()
+		local player, heard = join(session)
+		for _ = 1, 30 do
+			player.client("build/net/Client").ClaimVault.fire()
+		end
+		session:run(1)
+		expect(heard.wallet.cash).toBe(0)
 	end)
 
 	it("goes by what the factory was earning, and sells nothing", function()
@@ -341,13 +366,18 @@ describe("the Offline Vault", function()
 		local player = join(session)
 		savekit.buildShowcase(session, player)
 		session:run(130)
+		local wallet = dataOf(session, player).wallet
+		local before = wallet.lifetime
+		session:run(120)
+		local earning = (wallet.lifetime - before) / 120
 		local sold = dataOf(session, player).progress.layers[3].sold
 		session:leave(player)
 		pass(session, 3600)
 		local again, heard = join(session, 1)
 		local vault = heard.vaults[1]
 		local account = dataOf(session, again)
-		expect(account.offlineRate > 1).toBe(true)
+		expect(earning > 1).toBe(true)
+		expect(account.offlineRate).toBeCloseTo(earning, earning / 5)
 		expect(vault.cash).toBe(math.floor(account.offlineRate * vault.seconds / 2))
 		expect(vault.seconds).toBe(3600)
 		expect(account.progress.layers[3].sold).toBe(sold)

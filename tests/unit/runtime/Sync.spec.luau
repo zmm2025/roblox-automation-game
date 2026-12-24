@@ -335,6 +335,11 @@ describe("somebody else's plot", function()
 		expect(layouts.last).toEqual({ 1 })
 		expect(#simB.layout(1)).toBe(4)
 		expect(simB.renderAlpha(1)).toBe(0)
+
+		-- From there, they still see what is built.
+		buildA.place(put("belt", 3, 3, E))
+		session:run(4)
+		expect(#simB.layout(1)).toBe(5)
 	end)
 
 	it("sends its layout to players who are far away, every two seconds at most", function()
@@ -489,6 +494,29 @@ describe("resyncing", function()
 		client.RequestResync.fire({ plot = 2 })
 		client.RequestResync.fire({ plot = 77 })
 		session:run(1)
+	end)
+
+	it("is only sent as often as the limits let a player ask", function()
+		local limits: { [string]: { burst: number, perSecond: number } } = {
+			Subscribe = SyncConfig.SUBSCRIBE_LIMIT,
+			RequestResync = SyncConfig.RESYNC_LIMIT,
+		}
+		for name, limit in limits do
+			local session = place.start()
+			local player = newPlayer(session)
+			session:run(3)
+			local message = session.server("build/net/Server").PlotSnapshot
+			local fire, sent = message.fire, 0
+			message.fire = function(...)
+				sent += 1
+				fire(...)
+			end
+			for _ = 1, 40 do
+				player.client("build/net/Client")[name].fire({ plot = 1 })
+				session:run(0.1)
+			end
+			expect(sent > 0 and sent <= limit.burst + 4 * limit.perSecond + 1).toBe(true)
+		end
 	end)
 
 	it("recovers from a server that stops for a while", function()
