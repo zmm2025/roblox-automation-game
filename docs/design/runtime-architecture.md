@@ -81,7 +81,7 @@ Batches (a belt drag, a blueprint paste, or an undo) are validated all-or-nothin
 ### 2.5 Variants
 
 - `LuckService` keeps, per plot and per variant, a countdown drawn from an exponential distribution using the content mean divided by the player's luck (combining Collection luck at `+1%` per `10` found Collection entries, claimed or not, once unlocked, Friend Boost or other luck sources, and server events). No countdown runs before the guaranteed first Shiny.
-- When a countdown fires and the plot has an active Drill (`drill`) (one whose status is `Working`), `LuckService` issues `SetNextVariant` through `SimService.issue` on a random active Drill. If no Drill is active, the roll is held until one is. Rolls never run for offline players.
+- When a countdown fires and the plot has an active Drill (`drill`) (one whose status is `Working`), `LuckService` issues `SetNextVariant` through `SimService.issue` on a random active Drill. If no Drill is active, the roll is held until one is. A Drill gets one at a time: with more due than there are free Drills, the rest wait. A variant is given only once it is dug. If its Drill is removed first, it goes on another: a running one on the same ore if there is any (it waits if those have one already), else one on the same layer, else any. If that happens within `6 s` of `Reward Variant`, before the client has shown the find's card, `Reward VariantOff` takes the card back until the next Drill has it. If it is later, the player is told once more with the next Drill, and never a third time. A Recore drops the ones not dug, but for a first Shiny still owed. Rolls never run for offline players.
 - During layer-1 onboarding, the guaranteed first Shiny (`shiny`) is forced onto the next ore when layer-1 Core Quest 3 reaches `5` of `10` Sun Bars (`sunstone_bar`).
 
 ## 3. Network contract (`src/shared/net`, generated with Blink)
@@ -99,7 +99,7 @@ Generated network code is not committed; it is produced by the build, test, and 
 | `Clock` | unreliable | `tick, serverTime` | Once per second to everyone, and with each snapshot |
 | `Wallet` | reliable | `cash, cashPerSecond, sparks, shards, lifetime` | At most `5` per second, to the owner, only on change |
 | `Progress` | reliable | `layer, quest, sold, count, coreCharge, met, ready`; `quest` is past the layer's last when they are all done; `met` says the quest waits to be claimed, and `ready` is the layer a break-through would open, or 0 | At most `5` per second, to the owner, only on change |
-| `Unlocks` | reliable | `buildings[], tiers[], upgrades[], tracks[], codexLuck, codexFound, codexTotal, recipes[], recores, recoreReady, beacon` | On join and on change, to the owner |
+| `Unlocks` | reliable | `buildings[], tiers[], upgrades[], tracks[], codexLuck, codexFound, codexTotal, recipes[], recores, cleared, recoreReady, beacon` | On join and on change, to the owner |
 | `Backpack` | reliable | `count, capacity` | On change, to the owner |
 | `Reward` | reliable | One of `QuestMet { layer, quest }`, `Quest { layer, quest, sparks }`, `Finale { sparks, beacon }`, `Recored { shards, recores }`, `Breakthrough { layer, cash }`, `Variant { variant, item? }` (`item` is the one the Drill digs next), `Discovery { item, variant }`, `Claimed { sparks }` | To the owner, just before the `Progress` and `Unlocks` that go with it: drives fanfare |
 | `Codex` | reliable | `items[]` of `{ item, found, claimed }`, with one bit per variant (`none` first) | On joining and whenever an entry is found or claimed, to the owner, at most once per server step. The HUD's unclaimed count comes from it |
@@ -138,6 +138,7 @@ Generated network code is not committed; it is produced by the build, test, and 
 | `ClaimVault` | Collects what the Offline Vault holds |
 | `SetVolumes` | `{ music, effects, machines, muted, visualFx, hideOthers }`: cleaned by `rules/Volumes` and saved in `settings`. The client sends it once the player stops changing them |
 | `SetRemembered` | `{ hotbar[], told[], floor }`: cleaned by `rules/Remembered` and saved in `remembered`. The client sends it 2 s after it changes |
+| `Arrived` | The player is past the title and sees their plot, once for each join. A first Shiny still owed from an earlier visit waits for it, and for the Offline Vault to be collected, but for no more than `60 s` of play. Until it comes, only seconds in which the player moves count as play |
 
 ### Validation and encoding
 
@@ -216,7 +217,10 @@ Players leave the game running for hours, so nothing that comes and goes may lea
 
 - The client runs `Placement.canPlace` against its mirror sim for instant ghost feedback, then sends a `BuildRequest` through `BuildClient`. Each `BuildClient` request exposes `onAnswer` (fired when `BuildResult` returns the server's decision and tick) and `onApplied` (fired when the mirror sim reaches that tick and applies the change). The ghost stays visible as a pending building until `onApplied` fires (normally `0.3` to `0.5 s`); a failed `BuildResult` in `onAnswer` removes it with a shake and displays the reason.
 - A belt drag sends one batched `BuildRequest` containing an ordered list of actions, with Bridges (`bridge`) auto-inserted wherever the path crosses an existing straight belt once Bridge is unlocked (submitting the removal and Bridge placement together). Before Bridge is unlocked, crossing an existing belt is blocked and turns the ghost red at the crossing cell.
-- Undo is client-side bookkeeping of the inverse requests (last `30` steps); the server simply receives normal build requests.
+- The preview also knows how many buildings a floor may hold (`tuning.buildingsPerFloor`, 500): what would go over shows red with "This layer is full" before it is sent (`Quote.run`).
+- Undo is client-side bookkeeping of the inverse requests (last `30` steps); the server simply receives normal build requests. `BuildClient` applies requests in the order they were sent, so steps are kept in that order. `SimClient.plotReset`, fired when the plot's layers are shut again, clears them after a Recore.
+- A press that is under way is called off just before the keys of build mode are turned off (`Input.onOff`): Roblox lets go of held keys as their `InputContext` goes off, and that must not count as the player letting go.
+- What takes the camera from the player (a touch drag, a look at a find, the ride of a breakthrough, the finale) does it through `camera/CameraHold`. It goes back to the player, as wide as it was, only when nobody has it any more.
 - Cash displayed while building equals the server's Cash minus the total cost of pending requests.
 
 ### 4.4 State store
@@ -239,21 +243,31 @@ Everything the HUD displays flows through `src/client/state/Store`. Network hand
 
 - **When it saves:** every 5 minutes, when a layer becomes ready to break through, at a Breakthrough, at the finale, after a Recore, when the player leaves, and when the server shuts down.
 - **One server at a time:** a server that wants a save asks the one that has it to let go, and takes it after about 45 seconds without an answer. The player is made to leave the server that lost it, and nothing that server does can reach the save any more.
+- **Coming back to the same server:** a last save that fails is tried again until it gets through, or another server has the save. If the player is back in the same server before then, they get what it would have written, as long as no other server has saved since, and it's written at once. (ProfileStore alone would open the older save and drop the newer one.) Every save has a `stamp` of its own, so the server can tell who wrote what it opens, even when Roblox stored a write and reported an error. A save that was opened but never played, because it couldn't be used or its player had gone, keeps its `stamp`. Two rare cases are left: see [Known issues](../known-issues.md#open). A save that is still open or opening for the player's last visit is waited for.
 - **A save that won't open:** it's tried again for 2 minutes, while the player can't build or earn. Then they're told and made to leave. A save that can't be read, or that a newer version of the game wrote, makes them leave at once. None of these change the save.
 
 ### 5.2 What is saved
 
-`SaveShape` has the shape, its version number, and the migrations that bring old saves up to date, in order. Anything missing from a save is filled in from a new player's, so adding something doesn't need a migration.
+`SaveShape` has the shape, its version number, and the migrations that bring old saves up to date, in order. Anything missing from a save is filled in from a new player's, so adding a field doesn't need a migration. New content is the exception: see [An older server](#54-an-older-server).
 
-- **Saved:** `wallet`, `progress`, `upgrades`, `codex`, `settings`, the `factory`, `blueprints` (the floors kept across a Recore, packed like the factory), the Offline Vault's contents, `offlineRate`, `seenAt`, when the save was last written, and `remembered` (`rules/Remembered`): the Build bar's building ids by slot, the ids of the guide's notes and tips already had, and the floor the player was last on. The client sends `remembered` (`SetRemembered`) 2 s after it changes; the server keeps only building, note and tip ids from the content tables and a floor there is, and sends it back (`Remembered`) as they arrive.
-- **The factory:** a list of buildings for each floor, in the order they were placed, as `{ typeId, x, z, rot, tier, setting }`. The setting is a Sorter's filter or another building's `config`, and left out when it's 0. Ids are strings, so the content tables can change order. 500 buildings take about 10 KB.
+- **Saved:** `wallet`, `progress`, `upgrades`, `codex`, `settings`, the `factory`, `blueprints` (the floors kept across a Recore, packed like the factory), the Offline Vault's contents, `offlineRate`, `seenAt`, when the save was last written, its `stamp`, and `remembered` (`rules/Remembered`): the Build bar's building ids by slot, the ids of the guide's notes and tips already had, and the floor the player was last on. The client sends `remembered` (`SetRemembered`) 2 s after it changes; the server keeps only building, note and tip ids from the content tables and a floor there is, and sends it back (`Remembered`) as they arrive.
+- **The factory:** a list of buildings for each floor, in the order they were placed, as `{ typeId, x, z, rot, tier, setting }`. The setting is a Sorter's filter or another building's `config`, and left out when it's 0. Ids are strings, so the content tables can change order. 500 buildings take about 10 KB. The biggest save there can be, with 500 buildings on all six floors and as many again as blueprints, is under 300 KB; a data store takes about 4 MB for each player.
 - **Not saved:** items on belts, machine buffers, timed boosts, the backpack's contents, and the variant clock. A returning factory starts empty and refills within seconds.
 
 ### 5.3 Coming and going
 
 - **Join:** open the save, open the floors reached without the explosion, unlock the boosted recipes, then place each building with an ordinary `Place` command. Subscribers get a snapshot on that tick instead of the commands, so the factory is simply there. Buildings that don't fit any more are paid back at their price. To take a building out of the game, write a migration that removes it and pays for it, as its price goes with it.
-- **Offline earnings:** `offlineRate x vaultRate x min(away, vaultCap)`, added to the Offline Vault, which keeps it until the player collects it. Less than a minute away pays nothing. The saved rate counts as the ten minutes before the next visit, so a short visit doesn't undo it.
+- **Offline earnings:** `offlineRate x vaultRate x min(away, vaultCap)`, added to the Offline Vault, which keeps it until the player collects it or does a Recore, which counts it towards the Core Shards. Less than a minute away pays nothing. The saved rate counts as the ten minutes before the next visit, so a short visit doesn't undo it.
 - **Leave:** bring the data up to date (`PlayerData.saving`), save it, then let go of it (`PlayerData.released`), which frees the plot. A factory that was never put back is never saved over. Commands waiting for the next tick count as done, because they've been paid for.
+
+### 5.4 An older server
+
+Servers from before an update keep running until they are restarted or empty, so a player can take a newer save to one. It would drop what it doesn't know: a building goes from the factory with nothing paid back, and a Level or an upgrade level is lowered. So such a save has a higher `SaveShape.VERSION`, and the older server turns it away:
+
+- **What the player sees:** they are made to leave with "This server is out of date. Your save is safe. Rejoin to play." (`Strings.save.tooNew`). Nothing in the save changes.
+- **Why a release needs a restart:** Roblox may put them back into the same old server, which turns them away again, until it is gone. So a release that raises `VERSION` restarts the old servers: see [Every update](../before-publishing.md#every-update).
+
+**When to raise it:** a release that adds a building, a Level, an upgrade level, an item, a quest, ore somewhere new, room for more buildings or anything else in `tests/savedcontent.luau` raises `VERSION` by one, with a migration that may do nothing. That file lists what the current version can hold, and a test fails, saying what to do, when the game has more. One step covers a whole release. Taking content out needs no new version for this, though it may need a migration of its own. New Codex finds, notes and tips don't need one either: finds are kept, and a note or tip is at worst said again.
 
 ## 6. Security checklist
 

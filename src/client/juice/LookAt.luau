@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
+local CameraHold = require(script.Parent.Parent.camera.CameraHold)
 local Clearing = require(script.Parent.Parent.camera.Clearing)
 local SeeThrough = require(script.Parent.Parent.camera.SeeThrough)
 local SkipPress = require(script.Parent.SkipPress)
@@ -136,7 +137,7 @@ function LookAt.play(follow: () -> Vector3?, seconds: number, wide: boolean?)
 	end
 	playing = true
 	skipped = false
-	local typeBefore, fieldBefore = camera.CameraType, camera.FieldOfView
+	local fieldBefore = CameraHold.field()
 	local from = camera.CFrame
 	local target = first
 	local smoothTarget = first
@@ -176,7 +177,7 @@ function LookAt.play(follow: () -> Vector3?, seconds: number, wide: boolean?)
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local died = if humanoid then humanoid.Died:Once(LookAt.skip) else nil
 
-	camera.CameraType = Enum.CameraType.Scriptable
+	CameraHold.take("look")
 	local function finish()
 		began:Disconnect()
 		ended:Disconnect()
@@ -184,10 +185,9 @@ function LookAt.play(follow: () -> Vector3?, seconds: number, wide: boolean?)
 			died:Disconnect()
 		end
 		RunService:UnbindFromRenderStep("DeepbeltLookAt")
-		camera.FieldOfView = fieldBefore
 		fadeCharacter(0)
 		SeeThrough.aim(nil)
-		camera.CameraType = if typeBefore == Enum.CameraType.Scriptable then Enum.CameraType.Custom else typeBefore
+		CameraHold.give("look")
 		playing = false
 	end
 
