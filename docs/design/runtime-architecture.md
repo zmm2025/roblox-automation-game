@@ -198,6 +198,16 @@ An earlier pair of runs on a busier PC gave 0.15, 0.12 and 0.56 for the same thr
 
 On Layers 5 and 6 the five costliest are the factory view, the local simulation, the hover card, the spinners and the world labels, in that order: the same systems as on the other floors, and nothing new stands out. With the HUD laid out for a 667 x 375 phone there is no pointer, so the hover card costs next to nothing and neither change shows.
 
+### 4.2.2 Memory over a long session
+
+Players leave the game running for hours, so nothing that comes and goes may leave anything behind.
+
+- **Vide takes things out of the game but doesn't destroy them.** Roblox keeps an Instance for as long as one of its own listeners refers to it, or to something it is in, so an Instance like that has to be destroyed or have its listeners disconnected when its scope ends. `Modal` destroys its window and `Tooltip` disconnects its listeners, which covers every screen and button. Anything else that connects a listener by hand does the same in `Vide.cleanup`.
+- **A pool keeps parts, not what they were used for.** A spare in `Items` lets go of its plot, as a plot that is sent again is a new one.
+- **A cache of lines that players' numbers go into has a cap** (`ui/Measure`).
+
+`tests/uikit.luau` runs the real UI under Lune on stand-in Instances that are kept and let go of by Roblox's rules. `ScreenLeaks`, `HudLeaks` and `LongSession` use it to open, close and repeat things, and fail if one Instance is left. A new screen goes in the list in `ScreenLeaks`, and a new thing that comes and goes on the HUD in `HudLeaks`.
+
 ### 4.3 Build mode
 
 - The client runs `Placement.canPlace` against its mirror sim for instant ghost feedback, then sends a `BuildRequest` through `BuildClient`. Each `BuildClient` request exposes `onAnswer` (fired when `BuildResult` returns the server's decision and tick) and `onApplied` (fired when the mirror sim reaches that tick and applies the change). The ghost stays visible as a pending building until `onApplied` fires (normally `0.3` to `0.5 s`); a failed `BuildResult` in `onAnswer` removes it with a shake and displays the reason.
