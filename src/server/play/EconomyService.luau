@@ -78,7 +78,7 @@ end
 
 -- Lets go of the part of the offline rate that belonged to what has been sold since the last tick. Something that was
 -- removed and put back within the tick has cost nothing.
-local function settle(player: Player, account: Account, plotIndex: number?)
+local function settle(account: Account, plotIndex: number?)
 	local spent = account.spent
 	account.spent = 0
 	if spent < 0 and plotIndex and SimService.hasPlot(plotIndex) then
@@ -95,7 +95,7 @@ local function payForSales(plotIndex: number, stats: Types.Stats)
 	if player == nil or account == nil or data == nil then
 		return
 	end
-	settle(player, account, plotIndex)
+	settle(account, plotIndex)
 	local _, steady = Wallet.earn(data.wallet, stats.soldCount, boosts(player, data))
 	local now = os.clock()
 	Wallet.record(account.rate, now, steady, TICK_SECONDS, now < account.boostedUntil)
@@ -362,7 +362,7 @@ function EconomyService.init()
 	PlayerData.saving:Connect(function(player, data)
 		local account = accounts[player]
 		if account then
-			settle(player, account, PlotService.getPlot(player))
+			settle(account, PlotService.getPlot(player))
 			data.offlineRate = Wallet.offlineRate(account.rate, os.clock())
 		end
 	end)
