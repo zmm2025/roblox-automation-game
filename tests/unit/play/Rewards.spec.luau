@@ -39,7 +39,8 @@ local function join(session: any, userId: number?): (any, Table)
 			heard[name] = message
 		end)
 	end
-	for name, list in { Reward = heard.rewards, WorldEvent = heard.world } do
+	local lists: { [string]: { any } } = { Reward = heard.rewards, WorldEvent = heard.world }
+	for name, list in lists do
 		net[name].on(function(message: any)
 			table.insert(list, message)
 		end)
