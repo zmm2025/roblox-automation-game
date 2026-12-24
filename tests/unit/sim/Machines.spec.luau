@@ -723,7 +723,7 @@ describe("variants", function()
 
 	it("stay on the item they were for when a drill moves on a mixed vein", function()
 		local cycle = { "geode", "ore", "ore" }
-		local nodes = {
+		local nodes: { any } = {
 			{ x = 4, z = 4, item = "ore", cycle = cycle },
 			{ x = 8, z = 4, item = "ore", cycle = table.clone(cycle) },
 			{ x = 12, z = 4, item = "ore" },

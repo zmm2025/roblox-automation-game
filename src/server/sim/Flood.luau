@@ -15,15 +15,15 @@ local limits: { [Player]: TokenBucket.TokenBucket } = {}
 
 -- Whether to read a player's next message. When not, the rest of its packet is dropped too.
 function Flood.allows(player: Player): boolean
-	local limit = limits[player]
-	if limit == nil then
-		if player.Parent == nil then
-			-- They have left.
-			return false
-		end
-		limit = TokenBucket.new(SyncConfig.MESSAGE_LIMIT, os.clock())
-		limits[player] = limit
+	local known: TokenBucket.TokenBucket? = limits[player]
+	if known then
+		return known:take(os.clock())
+	elseif player.Parent == nil then
+		-- They have left.
+		return false
 	end
+	local limit = TokenBucket.new(SyncConfig.MESSAGE_LIMIT, os.clock())
+	limits[player] = limit
 	return limit:take(os.clock())
 end
 
