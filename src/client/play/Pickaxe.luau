@@ -17,6 +17,7 @@ local Input = require("../input/Input")
 local ItemFlight = require("./ItemFlight")
 local Meteors = require("./Meteors")
 local Net = require(ReplicatedStorage.Net)
+local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
 local PickaxeModel = require("./PickaxeModel")
 local Popups = require("./Popups")
 local Reach = require(ReplicatedStorage.Shared.Reach)
@@ -249,7 +250,7 @@ local function show(hit: any, top: Vector3, isNode: boolean?)
 		local item = nameOf(hit.item)
 		-- Hits in a row count up on one number rather than piling up over each other.
 		Popups.tally(`ore {math.floor(top.X)} {math.floor(top.Z)}`, top, hit.count, function(total: number): string
-			return Text.fill(Strings.pickaxe.hit, { count = total, item = item })
+			return Text.fill(Strings.pickaxe.hit, { count = NumberFormat.commas(total), item = item })
 		end, color)
 		Cues.play("Hit", top)
 		for _ = 1, math.min(hit.count, MOST_CHUNKS) do

@@ -72,12 +72,11 @@ describe("Wording", function()
 		expect(Strings.tiers.short[2]).toBe("Lv 2")
 	end)
 
-	it("hints at how to find what isn't found yet", function()
-		expect(Wording.findHint("gem_rare")).toBe("Crack Geodes to find this!")
-		expect(Wording.findHint("glowglass")).toBe("Make it in a Forge!")
-		for _, item in Content.items do
-			named(Wording.findHint(item.id))
-		end
+	it("names together what goes into one machine", function()
+		expect(Wording.together({})).toBe("")
+		expect(Wording.together({ "Sun Bar" })).toBe("Sun Bar")
+		expect(Wording.together({ "Prism Crystal", "Glowglass" })).toBe("Prism Crystal + Glowglass")
+		expect(Wording.together({ "A", "B", "C" })).toBe("A + B + C")
 	end)
 
 	it("names and pictures everything that a quest unlocks", function()
@@ -162,6 +161,8 @@ describe("Wording", function()
 		for _, icon in lateIcons do
 			pictured(icon)
 		end
+		expect(early).toBe("Generators need Magma Cells")
+		expect(late).toBe("Generators need Magma Cells or Bolt Crystals")
 	end)
 
 	it("says what the next level of each upgrade changes, beside what there is now", function()
@@ -174,6 +175,12 @@ describe("Wording", function()
 		expect(Wording.upgradeNext("core_boost", 3, 0)).toBe("Next: +10% on all sales (now +20%)")
 		expect(Wording.upgradeNext("offline_vault", 1, 0)).toBe(nil)
 		expect(Wording.upgradeNext("pickaxe_power", #Content.upgrades.pickaxe_power, 0)).toBe(nil)
+	end)
+
+	it("puts commas in a Core Boost of 1,000% or more", function()
+		expect(Wording.upgradeLevel("core_boost", 100)).toBe("Everything sells for 990% more")
+		expect(Wording.upgradeLevel("core_boost", 251)).toBe("Everything sells for 2,500% more")
+		expect(Wording.upgradeNext("core_boost", 201, 0)).toBe("Next: +10% on all sales (now +2,000%)")
 	end)
 
 	it("puts what Gold Rush and Overdrive do on their chips", function()

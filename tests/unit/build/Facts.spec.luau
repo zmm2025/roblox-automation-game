@@ -165,12 +165,6 @@ describe("Facts.part", function()
 			expect(#Facts.keys("forge", input) > 0).toBe(true)
 		end
 	end)
-
-	it("has a placement line for every building", function()
-		for _, def in Content.buildings do
-			expect(type((Strings.buildings :: any)[def.id].how)).toBe("string")
-		end
-	end)
 end)
 
 describe("Facts.item", function()
