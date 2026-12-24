@@ -187,11 +187,19 @@ describe("Wording", function()
 end)
 
 describe("Wording.unlocks", function()
-	it("names one unlock, both of two, and the first two and how many more of three or more", function()
+	it("names one unlock, both of two, and the first two of three or more", function()
 		local drill, belt = Wording.reward("drill"), Wording.reward("belt")
 		expect(Wording.unlocks({})).toBe("")
 		expect(Wording.unlocks({ "drill" })).toBe(`Unlocks {drill}`)
 		expect(Wording.unlocks({ "drill", "belt" })).toBe(`Unlocks {drill} and {belt}`)
-		expect(Wording.unlocks({ "drill", "belt", "forge", "splitter" })).toBe(`Unlocks {drill}, {belt} +2`)
+		expect(Wording.unlocks({ "drill", "belt", "forge", "splitter" })).toBe(`Unlocks {drill}, {belt} & more`)
+	end)
+
+	it("says there are more on the card too, without a number that reads as a bonus", function()
+		expect(Wording.unlockCard({ "Drill" })).toBe("Drill")
+		expect(Wording.unlockCard({ "Drill", "Belt" })).toBe("Drill + Belt")
+		expect(Wording.unlockCard({ "Collection Luck", "Belt Speed", "Core Boost" })).toBe(
+			"Collection Luck + Belt Speed & more"
+		)
 	end)
 end)

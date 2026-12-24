@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Icon = require("../components/Icon")
 local Label = require("../components/Label")
+local Measure = require("../Measure")
 local New = require("../New")
 local Panel = require("../components/Panel")
 local Pressable = require("../components/Pressable")
@@ -18,6 +19,7 @@ local Text = require(ReplicatedStorage.Shared.util.Text)
 local Theme = require("../Theme")
 local Vide = require(ReplicatedStorage.Packages.Vide)
 local Visuals = require(ReplicatedStorage.Shared.content.Visuals)
+local WordFit = require("../WordFit")
 local Wording = require("../Wording")
 
 export type Props = {
@@ -31,6 +33,9 @@ local REGULAR = { button = 58, gap = 8, title = 22, pad = 12, most = 9 }
 local COMPACT = { button = 38, gap = 5, title = 15, pad = 7, most = 8 }
 -- How wide an item's choice is, with its name, as a share of a plain one.
 local NAMED_WIDTH = 2
+
+-- How tall an item's name may be, as a share of its button's height: the label's share of the face, less the lip.
+local NAME_TALL = 0.76
 
 local function kindOf(): string?
 	local target = Store.buildTarget()
@@ -117,34 +122,37 @@ return function(props: Props): any
 		for index, id in Settings.filterChoices(Store.deepestFloor()) do
 			local config = Settings.filterConfig(id)
 			if config then
-				table.insert(
-					list,
-					choice(
-						config,
-						index + 2,
-						Theme.fills.panelDeep,
-						-- The item's icon, with its name beside it.
-						{
-							Icon({
-								name = id,
-								size = layout.button * 0.7,
-								AnchorPoint = Vector2.new(0, 0.5),
-								Position = UDim2.new(0, layout.button * 0.08, 0.5, 0),
-							}),
-							Label({
-								Text = Wording.item(id),
-								size = layout.title * 0.7,
-								fit = true,
-								TextWrapped = true,
-								AnchorPoint = Vector2.new(1, 0.5),
-								Position = UDim2.new(1, -layout.button * 0.08, 0.5, 0),
-								Size = UDim2.new(1, -layout.button * 0.86, 0.86, 0),
-							}),
-						},
-						Wording.item(id),
-						true
-					)
+				local words = Wording.item(id)
+				local beside = layout.button * 0.86
+				local name: TextLabel = Label({
+					Text = words,
+					size = layout.title * 0.7,
+					TextWrapped = true,
+					AnchorPoint = Vector2.new(1, 0.5),
+					Position = UDim2.new(1, -layout.button * 0.08, 0.5, 0),
+					Size = UDim2.new(1, -beside, 0.86, 0),
+				})
+				local button: TextButton = choice(
+					config,
+					index + 2,
+					Theme.fills.panelDeep,
+					-- The item's icon, with its name beside it.
+					{
+						Icon({
+							name = id,
+							size = layout.button * 0.7,
+							AnchorPoint = Vector2.new(0, 0.5),
+							Position = UDim2.new(0, layout.button * 0.08, 0.5, 0),
+						}),
+						name,
+					},
+					words,
+					true
 				)
+				-- As big as fits with every word whole, from how wide the button came out.
+				name.TextSize =
+					WordFit.size(words, button.Size.X.Offset - beside, layout.button * NAME_TALL, Measure.text)
+				table.insert(list, button)
 			end
 		end
 		return list
