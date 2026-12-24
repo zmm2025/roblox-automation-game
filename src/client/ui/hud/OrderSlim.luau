@@ -105,7 +105,11 @@ return function(props: Props): any
 				if order == nil then
 					return "gem"
 				end
-				return if order.recore then "recore" elseif order.ready then "core" else order.itemId
+				return if order.recoreFor == "beacon"
+					then "star_beacon"
+					elseif order.recore then "recore"
+					elseif order.ready then "core"
+					else order.itemId
 			end,
 			size = icon,
 			AnchorPoint = Vector2.new(0, 0.5),
@@ -119,7 +123,7 @@ return function(props: Props): any
 					return ""
 				end
 				if order.recore then
-					return Text.fill(Strings.orders.recoreTitle, { layer = order.nextLayer or 0 })
+					return Wording.recoreTitle(order)
 				elseif order.ready then
 					return Text.fill(Strings.orders.layerDone, { layer = Store.deepestFloor() })
 				elseif order.claimable then

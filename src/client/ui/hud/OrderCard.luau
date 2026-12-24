@@ -209,7 +209,11 @@ return function(props: Props): any
 					if order == nil then
 						return "gem"
 					end
-					return if order.recore then "recore" elseif order.ready then "core" else order.itemId
+					return if order.recoreFor == "beacon"
+						then "star_beacon"
+						elseif order.recore then "recore"
+						elseif order.ready then "core"
+						else order.itemId
 				end,
 				size = tile * 0.8,
 				AnchorPoint = Vector2.new(0.5, 0.5),
@@ -275,7 +279,7 @@ return function(props: Props): any
 				if celebrating() then
 					return Strings.orders.complete
 				elseif order.recore then
-					return Text.fill(Strings.orders.recoreTitle, { layer = order.nextLayer or 0 })
+					return Wording.recoreTitle(order)
 				elseif order.ready then
 					return Text.fill(Strings.orders.layerDone, { layer = Store.deepestFloor() })
 				elseif order.claimable then
@@ -353,7 +357,12 @@ return function(props: Props): any
 			-- Hidden for a quest that unlocks nothing, rather than a padlock with no words beside it.
 			Visible = function()
 				local order = Store.order()
-				return order ~= nil and (order.ready == true or order.recore == true or order.rewardKey ~= nil)
+				if order == nil then
+					return false
+				elseif order.recoreFor then
+					return (order.shards or 0) > 0
+				end
+				return order.ready == true or order.recore == true or order.rewardKey ~= nil
 			end,
 			-- Kept inside the card, so it never runs into whatever is beside it.
 			Size = UDim2.new(1, -rewardLeft - pad, 0, layout.reward + 4),
@@ -380,7 +389,9 @@ return function(props: Props): any
 			}),
 			Label({
 				Text = text(function(order)
-					if order.ready or order.recore then
+					if order.recoreFor then
+						return Wording.shards(order.shards or 0)
+					elseif order.ready or order.recore then
 						return Text.fill(Strings.orders.breakThroughTo, { name = nextName() })
 					elseif order.rewardKey == nil then
 						return ""

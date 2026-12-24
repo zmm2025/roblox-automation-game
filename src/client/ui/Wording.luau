@@ -91,6 +91,17 @@ function Wording.shards(count: number): string
 	return Text.fill(Strings.recore.gain, { count = NumberFormat.commas(count) })
 end
 
+-- What the quest card says where the way on is a Recore: to open the next layer, or after the finale, for the Star
+-- Beacon or only the Core Shards.
+function Wording.recoreTitle(order: { nextLayer: number?, recoreFor: string? }): string
+	if order.recoreFor == "beacon" then
+		return Strings.orders.recoreBeacon
+	elseif order.recoreFor == "shards" then
+		return Strings.orders.recoreShards
+	end
+	return Text.fill(Strings.orders.recoreTitle, { layer = order.nextLayer or 0 })
+end
+
 -- What a Rush Quest asks for, by the item's name in words: "Sell 1,350x Ember Ingot in 2:59".
 function Wording.rush(count: number, name: string, secondsLeft: number): string
 	local time = NumberFormat.time(secondsLeft)

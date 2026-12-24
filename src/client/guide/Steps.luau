@@ -44,6 +44,8 @@ export type State = {
 	raw: boolean,
 	fed: boolean,
 	joined: boolean,
+	-- How many Drills have ore that goes nowhere.
+	loose: number,
 	-- Of the building a `have` goal asks for, how many are below its Level, and the floor of the first one of them, or
 	-- of the first one there is when none is below it.
 	lower: number,
@@ -91,6 +93,8 @@ local Steps = {}
 
 -- The layer whose steps are on floor 1, where the Drills, Belts and Forges of the first quests go.
 Steps.LAYER = 1
+-- The anchor that stands for the Home button, which isn't always there. See Guide.
+Steps.HOME = "home"
 
 -- The steps that are on floor 1 of the player's own plot. Upgrading is too, unless what to upgrade is on another floor.
 local AT_HOME: { [string]: boolean } = { mine = true, drill = true, belt = true, forge = true, upgrade = true }
@@ -141,9 +145,25 @@ local function mine(state: State, id: string): Step
 	return step(id, "ore")
 end
 
+-- A Drill on a free rock, or the ore to pay for it.
+local function placeDrill(state: State): Step
+	if state.drillPrice and state.cash < state.drillPrice then
+		return mine(state, "save_drill")
+	end
+	return build(state, "place_drill", "drill", "drillSpot")
+end
+
 -- The building a `have` goal asks for, if the goal is one.
 local function haveOf(goal: Goal): string?
 	return if goal.kind == "have" then goal.id else nil
+end
+
+-- Back to where the step is: from another floor of their own by layer 1's button, and from anywhere else by the Home
+-- button. `standing` is the floor of their own that they are on, if any. The arrow is for when that button isn't there.
+function Steps.goHome(standing: number?): Step
+	local made = step("go_home", "core")
+	made.anchor = if standing then `floor{Steps.LAYER}` else Steps.HOME
+	return made
 end
 
 -- What a step asks for now, and whether the game shows it done. A step that is never done is the last thing to do: the
@@ -155,10 +175,8 @@ function Steps.evaluate(name: Name, state: State): (Step?, boolean)
 	elseif name == "drill" then
 		if state.drills > 0 then
 			return nil, true
-		elseif state.drillPrice and state.cash < state.drillPrice then
-			return mine(state, "save_drill"), false
 		end
-		return build(state, "place_drill", "drill", "drillSpot"), false
+		return placeDrill(state), false
 	elseif name == "belt" then
 		if state.ore == "whole" or state.bars == "whole" then
 			return nil, true
@@ -181,11 +199,18 @@ function Steps.evaluate(name: Name, state: State): (Step?, boolean)
 		elseif not wantsMore and not state.forgeSpot and state.ore == "broken" then
 			-- There is no belt to put one on.
 			return Steps.evaluate("belt", state)
+		end
+		-- Every line has a Forge already. A second one on the same Belt would get bars, which it can't use, and stop the
+		-- line. So it goes on a line of its own: a new Drill's, or one that is still to be joined up.
+		local needsLine = wantsMore and state.forges > 0 and not state.forgeSpot
+		if needsLine and state.loose > 0 then
+			return build(state, "draw_belt", "belt", "beltPath"), false
+		elseif needsLine and state.drillPrice then
+			return placeDrill(state), false
 		elseif state.forgePrice and state.cash < state.forgePrice then
 			return mine(state, "save_forge"), false
-		elseif wantsMore and state.forges > 0 and not state.forgeSpot then
-			-- Every line has a Forge already. A second one on the same Belt would get bars, which it can't use, and stop
-			-- the line.
+		elseif needsLine then
+			-- No rock is free either.
 			return build(state, "place_part", "forge"), false
 		end
 		return build(state, "place_forge", "forge", if state.forgeSpot then "forgeSpot" else nil), false
@@ -193,7 +218,7 @@ function Steps.evaluate(name: Name, state: State): (Step?, boolean)
 		if goal.item == "sunstone_ore" and goal.by == nil and not state.raw then
 			-- After a Recore the floor may be built again with its Forges, which leave no ore to sell: what the player
 			-- mines counts then.
-			return if state.isHome then mine(state, "mine_ore") else step("go_home", "core"), false
+			return if state.isHome then mine(state, "mine_ore") else Steps.goHome(state.standing), false
 		end
 		return step("watch"), false
 	elseif name == "upgrade" then
@@ -256,7 +281,7 @@ function Steps.current(steps: { Name }?, state: State): (Name?, Step?)
 				return name, made
 			end
 			if AT_HOME[name] and not state.isHome then
-				return name, step("go_home", "core")
+				return name, Steps.goHome(state.standing)
 			end
 			return name, made
 		end

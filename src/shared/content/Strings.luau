@@ -266,6 +266,9 @@ return {
 		countTip = "Tap to see quests",
 		-- The layer's quests are all claimed and the next layer needs a Recore first: the card says so, with a button.
 		recoreTitle = "Recore to reach Layer {layer}",
+		-- After the finale, while a Recore still raises the Star Beacon, and once it can't go higher.
+		recoreBeacon = "Recore to raise your Star Beacon",
+		recoreShards = "Recore for more Core Shards",
 		recoreButton = "Recore",
 		recoreTip = "Tap to open Recore",
 		sell = "Sell {count}x {item}",

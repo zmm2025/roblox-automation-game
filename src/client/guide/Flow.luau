@@ -122,7 +122,7 @@ function Flow.survey(preview: Preview.Preview, floor: number): Survey
 		end
 	end)
 	local fed: { [Preview.Building]: boolean } = {}
-	local drillGaps: { Start } = {}
+	local drillGaps: { Start }, looseGaps: { Start } = {}, {}
 	for _, drill in survey.drills do
 		local seen, gaps = follow(preview, drill)
 		if survey.ore ~= "whole" then
@@ -136,6 +136,7 @@ function Flow.survey(preview: Preview.Preview, floor: number): Survey
 		end
 		if not hasCore(seen) then
 			survey.loose += 1
+			table.move(gaps, 1, #gaps, #looseGaps + 1, looseGaps)
 		elseif isForged then
 			survey.forged += 1
 		else
@@ -160,6 +161,10 @@ function Flow.survey(preview: Preview.Preview, floor: number): Survey
 	-- What comes after a drill is further on, so it's a forge's that matter most, and first one that has ore to work on.
 	survey.gaps = if #fedGaps > 0 then fedGaps elseif #idleGaps > 0 then idleGaps else drillGaps
 	survey.from = if #survey.forges > 0 then survey.forges else survey.drills
+	if survey.bars == "whole" and survey.loose > 0 then
+		-- The Forges are joined up, so what is left is the drills that aren't.
+		survey.gaps, survey.from = looseGaps, survey.drills
+	end
 	return survey
 end
 
@@ -256,23 +261,31 @@ end
 -- The best place for a forge: on a belt that carries ore, so that the ore comes in and the bars go on to the Core. One
 -- that already goes through a forge doesn't need another, and one that carries something a Forge can't use is left
 -- alone, as that would jam it.
--- Returns the cell of its north-west corner.
-function Flow.forgeSpot(preview: Preview.Preview, floor: number): Cell?
+-- Returns the cell of its north-west corner. Every place is tried out, which takes long on a full floor: `rest`, if
+-- given, is called before each one, and may yield (see Slices).
+function Flow.forgeSpot(preview: Preview.Preview, floor: number, rest: (() -> ())?): Cell?
 	local width, depth = Kinds.size(FORGE, SOUTH)
 	local tried: { [number]: boolean } = {}
 	local before = Flow.survey(preview, floor)
 	local clashes = Feeds.clashes(preview, floor)
 	local best: Cell?, bestScore = nil, 0
+	-- Listed first, because more may be built during a rest.
+	local belts: { Preview.Building } = {}
 	preview:each(function(building)
-		if building.floor ~= floor or Kinds.of[building.typeId] ~= "belt" or building.id < 0 then
-			return
+		if building.floor == floor and Kinds.of[building.typeId] == "belt" and building.id >= 0 then
+			table.insert(belts, building)
 		end
+	end)
+	for _, building in belts do
 		for x = building.x - width + 1, building.x do
 			for z = building.z - depth + 1, building.z do
 				if not Grid.inBounds(x, z) or tried[Grid.cell(x, z)] then
 					continue
 				end
 				tried[Grid.cell(x, z)] = true
+				if rest then
+					rest()
+				end
 				local rot = Orient.best(preview, FORGE, floor, x, z, SOUTH)
 				local ok, _, replaced = Spot.check(preview, FORGE, floor, x, z, rot)
 				if not ok then
@@ -295,7 +308,7 @@ function Flow.forgeSpot(preview: Preview.Preview, floor: number): Cell?
 				end
 			end
 		end
-	end)
+	end
 	return best
 end
 

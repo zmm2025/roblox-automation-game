@@ -6,12 +6,14 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Aim = require(script.Parent.Parent.build.Aim)
 local Bottleneck = require(script.Parent.Bottleneck)
 local BuildMode = require(script.Parent.Parent.build.BuildMode)
 local Content = require(ReplicatedStorage.Shared.content.Content)
 local Cues = require("../play/Cues")
+local EventChip = require("../ui/hud/EventChip")
 local Feeds = require(script.Parent.Parent.build.Feeds)
 local FloorProps = require(script.Parent.Parent.factory.FloorProps)
 local Flow = require(script.Parent.Flow)
@@ -30,6 +32,7 @@ local Prices = require(ReplicatedStorage.Shared.rules.Prices)
 local Quote = require(script.Parent.Parent.build.Quote)
 local Remembered = require("../state/Remembered")
 local Reveals = require("../play/Reveals")
+local Slices = require(script.Parent.Slices)
 local Sources = require(ReplicatedStorage.Shared.rules.Sources)
 local Spotlight = require(script.Parent.Spotlight)
 local Steps = require(script.Parent.Steps)
@@ -66,6 +69,9 @@ local ACTIONS: { [string]: string } = {
 	leave_build_geode = "ToggleBuild",
 	upgrade_part = "Upgrade",
 }
+
+-- The most of a frame that the search for a place for a Forge takes.
+local SEARCH_SECONDS = 0.002
 
 -- How long a press on the quest card keeps pointing at what's holding the quest up.
 local TRACK_SECONDS = 8
@@ -197,10 +203,30 @@ local function place<T>(preview: Preview.Preview, name: string, find: () -> T): 
 	return if found then found[1] else nil :: any
 end
 
-local function forgeAt(preview: Preview.Preview): Flow.Cell?
-	return place(preview, "forge", function()
-		return Flow.forgeSpot(preview, FLOOR)
-	end)
+-- The search for a place for a Forge, and what was built when it began. On a full floor it takes about 0.2 s in all, so
+-- it is done over many frames, and begins again when something is built.
+local forgeSearch: Slices.Job<Flow.Cell>? = nil
+local forgeSearchFor: string? = nil
+
+-- Where a Forge goes, if anywhere, and whether that is still being worked out.
+local function forgeAt(preview: Preview.Preview): (Flow.Cell?, boolean)
+	local key = builtKey(preview)
+	if forgeSearch == nil or key ~= forgeSearchFor then
+		local started = Slices.new(function(rest): Flow.Cell?
+			return Flow.forgeSpot(preview, FLOOR, rest)
+		end)
+		forgeSearch, forgeSearchFor = started, key
+		-- A new player's floor needs no more than this.
+		started:run(SEARCH_SECONDS)
+	end
+	local search = forgeSearch :: Slices.Job<Flow.Cell>
+	return search.result, not search.done
+end
+
+local function searchOn()
+	if forgeSearch and not forgeSearch.done then
+		forgeSearch:run(SEARCH_SECONDS)
+	end
 end
 
 local function beltPathOf(preview: Preview.Preview, survey: Flow.Survey): { Flow.Cell }?
@@ -216,9 +242,9 @@ local function surveyOf(preview: Preview.Preview): Flow.Survey
 	end)
 end
 
--- How things stand, for Steps. `survey` is floor 1's, for layer 1's steps. `wantsForge` is whether a Forge is one of the
--- quest's steps: finding a place for one tries every belt on the floor, so it isn't done for any other quest.
-local function standing(preview: Preview.Preview, survey: Flow.Survey, goal: any, wantsForge: boolean): Steps.State
+-- How things stand, for Steps. `survey` is floor 1's, for layer 1's steps. `forgeSpot` is whether there is a place for
+-- a Forge.
+local function standing(preview: Preview.Preview, survey: Flow.Survey, goal: any, forgeSpot: boolean): Steps.State
 	local unlocks = Store.unlocks()
 	local owned = preview:owned()
 	local cash = Store.cash() - Orders.owed()
@@ -245,7 +271,7 @@ local function standing(preview: Preview.Preview, survey: Flow.Survey, goal: any
 			then Quote.place("drill", FLOOR, owned)
 			else nil,
 		forgePrice = forgePrice,
-		forgeSpot = wantsForge and forgePrice ~= nil and forgeAt(preview) ~= nil,
+		forgeSpot = forgeSpot and forgePrice ~= nil,
 		isHome = plotIndex ~= nil and floor == FLOOR,
 		standing = if plotIndex then floor else nil,
 		isBuilding = Store.buildActive(),
@@ -257,6 +283,7 @@ local function standing(preview: Preview.Preview, survey: Flow.Survey, goal: any
 		raw = survey.raw > 0,
 		fed = survey.fed,
 		joined = survey.hungry ~= nil,
+		loose = survey.loose,
 		lower = #lower,
 		partFloor = partFloor,
 		crafters = countOf(preview, "assembler"),
@@ -646,7 +673,7 @@ local function spotOf(
 	elseif target == "drillSpot" then
 		return freeRock(plotIndex, FLOOR, preview)
 	elseif target == "forgeSpot" then
-		local at = forgeAt(preview)
+		local at = (forgeAt(preview))
 		return if at then Pointer.cells(plotIndex, FLOOR, at.x, at.z, 2, 2) else nil
 	elseif target == "beltPath" then
 		local path = beltPathOf(preview, survey)
@@ -727,6 +754,8 @@ local function show(
 	geodes: GeodeSurvey?
 )
 	local id = step.id
+	-- The way back is by a button, so the arrow in the world is only for when there is none.
+	local atButton = false
 	if step.pick then
 		-- The step's own words, with the key that picks the part.
 		local how = Pick.how(step.pick, slotsOf(), Store.buildActive(), Store.inputMode())
@@ -737,11 +766,14 @@ local function show(
 		local anchor = step.anchor
 		if anchor == "done" and Store.inputMode() == "touch" then
 			anchor = "build"
+		elseif anchor == Steps.HOME then
+			anchor = if EventChip.goesHome() then "eventGo" else nil
 		end
 		Store.setGuide(lineFor(id, ACTIONS[id], step.part, values), anchor)
+		atButton = id == "go_home" and anchor ~= nil
 	end
 	-- Where it goes is marked while it's being picked, too. Worked out once for the step: see `spotFor`.
-	if step.target and Store.screen() == nil then
+	if step.target and not atButton and Store.screen() == nil then
 		local key = `{Pace.keyOf(step)} {floor} {builtKey(preview)}`
 		if key ~= spotFor then
 			spotFor = key
@@ -959,17 +991,31 @@ local function refresh()
 		-- After a Recore, a goal for what a belt brings counts what the player carries too: the card's says which.
 		local goal: any = table.clone(quest.goal)
 		goal.by = order.by
-		local wantsForge = table.find(quest.steps, "forge") ~= nil
-			and (goal.kind == "have" or (survey :: Flow.Survey).bars ~= "whole")
-		local state = standing(preview, survey :: Flow.Survey, goal, wantsForge)
+		-- Finding a place for a Forge tries every belt on the floor, so it is only done while a step needs to know.
+		local lines = survey :: Flow.Survey
+		local forgeCell: Flow.Cell?, isSearching = nil, false
+		if table.find(quest.steps, "forge") and #lines.drills > 0 and (goal.kind == "have" or lines.bars == "none") then
+			forgeCell, isSearching = forgeAt(preview)
+			if isSearching and not isScreenInTheWay() then
+				-- What is on screen stays until then.
+				return
+			end
+		end
+		local state = standing(preview, lines, goal, forgeCell ~= nil)
 		local name, made = Steps.current(quest.steps, state)
 		step = made
-		if name == "cracker" and isGems and standingOn then
+		if name == "cracker" and isGems then
 			-- A gem quest: Leads knows the Geode rocks, on whichever layer has them.
-			floor = standingOn
-			geodes = geodeSurvey(preview, geodeLayer(standingOn) or standingOn)
-			local gems = gemState(preview, standingOn, geodes :: GeodeSurvey)
+			local here = standingOn or geodeLayer(Store.deepestFloor()) or Store.deepestFloor()
+			geodes = geodeSurvey(preview, geodeLayer(here) or here)
+			local gems = gemState(preview, here, geodes :: GeodeSurvey)
 			step = Leads.gem(gems, if Store.buildActive() then Store.buildPart() else nil)
+			if standingOn then
+				floor = here
+			elseif step then
+				-- There is something to do, and it isn't here.
+				step = Steps.goHome(nil)
+			end
 			values = {
 				layer = gems.geodeLayer or 2,
 				goal = NumberFormat.commas(order.goal),
@@ -1043,6 +1089,7 @@ end
 
 function Guide.start()
 	Pointer.start()
+	RunService.Heartbeat:Connect(searchOn)
 	Reveals.onFirstShiny = firstShiny
 	Veins.explain = Guide.firstVein
 	task.spawn(function()

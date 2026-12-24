@@ -41,6 +41,7 @@ local function stepFor(preview: any, steps: { string }, goal: any): (any, any)
 		drillPrice = 10,
 		forgePrice = 40,
 		forgeSpot = Flow.forgeSpot(preview, 1) ~= nil,
+		loose = survey.loose,
 		isHome = true,
 		standing = 1,
 		isBuilding = false,
@@ -145,9 +146,29 @@ describe("a second Forge for a line that has one", function()
 	it("isn't asked for on the Belt", function()
 		local preview = kit.preview(FORGED)
 		expect(Flow.forgeSpot(preview, 1)).toBe(nil)
-		expect(stepFor(preview, { "forge" }, TWO_FORGES).id).toBe("place_part")
+		expect(stepFor(preview, { "forge" }, TWO_FORGES).id).toBe("place_drill")
 		-- A line of raw ore is a place for one.
 		expect(stepFor(kit.preview(LINE), { "forge" }, TWO_FORGES).id).toBe("place_forge")
+	end)
+
+	it("goes on a new Drill's line, whose Belt starts at that Drill", function()
+		local more = table.clone(FORGED)
+		local drill: kit.Entries = { { "drill", 16, 16, S } }
+		table.move(drill, 1, 1, #more + 1, more)
+		local preview = kit.preview(more)
+		local step, survey = stepFor(preview, { "forge" }, TWO_FORGES)
+		expect(step.id).toBe("draw_belt")
+		local path = Flow.path(preview, 1, survey)
+		expect(path[1].x >= 16 and path[1].z == 18).toBe(true)
+
+		for index = 1, #path - 1 do
+			local from, to = path[index], path[index + 1]
+			local rot = if to.x > from.x then E elseif to.x < from.x then kit.W elseif to.z > from.z then S else kit.N
+			local belt: kit.Entries = { { "belt", from.x, from.z, rot } }
+			table.move(belt, 1, 1, #more + 1, more)
+		end
+		preview = kit.preview(more)
+		expect(stepFor(preview, { "forge" }, TWO_FORGES).id).toBe("place_forge")
 	end)
 
 	-- Why it matters: the second gets Sun Bars, which it can't use, and everything behind it stops.

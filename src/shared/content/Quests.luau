@@ -60,7 +60,8 @@ export type Quest = {
 	goal: Goal,
 	-- Nothing, for one that only pays Sparks.
 	unlocks: { Unlock },
-	-- What to do for it, in order. Left out when it only takes time, or the player has done it all before.
+	-- What to do for it, in order. Left out when it only takes time, or the player has done it all before. On layer 1 such
+	-- a quest still lists the part its line can't do without: that step is done, and says nothing, while the line runs.
 	steps: { Step }?,
 	-- It asks for the same as the quest before, on purpose. No quest does that otherwise.
 	again: boolean?,
@@ -119,13 +120,18 @@ local Quests: { { Quest } } = {
 		quest(sell("sunstone_bar", 10), { track("pickaxe_power", 5) }, { "forge", "watch" }),
 		-- The one place the same thing is asked for twice in a row: the new Forge line, five times over, to settle the money
 		-- loop before the factory grows.
-		{ goal = sell("sunstone_bar", 100), unlocks = { track("core_boost", 21) }, again = true },
+		{
+			goal = sell("sunstone_bar", 100),
+			unlocks = { track("core_boost", 21) },
+			steps = { "forge" :: Step },
+			again = true,
+		},
 		-- Four Drills are more than one Forge can take: the Splitter comes next.
-		quest(have("drill", 4), { building("splitter") }),
+		quest(have("drill", 4), { building("splitter") }, { "drill" }),
 		quest(have("forge", 2), { { kind = "upgrade", id = "bigger_bag", level = 2 } }, { "forge" }),
-		quest(sell("sunstone_bar", 550), { tier("forge", 2) }),
+		quest(sell("sunstone_bar", 550), { tier("forge", 2) }, { "forge" }),
 		quest(have("forge", 2, 2), { tier("drill", 2) }, { "upgrade" }),
-		quest(sell("sunstone_bar", 1_500), { down(2) }),
+		quest(sell("sunstone_bar", 1_500), { down(2) }, { "forge" }),
 	},
 	{
 		-- Belts from the Glowspore rocks have to cross here: the Bridge comes next.

@@ -18,8 +18,17 @@ function Recore.shardsFor(lifetimeCash: number): number
 end
 
 -- The Core Shards a Recore would add now: what lifetime cash is worth, less what was paid before.
+function Recore.gainOf(lifetimeCash: number, shards: number): number
+	return math.max(0, Recore.shardsFor(lifetimeCash) - shards)
+end
+
 function Recore.gain(wallet: Wallet.State): number
-	return math.max(0, Recore.shardsFor(wallet.lifetime) - wallet.shards)
+	return Recore.gainOf(wallet.lifetime, wallet.shards)
+end
+
+-- Whether a Recore would raise a Star Beacon at this tier (0 before the finale): not one at the top.
+function Recore.raisesBeacon(tier: number): boolean
+	return tier > 0 and tier < #StarBeacon
 end
 
 function Recore.isAvailable(progress: Progress.State): boolean
@@ -52,8 +61,8 @@ function Recore.apply(wallet: Wallet.State, progress: Progress.State, levels: Up
 	progress.deepest = 1
 	progress.layers = { { quest = 1, sold = 0 } }
 	progress.recores += 1
-	if progress.beacon > 0 then
-		progress.beacon = math.min(progress.beacon + 1, #StarBeacon)
+	if Recore.raisesBeacon(progress.beacon) then
+		progress.beacon += 1
 	end
 	for id in levels do
 		if Upgrades.resets(id) then
