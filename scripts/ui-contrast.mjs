@@ -440,7 +440,7 @@ function everyIcon(scripts) {
 		.map(({ file, lines }) => ({ isClient: file.startsWith("src/client/"), source: lines.join("\n").replace(/--.*/g, "") }));
 	const count = (of, pattern) => of.reduce((sum, { source }) => sum + (source.match(pattern)?.length ?? 0), 0);
 	const isAsked = (name) => {
-		const asked = count(code.filter(({ isClient }) => isClient), new RegExp(`(\\bname = |\\bIcons\\.get\\()"${name}"`, "g"));
+		const asked = count(code.filter(({ isClient }) => isClient), new RegExp(`(\\bname = |\\bIcons\\.\\w+\\()"${name}"`, "g"));
 		return asked > 0 && asked === count(code, new RegExp(`\\b${name}\\b`, "g"));
 	};
 	return [...new Set([...art, ...runLune(["--names"])])].filter((name) => !isAsked(name)).concat("an item without art");
