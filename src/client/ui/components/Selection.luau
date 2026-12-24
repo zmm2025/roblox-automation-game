@@ -61,8 +61,16 @@ return function(radius: number, inside: boolean?): any
 				scale(SelectionOutline.scale(scaleOf(button)))
 			end
 		end
-		button.SelectionGained:Connect(measure)
-		-- Its window grows as it opens.
-		button:GetPropertyChangedSignal("AbsoluteSize"):Connect(measure)
+		local connections = {
+			button.SelectionGained:Connect(measure),
+			-- Its window grows as it opens.
+			button:GetPropertyChangedSignal("AbsoluteSize"):Connect(measure),
+		}
+		-- They refer to the button, so while they are connected it is never let go of (see Tooltip).
+		Vide.cleanup(function()
+			for _, connection in connections do
+				connection:Disconnect()
+			end
+		end)
 	end)
 end

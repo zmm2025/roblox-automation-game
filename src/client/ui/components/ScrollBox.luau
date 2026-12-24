@@ -99,9 +99,16 @@ function ScrollBox.View(props: Props): any
 				above(top > 2)
 				below(top + scroller.AbsoluteWindowSize.Y < scroller.AbsoluteCanvasSize.Y - 2)
 			end
+			local connections: { RBXScriptConnection } = {}
 			for _, property in { "CanvasPosition", "AbsoluteWindowSize", "AbsoluteCanvasSize" } do
-				scroller:GetPropertyChangedSignal(property):Connect(measure)
+				table.insert(connections, scroller:GetPropertyChangedSignal(property):Connect(measure))
 			end
+			-- They refer to the list, so while they are connected it is never let go of (see Tooltip).
+			Vide.cleanup(function()
+				for _, connection in connections do
+					connection:Disconnect()
+				end
+			end)
 			task.defer(measure)
 			task.defer(function()
 				local paddings = 0
