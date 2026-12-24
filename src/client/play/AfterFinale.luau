@@ -10,19 +10,6 @@ local Recore = require(ReplicatedStorage.Shared.rules.Recore)
 -- As Store.RecoreState.
 type RecoreState = { count: number, ready: boolean, beacon: number }
 
--- As the parts of a Store.Order that it sets.
-export type Order = {
-	titleKey: "sell" | "sellTag" | "have",
-	itemId: string,
-	progress: number,
-	goal: number,
-	recore: boolean?,
-	recoreFor: ("beacon" | "shards")?,
-	shards: number?,
-	number: number?,
-	total: number?,
-}
-
 local AfterFinale = {}
 
 -- Whether every quest there is has been claimed, for a player on quest `quest` of layer `layer`.
@@ -42,9 +29,9 @@ function AfterFinale.recoreFor(recore: RecoreState, shards: number): ("beacon" |
 	return if shards > 0 then "shards" else nil
 end
 
--- What the card shows, or nil when that isn't for here to say, or there is nothing to say. `shards` is what a Recore
+-- What the card shows, as a Store.Order, or nil when that isn't for here to say, or there is nothing to say. `shards` is what a Recore
 -- would pay now. The card keeps the last quest's goal, done.
-function AfterFinale.order(layer: number, quest: number, recore: RecoreState, shards: number): Order?
+function AfterFinale.order(layer: number, quest: number, recore: RecoreState, shards: number): any
 	local after = if AfterFinale.isFinished(layer, quest) then AfterFinale.recoreFor(recore, shards) else nil
 	if after == nil then
 		return nil
@@ -57,7 +44,7 @@ function AfterFinale.order(layer: number, quest: number, recore: RecoreState, sh
 		progress = 1,
 		goal = 1,
 		recore = true,
-		recoreFor = after :: any,
+		recoreFor = after,
 		shards = shards,
 		number = total,
 		total = total,

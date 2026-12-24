@@ -67,6 +67,19 @@ local finishedUntil = 0
 -- The first since they joined says what it is.
 local hasSeenShiny = false
 
+-- After the finale -----------------------------------------------------------------------------------------------------
+
+-- What a Recore paid when the card last offered one after the finale.
+local shardsShown = 0
+
+-- After the finale there is no quest, and the card offers a Recore instead.
+local function showAfterFinale()
+	if progress and os.clock() >= finishedUntil and AfterFinale.isFinished(progress.layer, progress.quest) then
+		shardsShown = RecoreRules.gainOf(Store.lifetime(), Store.shards())
+		Store.setOrder(AfterFinale.order(progress.layer, progress.quest, Store.recore(), shardsShown))
+	end
+end
+
 -- Quests --------------------------------------------------------------------------------------------------------------
 
 -- A quest's unlocks that are said. A Recore is only offered while the layer after it stays shut.
@@ -135,17 +148,6 @@ function PlayerState.orderOf(state: Progress, recores: number?): Store.Order?
 		number = state.quest,
 		total = total,
 	}
-end
-
--- What a Recore paid when the card last offered one after the finale.
-local shardsShown = 0
-
--- After the finale there is no quest, and the card offers a Recore instead.
-local function showAfterFinale()
-	if progress and os.clock() >= finishedUntil and AfterFinale.isFinished(progress.layer, progress.quest) then
-		shardsShown = RecoreRules.gainOf(Store.lifetime(), Store.shards())
-		Store.setOrder(AfterFinale.order(progress.layer, progress.quest, Store.recore(), shardsShown))
-	end
 end
 
 local function showOrder()

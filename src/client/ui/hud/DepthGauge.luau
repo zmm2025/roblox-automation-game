@@ -25,8 +25,8 @@ local Store = require("../../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Text = require(ReplicatedStorage.Shared.util.Text)
 local Theme = require("../Theme")
-local Tooltip = require("../components/Tooltip")
 local Wording = require("../Wording")
+local Tooltip = require("../components/Tooltip")
 local Travel = require(script.Parent.Parent.Parent.play.Travel)
 
 export type Props = {

@@ -98,12 +98,12 @@ Node layouts (2 x 2 each, origin cell listed; the positions live in `src/shared/
 | 1 | 1 | Sell 5 `sunstone_ore` | Drill, Belt | mine |
 | 1 | 2 | Sell 20 `sunstone_ore` from a Drill (what the player carries doesn't count) | Forge | drill, belt, watch |
 | 1 | 3 | Sell 10 `sunstone_bar` | Pickaxe Power goes on sale | forge, watch |
-| 1 | 4 | Sell 100 `sunstone_bar` | Core Boost goes on sale |  |
-| 1 | 5 | Have 4 `drill` on the plot | Splitter |  |
+| 1 | 4 | Sell 100 `sunstone_bar` | Core Boost goes on sale | forge |
+| 1 | 5 | Have 4 `drill` on the plot | Splitter | drill |
 | 1 | 6 | Have 2 `forge` on the plot | Bigger Bag level 2 | forge |
-| 1 | 7 | Sell 550 `sunstone_bar` | Forge Level 2 |  |
+| 1 | 7 | Sell 550 `sunstone_bar` | Forge Level 2 | forge |
 | 1 | 8 | Have 2 `forge` at Level 2 or higher on the plot | Drill Level 2 | upgrade |
-| 1 | 9 | Sell 1,500 `sunstone_bar` | **Breakthrough to layer 2** |  |
+| 1 | 9 | Sell 1,500 `sunstone_bar` | **Breakthrough to layer 2** | forge |
 | 2 | 1 | Sell 40 `sporeglass_ore` | Bridge |  |
 | 2 | 2 | Sell 200 `glowglass` | Geode Cracker |  |
 | 2 | 3 | Sell 10 gems (any) | Sorter | cracker |

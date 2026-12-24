@@ -79,15 +79,15 @@ function EventChip.hasGo(): boolean
 	return goesToEvent() or Travel.isAway()
 end
 
--- Whether that button is there and says Home, for the guide to point at.
-function EventChip.goesHome(): boolean
-	return EventChip.isShown() and Travel.isAway() and not goesToEvent()
-end
-
 -- How wide the button's word is: room for the longer of Go and Home, so that the chip is the same width for both.
 local function goWord(height: number): number
 	local size = height * GO_TEXT
 	return math.ceil(math.max(Measure.text(Strings.events.go, size), Measure.text(Strings.travel.home, size)))
+end
+
+-- Whether that button is there and says Home, for the guide to point at.
+function EventChip.goesHome(): boolean
+	return EventChip.isShown() and Travel.isAway() and not goesToEvent()
 end
 
 -- What it says, in each part, in a form.
