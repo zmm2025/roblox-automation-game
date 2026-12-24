@@ -112,6 +112,11 @@ function Wording.item(id: string): string
 	return lookUp(Strings.items, id).name
 end
 
+-- An item as a machine's badge names it: "Sun Bars", in "Can't use Sun Bars".
+function Wording.many(id: string): string
+	return (Strings.status.many :: any)[id] or Wording.item(id)
+end
+
 -- A building with its Level: "Drill Level 2".
 function Wording.tier(id: string, tier: number): string
 	return Text.fill(Strings.tiers.named, { name = Wording.building(id), tier = lookUp(Strings.tiers, tier :: any) })

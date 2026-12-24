@@ -5,8 +5,13 @@
 -- Anything the player might like to do but doesn't have to is never a step: see Tips. No Roblox APIs, so the tests run
 -- it under Lune.
 
--- Whether what comes out of some buildings gets to the Core: there are none, none of it does, or some does.
-export type Line = "none" | "broken" | "whole"
+-- Whether what comes out of some buildings gets to the Core:
+--   - `none`: there are none of them.
+--   - `broken`: none of it does, as a belt or a machine is missing.
+--   - `clash`: none of it does, and something waits at a machine that can't use it, with everything behind that.
+--   - `paused`: it would, but for a machine that the player paused.
+--   - `whole`: some does.
+export type Line = "none" | "broken" | "clash" | "paused" | "whole"
 
 -- What a quest's goal asks for: see Quests.Goal in the shared content.
 export type Goal = { kind: string, id: string?, by: string?, count: number, [string]: any }
@@ -27,8 +32,11 @@ export type State = {
 	-- What the next one costs on layer 1. Nil when there's nowhere for another, or it isn't unlocked.
 	drillPrice: number?,
 	forgePrice: number?,
-	-- Whether there is a place for a Forge where it would do some good: on a belt that carries ore to the Core.
-	forgeSpot: boolean,
+	-- What the next Level of the building to upgrade costs.
+	upgradePrice: number?,
+	-- The best place for a Forge, if there is one that would do some good: on a belt, or in front of a Drill with none. For
+	-- one more Forge than a line has already, only a place that has its bars get to the Core at once counts.
+	forgeSpot: ("belt" | "drill")?,
 	-- On their own floor 1, which is where layer 1's steps are, and the floor they are standing on.
 	isHome: boolean,
 	standing: number?,
@@ -40,12 +48,17 @@ export type State = {
 	forges: number,
 	ore: Line,
 	bars: Line,
-	-- Whether any Drill's ore gets to the Core as ore, any Forge gets ore, and any Forge's way out gets to the Core.
+	-- Whether any Drill's ore gets to the Core as ore, whether any Forge gets ore, and whether one that gets none has a
+	-- way out to the Core.
 	raw: boolean,
 	fed: boolean,
 	joined: boolean,
-	-- How many Drills have ore that goes nowhere.
+	-- Whether there is a way for a Belt from a Drill into that one.
+	feedable: boolean,
+	-- How many Drills have ore that goes nowhere, not even into a Forge.
 	loose: number,
+	-- With a line that is paused or clashes, the building that is paused or can't use what it is sent.
+	stalled: string?,
 	-- Of the building a `have` goal asks for, how many are below its Level, and the floor of the first one of them, or
 	-- of the first one there is when none is below it.
 	lower: number,
@@ -58,18 +71,23 @@ export type State = {
 	itemFloor: number?,
 }
 
--- Something in the world to point at: where to mine, the Core, where a drill or a forge goes, where a belt goes, a
--- building to upgrade, a Crafter or a Forge to feed; or for gems, a Geode rock to mine, one for a Drill, where a Geode
--- Cracker goes, the Cracker, or where a belt from the Cracker goes; or where a line stops.
+-- Something in the world to point at: where to mine, the Core, where a drill or a forge goes, where a belt goes from a
+-- Drill, from one that is to have a line of its own, and from a Forge, a building to upgrade, a Crafter or a Forge to
+-- feed, what is paused, what can't use what it is sent; or for gems, a Geode rock to mine, one for a Drill, where a
+-- Geode Cracker goes, the Cracker, or where a belt from the Cracker goes; or where a line stops.
 export type Target =
 	"ore"
 	| "core"
 	| "drillSpot"
 	| "forgeSpot"
 	| "beltPath"
+	| "ownPath"
+	| "forgePath"
 	| "upgrade"
 	| "crafter"
 	| "hungryForge"
+	| "paused"
+	| "clash"
 	| "geode"
 	| "geodeSpot"
 	| "crackerSpot"
@@ -104,6 +122,8 @@ local PLACES: { [Target]: string } = {
 	drillSpot = "drill",
 	forgeSpot = "forge",
 	beltPath = "belt",
+	ownPath = "belt",
+	forgePath = "belt",
 	hungryForge = "belt",
 	geodeSpot = "drill",
 	crackerSpot = "cracker",
@@ -153,6 +173,22 @@ local function placeDrill(state: State): Step
 	return build(state, "place_drill", "drill", "drillSpot")
 end
 
+-- The machine that holds a line up although the line is all there: paused, or sent something it can't use. Nil when a
+-- line isn't.
+local function stalled(state: State, line: Line): Step?
+	if line ~= "paused" and line ~= "clash" then
+		return nil
+	end
+	local made = if line == "paused" then step("resume_part", "paused") else step("clash_part", "clash")
+	made.part = state.stalled
+	return made
+end
+
+-- A Belt from a Forge to the Core.
+local function joinForge(state: State): Step
+	return build(state, "join_forge", "belt", "forgePath")
+end
+
 -- The building a `have` goal asks for, if the goal is one.
 local function haveOf(goal: Goal): string?
 	return if goal.kind == "have" then goal.id else nil
@@ -181,30 +217,48 @@ function Steps.evaluate(name: Name, state: State): (Step?, boolean)
 		if state.ore == "whole" or state.bars == "whole" then
 			return nil, true
 		end
+		local made = stalled(state, state.ore)
+		if made then
+			return made, false
+		elseif state.loose == 0 and state.fed then
+			-- It gets as far as a Forge.
+			return joinForge(state), false
+		end
 		return build(state, "draw_belt", "belt", "beltPath"), false
 	elseif name == "forge" then
 		-- For a goal of so many Forges, until there are enough; otherwise, until Sun Bars get to the Core.
 		local wantsMore = haveOf(goal) == "forge"
+		local isBroken = state.bars == "broken"
+		-- A Forge was put beside the line, or its Drill's ore goes past it now: its way out is done, and nothing goes in.
+		local isHungry = isBroken and state.joined and not state.fed
 		if not wantsMore and state.bars == "whole" then
 			return nil, true
-		elseif not wantsMore and state.drills == 0 then
-			-- The Drill that fed it has gone.
+		elseif state.drills == 0 then
+			-- There is nothing for a Forge to work on.
 			return Steps.evaluate("drill", state)
-		elseif not wantsMore and state.bars == "broken" then
-			if state.joined and not state.fed then
-				-- It was put beside the line: its way out is done, and nothing goes in.
+		elseif not wantsMore and state.bars ~= "none" then
+			local made = stalled(state, state.bars)
+			if made then
+				return made, false
+			elseif not isHungry then
+				return joinForge(state), false
+			elseif state.feedable or (state.forgeSpot == nil and state.drillPrice == nil) then
 				return build(state, "feed_forge", "belt", "hungryForge"), false
+			elseif state.forgeSpot == nil then
+				-- No Drill there is can be belted to it.
+				return placeDrill(state), false
 			end
-			return build(state, "join_forge", "belt", "beltPath"), false
-		elseif not wantsMore and not state.forgeSpot and state.ore == "broken" then
-			-- There is no belt to put one on.
+		elseif state.forges == 0 and state.forgeSpot == nil and state.ore ~= "whole" then
+			-- There is no belt to put one on, and no room in front of a Drill.
 			return Steps.evaluate("belt", state)
 		end
 		-- Every line has a Forge already. A second one on the same Belt would get bars, which it can't use, and stop the
 		-- line. So it goes on a line of its own: a new Drill's, or one that is still to be joined up.
-		local needsLine = wantsMore and state.forges > 0 and not state.forgeSpot
+		local needsLine = wantsMore and state.forges > 0 and state.forgeSpot == nil
 		if needsLine and state.loose > 0 then
-			return build(state, "draw_belt", "belt", "beltPath"), false
+			return build(state, "draw_belt", "belt", "ownPath"), false
+		elseif needsLine and state.fed and isBroken then
+			return joinForge(state), false
 		elseif needsLine and state.drillPrice then
 			return placeDrill(state), false
 		elseif state.forgePrice and state.cash < state.forgePrice then
@@ -213,7 +267,8 @@ function Steps.evaluate(name: Name, state: State): (Step?, boolean)
 			-- No rock is free either.
 			return build(state, "place_part", "forge"), false
 		end
-		return build(state, "place_forge", "forge", if state.forgeSpot then "forgeSpot" else nil), false
+		local id = if state.forgeSpot == "drill" then "place_forge_drill" else "place_forge"
+		return build(state, id, "forge", if state.forgeSpot then "forgeSpot" else nil), false
 	elseif name == "watch" then
 		if goal.item == "sunstone_ore" and goal.by == nil and not state.raw then
 			-- After a Recore the floor may be built again with its Forges, which leave no ore to sell: what the player
@@ -223,10 +278,20 @@ function Steps.evaluate(name: Name, state: State): (Step?, boolean)
 		return step("watch"), false
 	elseif name == "upgrade" then
 		local part = haveOf(goal) or "forge"
+		local isHere = state.partFloor == nil or state.partFloor == Steps.LAYER
 		if state.lower > 0 then
+			-- Deeper down there is no Sunstone to mine for it.
+			if isHere and state.upgradePrice and state.cash < state.upgradePrice then
+				local made = mine(state, "save_upgrade")
+				made.part = part
+				return made, false
+			end
 			local made = step("upgrade_part", "upgrade")
 			made.part = part
 			return made, false
+		elseif part == "forge" then
+			-- As for a goal of so many of them.
+			return Steps.evaluate("forge", state)
 		end
 		-- Every one is at the Level already, but there aren't enough of them.
 		return build(state, "place_part", part), false

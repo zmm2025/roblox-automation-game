@@ -414,6 +414,10 @@ return {
 		place_forge = {
 			prompt = "Place a Forge on the Belt",
 		},
+		-- Where the Drill has no Belt yet, or its Belt was taken up.
+		place_forge_drill = {
+			prompt = "Place a Forge in front of the Drill",
+		},
 		join_forge = {
 			prompt = "Belt the Forge to the Core Drill",
 		},
@@ -426,6 +430,25 @@ return {
 		},
 		save_forge = {
 			prompt = "Mine more to buy a Forge",
+		},
+		save_upgrade = {
+			prompt = "Mine more to upgrade a {part}",
+		},
+		-- A machine the player paused holds the line up. The button to press is on its card, with a play sign.
+		resume_part = {
+			prompt = "{part} paused: press its play button",
+			keyboard = "{part} paused: point at it, click play",
+			touch = "{part} paused: tap it, then tap play",
+			gamepad = "{part} paused: aim at it, press {key}",
+		},
+		-- With a gamepad that button only works outside build mode.
+		resume_part_building = {
+			prompt = "{part} paused: close Build first",
+			gamepad = "{part} paused: press {key} to close Build",
+		},
+		-- A machine is sent something it can't use, such as Sun Bars into a second Forge. As status.wrongItem says it.
+		clash_part = {
+			prompt = "This {part} can't use {item}: move it",
 		},
 		-- Once things sell by themselves: the last step of a quest that only needs time.
 		watch = {

@@ -56,6 +56,11 @@ function Feeds.takes(typeId: string, item: string): boolean
 	return list == nil or list[item] == true
 end
 
+-- What a machine can put out from an item. Nothing for one it can't use.
+function Feeds.makesFrom(typeId: string, item: string): { string }
+	return (makes[typeId] or {})[item] or {}
+end
+
 -- What a Drill with its north-west corner at a cell digs, from the node under it.
 function Feeds.dugAt(preview: Preview.Preview, floor: number, x: number, z: number): { string }
 	local catalog = preview.placement.catalog
