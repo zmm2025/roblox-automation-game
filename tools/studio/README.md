@@ -27,7 +27,7 @@ node tools/studio/cli.mjs <command> [--studio <id|name>] [--timeout <ms>]
 | `call <tool> [JSON \| @file \| -]` | Calls any Studio tool. `studio_id` is filled in. |
 | `tools` | Lists the tools `call` can use. |
 | `test-multiplayer --players N [--args JSON] [--title]` | Runs a server and N clients, hidden and silent. See [Multiplayer tests](#multiplayer-tests). |
-| `align [--tolerance px] [--out x.json]` | Lists every icon and label in the playtest that is off the centre line it should share. See [Checking alignment](#checking-alignment). |
+| `align [--tolerance px] [--out x.json]` | Lists every icon and label in the playtest that is off the centre line it should share, every outline cut off by a list or anything else that clips, and every outline a list's fade is painted over. See [Checking alignment](#checking-alignment). |
 | `hold [--stop]` | Keeps the connection to Studio open. Other commands start this in the background by themselves. |
 
 Two more scripts sit beside the CLI: `lock.mjs` shares Studio between sessions, and `audio.ps1` mutes it. See below.
@@ -181,10 +181,22 @@ Modal.Window.TitleBar.Icon: centre y 37.6 vs 33.6 (+4 px), nudged in Modal.Windo
 It measures what is drawn, not the boxes: an icon drawn from shapes by the union of its shapes and their outlines, an icon from the art by where its art is drawn on its square (`content` in `IconAtlas.luau`), and text by its line of glyphs. Within one container it expects:
 
 - an icon beside a label or another icon, overlapping it in height, to share its middle height (and likewise an icon over a label, both centred across, to share its middle across);
+- an icon beside two lines of text, one over the other, to sit on the middle of the two together, whether they are beside it in the same frame or in a clear frame of their own;
 - anything whose box is centred in its container to draw centred in it;
 - anything big, anchored at its middle and within `6` pixels of its container's centre, with nothing beside it on that axis (such as a caption under an icon), to be centred: that is a pixel nudge.
 
-Text aligned left or right is not expected to centre across. [align.luau](align.luau) measures, inside Studio, and [align.mjs](align.mjs) decides; `--out` saves what was measured.
+Text aligned left or right is not expected to centre across. Coins, Sparks and ore in flight (`CoinBurst`) are left out: two that pass each other were never meant to line up. Labels that a list has scrolled off the screen are left out too, as Roblox stops updating where those are.
+
+It then looks for outlines that are cut off. An outline draws outside its frame, so anything that clips (a list that scrolls, a `CanvasGroup`, `ClipsDescendants`) cuts it off when the frame is too near its edge. For each visible outline it works out what the outline covers, with a button swollen as it is under the pointer, and lists the ones that pass an edge by more than half a pixel. The outline round what a gamepad has selected is left out, as Roblox draws that one whole whatever its button is in:
+
+```
+Screens.….UpgradesBox.Upgrades: cuts off 5 outlines at its left edge, by up to 3.8 px: pickaxe_power, bigger_bag, …
+Outlines cut off at 1 edge, of 98 outlines in something that clips, with 1 list scrolled to both ends.
+```
+
+A list cuts rows at its ends while it is part way, so every list on the screen is scrolled to its start and to its end, where that end's edge counts, and is then put back. The sides always count. At both ends it also looks for a fade (`ScrollBox`'s `FadeTop` and `FadeBottom`) painted over an outline: past the rounded edge of a window it is in, or over anything outlined beside its list. Lists that scroll are made with `ScrollBox`, which leaves the room; `node scripts/ui-clips.mjs` (part of `check.mjs`) fails on one that isn't, and on anything else that clips without a `-- clip:` reason.
+
+[align.luau](align.luau) measures, inside Studio, and [align.mjs](align.mjs) decides; `--out` saves what was measured.
 
 ## Testing shortcuts
 
@@ -203,6 +215,8 @@ debug:Invoke("event", player, "giantGeode")
 To skip typing, press K in a playtest or click the "Dev" tab in Roblox's top bar, just right of Roblox's own buttons (the HUD keeps clear of it there). The panel has buttons for cash and Sparks, quests and layers, events, rare finds, time away, and factories. It exists only in Studio and uses a Studio-only remote, so a live game has neither. "Hide tab" removes the tab until the next playtest (K still works), and setting the `DevPanelHidden` attribute on `workspace` to true hides it for clean screenshots.
 
 Two client commands put up a card that is otherwise slow to reach: `SimDebug:Invoke("client", player, "discovered", "prism_ore")` shows a "New: Prism Ore" card as if the item had just been found (a variant id as the next argument makes it "New: Shiny ..."), and `"finaleReward", 50, 1, 20` shows the finale's reward card (Sparks, Star Beacon Level, seconds), which `/quest` cannot reach because Layer 6 asks for upgraded buildings.
+
+`SimDebug:Invoke("client", player, "scene", "finale")` plays the finale's camera scene by itself, from wherever the player is, and `"scene", "recore"` the Recore's; nothing is given or changed. To capture the same moment of either every time, set the `SceneHold` attribute on `workspace` to a number of seconds from a client script: the scene stops there until the attribute changes. The finale's shots start at 0 s (the Core), 1.4 (the climb), 4 (the Beacon), 7.5 (held on it) and 9.7 (the way back, until 11.5); the Recore's at 0 s (the climb), 1.6 (the crown grows), 3 (held) and 4.4 (the way back).
 
 The scripts in [tests/studio](../../tests/studio) run inside a playtest and print their results to the Output log. The first lines of each say how to run it: some with `exec --dm Server --file` or `--dm Client`, some with `test-multiplayer`.
 

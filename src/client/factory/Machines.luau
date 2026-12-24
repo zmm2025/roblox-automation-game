@@ -110,6 +110,9 @@ local TRACE_TICKS = 10
 -- marked somewhere else.
 local BADGE_STUDS = Vector2.new(9.5, 2)
 local ICON_STUDS = 2
+-- How much of its spot a badge's picture takes, and of its ring the fuel's.
+local BADGE_ART = 0.9
+local FUEL_SHARE = 0.86
 -- How far over the top of a machine, including hardware, the foot of its status badge floats, at the least: from a
 -- camera below the top it floats higher, by riseFor.
 local BADGE_LIFT = 0.8
@@ -152,8 +155,9 @@ local viewsNow: { [number]: PlotView.PlotView } = {}
 -- Where the lines of the player's own stopped machines stop, on the floor in sight, as of the last frame.
 export type Shown = { plotIndex: number, floor: number, x: number, z: number, at: Vector3 }
 local shownBreaks: { Shown } = {}
--- The models that SeeThrough has faded, which show the arrow out of their front.
-local faded: { [Instance]: boolean } = {}
+-- The models that are faded out of the camera's way, which show the arrow out of their front, and how much of that arrow
+-- has gone, from 0 to 1.
+local faded: { [Instance]: number? } = {}
 local parts: { BasePart } = {}
 local frames: { CFrame } = {}
 local moved = 0
@@ -221,8 +225,7 @@ local function newBadge(): BillboardGui
 	art.Name = "Art"
 	art.BackgroundTransparency = 1
 	art.AnchorPoint = Vector2.new(0.5, 0.5)
-	art.Position = UDim2.fromScale(0.5, 0.5)
-	art.Size = UDim2.fromScale(0.9, 0.9)
+	art.Size = UDim2.fromScale(BADGE_ART, BADGE_ART)
 	art.ScaleType = Enum.ScaleType.Fit
 	art.Parent = spot
 	-- A pause sign: two chunky rounded bars, as wide apart as they are wide.
@@ -346,8 +349,8 @@ local function newFuel(): BillboardGui
 	icon.Name = "Icon"
 	icon.BackgroundTransparency = 1
 	icon.AnchorPoint = Vector2.new(0.5, 0.5)
-	icon.Position = UDim2.fromScale(0.5, 0.5)
-	icon.Size = UDim2.fromScale(0.86, 0.86)
+	icon.Position = Icons.centred(FUEL_ART.icon, FUEL_SHARE)
+	icon.Size = UDim2.fromScale(FUEL_SHARE, FUEL_SHARE)
 	icon.Image = art.Image
 	icon.ImageRectOffset = art.ImageRectOffset
 	icon.ImageRectSize = art.ImageRectSize
@@ -575,13 +578,10 @@ function Machines.refresh(views: { [number]: PlotView.PlotView })
 	end
 end
 
--- Marks a building's model as faded out of the camera's way, or not any more.
-function Machines.setFaded(model: Instance, isFaded: boolean)
-	if isFaded then
-		faded[model] = true
-	else
-		faded[model] = nil
-	end
+-- Says that a building's model is faded out of the camera's way, and how much of the arrow out of its front has gone
+-- with it, from 0 to 1, or nil once it isn't faded any more.
+function Machines.setFaded(model: Instance, arrowGone: number?)
+	faded[model] = arrowGone
 end
 
 -- The machines being brought to life, for MachineSound to hear. Read it; don't change it. Each one's `machine` has its
@@ -781,6 +781,7 @@ local function showBadge(building: Building, machine: Machine, now: number, comp
 		art.Visible = picture ~= nil
 		if picture then
 			local icon = Icons.get(picture)
+			art.Position = Icons.centred(picture, BADGE_ART)
 			art.Image = icon.Image
 			art.ImageRectOffset = icon.ImageRectOffset
 			art.ImageRectSize = icon.ImageRectSize
@@ -804,8 +805,9 @@ local function showBadge(building: Building, machine: Machine, now: number, comp
 	(pill:FindFirstChild("Ring") :: UIStroke).Thickness = 2 + 2 * beat
 end
 
--- Two bars that make a chevron, just past the front of a drill or machine, sliding outwards.
-local function showArrow(building: Building, machine: Machine, now: number, stalled: boolean)
+-- Two bars that make a chevron, just past the front of a drill or machine, sliding outwards. `gone` is how much of it
+-- has faded out, from 0 to 1.
+local function showArrow(building: Building, machine: Machine, now: number, stalled: boolean, gone: number)
 	local arrow = machine.arrow
 	if arrow == nil then
 		arrow = table.remove(spareArrows) or newArrow()
@@ -822,6 +824,7 @@ local function showArrow(building: Building, machine: Machine, now: number, stal
 			part.Color = color
 		end
 		part.Transparency = 0.1 + 0.6 * slide
+		part.LocalTransparencyModifier = gone
 	end
 	move(bars[1], at * CFrame.new(-0.5, 0, 0) * CFrame.Angles(0, -math.pi / 4, 0))
 	move(bars[2], at * CFrame.new(0.5, 0, 0) * CFrame.Angles(0, math.pi / 4, 0))
@@ -955,8 +958,9 @@ function Machines.frame(now: number, dt: number, alphaOf: (plotIndex: number) ->
 			end
 			local makes = building.kind == "drill" or building.kind == "machine"
 			local stalled = machine.reason == "notConnected" or machine.reason == "outputBlocked"
-			if makes and onFloor and (stalled or faded[drawn.model] or Store.buildActive()) then
-				showArrow(building, machine, now, stalled)
+			local arrowGone = faded[drawn.model]
+			if makes and onFloor and (stalled or arrowGone or Store.buildActive()) and (arrowGone or 0) < 1 then
+				showArrow(building, machine, now, stalled, arrowGone or 0)
 			else
 				hideArrow(machine)
 			end

@@ -26,6 +26,10 @@ local SLAM = TweenInfo.new(0.4, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 local LEAVE = TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 -- How long the Sparks take to count up.
 local COUNT_SECONDS = 1.2
+-- The reward card's star, the room beside it, and how tall it and its two lines are.
+local STAR = 72
+local STAR_GAP = 12
+local HEAD = 78
 
 local function skipButton(): any
 	local function present(): boolean
@@ -164,50 +168,68 @@ local function rewardCard(): any
 				return if present() then Theme.motion.panelIn else Theme.motion.panelOut
 			end),
 		}),
-		Icon({
-			name = "star_beacon",
-			size = 72,
-			AnchorPoint = Vector2.new(0, 0),
-			Position = UDim2.fromOffset(0, 0),
-			Size = UDim2.fromOffset(72, 72),
-		}),
-		Label({
-			Name = "Title",
-			Text = function()
-				local reward = shown()
-				return Text.fill(Strings.finale.rewardTitle, { level = if reward then reward.tier else 1 })
-			end,
-			size = 30,
-			fit = true,
-			color = Theme.colors.gold,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			Position = UDim2.fromOffset(84, 0),
-			Size = UDim2.new(1, -84, 0, 36),
-		}),
+		-- The star, centred by layout beside its two lines: the title, and the Sparks it gave.
 		New("Frame")({
-			Name = "Sparks",
-			Position = UDim2.fromOffset(84, 38),
-			Size = UDim2.new(1, -84, 0, 40),
+			Name = "Head",
 			BackgroundTransparency = 1,
-			Visible = function()
-				return sparks() > 0
-			end,
+			Size = UDim2.new(1, 0, 0, HEAD),
 			New("UIListLayout")({
 				FillDirection = Enum.FillDirection.Horizontal,
 				VerticalAlignment = Enum.VerticalAlignment.Center,
-				Padding = UDim.new(0, 6),
+				Padding = UDim.new(0, STAR_GAP),
+				SortOrder = Enum.SortOrder.LayoutOrder,
 			}),
-			Icon({ name = "sparks", size = 34, LayoutOrder = 1 }),
-			Label({
-				Name = "Count",
-				Text = function()
-					return Text.fill(Strings.finale.rewardSparks, { count = counted() })
-				end,
-				size = 34,
-				color = Theme.colors.mint,
-				AutomaticSize = Enum.AutomaticSize.X,
-				Size = UDim2.fromScale(0, 1),
+			Icon({ name = "star_beacon", size = STAR, LayoutOrder = 1 }),
+			New("Frame")({
+				Name = "Lines",
+				BackgroundTransparency = 1,
+				Size = UDim2.new(1, -STAR - STAR_GAP, 1, 0),
 				LayoutOrder = 2,
+				New("UIListLayout")({
+					VerticalAlignment = Enum.VerticalAlignment.Center,
+					Padding = UDim.new(0, 2),
+					SortOrder = Enum.SortOrder.LayoutOrder,
+				}),
+				Label({
+					Name = "Title",
+					LayoutOrder = 1,
+					Text = function()
+						local reward = shown()
+						return Text.fill(Strings.finale.rewardTitle, { level = if reward then reward.tier else 1 })
+					end,
+					size = 30,
+					fit = true,
+					color = Theme.colors.gold,
+					TextXAlignment = Enum.TextXAlignment.Left,
+					Size = UDim2.new(1, 0, 0, 36),
+				}),
+				New("Frame")({
+					Name = "Sparks",
+					LayoutOrder = 2,
+					Size = UDim2.new(1, 0, 0, 40),
+					BackgroundTransparency = 1,
+					Visible = function()
+						return sparks() > 0
+					end,
+					New("UIListLayout")({
+						FillDirection = Enum.FillDirection.Horizontal,
+						VerticalAlignment = Enum.VerticalAlignment.Center,
+						Padding = UDim.new(0, 6),
+						SortOrder = Enum.SortOrder.LayoutOrder,
+					}),
+					Icon({ name = "sparks", size = 34, LayoutOrder = 1 }),
+					Label({
+						Name = "Count",
+						Text = function()
+							return Text.fill(Strings.finale.rewardSparks, { count = counted() })
+						end,
+						size = 34,
+						color = Theme.colors.mint,
+						AutomaticSize = Enum.AutomaticSize.X,
+						Size = UDim2.fromScale(0, 1),
+						LayoutOrder = 2,
+					}),
+				}),
 			}),
 		}),
 		Label({
