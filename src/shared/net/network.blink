@@ -189,8 +189,10 @@ event Unlocks {
 		codexTotal: u16,
 		-- The boosted recipes unlocked.
 		recipes: string(..32)[..16],
-		-- Recores done so far, and whether one can be done now.
+		-- Recores done so far, the deepest layer cleared before one (its quests and those above ask for less), and whether
+		-- one can be done now.
 		recores: u16,
+		cleared: u8,
 		recoreReady: boolean,
 		-- The Star Beacon's tier: 0 before the finale.
 		beacon: u8

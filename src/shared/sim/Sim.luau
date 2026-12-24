@@ -222,6 +222,13 @@ function World.digs(self: World, plotId: PlotId, id: number): string?
 	return World.itemId(self, item)
 end
 
+-- Whether the next item a Drill digs has been given a rare variant. False for anything else.
+function World.hasVariantNext(self: World, plotId: PlotId, id: number): boolean
+	local building = plotOf(self, plotId).byId[id]
+	local station = building and building.station
+	return station ~= nil and station.op == Model.DRILL and station.nextVariant > 1
+end
+
 -- The recipe a machine is making, or made last, by id. Nil for anything else, and for a machine that has made nothing
 -- yet. Only for showing: nothing in the simulation depends on it.
 function World.making(self: World, plotId: PlotId, id: number): string?

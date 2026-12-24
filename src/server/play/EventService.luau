@@ -349,7 +349,7 @@ local function startGeode()
 	tellStrikes({ strike }, false)
 end
 
--- Gives a new player their own meteor, once.
+-- Gives a new player their own meteor, once. With nowhere for it to land, it is still to come.
 local function dropMini(player: Player): boolean
 	local data, plotIndex = PlayerData.get(player), PlotService.getPlot(player)
 	if data == nil or plotIndex == nil then
@@ -357,13 +357,16 @@ local function dropMini(player: Player): boolean
 	end
 	local floor = math.min(PlotService.getUnlocked(plotIndex), #Content.floors)
 	local made = meteorsOn(player, plotIndex, floor, 1, "miniMeteor")
+	if #made == 0 then
+		return false
+	end
 	for _, strike in made do
 		strike.endsAt = os.clock() + Content.events.miniMeteor.lifeSeconds
 	end
 	data.progress.miniMeteor = true
 	noteStart(player)
 	tellStrikes(made, false)
-	return #made > 0
+	return true
 end
 
 -- Running an event -------------------------------------------------------------------------------------------------------

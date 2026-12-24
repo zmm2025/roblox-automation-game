@@ -63,7 +63,7 @@ export type BuildTarget = {
 
 -- Where the player stands on the Recore: how many there have been, whether one can be done now, and the Star Beacon's
 -- tier (0 before the finale).
-export type RecoreState = { count: number, ready: boolean, beacon: number }
+export type RecoreState = { count: number, cleared: number, ready: boolean, beacon: number }
 
 -- What it would take to build a floor again from its blueprint: the price of what can be paid for now, how many changes
 -- that is, and what would be left after it.
@@ -255,7 +255,7 @@ local Store = {
 	tracks = source({} :: { [string]: number }),
 	-- The boosted recipes unlocked.
 	recipes = source({} :: { [string]: boolean }),
-	recore = source({ count = 0, ready = false, beacon = 0 } :: RecoreState),
+	recore = source({ count = 0, cleared = 0, ready = false, beacon = 0 } :: RecoreState),
 	-- The floor the player stands on's blueprint, while there's something to rebuild.
 	rebuild = source(nil :: Rebuild?),
 	-- The player's plot's power, once generators are unlocked.
@@ -347,7 +347,12 @@ end
 
 function Store.setRecore(state: RecoreState)
 	local before = Store.recore()
-	if before.count ~= state.count or before.ready ~= state.ready or before.beacon ~= state.beacon then
+	if
+		before.count ~= state.count
+		or before.cleared ~= state.cleared
+		or before.ready ~= state.ready
+		or before.beacon ~= state.beacon
+	then
 		Store.recore(table.freeze(table.clone(state)))
 	end
 end

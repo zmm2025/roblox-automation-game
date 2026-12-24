@@ -6,6 +6,8 @@
 local Content = require("../../../src/shared/content/Content")
 local IconAtlas = require("../../../src/shared/content/IconAtlas")
 local Prices = require("../../../src/shared/rules/Prices")
+local Progress = require("../../../src/shared/rules/Progress")
+local Recore = require("../../../src/shared/rules/Recore")
 local Round = require("../../../src/shared/util/Round")
 local Settings = require("../../../src/shared/rules/Settings")
 local Sources = require("../../../src/shared/rules/Sources")
@@ -524,6 +526,167 @@ describe("every quest", function()
 			end
 		end
 		expect(#Content.quests).toBe(#Content.floors)
+	end)
+end)
+
+-- Plays every quest by the game's own rules, layer after layer: to the first Recore, from there to the finale, and once
+-- more after another. `visit` is called with each quest as it comes up, before it is met and claimed.
+local function playThrough(visit: (state: Progress.State, active: Progress.Active, at: string) -> ())
+	local state, upgrades = Progress.new(), Upgrades.new()
+	local wallet = { cash = 0, lifetime = 0, sparks = 0, shards = 0, carry = 0 }
+	for run = 1, 3 do
+		while true do
+			local active = Progress.active(state)
+			if active == nil then
+				if #Progress.breakThrough(state) == 0 then
+					break
+				end
+				continue
+			end
+			visit(state, active, `visit {run}, layer {active.layer} quest {active.number}`)
+			local goal = active.goal :: any
+			if goal.kind == "have" then
+				Progress.applyHave(state, goal.count)
+			else
+				for _, item in Content.items do
+					if Progress.counts(goal, item.id) then
+						Progress.applySales(state, { [item.id] = { [PLAIN] = goal.count } })
+						break
+					end
+				end
+			end
+			assert(
+				#Progress.claim(state) > 0,
+				`visit {run}, layer {active.layer} quest {active.number} can't be claimed`
+			)
+		end
+		-- Nothing may be left waiting: the way on is a Recore, every time.
+		assert(Recore.isAvailable(state), `visit {run} is stuck on layer {state.deepest}`)
+		expect(state.deepest).toBe(if run == 1 then Content.tuning.recore.layer else #Content.quests)
+		Recore.apply(wallet, state, upgrades)
+	end
+end
+
+describe("the order things unlock in", function()
+	it("lets every quest be done when it comes up, on a first visit and after each Recore", function()
+		local _, report, check = problems()
+		playThrough(function(state, active, at)
+			local have: Unlocked = { buildings = state.buildings, recipes = state.recipes, layer = state.deepest }
+			local goal = active.goal :: any
+			if goal.count < 1 or goal.count % 1 ~= 0 then
+				report(`{at} asks for {goal.count}`)
+			end
+			if goal.kind == "sell" then
+				if not canGet(goal.item, have, goal.by == "belt") then
+					report(`{at}: {goal.item} can't be had yet`)
+				end
+			elseif goal.kind == "sellTag" then
+				local any = false
+				for _, item in Content.items do
+					any = any or (Progress.counts(goal, item.id) and canGet(item.id, have, false))
+				end
+				if not any then
+					report(`{at}: nothing tagged {goal.tag} can be had yet`)
+				end
+			else
+				if not Progress.isUnlocked(state, goal.id, goal.tier) then
+					report(`{at}: {goal.id} Level {goal.tier or 1} isn't unlocked yet`)
+				end
+				-- A Drill needs a rock of its own.
+				local room = Content.tuning.buildingsPerFloor * state.deepest
+				if goal.id == "drill" then
+					room = 0
+					for floor = 1, state.deepest do
+						room += #Content.floors[floor].nodes
+					end
+				end
+				if goal.count > room then
+					report(`{at}: there's room for {room} of {goal.id}, not {goal.count}`)
+				end
+				if goal.id == "generator" then
+					local burns = false
+					for fuel in Content.tuning.fuels do
+						burns = burns or canGet(fuel, have, true)
+					end
+					if not burns then
+						report(`{at}: nothing a Generator burns can be had yet`)
+					end
+				end
+			end
+		end)
+		check()
+	end)
+
+	it("unlocks nothing that can't be paid for on the layer it comes on", function()
+		local _, report, check = problems()
+		playThrough(function(state, active, at)
+			for _, unlock in active.unlocks :: { any } do
+				if unlock.kind == "building" or unlock.kind == "tier" then
+					for floor = 1, state.deepest do
+						if not pcall(Prices.place, unlock.id, floor, 0) then
+							report(`{at}: {unlock.id} has no price on floor {floor}`)
+						end
+					end
+				end
+				if unlock.kind == "tier" and not Progress.isUnlocked(state, unlock.id, unlock.tier - 1) then
+					report(`{at}: {unlock.id} Level {unlock.tier} comes before Level {unlock.tier - 1}`)
+				end
+			end
+		end)
+		check()
+	end)
+
+	it("gives something new with everything it says it unlocks, the first time", function()
+		local _, report, check = problems()
+		local seen: Set = {}
+		playThrough(function(state, active, at)
+			local quest = `{active.layer} {active.number}`
+			if seen[quest] then
+				return
+			end
+			seen[quest] = true
+			for _, unlock in active.unlocks :: { any } do
+				local had = false
+				if unlock.kind == "building" then
+					had = state.buildings[unlock.id] == true
+				elseif unlock.kind == "tier" then
+					had = (state.tiers[unlock.id] or 1) >= unlock.tier
+				elseif unlock.kind == "track" then
+					had = (state.tracks[unlock.id] or 1) >= unlock.level
+				elseif unlock.kind == "recipe" then
+					had = state.recipes[unlock.id] == true
+				elseif unlock.kind == "hyperVein" then
+					had = state.veinRate >= unlock.rate
+				elseif unlock.kind == "codexLuck" then
+					had = state.codexLuck
+				end
+				if had then
+					report(`{at}: {unlock.kind} {unlock.id or ""} was unlocked already`)
+				end
+			end
+		end)
+		check()
+	end)
+
+	it("never asks for more after a Recore", function()
+		local first: { [string]: number } = {}
+		playThrough(function(state, active, at)
+			local quest = `{active.layer} {active.number}`
+			local before = first[quest]
+			if before == nil then
+				first[quest] = active.goal.count
+			elseif active.goal.count > before then
+				error(`{at} asks for {active.goal.count}, more than the {before} before`)
+			end
+		end)
+	end)
+
+	it("gives the first Shiny during a quest that sells enough for it", function()
+		local first = Content.tuning.firstShiny
+		local quest = Content.quests[first.layer][first.quest]
+		expect(quest.goal.kind).toBe("sell")
+		expect(first.sold >= 1 and first.sold <= quest.goal.count).toBe(true)
+		expect(VARIANTS[first.variant]).toBe(true)
 	end)
 end)
 

@@ -103,9 +103,21 @@ local function roll(player: Player, fortune: Fortune, data: PlayerData.Data, plo
 	if #drills == 0 then
 		return
 	end
+	-- One at a time on a Drill, which would keep only the rarest of several. The rest wait for the next Drill to be free.
+	local free = {}
+	for _, drillId in drills do
+		if not SimService.world():hasVariantNext(plotIndex, drillId) then
+			table.insert(free, drillId)
+		end
+	end
 	fortune.waiting = {}
 	for _, due in waiting do
-		local drillId = pickDrill(plotIndex, fortune, drills, due.item)
+		if #free == 0 then
+			table.insert(fortune.waiting, due)
+			continue
+		end
+		local drillId = pickDrill(plotIndex, fortune, free, due.item)
+		table.remove(free, table.find(free, drillId))
 		-- Named now, while the drill has yet to dig it: a find the player can't see still says what it is.
 		local item = SimService.world():digs(plotIndex, drillId)
 		if SimService.issue(plotIndex, { kind = "SetNextVariant", drillId = drillId, variant = due.variant }) then
@@ -130,9 +142,28 @@ local function step(dt: number)
 	end
 end
 
+-- Whether a player was given their first Shiny but left before a Drill dug it: nothing rare is in their Codex.
+local function isOwedShiny(data: PlayerData.Data): boolean
+	if not data.progress.firstShiny then
+		return false
+	end
+	for _, variants in data.codex do
+		for variant in variants do
+			if variant ~= Lookup.PLAIN then
+				return false
+			end
+		end
+	end
+	return true
+end
+
 function LuckService.init()
-	PlayerData.loaded:Connect(function(player)
-		fortunes[player] = { clock = Luck.new(math.random(0, 2 ^ 31 - 1)), waiting = {} }
+	PlayerData.loaded:Connect(function(player, data)
+		local waiting: { Due } = {}
+		if isOwedShiny(data) then
+			table.insert(waiting, { variant = Content.tuning.firstShiny.variant })
+		end
+		fortunes[player] = { clock = Luck.new(math.random(0, 2 ^ 31 - 1)), waiting = waiting }
 	end)
 	ProgressService.variantForced:Connect(function(player, variant)
 		local fortune = fortunes[player]

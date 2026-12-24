@@ -10,6 +10,7 @@ local CodexState = require("./CodexState")
 local Content = require(ReplicatedStorage.Shared.content.Content)
 local Cues = require("./Cues")
 local Finale = require(script.Parent.Parent.juice.Finale)
+local ProgressRules = require(ReplicatedStorage.Shared.rules.Progress)
 local RecipeBook = require(ReplicatedStorage.Shared.rules.RecipeBook)
 local Net = require(ReplicatedStorage.Net)
 local Reveals = require("./Reveals")
@@ -67,17 +68,6 @@ local hasSeenShiny = false
 
 -- Quests --------------------------------------------------------------------------------------------------------------
 
--- A quest's unlocks that are said. A Recore is only offered while the layer after it stays shut.
-local function saidOf(layer: number, unlocks: { any }): { any }
-	local said = {}
-	for _, unlock in unlocks do
-		if unlock.kind ~= "recore" or Store.recore().count < (Content.tuning.recore.needed[layer + 1] or 0) then
-			table.insert(said, unlock)
-		end
-	end
-	return said
-end
-
 -- Whether a layer, once its quests are all claimed, still needs a Recore before the one under it opens.
 function PlayerState.needsRecore(layer: number, recores: number): boolean
 	return Content.quests[layer + 1] ~= nil and (Content.tuning.recore.needed[layer + 1] or 0) > recores
@@ -112,7 +102,7 @@ function PlayerState.orderOf(state: Progress, recores: number?): Store.Order?
 		return nil
 	end
 	local goal: any = quest.goal
-	local said = saidOf(state.layer, quest.unlocks)
+	local said: { any } = ProgressRules.unlocksOf(quest, recores or 0)
 	local headline = said[1]
 	local keys = {}
 	for _, unlock in said do
@@ -191,7 +181,8 @@ local function finishQuest(layer: number, number: number, sparks: number)
 	local quest = quests and quests[number]
 	local note =
 		Text.fill(if sparks == 1 then Strings.orders.sparkRewardOne else Strings.orders.sparkReward, { count = sparks })
-	task.delay(UNLOCK_SECONDS, showUnlocks, if quest then saidOf(layer, quest.unlocks) else {}, note)
+	local said: { any } = if quest then ProgressRules.unlocksOf(quest, Store.recore().count) else {}
+	task.delay(UNLOCK_SECONDS, showUnlocks, said, note)
 end
 
 -- A quest's target is met: the card turns to Claim. Nothing else happens until the player claims it.
@@ -277,7 +268,12 @@ local function hearUnlocks(message: any)
 	Store.setRecipes(recipes)
 	local wasReady = Store.recore().ready
 	local recoresBefore = Store.recore().count
-	Store.setRecore({ count = message.recores, ready = message.recoreReady, beacon = message.beacon })
+	Store.setRecore({
+		count = message.recores,
+		cleared = message.cleared,
+		ready = message.recoreReady,
+		beacon = message.beacon,
+	})
 	if message.recores ~= recoresBefore then
 		-- Whether the next layer needs a Recore may have changed what the quest card says.
 		showOrder()
