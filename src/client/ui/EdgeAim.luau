@@ -4,8 +4,8 @@
 --
 -- One rule for all of them. A pointer goes to the free place nearest to where it would rather be, on the side its thing
 -- is on. At the left and right all of it stays in the outer quarter of the screen, and slides up or down past what is in
--- its way. Along the top it goes under or beside what is in its way, on its own half, and never comes down to the
--- character in the middle. Where nothing is free it isn't shown until there is a place; only the guide's arrow, at a side,
+-- its way. Along the top it goes under or beside what is in its way, on its own half, and never comes down as far as the
+-- character's head. Where nothing is free it isn't shown until there is a place; only the guide's arrow, at a side,
 -- may go over the guide's own line first. There is one at each side at most, and two in all: who asks first is first.
 --
 -- It points the way to turn, never more than steeply up or down, so that it never reads as pointing at a button. Pure, so
@@ -28,7 +28,7 @@ EdgeAim.guide = nil :: (Taken & { at: number })?
 EdgeAim.STEEPEST = 50
 -- How much of the screen's width, at each side, a pointer at that side may be in.
 EdgeAim.OUTER = 0.25
--- How far down the screen the character's head is: a pointer along the top never comes down to it in the middle half.
+-- How far down the screen the character's head is: a pointer along the top never comes down to it.
 EdgeAim.HEAD = 0.35
 -- The most pointers at once.
 EdgeAim.MOST = 2
@@ -170,6 +170,7 @@ local function atTop(free: Free, isLeft: boolean, wanted: number): (number?, num
 		table.insert(columns, one.left - keep)
 		table.insert(columns, one.right + keep)
 	end
+	local lowest = math.max(free.height * EdgeAim.HEAD - free.half, top)
 	local bestX: number?, bestY: number?, least = nil, nil, math.huge
 	for _, x in columns do
 		if x < from or x > to then
@@ -184,11 +185,8 @@ local function atTop(free: Free, isLeft: boolean, wanted: number): (number?, num
 				end
 			end
 		end
-		local lowest = if math.abs(x - middle) < free.width / 4
-			then free.height * EdgeAim.HEAD - free.half
-			else free.foot - keep
 		local far = math.abs(x - wanted) + (y - top)
-		if y <= math.max(lowest, top) and far < least - 1e-6 then
+		if y <= lowest and far < least - 1e-6 then
 			bestX, bestY, least = x, y, far
 		end
 	end

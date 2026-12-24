@@ -73,12 +73,8 @@ describe("EdgeAim.place", function()
 		expect(towards(0, -1, freeWith(nil, { chips = 92 })).y).toBe(92 + KEEP)
 		local banner = { left = 380, top = 58, right = 864, bottom = 122 }
 		expect(towards(0, -1, freeWith(nil, { banner = banner })).y).toBe(122 + KEEP)
-		-- On a low screen that would be on the character: aside then, and never behind the banner. Where its half has no
-		-- room for that either, it waits until the banner has gone.
-		local low = towards(0, -1, freeWith(nil, { height = 400, banner = banner }))
-		expect(low.x >= 864 + KEEP or low.y >= 122 + KEEP).toBe(true)
-		local wide = { left = 14, top = 58, right = 1266, bottom = 122 }
-		expect(EdgeAim.place({ x = 0, y = -1 }, freeWith(nil, { height = 230, banner = wide }))).toBe(nil)
+		-- On a low screen that would be down at the character's head: it waits until the banner has gone.
+		expect(EdgeAim.place({ x = 0, y = -1 }, freeWith(nil, { height = 400, banner = banner }))).toBe(nil)
 	end)
 
 	it("stays on its own half along the top, whatever is in its way there", function()

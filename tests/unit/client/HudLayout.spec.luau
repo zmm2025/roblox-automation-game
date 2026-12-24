@@ -557,8 +557,8 @@ describe("the HUD's layout", function()
 				local lowest = math.max(height * 0.35, (now.chips :: number) + pointer.gap + 2 * half)
 				if at.side ~= "top" and box.right > width / 4 and box.left < width * 3 / 4 then
 					wrong("is in the middle")
-				elseif math.abs(at.x - width / 2) < width / 4 - 0.01 and box.bottom > lowest + 0.01 then
-					wrong("is down in the middle")
+				elseif at.side == "top" and box.bottom > lowest + 0.01 then
+					wrong("is too far down from the top")
 				end
 				local all = table.clone(before)
 				table.insert(all, { x = at.x, y = at.y, half = half, side = at.side })
@@ -575,8 +575,8 @@ describe("the HUD's layout", function()
 				local arrow = put(way, ARROW, {})
 				if arrow then
 					table.insert(firsts, arrow)
-				elseif not building and not (banner and screen.height < 375 and way.y < -0.01) then
-					-- Up on the lowest phones it waits until the banner has gone.
+				elseif not building and not (banner and screen.height <= 650 and way.y < -0.01) then
+					-- Up on a phone it waits until the banner has gone.
 					error(`the arrow to {way.x}, {way.y} has no place on {where}`)
 				end
 			end
@@ -640,8 +640,8 @@ describe("the HUD's layout", function()
 					-- 20 degrees left of straight up.
 					local at = EdgeAim.place({ x = -math.sin(math.rad(20)), y = -math.cos(math.rad(20)) }, free)
 					if at == nil then
-						-- The lowest phones have no room under the banner: it waits until that has gone.
-						expect(screen.height < 375).toBe(true)
+						-- A phone has no room under the banner: it waits until that has gone.
+						expect(screen.height <= 650).toBe(true)
 						continue
 					end
 					local spot = at :: EdgeAim.Placed
