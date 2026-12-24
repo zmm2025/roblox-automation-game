@@ -29,7 +29,7 @@ local Wording = require("../Wording")
 local ARMED_SECONDS = 4
 
 -- Sized to fit the window's body: 456 design pixels high, or 282 on a phone. The two boxes share `room`, by how much
--- each holds. `tileText` is 11 pixels or more on the smallest phone.
+-- each holds. `small` and `tileText` are 11 pixels or more on the smallest phone.
 local REGULAR = {
 	gain = 56,
 	text = 24,
@@ -49,7 +49,7 @@ local REGULAR = {
 local COMPACT = {
 	gain = 30,
 	text = 15,
-	small = 12,
+	small = 13,
 	room = 570,
 	columnHeight = 92,
 	columnGap = 2,

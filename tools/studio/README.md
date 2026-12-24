@@ -28,6 +28,7 @@ node tools/studio/cli.mjs <command> [--studio <id|name>] [--timeout <ms>]
 | `tools` | Lists the tools `call` can use. |
 | `test-multiplayer --players N [--args JSON] [--title]` | Runs a server and N clients, hidden and silent. See [Multiplayer tests](#multiplayer-tests). |
 | `align [--tolerance px] [--out x.json]` | Lists every icon and label in the playtest that is off the centre line it should share, every outline cut off by a list or anything else that clips, and every outline a list's fade is painted over. See [Checking alignment](#checking-alignment). |
+| `phone [screens] [--size WxH] [--now] [--out x.json]` | Lists the buttons and words that are too small on a phone, screen by screen. See [Checking a phone](#checking-a-phone). |
 | `hold [--stop]` | Keeps the connection to Studio open. Other commands start this in the background by themselves. |
 
 Two more scripts sit beside the CLI: `lock.mjs` shares Studio between sessions, and `audio.ps1` mutes it. See below.
@@ -197,6 +198,33 @@ Outlines cut off at 1 edge, of 98 outlines in something that clips, with 1 list 
 A list cuts rows at its ends while it is part way, so every list on the screen is scrolled to its start and to its end, where that end's edge counts, and is then put back. The sides always count. At both ends it also looks for a fade (`ScrollBox`'s `FadeTop` and `FadeBottom`) painted over an outline: past the rounded edge of a window it is in, or over anything outlined beside its list. Lists that scroll are made with `ScrollBox`, which leaves the room; `node scripts/ui-clips.mjs` (part of `check.mjs`) fails on one that isn't, and on anything else that clips without a `-- clip:` reason.
 
 [align.luau](align.luau) measures, inside Studio, and [align.mjs](align.mjs) decides; `--out` saves what was measured.
+
+## Checking a phone
+
+`phone` lays the UI out as a phone in a running playtest, opens one screen after another, and lists what is too small there. It does so at 667 by 375, the smallest phone the layout is drawn for, and at 780 by 360, or at one `--size`. A screen with something wrong is measured again a second later, so that coins flying past or a button still popping up do not count. It exits with 1 when it finds anything, and puts the layout back afterwards. The Sorter's and Cargo Tube's choices open only for one that is built, so where the plot has none it builds one on layer 1 and leaves it there.
+
+```
+node tools/studio/cli.mjs phone
+node tools/studio/cli.mjs phone hud,layers,shop --size 667x375
+== hud 667x375
+SMALLBTN 60x22 EventChip.Row.Go
+1 fault, 14 buttons and 31 lines of words measured.
+```
+
+| Fault | What it means |
+| --- | --- |
+| `SMALLBTN` | A button takes touches over less than `44` by `44` points, with the area round it (`ui/components/TouchArea`) counted. |
+| `COVERS` | The area round a small button reaches over another button that it isn't drawn over. |
+| `UNDER` | The area round a small button is under a button of another ScreenGui, which takes the touches there. |
+| `SHARED` | The areas round two small buttons lie over each other. |
+| `PASTLIST` | The area round a small button reaches past the end of the list it is in, or the button is mostly scrolled out of sight and still has one. |
+| `SMALLTEXT` | Words drawn under `11` points. |
+| `CUT` | Words that don't fit where they are, and don't end in dots either. |
+| `OFFEDGE` | Something drawn past an edge of the screen. What a list has scrolled out of sight doesn't count. |
+
+It does not scroll: each list is measured as it opens. To measure the rest of one, scroll it and use `--now`. A button that is only partly in its list may be smaller than 44 points there. What lies behind an open panel is not compared with what is on the panel.
+
+For something that needs staging first (an event's chip, the stuck line's chip, a machine's card, long goals with `goals`), put it up with the client commands below after `pretend`, then measure what is there with `--now --size 667x375`. The screens it opens are listed in [phone.mjs](phone.mjs), which also decides what is a fault; [phone.luau](phone.luau) measures, inside Studio.
 
 ## Testing shortcuts
 

@@ -18,7 +18,7 @@ DevLayout.SIZES = table.freeze({
 	compact = { tabWidth = 58, tabHeight = 34, tabText = 15, key = 16, panelWidth = 340, gap = 8 },
 })
 
--- How many buttons the menu is taken to have.
+-- How many buttons the menu is taken to have, down the side with a mouse.
 local RAIL_BUTTONS = 4
 
 local function rect(left: number, top: number, width: number, height: number): Rect
@@ -40,7 +40,7 @@ function DevLayout.place(compact: boolean, width: number, height: number, strip:
 			rush = false,
 			building = building,
 			touch = false,
-			railButtons = RAIL_BUTTONS,
+			railButtons = if compact then HudLayout.RAIL else RAIL_BUTTONS,
 		})
 	end
 	local playing, building = hud(false), hud(true)
