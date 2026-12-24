@@ -316,9 +316,9 @@ function World.fedFull(self: World, plotId: PlotId, id: number): boolean
 	return false
 end
 
--- What has something waiting at its end that a machine there won't take: belts and the like, by id, and the item. Either the
--- machine has no use for it at all, or (`full`) it has all it holds of that and lacks something else. In the order of the
--- machines' ids. Only for showing.
+-- What has something waiting at its end that can't go anywhere, for a machine that won't take it: belts and the like, by id,
+-- and the item. Either the machine has no use for it at all, or (`full`) it has all it holds of that and lacks something
+-- else. In the order of the machines' ids. Only for showing.
 function World.jams(self: World, plotId: PlotId): { Types.Jam }
 	local plot = plotOf(self, plotId)
 	if plot.dirty then
@@ -335,20 +335,18 @@ function World.jams(self: World, plotId: PlotId): { Types.Jam }
 		return a.building.id < b.building.id
 	end)
 	local found: { Types.Jam } = {}
+	-- As a Splitter can be beside more than one of them.
+	local seen: { [Model.Lane]: boolean } = {}
 	for _, machine in machines do
-		local isIdle = machine.op == Model.MACHINE
-			and machine.recipe == nil
-			and machine.outN < Catalog.OUTPUT_CAPACITY
-			and not machine.building.paused
 		for _, feeder in machine.feeders do
 			local lane: Model.Lane = feeder.node :: any
-			if lane.op > Model.SPLITTER or lane.n == 0 or lane.pos[1] < lane.length then
+			if lane.op > Model.SPLITTER or seen[lane] then
 				continue
 			end
-			local item = lane.dat[1] % SIDE % VARIANT
-			local hasUse = Step.hasUse(machine, item)
-			local isFull = isIdle and hasUse and (machine.inCount[item] or 0) >= (machine.caps[item] or 0)
-			if not hasUse or isFull then
+			seen[lane] = true
+			local isJammed, isFull = Step.isJammed(lane)
+			if isJammed then
+				local item = lane.dat[1] % SIDE % VARIANT
 				table.insert(
 					found,
 					{ id = lane.building.id, item = self.catalog.content.items[item].id, full = isFull }
@@ -357,6 +355,47 @@ function World.jams(self: World, plotId: PlotId): { Types.Jam }
 		end
 	end
 	return found
+end
+
+-- Which of some items is in a building now, by id, or being made in it: on its lanes, or on its way out of it. Nil when none
+-- of them is. Only for showing.
+function World.carries(self: World, plotId: PlotId, id: number, items: { [string]: boolean }): string?
+	local building = plotOf(self, plotId).byId[id]
+	if building == nil then
+		return nil
+	end
+	local all = self.catalog.content.items
+	for _, lane in building.lanes do
+		for index = 1, lane.n do
+			local item = all[lane.dat[index] % SIDE % VARIANT].id
+			if items[item] then
+				return item
+			end
+		end
+	end
+	local station = building.station
+	if station then
+		for index = 1, station.outN do
+			local item = all[station.out[index] % VARIANT].id
+			if items[item] then
+				return item
+			end
+		end
+		local recipe = station.recipe
+		if recipe then
+			for _, output in recipe.outputs do
+				if items[all[output].id] then
+					return all[output].id
+				end
+			end
+			for _, roll in recipe.rolls or {} do
+				if items[all[roll.item].id] then
+					return all[roll.item].id
+				end
+			end
+		end
+	end
+	return nil
 end
 
 -- The lanes of the run of belts that a building is on, as ClearBelt with `whole` empties them. Empty for anything

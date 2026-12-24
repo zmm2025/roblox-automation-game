@@ -128,6 +128,53 @@ local function exitAllowed(filter: number, exit: number, kind: number): boolean
 	return (kind % VARIANT == filter) == (exit == 0)
 end
 
+-- Whether what an item would go into won't take it until something else is done: a machine has no use for it, or (the second)
+-- it has all that it holds of that and lacks something else.
+local function refuses(target: Node, item: number): (boolean, boolean)
+	if target.op <= SPLITTER or target.op == SELLER then
+		return false, false
+	end
+	local station: Station = target :: any
+	if not Step.hasUse(station, item) then
+		return true, false
+	end
+	local isFull = station.op == MACHINE
+		and station.recipe == nil
+		and station.outN < Catalog.OUTPUT_CAPACITY
+		and not station.building.paused
+		and (station.inCount[item] or 0) >= (station.caps[item] or 0)
+	return isFull, isFull
+end
+
+-- Whether the item at the end of a lane has nowhere to go for good, and whether a machine would take it once it is brought
+-- what it lacks. What a Sorter or a Splitter can still send out another way only waits its turn.
+function Step.isJammed(lane: Lane): (boolean, boolean)
+	if lane.n == 0 or lane.pos[1] < lane.length then
+		return false, false
+	end
+	local kind = lane.dat[1] % SIDE
+	if lane.op == LANE then
+		local target = lane.target
+		if target == nil then
+			return false, false
+		end
+		return refuses(target, kind % VARIANT)
+	end
+	local filter = filterOf(lane :: any)
+	local isFull = false
+	for index = 0, lane.exitCount - 1 do
+		local exit = lane.exits[index + 1]
+		if exit and exitAllowed(filter, index, kind) then
+			local isRefused, full = refuses(exit.target, kind % VARIANT)
+			if not isRefused then
+				return false, false
+			end
+			isFull = isFull or full
+		end
+	end
+	return true, isFull
+end
+
 -- Whether something whose turn is still to come will hand an item to `target` if nothing else does first.
 local function wants(node: Node, target: Node): boolean
 	local op = node.op

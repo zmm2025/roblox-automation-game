@@ -457,6 +457,10 @@ return {
 		clash_part = {
 			prompt = "Take this {part} off the line",
 		},
+		-- The same when taking anything away would stop something else that sells: only what is wrong, at that machine.
+		stuck_part = {
+			prompt = "{item} is stuck at this {part}",
+		},
 		-- A Drill, a Forge or a Belt that faces a rock, a wall or another machine, with no way on for a Belt. First Build
 		-- mode, or a free hand.
 		turn_part = {

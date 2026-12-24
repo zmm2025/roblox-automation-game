@@ -13,6 +13,7 @@ local Strings = place.load("src/shared/content/Strings")
 local describe, it, expect = harness.describe, harness.it, harness.expect
 
 local QUEST = "1 9"
+local WANTED = { "sunstone_ore" }
 
 -- A Drill whose Belts go into the Core, but for one, with the plot looked over all at once.
 local function gapped(): (any, any)
@@ -32,7 +33,6 @@ local function askOf(world: any, asked: { number }?): () -> any
 		end
 		return {
 			preview = Preview.new(world, 1),
-			wanted = { "sunstone_ore" },
 			options = {
 				knows = function()
 					return false
@@ -54,13 +54,13 @@ describe("a quest that has stopped", function()
 		local preview = Preview.new(world, 1)
 		local asked = { 0 }
 		stalled:count(0, QUEST, 5)
-		expect((stalled:look(3, "a", preview, askOf(world, asked)))).toBe(nil)
+		expect((stalled:look(3, "a", preview, WANTED, askOf(world, asked)))).toBe(nil)
 		-- One more counts.
 		stalled:count(3, QUEST, 6)
-		expect((stalled:look(6, "a", preview, askOf(world, asked)))).toBe(nil)
+		expect((stalled:look(6, "a", preview, WANTED, askOf(world, asked)))).toBe(nil)
 		expect(asked[1]).toBe(0)
 		stalled:count(8, QUEST, 6)
-		expect(stalled:look(8, "a", preview, askOf(world, asked)).id).toBe("draw_belt")
+		expect(stalled:look(8, "a", preview, WANTED, askOf(world, asked)).id).toBe("draw_belt")
 		expect(asked[1]).toBe(1)
 	end)
 
@@ -70,19 +70,19 @@ describe("a quest that has stopped", function()
 		local asked = { 0 }
 		stalled:count(0, QUEST, 5)
 		for tenth = 100, 140 do
-			stalled:look(tenth / 10, "a", preview, askOf(world, asked))
+			stalled:look(tenth / 10, "a", preview, WANTED, askOf(world, asked))
 		end
 		expect(asked[1]).toBe(1)
-		stalled:look(10 + Stalled.AGAIN_SECONDS, "a", preview, askOf(world, asked))
+		stalled:look(10 + Stalled.AGAIN_SECONDS, "a", preview, WANTED, askOf(world, asked))
 		expect(asked[1]).toBe(2)
 	end)
 
 	it("is left alone from when the line runs again", function()
 		local world, stalled = gapped()
 		stalled:count(0, QUEST, 5)
-		expect(stalled:look(10, "a", Preview.new(world, 1), askOf(world)).id).toBe("draw_belt")
+		expect(stalled:look(10, "a", Preview.new(world, 1), WANTED, askOf(world)).id).toBe("draw_belt")
 		kit.apply(world, { { kind = "Place", typeId = "belt", floor = 1, x = 11, z = 20, rot = kit.S, tier = 1 } })
-		expect((stalled:look(11, "b", Preview.new(world, 1), askOf(world)))).toBe(nil)
+		expect((stalled:look(11, "b", Preview.new(world, 1), WANTED, askOf(world)))).toBe(nil)
 	end)
 
 	it("keeps what it said while it looks again, unless that is done", function()
@@ -95,25 +95,101 @@ describe("a quest that has stopped", function()
 		end)
 		local preview = Preview.new(world, 1)
 		stalled:count(0, QUEST, 5)
-		stalled:look(10, "a", preview, askOf(world))
+		stalled:look(10, "a", preview, WANTED, askOf(world))
 		for _ = 1, 10_000 do
 			stalled:run(1)
 		end
-		expect(stalled:look(10, "a", preview, askOf(world)).id).toBe("draw_belt")
+		expect(stalled:look(10, "a", preview, WANTED, askOf(world)).id).toBe("draw_belt")
 		-- Something else is built.
 		kit.apply(world, { { kind = "Place", typeId = "belt", floor = 1, x = 2, z = 2, rot = kit.S, tier = 1 } })
-		expect(stalled:look(11, "b", Preview.new(world, 1), askOf(world)).id).toBe("draw_belt")
+		expect(stalled:look(11, "b", Preview.new(world, 1), WANTED, askOf(world)).id).toBe("draw_belt")
 		-- The Belt it asked for is.
 		kit.apply(world, { { kind = "Place", typeId = "belt", floor = 1, x = 11, z = 20, rot = kit.S, tier = 1 } })
-		expect((stalled:look(12, "c", Preview.new(world, 1), askOf(world)))).toBe(nil)
+		expect((stalled:look(12, "c", Preview.new(world, 1), WANTED, askOf(world)))).toBe(nil)
+	end)
+
+	it(
+		"goes on looking no longer once the count goes up or nothing asks for it, and shows nothing it found by then",
+		function()
+			local world = gapped()
+			local preview = Preview.new(world, 1)
+			for _, ends in { "count", "stop" } do
+				local at = 0
+				local stalled = Stalled.new(1, function()
+					at += 1
+					return at
+				end)
+				local function finish()
+					for _ = 1, 10_000 do
+						stalled:run(1)
+					end
+				end
+				local function halt(now: number, count: number)
+					if ends == "count" then
+						stalled:count(now, QUEST, count)
+					else
+						stalled:stop()
+					end
+				end
+				local asked = { 0 }
+				stalled:count(0, QUEST, 5)
+				expect((stalled:look(10, "a", preview, WANTED, askOf(world, asked)))).toBe(nil)
+				halt(10, 6)
+				-- Not one slice more.
+				local before = at
+				finish()
+				expect(at).toBe(before)
+				-- It looks again from the start, and the answer to that is another.
+				expect((stalled:look(20, "a", preview, WANTED, askOf(world, asked)))).toBe(nil)
+				expect(asked[1]).toBe(2)
+				finish()
+				expect(stalled:look(20, "a", preview, WANTED, askOf(world, asked)).id).toBe("draw_belt")
+				halt(21, 7)
+				expect((stalled:look(30, "a", preview, WANTED, askOf(world, asked)))).toBe(nil)
+				expect(asked[1]).toBe(3)
+			end
+		end
+	)
+
+	it("waits for as long as its line has ever taken, by itself, from one sale to the next", function()
+		local world, stalled = gapped()
+		local preview = Preview.new(world, 1)
+		local function isTold(now: number): boolean
+			return (stalled:look(now, "a", preview, WANTED, askOf(world))) ~= nil
+		end
+		stalled:count(0, QUEST, 0)
+		for _, at in { 0, 10, 14, 34 } do
+			stalled:sold(at, "sunstone_ore", 1)
+		end
+		stalled:sold(34, "glowglass", 1)
+		stalled:sold(1_000, "glowglass", 1)
+		expect(isTold(34 + 20 * Stalled.SLOW_TIMES - 1)).toBe(false)
+		expect(isTold(34 + 20 * Stalled.SLOW_TIMES)).toBe(true)
+		-- Not what it took the player to put something right.
+		stalled:sold(300, "sunstone_ore", 2)
+		expect(isTold(329)).toBe(false)
+		expect(isTold(330)).toBe(true)
+		-- And only the last few.
+		for at = 301, 301 + Stalled.GAPS do
+			stalled:sold(at, "sunstone_ore", 2)
+		end
+		expect(isTold(303 + Stalled.GAPS)).toBe(true)
+	end)
+
+	it("goes before a quest's own step that only sends the player to where the item is made", function()
+		expect(Stalled.leads(nil)).toBe(true)
+		expect(Stalled.leads({ id = "go_floor" })).toBe(true)
+		expect(Stalled.leads({ id = "watch" })).toBe(true)
+		expect(Stalled.leads({ id = "go_home" })).toBe(false)
+		expect(Stalled.leads({ id = "draw_belt", target = "beltPath" })).toBe(false)
 	end)
 
 	it("forgets what it said for another quest", function()
 		local world, stalled = gapped()
 		stalled:count(0, QUEST, 5)
-		stalled:look(10, "a", Preview.new(world, 1), askOf(world))
+		stalled:look(10, "a", Preview.new(world, 1), WANTED, askOf(world))
 		stalled:count(11, "2 1", 0)
-		expect((stalled:look(12, "a", Preview.new(world, 1), askOf(world)))).toBe(nil)
+		expect((stalled:look(12, "a", Preview.new(world, 1), WANTED, askOf(world)))).toBe(nil)
 	end)
 end)
 

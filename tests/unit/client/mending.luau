@@ -12,9 +12,34 @@ local Mend = place.load("src/client/guide/Mend")
 local Orient = place.load("src/client/build/Orient")
 local Preview = place.load("src/client/build/Preview")
 local Spot = place.load("src/client/build/Spot")
+local Stalled = place.load("src/client/guide/Stalled")
 local Supply = place.load("src/client/guide/Supply")
 
 local mending = {}
+
+-- The least that makes each item, out of the balance player's steps: one line of it.
+mending.LEAN = {
+	sunstone_ore = { "1-middle" },
+	sunstone_bar = { "1-middle-forge" },
+	sporeglass_ore = { "2-middle" },
+	glowglass = { "2-rich-forge" },
+	gem_common = { "2-geode-left-cracker" },
+	prism_ore = { "3-middle" },
+	prism_lens = { "3-rich-forge" },
+	sun_prism = { "3-crown" },
+	glow_lantern = { "3-lantern-1" },
+	ember_ore = { "4-middle" },
+	ember_ingot = { "4-rich-forge" },
+	heat_engine = { "4-engine" },
+	voltite_ore = { "5-middle" },
+	bolt_crystal = { "5-rich-forge" },
+	volt_coil = { "5-back-right-forge" },
+	storm_battery = { "5-battery" },
+	magma_cell = { "4-magma" },
+	stardust = { "6-middle" },
+	starsteel = { "6-rich-forge" },
+	pocket_star = { "6-star" },
+} :: { [string]: { string } }
 
 -- Everything is on the belts by then.
 mending.WARM_TICKS = 3_000
@@ -88,6 +113,71 @@ function mending.ask(world: any, items: { string }, options: any): (any, boolean
 		standing = options.standing,
 		jams = world:jams(1),
 	})
+end
+
+-- What came of watching a line: the longest wait from one sale to the next, in seconds, when each step came up and what it
+-- was, and the last sale.
+export type Watched = { longest: number, sales: number, last: number, shown: { { at: number, id: string } } }
+
+-- Leaves a factory alone for a while with the guide on, as Guide has it: `stalled` learns what sells. `from` is the time it
+-- starts at, in seconds.
+function mending.watch(
+	world: any,
+	items: { string },
+	options: any,
+	seconds: number,
+	stalled: any,
+	from: number?
+): Watched
+	local watched: Watched = { longest = 0, sales = 0, last = from or 0, shown = {} }
+	local wanted: { [string]: boolean } = {}
+	for _, item in items do
+		wanted[item] = true
+	end
+	local showing: string? = nil
+	for tick = 1, seconds * 10 do
+		world:stepPlot(1)
+		local now = (from or 0) + tick / 10
+		for _, event in world:drainStats(1).events do
+			if event.kind == "Sold" then
+				stalled:sold(now, event.item, options.built or 0)
+				if wanted[event.item] then
+					watched.sales += 1
+					watched.longest = math.max(watched.longest, now - watched.last)
+					watched.last = now
+				end
+			end
+		end
+		stalled:count(now, "quest", watched.sales)
+		-- As often as Guide does, and not in every tick.
+		if tick % 2 == 0 then
+			local preview = Preview.new(world, 1)
+			local fix = stalled:look(now, `{options.built or 0}`, preview, items, function()
+				return {
+					preview = preview,
+					options = {
+						knows = options.knows,
+						has = options.has,
+						floors = options.floors,
+						standing = options.standing,
+						jams = world:jams(1),
+						carries = function(id: number): string?
+							return world:carries(1, id, wanted)
+						end,
+					},
+				}
+			end)
+			if fix and fix.id ~= showing then
+				table.insert(watched.shown, { at = now, id = fix.id })
+			end
+			showing = if fix then fix.id else nil
+		end
+	end
+	return watched
+end
+
+function mending.stalled(): any
+	return Stalled.new(math.huge)
 end
 
 export type Kind = "drill" | "belt" | "machine" | "turn" | "items"
@@ -177,8 +267,8 @@ local function put(world: any, fix: any, x: number, z: number, config: number?)
 	kit.apply(world, commands)
 end
 
--- Does what a fix says.
-local function act(world: any, fix: any, random: Random, again: () -> any)
+-- Does what a fix says. `again` is what the guide says after each turn of something.
+function mending.act(world: any, fix: any, random: Random?, again: (() -> any)?)
 	if fix.path then
 		local commands = Mend.lay(Preview.new(world, 1), fix.floor, fix.path)
 		for _, command in commands do
@@ -189,7 +279,7 @@ local function act(world: any, fix: any, random: Random, again: () -> any)
 		-- A Lift says which way it goes in the menu; the rest are set once they are down.
 		put(world, fix, fix.spot.x, fix.spot.z, if fix.pick == "lift" then fix.config else nil)
 	elseif fix.rocks then
-		local node = fix.rocks[random(#fix.rocks)]
+		local node = fix.rocks[if random then random(#fix.rocks) else 1]
 		put(world, fix, node.x, node.z)
 	elseif fix.id == "turn_part" then
 		for _ = 1, 3 do
@@ -197,7 +287,7 @@ local function act(world: any, fix: any, random: Random, again: () -> any)
 			kit.apply(world, {
 				{ kind = "Move", id = at.id, floor = at.floor, x = at.x, z = at.z, rot = (at.rot + 1) % 4 },
 			})
-			local now = again()
+			local now = if again then again() else nil
 			if now == nil or now.id ~= "turn_part" or now.building.id ~= at.id then
 				return
 			end
@@ -275,7 +365,10 @@ local function isExact(fix: any): boolean
 	return fix.path ~= nil
 		or fix.spot ~= nil
 		or fix.rocks ~= nil
-		or (fix.building ~= nil and table.find({ "feed_part", "feed_forge", "geode_line", "join_part" }, fix.id) == nil)
+		or (
+			fix.building ~= nil
+			and table.find({ "feed_part", "feed_forge", "geode_line", "join_part", "stuck_part" }, fix.id) == nil
+		)
 end
 
 -- Follows the guide until the items sell.
@@ -311,7 +404,7 @@ function mending.follow(world: any, items: { string }, options: any, random: Ran
 			return { ok = false, why = "it says no more than that", steps = steps, isTold = true }
 		end
 		local ok, problem = pcall(function(): any
-			act(world, fix, random, function()
+			mending.act(world, fix, random, function()
 				local now = mending.ask(world, items, options)
 				return now
 			end)

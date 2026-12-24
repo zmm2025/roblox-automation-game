@@ -14,6 +14,7 @@ local BuildMode = require(script.Parent.Parent.build.BuildMode)
 local Content = require(ReplicatedStorage.Shared.content.Content)
 local Cues = require("../play/Cues")
 local EventChip = require("../ui/hud/EventChip")
+local FactoryView = require(script.Parent.Parent.factory.FactoryView)
 local Feeds = require(script.Parent.Parent.build.Feeds)
 local FloorProps = require(script.Parent.Parent.factory.FloorProps)
 local Flow = require(script.Parent.Flow)
@@ -106,6 +107,8 @@ local places = Places.new(SEARCH_SECONDS)
 
 -- What gets a quest to sell something going again, once it has stopped.
 local stalled = Stalled.new(SEARCH_SECONDS)
+-- Whether the last refresh asked for what gets the quest going again.
+local isMendAsked = false
 
 -- Until when a press on the quest card is pointing at what's holding it up.
 local trackUntil = 0
@@ -1008,12 +1011,16 @@ local function mendStep(
 ): (Steps.Step?, Mend.Fix?, Values)
 	local standingPlot, standingOn = Aim.standing()
 	local unlocks = Store.unlocks()
-	local fix, earns = stalled:look(now, places.key, preview, function(): Stalled.Ask
+	local isWanted: { [string]: boolean } = {}
+	for _, item in wanted do
+		isWanted[item] = true
+	end
+	isMendAsked = true
+	local fix, earns = stalled:look(now, places.key, preview, wanted, function(): Stalled.Ask
 		-- As the simulation has it: nothing that is still on its way.
 		local built = Preview.new(preview.world, plotIndex)
 		return {
 			preview = built,
-			wanted = wanted,
 			options = {
 				knows = function(recipeId: string): boolean
 					return preview.world:hasRecipe(plotIndex, recipeId)
@@ -1024,6 +1031,9 @@ local function mendStep(
 				floors = Store.deepestFloor(),
 				standing = standingOn,
 				jams = preview.world:jams(plotIndex),
+				carries = function(id: number): string?
+					return preview.world:carries(plotIndex, id, isWanted)
+				end,
 			},
 		}
 	end)
@@ -1057,7 +1067,7 @@ local function mendStep(
 	return step, fix, values
 end
 
-local function refresh()
+local function update()
 	local now = os.clock()
 	local plotIndex = workspace:GetAttribute("UiDemo") == nil and Players.LocalPlayer:GetAttribute("PlotIndex")
 	local isGems = isGemQuest()
@@ -1166,11 +1176,7 @@ local function refresh()
 
 	-- Nothing more to do, as far as the quest's own steps go: that only holds while its count goes up.
 	local wanted = if quest then wantedFor(quest.goal) else nil
-	if
-		wanted
-		and (step == nil or step.id == "watch" or step.target == "cracker")
-		and (geodes == nil or Store.unlocks().cracker == true)
-	then
+	if wanted and Stalled.leads(step) and (geodes == nil or Store.unlocks().cracker == true) then
 		local made, about, words = mendStep(now, plotIndex, preview, quest.goal, wanted)
 		if made then
 			step, fix, values = made, about, words
@@ -1205,6 +1211,14 @@ local function refresh()
 	end
 end
 
+local function refresh()
+	isMendAsked = false
+	update()
+	if not isMendAsked then
+		stalled:stop()
+	end
+end
+
 -- Points at whatever is holding up the quest for a few seconds: what a press on the quest card does.
 function Guide.track()
 	trackUntil = os.clock() + TRACK_SECONDS
@@ -1233,6 +1247,11 @@ function Guide.start()
 		-- Never both, so that a frame takes no more than that.
 		if not places:run(SEARCH_SECONDS) then
 			stalled:run(SEARCH_SECONDS)
+		end
+	end)
+	FactoryView.sold:Connect(function(plotIndex: number, item: string)
+		if plotIndex == Players.LocalPlayer:GetAttribute("PlotIndex") then
+			stalled:sold(os.clock(), item, Orders.version)
 		end
 	end)
 	Reveals.onFirstShiny = firstShiny
