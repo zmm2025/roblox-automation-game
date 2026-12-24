@@ -55,7 +55,6 @@ local function newGui(away: number): any
 	return {
 		Parent = {},
 		Enabled = true,
-		AlwaysOnTop = false,
 		Adornee = anchor,
 		MaxDistance = REACH,
 		Size = UDim2.fromOffset(120, 30),
@@ -68,6 +67,12 @@ end
 -- Roblox goes on drawing scaled words in a label of no size, so only a label out of its reach is wholly gone.
 local function isDrawn(gui: any): boolean
 	return gui.Enabled and gui.Adornee.WorldPosition.Magnitude <= gui.MaxDistance
+end
+
+-- Whether it was brought nearer to the camera, which is at the origin and looks at it, so that nothing is before it.
+local function isInFront(gui: any): boolean
+	local away = -gui.Adornee.WorldPosition.Z - gui.StudsOffset.Z
+	return away < 4 and gui.StudsOffset.Z > 0
 end
 
 describe("WorldLabels", function()
@@ -133,7 +138,7 @@ describe("WorldLabels", function()
 		scene.at = Vector3.new(520, 310, AWAY)
 		scene.frame()
 		expect(isDrawn(gui)).toBe(true)
-		expect(gui.AlwaysOnTop).toBe(true)
+		expect(isInFront(gui)).toBe(true)
 		local wide, high = gui.Size.X.Offset, gui.Size.Y.Offset
 		-- Where Roblox draws it: a SizeOffset is in shares of its size, and up.
 		local x, y = 520 + gui.SizeOffset.X * wide, 310 - gui.SizeOffset.Y * high
@@ -147,7 +152,7 @@ describe("WorldLabels", function()
 		scene.labels.setKeepOut({})
 		scene.frame()
 		expect(gui.SizeOffset.X == 0 and gui.SizeOffset.Y == 0).toBe(true)
-		expect(gui.AlwaysOnTop).toBe(false)
+		expect(isInFront(gui)).toBe(false)
 	end)
 
 	it("hides a button that would have to go too far", function()
@@ -184,12 +189,12 @@ describe("WorldLabels", function()
 			scene.at = Vector3.new(500, 300, 100)
 			scene.frame()
 			expect(gui.Size.Y.Offset >= 45 * rows).toBe(true)
-			expect(gui.AlwaysOnTop).toBe(true)
+			expect(isInFront(gui)).toBe(true)
 			-- From far off it is as small as any label.
 			gui.Adornee.WorldPosition = Vector3.new(0, 0, -100)
 			scene.frame()
 			expect(gui.Size.Y.Offset < 30 * rows).toBe(true)
-			expect(gui.AlwaysOnTop).toBe(false)
+			expect(isInFront(gui)).toBe(false)
 			-- With a mouse it is no bigger than any label near by either.
 			gui.Adornee.WorldPosition = Vector3.new(0, 0, -AWAY)
 			scene.labels.button(gui, nil)

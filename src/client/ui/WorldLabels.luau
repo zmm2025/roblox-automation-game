@@ -53,8 +53,8 @@ type Entry = {
 	slides: boolean?,
 	slid: LabelLayout.Slide?,
 	slidAgain: LabelLayout.Slide?,
-	-- Whether it was made to be drawn over everything in the world.
-	onTop: boolean?,
+	-- Its own StudsOffset, before it's brought nearer.
+	own: Vector3?,
 	-- The least height of each of its rows, in pixels, while the player is near it, by touch.
 	thumb: number?,
 }
@@ -62,6 +62,8 @@ type Entry = {
 -- How near the player has to be to a button in the world for it to be big enough for a thumb, and from where on it is no
 -- bigger than any other label, in studs.
 local NEAR_STUDS, FAR_STUDS = 24, 60
+-- How far in front of the camera such a button is, in studs, so that nothing in the world is in front of it.
+local FRONT_STUDS = 3
 
 -- A badge drawn shorter than this, in design pixels, as one far off is, shows its icon alone: its words would be too
 -- small to read.
@@ -94,7 +96,7 @@ end
 
 -- Where a label is drawn from: its anchor, moved by its offsets in the world and, as Roblox does, along the camera's
 -- own axes. A lift's sign sits to one side of its tube this way, and is kept off the HUD where it is really drawn.
-local function anchorOf(gui: BillboardGui, camera: CFrame): Vector3?
+local function anchorOf(gui: BillboardGui, own: Vector3?, camera: CFrame): Vector3?
 	local adornee = gui.Adornee
 	local at: Vector3? = nil
 	if adornee and adornee:IsA("Attachment") then
@@ -105,7 +107,7 @@ local function anchorOf(gui: BillboardGui, camera: CFrame): Vector3?
 	if at == nil then
 		return nil
 	end
-	local offset = gui.StudsOffset
+	local offset = own or gui.StudsOffset
 	return at
 		+ gui.StudsOffsetWorldSpace
 		+ camera.RightVector * offset.X
@@ -133,7 +135,7 @@ local function frame()
 			wordy[gui] = nil
 			continue
 		end
-		local at = if gui.Enabled then anchorOf(gui, camera.CFrame) else nil
+		local at = if gui.Enabled then anchorOf(gui, entry.own, camera.CFrame) else nil
 		if at == nil or (at - from).Magnitude > entry.reach then
 			entry.slid, entry.slidAgain = nil, nil
 			continue
@@ -183,10 +185,14 @@ local function frame()
 			end
 			rect.x += slide.x
 			rect.y += slide.y
-			-- Bigger than its place in the world, or off it, it would be cut by the rock and the machines beside it.
-			local onTop = entry.onTop or isNear or slide.x ~= 0 or slide.y ~= 0
-			if gui.AlwaysOnTop ~= onTop then
-				gui.AlwaysOnTop = onTop
+			-- Bigger than its place in the world, or off it, it would be cut by the rock and the machines beside it. So
+			-- it comes nearer, straight towards the camera, where it looks the same and nothing is in front of it.
+			local offset = entry.own or Vector3.zero
+			if (isNear or slide.x ~= 0 or slide.y ~= 0) and point.Z > FRONT_STUDS then
+				offset += camera.CFrame:PointToObjectSpace(at) * (FRONT_STUDS / point.Z - 1)
+			end
+			if gui.StudsOffset ~= offset then
+				gui.StudsOffset = offset
 			end
 		elseif LabelLayout.covered(rect, keepOut) or LabelLayout.cutAtBottom(rect, screenHeight) then
 			-- Under the HUD, or half off the bottom: not drawn until it's clear.
@@ -316,15 +322,13 @@ function WorldLabels.setKeepOut(areas: { LabelLayout.Area }, also: { LabelLayout
 end
 
 -- For a label that is a button the player needs: it slides clear of the HUD instead of hiding under it, and hides only
--- where it would have to go too far. While it is that big or has slid, it is drawn over everything in the world. `thumb` is the least height of each of its rows, in pixels, while the player is
+-- where it would have to go too far. While it is that big or has slid, it is drawn in front of everything in the world. `thumb` is the least height of each of its rows, in pixels, while the player is
 -- near it: nil with a mouse, which needs no more than any other label's.
 function WorldLabels.button(gui: BillboardGui, thumb: number?)
 	local entry = entries[gui]
 	if entry then
 		entry.slides = true
-		if entry.onTop == nil then
-			entry.onTop = gui.AlwaysOnTop
-		end
+		entry.own = entry.own or gui.StudsOffset
 		entry.thumb = thumb
 	end
 end
