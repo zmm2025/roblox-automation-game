@@ -1,5 +1,5 @@
 --!strict
--- How big the gold outline round whatever a gamepad has selected is, in design pixels. Pressable draws it, and
+-- How big the gold outline round whatever a gamepad has selected is, in design pixels. Selection draws it, and
 -- everything that clips leaves room for it (ScrollFit), so its size is set here and nowhere else.
 
 local SelectionOutline = {}

@@ -30,6 +30,7 @@ local Progress = require(ReplicatedStorage.Shared.rules.Progress)
 local RecipeBook = require(ReplicatedStorage.Shared.rules.RecipeBook)
 local ProgressBar = require("../components/ProgressBar")
 local ScrollBox = require("../components/ScrollBox")
+local Selection = require("../components/Selection")
 local Shape = require("../components/Shape")
 local Store = require("../../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
@@ -1129,6 +1130,8 @@ return function(): any
 				Text = "",
 				AutoButtonColor = false,
 				Selectable = claimable,
+				-- As wide as the page, so it has no room round it.
+				Selection(layout.row * 0.3, true),
 				BackgroundColor3 = function()
 					return if claimable() then mark.color else Theme.colors.white
 				end,

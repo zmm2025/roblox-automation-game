@@ -12,6 +12,7 @@
 -- selection draws round a button counts too, for every button it could be on. An outline can also be painted over, by the
 -- fade at the end of a list that sits in a window: that is looked for at both ends as well.
 
+local GuiService = game:GetService("GuiService")
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -308,7 +309,13 @@ local function linesIn(frame: Instance): any
 			continue
 		end
 		for _, item in container.items do
-			drawn = union(drawn, item.drawn)
+			local line = item.drawn
+			if item.kind == "text" then
+				-- Text fitted to its label gives bounds a little taller than the label it fits in.
+				local top, bottom = math.max(line.y, item.box.y), math.min(line.y + line.h, item.box.y + item.box.h)
+				line = rect(line.x, top, line.x + line.w, math.max(top, bottom))
+			end
+			drawn = union(drawn, line)
 			if item.kind == "text" then
 				labels += 1
 				first = first or item
@@ -432,20 +439,28 @@ local function outlineRect(stroke: UIStroke): Rect?
 end
 
 -- What the outline round a button covers while a gamepad has it selected, or nil when a gamepad can't, or when the
--- button leaves Roblox to draw its own.
+-- button leaves Roblox to draw its own. Roblox draws it at the size it is given, whatever UIScales the button is in. The
+-- button selected now is measured as it is drawn; the game's Selection sizes any other's to its button's scale once it
+-- is selected, from the reach it gives.
 local function selectionRect(button: GuiButton): Rect?
 	local image = button.SelectionImageObject
 	local stroke = if image then image:FindFirstChildOfClass("UIStroke") else nil
-	if image == nil or stroke == nil or not button.Selectable or button.AbsoluteSize.X <= 1 then
+	local box = boxOf(button)
+	if image == nil or stroke == nil or not button.Selectable or box.w <= 1 then
 		return nil
 	end
-	local scale, box = scaleOf(button), boxOf(button)
-	local w = image.Size.X.Scale * box.w + image.Size.X.Offset * scale
-	local h = image.Size.Y.Scale * box.h + image.Size.Y.Offset * scale
-	local x = box.x + image.Position.X.Scale * box.w + image.Position.X.Offset * scale
-	local y = box.y + image.Position.Y.Scale * box.h + image.Position.Y.Offset * scale
-	local by = outside(stroke) * scale
-	return { x = x - by, y = y - by, w = w + by * 2, h = h + by * 2 }
+	local reach = image:GetAttribute("Reach")
+	if type(reach) == "number" and GuiService.SelectedObject ~= button then
+		local by = reach * scaleOf(button)
+		return { x = box.x - by, y = box.y - by, w = box.w + by * 2, h = box.h + by * 2 }
+	end
+	local size, at, by = image.Size, image.Position, outside(stroke)
+	return {
+		x = box.x + at.X.Scale * box.w + at.X.Offset - by,
+		y = box.y + at.Y.Scale * box.h + at.Y.Offset - by,
+		w = size.X.Scale * box.w + size.X.Offset + by * 2,
+		h = size.Y.Scale * box.h + size.Y.Offset + by * 2,
+	}
 end
 
 -- What something clips its contents to, and which edges cut for good: all of them, but not an end that a list can
@@ -600,7 +615,7 @@ local function findCovered()
 		end
 		for _, stroke in window:QueryDescendants("UIStroke") do
 			local other = stroke.Parent :: Instance
-			if other:IsDescendantOf(box) or box:IsDescendantOf(other) or not drawnAtAll(stroke) then
+			if other == box or other:IsDescendantOf(box) or box:IsDescendantOf(other) or not drawnAtAll(stroke) then
 				continue
 			end
 			local covers = outlineRect(stroke :: UIStroke)

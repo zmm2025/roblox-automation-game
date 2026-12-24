@@ -11,7 +11,7 @@ local UserInputService = game:GetService("UserInputService")
 local Motion = require("../Motion")
 local New = require("../New")
 local Props = require("../Props")
-local SelectionOutline = require("../SelectionOutline")
+local Selection = require("./Selection")
 local Shape = require("./Shape")
 local Theme = require("../Theme")
 local Tooltip = require("./Tooltip")
@@ -90,19 +90,6 @@ local function repeatWhileHeld(input: InputObject, step: () -> boolean, disabled
 	end
 end
 
--- Drawn around whatever the gamepad has selected.
-local function selectionImage(radius: number): any
-	local gap = SelectionOutline.GAP
-	return New("Frame")({
-		Name = "Selection",
-		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(-gap, -gap),
-		Size = UDim2.new(1, gap * 2, 1, gap * 2),
-		Shape.corner(radius + gap),
-		Shape.outline(SelectionOutline.THICKNESS, Theme.colors.gold),
-	})
-end
-
 return function(props: Props): any
 	local radius = props.radius or Theme.radius.medium
 	local lip = props.lip or 6
@@ -139,7 +126,6 @@ return function(props: Props): any
 		Name = "Button",
 		BackgroundTransparency = 1,
 		Text = "",
-		SelectionImageObject = selectionImage(radius),
 
 		Activated = function()
 			if didHold then
@@ -160,6 +146,7 @@ return function(props: Props): any
 
 		Vide.changed("GuiState", state),
 		Tooltip.attach(props.tooltip),
+		Selection(radius),
 		props.modifier,
 
 		New("Frame")({

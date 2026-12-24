@@ -88,9 +88,9 @@ export function findFaults(measured, tolerance = TOLERANCE) {
 					fault(a, axis, centre(a.drawn, axis), centre(b.drawn, axis), `beside ${name(b)}`);
 				}
 			}
-			// The same for lines in a frame of their own.
+			// An icon beside lines in a frame of their own is level with them.
 			for (const icon of items) {
-				if (icon.kind !== "icon") continue;
+				if (axis !== "y" || icon.kind !== "icon") continue;
 				for (const lines of container.lines ?? []) {
 					if (!beside(icon, lines)) continue;
 					pairs++;
