@@ -274,6 +274,45 @@ describe("a snapshot", function()
 	end)
 end)
 
+describe("a snapshot and a hash of one tick", function()
+	-- A copy at tick 0 of an empty plot, about to switch to a snapshot of tick 1 that has a line on it. The hash is
+	-- the one that comes with it.
+	local function switch(change: number): any
+		local content = place.load("src/shared/content/Content")
+		local Sim = place.load("src/shared/sim/Sim")
+		local Mirror = place.load("src/client/sim/Mirror")
+		local server, client = Sim.new(content), Sim.new(content)
+		server:addPlot(1, 5)
+		client:addPlot(1, 5)
+		local mirror = Mirror.new(client, 1, { ticked = function() end, loaded = function() end })
+		mirror:hearSnapshot(0, server:snapshot(1))
+		for _, building in LINE do
+			local command = table.clone(building) :: any
+			command.kind = "Place"
+			server:apply(1, command)
+		end
+		server:stepPlot(1)
+		expect(#server:layout(1)).toBe(#LINE)
+		mirror:hearHash(1, server:hash(1) + change)
+		mirror:hearSnapshot(1, server:snapshot(1))
+		mirror:advance(1)
+		return mirror
+	end
+
+	it("are held against each other, not against the copy that goes", function()
+		local mirror = switch(0)
+		expect(mirror.matches).toBe(1)
+		expect(mirror.mismatches).toBe(0)
+		expect(mirror.outOfStep).toBe(false)
+	end)
+
+	it("show at once when the snapshot itself is wrong", function()
+		local mirror = switch(1)
+		expect(mirror.mismatches).toBe(1)
+		expect(mirror.outOfStep).toBe(true)
+	end)
+end)
+
 -- Everything that happens to a plot, at random: joining with a factory, leaving, Recores, floors, boosts, builds, looking
 -- in from near and far, and the server stopping.
 describe("a busy server", function()

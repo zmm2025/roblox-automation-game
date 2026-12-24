@@ -140,18 +140,20 @@ local function runTick(self: Mirror, tick: number)
 	end
 	world:stepPlot(plotIndex)
 	self.tick = tick
-	local fresh = self.fresh
 	local hash = self.hashes[tick]
-	if hash then
-		self.hashes[tick] = nil
-		-- With a snapshot of this very tick, the server may have left out its commands.
-		if fresh == nil or fresh.tick > tick then
-			check(self, tick, hash)
-		end
+	self.hashes[tick] = nil
+	local fresh = self.fresh
+	local isSwitching = fresh ~= nil and tick >= fresh.tick
+	if hash and not isSwitching then
+		check(self, tick, hash)
 	end
 	self.listener.ticked(world:drainStats(plotIndex).events)
-	if fresh and tick >= fresh.tick then
+	if fresh and isSwitching then
+		-- The copy that goes now was never told what the snapshot brings, so the hash is for the one that replaces it.
 		load(self, fresh.tick, fresh.data)
+		if hash and fresh.tick == tick then
+			check(self, tick, hash)
+		end
 	end
 end
 
