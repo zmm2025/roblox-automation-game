@@ -41,7 +41,7 @@ function StuckChip.isShown(): boolean
 		stuck = Store.stuck() ~= nil,
 		joined = Store.lineJoined(),
 		building = Store.buildActive(),
-		busy = Store.look() ~= nil or Store.cinematic() ~= nil or Store.reveal() ~= nil or Store.screen() ~= nil,
+		busy = Store.look() ~= nil or Store.cinematic() ~= nil or Store.finding() or Store.screen() ~= nil,
 	})
 end
 

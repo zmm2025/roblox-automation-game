@@ -706,7 +706,7 @@ local function frameStep()
 		if screen == nil then
 			subject, lit = whileBuilding(now)
 		end
-	elseif screen == nil and Store.cinematic() == nil then
+	elseif screen == nil and not Store.hudAway() then
 		subject = pointedAt(now)
 		lit = subject
 	end
