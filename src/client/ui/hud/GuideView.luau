@@ -80,14 +80,15 @@ local function Line(compact: boolean): any
 		end
 	end)
 	-- With the Shop open, the line names the row the guide's hand is on. It goes along the top, over the dimmed HUD
-	-- and clear of the Shop's window, where a toast goes: one of them at a time, and the toast first.
+	-- and clear of the Shop's window, where a toast goes: one of them at a time, and the toast first, unless there is no
+	-- room for that one there. Then it waits by itself, and the line shows meanwhile.
 	local function over(): NoticeLane.Lane?
 		if
 			Store.guide() == nil
 			or Store.screen() ~= "shop"
 			or Store.cinematic() ~= nil
 			or Store.banner() ~= nil
-			or Lane.toast() ~= nil
+			or NoticeLane.toastFirst(Lane.toast() ~= nil, Lane.current().hidden)
 		then
 			return nil
 		end
@@ -397,6 +398,9 @@ local function Finger(): any
 		arrow.Position = UDim2.fromOffset(x / scale + out.X, y / scale + out.Y)
 		arrow.Rotation = turn
 		arrow.Visible = true
+		-- Half way through its bob, for the other pointers to keep off.
+		local mean = Vector2.new(math.sin(back), -math.cos(back)) * (ARROW / 2 + POINT_GAP + BOB / 2)
+		EdgeAim.guide = { x = x / scale + mean.X, y = y / scale + mean.Y, at = os.clock() }
 	end
 
 	local function frame()
@@ -477,7 +481,6 @@ local function Finger(): any
 			placed.turn,
 			beat
 		)
-		EdgeAim.guide = { x = placed.x, y = placed.y, at = os.clock() }
 		local label = Pointer.label()
 		if label then
 			-- On the inside of the arrow, away from the edge.

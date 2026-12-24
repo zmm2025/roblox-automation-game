@@ -126,6 +126,12 @@ function NoticeLane.overScreen(strip: Strip): Lane
 	return { tops = { top }, scale = scale, hidden = fits < smallest }
 end
 
+-- Whether the guide's line gives a toast its place in the strip over an open screen: only one that shows there, or is
+-- about to. One that waits because it has no room there waits until the screen closes, and the line shows meanwhile.
+function NoticeLane.toastFirst(isToast: boolean, hidden: boolean): boolean
+	return isToast and not hidden
+end
+
 -- The middle of a line that wide along the top of the screen: the screen's middle, or as near it as keeps the line
 -- between `left` and `right`.
 function NoticeLane.across(middle: number, width: number, left: number, right: number): number

@@ -165,6 +165,36 @@ describe("a line in the strip over an open screen", function()
 		end
 	end)
 
+	it("shows the guide's line while a toast has no room there, and the toast otherwise", function()
+		-- Screens much wider than they are tall, with the Shop at its full size, and a toast of one line and of two.
+		for _, screen in
+			{
+				{ width = 1528, height = 546 },
+				{ width = 1528, height = 488 },
+				{ width = 2560, height = 1080 },
+				{ width = 3440, height = 1440 },
+			}
+		do
+			local scale = Scaling.compute(screen.width, screen.height, false).scale
+			local fit = PanelFit.place({
+				width = screen.width / scale,
+				height = screen.height / scale,
+				strip = { left = 164 / scale, right = screen.width / scale, height = 58 / scale },
+				panel = { width = 780, height = 520 },
+				margin = 16,
+			})
+			local below = fit.top - 4 * fit.scale
+			local one, two = over(ROWS[3], below), over({ top = 6, row = 58, outline = 3 }, below)
+			expect(one.hidden).toBe(false)
+			expect(two.hidden).toBe(true)
+			expect(NoticeLane.toastFirst(true, one.hidden)).toBe(true)
+			-- Held until the Shop closes, so the line, which has room, shows meanwhile.
+			expect(NoticeLane.toastFirst(true, two.hidden)).toBe(false)
+			expect(over(ROWS[1], below, 12 / (19 * scale)).hidden).toBe(false)
+		end
+		expect(NoticeLane.toastFirst(false, false)).toBe(false)
+	end)
+
 	it("stays in the middle, or as near it as what is beside it lets it", function()
 		expect(NoticeLane.across(640, 400, 150, 1200)).toBe(640)
 		expect(NoticeLane.across(370, 500, 190, 733)).toBe(440)

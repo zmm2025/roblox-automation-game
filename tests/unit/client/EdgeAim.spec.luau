@@ -80,7 +80,7 @@ describe("EdgeAim.place", function()
 	it("keeps under a second row of chips, and under the banner while it is up", function()
 		expect(towards(0, -1, freeWith(nil, { chips = 92 })).y).toBe(92 + KEEP)
 		local banner = { left = 380, top = 58, right = 864, bottom = 122 }
-		expect(towards(0, -1, freeWith(nil, { banner = banner })).y).toBe(122 + KEEP)
+		expect(towards(0, -1, freeWith(nil, { up = { banner } })).y).toBe(122 + KEEP)
 	end)
 
 	it("rides under the cash and the bag on the left, and beside the quest card on the right", function()
@@ -101,14 +101,10 @@ describe("EdgeAim.place", function()
 	end)
 
 	it("keeps clear of the guide's line as wide as it is, not as wide as it could be", function()
-		local change = { guide = { left = 748, top = 134, right = 1188, bottom = 168 } }
-		-- No room under the cards, so beside them.
-		local lane = { top = 146, bottom = 200, right = 1188 }
-		local wide = freeWith({ guide = change.guide, lane = lane })
-		expect(wide.right.x).toBe(748 - KEEP)
-		expect(freeWith({ guide = change.guide, lane = lane }, { guideWidth = 250 }).right.x).toBe(872 - KEEP)
-		-- With room, under them, out at the layer buttons.
-		expect(freeWith(change).right.x).toBe(HUD.gauge.left - KEEP)
+		local change = { guide = { left = 460, top = 134, right = 900, bottom = 168 } }
+		-- Straight up, past the end of the line.
+		expect(towards(0, -1, freeWith(change)).x).toBe(460 - KEEP)
+		expect(towards(0, -1, freeWith(change, { guideWidth = 200 })).x).toBe(640)
 	end)
 
 	it("keeps out of the build tools in the corner, and the buttons for building by touch", function()
@@ -116,10 +112,45 @@ describe("EdgeAim.place", function()
 		expect(building.right.bottom <= (HUD.tools :: EdgeAim.Box).top - KEEP).toBe(true)
 		-- No menu then: right out at the edge.
 		expect(building.left.x).toBe(HUD.cash.left + KEEP)
-		-- No room over the buttons: in from them.
-		local touch = freeWith({ tools = HUD.rail }, { building = true, buttons = { left = 900, top = 200 } })
-		expect(touch.right.x <= 900 - KEEP).toBe(true)
+		local touch = freeWith({ tools = HUD.rail }, { building = true, buttons = { left = 900, top = 330 } })
+		expect(touch.right.bottom).toBe(330 - KEEP)
 		expect(touch.left.x).toBe(HUD.rail.right + KEEP)
+	end)
+
+	it("slides down past what is in its way at the edge, and never goes in past the outer quarter", function()
+		-- A menu in one row, as on a phone, as wide as a third of the screen.
+		local row = freeWith({ rail = { left = 14, top = 192, right = 430, bottom = 340 } })
+		expect(row.left.x).toBe(HUD.cash.left + KEEP)
+		expect(towards(-1, 0, row).y).toBe(340 + KEEP)
+	end)
+
+	it("comes closer to the HUD where there is little room, and then goes over what matters least", function()
+		-- From the foot of the cards to the buttons there is room for the badge, but not for all of its gap.
+		local tight = freeWith({ lane = { top = 146, bottom = 138 + 2 * HALF + GAP, right = 1188 } })
+		expect(tight.right.x > 1280 * 0.75 + HALF).toBe(true)
+		expect(tight.right.top - HALF > 138 and tight.right.bottom + HALF < 138 + 2 * HALF + GAP).toBe(true)
+		-- And here there is none: over the Rush card, not the quest card, the layer buttons or what is under them.
+		local rush = { left = 930, top = 146, right = 1188, bottom = 250 }
+		local none = freeWith({ rush = rush, lane = { top = 258, bottom = 258, right = 1188 } })
+		local x, y = none.right.x, none.right.top
+		expect(none.right.bottom).toBe(y)
+		expect(x - HALF >= 1280 * 0.75 and x + HALF <= HUD.gauge.left).toBe(true)
+		expect(y - HALF >= 138 and y + HALF <= 258).toBe(true)
+	end)
+
+	it("keeps clear of anything else that is up, such as a panel beside the layer buttons", function()
+		local panel = { left = 960, top = 62, right = 1190, bottom = 330 }
+		local free = freeWith({ order = nil }, { up = { panel } })
+		for angle = 0, 359 do
+			local at = towards(math.cos(math.rad(angle)), math.sin(math.rad(angle)), free)
+			local isOver = at.x > panel.left - KEEP + 1e-6
+				and at.x < panel.right + KEEP - 1e-6
+				and at.y > panel.top - KEEP + 1e-6
+				and at.y < panel.bottom + KEEP - 1e-6
+			expect(isOver).toBe(false)
+		end
+		expect(towards(1, 0, free).x).toBe(HUD.gauge.left - KEEP)
+		expect(towards(1, 0, free).y).toBe(330 + KEEP)
 	end)
 
 	it("points the same way wherever it has to go", function()
@@ -139,7 +170,7 @@ describe("EdgeAim.place", function()
 		expect(way.y).toBe(0)
 		local placed = EdgeAim.place(way, FREE)
 		expect(placed.side).toBe("left")
-		expect(placed.y).toBe((FREE.left.top + FREE.left.bottom) / 2)
+		expect(placed.y).toBe((FREE.top + FREE.bottom) / 2)
 		-- Straight behind goes to the right.
 		expect(EdgeAim.way({ x = 0, y = 0, z = 10 }, nil, middle).x).toBe(1)
 	end)
@@ -170,11 +201,13 @@ describe("EdgeAim.clear", function()
 		for y = free.right.top, free.right.bottom, 5 do
 			local placed: EdgeAim.Placed = { x = free.right.x, y = y, turn = -90, side = "right" }
 			local at = EdgeAim.clear(placed, free, { { x = placed.x, y = y } }, APART)
-			expect(at.y >= free.right.top and at.y <= free.right.bottom).toBe(true)
-			expect(at.x ~= placed.x or at.y ~= placed.y).toBe(true)
-			for _, one in { HUD.gauge, HUD.gear, { left = 872, top = 6, right = 1188, bottom = 280 } } do
-				local apartX = at.x <= one.left - KEEP or at.x >= one.right + KEEP
-				local apartY = at.y <= one.top - KEEP or at.y >= one.bottom + KEEP
+			expect(math.sqrt((at.x - placed.x) ^ 2 + (at.y - y) ^ 2) >= APART - 0.1).toBe(true)
+			expect(at.x - HALF >= 1280 * 0.75).toBe(true)
+			-- It may come a little closer than it would rather, but never onto one.
+			local corner = { left = 960, top = 490, right = 1280, bottom = 664 }
+			for _, one in { HUD.gauge, HUD.gear, corner, { left = 872, top = 6, right = 1188, bottom = 280 } } do
+				local apartX = at.x <= one.left - HALF or at.x >= one.right + HALF
+				local apartY = at.y <= one.top - HALF or at.y >= one.bottom + HALF
 				expect(apartX or apartY).toBe(true)
 			end
 		end
