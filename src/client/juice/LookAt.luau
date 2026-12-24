@@ -171,10 +171,18 @@ function LookAt.play(follow: () -> Vector3?, seconds: number, wide: boolean?)
 		end
 	end)
 
+	-- If the character goes, so does this.
+	local character = Players.LocalPlayer.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local died = if humanoid then humanoid.Died:Once(LookAt.skip) else nil
+
 	camera.CameraType = Enum.CameraType.Scriptable
 	local function finish()
 		began:Disconnect()
 		ended:Disconnect()
+		if died then
+			died:Disconnect()
+		end
 		RunService:UnbindFromRenderStep("DeepbeltLookAt")
 		camera.FieldOfView = fieldBefore
 		fadeCharacter(0)
@@ -220,13 +228,6 @@ function LookAt.play(follow: () -> Vector3?, seconds: number, wide: boolean?)
 			fadeCharacter(math.min(amount * 1.5, 1))
 		end)
 	)
-
-	-- If the character goes, so does this.
-	local character = Players.LocalPlayer.Character
-	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	if humanoid then
-		humanoid.Died:Once(LookAt.skip)
-	end
 end
 
 return LookAt

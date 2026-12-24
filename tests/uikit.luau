@@ -108,6 +108,14 @@ function uikit.new(stubs: { [string]: any }?): any
 				place.parts.resume(coroutine.create(handler), ...)
 			end
 		end
+		-- How many are connected.
+		function signal.count(): number
+			local count = 0
+			for _ in handlers do
+				count += 1
+			end
+			return count
+		end
 		function signal.clear()
 			table.clear(handlers)
 		end
@@ -238,7 +246,8 @@ function uikit.new(stubs: { [string]: any }?): any
 		for _ = 1, 2 do
 			local canary: { any } = setmetatable({ {} }, { __mode = "v" }) :: any
 			while canary[1] do
-				table.create(10_000, 0)
+				local used = table.create(10_000, 0)
+				table.clear(used)
 			end
 		end
 	end
@@ -349,6 +358,11 @@ function uikit.new(stubs: { [string]: any }?): any
 			return { Time = seconds or 1 }
 		end,
 	}
+	globals.RaycastParams = {
+		new = function()
+			return {}
+		end,
+	}
 	globals.Instance = { new = newInstance }
 	globals.debug = setmetatable({
 		profilebegin = function() end,
@@ -367,6 +381,9 @@ function uikit.new(stubs: { [string]: any }?): any
 		services = services,
 		load = place.parts.loader(globals, stubs),
 		newInstance = newInstance,
+		newSignal = newSignal,
+		-- Waits until everything that nothing refers to has gone out of weak tables.
+		collect = collect,
 		workspace = workspace,
 	}
 
