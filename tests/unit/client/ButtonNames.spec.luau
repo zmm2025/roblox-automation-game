@@ -1,4 +1,5 @@
 --!strict
+--# selene: allow(mixed_table)
 -- Every key and button that a line of the guide, a tip or a keycap names is looked up here in the way the game is being
 -- played at that moment, and has to do what the line says: with a keyboard, a gamepad and by touch, in build mode and
 -- out of it, with a screen open and with a gamepad's selection on the HUD. The guide's steps are all of those that
@@ -508,15 +509,15 @@ describe("a gamepad's Select", function()
 		local New = ui.load("src/client/ui/New")
 		local gui = ui.newInstance("ScreenGui", true)
 		local function button(name: string, anchor: string?, parent: any?): any
-			local it = New("TextButton")({
+			local new = New("TextButton")({
 				Name = name,
 				Size = roblox.UDim2.fromOffset(50, 50),
 				Selectable = true,
 				Visible = true,
 				if anchor then Anchors.set(anchor) else nil,
 			})
-			it.Parent = parent or gui
-			return it
+			new.Parent = parent or gui
+			return new
 		end
 		local buttons = {}
 		ui.load("Packages/Vide").root(function()
@@ -537,8 +538,8 @@ describe("a gamepad's Select", function()
 			local GuiService = ui.services.GuiService
 			GuiService.SelectedObject = nil
 			made.Focus.enter()
-			for name, it in buttons do
-				if it == GuiService.SelectedObject then
+			for name, one in buttons do
+				if one == GuiService.SelectedObject then
 					return name
 				end
 			end
