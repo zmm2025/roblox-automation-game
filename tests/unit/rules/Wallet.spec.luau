@@ -167,6 +167,26 @@ describe("offlineRate", function()
 		expect(Wallet.offlineRate(rate, now)).toBeCloseTo(12, 0.1)
 	end)
 
+	it("counts the whole of the last two and ten minutes, and nothing before them", function()
+		local rate = Wallet.newRate(0)
+		-- Ten seconds just before each stretch and ten at its start, at a pace of their own.
+		local now = run(rate, 0, 10, 5000)
+		now = run(rate, now, 10, 200)
+		now = run(rate, now, 460, 50)
+		now = run(rate, now, 10, 800)
+		now = run(rate, now, 10, 200)
+		-- The last moment before the next ten seconds.
+		now = run(rate, now, 110, 100) - 0.1
+		expect(Wallet.offlineRate(rate, now)).toBeCloseTo((10 * 200 + 110 * 100) / 120, 0.5)
+		expect((Wallet.offlineMean(rate, now))).toBeCloseTo((460 * 50 + 2000 + 8000 + 2000 + 11000) / 600, 0.5)
+	end)
+
+	it("carries over all but the newest ten seconds of a visit's ten minutes", function()
+		local mean, seconds = Wallet.offlineMean(Wallet.newRate(1000, 100), 1000)
+		expect(mean).toBeCloseTo(100, 1e-6)
+		expect(seconds).toBe(590)
+	end)
+
 	it("gives less for holding items back and selling them all before leaving", function()
 		local steady, held = Wallet.newRate(0), Wallet.newRate(0)
 		run(steady, 0, 600, 100)

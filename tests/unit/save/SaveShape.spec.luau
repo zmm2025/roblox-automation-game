@@ -183,6 +183,18 @@ describe("SaveShape", function()
 		expect(data.progress.tiers.forge).toBe(2)
 	end)
 
+	it("keeps every layer that an old save had done", function()
+		local layers = {}
+		for layer in Content.floors do
+			layers[layer] = { quest = 8, sold = 0 }
+		end
+		local saved: Table = { version = 1, progress = { deepest = #layers, layers = layers } }
+		local data = assert(SaveShape.read(trip(saved)))
+		for layer in Content.floors do
+			expect(Progress.isLayerDone(data.progress, layer)).toBe(true)
+		end
+	end)
+
 	-- A data store keeps 4,194,304 characters for each key.
 	it("fits in a data store many times over, with every floor full and a full set of blueprints", function()
 		local function longest(list: { any }): string

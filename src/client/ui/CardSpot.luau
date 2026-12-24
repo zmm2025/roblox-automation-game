@@ -16,7 +16,8 @@ CardSpot.GAP = 18
 -- From the edges of the screen, and from the HUD.
 CardSpot.EDGE = 8
 
-export type Spot = { left: number, top: number }
+-- `over` is set where the card had to go over the pointer: see CardSpot.pointer.
+export type Spot = { left: number, top: number, over: boolean? }
 -- A point or a size.
 export type Point = { x: number, y: number }
 
@@ -272,10 +273,56 @@ end
 -- How far down and to the right of the pointer the card sits, outside build mode.
 CardSpot.POINTER = { x = 22, y = 24 }
 
--- Always at the same place by the pointer, down and to the right of it, and slid along to stay on the screen, under the
--- chips along the top. It never jumps to another side, so it is always where the eye expects it. Near the bottom of
--- the screen it slides up clear of the build bar, the tools and the notices, and near the left edge it slides right
--- clear of the cash, the bag and the menu, so that it never covers them.
+-- Whether a card at a place lies over the pointer, or within `margin` of it.
+local function isOver(spot: Rect, point: Point, margin: number): boolean
+	return point.x > spot.left - margin
+		and point.x < spot.right + margin
+		and point.y > spot.top - margin
+		and point.y < spot.bottom + margin
+end
+
+-- The place nearest to `from` that is off the pointer and clear of the obstacles: on another side of the pointer, slid
+-- along the obstacles and the edges of the screen as need be. Nil when no side has room.
+local function offPointer(hud: Hud, size: Point, point: Point, from: Point, topmost: number, obstacles: { Rect }): Spot?
+	local edge, gap = CardSpot.EDGE, CardSpot.POINTER
+	local rightmost, lowest = hud.screen.x - edge - size.x, hud.screen.y - edge - size.y
+	local across = { from.x, point.x + gap.x, point.x - gap.x - size.x, edge, rightmost }
+	local down = { from.y, point.y + gap.y, point.y - gap.y - size.y, topmost, lowest }
+	for _, one in obstacles do
+		table.insert(across, one.right + edge)
+		table.insert(across, one.left - edge - size.x)
+		table.insert(down, one.bottom + edge)
+		table.insert(down, one.top - edge - size.y)
+	end
+	local best: Spot? = nil
+	local least = math.huge
+	for _, x in across do
+		for _, y in down do
+			local move = math.abs(x - from.x) + math.abs(y - from.y)
+			local isOn = x >= edge and x <= rightmost and y >= topmost and y <= lowest
+			if move < least and isOn and not isOver(rect(x, y, size), point, edge) then
+				local isClear = true
+				for _, one in obstacles do
+					if covered(rect(x, y, size), one) > 0 then
+						isClear = false
+						break
+					end
+				end
+				if isClear then
+					best, least = { left = x, top = y }, move
+				end
+			end
+		end
+	end
+	return best
+end
+
+-- By the pointer, down and to the right of it wherever that fits, and slid along to stay on the screen, under the chips
+-- along the top. Near the bottom of the screen it slides up clear of the build bar, the tools and the notices, and near
+-- the left edge it slides right clear of the cash, the bag and the menu, so that it never covers them. Where that would
+-- put it over the pointer, as in the bottom right corner, it goes to the nearest side of the pointer with room instead:
+-- there it would hide what the player points at, and take the mouse for its own. Only a small phone with a notice up can
+-- have no such side; the spot says so then (`over`), and the mouse is taken to be on the card only at its buttons.
 function CardSpot.pointer(hud: Hud, size: Point, point: Point): Spot
 	local placed = hud.placed
 	local edge = CardSpot.EDGE
@@ -378,7 +425,14 @@ function CardSpot.pointer(hud: Hud, size: Point, point: Point): Spot
 			break
 		end
 	end
-	return { left = left, top = top }
+	if isOver(rect(left, top, size), point, edge) then
+		table.move(right, 1, #right, #below + 1, below)
+		local spot = offPointer(hud, size, point, { x = left, y = top }, topmost, below)
+		if spot then
+			return spot
+		end
+	end
+	return { left = left, top = top, over = isOver(rect(left, top, size), point, 0) }
 end
 
 -- Whether the pointer is on its way to a card with a button, so that the card waits for it: inside the box from where
@@ -390,6 +444,13 @@ function CardSpot.onTheWay(point: Point, from: Point, spot: Spot, size: Point): 
 	local right = math.max(from.x, spot.left + size.x) + edge
 	local bottom = math.max(from.y, spot.top + size.y) + edge
 	return point.x >= left and point.x <= right and point.y >= top and point.y <= bottom
+end
+
+-- How far a point is from a card's nearest edge; none on it.
+function CardSpot.away(point: Point, spot: Spot, size: Point): number
+	local across = math.max(spot.left - point.x, point.x - spot.left - size.x, 0)
+	local down = math.max(spot.top - point.y, point.y - spot.top - size.y, 0)
+	return math.sqrt(across * across + down * down)
 end
 
 return CardSpot

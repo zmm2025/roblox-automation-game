@@ -315,11 +315,11 @@ function SimClient.renderAlpha(plotIndex: number?): number
 	return if tick and playhead then math.clamp(playhead - tick, 0, 1) else 0
 end
 
--- Whether a plot's simulation has run a tick of the server's, and is right about what happened.
+-- Whether a plot's simulation has what the server did on a tick that had commands.
 function SimClient.hasRun(plotIndex: number, tick: number): boolean
 	local plot = plots[plotIndex]
 	local mirror = plot and plot.mirror
-	return mirror ~= nil and mirror.tick ~= nil and mirror.tick >= tick and not mirror.outOfStep
+	return mirror ~= nil and mirror:hasRun(tick)
 end
 
 -- How long ago the server last sent something. It sends its clock every second.

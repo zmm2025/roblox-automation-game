@@ -17,6 +17,11 @@ type Table = { [string]: any }
 local NODE = Content.floors[1].nodes[1]
 local DRILL = { kind = "Place", typeId = "drill", floor = 1, x = NODE.x, z = NODE.z, rot = 2 }
 
+-- A list of anything, which a table literal of mixed types can't be.
+local function pack(...: any): { any }
+	return { ... }
+end
+
 local function start(): any
 	return place.start({ play = true } :: any)
 end
@@ -195,6 +200,23 @@ describe("the Recore", function()
 		)
 	end)
 
+	it("empties the backpack, and says so", function()
+		local session = start()
+		local player = join(session)
+		local bag: any = nil
+		player.client("build/net/Client").Backpack.on(function(message: any)
+			bag = message
+		end)
+		reach(session, player, 4, #Content.quests[4] + 1)
+		server(session, "play/MiningService").fill(player, "ember_ore", 5)
+		session:run(0.5)
+		expect(bag.count).toBe(5)
+		server(session, "play/RecoreService").recore(player)
+		session:run(0.5)
+		expect(server(session, "play/MiningService").bag(player)).toEqual({})
+		expect(bag.count).toBe(0)
+	end)
+
 	it("counts offline cash nobody has claimed, and leaves none for the new run", function()
 		local session = start()
 		local player, heard = join(session)
@@ -271,7 +293,179 @@ describe("the Recore", function()
 		expect(#plan.commands).toBe(1)
 		expect(plan.price).toBe(Prices.place("drill", 1, 2))
 		expect(copies).toBe(0)
-		expect((recoreService.rebuild(player, 3))).toBe("NoBlueprint")
+		expect(pack(recoreService.rebuild(player, 3))).toEqual(pack("NoBlueprint", 0, 0))
+	end)
+end)
+
+describe("asking for a Recore", function()
+	it("does one when it can be done, and nothing when it can't", function()
+		local session = start()
+		local player, heard = join(session)
+		local net = player.client("build/net/Client")
+		reach(session, player, 2, 1)
+		local cash = dataOf(session, player).wallet.cash
+		net.Recore.fire()
+		session:run(1)
+		expect(dataOf(session, player).progress.recores).toBe(0)
+		expect(dataOf(session, player).progress.deepest).toBe(2)
+		expect(dataOf(session, player).wallet.cash).toBe(cash)
+
+		reach(session, player, 4, #Content.quests[4] + 1)
+		local sentHome = {}
+		session.plots.sendHome = function(who: any)
+			table.insert(sentHome, who)
+		end
+		-- One press too many starts no second one.
+		net.Recore.fire()
+		net.Recore.fire()
+		session:run(1)
+		expect(dataOf(session, player).progress.recores).toBe(1)
+		expect(dataOf(session, player).progress.deepest).toBe(1)
+		expect(count(heard.rewards, "Recored")).toBe(1)
+		-- Off the floors that have just shut.
+		expect(sentHome).toEqual({ player })
+	end)
+
+	it("keeps the boosted recipes working on the new plot", function()
+		local session = start()
+		local player = join(session)
+		reach(session, player, 6, #Content.quests[6] + 1)
+		local world = server(session, "sim/SimService").world()
+		local plotIndex = plotOf(session, player)
+		local before = {}
+		for id in dataOf(session, player).progress.recipes do
+			expect(world:hasRecipe(plotIndex, id)).toBe(true)
+			table.insert(before, id)
+		end
+		expect(#before > 0).toBe(true)
+		expect(server(session, "play/RecoreService").recore(player) ~= nil).toBe(true)
+		session:run(1)
+		for _, id in before do
+			expect(world:hasRecipe(plotIndex, id)).toBe(true)
+		end
+	end)
+end)
+
+describe("asking for a floor's blueprint", function()
+	-- A player just after a Recore, whose floor 1 had a Drill on it, with the cash to build it again.
+	local function recored(): (any, any, Table)
+		local session = start()
+		local player, heard = join(session)
+		reach(session, player, 4, #Content.quests[4] + 1)
+		server(session, "play/EconomyService").giveCash(player, 100_000)
+		expect(build(session, player, { DRILL })).toBe("Ok")
+		server(session, "play/RecoreService").recore(player)
+		server(session, "play/EconomyService").giveCash(player, 100_000)
+		session:run(1)
+		return session, player, heard
+	end
+
+	it("shows on the player's own screen: the empty plot after the Recore, then what is built", function()
+		local session = start()
+		local player = join(session)
+		reach(session, player, 4, #Content.quests[4] + 1)
+		server(session, "play/EconomyService").giveCash(player, 100_000)
+		expect(build(session, player, { DRILL })).toBe("Ok")
+		local simClient = player.client("src/client/sim/SimClient")
+		local plotIndex = plotOf(session, player)
+		session:run(1)
+		expect(#simClient.world():layout(plotIndex)).toBe(1)
+		expect(simClient.plotInfo(plotIndex).unlockedFloors).toBe(4)
+
+		player.client("build/net/Client").Recore.fire()
+		session:run(0.5)
+		expect(simClient.plotInfo(plotIndex).unlockedFloors).toBe(1)
+		expect(simClient.world():layout(plotIndex)).toEqual({})
+		expect(simClient.world():floors(plotIndex)).toBe(1)
+
+		server(session, "play/EconomyService").giveCash(player, 100_000)
+		player.client("build/net/Client").RebuildFloor.fire({ floor = 1 })
+		session:run(0.5)
+		expect(#simClient.world():layout(plotIndex)).toBe(1)
+		session:run(30)
+		local stats = simClient.stats().plots[plotIndex]
+		expect(stats.mismatches).toBe(0)
+		expect(stats.matches > 0).toBe(true)
+	end)
+
+	it("starts from an empty plot, whatever was on its way when the Recore came", function()
+		local session = start()
+		local player = join(session)
+		reach(session, player, 4, #Content.quests[4] + 1)
+		local simService = server(session, "sim/SimService")
+		local plotIndex = plotOf(session, player)
+		-- Paid for, and not built until the next tick.
+		server(session, "play/EconomyService").giveCash(player, 100_000)
+		expect(simService.requestFor(player, plotIndex, { DRILL })).toBe("Ok")
+		server(session, "play/RecoreService").recore(player)
+		-- The same place is free on the new plot, even before that tick.
+		server(session, "play/EconomyService").giveCash(player, 100_000)
+		expect((server(session, "play/RecoreService").rebuild(player, 1))).toBe("Ok")
+		session:run(0.5)
+		expect(#layoutOf(session, player)).toBe(1)
+
+		local other = Content.floors[1].nodes[2]
+		reach(session, player, 6, #Content.quests[6] + 1)
+		simService.issue(plotIndex, { kind = "Place", typeId = "drill", floor = 1, x = other.x, z = other.z, rot = 2 })
+		server(session, "play/RecoreService").recore(player)
+		session:run(0.5)
+		expect(layoutOf(session, player)).toEqual({})
+	end)
+
+	it("builds none of it, and says why, when the floor would have too many buildings", function()
+		local session = start()
+		local player, heard = join(session)
+		reach(session, player, 4, #Content.quests[4] + 1)
+		local simService = server(session, "sim/SimService")
+		local plotIndex = plotOf(session, player)
+		local belts: { any } = {}
+		for x = 0, 23 do
+			for z = 0, 23 do
+				table.insert(belts, { typeId = "belt", floor = 1, x = x, z = z, rot = 0, tier = 1, config = 0 })
+			end
+		end
+		-- Places the first `most` that fit, and returns the rest.
+		local function fill(most: number)
+			local left = most
+			while left > 0 do
+				local belt = table.remove(belts, 1)
+				assert(belt, "the floor is too small for this")
+				if #simService.place(plotIndex, { belt }) == 0 then
+					left -= 1
+				end
+			end
+			session:run(0.5)
+		end
+		fill(40)
+		server(session, "play/RecoreService").recore(player)
+		session:run(0.5)
+		fill(Content.tuning.buildingsPerFloor - 20)
+		player.client("build/net/Client").RebuildFloor.fire({ floor = 1 })
+		session:run(0.5)
+		expect(heard.rebuilds).toEqual({ { floor = 1, ok = false, reason = "FloorFull", changes = 0, cash = 0 } })
+		expect(#layoutOf(session, player)).toBe(Content.tuning.buildingsPerFloor - 20)
+	end)
+
+	it("can't be flooded", function()
+		local session, player, heard = recored()
+		for _ = 1, 30 do
+			player.client("build/net/Client").RebuildFloor.fire({ floor = 1 })
+		end
+		session:run(1)
+		expect(#heard.rebuilds).toBe(30)
+		local built, limited = 0, 0
+		for _, answer in heard.rebuilds do
+			if answer.ok then
+				built += 1
+				expect(answer.cash).toBe(Prices.place("drill", 1, 0))
+			else
+				limited += if answer.reason == "RateLimited" then 1 else 0
+				expect(answer.changes).toBe(0)
+				expect(answer.cash).toBe(0)
+			end
+		end
+		expect(built).toBe(1)
+		expect(limited >= 20).toBe(true)
 	end)
 end)
 
@@ -320,10 +514,17 @@ describe("the finale", function()
 		local player, heard = join(session)
 		local progressService = server(session, "play/ProgressService")
 		reach(session, player, 6, #Content.quests[6])
+		local sparks = dataOf(session, player).wallet.sparks
+		local tiers = {}
+		progressService.beaconChanged:Connect(function(who: any, tier: number)
+			table.insert(tiers, pack(who == player, tier))
+		end)
 		while progressService.completeQuest(player) do
 			session:run(0.1)
 		end
 		session:run(0.5)
+		local paid = Content.tuning.sparks
+		expect(dataOf(session, player).wallet.sparks).toBe(sparks + paid.lastQuestOfLayer + paid.finale)
 		expect(count(heard.rewards, "Finale")).toBe(1)
 		expect(dataOf(session, player).progress.beacon).toBe(1)
 		expect(heard.Unlocks.beacon).toBe(1)
@@ -335,6 +536,8 @@ describe("the finale", function()
 		session:run(0.5)
 		expect(dataOf(session, player).progress.beacon).toBe(2)
 		expect(heard.Unlocks.beacon).toBe(2)
+		-- Which everyone on the server is told of.
+		expect(tiers).toEqual({ pack(true, 1), pack(true, 2) })
 	end)
 end)
 

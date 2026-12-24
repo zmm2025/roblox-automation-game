@@ -3,6 +3,7 @@
 -- may send, and what a machine is making.
 
 local Content = require("../../../src/shared/content/Content")
+local Grid = require("../../../src/shared/sim/Grid")
 local Sim = require("../../../src/shared/sim/Sim")
 local Wire = require("../../../src/shared/net/Wire")
 local harness = require("../../harness")
@@ -82,6 +83,32 @@ describe("Draft.building", function()
 		expect(moved.x).toBe(7)
 		expect(moved.z).toBe(7)
 		expect((world:building(1, id) :: any).x).toBe(5)
+	end)
+end)
+
+describe("a floor bought in the draft", function()
+	it("can be built on right up to its Core, but not on it", function()
+		local content = simkit.content({}, 2)
+		local core = content.core
+		local world = Sim.new(content)
+		world:addPlot(1, 1)
+		local draft = Draft.new(world, 1, 500)
+		local function reasonAt(x: number, z: number): string
+			local mark = draft:mark()
+			local _, reason = draft:try({ kind = "Place", typeId = "belt", floor = 2, x = x, z = z, rot = N })
+			draft:rollback(mark)
+			return reason
+		end
+		expect(reasonAt(core.x - 1, core.z)).toBe("FloorLocked")
+		expect((draft:try({ kind = "UnlockFloor", floor = 2 }))).toBe(true)
+		for x = core.x - 1, core.x + core.width do
+			for z = core.z - 1, core.z + core.depth do
+				local inside = x >= core.x and x < core.x + core.width and z >= core.z and z < core.z + core.depth
+				if Grid.inBounds(x, z) then
+					expect(reasonAt(x, z)).toBe(if inside then "Occupied" else "Ok")
+				end
+			end
+		end
 	end)
 end)
 

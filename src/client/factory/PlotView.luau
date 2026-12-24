@@ -46,8 +46,9 @@ export type Building = {
 	placedAt: number?,
 }
 
--- A building drawn before it is really there.
-type Early = { drawn: BuildingModel.BuildingModel, typeId: string }
+-- A building drawn before it is really there. One that is there already, drawn with its next Level, has the box it stands
+-- in, so that the pointer stays on it while the server answers.
+type Early = { drawn: BuildingModel.BuildingModel, typeId: string, floor: number, box: Footprints.Box? }
 
 export type PlotView = {
 	plotIndex: number,
@@ -356,6 +357,26 @@ function PlotView.apply(self: PlotView, world: Sim.World, events: { Types.Event 
 	coverNodes(self, world)
 end
 
+-- How thick the floor of a footprint is taken to be, for a ray that comes down through a building's gaps onto it.
+local GROUND_STUDS = 0.05
+
+-- What the search under the pointer needs of a building.
+type Standing = { id: number, typeId: string, x: number, z: number, rot: number, drawn: BuildingModel.BuildingModel }
+
+-- The box a building stands in, for Footprints. Its height never changes: one that should look different is drawn anew.
+local function boxOf(building: Standing): Footprints.Box
+	local width, depth = Kinds.size(building.typeId, building.rot)
+	local cell = WorldConfig.CELL
+	return {
+		x0 = building.x * cell,
+		z0 = building.z * cell,
+		x1 = (building.x + width) * cell,
+		z1 = (building.z + depth) * cell,
+		height = math.max(building.drawn.height, GROUND_STUDS),
+		building = building,
+	}
+end
+
 -- Ahead of time -------------------------------------------------------------------------------------------------------
 
 -- Draws a building that is about to be there, with all the fuss. It goes when the real one is drawn.
@@ -375,7 +396,14 @@ function PlotView.foresee(self: PlotView, info: Types.BuildingInfo, look: Layout
 		config = info.config,
 	})
 	drawn.model.Parent = floor
-	self.early[key] = { drawn = drawn, typeId = info.typeId }
+	self.early[key] = {
+		drawn = drawn,
+		typeId = info.typeId,
+		floor = info.floor,
+		box = if upgraded and info.id > 0
+			then boxOf({ id = info.id, typeId = info.typeId, x = info.x, z = info.z, rot = info.rot, drawn = drawn })
+			else nil,
+	}
 	celebrate(self, drawn, info.typeId, info.tier, if upgraded then "upgraded" else "placed")
 end
 
@@ -445,29 +473,13 @@ local function shapeAlong(drawn: BuildingModel.BuildingModel, ray: Ray): number?
 	return nearest
 end
 
--- How thick the floor of a footprint is taken to be, for a ray that comes down through a building's gaps onto it.
-local GROUND_STUDS = 0.05
-
--- The box a building stands in, for Footprints. Its height never changes: one that should look different is drawn anew.
-local function boxOf(building: Building): Footprints.Box
-	local width, depth = Kinds.size(building.typeId, building.rot)
-	local cell = WorldConfig.CELL
-	return {
-		x0 = building.x * cell,
-		z0 = building.z * cell,
-		x1 = (building.x + width) * cell,
-		z1 = (building.z + depth) * cell,
-		height = math.max(building.drawn.height, GROUND_STUDS),
-		building = building,
-	}
-end
-
 -- The building on a floor that a ray meets first, and how far along. A ray that meets what can be seen of no building
--- but comes down on the floor inside a footprint, through a gap in what stands there, is on that building.
-function PlotView.hit(self: PlotView, floor: number, ray: Ray, skip: { [Instance]: boolean }): (Building?, number)
-	local best: Building? = nil
+-- but comes down on the floor inside a footprint, through a gap in what stands there, is on that building. One that is
+-- being drawn again with its next Level is still there.
+function PlotView.hit(self: PlotView, floor: number, ray: Ray, skip: { [Instance]: boolean }): (Standing?, number)
+	local best: Standing? = nil
 	local bestAlong = math.huge
-	local ground: Building? = nil
+	local ground: Standing? = nil
 	local groundAlong = math.huge
 	-- The ray in the floor's own space, where every footprint lines up with the axes.
 	local corner = WorldConfig.floorOrigin(self.plotIndex, floor)
@@ -475,7 +487,7 @@ function PlotView.hit(self: PlotView, floor: number, ray: Ray, skip: { [Instance
 	local direction = corner:VectorToObjectSpace(ray.Direction)
 	local fromX, fromY, fromZ = origin.X, origin.Y, origin.Z
 	local alongX, alongY, alongZ = direction.X, direction.Y, direction.Z
-	for _, box in Footprints.on(self.footprints, floor, self.version, self.buildings, boxOf) do
+	local function look(box: Footprints.Box)
 		local x0, z0, x1, z1 = box.x0, box.z0, box.x1, box.z1
 		-- Each building's whole box first, so only the ones near the ray are looked at closely.
 		local along = GridRay.span(fromX, fromY, fromZ, alongX, alongY, alongZ, x0, 0, z0, x1, box.height, z1)
@@ -490,6 +502,14 @@ function PlotView.hit(self: PlotView, floor: number, ray: Ray, skip: { [Instance
 			if onGround and onGround < groundAlong then
 				ground, groundAlong = box.building, onGround
 			end
+		end
+	end
+	for _, box in Footprints.on(self.footprints, floor, self.version, self.buildings, boxOf) do
+		look(box)
+	end
+	for _, early in self.early do
+		if early.box and early.floor == floor then
+			look(early.box)
 		end
 	end
 	if best == nil then
