@@ -125,7 +125,7 @@ describe("HUD", function()
 			Store.setBuildActive(false)
 		end,
 		guide = function()
-			for _, line in { { text = "Press {key}", action = "ToggleBuild" }, { text = "Go" } } do
+			for _, line in { { text = "Press {key}", action = "ToggleBuild" }, { text = "Go" } } :: { any } do
 				Store.setGuide(line)
 				ui.run(0.5)
 			end
