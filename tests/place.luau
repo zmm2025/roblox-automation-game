@@ -603,7 +603,8 @@ function place.start(options: Options?): Session
 			table.insert(scripts, session.server(`src/server/play/{name}`))
 		end
 	end
-	for _, userId in session.options.early or {} do
+	local early: { number } = session.options.early or {}
+	for _, userId in early do
 		session:join(userId)
 	end
 	for _, service in scripts do
