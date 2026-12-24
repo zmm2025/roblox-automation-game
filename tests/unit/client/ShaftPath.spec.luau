@@ -1,5 +1,6 @@
 --!strict
 
+local Boards = require("../../../src/shared/content/LeaderboardBoards")
 local ShaftPath = require("../../../src/client/juice/ShaftPath")
 local WorldConfig = require("../../../src/shared/WorldConfig")
 local harness = require("../../harness")
@@ -49,10 +50,10 @@ end
 
 -- The finale's shots, as Finale and Visuals.beacon place them.
 local function coreShot(floor: number): Point
-	return { x = 58, y = floorY(floor) + 12, z = 122 }
+	return { x = 38, y = floorY(floor) + 12, z = 122 }
 end
-local BEACON: Point = { x = 84, y = WorldConfig.RIM_Y + 10, z = 80 }
-local HELD: Point = { x = 78, y = WorldConfig.RIM_Y + 13, z = 70 }
+local BEACON: Point = { x = 12, y = WorldConfig.RIM_Y + 10, z = 80 }
+local HELD: Point = { x = 18, y = WorldConfig.RIM_Y + 13, z = 70 }
 
 describe("ShaftPath", function()
 	it("starts and ends on the two shots", function()
@@ -106,6 +107,25 @@ describe("ShaftPath", function()
 				local at = ShaftPath.at(finish(coreShot(floor)), finish(BEACON), step / STEPS)
 				if at.y > below and at.y < above then
 					expect(at.z > LEDGE_Z + 20).toBe(true)
+				end
+			end
+		end
+	end)
+
+	it("goes well over the leaderboard stands on its way to and from the Beacon", function()
+		-- Half a stand's width, and how high its badge reaches.
+		local reach, top = 5.5, 18
+		local home: Point = { x = 40, y = floorY(4) + 6, z = 40 }
+		for _, pair in { { coreShot(6), BEACON }, { coreShot(1), BEACON }, { home, BEACON }, { HELD, home } } do
+			for step = 0, STEPS do
+				local at = ShaftPath.at(finish(pair[1]), finish(pair[2]), step / STEPS)
+				for _, stand in Boards.stands do
+					local worldX, worldZ = Boards.position(stand.angle)
+					local x, _, z = WorldConfig.worldToPlotXYZ(1, { X = worldX, Y = 0, Z = worldZ })
+					local apart = math.sqrt((at.x - x) ^ 2 + (at.z - z) ^ 2)
+					if at.y > WorldConfig.RIM_Y and apart < reach then
+						expect(at.y > WorldConfig.RIM_Y + top + 5).toBe(true)
+					end
 				end
 			end
 		end

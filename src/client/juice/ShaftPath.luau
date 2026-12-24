@@ -24,8 +24,10 @@ ShaftPath.SHAFT_Z = 150
 local LEAST_ASIDE, MOST_ASIDE = 18, 38
 -- Anything out past this is over the shaft already.
 local OUT_Z = 112
--- How high over a cave's floor it goes in or out, over the machines.
+-- How high over a cave's floor it goes in or out, over the machines, and over the Top Level's deck, over the leaderboard
+-- stands and the Core Drill's crown.
 local OVER = 22
+local DECK_OVER = 30
 -- How far down it looks on the way. The view is up to 92 degrees high, so this keeps its top edge level or lower.
 ShaftPath.DOWN = math.rad(46)
 
@@ -62,11 +64,10 @@ local function gate(point: Point): Point
 	local across = point.x - MIDDLE
 	local side = if across < 0 then -1 else 1
 	local ground = groundOf(point.y)
-	-- Nothing is built on the Top Level.
-	local y = if ground > 0 then point.y else math.max(point.y, ground + OVER)
+	local over = if ground > 0 then DECK_OVER else OVER
 	return {
 		x = MIDDLE + side * math.clamp(math.abs(across), LEAST_ASIDE, MOST_ASIDE),
-		y = y,
+		y = math.max(point.y, ground + over),
 		z = ShaftPath.SHAFT_Z,
 	}
 end
@@ -76,11 +77,14 @@ local function leave(point: Point, by: Point, t: number): Point
 	if isOut(point) then
 		return { x = point.x, y = point.y, z = mix(point.z, by.z, smooth(t)) }
 	end
-	local aside = smooth(t / 0.55)
+	-- On the Top Level a leaderboard stand is right by the way to the Beacon, so it is up before it goes out.
+	local isDeck = groundOf(point.y) > 0
+	local upBy, outFrom = if isDeck then 0.42 else 0.55, if isDeck then 0.28 else 0.15
+	local aside = smooth(t / upBy)
 	return {
 		x = mix(point.x, by.x, aside),
 		y = mix(point.y, by.y, aside),
-		z = mix(point.z, by.z, smooth((t - 0.15) / 0.85)),
+		z = mix(point.z, by.z, smooth((t - outFrom) / (1 - outFrom))),
 	}
 end
 
