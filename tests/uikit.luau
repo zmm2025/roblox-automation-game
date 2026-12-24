@@ -295,7 +295,18 @@ function uikit.new(stubs: { [string]: any }?): any
 		OnClientEvent = newSignal(),
 		FireServer = function() end,
 	}
+	-- Each instance's tags. Never what keeps one from being collected.
+	local tags: { [any]: { [string]: boolean } } = setmetatable({}, { __mode = "k" }) :: any
 	local services: { [string]: any } = {
+		CollectionService = {
+			AddTag = function(_, instance: any, tag: string)
+				tags[instance] = tags[instance] or {}
+				tags[instance][tag] = true
+			end,
+			HasTag = function(_, instance: any, tag: string): boolean
+				return tags[instance] ~= nil and tags[instance][tag] == true
+			end,
+		},
 		GuiService = {
 			GetPropertyChangedSignal = function(_, name: string)
 				guiChanges[name] = guiChanges[name] or newSignal()
