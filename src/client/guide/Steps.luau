@@ -112,6 +112,8 @@ export type Step = {
 	target: Target?,
 	-- The part they need in hand, if it isn't yet.
 	pick: string?,
+	-- The part it is about putting down, in hand or not.
+	place: string?,
 	-- The building it is about, when that isn't one to pick.
 	part: string?,
 	-- A part of the HUD to point at. See ui/Anchors.
@@ -155,12 +157,12 @@ local PLACES: { [Target]: string } = {
 }
 
 local function step(id: string, target: Target?): Step
-	return { id = id, target = target, pick = nil, part = nil, anchor = nil }
+	return { id = id, target = target, pick = nil, place = nil, part = nil, anchor = nil }
 end
 
 -- The building a step is about putting down, if it is about one.
 function Steps.partOf(made: Step): string?
-	return made.pick or (if made.target then PLACES[made.target] else nil)
+	return made.place or made.pick or (if made.target then PLACES[made.target] else nil)
 end
 
 -- Building something, after getting it in hand.
@@ -169,6 +171,7 @@ local function build(state: State, id: string, part: string, target: Target?): S
 	if state.part ~= part then
 		made.pick = part
 	end
+	made.place = part
 	made.part = part
 	return made
 end
@@ -360,9 +363,7 @@ function Steps.evaluate(name: Name, state: State): (Step?, boolean)
 		elseif state.crafters == 0 then
 			return build(state, "place_crafter", "assembler"), false
 		end
-		local made = step("feed_crafter", "crafter")
-		made.part = "assembler"
-		return made, false
+		return build(state, "feed_crafter", "belt", "crafter"), false
 	elseif name == "lift" then
 		if state.lifts > 0 or state.progress > 0 then
 			return nil, true

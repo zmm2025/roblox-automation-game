@@ -51,6 +51,18 @@ function Pick.how(part: string, slots: { string }, isBuilding: boolean, mode: st
 	}
 end
 
+-- How to put down the part in hand, for any step that asks for one: by the button that places it, after the step's own
+-- words. A Belt is laid by dragging.
+function Pick.place(part: string): How
+	return { line = if part == "belt" then "place_step_belt" else "place_step", action = "Place", anchor = nil }
+end
+
+-- How to press a button on the HUD that has no button of its own on a gamepad, such as a layer's: Select puts the
+-- selection on the HUD, and from there it is the d-pad and A.
+function Pick.press(anchor: string): How
+	return { line = "press_step", action = "OpenMenu", anchor = anchor }
+end
+
 -- How to set a paused machine going, with the button on its card. In build mode that card is only up for something
 -- tapped with nothing in hand, so there it is mostly quicker to close Build first.
 function Pick.resume(hand: Hand): How
