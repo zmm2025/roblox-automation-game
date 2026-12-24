@@ -1,5 +1,6 @@
 --!strict
--- Light and motes rise from the two inset rings of each active pad on this layer, and from the pad home on the Top Level.
+-- Light and motes rise from the two inset rings of each active pad on this layer. From the pad home on the Top Level only
+-- the motes do: on a pad that wide the light was a pale wall in front of its button and whoever stood on it.
 
 local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -16,14 +17,13 @@ local FIND_SECONDS = 1
 local COLUMN_STUDS = 13
 -- How long one breath of the ring takes. Slow: nothing here should flash.
 local BREATH_SECONDS = 2
--- The pad on the Top Level, as WorldBuilder makes it, and how wide its outer ring is, out of the whole pad.
+-- The pad on the Top Level, as WorldBuilder makes it.
 local RIM_PAD = "RimSpawn"
-local RIM_RING = 0.69
 
 type Pad = {
-	base: Attachment,
-	top: Attachment,
-	beam: Beam,
+	-- What was put on it, to take off again.
+	column: { Instance },
+	beam: Beam?,
 	motes: ParticleEmitter,
 	layer: number,
 	lit: boolean,
@@ -31,10 +31,8 @@ type Pad = {
 }
 
 local pads: { [BasePart]: Pad } = {}
--- `ring` is a Lift pad's glowing rings, or for the pad on the Top Level the unseen part that holds it.
-local function dress(ring: BasePart, isRim: boolean): Pad
-	local width = if isRim then ring.Size.X * RIM_RING else ring.Size.X
-	local color = ring.Color
+-- The column of light over a Lift pad's rings: the beam, and the two attachments that hold it.
+local function columnOver(ring: BasePart): (Beam, { Instance })
 	local base = Instance.new("Attachment")
 	base.Parent = ring
 	base.Position = Vector3.yAxis * (ring.Size.Y / 2)
@@ -47,16 +45,26 @@ local function dress(ring: BasePart, isRim: boolean): Pad
 	beam.FaceCamera = true
 	beam.LightEmission = 1
 	beam.LightInfluence = 0
-	beam.Width0 = width
-	beam.Width1 = width * 0.65
+	beam.Width0 = ring.Size.X
+	beam.Width1 = ring.Size.X * 0.65
 	beam.Segments = 1
-	beam.Color = ColorSequence.new(color)
+	beam.Color = ColorSequence.new(ring.Color)
 	beam.Transparency = NumberSequence.new({
 		NumberSequenceKeypoint.new(0, 0.55),
 		NumberSequenceKeypoint.new(1, 1),
 	})
 	beam.Enabled = false
 	beam.Parent = ring
+	return beam, { base, top, beam }
+end
+
+-- `ring` is a Lift pad's glowing rings, or for the pad on the Top Level the unseen part that holds it.
+local function dress(ring: BasePart, isRim: boolean): Pad
+	local color = ring.Color
+	local beam: Beam?, column: { Instance } = nil, {}
+	if not isRim then
+		beam, column = columnOver(ring)
+	end
 
 	local motes = Instance.new("ParticleEmitter")
 	motes.LightEmission = 1
@@ -74,8 +82,7 @@ local function dress(ring: BasePart, isRim: boolean): Pad
 	motes.Parent = ring
 
 	return {
-		base = base,
-		top = top,
+		column = column,
 		beam = beam,
 		motes = motes,
 		layer = WorldConfig.layerOfY(ring.Position.Y) or 0,
@@ -102,9 +109,9 @@ local function find()
 	end
 	for ring, pad in pads do
 		if not ring:IsDescendantOf(world :: Instance) then
-			pad.base:Destroy()
-			pad.top:Destroy()
-			pad.beam:Destroy()
+			for _, thing in pad.column do
+				thing:Destroy()
+			end
 			pad.motes:Destroy()
 			pads[ring] = nil
 		end
@@ -122,7 +129,6 @@ local function frame()
 			local lit = pad.layer == layer and Store.cinematic() == nil
 			if lit ~= pad.lit then
 				pad.lit = lit
-				pad.beam.Enabled = lit
 				pad.motes.Enabled = lit
 			end
 			continue
@@ -131,7 +137,9 @@ local function frame()
 		if lit ~= pad.lit then
 			pad.lit = lit
 			ring.LocalTransparencyModifier = 0
-			pad.beam.Enabled = lit
+			if pad.beam then
+				pad.beam.Enabled = lit
+			end
 			pad.motes.Enabled = lit
 		end
 		if lit then
