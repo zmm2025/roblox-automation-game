@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 
 import { sleep } from "./client.mjs";
 import { LeftAloneError } from "./desktop.mjs";
-import { startGuard } from "./multiplayer.mjs";
+import { runMultiplayerTest, startGuard } from "./multiplayer.mjs";
 
 const MODULE = new URL("./multiplayer.mjs", import.meta.url).href;
 const SOURCE = fileURLToPath(new URL("./guard.dummy.cs", import.meta.url));
@@ -171,6 +171,17 @@ test("when the guard is killed, the test's Studios end, and the command hears of
 	await assert.rejects(guard.failed, /The guard ended before the test/);
 });
 
+test("a guard that hangs is ended, and the test's Studios with it", options, async () => {
+	const at = stage();
+	const studio = at.launch(at.desktop, at.studio, "studio");
+	const guard = await startGuard([studio], quiet, { ...at.options, silentMs: 1500 });
+	const added = await at.go();
+	run("suspend", guard.pid);
+	// It counts as hung after the 1.5 s, once it has been found silent twice, a second apart.
+	await until(() => ![...added, studio].some(runs), 1500 + 2000 + GONE_MS, "Ending the test's programs");
+	await assert.rejects(guard.failed, /it stopped looking/);
+});
+
 test("when the owner opens Studio, the test's end and the owner's is left alone", options, async () => {
 	const at = stage();
 	const studio = at.launch(at.desktop, at.studio, "studio");
@@ -183,6 +194,73 @@ test("when the owner opens Studio, the test's end and the owner's is left alone"
 	await sleep(300);
 	assert.ok(runs(owners));
 });
+
+test("the owner's Studio is seen just as soon while the test's Studios are being stopped", options, async () => {
+	const at = stage();
+	const studio = at.launch(at.desktop, at.studio, "studio");
+	const guard = await startGuard([studio], quiet, at.options);
+	// Something is left to stop for as long as this goes on.
+	at.touch("more");
+	await until(() => guard.added.size > 0, 5000, "Starting the first");
+	const cleared = guard.clear().catch(() => {});
+	const owners = at.launch("-", at.studio, "other");
+	await until(() => guard.failure, 1000, "Seeing the owner's Studio");
+	assert.ok(guard.failure instanceof LeftAloneError);
+	await cleared;
+	assert.ok(!runs(studio));
+	assert.ok(runs(owners));
+});
+
+test("when a test goes on starting Studios, all of it is stopped, and nobody is told that they are gone", options, async () => {
+	const at = stage();
+	const studio = at.launch(at.desktop, at.studio, "studio");
+	const guard = await startGuard([studio], quiet, at.options);
+	at.touch("more");
+	await until(() => guard.added.size > 0, 5000, "Starting the first");
+	await assert.rejects(guard.clear(), /would not stop, so every Studio of the test was stopped/);
+	assert.deepEqual([studio, ...at.pids("extra")].filter(runs), []);
+});
+
+// Studio takes a while to start the server. Here the command gives up before that.
+for (const [what, isBack] of [
+	["is not kept while it can still start one", false],
+	["is kept once it has said that its call is over", true],
+]) {
+	test(`a server that starts after the test was given up is stopped, and the Studio that ran it ${what}`, options, async () => {
+		const at = stage();
+		const studio = at.launch(at.desktop, at.studio, "studio");
+		const said = [];
+		let id;
+		const session = {
+			async luau(code) {
+				if (code.startsWith('local mode = "add"')) return "The place is silent.";
+				if (code.startsWith('local mode = "remove"')) return said.push("sound back"), "The place has its sound again.";
+				if (code.includes("ExecuteMultiplayerTestAsync")) {
+					id = /id = "([^"]+)"/.exec(code)?.[1];
+					setTimeout(() => at.touch("go"), 2500);
+					return "started";
+				}
+				if (!code.startsWith("return")) return "cleared";
+				const servers = at.pids("server");
+				const isOver = isBack && servers.length > 0 && !servers.some(runs);
+				return isOver ? JSON.stringify({ id, ok: false, result: "the server has gone" }) : "waiting";
+			},
+		};
+		const test = runMultiplayerTest(session, 2, {}, {
+			testMs: 900,
+			lookMs: 100,
+			backMs: 6000,
+			find: async () => ({ hidden: [{ pid: studio }], owners: [] }),
+			guardWith: (pids) => startGuard(pids, quiet, at.options),
+		});
+		await assert.rejects(test, isBack ? /did not end within 0.9 s, so it was stopped\.$/ : /was not done with it/);
+		// Long enough for the server to have started, whatever became of the command.
+		await sleep(3000);
+		assert.deepEqual([...at.pids("server"), ...at.pids("client")].filter(runs), []);
+		assert.equal(runs(studio), isBack);
+		assert.deepEqual(said, isBack ? ["sound back"] : []);
+	});
+}
 
 test("an older program whose starter had the id that a Studio now has is not the test's", options, async () => {
 	const at = stage();

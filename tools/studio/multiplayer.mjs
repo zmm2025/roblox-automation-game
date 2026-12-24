@@ -8,6 +8,7 @@
 // can go on without the others.
 
 import { spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -31,7 +32,7 @@ const TEST_MS = 1800000;
 const SILENT_MS = 15000;
 // How long the guard gets to stop what it was asked to stop.
 const STOP_MS = 15000;
-// How long the place gets to take its sound and title back after a test that went wrong.
+// How long the Studio that ran a test gets to be done with it, and to take the place's sound and title back.
 const BACK_MS = 30000;
 const BACK_CALL_MS = 10000;
 
@@ -42,8 +43,9 @@ const RESULT = "MultiplayerTestResult";
 const WAITING = "waiting";
 
 // These run inside Studio, in Edit mode. The test's result is left in an attribute and fetched from there, because a
-// call to Studio that takes minutes can lose its answer. JSON keeps the arguments and result readable on both sides.
-const startScript = (players, argsJson, title) => `
+// call to Studio that takes minutes can lose its answer. JSON keeps the arguments and result readable on both sides. The
+// result carries the test's id, so what another test left there is never taken for this one's.
+const startScript = (id, players, argsJson, title) => `
 local HttpService = game:GetService("HttpService")
 local ServerStorage = game:GetService("ServerStorage")
 local args = HttpService:JSONDecode(${JSON.stringify(argsJson)})
@@ -55,7 +57,7 @@ task.spawn(function()
 	end)
 	ServerStorage:SetAttribute(
 		"${RESULT}",
-		HttpService:JSONEncode({ ok = ok, result = if ok then result else tostring(result) })
+		HttpService:JSONEncode({ id = "${id}", ok = ok, result = if ok then result else tostring(result) })
 	)
 end)
 return "started"`;
@@ -110,7 +112,9 @@ export async function startGuard(pids, log = console.error, { program, hidden, s
 				else if (word === "summary") guard.summary = said;
 				else if (word === "owner") setFailure(new LeftAloneError());
 				else if (word === "fault") setFailure(new StudioError(`Every Studio of the test was stopped: ${said}.`));
-				else if (word === "broken") trouble = said;
+				else if (word === "stuck") {
+					setFailure(new StudioError("Some of the test's Studios would not stop, so every Studio of the test was stopped."));
+				} else if (word === "broken") trouble = said;
 				if (!["ready", "alive", "cleared"].includes(word)) log(`guard: ${line}`);
 			}
 		});
@@ -137,7 +141,7 @@ export async function startGuard(pids, log = console.error, { program, hidden, s
 		while (!isDone() && !hasEnded && Date.now() < deadline) await sleep(20);
 		return isDone();
 	};
-	/** Stops the Studios the test added, and goes on watching. Throws if they would not stop. */
+	/** Stops the Studios the test added, and any it still starts, and goes on watching. Throws if they would not stop. */
 	guard.clear = async () => {
 		if (!hasEnded) writeFileSync(`${until}.stop`, "");
 		if (await wait(() => hasCleared, STOP_MS)) return;
@@ -207,36 +211,48 @@ export async function runMultiplayerTest(
 		work.catch(() => {});
 		return Promise.race([guard.failed, work]);
 	};
+	const run = { id: randomUUID(), isAsked: false, result: null };
+	let error = null;
 	try {
-		const text = await unless(play(session, players, args, guard, { title, testMs, lookMs, closeMs }));
-		await unless(putBack(session));
-		await guard.end();
-		const { ok, result } = JSON.parse(text);
-		if (!ok) throw new StudioError(result);
-		return result ?? null;
-	} catch (error) {
+		await unless(play(session, players, args, guard, run, { title, testMs, lookMs, closeMs }));
+	} catch (reason) {
 		// If the guard stopped the test, or is gone, so is every Studio of the test, and that is why the rest failed.
 		guard.check();
-		if (guard.summary !== null) throw error;
-		await unless(cleanUp(session, guard, error, backMs));
-		throw error;
+		error = reason;
 	}
-}
 
-/** After a test that went wrong: stops what it added, and gives the place its sound and title back, or stops that too. */
-async function cleanUp(session, guard, error, backMs) {
-	await guard.clear();
-	const deadline = Date.now() + backMs;
-	let isBack = false;
-	while (!isBack && Date.now() < deadline) {
-		const back = putBack(session).then(() => true, () => sleep(500).then(() => false));
-		isBack = await within(back, deadline - Date.now());
-	}
+	// What the test added goes first, and the guard stays until nothing can start any more.
+	await unless(guard.clear());
+	const isBack = await unless(giveBack(session, run, backMs));
 	if (!isBack) {
+		error ??= new StudioError("The test ended.");
 		error.message +=
-			" The Studio that ran the test would not take its sound and title back, so it was stopped too: open the place again.";
+			" The Studio that ran the test was not done with it, or would not take its sound and title back, so it was stopped too: open the place again.";
 	}
 	await guard.end({ all: !isBack });
+	if (error) throw error;
+	if (!run.result.ok) throw new StudioError(run.result.result);
+	return run.result.result ?? null;
+}
+
+/**
+ * Gives the place its sound and title back. Resolves to whether that worked in time. A Studio that was asked to start
+ * the test can still do so for as long as that call has not returned, so until then the place stays silent.
+ */
+async function giveBack(session, run, ms) {
+	const deadline = Date.now() + ms;
+	const attempt = async () => {
+		if (run.isAsked) run.result ??= await readResult(session, run.id, BACK_CALL_MS);
+		if (run.isAsked && !run.result) return false;
+		await putBack(session);
+		return true;
+	};
+	while (Date.now() < deadline) {
+		const work = attempt().catch(() => false);
+		if (await within(work, deadline - Date.now())) return true;
+		await sleep(Math.min(500, Math.max(0, deadline - Date.now())));
+	}
+	return false;
 }
 
 /** What the work resolves to, or false if it takes longer than this. */
@@ -257,23 +273,32 @@ async function putBack(session) {
 	if (!said.includes("The place has its sound again.")) throw new StudioError(`The place did not get its sound back: ${said}`);
 }
 
-/** Starts the test and waits for its Studios to close. Resolves to its result, as JSON. */
-async function play(session, players, args, guard, { title, testMs, lookMs, closeMs }) {
+/** How the test with this id ended: { ok, result }. Null while the call that started it has not returned. */
+async function readResult(session, id, callMs) {
+	const text = (await session.luau(READ_SCRIPT, "Edit", callMs)).trim();
+	if (text === WAITING) return null;
+	const said = JSON.parse(text);
+	return said.id === id ? said : null;
+}
+
+/** Starts the test and waits for its Studios to close. Leaves its result in run. */
+async function play(session, players, args, guard, run, { title, testMs, lookMs, closeMs }) {
 	const said = await setSilence(session, "add");
 	if (!said.includes("The place is silent.")) throw new StudioError(`The place could not be silenced: ${said}`);
 	// The Studios that start are loading, and the one that starts them may answer nothing meanwhile.
 	markLoading();
 	guard.check();
-	await session.luau(startScript(players, JSON.stringify(args), title), "Edit");
+	// From here on, also if this call fails: Studio may have taken it.
+	run.isAsked = true;
+	await session.luau(startScript(run.id, players, JSON.stringify(args), title), "Edit");
 
 	const deadline = Date.now() + testMs;
-	let text = WAITING;
-	for (let misses = 0; text === WAITING; ) {
+	for (let misses = 0; !run.result; ) {
 		await sleep(lookMs);
 		guard.check();
 		if (Date.now() > deadline) throw new StudioError(`The test did not end within ${testMs / 1000} s, so it was stopped.`);
 		try {
-			text = (await session.luau(READ_SCRIPT, "Edit")).trim();
+			run.result = await readResult(session, run.id);
 			misses = 0;
 		} catch (error) {
 			if (++misses >= MISSES) throw error;
@@ -286,5 +311,4 @@ async function play(session, players, args, guard, { title, testMs, lookMs, clos
 		guard.check();
 	}
 	if (guard.added.size > 0) throw new StudioError("The test's Studios did not close by themselves, so they were stopped.");
-	return text;
 }

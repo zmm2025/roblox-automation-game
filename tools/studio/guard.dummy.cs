@@ -2,10 +2,12 @@
 // has no window and makes no sound. Every one that waits ends by itself when its folder goes, or after two minutes.
 //
 //   studio <folder>                 waits, as the hidden Studio does. When the folder has a file called go, it starts a
-//                                   server, which starts two clients, the way Studio starts a multiplayer test.
+//                                   server, which starts two clients, the way Studio starts a multiplayer test. While
+//                                   it has one called more, it starts another program 20 times a second.
 //   other <folder>                  waits
 //   launch <desktop> <file> <args>  starts a program on a desktop ("-" for the one this is on) and prints its id
 //   children <id>                   prints the ids of the programs that this one started
+//   suspend <id>                    makes a program hang
 //   older <desktop> <studio> <other> <folder>
 //                                   gets Windows to give a studio the id of the ended program that had started an
 //                                   `other`, which is older. Prints the two ids.
@@ -42,6 +44,8 @@ public static class Dummy {
 	[DllImport("kernel32.dll")] static extern IntPtr CreateToolhelp32Snapshot(uint what, uint process);
 	[DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool Process32FirstW(IntPtr snapshot, ref Entry entry);
 	[DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool Process32NextW(IntPtr snapshot, ref Entry entry);
+
+	[DllImport("ntdll.dll")] static extern int NtSuspendProcess(IntPtr process);
 
 	const int Many = 60, Tries = 6000;
 	static readonly string Me = Process.GetCurrentProcess().MainModule.FileName;
@@ -90,6 +94,7 @@ public static class Dummy {
 				Let(Start("-", Me, "client", folder));
 				Let(Start("-", Me, "client", folder));
 			}
+			if (role == "studio" && i % 3 == 0 && File.Exists(Path.Combine(folder, "more"))) Let(Start("-", Me, "extra", folder));
 			if ((role == "server" || role == "client") && File.Exists(Path.Combine(folder, "close"))) return;
 			Thread.Sleep(20);
 		}
@@ -106,8 +111,9 @@ public static class Dummy {
 	}
 
 	public static int Main(string[] args) {
-		if (args[0] == "studio" || args[0] == "server" || args[0] == "client" || args[0] == "other") Stay(args[0], args[1]);
+		if (args[0] == "studio" || args[0] == "server" || args[0] == "client" || args[0] == "extra" || args[0] == "other") Stay(args[0], args[1]);
 		else if (args[0] == "leave") Let(Start("-", args[1], "other", args[2]));
+		else if (args[0] == "suspend") return NtSuspendProcess(Process.GetProcessById(int.Parse(args[1])).Handle);
 		else if (args[0] == "children") {
 			foreach (Entry entry in All()) if (entry.Parent == int.Parse(args[1])) Console.Out.WriteLine(entry.Id);
 		} else {

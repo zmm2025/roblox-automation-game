@@ -12,7 +12,7 @@ import { StudioError } from "./client.mjs";
 import { LeftAloneError } from "./desktop.mjs";
 import { runMultiplayerTest } from "./multiplayer.mjs";
 
-const RESULT = JSON.stringify({ ok: true, result: { passed: true } });
+const RESULT = { ok: true, result: { passed: true } };
 
 // What follows a test that went wrong while the guard still watches.
 const PUT_BACK = ["guard stops the Studios added", "title back", "sound back", "guard ends"];
@@ -22,6 +22,7 @@ function rig({ answers = {}, added = [], failure = () => null, backMs = 1000 } =
 	const events = [];
 	const reads = [...(answers.read ?? ["waiting", RESULT])];
 	const back = [...(answers.back ?? ["The place has its sound again."])];
+	let id;
 	let fail;
 	const guard = {
 		added: new Set(added),
@@ -55,12 +56,18 @@ function rig({ answers = {}, added = [], failure = () => null, backMs = 1000 } =
 				if (next instanceof Error) throw next;
 				return next;
 			}
-			if (code.includes("ExecuteMultiplayerTestAsync")) return events.push("start"), "started";
+			if (code.includes("ExecuteMultiplayerTestAsync")) {
+				events.push("start");
+				id = /id = "([^"]+)"/.exec(code)[1];
+				if (answers.start) throw answers.start;
+				return "started";
+			}
 			if (code.startsWith("return")) {
 				events.push("read");
 				const next = reads.length > 1 ? reads.shift() : reads[0];
 				if (next instanceof Error) throw next;
-				return next === "never" ? new Promise(() => {}) : next;
+				if (next === "never") return new Promise(() => {});
+				return typeof next === "string" ? next : JSON.stringify({ id, ...next });
 			}
 			return events.push("title back"), "";
 		},
@@ -83,7 +90,7 @@ function rig({ answers = {}, added = [], failure = () => null, backMs = 1000 } =
 test("the guard watches and the place is silent before the test starts, and until it has ended", async () => {
 	const { events, run } = rig();
 	assert.deepEqual(await run(), { passed: true });
-	assert.deepEqual(events, ["guard over 202", "silence", "start", "read", "read", "title back", "sound back", "guard ends"]);
+	assert.deepEqual(events, ["guard over 202", "silence", "start", "read", "read", ...PUT_BACK]);
 });
 
 test("a place that can't be silenced never starts a test", async () => {
@@ -111,29 +118,43 @@ test("a fault seen before the test starts keeps it from starting", async () => {
 test("a Studio that is slow to say how the test goes is asked again, but not for ever", async () => {
 	const slow = new StudioError("timeout");
 	assert.deepEqual(await rig({ answers: { read: [slow, slow, "waiting", slow, RESULT] } }).run(), { passed: true });
-	const silent = rig({ answers: { read: [slow] } });
+	const silent = rig({ answers: { read: [slow, slow, slow, slow, slow, RESULT] } });
 	await assert.rejects(silent.run(), slow);
-	assert.deepEqual(silent.events.slice(-4), PUT_BACK);
+	assert.deepEqual(silent.events.slice(-5), [PUT_BACK[0], "read", ...PUT_BACK.slice(1)]);
 });
 
-test("a test that fails in Studio, runs out of time or leaves Studios open says so, and the place gets its sound and title back", async () => {
-	const failed = rig({ answers: { read: [JSON.stringify({ ok: false, result: "no server" })] } });
+test("a test that fails in Studio, or leaves Studios open says so, and the place gets its sound and title back", async () => {
+	const failed = rig({ answers: { read: [{ ok: false, result: "no server" }] } });
 	await assert.rejects(failed.run(), /no server/);
-	const endless = rig({ answers: { read: ["waiting"] } });
-	await assert.rejects(endless.run(), /did not end within 2 s/);
 	const open = rig({ added: ["301"] });
 	await assert.rejects(open.run(), /did not close by themselves/);
-	for (const { events } of [endless, open]) assert.deepEqual(events.slice(-4), PUT_BACK);
-	assert.deepEqual(failed.events.slice(-3), ["title back", "sound back", "guard ends"]);
+	for (const { events } of [failed, open]) assert.deepEqual(events.slice(-4), PUT_BACK);
+});
+
+test("the Studio that ran a test is kept only once its call to start that very test has returned", async () => {
+	const lost = new StudioError("timeout");
+	for (const answers of [
+		// Out of time.
+		{ read: ["waiting"] },
+		// Studio may have taken the start all the same.
+		{ start: lost, read: ["waiting"] },
+		// Left there by an earlier test.
+		{ read: [JSON.stringify({ id: "another", ...RESULT })] },
+	]) {
+		const { events, run } = rig({ answers, backMs: 100 });
+		await assert.rejects(run(), /(did not end within 2 s|timeout).* so it was stopped too: open the place again/);
+		assert.equal(events.at(-1), "guard stops them all");
+		assert.ok(!events.includes("sound back") && !events.includes("title back"));
+	}
 });
 
 test("a place that does not take its sound back at first is asked again, and is not left open silent", async () => {
 	const lost = new StudioError("timeout");
-	const slow = rig({ answers: { read: [lost], back: [lost, "The place has its sound again."] } });
-	await assert.rejects(slow.run(), lost);
+	const slow = rig({ answers: { back: [lost, "The place has its sound again."] } });
+	assert.deepEqual(await slow.run(), { passed: true });
 	assert.deepEqual(slow.events.slice(-3), ["title back", "sound back", "guard ends"]);
-	const never = rig({ answers: { read: [new StudioError("no answer")], back: [lost] }, backMs: 100 });
-	await assert.rejects(never.run(), /no answer.* so it was stopped too: open the place again/);
+	const never = rig({ answers: { back: [lost] }, backMs: 100 });
+	await assert.rejects(never.run(), /The test ended\..* so it was stopped too: open the place again/);
 	assert.equal(never.events.at(-1), "guard stops them all");
 });
 

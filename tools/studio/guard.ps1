@@ -24,11 +24,14 @@
 # -Parent is the command that started this: once it has ended, the whole test is stopped. The command says what it wants
 # with files:
 #
-#   <Until>        the ordinary end
-#   <Until>.stop   stop the Studios the test added, say "cleared", and go on watching
+#   <Until>        the ordinary end, once no Studio the test added is left
+#   <Until>.stop   stop the Studios the test added, and from then on any it still starts. Says "cleared" once they are
+#                  gone, and goes on watching
 #   <Until>.all    stop the Studios named as well, and end
 #
-# Exit codes: 0 nothing was seen or heard, 1 it could not watch, or the command ended first, 4 the owner opened Studio,
+# It looks just as often while it stops them. If some are still there after 5 seconds, it says "stuck" and stops all.
+#
+# Exit codes: 0 nothing was seen or heard, 1 it could not watch, the command ended first, or it was stuck, 4 the owner opened Studio,
 # 5 a window or a sound. -Program and -Hidden are for this file's own tests, which run it on programs of their own.
 param(
 	[Parameter(Mandatory)] [string] $Studios,
@@ -82,7 +85,9 @@ public static class StudioGuard {
 	// PROCESS_TERMINATE, PROCESS_SET_QUOTA, PROCESS_QUERY_LIMITED_INFORMATION and SYNCHRONIZE.
 	const uint ToHold = 0x101101, ToAsk = 0x101000, ToStop = 0x101001;
 	const uint KillOnClose = 0x2000;
-	const int LookMs = 20, ListMs = 100, AliveMs = 1000;
+	const int LookMs = 20, ListMs = 100, AliveMs = 1000, StopMs = 5000;
+	// How many lists in a row without an added Studio mean that they are gone, and not that one is just being started.
+	const int Quiet = 3;
 
 	static string program, file;
 	static IntPtr job, parent;
@@ -169,18 +174,6 @@ public static class StudioGuard {
 			Say("ended " + id);
 		}
 		return alone;
-	}
-
-	static void StopAdded() {
-		// Again until none is left, for one that was being started.
-		DateTime until = DateTime.UtcNow.AddSeconds(5);
-		for (int quiet = 0; quiet < 3 && DateTime.UtcNow < until;) {
-			List();
-			quiet = added.Count == 0 ? quiet + 1 : 0;
-			foreach (IntPtr one in added.Values) TerminateProcess(one, 1);
-			Thread.Sleep(50);
-		}
-		List();
 	}
 
 	static void StopAll() {
@@ -339,12 +332,24 @@ public static class StudioGuard {
 		TakeIn();
 		Stopwatch clock = Stopwatch.StartNew();
 		long looks = 0;
-		double before = 0, longest = 0, aliveAt = 0;
+		double before = 0, longest = 0, aliveAt = 0, stoppingAt = 0;
 		int code = 0;
 		string fault = null;
-		bool alone = true, hasCleared = false;
+		bool alone = true, isStopping = false, hasCleared = false;
+		int quiet = 0;
 		while (true) {
-			if ((DateTime.UtcNow - listedAt).TotalMilliseconds >= ListMs) alone = List();
+			bool isEnding = File.Exists(until);
+			if (!isStopping && (isEnding || File.Exists(until + ".stop"))) {
+				isStopping = true;
+				stoppingAt = clock.Elapsed.TotalMilliseconds;
+			}
+			bool hasListed = (DateTime.UtcNow - listedAt).TotalMilliseconds >= ListMs;
+			if (hasListed) alone = List();
+			if (hasListed && isStopping) {
+				if (added.Count > 0 && quiet >= Quiet) stoppingAt = clock.Elapsed.TotalMilliseconds;
+				quiet = added.Count == 0 ? quiet + 1 : 0;
+				foreach (IntPtr one in added.Values) TerminateProcess(one, 1);
+			}
 			fault = Window();
 			string sound = Sound();
 			fault = fault ?? sound;
@@ -374,13 +379,18 @@ public static class StudioGuard {
 				StopAll();
 				break;
 			}
-			if (File.Exists(until + ".stop") && !hasCleared) {
+			if (isStopping && quiet < Quiet && now - stoppingAt > StopMs) {
+				StopAll();
+				Say("stuck");
+				code = 1;
+				break;
+			}
+			if (isStopping && quiet >= Quiet && !hasCleared) {
 				hasCleared = true;
-				StopAdded();
 				Say("cleared");
 			}
-			if (File.Exists(until)) {
-				StopAdded();
+			// Only right after a list that found none.
+			if (isEnding && hasListed && quiet >= Quiet) {
 				// From here on the Studios named no longer end with this.
 				if (!EndWithThis(false)) throw new Win32Exception();
 				break;
