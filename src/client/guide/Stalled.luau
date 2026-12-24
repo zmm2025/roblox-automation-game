@@ -170,6 +170,7 @@ function Stalled.new(sliceSeconds: number, clock: (() -> number)?): Stalled
 			job, jobKey =
 				Slices.new(function(rest): any
 					local asked = ask()
+					rest()
 					local options = table.clone(asked.options)
 					options.rest = rest
 					if now - countedAt >= Stalled.COMING_SECONDS then
