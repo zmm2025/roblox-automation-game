@@ -208,6 +208,20 @@ export function describeCovered(covered, { fades }) {
 	return lines.join("\n");
 }
 
+/** The badges and keycaps that something beside them is painted over: { path, over, past }, with how far it reaches. */
+export function findBuried(measured, tolerance = SPILL) {
+	return measured.badges.buried
+		.filter(({ past }) => past > tolerance)
+		.map(({ path, over, past }) => ({ path, over, past: round(past) }));
+}
+
+/** One line per badge or keycap that is partly hidden, for the terminal. */
+export function describeBuried(buried, { measured }) {
+	const lines = buried.map(({ path, over, past }) => `${path}: under ${over}, by ${past} px`);
+	lines.push(`${buried.length} of ${measured} badge${measured === 1 ? "" : "s"} and keycaps partly hidden.`);
+	return lines.join("\n");
+}
+
 /** One line per edge that cuts outlines off, for the terminal. */
 export function describeCuts(cuts, { measured, lists }) {
 	const lines = cuts.map(({ clip, edge, past, paths }) => {
