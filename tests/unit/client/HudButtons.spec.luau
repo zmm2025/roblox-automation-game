@@ -135,7 +135,7 @@ local STAGES: { [string]: (Store: any) -> () } = {
 	end,
 	rebuild = function(Store)
 		Store.setBuildActive(true)
-		Store.rebuild({ price = 5, left = 0 })
+		Store.rebuild({ floor = 1, price = 5, changes = 1, left = 0 })
 	end,
 	sorter = function(Store)
 		Store.setBuildActive(true)
