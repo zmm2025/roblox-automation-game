@@ -823,6 +823,8 @@ function Guide.say(step: Steps.Step, values: Values): (Store.Guide?, string?)
 	if line then
 		-- For the card of the part in hand, which says when it is this one that is asked for.
 		line.part = step.place
+		-- For a press on another kind of building, which then says which one is meant: see BuildMode.
+		line.upgrade = if id == "upgrade_part" then step.part else nil
 	end
 	return line, how.anchor
 end

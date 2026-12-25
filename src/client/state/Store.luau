@@ -142,7 +142,8 @@ export type Moment = {
 
 -- What the guide says: a line of text, with "{key}" where the button for `action` goes.
 -- `part` is the one it asks the player to put down, if any, on whichever layer: the card of that part in hand says so.
-export type Guide = { text: string, action: string?, part: string? }
+-- `upgrade` is the kind of building it asks for a Level of, if any: a press on another kind says so.
+export type Guide = { text: string, action: string?, part: string?, upgrade: string? }
 
 -- A layer that is opening, or the finale, for as long as it takes. The rest of the UI keeps out of the way.
 export type Cinematic = {
@@ -911,7 +912,12 @@ function Store.setGuide(guide: Guide?, anchor: string?)
 		or (
 			before
 			and guide
-			and (before.text ~= guide.text or before.action ~= guide.action or before.part ~= guide.part)
+			and (
+				before.text ~= guide.text
+				or before.action ~= guide.action
+				or before.part ~= guide.part
+				or before.upgrade ~= guide.upgrade
+			)
 		)
 	then
 		Store.guide(if guide then table.freeze(guide) else nil)

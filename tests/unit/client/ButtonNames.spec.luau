@@ -546,6 +546,9 @@ describe("the guide's steps", function()
 		put(made, "touch", STANDS[1])
 		local line = made.say({ id = "upgrade_part", part = "forge" }, {})
 		expect(line.text).toBe("Upgrade a Forge: tap it")
+		-- For a press on something else, and it isn't a part to put down.
+		expect(line.upgrade).toBe("forge")
+		expect(line.part).toBe(nil)
 	end)
 
 	it("is no longer with its button than with the part still to pick", function()

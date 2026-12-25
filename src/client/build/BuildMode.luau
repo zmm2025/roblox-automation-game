@@ -183,7 +183,7 @@ end
 -- another kind of building, that one, as in its step.
 local function lockedText(typeId: string, tier: number): (string, () -> boolean)
 	local asked = Store.guide()
-	local part = if tier > 1 and asked and asked.action == "Upgrade" then asked.part else nil
+	local part = if tier > 1 and asked then asked.upgrade else nil
 	if part == nil or part == typeId then
 		local words = Unlocking.words({ typeId = typeId, tier = tier }, Store.deepestFloor(), Store.quest())
 		return words, lockedOut(typeId, tier)
@@ -192,7 +192,7 @@ local function lockedText(typeId: string, tier: number): (string, () -> boolean)
 	return Text.fill(words, { part = Wording.building(part) }),
 		function()
 			local now = Store.guide()
-			return now ~= nil and now.action == "Upgrade" and now.part == part
+			return now ~= nil and now.upgrade == part
 		end
 end
 

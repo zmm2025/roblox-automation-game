@@ -5,6 +5,7 @@ local roblox = require("@lune/roblox") :: any
 
 local hands = require("./hands")
 local harness = require("../../harness")
+local simkit = require("../../simkit")
 
 local describe, it, expect = harness.describe, harness.it, harness.expect
 
@@ -521,6 +522,33 @@ describe("The building limit", function()
 		player.Store.holdPart("forge")
 		player.point(entries[1][2], entries[1][3])
 		expect(player.scene.ghosts[1].ok).toBe(true)
+	end)
+end)
+
+-- With the guide's step to upgrade a Forge, and the mouse on a Drill whose next Level is locked.
+describe("a press on something locked", function()
+	local function said(changes: any?): string
+		local player = hands.start()
+		player.build({ { "drill", 11, 17, simkit.S }, { "forge", 11, 19, simkit.S } })
+		player.Store.setGuide(changes)
+		player.point(11, 17)
+		player.press("Upgrade")
+		local list = {}
+		for _, toast in player.Store.toasts() do
+			table.insert(list, toast.text)
+		end
+		return table.concat(list, " | ")
+	end
+
+	it("says which kind of building the step is about", function()
+		expect(said({ text = "", action = "Upgrade", upgrade = "forge" })).toBe("Point at a Forge")
+	end)
+
+	it("says what unlocks it when it is the kind that is meant, or no step is about a Level", function()
+		local words = said({ text = "", action = "Upgrade", upgrade = "drill" })
+		expect(string.find(words, "^Unlock") ~= nil).toBe(true)
+		expect(said({ text = "", action = "Upgrade", part = "forge" })).toBe(words)
+		expect(said(nil)).toBe(words)
 	end)
 end)
 
