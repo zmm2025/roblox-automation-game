@@ -132,22 +132,34 @@ local function sayWaits(floor: number)
 	Store.toast(Text.fill(Strings.build.rebuild.waits, { floor = floor }), "warning", "copy")
 end
 
--- Whether the guide asks for the Rebuild button on the floor the player stands on: see RebuildHint.
-function Rebuild.hint(): RebuildHint.Answer
+-- How things stand on the floor the player is on, for RebuildHint. Nil where there is no blueprint.
+local function hintState(): RebuildHint.Now?
 	local floor = floorHere()
 	if floor == nil then
-		return "no"
+		return nil
 	end
-	local now = ready
-	return hint:ask({
+	local plan = if ready and ready.floor == floor then ready.plan else nil
+	return {
 		recores = Store.recore().count,
 		layer = Store.deepestFloor(),
 		quest = Store.quest(),
 		floor = floor,
 		share = shareOf(floor),
 		cash = Store.cash() - Orders.owed(),
-		plan = if now and now.floor == floor then now.plan else nil,
-	})
+		plan = if plan then { price = plan.price, next = plan.next } else nil,
+	}
+end
+
+-- Whether the guide asks for the Rebuild button where the player stands before any of the quest's own steps, and whether it
+-- asks for it again in place of the one step that the quest has now: see RebuildHint.
+function Rebuild.first(): RebuildHint.Answer
+	local now = hintState()
+	return if now then hint:first(now) else "no"
+end
+
+function Rebuild.again(own: RebuildHint.Own): RebuildHint.Answer
+	local now = hintState()
+	return if now then hint:again(now, own) else "no"
 end
 
 -- Asks the server to build the floor again, as far as there's cash for. Says why not when there is nothing to ask for.
@@ -170,11 +182,11 @@ local function hearResult(message: any)
 	local words = Strings.build.rebuild
 	if message.ok then
 		if message.cash > 0 then
-			hint:done(message.floor)
+			hint:pressed(message.floor)
 		end
 	elseif message.reason == "Nothing" or message.reason == "Waits" or message.reason == "NoBlueprint" then
 		-- The guide doesn't go on asking for what can't be done.
-		hint:done(message.floor)
+		hint:stop(message.floor)
 	end
 	if message.ok and message.changes == 0 then
 		-- Every building was there already, and only filters or channels were put back.

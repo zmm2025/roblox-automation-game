@@ -2,9 +2,15 @@
 -- What the guide asks for after a Recore, in the real Guide and Rebuild modules: the Rebuild button, once on each floor, in
 -- place of what it would have the player build by hand.
 
+local fs = require("@lune/fs")
 local roblox = require("@lune/roblox") :: any
+local serde = require("@lune/serde")
 
 local RebuildHint = require("../../../src/client/build/RebuildHint")
+local Blueprints = require("../../../src/shared/rules/Blueprints")
+local Prices = require("../../../src/shared/rules/Prices")
+local SavedLayout = require("../../../src/shared/rules/SavedLayout")
+local Upgrades = require("../../../src/shared/rules/Upgrades")
 local harness = require("../../harness")
 local uikit = require("../../uikit")
 
@@ -17,7 +23,7 @@ local function ask(changes: { [string]: any }, hint: RebuildHint.RebuildHint?): 
 		now[key] = if value == "none" then nil else value
 	end
 	local one: RebuildHint.RebuildHint = if hint then hint else RebuildHint.new()
-	return one:ask(now)
+	return one:first(now)
 end
 
 describe("RebuildHint", function()
@@ -41,7 +47,7 @@ describe("RebuildHint", function()
 
 	it("asks once on each floor, and not on one that is half back", function()
 		local hint = RebuildHint.new()
-		hint:done(1)
+		hint:pressed(1)
 		expect(ask({}, hint)).toBe("no")
 		expect(ask({ layer = 2, floor = 2 }, hint)).toBe("yes")
 		expect(ask({ share = 0.5 })).toBe("no")
@@ -49,8 +55,103 @@ describe("RebuildHint", function()
 	end)
 end)
 
+describe("RebuildHint, once a press has put something back", function()
+	-- Presses once, and goes on from there.
+	local function play(): any
+		local made: any = { at = 0, hint = RebuildHint.new(), change = "a" }
+		made.hint:pressed(1)
+		function made.ask(byHand: boolean, changes: { [string]: any }?): string
+			local now: any = {
+				recores = 1,
+				layer = 1,
+				quest = 3,
+				floor = 1,
+				share = 0.2,
+				cash = 45,
+				plan = { price = 40, next = 55 },
+			}
+			for key, value in changes or {} :: { [string]: any } do
+				now[key] = value
+			end
+			return made.hint:again(now, { byHand = byHand, at = made.at, change = made.change })
+		end
+		return made
+	end
+	local BROKE = { cash = 10, plan = { price = 0, next = 40 } }
+
+	it("asks again only in place of something to do by hand that a press can pay for", function()
+		expect(play().ask(true)).toBe("yes")
+		expect(play().ask(false)).toBe("no")
+		expect(play().ask(true, BROKE)).toBe("no")
+		expect(play().ask(true, { share = 0.5 })).toBe("no")
+		expect(play().ask(true, { plan = { price = 0 } })).toBe("no")
+		local never = play()
+		never.hint:stop(1)
+		expect(never.ask(true)).toBe("no")
+	end)
+
+	it("goes back to the quest's step at once when a press can't pay for anything", function()
+		local made = play()
+		expect(made.ask(true)).toBe("yes")
+		made.at = 0.2
+		expect(made.ask(true, BROKE)).toBe("no")
+		-- Nothing is left to put back.
+		made = play()
+		expect(made.ask(true)).toBe("yes")
+		expect(made.ask(true, { plan = { price = 0 } })).toBe("no")
+	end)
+
+	it("doesn't go back and forth, however the cash and the quest's step do", function()
+		local made = play()
+		local said: { string } = {}
+		local last, since = "", -math.huge
+		for tick = 0, 400 do
+			made.at = tick * 0.15
+			-- The quest's step comes and goes, and there is cash for a part every other look.
+			local answer = made.ask(tick % 3 == 0, if tick % 40 < 20 then nil else BROKE)
+			if answer ~= last then
+				if answer == "yes" and last ~= "" then
+					expect(made.at - since >= RebuildHint.HOLD_SECONDS - 0.2).toBe(true)
+				end
+				last, since = answer, made.at
+				table.insert(said, answer)
+			end
+		end
+		expect(#said < 30).toBe(true)
+		-- With cash all along, it stays.
+		made = play()
+		for tick = 0, 400 do
+			made.at = tick * 0.15
+			expect(made.ask(tick % 3 == 0, { cash = 45 + tick % 9 })).toBe("yes")
+		end
+	end)
+
+	it("leaves the quest's step up for a while too, unless the player presses or builds", function()
+		local made = play()
+		expect(made.ask(true, BROKE)).toBe("no")
+		made.at = 1
+		expect(made.ask(true)).toBe("no")
+		made.at = 5
+		expect(made.ask(true)).toBe("yes")
+
+		made = play()
+		expect(made.ask(true, BROKE)).toBe("no")
+		made.at, made.change = 1, "b"
+		expect(made.ask(true)).toBe("yes")
+		-- The quest is only waiting now: it lets go after a while, and doesn't come straight back.
+		made.at = 4
+		expect(made.ask(false)).toBe("yes")
+		made.at = 6
+		expect(made.ask(false)).toBe("no")
+		made.at = 7
+		expect(made.ask(true)).toBe("no")
+		made.hint:pressed(1)
+		expect(made.ask(true)).toBe("yes")
+	end)
+end)
+
 -- A player on quest 2 of layer 1 whose floor has a blueprint: a Drill and the Belts to the Core Drill.
-local function game(): any
+local function game(factory: any?): any
 	local made: any = { sent = {}, floor = 1 }
 	local heard: { [string]: (any) -> () } = {}
 	local place = require("../../place")
@@ -145,6 +246,13 @@ local function game(): any
 		table.insert(layout, { typeId = "drill", floor = floor, x = rock.x, z = rock.z, rot = 2, tier = 1 })
 		table.insert(layout, { typeId = "belt", floor = floor, x = rock.x, z = rock.z + 2, rot = 2, tier = 1 })
 	end
+	if factory then
+		layout = SavedLayout.unpack(factory.floors)
+		for _, recipeId in factory.recipes do
+			world:apply(1, { kind = "UnlockRecipe", recipeId = recipeId })
+		end
+		world:step()
+	end
 	heard.Blueprints({ layout = Wire.new(Content):packLayout(layout) })
 	made.layout = layout
 	ui.load("src/client/guide/Guide").start()
@@ -167,10 +275,71 @@ local function game(): any
 		orders.version += 1
 		heard.RebuildResult({ floor = floor, ok = true, reason = "Ok", changes = 2, cash = cash })
 	end
+	-- A press as the server does it.
+	function made.press(): number
+		local plan = Blueprints.rebuild(
+			{
+				view = world:placement(1),
+				owned = Prices.count(world:layout(1)),
+				levels = Upgrades.new(),
+				recipes = (factory :: any).recipes,
+			} :: any,
+			Blueprints.capture(layout),
+			1,
+			Store.cash()
+		)
+		for _, command in plan.commands do
+			world:apply(1, command)
+		end
+		world:step()
+		orders.version += 1
+		Store.cash(Store.cash() - plan.price)
+		heard.RebuildResult({ floor = 1, ok = true, reason = "Ok", changes = plan.built, cash = plan.price })
+		return plan.price
+	end
 	return made
 end
 
 describe("the guide after a Recore", function()
+	-- It said "Place a Forge" on quest 3, with the cash for the very Forge that a press puts back.
+	it("asks again in place of a Forge to buy by hand, and not in turns with it", function()
+		local factory = serde.decode("json", fs.readFile("tests/factories/layer4.json"))
+		for _, cash in { 10, 37, 60 } do
+			local made = game(factory)
+			local Store = made.Store
+			Store.unlocks({ drill = true, belt = true, forge = true })
+			Store.cash(cash)
+			expect((string.find(made.said(), "Rebuild this layer", 1, true))).toBe(1)
+			made.press()
+			expect((string.find(made.said(), "Rebuild", 1, true))).toBe(nil)
+			Store.quest(3)
+			Store.order({ kind = "sell", titleKey = "sell", itemId = "sunstone_bar", goal = 10, progress = 0 })
+			local asks, changes, before = 0, 0, ""
+			-- The cash trickles in, a dollar at a time.
+			for _ = 1, 160 do
+				Store.cash(Store.cash() + 1)
+				made.ui.run(0.5)
+				local guide = Store.guide()
+				local text = if guide then guide.text else ""
+				if text ~= "" and text ~= before then
+					before = text
+					changes += 1
+				end
+				expect((string.find(text, "Place a Forge", 1, true))).toBe(nil)
+				if string.find(text, "Rebuild", 1, true) then
+					asks += 1
+					-- They look at it for a moment first.
+					if asks % 4 == 0 then
+						expect(made.press() > 0).toBe(true)
+					end
+				end
+			end
+			expect(asks > 0).toBe(true)
+			-- The one step, then Rebuild, then what comes after each press.
+			expect(changes <= 6).toBe(true)
+		end
+	end)
+
 	it("opens Build, then points at Rebuild, and goes back to the quest's steps after a press", function()
 		local made = game()
 		local Store = made.Store

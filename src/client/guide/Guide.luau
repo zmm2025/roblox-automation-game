@@ -1159,7 +1159,7 @@ local function update()
 		stalled:count(now, `{Store.deepestFloor()} {Store.quest()}`, order.progress)
 	end
 	-- One press puts back what the quest's own steps would have them build by hand again.
-	local rebuild = if quest then Rebuild.hint() else "no"
+	local rebuild = if quest then Rebuild.first() else "no"
 	if rebuild == "wait" and not isScreenInTheWay() then
 		-- What is on screen stays until then.
 		return
@@ -1237,6 +1237,20 @@ local function update()
 		if made then
 			step, fix, values = made, about, words
 			floor = standingOn or FLOOR
+		end
+	end
+
+	if quest and rebuild ~= "yes" then
+		-- Nor is anyone told to buy by hand, later on, what another press gives back.
+		local again = Rebuild.again({
+			byHand = Steps.isByHand(step),
+			at = now,
+			change = `{Store.deepestFloor()} {Store.quest()} {places.key}`,
+		})
+		if again == "wait" and not isScreenInTheWay() then
+			return
+		elseif again == "yes" then
+			step, fix, values = Steps.rebuild(), nil, {}
 		end
 	end
 
