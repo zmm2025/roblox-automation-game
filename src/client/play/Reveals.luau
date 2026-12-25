@@ -1,11 +1,12 @@
 --!strict
 -- Rare finds on the player's own plot, as they happen. The server says a variant is on its way; when its item first
 -- shows up on a belt, it gets its moment there. A Shiny gets a sting and a burst, a Golden a soft flash and the camera
--- pushing in to look, and a Prismatic or a Voidheart the whole screen. Each names itself on the card at the bottom of the
--- screen while the camera is on it. A reveal lasts at least REVEAL_SECONDS: if the find gets to a seller sooner, a copy
--- of it turns in the air over the seller's intake until then, so it is never gone before it has been seen. Effects are
--- pooled, flashes and camera moves are spaced out, and the big moments queue, so a rush of them still reads well. While
--- one of those has the screen, the rest waits for it to be over: the notices, the cards and the button to go and look.
+-- pushing in to look, and a Prismatic or a Voidheart the whole screen. Each is named once: a Prismatic or a Voidheart by
+-- the big words across the middle, and any other on the card at the bottom of the screen. A reveal lasts at least
+-- REVEAL_SECONDS: if the find gets to a seller sooner, a copy of it turns in the air over the seller's intake until then,
+-- so it is never gone before it has been seen. Effects are pooled, flashes and camera moves are spaced out, and the big
+-- moments queue, so a rush of them still reads well. While one of those has the screen, the rest waits for it to be over:
+-- the notices, the cards and the button to go and look.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -206,16 +207,17 @@ end
 -- The big ones ------------------------------------------------------------------------------------------------------
 
 local playing = false
+-- Whether the player could have missed the big words that are up: they were away, or a cinematic was over them.
+local missed = false
 
 local function playMoment(moment: Moment)
 	playing = true
+	missed = false
 	local variant = moment.variant
 	local color = colorOf(variant)
 	Store.setReveal(variant, moment.item)
 	Cues.play("RareMoment")
 	SlowMo.play(color, HOLD_SECONDS)
-	-- Named at once, at the bottom, while the camera is on it.
-	banner(variant, moment.item)
 	local follow = if moment.follow then lasting(moment.follow :: () -> Vector3?, moment.item, variant) else nil
 	local pushed = false
 	if follow and mayPush() then
@@ -236,6 +238,9 @@ local function playMoment(moment: Moment)
 	end)
 	task.delay(MOMENT_SECONDS, function()
 		Store.setReveal(nil)
+		if missed then
+			banner(variant, moment.item)
+		end
 		if follow and not pushed then
 			offerLook(variant, follow())
 		end
@@ -372,6 +377,9 @@ end
 
 local function step(dt: number)
 	local now = os.clock()
+	if playing and Store.reveal() ~= nil and (Store.cinematic() ~= nil or not Store.here()) then
+		missed = true
+	end
 	for index = #pending, 1, -1 do
 		local waiting = pending[index]
 		if now - waiting.at > Luck.UNSEEN_SECONDS then
