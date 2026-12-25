@@ -126,6 +126,7 @@ local function start(): any
 		buildTarget = source(nil),
 		screen = source(nil),
 		cinematic = source(nil),
+		hudAway = source(false),
 		banner = source(nil),
 		cash = source(1e9),
 		guide = source(nil),

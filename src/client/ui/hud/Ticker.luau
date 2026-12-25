@@ -26,7 +26,7 @@ local function Lines(layout: typeof(REGULAR)): any
 		Position = UDim2.new(0.5, 0, 1, -layout.bottom),
 		Size = UDim2.fromOffset(600, layout.height * 3 + 12),
 		Visible = function()
-			return not Store.buildActive() and Store.moment() == nil and Store.cinematic() == nil
+			return not Store.buildActive() and Store.moment() == nil and not Store.hudAway()
 		end,
 		New("UIListLayout")({
 			FillDirection = Enum.FillDirection.Vertical,
