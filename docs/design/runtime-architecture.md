@@ -119,7 +119,7 @@ Generated network code is not committed; it is produced by the build, test, and 
 | `UpgradeResult` | reliable | `id, ok, reason, count` | Answer to `BuyUpgrade` |
 | `BuildResult` | reliable | `requestId, ok, reason, tick` | Answer to `BuildRequest` |
 | `Blueprints` | reliable | `layout (buffer)` | On joining and after a Recore, to the owner: the floors saved before the last Recore |
-| `RebuildResult` | reliable | `floor, ok, reason, changes, cash` | Answer to `RebuildFloor` |
+| `RebuildResult` | reliable | `floor, ok, reason, changes, cash` | Answer to `RebuildFloor`. With `CannotAfford`, `cash` is how much is missing; with `Waits`, `changes` is the floor that has to be built again first |
 | `OfflineVault` | reliable | `cash, seconds, permille, capHours` | On joining with cash in the Offline Vault |
 | `FactoryRefund` | reliable | `count, cash` | On joining, when some buildings no longer fit |
 | `Volumes` | reliable | `music, effects, machines, muted, visualFx, hideOthers` | On joining: the player's saved sound volumes, in steps of `0` to `10`, the Visual FX level, and whether other players' items are hidden |
@@ -143,7 +143,7 @@ Generated network code is not committed; it is produced by the build, test, and 
 | `ClaimAllRewards` | Claims every found, unclaimed Collection entry for one rate-limit token, answered with a single `Reward Claimed` |
 | `BuyUpgrade` | `{ id, max }`: the next level of an upgrade track, or with `max` as many as can be paid for |
 | `Recore` | Asks for a Recore |
-| `RebuildFloor` | `{ floor }`: builds as much of a floor's saved blueprint as the player can pay for |
+| `RebuildFloor` | `{ floor }`: builds as much of a floor's saved blueprint as the player can pay for. `rules/Blueprints` works out what, with `rules/Flow` for what each step does to the income. On a large factory that takes a second or so of work, so the server spreads it over frames, at most 8 ms each, and checks the result against the plot as it is by then; the client works out the same for the button's price, at most 3 ms a frame, and keeps it until the plot or the cash changes it (`rules/RebuildPlans`) |
 | `ClaimVault` | Collects what the Offline Vault holds |
 | `SetVolumes` | `{ music, effects, machines, muted, visualFx, hideOthers }`: cleaned by `rules/Volumes` and saved in `settings`. The client sends it once the player stops changing them |
 | `SetRemembered` | `{ hotbar[], told[], floor }`: cleaned by `rules/Remembered` and saved in `remembered`. The client sends it 2 s after it changes |

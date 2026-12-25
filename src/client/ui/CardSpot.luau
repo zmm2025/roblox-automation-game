@@ -104,8 +104,9 @@ local function kept(hud: Hud, size: Point, place: Point, inBanner: boolean?): (n
 	return left, top
 end
 
--- The first of the places that covers nothing, else the one that covers least. Each is kept as `kept` says.
-local function pick(hud: Hud, obstacles: { Rect }, size: Point, places: { Point }): Spot
+-- The first of the places that covers nothing, else the one that covers least, and whether it covers anything. Each is
+-- kept as `kept` says.
+local function pick(hud: Hud, obstacles: { Rect }, size: Point, places: { Point }): (Spot, boolean)
 	local best: Spot? = nil
 	local least = math.huge
 	for _, place in places do
@@ -123,7 +124,7 @@ local function pick(hud: Hud, obstacles: { Rect }, size: Point, places: { Point 
 			end
 		end
 	end
-	return best :: Spot
+	return best :: Spot, least > 0
 end
 
 -- What is down the left of the screen while building: the cash and the bag, and the tools on a phone. How far down it
@@ -156,10 +157,10 @@ local function corners(obstacles: { Rect }, size: Point): { Point }
 	return places
 end
 
--- On a phone, for a Sorter or a Cargo Tube picked, whose choices are over the build bar and leave little room: the place
+-- On a phone, where something over the build bar leaves little room, such as a picked Sorter's choices: the place
 -- furthest left, then lowest, that is clear of the whole HUD, else one clear of all but the banner's place, which is
 -- empty but for a few seconds at a time. Nil when there is no such place.
-local function overPicker(hud: Hud, size: Point, places: { Point }, obstacles: { Rect }): Spot?
+local function leftmost(hud: Hud, size: Point, places: { Point }, obstacles: { Rect }): Spot?
 	local all = corners(obstacles, size)
 	table.move(places, 1, #places, #all + 1, all)
 	for _, inBanner in { false, true } do
@@ -220,15 +221,18 @@ local function forBuilding(hud: Hud, size: Point, ghost: Rect?, arrow: Rect?): S
 		table.insert(places, { x = besideBar + gap, y = arrow.top - edge - size.y })
 		table.insert(places, { x = edge, y = arrow.top - edge - size.y })
 	end
-	local clearOfPicker = if hud.picker and hud.compact then overPicker(hud, size, places, obstacles) else nil
-	if clearOfPicker then
-		return clearOfPicker
-	elseif hud.picker and hud.compact then
+	if hud.picker and hud.compact then
+		local clear = leftmost(hud, size, places, obstacles)
+		if clear then
+			return clear
+		end
 		local spot = pick(hud, obstacles, size, places)
 		spot.over = true
 		return spot
 	elseif ghost == nil or not hud.compact then
-		return pick(hud, obstacles, size, places)
+		local spot, covers = pick(hud, obstacles, size, places)
+		-- On a phone the button that builds a floor again is where the card would go.
+		return if covers and hud.compact then leftmost(hud, size, places, obstacles) or spot else spot
 	end
 	-- Beside the ghost on each side, and slid along every edge of the HUD, nearest the usual places first.
 	local first = places[1]
@@ -290,7 +294,7 @@ local function forBuilding(hud: Hud, size: Point, ghost: Rect?, arrow: Rect?): S
 		local left, top = kept(hud, size, fewest)
 		return { left = left, top = top }
 	end
-	return pick(hud, obstacles, size, if #clear > 0 then clear else fewestAny)
+	return (pick(hud, obstacles, size, if #clear > 0 then clear else fewestAny))
 end
 
 -- The guide's arrow at a slot has its place before the card, which goes to the nearest of its places that is clear of it.
@@ -351,7 +355,7 @@ function CardSpot.beside(hud: Hud, size: Point, point: Point): Spot
 		return distance(a) < distance(b)
 	end)
 	table.move(slid, 1, #slid, #places + 1, places)
-	return pick(hud, obstacles, size, places)
+	return (pick(hud, obstacles, size, places))
 end
 
 -- How far down and to the right of the pointer the card sits, outside build mode.
@@ -414,7 +418,7 @@ function CardSpot.pointer(hud: Hud, size: Point, point: Point): Spot
 	local left = math.clamp(point.x + CardSpot.POINTER.x, edge, math.max(edge, hud.screen.x - edge - size.x))
 	local top = math.clamp(point.y + CardSpot.POINTER.y, topmost, math.max(topmost, hud.screen.y - edge - size.y))
 	local below: { Rect } = {}
-	for _, one in { placed.bar, placed.tools } :: { Rect? } do
+	for _, one in { placed.bar, placed.tools, hud.picker } :: { Rect? } do
 		if one then
 			table.insert(below, one)
 		end

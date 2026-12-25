@@ -11,7 +11,10 @@ local Cues = require("../play/Cues")
 local Net = require(ReplicatedStorage.Net)
 local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
 local Orders = require(script.Parent.Orders)
+local Pacer = require(ReplicatedStorage.Shared.util.Pacer)
 local Reasons = require(script.Parent.Reasons)
+local RebuildPlans = require(ReplicatedStorage.Shared.rules.RebuildPlans)
+local Refusal = require("../state/Refusal")
 local Store = require("../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Text = require(ReplicatedStorage.Shared.util.Text)
@@ -20,9 +23,12 @@ local Wire = require(ReplicatedStorage.Shared.net.Wire)
 local Rebuild = {}
 
 local CHECK_SECONDS = 0.5
+-- The most of a frame that working out a rebuild takes, give or take a step of it.
+local WORK_SECONDS = 0.003
 
 local wire = Wire.new(Content)
 local saved: Blueprints.Saved = {}
+local plans = RebuildPlans.new(saved)
 
 -- Puts a flat list of buildings into floors.
 local function byFloor(layout: { any }): Blueprints.Saved
@@ -41,26 +47,81 @@ local function byFloor(layout: { any }): Blueprints.Saved
 	return floors
 end
 
-local function check()
-	local preview = Orders.preview()
+-- The floor the player stands on, if it can be built again.
+local function floorNow(): number?
 	local _, floor = Aim.standing()
 	local list = if floor then saved[floor] else nil
-	if not Store.buildActive() or preview == nil or floor == nil or list == nil or #list == 0 then
-		Store.setRebuild(nil)
-		return
-	end
-	local plan = Blueprints.rebuild(preview.placement, saved, floor, preview:owned(), Store.upgrades(), Store.cash())
-	if #plan.commands == 0 and plan.next == nil then
-		Store.setRebuild(nil)
-		return
-	end
-	Store.setRebuild({ floor = floor, price = plan.price, changes = #plan.commands, left = plan.left })
+	return if Store.buildActive() and list and #list > 0 then floor else nil
 end
 
--- Asks the server to build the floor again, as far as there's cash for.
+local function check()
+	local preview, floor = Orders.preview(), floorNow()
+	if preview == nil or floor == nil then
+		Store.setRebuild(nil)
+		return
+	end
+	local rebuild = Store.rebuild()
+	if rebuild and rebuild.floor ~= floor then
+		Store.setRebuild(nil)
+	end
+	local now = {
+		view = preview.placement,
+		owned = preview:owned(),
+		levels = Store.upgrades(),
+		recipes = Store.recipes(),
+	}
+	local from = plans
+	local plan = plans:plan(now, floor, Store.cash() - Orders.owed(), Pacer.new(WORK_SECONDS))
+	if floorNow() ~= floor or plans ~= from then
+		-- They went somewhere else while it was being worked out.
+		return
+	elseif #plan.commands == 0 and plan.next == nil and plan.waitsFor == nil then
+		Store.setRebuild(nil)
+		return
+	end
+	local isWaiting = #plan.commands == 0
+	Store.setRebuild({
+		floor = floor,
+		price = plan.price,
+		changes = #plan.commands,
+		left = plan.left,
+		next = if isWaiting then plan.next else nil,
+		waitsFor = if isWaiting then plan.waitsFor else nil,
+	})
+end
+
+-- Says how much cash is missing for the next part, until there is enough.
+local function sayMissing(missing: number)
+	local price = Store.cash() + missing
+	Cues.play("Refused")
+	Store.toast(
+		Text.fill(Strings.build.rebuild.cantAfford, { cash = NumberFormat.cash(missing) }),
+		"warning",
+		"coin",
+		nil,
+		Refusal.tooDear(Store.cash, function(): boolean
+			return Store.cash() >= price
+		end)
+	)
+end
+
+local function sayWaits(floor: number)
+	Cues.play("Refused")
+	Store.toast(Text.fill(Strings.build.rebuild.waits, { floor = floor }), "warning", "copy")
+end
+
+-- Asks the server to build the floor again, as far as there's cash for. Says why not when there is nothing to ask for.
 function Rebuild.request()
 	local rebuild = Store.rebuild()
-	if rebuild then
+	if rebuild == nil then
+		return
+	end
+	local missing = if rebuild.next then rebuild.next - (Store.cash() - Orders.owed()) else 0
+	if missing > 0 then
+		sayMissing(missing)
+	elseif rebuild.waitsFor then
+		sayWaits(rebuild.waitsFor)
+	else
 		Net.RebuildFloor.fire({ floor = rebuild.floor })
 	end
 end
@@ -82,8 +143,9 @@ local function hearResult(message: any)
 			"copy"
 		)
 	elseif message.reason == "CannotAfford" then
-		Cues.play("Refused")
-		Store.toast(words.cantAfford, "warning", "coin")
+		sayMissing(message.cash)
+	elseif message.reason == "Waits" then
+		sayWaits(message.changes)
 	elseif message.reason == "Nothing" then
 		Store.toast(words.nothing, "info", "check")
 	else
@@ -96,6 +158,7 @@ end
 function Rebuild.start()
 	Net.Blueprints.on(function(message)
 		saved = byFloor(wire:unpackLayout(message.layout))
+		plans = RebuildPlans.new(saved)
 	end)
 	Net.RebuildResult.on(hearResult)
 	task.spawn(function()

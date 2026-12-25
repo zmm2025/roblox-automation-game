@@ -21,13 +21,13 @@ local DepthGauge = require("./DepthGauge")
 local EventChip = require("./EventChip")
 local FuelHint = require("./FuelHint")
 local Guide = require("../../guide/Guide")
+local Hints = require("../../input/Hints")
 local HudLayout = require("../HudLayout")
 local IconButton = require("../components/IconButton")
 local KeyHint = require("../components/KeyHint")
 local Lane = require("./Lane")
 local LayersPanel = require("./LayersPanel")
 local Motion = require("../Motion")
-local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
 local New = require("../New")
 local OrderCard = require("./OrderCard")
 local OrderSlim = require("./OrderSlim")
@@ -35,12 +35,11 @@ local Placed = require("./Placed")
 local PowerMeter = require("./PowerMeter")
 local RecipeBook = require(ReplicatedStorage.Shared.rules.RecipeBook)
 local Rail = require("./Rail")
+local RebuildLabel = require("./RebuildLabel")
 local RushCard = require("./RushCard")
 local RushSlim = require("./RushSlim")
-local Settings = require(ReplicatedStorage.Shared.rules.Settings)
 local Store = require("../../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
-local Text = require(ReplicatedStorage.Shared.util.Text)
 local Theme = require("../Theme")
 local TopRow = require("../TopRow")
 local Vide = require(ReplicatedStorage.Packages.Vide)
@@ -124,6 +123,14 @@ local function Layout(compact: boolean): any
 	end)
 	-- For the pointers at the edge of the screen, which keep under the row.
 	Vide.effect(function()
+		local all = {}
+		for _, chip in chips() do
+			table.insert(
+				all,
+				{ left = chip.x, top = chip.y, right = chip.x + chip.width, bottom = chip.y + chip.height }
+			)
+		end
+		Placed.chips(all)
 		Placed.chipsFoot(TopRow.bottom(chips()))
 	end)
 	-- While a screen is open, the guide's line or a toast goes where the row of chips is: the row is hidden then, so that
@@ -409,35 +416,29 @@ local function Layout(compact: boolean): any
 			Name = "Rebuild",
 			label = function()
 				local rebuild = Store.rebuild()
-				local price = if rebuild then math.max(rebuild.price, 0) else 0
-				if rebuild and rebuild.left > 0 then
-					-- Only part of it can be paid for now, such as the free belts: say what the rest will cost.
-					return Text.fill(
-						Strings.build.rebuild.partial,
-						{ cash = NumberFormat.cash(price), left = NumberFormat.cash(rebuild.left) }
-					)
-				end
-				return Text.fill(Strings.build.rebuild.price, { cash = NumberFormat.cash(price) })
+				return if rebuild then RebuildLabel(rebuild) else ""
 			end,
 			icon = "copy",
 			kind = "primary",
 			breathe = function()
 				local rebuild = Store.rebuild()
-				return rebuild ~= nil and rebuild.price <= Store.cash()
+				return rebuild ~= nil and rebuild.changes > 0 and rebuild.price <= Store.cash()
 			end,
+			-- Grey while there's nothing it could do yet. Pressing it says what is missing.
+			disabled = function()
+				local rebuild = Store.rebuild()
+				return rebuild ~= nil and rebuild.changes == 0
+			end,
+			onRefused = BuildMode.rebuild,
 			textSize = if compact then 16 else 24,
-			Visible = function()
-				local target = Store.buildTarget()
-				local picking = target ~= nil and Settings.isConfigurable(target.typeId)
-				return Store.buildActive() and Store.rebuild() ~= nil and not picking
-			end,
+			Visible = Placed.rebuildShown,
 			AnchorPoint = Vector2.new(0.5, 1),
 			Position = overBar,
-			Size = UDim2.fromOffset(if compact then 220 else 320, if compact then 46 else 66),
+			Size = UDim2.fromOffset(look.rebuild.width, look.rebuild.height),
 			onActivated = BuildMode.rebuild,
 		}),
 
-		BuildButtons.View({ compact = compact, margin = look.margin }),
+		BuildButtons.View({ compact = compact }),
 		BuildCursor(),
 	})
 end
@@ -446,21 +447,44 @@ return function(): any
 	-- Words floating in the world aren't drawn under the HUD: see HudLayout.keepOut.
 	Vide.effect(function()
 		if Store.hudAway() then
-			WorldLabels.setKeepOut({})
+			WorldLabels.setKeepOut({}, {}, nil)
 			return
 		end
-		local now = Placed.now()
-		local scale, size, strip = Viewport.scale(), Viewport.size(), Viewport.strip()
-		local areas = {}
-		for _, rect in HudLayout.keepOut(now, size.X, strip, Store.buildActive()) do
-			table.insert(areas, {
-				left = rect.left * scale,
-				top = rect.top * scale,
-				right = rect.right * scale,
-				bottom = rect.bottom * scale,
-			})
+		local size, compact, building = Viewport.size(), Viewport.compact(), Store.buildActive()
+		local scale, from = Viewport.scale(), Viewport.origin()
+		local function pixels(rect: HudLayout.Rect): HudLayout.Rect
+			return {
+				left = from.X + rect.left * scale,
+				top = from.Y + rect.top * scale,
+				right = from.X + rect.right * scale,
+				bottom = from.Y + rect.bottom * scale,
+			}
 		end
-		WorldLabels.setKeepOut(areas)
+		local areas = {}
+		local out = HudLayout.keepOut(Placed.now(), {
+			compact = compact,
+			width = size.X,
+			height = size.Y,
+			strip = Viewport.strip(),
+			building = building,
+			touch = Store.inputMode() == "touch",
+			jump = Placed.jump(),
+			holding = Hints.isHolding(),
+			chips = Placed.chips(),
+			layersOpen = Store.layersOpen(),
+			overBar = Placed.picker() or Placed.rebuild(),
+		})
+		for _, rect in out do
+			table.insert(areas, pixels(rect))
+		end
+		-- A button in the world moves aside for what comes and goes at the bottom, and for Roblox's jump button, too.
+		local also = {}
+		for _, rect in { Lane.newCard(size, compact), Placed.jump() } :: { HudLayout.Rect? } do
+			if rect then
+				table.insert(also, pixels(rect))
+			end
+		end
+		WorldLabels.setKeepOut(areas, also, pixels({ left = 0, top = 0, right = size.X, bottom = size.Y }))
 	end)
 	return New("Frame")({
 		Name = "All",

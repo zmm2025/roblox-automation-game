@@ -64,6 +64,7 @@ local RUSHES = {
 -- The most room the guide's line has, and more words than fit it.
 local LONGEST = string.rep("Place a Crafter to make Solar Crown ", 3)
 -- As long as a tip gets, and what the arrow at the edge of the screen says.
+local REBUILD = { floor = 1, price = 1000, changes = 20, left = 0 }
 local TIP = "Add a second Crystal Synthesizer"
 local LABEL = "Rock this way"
 -- The card of the part in hand, with every line, as drawn on each layout: see CardSpot.spec.
@@ -87,6 +88,8 @@ type State = {
 	tip: boolean,
 	-- By touch, something in hand: the buttons that place, cancel and turn it are out.
 	holding: boolean,
+	-- The button that builds a floor again, over the build bar.
+	rebuild: boolean,
 }
 
 local function newStage(screen: Screen): any
@@ -155,6 +158,19 @@ local function newStage(screen: Screen): any
 	local buttons: { [string]: Rect } = {}
 	local made: { [string]: any } = {}
 
+	local function corner(state: State): { [string]: Rect }
+		return HudLayout.cornerButtons({
+			compact = compact,
+			width = width,
+			height = height,
+			building = state.building,
+			touch = screen.touch,
+			jump = jump,
+			holding = state.holding,
+		})
+	end
+
+	local laid: State
 	local function lay(state: State): { [string]: Rect }
 		local placed, look = Placed.now(), HudLayout.of(compact)
 		local found: { [string]: Rect } = { gear = placed.gear }
@@ -216,16 +232,12 @@ local function newStage(screen: Screen): any
 					)
 				end
 			end
-			if jump and state.holding then
-				-- See BuildButtons.
-				local small = math.floor(look.hammer * 0.94)
-				local gap = if compact then 10 else 16
-				local middle = (jump.left + jump.right) / 2
-				local first, second = jump.top - gap - small, jump.top - 2 * (gap + small)
-				found.place = rect(middle - small / 2, first, small, small)
-				found.cancel = rect(jump.left - gap - look.hammer / 2 - small / 2, first, small, small)
-				found.rotate = rect(middle - small / 2, second, small, small)
+			for name, at in corner(state) do
+				if name ~= "hammer" then
+					found[string.lower(name)] = at
+				end
 			end
+			found.rebuild = Placed.rebuild() :: Rect
 		end
 		-- The event's chip along the top, with Home at its end.
 		local chip = HudLayout.placeChips(compact, width, placed, {
@@ -244,7 +256,9 @@ local function newStage(screen: Screen): any
 
 	-- Puts the HUD in a state.
 	function stage.set(state: State, anchor: string?)
+		laid = state
 		Store.buildActive(state.building)
+		Store.rebuild(if state.rebuild then REBUILD else nil)
 		Store.order(GOALS[if state.long then 2 else 1])
 		Store.rush(if state.rush then RUSHES[if state.long then 2 else 1] else nil)
 		Store.buildTarget(
@@ -297,7 +311,15 @@ local function newStage(screen: Screen): any
 	-- Puts the card of the part in hand where build/Inspect does, clear of a ghost in the middle, and gives its place.
 	function stage.card(): Rect
 		local size = if compact then CARD.compact else CARD.regular
-		local laid = Lane.newCard(Viewport.size(), compact)
+		local extra: { Rect } = {}
+		for _, one in { Lane.newCard(Viewport.size(), compact), Placed.rebuild() } :: { Rect? } do
+			if one then
+				table.insert(extra, one)
+			end
+		end
+		for _, one in corner(laid) do
+			table.insert(extra, one)
+		end
 		local middle = { x = width / 2, y = height * 0.6 }
 		local spot = CardSpot.building({
 			placed = Placed.now(),
@@ -305,7 +327,7 @@ local function newStage(screen: Screen): any
 			compact = compact,
 			laneWidth = Lane.layout().width,
 			jump = jump,
-			extra = if laid then { laid } else {},
+			extra = extra,
 			picker = Placed.picker(),
 			arrow = Placed.arrow,
 		}, size, if compact then rect(middle.x - 20, middle.y - 20, 40, 40) else nil)
@@ -403,8 +425,14 @@ local function statesOf(longest: boolean): { State }
 			for _, long in (if longest then { true } else { false, true }) :: { boolean } do
 				for _, rush in { false, true } do
 					for _, banner in { false, true } do
-						for _, tip in { false, true } do
+						for _, more in { "", "tip", "rebuild", "tip rebuild" } do
+							local rebuild = string.find(more, "rebuild") ~= nil
+							if rebuild and (not building or picked ~= "none") then
+								continue
+							end
+							local tip = string.find(more, "tip") ~= nil
 							table.insert(states, {
+								rebuild = rebuild,
 								building = building,
 								long = long,
 								rush = rush,
@@ -424,7 +452,7 @@ end
 
 local function describeState(state: State): string
 	local words = {}
-	for _, name in { "building", "long", "rush", "banner", "tip", "holding" } do
+	for _, name in { "building", "long", "rush", "banner", "tip", "holding", "rebuild" } do
 		if (state :: any)[name] then
 			table.insert(words, name)
 		end

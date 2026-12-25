@@ -41,11 +41,16 @@ RecoreService.Reason = table.freeze({
 	NoBlueprint = "NoBlueprint",
 	-- The floor is built already.
 	Nothing = "Nothing",
+	-- There isn't enough cash for any of it.
 	CannotAfford = "CannotAfford",
+	-- What is left of it waits for another floor.
+	Waits = "Waits",
 })
 
 local wire = Wire.new(Content)
 local limits: { [Player]: TokenBucket.TokenBucket } = {}
+-- Whose rebuild is being worked out.
+local busy: { [Player]: boolean } = {}
 
 -- A player's blueprints, by floor.
 local function savedOf(data: PlayerData.Data): Blueprints.Saved
@@ -122,9 +127,7 @@ function RecoreService.recore(player: Player): number?
 	return shards
 end
 
--- Builds as much of a floor's blueprint as a player can pay for. Returns a Reason, how many buildings it put down
--- or upgraded, and what they cost. Clearing one out of the way, or setting a filter or a channel, isn't one more.
-function RecoreService.rebuild(player: Player, floor: number): (string, number, number)
+local function rebuild(player: Player, floor: number): (string, number, number)
 	local Reason = RecoreService.Reason
 	local data, plotIndex = PlayerData.get(player), PlotService.getPlot(player)
 	if data == nil or plotIndex == nil then
@@ -134,19 +137,40 @@ function RecoreService.rebuild(player: Player, floor: number): (string, number, 
 	if saved[floor] == nil or #saved[floor] == 0 then
 		return Reason.NoBlueprint, 0, 0
 	end
-	local plan = SimService.planRebuild(plotIndex, saved, floor, data.upgrades, data.wallet.cash)
-	if plan == nil or #plan.commands == 0 then
-		return if plan and plan.next then Reason.CannotAfford else Reason.Nothing, 0, 0
+	local blueprints = data.blueprints
+	local plan = SimService.planRebuild(plotIndex, saved, floor, data.upgrades, data.progress.recipes, data.wallet.cash)
+	if plan == nil or PlayerData.get(player) ~= data or data.blueprints ~= blueprints then
+		-- They left, or did a Recore, while it was being worked out.
+		return Reason.Nothing, 0, 0
+	elseif #plan.commands > 0 then
+		local reason = SimService.requestFor(player, plotIndex, plan.commands)
+		if reason == Reason.Ok then
+			return reason, plan.built, plan.price
+		end
+		return reason, 0, math.max(plan.price - data.wallet.cash, 0)
+	elseif plan.next then
+		return Reason.CannotAfford, 0, math.max(plan.next - data.wallet.cash, 0)
+	elseif plan.waitsFor then
+		return Reason.Waits, plan.waitsFor, 0
 	end
-	local reason = SimService.requestFor(player, plotIndex, plan.commands)
-	if reason ~= Reason.Ok then
-		return reason, 0, 0
+	return Reason.Nothing, 0, 0
+end
+
+-- Builds as much of a floor's blueprint as a player can pay for. Returns a Reason, how many buildings it put down
+-- or upgraded, and what they cost. Clearing one out of the way, or setting a filter or a channel, isn't one more. With
+-- CannotAfford, the cost is how much is missing for the next part of it, and with Waits, the count is the floor it
+-- waits for. May take a few frames.
+function RecoreService.rebuild(player: Player, floor: number): (string, number, number)
+	if busy[player] then
+		return RecoreService.Reason.RateLimited, 0, 0
 	end
-	if plan.built == 0 and plan.next then
-		-- What was in the way is gone, but there's no cash for anything in its place.
-		return Reason.CannotAfford, 0, 0
+	busy[player] = true
+	local ok, reason, count, cash = pcall(rebuild, player, floor)
+	busy[player] = nil
+	if not ok then
+		error(reason, 0)
 	end
-	return Reason.Ok, plan.built, plan.price
+	return reason, count, cash
 end
 
 local function answerRebuild(player: Player, floor: number)

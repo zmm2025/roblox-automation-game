@@ -125,8 +125,13 @@ function Draft.count(self: Draft, typeId: string, floor: number): number
 	return floors and floors[floor] or 0
 end
 
--- Puts something on every cell a building covers.
-local function cover(self: Draft, info: Info, value: any)
+-- Puts a building on every cell it covers, as it would be in the simulation, or with no id takes it off them.
+local function cover(self: Draft, info: Info, id: number?)
+	local value: any = false
+	if id then
+		value = table.clone(info)
+		value.id = id
+	end
 	local view = self.view
 	local def = view.catalog.byId[info.typeId]
 	local width, depth = Grid.size(def.width, def.depth, info.rot)
@@ -164,7 +169,7 @@ local function place(self: Draft, command: Types.LayoutBuilding): string
 		tier = tier,
 		config = config,
 	}
-	cover(self, info, { id = self.nextId })
+	cover(self, info, self.nextId)
 	self.nextId -= 1
 	count(self, info.typeId, info.floor, 1)
 	return Reason.Ok
@@ -179,8 +184,8 @@ local function resettle(self: Draft, id: number, before: Info, after: Info): str
 	elseif after.floor ~= before.floor and (self.total[after.floor] or 0) >= self.floorCap then
 		return FLOOR_FULL
 	end
-	cover(self, before, false)
-	cover(self, after, { id = id })
+	cover(self, before)
+	cover(self, after, id)
 	if after.floor ~= before.floor then
 		count(self, before.typeId, before.floor, -1)
 		count(self, after.typeId, after.floor, 1)
@@ -211,7 +216,7 @@ local function unlockFloor(self: Draft, floor: number): string
 		local cells = {}
 		for z = core.z, core.z + core.depth - 1 do
 			for x = core.x, core.x + core.width - 1 do
-				cells[Grid.cell(x, z)] = { id = -index }
+				cells[Grid.cell(x, z)] = { id = -index, typeId = view.catalog.core.id }
 			end
 		end
 		set(self, view.grid, index, cells)
@@ -251,7 +256,7 @@ local function change(self: Draft, command: Types.Command): string
 		return Reason.Ok
 	end
 	if command.kind == "Remove" then
-		cover(self, before, false)
+		cover(self, before)
 		count(self, before.typeId, before.floor, -1)
 		set(self, self.changed, command.id, false)
 		return Reason.Ok
@@ -276,6 +281,7 @@ local function change(self: Draft, command: Types.Command): string
 		end
 		after.tier = command.tier
 	end
+	cover(self, after, command.id)
 	set(self, self.changed, command.id, after)
 	return Reason.Ok
 end

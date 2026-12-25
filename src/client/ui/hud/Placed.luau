@@ -20,6 +20,9 @@ local Placed = {}
 -- How far down the row of chips along the top reaches now: Hud, which places them, says.
 Placed.chipsFoot = Vide.source(0)
 
+-- Where those chips are now: Hud says that too.
+Placed.chips = Vide.source({} :: { HudLayout.Rect })
+
 -- How wide the guide's line under the quest card is with the words it has now: GuideView says.
 Placed.guideWidth = Vide.source(nil :: number?)
 
@@ -44,9 +47,16 @@ function Placed.guideShown(): boolean
 	return Store.guide() ~= nil and Store.screen() == nil and Store.cinematic() == nil and not Store.finding()
 end
 
+-- Roblox's jump button, if there is one.
+function Placed.jump(): HudLayout.Rect?
+	local jump = Viewport.jumpButton()
+	return if jump
+		then { left = jump.left, top = jump.top, right = jump.left + jump.width, bottom = jump.top + jump.height }
+		else nil
+end
+
 function Placed.now(): HudLayout.Placed
 	local size = Viewport.size()
-	local jump = Viewport.jumpButton()
 	return HudLayout.place({
 		compact = Viewport.compact(),
 		width = size.X,
@@ -58,9 +68,7 @@ function Placed.now(): HudLayout.Placed
 		rush = Store.rush() ~= nil,
 		building = Store.buildActive(),
 		touch = Store.inputMode() == "touch",
-		jump = if jump
-			then { left = jump.left, top = jump.top, right = jump.left + jump.width, bottom = jump.top + jump.height }
-			else nil,
+		jump = Placed.jump(),
 		railButtons = Rail.count(),
 		cardWidth = if Viewport.compact() then CardGoals.needed(Store.buildActive()) else nil,
 		devTab = Viewport.devTab(),
@@ -74,15 +82,8 @@ end
 
 -- Where the drawn Done button starts, in design pixels.
 local function doneLeft(): number
-	local size, jump, compact = Viewport.size(), Viewport.jumpButton(), Viewport.compact()
-	local done = HudLayout.hammer(
-		compact,
-		size.X,
-		size.Y,
-		if jump
-			then { left = jump.left, top = jump.top, right = jump.left + jump.width, bottom = jump.top + jump.height }
-			else nil
-	)
+	local size, compact = Viewport.size(), Viewport.compact()
+	local done = HudLayout.hammer(compact, size.X, size.Y, Placed.jump())
 	return done.right - HudLayout.of(compact).hammer
 end
 
@@ -111,9 +112,9 @@ function Placed.picker(): HudLayout.Rect?
 	return HudLayout.picker(Placed.now(), doneLeft(), PickerLayout.size(Viewport.compact(), colours))
 end
 
--- Which of its places (see HudLayout.arrowPlaces) the guide's arrow at a button has now, if any. `buttons` is everything else that can be pressed (see
--- TouchArea.others). The whole of a picker counts, not only its choices, and so do a banner's words. A part's card
--- doesn't, with the buttons on it: it is the card that moves, where it can.
+-- Which of its places (see HudLayout.arrowPlaces) the guide's arrow at a button has now, if any. `buttons` is everything
+-- else that can be pressed (see TouchArea.others). The whole of a picker counts, not only its choices, and so do a
+-- banner's words. A part's card doesn't, with the buttons on it: it is the card that moves, where it can.
 function Placed.arrowFor(places: { HudLayout.Arrow }, buttons: { HudLayout.Rect }): HudLayout.Arrow?
 	local card = Placed.card
 	local others: { HudLayout.Rect } = {}
@@ -130,6 +131,21 @@ function Placed.arrowFor(places: { HudLayout.Arrow }, buttons: { HudLayout.Rect 
 	return HudLayout.arrowFor(places, others)
 end
 
+-- Whether the button that builds a floor again shows, over the build bar.
+function Placed.rebuildShown(): boolean
+	return Store.buildActive() and Store.rebuild() ~= nil and Placed.pickerKind() == nil
+end
+
+-- Where that button is, while it shows: for what must keep clear of it.
+function Placed.rebuild(): HudLayout.Rect?
+	if not Placed.rebuildShown() then
+		return nil
+	end
+	local size, compact = Viewport.size(), Viewport.compact()
+	local button = HudLayout.of(compact).rebuild
+	return HudLayout.overBar(compact, { width = size.X, height = size.Y }, button.width, button.height)
+end
+
 -- Where a pointer at the edge of the screen may go now, in design pixels: see EdgeAim.clearOf. Every pointer there asks
 -- this, so that they all keep clear of the same things: anything new that opens over the HUD goes in `up` here. `taken`
 -- has the pointers that go first.
@@ -142,12 +158,10 @@ function Placed.free(gap: number, half: number, taken: { EdgeAim.Taken }?): Edge
 	end
 	local size = Viewport.size()
 	local building = Store.buildActive()
-	local jump = Viewport.jumpButton()
+	local jump = Placed.jump()
 	local buttons: { left: number, top: number }? = nil
 	if building and jump and Store.inputMode() == "touch" then
-		local box =
-			{ left = jump.left, top = jump.top, right = jump.left + jump.width, bottom = jump.top + jump.height }
-		local hammer = HudLayout.hammer(Viewport.compact(), size.X, size.Y, box)
+		local hammer = HudLayout.hammer(Viewport.compact(), size.X, size.Y, jump)
 		buttons = { left = hammer.left, top = now.lane.bottom }
 	end
 	return EdgeAim.clearOf(now, {
@@ -159,7 +173,7 @@ function Placed.free(gap: number, half: number, taken: { EdgeAim.Taken }?): Edge
 		taken = taken,
 		guideWidth = Placed.guideWidth(),
 		buttons = buttons,
-		up = { layers, Placed.picker(), Placed.card } :: { HudLayout.Rect? },
+		up = { layers, Placed.picker(), Placed.rebuild(), Placed.card } :: { HudLayout.Rect? },
 	}, gap, half)
 end
 
