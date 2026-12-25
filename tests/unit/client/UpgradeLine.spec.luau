@@ -25,7 +25,7 @@ local BODY: FontWidths = {
 	line = 1260,
 	[" "] = 250, ["0"] = 660, ["1"] = 436, ["2"] = 601, ["3"] = 593, ["4"] = 645, ["5"] = 610, ["6"] = 627, ["7"] = 546,
 	["8"] = 651, ["9"] = 627, ["%"] = 929, ["+"] = 526, ["/"] = 447, ["→"] = 730, U = 705, c = 542, e = 581, f = 433,
-	h = 620, i = 284, k = 571, l = 284, m = 898, n = 620, o = 601, r = 436, s = 510, t = 422,
+	[","] = 284, h = 620, i = 284, k = 571, l = 284, m = 898, n = 620, o = 601, r = 436, s = 510, t = 422,
 }
 -- stylua: ignore
 local DISPLAY: FontWidths = {
@@ -69,18 +69,20 @@ local function everyButton(): { Button }
 			end
 			for tier = 1, #def.tiers - 1 do
 				local price = Quote.upgrade({ typeId = def.id, floor = floor, tier = tier })
-				for _, isUnlocked in { true, false } do
-					local offer = UpgradeOffer.of({
-						typeId = def.id,
-						tier = tier,
-						levels = #def.tiers,
-						price = price,
-						nextUnlocked = isUnlocked,
-						cash = price or 0,
-					})
-					if offer then
-						local line = if isUnlocked then offer.gives else offer.why
-						table.insert(list, { price = NumberFormat.cash(offer.price), line = line })
+				-- At the usual speed, and at the most there is.
+				for _, speed in { 1000, 8000 } do
+					for _, isUnlocked in { true, false } do
+						local offer = UpgradeOffer.of({
+							now = { typeId = def.id, tier = tier, speed = speed },
+							levels = #def.tiers,
+							price = price,
+							nextUnlocked = isUnlocked,
+							cash = price or 0,
+						})
+						if offer then
+							local line = if isUnlocked then offer.gives else offer.why
+							table.insert(list, { price = NumberFormat.cash(offer.price), line = line })
+						end
 					end
 				end
 			end

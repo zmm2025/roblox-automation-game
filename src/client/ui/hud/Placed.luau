@@ -146,6 +146,12 @@ function Placed.rebuild(): HudLayout.Rect?
 	return HudLayout.overBar(compact, { width = size.X, height = size.Y }, button.width, button.height)
 end
 
+-- What is open over the build bar now, if anything: a picker's choices, or the button that builds a floor again. The
+-- notices stand over it, so that none covers it or takes its presses.
+function Placed.overBar(): HudLayout.Rect?
+	return Placed.picker() or Placed.rebuild()
+end
+
 -- Where a pointer at the edge of the screen may go now, in design pixels: see EdgeAim.clearOf. Every pointer there asks
 -- this, so that they all keep clear of the same things: anything new that opens over the HUD goes in `up` here. `taken`
 -- has the pointers that go first.
@@ -173,7 +179,7 @@ function Placed.free(gap: number, half: number, taken: { EdgeAim.Taken }?): Edge
 		taken = taken,
 		guideWidth = Placed.guideWidth(),
 		buttons = buttons,
-		up = { layers, Placed.picker(), Placed.rebuild(), Placed.card } :: { HudLayout.Rect? },
+		up = { layers, Placed.overBar(), Placed.card } :: { HudLayout.Rect? },
 	}, gap, half)
 end
 

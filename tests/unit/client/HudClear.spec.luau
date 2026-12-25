@@ -425,18 +425,19 @@ local function statesOf(longest: boolean): { State }
 			local mores: { string } = { "", "tip" }
 			if building and picked == "none" then
 				table.insert(mores, "rebuild")
+				table.insert(mores, "tip rebuild")
 			end
 			for _, long in (if longest then { true } else { false, true }) :: { boolean } do
 				for _, rush in { false, true } do
 					for _, banner in { false, true } do
 						for _, more in mores do
 							table.insert(states, {
-								rebuild = more == "rebuild",
+								rebuild = string.find(more, "rebuild") ~= nil,
 								building = building,
 								long = long,
 								rush = rush,
 								banner = banner,
-								tip = more == "tip",
+								tip = string.find(more, "tip") ~= nil,
 								picked = if picked == "none" then nil else picked,
 								holding = building and picked == "none" and more ~= "",
 							})

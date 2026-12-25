@@ -61,11 +61,14 @@ local function start(): any
 		-- Where a notice is, while one is up.
 		notice = nil,
 		panel = nil,
+		-- Which card has the notices' place: "moment" is the big one for something new.
+		newThing = nil,
 	}
 	local clock = 100
 	local step: () -> ()
 	local pressed: { [string]: () -> () } = {}
 	local card: () -> any
+	local offer: () -> any
 	-- Whether clicks stop at the card.
 	local solid: () -> boolean
 	local aside: () -> boolean
@@ -250,14 +253,14 @@ local function start(): any
 		["src/client/ui/components/ScalingRoot.luau"] = nothing,
 		["src/client/ui/hud/InspectCard.luau"] = function(
 			says: () -> any,
-			_,
+			sells: () -> any,
 			_,
 			_,
 			_,
 			isAside: () -> boolean,
 			isSolid: () -> boolean
 		): any
-			card, aside, solid = says, isAside, isSolid
+			card, offer, aside, solid = says, sells, isAside, isSolid
 			return frame
 		end,
 		["src/client/ui/hud/Lane.luau"] = {
@@ -265,6 +268,9 @@ local function start(): any
 			COMPACT = { width = 220 },
 			newCard = function()
 				return self.notice
+			end,
+			cardKind = function()
+				return self.newThing
 			end,
 		},
 		["Packages/Vide.lua"] = {
@@ -424,6 +430,20 @@ local function start(): any
 		local says = card()
 		return if says then says.tag else nil
 	end
+	-- What it makes a minute, and what its Upgrade button says that would change.
+	function self.rates(): (string, string)
+		for _, line in card().lines do
+			local out = if line.flow then line.flow.outputs[1] else nil
+			if out and out.count then
+				return out.text, offer().gives
+			end
+		end
+		error("no rate")
+	end
+	-- The plot sped up, as by an overcharge, in permille.
+	function self.speedUp(permille: number)
+		run({ kind = "SetSpeed", permille = permille })
+	end
 	-- How many lines it has under the name.
 	function self.lines(): number
 		return #card().lines
@@ -478,6 +498,32 @@ describe("The inspect card, with the mouse at rest on a machine", function()
 		expect(game.watch(2)).toBe("Forge")
 		expect(game.upgrades).toBe(2)
 		expect(game.buildOpened).toBe(0)
+	end)
+
+	it("stays away while the card for something new is up, and comes up once that has gone", function()
+		local game = start()
+		game.point(ON_FORGE)
+		expect(game.watch(1)).toBe("Forge")
+		game.newThing = "moment"
+		expect(game.watch(3)).toBe("nothing")
+		-- With no card there is no button, so its key does nothing.
+		game.press("UpgradeHere")
+		expect(game.upgrades).toBe(0)
+		game.newThing = nil
+		expect(game.watch(0.1)).toBe("Forge")
+		-- A find's card is small and to the side of nothing: only the big one sends it away.
+		game.newThing = "summary"
+		expect(game.watch(1)).toBe("Forge")
+	end)
+
+	it("says the rate it runs at now on its Upgrade button too, while something speeds the plot up", function()
+		local game = start()
+		game.point(ON_FORGE)
+		game.watch(1)
+		expect({ game.rates() }).toEqual({ "60/min", "60 → 120/min" })
+		game.speedUp(1700)
+		game.watch(1)
+		expect({ game.rates() }).toEqual({ "102/min", "102 → 204/min" })
 	end)
 
 	it("lets go of a machine being upgraded once the mouse leaves it", function()
