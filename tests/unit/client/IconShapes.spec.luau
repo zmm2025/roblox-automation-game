@@ -15,6 +15,9 @@ local PATH = "src/client/ui/Icons.luau"
 local Icons =
 	luau.load(fs.readFile(PATH), { debugName = PATH, environment = { Color3 = (roblox :: any).Color3 } })() :: any
 
+local ATLAS = "src/shared/content/IconAtlas.luau"
+local IconAtlas = luau.load(fs.readFile(ATLAS), { debugName = ATLAS })() :: any
+
 -- How far, in the canvas's units, the middle of what an icon draws may be from the canvas's middle.
 local CENTRE_SLACK = 2
 -- Icons that are only a glyph of the display font, whose drawn box only Studio can measure. Each has art that is
@@ -90,4 +93,30 @@ it("measures a turned box by its corners", function()
 	local disc = { kind = "box", x = 30, y = 40, width = 20, height = 20, rotation = 33, corner = 0.5, color = nil }
 	local round = Icons.shapeBounds(disc :: any, 3)
 	expect(math.abs(round.left - 17) < 0.001 and math.abs(round.top - 27) < 0.001).toBe(true)
+end)
+
+-- The interface icons drawn from shapes in the game: ones that plain boxes and circles draw well, each looked at big
+-- and at its real size. An arrow or a slant comes out as lumps, so a new icon is drawn as art (assets/icon-art/draw.mjs).
+local SHAPES_WILL_DO = {
+	bar = true, -- only ever a fallback for an item
+	check = true,
+	copy = true,
+	cross = true,
+	friends = true,
+	gear = true,
+	list = true,
+	lock = true,
+	more = true,
+	trash = true,
+}
+
+it("has art for every icon that shapes draw badly", function()
+	local missing = {}
+	for _, name in Icons.names() do
+		local art = Icons.ART[name] or name
+		if IconAtlas[art] == nil and not SHAPES_WILL_DO[name] then
+			table.insert(missing, name)
+		end
+	end
+	expect(table.concat(missing, ", ")).toBe("")
 end)

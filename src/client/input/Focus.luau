@@ -1,6 +1,7 @@
 --!strict
--- A gamepad's way to the HUD's buttons. Select puts Roblox's gamepad selection on the menu down the left edge, at the
--- button of the last menu used, or in build mode on the build bar's More. From there the d-pad and the left stick move
+-- A gamepad's way to the HUD's buttons. Select puts Roblox's gamepad selection on the button the guide points at, so that
+-- A presses it. When it points at none, it goes on the menu down the left edge, at the button of the last menu used, or
+-- in build mode on the build bar's More. From there the d-pad and the left stick move
 -- it to any button on the HUD (the menu, the gear, the quest cards, the layer buttons, the event's Home and Go, the
 -- build bar and its tools), A presses it, and B or Select takes it off again. While it is on, the gamepad's other
 -- buttons do nothing in the world: see Actions.enabled.
@@ -9,6 +10,7 @@ local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 
 local Anchors = require("../ui/Anchors")
+local GuidePoint = require("../ui/GuidePoint")
 local Store = require("../state/Store")
 
 local Focus = {}
@@ -45,8 +47,19 @@ function Focus.isOnHud(object: GuiObject?): boolean
 	return not OWN_SELECTION[root.Name]
 end
 
+-- Whether Select goes to the button at `anchor` when it goes where the guide doesn't say: "menu", or in build mode
+-- "slot8". For the Select keycap on each, which shows only while pressing it does go there.
+function Focus.startsAt(anchor: string): boolean
+	local name = GuidePoint.name()
+	return name == nil or name == anchor or Anchors.get(name) == nil
+end
+
 -- Where the selection starts.
 local function start(): GuiObject?
+	local pointed = GuidePoint.button()
+	if canSelect(pointed) then
+		return pointed
+	end
 	if Store.buildActive() then
 		local more = Anchors.get("slot8")
 		return if canSelect(more) then more else nil

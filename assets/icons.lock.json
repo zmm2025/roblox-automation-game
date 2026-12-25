@@ -109,6 +109,26 @@
 			],
 			"sha256": "0f30cf9f3046a0ca9df34782cdda746d296f238d9658a22ae65b94561fd22a95",
 			"assetId": "86962630815032"
+		},
+		{
+			"icons": [
+				"boost_arrow",
+				"bulb",
+				"hammer",
+				"move",
+				"next",
+				"ore",
+				"pause",
+				"play",
+				"pointer",
+				"rotate",
+				"skip",
+				"trophy",
+				"undo",
+				"upgrade"
+			],
+			"sha256": "7d03d6879efee1f3f3cad3b67ed878cf74d94ff751fd1fe59b45a1acf03f05a9",
+			"assetId": "122783897369597"
 		}
 	]
 }
