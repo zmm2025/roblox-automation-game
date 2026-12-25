@@ -160,13 +160,7 @@ function LayersPanel.View(props: { [any]: any }): any
 
 	-- Anything that takes the screen over closes it, and so does build mode, whose buttons are where it is.
 	Vide.effect(function()
-		if
-			Store.screen() ~= nil
-			or Store.buildActive()
-			or Store.cinematic() ~= nil
-			or Store.reveal() ~= nil
-			or Store.vault() ~= nil
-		then
+		if Store.screen() ~= nil or Store.buildActive() or Store.cinematic() ~= nil or Store.vault() ~= nil then
 			Vide.untrack(function()
 				isOpen(false)
 			end)

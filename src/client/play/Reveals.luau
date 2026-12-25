@@ -102,6 +102,9 @@ local function mayPush(): boolean
 		and Store.screen() == nil
 		and not Store.buildActive()
 		and Store.cinematic() == nil
+		-- Prompts with buttons, such as the Offline Vault's Claim.
+		and Store.vault() == nil
+		and Store.finaleReward() == nil
 		and not LookAt.isPlaying()
 		and os.clock() - lastPush >= PUSH_GAP
 end
@@ -124,9 +127,9 @@ local function follower(plotIndex: number, variant: string, uid: number?, start:
 	end
 end
 
-local function push(follow: () -> Vector3?, seconds: number, wide: boolean?)
+local function push(follow: () -> Vector3?, seconds: number, wide: boolean?, onBack: (() -> ())?)
 	lastPush = os.clock()
-	LookAt.play(follow, seconds, wide)
+	LookAt.play(follow, seconds, wide, onBack)
 end
 
 -- Offers a button to go and look, for when the camera can't go by itself.
@@ -218,7 +221,10 @@ local function playMoment(moment: Moment)
 	if follow and mayPush() then
 		pushed = true
 		-- Further back, so that the find has room around it in the shot.
-		push(follow, BIG_PUSH_SECONDS, true)
+		-- Its words go as the camera comes back, so that nothing is over the HUD once that is up.
+		push(follow, BIG_PUSH_SECONDS, true, function()
+			Store.setReveal(nil)
+		end)
 	end
 	task.delay(HOLD_SECONDS, function()
 		Shake.add(0.7)
@@ -378,10 +384,8 @@ local function step(dt: number)
 	if look then
 		-- Its time starts once it is drawn: after the reveal, and after its find's card and anything else before it. It
 		-- goes too once the find has sold: there is nothing to look at then.
-		local hasPlace = Store.reveal() == nil and Store.noticeSlot() == "look"
-		if
-			NoticeTurn.pass(lookTime, dt, hasPlace, true, Store.reveal() ~= nil) or (look.still and not look.still())
-		then
+		local hasPlace = not Store.finding() and Store.noticeSlot() == "look"
+		if NoticeTurn.pass(lookTime, dt, hasPlace, true, Store.finding()) or (look.still and not look.still()) then
 			Store.setLook(nil)
 			lookFor = nil
 		end

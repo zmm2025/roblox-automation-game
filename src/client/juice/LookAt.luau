@@ -2,7 +2,7 @@
 -- A short push of the camera in towards something, following it as it moves, and back again. A click, a tap, Escape,
 -- Space or a gamepad's confirm or cancel button skips it; walking and turning the camera don't (see SkipPress). A
 -- wide one, for a rare find's reveal, stays further back, so that the thing has room around it and nothing big beside
--- it, such as the Core, fills the shot.
+-- it, such as the Core, fills the shot. The HUD is put away meanwhile (Store.hudAway), and is back once the camera is.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -14,6 +14,7 @@ local Clearing = require(script.Parent.Parent.camera.Clearing)
 local SeeThrough = require(script.Parent.Parent.camera.SeeThrough)
 local SkipPress = require(script.Parent.SkipPress)
 local ShotChoice = require(script.Parent.Parent.camera.ShotChoice)
+local Store = require("../state/Store")
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
 local FrameProbe = require("../FrameProbe")
 
@@ -128,8 +129,9 @@ function LookAt.skip()
 end
 
 -- Pushes in towards wherever `follow` says, for `seconds` all told. `follow` returns nil once it's gone, and the camera
--- stays on where it was last. `wide` stays further back. Returns at once; does nothing if one is playing already.
-function LookAt.play(follow: () -> Vector3?, seconds: number, wide: boolean?)
+-- stays on where it was last. `wide` stays further back, and `onBack` is called as the camera starts to come back.
+-- Returns at once; does nothing if one is playing already.
+function LookAt.play(follow: () -> Vector3?, seconds: number, wide: boolean?, onBack: (() -> ())?)
 	local camera = workspace.CurrentCamera
 	local first = follow()
 	if playing or camera == nil or first == nil then
@@ -143,6 +145,8 @@ function LookAt.play(follow: () -> Vector3?, seconds: number, wide: boolean?)
 	local smoothTarget = first
 	local framing = if wide then WIDE else CLOSE
 	local direction, above = chooseSide(first, from.Position, framing)
+	-- The Look button is there in Build mode too, which goes on afterwards.
+	local wasBuilding = Store.buildActive()
 	local startedAt = os.clock()
 	local hold = math.max(seconds - IN_SECONDS - OUT_SECONDS, 0.2)
 	-- When it began to come back.
@@ -178,6 +182,7 @@ function LookAt.play(follow: () -> Vector3?, seconds: number, wide: boolean?)
 	local died = if humanoid then humanoid.Died:Once(LookAt.skip) else nil
 
 	CameraHold.take("look")
+	Store.looking("there")
 	local function finish()
 		began:Disconnect()
 		ended:Disconnect()
@@ -188,6 +193,7 @@ function LookAt.play(follow: () -> Vector3?, seconds: number, wide: boolean?)
 		fadeCharacter(0)
 		SeeThrough.aim(nil)
 		CameraHold.give("look")
+		Store.looking(nil)
 		playing = false
 	end
 
@@ -205,8 +211,19 @@ function LookAt.play(follow: () -> Vector3?, seconds: number, wide: boolean?)
 			-- Where the camera looks from, close in, on the side chosen at the start.
 			local close = CFrame.lookAt(smoothTarget + direction * framing.near + Vector3.yAxis * above, smoothTarget)
 
-			if leaving == nil and (skipped or now >= IN_SECONDS + hold) then
+			-- What the player opens meanwhile, with a key or a gamepad, is what they want to see: it has the HUD at once.
+			local opened = Store.screen() ~= nil
+				or (Store.buildActive() and not wasBuilding)
+				or Store.cinematic() ~= nil
+			if leaving == nil and (skipped or opened or now >= IN_SECONDS + hold) then
 				leaving = now
+				Store.looking("back")
+				if onBack then
+					onBack()
+				end
+			end
+			if opened then
+				Store.looking(nil)
 			end
 			local amount: number
 			if leaving then
