@@ -107,11 +107,18 @@ local function build(): Folder
 	local made = Instance.new("Folder")
 	made.Name = "Guide"
 
-	-- One continuous bevel follows the HUD pointer. The pivot is the bottom of its tip.
+	-- One continuous bevel follows the HUD pointer. The pivot is the bottom of its tip. Its light and dark sides are in
+	-- its paint, and it gives its own light, so that it is the same gold in every layer: lit by the layer, the gold went
+	-- olive under Glowcap Hollow's green and brown on its shaded side.
 	local model = Instance.new("Model")
 	model.Name = "Arrow"
 	for _, piece in Pieces.of(Visuals.guidePointer) do
 		local part = piece.part:Clone()
+		if piece.role == "Body" then
+			local light = Visuals.guidePointerLight
+			part.Material = Enum.Material.Neon
+			part.Color = Color3.new(part.Color.R * light, part.Color.G * light, part.Color.B * light)
+		end
 		part.Parent = model
 		table.insert(arrow, { part = part, offset = piece.offset, transparency = part.Transparency })
 	end

@@ -612,6 +612,13 @@ return {
 		go_floor = {
 			prompt = "Go to Layer {layer} to make more",
 		},
+		-- In build mode where the layer buttons aren't, as on a phone: Done closes it first. {layer} is where to go.
+		go_floor_building = {
+			prompt = "Go to Layer {layer}: close Build",
+			keyboard = "Go to Layer {layer}: close Build {key}",
+			touch = "Go to Layer {layer}: tap Done",
+			gamepad = "Go to Layer {layer}: close Build {key}",
+		},
 		go_home = {
 			prompt = "Head back to your mine",
 		},

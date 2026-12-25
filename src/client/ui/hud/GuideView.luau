@@ -60,10 +60,19 @@ local GLOW = {
 	outerBright = 0.5,
 	innerFaint = 0.55,
 	innerBright = 0.2,
-	-- A layer button, whose neighbours are close beside it, glows within itself instead: a gold light over its face,
-	-- this see-through, that keeps to its own edges.
-	faceFaint = 0.85,
-	faceBright = 0.55,
+}
+-- A layer button, whose neighbours are close beside it, has a gold ring at its own edge instead: `inside` thick on its
+-- face, under its sign and words, so that nothing on the button to press is any fainter than on the rest, and `outside`
+-- on its outline, short of the button beside it, with the button's lip between them gold as well. A beat takes it from
+-- gold to a deeper one, `deeper` of the way to the lip of a gold button, and it is solid all along: seen through, it went
+-- a drab brown. A dark line within it sets it off from a face that is gold itself, as layer 1's is.
+local RING = {
+	inside = 4,
+	outside = 2,
+	line = 2,
+	deeper = 0.35,
+	-- On the button's face: over its shine, and under what is on it (see Pressable).
+	zIndex = 5,
 }
 -- What the glow leaves between it and the edge of the screen.
 local EDGE_ROOM = 2
@@ -349,7 +358,65 @@ local function Finger(): any
 			}),
 		})
 	end
-	local glowsInside = false
+	-- A layer button's ring: what beats, each with the property that does. Empty for any other glow.
+	type Part = { of: any, property: string }
+	local ring: { Part } = {}
+	local rim: Frame? = nil
+	local function edge(where: Enum.BorderStrokePosition, color: Color3, width: number): UIStroke
+		return New("UIStroke")({
+			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+			BorderStrokePosition = where,
+			Color = color,
+			Thickness = width,
+		})
+	end
+	-- A frame at the button's edge, or `inset` in from it, following its corners.
+	local function framed(name: string, corner: UDim, inset: number, stroke: UIStroke): Frame
+		return New("Frame")({
+			Name = name,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.new(1, -2 * inset, 1, -2 * inset),
+			BackgroundTransparency = 1,
+			New("UICorner")({
+				CornerRadius = if corner.Scale > 0 then corner else UDim.new(0, math.max(corner.Offset - inset, 0)),
+			}),
+			stroke,
+		})
+	end
+	local function ringIn(target: GuiObject): Frame
+		local host, corner = hostOf(target)
+		local face = host:FindFirstChild("Face")
+		local gold, ink = Theme.colors.gold, Theme.colors.ink
+		local onFace = edge(Enum.BorderStrokePosition.Inner, gold, RING.inside)
+		table.insert(ring, { of = onFace, property = "Color" })
+		if face then
+			-- Behind the face: its lip, and the outline.
+			local onEdge = edge(Enum.BorderStrokePosition.Outer, gold, RING.outside)
+			local behind = framed("GuideRim", corner, 0, onEdge)
+			behind.BackgroundTransparency = 0
+			behind.Parent = host
+			rim = behind
+			table.insert(ring, { of = onEdge, property = "Color" })
+			table.insert(ring, { of = behind, property = "BackgroundColor3" })
+		end
+		local made: Frame = New("Frame")({
+			Name = "GuideGlow",
+			BackgroundTransparency = 1,
+			Size = UDim2.fromScale(1, 1),
+			ZIndex = RING.zIndex,
+			framed("Ring", corner, 0, onFace),
+			framed("Line", corner, RING.inside, edge(Enum.BorderStrokePosition.Inner, ink, RING.line)),
+		})
+		made.Parent = face or host
+		return made
+	end
+	local function beatRing(beat: number)
+		local color = Theme.colors.gold:Lerp(Theme.fills.gold.lip, RING.deeper * (1 - beat))
+		for _, one in ring do
+			one.of[one.property] = color
+		end
+	end
 	-- How far a glow reaches past each side of what it is round, `reach` at the most: no further than the edge of the
 	-- screen, `room` away, as under the slots of a phone's build bar.
 	local function reachTo(one: Frame, reach: number, room: HudLayout.Rect)
@@ -361,30 +428,32 @@ local function Finger(): any
 			one.Position = UDim2.new(0.5, (right - left) / 2, 0.5, (bottom - top) / 2)
 		end
 	end
-	local function glowAt(target: GuiObject?, inside: boolean?)
+	-- With `isRing`, a ring at its own edge instead of a glow round it.
+	local function glowAt(target: GuiObject?, isRing: boolean?)
 		if target == glowOn then
 			return
 		end
 		if glow then
 			glow:Destroy()
 		end
-		glow, outer, inner, glowOn = nil, nil, nil, target
-		glowsInside = inside == true
-		if target then
+		if rim then
+			rim:Destroy()
+		end
+		glow, outer, inner, rim, glowOn = nil, nil, nil, nil, target
+		Placed.ringed(if isRing and target == Anchors.get("layers") then "layers" else nil)
+		table.clear(ring)
+		if target and isRing then
+			glow = ringIn(target)
+		elseif target then
 			local host, corner = hostOf(target)
 			local look = if Vide.untrack(Viewport.compact) then GLOW.compact else GLOW.regular
-			if glowsInside then
-				-- Over its face, inside its edges: part of the button, and never across the ones beside it.
-				inner = layer("Face", 0, corner)
-			else
-				outer = layer("Outer", look.outer, corner)
-				inner = layer("Inner", look.inner, corner)
-			end
+			outer = layer("Outer", look.outer, corner)
+			inner = layer("Inner", look.inner, corner)
 			glow = New("Frame")({
 				Name = "GuideGlow",
 				BackgroundTransparency = 1,
 				Size = UDim2.fromScale(1, 1),
-				ZIndex = if glowsInside then 20 else 0,
+				ZIndex = 0,
 				outer,
 				inner,
 			});
@@ -433,7 +502,8 @@ local function Finger(): any
 		target: GuiObject,
 		places: { HudLayout.Arrow },
 		corner: Vector2,
-		scale: number
+		scale: number,
+		isLayer: boolean
 	): HudLayout.Arrow?
 		local now = os.clock()
 		if target ~= clearFor or now - clearAt >= LOOK_SECONDS then
@@ -448,7 +518,7 @@ local function Finger(): any
 			end
 			clearFor, clearAt = target, now
 			local place = Vide.untrack(function()
-				return Placed.arrowFor(places, buttons)
+				return Placed.arrowFor(places, buttons, isLayer)
 			end)
 			clearPlace = if place then table.find(places, place) else nil
 		end
@@ -475,11 +545,11 @@ local function Finger(): any
 				-- What it said by the edge of the screen a moment ago doesn't stay behind over the panel.
 				note.Visible = false
 			end
-			-- One soft glow, brighter and fainter with the beat; its size keeps with what it is in.
+			-- One soft glow, or a layer button's ring, brighter and fainter with the beat; its size keeps with what it is in.
 			glowAt(anchor, isLayer)
-			if glowsInside and inner then
-				inner.BackgroundTransparency = GLOW.faceFaint + (GLOW.faceBright - GLOW.faceFaint) * beat
-			elseif outer and inner then
+			-- Held still, it is at its brightest.
+			beatRing(if Comfort.still() then 1 else beat)
+			if outer and inner then
 				local look = if Vide.untrack(Viewport.compact) then GLOW.compact else GLOW.regular
 				-- A little less than there is, as what it is in breathes.
 				local room = {
@@ -493,19 +563,13 @@ local function Finger(): any
 				outer.BackgroundTransparency = GLOW.outerFaint + (GLOW.outerBright - GLOW.outerFaint) * beat
 				inner.BackgroundTransparency = GLOW.innerFaint + (GLOW.innerBright - GLOW.innerFaint) * beat
 			end
-			if isLayer then
-				-- A layer button on the right edge: an arrow from the left would sit on the guide's line, which says
-				-- which layer already. The glow is enough.
-				arrow.Visible = false
-				return
-			end
 			local places = HudLayout.arrowPlaces(
 				{ left = at.X, top = at.Y, right = at.X + span.X, bottom = at.Y + span.Y },
 				size.X / scale,
 				size.Y / scale
 			)
 			-- A part's card moves clear of the arrow where it can, and the arrow isn't drawn while it is behind it.
-			local place = clearOf(anchor, places, corner, scale)
+			local place = clearOf(anchor, places, corner, scale, isLayer)
 			Placed.arrow = if place then place.box else nil
 			local card = Placed.card
 			if place and not (card and HudLayout.overlaps(place.box, card)) then
@@ -574,7 +638,13 @@ local function Finger(): any
 			note.Visible = at ~= nil and not isOverPanel(at.x, at.y, wide, NOTE + 4)
 		end
 	end
-	Vide.cleanup(RunService.PreRender:Connect(FrameProbe.wrap("ui.hud.GuideView", frame)))
+	Vide.cleanup(RunService.PreRender:Connect(FrameProbe.wrap("ui.hud.GuideView", function()
+		frame()
+		Placed.setArrow(if arrow.Visible then Placed.arrow else nil)
+	end)))
+	Vide.cleanup(function()
+		Placed.setArrow(nil)
+	end)
 	return root
 end
 

@@ -49,6 +49,7 @@ local Text = require(ReplicatedStorage.Shared.util.Text)
 local Tips = require("../state/Tips")
 local Trace = require(script.Parent.Trace)
 local Veins = require("../play/Veins")
+local Viewport = require("../ui/Viewport")
 local Wording = require("../ui/Wording")
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
 
@@ -799,21 +800,25 @@ function Guide.say(step: Steps.Step, values: Values): (Store.Guide?, string?)
 		anchor = if EventChip.goesHome() then "eventGo" else nil
 	end
 	local how: Pick.How = { line = id, action = ACTIONS[id], anchor = anchor }
+	local layer = if anchor then string.match(anchor, "^floor(%d+)$") else nil
+	local hand: Pick.Hand = {
+		mode = Store.inputMode(),
+		isBuilding = Store.buildActive(),
+		tool = Store.buildTool(),
+		part = Store.buildPart(),
+		carry = Store.buildCarry(),
+	}
 	if step.pick then
 		how = Pick.how(step.pick, slotsOf(), Store.buildActive(), Store.inputMode())
 	elseif HOW[id] then
-		how = HOW[id]({
-			mode = Store.inputMode(),
-			isBuilding = Store.buildActive(),
-			tool = Store.buildTool(),
-			part = Store.buildPart(),
-			carry = Store.buildCarry(),
-		}, step.part)
+		how = HOW[id](hand, step.part)
 	elseif not Hints.isOwn(Strings.tutorial[id]) then
 		-- Its own line doesn't say how with what the player is using.
 		if step.place then
 			how = Pick.place(step.place)
-		elseif anchor and (anchor == "eventGo" or string.find(anchor, "^floor") ~= nil) then
+		elseif anchor and layer then
+			how = Pick.layer(anchor, hand, Viewport.compact())
+		elseif anchor == "eventGo" then
 			how = Pick.press(anchor)
 		end
 	end
@@ -826,6 +831,7 @@ function Guide.say(step: Steps.Step, values: Values): (Store.Guide?, string?)
 	end
 	local all = table.clone(values)
 	all.step = said
+	all.layer = tonumber(layer) or all.layer
 	local line = lineFor(how.line, how.action, part, all)
 	if line then
 		-- For the card of the part in hand, which says when it is this one that is asked for.

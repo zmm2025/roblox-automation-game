@@ -481,9 +481,10 @@ return function(): any
 		for _, rect in out do
 			table.insert(areas, pixels(rect))
 		end
-		-- A button in the world moves aside for what comes and goes at the bottom, and for Roblox's jump button, too.
+		-- A button in the world moves aside for what comes and goes at the bottom, for Roblox's jump button, and for
+		-- the guide's arrow at a button, too.
 		local also = {}
-		for _, rect in { Lane.newCard(size, compact), Placed.jump() } :: { HudLayout.Rect? } do
+		for _, rect in { Lane.newCard(size, compact), Placed.jump(), Placed.arrowUp() } :: { HudLayout.Rect? } do
 			if rect then
 				table.insert(also, pixels(rect))
 			end

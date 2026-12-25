@@ -18,6 +18,7 @@ local LayerButton = require("./LayerButton")
 local Motion = require("../Motion")
 local New = require("../New")
 local Panel = require("../components/Panel")
+local Placed = require("./Placed")
 local Pressable = require("../components/Pressable")
 local Props = require("../Props")
 local Quests = require(script.Parent.Parent.Parent.play.Quests)
@@ -68,8 +69,11 @@ function LayersPanel.Button(props: { [any]: any }): any
 		radius = RADIUS,
 		lip = 3,
 		stroke = Theme.stroke.medium,
-		-- White, as the layer the player is on has: that is the one it shows.
-		strokeColor = Theme.colors.white,
+		-- White, as the layer the player is on has: that is the one it shows. The guide's gold ring takes its place
+		-- while the guide means it (see GuideView), with a dark edge as the ring has on any other layer.
+		strokeColor = function()
+			return if Placed.ringed() == "layers" then Theme.colors.ink else Theme.colors.white
+		end,
 		fill = function()
 			return if onRim() then Theme.fills.blue else LayerButton.fillOf(here())
 		end,

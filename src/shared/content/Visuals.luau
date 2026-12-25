@@ -98,6 +98,8 @@ local Visuals = {
 	core = "core_intake_rollers",
 	liftPad = "player_pad",
 	guidePointer = "guide_pointer",
+	-- How much of its paint's brightness the guide's arrow in the world keeps, as Neon looks brighter than its colour.
+	guidePointerLight = 0.55,
 	titleConveyor = "title_conveyor",
 	titleCleat = "title_cleat",
 
