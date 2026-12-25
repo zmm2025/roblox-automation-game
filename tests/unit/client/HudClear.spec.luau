@@ -2,7 +2,8 @@
 --# selene: allow(mixed_table)
 -- What comes and goes on the HUD never covers the rest of it: the banner and the guide's line, with either form of the
 -- quest card, the Rush card, a Sorter's or a Cargo Tube's choices and a tip, at every size of screen; the guide's arrow
--- never lies over anything that can be pressed, nor behind a part's card; and neither does the arrow at the edge of the
+-- never lies over anything that can be pressed, nor behind a part's card, nor, at a layer's button, over the guide's
+-- line or the mark of the layer the player is on; and neither does the arrow at the edge of the
 -- screen, nor what it says. The real guide and banner are run, with the rest of the HUD where HudLayout puts it.
 
 local CardSpot = require("../../../src/client/ui/CardSpot")
@@ -101,8 +102,9 @@ local function newStage(screen: Screen): any
 	local Rail = ui.load("src/client/ui/hud/Rail")
 	local EventChip = ui.load("src/client/ui/hud/EventChip")
 	-- Away from their own mine, so that the event's chip has its Home button.
+	local isAway = true
 	ui.load("src/client/play/Travel").isAway = function()
-		return true
+		return isAway
 	end
 	Store.event({ kind = "overdrive", secondsLeft = 599 })
 	local Anchors, TouchArea = ui.load("src/client/ui/Anchors"), ui.load("src/client/ui/components/TouchArea")
@@ -184,6 +186,28 @@ local function newStage(screen: Screen): any
 		end
 		if not state.building or not (compact or screen.touch) then
 			found.gauge = placed.gauge
+			for number = 1, HudLayout.LAYERS do
+				if not compact then
+					found[`floor{number}`] = HudLayout.layerButton(placed.gauge, number)
+				elseif Store.layersOpen() then
+					local panel = look.layers
+					local column, row = (number - 1) % panel.columns, (number - 1) // panel.columns
+					found[`floor{number}`] = rect(
+						(placed.layers :: Rect).left
+							+ panel.pad
+							+ panel.rim
+							+ panel.gap
+							+ column * (panel.width + panel.gap),
+						(placed.layers :: Rect).top + panel.pad + row * (panel.height + panel.gap),
+						panel.width,
+						panel.height
+					)
+				end
+			end
+			if compact then
+				local gauge = placed.gauge
+				found.layers = rect(gauge.left, gauge.top, gauge.right - gauge.left, look.gauge.button)
+			end
 		end
 		if not state.building then
 			for index = 1, Rail.count() do
@@ -285,6 +309,8 @@ local function newStage(screen: Screen): any
 				Vide.mount(function()
 					made[name] = ui.load("src/client/ui/New")("TextButton")({
 						Name = name,
+						-- What has a size is a GuiObject to uikit: without one, a button that isn't there would still count.
+						Size = roblox.UDim2.fromOffset(1, 1),
 						TouchArea.mark(),
 						Anchors.set(name),
 					})
@@ -306,6 +332,13 @@ local function newStage(screen: Screen): any
 		Store.guideAnchor(name)
 		ui.run(0.12)
 		return stage.arrow()
+	end
+
+	-- Where the player is: on a layer of their own mine, or away from it with nil. `isOpen` for a phone's panel of layers.
+	function stage.at(floor: number?, isOpen: boolean?)
+		isAway = floor == nil
+		Store.currentFloor(floor or 1)
+		Store.layersOpen(isOpen == true)
 	end
 
 	-- Puts the card of the part in hand where build/Inspect does, clear of a ghost in the middle, and gives its place.
@@ -384,6 +417,34 @@ local function newStage(screen: Screen): any
 			end
 		end
 		return false
+	end
+
+	-- Whether the guide's glow in a button is a ring that keeps inside it, with nothing filled in over it.
+	function stage.hasRing(name: string): boolean
+		local rings = 0
+		for _, one in ui.inside(made[name]) do
+			if one.Name == "GuideGlow" then
+				for _, layer in one:GetChildren() do
+					local stroke = layer:FindFirstChildOfClass("UIStroke")
+					local isInside = layer.Size.X.Offset <= 0
+						and layer.Size.Y.Offset <= 0
+						and layer.Position.X.Offset == 0
+						and layer.Position.Y.Offset == 0
+					if stroke == nil or not isInside or layer.BackgroundTransparency ~= 1 then
+						return false
+					elseif stroke.BorderStrokePosition ~= (roblox :: any).Enum.BorderStrokePosition.Inner then
+						return false
+					end
+					rings += 1
+				end
+			end
+		end
+		return rings > 0
+	end
+
+	-- The mark beside the layer the player is on, on a computer.
+	function stage.here(): Rect?
+		return if compact then nil else HudLayout.here(Placed.now().gauge, Store.currentFloor())
 	end
 
 	-- Everything drawn now, by name, with the outline round what comes and goes.
@@ -549,6 +610,69 @@ describe("what comes and goes on the HUD", function()
 				expect((shown[target] or 0) > 0).toBe(true)
 			end
 			expect(beside > 0).toBe(true)
+		end)
+
+		it(`nor anything at all at a layer's button, at {screen.width} x {screen.height}`, function()
+			local stage = newStage(screen)
+			local faults: { [string]: string } = {}
+			local arrows, rings = 0, 0
+			-- On a phone, the button that opens the panel, and then the layers in it.
+			for _, isOpen in (if stage.compact then { false, true } else { false }) :: { boolean } do
+				for index, state in statesOf(true) do
+					-- The layer buttons aren't there in build mode on a phone or by touch: see ButtonNames.spec.
+					if (state.building and (stage.compact or screen.touch)) or state.picked == "tube_in" then
+						continue
+					end
+					stage.noCard()
+					for layer = 1, HudLayout.LAYERS do
+						-- From each of the others in turn, those next to it too.
+						local from = (layer + index % (HudLayout.LAYERS - 1)) % HudLayout.LAYERS + 1
+						stage.at(from, isOpen)
+						if layer == 1 or not isOpen then
+							stage.set(state, `floor{layer}`)
+						end
+						local name = if stage.compact and not isOpen then "layers" else `floor{layer}`
+						local arrow = stage.point(`floor{layer}`)
+						local drawn = stage.drawn()
+						drawn.here = stage.here() :: Rect
+						if isOpen then
+							drawn.line = nil :: any
+						end
+						expect(stage.glows(name)).toBe(true)
+						expect(stage.hasRing(name)).toBe(true)
+						rings += 1
+						arrows += if arrow then 1 else 0
+						local button = drawn[name]
+						local y = (button.top + button.bottom) / 2
+						local look = HudLayout.ARROW
+						local place = rect(
+							button.left - look.gap - look.bob - look.long,
+							y - look.wide / 2,
+							look.bob + look.long,
+							look.wide
+						)
+						local inTheWay = false
+						for other, box in drawn do
+							if other == name then
+								continue
+							end
+							inTheWay = inTheWay or HudLayout.overlaps(place, box)
+							if arrow and HudLayout.overlaps(arrow, box) then
+								faults[`{name} {other}`] = describeState(state)
+							end
+						end
+						-- It is there whenever there is room for it to the button's left.
+						if arrow == nil and not inTheWay and not isOpen then
+							faults[`{name} has no arrow`] = describeState(state)
+						end
+					end
+				end
+			end
+			expect(faults).toEqual({})
+			expect(rings > 0).toBe(true)
+			if not stage.compact then
+				expect(arrows > 0).toBe(true)
+			end
 		end)
 
 		it(`nor do the arrow at the edge and its words, at {screen.width} x {screen.height}`, function()

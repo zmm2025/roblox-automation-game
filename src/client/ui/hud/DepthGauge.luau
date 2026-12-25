@@ -33,19 +33,21 @@ export type Props = {
 
 local COUNT = #Theme.layers
 
+-- How the shaft is laid out is HudLayout's, as the guide's arrow keeps clear of what is in it.
+local SHAFT = HudLayout.SHAFT
 local REGULAR = {
 	number = 24,
-	gap = 4,
-	inset = 5,
+	gap = SHAFT.gap,
+	inset = SHAFT.inset,
 	lip = 4,
-	arrow = 16,
-	foot = 58,
-	footGap = 8,
+	arrow = SHAFT.here,
+	foot = SHAFT.foot,
+	footGap = SHAFT.footGap,
 	footIcon = 22,
 	footText = 15,
 	footWords = 17,
 	radius = 18,
-	rim = 34,
+	rim = SHAFT.rim,
 	rimText = 17,
 }
 -- On a phone only the meter is as here: the layers are LayersPanel's.
@@ -258,7 +260,7 @@ return function(props: Props): any
 		text = layout.rimText,
 	})
 
-	local shaftTop = layout.rim + layout.gap + 2
+	local shaftTop = HudLayout.shaftTop()
 	return New("Frame")(Props.forward(props, {
 		Name = "DepthGauge",
 		BackgroundTransparency = 1,

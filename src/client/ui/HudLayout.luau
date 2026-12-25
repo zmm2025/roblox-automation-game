@@ -599,6 +599,44 @@ function HudLayout.arrowFor(places: { Arrow }, others: { Rect }): Arrow?
 	return nil
 end
 
+-- The shaft of layer buttons down a computer's right edge (see DepthGauge): how tall the Top Level's button over it is,
+-- the gap under that and between the layers, how far the layers are in from its edge, how tall the meter under it is and
+-- the gap over that, and how big the mark of the layer the player is on is, a square on its corner.
+HudLayout.SHAFT = { rim = 34, gap = 4, inset = 5, foot = 58, footGap = 8, here = 16 }
+
+-- The part of the shaft that has the layers.
+local function layersIn(gauge: Rect): Rect
+	local shaft = HudLayout.SHAFT
+	return {
+		left = gauge.left + shaft.inset,
+		top = gauge.top + HudLayout.shaftTop() + shaft.inset,
+		right = gauge.right - shaft.inset,
+		bottom = gauge.bottom - shaft.foot - shaft.footGap - shaft.inset,
+	}
+end
+
+-- How far down the gauge the shaft starts.
+function HudLayout.shaftTop(): number
+	return HudLayout.SHAFT.rim + HudLayout.SHAFT.gap + 2
+end
+
+-- Where a layer's button is in the shaft.
+function HudLayout.layerButton(gauge: Rect, number: number): Rect
+	local inside, gap = layersIn(gauge), HudLayout.SHAFT.gap
+	local tall = (inside.bottom - inside.top - gap * (HudLayout.LAYERS - 1)) / HudLayout.LAYERS
+	return rect(inside.left, inside.top + (number - 1) * (tall + gap), inside.right - inside.left, tall)
+end
+
+-- Where the mark of the layer the player is on is, at the shaft's edge beside that layer's button.
+function HudLayout.here(gauge: Rect, number: number): Rect
+	local inside = layersIn(gauge)
+	local share = (math.clamp(number, 1, HudLayout.LAYERS) - 0.5) / HudLayout.LAYERS
+	local x, y = gauge.left - 1, inside.top + share * (inside.bottom - inside.top)
+	-- From corner to corner, with its outline.
+	local half = HudLayout.SHAFT.here * math.sqrt(2) / 2 + 2
+	return rect(x - half, y - half, 2 * half, 2 * half)
+end
+
 -- What is up in the bottom-right corner, for HudLayout.cornerButtons.
 export type Corner = {
 	compact: boolean,

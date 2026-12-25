@@ -35,6 +35,13 @@ Placed.bannerUp = Vide.source(false)
 Placed.card = nil :: HudLayout.Rect?
 Placed.arrow = nil :: HudLayout.Rect?
 
+-- Where that arrow is while it is drawn, for what is worked out again only when it changes, such as where a Lift pad's
+-- buttons go: see Placed.setArrow.
+Placed.arrowUp = Vide.source(nil :: HudLayout.Rect?)
+
+-- "layers" while the guide's ring is on the button that opens a phone's panel of layers: GuideView says.
+Placed.ringed = Vide.source(nil :: string?)
+
 -- Whether the guide's line is in the strip over an open screen, where the row of chips is: GuideView says.
 Placed.guideOver = Vide.source(false)
 
@@ -112,10 +119,58 @@ function Placed.picker(): HudLayout.Rect?
 	return HudLayout.picker(Placed.now(), doneLeft(), PickerLayout.size(Viewport.compact(), colours))
 end
 
+-- Says where the guide's arrow at a button is drawn, each frame: GuideView does. `arrowUp` changes only when the arrow
+-- comes, goes or moves by a pixel or more.
+function Placed.setArrow(box: HudLayout.Rect?)
+	local last = Vide.untrack(Placed.arrowUp)
+	if box == nil or last == nil then
+		if box ~= last then
+			Placed.arrowUp(box)
+		end
+		return
+	end
+	local moved = math.max(
+		math.abs(box.left - last.left),
+		math.abs(box.top - last.top),
+		math.abs(box.right - last.right),
+		math.abs(box.bottom - last.bottom)
+	)
+	if moved >= 1 then
+		Placed.arrowUp(box)
+	end
+end
+
+-- What is beside the layer buttons that an arrow at one of them must not cover, whether it can be pressed or not: the
+-- quest cards, the guide's line, as wide as it is with its words, the mark of the layer the player is on, and on a phone
+-- the panel that the buttons are in.
+function Placed.byLayers(): { HudLayout.Rect }
+	local now = Placed.now()
+	-- Not while the line has made way for a banner, which counts by itself.
+	local line = if Placed.guideAside() then nil else now.guide
+	local width = Placed.guideWidth()
+	if line and width then
+		line = table.clone(line)
+		line.left = math.max(line.left, line.right - width)
+	end
+	local found: { [string]: HudLayout.Rect? } = {
+		line = line,
+		order = now.order,
+		rush = now.rush,
+		here = if Viewport.compact() then nil else HudLayout.here(now.gauge, Store.currentFloor()),
+		panel = if Store.layersOpen() then now.layers else nil,
+	}
+	local rects: { HudLayout.Rect } = {}
+	for _, one in found do
+		table.insert(rects, one :: HudLayout.Rect)
+	end
+	return rects
+end
+
 -- Which of its places (see HudLayout.arrowPlaces) the guide's arrow at a button has now, if any. `buttons` is everything
 -- else that can be pressed (see TouchArea.others). The whole of a picker counts, not only its choices, and so do a
--- banner's words. A part's card doesn't, with the buttons on it: it is the card that moves, where it can.
-function Placed.arrowFor(places: { HudLayout.Arrow }, buttons: { HudLayout.Rect }): HudLayout.Arrow?
+-- banner's words. A part's card doesn't, with the buttons on it: it is the card that moves, where it can. With `isLayer`
+-- it is for a layer's button, whose arrow comes from the left, where the quest cards are: see Placed.byLayers.
+function Placed.arrowFor(places: { HudLayout.Arrow }, buttons: { HudLayout.Rect }, isLayer: boolean?): HudLayout.Arrow?
 	local card = Placed.card
 	local others: { HudLayout.Rect } = {}
 	for _, one in buttons do
@@ -125,6 +180,11 @@ function Placed.arrowFor(places: { HudLayout.Arrow }, buttons: { HudLayout.Rect 
 	end
 	for _, one in { Placed.picker(), if Placed.bannerUp() then Placed.now().banner else nil } :: { HudLayout.Rect? } do
 		if one then
+			table.insert(others, one)
+		end
+	end
+	if isLayer then
+		for _, one in Placed.byLayers() do
 			table.insert(others, one)
 		end
 	end

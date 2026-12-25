@@ -32,7 +32,7 @@ local PLACES: { [string]: string } = {
 }
 
 local function newHud(compact: boolean, touch: boolean)
-	local hud = { out = {} :: { [string]: any }, areas = {} :: { any } }
+	local hud = { out = {} :: { [string]: any }, areas = {} :: { any }, also = {} :: { any }, told = 0 }
 	local ui = uikit.new({
 		["src/shared/Assets.luau"] = {
 			has = function()
@@ -46,8 +46,9 @@ local function newHud(compact: boolean, touch: boolean)
 		["src/client/juice/LookAt.luau"] = { skip = none },
 		["src/client/play/StuckLine.luau"] = { show = none },
 		["src/client/ui/WorldLabels.luau"] = {
-			setKeepOut = function(areas)
-				hud.areas = areas
+			setKeepOut = function(areas, also)
+				hud.areas, hud.also = areas, also
+				hud.told += 1
 			end,
 		},
 	})
@@ -181,6 +182,37 @@ describe("the HUD's buttons", function()
 			end)
 		end
 	end
+
+	-- On a phone the arrow at Build lay over "Up to Layer 1", on a player who stood on the Lift's pad.
+	it("and the guide's arrow at one are kept clear of by a Lift pad's buttons, told only when it moves", function()
+		local hud = newHud(true, true)
+		hud.ui.run(1)
+		local Placed = hud.ui.load("src/client/ui/hud/Placed")
+		local function has(left: number): boolean
+			for _, area in hud.also do
+				if area.left == left then
+					return true
+				end
+			end
+			return false
+		end
+		local function box(left: number): any
+			return { left = left, top = 200, right = left + 50, bottom = 276 }
+		end
+		expect(has(600)).toBe(false)
+		Placed.setArrow(box(600))
+		hud.ui.run(0.1)
+		expect(has(600)).toBe(true)
+		local told = hud.told
+		for _ = 1, 30 do
+			Placed.setArrow(box(600.3))
+			hud.ui.run(0.02)
+		end
+		expect(hud.told).toBe(told)
+		Placed.setArrow(nil)
+		hud.ui.run(0.1)
+		expect(has(600)).toBe(false)
+	end)
 
 	it("were all put up by this test", function()
 		local missed = {}

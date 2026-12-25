@@ -63,6 +63,19 @@ function Pick.press(anchor: string): How
 	return { line = "press_step", action = "OpenMenu", anchor = anchor }
 end
 
+-- How to go to a layer, by its button. By touch and on a phone the layers aren't there in build mode, so first it is
+-- Done that closes it, which on a touch screen is on the Build button.
+function Pick.layer(anchor: string, hand: Hand, isCompact: boolean): How
+	if hand.isBuilding and (isCompact or hand.mode == "touch") then
+		return {
+			line = "go_floor_building",
+			action = "ToggleBuild",
+			anchor = if hand.mode == "touch" then "build" else "done",
+		}
+	end
+	return Pick.press(anchor)
+end
+
 -- How to set a paused machine going, with the button on its card. In build mode that card is only up for something
 -- tapped with nothing in hand, so there it is mostly quicker to close Build first.
 function Pick.resume(hand: Hand): How

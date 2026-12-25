@@ -116,9 +116,78 @@ local function game(): any
 	return {
 		ui = ui,
 		Store = Store,
+		Viewport = ui.load("src/client/ui/Viewport"),
 		Hints = ui.load("src/client/input/Hints"),
 		say = ui.load("src/client/guide/Guide").say,
 	}
+end
+
+-- The whole HUD, for whether a button that the guide points at is there to press.
+local function newHud(compact: boolean, mode: string): any
+	local none = function() end
+	local ui = uikit.new({
+		["src/shared/Assets.luau"] = {
+			has = function()
+				return false
+			end,
+		},
+		["src/client/factory/Pieces.luau"] = {},
+		["src/client/factory/FactoryView.luau"] = {},
+		["src/client/build/BuildMode.luau"] = { configure = none, rebuild = none },
+		["src/client/guide/Guide.luau"] = { track = none },
+		["src/client/juice/LookAt.luau"] = { skip = none },
+		["src/client/play/StuckLine.luau"] = { show = none },
+		["src/client/ui/WorldLabels.luau"] = { setKeepOut = none },
+	})
+	local Vector2 = (roblox :: any).Vector2
+	local Store, Viewport = ui.load("src/client/state/Store"), ui.load("src/client/ui/Viewport")
+	local GuidePoint = ui.load("src/client/ui/GuidePoint")
+	local Travel = ui.load("src/client/play/Travel")
+	local isAway = false
+	Travel.isAway = function()
+		return isAway
+	end
+	Viewport.compact(compact)
+	Viewport.size(if compact then Vector2.new(741, 416) else Vector2.new(1528, 720))
+	Store.setInputMode(mode)
+	if mode == "touch" then
+		Viewport.jumpButton({ left = Viewport.size().X - 101, top = Viewport.size().Y - 106, width = 78, height = 78 })
+	end
+	local gui = ui.newInstance("ScreenGui", true)
+	ui.load("Packages/Vide").mount(function()
+		return { ui.load("src/client/ui/hud/Hud")() }
+	end, gui)
+	Store.setLoaded()
+	Store.setEvent({ kind = "overdrive", secondsLeft = 599 })
+	local bar = {}
+	for index, id in { "drill", "belt", "forge", "splitter", "bridge", "cracker", "sorter" } do
+		bar[index] = { buildingId = id, cost = 0, unlocked = true }
+	end
+	Store.hotbar(bar)
+	local hud = {}
+	local known: { [string]: boolean } = {}
+	-- Whether the one the guide says to press, or on a phone the one that opens the panel it is in, can be seen.
+	function hud.has(anchor: string, building: boolean, part: string?): boolean
+		local key = `{anchor} {building} {part ~= nil}`
+		if known[key] == nil then
+			-- Home is only there for someone who is away.
+			isAway = anchor == "eventGo"
+			Store.setEvent({ kind = "overdrive", secondsLeft = if isAway then 598 else 599 })
+			Store.buildActive(building)
+			Store.buildPart(part)
+			Store.guideAnchor(anchor)
+			ui.run(1)
+			local at = GuidePoint.button()
+			local seen = at ~= nil
+			while at and at ~= gui do
+				seen = seen and at.Visible ~= false
+				at = at.Parent
+			end
+			known[key] = seen
+		end
+		return known[key]
+	end
+	return hud
 end
 
 local function put(made: any, mode: string, stand: Stand, part: string?)
@@ -199,6 +268,7 @@ local ROUND = {
 	"place_step",
 	"place_step_belt",
 	"press_step",
+	"go_floor_building",
 	"resume_part_building",
 	"turn_part_tool",
 	"turn_part_aim",
@@ -356,7 +426,7 @@ local CASES = everyStep()
 local FILL = { item = "Sun Bar", inputs = "Sun Bars", layer = 2, hits = 5, times = 3, sold = 1, goal = 8, channel = 2 }
 
 -- What a line of the guide says its button does, by the action it is filled in with. Those of the steps are in `meant`.
-local function meant(case: Case, mode: string): { string }
+local function meant(case: Case, mode: string, compact: boolean): { string }
 	local step = case.step
 	if step.pick then
 		-- One steps along the bar on a gamepad, or goes to More, or opens Build first.
@@ -380,7 +450,9 @@ local function meant(case: Case, mode: string): { string }
 	elseif step.id == "mine_ore" then
 		return { "mine" }
 	elseif step.anchor then
-		return { "select the HUD" }
+		-- On a phone the layer buttons aren't there in build mode.
+		local isShut = compact and case.building and string.match(step.anchor, "^floor") ~= nil
+		return { if isShut then "close Build" else "select the HUD" }
 	end
 	return {}
 end
@@ -405,35 +477,40 @@ describe("the guide's steps", function()
 		local made = game()
 		local wrong: { [string]: boolean } = {}
 		local named = 0
-		for _, case in CASES do
-			for _, mode in MODES do
-				for _, stand in STANDS do
-					-- What it asks for goes by whether they are building.
-					if stand.building ~= case.building then
-						continue
+		local function check(case: Case, mode: string, compact: boolean)
+			for _, stand in STANDS do
+				-- What it asks for goes by whether they are building.
+				if stand.building ~= case.building then
+					continue
+				end
+				made.Viewport.compact(compact)
+				put(made, mode, stand, case.part)
+				local line = made.say(case.step, FILL)
+				if not string.find(line.text, "{key}", 1, true) then
+					continue
+				end
+				named += 1
+				local where = `{case.step.id} "{line.text}" ({mode}, {stand.name}{if compact then ", small" else ""})`
+				local binding = made.Hints.binding(line.action)
+				if mode == "touch" then
+					-- One of the round buttons, which are only there with a part in hand.
+					if not (line.action == "Place" or line.action == "Rotate") or not made.Hints.isHolding() then
+						wrong[where] = true
 					end
-					put(made, mode, stand, case.part)
-					local line = made.say(case.step, FILL)
-					if not string.find(line.text, "{key}", 1, true) then
-						continue
-					end
-					named += 1
-					local where = `{case.step.id} "{line.text}" ({mode}, {stand.name})`
-					local binding = made.Hints.binding(line.action)
-					if mode == "touch" then
-						-- One of the round buttons, which are only there with a part in hand.
-						if not (line.action == "Place" or line.action == "Rotate") or not made.Hints.isHolding() then
-							wrong[where] = true
-						end
-					elseif binding == nil then
-						wrong[`{where}: no button does it`] = true
-					else
-						local does = pressing(binding, stand)
-						if not table.find(meant(case, mode), does or "") then
-							wrong[`{where}: {binding.key.Name} does {does}`] = true
-						end
+				elseif binding == nil then
+					wrong[`{where}: no button does it`] = true
+				else
+					local does = pressing(binding, stand)
+					if not table.find(meant(case, mode, compact), does or "") then
+						wrong[`{where}: {binding.key.Name} does {does}`] = true
 					end
 				end
+			end
+		end
+		for _, case in CASES do
+			for _, mode in MODES do
+				check(case, mode, false)
+				check(case, mode, true)
 			end
 		end
 		local list = {}
@@ -443,6 +520,70 @@ describe("the guide's steps", function()
 		table.sort(list)
 		expect(table.concat(list, "\n")).toBe("")
 		expect(named > 200).toBe(true)
+	end)
+
+	-- "Go to Layer 1 to make more" had nothing to point at in build mode on a phone, where the layer buttons aren't there.
+	it(
+		"points only at a button that is there, in build mode and out of it, on a computer, a tablet and a phone",
+		function()
+			local made = game()
+			local missing: { [string]: boolean } = {}
+			local pointed: { [string]: boolean } = {}
+			for _, mode in MODES do
+				for _, compact in { false, true } do
+					made.Viewport.compact(compact)
+					local hud = newHud(compact, mode)
+					for _, case in CASES do
+						put(made, mode, STANDS[if case.building then 2 else 1], case.part)
+						local line, anchor = made.say(case.step, FILL)
+						if anchor then
+							pointed[anchor] = true
+							if not hud.has(anchor, case.building, case.part) then
+								missing[`"{line.text}" at {anchor} ({mode}, compact {compact}, building {case.building})`] =
+									true
+							end
+						end
+					end
+				end
+			end
+			local list = {}
+			for one in missing do
+				table.insert(list, one)
+			end
+			table.sort(list)
+			expect(table.concat(list, "\n")).toBe("")
+			for _, name in
+				{ "build", "done", "slot1", "slot8", "eventGo", "floor1", "floor2", "tool_Move", "tool_Clear" }
+			do
+				expect(pointed[name]).toBe(true)
+			end
+		end
+	)
+
+	it("says Done and where to go in one line, where the layer buttons are away in build mode", function()
+		local made = game()
+		local step = { id = "go_floor", anchor = "floor1" }
+		local function said(mode: string, compact: boolean, building: boolean): (string, string?)
+			made.Viewport.compact(compact)
+			put(made, mode, STANDS[if building then 2 else 1], nil)
+			local line, anchor = made.say(step, { layer = 1 })
+			return line.text, anchor
+		end
+		local text, anchor = said("touch", true, true)
+		expect(text).toBe("Go to Layer 1: tap Done")
+		expect(anchor).toBe("build")
+		-- A tablet's layer buttons are away then too.
+		expect(select(2, said("touch", false, true))).toBe("build")
+		expect(select(2, said("mouse", true, true))).toBe("done")
+		for _, compact in { false, true } do
+			text, anchor = said("touch", compact, false)
+			expect(text).toBe("Go to Layer 1 to make more")
+			expect(anchor).toBe("floor1")
+		end
+		-- On a computer they are there all along.
+		text, anchor = said("mouse", false, true)
+		expect(text).toBe("Go to Layer 1 to make more")
+		expect(anchor).toBe("floor1")
 	end)
 
 	it("says how to put a part down on every step that asks for one, on every layer, once it is in hand", function()
