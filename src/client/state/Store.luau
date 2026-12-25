@@ -1344,13 +1344,15 @@ function cardHead(): NoticeOrder.Head?
 end
 
 -- Whether the card that's up is out of sight for now, and its time stands still: under an open screen or a cinematic,
--- or while a card for something new has the same place at the bottom. A rare find's card shows over its own reveal.
+-- the big words of a rare find, or while a card for something new has the same place at the bottom. A Golden's card shows
+-- while the camera is on it.
 function Store.summaryCovered(): boolean
 	local summary = Store.summary()
 	return NoticeTurn.summaryCovered({
 		screen = Store.screen() ~= nil,
 		cinematic = Store.cinematic() ~= nil,
 		reveal = Store.finding(),
+		words = Store.reveal() ~= nil,
 		prompt = Store.finaleReward() ~= nil or Store.vault() ~= nil,
 		moment = Store.moment() ~= nil,
 		discovery = Store.discovery() ~= nil,
@@ -1437,10 +1439,10 @@ local function sayFinds(card: FindFold.Card)
 	card.parts = table.freeze({ table.freeze({ text = Text.fill(more, { count = count - 1 }) }) })
 end
 
--- Names a rare find on the card at the bottom of the screen. A Golden or better goes at once, while the camera is on it:
--- ahead of anything waiting, and a card that is up makes way and has its turn again after it. A Shiny waits its turn.
--- Finds that would pile up, such as while the player is away, share a card: see FindFold. `item` is the find's item,
--- when it is known.
+-- Names a rare find on the card at the bottom of the screen, for one that the player hasn't been told of in big words. A
+-- Golden or better goes at once, while the camera is on it: ahead of anything waiting, and a card that is up makes way
+-- and has its turn again after it. A Shiny waits its turn. Finds that would pile up, such as while the player is away,
+-- share a card: see FindFold. `item` is the find's item, when it is known.
 function Store.showFind(variant: string, item: string?, title: string, multiplier: string)
 	lastSummary += 1
 	local variantDef = Lookup.variants[variant]

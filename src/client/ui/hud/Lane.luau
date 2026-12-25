@@ -125,6 +125,7 @@ local function turnState(): NoticeTurn.State
 		screen = Store.screen() ~= nil,
 		cinematic = Store.cinematic() ~= nil,
 		reveal = Store.finding(),
+		words = Store.reveal() ~= nil,
 		prompt = Store.finaleReward() ~= nil or Store.vault() ~= nil,
 		building = Store.buildActive(),
 		moment = Store.moment() ~= nil,
@@ -375,7 +376,7 @@ function Lane.current(): Now
 	end
 	local top, bottom, centre = Lane.bounds(placed, size, look, building, compact, Placed.picker())
 	if Lane.barsShut() then
-		-- Clear of the bar that closes in at the bottom of the screen for a rare find, so its card shows whole.
+		-- Clear of the bar that closes in at the bottom of the screen for a rare find, so a warning shows whole.
 		bottom = math.min(bottom, size.Y * (1 - Lane.REVEAL_BARS) - look.gap)
 	end
 	local lane = NoticeLane.place({ top = top, bottom = bottom, gap = look.gap, rows = rows, pads = pads })

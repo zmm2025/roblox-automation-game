@@ -1,6 +1,7 @@
 --!strict
 -- A rare find and the HUD: while the camera is taken to the find the HUD is put away whole, and the dark bars close in.
--- When the camera stays with the player the HUD stays too, and there are no bars. On the real HUD and notices.
+-- When the camera stays with the player the HUD stays too, and there are no bars. Each find is named once: in big words,
+-- or on the card at the bottom. On the real HUD and notices.
 
 local harness = require("../../harness")
 local uikit = require("../../uikit")
@@ -29,6 +30,9 @@ type Seen = {
 	cut: boolean,
 	-- Whether the find's card had the notices' place in every frame that the HUD was away, but the first few.
 	named: boolean,
+	-- Whether a find's card was ever there, and whether it was there with the big words up.
+	card: boolean,
+	twice: boolean,
 }
 
 describe("a rare find", function()
@@ -142,7 +146,8 @@ describe("a rare find", function()
 
 	-- Runs for some seconds, a frame at a time, and says what was on the screen.
 	local function watch(seconds: number): Seen
-		local seen: Seen = { camera = false, bars = false, away = false, cut = false, named = true }
+		local seen: Seen =
+			{ camera = false, bars = false, away = false, cut = false, named = true, card = false, twice = false }
 		local awayFor = 0
 		for _ = 1, math.round(seconds / FRAME) do
 			ui.run(FRAME)
@@ -159,6 +164,9 @@ describe("a rare find", function()
 			if awayFor > 30 and Store.noticeSlot() ~= "summary" then
 				seen.named = false
 			end
+			local card = Store.noticeSlot() == "summary"
+			seen.card = seen.card or card
+			seen.twice = seen.twice or (card and Store.reveal() ~= nil)
 		end
 		return seen
 	end
@@ -186,7 +194,7 @@ describe("a rare find", function()
 				expect(seen.away).toBe(expected.camera)
 				expect(seen.bars).toBe(expected.bars)
 				expect(seen.cut).toBe(false)
-				expect(seen.named).toBe(true)
+				expect(seen.named).toBe(not expected.bars)
 				expect(parts.hud.Visible).toBe(true)
 				expect(Store.reveal()).toBe(nil)
 				expect(LookAt.isPlaying()).toBe(false)
@@ -231,6 +239,68 @@ describe("a rare find", function()
 				still = false
 			end
 		end
+	end)
+
+	it("names each once: a Prismatic or a Cosmic in big words, and any other on the card", function()
+		local finds: { [string]: boolean } = { shiny = false, golden = false, prismatic = true, voidheart = true }
+		for variant, isBig in finds do
+			for _, isBuilding in { false, true } do
+				start()
+				Store.setBuildActive(isBuilding)
+				meet(variant)
+				local seen = watch(10)
+				expect(seen.card).toBe(not isBig)
+				expect(seen.twice).toBe(false)
+				expect(Store.summary()).toBe(nil)
+			end
+		end
+	end)
+
+	it("has any other card wait for the big words, and then gives it its time", function()
+		start()
+		Store.showFind("golden", "sunstone_bar", "Golden Sun Bar!", "50x cash")
+		expect(watch(0.5).card).toBe(true)
+		meet("prismatic")
+		watch(0.5)
+		expect(watch(1.5).card).toBe(false)
+		-- One that comes meanwhile waits too.
+		Store.showFind("golden", "sunstone_ore", "Golden Sunstone!", "50x cash")
+		local seen = watch(0.5)
+		expect(seen.card).toBe(false)
+		local titles: { any } = {}
+		for _ = 1, 120 do
+			local up = Store.summary()
+			if watch(0.1).card and up and not table.find(titles, up.title) then
+				table.insert(titles, up.title)
+			end
+		end
+		expect(titles).toEqual({ "Golden Sun Bar!", "Golden Sunstone!" })
+	end)
+
+	it("puts a find on the card after all, when the player could not have seen the big words", function()
+		-- Away, with another find on the same card.
+		start()
+		Store.here(false)
+		meet("golden")
+		watch(1)
+		meet("prismatic")
+		local seen = watch(8)
+		expect(seen.twice).toBe(false)
+		expect(Store.summary().variant).toBe("prismatic")
+		expect(Store.summary().count).toBe(2)
+		Store.here(true)
+		expect(watch(1).card).toBe(true)
+		watch(10)
+		expect(Store.summary()).toBe(nil)
+		-- Under a cinematic.
+		start()
+		meet("voidheart")
+		watch(0.3)
+		Store.setCinematic({ layer = 1, stage = "finale" })
+		expect(watch(4).card).toBe(false)
+		expect(Store.summary().variant).toBe("voidheart")
+		Store.setCinematic(nil)
+		expect(watch(1).card).toBe(true)
 	end)
 
 	it("gives the HUD back at once to a screen or Build mode opened meanwhile, and keeps it open", function()
