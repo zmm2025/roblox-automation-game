@@ -27,3 +27,14 @@ it("picks the word for one thing or for more, by the same count", function()
 	expect(Text.fill(hits, { count = "1,001" })).toBe("1,001 hits")
 	expect(Text.fill(hits, {})).toBe(hits)
 end)
+
+it("says an before a name that starts with a vowel", function()
+	local place = "Place a Drill on a {item} rock"
+	expect(Text.fill(place, { item = "Prism Ore" })).toBe("Place a Drill on a Prism Ore rock")
+	expect(Text.fill(place, { item = "Emberstone" })).toBe("Place a Drill on an Emberstone rock")
+	expect(Text.fill("A {part} here", { part = "Item Lift" })).toBe("An Item Lift here")
+	-- Only the word by itself, and only right before the name.
+	expect(Text.fill("Extra {item}", { item = "Opal" })).toBe("Extra Opal")
+	expect(Text.fill("a {variant} {item}", { variant = "Shiny", item = "Opal" })).toBe("a Shiny Opal")
+	expect(Text.fill(place, {})).toBe(place)
+end)
