@@ -16,7 +16,8 @@ local function ask(changes: { [string]: any }, hint: RebuildHint.RebuildHint?): 
 	for key, value in changes do
 		now[key] = if value == "none" then nil else value
 	end
-	return (hint or RebuildHint.new()):ask(now)
+	local one: RebuildHint.RebuildHint = if hint then hint else RebuildHint.new()
+	return one:ask(now)
 end
 
 describe("RebuildHint", function()
@@ -179,18 +180,18 @@ describe("the guide after a Recore", function()
 		expect(made.said()).toBe("Press Rebuild to get this layer back > rebuild")
 		made.answer(1, 10)
 		Store.buildActive(false)
-		expect(string.find(made.said(), "Rebuild", 1, true)).toBe(nil)
+		expect((string.find(made.said(), "Rebuild", 1, true))).toBe(nil)
 	end)
 
 	it("keeps to the quest's steps until there is cash for more than Belts", function()
 		local made = game()
 		made.Store.cash(5)
-		expect(string.find(made.said(), "Rebuild", 1, true)).toBe(nil)
+		expect((string.find(made.said(), "Rebuild", 1, true))).toBe(nil)
 		made.answer(1, 0)
-		expect(string.find(made.said(), "Rebuild", 1, true)).toBe(nil)
+		expect((string.find(made.said(), "Rebuild", 1, true))).toBe(nil)
 		-- A press for the Belts alone isn't the one it asks for.
 		made.Store.cash(500)
-		expect(string.find(made.said(), "Rebuild this layer", 1, true)).toBe(1)
+		expect((string.find(made.said(), "Rebuild this layer", 1, true))).toBe(1)
 	end)
 
 	it("asks on the next layer too, and not before the first Recore", function()
@@ -200,11 +201,11 @@ describe("the guide after a Recore", function()
 		made.Store.deepestFloor(2)
 		made.Store.quest(1)
 		made.floor = 2
-		expect(string.find(made.said(), "Rebuild this layer", 1, true)).toBe(1)
+		expect((string.find(made.said(), "Rebuild this layer", 1, true))).toBe(1)
 		made.floor = 1
-		expect(string.find(made.said(), "Rebuild", 1, true)).toBe(nil)
+		expect((string.find(made.said(), "Rebuild", 1, true))).toBe(nil)
 		made.floor = 2
 		made.Store.recore({ count = 0, cleared = 0, ready = false, beacon = 0 })
-		expect(string.find(made.said(), "Rebuild", 1, true)).toBe(nil)
+		expect((string.find(made.said(), "Rebuild", 1, true))).toBe(nil)
 	end)
 end)
