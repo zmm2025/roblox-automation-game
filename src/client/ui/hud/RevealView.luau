@@ -1,9 +1,9 @@
 --!strict
 --# selene: allow(mixed_table)
 -- What a rare find puts on the screen: a soft flash in its colour (Store.flash), the name and multiplier of a Prismatic
--- or Voidheart slammed across the middle with bars closing in at the top and bottom (Store.reveal), and a button to go
--- and look at a find the camera couldn't go to by itself (Store.look), in the notices' column at the bottom. The card
--- that names the find is Notices'.
+-- or Voidheart slammed across the middle (Store.reveal), with bars closing in at the top and bottom while the camera is
+-- on it and the HUD is away, and a button to go and look at a find the camera couldn't go to by itself (Store.look), in
+-- the notices' column at the bottom. The card that names any other find is Notices'.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -166,11 +166,11 @@ local function Slam(): any
 			BorderSizePixel = 0,
 			Motion.animate({
 				Position = function()
-					local shut = if present() then BARS else 0
+					local shut = if Lane.barsShut() then BARS else 0
 					return if top then UDim2.fromScale(0.5, shut) else UDim2.fromScale(0.5, 1 - shut)
 				end,
 			}, function()
-				return if present() then Theme.motion.slideIn else Theme.motion.slideOut
+				return if Lane.barsShut() then Theme.motion.slideIn else Theme.motion.slideOut
 			end),
 		})
 	end

@@ -17,6 +17,7 @@ local Placement = require(ReplicatedStorage.Shared.sim.Placement)
 local Ports = require(script.Parent.Ports)
 local Preview = require(script.Parent.Preview)
 local Quote = require(script.Parent.Quote)
+local Rates = require(script.Parent.Rates)
 local Spot = require(script.Parent.Spot)
 local Types = require(ReplicatedStorage.Shared.sim.Types)
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
@@ -798,7 +799,7 @@ end
 
 -- What upgrading these buildings by a Level gives, when they are all the same kind at the same Level: the next Level
 -- and the change that the Upgrade button on a building's card gives (see UpgradeOffer).
-local function upgradeNote(buildings: { Preview.Building }): string?
+local function upgradeNote(preview: Preview.Preview, buildings: { Preview.Building }): string?
 	local first = buildings[1]
 	if first == nil or Upgrades.isLane(first.typeId) then
 		return nil
@@ -808,7 +809,7 @@ local function upgradeNote(buildings: { Preview.Building }): string?
 			return nil
 		end
 	end
-	return if Quote.upgrade(first) then UpgradeOffer.gives(first.typeId, first.tier) else nil
+	return if Quote.upgrade(first) then UpgradeOffer.gives(Rates.of(preview, first)) else nil
 end
 
 -- Upgrades one building by a Mk, or everything in a drag that can be and that there's cash for.
@@ -836,7 +837,7 @@ function Intent.upgrade(preview: Preview.Preview, hand: Hand, drag: Drag?, point
 		intent.reason = Reason.Ok
 		intent.price = total
 	end
-	intent.note = upgradeNote(if #upgraded > 0 then upgraded else buildings)
+	intent.note = upgradeNote(preview, if #upgraded > 0 then upgraded else buildings)
 	drawChosen(intent, hand, drag, if #upgraded > 0 then upgraded else buildings, Ghosts.PINK)
 	return intent
 end

@@ -66,6 +66,7 @@ local function newSigns()
 			end,
 			deepestFloor = answer(3),
 			currentFloor = answer(2),
+			inputMode = answer("mouse"),
 		},
 		["src/client/sim/SimClient.luau"] = { localPlot = answer(1) },
 		["src/client/play/Travel.luau"] = { onRim = answer(false) },
@@ -92,6 +93,7 @@ local function newSigns()
 			end,
 			resize = function() end,
 			setRows = function() end,
+			button = function() end,
 			setBase = function() end,
 		},
 		["src/client/FrameProbe.luau"] = {

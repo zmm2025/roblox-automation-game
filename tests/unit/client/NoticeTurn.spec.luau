@@ -45,8 +45,9 @@ describe("whose turn it is in the notices' place", function()
 		expect(NoticeTurn.summaryCovered({})).toBe(false)
 		expect(NoticeTurn.summaryCovered({ prompt = true })).toBe(true)
 		expect(NoticeTurn.summaryCovered({ moment = true })).toBe(true)
-		-- A rare find's card shows over its own reveal, and its time runs.
+		-- A rare find's card shows while the camera is on the find, and its time runs, but not under big words.
 		expect(NoticeTurn.summaryCovered({ reveal = true, find = true })).toBe(false)
+		expect(NoticeTurn.summaryCovered({ reveal = true, words = true, find = true })).toBe(true)
 		expect(NoticeTurn.summaryCovered({ reveal = true })).toBe(true)
 		expect(NoticeTurn.wanted({ summary = true, prompt = true })).toBe(nil)
 	end)
@@ -115,6 +116,7 @@ describe("a card for something new", function()
 	it("lets an unlock card wait out a rare find's reveal while the find's own card shows", function()
 		expect(NoticeTurn.card({ moment = true, reveal = true })).toBe(nil)
 		expect(NoticeTurn.card({ moment = true, reveal = true, summary = true, find = true })).toBe("summary")
+		expect(NoticeTurn.wanted({ moment = true, reveal = true, words = true, summary = true, find = true })).toBe(nil)
 		expect(NoticeTurn.wanted({ moment = true, reveal = true })).toBe(nil)
 		-- Its time stands still meanwhile, and it goes once the reveal is over.
 		expect(NoticeTurn.countdown(2.6, 0.2, NoticeTurn.wanted({ moment = true, reveal = true }), "moment")).toBe(2.6)

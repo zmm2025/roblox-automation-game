@@ -284,6 +284,7 @@ local function tellUnlocks(player: Player, data: PlayerData.Data)
 		cleared = data.progress.cleared,
 		recoreReady = Recore.isAvailable(data.progress),
 		beacon = data.progress.beacon,
+		veinRate = data.progress.veinRate,
 	})
 end
 

@@ -35,6 +35,7 @@ describe("a claim on the HUD", function()
 	local ui: any, Store: any, gui: any
 	local heard: { [string]: (any) -> () }
 	local claims: number
+	local sounds: { string }
 
 	-- What the server says, in the order it says it.
 	local function progress(quest: number, sold: number, count: number, met: boolean)
@@ -54,8 +55,31 @@ describe("a claim on the HUD", function()
 		end
 	end
 
+	-- What the server says the player has unlocked, after this many Recores.
+	local function unlocked(recores: number, has: { [string]: any }?)
+		local message: { [string]: any } = {
+			buildings = {},
+			tiers = {},
+			upgrades = {},
+			tracks = {},
+			codexLuck = false,
+			codexFound = 0,
+			codexTotal = 1,
+			recipes = {},
+			recores = recores,
+			cleared = if recores > 0 then 4 else 0,
+			recoreReady = false,
+			beacon = 0,
+			veinRate = 1,
+		}
+		for name, value in has or {} :: { [string]: any } do
+			message[name] = value
+		end
+		heard.Unlocks(message)
+	end
+
 	local function start(building: boolean)
-		heard, claims = {}, 0
+		heard, claims, sounds = {}, 0, {}
 		local net = setmetatable({}, {
 			__index = function(_, name: string)
 				return {
@@ -85,7 +109,11 @@ describe("a claim on the HUD", function()
 			["src/client/juice/Breakthrough.luau"] = {},
 			["src/client/juice/Finale.luau"] = {},
 			["src/client/play/Reveals.luau"] = {},
-			["src/client/play/Cues.luau"] = { play = none },
+			["src/client/play/Cues.luau"] = {
+				play = function(name)
+					table.insert(sounds, name)
+				end,
+			},
 			["src/client/play/StuckLine.luau"] = { show = none },
 			["src/client/ui/WorldLabels.luau"] = { setKeepOut = none },
 		})
@@ -281,5 +309,79 @@ describe("a claim on the HUD", function()
 		meet(2, 4)
 		ui.run(1)
 		expect(toastText()).toBe(nil)
+	end)
+
+	-- The line under the goal on the full card, or nil when there is none.
+	local function rewardLine(): string?
+		local line = named(named(gui, "OrderCard"), "Reward")
+		if not line.Visible then
+			return nil
+		end
+		for _, one in ui.inside(line) do
+			if one:IsA("TextLabel") and one.Text ~= "" then
+				return one.Text
+			end
+		end
+		return nil
+	end
+	local function count(list: { string }, name: string): number
+		local found = 0
+		for _, one in list do
+			found += if one == name then 1 else 0
+		end
+		return found
+	end
+	local SPARKS = "+3 Sparks"
+	local FORGE = "Unlocks Forge"
+
+	it("says what a quest unlocks and shows its card the first time, and its Sparks when the player has it", function()
+		start(false)
+		unlocked(0)
+		expect(rewardLine()).toBe(FORGE)
+		meet(2, 4)
+		ui.run(0.2)
+		expect(rewardLine()).toBe(FORGE)
+		claim(2, false)
+		-- The server's word of what they have comes just after, and changes nothing on the card being celebrated.
+		unlocked(0, { buildings = { "forge" } })
+		expect(rewardLine()).toBe(FORGE)
+		ui.run(1)
+		expect(Store.moment() ~= nil).toBe(true)
+		expect(Store.moment().name).toBe("Forge")
+
+		-- The same quest after a Recore.
+		start(false)
+		local kept = { buildings = { "forge" } }
+		unlocked(1, kept)
+		expect(rewardLine()).toBe(SPARKS)
+		sounds = {}
+		meet(2, 4)
+		ui.run(0.2)
+		expect(rewardLine()).toBe(SPARKS)
+		claim(2, false)
+		unlocked(1, kept)
+		expect(shows("OrderCard")).toBe(Strings.orders.complete)
+		local said: string? = nil
+		for _ = 1, 40 do
+			ui.run(0.1)
+			expect(Store.moment()).toBe(nil)
+			said = said or toastText()
+		end
+		expect(said).toBe("Quest reward! +3 Sparks")
+		expect(count(sounds, "QuestComplete")).toBe(1)
+	end)
+
+	it("says a quest that unlocks nothing pays its Sparks", function()
+		start(false)
+		unlocked(1)
+		heard.Progress({ layer = 5, quest = 6, sold = 0, count = 3000, coreCharge = 0, met = false, ready = 0 })
+		expect(rewardLine()).toBe(SPARKS)
+	end)
+
+	it("says the layer under is unlocked again, as a Recore shuts it", function()
+		start(false)
+		unlocked(1)
+		heard.Progress({ layer = 1, quest = 9, sold = 0, count = 300, coreCharge = 0, met = false, ready = 0 })
+		expect(rewardLine()).toBe("Unlocks Layer 2")
 	end)
 end)

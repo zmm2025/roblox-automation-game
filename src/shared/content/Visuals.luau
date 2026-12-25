@@ -148,10 +148,6 @@ local Visuals = {
 		crownLift = 0.5,
 		-- How far in from the plot's back edge it stands on the Top Level, in studs.
 		backStuds = 30,
-		-- Finale and Recore camera offsets from the foot, in studs.
-		eyeIn = 50,
-		eyeSide = 36,
-		eyeUp = 10,
 		-- How fast the star turns, in radians per second, and how long the shards take to bob up and back.
 		starSpin = 0.8,
 		bobSeconds = 2.6,
