@@ -285,6 +285,29 @@ describe("a line that shares a Belt with another", function()
 	end)
 end)
 
+describe("a line that also leads to a machine that can't use it", function()
+	-- Quest 4.4 with a Forge gone too, so that one of the two Crafters behind the Lanterns' Splitter gets nothing else. The
+	-- Lanterns fill the belt into it, which has nothing else on it, and all the others go to the Crafter that can use them.
+	it("is mended all the same when nothing else is on that machine's belt", function()
+		local factory = factories.by(4, 4)
+		local world = factory.world
+		mending.run(world, mending.WARM_TICKS)
+		local gone: { any } = {}
+		for _, cell in { { 4, 16, 18 }, { 4, 11, 16 }, { 2, 13, 10 } } do
+			table.insert(gone, { kind = "Remove", id = world:buildingAt(1, cell[1], cell[2], cell[3]).id })
+		end
+		kit.apply(world, gone)
+		mending.run(world, 100)
+		local items = mending.wanted(Content.quests[4][4].goal)
+		local followed = mending.follow(world, items, optionsFor(factory, 4, 4), mending.random(1))
+		expect(followed.why).toBe(nil)
+		expect(#followed.steps <= 2).toBe(true)
+		-- For good, not only until that belt is full.
+		mending.run(world, 6000)
+		expect(mending.sells(world, items)).toBe(true)
+	end)
+end)
+
 describe("a quest for what another layer makes", function()
 	-- One of the balance player's lines for an item, with the Belts it gets to the Core by, and from which of them on they
 	-- could be on the next layer down as well.
