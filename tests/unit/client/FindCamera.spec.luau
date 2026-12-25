@@ -205,6 +205,9 @@ describe("a rare find", function()
 			vault = function()
 				Store.setVault({ cash = 100, seconds = 600, cap = 600 })
 			end,
+			reward = function()
+				Store.showFinaleReward(2, 1, 60)
+			end,
 			still = function()
 				still = true
 			end,
@@ -215,6 +218,7 @@ describe("a rare find", function()
 				way()
 				ui.run(0.5)
 				local building, screen, vault = Store.buildActive(), Store.screen(), Store.vault()
+				local reward = Store.finaleReward()
 				meet(variant)
 				local seen = watch(4)
 				expect(seen.camera).toBe(false)
@@ -223,6 +227,7 @@ describe("a rare find", function()
 				expect(Store.buildActive()).toBe(building)
 				expect(Store.screen()).toBe(screen)
 				expect(Store.vault()).toBe(vault)
+				expect(Store.finaleReward()).toBe(reward)
 				still = false
 			end
 		end
