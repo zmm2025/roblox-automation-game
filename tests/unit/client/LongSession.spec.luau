@@ -114,6 +114,7 @@ describe("LookAt", function()
 		local camera = ui.newInstance("Camera", true)
 		camera.CFrame = roblox.CFrame.new(0, 10, 10)
 		camera.FieldOfView = 70
+		camera.ViewportSize = roblox.Vector2.new(1920, 1080)
 		ui.workspace.CurrentCamera = camera
 		local step: ((number) -> ())? = nil
 		ui.services.RunService.BindToRenderStep = function(_, _, _, handler)

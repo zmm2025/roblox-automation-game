@@ -1,8 +1,8 @@
 --!strict
 -- A short push of the camera in towards something, following it as it moves, and back again. A click, a tap, Escape,
 -- Space or a gamepad's confirm or cancel button skips it; walking and turning the camera don't (see SkipPress). A
--- wide one, for a rare find's reveal, stays further back, so that the thing has room around it and nothing big beside
--- it, such as the Core, fills the shot. The HUD is put away meanwhile (Store.hudAway), and is back once the camera is.
+-- wide one, for a rare find's reveal, stays further back, so that the thing has room around it. The HUD is put away
+-- meanwhile (Store.hudAway), and is back once the camera is.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -10,10 +10,12 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local CameraHold = require(script.Parent.Parent.camera.CameraHold)
-local Clearing = require(script.Parent.Parent.camera.Clearing)
+local Clamp = require(script.Parent.Parent.camera.Clamp)
+local FindScene = require(script.Parent.Parent.camera.FindScene)
+local FindShot = require(script.Parent.Parent.camera.FindShot)
+local Ride = require(script.Parent.Parent.factory.Ride)
 local SeeThrough = require(script.Parent.Parent.camera.SeeThrough)
 local SkipPress = require(script.Parent.SkipPress)
-local ShotChoice = require(script.Parent.Parent.camera.ShotChoice)
 local Store = require("../state/Store")
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
 local FrameProbe = require("../FrameProbe")
@@ -23,21 +25,20 @@ local LookAt = {}
 -- Going in, staying, and coming back.
 local IN_SECONDS = 0.5
 local OUT_SECONDS = 0.45
--- How far from the thing the camera stops, how much higher than it, and higher again for when a machine is in the way
--- lower down; and how wide it sees. Close, and wide.
-type Framing = { near: number, above: number, high: number, field: number }
-local CLOSE: Framing = { near = 11, above = 6, high = 11, field = 50 }
-local WIDE: Framing = { near = 21, above = 8, high = 14, field = 62 }
--- Turns tried, in degrees, to find a side with nothing in the way: from where the camera was first.
-local TURNS = { 0, 45, -45, 90, -90, 135, -135, 180 }
--- How far from the thing a ray starts, to miss the thing and its glow.
-local SKIP_STUDS = 3
--- Buildings can't be hit by rays, so their parts are looked at one by one: those no bigger than this can't hide much,
--- and a line passing this close to one counts as going through it.
-local SMALL_STUDS = 2.2
-local MARGIN_STUDS = 0.6
+-- How far from the thing the camera stops, at least; how much higher than it, and higher again for when something is in
+-- the way lower down; and how wide it sees. Close, and wide.
+type Framing = { near: number, heights: { number }, field: number }
+local CLOSE: Framing = { near = 11, heights = { 6, 11, 17 }, field = 50 }
+local WIDE: Framing = { near = 21, heights = { 8, 14, 22 }, field = 62 }
 -- How quickly the camera follows the thing, out of 1 a frame at 60 frames a second.
 local FOLLOW = 0.2
+-- How long it takes to move to a better place beside the thing, when that isn't going where it was thought to.
+local MOVE_SECONDS = 0.9
+-- How far off its way the thing is by then, and how near a Splitter it has been and how far from it it is now.
+local OFF_STUDS = 5
+local FORK_STUDS, PAST_STUDS = 1.5, 2.5
+-- The way ahead is worked out for this much longer than the camera stays, since a line can speed up.
+local SPARE_SECONDS = 0.3
 
 local playing = false
 local skipped = false
@@ -55,68 +56,91 @@ local function fadeCharacter(amount: number)
 	end
 end
 
--- The parts of the buildings around `target`, which rays go straight through.
-local function buildingParts(target: Vector3, reach: number): { BasePart }
-	local found: { BasePart } = {}
-	local plotIndex, floor = WorldConfig.locate(target)
-	local factories = workspace:FindFirstChild("Factories")
-	local plot = factories and plotIndex and factories:FindFirstChild(`Plot{plotIndex}`)
-	local level = plot and floor and plot:FindFirstChild(`Floor{floor}`)
-	if level == nil then
-		return found
-	end
-	for _, part in level:GetDescendants() do
-		if
-			part:IsA("BasePart")
-			and part.Transparency < 0.9
-			and math.max(part.Size.X, part.Size.Y, part.Size.Z) > SMALL_STUDS
-			and (part.Position - target).Magnitude < reach + part.Size.Magnitude / 2
-		then
-			table.insert(found, part)
-		end
-	end
-	return found
+-- The space that everything about the thing's way is worked out in: its plot's, with heights from its floor. Off the
+-- plots, where there is nothing around it, any will do.
+type Space = { plotIndex: number, floor: number, isPlot: boolean }
+
+local function spaceOf(at: Vector3): Space
+	local plotIndex, floor = WorldConfig.locate(at)
+	return { plotIndex = plotIndex or 1, floor = floor or 1, isPlot = plotIndex ~= nil }
 end
 
--- Which way to look from, flat, and how high: the side the camera was on if nothing is in the way, or else the nearest
--- side that's clear, or else the one with the least in the way (see Clearing). What's still in the way fades while it
--- plays.
-local function chooseSide(target: Vector3, from: Vector3, framing: Framing): (Vector3, number)
-	local away = from - target
-	local flat = Vector3.new(away.X, 0, away.Z)
-	local base = if flat.Magnitude > 0.1 then flat.Unit else Vector3.zAxis
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	local character = Players.LocalPlayer.Character
-	local skip: { Instance } = if character then { character } else {}
-	params.FilterDescendantsInstances = skip
-	local reach = framing.near + framing.high
-	-- Buildings can't be hit by rays, and the Core's intake can be around the thing, which a ray from inside misses.
-	local parts = buildingParts(target, reach)
-	for _, part in Clearing.nearParts(target, reach, SMALL_STUDS, skip) do
-		table.insert(parts, part)
+local function toPlot(space: Space, at: Vector3): (number, number, number)
+	local x, y, z = WorldConfig.worldToPlotXYZ(space.plotIndex, at)
+	return x, y + (space.floor - 1) * WorldConfig.FLOOR_HEIGHT, z
+end
+
+local function toWorld(space: Space, x: number, y: number, z: number): Vector3
+	local lower = (space.floor - 1) * WorldConfig.FLOOR_HEIGHT
+	return Vector3.new(WorldConfig.plotToWorldXYZ(space.plotIndex, x, y - lower, z))
+end
+
+-- Where to stand for a ride: see FindShot. What's still in the way fades while it plays.
+local function choose(
+	space: Space,
+	ride: Ride.Ride,
+	framing: Framing,
+	from: Vector3,
+	now: FindShot.Shot?
+): FindShot.Shot
+	local size = (workspace.CurrentCamera :: Camera).ViewportSize
+	local lens: FindShot.Framing = {
+		near = framing.near,
+		heights = framing.heights,
+		view = math.tan(math.rad(framing.field) / 2),
+		shape = if size.Y > 0 then size.X / size.Y else 16 / 9,
+	}
+	local scene: FindShot.Scene = { buildings = {}, loose = {} }
+	if space.isPlot then
+		local low, high = Vector3.one * math.huge, Vector3.one * -math.huge
+		for _, point in ride.points do
+			local at = toWorld(space, point.x, point.y, point.z)
+			low, high = low:Min(at), high:Max(at)
+		end
+		local character = Players.LocalPlayer.Character
+		scene = FindScene.around(
+			space.plotIndex,
+			space.floor,
+			(low + high) / 2,
+			(high - low).Magnitude / 2 + FindShot.reach(lens),
+			if character then { character } else {}
+		)
 	end
-	local sides: { { direction: Vector3, above: number } } = {}
-	local counts: { number } = {}
-	for _, above in { framing.above, framing.high } do
-		for _, turn in TURNS do
-			local direction = CFrame.Angles(0, math.rad(turn), 0):VectorToWorldSpace(base)
-			local eye = target + direction * framing.near + Vector3.yAxis * above
-			local count = Clearing.count(target, { eye }, params, parts, MARGIN_STUDS, SKIP_STUDS)
-			table.insert(sides, { direction = direction, above = above })
-			table.insert(counts, count)
-			if count == 0 then
-				return direction, above
-			end
+	local x, y, z = toPlot(space, from)
+	local room = if space.isPlot then Clamp.room(1) else nil
+	return (FindShot.choose(ride, scene, room, lens, { x = x, y = y, z = z }, now))
+end
+
+-- Whether the thing has gone another way than was thought: it has come out of a Splitter, or it is well off its way.
+local function hasTurned(ride: Ride.Ride, x: number, y: number, z: number, atFork: boolean): (boolean, boolean)
+	for _, fork in ride.forks do
+		local far = math.abs(fork.x - x) + math.abs(fork.z - z)
+		if far < FORK_STUDS then
+			return false, true
+		elseif atFork and far < PAST_STUDS then
+			return false, true
 		end
 	end
-	local side = sides[ShotChoice.pick(counts) or 1]
-	return side.direction, side.above
+	if atFork then
+		return true, false
+	end
+	for _, point in ride.points do
+		if (point.x - x) ^ 2 + (point.y - y) ^ 2 + (point.z - z) ^ 2 < OFF_STUDS ^ 2 then
+			return false, false
+		end
+	end
+	return true, false
 end
 
 local function smooth(t: number): number
 	local x = math.clamp(t, 0, 1)
 	return x * x * (3 - 2 * x)
+end
+
+-- Which way a camera faces: its turn about the vertical, and how far up it looks.
+local function facing(frame: CFrame): (number, number)
+	local right = frame.RightVector
+	return math.atan2(-right.Z, right.X), math.asin(math.clamp(frame.LookVector.Y, -1, 1))
 end
 
 function LookAt.isPlaying(): boolean
@@ -130,8 +154,16 @@ end
 
 -- Pushes in towards wherever `follow` says, for `seconds` all told. `follow` returns nil once it's gone, and the camera
 -- stays on where it was last. `wide` stays further back, and `onBack` is called as the camera starts to come back.
--- Returns at once; does nothing if one is playing already.
-function LookAt.play(follow: () -> Vector3?, seconds: number, wide: boolean?, onBack: (() -> ())?)
+-- `ahead` says where the thing goes in the next so many seconds, or nil when that isn't known: the camera stands where it
+-- sees all of that well, and stops going along once the thing is about to go in somewhere. Returns at once; does nothing
+-- if one is playing already.
+function LookAt.play(
+	follow: () -> Vector3?,
+	seconds: number,
+	wide: boolean?,
+	onBack: (() -> ())?,
+	ahead: ((seconds: number) -> Ride.Ride?)?
+)
 	local camera = workspace.CurrentCamera
 	local first = follow()
 	if playing or camera == nil or first == nil then
@@ -141,10 +173,25 @@ function LookAt.play(follow: () -> Vector3?, seconds: number, wide: boolean?, on
 	skipped = false
 	local fieldBefore = CameraHold.field()
 	local from = camera.CFrame
+	local fromYaw, fromPitch = facing(from)
+	-- How far round the camera has to turn. It keeps to one way round: the shorter way can change while it turns, when
+	-- it's about half a turn.
+	local turning: number? = nil
 	local target = first
 	local smoothTarget = first
 	local framing = if wide then WIDE else CLOSE
-	local direction, above = chooseSide(first, from.Position, framing)
+	local space = spaceOf(first)
+	local x, y, z = toPlot(space, first)
+	local function rideFor(left: number): Ride.Ride?
+		return if ahead and space.isPlot then ahead(left + SPARE_SECONDS) else nil
+	end
+	local ride: Ride.Ride = rideFor(seconds) or { points = { { x = x, y = y, z = z } }, ends = {}, forks = {} }
+	local shot = choose(space, ride, framing, from.Position, nil)
+	-- The shot before that one, while the camera moves over to it.
+	local shotBefore, shotAt = shot, -math.huge
+	local atFork = false
+	-- What the camera goes along with.
+	local alongX, alongY, alongZ = FindShot.anchor(ride, x, y, z)
 	-- The Look button is there in Build mode too, which goes on afterwards.
 	local wasBuilding = Store.buildActive()
 	local startedAt = os.clock()
@@ -206,10 +253,43 @@ function LookAt.play(follow: () -> Vector3?, seconds: number, wide: boolean?, on
 			if seen then
 				target = seen
 			end
-			smoothTarget = smoothTarget:Lerp(target, 1 - (1 - FOLLOW) ^ (dt * 60))
+			local nearer = 1 - (1 - FOLLOW) ^ (dt * 60)
+			smoothTarget = smoothTarget:Lerp(target, nearer)
 
-			-- Where the camera looks from, close in, on the side chosen at the start.
-			local close = CFrame.lookAt(smoothTarget + direction * framing.near + Vector3.yAxis * above, smoothTarget)
+			local atX, atY, atZ = toPlot(space, target)
+			local moved = smooth((now - shotAt) / MOVE_SECONDS)
+			local turn = FindShot.turnBetween(shotBefore.angle, shot.angle)
+			local beside: FindShot.Shot = {
+				angle = shotBefore.angle + turn * moved,
+				near = shotBefore.near + (shot.near - shotBefore.near) * moved,
+				above = shotBefore.above + (shot.above - shotBefore.above) * moved,
+			}
+			local hasLeft
+			hasLeft, atFork = hasTurned(ride, atX, atY, atZ, atFork)
+			if hasLeft and leaving == nil and moved >= 1 then
+				local newRide = rideFor(seconds - now)
+				if newRide then
+					ride = newRide
+					shotBefore, shotAt = beside, now
+					shot = choose(space, ride, framing, camera.CFrame.Position, beside)
+				end
+			elseif hasLeft then
+				-- It is still moving over from the last time, and looks again after that.
+				atFork = true
+			end
+
+			-- Where the camera looks from, close in. It turns to the thing even where it no longer goes along with it.
+			local goX, goY, goZ = FindShot.anchor(ride, atX, atY, atZ)
+			alongX += (goX - alongX) * nearer
+			alongY += (goY - alongY) * nearer
+			alongZ += (goZ - alongZ) * nearer
+			local eyeX = alongX + math.sin(beside.angle) * beside.near
+			local eyeY = alongY + beside.above
+			local eyeZ = alongZ + math.cos(beside.angle) * beside.near
+			if space.isPlot then
+				eyeX, eyeY, eyeZ = FindShot.hold(Clamp.room(1), eyeX, eyeY, eyeZ)
+			end
+			local close = CFrame.lookAt(toWorld(space, eyeX, eyeY, eyeZ), smoothTarget)
 
 			-- What the player opens meanwhile, with a key or a gamepad, is what they want to see: it has the HUD at once.
 			local opened = Store.screen() ~= nil
@@ -239,7 +319,12 @@ function LookAt.play(follow: () -> Vector3?, seconds: number, wide: boolean?, on
 			else
 				amount = smooth(now / IN_SECONDS)
 			end
-			camera.CFrame = from:Lerp(close, amount)
+			local yaw, pitch = facing(close)
+			local round = FindShot.turnBetween(turning or 0, yaw - fromYaw) + (turning or 0)
+			turning = round
+			camera.CFrame = CFrame.new(from.Position:Lerp(close.Position, amount))
+				* CFrame.Angles(0, fromYaw + round * amount, 0)
+				* CFrame.Angles(fromPitch + (pitch - fromPitch) * amount, 0, 0)
 			SeeThrough.aim(if amount > 0.05 then smoothTarget else nil)
 			camera.FieldOfView = fieldBefore + (framing.field - fieldBefore) * amount
 			fadeCharacter(math.min(amount * 1.5, 1))

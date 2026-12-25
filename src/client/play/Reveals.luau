@@ -18,8 +18,10 @@ local Items = require(script.Parent.Parent.factory.Items)
 local LookAt = require(script.Parent.Parent.juice.LookAt)
 local Lookup = require(ReplicatedStorage.Shared.rules.Lookup)
 local Luck = require(ReplicatedStorage.Shared.rules.Luck)
+local Motion = require(script.Parent.Parent.factory.Motion)
 local NoticeTurn = require("../state/NoticeTurn")
 local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
+local Ride = require(script.Parent.Parent.factory.Ride)
 local Shake = require(script.Parent.Parent.juice.Shake)
 local SimClient = require(script.Parent.Parent.sim.SimClient)
 local SlowMo = require(script.Parent.Parent.juice.SlowMo)
@@ -29,6 +31,7 @@ local Text = require(ReplicatedStorage.Shared.util.Text)
 local Theme = require("../ui/Theme")
 local Visuals = require(ReplicatedStorage.Shared.content.Visuals)
 local Wording = require("../ui/Wording")
+local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
 local FrameProbe = require("../FrameProbe")
 
 local Reveals = {}
@@ -39,8 +42,10 @@ Reveals.onFirstShiny = nil :: ((follow: (() -> Vector3?)?) -> ())?
 
 -- A variant the server has put on a drill, waiting for its item to be seen.
 type Pending = { variant: string, at: number, said: boolean, item: string? }
+-- A find that is followed: where it is, nil while it's out of sight, and where it goes in the next so many seconds.
+type Trail = { at: () -> Vector3?, ahead: (seconds: number) -> Ride.Ride? }
 -- A big moment, waiting for its turn.
-type Moment = { variant: string, item: string?, follow: (() -> Vector3?)? }
+type Moment = { variant: string, item: string?, trail: Trail? }
 
 -- The most waiting at once. A Gold Rush makes them five times as common.
 local MOST_PENDING = 12
@@ -51,9 +56,8 @@ local PUSH_GAP = 5
 -- A Golden's look: in, held on the find for at least REVEAL_SECONDS, and back.
 local PUSH_SECONDS = 3.2
 local BIG_PUSH_SECONDS = 3.2
--- The least time a reveal keeps the find in sight, and how far over where it sold its copy turns.
+-- The least time a reveal keeps the find in sight.
 local REVEAL_SECONDS = 2.5
-local GHOST_LIFT = 2.5
 -- The big moment: how long the world holds still, and how long the words stay up.
 local HOLD_SECONDS = 0.7
 local MOMENT_SECONDS = 3.2
@@ -61,6 +65,8 @@ local MOMENT_SECONDS = 3.2
 local LOOK_SECONDS = 7
 -- How long a find can be out of sight, as while a machine works on it, before it is taken to have sold.
 local SOLD_SECONDS = 3
+-- How near to where its line goes in somewhere a find was last seen to have gone in there.
+local STOP_STUDS = 3
 -- How often to look for it, which goes through every item on the plot.
 local FIND_SECONDS = 0.25
 -- How far an item can move between two draws and still be the same one, after a machine.
@@ -111,9 +117,9 @@ local function mayPush(): boolean
 end
 
 -- Follows an item along, and on through a machine as whatever it becomes.
-local function follower(plotIndex: number, variant: string, uid: number?, start: Vector3?): () -> Vector3?
+local function follower(plotIndex: number, variant: string, uid: number?, start: Vector3?): Trail
 	local current, last = uid, start
-	return function()
+	local function where(): Vector3?
 		local at = if current then Items.where(plotIndex, current) else nil
 		if at == nil and last then
 			local next, seen = Items.findRare(plotIndex, variant, last)
@@ -126,11 +132,17 @@ local function follower(plotIndex: number, variant: string, uid: number?, start:
 		end
 		return at
 	end
+	return {
+		at = where,
+		ahead = function(seconds)
+			return if current then Items.ahead(plotIndex, current, seconds) else nil
+		end,
+	}
 end
 
-local function push(follow: () -> Vector3?, seconds: number, wide: boolean?, onBack: (() -> ())?)
+local function push(trail: Trail, seconds: number, wide: boolean?, onBack: (() -> ())?)
 	lastPush = os.clock()
-	LookAt.play(follow, seconds, wide, onBack)
+	LookAt.play(trail.at, seconds, wide, onBack, trail.ahead)
 end
 
 -- Offers a button to go and look, for when the camera can't go by itself.
@@ -167,30 +179,53 @@ local function banner(variant: string, item: string?)
 	Store.showFind(variant, item, title, Text.fill(Strings.reveals.findWorth, { count = times }))
 end
 
--- Follows a find for its reveal. If it is gone before REVEAL_SECONDS are up, such as into a seller on a short belt, a
--- copy of it turns over where it went until then, and the camera stays on that.
-local function lasting(follow: () -> Vector3?, item: string?, variant: string): () -> Vector3?
+-- Follows a find for its reveal. If it is gone before REVEAL_SECONDS are up, such as into a seller on a short belt or
+-- through the slab in a Lift, a copy of it comes up over where it went until then, and the camera stays on that.
+local function lasting(trail: Trail, item: string?, variant: string): Trail
 	local endsAt = os.clock() + REVEAL_SECONDS + 0.5
 	local last: Vector3? = nil
-	local ghost: Vector3? = nil
-	return function()
-		if ghost then
-			return ghost
+	local bottom: number? = nil
+	local ghost: { from: Vector3, to: Vector3, at: number }? = nil
+	-- Where it could go in, for how high over that the copy can be seen.
+	local ends: { Ride.End } = {}
+	local function ahead(seconds: number): Ride.Ride?
+		local ride = if ghost == nil then trail.ahead(seconds) else nil
+		if ride then
+			ends = ride.ends
 		end
-		local at = follow()
-		if at then
+		return ride
+	end
+	ahead(REVEAL_SECONDS)
+	local function where(): Vector3?
+		local now = os.clock()
+		if ghost then
+			return ghost.from:Lerp(ghost.to, Motion.rise((now - ghost.at) / Motion.RISE_SECONDS))
+		end
+		local at = trail.at()
+		if at and bottom == nil then
+			bottom = WorldConfig.floorY(WorldConfig.floorOfY(at.Y))
+		end
+		if at and bottom and at.Y >= bottom and at.Y <= bottom + Ride.CEILING then
 			last = at
 			return at
 		end
-		local left = endsAt - os.clock()
-		if last and item and left > 0.3 then
-			local over = (last :: Vector3) + Vector3.yAxis * GHOST_LIFT
-			ghost = over
-			Items.ghost(item, over, colorOf(variant), left)
-			return over
+		local left = endsAt - now
+		if last and bottom and item and left > 0.3 then
+			local from = last :: Vector3
+			local to = from + Vector3.yAxis * math.clamp(bottom + Ride.CEILING - from.Y, 0, Ride.LIFT)
+			for _, stop in ends do
+				local plotIndex = SimClient.localPlot() or 1
+				local over = Vector3.new(WorldConfig.plotToWorldXYZ(plotIndex, stop.x, stop.over + bottom, stop.z))
+				if Vector3.new(over.X - from.X, 0, over.Z - from.Z).Magnitude < STOP_STUDS then
+					to = Vector3.new(from.X, over.Y, from.Z)
+				end
+			end
+			ghost = { from = from, to = to, at = now }
+			Items.ghost(item, from, to, colorOf(variant), left)
 		end
 		return last
 	end
+	return { at = where, ahead = ahead }
 end
 
 local function burst(variant: string, position: Vector3, waves: number)
@@ -218,20 +253,20 @@ local function playMoment(moment: Moment)
 	Store.setReveal(variant, moment.item)
 	Cues.play("RareMoment")
 	SlowMo.play(color, HOLD_SECONDS)
-	local follow = if moment.follow then lasting(moment.follow :: () -> Vector3?, moment.item, variant) else nil
+	local trail = if moment.trail then lasting(moment.trail, moment.item, variant) else nil
 	local pushed = false
-	if follow and mayPush() then
+	if trail and mayPush() then
 		pushed = true
 		-- Further back, so that the find has room around it in the shot.
 		-- Its words go as the camera comes back, so that nothing is over the HUD once that is up.
-		push(follow, BIG_PUSH_SECONDS, true, function()
+		push(trail, BIG_PUSH_SECONDS, true, function()
 			Store.setReveal(nil)
 		end)
 	end
 	task.delay(HOLD_SECONDS, function()
 		Shake.add(0.7)
 		flash(variant, 0.55)
-		local at = if follow then follow() else nil
+		local at = if trail then trail.at() else nil
 		if at then
 			burst(variant, at, 3)
 		end
@@ -241,8 +276,8 @@ local function playMoment(moment: Moment)
 		if missed then
 			banner(variant, moment.item)
 		end
-		if follow and not pushed then
-			offerLook(variant, follow())
+		if trail and not pushed then
+			offerLook(variant, trail.at())
 		end
 		playing = false
 	end)
@@ -256,11 +291,11 @@ local function nextMoment()
 end
 
 -- A rare find comes into view, or was never seen in time.
-local function reveal(variant: string, item: string?, follow: (() -> Vector3?)?, said: boolean?)
-	local at = if follow then follow() else nil
+local function reveal(variant: string, item: string?, trail: Trail?, said: boolean?)
+	local at = if trail then trail.at() else nil
 	if BIG[variant] then
 		if #moments < MOST_MOMENTS then
-			table.insert(moments, { variant = variant, item = item, follow = follow })
+			table.insert(moments, { variant = variant, item = item, trail = trail })
 		else
 			banner(variant, item)
 		end
@@ -272,17 +307,17 @@ local function reveal(variant: string, item: string?, follow: (() -> Vector3?)?,
 	end
 	local explain = Reveals.onFirstShiny
 	if said and variant == "shiny" and explain then
-		explain(if at then follow else nil)
+		explain(if at and trail then trail.at else nil)
 	end
 	if said then
 		return
 	end
 	if variant == "golden" then
 		flash(variant, 0.3)
-		if follow and at and mayPush() and Store.reveal() == nil then
+		if trail and at and mayPush() and Store.reveal() == nil then
 			-- Named as the camera goes in, not after.
 			banner(variant, item)
-			push(lasting(follow, item, variant), PUSH_SECONDS)
+			push(lasting(trail, item, variant), PUSH_SECONDS)
 		elseif at then
 			banner(variant, item)
 			offerLook(variant, at)
@@ -334,7 +369,8 @@ function Reveals.look()
 	Store.closeScreen()
 	local uid, at = Items.findRare(plotIndex, wanted.variant, wanted.near)
 	if uid and at then
-		push(follower(plotIndex, wanted.variant, uid, at), PUSH_SECONDS)
+		local item = Items.info(plotIndex, uid)
+		push(lasting(follower(plotIndex, wanted.variant, uid, at), item, wanted.variant), PUSH_SECONDS)
 	end
 end
 
