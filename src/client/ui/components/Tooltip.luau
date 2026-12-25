@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
+local GuidePoint = require("../GuidePoint")
 local Label = require("./Label")
 local New = require("../New")
 local Shape = require("./Shape")
@@ -65,6 +66,11 @@ function Tooltip.attach(text: (string | () -> string?)?): any
 		local instance = object :: GuiObject
 
 		local function show(mouse: boolean)
+			if not mouse and Vide.untrack(GuidePoint.button) == instance then
+				-- A gamepad's selection starts there: the guide's line says what it is for already, and the tooltip
+				-- would sit half behind it.
+				return
+			end
 			local value = if type(text) == "function" then text() else text
 			if value and Store.inputMode() ~= "touch" then
 				current({ text = text, instance = instance, mouse = mouse, under = panelOf(instance) })

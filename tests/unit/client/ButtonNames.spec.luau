@@ -584,6 +584,33 @@ describe("a gamepad's Select", function()
 		end
 	)
 
+	it("brings up no tooltip on the button the guide points at, and one on any other", function()
+		local made = hud()
+		local ui, Store = made.ui, made.Store
+		local Vide = ui.load("Packages/Vide")
+		local New = ui.load("src/client/ui/New")
+		local Tooltip = ui.load("src/client/ui/components/Tooltip")
+		local view: any
+		Vide.root(function()
+			view = Tooltip.View()
+			view.Parent = made.buttons.floor2.Parent
+			for _, name in { "floor1", "floor2" } do
+				Vide.apply(made.buttons[name])({ Tooltip.attach(name) })
+			end
+		end)
+		put(made, "gamepad", STANDS[1])
+		Store.setGuide(nil, "floor1")
+		made.buttons.floor1.SelectionGained:Fire()
+		expect(view.Visible).toBe(false)
+		made.buttons.floor2.SelectionGained:Fire()
+		expect(view.Visible).toBe(true)
+		made.buttons.floor2.SelectionLost:Fire()
+		expect(view.Visible).toBe(false)
+		Store.setGuide(nil, nil)
+		made.buttons.floor1.SelectionGained:Fire()
+		expect(view.Visible).toBe(true)
+	end)
+
 	it("goes to the Layers button on a phone, and to the layer once they are open", function()
 		local made = hud(true)
 		local count = 0

@@ -22,7 +22,7 @@ Every thing a player can do, and how, on each input. A gamepad's hints (button g
 | Settings | The gear button | Gear button | **D-pad Down** (its glyph is under the gear), or **A** on the gear |
 | Recore | The Recore button on the rail (there once a Recore has been offered), or the Core Quest card when it asks for one | The same, by tap | **A** on the Recore button or the card, from the HUD selection |
 | Quest list | Click the quest count on the card, or the depth gauge's foot | Tap them (on a phone, only the foot) | **A** on the depth gauge's foot, from the HUD selection |
-| Go to a layer, or Top Level | Click the layer on the depth gauge, or **Top Level** | Tap them; on a phone, tap **Layers** first | **A** on them from the HUD selection; it stops only on layers that can be gone to. **Select**, then **A**, when the guide says to go to one |
+| Go to a layer, or Top Level | Click the layer on the depth gauge, or **Top Level** | Tap them; on a phone, tap **Layers** first | **A** on them from the HUD selection; it stops only on layers that can be gone to. **Select**, then **A**, when the guide says to go to one (no tooltip then, as the guide's line says it) |
 | Claim a quest, break through | Click the Core Quest card | Tap it | **A** on the card, from the HUD selection |
 | Event **Home** and **Go** | Click the chip's button | Tap it | **A** on it, from the HUD selection |
 | Rebuild after a Recore, a Sorter's filter | Click the button over the build bar | Tap it | **A** on it, from the HUD selection |
