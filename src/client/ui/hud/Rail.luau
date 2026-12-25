@@ -6,6 +6,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Anchors = require("../Anchors")
+local Focus = require("../../input/Focus")
 local HudLayout = require("../HudLayout")
 local IconButton = require("../components/IconButton")
 local KeyHint = require("../components/KeyHint")
@@ -101,10 +102,12 @@ function Rail.View(props: Props): any
 						ZIndex = 6,
 					})
 					else nil,
-				-- A gamepad's Select puts its selection on the menu, here first.
+				-- A gamepad's Select puts its selection on the menu, here first, unless the guide points elsewhere.
 				if index == 1
 					then KeyHint({
-						action = "OpenMenu",
+						action = function()
+							return if Focus.startsAt("menu") then "OpenMenu" else nil
+						end,
 						size = if compact then 18 else 24,
 						gamepadOnly = true,
 						Position = capAt(compact),
