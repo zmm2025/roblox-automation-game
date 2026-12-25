@@ -26,6 +26,19 @@ local Icons = {
 	-- But never thinner than this, in design pixels: a thinner line is too faint to set a small white mark apart from a
 	-- bright button. A mark that is dark itself is left out of this (see components/Icon).
 	LEAST_OUTLINE = 2,
+	-- Names that go by another one in the art.
+	ART = {
+		book = "codex",
+		gem = "gem_rare",
+		bolt = "power",
+		circle = "mark_circle",
+		triangle = "mark_triangle",
+		diamond = "mark_diamond",
+		hexagon = "mark_hexagon",
+		star = "mark_star",
+		burst = "mark_burst",
+		heart = "mark_heart",
+	} :: { [string]: string },
 }
 
 local function hex(code: string): Color3
