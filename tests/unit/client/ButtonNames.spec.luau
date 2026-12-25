@@ -164,6 +164,7 @@ local function newHud(compact: boolean, mode: string): any
 		bar[index] = { buildingId = id, cost = 0, unlocked = true }
 	end
 	Store.hotbar(bar)
+	Store.rebuild({ floor = 1, price = 5, changes = 1, left = 0 })
 	local hud = {}
 	local known: { [string]: boolean } = {}
 	-- Whether the one the guide says to press, or on a phone the one that opens the panel it is in, can be seen.
@@ -553,7 +554,18 @@ describe("the guide's steps", function()
 			table.sort(list)
 			expect(table.concat(list, "\n")).toBe("")
 			for _, name in
-				{ "build", "done", "slot1", "slot8", "eventGo", "floor1", "floor2", "tool_Move", "tool_Clear" }
+				{
+					"build",
+					"done",
+					"slot1",
+					"slot8",
+					"rebuild",
+					"eventGo",
+					"floor1",
+					"floor2",
+					"tool_Move",
+					"tool_Clear",
+				}
 			do
 				expect(pointed[name]).toBe(true)
 			end
