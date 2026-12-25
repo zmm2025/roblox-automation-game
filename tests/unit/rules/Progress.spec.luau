@@ -609,3 +609,57 @@ describe("rewards", function()
 		expect(Progress.rushReward(0)).toEqual({ cash = 0, sparks = 3 })
 	end)
 end)
+
+describe("what a quest unlocks that is new", function()
+	local function had(changes: { [string]: any }?): any
+		local all: { [string]: any } = {
+			buildings = {},
+			tiers = {},
+			tracks = {},
+			recipes = {},
+			upgrades = {},
+			codexLuck = false,
+			veinRate = 1,
+			beacon = 0,
+		}
+		for name, value in changes or {} :: { [string]: any } do
+			all[name] = value
+		end
+		return all
+	end
+	local function isNew(unlock: any, changes: { [string]: any }?): boolean
+		return #Progress.newUnlocks({ goal = nil :: any, unlocks = { unlock } }, 1, had(changes)) == 1
+	end
+
+	it("is what the player doesn't have", function()
+		-- Each unlock, with less than it, and with it.
+		local cases: { { any } } = {
+			{ { kind = "building", id = "forge" }, { buildings = { drill = true } }, { buildings = { forge = true } } },
+			{ { kind = "tier", id = "forge", tier = 3 }, { tiers = { forge = 2 } }, { tiers = { forge = 3 } } },
+			{
+				{ kind = "track", id = "core_boost", level = 24 },
+				{ tracks = { core_boost = 21 } },
+				{ tracks = { core_boost = 31 } },
+			},
+			{
+				{ kind = "upgrade", id = "bigger_bag", level = 2 },
+				{ tracks = { bigger_bag = 8 } },
+				{ upgrades = { bigger_bag = 4 } },
+			},
+			{ { kind = "recipe", id = "boost_starsteel" }, {}, { recipes = { boost_starsteel = true } } },
+			{ { kind = "codexLuck" }, {}, { codexLuck = true } },
+			{ { kind = "hyperVein", rate = 2 }, {}, { veinRate = 2 } },
+			{ { kind = "finale" }, {}, { beacon = 1 } },
+		}
+		for _, case in cases do
+			expect(isNew(case[1], case[2])).toBe(true)
+			expect(isNew(case[1], case[3])).toBe(false)
+		end
+	end)
+
+	it("is always the layer under, and the Recore while that stays shut", function()
+		local last = Content.quests[4][#Content.quests[4]]
+		expect(Progress.newUnlocks(last, 0, had())[1].kind).toBe("recore")
+		expect(Progress.newUnlocks(last, 1, had())[1].kind).toBe("breakthrough")
+	end)
+end)

@@ -1148,6 +1148,8 @@ return {
 		-- How many a quest asks for, and at what Level for a quest that says one: "20x", "4x Level 2".
 		count = "{count}x",
 		countTier = "{count}x {tier}",
+		-- The Sparks of a quest that unlocks nothing new, beside their icon.
+		sparks = "+{count}",
 	},
 
 	reveals = {

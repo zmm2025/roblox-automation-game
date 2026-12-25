@@ -11,6 +11,7 @@ local CodexState = require("./CodexState")
 local Content = require(ReplicatedStorage.Shared.content.Content)
 local Cues = require("./Cues")
 local Finale = require(script.Parent.Parent.juice.Finale)
+local Had = require("../state/Had")
 local Orders = require("../state/Orders")
 local Progress = require(ReplicatedStorage.Shared.rules.Progress)
 local RecipeBook = require(ReplicatedStorage.Shared.rules.RecipeBook)
@@ -81,7 +82,7 @@ end
 -- Puts the quest under way on the card.
 local function putOrder()
 	if progress then
-		Store.setOrder(Orders.of(progress, Store.recore().count))
+		Store.setOrder(Orders.of(progress, Store.recore().count, Had()))
 		putAfterFinale()
 	end
 end
@@ -117,7 +118,7 @@ local function hearProgress(state: Orders.Progress)
 	showOrder()
 end
 
--- What a quest unlocks, all in one go, with what else it paid.
+-- What a quest unlocks that is new, all in one go, with what else it paid.
 local function showUnlocks(unlocks: { any }, note: string)
 	local names: { string }, icons: { string } = {}, {}
 	for _, unlock: any in unlocks do
@@ -153,7 +154,8 @@ local function finishQuest(layer: number, number: number, sparks: number)
 	local quest = quests and quests[number]
 	local note =
 		Text.fill(if sparks == 1 then Strings.orders.sparkRewardOne else Strings.orders.sparkReward, { count = sparks })
-	local said: { any } = if quest then Progress.unlocksOf(quest, Store.recore().count) else {}
+	-- What they have now, before the server says what they have with it.
+	local said: { any } = if quest then Progress.newUnlocks(quest, Store.recore().count, Had()) else {}
 	task.delay(UNLOCK_SECONDS, showUnlocks, said, note)
 end
 
@@ -239,18 +241,17 @@ local function hearUnlocks(message: any)
 	end
 	heardRecipes = true
 	Store.setRecipes(recipes)
+	Store.veinRate(message.veinRate)
 	local wasReady = Store.recore().ready
-	local recoresBefore = Store.recore().count
 	Store.setRecore({
 		count = message.recores,
 		cleared = message.cleared,
 		ready = message.recoreReady,
 		beacon = message.beacon,
 	})
-	if message.recores ~= recoresBefore then
-		-- Whether the next layer needs a Recore may have changed what the quest card says.
-		showOrder()
-	end
+	-- Whether the next layer needs a Recore, and what the quest unlocks that they don't have, may have changed what the
+	-- quest card says.
+	showOrder()
 	-- And what the Star Beacon is now, what a Recore after the finale is for.
 	showAfterFinale()
 	if message.recoreReady and not wasReady then
