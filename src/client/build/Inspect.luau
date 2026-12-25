@@ -46,6 +46,7 @@ local Placed = require("../ui/hud/Placed")
 local Quote = require(script.Parent.Quote)
 local ScalingRoot = require("../ui/components/ScalingRoot")
 local SimDebugClient = require(script.Parent.Parent.sim.SimDebugClient)
+local Rates = require(script.Parent.Rates)
 local Store = require("../state/Store")
 local Theme = require("../ui/Theme")
 local Upgrades = require(ReplicatedStorage.Shared.rules.Upgrades)
@@ -113,27 +114,6 @@ local wasHeld = false
 -- While building, whether the mouse can't reach the world through the card: see whileBuilding.
 local solid = Vide.source(false)
 
--- The plot's speed for drills and machines, with what power adds.
-local function speedOf(plotIndex: number): number
-	local preview = Orders.preview()
-	if preview == nil then
-		return 1000
-	end
-	local world = preview.world
-	local power = world:power(plotIndex)
-	return world:speed(plotIndex) * (1000 + power) // 1000
-end
-
-local function nodeAt(floor: number, x: number, z: number): any?
-	local def = Content.floors[floor]
-	for _, node in (if def then def.nodes else {}) :: { any } do
-		if x >= node.x and x < node.x + Content.nodeSize and z >= node.z and z < node.z + Content.nodeSize then
-			return node
-		end
-	end
-	return nil
-end
-
 local function isCore(x: number, z: number): boolean
 	local core = Content.core
 	return x >= core.x and x < core.x + core.width and z >= core.z and z < core.z + core.depth
@@ -179,15 +159,7 @@ local function buildingSubject(id: number): Subject?
 			if now == nil or here == nil then
 				return nil
 			end
-			local node = nodeAt(here.floor, here.x, here.z)
-			return Facts.building({
-				typeId = here.typeId,
-				tier = here.tier,
-				speed = speedOf(plotIndex),
-				making = if id > 0 then now.world:making(plotIndex, id) else nil,
-				digs = if node then node.item else nil,
-				rich = if node then node.rich == true else nil,
-			})
+			return Facts.building(Rates.of(now, here))
 		end,
 	}
 end
@@ -318,7 +290,7 @@ local function along(ray: Ray, point: Vector2): Subject?
 	if isCore(x, z) then
 		return coreSubject(plotIndex, floor)
 	end
-	local node = nodeAt(floor, x, z)
+	local node = Rates.nodeAt(floor, x, z)
 	return if node then rockSubject(plotIndex, floor, node) else nil
 end
 
@@ -428,7 +400,7 @@ local function whileBuilding(now: number): (Subject?, Subject?)
 						{ buildings = Store.unlocks(), tiers = Store.tiers(), levels = Store.upgrades() },
 						part
 					),
-					speed = if plotIndex then speedOf(plotIndex) else 1000,
+					speed = Rates.speed(preview),
 					asked = guide ~= nil and guide.part == part,
 					input = Store.inputMode(),
 					hasRecipe = if preview and plotIndex
@@ -490,13 +462,12 @@ end
 local function offerFor(id: number): UpgradeOffer.Offer?
 	local preview = Orders.preview()
 	local building = if preview and id > 0 then preview:building(id) else nil
-	if building == nil then
+	if preview == nil or building == nil then
 		return nil
 	end
 	local unlocks = { buildings = Store.unlocks(), tiers = Store.tiers(), levels = Store.upgrades() }
 	return UpgradeOffer.of({
-		typeId = building.typeId,
-		tier = building.tier,
+		now = Rates.of(preview, building),
 		levels = #Kinds.def[building.typeId].tiers,
 		price = Quote.upgrade(building),
 		nextUnlocked = Quote.isUnlocked(unlocks, building.typeId, building.tier + 1),
@@ -726,7 +697,8 @@ local function frameStep()
 		if screen == nil then
 			subject, lit = whileBuilding(now)
 		end
-	elseif screen == nil and not Store.hudAway() then
+	elseif screen == nil and not Store.hudAway() and Lane.cardKind() ~= "moment" then
+		-- Not beside the big card for something new, which it would cover: it comes up once that has gone.
 		subject = pointedAt(now)
 		lit = subject
 	end

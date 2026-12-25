@@ -1190,7 +1190,6 @@ return {
 		done = "Recore done! Core Shards boost every sale",
 		-- When the Core Drill got bigger too, which it does for the first few.
 		doneGrew = "Recore done! Your Core Drill grew",
-		coreGrew = "Your Core Drill grew stronger!",
 		-- The Recore screen.
 		gainTitle = "You get",
 		gain = "+{count} Core {count:Shard|Shards}",

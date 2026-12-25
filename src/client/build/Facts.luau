@@ -220,6 +220,18 @@ local function numbers(info: Building, hasRecipe: ((string) -> boolean)?): { Lin
 	return lines
 end
 
+-- The one number that says what a building does, as its card shows it: what a Drill digs or a machine makes a minute, or
+-- a Generator's boost in percent. Nil for one with no such number.
+function Facts.output(info: Building): number?
+	for _, line in numbers(info, nil) do
+		local out = if line.flow then line.flow.outputs[1] else nil
+		if out and out.count then
+			return out.count
+		end
+	end
+	return nil
+end
+
 -- The same card with its numbers beside its Level and no lines under it, for where there is little room: "Level 1 ·
 -- 120/min". Only for one whose lines say no more than one number, as a Sorter's and a Cargo Tube's do.
 function Facts.brief(card: Card): Card

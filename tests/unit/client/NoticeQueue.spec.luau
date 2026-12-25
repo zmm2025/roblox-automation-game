@@ -51,6 +51,20 @@ describe("the queue of toasts", function()
 		expect(NoticeQueue.BUSY_SECONDS < NoticeQueue.SECONDS).toBe(true)
 	end)
 
+	it("gives one with a time of its own that long, whatever waits behind it", function()
+		local queue = NoticeQueue.new()
+		NoticeQueue.add(queue, { text = "long", tone = "info", seconds = 5 })
+		NoticeQueue.next(queue)
+		expect(NoticeQueue.seconds(queue)).toBe(5)
+		for index = 1, NoticeQueue.MOST_WAITING + 2 do
+			say(queue, `waiting {index}`)
+			expect(NoticeQueue.seconds(queue)).toBe(5)
+		end
+		NoticeQueue.finish(queue)
+		NoticeQueue.next(queue)
+		expect(NoticeQueue.seconds(queue) < 5).toBe(true)
+	end)
+
 	it("drops nothing, and shows each for less time when many wait", function()
 		local queue = NoticeQueue.new()
 		say(queue, "showing")

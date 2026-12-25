@@ -472,7 +472,7 @@ return function(): any
 			holding = Hints.isHolding(),
 			chips = Placed.chips(),
 			layersOpen = Store.layersOpen(),
-			overBar = Placed.picker() or Placed.rebuild(),
+			overBar = Placed.overBar(),
 		})
 		for _, rect in out do
 			table.insert(areas, pixels(rect))

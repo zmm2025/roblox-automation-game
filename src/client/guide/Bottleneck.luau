@@ -1,7 +1,7 @@
 --!strict
 -- Whether a Drill whose output has been jammed for a while is held up by a machine that can't keep up, and what to
 -- suggest. No Roblox APIs, so the tests run it under Lune:
---   Bottleneck.advice({ jammedTicks = 400, busy = 0.95, reason = nil, mixes = false, canSplit = true })
+--   Bottleneck.advice({ jammedTicks = 400, busy = 0.95, reason = nil, mixes = false, canSplit = true, count = 1 })
 --     --> "bottleneck_more"
 --
 -- Finding that machine means following each jammed Drill's whole line, so Bottleneck.looker() keeps what was found for a
@@ -19,6 +19,8 @@ export type Seen = {
 	mixes: boolean,
 	-- Whether a Splitter is unlocked.
 	canSplit: boolean,
+	-- How many of its kind the player has, on any floor.
+	count: number,
 }
 
 export type Advice = "bottleneck_more" | "bottleneck_sides"
@@ -40,7 +42,8 @@ function Bottleneck.advice(seen: Seen): Advice?
 	if seen.mixes and seen.reason == "needsItem" then
 		return "bottleneck_sides"
 	end
-	if seen.canSplit and seen.reason == nil and seen.busy >= Bottleneck.BUSY then
+	-- "Add a second" is only true of the first.
+	if seen.count == 1 and seen.canSplit and seen.reason == nil and seen.busy >= Bottleneck.BUSY then
 		return "bottleneck_more"
 	end
 	return nil

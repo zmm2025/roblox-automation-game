@@ -958,7 +958,14 @@ function Store.waitForOpening()
 end
 
 -- Toasts for when the cinematic is over.
-type Said = { text: string, tone: ToastTone?, icon: string?, variant: string?, still: NoticeQueue.Still? }
+type Said = {
+	text: string,
+	tone: ToastTone?,
+	icon: string?,
+	variant: string?,
+	still: NoticeQueue.Still?,
+	seconds: number?,
+}
 local heldToasts: { Said } = {}
 
 -- Takes down the toast showing for a cinematic. What waits has its turn after it: nothing is dropped.
@@ -977,7 +984,7 @@ function Store.setCinematic(cinematic: Cinematic?)
 		local waiting = heldToasts
 		heldToasts = {}
 		for _, toast in waiting do
-			Store.toast(toast.text, toast.tone, toast.icon, toast.variant, toast.still)
+			Store.toast(toast.text, toast.tone, toast.icon, toast.variant, toast.still, toast.seconds)
 		end
 	end
 end
@@ -1203,6 +1210,7 @@ function clearToasts()
 			icon = waiting.icon,
 			variant = waiting.variant,
 			still = waiting.still,
+			seconds = waiting.seconds,
 		})
 	end
 	NoticeQueue.clear(notices)
@@ -1269,17 +1277,32 @@ end
 -- cards for finds and rewards; saying the same thing again counts up on the one that says it. Nothing is dropped: when
 -- many wait, each has less time. A warning goes at once. `variant` is for a rare find's, which looks like its variant.
 -- `still` says whether it is still true, for one that can stop being so while it waits or shows, such as a quest to
--- claim: it is looked at when the toast's turn comes, and while it shows.
-function Store.toast(text: string, tone: ToastTone?, icon: string?, variant: string?, still: NoticeQueue.Still?)
+-- claim: it is looked at when the toast's turn comes, and while it shows. `seconds` is for one with more to read than
+-- most: it stays that long, though others wait.
+function Store.toast(
+	text: string,
+	tone: ToastTone?,
+	icon: string?,
+	variant: string?,
+	still: NoticeQueue.Still?,
+	seconds: number?
+)
 	if Store.cinematic() then
-		table.insert(heldToasts, { text = text, tone = tone, icon = icon, variant = variant, still = still })
+		table.insert(
+			heldToasts,
+			{ text = text, tone = tone, icon = icon, variant = variant, still = still, seconds = seconds }
+		)
 		return
 	end
-	local added, cut = NoticeQueue.add(
-		notices,
-		{ text = text, tone = tone or "info", icon = icon, variant = variant, ticket = takeTicket(), still = still },
-		os.clock()
-	)
+	local added, cut = NoticeQueue.add(notices, {
+		text = text,
+		tone = tone or "info",
+		icon = icon,
+		variant = variant,
+		ticket = takeTicket(),
+		still = still,
+		seconds = seconds,
+	}, os.clock())
 	if added == "bumped" then
 		publishToast()
 		endToastIn(NoticeQueue.seconds(notices, summariesWaiting()))
@@ -1300,7 +1323,10 @@ function Store.toast(text: string, tone: ToastTone?, icon: string?, variant: str
 			local now = os.clock()
 			local wanted = if cut
 				then NoticeQueue.CUT_SECONDS
-				else math.max(toastShownAt + NoticeQueue.BUSY_SECONDS - now, NoticeQueue.CUT_SECONDS)
+				else math.max(
+					toastShownAt + math.max(NoticeQueue.BUSY_SECONDS, notices.showing.seconds or 0) - now,
+					NoticeQueue.CUT_SECONDS
+				)
 			if now + wanted < toastDue then
 				endToastIn(wanted)
 			end

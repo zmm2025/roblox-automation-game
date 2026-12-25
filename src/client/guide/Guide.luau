@@ -519,6 +519,10 @@ local function bottleneckTip(plotIndex: number, preview: Preview.Preview, floor:
 	local found: string? = nil
 	local kind: string? = nil
 	local canSplit = Store.unlocks().splitter == true
+	local counts: { [string]: number } = {}
+	preview:each(function(building)
+		counts[building.typeId] = (counts[building.typeId] or 0) + 1
+	end)
 	preview:each(function(building)
 		if found or building.floor ~= floor or Kinds.of[building.typeId] ~= "drill" or building.id < 0 then
 			return
@@ -543,6 +547,7 @@ local function bottleneckTip(plotIndex: number, preview: Preview.Preview, floor:
 						reason = seen.reason,
 						mixes = MIXES[there.typeId] == true,
 						canSplit = canSplit,
+						count = counts[there.typeId],
 					})
 				if held then
 					found, kind = held, there.typeId
