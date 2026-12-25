@@ -76,10 +76,12 @@ describe("the notices after a Recore", function()
 
 		local said: { string } = {}
 		local up = 0
+		local isBusy = false
 		local last: string? = nil
 		for tick = 0, 30 / FRAME do
-			-- Two more things to say come just behind it, as after a rebuild: it is still up for as long.
-			if last == Strings.recore.blueprintsReady and up == 0 then
+			-- Two more things to say come while it is up, as after a rebuild: it stays as long all the same.
+			if up > 1 and not isBusy then
+				isBusy = true
 				Store.toast("Rebuilt 105 buildings for $24", "success")
 				Store.toast("Sold", "success")
 			end
