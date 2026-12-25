@@ -724,9 +724,18 @@ return {
 			price = "Rebuild {cash}",
 			-- When there's only cash for some of it now: `left` is what the rest will cost.
 			partial = "Rebuild {cash} (+{left} later)",
+			-- The same when what goes back now costs nothing, such as Belts.
+			free = "Rebuild for Free",
+			partialFree = "Rebuild Free (+{left} later)",
+			-- When there isn't the cash for any of it: what the next part costs.
+			next = "Next part: {cash}",
+			-- When the rest of it only helps once another layer is back.
+			waitsFor = "Layer {floor} comes first",
 			done = "Rebuilt {count} {count:building|buildings} for {cash}",
 			nothing = "This layer is all built",
-			cantAfford = "Not enough cash to rebuild",
+			-- Under the button, when it is pressed too soon: how much cash is missing.
+			cantAfford = "{cash} more to rebuild the next part",
+			waits = "Rebuild Layer {floor} first",
 		},
 		moreSlot = "More",
 		menu = {

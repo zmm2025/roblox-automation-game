@@ -16,6 +16,7 @@ local Fresh = require(script.Parent.Fresh)
 local Grid = require(ReplicatedStorage.Shared.sim.Grid)
 local Intake = require(script.Parent.Intake)
 local Net = require(ServerScriptService.Net)
+local Pacer = require(ReplicatedStorage.Shared.util.Pacer)
 local PlotService = require(script.Parent.Parent.world.PlotService)
 local Signal = require(ReplicatedStorage.Packages.Signal)
 local Sim = require(ReplicatedStorage.Shared.sim.Sim)
@@ -66,6 +67,8 @@ export type BuildRequest = {
 }
 
 local TICK_SECONDS = 1 / Grid.TICKS_PER_SECOND
+-- The most of a frame that working out a rebuild takes, give or take a step of it.
+local REBUILD_SECONDS = 0.008
 
 local SimService = {}
 
@@ -417,12 +420,13 @@ function SimService.requestFor(player: Player, plotIndex: number, list: { Types.
 end
 
 -- Works out how to build a floor of a plot again from its blueprint, as it will be once what is waiting has been done.
--- See Blueprints.rebuild.
+-- May take a few frames, so the plot may have changed by the end. See Blueprints.rebuild.
 function SimService.planRebuild(
 	plotIndex: number,
 	saved: Blueprints.Saved,
 	floor: number,
 	levels: Upgrades.Levels,
+	recipes: { [string]: boolean },
 	cash: number?
 ): Blueprints.Rebuild?
 	local plot = plots[plotIndex]
@@ -430,7 +434,8 @@ function SimService.planRebuild(
 		return nil
 	end
 	local draft = draftOf(plot)
-	return Blueprints.rebuild(draft.view, saved, floor, draft.owned, levels, cash)
+	local now = { view = draft.view, owned = draft.owned, levels = levels, recipes = recipes }
+	return Blueprints.rebuild(now, saved, floor, cash, Pacer.new(REBUILD_SECONDS))
 end
 
 -- Empties a plot and seals every floor but the first, for a Recore. Its subscribers get the empty plot.

@@ -10,7 +10,7 @@ local harness = require("../../harness")
 local simkit = require("../../simkit")
 
 local describe, it, expect = harness.describe, harness.it, harness.expect
-local N, E, S = simkit.N, simkit.E, simkit.S
+local N, E, S, W = simkit.N, simkit.E, simkit.S, simkit.W
 local put, run, join = simkit.put, simkit.run, simkit.join
 
 -- Two drills into a forge into the Core, with a sorter on the way, and a tube and a lift down to floor 2.
@@ -54,7 +54,8 @@ local function rebuild(
 	levels: Upgrades.Levels?
 ): Blueprints.Rebuild
 	local owned = Prices.count(world:layout(1))
-	return Blueprints.rebuild(world:placement(1), saved, floor, owned, levels or Upgrades.new(), cash)
+	local now = { view = world:placement(1), owned = owned, levels = levels or Upgrades.new() }
+	return Blueprints.rebuild(now, saved, floor, cash)
 end
 
 -- Does what a rebuild says. Errors if any of it is refused.
@@ -172,30 +173,35 @@ describe("rebuild", function()
 	end)
 
 	it("lays what is free first, then goes in the order things were first placed", function()
-		local layout = {
-			put("drill", 11, 17, S, { tier = 2 }),
-			put("forge", 6, 4, S),
-			put("drill", 2, 17, S),
-			put("belt", 11, 19, S),
-		}
 		local node = Content.floors[1].nodes[2]
-		layout[3].x, layout[3].z = node.x, node.z
+		local layout = join({
+			put("drill", 11, 17, S, { tier = 2 }),
+			put("forge", 11, 20, S),
+			put("drill", node.x, node.z, S),
+			put("belt", 11, 19, S),
+		}, run(node.x, node.z + 2, S, 2), run(node.x, node.z + 4, E, 11 - node.x))
 		local saved = Blueprints.capture(plot(layout):layout(1))
+		-- What goes down, but for Belts, which come first.
 		local function kinds(cash: number): { string }
 			local list = {}
-			for _, command in rebuild(plot({}), saved, 1, cash).commands do
-				table.insert(list, `{(command :: any).typeId} {(command :: any).tier}`)
+			for index, command in rebuild(plot({}), saved, 1, cash).commands :: { any } do
+				if command.typeId ~= "belt" then
+					table.insert(list, `{command.typeId} {command.tier}`)
+				elseif index <= #layout - 3 then
+					expect(#list).toBe(0)
+				end
 			end
 			return list
 		end
-		expect(kinds(0)).toEqual({ "belt 1" })
-		expect(kinds(10)).toEqual({ "belt 1", "drill 1" })
+		expect(kinds(0)).toEqual({})
+		expect(rebuild(plot({}), saved, 1, 0).built).toBe(#layout - 3)
+		expect(kinds(10)).toEqual({ "drill 1" })
 		-- The second drill could be afforded, but the Forge comes before it.
-		expect(kinds(49)).toEqual({ "belt 1", "drill 1" })
-		expect(kinds(50)).toEqual({ "belt 1", "drill 1", "forge 1" })
+		expect(kinds(49)).toEqual({ "drill 1" })
+		expect(kinds(50)).toEqual({ "drill 1", "forge 1" })
 		-- Upgrades wait until everything is down.
-		expect(kinds(90)).toEqual({ "belt 1", "drill 1", "forge 1", "drill 1" })
-		expect(kinds(91)).toEqual({ "belt 1", "drill 2", "forge 1", "drill 1" })
+		expect(kinds(90)).toEqual({ "drill 1", "forge 1", "drill 1" })
+		expect(kinds(91)).toEqual({ "drill 2", "forge 1", "drill 1" })
 		expect(rebuild(plot({}), saved, 1, 50).next).toBe(11)
 		expect(rebuild(plot({}), saved, 1, 50).left).toBe(11 + 30)
 	end)
@@ -303,6 +309,85 @@ describe("rebuild", function()
 		expect(result.built).toBe(2)
 		carryOut(world, result)
 		expect(sorted(world)).toEqual(sorted(plot(saved[1])))
+	end)
+
+	-- The first line of the game: a Drill, a Belt and a Forge up against the Core.
+	local FIRST = { put("drill", 11, 17, S), put("belt", 11, 19, S), put("forge", 11, 20, S) }
+	local THROUGH = { put("belt", 11, 20, S), put("belt", 11, 21, S) }
+
+	it("runs belts through the place of a machine that can't be paid for, until it can", function()
+		local saved = Blueprints.capture(plot(FIRST):layout(1))
+		local world = plot({})
+		local first = rebuild(world, saved, 1, 10)
+		expect(first.price).toBe(10)
+		expect(first.next).toBe(40)
+		-- The Belts in the Forge's place count, as they go down too.
+		expect(first.built).toBe(4)
+		carryOut(world, first)
+		expect(sorted(world)).toEqual(sorted(plot(join({ FIRST[1], FIRST[2] }, THROUGH))))
+		for _ = 1, 600 do
+			world:step()
+		end
+		expect(world:drainStats(1).soldValue > 0).toBe(true)
+		-- There is nothing more to do until the Forge can be paid for.
+		local wait = rebuild(world, saved, 1, 39)
+		expect(#wait.commands).toBe(0)
+		expect(wait.next).toBe(40)
+
+		local second = rebuild(world, saved, 1, 40)
+		expect(second.price).toBe(40)
+		expect(second.built).toBe(1)
+		expect(second.left).toBe(0)
+		carryOut(world, second)
+		expect(sorted(world)).toEqual(sorted(plot(FIRST)))
+	end)
+
+	it("lays no belts there while nothing would go along them", function()
+		local saved = Blueprints.capture(plot(FIRST):layout(1))
+		local result = rebuild(plot({}), saved, 1, 0)
+		expect(result.built).toBe(1)
+		expect((result.commands[1] :: any).x).toBe(11)
+		expect((result.commands[1] :: any).z).toBe(19)
+	end)
+
+	it("clears nothing for what can't be paid for yet", function()
+		local saved = Blueprints.capture(plot(FIRST):layout(1))
+		-- What a player lays by hand after a Recore: Belts all the way.
+		local world = plot(join({ FIRST[1], FIRST[2] }, THROUGH))
+		local result = rebuild(world, saved, 1, 39)
+		expect(#result.commands).toBe(0)
+		expect(result.built).toBe(0)
+		expect(result.next).toBe(40)
+		expect(result.left).toBe(40)
+	end)
+
+	it("lays no belts over what the player has put there", function()
+		local saved = Blueprints.capture(plot(FIRST):layout(1))
+		local world = plot({ FIRST[1], FIRST[2], put("belt", 11, 20, W) })
+		expect(#rebuild(world, saved, 1, 39).commands).toBe(0)
+	end)
+
+	it("waits with a lift until the floor below can take what it brings", function()
+		-- Another Drill, whose ore goes down to be sold there. On this floor, Belts from there still lead to the Core too.
+		local layout = join(FIRST, { put("drill", 6, 16, S), put("lift", 6, 18, S, { config = 0 }) })
+		for floor = 1, 2 do
+			layout = join(layout, run(6, 19, S, 1, floor), run(6, 20, E, 5, floor))
+		end
+		layout = join(layout, run(11, 20, S, 2, 2))
+		local before = plot(layout)
+		local saved = Blueprints.capture(before:layout(1))
+		local world = plot({})
+		local above = rebuild(world, saved, 1)
+		expect(above.waitsFor).toBe(2)
+		expect(above.next).toBe(nil)
+		expect(above.left > 0).toBe(true)
+		carryOut(world, above)
+		expect((world:buildingAt(1, 1, 6, 18) :: any).typeId).toBe("belt")
+		expect(#rebuild(world, saved, 1).commands).toBe(0)
+		carryOut(world, rebuild(world, saved, 2))
+		carryOut(world, rebuild(world, saved, 1))
+		expect(rebuild(world, saved, 1)).toEqual({ commands = {}, built = 0, price = 0, left = 0 })
+		expect(sorted(world)).toEqual(sorted(before))
 	end)
 
 	it("lays a belt where a lift goes to a floor that is still locked", function()
