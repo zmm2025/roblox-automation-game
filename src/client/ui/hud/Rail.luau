@@ -75,9 +75,9 @@ function Rail.View(props: Props): any
 				labelSize = if compact then 14 else 18,
 				fill = button.fill,
 				LayoutOrder = index,
-				-- A badge stands over its button's right edge, so on a phone it reaches the next button: each is drawn over the
-				-- ones after it.
-				ZIndex = #BUTTONS - index + 1,
+				-- A badge stands over its button's top right corner. In a phone's row it reaches the next button, so each is
+				-- drawn over the ones after it; in a column it reaches the one above, so each is drawn over the ones before it.
+				ZIndex = if compact then #BUTTONS - index + 1 else index,
 				Visible = function()
 					return shows(button.screen)
 				end,

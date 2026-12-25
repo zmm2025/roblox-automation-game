@@ -10,7 +10,7 @@ local describe, it, expect = harness.describe, harness.it, harness.expect
 describe("the menu buttons", function()
 	for _, compact in { false, true } do
 		it(
-			`draws no button over the badge of the one before it, {if compact then "in a row" else "in a column"}`,
+			`draws no button over another's badge, {if compact then "in a row" else "in a column"}`,
 			function()
 				local ui = uikit.new({})
 				local Rail = ui.load("src/client/ui/hud/Rail")
@@ -25,8 +25,10 @@ describe("the menu buttons", function()
 					end
 				end
 				expect(#order).toBe(3)
-				expect(order[1].ZIndex > order[2].ZIndex).toBe(true)
-				expect(order[2].ZIndex > order[3].ZIndex).toBe(true)
+				-- The badges reach to the right in a row, and up in a column.
+				local first, last = if compact then 1 else 3, if compact then 3 else 1
+				expect(order[first].ZIndex > order[2].ZIndex).toBe(true)
+				expect(order[2].ZIndex > order[last].ZIndex).toBe(true)
 			end
 		)
 	end
