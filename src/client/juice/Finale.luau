@@ -58,6 +58,8 @@ local SKIP_AFTER = 2
 local SKIP_RETURN_SECONDS = 0.5
 -- How long to wait for the server to say what changed at a Recore.
 local RECORE_WAIT = 1.2
+-- How long the notice about the blueprints stays: it is the only word of Rebuild, and has more to read than most.
+local BLUEPRINTS_SECONDS = 5
 -- How long the card with the reward stays up.
 local REWARD_SECONDS = 9
 local COINS = 40
@@ -554,7 +556,7 @@ function Finale.recored(shards: number, recores: number)
 		local name = Wording.shards(shards)
 		Store.celebrate(Text.fill(Strings.recore.count, { count = recores }), name, { "recore" }, note)
 		task.delay(1, function()
-			Store.toast(Strings.recore.blueprintsReady, "info", "copy")
+			Store.toast(Strings.recore.blueprintsReady, "info", "copy", nil, nil, BLUEPRINTS_SECONDS)
 		end)
 		if plotIndex == nil or isPlaying then
 			return
@@ -573,9 +575,6 @@ function Finale.recored(shards: number, recores: number)
 		end
 		if to and from and to > from then
 			Store.toast(Text.fill(Strings.finale.beaconRaised, { level = to }), "rare", "star_beacon")
-		end
-		if grew then
-			Store.toast(Strings.recore.coreGrew, "success", "recore")
 		end
 		isPlaying = false
 	end)

@@ -37,7 +37,6 @@ local RecipeBook = require(ReplicatedStorage.Shared.rules.RecipeBook)
 local Rail = require("./Rail")
 local RushCard = require("./RushCard")
 local RushSlim = require("./RushSlim")
-local Settings = require(ReplicatedStorage.Shared.rules.Settings)
 local Store = require("../../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Text = require(ReplicatedStorage.Shared.util.Text)
@@ -426,14 +425,10 @@ local function Layout(compact: boolean): any
 				return rebuild ~= nil and rebuild.price <= Store.cash()
 			end,
 			textSize = if compact then 16 else 24,
-			Visible = function()
-				local target = Store.buildTarget()
-				local picking = target ~= nil and Settings.isConfigurable(target.typeId)
-				return Store.buildActive() and Store.rebuild() ~= nil and not picking
-			end,
+			Visible = Placed.rebuildShown,
 			AnchorPoint = Vector2.new(0.5, 1),
 			Position = overBar,
-			Size = UDim2.fromOffset(if compact then 220 else 320, if compact then 46 else 66),
+			Size = UDim2.fromOffset(look.rebuild.width, look.rebuild.height),
 			onActivated = BuildMode.rebuild,
 		}),
 

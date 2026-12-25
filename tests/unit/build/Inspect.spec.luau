@@ -57,6 +57,8 @@ local function start(): any
 		-- Where a notice is, while one is up.
 		notice = nil,
 		panel = nil,
+		-- Which card has the notices' place: "moment" is the big one for something new.
+		newThing = nil,
 	}
 	local clock = 100
 	local step: () -> ()
@@ -259,6 +261,9 @@ local function start(): any
 			newCard = function()
 				return self.notice
 			end,
+			cardKind = function()
+				return self.newThing
+			end,
 		},
 		["Packages/Vide.lua"] = {
 			source = source,
@@ -447,6 +452,22 @@ describe("The inspect card, with the mouse at rest on a machine", function()
 		expect(game.watch(2)).toBe("Forge")
 		expect(game.upgrades).toBe(2)
 		expect(game.buildOpened).toBe(0)
+	end)
+
+	it("stays away while the card for something new is up, and comes up once that has gone", function()
+		local game = start()
+		game.point(ON_FORGE)
+		expect(game.watch(1)).toBe("Forge")
+		game.newThing = "moment"
+		expect(game.watch(3)).toBe("nothing")
+		-- With no card there is no button, so its key does nothing.
+		game.press("UpgradeHere")
+		expect(game.upgrades).toBe(0)
+		game.newThing = nil
+		expect(game.watch(0.1)).toBe("Forge")
+		-- A find's card is small and to the side of nothing: only the big one sends it away.
+		game.newThing = "summary"
+		expect(game.watch(1)).toBe("Forge")
 	end)
 
 	it("lets go of a machine being upgraded once the mouse leaves it", function()

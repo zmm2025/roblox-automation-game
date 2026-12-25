@@ -1,6 +1,6 @@
 --!strict
 -- The place the notices share, worked out by NoticeLane from what is on the screen now: at the bottom in the middle,
--- just above the build bar, or the picker while that is open over the bar, or the bottom edge. It shows one thing at a time: the card for a find, a reward or
+-- just above the build bar, or above the picker or the Rebuild button while one is over the bar, or the bottom edge. It shows one thing at a time: the card for a find, a reward or
 -- something new, the chip that asks to look at a rare find, a toast, the chip for a stuck line, or a tip, in that order
 -- of turn (Lane.wanted), save that a warning goes ahead of a card, which steps aside for it with its time standing
 -- still. Toasts and cards come up first come, first shown (Store, NoticeOrder). The next comes only once the last has finished leaving, so no two are ever up at once, not even
@@ -211,14 +211,14 @@ end
 Lane.REVEAL_BARS = 0.11
 
 -- Where the column stands, and how high it may reach, on a screen this size: over the build bar while building, and over
--- the picker (`picker`) while that is open. Pure, for the tests.
+-- what is open over that (`overBar`): see Placed.overBar. Pure, for the tests.
 function Lane.bounds(
 	placed: HudLayout.Placed,
 	size: Vector2,
 	look: Look,
 	building: boolean,
 	compact: boolean,
-	picker: HudLayout.Rect?
+	overBar: HudLayout.Rect?
 ): (number, number, number)
 	return NoticeLane.bounds({
 		width = size.X,
@@ -226,7 +226,7 @@ function Lane.bounds(
 		lift = look.lift,
 		reach = look.reach,
 		gap = look.gap,
-		bar = if not building then nil elseif picker then { top = picker.top - Theme.stroke.thick } else placed.bar,
+		bar = if not building then nil elseif overBar then { top = overBar.top - Theme.stroke.thick } else placed.bar,
 		banner = placed.banner,
 		centreShift = HudLayout.of(compact).centreShift,
 		columnWidth = look.width,
@@ -252,7 +252,7 @@ function Lane.newCard(size: Vector2, compact: boolean): HudLayout.Rect?
 	end
 	local look = if compact then Lane.COMPACT else Lane.REGULAR
 	local placed = Placed.now()
-	local _, bottom, centre = Lane.bounds(placed, size, look, Store.buildActive(), compact, Placed.picker())
+	local _, bottom, centre = Lane.bounds(placed, size, look, Store.buildActive(), compact, Placed.overBar())
 	local width = math.max(look.width, MOMENT.width * Lane.cardScale("moment")) * now.scale
 	return { left = centre - width / 2, right = centre + width / 2, top = top :: number, bottom = bottom }
 end
@@ -368,7 +368,7 @@ function Lane.current(): Now
 	elseif shown == "toast" and toast then
 		add("toast", toastTall)
 	end
-	local top, bottom, centre = Lane.bounds(placed, size, look, building, compact, Placed.picker())
+	local top, bottom, centre = Lane.bounds(placed, size, look, building, compact, Placed.overBar())
 	if Store.reveal() then
 		-- Clear of the bar that closes in at the bottom of the screen for a rare find, so its card shows whole.
 		bottom = math.min(bottom, size.Y * (1 - Lane.REVEAL_BARS) - look.gap)

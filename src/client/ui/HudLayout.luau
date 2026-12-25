@@ -118,6 +118,8 @@ HudLayout.REGULAR = {
 	-- row, and the gaps between them and round them.
 	layers = { rim = 0, width = 0, height = 0, columns = 3, gap = 0, pad = 0 },
 	hammer = 88,
+	-- The button that builds a floor again, over the build bar.
+	rebuild = { width = 320, height = 66 },
 	chip = 40,
 	chipGap = 6,
 	-- The build bar: its slots, the line over them that says what is selected, and the tools apart from them.
@@ -164,6 +166,7 @@ HudLayout.COMPACT = {
 	gauge = { width = 50, button = 56, gap = 8, meter = 50 },
 	layers = { rim = 52, width = 56, height = 50, columns = 3, gap = 6, pad = 9 },
 	hammer = 62,
+	rebuild = { width = 220, height = 46 },
 	chip = 26,
 	chipGap = 4,
 	bar = {
@@ -280,6 +283,17 @@ function HudLayout.picker(placed: Placed, done: number, wide: number, tall: numb
 	end
 	local middle = (bar.left + bar.right) / 2 + HudLayout.pickerShift(placed, done, wide, tall)
 	return rect(middle - wide / 2, bar.top - HudLayout.OVER_BAR - tall, wide, tall)
+end
+
+-- Where the button that builds a floor again is, in the same place: nil while there is no build bar.
+function HudLayout.rebuildButton(placed: Placed, compact: boolean): Rect?
+	local bar = placed.bar
+	if bar == nil then
+		return nil
+	end
+	local size = HudLayout.of(compact).rebuild
+	local top = bar.top - HudLayout.OVER_BAR - size.height
+	return rect((bar.left + bar.right - size.width) / 2, top, size.width, size.height)
 end
 
 -- Whether the tools go in the menu's place, as by touch and on a phone, rather than in the bottom-right corner, where
