@@ -6,7 +6,8 @@
 --
 -- Signs are part of the world: whatever stands in front of one hides it, and a machine's status badge always wins over
 -- a sign, both in what is drawn on top and in where it goes when the two would overlap on the screen (see WorldLabels).
--- So a sign never sits across a machine and reads as that machine's label. While a camera scene plays there are none.
+-- So a sign never sits across a machine and reads as that machine's label. While a camera scene plays there are none, and
+-- the buttons over a pad, which can't be used while the HUD is put away, fade out with it for a rare find too.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -55,6 +56,8 @@ local BUTTON_THUMB_PIXELS = TouchRule.LEAST + 1
 -- How high over the Top Level's pad its button is.
 local RIM_PAD_HEIGHT = 6
 local RIM_PAD = "RimSpawn"
+-- How long a pad's buttons take to fade out when the HUD is put away, and to come back with it.
+local PAD_FADE_SECONDS = 0.18
 -- A button's floor that means home.
 local HOME = -1
 
@@ -65,8 +68,11 @@ type PadSign = {
 	gui: BillboardGui,
 	list: UIListLayout,
 	buttons: { TextButton },
+	strokes: { UIStroke },
 	floors: { number },
 	count: number,
+	-- Whether there is anywhere to ride to from here.
+	isWanted: boolean,
 	-- The most each is drawn, in design pixels high.
 	most: number,
 	-- Whether they are big enough for a thumb.
@@ -80,15 +86,18 @@ local rimPad: BasePart? = nil
 local lookedAt = -math.huge
 -- Whether a camera scene has them all down.
 local isHidden = false
+-- How much of a pad's buttons shows, from 0 to 1.
+local padSeen = 1
 
 -- The dark outline its words are read by, on the button's bright blue and straight over the world alike.
-local function outlined(words: TextLabel | TextButton)
+local function outlined(words: TextLabel | TextButton): UIStroke
 	local stroke = Instance.new("UIStroke")
 	stroke.Name = "Outline"
 	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
 	stroke.Color = Theme.colors.ink
 	stroke.Thickness = 2
 	stroke.Parent = words
+	return stroke
 end
 
 local function newSign(): Sign
@@ -178,8 +187,10 @@ local function newPadSign(): PadSign
 		gui = gui,
 		list = list,
 		buttons = {},
+		strokes = {},
 		floors = {},
 		count = 0,
+		isWanted = false,
 		most = 0,
 		touch = false,
 	}
@@ -201,7 +212,8 @@ local function newPadSign(): PadSign
 		ring.Color = BUTTON_RING
 		ring.Thickness = 3
 		ring.Parent = button
-		outlined(button)
+		table.insert(made.strokes, ring)
+		table.insert(made.strokes, outlined(button))
 		local padding = Instance.new("UIPadding")
 		padding.PaddingTop = UDim.new(0.14, 0)
 		padding.PaddingBottom = UDim.new(0.14, 0)
@@ -210,7 +222,8 @@ local function newPadSign(): PadSign
 		padding.Parent = button
 		button.Activated:Connect(function()
 			local floor = made.floors[index]
-			if floor then
+			-- A press while the camera is at a find only brings it back.
+			if floor and not Store.hudAway() then
 				ride(floor)
 			end
 		end)
@@ -223,11 +236,31 @@ local function newPadSign(): PadSign
 	return made
 end
 
+-- Draws a pad's buttons as far as they have faded, and not at all once they have gone.
+local function drawPad()
+	local sign = padSign
+	if sign == nil then
+		return
+	end
+	sign.gui.Enabled = sign.isWanted and padSeen > 0
+	local clear = 1 - padSeen
+	if sign.buttons[1].TextTransparency == clear then
+		return
+	end
+	for _, button in sign.buttons do
+		button.BackgroundTransparency = clear
+		button.TextTransparency = clear
+	end
+	for _, stroke in sign.strokes do
+		stroke.Transparency = clear
+	end
+end
+
 -- The buttons over a pad: a floor and its words for each. None hides them.
 local function showPad(at: Vector3?, rides: { { floor: number, text: string } })
 	if at == nil or #rides == 0 then
 		if padSign then
-			padSign.gui.Enabled = false
+			padSign.isWanted = false
 		end
 		return
 	end
@@ -254,7 +287,7 @@ local function showPad(at: Vector3?, rides: { { floor: number, text: string } })
 			button.Text = entry.text
 		end
 	end
-	sign.gui.Enabled = true
+	sign.isWanted = true
 end
 
 -- Where the button over the Top Level's pad goes.
@@ -334,11 +367,13 @@ function Signs.start()
 	folder = Instance.new("Folder")
 	folder.Name = "Signs"
 	folder.Parent = workspace
-	RunService.Heartbeat:Connect(FrameProbe.wrap("world.Signs", function()
+	RunService.Heartbeat:Connect(FrameProbe.wrap("world.Signs", function(dt: number)
 		if Store.cinematic() then
 			if not isHidden then
 				isHidden = true
+				padSeen = 0
 				hide()
+				drawPad()
 			end
 			return
 		end
@@ -348,6 +383,9 @@ function Signs.start()
 			lookedAt = now
 			look()
 		end
+		local step = dt / PAD_FADE_SECONDS
+		padSeen = math.clamp(padSeen + (if Store.hudAway() then -step else step), 0, 1)
+		drawPad()
 	end))
 end
 
