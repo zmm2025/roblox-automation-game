@@ -514,12 +514,16 @@ function mending.follow(world: any, items: { string }, options: any, random: Ran
 	end
 end
 
--- What came of doing all that the guide says for a while: each step, and how often it came up, the last that is not one to
--- carry out by itself, how many sold, and the longest that nothing sold and nothing was said, in seconds.
+-- What came of doing all that the guide says for a while: each step, how often it came up and how often it was done, the most
+-- that a belt of old items was cleared, the last step that is not one to carry out by itself and whether it still stands at
+-- the end, how many sold, and the longest that nothing sold and nothing was said, in seconds.
 export type Obeyed = {
 	steps: { string },
 	times: { [string]: number },
+	done: { [string]: number },
+	cleared: number,
 	told: string?,
+	isStuck: boolean,
 	locked: string?,
 	sales: number,
 	last: number,
@@ -532,7 +536,19 @@ local ACT_SECONDS = 3
 -- Leaves a factory running for a while with the guide on, as Guide has it, for a player who does each thing it says and
 -- nothing else.
 function mending.obey(world: any, items: { string }, options: any, seconds: number, random: Random): Obeyed
-	local obeyed: Obeyed = { steps = {}, times = {}, told = nil, locked = nil, sales = 0, last = 0, silent = 0 }
+	local obeyed: Obeyed = {
+		steps = {},
+		times = {},
+		done = {},
+		cleared = 0,
+		told = nil,
+		isStuck = false,
+		locked = nil,
+		sales = 0,
+		last = 0,
+		silent = 0,
+	}
+	local cleared: { [string]: number } = {}
 	local wanted: { [string]: boolean } = {}
 	for _, item in items do
 		wanted[item] = true
@@ -573,15 +589,19 @@ function mending.obey(world: any, items: { string }, options: any, seconds: numb
 					end,
 				},
 			}
-		end, function(id: number): boolean
-			return world:isJammed(1, id)
+		end, function(id: number, item: string?): boolean
+			return world:isJammed(1, id, item)
 		end)
 		local name = if fix then where(fix) else nil
+		-- Each time takes away some of what lies there.
+		local isOld = fix ~= nil and fix.id == "clear_belt" and not fix.again
 		if name ~= showing then
 			showing, since = name, now
 			if name then
 				table.insert(obeyed.steps, name)
-				obeyed.times[name] = (obeyed.times[name] or 0) + 1
+				if not isOld then
+					obeyed.times[name] = (obeyed.times[name] or 0) + 1
+				end
 				local from = if fix.item then Sources.layerOf(fix.item) else nil
 				if (fix.pick and not options.has(fix.pick)) or (from and from > options.floors) then
 					obeyed.locked = name
@@ -603,6 +623,12 @@ function mending.obey(world: any, items: { string }, options: any, seconds: numb
 				else
 					isDone = false
 				end
+				obeyed.isStuck = not isDone
+				if isDone and name then
+					local list = if isOld then cleared else obeyed.done
+					list[name] = (list[name] or 0) + 1
+					obeyed.cleared = math.max(obeyed.cleared, cleared[name] or 0)
+				end
 				if not isDone then
 					obeyed.told = name
 				elseif fix.id ~= "clear_belt" then
@@ -613,6 +639,7 @@ function mending.obey(world: any, items: { string }, options: any, seconds: numb
 		end
 		obeyed.silent = math.max(obeyed.silent, now - math.max(obeyed.last, spokeAt))
 	end
+	obeyed.isStuck = obeyed.isStuck and showing ~= nil and showing == obeyed.told
 	return obeyed
 end
 

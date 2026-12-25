@@ -148,9 +148,10 @@ export type Guide = { text: string, action: string?, part: string?, upgrade: str
 -- A layer that is opening, or the finale, for as long as it takes. The rest of the UI keeps out of the way.
 export type Cinematic = {
 	layer: number,
-	-- The floor is giving way, the way down is open, and the new layer has been reached; or the finale is playing; or
-	-- the title and the arrival on joining (see opening/Opening), which keep the HUD and the guide hidden.
-	stage: "rumble" | "ride" | "arrive" | "finale" | "title",
+	-- The floor is giving way, the way down is open, the new layer has been reached, and the layer's title is leaving
+	-- before the HUD comes back; or the finale is playing; or the title and the arrival on joining (see
+	-- opening/Opening), which keep the HUD and the guide hidden.
+	stage: "rumble" | "ride" | "arrive" | "leave" | "finale" | "title",
 }
 
 -- The finale while it plays: whether it can be skipped yet, and whether the star has lit.

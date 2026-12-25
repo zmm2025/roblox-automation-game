@@ -3,9 +3,11 @@ import { test } from "node:test";
 
 import {
 	describe,
+	describeBuried,
 	describeCovered,
 	describeCuts,
 	describeSpills,
+	findBuried,
 	findCovered,
 	findCuts,
 	findFaults,
@@ -222,6 +224,24 @@ test("lists the fades painted over an outline", () => {
 	assert.equal(
 		describeCovered(covered, measured.outlines),
 		"Window.QuestsBox.FadeBottom: painted over the outline of Window, by 3 px\n1 of 4 fades painted over an outline.",
+	);
+});
+
+test("lists the badges and keycaps that something is painted over", () => {
+	const measured = {
+		badges: {
+			measured: 3,
+			buried: [
+				{ path: "Rail.shop.Badge", over: "Rail.codex.Face", past: 5.27 },
+				{ path: "Rail.codex.Badge", over: "Rail.recore.Face", past: 0.4 },
+			],
+		},
+	};
+	const buried = findBuried(measured);
+	assert.deepEqual(buried, [{ path: "Rail.shop.Badge", over: "Rail.codex.Face", past: 5.3 }]);
+	assert.equal(
+		describeBuried(buried, measured.badges),
+		"Rail.shop.Badge: under Rail.codex.Face, by 5.3 px\n1 of 3 badges and keycaps partly hidden.",
 	);
 });
 

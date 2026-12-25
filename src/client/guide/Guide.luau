@@ -1075,8 +1075,8 @@ local function mendStep(
 				end,
 			},
 		}
-	end, function(id: number): boolean
-		return preview.world:isJammed(plotIndex, id)
+	end, function(id: number, item: string?): boolean
+		return preview.world:isJammed(plotIndex, id, item)
 	end)
 	if fix == nil then
 		return nil, nil, {}

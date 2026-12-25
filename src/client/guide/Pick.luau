@@ -58,7 +58,7 @@ function Pick.place(part: string): How
 end
 
 -- How to press a button on the HUD that has no button of its own on a gamepad, such as a layer's: Select puts the
--- selection on the HUD, and from there it is the d-pad and A.
+-- selection on it, as the guide points there (input/Focus), and then it is A.
 function Pick.press(anchor: string): How
 	return { line = "press_step", action = "OpenMenu", anchor = anchor }
 end

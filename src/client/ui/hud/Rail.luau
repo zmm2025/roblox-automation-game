@@ -6,6 +6,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Anchors = require("../Anchors")
+local Focus = require("../../input/Focus")
 local HudLayout = require("../HudLayout")
 local IconButton = require("../components/IconButton")
 local KeyHint = require("../components/KeyHint")
@@ -27,6 +28,12 @@ local BUTTONS: { { screen: Store.Screen, icon: string, label: string, fill: Them
 	{ screen = "codex", icon = "codex", label = Strings.hud.codex, fill = Theme.fills.purple, action = "OpenCodex" },
 	{ screen = "recore", icon = "recore", label = Strings.hud.recore, fill = Theme.fills.pink, action = nil },
 }
+
+-- Where a button's keycap goes: on its corner, and on a phone, where the buttons are in a row, clear of the badge of the
+-- one before it.
+local function capAt(compact: boolean): UDim2
+	return UDim2.fromOffset(if compact then 9 else -7, -7)
+end
 
 local Rail = {}
 
@@ -68,6 +75,9 @@ function Rail.View(props: Props): any
 				labelSize = if compact then 14 else 18,
 				fill = button.fill,
 				LayoutOrder = index,
+				-- A badge stands over its button's top right corner. In a phone's row it reaches the next button, so each is
+				-- drawn over the ones after it; in a column it reaches the one above, so each is drawn over the ones before it.
+				ZIndex = if compact then #BUTTONS - index + 1 else index,
 				Visible = function()
 					return shows(button.screen)
 				end,
@@ -88,17 +98,19 @@ function Rail.View(props: Props): any
 					then KeyHint({
 						action = button.action,
 						size = if compact then 18 else 24,
-						Position = UDim2.fromOffset(-7, -7),
+						Position = capAt(compact),
 						ZIndex = 6,
 					})
 					else nil,
-				-- A gamepad's Select puts its selection on the menu, here first.
+				-- A gamepad's Select puts its selection on the menu, here first, unless the guide points elsewhere.
 				if index == 1
 					then KeyHint({
-						action = "OpenMenu",
+						action = function()
+							return if Focus.startsAt("menu") then "OpenMenu" else nil
+						end,
 						size = if compact then 18 else 24,
 						gamepadOnly = true,
-						Position = UDim2.fromOffset(-7, -7),
+						Position = capAt(compact),
 						ZIndex = 6,
 					})
 					else nil,

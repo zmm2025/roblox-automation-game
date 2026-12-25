@@ -3,8 +3,8 @@
 -- alone, and so is one whose line is only slow: the plot is looked over, a little in each frame, once nothing has counted
 -- for a few seconds and for longer than that line has ever taken from one sale to the next. What it finds stands until the
 -- count goes up or something is built, and is looked at again now and then, as what is on the belts changes too. What has
--- been said twice in one place and didn't last isn't said a third time, but the next best is. No Roblox APIs, so the tests
--- run it under Lune.
+-- been done twice in one place and didn't last isn't asked for a third time, but the next best is. No Roblox APIs, so the
+-- tests run it under Lune.
 --   stalled:count(now, "2 5", progress)     how far the quest under way has got
 --   stalled:sold(now, "glowglass", built)   the factory sold something
 --   stalled:look(now, key, preview, wanted, ask, isJammed)  what to do about it, if anything, and whether anything gets sold
@@ -40,7 +40,7 @@ export type Stalled = {
 		preview: Preview.Preview,
 		wanted: { string },
 		ask: () -> Ask,
-		isJammed: ((id: number) -> boolean)?
+		isJammed: ((id: number, item: string?) -> boolean)?
 	) -> (Mend.Fix?, boolean),
 	run: (self: Stalled, seconds: number) -> (),
 	stop: (self: Stalled) -> (),
@@ -72,15 +72,21 @@ Stalled.COMING_SECONDS = 120
 Stalled.AGAIN_SECONDS = 5
 Stalled.MOST_AGAIN_SECONDS = 40
 
--- How often the same thing is said in the same place, and to clear a belt that what waits there will come to again. That is
--- forgotten once the quest has gone on for so long without a word, but for such a belt.
+-- How often the same thing is done in the same place before something else is asked for, and how often a belt is cleared that
+-- what waits there will come to again, or won't: then each time gets it nearer, as there may be more old items on the belts
+-- behind it. That is forgotten once the quest has gone on for so long without a word, but for a belt it comes back to.
 Stalled.MOST_TIMES = 2
 Stalled.MOST_CLEARS = 1
+Stalled.MOST_OLD_CLEARS = 12
 Stalled.SETTLED_SECONDS = 60
 
 -- How a kind of item has been selling: when the last one was, what was built then, and how long it took from each of the
 -- last few to the next.
 type Pace = { at: number, built: number, gaps: { number } }
+
+-- What the player has been asked for and hasn't done yet: what is built as of the last look at that, and how many of the part
+-- there were, for a step that names no place.
+type Said = { name: string, fix: Mend.Fix, key: string, parts: number }
 
 -- Whether what a fix asks for is still to be done, going by what is built now.
 local function isLeft(fix: Mend.Fix, preview: Preview.Preview): boolean
@@ -100,6 +106,18 @@ local function isLeft(fix: Mend.Fix, preview: Preview.Preview): boolean
 	end
 	local there = preview:at(fix.floor, at.x, at.z)
 	return there == nil or (there.typeId ~= fix.pick and there.typeId ~= "bridge")
+end
+
+-- How many of the part that a fix asks for there are on its floor, when any place for it will do. Nil for any other fix.
+local function partsFor(fix: Mend.Fix, preview: Preview.Preview): number?
+	if fix.pick == nil or fix.path or fix.spot or fix.building then
+		return nil
+	end
+	local count = 0
+	preview:each(function(building)
+		count += if building.typeId == fix.pick and building.floor == fix.floor then 1 else 0
+	end)
+	return count
 end
 
 -- What a fix asks for and where, with what is around it, as text: the same again is the same step, unless something else has
@@ -139,24 +157,54 @@ function Stalled.new(sliceSeconds: number, clock: (() -> number)?): Stalled
 	local fix: Mend.Fix? = nil
 	local earns = true
 	local paces: { [string]: Pace } = {}
-	-- How often each fix has been said, by what it is and where, those that no time makes up for, and the one that is said now.
+	-- How often each fix has been done, by what it is and where, those that no time makes up for, and the one that is asked for
+	-- now. That stays for as long as it isn't done, though the search may be dropped in the meantime.
 	local times: { [string]: number } = {}
 	local forGood: { [string]: boolean } = {}
-	local saying: string? = nil
+	local said: Said? = nil
 	local saidAt = -math.huge
 
 	local stalled = {} :: any
 
 	-- What it was looking for, or found, was about how things stood then.
 	local function forget()
-		fix, foundKey, job, jobKey, saying = nil, nil, nil, nil, nil
+		fix, foundKey, job, jobKey = nil, nil, nil, nil
+	end
+
+	-- Counts what was asked for once it is done.
+	local function settle(preview: Preview.Preview, key: string, isJammed: ((id: number, item: string?) -> boolean)?)
+		local one = said
+		if one == nil then
+			return
+		end
+		local isDone = false
+		if one.fix.id == "clear_belt" and one.fix.building and isJammed then
+			isDone = not isJammed(one.fix.building.id, one.fix.heap)
+		end
+		if one.key ~= key then
+			one.key = key
+			local parts = partsFor(one.fix, preview)
+			if parts then
+				isDone = parts > one.parts
+				one.parts = math.min(parts, one.parts)
+			else
+				isDone = isDone or not isLeft(one.fix, preview)
+			end
+		end
+		if isDone then
+			times[one.name] = (times[one.name] or 0) + 1
+			forGood[one.name] = one.fix.again == true
+			said = nil
+			forget()
+		end
 	end
 
 	function stalled.count(_self: any, now: number, id: string, count: number)
 		if id ~= quest then
-			times, forGood = {}, {}
+			times, forGood, said = {}, {}, nil
 		elseif count > progress and now - saidAt >= Stalled.SETTLED_SECONDS then
 			-- Whatever was put right has lasted.
+			said = nil
 			for name in times do
 				if not forGood[name] then
 					times[name] = nil
@@ -197,9 +245,11 @@ function Stalled.new(sliceSeconds: number, clock: (() -> number)?): Stalled
 
 	-- Whether a fix has been tried as often as it is worth.
 	local function isSpent(one: Mend.Fix, preview: Preview.Preview): boolean
-		local name = nameOf(one, preview)
-		local most = if one.again then Stalled.MOST_CLEARS else Stalled.MOST_TIMES
-		return name ~= saying and (times[name] or 0) >= most
+		local most = if one.again
+			then Stalled.MOST_CLEARS
+			elseif one.id == "clear_belt" then Stalled.MOST_OLD_CLEARS
+			else Stalled.MOST_TIMES
+		return (times[nameOf(one, preview)] or 0) >= most
 	end
 
 	-- Whether the next of some items may well just not have been sold yet, as slowly as their line makes them.
@@ -225,14 +275,11 @@ function Stalled.new(sliceSeconds: number, clock: (() -> number)?): Stalled
 		preview: Preview.Preview,
 		wanted: { string },
 		ask: () -> Ask,
-		isJammed: ((id: number) -> boolean)?
+		isJammed: ((id: number, item: string?) -> boolean)?
 	): (Mend.Fix?, boolean)
+		settle(preview, key, isJammed)
 		if now - countedAt < Stalled.IDLE_SECONDS or isSlow(now, wanted) then
 			return nil, earns
-		end
-		if fix and fix.id == "clear_belt" and fix.building and isJammed and not isJammed(fix.building.id) then
-			-- It has been cleared.
-			fix, foundKey, job, jobKey, saying = nil, nil, nil, nil, nil
 		end
 		if job and jobKey ~= key then
 			-- It was about what was built before.
@@ -263,19 +310,18 @@ function Stalled.new(sliceSeconds: number, clock: (() -> number)?): Stalled
 			end
 			local name = if fix then nameOf(fix, preview) else nil
 			again = if name
-					and name == saying
+					and said
+					and name == said.name
 					and foundKey == key
 				then math.min(again * 2, Stalled.MOST_AGAIN_SECONDS)
 				else Stalled.AGAIN_SECONDS
 			foundKey, foundAt = key, now
 			job, jobKey = nil, nil
-			if fix and name and name ~= saying then
-				times[name] = (times[name] or 0) + 1
-				forGood[name] = fix.again == true
+			if fix == nil or name == nil then
+				said = nil
+			elseif said == nil or said.name ~= name then
+				said = { name = name, fix = fix, key = key, parts = partsFor(fix, preview) or 0 }
 			end
-			saying = name
-		elseif fix and foundKey ~= key and not isLeft(fix, preview) then
-			fix, saying = nil, nil
 		end
 		if fix then
 			saidAt = now
