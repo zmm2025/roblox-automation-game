@@ -444,10 +444,12 @@ local function Layout(compact: boolean): any
 end
 
 return function(): any
-	-- Words floating in the world aren't drawn under the HUD: see HudLayout.keepOut.
+	-- Words floating in the world aren't drawn under the HUD: see HudLayout.keepOut. The buttons in the world go away with
+	-- it, so as they fade they stay clear of where it was, rather than hop back over their pad.
+	local lastClear, lastScreen: any = {}, nil
 	Vide.effect(function()
 		if Store.hudAway() then
-			WorldLabels.setKeepOut({}, {}, nil)
+			WorldLabels.setKeepOut({}, lastClear, lastScreen)
 			return
 		end
 		local size, compact, building = Viewport.size(), Viewport.compact(), Store.buildActive()
@@ -484,7 +486,10 @@ return function(): any
 				table.insert(also, pixels(rect))
 			end
 		end
-		WorldLabels.setKeepOut(areas, also, pixels({ left = 0, top = 0, right = size.X, bottom = size.Y }))
+		lastClear = table.clone(areas)
+		table.move(also, 1, #also, #lastClear + 1, lastClear)
+		lastScreen = pixels({ left = 0, top = 0, right = size.X, bottom = size.Y })
+		WorldLabels.setKeepOut(areas, also, lastScreen)
 	end)
 	return New("Frame")({
 		Name = "All",
