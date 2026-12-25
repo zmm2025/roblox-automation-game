@@ -15,6 +15,7 @@ local BuildMode = require(script.Parent.Parent.build.BuildMode)
 local Content = require(ReplicatedStorage.Shared.content.Content)
 local Cues = require("../play/Cues")
 local EventChip = require("../ui/hud/EventChip")
+local FactoryView = require(script.Parent.Parent.factory.FactoryView)
 local Feeds = require(script.Parent.Parent.build.Feeds)
 local FloorProps = require(script.Parent.Parent.factory.FloorProps)
 local Flow = require(script.Parent.Flow)
@@ -22,6 +23,7 @@ local Hints = require("../input/Hints")
 local Kinds = require(script.Parent.Parent.factory.Kinds)
 local Leads = require(script.Parent.Leads)
 local Machines = require(script.Parent.Parent.factory.Machines)
+local Mend = require(script.Parent.Mend)
 local Nudges = require("../state/Nudges")
 local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
 local Orders = require(script.Parent.Parent.build.Orders)
@@ -36,7 +38,9 @@ local Prices = require(ReplicatedStorage.Shared.rules.Prices)
 local Quote = require(script.Parent.Parent.build.Quote)
 local Remembered = require("../state/Remembered")
 local Reveals = require("../play/Reveals")
+local Settings = require(ReplicatedStorage.Shared.rules.Settings)
 local Sources = require(ReplicatedStorage.Shared.rules.Sources)
+local Stalled = require(script.Parent.Stalled)
 local Steps = require(script.Parent.Steps)
 local Store = require("../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
@@ -66,9 +70,10 @@ local ACTIONS = Hints.tutorial
 local HOW: { [string]: (hand: Pick.Hand, part: string?) -> Pick.How } = {
 	resume_part = Pick.resume,
 	turn_part = Pick.turn,
+	clear_belt = Pick.clear,
 }
 
--- The most of a frame that the search for a place for a Forge takes.
+-- The most of a frame that the searches take, for a place for a Forge and for what gets a stopped quest going.
 local SEARCH_SECONDS = 0.002
 
 -- How long a press on the quest card keeps pointing at what's holding the quest up.
@@ -81,10 +86,17 @@ local pace = Pace.new()
 local lastId: string? = nil
 -- What its line is filled in with, for as long as it is kept.
 local shownValues: Values = {}
+-- And what it does, if it gets a stopped quest going.
+local shownFix: Mend.Fix? = nil
 
 -- What has been worked out from the buildings. That goes for where the arrow is, too: once for each step, so that it stays
 -- put while the player moves about or looks away, and again only when the step, or what is built, changes.
 local places = Places.new(SEARCH_SECONDS)
+
+-- What gets a quest to sell something going again, once it has stopped.
+local stalled = Stalled.new(SEARCH_SECONDS)
+-- Whether the last refresh asked for what gets the quest going again.
+local isMendAsked = false
 
 -- Until when a press on the quest card is pointing at what's holding it up.
 local trackUntil = 0
@@ -216,6 +228,7 @@ local function standing(
 		bag = backpack.count,
 		bagSize = backpack.capacity,
 		cash = cash,
+		idle = stalled:idle(os.clock()),
 		drillPrice = if unlocks.drill and #Flow.freeNodes(preview, FLOOR) > 0
 			then Quote.place("drill", FLOOR, owned)
 			else nil,
@@ -450,13 +463,13 @@ end
 
 -- The node to mine: the first one to begin with, as it's by the Core, and then whichever is nearest. Back on layer 1
 -- after a Recore, whichever is nearest from the start: the player knows the way, and may stand anywhere.
-local function oreSpot(plotIndex: number, preview: Preview.Preview): Pointer.Spot?
-	local at: Flow.Cell = Content.floors[FLOOR].nodes[1]
+local function oreSpot(plotIndex: number, floor: number, preview: Preview.Preview): Pointer.Spot?
+	local at: Flow.Cell = Content.floors[floor].nodes[1]
 	local size = Content.nodeSize
-	if Store.quest() > 1 or Store.backpack().count > 0 or Store.recore().count > 0 then
-		at = nearestOf(plotIndex, FLOOR, Flow.freeNodes(preview, FLOOR)) or at
+	if floor > FLOOR or Store.quest() > 1 or Store.backpack().count > 0 or Store.recore().count > 0 then
+		at = nearestOf(plotIndex, floor, Flow.freeNodes(preview, floor)) or at
 	end
-	return Pointer.cells(plotIndex, FLOOR, at.x, at.z, size, size)
+	return Pointer.cells(plotIndex, floor, at.x, at.z, size, size)
 end
 
 -- The nearest Geode rock: any to mine by hand, or a free one for a Drill.
@@ -479,7 +492,7 @@ end
 -- A cell on a floor that a line stops at.
 local function brokenSpot(plotIndex: number, broken: Trace.Break): Pointer.Spot
 	local found = Pointer.cells(plotIndex, broken.floor, broken.x, broken.z, 1, 1)
-	found.height = 2
+	found.height, found.isLow = 2, true
 	return found
 end
 
@@ -489,7 +502,7 @@ local function pathSpot(plotIndex: number, floor: number, path: { Flow.Cell }?):
 		return nil
 	end
 	local found = Pointer.cells(plotIndex, floor, path[1].x, path[1].z, 1, 1)
-	found.height = 2
+	found.height, found.isLow = 2, true
 	local points = {}
 	for _, cell in path do
 		table.insert(points, WorldConfig.cellToWorld(plotIndex, floor, cell.x, cell.z).Position)
@@ -502,7 +515,42 @@ local function buildingSpot(plotIndex: number, building: Preview.Building): Poin
 	local width, depth = Kinds.size(building.typeId, building.rot)
 	local found = Pointer.cells(plotIndex, building.floor, building.x, building.z, width, depth)
 	found.height = 7
+	found.building = { plotIndex = plotIndex, id = building.id }
 	return found
+end
+
+-- A place on the floor, or on a belt, for a machine.
+local function placeSpot(plotIndex: number, floor: number, at: Flow.Cell, width: number, depth: number): Pointer.Spot
+	local found = Pointer.cells(plotIndex, floor, at.x, at.z, width, depth)
+	found.height, found.isLow = 2, true
+	return found
+end
+
+-- Where a fix is.
+local function fixSpot(plotIndex: number, fix: Mend.Fix): Pointer.Spot?
+	local at = fix.spot
+	local rocks = fix.rocks
+	if fix.path then
+		return pathSpot(plotIndex, fix.floor, fix.path)
+	elseif at then
+		return placeSpot(plotIndex, fix.floor, at, at.width, at.depth)
+	elseif rocks then
+		local rock = nearestOf(plotIndex, fix.floor, rocks)
+		local size = Content.nodeSize
+		local found = if rock then Pointer.cells(plotIndex, fix.floor, rock.x, rock.z, size, size) else nil
+		if found then
+			found.label = Strings.hud.rockThisWay
+		end
+		return found
+	elseif fix.building then
+		local found = buildingSpot(plotIndex, fix.building)
+		if Ports.solid[Kinds.of[fix.building.typeId]] ~= true then
+			-- Down on the belt.
+			found.height, found.isLow = 2, true
+		end
+		return found
+	end
+	return nil
 end
 
 -- Machines with a recipe that takes more than one input.
@@ -594,11 +642,12 @@ local function spotOf(
 	preview: Preview.Preview,
 	survey: Flow.Survey?,
 	geodes: GeodeSurvey?,
-	wholeOnly: boolean
+	wholeOnly: boolean,
+	fix: Mend.Fix?
 ): (Pointer.Spot?, boolean?)
 	local target = step.target
 	if target == "ore" then
-		return oreSpot(plotIndex, preview)
+		return oreSpot(plotIndex, floor, preview)
 	elseif target == "core" then
 		local core = Content.core
 		local found = Pointer.cells(plotIndex, floor, core.x, core.z, core.width, core.depth)
@@ -609,7 +658,7 @@ local function spotOf(
 		return geodeSpot(plotIndex, floor, preview, target == "geodeSpot")
 	elseif geodes and target == "crackerSpot" then
 		local at = crackerAt(preview, geodes)
-		return if at then Pointer.cells(plotIndex, geodes.floor, at.x, at.z, 2, 2) else nil
+		return if at then placeSpot(plotIndex, geodes.floor, at, 2, 2) else nil
 	elseif geodes and target == "crackerPath" then
 		return pathSpot(plotIndex, geodes.floor, crackerPathOf(preview, geodes))
 	elseif geodes and target == "cracker" then
@@ -618,6 +667,8 @@ local function spotOf(
 		end
 		local cracker = geodes.fed[1] or geodes.crackers[1]
 		return if cracker then buildingSpot(plotIndex, cracker) else nil
+	elseif fix and target == "fix" then
+		return fixSpot(plotIndex, fix)
 	elseif target == "crafter" then
 		local crafter = firstOf(preview, "assembler", floor) or firstOf(preview, "assembler")
 		return if crafter then buildingSpot(plotIndex, crafter) else nil
@@ -631,7 +682,7 @@ local function spotOf(
 		return freeRock(plotIndex, FLOOR, preview)
 	elseif target == "forgeSpot" then
 		local at, isSearching = forgeAt(preview, wholeOnly)
-		return if at then Pointer.cells(plotIndex, FLOOR, at.x, at.z, 2, 2) else nil, isSearching
+		return if at then placeSpot(plotIndex, FLOOR, at, 2, 2) else nil, isSearching
 	end
 	local mark = if target then Flow.mark(preview, FLOOR, survey, target :: Steps.Target) else nil
 	if mark == nil then
@@ -702,8 +753,28 @@ local function showTip(want: Advice.Want?)
 	end
 end
 
+-- The steps that are about something on a line, or missing from one: not those for ore, the Core Drill or a new rock.
+local ON_LINE: { [string]: boolean } = {
+	beltPath = true,
+	ownPath = true,
+	forgePath = true,
+	forgeSpot = true,
+	hungryForge = true,
+	paused = true,
+	clash = true,
+	drillTurn = true,
+	forgeTurn = true,
+	cracker = true,
+	crackerSpot = true,
+	crackerPath = true,
+	fix = true,
+}
+-- The cell that such a step points at, while the line says it.
+local lineCell: { floor: number, x: number, z: number }? = nil
+
 -- Nothing is asked of the player: no line and no arrow. That is when a tip has its time, so it isn't touched.
 local function clear()
+	lineCell = nil
 	places:unmark()
 	Pointer.show(nil)
 	Store.setGuide(nil, nil)
@@ -746,7 +817,8 @@ function Guide.say(step: Steps.Step, values: Values): (Store.Guide?, string?)
 	end
 	-- For a line that says how to do any step, this step's own words.
 	local said = Text.fill(Strings.tutorial[id].prompt, values)
-	local part = step.pick or step.part
+	-- With a Belt to pick, they are about the machine that it is for.
+	local part = step.part or step.pick
 	if part then
 		said = Text.fill(said, { part = Wording.building(part) })
 	end
@@ -756,6 +828,8 @@ function Guide.say(step: Steps.Step, values: Values): (Store.Guide?, string?)
 	if line then
 		-- For the card of the part in hand, which says when it is this one that is asked for.
 		line.part = step.place
+		-- For a press on another kind of building, which then says which one is meant: see BuildMode.
+		line.upgrade = if id == "upgrade_part" then step.part else nil
 	end
 	return line, how.anchor
 end
@@ -768,7 +842,8 @@ local function show(
 	survey: Flow.Survey?,
 	values: Values,
 	geodes: GeodeSurvey?,
-	wholeOnly: boolean
+	wholeOnly: boolean,
+	fix: Mend.Fix?
 )
 	local id = step.id
 	local line, anchor = Guide.say(step, values)
@@ -777,10 +852,19 @@ local function show(
 	local atButton = id == "go_home" and anchor ~= nil
 	-- Where it goes is marked while it's being picked, too. Worked out once for the step: see `spotFor`.
 	if step.target and not atButton and Store.screen() == nil then
-		Pointer.show(places:mark(`{Pace.keyOf(step)} {floor}`, function(): (Pointer.Spot?, boolean?)
-			return spotOf(step, plotIndex, floor, preview, survey, geodes, wholeOnly)
-		end))
+		local spot: Pointer.Spot? = places:mark(`{Pace.keyOf(step)} {floor}`, function(): (Pointer.Spot?, boolean?)
+			return spotOf(step, plotIndex, floor, preview, survey, geodes, wholeOnly, fix)
+		end)
+		Pointer.show(spot)
+		lineCell = nil
+		if spot and ON_LINE[step.target] then
+			local onFloor, x, z = WorldConfig.worldToCell(plotIndex, spot.frame.Position + Vector3.yAxis)
+			if onFloor and x and z then
+				lineCell = { floor = onFloor, x = x, z = z }
+			end
+		end
 	else
+		lineCell = nil
 		Pointer.show(nil)
 	end
 
@@ -821,6 +905,7 @@ local function showBottleneck(plotIndex: number, preview: Preview.Preview): bool
 	places:unmark()
 	Store.setGuide(lineFor("track_broken", nil, nil), nil)
 	Pointer.show(brokenSpot(plotIndex, broken))
+	lineCell = { floor = broken.floor, x = broken.x, z = broken.z }
 	if lastId ~= "track_broken" then
 		lastId = "track_broken"
 		Cues.play("Step")
@@ -943,7 +1028,92 @@ local function questNow(): any
 	return quests and quests[Store.quest()]
 end
 
-local function refresh()
+-- What counts for a quest that asks for something to be sold, if it does.
+local function wantedFor(goal: any): { string }?
+	if goal.kind == "sell" then
+		return { goal.item }
+	elseif goal.kind ~= "sellTag" then
+		return nil
+	end
+	local items: { string } = {}
+	for _, item in Content.items :: { any } do
+		if item.tags and table.find(item.tags, goal.tag) then
+			table.insert(items, item.id)
+		end
+	end
+	return items
+end
+
+-- The step that gets a quest going again whose count has stopped, if it takes one, with what it is about and what its words
+-- are filled in with.
+local function mendStep(
+	now: number,
+	plotIndex: number,
+	preview: Preview.Preview,
+	goal: any,
+	wanted: { string }
+): (Steps.Step?, Mend.Fix?, Values)
+	local standingPlot, standingOn = Aim.standing()
+	local unlocks = Store.unlocks()
+	local isWanted: { [string]: boolean } = {}
+	for _, item in wanted do
+		isWanted[item] = true
+	end
+	isMendAsked = true
+	local fix, earns = stalled:look(now, places.key, preview, wanted, function(): Stalled.Ask
+		-- As the simulation has it: nothing that is still on its way.
+		local built = Preview.new(preview.world, plotIndex)
+		return {
+			preview = built,
+			options = {
+				knows = function(recipeId: string): boolean
+					return preview.world:hasRecipe(plotIndex, recipeId)
+				end,
+				has = function(typeId: string): boolean
+					return unlocks[typeId] == true
+				end,
+				floors = Store.deepestFloor(),
+				standing = standingOn,
+				jams = preview.world:jams(plotIndex),
+				carries = function(id: number): string?
+					return preview.world:carries(plotIndex, id, isWanted)
+				end,
+			},
+		}
+	end, function(id: number, item: string?): boolean
+		return preview.world:isJammed(plotIndex, id, item)
+	end)
+	if fix == nil then
+		return nil, nil, {}
+	end
+	local order = Store.order()
+	local backpack = Store.backpack()
+	local price = if fix.pick then Quote.place(fix.pick, fix.floor, preview:owned()) else nil
+	local step = Stalled.step(
+		fix,
+		{
+			goal = goal,
+			left = if order then math.max(order.goal - order.progress, 0) else 0,
+			bag = backpack.count,
+			bagSize = backpack.capacity,
+			isBuilding = Store.buildActive(),
+			price = if price and fix.path then price * (#fix.path - 1) else price,
+			cash = Store.cash() - Orders.owed(),
+			part = Store.buildPart(),
+			standing = if standingPlot then standingOn else nil,
+			earns = earns,
+		} :: any
+	)
+	local values: Values = { layer = fix.floor }
+	if fix.id == "set_tube" then
+		values.channel = Settings.channel(fix.config or 0)
+	elseif fix.item then
+		values.item = Wording.item(fix.item)
+	end
+	return step, fix, values
+end
+
+local function update()
 	local now = os.clock()
 	local plotIndex = workspace:GetAttribute("UiDemo") == nil and Players.LocalPlayer:GetAttribute("PlotIndex")
 	local isGems = isGemQuest()
@@ -964,6 +1134,7 @@ local function refresh()
 		places:unmark()
 		Store.setGuide(lineFor("track_broken", nil, nil), nil)
 		Pointer.show(brokenSpot(plotIndex, asked :: any))
+		lineCell = { floor = asked.floor, x = asked.x, z = asked.z }
 		if lastId ~= "track_broken" then
 			lastId = "track_broken"
 			Cues.play("Step")
@@ -979,8 +1150,12 @@ local function refresh()
 	local survey: Flow.Survey? = nil
 	local geodes: GeodeSurvey? = nil
 	local values: Values = {}
+	local fix: Mend.Fix? = nil
 	local wholeOnly = false
 	local order = Store.order()
+	if quest and order then
+		stalled:count(now, `{Store.deepestFloor()} {Store.quest()}`, order.progress)
+	end
 	if quest and quest.steps and order then
 		survey = surveyOf(preview)
 		-- After a Recore, a goal for what a belt brings counts what the player carries too: the card's says which.
@@ -1046,6 +1221,16 @@ local function refresh()
 		end
 	end
 
+	-- Nothing more to do, as far as the quest's own steps go: that only holds while its count goes up.
+	local wanted = if quest then wantedFor(quest.goal) else nil
+	if wanted and Stalled.leads(step) and (geodes == nil or Store.unlocks().cracker == true) then
+		local made, about, words = mendStep(now, plotIndex, preview, quest.goal, wanted)
+		if made then
+			step, fix, values = made, about, words
+			floor = standingOn or FLOOR
+		end
+	end
+
 	local isBuilding = Store.buildActive()
 	local part = Store.buildPart()
 	local shown = pace:update({
@@ -1056,7 +1241,7 @@ local function refresh()
 		dragging = BuildMode.isDragging(),
 	})
 	if shown == step then
-		shownValues = values
+		shownValues, shownFix = values, fix
 	end
 	showTip(pickTip(now, plotIndex, preview, shown))
 	if shown == nil then
@@ -1068,7 +1253,15 @@ local function refresh()
 	elseif isScreenInTheWay() then
 		clear()
 	else
-		show(shown, plotIndex, floor, preview, survey, shownValues, geodes, wholeOnly)
+		show(shown, plotIndex, floor, preview, survey, shownValues, geodes, wholeOnly, shownFix)
+	end
+end
+
+local function refresh()
+	isMendAsked = false
+	update()
+	if not isMendAsked then
+		stalled:stop()
 	end
 end
 
@@ -1085,6 +1278,11 @@ function Guide.showBreak(plotIndex: number, floor: number, x: number, z: number)
 	refresh()
 end
 
+-- The cell on a line that the guide's line is about now, for what else would say the same: see play/StuckLine.
+function Guide.line(): { floor: number, x: number, z: number }?
+	return lineCell
+end
+
 -- Stops pointing at a break that showBreak pointed at: it has been mended.
 function Guide.endBreak()
 	if askedBreak then
@@ -1097,7 +1295,15 @@ end
 function Guide.start()
 	Pointer.start()
 	RunService.Heartbeat:Connect(function()
-		places:run(SEARCH_SECONDS)
+		-- Never both, so that a frame takes no more than that.
+		if not places:run(SEARCH_SECONDS) then
+			stalled:run(SEARCH_SECONDS)
+		end
+	end)
+	FactoryView.sold:Connect(function(plotIndex: number, item: string)
+		if plotIndex == Players.LocalPlayer:GetAttribute("PlotIndex") then
+			stalled:sold(os.clock(), item, Orders.version)
+		end
 	end)
 	Reveals.onFirstShiny = firstShiny
 	Veins.explain = Guide.firstVein

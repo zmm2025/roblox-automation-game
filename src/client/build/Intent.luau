@@ -39,6 +39,8 @@ export type Intent = {
 	rot: number?,
 	-- What it changes, said under the price: "Level 2: 30 → 60/min".
 	note: string?,
+	-- What is still locked, for "NotUnlocked".
+	locked: { typeId: string, tier: number }?,
 	-- Where the spot is taken, what is in it ("Drill is here"), and what to do instead ("Try an empty spot").
 	blocker: string?,
 	hint: string?,
@@ -106,6 +108,7 @@ local function newIntent(hand: Hand): Intent
 		at = nil,
 		rot = nil,
 		note = nil,
+		locked = nil,
 		blocker = nil,
 		hint = nil,
 		isTwin = nil,
@@ -453,7 +456,7 @@ function Intent.place(preview: Preview.Preview, hand: Hand, typeId: string): Int
 	})
 	settle(intent, hand)
 	if not Quote.isUnlocked(hand.unlocks, typeId, 1) then
-		intent.reason = NOT_UNLOCKED
+		intent.reason, intent.locked = NOT_UNLOCKED, { typeId = typeId, tier = 1 }
 	end
 	if Kinds.of[typeId] == "drill" then
 		drawNodes(intent, preview, floor, x, z)
@@ -607,7 +610,7 @@ function Intent.belts(preview: Preview.Preview, hand: Hand, drag: Drag?): Intent
 	intent.rot = rot
 	settle(intent, hand)
 	if not Quote.isUnlocked(hand.unlocks, "belt", 1) then
-		intent.reason = NOT_UNLOCKED
+		intent.reason, intent.locked = NOT_UNLOCKED, { typeId = "belt", tier = 1 }
 	end
 
 	local count = #plan.steps
@@ -820,7 +823,7 @@ function Intent.upgrade(preview: Preview.Preview, hand: Hand, drag: Drag?, point
 		if cost == nil then
 			intent.reason = if Upgrades.isLane(building.typeId) then BELT_SPEED else BAD_TIER
 		elseif not Quote.isUnlocked(hand.unlocks, building.typeId, building.tier + 1) then
-			intent.reason = NOT_UNLOCKED
+			intent.reason, intent.locked = NOT_UNLOCKED, { typeId = building.typeId, tier = building.tier + 1 }
 		elseif cost > 0 and total + cost > hand.cash then
 			intent.reason = CANNOT_AFFORD
 			intent.price = cost

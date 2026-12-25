@@ -46,6 +46,7 @@ local function jammed(drills: number?): any
 				return {}
 			end,
 		},
+		["src/client/factory/FactoryView.luau"] = { sold = { Connect = function() end } },
 		["src/client/factory/Machines.luau"] = {
 			watchOf = function()
 				return { reason = "outputBlocked", held = 400, busy = 0 }

@@ -50,7 +50,7 @@ local function canUse(station: Station, kind: number): boolean
 end
 
 -- Whether a machine or generator has any use for an item at all.
-local function hasUse(station: Station, item: number): boolean
+function Step.hasUse(station: Station, item: number): boolean
 	if station.op == GENERATOR then
 		return station.building.def.fuels[item] ~= nil
 	end
@@ -126,6 +126,77 @@ local function exitAllowed(filter: number, exit: number, kind: number): boolean
 		return (kind // VARIANT > 1) == (exit == 0)
 	end
 	return (kind % VARIANT == filter) == (exit == 0)
+end
+
+local headStuck: (lane: Lane, seen: { [Lane]: boolean }) -> (boolean, boolean)
+
+-- Whether what an item would go into won't take it until something else is done: a machine has no use for it, or (the second)
+-- it has all that it holds of that and lacks something else, or a belt is full and what is on it can't go anywhere either.
+-- `seen` are the belts that are being asked about already.
+local function refuses(target: Node, item: number, seen: { [Lane]: boolean }): (boolean, boolean)
+	if target.op == SELLER or target.op == CHANNEL then
+		return false, false
+	elseif target.op <= SPLITTER then
+		local lane: Lane = target :: any
+		if seen[lane] then
+			-- Round and round, and full all the way.
+			return true, false
+		elseif accepts(lane, item) then
+			return false, false
+		end
+		local on = if lane.op == LANE then lane.target else nil
+		if lane.pos[1] < lane.length then
+			-- On its way there, unless it already waits for room on the next one, as all of them do in a full loop.
+			if on == nil or on.op > SPLITTER or accepts(on, lane.dat[1] % VARIANT) then
+				return false, false
+			end
+		elseif lane.op == LANE and on == nil then
+			return true, false
+		end
+		return headStuck(lane, seen)
+	end
+	local station: Station = target :: any
+	if not Step.hasUse(station, item) then
+		return true, false
+	end
+	local isFull = station.op == MACHINE
+		and station.recipe == nil
+		and station.outN < Catalog.OUTPUT_CAPACITY
+		and not station.building.paused
+		and (station.inCount[item] or 0) >= (station.caps[item] or 0)
+	return isFull, isFull
+end
+
+-- The same of the item at the end of a lane, and all the ways it may go.
+function headStuck(lane: Lane, seen: { [Lane]: boolean }): (boolean, boolean)
+	seen[lane] = true
+	local kind = lane.dat[1] % SIDE
+	if lane.op == LANE then
+		return refuses(lane.target :: Node, kind % VARIANT, seen)
+	end
+	local filter = filterOf(lane :: any)
+	local isFull = false
+	for index = 0, lane.exitCount - 1 do
+		local exit = lane.exits[index + 1]
+		if exit and exitAllowed(filter, index, kind) then
+			local isRefused, full = refuses(exit.target, kind % VARIANT, seen)
+			if not isRefused then
+				return false, false
+			end
+			isFull = isFull or full
+		end
+	end
+	return true, isFull
+end
+
+-- Whether the item at the end of a lane has nowhere to go for good, and whether a machine would take it once it is brought
+-- what it lacks. What a Sorter or a Splitter can still send out another way only waits its turn, unless that way is stuck
+-- too.
+function Step.isJammed(lane: Lane): (boolean, boolean)
+	if lane.n == 0 or lane.pos[1] < lane.length or (lane.op == LANE and lane.target == nil) then
+		return false, false
+	end
+	return headStuck(lane, {})
 end
 
 -- Whether something whose turn is still to come will hand an item to `target` if nothing else does first.
@@ -247,7 +318,7 @@ local function markRefused(target: Node, kind: number)
 	if op > SPLITTER and op ~= SELLER then
 		local station: Station = target :: any
 		local item = kind % VARIANT
-		if not hasUse(station, item) then
+		if not Step.hasUse(station, item) then
 			station.refused = item
 		end
 	end

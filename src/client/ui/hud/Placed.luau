@@ -29,6 +29,26 @@ Placed.guideWidth = Vide.source(nil :: number?)
 -- Whether the guide's line is in the strip over an open screen, where the row of chips is: GuideView says.
 Placed.guideOver = Vide.source(false)
 
+-- Where the card about a part in hand or a building picked is, low on the left, while it is up: build/Inspect says.
+local card = Vide.source(nil :: HudLayout.Rect?)
+
+function Placed.setCard(now: HudLayout.Rect?)
+	local before = Vide.untrack(card)
+	if
+		before ~= now
+		and not (
+			before
+			and now
+			and before.left == now.left
+			and before.top == now.top
+			and before.right == now.right
+			and before.bottom == now.bottom
+		)
+	then
+		card(now)
+	end
+end
+
 -- What the guide's ring goes round when the guide points at something inside it: round the Claim button alone it would
 -- cross the card's title, which sits right over the button.
 Placed.RING_ROUND = { orderClaim = "order" } :: { [string]: string }
@@ -146,7 +166,7 @@ function Placed.free(gap: number, half: number, taken: { EdgeAim.Taken }?): Edge
 		taken = taken,
 		guideWidth = Placed.guideWidth(),
 		buttons = buttons,
-		up = { layers },
+		up = { layers :: any, card() },
 	}, gap, half)
 end
 

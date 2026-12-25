@@ -1,7 +1,8 @@
 --!strict
 -- A short push of the camera in towards something, following it as it moves, and back again. A click, a tap, Escape,
 -- Space or a gamepad's confirm or cancel button skips it; walking and turning the camera don't (see SkipPress). A
--- wide one, for a rare find's reveal, stays further back, so that the thing has room around it. The HUD is put away meanwhile (Store.hudAway), and is back once the camera is.
+-- wide one, for a rare find's reveal, stays further back, so that the thing has room around it. The HUD is put away
+-- meanwhile (Store.hudAway), and is back once the camera is.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")

@@ -26,6 +26,7 @@ local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Text = require(ReplicatedStorage.Shared.util.Text)
 local Tips = require("../state/Tips")
 local Upgrades = require(ReplicatedStorage.Shared.rules.Upgrades)
+local Unlocking = require("../build/Unlocking")
 local Wording = require("../ui/Wording")
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
 
@@ -286,7 +287,11 @@ local function hearUpgradeResult(message: any)
 		return
 	end
 	local reason = if message.reason == "NotUnlocked"
-		then Strings.build.reasons.locked
+		then Unlocking.words(
+			{ track = message.id, level = (Store.upgrades()[message.id] or 1) + 1 },
+			Store.deepestFloor(),
+			Store.quest()
+		)
 		elseif message.reason == "MaxedOut" then Strings.shop.maxed
 		else Strings.errors.tooFast
 	Store.toast(reason, "warning", "cross")

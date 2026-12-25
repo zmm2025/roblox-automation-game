@@ -35,7 +35,7 @@ function Pace.keyOf(step: Steps.Step?): string?
 	if step == nil then
 		return nil
 	end
-	return `{step.id} {step.pick} {step.anchor} {step.target} {step.part}`
+	return `{step.id} {step.pick} {step.anchor} {step.target} {step.part} {step.at}`
 end
 
 function Pace.new(): Pace

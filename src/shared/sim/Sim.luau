@@ -316,6 +316,166 @@ function World.fedFull(self: World, plotId: PlotId, id: number): boolean
 	return false
 end
 
+-- How many of an item on one run of belts are worth clearing by themselves.
+local HEAP = 4
+
+local function countOn(run: { Model.Lane }, item: number): number
+	local count = 0
+	for _, lane in run do
+		for index = 1, lane.n do
+			count += if lane.dat[index] % SIDE % VARIANT == item then 1 else 0
+		end
+	end
+	return count
+end
+
+-- The run of belts with the most of an item on it, out of those that lead to a lane, when that isn't the lane's own: its
+-- nearest building. Not past a Sorter, which may send it elsewhere.
+local function heapBehind(lane: Model.Lane, item: number): number?
+	local own = Model.run(lane.building)
+	local most, best = math.max(countOn(own, item), HEAP - 1), nil :: number?
+	local seen: { [Model.Lane]: boolean } = {}
+	local queue: { { Model.Lane } } = { own }
+	for _, each in own do
+		seen[each] = true
+	end
+	local nextUp = 1
+	while nextUp <= #queue do
+		local run = queue[nextUp]
+		nextUp += 1
+		for _, each in run do
+			if each.building.def.kind == "sorter" then
+				continue
+			end
+			for _, feeder in each.feeders do
+				local from: Model.Lane = feeder.node :: any
+				if from.op > Model.SPLITTER or seen[from] then
+					continue
+				end
+				local before = Model.run(from.building)
+				for _, other in before do
+					seen[other] = true
+				end
+				table.insert(queue, before)
+				local count = countOn(before, item)
+				if count > most then
+					most, best = count, from.building.id
+				end
+			end
+		end
+	end
+	return best
+end
+
+-- What has something waiting at its end that can't go anywhere, for a machine that won't take it: belts and the like, by id,
+-- and the item. Either the machine has no use for it at all, or (`full`) it has all it holds of that and lacks something
+-- else. In the order of the machines' ids. Only for showing.
+function World.jams(self: World, plotId: PlotId): { Types.Jam }
+	local plot = plotOf(self, plotId)
+	if plot.dirty then
+		Links.rebuild(plot)
+	end
+	local machines: { Model.Station } = {}
+	for _, building in plot.byId do
+		local station = building.station
+		if station and (station.op == Model.MACHINE or station.op == Model.GENERATOR) then
+			table.insert(machines, station)
+		end
+	end
+	table.sort(machines, function(a, b)
+		return a.building.id < b.building.id
+	end)
+	local found: { Types.Jam } = {}
+	-- As a Splitter can be beside more than one of them.
+	local seen: { [Model.Lane]: boolean } = {}
+	for _, machine in machines do
+		for _, feeder in machine.feeders do
+			local lane: Model.Lane = feeder.node :: any
+			if lane.op > Model.SPLITTER or seen[lane] then
+				continue
+			end
+			seen[lane] = true
+			local isJammed, isFull = Step.isJammed(lane)
+			if isJammed then
+				local item = lane.dat[1] % SIDE % VARIANT
+				table.insert(found, {
+					id = lane.building.id,
+					item = self.catalog.content.items[item].id,
+					full = isFull,
+					behind = heapBehind(lane, item),
+				})
+			end
+		end
+	end
+	return found
+end
+
+-- Whether what is at the end of a belt or the like, by id, can't go anywhere, or, with an item, whether its run still has a
+-- heap of that on it: see World.jams. Only for showing.
+function World.isJammed(self: World, plotId: PlotId, id: number, item: string?): boolean
+	local plot = plotOf(self, plotId)
+	if plot.dirty then
+		Links.rebuild(plot)
+	end
+	local building = plot.byId[id]
+	if building == nil then
+		return false
+	end
+	if item then
+		return countOn(Model.run(building), self.catalog.itemIndex[item]) >= HEAP
+	end
+	for _, lane in building.lanes do
+		if Step.isJammed(lane) then
+			return true
+		end
+	end
+	return false
+end
+
+-- Which of some items is in a building now, by id, or being made in it: on its lanes, or on its way out of it. Nil when none
+-- of them is. Only for showing.
+function World.carries(self: World, plotId: PlotId, id: number, items: { [string]: boolean }): string?
+	local building = plotOf(self, plotId).byId[id]
+	if building == nil then
+		return nil
+	end
+	local all = self.catalog.content.items
+	for _, lane in building.lanes do
+		for index = 1, lane.n do
+			local item = all[lane.dat[index] % SIDE % VARIANT].id
+			if items[item] then
+				return item
+			end
+		end
+	end
+	local station = building.station
+	if station then
+		for index = 1, station.outN do
+			local item = all[station.out[index] % VARIANT].id
+			if items[item] then
+				return item
+			end
+		end
+		local recipe = station.recipe
+		if recipe then
+			for _, output in recipe.outputs do
+				if items[all[output].id] then
+					return all[output].id
+				end
+			end
+			local rolls = recipe.rolls
+			if rolls then
+				for _, roll in rolls do
+					if items[all[roll.item].id] then
+						return all[roll.item].id
+					end
+				end
+			end
+		end
+	end
+	return nil
+end
+
 -- The lanes of the run of belts that a building is on, as ClearBelt with `whole` empties them. Empty for anything
 -- without lanes.
 function World.run(self: World, plotId: PlotId, id: number): { Types.LaneRef }

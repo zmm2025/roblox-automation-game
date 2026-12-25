@@ -16,7 +16,8 @@ export type Places = {
 	look: (self: Places, key: string) -> (),
 	of: <T>(self: Places, name: string, find: () -> T) -> T,
 	search: <T>(self: Places, name: string, work: (rest: () -> ()) -> T?) -> (T?, boolean),
-	run: (self: Places, seconds: number) -> (),
+	-- Whether there was anything to go on with.
+	run: (self: Places, seconds: number) -> boolean,
 	mark: <T>(self: Places, step: string, find: () -> (T?, boolean?)) -> T?,
 	-- Forgets the last mark.
 	unmark: (self: Places) -> (),
@@ -61,10 +62,12 @@ function Places.new(sliceSeconds: number, clock: (() -> number)?): Places
 		return job.result, not job.done
 	end
 
-	function places.run(_self: any, seconds: number)
+	function places.run(_self: any, seconds: number): boolean
 		if job and not job.done then
 			job:run(seconds)
+			return true
 		end
+		return false
 	end
 
 	function places.mark(_self: any, step: string, find: () -> (any, boolean?)): any

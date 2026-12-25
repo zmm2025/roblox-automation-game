@@ -10,10 +10,12 @@ export type Break = {
 	since: number,
 }
 
+export type Cell = { floor: number, x: number, z: number }
+
 export type Edit = {
 	-- When the player last changed their factory, and the cells that it touched.
 	at: number,
-	cells: { { floor: number, x: number, z: number } },
+	cells: { Cell },
 }
 
 local Stuck = {}
@@ -35,13 +37,15 @@ local function isNear(edit: Edit, broken: Break): boolean
 	return false
 end
 
--- The break to tell the player about, the one that has lasted longest, or nil.
-function Stuck.pick(breaks: { Break }, now: number, edit: Edit, isBuilding: boolean): Break?
+-- The break to tell the player about, the one that has lasted longest, or nil. `told` is the cell on a line that the guide
+-- tells the player about already, if it does.
+function Stuck.pick(breaks: { Break }, now: number, edit: Edit, isBuilding: boolean, told: Cell?): Break?
 	local best: Break? = nil
 	for _, broken in breaks do
 		local isLong = now - broken.since >= Stuck.SECONDS
 		local isBusy = isBuilding and now - edit.at < Stuck.QUIET_SECONDS and isNear(edit, broken)
-		if isLong and not isBusy and (best == nil or broken.since < best.since) then
+		local isTold = told ~= nil and isNear({ at = now, cells = { told } }, broken)
+		if isLong and not isBusy and not isTold and (best == nil or broken.since < best.since) then
 			best = broken
 		end
 	end

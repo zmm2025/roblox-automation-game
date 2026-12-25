@@ -51,7 +51,7 @@ local PASSED_ON: { [string]: string } = {
 -- What the guide and the tips fill in: Guide's `values`, the part and step, the button to press, which the HUD draws as
 -- a keycap, and FriendBoost's `percent`. No line asks for `sold` and `goal` now.
 local GUIDE_GAPS =
-	{ "percent", "part", "step", "key", "item", "inputs", "layer", "name", "times", "hits", "sold", "goal" }
+	{ "percent", "part", "step", "key", "item", "inputs", "layer", "name", "times", "hits", "sold", "goal", "channel" }
 
 local scan = stringscan.scan()
 
