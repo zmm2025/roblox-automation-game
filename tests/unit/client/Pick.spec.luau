@@ -114,3 +114,33 @@ describe("a machine to turn round", function()
 		expect(on(Pick.turn, "gamepad", true, "carry", "drill")).toBe("turn_part Move tool_Move")
 	end)
 end)
+
+describe("clearing a belt", function()
+	local function clear(mode: string, isBuilding: boolean, tool: string?): string
+		local made = Pick.clear({
+			mode = mode,
+			isBuilding = isBuilding,
+			tool = tool or "place",
+			part = nil,
+			carry = nil,
+		})
+		return `{made.line} {made.action} {made.anchor}`
+	end
+
+	it("is one key with a keyboard, in build mode or not", function()
+		expect(clear("mouse", false)).toBe("clear_belt Clear nil")
+		expect(clear("mouse", true)).toBe("clear_belt Clear tool_Clear")
+	end)
+
+	it("takes Build first by touch and with a gamepad", function()
+		expect(clear("touch", false)).toBe("clear_belt_build ToggleBuild build")
+		expect(clear("touch", true)).toBe("clear_belt Clear tool_Clear")
+		expect(clear("gamepad", false)).toBe("clear_belt_build ToggleBuild build")
+	end)
+
+	it("says to point at the belt once the tool is on", function()
+		for _, mode in { "mouse", "touch", "gamepad" } do
+			expect(clear(mode, true, "clear")).toBe("clear_belt_aim Place nil")
+		end
+	end)
+end)

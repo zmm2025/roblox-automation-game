@@ -478,6 +478,10 @@ return {
 		clash_part = {
 			prompt = "Take this {part} off the line",
 		},
+		-- The same when taking anything away would stop something else that sells: only what is wrong, at that machine.
+		stuck_part = {
+			prompt = "{item} is stuck at this {part}",
+		},
 		-- A Drill, a Forge or a Belt that faces a rock, a wall or another machine, with no way on for a Belt. First Build
 		-- mode, or a free hand.
 		turn_part = {
@@ -501,6 +505,62 @@ return {
 			keyboard = "Press {key} to turn it, then click",
 			touch = "Tap turn, then {key}",
 			gamepad = "Press {key}, then put it down",
+		},
+		-- What gets a line going again, or built, on the later layers, where it is as the player made it. {item} is what
+		-- goes in, or what comes out of a machine to place.
+		place_drill_on = {
+			prompt = "Place a Drill on a {item} rock",
+		},
+		place_machine = {
+			prompt = "Place a {part} to make {item}",
+		},
+		place_cracker = {
+			prompt = "Place a Geode Cracker to make Gems",
+		},
+		gem_cracker_drill = {
+			prompt = "Put a Geode Cracker by the Drill",
+		},
+		place_here = {
+			prompt = "Place a {part} here",
+		},
+		place_lift_up = {
+			prompt = "Place an Item Lift to bring {item} up",
+		},
+		join_part = {
+			prompt = "Belt the {part} to the Core Drill",
+		},
+		feed_part = {
+			prompt = "Belt {item} into the {part}",
+		},
+		set_sorter = {
+			prompt = "Set this Sorter to {item}",
+		},
+		set_tube = {
+			prompt = "Set this {part} to Channel {channel}",
+		},
+		save_part = {
+			prompt = "Mine more to buy: {part}",
+		},
+		wait_part = {
+			prompt = "Save up to buy: {part}",
+		},
+		-- Something old on a Belt stops at a machine that can't use it: as the tip for a full Belt says it.
+		clear_belt = {
+			prompt = "Belt full? Use Clear",
+			keyboard = "Belt full? Clear with {key}",
+			touch = "Belt full? Tap Clear",
+			gamepad = "Belt full? Clear with {key}",
+		},
+		clear_belt_build = {
+			prompt = "Belt full? Build, then Clear",
+			touch = "Belt full? Tap Build, then Clear",
+			gamepad = "Belt full? Press {key}, then Clear",
+		},
+		clear_belt_aim = {
+			prompt = "Clear this Belt",
+			keyboard = "Click this Belt to clear it",
+			touch = "Tap this Belt to clear it",
+			gamepad = "Aim at this Belt, press {key}",
 		},
 		-- Once things sell by themselves: the last step of a quest that only needs time.
 		watch = {
