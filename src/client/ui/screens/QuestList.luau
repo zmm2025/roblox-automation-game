@@ -44,7 +44,7 @@ local REGULAR = {
 	top = 8,
 }
 local COMPACT = {
-	row = 46,
+	row = 48,
 	gap = 5,
 	icon = 36,
 	text = 16,
@@ -165,7 +165,7 @@ return function(): any
 			Size = UDim2.new(1, -left - right - layout.gap, 1, 0),
 			New("UIListLayout")({
 				VerticalAlignment = Enum.VerticalAlignment.Center,
-				Padding = UDim.new(0, layout.gap // 2),
+				Padding = UDim.new(0, layout.gap),
 				SortOrder = Enum.SortOrder.LayoutOrder,
 			}),
 			Label({
