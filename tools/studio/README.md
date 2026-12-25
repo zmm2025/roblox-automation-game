@@ -27,7 +27,7 @@ node tools/studio/cli.mjs <command> [--studio <id|name>] [--timeout <ms>]
 | `call <tool> [JSON \| @file \| -]` | Calls any Studio tool. `studio_id` is filled in. |
 | `tools` | Lists the tools `call` can use. |
 | `test-multiplayer --players N [--args JSON] [--title]` | Runs a server and N clients, hidden and silent. See [Multiplayer tests](#multiplayer-tests). |
-| `align [--tolerance px] [--out x.json]` | Lists every icon and label in the playtest that is off the centre line it should share or draws past the edge of the button, card or panel it is on, every outline cut off by a list or anything else that clips, every outline a list's fade is painted over, and every badge or keycap something else is painted over. See [Checking alignment](#checking-alignment). |
+| `align [--tolerance px] [--out x.json]` | Lists every icon and label in the playtest that is off the centre line it should share or draws past the edge of the button, card or panel it is on, every outline cut off by a list or anything else that clips, every outline a list's fade is painted over, every badge or keycap something else is painted over, and every two buttons whose outlines touch. See [Checking alignment](#checking-alignment). |
 | `contrast [--out x.json]` | Lists every label and icon in the playtest that is hard to see against what is behind it, with both colours and their contrast. See [Checking contrast](#checking-contrast). |
 | `phone [screens] [--size WxH] [--now] [--out x.json]` | Lists the buttons and words that are too small on a phone, screen by screen. See [Checking a phone](#checking-a-phone). |
 | `hold [--stop]` | Keeps the connection to Studio open. Other commands start this in the background by themselves. |
@@ -205,6 +205,13 @@ It lists every count badge and keycap (`Badge` and `KeyHint`) that something bes
 ```
 Hud.….Rail.shop.Body.Breathing.Badge: under Hud.….Rail.codex.Body.Breathing.Lip, by 5.3 px
 1 of 4 badges and keycaps partly hidden.
+```
+
+It lists every two buttons (`Pressable`) whose outlines touch, or are less than a pixel apart. An outline is drawn outside its button, so two buttons that are `8 px` apart can look like one. Two that reach far into each other are left out: those are in different layers, such as a window over the HUD.
+
+```
+Screens.….core_boost.BuyMax: 0 px from Screens.….core_boost.Button
+1 pair of buttons touching, of 12 buttons.
 ```
 
 Last, it lists every word and icon that draws more than a pixel past the edge of what it is on: the nearest thing round it that has a fill or an outline, with a button's lip counted as part of the button. It goes by the ink, without outlines, and only by what a list shows of it. When it finds any it measures again a second later and keeps the ones still there, so that something popping up doesn't count:

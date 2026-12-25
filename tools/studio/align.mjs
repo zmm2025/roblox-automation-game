@@ -8,6 +8,8 @@ export const TOLERANCE = 1.5;
 const CUT = 0.5;
 // How far past the edge of what it is on, in pixels, a word or an icon may draw.
 const SPILL = 1;
+// How far apart the outlines of two buttons have to be, in pixels, to be seen as two.
+const APART = 1;
 // A box this close to its container's centre was meant to be centred in it.
 const CENTRED = 0.5;
 // A box this close to its container's centre, but not within CENTRED, looks nudged off it by hand.
@@ -219,6 +221,22 @@ export function findBuried(measured, tolerance = SPILL) {
 export function describeBuried(buried, { measured }) {
 	const lines = buried.map(({ path, over, past }) => `${path}: under ${over}, by ${past} px`);
 	lines.push(`${buried.length} of ${measured} badge${measured === 1 ? "" : "s"} and keycaps partly hidden.`);
+	return lines.join("\n");
+}
+
+/** The pairs of buttons whose outlines touch, or as good as: { path, beside, apart }, with the pixels between them. */
+export function findCrowded(measured, least = APART) {
+	return measured.buttons.crowded
+		.filter(({ apart }) => apart < least)
+		.map(({ path, beside, apart }) => ({ path, beside, apart: round(apart) }));
+}
+
+/** One line per pair of buttons that touch, for the terminal. */
+export function describeCrowded(crowded, { measured }) {
+	const lines = crowded.map(({ path, beside, apart }) =>
+		apart < 0 ? `${path}: runs ${-apart} px into ${beside}` : `${path}: ${apart} px from ${beside}`,
+	);
+	lines.push(`${crowded.length} pair${crowded.length === 1 ? "" : "s"} of buttons touching, of ${measured} buttons.`);
 	return lines.join("\n");
 }
 
