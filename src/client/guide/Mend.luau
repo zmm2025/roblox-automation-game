@@ -335,9 +335,22 @@ local function canFeed(look: Look, recipe: Supply.Recipe): boolean
 	return true
 end
 
--- Whether a machine is brought something now that it can do nothing with, and wasn't before: what goes with that never comes,
--- so it would fill the machine up for good. What is sought for a machine doesn't count, as the rest comes after it, nor what
--- a machine that is `made` takes in a recipe.
+-- Whether what a node is in carries something else as well.
+local function isMixed(look: Look, supply: Supply.Supply, node: Node): boolean
+	local lane = Supply.lane(node)
+	for _, other in supply.joined.nodes do
+		look.rest()
+		if other.item ~= node.item and Supply.lane(other) == lane then
+			return true
+		end
+	end
+	return false
+end
+
+-- Whether a machine is brought something now that it can do nothing with, and wasn't before, on a belt with something else on
+-- it: what goes with that never comes, so it would fill the machine up and then keep the rest from coming. What is sought for
+-- a machine doesn't count, as the rest comes after it, nor what a machine that is `made` takes in a recipe. By itself on its
+-- belt it only fills that belt, and a Splitter sends the rest the other way.
 local function isSpoilt(look: Look, supply: Supply.Supply, made: Building?, recipe: Supply.Recipe?): boolean
 	for machine, brought in supply.joined.brought do
 		look.rest()
@@ -364,7 +377,7 @@ local function isSpoilt(look: Look, supply: Supply.Supply, made: Building?, reci
 				end
 				isFine = isFine or (takes and hasAll)
 			end
-			if not isFine then
+			if not isFine and isMixed(look, supply, brought[item]) then
 				return true
 			end
 		end
