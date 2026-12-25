@@ -19,7 +19,9 @@ $ErrorActionPreference = 'Stop'
 if (-not (Get-Process $Program -ErrorAction SilentlyContinue)) { return }
 
 if (-not ('StudioDesktop' -as [type])) {
-	Add-Type @'
+	# desktop.mjs carries native.ps1 along and has already run it.
+	if (-not (Get-Command Import-Native -ErrorAction SilentlyContinue)) { . "$PSScriptRoot\native.ps1" }
+	Import-Native @'
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
