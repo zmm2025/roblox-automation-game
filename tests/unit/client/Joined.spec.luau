@@ -148,8 +148,9 @@ describe("old items on more than one belt", function()
 		end
 		local seen = mending.obey(world, { "prism_lens" }, optionsFor(factory, 3, 2), 600, mending.random(1))
 		expect(wrongWith(seen)).toBe("")
-		expect(seen.cleared > 2).toBe(true)
 		expect(seen.last > 590).toBe(true)
+		-- Most of them at once: at the Splitter alone it took a Clear for every one or two.
+		expect(#seen.steps <= 4).toBe(true)
 	end)
 end)
 
@@ -308,13 +309,16 @@ describe("a line that leaks into another", function()
 end)
 
 describe("a belt turned into another line", function()
-	-- The balance player's lines with one of their belts turned right, and laid on into the last of some cells.
+	-- The balance player's lines with one of their belts turned right, or a Splitter there, and laid on into the last of
+	-- some cells. `up` is a Drill on layer 4 to upgrade.
 	local function turned(
 		layer: number,
 		quest: number,
 		steps: { string },
 		cell: { number },
-		on: { { number } }
+		on: { { number } },
+		up: { number }?,
+		isSplit: boolean?
 	): (any, { string }, any)
 		local factory = factories.by(layer, quest, steps)
 		local world = factory.world
@@ -326,12 +330,28 @@ describe("a belt turned into another line", function()
 		for _, at in on do
 			table.insert(path, { x = at[1], z = at[2] })
 		end
-		local list: { any } = { { kind = "Remove", id = belt.id }, put("belt", floor, x, z, (belt.rot + 3) % 4) }
+		local list: { any } = {
+			{ kind = "Remove", id = belt.id },
+			if isSplit then put("splitter", floor, x, z, belt.rot) else put("belt", floor, x, z, (belt.rot + 3) % 4),
+		}
 		for _, command in Mend.lay(Preview.new(world, 1), floor, path) do
 			table.insert(list, command)
 		end
 		build(world, list)
+		if up then
+			build(world, { { kind = "SetTier", id = world:buildingAt(1, 4, up[1], up[2]).id, tier = 2 } })
+		end
 		return world, { Content.quests[layer][quest].goal.item }, optionsFor(factory, layer, quest)
+	end
+
+	-- What the card would say next if turning the belt back were no use.
+	local function saidElse(world: any, items: { string }, options: any): string
+		mending.run(world, 600)
+		options.isSpent = function(fix: any): boolean
+			return fix.id == "turn_part"
+		end
+		local fix = mending.ask(world, items, options)
+		return if fix then `{fix.id} {fix.pick} {fix.item}` else ""
 	end
 
 	-- Prism Ore goes into the Lanterns' lenses. A Drill on another rock would add to that, five times over.
@@ -351,6 +371,8 @@ describe("a belt turned into another line", function()
 				drills += if string.find(step, "^place_drill") then 1 else 0
 			end
 			expect(drills <= 1).toBe(true)
+			local other, otherItems, otherOptions = turned(case[1], case[2], { case[3] }, case[4], case[5])
+			expect(string.find(saidElse(other, otherItems, otherOptions), "^place_drill")).toBe(nil)
 		end)
 	end
 
@@ -367,8 +389,41 @@ describe("a belt turned into another line", function()
 			local seen = mending.obey(world, items, options, 600, mending.random(1))
 			expect(wrongWith(seen)).toBe("")
 			expect(seen.last > 540).toBe(true)
+			local other, otherItems, otherOptions = turned(
+				case[1],
+				case[2],
+				{ "4-engine" },
+				{ 3, 13, 13 },
+				{ { 14, 13 }, { 15, 13 } }
+			)
+			expect(string.find(saidElse(other, otherItems, otherOptions), "^feed_part belt")).toBe(nil)
 		end)
 	end
+
+	-- The Bridge of the Crafter's line was cleared 6 and 14 times, for lenses that only waited for their Glowglass.
+	it("has what doesn't belong there cleared first, and not what waits for its other part", function()
+		local world, items, options = turned(
+			4,
+			4,
+			{ "4-engine" },
+			{ 3, 13, 14 },
+			{ { 14, 14 }, { 14, 13 }, { 15, 13 } },
+			{ 11, 11 }
+		)
+		local seen = mending.obey(world, items, options, 600, mending.random(1))
+		expect(wrongWith(seen)).toBe("")
+		expect(seen.last > 540).toBe(true)
+		expect(#seen.steps <= 4).toBe(true)
+	end)
+
+	it("comes off when it leads one part into the other's line over a Bridge", function()
+		local way = { { 13, 7 }, { 14, 7 }, { 15, 7 }, { 15, 8 }, { 15, 9 } }
+		local world, items, options = turned(4, 8, { "4-engine" }, { 3, 12, 7 }, way, { 12, 7 }, true)
+		local seen = mending.obey(world, items, options, 600, mending.random(1))
+		expect(wrongWith(seen)).toBe("")
+		expect(seen.last > 540).toBe(true)
+		expect(#seen.steps <= 6).toBe(true)
+	end)
 end)
 
 describe("lines joined at random", function()

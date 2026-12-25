@@ -353,7 +353,10 @@ local function isSpoilt(look: Look, supply: Supply.Supply, made: Building?, reci
 					isFine = isFine or input.item == item
 				end
 			end
-			for _, each in if isFine then {} else Supply.recipes(machine.typeId, look.options.knows) do
+			if isFine then
+				continue
+			end
+			for _, each in Supply.recipes(machine.typeId, look.options.knows) do
 				local takes, hasAll = false, true
 				for _, input in each.inputs do
 					takes = takes or input.item == item
@@ -852,8 +855,9 @@ local function findTurn(look: Look, item: string, to: Building?, check: Check, a
 	return nil
 end
 
--- A belt on an item's way that was turned off it: with what it should go into right beside it.
-local function turnBack(look: Look, item: string, to: Building?, check: Check): Fix?
+-- A belt on an item's way that was turned off it: with what it should go into right beside it. That is a machine, or
+-- whatever sells it, or with `anywhere` whichever machine there is.
+local function turnBack(look: Look, item: string, to: Building?, check: Check, anywhere: boolean?): Fix?
 	local preview = look.preview
 	local tried: { [Building]: boolean } = {}
 	for _, node in look.base.joined.nodes do
@@ -871,7 +875,7 @@ local function turnBack(look: Look, item: string, to: Building?, check: Check): 
 				continue
 			end
 			local sells, machines, isClear = leadsTo(look.rest, preview, there, rot, item)
-			if not isClear or not (if to then machines[to.id] == true else sells) then
+			if not isClear or not (if to then machines[to.id] == true else anywhere or sells) then
 				continue
 			end
 			local trial =
@@ -1771,6 +1775,7 @@ end
 local function expel(look: Look, stop: Node, at: Building, check: Check): Fix?
 	look.noted = look.noted or { item = stop.item, at = at }
 	local fix = findSetting(look, stop.item, check)
+		or turnBack(look, stop.item, nil, check, true)
 		or findTurn(look, stop.item, nil, check, true, "line")
 		or takeOff(look, stop, check)
 		or findTurn(look, stop.item, nil, check, true, "solid")
@@ -1804,6 +1809,19 @@ local function separate(look: Look, machine: Building, wanted: { string }): Fix?
 		return nil
 	end
 	local mixed = sizeOf(sharedIn(look, look.base))
+	local items: { string } = {}
+	for item in (look.base.joined.brought[machine] or {}) :: { [string]: Node } do
+		table.insert(items, item)
+	end
+	table.sort(items)
+	for _, item in items do
+		local turned = turnBack(look, item, nil, function(supply)
+			return isSold(supply, wanted) and sizeOf(sharedIn(look, supply)) < mixed
+		end, true)
+		if turned then
+			return turned
+		end
+	end
 	for _, node in look.base.joined.nodes do
 		look.rest()
 		local belt = node.building
@@ -2053,7 +2071,11 @@ local function unjam(
 			end
 		end
 		for _, machine in machines do
-			local isFed = shared[machine][belt] == true
+			local isFed = false
+			-- A Bridge has a line each way.
+			for _, node in (look.at[belt.id] or {}) :: { Node } do
+				isFed = isFed or (node.item == waiting[belt] and shared[machine][Supply.lane(node)] == true)
+			end
 			for _, into in (if stop then stop.into else {}) :: { Building } do
 				isFed = isFed or into == machine
 			end
@@ -2148,8 +2170,9 @@ function Mend.find(preview: Preview.Preview, wanted: { string }, options: Option
 			table.insert(jams, belt)
 			by[belt] = if jam.full then jam.item else true
 			waiting[belt] = jam.item
-			if jam.behind then
-				behind[belt] = preview:building(jam.behind)
+			local heap = if jam.behind then preview:building(jam.behind) else nil
+			if heap then
+				behind[belt] = heap
 			end
 			stuck[belt] = by[belt]
 		end
@@ -2211,6 +2234,19 @@ function Mend.find(preview: Preview.Preview, wanted: { string }, options: Option
 	}
 	look.mixed = sizeOf(sharedIn(look, base))
 	if isSold(base, wanted) then
+		-- What was left there and no more of comes, then what a machine has no use for, and last what only waits there for its
+		-- other part, which goes on by itself once that comes.
+		local order: { [Building]: number } = {}
+		for index, belt in jams do
+			local comes = false
+			for _, node in (look.at[belt.id] or {}) :: { Node } do
+				comes = comes or node.item == waiting[belt]
+			end
+			order[belt] = index + #jams * (if not comes then 0 elseif by[belt] == true then 1 else 2)
+		end
+		table.sort(jams, function(a, b)
+			return order[a] < order[b]
+		end)
 		-- The fewest of those that still stop it, and the first of them.
 		for index = #jams, 1, -1 do
 			local belt = jams[index]
