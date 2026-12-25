@@ -637,6 +637,26 @@ local function findCovered()
 	end
 end
 
+-- Whether something is a button, a card or a panel: it paints a background, or has an outline round it.
+local function isSurface(object: Instance): boolean
+	if not object:IsA("GuiObject") or isIcon(object) then
+		return false
+	end
+	if object.BackgroundTransparency < 0.95 then
+		return true
+	end
+	-- On a label or a button of text, an outline goes round the letters unless it says otherwise.
+	local hasText = object:IsA("TextLabel") or object:IsA("TextButton")
+	for _, child in object:GetChildren() do
+		if child:IsA("UIStroke") and child.Enabled and child.Transparency < 0.95 then
+			if not hasText or child.ApplyStrokeMode == Enum.ApplyStrokeMode.Border then
+				return true
+			end
+		end
+	end
+	return false
+end
+
 -- Badges and keycaps that something is painted over ----------------------------------------------------------------
 
 -- What ui/components/Badge and KeyHint are called.
@@ -692,26 +712,6 @@ end
 
 -- Tags what is meant to stand over an edge: the same name as in ui/components/OverEdge.
 local OVER_EDGE = "OverEdge"
-
--- Whether something is a button, a card or a panel: it paints a background, or has an outline round it.
-local function isSurface(object: Instance): boolean
-	if not object:IsA("GuiObject") or isIcon(object) then
-		return false
-	end
-	if object.BackgroundTransparency < 0.95 then
-		return true
-	end
-	-- On a label or a button of text, an outline goes round the letters unless it says otherwise.
-	local hasText = object:IsA("TextLabel") or object:IsA("TextButton")
-	for _, child in object:GetChildren() do
-		if child:IsA("UIStroke") and child.Enabled and child.Transparency < 0.95 then
-			if not hasText or child.ApplyStrokeMode == Enum.ApplyStrokeMode.Border then
-				return true
-			end
-		end
-	end
-	return false
-end
 
 -- A surface's box, with the lip under a button's face.
 local function surfaceRect(surface: GuiObject): Rect
