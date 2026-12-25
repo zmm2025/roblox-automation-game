@@ -27,7 +27,6 @@ local KeyHint = require("../components/KeyHint")
 local Lane = require("./Lane")
 local LayersPanel = require("./LayersPanel")
 local Motion = require("../Motion")
-local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
 local New = require("../New")
 local OrderCard = require("./OrderCard")
 local OrderSlim = require("./OrderSlim")
@@ -35,12 +34,12 @@ local Placed = require("./Placed")
 local PowerMeter = require("./PowerMeter")
 local RecipeBook = require(ReplicatedStorage.Shared.rules.RecipeBook)
 local Rail = require("./Rail")
+local RebuildLabel = require("./RebuildLabel")
 local RushCard = require("./RushCard")
 local RushSlim = require("./RushSlim")
 local Settings = require(ReplicatedStorage.Shared.rules.Settings)
 local Store = require("../../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
-local Text = require(ReplicatedStorage.Shared.util.Text)
 local Theme = require("../Theme")
 local TopRow = require("../TopRow")
 local Vide = require(ReplicatedStorage.Packages.Vide)
@@ -409,22 +408,20 @@ local function Layout(compact: boolean): any
 			Name = "Rebuild",
 			label = function()
 				local rebuild = Store.rebuild()
-				local price = if rebuild then math.max(rebuild.price, 0) else 0
-				if rebuild and rebuild.left > 0 then
-					-- Only part of it can be paid for now, such as the free belts: say what the rest will cost.
-					return Text.fill(
-						Strings.build.rebuild.partial,
-						{ cash = NumberFormat.cash(price), left = NumberFormat.cash(rebuild.left) }
-					)
-				end
-				return Text.fill(Strings.build.rebuild.price, { cash = NumberFormat.cash(price) })
+				return if rebuild then RebuildLabel(rebuild) else ""
 			end,
 			icon = "copy",
 			kind = "primary",
 			breathe = function()
 				local rebuild = Store.rebuild()
-				return rebuild ~= nil and rebuild.price <= Store.cash()
+				return rebuild ~= nil and rebuild.changes > 0 and rebuild.price <= Store.cash()
 			end,
+			-- Grey while there's nothing it could do yet. Pressing it says what is missing.
+			disabled = function()
+				local rebuild = Store.rebuild()
+				return rebuild ~= nil and rebuild.changes == 0
+			end,
+			onRefused = BuildMode.rebuild,
 			textSize = if compact then 16 else 24,
 			Visible = function()
 				local target = Store.buildTarget()
@@ -433,7 +430,7 @@ local function Layout(compact: boolean): any
 			end,
 			AnchorPoint = Vector2.new(0.5, 1),
 			Position = overBar,
-			Size = UDim2.fromOffset(if compact then 220 else 320, if compact then 46 else 66),
+			Size = UDim2.fromOffset(if compact then 256 else 360, if compact then 46 else 66),
 			onActivated = BuildMode.rebuild,
 		}),
 
