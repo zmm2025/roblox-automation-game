@@ -63,6 +63,7 @@ for _, instance in game:GetDescendants() do
 		instance:SetAttribute(VOLUME, nil)
 	end
 end
+-- selene: allow(undefined_variable)
 if mode == "remove" then
 	return "The place has its sound again."
 end

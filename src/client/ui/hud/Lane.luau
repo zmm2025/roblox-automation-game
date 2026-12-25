@@ -124,7 +124,7 @@ local function turnState(): NoticeTurn.State
 	return {
 		screen = Store.screen() ~= nil,
 		cinematic = Store.cinematic() ~= nil,
-		reveal = Store.reveal() ~= nil,
+		reveal = Store.finding(),
 		prompt = Store.finaleReward() ~= nil or Store.vault() ~= nil,
 		building = Store.buildActive(),
 		moment = Store.moment() ~= nil,
@@ -197,7 +197,7 @@ function Lane.stuckShown(): boolean
 		stuck = Store.stuck() ~= nil,
 		joined = Store.lineJoined(),
 		building = Store.buildActive(),
-		busy = Store.look() ~= nil or Store.cinematic() ~= nil or Store.reveal() ~= nil or Store.screen() ~= nil,
+		busy = Store.look() ~= nil or Store.cinematic() ~= nil or Store.finding() or Store.screen() ~= nil,
 	})
 end
 
@@ -209,6 +209,11 @@ end
 
 -- How much of the screen's height the bars that close in for a rare find's reveal take, at the top and at the bottom.
 Lane.REVEAL_BARS = 0.11
+
+-- Whether they are closed: only while the camera is on the find and the HUD is away, so that they never cut across it.
+function Lane.barsShut(): boolean
+	return Store.reveal() ~= nil and Store.cinematic() == nil and Store.looking() == "there"
+end
 
 -- Where the column stands, and how high it may reach, on a screen this size: over the build bar while building, and over
 -- the picker (`picker`) while that is open. Pure, for the tests.
@@ -322,7 +327,7 @@ function Lane.current(): Now
 	local toast = Lane.toast()
 	local toastTall = if toast then Lane.toastHeight(look, toast) else look.toast
 	local shown = slot()
-	local waiting = Store.reveal() ~= nil or Store.cinematic() ~= nil
+	local waiting = Store.finding() or Store.cinematic() ~= nil
 
 	local function along(top: number, below: number): Now
 		local lane = NoticeLane.overScreen({
@@ -369,7 +374,7 @@ function Lane.current(): Now
 		add("toast", toastTall)
 	end
 	local top, bottom, centre = Lane.bounds(placed, size, look, building, compact, Placed.picker())
-	if Store.reveal() then
+	if Lane.barsShut() then
 		-- Clear of the bar that closes in at the bottom of the screen for a rare find, so its card shows whole.
 		bottom = math.min(bottom, size.Y * (1 - Lane.REVEAL_BARS) - look.gap)
 	end

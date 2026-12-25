@@ -38,7 +38,7 @@ local function blocked(): boolean
 	return NoticeTurn.discoveryWaits({
 		screen = Store.screen() ~= nil,
 		cinematic = Store.cinematic() ~= nil,
-		reveal = Store.reveal() ~= nil,
+		reveal = Store.finding(),
 		prompt = Store.finaleReward() ~= nil or Store.vault() ~= nil,
 		moment = Store.moment() ~= nil,
 		summary = Store.summary() ~= nil,
@@ -47,7 +47,7 @@ local function blocked(): boolean
 end
 
 local function route(): CardRoute.Route
-	return CardRoute.of({ building = Store.buildActive(), revealing = Store.reveal() ~= nil })
+	return CardRoute.of({ building = Store.buildActive(), revealing = Store.finding() })
 end
 
 -- Says a discovery in the notices instead of on its card.
@@ -108,7 +108,7 @@ local function step()
 		if not isSeen and Store.screen() ~= "codex" then
 			-- Cut short, so it comes back once the bigger thing is over, or at once in the notices, if it is to come back
 			-- at all.
-			Discoveries.putBack(queue, Store.reveal() ~= nil)
+			Discoveries.putBack(queue, Store.finding())
 			Store.setDiscovery(nil)
 			if isLane then
 				showingUntil = now
