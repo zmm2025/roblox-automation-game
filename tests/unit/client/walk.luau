@@ -5,6 +5,7 @@
 -- asks for.
 
 local kit = require("../build/kit")
+local mending = require("./mending")
 local place = require("../../place")
 
 local Content = place.load("src/shared/content/Content")
@@ -66,7 +67,8 @@ export type Asked = { step: any, survey: any, spot: any }
 
 -- What a player who follows the guide did: the steps, by id, and how many Belts and Drills they laid. `cash` is what they
 -- have; nil for enough for anything.
-export type Walked = { steps: { string }, belts: number, drills: number, cash: number? }
+-- `mended` is how often nothing sold though the quest's own steps were done, and what Mend found got it going.
+export type Walked = { steps: { string }, belts: number, drills: number, cash: number?, mended: number }
 
 -- What the guide says for some steps and a goal with this built. `changes` go on top of how things stand: cash for
 -- anything, standing at home, with nothing in hand.
@@ -264,7 +266,7 @@ end
 
 -- Does what the guide says for some steps, until they are done.
 function walk.obey(world: any, steps: { string }, goal: any, rock: (free: { any }) -> any)
-	local walked: Walked = { steps = {}, belts = 0, drills = 0, cash = nil }
+	local walked: Walked = { steps = {}, belts = 0, drills = 0, cash = nil, mended = 0 }
 	for _ = 1, 10 do
 		local preview = walk.preview(world)
 		local asked = walk.ask(preview, steps, goal)
@@ -302,7 +304,7 @@ end
 -- for them, with some cash, or enough for anything. Fails when a step can't be done or isn't what it says, when nothing
 -- sells though the guide has nothing more to say, and after `limit` steps, not counting those to save up.
 function walk.follow(world: any, quest: number, limit: number, rock: (free: { any }) -> any, cash: number?): Walked
-	local walked: Walked = { steps = {}, belts = 0, drills = 0, cash = cash }
+	local walked: Walked = { steps = {}, belts = 0, drills = 0, cash = cash, mended = 0 }
 	local function fail(why: string): never
 		error(`{why}, on quest {quest}, after {table.concat(walked.steps, ", ")}`, 0)
 	end
@@ -327,10 +329,19 @@ function walk.follow(world: any, quest: number, limit: number, rock: (free: { an
 			elseif goal.kind == "have" then
 				fail(`it says nothing with too few of a {goal.id}`)
 			elseif not walk.sells(world, goal.item) then
-				-- Old items left on the Belts can jam a machine, which is in docs/known-issues.md.
-				kit.apply(world, { { kind = "ClearItems" } })
-				if not walk.sells(world, goal.item) then
-					fail(`{if step then step.id else "nothing"} is all it says and no {goal.item} sells`)
+				-- Then it goes by what Mend finds, such as old items on a Belt that jam a machine.
+				local mended = mending.follow(world, { goal.item }, {
+					knows = function()
+						return false
+					end,
+					has = mending.has(FLOOR, quest),
+					floors = FLOOR,
+					standing = FLOOR,
+				}, mending.random(quest + #walked.steps))
+				table.move(mended.steps, 1, #mended.steps, #walked.steps + 1, walked.steps)
+				walked.mended += 1
+				if not mended.ok then
+					fail(`{if step then step.id else "nothing"} is all it says and no {goal.item} sells: {mended.why}`)
 				end
 			end
 			if quest >= FORGE_QUEST then

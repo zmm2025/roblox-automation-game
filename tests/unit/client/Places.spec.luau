@@ -54,9 +54,12 @@ describe("what the guide has worked out from the buildings", function()
 		end
 		places:search("forge", again)
 		expect(began).toBe(1)
+		expect(places:run(1)).toBe(true)
 		for _ = 1, 20 do
 			places:run(1)
 		end
+		-- Then a frame has its time for something else.
+		expect(places:run(1)).toBe(false)
 		found, isSearching = places:search("forge", again)
 		expect(found).toBe("here")
 		expect(isSearching).toBe(false)

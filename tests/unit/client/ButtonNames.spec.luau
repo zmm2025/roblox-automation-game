@@ -3,7 +3,7 @@
 -- Every key and button that a line of the guide, a tip or a keycap names is looked up here in the way the game is being
 -- played at that moment, and has to do what the line says: with a keyboard, a gamepad and by touch, in build mode and
 -- out of it, with a screen open and with a gamepad's selection on the HUD. The guide's steps are all of those that
--- Steps and Leads can ask for on any layer, not a list kept by hand.
+-- Steps and Leads can ask for on any layer, not a list kept by hand, and those that Stalled makes of a fix of each kind.
 
 local fs = require("@lune/fs")
 local roblox = require("@lune/roblox")
@@ -20,6 +20,7 @@ local uikit = require("../../uikit")
 local describe, it, expect = harness.describe, harness.it, harness.expect
 
 local Actions = place.load("src/client/input/Actions")
+local Stalled = place.load("src/client/guide/Stalled")
 local Key = (roblox :: any).Enum.KeyCode
 
 local MODES = { "mouse", "gamepad", "touch" }
@@ -88,6 +89,7 @@ local function game(): any
 		["src/client/build/Feeds.luau"] = {},
 		["src/client/build/BuildMode.luau"] = {},
 		["src/client/factory/Machines.luau"] = {},
+		["src/client/factory/FactoryView.luau"] = { sold = { Connect = function() end } },
 		["src/client/factory/FloorProps.luau"] = {},
 		["src/client/guide/Pointer.luau"] = {},
 		["src/client/play/Cues.luau"] = {},
@@ -199,6 +201,8 @@ local ROUND = {
 	"turn_part_tool",
 	"turn_part_aim",
 	"turn_part_carry",
+	"clear_belt_build",
+	"clear_belt_aim",
 }
 
 local GOALS: { any } = {
@@ -206,6 +210,44 @@ local GOALS: { any } = {
 	{ kind = "sell", item = "sunstone_ore", count = 5, by = "belt" },
 	{ kind = "have", id = "forge", count = 2, tier = 2 },
 	{ kind = "have", id = "generator", count = 2, tier = 2 },
+}
+
+-- A fix of each kind that Mend has for a line that has stopped: `spot`, `path` or `building` is where.
+local SPOT = { x = 5, z = 5, width = 2, depth = 2 }
+local WAY = { { x = 5, z = 5 }, { x = 5, z = 6 } }
+local function standing(part: string): any
+	return { id = 1, typeId = part, floor = 1, x = 5, z = 5, rot = 0, config = 0 }
+end
+local FIXES: { any } = {
+	{ id = "place_drill", pick = "drill", part = "drill", item = "sunstone_ore", rocks = WAY },
+	{ id = "place_drill", pick = "drill", part = "drill", item = "geode", rocks = WAY },
+	{ id = "place_drill", pick = "drill", part = "drill", item = "glowspore", rocks = WAY },
+	{ id = "place_machine", pick = "forge", part = "forge", item = "sun_bar", spot = SPOT, onBelt = true },
+	{ id = "place_machine", pick = "forge", part = "forge", item = "sun_bar", spot = SPOT },
+	{ id = "place_machine", pick = "forge", part = "forge", item = "glowglass" },
+	{ id = "place_machine", pick = "cracker", part = "cracker", item = "gem_common", spot = SPOT, onBelt = true },
+	{ id = "place_machine", pick = "cracker", part = "cracker", item = "gem_common", spot = SPOT },
+	{ id = "place_machine", pick = "cracker", part = "cracker", item = "gem_common" },
+	{ id = "place_machine", pick = "assembler", part = "assembler", item = "glow_lantern" },
+	{ id = "place_lift", pick = "lift", part = "lift", item = "sun_bar", spot = SPOT, config = 0 },
+	{ id = "place_lift", pick = "lift", part = "lift", item = "sun_bar", spot = SPOT, config = 1 },
+	{ id = "place_here", pick = "splitter", part = "splitter", item = "sun_bar", spot = SPOT },
+	{ id = "place_here", pick = "tube_out", part = "tube_out", item = "sun_bar", spot = SPOT },
+	{ id = "draw_belt", pick = "belt", part = "drill", item = "sunstone_ore", path = WAY },
+	{ id = "join_forge", pick = "belt", part = "forge", item = "sun_bar", path = WAY },
+	{ id = "join_part", pick = "belt", part = "assembler", item = "glow_lantern", path = WAY },
+	{ id = "gem_join", pick = "belt", part = "cracker", item = "gem_common", path = WAY },
+	{ id = "feed_forge", pick = "belt", part = "forge", item = "sunstone_ore", path = WAY },
+	{ id = "geode_line", pick = "belt", part = "cracker", item = "geode", path = WAY },
+	{ id = "feed_part", pick = "belt", part = "assembler", item = "sun_bar", path = WAY },
+	{ id = "feed_part", part = "assembler", item = "sun_bar", building = standing("assembler") },
+	{ id = "set_sorter", part = "sorter", item = "sun_bar", building = standing("sorter"), config = 3 },
+	{ id = "set_tube", part = "tube_out", building = standing("tube_out"), config = 2 },
+	{ id = "turn_part", part = "drill", building = standing("drill") },
+	{ id = "clash_part", part = "belt", building = standing("belt") },
+	{ id = "stuck_part", part = "cracker", item = "glowspore", building = standing("cracker") },
+	{ id = "resume_part", part = "forge", building = standing("forge") },
+	{ id = "clear_belt", part = "belt", building = standing("belt") },
 }
 
 type Case = { step: any, building: boolean, part: string? }
@@ -272,11 +314,39 @@ local function everyStep(): { Case }
 		add(step, state)
 		add(Leads.gem(state, state.part), state)
 	end
+	for _, one in FIXES do
+		local fix = table.clone(one)
+		fix.floor = 1
+		for _, isBuilding in { false, true } do
+			local hands: { string } = if isBuilding then { "none", "forge", "belt", fix.pick or "none" } else { "none" }
+			for _, part in hands do
+				for _, floor in { 0, 1, 2 } do
+					for _, earns in { false, true } do
+						for _, cash in { 0, 1_000_000 } do
+							local state = {
+								goal = GOALS[2],
+								left = 5,
+								bag = 0,
+								bagSize = 10,
+								isBuilding = isBuilding,
+								price = if fix.pick then 100 else nil,
+								cash = cash,
+								part = if part == "none" then nil else part,
+								standing = if floor == 0 then nil else floor,
+								earns = earns,
+							}
+							add(Stalled.step(fix, state), state)
+						end
+					end
+				end
+			end
+		end
+	end
 	return cases
 end
 
 local CASES = everyStep()
-local FILL = { item = "Sun Bar", inputs = "Sun Bars", layer = 2, hits = 5, times = 3, sold = 1, goal = 8 }
+local FILL = { item = "Sun Bar", inputs = "Sun Bars", layer = 2, hits = 5, times = 3, sold = 1, goal = 8, channel = 2 }
 
 -- What a line of the guide says its button does, by the action it is filled in with. Those of the steps are in `meant`.
 local function meant(case: Case, mode: string): { string }
@@ -285,7 +355,7 @@ local function meant(case: Case, mode: string): { string }
 		-- One steps along the bar on a gamepad, or goes to More, or opens Build first.
 		return if mode == "gamepad"
 			then { "open Build", "nextslot", "select the HUD" }
-			else { "pick Slot1", "pick Slot2", "pick Slot3", "pick Slot6", "pick Slot8" }
+			else { "pick Slot1", "pick Slot2", "pick Slot3", "pick Slot4", "pick Slot6", "pick Slot8" }
 	elseif step.place then
 		return { "place" }
 	elseif step.id == "upgrade_part" then
@@ -296,6 +366,8 @@ local function meant(case: Case, mode: string): { string }
 		return { "open Build", "move", "rotate" }
 	elseif step.id == "leave_build" or step.id == "leave_build_geode" then
 		return { "close Build" }
+	elseif step.id == "clear_belt" then
+		return { "open Build", "clear" }
 	elseif step.id == "mine_ore" then
 		return { "mine" }
 	elseif step.anchor then
@@ -428,6 +500,23 @@ describe("the guide's steps", function()
 		end
 		-- With a Forge in hand, a step to upgrade one isn't for the one in hand.
 		expect(asks.upgrade_part).toBe(false)
+	end)
+
+	-- It said "Belt the Belt to the Core Drill" until the Belt was in hand.
+	it("names the machine that a Belt is for, with the Belt still to pick and in hand", function()
+		local made = game()
+		for _, mode in MODES do
+			for _, pick in { "belt", "none" } do
+				put(made, mode, STANDS[2], if pick == "none" then "belt" else nil)
+				local function said(id: string): string
+					local step =
+						{ id = id, part = "assembler", place = "belt", pick = if pick == "belt" then pick else nil }
+					return made.say(step, FILL).text
+				end
+				expect((string.find(said("join_part"), "Belt the Crafter to the Core Drill", 1, true))).toBe(1)
+				expect((string.find(said("feed_part"), "Belt Sun Bar into the Crafter", 1, true))).toBe(1)
+			end
+		end
 	end)
 
 	it("says how to get to a button on the HUD with a gamepad, until the selection is there", function()
