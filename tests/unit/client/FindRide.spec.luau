@@ -550,6 +550,13 @@ describe("the camera on a rare find", function()
 		end
 	end
 
+	-- From where it is first seen, which is at its Drill's mouth.
+	for name, line in lines(3) do
+		it(`does so from the Drill on: {name}`, function()
+			check(name, line.layout, line.stop, 200, { tier = 3 })
+		end)
+	end
+
 	for tier, distances in { { 1, 4, 10 }, {}, { 10 } } do
 		for name, line in lines(tier) do
 			for _, from in distances do

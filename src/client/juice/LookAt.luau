@@ -272,6 +272,9 @@ function LookAt.play(
 					shotBefore, shotAt = beside, now
 					shot = choose(space, ride, framing, camera.CFrame.Position, beside)
 				end
+			elseif hasLeft then
+				-- It is still moving over from the last time, and looks again after that.
+				atFork = true
 			end
 
 			-- Where the camera looks from, close in. It turns to the thing even where it no longer goes along with it.

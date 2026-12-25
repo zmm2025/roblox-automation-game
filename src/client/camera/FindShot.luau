@@ -58,6 +58,7 @@ local FAR_COST = 4
 local THROUGH_COST = 1.5
 -- Any trouble at all, and trouble all of the way.
 local FAULT_COST, FAULTS_COST = 8, 60
+local CLOSE_FAULT = 0.2
 -- On the side of the seller.
 local BEYOND_COST = 40
 
@@ -284,22 +285,37 @@ local function placesOf(ride: Ride.Ride, solids: { Solid }, reach: number): { Pl
 	return places
 end
 
--- Whether something is between the camera and the find in one place.
-local function isHidden(place: Place, eyeX: number, eyeY: number, eyeZ: number): boolean
+-- How much something is in the way between the camera and the find in one place: 1 when something is right between them,
+-- less when it is only close by, as a Drill always is to what has just come out of it.
+local function hiding(place: Place, eyeX: number, eyeY: number, eyeZ: number): number
 	local target = place.target
 	local wayX, wayY, wayZ = eyeX - target.x, eyeY - target.y, eyeZ - target.z
 	local out = math.min(SKIP_STUDS / math.sqrt(wayX * wayX + wayY * wayY + wayZ * wayZ), 1)
 	local fromX, fromY, fromZ = target.x + wayX * out, target.y + wayY * out, target.z + wayZ * out
+	local fault = 0
 	for _, solid in place.solids do
 		if crosses(solid.all, fromX, fromY, fromZ, eyeX, eyeY, eyeZ, MARGIN_STUDS) then
 			for _, box in solid.boxes do
-				if crosses(box, fromX, fromY, fromZ, eyeX, eyeY, eyeZ, MARGIN_STUDS) then
-					return true
+				-- What the find is in, such as a Sorter, only counts from further out.
+				local isIn = target.x > box.x0
+					and target.x < box.x1
+					and target.y > box.y0
+					and target.y < box.y1
+					and target.z > box.z0
+					and target.z < box.z1
+				local x, y, z = target.x, target.y, target.z
+				if isIn then
+					x, y, z = fromX, fromY, fromZ
+				end
+				if crosses(box, x, y, z, eyeX, eyeY, eyeZ, 0) then
+					return 1
+				elseif crosses(box, fromX, fromY, fromZ, eyeX, eyeY, eyeZ, MARGIN_STUDS) then
+					fault = CLOSE_FAULT
 				end
 			end
 		end
 	end
-	return false
+	return fault
 end
 
 -- How much too much of the view one building fills in one place: 0 when none does, and up to 1.
@@ -440,8 +456,9 @@ function FindShot.choose(
 			if cost >= bestCost then
 				break
 			end
-			place.isSeen = not isHidden(place, place.eyeX, place.eyeY, place.eyeZ)
-			add(if place.isSeen then 0 else 1)
+			local hidden = hiding(place, place.eyeX, place.eyeY, place.eyeZ)
+			place.isSeen = hidden < 1
+			add(hidden)
 		end
 		for _, place in places do
 			if cost >= bestCost then
