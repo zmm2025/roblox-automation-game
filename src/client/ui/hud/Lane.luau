@@ -1,8 +1,8 @@
 --!strict
 -- The place the notices share, worked out by NoticeLane from what is on the screen now: at the bottom in the middle,
--- just above the build bar, or above the picker or the Rebuild button while one is over the bar, or the bottom edge. It shows one thing at a time: the card for a find, a reward or
--- something new, the chip that asks to look at a rare find, a toast, the chip for a stuck line, or a tip, in that order
--- of turn (Lane.wanted), save that a warning goes ahead of a card, which steps aside for it with its time standing
+-- just above the build bar, or above the picker or the Rebuild button while one is over the bar, or the bottom edge.
+-- It shows one thing at a time: the card for a find, a reward or something new, the chip that asks to look at a rare
+-- find, a toast, the chip for a stuck line, or a tip, in that order of turn (Lane.wanted), save that a warning goes ahead of a card, which steps aside for it with its time standing
 -- still. Toasts and cards come up first come, first shown (Store, NoticeOrder). The next comes only once the last has finished leaving, so no two are ever up at once, not even
 -- while one grows or shrinks; what waits keeps its time (see Store.holdToasts). While a prompt with buttons is up at the
 -- bottom, such as the finale's reward or the Offline Vault, the place waits, so nothing covers its buttons. Read by
