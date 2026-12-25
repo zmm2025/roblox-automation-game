@@ -21,7 +21,8 @@ local describe, it, expect = harness.describe, harness.it, harness.expect
 local MINUTE = 600
 -- How long new goods take to come through.
 local SETTLE = 400
--- What is sold in a minute depends a little on where the items are when it starts.
+-- A rebuild goes by an estimate of what a line earns, which can be this far off when a Belt is full: a step on layer 5
+-- costs 2.4%. What is sold in a minute also depends a little on where the items are when it starts.
 local LEAST = 0.97
 
 type Factory = { floors: SavedLayout.Floors, recipes: { [string]: boolean } }
