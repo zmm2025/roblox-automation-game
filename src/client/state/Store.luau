@@ -44,8 +44,16 @@ export type BuildTarget = {
 export type RecoreState = { count: number, cleared: number, ready: boolean, beacon: number }
 
 -- What it would take to build a floor again from its blueprint: the price of what can be paid for now, how many changes
--- that is, and what would be left after it.
-export type Rebuild = { floor: number, price: number, changes: number, left: number }
+-- that is, and what would be left after it. With no changes, `next` is the price of the next part of it, or `waitsFor` the
+-- floor that has to be built again first.
+export type Rebuild = {
+	floor: number,
+	price: number,
+	changes: number,
+	left: number,
+	next: number?,
+	waitsFor: number?,
+}
 
 -- What generators add to the factory's speed, and the most they can, in permille.
 export type Power = { boost: number, max: number }
@@ -263,6 +271,8 @@ local Store = {
 	tracks = source({} :: { [string]: number }),
 	-- The boosted recipes unlocked.
 	recipes = source({} :: { [string]: boolean }),
+	-- How many times as often as usual Hyper Veins come.
+	veinRate = source(1),
 	recore = source({ count = 0, cleared = 0, ready = false, beacon = 0 } :: RecoreState),
 	-- The floor the player stands on's blueprint, while there's something to rebuild.
 	rebuild = source(nil :: Rebuild?),
@@ -280,6 +290,8 @@ local Store = {
 	discovery = source(nil :: Discovery?),
 	reveal = source(nil :: Reveal?),
 	look = source(nil :: Look?),
+	-- Where the camera is while it is taken to a find: there, or on its way back. See juice/LookAt.
+	looking = source(nil :: ("there" | "back")?),
 	-- A line on the floor in sight that has been stuck for a while: where it breaks. See play/StuckLine.
 	stuck = source(nil :: Stuck?),
 	-- Whether a line of the player's has reached the Core at least once, this visit or before. See play/StuckLine.
@@ -384,6 +396,8 @@ function Store.setRebuild(rebuild: Rebuild?)
 				or before.price ~= rebuild.price
 				or before.changes ~= rebuild.changes
 				or before.left ~= rebuild.left
+				or before.next ~= rebuild.next
+				or before.waitsFor ~= rebuild.waitsFor
 			)
 		)
 	then
@@ -659,6 +673,16 @@ function Store.setReveal(variant: string?, item: string?)
 	end
 end
 
+-- Whether a rare find has the player's attention: its reveal is on, or the camera is taken to it.
+function Store.finding(): boolean
+	return Store.reveal() ~= nil or Store.looking() ~= nil
+end
+
+-- Whether the HUD is put away: in a cinematic, and while the camera is taken to a find.
+function Store.hudAway(): boolean
+	return Store.cinematic() ~= nil or Store.looking() ~= nil
+end
+
 function Store.setLook(variant: string?, still: NoticeQueue.Still?)
 	if variant then
 		lastShown += 1
@@ -740,7 +764,7 @@ local REVEAL_WAIT_SECONDS = 0.3
 -- find's reveal, a card for something new, or the banner before it to be over.
 function Store.showBanner(title: string, text: string, icon: string, fill: string, seconds: number?, askedAt: number?)
 	local asked = askedAt or os.clock()
-	local isBusy = Store.reveal() ~= nil
+	local isBusy = Store.finding()
 		or Store.moment() ~= nil
 		or Store.discovery() ~= nil
 		or Store.banner() ~= nil
@@ -824,7 +848,7 @@ function showNextMoment()
 	if moment == nil then
 		return
 	end
-	local route = CardRoute.of({ building = Store.buildActive(), revealing = Store.reveal() ~= nil })
+	local route = CardRoute.of({ building = Store.buildActive(), revealing = Store.finding() })
 	local isBusy = Store.screen() ~= nil
 		or Store.cinematic() ~= nil
 		or route == "wait"
@@ -856,7 +880,7 @@ function showNextMoment()
 			-- Its time runs only while it has the place: not while a warning has stepped in front of it, a rare find's
 			-- reveal is on or a prompt is up. It comes back after one of those once: see NoticeTurn.interrupt.
 			local hasPlace = Vide.untrack(Store.noticeSlot) == "moment"
-			if NoticeTurn.pass(time, since(), hasPlace, true, Vide.untrack(Store.reveal) ~= nil) then
+			if NoticeTurn.pass(time, since(), hasPlace, true, Vide.untrack(Store.finding)) then
 				endMoment(moment.id)
 			else
 				task.delay(MOMENT_STEP_SECONDS, step)
@@ -934,7 +958,14 @@ function Store.waitForOpening()
 end
 
 -- Toasts for when the cinematic is over.
-type Said = { text: string, tone: ToastTone?, icon: string?, variant: string?, still: NoticeQueue.Still? }
+type Said = {
+	text: string,
+	tone: ToastTone?,
+	icon: string?,
+	variant: string?,
+	still: NoticeQueue.Still?,
+	seconds: number?,
+}
 local heldToasts: { Said } = {}
 
 -- Takes down the toast showing for a cinematic. What waits has its turn after it: nothing is dropped.
@@ -953,7 +984,7 @@ function Store.setCinematic(cinematic: Cinematic?)
 		local waiting = heldToasts
 		heldToasts = {}
 		for _, toast in waiting do
-			Store.toast(toast.text, toast.tone, toast.icon, toast.variant, toast.still)
+			Store.toast(toast.text, toast.tone, toast.icon, toast.variant, toast.still, toast.seconds)
 		end
 	end
 end
@@ -1179,6 +1210,7 @@ function clearToasts()
 			icon = waiting.icon,
 			variant = waiting.variant,
 			still = waiting.still,
+			seconds = waiting.seconds,
 		})
 	end
 	NoticeQueue.clear(notices)
@@ -1245,17 +1277,32 @@ end
 -- cards for finds and rewards; saying the same thing again counts up on the one that says it. Nothing is dropped: when
 -- many wait, each has less time. A warning goes at once. `variant` is for a rare find's, which looks like its variant.
 -- `still` says whether it is still true, for one that can stop being so while it waits or shows, such as a quest to
--- claim: it is looked at when the toast's turn comes, and while it shows.
-function Store.toast(text: string, tone: ToastTone?, icon: string?, variant: string?, still: NoticeQueue.Still?)
+-- claim: it is looked at when the toast's turn comes, and while it shows. `seconds` is for one with more to read than
+-- most: it stays that long, though others wait.
+function Store.toast(
+	text: string,
+	tone: ToastTone?,
+	icon: string?,
+	variant: string?,
+	still: NoticeQueue.Still?,
+	seconds: number?
+)
 	if Store.cinematic() then
-		table.insert(heldToasts, { text = text, tone = tone, icon = icon, variant = variant, still = still })
+		table.insert(
+			heldToasts,
+			{ text = text, tone = tone, icon = icon, variant = variant, still = still, seconds = seconds }
+		)
 		return
 	end
-	local added, cut = NoticeQueue.add(
-		notices,
-		{ text = text, tone = tone or "info", icon = icon, variant = variant, ticket = takeTicket(), still = still },
-		os.clock()
-	)
+	local added, cut = NoticeQueue.add(notices, {
+		text = text,
+		tone = tone or "info",
+		icon = icon,
+		variant = variant,
+		ticket = takeTicket(),
+		still = still,
+		seconds = seconds,
+	}, os.clock())
 	if added == "bumped" then
 		publishToast()
 		endToastIn(NoticeQueue.seconds(notices, summariesWaiting()))
@@ -1276,7 +1323,10 @@ function Store.toast(text: string, tone: ToastTone?, icon: string?, variant: str
 			local now = os.clock()
 			local wanted = if cut
 				then NoticeQueue.CUT_SECONDS
-				else math.max(toastShownAt + NoticeQueue.BUSY_SECONDS - now, NoticeQueue.CUT_SECONDS)
+				else math.max(
+					toastShownAt + math.max(NoticeQueue.BUSY_SECONDS, notices.showing.seconds or 0) - now,
+					NoticeQueue.CUT_SECONDS
+				)
 			if now + wanted < toastDue then
 				endToastIn(wanted)
 			end
@@ -1320,13 +1370,15 @@ function cardHead(): NoticeOrder.Head?
 end
 
 -- Whether the card that's up is out of sight for now, and its time stands still: under an open screen or a cinematic,
--- or while a card for something new has the same place at the bottom. A rare find's card shows over its own reveal.
+-- the big words of a rare find, or while a card for something new has the same place at the bottom. A Golden's card shows
+-- while the camera is on it.
 function Store.summaryCovered(): boolean
 	local summary = Store.summary()
 	return NoticeTurn.summaryCovered({
 		screen = Store.screen() ~= nil,
 		cinematic = Store.cinematic() ~= nil,
-		reveal = Store.reveal() ~= nil,
+		reveal = Store.finding(),
+		words = Store.reveal() ~= nil,
 		prompt = Store.finaleReward() ~= nil or Store.vault() ~= nil,
 		moment = Store.moment() ~= nil,
 		discovery = Store.discovery() ~= nil,
@@ -1373,7 +1425,7 @@ local function showNextSummary()
 		-- interrupts it, and it comes back from that once: see NoticeTurn.interrupt.
 		local up = Vide.untrack(Store.summary) :: Summary
 		local hasPlace = Vide.untrack(Store.noticeSlot) == "summary" and not Vide.untrack(Store.summaryCovered)
-		local forFind = Vide.untrack(Store.reveal) ~= nil
+		local forFind = Vide.untrack(Store.finding)
 		if NoticeTurn.pass(summaryTimes[up.id], since(), hasPlace, Vide.untrack(Store.here), forFind) then
 			Store.dismissSummary()
 		else
@@ -1413,10 +1465,10 @@ local function sayFinds(card: FindFold.Card)
 	card.parts = table.freeze({ table.freeze({ text = Text.fill(more, { count = count - 1 }) }) })
 end
 
--- Names a rare find on the card at the bottom of the screen. A Golden or better goes at once, while the camera is on it:
--- ahead of anything waiting, and a card that is up makes way and has its turn again after it. A Shiny waits its turn.
--- Finds that would pile up, such as while the player is away, share a card: see FindFold. `item` is the find's item,
--- when it is known.
+-- Names a rare find on the card at the bottom of the screen, for one that the player hasn't been told of in big words. A
+-- Golden or better goes at once, while the camera is on it: ahead of anything waiting, and a card that is up makes way
+-- and has its turn again after it. A Shiny waits its turn. Finds that would pile up, such as while the player is away,
+-- share a card: see FindFold. `item` is the find's item, when it is known.
 function Store.showFind(variant: string, item: string?, title: string, multiplier: string)
 	lastSummary += 1
 	local variantDef = Lookup.variants[variant]

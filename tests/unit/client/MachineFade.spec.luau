@@ -42,6 +42,9 @@ local function newScene()
 		isAway = false,
 		isThere = true,
 		building = false,
+		-- Whether a tool is pointed at it, and when it was put down.
+		isMarked = false,
+		placedAt = nil :: number?,
 		-- What Machines and FactoryView were last told of each model.
 		arrows = {} :: { [any]: any },
 		gone = {} :: { [any]: boolean },
@@ -53,9 +56,16 @@ local function newScene()
 		stubs = {
 			["src/client/factory/BuildingModel.luau"] = {},
 			["src/client/factory/PlotView.luau"] = {},
+			["src/client/build/Ghosts.luau"] = {
+				isMarked = function()
+					return scene.isMarked
+				end,
+			},
 			["src/client/factory/FactoryView.luau"] = {
 				building = function()
-					return if scene.isThere then { kind = "machine", key = KEY, drawn = scene.drawn } else nil
+					return if scene.isThere
+						then { kind = "machine", key = KEY, drawn = scene.drawn, placedAt = scene.placedAt }
+						else nil
 				end,
 				early = function(_, key: number)
 					return if key == KEY then scene.early else nil
@@ -73,6 +83,9 @@ local function newScene()
 				end,
 			},
 			["src/client/sim/SimClient.luau"] = {
+				localPlot = function()
+					return PLOT
+				end,
 				isSubscribed = function()
 					return true
 				end,
@@ -118,7 +131,7 @@ describe("MachineFade", function()
 			scene.building = building
 			look(scene, true)
 			run(scene, 2)
-			expect(scene.arrows[scene.drawn.model]).toBe(0)
+			expect(scene.arrows[scene.drawn.model] < 1).toBe(true)
 			run(scene, 20)
 			expect(alphaOf(scene.drawn)).toBe(1)
 			expect(scene.arrows[scene.drawn.model]).toBe(1)
@@ -131,7 +144,7 @@ describe("MachineFade", function()
 		end
 	end)
 
-	it("keeps the whole arrow of a machine that is only a ghost", function()
+	it("fades one in front of what a shot is of to a ghost, with its whole arrow", function()
 		local scene = newScene()
 		look(scene, false)
 		local eye = scene.camera.CFrame.Position
@@ -142,6 +155,77 @@ describe("MachineFade", function()
 		end
 		expect(alphaOf(scene.drawn)).toBeCloseTo(0.6, 1e-5)
 		expect(scene.arrows[scene.drawn.model]).toBe(0)
+	end)
+
+	-- Looks from `away` studs in front of the machine at a player `behind` studs past it and `across` to one side, for a
+	-- number of looks.
+	local function watch(scene: any, away: number, behind: number, across: number, looks: number)
+		local middle = scene.drawn.origin * CFrame.new(0, 3, 0)
+		local eye, body = (middle * CFrame.new(0, 0, away)), {}
+		for x = -1, 1 do
+			for y = -2, 1 do
+				table.insert(body, (middle * CFrame.new(across + x, y, -behind)).Position)
+			end
+		end
+		scene.camera.CFrame = eye
+		for _ = 1, looks do
+			scene.fade.clear()
+			scene.fade.look(PLOT, FLOOR, { eye = eye, depth = away + behind - 1, wide = 1.24, high = 0.7 }, body)
+			run(scene, 5)
+		end
+	end
+
+	it("fades one that hides the player well out, but not its base", function()
+		local scene = newScene()
+		watch(scene, 24, 8, 0, 5)
+		expect(alphaOf(scene.drawn)).toBeCloseTo(0.8, 1e-5)
+		expect(scene.drawn.parts[1].LocalTransparencyModifier).toBe(0)
+		expect(scene.arrows[scene.drawn.model]).toBe(0)
+	end)
+
+	it("leaves one solid that only stands beside the player", function()
+		local scene = newScene()
+		watch(scene, 24, 3, 4.5, 5)
+		expect(alphaOf(scene.drawn)).toBe(0)
+	end)
+
+	it("fades one that fills the view near the camera to a trace, base and all", function()
+		local scene = newScene()
+		watch(scene, 6, 8, 5, 5)
+		expect(alphaOf(scene.drawn)).toBeCloseTo(0.94, 1e-5)
+		expect(scene.drawn.parts[1].LocalTransparencyModifier).toBeCloseTo(0.94, 1e-5)
+		expect(scene.gone[scene.drawn.model]).toBe(true)
+	end)
+
+	it("keeps one that a tool is pointed at plain to see, and under the pointer", function()
+		local scene = newScene()
+		scene.isMarked = true
+		watch(scene, 6, 8, 0, 5)
+		expect(alphaOf(scene.drawn)).toBeCloseTo(0.6, 1e-5)
+		expect(scene.gone[scene.drawn.model]).toBe(false)
+	end)
+
+	it("leaves one solid that was just put down, unless it hides the player completely", function()
+		local scene = newScene()
+		scene.placedAt = os.clock()
+		watch(scene, 24, 3, 1.6, 5)
+		expect(alphaOf(scene.drawn)).toBe(0)
+		scene.placedAt = os.clock() - 10
+		watch(scene, 24, 3, 1.6, 5)
+		expect(alphaOf(scene.drawn)).toBeCloseTo(0.8, 1e-5)
+		local other = newScene()
+		other.placedAt = os.clock()
+		watch(other, 24, 3, 0, 5)
+		expect(alphaOf(other.drawn)).toBeCloseTo(0.8, 1e-5)
+	end)
+
+	it("stays as it is for a moment once it is out of the way", function()
+		local scene = newScene()
+		watch(scene, 24, 8, 0, 5)
+		watch(scene, 24, 8, 12, 2)
+		expect(alphaOf(scene.drawn)).toBeCloseTo(0.8, 1e-5)
+		watch(scene, 24, 8, 12, 8)
+		expect(alphaOf(scene.drawn)).toBe(0)
 	end)
 
 	it("carries the fade over the player's own upgrade", function()

@@ -14,6 +14,7 @@ local Plans = require("./plans")
 local Prices = require("../../src/shared/rules/Prices")
 local Progress = require("../../src/shared/rules/Progress")
 local Quests = require("../../src/shared/content/Quests")
+local RebuildPlans = require("../../src/shared/rules/RebuildPlans")
 local Recore = require("../../src/shared/rules/Recore")
 local Rush = require("../../src/shared/rules/Rush")
 local Schedule = require("../../src/shared/rules/Schedule")
@@ -249,6 +250,7 @@ export type Bot = typeof(setmetatable(
 		-- When something last counted towards a quest.
 		movedAt: number,
 		saved: Blueprints.Saved?,
+		plans: RebuildPlans.RebuildPlans?,
 		whole: { [number]: boolean },
 		-- What has gone on building each floor again since the last Recore.
 		rebuilt: { [number]: number },
@@ -405,6 +407,7 @@ function Bot.new(personaName: string, seed: number, lastLayer: number?): Bot
 		lastLayer = lastLayer or math.huge,
 		movedAt = 0,
 		saved = nil :: Blueprints.Saved?,
+		plans = nil :: RebuildPlans.RebuildPlans?,
 		whole = {} :: { [number]: boolean },
 		rebuilt = {} :: { [number]: number },
 		waiting = nil :: Wait?,
@@ -2131,7 +2134,9 @@ local function recore(self: Bot)
 	end
 	self.recoring = false
 	step(self)
-	self.saved = Blueprints.capture(self.world:layout(PLOT), self.saved)
+	local saved = Blueprints.capture(self.world:layout(PLOT), self.saved)
+	self.saved = saved
+	self.plans = RebuildPlans.new(saved)
 	self.whole = {}
 	self.rebuilt = {}
 	local lifetime = self.wallet.lifetime
@@ -2166,6 +2171,17 @@ local function recore(self: Bot)
 	self.at = { floor = 1, x = CORE_X, z = CORE.z0 - 2 * CELL }
 end
 
+-- What it would take to build a floor again with the cash there is now.
+local function rebuildOf(self: Bot, floor: number): Blueprints.Rebuild
+	local now = {
+		view = self.world:placement(PLOT),
+		owned = self.owned,
+		levels = self.levels,
+		recipes = self.progress.recipes,
+	}
+	return (self.plans :: RebuildPlans.RebuildPlans):plan(now, floor, self.wallet.cash)
+end
+
 -- A floor to build again as it was, if any, and what with the cash there is now: one with something cheap, or else the
 -- one that is least far along, with a lead for the deepest. `needed`, the one that the quest waits on, comes before any.
 local function nextRebuild(self: Bot, needed: number?): (number?, Blueprints.Rebuild?)
@@ -2179,10 +2195,10 @@ local function nextRebuild(self: Bot, needed: number?): (number?, Blueprints.Reb
 	-- the floors above win a tie.
 	for floor = 1, self.progress.deepest do
 		if saved[floor] and not self.whole[floor] then
-			local view = self.world:placement(PLOT)
-			local rebuild = Blueprints.rebuild(view, saved, floor, self.owned, self.levels, self.wallet.cash)
+			local rebuild = rebuildOf(self, floor)
 			if #rebuild.commands == 0 and rebuild.next == nil then
-				self.whole[floor] = true
+				-- What waits for a layer that is still locked is no reason not to go on.
+				self.whole[floor] = rebuild.waitsFor == nil or rebuild.waitsFor > self.progress.deepest
 				continue
 			elseif floor == needed then
 				return floor, rebuild
@@ -2206,9 +2222,7 @@ end
 -- Builds what of a floor there is cash for.
 local function buildAgain(self: Bot, floor: number)
 	spend(self, "build", Settings.placeSeconds)
-	local saved = self.saved :: Blueprints.Saved
-	local view = self.world:placement(PLOT)
-	local rebuild = Blueprints.rebuild(view, saved, floor, self.owned, self.levels, self.wallet.cash)
+	local rebuild = rebuildOf(self, floor)
 	if self.report.finished or self.recoring or #rebuild.commands == 0 then
 		return
 	elseif rebuild.price < 0 then
@@ -2237,7 +2251,8 @@ local function wantedBack(self: Bot): (Types.LayoutBuilding?, number, Types.Buil
 		local entries: { Types.LayoutBuilding } = self.saved[floor] or {}
 		for _, entry in entries do
 			local there = self.world:buildingAt(PLOT, floor, entry.x, entry.z)
-			local standing = there ~= nil and there.id > 0
+			-- Belts run through its place until it is back.
+			local standing = there ~= nil and there.id > 0 and there.typeId ~= "belt"
 			-- No further than it was: past that, it is a step of the plan again.
 			local wanted = math.min(goal.tier or 1, entry.tier or 1)
 			if entry.typeId ~= goal.id then
@@ -2266,6 +2281,16 @@ local function putBack(self: Bot, entry: Types.LayoutBuilding, price: number, th
 	if there then
 		self.world:apply(PLOT, { kind = "SetTier", id = there.id, tier = tier })
 	else
+		local def = Lookup.buildings[entry.typeId]
+		local width, depth = Grid.size(def.width, def.depth, entry.rot)
+		for x = entry.x, entry.x + width - 1 do
+			for z = entry.z, entry.z + depth - 1 do
+				local belt = self.world:buildingAt(PLOT, entry.floor, x, z)
+				if belt and belt.typeId == "belt" then
+					self.world:apply(PLOT, { kind = "Remove", id = belt.id })
+				end
+			end
+		end
 		self.world:apply(PLOT, {
 			kind = "Place",
 			typeId = entry.typeId,

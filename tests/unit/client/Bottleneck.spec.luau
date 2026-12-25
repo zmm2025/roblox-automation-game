@@ -7,7 +7,7 @@ local describe, it, expect = harness.describe, harness.it, harness.expect
 
 local function seen(changes: { [string]: any }): Bottleneck.Seen
 	local made: any =
-		{ jammedTicks = Bottleneck.JAMMED_TICKS, busy = 0.95, reason = nil, mixes = false, canSplit = true }
+		{ jammedTicks = Bottleneck.JAMMED_TICKS, busy = 0.95, reason = nil, mixes = false, canSplit = true, count = 1 }
 	for key, value in changes do
 		made[key] = value
 	end
@@ -31,6 +31,15 @@ describe("Bottleneck.advice", function()
 
 	it("needs a Splitter to suggest one", function()
 		expect(Bottleneck.advice(seen({ canSplit = false }))).toBe(nil)
+	end)
+
+	it("only suggests a second one to a player who has one", function()
+		expect(Bottleneck.advice(seen({ count = 2 }))).toBe(nil)
+		expect(Bottleneck.advice(seen({ count = 12 }))).toBe(nil)
+		-- Which side to feed a machine on has nothing to do with how many there are.
+		expect(Bottleneck.advice(seen({ count = 2, mixes = true, busy = 0.1, reason = "needsItem" }))).toBe(
+			"bottleneck_sides"
+		)
 	end)
 
 	it("suggests a side for each input to a machine short of one while its belt is full of another", function()

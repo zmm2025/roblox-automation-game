@@ -30,10 +30,13 @@ export type Order = {
 	by: "belt"?,
 	-- The Level that buildings must be at, for a "have" goal.
 	tier: number?,
-	-- What it unlocks: a building id, a building and tier ("drill_mk2"), or a layer ("layer_2"). See Wording.rewardKey.
+	-- What it unlocks that the player doesn't have: a building id, a building and tier ("drill_mk2"), or a layer
+	-- ("layer_2"). See Wording.rewardKey. Nil when that is nothing.
 	rewardKey: string?,
 	-- Everything it unlocks, the same way, `rewardKey` first.
 	rewardKeys: { string }?,
+	-- The Sparks it pays, which the card says when it unlocks nothing new.
+	sparks: number?,
 	-- Its target is met, and it waits for the player to claim it.
 	claimable: boolean?,
 	-- The layer's quests are all claimed, and the next layer, `nextLayer`, waits for the player to break through.
@@ -56,7 +59,8 @@ function Orders.needsRecore(layer: number, recores: number): boolean
 	return Content.quests[layer + 1] ~= nil and (Content.tuning.recore.needed[layer + 1] or 0) > recores
 end
 
-function Orders.of(state: Progress, recores: number?): Order?
+-- `had` is what the player has already: see Had.
+function Orders.of(state: Progress, recores: number, had: Rules.Had): Order?
 	local quests = Content.quests[state.layer]
 	local quest = quests and quests[state.quest]
 	local total = if quests then #quests else 0
@@ -64,7 +68,7 @@ function Orders.of(state: Progress, recores: number?): Order?
 		and state.ready == 0
 		and quests ~= nil
 		and state.quest > total
-		and Orders.needsRecore(state.layer, recores or 0)
+		and Orders.needsRecore(state.layer, recores)
 	if quest == nil and (state.ready > 0 or shut) and quests then
 		-- Every quest is claimed, and the card offers the way down: or, while the layer under stays shut, the Recore
 		-- that opens it. It keeps the last quest's goal, done.
@@ -85,7 +89,7 @@ function Orders.of(state: Progress, recores: number?): Order?
 		return nil
 	end
 	local goal: any = quest.goal
-	local said: { any } = Rules.unlocksOf(quest, recores or 0)
+	local said: { any } = Rules.newUnlocks(quest, recores, had)
 	local headline = said[1]
 	local keys = {}
 	for _, unlock in said do
@@ -102,6 +106,7 @@ function Orders.of(state: Progress, recores: number?): Order?
 		tier = goal.tier,
 		rewardKey = if headline then Wording.rewardKey(headline) else nil,
 		rewardKeys = keys,
+		sparks = Rules.sparksOf(state.layer, state.quest),
 		claimable = state.met,
 		number = state.quest,
 		total = total,

@@ -23,6 +23,9 @@ export type Notice = {
 	ticket: number,
 	-- Whether what it says still holds, such as a quest that still waits to be claimed. Without one, it always does.
 	still: Still?,
+	-- How long it needs to be read, for one with more to read than most, whatever waits behind it. A warning still cuts
+	-- it short.
+	seconds: number?,
 }
 
 export type Still = () -> boolean
@@ -87,6 +90,7 @@ function NoticeQueue.add(
 		variant: string?,
 		ticket: number?,
 		still: Still?,
+		seconds: number?,
 	},
 	now: number?
 ): (Added, boolean)
@@ -113,6 +117,7 @@ function NoticeQueue.add(
 		count = 1,
 		ticket = said.ticket or queue.lastId,
 		still = said.still,
+		seconds = said.seconds,
 	}
 	local urgent = NoticeQueue.urgent(notice)
 	if urgent then
@@ -178,10 +183,11 @@ function NoticeQueue.seconds(queue: Queue, others: number?): number
 	end
 	dropStale(queue)
 	local waiting = #queue.waiting + (others or 0)
+	local needs = if queue.showing then queue.showing.seconds or 0 else 0
 	if waiting > NoticeQueue.MOST_WAITING then
-		return NoticeQueue.QUICK_SECONDS
+		return math.max(needs, NoticeQueue.QUICK_SECONDS)
 	end
-	return if waiting > 0 then NoticeQueue.BUSY_SECONDS else NoticeQueue.SECONDS
+	return math.max(needs, if waiting > 0 then NoticeQueue.BUSY_SECONDS else NoticeQueue.SECONDS)
 end
 
 function NoticeQueue.clear(queue: Queue)

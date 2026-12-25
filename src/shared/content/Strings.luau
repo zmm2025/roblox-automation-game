@@ -784,9 +784,18 @@ return {
 			price = "Rebuild {cash}",
 			-- When there's only cash for some of it now: `left` is what the rest will cost.
 			partial = "Rebuild {cash} (+{left} later)",
+			-- The same when what goes back now costs nothing, such as Belts.
+			free = "Rebuild for Free",
+			partialFree = "Rebuild Free (+{left} later)",
+			-- When there isn't the cash for any of it: what the next part costs.
+			next = "Next part: {cash}",
+			-- When the rest of it only helps once another layer is back.
+			waitsFor = "Layer {floor} comes first",
 			done = "Rebuilt {count} {count:building|buildings} for {cash}",
 			nothing = "This layer is all built",
-			cantAfford = "Not enough cash to rebuild",
+			-- Under the button, when it is pressed too soon: how much cash is missing.
+			cantAfford = "{cash} more to rebuild the next part",
+			waits = "Rebuild Layer {floor} first",
 		},
 		moreSlot = "More",
 		menu = {
@@ -1205,9 +1214,12 @@ return {
 		title = "Core Quests",
 		layer = "Layer {layer}",
 		progress = "{count}/{target}",
-		-- How many a quest asks for, and at what Level for a quest that says one: "20x", "4x Level 2".
-		count = "{count}x",
-		countTier = "{count}x {tier}",
+		-- What a quest asks for, beside its picture: "20x Sunstone", "5x any Gem", "4 Drills at Level 2".
+		count = "{count}x {item}",
+		countAny = "{count}x any {tag}",
+		countTier = "{what} at {tier}",
+		-- The Sparks of a quest that unlocks nothing new, beside their icon.
+		sparks = "+{count}",
 	},
 
 	reveals = {
@@ -1238,7 +1250,6 @@ return {
 		done = "Recore done! Core Shards boost every sale",
 		-- When the Core Drill got bigger too, which it does for the first few.
 		doneGrew = "Recore done! Your Core Drill grew",
-		coreGrew = "Your Core Drill grew stronger!",
 		-- The Recore screen.
 		gainTitle = "You get",
 		gain = "+{count} Core {count:Shard|Shards}",

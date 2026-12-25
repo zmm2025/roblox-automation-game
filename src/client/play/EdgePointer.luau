@@ -85,7 +85,7 @@ local function place(pointer: Pointer, taken: { EdgeAim.Taken })
 	local badge = pointer.badge
 	local camera = workspace.CurrentCamera
 	local target = pointer.target()
-	if camera == nil or target == nil or Store.cinematic() ~= nil or Store.screen() ~= nil then
+	if camera == nil or target == nil or Store.hudAway() or Store.screen() ~= nil then
 		badge.Visible = false
 		return
 	end

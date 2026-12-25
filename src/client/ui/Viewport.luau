@@ -30,6 +30,8 @@ return {
 	devTab = Vide.source(nil :: { left: number, top: number, right: number, bottom: number }?),
 	-- The screen's size in pixels.
 	screen = Vide.source(Vector2.zero),
+	-- Where the HUD's top left is in the camera's view, in pixels: past the notch, on a phone that has one.
+	origin = Vide.source(Vector2.zero),
 	-- For Studio captures: lays the UI out as if the screen were this many pixels, in its top left corner, and as if it
 	-- were a touch screen or not.
 	pretend = Vide.source(nil :: Vector2?),

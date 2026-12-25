@@ -16,7 +16,8 @@ local REACH, AWAY = 110, 20
 local function newScene()
 	local scene = { at = Vector3.new(500, 300, AWAY), labels = nil :: any, frame = nil :: any }
 	local none = function() end
-	local camera = { CFrame = CFrame.new(), FieldOfView = 70, ViewportSize = Vector2.new(1000, 600) }
+	local camera =
+		{ CFrame = CFrame.new(), Focus = CFrame.new(), FieldOfView = 70, ViewportSize = Vector2.new(1000, 600) }
 	function camera.WorldToViewportPoint()
 		return scene.at
 	end
@@ -66,6 +67,12 @@ end
 -- Roblox goes on drawing scaled words in a label of no size, so only a label out of its reach is wholly gone.
 local function isDrawn(gui: any): boolean
 	return gui.Enabled and gui.Adornee.WorldPosition.Magnitude <= gui.MaxDistance
+end
+
+-- Whether it was brought nearer to the camera, which is at the origin and looks at it, so that nothing is before it.
+local function isInFront(gui: any): boolean
+	local away = -gui.Adornee.WorldPosition.Z - gui.StudsOffset.Z
+	return away < 4 and gui.StudsOffset.Z > 0
 end
 
 describe("WorldLabels", function()
@@ -119,5 +126,80 @@ describe("WorldLabels", function()
 		gui.Adornee.WorldPosition = Vector3.new(0, 0, 1 - REACH)
 		scene.frame()
 		expect(isDrawn(gui)).toBe(true)
+	end)
+
+	it("moves a button clear of the HUD, where another label is hidden", function()
+		local scene = newScene()
+		local gui = newGui(AWAY)
+		scene.labels.add(gui, 6, 1.4, scene.labels.SIGN)
+		scene.labels.button(gui)
+		local button = { left = 470, top = 280, right = 530, bottom = 340 }
+		scene.labels.setKeepOut({ button })
+		scene.at = Vector3.new(520, 310, AWAY)
+		scene.frame()
+		expect(isDrawn(gui)).toBe(true)
+		expect(isInFront(gui)).toBe(true)
+		local wide, high = gui.Size.X.Offset, gui.Size.Y.Offset
+		-- Where Roblox draws it: a SizeOffset is in shares of its size, and up.
+		local x, y = 520 + gui.SizeOffset.X * wide, 310 - gui.SizeOffset.Y * high
+		expect(
+			x - wide / 2 >= button.right
+				or x + wide / 2 <= button.left
+				or y + high / 2 <= button.top
+				or y - high / 2 >= button.bottom
+		).toBe(true)
+		-- And back where it was once the HUD's button goes.
+		scene.labels.setKeepOut({})
+		scene.frame()
+		expect(gui.SizeOffset.X == 0 and gui.SizeOffset.Y == 0).toBe(true)
+		expect(isInFront(gui)).toBe(false)
+	end)
+
+	it("hides a button that would have to go too far", function()
+		local scene = newScene()
+		local gui = newGui(AWAY)
+		scene.labels.add(gui, 6, 1.4, scene.labels.SIGN)
+		scene.labels.button(gui)
+		scene.labels.setKeepOut({ { left = 0, top = 0, right = 1000, bottom = 600 } })
+		scene.frame()
+		expect(isDrawn(gui)).toBe(false)
+	end)
+
+	it("moves buttons aside for what comes and goes, which hides no other label", function()
+		local scene = newScene()
+		local gui, sign = newGui(AWAY), newGui(AWAY)
+		scene.labels.add(gui, 6, 1.4, scene.labels.SIGN)
+		scene.labels.button(gui)
+		scene.labels.keepClear(sign)
+		scene.labels.setKeepOut({}, { { left = 470, top = 280, right = 530, bottom = 340 } })
+		scene.frame()
+		expect(isDrawn(sign)).toBe(true)
+		expect(isDrawn(gui)).toBe(true)
+		expect(gui.SizeOffset.X ~= 0 or gui.SizeOffset.Y ~= 0).toBe(true)
+	end)
+
+	it("draws each button on a pad big enough for a thumb while the player is near", function()
+		for _, rows in { 1, 2 } do
+			local scene = newScene()
+			local gui = newGui(AWAY)
+			scene.labels.add(gui, 6, 1.4 * rows, scene.labels.SIGN)
+			scene.labels.setRows(gui, rows)
+			scene.labels.button(gui, 45)
+			-- Zoomed far out, it is still near the player.
+			scene.at = Vector3.new(500, 300, 100)
+			scene.frame()
+			expect(gui.Size.Y.Offset >= 45 * rows).toBe(true)
+			expect(isInFront(gui)).toBe(true)
+			-- From far off it is as small as any label.
+			gui.Adornee.WorldPosition = Vector3.new(0, 0, -100)
+			scene.frame()
+			expect(gui.Size.Y.Offset < 30 * rows).toBe(true)
+			expect(isInFront(gui)).toBe(false)
+			-- With a mouse it is no bigger than any label near by either.
+			gui.Adornee.WorldPosition = Vector3.new(0, 0, -AWAY)
+			scene.labels.button(gui, nil)
+			scene.frame()
+			expect(gui.Size.Y.Offset < 30 * rows).toBe(true)
+		end
 	end)
 end)

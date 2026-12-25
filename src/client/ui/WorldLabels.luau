@@ -1,7 +1,8 @@
 --!strict
 -- Keeps the words that float in the world readable and out of the way: each label registered here is drawn at least
 -- LabelLayout's least height on the screen, however far away, and no bigger than its most close up; it is moved up when
--- it would overlap a more important one; and it isn't drawn where it would sit under the HUD's top strip or the cash.
+-- it would overlap a more important one; and it isn't drawn where it would sit under the HUD. A button that the player
+-- needs slides clear of the HUD instead, and is big enough for a thumb while they are near it: see WorldLabels.button.
 -- Status badges, break markers, fuel icons and the lift and pad signs all use it. Of the status badges and the break
 -- markers' labels, only the few nearest the camera and the one under the pointer have their words: see
 -- WorldLabels.wordy.
@@ -47,7 +48,22 @@ type Entry = {
 	fixed: UDim2?,
 	-- Its own MaxDistance: how many studs away it is still drawn.
 	reach: number,
+	-- Whether it slides clear of the HUD rather than hiding, and how far it has slid: before it moves out of another
+	-- label's way, and again after.
+	slides: boolean?,
+	slid: LabelLayout.Slide?,
+	slidAgain: LabelLayout.Slide?,
+	-- Its own StudsOffset, before it's brought nearer.
+	own: Vector3?,
+	-- The least height of each of its rows, in pixels, while the player is near it, by touch.
+	thumb: number?,
 }
+
+-- How near the player has to be to a button in the world for it to be big enough for a thumb, and from where on it is no
+-- bigger than any other label, in studs.
+local NEAR_STUDS, FAR_STUDS = 24, 60
+-- How far in front of the camera such a button is, in studs, so that nothing in the world is in front of it.
+local FRONT_STUDS = 3
 
 -- A badge drawn shorter than this, in design pixels, as one far off is, shows its icon alone: its words would be too
 -- small to read.
@@ -59,6 +75,9 @@ local started = false
 local wordy: { [BillboardGui]: boolean } = {}
 -- Where the HUD is, in pixels.
 local keepOut: { LabelLayout.Area } = {}
+-- The same for buttons, with what comes and goes that they move aside for, and the screen they stay on.
+local clearOf: { LabelLayout.Area } = {}
+local screen: LabelLayout.Area? = nil
 local HIDDEN = UDim2.fromOffset(0, 0)
 -- The reach, in studs, of a label that isn't drawn.
 local NO_REACH = 0.01
@@ -77,7 +96,7 @@ end
 
 -- Where a label is drawn from: its anchor, moved by its offsets in the world and, as Roblox does, along the camera's
 -- own axes. A lift's sign sits to one side of its tube this way, and is kept off the HUD where it is really drawn.
-local function anchorOf(gui: BillboardGui, camera: CFrame): Vector3?
+local function anchorOf(gui: BillboardGui, own: Vector3?, camera: CFrame): Vector3?
 	local adornee = gui.Adornee
 	local at: Vector3? = nil
 	if adornee and adornee:IsA("Attachment") then
@@ -88,7 +107,7 @@ local function anchorOf(gui: BillboardGui, camera: CFrame): Vector3?
 	if at == nil then
 		return nil
 	end
-	local offset = gui.StudsOffset
+	local offset = own or gui.StudsOffset
 	return at
 		+ gui.StudsOffsetWorldSpace
 		+ camera.RightVector * offset.X
@@ -104,6 +123,8 @@ local function frame()
 	local screenHeight = camera.ViewportSize.Y
 	local from = camera.CFrame.Position
 	local scale = Viewport.scale()
+	local whole: LabelLayout.Area = screen
+		or { left = 0, top = 0, right = camera.ViewportSize.X, bottom = screenHeight }
 	local shown: { BillboardGui } = {}
 	local rects: { LabelLayout.Rect } = {}
 	local badgeGuis: { BillboardGui } = {}
@@ -114,27 +135,37 @@ local function frame()
 			wordy[gui] = nil
 			continue
 		end
-		local at = if gui.Enabled then anchorOf(gui, camera.CFrame) else nil
+		local at = if gui.Enabled then anchorOf(gui, entry.own, camera.CFrame) else nil
 		if at == nil or (at - from).Magnitude > entry.reach then
+			entry.slid, entry.slidAgain = nil, nil
 			continue
 		end
 		local point = camera:WorldToViewportPoint(at)
 		if point.Z <= 0 then
+			entry.slid, entry.slidAgain = nil, nil
 			continue
 		end
 		local fixed = entry.fixed
 		local width, height
+		local isNear = false
 		if fixed then
 			width, height = fixed.X.Offset, fixed.Y.Offset
 		else
 			local most = (entry.most or MOST_HEIGHT[entry.priority] or LabelLayout.MAX_HEIGHT) * scale * entry.rows
+			local least = entry.minHeight or LabelLayout.MIN_HEIGHT
+			if entry.thumb then
+				-- The camera's focus is the player's head, however far out it is zoomed.
+				local away = (at - camera.Focus.Position).Magnitude
+				least = LabelLayout.leastFor(away, entry.thumb, least, NEAR_STUDS, FAR_STUDS)
+				isNear = away <= NEAR_STUDS
+			end
 			width, height = LabelLayout.pixels(
 				entry.wide,
 				entry.high,
 				point.Z,
 				camera.FieldOfView,
 				screenHeight,
-				(entry.minHeight or LabelLayout.MIN_HEIGHT) * entry.rows,
+				least * entry.rows,
 				most
 			)
 		end
@@ -145,7 +176,25 @@ local function frame()
 			height = height,
 			priority = entry.priority,
 		}
-		if LabelLayout.covered(rect, keepOut) or LabelLayout.cutAtBottom(rect, screenHeight) then
+		if entry.slides then
+			local slide = LabelLayout.slide(rect, clearOf, whole, entry.slid)
+			entry.slid = slide
+			if slide == nil then
+				hide(gui)
+				continue
+			end
+			rect.x += slide.x
+			rect.y += slide.y
+			-- Bigger than its place in the world, or off it, it would be cut by the rock and the machines beside it. So
+			-- it comes nearer, straight towards the camera, where it looks the same and nothing is in front of it.
+			local offset = entry.own or Vector3.zero
+			if (isNear or slide.x ~= 0 or slide.y ~= 0) and point.Z > FRONT_STUDS then
+				offset += camera.CFrame:PointToObjectSpace(at) * (FRONT_STUDS / point.Z - 1)
+			end
+			if gui.StudsOffset ~= offset then
+				gui.StudsOffset = offset
+			end
+		elseif LabelLayout.covered(rect, keepOut) or LabelLayout.cutAtBottom(rect, screenHeight) then
 			-- Under the HUD, or half off the bottom: not drawn until it's clear.
 			hide(gui)
 			continue
@@ -166,12 +215,26 @@ local function frame()
 	for index, gui in shown do
 		local entry = entries[gui]
 		local rect = rects[index]
-		if LabelLayout.liftedCovered(rect, lifts[index], keepOut) then
+		local slid = entry.slid
+		if slid then
+			local lifted = table.clone(rect)
+			lifted.y -= lifts[index] * rect.height
+			local again = LabelLayout.slide(lifted, clearOf, whole, entry.slidAgain)
+			entry.slidAgain = again
+			if again == nil then
+				hide(gui)
+				continue
+			end
+			slid = { x = slid.x + again.x, y = slid.y + again.y }
+		elseif LabelLayout.liftedCovered(rect, lifts[index], keepOut) then
 			-- Moved up out of another's way: not drawn if that puts it under the HUD.
 			hide(gui)
 			continue
 		end
 		local offset = entry.base + Vector2.new(0, lifts[index])
+		if slid then
+			offset += Vector2.new(slid.x / rect.width, -slid.y / rect.height)
+		end
 		if gui.SizeOffset ~= offset then
 			gui.SizeOffset = offset
 		end
@@ -247,9 +310,27 @@ function WorldLabels.wordy(gui: BillboardGui): boolean
 	return wordy[gui] == true
 end
 
--- Where the HUD is on the screen, in pixels: labels aren't drawn under these.
-function WorldLabels.setKeepOut(areas: { LabelLayout.Area })
+-- Where the HUD is on the screen, in pixels: labels aren't drawn under these. Buttons in the world slide clear of them,
+-- and of the ones in `also`, and stay on the `whole` screen.
+function WorldLabels.setKeepOut(areas: { LabelLayout.Area }, also: { LabelLayout.Area }?, whole: LabelLayout.Area?)
 	keepOut = areas
+	clearOf = table.clone(areas)
+	if also then
+		table.move(also, 1, #also, #clearOf + 1, clearOf)
+	end
+	screen = whole
+end
+
+-- For a label that is a button the player needs: it slides clear of the HUD instead of hiding under it, and hides only
+-- where it would have to go too far. While it is that big or has slid, it is drawn in front of everything in the world. `thumb` is the least height of each of its rows, in pixels, while the player is
+-- near it: nil with a mouse, which needs no more than any other label's.
+function WorldLabels.button(gui: BillboardGui, thumb: number?)
+	local entry = entries[gui]
+	if entry then
+		entry.slides = true
+		entry.own = entry.own or gui.StudsOffset
+		entry.thumb = thumb
+	end
 end
 
 -- Whether an area of the screen, in pixels, is under the HUD, for words in the world that place themselves.
@@ -274,8 +355,8 @@ function WorldLabels.resize(gui: BillboardGui, wide: number, high: number, prior
 	end
 end
 
--- How many rows a label has, such as buttons one over the other, and the most each is drawn, in design pixels high, if
--- not its kind's. Its least and most heights are for each row.
+-- How many rows tall a label is, such as buttons one over the other, and the most each is drawn, in design pixels high,
+-- if not its kind's. Its least and most heights are for each row. The gaps between them can be counted in, as part of one.
 function WorldLabels.setRows(gui: BillboardGui, rows: number, most: number?)
 	local entry = entries[gui]
 	if entry then

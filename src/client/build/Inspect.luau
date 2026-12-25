@@ -31,6 +31,7 @@ local CardStay = require(script.Parent.CardStay)
 local Content = require(ReplicatedStorage.Shared.content.Content)
 local FactoryView = require(script.Parent.Parent.factory.FactoryView)
 local Facts = require(script.Parent.Facts)
+local Hints = require("../input/Hints")
 local HoverMark = require(script.Parent.HoverMark)
 local Input = require("../input/Input")
 local InspectCard = require("../ui/hud/InspectCard")
@@ -45,6 +46,7 @@ local Placed = require("../ui/hud/Placed")
 local Quote = require(script.Parent.Quote)
 local ScalingRoot = require("../ui/components/ScalingRoot")
 local SimDebugClient = require(script.Parent.Parent.sim.SimDebugClient)
+local Rates = require(script.Parent.Rates)
 local Store = require("../state/Store")
 local Theme = require("../ui/Theme")
 local Upgrades = require(ReplicatedStorage.Shared.rules.Upgrades)
@@ -86,7 +88,8 @@ local offer = Vide.source(nil :: UpgradeOffer.Offer?)
 local paused = Vide.source(nil :: boolean?)
 -- While building on a phone, the part card steps aside when there is no room for both it and a find or a reward in the
 -- notices' column, or a banner, which matter more and are gone in a few seconds, or a picker's choices. A picked
--- building's does too where a notice over its picker leaves it only a place over the build bar or other buttons.
+-- building's does too where a notice over its picker, or the button that builds a floor again, leaves it only a place
+-- over the build bar or other buttons.
 local aside = Vide.source(false)
 local frame: Frame? = nil
 
@@ -110,27 +113,6 @@ local way = CardStay.newWay()
 local wasHeld = false
 -- While building, whether the mouse can't reach the world through the card: see whileBuilding.
 local solid = Vide.source(false)
-
--- The plot's speed for drills and machines, with what power adds.
-local function speedOf(plotIndex: number): number
-	local preview = Orders.preview()
-	if preview == nil then
-		return 1000
-	end
-	local world = preview.world
-	local power = world:power(plotIndex)
-	return world:speed(plotIndex) * (1000 + power) // 1000
-end
-
-local function nodeAt(floor: number, x: number, z: number): any?
-	local def = Content.floors[floor]
-	for _, node in (if def then def.nodes else {}) :: { any } do
-		if x >= node.x and x < node.x + Content.nodeSize and z >= node.z and z < node.z + Content.nodeSize then
-			return node
-		end
-	end
-	return nil
-end
 
 local function isCore(x: number, z: number): boolean
 	local core = Content.core
@@ -177,15 +159,7 @@ local function buildingSubject(id: number): Subject?
 			if now == nil or here == nil then
 				return nil
 			end
-			local node = nodeAt(here.floor, here.x, here.z)
-			return Facts.building({
-				typeId = here.typeId,
-				tier = here.tier,
-				speed = speedOf(plotIndex),
-				making = if id > 0 then now.world:making(plotIndex, id) else nil,
-				digs = if node then node.item else nil,
-				rich = if node then node.rich == true else nil,
-			})
+			return Facts.building(Rates.of(now, here))
 		end,
 	}
 end
@@ -316,7 +290,7 @@ local function along(ray: Ray, point: Vector2): Subject?
 	if isCore(x, z) then
 		return coreSubject(plotIndex, floor)
 	end
-	local node = nodeAt(floor, x, z)
+	local node = Rates.nodeAt(floor, x, z)
 	return if node then rockSubject(plotIndex, floor, node) else nil
 end
 
@@ -426,7 +400,7 @@ local function whileBuilding(now: number): (Subject?, Subject?)
 						{ buildings = Store.unlocks(), tiers = Store.tiers(), levels = Store.upgrades() },
 						part
 					),
-					speed = if plotIndex then speedOf(plotIndex) else 1000,
+					speed = Rates.speed(preview),
 					asked = guide ~= nil and guide.part == part,
 					input = Store.inputMode(),
 					hasRecipe = if preview and plotIndex
@@ -488,13 +462,12 @@ end
 local function offerFor(id: number): UpgradeOffer.Offer?
 	local preview = Orders.preview()
 	local building = if preview and id > 0 then preview:building(id) else nil
-	if building == nil then
+	if preview == nil or building == nil then
 		return nil
 	end
 	local unlocks = { buildings = Store.unlocks(), tiers = Store.tiers(), levels = Store.upgrades() }
 	return UpgradeOffer.of({
-		typeId = building.typeId,
-		tier = building.tier,
+		now = Rates.of(preview, building),
 		levels = #Kinds.def[building.typeId].tiers,
 		price = Quote.upgrade(building),
 		nextUnlocked = Quote.isUnlocked(unlocks, building.typeId, building.tier + 1),
@@ -556,12 +529,24 @@ local function hudNow(): CardSpot.Hud
 		then { left = jump.left, top = jump.top, right = jump.left + jump.width, bottom = jump.top + jump.height }
 		else nil
 	local extra = {}
-	if newCard then
-		table.insert(extra, newCard)
+	for _, one in { newCard, Placed.rebuild() } :: { CardSpot.Rect? } do
+		if one then
+			table.insert(extra, one)
+		end
 	end
-	if not Store.buildActive() then
-		-- The hammer, which the tools replace while building.
-		table.insert(extra, HudLayout.hammer(compact, size.X, size.Y, jumpRect))
+	-- The hammer, or Done by touch, and what is round it.
+	for _, button in
+		HudLayout.cornerButtons({
+			compact = compact,
+			width = size.X,
+			height = size.Y,
+			building = Store.buildActive(),
+			touch = Store.inputMode() == "touch",
+			jump = jumpRect,
+			holding = Hints.isHolding(),
+		})
+	do
+		table.insert(extra, button)
 	end
 	return {
 		placed = Placed.now(),
@@ -633,7 +618,13 @@ local function place(subject: Subject, held: boolean)
 		if hud.compact then
 			local at = { left = spot.left, top = spot.top, right = spot.left + size.x, bottom = spot.top + size.y }
 			local banner = if Store.banner() then hud.placed.banner else nil
-			for _, one in { Lane.newCard(Viewport.size(), true), banner, hud.picker } :: { CardSpot.Rect? } do
+			local rebuild = Placed.rebuild()
+			-- With the longest goals on the quest cards, the button that builds a floor again leaves a tall card only a
+			-- place over the build bar.
+			local bar = if rebuild then hud.placed.bar else nil
+			for _, one in
+				{ Lane.newCard(Viewport.size(), true), banner, hud.picker, rebuild, bar } :: { CardSpot.Rect? }
+			do
 				over = over or (one ~= nil and HudLayout.overlaps(at, one))
 			end
 		end
@@ -706,7 +697,8 @@ local function frameStep()
 		if screen == nil then
 			subject, lit = whileBuilding(now)
 		end
-	elseif screen == nil and Store.cinematic() == nil then
+	elseif screen == nil and not Store.hudAway() and Lane.cardKind() ~= "moment" then
+		-- Not beside the big card for something new, which it would cover: it comes up once that has gone.
 		subject = pointedAt(now)
 		lit = subject
 	end

@@ -1,11 +1,12 @@
 --!strict
 -- Rare finds on the player's own plot, as they happen. The server says a variant is on its way; when its item first
 -- shows up on a belt, it gets its moment there. A Shiny gets a sting and a burst, a Golden a soft flash and the camera
--- pushing in to look, and a Prismatic or a Voidheart the whole screen. Each names itself on the card at the bottom of the
--- screen while the camera is on it. A reveal lasts at least REVEAL_SECONDS: if the find gets to a seller sooner, a copy
--- of it turns in the air over the seller's intake until then, so it is never gone before it has been seen. Effects are
--- pooled, flashes and camera moves are spaced out, and the big moments queue, so a rush of them still reads well. While
--- one of those has the screen, the rest waits for it to be over: the notices, the cards and the button to go and look.
+-- pushing in to look, and a Prismatic or a Voidheart the whole screen. Each is named once: a Prismatic or a Voidheart by
+-- the big words across the middle, and any other on the card at the bottom of the screen. A reveal lasts at least
+-- REVEAL_SECONDS: if the find gets to a seller sooner, a copy of it turns in the air over the seller's intake until then,
+-- so it is never gone before it has been seen. Effects are pooled, flashes and camera moves are spaced out, and the big
+-- moments queue, so a rush of them still reads well. While one of those has the screen, the rest waits for it to be over:
+-- the notices, the cards and the button to go and look.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -102,6 +103,9 @@ local function mayPush(): boolean
 		and Store.screen() == nil
 		and not Store.buildActive()
 		and Store.cinematic() == nil
+		-- Prompts with buttons, such as the Offline Vault's Claim.
+		and Store.vault() == nil
+		and Store.finaleReward() == nil
 		and not LookAt.isPlaying()
 		and os.clock() - lastPush >= PUSH_GAP
 end
@@ -124,9 +128,9 @@ local function follower(plotIndex: number, variant: string, uid: number?, start:
 	end
 end
 
-local function push(follow: () -> Vector3?, seconds: number, wide: boolean?)
+local function push(follow: () -> Vector3?, seconds: number, wide: boolean?, onBack: (() -> ())?)
 	lastPush = os.clock()
-	LookAt.play(follow, seconds, wide)
+	LookAt.play(follow, seconds, wide, onBack)
 end
 
 -- Offers a button to go and look, for when the camera can't go by itself.
@@ -203,22 +207,26 @@ end
 -- The big ones ------------------------------------------------------------------------------------------------------
 
 local playing = false
+-- Whether the player could have missed the big words that are up: they were away, or a cinematic was over them.
+local missed = false
 
 local function playMoment(moment: Moment)
 	playing = true
+	missed = false
 	local variant = moment.variant
 	local color = colorOf(variant)
 	Store.setReveal(variant, moment.item)
 	Cues.play("RareMoment")
 	SlowMo.play(color, HOLD_SECONDS)
-	-- Named at once, at the bottom, while the camera is on it.
-	banner(variant, moment.item)
 	local follow = if moment.follow then lasting(moment.follow :: () -> Vector3?, moment.item, variant) else nil
 	local pushed = false
 	if follow and mayPush() then
 		pushed = true
 		-- Further back, so that the find has room around it in the shot.
-		push(follow, BIG_PUSH_SECONDS, true)
+		-- Its words go as the camera comes back, so that nothing is over the HUD once that is up.
+		push(follow, BIG_PUSH_SECONDS, true, function()
+			Store.setReveal(nil)
+		end)
 	end
 	task.delay(HOLD_SECONDS, function()
 		Shake.add(0.7)
@@ -230,6 +238,9 @@ local function playMoment(moment: Moment)
 	end)
 	task.delay(MOMENT_SECONDS, function()
 		Store.setReveal(nil)
+		if missed then
+			banner(variant, moment.item)
+		end
 		if follow and not pushed then
 			offerLook(variant, follow())
 		end
@@ -366,6 +377,9 @@ end
 
 local function step(dt: number)
 	local now = os.clock()
+	if playing and Store.reveal() ~= nil and (Store.cinematic() ~= nil or not Store.here()) then
+		missed = true
+	end
 	for index = #pending, 1, -1 do
 		local waiting = pending[index]
 		if now - waiting.at > Luck.UNSEEN_SECONDS then
@@ -378,10 +392,8 @@ local function step(dt: number)
 	if look then
 		-- Its time starts once it is drawn: after the reveal, and after its find's card and anything else before it. It
 		-- goes too once the find has sold: there is nothing to look at then.
-		local hasPlace = Store.reveal() == nil and Store.noticeSlot() == "look"
-		if
-			NoticeTurn.pass(lookTime, dt, hasPlace, true, Store.reveal() ~= nil) or (look.still and not look.still())
-		then
+		local hasPlace = not Store.finding() and Store.noticeSlot() == "look"
+		if NoticeTurn.pass(lookTime, dt, hasPlace, true, Store.finding()) or (look.still and not look.still()) then
 			Store.setLook(nil)
 			lookFor = nil
 		end
