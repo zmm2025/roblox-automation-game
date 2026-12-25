@@ -372,7 +372,7 @@ describe("a belt turned into another line", function()
 			end
 			expect(drills <= 1).toBe(true)
 			local other, otherItems, otherOptions = turned(case[1], case[2], { case[3] }, case[4], case[5])
-			expect(string.find(saidElse(other, otherItems, otherOptions), "^place_drill")).toBe(nil)
+			expect(string.find(saidElse(other, otherItems, otherOptions), "^place_drill") == nil).toBe(true)
 		end)
 	end
 
@@ -396,7 +396,7 @@ describe("a belt turned into another line", function()
 				{ 3, 13, 13 },
 				{ { 14, 13 }, { 15, 13 } }
 			)
-			expect(string.find(saidElse(other, otherItems, otherOptions), "^feed_part belt")).toBe(nil)
+			expect(string.find(saidElse(other, otherItems, otherOptions), "^feed_part belt") == nil).toBe(true)
 		end)
 	end
 
