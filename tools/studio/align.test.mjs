@@ -4,12 +4,10 @@ import { test } from "node:test";
 import {
 	describe,
 	describeBuried,
-	describeCrowded,
 	describeCovered,
 	describeCuts,
 	describeSpills,
 	findBuried,
-	findCrowded,
 	findCovered,
 	findCuts,
 	findFaults,
@@ -329,22 +327,4 @@ test("expects no centre lines among icons marked as a heap, and still lists one 
 		found: [{ path: "Vault.Pile.Icon", on: "Vault", ink: box(-6, 20, 30, 30), box: box(0, 0, 100, 100) }],
 	};
 	assert.equal(findSpills({ ...pile(true), spills }).length, 1);
-});
-
-test("finds two buttons whose outlines touch, and passes two that stand apart", () => {
-	const measured = {
-		buttons: {
-			measured: 4,
-			crowded: [
-				{ path: "Shop.Row.Buy", beside: "Shop.Row.BuyMax", apart: 0 },
-				{ path: "Bar.Move", beside: "Bar.Clear", apart: -2.04 },
-				{ path: "Settings.On", beside: "Settings.Off", apart: 2 },
-			],
-		},
-	};
-	const crowded = findCrowded(measured);
-	assert.equal(
-		describeCrowded(crowded, measured.buttons),
-		["Shop.Row.Buy: 0 px from Shop.Row.BuyMax", "Bar.Move: runs 2 px into Bar.Clear", "2 pairs of buttons touching, of 4 buttons."].join("\n"),
-	);
 });

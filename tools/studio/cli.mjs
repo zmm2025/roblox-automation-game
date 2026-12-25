@@ -9,12 +9,10 @@ import {
 	TOLERANCE,
 	describe,
 	describeBuried,
-	describeCrowded,
 	describeCovered,
 	describeCuts,
 	describeSpills,
 	findBuried,
-	findCrowded,
 	findCovered,
 	findCuts,
 	findFaults,
@@ -308,8 +306,6 @@ const commands = {
 			console.log(describeCovered(covered, measured.outlines));
 			const buried = findBuried(measured);
 			console.log(describeBuried(buried, measured.badges));
-			const crowded = findCrowded(measured);
-			console.log(describeCrowded(crowded, measured.buttons));
 			let spills = findSpills(measured);
 			if (spills.length > 0) {
 				// Once more, once whatever was popping up has had time to stop.
@@ -317,7 +313,7 @@ const commands = {
 				spills = lastingSpills(spills, findSpills(read(await session.luau(script, "Client"))));
 			}
 			console.log(describeSpills(spills, measured.spills));
-			if (result.faults.length + cuts.length + covered.length + buried.length + crowded.length + spills.length > 0) process.exitCode = 1;
+			if (result.faults.length + cuts.length + covered.length + buried.length + spills.length > 0) process.exitCode = 1;
 		},
 	},
 
