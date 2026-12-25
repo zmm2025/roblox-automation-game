@@ -1,7 +1,7 @@
 // Runs the checks CI runs. Give step names to run only those: node scripts/check.mjs format lint
 // "quick" runs every step but the pacing check: node scripts/check.mjs quick
 
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, renameSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
@@ -11,6 +11,7 @@ import {
 	ROOT,
 	ScriptError,
 	buildPlace,
+	download,
 	generateNet,
 	installPackages,
 	main,
@@ -22,15 +23,15 @@ import {
 const LUAU = ["src", "tests", "tools/balance", "tools/sim"];
 
 /** Downloads the Roblox API types that match the pinned luau-lsp. */
-async function robloxTypes() {
+function robloxTypes() {
 	const version = toolVersion("luau-lsp");
 	const file = path.join(BUILD, `globalTypes-${version}.d.luau`);
 	if (!existsSync(file)) {
 		const url = `https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/${version}/scripts/globalTypes.None.d.luau`;
-		const response = await fetch(url);
-		if (!response.ok) throw new ScriptError(`Could not download ${url}: ${response.status}`);
 		mkdirSync(BUILD, { recursive: true });
-		writeFileSync(file, await response.text());
+		const part = `${file}.part`;
+		download("Roblox's types", () => run("curl", ["-fsSL", "--max-time", "60", "-o", part, url]));
+		renameSync(part, file);
 	}
 	return path.relative(ROOT, file).replaceAll("\\", "/");
 }
@@ -40,18 +41,24 @@ function luneTypes() {
 	if (existsSync(path.join(os.homedir(), ".lune", ".typedefs", toolVersion("lune")))) return;
 	// Run from build/, because this rewrites the .luaurc in the folder it runs in.
 	mkdirSync(BUILD, { recursive: true });
-	run("lune", ["setup"], { cwd: BUILD });
+	download("Lune's types", () => run("lune", ["setup"], { cwd: BUILD }));
+}
+
+/** Finds mistakes in the Luau. Selene needs Roblox's list of its own API, which a new machine doesn't have yet. */
+function lint() {
+	if (process.env.CI) download("Roblox's API", () => run("selene", ["update-roblox-std"]));
+	run("selene", [...LUAU, "tools/studio"]);
 }
 
 const steps = {
 	packages: installPackages,
 	format: () => run("stylua", ["--check", ...LUAU]),
-	lint: () => run("selene", [...LUAU, "tools/studio"]),
-	types: async () => {
+	lint,
+	types: () => {
 		installPackages();
 		generateNet();
 		luneTypes();
-		const definitions = await robloxTypes();
+		const definitions = robloxTypes();
 		run("rojo", ["sourcemap", "-o", "sourcemap.json"]);
 		run("luau-lsp", [
 			"analyze",
@@ -90,6 +97,7 @@ const steps = {
 			"tools/studio/phone.test.mjs",
 			"scripts/ui-clips.test.mjs",
 			"scripts/pre-push.test.mjs",
+			"scripts/lib.test.mjs",
 		]),
 	hitshapes: checkHitShapes,
 	docs: () => run("node", ["scripts/docs.mjs"]),
