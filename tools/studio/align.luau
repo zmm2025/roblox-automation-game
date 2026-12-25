@@ -716,12 +716,14 @@ local LAYERED = 12
 local crowded: { any } = {}
 local buttons = 0
 
--- A button at rest, with its outline: ui/components/Pressable draws that round its lip.
+-- A button at rest, with its outline: ui/components/Pressable draws that round its lip, which is as big as the button but
+-- for the moment it breathes or swells under the pointer.
 local function buttonRect(button: GuiObject): Rect?
 	for _, lip in button:QueryDescendants("Frame") do
-		local stroke = lip.Name == "Lip" and lip:FindFirstChildWhichIsA("UIStroke")
+		local stroke = lip.Name == "Lip" and lip:FindFirstChildOfClass("UIStroke")
 		if stroke then
-			return outlineRect(stroke)
+			local box, by = boxOf(button), outside(stroke) * scaleOf(button)
+			return rect(box.x - by, box.y - by, box.x + box.w + by, box.y + box.h + by)
 		end
 	end
 	return nil
