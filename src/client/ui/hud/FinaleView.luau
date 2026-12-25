@@ -59,7 +59,7 @@ local function skipButton(): any
 			textSize = 24,
 			Size = UDim2.fromScale(1, 1),
 			onActivated = Store.skipFinale,
-			KeyHint({ action = "Skip", size = 22, LayoutOrder = 2 }),
+			KeyHint({ action = "Skip", size = 22, still = true, LayoutOrder = 2 }),
 		}),
 	})
 end

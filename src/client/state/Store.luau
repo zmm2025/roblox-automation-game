@@ -141,15 +141,16 @@ export type Moment = {
 }
 
 -- What the guide says: a line of text, with "{key}" where the button for `action` goes.
--- `part` is the building it is about, if any, so that what's said about that part can tell an ask from an unlock.
+-- `part` is the one it asks the player to put down, if any, on whichever layer: the card of that part in hand says so.
 export type Guide = { text: string, action: string?, part: string? }
 
 -- A layer that is opening, or the finale, for as long as it takes. The rest of the UI keeps out of the way.
 export type Cinematic = {
 	layer: number,
-	-- The floor is giving way, the way down is open, and the new layer has been reached; or the finale is playing; or
-	-- the title and the arrival on joining (see opening/Opening), which keep the HUD and the guide hidden.
-	stage: "rumble" | "ride" | "arrive" | "finale" | "title",
+	-- The floor is giving way, the way down is open, the new layer has been reached, and the layer's title is leaving
+	-- before the HUD comes back; or the finale is playing; or the title and the arrival on joining (see
+	-- opening/Opening), which keep the HUD and the guide hidden.
+	stage: "rumble" | "ride" | "arrive" | "leave" | "finale" | "title",
 }
 
 -- The finale while it plays: whether it can be skipped yet, and whether the star has lit.
@@ -183,7 +184,15 @@ export type Flash = { id: number, color: Color3, strength: number }
 -- A tip: a few words of optional advice, at the bottom of the screen, and sometimes a recipe in pictures before them:
 -- what goes in, what comes out and how many. See Tips.
 export type TipLine = { inputs: { string }, output: string, count: number }
-export type Tip = { id: string, text: string, line: TipLine? }
+-- One that names a key has its words for each input in `said`, and in `action` what that key does: input/Hints picks
+-- between them as things stand. `text` names none.
+export type Tip = {
+	id: string,
+	text: string,
+	line: TipLine?,
+	said: { prompt: string, keyboard: string?, touch: string?, gamepad: string? }?,
+	action: string?,
+}
 
 export type Screen = "shop" | "codex" | "recore" | "settings" | "build" | "quests"
 
@@ -325,6 +334,8 @@ local Store = {
 	lastScreen = source("shop" :: Screen),
 
 	inputMode = source("mouse" :: InputMode),
+	-- Whether a gamepad's selection is on the HUD, or was as a screen opened over it. See input/Focus.
+	hudSelected = source(false),
 	-- Whether the player is there to see what happens. See Presence.
 	here = source(true),
 }

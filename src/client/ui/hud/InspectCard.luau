@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Facts = require("../../build/Facts")
 local FlowLayout = require("./FlowLayout")
+local Hints = require("../../input/Hints")
 local Icon = require("../components/Icon")
 local KeyHint = require("../components/KeyHint")
 local Label = require("../components/Label")
@@ -18,7 +19,6 @@ local New = require("../New")
 local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
 local Pressable = require("../components/Pressable")
 local Shape = require("../components/Shape")
-local Store = require("../../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Theme = require("../Theme")
 local UpgradeLine = require("./UpgradeLine")
@@ -96,7 +96,7 @@ return function(
 			title = Measure.text(Strings.build.offer.button, UpgradeLine.TITLE_TEXT),
 			price = Measure.text(price, UpgradeLine.TITLE_TEXT),
 			hasPause = pauseState() ~= nil,
-			hasKey = Store.inputMode() ~= "touch",
+			hasKey = Hints.binding("Upgrade") ~= nil,
 		})
 	end
 	-- How tall Upgrade and Pause are: taller when those words take more than one line.
@@ -371,14 +371,24 @@ return function(
 				LayoutOrder = index,
 				AutomaticSize = Enum.AutomaticSize.X,
 				Size = UDim2.fromOffset(0, KEY + 4),
+				-- Not while nothing does it, such as with the gamepad's selection on the HUD.
 				Visible = function()
-					return key(index) ~= nil
+					local current = key(index)
+					return current ~= nil and (current.action == nil or Hints.binding(current.action) ~= nil)
 				end,
 				New("UIListLayout")({
 					FillDirection = Enum.FillDirection.Horizontal,
 					VerticalAlignment = Enum.VerticalAlignment.Center,
 					Padding = UDim.new(0, 4),
 					SortOrder = Enum.SortOrder.LayoutOrder,
+				}),
+				KeyHint({
+					action = function()
+						local current = key(index)
+						return if current then current.action else nil
+					end,
+					size = KEY,
+					LayoutOrder = 1,
 				}),
 				New("Frame")({
 					Name = "Cap",
@@ -657,7 +667,7 @@ return function(
 				}),
 				-- The key, inside the button at its left, so that it covers nothing on the line above.
 				KeyHint({
-					action = "UpgradeHere",
+					action = "Upgrade",
 					size = 20,
 					AnchorPoint = Vector2.new(0, 0.5),
 					Position = UDim2.fromScale(0, 0.5),

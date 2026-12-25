@@ -14,6 +14,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Hints = require("../input/Hints")
 local NoticeTurn = require("./NoticeTurn")
 local Nudges = require("./Nudges")
 local Remembered = require("./Remembered")
@@ -35,7 +36,7 @@ Tips.AGAIN_SECONDS = 90
 Tips.MOST_WORDS = 5
 
 -- `id` is the tip's key: the words' id, or the key given for it.
-type Waiting = { id: string, text: string, line: Store.TipLine? }
+type Waiting = { id: string, text: string, line: Store.TipLine?, said: Hints.Line?, action: string? }
 
 local waiting: { Waiting } = {}
 -- Read, tapped away or done: not again this visit.
@@ -48,9 +49,12 @@ local isDrawn = false
 -- How much of its time it has left.
 local left = 0
 
--- The words for a tip, or nil if it has none.
+-- The words for a tip, or nil if it has none. For one that names a key, those without it: see Store.Tip.
 function Tips.text(id: string, values: { [string]: any }?): string?
 	local words = (Strings.tips :: any)[id]
+	if type(words) == "table" then
+		words = words.prompt
+	end
 	if type(words) ~= "string" then
 		return nil
 	end
@@ -103,7 +107,9 @@ function showNext()
 	if next == nil then
 		return
 	end
-	Store.tip(table.freeze({ id = next.id, text = next.text, line = next.line }))
+	Store.tip(
+		table.freeze({ id = next.id, text = next.text, line = next.line, said = next.said, action = next.action })
+	)
 	isDrawn = false
 	Nudges.said()
 	turn += 1
@@ -155,7 +161,14 @@ function Tips.show(words: string, values: { [string]: any }?, line: Store.TipLin
 	if text == nil then
 		return
 	end
-	table.insert(waiting, { id = id, text = text, line = line })
+	local said = (Strings.tips :: any)[words]
+	table.insert(waiting, {
+		id = id,
+		text = text,
+		line = line,
+		said = if type(said) == "table" then said else nil,
+		action = Hints.tips[words],
+	})
 	showNext()
 end
 

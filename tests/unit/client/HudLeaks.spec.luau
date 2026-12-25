@@ -169,6 +169,9 @@ describe("HUD", function()
 		end,
 	}
 
+	-- What is made once and only changes from then on, so that nothing is made as it comes and goes.
+	local STEADY: { [string]: boolean } = { guide = true }
+
 	for name, thing in THINGS do
 		it(`adds nothing up: {name}`, function()
 			start()
@@ -180,7 +183,7 @@ describe("HUD", function()
 			local made = ui.made()
 			go()
 			-- Otherwise there was nothing that could have been left behind.
-			expect(ui.made() > made).toBe(true)
+			expect(ui.made() > made).toBe(not STEADY[name])
 			local before, listeners = ui.count(), ui.listeners()
 			for _ = 1, 5 do
 				go()

@@ -189,9 +189,11 @@ function uikit.new(stubs: { [string]: any }?): any
 			or (class == "LayerCollector" and core.class == "ScreenGui")
 	end
 	function methods.IsDescendantOf(core: Core, other: any): boolean
+		-- `game` is no Instance here: what is in it is what is in something that lasts.
+		local top = cores[other]
 		local at = core.parent
 		while at do
-			if at == cores[other] then
+			if at == top or (top == nil and at.isRoot) then
 				return true
 			end
 			at = at.parent
@@ -405,6 +407,19 @@ function uikit.new(stubs: { [string]: any }?): any
 		end,
 	}
 	globals.Instance = { new = newInstance }
+	-- Always the middle: nothing here is about what chance gives.
+	globals.Random = {
+		new = function()
+			return {
+				NextNumber = function(_, low: number?, high: number?): number
+					return ((low or 0) + (high or 1)) / 2
+				end,
+				NextInteger = function(_, low: number, high: number): number
+					return (low + high) // 2
+				end,
+			}
+		end,
+	}
 	globals.debug = setmetatable({
 		profilebegin = function() end,
 		profileend = function() end,
