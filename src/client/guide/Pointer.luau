@@ -64,7 +64,9 @@ local ARROW_STUDS = 5
 local LOW_STUDS = 2
 local LOW_LOOK = 0.4
 local LOW_MOST = 3.2
--- How high over the floor the bars go where something flat stands on the spot, to clear a belt's rails.
+-- The middle of each quarter of a spot, as shares of its size, to look for a belt on it.
+local QUARTERS = { { -0.25, -0.25 }, { 0.25, -0.25 }, { -0.25, 0.25 }, { 0.25, 0.25 } }
+-- How high over the floor the bars go where a belt lies on the spot, to clear its rails.
 local OVER_BELT = 1.1
 -- Where on the thing to look at from the camera, as shares of its size from its middle and in studs over the floor, and how
 -- many of those have to have something in front of them for it to be hidden.
@@ -90,7 +92,8 @@ local shownAt = 0
 local clearTop: number? = nil
 local tooTall = false
 local measuredAt = -math.huge
--- Whether something stands in front of it, and whether it glows.
+-- Whether a belt or the like lies on it, something stands in front of it, and it glows.
+local isOnFlat = false
 local isHidden = false
 local isGlowing = false
 
@@ -201,6 +204,23 @@ local function isBehind(spot: Spot, eye: Vector3): boolean
 	return blocked >= HIDDEN_FROM
 end
 
+-- Whether a belt or the like lies on part of the spot.
+local function hasFlat(spot: Spot): boolean
+	local plotIndex, floor = WorldConfig.locate(spot.frame.Position + Vector3.yAxis)
+	if plotIndex == nil or floor == nil then
+		return false
+	end
+	for _, look in QUARTERS do
+		local over = (spot.frame * CFrame.new(look[1] * spot.width, LOW_MOST, look[2] * spot.depth)).Position
+		local id = FactoryView.buildingFromRay(plotIndex, floor, Ray.new(over, -Vector3.yAxis * LOW_MOST))
+		local there = if id then FactoryView.building(plotIndex, id) else nil
+		if there and FLAT[there.kind] then
+			return true
+		end
+	end
+	return false
+end
+
 -- Puts the arrow in its place, and returns how much of it shows, and whether it is on the screen.
 local function placeArrow(spot: Spot, clock: number): (number, boolean)
 	local camera = workspace.CurrentCamera
@@ -208,6 +228,7 @@ local function placeArrow(spot: Spot, clock: number): (number, boolean)
 		measuredAt = clock
 		clearTop, tooTall = measure(spot)
 		isHidden = isBehind(spot, camera.CFrame.Position)
+		isOnFlat = spot.isLow == true and hasFlat(spot)
 	end
 	local base = spot.frame.Position
 	local height = spot.height
@@ -257,8 +278,7 @@ local function placeLines(spot: Spot, beat: number)
 	local thick = BAR_DIM + (BAR_BRIGHT - BAR_DIM) * beat
 	-- Their inner edge stays where it is.
 	local width, depth = spot.width + thick, spot.depth + thick
-	local isOverBelt = spot.isLow and (clearTop or 0) > 0.5
-	local floor = spot.frame * CFrame.new(0, if isOverBelt then OVER_BELT else FLOAT_STUDS, 0)
+	local floor = spot.frame * CFrame.new(0, if isOnFlat then OVER_BELT else FLOAT_STUDS, 0)
 	for side, part in lines do
 		local isLong = side <= 2
 		local sign = if side % 2 == 0 then 1 else -1
