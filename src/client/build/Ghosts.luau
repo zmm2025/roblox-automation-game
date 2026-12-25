@@ -688,6 +688,18 @@ function Ghosts.show(wanted: Scene?)
 	wakeNear(plotIndex, if wanted then wanted.woken else {})
 end
 
+-- Whether a building of the player's own is tinted, as what a tool is pointed at or about to change.
+function Ghosts.isMarked(id: number): boolean
+	if scene then
+		for _, outline in scene.outlines do
+			if outline.id == id then
+				return true
+			end
+		end
+	end
+	return false
+end
+
 -- Shakes the ghosts, for something that can't be done.
 function Ghosts.shake()
 	shakenAt = os.clock()

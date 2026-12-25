@@ -221,11 +221,6 @@ function CoreTier.isPending(plotIndex: number): boolean
 	return plot ~= nil and plot.pendingAt ~= nil
 end
 
--- Where a plot's crown stands.
-function CoreTier.crownAt(plotIndex: number): Vector3
-	return crownFoot(plotIndex)
-end
-
 local function frame()
 	local clock = os.clock()
 	for _, plot in plots do

@@ -1,7 +1,9 @@
 --!strict
 
 local Boards = require("../../../src/shared/content/LeaderboardBoards")
+local FinaleShots = require("../../../src/shared/FinaleShots")
 local ShaftPath = require("../../../src/client/juice/ShaftPath")
+local StarBeacon = require("../../../src/shared/content/StarBeacon")
 local WorldConfig = require("../../../src/shared/WorldConfig")
 local harness = require("../../harness")
 
@@ -48,17 +50,39 @@ local function hits(from: Point, to: Point, steps: number): string?
 	return nil
 end
 
--- The finale's shots, as Finale and Visuals.beacon place them.
+-- The finale's shot of the Core on a floor, as Finale places it.
 local function coreShot(floor: number): Point
 	return { x = 38, y = floorY(floor) + 12, z = 122 }
 end
-local BEACON: Point = { x = 12, y = WorldConfig.RIM_Y + 10, z = 80 }
-local HELD: Point = { x = 18, y = WorldConfig.RIM_Y + 13, z = 70 }
+
+-- Where a shot on the Top Level has pushed in to by its end.
+local function pushedIn(shot: FinaleShots.Shot): Point
+	local eye, at = shot.eye, shot.at
+	local x, y, z = at.x - eye.x, at.y - eye.y, at.z - eye.z
+	local by = shot.push / math.sqrt(x * x + y * y + z * z)
+	return { x = eye.x + x * by, y = eye.y + y * by, z = eye.z + z * by }
+end
+
+-- Where the shots of the lowest and the tallest Beacon start, and then those of the crown too, and where they all end:
+-- on the two plots by the leaderboards, whose cameras stand elsewhere, and on any other.
+local BEACONS: { Point }, STARTS: { Point }, ENDS: { Point } = {}, {}, {}
+for plot = 1, 3 do
+	for _, tier in { 1, #StarBeacon } do
+		local shot = FinaleShots.beacon(plot, tier)
+		table.insert(BEACONS, shot.eye)
+		table.insert(STARTS, shot.eye)
+		table.insert(ENDS, pushedIn(shot))
+	end
+	local crown = FinaleShots.crown(plot)
+	table.insert(STARTS, crown.eye)
+	table.insert(ENDS, pushedIn(crown))
+end
+local BEACON, HELD = BEACONS[3], ENDS[4]
 
 describe("ShaftPath", function()
 	it("starts and ends on the two shots", function()
 		local home: Point = { x = 30, y = floorY(3) + 9, z = 50 }
-		for _, pair in { { home, BEACON }, { HELD, home }, { coreShot(6), BEACON }, { home, coreShot(0) } } do
+		for _, pair in { { home, BEACON }, { HELD, home }, { coreShot(6), BEACON }, { home, STARTS[3] } } do
 			for t = 0, 1 do
 				local at = ShaftPath.at(finish(pair[1]), finish(pair[2]), t)
 				local shot = pair[t + 1]
@@ -71,7 +95,9 @@ describe("ShaftPath", function()
 
 	it("climbs from the Core on any floor to the Beacon without going through anything", function()
 		for floor = 1, WorldConfig.LAYER_COUNT do
-			expect(hits(coreShot(floor), BEACON, STEPS)).toBe(nil)
+			for _, beacon in BEACONS do
+				expect(hits(coreShot(floor), beacon, STEPS)).toBe(nil)
+			end
 		end
 	end)
 
@@ -81,9 +107,10 @@ describe("ShaftPath", function()
 				for z = -8, 76, 14 do
 					for _, up in { 3, 12 } do
 						local home: Point = { x = x, y = floorY(floor) + up, z = z }
-						expect(hits(HELD, home, 200)).toBe(nil)
-						expect(hits(home, BEACON, 200)).toBe(nil)
-						expect(hits(home, coreShot(0), 200)).toBe(nil)
+						for index, start in STARTS do
+							expect(hits(home, start, 200)).toBe(nil)
+							expect(hits(ENDS[index], home, 200)).toBe(nil)
+						end
 					end
 				end
 			end
@@ -119,7 +146,8 @@ describe("ShaftPath", function()
 					end,
 				}
 			end
-			for _, ends in { { on(HELD, false), on(home, true) }, { on(home, true), on(coreShot(0), false) } } do
+			local shot = try % #STARTS + 1
+			for _, ends in { { on(ENDS[shot], false), on(home, true) }, { on(home, true), on(STARTS[shot], false) } } do
 				local way = ShaftPath.way(ends[1], ends[2])
 				local nearest, throughCore = math.huge, false
 				for step = 0, 120 do
@@ -164,15 +192,29 @@ describe("ShaftPath", function()
 		-- Half a stand's width, and how high its badge reaches.
 		local reach, top = 5.5, 18
 		local home: Point = { x = 40, y = floorY(4) + 6, z = 40 }
-		for _, pair in { { coreShot(6), BEACON }, { coreShot(1), BEACON }, { home, BEACON }, { HELD, home } } do
-			for step = 0, STEPS do
-				local at = ShaftPath.at(finish(pair[1]), finish(pair[2]), step / STEPS)
-				for _, stand in Boards.stands do
-					local worldX, worldZ = Boards.position(stand.angle)
-					local x, _, z = WorldConfig.worldToPlotXYZ(1, { X = worldX, Y = 0, Z = worldZ })
-					local apart = math.sqrt((at.x - x) ^ 2 + (at.z - z) ^ 2)
-					if at.y > WorldConfig.RIM_Y and apart < reach then
-						expect(at.y > WorldConfig.RIM_Y + top + 5).toBe(true)
+		local plots: { [number]: { { Point } } } = { {}, {}, {} }
+		for plot, pairsOf in plots do
+			for tier = 1, 2 do
+				local beacon = BEACONS[(plot - 1) * 2 + tier]
+				table.insert(pairsOf, { coreShot(6), beacon })
+				table.insert(pairsOf, { coreShot(1), beacon })
+			end
+			for index = (plot - 1) * 3 + 1, plot * 3 do
+				table.insert(pairsOf, { home, STARTS[index] })
+				table.insert(pairsOf, { ENDS[index], home })
+			end
+		end
+		for plot, pairsOf in plots do
+			for _, pair in pairsOf do
+				for step = 0, STEPS do
+					local at = ShaftPath.at(finish(pair[1]), finish(pair[2]), step / STEPS)
+					for _, stand in Boards.stands do
+						local worldX, worldZ = Boards.position(stand.angle)
+						local x, _, z = WorldConfig.worldToPlotXYZ(plot, { X = worldX, Y = 0, Z = worldZ })
+						local apart = math.sqrt((at.x - x) ^ 2 + (at.z - z) ^ 2)
+						if at.y > WorldConfig.RIM_Y and apart < reach then
+							expect(at.y > WorldConfig.RIM_Y + top + 5).toBe(true)
+						end
 					end
 				end
 			end
