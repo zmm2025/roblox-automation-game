@@ -677,7 +677,7 @@ local function frameStep()
 		if screen == nil then
 			subject, lit = whileBuilding(now)
 		end
-	elseif screen == nil and Store.cinematic() == nil and Lane.cardKind() ~= "moment" then
+	elseif screen == nil and not Store.hudAway() and Lane.cardKind() ~= "moment" then
 		-- Not beside the big card for something new, which it would cover: it comes up once that has gone.
 		subject = pointedAt(now)
 		lit = subject

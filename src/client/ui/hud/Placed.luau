@@ -32,7 +32,7 @@ Placed.RING_ROUND = { orderClaim = "order" } :: { [string]: string }
 
 -- Whether the guide's line is showing. Not over an open screen, which has the player's attention.
 function Placed.guideShown(): boolean
-	return Store.guide() ~= nil and Store.screen() == nil and Store.cinematic() == nil and Store.reveal() == nil
+	return Store.guide() ~= nil and Store.screen() == nil and Store.cinematic() == nil and not Store.finding()
 end
 
 function Placed.now(): HudLayout.Placed

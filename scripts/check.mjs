@@ -46,7 +46,7 @@ function luneTypes() {
 const steps = {
 	packages: installPackages,
 	format: () => run("stylua", ["--check", ...LUAU]),
-	lint: () => run("selene", LUAU),
+	lint: () => run("selene", [...LUAU, "tools/studio"]),
 	types: async () => {
 		installPackages();
 		generateNet();

@@ -21,6 +21,7 @@ local CoreGlow = require(script.Parent.CoreGlow)
 local CoreTier = require(script.Parent.Parent.world.CoreTier)
 local Cues = require("../play/Cues")
 local Effects = require(script.Parent.Parent.factory.Effects)
+local FinaleShots = require(ReplicatedStorage.Shared.FinaleShots)
 local Kinds = require(script.Parent.Parent.factory.Kinds)
 local Layout = require(script.Parent.Parent.factory.Layout)
 local RecoreShow = require(script.Parent.RecoreShow)
@@ -63,15 +64,7 @@ local BLUEPRINTS_SECONDS = 5
 -- How long the card with the reward stays up.
 local REWARD_SECONDS = 9
 local COINS = 40
--- Where the camera is on the Top Level: this far in towards the shaft's middle from the Beacon, which keeps it on the
--- Beacon's side of the Core's crown, this far to one side, and this high, looking up at the whole Beacon with this much
--- room over its star. It widens its view, up to the most, for a tall one.
-local EYE_IN = Visuals.beacon.eyeIn
-local EYE_SIDE = Visuals.beacon.eyeSide
-local EYE_UP = Visuals.beacon.eyeUp
-local STAR_ROOM = 10
-local SHOT_FIELD = { least = 70, most = 92, room = 1.15 }
--- Where it looks at the Core from: this far out over the shaft from its middle, and this high.
+-- Where it looks at the Core on a floor from (see FinaleShots for the Top Level): this far out over the shaft from its middle, and this high.
 local CORE_OUT = 30
 local CORE_UP = 12
 local WIDE_FIELD_OF_VIEW = 82
@@ -159,17 +152,18 @@ local function ignite(at: Vector3, tier: number, big: boolean)
 	end
 end
 
--- Where the camera looks at a Beacon from, aimed halfway between its foot and over its star, and how wide it sees.
-local function beaconShot(plotIndex: number, tier: number): (CFrame, number)
-	local ground = StarBeacons.groundOf(plotIndex)
-	local star = StarBeacons.starAt(plotIndex, tier)
-	local top = math.max(star.Y - ground.Y, 30) + STAR_ROOM
-	local across = math.sqrt(EYE_SIDE * EYE_SIDE + EYE_IN * EYE_IN)
-	local low, high = math.atan(-EYE_UP / across), math.atan((top - EYE_UP) / across)
-	local aim = EYE_UP + across * math.tan((low + high) / 2)
-	local eye = ground * Vector3.new(EYE_SIDE, EYE_UP, -EYE_IN)
-	local field = math.clamp(math.deg(high - low) * SHOT_FIELD.room, SHOT_FIELD.least, SHOT_FIELD.most)
-	return CFrame.lookAt(eye, ground * Vector3.new(0, aim, 0)), field
+-- A shot on the Top Level, in the world.
+local function frameOf(plotIndex: number, shot: FinaleShots.Shot): CFrame
+	local eye, at = shot.eye, shot.at
+	return CFrame.lookAt(
+		Vector3.new(WorldConfig.plotToWorldXYZ(plotIndex, eye.x, eye.y, eye.z)),
+		Vector3.new(WorldConfig.plotToWorldXYZ(plotIndex, at.x, at.y, at.z))
+	)
+end
+
+local function beaconShot(plotIndex: number, tier: number): (CFrame, number, number)
+	local shot, field = FinaleShots.beacon(plotIndex, tier)
+	return frameOf(plotIndex, shot), field, shot.push
 end
 
 -- The field of view on the way to a shot that sees `field`: widening in the middle of the move.
@@ -178,7 +172,7 @@ local function widening(fieldBefore: number, field: number, t: number): number
 	return base + math.max(WIDE_FIELD_OF_VIEW - base, 0) * math.sin(math.pi * t)
 end
 
--- Where the camera looks at the Core from, over the shaft, on a floor or the Top Level's crown.
+-- Where the camera looks at the Core on a floor from, over the shaft.
 local function coreShot(middle: Vector3): CFrame
 	local out = Vector3.new(-middle.X, 0, -middle.Z)
 	out = if out.Magnitude > 0 then out.Unit else Vector3.zAxis
@@ -311,6 +305,9 @@ local function cinematic(tier: number, returnSeconds: number, story: Story)
 
 	local ok, message: any = pcall(story, camera, run)
 
+	-- The words and the Skip button go as the camera starts back, so that they are gone by when the HUD is up.
+	Store.setFinale({ canSkip = false, lit = false, tier = tier })
+
 	-- Back to where the player is, down the shaft.
 	local from = camera.CFrame
 	local fieldFrom = camera.FieldOfView
@@ -372,7 +369,7 @@ local function full(plotIndex: number, tier: number)
 		Shake.setRumble(0)
 		Shake.add(0.4)
 		Cues.play("Ride")
-		local rim, rimField = beaconShot(plotIndex, tier)
+		local rim, rimField, push = beaconShot(plotIndex, tier)
 		local rise = through(core, rim)
 		run.over(RISE_SECONDS, function(t)
 			camera.CFrame = rise(t)
@@ -396,16 +393,15 @@ local function full(plotIndex: number, tier: number)
 			end,
 		})
 		run.over(ASSEMBLE_SECONDS + 0.1, function(t)
-			camera.CFrame = rim * CFrame.new(0, 0, -10 * smooth(t))
+			camera.CFrame = rim * CFrame.new(0, 0, -0.7 * push * smooth(t))
 		end)
 		if not lit then
 			StarBeacons.finish(plotIndex)
 		end
 
 		-- Held on it while it shines.
-		local held = rim * CFrame.new(0, 0, -10)
 		run.over(HOLD_SECONDS, function(t)
-			camera.CFrame = held * CFrame.new(0, 2 * smooth(t), -4 * smooth(t))
+			camera.CFrame = rim * CFrame.new(0, 0, -push * (0.7 + 0.3 * smooth(t)))
 		end)
 	end)
 	-- When it was skipped before it finished.
@@ -419,13 +415,13 @@ local function short(plotIndex: number, from: number, to: number, withCore: bool
 	cinematic(to, SHORT_RETURN_SECONDS, function(camera, run)
 		local start = camera.CFrame
 		local fieldBefore = camera.FieldOfView
-		local beacon, beaconField = beaconShot(plotIndex, math.max(to, 1))
+		local beacon, beaconField, beaconPush = beaconShot(plotIndex, math.max(to, 1))
 		local last = start
 		Cues.play("Ride")
 		if withCore then
 			-- Up to the Core's crown on the Top Level, which grows.
-			local crown = CoreTier.crownAt(plotIndex)
-			local shot = coreShot(crown)
+			local crown = FinaleShots.crown(plotIndex)
+			local shot = frameOf(plotIndex, crown)
 			local rise = through(start, shot)
 			run.over(SHORT_RISE_SECONDS, function(t)
 				camera.CFrame = rise(t)
@@ -439,12 +435,12 @@ local function short(plotIndex: number, from: number, to: number, withCore: bool
 				end
 			end
 			run.over(CORE_SECONDS, function(t)
-				camera.CFrame = shot * CFrame.new(0, 0, -3 * smooth(t))
+				camera.CFrame = shot * CFrame.new(0, 0, -0.6 * crown.push * smooth(t))
 			end)
 			last = camera.CFrame
 			if not hasBeacon then
 				run.over(SHORT_HOLD_SECONDS, function(t)
-					camera.CFrame = last * CFrame.new(0, 1.5 * smooth(t), -2 * smooth(t))
+					camera.CFrame = shot * CFrame.new(0, 0, -crown.push * (0.6 + 0.4 * smooth(t)))
 				end)
 				return
 			end
@@ -478,7 +474,7 @@ local function short(plotIndex: number, from: number, to: number, withCore: bool
 					end,
 				})
 				run.over(SHORT_GROW_SECONDS + 0.1, function(t)
-					camera.CFrame = beacon * CFrame.new(0, 0, -6 * smooth(t))
+					camera.CFrame = beacon * CFrame.new(0, 0, -0.6 * beaconPush * smooth(t))
 				end)
 			else
 				StarBeacons.flare(plotIndex)
@@ -488,7 +484,7 @@ local function short(plotIndex: number, from: number, to: number, withCore: bool
 		end
 		local held = camera.CFrame
 		run.over(SHORT_HOLD_SECONDS, function(t)
-			camera.CFrame = held * CFrame.new(0, 0, -3 * smooth(t))
+			camera.CFrame = held * CFrame.new(0, 0, -0.3 * beaconPush * smooth(t))
 		end)
 	end)
 	if hasBeacon then
