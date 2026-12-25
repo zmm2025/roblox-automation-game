@@ -39,7 +39,10 @@ return function(): any
 	local function stage(): string?
 		local cinematic = Store.cinematic()
 		-- The title on joining has its own screen.
-		return if cinematic and cinematic.stage ~= "title" then cinematic.stage else nil
+		if cinematic == nil or cinematic.stage == "title" or cinematic.stage == "leave" then
+			return nil
+		end
+		return cinematic.stage
 	end
 	local function palette(): Theme.Layer
 		local cinematic = shown()
@@ -114,7 +117,8 @@ return function(): any
 			New("UIScale")({
 				Motion.animate({
 					Scale = function()
-						return if present() then 1 else 2.2
+						-- It stays up for a moment as it leaves, which with reduced motion must not show it big.
+						return if present() or Comfort.still() then 1 else 2.2
 					end,
 				}, function()
 					return if present() then SLAM else LEAVE

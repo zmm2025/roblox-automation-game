@@ -115,7 +115,7 @@ test("a kill asks whose Studio it is right before, and leaves the owner's", (t) 
 test("whose Studio it is can still be told after the worktree is gone", (t) => {
 	const dir = mkdtempSync(path.join(os.tmpdir(), "deepbelt-worktree-"));
 	t.after(() => rmSync(dir, { recursive: true, force: true }));
-	for (const name of ["desktop.mjs", "desktop.ps1"]) copyFileSync(path.join(ROOT, "tools/studio", name), path.join(dir, name));
+	for (const name of ["desktop.mjs", "desktop.ps1", "native.ps1"]) copyFileSync(path.join(ROOT, "tools/studio", name), path.join(dir, name));
 	const { code, text } = run(
 		t,
 		["202 hidden answering"],
