@@ -168,6 +168,8 @@ return function(): any
 				Padding = UDim.new(0, layout.gap),
 				SortOrder = Enum.SortOrder.LayoutOrder,
 			}),
+			-- A line of words has room over its letters. The bar gets as much under it, so that what is drawn is in the middle.
+			if isOn then New("UIPadding")({ PaddingBottom = UDim.new(0, layout.text // 4) }) else nil,
 			Label({
 				Text = Wording.goal(goal),
 				size = layout.text,
