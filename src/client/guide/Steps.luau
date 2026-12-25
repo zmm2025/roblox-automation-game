@@ -252,6 +252,11 @@ function Steps.goHome(standing: number?): Step
 	return made
 end
 
+-- After a Recore, the button that puts a floor back as it was, in place of doing it by hand: see build/RebuildHint.
+function Steps.rebuild(): Step
+	return step("rebuild_layer")
+end
+
 -- What a step asks for now, and whether the game shows it done. A step that is never done is the last thing to do: the
 -- quest goes on from there by itself.
 function Steps.evaluate(name: Name, state: State): (Step?, boolean)

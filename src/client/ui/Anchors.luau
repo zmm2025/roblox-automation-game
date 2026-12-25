@@ -6,6 +6,7 @@
 --   "build", "done"             the buttons that start and end build mode
 --   "place"                     the tick on touch
 --   "slot1" to "slot8"          the hotbar
+--   "rebuild"                   the Rebuild button over it
 --   "floor1" to "floor6"        the layer buttons
 --   "eventGo"                   the event chip's button: Go to an event, or Home
 --   "tool_Upgrade", ...         the toolbar

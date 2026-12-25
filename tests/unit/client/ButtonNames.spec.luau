@@ -205,6 +205,7 @@ local ROUND = {
 	"turn_part_carry",
 	"clear_belt_build",
 	"clear_belt_aim",
+	"rebuild_layer_building",
 }
 
 local GOALS: { any } = {
@@ -345,6 +346,9 @@ local function everyStep(): { Case }
 			end
 		end
 	end
+	for _, isBuilding in { false, true } do
+		add(Steps.rebuild(), { isBuilding = isBuilding })
+	end
 	return cases
 end
 
@@ -369,6 +373,8 @@ local function meant(case: Case, mode: string): { string }
 		return { "open Build", "move", "rotate" }
 	elseif step.id == "leave_build" or step.id == "leave_build_geode" then
 		return { "close Build" }
+	elseif step.id == "rebuild_layer" then
+		return if case.building then { "select the HUD" } else { "open Build" }
 	elseif step.id == "clear_belt" then
 		return { "open Build", "clear" }
 	elseif step.id == "mine_ore" then
@@ -588,7 +594,8 @@ end)
 describe("a gamepad's Select", function()
 	-- The buttons on the HUD that the guide can point at, by the names they go by in ui/Anchors, and where Select goes
 	-- when it points at none.
-	local BUTTONS = { "build", "done", "eventGo", "layers", "tool_Move", "tool_Upgrade", "tool_Remove", "tool_Clear" }
+	local BUTTONS =
+		{ "build", "done", "eventGo", "layers", "tool_Move", "tool_Upgrade", "tool_Remove", "tool_Clear", "rebuild" }
 	for index = 1, 8 do
 		table.insert(BUTTONS, `slot{index}`)
 	end
@@ -673,7 +680,9 @@ describe("a gamepad's Select", function()
 				pointed[at or "nothing"] = true
 			end)
 			expect(table.concat(wrong, "\n")).toBe("")
-			for _, name in { "build", "done", "eventGo", "tool_Move", "slot1", "slot8", "floor1", "floor2", "nothing" } do
+			for _, name in
+				{ "build", "done", "eventGo", "tool_Move", "rebuild", "slot1", "slot8", "floor1", "floor2", "nothing" }
+			do
 				expect(`{name} {pointed[name]}`).toBe(`{name} true`)
 			end
 		end

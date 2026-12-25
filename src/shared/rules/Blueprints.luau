@@ -111,6 +111,21 @@ local function matches(there: any, entry: Types.LayoutBuilding): boolean
 	return there.x == entry.x and there.z == entry.z and (not isLift or there.config % 2 == (entry.config or 0) % 2)
 end
 
+-- How much of a floor's blueprint is there, from 0 to 1, by the number of buildings that cost cash. 1 for a floor with none.
+function Blueprints.share(view: Placement.View, saved: Saved, floor: number): number
+	local all, back = 0, 0
+	for _, entry in saved[floor] or {} :: { Types.LayoutBuilding } do
+		if Prices.place(entry.typeId, floor, 0) > 0 then
+			all += 1
+			local there = if floor <= view.floors then Placement.at(view, floor, entry.x, entry.z) else nil
+			if there and matches(there, entry) then
+				back += 1
+			end
+		end
+	end
+	return if all > 0 then back / all else 1
+end
+
 -- The config a building will have once it is placed.
 local function configOf(view: Placement.View, entry: Types.LayoutBuilding): number
 	if entry.filter == Catalog.ANY_VARIANT_FILTER then

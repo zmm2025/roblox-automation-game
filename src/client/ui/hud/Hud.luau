@@ -11,6 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local BagMeter = require("./BagMeter")
 local BoostChips = require("./BoostChips")
 local BuildBar = require("./BuildBar")
+local Anchors = require("../Anchors")
 local BuildButtons = require("./BuildButtons")
 local BuildCursor = require("./BuildCursor")
 local BuildMode = require("../../build/BuildMode")
@@ -436,6 +437,7 @@ local function Layout(compact: boolean): any
 			Position = overBar,
 			Size = UDim2.fromOffset(look.rebuild.width, look.rebuild.height),
 			onActivated = BuildMode.rebuild,
+			modifier = Anchors.set("rebuild"),
 		}),
 
 		BuildButtons.View({ compact = compact }),

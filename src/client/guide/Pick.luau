@@ -101,6 +101,15 @@ function Pick.turn(hand: Hand, part: string?): How
 	return { line = "turn_part_aim", action = "Rotate", anchor = nil }
 end
 
+-- How to build a floor again after a Recore: by the Rebuild button, which is only there in build mode.
+function Pick.rebuild(hand: Hand): How
+	if not hand.isBuilding then
+		return { line = "rebuild_layer", action = "ToggleBuild", anchor = "build" }
+	end
+	-- A gamepad gets to it from Select, which goes to the button the guide points at.
+	return { line = "rebuild_layer_building", action = "OpenMenu", anchor = "rebuild" }
+end
+
 -- How to clear a belt: with a key at once, pointing at it, or with the tool in Build mode.
 function Pick.clear(hand: Hand): How
 	if hand.isBuilding and hand.tool == "clear" then
