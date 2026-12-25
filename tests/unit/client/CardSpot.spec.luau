@@ -84,6 +84,25 @@ local function hudFor(screen: Screen, building: boolean, cardWidth: number?): Ca
 	}
 end
 
+-- The game's buttons in the bottom-right corner, as build/Inspect has them in `extra`.
+local function cornerOf(hud: CardSpot.Hud, building: boolean, touch: boolean, holding: boolean): { HudLayout.Rect }
+	local out: { HudLayout.Rect } = {}
+	for _, button in
+		HudLayout.cornerButtons({
+			compact = hud.compact,
+			width = hud.screen.x,
+			height = hud.screen.y,
+			building = building,
+			touch = touch,
+			jump = hud.jump,
+			holding = holding,
+		})
+	do
+		table.insert(out, button)
+	end
+	return out
+end
+
 local function sizeOf(hud: CardSpot.Hud, size: Point): Point
 	return if hud.laneWidth == LANE.compact then { x = size.x * COMPACT, y = size.y * COMPACT } else size
 end
@@ -121,6 +140,7 @@ describe("CardSpot", function()
 	for _, screen in SCREENS do
 		it(`keeps the part card clear of the HUD while building, on {screen.name}`, function()
 			local hud = hudFor(screen, true)
+			hud.extra = cornerOf(hud, true, screen.touch, true)
 			local size = sizeOf(hud, PART)
 			local spot = CardSpot.building(hud, size)
 			expect(table.concat(coveredBy(hud, spot, size), ", ")).toBe("")
@@ -131,6 +151,7 @@ describe("CardSpot", function()
 			-- With short goals on the quest cards, and with the longest there can be.
 			for _, cardWidth in { 0, 1000 } do
 				local hud = hudFor(screen, true, cardWidth)
+				hud.extra = cornerOf(hud, true, screen.touch, false)
 				local done = HudLayout.hammer(hud.compact, hud.screen.x, hud.screen.y, hud.jump)
 				for _, isSorter in { true, false } do
 					local picker = HudLayout.picker(
@@ -179,7 +200,8 @@ describe("CardSpot", function()
 								right = middle + 147,
 								bottom = picker.top - 4,
 							}
-							hud.extra = { notice }
+							hud.extra = cornerOf(hud, true, true, false)
+							table.insert(hud.extra :: { HudLayout.Rect }, notice)
 							local size = sizeOf(hud, BRIEF)
 							local spot = CardSpot.building(hud, size)
 							local card = {
@@ -200,6 +222,7 @@ describe("CardSpot", function()
 
 			it(`keeps the part card off the ghost and on the screen while building, on {screen.name}`, function()
 				local hud = hudFor(screen, true)
+				hud.extra = cornerOf(hud, true, true, true)
 				local size = sizeOf(hud, PART)
 				local middle = { x = hud.screen.x / 2, y = hud.screen.y / 2 }
 				-- A Forge's ghost, with a cell round it, in the middle where a touch aims, and where a tap may pin one: low,
@@ -223,6 +246,7 @@ describe("CardSpot", function()
 
 			it(`keeps the part card off the middle of a ghost too big to clear, on {screen.name}`, function()
 				local hud = hudFor(screen, true)
+				hud.extra = cornerOf(hud, true, true, true)
 				local size = sizeOf(hud, PART)
 				local middle = { x = hud.screen.x / 2, y = hud.screen.y / 2 }
 				-- A 3 by 3 machine close to the camera, or a long belt drag, with its ring.
@@ -396,6 +420,117 @@ describe("CardSpot", function()
 			end
 		end
 	end)
+
+	it(
+		"keeps a tapped building's card off Done and the buttons round it, and off the tap where there is room",
+		function()
+			for _, screen in SCREENS do
+				if not screen.touch then
+					continue
+				end
+				for _, building in { true, false } do
+					local hands: { boolean } = if building then { false, true } else { false }
+					for _, holding in hands do
+						local hud = hudFor(screen, building)
+						local corner = HudLayout.cornerButtons({
+							compact = hud.compact,
+							width = hud.screen.x,
+							height = hud.screen.y,
+							building = building,
+							touch = true,
+							jump = hud.jump,
+							holding = holding,
+						})
+						expect(corner.hammer ~= nil).toBe(true)
+						expect(corner.Place ~= nil and corner.Cancel ~= nil and corner.Rotate ~= nil).toBe(holding)
+						hud.extra = {}
+						for _, button in corner do
+							table.insert(hud.extra :: { HudLayout.Rect }, button)
+						end
+						local placed = hud.placed
+						local clearOf: { HudLayout.Rect } = table.clone(hud.extra :: { HudLayout.Rect })
+						for _, one in
+							{
+								placed.cash,
+								placed.bag,
+								placed.gauge,
+								placed.order,
+								placed.guide,
+								placed.rush,
+								placed.bar,
+								placed.tools,
+								if building then nil else placed.rail,
+							} :: { HudLayout.Rect? }
+						do
+							if one then
+								table.insert(clearOf, one)
+							end
+						end
+						local edge = CardSpot.EDGE
+						local topmost = placed.chips.top + placed.chips.height + edge
+						-- Whether there is a place on the screen clear of the HUD and of the point.
+						local function hasRoom(size: Point, x: number, y: number): boolean
+							for left = edge, hud.screen.x - edge - size.x, 6 do
+								for top = topmost, hud.screen.y - edge - size.y, 6 do
+									local isClear = not (
+										x > left - edge
+										and x < left + size.x + edge
+										and y > top - edge
+										and y < top + size.y + edge
+									)
+									if isClear then
+										local card = {
+											left = left - edge,
+											top = top - edge,
+											right = left + size.x + edge,
+											bottom = top + size.y + edge,
+										}
+										for _, one in clearOf do
+											if HudLayout.overlaps(card, one) then
+												isClear = false
+												break
+											end
+										end
+									end
+									if isClear then
+										return true
+									end
+								end
+							end
+							return false
+						end
+						local done = corner.hammer
+						-- With the Upgrade button, which is taller, too.
+						for _, card in { CRAFTER, POINTED, SHORT } do
+							local size = sizeOf(hud, card)
+							for x = done.left - 160, math.min(hud.screen.x, done.right + 90), 14 do
+								for y = done.top - 170, hud.screen.y, 14 do
+									local spot = CardSpot.pointer(hud, size, { x = x, y = y })
+									local at = {
+										left = spot.left,
+										top = spot.top,
+										right = spot.left + size.x,
+										bottom = spot.top + size.y,
+									}
+									local where =
+										`{screen.name}, building {building}, holding {holding}, {size.y} tall, at {x},{y}`
+									for name, button in corner do
+										if HudLayout.overlaps(at, button) then
+											error(`{where}: the card is over {name}`)
+										end
+									end
+									expect(onScreen(hud, spot, size)).toBe(true)
+									if spot.over and hasRoom(size, x, y) then
+										error(`{where}: the card is over what was tapped, with room elsewhere`)
+									end
+								end
+							end
+						end
+					end
+				end
+			end
+		end
+	)
 
 	it("keeps a pointed-at card off the pointer, or says that it can't", function()
 		for _, screen in SCREENS do

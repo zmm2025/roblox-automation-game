@@ -31,6 +31,7 @@ local CardStay = require(script.Parent.CardStay)
 local Content = require(ReplicatedStorage.Shared.content.Content)
 local FactoryView = require(script.Parent.Parent.factory.FactoryView)
 local Facts = require(script.Parent.Facts)
+local Hints = require("../input/Hints")
 local HoverMark = require(script.Parent.HoverMark)
 local Input = require("../input/Input")
 local InspectCard = require("../ui/hud/InspectCard")
@@ -559,9 +560,19 @@ local function hudNow(): CardSpot.Hud
 	if newCard then
 		table.insert(extra, newCard)
 	end
-	if not Store.buildActive() then
-		-- The hammer, which the tools replace while building.
-		table.insert(extra, HudLayout.hammer(compact, size.X, size.Y, jumpRect))
+	-- The hammer, or Done by touch, and what is round it.
+	for _, button in
+		HudLayout.cornerButtons({
+			compact = compact,
+			width = size.X,
+			height = size.Y,
+			building = Store.buildActive(),
+			touch = Store.inputMode() == "touch",
+			jump = jumpRect,
+			holding = Hints.isHolding(),
+		})
+	do
+		table.insert(extra, button)
 	end
 	return {
 		placed = Placed.now(),
