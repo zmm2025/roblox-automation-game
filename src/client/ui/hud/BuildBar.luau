@@ -13,6 +13,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Actions = require("../../input/Actions")
 local Anchors = require("../Anchors")
+local Focus = require("../../input/Focus")
 local HudLayout = require("../HudLayout")
 local Icon = require("../components/Icon")
 local IconButton = require("../components/IconButton")
@@ -251,9 +252,11 @@ function BuildBar.View(props: Props): any
 				Position = UDim2.fromOffset(-6, -6),
 				ZIndex = 4,
 			}),
-			-- A gamepad's Select puts its selection here, and A opens it.
+			-- A gamepad's Select puts its selection here, unless the guide points elsewhere, and A opens it.
 			KeyHint({
-				action = "OpenMenu",
+				action = function()
+					return if Focus.startsAt(`slot{SLOTS}`) then "OpenMenu" else nil
+				end,
 				size = layout.key,
 				gamepadOnly = true,
 				Position = UDim2.fromOffset(-6, -6),

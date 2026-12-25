@@ -189,9 +189,11 @@ function uikit.new(stubs: { [string]: any }?): any
 			or (class == "LayerCollector" and core.class == "ScreenGui")
 	end
 	function methods.IsDescendantOf(core: Core, other: any): boolean
+		-- `game` is no Instance here: what is in it is what is in something that lasts.
+		local top = cores[other]
 		local at = core.parent
 		while at do
-			if at == cores[other] then
+			if at == top or (top == nil and at.isRoot) then
 				return true
 			end
 			at = at.parent

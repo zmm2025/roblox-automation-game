@@ -42,6 +42,12 @@ local IconAtlas: { [string]: Entry } = {
 		rectSize = { x = 256, y = 256 },
 		content = { x = 71, y = 25, width = 114, height = 206 },
 	},
+	boost_arrow = {
+		image = "rbxassetid://122783897369597",
+		rectOffset = { x = 0, y = 0 },
+		rectSize = { x = 256, y = 256 },
+		content = { x = 29, y = 15, width = 198, height = 226 },
+	},
 	bridge = {
 		image = "rbxassetid://137542146471692",
 		rectOffset = { x = 512, y = 0 },
@@ -53,6 +59,12 @@ local IconAtlas: { [string]: Entry } = {
 		rectOffset = { x = 768, y = 0 },
 		rectSize = { x = 256, y = 256 },
 		content = { x = 51, y = 25, width = 154, height = 206 },
+	},
+	bulb = {
+		image = "rbxassetid://122783897369597",
+		rectOffset = { x = 256, y = 0 },
+		rectSize = { x = 256, y = 256 },
+		content = { x = 39, y = 10, width = 178, height = 236 },
 	},
 	cargo_channel_dot = {
 		image = "rbxassetid://105724060352705",
@@ -198,6 +210,12 @@ local IconAtlas: { [string]: Entry } = {
 		rectSize = { x = 256, y = 256 },
 		content = { x = 25, y = 33, width = 206, height = 190 },
 	},
+	hammer = {
+		image = "rbxassetid://122783897369597",
+		rectOffset = { x = 512, y = 0 },
+		rectSize = { x = 256, y = 256 },
+		content = { x = 16, y = 23, width = 214, height = 222 },
+	},
 	heat_engine = {
 		image = "rbxassetid://103044140541697",
 		rectOffset = { x = 512, y = 0 },
@@ -300,6 +318,18 @@ local IconAtlas: { [string]: Entry } = {
 		rectSize = { x = 256, y = 256 },
 		content = { x = 38, y = 25, width = 180, height = 206 },
 	},
+	move = {
+		image = "rbxassetid://122783897369597",
+		rectOffset = { x = 768, y = 0 },
+		rectSize = { x = 256, y = 256 },
+		content = { x = 12, y = 12, width = 232, height = 232 },
+	},
+	next = {
+		image = "rbxassetid://122783897369597",
+		rectOffset = { x = 0, y = 256 },
+		rectSize = { x = 256, y = 256 },
+		content = { x = 15, y = 27, width = 226, height = 202 },
+	},
 	node_crystal_hollow = {
 		image = "rbxassetid://86962630815032",
 		rectOffset = { x = 256, y = 512 },
@@ -342,17 +372,41 @@ local IconAtlas: { [string]: Entry } = {
 		rectSize = { x = 256, y = 256 },
 		content = { x = 25, y = 35, width = 206, height = 186 },
 	},
+	ore = {
+		image = "rbxassetid://122783897369597",
+		rectOffset = { x = 256, y = 256 },
+		rectSize = { x = 256, y = 256 },
+		content = { x = 11, y = 21, width = 236, height = 212 },
+	},
+	pause = {
+		image = "rbxassetid://122783897369597",
+		rectOffset = { x = 512, y = 256 },
+		rectSize = { x = 256, y = 256 },
+		content = { x = 33, y = 25, width = 190, height = 206 },
+	},
 	pickaxe = {
 		image = "rbxassetid://105724060352705",
 		rectOffset = { x = 768, y = 0 },
 		rectSize = { x = 256, y = 256 },
 		content = { x = 36, y = 40, width = 173, height = 180 },
 	},
+	play = {
+		image = "rbxassetid://122783897369597",
+		rectOffset = { x = 768, y = 256 },
+		rectSize = { x = 256, y = 256 },
+		content = { x = 41, y = 21, width = 192, height = 214 },
+	},
 	pocket_star = {
 		image = "rbxassetid://103044140541697",
 		rectOffset = { x = 0, y = 256 },
 		rectSize = { x = 256, y = 256 },
 		content = { x = 25, y = 26, width = 206, height = 204 },
+	},
+	pointer = {
+		image = "rbxassetid://122783897369597",
+		rectOffset = { x = 0, y = 512 },
+		rectSize = { x = 256, y = 256 },
+		content = { x = 24, y = 14, width = 208, height = 228 },
 	},
 	power = {
 		image = "rbxassetid://103044140541697",
@@ -378,11 +432,23 @@ local IconAtlas: { [string]: Entry } = {
 		rectSize = { x = 256, y = 256 },
 		content = { x = 0, y = 27, width = 245, height = 218 },
 	},
+	rotate = {
+		image = "rbxassetid://122783897369597",
+		rectOffset = { x = 256, y = 512 },
+		rectSize = { x = 256, y = 256 },
+		content = { x = 30, y = 12, width = 196, height = 232 },
+	},
 	shop = {
 		image = "rbxassetid://109357450456973",
 		rectOffset = { x = 0, y = 0 },
 		rectSize = { x = 256, y = 256 },
 		content = { x = 11, y = 23, width = 234, height = 218 },
+	},
+	skip = {
+		image = "rbxassetid://122783897369597",
+		rectOffset = { x = 512, y = 512 },
+		rectSize = { x = 256, y = 256 },
+		content = { x = 19, y = 12, width = 218, height = 232 },
 	},
 	sorter = {
 		image = "rbxassetid://103044140541697",
@@ -468,6 +534,12 @@ local IconAtlas: { [string]: Entry } = {
 		rectSize = { x = 256, y = 256 },
 		content = { x = 23, y = 11, width = 210, height = 234 },
 	},
+	trophy = {
+		image = "rbxassetid://122783897369597",
+		rectOffset = { x = 768, y = 512 },
+		rectSize = { x = 256, y = 256 },
+		content = { x = 12, y = 15, width = 232, height = 224 },
+	},
 	tube_in = {
 		image = "rbxassetid://103044140541697",
 		rectOffset = { x = 0, y = 768 },
@@ -479,6 +551,18 @@ local IconAtlas: { [string]: Entry } = {
 		rectOffset = { x = 256, y = 768 },
 		rectSize = { x = 256, y = 256 },
 		content = { x = 58, y = 25, width = 140, height = 206 },
+	},
+	undo = {
+		image = "rbxassetid://122783897369597",
+		rectOffset = { x = 0, y = 768 },
+		rectSize = { x = 256, y = 256 },
+		content = { x = 11, y = 15, width = 227, height = 215 },
+	},
+	upgrade = {
+		image = "rbxassetid://122783897369597",
+		rectOffset = { x = 256, y = 768 },
+		rectSize = { x = 256, y = 256 },
+		content = { x = 12, y = 19, width = 232, height = 218 },
 	},
 	volt_coil = {
 		image = "rbxassetid://103044140541697",
