@@ -532,6 +532,53 @@ describe("CardSpot", function()
 		end
 	)
 
+	it("keeps a building's card off the button that builds a floor again, and the rest of the HUD", function()
+		for _, screen in SCREENS do
+			-- With short goals on the quest cards, and with the longest there can be.
+			for _, cardWidth in { 0, 1000 } do
+				local hud = hudFor(screen, true, cardWidth)
+				local look = HudLayout.of(hud.compact).rebuild
+				local at = { width = hud.screen.x, height = hud.screen.y }
+				local rebuild = HudLayout.overBar(hud.compact, at, look.width, look.height)
+				local extra = cornerOf(hud, true, screen.touch, false)
+				table.insert(extra, rebuild)
+				hud.extra = extra
+				local function check(where: string, spot: CardSpot.Spot, size: Point)
+					local card =
+						{ left = spot.left, top = spot.top, right = spot.left + size.x, bottom = spot.top + size.y }
+					for _, one in extra do
+						if HudLayout.overlaps(card, one) then
+							error(`{screen.name}, {where}: the card covers {one.left},{one.top}`)
+						end
+					end
+					expect(onScreen(hud, spot, size)).toBe(true)
+				end
+				-- Picked: low on the left.
+				for _, card in { POINTED, SHORT } do
+					local size = sizeOf(hud, card)
+					local spot = CardSpot.building(hud, size)
+					check(`picked, {size.y} tall`, spot, size)
+					for _, name in coveredBy(hud, spot, size) do
+						-- The banner's place is empty but for a few seconds, and the card steps aside for one then. With the
+						-- longest goals a phone has no room for a tall card at all, and it steps aside for the build bar.
+						local isAside = name == "banner" or (name == "bar" and hud.compact and cardWidth > 0)
+						if not isAside then
+							error(`{screen.name}, picked, {size.y} tall: the card covers {name}`)
+						end
+					end
+				end
+				for _, card in { CRAFTER, POINTED, SHORT } do
+					local size = sizeOf(hud, card)
+					for x = rebuild.left - size.x - 40, rebuild.right + 40, 20 do
+						for y = rebuild.top - size.y - 40, hud.screen.y, 16 do
+							check(`{size.y} tall, at {x},{y}`, CardSpot.pointer(hud, size, { x = x, y = y }), size)
+						end
+					end
+				end
+			end
+		end
+	end)
+
 	it("keeps a pointed-at card off the pointer, or says that it can't", function()
 		for _, screen in SCREENS do
 			for _, building in { false, true } do

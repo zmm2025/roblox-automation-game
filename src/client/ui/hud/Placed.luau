@@ -98,6 +98,21 @@ function Placed.picker(): HudLayout.Rect?
 	return HudLayout.picker(Placed.now(), doneLeft(), PickerLayout.size(Viewport.compact(), colours))
 end
 
+-- Whether the button that builds a floor again shows, over the build bar.
+function Placed.rebuildShown(): boolean
+	return Store.buildActive() and Store.rebuild() ~= nil and Placed.pickerKind() == nil
+end
+
+-- Where that button is, while it shows: for what must keep clear of it.
+function Placed.rebuild(): HudLayout.Rect?
+	if not Placed.rebuildShown() then
+		return nil
+	end
+	local size, compact = Viewport.size(), Viewport.compact()
+	local button = HudLayout.of(compact).rebuild
+	return HudLayout.overBar(compact, { width = size.X, height = size.Y }, button.width, button.height)
+end
+
 -- Where a pointer at the edge of the screen may go now, in design pixels: see EdgeAim.clearOf. Every pointer there asks
 -- this, so that they all keep clear of the same things: anything new that opens over the HUD goes in `up` here. `taken`
 -- has the pointers that go first.

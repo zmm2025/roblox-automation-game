@@ -56,6 +56,8 @@ local function start(): any
 		jump = nil,
 		-- Where the picker of a Sorter's or a Cargo Tube's choices is, while it is open.
 		picker = nil,
+		-- Where the button that builds a floor again is, while it shows.
+		rebuild = nil,
 		-- Where a notice is, while one is up.
 		notice = nil,
 		panel = nil,
@@ -304,6 +306,9 @@ local function start(): any
 		picker = function()
 			return self.picker
 		end,
+		rebuild = function()
+			return self.rebuild
+		end,
 		pickerKind = function()
 			return if self.picker then "sorter" else nil
 		end,
@@ -453,6 +458,7 @@ local function start(): any
 	end
 	load("src/client/build/Inspect").start()
 	self.watch(0.1)
+	self.load = load
 	return self
 end
 
@@ -838,6 +844,62 @@ describe("The inspect card in build mode, for a machine only pointed at", functi
 			end
 		end
 		expect(shown > 300).toBe(true)
+	end)
+
+	it("keeps off the button that builds a floor again, for a building pointed at or picked", function()
+		for _, screen in
+			{
+				{ compact = true, touch = true, size = { X = 741, Y = 417 }, card = { X = 210, Y = 80 } },
+				{ compact = false, touch = false, size = SCREEN, card = CARD },
+			} :: { any }
+		do
+			local game = building()
+			local HudLayout = game.load("src/client/ui/HudLayout")
+			game.store.inputMode(if screen.touch then "touch" else "mouse")
+			game.compact, game.screen, game.size = screen.compact, screen.size, screen.card
+			if screen.touch then
+				game.jump = { left = 636, top = 317, width = 78, height = 78 }
+			end
+			local width, height = screen.size.X, screen.size.Y
+			local look = HudLayout.of(screen.compact).rebuild
+			local button =
+				HudLayout.overBar(screen.compact, { width = width, height = height }, look.width, look.height)
+			game.rebuild = button
+			-- Forges all round it.
+			for x = 0, 8, 2 do
+				for z = 10, 18, 2 do
+					game.place("forge", x, z)
+				end
+			end
+			game.watch(0.1)
+			local function isOver(): boolean
+				local left, top, right, bottom = game.cardAt()
+				return left < button.right and right > button.left and top < button.bottom and bottom > button.top
+			end
+			local shown = 0
+			for x = button.left - 260, button.right + 40, 17 do
+				for y = button.top - 160, button.bottom + 20, 12 do
+					game.point({ x, y })
+					if game.watch(FRAME * 3) == "Forge" then
+						shown += 1
+						if isOver() then
+							error(`the card of a building at {x},{y} is over the button`)
+						end
+					end
+				end
+			end
+			expect(shown > 200).toBe(true)
+			game.store.buildTarget({ id = game.forge })
+			expect(game.watch(1)).toBe("Forge")
+			expect(isOver()).toBe(false)
+			expect(game.isAside()).toBe(false)
+			if screen.touch then
+				-- With no room left but over the build bar, it steps aside rather than take the bar's presses.
+				game.rebuild = { left = 0, top = 60, right = width, bottom = button.bottom }
+				game.watch(1)
+				expect(game.isAside()).toBe(true)
+			end
+		end
 	end)
 
 	it("steps aside on a phone rather than go over the build bar, while a notice is over the picker", function()

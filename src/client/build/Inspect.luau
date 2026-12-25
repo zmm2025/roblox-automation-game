@@ -87,7 +87,8 @@ local offer = Vide.source(nil :: UpgradeOffer.Offer?)
 local paused = Vide.source(nil :: boolean?)
 -- While building on a phone, the part card steps aside when there is no room for both it and a find or a reward in the
 -- notices' column, or a banner, which matter more and are gone in a few seconds, or a picker's choices. A picked
--- building's does too where a notice over its picker leaves it only a place over the build bar or other buttons.
+-- building's does too where a notice over its picker, or the button that builds a floor again, leaves it only a place
+-- over the build bar or other buttons.
 local aside = Vide.source(false)
 local frame: Frame? = nil
 
@@ -557,8 +558,10 @@ local function hudNow(): CardSpot.Hud
 		then { left = jump.left, top = jump.top, right = jump.left + jump.width, bottom = jump.top + jump.height }
 		else nil
 	local extra = {}
-	if newCard then
-		table.insert(extra, newCard)
+	for _, one in { newCard, Placed.rebuild() } :: { CardSpot.Rect? } do
+		if one then
+			table.insert(extra, one)
+		end
 	end
 	-- The hammer, or Done by touch, and what is round it.
 	for _, button in
@@ -644,7 +647,13 @@ local function place(subject: Subject, held: boolean)
 		if hud.compact then
 			local at = { left = spot.left, top = spot.top, right = spot.left + size.x, bottom = spot.top + size.y }
 			local banner = if Store.banner() then hud.placed.banner else nil
-			for _, one in { Lane.newCard(Viewport.size(), true), banner, hud.picker } :: { CardSpot.Rect? } do
+			local rebuild = Placed.rebuild()
+			-- With the longest goals on the quest cards, the button that builds a floor again leaves a tall card only a
+			-- place over the build bar.
+			local bar = if rebuild then hud.placed.bar else nil
+			for _, one in
+				{ Lane.newCard(Viewport.size(), true), banner, hud.picker, rebuild, bar } :: { CardSpot.Rect? }
+			do
 				over = over or (one ~= nil and HudLayout.overlaps(at, one))
 			end
 		end
