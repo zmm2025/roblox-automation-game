@@ -88,6 +88,7 @@ export type Flow = typeof(setmetatable(
 		memory: { [string]: Line },
 		-- How much work that was: one for each node in each round.
 		effort: number,
+		pause: () -> (),
 	},
 	Flow
 ))
@@ -117,8 +118,8 @@ type Building = {
 }
 
 -- A copy of what is on a plot. `recipes` has the boosted recipes unlocked, by id. A building's id is what it is on the
--- plot.
-function Flow.new(view: Placement.View, recipes: { [string]: boolean }?): Flow
+-- plot. `pause` is called every few milliseconds of working something out, and may yield.
+function Flow.new(view: Placement.View, recipes: { [string]: boolean }?, pause: (() -> ())?): Flow
 	local plot = Model.newPlot(view.catalog, 0)
 	Model.openFloors(plot, view.floors)
 	for id in recipes or {} :: { [string]: boolean } do
@@ -134,6 +135,7 @@ function Flow.new(view: Placement.View, recipes: { [string]: boolean }?): Flow
 		now = { lines = {}, nodes = {}, edges = {}, speed = 0, earned = 0 },
 		memory = {},
 		effort = 0,
+		pause = pause or function() end,
 	}, Flow)
 	for floor = 1, view.floors do
 		local cells = view.grid[floor]
@@ -649,6 +651,7 @@ local function run(self: Flow, line: Line, speed: number): Line
 			line.earned = total / COUNTED
 			total = 0
 			self.effort += COUNTED * #line.nodes
+			self.pause()
 			if math.abs(line.earned - before) <= line.earned * STEADY then
 				break
 			end
@@ -667,7 +670,9 @@ end
 
 -- Works out the flows of what is on the copy now. Returns the cash it earns a tick.
 function Flow.solve(self: Flow): number
+	self.pause()
 	local lines = connect(self)
+	self.pause()
 	local speed = 1000
 	for index, line in lines do
 		if line.hasPower then

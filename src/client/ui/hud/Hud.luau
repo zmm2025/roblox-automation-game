@@ -430,7 +430,7 @@ local function Layout(compact: boolean): any
 			end,
 			AnchorPoint = Vector2.new(0.5, 1),
 			Position = overBar,
-			Size = UDim2.fromOffset(if compact then 240 else 360, if compact then 46 else 66),
+			Size = UDim2.fromOffset(if compact then 256 else 360, if compact then 46 else 66),
 			onActivated = BuildMode.rebuild,
 		}),
 

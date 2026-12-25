@@ -270,7 +270,7 @@ function Blueprints.rebuild(plot: Plot, saved: Saved, floor: number, cash: numbe
 		return result
 	end
 
-	local flow = Flow.new(view, plot.recipes)
+	local flow = Flow.new(view, plot.recipes, pause)
 	-- What is there now. The plot may change while this is being worked out.
 	local before: { number } = {}
 	for id in flow.plot.byId do
@@ -508,9 +508,6 @@ function Blueprints.rebuild(plot: Plot, saved: Saved, floor: number, cash: numbe
 				end
 			end
 		end
-		if pause then
-			pause()
-		end
 		flow:solve()
 		while true do
 			local isOther = false
@@ -579,6 +576,7 @@ function Blueprints.rebuild(plot: Plot, saved: Saved, floor: number, cash: numbe
 		local some: { Step } = {}
 		for _, group in groups do
 			for _, step in group do
+				flow.pause()
 				if take(step) then
 					table.insert(some, step)
 				end
@@ -635,6 +633,7 @@ function Blueprints.rebuild(plot: Plot, saved: Saved, floor: number, cash: numbe
 		local dear: Step? = nil
 		for _, step in steps do
 			if not done[step] and not held[step] then
+				flow.pause()
 				local isDone, price = take(step)
 				if isDone then
 					table.insert(reach, step)
@@ -653,6 +652,7 @@ function Blueprints.rebuild(plot: Plot, saved: Saved, floor: number, cash: numbe
 		local was = result.price
 		local rest: { Step } = {}
 		for _, step in steps do
+			flow.pause()
 			if not done[step] and take(step, true) then
 				table.insert(rest, step)
 			end
