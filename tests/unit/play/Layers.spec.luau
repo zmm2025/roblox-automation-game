@@ -249,8 +249,8 @@ describe("the Recore", function()
 
 		local recoreService = server(session, "play/RecoreService")
 		dataOf(session, player).wallet.cash = 0
-		local reason = recoreService.rebuild(player, 1)
-		expect(reason == "CannotAfford" or reason == "Ok").toBe(true)
+		-- It says how much is missing for the Drill.
+		expect(pack(recoreService.rebuild(player, 1))).toEqual(pack("CannotAfford", 0, Prices.place("drill", 1, 0)))
 		server(session, "play/EconomyService").giveCash(player, 100_000)
 		local net = player.client("build/net/Client")
 		net.RebuildFloor.fire({ floor = 1 })
@@ -288,7 +288,7 @@ describe("the Recore", function()
 			return original(content)
 		end
 		local saved = { { { typeId = "drill", floor = 1, x = third.x, z = third.z, rot = 2 } } }
-		local plan = simService.planRebuild(plotIndex, saved, 1, dataOf(session, player).upgrades, nil)
+		local plan = simService.planRebuild(plotIndex, saved, 1, dataOf(session, player).upgrades, {}, nil)
 		sim.new = original
 		expect(#plan.commands).toBe(1)
 		expect(plan.price).toBe(Prices.place("drill", 1, 2))

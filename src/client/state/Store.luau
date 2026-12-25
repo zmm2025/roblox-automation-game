@@ -44,8 +44,16 @@ export type BuildTarget = {
 export type RecoreState = { count: number, cleared: number, ready: boolean, beacon: number }
 
 -- What it would take to build a floor again from its blueprint: the price of what can be paid for now, how many changes
--- that is, and what would be left after it.
-export type Rebuild = { floor: number, price: number, changes: number, left: number }
+-- that is, and what would be left after it. With no changes, `next` is the price of the next part of it, or `waitsFor` the
+-- floor that has to be built again first.
+export type Rebuild = {
+	floor: number,
+	price: number,
+	changes: number,
+	left: number,
+	next: number?,
+	waitsFor: number?,
+}
 
 -- What generators add to the factory's speed, and the most they can, in permille.
 export type Power = { boost: number, max: number }
@@ -263,6 +271,8 @@ local Store = {
 	tracks = source({} :: { [string]: number }),
 	-- The boosted recipes unlocked.
 	recipes = source({} :: { [string]: boolean }),
+	-- How many times as often as usual Hyper Veins come.
+	veinRate = source(1),
 	recore = source({ count = 0, cleared = 0, ready = false, beacon = 0 } :: RecoreState),
 	-- The floor the player stands on's blueprint, while there's something to rebuild.
 	rebuild = source(nil :: Rebuild?),
@@ -386,6 +396,8 @@ function Store.setRebuild(rebuild: Rebuild?)
 				or before.price ~= rebuild.price
 				or before.changes ~= rebuild.changes
 				or before.left ~= rebuild.left
+				or before.next ~= rebuild.next
+				or before.waitsFor ~= rebuild.waitsFor
 			)
 		)
 	then

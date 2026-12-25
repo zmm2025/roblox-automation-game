@@ -42,6 +42,18 @@ export type State = {
 	beacon: number,
 }
 
+-- What a player has, by what quests unlock. Part of what a State has, and the level of each upgrade.
+export type Had = {
+	buildings: { [string]: boolean },
+	tiers: { [string]: number },
+	tracks: { [string]: number },
+	recipes: { [string]: boolean },
+	upgrades: { [string]: number },
+	codexLuck: boolean,
+	veinRate: number,
+	beacon: number,
+}
+
 export type Active = {
 	layer: number,
 	number: number,
@@ -134,6 +146,47 @@ function Progress.unlocksOf(quest: Quest, recores: number): { Quests.Unlock }
 		end
 	end
 	return list
+end
+
+-- Whether a player doesn't have something a quest unlocks. A Recore keeps most of it, and those quests come again. The
+-- layer under the one being worked on is always new, as a Recore shuts it, and so is the Recore that opens one.
+local function isNew(entry: Quests.Unlock, had: Had): boolean
+	if entry.kind == "building" then
+		return not had.buildings[entry.id]
+	elseif entry.kind == "tier" then
+		return entry.tier > (had.tiers[entry.id] or 1)
+	elseif entry.kind == "track" then
+		return entry.level > (had.tracks[entry.id] or 1)
+	elseif entry.kind == "upgrade" then
+		return entry.level > (had.upgrades[entry.id] or 1)
+	elseif entry.kind == "recipe" then
+		return not had.recipes[entry.id]
+	elseif entry.kind == "codexLuck" then
+		return not had.codexLuck
+	elseif entry.kind == "hyperVein" then
+		return entry.rate > had.veinRate
+	elseif entry.kind == "finale" then
+		return had.beacon == 0
+	end
+	return true
+end
+
+-- What a quest unlocks that the player doesn't have yet: what to say it unlocks. When it is nothing, the quest gives only
+-- its Sparks. Clients use this for what they show.
+function Progress.newUnlocks(quest: Quest, recores: number, had: Had): { Quests.Unlock }
+	local list: { Quests.Unlock } = {}
+	for _, entry in Progress.unlocksOf(quest, recores) do
+		if isNew(entry, had) then
+			table.insert(list, entry)
+		end
+	end
+	return list
+end
+
+-- The Sparks a quest pays.
+function Progress.sparksOf(layer: number, number: number): number
+	local sparks = Content.tuning.sparks
+	return if number == #questsOf(layer) then sparks.lastQuestOfLayer else sparks.quest
 end
 
 -- The quest being worked on, or nil when the deepest layer has none left.
@@ -366,7 +419,6 @@ function Progress.claim(state: State): { Event }
 	end
 	local sparks = Content.tuning.sparks
 	local hadBeacon = state.beacon > 0
-	local isLast = active.number == #questsOf(active.layer)
 	local layer = state.layers[active.layer]
 	layer.quest += 1
 	layer.sold = 0
@@ -376,7 +428,7 @@ function Progress.claim(state: State): { Event }
 		kind = "QuestComplete",
 		layer = active.layer,
 		quest = active.number,
-		sparks = if isLast then sparks.lastQuestOfLayer else sparks.quest,
+		sparks = Progress.sparksOf(active.layer, active.number),
 		unlocks = active.unlocks,
 	})
 	local ready = Progress.readyLayer(state)
