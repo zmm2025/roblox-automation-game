@@ -2,7 +2,8 @@
 -- How big words floating in the world are drawn, how they keep off each other and off the HUD, and which of them get
 -- their words. A label is sized in studs, so it shrinks with distance: never below a height that can be read, and never
 -- above a height that would crowd the view when the camera is close. Where two would overlap on the screen, the less
--- important one moves up out of the way. One that would sit under the HUD's top strip or the cash is not drawn. And
+-- important one moves up out of the way. One that would sit under the HUD is not drawn, save a button that the player
+-- needs, which slides clear of it. And
 -- only the few status badges nearest the camera, and the one under the pointer, are drawn with their words: the rest
 -- are an icon. Pure, so the tests run it under Lune.
 
@@ -38,6 +39,14 @@ LabelLayout.POINTER_REACH = 1.6
 LabelLayout.MOST_LIFT = 4
 -- Room left between two labels, in pixels.
 LabelLayout.GAP = 3
+-- The furthest a button slides to be clear of the HUD, in its own widths, and how much further than that it may be once
+-- it has slid, so that it doesn't blink at the very edge.
+LabelLayout.MOST_SLIDE = 1.5
+LabelLayout.SLIDE_SLACK = 0.1
+-- Room left between it and the HUD, in pixels: both have an outline.
+LabelLayout.SLIDE_GAP = 6
+-- How much nearer another way out has to be, in its own widths, before it changes over to it.
+LabelLayout.KEEP_WAY = 0.35
 
 -- How big a label `wide` by `high` studs is on the screen, in pixels, `depth` studs in front of a camera with a
 -- vertical field of view in degrees and a viewport `screenHeight` pixels high. It grows as it goes, if it must, to be
@@ -97,6 +106,87 @@ end
 -- stray HUD pill, so it waits until it is wholly on screen.
 function LabelLayout.cutAtBottom(rect: Rect, screenHeight: number): boolean
 	return rect.y + rect.height / 2 > screenHeight and rect.y - rect.height / 2 < screenHeight
+end
+
+-- How far something is moved on the screen, in pixels: right and down.
+export type Slide = { x: number, y: number }
+
+-- How far a button in the world slides to be clear of the HUD's areas: sideways or up, or both, by the least it can,
+-- wholly on the `screen`, and down only where there is no other way, as under the cards at the top. Zero where it is clear already, and nil where it would have to go too far. `before` is what
+-- this gave a moment ago. It stays on the side it went to until the other is clearly nearer, so that it doesn't hop from
+-- one side of a HUD button to the other as the camera moves a little.
+function LabelLayout.slide(rect: Rect, areas: { Area }, screen: Area, before: Slide?): Slide?
+	local gap = LabelLayout.SLIDE_GAP
+	local halfWide, halfHigh = rect.width / 2, rect.height / 2
+	-- Where its middle can't be.
+	local blocks: { Area } = {}
+	for _, area in areas do
+		table.insert(blocks, {
+			left = area.left - halfWide - gap,
+			top = area.top - halfHigh - gap,
+			right = area.right + halfWide + gap,
+			bottom = area.bottom + halfHigh + gap,
+		})
+	end
+	local function blocked(x: number, y: number): boolean
+		for _, block in blocks do
+			if x > block.left and x < block.right and y > block.top and y < block.bottom then
+				return true
+			end
+		end
+		return false
+	end
+	if not blocked(rect.x, rect.y) and not LabelLayout.cutAtBottom(rect, screen.bottom) then
+		return { x = 0, y = 0 }
+	end
+
+	-- The nearest place is straight across or up from where it is, or at a corner between two edges.
+	local left, right = screen.left + halfWide + gap, screen.right - halfWide - gap
+	local top, bottom = screen.top + halfHigh + gap, screen.bottom - halfHigh - gap
+	local across, upright = { rect.x, left, right }, { rect.y, top, bottom }
+	for _, block in blocks do
+		table.insert(across, block.left)
+		table.insert(across, block.right)
+		table.insert(upright, block.top)
+		table.insert(upright, block.bottom)
+	end
+	local most = (LabelLayout.MOST_SLIDE + (if before then LabelLayout.SLIDE_SLACK else 0)) * rect.width
+	local best: Slide?, bestFar = nil, math.huge
+	local down: Slide?, downFar = nil, math.huge
+	local kept: Slide?, keptFar, keptApart = nil, math.huge, math.huge
+	for _, x in across do
+		if x < left or x > right then
+			continue
+		end
+		for _, y in upright do
+			local slide = { x = x - rect.x, y = y - rect.y }
+			local far = math.sqrt(slide.x ^ 2 + slide.y ^ 2)
+			if y < top or y > bottom or far > most or blocked(x, y) then
+				continue
+			end
+			if y > rect.y and far < downFar then
+				down, downFar = slide, far
+			elseif y <= rect.y and far < bestFar then
+				best, bestFar = slide, far
+			end
+			if before then
+				local apart = math.sqrt((slide.x - before.x) ^ 2 + (slide.y - before.y) ^ 2)
+				if apart < keptApart then
+					kept, keptFar, keptApart = slide, far, apart
+				end
+			end
+		end
+	end
+	if best == nil then
+		best, bestFar = down, downFar
+	end
+	return if kept and keptFar <= bestFar + LabelLayout.KEEP_WAY * rect.width then kept else best
+end
+
+-- The least height, in pixels, of a button that a thumb has to hit: `thumb` while the player is within `near` studs of
+-- it, then less and less to `least` at `far` studs, so that it doesn't jump in size as they walk.
+function LabelLayout.leastFor(away: number, thumb: number, least: number, near: number, far: number): number
+	return thumb + (least - thumb) * math.clamp((away - near) / (far - near), 0, 1)
 end
 
 export type Badge = {

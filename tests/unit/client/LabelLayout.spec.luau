@@ -180,3 +180,108 @@ describe("LabelLayout.stack", function()
 		expect(lifts).toEqual({ 0, 1, 2 })
 	end)
 end)
+
+describe("LabelLayout.slide", function()
+	local SCREEN = { left = 0, top = 0, right = 667, bottom = 375 }
+	-- A button of the HUD in the middle of the screen.
+	local AREA = { left = 300, top = 150, right = 360, bottom = 210 }
+
+	local function at(x: number, y: number): LabelLayout.Rect
+		return { x = x, y = y, width = 120, height = 45, priority = 1 }
+	end
+
+	local function moved(rect: LabelLayout.Rect, slide: LabelLayout.Slide): LabelLayout.Rect
+		local other = table.clone(rect)
+		other.x += slide.x
+		other.y += slide.y
+		return other
+	end
+
+	it("leaves a button that is clear where it is", function()
+		expect(LabelLayout.slide(at(100, 100), { AREA }, SCREEN)).toEqual({ x = 0, y = 0 })
+	end)
+
+	it("moves one under the HUD by the least that is needed, sideways or up", function()
+		local gap = LabelLayout.SLIDE_GAP
+		-- Over the right of it, and over the top of it.
+		expect(LabelLayout.slide(at(400, 180), { AREA }, SCREEN)).toEqual({ x = 20 + gap, y = 0 })
+		expect(LabelLayout.slide(at(330, 135), { AREA }, SCREEN)).toEqual({ x = 0, y = -(7.5 + gap) })
+	end)
+
+	it("moves one down only when there is no other way", function()
+		local gap = LabelLayout.SLIDE_GAP
+		local strip = { left = 0, top = 0, right = 667, bottom = 60 }
+		expect(LabelLayout.slide(at(330, 70), { strip }, SCREEN)).toEqual({ x = 0, y = 12.5 + gap })
+		-- Far further to the side than down, and still to the side.
+		local card = { left = 300, top = 0, right = 667, bottom = 60 }
+		expect(LabelLayout.slide(at(330, 70), { card }, SCREEN)).toEqual({ x = -(90 + gap), y = 0 })
+	end)
+
+	it("keeps it clear of everything and on the screen, wherever it starts, within one and a half widths", function()
+		local areas = {
+			AREA,
+			{ left = 365, top = 140, right = 470, bottom = 200 },
+			{ left = 540, top = 230, right = 660, bottom = 370 },
+			{ left = 0, top = 0, right = 667, bottom = 40 },
+		}
+		local slides, whole = 0, { left = 0, top = 0, right = 667, bottom = 375 }
+		for x = 0, 660, 15 do
+			for y = 0, 370, 15 do
+				local rect = at(x, y)
+				local slide = LabelLayout.slide(rect, areas, SCREEN)
+				if slide == nil then
+					error(`none at {x}, {y}`)
+				elseif slide.x ~= 0 or slide.y ~= 0 then
+					slides += 1
+					local after = moved(rect, slide)
+					expect(LabelLayout.covered(after, areas)).toBe(false)
+					expect(after.x - 60 >= 0 and after.x + 60 <= 667).toBe(true)
+					expect(after.y - 22.5 >= 0 and after.y + 22.5 <= 375).toBe(true)
+					expect(math.sqrt(slide.x ^ 2 + slide.y ^ 2) <= 1.5 * 120).toBe(true)
+				end
+			end
+		end
+		expect(slides > 100).toBe(true)
+		expect(LabelLayout.slide(at(330, 180), { whole }, SCREEN)).toBe(nil)
+	end)
+
+	it("gives none where it would have to go further", function()
+		local wall = { left = 100, top = 0, right = 600, bottom = 375 }
+		expect(LabelLayout.slide(at(350, 180), { wall }, SCREEN)).toBe(nil)
+	end)
+
+	it("doesn't hop between two sides as the camera sways", function()
+		-- Tall, so that the ways out are left and right, as far as each other from the middle of it.
+		local tall = { left = 300, top = 20, right = 360, bottom = 370 }
+		local sides, before = 0, nil :: LabelLayout.Slide?
+		for step = 0, 200 do
+			local slide = LabelLayout.slide(at(330 + 12 * math.sin(step / 5), 180), { tall }, SCREEN, before)
+			assert(slide, "it was hidden")
+			if before and (before.x > 0) ~= (slide.x > 0) then
+				sides += 1
+			end
+			before = slide
+		end
+		expect(sides).toBe(0)
+		-- Carried far enough, it does change over: once.
+		local last = LabelLayout.slide(at(330 + 40, 180), { tall }, SCREEN, { x = -96, y = 0 })
+		expect(last).toEqual({ x = 360 + 60 + LabelLayout.SLIDE_GAP - 370, y = 0 })
+	end)
+
+	it("doesn't blink at the furthest it goes", function()
+		local wall = { left = 0, top = 0, right = 400, bottom = 375 }
+		-- It has to get to 466, and 180 is the furthest it goes to begin with.
+		expect(LabelLayout.slide(at(285, 180), { wall }, SCREEN)).toBe(nil)
+		expect(LabelLayout.slide(at(285, 180), { wall }, SCREEN, { x = 179, y = 0 })).toEqual({ x = 181, y = 0 })
+	end)
+end)
+
+describe("LabelLayout.leastFor", function()
+	it("is a thumb's height near by, and less and less further off", function()
+		expect(LabelLayout.leastFor(0, 45, 26, 24, 60)).toBe(45)
+		expect(LabelLayout.leastFor(24, 45, 26, 24, 60)).toBe(45)
+		expect(LabelLayout.leastFor(42, 45, 26, 24, 60)).toBe(35.5)
+		expect(LabelLayout.leastFor(60, 45, 26, 24, 60)).toBe(26)
+		expect(LabelLayout.leastFor(500, 45, 26, 24, 60)).toBe(26)
+	end)
+end)

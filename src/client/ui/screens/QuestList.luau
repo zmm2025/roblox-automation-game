@@ -1,7 +1,7 @@
 --!strict
 --# selene: allow(mixed_table)
--- A layer's Core Quests, in the order they come: each as a row of icons and numbers, not sentences. Those done are
--- ticked, the one under way is lit with how far along it is, and those to come show what they ask for and what they
+-- A layer's Core Quests, in the order they come: each a row with a big picture and a few words of what it asks for on the
+-- left, and what it gives on the right, one under another. Those done are ticked, the one under way is lit with how far along it is, and those to come show what they ask for and what they
 -- unlock that is new, or else their Sparks. Arrows at the top go to the other layers that are open. Opened from the count on the Core Quest card and from
 -- the meter under the layer buttons (Store.openQuests).
 
@@ -11,6 +11,7 @@ local Content = require(ReplicatedStorage.Shared.content.Content)
 local Had = require("../../state/Had")
 local Icon = require("../components/Icon")
 local Label = require("../components/Label")
+local Measure = require("../Measure")
 local New = require("../New")
 local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
 local Pressable = require("../components/Pressable")
@@ -27,28 +28,34 @@ local Viewport = require("../Viewport")
 local Wording = require("../Wording")
 
 local REGULAR = {
-	row = 56,
-	gap = 6,
-	icon = 40,
-	text = 22,
-	small = 17,
-	badge = 34,
+	row = 74,
+	gap = 8,
+	icon = 56,
+	text = 24,
+	small = 18,
+	badge = 36,
+	bar = 24,
 	arrow = 44,
 	head = 48,
-	reward = 34,
+	reward = 46,
+	well = 58,
+	inset = 14,
 	pad = 18,
 	top = 8,
 }
 local COMPACT = {
-	row = 36,
-	gap = 4,
-	icon = 26,
-	text = 15,
+	row = 48,
+	gap = 5,
+	icon = 36,
+	text = 16,
 	small = 13,
-	badge = 22,
+	badge = 24,
+	bar = 16,
 	arrow = 30,
 	head = 32,
-	reward = 22,
+	reward = 30,
+	well = 38,
+	inset = 8,
 	pad = 10,
 	top = 6,
 }
@@ -58,16 +65,6 @@ type State = "done" | "now" | "later"
 -- What a goal asks for: its item's icon, a gem for any gem, or the building a `have` goal counts.
 local function goalIcon(goal: any): string
 	return goal.item or goal.id or (if goal.tag == "gem" then "gem" else goal.tag)
-end
-
--- How many a goal asks for, and at what Level for a `have` goal that says one.
-local function goalCount(goal: any): string
-	local count = NumberFormat.commas(goal.count)
-	local tier = if goal.tier then (Strings.tiers :: any)[goal.tier] else nil
-	local words = Strings.questList
-	return if tier
-		then Text.fill(words.countTier, { count = count, tier = tier })
-		else Text.fill(words.count, { count = count })
 end
 
 -- The icons of what a quest unlocks that is new: the layer under, or the Recore while that layer stays shut. One that is
@@ -142,78 +139,54 @@ return function(): any
 		local state: State = stateOf(layer, number)
 		local order = Store.order()
 		-- One goal a quest. It asks for less on a layer cleared before a Recore.
-		local goals = { Progress.goalOf(layer, number, Store.recore().cleared) }
+		local goal = Progress.goalOf(layer, number, Store.recore().cleared)
 		local fill = if state == "now"
 			then Theme.fills.gold
 			elseif state == "done" then Theme.fills.panelDeep
 			else Theme.fills.panel
 		local textColor = if state == "done" then Theme.colors.muted else Theme.colors.white
-		local children: { any } = {
-			New("UIPadding")({
-				PaddingLeft = UDim.new(0, layout.gap * 2),
-				PaddingRight = UDim.new(0, layout.gap * 2),
-			}),
+		local isOn = state == "now" and order ~= nil and not order.ready and not order.recore
+		-- Where the words start: past the number and the picture.
+		local left = layout.inset + layout.badge + layout.gap + layout.icon + layout.gap
+		local icons = rewardIcons(layer, quest, state)
+		local spaces = layout.gap * 2 + math.max(#icons - 1, 0) * layout.gap
+		-- How wide what it gives is, its arrow included: icons in a well, or the Sparks' icon and how many.
+		local sparks =
+			Text.fill(Strings.questList.sparks, { count = NumberFormat.commas(Progress.sparksOf(layer, number)) })
+		local wellWidth = spaces
+			+ math.max(#icons, 1) * layout.reward
+			+ (if #icons == 0 then Measure.text(sparks, layout.text) + 4 else 0)
+		local right = layout.inset + layout.arrow * 0.6 + layout.gap + wellWidth
+
+		local words: Frame = New("Frame")({
+			Name = "Goal",
+			BackgroundTransparency = 1,
+			Position = UDim2.fromOffset(left, 0),
+			Size = UDim2.new(1, -left - right - layout.gap, 1, 0),
 			New("UIListLayout")({
-				FillDirection = Enum.FillDirection.Horizontal,
 				VerticalAlignment = Enum.VerticalAlignment.Center,
-				Padding = UDim.new(0, layout.gap * 2),
+				Padding = UDim.new(0, layout.gap),
 				SortOrder = Enum.SortOrder.LayoutOrder,
 			}),
-			-- Its number, or a tick once it's done.
-			New("Frame")({
-				Name = "Number",
-				Size = UDim2.fromOffset(layout.badge, layout.badge),
-				BackgroundColor3 = Theme.colors.white,
+			-- A line of words has room over its letters. The bar gets as much under it, so that what is drawn is in the middle.
+			if isOn then New("UIPadding")({ PaddingBottom = UDim.new(0, layout.text // 4) }) else nil,
+			Label({
+				Text = Wording.goal(goal),
+				size = layout.text,
+				color = textColor,
+				-- Never cut: smaller where the words would run into what it gives.
+				fit = true,
+				Size = UDim2.new(1, 0, 0, layout.text + 4),
+				TextXAlignment = Enum.TextXAlignment.Left,
 				LayoutOrder = 1,
-				Shape.corner(Theme.radius.round),
-				Shape.fill(if state == "done" then Theme.fills.green else Theme.fills.panelDeep),
-				Shape.outline(Theme.stroke.thin),
-				if state == "done"
-					then Icon({
-						name = "check",
-						size = layout.badge * 0.8,
-						AnchorPoint = Vector2.new(0.5, 0.5),
-						Position = UDim2.fromScale(0.5, 0.5),
-					})
-					else Label({ Text = tostring(number), size = layout.small, Size = UDim2.fromScale(1, 1) }),
+				New("UITextSizeConstraint")({ MaxTextSize = layout.text }),
 			}),
-		}
-		-- What it asks for: each goal's icon and count.
-		for index, goal in goals do
-			table.insert(
-				children,
-				New("Frame")({
-					Name = "Goal",
-					BackgroundTransparency = 1,
-					AutomaticSize = Enum.AutomaticSize.X,
-					Size = UDim2.fromOffset(0, layout.row - 8),
-					LayoutOrder = 1 + index,
-					New("UIListLayout")({
-						FillDirection = Enum.FillDirection.Horizontal,
-						VerticalAlignment = Enum.VerticalAlignment.Center,
-						Padding = UDim.new(0, 4),
-						SortOrder = Enum.SortOrder.LayoutOrder,
-					}),
-					Icon({ name = goalIcon(goal), size = layout.icon, LayoutOrder = 1 }),
-					Label({
-						Text = goalCount(goal),
-						size = layout.text,
-						color = textColor,
-						AutomaticSize = Enum.AutomaticSize.X,
-						Size = UDim2.fromScale(0, 1),
-						LayoutOrder = 2,
-					}),
-				})
-			)
-		end
-		-- How far along the one under way is.
-		if state == "now" and order and not order.ready and not order.recore then
-			table.insert(
-				children,
-				ProgressBar({
+			-- How far along the one under way is.
+			if isOn
+				then ProgressBar({
 					Name = "Progress",
-					Size = UDim2.fromOffset(layout.row * 2.6, layout.row * 0.5),
-					LayoutOrder = 20,
+					Size = UDim2.new(1, 0, 0, layout.bar),
+					LayoutOrder = 2,
 					textSize = layout.small,
 					fill = Theme.fills.green,
 					progress = function()
@@ -231,61 +204,88 @@ return function(): any
 						})
 					end,
 				})
-			)
-		end
-		-- What it unlocks, after an arrow, or the Sparks it pays when that is nothing new.
-		table.insert(
-			children,
-			Icon({
-				name = "next",
-				size = layout.reward * 0.7,
-				LayoutOrder = 30,
-				color = textColor,
-			})
-		)
-		local icons = rewardIcons(layer, quest, state)
+				else nil,
+		})
+
+		local gives: { any } = {}
 		for index, icon in icons do
-			table.insert(children, Icon({ name = icon, size = layout.reward, LayoutOrder = 30 + index }))
+			table.insert(gives, Icon({ name = icon, size = layout.reward, LayoutOrder = index }))
 		end
 		if #icons == 0 then
+			table.insert(gives, Icon({ name = "sparks", size = layout.reward, LayoutOrder = 1 }))
 			table.insert(
-				children,
-				New("Frame")({
-					Name = "Sparks",
-					BackgroundTransparency = 1,
+				gives,
+				Label({
+					Text = sparks,
+					size = layout.text,
+					color = textColor,
 					AutomaticSize = Enum.AutomaticSize.X,
-					Size = UDim2.fromOffset(0, layout.row - 8),
-					LayoutOrder = 31,
-					New("UIListLayout")({
-						FillDirection = Enum.FillDirection.Horizontal,
-						VerticalAlignment = Enum.VerticalAlignment.Center,
-						Padding = UDim.new(0, 4),
-						SortOrder = Enum.SortOrder.LayoutOrder,
-					}),
-					Icon({ name = "sparks", size = layout.reward, LayoutOrder = 1 }),
-					Label({
-						Text = Text.fill(
-							Strings.questList.sparks,
-							{ count = NumberFormat.commas(Progress.sparksOf(layer, number)) }
-						),
-						size = layout.text,
-						color = textColor,
-						AutomaticSize = Enum.AutomaticSize.X,
-						Size = UDim2.fromScale(0, 1),
-						LayoutOrder = 2,
-					}),
+					Size = UDim2.fromScale(0, 1),
+					LayoutOrder = 2,
 				})
 			)
 		end
+
 		return New("Frame")({
 			Name = `Quest{number}`,
 			LayoutOrder = number,
 			Size = UDim2.new(1, 0, 0, layout.row),
 			BackgroundColor3 = Theme.colors.white,
-			Shape.corner(layout.row * 0.3),
+			Shape.corner(layout.row * 0.25),
 			Shape.fill(fill),
 			Shape.outline(Theme.stroke.thin),
-			children,
+			-- Its number, or a tick once it's done.
+			New("Frame")({
+				Name = "Number",
+				AnchorPoint = Vector2.new(0, 0.5),
+				Position = UDim2.new(0, layout.inset, 0.5, 0),
+				Size = UDim2.fromOffset(layout.badge, layout.badge),
+				BackgroundColor3 = Theme.colors.white,
+				Shape.corner(Theme.radius.round),
+				Shape.fill(if state == "done" then Theme.fills.green else Theme.fills.panelDeep),
+				Shape.outline(Theme.stroke.thin),
+				if state == "done"
+					then Icon({
+						name = "check",
+						size = layout.badge * 0.8,
+						AnchorPoint = Vector2.new(0.5, 0.5),
+						Position = UDim2.fromScale(0.5, 0.5),
+					})
+					else Label({ Text = tostring(number), size = layout.small, Size = UDim2.fromScale(1, 1) }),
+			}),
+			Icon({
+				name = goalIcon(goal),
+				size = layout.icon,
+				AnchorPoint = Vector2.new(0, 0.5),
+				Position = UDim2.new(0, layout.inset + layout.badge + layout.gap, 0.5, 0),
+			}),
+			words,
+			-- What it unlocks, after an arrow, or the Sparks it pays when that is nothing new.
+			Icon({
+				name = "next",
+				size = layout.arrow * 0.6,
+				color = textColor,
+				AnchorPoint = Vector2.new(1, 0.5),
+				Position = UDim2.new(1, -layout.inset - wellWidth - layout.gap, 0.5, 0),
+			}),
+			New("Frame")({
+				Name = "Gives",
+				AnchorPoint = Vector2.new(1, 0.5),
+				Position = UDim2.new(1, -layout.inset, 0.5, 0),
+				Size = UDim2.fromOffset(wellWidth, layout.well),
+				BackgroundColor3 = Theme.colors.white,
+				Shape.corner(layout.well * 0.25),
+				Shape.fill(if state == "done" then Theme.fills.panel else Theme.fills.panelDeep),
+				Shape.outline(Theme.stroke.thin),
+				New("UIListLayout")({
+					FillDirection = Enum.FillDirection.Horizontal,
+					HorizontalAlignment = Enum.HorizontalAlignment.Center,
+					VerticalAlignment = Enum.VerticalAlignment.Center,
+					Padding = UDim.new(0, if #icons == 0 then 4 else layout.gap),
+					SortOrder = Enum.SortOrder.LayoutOrder,
+				}),
+				gives,
+			}),
 		})
 	end
 

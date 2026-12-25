@@ -21,6 +21,7 @@ local DepthGauge = require("./DepthGauge")
 local EventChip = require("./EventChip")
 local FuelHint = require("./FuelHint")
 local Guide = require("../../guide/Guide")
+local Hints = require("../../input/Hints")
 local HudLayout = require("../HudLayout")
 local IconButton = require("../components/IconButton")
 local KeyHint = require("../components/KeyHint")
@@ -122,6 +123,14 @@ local function Layout(compact: boolean): any
 	end)
 	-- For the pointers at the edge of the screen, which keep under the row.
 	Vide.effect(function()
+		local all = {}
+		for _, chip in chips() do
+			table.insert(
+				all,
+				{ left = chip.x, top = chip.y, right = chip.x + chip.width, bottom = chip.y + chip.height }
+			)
+		end
+		Placed.chips(all)
 		Placed.chipsFoot(TopRow.bottom(chips()))
 	end)
 	-- While a screen is open, the guide's line or a toast goes where the row of chips is: the row is hidden then, so that
@@ -429,7 +438,7 @@ local function Layout(compact: boolean): any
 			onActivated = BuildMode.rebuild,
 		}),
 
-		BuildButtons.View({ compact = compact, margin = look.margin }),
+		BuildButtons.View({ compact = compact }),
 		BuildCursor(),
 	})
 end
@@ -438,21 +447,44 @@ return function(): any
 	-- Words floating in the world aren't drawn under the HUD: see HudLayout.keepOut.
 	Vide.effect(function()
 		if Store.hudAway() then
-			WorldLabels.setKeepOut({})
+			WorldLabels.setKeepOut({}, {}, nil)
 			return
 		end
-		local now = Placed.now()
-		local scale, size, strip = Viewport.scale(), Viewport.size(), Viewport.strip()
-		local areas = {}
-		for _, rect in HudLayout.keepOut(now, size.X, strip, Store.buildActive()) do
-			table.insert(areas, {
-				left = rect.left * scale,
-				top = rect.top * scale,
-				right = rect.right * scale,
-				bottom = rect.bottom * scale,
-			})
+		local size, compact, building = Viewport.size(), Viewport.compact(), Store.buildActive()
+		local scale, from = Viewport.scale(), Viewport.origin()
+		local function pixels(rect: HudLayout.Rect): HudLayout.Rect
+			return {
+				left = from.X + rect.left * scale,
+				top = from.Y + rect.top * scale,
+				right = from.X + rect.right * scale,
+				bottom = from.Y + rect.bottom * scale,
+			}
 		end
-		WorldLabels.setKeepOut(areas)
+		local areas = {}
+		local out = HudLayout.keepOut(Placed.now(), {
+			compact = compact,
+			width = size.X,
+			height = size.Y,
+			strip = Viewport.strip(),
+			building = building,
+			touch = Store.inputMode() == "touch",
+			jump = Placed.jump(),
+			holding = Hints.isHolding(),
+			chips = Placed.chips(),
+			layersOpen = Store.layersOpen(),
+			overBar = Placed.overBar(),
+		})
+		for _, rect in out do
+			table.insert(areas, pixels(rect))
+		end
+		-- A button in the world moves aside for what comes and goes at the bottom, and for Roblox's jump button, too.
+		local also = {}
+		for _, rect in { Lane.newCard(size, compact), Placed.jump() } :: { HudLayout.Rect? } do
+			if rect then
+				table.insert(also, pixels(rect))
+			end
+		end
+		WorldLabels.setKeepOut(areas, also, pixels({ left = 0, top = 0, right = size.X, bottom = size.Y }))
 	end)
 	return New("Frame")({
 		Name = "All",

@@ -691,16 +691,28 @@ describe("the HUD's layout", function()
 		for _, screen in SCREENS do
 			for _, shown in STATES do
 				local placed, laid = place(screen, shown)
-				local out = HudLayout.keepOut(placed, laid.width, laid.strip, shown.building)
+				local out = HudLayout.keepOut(placed, {
+					compact = laid.compact,
+					width = laid.width,
+					height = laid.height,
+					strip = laid.strip,
+					building = shown.building,
+					touch = screen.touch,
+					jump = laid.jump,
+				})
+				local all: { HudLayout.Rect } = {}
+				for _, rect in out do
+					table.insert(all, rect)
+				end
 				for _, wanted in
 					{ placed.order, placed.guide, placed.rush, placed.cash, placed.gauge } :: { HudLayout.Rect? }
 				do
-					if wanted and table.find(out, wanted) == nil then
+					if wanted and table.find(all, wanted) == nil then
 						error(`a label can sit behind part of the HUD on {screen.name}`)
 					end
 				end
 				-- And the strip along the top.
-				expect(out[1].bottom).toBe(laid.strip.height)
+				expect(out.strip.bottom).toBe(laid.strip.height)
 			end
 		end
 	end)

@@ -52,8 +52,12 @@ local function start(): any
 		screen = SCREEN,
 		isLaidOut = false,
 		compact = false,
+		-- Roblox's jump button, if there is one.
+		jump = nil,
 		-- Where the picker of a Sorter's or a Cargo Tube's choices is, while it is open.
 		picker = nil,
+		-- Where the button that builds a floor again is, while it shows.
+		rebuild = nil,
 		-- Where a notice is, while one is up.
 		notice = nil,
 		panel = nil,
@@ -242,7 +246,9 @@ local function start(): any
 			compact = function()
 				return self.compact
 			end,
-			jumpButton = nothing,
+			jumpButton = function()
+				return self.jump
+			end,
 		},
 		["src/client/ui/components/ScalingRoot.luau"] = nothing,
 		["src/client/ui/hud/InspectCard.luau"] = function(
@@ -296,9 +302,18 @@ local function start(): any
 		},
 	}
 	local load: (path: string) -> any
+	local function jumpRect(): any
+		local jump = self.jump
+		return if jump
+			then { left = jump.left, top = jump.top, right = jump.left + jump.width, bottom = jump.top + jump.height }
+			else nil
+	end
 	stubs["src/client/ui/hud/Placed.luau"] = {
 		picker = function()
 			return self.picker
+		end,
+		rebuild = function()
+			return self.rebuild
 		end,
 		pickerKind = function()
 			return if self.picker then "sorter" else nil
@@ -313,14 +328,28 @@ local function start(): any
 				guide = false,
 				rush = false,
 				building = Store.buildActive(),
-				touch = false,
+				touch = Store.inputMode() == "touch",
+				jump = jumpRect(),
 				railButtons = 4,
 			})
 		end,
 	}
+	-- As in the real one.
+	stubs["src/client/ui/hud/Placed.luau"].jump = jumpRect
 	load = place.loadWith({
 		stubs = stubs,
-		globals = { Instance = roblox.Instance, Ray = roblox.Ray },
+		globals = {
+			Instance = roblox.Instance,
+			Ray = roblox.Ray,
+			workspace = {
+				CurrentCamera = {
+					-- What is aimed at is where the aim is.
+					WorldToViewportPoint = function()
+						return { X = self.mouse.X, Y = self.mouse.Y, Z = 1 }
+					end,
+				},
+			},
+		},
 		now = function()
 			return clock
 		end,
@@ -449,6 +478,7 @@ local function start(): any
 	end
 	load("src/client/build/Inspect").start()
 	self.watch(0.1)
+	self.load = load
 	return self
 end
 
@@ -828,6 +858,94 @@ describe("The inspect card in build mode, for a machine only pointed at", functi
 		local left, top, right, bottom = game.cardAt()
 		expect(left < 539 and right > 172 and top < 274 and bottom > 180).toBe(false)
 		expect(left >= 0 and top >= 0 and right <= 780 and bottom <= 360).toBe(true)
+	end)
+
+	it("keeps off the Done button on a phone, for a building aimed at beside it", function()
+		local game = building()
+		game.store.inputMode("touch")
+		game.compact = true
+		-- A phone of 667 by 375, where a design pixel is 0.9 of one, with Roblox's jump button.
+		game.screen = { X = 741, Y = 417 }
+		game.jump = { left = 636, top = 317, width = 78, height = 78 }
+		-- Forges all round Done.
+		game.place("forge", 2, 12)
+		game.place("forge", 4, 12)
+		game.place("forge", 4, 14)
+		-- A Drill's card at Level 2.
+		game.size = { X = 210, Y = 80 }
+		game.watch(0.1)
+		-- Where Done is drawn: left of the jump button, its middle level with it.
+		local done = { left = 636 - 10 - 62, top = 356 - 31, right = 636 - 10, bottom = 356 + 31 }
+		local shown = 0
+		for x = 400, 740, 17 do
+			for y = 200, 416, 12 do
+				game.point({ x, y })
+				if game.watch(FRAME * 3) == "Forge" then
+					shown += 1
+					local left, top, right, bottom = game.cardAt()
+					if left < done.right and right > done.left and top < done.bottom and bottom > done.top then
+						error(`the card of a building at {x},{y} is over Done`)
+					end
+				end
+			end
+		end
+		expect(shown > 300).toBe(true)
+	end)
+
+	it("keeps off the button that builds a floor again, for a building pointed at or picked", function()
+		for _, screen in
+			{
+				{ compact = true, touch = true, size = { X = 741, Y = 417 }, card = { X = 210, Y = 80 } },
+				{ compact = false, touch = false, size = SCREEN, card = CARD },
+			} :: { any }
+		do
+			local game = building()
+			local HudLayout = game.load("src/client/ui/HudLayout")
+			game.store.inputMode(if screen.touch then "touch" else "mouse")
+			game.compact, game.screen, game.size = screen.compact, screen.size, screen.card
+			if screen.touch then
+				game.jump = { left = 636, top = 317, width = 78, height = 78 }
+			end
+			local width, height = screen.size.X, screen.size.Y
+			local look = HudLayout.of(screen.compact).rebuild
+			local button =
+				HudLayout.overBar(screen.compact, { width = width, height = height }, look.width, look.height)
+			game.rebuild = button
+			-- Forges all round it.
+			for x = 0, 8, 2 do
+				for z = 10, 18, 2 do
+					game.place("forge", x, z)
+				end
+			end
+			game.watch(0.1)
+			local function isOver(): boolean
+				local left, top, right, bottom = game.cardAt()
+				return left < button.right and right > button.left and top < button.bottom and bottom > button.top
+			end
+			local shown = 0
+			for x = button.left - 260, button.right + 40, 17 do
+				for y = button.top - 160, button.bottom + 20, 12 do
+					game.point({ x, y })
+					if game.watch(FRAME * 3) == "Forge" then
+						shown += 1
+						if isOver() then
+							error(`the card of a building at {x},{y} is over the button`)
+						end
+					end
+				end
+			end
+			expect(shown > 200).toBe(true)
+			game.store.buildTarget({ id = game.forge })
+			expect(game.watch(1)).toBe("Forge")
+			expect(isOver()).toBe(false)
+			expect(game.isAside()).toBe(false)
+			if screen.touch then
+				-- With no room left but over the build bar, it steps aside rather than take the bar's presses.
+				game.rebuild = { left = 0, top = 60, right = width, bottom = button.bottom }
+				game.watch(1)
+				expect(game.isAside()).toBe(true)
+			end
+		end
 	end)
 
 	it("steps aside on a phone rather than go over the build bar, while a notice is over the picker", function()
