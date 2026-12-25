@@ -320,7 +320,8 @@ local function everyStep(): { Case }
 		local fix = table.clone(one)
 		fix.floor = 1
 		for _, isBuilding in { false, true } do
-			for _, part in if isBuilding then { "none", "forge", "belt", fix.pick or "none" } else { "none" } do
+			local hands: { string } = if isBuilding then { "none", "forge", "belt", fix.pick or "none" } else { "none" }
+			for _, part in hands do
 				for _, floor in { 0, 1, 2 } do
 					for _, earns in { false, true } do
 						for _, cash in { 0, 1_000_000 } do
@@ -514,8 +515,8 @@ describe("the guide's steps", function()
 						{ id = id, part = "assembler", place = "belt", pick = if pick == "belt" then pick else nil }
 					return made.say(step, FILL).text
 				end
-				expect(string.find(said("join_part"), "Belt the Crafter to the Core Drill", 1, true)).toBe(1)
-				expect(string.find(said("feed_part"), "Belt Sun Bar into the Crafter", 1, true)).toBe(1)
+				expect((string.find(said("join_part"), "Belt the Crafter to the Core Drill", 1, true))).toBe(1)
+				expect((string.find(said("feed_part"), "Belt Sun Bar into the Crafter", 1, true))).toBe(1)
 			end
 		end
 	end)
