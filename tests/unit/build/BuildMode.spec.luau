@@ -529,10 +529,13 @@ end)
 describe("a press on something locked", function()
 	local function said(changes: any?): string
 		local player = hands.start()
-		player.build({ { "drill", 11, 17, simkit.S }, { "forge", 11, 19, simkit.S } })
+		local machines: { { any } } = { { "drill", 11, 17, simkit.S }, { "forge", 11, 19, simkit.S } }
+		player.build(machines)
+		player.Store.setBuildTool("upgrade")
 		player.Store.setGuide(changes)
 		player.point(11, 17)
-		player.press("Upgrade")
+		player.press("Place")
+		player.release("Place")
 		local list = {}
 		for _, toast in player.Store.toasts() do
 			table.insert(list, toast.text)
