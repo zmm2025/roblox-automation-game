@@ -50,12 +50,7 @@ local function union(a: Rect?, b: Rect): Rect
 	if not a then
 		return b
 	end
-	return rect(
-		math.min(a.x, b.x),
-		math.min(a.y, b.y),
-		math.max(a.x + a.w, b.x + b.w),
-		math.max(a.y + a.h, b.y + b.h)
-	)
+	return rect(math.min(a.x, b.x), math.min(a.y, b.y), math.max(a.x + a.w, b.x + b.w), math.max(a.y + a.h, b.y + b.h))
 end
 
 -- What every UIScale above it (and on it) multiplies its size by.
@@ -282,7 +277,9 @@ for index, object in root:GetDescendants() do
 		item.anchor = { x = anchor.X, y = anchor.Y }
 		local container = containers[parent]
 		if not container then
-			local inner = if parent:IsA("GuiObject") then boxOf(parent) else { x = 0, y = 0, w = screen.X, h = screen.Y }
+			local inner = if parent:IsA("GuiObject")
+				then boxOf(parent)
+				else { x = 0, y = 0, w = screen.X, h = screen.Y }
 			local padding = parent:FindFirstChildOfClass("UIPadding")
 			if padding and parent:IsA("GuiObject") then
 				local scale = scaleOf(parent)
@@ -291,7 +288,8 @@ for index, object in root:GetDescendants() do
 				end
 				local left, right = pad(padding.PaddingLeft, inner.w), pad(padding.PaddingRight, inner.w)
 				local top, bottom = pad(padding.PaddingTop, inner.h), pad(padding.PaddingBottom, inner.h)
-				inner = { x = inner.x + left, y = inner.y + top, w = inner.w - left - right, h = inner.h - top - bottom }
+				inner =
+					{ x = inner.x + left, y = inner.y + top, w = inner.w - left - right, h = inner.h - top - bottom }
 			end
 			container = {
 				path = path(parent),
@@ -446,7 +444,10 @@ local function outlineRect(stroke: UIStroke): Rect?
 		local text, by = glyphRect(object), stroke.Thickness * scale
 		-- Only its ink.
 		local slack = text.h * INK_SLACK
-		return swollen(object, rect(text.x - by, text.y + slack - by, text.x + text.w + by, text.y + text.h - slack + by))
+		return swollen(
+			object,
+			rect(text.x - by, text.y + slack - by, text.x + text.w + by, text.y + text.h - slack + by)
+		)
 	end
 	return swollen(object, shapeRect(object, scale))
 end
@@ -463,13 +464,12 @@ local function clipOf(at: Instance): (Rect?, Edges?)
 		-- Without its scroll bars, which outlines keep clear of too.
 		local position, window = at.AbsolutePosition, at.AbsoluteWindowSize
 		local most, now = at.AbsoluteCanvasSize - window, at.CanvasPosition
-		return { x = position.X, y = position.Y, w = window.X, h = window.Y },
-			{
-				left = now.X <= 0.5,
-				top = now.Y <= 0.5,
-				right = now.X >= most.X - 1,
-				bottom = now.Y >= most.Y - 1,
-			}
+		return { x = position.X, y = position.Y, w = window.X, h = window.Y }, {
+			left = now.X <= 0.5,
+			top = now.Y <= 0.5,
+			right = now.X >= most.X - 1,
+			bottom = now.Y >= most.Y - 1,
+		}
 	elseif at:IsA("CanvasGroup") or at.ClipsDescendants then
 		return boxOf(at), all
 	end
@@ -747,8 +747,7 @@ local function findCrowded()
 					continue
 				end
 				-- How far apart they are, across or down; less than nothing where they reach into each other both ways.
-				local across = math.max(one.box.x, two.box.x)
-					- math.min(one.box.x + one.box.w, two.box.x + two.box.w)
+				local across = math.max(one.box.x, two.box.x) - math.min(one.box.x + one.box.w, two.box.x + two.box.w)
 				local down = math.max(one.box.y, two.box.y) - math.min(one.box.y + one.box.h, two.box.y + two.box.h)
 				local apart = math.max(across, down)
 				-- Only near ones: align.mjs decides.
