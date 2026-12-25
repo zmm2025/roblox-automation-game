@@ -23,6 +23,7 @@ local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Text = require(ReplicatedStorage.Shared.util.Text)
 local Theme = require("../ui/Theme")
 local Trace = require(script.Parent.Parent.guide.Trace)
+local TouchRule = require("../ui/TouchRule")
 local Travel = require(script.Parent.Parent.play.Travel)
 local Viewport = require("../ui/Viewport")
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
@@ -49,6 +50,8 @@ local BUTTON_GAP_STUDS = 0.4
 local BUTTON_MOST_PIXELS = 40
 -- The same on a phone, where that would be too small for a thumb: 44 points on the smallest one, with a little over.
 local BUTTON_PHONE_PIXELS = 50
+-- And the least by touch while the player is near the pad, in pixels: a little over what a thumb needs.
+local BUTTON_THUMB_PIXELS = TouchRule.LEAST + 1
 -- How high over the Top Level's pad its button is.
 local RIM_PAD_HEIGHT = 6
 local RIM_PAD = "RimSpawn"
@@ -66,6 +69,8 @@ type PadSign = {
 	count: number,
 	-- The most each is drawn, in design pixels high.
 	most: number,
+	-- Whether they are big enough for a thumb.
+	touch: boolean,
 }
 
 local folder: Folder
@@ -168,7 +173,16 @@ local function newPadSign(): PadSign
 	list.SortOrder = Enum.SortOrder.LayoutOrder
 	list.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	list.Parent = gui
-	local made: PadSign = { anchor = anchor, gui = gui, list = list, buttons = {}, floors = {}, count = 0, most = 0 }
+	local made: PadSign = {
+		anchor = anchor,
+		gui = gui,
+		list = list,
+		buttons = {},
+		floors = {},
+		count = 0,
+		most = 0,
+		touch = false,
+	}
 	for index = 1, 2 do
 		local button = Instance.new("TextButton")
 		button.Name = `Ride{index}`
@@ -222,10 +236,13 @@ local function showPad(at: Vector3?, rides: { { floor: number, text: string } })
 	sign.anchor.WorldPosition = at
 	local high = SIGN_STUDS.Y * #rides + BUTTON_GAP_STUDS * (#rides - 1)
 	local most = if Viewport.compact() then BUTTON_PHONE_PIXELS else BUTTON_MOST_PIXELS
-	if sign.count ~= #rides or sign.most ~= most then
-		sign.count, sign.most = #rides, most
+	local touch = Store.inputMode() == "touch"
+	if sign.count ~= #rides or sign.most ~= most or sign.touch ~= touch then
+		sign.count, sign.most, sign.touch = #rides, most, touch
 		WorldLabels.resize(sign.gui, SIGN_STUDS.X, high)
-		WorldLabels.setRows(sign.gui, #rides, most)
+		-- By touch the gap between two counts as well, so that each of them is as tall as a thumb needs.
+		WorldLabels.setRows(sign.gui, if touch then high / SIGN_STUDS.Y else #rides, most)
+		WorldLabels.button(sign.gui, if touch then BUTTON_THUMB_PIXELS else nil)
 		sign.list.Padding = UDim.new(BUTTON_GAP_STUDS / high, 0)
 	end
 	for index, button in sign.buttons do

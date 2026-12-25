@@ -13,6 +13,7 @@ local Input = require("../../input/Input")
 local KeyHint = require("../components/KeyHint")
 local Motion = require("../Motion")
 local New = require("../New")
+local Placed = require("./Placed")
 local Store = require("../../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Theme = require("../Theme")
@@ -21,8 +22,6 @@ local Viewport = require("../Viewport")
 
 export type Props = {
 	compact: boolean,
-	-- Gap to the edge of the screen.
-	margin: number,
 }
 
 local BuildButtons = {}
@@ -34,28 +33,22 @@ end
 
 function BuildButtons.View(props: Props): any
 	local size = BuildButtons.size(props.compact)
-	local small = math.floor(size * 0.94)
-	local gap = if props.compact then 10 else 16
+	local small = HudLayout.of(props.compact).hands
 
-	-- The middle of a button. `column` 1 is left of the jump button, and `row` 1 is above it and 2 above that.
+	-- The middle of a button: see HudLayout.beside.
 	local function beside(column: number, row: number): UDim2
-		local jump = Viewport.jumpButton()
-		if jump == nil then
-			return UDim2.new(1, -props.margin - size / 2, 1, -props.margin - size / 2)
-		end
-		local x = if column == 1 then jump.left - gap - size / 2 else jump.left + jump.width / 2
-		local y = if row == 0 then jump.top + jump.height / 2 else jump.top - (gap + small) * row + small / 2
-		return UDim2.fromOffset(x, y)
+		local screen = Viewport.size()
+		return UDim2.fromOffset(HudLayout.beside(props.compact, screen.X, screen.Y, Placed.jump(), column, row))
 	end
 
-	local function touchButton(action: string, column: number, row: number): any
-		local look = TouchButtons[action]
+	local function touchButton(action: string): any
+		local look, spot = TouchButtons[action], HudLayout.HANDS[action]
 		return New("Frame")({
 			Name = action,
 			BackgroundTransparency = 1,
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = function()
-				return beside(column, row)
+				return beside(spot[1], spot[2])
 			end,
 			Size = UDim2.fromOffset(small, small),
 			Visible = Motion.linger(Hints.isHolding, Theme.motion.panelOut.Time),
@@ -112,9 +105,9 @@ function BuildButtons.View(props: Props): any
 				ZIndex = 6,
 			}),
 		}),
-		touchButton("Place", 0, 1),
-		touchButton("Cancel", 1, 1),
-		touchButton("Rotate", 0, 2),
+		touchButton("Place"),
+		touchButton("Cancel"),
+		touchButton("Rotate"),
 	}
 end
 

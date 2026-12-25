@@ -72,6 +72,12 @@ return function(props: Props): any
 		ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets,
 
 		if props.measure then Vide.changed("AbsoluteSize", Viewport.screen) else nil,
+		if props.measure
+			then Vide.changed("AbsolutePosition", function(at: Vector2)
+				-- AbsolutePosition counts from under Roblox's top bar, and the camera's view from the top of the screen.
+				Viewport.origin(at + GuiService:GetGuiInset())
+			end)
+			else nil,
 
 		New("Frame")({
 			Name = "Root",
