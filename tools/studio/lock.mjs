@@ -12,7 +12,7 @@
 // While a Studio is on the owner's screen nobody gets a turn: acquire goes on waiting, and that time does not count
 // towards --wait-min. status then says so on its first line, before the holder, and touch says so and exits with 4.
 //
-// The PC's shared copy of this file sits in a folder with copies of desktop.mjs and desktop.ps1.
+// The PC's shared copy of this file sits in a folder with copies of desktop.mjs, desktop.ps1 and native.ps1.
 import {
 	existsSync,
 	mkdirSync,

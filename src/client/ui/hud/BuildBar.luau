@@ -13,6 +13,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Actions = require("../../input/Actions")
 local Anchors = require("../Anchors")
+local Focus = require("../../input/Focus")
 local HudLayout = require("../HudLayout")
 local Icon = require("../components/Icon")
 local IconButton = require("../components/IconButton")
@@ -163,28 +164,17 @@ local function toolButtons(compact: boolean): { any }
 						return tool.action ~= "ToggleBuild" and (tool.action ~= "Rotate" or Store.buildTarget() ~= nil)
 					end,
 					KeyHint({
-						action = tool.action,
+						action = if tool.action == "Rotate"
+							then function()
+								return if Store.buildTarget() then "Copy" else "Rotate"
+							end
+							else tool.action,
 						size = layout.key - 2,
 						-- Over the button's corner, in the room over its row, clear of its icon.
 						AnchorPoint = Vector2.new(0, 1),
 						Position = UDim2.fromOffset(-6, 6),
 						ZIndex = 6,
-						Visible = function()
-							return tool.action ~= "Rotate" or Store.buildTarget() == nil
-						end,
 					}),
-					if tool.action == "Rotate"
-						then KeyHint({
-							action = "Copy",
-							size = layout.key - 2,
-							AnchorPoint = Vector2.new(0, 1),
-							Position = UDim2.fromOffset(-6, 6),
-							ZIndex = 6,
-							Visible = function()
-								return Store.buildTarget() ~= nil
-							end,
-						})
-						else nil,
 				}),
 			})
 		)
@@ -262,9 +252,11 @@ function BuildBar.View(props: Props): any
 				Position = UDim2.fromOffset(-6, -6),
 				ZIndex = 4,
 			}),
-			-- A gamepad's Select puts its selection here, and A opens it.
+			-- A gamepad's Select puts its selection here, unless the guide points elsewhere, and A opens it.
 			KeyHint({
-				action = "OpenMenu",
+				action = function()
+					return if Focus.startsAt(`slot{SLOTS}`) then "OpenMenu" else nil
+				end,
 				size = layout.key,
 				gamepadOnly = true,
 				Position = UDim2.fromOffset(-6, -6),

@@ -8,7 +8,6 @@ local Kinds = require(script.Parent.Parent.factory.Kinds)
 local Machines = require(script.Parent.Parent.factory.Machines)
 local SimClient = require(script.Parent.Parent.sim.SimClient)
 local Remembered = require("../state/Remembered")
-local Store = require("../state/Store")
 local Tips = require("../state/Tips")
 
 local BackedUpTip = {}
@@ -51,14 +50,6 @@ function BackedUpTip.cleared()
 	told = true
 	Remembered.tell(BackedUpTip.ID)
 	Tips.done(BackedUpTip.ID)
-	Tips.done(`{BackedUpTip.ID}_touch`)
-	Tips.done(`{BackedUpTip.ID}_gamepad`)
-end
-
--- The words for how the player plays.
-local function tipId(): string
-	local mode = Store.inputMode()
-	return if mode == "touch" or mode == "gamepad" then `{BackedUpTip.ID}_{mode}` else BackedUpTip.ID
 end
 
 function BackedUpTip.start()
@@ -69,7 +60,7 @@ function BackedUpTip.start()
 				told = true
 			elseif BackedUp.step(state, look(), os.clock()) then
 				told = true
-				Tips.show(tipId())
+				Tips.show(BackedUpTip.ID)
 				Remembered.tell(BackedUpTip.ID)
 			end
 		end

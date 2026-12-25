@@ -7,6 +7,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Hints = require("../../input/Hints")
 local Icon = require("../components/Icon")
 local Label = require("../components/Label")
 local Motion = require("../Motion")
@@ -46,8 +47,7 @@ function StuckChip.isShown(): boolean
 end
 
 function StuckChip.texts(): { string }
-	local words = Strings.hud.stuckLine
-	return { if Store.inputMode() == "touch" then words.touch else words.other }
+	return { Hints.words(Strings.hud.stuckLine) }
 end
 
 local function keyOf(stuck: Store.Stuck?): string?

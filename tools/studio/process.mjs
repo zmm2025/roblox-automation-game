@@ -84,6 +84,9 @@ export async function killStudio({ whose = "tests" } = {}) {
 	return pids.length;
 }
 
+// These take a second or two, but a busy PC can take many times as long to start PowerShell.
+const ANSWER_MS = 60000;
+
 function powershell(script, args, timeoutMs) {
 	const result = spawnSync(
 		"powershell.exe",
@@ -98,19 +101,19 @@ function powershell(script, args, timeoutMs) {
  * the owner: it maximises the window on the main screen if it does not fit on a screen. "status" only looks.
  */
 export function moveWindow(action) {
-	return powershell(WINDOW_SCRIPT, [action], 20000).text;
+	return powershell(WINDOW_SCRIPT, [action], ANSWER_MS).text;
 }
 
 /** Mutes Studio in the Windows mixer. Returns what audio.ps1 printed. */
 export function mute() {
-	return powershell(AUDIO_SCRIPT, ["mute"], 20000).text;
+	return powershell(AUDIO_SCRIPT, ["mute"], ANSWER_MS).text;
 }
 
 /** Unmutes Studio in the Windows mixer, waiting a while for a Studio that has not made a sound yet to show up there. */
 export async function unmute() {
 	for (let tries = 0; tries < 10; tries++) {
 		if (tries > 0) await sleep(1000);
-		if (!/^no Roblox Studio/.test(powershell(AUDIO_SCRIPT, ["unmute"], 20000).text)) return;
+		if (!/^no Roblox Studio/.test(powershell(AUDIO_SCRIPT, ["unmute"], ANSWER_MS).text)) return;
 	}
 }
 
