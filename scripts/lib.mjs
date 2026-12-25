@@ -31,6 +31,26 @@ export function run(command, args, { cwd = ROOT } = {}) {
 	if (result.status !== 0) throw new ScriptError(`${command} failed (exit code ${result.status}).`);
 }
 
+/** How long to wait before each new try of a download, in seconds. */
+const TRY_AGAIN = [5, 15, 30];
+
+function sleep(seconds) {
+	Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, seconds * 1000);
+}
+
+/** Does something that downloads, and tries again a few times if it fails: one lost connection isn't a failed check. */
+export function download(what, attempt, { waits = TRY_AGAIN, wait = sleep } = {}) {
+	for (const seconds of waits) {
+		try {
+			return attempt();
+		} catch (error) {
+			console.log(`${what}: ${error.message} Trying again in ${seconds} s.`);
+			wait(seconds);
+		}
+	}
+	return attempt();
+}
+
 /** Runs wally install, unless the packages are already the ones wally.lock asks for. */
 export function installPackages() {
 	mkdirSync(BUILD, { recursive: true });
@@ -39,7 +59,7 @@ export function installPackages() {
 	const hash = createHash("sha256").update(inputs.join("\0").replaceAll("\r\n", "\n")).digest("hex");
 	const present = ["Packages", "ServerPackages"].every((dir) => existsSync(path.join(ROOT, dir)));
 	if (present && existsSync(stamp) && readFileSync(stamp, "utf8") === hash) return;
-	run("wally", ["install"]);
+	download("Packages", () => run("wally", ["install"]));
 	writeFileSync(stamp, hash);
 }
 

@@ -18,7 +18,8 @@ jobs:
     # A draft pull request is work in progress: its pushes are not checked. Marking it ready runs the checks.
     if: github.event_name == 'push' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # It takes 8 to 14, by how fast the machine is that GitHub gives it.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
 
