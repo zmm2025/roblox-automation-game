@@ -164,6 +164,17 @@ function uikit.new(stubs: { [string]: any }?): any
 		end
 		return list
 	end
+	function methods.GetDescendants(core: Core): { any }
+		local list = {}
+		local function add(from: Core)
+			for _, child in from.children do
+				table.insert(list, handleOf(child))
+				add(child)
+			end
+		end
+		add(core)
+		return list
+	end
 	function methods.FindFirstChild(core: Core, name: string): any
 		for _, child in core.children do
 			if (child.properties.Name or child.class) == name then
@@ -187,6 +198,7 @@ function uikit.new(stubs: { [string]: any }?): any
 		return core.class == class
 			or (class == "GuiObject" and core.properties.Size ~= nil)
 			or (class == "LayerCollector" and core.class == "ScreenGui")
+			or (class == "BasePart" and core.class == "Part")
 	end
 	function methods.IsDescendantOf(core: Core, other: any): boolean
 		-- `game` is no Instance here: what is in it is what is in something that lasts.
