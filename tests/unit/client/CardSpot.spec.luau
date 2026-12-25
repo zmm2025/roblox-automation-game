@@ -422,7 +422,7 @@ describe("CardSpot", function()
 	end)
 
 	it(
-		"keeps a tapped building's card off Done and the buttons round it, and off the tap where there is room",
+		"keeps a building's card by touch off Done and the buttons round it, and off the building where there is room",
 		function()
 			for _, screen in SCREENS do
 				if not screen.touch then
@@ -521,7 +521,7 @@ describe("CardSpot", function()
 									end
 									expect(onScreen(hud, spot, size)).toBe(true)
 									if spot.over and hasRoom(size, x, y) then
-										error(`{where}: the card is over what was tapped, with room elsewhere`)
+										error(`{where}: the card is over what it is about, with room elsewhere`)
 									end
 								end
 							end

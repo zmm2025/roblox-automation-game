@@ -331,7 +331,7 @@ local function start(): any
 			Ray = roblox.Ray,
 			workspace = {
 				CurrentCamera = {
-					-- What was tapped is where the tap was.
+					-- What is aimed at is where the aim is.
 					WorldToViewportPoint = function()
 						return { X = self.mouse.X, Y = self.mouse.Y, Z = 1 }
 					end,
@@ -807,7 +807,7 @@ describe("The inspect card in build mode, for a machine only pointed at", functi
 		expect(left >= 0 and top >= 0 and right <= 780 and bottom <= 360).toBe(true)
 	end)
 
-	it("keeps off the Done button on a phone, for a building tapped beside it", function()
+	it("keeps off the Done button on a phone, for a building aimed at beside it", function()
 		local game = building()
 		game.store.inputMode("touch")
 		game.compact = true
@@ -831,7 +831,7 @@ describe("The inspect card in build mode, for a machine only pointed at", functi
 					shown += 1
 					local left, top, right, bottom = game.cardAt()
 					if left < done.right and right > done.left and top < done.bottom and bottom > done.top then
-						error(`the card of a building tapped at {x},{y} is over Done`)
+						error(`the card of a building at {x},{y} is over Done`)
 					end
 				end
 			end
