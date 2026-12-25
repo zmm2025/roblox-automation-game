@@ -161,6 +161,21 @@ function Wording.orderTitle(order: Goal): string
 	return goalWords(order, false)
 end
 
+-- A goal as the quest list has it, beside its picture: "20x Sunstone", "5x any Gem", "4 Drills", "2 Forges at Level 2".
+function Wording.goal(goal: any): string
+	local words = Strings.questList
+	local count = NumberFormat.commas(goal.count)
+	if goal.tag then
+		return Text.fill(words.countAny, { count = count, tag = lookUp(Strings.tags, goal.tag) })
+	elseif goal.item then
+		return Text.fill(words.count, { count = count, item = Wording.item(goal.item) })
+	end
+	local what = buildings(goal.id, goal.count)
+	return if (goal.tier or 1) > 1
+		then Text.fill(words.countTier, { what = what, tier = lookUp(Strings.tiers, goal.tier) })
+		else what
+end
+
 -- What was done to meet a goal: "Sold 140x Prism Crystal", "4 Drills running".
 function Wording.orderDone(order: Goal): string
 	return goalWords(order, true)
