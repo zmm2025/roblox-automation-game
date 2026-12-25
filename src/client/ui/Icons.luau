@@ -20,25 +20,27 @@ export type Shape = {
 -- Draws an icon in shades of one colour.
 type Draw = (main: Color3, dark: Color3, light: Color3) -> { Shape }
 
+-- Names that go by another one in the art.
+local ART: { [string]: string } = {
+	book = "codex",
+	gem = "gem_rare",
+	bolt = "power",
+	circle = "mark_circle",
+	triangle = "mark_triangle",
+	diamond = "mark_diamond",
+	hexagon = "mark_hexagon",
+	star = "mark_star",
+	burst = "mark_burst",
+	heart = "mark_heart",
+}
+
 local Icons = {
 	-- Every shape is outlined this thick, in the canvas's units, outside its edge.
 	OUTLINE = 6,
 	-- But never thinner than this, in design pixels: a thinner line is too faint to set a small white mark apart from a
 	-- bright button. A mark that is dark itself is left out of this (see components/Icon).
 	LEAST_OUTLINE = 2,
-	-- Names that go by another one in the art.
-	ART = {
-		book = "codex",
-		gem = "gem_rare",
-		bolt = "power",
-		circle = "mark_circle",
-		triangle = "mark_triangle",
-		diamond = "mark_diamond",
-		hexagon = "mark_hexagon",
-		star = "mark_star",
-		burst = "mark_burst",
-		heart = "mark_heart",
-	} :: { [string]: string },
+	ART = ART,
 }
 
 local function hex(code: string): Color3
