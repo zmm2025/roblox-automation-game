@@ -69,7 +69,7 @@ return function(props: Props): any
 	local titleTop = pad + (if layout.heading > 0 then layout.heading + 2 else 0)
 	local barTop = titleTop + layout.title + 6
 	local rewardTop = if props.compact then barTop + layout.bar + 5 else pad + tile + 6
-	local rewardLeft = if props.compact then right else pad + 4
+	local rewardLeft = if props.compact then right + CardGoals.FULL.apart else pad + 4
 
 	-- Goes up by one each time something counts towards it.
 	local jumps = Vide.source(0)
