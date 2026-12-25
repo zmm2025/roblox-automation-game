@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="6.5 -49.5 301 301">
+		<defs><clipPath id="head"><rect x="34" y="14" width="188" height="92" rx="20"/></clipPath><clipPath id="handle"><rect x="108" y="100" width="40" height="152" rx="16"/></clipPath></defs>
+		<g transform="rotate(42 128 128)">
+		<g fill="#150A2B" stroke="#150A2B" stroke-width="22" stroke-linejoin="round" stroke-linecap="round"><rect x="108" y="100" width="40" height="152" rx="16"/><rect x="34" y="14" width="188" height="92" rx="20"/></g>
+		<g fill="#D98A45"><rect x="108" y="100" width="40" height="152" rx="16"/></g>
+		<rect x="130" y="100" width="20" height="152" fill="#A85F2A" clip-path="url(#handle)"/>
+		<rect x="108" y="206" width="40" height="14" fill="#7A3F1B" clip-path="url(#handle)"/>
+		<rect x="108" y="106" width="40" height="16" fill="#150A2B" opacity="0.35"/>
+		<g fill="#B9C9E6"><rect x="34" y="14" width="188" height="92" rx="20"/></g>
+		<g clip-path="url(#head)">
+			<rect x="34" y="70" width="188" height="36" fill="#7E8FB8"/>
+			<rect x="34" y="14" width="34" height="92" fill="#E4ECFA"/>
+			<rect x="34" y="70" width="34" height="36" fill="#B9C9E6"/>
+			<rect x="66" y="14" width="8" height="92" fill="#150A2B"/>
+			<rect x="182" y="14" width="8" height="92" fill="#150A2B"/>
+			<rect x="190" y="14" width="34" height="56" fill="#E4ECFA"/>
+			<rect x="190" y="70" width="34" height="36" fill="#B9C9E6"/>
+		</g>
+		<rect x="88" y="28" width="70" height="12" rx="6" fill="#FFFFFF"/>
+		</g></svg>
