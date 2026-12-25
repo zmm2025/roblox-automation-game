@@ -146,29 +146,83 @@ local function foundIn(data: any, variant: string): boolean
 	return false
 end
 
+-- What a player has now that quests unlock, apart from what comes after.
+local function hadNow(data: any): Table
+	local progress = data.progress
+	return {
+		building = table.clone(progress.buildings),
+		tier = table.clone(progress.tiers),
+		track = table.clone(progress.tracks),
+		recipe = table.clone(progress.recipes),
+		upgrade = table.clone(data.upgrades),
+		codexLuck = progress.codexLuck,
+		hyperVein = progress.veinRate,
+		finale = progress.beacon,
+	}
+end
+
+-- Whether claiming a quest gave this. The way down and the Recore wait for the player, and are new each time.
+local function isGained(unlock: any, before: Table, after: Table): boolean
+	if unlock.kind == "breakthrough" or unlock.kind == "recore" then
+		return true
+	elseif unlock.id then
+		return before[unlock.kind][unlock.id] ~= after[unlock.kind][unlock.id]
+	end
+	return before[unlock.kind] ~= after[unlock.kind]
+end
+
+-- What the server's message says the player has, as the client keeps it: see state/Had.
+local function hadHeard(message: any): Table
+	local had: Table = { codexLuck = message.codexLuck, veinRate = message.veinRate, beacon = message.beacon }
+	for _, name in { "buildings", "recipes" } :: { string } do
+		had[name] = {}
+		for _, id in message[name] do
+			had[name][id] = true
+		end
+	end
+	for name, value in { tiers = "tier", tracks = "level", upgrades = "level" } :: { [string]: string } do
+		had[name] = {}
+		for _, entry in message[name] do
+			had[name][entry.id] = entry[value]
+		end
+	end
+	return had
+end
+
 describe("the quest card", function()
-	it("says what claiming the quest gives, for every quest, before a Recore and after", function()
+	it("says what claiming the quest gives, for every quest, before a Recore, after, and after the finale", function()
 		local session = start()
 		local player, heard = join(session)
 		local Orders = player.client("src/client/state/Orders")
 		local Wording = player.client("src/client/ui/Wording")
 		local Progress = session.server("src/shared/rules/Progress")
 		local progressService = server(session, "ProgressService")
-		local wrong = {}
+		local wrong, nothingNew = {}, 0
 		for _ = 1, 500 do
 			local active = Progress.active(dataOf(session, player).progress)
 			if active == nil then
-				if dataOf(session, player).progress.beacon > 0 then
+				-- To the finale, and all the way to it again.
+				if dataOf(session, player).progress.beacon > 1 then
 					break
 				end
 				assert(server(session, "RecoreService").recore(player), "stuck")
 			else
+				local order = Orders.of(heard.Progress, heard.Unlocks.recores, hadHeard(heard.Unlocks))
+				local says = table.concat(order.rewardKeys, " and ")
+				local paid = Content.tuning.sparks
+				local isLast = active.number == #Content.quests[active.layer]
+				expect(order.sparks).toBe(if isLast then paid.lastQuestOfLayer else paid.quest)
+
+				local data = dataOf(session, player)
+				local before = hadNow(data)
+				progressService.completeQuest(player)
 				local gives = {}
 				for _, unlock in active.unlocks do
-					table.insert(gives, Wording.rewardKey(unlock))
+					if isGained(unlock, before, hadNow(data)) then
+						table.insert(gives, Wording.rewardKey(unlock))
+					end
 				end
-				local order = Orders.of(heard.Progress, heard.Unlocks.recores)
-				local says = table.concat(order.rewardKeys, " and ")
+				nothingNew += if #gives == 0 then 1 else 0
 				if says ~= table.concat(gives, " and ") then
 					table.insert(
 						wrong,
@@ -176,11 +230,12 @@ describe("the quest card", function()
 							.. `unlocks {says}, and gives {table.concat(gives, " and ")}`
 					)
 				end
-				progressService.completeQuest(player)
 			end
 			session:run(0.3)
 		end
 		expect(wrong).toEqual({})
+		-- After the Recore, most of the quests of the first four layers.
+		expect(nothingNew > 20).toBe(true)
 	end)
 end)
 

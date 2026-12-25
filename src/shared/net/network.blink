@@ -213,7 +213,9 @@ event Unlocks {
 		cleared: u8,
 		recoreReady: boolean,
 		-- The Star Beacon's tier: 0 before the finale.
-		beacon: u8
+		beacon: u8,
+		-- How many times as often as usual Hyper Veins come.
+		veinRate: u8
 	}
 }
 
@@ -380,7 +382,8 @@ event RebuildFloor {
 	Data: struct { floor: u8 }
 }
 
--- The answer to RebuildFloor: how many buildings it put down or upgraded, and what they cost. `reason` is why it did nothing.
+-- The answer to RebuildFloor: how many buildings it put down or upgraded, and what they cost. `reason` is why it did nothing:
+-- see RecoreService.rebuild for what the numbers are then.
 event RebuildResult {
 	From: Server,
 	Type: Reliable,
