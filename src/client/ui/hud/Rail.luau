@@ -28,6 +28,12 @@ local BUTTONS: { { screen: Store.Screen, icon: string, label: string, fill: Them
 	{ screen = "recore", icon = "recore", label = Strings.hud.recore, fill = Theme.fills.pink, action = nil },
 }
 
+-- Where a button's keycap goes: on its corner, and on a phone, where the buttons are in a row, clear of the badge of the
+-- one before it.
+local function capAt(compact: boolean): UDim2
+	return UDim2.fromOffset(if compact then 9 else -7, -7)
+end
+
 local Rail = {}
 
 -- Whether a button shows. Recore stays out of sight until the game has offered one (see Recore.isOffered). Read inside a
@@ -68,6 +74,9 @@ function Rail.View(props: Props): any
 				labelSize = if compact then 14 else 18,
 				fill = button.fill,
 				LayoutOrder = index,
+				-- A badge stands over its button's right edge, so on a phone it reaches the next button: each is drawn over the
+				-- ones after it.
+				ZIndex = #BUTTONS - index + 1,
 				Visible = function()
 					return shows(button.screen)
 				end,
@@ -88,7 +97,7 @@ function Rail.View(props: Props): any
 					then KeyHint({
 						action = button.action,
 						size = if compact then 18 else 24,
-						Position = UDim2.fromOffset(-7, -7),
+						Position = capAt(compact),
 						ZIndex = 6,
 					})
 					else nil,
@@ -98,7 +107,7 @@ function Rail.View(props: Props): any
 						action = "OpenMenu",
 						size = if compact then 18 else 24,
 						gamepadOnly = true,
-						Position = UDim2.fromOffset(-7, -7),
+						Position = capAt(compact),
 						ZIndex = 6,
 					})
 					else nil,

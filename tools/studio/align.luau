@@ -15,6 +15,9 @@
 -- A word or an icon that draws past the edge of the button, card or panel it is on is found too, without its outline.
 -- One that is meant to stand over an edge is tagged in the code (ui/components/OverEdge), and so is a frame of icons
 -- that are meant to lie over each other, which share no centre lines (ui/components/Heap).
+--
+-- A count badge or a keycap stands over the edge of its button, so it can reach the next one: one that something beside
+-- it is painted over is found too.
 
 local CollectionService = game:GetService("CollectionService")
 local HttpService = game:GetService("HttpService")
@@ -634,6 +637,57 @@ local function findCovered()
 	end
 end
 
+-- Badges and keycaps that something is painted over ----------------------------------------------------------------
+
+-- What ui/components/Badge and KeyHint are called.
+local ON_TOP: { [string]: boolean } = { Badge = true, KeyHint = true }
+
+local buried: { any } = {}
+local onTop = 0
+
+local function findBuried()
+	for _, gui in root:GetChildren() do
+		if not gui:IsA("ScreenGui") or not gui.Enabled then
+			continue
+		end
+		local badges, others = {}, {}
+		for index, object in gui:QueryDescendants("GuiObject") do
+			if index % 500 == 0 then
+				task.wait()
+			end
+			if ON_TOP[object.Name] and shown(object :: GuiObject) and boxOf(object :: GuiObject).w > 4 then
+				table.insert(badges, object :: GuiObject)
+			end
+			if isSurface(object) and shown(object :: GuiObject) then
+				table.insert(others, object :: GuiObject)
+			end
+		end
+		for _, badge in badges do
+			onTop += 1
+			local drawn = shapeRect(badge, scaleOf(badge))
+			-- One for each badge: the one that hides the most of it.
+			local worst: any = nil
+			for _, other in others do
+				if other == badge or other:IsDescendantOf(badge) or badge:IsDescendantOf(other) then
+					continue
+				end
+				local over = shapeRect(other, scaleOf(other))
+				local across = math.min(drawn.x + drawn.w, over.x + over.w) - math.max(drawn.x, over.x)
+				local down = math.min(drawn.y + drawn.h, over.y + over.h) - math.max(drawn.y, over.y)
+				-- What hides all of it is a window or a card over the whole HUD there, not a neighbour.
+				local isHidden = across >= drawn.w - 0.5 and down >= drawn.h - 0.5
+				local by = math.min(across, down)
+				if by > 0 and not isHidden and (worst == nil or by > worst.past) and drawnOver(other, badge) then
+					worst = { path = path(badge), over = path(other), past = by }
+				end
+			end
+			if worst then
+				table.insert(buried, worst)
+			end
+		end
+	end
+end
+
 -- Past the edge of what it is on -----------------------------------------------------------------------------------
 
 -- Tags what is meant to stand over an edge: the same name as in ui/components/OverEdge.
@@ -723,6 +777,8 @@ for _, one in measuredItems do
 	end
 end
 
+findBuried()
+
 local lists: { [ScrollingFrame]: Vector2 } = {}
 for _, object in root:QueryDescendants("ScrollingFrame") do
 	if drawnAtAll(object) then
@@ -781,4 +837,5 @@ return HttpService:JSONEncode(rounded({
 	containers = order,
 	outlines = { measured = measured, lists = scrolled, cuts = cuts, fades = faded, covered = covered },
 	spills = { measured = onSurfaces, found = spills },
+	badges = { measured = onTop, buried = buried },
 }))
