@@ -261,20 +261,23 @@ local function placeArrow(spot: Spot, clock: number): (number, boolean)
 	return seen, isOnScreen
 end
 
--- The light on the thing itself, or, for a place on the floor that a machine hides, on the bars round it.
-local function placeGlow(spot: Spot, beat: number)
+-- The light on the thing itself, or, for a place on the floor that a machine hides, on the bars round it. Returns whether
+-- it's on the bars.
+local function placeGlow(spot: Spot, beat: number): boolean
 	local building = spot.building
 	local model = if isGlowing and building then FactoryView.buildingModel(building.plotIndex, building.id) else nil
 	if model then
 		SpotGlow.building(model, beat, isHidden)
 	elseif isGlowing and isHidden and bars then
 		SpotGlow.bars(bars, beat)
+		return true
 	else
 		SpotGlow.hide()
 	end
+	return false
 end
 
-local function placeLines(spot: Spot, beat: number)
+local function placeLines(spot: Spot, beat: number, isLit: boolean)
 	local thick = BAR_DIM + (BAR_BRIGHT - BAR_DIM) * beat
 	-- Their inner edge stays where it is.
 	local width, depth = spot.width + thick, spot.depth + thick
@@ -285,7 +288,9 @@ local function placeLines(spot: Spot, beat: number)
 		part.Size = if isLong then Vector3.new(width + thick, 0.3, thick) else Vector3.new(thick, 0.3, depth - thick)
 		part.CFrame = floor
 			* (if isLong then CFrame.new(0, 0, sign * depth / 2) else CFrame.new(sign * width / 2, 0, 0))
-		part.Transparency = BAR_SEEN_DIM * (1 - beat)
+		-- A Highlight leaves out any part that's even a little see-through, so under the light they stay solid, and it's the
+		-- light that breathes.
+		part.Transparency = if isLit then 0 else BAR_SEEN_DIM * (1 - beat)
 	end
 end
 
@@ -373,8 +378,7 @@ local function frame()
 	local seen, isOnScreen = placeArrow(spot, clock)
 	isGlowing = Sign.glows(isGlowing, seen, isOnScreen, isHidden)
 	local beat = Sign.beat(clock, Comfort.still())
-	placeGlow(spot, beat)
-	placeLines(spot, beat)
+	placeLines(spot, beat, placeGlow(spot, beat))
 	placeChevrons(spot, clock)
 end
 
