@@ -41,8 +41,10 @@ local Pointer = {}
 local GOLD = Theme.colors.gold
 local CHEVRON = Color3.fromHex("#fff27a")
 
-local BOB_STUDS, BOB_SECONDS = 1.1, 0.8
-local LINE_STUDS = 0.5
+local BOB_STUDS = 1.1
+-- The bars round the spot, at the dim and the bright end of a breath: how thick, and how see-through. They grow outwards.
+local BAR_DIM, BAR_BRIGHT = 0.5, 0.8
+local BAR_SEEN_DIM = 0.35
 local CHEVRONS = 9
 local CHEVRON_GAP = 4
 local CHEVRON_SPEED = 9
@@ -62,8 +64,8 @@ local ARROW_STUDS = 5
 local LOW_STUDS = 2
 local LOW_LOOK = 0.4
 local LOW_MOST = 3.2
--- How high over the floor the glow lies, round a building and over a belt.
-local GLOW_UP, GLOW_UP_LOW = 0.3, 0.9
+-- How high over the floor the bars go where something flat stands on the spot, to clear a belt's rails.
+local OVER_BELT = 1.1
 -- Where on the thing to look at from the camera, as shares of its size from its middle and in studs over the floor, and how
 -- many of those have to have something in front of them for it to be hidden.
 local LOOKS = { { 0, 0 }, { -0.35, -0.35 }, { 0.35, -0.35 }, { -0.35, 0.35 }, { 0.35, 0.35 } }
@@ -79,6 +81,7 @@ type Chevron = { left: BasePart, right: BasePart }
 local folder: Folder? = nil
 local arrow: { { part: BasePart, offset: CFrame, transparency: number } } = {}
 local lines: { BasePart } = {}
+local bars: Model? = nil
 local chevrons: { Chevron } = {}
 
 local shown: Spot? = nil
@@ -113,9 +116,13 @@ local function build(): Folder
 	model.Parent = made
 	SpotGlow.make(made)
 
+	local round = Instance.new("Model")
+	round.Name = "Bars"
 	for side = 1, 4 do
-		lines[side] = newPart(made, Vector3.one, GOLD)
+		lines[side] = newPart(round, Vector3.one, GOLD)
 	end
+	round.Parent = made
+	bars = round
 	for index = 1, CHEVRONS do
 		local size = Vector3.new(0.7, 0.2, 2.2)
 		chevrons[index] = { left = newPart(made, size, CHEVRON), right = newPart(made, size, CHEVRON) }
@@ -216,7 +223,7 @@ local function placeArrow(spot: Spot, clock: number): (number, boolean)
 		height = clearTop + CLEAR_GAP
 	end
 	local tip = base + Vector3.yAxis * height
-	local bob = if Comfort.still() then 0.5 else math.abs(math.sin(clock / BOB_SECONDS * math.pi))
+	local bob = Sign.bob(clock, Comfort.still())
 	local at = tip + Vector3.yAxis * (0.8 + BOB_STUDS * bob)
 	-- Square on to the camera, upright as far as it can be, so it reads as an arrow from any angle.
 	local toCamera = camera.CFrame.Position - at
@@ -233,34 +240,32 @@ local function placeArrow(spot: Spot, clock: number): (number, boolean)
 	return seen, isOnScreen
 end
 
-local function placeGlow(spot: Spot, clock: number)
-	if not isGlowing then
-		SpotGlow.show(nil, 0, false)
-		return
-	end
+-- The light on the thing itself, or, for a place on the floor that a machine hides, on the bars round it.
+local function placeGlow(spot: Spot, beat: number)
 	local building = spot.building
-	SpotGlow.show({
-		model = if building then FactoryView.buildingModel(building.plotIndex, building.id) else nil,
-		frame = spot.frame,
-		width = spot.width,
-		depth = spot.depth,
-		up = if spot.isLow then GLOW_UP_LOW else GLOW_UP,
-	}, if Comfort.still() then 0.5 else 0.5 + 0.5 * math.sin(clock * 6), isHidden)
+	local model = if isGlowing and building then FactoryView.buildingModel(building.plotIndex, building.id) else nil
+	if model then
+		SpotGlow.building(model, beat, isHidden)
+	elseif isGlowing and isHidden and bars then
+		SpotGlow.bars(bars, beat)
+	else
+		SpotGlow.hide()
+	end
 end
 
-local function placeLines(spot: Spot, clock: number)
-	local beat = if Comfort.still() then 0 else 0.5 + 0.5 * math.sin(clock * 6)
-	local width, depth = spot.width + beat * 0.9, spot.depth + beat * 0.9
-	local floor = spot.frame * CFrame.new(0, FLOAT_STUDS, 0)
+local function placeLines(spot: Spot, beat: number)
+	local thick = BAR_DIM + (BAR_BRIGHT - BAR_DIM) * beat
+	-- Their inner edge stays where it is.
+	local width, depth = spot.width + thick, spot.depth + thick
+	local isOverBelt = spot.isLow and (clearTop or 0) > 0.5
+	local floor = spot.frame * CFrame.new(0, if isOverBelt then OVER_BELT else FLOAT_STUDS, 0)
 	for side, part in lines do
 		local isLong = side <= 2
 		local sign = if side % 2 == 0 then 1 else -1
-		part.Size = if isLong
-			then Vector3.new(width + LINE_STUDS, 0.3, LINE_STUDS)
-			else Vector3.new(LINE_STUDS, 0.3, depth + LINE_STUDS)
+		part.Size = if isLong then Vector3.new(width + thick, 0.3, thick) else Vector3.new(thick, 0.3, depth - thick)
 		part.CFrame = floor
 			* (if isLong then CFrame.new(0, 0, sign * depth / 2) else CFrame.new(sign * width / 2, 0, 0))
-		part.Transparency = 0.35 * beat
+		part.Transparency = BAR_SEEN_DIM * (1 - beat)
 	end
 end
 
@@ -347,8 +352,9 @@ local function frame()
 	local clock = os.clock() - shownAt
 	local seen, isOnScreen = placeArrow(spot, clock)
 	isGlowing = Sign.glows(isGlowing, seen, isOnScreen, isHidden)
-	placeGlow(spot, clock)
-	placeLines(spot, clock)
+	local beat = Sign.beat(clock, Comfort.still())
+	placeGlow(spot, beat)
+	placeLines(spot, beat)
 	placeChevrons(spot, clock)
 end
 

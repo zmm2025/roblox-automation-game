@@ -1,76 +1,71 @@
 --!strict
--- The guide's soft gold glow in the world: over a building itself, and as a pool of light on the floor round whatever it is
--- on. A building keeps its own colours: only a little gold lies over it, and its edge is what shines. No ring on the floor.
+-- What the guide means, lit up where it stands: a warm white light over a building, with a gold edge, that breathes. White
+-- only lightens a building, so that a Forge stays red and a Drill orange, where gold would change their colours. A place
+-- on the floor has the gold bars round it alone (see Pointer), which are lit up the same way when a machine hides them.
 -- There is one, moved around.
 --   SpotGlow.make(folder)
---   SpotGlow.show({ model = model, frame = frame, width = 8, depth = 8, up = 0.3 }, 0.5, true)
---   SpotGlow.show(nil, 0, false)
+--   SpotGlow.building(model, 0.5, true)   -- `beat` from 0 (dim) to 1 (bright), and whether to draw it over what is in front
+--   SpotGlow.bars(barsModel, 0.5)
+--   SpotGlow.hide()
 
-local SoftGlow = require(script.Parent.Parent.factory.SoftGlow)
 local Theme = require("../ui/Theme")
-
-export type On = {
-	-- The building's own model, if it is one.
-	model: Model?,
-	-- The middle of it on the floor, its size in studs, and how high over the floor the pool of light lies.
-	frame: CFrame,
-	width: number,
-	depth: number,
-	up: number,
-}
 
 local SpotGlow = {}
 
 local GOLD = Theme.colors.gold
--- How see-through the gold over a building and the light along its edge are at the faint and the bright end of a beat. Much
--- more of it over the building washes out its colours: a red Forge turns salmon, and its dark parts brown.
-local FAINT, BRIGHT = 0.92, 0.78
-local EDGE_FAINT, EDGE_BRIGHT = 0.55, 0.05
--- How see-through the middle and the outside of the pool of light are at its brightest, and how much of it goes at the faint
--- end of a beat.
-local MIDDLE, OUTSIDE = 0.8, 0.95
-local DIM = 0.45
--- How far past the thing's edges it reaches, in studs.
-local REACH = 3.5
+local WARM_WHITE = Color3.fromHex("#fff6dc")
+-- How see-through the light over a building and its edge are at the dim and the bright end of a breath.
+local DIM, BRIGHT = 0.92, 0.62
+local EDGE_DIM, EDGE_BRIGHT = 0.5, 0
+-- And over the bars on the floor, which are gold themselves.
+local BARS_DIM, BARS_BRIGHT = 0.4, 0
 
 local over: Highlight? = nil
-local pool: SoftGlow.Glow? = nil
 
 function SpotGlow.make(parent: Instance)
 	local made = Instance.new("Highlight")
 	made.Name = "GuideGlow"
-	made.FillColor = GOLD
 	made.OutlineColor = GOLD
 	made.Enabled = false
 	made.Parent = parent
 	over = made
-	local light = SoftGlow.new(GOLD, SoftGlow.SQUARE, MIDDLE, OUTSIDE)
-	light.part.Name = "GuidePool"
-	pool = light
 end
 
--- Shows it on something, or not at all with nil. `beat` goes from 0 (faint) to 1 (bright), and `through` draws it over what
--- stands in front.
-function SpotGlow.show(on: On?, beat: number, through: boolean)
-	local made, light = over, pool
-	if made == nil or light == nil then
+local function show(model: Model, color: Color3, fill: number, edge: number, depth: Enum.HighlightDepthMode)
+	local made = over
+	if made == nil then
 		return
 	end
-	local model = if on then on.model else nil
 	if made.Adornee ~= model then
 		made.Adornee = model
 	end
-	made.Enabled = model ~= nil
-	light.part.Parent = if on then made.Parent else nil
-	if on == nil then
-		return
+	made.FillColor = color
+	made.FillTransparency = fill
+	made.OutlineTransparency = edge
+	made.DepthMode = depth
+	made.Enabled = true
+end
+
+function SpotGlow.building(model: Model, beat: number, through: boolean)
+	show(
+		model,
+		WARM_WHITE,
+		DIM + (BRIGHT - DIM) * beat,
+		EDGE_DIM + (EDGE_BRIGHT - EDGE_DIM) * beat,
+		if through then Enum.HighlightDepthMode.AlwaysOnTop else Enum.HighlightDepthMode.Occluded
+	)
+end
+
+function SpotGlow.bars(model: Model, beat: number)
+	show(model, GOLD, BARS_DIM + (BARS_BRIGHT - BARS_DIM) * beat, 1, Enum.HighlightDepthMode.AlwaysOnTop)
+end
+
+function SpotGlow.hide()
+	local made = over
+	if made and made.Enabled then
+		made.Enabled = false
+		made.Adornee = nil
 	end
-	made.FillTransparency = FAINT + (BRIGHT - FAINT) * beat
-	made.OutlineTransparency = EDGE_FAINT + (EDGE_BRIGHT - EDGE_FAINT) * beat
-	made.DepthMode = if through then Enum.HighlightDepthMode.AlwaysOnTop else Enum.HighlightDepthMode.Occluded
-	light.part.Size = Vector3.new(on.width + 2 * REACH, SoftGlow.THICK, on.depth + 2 * REACH)
-	light.part.CFrame = on.frame * CFrame.new(0, on.up, 0)
-	light:fade(DIM * (1 - beat))
 end
 
 return SpotGlow

@@ -49,3 +49,21 @@ describe("the glow", function()
 		end
 	end)
 end)
+
+describe("the breath of the bars and the light", function()
+	it("goes from dim to bright and back once in each bob of the arrow", function()
+		for _, bobs in { 0, 1, 2, 7 } do
+			local start = bobs * Sign.BOB_SECONDS
+			expect(math.abs(Sign.beat(start, false)) < 1e-6).toBe(true)
+			expect(math.abs(Sign.beat(start + Sign.BOB_SECONDS / 2, false) - 1) < 1e-6).toBe(true)
+			expect(math.abs(Sign.bob(start + Sign.BOB_SECONDS / 2, false) - 1) < 1e-6).toBe(true)
+		end
+	end)
+
+	it("holds still at its brightest for a player who wants less motion", function()
+		for clock = 0, 2, 0.1 do
+			expect(Sign.beat(clock, true)).toBe(1)
+			expect(Sign.bob(clock, true)).toBe(0.5)
+		end
+	end)
+end)
