@@ -60,7 +60,7 @@ local REGULAR = {
 	cardName = 14,
 	chip = 24,
 	chipText = 14.88,
-	pip = 17,
+	pip = 15,
 	gap = 10,
 	strip = 54,
 	layerTitle = 24,
@@ -96,7 +96,7 @@ local COMPACT = {
 	cardName = 0,
 	chip = 20,
 	chipText = 13,
-	pip = 11,
+	pip = 10,
 	gap = 6,
 	strip = 34,
 	layerTitle = 15,
@@ -435,7 +435,6 @@ return function(): any
 			Name = "Collection",
 			BackgroundTransparency = 1,
 			Size = UDim2.new(0, layout.barWidth, 1, 0),
-			Icon({ name = "codex", size = layout.title * 1.3, Position = UDim2.fromOffset(0, 0) }),
 			Label({
 				Name = "Found",
 				Text = function()
@@ -443,8 +442,7 @@ return function(): any
 					return Text.fill(Strings.codex.collection, { count = found, target = Codex.TOTAL })
 				end,
 				size = layout.title,
-				Position = UDim2.fromOffset(layout.title * 1.3 + 8, 0),
-				Size = UDim2.new(1, -layout.title * 1.3 - 8, 0, layout.title * 1.3),
+				Size = UDim2.new(1, 0, 0, layout.title * 1.3),
 				TextXAlignment = Enum.TextXAlignment.Left,
 			}),
 			New("Frame")({
@@ -685,8 +683,9 @@ return function(): any
 					return if glowing() then 1 + PULSE_GROW * pulse() else 1
 				end,
 			}),
-			glowDisc(1.85, 0.88, 0.7),
-			glowDisc(1.5, GLOW_FAINT, GLOW_BRIGHT),
+			-- No wider than keeps the first and the last of a card's inside the card at the top of the pulse.
+			glowDisc(1.45, 0.88, 0.7),
+			glowDisc(1.25, GLOW_FAINT, GLOW_BRIGHT),
 			New("Frame")({
 				Name = "Mark",
 				BackgroundTransparency = 1,
@@ -1192,7 +1191,7 @@ return function(): any
 				end,
 				BackgroundTransparency = function()
 					if claimable() then
-						return 0.8 - 0.1 * pulse()
+						return 0.8 - 0.15 * pulse()
 					end
 					local now = state()
 					return if now and now.found then 0.88 else 0.95
@@ -1212,23 +1211,11 @@ return function(): any
 					Vide.action(function(instance)
 						chip = instance :: GuiObject
 					end),
-					-- The pulse: the glow and the chip grow and fade together, as one piece.
+					-- The pulse. The row glows behind it: a glow of its own would reach out of the row.
 					New("UIScale")({
 						Scale = function()
 							return if claimable() then 1 + PULSE_GROW * pulse() else 1
 						end,
-					}),
-					New("Frame")({
-						Name = "Glow",
-						AnchorPoint = Vector2.new(0.5, 0.5),
-						Position = UDim2.fromScale(0.5, 0.5),
-						Size = UDim2.fromScale(1.6, 1.6),
-						BackgroundColor3 = mark.color,
-						BackgroundTransparency = function()
-							return GLOW_FAINT + (GLOW_BRIGHT - GLOW_FAINT) * pulse()
-						end,
-						Visible = claimable,
-						Shape.corner(Theme.radius.round),
 					}),
 					New("Frame")({
 						Name = "Chip",
@@ -1741,7 +1728,7 @@ return function(): any
 		Position = UDim2.new(1, -layout.pad, 0, layout.header + layout.pad),
 		Size = UDim2.new(0, layout.pane, 1, -layout.header - layout.pad * 2),
 		pad = { left = PANE_PAD, top = PANE_PAD, right = PANE_PAD, bottom = PANE_PAD },
-		-- Back is at the left, with the glow of a variant to claim: neither reaches further out than this. Nothing with an
+		-- Back is at the left, and doesn't reach further out than this. Nothing with an
 		-- outline reaches the top or the right side, where its tiles and pills are set further in.
 		bleed = { left = 8, top = PANE_PAD, right = PANE_PAD },
 		frame = {

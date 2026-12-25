@@ -14,13 +14,15 @@ export type State = {
 	screen: boolean?,
 	cinematic: boolean?,
 	reveal: boolean?,
+	-- The reveal has the big words across the middle, which name their find.
+	words: boolean?,
 	prompt: boolean?,
 	building: boolean?,
 	-- What would like the place.
 	moment: boolean?,
 	discovery: boolean?,
 	summary: boolean?,
-	-- The summary is a rare find's card, which shows with its own reveal.
+	-- The summary is a rare find's card, which shows while the camera is on the find.
 	find: boolean?,
 	look: boolean?,
 	toast: boolean?,
@@ -35,12 +37,13 @@ export type State = {
 local NoticeTurn = {}
 
 -- Whether the card for a find or a reward is out of sight for now, and its time stands still: under an open screen,
--- a cinematic, a prompt, or another reveal, or while a card for something new has the place. During a rare find's
--- reveal its own card goes first, and an unlock card waits.
+-- a cinematic, a prompt, or another reveal, or while a card for something new has the place. While the camera is on a
+-- rare find its own card goes first, and an unlock card waits. No card shows under the big words of a reveal.
 function NoticeTurn.summaryCovered(state: State): boolean
 	return state.screen == true
 		or state.cinematic == true
 		or state.prompt == true
+		or state.words == true
 		or (state.reveal == true and not state.find)
 		or (state.moment == true and not state.reveal)
 		or state.discovery == true

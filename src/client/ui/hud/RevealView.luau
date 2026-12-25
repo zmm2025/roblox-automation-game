@@ -2,8 +2,8 @@
 --# selene: allow(mixed_table)
 -- What a rare find puts on the screen: a soft flash in its colour (Store.flash), the name and multiplier of a Prismatic
 -- or Voidheart slammed across the middle (Store.reveal), with bars closing in at the top and bottom while the camera is
--- on it and the HUD is away, and a button to go and look at a find the camera couldn't go to by itself (Store.look), in the notices' column at the bottom. The card
--- that names the find is Notices'.
+-- on it and the HUD is away, and a button to go and look at a find the camera couldn't go to by itself (Store.look), in
+-- the notices' column at the bottom. The card that names any other find is Notices'.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
