@@ -14,8 +14,12 @@ local SpotGlow = {}
 
 local GOLD = Theme.colors.gold
 local WARM_WHITE = Color3.fromHex("#fff6dc")
--- How see-through the light over a building and its edge are at the dim and the bright end of a breath.
-local DIM, BRIGHT = 0.92, 0.62
+-- How see-through the light over a building is at the dim and the bright end of a breath, tried out in the game: any less
+-- and a red Forge turns pink and its dark parts grey. Behind a machine it lies over that machine, not over the building, so
+-- there it can be strong enough to read as a shape.
+local DIM, BRIGHT = 0.95, 0.78
+local THROUGH_DIM, THROUGH_BRIGHT = 0.8, 0.5
+-- And its edge.
 local EDGE_DIM, EDGE_BRIGHT = 0.5, 0
 -- And over the bars on the floor, which are gold themselves.
 local BARS_DIM, BARS_BRIGHT = 0.4, 0
@@ -47,10 +51,14 @@ local function show(model: Model, color: Color3, fill: number, edge: number, dep
 end
 
 function SpotGlow.building(model: Model, beat: number, through: boolean)
+	local dim, bright = DIM, BRIGHT
+	if through then
+		dim, bright = THROUGH_DIM, THROUGH_BRIGHT
+	end
 	show(
 		model,
 		WARM_WHITE,
-		DIM + (BRIGHT - DIM) * beat,
+		dim + (bright - dim) * beat,
 		EDGE_DIM + (EDGE_BRIGHT - EDGE_DIM) * beat,
 		if through then Enum.HighlightDepthMode.AlwaysOnTop else Enum.HighlightDepthMode.Occluded
 	)
