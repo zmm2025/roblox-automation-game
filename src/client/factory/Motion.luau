@@ -9,6 +9,7 @@ local Motion = {
 	UPGRADE_SECONDS = 0.6,
 	ITEM_OUT_SECONDS = 0.28,
 	ITEM_IN_SECONDS = 0.2,
+	RISE_SECONDS = 0.35,
 }
 
 -- The size of something being placed: 0.6, up past 1, and back to 1.
@@ -67,6 +68,11 @@ function Motion.hammer(t: number): number
 		return 0
 	end
 	return ((math.min(t, 1) - 0.9) / 0.1) ^ 2
+end
+
+-- How far up the copy of a find that has sold has come out of its seller: quickly, then slower.
+function Motion.rise(t: number): number
+	return 1 - (1 - math.clamp(t, 0, 1)) ^ 2
 end
 
 return Motion

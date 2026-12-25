@@ -50,6 +50,7 @@ local Rates = require(script.Parent.Rates)
 local Store = require("../state/Store")
 local Theme = require("../ui/Theme")
 local Upgrades = require(ReplicatedStorage.Shared.rules.Upgrades)
+local Unlocking = require(script.Parent.Unlocking)
 local UpgradeOffer = require(script.Parent.UpgradeOffer)
 local Vide = require(ReplicatedStorage.Packages.Vide)
 local Viewport = require("../ui/Viewport")
@@ -471,6 +472,11 @@ local function offerFor(id: number): UpgradeOffer.Offer?
 		levels = #Kinds.def[building.typeId].tiers,
 		price = Quote.upgrade(building),
 		nextUnlocked = Quote.isUnlocked(unlocks, building.typeId, building.tier + 1),
+		unlockedBy = Unlocking.words(
+			{ typeId = building.typeId, tier = building.tier + 1 },
+			Store.deepestFloor(),
+			Store.quest()
+		),
 		cash = Store.cash() - Orders.owed(),
 	})
 end

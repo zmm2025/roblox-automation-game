@@ -24,6 +24,8 @@ export type Facts = {
 	price: number?,
 	-- Whether the next Level is unlocked.
 	nextUnlocked: boolean,
+	-- What unlocks it, when it is locked. See Unlocking.
+	unlockedBy: string?,
 	-- What the player can spend.
 	cash: number,
 }
@@ -104,7 +106,7 @@ function UpgradeOffer.of(facts: Facts): Offer?
 	}
 	if not facts.nextUnlocked then
 		offer.state = "locked"
-		offer.why = Strings.build.reasons.locked
+		offer.why = facts.unlockedBy or Strings.build.reasons.locked
 	elseif price > facts.cash then
 		offer.state = "short"
 		offer.why = Strings.build.reasons.cantAfford

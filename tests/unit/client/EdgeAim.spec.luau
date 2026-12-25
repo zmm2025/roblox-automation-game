@@ -128,6 +128,17 @@ describe("EdgeAim.place", function()
 		expect(towards(1, 0, free).y).toBe(360 + KEEP)
 	end)
 
+	it("keeps clear of the card about the part in hand in Build mode, and still shows", function()
+		local card = { left = 14, top = 330, right = 330, bottom = 530 }
+		local building = freeWith({ rail = nil }, { building = true, up = { card } })
+		for _, down in { 0, 0.5, 1 } do
+			local placed = towards(-1, down, building)
+			expect(placed.side).toBe("left")
+			local isBeside = placed.x - HALF > card.right
+			expect(isBeside or placed.y + HALF < card.top or placed.y - HALF > card.bottom).toBe(true)
+		end
+	end)
+
 	it("shows one at each side, and two in all, each off the others", function()
 		local first: EdgeAim.Taken = { x = towards(1, 0).x, y = towards(1, 0).y, half = 38, side = "right" }
 		local free = freeWith(nil, { taken = { first } })

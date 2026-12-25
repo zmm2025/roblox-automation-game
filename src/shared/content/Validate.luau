@@ -256,6 +256,7 @@ end
 local STEPS: { [string]: boolean } = {
 	mine = true,
 	drill = true,
+	join = true,
 	belt = true,
 	forge = true,
 	watch = true,
