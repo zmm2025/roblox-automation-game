@@ -28,8 +28,9 @@ local USUAL_SEED = 4
 local RUNS = tonumber(process.env.MEND_RUNS or "")
 local FIRST_SEED = tonumber(process.env.MEND_SEED or "") or if RUNS then os.time() % 1_000_000 else USUAL_SEED
 local LONG = 1_200
--- The most often that one step may come up in one place.
-local MOST_TIMES = 2
+-- The most often that one step may be done in one place, and a belt of old items be cleared.
+local MOST_TIMES = Stalled.MOST_TIMES
+local MOST_CLEARS = Stalled.MOST_OLD_CLEARS
 -- The longest that nothing sells and nothing is said: what is on its way still counts for a while.
 local MOST_SILENT = Stalled.COMING_SECONDS + 30
 
@@ -59,10 +60,23 @@ end
 -- What is wrong with how it went, as text.
 local function wrongWith(seen: mending.Obeyed): string
 	local list: { string } = {}
-	for step, times in seen.times do
+	for step, times in seen.done do
 		if times > MOST_TIMES then
+			table.insert(list, `done {times} times {step}`)
+		end
+	end
+	-- One that a sale puts away before it is done may come back, but not for ever.
+	for step, times in seen.times do
+		if times > MOST_CLEARS then
 			table.insert(list, `{times} times {step}`)
 		end
+	end
+	if seen.cleared > MOST_CLEARS then
+		table.insert(list, `cleared {seen.cleared} times`)
+	end
+	-- It ends with nothing to be done, only a word on what is wrong.
+	if seen.isStuck then
+		table.insert(list, `left with {seen.told}`)
 	end
 	if seen.locked then
 		table.insert(list, `not unlocked: {seen.locked}`)
@@ -103,6 +117,39 @@ describe("a Splitter that nothing gets out of", function()
 		expect(wrongWith(seen)).toBe("")
 		expect(string.find(seen.steps[1], "^clear_belt") ~= nil).toBe(true)
 		expect(seen.last > 290).toBe(true)
+	end)
+end)
+
+describe("old items on more than one belt", function()
+	-- Old Glowglass down the belt of a Prism line, whose Splitter has a dead end on one side and another Splitter on the other.
+	it("are cleared until they are gone", function()
+		local factory = factories.by(3, 2, {})
+		local world = factory.world
+		build(
+			world,
+			{ put("drill", 3, 9, 1, S) },
+			row(3, 9, 3, S, 3),
+			{ put("splitter", 3, 9, 6, S), put("forge", 3, 9, 7, S) },
+			row(3, 9, 9, S, 13),
+			row(3, 8, 6, W, 2),
+			{ put("belt", 3, 10, 6, E), put("splitter", 3, 11, 6, E), put("forge", 3, 12, 6, E) }
+		)
+		mending.run(world, 20)
+		local old, ore = world.catalog.itemIndex.glowglass, world.catalog.itemIndex.prism_ore
+		local left = 14
+		for _ = 1, 1_500 do
+			mending.run(world, 1)
+			for _, lane in world:run(1, world:buildingAt(1, 3, 9, 3).id) :: any do
+				if lane.x == 9 and lane.z == 3 and lane.n > 0 and left > 0 and lane.dat[1] % 1024 == ore then
+					lane.dat[1] += old - ore
+					left -= 1
+				end
+			end
+		end
+		local seen = mending.obey(world, { "prism_lens" }, optionsFor(factory, 3, 2), 600, mending.random(1))
+		expect(wrongWith(seen)).toBe("")
+		expect(seen.cleared > 2).toBe(true)
+		expect(seen.last > 590).toBe(true)
 	end)
 end)
 
@@ -258,6 +305,70 @@ describe("a line that leaks into another", function()
 			expect(string.find(step, "join_part") == nil).toBe(true)
 		end
 	end)
+end)
+
+describe("a belt turned into another line", function()
+	-- The balance player's lines with one of their belts turned right, and laid on into the last of some cells.
+	local function turned(
+		layer: number,
+		quest: number,
+		steps: { string },
+		cell: { number },
+		on: { { number } }
+	): (any, { string }, any)
+		local factory = factories.by(layer, quest, steps)
+		local world = factory.world
+		mending.run(world, mending.WARM_TICKS)
+		local floor, x, z = cell[1], cell[2], cell[3]
+		local belt = world:buildingAt(1, floor, x, z)
+		expect(belt.typeId).toBe("belt")
+		local path: { any } = {}
+		for _, at in on do
+			table.insert(path, { x = at[1], z = at[2] })
+		end
+		local list: { any } = { { kind = "Remove", id = belt.id }, put("belt", floor, x, z, (belt.rot + 3) % 4) }
+		for _, command in Mend.lay(Preview.new(world, 1), floor, path) do
+			table.insert(list, command)
+		end
+		build(world, list)
+		return world, { Content.quests[layer][quest].goal.item }, optionsFor(factory, layer, quest)
+	end
+
+	-- Prism Ore goes into the Lanterns' lenses. A Drill on another rock would add to that, five times over.
+	for _, case in
+		{
+			{ 3, 4, "3-lantern-1", { 3, 5, 16 }, { { 6, 16 }, { 6, 17 }, { 6, 18 }, { 6, 19 }, { 5, 19 } } },
+			{ 4, 4, "4-engine", { 3, 12, 3 }, { { 13, 3 }, { 13, 4 }, { 13, 5 }, { 13, 6 }, { 13, 7 }, { 12, 7 } } },
+		} :: { { any } }
+	do
+		it(`gets no Drills that are of no use, in quest {case[1]}.{case[2]}`, function()
+			local world, items, options = turned(case[1], case[2], { case[3] }, case[4], case[5])
+			local seen = mending.obey(world, items, options, 600, mending.random(1))
+			expect(wrongWith(seen)).toBe("")
+			expect(seen.last > 540).toBe(true)
+			local drills = 0
+			for _, step in seen.steps do
+				drills += if string.find(step, "^place_drill") then 1 else 0
+			end
+			expect(drills <= 1).toBe(true)
+		end)
+	end
+
+	-- The Lanterns' own belt back brings Glowglass down as well, which fills up the next Crafter for good.
+	for _, case in { { 4, 4 }, { 4, 8 } } do
+		it(`gets no belt that fills up the next machine, in quest {case[1]}.{case[2]}`, function()
+			local world, items, options = turned(
+				case[1],
+				case[2],
+				{ "4-engine" },
+				{ 3, 13, 13 },
+				{ { 14, 13 }, { 15, 13 } }
+			)
+			local seen = mending.obey(world, items, options, 600, mending.random(1))
+			expect(wrongWith(seen)).toBe("")
+			expect(seen.last > 540).toBe(true)
+		end)
+	end
 end)
 
 describe("lines joined at random", function()

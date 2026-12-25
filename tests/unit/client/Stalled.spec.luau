@@ -238,6 +238,47 @@ describe("a quest that has stopped", function()
 		expect(told()).toBe("draw_belt 20")
 	end)
 
+	-- The player sells some by hand, or walks off, over and over before the Belt is laid.
+	for _, how in { "counts", "stops" } do
+		it(`says the same until it is done, however often it {how} in between`, function()
+			local world, stalled = gapped()
+			local progress = 5
+			stalled:count(0, QUEST, progress)
+			for time = 1, 6 do
+				local now = time * 20
+				local fix = stalled:look(now, "a", Preview.new(world, 1), WANTED, askOf(world))
+				expect(if fix then `{fix.id} {fix.path[1].z}` else "nothing").toBe("draw_belt 20")
+				if how == "counts" then
+					progress += 1
+					stalled:count(now + 1, QUEST, progress)
+				else
+					stalled:stop()
+				end
+			end
+		end)
+	end
+
+	-- A Drill on any rock is placed and gone again, over and over.
+	it("asks for a part in no place of its own twice, and no more", function()
+		local world, stalled = kit.world({}), Stalled.new(math.huge)
+		local now, built = 0, 0
+		local function told(): string
+			now += 10
+			local fix = stalled:look(now, `{built}`, Preview.new(world, 1), WANTED, askOf(world))
+			return if fix == nil then "nothing" else fix.id
+		end
+		stalled:count(0, QUEST, 5)
+		for _ = 1, 2 do
+			expect(told()).toBe("place_drill")
+			built += 1
+			kit.apply(world, { { kind = "Place", typeId = "drill", floor = 1, x = 11, z = 17, rot = kit.S, tier = 1 } })
+			expect(told() ~= "place_drill").toBe(true)
+			built += 1
+			kit.apply(world, { { kind = "Remove", id = world:buildingAt(1, 1, 11, 17).id } })
+		end
+		expect(told() ~= "place_drill").toBe(true)
+	end)
+
 	it("counts what is on its way to be sold as selling, for two minutes and no longer", function()
 		local world, stalled = gapped()
 		local last = world:buildingAt(1, 1, 11, 21).id

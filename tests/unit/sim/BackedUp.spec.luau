@@ -209,6 +209,23 @@ describe("what waits at a machine for good", function()
 		expect(world:isJammed(1, 9_999)).toBe(false)
 	end)
 
+	-- Clearing the Splitter alone takes one or two at a time.
+	it("knows where most of what would come after it lies", function()
+		local world = parted("ore", "splitter", nil, "cracker", {})
+		simkit.steps(world, 600)
+		local belt = simkit.id(world, 12, 4)
+		expect(world:jams(1)[1].behind).toBe(belt)
+		expect(world:isJammed(1, belt)).toBe(false)
+		expect(world:isJammed(1, belt, "ore")).toBe(true)
+		expect(world:isJammed(1, belt, "bar")).toBe(false)
+		world:apply(1, { kind = "ClearBelt", id = belt, whole = true })
+		simkit.steps(world, 1)
+		expect(world:isJammed(1, belt, "ore")).toBe(false)
+		expect(world:jams(1)[1].behind).toBe(nil)
+		-- On the same run, it is cleared with it.
+		expect(left("bar"):jams(1)[1].behind).toBe(nil)
+	end)
+
 	it("is said once for a Splitter that two machines refuse", function()
 		local world = parted("ore", "splitter", nil, "cracker", { put("cracker", 13, 4, E) })
 		simkit.steps(world, 200)
