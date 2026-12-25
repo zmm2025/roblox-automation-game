@@ -144,6 +144,7 @@ local function newSigns()
 					if class == "Frame" then
 						made.Ring = newThing("UIStroke")
 					elseif class == "TextButton" then
+						made.TextTransparency, made.BackgroundTransparency = 0, 0
 						table.insert(scene.buttons, made)
 					end
 					return made

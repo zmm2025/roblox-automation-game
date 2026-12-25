@@ -40,6 +40,8 @@ local Spot = require(script.Parent.Spot)
 local Store = require("../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Text = require(ReplicatedStorage.Shared.util.Text)
+local Unlocking = require(script.Parent.Unlocking)
+local Wording = require("../ui/Wording")
 local Theme = require("../ui/Theme")
 local ToolKeys = require(script.Parent.ToolKeys)
 local UpgradeKey = require(script.Parent.UpgradeKey)
@@ -171,10 +173,36 @@ local function tooDear(price: number): () -> boolean
 		return spendable() >= price
 	end)
 end
-local function lockedOut(typeId: string): () -> boolean
+local function lockedOut(typeId: string, tier: number): () -> boolean
 	return function()
-		return Store.unlocks()[typeId] ~= true
+		return if tier > 1 then (Store.tiers()[typeId] or 1) < tier else Store.unlocks()[typeId] ~= true
 	end
+end
+
+-- Why something locked can't be had, and whether it is still so: what unlocks it, or, while the guide asks for a Level for
+-- another kind of building, that one, as in its step.
+local function lockedText(typeId: string, tier: number): (string, () -> boolean)
+	local asked = Store.guide()
+	local part = if tier > 1 and asked then asked.upgrade else nil
+	if part == nil or part == typeId then
+		local words = Unlocking.words({ typeId = typeId, tier = tier }, Store.deepestFloor(), Store.quest())
+		return words, lockedOut(typeId, tier)
+	end
+	local words = if Store.inputMode() == "touch" then Strings.build.pointAt.touch else Strings.build.pointAt.other
+	return Text.fill(words, { part = Wording.building(part) }),
+		function()
+			local now = Store.guide()
+			return now ~= nil and now.upgrade == part
+		end
+end
+
+-- Why what is lined up can't be done, and whether it is still so, where that can change by itself.
+local function whyNot(ready: Intent.Intent): (string, (() -> boolean)?)
+	local locked = ready.locked
+	if ready.reason == "NotUnlocked" and locked then
+		return lockedText(locked.typeId, locked.tier)
+	end
+	return Reasons.text(ready.reason), if ready.reason == "CannotAfford" then tooDear(ready.price) else nil
 end
 
 -- The way an Item Lift in hand goes on a floor. There is nothing above the first one for it to go up to.
@@ -407,8 +435,8 @@ local function commit(ready: Intent.Intent?): boolean
 	if ready == nil then
 		return false
 	elseif ready.reason ~= "Ok" then
-		local still = if ready.reason == "CannotAfford" then tooDear(ready.price) else nil
-		refuse(ready.reason, ready.blocker, still)
+		local text, still = whyNot(ready)
+		refuse(ready.reason, ready.blocker or text, still)
 		return false
 	end
 	if #ready.commands > 0 then
@@ -618,7 +646,7 @@ local function copy(id: number)
 	if building == nil then
 		return
 	elseif Store.unlocks()[building.typeId] ~= true then
-		refuse("NotUnlocked", nil, lockedOut(building.typeId))
+		refuse("NotUnlocked", lockedText(building.typeId, 1))
 		return
 	end
 	rot = building.rot
@@ -732,7 +760,7 @@ local function chooseSlot(index: number)
 	end
 	local slot = Store.hotbar()[index]
 	if slot and not slot.unlocked then
-		refuse("NotUnlocked", nil, lockedOut(slot.buildingId))
+		refuse("NotUnlocked", lockedText(slot.buildingId, 1))
 	elseif slot and screen == nil and Store.buildPart() == slot.buildingId then
 		Store.selectSlot(nil)
 	elseif Store.buildActive() or enter() then
@@ -1197,7 +1225,7 @@ local function tipFor(ready: Intent.Intent): Store.BuildTip?
 		if ready.blocker then
 			return { price = 0, text = ready.blocker, hint = ready.hint, ok = ready.isTwin == true }
 		end
-		return { price = ready.price, text = Reasons.text(ready.reason), hint = nil, ok = false }
+		return { price = ready.price, text = (whyNot(ready)), hint = nil, ok = false }
 	end
 	local part = Store.buildPart()
 	local text: string? = ready.note

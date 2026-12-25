@@ -27,6 +27,8 @@ local function state(changes: { [string]: any }): Steps.State
 		fed = false,
 		joined = false,
 		loose = 0,
+		joinable = true,
+		idle = 0,
 		lower = 0,
 		crafters = 0,
 		lifts = 0,
@@ -34,6 +36,9 @@ local function state(changes: { [string]: any }): Steps.State
 	}
 	for key, value in changes do
 		made[key] = value
+	end
+	if made.drillPrice == false then
+		made.drillPrice = nil
 	end
 	if made.forgeSpot == "none" then
 		made.forgeSpot = nil
@@ -409,8 +414,9 @@ describe("a quest on layer 1 that only takes time", function()
 	it("says nothing while its line runs", function()
 		for _, number in WAITS do
 			expect(idFor(number, { drills = 2, forges = 1, ore = "whole", bars = "whole", fed = true })).toBe(nil)
-			-- One of the lines is enough.
-			expect(idFor(number, { drills = 3, forges = 1, ore = "whole", bars = "whole", loose = 1 })).toBe(nil)
+			-- One of the lines is enough, but for the quest that counts Drills.
+			local said = if number == 5 then "draw_belt" else nil
+			expect(idFor(number, { drills = 3, forges = 1, ore = "whole", bars = "whole", loose = 1 })).toBe(said)
 		end
 	end)
 
@@ -435,5 +441,58 @@ describe("a quest with no steps", function()
 		expect(step).toBe(nil)
 		name, step = Steps.current({}, state({}))
 		expect(step).toBe(nil)
+	end)
+end)
+
+describe("a goal of so many Drills", function()
+	local GOAL = { kind = "have", id = "drill", count = 4 }
+
+	local function idFor(changes: { [string]: any }): string?
+		local all: { [string]: any } = { goal = GOAL, left = 3, cash = 100, drillPrice = 11, drills = 1 }
+		for key, value in changes do
+			all[key] = value
+		end
+		return idOf({ "join", "drill" }, all)
+	end
+
+	it("leaves the player to it, until none has come for a while", function()
+		expect(idFor({ idle = 0 })).toBe(nil)
+		expect(idFor({ idle = Steps.QUIET_SECONDS - 1 })).toBe(nil)
+		expect(idFor({ idle = Steps.QUIET_SECONDS })).toBe("place_drill")
+		expect(idFor({ idle = Steps.QUIET_SECONDS, cash = 5 })).toBe("save_drill")
+	end)
+
+	it("asks at once with no Drill at all", function()
+		expect(idFor({ drills = 0, left = 4, idle = 0 })).toBe("place_drill")
+	end)
+
+	it("says to belt up a Drill that is joined to nothing, before another one", function()
+		expect(idFor({ loose = 1, idle = 0 })).toBe("draw_belt")
+		expect(idFor({ loose = 1, idle = 60 })).toBe("draw_belt")
+		expect(idFor({ loose = 1, idle = 0, drillTurn = "drill" })).toBe("turn_part")
+	end)
+
+	it("never waits for a Belt that has no way, or for a rock when none is free", function()
+		expect(idFor({ loose = 1, joinable = false, idle = 60 })).toBe("place_drill")
+		expect(idFor({ drillPrice = false, idle = 60 })).toBe(nil)
+	end)
+
+	it("has the last Drill belted up in the quest after", function()
+		local steps = (Quests[1][6] :: any).steps
+		local goal = { kind = "have", id = "forge", count = 2 }
+		local base = {
+			goal = goal,
+			drills = 4,
+			forges = 1,
+			ore = "whole",
+			bars = "whole",
+			fed = true,
+			forgePrice = 40,
+			cash = 100,
+		}
+		base = table.clone(base) :: any
+		expect(idOf(steps, base)).toBe("place_forge");
+		(base :: any).loose = 1
+		expect(idOf(steps, base)).toBe("draw_belt")
 	end)
 end)

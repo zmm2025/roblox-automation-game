@@ -156,6 +156,8 @@ local VALUES: { [string]: { any } } = {
 	joined = { true, false },
 	feedable = { true, false },
 	loose = { 0, 1 },
+	idle = { 0, 30 },
+	joinable = { true, false },
 	paused = { "forge" },
 	clash = { "forge" },
 	drillTurn = { "none", "none", "drill" },
@@ -208,6 +210,7 @@ local ROUND = {
 local GOALS: { any } = {
 	{ kind = "sell", item = "sunstone_ore", count = 5 },
 	{ kind = "sell", item = "sunstone_ore", count = 5, by = "belt" },
+	{ kind = "have", id = "drill", count = 4 },
 	{ kind = "have", id = "forge", count = 2, tier = 2 },
 	{ kind = "have", id = "generator", count = 2, tier = 2 },
 }
@@ -544,6 +547,9 @@ describe("the guide's steps", function()
 		put(made, "touch", STANDS[1])
 		local line = made.say({ id = "upgrade_part", part = "forge" }, {})
 		expect(line.text).toBe("Upgrade a Forge: tap it")
+		-- For a press on something else, and it isn't a part to put down.
+		expect(line.upgrade).toBe("forge")
+		expect(line.part).toBe(nil)
 	end)
 
 	it("is no longer with its button than with the part still to pick", function()

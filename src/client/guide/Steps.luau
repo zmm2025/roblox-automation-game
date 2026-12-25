@@ -29,6 +29,8 @@ export type State = {
 	bag: number,
 	bagSize: number,
 	cash: number,
+	-- How long the quest's count has stood still, in seconds.
+	idle: number,
 	-- What the next one costs on layer 1. Nil when there's nowhere for another, or it isn't unlocked.
 	drillPrice: number?,
 	forgePrice: number?,
@@ -57,6 +59,8 @@ export type State = {
 	feedable: boolean,
 	-- How many Drills have ore that goes nowhere, not even into a Forge.
 	loose: number,
+	-- Whether there is a way for a Belt from one of those, or it can be turned so that there is.
+	joinable: boolean,
 	-- The building that a paused line waits for, and what to take off a line that clashes.
 	paused: string?,
 	clash: string?,
@@ -131,6 +135,8 @@ local Steps = {}
 
 -- The layer whose steps are on floor 1, where the Drills, Belts and Forges of the first quests go.
 Steps.LAYER = 1
+-- How long a goal of so many Drills says nothing after each.
+Steps.QUIET_SECONDS = 20
 -- The anchor that stands for the Home button, which isn't always there. See Guide.
 Steps.HOME = "home"
 
@@ -254,9 +260,19 @@ function Steps.evaluate(name: Name, state: State): (Step?, boolean)
 		return mine(state, "mine_ore"), false
 	elseif name == "drill" then
 		if state.drills > 0 then
-			return nil, true
+			-- A goal of so many: the player goes at their own pace, and is only asked for the next when none has come for a while.
+			local wantsMore = haveOf(goal) == "drill" and state.left > 0 and state.drillPrice ~= nil
+			if not wantsMore or state.idle < Steps.QUIET_SECONDS then
+				return nil, true
+			end
 		end
 		return placeDrill(state), false
+	elseif name == "join" then
+		if state.loose == 0 or not state.joinable then
+			return nil, true
+		end
+		-- By a way of its own where there is one: a second Forge has to go on it next.
+		return joinDrill(state, "ownPath"), false
 	elseif name == "belt" then
 		if state.ore == "whole" or state.bars == "whole" then
 			return nil, true

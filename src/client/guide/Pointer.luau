@@ -1,13 +1,17 @@
 --!strict
 -- What points at things in the world: an arrow that bobs over them, an outline on the floor, and a trail of chevrons
--- to follow. There's one of each, moved around.
+-- to follow. There's one of each, moved around. Where the arrow can't be seen, or something stands in front of the thing,
+-- the thing itself glows instead: see Sign.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Comfort = require("../state/Comfort")
+local FactoryView = require(script.Parent.Parent.factory.FactoryView)
 local Pieces = require(script.Parent.Parent.factory.Pieces)
+local Sign = require(script.Parent.Sign)
+local SpotGlow = require(script.Parent.SpotGlow)
 local Theme = require("../ui/Theme")
 local Visuals = require(ReplicatedStorage.Shared.content.Visuals)
 local WorldConfig = require(ReplicatedStorage.Shared.WorldConfig)
@@ -26,6 +30,10 @@ export type Spot = {
 	label: string?,
 	-- For something that moves, such as an item on a belt: where it is now. Nil once it's gone.
 	follow: (() -> Vector3?)?,
+	-- The building it is, to glow when the arrow can't show it.
+	building: { plotIndex: number, id: number }?,
+	-- For a place on the floor or on a belt: the arrow's tip ends just over it, whatever stands beside it.
+	isLow: boolean?,
 }
 
 local Pointer = {}
@@ -33,8 +41,10 @@ local Pointer = {}
 local GOLD = Theme.colors.gold
 local CHEVRON = Color3.fromHex("#fff27a")
 
-local BOB_STUDS, BOB_SECONDS = 1.1, 0.8
-local LINE_STUDS = 0.5
+local BOB_STUDS = 1.1
+-- The bars round the spot, at the dim and the bright end of a breath: how thick, and how see-through. They grow outwards.
+local BAR_DIM, BAR_BRIGHT = 0.5, 0.8
+local BAR_SEEN_DIM = 0.35
 local CHEVRONS = 9
 local CHEVRON_GAP = 4
 local CHEVRON_SPEED = 9
@@ -49,15 +59,31 @@ local MEASURE_SECONDS = 0.25
 local SIDE_GAP = 2
 -- About how wide the arrow is: anything this close under it counts, so it clears what stands beside a small spot too.
 local ARROW_STUDS = 5
--- The arrow fades out as the camera comes this near it, gone at the first: a player standing at what it points at has
--- the guide's line to say what to do, and an arrow right in front of the camera would cover the middle of the screen.
-local FADE_GONE_STUDS, FADE_FULL_STUDS = 12, 20
+-- For a place on the floor or a belt: how high the tip is, clear of what lies on a belt, how much of the place to look over,
+-- in its middle, and how high something there has to be to count as standing on it.
+local LOW_STUDS = 2
+local LOW_LOOK = 0.4
+local LOW_MOST = 3.2
+-- The middle of each quarter of a spot, as shares of its size, to look for a belt on it.
+local QUARTERS = { { -0.25, -0.25 }, { 0.25, -0.25 }, { -0.25, 0.25 }, { 0.25, 0.25 } }
+-- How high over the floor the bars go where a belt lies on the spot, to clear its rails.
+local OVER_BELT = 1.1
+-- Where on the thing to look at from the camera, as shares of its size from its middle and in studs over the floor, and how
+-- many of those have to have something in front of them for it to be hidden.
+local LOOKS = { { 0, 0 }, { -0.35, -0.35 }, { 0.35, -0.35 }, { -0.35, 0.35 }, { 0.35, 0.35 } }
+local LOOK_UP, LOOK_UP_LOW = 4, 0.8
+local HIDDEN_FROM = 3
+-- A ray that gets this much of the way to it has got there.
+local NEARLY = 0.97
+-- What lies flat hides nothing.
+local FLAT: { [string]: boolean } = { belt = true, bridge = true, splitter = true, sorter = true }
 
 type Chevron = { left: BasePart, right: BasePart }
 
 local folder: Folder? = nil
 local arrow: { { part: BasePart, offset: CFrame, transparency: number } } = {}
 local lines: { BasePart } = {}
+local bars: Model? = nil
 local chevrons: { Chevron } = {}
 
 local shown: Spot? = nil
@@ -66,6 +92,10 @@ local shownAt = 0
 local clearTop: number? = nil
 local tooTall = false
 local measuredAt = -math.huge
+-- Whether a belt or the like lies on it, something stands in front of it, and it glows.
+local isOnFlat = false
+local isHidden = false
+local isGlowing = false
 
 local function newPart(parent: Instance, size: Vector3, color: Color3): Part
 	local part = Pieces.block(size, color, Enum.Material.Neon)
@@ -87,10 +117,15 @@ local function build(): Folder
 	end
 	-- No highlight or outline: it floats clear over what it points at, so nothing it points at hides it.
 	model.Parent = made
+	SpotGlow.make(made)
 
+	local round = Instance.new("Model")
+	round.Name = "Bars"
 	for side = 1, 4 do
-		lines[side] = newPart(made, Vector3.one, GOLD)
+		lines[side] = newPart(round, Vector3.one, GOLD)
 	end
+	round.Parent = made
+	bars = round
 	for index = 1, CHEVRONS do
 		local size = Vector3.new(0.7, 0.2, 2.2)
 		chevrons[index] = { left = newPart(made, size, CHEVRON), right = newPart(made, size, CHEVRON) }
@@ -115,8 +150,14 @@ local function measure(spot: Spot): (number?, boolean)
 	local floorY = spot.frame.Position.Y
 	-- A little inside a big spot, so the walls and things in the next cells don't count, but as wide as the arrow at
 	-- least, so it clears a building beside a single cell that it points at.
-	local size =
-		Vector3.new(math.max(spot.width * 0.8, ARROW_STUDS), CLEAR_REACH, math.max(spot.depth * 0.8, ARROW_STUDS))
+	-- Not so for a place on the floor, where the arrow goes down beside what stands there.
+	local size = if spot.isLow
+		then Vector3.new(spot.width * LOW_LOOK, CLEAR_REACH, spot.depth * LOW_LOOK)
+		else Vector3.new(
+			math.max(spot.width * 0.8, ARROW_STUDS),
+			CLEAR_REACH,
+			math.max(spot.depth * 0.8, ARROW_STUDS)
+		)
 	local box = CFrame.new(spot.frame.Position + Vector3.yAxis * (0.3 + CLEAR_REACH / 2))
 	local top: number? = nil
 	local tall = false
@@ -141,11 +182,53 @@ local function measure(spot: Spot): (number?, boolean)
 	return top, tall
 end
 
-local function placeArrow(spot: Spot, clock: number)
+-- Whether a building stands in front of most of the spot, as the camera sees it.
+local function isBehind(spot: Spot, eye: Vector3): boolean
+	local plotIndex, floor = WorldConfig.locate(spot.frame.Position + Vector3.yAxis)
+	if plotIndex == nil or floor == nil then
+		return false
+	end
+	local own = if spot.building then spot.building.id else nil
+	local up = if spot.isLow then LOOK_UP_LOW else LOOK_UP
+	local blocked = 0
+	for _, look in LOOKS do
+		local to = (spot.frame * CFrame.new(look[1] * spot.width, up, look[2] * spot.depth)).Position
+		local id, along = FactoryView.buildingFromRay(plotIndex, floor, Ray.new(eye, to - eye))
+		if id and id ~= own and along < NEARLY then
+			local there = FactoryView.building(plotIndex, id)
+			if there and not FLAT[there.kind] then
+				blocked += 1
+			end
+		end
+	end
+	return blocked >= HIDDEN_FROM
+end
+
+-- Whether a belt or the like lies on part of the spot.
+local function hasFlat(spot: Spot): boolean
+	local plotIndex, floor = WorldConfig.locate(spot.frame.Position + Vector3.yAxis)
+	if plotIndex == nil or floor == nil then
+		return false
+	end
+	for _, look in QUARTERS do
+		local over = (spot.frame * CFrame.new(look[1] * spot.width, LOW_MOST, look[2] * spot.depth)).Position
+		local id = FactoryView.buildingFromRay(plotIndex, floor, Ray.new(over, -Vector3.yAxis * LOW_MOST))
+		local there = if id then FactoryView.building(plotIndex, id) else nil
+		if there and FLAT[there.kind] then
+			return true
+		end
+	end
+	return false
+end
+
+-- Puts the arrow in its place, and returns how much of it shows, and whether it is on the screen.
+local function placeArrow(spot: Spot, clock: number): (number, boolean)
 	local camera = workspace.CurrentCamera
 	if clock - measuredAt >= MEASURE_SECONDS or clock < measuredAt then
 		measuredAt = clock
 		clearTop, tooTall = measure(spot)
+		isHidden = isBehind(spot, camera.CFrame.Position)
+		isOnFlat = spot.isLow == true and hasFlat(spot)
 	end
 	local base = spot.frame.Position
 	local height = spot.height
@@ -155,11 +238,13 @@ local function placeArrow(spot: Spot, clock: number)
 		if away.Magnitude > 0.1 then
 			base += away.Unit * (math.max(spot.width, spot.depth) / 2 + SIDE_GAP)
 		end
+	elseif spot.isLow and (clearTop or 0) <= LOW_MOST then
+		height = LOW_STUDS
 	elseif clearTop then
 		height = clearTop + CLEAR_GAP
 	end
 	local tip = base + Vector3.yAxis * height
-	local bob = if Comfort.still() then 0.5 else math.abs(math.sin(clock / BOB_SECONDS * math.pi))
+	local bob = Sign.bob(clock, Comfort.still())
 	local at = tip + Vector3.yAxis * (0.8 + BOB_STUDS * bob)
 	-- Square on to the camera, upright as far as it can be, so it reads as an arrow from any angle.
 	local toCamera = camera.CFrame.Position - at
@@ -167,26 +252,45 @@ local function placeArrow(spot: Spot, clock: number)
 	local frame = if flat.Magnitude > 0.1
 		then CFrame.lookAt(at, at + toCamera)
 		else CFrame.lookAt(at, at + toCamera, camera.CFrame.UpVector)
-	local seen = math.clamp((toCamera.Magnitude - FADE_GONE_STUDS) / (FADE_FULL_STUDS - FADE_GONE_STUDS), 0, 1)
+	local seen = Sign.arrow(toCamera.Magnitude, camera.FieldOfView)
 	for _, piece in arrow do
 		piece.part.CFrame = frame * CFrame.Angles(0, math.rad(13), 0) * piece.offset
 		piece.part.Transparency = 1 - (1 - piece.transparency) * seen
 	end
+	local _, isOnScreen = camera:WorldToViewportPoint(at + Vector3.yAxis * Sign.ARROW_STUDS / 2)
+	return seen, isOnScreen
 end
 
-local function placeLines(spot: Spot, clock: number)
-	local beat = if Comfort.still() then 0 else 0.5 + 0.5 * math.sin(clock * 6)
-	local width, depth = spot.width + beat * 0.9, spot.depth + beat * 0.9
-	local floor = spot.frame * CFrame.new(0, FLOAT_STUDS, 0)
+-- The light on the thing itself, or, for a place on the floor that a machine hides, on the bars round it. Returns whether
+-- it's on the bars.
+local function placeGlow(spot: Spot, beat: number): boolean
+	local building = spot.building
+	local model = if isGlowing and building then FactoryView.buildingModel(building.plotIndex, building.id) else nil
+	if model then
+		SpotGlow.building(model, beat, isHidden)
+	elseif isGlowing and isHidden and bars then
+		SpotGlow.bars(bars, beat)
+		return true
+	else
+		SpotGlow.hide()
+	end
+	return false
+end
+
+local function placeLines(spot: Spot, beat: number, isLit: boolean)
+	local thick = BAR_DIM + (BAR_BRIGHT - BAR_DIM) * beat
+	-- Their inner edge stays where it is.
+	local width, depth = spot.width + thick, spot.depth + thick
+	local floor = spot.frame * CFrame.new(0, if isOnFlat then OVER_BELT else FLOAT_STUDS, 0)
 	for side, part in lines do
 		local isLong = side <= 2
 		local sign = if side % 2 == 0 then 1 else -1
-		part.Size = if isLong
-			then Vector3.new(width + LINE_STUDS, 0.3, LINE_STUDS)
-			else Vector3.new(LINE_STUDS, 0.3, depth + LINE_STUDS)
+		part.Size = if isLong then Vector3.new(width + thick, 0.3, thick) else Vector3.new(thick, 0.3, depth - thick)
 		part.CFrame = floor
 			* (if isLong then CFrame.new(0, 0, sign * depth / 2) else CFrame.new(sign * width / 2, 0, 0))
-		part.Transparency = 0.35 * beat
+		-- A Highlight leaves out any part that's even a little see-through, so under the light they stay solid, and it's the
+		-- light that breathes.
+		part.Transparency = if isLit then 0 else BAR_SEEN_DIM * (1 - beat)
 	end
 end
 
@@ -271,8 +375,10 @@ local function frame()
 		spot.frame = CFrame.new(now)
 	end
 	local clock = os.clock() - shownAt
-	placeArrow(spot, clock)
-	placeLines(spot, clock)
+	local seen, isOnScreen = placeArrow(spot, clock)
+	isGlowing = Sign.glows(isGlowing, seen, isOnScreen, isHidden)
+	local beat = Sign.beat(clock, Comfort.still())
+	placeLines(spot, beat, placeGlow(spot, beat))
 	placeChevrons(spot, clock)
 end
 
@@ -281,6 +387,7 @@ function Pointer.show(spot: Spot?)
 	if spot and (shown == nil or (shown.frame.Position - spot.frame.Position).Magnitude > 0.5) then
 		shownAt = os.clock()
 		measuredAt = -math.huge
+		isHidden, isGlowing = false, false
 	end
 	shown = spot
 	local made = folder
@@ -292,6 +399,11 @@ end
 -- Where it's pointing.
 function Pointer.at(): Vector3?
 	return if shown then shown.frame.Position + Vector3.yAxis * shown.height else nil
+end
+
+-- Whether what it points at glows.
+function Pointer.isGlowing(): boolean
+	return shown ~= nil and isGlowing
 end
 
 -- What the arrow at the edge of the screen says while what it points at is out of view.
