@@ -19,6 +19,8 @@ export type Props = {
 	icon: string?,
 	textSize: number?,
 	disabled: (() -> boolean)?,
+	-- Called when it's pressed while disabled, to say why it is.
+	onRefused: (() -> ())?,
 	breathe: (() -> boolean)?,
 	tooltip: (string | () -> string?)?,
 	modifier: any,
@@ -37,6 +39,7 @@ return function(props: Props): any
 		onActivated = props.onActivated,
 		fill = FILLS[props.kind or "primary"],
 		disabled = props.disabled,
+		onRefused = props.onRefused,
 		breathe = props.breathe,
 		tooltip = props.tooltip,
 		modifier = props.modifier,

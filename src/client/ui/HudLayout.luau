@@ -122,7 +122,7 @@ HudLayout.REGULAR = {
 	hands = 82,
 	corner = 16,
 	-- The button that builds a floor again, over the build bar.
-	rebuild = { width = 320, height = 66 },
+	rebuild = { width = 360, height = 66 },
 	chip = 40,
 	chipGap = 6,
 	-- The build bar: its slots, the line over them that says what is selected, and the tools apart from them.
@@ -171,7 +171,7 @@ HudLayout.COMPACT = {
 	hammer = 62,
 	hands = 58,
 	corner = 10,
-	rebuild = { width = 220, height = 46 },
+	rebuild = { width = 256, height = 46 },
 	chip = 26,
 	chipGap = 4,
 	bar = {
