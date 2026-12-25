@@ -524,6 +524,8 @@ export type Facts = {
 	joined: boolean,
 	feedable: boolean,
 	loose: number,
+	-- Whether there is something to do about a loose drill: a way for a belt, or to turn it.
+	joinable: boolean,
 	paused: string?,
 	clash: string?,
 	drillTurn: string?,
@@ -538,6 +540,8 @@ function Flow.facts(preview: Preview.Preview, floor: number, survey: Survey): Fa
 	end
 	local isFed = next(survey.fed) ~= nil
 	local feeding = if survey.hungry and not isFed then Flow.mark(preview, floor, survey, "hungryForge") else nil
+	local drillTurn = markedPart("drillTurn")
+	local looseWay = if #survey.loose > 0 then Flow.mark(preview, floor, survey, "beltPath") else nil
 	return {
 		drills = #survey.drills,
 		forges = #survey.forges,
@@ -548,9 +552,10 @@ function Flow.facts(preview: Preview.Preview, floor: number, survey: Survey): Fa
 		joined = survey.hungry ~= nil,
 		feedable = feeding ~= nil and feeding.path ~= nil,
 		loose = #survey.loose,
+		joinable = drillTurn ~= nil or (looseWay ~= nil and looseWay.path ~= nil),
 		paused = markedPart("paused"),
 		clash = markedPart("clash"),
-		drillTurn = markedPart("drillTurn"),
+		drillTurn = drillTurn,
 		forgeTurn = markedPart("forgeTurn"),
 	}
 end

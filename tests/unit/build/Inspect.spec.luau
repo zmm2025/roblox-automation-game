@@ -140,6 +140,8 @@ local function start(): any
 		unlocks = source({ forge = true }),
 		tiers = source({ forge = 3 }),
 		upgrades = source({}),
+		deepestFloor = source(1),
+		quest = source(1),
 	}
 	self.store = Store
 
@@ -309,6 +311,9 @@ local function start(): any
 			else nil
 	end
 	stubs["src/client/ui/hud/Placed.luau"] = {
+		setCard = function(box: any)
+			self.told = box
+		end,
 		picker = function()
 			return self.picker
 		end,
@@ -965,6 +970,19 @@ describe("The inspect card in build mode, for a machine only pointed at", functi
 		game.notice = nil
 		game.watch(1)
 		expect(game.isAside()).toBe(false)
+	end)
+
+	it("says where it is while it stays put, for the pointers at the edge to keep clear of", function()
+		local game = building()
+		expect(game.told).toBe(nil)
+		game.store.buildTarget({ id = game.forge })
+		game.watch(1)
+		local left, top, right, bottom = game.cardAt()
+		expect(game.told).toEqual({ left = left, top = top, right = right, bottom = bottom })
+		game.store.buildTarget(nil)
+		game.point({ 50, 50 })
+		game.watch(1)
+		expect(game.told).toBe(nil)
 	end)
 
 	it("stops clicks on the card of a machine that is picked", function()

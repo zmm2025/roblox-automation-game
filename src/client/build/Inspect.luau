@@ -50,6 +50,7 @@ local Rates = require(script.Parent.Rates)
 local Store = require("../state/Store")
 local Theme = require("../ui/Theme")
 local Upgrades = require(ReplicatedStorage.Shared.rules.Upgrades)
+local Unlocking = require(script.Parent.Unlocking)
 local UpgradeOffer = require(script.Parent.UpgradeOffer)
 local Vide = require(ReplicatedStorage.Packages.Vide)
 local Viewport = require("../ui/Viewport")
@@ -471,6 +472,11 @@ local function offerFor(id: number): UpgradeOffer.Offer?
 		levels = #Kinds.def[building.typeId].tiers,
 		price = Quote.upgrade(building),
 		nextUnlocked = Quote.isUnlocked(unlocks, building.typeId, building.tier + 1),
+		unlockedBy = Unlocking.words(
+			{ typeId = building.typeId, tier = building.tier + 1 },
+			Store.deepestFloor(),
+			Store.quest()
+		),
 		cash = Store.cash() - Orders.owed(),
 	})
 end
@@ -646,6 +652,12 @@ local function place(subject: Subject, held: boolean)
 	if subject.at ~= nil and aside() then
 		aside(false)
 	end
+	-- The pointers at the edge of the screen keep clear of the card about a part in hand or a building picked, which stays put.
+	Placed.setCard(
+		if subject.at == nil and not aside()
+			then { left = spot.left, top = spot.top, right = spot.left + size.x, bottom = spot.top + size.y }
+			else nil
+	)
 	-- The card hangs from its bottom-left corner.
 	shownFrame.Position = UDim2.fromOffset(spot.left, spot.top + size.y)
 end
@@ -713,6 +725,7 @@ local function frameStep()
 	if subject == nil then
 		if shown then
 			shown = nil
+			Placed.setCard(nil)
 			card(nil)
 			offer(nil)
 			paused(nil)

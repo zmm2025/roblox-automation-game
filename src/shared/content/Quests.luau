@@ -33,7 +33,8 @@ export type Goal =
 -- Something the player has to do to get on with a quest, which the quest card says, and the arrow points at, until the
 -- game shows it done. See client/guide/Steps.
 --   - `mine`: mine the ore by hand and sell it at the Core Drill.
---   - `drill`: put a Drill on a free rock.
+--   - `drill`: put a Drill on a free rock. For a goal of so many Drills, one more once the count has stood still a while.
+--   - `join`: belt up any Drill that is joined to nothing.
 --   - `belt`: join the Drills up to the Core Drill.
 --   - `forge`: put a Forge on the line, and join it up.
 --   - `watch`: nothing left to do but let it sell.
@@ -46,6 +47,7 @@ export type Goal =
 export type Step =
 	"mine"
 	| "drill"
+	| "join"
 	| "belt"
 	| "forge"
 	| "watch"
@@ -127,8 +129,8 @@ local Quests: { { Quest } } = {
 			again = true,
 		},
 		-- Four Drills are more than one Forge can take: the Splitter comes next.
-		quest(have("drill", 4), { building("splitter") }, { "drill" }),
-		quest(have("forge", 2), { { kind = "upgrade", id = "bigger_bag", level = 2 } }, { "forge" }),
+		quest(have("drill", 4), { building("splitter") }, { "join", "drill" }),
+		quest(have("forge", 2), { { kind = "upgrade", id = "bigger_bag", level = 2 } }, { "join", "forge" }),
 		quest(sell("sunstone_bar", 550), { tier("forge", 2) }, { "forge" }),
 		quest(have("forge", 2, 2), { tier("drill", 2) }, { "upgrade" }),
 		quest(sell("sunstone_bar", 1_500), { down(2) }, { "forge" }),
