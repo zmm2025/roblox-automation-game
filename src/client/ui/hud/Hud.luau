@@ -38,7 +38,6 @@ local Rail = require("./Rail")
 local RebuildLabel = require("./RebuildLabel")
 local RushCard = require("./RushCard")
 local RushSlim = require("./RushSlim")
-local Settings = require(ReplicatedStorage.Shared.rules.Settings)
 local Store = require("../../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Theme = require("../Theme")
@@ -46,13 +45,6 @@ local TopRow = require("../TopRow")
 local Vide = require(ReplicatedStorage.Packages.Vide)
 local Viewport = require("../Viewport")
 local WorldLabels = require("../WorldLabels")
-
--- Whether the button that builds a floor again shows, over the build bar.
-local function rebuildShown(): boolean
-	local target = Store.buildTarget()
-	local picking = target ~= nil and Settings.isConfigurable(target.typeId)
-	return Store.buildActive() and Store.rebuild() ~= nil and not picking
-end
 
 -- A full-size layer that slides off towards `away` while it isn't shown.
 local function sliding(name: string, shown: () -> boolean, away: Vector2 | () -> Vector2, child: any): any
@@ -439,7 +431,7 @@ local function Layout(compact: boolean): any
 			end,
 			onRefused = BuildMode.rebuild,
 			textSize = if compact then 16 else 24,
-			Visible = rebuildShown,
+			Visible = Placed.rebuildShown,
 			AnchorPoint = Vector2.new(0.5, 1),
 			Position = overBar,
 			Size = UDim2.fromOffset(look.rebuild.width, look.rebuild.height),
@@ -468,11 +460,6 @@ return function(): any
 				bottom = from.Y + rect.bottom * scale,
 			}
 		end
-		local over = Placed.picker()
-		if over == nil and rebuildShown() then
-			local button = HudLayout.of(compact).rebuild
-			over = HudLayout.overBar(compact, { width = size.X, height = size.Y }, button.width, button.height)
-		end
 		local areas = {}
 		local out = HudLayout.keepOut(Placed.now(), {
 			compact = compact,
@@ -485,7 +472,7 @@ return function(): any
 			holding = Hints.isHolding(),
 			chips = Placed.chips(),
 			layersOpen = Store.layersOpen(),
-			overBar = over,
+			overBar = Placed.picker() or Placed.rebuild(),
 		})
 		for _, rect in out do
 			table.insert(areas, pixels(rect))

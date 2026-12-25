@@ -31,6 +31,7 @@ local CardStay = require(script.Parent.CardStay)
 local Content = require(ReplicatedStorage.Shared.content.Content)
 local FactoryView = require(script.Parent.Parent.factory.FactoryView)
 local Facts = require(script.Parent.Facts)
+local Hints = require("../input/Hints")
 local HoverMark = require(script.Parent.HoverMark)
 local Input = require("../input/Input")
 local InspectCard = require("../ui/hud/InspectCard")
@@ -86,7 +87,8 @@ local offer = Vide.source(nil :: UpgradeOffer.Offer?)
 local paused = Vide.source(nil :: boolean?)
 -- While building on a phone, the part card steps aside when there is no room for both it and a find or a reward in the
 -- notices' column, or a banner, which matter more and are gone in a few seconds, or a picker's choices. A picked
--- building's does too where a notice over its picker leaves it only a place over the build bar or other buttons.
+-- building's does too where a notice over its picker, or the button that builds a floor again, leaves it only a place
+-- over the build bar or other buttons.
 local aside = Vide.source(false)
 local frame: Frame? = nil
 
@@ -556,12 +558,24 @@ local function hudNow(): CardSpot.Hud
 		then { left = jump.left, top = jump.top, right = jump.left + jump.width, bottom = jump.top + jump.height }
 		else nil
 	local extra = {}
-	if newCard then
-		table.insert(extra, newCard)
+	for _, one in { newCard, Placed.rebuild() } :: { CardSpot.Rect? } do
+		if one then
+			table.insert(extra, one)
+		end
 	end
-	if not Store.buildActive() then
-		-- The hammer, which the tools replace while building.
-		table.insert(extra, HudLayout.hammer(compact, size.X, size.Y, jumpRect))
+	-- The hammer, or Done by touch, and what is round it.
+	for _, button in
+		HudLayout.cornerButtons({
+			compact = compact,
+			width = size.X,
+			height = size.Y,
+			building = Store.buildActive(),
+			touch = Store.inputMode() == "touch",
+			jump = jumpRect,
+			holding = Hints.isHolding(),
+		})
+	do
+		table.insert(extra, button)
 	end
 	return {
 		placed = Placed.now(),
@@ -633,7 +647,13 @@ local function place(subject: Subject, held: boolean)
 		if hud.compact then
 			local at = { left = spot.left, top = spot.top, right = spot.left + size.x, bottom = spot.top + size.y }
 			local banner = if Store.banner() then hud.placed.banner else nil
-			for _, one in { Lane.newCard(Viewport.size(), true), banner, hud.picker } :: { CardSpot.Rect? } do
+			local rebuild = Placed.rebuild()
+			-- With the longest goals on the quest cards, the button that builds a floor again leaves a tall card only a
+			-- place over the build bar.
+			local bar = if rebuild then hud.placed.bar else nil
+			for _, one in
+				{ Lane.newCard(Viewport.size(), true), banner, hud.picker, rebuild, bar } :: { CardSpot.Rect? }
+			do
 				over = over or (one ~= nil and HudLayout.overlaps(at, one))
 			end
 		end

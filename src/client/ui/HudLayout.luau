@@ -523,6 +523,36 @@ function HudLayout.hammer(compact: boolean, width: number, height: number, jump:
 	return { left = x - size / 2 - hint, top = y - size / 2 - hint, right = x + size / 2, bottom = y + size / 2 }
 end
 
+-- What is up in the bottom-right corner, for HudLayout.cornerButtons.
+export type Corner = {
+	compact: boolean,
+	width: number,
+	height: number,
+	building: boolean,
+	touch: boolean,
+	jump: Rect?,
+	-- By touch, whether there is something in hand to place or cancel.
+	holding: boolean?,
+}
+
+-- The game's own buttons in the bottom-right corner now, by name: the hammer, which is Done while building by touch and
+-- has the tools in its place while building with a mouse, and by touch the ones round it for what is in hand. Whatever
+-- keeps clear of the corner asks this, so that they all keep clear of the same buttons.
+function HudLayout.cornerButtons(now: Corner): { [string]: Rect }
+	local out: { [string]: Rect } = {}
+	if now.touch or not now.building then
+		out.hammer = HudLayout.hammer(now.compact, now.width, now.height, now.jump)
+	end
+	if now.building and now.touch and now.holding then
+		local size = HudLayout.of(now.compact).hands
+		for name, spot in HudLayout.HANDS :: { [string]: { number } } do
+			local x, y = HudLayout.beside(now.compact, now.width, now.height, now.jump, spot[1], spot[2])
+			out[name] = rect(x - size / 2, y - size / 2, size, size)
+		end
+	end
+	return out
+end
+
 -- What the chips along the top have to keep clear of.
 function HudLayout.obstacles(placed: Placed): { Rect }
 	local rects: { Rect } = { placed.cash, placed.gear, placed.gauge }
@@ -616,16 +646,8 @@ function HudLayout.overBar(
 end
 
 -- What is on the HUD now, for HudLayout.keepOut.
-export type Showing = {
-	compact: boolean,
-	width: number,
-	height: number,
+export type Showing = Corner & {
 	strip: Strip,
-	building: boolean,
-	touch: boolean,
-	jump: Rect?,
-	-- By touch, whether there is something in hand to place or cancel.
-	holding: boolean?,
 	-- The chips along the top, some of which are under the top strip on a phone.
 	chips: { Rect }?,
 	-- Whether a phone's panel of layers is open.
@@ -654,10 +676,6 @@ function HudLayout.keepOut(placed: Placed, now: Showing): { [string]: Rect }
 		bar = if now.building then placed.bar else nil,
 		overBar = if now.building then now.overBar else nil,
 		layers = if now.layersOpen then placed.layers else nil,
-		-- With a mouse the tools have its place while building.
-		hammer = if now.touch or not now.building
-			then HudLayout.hammer(now.compact, now.width, now.height, now.jump)
-			else nil,
 	}
 	for name, one in maybe do
 		out[name] = one :: Rect
@@ -667,12 +685,8 @@ function HudLayout.keepOut(placed: Placed, now: Showing): { [string]: Rect }
 			out[`chip{index}`] = chip
 		end
 	end
-	if now.building and now.touch and now.holding then
-		local size = HudLayout.of(now.compact).hands
-		for name, spot in HudLayout.HANDS :: { [string]: { number } } do
-			local x, y = HudLayout.beside(now.compact, now.width, now.height, now.jump, spot[1], spot[2])
-			out[name] = rect(x - size / 2, y - size / 2, size, size)
-		end
+	for name, one in HudLayout.cornerButtons(now) do
+		out[name] = one
 	end
 	return out
 end
