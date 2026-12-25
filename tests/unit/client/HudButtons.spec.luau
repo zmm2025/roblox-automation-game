@@ -51,7 +51,7 @@ local function newHud(compact: boolean, touch: boolean)
 			end,
 		},
 	})
-	local Vector2 = require("@lune/roblox" :: any).Vector2
+	local Vector2 = (require("@lune/roblox") :: any).Vector2
 	local Store = ui.load("src/client/state/Store")
 	local Viewport = ui.load("src/client/ui/Viewport")
 	local HudLayout = ui.load("src/client/ui/HudLayout")
