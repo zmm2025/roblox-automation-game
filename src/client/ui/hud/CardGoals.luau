@@ -23,8 +23,8 @@ CardGoals.COMPACT =
 	{ lip = 3, icon = 34, pad = 6, text = 14, title = 3, bar = 22, lower = 2, barHeight = 17, barText = 13 }
 
 -- The full cards on a phone, in design pixels: the Core Quest's, whose goal is drawn no smaller than `least`, and the
--- Rush Quest's.
-CardGoals.FULL = { pad = 6, tile = 42, title = 15, least = 13, reward = 13 }
+-- Rush Quest's. `apart` is further from the quest's number, under the tile, to what it unlocks.
+CardGoals.FULL = { pad = 6, tile = 42, title = 15, least = 13, reward = 13, apart = 6 }
 CardGoals.RUSH = { pad = 5, tile = 30, title = 13 }
 
 -- The width goes up in steps, so that a goal a pixel longer doesn't move the card.
@@ -82,7 +82,7 @@ end
 local FULL, RUSH = CardGoals.FULL, CardGoals.RUSH
 -- What is beside the words on the full card: its tile on the left, and for what the quest unlocks, a picture too.
 local BESIDE = FULL.tile + FULL.pad * 3
-local BESIDE_REWARD = BESIDE + FULL.reward + 9
+local BESIDE_REWARD = BESIDE + FULL.apart + FULL.reward + 9
 
 -- What a quest unlocks, on the full card: all of it where there is room for that beside its picture, and otherwise less
 -- of it, rather than words too small to read.
