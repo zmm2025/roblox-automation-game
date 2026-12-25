@@ -57,6 +57,12 @@ local function panelOf(instance: Instance): GuiObject?
 	return nil
 end
 
+-- Whether the guide's line says what a button is for already: the one the guide points at, where a gamepad's selection
+-- starts. A tooltip there would sit half behind the line.
+local function isSaid(instance: GuiObject, mouse: boolean): boolean
+	return not mouse and Vide.untrack(GuidePoint.button) == instance
+end
+
 -- A Vide action that gives an instance a tooltip. Does nothing without any text.
 function Tooltip.attach(text: (string | () -> string?)?): any
 	return Vide.action(function(object)
@@ -66,9 +72,7 @@ function Tooltip.attach(text: (string | () -> string?)?): any
 		local instance = object :: GuiObject
 
 		local function show(mouse: boolean)
-			if not mouse and Vide.untrack(GuidePoint.button) == instance then
-				-- A gamepad's selection starts there: the guide's line says what it is for already, and the tooltip
-				-- would sit half behind it.
+			if isSaid(instance, mouse) then
 				return
 			end
 			local value = if type(text) == "function" then text() else text
