@@ -588,7 +588,6 @@ describe("a gamepad's Select", function()
 		local made = hud()
 		local ui, Store = made.ui, made.Store
 		local Vide = ui.load("Packages/Vide")
-		local New = ui.load("src/client/ui/New")
 		local Tooltip = ui.load("src/client/ui/components/Tooltip")
 		local view: any
 		Vide.root(function()
