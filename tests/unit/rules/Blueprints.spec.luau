@@ -404,3 +404,15 @@ describe("rebuild", function()
 		expect(sorted(world)).toEqual(sorted(plot(layout)))
 	end)
 end)
+
+describe("share", function()
+	it("counts what costs cash, and not the Belts", function()
+		local saved = { join({ put("drill", 11, 17, S), put("forge", 6, 4, S) }, run(11, 19, S, 2)) }
+		expect(Blueprints.share(plot({}):placement(1), saved, 1)).toBe(0)
+		expect(Blueprints.share(plot(run(11, 19, S, 2)):placement(1), saved, 1)).toBe(0)
+		expect(Blueprints.share(plot({ put("drill", 11, 17, S) }):placement(1), saved, 1)).toBe(0.5)
+		expect(Blueprints.share(plot(saved[1]):placement(1), saved, 1)).toBe(1)
+		-- A floor with nothing to pay for has nothing to wait for.
+		expect(Blueprints.share(plot({}):placement(1), saved, 2)).toBe(1)
+	end)
+end)

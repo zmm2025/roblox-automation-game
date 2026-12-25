@@ -36,6 +36,7 @@ local Ports = require(script.Parent.Parent.build.Ports)
 local Preview = require(script.Parent.Parent.build.Preview)
 local Prices = require(ReplicatedStorage.Shared.rules.Prices)
 local Quote = require(script.Parent.Parent.build.Quote)
+local Rebuild = require(script.Parent.Parent.build.Rebuild)
 local Remembered = require("../state/Remembered")
 local Reveals = require("../play/Reveals")
 local Settings = require(ReplicatedStorage.Shared.rules.Settings)
@@ -71,6 +72,7 @@ local HOW: { [string]: (hand: Pick.Hand, part: string?) -> Pick.How } = {
 	resume_part = Pick.resume,
 	turn_part = Pick.turn,
 	clear_belt = Pick.clear,
+	rebuild_layer = Pick.rebuild,
 }
 
 -- The most of a frame that the searches take, for a place for a Forge and for what gets a stopped quest going.
@@ -1156,7 +1158,14 @@ local function update()
 	if quest and order then
 		stalled:count(now, `{Store.deepestFloor()} {Store.quest()}`, order.progress)
 	end
-	if quest and quest.steps and order then
+	-- One press puts back what the quest's own steps would have them build by hand again.
+	local rebuild = if quest then Rebuild.first() else "no"
+	if rebuild == "wait" and not isScreenInTheWay() then
+		-- What is on screen stays until then.
+		return
+	elseif rebuild == "yes" then
+		step = Steps.rebuild()
+	elseif quest and quest.steps and order then
 		survey = surveyOf(preview)
 		-- After a Recore, a goal for what a belt brings counts what the player carries too: the card's says which.
 		local goal: any = table.clone(quest.goal)
@@ -1228,6 +1237,20 @@ local function update()
 		if made then
 			step, fix, values = made, about, words
 			floor = standingOn or FLOOR
+		end
+	end
+
+	if quest and rebuild ~= "yes" then
+		-- Nor is anyone told to buy by hand, later on, what another press gives back.
+		local again = Rebuild.again({
+			byHand = Steps.isByHand(step),
+			at = now,
+			change = `{Store.deepestFloor()} {Store.quest()} {places.key}`,
+		})
+		if again == "wait" and not isScreenInTheWay() then
+			return
+		elseif again == "yes" then
+			step, fix, values = Steps.rebuild(), nil, {}
 		end
 	end
 

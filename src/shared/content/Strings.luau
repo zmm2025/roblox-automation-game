@@ -566,6 +566,19 @@ return {
 		watch = {
 			prompt = "Watch it sell",
 		},
+		-- After a Recore, in place of building the same things by hand again. First from outside build mode, and then in it,
+		-- where the Rebuild button is.
+		rebuild_layer = {
+			prompt = "Rebuild this layer: open Build",
+			keyboard = "Rebuild this layer: open Build {key}",
+			touch = "Rebuild this layer: tap Build",
+			gamepad = "Rebuild this layer: open Build {key}",
+		},
+		rebuild_layer_building = {
+			prompt = "Press Rebuild to get this layer back",
+			touch = "Tap Rebuild to get this layer back",
+			gamepad = "Press Rebuild to get this layer back {key}",
+		},
 		leave_build = {
 			prompt = "Close Build to mine again",
 			keyboard = "Press {key} to mine again",

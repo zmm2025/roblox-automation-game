@@ -252,6 +252,16 @@ function Steps.goHome(standing: number?): Step
 	return made
 end
 
+-- After a Recore, the button that puts a floor back as it was, in place of doing it by hand: see build/RebuildHint.
+function Steps.rebuild(): Step
+	return step("rebuild_layer")
+end
+
+-- Whether a step has the player place or upgrade something, and not save up for it.
+function Steps.isByHand(made: Step?): boolean
+	return made ~= nil and (made.place ~= nil or made.id == "upgrade_part")
+end
+
 -- What a step asks for now, and whether the game shows it done. A step that is never done is the last thing to do: the
 -- quest goes on from there by itself.
 function Steps.evaluate(name: Name, state: State): (Step?, boolean)

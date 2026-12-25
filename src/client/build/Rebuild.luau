@@ -13,6 +13,7 @@ local NumberFormat = require(ReplicatedStorage.Shared.util.NumberFormat)
 local Orders = require(script.Parent.Orders)
 local Pacer = require(ReplicatedStorage.Shared.util.Pacer)
 local Reasons = require(script.Parent.Reasons)
+local RebuildHint = require(script.Parent.RebuildHint)
 local RebuildPlans = require(ReplicatedStorage.Shared.rules.RebuildPlans)
 local Refusal = require("../state/Refusal")
 local Store = require("../state/Store")
@@ -29,6 +30,9 @@ local WORK_SECONDS = 0.003
 local wire = Wire.new(Content)
 local saved: Blueprints.Saved = {}
 local plans = RebuildPlans.new(saved)
+local hint = RebuildHint.new()
+-- What a press would do now, and where. Nil until it has been worked out for the floor they stand on.
+local ready: { floor: number, plan: Blueprints.Rebuild }? = nil
 
 -- Puts a flat list of buildings into floors.
 local function byFloor(layout: { any }): Blueprints.Saved
@@ -47,16 +51,32 @@ local function byFloor(layout: { any }): Blueprints.Saved
 	return floors
 end
 
--- The floor the player stands on, if it can be built again.
-local function floorNow(): number?
+-- The floor the player stands on, if it has a blueprint.
+local function floorHere(): number?
 	local _, floor = Aim.standing()
 	local list = if floor then saved[floor] else nil
-	return if Store.buildActive() and list and #list > 0 then floor else nil
+	return if list and #list > 0 then floor else nil
+end
+
+-- How much of that floor is back.
+local function shareOf(floor: number): number
+	local preview = Orders.preview()
+	return if preview then Blueprints.share(preview.placement, saved, floor) else 0
+end
+
+-- The same floor, while what a press would do there has to be known: in build mode, and before it for the guide.
+local function floorNow(): number?
+	local floor = floorHere()
+	if floor and (Store.buildActive() or hint:isOpen(Store.recore().count, floor, shareOf(floor))) then
+		return floor
+	end
+	return nil
 end
 
 local function check()
 	local preview, floor = Orders.preview(), floorNow()
 	if preview == nil or floor == nil then
+		ready = nil
 		Store.setRebuild(nil)
 		return
 	end
@@ -75,7 +95,9 @@ local function check()
 	if floorNow() ~= floor or plans ~= from then
 		-- They went somewhere else while it was being worked out.
 		return
-	elseif #plan.commands == 0 and plan.next == nil and plan.waitsFor == nil then
+	end
+	ready = { floor = floor, plan = plan }
+	if #plan.commands == 0 and plan.next == nil and plan.waitsFor == nil then
 		Store.setRebuild(nil)
 		return
 	end
@@ -110,6 +132,36 @@ local function sayWaits(floor: number)
 	Store.toast(Text.fill(Strings.build.rebuild.waits, { floor = floor }), "warning", "copy")
 end
 
+-- How things stand on the floor the player is on, for RebuildHint. Nil where there is no blueprint.
+local function hintState(): RebuildHint.Now?
+	local floor = floorHere()
+	if floor == nil then
+		return nil
+	end
+	local plan = if ready and ready.floor == floor then ready.plan else nil
+	return {
+		recores = Store.recore().count,
+		layer = Store.deepestFloor(),
+		quest = Store.quest(),
+		floor = floor,
+		share = shareOf(floor),
+		cash = Store.cash() - Orders.owed(),
+		plan = if plan then { price = plan.price, next = plan.next } else nil,
+	}
+end
+
+-- Whether the guide asks for the Rebuild button where the player stands before any of the quest's own steps, and whether it
+-- asks for it again in place of the one step that the quest has now: see RebuildHint.
+function Rebuild.first(): RebuildHint.Answer
+	local now = hintState()
+	return if now then hint:first(now) else "no"
+end
+
+function Rebuild.again(own: RebuildHint.Own): RebuildHint.Answer
+	local now = hintState()
+	return if now then hint:again(now, own) else "no"
+end
+
 -- Asks the server to build the floor again, as far as there's cash for. Says why not when there is nothing to ask for.
 function Rebuild.request()
 	local rebuild = Store.rebuild()
@@ -128,6 +180,14 @@ end
 
 local function hearResult(message: any)
 	local words = Strings.build.rebuild
+	if message.ok then
+		if message.cash > 0 then
+			hint:pressed(message.floor)
+		end
+	elseif message.reason == "Nothing" or message.reason == "Waits" or message.reason == "NoBlueprint" then
+		-- The guide doesn't go on asking for what can't be done.
+		hint:stop(message.floor)
+	end
 	if message.ok and message.changes == 0 then
 		-- Every building was there already, and only filters or channels were put back.
 		Cues.play("BlueprintBuild")
@@ -159,6 +219,8 @@ function Rebuild.start()
 	Net.Blueprints.on(function(message)
 		saved = byFloor(wire:unpackLayout(message.layout))
 		plans = RebuildPlans.new(saved)
+		hint = RebuildHint.new()
+		ready = nil
 	end)
 	Net.RebuildResult.on(hearResult)
 	task.spawn(function()
