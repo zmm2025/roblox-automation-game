@@ -213,7 +213,9 @@ event Unlocks {
 		cleared: u8,
 		recoreReady: boolean,
 		-- The Star Beacon's tier: 0 before the finale.
-		beacon: u8
+		beacon: u8,
+		-- How many times as often as usual Hyper Veins come.
+		veinRate: u8
 	}
 }
 

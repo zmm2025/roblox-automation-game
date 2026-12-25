@@ -32,7 +32,7 @@ local function Card(layout: typeof(REGULAR)): any
 	end)
 	local function present(): boolean
 		-- After a rare find's reveal.
-		return Store.banner() ~= nil and Store.cinematic() == nil and Store.reveal() == nil
+		return Store.banner() ~= nil and Store.cinematic() == nil and not Store.finding()
 	end
 	local up = Motion.linger(present, Theme.motion.slideOut.Time)
 	-- The guide's line, where the banner would go over it, is away until the banner has gone.

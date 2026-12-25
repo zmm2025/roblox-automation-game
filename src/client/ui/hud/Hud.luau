@@ -445,7 +445,7 @@ end
 return function(): any
 	-- Words floating in the world aren't drawn under the HUD: see HudLayout.keepOut.
 	Vide.effect(function()
-		if Store.cinematic() ~= nil then
+		if Store.hudAway() then
 			WorldLabels.setKeepOut({})
 			return
 		end
@@ -467,7 +467,7 @@ return function(): any
 		BackgroundTransparency = 1,
 		Size = UDim2.fromScale(1, 1),
 		Visible = function()
-			return Store.cinematic() == nil
+			return not Store.hudAway()
 		end,
 		Vide.switch(Viewport.compact)({
 			[true] = function()

@@ -263,6 +263,8 @@ local Store = {
 	tracks = source({} :: { [string]: number }),
 	-- The boosted recipes unlocked.
 	recipes = source({} :: { [string]: boolean }),
+	-- How many times as often as usual Hyper Veins come.
+	veinRate = source(1),
 	recore = source({ count = 0, cleared = 0, ready = false, beacon = 0 } :: RecoreState),
 	-- The floor the player stands on's blueprint, while there's something to rebuild.
 	rebuild = source(nil :: Rebuild?),
@@ -280,6 +282,8 @@ local Store = {
 	discovery = source(nil :: Discovery?),
 	reveal = source(nil :: Reveal?),
 	look = source(nil :: Look?),
+	-- Where the camera is while it is taken to a find: there, or on its way back. See juice/LookAt.
+	looking = source(nil :: ("there" | "back")?),
 	-- A line on the floor in sight that has been stuck for a while: where it breaks. See play/StuckLine.
 	stuck = source(nil :: Stuck?),
 	-- Whether a line of the player's has reached the Core at least once, this visit or before. See play/StuckLine.
@@ -659,6 +663,16 @@ function Store.setReveal(variant: string?, item: string?)
 	end
 end
 
+-- Whether a rare find has the player's attention: its reveal is on, or the camera is taken to it.
+function Store.finding(): boolean
+	return Store.reveal() ~= nil or Store.looking() ~= nil
+end
+
+-- Whether the HUD is put away: in a cinematic, and while the camera is taken to a find.
+function Store.hudAway(): boolean
+	return Store.cinematic() ~= nil or Store.looking() ~= nil
+end
+
 function Store.setLook(variant: string?, still: NoticeQueue.Still?)
 	if variant then
 		lastShown += 1
@@ -740,7 +754,7 @@ local REVEAL_WAIT_SECONDS = 0.3
 -- find's reveal, a card for something new, or the banner before it to be over.
 function Store.showBanner(title: string, text: string, icon: string, fill: string, seconds: number?, askedAt: number?)
 	local asked = askedAt or os.clock()
-	local isBusy = Store.reveal() ~= nil
+	local isBusy = Store.finding()
 		or Store.moment() ~= nil
 		or Store.discovery() ~= nil
 		or Store.banner() ~= nil
@@ -824,7 +838,7 @@ function showNextMoment()
 	if moment == nil then
 		return
 	end
-	local route = CardRoute.of({ building = Store.buildActive(), revealing = Store.reveal() ~= nil })
+	local route = CardRoute.of({ building = Store.buildActive(), revealing = Store.finding() })
 	local isBusy = Store.screen() ~= nil
 		or Store.cinematic() ~= nil
 		or route == "wait"
@@ -856,7 +870,7 @@ function showNextMoment()
 			-- Its time runs only while it has the place: not while a warning has stepped in front of it, a rare find's
 			-- reveal is on or a prompt is up. It comes back after one of those once: see NoticeTurn.interrupt.
 			local hasPlace = Vide.untrack(Store.noticeSlot) == "moment"
-			if NoticeTurn.pass(time, since(), hasPlace, true, Vide.untrack(Store.reveal) ~= nil) then
+			if NoticeTurn.pass(time, since(), hasPlace, true, Vide.untrack(Store.finding)) then
 				endMoment(moment.id)
 			else
 				task.delay(MOMENT_STEP_SECONDS, step)
@@ -1326,7 +1340,7 @@ function Store.summaryCovered(): boolean
 	return NoticeTurn.summaryCovered({
 		screen = Store.screen() ~= nil,
 		cinematic = Store.cinematic() ~= nil,
-		reveal = Store.reveal() ~= nil,
+		reveal = Store.finding(),
 		prompt = Store.finaleReward() ~= nil or Store.vault() ~= nil,
 		moment = Store.moment() ~= nil,
 		discovery = Store.discovery() ~= nil,
@@ -1373,7 +1387,7 @@ local function showNextSummary()
 		-- interrupts it, and it comes back from that once: see NoticeTurn.interrupt.
 		local up = Vide.untrack(Store.summary) :: Summary
 		local hasPlace = Vide.untrack(Store.noticeSlot) == "summary" and not Vide.untrack(Store.summaryCovered)
-		local forFind = Vide.untrack(Store.reveal) ~= nil
+		local forFind = Vide.untrack(Store.finding)
 		if NoticeTurn.pass(summaryTimes[up.id], since(), hasPlace, Vide.untrack(Store.here), forFind) then
 			Store.dismissSummary()
 		else

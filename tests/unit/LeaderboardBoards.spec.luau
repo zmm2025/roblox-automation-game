@@ -4,7 +4,8 @@ local fs = require("@lune/fs")
 local serde = require("@lune/serde")
 
 local Boards = require("../../src/shared/content/LeaderboardBoards")
-local Visuals = require("../../src/shared/content/Visuals")
+local FinaleShots = require("../../src/shared/FinaleShots")
+local StarBeacon = require("../../src/shared/content/StarBeacon")
 local WorldConfig = require("../../src/shared/WorldConfig")
 local harness = require("../harness")
 local describe, it, expect = harness.describe, harness.it, harness.expect
@@ -16,23 +17,23 @@ end
 
 describe("Top Level leaderboard stands", function()
 	it("keeps every stand clear of the six finale and Recore shots", function()
-		local art = Visuals.beacon
 		-- A circle enclosing the whole footprint also covers the smaller badge above it.
 		local radiusSquared = (bounds.board.size[1] ^ 2 + bounds.board.size[2] ^ 2) / 4
 		for plot = 1, WorldConfig.PLOT_COUNT do
-			local bx, _, bz =
-				WorldConfig.plotToWorldXYZ(plot, WorldConfig.FLOOR_SIZE / 2, WorldConfig.RIM_Y, art.backStuds)
-			local ex, _, ez = WorldConfig.plotToWorldXYZ(
-				plot,
-				WorldConfig.FLOOR_SIZE / 2 - art.eyeSide,
-				WorldConfig.RIM_Y + art.eyeUp,
-				art.backStuds + art.eyeIn
-			)
-			local dx, dz = ex - bx, ez - bz
-			for _, stand in Boards.stands do
-				local x, z = Boards.position(stand.angle)
-				local t = math.clamp(((x - bx) * dx + (z - bz) * dz) / (dx ^ 2 + dz ^ 2), 0, 1)
-				expect((x - bx - t * dx) ^ 2 + (z - bz - t * dz) ^ 2 > radiusSquared).toBe(true)
+			local shots = { FinaleShots.crown(plot) }
+			for tier = 1, #StarBeacon do
+				local shot = FinaleShots.beacon(plot, tier)
+				table.insert(shots, shot)
+			end
+			for _, shot in shots do
+				local bx, _, bz = WorldConfig.plotToWorldXYZ(plot, shot.at.x, shot.at.y, shot.at.z)
+				local ex, _, ez = WorldConfig.plotToWorldXYZ(plot, shot.eye.x, shot.eye.y, shot.eye.z)
+				local dx, dz = ex - bx, ez - bz
+				for _, stand in Boards.stands do
+					local x, z = Boards.position(stand.angle)
+					local t = math.clamp(((x - bx) * dx + (z - bz) * dz) / (dx ^ 2 + dz ^ 2), 0, 1)
+					expect((x - bx - t * dx) ^ 2 + (z - bz - t * dz) ^ 2 > radiusSquared).toBe(true)
+				end
 			end
 		end
 	end)
