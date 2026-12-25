@@ -65,6 +65,7 @@ local ART: { [string]: string } = {
 }
 -- Art drawn in greys, so it takes the colour it's given (white becomes that colour exactly), or else its own from Icons.
 local TINTED: { [string]: boolean } = {
+	next = true,
 	sparkle = true,
 	mark_circle = true,
 	mark_triangle = true,
