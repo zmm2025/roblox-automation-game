@@ -110,7 +110,8 @@ HudLayout.REGULAR = {
 	guide = { height = 34, widest = 440, tuck = 4, clear = 10, pointer = 88 },
 	rush = { width = 258, height = 104, building = 0.75 },
 	-- `least`: with less room than this beside the cards while building on a phone, it goes under them.
-	banner = { width = 520, height = 64, gap = 8, least = 0 },
+	-- It is `low` tall there.
+	banner = { width = 520, height = 64, gap = 8, least = 0, low = 64 },
 	-- `button`, `gap` and `meter`: how tall the button that opens the layers' panel is, the gap under it, and how tall the
 	-- meter is, where the layer buttons aren't always out.
 	gauge = { width = 68, button = 0, gap = 0, meter = 0 },
@@ -165,7 +166,7 @@ HudLayout.COMPACT = {
 	order = { width = 206, height = 74, slim = 50, share = 0.46 },
 	guide = { height = 24, widest = 300, tuck = 3, clear = 7, pointer = 88 },
 	rush = { width = 206, height = 62, building = 0.75 },
-	banner = { width = 360, height = 42, gap = 4, least = 200 },
+	banner = { width = 360, height = 42, gap = 4, least = 200, low = 34 },
 	gauge = { width = 50, button = 56, gap = 8, meter = 50 },
 	layers = { rim = 52, width = 56, height = 50, columns = 3, gap = 6, pad = 9 },
 	hammer = 62,
@@ -367,10 +368,11 @@ function HudLayout.place(input: Input): Placed
 	end
 	local guide: Rect? = nil
 	if input.guide then
+		-- Tucked under the card, but under the chips too, which reach lower than the slim card on a small tablet.
 		local guideTop = if not input.order
 			then top
 			elseif input.ringed then below + look.guide.clear
-			else below - look.guide.tuck
+			else math.max(below - look.guide.tuck, chipsTop + look.chip + look.chipGap)
 		guide = rect(cardRight - look.guide.widest, guideTop, look.guide.widest, look.guide.height)
 		below = guideTop + look.guide.height
 	end
@@ -389,9 +391,11 @@ function HudLayout.place(input: Input): Placed
 
 	-- The banner: in the middle where it fits, and moved aside and narrowed where the cash or the cards would be in its
 	-- way, so it never covers them. It keeps clear of the guide's line too, unless that would leave it too narrow to read,
-	-- as on a phone: then it goes over the line for the few seconds it is up.
-	local bannerTop = strip.height + look.banner.gap
-	local bannerBottom = bannerTop + look.banner.height
+	-- as on a phone: then the line steps aside for the few seconds it is up (see HudLayout.guideAside).
+	-- Under the chips too, where they are not all in the top bar, as on a big monitor, whose bar is low for its scale.
+	local bannerTop = math.max(strip.height, chipsTop + look.chip) + look.banner.gap
+	local bannerTall = look.banner.height
+	local bannerBottom = bannerTop + bannerTall
 	-- It drops in from over the top of the screen, so on the right it keeps clear of anything on its way down too, such
 	-- as the slim quest card while building, which sits higher than the banner ends up.
 	local function across(withGuide: boolean): (number, number)
@@ -417,22 +421,24 @@ function HudLayout.place(input: Input): Placed
 		leftEdge, rightEdge = across(false)
 	end
 	if input.building and rightEdge - leftEdge < look.banner.least then
-		-- A long goal on the slim cards leaves no room beside them, so it goes under them, passing over them on its way.
+		-- A long goal on the slim cards leaves no room beside them, so it goes under them, passing over them on its way. It
+		-- is as low as its words let it be, to end over a Sorter's choices.
+		bannerTall = look.banner.low
 		leftEdge, rightEdge = 0, cardRight
 		for _, one in { order, rush } :: { Rect? } do
 			if one then
-				bannerTop = math.max(bannerTop, one.bottom + gap)
+				bannerTop = math.max(bannerTop, one.bottom + look.banner.gap)
 			end
 		end
 		for _, one in { cash, bag, rail } do
-			if one.top < bannerTop + look.banner.height and bannerTop < one.bottom then
+			if one.top < bannerTop + bannerTall and bannerTop < one.bottom then
 				leftEdge = math.max(leftEdge, one.right + gap)
 			end
 		end
 	end
 	local bannerWidth = math.max(0, math.min(look.banner.width, rightEdge - leftEdge))
 	local bannerLeft = math.clamp(width / 2 - bannerWidth / 2, leftEdge, math.max(leftEdge, rightEdge - bannerWidth))
-	local banner = rect(bannerLeft, bannerTop, bannerWidth, look.banner.height)
+	local banner = rect(bannerLeft, bannerTop, bannerWidth, bannerTall)
 
 	-- Bottom: the build bar, in one row in the middle, and its tools apart from it: in the bottom-right corner where the
 	-- hammer was, or by touch and on a phone in the menu's place. They never push the slots aside.
@@ -521,6 +527,76 @@ function HudLayout.hammer(compact: boolean, width: number, height: number, jump:
 	local x, y = HudLayout.beside(compact, width, height, jump, 1, 0)
 	local hint = math.floor(size * 0.15)
 	return { left = x - size / 2 - hint, top = y - size / 2 - hint, right = x + size / 2, bottom = y + size / 2 }
+end
+
+-- Kept between the guide's line and the banner: the outline of each, and a little of the world.
+local LINE_CLEAR = 8
+
+-- Whether the guide's line, with words that wide, steps aside while the banner is up: where the banner, or its way down
+-- from the top of the screen, would touch it. `wide` is as wide as the line can be if not given.
+function HudLayout.guideAside(placed: Placed, wide: number?): boolean
+	local line, banner = placed.guide, placed.banner
+	if line == nil then
+		return false
+	end
+	local left = math.max(line.left, line.right - (wide or math.huge))
+	return left < banner.right + LINE_CLEAR
+		and banner.left < line.right + LINE_CLEAR
+		and line.top < banner.bottom + LINE_CLEAR
+end
+
+-- The guide's arrow at a button: how long it is and how wide, outline and all, how far it bobs, and how far its point
+-- keeps from the button at the near end of that.
+HudLayout.ARROW = { long = 64, wide = 50, bob = 12, gap = 6 }
+
+export type Arrow = {
+	-- The place on the button's edge that it points at, and which way it points, in degrees: 0 is down.
+	x: number,
+	y: number,
+	turn: number,
+	-- All that it covers as it bobs.
+	box: Rect,
+}
+
+-- Where the guide's arrow may go for a button, on a screen that size, the best first: over it in the lower part, from the
+-- right at the left edge, from the left in the top right corner, which has the guide's line and the notices under it, and
+-- from below in the rest of the top. In the bottom right corner it may go to the left of it too, as the layer buttons
+-- are right over Build on a computer.
+function HudLayout.arrowPlaces(button: Rect, width: number, height: number): { Arrow }
+	local look = HudLayout.ARROW
+	local x, y = (button.left + button.right) / 2, (button.top + button.bottom) / 2
+	local near, far, half = look.gap, look.gap + look.bob + look.long, look.wide / 2
+	if x < width * 0.2 then
+		return {
+			{ x = button.right, y = y, turn = 90, box = rect(button.right + near, y - half, far - near, look.wide) },
+		}
+	end
+	local fromLeft =
+		{ x = button.left, y = y, turn = -90, box = rect(button.left - far, y - half, far - near, look.wide) }
+	if x > width * 0.6 and y < height * 0.4 then
+		return { fromLeft }
+	elseif y > height * 0.4 then
+		local over = { x = x, y = button.top, turn = 0, box = rect(x - half, button.top - far, look.wide, far - near) }
+		return if x > width * 0.8 then { over, fromLeft } else { over }
+	end
+	return {
+		{ x = x, y = button.bottom, turn = 180, box = rect(x - half, button.bottom + near, look.wide, far - near) },
+	}
+end
+
+-- Which of its places the arrow is drawn at: the first where it covers nothing in `others`, which is all that can be
+-- pressed but the button it is for, and what else is up. Nil where there is none: the glow round the button is enough.
+function HudLayout.arrowFor(places: { Arrow }, others: { Rect }): Arrow?
+	for _, arrow in places do
+		local isClear = true
+		for _, one in others do
+			isClear = isClear and not HudLayout.overlaps(arrow.box, one)
+		end
+		if isClear then
+			return arrow
+		end
+	end
+	return nil
 end
 
 -- What is up in the bottom-right corner, for HudLayout.cornerButtons.

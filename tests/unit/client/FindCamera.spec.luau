@@ -112,6 +112,7 @@ describe("a rare find", function()
 		local camera = ui.newInstance("Camera", true)
 		camera.CFrame = roblox.CFrame.new(0, 10, 30)
 		camera.FieldOfView = 70
+		camera.ViewportSize = roblox.Vector2.new(1920, 1080)
 		ui.workspace.CurrentCamera = camera
 		ui.workspace.FindFirstChild = function()
 			return nil

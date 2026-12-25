@@ -166,7 +166,8 @@ return function(): any
 				end
 				return Hints.words(Strings.codex.see)
 			end,
-			size = 17,
+			-- On a phone the card is drawn at 0.7 of its size, and these words still have to be read there.
+			size = 18,
 			font = "bodyHeavy",
 			color = Theme.colors.muted,
 			Position = UDim2.fromOffset(ICON + 26, 50),

@@ -151,6 +151,32 @@ local function sight(object: GuiObject): (Instance?, TouchRule.Box?)
 	return nil, nil
 end
 
+-- Where everything else that can be pressed is, in pixels, for what must not cover it: every button that can be seen but
+-- one, and what that one is in or has in it. With a screen open, only what is on that screen with it.
+function TouchArea.others(than: GuiObject): { TouchRule.Box }
+	local boxes: { TouchRule.Box } = {}
+	local open = Vide.untrack(Store.screen) ~= nil
+	local own = than:FindFirstAncestorWhichIsA("ScreenGui")
+	for object in buttons do
+		local size = object.AbsoluteSize
+		if object == than or size.X <= 1 or size.Y <= 1 then
+			continue
+		end
+		if object:IsDescendantOf(than) or than:IsDescendantOf(object) then
+			continue
+		end
+		local root, inside = sight(object)
+		if root == nil or not root:IsA("ScreenGui") or (open and root ~= own) then
+			continue
+		end
+		local seen = TouchRule.cut(boxOf(object), inside)
+		if seen then
+			table.insert(boxes, seen)
+		end
+	end
+	return boxes
+end
+
 local function areaOf(object: GuiObject, button: Button, press: Press): TextButton
 	local made = button.area
 	if made then

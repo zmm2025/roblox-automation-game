@@ -12,11 +12,13 @@ local Colors = require(script.Parent.Colors)
 local Eye = require(script.Parent.Eye)
 local Grid = require(ReplicatedStorage.Shared.sim.Grid)
 local ItemMover = require(script.Parent.ItemMover)
+local Kinds = require(script.Parent.Kinds)
 local LanePath = require(script.Parent.LanePath)
 local Lanes = require(script.Parent.Lanes)
 local Layout = require(script.Parent.Layout)
 local Motion = require(script.Parent.Motion)
 local Pieces = require(script.Parent.Pieces)
+local Ride = require(script.Parent.Ride)
 local Sim = require(ReplicatedStorage.Shared.sim.Sim)
 local Types = require(ReplicatedStorage.Shared.sim.Types)
 local Variants = require(script.Parent.Variants)
@@ -763,9 +765,29 @@ function Items.findRare(plotIndex: number, variantId: string, near: Vector3?): (
 	return bestUid, bestAt
 end
 
--- A copy of an item, bigger, turning slowly in the air at `at` and glowing in a colour, for `seconds`: so that a rare
--- find that has just sold stays in sight for its reveal. Not part of the belts: nothing else sees it.
-function Items.ghost(itemId: string, at: Vector3, glow: Color3, seconds: number)
+local function speedOf(building: Layout.Building): number
+	local def = Kinds.def[building.typeId]
+	local tier = def and def.tiers[building.tier]
+	return (if tier then tier.speed or 0 else 0) * SPEED
+end
+
+-- Where a drawn item goes from here in the next `seconds`, in its plot's own space. Nil when it isn't drawn.
+function Items.ahead(plotIndex: number, uid: number, seconds: number): Ride.Ride?
+	local plot = plots[plotIndex]
+	local record = plot and plot.records[uid]
+	if plot == nil or record == nil then
+		return nil
+	end
+	local ref = record.lane.ref
+	local x, y, z = WorldConfig.worldToPlotXYZ(plotIndex, record.after.Position)
+	local at = { x = x, y = y + (ref.floor - 1) * WorldConfig.FLOOR_HEIGHT, z = z }
+	return Ride.ahead(plot.layout, ref, at, seconds, speedOf)
+end
+
+-- A copy of an item, bigger, that rises from `from` to `at` and turns slowly in the air there, glowing in a colour, for
+-- `seconds`: so that a rare find that has just sold stays in sight for its reveal. Not part of the belts: nothing else
+-- sees it.
+function Items.ghost(itemId: string, from: Vector3, at: Vector3, glow: Color3, seconds: number)
 	if Visuals.items[itemId] == nil or host == nil then
 		return
 	end
@@ -807,7 +829,8 @@ function Items.ghost(itemId: string, at: Vector3, glow: Color3, seconds: number)
 		end
 		-- In and out with a little pop, bobbing gently as it turns.
 		local grow = math.min(age / 0.2, 1) * math.min((seconds - age) / 0.25, 1)
-		local frame = CFrame.new(at + Vector3.yAxis * math.sin(age * 3) * 0.3) * CFrame.Angles(0, age * 2.4, 0)
+		local now = from:Lerp(at, Motion.rise(age / Motion.RISE_SECONDS))
+		local frame = CFrame.new(now + Vector3.yAxis * math.sin(age * 3) * 0.3) * CFrame.Angles(0, age * 2.4, 0)
 		for _, one in made do
 			local offset = one.offset
 			one.part.CFrame = frame * (offset.Rotation + offset.Position * grow)
