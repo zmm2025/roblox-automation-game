@@ -311,9 +311,6 @@ local function start(): any
 			else nil
 	end
 	stubs["src/client/ui/hud/Placed.luau"] = {
-		setCard = function(box: any)
-			self.told = box
-		end,
 		picker = function()
 			return self.picker
 		end,
@@ -339,6 +336,8 @@ local function start(): any
 			})
 		end,
 	}
+	self.placed = stubs["src/client/ui/hud/Placed.luau"]
+
 	-- As in the real one.
 	stubs["src/client/ui/hud/Placed.luau"].jump = jumpRect
 	load = place.loadWith({
@@ -974,15 +973,15 @@ describe("The inspect card in build mode, for a machine only pointed at", functi
 
 	it("says where it is while it stays put, for the pointers at the edge to keep clear of", function()
 		local game = building()
-		expect(game.told).toBe(nil)
+		expect(game.placed.card).toBe(nil)
 		game.store.buildTarget({ id = game.forge })
 		game.watch(1)
 		local left, top, right, bottom = game.cardAt()
-		expect(game.told).toEqual({ left = left, top = top, right = right, bottom = bottom })
+		expect(game.placed.card).toEqual({ left = left, top = top, right = right, bottom = bottom })
 		game.store.buildTarget(nil)
 		game.point({ 50, 50 })
 		game.watch(1)
-		expect(game.told).toBe(nil)
+		expect(game.placed.card).toBe(nil)
 	end)
 
 	it("stops clicks on the card of a machine that is picked", function()

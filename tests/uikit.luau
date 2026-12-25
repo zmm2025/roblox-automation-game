@@ -200,6 +200,16 @@ function uikit.new(stubs: { [string]: any }?): any
 			or (class == "LayerCollector" and core.class == "ScreenGui")
 			or (class == "BasePart" and core.class == "Part")
 	end
+	function methods.FindFirstAncestorWhichIsA(core: Core, class: string): any
+		local at = core.parent
+		while at do
+			if methods.IsA(at, class) then
+				return handleOf(at)
+			end
+			at = at.parent
+		end
+		return nil
+	end
 	function methods.IsDescendantOf(core: Core, other: any): boolean
 		-- `game` is no Instance here: what is in it is what is in something that lasts.
 		local top = cores[other]

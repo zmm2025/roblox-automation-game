@@ -28,6 +28,7 @@ local Reachable = require("../Reachable")
 local Shape = require("../components/Shape")
 local Store = require("../../state/Store")
 local Theme = require("../Theme")
+local TouchArea = require("../components/TouchArea")
 local Vide = require(ReplicatedStorage.Packages.Vide)
 local Viewport = require("../Viewport")
 local FrameProbe = require("../../FrameProbe")
@@ -39,9 +40,11 @@ local SMALLEST = 0.7
 local LEAST_PIXELS = 12
 local BESIDE = 8
 
-local ARROW = 64
-local BOB = 12
+local ARROW = HudLayout.ARROW.long
+local BOB = HudLayout.ARROW.bob
 local BOB_SECONDS = 0.45
+-- How often to look again for anything that can be pressed where the arrow is.
+local LOOK_SECONDS = 0.1
 -- For something out of view: how far the arrow keeps from the HUD, and between the arrow and what it says.
 local EDGE_GAP = 12
 local LABEL_GAP = 12
@@ -62,8 +65,10 @@ local GLOW = {
 	faceFaint = 0.85,
 	faceBright = 0.55,
 }
+-- What the glow leaves between it and the edge of the screen.
+local EDGE_ROOM = 2
 -- How far the arrow's point keeps from what it points at, at the near end of its bob.
-local POINT_GAP = 6
+local POINT_GAP = HudLayout.ARROW.gap
 -- The room the arrow takes up at the edge of the screen, from its middle, as it bobs.
 local ARROW_HALF = (ARROW + BOB) / 2
 
@@ -119,9 +124,10 @@ local function Line(compact: boolean): any
 		end
 		return left, right
 	end
-	-- A phone's panel of layers opens where the line is, and the glow on a layer says which one it means.
+	-- A phone's panel of layers opens where the line is, and the glow on a layer says which one it means. A banner that
+	-- would lie over the line has the place while it is up.
 	local function present(): boolean
-		return not Store.layersOpen() and (Placed.guideShown() or over() ~= nil)
+		return not Store.layersOpen() and ((Placed.guideShown() and not Placed.guideAside()) or over() ~= nil)
 	end
 	-- How big it is drawn where it is: smaller where there is little room over the Shop's window.
 	local fit = Vide.source(1)
@@ -140,8 +146,8 @@ local function Line(compact: boolean): any
 	})
 	Vide.effect(function()
 		Store.guide()
-		-- Not over an open screen, where it has no room to grow.
-		if Vide.untrack(Placed.guideShown) then
+		-- Not over an open screen, where it has no room to grow, nor while it is away.
+		if Vide.untrack(Placed.guideShown) and not Vide.untrack(Placed.guideAside) then
 			Motion.pop(scale, 1.12)
 		end
 	end)
@@ -301,6 +307,7 @@ local function Finger(): any
 	})
 	local note: TextLabel = Label({
 		Name = "Note",
+		AnchorPoint = Vector2.new(0.5, 0.5),
 		Text = "",
 		size = NOTE,
 		AutomaticSize = Enum.AutomaticSize.XY,
@@ -343,6 +350,17 @@ local function Finger(): any
 		})
 	end
 	local glowsInside = false
+	-- How far a glow reaches past each side of what it is round, `reach` at the most: no further than the edge of the
+	-- screen, `room` away, as under the slots of a phone's build bar.
+	local function reachTo(one: Frame, reach: number, room: HudLayout.Rect)
+		local left, right = math.clamp(room.left, 0, reach), math.clamp(room.right, 0, reach)
+		local top, bottom = math.clamp(room.top, 0, reach), math.clamp(room.bottom, 0, reach)
+		local size = UDim2.new(1, left + right, 1, top + bottom)
+		if one.Size ~= size then
+			one.Size = size
+			one.Position = UDim2.new(0.5, (right - left) / 2, 0.5, (bottom - top) / 2)
+		end
+	end
 	local function glowAt(target: GuiObject?, inside: boolean?)
 		if target == glowOn then
 			return
@@ -407,7 +425,38 @@ local function Finger(): any
 		EdgeAim.guide = { x = middle.X, y = middle.Y, half = ARROW_HALF, side = side, at = os.clock() }
 	end
 
+	-- Which of its places the arrow at a button has, where it covers nothing else that can be pressed. Not worked out
+	-- again for every frame.
+	local clearFor: GuiObject? = nil
+	local clearAt, clearPlace = -math.huge, nil :: number?
+	local function clearOf(
+		target: GuiObject,
+		places: { HudLayout.Arrow },
+		corner: Vector2,
+		scale: number
+	): HudLayout.Arrow?
+		local now = os.clock()
+		if target ~= clearFor or now - clearAt >= LOOK_SECONDS then
+			local buttons: { HudLayout.Rect } = {}
+			for _, box in TouchArea.others(target) do
+				table.insert(buttons, {
+					left = (box.left - corner.X) / scale,
+					top = (box.top - corner.Y) / scale,
+					right = (box.right - corner.X) / scale,
+					bottom = (box.bottom - corner.Y) / scale,
+				})
+			end
+			clearFor, clearAt = target, now
+			local place = Vide.untrack(function()
+				return Placed.arrowFor(places, buttons)
+			end)
+			clearPlace = if place then table.find(places, place) else nil
+		end
+		return if clearPlace then places[clearPlace] else nil
+	end
+
 	local function frame()
+		Placed.arrow = nil
 		local beat = if Comfort.still() then 0 else 0.5 + 0.5 * math.sin(os.clock() / BOB_SECONDS * math.pi)
 		local size, corner = root.AbsoluteSize, root.AbsolutePosition
 		local name = Vide.untrack(Store.guideAnchor)
@@ -420,8 +469,8 @@ local function Finger(): any
 			if around and whole then
 				anchor = around
 			end
-			local at, span = anchor.AbsolutePosition - corner, anchor.AbsoluteSize
-			local middle = at + span / 2
+			local scale = Viewport.scale()
+			local at, span = (anchor.AbsolutePosition - corner) / scale, anchor.AbsoluteSize / scale
 			if Vide.untrack(Store.layersOpen) then
 				-- What it said by the edge of the screen a moment ago doesn't stay behind over the panel.
 				note.Visible = false
@@ -431,6 +480,16 @@ local function Finger(): any
 			if glowsInside and inner then
 				inner.BackgroundTransparency = GLOW.faceFaint + (GLOW.faceBright - GLOW.faceFaint) * beat
 			elseif outer and inner then
+				local look = if Vide.untrack(Viewport.compact) then GLOW.compact else GLOW.regular
+				-- A little less than there is, as what it is in breathes.
+				local room = {
+					left = at.X - EDGE_ROOM,
+					top = at.Y - EDGE_ROOM,
+					right = size.X / scale - at.X - span.X - EDGE_ROOM,
+					bottom = size.Y / scale - at.Y - span.Y - EDGE_ROOM,
+				}
+				reachTo(outer, look.outer / 2, room)
+				reachTo(inner, look.inner / 2, room)
 				outer.BackgroundTransparency = GLOW.outerFaint + (GLOW.outerBright - GLOW.outerFaint) * beat
 				inner.BackgroundTransparency = GLOW.innerFaint + (GLOW.innerBright - GLOW.innerFaint) * beat
 			end
@@ -438,15 +497,22 @@ local function Finger(): any
 				-- A layer button on the right edge: an arrow from the left would sit on the guide's line, which says
 				-- which layer already. The glow is enough.
 				arrow.Visible = false
-			elseif middle.X < size.X * 0.2 then
-				aim(at.X + span.X, middle.Y, 90, beat)
-			elseif middle.X > size.X * 0.6 and middle.Y < size.Y * 0.4 then
-				-- The cards in the top right corner have the guide's line and the notices under them: from the left.
-				aim(at.X, middle.Y, -90, beat)
-			elseif middle.Y > size.Y * 0.4 then
-				aim(middle.X, at.Y, 0, beat)
+				return
+			end
+			local places = HudLayout.arrowPlaces(
+				{ left = at.X, top = at.Y, right = at.X + span.X, bottom = at.Y + span.Y },
+				size.X / scale,
+				size.Y / scale
+			)
+			-- A part's card moves clear of the arrow where it can, and the arrow isn't drawn while it is behind it.
+			local place = clearOf(anchor, places, corner, scale)
+			Placed.arrow = if place then place.box else nil
+			local card = Placed.card
+			if place and not (card and HudLayout.overlaps(place.box, card)) then
+				aim(place.x * scale, place.y * scale, place.turn, beat)
 			else
-				aim(middle.X, at.Y + span.Y, 180, beat)
+				-- The glow is enough here too: the arrow would hide something the player may want to press.
+				arrow.Visible = false
 			end
 			return
 		end
@@ -496,29 +562,16 @@ local function Finger(): any
 		)
 		local label = Pointer.label()
 		if label then
-			-- On the inside of the arrow, away from the edge.
-			local x, y = placed.x, placed.y
-			local out = ARROW_HALF + LABEL_GAP
-			if placed.side == "left" then
-				note.AnchorPoint = Vector2.new(0, 0.5)
-				note.Position = UDim2.fromOffset(x + out, y)
-			elseif placed.side == "right" then
-				note.AnchorPoint = Vector2.new(1, 0.5)
-				note.Position = UDim2.fromOffset(x - out, y)
-			else
-				note.AnchorPoint = Vector2.new(0.5, 0)
-				note.Position = UDim2.fromOffset(x, y + out)
-			end
-			note.Text = label
 			local wide = Measure.text(label, NOTE)
-			local middle = x + (0.5 - note.AnchorPoint.X) * wide
-			if placed.side == "left" then
-				middle += out
-			elseif placed.side == "right" then
-				middle -= out
+			local notice = Vide.untrack(function()
+				return Lane.newCard(Viewport.size(), Viewport.compact())
+			end)
+			local at = EdgeAim.label(placed, free, wide, NOTE + 4, LABEL_GAP, notice)
+			if at then
+				note.Text = label
+				note.Position = UDim2.fromOffset(at.x, at.y)
 			end
-			local under = if placed.side == "top" then y + out + NOTE / 2 else y
-			note.Visible = not isOverPanel(middle, under, wide, NOTE + 4)
+			note.Visible = at ~= nil and not isOverPanel(at.x, at.y, wide, NOTE + 4)
 		end
 	end
 	Vide.cleanup(RunService.PreRender:Connect(FrameProbe.wrap("ui.hud.GuideView", frame)))

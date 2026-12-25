@@ -26,28 +26,17 @@ Placed.chips = Vide.source({} :: { HudLayout.Rect })
 -- How wide the guide's line under the quest card is with the words it has now: GuideView says.
 Placed.guideWidth = Vide.source(nil :: number?)
 
+-- Whether a banner is on the screen, still leaving or not: Banner says.
+Placed.bannerUp = Vide.source(false)
+
+-- Where the card of the part in hand or the building picked is while building, and where the guide's arrow at a button
+-- would be, while there is one: the card moves clear of the arrow, and the arrow isn't drawn where it couldn't. In design
+-- pixels. build/Inspect and GuideView say, each frame.
+Placed.card = nil :: HudLayout.Rect?
+Placed.arrow = nil :: HudLayout.Rect?
+
 -- Whether the guide's line is in the strip over an open screen, where the row of chips is: GuideView says.
 Placed.guideOver = Vide.source(false)
-
--- Where the card about a part in hand or a building picked is, low on the left, while it is up: build/Inspect says.
-local card = Vide.source(nil :: HudLayout.Rect?)
-
-function Placed.setCard(now: HudLayout.Rect?)
-	local before = Vide.untrack(card)
-	if
-		before ~= now
-		and not (
-			before
-			and now
-			and before.left == now.left
-			and before.top == now.top
-			and before.right == now.right
-			and before.bottom == now.bottom
-		)
-	then
-		card(now)
-	end
-end
 
 -- What the guide's ring goes round when the guide points at something inside it: round the Claim button alone it would
 -- cross the card's title, which sits right over the button.
@@ -86,6 +75,11 @@ function Placed.now(): HudLayout.Placed
 	})
 end
 
+-- Whether the guide's line is away for the banner now: see HudLayout.guideAside.
+function Placed.guideAside(): boolean
+	return Placed.bannerUp() and HudLayout.guideAside(Placed.now(), Placed.guideWidth())
+end
+
 -- Where the drawn Done button starts, in design pixels.
 local function doneLeft(): number
 	local size, compact = Viewport.size(), Viewport.compact()
@@ -116,6 +110,25 @@ function Placed.picker(): HudLayout.Rect?
 	end
 	local colours = if kind == "tube" then #Visuals.channels else nil
 	return HudLayout.picker(Placed.now(), doneLeft(), PickerLayout.size(Viewport.compact(), colours))
+end
+
+-- Which of its places (see HudLayout.arrowPlaces) the guide's arrow at a button has now, if any. `buttons` is everything
+-- else that can be pressed (see TouchArea.others). The whole of a picker counts, not only its choices, and so do a
+-- banner's words. A part's card doesn't, with the buttons on it: it is the card that moves, where it can.
+function Placed.arrowFor(places: { HudLayout.Arrow }, buttons: { HudLayout.Rect }): HudLayout.Arrow?
+	local card = Placed.card
+	local others: { HudLayout.Rect } = {}
+	for _, one in buttons do
+		if card == nil or not HudLayout.overlaps(one, card) then
+			table.insert(others, one)
+		end
+	end
+	for _, one in { Placed.picker(), if Placed.bannerUp() then Placed.now().banner else nil } :: { HudLayout.Rect? } do
+		if one then
+			table.insert(others, one)
+		end
+	end
+	return HudLayout.arrowFor(places, others)
 end
 
 -- Whether the button that builds a floor again shows, over the build bar.
@@ -166,7 +179,7 @@ function Placed.free(gap: number, half: number, taken: { EdgeAim.Taken }?): Edge
 		taken = taken,
 		guideWidth = Placed.guideWidth(),
 		buttons = buttons,
-		up = { layers :: any, card() },
+		up = { layers, Placed.overBar(), Placed.card } :: { HudLayout.Rect? },
 	}, gap, half)
 end
 
