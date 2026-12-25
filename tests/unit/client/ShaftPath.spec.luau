@@ -64,9 +64,9 @@ local function pushedIn(shot: FinaleShots.Shot): Point
 end
 
 -- Where the shots of the lowest and the tallest Beacon start, and then those of the crown too, and where they all end:
--- on the first plot, whose camera stands elsewhere, and on any other.
+-- on the two plots by the leaderboards, whose cameras stand elsewhere, and on any other.
 local BEACONS: { Point }, STARTS: { Point }, ENDS: { Point } = {}, {}, {}
-for plot = 1, 2 do
+for plot = 1, 3 do
 	for _, tier in { 1, #StarBeacon } do
 		local shot = FinaleShots.beacon(plot, tier)
 		table.insert(BEACONS, shot.eye)
@@ -192,7 +192,7 @@ describe("ShaftPath", function()
 		-- Half a stand's width, and how high its badge reaches.
 		local reach, top = 5.5, 18
 		local home: Point = { x = 40, y = floorY(4) + 6, z = 40 }
-		local plots: { [number]: { { Point } } } = { {}, {} }
+		local plots: { [number]: { { Point } } } = { {}, {}, {} }
 		for plot, pairsOf in plots do
 			for tier = 1, 2 do
 				local beacon = BEACONS[(plot - 1) * 2 + tier]

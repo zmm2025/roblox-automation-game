@@ -36,14 +36,15 @@ local CROWN_TURN = -12
 local CROWN_TURNS: { [number]: number } = { [1] = 145 }
 
 -- The Beacon: how far from it the camera ends for the lowest one, and how much further for each stud that one is taller,
--- how far it pushes in, how high it ends, and how far to one side it starts. The other side for the first plot, as the
--- leaderboards are in the way.
+-- how far it pushes in, and how high it ends. It stands to one side, further round for a taller one, from which it backs
+-- away so far that the crown would stand in front of it. In degrees from straight over the shaft, and the other way for the
+-- two plots by the leaderboards, which would be in the way or seen from behind.
 local BEACON_STUDS = 50
 local BEACON_STEP = 0.28
 local BEACON_PUSH = 14
 local BEACON_UP = 12
-local BEACON_SIDE = -36
-local BEACON_SIDES: { [number]: number } = { [1] = 36 }
+local BEACON_TURN = { least = 40, step = 0.18 }
+local BEACON_SIDES: { [number]: number } = { [1] = 1, [2] = 1 }
 -- How wide it sees: wider for a taller one, up to the most.
 local FIELD = { least = 70, step = 0.2, most = 80 }
 -- Half of the star's width, as modelled.
@@ -86,7 +87,7 @@ function FinaleShots.beacon(plotIndex: number, tier: number): (Shot, number)
 	local studs = BEACON_STUDS + BEACON_STEP * taller
 	local field = math.min(FIELD.least + FIELD.step * taller, FIELD.most)
 	local foot = { x = WorldConfig.FLOOR_SIZE / 2, y = WorldConfig.RIM_Y, z = Visuals.beacon.backStuds }
-	local turn = math.asin((BEACON_SIDES[plotIndex] or BEACON_SIDE) / (studs + BEACON_PUSH))
+	local turn = math.rad(BEACON_TURN.least + BEACON_TURN.step * taller) * (BEACON_SIDES[plotIndex] or -1)
 	local tip = { x = STAR_HALF * plan.across, y = plan.height, z = 0 }
 	return shot(foot, turn, studs, BEACON_UP, BEACON_PUSH, field, tip), field
 end

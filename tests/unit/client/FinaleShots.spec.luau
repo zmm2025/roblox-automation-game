@@ -415,6 +415,29 @@ describe("the finale's and a Recore's shots", function()
 		end
 	end)
 
+	it("doesn't have the crown standing in front of the Beacon or behind the middle of the words", function()
+		local scales = Visuals.coreRecore.crownScales
+		local function check(plot: number, tier: number, played: Played)
+			local points = crownPoints(plot, scales[#scales])
+			for _, frame in played.star do
+				for _, point in points do
+					local x = seen(frame, point)
+					if x and math.abs(x) < 0.45 then
+						error(string.format("plot %d, level %d: the crown is %.2f from the middle", plot, tier, x))
+					end
+				end
+			end
+		end
+		for plot = 1, WorldConfig.PLOT_COUNT do
+			check(plot, 1, finales[plot])
+			for tier, played in recores[plot] do
+				if tier > 0 then
+					check(plot, tier, played)
+				end
+			end
+		end
+	end)
+
 	it("has the words gone by when the HUD is back", function()
 		for plot = 1, WorldConfig.PLOT_COUNT do
 			expect(finales[plot].left).toBe(false)
