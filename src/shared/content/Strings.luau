@@ -1154,9 +1154,10 @@ return {
 		title = "Core Quests",
 		layer = "Layer {layer}",
 		progress = "{count}/{target}",
-		-- How many a quest asks for, and at what Level for a quest that says one: "20x", "4x Level 2".
-		count = "{count}x",
-		countTier = "{count}x {tier}",
+		-- What a quest asks for, beside its picture: "20x Sunstone", "5x any Gem", "4 Drills at Level 2".
+		count = "{count}x {item}",
+		countAny = "{count}x any {tag}",
+		countTier = "{what} at {tier}",
 		-- The Sparks of a quest that unlocks nothing new, beside their icon.
 		sparks = "+{count}",
 	},
