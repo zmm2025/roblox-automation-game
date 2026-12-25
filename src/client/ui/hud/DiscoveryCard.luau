@@ -9,6 +9,7 @@ local TweenService = game:GetService("TweenService")
 
 local Comfort = require("../../state/Comfort")
 local CodexState = require(script.Parent.Parent.Parent.play.CodexState)
+local Hints = require("../../input/Hints")
 local Icon = require("../components/Icon")
 local Label = require("../components/Label")
 local Lookup = require(ReplicatedStorage.Shared.rules.Lookup)
@@ -163,7 +164,7 @@ return function(): any
 				if discovery and discovery.more > 0 then
 					return Text.fill(Strings.codex.more, { count = discovery.more })
 				end
-				return Strings.codex.tapToSee
+				return Hints.words(Strings.codex.see)
 			end,
 			-- On a phone the card is drawn at 0.7 of its size, and these words still have to be read there.
 			size = 18,

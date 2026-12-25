@@ -9,10 +9,11 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Comfort = require("../../state/Comfort")
-local Actions = require("../../input/Actions")
 local Anchors = require("../Anchors")
 local EdgeAim = require("../EdgeAim")
+local GuidePoint = require("../GuidePoint")
 local HudLayout = require("../HudLayout")
+local Hints = require("../../input/Hints")
 local Icon = require("../components/Icon")
 local KeyHint = require("../components/KeyHint")
 local Label = require("../components/Label")
@@ -28,7 +29,6 @@ local Shape = require("../components/Shape")
 local Store = require("../../state/Store")
 local Theme = require("../Theme")
 local TouchArea = require("../components/TouchArea")
-local Travel = require(script.Parent.Parent.Parent.play.Travel)
 local Vide = require(ReplicatedStorage.Packages.Vide)
 local Viewport = require("../Viewport")
 local FrameProbe = require("../../FrameProbe")
@@ -49,8 +49,6 @@ local LOOK_SECONDS = 0.1
 local EDGE_GAP = 12
 local LABEL_GAP = 12
 local NOTE = 24
-
-local KEY = "{key}"
 
 -- The glow round what the guide points at: how far past its edges each of its two layers reaches, in design pixels,
 -- and how see-through each is at the faint and the bright end of a beat. It is a child of what it points at, so it
@@ -164,19 +162,13 @@ local function Line(compact: boolean): any
 	-- The words before the button, and after it.
 	local function words(): (string, string)
 		local guide = shown()
-		if guide == nil then
-			return "", ""
-		end
-		local from, to = string.find(guide.text, KEY, 1, true)
-		if from == nil or to == nil then
-			return guide.text, ""
-		end
-		return (string.gsub(string.sub(guide.text, 1, from - 1), "%s+$", "")),
-			(string.gsub(string.sub(guide.text, to + 1), "^%s+", ""))
+		return Hints.around(if guide then guide.text else "")
 	end
+	-- The one whose key goes among them, if a key does it as things stand.
 	local function action(): string?
 		local guide = shown()
-		return if guide and string.find(guide.text, KEY, 1, true) then guide.action else nil
+		local name = if guide and Hints.hasKey(guide.text) then guide.action else nil
+		return if name and Hints.shows(name) then name else nil
 	end
 	local pad = look.height * 0.45
 	-- How wide the words are at full size, with the button among them.
@@ -213,15 +205,6 @@ local function Line(compact: boolean): any
 			end,
 		})
 	end
-	local hints: { [string]: () -> any } = {}
-	for _, context in Actions.contexts do
-		for _, one in context.actions do
-			hints[one.name] = function()
-				return KeyHint({ action = one.name, size = fullText * 1.1, LayoutOrder = 3 })
-			end
-		end
-	end
-
 	-- For the pointers at the edge of the screen, which keep clear of the line as wide as it really is.
 	Vide.effect(function()
 		Placed.guideWidth(if over() == nil then wordsWidth() * textSize() / fullText + 2 * pad else nil)
@@ -276,7 +259,7 @@ local function Line(compact: boolean): any
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
 		part(1),
-		Vide.switch(action :: any)(hints :: any),
+		KeyHint({ action = action, round = true, size = fullText * 1.1, LayoutOrder = 3 }),
 		part(2),
 	})
 end
@@ -477,18 +460,10 @@ local function Finger(): any
 		local beat = if Comfort.still() then 0 else 0.5 + 0.5 * math.sin(os.clock() / BOB_SECONDS * math.pi)
 		local size, corner = root.AbsoluteSize, root.AbsolutePosition
 		local name = Vide.untrack(Store.guideAnchor)
-		local anchor = if name then Anchors.get(name) else nil
+		local anchor = Vide.untrack(GuidePoint.button)
 		local isLayer = name ~= nil and string.match(name, "^floor%d+$") ~= nil
-		if isLayer and not Vide.untrack(Store.layersOpen) then
-			-- On a phone the layers are behind one button.
-			anchor = Anchors.get("layers") or anchor
-		end
-		if anchor and isLayer and Anchors.get("layers") and Travel.isAway() then
-			-- Away from their own mine the way back is Home, on the event chip.
-			anchor = nil
-		end
 		local isBusy = Vide.untrack(Store.cinematic) ~= nil or Vide.untrack(Store.reveal) ~= nil
-		if anchor and not isBusy and isSeen(anchor, root) then
+		if anchor and isSeen(anchor, root) then
 			local around = if name and RING_ROUND[name] then Anchors.get(RING_ROUND[name]) else nil
 			local whole = around ~= nil and isSeen(around, root)
 			if around and whole then

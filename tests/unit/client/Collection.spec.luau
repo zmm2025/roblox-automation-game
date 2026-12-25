@@ -45,7 +45,7 @@ describe("the Collection", function()
 		local hud = read("src/client/ui/hud/Hud.luau")
 		expect(string.find(hud, "RecipeBook.questTarget(Store.order())", 1, true) ~= nil).toBe(true)
 		expect(string.find(hud, "RecipeBook.itemFor(rush.item)", 1, true) ~= nil).toBe(true)
-		expect(Strings.hud.orderCard.hint).toBe("Tap to view recipe")
+		expect(Strings.hud.orderCard.hint).toBe("See the recipe")
 	end)
 
 	it("is called the Collection", function()

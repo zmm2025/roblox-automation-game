@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+		<defs><clipPath id="low"><path d="M0 144 H256 V256 H0 Z"/></clipPath></defs>
+		<g fill="#150A2B" stroke="#150A2B" stroke-width="34" stroke-linejoin="round" stroke-linecap="round"><path d="M100 88 H152 A56 56 0 0 1 152 200 H72" fill="none" stroke-width="60"/><path d="M28 88 L104 32 V144 Z"/></g>
+		<g fill="#FFFFFF" stroke="#FFFFFF" stroke-width="12" stroke-linejoin="round" stroke-linecap="round"><path d="M100 88 H152 A56 56 0 0 1 152 200 H72" fill="none" stroke-width="38"/><path d="M28 88 L104 32 V144 Z"/></g>
+		<g fill="#CFC6EE" stroke="#CFC6EE" stroke-width="12" stroke-linejoin="round" stroke-linecap="round" clip-path="url(#low)"><path d="M100 88 H152 A56 56 0 0 1 152 200 H72" fill="none" stroke-width="38"/><path d="M28 88 L104 32 V144 Z"/></g></svg>
