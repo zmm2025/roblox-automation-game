@@ -26,7 +26,8 @@ param(
 	[int] $TimeoutSeconds = 90
 )
 
-Add-Type @'
+. "$PSScriptRoot\native.ps1"
+Import-Native @'
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

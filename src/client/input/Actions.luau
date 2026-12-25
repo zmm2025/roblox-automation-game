@@ -87,8 +87,8 @@ local play = {
 	action("ToggleBuild", on(Key.B), on(Key.DPadUp)),
 	-- The mouse and touch do this too, where they point.
 	action("Mine", on(Key.E), on(Key.ButtonX)),
-	-- A gamepad's way to the HUD's buttons: puts its selection on the menu, at the button of the last menu used (on the
-	-- build bar's More in build mode), and takes it off again. In a screen, closes it. The keyboard has a key for each.
+	-- A gamepad's way to the HUD's buttons: puts its selection on the one the guide points at, or else on the menu, at the
+	-- button of the last menu used (on the build bar's More in build mode), and takes it off again. In a screen, closes it. The keyboard has a key for each.
 	inMenus(action("OpenMenu", {}, on(Key.ButtonSelect))),
 	-- Only on a gamepad. With a mouse, the gear button.
 	action("OpenSettings", {}, on(Key.DPadDown)),

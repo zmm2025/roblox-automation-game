@@ -45,8 +45,9 @@ function starPath(cx, cy, points, tips, valley, turn = 0) {
 const outline = (shape, width = OUTLINE) =>
 	`<g fill="${INK}" stroke="${INK}" stroke-width="${width}" stroke-linejoin="round" stroke-linecap="round">${shape}</g>`;
 
-const svg = (body) =>
-	`<svg xmlns="http://www.w3.org/2000/svg" width="${SIZE}" height="${SIZE}" viewBox="0 0 ${SIZE} ${SIZE}">${body}</svg>`;
+// `view` is the square of the drawing to show: its left, top and size.
+const svg = (body, [left, top, size] = [0, 0, SIZE]) =>
+	`<svg xmlns="http://www.w3.org/2000/svg" width="${SIZE}" height="${SIZE}" viewBox="${left} ${top} ${size} ${size}">${body}</svg>`;
 
 // Clips that keep the top-left and the bottom-right of the canvas, for the highlight and the shade.
 const LIGHT_CLIP = `<clipPath id="light"><path d="M0 0 H256 L0 256 Z"/></clipPath>`;
@@ -391,7 +392,237 @@ function layer6() {
 		${twinkles.map((d) => `<path d="${d}" fill="#DFFFF2"/>`).join("")}`);
 }
 
+// Interface symbols ---------------------------------------------------------
+
+// Corners of a polygon as an SVG path.
+const polygon = (points) => `M${points.map(([x, y]) => `${round(x)} ${round(y)}`).join(" L")} Z`;
+
+// A flat symbol: `shape` (SVG elements without fills) with corners rounded by `corner`, in a thick outline, shaded
+// inside `shadeClip` (an SVG path) and with `extra` drawn on top.
+function symbol(shape, { fill = "#FFFFFF", shade = "#CFC6EE", shadeClip = "", corner = 12, extra = "", view = undefined }) {
+	const paint = (color, clip = "") =>
+		`<g fill="${color}" stroke="${color}" stroke-width="${corner}" stroke-linejoin="round" stroke-linecap="round"${clip}>${shape}</g>`;
+	return svg(`
+		<defs><clipPath id="part"><path d="${shadeClip}"/></clipPath></defs>
+		${outline(shape, corner + OUTLINE)}
+		${paint(fill)}
+		${shadeClip ? paint(shade, ` clip-path="url(#part)"`) : ""}
+		${extra}`, view);
+}
+
+// A fat arrow pointing down, from `top` to its tip at `bottom`: the head is `head` wide and `length` tall, the shaft
+// `shaft` wide.
+const downArrow = ({ top, bottom, head, length, shaft, c = 128 }) => [
+	[c - shaft / 2, top],
+	[c + shaft / 2, top],
+	[c + shaft / 2, bottom - length],
+	[c + head / 2, bottom - length],
+	[c, bottom],
+	[c - head / 2, bottom - length],
+	[c - shaft / 2, bottom - length],
+];
+
+// The guide's arrow, which points at what to press: down, with its tip at the bottom of the art.
+function pointer() {
+	const arrow = polygon(downArrow({ top: 34, bottom: 222, head: 168, length: 104, shaft: 72 }));
+	return symbol(`<path d="${arrow}"/>`, {
+		fill: "#FFD23B",
+		shade: "#F59A1B",
+		shadeClip: "M128 0 H256 V256 H128 Z",
+		corner: 18,
+		extra: `<path d="M106 48 V104" stroke="#FFF6CF" stroke-width="14" stroke-linecap="round"/>`,
+	});
+}
+
+// The green arrow in Core Boost's art, to put over another picture.
+function boostArrow() {
+	const arrow = polygon(downArrow({ top: 34, bottom: 222, head: 160, length: 100, shaft: 68 }).map(([x, y]) => [x, 256 - y]));
+	return symbol(`<path d="${arrow}"/>`, {
+		fill: "#43E56B",
+		shade: "#1FA845",
+		shadeClip: "M128 0 H256 V256 H128 Z",
+		corner: 16,
+		extra: `<path d="M116 60 L82 101" stroke="#B6FFC6" stroke-width="13" stroke-linecap="round"/>`,
+	});
+}
+
+// Points right: what a quest leads to, and the next layer. In greys, so it takes the colour it's given.
+function next() {
+	const arrow = polygon(downArrow({ top: 34, bottom: 222, head: 164, length: 100, shaft: 66 }).map(([x, y]) => [y, x]));
+	return symbol(`<path d="${arrow}"/>`, { shade: "#D4D4D4", shadeClip: "M0 128 H256 V256 H0 Z", corner: 16 });
+}
+
+function play() {
+	return symbol(`<path d="M64 44 L210 128 L64 212 Z"/>`, { shadeClip: "M0 128 H256 V256 H0 Z", corner: 24 });
+}
+
+function pause() {
+	const bars = `<rect x="52" y="44" width="50" height="168"/><rect x="154" y="44" width="50" height="168"/>`;
+	return symbol(bars, { shadeClip: "M78 0 H128 V256 H78 Z M180 0 H256 V256 H180 Z", corner: 16 });
+}
+
+// Two chevrons one after the other, pointing up.
+const chevrons = `M36 118 L128 38 L220 118 M36 206 L128 126 L220 206`;
+
+function upgrade() {
+	const shape = `<path d="${chevrons}" fill="none"/>`;
+	return symbol(shape, { shadeClip: "M128 0 H256 V256 H128 Z", corner: 38, view: [-6.5, -12.5, 269] });
+}
+
+function skip() {
+	return symbol(`<path d="${chevrons}" fill="none" transform="rotate(90 128 128)"/>`, {
+		shadeClip: "M0 128 H256 V256 H0 Z",
+		corner: 38,
+		view: [-0.5, -6.5, 269],
+	});
+}
+
+// Four arrows out from the middle.
+function move() {
+	const [tip, base, half, arm] = [18, 62, 38, 14];
+	const quarter = [
+		[128 - arm, 128 - arm],
+		[128 - arm, base],
+		[128 - half, base],
+		[128, tip],
+		[128 + half, base],
+		[128 + arm, base],
+	];
+	const turned = [0, 1, 2, 3].flatMap((turn) =>
+		quarter.map(([x, y]) => {
+			let point = [x - 128, y - 128];
+			for (let i = 0; i < turn; i++) point = [-point[1], point[0]];
+			return [point[0] + 128, point[1] + 128];
+		}),
+	);
+	return symbol(`<path d="${polygon(turned)}"/>`, { shadeClip: "M256 0 V256 H0 Z", corner: 10, view: [-11, -11, 278] });
+}
+
+// Three quarters of a turn, clockwise.
+function rotate() {
+	const [c, radius, width] = [128, 80, 38];
+	const [from, to] = [118, 372];
+	const [x1, y1] = polar(c, c, radius, from);
+	const [x2, y2] = polar(c, c, radius, to);
+	const head = polygon([polar(c, c, radius - 46, to), polar(c, c, radius + 46, to), polar(c, c, radius + 4, to + 52)]);
+	const shape = (extra) =>
+		`<path d="M${x1} ${y1} A${radius} ${radius} 0 1 1 ${x2} ${y2}" fill="none" stroke-width="${width + extra}"/><path d="${head}"/>`;
+	return svg(`
+		<defs>${SHADE_CLIP}</defs>
+		${outline(shape(OUTLINE), OUTLINE + 10)}
+		<g fill="#FFFFFF" stroke="#FFFFFF" stroke-width="10" stroke-linejoin="round" stroke-linecap="round">${shape(0)}</g>
+		<g fill="#CFC6EE" stroke="#CFC6EE" stroke-width="10" stroke-linejoin="round" stroke-linecap="round" clip-path="url(#shade)">${shape(0)}</g>`, [-14.5, -25, 276]);
+}
+
+// Back the way it came: along, round and back to the left.
+function undo() {
+	const width = 38;
+	const shape = (extra) =>
+		`<path d="M100 88 H152 A56 56 0 0 1 152 200 H72" fill="none" stroke-width="${width + extra}"/><path d="M28 88 L104 32 V144 Z"/>`;
+	return svg(`
+		<defs><clipPath id="low"><path d="M0 144 H256 V256 H0 Z"/></clipPath></defs>
+		${outline(shape(OUTLINE), OUTLINE + 12)}
+		<g fill="#FFFFFF" stroke="#FFFFFF" stroke-width="12" stroke-linejoin="round" stroke-linecap="round">${shape(0)}</g>
+		<g fill="#CFC6EE" stroke="#CFC6EE" stroke-width="12" stroke-linejoin="round" stroke-linecap="round" clip-path="url(#low)">${shape(0)}</g>`);
+}
+
+// The Build button: a mallet with a steel head on a wooden handle.
+function hammer() {
+	const turn = `transform="rotate(42 128 128)"`;
+	const handle = `<rect x="108" y="100" width="40" height="152" rx="16"/>`;
+	const head = `<rect x="34" y="14" width="188" height="92" rx="20"/>`;
+	return svg(`
+		<defs><clipPath id="head">${head}</clipPath><clipPath id="handle">${handle}</clipPath></defs>
+		<g ${turn}>
+		${outline(`${handle}${head}`)}
+		<g fill="#D98A45">${handle}</g>
+		<rect x="130" y="100" width="20" height="152" fill="#A85F2A" clip-path="url(#handle)"/>
+		<rect x="108" y="206" width="40" height="14" fill="#7A3F1B" clip-path="url(#handle)"/>
+		<rect x="108" y="106" width="40" height="16" fill="${INK}" opacity="0.35"/>
+		<g fill="#B9C9E6">${head}</g>
+		<g clip-path="url(#head)">
+			<rect x="34" y="70" width="188" height="36" fill="#7E8FB8"/>
+			<rect x="34" y="14" width="34" height="92" fill="#E4ECFA"/>
+			<rect x="34" y="70" width="34" height="36" fill="#B9C9E6"/>
+			<rect x="66" y="14" width="8" height="92" fill="${INK}"/>
+			<rect x="182" y="14" width="8" height="92" fill="${INK}"/>
+			<rect x="190" y="14" width="34" height="56" fill="#E4ECFA"/>
+			<rect x="190" y="70" width="34" height="36" fill="#B9C9E6"/>
+		</g>
+		<rect x="88" y="28" width="70" height="12" rx="6" fill="#FFFFFF"/>
+		</g>`, [6.5, -49.5, 301]);
+}
+
+// A cup with two handles and a star, for something won.
+function trophy() {
+	const cup = `<path d="M70 26 H186 V84 C186 130 160 154 128 154 C96 154 70 130 70 84 Z"/>`;
+	const handles = `<path d="M70 48 H42 C34 48 32 54 32 62 C32 94 52 112 82 116" /><path d="M186 48 H214 C222 48 224 54 224 62 C224 94 204 112 174 116"/>`;
+	const stem = `<path d="M112 150 H144 L150 190 H106 Z"/>`;
+	const base = `<rect x="72" y="188" width="112" height="40" rx="10"/>`;
+	const star = starPath(128, 84, 5, [34], 15);
+	return svg(`
+		<defs><clipPath id="cup">${cup}</clipPath></defs>
+		<g fill="none" stroke="${INK}" stroke-width="${18 + OUTLINE}" stroke-linecap="round" stroke-linejoin="round">${handles}</g>
+		${outline(`${cup}${stem}${base}`)}
+		<g fill="none" stroke="#E78A19" stroke-width="18" stroke-linecap="round" stroke-linejoin="round">${handles}</g>
+		${outline(cup, 12)}
+		<g fill="#E78A19">${stem}</g>
+		<g fill="#FFC931">${base}</g>
+		<rect x="72" y="212" width="112" height="16" rx="8" fill="#E78A19"/>
+		<g fill="#FFC931">${cup}</g>
+		<g clip-path="url(#cup)"><rect x="152" y="20" width="40" height="140" fill="#E78A19"/><rect x="82" y="36" width="14" height="70" rx="7" fill="#FFE7A1"/></g>
+		<path d="${star}" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="6" stroke-linejoin="round"/>`);
+}
+
+// A light bulb, for a tip.
+function bulb() {
+	const glass = `<path d="M128 16 A82 82 0 0 0 80 164 C90 172 92 180 92 188 H164 C164 180 166 172 176 164 A82 82 0 0 0 128 16 Z"/>`;
+	const cap = `<rect x="92" y="186" width="72" height="34" rx="9"/><rect x="108" y="214" width="40" height="24" rx="10"/>`;
+	return svg(`
+		<defs>${SHADE_CLIP}<clipPath id="glass">${glass}</clipPath></defs>
+		${outline(`${glass}${cap}`)}
+		<g fill="#FFD23B">${glass}</g>
+		<g clip-path="url(#glass)"><path d="M150 0 C190 60 190 130 140 200 H256 V0 Z" fill="#F7AE22"/></g>
+		<path d="M106 182 V132 L128 148 L150 132 V182" fill="none" stroke="#C4700F" stroke-width="12" stroke-linejoin="round" stroke-linecap="round"/>
+		<path d="M72 92 A58 58 0 0 1 108 46" fill="none" stroke="#FFFFFF" stroke-width="16" stroke-linecap="round"/>
+		<rect x="92" y="186" width="72" height="34" rx="9" fill="#B9C9E6"/>
+		<rect x="92" y="200" width="72" height="8" fill="#7E8FB8"/>
+		<rect x="108" y="218" width="40" height="20" rx="9" fill="#7E8FB8"/>`, [-5, -6, 266]);
+}
+
+// A handful of raw ore: three cut chunks.
+function ore() {
+	const chunks = [
+		{ out: [[22, 150], [52, 112], [104, 108], [136, 146], [124, 206], [64, 222], [28, 196]], top: [[22, 150], [52, 112], [104, 108], [84, 150]], main: "#FFC931" },
+		{ out: [[120, 160], [150, 118], [206, 122], [236, 164], [216, 212], [150, 222]], top: [[120, 160], [150, 118], [206, 122], [172, 164]], main: "#E9A21F" },
+		{ out: [[70, 82], [102, 36], [158, 32], [190, 76], [176, 128], [106, 138]], top: [[70, 82], [102, 36], [158, 32], [130, 84]], main: "#FFD23B" },
+	];
+	return svg(`
+		${outline(chunks.map(({ out }) => `<path d="${polygon(out)}"/>`).join(""))}
+		${chunks
+			.map(({ out, top, main }) => {
+				const middle = top[3];
+				const low = polygon([middle, ...out.slice(3, -1)]);
+				return `${outline(`<path d="${polygon(out)}"/>`, 12)}<path d="${polygon(out)}" fill="${main}"/><path d="${polygon(top)}" fill="#FFF0B0"/><path d="${low}" fill="#C9781A"/>`;
+			})
+			.join("")}`);
+}
+
 const DRAW = {
+	pointer,
+	boost_arrow: boostArrow,
+	next,
+	play,
+	pause,
+	upgrade,
+	skip,
+	move,
+	rotate,
+	undo,
+	hammer,
+	trophy,
+	bulb,
+	ore,
 	sparks,
 	sparkle,
 	shop,
@@ -429,10 +660,19 @@ function edge() {
 	return found;
 }
 
-function render(name, text, browser, scratch) {
-	const source = path.join(scratch, `${name}.svg`);
-	const shot = path.join(scratch, `${name}.png`);
-	writeFileSync(source, text);
+// Renders every icon on one page, one under another, and cuts the picture up: starting the browser is the slow part.
+function render(names, browser, scratch) {
+	const page = path.join(scratch, "icons.html");
+	const shot = path.join(scratch, "icons.png");
+	const drawings = names.map((name) => DRAW[name]());
+	// Each picture is a file of its own, so the ids inside one can't meet those inside another.
+	const pictures = drawings.map(
+		(text) => `<img width="${SIZE}" height="${SIZE}" src="data:image/svg+xml;base64,${Buffer.from(text).toString("base64")}">`,
+	);
+	writeFileSync(
+		page,
+		`<!DOCTYPE html><style>body{margin:0;width:${SIZE}px}img{display:block}</style>${pictures.join("")}`,
+	);
 	execFileSync(
 		browser,
 		[
@@ -442,27 +682,33 @@ function render(name, text, browser, scratch) {
 			"--hide-scrollbars",
 			`--user-data-dir=${path.join(scratch, "edge")}`,
 			"--default-background-color=00000000",
-			`--window-size=${SIZE},${SIZE}`,
+			`--window-size=${SIZE},${SIZE * names.length}`,
 			`--screenshot=${shot}`,
-			`file:///${source.replaceAll("\\", "/")}`,
+			`file:///${page.replaceAll("\\", "/")}`,
 		],
 		{ stdio: "ignore" },
 	);
-	// Written again so every icon is plain 8-bit RGBA, as the sprite sheet packer reads it.
-	const image = decodePng(readFileSync(shot), `${name}.png`);
-	writeFileSync(path.join(ICONS, `icon_${name}.png`), encodePng(image));
-	writeFileSync(path.join(HERE, `${name}.svg`), text);
+	const sheet = decodePng(readFileSync(shot), "icons.png");
+	const bytes = SIZE * SIZE * 4;
+	names.forEach((name, i) => {
+		// Written again so every icon is plain 8-bit RGBA, as the sprite sheet packer reads it.
+		const image = { width: SIZE, height: SIZE, pixels: sheet.pixels.subarray(i * bytes, (i + 1) * bytes) };
+		writeFileSync(path.join(ICONS, `icon_${name}.png`), encodePng(image));
+		writeFileSync(path.join(HERE, `${name}.svg`), drawings[i]);
+		console.log(`icon_${name}.png`);
+	});
 }
 
 const names = process.argv.length > 2 ? process.argv.slice(2) : Object.keys(DRAW);
-const browser = edge();
+const unknown = names.find((name) => !DRAW[name]);
+if (unknown) throw new Error(`No icon called ${unknown}. Icons: ${Object.keys(DRAW).join(", ")}`);
 const scratch = mkdtempSync(path.join(os.tmpdir(), "icon-art-"));
 try {
-	for (const name of names) {
-		if (!DRAW[name]) throw new Error(`No icon called ${name}. Icons: ${Object.keys(DRAW).join(", ")}`);
-		render(name, DRAW[name](), browser, scratch);
-		console.log(`icon_${name}.png`);
-	}
+	render(names, edge(), scratch);
 } finally {
-	rmSync(scratch, { recursive: true, force: true });
+	try {
+		rmSync(scratch, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+	} catch {
+		// The browser can hold its files a moment longer. It's in the temporary folder, so it may stay.
+	}
 }
