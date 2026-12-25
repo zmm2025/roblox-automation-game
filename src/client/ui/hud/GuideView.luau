@@ -11,6 +11,7 @@ local RunService = game:GetService("RunService")
 local Comfort = require("../../state/Comfort")
 local Anchors = require("../Anchors")
 local EdgeAim = require("../EdgeAim")
+local GuidePoint = require("../GuidePoint")
 local HudLayout = require("../HudLayout")
 local Hints = require("../../input/Hints")
 local Icon = require("../components/Icon")
@@ -27,7 +28,6 @@ local Reachable = require("../Reachable")
 local Shape = require("../components/Shape")
 local Store = require("../../state/Store")
 local Theme = require("../Theme")
-local Travel = require(script.Parent.Parent.Parent.play.Travel)
 local Vide = require(ReplicatedStorage.Packages.Vide)
 local Viewport = require("../Viewport")
 local FrameProbe = require("../../FrameProbe")
@@ -411,18 +411,10 @@ local function Finger(): any
 		local beat = if Comfort.still() then 0 else 0.5 + 0.5 * math.sin(os.clock() / BOB_SECONDS * math.pi)
 		local size, corner = root.AbsoluteSize, root.AbsolutePosition
 		local name = Vide.untrack(Store.guideAnchor)
-		local anchor = if name then Anchors.get(name) else nil
+		local anchor = Vide.untrack(GuidePoint.button)
 		local isLayer = name ~= nil and string.match(name, "^floor%d+$") ~= nil
-		if isLayer and not Vide.untrack(Store.layersOpen) then
-			-- On a phone the layers are behind one button.
-			anchor = Anchors.get("layers") or anchor
-		end
-		if anchor and isLayer and Anchors.get("layers") and Travel.isAway() then
-			-- Away from their own mine the way back is Home, on the event chip.
-			anchor = nil
-		end
 		local isBusy = Vide.untrack(Store.cinematic) ~= nil or Vide.untrack(Store.reveal) ~= nil
-		if anchor and not isBusy and isSeen(anchor, root) then
+		if anchor and isSeen(anchor, root) then
 			local around = if name and RING_ROUND[name] then Anchors.get(RING_ROUND[name]) else nil
 			local whole = around ~= nil and isSeen(around, root)
 			if around and whole then

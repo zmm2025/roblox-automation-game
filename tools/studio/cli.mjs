@@ -8,9 +8,11 @@ import { fileURLToPath } from "node:url";
 import {
 	TOLERANCE,
 	describe,
+	describeBuried,
 	describeCovered,
 	describeCuts,
 	describeSpills,
+	findBuried,
 	findCovered,
 	findCuts,
 	findFaults,
@@ -302,6 +304,8 @@ const commands = {
 			console.log(describeCuts(cuts, measured.outlines));
 			const covered = findCovered(measured);
 			console.log(describeCovered(covered, measured.outlines));
+			const buried = findBuried(measured);
+			console.log(describeBuried(buried, measured.badges));
 			let spills = findSpills(measured);
 			if (spills.length > 0) {
 				// Once more, once whatever was popping up has had time to stop.
@@ -309,7 +313,7 @@ const commands = {
 				spills = lastingSpills(spills, findSpills(read(await session.luau(script, "Client"))));
 			}
 			console.log(describeSpills(spills, measured.spills));
-			if (result.faults.length + cuts.length + covered.length + spills.length > 0) process.exitCode = 1;
+			if (result.faults.length + cuts.length + covered.length + buried.length + spills.length > 0) process.exitCode = 1;
 		},
 	},
 
