@@ -120,10 +120,16 @@ public static class Dummy {
 		while (Directory.Exists(folder) && !test.HasExited) {
 			if (!hasStarted && role == "studio" && File.Exists(Path.Combine(folder, "go"))) {
 				hasStarted = true;
-				Started server = Start("-", Me, "server", folder);
 				// The server itself may be stopped before it can say that it was there.
-				File.WriteAllText(Path.Combine(folder, "begun-" + server.ProcessId), "");
-				Let(server);
+				string begun = Path.Combine(folder, "begun-");
+				try {
+					Started server = Start("-", Me, "server", folder);
+					File.WriteAllText(begun + server.ProcessId, "");
+					Let(server);
+				} catch (Exception) {
+					// Or so early that Windows had not done starting it. No program ever has the id 1.
+					File.WriteAllText(begun + 1, "");
+				}
 			}
 			if (!hasStarted && role == "server") {
 				hasStarted = true;

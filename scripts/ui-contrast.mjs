@@ -28,6 +28,7 @@ import { ROOT, ScriptError, main } from "./lib.mjs";
 
 const ALLOWED = /--\s*contrast:\s*(.+)/;
 const ICON = "src/client/ui/components/Icon.luau";
+const ICONS = "src/client/ui/Icons.luau";
 const COMPONENTS = "src/client/ui/components/";
 const WHITE = [1, 1, 1];
 const WORLD = [WHITE, [0, 0, 0]];
@@ -321,11 +322,11 @@ export class ContrastCheck {
 			return props && screens.property(props, "Name", new Map()).some(({ value }) => value === "Icon");
 		});
 		if (!holder) return;
-		const table = (name) => {
-			const def = script.names.names.get(name);
+		const table = (name, from) => {
+			const def = from.names.names.get(name);
 			return Object.fromEntries(screens.entries({ table: def.value }).map(([key, node]) => [key, node.value]));
 		};
-		const [aliases, tinted] = [table("ART"), table("TINTED")];
+		const [aliases, tinted] = [table("ART", screens.scripts.get(ICONS)), table("TINTED", script)];
 		const uses = [];
 		screens.follow(holder, (way) => {
 			const { def } = way.component.params[0];
@@ -426,7 +427,7 @@ export class ContrastCheck {
 }
 
 // Where the icons themselves are listed.
-const ICON_LISTS = new Set([ICON.replace("components/Icon", "Icons"), "src/shared/content/IconAtlas.luau"]);
+const ICON_LISTS = new Set([ICONS, "src/shared/content/IconAtlas.luau"]);
 const ICON_ART = path.join(ROOT, "assets", "source", "icons");
 
 /**

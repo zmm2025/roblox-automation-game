@@ -1,6 +1,6 @@
 --!strict
 --# selene: allow(mixed_table)
--- The Offline Vault, for a player who has been away: its door rolls open and the cash inside counts up. Collecting it
+-- The Offline Vault, for a player who has been away: its door rolls away and the cash inside counts up. Collecting it
 -- throws the coins at their cash. Clicking anywhere skips to the end.
 
 local GuiService = game:GetService("GuiService")
@@ -35,7 +35,7 @@ local FULL = 3.1
 local CLOSE_SECONDS = 0.25
 
 local SPIN = TweenInfo.new(0.5, Enum.EasingStyle.Back, Enum.EasingDirection.InOut)
-local ROLL = TweenInfo.new(0.65, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+local ROLL = TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 local BURST = TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 
 local RAYS = 12
@@ -46,17 +46,17 @@ local COINS = 12
 
 -- Where things go, from the middle of the screen.
 local REGULAR = {
-	vault = { x = 0, y = -118, size = 250 },
+	vault = { x = 0, y = -126, size = 250 },
 	rays = 1180,
-	title = { x = 0, y = -286, size = 60 },
-	earned = { x = 0, y = 34, size = 28 },
-	cash = { x = 0, y = 88, size = 92 },
-	away = { x = 0, y = 142, size = 26 },
-	bar = { x = 0, y = 178, width = 380, height = 30, size = 20 },
-	claim = { x = 0, y = 244, width = 330, height = 88, size = 44 },
-	hint = { x = 0, y = 308, size = 22 },
+	title = { x = 0, y = -294, size = 60 },
+	earned = { x = 0, y = 24, size = 28 },
+	cash = { x = 0, y = 78, size = 92 },
+	away = { x = 0, y = 131, size = 26 },
+	bar = { x = 0, y = 168, width = 380, height = 30, size = 20 },
+	claim = { x = 0, y = 247, width = 330, height = 88, size = 44 },
+	hint = { x = 0, y = 316, size = 22 },
 	-- How far it reaches up or down from the middle, the title's words and the hint's included.
-	reach = 326,
+	reach = 334,
 }
 local COMPACT = {
 	vault = { x = -205, y = 8, size = 180 },
@@ -102,7 +102,18 @@ local function disc(share: number, fill: Theme.Fill, props: { any }): any
 	})
 end
 
--- The handle on the door.
+-- How thick the wheel's rim is.
+local RIM = 12
+
+local function rimStroke(color: Color3, thickness: number): any
+	return New("UIStroke")({
+		Color = color,
+		Thickness = thickness,
+		BorderStrokePosition = Enum.BorderStrokePosition.Inner,
+	})
+end
+
+-- The wheel on the door: three bars across a rim.
 local function handle(): any
 	local spokes: { any } = {}
 	for index = 1, 3 do
@@ -112,7 +123,7 @@ local function handle(): any
 				Name = "Spoke",
 				AnchorPoint = Vector2.new(0.5, 0.5),
 				Position = UDim2.fromScale(0.5, 0.5),
-				Size = UDim2.fromScale(1, 0.15),
+				Size = UDim2.fromScale(1.24, 0.13),
 				Rotation = index * 60,
 				BackgroundColor3 = Theme.colors.gold,
 				Shape.corner(Theme.radius.round),
@@ -128,7 +139,27 @@ local function handle(): any
 		BackgroundTransparency = 1,
 		ZIndex = 3,
 		spokes,
-		disc(0.42, Theme.fills.gold, { ZIndex = 2 }),
+		-- Over the bars, whose ends are its grips.
+		New("Frame")({
+			Name = "Rim",
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromScale(0.86, 0.86),
+			BackgroundTransparency = 1,
+			ZIndex = 2,
+			Shape.corner(Theme.radius.round),
+			rimStroke(Theme.colors.ink, RIM + Theme.stroke.medium * 2),
+			New("Frame")({
+				Name = "Metal",
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(0.5, 0.5),
+				Size = UDim2.new(1, -Theme.stroke.medium * 2, 1, -Theme.stroke.medium * 2),
+				BackgroundTransparency = 1,
+				Shape.corner(Theme.radius.round),
+				rimStroke(Theme.colors.gold, RIM),
+			}),
+		}),
+		disc(0.34, Theme.fills.gold, { ZIndex = 3 }),
 	})
 end
 
@@ -165,16 +196,16 @@ local function rays(size: number): any
 	})
 end
 
-local function bolts(): { any }
+local function bolts(out: number, count: number): { any }
 	local list: { any } = {}
-	for index = 1, 10 do
-		local angle = index / 10 * 2 * math.pi
+	for index = 1, count do
+		local angle = index / count * 2 * math.pi
 		table.insert(
 			list,
 			New("Frame")({
 				Name = "Bolt",
 				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = UDim2.fromScale(0.5 + 0.455 * math.cos(angle), 0.5 + 0.455 * math.sin(angle)),
+				Position = UDim2.fromScale(0.5 + out * math.cos(angle), 0.5 + out * math.sin(angle)),
 				Size = UDim2.fromScale(0.05, 0.05),
 				BackgroundColor3 = Theme.colors.gold,
 				Shape.corner(Theme.radius.round),
@@ -217,6 +248,7 @@ local function View(vault: Store.Vault, present: () -> boolean): any
 	local pileScale: UIScale = New("UIScale")({ Scale = 0.4 })
 	local cashScale: UIScale = New("UIScale")({})
 	local claimScale: UIScale = New("UIScale")({ Scale = 0 })
+	local doorScale: UIScale = New("UIScale")({})
 
 	local pile: { any } = {}
 	for index, coin in PILE do
@@ -235,6 +267,9 @@ local function View(vault: Store.Vault, present: () -> boolean): any
 	local door: Frame = disc(0.8, Theme.fills.blue, {
 		disc(0.82, Theme.fills.purple, {}),
 		handleFrame,
+		doorScale,
+		-- Around its edge, so that it reads as a vault's door and turns visibly as it rolls.
+		bolts(0.45, 8),
 	})
 	door.Name = "Door"
 	door.ZIndex = 4
@@ -247,7 +282,7 @@ local function View(vault: Store.Vault, present: () -> boolean): any
 		BackgroundTransparency = 1,
 		ZIndex = 3,
 		raysFrame,
-		disc(1, Theme.fills.panelDeep, { bolts() }),
+		disc(1, Theme.fills.panelDeep, { bolts(0.455, 10) }),
 		disc(0.82, Theme.fills.orange, {
 			New("Frame")({
 				Name = "Pile",
@@ -290,8 +325,9 @@ local function View(vault: Store.Vault, present: () -> boolean): any
 	})
 
 	local function roll(info: TweenInfo)
-		-- Far enough to be out of the way of the cash inside.
-		Motion.tween(door, info, { Position = UDim2.fromScale(-0.52, 0.5), Rotation = -220 })
+		-- Off to the left and out of sight, so that all there is to look at is the cash.
+		Motion.tween(door, info, { Position = UDim2.fromScale(-0.7, 0.5), Rotation = -260 })
+		Motion.tween(doorScale, info, { Scale = 0 })
 	end
 
 	local function finish()
