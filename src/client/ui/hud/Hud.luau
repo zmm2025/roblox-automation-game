@@ -21,6 +21,7 @@ local DepthGauge = require("./DepthGauge")
 local EventChip = require("./EventChip")
 local FuelHint = require("./FuelHint")
 local Guide = require("../../guide/Guide")
+local Hints = require("../../input/Hints")
 local HudLayout = require("../HudLayout")
 local IconButton = require("../components/IconButton")
 local KeyHint = require("../components/KeyHint")
@@ -484,7 +485,7 @@ return function(): any
 			building = building,
 			touch = Store.inputMode() == "touch",
 			jump = Placed.jump(),
-			holding = BuildButtons.holding(),
+			holding = Hints.isHolding(),
 			chips = Placed.chips(),
 			layersOpen = Store.layersOpen(),
 			overBar = over,

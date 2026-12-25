@@ -36,7 +36,7 @@ export const UNREAD = [
 	...because("the disc a number is on, and the number has a dark outline", at("build/ChannelTags.luau", "tagAt: ImageLabel")),
 	...because("white on black, and only in Studio", at("sim/SimDebugClient.luau", "buildOverlay: TextLabel")),
 	...because("a clear area for touches, with no words in it", at("ui/components/TouchArea.luau", "areaOf: TextButton")),
-	...because("a controller's button as Roblox draws it, on its own dark pill", at("ui/components/KeyHint.luau", "the script: ImageLabel")),
+	...because("a controller's button as Roblox draws it, on its own dark pill", at("ui/components/KeyHint.luau", "image: ImageLabel")),
 	...because("a player's own picture", at("play/Leaderboards.luau", "rowFrame: ImageLabel Face")),
 	...because("dark words on a layer's bright glow colour: 6 to 1 at the least", at("play/Leaderboards.luau", "chip: Label text")),
 	...because("a variant's colour on a dark well: 3.9 to 1 at the least", at("play/Leaderboards.luau", "figure: Icon mark.symbol")),

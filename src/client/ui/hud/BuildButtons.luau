@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Anchors = require("../Anchors")
 local HudLayout = require("../HudLayout")
+local Hints = require("../../input/Hints")
 local IconButton = require("../components/IconButton")
 local Input = require("../../input/Input")
 local KeyHint = require("../components/KeyHint")
@@ -16,6 +17,7 @@ local Placed = require("./Placed")
 local Store = require("../../state/Store")
 local Strings = require(ReplicatedStorage.Shared.content.Strings)
 local Theme = require("../Theme")
+local TouchButtons = require("../TouchButtons")
 local Viewport = require("../Viewport")
 
 export type Props = {
@@ -29,17 +31,9 @@ function BuildButtons.size(compact: boolean): number
 	return HudLayout.of(compact).hammer
 end
 
--- Whether there's something to place or cancel by touch.
-function BuildButtons.holding(): boolean
-	return Store.inputMode() == "touch"
-		and Store.buildActive()
-		and (Store.buildPart() ~= nil or Store.buildCarry() ~= nil)
-end
-
 function BuildButtons.View(props: Props): any
 	local size = BuildButtons.size(props.compact)
 	local small = HudLayout.of(props.compact).hands
-	local holding = BuildButtons.holding
 
 	-- The middle of a button: see HudLayout.beside.
 	local function beside(column: number, row: number): UDim2
@@ -47,8 +41,8 @@ function BuildButtons.View(props: Props): any
 		return UDim2.fromOffset(HudLayout.beside(props.compact, screen.X, screen.Y, Placed.jump(), column, row))
 	end
 
-	local function touchButton(action: string, icon: string, fill: Theme.Fill): any
-		local spot = HudLayout.HANDS[action]
+	local function touchButton(action: string): any
+		local look, spot = TouchButtons[action], HudLayout.HANDS[action]
 		return New("Frame")({
 			Name = action,
 			BackgroundTransparency = 1,
@@ -57,21 +51,21 @@ function BuildButtons.View(props: Props): any
 				return beside(spot[1], spot[2])
 			end,
 			Size = UDim2.fromOffset(small, small),
-			Visible = Motion.linger(holding, Theme.motion.panelOut.Time),
+			Visible = Motion.linger(Hints.isHolding, Theme.motion.panelOut.Time),
 			New("UIScale")({
 				Motion.animate({
 					Scale = function()
-						return if holding() then 1 else 0
+						return if Hints.isHolding() then 1 else 0
 					end,
 				}, function()
-					return if holding() then Theme.motion.panelIn else Theme.motion.panelOut
+					return if Hints.isHolding() then Theme.motion.panelIn else Theme.motion.panelOut
 				end),
 			}),
 			IconButton({
-				icon = icon,
+				icon = look.icon,
 				size = small,
 				radius = small / 2,
-				fill = fill,
+				fill = look.fill,
 				modifier = Anchors.set(string.lower(action)),
 				onActivated = function()
 					Input.press(action)
@@ -111,9 +105,9 @@ function BuildButtons.View(props: Props): any
 				ZIndex = 6,
 			}),
 		}),
-		touchButton("Place", "check", Theme.fills.green),
-		touchButton("Cancel", "cross", Theme.fills.red),
-		touchButton("Rotate", "rotate", Theme.fills.blue),
+		touchButton("Place"),
+		touchButton("Cancel"),
+		touchButton("Rotate"),
 	}
 end
 
