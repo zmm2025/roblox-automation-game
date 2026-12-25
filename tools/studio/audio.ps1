@@ -4,7 +4,8 @@
 # watch: keeps muting every Studio window, including new ones a multiplayer test opens, for N minutes (default 30).
 param([Parameter(Mandatory = $true)][ValidateSet('mute', 'unmute', 'status', 'watch')][string]$Action, [int]$Minutes = 30)
 
-Add-Type -TypeDefinition @'
+. "$PSScriptRoot\native.ps1"
+Import-Native @'
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;

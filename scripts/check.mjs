@@ -74,6 +74,8 @@ const steps = {
 	tools: () =>
 		run("node", [
 			"--test",
+			// One file at a time: some start dozens of programs, and at the same time they run each other out of time.
+			"--test-concurrency=1",
 			"tools/heavy.test.mjs",
 			"tools/balance/pace.test.mjs",
 			"tools/studio/desktop.test.mjs",

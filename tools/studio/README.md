@@ -44,7 +44,9 @@ The owner opens Studio on screen and plays, at any time and without warning, whi
 - **The owner's button wins.** `dev-open.mjs --show` is the one exception. It stops any Studio, a test's hidden one without asking, and opens the owner's. Never run it from a test.
 - **In doubt, Studio is the owner's.** A Studio that can't be placed on either desktop is left alone too, and so is every Studio when Windows can't be asked. Only the owner's button goes ahead then.
 
-One function gives the answer for every script: `findStudios` in `desktop.mjs`. It asks Windows which desktop each Studio's windows are on, which takes about 0.6 seconds each time. It carries `desktop.ps1` along instead of reading it each time, so the `hold` process still gets an answer after the worktree it was started from is gone. `stand-in.mjs` replaces it in tests, along with everything else that starts a program, so the refusals are tested without a Studio.
+One function gives the answer for every script: `findStudios` in `desktop.mjs`. It asks Windows which desktop each Studio's windows are on, which takes about 0.6 seconds each time. It carries `desktop.ps1` and `native.ps1` along instead of reading them each time, so the `hold` process still gets an answer after the worktree it was started from is gone. `stand-in.mjs` replaces it in tests, along with everything else that starts a program, so the refusals are tested without a Studio.
+
+`native.ps1` keeps the compiled part of these scripts in `%LOCALAPPDATA%\Deepbelt\native`, so PowerShell doesn't compile it again on every call. The folder can be deleted at any time. A script that has not answered after 60 seconds is given up on, and its command then prints nothing.
 
 ## Opening and closing
 
